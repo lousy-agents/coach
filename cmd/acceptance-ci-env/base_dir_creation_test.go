@@ -68,7 +68,7 @@ func TestOwnedBase_ExistingRootOwnedByThisUserAndClosedToOthersIsAccepted(t *tes
 
 func TestOwnedBase_FailureToCreateTheRootIsReturnedAsTheCreationError(t *testing.T) {
 	if os.Geteuid() == 0 {
-		t.Skip("root ignores directory permissions, so the creation cannot be made to fail; run as a non-root user")
+		t.Skip("root ignores directory permissions, so the creation cannot be made to fail; `mise run acceptance-ci-env` runs it as non-root")
 	}
 	parent := t.TempDir()
 	if err := os.Chmod(parent, 0o555); err != nil {

@@ -10,7 +10,7 @@ import (
 func requireNonRoot(t *testing.T) {
 	t.Helper()
 	if os.Geteuid() == 0 {
-		t.Skip("root ignores directory permissions, so this refusal cannot be provoked; run as a non-root user")
+		t.Skip("root ignores directory permissions, so this refusal cannot be provoked; `mise run acceptance-ci-env` runs it as non-root")
 	}
 }
 
