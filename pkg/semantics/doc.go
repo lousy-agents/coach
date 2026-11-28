@@ -39,7 +39,8 @@
 // call bound by the if statement's own initializer (if _, err := os.Stat(p);
 // err == nil) whose error result is gated by a direct err == nil comparison
 // guarding a same-path act call (os.Open, os.OpenFile, os.Remove,
-// os.RemoveAll, os.ReadFile). Missing, then create (go_toctou_missing_*.go):
+// os.RemoveAll, os.ReadFile). Missing, then create (go_toctou_missing_*.go,
+// go_toctou_create_acts.go):
 // an os.Stat/os.Lstat result, bound by the if's initializer or by the
 // statement immediately before an if or a tagless switch, tested for not
 // existing (os.IsNotExist(err), errors.Is(err, fs.ErrNotExist) or
