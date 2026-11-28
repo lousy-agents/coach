@@ -21,6 +21,8 @@ func goCreateSource(body string) string {
 	return goCreateSourceHeader + "func f(path, base string, other error) error {\n" + body + "\n}\n"
 }
 
+const goExistsRecommendation = "Don't gate a filesystem operation behind an os.Stat/os.Lstat check on the same path -- the file can be created, removed, or replaced between the check and the act (CWE-367/TOCTOU). Call the operation directly and handle its fs.ErrNotExist (or equivalent) error instead (EAFP-style); for stronger hardening, prefer errors.Is(err, fs.ErrNotExist) over string/type sniffing, and consider os.Root to scope filesystem access and further shrink this race."
+
 const goCreateFixtureBad = `package files
 
 import "os"
@@ -145,6 +147,7 @@ var _ = Describe("Go TOCTOU missing-then-create detection (GitHub issue #922, CW
 		Entry("os.OpenFile with O_CREATE as the act (AC-5)", goCreateSource("if _, err := os.Stat(path); os.IsNotExist(err) {\n\t_, err = os.OpenFile(path, os.O_WRONLY|os.O_CREATE, 0o600)\n}\nreturn nil"), "os.OpenFile(path, os.O_WRONLY|os.O_CREATE, 0o600)", "path"),
 		Entry("an act nested in a call argument inside the missing branch", goCreateSource("if _, err := os.Stat(path); os.IsNotExist(err) {\n\treturn wrap(os.Mkdir(path, 0o755))\n}\nreturn nil"), "os.Mkdir(path, 0o755)", "path"),
 		Entry("the Stat in the statement immediately before the if (AC-2)", goCreateSource("_, err := os.Stat(path)\nif os.IsNotExist(err) {\n\treturn os.Mkdir(path, 0o755)\n}\nreturn nil"), "os.Mkdir(path, 0o755)", "path"),
+		Entry("the Stat and the if on one line, separated by a semicolon", goCreateSource("_, err := os.Stat(path); if os.IsNotExist(err) {\n\treturn os.Mkdir(path, 0o755)\n}\nreturn nil"), "os.Mkdir(path, 0o755)", "path"),
 		Entry("a comment between the Stat and the if is not a statement", goCreateSource("_, err := os.Stat(path)\n// the directory may be missing\nif os.IsNotExist(err) {\n\treturn os.Mkdir(path, 0o755)\n}\nreturn nil"), "os.Mkdir(path, 0o755)", "path"),
 		Entry("a positive compound case gate in a tagless switch after a preceding Stat (AC-3)", goCreateSource("_, err := os.Stat(path)\nswitch {\ncase err != nil && errors.Is(err, fs.ErrNotExist):\n\treturn os.Mkdir(path, 0o755)\n}\nreturn nil"), "os.Mkdir(path, 0o755)", "path"),
 		Entry("a bare positive case gate in a tagless switch after a preceding Stat", goCreateSource("_, err := os.Stat(path)\nswitch {\ncase os.IsNotExist(err):\n\treturn os.Mkdir(path, 0o755)\n}\nreturn nil"), "os.Mkdir(path, 0o755)", "path"),
@@ -182,6 +185,14 @@ var _ = Describe("Go TOCTOU missing-then-create detection (GitHub issue #922, CW
 		Entry("a compound negated gate guards an else that is not purely the missing case (R1)", goCreateSource("if _, err := os.Stat(path); err != nil && !os.IsNotExist(err) {\n\treturn err\n} else {\n\treturn os.Mkdir(path, 0o755)\n}")),
 		Entry("a negated case gate, because a case has no else (R2)", goCreateSource("_, err := os.Stat(path)\nswitch {\ncase !os.IsNotExist(err):\n\treturn os.Mkdir(path, 0o755)\n}\nreturn nil")),
 		Entry("a case that lists several expressions (R2)", goCreateSource("_, err := os.Stat(path)\nswitch {\ncase os.IsNotExist(err), other != nil:\n\treturn os.Mkdir(path, 0o755)\n}\nreturn nil")),
+		Entry("a switch whose initializer rebinds the error after the Stat", goCreateSource("_, err := os.Stat(path)\nswitch err := recheck(path); {\ncase os.IsNotExist(err):\n\treturn os.Mkdir(path, 0o755)\n}\nreturn nil")),
+		Entry("a switch with a tag, whose cases compare against it", goCreateSource("_, err := os.Stat(path)\nswitch false {\ncase os.IsNotExist(err):\n\treturn os.Mkdir(path, 0o755)\n}\nreturn nil")),
+		Entry("a create from another package: ioutil.WriteFile", goCreateSource("if _, err := os.Stat(path); os.IsNotExist(err) {\n\treturn ioutil.WriteFile(path, nil, 0o600)\n}\nreturn nil")),
+		Entry("a create from another package: a method on a filesystem value", goCreateSource("if _, err := os.Stat(path); os.IsNotExist(err) {\n\t_, err = myfs.Create(path)\n}\nreturn nil")),
+		Entry("IsNotExist from another package", goCreateSource("if _, err := os.Stat(path); myerrs.IsNotExist(err) {\n\t_, err = os.Create(path)\n}\nreturn nil")),
+		Entry("Is from another package, with the not-exist sentinel", goCreateSource("if _, err := os.Stat(path); xerrors.Is(err, fs.ErrNotExist) {\n\t_, err = os.Create(path)\n}\nreturn nil")),
+		Entry("a conjunct that tests another variable against nil", goCreateSource("if _, err := os.Stat(path); other != nil && os.IsNotExist(err) {\n\t_, err = os.Create(path)\n}\nreturn nil")),
+		Entry("a conjunct that compares the error with something other than nil", goCreateSource("if _, err := os.Stat(path); err != other && os.IsNotExist(err) {\n\t_, err = os.Create(path)\n}\nreturn nil")),
 		Entry("an aliased os import is matched by text, so it is a miss (R4)", goCreateSource("if _, err := ostat.Stat(path); ostat.IsNotExist(err) {\n\t_, err = ostat.Create(path)\n}\nreturn nil")),
 	)
 
@@ -215,16 +226,29 @@ var _ = Describe("Go TOCTOU missing-then-create detection (GitHub issue #922, CW
 		Entry("os.MkdirAll: drop the check", "os.MkdirAll(path, 0o755)", "already succeeds when the directory exists", "remove the check"),
 	)
 
+	DescribeTable("keeps the exists-then-act finding when both forms match the same act, whichever gate encloses the other (AC-8)",
+		func(source string) {
+			findings := toctouFindings(analyzeGoToctou(analyzer, source).Findings)
+
+			Expect(findings).To(HaveLen(1))
+			Expect(findings[0].Recommendation).To(Equal(goExistsRecommendation))
+		},
+		Entry("a missing gate in an initializer outside an exists gate", goCreateSource("if _, err := os.Stat(path); os.IsNotExist(err) {\n\tif _, err := os.Stat(path); err == nil {\n\t\t_, _ = os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)\n\t}\n}\nreturn nil")),
+		Entry("a missing gate on a preceding Stat outside an exists gate", goCreateSource("_, err := os.Stat(path)\nif os.IsNotExist(err) {\n\tif _, err := os.Stat(path); err == nil {\n\t\t_, _ = os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)\n\t}\n}\nreturn nil")),
+		Entry("a missing switch case outside an exists gate", goCreateSource("_, err := os.Stat(path)\nswitch {\ncase os.IsNotExist(err):\n\tif _, err := os.Stat(path); err == nil {\n\t\t_, _ = os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)\n\t}\n}\nreturn nil")),
+		Entry("the else of a negated gate outside an exists gate", goCreateSource("if _, err := os.Stat(path); !os.IsNotExist(err) {\n\treturn nil\n} else {\n\tif _, err := os.Stat(path); err == nil {\n\t\t_, _ = os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)\n\t}\n}\nreturn nil")),
+		Entry("an exists gate outside a missing gate", goCreateSource("if _, err := os.Stat(path); err == nil {\n\tif _, err := os.Stat(path); os.IsNotExist(err) {\n\t\t_, _ = os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)\n\t}\n}\nreturn nil")),
+	)
+
 	When("the existing exists-then-act form is analyzed alongside the new one (AC-8)", func() {
 		It("still reports every act of the existing list with its original recommendation", func() {
-			const original = "Don't gate a filesystem operation behind an os.Stat/os.Lstat check on the same path -- the file can be created, removed, or replaced between the check and the act (CWE-367/TOCTOU). Call the operation directly and handle its fs.ErrNotExist (or equivalent) error instead (EAFP-style); for stronger hardening, prefer errors.Is(err, fs.ErrNotExist) over string/type sniffing, and consider os.Root to scope filesystem access and further shrink this race."
 			for _, act := range []string{"os.Open(path)", "os.OpenFile(path, os.O_CREATE|os.O_EXCL, 0o600)", "os.Remove(path)", "os.RemoveAll(path)", "os.ReadFile(path)"} {
 				source := goCreateSource("if _, err := os.Stat(path); err == nil {\n\t_ = " + act + "\n}\nreturn nil")
 
 				findings := toctouFindings(analyzeGoToctou(analyzer, source).Findings)
 
 				Expect(findings).To(HaveLen(1), act)
-				Expect(findings[0].Recommendation).To(Equal(original), act)
+				Expect(findings[0].Recommendation).To(Equal(goExistsRecommendation), act)
 			}
 		})
 	})
