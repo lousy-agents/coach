@@ -186,6 +186,7 @@ var _ = Describe("Go TOCTOU missing-then-create detection (GitHub issue #922, CW
 		Entry("a negated case gate, because a case has no else (R2)", goCreateSource("_, err := os.Stat(path)\nswitch {\ncase !os.IsNotExist(err):\n\treturn os.Mkdir(path, 0o755)\n}\nreturn nil")),
 		Entry("a case that lists several expressions (R2)", goCreateSource("_, err := os.Stat(path)\nswitch {\ncase os.IsNotExist(err), other != nil:\n\treturn os.Mkdir(path, 0o755)\n}\nreturn nil")),
 		Entry("a switch whose initializer rebinds the error after the Stat", goCreateSource("_, err := os.Stat(path)\nswitch err := recheck(path); {\ncase os.IsNotExist(err):\n\treturn os.Mkdir(path, 0o755)\n}\nreturn nil")),
+		Entry("a not-exist test in the else if of an if whose initializer holds the Stat", goCreateSource("if _, err := os.Stat(path); err == nil {\n\treturn nil\n} else if os.IsNotExist(err) {\n\treturn os.Mkdir(path, 0o755)\n}\nreturn nil")),
 		Entry("a switch with a tag, whose cases compare against it", goCreateSource("_, err := os.Stat(path)\nswitch false {\ncase os.IsNotExist(err):\n\treturn os.Mkdir(path, 0o755)\n}\nreturn nil")),
 		Entry("a create from another package: ioutil.WriteFile", goCreateSource("if _, err := os.Stat(path); os.IsNotExist(err) {\n\treturn ioutil.WriteFile(path, nil, 0o600)\n}\nreturn nil")),
 		Entry("a create from another package: a method on a filesystem value", goCreateSource("if _, err := os.Stat(path); os.IsNotExist(err) {\n\t_, err = myfs.Create(path)\n}\nreturn nil")),

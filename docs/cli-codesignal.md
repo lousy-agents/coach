@@ -1284,7 +1284,7 @@ The rule does not match the following forms. Each is a known gap, not evidence t
 
 Go, exists then act:
 
-- A gate other than a direct `err == nil`: an `err != nil` early return, or a compound condition. A not-exist gate with an act of this form's list (`os.Open`, for example) is not matched either.
+- A gate other than a direct `err == nil`: an `err != nil` early return, or a compound condition. A not-exist gate with an act this form owns (`os.Open`, for example) is not matched by either form. `os.OpenFile` with `O_CREATE` and without `O_EXCL` is matched by the missing-then-create form.
 - A `Stat` or `Lstat` in a statement before the `if`, or one whose results are discarded.
 - An act other than the five listed, such as `os.Rename`. `os.OpenFile` is matched.
 - An act from another package, such as `ioutil.ReadFile`.
@@ -1293,6 +1293,7 @@ Go, exists then act:
 Go, missing then create:
 
 - The inverse form, where the missing branch returns and the create follows the `if`.
+- A `switch` with an initializer or a tag, and a not-exist test in the `else if` of an `if` whose initializer holds the `Stat`.
 - A path that differs in source text, such as `filepath.Join(base, "x")` against `base`, or an alias of the path. There is no `filepath.Clean` and no alias analysis.
 - An `os.OpenFile` whose flags are held in a variable, because only the flags expression's text is read.
 - An aliased import of `os`, `errors`, or `fs`. Package names are matched by text.

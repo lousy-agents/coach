@@ -55,10 +55,12 @@
 // in the guarded body; an existsSync combined via && or ||, a ternary, or a
 // for-loop condition; a negated if whose act sits only in the else branch
 // (TS/TSX); Go's inverse err != nil early-return form, and its mirror where
-// the not-exist branch returns and the create follows the if; a Go sentinel
-// gate used with an act of the exists-then-act list; a Go Stat/Lstat call
-// whose results are discarded rather than bound and gated; an os.OpenFile
-// whose flags are held in a variable; a Go error rebound, or another
+// the not-exist branch returns and the create follows the if; a Go switch
+// with an initializer or a tag, and a not-exist test in the else if of an if
+// whose initializer holds the Stat; a Go sentinel gate used with an act of
+// the exists-then-act list other than os.OpenFile with O_CREATE; a Go
+// Stat/Lstat call whose results are discarded rather than bound and gated; an
+// os.OpenFile whose flags are held in a variable; a Go error rebound, or another
 // statement placed, between the Stat and its gate; and a Go act call
 // reached only through a walk callback with no Stat/Lstat gate of its own.
 // Async-only pairs (e.g. fs.promises.access followed by an awaited read) are
