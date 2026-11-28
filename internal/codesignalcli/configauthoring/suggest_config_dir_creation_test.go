@@ -10,13 +10,15 @@ import (
 // These are pins for #932: EnsureDefaultSuggestConfigDir keeps its observable behaviour while it stops checking that
 // the directory is missing before it creates it. Each holds on main and must keep holding.
 
-func currentUmask() int {
-	mask := syscall.Umask(0)
-	syscall.Umask(mask)
-	return mask
+// withoutUmask clears the process umask for the test, so a mode that grants more than 0755 cannot hide behind it.
+func withoutUmask(t *testing.T) {
+	t.Helper()
+	previous := syscall.Umask(0)
+	t.Cleanup(func() { syscall.Umask(previous) })
 }
 
 func TestEnsureDefaultSuggestConfigDir_MissingDirectoryIsCreatedWithMode0755(t *testing.T) {
+	withoutUmask(t)
 	root := t.TempDir()
 
 	if err := EnsureDefaultSuggestConfigDir(root); err != nil {
@@ -27,7 +29,7 @@ func TestEnsureDefaultSuggestConfigDir_MissingDirectoryIsCreatedWithMode0755(t *
 	if err != nil || !info.IsDir() {
 		t.Fatalf("expected .lousy-agents to be a directory, got info=%v err=%v", info, err)
 	}
-	if want := os.FileMode(0o755 &^ currentUmask()); info.Mode().Perm() != want {
+	if want := os.FileMode(0o755); info.Mode().Perm() != want {
 		t.Fatalf("mode = %v, want %v", info.Mode().Perm(), want)
 	}
 }

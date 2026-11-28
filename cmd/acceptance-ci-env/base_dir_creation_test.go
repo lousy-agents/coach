@@ -8,14 +8,18 @@ import (
 	"testing"
 )
 
-// root. t.TempDir makes it and its parent 0700.
+// These are pins for #932: ownedBase keeps its observable behaviour while it stops checking that the cache root is
+// missing before it creates it. Each holds on main and must keep holding.
 
-func umaskNow() int {
-	mask := syscall.Umask(0)
-	syscall.Umask(mask)
-	return mask
+// withoutUmask clears the process umask for the test, so a mode that grants more than 0755 cannot hide behind it.
+func withoutUmask(t *testing.T) {
+	t.Helper()
+	previous := syscall.Umask(0)
+	t.Cleanup(func() { syscall.Umask(previous) })
 }
 
+// reachableDir is a temporary directory that a non-root user can search, as judgeBase requires of a root-owned cache
+// root. t.TempDir makes it and its parent 0700.
 func reachableDir(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -34,6 +38,7 @@ func baseAt(t *testing.T, path string) (string, error) {
 }
 
 func TestOwnedBase_MissingRootIsCreatedWithItsParentsAtMode0755(t *testing.T) {
+	withoutUmask(t)
 	want := filepath.Join(reachableDir(t), "a", "b", "cache")
 
 	got, err := baseAt(t, want)
@@ -45,7 +50,7 @@ func TestOwnedBase_MissingRootIsCreatedWithItsParentsAtMode0755(t *testing.T) {
 	if statErr != nil || !info.IsDir() {
 		t.Fatalf("expected a directory at %s, got info=%v err=%v", want, info, statErr)
 	}
-	if wantMode := os.FileMode(0o755 &^ umaskNow()); info.Mode().Perm() != wantMode {
+	if wantMode := os.FileMode(0o755); info.Mode().Perm() != wantMode {
 		t.Fatalf("mode = %v, want %v", info.Mode().Perm(), wantMode)
 	}
 }
