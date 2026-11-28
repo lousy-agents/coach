@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - .goreleaser.yaml
+      - .github/scripts/verify-go-version.sh
       - .github/workflows/release.yml
       - LICENSE
       - README.md
@@ -12,12 +13,16 @@ on:
       - pkg/**
       - go.mod
       - go.sum
+      - mise.toml
   push:
     tags:
       - "v*.*.*"
 
 permissions:
   contents: read
+
+env:
+  GOTOOLCHAIN: local
 
 jobs:
   snapshot:
@@ -31,10 +36,25 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - name: Set up Go via mise
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
-          go-version-file: go.mod
+          version: "2026.11.14"
+          install_args: go
+          experimental: true
+
+      - name: Cache Go build and modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
+      - name: Verify resolved Go version
+        run: .github/scripts/verify-go-version.sh
 
       - name: Run GoReleaser snapshot
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
@@ -59,13 +79,28 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - name: Set up Go via mise
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
-          go-version-file: go.mod
+          version: "2026.11.14"
+          install_args: go
+          experimental: true
+
+      - name: Cache Go build and modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
 
       - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Verify resolved Go version
+        run: .github/scripts/verify-go-version.sh
 
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0

@@ -1,8 +1,11 @@
 package validationtasks
 
 import (
+	"slices"
 	"strings"
 )
+
+const goVersionVerifierPath = ".github/scripts/verify-go-version.sh"
 
 func miseTomlMinVersion(toml string) string {
 	m := miseTomlMinVersionPattern.FindStringSubmatch(toml)
@@ -12,57 +15,85 @@ func miseTomlMinVersion(toml string) string {
 	return m[1]
 }
 
-func miseActionStepBodies(yml string) []string {
-	lines := strings.Split(yml, "\n")
-	var bodies []string
-	for i := 0; i < len(lines); i++ {
-		trimmed := strings.TrimSpace(lines[i])
-		if !strings.HasPrefix(trimmed, "- uses:") || !strings.Contains(trimmed, "jdx/mise-action@") {
-			continue
-		}
-		indent := len(lines[i]) - len(strings.TrimLeft(lines[i], " \t"))
-		end := indentedBlockEnd(lines, i+1, indent)
-
-		bodies = append(bodies, strings.Join(lines[i:end], "\n"))
-		i = end - 1
+func stepWithString(step parsedWorkflowStep, key string) (string, bool) {
+	raw, ok := step.With[key]
+	if !ok {
+		return "", false
 	}
-	return bodies
+	val, ok := raw.(string)
+	if !ok || strings.TrimSpace(val) == "" {
+		return "", false
+	}
+	return val, true
 }
 
-// indentedBlockEnd returns the index just past the run of lines from start
-// that are blank or indented deeper than indent: the body of the YAML list
-// item whose dash sits at indent.
-func indentedBlockEnd(lines []string, start, indent int) int {
-	end := start
-	for end < len(lines) {
-		if strings.TrimSpace(lines[end]) == "" {
-			end++
-			continue
-		}
-		lineIndent := len(lines[end]) - len(strings.TrimLeft(lines[end], " \t"))
-		if lineIndent <= indent {
-			break
-		}
-		end++
-	}
-	return end
+func isMiseActionUses(uses string) bool {
+	return strings.Contains(uses, "jdx/mise-action@")
 }
 
-func miseActionVersion(step string) (string, bool) {
-	for _, line := range strings.Split(step, "\n") {
+func miseStepProvisionsGo(step parsedWorkflowStep) bool {
+	if installDisabled(step.With["install"]) {
+		return false
+	}
+	if _, hasInlineToml := stepWithString(step, "mise_toml"); hasInlineToml {
+		return false
+	}
+	if _, hasToolVersions := stepWithString(step, "tool_versions"); hasToolVersions {
+		return false
+	}
+	args, ok := stepWithString(step, "install_args")
+	if !ok {
+		return true
+	}
+	return slices.Contains(strings.Fields(args), "go")
+}
+
+func installDisabled(raw any) bool {
+	switch v := raw.(type) {
+	case bool:
+		return !v
+	case string:
+		return strings.EqualFold(strings.TrimSpace(v), "false")
+	default:
+		return false
+	}
+}
+
+func stepInvokesGoVersionVerifier(step parsedWorkflowStep) bool {
+	for _, line := range strings.Split(step.Run, "\n") {
 		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "#") {
-			continue
+		if trimmed == goVersionVerifierPath || trimmed == "./"+goVersionVerifierPath {
+			return true
 		}
-		if !strings.HasPrefix(trimmed, "version:") {
-			continue
-		}
-		value := strings.TrimSpace(strings.TrimPrefix(trimmed, "version:"))
-		value = strings.Trim(value, `"'`)
-		if value == "" {
-			return "", false
-		}
-		return value, true
 	}
-	return "", false
+	return false
+}
+
+func jobProvisionsAndVerifiesGoBeforeGoReleaser(job parsedWorkflowJob) bool {
+	miseGoIdx := -1
+	verifyGoIdx := -1
+	goreleaserIdx := -1
+	for i, step := range job.Steps {
+		if miseGoIdx == -1 && isMiseActionUses(step.Uses) && miseStepProvisionsGo(step) {
+			miseGoIdx = i
+		}
+		if miseGoIdx >= 0 && verifyGoIdx == -1 && stepInvokesGoVersionVerifier(step) {
+			verifyGoIdx = i
+		}
+		if goreleaserIdx == -1 && strings.Contains(step.Uses, "goreleaser/goreleaser-action@") {
+			goreleaserIdx = i
+		}
+	}
+	return miseGoIdx >= 0 && verifyGoIdx > miseGoIdx && goreleaserIdx > verifyGoIdx
+}
+
+func effectiveEnvValue(workflowEnv, jobEnv map[string]string, key string) string {
+	if val, ok := jobEnv[key]; ok {
+		return strings.TrimSpace(val)
+	}
+	return strings.TrimSpace(workflowEnv[key])
+}
+
+func jobLocksGoToolchainLocal(workflowEnv, jobEnv map[string]string) bool {
+	return effectiveEnvValue(workflowEnv, jobEnv, "GOTOOLCHAIN") == "local"
 }
