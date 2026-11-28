@@ -240,6 +240,24 @@ var _ = Describe("Go TOCTOU missing-then-create detection (GitHub issue #922, CW
 		Entry("an exists gate outside a missing gate", goCreateSource("if _, err := os.Stat(path); err == nil {\n\tif _, err := os.Stat(path); os.IsNotExist(err) {\n\t\t_, _ = os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)\n\t}\n}\nreturn nil")),
 	)
 
+	DescribeTable("takes the evidence from the outermost gate of the form that owns the act",
+		func(source, check string) {
+			findings := toctouFindings(analyzeGoToctou(analyzer, source).Findings)
+
+			Expect(findings).To(HaveLen(1))
+			Expect(findings[0].Evidence).To(HavePrefix(check + " ... "))
+		},
+		Entry("two exists gates: the outer one",
+			goCreateSource("if _, err := os.Stat(path); err == nil {\n\tif _, err := os.Lstat(path); err == nil {\n\t\t_, _ = os.Open(path)\n\t}\n}\nreturn nil"),
+			"os.Stat(path)"),
+		Entry("two missing gates: the outer one",
+			goCreateSource("if _, err := os.Stat(path); os.IsNotExist(err) {\n\tif _, err := os.Lstat(path); os.IsNotExist(err) {\n\t\treturn os.Mkdir(path, 0o755)\n\t}\n}\nreturn nil"),
+			"os.Stat(path)"),
+		Entry("a missing gate around two exists gates: the outer exists gate",
+			goCreateSource("if _, err := os.Lstat(path); os.IsNotExist(err) {\n\tif _, err := os.Stat(path); err == nil {\n\t\tif _, err := os.Lstat(path); err == nil {\n\t\t\t_, _ = os.OpenFile(path, os.O_CREATE, 0o600)\n\t\t}\n\t}\n}\nreturn nil"),
+			"os.Stat(path)"),
+	)
+
 	When("the existing exists-then-act form is analyzed alongside the new one (AC-8)", func() {
 		It("still reports every act of the existing list with its original recommendation", func() {
 			for _, act := range []string{"os.Open(path)", "os.OpenFile(path, os.O_CREATE|os.O_EXCL, 0o600)", "os.Remove(path)", "os.RemoveAll(path)", "os.ReadFile(path)"} {
