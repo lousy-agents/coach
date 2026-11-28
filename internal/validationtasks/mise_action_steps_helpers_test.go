@@ -86,3 +86,14 @@ func jobProvisionsAndVerifiesGoBeforeGoReleaser(job parsedWorkflowJob) bool {
 	}
 	return miseGoIdx >= 0 && verifyGoIdx > miseGoIdx && goreleaserIdx > verifyGoIdx
 }
+
+func effectiveEnvValue(workflowEnv, jobEnv map[string]string, key string) string {
+	if val, ok := jobEnv[key]; ok {
+		return strings.TrimSpace(val)
+	}
+	return strings.TrimSpace(workflowEnv[key])
+}
+
+func jobLocksGoToolchainLocal(workflowEnv, jobEnv map[string]string) bool {
+	return effectiveEnvValue(workflowEnv, jobEnv, "GOTOOLCHAIN") == "local"
+}

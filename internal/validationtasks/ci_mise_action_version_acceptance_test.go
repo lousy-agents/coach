@@ -39,11 +39,11 @@ var _ = Describe("CI mise-action version pin", func() {
 				strings.Join(forbidden, "\n"))
 		})
 
-		It("fails if ci.yml lacks a mise step or any jdx/mise-action step omits a with.version equal to mise.toml min_version", func() {
+		It("fails if ci.yml lacks a mise step, any jdx/mise-action step omits with.version equal to mise.toml min_version, or workflows drift on the action digest", func() {
 			expectAllWorkflowsMiseActionPinnedToMinVersion(workflows, toml)
 		})
 
-		It("fails if release.yml omits mise.toml from pull_request.paths or omits Go-provisioning mise setup and version check before GoReleaser in snapshot or release", func() {
+		It("fails if release.yml omits mise.toml from pull_request.paths, omits Go-provisioning mise setup and version check before GoReleaser, or fails to lock GOTOOLCHAIN=local", func() {
 			expectReleaseWorkflowUsesMiseForGo(workflows)
 		})
 	})
@@ -56,6 +56,7 @@ func expectAllWorkflowsMiseActionPinnedToMinVersion(workflows []workflowDocument
 
 	ciMiseSteps := 0
 	var unpinned []string
+	miseActionRefs := make(map[string][]string)
 	for _, wf := range workflows {
 		for jobName, job := range wf.parsed.Jobs {
 			for idx, step := range job.Steps {
@@ -65,9 +66,11 @@ func expectAllWorkflowsMiseActionPinnedToMinVersion(workflows []workflowDocument
 				if wf.name == "ci.yml" {
 					ciMiseSteps++
 				}
+				location := fmt.Sprintf("%s job %s step %d (%s)", wf.name, jobName, idx+1, step.Uses)
+				miseActionRefs[strings.TrimSpace(step.Uses)] = append(miseActionRefs[strings.TrimSpace(step.Uses)], location)
 				version, ok := stepWithString(step, "version")
 				if !ok || version != minVersion {
-					unpinned = append(unpinned, fmt.Sprintf("%s job %s step %d (%s)", wf.name, jobName, idx+1, step.Uses))
+					unpinned = append(unpinned, location)
 				}
 			}
 		}
@@ -79,6 +82,10 @@ func expectAllWorkflowsMiseActionPinnedToMinVersion(workflows []workflowDocument
 	Expect(unpinned).To(BeEmpty(),
 		"%d jdx/mise-action step(s) omit a with.version input equal to mise.toml min_version %q:\n%s",
 		len(unpinned), minVersion, strings.Join(unpinned, "\n"))
+
+	Expect(miseActionRefs).To(HaveLen(1),
+		"all workflows must pin the same jdx/mise-action digest; found %d distinct refs: %v",
+		len(miseActionRefs), miseActionRefs)
 }
 
 func expectReleaseWorkflowUsesMiseForGo(workflows []workflowDocument) {
@@ -101,5 +108,8 @@ func expectReleaseWorkflowUsesMiseForGo(workflows []workflowDocument) {
 		Expect(jobProvisionsAndVerifiesGoBeforeGoReleaser(job)).To(BeTrue(),
 			"release.yml job %q must provision Go via jdx/mise-action and invoke %s before goreleaser/goreleaser-action",
 			jobName, goVersionVerifierPath)
+		Expect(jobLocksGoToolchainLocal(releaseWf.parsed.Env, job.Env)).To(BeTrue(),
+			"release.yml job %q must set GOTOOLCHAIN=local (at workflow or job env) so Go cannot silently switch toolchains",
+			jobName)
 	}
 }

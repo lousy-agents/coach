@@ -11,6 +11,7 @@ import (
 
 type parsedWorkflow struct {
 	On   yaml.Node                    `yaml:"on"`
+	Env  map[string]string            `yaml:"env"`
 	Jobs map[string]parsedWorkflowJob `yaml:"jobs"`
 }
 
@@ -23,6 +24,7 @@ type workflowPullRequestTrigger struct {
 }
 
 type parsedWorkflowJob struct {
+	Env   map[string]string    `yaml:"env"`
 	Steps []parsedWorkflowStep `yaml:"steps"`
 }
 

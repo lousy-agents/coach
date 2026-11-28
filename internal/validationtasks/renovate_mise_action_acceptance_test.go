@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -64,9 +65,23 @@ var _ = Describe("Renovate jdx/mise workflow updates", func() {
 				}
 			}
 			Expect(matchedWorkflows).To(BeNumerically(">=", 2), "expected both ci.yml and release.yml to use jdx/mise-action")
+			Expect(renovateGroupsPackage(config, "jdx/mise")).To(BeTrue(),
+				"renovate.json must group jdx/mise updates so mise.toml min_version and workflow pins bump together")
 		})
 	})
 })
+
+func renovateGroupsPackage(config renovateMiseConfig, pkg string) bool {
+	for _, rule := range config.PackageRules {
+		if strings.TrimSpace(rule.GroupName) == "" {
+			continue
+		}
+		if slices.Contains(rule.MatchPackageNames, pkg) {
+			return true
+		}
+	}
+	return false
+}
 
 type compiledRenovateMatcher struct {
 	filePatterns []*regexp.Regexp

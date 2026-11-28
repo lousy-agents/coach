@@ -122,3 +122,67 @@ func TestJobProvisionsAndVerifiesGoBeforeGoReleaser(t *testing.T) {
 		})
 	}
 }
+
+func TestJobLocksGoToolchainLocal(t *testing.T) {
+	tests := []struct {
+		name        string
+		workflowEnv map[string]string
+		jobEnv      map[string]string
+		want        bool
+	}{
+		{
+			name:        "workflow env sets local",
+			workflowEnv: map[string]string{"GOTOOLCHAIN": "local"},
+			want:        true,
+		},
+		{
+			name:   "job env sets local",
+			jobEnv: map[string]string{"GOTOOLCHAIN": "local"},
+			want:   true,
+		},
+		{
+			name:        "job env overriding workflow env to auto is rejected",
+			workflowEnv: map[string]string{"GOTOOLCHAIN": "local"},
+			jobEnv:      map[string]string{"GOTOOLCHAIN": "auto"},
+			want:        false,
+		},
+		{
+			name: "unset is rejected",
+			want: false,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := jobLocksGoToolchainLocal(tc.workflowEnv, tc.jobEnv); got != tc.want {
+				t.Fatalf("jobLocksGoToolchainLocal() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestRenovateGroupsPackage(t *testing.T) {
+	grouped := renovateMiseConfig{
+		PackageRules: []struct {
+			MatchPackageNames []string `json:"matchPackageNames"`
+			GroupName         string   `json:"groupName"`
+		}{
+			{MatchPackageNames: []string{"jdx/mise"}, GroupName: "jdx/mise"},
+		},
+	}
+	if !renovateGroupsPackage(grouped, "jdx/mise") {
+		t.Fatalf("expected grouped config to match jdx/mise")
+	}
+
+	ungrouped := renovateMiseConfig{
+		PackageRules: []struct {
+			MatchPackageNames []string `json:"matchPackageNames"`
+			GroupName         string   `json:"groupName"`
+		}{
+			{MatchPackageNames: []string{"jdx/mise"}, GroupName: ""},
+		},
+	}
+	if renovateGroupsPackage(ungrouped, "jdx/mise") {
+		t.Fatalf("expected empty groupName to be rejected")
+	}
+}
