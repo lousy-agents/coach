@@ -17,10 +17,14 @@ func miseActionStepBodies(yml string) []string {
 	var bodies []string
 	for i := 0; i < len(lines); i++ {
 		trimmed := strings.TrimSpace(lines[i])
-		if !strings.HasPrefix(trimmed, "- uses:") || !strings.Contains(trimmed, "jdx/mise-action@") {
+		isStepUses := strings.HasPrefix(trimmed, "- uses:") || strings.HasPrefix(trimmed, "uses:")
+		if !isStepUses || !strings.Contains(trimmed, "jdx/mise-action@") {
 			continue
 		}
 		indent := len(lines[i]) - len(strings.TrimLeft(lines[i], " \t"))
+		if strings.HasPrefix(trimmed, "uses:") && indent > 0 {
+			indent--
+		}
 		end := indentedBlockEnd(lines, i+1, indent)
 
 		bodies = append(bodies, strings.Join(lines[i:end], "\n"))
