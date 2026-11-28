@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - .goreleaser.yaml
+      - .github/scripts/verify-go-version.sh
       - .github/workflows/release.yml
       - LICENSE
       - README.md
@@ -50,10 +51,7 @@ jobs:
             ${{ runner.os }}-go-
 
       - name: Verify resolved Go version
-        run: |
-          expected="$(sed -n 's/^go = "\([^"]*\)"/\1/p' mise.toml | head -n1)"
-          actual="$(go version | awk '{print $3}')"
-          test -n "$expected" && test "$actual" = "go$expected" || { echo "expected go$expected, got $actual"; exit 1; }
+        run: .github/scripts/verify-go-version.sh
 
       - name: Run GoReleaser snapshot
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
@@ -99,10 +97,7 @@ jobs:
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
       - name: Verify resolved Go version
-        run: |
-          expected="$(sed -n 's/^go = "\([^"]*\)"/\1/p' mise.toml | head -n1)"
-          actual="$(go version | awk '{print $3}')"
-          test -n "$expected" && test "$actual" = "go$expected" || { echo "expected go$expected, got $actual"; exit 1; }
+        run: .github/scripts/verify-go-version.sh
 
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0

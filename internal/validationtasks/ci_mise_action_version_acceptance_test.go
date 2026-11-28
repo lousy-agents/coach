@@ -91,12 +91,15 @@ func expectReleaseWorkflowUsesMiseForGo(workflows []workflowDocument) {
 		"release.yml must define on.pull_request")
 	Expect(triggers.PullRequest.Paths).To(ContainElement("mise.toml"),
 		"release.yml on.pull_request.paths must include mise.toml so Go pin bumps trigger snapshot builds")
+	Expect(triggers.PullRequest.Paths).To(ContainElement(goVersionVerifierPath),
+		"release.yml on.pull_request.paths must include %s so verifier-only changes trigger snapshot builds",
+		goVersionVerifierPath)
 
 	for _, jobName := range []string{"snapshot", "release"} {
 		job, exists := releaseWf.parsed.Jobs[jobName]
 		Expect(exists).To(BeTrue(), "release.yml must define job %q", jobName)
 		Expect(jobProvisionsAndVerifiesGoBeforeGoReleaser(job)).To(BeTrue(),
-			"release.yml job %q must provision Go via jdx/mise-action and verify resolved go version against mise.toml before goreleaser/goreleaser-action",
-			jobName)
+			"release.yml job %q must provision Go via jdx/mise-action and invoke %s before goreleaser/goreleaser-action",
+			jobName, goVersionVerifierPath)
 	}
 }

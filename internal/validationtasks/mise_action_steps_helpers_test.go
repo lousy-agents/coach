@@ -5,6 +5,8 @@ import (
 	"strings"
 )
 
+const goVersionVerifierPath = ".github/scripts/verify-go-version.sh"
+
 func miseTomlMinVersion(toml string) string {
 	m := miseTomlMinVersionPattern.FindStringSubmatch(toml)
 	if m == nil {
@@ -43,6 +45,16 @@ func miseStepProvisionsGo(step parsedWorkflowStep) bool {
 	return slices.Contains(strings.Fields(args), "go")
 }
 
+func stepInvokesGoVersionVerifier(step parsedWorkflowStep) bool {
+	for _, line := range strings.Split(step.Run, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == goVersionVerifierPath || trimmed == "./"+goVersionVerifierPath {
+			return true
+		}
+	}
+	return false
+}
+
 func jobProvisionsAndVerifiesGoBeforeGoReleaser(job parsedWorkflowJob) bool {
 	miseGoIdx := -1
 	verifyGoIdx := -1
@@ -51,7 +63,7 @@ func jobProvisionsAndVerifiesGoBeforeGoReleaser(job parsedWorkflowJob) bool {
 		if miseGoIdx == -1 && isMiseActionUses(step.Uses) && miseStepProvisionsGo(step) {
 			miseGoIdx = i
 		}
-		if miseGoIdx >= 0 && verifyGoIdx == -1 && strings.Contains(step.Run, "go version") && strings.Contains(step.Run, "mise.toml") {
+		if miseGoIdx >= 0 && verifyGoIdx == -1 && stepInvokesGoVersionVerifier(step) {
 			verifyGoIdx = i
 		}
 		if goreleaserIdx == -1 && strings.Contains(step.Uses, "goreleaser/goreleaser-action@") {
