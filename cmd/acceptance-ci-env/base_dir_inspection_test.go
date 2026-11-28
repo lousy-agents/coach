@@ -52,30 +52,35 @@ func TestOwnedBase_AParentThatIsAFileFailsWithTheInspectionError(t *testing.T) {
 	}
 }
 
-func TestOwnedBase_AnUnsearchableParentFailsWithTheInspectionError(t *testing.T) {
+func TestOwnedBase_AnUnsearchableParentWithTheRootMissingFailsWithTheInspectionError(t *testing.T) {
+	expectInspectionErrorBehindAnUnsearchableParent(t, false)
+}
+
+func TestOwnedBase_AnUnsearchableParentWithTheRootPresentFailsWithTheInspectionError(t *testing.T) {
+	expectInspectionErrorBehindAnUnsearchableParent(t, true)
+}
+
+func expectInspectionErrorBehindAnUnsearchableParent(t *testing.T, rootExists bool) {
+	t.Helper()
 	if os.Geteuid() == 0 {
 		t.Skip("root ignores directory permissions, so the parent cannot be made unsearchable; `mise run acceptance-ci-env` runs it as non-root")
 	}
-	for name, rootExists := range map[string]bool{"the root missing": false, "the root present": true} {
-		t.Run(name, func(t *testing.T) {
-			parent := t.TempDir()
-			base := filepath.Join(parent, "cache")
-			if rootExists {
-				if err := os.Mkdir(base, 0o755); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if err := os.Chmod(parent, 0); err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { _ = os.Chmod(parent, 0o755) })
+	parent := t.TempDir()
+	base := filepath.Join(parent, "cache")
+	if rootExists {
+		if err := os.Mkdir(base, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Chmod(parent, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(parent, 0o755) })
 
-			got, err := baseAt(t, base)
+	got, err := baseAt(t, base)
 
-			want := "lstat " + base + ": permission denied"
-			if got != "" || err == nil || err.Error() != want {
-				t.Fatalf("ownedBase() = %q, %v, want no path and exactly %q", got, err, want)
-			}
-		})
+	want := "lstat " + base + ": permission denied"
+	if got != "" || err == nil || err.Error() != want {
+		t.Fatalf("ownedBase() = %q, %v, want no path and exactly %q", got, err, want)
 	}
 }
