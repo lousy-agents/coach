@@ -1,11 +1,17 @@
 {
   "id": "create-after-missing-check",
   "name": "Create after a missing-file check (TOCTOU)",
-  "source": "CWE-367: the canonical form, os.Stat reporting not-exist and then os.Create. Known miss: security.toctou_check_then_act gates on the file existing (os.Stat err == nil) and lists Open, OpenFile, Remove, RemoveAll and ReadFile as the acts, so this create-after-missing form is not reported",
+  "source": "CWE-367: the canonical form, os.Stat reporting not-exist and then os.Create. security.toctou_check_then_act reports a not-exist check followed by a create on the same path; the fix is an atomic O_EXCL create",
   "seed": "none",
-  "status": "not_covered",
+  "status": "covered",
   "expect": {
-    "bad": "none",
+    "bad": [
+      {
+        "rule_id": "security.toctou_check_then_act",
+        "path": "files/lock.go",
+        "subject": "path"
+      }
+    ],
     "good": "none"
   }
 }

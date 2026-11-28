@@ -394,9 +394,9 @@ var _ = Describe("coach-eval antipatterns (#871)", func() {
 
 		Expect(outcome.exitCode).To(Equal(0), outcome.stderr)
 		table := decodeTable(outcome.stdout)
-		Expect(table.Summary.NotCovered).To(ConsistOf("bypass-without-required-layer", "constructor-does-real-work", "create-after-missing-check", "global-mutable-state", "god-struct"))
+		Expect(table.Summary.NotCovered).To(ConsistOf("bypass-without-required-layer", "constructor-does-real-work", "global-mutable-state", "god-struct"))
 		expectKnownMissesSilent(table)
-		Expect(table.Summary.Pass).To(Equal(7), "seven covered fixtures pass; the known misses are not among them")
+		Expect(table.Summary.Pass).To(Equal(8), "eight covered fixtures pass; the known misses are not among them")
 	})
 
 	It("carries no finding of its own: Coach, scanning the committed fixture tree as a repository, reports nothing", func() {
