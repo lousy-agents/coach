@@ -25,7 +25,7 @@ type featureCollector struct {
 	// call's own source span (see checkGoTOCTOUCheckThenAct), since a
 	// nested Stat-gated if on the same path resolves the same act call
 	// once per enclosing guard.
-	goToctouActSeen map[goToctouLocationKey]bool
+	goToctouActSeen map[goToctouLocationKey]goToctouRecorded
 	mutatesSeen     map[mutatesInputKey]bool
 }
 
@@ -44,10 +44,12 @@ func (c *featureCollector) walk(n engine.Node, source []byte, blockDepth int, in
 	case "if_statement":
 		c.metrics.Ifs++
 		c.checkGoTOCTOUCheckThenAct(n, source)
+		c.checkGoTOCTOUMissingThenCreate(n, source)
 	case "for_statement":
 		c.metrics.Fors++
 	case "expression_switch_statement":
 		c.metrics.ExprSwitches++
+		c.checkGoTOCTOUMissingSwitch(n, source)
 	case "type_switch_statement":
 		c.metrics.TypeSwitches++
 	case "select_statement":

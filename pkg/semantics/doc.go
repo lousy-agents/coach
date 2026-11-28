@@ -35,24 +35,37 @@
 // TS/TSX (ts_toctou.go) detects a bare existsSync/fs.existsSync call as an
 // if/while condition guarding a same-path act call (readFileSync,
 // writeFileSync, appendFileSync, unlinkSync, rmSync, bare or fs. form); Go
-// (go_toctou.go) detects an os.Stat/os.Lstat call bound by the if
-// statement's own initializer (if _, err := os.Stat(p); err == nil) whose
-// error result is gated by a direct err == nil comparison guarding a
-// same-path act call (os.Open, os.OpenFile, os.Remove, os.RemoveAll,
-// os.ReadFile); a Stat/Lstat call in a preceding statement is never
-// considered. Both detectors match path identity by Tree-sitter source-text
+// (go_toctou.go) detects two forms. Exists, then act: an os.Stat/os.Lstat
+// call bound by the if statement's own initializer (if _, err := os.Stat(p);
+// err == nil) whose error result is gated by a direct err == nil comparison
+// guarding a same-path act call (os.Open, os.OpenFile, os.Remove,
+// os.RemoveAll, os.ReadFile). Missing, then create (go_toctou_missing_*.go,
+// go_toctou_create_acts.go):
+// an os.Stat/os.Lstat result, bound by the if's initializer or by the
+// statement immediately before an if or a tagless switch, tested for not
+// existing (os.IsNotExist(err), errors.Is(err, fs.ErrNotExist) or
+// os.ErrNotExist, alone or as err != nil && test) with a same-path create
+// act (os.Create, os.WriteFile, os.Mkdir, os.MkdirAll, or os.OpenFile whose
+// flags hold O_CREATE and not O_EXCL) in the missing branch; its
+// recommendation names an atomic create rather than handling ErrNotExist.
+// Both detectors match path identity by Tree-sitter source-text
 // equality only — no alias analysis and no path.join/path.resolve
-// reconstruction — so several conservative forms are known, intentional
+// reconstruction, and package names (os, errors, fs) by text, so an aliased
+// import is a miss — so several conservative forms are known, intentional
 // non-detections rather than bugs: a bare existsSync with no following act
 // in the guarded body; an existsSync combined via && or ||, a ternary, or a
 // for-loop condition; a negated if whose act sits only in the else branch
-// (TS/TSX); Go's inverse err != nil early-return form; a Go sentinel gate
-// such as errors.Is(err, fs.ErrNotExist) or os.IsNotExist(err) used as the
-// sole success-path check instead of a direct nil comparison; a Go
-// Stat/Lstat call whose results are discarded rather than bound and gated;
-// and a Go act call reached only through a walk callback with no
-// Stat/Lstat gate of its own. Async-only pairs (e.g. fs.promises.access
-// followed by an awaited read) are out of scope for v1 in both languages.
+// (TS/TSX); Go's inverse err != nil early-return form, and its mirror where
+// the not-exist branch returns and the create follows the if; a Go switch
+// with an initializer or a tag, and a not-exist test in the else if of an if
+// whose initializer holds the Stat; a Go sentinel gate used with an act of
+// the exists-then-act list other than os.OpenFile with O_CREATE; a Go
+// Stat/Lstat call whose results are discarded rather than bound and gated; an
+// os.OpenFile whose flags are held in a variable; a Go error rebound, or another
+// statement placed, between the Stat and its gate; and a Go act call
+// reached only through a walk callback with no Stat/Lstat gate of its own.
+// Async-only pairs (e.g. fs.promises.access followed by an awaited read) are
+// out of scope for v1 in both languages.
 //
 // Concurrency: an *Analyzer holds no backend-held resources between calls —
 // AnalyzeBytes creates and closes its own Parser, Tree, Query, and

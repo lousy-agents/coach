@@ -1270,24 +1270,36 @@ regardless of layers.
 
 ### `security.toctou_check_then_act`
 
-This rule is a syntactic pattern match. Each gating `if` or `while` that matches yields one medium-severity finding, located at the first matching act in its body. Later acts under the same gate get no finding of their own. The finding does not change the exit code. **No finding means only that this syntactic rule did not match.** It does not show that the code is free of time-of-check-to-time-of-use races. The report's all-clear line, `No active CodeSignal findings`, describes the rules that ran. It says nothing more about this race.
+This rule is a syntactic pattern match. Each gating `if` or `while` that matches yields one medium-severity finding, located at the first matching act in its body. Later acts under the same gate get no finding of their own. In Go, a `case` of a tagless `switch` can also be the gate, and its body is searched the same way. The finding does not change the exit code. **No finding means only that this syntactic rule did not match.** It does not show that the code is free of time-of-check-to-time-of-use races. The report's all-clear line, `No active CodeSignal findings`, describes the rules that ran. It says nothing more about this race.
 
 The rule matches these shapes:
 
-- **Go.** An `if` whose initializer binds the second result of `os.Stat` or `os.Lstat` to an identifier (`_, err := os.Stat(p)`, or with `=`), whose condition is `err == nil` (or `nil == err`), and whose body calls `os.Open`, `os.OpenFile`, `os.Remove`, `os.RemoveAll`, or `os.ReadFile` on the same first-argument text `p`. The body is searched through nested statements and function literals.
+- **Go, exists then act.** An `if` whose initializer binds the second result of `os.Stat` or `os.Lstat` to an identifier (`_, err := os.Stat(p)`, or with `=`), whose condition is `err == nil` (or `nil == err`), and whose body calls `os.Open`, `os.OpenFile`, `os.Remove`, `os.RemoveAll`, or `os.ReadFile` on the same first-argument text `p`. The body is searched through nested statements and function literals.
+- **Go, missing then create.** An `os.Stat` or `os.Lstat` result tested for not existing: `os.IsNotExist(err)`, `errors.Is(err, fs.ErrNotExist)`, or `errors.Is(err, os.ErrNotExist)`, alone or as the right side of `err != nil && …`. The missing branch then calls `os.Create`, `os.WriteFile`, `os.Mkdir`, `os.MkdirAll`, or `os.OpenFile` with `O_CREATE` and without `O_EXCL` in its flags, on the same first-argument text. The Stat may be bound in the `if`'s own initializer, in the statement immediately before the `if`, or in the statement immediately before a tagless `switch` whose `case` holds only the test. A negated test (`!os.IsNotExist(err)` on its own) guards the `else` branch. The recommendation depends on the act: an atomic `O_EXCL` create for `Create`, `WriteFile` and `OpenFile`, a direct `os.Mkdir` that treats `fs.ErrExist` as the existing case, and dropping the check for `MkdirAll`. `os.MkdirAll` is reported although the race is benign for that call, because the rule is a pattern report and the recommendation says so.
 - **TypeScript and TSX.** An `if` or `while` whose condition is a bare call `existsSync(p)` or `<object>.existsSync(p)`, and whose body (the `if`'s consequence, or the `while`'s body) calls `readFileSync`, `writeFileSync`, `appendFileSync`, `unlinkSync`, or `rmSync` on the same first-argument text `p`. The callee may be bare or a member of any object. The body is searched through nested statements and functions.
 
 The rule matches names, not bindings. In TypeScript and TSX, `cache.existsSync(p)` followed by `cache.readFileSync(p)` matches even when `cache` is not `fs`, and so does a user-defined `existsSync`.
 
 The rule does not match the following forms. Each is a known gap, not evidence that the code is safe.
 
-Go:
+Go, exists then act:
 
-- A gate other than a direct `err == nil`: an `err != nil` early return, `errors.Is(err, fs.ErrNotExist)`, `os.IsNotExist(err)`, or a compound condition.
+- A gate other than a direct `err == nil`: an `err != nil` early return, or a compound condition. A not-exist gate with an act this form owns (`os.Open`, for example) is not matched by either form. `os.OpenFile` with `O_CREATE` and without `O_EXCL` is matched by the missing-then-create form.
 - A `Stat` or `Lstat` in a statement before the `if`, or one whose results are discarded.
-- An act other than the five listed, such as `os.Create`, `os.Mkdir`, `os.MkdirAll`, `os.WriteFile`, or `os.Rename`. `os.OpenFile` is matched.
+- An act other than the five listed, such as `os.Rename`. `os.OpenFile` is matched.
 - An act from another package, such as `ioutil.ReadFile`.
 - An act in a walk callback on the callback's own path variable, such as `os.Remove(q)` where `q` is not the gated `p`. Only the gated text is matched, so an act inside a callback is matched when it names `p`.
+
+Go, missing then create:
+
+- The inverse form, where the missing branch returns and the create follows the `if`.
+- A `switch` with an initializer or a tag, and a not-exist test in the `else if` of an `if` whose initializer holds the `Stat`.
+- A path that differs in source text, such as `filepath.Join(base, "x")` against `base`, or an alias of the path. There is no `filepath.Clean` and no alias analysis.
+- An `os.OpenFile` whose flags are held in a variable, because only the flags expression's text is read.
+- An aliased import of `os`, `errors`, or `fs`. Package names are matched by text.
+- Another statement, or a rebinding of the error, between the `Stat` and the test, and a test on a different error variable. No data flow is followed through `err`.
+- A negated test combined with `err != nil &&`, because its `else` also holds `err == nil`; a negated `case`, because a case has no `else`; and a `case` that lists several expressions.
+- `os.CreateTemp` and `os.MkdirTemp`, which have no path to check, and `os.Symlink`, `os.Link` and `os.Rename`, whose path is not the first argument.
 
 TypeScript and TSX:
 

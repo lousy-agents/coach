@@ -36,15 +36,33 @@ var _ = Describe("the security.toctou_check_then_act rule's documented boundary 
 		Expect(text).To(ContainSubstring("`cache.existsSync(p)` followed by `cache.readFileSync(p)` matches even when `cache` is not `fs`"))
 	})
 
+	DescribeTable("says the Go missing-then-create form matches each gate spelling and each create act (#922)",
+		func(matched string) {
+			Expect(documentText("docs/cli-codesignal.md")).To(ContainSubstring(matched))
+		},
+		Entry("os.IsNotExist as a gate", "`os.IsNotExist(err)`, `errors.Is(err, fs.ErrNotExist)`, or `errors.Is(err, os.ErrNotExist)`"),
+		Entry("the create acts", "`os.Create`, `os.WriteFile`, `os.Mkdir`, `os.MkdirAll`, or `os.OpenFile` with `O_CREATE` and without `O_EXCL`"),
+	)
+
+	DescribeTable("no longer lists a not-exist gate used with a create act as a known miss (#922)",
+		func(oldMiss string) {
+			Expect(documentText("docs/cli-codesignal.md")).NotTo(ContainSubstring(oldMiss))
+		},
+		Entry("the gates as non-detections", "`err != nil` early return, `errors.Is(err, fs.ErrNotExist)`, `os.IsNotExist(err)`, or a compound condition"),
+		Entry("the create acts as non-acts", "`os.Create`, `os.Mkdir`, `os.MkdirAll`, `os.WriteFile`, or `os.Rename`"),
+	)
+
 	DescribeTable("names each known miss the rule has",
 		func(miss string) {
 			Expect(documentText("docs/cli-codesignal.md")).To(ContainSubstring(miss))
 		},
 		Entry("the Go err != nil early return", "an `err != nil` early return"),
-		Entry("the Go errors.Is sentinel gate", "`errors.Is(err, fs.ErrNotExist)`"),
-		Entry("the Go os.IsNotExist gate", "`os.IsNotExist(err)`"),
 		Entry("a Stat in a statement before the if", "A `Stat` or `Lstat` in a statement before the `if`"),
-		Entry("the Go create acts that are not matched", "`os.Create`, `os.Mkdir`, `os.MkdirAll`, `os.WriteFile`, or `os.Rename`"),
+		Entry("the Go act that the exists-then-act list does not hold", "An act other than the five listed, such as `os.Rename`."),
+		Entry("the Go inverse form of missing then create", "The inverse form, where the missing branch returns and the create follows the `if`."),
+		Entry("an os.OpenFile whose flags are held in a variable", "An `os.OpenFile` whose flags are held in a variable"),
+		Entry("an aliased os, errors, or fs import", "An aliased import of `os`, `errors`, or `fs`."),
+		Entry("a negated test combined with err != nil", "A negated test combined with `err != nil &&`"),
 		Entry("the Go walk callback acting on its own path variable", "An act in a walk callback on the callback's own path variable"),
 		Entry("an act from another package", "An act from another package, such as `ioutil.ReadFile`."),
 		Entry("the TypeScript do-while loop", "a `do` … `while` loop"),
@@ -120,6 +138,45 @@ func f(p string) error {
 	}
 	_, err := os.Open(p)
 	return err
+}
+`, 0),
+		Entry("a Go not-exist gate followed by a create on the same path reports one finding",
+			"toctou.go", `package main
+
+import "os"
+
+func f(p string) error {
+	if _, err := os.Stat(p); os.IsNotExist(err) {
+		_, err := os.Create(p)
+		return err
+	}
+	return nil
+}
+`, 1),
+		Entry("a Go Stat in the preceding statement, tested for not existing, followed by a Mkdir reports one finding",
+			"toctou.go", `package main
+
+import "os"
+
+func f(p string) error {
+	_, err := os.Lstat(p)
+	if os.IsNotExist(err) {
+		return os.Mkdir(p, 0o755)
+	}
+	return err
+}
+`, 1),
+		Entry("a Go atomic O_EXCL create under a not-exist gate reports none",
+			"toctou.go", `package main
+
+import "os"
+
+func f(p string) error {
+	if _, err := os.Stat(p); os.IsNotExist(err) {
+		_, err := os.OpenFile(p, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		return err
+	}
+	return nil
 }
 `, 0),
 		Entry("a Go walk callback that acts on the gated path reports one finding",

@@ -15,21 +15,20 @@ var goToctouActCallNames = map[string]bool{
 	"ReadFile":  true,
 }
 
-// findGoToctouActCall searches n's subtree (including inside any nested
+// findGoCallInSubtree searches n's subtree (including inside any nested
 // statements/if -- this detector does no scope resolution, only syntactic
-// call/argument-text matching) for a call_expression named in
-// goToctouActCallNames on the "os" package whose first argument's source
-// text equals pathText, returning the first one found or nil.
-func findGoToctouActCall(n engine.Node, source []byte, pathText string) engine.Node {
+// call/argument-text matching) for the first call_expression accepted by
+// match, or nil.
+func findGoCallInSubtree(n engine.Node, match func(engine.Node) bool) engine.Node {
 	if n == nil {
 		return nil
 	}
-	if goToctouActMatch(n, source, pathText) {
+	if n.Kind() == "call_expression" && match(n) {
 		return n
 	}
 	count := n.ChildCount()
 	for i := 0; i < count; i++ {
-		if found := findGoToctouActCall(n.Child(i), source, pathText); found != nil {
+		if found := findGoCallInSubtree(n.Child(i), match); found != nil {
 			return found
 		}
 	}
@@ -37,9 +36,6 @@ func findGoToctouActCall(n engine.Node, source []byte, pathText string) engine.N
 }
 
 func goToctouActMatch(n engine.Node, source []byte, pathText string) bool {
-	if n.Kind() != "call_expression" {
-		return false
-	}
 	pkg, name, ok := goSelectorCallInfo(n, source)
 	if !ok || pkg != "os" || !goToctouActCallNames[name] {
 		return false
