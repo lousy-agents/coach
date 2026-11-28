@@ -32,10 +32,13 @@ func isMiseActionUses(uses string) bool {
 }
 
 func miseStepProvisionsGo(step parsedWorkflowStep) bool {
-	if install, ok := step.With["install"].(bool); ok && !install {
+	if installDisabled(step.With["install"]) {
 		return false
 	}
 	if _, hasInlineToml := stepWithString(step, "mise_toml"); hasInlineToml {
+		return false
+	}
+	if _, hasToolVersions := stepWithString(step, "tool_versions"); hasToolVersions {
 		return false
 	}
 	args, ok := stepWithString(step, "install_args")
@@ -43,6 +46,17 @@ func miseStepProvisionsGo(step parsedWorkflowStep) bool {
 		return true
 	}
 	return slices.Contains(strings.Fields(args), "go")
+}
+
+func installDisabled(raw any) bool {
+	switch v := raw.(type) {
+	case bool:
+		return !v
+	case string:
+		return strings.EqualFold(strings.TrimSpace(v), "false")
+	default:
+		return false
+	}
 }
 
 func stepInvokesGoVersionVerifier(step parsedWorkflowStep) bool {

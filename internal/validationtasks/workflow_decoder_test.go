@@ -50,8 +50,18 @@ func TestMiseStepProvisionsGoRejectsOverrides(t *testing.T) {
 			want: false,
 		},
 		{
+			name: "install string false",
+			step: parsedWorkflowStep{Uses: "jdx/mise-action@abc", With: map[string]any{"install": "false", "install_args": "go"}},
+			want: false,
+		},
+		{
 			name: "inline mise_toml override",
 			step: parsedWorkflowStep{Uses: "jdx/mise-action@abc", With: map[string]any{"mise_toml": "[tools]\ngo = \"1.26.0\""}},
+			want: false,
+		},
+		{
+			name: "inline tool_versions override",
+			step: parsedWorkflowStep{Uses: "jdx/mise-action@abc", With: map[string]any{"tool_versions": "go 1.26.0"}},
 			want: false,
 		},
 	}
