@@ -30,6 +30,12 @@ func isMiseActionUses(uses string) bool {
 }
 
 func miseStepProvisionsGo(step parsedWorkflowStep) bool {
+	if install, ok := step.With["install"].(bool); ok && !install {
+		return false
+	}
+	if _, hasInlineToml := stepWithString(step, "mise_toml"); hasInlineToml {
+		return false
+	}
 	args, ok := stepWithString(step, "install_args")
 	if !ok {
 		return true
@@ -37,16 +43,20 @@ func miseStepProvisionsGo(step parsedWorkflowStep) bool {
 	return slices.Contains(strings.Fields(args), "go")
 }
 
-func jobProvisionsGoBeforeGoReleaser(job parsedWorkflowJob) bool {
+func jobProvisionsAndVerifiesGoBeforeGoReleaser(job parsedWorkflowJob) bool {
 	miseGoIdx := -1
+	verifyGoIdx := -1
 	goreleaserIdx := -1
 	for i, step := range job.Steps {
 		if miseGoIdx == -1 && isMiseActionUses(step.Uses) && miseStepProvisionsGo(step) {
 			miseGoIdx = i
 		}
+		if miseGoIdx >= 0 && verifyGoIdx == -1 && strings.Contains(step.Run, "go version") && strings.Contains(step.Run, "mise.toml") {
+			verifyGoIdx = i
+		}
 		if goreleaserIdx == -1 && strings.Contains(step.Uses, "goreleaser/goreleaser-action@") {
 			goreleaserIdx = i
 		}
 	}
-	return miseGoIdx >= 0 && goreleaserIdx > miseGoIdx
+	return miseGoIdx >= 0 && verifyGoIdx > miseGoIdx && goreleaserIdx > verifyGoIdx
 }

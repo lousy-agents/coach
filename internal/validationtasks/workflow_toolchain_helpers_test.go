@@ -10,7 +10,7 @@ import (
 )
 
 type parsedWorkflow struct {
-	On   workflowTriggers             `yaml:"on"`
+	On   yaml.Node                    `yaml:"on"`
 	Jobs map[string]parsedWorkflowJob `yaml:"jobs"`
 }
 
@@ -28,12 +28,32 @@ type parsedWorkflowJob struct {
 
 type parsedWorkflowStep struct {
 	Uses string         `yaml:"uses"`
+	Run  string         `yaml:"run"`
 	With map[string]any `yaml:"with"`
 }
 
 type workflowDocument struct {
 	name   string
 	parsed parsedWorkflow
+}
+
+func unmarshalWorkflow(raw []byte) (parsedWorkflow, error) {
+	var parsed parsedWorkflow
+	if err := yaml.Unmarshal(raw, &parsed); err != nil {
+		return parsedWorkflow{}, err
+	}
+	return parsed, nil
+}
+
+func decodeWorkflowTriggers(onNode yaml.Node) (workflowTriggers, error) {
+	if onNode.Kind != yaml.MappingNode {
+		return workflowTriggers{}, nil
+	}
+	var triggers workflowTriggers
+	if err := onNode.Decode(&triggers); err != nil {
+		return workflowTriggers{}, err
+	}
+	return triggers, nil
 }
 
 func readWorkflowDocuments(workflowsDir string) ([]workflowDocument, error) {
@@ -54,8 +74,8 @@ func readWorkflowDocuments(workflowsDir string) ([]workflowDocument, error) {
 		if err != nil {
 			return nil, err
 		}
-		var parsed parsedWorkflow
-		if err := yaml.Unmarshal(raw, &parsed); err != nil {
+		parsed, err := unmarshalWorkflow(raw)
+		if err != nil {
 			return nil, err
 		}
 		docs = append(docs, workflowDocument{name: entry.Name(), parsed: parsed})
