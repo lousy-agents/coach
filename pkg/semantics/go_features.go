@@ -25,7 +25,7 @@ type featureCollector struct {
 	// call's own source span (see checkGoTOCTOUCheckThenAct), since a
 	// nested Stat-gated if on the same path resolves the same act call
 	// once per enclosing guard.
-	goToctouActSeen map[goToctouLocationKey]bool
+	goToctouActSeen map[goToctouLocationKey]goToctouRecorded
 	mutatesSeen     map[mutatesInputKey]bool
 }
 

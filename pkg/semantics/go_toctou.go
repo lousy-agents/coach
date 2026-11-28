@@ -62,24 +62,38 @@ func (c *featureCollector) checkGoTOCTOUCheckThenAct(n engine.Node, source []byt
 		return
 	}
 
-	c.recordGoToctouFinding(statCall, act, pathText, goToctouExistsRecommendation, source)
+	c.recordGoToctouFinding(statCall, act, pathText, goToctouExistsRecommendation, true, source)
+}
+
+// goToctouRecorded remembers which finding owns an act span and whether the
+// exists-then-act form produced it.
+type goToctouRecorded struct {
+	index      int
+	existsForm bool
 }
 
 // recordGoToctouFinding appends the finding for act unless another gate
 // already reported it, deduping by the act call's own span. Nested gates on
-// the same path resolve the same act once per enclosing guard.
-func (c *featureCollector) recordGoToctouFinding(statCall, act engine.Node, pathText, recommendation string, source []byte) {
+// the same path resolve the same act once per enclosing guard. An os.OpenFile
+// with O_CREATE belongs to both forms; the exists-then-act finding replaces a
+// create finding recorded first, so the result does not depend on which gate
+// encloses the other.
+func (c *featureCollector) recordGoToctouFinding(statCall, act engine.Node, pathText, recommendation string, existsForm bool, source []byte) {
 	loc := locationFromNode(act)
 	key := goToctouLocationKey{startByte: loc.StartByte, endByte: loc.EndByte}
 	if c.goToctouActSeen == nil {
-		c.goToctouActSeen = map[goToctouLocationKey]bool{}
+		c.goToctouActSeen = map[goToctouLocationKey]goToctouRecorded{}
 	}
-	if c.goToctouActSeen[key] {
+	finding := newGoTOCTOUCheckThenActFinding(statCall, act, pathText, recommendation, source)
+	if seen, ok := c.goToctouActSeen[key]; ok {
+		if existsForm && !seen.existsForm {
+			c.findings[seen.index] = finding
+			c.goToctouActSeen[key] = goToctouRecorded{index: seen.index, existsForm: true}
+		}
 		return
 	}
-	c.goToctouActSeen[key] = true
-
-	c.findings = append(c.findings, newGoTOCTOUCheckThenActFinding(statCall, act, pathText, recommendation, source))
+	c.goToctouActSeen[key] = goToctouRecorded{index: len(c.findings), existsForm: existsForm}
+	c.findings = append(c.findings, finding)
 }
 
 const goToctouExistsRecommendation = "Don't gate a filesystem operation behind an os.Stat/os.Lstat check on the same path -- the file can be created, removed, or replaced between the check and the act (CWE-367/TOCTOU). Call the operation directly and handle its fs.ErrNotExist (or equivalent) error instead (EAFP-style); for stronger hardening, prefer errors.Is(err, fs.ErrNotExist) over string/type sniffing, and consider os.Root to scope filesystem access and further shrink this race."

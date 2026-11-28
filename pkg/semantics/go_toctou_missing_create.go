@@ -42,7 +42,7 @@ func (c *featureCollector) recordGoToctouCreate(statCall, missing engine.Node, s
 		return
 	}
 	_, actName, _ := goSelectorCallInfo(act, source)
-	c.recordGoToctouFinding(statCall, act, pathText, goToctouCreateRecommendation(actName), source)
+	c.recordGoToctouFinding(statCall, act, pathText, goToctouCreateRecommendation(actName), false, source)
 }
 
 // goPrecedingStatement returns the statement immediately before n in its
@@ -58,7 +58,7 @@ func goPrecedingStatement(n engine.Node) engine.Node {
 		if child.StartByte() == n.StartByte() && child.EndByte() == n.EndByte() && child.Kind() == n.Kind() {
 			return previous
 		}
-		if child.Kind() != "comment" {
+		if child.Kind() != "comment" && child.Kind() != ";" {
 			previous = child
 		}
 	}
