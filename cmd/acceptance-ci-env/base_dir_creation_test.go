@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-// These are pins for #932: ownedBase keeps its observable behaviour while it stops checking that the cache root is
-// missing before it creates it. Each holds on main and must keep holding.
+// ownedBase creates a missing cache root and its parents at exactly 0755, judges what is on disk before it reports a
+// creation failure, and returns the creation error only when nothing is there to judge.
 
 // withoutUmask clears the process umask for the test, so a mode that grants more than 0755 cannot hide behind it.
 func withoutUmask(t *testing.T) {

@@ -7,8 +7,7 @@ import (
 	"testing"
 )
 
-// These are pins for #932: EnsureDefaultSuggestConfigDir keeps its observable behaviour while it stops checking that
-// the directory is missing before it creates it. Each holds on main and must keep holding.
+// EnsureDefaultSuggestConfigDir creates a missing .lousy-agents at exactly 0755 and leaves an existing one unchanged.
 
 // withoutUmask clears the process umask for the test, so a mode that grants more than 0755 cannot hide behind it.
 func withoutUmask(t *testing.T) {
