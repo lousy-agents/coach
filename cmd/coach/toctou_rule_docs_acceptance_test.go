@@ -122,6 +122,45 @@ func f(p string) error {
 	return err
 }
 `, 0),
+		Entry("a Go not-exist gate followed by a create on the same path reports one finding",
+			"toctou.go", `package main
+
+import "os"
+
+func f(p string) error {
+	if _, err := os.Stat(p); os.IsNotExist(err) {
+		_, err := os.Create(p)
+		return err
+	}
+	return nil
+}
+`, 1),
+		Entry("a Go Stat in the preceding statement, tested for not existing, followed by a Mkdir reports one finding",
+			"toctou.go", `package main
+
+import "os"
+
+func f(p string) error {
+	_, err := os.Lstat(p)
+	if os.IsNotExist(err) {
+		return os.Mkdir(p, 0o755)
+	}
+	return err
+}
+`, 1),
+		Entry("a Go atomic O_EXCL create under a not-exist gate reports none",
+			"toctou.go", `package main
+
+import "os"
+
+func f(p string) error {
+	if _, err := os.Stat(p); os.IsNotExist(err) {
+		_, err := os.OpenFile(p, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		return err
+	}
+	return nil
+}
+`, 0),
 		Entry("a Go walk callback that acts on the gated path reports one finding",
 			"toctou.go", `package main
 
