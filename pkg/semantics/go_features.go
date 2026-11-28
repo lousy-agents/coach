@@ -44,10 +44,12 @@ func (c *featureCollector) walk(n engine.Node, source []byte, blockDepth int, in
 	case "if_statement":
 		c.metrics.Ifs++
 		c.checkGoTOCTOUCheckThenAct(n, source)
+		c.checkGoTOCTOUMissingThenCreate(n, source)
 	case "for_statement":
 		c.metrics.Fors++
 	case "expression_switch_statement":
 		c.metrics.ExprSwitches++
+		c.checkGoTOCTOUMissingSwitch(n, source)
 	case "type_switch_statement":
 		c.metrics.TypeSwitches++
 	case "select_statement":

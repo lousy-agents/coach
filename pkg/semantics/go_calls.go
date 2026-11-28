@@ -45,3 +45,25 @@ func goCallFirstArgument(call engine.Node) engine.Node {
 	}
 	return nil
 }
+
+// goCallArgumentAt returns call's index'th argument expression, or nil if
+// call has fewer arguments.
+func goCallArgumentAt(call engine.Node, index int) engine.Node {
+	args := call.ChildByFieldName("arguments")
+	if args == nil {
+		return nil
+	}
+	seen := 0
+	for i := 0; i < args.ChildCount(); i++ {
+		child := args.Child(i)
+		switch child.Kind() {
+		case "(", ")", ",":
+			continue
+		}
+		if seen == index {
+			return child
+		}
+		seen++
+	}
+	return nil
+}

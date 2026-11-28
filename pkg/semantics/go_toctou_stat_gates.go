@@ -14,28 +14,32 @@ var goToctouStatCallNames = map[string]bool{
 }
 
 // goStatInitializerCall extracts an os.Stat/os.Lstat call from ifStmt's own
-// "initializer" field and reports the identifier bound to its second
-// (error) result value -- Stat/Lstat's signature is (FileInfo, error), so
-// the second bound identifier is always the error result regardless of its
-// name. Go's grammar uses "short_var_declaration" for `:=` and
-// "assignment_statement" for `=`; both share the same "left"/"right" field
-// shapes, so both are handled identically here. It reports call == nil for
-// any other initializer shape, a left side that doesn't bind exactly two
-// values, or a right side that isn't exactly one os.Stat/os.Lstat
-// call_expression.
+// "initializer" field; see goStatBinding for the accepted shape.
 func goStatInitializerCall(ifStmt engine.Node, source []byte) (call engine.Node, errName string) {
-	init := ifStmt.ChildByFieldName("initializer")
-	if init == nil {
+	return goStatBinding(ifStmt.ChildByFieldName("initializer"), source)
+}
+
+// goStatBinding reads stmt as an os.Stat/os.Lstat call whose two results are
+// bound, and reports the identifier bound to the second (error) result --
+// Stat/Lstat's signature is (FileInfo, error), so that identifier is the
+// error regardless of its name. Go's grammar uses "short_var_declaration"
+// for `:=` and "assignment_statement" for `=`; both share the same
+// "left"/"right" field shapes, so both are handled identically here. It
+// reports call == nil for any other statement shape, a left side that
+// doesn't bind exactly two values, or a right side that isn't exactly one
+// os.Stat/os.Lstat call_expression.
+func goStatBinding(stmt engine.Node, source []byte) (call engine.Node, errName string) {
+	if stmt == nil {
 		return nil, ""
 	}
-	switch init.Kind() {
+	switch stmt.Kind() {
 	case "short_var_declaration", "assignment_statement":
 	default:
 		return nil, ""
 	}
 
-	left := init.ChildByFieldName("left")
-	right := init.ChildByFieldName("right")
+	left := stmt.ChildByFieldName("left")
+	right := stmt.ChildByFieldName("right")
 	if left == nil || right == nil {
 		return nil, ""
 	}
