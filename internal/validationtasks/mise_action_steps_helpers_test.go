@@ -1,6 +1,7 @@
 package validationtasks
 
 import (
+	"slices"
 	"strings"
 )
 
@@ -12,61 +13,40 @@ func miseTomlMinVersion(toml string) string {
 	return m[1]
 }
 
-func miseActionStepBodies(yml string) []string {
-	lines := strings.Split(yml, "\n")
-	var bodies []string
-	for i := 0; i < len(lines); i++ {
-		trimmed := strings.TrimSpace(lines[i])
-		isStepUses := strings.HasPrefix(trimmed, "- uses:") || strings.HasPrefix(trimmed, "uses:")
-		if !isStepUses || !strings.Contains(trimmed, "jdx/mise-action@") {
-			continue
-		}
-		indent := len(lines[i]) - len(strings.TrimLeft(lines[i], " \t"))
-		if strings.HasPrefix(trimmed, "uses:") && indent > 0 {
-			indent--
-		}
-		end := indentedBlockEnd(lines, i+1, indent)
-
-		bodies = append(bodies, strings.Join(lines[i:end], "\n"))
-		i = end - 1
+func stepWithString(step parsedWorkflowStep, key string) (string, bool) {
+	raw, ok := step.With[key]
+	if !ok {
+		return "", false
 	}
-	return bodies
+	val, ok := raw.(string)
+	if !ok || strings.TrimSpace(val) == "" {
+		return "", false
+	}
+	return val, true
 }
 
-// indentedBlockEnd returns the index just past the run of lines from start
-// that are blank or indented deeper than indent: the body of the YAML list
-// item whose dash sits at indent.
-func indentedBlockEnd(lines []string, start, indent int) int {
-	end := start
-	for end < len(lines) {
-		if strings.TrimSpace(lines[end]) == "" {
-			end++
-			continue
-		}
-		lineIndent := len(lines[end]) - len(strings.TrimLeft(lines[end], " \t"))
-		if lineIndent <= indent {
-			break
-		}
-		end++
-	}
-	return end
+func isMiseActionUses(uses string) bool {
+	return strings.Contains(uses, "jdx/mise-action@")
 }
 
-func miseActionVersion(step string) (string, bool) {
-	for _, line := range strings.Split(step, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "#") {
-			continue
-		}
-		if !strings.HasPrefix(trimmed, "version:") {
-			continue
-		}
-		value := strings.TrimSpace(strings.TrimPrefix(trimmed, "version:"))
-		value = strings.Trim(value, `"'`)
-		if value == "" {
-			return "", false
-		}
-		return value, true
+func miseStepProvisionsGo(step parsedWorkflowStep) bool {
+	args, ok := stepWithString(step, "install_args")
+	if !ok {
+		return true
 	}
-	return "", false
+	return slices.Contains(strings.Fields(args), "go")
+}
+
+func jobProvisionsGoBeforeGoReleaser(job parsedWorkflowJob) bool {
+	miseGoIdx := -1
+	goreleaserIdx := -1
+	for i, step := range job.Steps {
+		if miseGoIdx == -1 && isMiseActionUses(step.Uses) && miseStepProvisionsGo(step) {
+			miseGoIdx = i
+		}
+		if goreleaserIdx == -1 && strings.Contains(step.Uses, "goreleaser/goreleaser-action@") {
+			goreleaserIdx = i
+		}
+	}
+	return miseGoIdx >= 0 && goreleaserIdx > miseGoIdx
 }

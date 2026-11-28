@@ -12,6 +12,7 @@ on:
       - pkg/**
       - go.mod
       - go.sum
+      - mise.toml
   push:
     tags:
       - "v*.*.*"

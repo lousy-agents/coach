@@ -5,11 +5,35 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"go.yaml.in/yaml/v4"
 )
 
+type parsedWorkflow struct {
+	On   workflowTriggers             `yaml:"on"`
+	Jobs map[string]parsedWorkflowJob `yaml:"jobs"`
+}
+
+type workflowTriggers struct {
+	PullRequest *workflowPullRequestTrigger `yaml:"pull_request"`
+}
+
+type workflowPullRequestTrigger struct {
+	Paths []string `yaml:"paths"`
+}
+
+type parsedWorkflowJob struct {
+	Steps []parsedWorkflowStep `yaml:"steps"`
+}
+
+type parsedWorkflowStep struct {
+	Uses string         `yaml:"uses"`
+	With map[string]any `yaml:"with"`
+}
+
 type workflowDocument struct {
-	name string
-	body string
+	name   string
+	parsed parsedWorkflow
 }
 
 func readWorkflowDocuments(workflowsDir string) ([]workflowDocument, error) {
@@ -30,22 +54,33 @@ func readWorkflowDocuments(workflowsDir string) ([]workflowDocument, error) {
 		if err != nil {
 			return nil, err
 		}
-		docs = append(docs, workflowDocument{name: entry.Name(), body: string(raw)})
+		var parsed parsedWorkflow
+		if err := yaml.Unmarshal(raw, &parsed); err != nil {
+			return nil, err
+		}
+		docs = append(docs, workflowDocument{name: entry.Name(), parsed: parsed})
 	}
 	sort.Slice(docs, func(i, j int) bool { return docs[i].name < docs[j].name })
 	return docs, nil
 }
 
-func forbiddenSetupActionSteps(doc workflowDocument) []string {
+func forbiddenSetupActions(doc workflowDocument) []string {
 	var hits []string
-	for _, line := range strings.Split(doc.body, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "#") {
-			continue
-		}
-		if strings.Contains(trimmed, "actions/setup-go") || strings.Contains(trimmed, "actions/setup-node") {
-			hits = append(hits, doc.name+": "+trimmed)
+	for jobName, job := range doc.parsed.Jobs {
+		for _, step := range job.Steps {
+			if strings.Contains(step.Uses, "actions/setup-go") || strings.Contains(step.Uses, "actions/setup-node") {
+				hits = append(hits, doc.name+" ("+jobName+"): "+step.Uses)
+			}
 		}
 	}
 	return hits
+}
+
+func findWorkflow(docs []workflowDocument, name string) (workflowDocument, bool) {
+	for _, doc := range docs {
+		if doc.name == name {
+			return doc, true
+		}
+	}
+	return workflowDocument{}, false
 }
