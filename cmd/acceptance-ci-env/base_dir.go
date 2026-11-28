@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -19,14 +18,12 @@ func ownedBase() (string, error) {
 	if base == "" {
 		base = filepath.Join(os.TempDir(), "coach-ci-env-"+strconv.Itoa(os.Geteuid()))
 	}
+	mkdirErr := os.MkdirAll(base, 0o755)
 	info, err := os.Lstat(base)
-	if errors.Is(err, fs.ErrNotExist) {
-		if err := os.MkdirAll(base, 0o755); err != nil {
-			return "", err
-		}
-		info, err = os.Lstat(base)
-	}
 	if err != nil {
+		if mkdirErr != nil {
+			return "", mkdirErr
+		}
 		return "", err
 	}
 	if err := judgeBase(base, info); err != nil {
