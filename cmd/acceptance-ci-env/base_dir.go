@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -21,7 +22,7 @@ func ownedBase() (string, error) {
 	mkdirErr := os.MkdirAll(base, 0o755)
 	info, err := os.Lstat(base)
 	if err != nil {
-		if mkdirErr != nil {
+		if mkdirErr != nil && errors.Is(err, fs.ErrNotExist) {
 			return "", mkdirErr
 		}
 		return "", err
