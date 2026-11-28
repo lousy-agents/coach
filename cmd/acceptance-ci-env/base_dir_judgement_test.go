@@ -7,8 +7,8 @@ import (
 )
 
 func TestOwnedBase_ExistingRootIsJudgedAsToday(t *testing.T) {
-	t.Run("a directory writable by its group", func(t *testing.T) { expectRefusedWritable(t, 0o775) })
-	t.Run("a directory writable by others", func(t *testing.T) { expectRefusedWritable(t, 0o777) })
+	t.Run("a directory writable by its group only", func(t *testing.T) { expectRefusedWritable(t, 0o775) })
+	t.Run("a directory writable by others only", func(t *testing.T) { expectRefusedWritable(t, 0o757) })
 
 	t.Run("a symlink to a directory", func(t *testing.T) {
 		base := filepath.Join(t.TempDir(), "cache")

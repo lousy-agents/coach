@@ -64,18 +64,18 @@ func toctouEvidenceFrom(analyzer *semantics.Analyzer, queue <-chan string) []str
 	return reported
 }
 
-// toctouEvidenceOf reports the evidence of each toctou finding in the file. A file that cannot be read or parsed is
-// left to the compiler.
+// toctouEvidenceOf reports the evidence of each toctou finding in the file. A file that cannot be read or analysed is
+// reported as well, so it cannot hide a race.
 func toctouEvidenceOf(analyzer *semantics.Analyzer, path string) []string {
 	source, err := os.ReadFile(path)
 	if err != nil {
-		return nil
+		return []string{path + ": not analysed: " + err.Error()}
 	}
 	result, err := analyzer.AnalyzeBytes(context.Background(), semantics.FileInput{
 		Path: path, Language: semantics.LanguageGo, Content: source,
 	})
 	if err != nil {
-		return nil
+		return []string{path + ": not analysed: " + err.Error()}
 	}
 	var reported []string
 	for _, finding := range result.Findings {
