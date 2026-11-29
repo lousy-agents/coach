@@ -246,6 +246,8 @@ var _ = Describe("BuildGoLayerBypass", func() {
 			Expect(result.Coverage.Complete).To(BeFalse(), "an ambiguous required layer must not report a complete search")
 			Expect(result.Coverage.Counts["source_sink_pairs_evaluated"]).To(Equal(0),
 				"an ambiguous required layer must not claim any pair was evaluated, got %+v", result.Coverage.Counts)
+			Expect(result.Coverage.Counts["source_sink_pairs_truncated"]).To(Equal(result.Coverage.Counts["source_sink_pairs_total"]),
+				"every pair is reported as skipped when the search never ran, got %+v", result.Coverage.Counts)
 		})
 	})
 

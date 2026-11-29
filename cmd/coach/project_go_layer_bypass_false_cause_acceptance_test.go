@@ -170,7 +170,7 @@ var _ = Describe("coach codesignal reports why architecture.layer_bypass is inco
 			})
 			Expect(failures).NotTo(BeEmpty())
 			for _, failure := range failures {
-				Expect(failure.Message).To(And(ContainSubstring("Go toolchain"), ContainSubstring("PATH"), ContainSubstring("install Go")), "%s: %q", failure.Code, failure.Message)
+				Expect(failure.Message).To(And(ContainSubstring("Go toolchain"), ContainSubstring("PATH"), ContainSubstring("install Go or add its bin directory to PATH, then re-run")), "%s: %q", failure.Code, failure.Message)
 			}
 		})
 	})
