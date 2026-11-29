@@ -161,6 +161,16 @@ var _ = Describe("the first-screen block names the base side's own cause (#962)"
 		})
 	})
 
+	When("the base's coverage names no cause that could have made it incomplete", func() {
+		// Pin: this holds before the field exists. Only a call diagnostic that a complete run carries too is there, so
+		// there is no cause to name and the instruction to scan the base stays.
+		It("keeps the instruction to scan the base", func() {
+			report := diff(completeHead, incompleteBase(diagnostic("project_call_unresolved_interface")))
+
+			Expect(block(report)).To(Equal([]string{baseHeadline, instruction}))
+		})
+	})
+
 	When("the base side was expected but unavailable, so the report carries no coverage for it", func() {
 		// Pin: this holds before the field exists. With nothing to read there is no cause to name, so the instruction
 		// to scan the base stays.
