@@ -24,7 +24,8 @@ func writeGoFileAt(path, source string) {
 // The live tree has no race, so the spec over it can only pass; this one gives the walk and the workers a tree that has
 // some. Every worker gets work, the walk's first and last paths are racy ones (the clean decoys sort between them), and
 // the files the walk promises to leave out hold races too, so a walk that drops findings, skips a path or includes them
-// cannot pass. A `.git` file, as a git worktree has, must not hide the files beside it.
+// cannot pass. A `.git` file, as a git worktree has, must not hide the files beside it, and a racy production file whose
+// name or directory merely resembles an excluded one (`.github`, `nodeprobe`, `contest.go`, `pkg_testing`) must be found.
 var _ = Describe("the walk and the workers of the tree-wide toctou spec", func() {
 	It("report exactly the racy production files of a tree, and none of the files it leaves out", func() {
 		root := GinkgoT().TempDir()
@@ -39,6 +40,12 @@ var _ = Describe("the walk and the workers of the tree-wide toctou spec", func()
 		writeGoFileAt(filepath.Join(root, ".git", "hooks", "race.go"), racyGoSource)
 		writeGoFileAt(filepath.Join(root, "node_modules", "dep", "race.go"), racyGoSource)
 		writeGoFileAt(filepath.Join(root, "docs", "notes.txt"), racyGoSource)
+		writeGoFileAt(filepath.Join(root, "docs", "cargo"), racyGoSource)
+		for _, name := range []string{".github/race.go", "nodeprobe/race.go", "pkgcontest/contest.go", "pkg_testing/race.go"} {
+			path := filepath.Join(root, filepath.FromSlash(name))
+			writeGoFileAt(path, racyGoSource)
+			want = append(want, path+": os.Stat(p) ... os.Create(p)")
+		}
 		writeGoFileAt(filepath.Join(root, "pkgdirnamed.go", "clean.go"), cleanGoSource)
 		writeGoFileAt(filepath.Join(root, "worktree", ".git"), "gitdir: /elsewhere\n")
 		worktreeRace := filepath.Join(root, "worktree", "race.go")
