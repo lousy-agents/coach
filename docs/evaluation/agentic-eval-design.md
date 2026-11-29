@@ -759,7 +759,7 @@ Each exit code below maps one condition. "R" means the run can be resumed.
       "row_kind": "seeded | twin | near_miss | lookalike_na | trap | edge_allowed | edge_forbidden | edge_required",
       "scope": "file | function", "path": "string", "subject": "string or null", "lines": [12, 48],
       "language": "go | typescript | tsx; required when the manifest lists several",
-      "count": 1, "confidence": "low | medium | high", "recommendation": { "contains": ["fragment"], "excludes": ["fragment"] }, "basis": "docs/cli-codesignal.md#rule-ids | #268 AC-2",
+      "count": 1, "confidence": "low | medium | high", "recommendation": { "contains": ["fragment"], "excludes": ["fragment"] }, "basis": "docs/cli-codesignal.md#rule-ids | #268",
       "shape": "catalogue id", "twin_of": "row_id or null",
       "operator": "string", "seed_method": "mutation | real_fix",
       "inverse_predicate": "string"
@@ -778,7 +778,7 @@ Each exit code below maps one condition. "R" means the run can be resumed.
 
 The join key is `(source.sha, rule_id, path, subject, lines)`; within one manifest, no two rows share `(rule_id, path, subject, lines)`. This repository's census manifest excludes `eval/**` and `vendor/`, and filters before sampling (c.2, c.3).
 
-Only a `fire` row may assert on the finding it expects: `count` (exactly that many findings for the row's `(rule_id, path, subject)`; absent means at least one), `confidence`, and a `recommendation` given as fragments Coach's advice must contain or must not contain (each at most 80 characters, never the whole sentence). Each such assertion needs a `basis` that points at a published definition, a `docs/` Markdown path with an optional anchor or an issue, and never at Coach's output, a run, a report or a census record (section 6, item 5). Nothing requires a `must_not_fire` row beside a `fire` row, so two `fire` rows can grade two variants of one rule differently. `eval/internal/evalmanifest` parses and validates these rows.
+Only a `fire` row may assert on the finding it expects: `count` (exactly that many findings for the row's `(rule_id, path, subject)`, the same on every row that names that triple; absent means at least one), `confidence`, and a `recommendation` given as fragments Coach's advice must contain or must not contain (each at most 80 characters, and a row's `contains` fragments at most 80 together, never the whole sentence). Each such assertion needs a `basis` that is exactly one pointer at a published definition, a `docs/` Markdown path with an optional anchor or an issue `#N`, with no other words, and never at Coach's output, a run, a report or a census record (section 6, item 5). Nothing requires a `must_not_fire` row beside a `fire` row, so two `fire` rows can grade two variants of one rule differently. `eval/internal/evalmanifest` parses and validates these rows.
 
 ### `eval/patterns/references.json` and the profile (#872)
 
