@@ -27,6 +27,7 @@ var (
 		"detection":  "eval/internal/evaldetect",
 		"grading":    "eval/internal/evalgrade",
 		"real-code":  "eval/internal/evalhistory",
+		"schema":     "eval/internal/evalmanifest",
 	}
 
 	// evalAllowedEdges are imports the ADR-007 fences leave open.
@@ -41,6 +42,27 @@ var (
 		{"tooling", "entities"},
 	}
 )
+
+// schemaForbiddenEdges are the fences of the schema ring: no production ring imports it, and it imports no ring at all.
+func schemaForbiddenEdges() [][2]string {
+	var edges [][2]string
+	for _, production := range productionRings {
+		edges = append(edges, [2]string{production, "schema"}, [2]string{"schema", production})
+	}
+	for _, other := range append([]string{"tooling"}, evalRings...) {
+		edges = append(edges, [2]string{"schema", other})
+	}
+	return edges
+}
+
+// schemaAllowedEdges are the importers the schema ring is there for: every other evaluation ring, and tooling.
+func schemaAllowedEdges() [][2]string {
+	var edges [][2]string
+	for _, importer := range append([]string{"tooling"}, evalRings...) {
+		edges = append(edges, [2]string{importer, "schema"})
+	}
+	return edges
+}
 
 // evalForbiddenEdges derives every edge the ADR-007 eval fences forbid:
 // production and eval rings may not import each other, eval rings may not
@@ -100,7 +122,9 @@ func commitRingEdge(fromRing, toRing string) string {
 }
 
 var _ = Describe("the eval rings in this repository's policy", func() {
-	entries := append(ringEdgeEntries(evalForbiddenEdges(), true), ringEdgeEntries(evalAllowedEdges, false)...)
+	forbidden := append(evalForbiddenEdges(), schemaForbiddenEdges()...)
+	allowed := append(append([][2]string{}, evalAllowedEdges...), schemaAllowedEdges()...)
+	entries := append(ringEdgeEntries(forbidden, true), ringEdgeEntries(allowed, false)...)
 
 	DescribeTable("an import across a ring boundary",
 		func(fromRing, toRing string, forbidden bool) {

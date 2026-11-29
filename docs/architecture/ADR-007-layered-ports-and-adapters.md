@@ -64,7 +64,7 @@ The direction is enforced at two grains.
 | real-code | `eval/internal/evalhistory`, `eval/internal/evalcensus`, `eval/internal/evalpatterns` |
 | schema | `eval/internal/evalmanifest` |
 
-The evaluation rings fence each other: generation and detection may not import each other, neither may import grading, grading may import only detection among them, and real-code may not import generation or grading, nor be imported by them. These fences keep a grader from sharing code with the generator whose output it checks (`docs/evaluation/agentic-eval-design.md` §9).
+The evaluation rings fence each other: generation and detection may not import each other, neither may import grading, grading may import only detection among them, and real-code may not import generation or grading, nor be imported by them. These fences keep a grader from sharing code with the generator whose output it checks (`docs/evaluation/agentic-eval-design.md` §9). The schema ring exists so that the operators, the runner and the graders can state expectations in one row vocabulary without importing one another; it holds types and their validation only, with no logic beyond validation and no I/O, so that it cannot become a package every ring imports for convenience.
 
 **Layers inside the application shells.** `internal/codesignalcli` (the CLI) and `internal/coachapi` (the platform API and worker) each sit in the adapters ring as a whole, because each wraps the inner rings for one delivery mechanism. Inside each shell, the same four-layer shape repeats at package grain:
 
