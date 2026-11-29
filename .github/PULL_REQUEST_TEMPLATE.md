@@ -54,6 +54,8 @@ Closes <!-- #N -->
 | --- | --- |
 | | |
 
+- [ ] When a rule's trigger or evidence changed (`pkg/codesignal/rule_*.go`, or a project rule in `internal/codesignalcli/*_project_backend.go`): its rule version is bumped, or the reason no bump is needed is stated (or N/A).
+
 ## Acceptance-test-first
 <!-- Required for features and bug fixes. Pure refactors/docs: mark N/A + why. -->
 - Policy: failing acceptance test landed BEFORE production implementation
