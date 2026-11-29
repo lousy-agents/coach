@@ -16,7 +16,7 @@ func tsWrappedExpressionInner(expr engine.Node) engine.Node {
 	for i := 0; i < count; i++ {
 		child := expr.Child(i)
 		switch child.Kind() {
-		case "(", ")", "!":
+		case "(", ")", "!", "type_arguments":
 			continue
 		default:
 			return child

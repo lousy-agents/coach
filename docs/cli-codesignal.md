@@ -906,7 +906,7 @@ path: , kind: worktree_scan_incomplete, message: an untracked nested repository 
   `base_project_layer_bypass_coverage_incomplete` and
   `project_layer_bypass_required_layer_unmatched` /
   `base_project_layer_bypass_required_layer_unmatched` (the policy's
-  `required_layer` matched no package, named in its message) diagnostics, and
+  `required_layer` matched no package for Go, or has no file under its prefixes for TypeScript, named in its message) diagnostics, and
   `project_change_lifecycle_indeterminate` for a project change degraded to
   `lifecycle: unknown` — additionally carries optional `side` (`"head"` or
   `"base"`) and `revision` (that side's resolved commit SHA — for `base`, the
@@ -1039,7 +1039,7 @@ Report order).
 
 Three rules are gated by counts rather than a metric value, and none emits `high`. Like the four metric thresholds above, these values are fixed in the released `coach`: no flag or policy key changes them.
 
-- `structure.constructor_density` and `structure.pointer_return_density` report a file's `constructor_func` or `pointer_return` findings only when that file has at least 2 findings of that kind (`densityGateThreshold` in `pkg/codesignal/registry.go`). Below that, they are ignored. Both emit `low`.
+- `structure.constructor_density` and `structure.pointer_return_density` are judgments about a file. Each yields one signal for the file, and only when the file has at least 2 `constructor_func` or `pointer_return` findings (`densityGateThreshold` in `pkg/codesignal/registry.go`); below that, they are ignored. The signal has no `subject`, its `location` is the first matching function, its `related_locations` list every matching function in source order (the text report prints a `related:` line for each), and its `machine_evidence` holds the `count` that reached the rule and the `threshold` it reached. Its `evidence` is a fixed sentence that names neither a function nor the count, so a function added to a file that is already flagged leaves the signal `existing`, with `changed` true when the new function is in a changed range, and does not read as one resolved and one introduced. `rule_version` is `"2"`: version 1 reported one signal for each matching function, so the fingerprints of both rules changed once, and a baseline kept from an earlier build reads as resolved and introduced on the first comparison. Both emit `low`.
 - `structure.react_component_orchestration_density` emits `medium` for a TypeScript or TSX component with at least 3 unique state domains, at least 1 coordinated transition and at least 3 workspace branches (`reactStateDomainMinUnique`, `reactStateDomainMinTransitions` and `reactStateDomainMinBranches` in `pkg/codesignal/rule_react_orchestration.go`). It also needs one supporting signal: an effect transition that updates two or more bindings, any transition that updates three or more, an imperative UI call, or a shared panel dependency (`reactOrchestrationSupportingMet` in the same file).
 
 Only `complexity.cognitive_complexity` and `complexity.max_nesting_depth` can
@@ -1316,6 +1316,8 @@ regardless of layers.
 ### `state.hidden_input_mutation`
 
 A function that writes through one of its parameters yields one finding for each parameter, however many writes it makes. The finding's `subject` is `<function>:<parameter>`, its `location` is the first write, and its `related_locations` list every write in source order, the first included. The text report prints each as a `related: <path>:<line>` line. A write in a closure inside the function belongs to the function's finding. Two functions that share a name, such as two methods of one name on different receivers, or two anonymous callbacks under one function, are two findings, because the finding follows the declaration, not the name.
+
+A write or mutating call counts when its receiver reaches the parameter through any number of parentheses, non-null assertions (`p!`), and type assertions (`p as T`, `<T>p`, `p satisfies T`), so `(violations as Violation[]).push(x)` is reported as `violations.push(x)` is, which is how a `readonly` parameter is written to.
 
 The finding's `evidence` is `writes through parameter <parameter>`. It names no write, so adding a write to a function that is already reported leaves the finding's fingerprint as it was: the finding stays `existing`, and `changed` is true when any of its writes is in a changed range.
 
