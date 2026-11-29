@@ -29,6 +29,18 @@ func TestStripTempDirLeavesPathsInTheRepository(t *testing.T) {
 	}
 }
 
+func TestStripTempDirOfAUnixTemporaryDirectoryKeepsBackslashes(t *testing.T) {
+	const temp = "/tmp/projectmodel-callgraph-123"
+	for name, tc := range map[string]struct{ message, want string }{
+		"a backslash in a file name":            {temp + `/pkg/a\b.go:1:1: z`, `pkg/a\b.go:1:1: z`},
+		"a backslash right after the directory": {temp + `\pkg\s.go:1:1: z`, `\pkg\s.go:1:1: z`},
+	} {
+		if got := stripTempDir(tc.message, temp); got != tc.want {
+			t.Errorf("%s: stripTempDir(%q) = %q, want %q", name, tc.message, got, tc.want)
+		}
+	}
+}
+
 func TestStripTempDirOfAWindowsTemporaryDirectory(t *testing.T) {
 	const temp = `C:\Temp\projectmodel-callgraph-123`
 	for name, tc := range map[string]struct{ message, want string }{
@@ -38,6 +50,9 @@ func TestStripTempDirOfAWindowsTemporaryDirectory(t *testing.T) {
 		"two files":                              {temp + `\a.go:1:1: x` + "\n" + temp + `\b\c.go:2:2: y`, "a.go:1:1: x\nb/c.go:2:2: y"},
 		"a backslash in the text after the file": {temp + `\a.go:1:1: cannot use C:\other\x`, `a.go:1:1: cannot use C:\other\x`},
 		"a sibling that only starts like it":     {temp + `-other\a.go:1:1: z`, temp + `-other\a.go:1:1: z`},
+		"a path ended by a tab":                  {temp + "\\pkg\\s.go\tsub\\dir", "pkg/s.go\tsub\\dir"},
+		"a path ended by a space":                {temp + `\pkg is at D\x and is bad`, `pkg is at D\x and is bad`},
+		"a path ended by a colon":                {temp + `\a.go:C\x`, `a.go:C\x`},
 		"the directory alone":                    {"directory " + temp + " is not a module", "directory  is not a module"},
 		"a path outside the temporary directory": {`C:\Go\src\x.go:3:1: y`, `C:\Go\src\x.go:3:1: y`},
 	} {

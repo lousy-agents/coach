@@ -114,10 +114,31 @@ func stripTempDir(msg, tempDir string) string {
 			continue
 		}
 		stripped.WriteString(msg[:at])
-		msg = strings.TrimPrefix(msg[end:], "/")
+		msg = repositoryPathAfterTempDir(msg[end:], strings.Contains(tempDir, `\`))
 	}
 	stripped.WriteString(msg)
 	return stripped.String()
+}
+
+// repositoryPathAfterTempDir drops the separator that follows the temporary directory and, when the directory is a Windows
+// one, writes the rest of that path (up to the position or the next word) with slashes, as the repository names it.
+func repositoryPathAfterTempDir(rest string, windows bool) string {
+	separators := "/"
+	if windows {
+		separators = `/\`
+	}
+	if rest == "" || !strings.ContainsRune(separators, rune(rest[0])) {
+		return rest
+	}
+	rest = rest[1:]
+	if !windows {
+		return rest
+	}
+	end := strings.IndexAny(rest, " :\t\r\n")
+	if end < 0 {
+		end = len(rest)
+	}
+	return strings.ReplaceAll(rest[:end], `\`, "/") + rest[end:]
 }
 
 // isPathNameByte reports whether b can continue the name of a directory: a message that names
