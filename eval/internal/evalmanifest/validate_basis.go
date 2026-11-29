@@ -7,9 +7,10 @@ import (
 	"strings"
 )
 
-// basisPattern accepts what a person can open and read: a Markdown document under docs/ (with an optional anchor), or an
-// issue, each optionally followed by words. A run, a report, a census record or a source file of Coach is not a definition.
-var basisPattern = regexp.MustCompile(`^(docs/[A-Za-z0-9_./-]+\.md(#[A-Za-z0-9_-]+)?|#[0-9]+)(\s.*)?$`)
+// basisPattern accepts exactly one pointer to what a person can open and read: a Markdown document under docs/ with an
+// optional anchor, or an issue, and nothing before or after it. Words beside it are where "copied from a run" would be
+// written. A run, a report, a census record or a source file of Coach is not a definition.
+var basisPattern = regexp.MustCompile(`^(docs/[A-Za-z0-9_./-]+\.md(#[A-Za-z0-9_-]+)?|#[0-9]+)$`)
 
 // basisProblems requires a basis of a row that asserts on a finding, and judges its format.
 func (r Row) basisProblems(name string, asserted []string) []Problem {
@@ -20,21 +21,14 @@ func (r Row) basisProblems(name string, asserted []string) []Problem {
 }
 
 func (r Row) basisFormatProblems(name string) []Problem {
-	if r.Basis == "" {
+	if r.Basis == "" || (basisPattern.MatchString(r.Basis) && !climbsOutOfDocs(r.Basis)) {
 		return nil
 	}
-	if strings.ContainsAny(r.Basis, "\r\n") {
-		return []Problem{{Row: name, Field: "basis", Message: "a basis is one line: a pointer to a published definition, and words after it"}}
-	}
-	if !basisPattern.MatchString(r.Basis) || climbsOutOfDocs(r.Basis) {
-		return []Problem{{Row: name, Field: "basis", Message: fmt.Sprintf("%q does not point at a published definition: use a docs/ Markdown path (with an optional #anchor, and no .. segment) or an issue (#N)", r.Basis)}}
-	}
-	return nil
+	return []Problem{{Row: name, Field: "basis", Message: fmt.Sprintf("%q is not exactly one pointer to a published definition: use a docs/ Markdown path (with an optional #anchor, and no .. segment) or an issue (#N), and no words", r.Basis)}}
 }
 
-// climbsOutOfDocs reports whether the docs/ path that starts a basis has a .. segment, which names a file outside docs.
+// climbsOutOfDocs reports whether the docs/ path of a basis has a .. segment, which names a file outside docs.
 func climbsOutOfDocs(basis string) bool {
-	pointer, _, _ := strings.Cut(basis, " ")
-	pointer, _, _ = strings.Cut(pointer, "#")
-	return slices.Contains(strings.Split(pointer, "/"), "..")
+	path, _, _ := strings.Cut(basis, "#")
+	return slices.Contains(strings.Split(path, "/"), "..")
 }

@@ -22,7 +22,20 @@ func (r Row) recommendationProblems(name string) []Problem {
 	for _, fragment := range fragments {
 		problems = append(problems, fragmentProblems(name, fragment)...)
 	}
-	return problems
+	return append(problems, r.containsBudgetProblems(name)...)
+}
+
+// containsBudgetProblems keeps the fragments that the advice must contain to 80 characters together, since advice
+// split into pieces is the whole sentence again. Each fragment is judged by fragmentProblems.
+func (r Row) containsBudgetProblems(name string) []Problem {
+	total := 0
+	for _, fragment := range r.Recommendation.Contains {
+		total += utf8.RuneCountInString(fragment)
+	}
+	if total <= maxFragmentLength {
+		return nil
+	}
+	return []Problem{{Row: name, Field: "recommendation", Message: fmt.Sprintf("the contains fragments are %d characters together; at most %d, or they are the whole sentence", total, maxFragmentLength)}}
 }
 
 func fragmentProblems(name, fragment string) []Problem {
