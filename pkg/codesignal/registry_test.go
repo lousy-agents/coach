@@ -31,7 +31,7 @@ var _ = Describe("Rule registry dispatch", func() {
 			Expect(report.Signals).To(HaveLen(1))
 			signal := report.Signals[0]
 			Expect(signal.RuleID).To(Equal("coupling.tight_constructor_init"))
-			Expect(signal.RuleVersion).To(Equal("1"))
+			Expect(signal.RuleVersion).To(Equal("2"))
 			Expect(signal.Kind).To(Equal("tight_constructor_init"))
 			Expect(signal.Category).To(Equal(codesignal.Category("coupling")))
 			Expect(signal.Severity).To(Equal(codesignal.Severity("medium")))

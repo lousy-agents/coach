@@ -29,7 +29,7 @@ func newHiddenInputMutationSignal(path string, finding semantics.Finding) Signal
 		Subject:          finding.Name,
 		Location:         finding.Location,
 		Evidence:         finding.Evidence,
-		RelatedLocations: writeSites(path, finding),
+		RelatedLocations: siteLocations(path, finding),
 		WhyItMatters:     hiddenInputMutationWhyItMatters,
 		Recommendation:   recommendation,
 		SuggestedSkill:   finding.SuggestedSkill,
@@ -40,9 +40,9 @@ func newHiddenInputMutationSignal(path string, finding semantics.Finding) Signal
 	}
 }
 
-// writeSites lists every write the finding covers, so that a reader can jump to each. The signal's identity names no
-// write, so adding a write to a function that is already reported leaves the signal what it was.
-func writeSites(path string, finding semantics.Finding) []ProjectLocation {
+// siteLocations lists every place the finding covers, so that a reader can jump to each. A signal's identity names no
+// site, so adding one to a function that is already reported leaves the signal what it was.
+func siteLocations(path string, finding semantics.Finding) []ProjectLocation {
 	sites := make([]ProjectLocation, 0, len(finding.RelatedLocations))
 	for _, location := range finding.RelatedLocations {
 		sites = append(sites, ProjectLocation{Path: path, Location: location})

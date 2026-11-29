@@ -1,0 +1,16 @@
+package store
+
+import (
+	"database/sql"
+	"os"
+)
+
+type Store struct{ db *sql.DB }
+
+func NewStore() (*Store, error) {
+	db, err := sql.Open("postgres", os.Getenv("DATABASE_URL"))
+	if err != nil {
+		return nil, err
+	}
+	return &Store{db: db}, nil
+}

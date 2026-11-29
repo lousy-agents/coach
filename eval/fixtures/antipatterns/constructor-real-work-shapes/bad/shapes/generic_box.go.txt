@@ -1,0 +1,11 @@
+package shapes
+
+import "os"
+
+// Box is a generic type of this package.
+type Box[K any] struct{ home string }
+
+// NewBox returns Box, a type of this package, so reading the environment here is the flaw even though T is a type argument.
+func NewBox[T any]() *Box[T] {
+	return &Box[T]{home: os.Getenv("HOME")}
+}

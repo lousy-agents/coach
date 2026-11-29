@@ -70,7 +70,7 @@ func TestLocation_JSONHasZeroBasedByteAndRowColFields(t *testing.T) {
 func TestFinding_StructCarriesOnlyDataFields(t *testing.T) {
 	typ := reflect.TypeOf(Finding{})
 
-	wantFields := []string{"Kind", "Name", "Location", "Confidence", "Evidence", "Recommendation", "SuggestedSkill", "RelatedLocations"}
+	wantFields := []string{"Kind", "Name", "Location", "Confidence", "Evidence", "Recommendation", "SuggestedSkill", "RelatedLocations", "MachineEvidence"}
 	if typ.NumField() != len(wantFields) {
 		t.Fatalf("Finding field count: got %d fields, want exactly %d (%v)", typ.NumField(), len(wantFields), wantFields)
 	}
