@@ -53,6 +53,8 @@ func TestStripTempDirOfAWindowsTemporaryDirectory(t *testing.T) {
 		"a path ended by a tab":                  {temp + "\\pkg\\s.go\tsub\\dir", "pkg/s.go\tsub\\dir"},
 		"a path ended by a space":                {temp + `\pkg is at D\x and is bad`, `pkg is at D\x and is bad`},
 		"a path ended by a colon":                {temp + `\a.go:C\x`, `a.go:C\x`},
+		"a path ended by a line feed":            {temp + "\\pkg\\x\nC\\y", "pkg/x\nC\\y"},
+		"a path ended by a carriage return":      {temp + "\\pkg\\x\rC\\y", "pkg/x\rC\\y"},
 		"the directory alone":                    {"directory " + temp + " is not a module", "directory  is not a module"},
 		"a path outside the temporary directory": {`C:\Go\src\x.go:3:1: y`, `C:\Go\src\x.go:3:1: y`},
 	} {
