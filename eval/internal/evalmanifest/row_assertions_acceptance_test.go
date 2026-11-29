@@ -186,6 +186,7 @@ var _ = Describe("the assertions a fire row can make beyond its place (#782)", f
 			Entry("a docs path that climbs out of docs", "docs/../README.md"),
 			Entry("a docs path that climbs out and back in", "docs/a/../../pkg/x.md#anchor"),
 			Entry("an issue pointer followed by a second line", `#268\nthe output of coach codesignal at HEAD`),
+			Entry("an issue pointer followed by a carriage return", `#268\rthe output of coach codesignal at HEAD`),
 			Entry("a docs pointer followed by a second line", `docs/cli-codesignal.md\r\nanything`),
 		)
 	})

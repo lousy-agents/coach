@@ -93,9 +93,9 @@ var _ = Describe("rows that grade the same place differently (#782)", func() {
 		)
 
 		It("compares a count with the first row's count and not with the row before", func() {
-			_, err := parseRows(counted("a", "collect:out", "[3,3]", 1), counted("b", "collect:out", "[9,9]", 1), counted("c", "collect:out", "[15,15]", 2))
+			_, err := parseRows(counted("a", "collect:out", "[3,3]", 1), counted("b", "collect:out", "[9,9]", 2), counted("c", "collect:out", "[15,15]", 2))
 
-			Expect(problemsOf(err)).To(ContainElement(haveProblem("c", "count")))
+			Expect(problemsOf(err)).To(ContainElements(haveProblem("b", "count"), haveProblem("c", "count")))
 		})
 	})
 

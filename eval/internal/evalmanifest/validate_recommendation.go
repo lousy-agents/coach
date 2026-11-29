@@ -3,6 +3,7 @@ package evalmanifest
 import (
 	"fmt"
 	"strings"
+	"unicode/utf8"
 )
 
 // maxFragmentLength keeps a recommendation assertion to a fragment of the advice. A sentence copied whole is what Coach
@@ -28,7 +29,7 @@ func fragmentProblems(name, fragment string) []Problem {
 	switch {
 	case strings.TrimSpace(fragment) == "":
 		return []Problem{{Row: name, Field: "recommendation", Message: "a fragment must not be empty"}}
-	case len(fragment) > maxFragmentLength:
+	case utf8.RuneCountInString(fragment) > maxFragmentLength:
 		return []Problem{{Row: name, Field: "recommendation", Message: fmt.Sprintf("a fragment is at most %d characters, not a whole sentence", maxFragmentLength)}}
 	}
 	return nil
