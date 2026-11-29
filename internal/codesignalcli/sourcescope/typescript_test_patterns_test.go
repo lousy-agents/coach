@@ -29,6 +29,8 @@ func TestIsTypeScriptTestPath(t *testing.T) {
 		{"src/tests__/a.ts", false},
 		{"src/app.test.js", false},
 		{"src/app.test.tsconfig.ts", false},
+		{"src/types.d.ts", false},
+		{"src/app.e2e.ts", false},
 	}
 	for _, test := range tests {
 		if got := isTypeScriptTestPath(test.path); got != test.want {
