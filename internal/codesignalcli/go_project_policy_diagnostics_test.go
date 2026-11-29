@@ -62,14 +62,19 @@ func TestCombineProjectCoverageClauses(t *testing.T) {
 
 	for _, row := range rows {
 		t.Run(row.name, func(t *testing.T) {
-			got := combineProjectCoverage(
-				projectmodel.Coverage{Diagnostics: row.model},
-				projectmodel.Coverage{Diagnostics: row.bypass},
-			).Diagnostics
-			if !slices.Equal(got, row.want) {
-				t.Fatalf("combineProjectCoverage(model=%v, bypass=%v).Diagnostics = %v, want %v", row.model, row.bypass, got, row.want)
-			}
+			checkCombineProjectCoverageRow(t, row.model, row.bypass, row.want)
 		})
+	}
+}
+
+func checkCombineProjectCoverageRow(t *testing.T, model, bypass, want []projectmodel.Diagnostic) {
+	t.Helper()
+	got := combineProjectCoverage(
+		projectmodel.Coverage{Diagnostics: model},
+		projectmodel.Coverage{Diagnostics: bypass},
+	).Diagnostics
+	if !slices.Equal(got, want) {
+		t.Fatalf("combineProjectCoverage(model=%v, bypass=%v).Diagnostics = %v, want %v", model, bypass, got, want)
 	}
 }
 
