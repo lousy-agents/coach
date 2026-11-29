@@ -64,7 +64,7 @@ func (w *callGraphWalk) walkRoot(ctx context.Context, root loadedGoRoot, loaded 
 		return false
 	}
 	for _, p := range root.pkgs {
-		for _, e := range p.Errors {
+		for _, e := range reportedPackageErrors(p) {
 			w.complete = false
 			w.diagnostics = append(w.diagnostics, Diagnostic{Code: DiagCallGraphBuildFailed, Path: root.dir, Message: stripTempDir(e.Error(), loaded.tempDir)})
 		}
