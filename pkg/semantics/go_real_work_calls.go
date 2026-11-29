@@ -33,7 +33,7 @@ func functionSet(names ...string) map[string]bool {
 }
 
 // goRealWorkImportNames maps the name each import of a table package is bound to in this file to the package's path,
-// so that `import o "os"` makes `o.Getenv` a table call. A blank or dot import binds no name.
+// so that `import o "os"` makes `o.Getenv` a table call. A blank or dot import binds a name no call is written with.
 func goRealWorkImportNames(root engine.Node, source []byte) map[string]string {
 	binder := &importBinder{source: source, names: map[string]string{}}
 	count := root.ChildCount()
@@ -74,7 +74,5 @@ func (b *importBinder) bind(spec engine.Node) {
 	if alias := spec.ChildByFieldName("name"); alias != nil {
 		name = alias.Utf8Text(b.source)
 	}
-	if name != "_" && name != "." {
-		b.names[name] = importPath
-	}
+	b.names[name] = importPath
 }

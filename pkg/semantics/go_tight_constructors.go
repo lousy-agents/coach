@@ -76,11 +76,10 @@ func (f *realWorkFinder) record(call engine.Node) {
 	f.calls = append(f.calls, realWorkCall{api: path.Base(importPath) + "." + field.Utf8Text(f.source), location: locationFromNode(call)})
 }
 
-// newTightConstructorFinding builds the finding for a constructor and its calls, in source order. The APIs it calls
+// newTightConstructorFinding builds the finding for a constructor and its calls, which the walk finds in source order. The APIs it calls
 // are machine evidence, not Evidence, which the fingerprint hashes: a call added to a flagged constructor must leave
 // the signal what it was.
 func newTightConstructorFinding(constructor string, calls []realWorkCall) Finding {
-	sort.SliceStable(calls, func(i, j int) bool { return calls[i].location.StartByte < calls[j].location.StartByte })
 	sites := make([]Location, 0, len(calls))
 	apis := map[string]bool{}
 	for _, call := range calls {
