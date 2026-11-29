@@ -168,6 +168,7 @@ var _ = Describe("coach codesignal says on its first screen whether project cove
 
 		Expect(block).To(HavePrefix(baseOnlyHeadline(scanned.base) + "\n  cause: project_callgraph_build_failed, project_layer_bypass_source_load_failed: go.mod requires Go 1.99 or later"))
 		Expect(block).NotTo(ContainSubstring("to see why"), "the report carries the base's cause, so the first screen names it instead of pointing at a scan of the base")
+		Expect(block).NotTo(ContainSubstring("(err:"), "the raw error of the failed tool is left to the JSON report, nested parentheses and all")
 	})
 
 	It("gives a remedy for the base that works: scanning the base on its own names the go.mod it needs", func() {
@@ -247,6 +248,8 @@ var _ = Describe("coach codesignal says on its first screen whether project cove
 		Expect(block).To(HavePrefix(baseOnlyHeadline(scanned.base) + "\n  cause: project_callgraph_build_failed, project_layer_bypass_source_load_failed: go.mod requires Go 1.99 or later"))
 		Expect(block).NotTo(ContainSubstring("not evaluated:"), "the head evaluated every rule")
 		Expect(block).NotTo(ContainSubstring("project_call_unresolved"), "a routine call diagnostic of the base is no cause")
+		Expect(block).NotTo(ContainSubstring("to see why"), "the report carries the base's cause, so the first screen names it")
+		Expect(block).NotTo(ContainSubstring("(err:"), "the raw error of the failed tool is left to the JSON report")
 	})
 
 	It("names only the failure, not a routine diagnostic of the root that loaded, when one root fails (Key B)", func() {

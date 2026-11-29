@@ -58,6 +58,9 @@ var _ = Describe("the first-screen block says one cause once (#984)", func() {
 		Entry("a raw error the tool captured is left to the JSON report",
 			incomplete(diagnostic("project_a", toolchain+"; Coach does not download a toolchain (err: exit status 1: stderr: go: go.mod requires go >= 1.99)")),
 			"  cause: project_a: "+toolchain+"; Coach does not download a toolchain"),
+		Entry("a raw error that holds a parenthesis of its own, as go's does, is one tail",
+			incomplete(diagnostic("project_a", toolchain+"; Coach does not download a toolchain (err: exit status 1: stderr: go: go.mod requires go >= 1.99 (running go 1.27.4; GOTOOLCHAIN=local))")),
+			"  cause: project_a: "+toolchain+"; Coach does not download a toolchain"),
 		Entry("only the last raw error is the message's tail",
 			incomplete(diagnostic("project_a", "failed (err: first) then (err: second)")),
 			"  cause: project_a: failed (err: first) then"),
@@ -68,6 +71,20 @@ var _ = Describe("the first-screen block says one cause once (#984)", func() {
 			incomplete(diagnostic("project_a", "failed (err: inner) and then more")),
 			"  cause: project_a: failed (err: inner) and then more"),
 	)
+
+	It("ranks a group an actionable code reports before a group of limits, though a limit reports it too", func() {
+		const limit = "project_call_unresolved_synthetic_wrapper"
+		base := incomplete(
+			diagnostic(limit, "a limit of the analysis"),
+			diagnostic(limit, "a cause the user can act on"),
+			diagnostic("project_a", "a cause the user can act on"),
+		)
+
+		Expect(causesOf(complete, base)).To(Equal([]string{
+			"  cause: " + limit + ", project_a: a cause the user can act on",
+			"  cause: " + limit + ": a limit of the analysis",
+		}))
+	})
 
 	It("says the head's cause once by the same rule", func() {
 		head := incomplete(diagnostic("project_a", toolchain+" (err: exit status 1)"), diagnostic("project_b", toolchain+" (err: exit status 1)"))
