@@ -538,7 +538,7 @@ Save this as `scripts/coach-self-review.sh`. It reads the agent's event payload 
 ```sh
 #!/bin/sh
 # coach-self-review.sh [exit2|json]: run when a coding agent finishes a turn; the harness's payload arrives on stdin.
-# Clean means the review ran, no in-scope file went unread, a change that excluded TypeScript still analyzed some file, and the project policy on disk is the committed one.
+# Clean means the review ran, no in-scope file went unread, a change that excluded TypeScript for a reason other than test_only still analyzed some file, and the project policy on disk is the committed one.
 # New findings (lifecycle introduced) are passed to the agent as advice: at most 10, in whole lines of at most 4000 bytes.
 # exit2 (Claude Code, Codex): the reason goes to stderr with exit 2.
 # json (GitHub Copilot): the reason goes in {"decision":"block","reason":"..."} on stdout with exit 0.
@@ -560,10 +560,11 @@ if [ $have_jq = yes ]; then
     elif (.scope.policy | has("matches_head")) then (.scope.policy.matches_head | tostring)
     else "missing" end' 2>/dev/null) || policy=missing
   new=$(printf '%s' "$report" | jq '[.signals[]? | select(.lifecycle == "introduced")] | length' 2>/dev/null) || new=0
-  # unanalyzed: files changed in the working tree, none analyzed, and a TypeScript group excluded.
+  # unanalyzed: files changed in the working tree, none analyzed, and a TypeScript group excluded for a reason other than test_only.
   unanalyzed=$(printf '%s' "$report" | jq -r '(((.scope.worktree // {}) | (.modified // 0) + (.added // 0) + (.deleted // 0) + (.untracked // 0)) > 0)
     and ((.summary.files_analyzed // 1) == 0)
-    and ([.coverage.excluded[]? | select(.language == "typescript" or .language == "tsx")] | length > 0)' 2>/dev/null) || unanalyzed=false
+    and ([.coverage.excluded[]? | select(.language == "typescript" or .language == "tsx") | select((.reason // "") != "test_only")] | length > 0)' 2>/dev/null) || unanalyzed=false
+  unanalyzed_reason=$(printf '%s' "$report" | jq -r '[.coverage.excluded[]? | select(.language == "typescript" or .language == "tsx") | select((.reason // "") != "test_only") | (.reason // "no reason given")] | first // "no reason given" | gsub("[^A-Za-z0-9_. -]"; "")' 2>/dev/null) || unanalyzed_reason=""
 else
   case $(printf '%s' "$report" | tr -d ' \t\r\n') in
     *'"matches_head":false'*) policy=false ;;
@@ -577,12 +578,18 @@ else
   analyzed=$(printf '%s' "$compact" | sed -n 's/.*"summary":{[^}]*"files_analyzed":\([0-9]*\).*/\1/p')
   excluded=$(printf '%s' "$compact" | sed -n 's/.*"excluded":\[\([^]]*\)\].*/\1/p')
   unanalyzed=false
+  unanalyzed_reason=""
   case $worktree in
     *'"modified":'[1-9]*|*'"added":'[1-9]*|*'"deleted":'[1-9]*|*'"untracked":'[1-9]*)
-      case $excluded in
-        *'"language":"typescript"'*|*'"language":"tsx"'*) [ "${analyzed:-1}" -eq 0 ] && unanalyzed=true ;;
-      esac ;;
+      if [ "${analyzed:-1}" -eq 0 ]; then
+        groups=$(printf '%s' "$excluded" | tr '{' '\n' | grep -e '"language":"typescript"' -e '"language":"tsx"' | grep -v '"reason":"test_only"')
+        if [ -n "$groups" ]; then
+          unanalyzed=true
+          unanalyzed_reason=$(printf '%s\n' "$groups" | head -n 1 | sed -n 's/.*"reason":"\([^"]*\)".*/\1/p' | tr -cd 'A-Za-z0-9_. -')
+        fi
+      fi ;;
   esac
+  [ "$unanalyzed" = true ] && [ -z "$unanalyzed_reason" ] && unanalyzed_reason="no reason given"
 fi
 problem=""
 case $rc in
@@ -595,7 +602,7 @@ case $rc in
   1|2) problem="the review did not run (exit $rc)" ;;
   *) problem="the review is incomplete: a project or working-tree input was not analyzed (exit $rc)" ;;
 esac
-[ -z "$problem" ] && [ "$unanalyzed" = true ] && problem="no changed TypeScript file was analyzed, so this review says nothing about them. Check the tsconfig, or run coach codesignal --worktree --scope all"
+[ -z "$problem" ] && [ "$unanalyzed" = true ] && problem="no changed TypeScript file was analyzed: its TypeScript group was excluded for reason \"$unanalyzed_reason\", so this review says nothing about those files. Run coach codesignal --worktree --scope all to read them"
 [ -z "$problem" ] && [ "${new:-0}" -eq 0 ] && exit 0
 reason=""
 [ -n "$problem" ] && reason="coach self-review is not clean: $problem. Tell the user."
@@ -649,7 +656,7 @@ The hook's exit-code handling:
 
 | Coach exit | What the hook does |
 | --- | --- |
-| `0` | The review ran. It is clean unless `scope.policy.matches_head` is `false`; a clean review with new findings still asks for one more turn, below. A report with no `scope.policy` key makes the hook block, because the policy check could not run. `"policy":null` (no policy read) passes, and a policy that `HEAD` selects and the working tree lacks is exit `3` below, not this row. A review that analyzed no file is not clean when the working tree changed and a TypeScript group was excluded (`summary.files_analyzed` is `0`, `scope.worktree` counts a change, and `coverage.excluded` holds a `typescript` or `tsx` group): the hook blocks, says no changed TypeScript file was analyzed, and points to the tsconfig and to `coach codesignal --worktree --scope all`. It does not fire when any changed file was analyzed. A change to `_test.go` files alone excludes only a Go group and still passes. A change that touches only TypeScript test files by name (`*.test.ts(x)`, `*.spec.ts(x)`, or a `__tests__/` or `__mocks__/` directory) also triggers this, whatever the tsconfig selects, because the default scope leaves those files out; that costs one extra advisory turn, and for that change the advice to check the tsconfig does not apply. Without `jq`, the script matches the same fields in the report's text, as it does for `scope.policy`. |
+| `0` | The review ran. It is clean unless `scope.policy.matches_head` is `false`; a clean review with new findings still asks for one more turn, below. A report with no `scope.policy` key makes the hook block, because the policy check could not run. `"policy":null` (no policy read) passes, and a policy that `HEAD` selects and the working tree lacks is exit `3` below, not this row. A review that analyzed no file is not clean when the working tree changed and a TypeScript or `tsx` group was excluded for a reason other than `test_only` (`summary.files_analyzed` is `0`, `scope.worktree` counts a change, and `coverage.excluded` holds such a group): the hook blocks, says no changed TypeScript file was analyzed, names the excluded reason, and points to `coach codesignal --worktree --scope all`. It does not fire when any changed file was analyzed. A TypeScript change whose group is `test_only`, a test file that Coach excludes by name, passes silently. A change to `_test.go` files alone excludes only a Go group and still passes. The rule reads each group's `reason` and assumes a Coach build that includes #281's TypeScript test-pattern classifier: v0.14.0 and earlier do not, and label a TypeScript file outside the tsconfig `test_only`, which the hook passes. Without `jq`, the script matches the same fields in the report's text, as it does for `scope.policy`. |
 | `1`, `2`, `127` | The review did not run: an operational failure (`1`), a usage error such as running outside the repository root (`2`), or `coach` not found on `PATH` (`127`, which the hook's message says in those words). The hook says so and blocks. |
 | `3` | Required coverage is incomplete: a project-level gap, part of the in-scope working tree was not read, or the policy `HEAD` selects is absent on disk and no project policy was read. Not clean. |
 | any other | Not clean. |
