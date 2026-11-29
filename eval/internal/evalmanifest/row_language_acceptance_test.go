@@ -69,6 +69,15 @@ var _ = Describe("rows that grade the same place differently (#782)", func() {
 		Expect(problemsOf(err)).To(ContainElement(haveProblem("b", "subject")))
 	})
 
+	It("accepts two rules at one place, since the rule is part of the key", func() {
+		_, err := parseRows(
+			`{"row_id":"a","rule_id":"x.y","expect":"fire","path":"p","subject":"f"}`,
+			`{"row_id":"b","rule_id":"x.z","expect":"fire","path":"p","subject":"f"}`,
+		)
+
+		Expect(err).NotTo(HaveOccurred())
+	})
+
 	It("accepts the same place on different lines, or a different subject", func() {
 		_, err := parseRows(
 			`{"row_id":"a","rule_id":"x.y","expect":"fire","path":"p","subject":"f","lines":[3,3]}`,
