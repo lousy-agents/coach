@@ -8,8 +8,12 @@ import (
 
 // LayerSourceGapDiagnostics names each policy layer that contains TypeScript sources no tsconfig read in the scan
 // lists, with the count of them: the layer rules did not read those files. A file is counted once, however many roots
-// hold it and however many of the layer's prefixes contain it. Only the policy's roots are read.
+// hold it and however many of the layer's prefixes contain it. Only the policy's roots are read. With no tsconfig opened
+// every source is unlisted and `ts_no_project_config` has said so, so no layer is named.
 func LayerSourceGapDiagnostics(model Model, policy ProjectScopePolicy) []Diagnostic {
+	if model.Coverage.Counts["tsconfig_count"] == 0 {
+		return nil
+	}
 	unlisted := unlistedPathsUnderRoots(model.RootScopes, policy.Roots)
 	var diagnostics []Diagnostic
 	for _, layer := range policy.Layers {

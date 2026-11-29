@@ -2,7 +2,8 @@ package projectmodel
 
 import "fmt"
 
-// A tsconfig lists the files its include reaches, and a scan analyses only those. TypeScript the include leaves out
+// A tsconfig lists the files its include reaches, and a scan analyses only those. The roots are named only when some
+// tsconfig was opened: with none, every source is unlisted and `ts_no_project_config` already says so (#1019). TypeScript the include leaves out
 // is analysed by no project, and nothing else says so, so a reader of `complete: true` would take it as read. The
 // limit that only one tsconfig covers a root's files is #628's.
 

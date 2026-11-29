@@ -64,7 +64,7 @@ func TestTheRootDiagnosticNamesTheRootTheCountAndTheLimit(t *testing.T) {
 
 func TestAnUnlistedRootFlipsTheModelToIncompleteAndNamesItInTheCoverage(t *testing.T) {
 	response := projectbridge.Response{
-		Coverage:   projectbridge.Coverage{Complete: true},
+		Coverage:   projectbridge.Coverage{Complete: true, Counts: map[string]int{"tsconfig_count": 1}},
 		RootScopes: []projectbridge.RootScopeFact{{Root: "b", UnlistedPaths: []string{"b/y.ts"}}},
 	}
 
@@ -80,7 +80,7 @@ func TestAnUnlistedRootFlipsTheModelToIncompleteAndNamesItInTheCoverage(t *testi
 
 func TestAnUnlistedSourceBesideAListedOneLeavesTheModelCompleteAndNamesItInTheCoverage(t *testing.T) {
 	response := projectbridge.Response{
-		Coverage:   projectbridge.Coverage{Complete: true},
+		Coverage:   projectbridge.Coverage{Complete: true, Counts: map[string]int{"tsconfig_count": 1}},
 		RootScopes: []projectbridge.RootScopeFact{{Root: ".", CandidateFiles: 1, AnalyzedFiles: 1, AnalyzedPaths: []string{"pkg/p.ts"}, UnlistedPaths: []string{"top.ts"}}},
 	}
 

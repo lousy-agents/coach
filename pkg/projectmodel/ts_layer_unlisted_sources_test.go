@@ -17,7 +17,7 @@ func layerDiagnosticFor(diagnostics []Diagnostic, layer string) (Diagnostic, boo
 // A layer is named with the count of its unlisted sources, counted once however many roots hold the file and however
 // many of the layer's prefixes contain it.
 func TestALayerThatContainsUnlistedSourcesIsNamedWithTheirCount(t *testing.T) {
-	model := Model{RootScopes: []RootScope{
+	model := Model{Coverage: Coverage{Counts: map[string]int{"tsconfig_count": 1}}, RootScopes: []RootScope{
 		{Root: ".", CandidateFiles: 1, AnalyzedFiles: 1, UnlistedPaths: []string{"src/extra/e.ts", "src/store/s.ts", "src/store/t.ts"}},
 		{Root: "src", UnlistedPaths: []string{"src/extra/e.ts", "src/store/s.ts", "src/store/t.ts"}},
 		{Root: "other", UnlistedPaths: []string{"other/store/o.ts"}},
