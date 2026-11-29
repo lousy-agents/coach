@@ -1,0 +1,13 @@
+{
+  "tree": "648bf7fe87878c43338b1af514fba2aea17420d3",
+  "baseline": {
+    "baseline_signals": 2,
+    "files_unanalyzed": 0
+  },
+  "diff": {
+    "introduced_signals": 1,
+    "existing_signals": 1,
+    "resolved_signals": 1,
+    "unknown_signals": 0
+  }
+}
