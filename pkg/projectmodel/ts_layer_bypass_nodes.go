@@ -46,7 +46,7 @@ func tsLayerBypassNodePosition(nodeID string) (layerBypassNodePosition, bool) {
 	return layerBypassNodePosition{Dir: path.Dir(filePath), File: filePath}, true
 }
 
-// tsLayerBypassRequiredLayerNodes decides the ambiguous-layer match from
+// tsLayerBypassRequiredLayerNodes decides whether the required layer is unmatched from
 // snapshotFiles, not from the returned node-position map: the real
 // sidecar's call graph only ever contains route-handler-to-sink edges, so a
 // required layer with no route handler of its own -- the exact shape a
@@ -63,8 +63,8 @@ func tsLayerBypassRequiredLayerNodes(snapshotFiles []File, callGraphNodePosition
 			requiredLayerNodes[node] = true
 		}
 	}
-	ambiguousLayer := len(requiredLayer.Prefixes) == 0 || !tsLayerBypassLayerMatchesFiles(snapshotFiles, requiredLayer)
-	return requiredLayerNodes, ambiguousLayer
+	layerUnmatched := len(requiredLayer.Prefixes) == 0 || !tsLayerBypassLayerMatchesFiles(snapshotFiles, requiredLayer)
+	return requiredLayerNodes, layerUnmatched
 }
 
 func tsLayerBypassLayerMatchesFiles(files []File, layer BypassLayer) bool {
