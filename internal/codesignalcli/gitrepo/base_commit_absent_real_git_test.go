@@ -70,28 +70,44 @@ func expectTheShallowRemedy(t *testing.T, message string, shallow bool) {
 	}
 }
 
+type absentBaseCase struct {
+	name    string
+	ask     func(clone, base string) string
+	clone   func(t *testing.T) (clone, base string)
+	shallow bool
+}
+
+// everyGitAndEveryClone is the refusal asked of both kinds of git, in a shallow clone and in a complete one.
+func everyGitAndEveryClone() []absentBaseCase {
+	var cases []absentBaseCase
+	for _, ask := range []struct {
+		name string
+		ask  func(clone, base string) string
+	}{
+		{"a git before 2.44", askedOfAGitBefore244},
+		{"a git that can be told not to fetch", askedOfAGitThatCanBeToldNotToFetch},
+	} {
+		cases = append(cases,
+			absentBaseCase{ask.name + " in a shallow clone that lacks the first commit", ask.ask, shallowCloneLackingTheFirstCommit, true},
+			absentBaseCase{ask.name + " in a complete clone and a commit that no clone has", ask.ask, completeCloneAndACommitNoCloneHas, false})
+	}
+	return cases
+}
+
+func (c absentBaseCase) check(t *testing.T) {
+	clone, base := c.clone(t)
+
+	message := c.ask(clone, base)
+
+	expectTheCommitIsTheCause(t, message, base)
+	expectTheShallowRemedy(t, message, c.shallow)
+}
+
 // A --base commit the clone does not have is named as the cause. Whether the git is one that can be told not to fetch
 // or one that cannot, the reader is not sent to upgrade a git that is not the problem. (#1029)
 func TestAMissingBaseCommitIsNamedAsTheCauseOnEveryGit(t *testing.T) {
 	asGitBefore244(t)
-	asks := map[string]func(clone, base string) string{
-		"a git before 2.44":                   askedOfAGitBefore244,
-		"a git that can be told not to fetch": askedOfAGitThatCanBeToldNotToFetch,
-	}
-	clones := map[string]func(t *testing.T) (string, string){
-		"a shallow clone that lacks the first commit":     shallowCloneLackingTheFirstCommit,
-		"a complete clone and a commit that no clone has": completeCloneAndACommitNoCloneHas,
-	}
-	for askName, ask := range asks {
-		for cloneName, makeClone := range clones {
-			t.Run(askName+" in "+cloneName, func(t *testing.T) {
-				clone, base := makeClone(t)
-
-				message := ask(clone, base)
-
-				expectTheCommitIsTheCause(t, message, base)
-				expectTheShallowRemedy(t, message, strings.HasPrefix(cloneName, "a shallow"))
-			})
-		}
+	for _, c := range everyGitAndEveryClone() {
+		t.Run(c.name, c.check)
 	}
 }
