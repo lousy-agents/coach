@@ -2,6 +2,7 @@ package render
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/lousy-agents/coach/pkg/codesignal"
@@ -30,8 +31,8 @@ func renderDiffSummary(b *strings.Builder, report *codesignal.Report) {
 		fmt.Fprintf(b, "scope: %s, filtered: %d, ", report.Scope.AppliedScope, filtered)
 	}
 
-	fmt.Fprintf(b, "files analyzed: %d, active signals: %d, diagnostics: %d%s\n",
-		report.Summary.FilesAnalyzed, report.Summary.ActiveSignals, len(report.Diagnostics), projectDiagnosticsClause(report))
+	fmt.Fprintf(b, "files analyzed: %d, active signals: %s, diagnostics: %d%s\n",
+		report.Summary.FilesAnalyzed, activeSignalsCount(report), len(report.Diagnostics), projectDiagnosticsClause(report))
 }
 
 func renderBaselineSummary(b *strings.Builder, report *codesignal.Report) {
@@ -51,9 +52,20 @@ func renderBaselineSummary(b *strings.Builder, report *codesignal.Report) {
 		excluded = sumCoverageGroups(report.Coverage.Excluded)
 	}
 
-	fmt.Fprintf(b, "%s: %d, analyzed: %d, unsupported: %d, excluded: %d, unanalyzable: %d, active signals: %d, diagnostics: %d%s\n",
-		discoveredLabel(report), tracked, analyzed, unsupported, excluded, unanalyzable, report.Summary.ActiveSignals, len(report.Diagnostics), projectDiagnosticsClause(report))
+	fmt.Fprintf(b, "%s: %d, analyzed: %d, unsupported: %d, excluded: %d, unanalyzable: %d, active signals: %s, diagnostics: %d%s\n",
+		discoveredLabel(report), tracked, analyzed, unsupported, excluded, unanalyzable, activeSignalsCount(report), len(report.Diagnostics), projectDiagnosticsClause(report))
 	renderPolicyDisclosure(b, report)
+}
+
+// activeSignalsCount is the header's total. The Project summary line counts project findings alone, so a report that
+// has both kinds names each: the two lines then say why they differ.
+func activeSignalsCount(report *codesignal.Report) string {
+	total := report.Summary.ActiveSignals
+	if report.ProjectSummary == nil || total <= report.ProjectSummary.ActiveChanges {
+		return strconv.Itoa(total)
+	}
+	project := report.ProjectSummary.ActiveChanges
+	return fmt.Sprintf("%d (%d file-local, %d project)", total, total-project, project)
 }
 
 // projectDiagnosticsClause names the second diagnostic scope: the header's

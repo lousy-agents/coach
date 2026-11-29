@@ -28,11 +28,15 @@ func (c *tsFeatureCollector) checkMutatesInputForNode(n engine.Node, source []by
 // shadows an outer one -- D6) and, if it is a tracked identifier-bound
 // parameter of some scope, records a deduplicated "mutates_input" Finding
 // attributing the mutation at evidence's own source span to that scope's
-// owner name.
-func (c *tsFeatureCollector) recordMutatesInput(base engine.Node, evidence engine.Node, source []byte, scopes []tsParamScope) {
+// owner name. written is the target the mutation assigns to, and nil for a
+// mutation that is a call: a write to a member that the parameter's annotation
+// declares readonly is not the output of a declared out-parameter.
+func (c *tsFeatureCollector) recordMutatesInput(base engine.Node, evidence engine.Node, written engine.Node, source []byte, scopes []tsParamScope) {
 	name := base.Utf8Text(source)
 	var owner string
 	var declaration uint
+	var output tsDeclaredOutParameter
+	declaredOutput := false
 	found := false
 	for i := len(scopes) - 1; i >= 0; i-- {
 		isParam, ok := scopes[i].bindings[name]
@@ -44,6 +48,7 @@ func (c *tsFeatureCollector) recordMutatesInput(base engine.Node, evidence engin
 		}
 		owner = scopes[i].ownerName
 		declaration = scopes[i].declaration
+		output, declaredOutput = scopes[i].outParameters[name]
 		found = true
 		break
 	}
@@ -53,4 +58,25 @@ func (c *tsFeatureCollector) recordMutatesInput(base engine.Node, evidence engin
 
 	group := mutatesInputGroup{declaration: declaration, paramName: name}
 	c.findings = c.mutatesInput.record(c.findings, group, owner, evidence)
+	if declaredOutput {
+		c.settleOutParameterFinding(group, output.contradictedBy(written, source))
+	}
+}
+
+// settleOutParameterFinding gives the finding of group the confidence and advice of a declared out-parameter, unless
+// a write through the parameter, this one or an earlier one, contradicts its declared type: such a finding keeps the
+// confidence and advice of a hidden mutation, however many other writes it holds.
+func (c *tsFeatureCollector) settleOutParameterFinding(group mutatesInputGroup, contradicted bool) {
+	if c.contradictedOutputs == nil {
+		c.contradictedOutputs = map[mutatesInputGroup]bool{}
+	}
+	if contradicted {
+		c.contradictedOutputs[group] = true
+	}
+	finding := &c.findings[c.mutatesInput[group]]
+	if c.contradictedOutputs[group] {
+		*finding = asHiddenMutationFinding(*finding)
+		return
+	}
+	*finding = asDeclaredOutParameterFinding(*finding)
 }
