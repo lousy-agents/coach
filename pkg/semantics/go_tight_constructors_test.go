@@ -51,12 +51,14 @@ func TestGoTightConstructors_ReportsOnlyAConstructorOfItsOwnTypeThatCallsTheTabl
 		{"two constructors, one of them working", "package p\n\nimport \"os\"\n\ntype T struct{}\n\nfunc NewA() *T { return &T{} }\n\nfunc NewB() *T { _ = os.Getenv(\"X\"); return &T{} }\n", []string{"NewB"}},
 	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := tightConstructorNames(t, tt.source)
-			if !slices.Equal(got, tt.want) {
-				t.Errorf("tight_coupling findings for %q: got %v, want %v", tt.source, got, tt.want)
-			}
-		})
+		t.Run(tt.name, func(t *testing.T) { expectTightConstructors(t, tt.source, tt.want) })
+	}
+}
+
+func expectTightConstructors(t *testing.T, source string, want []string) {
+	t.Helper()
+	if got := tightConstructorNames(t, source); !slices.Equal(got, want) {
+		t.Errorf("tight_coupling findings for %q: got %v, want %v", source, got, want)
 	}
 }
 

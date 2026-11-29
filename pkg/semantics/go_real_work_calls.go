@@ -35,41 +35,46 @@ func functionSet(names ...string) map[string]bool {
 // goRealWorkImportNames maps the name each import of a table package is bound to in this file to the package's path,
 // so that `import o "os"` makes `o.Getenv` a table call. A blank or dot import binds no name.
 func goRealWorkImportNames(root engine.Node, source []byte) map[string]string {
-	names := map[string]string{}
+	binder := &importBinder{source: source, names: map[string]string{}}
 	count := root.ChildCount()
 	for i := 0; i < count; i++ {
 		if child := root.Child(i); child.Kind() == "import_declaration" {
-			collectGoImportSpecs(child, source, names)
+			binder.collect(child)
 		}
 	}
-	return names
+	return binder.names
 }
 
-func collectGoImportSpecs(n engine.Node, source []byte, names map[string]string) {
+type importBinder struct {
+	source []byte
+	names  map[string]string
+}
+
+func (b *importBinder) collect(n engine.Node) {
 	if n.Kind() == "import_spec" {
-		bindGoImport(n, source, names)
+		b.bind(n)
 		return
 	}
 	count := n.ChildCount()
 	for i := 0; i < count; i++ {
-		collectGoImportSpecs(n.Child(i), source, names)
+		b.collect(n.Child(i))
 	}
 }
 
-func bindGoImport(spec engine.Node, source []byte, names map[string]string) {
+func (b *importBinder) bind(spec engine.Node) {
 	pathNode := spec.ChildByFieldName("path")
 	if pathNode == nil {
 		return
 	}
-	importPath, err := strconv.Unquote(pathNode.Utf8Text(source))
+	importPath, err := strconv.Unquote(pathNode.Utf8Text(b.source))
 	if err != nil || goRealWorkCalls[importPath] == nil {
 		return
 	}
 	name := path.Base(importPath)
 	if alias := spec.ChildByFieldName("name"); alias != nil {
-		name = alias.Utf8Text(source)
+		name = alias.Utf8Text(b.source)
 	}
 	if name != "_" && name != "." {
-		names[name] = importPath
+		b.names[name] = importPath
 	}
 }
