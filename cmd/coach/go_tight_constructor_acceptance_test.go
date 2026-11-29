@@ -180,6 +180,8 @@ var _ = Describe("coupling.tight_constructor_init reports a Go constructor that 
 		Expect(text).To(ContainSubstring("machine_evidence.calls: os.Getenv,sql.Open\n"))
 		Expect(text).To(ContainSubstring("through its parameters"), "advice that fits a constructor that reads the environment or opens a database")
 		Expect(text).NotTo(ContainSubstring("instantiating"), "nothing here instantiates anything")
+		Expect(text).To(MatchRegexp(`(?m)^why it matters: .*environment`), "the Go why it matters, about reading the environment or a database")
+		Expect(text).NotTo(ContainSubstring("directly instantiates its own collaborators"), "the TypeScript why it matters")
 		Expect(strings.Count(text, "related: store.go:")).To(Equal(1), "one related line for each distinct line: both calls are on line 11")
 		Expect(text).To(ContainSubstring("related: store.go:11\n"))
 	})
