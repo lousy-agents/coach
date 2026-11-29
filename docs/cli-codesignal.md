@@ -67,6 +67,8 @@ Default `--scope` is `production`. `--build-target <pattern>` further limits Go 
 
 Under `--scope production`, a Go file named `*_test.go` is `test_only`. So is a TypeScript or TSX file whose name matches `*.test.ts(x)` or `*.spec.ts(x)`, or whose path has a `__tests__/` or `__mocks__/` directory, whatever the tsconfig selects. Directories such as `test/` or `tests/`, `*.stories.tsx` files and `.d.ts` files are not recognized as tests. Any other TypeScript or TSX file is analyzed: `production` when the root tsconfig selects it, and `unknown` when it does not, or when there is no tsconfig, so a tsconfig that selects nothing (for example `{"files": [], "references": [...]}`) no longer hides every file. `--scope all` analyzes every file and labels each TypeScript file `unknown`.
 
+Each signal carries `source_scope`, one of `production`, `test_only`, `unknown`, or `excluded`. `excluded` marks a Go file outside the production set of the `--build-target` you name; without `--build-target`, such a file is `unknown`. `coverage.excluded` counts the files left out of the analysis, grouped by `reason` (`test_only` or `excluded`) and by `language`. For a file in a language Coach does not analyze, the reason is `unsupported_language`, and the file extension in `language` names it.
+
 ## What you should see
 
 A short text report per signal (`rule_id`, `severity`, `path`, `line`,
