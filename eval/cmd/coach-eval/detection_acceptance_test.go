@@ -2,6 +2,7 @@ package main_test
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -167,6 +168,14 @@ var _ = Describe("coach-eval detection: per-rule H3 from cached fixtures (#784)"
 			Expect(second.Fixtures[0].MutatedSHA).To(Equal(first.Fixtures[0].MutatedSHA))
 		})
 
+		It("are made with the identity and the date the design fixes, which a manifest's SHAs depend on", func() {
+			base := detectionTree(reportOf(), nil)
+			writeLayerFixture(reportOf(), reportOf(violationSignal()), violationRow("fire"))
+			table := decodeDetection(runDetection(fixtures, detectionCoach("")).stdout)
+
+			Expect(table.Fixtures[0].BaseSHA).To(Equal(commitShaOf(base, "base")))
+		})
+
 		It("must match the SHAs the manifest declares, and a run that reproduces them passes", func() {
 			writeLayerFixture(reportOf(), reportOf(violationSignal()), violationRow("fire"))
 			table := decodeDetection(runDetection(fixtures, detectionCoach("")).stdout)
@@ -291,3 +300,28 @@ var _ = Describe("coach-eval detection: per-rule H3 from cached fixtures (#784)"
 		})
 	})
 })
+
+// commitShaOf is the SHA that git gives a commit of files with the identity, the date and the message the design fixes for the
+// base of a fixture, made here without coach-eval so that the constants are pinned by the spec and not by the code.
+func commitShaOf(files map[string]string, message string) string {
+	repo := GinkgoT().TempDir()
+	for name, content := range files {
+		target := filepath.Join(repo, name)
+		Expect(os.MkdirAll(filepath.Dir(target), 0o755)).To(Succeed())
+		Expect(os.WriteFile(target, []byte(content), 0o644)).To(Succeed())
+	}
+	env := append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
+		"GIT_AUTHOR_NAME=coach-eval", "GIT_AUTHOR_EMAIL=coach-eval@example.invalid", "GIT_AUTHOR_DATE=2026-01-01T00:00:00+0000",
+		"GIT_COMMITTER_NAME=coach-eval", "GIT_COMMITTER_EMAIL=coach-eval@example.invalid", "GIT_COMMITTER_DATE=2026-01-01T00:00:00+0000")
+	for _, args := range [][]string{{"init", "-q"}, {"add", "-A"}, {"-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", message}} {
+		cmd := exec.Command("git", args...)
+		cmd.Dir, cmd.Env = repo, env
+		output, err := cmd.CombinedOutput()
+		Expect(err).NotTo(HaveOccurred(), string(output))
+	}
+	cmd := exec.Command("git", "rev-parse", "HEAD")
+	cmd.Dir = repo
+	sha, err := cmd.Output()
+	Expect(err).NotTo(HaveOccurred())
+	return strings.TrimSpace(string(sha))
+}
