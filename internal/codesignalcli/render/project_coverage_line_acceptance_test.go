@@ -127,6 +127,15 @@ var _ = Describe("the first-screen project coverage block (#934)", func() {
 		Expect(block(diff(report, lifecycle))).NotTo(ContainElement(ContainSubstring("base ")))
 	})
 
+	It("names no base when the report carries no base revision", func() {
+		report := incomplete(diagnostic("project_root_unavailable"))
+		report.ProjectCoverage.Complete = true
+		withoutBase := diff(report, baseIncompleteDiagnostic)
+		withoutBase.Scope.Base = ""
+
+		Expect(block(withoutBase)).NotTo(ContainElement(ContainSubstring("base ")))
+	})
+
 	It("names a base whose coverage is unavailable like an incomplete one", func() {
 		report := incomplete()
 		report.ProjectCoverage.Complete = true
@@ -143,6 +152,30 @@ var _ = Describe("the first-screen project coverage block (#934)", func() {
 			"  partly evaluated: architecture.layer_violation",
 		))
 	})
+
+	DescribeTable("a cause that stops a walk part way leaves the rules partly evaluated",
+		func(code, rules string) {
+			Expect(block(incomplete(diagnostic(code)))).To(ContainElement("  partly evaluated: " + rules))
+		},
+		Entry("the file budget", "project_file_budget_exceeded", "architecture.layer_bypass, architecture.layer_violation"),
+		Entry("a Go discovery that stopped", "project_root_incomplete", "architecture.layer_bypass, architecture.layer_violation"),
+		Entry("a TypeScript discovery that stopped", "ts_project_root_incomplete", "architecture.layer_bypass, architecture.layer_violation"),
+		Entry("a TypeScript root whose scope is incomplete", "project_root_scope_incomplete", "architecture.layer_bypass, architecture.layer_violation"),
+		Entry("the call-graph budget", "project_callgraph_budget_exceeded", "architecture.layer_bypass"),
+		Entry("the layer-bypass budget", "project_layer_bypass_budget_exceeded", "architecture.layer_bypass"),
+		Entry("the reachability budget", "project_reachability_budget_exceeded", "architecture.layer_bypass"),
+	)
+
+	DescribeTable("a cause that leaves a rule without its input is not evaluated, not partly",
+		func(code, rules string) {
+			Expect(block(incomplete(diagnostic(code)))).To(ContainElement("  not evaluated: " + rules))
+		},
+		Entry("a root that is unavailable", "project_root_unavailable", "architecture.layer_bypass, architecture.layer_violation"),
+		Entry("no source in the roots", "project_roots_empty", "architecture.layer_bypass, architecture.layer_violation"),
+		Entry("a backend that is unavailable", "project_backend_unavailable", "architecture.layer_bypass, architecture.layer_violation"),
+		Entry("a failed call-graph build", "project_callgraph_build_failed", "architecture.layer_bypass"),
+		Entry("a layer-bypass source that did not load", "project_layer_bypass_source_load_failed", "architecture.layer_bypass"),
+	)
 
 	It("names a rule partly evaluated alone when a budget is the only cause", func() {
 		lines := block(incomplete(diagnostic("project_root_incomplete")))
