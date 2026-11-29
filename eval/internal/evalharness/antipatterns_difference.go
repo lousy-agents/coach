@@ -14,7 +14,7 @@ type countMismatch struct {
 
 // difference is the expected findings Coach did not report, the reported ones nobody expected, and the expected ones
 // with a count that Coach reported another number of times, which includes none.
-func difference(expected []expectedFinding, actual []observedFinding) (missing, unexpected []expectedFinding, miscounted []countMismatch) {
+func difference(expected []expectedFinding, actual []observedFinding) (missing []expectedFinding, unexpected []observedFinding, miscounted []countMismatch) {
 	want := map[findingKey]bool{}
 	for _, finding := range expected {
 		want[finding.key()] = true
@@ -38,7 +38,7 @@ func difference(expected []expectedFinding, actual []observedFinding) (missing, 
 	return missing, unexpected, miscounted
 }
 
-func describe(missing, unexpected []expectedFinding, miscounted []countMismatch) string {
+func describe(missing []expectedFinding, unexpected []observedFinding, miscounted []countMismatch, attributes []string) string {
 	var parts []string
 	for _, finding := range missing {
 		parts = append(parts, fmt.Sprintf("missing %s at %s (%s)", finding.RuleID, finding.Path, finding.Subject))
@@ -50,6 +50,7 @@ func describe(missing, unexpected []expectedFinding, miscounted []countMismatch)
 		finding := mismatch.finding
 		parts = append(parts, fmt.Sprintf("%s at %s (%s): expected %d, got %d", finding.RuleID, finding.Path, finding.Subject, *finding.Count, mismatch.got))
 	}
+	parts = append(parts, attributes...)
 	sort.Strings(parts)
 	return strings.Join(parts, "; ")
 }

@@ -10,13 +10,15 @@
         "rule_id": "coupling.tight_constructor_init",
         "path": "store/store.go",
         "subject": "NewStore",
-        "count": 1
+        "count": 1,
+        "basis": "#876"
       },
       {
         "rule_id": "coupling.tight_constructor_init",
         "path": "issue/store.go",
         "subject": "NewStore",
-        "count": 1
+        "count": 1,
+        "basis": "#876"
       }
     ],
     "good": "none"

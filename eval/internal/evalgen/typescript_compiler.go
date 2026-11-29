@@ -45,19 +45,6 @@ func existing(path string, missing error) (string, error) {
 	return path, nil
 }
 
-// checkoutRoot is the nearest directory at or above dir that holds the eval module, found through any symbolic link.
-func checkoutRoot(dir string) (string, bool) {
-	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
-		dir = resolved
-	}
-	for current := dir; filepath.Dir(current) != current; current = filepath.Dir(current) {
-		if _, err := os.Stat(filepath.Join(current, "eval", "go.mod")); err == nil {
-			return current, true
-		}
-	}
-	return "", false
-}
-
 func requirePinnedVersion(tsc string) error {
 	output, err := exec.Command(tsc, "--version").CombinedOutput()
 	version := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(string(output)), "Version"))
