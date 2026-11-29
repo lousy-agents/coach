@@ -21,6 +21,9 @@ type Report struct {
 	ProjectFacts    []ProjectFact    `json:"project_facts"`
 	ProjectSummary  *ProjectSummary  `json:"project_summary"`
 	ProjectCoverage *domain.Coverage `json:"project_coverage"`
+	// IncompleteCauses are the causes of an incomplete scan, as the text report words them after "cause:"; the JSON
+	// output of coach codesignal fills them, and a consumer such as the self-review hook names the first.
+	IncompleteCauses []string `json:"incomplete_causes,omitempty"`
 	// BaseProjectCoverage is the base side's coverage, carried only when a base side was analyzed and did not complete,
 	// so that its causes are in the report instead of only the fact that it was incomplete.
 	BaseProjectCoverage *domain.Coverage `json:"base_project_coverage,omitempty"`
@@ -50,6 +53,7 @@ type reportWireV2 struct {
 	ProjectSummary  *ProjectSummary  `json:"project_summary"`
 	ProjectCoverage *domain.Coverage `json:"project_coverage"`
 
+	IncompleteCauses    []string         `json:"incomplete_causes,omitempty"`
 	BaseProjectCoverage *domain.Coverage `json:"base_project_coverage,omitempty"`
 
 	ProjectProvenance  *ProjectProvenance  `json:"project_provenance,omitempty"`
@@ -88,6 +92,7 @@ func (r Report) MarshalJSON() ([]byte, error) {
 		ProjectFacts:        nonNilSlice(r.ProjectFacts),
 		ProjectSummary:      projectSummary,
 		ProjectCoverage:     projectCoverage,
+		IncompleteCauses:    r.IncompleteCauses,
 		BaseProjectCoverage: r.BaseProjectCoverage,
 		ProjectProvenance:   normalizeProvenance(r.ProjectProvenance),
 		ProjectScope:        normalizeScope(r.ProjectScope),
