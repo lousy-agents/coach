@@ -1,0 +1,138 @@
+{
+  "schema_version": "2",
+  "scope": {
+    "repository": "example/repo",
+    "revision": "pqr678",
+    "base": "main",
+    "policy": null,
+    "project_language": null
+  },
+  "summary": {
+    "files_analyzed": 0,
+    "files_with_diagnostics": 0,
+    "active_signals": 1,
+    "introduced_signals": 0,
+    "existing_signals": 0,
+    "resolved_signals": 0,
+    "baseline_signals": 0,
+    "unknown_signals": 1
+  },
+  "signals": [
+    {
+      "id": "pchg_d0e528276399da019e1ff4d057cf1bc33fb14066d612a1b890e7125fb1efaee8",
+      "fingerprint": "pfp_d0e528276399da019e1ff4d057cf1bc33fb14066d612a1b890e7125fb1efaee8",
+      "rule_id": "architecture.layer_bypass",
+      "rule_version": "1",
+      "kind": "architecture.layer_bypass",
+      "category": "architecture",
+      "severity": "advisory",
+      "confidence": "high",
+      "lifecycle": "unknown",
+      "changed": false,
+      "path": "pkg/handlers/handlers.go",
+      "subject": "bypass:service:go-A",
+      "location": {
+        "start_byte": 0,
+        "end_byte": 0,
+        "start_row": 3,
+        "start_col": 0,
+        "end_row": 0,
+        "end_col": 0
+      },
+      "evidence": "handler reaches sink via a statically resolved path that never passes through required layer \"service\" (lifecycle is \"unknown\": see the project_lifecycle_indeterminate diagnostic for why)",
+      "why_it_matters": "",
+      "recommendation": "",
+      "suggested_skill": "",
+      "provenance": {
+        "producer": "projectmodel",
+        "finding_kind": "architecture.layer_bypass",
+        "language": "go"
+      },
+      "machine_evidence": {},
+      "related_locations": [],
+      "path_steps": [],
+      "coverage_refs": []
+    }
+  ],
+  "diagnostics": [
+    {
+      "path": "",
+      "kind": "project_lifecycle_indeterminate",
+      "message": "project lifecycle is indeterminate: base coverage incomplete"
+    },
+    {
+      "path": "pkg/handlers/handlers.go",
+      "kind": "project_change_lifecycle_indeterminate",
+      "message": "project change lifecycle is \"unknown\": base revision main project analysis coverage is incomplete",
+      "side": "base",
+      "revision": "main"
+    }
+  ],
+  "coverage": {
+    "tracked_files_discovered": 0,
+    "files_analyzed": 0,
+    "files_unanalyzable": 0,
+    "unsupported": [],
+    "excluded": []
+  },
+  "project_changes": [
+    {
+      "semantic_key": "bypass:service:go-A",
+      "id": "pchg_d0e528276399da019e1ff4d057cf1bc33fb14066d612a1b890e7125fb1efaee8",
+      "fingerprint": "pfp_d0e528276399da019e1ff4d057cf1bc33fb14066d612a1b890e7125fb1efaee8",
+      "rule_id": "architecture.layer_bypass",
+      "rule_version": "1",
+      "kind": "architecture.layer_bypass",
+      "category": "architecture",
+      "severity": "advisory",
+      "confidence": "high",
+      "lifecycle": "unknown",
+      "changed": false,
+      "primary_anchor": {
+        "path": "pkg/handlers/handlers.go",
+        "location": {
+          "start_byte": 0,
+          "end_byte": 0,
+          "start_row": 3,
+          "start_col": 0,
+          "end_row": 0,
+          "end_col": 0
+        }
+      },
+      "evidence": "handler reaches sink via a statically resolved path that never passes through required layer \"service\" (lifecycle is \"unknown\": see the project_lifecycle_indeterminate diagnostic for why)",
+      "provenance": {
+        "producer": "projectmodel",
+        "finding_kind": "architecture.layer_bypass",
+        "language": "go"
+      }
+    }
+  ],
+  "project_facts": [],
+  "project_summary": {
+    "active_changes": 1,
+    "introduced_changes": 0,
+    "existing_changes": 0,
+    "resolved_changes": 0,
+    "baseline_changes": 0,
+    "unknown_changes": 1
+  },
+  "project_coverage": {
+    "phase": "full",
+    "complete": true
+  },
+  "base_project_coverage": {
+    "phase": "go_model_build",
+    "complete": false,
+    "diagnostics": [
+      {
+        "code": "project_callgraph_build_failed",
+        "message": "go.mod requires Go 1.99 or later",
+        "path": "go.mod"
+      },
+      {
+        "code": "project_call_unresolved_interface",
+        "message": "a call through an interface method has no statically known callee"
+      }
+    ]
+  }
+}

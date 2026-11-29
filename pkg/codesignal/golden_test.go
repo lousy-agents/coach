@@ -74,6 +74,7 @@ func TestGolden(t *testing.T) {
 		{"MultiRule", multiRuleInput(), Options{}, "testdata/golden/multi_rule.json"},
 		{"MetricsRules", metricsRulesInput(), Options{}, "testdata/golden/metrics_rules.json"},
 		{"ProjectLifecycleDiffGoAndTS", projectLifecycleDiffInput(), Options{ProjectEnabled: true, IncludeResolved: true}, "testdata/golden/project_lifecycle_diff.json"},
+		{"ProjectLifecycleDiffBaseIncomplete", projectLifecycleBaseIncompleteInput(), Options{ProjectEnabled: true}, "testdata/golden/project_lifecycle_diff_base_incomplete.json"},
 		{"ProjectLifecycleBaselineTS", projectLifecycleBaselineInput(), Options{ProjectEnabled: true, Baseline: true}, "testdata/golden/project_lifecycle_baseline.json"},
 		{"ProjectLifecycleUnknownGo", projectLifecycleUnknownInput(), Options{ProjectEnabled: true, Baseline: true}, "testdata/golden/project_lifecycle_unknown.json"},
 	}
