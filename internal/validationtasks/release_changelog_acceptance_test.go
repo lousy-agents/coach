@@ -135,5 +135,9 @@ var _ = Describe("release changelog", func() {
 		It("still survives", func() {
 			Expect(isExcluded("feat(cli): add a chore: prefix linter")).To(BeFalse())
 		})
+
+		It("still survives when the internal type is fix(eval)", func() {
+			Expect(isExcluded("fix(cli): stop listing fix(eval): subjects in the notes")).To(BeFalse())
+		})
 	})
 })
