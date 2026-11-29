@@ -1,7 +1,6 @@
 package projectmodel
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -12,20 +11,26 @@ import (
 	"github.com/lousy-agents/coach/pkg/semantics"
 )
 
+// analyzeGoSources reads the files of allFiles in order, under the budgets, analyses them on up to workers
+// goroutines, and reports them in the order of allFiles whatever the order the workers finish in. The budgets are
+// applied while the files are read, one after another, so the files that are dropped, and the bytes that are
+// counted, are those of a loop that reads and analyses one file at a time.
 func analyzeGoSources(
 	snapshot fs.FS,
-	analyzer *semantics.Analyzer,
+	imports goImportsFunc,
+	workers int,
 	allFiles []string,
 	modules map[string]*modfile.File,
 	packageFiles map[string][]string,
 	fileModule map[string]string,
 	budgets GoBudgets,
 ) (files []File, edges []ImportEdge, unresolvedEdges, excludedEdges int, truncated bool, diagnostics []Diagnostic) {
-	analysis := goSourceAnalysis{files: make([]File, 0, len(allFiles))}
-	for _, f := range allFiles {
-		if analysis.consume(snapshot, analyzer, f, modules, packageFiles, fileModule, budgets) {
-			break
-		}
+	admitted, truncated := admitGoSources(snapshot, allFiles, budgets)
+	results := analyzeAdmittedGoSources(admitted, imports, workers)
+
+	analysis := goSourceAnalysis{files: make([]File, 0, len(admitted)), truncated: truncated}
+	for i, source := range admitted {
+		analysis.add(source, results[i], modules, packageFiles, fileModule)
 	}
 	return analysis.files, analysis.edges, analysis.unresolvedEdges, analysis.excludedEdges, analysis.truncated, analysis.diagnostics
 }
@@ -37,55 +42,34 @@ type goSourceAnalysis struct {
 	excludedEdges   int
 	truncated       bool
 	diagnostics     []Diagnostic
-	filesProcessed  int
-	bytesProcessed  int64
 }
 
-func (a *goSourceAnalysis) consume(
-	snapshot fs.FS,
-	analyzer *semantics.Analyzer,
-	f string,
+// add reports one admitted file with the result of analysing it.
+func (a *goSourceAnalysis) add(
+	source admittedGoSource,
+	result goFileImports,
 	modules map[string]*modfile.File,
 	packageFiles map[string][]string,
 	fileModule map[string]string,
-	budgets GoBudgets,
-) (stop bool) {
-	if budgets.MaxInputFiles > 0 && a.filesProcessed >= budgets.MaxInputFiles {
-		a.truncated = true
-		return true
-	}
-	content, readErr := fs.ReadFile(snapshot, f)
-	if readErr != nil {
-		a.files = append(a.files, File{ID: "file:" + f, Path: f, Language: "go"})
-		a.diagnostics = append(a.diagnostics, Diagnostic{Code: DiagFileUnavailable, Path: f, Message: readErr.Error()})
-		a.filesProcessed++
-		return false
-	}
-	if budgets.MaxInputBytes > 0 && a.bytesProcessed+int64(len(content)) > budgets.MaxInputBytes {
-		a.truncated = true
-		return true
-	}
-	a.bytesProcessed += int64(len(content))
+) {
+	f := source.path
 	a.files = append(a.files, File{ID: "file:" + f, Path: f, Language: "go"})
-	a.filesProcessed++
-
-	result, analyzeErr := analyzer.AnalyzeBytes(context.Background(), semantics.FileInput{
-		Path:     f,
-		Language: semantics.LanguageGo,
-		Content:  content,
-	})
-	if analyzeErr != nil {
+	if source.readErr != nil {
+		a.diagnostics = append(a.diagnostics, Diagnostic{Code: DiagFileUnavailable, Path: f, Message: source.readErr.Error()})
+		return
+	}
+	if result.err != nil {
 		code := DiagFileUnavailable
-		if errors.Is(analyzeErr, semantics.ErrSyntax) {
+		if errors.Is(result.err, semantics.ErrSyntax) {
 			code = DiagFileSyntaxError
 		}
-		a.diagnostics = append(a.diagnostics, Diagnostic{Code: code, Path: f, Message: analyzeErr.Error()})
-		return false
+		a.diagnostics = append(a.diagnostics, Diagnostic{Code: code, Path: f, Message: result.err.Error()})
+		return
 	}
 
 	fromID := "package:" + path.Dir(f)
 	owner := modules[fileModule[f]]
-	for _, imp := range result.Imports {
+	for _, imp := range result.imports {
 		kind, to := classifyGoImport(imp.Path, owner, modules, packageFiles)
 		switch kind {
 		case "unresolved":
@@ -100,5 +84,4 @@ func (a *goSourceAnalysis) consume(
 			Site: fmt.Sprintf("%s:%d", f, imp.Location.StartRow+1),
 		})
 	}
-	return false
 }

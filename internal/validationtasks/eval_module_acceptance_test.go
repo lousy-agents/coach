@@ -17,6 +17,7 @@ var evalRingPrefixes = map[string][]string{
 	"detection":  {"eval/internal/evaldetect"},
 	"grading":    {"eval/internal/evalgrade"},
 	"real-code":  {"eval/internal/evalhistory", "eval/internal/evalcensus", "eval/internal/evalpatterns"},
+	"schema":     {"eval/internal/evalmanifest"},
 }
 
 func allEvalRingPrefixes() []string {

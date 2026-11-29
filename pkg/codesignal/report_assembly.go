@@ -34,6 +34,9 @@ func assembleReport(
 		report.ProjectFacts = projectFacts
 		report.ProjectSummary = projectSummary
 		report.ProjectCoverage = projectCoverage
+		if input.ProjectBaseAnalyzed && !completeProjectCoverage(input.BaseProjectCoverage) {
+			report.BaseProjectCoverage = input.BaseProjectCoverage
+		}
 
 		prov := buildProjectProvenance(input, options)
 		report.ProjectProvenance = prov
