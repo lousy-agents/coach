@@ -87,7 +87,7 @@ var _ = Describe("coach-eval detection: per-rule H3 from cached fixtures (#784)"
 		outcome := runDetection(fixtures, detectionCoach(""))
 
 		Expect(outcome.exitCode).To(Equal(0), outcome.stderr)
-		Expect(decodeDetection(outcome.stdout).Fixtures[0].BaseFP).To(ConsistOf(ContainSubstring(branchRule)))
+		Expect(*decodeDetection(outcome.stdout).Fixtures[0].BaseFP).To(ConsistOf(ContainSubstring(branchRule)))
 	})
 
 	It("holds a fire row to the count, the confidence and the advice it states, and to nothing it does not state", func() {

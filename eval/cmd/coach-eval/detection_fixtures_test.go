@@ -125,16 +125,19 @@ type detectionTable struct {
 		} `json:"configuration"`
 	} `json:"coach"`
 	Fixtures []struct {
-		ID         string   `json:"id"`
-		Language   string   `json:"language"`
-		BaseSHA    string   `json:"base_sha"`
-		MutatedSHA string   `json:"mutated_sha"`
-		Result     string   `json:"result"`
-		Detail     string   `json:"detail"`
-		BaseFP     []string `json:"coach_base_fp"`
+		ID         string            `json:"id"`
+		Source     string            `json:"source"`
+		Language   string            `json:"language"`
+		BaseSHA    string            `json:"base_sha"`
+		MutatedSHA string            `json:"mutated_sha"`
+		Result     string            `json:"result"`
+		Detail     string            `json:"detail"`
+		BaseFP     *[]string         `json:"coach_base_fp"`
+		Variants   map[string]string `json:"variants"`
 	} `json:"fixtures"`
 	Rules []struct {
 		RuleID      string `json:"rule_id"`
+		Source      string `json:"source"`
 		Status      string `json:"status"`
 		Reason      string `json:"reason"`
 		Fire        int    `json:"fire"`

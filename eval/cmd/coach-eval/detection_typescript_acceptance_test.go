@@ -100,7 +100,7 @@ var _ = Describe("coach-eval detection: a fixture scanned by the coach built fro
 		Expect(outcome.exitCode).To(Equal(0), outcome.stderr)
 		table := decodeDetection(outcome.stdout)
 		Expect(table.Fixtures[0].Result).To(Equal("pass"))
-		Expect(table.Fixtures[0].BaseFP).To(BeEmpty())
+		Expect(*table.Fixtures[0].BaseFP).To(BeEmpty())
 		Expect(table.Coach.Version).NotTo(BeEmpty())
 	})
 })
