@@ -1,6 +1,8 @@
 package evalmanifest_test
 
 import (
+	"strings"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -101,6 +103,22 @@ var _ = Describe("the assertions a fire row can make beyond its place (#782)", f
 			Entry("an excluded fragment that is a whole sentence", `{"excludes":["Return a copy instead of mutating the caller's value, or document/rename this function to make the in-place mutation explicit."]}`),
 			Entry("a whole sentence, longer than a fragment", `{"contains":["Return a copy instead of mutating the caller's value, or document/rename this function to make the in-place mutation explicit."]}`),
 		)
+
+		DescribeTable("holds a fragment to 80 characters, counted as characters and not as bytes",
+			func(fragment string, accepted bool) {
+				_, err := parseRows(row("r1", "fire", `"recommendation":{"contains":["`+fragment+`"]}`, definitionBasis))
+
+				if accepted {
+					Expect(err).NotTo(HaveOccurred())
+					return
+				}
+				Expect(problemsOf(err)).To(ContainElement(haveProblem("r1", "recommendation")))
+			},
+			Entry("80 characters", strings.Repeat("a", 80), true),
+			Entry("81 characters", strings.Repeat("a", 81), false),
+			Entry("80 characters of two bytes each", strings.Repeat("é", 80), true),
+			Entry("81 characters of two bytes each", strings.Repeat("é", 81), false),
+		)
 	})
 
 	Describe("the kinds that assert nothing about a finding", func() {
@@ -163,6 +181,12 @@ var _ = Describe("the assertions a fire row can make beyond its place (#782)", f
 			Entry("a census record", "eval/census/coach-self/records.jsonl"),
 			Entry("a report file", "report.json"),
 			Entry("a path outside docs", "pkg/codesignal/rule_hidden_input_mutation.go"),
+			Entry("words before an issue pointer", "see the coach output #981"),
+			Entry("a source path before a docs pointer", "pkg/semantics/foo.go docs/a.md"),
+			Entry("a docs path that climbs out of docs", "docs/../README.md"),
+			Entry("a docs path that climbs out and back in", "docs/a/../../pkg/x.md#anchor"),
+			Entry("an issue pointer followed by a second line", `#268\nthe output of coach codesignal at HEAD`),
+			Entry("a docs pointer followed by a second line", `docs/cli-codesignal.md\r\nanything`),
 		)
 	})
 })

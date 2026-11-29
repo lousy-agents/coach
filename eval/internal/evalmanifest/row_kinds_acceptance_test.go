@@ -67,6 +67,7 @@ var _ = Describe("a manifest's other row fields (design section 11)", func() {
 		Entry("a function-scope row whose subject is blank", "subject", `"scope":"function","subject":"  "`),
 		Entry("lines that are not a start and an end", "lines", `"lines":[12]`),
 		Entry("lines that run backwards", "lines", `"lines":[48,12]`),
+		Entry("lines that run backwards by one", "lines", `"lines":[5,4]`),
 		Entry("lines with a third number", "lines", `"lines":[1,2,3]`),
 		Entry("lines that start before line 1", "lines", `"lines":[0,3]`),
 		Entry("a twin_of that names no row", "twin_of", `"twin_of":"nowhere"`),

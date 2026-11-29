@@ -1,6 +1,7 @@
 package evalmanifest_test
 
 import (
+	"fmt"
 	"go/parser"
 	"go/token"
 	"path/filepath"
@@ -67,6 +68,35 @@ var _ = Describe("rows that grade the same place differently (#782)", func() {
 		_, err := parseRows(same("a"), same("b"))
 
 		Expect(problemsOf(err)).To(ContainElement(haveProblem("b", "subject")))
+	})
+
+	Describe("count, which is defined over (rule_id, path, subject) whatever the lines", func() {
+		counted := func(id, subject string, lines string, count int) string {
+			return fmt.Sprintf(`{"row_id":%q,"rule_id":"state.hidden_input_mutation","expect":"fire","path":"src/a.ts","subject":%q,"lines":%s,"count":%d,%s}`, id, subject, lines, count, definitionBasis)
+		}
+
+		It("rejects two rows of one triple that give different counts, naming both rows", func() {
+			_, err := parseRows(counted("a", "collect:out", "[3,3]", 1), counted("b", "collect:out", "[9,9]", 2))
+
+			Expect(problemsOf(err)).To(ContainElement(And(haveProblem("b", "count"), HaveField("Message", And(ContainSubstring("a"), ContainSubstring("1"), ContainSubstring("2"))))))
+		})
+
+		DescribeTable("accepts rows of one triple that do not disagree",
+			func(second string) {
+				_, err := parseRows(counted("a", "collect:out", "[3,3]", 2), second)
+
+				Expect(err).NotTo(HaveOccurred())
+			},
+			Entry("the same count", counted("b", "collect:out", "[9,9]", 2)),
+			Entry("no count", `{"row_id":"b","rule_id":"state.hidden_input_mutation","expect":"fire","path":"src/a.ts","subject":"collect:out","lines":[9,9]}`),
+			Entry("another subject", counted("b", "other:out", "[9,9]", 3)),
+		)
+
+		It("compares a count with the first row's count and not with the row before", func() {
+			_, err := parseRows(counted("a", "collect:out", "[3,3]", 1), counted("b", "collect:out", "[9,9]", 1), counted("c", "collect:out", "[15,15]", 2))
+
+			Expect(problemsOf(err)).To(ContainElement(haveProblem("c", "count")))
+		})
 	})
 
 	It("accepts two rules at one place, since the rule is part of the key", func() {
