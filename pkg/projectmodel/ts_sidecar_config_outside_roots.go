@@ -21,7 +21,7 @@ const (
 // only the message does.
 func nameTSConfigOutsideRoots(model Model, snapshot fs.FS, roots []string) Model {
 	scopes := selectedRootsFrom(roots)
-	if len(scopes) == 0 {
+	if len(scopes) == 0 || !hasNoConfigCause(model) {
 		return model
 	}
 	outside := tsConfigsOutsideRoots(snapshot, scopes)
@@ -37,6 +37,13 @@ func nameTSConfigOutsideRoots(model Model, snapshot fs.FS, roots []string) Model
 	model.Coverage.Diagnostics = diagnostics
 	model.Coverage = canonicalCoverage(model.Coverage)
 	return model
+}
+
+// hasNoConfigCause reports whether the sidecar's answer holds the cause this file words; the repository is searched only then.
+func hasNoConfigCause(model Model) bool {
+	return slices.ContainsFunc(model.Coverage.Diagnostics, func(diagnostic Diagnostic) bool {
+		return diagnostic.Code == diagTSNoProjectConfig
+	})
 }
 
 // tsConfigsOutsideRoots is the tsconfig.json regular files of the repository that no root contains, in path order. A
