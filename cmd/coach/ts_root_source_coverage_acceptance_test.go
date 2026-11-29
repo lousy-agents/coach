@@ -18,6 +18,10 @@ var _ = Describe("A TypeScript project analysis reports coverage incomplete when
 	const twoRootsPolicy = `{"schema_version":"1","roots":["a","b"]}` + "\n"
 	const storeLayerPolicyJSON = `{"schema_version":"1","language":"typescript","roots":["."],"layers":[{"name":"handlers","prefixes":["src/handlers"]},{"name":"store","prefixes":["src/store"]}],"forbidden_imports":[{"from":"store","to":"handlers"}]}` + "\n"
 
+	BeforeEach(func() {
+		skipWithoutRealTypeScriptCompiler()
+	})
+
 	When("the policy declares two roots, the first holds a tsconfig, and the second holds TypeScript with no tsconfig", func() {
 		It("reports project coverage incomplete, names the second root, and exits 3 under --fail-on-incomplete-coverage (#1031 criteria 1 and 2)", func() {
 			repo := tsRepoWithPolicy(twoRootsPolicy, map[string]string{
