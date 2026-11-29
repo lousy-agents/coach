@@ -24,8 +24,8 @@ func TestTSMutatesInput_Delete(t *testing.T) {
 	if gotText != "delete p.x" {
 		t.Errorf("Finding.Location text = %q, want %q", gotText, "delete p.x")
 	}
-	if got.Evidence != "delete p.x" {
-		t.Errorf("Finding.Evidence = %q, want %q", got.Evidence, "delete p.x")
+	if got.Evidence != "writes through parameter p" {
+		t.Errorf("Finding.Evidence = %q, want %q", got.Evidence, "writes through parameter p")
 	}
 }
 
@@ -33,7 +33,7 @@ type tsMutatesInputFindingCase struct {
 	name     string
 	source   string
 	wantName string
-	evidence string
+	site     string
 }
 
 func TestTSMutatesInput_CompoundAssignment(t *testing.T) {
@@ -45,7 +45,7 @@ func TestTSMutatesInput_CompoundAssignment(t *testing.T) {
 }
 `,
 			wantName: "f:p",
-			evidence: "p.x",
+			site:     "p.x",
 		},
 		{
 			name: "index logical-or assignment",
@@ -54,7 +54,7 @@ func TestTSMutatesInput_CompoundAssignment(t *testing.T) {
 }
 `,
 			wantName: "f:p",
-			evidence: `p["x"]`,
+			site:     `p["x"]`,
 		},
 		{
 			name: "nested nullish assignment",
@@ -63,7 +63,7 @@ func TestTSMutatesInput_CompoundAssignment(t *testing.T) {
 }
 `,
 			wantName: "f:p",
-			evidence: "p.items[0].name",
+			site:     "p.items[0].name",
 		},
 	}
 
@@ -80,9 +80,9 @@ func expectCompoundAssignmentFinding(t *testing.T, tt tsMutatesInputFindingCase)
 
 	_, findings := computeTSFeatures(root, []byte(tt.source))
 
-	got := mutatesInputFindingNamed(findings, tt.wantName, tt.evidence)
+	got := mutatesInputFindingNamed(tt.source, findings, tt.wantName, tt.site)
 	if got == nil {
-		t.Fatalf("computeTSFeatures for compound assignment %q: want mutates_input named %q with evidence %q, got %+v", tt.source, tt.wantName, tt.evidence, findings)
+		t.Fatalf("computeTSFeatures for compound assignment %q: want mutates_input named %q with evidence %q, got %+v", tt.source, tt.wantName, tt.site, findings)
 	}
 }
 
@@ -95,7 +95,7 @@ func TestTSMutatesInput_UpdateExpressionsMutateParameterRoots(t *testing.T) {
 }
 `,
 			wantName: "f:p",
-			evidence: "p.x",
+			site:     "p.x",
 		},
 		{
 			name: "prefix index decrement",
@@ -104,7 +104,7 @@ func TestTSMutatesInput_UpdateExpressionsMutateParameterRoots(t *testing.T) {
 }
 `,
 			wantName: "f:arr",
-			evidence: "arr[0]",
+			site:     "arr[0]",
 		},
 	}
 
@@ -121,9 +121,9 @@ func expectTSUpdateExpressionFinding(t *testing.T, tt tsMutatesInputFindingCase)
 
 	_, findings := computeTSFeatures(root, []byte(tt.source))
 
-	got := mutatesInputFindingNamed(findings, tt.wantName, tt.evidence)
+	got := mutatesInputFindingNamed(tt.source, findings, tt.wantName, tt.site)
 	if got == nil {
-		t.Fatalf("computeTSFeatures for update expression %q: want a mutates_input finding named %q with evidence %q, got %+v", tt.source, tt.wantName, tt.evidence, findings)
+		t.Fatalf("computeTSFeatures for update expression %q: want a mutates_input finding named %q with evidence %q, got %+v", tt.source, tt.wantName, tt.site, findings)
 	}
 }
 
@@ -136,7 +136,7 @@ func TestTSMutatesInput_DestructuringAssignmentTargets(t *testing.T) {
 }
 `,
 			wantName: "f:p",
-			evidence: "p.x",
+			site:     "p.x",
 		},
 		{
 			name: "array pattern index target",
@@ -145,7 +145,7 @@ func TestTSMutatesInput_DestructuringAssignmentTargets(t *testing.T) {
 }
 `,
 			wantName: "f:p",
-			evidence: "p[0]",
+			site:     "p[0]",
 		},
 	}
 
@@ -161,8 +161,8 @@ func expectDestructuringAssignmentFinding(t *testing.T, tt tsMutatesInputFinding
 	defer closeTree()
 
 	_, findings := computeTSFeatures(root, []byte(tt.source))
-	got := mutatesInputFindingNamed(findings, tt.wantName, tt.evidence)
+	got := mutatesInputFindingNamed(tt.source, findings, tt.wantName, tt.site)
 	if got == nil {
-		t.Fatalf("computeTSFeatures for destructuring assignment %q: want mutates_input named %q with evidence %q, got %+v", tt.source, tt.wantName, tt.evidence, findings)
+		t.Fatalf("computeTSFeatures for destructuring assignment %q: want mutates_input named %q with evidence %q, got %+v", tt.source, tt.wantName, tt.site, findings)
 	}
 }
