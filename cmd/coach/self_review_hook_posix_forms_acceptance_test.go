@@ -180,6 +180,26 @@ var _ = Describe("the documented self-review hook uses only the sed and grep for
 		Entry("an absolute path to the command", "/usr/bin/grep -P a /dev/null"),
 	)
 
+	DescribeTable("names a GNU-only form inside a double-quoted command substitution",
+		func(inserted string) {
+			Expect(posixProblems(docsHookScript()+"\n"+inserted+"\n")).NotTo(BeEmpty(), "%s is not named", inserted)
+		},
+		Entry("one in a printf argument", `echo "$(sed -r s/a/b/ f)"`),
+		Entry("grep -P assigned from one", `x="$(printf a | grep -P a)"`),
+		Entry("after a pipe, with quotes of its own inside", `echo "$(printf '%s' "$x" | sed -r 's/a/b/')"`),
+		Entry("with text on both sides", `echo "left $(sed -r s/a/b/ f) right"`),
+		Entry("in a substitution inside a substitution", `echo "$(echo "$(sed -r s/a/b/ f)")"`),
+		Entry("a GNU escape in an expression", `echo "$(printf a | sed 's/a\s/b/')"`),
+	)
+
+	It("names the GNU option put into the shipped script's own json-mode sed", func() {
+		shipped := `| sed 's/\\/\\\\/g; s/"/\\"/g')"`
+		script := docsHookScript()
+		Expect(script).To(ContainSubstring(shipped), "the shipped json-mode line moved: update this row")
+
+		Expect(posixProblems(strings.Replace(script, shipped, strings.Replace(shipped, "sed '", "sed -r '", 1), 1))).NotTo(BeEmpty())
+	})
+
 	DescribeTable("does not name a form POSIX defines",
 		func(statement string) {
 			script := docsHookScript() + "\n" + statement + "\n"
@@ -203,6 +223,9 @@ var _ = Describe("the documented self-review hook uses only the sed and grep for
 		Entry("a form in a quoted word that is not a command", `echo "sed -r and grep -P are GNU"`),
 		Entry("the commands named and not run", `command -v sed grep >/dev/null`),
 		Entry("a sed expression that ends in a word like the command", `x=$(printf a | sed 's/a/sed/')`),
+		Entry("a POSIX form inside a double-quoted command substitution", `echo "$(sed -n -e 's/a/b/p' f)"`),
+		Entry("text after a command substitution, which is text and not a command", `echo "$(true) sed -r and grep -P are text"`),
+		Entry("sed -f, which POSIX defines", `x=$(printf a | sed -f /dev/null)`),
 		Entry("a double-quoted expression with a POSIX form", `x=$(printf a | sed -e "s/a/b/")`),
 	)
 })
