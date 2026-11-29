@@ -50,9 +50,7 @@ func TestApplySourceScopeToleratesTSConfigComments(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ApplySourceScope() error = %v", err)
 	}
-	if len(files) != 1 || files[0].Path != "src/app.ts" || files[0].SourceScope != Production {
-		t.Fatalf("ApplySourceScope() = %#v, want only production src/app.ts", files)
-	}
+	expectSourceScopes(t, files, map[string]string{"src/app.ts": Production, "test/app.ts": Unknown})
 }
 
 func TestApplySourceScopeToleratesTSConfigTrailingComma(t *testing.T) {
@@ -70,9 +68,7 @@ func TestApplySourceScopeToleratesTSConfigTrailingComma(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ApplySourceScope() error = %v", err)
 	}
-	if len(files) != 1 || files[0].Path != "src/app.ts" || files[0].SourceScope != Production {
-		t.Fatalf("ApplySourceScope() = %#v, want only production src/app.ts", files)
-	}
+	expectSourceScopes(t, files, map[string]string{"src/app.ts": Production, "test/app.ts": Unknown})
 }
 
 func TestApplySourceScopePreservesCommentMarkersInsideStrings(t *testing.T) {
@@ -96,7 +92,5 @@ func TestApplySourceScopePreservesCommentMarkersInsideStrings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ApplySourceScope() error = %v", err)
 	}
-	if len(files) != 1 || files[0].Path != "src/app.ts" || files[0].SourceScope != Production {
-		t.Fatalf("ApplySourceScope() = %#v, want only production src/app.ts", files)
-	}
+	expectSourceScopes(t, files, map[string]string{"src/app.ts": Production, "test/app.ts": Unknown})
 }
