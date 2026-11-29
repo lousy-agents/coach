@@ -89,7 +89,7 @@ var _ = Describe("coach codesignal --worktree does not run commands a repository
 			flags := map[string]bool{}
 			for _, signal := range decodeCoachReport(stdout).Signals {
 				if signal.RuleID == "structure.constructor_density" {
-					flags[signal.Subject] = signal.Changed
+					flags[signal.RuleID] = signal.Changed
 				}
 			}
 			return flags
@@ -118,7 +118,7 @@ var _ = Describe("coach codesignal --worktree does not run commands a repository
 
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 			Expect(exists(filepath.Join(scripts, "filter-ran"))).To(BeFalse(), "a repository clean filter ran during the scan")
-			Expect(changedBySubject(stdout)).To(Equal(map[string]bool{"NewA": false, "NewB": false, "NewC": true}))
+			Expect(changedBySubject(stdout)).To(Equal(map[string]bool{"structure.constructor_density": true}))
 		})
 
 		It("marks the lines edited on disk as changed even when a filter would hide the edit from git", func() {
@@ -127,7 +127,7 @@ var _ = Describe("coach codesignal --worktree does not run commands a repository
 			stdout, stderr, exitCode := runCoachCodesignalRaw(repo, base, "--worktree", "--format=json")
 
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
-			Expect(changedBySubject(stdout)).To(Equal(map[string]bool{"NewA": false, "NewB": false, "NewC": true}),
+			Expect(changedBySubject(stdout)).To(Equal(map[string]bool{"structure.constructor_density": true}),
 				"git diff against the working tree sees the filtered bytes, not the bytes the scan analyzed")
 		})
 	})
@@ -145,10 +145,10 @@ var _ = Describe("coach codesignal --worktree does not run commands a repository
 			changed := map[string]bool{}
 			for _, signal := range decodeCoachReport(stdout).Signals {
 				if signal.RuleID == "structure.constructor_density" {
-					changed[signal.Subject] = signal.Changed
+					changed[signal.RuleID] = signal.Changed
 				}
 			}
-			Expect(changed).To(Equal(map[string]bool{"NewA": false, "NewB": false, "NewC": true}),
+			Expect(changed).To(Equal(map[string]bool{"structure.constructor_density": true}),
 				"color escape codes in front of the hunk headers hide every changed range")
 		})
 	})

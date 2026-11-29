@@ -32,19 +32,19 @@ var _ = Describe("coach codesignal --base --worktree analyzes a file the committ
 		found := map[string]codesignal.Lifecycle{}
 		for _, signal := range report.Signals {
 			if signal.RuleID == "structure.constructor_density" && signal.Path == recreated {
-				found[signal.Subject] = signal.Lifecycle
+				found[signal.RuleID] = signal.Lifecycle
 			}
 		}
 		return found
 	}
 
-	It("analyzes the recreated file against the merge base: kept constructors are existing, the new one is introduced", func() {
+	It("analyzes the recreated file against the merge base: the density finding is existing, as it was in the merge base", func() {
 		repo, base := removedThenRecreated(withThirdConstructor)
 
 		report, _ := scan(repo, base)
 
 		Expect(lifecycles(report)).To(Equal(map[string]codesignal.Lifecycle{
-			"NewA": "existing", "NewB": "existing", "NewC": "introduced",
+			"structure.constructor_density": "existing",
 		}))
 	})
 
@@ -67,6 +67,6 @@ var _ = Describe("coach codesignal --base --worktree analyzes a file the committ
 		report, exitCode := scan(repo, base)
 
 		Expect(exitCode).To(Equal(0))
-		Expect(lifecycles(report)).To(Equal(map[string]codesignal.Lifecycle{"NewA": "resolved", "NewB": "resolved"}))
+		Expect(lifecycles(report)).To(Equal(map[string]codesignal.Lifecycle{"structure.constructor_density": "resolved"}))
 	})
 })

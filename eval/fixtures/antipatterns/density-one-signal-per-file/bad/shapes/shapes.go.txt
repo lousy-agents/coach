@@ -1,0 +1,13 @@
+package shapes
+
+type A struct{ N int }
+type B struct{ N int }
+type C struct{ N int }
+type D struct{ N int }
+type E struct{ N int }
+
+func NewA(n int) *A { return &A{N: n} }
+func NewB(n int) *B { return &B{N: n} }
+func NewC(n int) *C { return &C{N: n} }
+func NewD(n int) *D { return &D{N: n} }
+func NewE(n int) *E { return &E{N: n} }

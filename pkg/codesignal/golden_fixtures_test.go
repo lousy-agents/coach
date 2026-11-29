@@ -336,3 +336,22 @@ func projectLifecycleUnknownInput() Input {
 		ProjectCoverage: &domain.Coverage{Phase: "full", Complete: false},
 	}
 }
+
+// projectLifecycleBaseIncompleteInput is a diff whose head coverage is complete and whose base coverage is not: the
+// report carries the base side's own diagnostics apart from the head's.
+func projectLifecycleBaseIncompleteInput() Input {
+	return Input{
+		Scope:               Scope{Repository: "example/repo", Revision: "pqr678", Base: "main"},
+		ProjectChanges:      []ProjectChange{projectLifecycleChange("bypass:service:go-A", "go")},
+		ProjectBaseAnalyzed: true,
+		ProjectCoverage:     &domain.Coverage{Phase: "full", Complete: true},
+		BaseProjectCoverage: &domain.Coverage{
+			Phase:    "go_model_build",
+			Complete: false,
+			Diagnostics: []domain.Diagnostic{
+				{Code: "project_callgraph_build_failed", Message: "go.mod requires Go 1.99 or later", Path: "go.mod"},
+				{Code: "project_call_unresolved_interface", Message: "a call through an interface method has no statically known callee"},
+			},
+		},
+	}
+}

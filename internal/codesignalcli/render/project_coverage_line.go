@@ -24,28 +24,44 @@ func renderProjectCoverageLine(b *strings.Builder, report *codesignal.Report) {
 		b.WriteString("project coverage: complete\n")
 	case report.ProjectCoverage.Complete && baseIncomplete:
 		fmt.Fprintf(b, "project coverage: head complete; base %s INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings\n", shortRevision(report.Scope.Base))
-		writeBaseRemedy(b, report.Scope.Base)
+		writeBaseCauses(b, report, "  ")
 	default:
 		writeIncompleteHead(b, report)
 		if baseIncomplete {
 			fmt.Fprintf(b, "  base %s is INCOMPLETE too, so lifecycle (new/existing/resolved) is unknown for project findings\n", shortRevision(report.Scope.Base))
-			writeBaseRemedy(b, report.Scope.Base)
+			writeBaseCauses(b, report, "    ")
 		}
 	}
 }
 
 func writeIncompleteHead(b *strings.Builder, report *codesignal.Report) {
 	b.WriteString("project coverage: INCOMPLETE; the project results below may be partial\n")
-	notEvaluated, partlyEvaluated := projectRuleStates(incompleteCauseDiagnostics(report))
+	notEvaluated, partlyEvaluated := projectRuleStates(incompleteCauseDiagnostics(report.ProjectCoverage))
 	writeRuleLine(b, "not evaluated", notEvaluated)
 	writeRuleLine(b, "partly evaluated", partlyEvaluated)
-	causes := projectCoverageCauses(report)
+	writeCauses(b, projectCoverageCauses(report), "  ", "under Project coverage below")
+}
+
+// writeCauses prints up to maxFirstScreenCauses causes, each with its continuation lines indented under it, and says
+// where the rest are listed. The head's and the base's causes are printed by this one rule.
+func writeCauses(b *strings.Builder, causes []string, indent, whereListed string) {
 	for _, cause := range causes[:min(len(causes), maxFirstScreenCauses)] {
-		fmt.Fprintf(b, "  cause: %s\n", strings.ReplaceAll(cause, "\n", "\n    "))
+		fmt.Fprintf(b, "%scause: %s\n", indent, strings.ReplaceAll(cause, "\n", "\n"+indent+"  "))
 	}
 	if more := len(causes) - maxFirstScreenCauses; more > 0 {
-		fmt.Fprintf(b, "  and %d more, listed under Project coverage below\n", more)
+		fmt.Fprintf(b, "%sand %d more, listed %s\n", indent, more, whereListed)
 	}
+}
+
+// writeBaseCauses names the base's own causes from the coverage the report carries for it. A base that was
+// unavailable, or whose coverage names no cause, leaves nothing to name, so the reader is told how to see why.
+func writeBaseCauses(b *strings.Builder, report *codesignal.Report, indent string) {
+	causes := baseCoverageCauses(report)
+	if len(causes) == 0 {
+		writeBaseRemedy(b, report.Scope.Base)
+		return
+	}
+	writeCauses(b, causes, indent, "under base_project_coverage in --format json")
 }
 
 func writeRuleLine(b *strings.Builder, label string, rules []string) {
@@ -54,7 +70,7 @@ func writeRuleLine(b *strings.Builder, label string, rules []string) {
 	}
 }
 
-// writeBaseRemedy says how to see the base's own cause, which a report does not carry. It is an instruction, not a
+// writeBaseRemedy says how to see the base's own cause, for a report that carries none. It is an instruction, not a
 // command to paste: a fresh checkout reads that revision's own policy, so it does not promise the same conditions.
 func writeBaseRemedy(b *strings.Builder, base string) {
 	fmt.Fprintf(b, "  to see why, scan base %s on its own: check it out (for example `git worktree add --detach <dir> %s`), then run `coach codesignal --baseline` there\n", base, base)
