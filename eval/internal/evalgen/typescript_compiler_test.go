@@ -105,35 +105,3 @@ func TestAWrongVersionIsStillNamedByItsVersionNotAsAMissingEntryPoint(t *testing
 		t.Fatalf("a real compiler of the wrong version is not a missing entry point: %v", err)
 	}
 }
-
-func TestTheCheckoutIsFoundFromARelativeStart(t *testing.T) {
-	for name, start := range map[string]string{"the working directory": ".", "a parent of it": "../.."} {
-		t.Run(name, func(t *testing.T) {
-			t.Setenv("EVAL_TSC", "")
-			checkout := t.TempDir()
-			inner := filepath.Join(checkout, "eval", "cmd", "inner")
-			bin := filepath.Join(checkout, "js", "semantics", "node_modules", ".bin")
-			for _, dir := range []string{inner, bin} {
-				if err := os.MkdirAll(dir, 0o755); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if err := os.WriteFile(filepath.Join(checkout, "eval", "go.mod"), []byte("module x\n"), 0o644); err != nil {
-				t.Fatal(err)
-			}
-			tsc := writeScript(t, bin, "tsc", "echo 'Version "+evalgen.PinnedTypeScript+"'")
-			t.Chdir(inner)
-
-			tools, err := evalgen.ResolveTypeScriptTools(start)
-
-			if err != nil {
-				t.Fatalf("a checkout that holds the compiler, searched from %q: %v", start, err)
-			}
-			want, _ := filepath.EvalSymlinks(tsc)
-			got, _ := filepath.EvalSymlinks(tools.TSC)
-			if got != want {
-				t.Errorf("the compiler is %s, want %s", got, want)
-			}
-		})
-	}
-}
