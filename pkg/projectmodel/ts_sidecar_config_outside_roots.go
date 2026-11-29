@@ -39,14 +39,20 @@ func tsConfigsAboveRoots(snapshot fs.FS, roots []string) []string {
 	var found []string
 	for _, root := range roots {
 		for _, dir := range directoriesAbove(root) {
-			candidate := path.Join(dir, "tsconfig.json")
-			if info, err := fs.Stat(snapshot, candidate); err == nil && info.Mode().IsRegular() {
-				found = append(found, candidate)
-			}
+			found = append(found, tsConfigIn(snapshot, dir)...)
 		}
 	}
 	slices.Sort(found)
 	return slices.Compact(found)
+}
+
+// tsConfigIn is the path of the tsconfig.json in dir, as a list of one, or none when dir holds no regular file of that name.
+func tsConfigIn(snapshot fs.FS, dir string) []string {
+	candidate := path.Join(dir, "tsconfig.json")
+	if info, err := fs.Stat(snapshot, candidate); err == nil && info.Mode().IsRegular() {
+		return []string{candidate}
+	}
+	return nil
 }
 
 // directoriesAbove is the directories that contain dir, nearest first, ending at the repository root ".".

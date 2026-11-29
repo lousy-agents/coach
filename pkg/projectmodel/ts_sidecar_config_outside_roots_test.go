@@ -77,10 +77,7 @@ func TestNameTSConfigOutsideRootsChangesTheMessageOfTheNoConfigCauseOnly(t *test
 				t.Fatal(err)
 			}
 
-			var messages = map[string]string{}
-			for _, diagnostic := range model.Coverage.Diagnostics {
-				messages[diagnostic.Code] = diagnostic.Message
-			}
+			messages := messagesByCode(model.Coverage.Diagnostics)
 			if messages[diagTSNoProjectConfig] != tc.want {
 				t.Errorf("the no-config cause says %q, want %q", messages[diagTSNoProjectConfig], tc.want)
 			}
@@ -92,4 +89,12 @@ func TestNameTSConfigOutsideRootsChangesTheMessageOfTheNoConfigCauseOnly(t *test
 			}
 		})
 	}
+}
+
+func messagesByCode(diagnostics []Diagnostic) map[string]string {
+	messages := map[string]string{}
+	for _, diagnostic := range diagnostics {
+		messages[diagnostic.Code] = diagnostic.Message
+	}
+	return messages
 }
