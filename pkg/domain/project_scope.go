@@ -38,6 +38,9 @@ type RootScope struct {
 	AnalyzedFiles   int      `json:"analyzed_files"`
 	AnalyzedPaths   []string `json:"analyzed_paths,omitempty"`
 	UnanalyzedPaths []string `json:"unanalyzed_paths,omitempty"`
+	// UnlistedPaths are the TypeScript sources under the root that no opened project lists: a file a project only imports
+	// is analysed with it and is unlisted.
+	UnlistedPaths []string `json:"unlisted_paths,omitempty"`
 }
 
 // canonicalRootScopes assumes Root is unique per Model. A duplicate Root is
@@ -50,6 +53,7 @@ func canonicalRootScopes(in []RootScope) []RootScope {
 	for i := range out {
 		out[i].AnalyzedPaths = sortedStrings(out[i].AnalyzedPaths)
 		out[i].UnanalyzedPaths = sortedStrings(out[i].UnanalyzedPaths)
+		out[i].UnlistedPaths = sortedStrings(out[i].UnlistedPaths)
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		return out[i].Root < out[j].Root

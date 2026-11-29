@@ -12,6 +12,8 @@ const SchemaVersion = domain.SchemaVersion
 const (
 	DiagBackendUnavailable                            = domain.DiagBackendUnavailable
 	DiagRootScopeIncomplete                           = domain.DiagRootScopeIncomplete
+	DiagRootSourcesUnlisted                           = domain.DiagRootSourcesUnlisted
+	DiagLayerSourcesUnlisted                          = domain.DiagLayerSourcesUnlisted
 	ReachabilityAlgorithm                             = domain.ReachabilityAlgorithm
 	TSReachabilityAlgorithm                           = domain.TSReachabilityAlgorithm
 	KindPossibleCallReachability                      = domain.KindPossibleCallReachability

@@ -57,6 +57,7 @@ type RootScopeFact struct {
 	AnalyzedFiles   int      `json:"analyzed_files"`
 	AnalyzedPaths   []string `json:"analyzed_paths,omitempty"`
 	UnanalyzedPaths []string `json:"unanalyzed_paths,omitempty"`
+	UnlistedPaths   []string `json:"unlisted_paths,omitempty"`
 }
 
 // KindPossibleCallReachability mirrors projectmodel.KindPossibleCallReachability.
