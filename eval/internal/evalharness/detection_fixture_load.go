@@ -7,8 +7,12 @@ import (
 	"sort"
 )
 
-func loadDetectionFixtures(root, repo string) ([]detectionFixture, error) {
+// loadDetectionFixtures reads the cached fixtures under root. A root that is not there is an empty cache unless it was named.
+func loadDetectionFixtures(root, repo string, named bool) ([]detectionFixture, error) {
 	entries, err := os.ReadDir(root)
+	if os.IsNotExist(err) && !named {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("the fixtures directory %s cannot be read: %v", root, err)
 	}
@@ -22,9 +26,6 @@ func loadDetectionFixtures(root, repo string) ([]detectionFixture, error) {
 			return nil, err
 		}
 		fixtures = append(fixtures, fixture)
-	}
-	if len(fixtures) == 0 {
-		return nil, fmt.Errorf("no fixture under %s", root)
 	}
 	sort.Slice(fixtures, func(i, j int) bool { return fixtures[i].id < fixtures[j].id })
 	return fixtures, nil

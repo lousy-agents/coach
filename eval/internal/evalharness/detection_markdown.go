@@ -11,15 +11,21 @@ import (
 func (t detectionTable) markdown() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "coach: %s\nscan: %s\npolicy: %s\n", t.Coach.Version, t.Coach.Configuration.Scan, t.Coach.Configuration.Policy)
-	fmt.Fprintf(&b, "fixtures: %d pass, %d fail; rules covered: %d of %d\n\n", t.Summary.Pass, t.Summary.Fail, t.Summary.RulesCovered, len(t.Rules))
-	b.WriteString("| rule | status | fire | must_not_fire | known_miss | contested | result | reason |\n")
-	b.WriteString("| --- | --- | --- | --- | --- | --- | --- | --- |\n")
+	fmt.Fprintf(&b, "fixtures: %d pass, %d fail; rules covered: %d of %d\n", t.Summary.Pass, t.Summary.Fail, t.Summary.RulesCovered, len(t.Rules))
+	b.WriteString(sourceLegend)
+	b.WriteString("\n| rule | status | source | fire | must_not_fire | known_miss | contested | result | reason |\n")
+	b.WriteString("| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")
 	for _, rule := range t.Rules {
-		fmt.Fprintf(&b, "| `%s` | %s | %d | %d | %d | %d | %s | %s |\n",
-			rule.RuleID, rule.Status, rule.Fire, rule.MustNotFire, rule.KnownMiss, rule.Contested, orDash(rule.Result), orDash(rule.Reason))
+		fmt.Fprintf(&b, "| `%s` | %s | %s | %d | %d | %d | %d | %s | %s |\n",
+			rule.RuleID, rule.Status, rule.Source, rule.Fire, rule.MustNotFire, rule.KnownMiss, rule.Contested, orDash(rule.Result), orDash(rule.Reason))
 	}
 	return b.String()
 }
+
+// sourceLegend says what a row of each source claims, so that a reader of the pasted table does not read a pack row as a
+// base and mutated comparison.
+const sourceLegend = "source `seeded`: a base tree and a mutated tree, committed and scanned; a finding the base already has is coach_base_fp.\n" +
+	"source `pack`: one variant scanned as a whole tree; it claims no base and mutated comparison and no coach_base_fp.\n"
 
 func orDash(value string) string {
 	if value == "" {

@@ -244,3 +244,27 @@ func runDetectionPacksFormat(coach string, packs ...string) generateOutcome {
 	cmd.Env = append(os.Environ(), "XDG_CACHE_HOME="+GinkgoT().TempDir())
 	return runGenerateCommand(cmd)
 }
+
+// The committed pack, scanned by the coach built from this checkout, as `mise run eval-detection` reads it.
+var _ = Describe("coach-eval detection: the committed hand-authored pack, with the coach built from this checkout (#784)", func() {
+	It("passes, and covers each rule that has a hand-authored fixture, with a known miss attributed to the rule it names", func() {
+		pack := filepath.Join(repositoryRoot(), "eval", "fixtures", "antipatterns")
+		cmd := exec.Command(coachEvalBinary, "detection", "--coach", antipatternCoach(), "--pack", pack, "--repo", repositoryRoot())
+		cmd.Env = append(os.Environ(), "XDG_CACHE_HOME="+GinkgoT().TempDir())
+
+		outcome := runGenerateCommand(cmd)
+
+		Expect(outcome.exitCode).To(Equal(0), outcome.stderr)
+		table := decodeDetection(outcome.stdout)
+		for _, rule := range []string{
+			"state.hidden_input_mutation", "security.toctou_check_then_act", "complexity.max_nesting_depth", "complexity.branch_density",
+			"complexity.cognitive_complexity", "architecture.layer_violation", "architecture.layer_bypass",
+		} {
+			covered := table.Rules[ruleOf(table, rule)]
+			Expect(covered.Status).To(Equal("covered"), rule)
+			Expect(covered.Result).To(Equal("pass"), rule)
+			Expect(covered.Source).To(ContainSubstring("pack"), rule)
+		}
+		Expect(table.Rules[ruleOf(table, "architecture.layer_bypass")].KnownMiss).To(BeNumerically(">=", 1), "bypass-without-required-layer names layer_bypass")
+	})
+})

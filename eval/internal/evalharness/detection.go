@@ -31,11 +31,11 @@ func detect(args []string, stderr io.Writer) (detectionTable, []string, string, 
 	if err != nil {
 		return detectionTable{}, nil, "", unusable("%v", err)
 	}
-	fixtures, err := loadDetectionFixtures(options.fixtures, options.repo)
+	input, err := loadDetectionInput(options)
 	if err != nil {
 		return detectionTable{}, nil, "", unusable("%v", err)
 	}
-	tools, err := detectionTypeScriptTools(fixtures)
+	tools, err := detectionTypeScriptTools(input)
 	if err != nil {
 		return detectionTable{}, nil, "", unusable("%v", err)
 	}
@@ -43,8 +43,24 @@ func detect(args []string, stderr io.Writer) (detectionTable, []string, string, 
 	if err != nil {
 		return detectionTable{}, nil, "", unusable("%v", err)
 	}
-	table, failures, err := scanDetection(options.coach, version, fixtures, tools)
+	table, failures, err := scanDetection(options.coach, version, input, tools)
 	return table, failures, options.format, err
+}
+
+// loadDetectionInput reads the cached seeded fixtures and the packs. A run with neither has no row to judge.
+func loadDetectionInput(options detectionOptions) (detectionInput, error) {
+	var input detectionInput
+	var err error
+	if input.seeded, err = loadDetectionFixtures(options.fixtures, options.repo, options.fixturesGiven); err != nil {
+		return input, err
+	}
+	if input.packs, err = loadPackFixtures(options.packs, options.repo); err != nil {
+		return input, err
+	}
+	if input.empty() {
+		return input, fmt.Errorf("no fixture under %s and no pack fixture", options.fixtures)
+	}
+	return input, nil
 }
 
 // printDetection writes the table in the format asked for.

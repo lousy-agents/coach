@@ -8,9 +8,10 @@ import (
 
 // add records one fixture's result: its commits, what coach reported on each tree, and whether its rows held.
 func (t *detectionTable) add(fixture detectionFixture, run detectionRun, found []violation) {
+	baseFP := baseFindings(run.base)
 	report := detectionFixtureReport{
-		ID: fixture.id, Language: fixture.language, BaseSHA: run.baseSHA, MutatedSHA: run.mutatedSHA,
-		Result: detectionPass, BaseFP: baseFindings(run.base), Mutated: nonNil(run.mutated),
+		ID: fixture.id, Source: sourceSeeded, Language: fixture.language, BaseSHA: run.baseSHA, MutatedSHA: run.mutatedSHA,
+		Result: detectionPass, BaseFP: &baseFP, Mutated: nonNil(run.mutated),
 	}
 	if len(found) > 0 {
 		report.Result, report.Detail = detectionFail, describeViolations(found)
@@ -49,5 +50,16 @@ func (t *detectionTable) summarise() {
 		} else {
 			t.Summary.RulesNotCovered = append(t.Summary.RulesNotCovered, rule.RuleID)
 		}
+	}
+}
+
+// addPack records a pack fixture's result: a covered fixture counts as a pass or a fail, and a known miss as neither.
+func (t *detectionTable) addPack(entry detectionFixtureReport, covered bool) {
+	t.Fixtures = append(t.Fixtures, entry)
+	switch {
+	case entry.Result == detectionFail:
+		t.Summary.Fail++
+	case covered:
+		t.Summary.Pass++
 	}
 }

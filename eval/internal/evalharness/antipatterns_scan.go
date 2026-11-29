@@ -59,7 +59,7 @@ func scanVariant(coach, fixture, variant string, valid validity) (scanResult, er
 	output, err := runIn(work, nil, "", coach, args...)
 	status := antipatternExit(err)
 	if status != 0 && status != coachIncomplete {
-		return scanResult{}, fmt.Errorf("fixture %s: coach failed: %v: %s", label, err, strings.TrimSpace(output))
+		return scanResult{}, coachRunError{fmt.Sprintf("fixture %s: coach failed: %v: %s", label, err, strings.TrimSpace(output))}
 	}
 	report, err := readReport(output)
 	if err != nil {
@@ -94,3 +94,8 @@ func readReport(report string) (coachReport, error) {
 	}
 	return parsed, nil
 }
+
+// coachRunError is a scan that coach itself failed, as eval-detection tells from an input it cannot use.
+type coachRunError struct{ message string }
+
+func (e coachRunError) Error() string { return e.message }

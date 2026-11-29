@@ -26,18 +26,24 @@ type detectionCoachInfo struct {
 }
 
 type detectionFixtureReport struct {
-	ID         string            `json:"id"`
-	Language   string            `json:"language"`
-	BaseSHA    string            `json:"base_sha"`
-	MutatedSHA string            `json:"mutated_sha"`
+	ID       string `json:"id"`
+	Source   string `json:"source"`
+	Language string `json:"language"`
+	// BaseSHA, MutatedSHA, BaseFP and Mutated are those of a seeded fixture; a pack fixture has none of them, since it
+	// has no base and mutated comparison.
+	BaseSHA    string            `json:"base_sha,omitempty"`
+	MutatedSHA string            `json:"mutated_sha,omitempty"`
 	Result     string            `json:"result"`
 	Detail     string            `json:"detail,omitempty"`
-	BaseFP     []string          `json:"coach_base_fp"`
-	Mutated    []observedFinding `json:"actual"`
+	BaseFP     *[]string         `json:"coach_base_fp,omitempty"`
+	Mutated    []observedFinding `json:"actual,omitempty"`
+	// Variants is the result of each variant of a pack fixture.
+	Variants map[string]string `json:"variants,omitempty"`
 }
 
 type detectionRuleReport struct {
 	RuleID      string `json:"rule_id"`
+	Source      string `json:"source"`
 	Status      string `json:"status"`
 	Reason      string `json:"reason"`
 	Fire        int    `json:"fire"`

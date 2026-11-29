@@ -167,12 +167,14 @@ var _ = Describe("coach-eval detection: per-rule H3 from cached fixtures (#784)"
 		const header = "coach: coach 9.9.9-canned\n" +
 			"scan: codesignal --baseline --format json --no-interactive --fail-on-incomplete-coverage --project-config .lousy-agents/coach.json\n" +
 			"policy: .lousy-agents/coach.json\n" +
-			"fixtures: 1 pass, 0 fail; rules covered: 1 of 12\n\n" +
-			"| rule | status | fire | must_not_fire | known_miss | contested | result | reason |\n" +
-			"| --- | --- | --- | --- | --- | --- | --- | --- |\n"
+			"fixtures: 1 pass, 0 fail; rules covered: 1 of 12\n" +
+			"source `seeded`: a base tree and a mutated tree, committed and scanned; a finding the base already has is coach_base_fp.\n" +
+			"source `pack`: one variant scanned as a whole tree; it claims no base and mutated comparison and no coach_base_fp.\n\n" +
+			"| rule | status | source | fire | must_not_fire | known_miss | contested | result | reason |\n" +
+			"| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n"
 
 		notCovered := func(rule string) string {
-			return "| `" + rule + "` | not_covered | 0 | 0 | 0 | 0 | - | no fixture row names this rule |\n"
+			return "| `" + rule + "` | not_covered | - | 0 | 0 | 0 | 0 | - | no fixture row names this rule |\n"
 		}
 
 		It("prints the coach, the configuration and one line for each of the twelve rules, in the docs' order, and nothing else", func() {
@@ -190,7 +192,7 @@ var _ = Describe("coach-eval detection: per-rule H3 from cached fixtures (#784)"
 			} {
 				want.WriteString(notCovered(rule))
 			}
-			want.WriteString("| `architecture.layer_violation` | covered | 1 | 0 | 0 | 0 | pass | - |\n")
+			want.WriteString("| `architecture.layer_violation` | covered | seeded | 1 | 0 | 0 | 0 | pass | - |\n")
 			want.WriteString(notCovered("architecture.layer_bypass"))
 			Expect(outcome.stdout).To(Equal(want.String()))
 		})
@@ -210,7 +212,7 @@ var _ = Describe("coach-eval detection: per-rule H3 from cached fixtures (#784)"
 			outcome := runDetection(fixtures, detectionCoach(""), "--format", "markdown")
 
 			Expect(outcome.exitCode).To(Equal(1), outcome.stderr)
-			Expect(outcome.stdout).To(ContainSubstring("| `architecture.layer_violation` | known_miss | 0 | 0 | 1 | 0 | now_covered | only known_miss or contested rows name this rule: a documented miss, not an expectation |"))
+			Expect(outcome.stdout).To(ContainSubstring("| `architecture.layer_violation` | known_miss | seeded | 0 | 0 | 1 | 0 | now_covered | only known_miss or contested rows name this rule: a documented miss, not an expectation |"))
 		})
 
 		It("is refused with exit 2 when the format is neither json nor markdown", func() {

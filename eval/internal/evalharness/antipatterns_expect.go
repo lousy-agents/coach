@@ -73,6 +73,8 @@ type antipattern struct {
 	Seed   string `json:"seed"`
 	Status string `json:"status"`
 	Note   string `json:"note"`
+	// RuleID is the rule of the CLI contract that a known miss (status not_covered) is a miss of, so that eval-detection can attribute it.
+	RuleID string `json:"rule_id,omitempty"`
 	// Language is the languages of the fixture, as the manifest schema names them; absent means Go, which is what every fixture was before it.
 	Language *[]string `json:"language,omitempty"`
 	// ExpectIncomplete says that the bad variant's scan is expected to be incomplete: the incomplete scan is the point.
@@ -109,6 +111,9 @@ func loadAntipattern(dir, repo string) (antipattern, error) {
 		return antipattern{}, fmt.Errorf("fixture %s: status %q must be %s or %s", name, fixture.Status, statusCovered, statusNotCovered)
 	}
 	fixture.written = writtenExpectations(content)
+	if err := fixture.ruleIDProblem(); err != nil {
+		return antipattern{}, fmt.Errorf("fixture %s: %v", name, err)
+	}
 	if err := fixture.variantProblem(); err != nil {
 		return antipattern{}, fmt.Errorf("fixture %s: %v", name, err)
 	}
@@ -145,6 +150,19 @@ func (a antipattern) variantProblem() error {
 		return fmt.Errorf("a fire fixture must expect at least one finding on its fire variant")
 	case !a.isFire() && a.Status == statusCovered && len(a.Expect.Bad) == 0:
 		return fmt.Errorf("a covered fixture must expect at least one finding on its bad variant")
+	}
+	return nil
+}
+
+// ruleIDProblem refuses a rule_id on a covered fixture, whose expected findings name their rules, and one that is none of the twelve rules.
+func (a antipattern) ruleIDProblem() error {
+	switch {
+	case a.RuleID == "":
+		return nil
+	case a.Status != statusNotCovered:
+		return fmt.Errorf("rule_id is for a known miss (status not_covered); a covered fixture names its rules in its expected findings")
+	case !isContractRule(a.RuleID):
+		return fmt.Errorf("rule_id %s is not a rule of the CLI contract", a.RuleID)
 	}
 	return nil
 }
