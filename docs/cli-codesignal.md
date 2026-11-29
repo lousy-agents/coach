@@ -1198,7 +1198,8 @@ For TypeScript, `state.hidden_input_mutation` reports a mutation of a parameter 
 function declares as an output at `confidence: low`, with advice that does not ask for a returned
 value. A parameter is a declared output when the function's own return type is written and is exactly
 `void`, and the parameter's own type is written and is not `readonly` (neither `readonly T[]` nor
-`Readonly<T>`, `ReadonlyArray<T>`, `ReadonlyMap<K, V>` or `ReadonlySet<T>`, in parentheses or not). Every
+`Readonly<T>`, `ReadonlyArray<T>`, `ReadonlyMap<K, V>` or `ReadonlySet<T>`, in parentheses or not, or any
+member of a union or an intersection spelled that way). Every
 other mutation keeps `confidence: medium` and the advice to return a copy: a function with no written
 return type, a `Promise<void>`, a parameter with no written type, a `readonly` parameter, and a direct
 assignment (`cfg.name = x`, `cfg.count++`, `delete cfg.name`) to a member that the parameter's own

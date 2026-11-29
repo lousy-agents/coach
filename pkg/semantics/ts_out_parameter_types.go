@@ -46,9 +46,31 @@ func tsInnerType(parenthesized engine.Node) engine.Node {
 }
 
 // tsTypeIsReadonly reports whether declared is a readonly modifier type
-// (readonly string[]) or one of the readonly utility types.
+// (readonly string[]), one of the readonly utility types, or a union or an
+// intersection with such a type among its members, in parentheses or not. The
+// grammar groups readonly over a whole union in one spelling and over one
+// member in another, so a parameter is read as readonly when any member is.
 func tsTypeIsReadonly(declared engine.Node, source []byte) bool {
-	return declared.Kind() == "readonly_type" || tsIsReadonlyUtilityType(declared, source)
+	declared = tsWithoutParentheses(declared)
+	if declared == nil {
+		return false
+	}
+	switch declared.Kind() {
+	case "readonly_type":
+		return true
+	case "union_type", "intersection_type":
+		return tsAnyMemberReadonly(declared, source)
+	}
+	return tsIsReadonlyUtilityType(declared, source)
+}
+
+func tsAnyMemberReadonly(composite engine.Node, source []byte) bool {
+	for i := 0; i < composite.ChildCount(); i++ {
+		if tsTypeIsReadonly(composite.Child(i), source) {
+			return true
+		}
+	}
+	return false
 }
 
 // tsIsReadonlyUtilityType reports whether declared is a generic reference
