@@ -76,10 +76,11 @@ func renderProjectSummary(b *strings.Builder, summary *codesignal.ProjectSummary
 	if summary == nil {
 		return
 	}
-	fmt.Fprintf(b, "Project summary: active=%d, introduced=%d, existing=%d, resolved=%d, baseline=%d\n",
+	fmt.Fprintf(b, "Project summary: active=%d, introduced=%d, existing=%d, resolved=%d, baseline=%d, unknown=%d\n",
 		summary.ActiveChanges,
 		summary.IntroducedChanges,
 		summary.ExistingChanges,
 		summary.ResolvedChanges,
-		summary.BaselineChanges)
+		summary.BaselineChanges,
+		summary.UnknownChanges)
 }

@@ -27,7 +27,7 @@ var frozenReportJSONFieldNames = map[string]struct{}{
 	"causal_evidence_digest": {}, "primary_anchor": {},
 	"node_id": {}, "display_name": {}, "resolution": {}, "source_locations": {},
 	"active_changes": {}, "introduced_changes": {}, "existing_changes": {},
-	"resolved_changes": {}, "baseline_changes": {},
+	"resolved_changes": {}, "baseline_changes": {}, "unknown_changes": {},
 	"start_byte": {}, "end_byte": {}, "start_row": {}, "start_col": {}, "end_row": {}, "end_col": {},
 	"phase": {}, "complete": {}, "counts": {}, "budgets": {},
 	"code": {},
