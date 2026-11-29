@@ -1,6 +1,8 @@
 package main
 
 import (
+	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/lousy-agents/coach/pkg/domain"
@@ -14,6 +16,7 @@ import (
 // incomplete. None of them is read from Coach's output.
 var _ = Describe("A TypeScript project analysis reports coverage incomplete when a declared root's sources no tsconfig covers (#1031)", Label("ts-project-backend"), func() {
 	const twoRootsPolicy = `{"schema_version":"1","roots":["a","b"]}` + "\n"
+	const storeLayerPolicyJSON = `{"schema_version":"1","language":"typescript","roots":["."],"layers":[{"name":"handlers","prefixes":["src/handlers"]},{"name":"store","prefixes":["src/store"]}],"forbidden_imports":[{"from":"store","to":"handlers"}]}` + "\n"
 
 	When("the policy declares two roots, the first holds a tsconfig, and the second holds TypeScript with no tsconfig", func() {
 		It("reports project coverage incomplete, names the second root, and exits 3 under --fail-on-incomplete-coverage (#1031 criteria 1 and 2)", func() {
@@ -52,23 +55,37 @@ var _ = Describe("A TypeScript project analysis reports coverage incomplete when
 		})
 	})
 
-	When("the one root's tsconfig include reaches only part of the root's TypeScript", func() {
-		It("reports project coverage incomplete and exits 3 under --fail-on-incomplete-coverage, because lib/b.ts is not covered (#1031 row 3)", func() {
-			repo := tsRepoWithPolicy(singleRootPolicyJSON, map[string]string{
-				"tsconfig.json": `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["src/**/*"]}` + "\n",
-				"src/a.ts":      "export const A = 1;\n",
-				"lib/b.ts":      "export const B = 2;\n",
+	When("the one root's tsconfig include reaches only part of the root's TypeScript, and a policy layer matches the part it leaves out", func() {
+		It("names the store layer and the count of its unanalysed files in a coverage diagnostic, and records complete as it is today (#1031 row 3)", func() {
+			repo := tsRepoWithPolicy(storeLayerPolicyJSON, map[string]string{
+				"tsconfig.json":     `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["src/handlers"]}` + "\n",
+				"src/handlers/h.ts": "import { S } from \"../store/s\";\nexport const H = S;\n",
+				"src/store/s.ts":    "export const S = 1;\n",
+				"src/extra/e.ts":    "export const E = 1;\n",
 			})
 
-			stdout, stderr, exitCode := tsBaselineWithFlag(repo, "--baseline")
+			stdout, _, _ := tsBaselineWithFlag(repo, "--baseline")
 
 			report := decodeCoachReport(stdout)
 			Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s", stdout)
-			Expect(report.ProjectCoverage.Complete).To(BeFalse(), "lib/b.ts is TypeScript under the declared root and the tsconfig does not cover it: %+v", report.ProjectCoverage)
-			Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
+			Expect(diagnosticNamingLayerAndCount(report.ProjectCoverage, "store", 1)).To(BeTrue(), "a coverage diagnostic names the store layer and the one unanalysed store file: %+v", report.ProjectCoverage.Diagnostics)
+			// Owner question (#1031 comment 7261138182): complete is recorded as it is today until the owner rules.
+			Expect(report.ProjectCoverage.Complete).To(BeTrue(), "complete is recorded as today: %+v", report.ProjectCoverage)
 		})
 	})
 })
+
+// diagnosticNamingLayerAndCount is whether a coverage diagnostic names layer and carries count as a whole token.
+func diagnosticNamingLayerAndCount(coverage *domain.Coverage, layer string, count int) bool {
+	layerToken := regexp.MustCompile(`\b` + regexp.QuoteMeta(layer) + `\b`)
+	countToken := regexp.MustCompile(`\b` + strconv.Itoa(count) + `\b`)
+	for _, diagnostic := range coverage.Diagnostics {
+		if layerToken.MatchString(diagnostic.Message) && countToken.MatchString(diagnostic.Message) {
+			return true
+		}
+	}
+	return false
+}
 
 // diagnosticNamingRoot is whether a coverage diagnostic names root, by its path or as a quoted or path-prefixed token in its message.
 func diagnosticNamingRoot(coverage *domain.Coverage, root string) bool {
