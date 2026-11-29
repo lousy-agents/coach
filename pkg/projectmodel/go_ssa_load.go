@@ -101,5 +101,27 @@ func loadGoSnapshot(ctx context.Context, loader goProgramLoader, snapshot fs.FS,
 // across different absolute snapshot roots -- mirroring relCallSitePath's
 // tempDir stripping for call-site paths.
 func stripTempDir(msg, tempDir string) string {
-	return strings.NewReplacer(tempDir+"/", "", tempDir, "").Replace(msg)
+	var stripped strings.Builder
+	for {
+		at := strings.Index(msg, tempDir)
+		if at < 0 {
+			break
+		}
+		end := at + len(tempDir)
+		if end < len(msg) && isPathNameByte(msg[end]) {
+			stripped.WriteString(msg[:end])
+			msg = msg[end:]
+			continue
+		}
+		stripped.WriteString(msg[:at])
+		msg = strings.TrimPrefix(msg[end:], "/")
+	}
+	stripped.WriteString(msg)
+	return stripped.String()
+}
+
+// isPathNameByte reports whether b can continue the name of a directory: a message that names
+// a sibling whose name starts like the temporary directory's does not name the directory.
+func isPathNameByte(b byte) bool {
+	return b == '-' || b == '_' || b == '.' || b >= '0' && b <= '9' || b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z'
 }
