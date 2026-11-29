@@ -1,7 +1,6 @@
 package projectmodel
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -20,8 +19,9 @@ func analyzeGoSources(
 	packageFiles map[string][]string,
 	fileModule map[string]string,
 	budgets GoBudgets,
+	memo *GoAnalysisMemo,
 ) (files []File, edges []ImportEdge, unresolvedEdges, excludedEdges int, truncated bool, diagnostics []Diagnostic) {
-	analysis := goSourceAnalysis{files: make([]File, 0, len(allFiles))}
+	analysis := goSourceAnalysis{files: make([]File, 0, len(allFiles)), memo: memo}
 	for _, f := range allFiles {
 		if analysis.consume(snapshot, analyzer, f, modules, packageFiles, fileModule, budgets) {
 			break
@@ -39,6 +39,7 @@ type goSourceAnalysis struct {
 	diagnostics     []Diagnostic
 	filesProcessed  int
 	bytesProcessed  int64
+	memo            *GoAnalysisMemo
 }
 
 func (a *goSourceAnalysis) consume(
@@ -69,11 +70,7 @@ func (a *goSourceAnalysis) consume(
 	a.files = append(a.files, File{ID: "file:" + f, Path: f, Language: "go"})
 	a.filesProcessed++
 
-	result, analyzeErr := analyzer.AnalyzeBytes(context.Background(), semantics.FileInput{
-		Path:     f,
-		Language: semantics.LanguageGo,
-		Content:  content,
-	})
+	imports, analyzeErr := goImports(a.memo, analyzer, f, content)
 	if analyzeErr != nil {
 		code := DiagFileUnavailable
 		if errors.Is(analyzeErr, semantics.ErrSyntax) {
@@ -85,7 +82,7 @@ func (a *goSourceAnalysis) consume(
 
 	fromID := "package:" + path.Dir(f)
 	owner := modules[fileModule[f]]
-	for _, imp := range result.Imports {
+	for _, imp := range imports {
 		kind, to := classifyGoImport(imp.Path, owner, modules, packageFiles)
 		switch kind {
 		case "unresolved":

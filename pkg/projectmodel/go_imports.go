@@ -25,6 +25,8 @@ const (
 type GoBuildOptions struct {
 	Roots   []string
 	Budgets GoBudgets
+	// Memo, when set, is shared by the BuildGoModel calls of one run (see GoAnalysisMemo); nil analyses every file.
+	Memo *GoAnalysisMemo
 }
 
 // BuildGoModel builds a Model's raw Go workspace/module/package/file/import
@@ -58,7 +60,7 @@ func BuildGoModel(snapshot fs.FS, meta SnapshotMeta, opts GoBuildOptions) (Model
 	// lexical order, so truncating at MaxInputFiles/MaxInputBytes always
 	// drops the same trailing files across repeated calls.
 	analyzed, edges, unresolvedEdges, excludedEdges, sourceTruncated, moreDiags :=
-		analyzeGoSources(snapshot, analyzer, allFiles, modules, packageFiles, fileModule, opts.Budgets)
+		analyzeGoSources(snapshot, analyzer, allFiles, modules, packageFiles, fileModule, opts.Budgets, opts.Memo)
 	diagnostics = append(diagnostics, moreDiags...)
 
 	filesSkipped := 0
