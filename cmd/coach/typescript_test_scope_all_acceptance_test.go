@@ -138,4 +138,26 @@ var _ = Describe("coach codesignal --scope all labels a TypeScript file that a t
 			Expect(sourceScopeForPath(stdout, "g.go")).To(Equal("unknown"))
 		})
 	})
+
+	// A test pattern is a TypeScript one: a Go file whose path matches it is a Go file, and is test_only only as *_test.go.
+	Describe("a Go file whose path matches a TypeScript test pattern", func() {
+		const goWriter = "package fixture\n\ntype T struct{ F int }\n\nfunc Set(x *T) {\n\tx.F = 1\n}\n"
+
+		It("keeps its Go label under --scope all, beside a TypeScript test file that is test_only", func() {
+			repo := newTempGitRepo()
+			writeRepoFile(repo, "src/app.test.ts", "export function m(o: { a: number[] }) { o.a = []; }\n")
+			writeRepoFile(repo, "__mocks__/m.go", goWriter)
+			writeRepoFile(repo, "pkg/__tests__/h.go", goWriter)
+			writeRepoFile(repo, "g.go", goWriter)
+			commitEverything(repo, "mixed")
+
+			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--scope", "all", "--format=json")
+
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+			Expect(sourceScopeForPath(stdout, "src/app.test.ts")).To(Equal("test_only"))
+			Expect(sourceScopeForPath(stdout, "__mocks__/m.go")).To(Equal("unknown"), "__mocks__/ is a TypeScript test directory, and this is not a TypeScript file")
+			Expect(sourceScopeForPath(stdout, "pkg/__tests__/h.go")).To(Equal("unknown"))
+			Expect(sourceScopeForPath(stdout, "g.go")).To(Equal("unknown"))
+		})
+	})
 })
