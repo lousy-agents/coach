@@ -251,6 +251,27 @@ const collectAndReturn = function (out: string[]): string[] { out.push("a"); ret
 		)
 	})
 
+	When("the receiver of a write to a readonly member is spelled with any wrapper the root resolver unwraps", func() {
+		// The root resolver (which makes the write a finding at all) and the written-member reading (which makes it contradict
+		// the declared type) unwrap one set of expressions. A spelling that one reads and the other does not is reported low, or
+		// not at all, so this row fails whenever the two sets differ.
+		DescribeTable("it is reported, and it keeps today's confidence and advice, as the bare receiver does",
+			func(receiver string) {
+				findings := analyzeTypeScriptMutations(`function rename(cfg: { readonly name: string }): void { ` + receiver + `.name = "a"; }`)
+
+				Expect(findings).To(HaveLen(1), "the root resolver reads %s", receiver)
+				expectKeepsTodaysAdvice(findings[0])
+			},
+			Entry("the bare receiver", "cfg"),
+			Entry("parentheses", "(cfg)"),
+			Entry("a non-null assertion", "cfg!"),
+			Entry("as", "(cfg as { name: string })"),
+			Entry("an angle-bracket assertion", "(<{ name: string }>cfg)"),
+			Entry("satisfies", "(cfg satisfies { readonly name: string })"),
+			Entry("all of them at once", "((<{ name: string }>((cfg as unknown as { name: string })!)))"),
+		)
+	})
+
 	When("a write does not assign to a member that the inline object type declares readonly", func() {
 		DescribeTable("it is an out-parameter all the same",
 			func(source string) {
