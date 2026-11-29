@@ -27,6 +27,15 @@ func isTSConfigPathSpecifier(extends string) bool {
 
 func (c tsConfig) matchesExclude(path string) bool { return matchesAnyExcludeSpec(path, c.Exclude) }
 
+// selects reports whether the program holds path. tsc applies exclude only to
+// what include (or its default) selects, never to a files entry.
+func (c tsConfig) selects(path string) bool {
+	if c.Files != nil && matchesAnyFileSpec(path, *c.Files) {
+		return true
+	}
+	return !c.matchesExclude(path) && c.matchesInclude(path)
+}
+
 // matchesInclude is the union of files and include (TS semantics). Match-all
 // only when both are absent; explicit empty files selects nothing.
 func (c tsConfig) matchesInclude(path string) bool {
