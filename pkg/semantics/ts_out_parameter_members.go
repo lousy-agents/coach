@@ -21,7 +21,7 @@ type tsDeclaredOutParameter struct {
 // not contradicted: the member's binding is readonly, and what it holds,
 // and every other member, is not.
 func (p tsDeclaredOutParameter) contradictedBy(written engine.Node, source []byte) bool {
-	if written == nil || written.Kind() != "member_expression" || len(p.readonlyMembers) == 0 {
+	if written == nil {
 		return false
 	}
 	object, property := written.ChildByFieldName("object"), written.ChildByFieldName("property")
@@ -32,11 +32,9 @@ func (p tsDeclaredOutParameter) contradictedBy(written engine.Node, source []byt
 }
 
 // tsReadonlyMembers names the members that declared, when it is an inline
-// object type, declares with the readonly modifier.
+// object type, declares with the readonly modifier. Any other type has no
+// property signature among its children.
 func tsReadonlyMembers(declared engine.Node, source []byte) map[string]bool {
-	if declared.Kind() != "object_type" {
-		return nil
-	}
 	members := map[string]bool{}
 	for i := 0; i < declared.ChildCount(); i++ {
 		if name, ok := tsReadonlyMemberName(declared.Child(i), source); ok {
@@ -62,5 +60,5 @@ func tsReadonlyMemberName(member engine.Node, source []byte) (string, bool) {
 			name = child.Utf8Text(source)
 		}
 	}
-	return name, readonly && name != ""
+	return name, readonly
 }
