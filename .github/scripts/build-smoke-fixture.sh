@@ -30,7 +30,6 @@ fi
 commit() {
   git -C "$repository" \
     -c user.name=smoke -c user.email=smoke@example.invalid \
-    -c commit.gpgsign=false -c core.autocrlf=false -c core.hooksPath=/dev/null \
     "$@"
 }
 
@@ -44,7 +43,7 @@ copy_state() {
   done
 }
 
-git -c init.defaultBranch=main init -q "$repository"
+git init -q "$repository"
 
 copy_state "$smoke/first"
 commit add -A
