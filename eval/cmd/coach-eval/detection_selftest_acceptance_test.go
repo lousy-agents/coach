@@ -14,7 +14,7 @@ const (
 	selftestBranchRule = "complexity.branch_density"
 	selftestHiddenRule = "state.hidden_input_mutation"
 	// everyOverride is in every override a mutation sets, so a tree that names it answers to all of them.
-	everyOverride = "COACH_EVAL_OVERRIDE"
+	everyOverride = "{"
 )
 
 // selftestCoach is a coach that answers --version, and otherwise prints the report.json of the tree it is run in. With
