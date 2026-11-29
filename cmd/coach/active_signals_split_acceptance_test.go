@@ -62,6 +62,20 @@ var _ = Describe("coach codesignal's first screen says what its two totals count
 		})
 	})
 
+	When("the file-local findings outnumber the project findings", func() {
+		It("names each kind's own count, not one count twice", func() {
+			repo := newTempGitRepo()
+			commitLayerViolation(repo)
+			commitFile(repo, "pkg/other/other.go", fileLocalWriteSource)
+			commitFile(repo, "pkg/more/more.go", strings.Replace(fileLocalWriteSource, "package other", "package more", 1))
+
+			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo)
+
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+			Expect(firstScreenHeader(string(stdout))).To(ContainSubstring("active signals: 3 (2 file-local, 1 project),"))
+		})
+	})
+
 	When("--top narrows what is printed", func() {
 		It("still splits the full count, because `active signals` is not reduced", func() {
 			repo := newTempGitRepo()
