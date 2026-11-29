@@ -111,6 +111,7 @@ func TestALayerThatContainsUnlistedSourcesIsNamedWithTheirCount(t *testing.T) {
 		Layers: []ProjectScopePolicyLayer{
 			{Name: "store", Prefixes: []string{"src/store", "src/store/s.ts"}},
 			{Name: "handlers", Prefixes: []string{"src/handlers"}},
+			{Name: "alien", Prefixes: []string{"other/store"}},
 		},
 	}
 
@@ -120,7 +121,9 @@ func TestALayerThatContainsUnlistedSourcesIsNamedWithTheirCount(t *testing.T) {
 	if !ok || !hasToken(store.Message, "store") || !hasToken(store.Message, "2") {
 		t.Errorf("diagnostics = %+v; want the store layer named with 2 unlisted sources, once", diagnostics)
 	}
-	if _, ok := layerDiagnosticFor(diagnostics, "handlers"); ok {
-		t.Errorf("diagnostics = %+v; the handlers layer has none, and a root outside the policy is not read", diagnostics)
+	for _, layer := range []string{"handlers", "alien"} {
+		if _, ok := layerDiagnosticFor(diagnostics, layer); ok {
+			t.Errorf("diagnostics = %+v; the %s layer has none in the policy's roots, and a root outside the policy is not read", diagnostics, layer)
+		}
 	}
 }
