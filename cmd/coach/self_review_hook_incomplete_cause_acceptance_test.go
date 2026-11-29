@@ -133,6 +133,18 @@ var _ = Describe("the documented self-review hook names the cause when it blocks
 					Expect(reason([]string{cause})).To(Equal(hookReasonFor(cause)))
 				})
 
+				DescribeTable("says a cause with quotes and backslashes as they are, though the report holds them as escapes",
+					func(cause string) {
+						Expect(reason([]string{cause})).To(Equal(hookReasonFor(cause)))
+					},
+					Entry("a quoted name", `project_layer_bypass_required_layer: required_layer "usecases" matched no package`),
+					Entry("a Windows path", `project_callgraph_build_failed: cannot read C:\work\src\a.go`),
+					Entry("a backslash before an n and a t, which are not a line break and a tab", `project_callgraph_build_failed: C:\new\table.go`),
+					Entry("a backslash before a quote", `project_callgraph_build_failed: unexpected \"quoted\" text`),
+					Entry("a trailing backslash", `project_callgraph_build_failed: ends with a backslash \`),
+					Entry("a slash", "project_callgraph_build_failed: read /tmp/x/a.go"),
+				)
+
 				It("cuts a cause of a thousand characters to 300 and marks the cut", func() {
 					Expect(reason([]string{strings.Repeat("x", 1000)})).To(Equal(hookReasonFor(strings.Repeat("x", 300) + "...")))
 				})

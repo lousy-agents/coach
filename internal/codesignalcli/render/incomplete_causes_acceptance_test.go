@@ -48,4 +48,28 @@ var _ = Describe("the causes an incomplete scan names (GitHub issue #999)", func
 
 		Expect(IncompleteCauses(report)).To(Equal([]string{"project_callgraph_build_failed: pkg/service/s.go:4:2: undefined: x"}))
 	})
+
+	It("does not name a policy that is absent on disk when another policy was read in its place, and names the other reason that makes the scan incomplete", func() {
+		report := &codesignal.Report{
+			Scope: codesignal.Scope{Revision: "abc1234", Policy: &codesignal.PolicyScope{}},
+			Diagnostics: []codesignal.Diagnostic{
+				{Kind: codesignal.DiagKindProjectPolicyAbsentOnDisk, Message: "the policy HEAD selects is not on disk"},
+				{Kind: "project_backend_unavailable", Message: "no backend can run the policy"},
+			},
+		}
+
+		Expect(IncompleteCauses(report)).To(Equal([]string{"project_backend_unavailable: no backend can run the policy"}))
+	})
+
+	It("names a worktree_scan_incomplete that hides in-scope source and not one that says it hides none", func() {
+		report := &codesignal.Report{
+			Scope: codesignal.Scope{Revision: "abc1234", Worktree: &codesignal.WorktreeScope{}},
+			Diagnostics: []codesignal.Diagnostic{
+				{Kind: codesignal.DiagKindWorktreeScanIncomplete, Message: "a sparse checkout hides src", HidesInScope: codesignal.HidesInScopeYes},
+				{Kind: codesignal.DiagKindWorktreeScanIncomplete, Message: "a skipped path outside the scope", HidesInScope: codesignal.HidesInScopeNo},
+			},
+		}
+
+		Expect(IncompleteCauses(report)).To(Equal([]string{"worktree_scan_incomplete: a sparse checkout hides src"}))
+	})
 })

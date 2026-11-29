@@ -93,6 +93,16 @@ var _ = Describe("the self-review hook names the cause when it blocks on incompl
 						Expect(reason([]string{cause}, 0)).To(Equal(reasonFor(cause)))
 					})
 
+					DescribeTable("says a cause with quotes and backslashes as they are, though the report holds them as escapes",
+						func(cause string) {
+							Expect(reason([]string{cause}, 0)).To(Equal(reasonFor(cause)))
+						},
+						Entry("a quoted name", `project_layer_bypass_required_layer: required_layer "usecases" matched no package`),
+						Entry("a Windows path", `project_callgraph_build_failed: cannot read C:\work\src\a.go`),
+						Entry("a backslash before an n and a t, which are not a line break and a tab", `project_callgraph_build_failed: C:\new\table.go`),
+						Entry("a backslash before a quote", `project_callgraph_build_failed: unexpected \"quoted\" text`),
+					)
+
 					It("keeps the reason on one line when a cause has continuation lines or control characters", func() {
 						got := reason([]string{"project_layer_bypass_source_load_failed: go.mod requires Go 1.99\ninstall Go 1.99\u0007 or later"}, 0)
 
