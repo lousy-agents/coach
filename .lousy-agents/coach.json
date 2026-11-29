@@ -100,6 +100,12 @@
         "eval/internal/evalcensus",
         "eval/internal/evalpatterns"
       ]
+    },
+    {
+      "name": "schema",
+      "prefixes": [
+        "eval/internal/evalmanifest"
+      ]
     }
   ],
   "forbidden_imports": [
@@ -322,6 +328,58 @@
     {
       "from": "real-code",
       "to": "grading"
+    },
+    {
+      "from": "entities",
+      "to": "schema"
+    },
+    {
+      "from": "usecases",
+      "to": "schema"
+    },
+    {
+      "from": "adapters",
+      "to": "schema"
+    },
+    {
+      "from": "app",
+      "to": "schema"
+    },
+    {
+      "from": "schema",
+      "to": "entities"
+    },
+    {
+      "from": "schema",
+      "to": "usecases"
+    },
+    {
+      "from": "schema",
+      "to": "adapters"
+    },
+    {
+      "from": "schema",
+      "to": "app"
+    },
+    {
+      "from": "schema",
+      "to": "tooling"
+    },
+    {
+      "from": "schema",
+      "to": "generation"
+    },
+    {
+      "from": "schema",
+      "to": "detection"
+    },
+    {
+      "from": "schema",
+      "to": "grading"
+    },
+    {
+      "from": "schema",
+      "to": "real-code"
     }
   ],
   "required_layer": "usecases"
