@@ -15,7 +15,8 @@ import (
 )
 
 // concurrencyProbe is an analysis that waits for want calls to be in flight at once, so that a loop that analyses
-// one file at a time is seen to analyse at most one, and gives up waiting after 300 ms rather than hang.
+// one file at a time is seen to analyse at most one, and gives up waiting after 300 ms rather than hang. Once want
+// calls are in flight it holds them a little longer, so that a pool with more workers than asked for shows them.
 type concurrencyProbe struct {
 	want     int
 	mu       sync.Mutex
@@ -42,6 +43,7 @@ func (p *concurrencyProbe) analyze(path string, _ []byte) ([]semantics.ImportFea
 
 	select {
 	case <-p.arrived:
+		time.Sleep(30 * time.Millisecond)
 	case <-time.After(300 * time.Millisecond):
 	}
 
