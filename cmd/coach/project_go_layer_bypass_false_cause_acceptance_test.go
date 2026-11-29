@@ -176,6 +176,25 @@ var _ = Describe("coach codesignal reports why architecture.layer_bypass is inco
 	})
 
 	When("go is older than go.mod requires", func() {
+		It("names the Go the go.mod needs, the Go found and the remedy, and keeps go's own words, in each load-failure diagnostic (#934)", func() {
+			stdout, stderr, exitCode, _ := runLab(layerBypassCause{files: goLabFiles(goModNewerThanInstalled), environment: callerEnvironmentWith("GOTOOLCHAIN=auto")}, "--format=json")
+			Expect(exitCode).To(Equal(0), "stderr: %s stdout: %s", stderr, stdout)
+
+			failures := slices.DeleteFunc(slices.Clone(decodeCoachReport(stdout).ProjectCoverage.Diagnostics), func(diagnostic domain.Diagnostic) bool {
+				return diagnostic.Code != callGraphBuildFailedCode && diagnostic.Code != layerBypassLoadFailedCode
+			})
+			Expect(failures).NotTo(BeEmpty())
+			for _, failure := range failures {
+				Expect(failure.Message).To(And(
+					ContainSubstring("go.mod requires Go 1.99 or later"),
+					ContainSubstring("install Go 1.99 or later or put it first on PATH, then re-run"),
+					ContainSubstring("Coach does not download a toolchain"),
+					ContainSubstring("go.mod requires go >= 1.99"),
+					Not(HaveSuffix("\n")),
+				), "%s: %q", failure.Code, failure.Message)
+			}
+		})
+
 		It("keeps go's own message in the load-failure diagnostic", func() {
 			stdout, stderr, exitCode, _ := runLab(layerBypassCause{files: goLabFiles(goModNewerThanInstalled), environment: callerEnvironmentWith("GOTOOLCHAIN=local")}, "--format=json")
 			Expect(exitCode).To(Equal(0), "stderr: %s stdout: %s", stderr, stdout)

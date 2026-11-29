@@ -146,6 +146,17 @@ var _ = Describe("coach codesignal says on its first screen whether project cove
 		Expect(header).To(ContainSubstring("project_roots_empty"))
 	})
 
+	It("keeps the cause block free of blank lines and gives a go.mod newer than go the remedy (#934)", func() {
+		lab := healthyFirstScreenLab()
+		lab.baseGoMod, lab.goMod = goModNewerThanInstalled, goModNewerThanInstalled
+		stdout, _ := lab.scan(false, os.Environ())
+		header := firstScreen(string(stdout))
+
+		Expect(header).To(ContainSubstring("cause: project_callgraph_build_failed: go.mod requires Go 1.99 or later"))
+		Expect(header).To(ContainSubstring("install Go 1.99 or later or put it first on PATH, then re-run"))
+		Expect(header).NotTo(MatchRegexp(`(?m)^  cause: .*\n\n`), "a blank line inside the block ends it early")
+	})
+
 	It("states coverage when a severity floor withholds every finding", func() {
 		stdout, _ := healthyFirstScreenLab().scan(false, onlyGitOnPath(), "--min-severity", "high")
 
