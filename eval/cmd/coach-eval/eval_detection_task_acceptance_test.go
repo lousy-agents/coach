@@ -31,7 +31,7 @@ var _ = Describe("the eval-detection mise task (#784)", func() {
 	})
 
 	It("says what each exit status means", func() {
-		for _, meaning := range []string{"exit 0", "1 a rule mismatch or a promoted known_miss", "2 ", "3 coach non-zero"} {
+		for _, meaning := range []string{"exit 0", "1 a rule mismatch, a promoted known_miss or a failing pack fixture", "2 ", "3 coach non-zero"} {
 			Expect(task).To(ContainSubstring(meaning))
 		}
 	})
