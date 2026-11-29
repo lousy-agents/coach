@@ -49,6 +49,9 @@ func scanTree(coach, work, label, scanLanguage string) ([]observedFinding, error
 	if err != nil {
 		return nil, coachFailed("%s: %v", label, err)
 	}
+	if refusal := report.globalCompilerRefusal(label); refusal != "" {
+		return nil, unusable("%s", refusal)
+	}
 	return *report.Signals, nil
 }
 
