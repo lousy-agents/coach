@@ -1,0 +1,215 @@
+{
+  "id": 0,
+  "result": {
+    "path": "example/store.go",
+    "language": "go",
+    "parse_status": "ok",
+    "imports": [
+      {
+        "path": "database/sql",
+        "location": {
+          "start_byte": 25,
+          "end_byte": 39,
+          "start_row": 3,
+          "start_col": 1,
+          "end_row": 3,
+          "end_col": 15
+        }
+      },
+      {
+        "path": "os",
+        "alias": "o",
+        "location": {
+          "start_byte": 43,
+          "end_byte": 47,
+          "start_row": 4,
+          "start_col": 3,
+          "end_row": 4,
+          "end_col": 7
+        }
+      }
+    ],
+    "metrics": {
+      "ifs": 1,
+      "fors": 0,
+      "expr_switches": 0,
+      "type_switches": 0,
+      "selects": 0,
+      "functions": 3,
+      "methods": 0,
+      "max_nesting_depth": 2,
+      "max_cognitive_complexity": 1,
+      "sum_cognitive_complexity": 1
+    },
+    "findings": [
+      {
+        "kind": "constructor_func",
+        "name": "NewStore",
+        "location": {
+          "start_byte": 84,
+          "end_byte": 280,
+          "start_row": 9,
+          "start_col": 0,
+          "end_row": 17,
+          "end_col": 1
+        }
+      },
+      {
+        "kind": "tight_coupling",
+        "name": "NewStore",
+        "location": {
+          "start_byte": 127,
+          "end_byte": 143,
+          "start_row": 10,
+          "start_col": 9,
+          "end_row": 10,
+          "end_col": 25
+        },
+        "evidence": "the constructor calls I/O or environment APIs instead of receiving its dependencies",
+        "related_locations": [
+          {
+            "start_byte": 127,
+            "end_byte": 143,
+            "start_row": 10,
+            "start_col": 9,
+            "end_row": 10,
+            "end_col": 25
+          },
+          {
+            "start_byte": 156,
+            "end_byte": 202,
+            "start_row": 11,
+            "start_col": 12,
+            "end_row": 11,
+            "end_col": 58
+          },
+          {
+            "start_byte": 177,
+            "end_byte": 201,
+            "start_row": 11,
+            "start_col": 33,
+            "end_row": 11,
+            "end_col": 57
+          }
+        ],
+        "machine_evidence": {
+          "calls": "os.Getenv,sql.Open"
+        }
+      },
+      {
+        "kind": "pointer_return",
+        "name": "NewStore",
+        "location": {
+          "start_byte": 84,
+          "end_byte": 280,
+          "start_row": 9,
+          "start_col": 0,
+          "end_row": 17,
+          "end_col": 1
+        }
+      },
+      {
+        "kind": "constructor_func",
+        "name": "NewInjected",
+        "location": {
+          "start_byte": 282,
+          "end_byte": 343,
+          "start_row": 19,
+          "start_col": 0,
+          "end_row": 19,
+          "end_col": 61
+        }
+      },
+      {
+        "kind": "pointer_return",
+        "name": "NewInjected",
+        "location": {
+          "start_byte": 282,
+          "end_byte": 343,
+          "start_row": 19,
+          "start_col": 0,
+          "end_row": 19,
+          "end_col": 61
+        }
+      },
+      {
+        "kind": "constructor_func",
+        "name": "NewLazy",
+        "location": {
+          "start_byte": 345,
+          "end_byte": 434,
+          "start_row": 21,
+          "start_col": 0,
+          "end_row": 24,
+          "end_col": 1
+        }
+      },
+      {
+        "kind": "pointer_return",
+        "name": "NewLazy",
+        "location": {
+          "start_byte": 345,
+          "end_byte": 434,
+          "start_row": 21,
+          "start_col": 0,
+          "end_row": 24,
+          "end_col": 1
+        }
+      }
+    ],
+    "cognitive_complexity": [
+      {
+        "name": "NewStore",
+        "kind": "function",
+        "location": {
+          "start_byte": 84,
+          "end_byte": 280,
+          "start_row": 9,
+          "start_col": 0,
+          "end_row": 17,
+          "end_col": 1
+        },
+        "score": 1
+      },
+      {
+        "name": "NewInjected",
+        "kind": "function",
+        "location": {
+          "start_byte": 282,
+          "end_byte": 343,
+          "start_row": 19,
+          "start_col": 0,
+          "end_row": 19,
+          "end_col": 61
+        },
+        "score": 0
+      },
+      {
+        "name": "NewLazy",
+        "kind": "function",
+        "location": {
+          "start_byte": 345,
+          "end_byte": 434,
+          "start_row": 21,
+          "start_col": 0,
+          "end_row": 24,
+          "end_col": 1
+        },
+        "score": 0
+      },
+      {
+        "name": "_",
+        "kind": "func_lit",
+        "location": {
+          "start_byte": 374,
+          "end_byte": 415,
+          "start_row": 22,
+          "start_col": 5,
+          "end_row": 22,
+          "end_col": 46
+        },
+        "score": 0
+      }
+    ]
+  }
+}
