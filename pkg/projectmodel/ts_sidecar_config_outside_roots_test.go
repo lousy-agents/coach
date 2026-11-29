@@ -172,19 +172,25 @@ func (u unreadableSnapshot) Open(name string) (fs.File, error) {
 }
 
 func TestNameTSConfigOutsideRootsReadsNothingWhenThereIsNoNoConfigCause(t *testing.T) {
-	for name, diagnostics := range map[string][]Diagnostic{
+	for name, diagnostics := range noCauseModels() {
+		t.Run(name, func(t *testing.T) { checkNothingRead(t, diagnostics) })
+	}
+}
+
+func noCauseModels() map[string][]Diagnostic {
+	return map[string][]Diagnostic{
 		"no diagnostic":             nil,
 		"only another diagnostic":   {{Code: "ts_file_budget", Message: "kept as it is"}},
 		"a project with no sources": {{Code: "project_roots_empty", Message: "kept as it is"}},
-	} {
-		t.Run(name, func(t *testing.T) {
-			model := Model{Coverage: Coverage{Diagnostics: diagnostics}}
+	}
+}
 
-			got := nameTSConfigOutsideRoots(model, unreadableSnapshot{t}, []string{"src"})
+func checkNothingRead(t *testing.T, diagnostics []Diagnostic) {
+	model := Model{Coverage: Coverage{Diagnostics: diagnostics}}
 
-			if len(got.Coverage.Diagnostics) != len(diagnostics) {
-				t.Errorf("the model changed: %+v", got.Coverage.Diagnostics)
-			}
-		})
+	got := nameTSConfigOutsideRoots(model, unreadableSnapshot{t}, []string{"src"})
+
+	if len(got.Coverage.Diagnostics) != len(diagnostics) {
+		t.Errorf("the model changed: %+v", got.Coverage.Diagnostics)
 	}
 }
