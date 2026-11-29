@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"os/exec"
+	"slices"
 )
 
 // gitCommand builds every git child of this package: the arguments every read starts with, and the
@@ -44,6 +45,18 @@ func commandTold(instruction []string) childBuilder {
 	return func(ctx context.Context, dir string, args ...string) *exec.Cmd {
 		cmd := exec.CommandContext(ctx, "git", gitArgs(dir, args...)...)
 		cmd.Env = append(append(withoutAmbientGitSettings(os.Environ()), instruction...), "GIT_TERMINAL_PROMPT=0", "GIT_LFS_SKIP_SMUDGE=1")
+		cmd.Env = append(cmd.Env, messageLocaleFor(args)...)
 		return cmd
 	}
+}
+
+// messageLocaleFor is the setting that makes git word its messages in English, for the reads whose refusal Coach
+// recognises by its words: a commit that git lists with --missing=print and does not have fails with "fatal: bad object".
+// Under the reader's own locale git words that in another language, and the commit is taken for a question git could
+// not answer. LC_ALL=C overrides LANGUAGE, and it is set for these reads only, so that no other message changes.
+func messageLocaleFor(args []string) []string {
+	if slices.Contains(args, "--missing=print") {
+		return []string{"LC_ALL=C"}
+	}
+	return nil
 }
