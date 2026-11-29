@@ -10,14 +10,17 @@ const TSLayerBypassAlgorithm = "ts-layer-bypass-registry@1"
 const (
 	DiagLayerBypassBudgetExceeded   = "project_layer_bypass_budget_exceeded"
 	DiagLayerBypassSourceLoadFailed = "project_layer_bypass_source_load_failed"
-	// DiagLayerBypassAmbiguousLayer marks a required layer that could not be
-	// applied: either it has no prefixes, or its prefixes match no local
-	// package in the snapshot. Witnesses for that run are suppressed rather
-	// than reporting an ordinary reachable path as a bypass.
+	// DiagLayerBypassAmbiguousLayer marks a required layer whose package holds
+	// no function the search follows, or a function on a followed path with no
+	// source position, so the layer it belongs to was never decided. Witnesses
+	// for that run are suppressed rather than reporting an ordinary reachable
+	// path as a bypass. A layer that matches no package or file carries
+	// DiagLayerBypassRequiredLayerUnmatched alone.
 	DiagLayerBypassAmbiguousLayer = "project_layer_bypass_ambiguous_layer"
-	// DiagLayerBypassRequiredLayerUnmatched is carried together with
-	// DiagLayerBypassAmbiguousLayer when the cause is that the required layer
-	// matches no package; its Message names the layer and says what to fix.
+	// DiagLayerBypassRequiredLayerUnmatched marks a required layer with no
+	// prefixes, or whose prefixes match no package or file; it is the only
+	// layer-bypass diagnostic for that cause. Its Message names the layer and
+	// says what to fix.
 	DiagLayerBypassRequiredLayerUnmatched = "project_layer_bypass_required_layer_unmatched"
 )
 

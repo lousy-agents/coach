@@ -155,21 +155,22 @@ func revisionProjectScope(model projectmodel.Model, roots []string, policy codes
 
 // tsBypassCoverageForFold strips BuildTypeScriptLayerBypassFromModel's own
 // reachability-gap term back out of bypassCoverage.Complete (recomputing it
-// from modelCoverage plus only the bypass-specific budget/ambiguous-layer
-// diagnostic codes) and drops the model diagnostics
+// from modelCoverage plus only the bypass-specific budget, ambiguous-layer and
+// unmatched-layer diagnostic codes) and drops the model diagnostics
 // BuildTypeScriptLayerBypassFromModel re-copies onto its own Coverage, so a
 // model diagnostic is never listed twice once combineProjectCoverage folds
 // the result in.
 func tsBypassCoverageForFold(modelCoverage, bypassCoverage projectmodel.Coverage) projectmodel.Coverage {
 	adjusted := bypassCoverage
-	adjusted.Complete = modelCoverage.Complete && !bypassSearchWasTruncatedOrAmbiguous(bypassCoverage.Diagnostics)
+	adjusted.Complete = modelCoverage.Complete && !bypassSearchWasCutShort(bypassCoverage.Diagnostics)
 	adjusted.Diagnostics = diagnosticsExcluding(bypassCoverage.Diagnostics, modelCoverage.Diagnostics)
 	return adjusted
 }
 
-func bypassSearchWasTruncatedOrAmbiguous(diagnostics []projectmodel.Diagnostic) bool {
+func bypassSearchWasCutShort(diagnostics []projectmodel.Diagnostic) bool {
 	return containsProjectDiagnosticCode(diagnostics, projectmodel.DiagLayerBypassBudgetExceeded) ||
-		containsProjectDiagnosticCode(diagnostics, projectmodel.DiagLayerBypassAmbiguousLayer)
+		containsProjectDiagnosticCode(diagnostics, projectmodel.DiagLayerBypassAmbiguousLayer) ||
+		containsProjectDiagnosticCode(diagnostics, projectmodel.DiagLayerBypassRequiredLayerUnmatched)
 }
 
 func layerMembershipOfScope(scope *projectmodel.ProjectScope) *projectmodel.LayerMembership {
