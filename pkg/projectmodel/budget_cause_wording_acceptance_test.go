@@ -1,0 +1,118 @@
+package projectmodel_test
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"time"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/lousy-agents/coach/pkg/domain"
+	"github.com/lousy-agents/coach/pkg/projectmodel"
+)
+
+// budgetCodes are the three causes a Go scan reports when its deadline passes.
+var budgetCodes = []string{
+	projectmodel.DiagCallGraphBudgetExceeded,
+	projectmodel.DiagReachabilityBudgetExceeded,
+	projectmodel.DiagLayerBypassBudgetExceeded,
+}
+
+// expectTrueBudgetAdvice holds what #1016's ruling asks of the advice for a scan whose deadline passed: it does not
+// blame the machine's load, which Coach does not know; it says the deadline can pass while packages are loading; and
+// it names both remedies, warming the build cache and re-running when the machine is less loaded.
+func expectTrueBudgetAdvice(message string) {
+	GinkgoHelper()
+	Expect(message).To(ContainSubstring("while Go packages are loading"), "what is known: the deadline can pass during package loading")
+	Expect(message).To(ContainSubstring("cold Go build cache"))
+	Expect(message).To(ContainSubstring("go build ./..."), "the remedy that warms the cache")
+	Expect(message).To(ContainSubstring("less loaded"), "the other remedy, named beside the first")
+	Expect(message).NotTo(MatchRegexp(`because the machine`), "load is a remedy here, not a cause Coach knows")
+}
+
+func budgetAdvice(coverage domain.Coverage, code string) string {
+	GinkgoHelper()
+	for _, diagnostic := range domain.CanonicalCoverage(coverage).Diagnostics {
+		if diagnostic.Code == code {
+			return diagnostic.Message
+		}
+	}
+	Fail("the run reports no " + code + " diagnostic")
+	return ""
+}
+
+func writeBudgetLab() string {
+	GinkgoHelper()
+	dir := GinkgoT().TempDir()
+	files := map[string]string{
+		"go.mod":                  "module example.com/app\n\ngo 1.25\n",
+		"pkg/service/service.go":  "package service\n\nimport \"database/sql\"\n\nfunc LoadUser() {\n\tvar db *sql.DB\n\tdb.Query(\"SELECT 1\")\n}\n",
+		"pkg/handlers/handler.go": "package handlers\n\nimport (\n\t\"database/sql\"\n\t\"net/http\"\n\n\t\"example.com/app/pkg/service\"\n)\n\nfunc Handler(w http.ResponseWriter, r *http.Request) {\n\tservice.LoadUser()\n\tvar db *sql.DB\n\tdb.Query(\"SELECT 1\")\n}\n",
+	}
+	for name, content := range files {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		Expect(os.MkdirAll(filepath.Dir(path), 0o755)).To(Succeed())
+		Expect(os.WriteFile(path, []byte(content), 0o644)).To(Succeed())
+	}
+	return dir
+}
+
+func overrun(dir string, wall time.Duration) projectmodel.LayerBypassResult {
+	GinkgoHelper()
+	result, err := projectmodel.BuildGoLayerBypass(context.Background(), os.DirFS(dir), projectmodel.LayerBypassOptions{
+		RequiredLayer: projectmodel.BypassLayer{Name: "service", Prefixes: []string{"pkg/service"}},
+		Budgets:       projectmodel.GoBudgets{WallTime: wall},
+	})
+	Expect(err).NotTo(HaveOccurred())
+	return result
+}
+
+var _ = Describe("the advice for a Go scan whose deadline passed is true about the cause (#1016)", func() {
+	DescribeTable("the default advice for each budget cause",
+		func(code string) {
+			message := budgetAdvice(domain.Coverage{Diagnostics: []domain.Diagnostic{{Code: code}}}, code)
+
+			expectTrueBudgetAdvice(message)
+		},
+		Entry("the call-graph build", projectmodel.DiagCallGraphBudgetExceeded),
+		Entry("the reachability search", projectmodel.DiagReachabilityBudgetExceeded),
+		Entry("the layer-bypass search", projectmodel.DiagLayerBypassBudgetExceeded),
+	)
+
+	It("keeps what each message already says about the result and the policy's roots", func() {
+		Expect(budgetAdvice(domain.Coverage{Diagnostics: []domain.Diagnostic{{Code: projectmodel.DiagLayerBypassBudgetExceeded}}}, projectmodel.DiagLayerBypassBudgetExceeded)).
+			To(And(ContainSubstring("does not mean there is no bypass"), ContainSubstring("narrow the policy's roots")))
+		Expect(budgetAdvice(domain.Coverage{Diagnostics: []domain.Diagnostic{{Code: projectmodel.DiagReachabilityBudgetExceeded}}}, projectmodel.DiagReachabilityBudgetExceeded)).
+			To(And(ContainSubstring("does not mean there is none"), ContainSubstring("narrow the policy's roots")))
+		Expect(budgetAdvice(domain.Coverage{Diagnostics: []domain.Diagnostic{{Code: projectmodel.DiagCallGraphBudgetExceeded}}}, projectmodel.DiagCallGraphBudgetExceeded)).
+			To(And(ContainSubstring("call facts are partial"), ContainSubstring("narrow the policy's roots")))
+	})
+
+	It("gives the same true advice when a cold Go build cache used the deadline while packages were loading", func() {
+		coldCache := GinkgoT().TempDir()
+		previous, had := os.LookupEnv("GOCACHE")
+		Expect(os.Setenv("GOCACHE", coldCache)).To(Succeed())
+		DeferCleanup(func() {
+			if had {
+				Expect(os.Setenv("GOCACHE", previous)).To(Succeed())
+			} else {
+				Expect(os.Unsetenv("GOCACHE")).To(Succeed())
+			}
+		})
+
+		result := overrun(writeBudgetLab(), time.Second)
+
+		Expect(result.Coverage.Complete).To(BeFalse())
+		expectTrueBudgetAdvice(budgetAdvice(result.Coverage, projectmodel.DiagCallGraphBudgetExceeded))
+		expectTrueBudgetAdvice(budgetAdvice(result.Coverage, projectmodel.DiagLayerBypassBudgetExceeded))
+	})
+
+	It("gives the same true advice for a plain overrun with a warm cache", func() {
+		result := overrun(writeBudgetLab(), time.Nanosecond)
+
+		Expect(result.Coverage.Complete).To(BeFalse())
+		expectTrueBudgetAdvice(budgetAdvice(result.Coverage, projectmodel.DiagLayerBypassBudgetExceeded))
+	})
+})
