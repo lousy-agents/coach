@@ -55,6 +55,15 @@ var _ = Describe("the wording of a layer-bypass diagnostic is true and actionabl
 		Expect(message).To(ContainSubstring("narrow the policy's roots"))
 	})
 
+	It("words the layer-bypass budget message for a budget or deadline alone, since an unapplied layer raises its own diagnostics (#936)", func() {
+		message := defaultMessageOf(domain.DiagLayerBypassBudgetExceeded)
+
+		Expect(message).To(ContainSubstring("its budget or deadline was reached"))
+		Expect(message).NotTo(ContainSubstring("required layer"), "no unapplied layer raises a budget diagnostic")
+		Expect(message).NotTo(ContainSubstring("could not be applied"))
+		Expect(message).NotTo(ContainSubstring("other layer-bypass diagnostics"))
+	})
+
 	It("words the ambiguous-layer message so it is true for every cause", func() {
 		expectTrueForEveryCause(defaultMessageOf(domain.DiagLayerBypassAmbiguousLayer))
 	})
