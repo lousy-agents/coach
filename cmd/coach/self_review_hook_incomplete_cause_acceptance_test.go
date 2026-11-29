@@ -127,6 +127,30 @@ var _ = Describe("the documented self-review hook names the cause when it blocks
 						To(Equal(hookReasonFor(hookBudgetCause + " (+2 more: run coach codesignal --worktree to read them)")))
 				})
 
+				It("says a cause with <, > and & as they are, though the JSON encoder writes them as escapes", func() {
+					cause := "project_callgraph_build_failed: cannot use a<b> && c & d (type map[string]<int>)"
+
+					Expect(reason([]string{cause})).To(Equal(hookReasonFor(cause)))
+				})
+
+				It("cuts a cause of a thousand characters to 300 and marks the cut", func() {
+					Expect(reason([]string{strings.Repeat("x", 1000)})).To(Equal(hookReasonFor(strings.Repeat("x", 300) + "...")))
+				})
+
+				It("cuts a cause of 301 characters, one more than it keeps", func() {
+					Expect(reason([]string{strings.Repeat("x", 301)})).To(Equal(hookReasonFor(strings.Repeat("x", 300) + "...")))
+				})
+
+				It("keeps a cause of exactly 300 characters whole", func() {
+					Expect(reason([]string{strings.Repeat("x", 300)})).To(Equal(hookReasonFor(strings.Repeat("x", 300))))
+				})
+
+				It("keeps the reason on one line when a cause has a line break, a tab or a control character", func() {
+					got := reason([]string{"project_layer_bypass_source_load_failed: go.mod requires Go 1.99\ninstall\tGo 1.99\x07 or later"})
+
+					Expect(got).To(Equal(hookReasonFor("project_layer_bypass_source_load_failed: go.mod requires Go 1.99 install Go 1.99 or later")))
+				})
+
 				DescribeTable("says what it said before when the report names no cause",
 					func(causes []string) {
 						Expect(reason(causes)).To(Equal(hookGenericReason))
