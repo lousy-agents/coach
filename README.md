@@ -23,7 +23,7 @@ mise use -g github:lousy-agents/coach@<version>
 echo 'eval "$(~/.local/bin/mise activate bash)"' >> ~/.bashrc && eval "$(~/.local/bin/mise activate bash)"
 ```
 
-Replace `<version>` with a release tag, such as `v0.14.0`. To install the newest release instead, run `mise use -g github:lousy-agents/coach` without a version. The first line changes your global mise config. Coach needs `git` 2.43 or later on your `PATH`. Other shells, pinned versions, release archives, building from source, and signed archives are in the [CLI contract](./docs/cli-codesignal.md#install).
+Replace `<version>` with a release tag from the [releases page](https://github.com/lousy-agents/coach/releases). Without a version, mise installs the latest release it allows, which can be older than the newest release while mise's `minimum_release_age` holds a fresh one back. The first line changes your global mise config. Coach needs `git` 2.43 or later on your `PATH`. Other shells, pinned versions, release archives, building from source, and signed archives are in the [CLI contract](./docs/cli-codesignal.md#install).
 
 ## First run
 
