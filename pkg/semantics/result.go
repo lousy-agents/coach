@@ -132,4 +132,7 @@ type Finding struct {
 	Evidence       string   `json:"evidence,omitempty"`
 	Recommendation string   `json:"recommendation,omitempty"`
 	SuggestedSkill string   `json:"suggested_skill,omitempty"`
+	// RelatedLocations are the further source spans one finding covers, in source order: for "mutates_input", every
+	// write through the parameter, the first of which is Location.
+	RelatedLocations []Location `json:"related_locations,omitempty"`
 }

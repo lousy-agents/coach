@@ -1,0 +1,18 @@
+package orders
+
+// Fill returns a copy of the caller's slice with its first element set, and leaves the caller's as it was.
+func Fill(items []int) []int {
+	out := append([]int(nil), items...)
+	out[0] = 1
+	return out
+}
+
+// Label returns a copy of the caller's map with one entry added, and leaves the caller's as it was.
+func Label(tags map[string]string) map[string]string {
+	out := make(map[string]string, len(tags)+1)
+	for key, value := range tags {
+		out[key] = value
+	}
+	out["source"] = "import"
+	return out
+}

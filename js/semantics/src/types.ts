@@ -77,6 +77,8 @@ export interface Finding {
   evidence?: string;
   recommendation?: string;
   suggested_skill?: string;
+  /** Present on "mutates_input": every write the finding covers, in source order; the first is `location`. */
+  related_locations?: Location[];
 }
 
 /** One useState() call's binding/setter pair. */

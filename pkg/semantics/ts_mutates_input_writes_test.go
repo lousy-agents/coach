@@ -28,8 +28,8 @@ func TestTSMutatesInput_PropertyAssignment(t *testing.T) {
 	if got.Confidence != "medium" {
 		t.Errorf("Finding.Confidence = %q, want %q", got.Confidence, "medium")
 	}
-	if got.Evidence != "p.x" {
-		t.Errorf("Finding.Evidence = %q, want %q", got.Evidence, "p.x")
+	if got.Evidence != "writes through parameter p" {
+		t.Errorf("Finding.Evidence = %q, want %q", got.Evidence, "writes through parameter p")
 	}
 	if got.SuggestedSkill != "refactor-hidden-mutation" {
 		t.Errorf("Finding.SuggestedSkill = %q, want %q", got.SuggestedSkill, "refactor-hidden-mutation")

@@ -22,7 +22,7 @@
       "id": "sig_86fe590e1133d76fb1b4d907c11334f563db72a50f2d83769a383708d12d0c11",
       "fingerprint": "fp_54db3def55cc0cb8555d4ad55a7c0a1860cc5fca6ddacb6e9e0440db4d4791fe",
       "rule_id": "state.hidden_input_mutation",
-      "rule_version": "1",
+      "rule_version": "2",
       "kind": "hidden_input_mutation",
       "category": "state_management",
       "severity": "medium",

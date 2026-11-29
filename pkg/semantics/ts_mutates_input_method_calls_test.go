@@ -90,17 +90,17 @@ func TestTSMutatesInput_BracketNotationMutatingMethodCall(t *testing.T) {
 
 	_, findings := computeTSFeatures(root, []byte(source))
 
-	got := mutatesInputFindingNamed(findings, "f:arr", `arr["push"]`)
+	got := mutatesInputFindingNamed(source, findings, "f:arr", `arr["push"]`)
 	if got == nil {
-		t.Fatalf("computeTSFeatures for bracket-notation mutating method call %q: want a mutates_input finding named %q with evidence %q, got %+v", source, "f:arr", `arr["push"]`, findings)
+		t.Fatalf("computeTSFeatures for bracket-notation mutating method call %q: want a mutates_input finding named %q with a write at %q, got %+v", source, "f:arr", `arr["push"]`, findings)
 	}
 }
 
-// Copilot review fix: Evidence/Location for both an assignment and a
+// Copilot review fix: the write locations for both an assignment and a
 // mutating method call must stay bounded to the mutated target/receiver,
 // not grow with an arbitrarily long right-hand side or argument list, so
-// evidence stays short and consistent with the Go detector's target-only
-// evidence.
+// a write stays short and consistent with the Go detector's target-only
+// write locations.
 func TestTSMutatesInput_EvidenceExcludesLongRHSAndArguments(t *testing.T) {
 	source := `function f(p) {
 	p.x = someVeryLargeExpressionThatShouldNotAppearInEvidence();
@@ -112,13 +112,13 @@ func TestTSMutatesInput_EvidenceExcludesLongRHSAndArguments(t *testing.T) {
 
 	_, findings := computeTSFeatures(root, []byte(source))
 
-	assignment := mutatesInputFindingNamed(findings, "f:p", "p.x")
+	assignment := mutatesInputFindingNamed(source, findings, "f:p", "p.x")
 	if assignment == nil {
-		t.Fatalf("computeTSFeatures for %q: want a mutates_input finding with Evidence %q, got %+v", source, "p.x", findings)
+		t.Fatalf("computeTSFeatures for %q: want a mutates_input finding with a write at %q, got %+v", source, "p.x", findings)
 	}
 
-	call := mutatesInputFindingNamed(findings, "f:p", "p.items.push")
+	call := mutatesInputFindingNamed(source, findings, "f:p", "p.items.push")
 	if call == nil {
-		t.Fatalf("computeTSFeatures for %q: want a mutates_input finding with Evidence %q, got %+v", source, "p.items.push", findings)
+		t.Fatalf("computeTSFeatures for %q: want a mutates_input finding with a write at %q, got %+v", source, "p.items.push", findings)
 	}
 }

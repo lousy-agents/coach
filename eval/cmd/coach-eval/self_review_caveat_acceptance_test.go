@@ -39,7 +39,7 @@ type blockDecision struct {
 var _ = Describe("the self-review hook tells the agent that findings are unmeasured pattern matches (#950)", func() {
 	modes := map[string]bool{"with jq": true, "without jq": false}
 	clean := hookReport{modified: 1, filesAnalyzed: 1}.json()
-	unanalyzedTypeScript := hookReport{modified: 1, excluded: []map[string]any{excludedGroup("typescript", "test_only")}}.json()
+	unanalyzedTypeScript := hookReport{modified: 1, excluded: []map[string]any{excludedGroup("typescript", "outside_include")}}.json()
 
 	for scriptName, scriptPath := range selfReviewCopies {
 		for modeName, withJQ := range modes {

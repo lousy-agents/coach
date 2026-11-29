@@ -68,10 +68,10 @@ func TestTSMutatesInput_AnonymousFunctionNameIsStableUnderPrefixInsertion(t *tes
 // Anonymous functions that are not assigned to anything are skipped.
 func TestTSMutatesInput_AnonymousFunctionNameUsesNearestNamedFunction(t *testing.T) {
 	tests := []struct {
-		name         string
-		source       string
-		wantName     string
-		wantEvidence string
+		name     string
+		source   string
+		wantName string
+		wantSite string
 	}{
 		{
 			name: "top-level callback has no enclosing function",
@@ -79,8 +79,8 @@ func TestTSMutatesInput_AnonymousFunctionNameUsesNearestNamedFunction(t *testing
 	row.seen = true;
 });
 `,
-			wantName:     "<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "callback in a named function declaration",
@@ -90,8 +90,8 @@ func TestTSMutatesInput_AnonymousFunctionNameUsesNearestNamedFunction(t *testing
 	});
 }
 `,
-			wantName:     "markSeen/<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "markSeen/<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "callback in an arrow function bound to a variable",
@@ -101,8 +101,8 @@ func TestTSMutatesInput_AnonymousFunctionNameUsesNearestNamedFunction(t *testing
 	});
 };
 `,
-			wantName:     "markSeen/<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "markSeen/<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "callback in a class method",
@@ -114,8 +114,8 @@ func TestTSMutatesInput_AnonymousFunctionNameUsesNearestNamedFunction(t *testing
 	}
 }
 `,
-			wantName:     "Rows.run/<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "Rows.run/<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "callback nested in an unbound callback inside a named function",
@@ -127,8 +127,8 @@ func TestTSMutatesInput_AnonymousFunctionNameUsesNearestNamedFunction(t *testing
 	});
 }
 `,
-			wantName:     "outer/<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "outer/<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "callback nested in an unbound callback with no named function above",
@@ -138,8 +138,8 @@ func TestTSMutatesInput_AnonymousFunctionNameUsesNearestNamedFunction(t *testing
 	});
 });
 `,
-			wantName:     "<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "arrow function bound to a variable names its own parameter",
@@ -147,8 +147,8 @@ func TestTSMutatesInput_AnonymousFunctionNameUsesNearestNamedFunction(t *testing
 	row.seen = true;
 };
 `,
-			wantName:     "mark/<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "mark/<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "function expression assigned to an existing variable",
@@ -157,8 +157,8 @@ mark = function (row) {
 	row.seen = true;
 };
 `,
-			wantName:     "mark/<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "mark/<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "arrow held by a class field is named after the field",
@@ -168,8 +168,8 @@ mark = function (row) {
 	};
 }
 `,
-			wantName:     "onClick/<func lit>:event",
-			wantEvidence: "event.handled",
+			wantName: "onClick/<func lit>:event",
+			wantSite: "event.handled",
 		},
 		{
 			name: "arrow held by a private class field is named after the field",
@@ -179,8 +179,8 @@ mark = function (row) {
 	};
 }
 `,
-			wantName:     "#onClick/<func lit>:event",
-			wantEvidence: "event.handled",
+			wantName: "#onClick/<func lit>:event",
+			wantSite: "event.handled",
 		},
 		{
 			name: "callback inside an arrow held by a class field",
@@ -192,8 +192,8 @@ mark = function (row) {
 	};
 }
 `,
-			wantName:     "markAll/<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "markAll/<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "arrow held by an object property is named after the property",
@@ -203,8 +203,8 @@ mark = function (row) {
 	},
 };
 `,
-			wantName:     "mark/<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "mark/<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "arrow held by a quoted object property key is named by the key's content",
@@ -214,8 +214,8 @@ mark = function (row) {
 	},
 };
 `,
-			wantName:     "mark/<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "mark/<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "arrow that is a parameter default takes the enclosing function's name",
@@ -225,8 +225,8 @@ mark = function (row) {
 	return handler;
 }
 `,
-			wantName:     "configure/<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "configure/<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "parenthesized arrow bound to a variable",
@@ -234,8 +234,8 @@ mark = function (row) {
 	row.seen = true;
 });
 `,
-			wantName:     "mark/<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "mark/<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "arrow bound to a variable through as",
@@ -243,8 +243,8 @@ mark = function (row) {
 	row.seen = true;
 }) as Handler;
 `,
-			wantName:     "mark/<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "mark/<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "arrow bound to a variable through satisfies",
@@ -252,8 +252,8 @@ mark = function (row) {
 	row.seen = true;
 }) satisfies Handler;
 `,
-			wantName:     "mark/<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "mark/<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "arrow bound to a variable through a non-null assertion",
@@ -261,8 +261,8 @@ mark = function (row) {
 	row.seen = true;
 })!;
 `,
-			wantName:     "mark/<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "mark/<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "arrow assigned to a property of this is named after the property",
@@ -274,8 +274,8 @@ mark = function (row) {
 	}
 }
 `,
-			wantName:     "onClick/<func lit>:event",
-			wantEvidence: "event.handled",
+			wantName: "onClick/<func lit>:event",
+			wantSite: "event.handled",
 		},
 		{
 			name: "function expression assigned to a property of an object",
@@ -283,8 +283,8 @@ mark = function (row) {
 	row.seen = true;
 };
 `,
-			wantName:     "mark/<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "mark/<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "arrow assigned to a private property of this",
@@ -296,8 +296,8 @@ mark = function (row) {
 	}
 }
 `,
-			wantName:     "#onClick/<func lit>:event",
-			wantEvidence: "event.handled",
+			wantName: "#onClick/<func lit>:event",
+			wantSite: "event.handled",
 		},
 		{
 			name: "arrow assigned to a computed member keeps the brackets of a variable key",
@@ -305,8 +305,8 @@ mark = function (row) {
 	row.seen = true;
 };
 `,
-			wantName:     "[key]/<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "[key]/<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "arrow assigned to a member with a string literal index is named by its content",
@@ -314,8 +314,8 @@ mark = function (row) {
 	row.seen = true;
 };
 `,
-			wantName:     "mark/<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "mark/<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "arrow assigned to a member whose index is an expression has no reachable name",
@@ -323,8 +323,8 @@ mark = function (row) {
 	row.seen = true;
 };
 `,
-			wantName:     "<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "arrow under a numeric object key is named by the number",
@@ -334,8 +334,8 @@ mark = function (row) {
 	},
 };
 `,
-			wantName:     "1/<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "1/<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "arrow under a computed variable key keeps the brackets",
@@ -345,8 +345,8 @@ mark = function (row) {
 	},
 };
 `,
-			wantName:     "[KEY]/<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "[KEY]/<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "arrow under a computed literal key is named like the plain key",
@@ -356,8 +356,8 @@ mark = function (row) {
 	},
 };
 `,
-			wantName:     "mark/<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "mark/<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "arrow under a computed member expression key has no reachable name",
@@ -367,8 +367,8 @@ mark = function (row) {
 	},
 };
 `,
-			wantName:     "<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "arrow held by a quoted class field is named by its content",
@@ -378,8 +378,8 @@ mark = function (row) {
 	};
 }
 `,
-			wantName:     "onClick/<func lit>:event",
-			wantEvidence: "event.handled",
+			wantName: "onClick/<func lit>:event",
+			wantSite: "event.handled",
 		},
 		{
 			name: "a quoted key that is a plain number loses its quotes",
@@ -389,8 +389,8 @@ mark = function (row) {
 	},
 };
 `,
-			wantName:     "1/<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "1/<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "a quoted key that spells a class-qualified name keeps its quotes",
@@ -400,8 +400,8 @@ mark = function (row) {
 	},
 };
 `,
-			wantName:     `"First.run"/<func lit>:row`,
-			wantEvidence: "row.seen",
+			wantName: `"First.run"/<func lit>:row`,
+			wantSite: "row.seen",
 		},
 		{
 			name: "a quoted key that spells an accessor name keeps its quotes",
@@ -411,8 +411,8 @@ mark = function (row) {
 	},
 };
 `,
-			wantName:     `"get value"/<func lit>:row`,
-			wantEvidence: "row.seen",
+			wantName: `"get value"/<func lit>:row`,
+			wantSite: "row.seen",
 		},
 		{
 			name: "a quoted key that spells a computed key keeps its quotes",
@@ -422,8 +422,8 @@ mark = function (row) {
 	},
 };
 `,
-			wantName:     `"[KEY]"/<func lit>:row`,
-			wantEvidence: "row.seen",
+			wantName: `"[KEY]"/<func lit>:row`,
+			wantSite: "row.seen",
 		},
 		{
 			name: "single and double quotes name the same quoted key",
@@ -433,8 +433,8 @@ mark = function (row) {
 	},
 };
 `,
-			wantName:     `"a-b"/<func lit>:row`,
-			wantEvidence: "row.seen",
+			wantName: `"a-b"/<func lit>:row`,
+			wantSite: "row.seen",
 		},
 		{
 			name: "an empty quoted key keeps its quotes",
@@ -444,8 +444,8 @@ mark = function (row) {
 	},
 };
 `,
-			wantName:     `""/<func lit>:row`,
-			wantEvidence: "row.seen",
+			wantName: `""/<func lit>:row`,
+			wantSite: "row.seen",
 		},
 		{
 			name: "callback in a getter is qualified by class and accessor kind",
@@ -457,8 +457,8 @@ mark = function (row) {
 	}
 }
 `,
-			wantName:     "Box.get value/<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "Box.get value/<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "callback in a setter is qualified by class and accessor kind",
@@ -470,8 +470,8 @@ mark = function (row) {
 	}
 }
 `,
-			wantName:     "Box.set value/<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "Box.set value/<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "a method that is itself called get is not an accessor",
@@ -483,8 +483,8 @@ mark = function (row) {
 	}
 }
 `,
-			wantName:     "Box.get/<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "Box.get/<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "callback in a method of an anonymous class bound to a variable",
@@ -496,8 +496,8 @@ mark = function (row) {
 	}
 };
 `,
-			wantName:     "Panel.run/<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "Panel.run/<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "callback in a method of an anonymous class held under no name",
@@ -509,8 +509,8 @@ mark = function (row) {
 	}
 });
 `,
-			wantName:     "run/<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "run/<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "callback in an object literal method is not qualified by a class",
@@ -522,8 +522,8 @@ mark = function (row) {
 	},
 };
 `,
-			wantName:     "load/<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "load/<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "arrow passed to a call that is itself bound keeps the call-argument rule",
@@ -531,8 +531,8 @@ mark = function (row) {
 	row.seen = true;
 });
 `,
-			wantName:     "<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "<func lit>:row",
+			wantSite: "row.seen",
 		},
 		{
 			name: "immediately invoked function has no reachable name",
@@ -540,8 +540,8 @@ mark = function (row) {
 	row.seen = true;
 })(first);
 `,
-			wantName:     "<func lit>:row",
-			wantEvidence: "row.seen",
+			wantName: "<func lit>:row",
+			wantSite: "row.seen",
 		},
 	}
 
@@ -552,8 +552,8 @@ mark = function (row) {
 
 			_, findings := computeTSFeatures(root, []byte(tt.source))
 
-			if mutatesInputFindingNamed(findings, tt.wantName, tt.wantEvidence) == nil {
-				t.Fatalf("computeTSFeatures for %q: want mutates_input named %q with evidence %q, got %+v", tt.source, tt.wantName, tt.wantEvidence, findings)
+			if mutatesInputFindingNamed(tt.source, findings, tt.wantName, tt.wantSite) == nil {
+				t.Fatalf("computeTSFeatures for %q: want mutates_input named %q with evidence %q, got %+v", tt.source, tt.wantName, tt.wantSite, findings)
 			}
 		})
 	}
@@ -657,7 +657,7 @@ func TestTSMutatesInput_VarParameterRebindDoesNotSuppressEarlierMutation(t *test
 	defer closeTree()
 
 	_, findings := computeTSFeatures(root, []byte(source))
-	got := mutatesInputFindingNamed(findings, "f:p", "p.x")
+	got := mutatesInputFindingNamed(source, findings, "f:p", "p.x")
 	if got == nil {
 		t.Fatalf("computeTSFeatures for %q: want mutates_input before same-name var rebind, got %+v", source, findings)
 	}
@@ -673,7 +673,7 @@ func TestTSMutatesInput_NoInitializerVarParameterDoesNotSuppressLaterMutation(t 
 	defer closeTree()
 
 	_, findings := computeTSFeatures(root, []byte(source))
-	got := mutatesInputFindingNamed(findings, "f:p", "p.x")
+	got := mutatesInputFindingNamed(source, findings, "f:p", "p.x")
 	if got == nil {
 		t.Fatalf("computeTSFeatures for %q: want mutates_input after no-initializer var parameter declaration, got %+v", source, findings)
 	}

@@ -1,0 +1,33 @@
+package orders
+
+// Person is a customer.
+type Person struct {
+	Name string
+}
+
+// Rename returns a renamed copy and leaves the caller's person as it was.
+func Rename(p Person) Person {
+	p.Name = "renamed"
+	return p
+}
+
+// SetName writes through its receiver, which a caller sees at the call site.
+func (p *Person) SetName(name string) {
+	p.Name = name
+}
+
+// Renamed writes to its own copy of the caller's person.
+func Renamed(p *Person) Person {
+	c := *p
+	c.Name = "renamed"
+	return c
+}
+
+// Scoped writes to a new variable that hides its parameter, not to the parameter.
+func Scoped(p *Person) {
+	{
+		p := &Person{}
+		p.Name = "scratch"
+		_ = p
+	}
+}

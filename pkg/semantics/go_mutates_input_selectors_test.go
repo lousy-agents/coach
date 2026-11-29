@@ -30,8 +30,8 @@ func f(cfg *Config) {
 	if got == nil {
 		t.Fatalf("computeGoFeatures findings for %q: want a mutates_input finding named %q, got %+v", source, "f:cfg", findings)
 	}
-	if got.Evidence != "cfg.Name" {
-		t.Errorf("mutates_input Evidence: got %q, want %q", got.Evidence, "cfg.Name")
+	if site := siteText(source, got.Location); site != "cfg.Name" {
+		t.Errorf("mutates_input write site: got %q, want %q", site, "cfg.Name")
 	}
 	if got.Confidence != "medium" {
 		t.Errorf("mutates_input Confidence: got %q, want %q", got.Confidence, "medium")
@@ -77,8 +77,8 @@ func f(cfg *Config) {
 	if got == nil {
 		t.Fatalf("computeGoFeatures findings for nested selector write %q: want a mutates_input finding named %q, got %+v", source, "f:cfg", findings)
 	}
-	if got.Evidence != "cfg.Sub.Name" {
-		t.Errorf("mutates_input Evidence: got %q, want %q", got.Evidence, "cfg.Sub.Name")
+	if site := siteText(source, got.Location); site != "cfg.Sub.Name" {
+		t.Errorf("mutates_input write site: got %q, want %q", site, "cfg.Sub.Name")
 	}
 }
 
