@@ -30,5 +30,6 @@ var _ = Describe("coach codesignal's text report when go is off PATH (#936)", fu
 		Expect(strings.Count(text, "project diagnostic: "+layerBypassLoadFailedCode)).To(Equal(1), "one module root fails once in the diagnostic list: %s", text)
 		Expect(strings.Count(text, "project diagnostic: project_callgraph_build_failed")).To(Equal(1), "%s", text)
 		Expect(text).To(ContainSubstring("the Go toolchain was not found on PATH: install Go or add its bin directory to PATH, then re-run"))
+		Expect(text).To(ContainSubstring("project coverage: INCOMPLETE"), "the first screen says project coverage is incomplete: %s", text)
 	})
 })
