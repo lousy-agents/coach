@@ -4,11 +4,10 @@ import (
 	"context"
 	"os"
 	"os/exec"
-	"slices"
 )
 
 // gitCommand builds every git child of this package: the arguments every read starts with, and the
-// caller's environment with two settings added.
+// caller's environment with settings added.
 //
 // GIT_NO_LAZY_FETCH=1 (git 2.44 and later) stops git from fetching an object a partial clone lacks.
 // Left on, reading a missing blob runs the remote's transport, which is whatever GIT_SSH_COMMAND,
@@ -21,6 +20,12 @@ import (
 //
 // GIT_LFS_SKIP_SMUDGE=1 tells git-lfs's filter to leave a pointer file as it is and fetch nothing. No read
 // here runs a smudge filter, so it is a second line of defence for one that slips in.
+//
+// LC_ALL=C makes git word its messages in English. Coach recognises two refusals by their words, a commit that is in
+// no object store ("fatal: bad object") and a directory in no repository ("fatal: not a git repository"), and under the
+// reader's own locale git words them in another language, so the refusal is taken for a question git could not answer.
+// Git's words reach the reader only inside an "exit status 128: ..." error, where English is no worse than a translation.
+// LC_ALL overrides LANGUAGE.
 //
 // The caller's pathspec modes and GIT_CONFIG are removed first (see ambientGitSettings), so the answers do not
 // depend on them. The variables that say where the repository is are left as the caller set them.
@@ -44,19 +49,7 @@ func notToFetch() []string { return []string{"GIT_NO_LAZY_FETCH=1"} }
 func commandTold(instruction []string) childBuilder {
 	return func(ctx context.Context, dir string, args ...string) *exec.Cmd {
 		cmd := exec.CommandContext(ctx, "git", gitArgs(dir, args...)...)
-		cmd.Env = append(append(withoutAmbientGitSettings(os.Environ()), instruction...), "GIT_TERMINAL_PROMPT=0", "GIT_LFS_SKIP_SMUDGE=1")
-		cmd.Env = append(cmd.Env, messageLocaleFor(args)...)
+		cmd.Env = append(append(withoutAmbientGitSettings(os.Environ()), instruction...), "GIT_TERMINAL_PROMPT=0", "GIT_LFS_SKIP_SMUDGE=1", "LC_ALL=C")
 		return cmd
 	}
-}
-
-// messageLocaleFor is the setting that makes git word its messages in English, for the reads whose refusal Coach
-// recognises by its words: a commit that git lists with --missing=print and does not have fails with "fatal: bad object".
-// Under the reader's own locale git words that in another language, and the commit is taken for a question git could
-// not answer. LC_ALL=C overrides LANGUAGE, and it is set for these reads only, so that no other message changes.
-func messageLocaleFor(args []string) []string {
-	if slices.Contains(args, "--missing=print") {
-		return []string{"LC_ALL=C"}
-	}
-	return nil
 }
