@@ -67,6 +67,19 @@ var _ = Describe("coach-eval detection: the hand-authored pack is a row source (
 		Expect(rule.Result).To(Equal("pass"))
 	})
 
+	It("scores a good variant that lists a finding as a fire row and not as nothing-may-fire, since that variant is not silent", func() {
+		bothListed := strings.Replace(layerExpect, `"good":"none"`, `"good":[{"rule_id":"`+violationRule+`","path":"`+violationPath+`","subject":"`+violationSubject+`"}]`, 1)
+		writeFixture(pack, "layer", bothListed, variantFiles(reportOf(layerSignal), nil), variantFiles(reportOf(layerSignal), nil))
+
+		outcome := runDetectionPacks(detectionCoach(""), pack)
+
+		Expect(outcome.exitCode).To(Equal(0), outcome.stderr)
+		rule := decodeDetection(outcome.stdout)
+		row := rule.Rules[ruleOf(rule, violationRule)]
+		Expect(row.Fire).To(Equal(2), "one expected finding in each variant")
+		Expect(row.MustNotFire).To(Equal(0), "a variant that lists a finding is not one that says nothing may fire")
+	})
+
 	It("claims no base and mutated comparison for a pack row: it has no commits and no coach_base_fp", func() {
 		writeFixture(pack, "layer", layerExpect, variantFiles(reportOf(layerSignal), nil), variantFiles(reportOf(), nil))
 
