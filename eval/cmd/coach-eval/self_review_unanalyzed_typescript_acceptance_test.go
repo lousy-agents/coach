@@ -168,6 +168,21 @@ var _ = Describe("the self-review hook does not pass silently when no changed Ty
 					})
 				})
 
+				// Pins: these hold at origin/main as well; each guards the choice that a report missing a field the
+				// check reads keeps today's silent pass, in both the jq and the text-matching path.
+				DescribeTable("keeps today's silent pass when the report lacks a field the check reads",
+					func(report string) {
+						run := runSelfReview(scriptPath(), report, 0, withJQ)
+
+						Expect(run.exitCode).To(Equal(0), "stderr: %s", run.stderr)
+						Expect(run.stderr).To(BeEmpty())
+					},
+					Entry("no summary", `{"scope":{"policy":null,"worktree":{"modified":1}},"coverage":{"excluded":[{"language":"typescript"}]},"signals":[]}`),
+					Entry("no worktree", `{"scope":{"policy":null},"summary":{"files_analyzed":0},"coverage":{"excluded":[{"language":"typescript"}]},"signals":[]}`),
+					Entry("a worktree that is not an object", `{"scope":{"policy":null,"worktree":"modified"},"summary":{"files_analyzed":0},"coverage":{"excluded":[{"language":"typescript"}]},"signals":[]}`),
+					Entry("no coverage", `{"scope":{"policy":null,"worktree":{"modified":1}},"summary":{"files_analyzed":0},"signals":[]}`),
+				)
+
 				When("the review itself did not complete", func() {
 					It("names that problem, not the unanalyzed TypeScript, so one reason is reported", func() {
 						run := runSelfReview(scriptPath(), hookReport{modified: 1, excluded: typeScriptTestOnly}.json(), 3, withJQ)
