@@ -797,6 +797,16 @@ A scan that read a project policy reports which language the project analysis ra
 - A `--project-language` that differs from the policy's `language` adds a `project_language_overrides_policy` diagnostic. Its `path` is the policy, and its message names the language used and the language the policy names. A flag that agrees with the policy, or a policy that names no language, adds none.
 - With a TypeScript analysis, `project_provenance.language` is the same language. A Go analysis has no `project_provenance`, so `scope.project_language` is the field that covers both.
 
+### Project coverage on the first screen
+
+A scan that ran a project analysis states, directly under the summary lines and before the first finding, whether that analysis completed, however many findings `--top` or `--min-severity` leave:
+
+- `project coverage: complete` when it did.
+- `project coverage: INCOMPLETE; the project results below may be partial` when it did not, on the head side or, in a diff, on the base side alone. Under it, `not evaluated:` names the project rules (`architecture.layer_bypass`, `architecture.layer_violation`) that the failed phase feeds: a call-graph or layer-bypass failure leaves only `architecture.layer_bypass` unevaluated, any other cause (the roots, the files, the backend) both. Each `cause:` line gives a diagnostic's code and message, which names the remedy where there is one (a missing `go` says to install Go or put it on `PATH`). The first three are printed, with a count of the rest; the `Project coverage:` section further down lists them all. A base-side-only failure names the lifecycle diagnostic.
+- Nothing, when no project policy was read.
+
+The line never changes the exit status: `3` under `--fail-on-incomplete-coverage` is unchanged. In JSON the same facts are `project_coverage.complete` and `project_coverage.diagnostics`.
+
 ### Unread parts of the working tree
 
 Git can leave part of the working tree out of what a scan reads. `--worktree` reports each cause as a `worktree_scan_incomplete` diagnostic. The entry has an empty `path`, because a path would count as an unanalyzed file. A cause is one reason at one root directory, so a reason that affects several directories gets an entry per directory. Each entry carries:
@@ -907,7 +917,7 @@ When `signals_withheld` is present, `active_signals == len(signals) +
 below_min_severity + beyond_top`, reading an absent key as `0`. In a
 `schema_version: "2"` report, `project_changes[]` is shortened to the changes
 whose mirrored signal survived, so `len(project_changes)` can also be below
-`project_summary.active_changes`, which keeps the full count. Each project
+`project_summary.active_changes`, which keeps the full count. `project_summary.unknown_changes` counts the changes whose lifecycle is `unknown` (coverage was incomplete), so a report whose findings are all `unknown` no longer shows `active_changes` with every other counter at 0; the text line is `Project summary: active=N, introduced=N, existing=N, resolved=N, baseline=N, unknown=N`. Each project
 change is also a signal, so the withheld ones are already counted in
 `below_min_severity` and `beyond_top`. See
 [Narrowing the rendered report](#narrowing-the-rendered-report).
