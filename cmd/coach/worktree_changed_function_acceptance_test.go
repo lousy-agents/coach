@@ -17,8 +17,11 @@ import (
 // the other. The density rules report a file once, so their rows can say only that the file changed.
 const (
 	adjacentMutators = "package model\n\ntype T struct{ F, G int }\n\nfunc SetA(x *T) {\n\tx.F = 1\n}\n\nfunc SetB(x *T) {\n\tx.G = 1\n}\n"
-	mutatorsHelper   = "\nfunc Helper() int {\n\treturn 1\n}\n"
-	mutatorPath      = "pkg/model/m.go"
+	// consecutiveMutators puts the two writes on consecutive lines, so a changed range that is one line too long at
+	// either end reaches the other function's write.
+	consecutiveMutators = "package model\n\ntype T struct{ F, G int }\n\nfunc SetA(x *T) { x.F = 1 }\nfunc SetB(x *T) { x.G = 1 }\n"
+	mutatorsHelper      = "\nfunc Helper() int {\n\treturn 1\n}\n"
+	mutatorPath         = "pkg/model/m.go"
 )
 
 func withSetAEdited(source string) string { return strings.Replace(source, "x.F = 1", "x.F = 22", 1) }
@@ -124,6 +127,21 @@ var _ = Describe("coach codesignal --worktree marks the function that was edited
 			Expect(mutationByFunction(report, mutatorPath, changedFlag)).To(Equal(map[string]bool{"SetA:x": true, "SetB:x": false}))
 		})
 	})
+
+	DescribeTable("when the two functions are one-line functions on consecutive lines",
+		func(oldWrite, newWrite string, want map[string]bool) {
+			repo := newTempGitRepo()
+			commitFile(repo, "go.mod", goModuleFile)
+			base := commitFile(repo, mutatorPath, consecutiveMutators)
+			overwriteOnDisk(repo, mutatorPath, strings.Replace(consecutiveMutators, oldWrite, newWrite, 1))
+
+			report := scanDiff(repo, base, "--worktree")
+
+			Expect(mutationByFunction(report, mutatorPath, changedFlag)).To(Equal(want))
+		},
+		Entry("an edit on the first function's line marks it, and not the line below", "x.F = 1", "x.F = 22", map[string]bool{"SetA:x": true, "SetB:x": false}),
+		Entry("an edit on the second function's line marks it, and not the line above", "x.G = 1", "x.G = 22", map[string]bool{"SetA:x": false, "SetB:x": true}),
+	)
 
 	Describe("when the working tree adds a function after the committed range", func() {
 		It("marks the added function, and not the committed one", func() {
