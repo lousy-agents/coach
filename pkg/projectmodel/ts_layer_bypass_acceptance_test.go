@@ -111,14 +111,16 @@ var _ = Describe("BuildTypeScriptLayerBypass", func() {
 	})
 
 	When("the required layer's prefixes match no node anywhere in the snapshot", func() {
-		It("produces zero witnesses and records an ambiguous-layer diagnostic, even though a structural path exists", func() {
+		It("produces zero witnesses and records the unmatched-layer diagnostic alone, even though a structural path exists", func() {
 			result, err := projectmodel.BuildTypeScriptLayerBypass(context.Background(), tsSidecarSnapshot(), testMeta(), sidecarOptsWithMode("layer_bypass_direct"), projectmodel.BypassLayer{Name: "service", Prefixes: []string{"nonexistent_service_dir"}})
 			Expect(err).NotTo(HaveOccurred())
 
 			Expect(result.Witnesses).To(BeEmpty(), "an unmatched/malformed required layer must suppress every witness, got %+v", result.Witnesses)
-			Expect(hasLayerBypassDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagLayerBypassAmbiguousLayer)).To(BeTrue(),
-				"expected a project_layer_bypass_ambiguous_layer diagnostic, got %+v", result.Coverage.Diagnostics)
-			Expect(result.Coverage.Complete).To(BeFalse(), "an ambiguous required layer must not report a complete search")
+			Expect(hasLayerBypassDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagLayerBypassRequiredLayerUnmatched)).To(BeTrue(),
+				"expected a project_layer_bypass_required_layer_unmatched diagnostic, got %+v", result.Coverage.Diagnostics)
+			Expect(hasLayerBypassDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagLayerBypassAmbiguousLayer)).To(BeFalse(),
+				"a layer that matches nothing is not also ambiguous, got %+v", result.Coverage.Diagnostics)
+			Expect(result.Coverage.Complete).To(BeFalse(), "an unmatched required layer must not report a complete search")
 			Expect(hasLayerBypassDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagLayerBypassBudgetExceeded)).To(BeFalse(),
 				"ambiguity alone must not also report a budget overrun; no budget was hit, got %+v", result.Coverage.Diagnostics)
 			Expect(result.Coverage.Counts["source_sink_pairs_evaluated"]).To(Equal(0),
@@ -132,7 +134,8 @@ var _ = Describe("BuildTypeScriptLayerBypass", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			Expect(result.Witnesses).To(BeEmpty())
-			Expect(hasLayerBypassDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagLayerBypassAmbiguousLayer)).To(BeTrue())
+			Expect(hasLayerBypassDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagLayerBypassRequiredLayerUnmatched)).To(BeTrue(), "got %+v", result.Coverage.Diagnostics)
+			Expect(hasLayerBypassDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagLayerBypassAmbiguousLayer)).To(BeFalse(), "got %+v", result.Coverage.Diagnostics)
 			Expect(result.Coverage.Complete).To(BeFalse())
 		})
 	})
@@ -247,14 +250,15 @@ var _ = Describe("BuildTypeScriptLayerBypass with a required layer named by file
 	})
 
 	When("a prefix merely shares a stem with a file name", func() {
-		It("still treats the required layer as ambiguous, because a prefix names a whole path component", func() {
+		It("still treats the required layer as unmatched, because a prefix names a whole path component", func() {
 			layer := projectmodel.BypassLayer{Name: "service", Prefixes: []string{"service/inv"}}
 
 			result, err := projectmodel.BuildTypeScriptLayerBypass(context.Background(), tsLayerBypassSnapshot(), testMeta(), sidecarOptsWithMode("layer_bypass_direct"), layer)
 			Expect(err).NotTo(HaveOccurred())
 
 			Expect(result.Witnesses).To(BeEmpty())
-			Expect(hasLayerBypassDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagLayerBypassAmbiguousLayer)).To(BeTrue(), "got %+v", result.Coverage.Diagnostics)
+			Expect(hasLayerBypassDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagLayerBypassRequiredLayerUnmatched)).To(BeTrue(), "got %+v", result.Coverage.Diagnostics)
+			Expect(hasLayerBypassDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagLayerBypassAmbiguousLayer)).To(BeFalse(), "got %+v", result.Coverage.Diagnostics)
 			Expect(result.Coverage.Complete).To(BeFalse())
 		})
 	})
