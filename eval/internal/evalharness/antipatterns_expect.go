@@ -139,17 +139,3 @@ func writtenExpectations(content []byte) map[string]bool {
 
 // isFire is a fixture with one variant, fire/, in place of the bad and good pair.
 func (a antipattern) isFire() bool { return a.written["fire"] }
-
-func (a antipattern) variantProblem() error {
-	switch {
-	case a.isFire() && (a.written["bad"] || a.written["good"]):
-		return fmt.Errorf("expect.json has a fire variant beside a bad or a good one; a fixture is fire or bad and good")
-	case a.isFire() && a.Status != statusCovered:
-		return fmt.Errorf("a fire fixture must be covered: a finding it cannot expect is a known miss, which has a bad variant that is silent")
-	case a.isFire() && len(a.Expect.Fire) == 0:
-		return fmt.Errorf("a fire fixture must expect at least one finding on its fire variant")
-	case !a.isFire() && a.Status == statusCovered && len(a.Expect.Bad) == 0:
-		return fmt.Errorf("a covered fixture must expect at least one finding on its bad variant")
-	}
-	return nil
-}
