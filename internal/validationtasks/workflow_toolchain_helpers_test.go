@@ -29,9 +29,11 @@ type parsedWorkflowJob struct {
 }
 
 type parsedWorkflowStep struct {
-	Uses string         `yaml:"uses"`
-	Run  string         `yaml:"run"`
-	With map[string]any `yaml:"with"`
+	Uses            string         `yaml:"uses"`
+	Run             string         `yaml:"run"`
+	If              string         `yaml:"if"`
+	ContinueOnError any            `yaml:"continue-on-error"`
+	With            map[string]any `yaml:"with"`
 }
 
 type workflowDocument struct {
