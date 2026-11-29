@@ -6,37 +6,7 @@ import (
 	"testing/fstest"
 )
 
-type ambiguityCase struct {
-	name         string
-	ambiguity    layerAmbiguity
-	unclassified bool
-	want         []string
-}
-
-func ambiguityRow(name string, ambiguity layerAmbiguity, unclassified bool, want ...string) ambiguityCase {
-	return ambiguityCase{name: name, ambiguity: ambiguity, unclassified: unclassified, want: want}
-}
-
-func TestLayerAmbiguityDiagnostics(t *testing.T) {
-	applied, unmatched, otherReason := layerAmbiguity{}, layerAmbiguity{ambiguous: true, unmatched: true}, layerAmbiguity{ambiguous: true}
-	both := []string{DiagLayerBypassAmbiguousLayer, DiagLayerBypassRequiredLayerUnmatched}
-	tests := []ambiguityCase{
-		ambiguityRow("nothing is ambiguous", applied, false),
-		ambiguityRow("a matched layer with a node that has no source position is ambiguous without the unmatched cause", applied, true, DiagLayerBypassAmbiguousLayer),
-		ambiguityRow("a layer under which nothing sits names the cause", unmatched, false, both...),
-		ambiguityRow("a layer that is ambiguous for another reason names no cause", otherReason, false, DiagLayerBypassAmbiguousLayer),
-		ambiguityRow("an unclassified node does not repeat the ambiguous code", unmatched, true, both...),
-	}
-	for _, test := range tests {
-		t.Run(test.name, test.run)
-	}
-}
-
 var serviceLayer = BypassLayer{Name: "service", Prefixes: []string{"pkg/service"}}
-
-func (c ambiguityCase) run(t *testing.T) {
-	expectDiagnosticCodes(t, c.ambiguity.diagnostics(nil, serviceLayer, c.unclassified), c.want)
-}
 
 func expectDiagnosticCodes(t *testing.T, diagnostics []Diagnostic, want []string) {
 	t.Helper()

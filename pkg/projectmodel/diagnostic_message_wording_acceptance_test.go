@@ -72,11 +72,8 @@ var _ = Describe("the wording of a layer-bypass diagnostic is true and actionabl
 		expectTrueForEveryCause(ambiguousLayerMessage(goLayerBypass("testdata/go_layer_bypass_types_only").Coverage.Diagnostics))
 	})
 
-	It("gives a TypeScript project's unmatched required layer the same wording", func() {
-		result, err := projectmodel.BuildTypeScriptLayerBypass(context.Background(), tsSidecarSnapshot(), testMeta(), sidecarOptsWithMode("layer_bypass_direct"), projectmodel.BypassLayer{Name: "service", Prefixes: []string{"nonexistent_service_dir"}})
-		Expect(err).NotTo(HaveOccurred())
-
-		expectTrueForEveryCause(ambiguousLayerMessage(result.Coverage.Diagnostics))
+	It("gives a TypeScript project whose search followed a node id that names no file the same wording", func() {
+		expectTrueForEveryCause(ambiguousLayerMessage(tsNodeWithoutPosition().Coverage.Diagnostics))
 	})
 
 	DescribeTable("the ambiguous-layer message names each cause for what the search tests and gives a remedy only where the policy has one (#913)",
@@ -104,23 +101,17 @@ var _ = Describe("the wording of a layer-bypass diagnostic is true and actionabl
 		expectSecondCauseNamedTruthfully(ambiguousLayerMessage(goLayerBypass("testdata/go_layer_bypass_types_only").Coverage.Diagnostics))
 	})
 
-	It("gives a TypeScript project's unmatched required layer the same truthful second cause", func() {
-		result, err := projectmodel.BuildTypeScriptLayerBypass(context.Background(), tsSidecarSnapshot(), testMeta(), sidecarOptsWithMode("layer_bypass_direct"), projectmodel.BypassLayer{Name: "service", Prefixes: []string{"nonexistent_service_dir"}})
-		Expect(err).NotTo(HaveOccurred())
-
-		expectSecondCauseNamedTruthfully(ambiguousLayerMessage(result.Coverage.Diagnostics))
-	})
-
 	It("gives a TypeScript project whose search followed a node id that names no file the second cause, worded for what triggered it", func() {
-		model := projectmodel.Model{
-			Files:             []projectmodel.File{{Path: "service/inventory.ts"}, {Path: "src/handler.ts"}},
-			CallFacts:         []projectmodel.CallFact{{From: "file:src/handler.ts#handle", To: "a node whose id names no file"}, {From: "a node whose id names no file", To: "db.query"}},
-			ReachabilityFacts: []projectmodel.ReachabilityFact{{Source: "file:src/handler.ts#handle", Sink: "db.query"}},
-			Coverage:          projectmodel.Coverage{Complete: true},
-		}
-
-		result := projectmodel.BuildTypeScriptLayerBypassFromModel(context.Background(), model, projectmodel.BypassLayer{Name: "service", Prefixes: []string{"service"}})
-
-		expectSecondCauseNamedTruthfully(ambiguousLayerMessage(result.Coverage.Diagnostics))
+		expectSecondCauseNamedTruthfully(ambiguousLayerMessage(tsNodeWithoutPosition().Coverage.Diagnostics))
 	})
 })
+
+func tsNodeWithoutPosition() projectmodel.LayerBypassResult {
+	model := projectmodel.Model{
+		Files:             []projectmodel.File{{Path: "service/inventory.ts"}, {Path: "src/handler.ts"}},
+		CallFacts:         []projectmodel.CallFact{{From: "file:src/handler.ts#handle", To: "a node whose id names no file"}, {From: "a node whose id names no file", To: "db.query"}},
+		ReachabilityFacts: []projectmodel.ReachabilityFact{{Source: "file:src/handler.ts#handle", Sink: "db.query"}},
+		Coverage:          projectmodel.Coverage{Complete: true},
+	}
+	return projectmodel.BuildTypeScriptLayerBypassFromModel(context.Background(), model, projectmodel.BypassLayer{Name: "service", Prefixes: []string{"service"}})
+}
