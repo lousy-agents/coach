@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/lousy-agents/coach/pkg/codesignal"
+	"github.com/lousy-agents/coach/pkg/domain"
 	"github.com/lousy-agents/coach/pkg/projectmodel"
 )
 
@@ -45,7 +46,37 @@ func renderProjectCoverageSection(b *strings.Builder, coverage *projectmodel.Cov
 	fmt.Fprintf(b, "\nProject coverage: phase=%s, complete=%t\n", coverage.Phase, coverage.Complete)
 	writeSortedIntMap(b, "count", coverage.Counts)
 	writeSortedIntMap(b, "budget", coverage.Budgets)
-	for _, diagnostic := range coverage.Diagnostics {
-		fmt.Fprintf(b, "  project diagnostic: %s: %s\n", diagnostic.Code, diagnostic.Message)
+	for _, group := range groupProjectDiagnostics(coverage.Diagnostics) {
+		fmt.Fprintf(b, "  project diagnostic: %s: %s%s\n", group.code, group.message, occurrenceSuffix(group.count))
 	}
+}
+
+type projectDiagnosticGroup struct {
+	code, message string
+	count         int
+}
+
+// groupProjectDiagnostics keys on code and message together so two different
+// messages under one code both stay visible; only identical entries merge.
+func groupProjectDiagnostics(diagnostics []domain.Diagnostic) []projectDiagnosticGroup {
+	type key struct{ code, message string }
+	indexByKey := make(map[key]int, len(diagnostics))
+	var groups []projectDiagnosticGroup
+	for _, diagnostic := range diagnostics {
+		k := key{diagnostic.Code, diagnostic.Message}
+		if i, seen := indexByKey[k]; seen {
+			groups[i].count++
+			continue
+		}
+		indexByKey[k] = len(groups)
+		groups = append(groups, projectDiagnosticGroup{code: diagnostic.Code, message: diagnostic.Message, count: 1})
+	}
+	return groups
+}
+
+func occurrenceSuffix(count int) string {
+	if count == 1 {
+		return ""
+	}
+	return fmt.Sprintf(" (%d occurrences)", count)
 }

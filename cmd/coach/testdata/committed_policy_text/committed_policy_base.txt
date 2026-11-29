@@ -1,4 +1,4 @@
-scope: production, filtered: 0, files analyzed: 1, active signals: 0, diagnostics: 2
+scope: production, filtered: 0, files analyzed: 1, active signals: 0, diagnostics: 2, project diagnostics: 1
 policy: .lousy-agents/coach.json (pcfg_24ee6328b822), same as HEAD.
 No active CodeSignal findings, but the analysis is incomplete: project analysis did not complete.
 Project summary: active=0, introduced=0, existing=0, resolved=0, baseline=0
