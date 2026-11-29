@@ -55,22 +55,22 @@ func noConfigCases() map[string]noConfigCase {
 		"a tsconfig above the root": {
 			files: fstest.MapFS{"tsconfig.json": {Data: []byte("{}")}},
 			roots: []string{"src"},
-			want:  "no tsconfig.json was discovered under the policy's roots (src), but a tsconfig.json exists outside them (tsconfig.json): add its directory to the roots, or put a tsconfig.json under a root",
+			want:  "no tsconfig.json was discovered under the policy's roots (src), but a tsconfig.json exists outside them (tsconfig.json): add its directory (\".\") to the roots, or put a tsconfig.json under a root",
 		},
 		"the nearest and the farthest above a nested root": {
 			files: fstest.MapFS{"tsconfig.json": {Data: []byte("{}")}, "a/tsconfig.json": {Data: []byte("{}")}},
 			roots: []string{"a/b/c"},
-			want:  "no tsconfig.json was discovered under the policy's roots (a/b/c), but tsconfig.json files exist outside them (a/tsconfig.json, tsconfig.json): add their directories to the roots, or put a tsconfig.json under a root",
+			want:  "no tsconfig.json was discovered under the policy's roots (a/b/c), but tsconfig.json files exist outside them (a/tsconfig.json, tsconfig.json): add their directories (\"a\", \".\") to the roots, or put a tsconfig.json under a root",
 		},
 		"two roots sharing one tsconfig above them name it once": {
 			files: fstest.MapFS{"tsconfig.json": {Data: []byte("{}")}},
 			roots: []string{"b", "a"},
-			want:  "no tsconfig.json was discovered under the policy's roots (a, b), but a tsconfig.json exists outside them (tsconfig.json): add its directory to the roots, or put a tsconfig.json under a root",
+			want:  "no tsconfig.json was discovered under the policy's roots (a, b), but a tsconfig.json exists outside them (tsconfig.json): add its directory (\".\") to the roots, or put a tsconfig.json under a root",
 		},
 		"tsconfig files above separate roots are named once each, in path order": {
 			files: fstest.MapFS{"tsconfig.json": {Data: []byte("{}")}, "a/tsconfig.json": {Data: []byte("{}")}, "z/tsconfig.json": {Data: []byte("{}")}},
 			roots: []string{"z/q", "a/q"},
-			want:  "no tsconfig.json was discovered under the policy's roots (a/q, z/q), but tsconfig.json files exist outside them (a/tsconfig.json, tsconfig.json, z/tsconfig.json): add their directories to the roots, or put a tsconfig.json under a root",
+			want:  "no tsconfig.json was discovered under the policy's roots (a/q, z/q), but tsconfig.json files exist outside them (a/tsconfig.json, tsconfig.json, z/tsconfig.json): add their directories (\"a\", \".\", \"z\") to the roots, or put a tsconfig.json under a root",
 		},
 		"a directory named tsconfig.json is not a tsconfig": {
 			files: fstest.MapFS{"tsconfig.json/inner.json": {Data: []byte("{}")}},
@@ -80,7 +80,22 @@ func noConfigCases() map[string]noConfigCase {
 		"a tsconfig beside the root, not above it": {
 			files: fstest.MapFS{"lib/tsconfig.json": {Data: []byte("{}")}},
 			roots: []string{"src"},
+			want:  "no tsconfig.json was discovered under the policy's roots (src), but a tsconfig.json exists outside them (lib/tsconfig.json): add its directory (\"lib\") to the roots, or put a tsconfig.json under a root",
+		},
+		"a tsconfig in a directory whose name starts like the root's is outside it": {
+			files: fstest.MapFS{"src2/tsconfig.json": {Data: []byte("{}")}},
+			roots: []string{"src"},
+			want:  "no tsconfig.json was discovered under the policy's roots (src), but a tsconfig.json exists outside them (src2/tsconfig.json): add its directory (\"src2\") to the roots, or put a tsconfig.json under a root",
+		},
+		"a tsconfig under node_modules or .git is not the repository's": {
+			files: fstest.MapFS{"node_modules/pkg/tsconfig.json": {Data: []byte("{}")}, ".git/x/tsconfig.json": {Data: []byte("{}")}},
+			roots: []string{"src"},
 			want:  noConfigDenial,
+		},
+		"seven tsconfig files outside the roots are named five and counted": {
+			files: sevenTSConfigs(),
+			roots: []string{"src"},
+			want:  "no tsconfig.json was discovered under the policy's roots (src), but tsconfig.json files exist outside them (d1/tsconfig.json, d2/tsconfig.json, d3/tsconfig.json, d4/tsconfig.json, d5/tsconfig.json and 2 more): add their directories (\"d1\", \"d2\", \"d3\", \"d4\", \"d5\" and 2 more) to the roots, or put a tsconfig.json under a root",
 		},
 		"a tsconfig below the root is the sidecar's to find": {
 			files: fstest.MapFS{"src/tsconfig.json": {Data: []byte("{}")}},
@@ -98,6 +113,14 @@ func noConfigCases() map[string]noConfigCase {
 			want:  noConfigDenial,
 		},
 	}
+}
+
+func sevenTSConfigs() fstest.MapFS {
+	files := fstest.MapFS{}
+	for _, dir := range []string{"d1", "d2", "d3", "d4", "d5", "d6", "d7"} {
+		files[dir+"/tsconfig.json"] = &fstest.MapFile{Data: []byte("{}")}
+	}
+	return files
 }
 
 func messagesByCode(diagnostics []Diagnostic) map[string]string {

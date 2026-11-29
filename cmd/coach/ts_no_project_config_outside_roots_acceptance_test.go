@@ -56,7 +56,7 @@ var _ = Describe("A TypeScript scan whose policy roots hold no tsconfig.json say
 			Expect(found).To(BeTrue(), "diagnostics: %+v", report.ProjectCoverage.Diagnostics)
 			Expect(diagnostic.Message).To(ContainSubstring("under the policy's roots (src)"))
 			Expect(diagnostic.Message).To(ContainSubstring("exists outside them (tsconfig.json)"))
-			Expect(diagnostic.Message).To(ContainSubstring("add its directory to the roots"))
+			Expect(diagnostic.Message).To(ContainSubstring(`add its directory (".") to the roots`))
 			Expect(diagnostic.Message).To(ContainSubstring("put a tsconfig.json under a root"))
 			Expect(diagnostic.Message).NotTo(ContainSubstring(issue1019Denial))
 		})
@@ -138,7 +138,26 @@ var _ = Describe("A TypeScript scan whose policy roots hold no tsconfig.json say
 			Expect(found).To(BeTrue())
 			Expect(diagnostic.Message).To(ContainSubstring("under the policy's roots (packages/a)"))
 			Expect(diagnostic.Message).To(ContainSubstring("exist outside them (packages/tsconfig.json, tsconfig.json)"))
-			Expect(diagnostic.Message).To(ContainSubstring("add their directories to the roots"))
+			Expect(diagnostic.Message).To(ContainSubstring(`add their directories ("packages", ".") to the roots`))
+		})
+	})
+
+	When("a tsconfig.json exists beside the root and not above it, which the roots [\"src\"] do not contain", func() {
+		It("names it and the directory to add, and does not say that no tsconfig exists", func() {
+			repo := tsRepoWithPolicy(issue1019Policy, map[string]string{
+				"lib/tsconfig.json": issue1019TSConfig,
+				"lib/l.ts":          issue1019Store,
+				"src/store/s.ts":    issue1019Store,
+			})
+
+			stdout, _, _ := scan(repo, "--format=json")
+
+			diagnostic, found := noProjectConfigDiagnostic(decodeCoachReport(stdout).ProjectCoverage)
+			Expect(found).To(BeTrue())
+			Expect(diagnostic.Message).To(ContainSubstring("under the policy's roots (src)"))
+			Expect(diagnostic.Message).To(ContainSubstring("exists outside them (lib/tsconfig.json)"))
+			Expect(diagnostic.Message).To(ContainSubstring(`add its directory ("lib") to the roots`))
+			Expect(diagnostic.Message).NotTo(ContainSubstring(issue1019Denial))
 		})
 	})
 })
