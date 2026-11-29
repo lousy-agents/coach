@@ -12,17 +12,20 @@ func TestALayerIsNamedWhateverWayTheRootIsSpelled(t *testing.T) {
 		{"scope root with a trailing slash", "src", "src/"},
 	}
 	for _, spelling := range spellings {
-		t.Run(spelling.name, func(t *testing.T) {
-			model := Model{Coverage: Coverage{Counts: map[string]int{"tsconfig_count": 1}}, RootScopes: []RootScope{
-				{Root: spelling.scopeRoot, UnlistedPaths: []string{"src/store/s.ts"}},
-			}}
-			policy := ProjectScopePolicy{Roots: []string{spelling.policyRoot}, Layers: []ProjectScopePolicyLayer{{Name: "store", Prefixes: []string{"src/store"}}}}
+		t.Run(spelling.name, func(t *testing.T) { assertStoreLayerNamed(t, spelling.policyRoot, spelling.scopeRoot) })
+	}
+}
 
-			diagnostics := LayerSourceGapDiagnostics(model, policy)
+func assertStoreLayerNamed(t *testing.T, policyRoot, scopeRoot string) {
+	t.Helper()
+	model := Model{Coverage: Coverage{Counts: map[string]int{"tsconfig_count": 1}}, RootScopes: []RootScope{
+		{Root: scopeRoot, UnlistedPaths: []string{"src/store/s.ts"}},
+	}}
+	policy := ProjectScopePolicy{Roots: []string{policyRoot}, Layers: []ProjectScopePolicyLayer{{Name: "store", Prefixes: []string{"src/store"}}}}
 
-			if _, ok := layerDiagnosticFor(diagnostics, "store"); !ok {
-				t.Errorf("diagnostics = %+v; want the store layer named, whatever way the root is spelled", diagnostics)
-			}
-		})
+	diagnostics := LayerSourceGapDiagnostics(model, policy)
+
+	if _, ok := layerDiagnosticFor(diagnostics, "store"); !ok {
+		t.Errorf("diagnostics = %+v; want the store layer named, whatever way the root is spelled", diagnostics)
 	}
 }
