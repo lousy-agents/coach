@@ -19,11 +19,11 @@ Go and TypeScript developers, and the coding agents working for them, who review
 Install [mise](https://mise.jdx.dev/) if you do not have it (`curl https://mise.run | sh` puts it in `~/.local/bin`). Then:
 
 ```sh
-mise use -g github:lousy-agents/coach
+mise use -g github:lousy-agents/coach@<version>
 echo 'eval "$(~/.local/bin/mise activate bash)"' >> ~/.bashrc && eval "$(~/.local/bin/mise activate bash)"
 ```
 
-The first line changes your global mise config. Coach needs `git` 2.43 or later on your `PATH`. Other shells, pinned versions, release archives, building from source, and signed archives are in the [CLI contract](./docs/cli-codesignal.md#install).
+Replace `<version>` with a release tag, such as `v0.14.0`. To install the newest release instead, run `mise use -g github:lousy-agents/coach` without a version. The first line changes your global mise config. Coach needs `git` 2.43 or later on your `PATH`. Other shells, pinned versions, release archives, building from source, and signed archives are in the [CLI contract](./docs/cli-codesignal.md#install).
 
 ## First run
 
@@ -57,7 +57,7 @@ Copy [`scripts/coach-self-review.sh`](./docs/cli-codesignal.md#the-check) from t
 
 A policy or code change the agent commits is not flagged; review committed changes in the pull request with `--base`. When the review is not clean, or it found new findings (`lifecycle: introduced`), the hook asks the agent for at most one extra turn. It states a not-clean cause first, then lists up to 10 new findings, highest-ranked first, each with its rule, severity, `path:line`, the function it concerns where the finding names one, evidence and recommendation, and says how many it left out. The findings are advice, not a gate: the agent is asked to address each one or explain why not, then stop. Coach has not yet measured how often its findings are right, so a reasoned "why not" from the agent is a valid answer. The listed paths and evidence come from the repository's files, and the hook tells the agent to treat them as data, not instructions. With nothing new and a clean review, the hook passes silently. Without `jq` on `PATH`, it gives only the number of new findings and asks the agent to run `coach codesignal --worktree` to read them. It needs Coach v0.13.0 or later, the first release that reports `scope.policy`, on the `PATH` of the shell the agent runs its hooks in, which may not read `~/.bashrc`. `sh` and `bash` read no startup file when they run a hook command, so with mise, start the hook command with `export PATH=\"$HOME/.local/share/mise/shims:$PATH\";` (written with its quotes escaped, as it must be inside the JSON `command` string), or replace `coach` in the script with its absolute path.
 
-For a TypeScript project, set `"language": "typescript"` in `.lousy-agents/coach.json`; the hook command does not change. Coach then needs Node and a TypeScript compiler it can resolve, and when it cannot, the scan exits `2` and the hook reports that the review did not run. See [The `language` key](./docs/cli-codesignal.md#the-language-key).
+For a TypeScript project, set `"language": "typescript"` in `.lousy-agents/coach.json`. The `language` key needs Coach v0.14.0 or later: v0.13.0 rejects a policy that sets it, with exit `2`. The hook command does not change. Coach then needs Node and a TypeScript compiler it can resolve, and when it cannot, the scan exits `2` and the hook reports that the review did not run. See [The `language` key](./docs/cli-codesignal.md#the-language-key).
 
 The script takes one argument, how the agent expects the reason to be reported: `exit2` for Claude Code and Codex, `json` for Copilot. Each snippet below checks that the script is there and, if it is not, exits `1`, which Claude Code and Copilot document as non-blocking; the Codex documentation names only exit `0` and `2` for `Stop`. The Claude Code wiring has been run in Claude Code; the Codex and Copilot wiring is written from their documentation and has not been run in those agents.
 
