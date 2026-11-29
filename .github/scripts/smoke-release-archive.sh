@@ -35,13 +35,14 @@ binary="$work/coach"
 [ -f "$binary" ] || fail "$archive holds no coach binary at its root"
 
 status=0
-version="$("$binary" --version 2>"$work/version.err")" || status=$?
-[ "$status" -eq 0 ] || fail "'coach --version' exited $status: $version $(cat "$work/version.err")"
-[ -n "$version" ] || fail "'coach --version' printed nothing on standard output"
-case "$version" in
-*'
-'*) fail "'coach --version' printed more than one line on standard output" ;;
-esac
+"$binary" --version >"$work/version.out" 2>"$work/version.err" || status=$?
+[ "$status" -eq 0 ] || fail "'coach --version' exited $status: $(cat "$work/version.out") $(cat "$work/version.err")"
+[ -s "$work/version.out" ] || fail "'coach --version' printed nothing on standard output"
+# The bytes, not a command substitution's result, which would strip trailing newlines: one newline-terminated line.
+version="$(head -n 1 "$work/version.out")"
+[ -n "$version" ] || fail "'coach --version' printed a blank first line on standard output"
+exact_bytes="$(printf '%s\n' "$version" | wc -c)"
+[ "$(wc -c <"$work/version.out")" -eq "$exact_bytes" ] || fail "'coach --version' did not print exactly one newline-terminated line on standard output"
 echo "smoke-release-archive: $name reports: $version"
 
 expected_tree="$(jq -r '.tree' "$smoke/expected.json")"
