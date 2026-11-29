@@ -117,6 +117,7 @@ var _ = Describe("Rule registry dispatch", func() {
 			signal := report.Signals[0]
 			Expect(signal.RuleID).To(Equal("structure.pointer_return_density"))
 			Expect(signal.Kind).To(Equal("pointer_return_density"))
+			Expect(signal.RuleVersion).To(Equal("2"))
 			Expect(signal.Category).To(Equal(codesignal.Category("structure")))
 			Expect(signal.Severity).To(Equal(codesignal.Severity("low")))
 			Expect(signal.Confidence).To(Equal(codesignal.Confidence("medium")))
