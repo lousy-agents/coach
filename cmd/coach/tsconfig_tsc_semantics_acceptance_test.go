@@ -106,6 +106,10 @@ var tscOracleRows = []tscOracleRow{
 	{name: "files src/a.ts, include src, exclude src", tsconfig: `{"files":["src/a.ts"],"include":["src"],"exclude":["src"]}`, want: []string{"src/a.ts"}},
 	{name: "files src/a.ts, include src, exclude src/a.ts (the rest of src stays selected)", tsconfig: `{"files":["src/a.ts"],"include":["src"],"exclude":["src/a.ts"]}`, want: []string{"src/a.ts", "src/b.ts", "src/sub/s.ts", "src/x.tsx"}},
 	{name: "files src/a.ts, include src, exclude **/*.ts (a glob exclude spares the files entry)", tsconfig: `{"files":["src/a.ts"],"include":["src"],"exclude":["**/*.ts"]}`, want: []string{"src/a.ts", "src/x.tsx"}},
+	{name: "files src/*.ts (a files entry is a literal path, never a glob)", tsconfig: `{"files":["src/*.ts"]}`, want: []string{}},
+	{name: "files src/?.ts, include lib (a ? in a files entry selects nothing)", tsconfig: `{"files":["src/?.ts"],"include":["lib"]}`, want: []string{"lib/l.ts"}},
+	{name: "files **/*.ts (a ** in a files entry selects nothing)", tsconfig: `{"files":["**/*.ts"]}`, want: []string{}},
+	{name: "files src/a.ts, src/*.ts, include lib (a glob entry beside a literal one)", tsconfig: `{"files":["src/a.ts","src/*.ts"],"include":["lib"]}`, want: []string{"lib/l.ts", "src/a.ts"}},
 }
 
 const (
