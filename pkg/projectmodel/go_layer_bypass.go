@@ -84,7 +84,7 @@ func BuildGoLayerBypass(ctx context.Context, snapshot fs.FS, opts LayerBypassOpt
 	// A layer with no node would remove nothing from adjacency, silently turning
 	// this into an ordinary reachability search that could misreport a genuinely
 	// compliant path as a bypass witness, so the search does not run then.
-	layerCause := goLayerCauseOf(snapshot, opts, requiredLayerNodes, loaded.hasFailedRoot())
+	layerCause := goLayerCauseOf(snapshot, opts, requiredLayerNodes, layerInputIncomplete(ctx, loaded, opts.RequiredLayer))
 
 	bypassAdjacency := adjacency
 	if layerCause == goLayerApplied {
