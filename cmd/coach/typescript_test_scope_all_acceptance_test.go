@@ -86,4 +86,56 @@ var _ = Describe("coach codesignal --scope all labels a TypeScript file that a t
 			Expect(report.Coverage.Excluded).To(Equal([]codesignal.CoverageGroup{{Reason: "test_only", Language: "typescript", Count: 1}}))
 		})
 	})
+
+	// #1003's own repositories, as the issue gives them: each production file and each test file holds one
+	// state.hidden_input_mutation.
+	Describe("#1003's own repositories", func() {
+		const issueTypeScript = "export function m(o: { a: number[] }) { o.a = []; }\n"
+
+		runAll := func(repo string) []byte {
+			GinkgoHelper()
+			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--scope", "all", "--format=json")
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+			return stdout
+		}
+
+		It("labels src/app.test.ts test_only and src/app.ts unknown, in the TypeScript repository with no tsconfig", func() {
+			repo := newTempGitRepo()
+			writeRepoFile(repo, "src/app.ts", issueTypeScript)
+			writeRepoFile(repo, "src/app.test.ts", issueTypeScript)
+			commitEverything(repo, "typescript")
+
+			stdout := runAll(repo)
+
+			Expect(sourceScopeForPath(stdout, "src/app.test.ts")).To(Equal("test_only"))
+			Expect(sourceScopeForPath(stdout, "src/app.ts")).To(Equal("unknown"))
+		})
+
+		It("labels the same files the same way with {\"include\":[\"src\"]} and a scripts/build.ts outside it", func() {
+			repo := newTempGitRepo()
+			writeRepoFile(repo, "tsconfig.json", `{"include":["src"]}`+"\n")
+			writeRepoFile(repo, "src/app.ts", issueTypeScript)
+			writeRepoFile(repo, "src/app.test.ts", issueTypeScript)
+			writeRepoFile(repo, "scripts/build.ts", issueTypeScript)
+			commitEverything(repo, "typescript with a tsconfig")
+
+			stdout := runAll(repo)
+
+			Expect(sourceScopeForPath(stdout, "src/app.test.ts")).To(Equal("test_only"))
+			Expect(sourceScopeForPath(stdout, "src/app.ts")).To(Equal("unknown"))
+			Expect(sourceScopeForPath(stdout, "scripts/build.ts")).To(Equal("unknown"))
+		})
+
+		It("keeps g_test.go test_only and g.go unknown in the Go repository, the label the TypeScript files now match", func() {
+			repo := newTempGitRepo()
+			writeRepoFile(repo, "g.go", "package g\n\ntype O struct{ A []int }\n\nfunc M(o *O) { o.A = nil }\n")
+			writeRepoFile(repo, "g_test.go", "package g\n\nfunc N(o *O) { o.A = nil }\n")
+			commitEverything(repo, "go")
+
+			stdout := runAll(repo)
+
+			Expect(sourceScopeForPath(stdout, "g_test.go")).To(Equal("test_only"))
+			Expect(sourceScopeForPath(stdout, "g.go")).To(Equal("unknown"))
+		})
+	})
 })
