@@ -46,6 +46,12 @@ type tsPatternRow struct {
 	selected []string
 }
 
+func sortedCopy(paths []string) []string {
+	copied := append([]string{}, paths...)
+	sort.Strings(copied)
+	return copied
+}
+
 func tsPatternNonTests() []string {
 	files := append(append([]string{}, tsPatternDecoys...), tsPatternProduction...)
 	sort.Strings(files)
@@ -129,9 +135,9 @@ var _ = Describe("coach codesignal: TypeScript test patterns decide test_only, w
 		tsPatternRows(),
 	)
 
-	// Pins: each holds on main as well and must keep holding.
+	// Pin: holds on main as well and must keep holding, except that test-pattern files read test_only under --scope all (#1003).
 	When("--scope all is given", func() {
-		It("analyzes every file, test patterns included, as unknown, and leaves nothing out", func() {
+		It("analyzes every file, test patterns included, labels the test files test_only and the others unknown, and leaves nothing out (#1003)", func() {
 			row := tsPatternRow{tsconfig: `{"include":["src"]}`}
 			repo := newTempGitRepo()
 			writeTSPatternTree(repo, row, tscOracleFindingSource)
@@ -144,7 +150,8 @@ var _ = Describe("coach codesignal: TypeScript test patterns decide test_only, w
 			everything := append(append([]string{}, tsPatternTestFiles...), tsPatternNonTests()...)
 			sort.Strings(everything)
 			Expect(analyzedPathsOf(report)).To(Equal(everything))
-			Expect(pathsWithScope(report, "unknown")).To(Equal(everything))
+			Expect(pathsWithScope(report, "test_only")).To(Equal(sortedCopy(tsPatternTestFiles)))
+			Expect(pathsWithScope(report, "unknown")).To(Equal(tsPatternNonTests()))
 			Expect(report.Coverage.Excluded).To(BeEmpty())
 		})
 	})

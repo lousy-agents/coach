@@ -21,7 +21,7 @@ func (c *tsFeatureCollector) checkMutatesInputAssignment(n engine.Node, source [
 	left := n.ChildByFieldName("left")
 	base := tsMutationBase(left)
 	if base != nil {
-		c.recordMutatesInput(base, left, source, scopes)
+		c.recordMutatesInput(base, left, left, source, scopes)
 		return
 	}
 	c.recordMutatesInputAssignmentTargets(left, source, scopes)
@@ -32,7 +32,7 @@ func (c *tsFeatureCollector) recordMutatesInputAssignmentTargets(n engine.Node, 
 		return
 	}
 	if base := tsMutationBase(n); base != nil {
-		c.recordMutatesInput(base, n, source, scopes)
+		c.recordMutatesInput(base, n, n, source, scopes)
 		return
 	}
 	switch n.Kind() {
@@ -58,7 +58,7 @@ func (c *tsFeatureCollector) checkMutatesInputUpdate(n engine.Node, source []byt
 	if base == nil {
 		return
 	}
-	c.recordMutatesInput(base, target, source, scopes)
+	c.recordMutatesInput(base, target, target, source, scopes)
 }
 
 // checkMutatesInputDelete emits a "mutates_input" Finding (Story 2) if n
@@ -75,9 +75,10 @@ func (c *tsFeatureCollector) checkMutatesInputDelete(n engine.Node, source []byt
 	if operator == nil || operator.Utf8Text(source) != "delete" {
 		return
 	}
-	base := tsMutationBase(n.ChildByFieldName("argument"))
+	deleted := n.ChildByFieldName("argument")
+	base := tsMutationBase(deleted)
 	if base == nil {
 		return
 	}
-	c.recordMutatesInput(base, n, source, scopes)
+	c.recordMutatesInput(base, n, deleted, source, scopes)
 }
