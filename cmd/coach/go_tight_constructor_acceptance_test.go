@@ -51,6 +51,34 @@ func NewStore() (*Store, error) {
 	return &Store{db: db}, nil
 }
 `
+	goNonTableCalls = `package store
+
+import (
+	"database/sql"
+	"net"
+	"net/http"
+	"os"
+)
+
+type A struct{ Pid int }
+type B struct{ Addr net.IP }
+type C struct{ Request *http.Request }
+type D struct{ Drivers []string }
+type E struct{ Home string }
+
+func NewA() *A { return &A{Pid: os.Getpid()} }
+
+func NewB() *B { return &B{Addr: net.ParseIP("10.0.0.1")} }
+
+func NewC() *C {
+	request, _ := http.NewRequest("GET", "/", nil)
+	return &C{Request: request}
+}
+
+func NewD() *D { return &D{Drivers: sql.Drivers()} }
+
+func NewE() *E { return &E{Home: os.Getenv("HOME")} }
+`
 	goTwoWorkingConstructors = `package store
 
 import "os"
@@ -149,6 +177,16 @@ var _ = Describe("coupling.tight_constructor_init reports a Go constructor that 
 			subjects = append(subjects, signal.Subject)
 		}
 		Expect(subjects).To(ConsistOf("NewA", "NewB"))
+	})
+
+	It("reports only the constructor that calls a function of the table, not one that calls another function of the same package", func() {
+		signals := baselineTightSignals("store.go", goNonTableCalls)
+
+		var subjects []string
+		for _, signal := range signals {
+			subjects = append(subjects, signal.Subject)
+		}
+		Expect(subjects).To(Equal([]string{"NewE"}), "os.Getpid, net.ParseIP, http.NewRequest and sql.Drivers are not in the table; os.Getenv is")
 	})
 
 	It("does not see I/O that a constructor reaches through a helper (a documented miss)", func() {

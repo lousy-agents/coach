@@ -48,6 +48,11 @@ func TestGoTightConstructors_ReportsOnlyAConstructorOfItsOwnTypeThatCallsTheTabl
 		{"no result", "package p\n\nimport \"os\"\n\nfunc NewT() { _ = os.Getenv(\"X\") }\n", nil},
 		{"the call is inside a function literal", "package p\n\nimport \"os\"\n\ntype T struct{ f func() string }\n\nfunc NewT() *T { return &T{f: func() string { return os.Getenv(\"X\") }} }\n", nil},
 		{"a function of the package that is not in the table", "package p\n\nimport \"os\"\n\ntype T struct{}\n\nfunc NewT() *T { _ = os.Exit; return &T{} }\n", nil},
+		{"os.Getpid, a call of the package that is not in the table", "package p\n\nimport \"os\"\n\ntype T struct{}\n\nfunc NewT() *T { _ = os.Getpid(); return &T{} }\n", nil},
+		{"net.ParseIP, a call of the package that is not in the table", "package p\n\nimport \"net\"\n\ntype T struct{}\n\nfunc NewT() *T { _ = net.ParseIP(\"1.2.3.4\"); return &T{} }\n", nil},
+		{"http.NewRequest, a call of the package that is not in the table", "package p\n\nimport \"net/http\"\n\ntype T struct{}\n\nfunc NewT() *T { _, _ = http.NewRequest(\"GET\", \"/\", nil); return &T{} }\n", nil},
+		{"sql.Drivers, a call of the package that is not in the table", "package p\n\nimport \"database/sql\"\n\ntype T struct{}\n\nfunc NewT() *T { _ = sql.Drivers(); return &T{} }\n", nil},
+		{"a call that is not in the table beside one that is", "package p\n\nimport \"os\"\n\ntype T struct{}\n\nfunc NewT() *T { _ = os.Getpid(); _ = os.Getenv(\"X\"); return &T{} }\n", []string{"NewT"}},
 		{"a table function of another package", "package p\n\nimport \"net/url\"\n\ntype T struct{}\n\nfunc NewT() *T { _, _ = url.Parse(\"x\"); return &T{} }\n", nil},
 		{"two constructors, one of them working", "package p\n\nimport \"os\"\n\ntype T struct{}\n\nfunc NewA() *T { return &T{} }\n\nfunc NewB() *T { _ = os.Getenv(\"X\"); return &T{} }\n", []string{"NewB"}},
 	}
