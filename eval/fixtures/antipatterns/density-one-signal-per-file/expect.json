@@ -10,25 +10,29 @@
         "rule_id": "structure.constructor_density",
         "path": "shapes/shapes.go",
         "subject": "",
-        "count": 1
+        "count": 1,
+        "basis": "#261"
       },
       {
         "rule_id": "structure.pointer_return_density",
         "path": "shapes/shapes.go",
         "subject": "",
-        "count": 1
+        "count": 1,
+        "basis": "#261"
       },
       {
         "rule_id": "structure.constructor_density",
         "path": "repro/ctors.go",
         "subject": "",
-        "count": 1
+        "count": 1,
+        "basis": "#261"
       },
       {
         "rule_id": "structure.pointer_return_density",
         "path": "repro/ctors.go",
         "subject": "",
-        "count": 1
+        "count": 1,
+        "basis": "#261"
       }
     ],
     "good": "none"

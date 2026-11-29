@@ -20,7 +20,7 @@ var _ = Describe("coach-eval antipatterns: the count of an expected finding", fu
 
 	// expectWith is a covered fixture that expects the signal, with the count written as the argument says ("" for none).
 	expectWith := func(count string) string {
-		entry := `{"rule_id":"state.hidden_input_mutation","path":"orders/reset.go","subject":"` + subject + `"` + count + `}`
+		entry := `{"rule_id":"state.hidden_input_mutation","path":"orders/reset.go","subject":"` + subject + `"` + count + `,"basis":"#981"}`
 		return `{"id":"reset","name":"Reset","source":"Meyer","seed":"none","status":"covered","expect":{"bad":[` + entry + `],"good":"none"}}`
 	}
 	signals := func(n int) []string {
@@ -73,7 +73,7 @@ var _ = Describe("coach-eval antipatterns: the count of an expected finding", fu
 	)
 
 	It("exits 2 when the count that cannot be met is on the good variant's list", func() {
-		goodWithCount := strings.Replace(expectWith(""), `"good":"none"`, `"good":[{"rule_id":"state.hidden_input_mutation","path":"orders/reset.go","subject":"Other:c","count":0}]`, 1)
+		goodWithCount := strings.Replace(expectWith(""), `"good":"none"`, `"good":[{"rule_id":"state.hidden_input_mutation","path":"orders/reset.go","subject":"Other:c","count":0,"basis":"#981"}]`, 1)
 
 		outcome := run(goodWithCount, 1)
 
