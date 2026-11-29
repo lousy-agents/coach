@@ -135,7 +135,7 @@ var _ = Describe("coach-eval antipatterns: the confidence and the advice of an e
 		BeforeEach(func() {
 			repository = GinkgoT().TempDir()
 			Expect(os.MkdirAll(filepath.Join(repository, "docs"), 0o755)).To(Succeed())
-			Expect(os.WriteFile(filepath.Join(repository, "docs", "rules.md"), []byte("# Rules\n\n## state.hidden_input_mutation\n\nText.\n\n## Repeated\n\n## Repeated\n\n## `Code` and more ##\n"), 0o644)).To(Succeed())
+			Expect(os.WriteFile(filepath.Join(repository, "docs", "rules.md"), []byte("# Rules\n\n## state.hidden_input_mutation\n\nText.\n\n## Repeated\n\n## Repeated\n\n## `Code` and more ##\n\n## Rule 2 notes\n"), 0o644)).To(Succeed())
 		})
 
 		runWith := func(basis string) generateOutcome {
@@ -151,6 +151,7 @@ var _ = Describe("coach-eval antipatterns: the confidence and the advice of an e
 			Entry("a heading of the file", "docs/rules.md#statehidden_input_mutation"),
 			Entry("the heading of a name that is used again, which GitHub numbers", "docs/rules.md#repeated-1"),
 			Entry("a heading with code and closing marks, as GitHub writes its anchor", "docs/rules.md#code-and-more"),
+			Entry("a heading with a digit in it", "docs/rules.md#rule-2-notes"),
 			Entry("an issue, which is not looked up", "#268"),
 		)
 

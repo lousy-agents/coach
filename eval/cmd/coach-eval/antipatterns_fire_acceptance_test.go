@@ -99,6 +99,19 @@ var _ = Describe("coach-eval antipatterns: a fixture with a fire variant and no 
 		Expect(outcome.stderr).To(ContainSubstring("basis"))
 	})
 
+	It("exits 1 and counts the fixture as failed when the fire variant's scan is incomplete and the fixture does not say it is", func() {
+		incomplete := strings.TrimSuffix(reported("low", "medium"), "}") + `,"diagnostics":[{"kind":"project_coverage_incomplete"}]}`
+		writeFire(expectFire(findings("low", "medium")), incomplete)
+		Expect(os.WriteFile(filepath.Join(fixtures, "collect", "fire", "exit_code"), []byte("3"), 0o644)).To(Succeed())
+
+		outcome := runAntipatterns(fixtures, cannedCoach())
+
+		Expect(outcome.exitCode).To(Equal(1), outcome.stderr)
+		Expect(outcome.stderr).To(ContainSubstring("collect fire"))
+		Expect(outcome.stderr).To(ContainSubstring("incomplete"))
+		Expect(outcome.stdout).To(ContainSubstring(`"fail": 1`))
+	})
+
 	DescribeTable("exits 2 and names the fixture when the expectation is not a fire fixture's",
 		func(expect, problem string) {
 			writeFire(expect, reported("low", "medium"))
