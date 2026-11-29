@@ -10,7 +10,8 @@
         "rule_id": "state.hidden_input_mutation",
         "path": "orders/reset.go",
         "subject": "Reset:c",
-        "count": 1
+        "count": 1,
+        "basis": "docs/cli-codesignal.md#statehidden_input_mutation"
       }
     ],
     "good": "none"

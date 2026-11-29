@@ -38,12 +38,12 @@ type antipatternTable struct {
 // Antipatterns scans the bad and the good variant of every fixture with coach and prints, as JSON, what was expected
 // against what coach reported. It exits 1 when a covered fixture fails, and 2 when its input is unusable.
 func Antipatterns(args []string, stdout, stderr io.Writer) int {
-	coach, root, err := antipatternSetup(args, stderr)
+	coach, root, repo, err := antipatternSetup(args, stderr)
 	if err != nil {
 		fmt.Fprintf(stderr, "coach-eval antipatterns: %v\n", err)
 		return AntipatternsUnused
 	}
-	fixtures, err := loadAntipatterns(root)
+	fixtures, err := loadAntipatterns(root, repo)
 	if err != nil {
 		fmt.Fprintf(stderr, "coach-eval antipatterns: %v\n", err)
 		return AntipatternsUnused

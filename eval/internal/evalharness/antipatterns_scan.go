@@ -11,7 +11,15 @@ import (
 const policyPath = ".lousy-agents/coach.json"
 
 // observedFinding is a signal Coach reported on a variant.
-type observedFinding = expectedFinding
+type observedFinding struct {
+	RuleID         string `json:"rule_id"`
+	Path           string `json:"path"`
+	Subject        string `json:"subject"`
+	Confidence     string `json:"confidence,omitempty"`
+	Recommendation string `json:"recommendation,omitempty"`
+}
+
+func (f observedFinding) key() findingKey { return findingKey{f.RuleID, f.Path, f.Subject} }
 
 // scanResult is what scanning one variant found, and the arguments that found it.
 type scanResult struct {

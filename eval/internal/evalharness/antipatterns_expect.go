@@ -6,7 +6,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
+
+	"github.com/lousy-agents/coach/eval/internal/evalmanifest"
 )
 
 const (
@@ -16,18 +17,37 @@ const (
 
 // expectedFinding is one signal a scan of a variant must report: its rule, the file it is in and its subject. Count,
 // when it is set, is the exact number of signals the scan reports for that rule, path and subject; without it the
-// finding is expected one or more times.
+// finding is expected one or more times. Confidence and Recommendation, when set, are what every such signal must
+// carry, and Basis is the published definition they come from. They are the fields of a fire row of the manifest
+// schema (design section 11), under the same names.
 type expectedFinding struct {
-	RuleID  string `json:"rule_id"`
-	Path    string `json:"path"`
-	Subject string `json:"subject"`
-	Count   *int   `json:"count,omitempty"`
+	RuleID         string                                `json:"rule_id"`
+	Path           string                                `json:"path"`
+	Subject        string                                `json:"subject"`
+	Count          *int                                  `json:"count,omitempty"`
+	Confidence     *string                               `json:"confidence,omitempty"`
+	Recommendation *evalmanifest.RecommendationAssertion `json:"recommendation,omitempty"`
+	Basis          string                                `json:"basis,omitempty"`
 }
 
 // findingKey is what identifies a finding apart from how many times it is reported.
 type findingKey struct{ RuleID, Path, Subject string }
 
 func (f expectedFinding) key() findingKey { return findingKey{f.RuleID, f.Path, f.Subject} }
+
+// UnmarshalJSON refuses a member the schema does not define: a misspelt confidence would otherwise be ignored, and the
+// finding would pass without being graded on it.
+func (f *expectedFinding) UnmarshalJSON(data []byte) error {
+	type plain expectedFinding
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	var decoded plain
+	if err := decoder.Decode(&decoded); err != nil {
+		return err
+	}
+	*f = expectedFinding(decoded)
+	return nil
+}
 
 // expectedFindings is a list of findings, or the string "none" for an empty one.
 type expectedFindings []expectedFinding
@@ -62,8 +82,9 @@ type antipattern struct {
 	dir string
 }
 
-// loadAntipattern reads and checks the expect.json of the fixture in dir.
-func loadAntipattern(dir string) (antipattern, error) {
+// loadAntipattern reads and checks the expect.json of the fixture in dir. Its basis pointers into docs/ are looked up in
+// the checkout at repo.
+func loadAntipattern(dir, repo string) (antipattern, error) {
 	name := filepath.Base(dir)
 	content, err := os.ReadFile(filepath.Join(dir, "expect.json"))
 	if err != nil {
@@ -84,10 +105,8 @@ func loadAntipattern(dir string) (antipattern, error) {
 	if fixture.Status == statusCovered && len(fixture.Expect.Bad) == 0 {
 		return antipattern{}, fmt.Errorf("fixture %s: a covered fixture must expect at least one finding on its bad variant", name)
 	}
-	for _, finding := range append(slices.Clone(fixture.Expect.Bad), fixture.Expect.Good...) {
-		if finding.Count != nil && *finding.Count < 1 {
-			return antipattern{}, fmt.Errorf("fixture %s: the count of %s at %s (%s) is %d; a count is at least 1, and a finding that must not appear is left out", name, finding.RuleID, finding.Path, finding.Subject, *finding.Count)
-		}
+	if problems := append(fixture.schemaProblems([]string{"go"}), fixture.basisProblems(repo)...); len(problems) > 0 {
+		return antipattern{}, fmt.Errorf("fixture %s: expect.json does not follow the manifest schema: %s", name, joinProblems(problems))
 	}
 	fixture.dir = dir
 	return fixture, nil
