@@ -1,0 +1,4 @@
+package store
+
+// Open returns its argument; it is named like database/sql's Open and does no I/O.
+func Open(name string) string { return name }

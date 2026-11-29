@@ -1,0 +1,12 @@
+package shapes
+
+import (
+	"net/http"
+	"os"
+)
+
+// NewClient returns a type of another package, not its own.
+func NewClient() *http.Client {
+	_ = os.Getenv("HTTP_PROXY")
+	return &http.Client{}
+}

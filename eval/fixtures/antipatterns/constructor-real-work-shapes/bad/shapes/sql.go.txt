@@ -1,0 +1,18 @@
+package shapes
+
+import (
+	"database/sql"
+	"os"
+)
+
+// Store keeps orders in a database.
+type Store struct{ db *sql.DB }
+
+// NewStore opens the database that the environment names.
+func NewStore() (*Store, error) {
+	db, err := sql.Open("postgres", os.Getenv("DATABASE_URL"))
+	if err != nil {
+		return nil, err
+	}
+	return &Store{db: db}, nil
+}

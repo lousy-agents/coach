@@ -1,0 +1,9 @@
+package shapes
+
+import "os"
+
+// LoadedConfig is read by a function that is not a constructor.
+type LoadedConfig struct{ Home string }
+
+// LoadConfig reads the environment, and is not named New.
+func LoadConfig() *LoadedConfig { return &LoadedConfig{Home: os.Getenv("HOME")} }

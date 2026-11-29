@@ -42,7 +42,7 @@ var _ = Describe("profile-derived anti-pattern fixtures (#872 Task 5)", func() {
 			}
 		})
 
-		It("takes each expectation from the template's declaration, and writes a pattern with no rule as not_covered (AC-4.3, AC-4.4)", func() {
+		It("takes each expectation from the template's declaration (AC-4.3, AC-4.4)", func() {
 			_, err := generate(everyShape(), out)
 			Expect(err).NotTo(HaveOccurred())
 
@@ -50,9 +50,9 @@ var _ = Describe("profile-derived anti-pattern fixtures (#872 Task 5)", func() {
 			Expect(badFindings(readExpect(out, "spaghetti-conditional"))).To(Equal([]finding{{RuleID: "complexity.cognitive_complexity", Path: "archive/select.go", Subject: "Expired"}}))
 			Expect(badFindings(readExpect(out, "god-file"))).To(Equal([]finding{{RuleID: "complexity.branch_density", Path: "orders/orders.go", Subject: ""}}))
 			constructor := readExpect(out, "constructor-does-real-work")
-			Expect(constructor.Status).To(Equal("not_covered"))
-			Expect(string(constructor.Expect.Bad)).To(Equal(`"none"`))
-			for _, id := range []string{"arrow-code", "spaghetti-conditional", "god-file"} {
+			Expect(constructor.Status).To(Equal("covered"))
+			Expect(badFindings(constructor)).To(Equal([]finding{{RuleID: "coupling.tight_constructor_init", Path: "store/store.go", Subject: "NewStore"}}))
+			for _, id := range []string{"arrow-code", "spaghetti-conditional", "god-file", "constructor-does-real-work"} {
 				Expect(readExpect(out, id).Status).To(Equal("covered"))
 				Expect(string(readExpect(out, id).Expect.Good)).To(Equal(`"none"`))
 			}
