@@ -19,6 +19,20 @@ func (t detectionTable) markdown() string {
 		fmt.Fprintf(&b, "| `%s` | %s | %s | %d | %d | %d | %d | %s | %s |\n",
 			rule.RuleID, rule.Status, rule.Source, rule.Fire, rule.MustNotFire, rule.KnownMiss, rule.Contested, orDash(rule.Result), orDash(rule.Reason))
 	}
+	b.WriteString(t.withoutRuleMarkdown())
+	return b.String()
+}
+
+// withoutRuleMarkdown is the section for the anti-patterns that no rule claims, or the line that says there is none.
+func (t detectionTable) withoutRuleMarkdown() string {
+	if len(t.WithoutRule) == 0 {
+		return "\nanti-patterns with no rule: none\n"
+	}
+	var b strings.Builder
+	b.WriteString("\nanti-patterns with no rule:\n\n| fixture | reason |\n| --- | --- |\n")
+	for _, entry := range t.WithoutRule {
+		fmt.Fprintf(&b, "| `%s` | %s |\n", entry.ID, entry.Reason)
+	}
 	return b.String()
 }
 

@@ -17,8 +17,9 @@ func (i detectionInput) empty() bool { return len(i.seeded) == 0 && len(i.packs)
 
 func scanDetection(coach, version string, input detectionInput, tools *evalgen.TypeScriptTools) (detectionTable, []string, error) {
 	table := detectionTable{
-		Coach:    detectionCoachInfo{Version: version, Configuration: detectionConfiguration{Policy: policyPath, Scan: strings.Join(detectionScanArguments(""), " ")}},
-		Fixtures: []detectionFixtureReport{},
+		Coach:       detectionCoachInfo{Version: version, Configuration: detectionConfiguration{Policy: policyPath, Scan: strings.Join(detectionScanArguments(""), " ")}},
+		Fixtures:    []detectionFixtureReport{},
+		WithoutRule: []noRuleEntry{},
 	}
 	rows := tallies{}
 	violations, failures, err := scanSeeded(&table, rows, coach, input.seeded, tools)
@@ -64,6 +65,7 @@ func scanPacks(table *detectionTable, rows tallies, coach string, fixtures []ant
 	var violations []violation
 	for i, report := range packTable.Fixtures {
 		table.addPack(packFixtureReport(fixtures[i], report), fixtures[i].Status == statusCovered)
+		table.listWithoutRule(fixtures[i])
 		rows.addPack(fixtures[i])
 		violations = append(violations, packViolations(fixtures[i], report)...)
 	}

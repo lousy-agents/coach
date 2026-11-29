@@ -63,3 +63,15 @@ func (t *detectionTable) addPack(entry detectionFixtureReport, covered bool) {
 		t.Summary.Pass++
 	}
 }
+
+// listWithoutRule lists a known miss whose fixture names no rule, with the reason it is one: its note, or else its source.
+func (t *detectionTable) listWithoutRule(fixture antipattern) {
+	if fixture.Status != statusNotCovered || fixture.RuleID != "" {
+		return
+	}
+	reason := fixture.Note
+	if reason == "" {
+		reason = fixture.Source
+	}
+	t.WithoutRule = append(t.WithoutRule, noRuleEntry{ID: fixture.ID, Reason: reason})
+}

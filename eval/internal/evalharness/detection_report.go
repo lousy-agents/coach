@@ -60,9 +60,17 @@ type detectionSummary struct {
 	RulesNotCovered []string `json:"rules_not_covered"`
 }
 
+// noRuleEntry is an anti-pattern that no rule of the CLI contract claims: a known miss whose fixture names no rule.
+type noRuleEntry struct {
+	ID     string `json:"id"`
+	Reason string `json:"reason"`
+}
+
 type detectionTable struct {
 	Coach    detectionCoachInfo       `json:"coach"`
 	Fixtures []detectionFixtureReport `json:"fixtures"`
 	Rules    []detectionRuleReport    `json:"rules"`
-	Summary  detectionSummary         `json:"summary"`
+	// WithoutRule lists the anti-patterns no rule claims, apart from the rules: they are in no rule's count and are not dropped.
+	WithoutRule []noRuleEntry    `json:"anti_patterns_without_rule"`
+	Summary     detectionSummary `json:"summary"`
 }

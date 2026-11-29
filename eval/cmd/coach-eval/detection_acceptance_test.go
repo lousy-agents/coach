@@ -194,6 +194,7 @@ var _ = Describe("coach-eval detection: per-rule H3 from cached fixtures (#784)"
 			}
 			want.WriteString("| `architecture.layer_violation` | covered | seeded | 1 | 0 | 0 | 0 | pass | - |\n")
 			want.WriteString(notCovered("architecture.layer_bypass"))
+			want.WriteString("\nanti-patterns with no rule: none\n")
 			Expect(outcome.stdout).To(Equal(want.String()))
 		})
 
