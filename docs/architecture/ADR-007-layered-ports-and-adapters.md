@@ -49,7 +49,7 @@ flowchart LR
 
 The direction is enforced at two grains.
 
-**Rings across the module.** `.lousy-agents/coach.json` is the repository's own project-analysis policy. It places top-level trees in nine rings: four production rings (entities, usecases, adapters, app), a tooling ring for test-support trees, which no production ring may import, and four evaluation rings for the separate `eval/` module (generation, detection, grading, real-code), which no production ring may import and which may not import a production ring or tooling. It forbids every outward import between the production rings and every import into tooling, and `coach codesignal --baseline --project-config .lousy-agents/coach.json` reports any crossing as `architecture.layer_violation`. Outside test files it reports none. Test files may import the tooling ring, and each such edge is reported as `architecture.layer_violation` with the importee in tooling; they are known and tracked in coach#602 and coach#627, and an edge into tooling from a file that is not a test file is a failure.
+**Rings across the module.** `.lousy-agents/coach.json` is the repository's own project-analysis policy. It places top-level trees in ten rings: four production rings (entities, usecases, adapters, app), a tooling ring for test-support trees, which no production ring may import, four evaluation rings for the separate `eval/` module (generation, detection, grading, real-code), which no production ring may import and which may not import a production ring or tooling, and a schema ring for the shared fixture-manifest schema, which imports no other ring and which the evaluation rings and tooling may import. It forbids every outward import between the production rings and every import into tooling, and `coach codesignal --baseline --project-config .lousy-agents/coach.json` reports any crossing as `architecture.layer_violation`. Outside test files it reports none. Test files may import the tooling ring, and each such edge is reported as `architecture.layer_violation` with the importee in tooling; they are known and tracked in coach#602 and coach#627, and an edge into tooling from a file that is not a test file is a failure.
 
 | Ring (`.lousy-agents/coach.json`) | Trees |
 | --- | --- |
@@ -62,6 +62,7 @@ The direction is enforced at two grains.
 | detection | `eval/internal/evaldetect` |
 | grading | `eval/internal/evalgrade` |
 | real-code | `eval/internal/evalhistory`, `eval/internal/evalcensus`, `eval/internal/evalpatterns` |
+| schema | `eval/internal/evalmanifest` |
 
 The evaluation rings fence each other: generation and detection may not import each other, neither may import grading, grading may import only detection among them, and real-code may not import generation or grading, nor be imported by them. These fences keep a grader from sharing code with the generator whose output it checks (`docs/evaluation/agentic-eval-design.md` §9).
 
