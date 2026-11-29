@@ -28,10 +28,18 @@ var gatedRuleIDsByKind = map[string]string{
 var ruleRegistry = map[string]func(path string, finding semantics.Finding) Signal{
 	"mutates_input":         newHiddenInputMutationSignal,
 	"tight_coupling":        newTightCouplingSignal,
-	"constructor_func":      newConstructorDensitySignal,
-	"pointer_return":        newPointerReturnDensitySignal,
 	"toctou_check_then_act": newTOCTOUCheckThenActSignal,
 }
+
+// densityRuleRegistry maps the gated Finding.Kind values to the constructor of their file-level Signal. A density rule
+// is a judgment about a file, so it takes every finding of its kind in the file and yields one Signal.
+var densityRuleRegistry = map[string]func(path string, sites []semantics.Finding) Signal{
+	"constructor_func": newConstructorDensitySignal,
+	"pointer_return":   newPointerReturnDensitySignal,
+}
+
+// densityKinds is the order the density rules are applied in, so a report does not depend on map order.
+var densityKinds = []string{"constructor_func", "pointer_return"}
 
 // findingCountsByKind counts findings in one side's Findings slice by Kind,
 // for use in per-file density gating. Callers must pass only one side's
@@ -45,22 +53,33 @@ func findingCountsByKind(findings []semantics.Finding) map[string]int {
 	return counts
 }
 
-// signalsFromFindings maps findings to Signals via ruleRegistry, applying
-// the density gate to gatedFindingKinds using counts (the per-kind counts
-// within this same findings slice, from findingCountsByKind).
+// signalsFromFindings maps findings to Signals via ruleRegistry, one for each finding, and gated kinds to one Signal for
+// the file via densityRuleRegistry once their count (from findingCountsByKind, in this same findings slice) reaches the
+// density threshold.
 func signalsFromFindings(path string, findings []semantics.Finding, counts map[string]int) []Signal {
 	var signals []Signal
 	for _, finding := range findings {
-		newSignal, recognized := ruleRegistry[finding.Kind]
-		if !recognized {
+		if newSignal, recognized := ruleRegistry[finding.Kind]; recognized {
+			signals = append(signals, newSignal(path, finding))
+		}
+	}
+	for _, kind := range densityKinds {
+		if counts[kind] < ruleThreshold(gatedRuleIDsByKind[kind], densityGateThreshold) {
 			continue
 		}
-		if gatedFindingKinds[finding.Kind] && counts[finding.Kind] < ruleThreshold(gatedRuleIDsByKind[finding.Kind], densityGateThreshold) {
-			continue
-		}
-		signals = append(signals, newSignal(path, finding))
+		signals = append(signals, densityRuleRegistry[kind](path, findingsOfKind(findings, kind)))
 	}
 	return signals
+}
+
+func findingsOfKind(findings []semantics.Finding, kind string) []semantics.Finding {
+	var matching []semantics.Finding
+	for _, finding := range findings {
+		if finding.Kind == kind {
+			matching = append(matching, finding)
+		}
+	}
+	return matching
 }
 
 // metricsRuleRegistry lists Signal constructors derived from

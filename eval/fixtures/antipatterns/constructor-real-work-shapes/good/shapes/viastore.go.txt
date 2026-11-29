@@ -1,0 +1,9 @@
+package shapes
+
+import "example.com/shapes/shapes/store"
+
+// ViaStore calls a package that is not in the table.
+type ViaStore struct{ Name string }
+
+// NewViaStore calls Open of a package of this module, which does no I/O.
+func NewViaStore() *ViaStore { return &ViaStore{Name: store.Open("x")} }

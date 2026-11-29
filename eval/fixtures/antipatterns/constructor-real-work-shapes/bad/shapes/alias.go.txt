@@ -1,0 +1,9 @@
+package shapes
+
+import o "os"
+
+// Aliased reads the environment through an aliased import.
+type Aliased struct{ Home string }
+
+// NewAliased reads the environment itself, through the alias.
+func NewAliased() *Aliased { return &Aliased{Home: o.Getenv("HOME")} }

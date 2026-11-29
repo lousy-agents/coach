@@ -1,0 +1,9 @@
+package shapes
+
+import "os"
+
+// Newt is built by a function whose name only starts with New.
+type Newt struct{ Home string }
+
+// Newton is not a constructor: a lowercase letter follows New.
+func Newton() *Newt { return &Newt{Home: os.Getenv("HOME")} }

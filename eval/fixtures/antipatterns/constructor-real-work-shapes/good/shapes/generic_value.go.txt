@@ -1,0 +1,10 @@
+package shapes
+
+import "os"
+
+// NewValue returns whatever type its caller names, which is not a type of this package.
+func NewValue[T any]() T {
+	var zero T
+	_ = os.Getenv("HOME")
+	return zero
+}

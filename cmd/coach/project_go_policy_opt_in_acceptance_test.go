@@ -85,9 +85,7 @@ var _ = Describe("coach codesignal --project-config with the real Go project-lan
 			Expect(gotSequence).To(Equal([]ruleIDPathSeverity{
 				{RuleID: "structure.constructor_density", Path: "pkg/model/model.go", Severity: codesignal.Severity("low")},
 				{RuleID: "structure.pointer_return_density", Path: "pkg/model/model.go", Severity: codesignal.Severity("low")},
-				{RuleID: "structure.constructor_density", Path: "pkg/model/model.go", Severity: codesignal.Severity("low")},
-				{RuleID: "structure.pointer_return_density", Path: "pkg/model/model.go", Severity: codesignal.Severity("low")},
-			}), "the no-config-file signals[] sequence must stay this literal shape: one constructor_density/pointer_return_density pair per constructor (NewA, NewB) in modelFileWithTwoConstructors")
+			}), "the no-config-file signals[] sequence must stay this literal shape: one constructor_density and one pointer_return_density signal for the file, which holds two constructors (NewA, NewB) in modelFileWithTwoConstructors")
 		})
 	})
 })

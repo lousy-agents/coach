@@ -6,30 +6,29 @@ const defaultPointerReturnDensityRecommendation = "Reconsider whether all of the
 
 const pointerReturnDensityWhyItMatters = "A high concentration of pointer-returning functions in one file can indicate widespread reliance on aliasing and shared mutable state, which makes ownership harder to reason about and increases the risk of unintended mutation through shared references."
 
-// newPointerReturnDensitySignal builds a signal for one pointer_return
-// finding. The caller is responsible for applying the density gate (only
-// call this once the file's pointer_return count reaches the threshold);
-// this constructor does not re-check the count.
-func newPointerReturnDensitySignal(path string, finding semantics.Finding) Signal {
-	recommendation := finding.Recommendation
-	if recommendation == "" {
-		recommendation = defaultPointerReturnDensityRecommendation
-	}
+const pointerReturnDensityEvidence = "pointer-returning functions in this file reach the density threshold"
+
+// newPointerReturnDensitySignal builds the signal for a file's pointer_return findings: one for the file, anchored at
+// the first pointer-returning function, with every one as a related location. The caller applies the density gate
+// (only call this once the file's pointer_return count reaches the threshold) and passes at least one finding; this
+// constructor does not re-check the count.
+func newPointerReturnDensitySignal(path string, findings []semantics.Finding) Signal {
+	sites := collectDensitySites(path, findings)
 
 	return Signal{
-		RuleID:         "structure.pointer_return_density",
-		RuleVersion:    "1",
-		Kind:           "pointer_return_density",
-		Category:       "structure",
-		Severity:       "low",
-		Confidence:     "medium",
-		Path:           path,
-		Subject:        finding.Name,
-		Location:       finding.Location,
-		Evidence:       finding.Evidence,
-		WhyItMatters:   pointerReturnDensityWhyItMatters,
-		Recommendation: recommendation,
-		SuggestedSkill: finding.SuggestedSkill,
+		RuleID:           "structure.pointer_return_density",
+		RuleVersion:      "2",
+		Kind:             "pointer_return_density",
+		Category:         "structure",
+		Severity:         "low",
+		Confidence:       "medium",
+		Path:             path,
+		Location:         sites.first,
+		Evidence:         pointerReturnDensityEvidence,
+		MachineEvidence:  densityMachineEvidence("structure.pointer_return_density", len(findings)),
+		RelatedLocations: sites.related,
+		WhyItMatters:     pointerReturnDensityWhyItMatters,
+		Recommendation:   defaultPointerReturnDensityRecommendation,
 		Provenance: Provenance{
 			Producer:    "semantics",
 			FindingKind: "pointer_return",

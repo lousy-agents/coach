@@ -1,0 +1,9 @@
+package shapes
+
+import "os"
+
+// ValueConfig is returned by value.
+type ValueConfig struct{ Home string }
+
+// NewValueConfig reads the environment, and returns its type by value.
+func NewValueConfig() ValueConfig { return ValueConfig{Home: os.Getenv("HOME")} }

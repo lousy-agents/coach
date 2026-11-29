@@ -125,7 +125,7 @@ type FunctionCognitiveComplexity struct {
 // "mutates_input"; they're omitted (via omitempty) for findings that don't
 // set them (e.g. "constructor_func", "pointer_return", "tight_coupling").
 type Finding struct {
-	Kind           string   `json:"kind"` // "constructor_func" | "pointer_return" | "mutates_input" | "toctou_check_then_act" (Go); "tight_coupling" | "mutates_input" | "toctou_check_then_act" (TS/TSX)
+	Kind           string   `json:"kind"` // "constructor_func" | "pointer_return" | "mutates_input" | "toctou_check_then_act" | "tight_coupling" (Go); "tight_coupling" | "mutates_input" | "toctou_check_then_act" (TS/TSX)
 	Name           string   `json:"name"`
 	Location       Location `json:"location"`
 	Confidence     string   `json:"confidence,omitempty"`
@@ -135,4 +135,7 @@ type Finding struct {
 	// RelatedLocations are the further source spans one finding covers, in source order: for "mutates_input", every
 	// write through the parameter, the first of which is Location.
 	RelatedLocations []Location `json:"related_locations,omitempty"`
+	// MachineEvidence holds facts about a finding that its identity must not depend on: for a Go "tight_coupling",
+	// the "calls" the constructor makes.
+	MachineEvidence map[string]string `json:"machine_evidence,omitempty"`
 }
