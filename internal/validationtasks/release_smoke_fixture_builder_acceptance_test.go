@@ -106,12 +106,60 @@ var _ = Describe("the release smoke fixture builder (#276, AC-4 to AC-6)", func(
 		Expect(result.output).To(ContainSubstring("not empty"))
 	})
 
-	It("exits 2 with a usage line without both directories", func() {
-		output, err := exec.Command(repositoryPath(smokeFixtureBuilderScript), "one").CombinedOutput()
+	It("ignores git environment variables that would redirect it to another repository", func() {
+		scratch := GinkgoT().TempDir()
+		repository := filepath.Join(GinkgoT().TempDir(), "fixture")
+		command := exec.Command(repositoryPath(smokeFixtureBuilderScript), repositoryPath(releaseSmokeDirectory), repository)
+		command.Env = append(os.Environ(),
+			"GIT_DIR="+filepath.Join(scratch, "elsewhere.git"), "GIT_WORK_TREE="+scratch, "GIT_INDEX_FILE="+filepath.Join(scratch, "index"))
 
-		var exitErr *exec.ExitError
-		Expect(errors.As(err, &exitErr)).To(BeTrue(), "output:\n%s", output)
-		Expect(exitErr.ExitCode()).To(Equal(2))
-		Expect(string(output)).To(ContainSubstring("usage"))
+		output, err := command.CombinedOutput()
+
+		Expect(err).NotTo(HaveOccurred(), "output:\n%s", output)
+		Expect(gitOutput(repository, "rev-parse", "HEAD^{tree}")).To(Equal(readExpected().Tree))
+		Expect(filepath.Join(scratch, "index")).NotTo(BeAnExistingFile(), "the caller's index file was written to")
 	})
+
+	It("commits every file as a regular non-executable file, whatever mode the checkout gave it", func() {
+		smokeDir := copySmokeDirectory(func(root string) {
+			Expect(os.Chmod(filepath.Join(root, "first", "go.mod.fixture"), 0o755)).To(Succeed())
+			Expect(os.Chmod(filepath.Join(root, "second", "util", "util.go.fixture"), 0o755)).To(Succeed())
+		})
+		repository := filepath.Join(GinkgoT().TempDir(), "fixture")
+
+		result := buildFixtureIn(smokeDir, repository)
+
+		Expect(result.exitCode).To(Equal(0), "output:\n%s", result.output)
+		Expect(gitOutput(repository, "rev-parse", "HEAD^{tree}")).To(Equal(readExpected().Tree))
+	})
+
+	DescribeTable("exits 2 with a usage line unless it is given two non-empty directories",
+		func(arguments ...string) {
+			output, err := exec.Command(repositoryPath(smokeFixtureBuilderScript), arguments...).CombinedOutput()
+
+			var exitErr *exec.ExitError
+			Expect(errors.As(err, &exitErr)).To(BeTrue(), "output:\n%s", output)
+			Expect(exitErr.ExitCode()).To(Equal(2))
+			Expect(string(output)).To(ContainSubstring("usage"))
+		},
+		Entry("one argument", "one"),
+		Entry("three arguments", "one", "two", "three"),
+		Entry("an empty smoke directory", "", "two"),
+		Entry("an empty repository directory", "one", ""),
+	)
+
+	DescribeTable("fails naming the smoke directory when a state is missing",
+		func(state string) {
+			smokeDir := copySmokeDirectory(func(root string) {
+				Expect(os.RemoveAll(filepath.Join(root, state))).To(Succeed())
+			})
+
+			result := buildFixtureIn(smokeDir, filepath.Join(GinkgoT().TempDir(), "fixture"))
+
+			Expect(result.exitCode).To(Equal(1), "output:\n%s", result.output)
+			Expect(result.output).To(ContainSubstring("first and second state"))
+		},
+		Entry("the first", "first"),
+		Entry("the second", "second"),
+	)
 })

@@ -236,6 +236,7 @@ var _ = Describe("the release archive smoke script (#276)", func() {
 				expectFailureNaming(runSmokeScript(options), "--version")
 			},
 			Entry("it exits non-zero", "exit 1"),
+			Entry("it exits non-zero after printing one line", "echo coach v1; exit 3"),
 			Entry("it prints nothing", "exit 0"),
 			Entry("it prints two lines", "printf 'one\\ntwo\\n'"),
 			Entry("it prints a blank line", "echo"),
@@ -403,13 +404,33 @@ var _ = Describe("the release archive smoke script (#276)", func() {
 		})
 	})
 
-	It("exits 2 with a usage line when it is given fewer than four arguments", func() {
-		output, err := exec.Command(repositoryPath(releaseArchiveSmokeScript), "only-one").CombinedOutput()
+	DescribeTable("exits 2 with a usage line unless it is given four non-empty arguments",
+		func(arguments ...string) {
+			output, err := exec.Command(repositoryPath(releaseArchiveSmokeScript), arguments...).CombinedOutput()
+
+			var exitErr *exec.ExitError
+			Expect(errors.As(err, &exitErr)).To(BeTrue(), "output:\n%s", output)
+			Expect(exitErr.ExitCode()).To(Equal(2))
+			Expect(string(output)).To(ContainSubstring("usage"))
+		},
+		Entry("one argument", "only-one"),
+		Entry("five arguments", "a", "b", "c", "d", "e"),
+		Entry("an empty archive", "", "b", "c", "d"),
+		Entry("an empty checksums file", "a", "", "c", "d"),
+		Entry("an empty smoke directory", "a", "b", "", "d"),
+		Entry("an empty evidence path", "a", "b", "c", ""),
+	)
+
+	It("fails naming the archive when it is not there", func() {
+		directory := GinkgoT().TempDir()
+		checksums := writeChecksums(directory, map[string]string{linuxArchiveName: strings.Repeat("0", 64)})
+		absent := filepath.Join(directory, linuxArchiveName)
+		output, err := exec.Command(repositoryPath(releaseArchiveSmokeScript), absent, checksums, repositoryPath(releaseSmokeDirectory), filepath.Join(directory, "evidence.json")).CombinedOutput()
 
 		var exitErr *exec.ExitError
 		Expect(errors.As(err, &exitErr)).To(BeTrue(), "output:\n%s", output)
-		Expect(exitErr.ExitCode()).To(Equal(2))
-		Expect(string(output)).To(ContainSubstring("usage"))
+		Expect(exitErr.ExitCode()).To(Equal(1))
+		Expect(string(output)).To(ContainSubstring("archive not found"))
 	})
 })
 
