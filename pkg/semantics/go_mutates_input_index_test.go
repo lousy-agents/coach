@@ -67,8 +67,8 @@ func f(cfg *Config) {
 	if got == nil {
 		t.Fatalf("computeGoFeatures findings for nested index write %q: want a mutates_input finding named %q, got %+v", source, "f:cfg", findings)
 	}
-	if got.Evidence != "cfg.Items[0]" {
-		t.Errorf("mutates_input Evidence: got %q, want %q", got.Evidence, "cfg.Items[0]")
+	if site := siteText(source, got.Location); site != "cfg.Items[0]" {
+		t.Errorf("mutates_input write site: got %q, want %q", site, "cfg.Items[0]")
 	}
 }
 

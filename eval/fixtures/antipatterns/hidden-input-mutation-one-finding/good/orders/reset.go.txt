@@ -1,0 +1,16 @@
+package orders
+
+// Config holds a caller's settings.
+type Config struct {
+	Name    string
+	Retries int
+	Verbose bool
+}
+
+// Reset returns a cleared copy of the caller's config and leaves the caller's as it was.
+func Reset(c Config) Config {
+	c.Name = ""
+	c.Retries = 0
+	c.Verbose = false
+	return c
+}

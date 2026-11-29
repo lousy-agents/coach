@@ -20,7 +20,7 @@ var _ = Describe("CodeSignal report generation", func() {
 			Expect(report.Signals).To(HaveLen(1))
 			signal := report.Signals[0]
 			Expect(signal.RuleID).To(Equal("state.hidden_input_mutation"))
-			Expect(signal.RuleVersion).To(Equal("1"))
+			Expect(signal.RuleVersion).To(Equal("2"))
 			Expect(signal.Kind).To(Equal("hidden_input_mutation"))
 			Expect(signal.Category).To(Equal(codesignal.Category("state_management")))
 			Expect(signal.Severity).To(Equal(codesignal.Severity("medium")))

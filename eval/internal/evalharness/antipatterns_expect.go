@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 )
 
 const (
@@ -13,12 +14,20 @@ const (
 	statusNotCovered = "not_covered"
 )
 
-// expectedFinding is one signal a scan of a variant must report: its rule, the file it is in and its subject.
+// expectedFinding is one signal a scan of a variant must report: its rule, the file it is in and its subject. Count,
+// when it is set, is the exact number of signals the scan reports for that rule, path and subject; without it the
+// finding is expected one or more times.
 type expectedFinding struct {
 	RuleID  string `json:"rule_id"`
 	Path    string `json:"path"`
 	Subject string `json:"subject"`
+	Count   *int   `json:"count,omitempty"`
 }
+
+// findingKey is what identifies a finding apart from how many times it is reported.
+type findingKey struct{ RuleID, Path, Subject string }
+
+func (f expectedFinding) key() findingKey { return findingKey{f.RuleID, f.Path, f.Subject} }
 
 // expectedFindings is a list of findings, or the string "none" for an empty one.
 type expectedFindings []expectedFinding
@@ -74,6 +83,11 @@ func loadAntipattern(dir string) (antipattern, error) {
 	}
 	if fixture.Status == statusCovered && len(fixture.Expect.Bad) == 0 {
 		return antipattern{}, fmt.Errorf("fixture %s: a covered fixture must expect at least one finding on its bad variant", name)
+	}
+	for _, finding := range append(slices.Clone(fixture.Expect.Bad), fixture.Expect.Good...) {
+		if finding.Count != nil && *finding.Count < 1 {
+			return antipattern{}, fmt.Errorf("fixture %s: the count of %s at %s (%s) is %d; a count is at least 1, and a finding that must not appear is left out", name, finding.RuleID, finding.Path, finding.Subject, *finding.Count)
+		}
 	}
 	fixture.dir = dir
 	return fixture, nil

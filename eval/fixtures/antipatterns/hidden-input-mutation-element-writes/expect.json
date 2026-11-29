@@ -1,0 +1,22 @@
+{
+  "id": "hidden-input-mutation-element-writes",
+  "name": "Hidden input mutation through a slice or a map parameter",
+  "source": "Command-query separation violated by a function that rewrites its argument (Meyer, Object-Oriented Software Construction, ch. 23); a slice or a map passed to a function is shared with its caller, so a write to one of its elements or entries is visible there",
+  "seed": "state.hidden_input_mutation on index writes through a slice or map parameter, as in the Go standard library",
+  "status": "covered",
+  "expect": {
+    "bad": [
+      {
+        "rule_id": "state.hidden_input_mutation",
+        "path": "orders/elements.go",
+        "subject": "Fill:items"
+      },
+      {
+        "rule_id": "state.hidden_input_mutation",
+        "path": "orders/elements.go",
+        "subject": "Label:tags"
+      }
+    ],
+    "good": "none"
+  }
+}

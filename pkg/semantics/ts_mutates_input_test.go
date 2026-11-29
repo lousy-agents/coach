@@ -21,10 +21,11 @@ func mustFindTSMutatesInput(t *testing.T, source string, findings []Finding) Fin
 }
 
 // mutatesInputFindingNamed returns the first mutates_input Finding in
-// findings matching both name and evidence, or nil if none matches.
-func mutatesInputFindingNamed(findings []Finding, name, evidence string) *Finding {
+// findings that has the name and covers a write whose source text is site, or
+// nil if none does.
+func mutatesInputFindingNamed(source string, findings []Finding, name, site string) *Finding {
 	for i := range findings {
-		if findings[i].Kind == "mutates_input" && findings[i].Name == name && findings[i].Evidence == evidence {
+		if findings[i].Kind == "mutates_input" && findings[i].Name == name && coversWrite(findings[i], source, site) {
 			return &findings[i]
 		}
 	}

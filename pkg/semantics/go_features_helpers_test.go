@@ -55,3 +55,8 @@ func countMutatesInputFindings(findings []Finding, name string) int {
 	}
 	return n
 }
+
+// siteText is the source text a Location spans: what a mutates_input finding's write looks like in the file.
+func siteText(source []byte, loc Location) string {
+	return string(source[loc.StartByte:loc.EndByte])
+}
