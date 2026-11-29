@@ -4,6 +4,7 @@ import (
 	"go/parser"
 	"go/token"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -79,40 +80,46 @@ var _ = Describe("rows that grade the same place differently (#782)", func() {
 	})
 })
 
+// importsOfProduction lists, per non-test file of the package, the paths it imports.
+func importsOfProduction() map[string][]string {
+	GinkgoHelper()
+	files, err := filepath.Glob("*.go")
+	Expect(err).NotTo(HaveOccurred())
+	Expect(files).NotTo(BeEmpty())
+
+	imports := map[string][]string{}
+	for _, file := range slices.DeleteFunc(files, func(name string) bool { return strings.HasSuffix(name, "_test.go") }) {
+		parsed, err := parser.ParseFile(token.NewFileSet(), file, nil, parser.ImportsOnly)
+		Expect(err).NotTo(HaveOccurred())
+		for _, spec := range parsed.Imports {
+			imports[file] = append(imports[file], strings.Trim(spec.Path.Value, `"`))
+		}
+	}
+	return imports
+}
+
+func importedBy(imports map[string][]string, forbidden func(string) bool) []string {
+	var found []string
+	for file, paths := range imports {
+		for _, path := range slices.DeleteFunc(slices.Clone(paths), func(path string) bool { return !forbidden(path) }) {
+			found = append(found, file+" imports "+path)
+		}
+	}
+	return found
+}
+
 var _ = Describe("the package's independence from Coach (design section 6, item 5)", func() {
 	It("imports nothing of coach's own packages, so no expectation can be read from what Coach reports", func() {
-		files, err := filepath.Glob("*.go")
-		Expect(err).NotTo(HaveOccurred())
-		Expect(files).NotTo(BeEmpty())
-
-		for _, file := range files {
-			if strings.HasSuffix(file, "_test.go") {
-				continue
-			}
-			parsed, err := parser.ParseFile(token.NewFileSet(), file, nil, parser.ImportsOnly)
-			Expect(err).NotTo(HaveOccurred())
-			for _, spec := range parsed.Imports {
-				path := strings.Trim(spec.Path.Value, `"`)
-				Expect(path).NotTo(HavePrefix("github.com/lousy-agents/coach/pkg"), "%s imports %s", file, path)
-				Expect(path).NotTo(HavePrefix("github.com/lousy-agents/coach/internal"), "%s imports %s", file, path)
-				Expect(path).NotTo(HavePrefix("github.com/lousy-agents/coach/cmd"), "%s imports %s", file, path)
-			}
+		coachs := func(path string) bool {
+			return strings.HasPrefix(path, "github.com/lousy-agents/coach/") && !strings.HasPrefix(path, "github.com/lousy-agents/coach/eval/")
 		}
+
+		Expect(importedBy(importsOfProduction(), coachs)).To(BeEmpty())
 	})
 
 	It("is a leaf: nothing in the package reads a file or runs a program", func() {
-		files, err := filepath.Glob("*.go")
-		Expect(err).NotTo(HaveOccurred())
-		for _, file := range files {
-			if strings.HasSuffix(file, "_test.go") {
-				continue
-			}
-			parsed, err := parser.ParseFile(token.NewFileSet(), file, nil, parser.ImportsOnly)
-			Expect(err).NotTo(HaveOccurred())
-			for _, spec := range parsed.Imports {
-				path := strings.Trim(spec.Path.Value, `"`)
-				Expect(path).NotTo(Or(Equal("os"), Equal("os/exec"), Equal("io/ioutil")), "%s imports %s", file, path)
-			}
-		}
+		touchesTheSystem := func(path string) bool { return path == "os" || path == "os/exec" || path == "io/ioutil" }
+
+		Expect(importedBy(importsOfProduction(), touchesTheSystem)).To(BeEmpty())
 	})
 })
