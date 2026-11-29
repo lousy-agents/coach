@@ -21,13 +21,13 @@ func classifySourceFile(file gitrepo.SelectedFile, goProduction map[string]bool,
 		}
 		return Excluded
 	case semantics.LanguageTypeScript, semantics.LanguageTSX:
-		if !hasTSConfig {
-			return Unknown
+		if isTypeScriptTestPath(file.Path) {
+			return TestOnly
 		}
-		if config.selects(file.Path) {
+		if hasTSConfig && config.selects(file.Path) {
 			return Production
 		}
-		return TestOnly
+		return Unknown
 	default:
 		return Unknown
 	}
