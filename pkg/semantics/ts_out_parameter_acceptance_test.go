@@ -53,6 +53,17 @@ func mutationNamed(findings []semantics.Finding, name string) semantics.Finding 
 	return semantics.Finding{}
 }
 
+func mutationWithEvidence(findings []semantics.Finding, evidence string) semantics.Finding {
+	GinkgoHelper()
+	for _, finding := range findings {
+		if finding.Evidence == evidence {
+			return finding
+		}
+	}
+	Fail("no mutates_input finding with evidence " + evidence)
+	return semantics.Finding{}
+}
+
 func expectKeepsTodaysAdvice(finding semantics.Finding) {
 	GinkgoHelper()
 	Expect(finding.Confidence).To(Equal(todaysMutatesInputConfidence))
@@ -100,7 +111,17 @@ function collectAndReturn(out: string[]): string[] { out.push("a"); return out; 
 			Entry("Readonly of an object type", `function rename(out: Readonly<{ name: string }>): void { out.name = "a"; }`),
 			Entry("ReadonlyMap", `function store(out: ReadonlyMap<string, number>): void { out.set("a", 1); }`),
 			Entry("ReadonlySet", `function store(out: ReadonlySet<string>): void { out.add("a"); }`),
+			Entry("a parenthesised readonly array", `function collect(out: (readonly string[])): void { out.push("a"); }`),
+			Entry("a doubly parenthesised readonly array", `function collect(out: ((readonly string[]))): void { out.push("a"); }`),
+			Entry("a parenthesised Readonly utility type", `function rename(out: (Readonly<{ name: string }>)): void { out.name = "a"; }`),
 		)
+
+		It("still takes a parenthesised mutable type for a declared output", func() {
+			findings := analyzeTypeScriptMutations(`function collect(out: (string[])): void { out.push("a"); }`)
+			Expect(findings).To(HaveLen(1))
+
+			expectOutParameterAdvice(findings[0])
+		})
 
 		It("does not take a type that is only named like a readonly one for a readonly type", func() {
 			findings := analyzeTypeScriptMutations(`function collect(out: ReadonlyArray[]): void { out.push(null); }`)
@@ -165,6 +186,56 @@ const collectAndReturn = function (out: string[]): string[] { out.push("a"); ret
 			Entry("a boolean", `function collect(out: string[]): boolean { out.push("a"); return true; }`),
 			Entry("a declared value that happens to be undefined", `function collect(out: string[]): undefined { out.push("a"); return undefined; }`),
 			Entry("a parameter with no declared type at all", `function collect(out): void { out.push("a"); }`),
+		)
+	})
+
+	When("the parameter's annotation is an inline object type and the function assigns to a member that annotation declares readonly", func() {
+		DescribeTable("the finding keeps today's confidence and advice, because the write contradicts the declared contract",
+			func(source string) {
+				findings := analyzeTypeScriptMutations(source)
+				Expect(findings).To(HaveLen(1))
+
+				expectKeepsTodaysAdvice(findings[0])
+			},
+			Entry("an assignment", `function rename(cfg: { readonly name: string }): void { cfg.name = "a"; }`),
+			Entry("a compound assignment", `function grow(cfg: { readonly count: number }): void { cfg.count += 1; }`),
+			Entry("an increment", `function grow(cfg: { readonly count: number }): void { cfg.count++; }`),
+			Entry("a delete", `function clear(cfg: { readonly name?: string }): void { delete cfg.name; }`),
+			Entry("one readonly member among others", `function rename(cfg: { id: string; readonly name: string; size: number }): void { cfg.name = "a"; }`),
+			Entry("an object type in parentheses", `function rename(cfg: ({ readonly name: string })): void { cfg.name = "a"; }`),
+		)
+
+		It("decides for each write, so a write to a member that is not readonly is still an out-parameter", func() {
+			findings := analyzeTypeScriptMutations(`function rename(cfg: { readonly id: string; name: string }): void {
+  cfg.id = "a";
+  cfg.name = "b";
+}`)
+			Expect(findings).To(HaveLen(2))
+
+			expectKeepsTodaysAdvice(mutationWithEvidence(findings, "cfg.id"))
+			expectOutParameterAdvice(mutationWithEvidence(findings, "cfg.name"))
+		})
+	})
+
+	When("a write does not assign to a member that the inline object type declares readonly", func() {
+		DescribeTable("it is an out-parameter all the same",
+			func(source string) {
+				findings := analyzeTypeScriptMutations(source)
+				Expect(findings).To(HaveLen(1))
+
+				expectOutParameterAdvice(findings[0])
+			},
+			Entry("a member that is not readonly", `function rename(cfg: { readonly id: string; name: string }): void { cfg.name = "a"; }`),
+			Entry("a mutating call through a readonly member, whose binding is readonly and whose array is not",
+				`function collect(cfg: { readonly list: string[] }): void { cfg.list.push("a"); }`),
+			Entry("a mutating call on the parameter itself named like a readonly member",
+				`function run(cfg: { readonly push: (item: string) => void }): void { cfg.push("a"); }`),
+			Entry("an element written through a readonly member", `function fill(cfg: { readonly list: number[] }): void { cfg.list[0] = 1; }`),
+			Entry("a member of a nested inline type", `function rename(cfg: { inner: { readonly name: string } }): void { cfg.inner.name = "a"; }`),
+			Entry("a member of a named type, which is not looked up", `interface Settings { readonly name: string }
+function rename(cfg: Settings): void { cfg.name = "a"; }`),
+			Entry("a member of a type alias, which is not looked up", `type Settings = { readonly name: string };
+function rename(cfg: Settings): void { cfg.name = "a"; }`),
 		)
 	})
 
