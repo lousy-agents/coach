@@ -24,6 +24,7 @@ var (
 	prismaModuleSpecifier    = regexp.MustCompile(`moduleSpecifier: "([^"]+)"`)
 	sourceSinkPackLiteral    = regexp.MustCompile(`SourceSinkPack != "([^"]+)"`)
 	typescriptVersionMention = regexp.MustCompile(`TypeScript (\d+\.\d+\.\d+)`)
+	expectedVersionMention   = regexp.MustCompile(`expected_version=(\d+\.\d+\.\d+)`)
 	nodeMajorsMention        = regexp.MustCompile(`Node (\d+(?: or \d+)*)`)
 	readmeAnchorLink         = regexp.MustCompile(`\]\(\.\./README\.md#([^)\s]+)\)`)
 	goSinkNameInSection      = regexp.MustCompile(`\(\*database/sql\.DB\)\.[A-Za-z]+`)
@@ -241,7 +242,7 @@ var _ = Describe("the README names the TypeScript versions and Node majors the t
 		supportedVersions := setOf(tstoolchain.SupportedTypescriptVersionsCopy())
 		supportedMajors := setOf(tstoolchain.SupportedNodeMajorsCopy())
 
-		versions := typescriptVersionMention.FindAllStringSubmatch(readme, -1)
+		versions := append(typescriptVersionMention.FindAllStringSubmatch(readme, -1), expectedVersionMention.FindAllStringSubmatch(readme, -1)...)
 		Expect(versions).NotTo(BeEmpty(), "the README names no TypeScript version")
 		for _, match := range versions {
 			Expect(supportedVersions).To(HaveKey(match[1]), "the README names TypeScript %s, which the toolchain does not accept", match[1])
