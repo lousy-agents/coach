@@ -69,6 +69,34 @@ var _ = Describe("Rule registry dispatch", func() {
 		})
 	})
 
+	When("a file has constructor_func and pointer_return findings that are different functions", func() {
+		It("lists each rule's own functions, anchored at the first in the file whatever order they arrive in", func() {
+			findings := []semantics.Finding{
+				pointerReturn("GetC", 9), constructorFunc("NewB", 6), pointerReturn("GetA", 2), constructorFunc("NewA", 4), pointerReturn("GetB", 5),
+			}
+			report := build(codesignal.Options{}, codesignal.Input{Files: []codesignal.FileChange{{
+				Path: "mixed.go", Status: "modified", Head: cleanResult("mixed.go", findings...),
+			}}})
+
+			byRule := map[string]codesignal.Signal{}
+			for _, signal := range report.Signals {
+				byRule[signal.RuleID] = signal
+			}
+			Expect(byRule).To(HaveLen(2))
+			expectSites := func(ruleID string, rows ...uint) {
+				signal := byRule[ruleID]
+				var got []uint
+				for _, site := range signal.RelatedLocations {
+					got = append(got, site.Location.StartRow)
+				}
+				Expect(got).To(Equal(rows), ruleID)
+				Expect(signal.Location.StartRow).To(Equal(rows[0]), ruleID)
+			}
+			expectSites("structure.constructor_density", 4, 6)
+			expectSites("structure.pointer_return_density", 2, 5, 9)
+		})
+	})
+
 	When("a file has exactly one constructor_func finding", func() {
 		It("emits zero structure.constructor_density signals", func() {
 			report := build(codesignal.Options{}, codesignal.Input{Files: []codesignal.FileChange{{

@@ -67,3 +67,34 @@ func TestBuild_ChangedSignalsSortBeforeUnchangedWithinSameLifecycleGroup(t *test
 		t.Errorf("Signals[1] must be the Changed=false signal: %+v", report.Signals[1])
 	}
 }
+
+// A signal that covers several places is changed when one of them, in its own file, is in a changed range. A related
+// location in another file is a row number in that file's own numbering and says nothing about this one.
+func TestChangedRangeOverlap_MarkChangedReadsRelatedLocationsInTheSignalsOwnFile(t *testing.T) {
+	ranges := []LineRange{{StartRow: 10, EndRow: 20}}
+	outside := semantics.Location{StartRow: 1, EndRow: 1}
+	inside := semantics.Location{StartRow: 12, EndRow: 12}
+	cases := []struct {
+		name    string
+		related []ProjectLocation
+		want    bool
+	}{
+		{"a related location in the changed range", []ProjectLocation{{Path: "a.go", Location: inside}}, true},
+		{"one of several related locations in the changed range", []ProjectLocation{{Path: "a.go", Location: outside}, {Path: "a.go", Location: inside}}, true},
+		{"no related location in the changed range", []ProjectLocation{{Path: "a.go", Location: outside}}, false},
+		{"a related location of another file in the changed range", []ProjectLocation{{Path: "b.go", Location: inside}}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			expectMarkedChanged(t, Signal{Lifecycle: "existing", Path: "a.go", Location: outside, RelatedLocations: tc.related}, ranges, tc.want)
+		})
+	}
+}
+
+func expectMarkedChanged(t *testing.T, signal Signal, ranges []LineRange, want bool) {
+	t.Helper()
+	marked := markChanged([]Signal{signal}, ranges)
+	if marked[0].Changed != want {
+		t.Errorf("Changed = %v, want %v for %+v", marked[0].Changed, want, marked[0])
+	}
+}
