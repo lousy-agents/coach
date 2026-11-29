@@ -1,6 +1,6 @@
 #!/bin/sh
 # coach-self-review.sh [exit2|json]: run when a coding agent finishes a turn; the harness's payload arrives on stdin.
-# Clean means the review ran, no in-scope file went unread, a change that excluded TypeScript still analyzed some file, and the project policy on disk is the committed one.
+# Clean means the review ran, no in-scope file went unread, a change that excluded TypeScript for a reason other than test_only still analyzed some file, and the project policy on disk is the committed one.
 # New findings (lifecycle introduced) are passed to the agent as advice: at most 10, in whole lines of at most 4000 bytes.
 # exit2 (Claude Code, Codex): the reason goes to stderr with exit 2.
 # json (GitHub Copilot): the reason goes in {"decision":"block","reason":"..."} on stdout with exit 0.
@@ -22,10 +22,11 @@ if [ $have_jq = yes ]; then
     elif (.scope.policy | has("matches_head")) then (.scope.policy.matches_head | tostring)
     else "missing" end' 2>/dev/null) || policy=missing
   new=$(printf '%s' "$report" | jq '[.signals[]? | select(.lifecycle == "introduced")] | length' 2>/dev/null) || new=0
-  # unanalyzed: files changed in the working tree, none analyzed, and a TypeScript group excluded.
+  # unanalyzed: files changed in the working tree, none analyzed, and a TypeScript group excluded for a reason other than test_only.
   unanalyzed=$(printf '%s' "$report" | jq -r '(((.scope.worktree // {}) | (.modified // 0) + (.added // 0) + (.deleted // 0) + (.untracked // 0)) > 0)
     and ((.summary.files_analyzed // 1) == 0)
-    and ([.coverage.excluded[]? | select(.language == "typescript" or .language == "tsx")] | length > 0)' 2>/dev/null) || unanalyzed=false
+    and ([.coverage.excluded[]? | select(.language == "typescript" or .language == "tsx") | select((.reason // "") != "test_only")] | length > 0)' 2>/dev/null) || unanalyzed=false
+  unanalyzed_reason=$(printf '%s' "$report" | jq -r '[.coverage.excluded[]? | select(.language == "typescript" or .language == "tsx") | select((.reason // "") != "test_only") | (.reason // "no reason given")] | first // "no reason given" | gsub("[^A-Za-z0-9_. -]"; "")' 2>/dev/null) || unanalyzed_reason=""
 else
   case $(printf '%s' "$report" | tr -d ' \t\r\n') in
     *'"matches_head":false'*) policy=false ;;
@@ -39,12 +40,18 @@ else
   analyzed=$(printf '%s' "$compact" | sed -n 's/.*"summary":{[^}]*"files_analyzed":\([0-9]*\).*/\1/p')
   excluded=$(printf '%s' "$compact" | sed -n 's/.*"excluded":\[\([^]]*\)\].*/\1/p')
   unanalyzed=false
+  unanalyzed_reason=""
   case $worktree in
     *'"modified":'[1-9]*|*'"added":'[1-9]*|*'"deleted":'[1-9]*|*'"untracked":'[1-9]*)
-      case $excluded in
-        *'"language":"typescript"'*|*'"language":"tsx"'*) [ "${analyzed:-1}" -eq 0 ] && unanalyzed=true ;;
-      esac ;;
+      if [ "${analyzed:-1}" -eq 0 ]; then
+        groups=$(printf '%s' "$excluded" | tr '{' '\n' | grep -e '"language":"typescript"' -e '"language":"tsx"' | grep -v '"reason":"test_only"')
+        if [ -n "$groups" ]; then
+          unanalyzed=true
+          unanalyzed_reason=$(printf '%s\n' "$groups" | head -n 1 | sed -n 's/.*"reason":"\([^"]*\)".*/\1/p' | tr -cd 'A-Za-z0-9_. -')
+        fi
+      fi ;;
   esac
+  [ "$unanalyzed" = true ] && [ -z "$unanalyzed_reason" ] && unanalyzed_reason="no reason given"
 fi
 problem=""
 case $rc in
@@ -57,7 +64,7 @@ case $rc in
   1|2) problem="the review did not run (exit $rc)" ;;
   *) problem="the review is incomplete: a project or working-tree input was not analyzed (exit $rc)" ;;
 esac
-[ -z "$problem" ] && [ "$unanalyzed" = true ] && problem="no changed TypeScript file was analyzed, so this review says nothing about them. Check the tsconfig, or run coach codesignal --worktree --scope all"
+[ -z "$problem" ] && [ "$unanalyzed" = true ] && problem="no changed TypeScript file was analyzed: its TypeScript group was excluded for reason \"$unanalyzed_reason\", so this review says nothing about those files. Run coach codesignal --worktree --scope all to read them"
 [ -z "$problem" ] && [ "${new:-0}" -eq 0 ] && exit 0
 reason=""
 [ -n "$problem" ] && reason="coach self-review is not clean: $problem. Tell the user."

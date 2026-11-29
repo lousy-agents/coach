@@ -24,7 +24,7 @@ func renderProjectScopeSection(b *strings.Builder, scope *codesignal.ProjectScop
 func renderInclusionRule(b *strings.Builder, rule string) {
 	switch rule {
 	case projectmodel.InclusionRuleTSConfigIncludesNoTestClassification:
-		fmt.Fprintf(b, "inclusion: TypeScript files are those the snapshot tsconfig includes; production versus test classification is not applied (see #281).\n")
+		fmt.Fprintf(b, "inclusion: TypeScript files are those the snapshot tsconfig includes; project analysis does not classify tests by name, so a test file the tsconfig includes is analyzed too.\n")
 	default:
 		fmt.Fprintf(b, "inclusion: %s\n", rule)
 	}

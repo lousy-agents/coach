@@ -20,7 +20,7 @@ func TestGoFunctionWithoutSourcePositionRaisesTheNoSourcePositionCause(t *testin
 		t.Fatal("a path through a node with no position was treated as classified")
 	}
 
-	coverage := domain.CanonicalCoverage(domain.Coverage{Diagnostics: layerAmbiguity{}.diagnostics(nil, serviceLayer, true)})
+	coverage := domain.CanonicalCoverage(domain.Coverage{Diagnostics: goLayerApplied.diagnostics(nil, serviceLayer, true)})
 
 	if got := coverage.Diagnostics[0].Message; !containsAll(got, "has no source position, so its layer could not be decided", "a limit of the analysis, not of the policy") {
 		t.Fatalf("message does not name the cause the search raised: %q", got)

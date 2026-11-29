@@ -30,11 +30,12 @@ func BuildTypeScriptLayerBypass(ctx context.Context, snapshot fs.FS, meta Snapsh
 // instead computed independently below, so incompleteness is still reported
 // honestly at the result level even though it never suppresses a witness.
 //
-// That result-level Coverage.Complete still conflates two distinct causes
-// under one diagnostic code (DiagLayerBypassAmbiguousLayer covers both
-// tsLayerBypassRequiredLayerNodes' genuine ambiguous-layer search failure
-// and tsLayerBypassSearchFromSource's single-witness unclassified-node
-// case; see tsLayerBypassDiagnostics). A caller that treats this
+// That result-level Coverage.Complete still folds together three causes with
+// their own diagnostic codes: a required layer that matches no file
+// (DiagLayerBypassRequiredLayerUnmatched), a node on a followed path with no
+// source position (DiagLayerBypassAmbiguousLayer; see
+// tsLayerBypassDiagnostics) and a budget or deadline
+// (DiagLayerBypassBudgetExceeded). A caller that treats this
 // LayerBypassResult as the customer-facing verdict must re-derive
 // completeness per findable witness the way
 // internal/codesignalcli/ts_project_revision.go's tsBypassCoverageForFold
@@ -49,18 +50,18 @@ func BuildTypeScriptLayerBypassFromModel(budgetCtx context.Context, model Model,
 	adjacency := buildCallGraphAdjacency(model.CallFacts)
 	nodePositions := tsLayerBypassNodePositions(model.CallFacts)
 
-	requiredLayerNodes, ambiguousLayer := tsLayerBypassRequiredLayerNodes(model.Files, nodePositions, requiredLayer)
+	requiredLayerNodes, layerUnmatched := tsLayerBypassRequiredLayerNodes(model.Files, nodePositions, requiredLayer)
 
 	bypassAdjacency := adjacency
-	if !ambiguousLayer {
+	if !layerUnmatched {
 		bypassAdjacency = removeLayerNodesFromAdjacency(adjacency, requiredLayerNodes)
 	}
 
-	search := tsLayerBypassRunSearch(budgetCtx, sources, sinks, bypassAdjacency, nodePositions, requiredLayer, ambiguousLayer)
+	search := tsLayerBypassRunSearch(budgetCtx, sources, sinks, bypassAdjacency, nodePositions, requiredLayer, layerUnmatched)
 
-	diagnostics := tsLayerBypassDiagnostics(model.Coverage.Diagnostics, requiredLayer, layerAmbiguity{ambiguous: ambiguousLayer, unmatched: ambiguousLayer}, search.unclassifiedNodeSeen, search.truncatedSearch)
+	diagnostics := tsLayerBypassDiagnostics(model.Coverage.Diagnostics, requiredLayer, layerUnmatched, search.unclassifiedNodeSeen, search.truncatedSearch)
 
-	complete := model.Coverage.Complete && !tsReachabilityHasGap(model.Coverage.Diagnostics) && !ambiguousLayer && !search.truncatedSearch
+	complete := model.Coverage.Complete && !tsReachabilityHasGap(model.Coverage.Diagnostics) && !layerUnmatched && !search.truncatedSearch
 
 	sort.Slice(search.witnesses, func(i, j int) bool {
 		if search.witnesses[i].Source != search.witnesses[j].Source {
@@ -99,8 +100,19 @@ func tsLayerBypassSinks(facts []ReachabilityFact) []string {
 	return mapKeysSorted(seen)
 }
 
-func tsLayerBypassDiagnostics(base []Diagnostic, requiredLayer BypassLayer, ambiguity layerAmbiguity, unclassifiedNodeSeen, truncatedSearch bool) []Diagnostic {
-	diagnostics := ambiguity.diagnostics(base, requiredLayer, unclassifiedNodeSeen)
+// tsLayerBypassDiagnostics adds the diagnostic for each cause that happened and
+// no other. A layer that matches no file is unmatched and never also ambiguous,
+// since no search ran to be ambiguous about; a matched layer is ambiguous only
+// when a node on a followed path has no source position; the budget diagnostic
+// follows a budget or deadline alone.
+func tsLayerBypassDiagnostics(base []Diagnostic, requiredLayer BypassLayer, layerUnmatched, unclassifiedNodeSeen, truncatedSearch bool) []Diagnostic {
+	diagnostics := append([]Diagnostic{}, base...)
+	switch {
+	case layerUnmatched:
+		diagnostics = append(diagnostics, requiredLayerUnmatchedDiagnostic(requiredLayer))
+	case unclassifiedNodeSeen && !containsDiagnosticCode(diagnostics, DiagLayerBypassAmbiguousLayer):
+		diagnostics = append(diagnostics, Diagnostic{Code: DiagLayerBypassAmbiguousLayer})
+	}
 	if truncatedSearch && !containsDiagnosticCode(diagnostics, DiagLayerBypassBudgetExceeded) {
 		diagnostics = append(diagnostics, Diagnostic{Code: DiagLayerBypassBudgetExceeded})
 	}
