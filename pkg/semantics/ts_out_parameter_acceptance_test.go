@@ -98,7 +98,16 @@ function collectAndReturn(out: string[]): string[] { out.push("a"); return out; 
 			Entry("a readonly array type", `function collect(out: readonly string[]): void { out.push("a"); }`),
 			Entry("ReadonlyArray", `function collect(out: ReadonlyArray<string>): void { out.push("a"); }`),
 			Entry("Readonly of an object type", `function rename(out: Readonly<{ name: string }>): void { out.name = "a"; }`),
+			Entry("ReadonlyMap", `function store(out: ReadonlyMap<string, number>): void { out.set("a", 1); }`),
+			Entry("ReadonlySet", `function store(out: ReadonlySet<string>): void { out.add("a"); }`),
 		)
+
+		It("does not take a type that is only named like a readonly one for a readonly type", func() {
+			findings := analyzeTypeScriptMutations(`function collect(out: ReadonlyArray[]): void { out.push(null); }`)
+			Expect(findings).To(HaveLen(1))
+
+			expectOutParameterAdvice(findings[0])
+		})
 	})
 
 	When("a method or a function-like value declares the void return type", func() {
@@ -152,6 +161,8 @@ const collectAndReturn = function (out: string[]): string[] { out.push("a"); ret
 			Entry("no declared return type, which is never inferred", `function collect(out: string[]) { out.push("a"); }`),
 			Entry("an arrow function with no declared return type", `const collect = (out: string[]) => { out.push("a"); };`),
 			Entry("a promise of void, which is not void", `async function collect(out: string[]): Promise<void> { out.push("a"); }`),
+			Entry("a number", `function collect(out: string[]): number { return out.push("a"); }`),
+			Entry("a boolean", `function collect(out: string[]): boolean { out.push("a"); return true; }`),
 			Entry("a declared value that happens to be undefined", `function collect(out: string[]): undefined { out.push("a"); return undefined; }`),
 			Entry("a parameter with no declared type at all", `function collect(out): void { out.push("a"); }`),
 		)
