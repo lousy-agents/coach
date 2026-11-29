@@ -1,0 +1,95 @@
+package projectmodel
+
+import (
+	"context"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"github.com/lousy-agents/coach/internal/projectbridge"
+)
+
+type stubTSAnalyzer struct{ diagnostics []projectbridge.Diagnostic }
+
+func (s stubTSAnalyzer) Analyze(context.Context, projectbridge.Request) (projectbridge.Response, error) {
+	return projectbridge.Response{Coverage: projectbridge.Coverage{Phase: tsSidecarPhase, Diagnostics: s.diagnostics}}, nil
+}
+
+func TestNameTSConfigOutsideRootsChangesTheMessageOfTheNoConfigCauseOnly(t *testing.T) {
+	const denial = "no tsconfig.json was discovered while .ts/.tsx sources were provided"
+	other := projectbridge.Diagnostic{Code: "ts_file_budget", Message: "kept as it is"}
+	for name, tc := range map[string]struct {
+		files fstest.MapFS
+		roots []string
+		want  string
+	}{
+		"a tsconfig above the root": {
+			files: fstest.MapFS{"tsconfig.json": {Data: []byte("{}")}},
+			roots: []string{"src"},
+			want:  "no tsconfig.json was discovered under the policy's roots (src), but a tsconfig.json exists outside them (tsconfig.json): add its directory to the roots, or put a tsconfig.json under a root",
+		},
+		"the nearest and the farthest above a nested root": {
+			files: fstest.MapFS{"tsconfig.json": {Data: []byte("{}")}, "a/tsconfig.json": {Data: []byte("{}")}},
+			roots: []string{"a/b/c"},
+			want:  "no tsconfig.json was discovered under the policy's roots (a/b/c), but tsconfig.json files exist outside them (a/tsconfig.json, tsconfig.json): add their directories to the roots, or put a tsconfig.json under a root",
+		},
+		"two roots sharing one tsconfig above them name it once": {
+			files: fstest.MapFS{"tsconfig.json": {Data: []byte("{}")}},
+			roots: []string{"b", "a"},
+			want:  "no tsconfig.json was discovered under the policy's roots (a, b), but a tsconfig.json exists outside them (tsconfig.json): add its directory to the roots, or put a tsconfig.json under a root",
+		},
+		"tsconfig files above separate roots are named once each, in path order": {
+			files: fstest.MapFS{"tsconfig.json": {Data: []byte("{}")}, "a/tsconfig.json": {Data: []byte("{}")}, "z/tsconfig.json": {Data: []byte("{}")}},
+			roots: []string{"z/q", "a/q"},
+			want:  "no tsconfig.json was discovered under the policy's roots (a/q, z/q), but tsconfig.json files exist outside them (a/tsconfig.json, tsconfig.json, z/tsconfig.json): add their directories to the roots, or put a tsconfig.json under a root",
+		},
+		"a directory named tsconfig.json is not a tsconfig": {
+			files: fstest.MapFS{"tsconfig.json/inner.json": {Data: []byte("{}")}},
+			roots: []string{"src"},
+			want:  denial,
+		},
+		"a tsconfig beside the root, not above it": {
+			files: fstest.MapFS{"lib/tsconfig.json": {Data: []byte("{}")}},
+			roots: []string{"src"},
+			want:  denial,
+		},
+		"a tsconfig below the root is the sidecar's to find": {
+			files: fstest.MapFS{"src/tsconfig.json": {Data: []byte("{}")}},
+			roots: []string{"src"},
+			want:  denial,
+		},
+		"the roots are the whole repository": {
+			files: fstest.MapFS{"tsconfig.json": {Data: []byte("{}")}},
+			roots: nil,
+			want:  denial,
+		},
+		"the root is the repository root": {
+			files: fstest.MapFS{"tsconfig.json": {Data: []byte("{}")}},
+			roots: []string{"."},
+			want:  denial,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			analyzer := stubTSAnalyzer{diagnostics: []projectbridge.Diagnostic{{Code: diagTSNoProjectConfig, Message: denial}, other}}
+
+			model, err := buildTypeScriptModel(context.Background(), analyzer, tc.files, SnapshotMeta{}, TSSidecarOptions{Roots: tc.roots, Timeout: time.Second})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			var messages = map[string]string{}
+			for _, diagnostic := range model.Coverage.Diagnostics {
+				messages[diagnostic.Code] = diagnostic.Message
+			}
+			if messages[diagTSNoProjectConfig] != tc.want {
+				t.Errorf("the no-config cause says %q, want %q", messages[diagTSNoProjectConfig], tc.want)
+			}
+			if messages["ts_file_budget"] != other.Message {
+				t.Errorf("another cause says %q, want it unchanged", messages["ts_file_budget"])
+			}
+			if model.Coverage.Complete {
+				t.Error("the verdict became complete")
+			}
+		})
+	}
+}
