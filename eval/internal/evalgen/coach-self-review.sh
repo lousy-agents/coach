@@ -1,6 +1,6 @@
 #!/bin/sh
 # coach-self-review.sh [exit2|json]: run when a coding agent finishes a turn; the harness's payload arrives on stdin.
-# Clean means the review ran, no in-scope file went unread, no changed TypeScript file went unanalyzed, and the project policy on disk is the committed one.
+# Clean means the review ran, no in-scope file went unread, a change that excluded TypeScript still analyzed some file, and the project policy on disk is the committed one.
 # New findings (lifecycle introduced) are passed to the agent as advice: at most 10, in whole lines of at most 4000 bytes.
 # exit2 (Claude Code, Codex): the reason goes to stderr with exit 2.
 # json (GitHub Copilot): the reason goes in {"decision":"block","reason":"..."} on stdout with exit 0.
