@@ -914,7 +914,7 @@ path: , kind: worktree_scan_incomplete, message: an untracked nested repository 
 
 ## Lifecycle and counters
 
-A finding's fingerprint is computed from its rule, path, subject, evidence, and occurrence ordinal. It is not computed from its line, its severity, or `rule_version`. So a line shift or a severity change keeps the fingerprint, while a change of file path or of evidence gives the finding a new one. The `id` also includes the start position, so a line shift changes the `id` but not the fingerprint.
+A finding's fingerprint is computed from its rule, path, subject, evidence, and occurrence ordinal. It is not computed from its line, its severity, or `rule_version`. So a line shift or a severity change keeps the fingerprint, while a change of file path or of evidence gives the finding a new one. The fingerprints of `state.hidden_input_mutation` changed when its `rule_version` went from `"1"` to `"2"`: a report or stored finding made before then holds a fingerprint for each write, and none of them matches the one fingerprint that function and parameter now have. A diff that is scanned by one build, base and head both, is unaffected. A baseline kept from an earlier build reads, against a later one, as every earlier finding resolved and every current one introduced. The `id` also includes the start position, so a line shift changes the `id` but not the fingerprint.
 
 Every entry in `signals[]` is counted in exactly one of `introduced_signals`,
 `existing_signals`, `resolved_signals`, `baseline_signals`,
@@ -1303,6 +1303,14 @@ declared layers.` A policy with no `forbidden_imports` gets the count alone,
 with no `forbidden_imports` wording. `architecture.layer_bypass` is defined against
 `required_layer` alone, and file-local rules run on every analyzed file
 regardless of layers.
+
+### `state.hidden_input_mutation`
+
+A function that writes through one of its parameters yields one finding for each parameter, however many writes it makes. The finding's `subject` is `<function>:<parameter>`, its `location` is the first write, and its `related_locations` list every write in source order, the first included. The text report prints each as a `related: <path>:<line>` line. A write in a closure inside the function belongs to the function's finding. Two functions that share a name, such as two methods of one name on different receivers, or two anonymous callbacks under one function, are two findings, because the finding follows the declaration, not the name.
+
+The finding's `evidence` is `writes through parameter <parameter>`. It names no write, so adding a write to a function that is already reported leaves the finding's fingerprint as it was: the finding stays `existing`, and `changed` is true when any of its writes is in a changed range.
+
+`rule_version` is `"2"`. Version 1 reported one finding for each write, with the written expression as `evidence`. Which functions this rule reports is the same in both versions. The collapse changes the fingerprint of every finding of this rule once, as [Lifecycle and counters](#lifecycle-and-counters) says.
 
 ### `security.toctou_check_then_act`
 

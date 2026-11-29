@@ -19,22 +19,33 @@ func newHiddenInputMutationSignal(path string, finding semantics.Finding) Signal
 	}
 
 	return Signal{
-		RuleID:         "state.hidden_input_mutation",
-		RuleVersion:    "1",
-		Kind:           "hidden_input_mutation",
-		Category:       "state_management",
-		Severity:       "medium",
-		Confidence:     confidence,
-		Path:           path,
-		Subject:        finding.Name,
-		Location:       finding.Location,
-		Evidence:       finding.Evidence,
-		WhyItMatters:   hiddenInputMutationWhyItMatters,
-		Recommendation: recommendation,
-		SuggestedSkill: finding.SuggestedSkill,
+		RuleID:           "state.hidden_input_mutation",
+		RuleVersion:      "2",
+		Kind:             "hidden_input_mutation",
+		Category:         "state_management",
+		Severity:         "medium",
+		Confidence:       confidence,
+		Path:             path,
+		Subject:          finding.Name,
+		Location:         finding.Location,
+		Evidence:         finding.Evidence,
+		RelatedLocations: writeSites(path, finding),
+		WhyItMatters:     hiddenInputMutationWhyItMatters,
+		Recommendation:   recommendation,
+		SuggestedSkill:   finding.SuggestedSkill,
 		Provenance: Provenance{
 			Producer:    "semantics",
 			FindingKind: "mutates_input",
 		},
 	}
+}
+
+// writeSites lists every write the finding covers, so that a reader can jump to each. The signal's identity names no
+// write, so adding a write to a function that is already reported leaves the signal what it was.
+func writeSites(path string, finding semantics.Finding) []ProjectLocation {
+	sites := make([]ProjectLocation, 0, len(finding.RelatedLocations))
+	for _, location := range finding.RelatedLocations {
+		sites = append(sites, ProjectLocation{Path: path, Location: location})
+	}
+	return sites
 }
