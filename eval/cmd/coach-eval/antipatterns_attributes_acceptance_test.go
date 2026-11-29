@@ -124,7 +124,7 @@ var _ = Describe("coach-eval antipatterns: the confidence and the advice of an e
 		BeforeEach(func() {
 			repository = GinkgoT().TempDir()
 			Expect(os.MkdirAll(filepath.Join(repository, "docs"), 0o755)).To(Succeed())
-			Expect(os.WriteFile(filepath.Join(repository, "docs", "rules.md"), []byte("# Rules\n\n## state.hidden_input_mutation\n\nText.\n"), 0o644)).To(Succeed())
+			Expect(os.WriteFile(filepath.Join(repository, "docs", "rules.md"), []byte("# Rules\n\n## state.hidden_input_mutation\n\nText.\n\n## Repeated\n\n## Repeated\n\n## `Code` and more ##\n"), 0o644)).To(Succeed())
 		})
 
 		runWith := func(basis string) generateOutcome {
@@ -138,6 +138,8 @@ var _ = Describe("coach-eval antipatterns: the confidence and the advice of an e
 			},
 			Entry("the file", "docs/rules.md"),
 			Entry("a heading of the file", "docs/rules.md#statehidden_input_mutation"),
+			Entry("the heading of a name that is used again, which GitHub numbers", "docs/rules.md#repeated-1"),
+			Entry("a heading with code and closing marks, as GitHub writes its anchor", "docs/rules.md#code-and-more"),
 			Entry("an issue, which is not looked up", "#268"),
 		)
 
@@ -150,6 +152,7 @@ var _ = Describe("coach-eval antipatterns: the confidence and the advice of an e
 			},
 			Entry("a file that does not exist", "docs/missing.md"),
 			Entry("an anchor the file has no heading for", "docs/rules.md#no-such-heading"),
+			Entry("a numbered anchor past the headings of that name", "docs/rules.md#repeated-2"),
 		)
 	})
 })
