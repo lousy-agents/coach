@@ -69,6 +69,25 @@ var _ = Describe("a build failure names the file as a path in the repository (Gi
 		}
 	})
 
+	It("says it for the base commit that does not build, which the head commit fixes, as the issue's repro scans it", func() {
+		repo := newTempGitRepo()
+		lab := labWithService(packageThatDoesNotBuild)
+		commitFiles(repo, lab)
+		base := runGitInRepo(repo, "rev-parse", "HEAD")
+		commitFile(repo, "pkg/service/s.go", firstScreenService)
+
+		stdout, stderr, exitCode := runCoachBinary(commandPath, repo, os.Environ(),
+			"codesignal", "--base", base, "--project-config", ".lousy-agents/coach.json", "--format=json")
+
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		report := decodeCoachReport(stdout)
+		Expect(report.BaseProjectCoverage).NotTo(BeNil(), "the report has no base_project_coverage")
+		diagnostics := buildFailures(report.BaseProjectCoverage.Diagnostics)
+		Expect(diagnostics).NotTo(BeEmpty())
+		Expect(diagnostics[0].Message).To(Equal("pkg/service/s.go:4:2: undefined: undefinedThing"))
+		Expect(diagnostics[0].Path).To(Equal("."))
+	})
+
 	It("keeps the module's directory in the path when the module is not the root of the repository", func() {
 		report := decodeCoachReport(scan(nestedModuleLab(), "--format=json"))
 
