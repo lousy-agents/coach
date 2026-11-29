@@ -1,11 +1,15 @@
 package evalharness
 
-import "fmt"
+import (
+	"fmt"
 
-func scanAntipatterns(coach string, fixtures []antipattern) (antipatternTable, error) {
+	"github.com/lousy-agents/coach/eval/internal/evalgen"
+)
+
+func scanAntipatterns(coach string, fixtures []antipattern, tools *evalgen.TypeScriptTools) (antipatternTable, error) {
 	table := antipatternTable{Fixtures: []fixtureReport{}, Summary: antipatternSummary{NotCovered: []string{}, Incomplete: []string{}}}
 	for _, fixture := range fixtures {
-		report, err := scanFixture(coach, fixture)
+		report, err := scanFixture(coach, fixture, validityOf(fixture, tools))
 		if err != nil {
 			return antipatternTable{}, err
 		}
@@ -14,12 +18,12 @@ func scanAntipatterns(coach string, fixtures []antipattern) (antipatternTable, e
 	return table, nil
 }
 
-func scanFixture(coach string, fixture antipattern) (fixtureReport, error) {
-	bad, err := scanVariant(coach, fixture.dir, joinVariant(fixture.dir, "bad"))
+func scanFixture(coach string, fixture antipattern, valid validity) (fixtureReport, error) {
+	bad, err := scanVariant(coach, fixture.dir, joinVariant(fixture.dir, "bad"), valid)
 	if err != nil {
 		return fixtureReport{}, err
 	}
-	good, err := scanVariant(coach, fixture.dir, joinVariant(fixture.dir, "good"))
+	good, err := scanVariant(coach, fixture.dir, joinVariant(fixture.dir, "good"), valid)
 	if err != nil {
 		return fixtureReport{}, err
 	}

@@ -48,7 +48,12 @@ func Antipatterns(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "coach-eval antipatterns: %v\n", err)
 		return AntipatternsUnused
 	}
-	table, err := scanAntipatterns(coach, fixtures)
+	tools, err := typeScriptTools(fixtures)
+	if err != nil {
+		fmt.Fprintf(stderr, "coach-eval antipatterns: %v\n", err)
+		return AntipatternsUnused
+	}
+	table, err := scanAntipatterns(coach, fixtures, tools)
 	if err != nil {
 		fmt.Fprintf(stderr, "coach-eval antipatterns: %v\n", err)
 		return AntipatternsUnused

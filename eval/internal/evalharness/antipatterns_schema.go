@@ -12,6 +12,9 @@ import (
 // assertion needs and the duplicate and count rules apply to it as they apply to a manifest.
 func (a antipattern) schemaProblems(languages []string) []string {
 	var problems []string
+	if len(languages) > 1 {
+		problems = append(problems, "language: a fixture is scanned as one language, but lists "+strings.Join(languages, ", "))
+	}
 	for _, variant := range []struct {
 		name     string
 		findings expectedFindings
@@ -36,3 +39,19 @@ func (f expectedFinding) row(id string) evalmanifest.Row {
 }
 
 func joinProblems(problems []string) string { return strings.Join(problems, "; ") }
+
+// languages is what the fixture declares, or Go when it declares none.
+func (a antipattern) languages() []string {
+	if a.Language == nil {
+		return []string{"go"}
+	}
+	return *a.Language
+}
+
+// scanLanguage is the one language a fixture is scanned as, and whether it declares exactly one.
+func (a antipattern) scanLanguage() (string, bool) {
+	if len(a.languages()) != 1 {
+		return "", false
+	}
+	return a.languages()[0], true
+}

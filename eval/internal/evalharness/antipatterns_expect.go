@@ -73,6 +73,8 @@ type antipattern struct {
 	Seed   string `json:"seed"`
 	Status string `json:"status"`
 	Note   string `json:"note"`
+	// Language is the languages of the fixture, as the manifest schema names them; absent means Go, which is what every fixture was before it.
+	Language *[]string `json:"language,omitempty"`
 	// ExpectIncomplete says that the bad variant's scan is expected to be incomplete: the incomplete scan is the point.
 	ExpectIncomplete bool `json:"expect_incomplete"`
 	Expect           struct {
@@ -105,7 +107,7 @@ func loadAntipattern(dir, repo string) (antipattern, error) {
 	if fixture.Status == statusCovered && len(fixture.Expect.Bad) == 0 {
 		return antipattern{}, fmt.Errorf("fixture %s: a covered fixture must expect at least one finding on its bad variant", name)
 	}
-	if problems := append(fixture.schemaProblems([]string{"go"}), fixture.basisProblems(repo)...); len(problems) > 0 {
+	if problems := append(fixture.schemaProblems(fixture.languages()), fixture.basisProblems(repo)...); len(problems) > 0 {
 		return antipattern{}, fmt.Errorf("fixture %s: expect.json does not follow the manifest schema: %s", name, joinProblems(problems))
 	}
 	fixture.dir = dir
