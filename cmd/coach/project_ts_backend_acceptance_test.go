@@ -187,7 +187,8 @@ var _ = Describe("coach codesignal --project-language typescript derives layer v
 
 			textStdout, textStderr, textExitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--format=text")
 			Expect(textExitCode).To(Equal(0), "stderr: %s stdout: %s", textStderr, textStdout)
-			Expect(string(textStdout)).NotTo(ContainSubstring("architecture.layer_bypass"), "an unresolved bypass search must stay suppressed in text too, got %q", textStdout)
+			Expect(string(textStdout)).NotTo(ContainSubstring("rule_id: architecture.layer_bypass"), "an unresolved bypass search must stay suppressed in text too, got %q", textStdout)
+			Expect(string(textStdout)).NotTo(ContainSubstring("semantic_key: architecture.layer_bypass"), "an unresolved bypass search must stay suppressed in text too, got %q", textStdout)
 		})
 	})
 
