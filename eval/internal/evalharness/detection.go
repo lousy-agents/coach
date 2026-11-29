@@ -4,9 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"strings"
-
-	"github.com/lousy-agents/coach/eval/internal/evalgen"
 )
 
 // Detection commits the base and the mutated tree of every cached fixture to a repository of its own, scans each with
@@ -58,44 +55,4 @@ func printDetection(stdout io.Writer, table detectionTable, format string) {
 	}
 	encoded, _ := json.MarshalIndent(table, "", "  ")
 	fmt.Fprintf(stdout, "%s\n", encoded)
-}
-
-func scanDetection(coach, version string, fixtures []detectionFixture, tools *evalgen.TypeScriptTools) (detectionTable, []string, error) {
-	table := detectionTable{
-		Coach:    detectionCoachInfo{Version: version, Configuration: detectionConfiguration{Policy: policyPath, Scan: strings.Join(detectionScanArguments(""), " ")}},
-		Fixtures: []detectionFixtureReport{},
-	}
-	var violations []violation
-	var failures []string
-	for _, fixture := range fixtures {
-		run, err := runFixture(coach, fixture, tools)
-		if err != nil {
-			return detectionTable{}, nil, err
-		}
-		found := fixture.violations(run.base, run.mutated)
-		table.add(fixture, run, found)
-		violations = append(violations, found...)
-		for _, one := range found {
-			failures = append(failures, fmt.Sprintf("fixture %s: %s", fixture.id, one.text))
-		}
-	}
-	table.Rules = ruleReports(fixtures, violations)
-	table.summarise()
-	return table, failures, nil
-}
-
-// detectionTypeScriptTools finds the pinned compiler when a fixture is TypeScript, and refuses, naming that fixture,
-// when it is not there: a TypeScript fixture that went unscanned would read as one that passed.
-func detectionTypeScriptTools(fixtures []detectionFixture) (*evalgen.TypeScriptTools, error) {
-	for _, fixture := range fixtures {
-		if !fixture.typeScript() {
-			continue
-		}
-		tools, err := evalgen.ResolveTypeScriptTools(".")
-		if err != nil {
-			return nil, fmt.Errorf("fixture %s is TypeScript, which is scanned with the pinned compiler (set EVAL_TSC, or run mise run js-install): %v", fixture.id, err)
-		}
-		return &tools, nil
-	}
-	return nil, nil
 }

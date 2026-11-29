@@ -14,7 +14,7 @@ func ruleReports(fixtures []detectionFixture, violations []violation) []detectio
 	for _, rule := range contractRules {
 		report := detectionRuleReport{RuleID: rule}
 		for _, fixture := range fixtures {
-			report.count(fixture, rule)
+			report.count(fixture.rowsOf(rule))
 		}
 		report.judge(violations)
 		reports = append(reports, report)
@@ -22,11 +22,19 @@ func ruleReports(fixtures []detectionFixture, violations []violation) []detectio
 	return reports
 }
 
-func (r *detectionRuleReport) count(fixture detectionFixture, rule string) {
-	for _, row := range fixture.rows {
-		if row.RuleID != rule {
-			continue
+// rowsOf are the rows of a fixture that name a rule.
+func (f detectionFixture) rowsOf(rule string) []evalmanifest.Row {
+	var rows []evalmanifest.Row
+	for _, row := range f.rows {
+		if row.RuleID == rule {
+			rows = append(rows, row)
 		}
+	}
+	return rows
+}
+
+func (r *detectionRuleReport) count(rows []evalmanifest.Row) {
+	for _, row := range rows {
 		switch row.Expect {
 		case evalmanifest.Fire:
 			r.Fire++
@@ -36,29 +44,6 @@ func (r *detectionRuleReport) count(fixture detectionFixture, rule string) {
 			r.KnownMiss++
 		case evalmanifest.Contested:
 			r.Contested++
-		}
-	}
-}
-
-// judge sets the status of the rule from its rows, and the result from the violations about it.
-func (r *detectionRuleReport) judge(violations []violation) {
-	switch {
-	case r.Fire+r.MustNotFire > 0:
-		r.Status, r.Result = ruleCovered, detectionPass
-	case r.KnownMiss+r.Contested > 0:
-		r.Status, r.Reason = ruleKnownMiss, reasonOnlyMiss
-		if r.KnownMiss > 0 {
-			r.Result = detectionMiss
-		}
-	default:
-		r.Status, r.Reason = ruleNotCovered, reasonNoRow
-	}
-	for _, found := range violations {
-		if found.rule == r.RuleID {
-			r.Result = detectionFail
-			if found.kind == violationPromote {
-				r.Result = detectionNowCovered
-			}
 		}
 	}
 }
