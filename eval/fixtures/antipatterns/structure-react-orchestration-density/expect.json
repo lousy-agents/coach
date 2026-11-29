@@ -1,0 +1,22 @@
+{
+  "id": "structure-react-orchestration-density",
+  "name": "React component orchestrating several state domains, transitions and branches",
+  "source": "docs/cli-codesignal.md, rule text under ### Severity (line 1043): a TypeScript or TSX component with at least 3 unique state domains, at least 1 coordinated transition and at least 3 workspace branches, with one supporting signal, emits medium. Escalation text under ### Report order (line 1088): the rule also carries high confidence. Language table under ## Rule IDs (line 1204): TS/TSX component facts",
+  "seed": "hand-authored from the documented thresholds, before any run of coach; the docs do not define state domain, coordinated transition, workspace branch or supporting signal beyond their names",
+  "status": "not_covered",
+  "language": [
+    "tsx"
+  ],
+  "expect": {
+    "bad": [
+      {
+        "rule_id": "structure.react_component_orchestration_density",
+        "path": "src/features/workspace/Workspace.tsx",
+        "subject": "Workspace",
+        "basis": "docs/cli-codesignal.md#severity"
+      }
+    ],
+    "good": "none"
+  },
+  "note": "Known miss, recorded without adjusting the fixture: structure.react_component_orchestration_density does not fire on the bad variant at the first run. The reason is that the docs define the thresholds (3 unique state domains, 1 coordinated transition, 3 workspace branches, one supporting signal) but not what counts as a state domain, a coordinated transition, a workspace branch or a supporting signal, so the reading in this fixture is the author's, not the rule's."
+}
