@@ -1317,6 +1317,8 @@ regardless of layers.
 
 A function that writes through one of its parameters yields one finding for each parameter, however many writes it makes. The finding's `subject` is `<function>:<parameter>`, its `location` is the first write, and its `related_locations` list every write in source order, the first included. The text report prints each as a `related: <path>:<line>` line. A write in a closure inside the function belongs to the function's finding. Two functions that share a name, such as two methods of one name on different receivers, or two anonymous callbacks under one function, are two findings, because the finding follows the declaration, not the name.
 
+A write or mutating call counts when its receiver reaches the parameter through any number of parentheses, non-null assertions (`p!`), and type assertions (`p as T`, `<T>p`, `p satisfies T`), so `(violations as Violation[]).push(x)` is reported as `violations.push(x)` is, which is how a `readonly` parameter is written to.
+
 The finding's `evidence` is `writes through parameter <parameter>`. It names no write, so adding a write to a function that is already reported leaves the finding's fingerprint as it was: the finding stays `existing`, and `changed` is true when any of its writes is in a changed range.
 
 `rule_version` is `"2"`. Version 1 reported one finding for each write, with the written expression as `evidence`. Which functions this rule reports is the same in both versions. The collapse changes the fingerprint of every finding of this rule once, as [Lifecycle and counters](#lifecycle-and-counters) says.
