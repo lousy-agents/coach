@@ -34,7 +34,9 @@ func assembleReport(
 		report.ProjectFacts = projectFacts
 		report.ProjectSummary = projectSummary
 		report.ProjectCoverage = projectCoverage
-		report.BaseProjectCoverage = incompleteBaseCoverage(input)
+		if input.ProjectBaseAnalyzed && !completeProjectCoverage(input.BaseProjectCoverage) {
+			report.BaseProjectCoverage = input.BaseProjectCoverage
+		}
 
 		prov := buildProjectProvenance(input, options)
 		report.ProjectProvenance = prov
@@ -44,13 +46,4 @@ func assembleReport(
 		report.ProjectNextActions = buildNextActions(options, cnm, diagnostics)
 	}
 	return report
-}
-
-// incompleteBaseCoverage is the base side's coverage when a base side was analyzed and did not complete, and nil
-// otherwise: a baseline or head-only scan, a base that was expected but unavailable, and a complete base carry none.
-func incompleteBaseCoverage(input Input) *domain.Coverage {
-	if !input.ProjectBaseAnalyzed || completeProjectCoverage(input.BaseProjectCoverage) {
-		return nil
-	}
-	return input.BaseProjectCoverage
 }
