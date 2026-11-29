@@ -11,19 +11,22 @@ import (
 	"github.com/lousy-agents/coach/pkg/semantics"
 )
 
+// goImportsFunc returns the imports of one Go source, or the error that analysing it returned.
+type goImportsFunc func(path string, content []byte) ([]semantics.ImportFeature, error)
+
 func analyzeGoSources(
 	snapshot fs.FS,
-	analyzer *semantics.Analyzer,
+	imports goImportsFunc,
+	workers int,
 	allFiles []string,
 	modules map[string]*modfile.File,
 	packageFiles map[string][]string,
 	fileModule map[string]string,
 	budgets GoBudgets,
-	memo *GoAnalysisMemo,
 ) (files []File, edges []ImportEdge, unresolvedEdges, excludedEdges int, truncated bool, diagnostics []Diagnostic) {
-	analysis := goSourceAnalysis{files: make([]File, 0, len(allFiles)), memo: memo}
+	analysis := goSourceAnalysis{files: make([]File, 0, len(allFiles))}
 	for _, f := range allFiles {
-		if analysis.consume(snapshot, analyzer, f, modules, packageFiles, fileModule, budgets) {
+		if analysis.consume(snapshot, imports, f, modules, packageFiles, fileModule, budgets) {
 			break
 		}
 	}
@@ -39,12 +42,11 @@ type goSourceAnalysis struct {
 	diagnostics     []Diagnostic
 	filesProcessed  int
 	bytesProcessed  int64
-	memo            *GoAnalysisMemo
 }
 
 func (a *goSourceAnalysis) consume(
 	snapshot fs.FS,
-	analyzer *semantics.Analyzer,
+	analyzeImports goImportsFunc,
 	f string,
 	modules map[string]*modfile.File,
 	packageFiles map[string][]string,
@@ -70,7 +72,7 @@ func (a *goSourceAnalysis) consume(
 	a.files = append(a.files, File{ID: "file:" + f, Path: f, Language: "go"})
 	a.filesProcessed++
 
-	imports, analyzeErr := goImports(a.memo, analyzer, f, content)
+	imports, analyzeErr := analyzeImports(f, content)
 	if analyzeErr != nil {
 		code := DiagFileUnavailable
 		if errors.Is(analyzeErr, semantics.ErrSyntax) {
