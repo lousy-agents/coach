@@ -9,26 +9,59 @@ import (
 )
 
 var (
-	gnuAlternation     = regexp.MustCompile(`(^|[^\\])(\\\\)*\\[|+?]`)
-	escapeInBracket    = regexp.MustCompile(`\[[^\]]*\\[nt][^\]]*\]`)
-	sedOrGrepStatement = regexp.MustCompile(`(^|[^A-Za-z0-9_])(sed|grep) `)
+	flagWord         = regexp.MustCompile(`^-[A-Za-z]+$`)
+	gnuAlternation   = regexp.MustCompile(`(^|[^\\])(\\\\)*\\[|+?]`)
+	gnuEscapedLetter = regexp.MustCompile(`(^|[^\\])(\\\\)*\\[ntswbdSWB<>]`)
+	statement        = regexp.MustCompile(`(^|[^A-Za-z0-9_])(sed|grep) `)
 )
 
+// The options POSIX 2008 defines for each command. grep -o is not one of them and is allowed: BSD grep and busybox have it.
+var posixOptions = map[string]string{"sed": "nef", "grep": "EFceflinqsvxo"}
+
 // posixProblems is every form of the script's sed and grep commands that POSIX does not define and GNU does, which a Mac's
-// BSD sed or busybox refuses (GitHub issue #973).
+// BSD sed or busybox refuses (GitHub issue #973): a quoted expression left open at the end of a line, an option POSIX does
+// not have, and in an expression a GNU escape (\n, \t, \s, \w, \b, \d, \<, \>) or GNU's \|, \+ and \?.
 func posixProblems(script string) []string {
 	var problems []string
 	for _, line := range strings.Split(script, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), "#") || !sedOrGrepStatement.MatchString(line) {
+		if strings.HasPrefix(strings.TrimSpace(line), "#") || !statement.MatchString(line) {
 			continue
 		}
-		switch {
-		case strings.Count(line, "'")%2 != 0:
+		if strings.Count(line, "'")%2 != 0 {
 			problems = append(problems, "an expression across lines: "+line)
-		case gnuAlternation.MatchString(line):
-			problems = append(problems, `a GNU alternation or repetition (\|, \+, \?): `+line)
-		case escapeInBracket.MatchString(line):
-			problems = append(problems, "an escape in a bracket expression: "+line)
+			continue
+		}
+		for _, command := range shellCommands(line) {
+			problems = append(problems, commandProblems(command, line)...)
+		}
+	}
+	return problems
+}
+
+func commandProblems(words []string, line string) []string {
+	options, known := posixOptions[words[0]]
+	if !known {
+		return nil
+	}
+	var problems []string
+	for _, word := range words[1:] {
+		switch {
+		case strings.HasPrefix(word, "--"):
+			problems = append(problems, words[0]+" "+word+" is not a POSIX option: "+line)
+		case flagWord.MatchString(word):
+			problems = append(problems, unknownOptions(words[0], word, options, line)...)
+		case gnuAlternation.MatchString(word), gnuEscapedLetter.MatchString(word):
+			problems = append(problems, "a GNU-only form in a "+words[0]+" expression: "+line)
+		}
+	}
+	return problems
+}
+
+func unknownOptions(command, word, options, line string) []string {
+	var problems []string
+	for _, letter := range word[1:] {
+		if !strings.ContainsRune(options, letter) {
+			problems = append(problems, command+" -"+string(letter)+" is not a POSIX option: "+line)
 		}
 	}
 	return problems
