@@ -93,7 +93,7 @@ func runSmokeScript(options smokeOptions) smokeRun {
 	}
 	workdir := GinkgoT().TempDir()
 	logPath := filepath.Join(GinkgoT().TempDir(), "smoke.log")
-	evidencePath := filepath.Join(GinkgoT().TempDir(), "evidence.json")
+	evidencePath := filepath.Join(GinkgoT().TempDir(), "smoke-evidence", "evidence.json")
 
 	command := exec.Command(repositoryPath(releaseArchiveSmokeScript), archive, checksums, smokeDir, evidencePath)
 	command.Dir = workdir
