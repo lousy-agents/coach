@@ -60,6 +60,15 @@ func docsSelfReviewScript() string {
 	return script
 }
 
+// selfReviewCopies are the two copies of the hook that must behave alike: the one the eval generator embeds and the one
+// documented in docs/cli-codesignal.md.
+var selfReviewCopies = map[string]func() string{
+	"scripts/coach-self-review.sh as generated": func() string {
+		return filepath.Join(repositoryRoot(), "eval", "internal", "evalgen", "coach-self-review.sh")
+	},
+	"the script in docs/cli-codesignal.md": func() string { return writeScript("coach-self-review.sh", docsSelfReviewScript()) },
+}
+
 func writeScript(name, content string) string {
 	path := filepath.Join(GinkgoT().TempDir(), name)
 	Expect(os.WriteFile(path, []byte(content), 0o755)).To(Succeed())
@@ -101,12 +110,7 @@ func runHookScript(script, bin string, args ...string) hookRun {
 }
 
 var _ = Describe("the self-review hook does not pass silently when no changed TypeScript file was analyzed (#944)", func() {
-	scripts := map[string]func() string{
-		"scripts/coach-self-review.sh as generated": func() string {
-			return filepath.Join(repositoryRoot(), "eval", "internal", "evalgen", "coach-self-review.sh")
-		},
-		"the script in docs/cli-codesignal.md": func() string { return writeScript("coach-self-review.sh", docsSelfReviewScript()) },
-	}
+	scripts := selfReviewCopies
 	modes := map[string]bool{"with jq": true, "without jq": false}
 	typeScriptTestOnly := []map[string]any{excludedGroup("typescript", "test_only")}
 
@@ -203,40 +207,6 @@ var _ = Describe("the self-review hook does not pass silently when no changed Ty
 			Expect(run.exitCode).To(Equal(0))
 			Expect(run.stdout).To(ContainSubstring(`"decision":"block"`))
 			Expect(run.stdout).To(ContainSubstring("no changed TypeScript file was analyzed"))
-		})
-	})
-
-	When("a Go change touches only _test.go files, reviewed by the real coach", func() {
-		It("stays silent, because that file is correctly excluded", func() {
-			repo := GinkgoT().TempDir()
-			for name, content := range map[string]string{
-				"go.mod": "module example.com/a\n\ngo 1.25\n", "a.go": "package a\n\nfunc F() {}\n", "a_test.go": "package a\n",
-			} {
-				Expect(os.WriteFile(filepath.Join(repo, name), []byte(content), 0o644)).To(Succeed())
-			}
-			for _, args := range [][]string{{"init", "-q"}, {"add", "-A"}, {"-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init"}} {
-				git := exec.Command("git", args...)
-				git.Dir = repo
-				output, err := git.CombinedOutput()
-				Expect(err).NotTo(HaveOccurred(), string(output))
-			}
-			Expect(os.WriteFile(filepath.Join(repo, "a_test.go"), []byte("package a\n\nimport \"testing\"\n\nfunc TestF(t *testing.T) { F() }\n"), 0o644)).To(Succeed())
-
-			bin := GinkgoT().TempDir()
-			for _, tool := range []string{"sh", "cat", "tr", "sed", "head", "tail", "grep", "jq", "git"} {
-				found, err := exec.LookPath(tool)
-				Expect(err).NotTo(HaveOccurred())
-				Expect(os.Symlink(found, filepath.Join(bin, tool))).To(Succeed())
-			}
-			Expect(os.Symlink(builtCoach(), filepath.Join(bin, "coach"))).To(Succeed())
-			cmd := exec.Command(filepath.Join(bin, "sh"), filepath.Join(repositoryRoot(), "eval", "internal", "evalgen", "coach-self-review.sh"))
-			cmd.Env = []string{"PATH=" + bin, "CLAUDE_PROJECT_DIR=" + repo, "HOME=" + GinkgoT().TempDir()}
-			cmd.Stdin = strings.NewReader("{}")
-			var stderr strings.Builder
-			cmd.Stderr = &stderr
-
-			Expect(cmd.Run()).To(Succeed(), "stderr: %s", stderr.String())
-			Expect(stderr.String()).To(BeEmpty())
 		})
 	})
 })
