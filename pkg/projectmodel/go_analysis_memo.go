@@ -14,20 +14,28 @@ import (
 // An entry is keyed on the bytes and nothing else: a path that holds other bytes in the other revision, as a
 // working-tree file that git converted on checkout does, is a different entry, and the same bytes at another path
 // are the same one, since the imports and their positions are in the bytes and each caller builds its own edges
-// from the path it read them at. Only an analysis that succeeded is stored, so a file that does not parse is
-// analysed, and reported, by every call that reads it.
+// from the path it read them at. Only an analysis that succeeded is reused, so a file that does not parse is
+// analysed, and reported, by every call that reads it. Calls on several goroutines that hold the same bytes wait
+// for the first one's analysis instead of repeating it.
 //
 // A memo belongs to calls that build their analyzers alike; BuildGoModel always does.
 type GoAnalysisMemo struct {
 	mu       sync.Mutex
-	imports  map[[sha256.Size]byte][]semantics.ImportFeature
+	entries  map[[sha256.Size]byte]*memoEntry
 	analyses int
 	reused   int
 }
 
+// memoEntry is one distinct bytes' analysis; ready is closed when the first call that held them has finished.
+type memoEntry struct {
+	ready   chan struct{}
+	imports []semantics.ImportFeature
+	ok      bool
+}
+
 // NewGoAnalysisMemo returns an empty memo for one run.
 func NewGoAnalysisMemo() *GoAnalysisMemo {
-	return &GoAnalysisMemo{imports: map[[sha256.Size]byte][]semantics.ImportFeature{}}
+	return &GoAnalysisMemo{entries: map[[sha256.Size]byte]*memoEntry{}}
 }
 
 // Analyses is how many files were analysed, whether the analysis succeeded or not; a file that took the analysis
@@ -50,13 +58,19 @@ func goImports(memo *GoAnalysisMemo, analyzer *semantics.Analyzer, path string, 
 	if memo == nil {
 		return analyzedImports(analyzer, path, content)
 	}
-	key := sha256.Sum256(content)
-	if imports, ok := memo.recall(key); ok {
-		return imports, nil
+	entry, first := memo.claim(sha256.Sum256(content))
+	if first {
+		imports, err := analyzedImports(analyzer, path, content)
+		memo.finish(entry, imports, err)
+		return imports, err
 	}
-	imports, err := analyzedImports(analyzer, path, content)
-	memo.record(key, imports, err)
-	return imports, err
+	<-entry.ready
+	if entry.ok {
+		memo.countReuse()
+		return entry.imports, nil
+	}
+	memo.countAnalysis()
+	return analyzedImports(analyzer, path, content)
 }
 
 func analyzedImports(analyzer *semantics.Analyzer, path string, content []byte) ([]semantics.ImportFeature, error) {
@@ -71,21 +85,32 @@ func analyzedImports(analyzer *semantics.Analyzer, path string, content []byte) 
 	return result.Imports, nil
 }
 
-func (m *GoAnalysisMemo) recall(key [sha256.Size]byte) ([]semantics.ImportFeature, bool) {
+// claim returns the entry of the bytes, and whether the caller is the first to hold them and so analyses them.
+func (m *GoAnalysisMemo) claim(key [sha256.Size]byte) (entry *memoEntry, first bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	imports, ok := m.imports[key]
-	if ok {
-		m.reused++
+	if entry, ok := m.entries[key]; ok {
+		return entry, false
 	}
-	return imports, ok
+	entry = &memoEntry{ready: make(chan struct{})}
+	m.entries[key] = entry
+	m.analyses++
+	return entry, true
 }
 
-func (m *GoAnalysisMemo) record(key [sha256.Size]byte, imports []semantics.ImportFeature, err error) {
+func (m *GoAnalysisMemo) finish(entry *memoEntry, imports []semantics.ImportFeature, err error) {
+	entry.imports, entry.ok = imports, err == nil
+	close(entry.ready)
+}
+
+func (m *GoAnalysisMemo) countReuse() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.reused++
+}
+
+func (m *GoAnalysisMemo) countAnalysis() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.analyses++
-	if err == nil {
-		m.imports[key] = imports
-	}
 }
