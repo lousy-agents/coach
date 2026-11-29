@@ -51,7 +51,7 @@ review structurally cannot see.
      `REACHABILITY_ALGORITHM` in
      `js/semantics/src/project-sidecar/reachability-registry.ts`, which
      `TSReachabilityAlgorithm` mirrors in Go and which must stay equal to it.
-     Those registries' own comments require it. A call-graph change can alter the reachability and layer-bypass evidence, so it is a trigger or evidence change for those rules: `CallGraphAlgorithm` (`pkg/projectmodel/go_callgraph.go`) names the pinned backend, and `TestCallGraphAlgorithmVersionMatchesGoMod` pins it to `go.mod`'s `x/tools`. A bump also updates the layer
+     Those registries' own comments require it. A change to how Go calls are resolved (`pkg/projectmodel` call-graph construction) bumps the `@N` in `CallGraphAlgorithm` (`pkg/projectmodel/go_callgraph.go`); its x/tools suffix is held to go.mod by a test. A bump also updates the layer
      versions in `docs/cli-codesignal.md` and the specs and goldens that pin
      `rule_version`. `docs/cli-codesignal.md` defines `rule_version` as tracking
      trigger and evidence only, so a severity-only change needs no bump. A
