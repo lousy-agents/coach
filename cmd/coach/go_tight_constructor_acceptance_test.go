@@ -126,7 +126,43 @@ func baselineTightSignals(path, source string) []codesignal.Signal {
 	return tightSignals(report, path)
 }
 
+// issue1005Lab is the lab #1005 and #876 describe: store.go holding NewStore() (*Store, error), which calls
+// sql.Open("postgres", os.Getenv("DATABASE_URL")) on one line.
+const issue1005Lab = `package store
+
+import (
+	"database/sql"
+	"os"
+)
+
+type Store struct{ db *sql.DB }
+
+func NewStore() (*Store, error) {
+	db, err := sql.Open("postgres", os.Getenv("DATABASE_URL"))
+	if err != nil {
+		return nil, err
+	}
+	return &Store{db: db}, nil
+}
+`
+
 var _ = Describe("coupling.tight_constructor_init reports a Go constructor that does real work (#876)", func() {
+	It("reports #1005's own lab with advice that fits it and one related line, where a constructor opens a database from the environment on one line", func() {
+		repo := newTempGitRepo()
+		commitFile(repo, "store.go", issue1005Lab)
+
+		stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo)
+
+		Expect(exitCode).To(Equal(0), string(stderr))
+		text := string(stdout)
+		Expect(strings.Count(text, "rule_id: "+tightConstructorRuleID)).To(Equal(1))
+		Expect(text).To(ContainSubstring("machine_evidence.calls: os.Getenv,sql.Open\n"))
+		Expect(text).To(ContainSubstring("through its parameters"), "advice that fits a constructor that reads the environment or opens a database")
+		Expect(text).NotTo(ContainSubstring("instantiating"), "nothing here instantiates anything")
+		Expect(strings.Count(text, "related: store.go:")).To(Equal(1), "one related line for each distinct line: both calls are on line 11")
+		Expect(text).To(ContainSubstring("related: store.go:11\n"))
+	})
+
 	It("reports one finding for a constructor, however many calls it makes, naming each call", func() {
 		signals := baselineTightSignals("store.go", goStoreThreeCalls)
 

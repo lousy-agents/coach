@@ -11,6 +11,12 @@
         "path": "store/store.go",
         "subject": "NewStore",
         "count": 1
+      },
+      {
+        "rule_id": "coupling.tight_constructor_init",
+        "path": "issue/store.go",
+        "subject": "NewStore",
+        "count": 1
       }
     ],
     "good": "none"
