@@ -4,8 +4,8 @@ import (
 	"github.com/lousy-agents/coach/pkg/semantics/internal/engine"
 )
 
-// tsWrittenMember splits a write target into the object it writes through, past parentheses and non-null
-// assertions, and the name of the member: a property name, or a string literal key with no escape sequence.
+// tsWrittenMember splits a write target into the object it writes through, past parentheses, non-null
+// assertions and type assertions, and the name of the member: a property name, or a string literal key with no escape sequence.
 func tsWrittenMember(written engine.Node, source []byte) (object engine.Node, member string, ok bool) {
 	if written == nil {
 		return nil, "", false
@@ -28,9 +28,9 @@ func tsWrittenMember(written engine.Node, source []byte) (object engine.Node, me
 	return nil, "", false
 }
 
-// tsWithoutWrappers returns the expression inside any number of parentheses and non-null assertions.
+// tsWithoutWrappers returns the expression inside any number of parentheses, non-null assertions and type assertions.
 func tsWithoutWrappers(expr engine.Node) engine.Node {
-	for expr != nil && (expr.Kind() == "parenthesized_expression" || expr.Kind() == "non_null_expression") {
+	for expr != nil && tsIsExpressionWrapper(expr.Kind()) {
 		expr = tsWrappedExpressionInner(expr)
 	}
 	return expr

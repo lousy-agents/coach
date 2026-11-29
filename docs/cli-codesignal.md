@@ -1212,7 +1212,7 @@ member of a union or an intersection spelled that way). Every
 other mutation keeps `confidence: medium` and the advice to return a copy: a function with no written
 return type, a `Promise<void>`, a parameter with no written type, a `readonly` parameter, and a direct
 assignment (`cfg.name = x`, `cfg["name"] = x`, `cfg.count++`, `delete cfg.name`, with the parameter in
-parentheses or non-null, and a member declared with a quoted key) to a member that the parameter's own
+parentheses, non-null or a type assertion, and a member declared with a quoted key) to a member that the parameter's own
 inline object type declares `readonly` (`cfg: { readonly name: string }`), whose mutation contradicts its
 declared type; the writes through one parameter of one function are one finding, so one such write keeps
 `medium` for all of them. A write to another member of that type, and a mutating call through a `readonly`
