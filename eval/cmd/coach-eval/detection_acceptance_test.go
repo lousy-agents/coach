@@ -1,0 +1,280 @@
+package main_test
+
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+var _ = Describe("coach-eval detection: per-rule H3 from cached fixtures (#784)", func() {
+	var (
+		fixtures string
+		log      string
+	)
+
+	BeforeEach(func() {
+		fixtures = GinkgoT().TempDir()
+		log = filepath.Join(GinkgoT().TempDir(), "coach.log")
+	})
+
+	writeLayerFixture := func(baseReport, mutatedReport string, rows ...string) {
+		detectionFixture{key: "layer", rows: rows, base: detectionTree(baseReport, nil), mutated: detectionTree(mutatedReport, nil)}.write(fixtures)
+	}
+
+	It("passes a fixture whose mutated tree reports exactly its declared row and whose base is clean, and prints the table", func() {
+		writeLayerFixture(reportOf(), reportOf(violationSignal()), violationRow("fire"))
+
+		outcome := runDetection(fixtures, detectionCoach(""))
+
+		Expect(outcome.exitCode).To(Equal(0), outcome.stderr)
+		table := decodeDetection(outcome.stdout)
+		Expect(table.Fixtures).To(HaveLen(1))
+		Expect(table.Fixtures[0].ID).To(Equal("layer"))
+		Expect(table.Fixtures[0].Result).To(Equal("pass"))
+		Expect(table.Summary.Pass).To(Equal(1))
+		rule := table.Rules[ruleOf(table, violationRule)]
+		Expect(rule.Status).To(Equal("covered"))
+		Expect(rule.Fire).To(Equal(1))
+		Expect(rule.Result).To(Equal("pass"))
+	})
+
+	DescribeTable("exits 1 and names the fixture, the rule and the cause when the mutated tree does not match its declared rows",
+		func(report string, rows []string, cause string) {
+			writeLayerFixture(reportOf(), report, rows...)
+
+			outcome := runDetection(fixtures, detectionCoach(""))
+
+			Expect(outcome.exitCode).To(Equal(1), outcome.stderr)
+			Expect(outcome.stderr).To(ContainSubstring("layer"))
+			Expect(outcome.stderr).To(ContainSubstring(cause))
+			Expect(decodeDetection(outcome.stdout).Summary.Fail).To(Equal(1))
+		},
+		Entry("a declared fire row is missing", reportOf(), []string{violationRow("fire")}, "missing "+violationRule),
+		Entry("a finding fires outside the declared set", reportOf(violationSignal(), branchSignal()), []string{violationRow("fire")}, "unexpected "+branchRule),
+		Entry("a must_not_fire row fires", reportOf(violationSignal()), []string{violationRow("must_not_fire")}, "must_not_fire"),
+		Entry("a known_miss row fires, which says to promote the row", reportOf(violationSignal()), []string{violationRow("known_miss")}, "promote the row"),
+		Entry("a fire row reports its place with another subject", reportOf(violationRule+"|"+violationPath+"|architecture.layer_violation:internal/domain->internal/other"), []string{violationRow("fire")}, "missing "+violationRule),
+	)
+
+	It("reports a known_miss that stays silent as a miss, and does not fail the run for it", func() {
+		writeLayerFixture(reportOf(), reportOf(), violationRow("known_miss"))
+
+		outcome := runDetection(fixtures, detectionCoach(""))
+
+		Expect(outcome.exitCode).To(Equal(0), outcome.stderr)
+		table := decodeDetection(outcome.stdout)
+		Expect(table.Rules[ruleOf(table, violationRule)].KnownMiss).To(Equal(1))
+		Expect(table.Rules[ruleOf(table, violationRule)].Result).To(Equal("miss"))
+	})
+
+	It("carries no assertion for a contested row: a finding at its place is not an unexpected one", func() {
+		writeLayerFixture(reportOf(), reportOf(violationSignal()), violationRow("contested"))
+
+		outcome := runDetection(fixtures, detectionCoach(""))
+
+		Expect(outcome.exitCode).To(Equal(0), outcome.stderr)
+		Expect(decodeDetection(outcome.stdout).Rules[ruleOf(decodeDetection(outcome.stdout), violationRule)].Contested).To(Equal(1))
+	})
+
+	It("records what coach reports on the base tree as coach_base_fp, and does not fail the run for it", func() {
+		writeLayerFixture(reportOf(branchSignal()), reportOf(branchSignal(), violationSignal()), violationRow("fire"))
+
+		outcome := runDetection(fixtures, detectionCoach(""))
+
+		Expect(outcome.exitCode).To(Equal(0), outcome.stderr)
+		Expect(decodeDetection(outcome.stdout).Fixtures[0].BaseFP).To(ConsistOf(ContainSubstring(branchRule)))
+	})
+
+	It("holds a fire row to the count, the confidence and the advice it states, and to nothing it does not state", func() {
+		stated := row("r1", violationRule, "fire", violationPath, violationSubject, `"count":2,"confidence":"high","recommendation":{"contains":["Move the import"]},"basis":"#1"`)
+		writeLayerFixture(reportOf(), reportOf(violationSignal()), stated)
+
+		outcome := runDetection(fixtures, detectionCoach(""))
+
+		Expect(outcome.exitCode).To(Equal(1), outcome.stderr)
+		Expect(outcome.stderr).To(ContainSubstring("expected 2, got 1"))
+		Expect(outcome.stderr).To(ContainSubstring("confidence"))
+		Expect(outcome.stderr).To(ContainSubstring("Move the import"))
+	})
+
+	It("exits 3 when coach exits non-zero, whatever the fixture expects", func() {
+		writeLayerFixture(reportOf(), reportOf(violationSignal()), violationRow("fire"))
+		failing := detectionFixture{key: "broken", rows: []string{violationRow("fire")}, base: detectionTree(reportOf(), nil), mutated: detectionTree("not a report", map[string]string{"exit_code": "1"})}
+		failing.write(fixtures)
+
+		outcome := runDetection(fixtures, detectionCoach(""))
+
+		Expect(outcome.exitCode).To(Equal(3), outcome.stderr)
+		Expect(outcome.stderr).To(ContainSubstring("broken"))
+	})
+
+	It("exits 3 when coach reports incomplete coverage, since an incomplete scan proves nothing", func() {
+		incomplete := detectionFixture{key: "layer", rows: []string{violationRow("fire")}, base: detectionTree(reportOf(), nil), mutated: detectionTree(reportOf(violationSignal()), map[string]string{"exit_code": "3"})}
+		incomplete.write(fixtures)
+
+		outcome := runDetection(fixtures, detectionCoach(""))
+
+		Expect(outcome.exitCode).To(Equal(3), outcome.stderr)
+		Expect(outcome.stderr).To(ContainSubstring("incomplete"))
+	})
+
+	It("scans each tree with the design's command and the policy the tree holds", func() {
+		writeLayerFixture(reportOf(), reportOf(violationSignal()), violationRow("fire"))
+
+		outcome := runDetection(fixtures, detectionCoach(log))
+
+		Expect(outcome.exitCode).To(Equal(0), outcome.stderr)
+		scans, err := os.ReadFile(log)
+		Expect(err).NotTo(HaveOccurred())
+		var lines []string
+		for _, line := range strings.Split(strings.TrimSpace(string(scans)), "\n") {
+			if strings.HasPrefix(line, "ARGS ") {
+				lines = append(lines, line)
+			}
+		}
+		Expect(lines).To(Equal([]string{
+			"ARGS codesignal --baseline --format json --no-interactive --fail-on-incomplete-coverage --project-config .lousy-agents/coach.json",
+			"ARGS codesignal --baseline --format json --no-interactive --fail-on-incomplete-coverage --project-config .lousy-agents/coach.json",
+		}), "one scan of the base and one of the mutated tree, and no TypeScript language for a Go fixture")
+	})
+
+	It("prints coach's version and the configuration it was run with", func() {
+		writeLayerFixture(reportOf(), reportOf(violationSignal()), violationRow("fire"))
+
+		outcome := runDetection(fixtures, detectionCoach(""))
+
+		table := decodeDetection(outcome.stdout)
+		Expect(table.Coach.Version).To(Equal("coach 9.9.9-canned"))
+		Expect(table.Coach.Configuration.Policy).To(Equal(".lousy-agents/coach.json"))
+		Expect(table.Coach.Configuration.Scan).To(Equal("codesignal --baseline --format json --no-interactive --fail-on-incomplete-coverage --project-config .lousy-agents/coach.json"))
+	})
+
+	Describe("the commits of a fixture", func() {
+		It("are the same on every run, so that a manifest can declare their SHAs", func() {
+			writeLayerFixture(reportOf(), reportOf(violationSignal()), violationRow("fire"))
+
+			first := decodeDetection(runDetection(fixtures, detectionCoach("")).stdout)
+			second := decodeDetection(runDetection(fixtures, detectionCoach("")).stdout)
+
+			Expect(first.Fixtures[0].BaseSHA).To(MatchRegexp(`^[0-9a-f]{40}$`))
+			Expect(first.Fixtures[0].MutatedSHA).To(MatchRegexp(`^[0-9a-f]{40}$`))
+			Expect(first.Fixtures[0].BaseSHA).NotTo(Equal(first.Fixtures[0].MutatedSHA))
+			Expect(second.Fixtures[0].BaseSHA).To(Equal(first.Fixtures[0].BaseSHA))
+			Expect(second.Fixtures[0].MutatedSHA).To(Equal(first.Fixtures[0].MutatedSHA))
+		})
+
+		It("must match the SHAs the manifest declares, and a run that reproduces them passes", func() {
+			writeLayerFixture(reportOf(), reportOf(violationSignal()), violationRow("fire"))
+			table := decodeDetection(runDetection(fixtures, detectionCoach("")).stdout)
+			declared := detectionFixture{key: "layer", rows: []string{violationRow("fire")}, base: detectionTree(reportOf(), nil), mutated: detectionTree(reportOf(violationSignal()), nil),
+				source: `"base_sha":"` + table.Fixtures[0].BaseSHA + `","mutated_sha":"` + table.Fixtures[0].MutatedSHA + `"`}
+			declared.write(fixtures)
+
+			outcome := runDetection(fixtures, detectionCoach(""))
+
+			Expect(outcome.exitCode).To(Equal(0), outcome.stderr)
+		})
+
+		DescribeTable("make the run exit 2 when a declared SHA is not the one the tree commits to",
+			func(source, member string) {
+				mismatched := detectionFixture{key: "layer", rows: []string{violationRow("fire")}, base: detectionTree(reportOf(), nil), mutated: detectionTree(reportOf(violationSignal()), nil), source: source}
+				mismatched.write(fixtures)
+
+				outcome := runDetection(fixtures, detectionCoach(log))
+
+				Expect(outcome.exitCode).To(Equal(2), outcome.stderr)
+				Expect(outcome.stderr).To(ContainSubstring("layer"))
+				Expect(outcome.stderr).To(ContainSubstring(member))
+			},
+			Entry("the base", `"base_sha":"0000000000000000000000000000000000000000"`, "base_sha"),
+			Entry("the mutated tree", `"mutated_sha":"0000000000000000000000000000000000000000"`, "mutated_sha"),
+		)
+	})
+
+	DescribeTable("exits 2, and scans nothing, when its input is unusable",
+		func(prepare func(root string), cause string) {
+			prepare(fixtures)
+
+			outcome := runDetection(fixtures, detectionCoach(log))
+
+			Expect(outcome.exitCode).To(Equal(2), outcome.stderr)
+			Expect(outcome.stderr).To(ContainSubstring(cause))
+			Expect(log).NotTo(BeAnExistingFile())
+		},
+		Entry("no fixture under the directory", func(string) {}, "no fixture"),
+		Entry("a manifest whose expect is not one of the four", func(root string) {
+			detectionFixture{key: "layer", rows: []string{row("r1", violationRule, "sometimes", violationPath, violationSubject, "")}, base: detectionTree(reportOf(), nil), mutated: detectionTree(reportOf(), nil)}.write(root)
+		}, "layer"),
+		Entry("a fixture with no mutated tree", func(root string) {
+			detectionFixture{key: "layer", rows: []string{violationRow("fire")}, base: detectionTree(reportOf(), nil)}.write(root)
+		}, "mutated"),
+	)
+
+	It("exits 2 when it is given no coach binary", func() {
+		writeLayerFixture(reportOf(), reportOf(violationSignal()), violationRow("fire"))
+
+		outcome := runDetection(fixtures, "")
+
+		Expect(outcome.exitCode).To(Equal(2), outcome.stderr)
+		Expect(outcome.stderr).To(ContainSubstring("--coach"))
+	})
+
+	Describe("the twelve rules of the CLI contract", func() {
+		docsRules := func() []string {
+			docs, err := os.ReadFile(filepath.Join(repositoryRoot(), "docs", "cli-codesignal.md"))
+			Expect(err).NotTo(HaveOccurred())
+			section := string(docs)[strings.Index(string(docs), "## Rule IDs"):]
+			var rules []string
+			for _, match := range regexp.MustCompile("(?m)^\\| `([a-z_]+\\.[a-z_]+)` \\|").FindAllStringSubmatch(section[:strings.Index(section, "With a selected project policy")], -1) {
+				rules = append(rules, match[1])
+			}
+			return append(rules, "architecture.layer_violation", "architecture.layer_bypass")
+		}
+
+		It("are the rules the docs list, each with a status, and the rules no fixture names are reported as not covered", func() {
+			writeLayerFixture(reportOf(), reportOf(violationSignal()), violationRow("fire"))
+
+			table := decodeDetection(runDetection(fixtures, detectionCoach("")).stdout)
+
+			var reported []string
+			for _, rule := range table.Rules {
+				reported = append(reported, rule.RuleID)
+			}
+			Expect(reported).To(ConsistOf(docsRules()), "the table's rules are the rows of docs/cli-codesignal.md's Rule IDs")
+			Expect(reported).To(HaveLen(12))
+			Expect(table.Rules[ruleOf(table, branchRule)].Status).To(Equal("not_covered"))
+			Expect(table.Rules[ruleOf(table, branchRule)].Reason).NotTo(BeEmpty(), "a rule that is not covered says why")
+			Expect(table.Summary.RulesCovered).To(Equal(1))
+			Expect(table.Summary.RulesNotCovered).To(HaveLen(11))
+			Expect(table.Summary.RulesNotCovered).NotTo(ContainElement(violationRule))
+		})
+
+		It("does not fail the run for a rule that is not covered", func() {
+			writeLayerFixture(reportOf(), reportOf(violationSignal()), violationRow("fire"))
+
+			Expect(runDetection(fixtures, detectionCoach("")).exitCode).To(Equal(0))
+		})
+
+		It("counts a rule that has only known_miss rows as covered by an expectation, a documented miss", func() {
+			writeLayerFixture(reportOf(), reportOf(), violationRow("known_miss"))
+
+			table := decodeDetection(runDetection(fixtures, detectionCoach("")).stdout)
+
+			Expect(table.Rules[ruleOf(table, violationRule)].Status).To(Equal("known_miss"))
+			Expect(table.Rules[ruleOf(table, violationRule)].Reason).NotTo(BeEmpty())
+		})
+
+		It("exits 1 for a finding of a rule that is none of the twelve", func() {
+			writeLayerFixture(reportOf(), reportOf(violationSignal(), "made.up_rule|"+violationPath+"|x"), violationRow("fire"))
+
+			outcome := runDetection(fixtures, detectionCoach(""))
+
+			Expect(outcome.exitCode).To(Equal(1), outcome.stderr)
+			Expect(outcome.stderr).To(ContainSubstring("made.up_rule"))
+		})
+	})
+})
