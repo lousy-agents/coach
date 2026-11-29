@@ -340,9 +340,7 @@ var _ = Describe("coach-eval antipatterns (#871)", func() {
 				Expect(fixture.Good.CoverageComplete).To(BeTrue())
 				continue
 			}
-			for _, variant := range fixture.variants() {
-				Expect(variant.CoverageComplete).To(BeTrue(), fixture.ID)
-			}
+			expectCoverageComplete(fixture)
 		}
 	})
 

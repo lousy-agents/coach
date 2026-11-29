@@ -31,12 +31,24 @@ func coveredFixtureIDs(table antipatternTable) map[string]bool {
 	for _, fixture := range table.Fixtures {
 		if fixture.Status == "covered" {
 			covered[fixture.ID] = true
-			for _, variant := range fixture.variants() {
-				ExpectWithOffset(1, variant.Result).To(Equal("pass"), fixture.ID)
-			}
+			expectVariantsPass(fixture)
 		}
 	}
 	return covered
+}
+
+// expectVariantsPass requires every variant a fixture has to have passed.
+func expectVariantsPass(fixture fixtureOutcome) {
+	for _, variant := range fixture.variants() {
+		ExpectWithOffset(2, variant.Result).To(Equal("pass"), fixture.ID)
+	}
+}
+
+// expectCoverageComplete requires every variant a fixture has to have been scanned with complete coverage.
+func expectCoverageComplete(fixture fixtureOutcome) {
+	for _, variant := range fixture.variants() {
+		ExpectWithOffset(2, variant.CoverageComplete).To(BeTrue(), fixture.ID)
+	}
 }
 
 // expectKnownMissesSilent requires every not_covered fixture to be one Coach is still silent on, with a reason to promote it if not.
