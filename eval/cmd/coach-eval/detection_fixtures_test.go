@@ -146,6 +146,10 @@ type detectionTable struct {
 		Contested   int    `json:"contested"`
 		Result      string `json:"result"`
 	} `json:"rules"`
+	WithoutRule []struct {
+		ID     string `json:"id"`
+		Reason string `json:"reason"`
+	} `json:"anti_patterns_without_rule"`
 	Summary struct {
 		Pass            int      `json:"pass"`
 		Fail            int      `json:"fail"`

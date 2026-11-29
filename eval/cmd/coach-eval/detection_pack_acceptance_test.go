@@ -34,6 +34,9 @@ const (
 	// packMissExpect is a known miss that names no rule of the contract.
 	packMissExpect = `{"id":"global","name":"Global mutable state","source":"none","seed":"none","status":"not_covered",
  "expect":{"bad":"none","good":"none"}}`
+	// noRuleMiss is a known miss that no rule of the contract claims.
+	noRuleMiss = `{"id":"god","name":"God struct","source":"One type with many unrelated fields. Known miss: Coach has no rule for it","seed":"none","status":"not_covered",
+ "expect":{"bad":"none","good":"none"}}`
 	// bypassMiss is a known miss that names the rule it is a miss of.
 	bypassMiss = `{"id":"bypass","name":"Bypass","source":"none","seed":"none","status":"not_covered","rule_id":"architecture.layer_bypass",
  "expect":{"bad":"none","good":"none"}}`
@@ -197,6 +200,49 @@ var _ = Describe("coach-eval detection: the hand-authored pack is a row source (
 		Expect(outcome.exitCode).To(Equal(2), outcome.stderr)
 		Expect(outcome.stderr).To(ContainSubstring("EVAL_TSC"))
 		Expect(outcome.stderr).To(ContainSubstring("collect"))
+	})
+
+	Describe("an anti-pattern that no rule claims", func() {
+		It("is listed in a section of its own with its reason, and is in no rule's count", func() {
+			writeFixture(pack, "god", noRuleMiss, variantFiles(reportOf(), nil), variantFiles(reportOf(), nil))
+			writeFixture(pack, "layer", layerExpect, variantFiles(reportOf(layerSignal), nil), variantFiles(reportOf(), nil))
+
+			table := decodeDetection(runDetectionPacks(detectionCoach(""), pack).stdout)
+
+			Expect(table.WithoutRule).To(HaveLen(1))
+			Expect(table.WithoutRule[0].ID).To(Equal("god"))
+			Expect(table.WithoutRule[0].Reason).To(ContainSubstring("Known miss: Coach has no rule for it"))
+			for _, rule := range table.Rules {
+				Expect(rule.KnownMiss).To(BeZero(), rule.RuleID+": a miss that no rule claims is in no rule's count")
+			}
+		})
+
+		It("is not listed when its fixture names a rule, which counts it as a documented miss on that rule's row", func() {
+			writeFixture(pack, "bypass", bypassMiss, variantFiles(reportOf(), nil), variantFiles(reportOf(), nil))
+
+			table := decodeDetection(runDetectionPacks(detectionCoach(""), pack).stdout)
+
+			Expect(table.WithoutRule).To(BeEmpty())
+			Expect(table.Rules[ruleOf(table, bypassRule)].KnownMiss).To(Equal(1))
+		})
+
+		It("is never a covered fixture: a covered fixture is judged by its rules, and is listed nowhere else", func() {
+			writeFixture(pack, "layer", layerExpect, variantFiles(reportOf(layerSignal), nil), variantFiles(reportOf(), nil))
+
+			Expect(decodeDetection(runDetectionPacks(detectionCoach(""), pack).stdout).WithoutRule).To(BeEmpty())
+		})
+
+		It("has a section of its own in the markdown table, with the fixture and its reason, or says there is none", func() {
+			writeFixture(pack, "god", noRuleMiss, variantFiles(reportOf(), nil), variantFiles(reportOf(), nil))
+			other := GinkgoT().TempDir()
+			writeFixture(other, "layer", layerExpect, variantFiles(reportOf(layerSignal), nil), variantFiles(reportOf(), nil))
+
+			with := runDetectionPacksFormat(detectionCoach(""), pack).stdout
+			without := runDetectionPacksFormat(detectionCoach(""), other).stdout
+
+			Expect(with).To(ContainSubstring("\nanti-patterns with no rule:\n\n| fixture | reason |\n| --- | --- |\n| `god` | One type with many unrelated fields. Known miss: Coach has no rule for it |\n"))
+			Expect(without).To(HaveSuffix("\nanti-patterns with no rule: none\n"))
+		})
 	})
 
 	Describe("the rule_id of a known miss", func() {
