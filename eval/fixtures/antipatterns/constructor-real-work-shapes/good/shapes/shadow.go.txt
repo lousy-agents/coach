@@ -1,0 +1,19 @@
+package shapes
+
+import "os"
+
+// Home reads the environment, and is not a constructor.
+func Home() string { return os.Getenv("HOME") }
+
+type fakeOS struct{}
+
+func (fakeOS) Getenv(string) string { return "" }
+
+// Shadowed holds a value read from a local variable that hides the os import.
+type Shadowed struct{ Home string }
+
+// NewShadowed calls Getenv on a local variable named os, not on the package.
+func NewShadowed() *Shadowed {
+	os := fakeOS{}
+	return &Shadowed{Home: os.Getenv("HOME")}
+}

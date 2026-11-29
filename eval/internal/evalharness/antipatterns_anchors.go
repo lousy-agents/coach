@@ -1,32 +1,27 @@
 package evalharness
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 	"regexp"
 	"strings"
+	"unicode"
 )
 
-var headingLine = regexp.MustCompile(`^#{1,6}\s+(.*?)\s*#*\s*$`)
+var markdownLink = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
 
-// headingAnchors is the anchors the headings of a Markdown file have, as GitHub makes them: lower case, with what is not
-// a letter, a digit, a space, a hyphen or an underscore dropped and each space a hyphen, and -1, -2 for a heading seen again.
+// headingAnchors is the anchors the headings of a Markdown file have, as GitHub renders them: only headings that are
+// rendered count (a # line in a fenced or indented code block does not), an ATX heading or a setext one, and -1, -2 for a
+// heading seen again.
 func headingAnchors(path string) (map[string]bool, error) {
-	file, err := os.Open(path)
+	content, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
-	defer file.Close()
 	anchors := map[string]bool{}
 	seen := map[string]int{}
-	scanner := bufio.NewScanner(file)
-	for scanner.Scan() {
-		match := headingLine.FindStringSubmatch(scanner.Text())
-		if match == nil {
-			continue
-		}
-		anchor := slug(match[1])
+	for _, heading := range headingTexts(string(content)) {
+		anchor := slug(heading)
 		if seen[anchor] > 0 {
 			anchors[fmt.Sprintf("%s-%d", anchor, seen[anchor])] = true
 		} else {
@@ -34,16 +29,18 @@ func headingAnchors(path string) (map[string]bool, error) {
 		}
 		seen[anchor]++
 	}
-	return anchors, scanner.Err()
+	return anchors, nil
 }
 
+// slug is a heading's anchor as GitHub makes it: the link's text for a link, lower case, each space a hyphen, and what is
+// not a letter, a mark, a number, a connector such as _ or a hyphen dropped, whatever the script.
 func slug(heading string) string {
 	var out strings.Builder
-	for _, r := range strings.ToLower(heading) {
+	for _, r := range strings.ToLower(markdownLink.ReplaceAllString(heading, "$1")) {
 		switch {
 		case r == ' ':
 			out.WriteRune('-')
-		case r == '-' || r == '_' || r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r > 127:
+		case r == '-' || unicode.IsLetter(r) || unicode.IsMark(r) || unicode.IsNumber(r) || unicode.Is(unicode.Pc, r):
 			out.WriteRune(r)
 		}
 	}

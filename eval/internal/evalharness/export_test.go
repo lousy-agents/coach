@@ -8,3 +8,10 @@ func JudgeMutation(gremlins Gremlins, cacheDirectory string, program evalgen.Pro
 	outcome, err := judgeMutation(gremlins, mutationCache{directory: cacheDirectory}, program)
 	return outcome.rejectedAt, err
 }
+
+// LoadAntipatterns reads the fixtures under root, whose docs/ bases are looked up in the checkout at repo, and returns how
+// many there are.
+func LoadAntipatterns(root, repo string) (int, error) {
+	fixtures, err := loadAntipatterns(root, repo)
+	return len(fixtures), err
+}

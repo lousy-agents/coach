@@ -1,0 +1,82 @@
+{
+  "id": "constructor-real-work-shapes",
+  "name": "Which constructors count as doing real work",
+  "source": "Hevery, Guide to Writing Testable Code, flaw 1: the constructor does real work. A Go constructor that reads the environment or a file, opens a database or dials a host does; one that only assigns what it is given, or whose call is made by another function, does not (#876)",
+  "seed": "coupling.tight_constructor_init for Go: the shapes of #876's acceptance criteria and of the chief's ruling on it",
+  "status": "covered",
+  "expect": {
+    "bad": [
+      {
+        "rule_id": "coupling.tight_constructor_init",
+        "path": "shapes/sql.go",
+        "subject": "NewStore",
+        "count": 1,
+        "basis": "#876"
+      },
+      {
+        "rule_id": "coupling.tight_constructor_init",
+        "path": "shapes/env.go",
+        "subject": "NewEnvConfig",
+        "count": 1,
+        "basis": "#876"
+      },
+      {
+        "rule_id": "coupling.tight_constructor_init",
+        "path": "shapes/readfile.go",
+        "subject": "NewHosts",
+        "count": 1,
+        "basis": "#876"
+      },
+      {
+        "rule_id": "coupling.tight_constructor_init",
+        "path": "shapes/open.go",
+        "subject": "NewOpened",
+        "count": 1,
+        "basis": "#876"
+      },
+      {
+        "rule_id": "coupling.tight_constructor_init",
+        "path": "shapes/dial.go",
+        "subject": "NewLink",
+        "count": 1,
+        "basis": "#876"
+      },
+      {
+        "rule_id": "coupling.tight_constructor_init",
+        "path": "shapes/get.go",
+        "subject": "NewFetched",
+        "count": 1,
+        "basis": "#876"
+      },
+      {
+        "rule_id": "coupling.tight_constructor_init",
+        "path": "shapes/value.go",
+        "subject": "NewValueConfig",
+        "count": 1,
+        "basis": "#876"
+      },
+      {
+        "rule_id": "coupling.tight_constructor_init",
+        "path": "shapes/bare.go",
+        "subject": "New",
+        "count": 1,
+        "basis": "#876"
+      },
+      {
+        "rule_id": "coupling.tight_constructor_init",
+        "path": "shapes/alias.go",
+        "subject": "NewAliased",
+        "count": 1,
+        "basis": "#876"
+      },
+      {
+        "rule_id": "coupling.tight_constructor_init",
+        "path": "shapes/generic_box.go",
+        "subject": "NewBox",
+        "count": 1,
+        "basis": "#876"
+      }
+    ],
+    "good": "none"
+  }
+}

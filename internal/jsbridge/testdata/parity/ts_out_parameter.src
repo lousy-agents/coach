@@ -1,0 +1,31 @@
+export function collect(out: string[]): void {
+  out.push("a");
+}
+
+export function collectAndReturn(out: string[]): string[] {
+  out.push("a");
+  return out;
+}
+
+export function collectReadonly(out: readonly string[]): void {
+  out.push("a");
+}
+
+export class Collector {
+  collect(out: string[]): void {
+    out.push("a");
+  }
+}
+
+export const collectArrow = (out: string[]): void => {
+  out.push("a");
+};
+
+export function collectParenthesised(out: (readonly string[])): void {
+  out.push("a");
+}
+
+export function renameMembers(cfg: { readonly id: string; name: string }): void {
+  cfg.id = "a";
+  cfg.name = "b";
+}

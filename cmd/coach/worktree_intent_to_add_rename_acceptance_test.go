@@ -29,14 +29,14 @@ var _ = Describe("coach codesignal --worktree treats an intent-to-add rename as 
 		expectDirtyPorcelain(repo, " R "+movedFrom+" -> "+movedTo)
 		return repo
 	}
-	subjectsAt := func(report *codesignal.Report, path string) []string {
-		var subjects []string
+	countsAt := func(report *codesignal.Report, path string) []string {
+		var counts []string
 		for _, signal := range report.Signals {
 			if signal.RuleID == "structure.constructor_density" && signal.Path == path {
-				subjects = append(subjects, signal.Subject)
+				counts = append(counts, signal.MachineEvidence["count"])
 			}
 		}
-		return subjects
+		return counts
 	}
 
 	When("the scan compares the working tree with HEAD", func() {
@@ -49,8 +49,8 @@ var _ = Describe("coach codesignal --worktree treats an intent-to-add rename as 
 		It("analyzes the new path, which holds the moved file's bytes on disk", func() {
 			report := scan(movedWithIntentToAdd())
 
-			Expect(subjectsAt(report, movedTo)).To(ConsistOf("NewA", "NewB"))
-			Expect(subjectsAt(report, movedFrom)).To(BeEmpty(), "the old path is gone from disk")
+			Expect(countsAt(report, movedTo)).To(ConsistOf("2"))
+			Expect(countsAt(report, movedFrom)).To(BeEmpty(), "the old path is gone from disk")
 			Expect(diagnosticsOfKind(report.Diagnostics, "worktree_changes_not_analyzed")).To(BeEmpty())
 		})
 
@@ -84,8 +84,8 @@ var _ = Describe("coach codesignal --worktree treats an intent-to-add rename as 
 		It("analyzes the new path and leaves the old path out", func() {
 			report := baseline(movedWithIntentToAdd())
 
-			Expect(subjectsAt(report, movedTo)).To(ConsistOf("NewA", "NewB"))
-			Expect(subjectsAt(report, movedFrom)).To(BeEmpty())
+			Expect(countsAt(report, movedTo)).To(ConsistOf("2"))
+			Expect(countsAt(report, movedFrom)).To(BeEmpty())
 			Expect(diagnosticsOfKind(report.Diagnostics, "worktree_changes_not_analyzed")).To(BeEmpty())
 		})
 

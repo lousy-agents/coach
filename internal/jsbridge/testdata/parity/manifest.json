@@ -56,6 +56,13 @@
     "expected": "ts_mutates_input.expected.json"
   },
   {
+    "name": "ts_out_parameter",
+    "src": "ts_out_parameter.src",
+    "path": "example/collect.ts",
+    "language": "typescript",
+    "expected": "ts_out_parameter.expected.json"
+  },
+  {
     "name": "tsx_mutates_input",
     "src": "tsx_mutates_input.src",
     "path": "example/mutate.tsx",
@@ -119,5 +126,12 @@
     "language": "go",
     "options": { "max_file_bytes": -1 },
     "expected": "invalid_options.expected.json"
+  },
+  {
+    "name": "go_tight_constructor",
+    "src": "go_tight_constructor.src",
+    "path": "example/store.go",
+    "language": "go",
+    "expected": "go_tight_constructor.expected.json"
   }
 ]

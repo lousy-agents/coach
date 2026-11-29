@@ -39,10 +39,11 @@ func tsResolveRootIdentifier(expr engine.Node) engine.Node {
 			return expr
 		case "member_expression", "subscript_expression":
 			expr = expr.ChildByFieldName("object")
-		case "parenthesized_expression", "non_null_expression":
-			expr = tsWrappedExpressionInner(expr)
 		default:
-			return nil
+			if !tsIsExpressionWrapper(expr.Kind()) {
+				return nil
+			}
+			expr = tsWrappedExpressionInner(expr)
 		}
 	}
 	return nil

@@ -6,6 +6,16 @@ import (
 	"github.com/lousy-agents/coach/pkg/semantics/internal/engine"
 )
 
+// tsIsExpressionWrapper reports whether kind is an expression that only restates its operand: parentheses, a non-null
+// assertion, and the three type assertions (as, <T>, satisfies). The write-through-a-parameter rules unwrap exactly these.
+func tsIsExpressionWrapper(kind string) bool {
+	switch kind {
+	case "parenthesized_expression", "non_null_expression", "as_expression", "satisfies_expression", "type_assertion":
+		return true
+	}
+	return false
+}
+
 func tsWrappedExpressionInner(expr engine.Node) engine.Node {
 	for _, field := range []string{"expression", "operand", "argument"} {
 		if child := expr.ChildByFieldName(field); child != nil {
@@ -16,7 +26,7 @@ func tsWrappedExpressionInner(expr engine.Node) engine.Node {
 	for i := 0; i < count; i++ {
 		child := expr.Child(i)
 		switch child.Kind() {
-		case "(", ")", "!":
+		case "(", ")", "!", "type_arguments":
 			continue
 		default:
 			return child

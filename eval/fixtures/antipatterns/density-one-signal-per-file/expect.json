@@ -1,0 +1,40 @@
+{
+  "id": "density-one-signal-per-file",
+  "name": "A file-level density is one finding, not one for each matching function",
+  "source": "structure.constructor_density and structure.pointer_return_density are judgments about a file (\"a high concentration ... in one file\"); a file with five constructors that each return a pointer is two facts about one file, so two findings (#261)",
+  "seed": "structure.constructor_density and structure.pointer_return_density on the Go standard library, which reported 423 and 4,540 findings, one for each matching function",
+  "status": "covered",
+  "expect": {
+    "bad": [
+      {
+        "rule_id": "structure.constructor_density",
+        "path": "shapes/shapes.go",
+        "subject": "",
+        "count": 1,
+        "basis": "#261"
+      },
+      {
+        "rule_id": "structure.pointer_return_density",
+        "path": "shapes/shapes.go",
+        "subject": "",
+        "count": 1,
+        "basis": "#261"
+      },
+      {
+        "rule_id": "structure.constructor_density",
+        "path": "repro/ctors.go",
+        "subject": "",
+        "count": 1,
+        "basis": "#261"
+      },
+      {
+        "rule_id": "structure.pointer_return_density",
+        "path": "repro/ctors.go",
+        "subject": "",
+        "count": 1,
+        "basis": "#261"
+      }
+    ],
+    "good": "none"
+  }
+}

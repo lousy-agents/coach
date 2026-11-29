@@ -65,7 +65,7 @@ Signals are ranked, with `severity` and `rule_id` printed on each: lifecycle gro
 
 Default `--scope` is `production`. `--build-target <pattern>` further limits Go production reachability. It is a no-op under `--scope all`.
 
-Under `--scope production`, a Go file named `*_test.go` is `test_only`. So is a TypeScript or TSX file whose name matches `*.test.ts(x)` or `*.spec.ts(x)`, or whose path has a `__tests__/` or `__mocks__/` directory, whatever the tsconfig selects. Directories such as `test/` or `tests/`, `*.stories.tsx` files and `.d.ts` files are not recognized as tests. Any other TypeScript or TSX file is analyzed: `production` when the root tsconfig selects it, and `unknown` when it does not, or when there is no tsconfig, so a tsconfig that selects nothing (for example `{"files": [], "references": [...]}`) no longer hides every file. `--scope all` analyzes every file and labels each TypeScript file `unknown`.
+Under `--scope production`, a Go file named `*_test.go` is `test_only`. So is a TypeScript or TSX file whose name matches `*.test.ts(x)` or `*.spec.ts(x)`, or whose path has a `__tests__/` or `__mocks__/` directory, whatever the tsconfig selects. Directories such as `test/` or `tests/`, `*.stories.tsx` files and `.d.ts` files are not recognized as tests. Any other TypeScript or TSX file is analyzed: `production` when the root tsconfig selects it, and `unknown` when it does not, or when there is no tsconfig, so a tsconfig that selects nothing (for example `{"files": [], "references": [...]}`) no longer hides every file. `--scope all` analyzes every file. It labels a TypeScript file that matches a test pattern `test_only`, as a Go `_test.go` file is, and every other TypeScript file `unknown`.
 
 Each signal carries `source_scope`, one of `production`, `test_only`, `unknown`, or `excluded`. `excluded` marks a Go file outside the production set of the `--build-target` you name; without `--build-target`, such a file is `unknown`. `coverage.excluded` counts the files left out of the analysis, grouped by `reason` (`test_only` or `excluded`) and by `language`. Files in a language Coach does not analyze are counted under `coverage.unsupported` in `--baseline`, with reason `unsupported_language` and the file extension in `language`; under `--base`, each is a diagnostic of kind `unsupported_language`.
 
@@ -906,7 +906,7 @@ path: , kind: worktree_scan_incomplete, message: an untracked nested repository 
   `base_project_layer_bypass_coverage_incomplete` and
   `project_layer_bypass_required_layer_unmatched` /
   `base_project_layer_bypass_required_layer_unmatched` (the policy's
-  `required_layer` matched no package, named in its message) diagnostics, and
+  `required_layer` matched no package for Go, or has no file under its prefixes for TypeScript, named in its message) diagnostics, and
   `project_change_lifecycle_indeterminate` for a project change degraded to
   `lifecycle: unknown` — additionally carries optional `side` (`"head"` or
   `"base"`) and `revision` (that side's resolved commit SHA — for `base`, the
@@ -945,7 +945,7 @@ When `signals_withheld` is present, `active_signals == len(signals) +
 below_min_severity + beyond_top`, reading an absent key as `0`. In a
 `schema_version: "2"` report, `project_changes[]` is shortened to the changes
 whose mirrored signal survived, so `len(project_changes)` can also be below
-`project_summary.active_changes`, which keeps the full count. `project_summary.unknown_changes` counts the changes whose lifecycle is `unknown` (coverage was incomplete), so a report whose findings are all `unknown` no longer shows `active_changes` with every other counter at 0; the text line is `Project summary: active=N, introduced=N, existing=N, resolved=N, baseline=N, unknown=N`. Each project
+`project_summary.active_changes`, which keeps the full count. `project_summary.unknown_changes` counts the changes whose lifecycle is `unknown` (coverage was incomplete), so a report whose findings are all `unknown` no longer shows `active_changes` with every other counter at 0; the text line is `Project summary: active=N, introduced=N, existing=N, resolved=N, baseline=N, unknown=N`. `summary.active_signals` counts every signal, file-local and project, while `project_summary.active_changes` counts the project ones alone, so the first is the larger whenever the report holds a file-local finding: with `--base`, one in a changed file; with `--baseline` or `--worktree` alone, one in any analyzed file. When the two differ, the text header names both kinds: `active signals: 19 (2 file-local, 17 project)`. When they agree, or no project policy is selected, the header is the plain number. Each project
 change is also a signal, so the withheld ones are already counted in
 `below_min_severity` and `beyond_top`. See
 [Narrowing the rendered report](#narrowing-the-rendered-report).
@@ -1039,7 +1039,7 @@ Report order).
 
 Three rules are gated by counts rather than a metric value, and none emits `high`. Like the four metric thresholds above, these values are fixed in the released `coach`: no flag or policy key changes them.
 
-- `structure.constructor_density` and `structure.pointer_return_density` report a file's `constructor_func` or `pointer_return` findings only when that file has at least 2 findings of that kind (`densityGateThreshold` in `pkg/codesignal/registry.go`). Below that, they are ignored. Both emit `low`.
+- `structure.constructor_density` and `structure.pointer_return_density` are judgments about a file. Each yields one signal for the file, and only when the file has at least 2 `constructor_func` or `pointer_return` findings (`densityGateThreshold` in `pkg/codesignal/registry.go`); below that, they are ignored. The signal has no `subject`, its `location` is the first matching function, its `related_locations` list every matching function in source order (the text report prints a `related:` line for each), and its `machine_evidence` holds the `count` that reached the rule and the `threshold` it reached. Its `evidence` is a fixed sentence that names neither a function nor the count, so a function added to a file that is already flagged leaves the signal `existing`, with `changed` true when the new function is in a changed range, and does not read as one resolved and one introduced. `rule_version` is `"2"`: version 1 reported one signal for each matching function, so the fingerprints of both rules changed once, and a baseline kept from an earlier build reads as resolved and introduced on the first comparison. Both emit `low`.
 - `structure.react_component_orchestration_density` emits `medium` for a TypeScript or TSX component with at least 3 unique state domains, at least 1 coordinated transition and at least 3 workspace branches (`reactStateDomainMinUnique`, `reactStateDomainMinTransitions` and `reactStateDomainMinBranches` in `pkg/codesignal/rule_react_orchestration.go`). It also needs one supporting signal: an effect transition that updates two or more bindings, any transition that updates three or more, an imperative UI call, or a shared panel dependency (`reactOrchestrationSupportingMet` in the same file).
 
 Only `complexity.cognitive_complexity` and `complexity.max_nesting_depth` can
@@ -1193,7 +1193,7 @@ File-local (no project policy selected):
 | `rule_id` | Source |
 | --- | --- |
 | `state.hidden_input_mutation` | finding `mutates_input` |
-| `coupling.tight_constructor_init` | finding `tight_coupling` |
+| `coupling.tight_constructor_init` | finding `tight_coupling` (TypeScript and Go) |
 | `structure.constructor_density` | finding `constructor_func` (density-gated) |
 | `structure.pointer_return_density` | finding `pointer_return` (density-gated) |
 | `security.toctou_check_then_act` | finding `toctou_check_then_act` |
@@ -1202,6 +1202,27 @@ File-local (no project policy selected):
 | `coupling.deep_relative_import` | TypeScript/TSX imports |
 | `complexity.cognitive_complexity` | per-function score (threshold in codesignal) |
 | `structure.react_component_orchestration_density` | TS/TSX component facts |
+
+For TypeScript, `state.hidden_input_mutation` reports a mutation of a parameter that the
+function declares as an output at `confidence: low`, with advice that does not ask for a returned
+value. A parameter is a declared output when the function's own return type is written and is exactly
+`void`, and the parameter's own type is written and is not `readonly` (neither `readonly T[]` nor
+`Readonly<T>`, `ReadonlyArray<T>`, `ReadonlyMap<K, V>` or `ReadonlySet<T>`, in parentheses or not, or any
+member of a union or an intersection spelled that way). Every
+other mutation keeps `confidence: medium` and the advice to return a copy: a function with no written
+return type, a `Promise<void>`, a parameter with no written type, a `readonly` parameter, and a direct
+assignment (`cfg.name = x`, `cfg["name"] = x`, `cfg.count++`, `delete cfg.name`, with the parameter in
+parentheses, non-null or a type assertion, and a member declared with a quoted key) to a member that the parameter's own
+inline object type declares `readonly` (`cfg: { readonly name: string }`), whose mutation contradicts its
+declared type; the writes through one parameter of one function are one finding, so one such write keeps
+`medium` for all of them. A write to another member of that type, and a mutating call through a `readonly`
+member (`cfg.list.push(x)`, whose binding is `readonly` and whose array is not), are still outputs.
+
+Only the parameter's own annotation is read, with no lookup, so these forms do not count as `readonly`:
+a named interface, a type alias (including a same-file `type RO = readonly string[]`), an object type
+inside a union or an intersection, a member of a nested inline type, and a write through an index that is
+not a string literal (`cfg[key] = x`), a string key with an escape sequence (`cfg["a\nb"] = x`, which is never taken for a member named `b`), a numeric key (`cfg[0] = x`, `readonly 0: string`), and a readonly index signature (`{ readonly [k: string]: number }`). A key is compared as it is written. Nothing is hidden and no finding is added or removed;
+only the confidence and the advice differ.
 
 With a selected project policy (`--project-config` or discovery): `architecture.layer_violation` and, when
 `required_layer` is set, `architecture.layer_bypass` (Go and TypeScript).
@@ -1315,11 +1336,43 @@ regardless of layers.
 
 ### `state.hidden_input_mutation`
 
-A function that writes through one of its parameters yields one finding for each parameter, however many writes it makes. The finding's `subject` is `<function>:<parameter>`, its `location` is the first write, and its `related_locations` list every write in source order, the first included. The text report prints each as a `related: <path>:<line>` line. A write in a closure inside the function belongs to the function's finding. Two functions that share a name, such as two methods of one name on different receivers, or two anonymous callbacks under one function, are two findings, because the finding follows the declaration, not the name.
+A function that writes through one of its parameters yields one finding for each parameter, however many writes it makes. The finding's `subject` is `<function>:<parameter>`, its `location` is the first write, and its `related_locations` list every write in source order, the first included. The text report prints a `related: <path>:<line>` line for each distinct line. A write in a closure inside the function belongs to the function's finding. Two functions that share a name, such as two methods of one name on different receivers, or two anonymous callbacks under one function, are two findings, because the finding follows the declaration, not the name.
+
+A write or mutating call counts when its receiver reaches the parameter through any number of parentheses, non-null assertions (`p!`), and type assertions (`p as T`, `<T>p`, `p satisfies T`), so `(violations as Violation[]).push(x)` is reported as `violations.push(x)` is, which is how a `readonly` parameter is written to.
 
 The finding's `evidence` is `writes through parameter <parameter>`. It names no write, so adding a write to a function that is already reported leaves the finding's fingerprint as it was: the finding stays `existing`, and `changed` is true when any of its writes is in a changed range.
 
 `rule_version` is `"2"`. Version 1 reported one finding for each write, with the written expression as `evidence`. Which functions this rule reports is the same in both versions. The collapse changes the fingerprint of every finding of this rule once, as [Lifecycle and counters](#lifecycle-and-counters) says.
+
+### `coupling.tight_constructor_init`
+
+For TypeScript and TSX, the rule reports `this.<property> = new Y()` in a constructor, with the collaborator `Y` as the `subject`. For Go, it reports a constructor that does real work: reads or changes state outside the process instead of receiving what it needs, so that a test cannot build its type without that state and a caller cannot choose another.
+
+A Go function is reported when all three hold, in one file:
+
+- It is a package-level function (not a method) whose name is `New` followed by an uppercase letter, a digit or an underscore, or `New` alone. `Newton` is not one.
+- Its first result is a type of its own package: an unqualified type name that is not predeclared, alone or as a pointer to it, with or without type arguments (`*Store`, `Config`, `*Cache[K, V]`). A type of another package (`*http.Client`), a predeclared one (`string`, `error`) and a type parameter of the function itself (`func New[T any]() T`, whose `T` is whatever type the caller passes) are not.
+- Its body calls, through an import of the package, one of these functions. The call is matched by the import path, so an aliased import counts, and a local variable or parameter named like the import does not:
+
+| Family | Package | Functions |
+| --- | --- | --- |
+| Environment | `os` | `Getenv`, `LookupEnv`, `Environ`, `Hostname`, `Getwd`, `UserHomeDir`, `UserConfigDir`, `UserCacheDir` |
+| Files | `os` | `Open`, `OpenFile`, `Create`, `CreateTemp`, `ReadFile`, `WriteFile`, `ReadDir`, `Mkdir`, `MkdirAll`, `MkdirTemp`, `Stat`, `Lstat` |
+| Database | `database/sql` | `Open` |
+| Network | `net` | `Dial`, `DialTimeout`, `DialTCP`, `DialUDP`, `DialUnix`, `DialIP`, `Listen`, `ListenPacket`, `ListenTCP`, `ListenUDP`, `LookupHost`, `LookupIP`, `LookupAddr` |
+| HTTP | `net/http` | `Get`, `Head`, `Post`, `PostForm`, `ListenAndServe`, `ListenAndServeTLS` |
+
+A constructor is one signal, however many calls it makes. Its `subject` is the constructor, its `location` is the first call, and its `related_locations` list every call (the text report prints a `related:` line for each distinct line). Its `evidence` is a fixed sentence, and the `calls` it makes, each API once, are in `machine_evidence`. Its advice is to receive what the constructor reads through its parameters and read it in the caller, not the TypeScript advice about instantiating collaborators. Adding a call to a constructor that is already reported therefore leaves the signal `existing`, with `changed` true when the new call is in a changed range.
+
+These are documented misses, not findings:
+
+- a call inside a function literal, which runs later, not in the constructor;
+- a call through a helper: a constructor that calls `readConfig()`, which reads the environment, is not reported, because the analysis reads one file and does not follow calls;
+- a call to a function outside the table, including `time.Now`, `math/rand`, logging, and `exec.Command`, which only builds a value;
+- a goroutine started in the body;
+- a constructor that returns a type of another package, or a predeclared type, or nothing.
+
+`rule_version` is `"2"`: the rule's trigger gained Go. The fingerprint hashes the rule, path, subject, evidence and ordinal, not the version, so no TypeScript signal's fingerprint changes.
 
 ### `security.toctou_check_then_act`
 

@@ -109,7 +109,7 @@ func tsLayerBypassDiagnostics(base []Diagnostic, requiredLayer BypassLayer, laye
 	diagnostics := append([]Diagnostic{}, base...)
 	switch {
 	case layerUnmatched:
-		diagnostics = append(diagnostics, requiredLayerUnmatchedDiagnostic(requiredLayer))
+		diagnostics = append(diagnostics, requiredLayerUnmatchedDiagnostic(requiredLayer, tsRequiredLayerUnmatched))
 	case unclassifiedNodeSeen && !containsDiagnosticCode(diagnostics, DiagLayerBypassAmbiguousLayer):
 		diagnostics = append(diagnostics, Diagnostic{Code: DiagLayerBypassAmbiguousLayer})
 	}
