@@ -20,7 +20,7 @@ var tsReadonlyTypeNames = map[string]bool{
 // a declared type that is not readonly. Every judgment is on syntax decl
 // itself carries; a missing return type or a missing parameter type is never
 // inferred, and the parameter is left out.
-func tsDeclaredOutParameters(decl engine.Node, source []byte) map[string]bool {
+func tsDeclaredOutParameters(decl engine.Node, source []byte) map[string]tsDeclaredOutParameter {
 	if !tsDeclaresVoidReturn(decl, source) {
 		return nil
 	}
@@ -28,12 +28,15 @@ func tsDeclaredOutParameters(decl engine.Node, source []byte) map[string]bool {
 	if formal == nil {
 		return nil
 	}
-	outputs := map[string]bool{}
+	outputs := map[string]tsDeclaredOutParameter{}
 	for i := 0; i < formal.ChildCount(); i++ {
 		parameter := formal.Child(i)
 		name, ok := tsFormalParameterIdentifierName(parameter, source)
-		if ok && tsDeclaresMutableType(parameter, source) {
-			outputs[name] = true
+		if !ok {
+			continue
+		}
+		if declared := tsDeclaredMutableType(parameter, source); declared != nil {
+			outputs[name] = tsDeclaredOutParameter{readonlyMembers: tsReadonlyMembers(declared, source)}
 		}
 	}
 	return outputs
@@ -47,11 +50,35 @@ func tsDeclaresVoidReturn(decl engine.Node, source []byte) bool {
 	return declared != nil && declared.Kind() == "predefined_type" && declared.Utf8Text(source) == "void"
 }
 
-// tsDeclaresMutableType reports whether parameter carries a type annotation
-// that does not declare the value readonly.
-func tsDeclaresMutableType(parameter engine.Node, source []byte) bool {
-	declared := tsAnnotatedType(parameter.ChildByFieldName("type"))
-	return declared != nil && !tsTypeIsReadonly(declared, source)
+// tsDeclaredMutableType returns the type parameter's annotation declares,
+// without the parentheses around it, or nil when parameter has no annotation
+// or the annotation declares the value readonly.
+func tsDeclaredMutableType(parameter engine.Node, source []byte) engine.Node {
+	declared := tsWithoutParentheses(tsAnnotatedType(parameter.ChildByFieldName("type")))
+	if declared == nil || tsTypeIsReadonly(declared, source) {
+		return nil
+	}
+	return declared
+}
+
+// tsWithoutParentheses returns the type that declared wraps in any number of
+// parentheses, which declare the same type as the one inside, or declared
+// itself when it has none.
+func tsWithoutParentheses(declared engine.Node) engine.Node {
+	for declared != nil && declared.Kind() == "parenthesized_type" {
+		declared = tsInnerType(declared)
+	}
+	return declared
+}
+
+// tsInnerType returns the child of a parenthesized_type between its parentheses.
+func tsInnerType(parenthesized engine.Node) engine.Node {
+	for i := 0; i < parenthesized.ChildCount(); i++ {
+		if child := parenthesized.Child(i); child.Kind() != "(" && child.Kind() != ")" {
+			return child
+		}
+	}
+	return nil
 }
 
 // tsAnnotatedType returns the type inside a type_annotation node, past its

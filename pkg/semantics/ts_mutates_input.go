@@ -39,10 +39,13 @@ func (c *tsFeatureCollector) checkMutatesInputForNode(n engine.Node, source []by
 // shadows an outer one -- D6) and, if it is a tracked identifier-bound
 // parameter of some scope, records a deduplicated "mutates_input" Finding
 // attributing the mutation at evidence's own source span to that scope's
-// owner name.
-func (c *tsFeatureCollector) recordMutatesInput(base engine.Node, evidence engine.Node, source []byte, scopes []tsParamScope) {
+// owner name. written is the target the mutation assigns to, and nil for a
+// mutation that is a call: a write to a member that the parameter's annotation
+// declares readonly is not the output of a declared out-parameter.
+func (c *tsFeatureCollector) recordMutatesInput(base engine.Node, evidence engine.Node, written engine.Node, source []byte, scopes []tsParamScope) {
 	name := base.Utf8Text(source)
 	var owner string
+	var output tsDeclaredOutParameter
 	declaredOutput := false
 	found := false
 	for i := len(scopes) - 1; i >= 0; i-- {
@@ -54,7 +57,7 @@ func (c *tsFeatureCollector) recordMutatesInput(base engine.Node, evidence engin
 			return
 		}
 		owner = scopes[i].ownerName
-		declaredOutput = scopes[i].outParameters[name]
+		output, declaredOutput = scopes[i].outParameters[name]
 		found = true
 		break
 	}
@@ -73,7 +76,7 @@ func (c *tsFeatureCollector) recordMutatesInput(base engine.Node, evidence engin
 	c.mutatesInputSeen[key] = true
 
 	finding := newMutatesInputFinding(owner, name, evidence, source)
-	if declaredOutput {
+	if declaredOutput && !output.contradictedBy(written, source) {
 		finding = asDeclaredOutParameterFinding(finding)
 	}
 	c.findings = append(c.findings, finding)

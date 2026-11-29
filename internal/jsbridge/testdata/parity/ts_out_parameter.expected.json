@@ -10,7 +10,7 @@
       "expr_switches": 0,
       "type_switches": 0,
       "selects": 0,
-      "functions": 4,
+      "functions": 6,
       "methods": 1,
       "max_nesting_depth": 1,
       "max_cognitive_complexity": 0,
@@ -96,6 +96,54 @@
         "evidence": "out.push",
         "recommendation": "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable.",
         "suggested_skill": "refactor-hidden-mutation"
+      },
+      {
+        "kind": "mutates_input",
+        "name": "collectParenthesised:out",
+        "location": {
+          "start_byte": 478,
+          "end_byte": 486,
+          "start_row": 24,
+          "start_col": 2,
+          "end_row": 24,
+          "end_col": 10
+        },
+        "confidence": "medium",
+        "evidence": "out.push",
+        "recommendation": "Return a copy instead of mutating the caller's value, or document/rename this function to make the in-place mutation explicit.",
+        "suggested_skill": "refactor-hidden-mutation"
+      },
+      {
+        "kind": "mutates_input",
+        "name": "renameMembers:cfg",
+        "location": {
+          "start_byte": 580,
+          "end_byte": 586,
+          "start_row": 28,
+          "start_col": 2,
+          "end_row": 28,
+          "end_col": 8
+        },
+        "confidence": "medium",
+        "evidence": "cfg.id",
+        "recommendation": "Return a copy instead of mutating the caller's value, or document/rename this function to make the in-place mutation explicit.",
+        "suggested_skill": "refactor-hidden-mutation"
+      },
+      {
+        "kind": "mutates_input",
+        "name": "renameMembers:cfg",
+        "location": {
+          "start_byte": 596,
+          "end_byte": 604,
+          "start_row": 29,
+          "start_col": 2,
+          "end_row": 29,
+          "end_col": 10
+        },
+        "confidence": "low",
+        "evidence": "cfg.name",
+        "recommendation": "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable.",
+        "suggested_skill": "refactor-hidden-mutation"
       }
     ],
     "cognitive_complexity": [
@@ -160,6 +208,32 @@
           "start_row": 19,
           "start_col": 28,
           "end_row": 21,
+          "end_col": 1
+        },
+        "score": 0
+      },
+      {
+        "name": "collectParenthesised",
+        "kind": "function",
+        "location": {
+          "start_byte": 412,
+          "end_byte": 494,
+          "start_row": 23,
+          "start_col": 7,
+          "end_row": 25,
+          "end_col": 1
+        },
+        "score": 0
+      },
+      {
+        "name": "renameMembers",
+        "kind": "function",
+        "location": {
+          "start_byte": 503,
+          "end_byte": 613,
+          "start_row": 27,
+          "start_col": 7,
+          "end_row": 30,
           "end_col": 1
         },
         "score": 0

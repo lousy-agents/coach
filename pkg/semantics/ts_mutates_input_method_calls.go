@@ -50,7 +50,7 @@ func (c *tsFeatureCollector) checkMutatesInputCall(n engine.Node, source []byte,
 	if base == nil {
 		return
 	}
-	c.recordMutatesInput(base, fn, source, scopes)
+	c.recordMutatesInput(base, fn, nil, source, scopes)
 }
 
 func tsMutatingMethodReceiver(fn engine.Node, source []byte) (engine.Node, string) {
