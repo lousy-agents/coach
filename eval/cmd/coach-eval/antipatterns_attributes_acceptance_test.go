@@ -25,7 +25,9 @@ const rulesDocument = "# Rules\n\n## state.hidden_input_mutation\n\nText.\n\n## 
 	"```sh\n# not a heading only a shell comment\n```\n\n~~~\n# tilde fenced comment\n~~~\n\n    # indented code comment\n\n" +
 	"## Hyphen-ated word\n\nTwo line\nsetext title\n==========\n\n" +
 	"````\n```\n# comment inside a longer fence\n````\n\n    indented line\n---\n\n" +
-	"* starred item\n---\n\nParagraph before a fence\n```\ncode\n```\n---\n"
+	"* starred item\n---\n\nParagraph before a fence\n```\ncode\n```\n---\n\n" +
+	"```\n~~~\n# heading inside a backtick fence\n```\n\n    ```\n\n## Heading after an indented fence line\n\n" +
+	"## Cafe\u0301 notes\n\n## 日本語 words\n\n## Item ٣ list\n"
 
 type reportedSignal struct{ confidence, recommendation string }
 
@@ -166,6 +168,7 @@ var _ = Describe("coach-eval antipatterns: the confidence and the advice of an e
 			Entry("a heading with a link, whose anchor is the link's text", "docs/rules.md#a-link-text-heading"),
 			Entry("a heading underlined with =", "docs/rules.md#setext-title"),
 			Entry("a heading with a hyphen in it", "docs/rules.md#hyphen-ated-word"),
+			Entry("a heading after a line of three backticks indented four spaces, which is code and not a fence", "docs/rules.md#heading-after-an-indented-fence-line"),
 			Entry("a heading of two lines, underlined", "docs/rules.md#two-line-setext-title"),
 			Entry("a heading underlined with -", "docs/rules.md#second-level-setext"),
 			Entry("an issue, which is not looked up", "#268"),
@@ -183,6 +186,10 @@ var _ = Describe("coach-eval antipatterns: the confidence and the advice of an e
 			Entry("a numbered anchor past the headings of that name", "docs/rules.md#repeated-2"),
 			Entry("a comment line inside a fenced code block, which is not a heading", "docs/rules.md#not-a-heading-only-a-shell-comment"),
 			Entry("a comment line inside a ~~~ fence", "docs/rules.md#tilde-fenced-comment"),
+			Entry("a heading inside a ``` fence that a line of ~~~ does not close", "docs/rules.md#heading-inside-a-backtick-fence"),
+			Entry("a heading with a letter outside ASCII, whose anchor keeps the letter and so is not this one", "docs/rules.md#-words"),
+			Entry("a heading with a combining mark, whose anchor keeps the mark and so is not this one", "docs/rules.md#cafe-notes"),
+			Entry("a heading with a digit outside ASCII, whose anchor keeps the digit and so is not this one", "docs/rules.md#item--list"),
 			Entry("a line of indented code", "docs/rules.md#indented-code-comment"),
 			Entry("a comment line inside a fence of four backticks that a line of three does not close", "docs/rules.md#comment-inside-a-longer-fence"),
 			Entry("a line of indented code, which a line of dashes does not turn into a heading", "docs/rules.md#indented-line"),
