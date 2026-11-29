@@ -18,13 +18,26 @@ func goModulesAboveEmptyRoots(snapshot fs.FS, coverage projectmodel.Coverage, ro
 	var found []string
 	for _, root := range roots {
 		for _, dir := range directoriesAbove(path.Clean(root)) {
-			candidate := path.Join(dir, "go.mod")
-			if info, err := fs.Stat(snapshot, candidate); err == nil && info.Mode().IsRegular() && !slices.Contains(found, candidate) {
-				found = append(found, candidate)
-			}
+			found = appendNew(found, goModIn(snapshot, dir))
 		}
 	}
 	return found
+}
+
+// goModIn is the path of the go.mod in dir, or "" when dir holds no regular file of that name.
+func goModIn(snapshot fs.FS, dir string) string {
+	candidate := path.Join(dir, "go.mod")
+	if info, err := fs.Stat(snapshot, candidate); err == nil && info.Mode().IsRegular() {
+		return candidate
+	}
+	return ""
+}
+
+func appendNew(list []string, item string) []string {
+	if item == "" || slices.Contains(list, item) {
+		return list
+	}
+	return append(list, item)
 }
 
 // directoriesAbove is the directories that contain dir, nearest first, ending at the repository root ".".
