@@ -356,7 +356,7 @@ Generated code is trusted, so **it runs natively, without Docker**. Docker isola
 
 **Coverage.** Rule × language coverage follows the CLI contract (`docs/product/prd.md:357` → `docs/cli-codesignal.md` "## Rule IDs"). Applicability was read from `pkg/semantics/*` and `pkg/codesignal/rule_*.go`, and `n/a` cells get look-alikes.
 
-**Caching.** Fixtures are **cached, not committed**, under `$XDG_CACHE_HOME/coach-eval/fixtures/<key>`. The key is a hash of the generator version, operators, seed, **`coach` binary hash**, **detector versions**, the validation fingerprint, and whether the run skipped the mutation gate, so a program cached with the gate skipped is never served to a run that asks for it. Detection needs no Docker.
+**Caching.** Fixtures are **cached, not committed**, under `$XDG_CACHE_HOME/coach-eval/fixtures/<key>`. The key is a hash of the generator version, operators, seed, **`coach` binary hash**, **detector versions**, the validation fingerprint, and whether the run skipped the mutation gate, so a program cached with the gate skipped is never served to a run that asks for it. Detection needs no Docker. A cached detection fixture is a directory `<key>/` that holds `manifest.json` (`kind: detection_fixture`, validated by `eval/internal/evalmanifest`), the base tree in `base/` and the mutated tree in `mutated/`; a row's `path` is relative to the tree, and `.lousy-agents/coach.json` is a file of the tree. `eval-detection` reads `$XDG_CACHE_HOME/coach-eval/fixtures`, or the directory `--fixtures` names.
 
 ### Pattern profiles and profile-derived fixtures (#872)
 
@@ -609,7 +609,7 @@ These are Ginkgo tests, red first, behind the build tag `evalharness`. They run 
 
 **Isolation.** `--baseline` scans "every tracked Go/TS/TSX file at HEAD" of the enclosing repository, and reads the policy from its top level (`docs/cli-codesignal.md` lines 57 and 131). For each fixture, in a fresh temporary directory:
 1. **TS compiler.** For TS, `typescript@7.0.2` is copied from `js/semantics/node_modules`. The run refuses if it is absent, or if the origin is `global_mise`.
-2. **Commit.** `git init` with `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1`. One commit for the base and one for the mutated tree, each with a fixed author, committer and dates, made with `--no-verify`. Both SHAs must match the manifest.
+2. **Commit.** `git init` with `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1`. One commit for the base and then one for the mutated tree, in one repository, each made with `--no-verify`, with the author and committer `coach-eval <coach-eval@example.invalid>`, the date `2026-01-01T00:00:00+0000` and the messages `base` and `mutated`, so that one tree always commits to one SHA. The operators shall commit with the same values when they record `source.base_sha` and `source.mutated_sha`. A SHA that the manifest declares and the commit does not have makes the run exit 2 before any scan: the fixture is not the one the manifest describes. For TS, the pinned compiler is installed under `node_modules` and kept out of the commits by `.git/info/exclude`, so that a SHA does not depend on the machine.
 3. **Scan.** Run
 
    ```sh
@@ -622,7 +622,7 @@ These are Ginkgo tests, red first, behind the build tag `evalharness`. They run 
 
 **Mutation red tests.** `mise run eval-detection-selftest` uses a test-only build override that lowers a threshold or removes a shape. Each mutation must turn H3 red (#260 "False-green trap"). The override is a **prerequisite issue that lands before `eval-precommit` ships**, and it must be absent from release builds. There is no "skipped" path.
 
-Coach's version and configuration are printed with every result (c.5).
+Coach's version and configuration are printed with every result (c.5). `eval-detection --format markdown` prints the per-rule table alone, in the order of `docs/cli-codesignal.md` "## Rule IDs": Coach's version, the scan arguments and the policy path, then one line for each of the twelve rules with its status (`covered`, `known_miss` or `not_covered`), its row counts, its result and, for a rule that is not covered, the reason. It holds nothing that changes between two runs of the same fixtures, so that it can be pasted into the readiness page as the record of which rules have an expectation and which are documented as not covered.
 
 ## 9. Placement
 
@@ -691,7 +691,7 @@ Each exit code below maps one condition. "R" means the run can be resumed.
 | Task | Purpose; estimate | Exit codes |
 | --- | --- | --- |
 | `eval-precommit` | The pre-commit gate; ≤ 2 min warm | 0 pass · 1 a sub-check failed · 2 a missing tool (Go or Node) · 3 `coach` failed on a fixture |
-| `eval-detection` | Per-rule H3 from cached fixtures; seconds to minutes | 0 · 1 a rule mismatch or a promoted `known_miss` · 2 a missing compiler or tool · 3 `coach` non-zero |
+| `eval-detection` | Per-rule H3 from cached fixtures; seconds to minutes | 0 · 1 a rule mismatch or a promoted `known_miss` · 2 a missing compiler or tool, no fixture, a manifest that is not valid, or a declared SHA that the commit does not have · 3 `coach` non-zero, which includes incomplete coverage |
 | `eval-detection-selftest` | Mutation red tests | 0 every mutation turns H3 red · 1 one did not · 2 the override is absent |
 | `eval-hook-health` | Hook health plus the probe edit, on tuning cells; no model, no Docker needed | 0 · 1 a health or probe failure · 2 a missing tool |
 | `eval-generate` | Generation and validation, natively. With `--profile P --count N` (tuning panel only, #872), N distinct cells are drawn from a pattern profile by the run's seed, weighted by the profile's layers, packages per layer, entry kinds and call depth, with add-one smoothing so every cell stays possible | 0 · 1 an error that is not a rejection, such as an unwritable cache · 2 a missing or invalid input or tool (Go, the gocognit pin, the eval module, `EVAL_ORACLE_DIR` for the held-out panel), or a profile run that cannot be one: a profile that fails the schema or is of another version, `--profile` with `--panel held_out`, `--cell`, `--tuning` or a dimension flag, `--count` missing or outside 1 to 1,728, or `--count` without `--profile` · 8 the total rejection rate is above 50%, or a cell is rejected at every one of ten attempts (the report says which steps and which operators) |
