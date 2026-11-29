@@ -38,7 +38,7 @@ func (c goLayerCause) diagnostics(base []Diagnostic, layer BypassLayer, unclassi
 	diagnostics := append([]Diagnostic{}, base...)
 	switch c {
 	case goLayerUnmatched:
-		return append(diagnostics, requiredLayerUnmatchedDiagnostic(layer))
+		return append(diagnostics, requiredLayerUnmatchedDiagnostic(layer, goRequiredLayerUnmatched))
 	case goLayerWithoutFunction:
 		return append(diagnostics, Diagnostic{Code: DiagLayerBypassAmbiguousLayer})
 	case goLayerApplied:
