@@ -92,6 +92,25 @@ var _ = Describe("A TypeScript scan whose policy roots hold no tsconfig.json say
 		})
 	})
 
+	When("the tsconfig.json at the root only references projects, and the project's own tsconfig.json is under the roots", func() {
+		It("opens that project and names no tsconfig at all, so the cause never points at the solution file", func() {
+			repo := tsRepoWithPolicy(issue1019Policy, map[string]string{
+				"tsconfig.json":     `{"files":[],"references":[{"path":"./src"}]}`,
+				"src/tsconfig.json": `{"compilerOptions":{"composite":true,"strict":true,"module":"esnext","target":"es2022"},"include":["."]}`,
+				"src/store/s.ts":    issue1019Store,
+				"src/handlers/h.ts": issue1019Handler,
+			})
+
+			stdout, stderr, exitCode := scan(repo, "--format=json", "--fail-on-incomplete-coverage")
+
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+			report := decodeCoachReport(stdout)
+			Expect(report.ProjectCoverage.Complete).To(BeTrue(), "diagnostics: %+v", report.ProjectCoverage.Diagnostics)
+			_, found := noProjectConfigDiagnostic(report.ProjectCoverage)
+			Expect(found).To(BeFalse())
+		})
+	})
+
 	When("no tsconfig.json exists anywhere in the repository", func() {
 		It("keeps the sentence it has always said", func() {
 			repo := tsRepoWithPolicy(issue1019Policy, map[string]string{"src/store/s.ts": issue1019Store})
