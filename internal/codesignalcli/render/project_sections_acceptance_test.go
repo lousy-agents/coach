@@ -81,9 +81,10 @@ var _ = Describe("RenderText project scope, provenance, and next-actions section
 			Expect(scopeIdx).To(BeNumerically("<", findingsIdx), "Project scope: must precede Project findings:")
 		})
 
-		It("includes a reference to #281 in the inclusion_rule description", func() {
+		It("states what project analysis includes in the inclusion_rule description, without a pointer to #281", func() {
 			text := ReportText(report)
-			Expect(text).To(ContainSubstring("#281"))
+			Expect(text).To(ContainSubstring("inclusion: TypeScript files are those the snapshot tsconfig includes; project analysis does not classify tests by name, so a test file the tsconfig includes is analyzed too."))
+			Expect(text).NotTo(ContainSubstring("#281"))
 		})
 
 		It("renders the complete_no_match sentence that does not imply compliance", func() {
