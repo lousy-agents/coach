@@ -42,11 +42,12 @@ func judge(status string, expected []expectedFinding, scan scanResult, incomplet
 		return report.knownMiss(scan, incompleteExpected)
 	}
 	missing, unexpected, miscounted := difference(expected, scan.findings)
-	if len(missing) == 0 && len(unexpected) == 0 && len(miscounted) == 0 {
+	attributes := attributeMismatches(expected, scan.findings)
+	if len(missing) == 0 && len(unexpected) == 0 && len(miscounted) == 0 && len(attributes) == 0 {
 		report.Result = resultPass
 		return report
 	}
-	return report.failed(resultFail, describe(missing, unexpected, miscounted))
+	return report.failed(resultFail, describe(missing, unexpected, miscounted, attributes))
 }
 
 func (r variantReport) failed(result, detail string) variantReport {

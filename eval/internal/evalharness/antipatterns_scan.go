@@ -11,7 +11,15 @@ import (
 const policyPath = ".lousy-agents/coach.json"
 
 // observedFinding is a signal Coach reported on a variant.
-type observedFinding = expectedFinding
+type observedFinding struct {
+	RuleID         string `json:"rule_id"`
+	Path           string `json:"path"`
+	Subject        string `json:"subject"`
+	Confidence     string `json:"confidence,omitempty"`
+	Recommendation string `json:"recommendation,omitempty"`
+}
+
+func (f observedFinding) key() findingKey { return findingKey{f.RuleID, f.Path, f.Subject} }
 
 // scanResult is what scanning one variant found, and the arguments that found it.
 type scanResult struct {
@@ -24,8 +32,8 @@ type scanResult struct {
 // coachIncomplete is the exit status of coach codesignal --fail-on-incomplete-coverage when coverage was incomplete.
 const coachIncomplete = 3
 
-// scanVariant copies a variant, checks that it builds and passes go vet, commits it, and scans its baseline.
-func scanVariant(coach, fixture, variant string) (scanResult, error) {
+// scanVariant copies a variant, checks that it is a valid program of its language, commits it, and scans its baseline.
+func scanVariant(coach, fixture, variant string, valid validity) (scanResult, error) {
 	work, err := os.MkdirTemp("", "coach-eval-antipattern")
 	if err != nil {
 		return scanResult{}, err
@@ -35,13 +43,16 @@ func scanVariant(coach, fixture, variant string) (scanResult, error) {
 	if err := materialise(variant, work); err != nil {
 		return scanResult{}, fmt.Errorf("fixture %s: %v", label, err)
 	}
-	if output, err := runIn(work, []string{"GOFLAGS=-mod=mod", "GOTOOLCHAIN=local", "GOPROXY=off", "GOWORK=off"}, "", "go", "vet", "./..."); err != nil {
-		return scanResult{}, fmt.Errorf("fixture %s: go vet failed: %v: %s", label, err, strings.TrimSpace(output))
+	if err := valid.check(work); err != nil {
+		return scanResult{}, fmt.Errorf("fixture %s: %v", label, err)
 	}
 	if err := commitAll(work); err != nil {
 		return scanResult{}, fmt.Errorf("fixture %s: %v", label, err)
 	}
 	args := []string{"codesignal", "--baseline", "--no-interactive", "--fail-on-incomplete-coverage", "--format", "json"}
+	if language := valid.projectLanguage(); language != "" {
+		args = append(args, "--project-language", language)
+	}
 	if _, err := os.Stat(filepath.Join(work, policyPath)); err == nil {
 		args = append(args, "--project-config", policyPath)
 	}

@@ -1,0 +1,57 @@
+package evalharness
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+// basisProblems checks that each docs/ basis of the fixture exists in the checkout at repo, and that its anchor, when it has
+// one, is a heading of that file. The schema can only judge the form of a basis; an issue pointer is not looked up.
+func (a antipattern) basisProblems(repo string) []string {
+	var problems []string
+	for _, finding := range slices.Concat(a.Expect.Bad, a.Expect.Good, a.Expect.Fire) {
+		if problem := docsBasisProblem(repo, finding.Basis); problem != "" {
+			problems = append(problems, problem)
+		}
+	}
+	return problems
+}
+
+func docsBasisProblem(repo, basis string) string {
+	path, anchor, hasAnchor := strings.Cut(basis, "#")
+	if !strings.HasPrefix(path, "docs/") {
+		return ""
+	}
+	root, err := checkoutOf(repo)
+	if err != nil {
+		return fmt.Sprintf("basis %q: %v", basis, err)
+	}
+	headings, err := headingAnchors(filepath.Join(root, filepath.FromSlash(path)))
+	if err != nil {
+		return fmt.Sprintf("basis %q: %s does not exist in %s", basis, path, root)
+	}
+	if hasAnchor && !headings[anchor] {
+		return fmt.Sprintf("basis %q: %s has no heading with the anchor #%s", basis, path, anchor)
+	}
+	return ""
+}
+
+// checkoutOf is repo, or the checkout that holds the working directory: the nearest directory above it with the eval module.
+func checkoutOf(repo string) (string, error) {
+	if repo != "" {
+		return repo, nil
+	}
+	dir, err := os.Getwd()
+	if err != nil {
+		return "", err
+	}
+	for ; filepath.Dir(dir) != dir; dir = filepath.Dir(dir) {
+		if _, err := os.Stat(filepath.Join(dir, "eval", "go.mod")); err == nil {
+			return dir, nil
+		}
+	}
+	return "", fmt.Errorf("no checkout holds the working directory: pass --repo")
+}

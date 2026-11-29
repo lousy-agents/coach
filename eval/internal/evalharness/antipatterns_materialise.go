@@ -5,11 +5,12 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
-// materialise copies a variant into dir, reading a source stored with a .txt suffix (main.go.txt, go.mod.txt,
-// .lousy-agents/coach.json.txt) as the file itself, so that a deliberately bad variant is not Go code in the repository that holds it.
+// materialise copies a variant into dir, reading a source stored with a .txt suffix (main.go.txt, go.mod.txt, a.ts.txt,
+// tsconfig.json.txt, .lousy-agents/coach.json.txt) as the file itself, so that a deliberately bad variant is not Go code in the repository that holds it.
 func materialise(from, to string) error {
 	return filepath.WalkDir(from, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -30,10 +31,21 @@ func materialise(from, to string) error {
 
 func strippedSuffix(rel string) string {
 	base, found := strings.CutSuffix(rel, ".txt")
-	if found && (strings.HasSuffix(base, ".go") || base == "go.mod" || base == "go.sum" || base == policyPath) {
+	if found && storedWithSuffix(base) {
 		return base
 	}
 	return rel
+}
+
+// storedWithSuffix is a file that a variant stores with a .txt suffix: Go and TypeScript sources and the manifests that make a
+// directory a Go module or a TypeScript project.
+func storedWithSuffix(name string) bool {
+	for _, suffix := range []string{".go", ".ts", ".tsx"} {
+		if strings.HasSuffix(name, suffix) {
+			return true
+		}
+	}
+	return slices.Contains([]string{"go.mod", "go.sum", "package.json", "tsconfig.json", policyPath}, name)
 }
 
 func commitAll(dir string) error {
