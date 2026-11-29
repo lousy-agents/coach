@@ -49,9 +49,7 @@ func TestApplySourceScopeUsesHEADSnapshotAndTSConfigFiles(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ApplySourceScope() error = %v", err)
 	}
-	if len(files) != 1 || files[0].Path != "src/app.ts" || files[0].SourceScope != Production {
-		t.Fatalf("ApplySourceScope() = %#v, want only production src/app.ts", files)
-	}
+	expectSourceScopes(t, files, map[string]string{"src/app.ts": Production, "test/app.ts": Unknown})
 }
 
 func TestApplySourceScopeExcludesGoTestFilesWithoutBuildTarget(t *testing.T) {

@@ -24,22 +24,7 @@ func TestApplySourceScopeIncludeAndFilesAreAdditive(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ApplySourceScope() error = %v", err)
 	}
-	paths := map[string]bool{}
-	for _, file := range files {
-		paths[file.Path] = true
-	}
-	if !paths["src/explicit.ts"] {
-		t.Errorf("src/explicit.ts should be production via the explicit files entry")
-	}
-	if !paths["src/included/extra.ts"] {
-		t.Errorf("src/included/extra.ts should be production via the include pattern, even though files is also set")
-	}
-	if paths["src/other.ts"] {
-		t.Errorf("src/other.ts should not be production: it matches neither files nor include")
-	}
-	if len(files) != 2 {
-		t.Fatalf("ApplySourceScope() = %#v, want exactly the files+include union", files)
-	}
+	expectSourceScopes(t, files, map[string]string{"src/explicit.ts": Production, "src/included/extra.ts": Production, "src/other.ts": Unknown})
 }
 
 func TestApplySourceScopeTreatsGenuinelyInvalidTSConfigAsUnknown(t *testing.T) {
