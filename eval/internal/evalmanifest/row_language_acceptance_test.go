@@ -76,9 +76,12 @@ var _ = Describe("rows that grade the same place differently (#782)", func() {
 		}
 
 		It("rejects two rows of one triple that give different counts, naming both rows", func() {
-			_, err := parseRows(counted("a", "collect:out", "[3,3]", 1), counted("b", "collect:out", "[9,9]", 2))
+			_, err := parseRows(counted("first-row", "collect:out", "[3,3]", 1), counted("second-row", "collect:out", "[9,9]", 2))
 
-			Expect(problemsOf(err)).To(ContainElement(And(haveProblem("b", "count"), HaveField("Message", And(ContainSubstring("a"), ContainSubstring("1"), ContainSubstring("2"))))))
+			Expect(problemsOf(err)).To(ContainElement(And(
+				haveProblem("second-row", "count"),
+				HaveField("Message", And(ContainSubstring("row first-row"), ContainSubstring("is 2"), ContainSubstring("gives 1"))),
+			)))
 		})
 
 		DescribeTable("accepts rows of one triple that do not disagree",
