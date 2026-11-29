@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"regexp"
 	"strings"
@@ -9,6 +10,8 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
+
+const handlersRegisteringAFunction = "package handlers\n\nimport (\n\t\"net/http\"\n\n\t\"example.com/app/pkg/db\"\n)\n\nfunc Use(w http.ResponseWriter, r *http.Request) {\n\t_ = db.Name\n}\n\nfunc Register() {\n\thttp.HandleFunc(\"/\", Use)\n}\n"
 
 const (
 	firstScreenPolicy   = `{"schema_version":"1","roots":["."],"layers":[{"name":"handlers","prefixes":["pkg/handlers"]},{"name":"service","prefixes":["pkg/service"]},{"name":"db","prefixes":["pkg/db"]}],"forbidden_imports":[{"from":"handlers","to":"db"}],"required_layer":"service"}`
@@ -26,6 +29,22 @@ func firstScreen(text string) string {
 		}
 	}
 	return text
+}
+
+// coverageBlock is the first-screen coverage line and the indented lines under it, and nothing else.
+func coverageBlock(text string) string {
+	var block []string
+	for _, line := range strings.Split(text, "\n") {
+		switch {
+		case strings.HasPrefix(line, "project coverage:"):
+			block = append(block, line)
+		case len(block) > 0 && strings.HasPrefix(line, "  "):
+			block = append(block, line)
+		case len(block) > 0:
+			return strings.Join(block, "\n")
+		}
+	}
+	return strings.Join(block, "\n")
 }
 
 type firstScreenLab struct {
@@ -144,6 +163,40 @@ var _ = Describe("coach codesignal says on its first screen whether project cove
 		Expect(header).To(ContainSubstring("project coverage: INCOMPLETE"))
 		Expect(header).To(ContainSubstring("not evaluated: architecture.layer_bypass, architecture.layer_violation"))
 		Expect(header).To(ContainSubstring("project_roots_empty"))
+	})
+
+	It("names the base side, and no unevaluated head rule, when the head is complete but carries a routine diagnostic (Key B)", func() {
+		lab := healthyFirstScreenLab()
+		lab.files["pkg/handlers/h.go"] = handlersRegisteringAFunction
+		lab.baseGoMod = goModNewerThanInstalled
+		stdout, _ := lab.scan(true, os.Environ())
+		header := coverageBlock(string(stdout))
+
+		Expect(header).To(ContainSubstring("project coverage: INCOMPLETE"))
+		Expect(header).To(ContainSubstring("cause: project_lifecycle_indeterminate: "), "the base side is the cause")
+		Expect(header).To(ContainSubstring("base coverage incomplete"))
+		Expect(header).NotTo(ContainSubstring("not evaluated:"), "the head evaluated every rule")
+		Expect(header).NotTo(ContainSubstring("project_call_unresolved_framework_registration"), "a routine diagnostic is no cause")
+	})
+
+	It("names only the failure, not a routine diagnostic of the root that loaded, when one root fails (Key B)", func() {
+		repo := newTempGitRepo()
+		commitFiles(repo, map[string]string{
+			"a/go.mod":                 goModuleFile,
+			"a/pkg/handlers/h.go":      handlersRegisteringAFunction,
+			"a/pkg/db/d.go":            dbPackageFile,
+			"b/go.mod":                 goModNewerThanInstalled,
+			"b/pkg/service/s.go":       firstScreenService,
+			".lousy-agents/coach.json": fmt.Sprintf(serviceLayerPolicyAtRoot, "b"),
+		})
+
+		stdout, stderr, exitCode := runCoachBinary(commandPath, repo, os.Environ(), "codesignal", "--baseline", "--project-language", "go")
+
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		header := coverageBlock(string(stdout))
+		Expect(header).To(ContainSubstring("not evaluated: architecture.layer_bypass"))
+		Expect(header).To(ContainSubstring("cause: project_callgraph_build_failed: go.mod requires Go 1.99 or later"))
+		Expect(header).NotTo(ContainSubstring("project_call_unresolved_framework_registration"), "a routine diagnostic is no cause")
 	})
 
 	It("keeps the cause block free of blank lines and gives a go.mod newer than go the remedy (#934)", func() {

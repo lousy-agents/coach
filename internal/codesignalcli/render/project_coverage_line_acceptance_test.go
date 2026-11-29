@@ -43,9 +43,9 @@ var _ = Describe("the first-screen project coverage block (#934)", func() {
 	})
 
 	It("names a cause the user can act on before a limit of the analysis", func() {
-		lines := block(incomplete(diagnostic("project_call_unresolved_reflection"), diagnostic("project_root_a")))
+		lines := block(incomplete(diagnostic("project_call_unresolved_synthetic_wrapper"), diagnostic("project_root_a")))
 
-		Expect(lines[len(lines)-2:]).To(Equal([]string{"  cause: project_root_a: project_root_a message", "  cause: project_call_unresolved_reflection: project_call_unresolved_reflection message"}))
+		Expect(lines[len(lines)-2:]).To(Equal([]string{"  cause: project_root_a: project_root_a message", "  cause: project_call_unresolved_synthetic_wrapper: project_call_unresolved_synthetic_wrapper message"}))
 	})
 
 	It("counts a repeated cause once, with its occurrences", func() {
@@ -65,7 +65,7 @@ var _ = Describe("the first-screen project coverage block (#934)", func() {
 		},
 		Entry("a call-graph failure", "architecture.layer_bypass", "project_callgraph_build_failed"),
 		Entry("a layer-bypass failure", "architecture.layer_bypass", "project_layer_bypass_source_load_failed"),
-		Entry("an analysis limit of the call graph", "architecture.layer_bypass", "project_call_unresolved_interface"),
+		Entry("an analysis limit of the call graph that makes it incomplete", "architecture.layer_bypass", "project_call_unresolved_synthetic_wrapper"),
 		Entry("two failures of the layer-bypass phases name the rule once", "architecture.layer_bypass", "project_callgraph_build_failed", "project_layer_bypass_source_load_failed"),
 		Entry("a root failure", "architecture.layer_bypass, architecture.layer_violation", "project_root_unavailable"),
 		Entry("a root failure after a call-graph failure", "architecture.layer_bypass, architecture.layer_violation", "project_callgraph_build_failed", "project_root_unavailable"),
@@ -81,6 +81,40 @@ var _ = Describe("the first-screen project coverage block (#934)", func() {
 			"project coverage: INCOMPLETE; the project results below may be partial",
 			"  cause: project_coverage_incomplete: project analysis coverage is incomplete",
 		}))
+	})
+
+	It("names the base cause alone when the head is complete and carries a routine diagnostic (Key B)", func() {
+		report := incomplete(diagnostic("project_call_unresolved_framework_registration"))
+		report.ProjectCoverage.Complete = true
+		report.Diagnostics = []codesignal.Diagnostic{{Kind: codesignal.DiagKindProjectLifecycleIndeterminate, Message: "base coverage incomplete"}}
+
+		Expect(block(report)).To(Equal([]string{
+			"project coverage: INCOMPLETE; the project results below may be partial",
+			"  cause: project_lifecycle_indeterminate: base coverage incomplete",
+		}))
+	})
+
+	DescribeTable("never prints as a cause a diagnostic that also occurs on a complete run (Key B)",
+		func(routine string) {
+			lines := block(incomplete(diagnostic(routine), diagnostic("project_root_unavailable")))
+
+			Expect(lines).To(Equal([]string{
+				"project coverage: INCOMPLETE; the project results below may be partial",
+				"  not evaluated: architecture.layer_bypass, architecture.layer_violation",
+				"  cause: project_root_unavailable: project_root_unavailable message",
+			}))
+		},
+		Entry("an interface call", "project_call_unresolved_interface"),
+		Entry("a function value call", "project_call_unresolved_function_value"),
+		Entry("a reflection call", "project_call_unresolved_reflection"),
+		Entry("a handler registration", "project_call_unresolved_framework_registration"),
+	)
+
+	It("names a synthetic wrapper, which makes the call graph incomplete, as a cause", func() {
+		lines := block(incomplete(diagnostic("project_call_unresolved_synthetic_wrapper")))
+
+		Expect(lines).To(ContainElement("  cause: project_call_unresolved_synthetic_wrapper: project_call_unresolved_synthetic_wrapper message"))
+		Expect(lines).To(ContainElement("  not evaluated: architecture.layer_bypass"))
 	})
 
 	It("names the lifecycle cause when the head is complete and the base is not", func() {
