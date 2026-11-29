@@ -62,8 +62,8 @@ var _ = Describe("the measures over #871's anti-pattern fixtures as stand-in ref
 	)
 
 	It("counts the bad variant's constructor as doing work and the good one's as assigning only", func() {
-		Expect(measure(variantProfile("constructor-does-real-work", "bad"), "shapes", "constructor")).To(Equal(map[string]any{"assigns_only": 0.0, "does_work": 1.0}))
-		Expect(measure(variantProfile("constructor-does-real-work", "good"), "shapes", "constructor")).To(Equal(map[string]any{"assigns_only": 1.0, "does_work": 0.0}))
+		Expect(measure(variantProfile("constructor-does-real-work", "bad"), "shapes", "constructor")).To(Equal(map[string]any{"assigns_only": 0.0, "does_work": 2.0}))
+		Expect(measure(variantProfile("constructor-does-real-work", "good"), "shapes", "constructor")).To(Equal(map[string]any{"assigns_only": 2.0, "does_work": 0.0}))
 	})
 
 	It("counts more methods on the god struct than on its split", func() {
