@@ -33,7 +33,7 @@ From the root of a Git repository:
 coach codesignal --baseline --top 10
 ```
 
-This scans the Go, TypeScript, and TSX files that ship at `HEAD` and prints the ten highest-ranked findings. The default `--scope production` leaves out test-only and excluded files. `--scope all` analyzes every tracked Go, TypeScript, and TSX file. Each finding shows its rule, severity, path, line, evidence, why it matters, and a recommendation. The header counts the files analyzed and the signals found, and a line says how many signals `--top` withheld.
+This scans the Go, TypeScript, and TSX files that ship at `HEAD` and prints the ten highest-ranked findings. The default `--scope production` leaves out test-only and excluded files. A Go file named `*_test.go` is test-only. A TypeScript or TSX file is test-only when its name matches `*.test.ts(x)` or `*.spec.ts(x)`, or its path has a `__tests__/` or `__mocks__/` directory, whatever the tsconfig selects; `test/` and `tests/` directories, `*.stories.tsx` files and `.d.ts` files are not recognized as tests. A TypeScript file that the tsconfig does not select and that is not a test is still analyzed, with `source_scope: unknown`; only a file the tsconfig selects is `production`. `--scope all` analyzes every tracked Go, TypeScript, and TSX file. Each finding shows its rule, severity, path, line, evidence, why it matters, and a recommendation. The header counts the files analyzed and the signals found, and a line says how many signals `--top` withheld.
 
 If no rule matches, the report says `No active CodeSignal findings.` That means no rule matched the committed code, not that the code is clean. [What you should see](./docs/cli-codesignal.md#what-you-should-see) describes the full output.
 
