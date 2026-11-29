@@ -91,4 +91,24 @@ func TestCombineProjectCoverageDoesNotWriteIntoTheModelsBackingArray(t *testing.
 	if spare := model[:2][1]; spare != zero {
 		t.Fatalf("the model's spare capacity was written to: %v", spare)
 	}
+
+	later := projectmodel.Diagnostic{Code: "project_root_incomplete", Message: "n", Path: "q"}
+	absorbing := []projectmodel.Diagnostic{absorbed, later}
+	absorbingBefore := slices.Clone(absorbing)
+	bypass := []projectmodel.Diagnostic{absorbed}
+	bypassBefore := slices.Clone(bypass)
+	combined = combineProjectCoverage(
+		projectmodel.Coverage{Diagnostics: absorbing},
+		projectmodel.Coverage{Diagnostics: bypass},
+	)
+
+	if want := []projectmodel.Diagnostic{absorbed, later}; !slices.Equal(combined.Diagnostics, want) {
+		t.Fatalf("absorbing: combined.Diagnostics = %v, want %v", combined.Diagnostics, want)
+	}
+	if !slices.Equal(absorbing, absorbingBefore) {
+		t.Fatalf("the model's entries were rewritten: %v, want %v", absorbing, absorbingBefore)
+	}
+	if !slices.Equal(bypass, bypassBefore) {
+		t.Fatalf("the bypass entries were rewritten: %v, want %v", bypass, bypassBefore)
+	}
 }
