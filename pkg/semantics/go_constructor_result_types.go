@@ -26,26 +26,6 @@ func returnsOwnType(decl engine.Node, source []byte) bool {
 	return own.names(result)
 }
 
-// typeParameterNames are the names a function declares in its type parameter list.
-func typeParameterNames(list engine.Node, source []byte) map[string]bool {
-	names := map[string]bool{}
-	if list == nil {
-		return names
-	}
-	for i := 0; i < list.ChildCount(); i++ {
-		declaration := list.Child(i)
-		if declaration.Kind() != "type_parameter_declaration" {
-			continue
-		}
-		for j := 0; j < declaration.ChildCount(); j++ {
-			if name := declaration.Child(j); name.Kind() == "identifier" {
-				names[name.Utf8Text(source)] = true
-			}
-		}
-	}
-	return names
-}
-
 func firstParameterType(params engine.Node) engine.Node {
 	count := params.ChildCount()
 	for i := 0; i < count; i++ {
