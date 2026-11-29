@@ -71,8 +71,8 @@ var _ = Describe("coach-eval antipatterns: a fixture with a fire variant and no 
 
 		Expect(outcome.exitCode).To(Equal(1), outcome.stderr)
 		Expect(outcome.stderr).To(ContainSubstring("collect fire"))
-		Expect(outcome.stderr).To(ContainSubstring(voidSubject + " confidence: expected low, got medium"))
-		Expect(outcome.stderr).To(ContainSubstring(returnSubject + " confidence: expected medium, got low"))
+		Expect(outcome.stderr).To(ContainSubstring("(" + voidSubject + ") confidence: expected low, got medium"))
+		Expect(outcome.stderr).To(ContainSubstring("(" + returnSubject + ") confidence: expected medium, got low"))
 	})
 
 	DescribeTable("exits 1 when the variant does not report what the fire expectation lists",
