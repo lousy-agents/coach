@@ -6,6 +6,11 @@ import (
 	"github.com/lousy-agents/coach/pkg/semantics/internal/engine"
 )
 
+const (
+	hiddenMutationConfidence = "medium"
+	hiddenMutationAdvice     = "Return a copy instead of mutating the caller's value, or document/rename this function to make the in-place mutation explicit."
+)
+
 // mutatesInputGroup identifies the finding a write belongs to: the declaration that holds it and the parameter it
 // writes through. The function name is not part of it, because two methods of one name on different receivers, and
 // two anonymous functions under one holder, share a name.
@@ -60,9 +65,28 @@ func newMutatesInputFinding(funcName, paramName string, first Location) Finding 
 		Name:             funcName + ":" + paramName,
 		Location:         first,
 		RelatedLocations: []Location{first},
-		Confidence:       "medium",
+		Confidence:       hiddenMutationConfidence,
 		Evidence:         "writes through parameter " + paramName,
-		Recommendation:   "Return a copy instead of mutating the caller's value, or document/rename this function to make the in-place mutation explicit.",
+		Recommendation:   hiddenMutationAdvice,
 		SuggestedSkill:   "refactor-hidden-mutation",
 	}
+}
+
+// asDeclaredOutParameterFinding lowers finding's confidence and replaces its
+// advice for a mutation of a declared out-parameter of a void function: the
+// caller cannot be told to return a value the function's own signature
+// forbids it to return, and the signature already says the parameter is an
+// output. It is still reported; only how sure the finding is, and what it
+// suggests, change.
+func asDeclaredOutParameterFinding(finding Finding) Finding {
+	finding.Confidence = "low"
+	finding.Recommendation = "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable."
+	return finding
+}
+
+// asHiddenMutationFinding gives finding the confidence and advice of a mutation that is not a declared output.
+func asHiddenMutationFinding(finding Finding) Finding {
+	finding.Confidence = hiddenMutationConfidence
+	finding.Recommendation = hiddenMutationAdvice
+	return finding
 }

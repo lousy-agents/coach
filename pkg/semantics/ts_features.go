@@ -20,10 +20,12 @@ func computeTSFeatures(root engine.Node, source []byte) (StructuralMetrics, []Fi
 // tsFeatureCollector accumulates StructuralMetrics and Findings during a
 // single pre-order walk of a TS/TSX tree.
 type tsFeatureCollector struct {
-	metrics       StructuralMetrics
-	findings      []Finding
-	mutatesInput  mutatesInputFindings
-	toctouActSeen map[tsLocationKey]bool
+	metrics      StructuralMetrics
+	findings     []Finding
+	mutatesInput mutatesInputFindings
+	// contradictedOutputs holds the groups with a write that contradicts the declared type of an out-parameter.
+	contradictedOutputs map[mutatesInputGroup]bool
+	toctouActSeen       map[tsLocationKey]bool
 }
 
 // tsFunctionLikeKinds is the D2a "function-like-but-not-method" set:
