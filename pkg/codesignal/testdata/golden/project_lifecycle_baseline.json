@@ -100,7 +100,8 @@
     "introduced_changes": 0,
     "existing_changes": 0,
     "resolved_changes": 0,
-    "baseline_changes": 1
+    "baseline_changes": 1,
+    "unknown_changes": 0
   },
   "project_coverage": {
     "phase": "full",

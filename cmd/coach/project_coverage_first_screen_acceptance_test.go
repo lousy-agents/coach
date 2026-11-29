@@ -1,0 +1,191 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"regexp"
+	"strings"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+const (
+	firstScreenPolicy   = `{"schema_version":"1","roots":["."],"layers":[{"name":"handlers","prefixes":["pkg/handlers"]},{"name":"service","prefixes":["pkg/service"]},{"name":"db","prefixes":["pkg/db"]}],"forbidden_imports":[{"from":"handlers","to":"db"}],"required_layer":"service"}`
+	firstScreenHandlers = "package handlers\n\nimport \"example.com/app/pkg/db\"\n\nfunc Use() string {\n\treturn db.Name\n}\n"
+	firstScreenService  = "package service\n\nfunc S() {}\n"
+)
+
+var projectSummaryLine = regexp.MustCompile(`(?m)^Project summary: .*$`)
+
+// firstScreen is the report text before the first finding: the header block a reader sees without scrolling.
+func firstScreen(text string) string {
+	for i, line := range strings.Split(text, "\n") {
+		if strings.HasPrefix(line, "Project findings:") || strings.HasPrefix(line, "rule_id:") || strings.HasPrefix(line, "semantic_key:") {
+			return strings.Join(strings.Split(text, "\n")[:i], "\n")
+		}
+	}
+	return text
+}
+
+type firstScreenLab struct {
+	baseGoMod string
+	goMod     string
+	files     map[string]string
+}
+
+func healthyFirstScreenLab() firstScreenLab {
+	return firstScreenLab{baseGoMod: goModuleFile, goMod: goModuleFile, files: map[string]string{
+		".lousy-agents/coach.json": firstScreenPolicy,
+		"pkg/handlers/h.go":        firstScreenHandlers,
+		"pkg/db/d.go":              dbPackageFile,
+		"pkg/service/s.go":         firstScreenService,
+	}}
+}
+
+// scan commits the lab and returns coach's output for one mode: the baseline of the head, or the diff from a base
+// commit to a head that changes only the service package.
+func (l firstScreenLab) scan(diff bool, environment []string, extra ...string) (stdout []byte, exitCode int) {
+	GinkgoHelper()
+	repo := newTempGitRepo()
+	files := l.files
+	files["go.mod"] = l.baseGoMod
+	commitFiles(repo, files)
+	args := []string{"codesignal", "--baseline", "--project-language", "go"}
+	if diff {
+		base := runGitInRepo(repo, "rev-parse", "HEAD")
+		if l.goMod != l.baseGoMod {
+			commitFile(repo, "go.mod", l.goMod)
+		}
+		commitFile(repo, "pkg/service/s.go", firstScreenService+"\nfunc T() {}\n")
+		args = []string{"codesignal", "--base", base, "--project-language", "go"}
+	}
+	stdout, stderr, exitCode := runCoachBinary(commandPath, repo, environment, append(args, extra...)...)
+	Expect(exitCode).To(Equal(0), "stderr: %s stdout: %s", stderr, stdout)
+	return stdout, exitCode
+}
+
+var _ = Describe("coach codesignal says on its first screen whether project coverage is complete (#934)", func() {
+	DescribeTable("a project scan with the Go toolchain missing names the unevaluated rule, the cause and the remedy before the first finding",
+		func(diff bool) {
+			lab := healthyFirstScreenLab()
+			stdout, _ := lab.scan(diff, onlyGitOnPath())
+			header := firstScreen(string(stdout))
+
+			Expect(header).To(ContainSubstring("project coverage: INCOMPLETE"))
+			Expect(header).To(ContainSubstring("not evaluated: architecture.layer_bypass"))
+			Expect(header).NotTo(ContainSubstring("not evaluated: architecture.layer_bypass, architecture.layer_violation"), "the import rule does not need go")
+			Expect(header).To(And(ContainSubstring("project_callgraph_build_failed"), ContainSubstring("Go toolchain was not found on PATH"), ContainSubstring("install Go")))
+			Expect(string(stdout)).To(ContainSubstring("Project findings:"), "the finding itself is still reported")
+		},
+		Entry("--baseline", false),
+		Entry("--base", true),
+	)
+
+	DescribeTable("a project scan whose toolchain is healthy says so on the first screen, and counts no unknown finding",
+		func(diff bool) {
+			stdout, _ := healthyFirstScreenLab().scan(diff, os.Environ())
+
+			Expect(firstScreen(string(stdout))).To(ContainSubstring("project coverage: complete"))
+			Expect(firstScreen(string(stdout))).NotTo(ContainSubstring("INCOMPLETE"))
+			Expect(projectSummaryLine.FindString(string(stdout))).To(ContainSubstring("unknown=0"))
+		},
+		Entry("--baseline", false),
+		Entry("--base", true),
+	)
+
+	DescribeTable("the project summary accounts for the findings whose lifecycle coverage made unknown",
+		func(diff bool) {
+			stdout, _ := healthyFirstScreenLab().scan(diff, onlyGitOnPath())
+
+			Expect(projectSummaryLine.FindString(string(stdout))).To(And(ContainSubstring("active=1"), ContainSubstring("unknown=1")))
+		},
+		Entry("--baseline", false),
+		Entry("--base", true),
+	)
+
+	DescribeTable("the JSON project_summary carries unknown_changes beside the other counters",
+		func(diff bool, environment func() []string, want float64) {
+			stdout, _ := healthyFirstScreenLab().scan(diff, environment(), "--format=json")
+
+			summary := decodedProjectSummary(stdout)
+			Expect(summary).To(HaveKeyWithValue("unknown_changes", want))
+			Expect(summary).To(And(HaveKey("active_changes"), HaveKey("baseline_changes")), "the existing counters stay")
+		},
+		Entry("--baseline, go missing", false, onlyGitOnPath, float64(1)),
+		Entry("--base, go missing", true, onlyGitOnPath, float64(1)),
+		Entry("--baseline, healthy", false, os.Environ, float64(0)),
+		Entry("--base, healthy", true, os.Environ, float64(0)),
+	)
+
+	It("names an incomplete base side when only the base's coverage is incomplete", func() {
+		lab := healthyFirstScreenLab()
+		lab.baseGoMod = goModNewerThanInstalled
+		stdout, _ := lab.scan(true, os.Environ())
+		header := firstScreen(string(stdout))
+
+		Expect(header).To(ContainSubstring("project coverage: INCOMPLETE"))
+		Expect(header).To(ContainSubstring("base coverage incomplete"))
+	})
+
+	It("names every project rule as unevaluated when the policy's roots hold no source file", func() {
+		repo := newTempGitRepo()
+		commitFiles(repo, map[string]string{
+			"go.mod":                   goModuleFile,
+			"pkg/handlers/h.go":        "package handlers\n\nfunc H() {}\n",
+			"nothing/x.txt":            "no source here\n",
+			".lousy-agents/coach.json": `{"schema_version":"1","roots":["nothing"],"layers":[{"name":"handlers","prefixes":["pkg/handlers"]}]}`,
+		})
+
+		stdout, stderr, exitCode := runCoachBinary(commandPath, repo, os.Environ(), "codesignal", "--baseline", "--project-language", "go")
+
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		header := firstScreen(string(stdout))
+		Expect(header).To(ContainSubstring("project coverage: INCOMPLETE"))
+		Expect(header).To(ContainSubstring("not evaluated: architecture.layer_bypass, architecture.layer_violation"))
+		Expect(header).To(ContainSubstring("project_roots_empty"))
+	})
+
+	It("states coverage when a severity floor withholds every finding", func() {
+		stdout, _ := healthyFirstScreenLab().scan(false, onlyGitOnPath(), "--min-severity", "high")
+
+		Expect(firstScreen(string(stdout))).To(ContainSubstring("project coverage: INCOMPLETE"))
+	})
+
+	It("prints no coverage line when the repository has no project policy", func() {
+		repo := newTempGitRepo()
+		commitFile(repo, "go.mod", goModuleFile)
+		commitFile(repo, "pkg/handlers/h.go", firstScreenHandlers)
+		commitFile(repo, "pkg/db/d.go", dbPackageFile)
+
+		stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo)
+
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		Expect(string(stdout)).NotTo(ContainSubstring("project coverage:"))
+		Expect(string(stdout)).NotTo(ContainSubstring("Project summary:"))
+	})
+
+	It("keeps exit 0 and, under --fail-on-incomplete-coverage, exit 3", func() {
+		lab := healthyFirstScreenLab()
+		repo := newTempGitRepo()
+		files := lab.files
+		files["go.mod"] = lab.goMod
+		commitFiles(repo, files)
+
+		_, _, plain := runCoachBinary(commandPath, repo, onlyGitOnPath(), "codesignal", "--baseline", "--project-language", "go")
+		_, _, strict := runCoachBinary(commandPath, repo, onlyGitOnPath(), "codesignal", "--baseline", "--project-language", "go", "--fail-on-incomplete-coverage")
+
+		Expect(plain).To(Equal(0))
+		Expect(strict).To(Equal(3))
+	})
+})
+
+func decodedProjectSummary(stdout []byte) map[string]any {
+	GinkgoHelper()
+	var report struct {
+		ProjectSummary map[string]any `json:"project_summary"`
+	}
+	Expect(json.Unmarshal(stdout, &report)).To(Succeed(), "stdout: %s", stdout)
+	Expect(report.ProjectSummary).NotTo(BeNil())
+	return report.ProjectSummary
+}
