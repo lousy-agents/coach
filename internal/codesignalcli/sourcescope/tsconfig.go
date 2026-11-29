@@ -25,16 +25,16 @@ func isTSConfigPathSpecifier(extends string) bool {
 		filepath.IsAbs(extends)
 }
 
-func (c tsConfig) matchesExclude(path string) bool { return matchesAny(path, c.Exclude) }
+func (c tsConfig) matchesExclude(path string) bool { return matchesAnyExcludeSpec(path, c.Exclude) }
 
 // matchesInclude is the union of files and include (TS semantics). Match-all
 // only when both are absent; explicit empty files selects nothing.
 func (c tsConfig) matchesInclude(path string) bool {
-	if c.Files != nil && matchesAny(path, *c.Files) {
+	if c.Files != nil && matchesAnyFileSpec(path, *c.Files) {
 		return true
 	}
 	if len(c.Include) > 0 {
-		return matchesAny(path, c.Include)
+		return matchesAnyIncludeSpec(path, c.Include)
 	}
 	return c.Files == nil
 }
@@ -58,15 +58,6 @@ func (c *tsConfig) UnmarshalJSON(data []byte) error {
 		}
 	}
 	return nil
-}
-
-func matchesAny(path string, patterns []string) bool {
-	for _, pattern := range patterns {
-		if globMatch(pattern, path) {
-			return true
-		}
-	}
-	return false
 }
 
 // rebaseTSConfigPatterns prefixes patterns with baseDir relative to snapshotRoot

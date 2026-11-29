@@ -4,9 +4,26 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 )
 
+var compiledGlobs sync.Map
+
 func globMatch(pattern, path string) bool {
+	return compileGlob(pattern).MatchString(filepath.ToSlash(path))
+}
+
+// compileGlob compiles each pattern once: a tsconfig is matched against every file of a repository.
+func compileGlob(pattern string) *regexp.Regexp {
+	if compiled, ok := compiledGlobs.Load(pattern); ok {
+		return compiled.(*regexp.Regexp)
+	}
+	compiled := regexp.MustCompile(globExpression(pattern))
+	compiledGlobs.Store(pattern, compiled)
+	return compiled
+}
+
+func globExpression(pattern string) string {
 	var expression strings.Builder
 	expression.WriteString("^")
 	for i := 0; i < len(pattern); i++ {
@@ -20,7 +37,7 @@ func globMatch(pattern, path string) bool {
 		}
 	}
 	expression.WriteString("$")
-	return regexp.MustCompile(expression.String()).MatchString(filepath.ToSlash(path))
+	return expression.String()
 }
 
 func writeGlobStar(expression *strings.Builder, pattern string, i int) int {
