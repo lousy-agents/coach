@@ -1,0 +1,176 @@
+package semantics_test
+
+import (
+	"context"
+	"regexp"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/lousy-agents/coach/pkg/semantics"
+)
+
+// todaysMutatesInputRecommendation and todaysMutatesInputConfidence are the
+// values GitHub issue #268 says every mutates_input finding carries before
+// the change, and the ones its acceptance criteria 4 to 6 require to be kept.
+const (
+	todaysMutatesInputRecommendation = "Return a copy instead of mutating the caller's value, or document/rename this function to make the in-place mutation explicit."
+	todaysMutatesInputConfidence     = "medium"
+)
+
+var returnInstruction = regexp.MustCompile(`(?i)\breturn\b`)
+
+var confidenceRank = map[string]int{"low": 1, "medium": 2, "high": 3}
+
+func analyzeTypeScriptMutations(source string) []semantics.Finding {
+	GinkgoHelper()
+	result, err := mustAnalyzer().AnalyzeBytes(context.Background(), semantics.FileInput{
+		Path:     "example.ts",
+		Language: semantics.LanguageTypeScript,
+		Content:  []byte(source),
+	})
+	Expect(err).NotTo(HaveOccurred())
+	Expect(result).NotTo(BeNil())
+	Expect(result.ParseStatus).To(Equal(semantics.ParseStatus("ok")))
+
+	var mutations []semantics.Finding
+	for _, finding := range result.Findings {
+		if finding.Kind == "mutates_input" {
+			mutations = append(mutations, finding)
+		}
+	}
+	return mutations
+}
+
+func mutationNamed(findings []semantics.Finding, name string) semantics.Finding {
+	GinkgoHelper()
+	for _, finding := range findings {
+		if finding.Name == name {
+			return finding
+		}
+	}
+	Fail("no mutates_input finding named " + name)
+	return semantics.Finding{}
+}
+
+func expectKeepsTodaysAdvice(finding semantics.Finding) {
+	GinkgoHelper()
+	Expect(finding.Confidence).To(Equal(todaysMutatesInputConfidence))
+	Expect(finding.Recommendation).To(Equal(todaysMutatesInputRecommendation))
+}
+
+func expectOutParameterAdvice(finding semantics.Finding) {
+	GinkgoHelper()
+	Expect(confidenceRank).To(HaveKey(finding.Confidence))
+	Expect(confidenceRank[finding.Confidence]).To(BeNumerically("<", confidenceRank[todaysMutatesInputConfidence]),
+		"a declared out-parameter is reported with lower confidence than today's %q", todaysMutatesInputConfidence)
+	Expect(finding.Recommendation).NotTo(BeEmpty())
+	Expect(finding.Recommendation).NotTo(Equal(todaysMutatesInputRecommendation))
+	Expect(returnInstruction.MatchString(finding.Recommendation)).To(BeFalse(),
+		"the advice must not tell the caller to return the value of a void function: %q", finding.Recommendation)
+	Expect(finding.Recommendation).To(ContainSubstring("out-parameter"))
+	Expect(finding.Recommendation).To(ContainSubstring("readonly"))
+}
+
+var _ = Describe("TypeScript mutation of a declared out-parameter of a void function (GitHub issue #268)", func() {
+	When("two functions differ only in their declared return type", func() {
+		const source = `function collect(out: string[]): void { out.push("a"); }
+function collectAndReturn(out: string[]): string[] { out.push("a"); return out; }
+`
+
+		It("reports both, and gives the void function lower confidence and advice that does not tell it to return", func() {
+			findings := analyzeTypeScriptMutations(source)
+			Expect(findings).To(HaveLen(2), "both mutations are still reported")
+
+			expectOutParameterAdvice(mutationNamed(findings, "collect:out"))
+			expectKeepsTodaysAdvice(mutationNamed(findings, "collectAndReturn:out"))
+		})
+	})
+
+	When("the mutated parameter's declared type is readonly", func() {
+		DescribeTable("the finding keeps today's confidence and advice, because the mutation contradicts the declared contract",
+			func(source string) {
+				findings := analyzeTypeScriptMutations(source)
+				Expect(findings).To(HaveLen(1))
+
+				expectKeepsTodaysAdvice(findings[0])
+			},
+			Entry("a readonly array type", `function collect(out: readonly string[]): void { out.push("a"); }`),
+			Entry("ReadonlyArray", `function collect(out: ReadonlyArray<string>): void { out.push("a"); }`),
+			Entry("Readonly of an object type", `function rename(out: Readonly<{ name: string }>): void { out.name = "a"; }`),
+		)
+	})
+
+	When("a method or a function-like value declares the void return type", func() {
+		DescribeTable("each is an out-parameter, and its sibling that returns a value keeps today's advice",
+			func(source, voidName, valueName string) {
+				findings := analyzeTypeScriptMutations(source)
+				Expect(findings).To(HaveLen(2))
+
+				expectOutParameterAdvice(mutationNamed(findings, voidName))
+				expectKeepsTodaysAdvice(mutationNamed(findings, valueName))
+			},
+			Entry("a class method",
+				`class Collector {
+  collect(out: string[]): void { out.push("a"); }
+  collectAndReturn(out: string[]): string[] { out.push("a"); return out; }
+}`, "collect:out", "collectAndReturn:out"),
+			Entry("an arrow function",
+				`const collect = (out: string[]): void => { out.push("a"); };
+const collectAndReturn = (out: string[]): string[] => { out.push("a"); return out; };`,
+				"collect/<func lit>:out", "collectAndReturn/<func lit>:out"),
+			Entry("a function expression",
+				`const collect = function (out: string[]): void { out.push("a"); };
+const collectAndReturn = function (out: string[]): string[] { out.push("a"); return out; };`,
+				"collect/<func lit>:out", "collectAndReturn/<func lit>:out"),
+		)
+	})
+
+	When("a mutation other than a mutating method call writes to the declared out-parameter", func() {
+		DescribeTable("it is an out-parameter all the same",
+			func(source string) {
+				findings := analyzeTypeScriptMutations(source)
+				Expect(findings).To(HaveLen(1))
+
+				expectOutParameterAdvice(findings[0])
+			},
+			Entry("a property assignment", `function fill(out: { count: number }): void { out.count = 1; }`),
+			Entry("an index assignment", `function fill(out: number[]): void { out[0] = 1; }`),
+			Entry("an increment", `function fill(out: { count: number }): void { out.count++; }`),
+			Entry("a delete", `function clear(out: { count?: number }): void { delete out.count; }`),
+		)
+	})
+
+	When("the declared return type does not make the parameter the only output", func() {
+		DescribeTable("the finding keeps today's confidence and advice",
+			func(source string) {
+				findings := analyzeTypeScriptMutations(source)
+				Expect(findings).To(HaveLen(1))
+
+				expectKeepsTodaysAdvice(findings[0])
+			},
+			Entry("no declared return type, which is never inferred", `function collect(out: string[]) { out.push("a"); }`),
+			Entry("an arrow function with no declared return type", `const collect = (out: string[]) => { out.push("a"); };`),
+			Entry("a promise of void, which is not void", `async function collect(out: string[]): Promise<void> { out.push("a"); }`),
+			Entry("a declared value that happens to be undefined", `function collect(out: string[]): undefined { out.push("a"); return undefined; }`),
+			Entry("a parameter with no declared type at all", `function collect(out): void { out.push("a"); }`),
+		)
+	})
+
+	When("a nested function mutates the void function's declared out-parameter", func() {
+		It("attributes the mutation to the function that declares the parameter, so it is an out-parameter", func() {
+			findings := analyzeTypeScriptMutations(`function collectAll(items: string[], out: string[]): void {
+  items.forEach((item) => { out.push(item); });
+}`)
+			Expect(findings).To(HaveLen(1))
+
+			expectOutParameterAdvice(findings[0])
+		})
+	})
+
+	When("a method that is not a known mutating method is called on the parameter", func() {
+		It("still reports nothing, because the set of mutating method names is unchanged", func() {
+			Expect(analyzeTypeScriptMutations(`function rename(user: { setName(n: string): void }): void { user.setName("a"); }`)).To(BeEmpty())
+		})
+	})
+})

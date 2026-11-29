@@ -56,6 +56,13 @@
     "expected": "ts_mutates_input.expected.json"
   },
   {
+    "name": "ts_out_parameter",
+    "src": "ts_out_parameter.src",
+    "path": "example/collect.ts",
+    "language": "typescript",
+    "expected": "ts_out_parameter.expected.json"
+  },
+  {
     "name": "tsx_mutates_input",
     "src": "tsx_mutates_input.src",
     "path": "example/mutate.tsx",
