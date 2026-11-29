@@ -522,7 +522,7 @@ Yes (Path C). You need a role on that repo and an installed App that can read it
 Fake model proves the pipeline. Qwen 3.5 or Gemma 4 produces real agent text. Both stay labeled `source=agent`.
 
 **What languages?**  
-Go, TypeScript, and TSX in the fixture or the remote ref. That is a file filter, not a TypeScript project check. Project checks are the CLI. See [Quick start (TypeScript)](../README.md#typescript-projects).
+Go, TypeScript, and TSX in the fixture or the remote ref. That is a file filter, not a TypeScript project check. Project checks are the CLI. See [TypeScript projects](../README.md#typescript-projects).
 
 **How do I know it worked?**  
 A: `platform-smoke: ok` means the lab pipeline finished on `coach-smoke` / `fixture-repo`. Agent text on that path is not analysis of your code. B: poll until `completed` on that same fixture. Do not treat `platform-smoke` as the pass signal. C: `completed` means a remote ref was read. It is not your local checkout.
