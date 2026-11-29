@@ -13,6 +13,12 @@ const (
 	activeSignalsHeader  = `(?m)^.*active signals: [^\n]*$`
 )
 
+const (
+	// twoParameterWriter holds two file-local findings: a state.hidden_input_mutation for each parameter the function writes through.
+	twoParameterWriter = "package other\n\ntype T struct{ F int }\n\nfunc Set(a, b *T) {\n\ta.F = 1\n\tb.F = 2\n}\n"
+	twoParameterTest   = "package other\n\nimport \"testing\"\n\nfunc TestSet(t *testing.T) {\n\tSet(&T{}, &T{})\n}\n"
+)
+
 func firstScreenHeader(text string) string {
 	GinkgoHelper()
 	header := regexp.MustCompile(activeSignalsHeader).FindString(text)
@@ -73,6 +79,38 @@ var _ = Describe("coach codesignal's first screen says what its two totals count
 
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 			Expect(firstScreenHeader(string(stdout))).To(ContainSubstring("active signals: 3 (2 file-local, 1 project),"))
+		})
+	})
+
+	// #991's own shape: a --base scan with the policy, in production scope, whose changed files hold findings that were
+	// already there, so that every finding is existing and the two totals differ by the file-local ones.
+	When("a diff edits a file that already holds file-local findings, beside project findings that were already there", func() {
+		It("names both kinds in the header and keeps the Project summary's count, with every finding existing", func() {
+			repo := newTempGitRepo()
+			commitLayerViolation(repo)
+			commitFile(repo, "pkg/other/other.go", twoParameterWriter)
+			base := commitFile(repo, "pkg/other/other_test.go", twoParameterTest)
+			commitFile(repo, "pkg/other/other.go", strings.Replace(twoParameterWriter, "a.F = 1", "a.F = 3", 1))
+			commitFile(repo, "pkg/other/other_test.go", strings.Replace(twoParameterTest, "Set(&T{}, &T{})", "Set(&T{}, &T{F: 1})", 1))
+
+			stdout, stderr, exitCode := runCoachCodesignalRaw(repo, base, "--project-config", ".lousy-agents/coach.json", "--no-interactive")
+
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+			text := string(stdout)
+			header := firstScreenHeader(text)
+			Expect(header).To(ContainSubstring("scope: production, filtered: 1,"), "the test file is left out by production scope")
+			Expect(header).To(ContainSubstring("active signals: 3 (2 file-local, 1 project),"))
+			Expect(text).To(ContainSubstring("Project summary: active=1, introduced=0, existing=1, "))
+
+			jsonOut, jsonErr, jsonExit := runCoachCodesignalRaw(repo, base, "--project-config", ".lousy-agents/coach.json", "--no-interactive", "--format=json")
+			Expect(jsonExit).To(Equal(0), "stderr: %s", jsonErr)
+			report := decodeCoachReport(jsonOut)
+			existing := 0
+			for _, signal := range report.Signals {
+				Expect(string(signal.Lifecycle)).To(Equal("existing"), signal.RuleID)
+				existing++
+			}
+			Expect(existing).To(Equal(3), "two file-local findings and the project finding")
 		})
 	})
 
