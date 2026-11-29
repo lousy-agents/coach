@@ -1042,6 +1042,7 @@ interface WireRootScope {
   analyzed_files: number;
   analyzed_paths?: string[];
   unanalyzed_paths?: string[];
+  unlisted_paths?: string[];
 }
 
 function rootScopes(response: WireResponse): WireRootScope[] {
@@ -1143,6 +1144,86 @@ describe("root_scopes", () => {
     assert.ok(src, JSON.stringify(scopes));
     assert.equal(src?.candidate_files, 0, JSON.stringify(scopes));
     assert.equal(src?.analyzed_files, 0, JSON.stringify(scopes));
+  });
+});
+
+describe("root_scopes unlisted_paths (#1031)", () => {
+  const compilerOptions = { module: "commonjs", moduleResolution: "node10" };
+
+  test("a root that holds TypeScript and no tsconfig lists every one of its sources as unlisted, and a root whose tsconfig lists them lists none", async () => {
+    const { response, exitCode } = await runSidecar({
+      roots: ["a", "b"],
+      files: [
+        file("a/tsconfig.json", JSON.stringify({ compilerOptions })),
+        file("a/x.ts", `export const X = 1;\n`),
+        file("b/y.ts", `export const Y = 2;\n`),
+        file("b/z.tsx", `export const Z = 3;\n`),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    const scopes = rootScopes(response);
+    assert.equal(scopes.find((s) => s.root === "a")?.unlisted_paths, undefined, JSON.stringify(scopes));
+    assert.deepEqual(scopes.find((s) => s.root === "b")?.unlisted_paths, ["b/y.ts", "b/z.tsx"], JSON.stringify(scopes));
+  });
+
+  test("a tsconfig include that reaches part of a root leaves the rest of the root's TypeScript unlisted, though a listed file imports it", async () => {
+    const { response, exitCode } = await runSidecar({
+      roots: ["."],
+      files: [
+        file("tsconfig.json", JSON.stringify({ compilerOptions, include: ["src/handlers"] })),
+        file("src/handlers/h.ts", `import { S } from "../store/s";\nexport const H = S;\n`),
+        file("src/store/s.ts", `export const S = 1;\n`),
+        file("src/extra/e.ts", `export const E = 1;\n`),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    const root = rootScopes(response).find((s) => s.root === ".");
+    assert.deepEqual(root?.analyzed_paths, ["src/handlers/h.ts"], JSON.stringify(root));
+    assert.deepEqual(root?.unlisted_paths, ["src/extra/e.ts", "src/store/s.ts"], JSON.stringify(root));
+  });
+
+  test("a file beside a package's own tsconfig is unlisted, and a file that a tsconfig in another root lists is not", async () => {
+    const { response, exitCode } = await runSidecar({
+      roots: [".", "lib"],
+      files: [
+        file("pkg/tsconfig.json", JSON.stringify({ compilerOptions })),
+        file("pkg/p.ts", `export const P = 1;\n`),
+        file("top.ts", `export const T = 1;\n`),
+        file("lib/tsconfig.json", JSON.stringify({ compilerOptions, include: ["../shared/s.ts"] })),
+        file("shared/s.ts", `export const S = 1;\n`),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    const scopes = rootScopes(response);
+    assert.deepEqual(scopes.find((s) => s.root === ".")?.unlisted_paths, ["top.ts"], JSON.stringify(scopes));
+  });
+
+  test("a source under a dot-prefixed directory, and a file that is not TypeScript, are not unlisted: the compiler's own default skips them", async () => {
+    const { response, exitCode } = await runSidecar({
+      roots: ["."],
+      files: [
+        file("tsconfig.json", JSON.stringify({ compilerOptions })),
+        file("a.ts", `export const A = 1;\n`),
+        file(".gen/g.ts", `export const G = 1;\n`),
+        file("scripts/run.js", `module.exports = 1;\n`),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(rootScopes(response).find((s) => s.root === ".")?.unlisted_paths, undefined, JSON.stringify(response));
+  });
+
+  test("with no tsconfig at all, every TypeScript source under a root is unlisted", async () => {
+    const { response, exitCode } = await runSidecar({
+      roots: ["src"],
+      files: [file("src/a.ts", `export const a = 1;\n`), file("tsconfig.json", JSON.stringify({ compilerOptions }))],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.deepEqual(rootScopes(response).find((s) => s.root === "src")?.unlisted_paths, ["src/a.ts"], JSON.stringify(response));
   });
 });
 
