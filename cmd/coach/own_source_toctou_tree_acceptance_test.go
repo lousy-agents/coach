@@ -25,7 +25,8 @@ func writeGoFileAt(path, source string) {
 // some. Every worker gets work, the walk's first and last paths are racy ones (the clean decoys sort between them), and
 // the files the walk promises to leave out hold races too, so a walk that drops findings, skips a path or includes them
 // cannot pass. A `.git` file, as a git worktree has, must not hide the files beside it, and a racy production file whose
-// name or directory merely resembles an excluded one (`.github`, `nodeprobe`, `contest.go`, `pkg_testing`) must be found.
+// name or directory merely resembles an excluded one (`.github`, `repo.git`, `nodeprobe`, `fake_node_modules`,
+// `node_modules_extra`, `contest.go`, `pkg_testing`) must be found, and a non-Go file whose name only contains `.go` must not.
 var _ = Describe("the walk and the workers of the tree-wide toctou spec", func() {
 	It("report exactly the racy production files of a tree, and none of the files it leaves out", func() {
 		root := GinkgoT().TempDir()
@@ -37,11 +38,13 @@ var _ = Describe("the walk and the workers of the tree-wide toctou spec", func()
 		}
 		writeGoFileAt(filepath.Join(root, "pkgclean", "clean.go"), cleanGoSource)
 		writeGoFileAt(filepath.Join(root, "pkg00", "race_test.go"), racyGoSource)
+		writeGoFileAt(filepath.Join(root, "pkg01", "helper_test.go"), racyGoSource)
 		writeGoFileAt(filepath.Join(root, ".git", "hooks", "race.go"), racyGoSource)
 		writeGoFileAt(filepath.Join(root, "node_modules", "dep", "race.go"), racyGoSource)
 		writeGoFileAt(filepath.Join(root, "docs", "notes.txt"), racyGoSource)
 		writeGoFileAt(filepath.Join(root, "docs", "cargo"), racyGoSource)
-		for _, name := range []string{".github/race.go", "nodeprobe/race.go", "pkgcontest/contest.go", "pkg_testing/race.go"} {
+		writeGoFileAt(filepath.Join(root, "docs", "notes.go.bak"), racyGoSource)
+		for _, name := range []string{".github/race.go", "nodeprobe/race.go", "pkgcontest/contest.go", "pkg_testing/race.go", "pkgfake_node_modules/race.go", "pkgrepo.git/race.go", "node_modules_extra/race.go"} {
 			path := filepath.Join(root, filepath.FromSlash(name))
 			writeGoFileAt(path, racyGoSource)
 			want = append(want, path+": os.Stat(p) ... os.Create(p)")
