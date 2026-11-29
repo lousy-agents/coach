@@ -44,7 +44,7 @@ else
   case $worktree in
     *'"modified":'[1-9]*|*'"added":'[1-9]*|*'"deleted":'[1-9]*|*'"untracked":'[1-9]*)
       if [ "${analyzed:-1}" -eq 0 ]; then
-        groups=$(printf '%s' "$excluded" | sed 's/},{/\n/g' | grep -e '"language":"typescript"' -e '"language":"tsx"' | grep -v '"reason":"test_only"')
+        groups=$(printf '%s' "$excluded" | tr '{' '\n' | grep -e '"language":"typescript"' -e '"language":"tsx"' | grep -v '"reason":"test_only"')
         if [ -n "$groups" ]; then
           unanalyzed=true
           unanalyzed_reason=$(printf '%s\n' "$groups" | head -n 1 | sed -n 's/.*"reason":"\([^"]*\)".*/\1/p' | tr -cd 'A-Za-z0-9_. -')
