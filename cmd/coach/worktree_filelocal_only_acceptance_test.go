@@ -103,9 +103,9 @@ var _ = Describe("coach codesignal --worktree without a project policy", func() 
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 			changedBySubject := map[string]bool{}
 			for _, signal := range signalsFor(decodeCoachReport(stdout), "structure.constructor_density") {
-				changedBySubject[signal.Subject] = signal.Changed
+				changedBySubject[signal.RuleID] = signal.Changed
 			}
-			Expect(changedBySubject).To(Equal(map[string]bool{"NewA": false, "NewB": true}))
+			Expect(changedBySubject).To(Equal(map[string]bool{"structure.constructor_density": true}))
 		})
 	})
 })

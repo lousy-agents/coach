@@ -21,7 +21,7 @@ var _ = Describe("the TypeScript layer-bypass search names why a required layer 
 
 		Expect(result.Coverage.Diagnostics).To(ContainElement(And(
 			HaveField("Code", projectmodel.DiagLayerBypassRequiredLayerUnmatched),
-			HaveField("Message", And(ContainSubstring(`required_layer "service"`), ContainSubstring("matched no package"))),
+			HaveField("Message", And(ContainSubstring(`required_layer "service"`), ContainSubstring("no file under its prefixes"), Not(ContainSubstring("package")))),
 		)))
 		Expect(hasLayerBypassDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagLayerBypassAmbiguousLayer)).To(BeFalse(), "got %+v", result.Coverage.Diagnostics)
 	})

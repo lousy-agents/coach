@@ -16,11 +16,9 @@ var _ = Describe("Rule registry dispatch", func() {
 				Path: "ctor.go", Status: "modified", Base: base, Head: head,
 			}}})
 
-			Expect(report.Signals).To(HaveLen(2))
-			for _, signal := range report.Signals {
-				Expect(signal.RuleID).To(Equal("structure.constructor_density"))
-				Expect(signal.Lifecycle).To(Equal(codesignal.Lifecycle("introduced")))
-			}
+			Expect(report.Signals).To(HaveLen(1))
+			Expect(report.Signals[0].RuleID).To(Equal("structure.constructor_density"))
+			Expect(report.Signals[0].Lifecycle).To(Equal(codesignal.Lifecycle("introduced")))
 		})
 
 		It("classifies base-only density signals resolved (with IncludeResolved) when head drops below its own gate", func() {
@@ -35,11 +33,9 @@ var _ = Describe("Rule registry dispatch", func() {
 			includeResolvedReport := build(codesignal.Options{IncludeResolved: true}, codesignal.Input{Files: []codesignal.FileChange{{
 				Path: "ctor.go", Status: "modified", Base: base, Head: head,
 			}}})
-			Expect(includeResolvedReport.Signals).To(HaveLen(2))
-			for _, signal := range includeResolvedReport.Signals {
-				Expect(signal.RuleID).To(Equal("structure.constructor_density"))
-				Expect(signal.Lifecycle).To(Equal(codesignal.Lifecycle("resolved")))
-			}
+			Expect(includeResolvedReport.Signals).To(HaveLen(1))
+			Expect(includeResolvedReport.Signals[0].RuleID).To(Equal("structure.constructor_density"))
+			Expect(includeResolvedReport.Signals[0].Lifecycle).To(Equal(codesignal.Lifecycle("resolved")))
 		})
 
 		It("marks matching gated density signals on both sides existing", func() {
@@ -49,10 +45,8 @@ var _ = Describe("Rule registry dispatch", func() {
 				Path: "ctor.go", Status: "modified", Base: base, Head: head,
 			}}})
 
-			Expect(report.Signals).To(HaveLen(2))
-			for _, signal := range report.Signals {
-				Expect(signal.Lifecycle).To(Equal(codesignal.Lifecycle("existing")))
-			}
+			Expect(report.Signals).To(HaveLen(1))
+			Expect(report.Signals[0].Lifecycle).To(Equal(codesignal.Lifecycle("existing")))
 		})
 	})
 })
