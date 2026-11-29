@@ -83,6 +83,36 @@ var _ = Describe("a file-level density rule reports one finding for the file (#2
 		Entry("pointer-return density", pointerReturnDensityRuleID),
 	)
 
+	DescribeTable("names the count and the threshold in machine_evidence, and in the text report",
+		func(ruleID string) {
+			signals := baselineDensitySignals(pointerConstructors(5), ruleID)
+			six := baselineDensitySignals(pointerConstructors(6), ruleID)
+
+			Expect(signals).To(HaveLen(1))
+			Expect(signals[0].MachineEvidence).To(Equal(map[string]string{"count": "5", "threshold": "2"}))
+			Expect(six[0].MachineEvidence).To(HaveKeyWithValue("count", "6"))
+			Expect(six[0].Evidence).To(Equal(signals[0].Evidence), "the evidence names neither a site nor the count, so adding a function leaves the identity as it was")
+			Expect(six[0].Fingerprint).To(Equal(signals[0].Fingerprint))
+		},
+		Entry("constructor density", constructorDensityRuleID),
+		Entry("pointer-return density", pointerReturnDensityRuleID),
+	)
+
+	It("prints the count and the threshold, and a line for each function, in the text report", func() {
+		repo := newTempGitRepo()
+		commitFile(repo, "shapes.go", pointerConstructors(5))
+
+		stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo)
+
+		Expect(exitCode).To(Equal(0), string(stderr))
+		text := string(stdout)
+		Expect(strings.Count(text, "rule_id: "+constructorDensityRuleID)).To(Equal(1))
+		Expect(strings.Count(text, "rule_id: "+pointerReturnDensityRuleID)).To(Equal(1))
+		Expect(text).To(ContainSubstring("machine_evidence.count: 5\n"))
+		Expect(text).To(ContainSubstring("machine_evidence.threshold: 2\n"))
+		Expect(strings.Count(text, "related: shapes.go:5\n")).To(Equal(2), "the first function, once under each rule")
+	})
+
 	It("is at the threshold with two functions, and below it with one", func() {
 		Expect(baselineDensitySignals(pointerConstructors(2), constructorDensityRuleID)).To(HaveLen(1))
 		Expect(baselineDensitySignals(pointerConstructors(1), constructorDensityRuleID)).To(BeEmpty())
