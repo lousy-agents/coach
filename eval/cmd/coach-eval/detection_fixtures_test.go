@@ -150,7 +150,8 @@ type detectionTable struct {
 		ID     string `json:"id"`
 		Reason string `json:"reason"`
 	} `json:"anti_patterns_without_rule"`
-	Summary struct {
+	SkippedCacheEntries int `json:"skipped_cache_entries"`
+	Summary             struct {
 		Pass            int      `json:"pass"`
 		Fail            int      `json:"fail"`
 		RulesCovered    int      `json:"rules_covered"`

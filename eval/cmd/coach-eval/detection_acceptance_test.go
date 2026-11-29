@@ -296,9 +296,9 @@ var _ = Describe("coach-eval detection: per-rule H3 from cached fixtures (#784)"
 		Entry("a manifest of another kind", func(root string) {
 			fixture := detectionFixture{key: "layer", rows: []string{violationRow("fire")}, base: detectionTree(reportOf(), nil), mutated: detectionTree(reportOf(), nil)}
 			fixture.write(root)
-			manifest := strings.Replace(fixture.manifest(), "detection_fixture", "census_repo", 1)
+			manifest := strings.Replace(fixture.manifest(), "detection_fixture", "made_up_kind", 1)
 			Expect(os.WriteFile(filepath.Join(root, "layer", "manifest.json"), []byte(manifest), 0o644)).To(Succeed())
-		}, "census_repo"),
+		}, "made_up_kind"),
 		Entry("a docs basis that names a file that does not exist", func(root string) {
 			stated := row("r1", violationRule, "fire", violationPath, violationSubject, `"count":1,"basis":"docs/no-such-file.md"`)
 			detectionFixture{key: "layer", rows: []string{stated}, base: detectionTree(reportOf(), nil), mutated: detectionTree(reportOf(violationSignal()), nil)}.write(root)
