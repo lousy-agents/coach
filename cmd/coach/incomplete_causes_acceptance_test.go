@@ -62,15 +62,20 @@ var _ = Describe("coach codesignal --format json names why a scan is incomplete,
 	})
 
 	DescribeTable("carries an empty list of causes for a scan that is complete, never an absent key",
-		func(files map[string]string, args ...string) {
-			stdout, stderr, exitCode := scanOf(files, os.Environ, append([]string{"--format=json"}, args...)...)
+		func(scan func() []byte) {
+			stdout := scan()
 
-			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 			Expect(string(stdout)).To(ContainSubstring(`"incomplete_causes":[]`))
 			Expect(decodeCoachReport(stdout).IncompleteCauses).To(BeEmpty())
 		},
-		Entry("a scan with no project policy, schema 1", map[string]string{"go.mod": goModuleFile, "pkg/db/db.go": dbPackageFile}),
-		Entry("a scan with a project policy, schema 2", healthyFirstScreenLab().files, "--project-config", ".lousy-agents/coach.json"),
+		Entry("a scan with no project policy, schema 1", func() []byte {
+			stdout, stderr, exitCode := scanOf(map[string]string{"go.mod": goModuleFile, "pkg/db/db.go": dbPackageFile}, os.Environ, "--format=json")
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+			return stdout
+		}),
+		Entry("a scan with a project policy, schema 2", func() []byte {
+			return healthyFirstScreenLab().scanIn(true, os.Environ(), "--format=json").stdout
+		}),
 	)
 
 	It("names the base side's causes with the side, as the text report shows them under its base line", func() {
@@ -80,8 +85,8 @@ var _ = Describe("coach codesignal --format json names why a scan is incomplete,
 		scanned := lab.scanIn(true, os.Environ(), "--format=json")
 		baseCauses := []string{}
 		for _, line := range strings.Split(string(text.stdout), "\n") {
-			if strings.HasPrefix(line, "    cause: ") {
-				baseCauses = append(baseCauses, strings.TrimPrefix(line, "    cause: "))
+			if strings.HasPrefix(line, "  cause: ") {
+				baseCauses = append(baseCauses, strings.TrimPrefix(line, "  cause: "))
 			}
 		}
 		Expect(baseCauses).NotTo(BeEmpty(), "the text report names the base's cause:\n%s", text.stdout)

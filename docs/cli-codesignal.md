@@ -850,6 +850,8 @@ A scan that ran a project analysis states, directly under the summary lines and 
 
 The line never changes the exit status: `3` under `--fail-on-incomplete-coverage` is unchanged. In JSON the same facts are `project_coverage.complete` and `project_coverage.diagnostics`. The base side's own coverage, with the same shape, is `base_project_coverage`. It is absent when no base was analyzed, when the base was unavailable, or when its coverage was complete.
 
+The causes the text report names after `cause:` are also in the JSON report as `incomplete_causes`, in the text's order and all of them (the text names the first three). The key is present in every report: `[]` when the scan is complete, in `schema_version` "1" and "2" alike. A cause of the base side of a diff is led by `base <revision>: `, as the text names the side on the line above it. When project coverage names no cause and a scan is incomplete for another reason (a working tree that could not be read, a policy absent on disk, a project backend that was unavailable), the cause is the first diagnostic that made it so, written `<kind>: <message>`. These strings are a rendered summary in the text report's wording, for people and hooks; they are not a stable API, and the machine-readable causes remain `diagnostics[]` and `project_coverage.diagnostics[]` with their codes. The self-review hook below says the first of them when it blocks on incomplete coverage.
+
 ### Unread parts of the working tree
 
 Git can leave part of the working tree out of what a scan reads. `--worktree` reports each cause as a `worktree_scan_incomplete` diagnostic. The entry has an empty `path`, because a path would count as an unanalyzed file. A cause is one reason at one root directory, so a reason that affects several directories gets an entry per directory. Each entry carries:
@@ -972,7 +974,7 @@ change is also a signal, so the withheld ones are already counted in
 Always present on a successful scan:
 
 - `schema_version`: `"1"` when no project policy is selected; `"2"` when discovery or an explicit `--project-config` selects a valid policy.
-- `scope`, `summary`, `signals`, `diagnostics`, `coverage`.
+- `scope`, `summary`, `signals`, `diagnostics`, `coverage`, `incomplete_causes`.
 
 Present only when `--min-severity` or `--top` was supplied: `signals_withheld`
 (see [Narrowing the rendered report](#narrowing-the-rendered-report)).
