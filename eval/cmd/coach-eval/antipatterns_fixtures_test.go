@@ -117,6 +117,12 @@ type antipatternTable struct {
 			CoverageComplete bool     `json:"coverage_complete"`
 			Diagnostics      []string `json:"diagnostics"`
 		} `json:"good"`
+		Fire struct {
+			Result           string   `json:"result"`
+			Scan             string   `json:"scan"`
+			CoverageComplete bool     `json:"coverage_complete"`
+			Diagnostics      []string `json:"diagnostics"`
+		} `json:"fire"`
 	} `json:"fixtures"`
 	Summary struct {
 		Pass       int      `json:"pass"`
