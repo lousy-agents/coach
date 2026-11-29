@@ -24,10 +24,10 @@ func classifySourceFile(file gitrepo.SelectedFile, goProduction map[string]bool,
 		if !hasTSConfig {
 			return Unknown
 		}
-		if config.matchesExclude(file.Path) || !config.matchesInclude(file.Path) {
-			return TestOnly
+		if config.selects(file.Path) {
+			return Production
 		}
-		return Production
+		return TestOnly
 	default:
 		return Unknown
 	}

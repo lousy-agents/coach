@@ -35,6 +35,14 @@ Steps:
    Red evidence / false-green gate: FINDINGS where red evidence is compile-only
    or missing-package only, or where a case is false-green (clocks, fakes, or
    other setup make a different branch produce the asserted status or outcome).
+
+   Rule version gate: FINDINGS where the diff changes a rule's trigger or evidence
+   and neither bumps that rule's version nor states why no bump is needed. File-local
+   rules carry `RuleVersion` in `pkg/codesignal/rule_*.go`; project rules carry the
+   `*RuleVersion` constants in `internal/codesignalcli/*_project_backend.go`.
+   `docs/cli-codesignal.md` defines `rule_version` as tracking trigger and evidence
+   only, so a severity-only change needs no bump. A project-rule bump changes finding
+   identity, so the PR shall say so.
 4. Treat a test that asserts a file contains a string as no evidence that the
    behavior works. Config, prompt, and script changes are the usual offenders: a
    spec that greps for a pattern passes whether or not the pattern does
