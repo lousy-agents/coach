@@ -21,7 +21,7 @@ var (
 	}
 	// Files that look like tests to a careless matcher and are not: they stay analyzed.
 	tsPatternDecoys = []string{
-		"scripts/build.ts", "src/Button.stories.tsx", "src/__tests__x/a.ts", "src/contest.ts", "src/latest.ts",
+		"scripts/build.ts", "src/Button.stories.tsx", "src/__tests__x/a.ts", "src/app.test.tsconfig.ts", "src/contest.ts", "src/latest.ts",
 		"src/mytests/helper.ts", "src/protest.tsx", "src/spec.ts", "src/test.ts", "src/tests__/a.ts", "test/helper.ts",
 	}
 	tsPatternProduction = []string{"src/app.ts"}
@@ -53,7 +53,7 @@ func tsPatternNonTests() []string {
 }
 
 func tsPatternRows() []TableEntry {
-	underSrc := []string{"src/Button.stories.tsx", "src/__tests__x/a.ts", "src/app.ts", "src/contest.ts", "src/latest.ts", "src/mytests/helper.ts", "src/protest.tsx", "src/spec.ts", "src/test.ts", "src/tests__/a.ts"}
+	underSrc := []string{"src/Button.stories.tsx", "src/__tests__x/a.ts", "src/app.test.tsconfig.ts", "src/app.ts", "src/contest.ts", "src/latest.ts", "src/mytests/helper.ts", "src/protest.tsx", "src/spec.ts", "src/test.ts", "src/tests__/a.ts"}
 	rows := []tsPatternRow{
 		{name: "no tsconfig", selected: []string{}},
 		{name: "a tsconfig that selects everything", tsconfig: `{}`, selected: tsPatternNonTests()},
