@@ -14,7 +14,7 @@ import (
 	"github.com/lousy-agents/coach/pkg/semantics"
 )
 
-func productionGoFilesOfTree(root string) []string {
+func productionGoFilesOfTree(root string) ([]string, error) {
 	var paths []string
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -28,8 +28,7 @@ func productionGoFilesOfTree(root string) []string {
 		}
 		return nil
 	})
-	Expect(err).NotTo(HaveOccurred())
-	return paths
+	return paths, err
 }
 
 // toctouEvidenceIn analyses the files on one worker per CPU, because the race detector makes a serial pass over the
