@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 
+	"github.com/lousy-agents/coach/internal/codesignalcli/revisionfs"
 	"github.com/lousy-agents/coach/pkg/codesignal"
 	"github.com/lousy-agents/coach/pkg/projectmodel"
 )
@@ -32,6 +33,7 @@ func (b *tsProjectBackend) evaluateRevision(ctx context.Context, open SnapshotOp
 	if err != nil {
 		return tsRevisionEvaluation{}, fmt.Errorf("coach: building TypeScript snapshot at revision %q: %w", revision, err)
 	}
+	defer revisionfs.Release(snapshot)
 
 	model, err := projectmodel.BuildTypeScriptModelViaSidecar(ctx, snapshot, projectmodel.SnapshotMeta{
 		Revision:     revision,
