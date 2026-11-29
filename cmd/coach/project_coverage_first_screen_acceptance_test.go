@@ -265,6 +265,17 @@ var _ = Describe("coach codesignal says on its first screen whether project cove
 		Expect(header).NotTo(ContainSubstring("project_call_unresolved_framework_registration"), "a routine diagnostic is no cause")
 	})
 
+	It("names a layer package that does not build once, and no ambiguous layer (#958)", func() {
+		lab := healthyFirstScreenLab()
+		lab.files["pkg/service/s.go"] = "package service\n\nfunc S() {\n\tundefinedThing()\n}\n"
+		stdout, _ := lab.scan(false, os.Environ())
+		block := coverageBlock(string(stdout))
+
+		Expect(block).To(ContainSubstring("project coverage: INCOMPLETE"))
+		Expect(strings.Count(block, "cause: project_callgraph_build_failed")).To(Equal(1), "the build failure is named once: %s", block)
+		Expect(block).NotTo(ContainSubstring("ambiguous_layer"), "the layer is not ambiguous, its package does not build")
+	})
+
 	It("keeps the cause block free of blank lines and gives a go.mod newer than go the remedy (#934)", func() {
 		lab := healthyFirstScreenLab()
 		lab.baseGoMod, lab.goMod = goModNewerThanInstalled, goModNewerThanInstalled
