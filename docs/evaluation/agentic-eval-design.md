@@ -608,7 +608,7 @@ These are Ginkgo tests, red first, behind the build tag `evalharness`. They run 
 ## 8. Detection run (H3)
 
 **Isolation.** `--baseline` scans "every tracked Go/TS/TSX file at HEAD" of the enclosing repository, and reads the policy from its top level (`docs/cli-codesignal.md` lines 57 and 131). For each fixture, in a fresh temporary directory:
-1. **TS compiler.** For TS, `typescript@7.0.2` is copied from `js/semantics/node_modules`. The run refuses if it is absent, or if the origin is `global_mise`.
+1. **TS compiler.** For TS, `typescript@7.0.2` is copied from `js/semantics/node_modules`. The run refuses if it is absent, or if the origin is `mise_global` (Coach's `project_provenance.runtime.compiler_origin`), and exits 2.
 2. **Commit.** `git init` with `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1`. One commit for the base and then one for the mutated tree, in one repository, each made with `--no-verify`, with the author and committer `coach-eval <coach-eval@example.invalid>`, the date `2026-01-01T00:00:00+0000` and the messages `base` and `mutated`, so that one tree always commits to one SHA. The operators shall commit with the same values when they record `source.base_sha` and `source.mutated_sha`. A SHA that the manifest declares and the commit does not have makes the run exit 2 before any scan: the fixture is not the one the manifest describes. For TS, the pinned compiler is installed under `node_modules` and kept out of the commits by `.git/info/exclude`, so that a SHA does not depend on the machine.
 3. **Scan.** Run
 
