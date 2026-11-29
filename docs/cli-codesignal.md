@@ -1348,6 +1348,16 @@ Both languages:
 - Calls match the package or function name as written, not the binding. A call under a renamed import is not matched: `o.Stat` and `o.Open` after `import o "os"` in Go, or `ex(p)` after `import { existsSync as ex }` in TypeScript.
 - There is no alias analysis, no interprocedural analysis, and no runtime proof.
 
+### Layer-bypass sources and sinks
+
+`architecture.layer_bypass` reports a path from a source to a sink in the registries below, for a `required_layer` that is set. The registries are fixed in the released `coach`: `source_sink_pack` accepts only `builtin-v1`.
+
+**Go.** A source is a local function with the `net/http.HandlerFunc` signature, `func(http.ResponseWriter, *http.Request)`. A sink is `(*database/sql.DB).Exec`, `(*database/sql.DB).ExecContext`, `(*database/sql.DB).Query`, or `(*database/sql.DB).QueryContext`, and nothing else: no `sql.Tx`, ORM, or other driver.
+
+**TypeScript.** A source is a handler passed to a route-registration call, `get`, `post`, `put`, `patch`, `delete`, or `all`, on a receiver that has that method. A sink is one of these `PrismaClient` methods, and only when the class resolves through `@prisma/client` in `node_modules`: `findMany`, `findFirst`, `findFirstOrThrow`, `findUnique`, `findUniqueOrThrow`, `create`, `createMany`, `createManyAndReturn`, `update`, `updateMany`, `updateManyAndReturn`, `upsert`, `delete`, `deleteMany`, `aggregate`, `count`, `groupBy`, `$queryRaw`, `$queryRawUnsafe`, `$executeRaw`, and `$executeRawUnsafe`.
+
+No finding means no path between these sources and sinks was found, not that the layer is respected.
+
 ## Signed archive without mise
 
 Release workflow signs `checksums.txt` with cosign (`sign-blob`, keyless
