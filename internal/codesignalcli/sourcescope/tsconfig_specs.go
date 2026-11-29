@@ -28,9 +28,11 @@ func includeSpecGlob(spec string) string {
 	return normalized + "/**/*"
 }
 
+// matchesAnyFileSpec compares literally: tsc reads a files entry as a path, so one holding "*" or "?" names no file
+// (TS6053) and one naming a directory selects nothing.
 func matchesAnyFileSpec(filePath string, specs []string) bool {
 	for _, spec := range specs {
-		if globMatch(normalizeTSConfigSpec(spec), filePath) {
+		if normalizeTSConfigSpec(spec) == filePath {
 			return true
 		}
 	}
