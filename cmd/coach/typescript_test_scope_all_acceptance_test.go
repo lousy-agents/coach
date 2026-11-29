@@ -3,6 +3,8 @@ package main
 import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"github.com/lousy-agents/coach/pkg/codesignal"
 )
 
 var _ = Describe("coach codesignal --scope all labels a TypeScript file that a test pattern names test_only (#1003)", func() {
@@ -53,4 +55,35 @@ var _ = Describe("coach codesignal --scope all labels a TypeScript file that a t
 			})
 		})
 	}
+
+	When("a test-pattern file sits outside the tsconfig include", func() {
+		writeOutsideInclude := func(repo string) {
+			writeRepoFile(repo, "tsconfig.json", `{"include":["src"]}`+"\n")
+			writeRepoFile(repo, "src/app.ts", tscOracleFindingSource)
+			writeRepoFile(repo, "scripts/x.test.ts", tscOracleFindingSource)
+		}
+
+		It("is test_only under --scope all, because the pattern decides and the tsconfig does not", func() {
+			repo := newTempGitRepo()
+			writeOutsideInclude(repo)
+			commitEverything(repo, "tree")
+
+			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--scope", "all", "--format=json")
+
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+			Expect(sourceScopeForPath(stdout, "scripts/x.test.ts")).To(Equal("test_only"))
+			Expect(sourceScopeForPath(stdout, "src/app.ts")).To(Equal("unknown"))
+		})
+
+		It("is left out as test_only in the default scope, the same label", func() {
+			repo := newTempGitRepo()
+			writeOutsideInclude(repo)
+			commitEverything(repo, "tree")
+
+			report, _ := runCoachCodesignalBaseline(repo)
+
+			Expect(analyzedPathsOf(report)).To(Equal([]string{"src/app.ts"}))
+			Expect(report.Coverage.Excluded).To(Equal([]codesignal.CoverageGroup{{Reason: "test_only", Language: "typescript", Count: 1}}))
+		})
+	})
 })
