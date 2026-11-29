@@ -1328,7 +1328,7 @@ For TypeScript and TSX, the rule reports `this.<property> = new Y()` in a constr
 A Go function is reported when all three hold, in one file:
 
 - It is a package-level function (not a method) whose name is `New` followed by an uppercase letter, a digit or an underscore, or `New` alone. `Newton` is not one.
-- Its first result is a type of its own package: an unqualified type name that is not predeclared, alone or as a pointer to it, with or without type arguments (`*Store`, `Config`, `*Cache[K, V]`). A type of another package (`*http.Client`) or a predeclared one (`string`, `error`) is not.
+- Its first result is a type of its own package: an unqualified type name that is not predeclared, alone or as a pointer to it, with or without type arguments (`*Store`, `Config`, `*Cache[K, V]`). A type of another package (`*http.Client`), a predeclared one (`string`, `error`) and a type parameter of the function itself (`func New[T any]() T`, whose `T` is whatever type the caller passes) are not.
 - Its body calls, through an import of the package, one of these functions. The call is matched by the import path, so an aliased import counts, and a local variable or parameter named like the import does not:
 
 | Family | Package | Functions |

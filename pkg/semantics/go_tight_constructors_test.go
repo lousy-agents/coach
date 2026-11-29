@@ -43,6 +43,7 @@ func TestGoTightConstructors_ReportsOnlyAConstructorOfItsOwnTypeThatCallsTheTabl
 		{"a pointer to a type parameter", "package p\n\nimport \"os\"\n\nfunc New[T any]() *T { _ = os.Getenv(\"X\"); return new(T) }\n", nil},
 		{"a type parameter named like a type of the package", "package p\n\nimport \"os\"\n\ntype T struct{}\n\nfunc New[T any]() T { var zero T; _ = os.Getenv(\"X\"); return zero }\n", nil},
 		{"the second of two type parameters as the result", "package p\n\nimport \"os\"\n\nfunc New[K comparable, V any]() V { var zero V; _ = os.Getenv(\"X\"); return zero }\n", nil},
+		{"the second name of one type parameter declaration as the result", "package p\n\nimport \"os\"\n\nfunc New[K, V any]() V { var zero V; _ = os.Getenv(\"X\"); return zero }\n", nil},
 		{"a type parameter as the first of several results", "package p\n\nimport \"os\"\n\ntype Box struct{}\n\nfunc New[T any]() (T, *Box) { var zero T; _ = os.Getenv(\"X\"); return zero, nil }\n", nil},
 		{"a generic type of the package, with the function's type parameter as its argument", "package p\n\nimport \"os\"\n\ntype Box[K any] struct{}\n\nfunc NewBox[T any]() *Box[T] { _ = os.Getenv(\"X\"); return &Box[T]{} }\n", []string{"NewBox"}},
 		{"a function not named New", "package p\n\nimport \"os\"\n\ntype T struct{}\n\nfunc LoadT() *T { _ = os.Getenv(\"X\"); return &T{} }\n", nil},

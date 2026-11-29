@@ -11,16 +11,39 @@ var predeclaredTypeNames = functionSet(
 )
 
 // returnsOwnType reports whether a function's first result is a type of the package it is declared in: an unqualified
-// type name that is not predeclared, alone or as a pointer to it, with or without type arguments.
-func returnsOwnType(result engine.Node, source []byte) bool {
+// type name that is neither predeclared nor a type parameter of the function, alone or as a pointer to it, with or
+// without type arguments. A type parameter names whatever type the caller passes, so it is not a type of the package.
+func returnsOwnType(decl engine.Node, source []byte) bool {
+	result := decl.ChildByFieldName("result")
 	if result == nil {
 		return false
 	}
+	own := ownTypeNames{typeParameters: typeParameterNames(decl.ChildByFieldName("type_parameters"), source), source: source}
 	if result.Kind() == "parameter_list" {
 		first := firstParameterType(result)
-		return first != nil && namesOwnType(first, source)
+		return first != nil && own.names(first)
 	}
-	return namesOwnType(result, source)
+	return own.names(result)
+}
+
+// typeParameterNames are the names a function declares in its type parameter list.
+func typeParameterNames(list engine.Node, source []byte) map[string]bool {
+	names := map[string]bool{}
+	if list == nil {
+		return names
+	}
+	for i := 0; i < list.ChildCount(); i++ {
+		declaration := list.Child(i)
+		if declaration.Kind() != "type_parameter_declaration" {
+			continue
+		}
+		for j := 0; j < declaration.ChildCount(); j++ {
+			if name := declaration.Child(j); name.Kind() == "identifier" {
+				names[name.Utf8Text(source)] = true
+			}
+		}
+	}
+	return names
 }
 
 func firstParameterType(params engine.Node) engine.Node {
@@ -33,14 +56,20 @@ func firstParameterType(params engine.Node) engine.Node {
 	return nil
 }
 
-func namesOwnType(n engine.Node, source []byte) bool {
+type ownTypeNames struct {
+	typeParameters map[string]bool
+	source         []byte
+}
+
+func (o ownTypeNames) names(n engine.Node) bool {
 	switch n.Kind() {
 	case "type_identifier":
-		return !predeclaredTypeNames[n.Utf8Text(source)]
+		name := n.Utf8Text(o.source)
+		return !predeclaredTypeNames[name] && !o.typeParameters[name]
 	case "pointer_type":
-		return namesOwnType(pointedType(n), source)
+		return o.names(pointedType(n))
 	case "generic_type":
-		return namesOwnType(n.ChildByFieldName("type"), source)
+		return o.names(n.ChildByFieldName("type"))
 	}
 	return false
 }

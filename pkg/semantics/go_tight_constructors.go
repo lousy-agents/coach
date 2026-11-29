@@ -30,7 +30,7 @@ func (c *featureCollector) checkTightConstructor(decl engine.Node, source []byte
 		return
 	}
 	name := nameNode.Utf8Text(source)
-	if !constructorFuncNameRe.MatchString(name) || !returnsOwnType(decl.ChildByFieldName("result"), source) {
+	if !constructorFuncNameRe.MatchString(name) || !returnsOwnType(decl, source) {
 		return
 	}
 	finder := realWorkFinder{imports: c.realWorkImports, bound: namesBoundIn(decl, source), source: source}
