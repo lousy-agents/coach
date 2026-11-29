@@ -18,16 +18,16 @@ func renderProjectCoverageLine(b *strings.Builder, report *codesignal.Report) {
 	if report.ProjectCoverage == nil {
 		return
 	}
-	baseIncomplete := codesignal.BaseProjectCoverageIncomplete(report.Diagnostics) && report.Scope.Base != ""
+	sides := incompleteSides(report)
 	switch {
-	case !projectCoverageIncomplete(report):
+	case !sides.head && !sides.base:
 		b.WriteString("project coverage: complete\n")
-	case report.ProjectCoverage.Complete && baseIncomplete:
+	case !sides.head:
 		fmt.Fprintf(b, "project coverage: head complete; base %s INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings\n", shortRevision(report.Scope.Base))
 		writeBaseCauses(b, report, "  ")
 	default:
 		writeIncompleteHead(b, report)
-		if baseIncomplete {
+		if sides.base {
 			fmt.Fprintf(b, "  base %s is INCOMPLETE too, so lifecycle (new/existing/resolved) is unknown for project findings\n", shortRevision(report.Scope.Base))
 			writeBaseCauses(b, report, "    ")
 		}

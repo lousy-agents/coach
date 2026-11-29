@@ -569,6 +569,9 @@ if [ $have_jq = yes ]; then
     and ((.summary.files_analyzed // 1) == 0)
     and ([.coverage.excluded[]? | select(.language == "typescript" or .language == "tsx") | select((.reason // "") != "test_only")] | length > 0)' 2>/dev/null) || unanalyzed=false
   unanalyzed_reason=$(printf '%s' "$report" | jq -r '[.coverage.excluded[]? | select(.language == "typescript" or .language == "tsx") | select((.reason // "") != "test_only") | (.reason // "no reason given")] | first // "no reason given" | gsub("[^A-Za-z0-9_. -]"; "")' 2>/dev/null) || unanalyzed_reason=""
+  # cause: the first of incomplete_causes, the cause line of the text report, on one line and at most 300 characters.
+  cause=$(printf '%s' "$report" | jq -r '(.incomplete_causes // []) | first // "" | tostring | gsub("[[:cntrl:]]"; " ") | gsub(" +"; " ") | gsub("^ | $"; "") | if length > 300 then .[0:300] + "..." else . end' 2>/dev/null) || cause=""
+  others=$(printf '%s' "$report" | jq -r '(((.incomplete_causes // []) | length) - 1) | if . < 0 then 0 else . end' 2>/dev/null) || others=0
 else
   case $(printf '%s' "$report" | tr -d ' \t\r\n') in
     *'"matches_head":false'*) policy=false ;;
@@ -594,6 +597,15 @@ else
       fi ;;
   esac
   [ "$unanalyzed" = true ] && [ -z "$unanalyzed_reason" ] && unanalyzed_reason="no reason given"
+  # cause: without jq, the first string of incomplete_causes with its JSON escapes decoded, in printable ASCII only so that a cut cannot split a character.
+  # An escaped backslash and an escaped quote are held as control characters while the string is found and decoded, so that no pattern needs
+  # alternation or a newline, which POSIX sed does not define, and \\n stays a backslash and an n.
+  bs=$(printf '\001'); qt=$(printf '\002')
+  causes=$(printf '%s' "$report" | tr '\n\r\t' '   ' | sed 's/\\\\/'"$bs"'/g; s/\\"/'"$qt"'/g' | sed -n 's/.*"incomplete_causes" *: *\[ *\(\("[^"]*" *,\{0,1\} *\)*\) *\].*/\1/p')
+  strings=$(printf '%s' "$causes" | grep -o '"[^"]*"')
+  cause=$(printf '%s\n' "$strings" | head -n 1 | sed 's/^"//; s/"$//; s/\\[nrt]/ /g; s/\\u00[01][0-9a-fA-F]/ /g; s/\\u003c/</g; s/\\u003e/>/g; s/\\u0026/\&/g' | tr '\001\002' '\\"' | tr -cd ' -~' | tr -s ' ' | sed 's/^ //; s/ $//; s/^\(.\{300\}\).\{1,\}$/\1.../')
+  others=0
+  [ -n "$strings" ] && others=$(( $(printf '%s\n' "$strings" | grep -c '') - 1 ))
 fi
 problem=""
 case $rc in
@@ -604,7 +616,13 @@ case $rc in
      esac ;;
   127) problem="coach was not found on PATH (exit 127)" ;;
   1|2) problem="the review did not run (exit $rc)" ;;
-  *) problem="the review is incomplete: a project or working-tree input was not analyzed (exit $rc)" ;;
+  *) if [ -n "${cause:-}" ]; then
+       more=""
+       [ "${others:-0}" -gt 0 ] && more=" (+$others more: run coach codesignal --worktree to read them)"
+       problem="the review is incomplete: $cause$more (exit $rc)"
+     else
+       problem="the review is incomplete: a project or working-tree input was not analyzed (exit $rc)"
+     fi ;;
 esac
 [ -z "$problem" ] && [ "$unanalyzed" = true ] && problem="no changed TypeScript file was analyzed: its TypeScript group was excluded for reason \"$unanalyzed_reason\", so this review says nothing about those files. Run coach codesignal --worktree --scope all to read them"
 [ -z "$problem" ] && [ "${new:-0}" -eq 0 ] && exit 0
@@ -642,7 +660,7 @@ if [ "$mode" = json ]; then
   if [ $have_jq = yes ]; then
     jq -cn --arg reason "$reason" '{decision: "block", reason: $reason}'
   else
-    printf '{"decision":"block","reason":"%s"}\n' "$(printf '%s' "$reason" | tr '\n"\\' '   ')"
+    printf '{"decision":"block","reason":"%s"}\n' "$(printf '%s' "$reason" | tr '\n' ' ' | sed 's/\\/\\\\/g; s/"/\\"/g')"
   fi
   exit 0
 fi
@@ -664,6 +682,8 @@ The hook's exit-code handling:
 | `1`, `2`, `127` | The review did not run: an operational failure (`1`), a usage error such as running outside the repository root (`2`), or `coach` not found on `PATH` (`127`, which the hook's message says in those words). The hook says so and blocks. |
 | `3` | Required coverage is incomplete: a project-level gap, part of the in-scope working tree was not read, or the policy `HEAD` selects is absent on disk and no project policy was read. Not clean. |
 | any other | Not clean. |
+
+A `3` reason names the first of `incomplete_causes` and the count of the others, on one line cut at 300 characters. Without `jq` the cause is read from the report's text with `sed`: it decodes the escapes `encoding/json` writes (`\"`, `\\`, `\n`, `\r`, `\t`, the other control characters, and `\u003c`, `\u003e` and `\u0026` for `<`, `>` and `&`) and keeps printable ASCII only, so a character outside ASCII (a path such as `café.go`) is dropped, not cut, and U+2028 and U+2029 print as their escape. In `json` mode without `jq` the reason's `\` and `"` are escaped, not removed.
 
 `matches_head: false` counts as not clean. The hook needs a coach build that reports `scope.policy`: v0.13.0 is the first release that does, so on an older release the hook blocks with a message instead of passing without the check. The policy file is read from disk, so an uncommitted edit that loosens `.lousy-agents/coach.json` would otherwise be reviewed against itself and pass. The hook covers uncommitted work only: a policy or code change already committed is not flagged, so review it in the pull request. `scope.policy.cause` says why the policy differs: `differs_from_head` or `not_committed` ([Policy disclosure](#policy-disclosure-scopepolicy)).
 
@@ -837,6 +857,8 @@ A scan that ran a project analysis states, directly under the summary lines and 
 
 The line never changes the exit status: `3` under `--fail-on-incomplete-coverage` is unchanged. In JSON the same facts are `project_coverage.complete` and `project_coverage.diagnostics`. The base side's own coverage, with the same shape, is `base_project_coverage`. It is absent when no base was analyzed, when the base was unavailable, or when its coverage was complete.
 
+The causes the text report names after `cause:` are also in the JSON report as `incomplete_causes`, in the text's order and all of them (the text names the first three). The key is present in every report: `[]` when the scan is complete, in `schema_version` "1" and "2" alike. A cause of the base side of a diff is led by `base <revision>: `, as the text names the side on the line above it. When project coverage names no cause and a scan is incomplete for another reason (a working tree that could not be read, a policy absent on disk, a project backend that was unavailable), the cause is the first diagnostic that made it so, written `<kind>: <message>`. These strings are a rendered summary in the text report's wording, for people and hooks; they are not a stable API, and the machine-readable causes remain `diagnostics[]` and `project_coverage.diagnostics[]` with their codes. The self-review hook below says the first of them when it blocks on incomplete coverage.
+
 ### Unread parts of the working tree
 
 Git can leave part of the working tree out of what a scan reads. `--worktree` reports each cause as a `worktree_scan_incomplete` diagnostic. The entry has an empty `path`, because a path would count as an unanalyzed file. A cause is one reason at one root directory, so a reason that affects several directories gets an entry per directory. Each entry carries:
@@ -959,7 +981,7 @@ change is also a signal, so the withheld ones are already counted in
 Always present on a successful scan:
 
 - `schema_version`: `"1"` when no project policy is selected; `"2"` when discovery or an explicit `--project-config` selects a valid policy.
-- `scope`, `summary`, `signals`, `diagnostics`, `coverage`.
+- `scope`, `summary`, `signals`, `diagnostics`, `coverage`, `incomplete_causes`.
 
 Present only when `--min-severity` or `--top` was supplied: `signals_withheld`
 (see [Narrowing the rendered report](#narrowing-the-rendered-report)).
