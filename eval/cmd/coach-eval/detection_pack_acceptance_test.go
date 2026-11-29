@@ -152,6 +152,10 @@ var _ = Describe("coach-eval detection: the hand-authored pack is a row source (
 		Expect(outcome.exitCode).To(Equal(0), outcome.stderr)
 		table := decodeDetection(outcome.stdout)
 		Expect(table.Rules[ruleOf(table, violationRule)].Source).To(Equal("pack, seeded"))
+		for run := 0; run < 6; run++ {
+			again := decodeDetection(runDetection(fixtures, detectionCoach(""), "--pack", pack).stdout)
+			Expect(again.Rules[ruleOf(again, violationRule)].Source).To(Equal("pack, seeded"), "the sources are in one order whatever the map order, so that two pastes agree")
+		}
 		Expect(table.Rules[ruleOf(table, violationRule)].Fire).To(Equal(2))
 		sources := map[string]string{}
 		for _, fixture := range table.Fixtures {
