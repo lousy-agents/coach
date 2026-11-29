@@ -39,6 +39,8 @@ func buildProjectReportSurface(input Input, noBaseLifecycle Lifecycle, includeRe
 			summaryCounts.ResolvedChanges++
 		case "baseline":
 			summaryCounts.BaselineChanges++
+		case "unknown":
+			summaryCounts.UnknownChanges++
 		}
 		// Canonicalize nested arrays before mirroring onto Signal so the
 		// signals[] surface is producer-order independent, matching the

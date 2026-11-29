@@ -140,6 +140,7 @@ func TestRenderTextSignalsPresentRenderingIsPinnedExactly(t *testing.T) {
 	got := ReportText(report)
 
 	want := "files analyzed: 1, active signals: 1, diagnostics: 1\n" +
+		"project coverage: INCOMPLETE; the project results below may be partial\n" +
 		"rule_id: mutation.input_mutation\n" +
 		"severity: medium\n" +
 		"path: a.go\n" +
@@ -157,6 +158,6 @@ func TestRenderTextSignalsPresentRenderingIsPinnedExactly(t *testing.T) {
 		"Project coverage: phase=partial, complete=false\n"
 
 	if got != want {
-		t.Errorf("signals-present path changed; a diagnostic and incomplete ProjectCoverage must not alter it.\ngot:\n%s\nwant:\n%s", got, want)
+		t.Errorf("signals-present path changed; an incomplete ProjectCoverage adds only the header coverage line (#934).\ngot:\n%s\nwant:\n%s", got, want)
 	}
 }

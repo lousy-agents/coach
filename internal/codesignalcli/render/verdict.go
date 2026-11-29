@@ -17,8 +17,7 @@ func renderNoActiveFindingsVerdict(b *strings.Builder, report *codesignal.Report
 		return
 	}
 
-	incompleteProject := (report.ProjectCoverage != nil && !report.ProjectCoverage.Complete) ||
-		codesignal.HasProjectCoverageDiagnostic(report.Diagnostics)
+	incompleteProject := projectCoverageIncomplete(report)
 	if keepUnqualifiedAllClear(report, incompleteProject) {
 		renderAllClear(b, report, noActiveFindingsLead(report))
 		return

@@ -1,6 +1,9 @@
 package codesignal
 
-import "slices"
+import (
+	"slices"
+	"strings"
+)
 
 // requiredSideComplete reports whether one analyzed side's required coverage
 // is complete: model must be "complete", and bypass must be "complete" or
@@ -125,4 +128,13 @@ func hasWorktreeScanIncomplete(scope Scope, diags []Diagnostic) bool {
 		}
 	}
 	return false
+}
+
+// BaseProjectCoverageIncomplete reports whether the report's lifecycle diagnostic names the base side as incomplete or
+// unavailable, which is the only place a report says so: the base's own coverage and causes are not carried.
+func BaseProjectCoverageIncomplete(diags []Diagnostic) bool {
+	return slices.ContainsFunc(diags, func(d Diagnostic) bool {
+		return d.Kind == DiagKindProjectLifecycleIndeterminate &&
+			(strings.Contains(d.Message, baseCoverageIncompleteReason) || strings.Contains(d.Message, baseCoverageUnavailableReason))
+	})
 }

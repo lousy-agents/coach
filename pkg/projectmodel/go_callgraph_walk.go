@@ -60,11 +60,11 @@ func (w *callGraphWalk) walkRoots(ctx context.Context, loaded *loadedGoSnapshot,
 func (w *callGraphWalk) walkRoot(ctx context.Context, root loadedGoRoot, loaded *loadedGoSnapshot, opts CallGraphOptions) (stop bool) {
 	if root.loadErr != nil {
 		w.complete = false
-		w.diagnostics = append(w.diagnostics, Diagnostic{Code: DiagCallGraphBuildFailed, Path: root.dir, Message: stripTempDir(root.loadErr.Error(), loaded.tempDir)})
+		w.diagnostics = append(w.diagnostics, Diagnostic{Code: DiagCallGraphBuildFailed, Path: root.dir, Message: loadFailureMessage(root.loadErr, loaded.tempDir)})
 		return false
 	}
 	for _, p := range root.pkgs {
-		for _, e := range p.Errors {
+		for _, e := range reportedPackageErrors(p) {
 			w.complete = false
 			w.diagnostics = append(w.diagnostics, Diagnostic{Code: DiagCallGraphBuildFailed, Path: root.dir, Message: stripTempDir(e.Error(), loaded.tempDir)})
 		}

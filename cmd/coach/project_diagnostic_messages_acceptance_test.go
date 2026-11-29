@@ -10,20 +10,19 @@ import (
 var emptyProjectDiagnosticLine = regexp.MustCompile(`(?m)^\s*project diagnostic: \S+: *$`)
 
 var _ = Describe("a project diagnostic always says what it found (#894)", func() {
-	// The required layer's package sits outside the policy's roots, so the layer-bypass search cannot apply it and
-	// reports project_layer_bypass_ambiguous_layer.
-	outsideRootsPolicy := `{"schema_version":"1","roots":["pkg/handlers"],"layers":[{"name":"handlers","prefixes":["pkg/handlers"]},{"name":"service","prefixes":["pkg/service"]},{"name":"db","prefixes":["pkg/db"]}],"required_layer":"service"}`
-	outsideRootsRepo := func() string {
+	// The required layer's only package declares no function, so the layer-bypass search has nothing to follow under
+	// it and reports project_layer_bypass_ambiguous_layer.
+	typesOnlyLayerRepo := func() string {
 		repo := newTempGitRepo()
 		commitFile(repo, "go.mod", goModuleFile)
 		commitFile(repo, "pkg/handlers/handlers.go", handlerQueryingTheDatabaseDirectly)
-		commitFile(repo, "pkg/service/svc.go", "package service\n\nfunc F() {}\n")
-		commitFile(repo, "project.json", outsideRootsPolicy)
+		commitFile(repo, "pkg/service/types.go", "package service\n\ntype Account struct{}\n")
+		commitFile(repo, "project.json", goLayerBypassPolicyConfigJSON)
 		return repo
 	}
 
 	It("gives project_layer_bypass_ambiguous_layer a message in the JSON report, and says what to do", func() {
-		stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(outsideRootsRepo(), "--project-config", "project.json", "--format=json")
+		stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(typesOnlyLayerRepo(), "--project-config", "project.json", "--format=json")
 		Expect(exitCode).To(Equal(0), "stderr: %s stdout: %s", stderr, stdout)
 
 		coverage := decodeCoachReport(stdout).ProjectCoverage
@@ -41,7 +40,7 @@ var _ = Describe("a project diagnostic always says what it found (#894)", func()
 	})
 
 	It("prints no project diagnostic line without its message in the text report", func() {
-		stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(outsideRootsRepo(), "--project-config", "project.json")
+		stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(typesOnlyLayerRepo(), "--project-config", "project.json")
 		Expect(exitCode).To(Equal(0), "stderr: %s stdout: %s", stderr, stdout)
 
 		Expect(string(stdout)).To(ContainSubstring("project diagnostic: project_layer_bypass_ambiguous_layer: "))

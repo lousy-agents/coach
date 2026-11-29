@@ -30,6 +30,7 @@ func ReportText(report *codesignal.Report) string {
 func ReportTextWithOptions(report *codesignal.Report, opts TextOptions) string {
 	var b strings.Builder
 	renderReportSummary(&b, report)
+	renderProjectCoverageLine(&b, report)
 	renderWithheldSignals(&b, report.SignalsWithheld, opts.SeeAllCommand)
 	renderProjectScopeSection(&b, report.ProjectScope)
 	renderLayerMembershipLine(&b, report.LayerMembership, report.Scope.Worktree != nil)

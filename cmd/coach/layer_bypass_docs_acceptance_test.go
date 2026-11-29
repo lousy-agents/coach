@@ -1,0 +1,135 @@
+package main
+
+import (
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
+)
+
+var _ = Describe("the layer-bypass sources and sinks are documented from the registries (#959)", func() {
+	It("names each Go sink pattern the registry pins, and only those", func() {
+		patterns := goSinkPatterns()
+		Expect(patterns).To(HaveLen(4), "the Go sink registry is not where the spec expects it")
+
+		doc := documentText("docs/cli-codesignal.md")
+		for _, pattern := range patterns {
+			Expect(doc).To(ContainSubstring("`"+pattern+"`"), "the docs do not name the sink %s", pattern)
+		}
+	})
+
+	It("names each PrismaClient method the TypeScript registry pins", func() {
+		methods := prismaClientMethods()
+		Expect(methods).To(HaveLen(21), "the PrismaClient method set is not where the spec expects it")
+
+		doc := documentText("docs/cli-codesignal.md")
+		for _, method := range methods {
+			Expect(doc).To(ContainSubstring("`"+method+"`"), "the docs do not name the PrismaClient method %s", method)
+		}
+	})
+
+	It("lists no Go sink the registry does not pin, so the subsection names exactly the registry's sinks", func() {
+		pinned := setOf(goSinkPatterns())
+		for _, named := range goSinkNameInSection.FindAllString(layerBypassSubsection(), -1) {
+			Expect(pinned).To(HaveKey(named), "the docs name a Go sink the registry does not pin")
+		}
+	})
+
+	It("lists no PrismaClient method the registry does not pin, so the subsection names exactly the registry's methods", func() {
+		pinned := setOf(prismaClientMethods())
+		for _, named := range tsSinkMethodsListed(layerBypassSubsection()) {
+			Expect(pinned).To(HaveKey(named), "the docs name a PrismaClient method the registry does not pin")
+		}
+	})
+
+	It("says what a Go source is, what a Go sink is, and that no other sink counts", func() {
+		doc := documentText("docs/cli-codesignal.md")
+
+		Expect(doc).To(ContainSubstring("a local function with the `net/http.HandlerFunc` signature"))
+		Expect(doc).To(ContainSubstring("or `(*database/sql.DB).QueryContext`, and nothing else"))
+		Expect(doc).To(ContainSubstring("no `sql.Tx`, ORM, or other driver"))
+	})
+
+	It("says what a TypeScript source is, with the route verbs the TypeScript registry declares", func() {
+		doc := documentText("docs/cli-codesignal.md")
+
+		Expect(doc).To(ContainSubstring("a handler passed to a route-registration call, " + listedInProse(routeRegistrationVerbs()) + ","))
+	})
+
+	It("says a sink counts only when its class resolves through the module the TypeScript registry names", func() {
+		section := layerBypassSubsection()
+
+		Expect(section).To(ContainSubstring("only when the class resolves through `" + prismaModuleSpecifierValue() + "` in `node_modules`"))
+	})
+
+	It("says the registry is fixed, with the one source_sink_pack value the validator accepts", func() {
+		doc := documentText("docs/cli-codesignal.md")
+
+		Expect(doc).To(ContainSubstring("`source_sink_pack` accepts only `" + sourceSinkPackValue() + "`"))
+		Expect(doc).To(ContainSubstring("No finding means no path between these sources and sinks was found, not that the layer is respected"))
+	})
+})
+
+var _ = Describe("the README names the TypeScript versions and Node majors the toolchain accepts (#959)", func() {
+	It("names every supported TypeScript version and Node major, and the --check-project command", func() {
+		readme := documentText("README.md")
+
+		for _, version := range tstoolchain.SupportedTypescriptVersionsCopy() {
+			Expect(readme).To(ContainSubstring("TypeScript "+version), "the README does not name TypeScript %s", version)
+		}
+		Expect(readme).To(ContainSubstring("Node "+naturalOr(tstoolchain.SupportedNodeMajorsCopy())), "the README does not name the Node majors the toolchain accepts")
+		Expect(readme).To(ContainSubstring("`coach codesignal --baseline --check-project --project-language typescript`"))
+	})
+
+	It("names no TypeScript version and no Node major the toolchain does not accept, in every occurrence", func() {
+		readme := repositoryText("README.md")
+		supportedVersions := setOf(tstoolchain.SupportedTypescriptVersionsCopy())
+		supportedMajors := setOf(tstoolchain.SupportedNodeMajorsCopy())
+
+		versions := append(typescriptVersionMention.FindAllStringSubmatch(readme, -1), expectedVersionMention.FindAllStringSubmatch(readme, -1)...)
+		Expect(versions).NotTo(BeEmpty(), "the README names no TypeScript version")
+		for _, match := range versions {
+			Expect(supportedVersions).To(HaveKey(match[1]), "the README names TypeScript %s, which the toolchain does not accept", match[1])
+		}
+
+		majors := nodeMajorsMention.FindAllStringSubmatch(readme, -1)
+		Expect(majors).NotTo(BeEmpty(), "the README names no Node major")
+		for _, match := range majors {
+			for _, major := range strings.Split(strings.ReplaceAll(match[1], " or ", " "), " ") {
+				_, err := strconv.Atoi(major)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(supportedMajors).To(HaveKey(major), "the README names Node %s, which the toolchain does not accept", major)
+			}
+		}
+	})
+})
+
+var _ = Describe("the docs' links into the README point at headings that exist (#959)", func() {
+	It("resolves every ../README.md#anchor in docs/ to a README heading", func() {
+		headings := readmeHeadingAnchors()
+		links := 0
+
+		Expect(filepath.WalkDir(filepath.Join("..", "..", "docs"), func(path string, entry fs.DirEntry, err error) error {
+			if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".md") {
+				return err
+			}
+			raw, readErr := os.ReadFile(path)
+			if readErr != nil {
+				return readErr
+			}
+			for _, match := range readmeAnchorLink.FindAllStringSubmatch(string(raw), -1) {
+				links++
+				Expect(headings).To(HaveKey(match[1]), "%s links to README.md#%s, which is not a heading", path, match[1])
+			}
+			return nil
+		})).To(Succeed())
+
+		Expect(links).To(BeNumerically(">", 0), "the spec found no README links, so it checked nothing")
+	})
+})

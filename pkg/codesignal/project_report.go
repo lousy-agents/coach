@@ -102,4 +102,7 @@ type ProjectSummary struct {
 	ExistingChanges   int `json:"existing_changes"`
 	ResolvedChanges   int `json:"resolved_changes"`
 	BaselineChanges   int `json:"baseline_changes"`
+	// UnknownChanges counts the changes whose lifecycle coverage made unknown, which no other
+	// counter holds.
+	UnknownChanges int `json:"unknown_changes"`
 }

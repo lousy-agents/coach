@@ -1,8 +1,11 @@
 Repository Baseline for revision {head} (not a diff comparison)
 tracked files discovered: 3, analyzed: 2, unsupported: 1, excluded: 0, unanalyzable: 0, active signals: 0, diagnostics: 2, project diagnostics: 1
 policy: .lousy-agents/coach.json (pcfg_24ee6328b822), same as HEAD.
+project coverage: INCOMPLETE; the project results below may be partial
+  not evaluated: architecture.layer_bypass, architecture.layer_violation
+  cause: project_roots_empty: the policy's roots [.] hold no Go source: roots_seen=0, files_seen=0; the Go project analysis saw nothing
 No active CodeSignal findings, but the analysis is incomplete: project analysis did not complete.
-Project summary: active=0, introduced=0, existing=0, resolved=0, baseline=0
+Project summary: active=0, introduced=0, existing=0, resolved=0, baseline=0, unknown=0
 
 Diagnostics:
 path: , kind: project_coverage_incomplete, message: project analysis coverage is incomplete; project observations may be partial
