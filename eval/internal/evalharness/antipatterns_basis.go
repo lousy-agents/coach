@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -13,7 +14,7 @@ import (
 // one, is a heading of that file. The schema can only judge the form of a basis; an issue pointer is not looked up.
 func (a antipattern) basisProblems(repo string) []string {
 	var problems []string
-	for _, finding := range append(append([]expectedFinding{}, a.Expect.Bad...), a.Expect.Good...) {
+	for _, finding := range slices.Concat(a.Expect.Bad, a.Expect.Good, a.Expect.Fire) {
 		if problem := docsBasisProblem(repo, finding.Basis); problem != "" {
 			problems = append(problems, problem)
 		}

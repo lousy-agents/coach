@@ -18,7 +18,7 @@ func (a antipattern) schemaProblems(languages []string) []string {
 	for _, variant := range []struct {
 		name     string
 		findings expectedFindings
-	}{{"bad", a.Expect.Bad}, {"good", a.Expect.Good}} {
+	}{{"bad", a.Expect.Bad}, {"good", a.Expect.Good}, {"fire", a.Expect.Fire}} {
 		manifest := evalmanifest.Manifest{SchemaVersion: "1", Language: languages}
 		for i, finding := range variant.findings {
 			manifest.Rows = append(manifest.Rows, finding.row(fmt.Sprintf("%s/%d (%s)", variant.name, i+1, finding.Subject)))

@@ -14,13 +14,31 @@ const (
 )
 
 type fixtureReport struct {
-	ID     string        `json:"id"`
-	Name   string        `json:"name"`
-	Source string        `json:"source"`
-	Seed   string        `json:"seed"`
-	Status string        `json:"status"`
-	Bad    variantReport `json:"bad"`
-	Good   variantReport `json:"good"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Source string `json:"source"`
+	Seed   string `json:"seed"`
+	Status string `json:"status"`
+	// Bad and Good are the two variants of most fixtures; Fire is the one variant of a fixture that has no pair.
+	Bad  *variantReport `json:"bad,omitempty"`
+	Good *variantReport `json:"good,omitempty"`
+	Fire *variantReport `json:"fire,omitempty"`
+}
+
+// variants is the variants the fixture has, with the name of each.
+func (r fixtureReport) variants() []namedVariant {
+	var named []namedVariant
+	for _, variant := range []namedVariant{{"bad", r.Bad}, {"good", r.Good}, {"fire", r.Fire}} {
+		if variant.report != nil {
+			named = append(named, variant)
+		}
+	}
+	return named
+}
+
+type namedVariant struct {
+	name   string
+	report *variantReport
 }
 
 type antipatternSummary struct {
