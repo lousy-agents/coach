@@ -25,13 +25,8 @@ func mustFindTSMutatesInput(t *testing.T, source string, findings []Finding) Fin
 // nil if none does.
 func mutatesInputFindingNamed(source string, findings []Finding, name, site string) *Finding {
 	for i := range findings {
-		if findings[i].Kind != "mutates_input" || findings[i].Name != name {
-			continue
-		}
-		for _, write := range findings[i].RelatedLocations {
-			if siteText([]byte(source), write) == site {
-				return &findings[i]
-			}
+		if findings[i].Kind == "mutates_input" && findings[i].Name == name && coversWrite(findings[i], source, site) {
+			return &findings[i]
 		}
 	}
 	return nil

@@ -2,6 +2,16 @@ package semantics
 
 import "testing"
 
+// coversWrite reports whether one of the finding's writes has the source text site.
+func coversWrite(finding Finding, source, site string) bool {
+	for _, write := range finding.RelatedLocations {
+		if siteText([]byte(source), write) == site {
+			return true
+		}
+	}
+	return false
+}
+
 // Writes through one parameter of one function are one finding that covers
 // every write, in source order.
 func TestTSMutatesInput_WritesThroughOneParameterAreOneFinding(t *testing.T) {
