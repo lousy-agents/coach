@@ -144,6 +144,7 @@ var _ = Describe("the documented self-review hook uses only the sed and grep for
 		Entry("a form after a semicolon", `true; sed -r 's/a/b/' /dev/null`),
 		Entry("a form after an ampersand", `true & sed -r 's/a/b/' /dev/null`),
 		Entry("a form after a double ampersand", `true && sed -r 's/a/b/' /dev/null`),
+		Entry("a form after a case pattern's closing parenthesis", `case x in a) sed -r s/a/b/ f;; esac`),
 		Entry("a form after an opening parenthesis", `(sed -r 's/a/b/' /dev/null)`),
 	)
 
@@ -190,6 +191,8 @@ var _ = Describe("the documented self-review hook uses only the sed and grep for
 		Entry("with text on both sides", `echo "left $(sed -r s/a/b/ f) right"`),
 		Entry("in a substitution inside a substitution", `echo "$(echo "$(sed -r s/a/b/ f)")"`),
 		Entry("a GNU escape in an expression", `echo "$(printf a | sed 's/a\s/b/')"`),
+		Entry("after a group that closes inside it", `echo "$( (true); sed -r s/a/b/ f )"`),
+		Entry("one left open at the end of the line, which is an expression across lines", `x="$(sed -n s/a/b/ f`),
 	)
 
 	It("names the GNU option put into the shipped script's own json-mode sed", func() {
