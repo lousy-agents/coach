@@ -1,0 +1,15 @@
+package shapes
+
+import "os"
+
+// Hosts holds the bytes of a file.
+type Hosts struct{ data []byte }
+
+// NewHosts reads a file itself.
+func NewHosts() (*Hosts, error) {
+	data, err := os.ReadFile("/etc/hosts")
+	if err != nil {
+		return nil, err
+	}
+	return &Hosts{data: data}, nil
+}

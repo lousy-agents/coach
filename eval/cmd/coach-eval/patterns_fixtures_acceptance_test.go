@@ -104,7 +104,7 @@ var _ = Describe("coach-eval patterns fixtures (#872 Task 5)", func() {
 		table := decodeTable(scan.stdout)
 		Expect(table.Fixtures).To(HaveLen(4))
 		Expect(table.Summary.Fail).To(BeZero())
-		Expect(coveredFixtureIDs(table)).To(Equal(map[string]bool{"arrow-code": true, "god-file": true, "spaghetti-conditional": true}))
+		Expect(coveredFixtureIDs(table)).To(Equal(map[string]bool{"arrow-code": true, "constructor-does-real-work": true, "god-file": true, "spaghetti-conditional": true}))
 	})
 
 	DescribeTable("writes a bad variant that measures at the value its note records",

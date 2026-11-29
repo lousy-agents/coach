@@ -1,0 +1,11 @@
+package shapes
+
+import "os"
+
+// Lazy reads the environment later, when it is called.
+type Lazy struct{ home func() string }
+
+// NewLazy only stores a function; the call sits in a function literal that runs later.
+func NewLazy() *Lazy {
+	return &Lazy{home: func() string { return os.Getenv("HOME") }}
+}

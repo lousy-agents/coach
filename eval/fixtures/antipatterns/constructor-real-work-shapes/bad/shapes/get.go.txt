@@ -1,0 +1,16 @@
+package shapes
+
+import "net/http"
+
+// Fetched holds a response.
+type Fetched struct{ status int }
+
+// NewFetched makes a request itself.
+func NewFetched() (*Fetched, error) {
+	response, err := http.Get("https://example.com")
+	if err != nil {
+		return nil, err
+	}
+	defer response.Body.Close()
+	return &Fetched{status: response.StatusCode}, nil
+}

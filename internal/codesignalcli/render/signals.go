@@ -19,9 +19,7 @@ func renderSignal(b *strings.Builder, signal codesignal.Signal) {
 	renderMachineEvidence(b, signal.MachineEvidence)
 	fmt.Fprintf(b, "why it matters: %s\n", signal.WhyItMatters)
 	fmt.Fprintf(b, "recommendation: %s\n", signal.Recommendation)
-	for _, location := range signal.RelatedLocations {
-		fmt.Fprintf(b, "related: %s:%d\n", location.Path, location.Location.StartRow+1)
-	}
+	renderRelatedLines(b, signal)
 }
 
 func renderFileLocalSignals(b *strings.Builder, signals []codesignal.Signal, projectSignalIDs map[string]struct{}) bool {

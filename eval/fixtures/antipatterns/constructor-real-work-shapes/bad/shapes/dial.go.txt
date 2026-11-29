@@ -1,0 +1,15 @@
+package shapes
+
+import "net"
+
+// Link holds a connection.
+type Link struct{ conn net.Conn }
+
+// NewLink dials a host itself.
+func NewLink() (*Link, error) {
+	conn, err := net.Dial("tcp", "example.com:80")
+	if err != nil {
+		return nil, err
+	}
+	return &Link{conn: conn}, nil
+}

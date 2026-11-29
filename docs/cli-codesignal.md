@@ -1193,7 +1193,7 @@ File-local (no project policy selected):
 | `rule_id` | Source |
 | --- | --- |
 | `state.hidden_input_mutation` | finding `mutates_input` |
-| `coupling.tight_constructor_init` | finding `tight_coupling` |
+| `coupling.tight_constructor_init` | finding `tight_coupling` (TypeScript and Go) |
 | `structure.constructor_density` | finding `constructor_func` (density-gated) |
 | `structure.pointer_return_density` | finding `pointer_return` (density-gated) |
 | `security.toctou_check_then_act` | finding `toctou_check_then_act` |
@@ -1315,13 +1315,43 @@ regardless of layers.
 
 ### `state.hidden_input_mutation`
 
-A function that writes through one of its parameters yields one finding for each parameter, however many writes it makes. The finding's `subject` is `<function>:<parameter>`, its `location` is the first write, and its `related_locations` list every write in source order, the first included. The text report prints each as a `related: <path>:<line>` line. A write in a closure inside the function belongs to the function's finding. Two functions that share a name, such as two methods of one name on different receivers, or two anonymous callbacks under one function, are two findings, because the finding follows the declaration, not the name.
+A function that writes through one of its parameters yields one finding for each parameter, however many writes it makes. The finding's `subject` is `<function>:<parameter>`, its `location` is the first write, and its `related_locations` list every write in source order, the first included. The text report prints a `related: <path>:<line>` line for each distinct line. A write in a closure inside the function belongs to the function's finding. Two functions that share a name, such as two methods of one name on different receivers, or two anonymous callbacks under one function, are two findings, because the finding follows the declaration, not the name.
 
 A write or mutating call counts when its receiver reaches the parameter through any number of parentheses, non-null assertions (`p!`), and type assertions (`p as T`, `<T>p`, `p satisfies T`), so `(violations as Violation[]).push(x)` is reported as `violations.push(x)` is, which is how a `readonly` parameter is written to.
 
 The finding's `evidence` is `writes through parameter <parameter>`. It names no write, so adding a write to a function that is already reported leaves the finding's fingerprint as it was: the finding stays `existing`, and `changed` is true when any of its writes is in a changed range.
 
 `rule_version` is `"2"`. Version 1 reported one finding for each write, with the written expression as `evidence`. Which functions this rule reports is the same in both versions. The collapse changes the fingerprint of every finding of this rule once, as [Lifecycle and counters](#lifecycle-and-counters) says.
+
+### `coupling.tight_constructor_init`
+
+For TypeScript and TSX, the rule reports `this.<property> = new Y()` in a constructor, with the collaborator `Y` as the `subject`. For Go, it reports a constructor that does real work: reads or changes state outside the process instead of receiving what it needs, so that a test cannot build its type without that state and a caller cannot choose another.
+
+A Go function is reported when all three hold, in one file:
+
+- It is a package-level function (not a method) whose name is `New` followed by an uppercase letter, a digit or an underscore, or `New` alone. `Newton` is not one.
+- Its first result is a type of its own package: an unqualified type name that is not predeclared, alone or as a pointer to it, with or without type arguments (`*Store`, `Config`, `*Cache[K, V]`). A type of another package (`*http.Client`), a predeclared one (`string`, `error`) and a type parameter of the function itself (`func New[T any]() T`, whose `T` is whatever type the caller passes) are not.
+- Its body calls, through an import of the package, one of these functions. The call is matched by the import path, so an aliased import counts, and a local variable or parameter named like the import does not:
+
+| Family | Package | Functions |
+| --- | --- | --- |
+| Environment | `os` | `Getenv`, `LookupEnv`, `Environ`, `Hostname`, `Getwd`, `UserHomeDir`, `UserConfigDir`, `UserCacheDir` |
+| Files | `os` | `Open`, `OpenFile`, `Create`, `CreateTemp`, `ReadFile`, `WriteFile`, `ReadDir`, `Mkdir`, `MkdirAll`, `MkdirTemp`, `Stat`, `Lstat` |
+| Database | `database/sql` | `Open` |
+| Network | `net` | `Dial`, `DialTimeout`, `DialTCP`, `DialUDP`, `DialUnix`, `DialIP`, `Listen`, `ListenPacket`, `ListenTCP`, `ListenUDP`, `LookupHost`, `LookupIP`, `LookupAddr` |
+| HTTP | `net/http` | `Get`, `Head`, `Post`, `PostForm`, `ListenAndServe`, `ListenAndServeTLS` |
+
+A constructor is one signal, however many calls it makes. Its `subject` is the constructor, its `location` is the first call, and its `related_locations` list every call (the text report prints a `related:` line for each distinct line). Its `evidence` is a fixed sentence, and the `calls` it makes, each API once, are in `machine_evidence`. Its advice is to receive what the constructor reads through its parameters and read it in the caller, not the TypeScript advice about instantiating collaborators. Adding a call to a constructor that is already reported therefore leaves the signal `existing`, with `changed` true when the new call is in a changed range.
+
+These are documented misses, not findings:
+
+- a call inside a function literal, which runs later, not in the constructor;
+- a call through a helper: a constructor that calls `readConfig()`, which reads the environment, is not reported, because the analysis reads one file and does not follow calls;
+- a call to a function outside the table, including `time.Now`, `math/rand`, logging, and `exec.Command`, which only builds a value;
+- a goroutine started in the body;
+- a constructor that returns a type of another package, or a predeclared type, or nothing.
+
+`rule_version` is `"2"`: the rule's trigger gained Go. The fingerprint hashes the rule, path, subject, evidence and ordinal, not the version, so no TypeScript signal's fingerprint changes.
 
 ### `security.toctou_check_then_act`
 
