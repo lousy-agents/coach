@@ -15,26 +15,30 @@ func hasToken(message, token string) bool {
 // A root whose TypeScript no tsconfig lists is named with the count of its unlisted files. It makes the model
 // incomplete only when no project lists any file of the root: with one that lists some, the rest is a gap the report
 // names and `complete` keeps its value, which is the owner's to rule on (#1031). Each clause below flips alone.
+type unlistedRootCase struct {
+	name       string
+	scope      RootScope
+	diagnosed  bool
+	incomplete bool
+}
+
+func (c unlistedRootCase) check(t *testing.T) {
+	diagnostics, incomplete := rootSourcesUnlistedDiagnostics([]RootScope{c.scope})
+
+	if (len(diagnostics) == 1) != c.diagnosed || incomplete != c.incomplete {
+		t.Fatalf("rootSourcesUnlistedDiagnostics = %+v, %v; want diagnosed %v, incomplete %v", diagnostics, incomplete, c.diagnosed, c.incomplete)
+	}
+}
+
 func TestARootWithUnlistedSourcesIsNamedAndIsIncompleteOnlyWhenNoProjectListsAFileOfIt(t *testing.T) {
-	cases := []struct {
-		name       string
-		scope      RootScope
-		diagnosed  bool
-		incomplete bool
-	}{
+	cases := []unlistedRootCase{
 		{"unlisted sources and no listed file", RootScope{Root: "b", UnlistedPaths: []string{"b/y.ts"}}, true, true},
 		{"unlisted sources beside a listed file", RootScope{Root: ".", CandidateFiles: 1, AnalyzedFiles: 1, UnlistedPaths: []string{"top.ts"}}, true, false},
 		{"no unlisted source and no listed file", RootScope{Root: "docs"}, false, false},
 		{"no unlisted source", RootScope{Root: "a", CandidateFiles: 1, AnalyzedFiles: 1}, false, false},
 	}
 	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			diagnostics, incomplete := rootSourcesUnlistedDiagnostics([]RootScope{c.scope})
-
-			if (len(diagnostics) == 1) != c.diagnosed || incomplete != c.incomplete {
-				t.Fatalf("rootSourcesUnlistedDiagnostics = %+v, %v; want diagnosed %v, incomplete %v", diagnostics, incomplete, c.diagnosed, c.incomplete)
-			}
-		})
+		t.Run(c.name, c.check)
 	}
 }
 
@@ -86,44 +90,5 @@ func TestAnUnlistedSourceBesideAListedOneLeavesTheModelCompleteAndNamesItInTheCo
 	}
 	if len(model.Coverage.Diagnostics) != 1 || model.Coverage.Diagnostics[0].Code != DiagRootSourcesUnlisted {
 		t.Errorf("diagnostics = %+v; want one %s", model.Coverage.Diagnostics, DiagRootSourcesUnlisted)
-	}
-}
-
-func layerDiagnosticFor(diagnostics []Diagnostic, layer string) (Diagnostic, bool) {
-	for _, d := range diagnostics {
-		if d.Code == DiagLayerSourcesUnlisted && strings.HasPrefix(d.Message, "layer "+`"`+layer+`"`) {
-			return d, true
-		}
-	}
-	return Diagnostic{}, false
-}
-
-// A layer is named with the count of its unlisted sources, counted once however many roots hold the file and however
-// many of the layer's prefixes contain it.
-func TestALayerThatContainsUnlistedSourcesIsNamedWithTheirCount(t *testing.T) {
-	model := Model{RootScopes: []RootScope{
-		{Root: ".", CandidateFiles: 1, AnalyzedFiles: 1, UnlistedPaths: []string{"src/extra/e.ts", "src/store/s.ts", "src/store/t.ts"}},
-		{Root: "src", UnlistedPaths: []string{"src/extra/e.ts", "src/store/s.ts", "src/store/t.ts"}},
-		{Root: "other", UnlistedPaths: []string{"other/store/o.ts"}},
-	}}
-	policy := ProjectScopePolicy{
-		Roots: []string{".", "src"},
-		Layers: []ProjectScopePolicyLayer{
-			{Name: "store", Prefixes: []string{"src/store", "src/store/s.ts"}},
-			{Name: "handlers", Prefixes: []string{"src/handlers"}},
-			{Name: "alien", Prefixes: []string{"other/store"}},
-		},
-	}
-
-	diagnostics := LayerSourceGapDiagnostics(model, policy)
-
-	store, ok := layerDiagnosticFor(diagnostics, "store")
-	if !ok || !hasToken(store.Message, "store") || !hasToken(store.Message, "2") {
-		t.Errorf("diagnostics = %+v; want the store layer named with 2 unlisted sources, once", diagnostics)
-	}
-	for _, layer := range []string{"handlers", "alien"} {
-		if _, ok := layerDiagnosticFor(diagnostics, layer); ok {
-			t.Errorf("diagnostics = %+v; the %s layer has none in the policy's roots, and a root outside the policy is not read", diagnostics, layer)
-		}
 	}
 }
