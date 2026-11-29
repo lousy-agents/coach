@@ -1,0 +1,15 @@
+package shapes
+
+import "os"
+
+// Opened holds an open file.
+type Opened struct{ file *os.File }
+
+// NewOpened opens a file itself.
+func NewOpened() (*Opened, error) {
+	file, err := os.Open("data.txt")
+	if err != nil {
+		return nil, err
+	}
+	return &Opened{file: file}, nil
+}

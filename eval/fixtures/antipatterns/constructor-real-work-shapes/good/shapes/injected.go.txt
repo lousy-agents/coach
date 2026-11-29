@@ -1,0 +1,9 @@
+package shapes
+
+import "database/sql"
+
+// Injected receives its database.
+type Injected struct{ db *sql.DB }
+
+// NewInjected only assigns what it is given.
+func NewInjected(db *sql.DB) *Injected { return &Injected{db: db} }

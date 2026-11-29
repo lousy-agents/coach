@@ -1,11 +1,12 @@
 package antipatternfixtures
 
-// constructorDoesRealWork is #871's constructor that does real work, which
-// Coach has no Go rule for, so it is written not_covered. It is not scaled:
-// the profile says only that such constructors occur.
+// constructorDoesRealWork is #871's constructor that does real work: a Go
+// constructor that reads the environment and opens a database itself, which
+// coupling.tight_constructor_init reports (#876). It is not scaled: the
+// profile says only that such constructors occur.
 func constructorDoesRealWork() Template {
 	return Template{
-		ID: "constructor-does-real-work", Name: "Constructor does real work", Status: "not_covered",
+		ID: "constructor-does-real-work", Name: "Constructor does real work", Status: "covered",
 		observe: func(p profile) (observation, bool) {
 			count := p.Shapes.Constructor.DoesWork
 			return observation{measure: "constructors that do work", value: count, from: count, threshold: 1, limit: count,
@@ -16,6 +17,9 @@ func constructorDoesRealWork() Template {
 		},
 		Good: func(int) map[string]string {
 			return map[string]string{"go.mod": goMod("store"), "store/store.go": constructorGood}
+		},
+		Expect: func(int) []Finding {
+			return []Finding{{RuleID: "coupling.tight_constructor_init", Path: "store/store.go", Subject: "NewStore"}}
 		},
 	}
 }

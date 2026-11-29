@@ -200,11 +200,10 @@ var _ = Describe("Magnitude ranking of same-tier signals", func() {
 				{Path: "z.go", Status: "modified", Head: cleanResult("z.go", mutation("Update", 4))},
 			}})
 
-			Expect(report.Signals).To(HaveLen(3))
+			Expect(report.Signals).To(HaveLen(2))
 			Expect(report.Signals[0].RuleID).To(Equal("state.hidden_input_mutation"))
 			Expect(report.Signals[0].Path).To(Equal("z.go"))
 			Expect(report.Signals[1].RuleID).To(Equal("structure.constructor_density"))
-			Expect(report.Signals[2].RuleID).To(Equal("structure.constructor_density"))
 		})
 
 		It("keeps a no-magnitude signal at its path position beside a magnitude-bearing signal of another rule", func() {

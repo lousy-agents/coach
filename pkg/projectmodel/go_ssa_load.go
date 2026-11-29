@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
-	"strings"
 
 	"golang.org/x/tools/go/packages"
 	"golang.org/x/tools/go/ssa"
@@ -91,13 +90,4 @@ func loadGoSnapshot(ctx context.Context, loader goProgramLoader, snapshot fs.FS,
 		loaded.roots = append(loaded.roots, root)
 	}
 	return loaded, nil
-}
-
-// stripTempDir removes the materialized snapshot's absolute temp-dir prefix
-// from msg (as embedded by go/packages error text), so
-// CallGraphResult.Coverage.Diagnostics stays deterministic across runs and
-// across different absolute snapshot roots -- mirroring relCallSitePath's
-// tempDir stripping for call-site paths.
-func stripTempDir(msg, tempDir string) string {
-	return strings.ReplaceAll(msg, tempDir, "")
 }

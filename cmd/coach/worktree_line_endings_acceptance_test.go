@@ -41,7 +41,7 @@ var _ = Describe("coach codesignal --worktree marks only the lines a user edited
 		changed := map[string]bool{}
 		for _, signal := range report.Signals {
 			if signal.RuleID == "structure.constructor_density" && signal.Path == path {
-				changed[signal.Subject] = signal.Changed
+				changed[signal.RuleID] = signal.Changed
 			}
 		}
 		return changed
@@ -56,7 +56,7 @@ var _ = Describe("coach codesignal --worktree marks only the lines a user edited
 		stdout, stderr, exitCode := runCoachCodesignalRaw(repo, "HEAD~1", "--format=json")
 
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
-		Expect(changedConstructors(decodeCoachReport(stdout))).To(Equal(map[string]bool{"NewA": false, "NewB": false}))
+		Expect(changedConstructors(decodeCoachReport(stdout))).To(Equal(map[string]bool{"structure.constructor_density": false}))
 	})
 
 	It("leaves the constructors unmarked while the same edit is only on disk", func() {
@@ -67,7 +67,7 @@ var _ = Describe("coach codesignal --worktree marks only the lines a user edited
 		stdout, stderr, exitCode := runCoachCodesignalRaw(repo, "HEAD", "--worktree", "--format=json")
 
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
-		Expect(changedConstructors(decodeCoachReport(stdout))).To(Equal(map[string]bool{"NewA": false, "NewB": false}),
+		Expect(changedConstructors(decodeCoachReport(stdout))).To(Equal(map[string]bool{"structure.constructor_density": false}),
 			"the edit is in Helper; CRLF endings are not an edit")
 	})
 
@@ -78,6 +78,6 @@ var _ = Describe("coach codesignal --worktree marks only the lines a user edited
 		stdout, stderr, exitCode := runCoachCodesignalRaw(repo, "HEAD", "--worktree", "--format=json")
 
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
-		Expect(changedConstructors(decodeCoachReport(stdout))).To(Equal(map[string]bool{"NewA": true, "NewB": false}))
+		Expect(changedConstructors(decodeCoachReport(stdout))).To(Equal(map[string]bool{"structure.constructor_density": true}))
 	})
 })

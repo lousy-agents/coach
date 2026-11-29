@@ -10,7 +10,7 @@ import (
 // metrics and findings together keeps results deterministic and cheap
 // (avoids re-walking the tree per concern).
 func computeGoFeatures(root engine.Node, source []byte) (StructuralMetrics, []Finding) {
-	c := &featureCollector{}
+	c := &featureCollector{realWorkImports: goRealWorkImportNames(root, source)}
 	c.walk(root, source, 0, false)
 	return c.metrics, c.findings
 }
@@ -27,6 +27,7 @@ type featureCollector struct {
 	// once per enclosing guard.
 	goToctouActSeen map[goToctouLocationKey]goToctouRecorded
 	mutatesInput    mutatesInputFindings
+	realWorkImports map[string]string
 	mutatesDecl     uint
 }
 
@@ -58,6 +59,7 @@ func (c *featureCollector) walk(n engine.Node, source []byte, blockDepth int, in
 	case "function_declaration":
 		c.metrics.Functions++
 		c.checkConstructorFunc(n, source)
+		c.checkTightConstructor(n, source)
 		c.checkPointerReturn(n, source)
 		c.checkMutatesInput(n, source)
 		inFunc = true

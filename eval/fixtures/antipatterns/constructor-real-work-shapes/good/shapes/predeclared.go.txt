@@ -1,0 +1,6 @@
+package shapes
+
+import "os"
+
+// NewID returns a predeclared type, not a type of its package.
+func NewID() string { return os.Getenv("ID") }
