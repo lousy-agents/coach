@@ -148,7 +148,7 @@ func (b *goProjectBackend) Analyze(ctx context.Context, req ProjectBackendReques
 		return nil, err
 	}
 
-	head.coverage = withEmptyRootsJudged(head.coverage, config.Roots)
+	head.coverage = withEmptyRootsJudged(head.coverage, config.Roots, head.modulesAbove)
 
 	result := &ProjectBackendResult{
 		HeadChanges:     head.changes,
@@ -179,6 +179,9 @@ type goRevisionEvaluation struct {
 	diagnostics []codesignal.Diagnostic
 	coverage    projectmodel.Coverage
 	membership  *projectmodel.LayerMembership
+	// modulesAbove is the go.mod files above the policy's roots, read only when the roots hold no module (see
+	// goModulesAboveEmptyRoots); the message of project_roots_empty names them.
+	modulesAbove []string
 }
 
 // evaluateRevision builds a Go project model at revision and evaluates it
@@ -244,5 +247,7 @@ func (b *goProjectBackend) evaluateRevision(ctx context.Context, open SnapshotOp
 		diagnostics: diagnostics,
 		coverage:    coverage,
 		membership:  projectmodel.GoLayerMembership(model, roots, projectScopePolicyFromConfig(nil, policy).Layers),
+
+		modulesAbove: goModulesAboveEmptyRoots(snapshot, coverage, roots),
 	}, nil
 }
