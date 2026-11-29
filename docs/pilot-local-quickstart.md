@@ -2,7 +2,7 @@
 
 This page is a Docker lab. It is not how you try Coach on a Git checkout already on your machine.
 
-If you want a report on that checkout, stop. Use [`coach codesignal`](../README.md#run). File-local analysis covers committed Go, TypeScript, and TSX. [TypeScript project checks](../README.md#quick-start-typescript) are a separate CLI contract: the policy must be committed at the analyzed revision (the guided `--suggest-project-config` session can draft it), Node must be major version 24 or 26, the compiler must be a supported TypeScript version (7.0.2 today), and a terminal confirm comes before any compiler install. They are not Path A, B, or C. The lab does not read a project policy, does not report layer violations, and does not run your compiler. A report with no findings is not proof the code is correct.
+If you want a report on that checkout, stop. Use [`coach codesignal`](../README.md#first-run). File-local analysis covers committed Go, TypeScript, and TSX. [TypeScript project checks](../README.md#typescript-projects) are a separate CLI contract: the policy must be committed at the analyzed revision (the guided `--suggest-project-config` session can draft it), Node must be major version 24 or 26, the compiler must be a supported TypeScript version (7.0.2 today), and a terminal confirm comes before any compiler install. They are not Path A, B, or C. The lab does not read a project policy, does not report layer violations, and does not run your compiler. A report with no findings is not proof the code is correct.
 
 The lab submits a baseline scan, waits for the job to finish, and lets you download a report. The report labels each finding as either **deterministic** (rule-based, same inputs → same result) or **agent** (model judgment).
 
@@ -488,7 +488,7 @@ Paths A and B only touch the fixture repo. Path C fetches the remote tree over G
 | Host model unreachable | Use `host.docker.internal`, not `localhost`, from inside Docker |
 | Postgres errors after git pull | `docker compose --profile core --profile llm down -v` then start again |
 | Smoke never sees your GitHub repo | Expected for Path A and B. A remote GitHub repo is Path C, and only with a role plus an App install. |
-| Smoke never sees the checkout on disk | Expected. That job is [`coach codesignal`](../README.md#run), not this lab. |
+| Smoke never sees the checkout on disk | Expected. That job is [`coach codesignal`](../README.md#first-run), not this lab. |
 | Path C `403` on a public repo | Need a role + App install, not just public read |
 
 ---
@@ -510,7 +510,7 @@ docker compose --profile core --profile llm down -v --remove-orphans
 ## FAQ
 
 **Do I need GitHub apps for the first try?**  
-No, if the first try is this lab. Paths A and B use the fixture only. Path C needs OAuth App + GitHub App. If the first try is a checkout on your machine, skip this page and use [`coach codesignal`](../README.md#run).
+No, if the first try is this lab. Paths A and B use the fixture only. Path C needs OAuth App + GitHub App. If the first try is a checkout on your machine, skip this page and use [`coach codesignal`](../README.md#first-run).
 
 **Does Coach comment on PRs?**  
 No. You pull the report from the local API.
@@ -522,13 +522,13 @@ Yes (Path C). You need a role on that repo and an installed App that can read it
 Fake model proves the pipeline. Qwen 3.5 or Gemma 4 produces real agent text. Both stay labeled `source=agent`.
 
 **What languages?**  
-Go, TypeScript, and TSX in the fixture or the remote ref. That is a file filter, not a TypeScript project check. Project checks are the CLI. See [Quick start (TypeScript)](../README.md#quick-start-typescript).
+Go, TypeScript, and TSX in the fixture or the remote ref. That is a file filter, not a TypeScript project check. Project checks are the CLI. See [Quick start (TypeScript)](../README.md#typescript-projects).
 
 **How do I know it worked?**  
 A: `platform-smoke: ok` means the lab pipeline finished on `coach-smoke` / `fixture-repo`. Agent text on that path is not analysis of your code. B: poll until `completed` on that same fixture. Do not treat `platform-smoke` as the pass signal. C: `completed` means a remote ref was read. It is not your local checkout.
 
 **I want to analyze the repo on my laptop.**  
-Stop. Use [`coach codesignal`](../README.md#run) for committed Go, TypeScript, and TSX. TypeScript project checks are [a separate CLI contract](../README.md#quick-start-typescript), not Path A, B, or C.
+Stop. Use [`coach codesignal`](../README.md#first-run) for committed Go, TypeScript, and TSX. TypeScript project checks are [a separate CLI contract](../README.md#typescript-projects), not Path A, B, or C.
 
 ---
 
