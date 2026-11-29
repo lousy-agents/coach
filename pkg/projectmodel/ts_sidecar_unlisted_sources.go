@@ -31,7 +31,7 @@ func rootSourcesUnlistedDiagnostics(scopes []RootScope) (diagnostics []Diagnosti
 func rootSourcesUnlistedMessage(root string, count int, covered bool) string {
 	subject, verb, pronoun := sourcesPhrase(count)
 	consequence := fmt.Sprintf("so %s not analysed", verb)
-	remedy := "widen the include of the tsconfig.json that covers the root"
+	remedy := "widen the include of the tsconfig.json that covers the root, or remove " + pronoun + " from its exclude"
 	if !covered {
 		consequence = fmt.Sprintf("so %s not analysed and the root's findings are missing", verb)
 		remedy = "add a tsconfig.json under the root that includes " + pronoun
