@@ -9,7 +9,7 @@ import (
 	"github.com/lousy-agents/coach/eval/internal/evalmanifest"
 )
 
-const definitionBasis = `"basis":"#268 AC-2"`
+const definitionBasis = `"basis":"#268"`
 
 var _ = Describe("the assertions a fire row can make beyond its place (#782)", func() {
 	It("reads every field of a fully described fire row", func() {
@@ -29,7 +29,7 @@ var _ = Describe("the assertions a fire row can make beyond its place (#782)", f
 		Expect(got.Count).To(HaveValue(Equal(1)))
 		Expect(got.Confidence).To(HaveValue(Equal("low")))
 		Expect(got.Recommendation).To(Equal(&evalmanifest.RecommendationAssertion{Contains: []string{"out-parameter"}, Excludes: []string{"Return a copy"}}))
-		Expect(got.Basis).To(Equal("#268 AC-2"))
+		Expect(got.Basis).To(Equal("#268"))
 	})
 
 	Describe("count: how many findings Coach reports for the row's (rule, path, subject)", func() {
@@ -104,6 +104,39 @@ var _ = Describe("the assertions a fire row can make beyond its place (#782)", f
 			Entry("a whole sentence, longer than a fragment", `{"contains":["Return a copy instead of mutating the caller's value, or document/rename this function to make the in-place mutation explicit."]}`),
 		)
 
+		DescribeTable("holds the contains fragments of a row together to 80 characters, so that Coach's sentence cannot be split into pieces",
+			func(fragments []string, accepted bool) {
+				quoted := make([]string, len(fragments))
+				for i, fragment := range fragments {
+					quoted[i] = `"` + fragment + `"`
+				}
+				_, err := parseRows(row("r1", "fire", `"recommendation":{"contains":[`+strings.Join(quoted, ",")+`]}`, definitionBasis))
+
+				if accepted {
+					Expect(err).NotTo(HaveOccurred())
+					return
+				}
+				Expect(problemsOf(err)).To(ContainElement(haveProblem("r1", "recommendation")))
+			},
+			Entry("two fragments of 40 characters", []string{strings.Repeat("a", 40), strings.Repeat("b", 40)}, true),
+			Entry("two fragments of 40 and 41 characters", []string{strings.Repeat("a", 40), strings.Repeat("b", 41)}, false),
+			Entry("two fragments of 40 and 41 characters of two bytes each", []string{strings.Repeat("é", 40), strings.Repeat("é", 41)}, false),
+			Entry("two fragments of 40 characters of two bytes each", []string{strings.Repeat("é", 40), strings.Repeat("é", 40)}, true),
+			Entry("Coach's advice split into two fragments", []string{"Return a copy instead of mutating the caller's value,", "or document/rename this function to make the in-place mutation explicit."}, false),
+		)
+
+		It("holds each excludes fragment to 80 characters, and does not add them together", func() {
+			_, err := parseRows(row("r1", "fire", `"recommendation":{"excludes":["`+strings.Repeat("a", 80)+`","`+strings.Repeat("b", 80)+`"]}`, definitionBasis))
+
+			Expect(err).NotTo(HaveOccurred())
+		})
+
+		It("does not add the excludes fragments to the contains fragments", func() {
+			_, err := parseRows(row("r1", "fire", `"recommendation":{"contains":["`+strings.Repeat("a", 80)+`"],"excludes":["`+strings.Repeat("b", 80)+`"]}`, definitionBasis))
+
+			Expect(err).NotTo(HaveOccurred())
+		})
+
 		DescribeTable("holds a fragment to 80 characters, counted as characters and not as bytes",
 			func(fragment string, accepted bool) {
 				_, err := parseRows(row("r1", "fire", `"recommendation":{"contains":["`+fragment+`"]}`, definitionBasis))
@@ -163,10 +196,9 @@ var _ = Describe("the assertions a fire row can make beyond its place (#782)", f
 				Expect(err).NotTo(HaveOccurred())
 			},
 			Entry("a section of the CLI contract", "docs/cli-codesignal.md#rule-ids"),
-			Entry("a document with words after it", "docs/cli-codesignal.md Rule IDs, TypeScript mutates_input"),
 			Entry("the design", "docs/evaluation/agentic-eval-design.md#6-generated-programs-and-fixtures"),
+			Entry("a document", "docs/cli-codesignal.md"),
 			Entry("an issue", "#268"),
-			Entry("an acceptance criterion of an issue", "#268 AC-2"),
 		)
 
 		DescribeTable("rejects anything that points at what Coach did",
@@ -181,6 +213,11 @@ var _ = Describe("the assertions a fire row can make beyond its place (#782)", f
 			Entry("a census record", "eval/census/coach-self/records.jsonl"),
 			Entry("a report file", "report.json"),
 			Entry("a path outside docs", "pkg/codesignal/rule_hidden_input_mutation.go"),
+			Entry("an issue pointer with an acceptance criterion after it", "#268 AC-2"),
+			Entry("a docs pointer with words after it", "docs/cli-codesignal.md Rule IDs, TypeScript mutates_input"),
+			Entry("a pointer that says it was copied from a run", "#1 copied from coach codesignal --format json run 2026-11-29"),
+			Entry("a pointer and a second pointer", "#268 #269"),
+			Entry("an issue pointer with trailing blanks", "#268 "),
 			Entry("words before an issue pointer", "see the coach output #981"),
 			Entry("a source path before a docs pointer", "pkg/semantics/foo.go docs/a.md"),
 			Entry("a docs path that climbs out of docs", "docs/../README.md"),
