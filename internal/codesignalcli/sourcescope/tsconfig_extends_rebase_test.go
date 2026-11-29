@@ -29,22 +29,7 @@ func TestApplySourceScopeRebasesInheritedExcludeToBaseDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ApplySourceScope() error = %v", err)
 	}
-	paths := map[string]bool{}
-	for _, file := range files {
-		paths[file.Path] = true
-	}
-	if !paths["src/app.ts"] {
-		t.Errorf("src/app.ts should remain production")
-	}
-	if !paths["test/root.ts"] {
-		t.Errorf("test/root.ts should remain production: the base's exclude, rebased to its own directory (packages/shared/), must not reach a root-level file merely sharing the pattern's relative suffix")
-	}
-	if paths["packages/shared/test/fixture.ts"] {
-		t.Errorf("packages/shared/test/fixture.ts should not be production: the base's exclude, rebased to its own directory, must reach it")
-	}
-	if len(files) != 2 {
-		t.Fatalf("ApplySourceScope() = %#v, want exactly src/app.ts and test/root.ts kept", files)
-	}
+	expectSourceScopes(t, files, map[string]string{"src/app.ts": Production, "packages/shared/test/fixture.ts": Unknown, "test/root.ts": Production})
 }
 
 func TestLoadTSConfigRebasesExtendsPatternsWhenDirIsASymlink(t *testing.T) {

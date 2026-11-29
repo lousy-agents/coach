@@ -15,8 +15,9 @@ import (
 
 // A tsconfig include, exclude or files spec selects the files tsc selects. Each row's want is the set of tsc 7.0.2's
 // `tsc -p . --listFilesOnly` over tscOracleTree with that tsconfig (library and .d.ts files left out), recorded as
-// literals because CI has no tsc. A file counts as analyzed when it carries a finding, so every file of the tree is
-// written to mutate its argument.
+// literals because CI has no tsc. A file counts as selected when it is labelled production, so every file of the tree is
+// written to mutate its argument. A file a test pattern names is test_only whatever the tsconfig selects (#281), so a
+// row's production set is tsc's list without it.
 var tscOracleTree = []string{
 	"dist/out.ts", "lib/l.ts", "root.ts", "scripts/build.ts", "src/a.ts", "src/b.ts", "src/sub/s.ts", "src/x.tsx",
 	"test/t.test.ts", "v1.2/d.ts", "v1.2/sub/e.ts",
@@ -179,7 +180,7 @@ var _ = Describe("coach codesignal: a tsconfig spec selects the files tsc select
 
 			report, _ := runCoachCodesignalBaseline(repo)
 
-			Expect(analyzedPathsOf(report)).To(Equal(row.want))
+			Expect(pathsWithScope(report, "production")).To(Equal(nonTestFiles(row.want)))
 		},
 		tscOracleEntries(),
 	)
@@ -194,7 +195,7 @@ var _ = Describe("coach codesignal: a tsconfig spec selects the files tsc select
 
 			report, _ := runCoachCodesignal(repo, base)
 
-			Expect(analyzedPathsOf(report)).To(Equal(row.want))
+			Expect(pathsWithScope(report, "production")).To(Equal(nonTestFiles(row.want)))
 		},
 		tscOracleEntries(),
 	)

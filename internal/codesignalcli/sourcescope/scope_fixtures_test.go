@@ -4,8 +4,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/lousy-agents/coach/internal/codesignalcli/gitrepo"
 )
 
 func newScopeTestRepo(t *testing.T, files map[string]string) string {
@@ -45,4 +48,16 @@ func scopeTestCommit(t *testing.T, repo string) string {
 	runScopeTestCommand(t, repo, "git", "add", ".")
 	runScopeTestCommand(t, repo, "git", "-c", "user.name=scope-test", "-c", "user.email=scope-test@example.com", "commit", "-m", "fixture")
 	return strings.TrimSpace(runScopeTestCommand(t, repo, "git", "rev-parse", "HEAD"))
+}
+
+// expectSourceScopes fails the test unless files are exactly the want paths, each labelled with its source scope.
+func expectSourceScopes(t *testing.T, files []gitrepo.SelectedFile, want map[string]string) {
+	t.Helper()
+	got := map[string]string{}
+	for _, file := range files {
+		got[file.Path] = file.SourceScope
+	}
+	if !reflect.DeepEqual(got, want) || len(files) != len(want) {
+		t.Fatalf("Apply() = %#v, want source scopes %v", files, want)
+	}
 }

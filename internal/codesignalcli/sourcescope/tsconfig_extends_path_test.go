@@ -23,9 +23,7 @@ func TestApplySourceScopeExtendsExtensionlessPathResolves(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ApplySourceScope() error = %v", err)
 	}
-	if len(files) != 1 || files[0].Path != "src/app.ts" || files[0].SourceScope != Production {
-		t.Fatalf("ApplySourceScope() = %#v, want only production src/app.ts (an extensionless extends target should retry with .json appended)", files)
-	}
+	expectSourceScopes(t, files, map[string]string{"src/app.ts": Production, "test/app.ts": Unknown})
 }
 
 func TestApplySourceScopeExtendsDescendingThenAscendingWithinSnapshotRootSucceeds(t *testing.T) {
@@ -46,7 +44,5 @@ func TestApplySourceScopeExtendsDescendingThenAscendingWithinSnapshotRootSucceed
 	if err != nil {
 		t.Fatalf("ApplySourceScope() error = %v", err)
 	}
-	if len(files) != 1 || files[0].Path != "src/app.ts" || files[0].SourceScope != Production {
-		t.Fatalf("ApplySourceScope() = %#v, want only production src/app.ts (the snapshot-root base's exclude should apply even though the chain descends then ascends)", files)
-	}
+	expectSourceScopes(t, files, map[string]string{"src/app.ts": Production, "test/app.ts": Unknown})
 }

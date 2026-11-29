@@ -24,9 +24,7 @@ func TestApplySourceScopeAppliesExtendedBaseTSConfig(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ApplySourceScope() error = %v", err)
 	}
-	if len(files) != 1 || files[0].Path != "src/app.ts" || files[0].SourceScope != Production {
-		t.Fatalf("ApplySourceScope() = %#v, want only production src/app.ts (base config's exclude, rebased to its own directory, should apply)", files)
-	}
+	expectSourceScopes(t, files, map[string]string{"src/app.ts": Production, "base/test/app.ts": Unknown})
 }
 
 func TestApplySourceScopeChildTSConfigOverridesExtendedBaseInclude(t *testing.T) {
@@ -48,11 +46,7 @@ func TestApplySourceScopeChildTSConfigOverridesExtendedBaseInclude(t *testing.T)
 	if err != nil {
 		t.Fatalf("ApplySourceScope() error = %v", err)
 	}
-	if len(files) != 1 || files[0].Path != "src/app.ts" || files[0].SourceScope != Production {
-		t.Fatalf("ApplySourceScope() = %#v, want only production src/app.ts: "+
-			"child's own include must override (not merge with) the base's include (other/app.ts), "+
-			"while the base's exclude must still apply (rebased to its own directory) since the child omits its own (base/src/excluded/fixture.ts)", files)
-	}
+	expectSourceScopes(t, files, map[string]string{"src/app.ts": Production, "other/app.ts": Unknown, "base/src/excluded/fixture.ts": Unknown})
 }
 
 func TestApplySourceScopeAppliesTwoLevelExtendedBaseTSConfig(t *testing.T) {
@@ -73,9 +67,7 @@ func TestApplySourceScopeAppliesTwoLevelExtendedBaseTSConfig(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ApplySourceScope() error = %v", err)
 	}
-	if len(files) != 1 || files[0].Path != "src/app.ts" || files[0].SourceScope != Production {
-		t.Fatalf("ApplySourceScope() = %#v, want only production src/app.ts (root base's exclude, rebased to its own directory, should apply through a two-level extends chain)", files)
-	}
+	expectSourceScopes(t, files, map[string]string{"src/app.ts": Production, "mid/root/test/app.ts": Unknown})
 }
 
 func TestApplySourceScopeArrayExtendsPreservesChildOwnSettings(t *testing.T) {
@@ -96,8 +88,5 @@ func TestApplySourceScopeArrayExtendsPreservesChildOwnSettings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ApplySourceScope() error = %v", err)
 	}
-	if len(files) != 1 || files[0].Path != "src/app.ts" || files[0].SourceScope != Production {
-		t.Fatalf("ApplySourceScope() = %#v, want only production src/app.ts: an array-valued (multi-base) extends should be treated as absent, "+
-			"not discard the child's own exclude", files)
-	}
+	expectSourceScopes(t, files, map[string]string{"src/app.ts": Production, "test/app.ts": Unknown})
 }
