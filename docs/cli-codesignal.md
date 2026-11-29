@@ -444,6 +444,8 @@ Any other value is refused as `project_config_invalid` with exit `2`: a differen
 
 Guided TypeScript authoring (`--suggest-project-config --project-language typescript`) saves `"language": "typescript"` in the policy it writes. A Go candidate names no language, which is the default.
 
+A TypeScript root opens its project from a `tsconfig.json` in the root or under it; a `tsconfig.json` in a directory above the root, or beside it, is not used. A policy whose `roots` is `["src"]` over a repository whose only tsconfig is outside `src` (at the repository root, in `lib`) therefore reports project coverage incomplete with `ts_no_project_config`, and the message names the roots and the tsconfig files that exist outside them (up to five, then a count; a `node_modules` or `.git` directory is not searched): add the directory it names to `roots` (`"."` for the repository root), or put a `tsconfig.json` under a root. With no tsconfig anywhere in the repository, the message says only that none was discovered.
+
 A policy names one language. A repository with Go and TypeScript roots keeps one policy per language and names the other with `--project-config`; the hook's discovery reads `.lousy-agents/coach.json` (or the root `project.json`) only.
 
 Coach versions that predate the key reject a policy that carries it, as they reject any unknown key: exit `2`, `schema decode failed: json: unknown field "language"`.
