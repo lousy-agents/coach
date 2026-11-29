@@ -59,10 +59,6 @@ var _ = Describe("the wording of a layer-bypass diagnostic is true and actionabl
 		expectTrueForEveryCause(defaultMessageOf(domain.DiagLayerBypassAmbiguousLayer))
 	})
 
-	It("gives a Go layer with no package the same wording", func() {
-		expectTrueForEveryCause(ambiguousLayerMessage(goLayerBypass("testdata/go_layer_bypass_ambiguous").Coverage.Diagnostics))
-	})
-
 	It("gives a Go layer whose package declares only types the same wording, and does not say it matches nothing", func() {
 		expectTrueForEveryCause(ambiguousLayerMessage(goLayerBypass("testdata/go_layer_bypass_types_only").Coverage.Diagnostics))
 	})
@@ -95,8 +91,8 @@ var _ = Describe("the wording of a layer-bypass diagnostic is true and actionabl
 		Entry("the old action that fits only the first cause", "or add code to the layer"),
 	)
 
-	It("gives a Go layer with no package the same truthful second cause", func() {
-		expectSecondCauseNamedTruthfully(ambiguousLayerMessage(goLayerBypass("testdata/go_layer_bypass_ambiguous").Coverage.Diagnostics))
+	It("gives a Go layer whose package declares only types the same truthful second cause", func() {
+		expectSecondCauseNamedTruthfully(ambiguousLayerMessage(goLayerBypass("testdata/go_layer_bypass_types_only").Coverage.Diagnostics))
 	})
 
 	It("gives a TypeScript project's unmatched required layer the same truthful second cause", func() {

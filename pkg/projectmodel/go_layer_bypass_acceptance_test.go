@@ -226,7 +226,7 @@ var _ = Describe("BuildGoLayerBypass", func() {
 	})
 
 	When("the required layer's prefixes match no package anywhere in the snapshot", func() {
-		It("produces zero witnesses and records an ambiguous-layer diagnostic, even though a structural path exists", func() {
+		It("produces zero witnesses and names the unmatched layer alone, even though a structural path exists", func() {
 			snapshot := os.DirFS("testdata/go_layer_bypass_ambiguous")
 			result, err := projectmodel.BuildGoLayerBypass(context.Background(), snapshot, projectmodel.LayerBypassOptions{
 				RequiredLayer: projectmodel.BypassLayer{Name: "service", Prefixes: []string{"nonexistent_service_dir"}},
@@ -234,9 +234,13 @@ var _ = Describe("BuildGoLayerBypass", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			Expect(result.Witnesses).To(BeEmpty(), "an unmatched/malformed required layer must suppress every witness, got %+v", result.Witnesses)
-			Expect(hasLayerBypassDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagLayerBypassAmbiguousLayer)).To(BeTrue(),
-				"expected a project_layer_bypass_ambiguous_layer diagnostic, got %+v", result.Coverage.Diagnostics)
-			// An ambiguous RequiredLayer means nothing was actually
+			Expect(hasLayerBypassDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagLayerBypassRequiredLayerUnmatched)).To(BeTrue(),
+				"expected a project_layer_bypass_required_layer_unmatched diagnostic, got %+v", result.Coverage.Diagnostics)
+			Expect(hasLayerBypassDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagLayerBypassAmbiguousLayer)).To(BeFalse(),
+				"the layer was not ambiguous, nothing sits under it; got %+v", result.Coverage.Diagnostics)
+			Expect(hasLayerBypassDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagLayerBypassBudgetExceeded)).To(BeFalse(),
+				"no budget or deadline was reached; got %+v", result.Coverage.Diagnostics)
+			// An unmatched RequiredLayer means nothing was actually
 			// searched: this must not present as a complete, fully
 			// evaluated "no bypass found" run.
 			Expect(result.Coverage.Complete).To(BeFalse(), "an ambiguous required layer must not report a complete search")
@@ -254,8 +258,9 @@ var _ = Describe("BuildGoLayerBypass", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			Expect(result.Witnesses).To(BeEmpty())
-			Expect(hasLayerBypassDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagLayerBypassAmbiguousLayer)).To(BeTrue())
-			Expect(result.Coverage.Complete).To(BeFalse(), "an ambiguous required layer must not report a complete search")
+			Expect(hasLayerBypassDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagLayerBypassRequiredLayerUnmatched)).To(BeTrue(), "an empty layer matches no package, got %+v", result.Coverage.Diagnostics)
+			Expect(hasLayerBypassDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagLayerBypassAmbiguousLayer)).To(BeFalse(), "got %+v", result.Coverage.Diagnostics)
+			Expect(result.Coverage.Complete).To(BeFalse(), "an unmatched required layer must not report a complete search")
 			Expect(result.Coverage.Counts["source_sink_pairs_evaluated"]).To(Equal(0),
 				"an ambiguous required layer must not claim any pair was evaluated, got %+v", result.Coverage.Counts)
 		})
