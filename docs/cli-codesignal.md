@@ -711,7 +711,7 @@ Each snippet checks that the script exists before it runs it. A missing script, 
 
 ### Test the hook by hand
 
-Pipe a payload to the script from the repository root, because it reads its input from stdin:
+Save the script in [The check](#the-check) to `scripts/coach-self-review.sh`, the path the hook settings in the README read, and put `coach` on your `PATH`, because the script runs it. Then, from the repository root, pipe a payload to the script, because it reads its input from stdin:
 
 ```sh
 echo '{"stop_hook_active":false}' | sh scripts/coach-self-review.sh exit2; echo "exit $?"
