@@ -161,9 +161,19 @@ var _ = Describe("the self-review hook blocks a review that analyzed no changed 
 					It("blocks on the non-test group when a test_only TypeScript group sits beside it, and names that reason", func() {
 						blocks(hookReport{modified: 1, excluded: []map[string]any{excludedGroup("typescript", "test_only"), excludedGroup("typescript", "outside_include")}}, "outside_include")
 					})
+					It("names the first non-test group's reason when two TypeScript groups carry different non-test reasons", func() {
+						blocks(hookReport{modified: 1, excluded: []map[string]any{excludedGroup("typescript", "outside_include"), excludedGroup("typescript", "not_in_build")}}, "outside_include")
+					})
 					It("blocks and says no reason was given for a TypeScript group that carries none", func() {
 						blocks(hookReport{modified: 1, excluded: []map[string]any{{"language": "typescript", "count": 1}}}, "no reason given")
 					})
+					DescribeTable("keeps only letters, digits, dot, underscore, hyphen and space in the reason",
+						func(reason, shown string) {
+							blocks(hookReport{modified: 1, excluded: []map[string]any{excludedGroup("typescript", reason)}}, shown)
+						},
+						Entry("a shell substitution", "outside$(echo)include", "outsideechoinclude"),
+						Entry("a semicolon and a slash", "outside;rm/include", "outsiderminclude"),
+					)
 					DescribeTable("counts every kind of change",
 						func(report hookReport) { blocks(report, "outside_include") },
 						Entry("added only", hookReport{added: 1, excluded: typeScriptOutsideInclude}),
@@ -213,6 +223,15 @@ var _ = Describe("the self-review hook blocks a review that analyzed no changed 
 				})
 			})
 		}
+	}
+
+	for scriptName, scriptPath := range scripts {
+		// POSIX does not define \n in a sed replacement (GNU sed does), so the text path splits lines with tr.
+		It(scriptName+" reads no sed expression with a \\n", func() {
+			script, err := os.ReadFile(scriptPath())
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(script)).NotTo(MatchRegexp(`sed (-n )?'[^']*\\n`))
+		})
 	}
 
 	When("the agent expects the json form", func() {
