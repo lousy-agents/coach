@@ -130,6 +130,28 @@ var _ = Describe("the release archive smoke script (#276)", func() {
 		Entry("an archive with no coach in it", nil, "coach"),
 	)
 
+	Describe("keeps the job log short", func() {
+		const longScan = "i=1; while [ $i -le 200 ]; do echo scan-line-$i; i=$((i+1)); done"
+
+		It("prints only the first lines of a scan that passes", func() {
+			result := runSmoke("", packageArchive(directory, stubCoach("echo v1", longScan+"; exit 0")))
+
+			Expect(result.exitCode).To(Equal(0), "output:\n%s", result.output)
+			Expect(result.output).To(ContainSubstring("scan-line-1\n"))
+			Expect(result.output).To(ContainSubstring("scan-line-8\n"))
+			Expect(result.output).NotTo(ContainSubstring("scan-line-9\n"))
+		})
+
+		It("prints more of a scan that fails, and still names the step", func() {
+			result := runSmoke("", packageArchive(directory, stubCoach("echo v1", longScan+"; exit 3")))
+
+			Expect(result.exitCode).To(Equal(1), "output:\n%s", result.output)
+			Expect(result.output).To(ContainSubstring("scan-line-40\n"))
+			Expect(result.output).NotTo(ContainSubstring("scan-line-41\n"))
+			Expect(result.output).To(ContainSubstring("codesignal --baseline"))
+		})
+	})
+
 	It("fails for a corrupted archive", func() {
 		path := filepath.Join(directory, "coach_linux_x86_64.tar.gz")
 		Expect(os.WriteFile(path, []byte("this is not gzip"), 0o644)).To(Succeed())
