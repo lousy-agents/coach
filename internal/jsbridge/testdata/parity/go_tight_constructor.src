@@ -1,0 +1,25 @@
+package store
+
+import (
+	"database/sql"
+	o "os"
+)
+
+type Store struct{ db *sql.DB }
+
+func NewStore() (*Store, error) {
+	home := o.Getenv("HOME")
+	db, err := sql.Open("postgres", o.Getenv("DATABASE_URL"))
+	if err != nil {
+		return nil, err
+	}
+	_ = home
+	return &Store{db: db}, nil
+}
+
+func NewInjected(db *sql.DB) *Store { return &Store{db: db} }
+
+func NewLazy() *Store {
+	_ = func() string { return o.Getenv("HOME") }
+	return &Store{}
+}

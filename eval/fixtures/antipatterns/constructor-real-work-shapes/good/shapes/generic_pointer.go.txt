@@ -1,0 +1,9 @@
+package shapes
+
+import "os"
+
+// NewPointer returns a pointer to whatever type its caller names, which is not a type of this package.
+func NewPointer[T any]() *T {
+	_ = os.Getenv("HOME")
+	return new(T)
+}

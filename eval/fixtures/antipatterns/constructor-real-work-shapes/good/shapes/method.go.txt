@@ -1,0 +1,12 @@
+package shapes
+
+import "os"
+
+// Factory has a method named like a constructor.
+type Factory struct{}
+
+// Thing is built by a method.
+type Thing struct{ Home string }
+
+// NewThing is a method, not a package-level constructor.
+func (f *Factory) NewThing() *Thing { return &Thing{Home: os.Getenv("HOME")} }

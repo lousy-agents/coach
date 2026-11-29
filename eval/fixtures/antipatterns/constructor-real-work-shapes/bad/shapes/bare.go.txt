@@ -1,0 +1,9 @@
+package shapes
+
+import "os"
+
+// Bare is built by a constructor with the bare name.
+type Bare struct{ Host string }
+
+// New reads the environment itself.
+func New() *Bare { return &Bare{Host: os.Getenv("HOST")} }
