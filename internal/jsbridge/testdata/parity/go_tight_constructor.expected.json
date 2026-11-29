@@ -66,6 +66,7 @@
           "end_col": 25
         },
         "evidence": "the constructor calls I/O or environment APIs instead of receiving its dependencies",
+        "recommendation": "Receive the database, file, connection or settings this constructor reads through its parameters, and do the reading in the caller, so a test can pass a fake and a caller can choose another.",
         "related_locations": [
           {
             "start_byte": 127,

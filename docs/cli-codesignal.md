@@ -1315,7 +1315,7 @@ regardless of layers.
 
 ### `state.hidden_input_mutation`
 
-A function that writes through one of its parameters yields one finding for each parameter, however many writes it makes. The finding's `subject` is `<function>:<parameter>`, its `location` is the first write, and its `related_locations` list every write in source order, the first included. The text report prints each as a `related: <path>:<line>` line. A write in a closure inside the function belongs to the function's finding. Two functions that share a name, such as two methods of one name on different receivers, or two anonymous callbacks under one function, are two findings, because the finding follows the declaration, not the name.
+A function that writes through one of its parameters yields one finding for each parameter, however many writes it makes. The finding's `subject` is `<function>:<parameter>`, its `location` is the first write, and its `related_locations` list every write in source order, the first included. The text report prints a `related: <path>:<line>` line for each distinct line. A write in a closure inside the function belongs to the function's finding. Two functions that share a name, such as two methods of one name on different receivers, or two anonymous callbacks under one function, are two findings, because the finding follows the declaration, not the name.
 
 The finding's `evidence` is `writes through parameter <parameter>`. It names no write, so adding a write to a function that is already reported leaves the finding's fingerprint as it was: the finding stays `existing`, and `changed` is true when any of its writes is in a changed range.
 
@@ -1339,7 +1339,7 @@ A Go function is reported when all three hold, in one file:
 | Network | `net` | `Dial`, `DialTimeout`, `DialTCP`, `DialUDP`, `DialUnix`, `DialIP`, `Listen`, `ListenPacket`, `ListenTCP`, `ListenUDP`, `LookupHost`, `LookupIP`, `LookupAddr` |
 | HTTP | `net/http` | `Get`, `Head`, `Post`, `PostForm`, `ListenAndServe`, `ListenAndServeTLS` |
 
-A constructor is one signal, however many calls it makes. Its `subject` is the constructor, its `location` is the first call, and its `related_locations` list every call (the text report prints a `related:` line for each). Its `evidence` is a fixed sentence, and the `calls` it makes, each API once, are in `machine_evidence`. Adding a call to a constructor that is already reported therefore leaves the signal `existing`, with `changed` true when the new call is in a changed range.
+A constructor is one signal, however many calls it makes. Its `subject` is the constructor, its `location` is the first call, and its `related_locations` list every call (the text report prints a `related:` line for each distinct line). Its `evidence` is a fixed sentence, and the `calls` it makes, each API once, are in `machine_evidence`. Its advice is to receive what the constructor reads through its parameters and read it in the caller, not the TypeScript advice about instantiating collaborators. Adding a call to a constructor that is already reported therefore leaves the signal `existing`, with `changed` true when the new call is in a changed range.
 
 These are documented misses, not findings:
 

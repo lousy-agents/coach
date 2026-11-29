@@ -10,6 +10,8 @@ import (
 
 const tightConstructorEvidence = "the constructor calls I/O or environment APIs instead of receiving its dependencies"
 
+const tightConstructorRecommendation = "Receive the database, file, connection or settings this constructor reads through its parameters, and do the reading in the caller, so a test can pass a fake and a caller can choose another."
+
 // realWorkCall is one call into goRealWorkCalls: the package function it names, and where it is.
 type realWorkCall struct {
 	api      string
@@ -97,6 +99,7 @@ func newTightConstructorFinding(constructor string, calls []realWorkCall) Findin
 		Location:         sites[0],
 		RelatedLocations: sites,
 		Evidence:         tightConstructorEvidence,
+		Recommendation:   tightConstructorRecommendation,
 		MachineEvidence:  map[string]string{"calls": strings.Join(names, ",")},
 	}
 }
