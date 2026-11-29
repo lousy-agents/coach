@@ -51,7 +51,7 @@ func detect(args []string, stderr io.Writer) (detectionTable, []string, string, 
 func loadDetectionInput(options detectionOptions) (detectionInput, error) {
 	var input detectionInput
 	var err error
-	if input.seeded, err = loadDetectionFixtures(options.fixtures, options.repo, options.fixturesGiven); err != nil {
+	if input.seeded, input.skipped, err = loadDetectionFixtures(options.fixtures, options.repo, options.fixturesGiven); err != nil {
 		return input, err
 	}
 	if input.packs, err = loadPackFixtures(options.packs, options.repo); err != nil {

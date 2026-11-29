@@ -1,9 +1,20 @@
 package evalharness
 
-import "github.com/lousy-agents/coach/eval/internal/evalmanifest"
+import (
+	"errors"
+
+	"github.com/lousy-agents/coach/eval/internal/evalmanifest"
+)
 
 // detectionFixtureKind is the kind of manifest eval-detection reads (design section 11).
 const detectionFixtureKind = "detection_fixture"
+
+// otherManifestKinds are the kinds of manifest the cache holds beside detection fixtures (design section 11). eval-generate
+// writes the template instances into the same store, so a detection run meets them and leaves them alone.
+var otherManifestKinds = map[string]bool{"feature_template_instance": true, "refactor_template_instance": true, "census_repo": true}
+
+// errOtherKind says that a cache entry is a valid manifest of a kind detection does not read.
+var errOtherKind = errors.New("a cache entry of another kind")
 
 // detectionFixture is one cached fixture: the rows its manifest declares, and the base and mutated trees they are judged on.
 type detectionFixture struct {

@@ -22,6 +22,9 @@ func parseDetectionManifest(name string, data []byte) (detectionFixture, error) 
 	if err := json.Unmarshal(data, &head); err != nil {
 		return detectionFixture{}, fmt.Errorf("fixture %s: manifest.json is not JSON: %v", name, err)
 	}
+	if otherManifestKinds[head.Kind] {
+		return detectionFixture{}, errOtherKind
+	}
 	if head.Kind != detectionFixtureKind {
 		return detectionFixture{}, fmt.Errorf("fixture %s: kind %q is not %s", name, head.Kind, detectionFixtureKind)
 	}

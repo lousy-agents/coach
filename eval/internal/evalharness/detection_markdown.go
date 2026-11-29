@@ -12,6 +12,9 @@ func (t detectionTable) markdown() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "coach: %s\nscan: %s\npolicy: %s\n", t.Coach.Version, t.Coach.Configuration.Scan, t.Coach.Configuration.Policy)
 	fmt.Fprintf(&b, "fixtures: %d pass, %d fail; rules covered: %d of %d\n", t.Summary.Pass, t.Summary.Fail, t.Summary.RulesCovered, len(t.Rules))
+	if t.SkippedCacheEntries > 0 {
+		fmt.Fprintf(&b, "skipped %d cache entries of other kinds\n", t.SkippedCacheEntries)
+	}
 	b.WriteString(sourceLegend)
 	b.WriteString("\n| rule | status | source | fire | must_not_fire | known_miss | contested | result | reason |\n")
 	b.WriteString("| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")

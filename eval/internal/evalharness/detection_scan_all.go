@@ -11,15 +11,18 @@ import (
 type detectionInput struct {
 	seeded []detectionFixture
 	packs  []antipattern
+	// skipped is the number of cache entries of another kind that were left alone.
+	skipped int
 }
 
 func (i detectionInput) empty() bool { return len(i.seeded) == 0 && len(i.packs) == 0 }
 
 func scanDetection(coach, version string, input detectionInput, tools *evalgen.TypeScriptTools) (detectionTable, []string, error) {
 	table := detectionTable{
-		Coach:       detectionCoachInfo{Version: version, Configuration: detectionConfiguration{Policy: policyPath, Scan: strings.Join(detectionScanArguments(""), " ")}},
-		Fixtures:    []detectionFixtureReport{},
-		WithoutRule: []noRuleEntry{},
+		Coach:               detectionCoachInfo{Version: version, Configuration: detectionConfiguration{Policy: policyPath, Scan: strings.Join(detectionScanArguments(""), " ")}},
+		Fixtures:            []detectionFixtureReport{},
+		WithoutRule:         []noRuleEntry{},
+		SkippedCacheEntries: input.skipped,
 	}
 	rows := tallies{}
 	violations, failures, err := scanSeeded(&table, rows, coach, input.seeded, tools)

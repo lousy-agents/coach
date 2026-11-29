@@ -71,6 +71,8 @@ type detectionTable struct {
 	Fixtures []detectionFixtureReport `json:"fixtures"`
 	Rules    []detectionRuleReport    `json:"rules"`
 	// WithoutRule lists the anti-patterns no rule claims, apart from the rules: they are in no rule's count and are not dropped.
-	WithoutRule []noRuleEntry    `json:"anti_patterns_without_rule"`
-	Summary     detectionSummary `json:"summary"`
+	WithoutRule []noRuleEntry `json:"anti_patterns_without_rule"`
+	// SkippedCacheEntries counts the cache entries of another kind, which are not detection fixtures and are left out.
+	SkippedCacheEntries int              `json:"skipped_cache_entries,omitempty"`
+	Summary             detectionSummary `json:"summary"`
 }
