@@ -47,6 +47,7 @@ func (b stubBehaviour) binary() []byte {
 
 type smokeOptions struct {
 	binary        []byte
+	archiveBytes  []byte
 	smokeDir      string
 	checksums     func(archive string) map[string]string
 	baselineJSON  string
@@ -86,6 +87,9 @@ func runSmokeScript(options smokeOptions) smokeRun {
 	}
 	directory := GinkgoT().TempDir()
 	archive := packageArchive(directory, options.binary)
+	if options.archiveBytes != nil {
+		Expect(os.WriteFile(archive, options.archiveBytes, 0o644)).To(Succeed())
+	}
 	checksums := writeChecksums(directory, options.checksums(archive))
 	smokeDir := options.smokeDir
 	if smokeDir == "" {
@@ -179,6 +183,30 @@ var _ = Describe("the release archive smoke script (#276)", func() {
 			}, "not listed"),
 		)
 
+		Describe("the digest is judged before the archive is looked inside", func() {
+			notAnArchive := []byte("this is not a gzip stream\n")
+
+			It("reports a checksum mismatch, not an extraction failure, for an archive that is not a tarball", func() {
+				options := defaultSmoke()
+				options.archiveBytes = notAnArchive
+				options.checksums = func(string) map[string]string {
+					return map[string]string{linuxArchiveName: strings.Repeat("0", 64)}
+				}
+
+				result := runSmokeScript(options)
+
+				expectFailureNaming(result, "checksum")
+				Expect(result.output).NotTo(ContainSubstring("could not extract"))
+			})
+
+			It("reports the extraction failure when the digest matches and the archive is still not a tarball", func() {
+				options := defaultSmoke()
+				options.archiveBytes = notAnArchive
+
+				expectFailureNaming(runSmokeScript(options), "could not extract")
+			})
+		})
+
 		It("fails when the manifest is not there", func() {
 			directory := GinkgoT().TempDir()
 			archive := packageArchive(directory, goodStub().binary())
@@ -240,6 +268,9 @@ var _ = Describe("the release archive smoke script (#276)", func() {
 			Entry("it prints nothing", "exit 0"),
 			Entry("it prints two lines", "printf 'one\\ntwo\\n'"),
 			Entry("it prints a blank line", "echo"),
+			Entry("it prints its version and then a blank line", "printf 'coach v1\\n\\n'"),
+			Entry("it prints its version and then two blank lines", "printf 'coach v1\\n\\n\\n'"),
+			Entry("it prints its version with no newline", "printf 'coach v1'"),
 			Entry("it prints its version on standard error only", "echo coach v1 >&2"),
 		)
 
