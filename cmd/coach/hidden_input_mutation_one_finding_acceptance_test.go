@@ -1,6 +1,8 @@
 package main
 
 import (
+	"strings"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -142,6 +144,21 @@ var _ = Describe("state.hidden_input_mutation reports one finding for each funct
 		Expect(signals).To(HaveLen(2), "both callbacks are named markBoth/<func lit> with the parameter row")
 		Expect(signals[0].Subject).To(Equal(signals[1].Subject))
 		Expect(signals[0].Location).NotTo(Equal(signals[1].Location))
+	})
+
+	It("prints one finding in the text report, with a line for each write", func() {
+		repo := newTempGitRepo()
+		commitFile(repo, "config.go", goThreeFieldWrites)
+
+		stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo)
+
+		Expect(exitCode).To(Equal(0), string(stderr))
+		text := string(stdout)
+		Expect(strings.Count(text, "rule_id: "+hiddenInputMutationRuleID)).To(Equal(1))
+		Expect(text).To(ContainSubstring("evidence: writes through parameter c\n"))
+		for _, line := range []string{"related: config.go:10", "related: config.go:11", "related: config.go:12"} {
+			Expect(text).To(ContainSubstring(line + "\n"))
+		}
 	})
 
 	Describe("in a diff", func() {
