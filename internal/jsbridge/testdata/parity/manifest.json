@@ -119,5 +119,12 @@
     "language": "go",
     "options": { "max_file_bytes": -1 },
     "expected": "invalid_options.expected.json"
+  },
+  {
+    "name": "go_tight_constructor",
+    "src": "go_tight_constructor.src",
+    "path": "example/store.go",
+    "language": "go",
+    "expected": "go_tight_constructor.expected.json"
   }
 ]

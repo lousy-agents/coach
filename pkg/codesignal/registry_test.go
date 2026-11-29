@@ -31,7 +31,7 @@ var _ = Describe("Rule registry dispatch", func() {
 			Expect(report.Signals).To(HaveLen(1))
 			signal := report.Signals[0]
 			Expect(signal.RuleID).To(Equal("coupling.tight_constructor_init"))
-			Expect(signal.RuleVersion).To(Equal("1"))
+			Expect(signal.RuleVersion).To(Equal("2"))
 			Expect(signal.Kind).To(Equal("tight_constructor_init"))
 			Expect(signal.Category).To(Equal(codesignal.Category("coupling")))
 			Expect(signal.Severity).To(Equal(codesignal.Severity("medium")))
@@ -45,24 +45,55 @@ var _ = Describe("Rule registry dispatch", func() {
 	})
 
 	When("a file has two or more constructor_func findings", func() {
-		It("emits one structure.constructor_density signal per finding", func() {
+		It("emits one structure.constructor_density signal for the file, naming every function", func() {
 			findings := []semantics.Finding{constructorFunc("NewA", 1), constructorFunc("NewB", 2), constructorFunc("NewC", 3)}
 			report := build(codesignal.Options{}, codesignal.Input{Files: []codesignal.FileChange{{
 				Path: "ctor.go", Status: "modified", Head: cleanResult("ctor.go", findings...),
 			}}})
 
-			Expect(report.Signals).To(HaveLen(3))
-			for _, signal := range report.Signals {
-				Expect(signal.RuleID).To(Equal("structure.constructor_density"))
-				Expect(signal.Kind).To(Equal("constructor_density"))
-				Expect(signal.Category).To(Equal(codesignal.Category("structure")))
-				Expect(signal.Severity).To(Equal(codesignal.Severity("low")))
-				Expect(signal.Confidence).To(Equal(codesignal.Confidence("medium")))
-				Expect(signal.RuleVersion).To(Equal("1"))
-				Expect(signal.WhyItMatters).NotTo(BeEmpty())
-				Expect(signal.Recommendation).NotTo(BeEmpty())
-				Expect(signal.Provenance.FindingKind).To(Equal("constructor_func"))
+			Expect(report.Signals).To(HaveLen(1))
+			signal := report.Signals[0]
+			Expect(signal.RuleID).To(Equal("structure.constructor_density"))
+			Expect(signal.Kind).To(Equal("constructor_density"))
+			Expect(signal.Category).To(Equal(codesignal.Category("structure")))
+			Expect(signal.Severity).To(Equal(codesignal.Severity("low")))
+			Expect(signal.Confidence).To(Equal(codesignal.Confidence("medium")))
+			Expect(signal.RuleVersion).To(Equal("2"))
+			Expect(signal.Subject).To(BeEmpty(), "the finding is about the file")
+			Expect(signal.Location).To(Equal(findings[0].Location))
+			Expect(signal.RelatedLocations).To(HaveLen(3))
+			Expect(signal.MachineEvidence).To(Equal(map[string]string{"count": "3", "threshold": "2"}))
+			Expect(signal.WhyItMatters).NotTo(BeEmpty())
+			Expect(signal.Recommendation).NotTo(BeEmpty())
+			Expect(signal.Provenance.FindingKind).To(Equal("constructor_func"))
+		})
+	})
+
+	When("a file has constructor_func and pointer_return findings that are different functions", func() {
+		It("lists each rule's own functions, anchored at the first in the file whatever order they arrive in", func() {
+			findings := []semantics.Finding{
+				pointerReturn("GetC", 9), constructorFunc("NewB", 6), pointerReturn("GetA", 2), constructorFunc("NewA", 4), pointerReturn("GetB", 5),
 			}
+			report := build(codesignal.Options{}, codesignal.Input{Files: []codesignal.FileChange{{
+				Path: "mixed.go", Status: "modified", Head: cleanResult("mixed.go", findings...),
+			}}})
+
+			byRule := map[string]codesignal.Signal{}
+			for _, signal := range report.Signals {
+				byRule[signal.RuleID] = signal
+			}
+			Expect(byRule).To(HaveLen(2))
+			expectSites := func(ruleID string, rows ...uint) {
+				signal := byRule[ruleID]
+				var got []uint
+				for _, site := range signal.RelatedLocations {
+					got = append(got, site.Location.StartRow)
+				}
+				Expect(got).To(Equal(rows), ruleID)
+				Expect(signal.Location.StartRow).To(Equal(rows[0]), ruleID)
+			}
+			expectSites("structure.constructor_density", 4, 6)
+			expectSites("structure.pointer_return_density", 2, 5, 9)
 		})
 	})
 
@@ -76,21 +107,22 @@ var _ = Describe("Rule registry dispatch", func() {
 	})
 
 	When("a file has two or more pointer_return findings", func() {
-		It("emits one structure.pointer_return_density signal per finding", func() {
+		It("emits one structure.pointer_return_density signal for the file", func() {
 			findings := []semantics.Finding{pointerReturn("NewA", 1), pointerReturn("NewB", 2)}
 			report := build(codesignal.Options{}, codesignal.Input{Files: []codesignal.FileChange{{
 				Path: "ptr.go", Status: "modified", Head: cleanResult("ptr.go", findings...),
 			}}})
 
-			Expect(report.Signals).To(HaveLen(2))
-			for _, signal := range report.Signals {
-				Expect(signal.RuleID).To(Equal("structure.pointer_return_density"))
-				Expect(signal.Kind).To(Equal("pointer_return_density"))
-				Expect(signal.Category).To(Equal(codesignal.Category("structure")))
-				Expect(signal.Severity).To(Equal(codesignal.Severity("low")))
-				Expect(signal.Confidence).To(Equal(codesignal.Confidence("medium")))
-				Expect(signal.Provenance.FindingKind).To(Equal("pointer_return"))
-			}
+			Expect(report.Signals).To(HaveLen(1))
+			signal := report.Signals[0]
+			Expect(signal.RuleID).To(Equal("structure.pointer_return_density"))
+			Expect(signal.Kind).To(Equal("pointer_return_density"))
+			Expect(signal.RuleVersion).To(Equal("2"))
+			Expect(signal.Category).To(Equal(codesignal.Category("structure")))
+			Expect(signal.Severity).To(Equal(codesignal.Severity("low")))
+			Expect(signal.Confidence).To(Equal(codesignal.Confidence("medium")))
+			Expect(signal.RelatedLocations).To(HaveLen(2))
+			Expect(signal.Provenance.FindingKind).To(Equal("pointer_return"))
 		})
 	})
 
@@ -128,7 +160,7 @@ var _ = Describe("Rule registry dispatch", func() {
 				),
 			}}})
 
-			Expect(report.Signals).To(HaveLen(5))
+			Expect(report.Signals).To(HaveLen(3), "the coupling finding, and one density signal for each of the two density rules")
 			for _, signal := range report.Signals {
 				Expect(signal.Confidence).To(Equal(codesignal.Confidence("medium")), "RuleID=%s should always be medium confidence, got %s", signal.RuleID, signal.Confidence)
 			}
@@ -136,7 +168,7 @@ var _ = Describe("Rule registry dispatch", func() {
 	})
 
 	When("multiple rule kinds appear together in one file", func() {
-		It("emits a signal per recognized finding, gated independently by kind", func() {
+		It("emits a signal per recognized finding, and one for the file per density rule that reaches its gate", func() {
 			findings := []semantics.Finding{
 				mutation("Update", 1),
 				tightCoupling("NewThing", 2),
@@ -155,7 +187,6 @@ var _ = Describe("Rule registry dispatch", func() {
 			Expect(kinds).To(ConsistOf(
 				"hidden_input_mutation",
 				"tight_constructor_init",
-				"constructor_density",
 				"constructor_density",
 			))
 		})

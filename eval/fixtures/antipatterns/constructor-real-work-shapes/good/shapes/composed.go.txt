@@ -1,0 +1,7 @@
+package shapes
+
+// Composed is built from values.
+type Composed struct{ Name string }
+
+// NewComposed composes values and does no I/O.
+func NewComposed(name string) *Composed { return &Composed{Name: name} }

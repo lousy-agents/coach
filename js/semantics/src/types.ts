@@ -79,6 +79,8 @@ export interface Finding {
   suggested_skill?: string;
   /** Present on "mutates_input": every write the finding covers, in source order; the first is `location`. */
   related_locations?: Location[];
+  /** Present on a Go "tight_coupling": facts the finding's identity must not depend on, such as the `calls` of a constructor. */
+  machine_evidence?: Record<string, string>;
 }
 
 /** One useState() call's binding/setter pair. */

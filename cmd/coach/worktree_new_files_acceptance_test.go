@@ -13,11 +13,11 @@ import (
 // A new file (untracked, staged, or the new path of a rename) is analyzed by the
 // file-local rules as an added file, as PRD 8.1 requires.
 var _ = Describe("coach codesignal --worktree analyzes new files with the file-local rules (acceptance item 19)", func() {
-	densitySubjects := func(report *codesignal.Report, path string) map[string]bool {
+	densityChanged := func(report *codesignal.Report, path string) map[string]bool {
 		subjects := map[string]bool{}
 		for _, signal := range report.Signals {
 			if signal.RuleID == "structure.constructor_density" && signal.Path == path {
-				subjects[signal.Subject] = signal.Changed
+				subjects[signal.RuleID] = signal.Changed
 			}
 		}
 		return subjects
@@ -41,7 +41,7 @@ var _ = Describe("coach codesignal --worktree analyzes new files with the file-l
 		report := decodeCoachReport(stdout)
 
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
-		Expect(densitySubjects(report, "pkg/model/fresh.go")).To(HaveKey("NewA"),
+		Expect(densityChanged(report, "pkg/model/fresh.go")).To(HaveKey("structure.constructor_density"),
 			"a signal that exists only in the new file proves file-local analysis read it")
 		for _, diagnostic := range diagnosticsOfKind(report.Diagnostics, "worktree_changes_not_analyzed") {
 			Expect(diagnostic.Path).NotTo(Equal("pkg/model/fresh.go"))
@@ -70,7 +70,7 @@ var _ = Describe("coach codesignal --worktree analyzes new files with the file-l
 		stdout, _, exitCode := runCoachCodesignalBaselineRaw(repo, "--worktree", "--format=json")
 
 		Expect(exitCode).To(Equal(0))
-		Expect(densitySubjects(decodeCoachReport(stdout), "pkg/model/staged.go")).To(HaveKey("NewA"))
+		Expect(densityChanged(decodeCoachReport(stdout), "pkg/model/staged.go")).To(HaveKey("structure.constructor_density"))
 	})
 
 	It("analyzes the new path of a git mv as an added file", func() {
@@ -83,8 +83,8 @@ var _ = Describe("coach codesignal --worktree analyzes new files with the file-l
 		report := decodeCoachReport(stdout)
 
 		Expect(exitCode).To(Equal(0))
-		Expect(densitySubjects(report, "pkg/model/renamed.go")).To(HaveKey("NewA"))
-		Expect(densitySubjects(report, "pkg/model/old.go")).To(BeEmpty(), "the old path is gone")
+		Expect(densityChanged(report, "pkg/model/renamed.go")).To(HaveKey("structure.constructor_density"))
+		Expect(densityChanged(report, "pkg/model/old.go")).To(BeEmpty(), "the old path is gone")
 	})
 
 	It("marks every signal of an untracked file changed in a diff scan, and leaves an unchanged committed constructor unmarked", func() {
@@ -99,9 +99,9 @@ var _ = Describe("coach codesignal --worktree analyzes new files with the file-l
 		report := decodeCoachReport(stdout)
 
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
-		Expect(densitySubjects(report, "pkg/model/fresh.go")).To(Equal(map[string]bool{"NewA": true, "NewB": true}))
-		Expect(densitySubjects(report, "pkg/model/stable.go")).To(Equal(map[string]bool{"NewA": false, "NewB": false}),
-			"the committed file is in the diff but its constructors did not change; marking every file changed would hide that")
+		Expect(densityChanged(report, "pkg/model/fresh.go")).To(Equal(map[string]bool{"structure.constructor_density": true}))
+		Expect(densityChanged(report, "pkg/model/stable.go")).To(Equal(map[string]bool{"structure.constructor_density": false}),
+			"the committed file is in the diff but none of its constructors changed; marking every file changed would hide that")
 	})
 	It("reports a layer violation in an untracked file as introduced in a diff scan", func() {
 		repo := newTempGitRepo()
@@ -135,7 +135,7 @@ var _ = Describe("coach codesignal --worktree analyzes new files with the file-l
 		report := decodeCoachReport(stdout)
 
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
-		Expect(densitySubjects(report, "pkg/model/n.go")).To(HaveKey("NewA"),
+		Expect(densityChanged(report, "pkg/model/n.go")).To(HaveKey("structure.constructor_density"),
 			"a signal that exists only in the new file proves file-local analysis read it")
 		Expect(diagnosticsOfKind(report.Diagnostics, "worktree_changes_not_analyzed")).To(BeEmpty())
 		Expect(report.Scope.Worktree.Added).To(Equal(1))

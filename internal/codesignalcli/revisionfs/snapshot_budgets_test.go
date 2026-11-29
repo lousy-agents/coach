@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lousy-agents/coach/internal/codesignalcli/gitrepo"
 	"github.com/lousy-agents/coach/internal/codesignalcli/internal/gitfixture"
 )
 
@@ -17,7 +18,8 @@ type readLimits struct {
 
 // The snapshot's listing and file reads take their limits from gitrepo's budget table, which is the one place
 // that holds them; the numbers are written out here so that a change to one is a decision. The runner that sees the
-// limits is handed to the file system, as a caller would hand its own; no package variable is replaced.
+// limits of the listing is handed to the file system, as a caller would hand its own, and the reader of the files
+// is started through a recording of the numbers it is asked to hold; no package variable is replaced.
 func TestTheListingAndTheFileReadAreHeldToTheNumbersOfTheBudgetTable(t *testing.T) {
 	dir := gitfixture.Init(t)
 	sha := gitfixture.CommitFile(t, dir, "main.go", "package main\n")
@@ -31,16 +33,25 @@ func TestTheListingAndTheFileReadAreHeldToTheNumbersOfTheBudgetTable(t *testing.
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
+	var started []readLimits
+	blobs := fsys.(*revisionFS).blobs
+	start := blobs.start
+	blobs.start = func(wall time.Duration, object int64) (*gitrepo.RevisionFileReader, error) {
+		started = append(started, readLimits{stdout: object, timeout: wall})
+		return start(wall, object)
+	}
 	if _, err := fs.ReadFile(fsys, "main.go"); err != nil {
 		t.Fatalf("ReadFile: %v", err)
 	}
 
 	want := map[string]readLimits{
 		"ls-tree": {stdout: 64 << 20, stderr: 64 << 10, timeout: 30 * time.Second},
-		"show":    {stdout: 32 << 20, stderr: 64 << 10, timeout: 30 * time.Second},
 	}
 	if !reflect.DeepEqual(asked, want) {
 		t.Errorf("limits of the reads = %+v, want %+v", asked, want)
+	}
+	if want := []readLimits{{stdout: 32 << 20, timeout: 30 * time.Second}}; !reflect.DeepEqual(started, want) {
+		t.Errorf("limits of the file reader = %+v, want %+v", started, want)
 	}
 }
 

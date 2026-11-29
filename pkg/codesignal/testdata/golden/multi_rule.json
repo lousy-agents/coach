@@ -10,12 +10,12 @@
   "summary": {
     "files_analyzed": 1,
     "files_with_diagnostics": 0,
-    "active_signals": 4,
+    "active_signals": 3,
     "introduced_signals": 0,
     "existing_signals": 0,
     "resolved_signals": 0,
     "baseline_signals": 0,
-    "unknown_signals": 4
+    "unknown_signals": 3
   },
   "signals": [
     {
@@ -56,7 +56,7 @@
       "id": "sig_80dea5e2980b2028707506e5455fe9d5cb4e1c72cb32a85736ac24500816cf72",
       "fingerprint": "fp_235afa5fce2d109cf194c14aa9022df010686d96a3f3f0fcc538960c21e0f77e",
       "rule_id": "coupling.tight_constructor_init",
-      "rule_version": "1",
+      "rule_version": "2",
       "kind": "tight_constructor_init",
       "category": "coupling",
       "severity": "medium",
@@ -86,10 +86,10 @@
       "coverage_refs": []
     },
     {
-      "id": "sig_44af01d909f1821c7e33b010898df7549ebf66423daa7c713b1608fc730d6a10",
-      "fingerprint": "fp_370d2accb0a610ab5c36ed0264a24a60a1b697ef13ebf045f00d35450e8eef5d",
+      "id": "sig_4e563ac3a3bd4557e445f5a1501c8c5211a2f25e91bf068948ef44eb9d45d879",
+      "fingerprint": "fp_065a5e1d1402abe215466f4d9fe4c93a6673e8ddc6824636b835e396aff92d2b",
       "rule_id": "structure.constructor_density",
-      "rule_version": "1",
+      "rule_version": "2",
       "kind": "constructor_density",
       "category": "structure",
       "severity": "low",
@@ -97,7 +97,6 @@
       "lifecycle": "unknown",
       "changed": true,
       "path": "pkg/example/factory.go",
-      "subject": "NewService",
       "location": {
         "start_byte": 0,
         "end_byte": 0,
@@ -106,6 +105,7 @@
         "end_row": 3,
         "end_col": 1
       },
+      "evidence": "constructor-like functions in this file reach the density threshold",
       "why_it_matters": "A high concentration of constructor-like functions in one file often signals overlapping responsibilities or an object graph that's grown organically rather than by design, making the file harder to navigate and its construction paths harder to reason about.",
       "recommendation": "Consolidate overlapping constructor-like functions in this file, or split the file so each constructor's responsibility is clearer.",
       "suggested_skill": "",
@@ -113,41 +113,34 @@
         "producer": "semantics",
         "finding_kind": "constructor_func"
       },
-      "machine_evidence": {},
-      "related_locations": [],
-      "path_steps": [],
-      "coverage_refs": []
-    },
-    {
-      "id": "sig_8f862417acccfe940c6b7e00a94cfbd520a9f52eba1d718f7504aa08e09b4c1e",
-      "fingerprint": "fp_cc371a9ae7738dc2a975f4549a10f0ee89379efda5da882d3ff80a5e5cf9fc1a",
-      "rule_id": "structure.constructor_density",
-      "rule_version": "1",
-      "kind": "constructor_density",
-      "category": "structure",
-      "severity": "low",
-      "confidence": "medium",
-      "lifecycle": "unknown",
-      "changed": true,
-      "path": "pkg/example/factory.go",
-      "subject": "NewWidget",
-      "location": {
-        "start_byte": 0,
-        "end_byte": 0,
-        "start_row": 5,
-        "start_col": 0,
-        "end_row": 7,
-        "end_col": 1
+      "machine_evidence": {
+        "count": "2",
+        "threshold": "2"
       },
-      "why_it_matters": "A high concentration of constructor-like functions in one file often signals overlapping responsibilities or an object graph that's grown organically rather than by design, making the file harder to navigate and its construction paths harder to reason about.",
-      "recommendation": "Consolidate overlapping constructor-like functions in this file, or split the file so each constructor's responsibility is clearer.",
-      "suggested_skill": "",
-      "provenance": {
-        "producer": "semantics",
-        "finding_kind": "constructor_func"
-      },
-      "machine_evidence": {},
-      "related_locations": [],
+      "related_locations": [
+        {
+          "path": "pkg/example/factory.go",
+          "location": {
+            "start_byte": 0,
+            "end_byte": 0,
+            "start_row": 1,
+            "start_col": 0,
+            "end_row": 3,
+            "end_col": 1
+          }
+        },
+        {
+          "path": "pkg/example/factory.go",
+          "location": {
+            "start_byte": 0,
+            "end_byte": 0,
+            "start_row": 5,
+            "start_col": 0,
+            "end_row": 7,
+            "end_col": 1
+          }
+        }
+      ],
       "path_steps": [],
       "coverage_refs": []
     }
