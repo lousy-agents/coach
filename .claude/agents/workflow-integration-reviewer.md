@@ -33,6 +33,36 @@ review structurally cannot see.
    - a later task that silently invalidated an earlier task's evidence
    - duplicated or conflicting implementations of the same behavior
    - scope creep visible only in aggregate
+   - rule version gate across the whole run: FINDINGS where a rule's trigger or
+     evidence changed in any task and no task bumped that rule's version nor
+     stated why no bump is needed. The trigger or evidence may sit outside the
+     file that holds the version: check `pkg/semantics` (parsed facts),
+     `pkg/projectmodel` (graphs and searches), `pkg/domain` (registries),
+     `js/semantics/src/project-sidecar` (the TypeScript sidecar that supplies
+     TypeScript project edges, sources and sinks; its compiled copy in
+     `internal/codesignalcli/tsanalyzerasset/` follows it), and the
+     `pkg/codesignal` registry and metric files (gates and thresholds).
+     File-local rules carry `RuleVersion` in `pkg/codesignal/rule_*.go`. Project
+     rules carry a `*RuleVersion` (the evaluator's semantics) and a
+     `*BackendVersion` (the backend's build and wiring) in
+     `internal/codesignalcli/*_project_backend.go`; bump the one the change
+     touches. A layer-bypass registry change needs its `LayerBypassAlgorithm` or
+     `TSLayerBypassAlgorithm` (`pkg/domain/layer_bypass.go`) bumped, which
+     changes finding identity (it enters each witness's `AlgorithmVersion`). A
+     source/sink registry change also needs the registry's own constant bumped:
+     `ReachabilityAlgorithm` in `pkg/domain/reachability.go`, or
+     `REACHABILITY_ALGORITHM` in
+     `js/semantics/src/project-sidecar/reachability-registry.ts`, which
+     `TSReachabilityAlgorithm` mirrors in Go and which must stay equal to it.
+     Those registries' own comments require it. A change to how Go calls are
+     resolved (`pkg/projectmodel` call-graph construction) also bumps the `@N`
+     in `CallGraphAlgorithm` (`pkg/projectmodel/go_callgraph.go`); its x/tools
+     suffix is held to go.mod by a test. A bump also updates the layer versions
+     in `docs/cli-codesignal.md` and the specs and goldens that pin
+     `rule_version`. `docs/cli-codesignal.md` defines `rule_version` as tracking
+     trigger and evidence only, so a severity-only change needs no bump. A
+     layer-bypass registry, `*RuleVersion` or `*BackendVersion` bump changes
+     finding identity, so the PR shall say so; FINDINGS where it does not.
 
 4. Check the architecture invariants in `.github/PULL_REQUEST_TEMPLATE.md`:
    `pkg/semantics` does not import `pkg/githubingest`/`go-github`/`ghinstallation`;
