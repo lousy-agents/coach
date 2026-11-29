@@ -107,6 +107,53 @@ var _ = Describe("the documented self-review hook uses only the sed and grep for
 		Entry("grep -P", `x=$(printf a | grep -P 'a')`),
 		Entry("grep -r", `grep -r a /dev/null`),
 		Entry("grep -z", `x=$(printf a | grep -z a)`),
+		Entry(`\< in a grep pattern`, `x=$(printf a | grep 'a\<b')`),
+		Entry(`\> in a sed pattern`, `x=$(printf a | sed 's/a\>/b/')`),
+		Entry(`\S in a sed pattern`, `x=$(printf a | sed 's/\S/x/g')`),
+		Entry(`\W in a sed pattern`, `x=$(printf a | sed 's/\W/x/g')`),
+		Entry(`\B in a sed pattern`, `x=$(printf a | sed 's/\Ba/x/g')`),
+		Entry(`\xHH in a sed replacement`, `x=$(printf a | sed 's/a/\x41/')`),
+		Entry("grep -NUM, a context count", `x=$(printf a | grep -2 a)`),
+		Entry("a tab after the command word", "x=$(printf a | sed\t-r 's/a/b/')"),
+		Entry("a double-quoted expression", `x=$(printf a | sed -r "s/(a)/\1/")`),
+		Entry("a double-quoted expression left open at the end of a line", "x=$(printf a | sed \"s/a/\nb/\")"),
+		Entry("a form after a semicolon", `true; sed -r 's/a/b/' /dev/null`),
+		Entry("a form after an ampersand", `true & sed -r 's/a/b/' /dev/null`),
+		Entry("a form after a double ampersand", `true && sed -r 's/a/b/' /dev/null`),
+		Entry("a form after an opening parenthesis", `(sed -r 's/a/b/' /dev/null)`),
+	)
+
+	DescribeTable("names a GNU-only form that follows a shell word before the command",
+		func(prefix string) {
+			script := docsHookScript() + "\n" + prefix + " sed -r 's/a/b/' /dev/null\n"
+
+			Expect(posixProblems(script)).NotTo(BeEmpty(), "%s hides the command", prefix)
+		},
+		Entry("if", "if"),
+		Entry("then", "then"),
+		Entry("else", "else"),
+		Entry("elif", "elif"),
+		Entry("while", "while"),
+		Entry("until", "until"),
+		Entry("do", "do"),
+		Entry("a negation", "!"),
+		Entry("a group's brace", "{"),
+		Entry("an assignment before the command", "x=1"),
+		Entry("command", "command"),
+		Entry("xargs", "printf a | xargs"),
+		Entry("env", "env LC_ALL=C"),
+		Entry("time", "time"),
+	)
+
+	DescribeTable("names a GNU-only grep option after a shell word before the command",
+		func(statement string) {
+			Expect(posixProblems(docsHookScript()+"\n"+statement+"\n")).NotTo(BeEmpty(), "%s", statement)
+		},
+		Entry("if", "if grep -P a /dev/null; then :; fi"),
+		Entry("while", "while grep -P a /dev/null; do :; done"),
+		Entry("a negation", "! grep -P a /dev/null"),
+		Entry("a group", "{ grep -P a /dev/null; }"),
+		Entry("an absolute path to the command", "/usr/bin/grep -P a /dev/null"),
 	)
 
 	DescribeTable("does not name a form POSIX defines",
@@ -122,5 +169,16 @@ var _ = Describe("the documented self-review hook uses only the sed and grep for
 		Entry("grep -c, -e, -v and -n", `x=$(printf a | grep -c -e a -v -n)`),
 		Entry("sed -n and -e", `x=$(printf a | sed -n -e 's/a/b/p')`),
 		Entry("a bounded repetition and a group", `x=$(printf a | sed 's/\(a\)\{1,\}/b/')`),
+		Entry(`an escaped backslash before a pipe in a sed pattern`, `x=$(printf a | sed 's/a\\|b/c/')`),
+		Entry("a flag after a pipe, which is the next command's", `x=$(printf a | grep a | tr -d x)`),
+		Entry("a flag after a semicolon", `grep a /dev/null; echo -r`),
+		Entry("a flag after an ampersand", `grep a /dev/null & echo -r`),
+		Entry("a flag after a parenthesis that closes the command", `x=$(grep a /dev/null) -r`),
+		Entry("a flag after a parenthesis that opens the next", `grep a /dev/null (echo -r)`),
+		Entry("a form in a comment", "# sed -r is GNU, and so is grep -P"),
+		Entry("a form in a quoted word that is not a command", `echo "sed -r and grep -P are GNU"`),
+		Entry("the commands named and not run", `command -v sed grep >/dev/null`),
+		Entry("a sed expression that ends in a word like the command", `x=$(printf a | sed 's/a/sed/')`),
+		Entry("a double-quoted expression with a POSIX form", `x=$(printf a | sed -e "s/a/b/")`),
 	)
 })
