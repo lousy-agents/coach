@@ -65,6 +65,7 @@ var _ = Describe("A source file under a root that cannot be read makes project c
 
 	When("a TypeScript file has its read permission removed", func() {
 		It("names the file and the cause, reports coverage incomplete, and exits 3 under --fail-on-incomplete-coverage", func() {
+			skipWithoutRealTypeScriptCompiler()
 			repo := tsRepoWithPolicy(`{"schema_version":"1","roots":["."]}`+"\n", map[string]string{
 				"tsconfig.json": tsProjectTSConfigJSON,
 				"src/a.ts":      "import { B } from \"./b\";\nexport const A = B;\n",
@@ -80,6 +81,45 @@ var _ = Describe("A source file under a root that cannot be read makes project c
 			diagnostic, named := diagnosticNamingFile(report.Diagnostics, "src/b.ts")
 			Expect(named).To(BeTrue(), "a diagnostic names the file: %+v", report.Diagnostics)
 			Expect(diagnostic.Message).To(ContainSubstring("permission denied"), "and the cause")
+			Expect(report.ProjectCoverage.Complete).To(BeFalse(), "%+v", report.ProjectCoverage)
+			Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
+		})
+	})
+
+	When("the object of a committed Go file is missing from the repository", func() {
+		It("names the file and the cause, reports coverage incomplete, and exits 3 under --fail-on-incomplete-coverage", func() {
+			skipUnlessGitCanRefuseLazyFetch()
+			repo := scanRepoWith(nil)
+			corruptCommittedBlob(repo, "pkg/handlers/handlers.go")
+
+			stdout, stderr, exitCode := runCoachBinary(commandPath, repo, nil,
+				"codesignal", "--baseline", "--project-config", "project.json", "--no-interactive", "--format=json", "--fail-on-incomplete-coverage")
+
+			report := decodeCoachReport(stdout)
+			Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s stderr: %s", stdout, stderr)
+			Expect(coverageDiagnosticNamingFile(report.ProjectCoverage, "pkg/handlers/handlers.go")).To(BeTrue(), "a coverage diagnostic names the file: %+v", report.ProjectCoverage.Diagnostics)
+			Expect(report.ProjectCoverage.Complete).To(BeFalse(), "%+v", report.ProjectCoverage)
+			Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
+		})
+	})
+
+	When("the object of a committed TypeScript file is missing from the repository", func() {
+		It("names the file and the cause, reports coverage incomplete, and exits 3 under --fail-on-incomplete-coverage", func() {
+			skipWithoutRealTypeScriptCompiler()
+			skipUnlessGitCanRefuseLazyFetch()
+			repo := tsRepoWithPolicy(`{"schema_version":"1","roots":["."]}`+"\n", map[string]string{
+				"tsconfig.json": tsProjectTSConfigJSON,
+				"src/a.ts":      "import { B } from \"./b\";\nexport const A = B;\n",
+				"src/b.ts":      "export const B = 1;\n",
+			})
+			corruptCommittedBlob(repo, "src/b.ts")
+
+			stdout, stderr, exitCode := runCoachBinary(commandPath, repo, nil,
+				"codesignal", "--baseline", "--project-language", "typescript", "--no-interactive", "--format=json", "--fail-on-incomplete-coverage")
+
+			report := decodeCoachReport(stdout)
+			Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s stderr: %s", stdout, stderr)
+			Expect(coverageDiagnosticNamingFile(report.ProjectCoverage, "src/b.ts")).To(BeTrue(), "a coverage diagnostic names the file: %+v", report.ProjectCoverage.Diagnostics)
 			Expect(report.ProjectCoverage.Complete).To(BeFalse(), "%+v", report.ProjectCoverage)
 			Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
 		})
