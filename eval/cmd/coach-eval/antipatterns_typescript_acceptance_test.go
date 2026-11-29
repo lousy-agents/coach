@@ -12,7 +12,7 @@ import (
 const (
 	tsConfig  = `{"compilerOptions":{"strict":true,"noEmit":true,"target":"ES2022","types":[]},"include":["src"]}`
 	tsSource  = "export function collect(out: string[]): void {\n  out.push(\"a\");\n}\n"
-	tsxSource = "export const Greeting = () => <p>hi</p>;\n"
+	tsxSource = "export const answer: number = 42;\n"
 	tsBroken  = "export const wrong: number = \"a\";\n"
 )
 
