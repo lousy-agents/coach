@@ -70,7 +70,9 @@ func combineProjectCoverage(model, bypass projectmodel.Coverage) projectmodel.Co
 // the model does not already report. Each model entry absorbs at most one
 // identical bypass entry, so a cut-short input that the model and the
 // layer-bypass search both see is reported once. Entries the bypass reports on
-// its own are kept, including identical ones for distinct call sites.
+// its own are kept, including identical ones for distinct call sites. It is a
+// multiset difference on purpose: the TypeScript caller's diagnosticsExcluding is
+// a set difference (#935), and the two must not be unified.
 func unionDiagnostics(model, bypass []projectmodel.Diagnostic) []projectmodel.Diagnostic {
 	merged := append([]projectmodel.Diagnostic(nil), model...)
 	unabsorbed := append([]projectmodel.Diagnostic(nil), model...)
