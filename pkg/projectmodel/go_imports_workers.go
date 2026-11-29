@@ -18,20 +18,20 @@ type goFileImports struct {
 
 // analyzeAdmittedGoSources analyses every admitted file that was read, on up to workers goroutines, and returns the
 // results at the positions of the files, so that the order of the results does not depend on the order the workers
-// finish in. A file's bytes are let go once it is analysed.
+// finish in.
 func analyzeAdmittedGoSources(admitted []admittedGoSource, analyze goImportsFunc, workers int) []goFileImports {
 	results := make([]goFileImports, len(admitted))
 	queue := make(chan int)
 	var group sync.WaitGroup
+	work := func() {
+		defer group.Done()
+		for i := range queue {
+			results[i].imports, results[i].err = analyze(admitted[i].path, admitted[i].content)
+		}
+	}
 	for range goWorkerCount(workers, len(admitted)) {
 		group.Add(1)
-		go func() {
-			defer group.Done()
-			for i := range queue {
-				results[i].imports, results[i].err = analyze(admitted[i].path, admitted[i].content)
-				admitted[i].content = nil
-			}
-		}()
+		go work()
 	}
 	for i, source := range admitted {
 		if source.readErr == nil {

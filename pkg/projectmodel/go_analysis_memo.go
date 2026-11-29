@@ -58,16 +58,16 @@ func goImports(memo *GoAnalysisMemo, analyzer *semantics.Analyzer, path string, 
 	if memo == nil {
 		return analyzedImports(analyzer, path, content)
 	}
-	entry, first := memo.claim(sha256.Sum256(content))
-	if first {
+	claim := memo.claim(sha256.Sum256(content))
+	if claim.first {
 		imports, err := analyzedImports(analyzer, path, content)
-		memo.finish(entry, imports, err)
+		claim.entry.settle(imports, err)
 		return imports, err
 	}
-	<-entry.ready
-	if entry.ok {
+	<-claim.entry.ready
+	if claim.entry.ok {
 		memo.countReuse()
-		return entry.imports, nil
+		return claim.entry.imports, nil
 	}
 	memo.countAnalysis()
 	return analyzedImports(analyzer, path, content)
@@ -85,22 +85,28 @@ func analyzedImports(analyzer *semantics.Analyzer, path string, content []byte) 
 	return result.Imports, nil
 }
 
-// claim returns the entry of the bytes, and whether the caller is the first to hold them and so analyses them.
-func (m *GoAnalysisMemo) claim(key [sha256.Size]byte) (entry *memoEntry, first bool) {
+// memoClaim is the entry of some bytes, and whether the caller is the first to hold them and so analyses them.
+type memoClaim struct {
+	entry *memoEntry
+	first bool
+}
+
+func (m *GoAnalysisMemo) claim(key [sha256.Size]byte) memoClaim {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if entry, ok := m.entries[key]; ok {
-		return entry, false
+		return memoClaim{entry: entry}
 	}
-	entry = &memoEntry{ready: make(chan struct{})}
+	entry := &memoEntry{ready: make(chan struct{})}
 	m.entries[key] = entry
 	m.analyses++
-	return entry, true
+	return memoClaim{entry: entry, first: true}
 }
 
-func (m *GoAnalysisMemo) finish(entry *memoEntry, imports []semantics.ImportFeature, err error) {
-	entry.imports, entry.ok = imports, err == nil
-	close(entry.ready)
+// settle records the first call's analysis and lets the calls that wait for it go on.
+func (e *memoEntry) settle(imports []semantics.ImportFeature, err error) {
+	e.imports, e.ok = imports, err == nil
+	close(e.ready)
 }
 
 func (m *GoAnalysisMemo) countReuse() {
