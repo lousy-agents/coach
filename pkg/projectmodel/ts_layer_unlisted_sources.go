@@ -34,10 +34,20 @@ func unlistedPathsUnderRoots(scopes []RootScope, roots []string) []string {
 	for _, root := range roots {
 		inPolicy[path.Clean(root)] = true
 	}
-	unique := map[string]bool{}
+	var lists [][]string
 	for _, scope := range scopes {
 		if inPolicy[path.Clean(scope.Root)] {
-			addAll(unique, scope.UnlistedPaths)
+			lists = append(lists, scope.UnlistedPaths)
+		}
+	}
+	return sortedUnique(lists)
+}
+
+func sortedUnique(lists [][]string) []string {
+	unique := map[string]bool{}
+	for _, list := range lists {
+		for _, p := range list {
+			unique[p] = true
 		}
 	}
 	paths := make([]string, 0, len(unique))
@@ -46,12 +56,6 @@ func unlistedPathsUnderRoots(scopes []RootScope, roots []string) []string {
 	}
 	sort.Strings(paths)
 	return paths
-}
-
-func addAll(set map[string]bool, values []string) {
-	for _, v := range values {
-		set[v] = true
-	}
 }
 
 func countContainedBy(layer ProjectScopePolicyLayer, paths []string) int {
