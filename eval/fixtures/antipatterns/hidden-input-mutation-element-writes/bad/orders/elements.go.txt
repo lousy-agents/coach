@@ -1,0 +1,11 @@
+package orders
+
+// Fill writes an element of the caller's slice in place.
+func Fill(items []int) {
+	items[0] = 1
+}
+
+// Label writes an entry of the caller's map in place.
+func Label(tags map[string]string) {
+	tags["source"] = "import"
+}
