@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"runtime"
 	"strings"
 	"time"
 
@@ -14,16 +15,17 @@ import (
 
 // revisionFS is a read-only fs.FS over one immutable Git revision. Every
 // tracked path is enumerated once at construction; file reads are served
-// lazily via `git show` so a large repository is not fully prefetched into
-// memory. A later change could batch reads via `git cat-file --batch` (see
-// gitrepo.RevisionFileReader) if per-file `git show` latency becomes
-// a measured problem; that is out of scope here.
+// lazily, through one `git cat-file --batch` for the blobs and `git show`
+// for any entry that is not a blob, so a large repository is not fully
+// prefetched into memory.
 type revisionFS struct {
 	run      snapshotRunner
 	dir      string
 	revision string
+	blobs    *blobReads
 	isDir    map[string]bool
 	isFile   map[string]bool
+	notBlob  map[string]bool
 	sizes    map[string]int64
 	children map[string][]fs.DirEntry
 }
@@ -58,8 +60,10 @@ func (e *ListError) Unwrap() error { return e.Err }
 // size, once via one bounded `git ls-tree -r -z -l <revision>` call at
 // construction time (the `-l` long-format flag reuses the same listing call
 // to carry sizes too, rather than a second git invocation), then serves
-// individual file reads lazily via bounded `git show <revision>:<path>`
-// calls (reusing gitrepo.RunBytesBounded's shared implementation). It implements fs.FS, fs.ReadDirFS, fs.ReadFileFS, and
+// individual file reads lazily, each held to the bounds of a `git show
+// <revision>:<path>` and answered by one `git cat-file --batch` process for
+// every blob (see blobReads), so a read starts no process of its own. It
+// implements fs.FS, fs.ReadDirFS, fs.ReadFileFS, io.Closer, and
 // fs.StatFS so that fs.WalkDir, fs.ReadFile, and fs.Stat all work
 // efficiently: fs.Stat in particular must resolve from the cached listing
 // alone, never by falling back to Open (which would run `git show` and
@@ -95,22 +99,26 @@ func newThrough(run snapshotRunner, dir, revision string) (fs.FS, error) {
 		run:      run,
 		dir:      dir,
 		revision: revision,
+		blobs:    newBlobReads(dir, revision),
 		isFile:   map[string]bool{},
+		notBlob:  map[string]bool{},
 		sizes:    map[string]int64{},
 	}
+	runtime.AddCleanup(fsys, (*blobReads).close, fsys.blobs)
 	paths := snapshotPaths{childSets: map[string]map[string]bool{}, isDir: map[string]bool{".": true}}
 
 	for _, entry := range gitrepo.SplitNULPaths(output) {
-		p, size, err := parseSnapshotLsTreeEntry(entry)
+		listed, err := parseSnapshotLsTreeEntry(entry)
 		if err != nil {
 			return nil, fmt.Errorf("coach: git ls-tree reported an unparseable entry %q: %w", entry, err)
 		}
-		if err := validateSnapshotPath(p); err != nil {
-			return nil, fmt.Errorf("coach: git ls-tree reported an unsafe path %q: %w", p, err)
+		if err := validateSnapshotPath(listed.path); err != nil {
+			return nil, fmt.Errorf("coach: git ls-tree reported an unsafe path %q: %w", listed.path, err)
 		}
-		fsys.isFile[p] = true
-		fsys.sizes[p] = size
-		paths.add(p)
+		fsys.isFile[listed.path] = true
+		fsys.notBlob[listed.path] = listed.kind != "blob"
+		fsys.sizes[listed.path] = listed.size
+		paths.add(listed.path)
 	}
 
 	fsys.isDir = paths.isDir

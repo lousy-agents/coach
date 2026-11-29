@@ -31,8 +31,15 @@ func (s *snapshotPaths) add(filePath string) {
 	}
 }
 
+// listedEntry is one entry of `git ls-tree -l`: its path, the kind of object it names and its size.
+type listedEntry struct {
+	path string
+	kind string
+	size int64
+}
+
 // parseSnapshotLsTreeEntry parses one `git ls-tree -l` entry (already split
-// on the `-z` NUL terminator) into its path and blob size. The long format
+// on the `-z` NUL terminator) into its path, object kind and blob size. The long format
 // is "<mode> SP <type> SP <object> SP <size> TAB <path>"; size is
 // whitespace-padded, not tab-separated from the preceding fields, so the
 // metadata is split by field first and the path is taken verbatim after the
@@ -45,20 +52,20 @@ func (s *snapshotPaths) add(filePath string) {
 // here would discard the specific path the caller needs to report -- the
 // existing per-path failure instead surfaces naturally, with that path
 // intact, the moment something actually tries to read the blob's content.
-func parseSnapshotLsTreeEntry(entry string) (path string, size int64, err error) {
+func parseSnapshotLsTreeEntry(entry string) (listedEntry, error) {
 	meta, p, found := strings.Cut(entry, "\t")
 	if !found {
-		return "", 0, fmt.Errorf("missing tab-separated path")
+		return listedEntry{}, fmt.Errorf("missing tab-separated path")
 	}
 	fields := strings.Fields(meta)
 	if len(fields) < 4 {
-		return "", 0, fmt.Errorf("expected mode/type/object/size, got %q", meta)
+		return listedEntry{}, fmt.Errorf("expected mode/type/object/size, got %q", meta)
 	}
 	parsedSize, err := strconv.ParseInt(fields[3], 10, 64)
 	if err != nil {
-		return p, 0, nil
+		return listedEntry{path: p, kind: fields[1]}, nil
 	}
-	return p, parsedSize, nil
+	return listedEntry{path: p, kind: fields[1], size: parsedSize}, nil
 }
 
 func finalizeSnapshotChildren(childSets map[string]map[string]bool) map[string][]fs.DirEntry {
