@@ -166,3 +166,21 @@ func ruleOf(table detectionTable, id string) int {
 	Fail("the table has no rule " + id)
 	return -1
 }
+
+// incompleteCoach is a coach whose every scan ends as --fail-on-incomplete-coverage says an incomplete one does: the report
+// with a coverage diagnostic, and exit status 3. It is a fake of its own so that no other case shares its behaviour.
+func incompleteCoach() string {
+	path := filepath.Join(GinkgoT().TempDir(), "coach")
+	script := "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo 'coach 9.9.9-canned'; exit 0; fi\ncat <<'REPORT'\n" +
+		`{"signals":[],"diagnostics":[{"kind":"project_coverage_incomplete"}]}` + "\nREPORT\nexit 3\n"
+	Expect(os.WriteFile(path, []byte(script), 0o755)).To(Succeed())
+	return path
+}
+
+// crashingCoach is a coach whose every scan fails with status 1 and prints no report, as a coach does when it cannot run.
+func crashingCoach() string {
+	path := filepath.Join(GinkgoT().TempDir(), "coach")
+	script := "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo 'coach 9.9.9-canned'; exit 0; fi\necho 'coach: cannot read the repository' >&2\nexit 1\n"
+	Expect(os.WriteFile(path, []byte(script), 0o755)).To(Succeed())
+	return path
+}

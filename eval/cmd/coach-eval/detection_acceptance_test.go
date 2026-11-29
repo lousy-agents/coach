@@ -102,25 +102,34 @@ var _ = Describe("coach-eval detection: per-rule H3 from cached fixtures (#784)"
 		Expect(outcome.stderr).To(ContainSubstring("Move the import"))
 	})
 
-	It("exits 3 when coach exits non-zero, whatever the fixture expects", func() {
-		writeLayerFixture(reportOf(), reportOf(violationSignal()), violationRow("fire"))
-		failing := detectionFixture{key: "broken", rows: []string{violationRow("fire")}, base: detectionTree(reportOf(), nil), mutated: detectionTree("not a report", map[string]string{"exit_code": "1"})}
-		failing.write(fixtures)
+	Describe("exit 3, which is coach's and not a scoring mismatch's (exit 1)", func() {
+		It("is the exit of a coach that crashes, whatever the fixture expects", func() {
+			writeLayerFixture(reportOf(), reportOf(violationSignal()), violationRow("fire"))
 
-		outcome := runDetection(fixtures, detectionCoach(""))
+			outcome := runDetection(fixtures, crashingCoach())
 
-		Expect(outcome.exitCode).To(Equal(3), outcome.stderr)
-		Expect(outcome.stderr).To(ContainSubstring("broken"))
-	})
+			Expect(outcome.exitCode).To(Equal(3), outcome.stderr)
+			Expect(outcome.stderr).To(ContainSubstring("layer"))
+			Expect(outcome.stderr).To(ContainSubstring("cannot read the repository"))
+		})
 
-	It("exits 3 when coach reports incomplete coverage, since an incomplete scan proves nothing", func() {
-		incomplete := detectionFixture{key: "layer", rows: []string{violationRow("fire")}, base: detectionTree(reportOf(), nil), mutated: detectionTree(reportOf(violationSignal()), map[string]string{"exit_code": "3"})}
-		incomplete.write(fixtures)
+		It("is the exit of a coach that reports incomplete coverage, even though the rows would also mismatch, since an incomplete scan proves nothing", func() {
+			writeLayerFixture(reportOf(), reportOf(violationSignal()), violationRow("must_not_fire"))
 
-		outcome := runDetection(fixtures, detectionCoach(""))
+			outcome := runDetection(fixtures, incompleteCoach())
 
-		Expect(outcome.exitCode).To(Equal(3), outcome.stderr)
-		Expect(outcome.stderr).To(ContainSubstring("incomplete"))
+			Expect(outcome.exitCode).To(Equal(3), outcome.stderr)
+			Expect(outcome.stderr).To(ContainSubstring("incomplete coverage"))
+			Expect(outcome.stderr).To(ContainSubstring("project_coverage_incomplete"))
+		})
+
+		It("is not the exit of a scoring mismatch on a complete scan, which is 1", func() {
+			writeLayerFixture(reportOf(), reportOf(violationSignal()), violationRow("must_not_fire"))
+
+			outcome := runDetection(fixtures, detectionCoach(""))
+
+			Expect(outcome.exitCode).To(Equal(1), outcome.stderr)
+		})
 	})
 
 	It("scans each tree with the design's command and the policy the tree holds", func() {
@@ -152,6 +161,66 @@ var _ = Describe("coach-eval detection: per-rule H3 from cached fixtures (#784)"
 		Expect(table.Coach.Version).To(Equal("coach 9.9.9-canned"))
 		Expect(table.Coach.Configuration.Policy).To(Equal(".lousy-agents/coach.json"))
 		Expect(table.Coach.Configuration.Scan).To(Equal("codesignal --baseline --format json --no-interactive --fail-on-incomplete-coverage --project-config .lousy-agents/coach.json"))
+	})
+
+	Describe("--format markdown, the table that is pasted into the readiness page", func() {
+		const header = "coach: coach 9.9.9-canned\n" +
+			"scan: codesignal --baseline --format json --no-interactive --fail-on-incomplete-coverage --project-config .lousy-agents/coach.json\n" +
+			"policy: .lousy-agents/coach.json\n" +
+			"fixtures: 1 pass, 0 fail; rules covered: 1 of 12\n\n" +
+			"| rule | status | fire | must_not_fire | known_miss | contested | result | reason |\n" +
+			"| --- | --- | --- | --- | --- | --- | --- | --- |\n"
+
+		notCovered := func(rule string) string {
+			return "| `" + rule + "` | not_covered | 0 | 0 | 0 | 0 | - | no fixture row names this rule |\n"
+		}
+
+		It("prints the coach, the configuration and one line for each of the twelve rules, in the docs' order, and nothing else", func() {
+			writeLayerFixture(reportOf(), reportOf(violationSignal()), violationRow("fire"))
+
+			outcome := runDetection(fixtures, detectionCoach(""), "--format", "markdown")
+
+			Expect(outcome.exitCode).To(Equal(0), outcome.stderr)
+			var want strings.Builder
+			want.WriteString(header)
+			for _, rule := range []string{
+				"state.hidden_input_mutation", "coupling.tight_constructor_init", "structure.constructor_density", "structure.pointer_return_density",
+				"security.toctou_check_then_act", "complexity.max_nesting_depth", "complexity.branch_density", "coupling.deep_relative_import",
+				"complexity.cognitive_complexity", "structure.react_component_orchestration_density",
+			} {
+				want.WriteString(notCovered(rule))
+			}
+			want.WriteString("| `architecture.layer_violation` | covered | 1 | 0 | 0 | 0 | pass | - |\n")
+			want.WriteString(notCovered("architecture.layer_bypass"))
+			Expect(outcome.stdout).To(Equal(want.String()))
+		})
+
+		It("is the same on every run, so that two pastes of one fixture set differ in nothing", func() {
+			writeLayerFixture(reportOf(), reportOf(violationSignal()), violationRow("fire"))
+
+			first := runDetection(fixtures, detectionCoach(""), "--format", "markdown")
+			second := runDetection(fixtures, detectionCoach(""), "--format", "markdown")
+
+			Expect(second.stdout).To(Equal(first.stdout))
+		})
+
+		It("gives the reason for a rule with only known_miss rows, and keeps the exit status of the run", func() {
+			writeLayerFixture(reportOf(), reportOf(violationSignal()), violationRow("known_miss"))
+
+			outcome := runDetection(fixtures, detectionCoach(""), "--format", "markdown")
+
+			Expect(outcome.exitCode).To(Equal(1), outcome.stderr)
+			Expect(outcome.stdout).To(ContainSubstring("| `architecture.layer_violation` | known_miss | 0 | 0 | 1 | 0 | now_covered | only known_miss or contested rows name this rule: a documented miss, not an expectation |"))
+		})
+
+		It("is refused with exit 2 when the format is neither json nor markdown", func() {
+			writeLayerFixture(reportOf(), reportOf(violationSignal()), violationRow("fire"))
+
+			outcome := runDetection(fixtures, detectionCoach(""), "--format", "yaml")
+
+			Expect(outcome.exitCode).To(Equal(2), outcome.stderr)
+			Expect(outcome.stderr).To(ContainSubstring("--format"))
+		})
 	})
 
 	Describe("the commits of a fixture", func() {

@@ -14,7 +14,7 @@ import (
 // name it, with coach's version and the configuration it was run with (design sections 6, 8 and 10). It exits 1 when a
 // rule's rows do not match, 2 when its input is unusable and 3 when coach fails.
 func Detection(args []string, stdout, stderr io.Writer) int {
-	table, failures, err := detect(args, stderr)
+	table, failures, format, err := detect(args, stderr)
 	if err != nil {
 		fmt.Fprintf(stderr, "coach-eval detection: %v\n", err)
 		return detectionExitCode(err)
@@ -22,32 +22,42 @@ func Detection(args []string, stdout, stderr io.Writer) int {
 	for _, line := range failures {
 		fmt.Fprintln(stderr, line)
 	}
-	encoded, _ := json.MarshalIndent(table, "", "  ")
-	fmt.Fprintf(stdout, "%s\n", encoded)
+	printDetection(stdout, table, format)
 	if table.Summary.Fail > 0 {
 		return DetectionMismatch
 	}
 	return DetectionOK
 }
 
-func detect(args []string, stderr io.Writer) (detectionTable, []string, error) {
+func detect(args []string, stderr io.Writer) (detectionTable, []string, string, error) {
 	options, err := parseDetectionOptions(args, stderr)
 	if err != nil {
-		return detectionTable{}, nil, unusable("%v", err)
+		return detectionTable{}, nil, "", unusable("%v", err)
 	}
 	fixtures, err := loadDetectionFixtures(options.fixtures, options.repo)
 	if err != nil {
-		return detectionTable{}, nil, unusable("%v", err)
+		return detectionTable{}, nil, "", unusable("%v", err)
 	}
 	tools, err := detectionTypeScriptTools(fixtures)
 	if err != nil {
-		return detectionTable{}, nil, unusable("%v", err)
+		return detectionTable{}, nil, "", unusable("%v", err)
 	}
 	version, err := coachVersion(options.coach)
 	if err != nil {
-		return detectionTable{}, nil, unusable("%v", err)
+		return detectionTable{}, nil, "", unusable("%v", err)
 	}
-	return scanDetection(options.coach, version, fixtures, tools)
+	table, failures, err := scanDetection(options.coach, version, fixtures, tools)
+	return table, failures, options.format, err
+}
+
+// printDetection writes the table in the format asked for.
+func printDetection(stdout io.Writer, table detectionTable, format string) {
+	if format == "markdown" {
+		fmt.Fprint(stdout, table.markdown())
+		return
+	}
+	encoded, _ := json.MarshalIndent(table, "", "  ")
+	fmt.Fprintf(stdout, "%s\n", encoded)
 }
 
 func scanDetection(coach, version string, fixtures []detectionFixture, tools *evalgen.TypeScriptTools) (detectionTable, []string, error) {
