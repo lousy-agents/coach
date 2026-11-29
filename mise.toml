@@ -407,7 +407,7 @@ go -C eval build -o "$bin_dir/coach-eval" ./cmd/coach-eval
 # Scores each of the twelve rules from the cached detection fixtures (base and mutated trees) with a coach built from this
 # checkout. Arguments after `--` reach the command, such as --fixtures DIR.
 [tasks.eval-detection]
-description = "Per-rule H3 from cached fixtures with coach built from this checkout; exit 0, 1 a rule mismatch or a promoted known_miss, 2 unusable input, a SHA that does not match or a missing compiler, 3 coach non-zero"
+description = "Per-rule H3 from cached fixtures with coach built from this checkout; exit 0, 1 a rule mismatch, a promoted known_miss or a failing pack fixture, 2 unusable input, a SHA that does not match or a missing compiler, 3 coach non-zero"
 depends = ["js-install"]
 run = """
 set -eu
