@@ -68,10 +68,12 @@ func coveragesWithNothingToLookFor() map[string]projectmodel.Coverage {
 
 func TestGoModulesAboveRootsAreNotLookedForWhenTheRootsHoldAModuleOrTheCoverageIsIncomplete(t *testing.T) {
 	for name, coverage := range coveragesWithNothingToLookFor() {
-		t.Run(name, func(t *testing.T) {
-			if got := goModulesAboveEmptyRoots(unreadableTree{t}, coverage, []string{"pkg"}); got != nil {
-				t.Errorf("found %v, want none", got)
-			}
-		})
+		t.Run(name, func(t *testing.T) { checkNothingLookedFor(t, coverage) })
+	}
+}
+
+func checkNothingLookedFor(t *testing.T, coverage projectmodel.Coverage) {
+	if got := goModulesAboveEmptyRoots(unreadableTree{t}, coverage, []string{"pkg"}); got != nil {
+		t.Errorf("found %v, want none", got)
 	}
 }
