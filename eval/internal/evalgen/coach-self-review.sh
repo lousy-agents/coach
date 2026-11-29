@@ -62,7 +62,7 @@ esac
 reason=""
 [ -n "$problem" ] && reason="coach self-review is not clean: $problem. Tell the user."
 if [ "${new:-0}" -gt 0 ]; then
-  advice="coach found $new new finding(s) in the uncommitted changes. They are advisory: address each one, or explain why not, then stop."
+  advice="coach found $new new finding(s) in the uncommitted changes. They are advisory: address each one, or explain why not, then stop. Coach has not measured how often these findings are correct; each is a syntactic pattern match. Verify the problem is real before changing code; 'not applicable, because …' is a complete answer."
   if [ $have_jq = yes ]; then
     # The first line is how many findings are listed; the rest is the list, whole lines within max_bytes.
     listing=$(printf '%s' "$report" | jq -r --argjson cap "$cap" --argjson max "$max_bytes" '
