@@ -28,3 +28,21 @@ func TestStripTempDirLeavesPathsInTheRepository(t *testing.T) {
 		}
 	}
 }
+
+func TestStripTempDirOfAWindowsTemporaryDirectory(t *testing.T) {
+	const temp = `C:\Temp\projectmodel-callgraph-123`
+	for name, tc := range map[string]struct{ message, want string }{
+		"a file with a position":                    {temp + `\pkg\service\s.go:4:2: undefined: x`, "pkg/service/s.go:4:2: undefined: x"},
+		"a file of a nested module":                 {temp + `\b\pkg\s.go:1:1: y`, "b/pkg/s.go:1:1: y"},
+		"a file named with a slash after the drive": {temp + `/pkg/s.go:1:1: x`, "pkg/s.go:1:1: x"},
+		"two files":                              {temp + `\a.go:1:1: x` + "\n" + temp + `\b\c.go:2:2: y`, "a.go:1:1: x\nb/c.go:2:2: y"},
+		"a backslash in the text after the file": {temp + `\a.go:1:1: cannot use C:\other\x`, `a.go:1:1: cannot use C:\other\x`},
+		"a sibling that only starts like it":     {temp + `-other\a.go:1:1: z`, temp + `-other\a.go:1:1: z`},
+		"the directory alone":                    {"directory " + temp + " is not a module", "directory  is not a module"},
+		"a path outside the temporary directory": {`C:\Go\src\x.go:3:1: y`, `C:\Go\src\x.go:3:1: y`},
+	} {
+		if got := stripTempDir(tc.message, temp); got != tc.want {
+			t.Errorf("%s: stripTempDir(%q) = %q, want %q", name, tc.message, got, tc.want)
+		}
+	}
+}
