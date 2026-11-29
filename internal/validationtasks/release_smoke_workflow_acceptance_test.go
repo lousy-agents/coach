@@ -76,6 +76,10 @@ var _ = Describe("the reusable release smoke workflow (#276, AC-2, AC-9 to AC-12
 		Expect(job.Environment).To(BeNil(), "a job that runs a candidate binary has no environment and no secrets")
 	})
 
+	It("lets the job itself neither continue on error nor be excused", func() {
+		Expect(smoke.parsed.Jobs["smoke"].ContinueOnError).To(BeNil())
+	})
+
 	It("pins every action to a commit", func() {
 		for _, step := range smoke.parsed.Jobs["smoke"].Steps {
 			if step.Uses != "" {
@@ -158,6 +162,11 @@ var _ = Describe("the release snapshot hands its archives to the smoke workflow 
 		Expect(job.Strategy.Matrix.Include).To(Equal([]map[string]string{{"archive": linuxArchiveName, "runner": linuxRunnerLabel}}))
 		Expect(job.With).To(Equal(map[string]string{"archive": "${{ matrix.archive }}", "runner": "${{ matrix.runner }}"}))
 		Expect(job.Permissions).To(Equal(map[string]string{"contents": "read"}))
+	})
+
+	It("lets neither the snapshot job nor the smoke job continue on error", func() {
+		Expect(release.parsed.Jobs["snapshot"].ContinueOnError).To(BeNil())
+		Expect(release.parsed.Jobs["smoke"].ContinueOnError).To(BeNil())
 	})
 
 	It("adds only that job, and leaves the tag release job without the smoke", func() {

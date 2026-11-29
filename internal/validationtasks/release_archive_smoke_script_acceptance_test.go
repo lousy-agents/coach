@@ -293,6 +293,25 @@ var _ = Describe("the release archive smoke script (#276)", func() {
 		})
 	})
 
+	Describe("the scratch directory it extracts into", func() {
+		DescribeTable("is removed whether the smoke passes or fails",
+			func(change func(*smokeOptions), exitCode int) {
+				scratch := GinkgoT().TempDir()
+				options := defaultSmoke()
+				options.temporaryRoot = scratch
+				change(&options)
+
+				Expect(runSmokeScript(options).exitCode).To(Equal(exitCode))
+
+				leftovers, err := os.ReadDir(scratch)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(leftovers).To(BeEmpty())
+			},
+			Entry("after a pass", func(*smokeOptions) {}, 0),
+			Entry("after a failed assertion", func(options *smokeOptions) { options.baselineJSON = `{"summary":{"baseline_signals":1}}` }, 1),
+		)
+	})
+
 	Describe("AC-7: the baseline scan's counts equal the expectations", func() {
 		It("passes a report that omits files_unanalyzed, reading it as zero", func() {
 			Expect(runSmokeScript(defaultSmoke()).exitCode).To(Equal(0))

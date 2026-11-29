@@ -35,17 +35,18 @@ type workflowCallTrigger struct {
 }
 
 type parsedWorkflowJob struct {
-	Env            map[string]string    `yaml:"env"`
-	Steps          []parsedWorkflowStep `yaml:"steps"`
-	Uses           string               `yaml:"uses"`
-	Needs          yaml.Node            `yaml:"needs"`
-	If             string               `yaml:"if"`
-	RunsOn         string               `yaml:"runs-on"`
-	TimeoutMinutes int                  `yaml:"timeout-minutes"`
-	Permissions    map[string]string    `yaml:"permissions"`
-	Environment    any                  `yaml:"environment"`
-	Strategy       parsedWorkflowMatrix `yaml:"strategy"`
-	With           map[string]string    `yaml:"with"`
+	Env             map[string]string    `yaml:"env"`
+	Steps           []parsedWorkflowStep `yaml:"steps"`
+	Uses            string               `yaml:"uses"`
+	Needs           yaml.Node            `yaml:"needs"`
+	If              string               `yaml:"if"`
+	RunsOn          string               `yaml:"runs-on"`
+	TimeoutMinutes  int                  `yaml:"timeout-minutes"`
+	Permissions     map[string]string    `yaml:"permissions"`
+	Environment     any                  `yaml:"environment"`
+	Strategy        parsedWorkflowMatrix `yaml:"strategy"`
+	With            map[string]string    `yaml:"with"`
+	ContinueOnError any                  `yaml:"continue-on-error"`
 }
 
 type parsedWorkflowMatrix struct {
