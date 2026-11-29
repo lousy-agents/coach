@@ -73,6 +73,23 @@ var _ = Describe("A TypeScript project analysis reports coverage incomplete when
 			Expect(report.ProjectCoverage.Complete).To(BeTrue(), "complete is recorded as today: %+v", report.ProjectCoverage)
 		})
 	})
+
+	When("the one root holds a package with its own tsconfig and a TypeScript file beside it that no tsconfig lists", func() {
+		It("analyses the package's source, and names the root and the one unlisted file in a coverage diagnostic (#1031 control)", func() {
+			repo := tsRepoWithPolicy(`{"schema_version":"1","roots":["."]}`+"\n", map[string]string{
+				"pkg/tsconfig.json": tsProjectTSConfigJSON,
+				"pkg/p.ts":          "export const P = 1;\n",
+				"top.ts":            "export const T = 1;\n",
+			})
+
+			stdout, _, _ := tsBaselineWithFlag(repo, "--baseline")
+
+			report := decodeCoachReport(stdout)
+			Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s", stdout)
+			Expect(report.ProjectCoverage.Counts["files_analyzed"]).To(Equal(1), "pkg/p.ts is analysed: %+v", report.ProjectCoverage.Counts)
+			Expect(diagnosticNamingRootAndCount(report.ProjectCoverage, ".", 1)).To(BeTrue(), "a coverage diagnostic names root . and the one unlisted file, top.ts: %+v", report.ProjectCoverage.Diagnostics)
+		})
+	})
 })
 
 // diagnosticNamingLayerAndCount is whether a coverage diagnostic names layer and carries count as a whole token.
@@ -94,6 +111,17 @@ func diagnosticNamingRoot(coverage *domain.Coverage, root string) bool {
 			return true
 		}
 		if strings.Contains(diagnostic.Message, `"`+root+`"`) || strings.Contains(diagnostic.Message, root+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+// diagnosticNamingRootAndCount is whether a coverage diagnostic is for root, by its path, and carries count as a whole token.
+func diagnosticNamingRootAndCount(coverage *domain.Coverage, root string, count int) bool {
+	countToken := regexp.MustCompile(`\b` + strconv.Itoa(count) + `\b`)
+	for _, diagnostic := range coverage.Diagnostics {
+		if diagnostic.Path == root && countToken.MatchString(diagnostic.Message) {
 			return true
 		}
 	}
