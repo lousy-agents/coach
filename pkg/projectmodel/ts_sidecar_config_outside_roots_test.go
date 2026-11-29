@@ -15,14 +15,43 @@ func (s stubTSAnalyzer) Analyze(context.Context, projectbridge.Request) (project
 	return projectbridge.Response{Coverage: projectbridge.Coverage{Phase: tsSidecarPhase, Diagnostics: s.diagnostics}}, nil
 }
 
+const noConfigDenial = "no tsconfig.json was discovered while .ts/.tsx sources were provided"
+
+type noConfigCase struct {
+	files fstest.MapFS
+	roots []string
+	want  string
+}
+
 func TestNameTSConfigOutsideRootsChangesTheMessageOfTheNoConfigCauseOnly(t *testing.T) {
-	const denial = "no tsconfig.json was discovered while .ts/.tsx sources were provided"
+	for name, tc := range noConfigCases() {
+		t.Run(name, func(t *testing.T) { checkNoConfigCause(t, tc) })
+	}
+}
+
+func checkNoConfigCause(t *testing.T, tc noConfigCase) {
 	other := projectbridge.Diagnostic{Code: "ts_file_budget", Message: "kept as it is"}
-	for name, tc := range map[string]struct {
-		files fstest.MapFS
-		roots []string
-		want  string
-	}{
+	analyzer := stubTSAnalyzer{diagnostics: []projectbridge.Diagnostic{{Code: diagTSNoProjectConfig, Message: noConfigDenial}, other}}
+
+	model, err := buildTypeScriptModel(context.Background(), analyzer, tc.files, SnapshotMeta{}, TSSidecarOptions{Roots: tc.roots, Timeout: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	messages := messagesByCode(model.Coverage.Diagnostics)
+	if messages[diagTSNoProjectConfig] != tc.want {
+		t.Errorf("the no-config cause says %q, want %q", messages[diagTSNoProjectConfig], tc.want)
+	}
+	if messages["ts_file_budget"] != other.Message {
+		t.Errorf("another cause says %q, want it unchanged", messages["ts_file_budget"])
+	}
+	if model.Coverage.Complete {
+		t.Error("the verdict became complete")
+	}
+}
+
+func noConfigCases() map[string]noConfigCase {
+	return map[string]noConfigCase{
 		"a tsconfig above the root": {
 			files: fstest.MapFS{"tsconfig.json": {Data: []byte("{}")}},
 			roots: []string{"src"},
@@ -46,48 +75,28 @@ func TestNameTSConfigOutsideRootsChangesTheMessageOfTheNoConfigCauseOnly(t *test
 		"a directory named tsconfig.json is not a tsconfig": {
 			files: fstest.MapFS{"tsconfig.json/inner.json": {Data: []byte("{}")}},
 			roots: []string{"src"},
-			want:  denial,
+			want:  noConfigDenial,
 		},
 		"a tsconfig beside the root, not above it": {
 			files: fstest.MapFS{"lib/tsconfig.json": {Data: []byte("{}")}},
 			roots: []string{"src"},
-			want:  denial,
+			want:  noConfigDenial,
 		},
 		"a tsconfig below the root is the sidecar's to find": {
 			files: fstest.MapFS{"src/tsconfig.json": {Data: []byte("{}")}},
 			roots: []string{"src"},
-			want:  denial,
+			want:  noConfigDenial,
 		},
 		"the roots are the whole repository": {
 			files: fstest.MapFS{"tsconfig.json": {Data: []byte("{}")}},
 			roots: nil,
-			want:  denial,
+			want:  noConfigDenial,
 		},
 		"the root is the repository root": {
 			files: fstest.MapFS{"tsconfig.json": {Data: []byte("{}")}},
 			roots: []string{"."},
-			want:  denial,
+			want:  noConfigDenial,
 		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			analyzer := stubTSAnalyzer{diagnostics: []projectbridge.Diagnostic{{Code: diagTSNoProjectConfig, Message: denial}, other}}
-
-			model, err := buildTypeScriptModel(context.Background(), analyzer, tc.files, SnapshotMeta{}, TSSidecarOptions{Roots: tc.roots, Timeout: time.Second})
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			messages := messagesByCode(model.Coverage.Diagnostics)
-			if messages[diagTSNoProjectConfig] != tc.want {
-				t.Errorf("the no-config cause says %q, want %q", messages[diagTSNoProjectConfig], tc.want)
-			}
-			if messages["ts_file_budget"] != other.Message {
-				t.Errorf("another cause says %q, want it unchanged", messages["ts_file_budget"])
-			}
-			if model.Coverage.Complete {
-				t.Error("the verdict became complete")
-			}
-		})
 	}
 }
 
