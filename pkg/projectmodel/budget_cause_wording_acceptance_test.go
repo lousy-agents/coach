@@ -22,10 +22,11 @@ var budgetCodes = []string{
 
 // expectTrueBudgetAdvice holds what #1016's ruling asks of the advice for a scan whose deadline passed: it does not
 // blame the machine's load, which Coach does not know; it says the deadline can pass while packages are loading; and
-// it names both remedies, warming the build cache and re-running when the machine is less loaded.
+// it names both remedies, warming the build cache and re-running when the machine is less loaded. The layer-bypass
+// code is shared with TypeScript, so the advice says it is about a Go project.
 func expectTrueBudgetAdvice(message string) {
 	GinkgoHelper()
-	Expect(message).To(ContainSubstring("while Go packages are loading"), "what is known: the deadline can pass during package loading")
+	Expect(message).To(ContainSubstring("in a Go project the deadline can pass while Go packages are loading"), "what is known, and said of Go alone because the layer-bypass code is shared with TypeScript")
 	Expect(message).To(ContainSubstring("cold Go build cache"))
 	Expect(message).To(ContainSubstring("go build ./..."), "the remedy that warms the cache")
 	Expect(message).To(ContainSubstring("less loaded"), "the other remedy, named beside the first")
