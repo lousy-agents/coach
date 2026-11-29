@@ -24,12 +24,13 @@ A TypeScript scan that finds an invalid canonical document opens no guided polic
 Diagnostic names are `<tool>_config_*`. Coach's names today:
 
 - `project_config_deprecated`
-- `project_config_uncommitted` (removed by ADR-009; policy-from-disk has shipped, and no production code emits this kind)
 - `project_config_unusable`
 - `project_config_migration_skipped`
 - `project_config_migration_failed`
 - `project_config_invalid`
 - `project_config_missing`
+
+`project_config_uncommitted` was removed by ADR-009, and no production code emits it.
 
 ## Migration prompt
 
