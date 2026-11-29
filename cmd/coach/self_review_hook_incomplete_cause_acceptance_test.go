@@ -33,12 +33,19 @@ func docsHookScript() string {
 }
 
 // hookIncompleteReport is what coach prints with --fail-on-incomplete-coverage for a scan that left something unread.
-func hookIncompleteReport(causes []string) string {
+func hookIncompleteReport(causes []string) string { return hookIncompleteReportWithNew(causes, 0) }
+
+// hookIncompleteReportWithNew is the same report for a scan that also introduced findings.
+func hookIncompleteReportWithNew(causes []string, introduced int) string {
+	signals := []any{}
+	for i := 0; i < introduced; i++ {
+		signals = append(signals, map[string]any{"rule_id": "state.hidden_input_mutation", "severity": "advisory", "path": "a.go", "lifecycle": "introduced", "evidence": "x", "recommendation": "y", "location": map[string]any{}})
+	}
 	report := map[string]any{
 		"scope":       map[string]any{"policy": nil},
-		"summary":     map[string]any{"files_analyzed": 1, "introduced_signals": 0},
+		"summary":     map[string]any{"files_analyzed": 1, "introduced_signals": introduced},
 		"coverage":    map[string]any{"files_analyzed": 1, "excluded": []any{}},
-		"signals":     []any{},
+		"signals":     signals,
 		"diagnostics": []any{},
 	}
 	if causes != nil {
@@ -161,6 +168,13 @@ var _ = Describe("the documented self-review hook names the cause when it blocks
 					got := reason([]string{"project_layer_bypass_source_load_failed: go.mod requires Go 1.99\ninstall\tGo 1.99\x07 or later"})
 
 					Expect(got).To(Equal(hookReasonFor("project_layer_bypass_source_load_failed: go.mod requires Go 1.99 install Go 1.99 or later")))
+				})
+
+				It("keeps the decision one valid line in json mode when the advice about new findings follows the cause", func() {
+					got := hookReason(runDocsHook(hookIncompleteReportWithNew([]string{`required_layer "usecases" matched no package`}, 1), withJQ, mode), mode)
+
+					Expect(got).To(HavePrefix(hookReasonFor(`required_layer "usecases" matched no package`)))
+					Expect(got).To(ContainSubstring("coach found 1 new finding(s)"))
 				})
 
 				DescribeTable("says what it said before when the report names no cause",

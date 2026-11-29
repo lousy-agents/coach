@@ -595,10 +595,12 @@ else
       fi ;;
   esac
   [ "$unanalyzed" = true ] && [ -z "$unanalyzed_reason" ] && unanalyzed_reason="no reason given"
-  # cause: without jq, the first string of incomplete_causes, in printable ASCII only so that a cut cannot split a character.
+  # cause: without jq, the first string of incomplete_causes with its JSON escapes decoded (an escaped backslash first, so that \\n stays a backslash and an n), in printable ASCII only so that a cut cannot split a character.
   causes=$(printf '%s' "$report" | tr '\n\r\t' '   ' | sed -n 's/.*"incomplete_causes" *: *\[ *\(\("\([^"\\]\|\\.\)*" *,\{0,1\} *\)*\) *\].*/\1/p')
   strings=$(printf '%s' "$causes" | grep -o '"\([^"\\]\|\\.\)*"')
-  cause=$(printf '%s\n' "$strings" | head -n 1 | sed 's/^"//; s/"$//; s/\\n/ /g; s/\\r/ /g; s/\\t/ /g; s/\\u00[01][0-9a-fA-F]/ /g; s/\\u003c/</g; s/\\u003e/>/g; s/\\u0026/\&/g' | tr -cd ' -~' | tr -s ' ' | sed 's/^ //; s/ $//; s/^\(.\{300\}\).\{1,\}$/\1.../')
+  cause=$(printf '%s\n' "$strings" | head -n 1 | sed 's/^"//; s/"$//; s/\\\\/\
+/g; s/\\"/"/g; s/\\[nrt]/ /g; s/\\u00[01][0-9a-fA-F]/ /g; s/\\u003c/</g; s/\\u003e/>/g; s/\\u0026/\&/g; s/\
+/\\/g' | tr -cd ' -~' | tr -s ' ' | sed 's/^ //; s/ $//; s/^\(.\{300\}\).\{1,\}$/\1.../')
   others=0
   [ -n "$strings" ] && others=$(( $(printf '%s\n' "$strings" | grep -c '') - 1 ))
 fi
@@ -655,7 +657,7 @@ if [ "$mode" = json ]; then
   if [ $have_jq = yes ]; then
     jq -cn --arg reason "$reason" '{decision: "block", reason: $reason}'
   else
-    printf '{"decision":"block","reason":"%s"}\n' "$(printf '%s' "$reason" | tr '\n"\\' '   ')"
+    printf '{"decision":"block","reason":"%s"}\n' "$(printf '%s' "$reason" | tr '\n' ' ' | sed 's/\\/\\\\/g; s/"/\\"/g')"
   fi
   exit 0
 fi
@@ -677,6 +679,8 @@ The hook's exit-code handling:
 | `1`, `2`, `127` | The review did not run: an operational failure (`1`), a usage error such as running outside the repository root (`2`), or `coach` not found on `PATH` (`127`, which the hook's message says in those words). The hook says so and blocks. |
 | `3` | Required coverage is incomplete: a project-level gap, part of the in-scope working tree was not read, or the policy `HEAD` selects is absent on disk and no project policy was read. Not clean. |
 | any other | Not clean. |
+
+A `3` reason names the first of `incomplete_causes` and the count of the others, on one line cut at 300 characters. Without `jq` the cause is read from the report's text with `sed`: it decodes the escapes `encoding/json` writes (`\"`, `\\`, `\n`, `\r`, `\t`, the other control characters, and `\u003c`, `\u003e` and `\u0026` for `<`, `>` and `&`) and keeps printable ASCII only, so a character outside ASCII (a path such as `café.go`) is dropped, not cut, and U+2028 and U+2029 print as their escape. In `json` mode without `jq` the reason's `\` and `"` are escaped, not removed.
 
 `matches_head: false` counts as not clean. The hook needs a coach build that reports `scope.policy`: v0.13.0 is the first release that does, so on an older release the hook blocks with a message instead of passing without the check. The policy file is read from disk, so an uncommitted edit that loosens `.lousy-agents/coach.json` would otherwise be reviewed against itself and pass. The hook covers uncommitted work only: a policy or code change already committed is not flagged, so review it in the pull request. `scope.policy.cause` says why the policy differs: `differs_from_head` or `not_committed` ([Policy disclosure](#policy-disclosure-scopepolicy)).
 
