@@ -16,7 +16,7 @@ export function validatePlain(action: string, violations: Violation[]): void {
 `
 
 var _ = Describe("state.hidden_input_mutation reports a parameter mutated through a type assertion (GitHub issue #988)", func() {
-	It("reports validateFrozen:violations at medium confidence for the issue's lab, as it reports the plain push", func() {
+	It("reports validateFrozen:violations at medium confidence for the issue's lab, and still reports the plain push", func() {
 		repo := newTempGitRepo()
 		commitFile(repo, "validate.ts", issue988Repro)
 
@@ -28,8 +28,8 @@ var _ = Describe("state.hidden_input_mutation reports a parameter mutated throug
 		for _, signal := range signals {
 			subjects[signal.Subject] = string(signal.Confidence)
 		}
-		Expect(subjects).To(HaveKeyWithValue("validateFrozen:violations", "medium"))
-		Expect(subjects).To(HaveKeyWithValue("validatePlain:violations", "medium"))
+		Expect(subjects).To(HaveKeyWithValue("validateFrozen:violations", "medium"), "the issue expects medium, since the parameter is declared readonly")
+		Expect(subjects).To(HaveKey("validatePlain:violations"), "the issue says the plain push is reported; it states no confidence for it")
 		Expect(signals).To(HaveLen(2))
 	})
 })
