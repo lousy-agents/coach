@@ -65,4 +65,13 @@ var _ = Describe("coach-eval antipatterns: the count of an expected finding", fu
 		Entry("zero: a finding that must not appear is written as none", `,"count":0`),
 		Entry("negative", `,"count":-1`),
 	)
+
+	It("exits 2 when the count that cannot be met is on the good variant's list", func() {
+		goodWithCount := strings.Replace(expectWith(""), `"good":"none"`, `"good":[{"rule_id":"state.hidden_input_mutation","path":"orders/reset.go","subject":"Other:c","count":0}]`, 1)
+
+		outcome := run(goodWithCount, 1)
+
+		Expect(outcome.exitCode).To(Equal(2), outcome.stderr)
+		Expect(outcome.stderr).To(ContainSubstring("Other:c"))
+	})
 })
