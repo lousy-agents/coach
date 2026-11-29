@@ -274,6 +274,18 @@ var _ = Describe("the release archive smoke script (#276)", func() {
 			Entry("it prints its version on standard error only", "echo coach v1 >&2"),
 		)
 
+		DescribeTable("says which part of the contract a version broke",
+			func(version, message string) {
+				options := defaultSmoke()
+				options.binary = stubBehaviour{version: version, baselineExit: "exit 0", diffExit: "exit 0"}.binary()
+
+				expectFailureNaming(runSmokeScript(options), message)
+			},
+			Entry("nothing on standard output", "exit 0", "printed nothing"),
+			Entry("a blank first line", "echo", "blank first line"),
+			Entry("a version followed by a blank line", "printf 'coach v1\\n\\n'", "exactly one newline-terminated line"),
+		)
+
 		It("accepts one line on standard output beside noise on standard error", func() {
 			options := defaultSmoke()
 			options.binary = stubBehaviour{version: "echo noise >&2; echo coach v1", baselineExit: "exit 0", diffExit: "exit 0"}.binary()
