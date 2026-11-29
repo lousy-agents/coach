@@ -57,21 +57,25 @@ var _ = Describe("coach-eval detection: a TypeScript fixture needs the pinned co
 		scans, err := os.ReadFile(log)
 		Expect(err).NotTo(HaveOccurred())
 		for _, line := range strings.Split(strings.TrimSpace(string(scans)), "\n") {
-			if strings.HasPrefix(line, "ARGS ") {
+			switch {
+			case strings.HasPrefix(line, "ARGS "):
 				Expect(line).To(Equal("ARGS codesignal --baseline --format json --no-interactive --fail-on-incomplete-coverage --project-config .lousy-agents/coach.json --project-language typescript"))
-			} else {
+			case strings.HasPrefix(line, "NODE_MODULES "):
 				Expect(line).To(ContainSubstring("typescript"), "the compiler is installed under node_modules when coach scans")
+			case strings.HasPrefix(line, "COMMITTED "):
+				Expect(line).NotTo(ContainSubstring("node_modules"), "the compiler is kept out of the commit, so a SHA does not depend on the machine")
+				Expect(line).To(ContainSubstring("src/a.ts"))
 			}
 		}
 	})
 
-	It("commits the same SHAs whether or not the compiler is installed in the tree, so a manifest's SHAs do not depend on the machine", Label(typeScriptLabel), func() {
-		withCompiler := decodeDetection(runDetectionWith([]string{"EVAL_TSC=" + installedTSC()}, fixtures, detectionCoach("")).stdout)
+	It("commits the same SHAs on every run, which the installed compiler does not change", Label(typeScriptLabel), func() {
+		first := decodeDetection(runDetectionWith([]string{"EVAL_TSC=" + installedTSC()}, fixtures, detectionCoach("")).stdout)
 		again := decodeDetection(runDetectionWith([]string{"EVAL_TSC=" + installedTSC()}, fixtures, detectionCoach("")).stdout)
 
-		Expect(withCompiler.Fixtures[0].BaseSHA).To(MatchRegexp(`^[0-9a-f]{40}$`))
-		Expect(again.Fixtures[0].BaseSHA).To(Equal(withCompiler.Fixtures[0].BaseSHA))
-		Expect(again.Fixtures[0].MutatedSHA).To(Equal(withCompiler.Fixtures[0].MutatedSHA))
+		Expect(first.Fixtures[0].BaseSHA).To(MatchRegexp(`^[0-9a-f]{40}$`))
+		Expect(again.Fixtures[0].BaseSHA).To(Equal(first.Fixtures[0].BaseSHA))
+		Expect(again.Fixtures[0].MutatedSHA).To(Equal(first.Fixtures[0].MutatedSHA))
 	})
 })
 

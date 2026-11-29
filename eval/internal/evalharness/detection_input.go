@@ -1,0 +1,56 @@
+package evalharness
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+)
+
+// detectionOptions are what the command was given.
+type detectionOptions struct {
+	coach, fixtures, repo string
+}
+
+// defaultDetectionFixtures is where the generator caches fixtures: $XDG_CACHE_HOME/coach-eval/fixtures.
+func defaultDetectionFixtures() string {
+	if dir := os.Getenv("XDG_CACHE_HOME"); dir != "" {
+		return filepath.Join(dir, "coach-eval", "fixtures")
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".cache", "coach-eval", "fixtures")
+}
+
+func parseDetectionOptions(args []string, stderr io.Writer) (detectionOptions, error) {
+	var options detectionOptions
+	flags := flag.NewFlagSet("coach-eval detection", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	flags.StringVar(&options.coach, "coach", "", "the coach binary that scans the fixtures")
+	flags.StringVar(&options.repo, "repo", "", "the checkout whose docs/ the rows' basis pointers name; by default the one that holds the working directory")
+	flags.StringVar(&options.fixtures, "fixtures", defaultDetectionFixtures(), "the directory of cached fixtures, each holding manifest.json, base/ and mutated/")
+	if err := flags.Parse(args); err != nil {
+		return options, err
+	}
+	return options.checked()
+}
+
+// checked refuses a run that has no usable coach or no git: a fixture that went unscanned would read as one that passed.
+func (o detectionOptions) checked() (detectionOptions, error) {
+	if o.coach == "" {
+		return o, fmt.Errorf("--coach names the coach binary that scans the fixtures")
+	}
+	coach, err := filepath.Abs(o.coach)
+	if err != nil {
+		return o, err
+	}
+	if _, err = os.Stat(coach); err != nil {
+		return o, fmt.Errorf("the coach binary %s is not usable: %v", coach, err)
+	}
+	if _, err = exec.LookPath("git"); err != nil {
+		return o, fmt.Errorf("git is not on PATH: each fixture is committed before it is scanned")
+	}
+	o.coach = coach
+	return o, nil
+}

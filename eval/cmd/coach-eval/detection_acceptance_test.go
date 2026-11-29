@@ -209,6 +209,19 @@ var _ = Describe("coach-eval detection: per-rule H3 from cached fixtures (#784)"
 		Entry("a manifest whose expect is not one of the four", func(root string) {
 			detectionFixture{key: "layer", rows: []string{row("r1", violationRule, "sometimes", violationPath, violationSubject, "")}, base: detectionTree(reportOf(), nil), mutated: detectionTree(reportOf(), nil)}.write(root)
 		}, "layer"),
+		Entry("a row that names a rule that is none of the twelve", func(root string) {
+			detectionFixture{key: "layer", rows: []string{row("r1", "made.up_rule", "fire", violationPath, "x", "")}, base: detectionTree(reportOf(), nil), mutated: detectionTree(reportOf(), nil)}.write(root)
+		}, "made.up_rule"),
+		Entry("a manifest of another kind", func(root string) {
+			fixture := detectionFixture{key: "layer", rows: []string{violationRow("fire")}, base: detectionTree(reportOf(), nil), mutated: detectionTree(reportOf(), nil)}
+			fixture.write(root)
+			manifest := strings.Replace(fixture.manifest(), "detection_fixture", "census_repo", 1)
+			Expect(os.WriteFile(filepath.Join(root, "layer", "manifest.json"), []byte(manifest), 0o644)).To(Succeed())
+		}, "census_repo"),
+		Entry("a docs basis that names a file that does not exist", func(root string) {
+			stated := row("r1", violationRule, "fire", violationPath, violationSubject, `"count":1,"basis":"docs/no-such-file.md"`)
+			detectionFixture{key: "layer", rows: []string{stated}, base: detectionTree(reportOf(), nil), mutated: detectionTree(reportOf(violationSignal()), nil)}.write(root)
+		}, "docs/no-such-file.md"),
 		Entry("a fixture with no mutated tree", func(root string) {
 			detectionFixture{key: "layer", rows: []string{violationRow("fire")}, base: detectionTree(reportOf(), nil)}.write(root)
 		}, "mutated"),

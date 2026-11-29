@@ -35,6 +35,7 @@ var commands = map[string]func(args []string, stdout, stderr io.Writer) int{
 		return evalharness.HookHealth(args, os.Stdin, stdout, stderr)
 	},
 	"antipatterns": evalharness.Antipatterns,
+	"detection":    evalharness.Detection,
 	"patterns":     patterns,
 	"trend":        evalharness.Trend,
 }

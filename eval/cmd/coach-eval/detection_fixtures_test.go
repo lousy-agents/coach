@@ -22,6 +22,7 @@ func detectionCoach(log string) string {
 	}
 	if log != "" {
 		record += "echo \"NODE_MODULES $(ls node_modules 2>/dev/null | tr '\\n' ' ')\" >> " + log + "\n"
+		record += "echo \"COMMITTED $(git ls-files | tr '\\n' ' ')\" >> " + log + "\n"
 	}
 	script := "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo 'coach 9.9.9-canned'; exit 0; fi\n" + record + "cat report.json\nexit $(cat exit_code 2>/dev/null || echo 0)\n"
 	Expect(os.WriteFile(path, []byte(script), 0o755)).To(Succeed())
