@@ -29,7 +29,14 @@ version="$("$binary" --version 2>&1)" || status=$?
 [ -n "$version" ] || fail "'coach --version' printed nothing"
 echo "smoke-release-archive: $archive reports: $version"
 
+# A baseline scan of this repository prints thousands of lines; the job log keeps its first screen, and more of it when
+# the scan fails.
+scan_output="$unpacked/scan.out"
 status=0
-(cd "$repository" && "$binary" codesignal --baseline --fail-on-incomplete-coverage) || status=$?
-[ "$status" -eq 0 ] || fail "'coach codesignal --baseline --fail-on-incomplete-coverage' exited $status in $repository"
+(cd "$repository" && "$binary" codesignal --baseline --fail-on-incomplete-coverage) >"$scan_output" 2>&1 || status=$?
+if [ "$status" -ne 0 ]; then
+  head -n 40 "$scan_output"
+  fail "'coach codesignal --baseline --fail-on-incomplete-coverage' exited $status in $repository"
+fi
+head -n 8 "$scan_output"
 echo "smoke-release-archive: baseline scan of $repository completed with complete coverage"
