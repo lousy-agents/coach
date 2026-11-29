@@ -161,3 +161,30 @@ func messagesByCode(diagnostics []Diagnostic) map[string]string {
 	}
 	return messages
 }
+
+// unreadableSnapshot fails the test on the first read of the repository.
+type unreadableSnapshot struct{ t *testing.T }
+
+func (u unreadableSnapshot) Open(name string) (fs.File, error) {
+	u.t.Helper()
+	u.t.Errorf("the snapshot was read (%q) though the model holds no cause to rename", name)
+	return nil, fs.ErrNotExist
+}
+
+func TestNameTSConfigOutsideRootsReadsNothingWhenThereIsNoNoConfigCause(t *testing.T) {
+	for name, diagnostics := range map[string][]Diagnostic{
+		"no diagnostic":             nil,
+		"only another diagnostic":   {{Code: "ts_file_budget", Message: "kept as it is"}},
+		"a project with no sources": {{Code: "project_roots_empty", Message: "kept as it is"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			model := Model{Coverage: Coverage{Diagnostics: diagnostics}}
+
+			got := nameTSConfigOutsideRoots(model, unreadableSnapshot{t}, []string{"src"})
+
+			if len(got.Coverage.Diagnostics) != len(diagnostics) {
+				t.Errorf("the model changed: %+v", got.Coverage.Diagnostics)
+			}
+		})
+	}
+}
