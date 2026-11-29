@@ -157,6 +157,16 @@ var _ = Describe("the documented self-review hook names the cause when it blocks
 					Expect(reason([]string{strings.Repeat("x", 1000)})).To(Equal(hookReasonFor(strings.Repeat("x", 300) + "...")))
 				})
 
+				It("keeps a character outside ASCII with jq, and drops it without, so that a cut never splits one", func() {
+					cause := "project_callgraph_build_failed: cannot read caf\u00e9.go"
+					want := cause
+					if !withJQ {
+						want = "project_callgraph_build_failed: cannot read caf.go"
+					}
+
+					Expect(reason([]string{cause})).To(Equal(hookReasonFor(want)))
+				})
+
 				It("cuts a cause of 301 characters, one more than it keeps", func() {
 					Expect(reason([]string{strings.Repeat("x", 301)})).To(Equal(hookReasonFor(strings.Repeat("x", 300) + "...")))
 				})

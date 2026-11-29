@@ -595,12 +595,13 @@ else
       fi ;;
   esac
   [ "$unanalyzed" = true ] && [ -z "$unanalyzed_reason" ] && unanalyzed_reason="no reason given"
-  # cause: without jq, the first string of incomplete_causes with its JSON escapes decoded (an escaped backslash first, so that \\n stays a backslash and an n), in printable ASCII only so that a cut cannot split a character.
-  causes=$(printf '%s' "$report" | tr '\n\r\t' '   ' | sed -n 's/.*"incomplete_causes" *: *\[ *\(\("\([^"\\]\|\\.\)*" *,\{0,1\} *\)*\) *\].*/\1/p')
-  strings=$(printf '%s' "$causes" | grep -o '"\([^"\\]\|\\.\)*"')
-  cause=$(printf '%s\n' "$strings" | head -n 1 | sed 's/^"//; s/"$//; s/\\\\/\
-/g; s/\\"/"/g; s/\\[nrt]/ /g; s/\\u00[01][0-9a-fA-F]/ /g; s/\\u003c/</g; s/\\u003e/>/g; s/\\u0026/\&/g; s/\
-/\\/g' | tr -cd ' -~' | tr -s ' ' | sed 's/^ //; s/ $//; s/^\(.\{300\}\).\{1,\}$/\1.../')
+  # cause: without jq, the first string of incomplete_causes with its JSON escapes decoded, in printable ASCII only so that a cut cannot split a character.
+  # An escaped backslash and an escaped quote are held as control characters while the string is found and decoded, so that no pattern needs
+  # alternation or a newline, which POSIX sed does not define, and \\n stays a backslash and an n.
+  bs=$(printf '\001'); qt=$(printf '\002')
+  causes=$(printf '%s' "$report" | tr '\n\r\t' '   ' | sed 's/\\\\/'"$bs"'/g; s/\\"/'"$qt"'/g' | sed -n 's/.*"incomplete_causes" *: *\[ *\(\("[^"]*" *,\{0,1\} *\)*\) *\].*/\1/p')
+  strings=$(printf '%s' "$causes" | grep -o '"[^"]*"')
+  cause=$(printf '%s\n' "$strings" | head -n 1 | sed 's/^"//; s/"$//; s/\\[nrt]/ /g; s/\\u00[01][0-9a-fA-F]/ /g; s/\\u003c/</g; s/\\u003e/>/g; s/\\u0026/\&/g' | tr '\001\002' '\\"' | tr -cd ' -~' | tr -s ' ' | sed 's/^ //; s/ $//; s/^\(.\{300\}\).\{1,\}$/\1.../')
   others=0
   [ -n "$strings" ] && others=$(( $(printf '%s\n' "$strings" | grep -c '') - 1 ))
 fi
