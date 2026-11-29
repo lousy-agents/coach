@@ -25,7 +25,7 @@ var _ = Describe("the assertions a fire row can make beyond its place (#782)", f
 		Expect(got.Lines).To(Equal([]int{12, 48}))
 		Expect(got.Language).To(Equal("typescript"))
 		Expect(got.Count).To(HaveValue(Equal(1)))
-		Expect(got.Confidence).To(Equal("low"))
+		Expect(got.Confidence).To(HaveValue(Equal("low")))
 		Expect(got.Recommendation).To(Equal(&evalmanifest.RecommendationAssertion{Contains: []string{"out-parameter"}, Excludes: []string{"Return a copy"}}))
 		Expect(got.Basis).To(Equal("#268 AC-2"))
 	})
@@ -78,6 +78,16 @@ var _ = Describe("the assertions a fire row can make beyond its place (#782)", f
 			Expect(err).NotTo(HaveOccurred())
 		})
 
+		DescribeTable("accepts an assertion that only requires, or only forbids",
+			func(assertion string) {
+				_, err := parseRows(row("r1", "fire", `"recommendation":`+assertion, definitionBasis))
+
+				Expect(err).NotTo(HaveOccurred())
+			},
+			Entry("only contains", `{"contains":["out-parameter"]}`),
+			Entry("only excludes", `{"excludes":["Return a copy"]}`),
+		)
+
 		DescribeTable("rejects an assertion that says nothing, or says it badly",
 			func(assertion string) {
 				_, err := parseRows(row("r1", "fire", `"recommendation":`+assertion, definitionBasis))
@@ -88,6 +98,7 @@ var _ = Describe("the assertions a fire row can make beyond its place (#782)", f
 			Entry("an empty list", `{"contains":[]}`),
 			Entry("an empty fragment", `{"contains":[""]}`),
 			Entry("a fragment that is only blanks", `{"excludes":["   "]}`),
+			Entry("an excluded fragment that is a whole sentence", `{"excludes":["Return a copy instead of mutating the caller's value, or document/rename this function to make the in-place mutation explicit."]}`),
 			Entry("a whole sentence, longer than a fragment", `{"contains":["Return a copy instead of mutating the caller's value, or document/rename this function to make the in-place mutation explicit."]}`),
 		)
 	})

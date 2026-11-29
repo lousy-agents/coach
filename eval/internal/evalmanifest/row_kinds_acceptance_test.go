@@ -68,6 +68,7 @@ var _ = Describe("a manifest's other row fields (design section 11)", func() {
 		Entry("lines that run backwards", "lines", `"lines":[48,12]`),
 		Entry("lines that start before line 1", "lines", `"lines":[0,3]`),
 		Entry("a twin_of that names no row", "twin_of", `"twin_of":"nowhere"`),
+		Entry("a row that is its own twin", "twin_of", `"row_kind":"twin","twin_of":"r1"`),
 		Entry("a twin row that is the twin of nothing", "twin_of", `"row_kind":"twin"`),
 	)
 

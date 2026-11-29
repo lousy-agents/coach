@@ -45,7 +45,7 @@ type Row struct {
 	// Count is how many findings Coach reports for the row's (rule, path, subject): exactly this many. Absent means at least one.
 	Count *int `json:"count,omitempty"`
 	// Confidence is the confidence the reported finding carries.
-	Confidence string `json:"confidence,omitempty"`
+	Confidence *string `json:"confidence,omitempty"`
 	// Recommendation asserts on the advice of the reported finding.
 	Recommendation *RecommendationAssertion `json:"recommendation,omitempty"`
 	// Basis names the published definition the assertions are derived from.
@@ -58,17 +58,3 @@ type Manifest struct {
 	Language      []string `json:"language"`
 	Rows          []Row    `json:"rows"`
 }
-
-// Problem is one reason a manifest is not valid: the row it is about, the field, and what is wrong.
-type Problem struct {
-	Row     string
-	Field   string
-	Message string
-}
-
-// ValidationError is every problem found in a manifest.
-type ValidationError struct {
-	Problems []Problem
-}
-
-func (e *ValidationError) Error() string { return "" }
