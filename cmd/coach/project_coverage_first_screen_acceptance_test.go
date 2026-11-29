@@ -66,13 +66,27 @@ func healthyFirstScreenLab() firstScreenLab {
 // commit to a head that changes only the service package.
 func (l firstScreenLab) scan(diff bool, environment []string, extra ...string) (stdout []byte, exitCode int) {
 	GinkgoHelper()
+	scanned := l.scanIn(diff, environment, extra...)
+	return scanned.stdout, scanned.exitCode
+}
+
+type scannedLab struct {
+	stdout   []byte
+	exitCode int
+	repo     string
+	base     string
+}
+
+func (l firstScreenLab) scanIn(diff bool, environment []string, extra ...string) scannedLab {
+	GinkgoHelper()
 	repo := newTempGitRepo()
 	files := l.files
 	files["go.mod"] = l.baseGoMod
 	commitFiles(repo, files)
 	args := []string{"codesignal", "--baseline", "--project-language", "go"}
+	base := ""
 	if diff {
-		base := runGitInRepo(repo, "rev-parse", "HEAD")
+		base = runGitInRepo(repo, "rev-parse", "HEAD")
 		if l.goMod != l.baseGoMod {
 			commitFile(repo, "go.mod", l.goMod)
 		}
@@ -81,7 +95,16 @@ func (l firstScreenLab) scan(diff bool, environment []string, extra ...string) (
 	}
 	stdout, stderr, exitCode := runCoachBinary(commandPath, repo, environment, append(args, extra...)...)
 	Expect(exitCode).To(Equal(0), "stderr: %s stdout: %s", stderr, stdout)
-	return stdout, exitCode
+	return scannedLab{stdout: stdout, exitCode: exitCode, repo: repo, base: base}
+}
+
+// baseOnlyHeadline and baseRemedy are the lines a diff whose base alone is incomplete prints, for the base sha.
+func baseOnlyHeadline(base string) string {
+	return "project coverage: head complete; base " + base[:12] + " INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings"
+}
+
+func baseRemedy(base string) string {
+	return "  to see why, scan base " + base + " on its own: check it out (for example `git worktree add --detach <dir> " + base + "`), then run `coach codesignal --baseline` there"
 }
 
 var _ = Describe("coach codesignal says on its first screen whether project coverage is complete (#934)", func() {
@@ -137,14 +160,60 @@ var _ = Describe("coach codesignal says on its first screen whether project cove
 		Entry("--base, healthy", true, os.Environ, float64(0)),
 	)
 
-	It("names an incomplete base side when only the base's coverage is incomplete", func() {
+	It("names the base, says why lifecycle is unknown and says how to see the cause, when only the base's coverage is incomplete", func() {
 		lab := healthyFirstScreenLab()
 		lab.baseGoMod = goModNewerThanInstalled
-		stdout, _ := lab.scan(true, os.Environ())
-		header := firstScreen(string(stdout))
+		scanned := lab.scanIn(true, os.Environ())
 
-		Expect(header).To(ContainSubstring("project coverage: INCOMPLETE"))
-		Expect(header).To(ContainSubstring("base coverage incomplete"))
+		Expect(coverageBlock(string(scanned.stdout))).To(Equal(baseOnlyHeadline(scanned.base) + "\n" + baseRemedy(scanned.base)))
+	})
+
+	It("gives a remedy for the base that works: scanning the base on its own names the go.mod it needs", func() {
+		lab := healthyFirstScreenLab()
+		lab.baseGoMod = goModNewerThanInstalled
+		scanned := lab.scanIn(true, os.Environ())
+		directory := GinkgoT().TempDir()
+		runGitInRepo(scanned.repo, "worktree", "add", "--detach", directory, scanned.base)
+
+		stdout, stderr, exitCode := runCoachBinary(commandPath, directory, os.Environ(), "codesignal", "--baseline")
+
+		Expect(exitCode).To(Equal(0), "stderr: %s stdout: %s", stderr, stdout)
+		Expect(coverageBlock(string(stdout))).To(ContainSubstring("go.mod requires Go 1.99 or later"))
+	})
+
+	It("names only the head's causes when the head is incomplete and the base is healthy", func() {
+		lab := healthyFirstScreenLab()
+		lab.goMod = goModNewerThanInstalled
+		scanned := lab.scanIn(true, os.Environ())
+		block := coverageBlock(string(scanned.stdout))
+
+		Expect(block).To(ContainSubstring("project coverage: INCOMPLETE"))
+		Expect(block).To(ContainSubstring("cause: project_callgraph_build_failed: go.mod requires Go 1.99 or later"))
+		Expect(block).NotTo(ContainSubstring("base "), "the base is healthy, so the block says nothing about it")
+	})
+
+	It("names both sides, not merged, when the head and the base are both incomplete", func() {
+		repo := newTempGitRepo()
+		commitFiles(repo, map[string]string{
+			"a/go.mod":                 goModNewerThanInstalled,
+			"a/pkg/handlers/h.go":      handlersRegisteringAFunction,
+			"a/pkg/db/d.go":            dbPackageFile,
+			"b/go.mod":                 goModNewerThanInstalled,
+			"b/pkg/service/s.go":       firstScreenService,
+			".lousy-agents/coach.json": fmt.Sprintf(serviceLayerPolicyAtRoot, "b"),
+		})
+		base := runGitInRepo(repo, "rev-parse", "HEAD")
+		commitFile(repo, "a/go.mod", goModuleFile)
+
+		stdout, stderr, exitCode := runCoachBinary(commandPath, repo, os.Environ(), "codesignal", "--base", base, "--project-language", "go")
+
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		block := coverageBlock(string(stdout))
+		Expect(block).To(ContainSubstring("project coverage: INCOMPLETE; the project results below may be partial"))
+		Expect(block).To(ContainSubstring("not evaluated: architecture.layer_bypass"))
+		Expect(block).To(ContainSubstring("cause: project_callgraph_build_failed: go.mod requires Go 1.99 or later"))
+		Expect(block).To(ContainSubstring("  base " + base[:12] + " is INCOMPLETE too, so lifecycle (new/existing/resolved) is unknown for project findings"))
+		Expect(block).To(ContainSubstring(baseRemedy(base)))
 	})
 
 	It("names every project rule as unevaluated when the policy's roots hold no source file", func() {
@@ -169,14 +238,11 @@ var _ = Describe("coach codesignal says on its first screen whether project cove
 		lab := healthyFirstScreenLab()
 		lab.files["pkg/handlers/h.go"] = handlersRegisteringAFunction
 		lab.baseGoMod = goModNewerThanInstalled
-		stdout, _ := lab.scan(true, os.Environ())
-		header := coverageBlock(string(stdout))
+		scanned := lab.scanIn(true, os.Environ())
+		block := coverageBlock(string(scanned.stdout))
 
-		Expect(header).To(ContainSubstring("project coverage: INCOMPLETE"))
-		Expect(header).To(ContainSubstring("cause: project_lifecycle_indeterminate: "), "the base side is the cause")
-		Expect(header).To(ContainSubstring("base coverage incomplete"))
-		Expect(header).NotTo(ContainSubstring("not evaluated:"), "the head evaluated every rule")
-		Expect(header).NotTo(ContainSubstring("project_call_unresolved_framework_registration"), "a routine diagnostic is no cause")
+		Expect(block).To(Equal(baseOnlyHeadline(scanned.base) + "\n" + baseRemedy(scanned.base)))
+		Expect(block).NotTo(ContainSubstring("not evaluated:"), "the head evaluated every rule")
 	})
 
 	It("names only the failure, not a routine diagnostic of the root that loaded, when one root fails (Key B)", func() {

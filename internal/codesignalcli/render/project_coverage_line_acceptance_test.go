@@ -21,11 +21,21 @@ var _ = Describe("the first-screen project coverage block (#934)", func() {
 	block := func(report *codesignal.Report) []string {
 		var lines []string
 		for _, line := range strings.Split(ReportText(report), "\n") {
-			if strings.HasPrefix(line, "project coverage:") || strings.HasPrefix(line, "  not evaluated:") || strings.HasPrefix(line, "  cause:") || strings.HasPrefix(line, "  and ") {
+			if strings.HasPrefix(line, "project coverage:") || strings.HasPrefix(line, "  not evaluated:") || strings.HasPrefix(line, "  cause:") || strings.HasPrefix(line, "  and ") || strings.HasPrefix(line, "  partly evaluated:") || strings.HasPrefix(line, "  base ") || strings.HasPrefix(line, "  to see why") || strings.HasPrefix(line, "    ") {
 				lines = append(lines, line)
 			}
 		}
 		return lines
+	}
+
+	const baseSHA = "0123456789abcdef0123456789abcdef01234567"
+	baseIncompleteDiagnostic := codesignal.Diagnostic{Kind: codesignal.DiagKindProjectLifecycleIndeterminate, Message: "project lifecycle is indeterminate: base coverage incomplete"}
+	baseHeadline := "project coverage: head complete; base 0123456789ab INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings"
+	baseRemedy := "  to see why, scan base " + baseSHA + " on its own: check it out (for example `git worktree add --detach <dir> " + baseSHA + "`), then run `coach codesignal --baseline` there"
+	diff := func(report *codesignal.Report, diagnostics ...codesignal.Diagnostic) *codesignal.Report {
+		report.Scope = codesignal.Scope{Base: baseSHA, Revision: "abc1234"}
+		report.Diagnostics = diagnostics
+		return report
 	}
 
 	It("prints the first three causes and counts the rest", func() {
@@ -83,26 +93,73 @@ var _ = Describe("the first-screen project coverage block (#934)", func() {
 		}))
 	})
 
-	It("names the base cause alone when the head is complete and carries a routine diagnostic (Key B)", func() {
+	It("names the base alone when the head is complete and carries a routine diagnostic (Key B)", func() {
 		report := incomplete(diagnostic("project_call_unresolved_framework_registration"))
 		report.ProjectCoverage.Complete = true
-		report.Diagnostics = []codesignal.Diagnostic{{Kind: codesignal.DiagKindProjectLifecycleIndeterminate, Message: "base coverage incomplete"}}
 
-		Expect(block(report)).To(Equal([]string{
+		Expect(block(diff(report, baseIncompleteDiagnostic))).To(Equal([]string{baseHeadline, baseRemedy}))
+	})
+
+	It("names the base alone when the head is complete and carries any other diagnostic (Key B)", func() {
+		report := incomplete(diagnostic("project_root_duplicate"))
+		report.ProjectCoverage.Complete = true
+
+		Expect(block(diff(report, baseIncompleteDiagnostic))).To(Equal([]string{baseHeadline, baseRemedy}))
+	})
+
+	It("names the base too, apart from the head's causes, when both sides are incomplete", func() {
+		report := incomplete(diagnostic("project_root_unavailable"))
+		lifecycle := codesignal.Diagnostic{Kind: codesignal.DiagKindProjectLifecycleIndeterminate, Message: "project lifecycle is indeterminate: head coverage incomplete; base coverage incomplete"}
+
+		Expect(block(diff(report, lifecycle))).To(Equal([]string{
 			"project coverage: INCOMPLETE; the project results below may be partial",
-			"  cause: project_lifecycle_indeterminate: base coverage incomplete",
+			"  not evaluated: architecture.layer_bypass, architecture.layer_violation",
+			"  cause: project_root_unavailable: project_root_unavailable message",
+			"  base 0123456789ab is INCOMPLETE too, so lifecycle (new/existing/resolved) is unknown for project findings",
+			baseRemedy,
 		}))
 	})
 
-	It("names the base cause alone when the head is complete and carries any other diagnostic (Key B)", func() {
-		report := incomplete(diagnostic("project_root_duplicate"))
-		report.ProjectCoverage.Complete = true
-		report.Diagnostics = []codesignal.Diagnostic{{Kind: codesignal.DiagKindProjectLifecycleIndeterminate, Message: "base coverage incomplete"}}
+	It("says nothing of the base when only the head is incomplete", func() {
+		report := incomplete(diagnostic("project_root_unavailable"))
+		lifecycle := codesignal.Diagnostic{Kind: codesignal.DiagKindProjectLifecycleIndeterminate, Message: "project lifecycle is indeterminate: head coverage incomplete"}
 
-		Expect(block(report)).To(Equal([]string{
-			"project coverage: INCOMPLETE; the project results below may be partial",
-			"  cause: project_lifecycle_indeterminate: base coverage incomplete",
-		}))
+		Expect(block(diff(report, lifecycle))).NotTo(ContainElement(ContainSubstring("base ")))
+	})
+
+	It("names a base whose coverage is unavailable like an incomplete one", func() {
+		report := incomplete()
+		report.ProjectCoverage.Complete = true
+		unavailable := codesignal.Diagnostic{Kind: codesignal.DiagKindProjectLifecycleIndeterminate, Message: "project lifecycle is indeterminate: base coverage unavailable"}
+
+		Expect(block(diff(report, unavailable))).To(Equal([]string{baseHeadline, baseRemedy}))
+	})
+
+	It("separates the rules a budget stopped part way from those a failure left unevaluated", func() {
+		lines := block(incomplete(diagnostic("project_file_budget_exceeded"), diagnostic("project_callgraph_build_failed")))
+
+		Expect(lines).To(ContainElements(
+			"  not evaluated: architecture.layer_bypass",
+			"  partly evaluated: architecture.layer_violation",
+		))
+	})
+
+	It("names a rule partly evaluated alone when a budget is the only cause", func() {
+		lines := block(incomplete(diagnostic("project_root_incomplete")))
+
+		Expect(lines).To(ContainElement("  partly evaluated: architecture.layer_bypass, architecture.layer_violation"))
+		Expect(lines).NotTo(ContainElement(HavePrefix("  not evaluated:")))
+	})
+
+	It("indents the continuation lines of a cause under it", func() {
+		multiline := domain.Diagnostic{Code: "project_callgraph_build_failed", Message: "-: # example.com/app/pkg/service\npkg/service/service.go:3:19: undefined: undefinedThing"}
+
+		lines := block(incomplete(multiline))
+
+		Expect(lines).To(ContainElements(
+			"  cause: project_callgraph_build_failed: -: # example.com/app/pkg/service",
+			"    pkg/service/service.go:3:19: undefined: undefinedThing",
+		))
 	})
 
 	DescribeTable("never prints as a cause a diagnostic that also occurs on a complete run (Key B)",
@@ -128,11 +185,4 @@ var _ = Describe("the first-screen project coverage block (#934)", func() {
 		Expect(lines).To(ContainElement("  not evaluated: architecture.layer_bypass"))
 	})
 
-	It("names the lifecycle cause when the head is complete and the base is not", func() {
-		report := incomplete()
-		report.ProjectCoverage.Complete = true
-		report.Diagnostics = []codesignal.Diagnostic{{Kind: codesignal.DiagKindProjectLifecycleIndeterminate, Message: "base coverage incomplete"}}
-
-		Expect(block(report)).To(ContainElement("  cause: project_lifecycle_indeterminate: base coverage incomplete"))
-	})
 })
