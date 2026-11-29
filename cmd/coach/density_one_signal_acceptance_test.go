@@ -69,7 +69,49 @@ func baselineDensitySignals(source, ruleID string) []codesignal.Signal {
 	return densitySignals(report, ruleID)
 }
 
+// issue261Repro is the repository #261 gives as its reproduction, verbatim: a module named reprotor with five
+// constructors of five types in ctors.go.
+const (
+	issue261GoMod = "module reprotor\n\ngo 1.24\n"
+	issue261Repro = `package reprotor
+
+type A struct{ N int }
+type B struct{ N int }
+type C struct{ N int }
+type D struct{ N int }
+type E struct{ N int }
+
+func NewA(n int) *A { return &A{N: n} }
+func NewB(n int) *B { return &B{N: n} }
+func NewC(n int) *C { return &C{N: n} }
+func NewD(n int) *D { return &D{N: n} }
+func NewE(n int) *E { return &E{N: n} }
+`
+)
+
 var _ = Describe("a file-level density rule reports one finding for the file (#261)", func() {
+	It("reports #261's own repository as two findings, one for each rule, where main reported ten", func() {
+		repo := newTempGitRepo()
+		commitFile(repo, "go.mod", issue261GoMod)
+		commitFile(repo, "ctors.go", issue261Repro)
+
+		report, _ := runCoachCodesignalBaseline(repo)
+
+		Expect(report.Summary.ActiveSignals).To(Equal(2), "one finding for each of the two rules, not ten")
+		for _, ruleID := range []string{constructorDensityRuleID, pointerReturnDensityRuleID} {
+			var found []codesignal.Signal
+			for _, signal := range signalsForPath(report, "ctors.go") {
+				if signal.RuleID == ruleID {
+					found = append(found, signal)
+				}
+			}
+			Expect(found).To(HaveLen(1), ruleID)
+			Expect(found[0].Evidence).NotTo(BeEmpty())
+			Expect(found[0].MachineEvidence).To(HaveKeyWithValue("count", "5"), "the density count that triggered the rule")
+			Expect(densitySiteRows(found[0])).To(Equal([]uint{8, 9, 10, 11, 12}))
+		}
+	})
+
 	DescribeTable("five constructors that each return a pointer are one finding for each rule",
 		func(ruleID string) {
 			signals := baselineDensitySignals(pointerConstructors(5), ruleID)
