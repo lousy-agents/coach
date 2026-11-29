@@ -114,7 +114,25 @@ function collectAndReturn(out: string[]): string[] { out.push("a"); return out; 
 			Entry("a parenthesised readonly array", `function collect(out: (readonly string[])): void { out.push("a"); }`),
 			Entry("a doubly parenthesised readonly array", `function collect(out: ((readonly string[]))): void { out.push("a"); }`),
 			Entry("a parenthesised Readonly utility type", `function rename(out: (Readonly<{ name: string }>)): void { out.name = "a"; }`),
+			Entry("a readonly array first in a union", `function collect(out: readonly string[] | null): void { out.push("a"); }`),
+			Entry("a readonly array last in a union", `function collect(out: null | readonly string[]): void { out.push("a"); }`),
+			Entry("Readonly of an array in a union", `function collect(out: Readonly<string[]> | null): void { out.push("a"); }`),
+			Entry("ReadonlyArray in a union", `function collect(out: ReadonlyArray<string> | undefined): void { out.push("a"); }`),
+			Entry("a parenthesised readonly array in a union", `function collect(out: (readonly string[]) | null): void { out.push("a"); }`),
+			Entry("a readonly array in an intersection", `function collect(out: ReadonlyArray<string> & string[]): void { out.push("a"); }`),
 		)
+
+		It("still takes a union or an intersection with no readonly member for a declared output", func() {
+			for _, source := range []string{
+				`function collect(out: string[] | null): void { out.push("a"); }`,
+				`function collect(out: string[] & { tag: string }): void { out.push("a"); }`,
+			} {
+				findings := analyzeTypeScriptMutations(source)
+				Expect(findings).To(HaveLen(1), source)
+
+				expectOutParameterAdvice(findings[0])
+			}
+		})
 
 		It("still takes a parenthesised mutable type for a declared output", func() {
 			findings := analyzeTypeScriptMutations(`function collect(out: (string[])): void { out.push("a"); }`)
