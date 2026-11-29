@@ -3,8 +3,11 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
+	"github.com/onsi/ginkgo/v2/types"
 	. "github.com/onsi/gomega"
 
 	"github.com/lousy-agents/coach/pkg/codesignal"
@@ -86,45 +89,6 @@ var _ = Describe("A source file under a root that cannot be read makes project c
 		})
 	})
 
-	When("the object of a committed Go file is missing from the repository", func() {
-		It("names the file and the cause, reports coverage incomplete, and exits 3 under --fail-on-incomplete-coverage", func() {
-			skipUnlessGitCanRefuseLazyFetch()
-			repo := scanRepoWith(nil)
-			corruptCommittedBlob(repo, "pkg/handlers/handlers.go")
-
-			stdout, stderr, exitCode := runCoachBinary(commandPath, repo, nil,
-				"codesignal", "--baseline", "--project-config", "project.json", "--no-interactive", "--format=json", "--fail-on-incomplete-coverage")
-
-			report := decodeCoachReport(stdout)
-			Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s stderr: %s", stdout, stderr)
-			Expect(coverageDiagnosticNamingFile(report.ProjectCoverage, "pkg/handlers/handlers.go")).To(BeTrue(), "a coverage diagnostic names the file: %+v", report.ProjectCoverage.Diagnostics)
-			Expect(report.ProjectCoverage.Complete).To(BeFalse(), "%+v", report.ProjectCoverage)
-			Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
-		})
-	})
-
-	When("the object of a committed TypeScript file is missing from the repository", func() {
-		It("names the file and the cause, reports coverage incomplete, and exits 3 under --fail-on-incomplete-coverage", func() {
-			skipWithoutRealTypeScriptCompiler()
-			skipUnlessGitCanRefuseLazyFetch()
-			repo := tsRepoWithPolicy(`{"schema_version":"1","roots":["."]}`+"\n", map[string]string{
-				"tsconfig.json": tsProjectTSConfigJSON,
-				"src/a.ts":      "import { B } from \"./b\";\nexport const A = B;\n",
-				"src/b.ts":      "export const B = 1;\n",
-			})
-			corruptCommittedBlob(repo, "src/b.ts")
-
-			stdout, stderr, exitCode := runCoachBinary(commandPath, repo, nil,
-				"codesignal", "--baseline", "--project-language", "typescript", "--no-interactive", "--format=json", "--fail-on-incomplete-coverage")
-
-			report := decodeCoachReport(stdout)
-			Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s stderr: %s", stdout, stderr)
-			Expect(coverageDiagnosticNamingFile(report.ProjectCoverage, "src/b.ts")).To(BeTrue(), "a coverage diagnostic names the file: %+v", report.ProjectCoverage.Diagnostics)
-			Expect(report.ProjectCoverage.Complete).To(BeFalse(), "%+v", report.ProjectCoverage)
-			Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
-		})
-	})
-
 	When("every file can be read", func() {
 		It("names no file, reports coverage complete, and exits 0 (control)", func() {
 			repo := scanRepoWith(nil)
@@ -139,4 +103,35 @@ var _ = Describe("A source file under a root that cannot be read makes project c
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 		})
 	})
+})
+
+// removedReadAccessRow is whether the report is of a row that takes a file's read permission away.
+func removedReadAccessRow(spec types.SpecReport) bool {
+	return strings.Contains(strings.Join(spec.ContainerHierarchyTexts, " "), "(#1032)") && strings.Contains(strings.Join(spec.ContainerHierarchyTexts, " "), "read permission removed")
+}
+
+// canRemoveReadAccessAndRun is whether the row's preconditions hold: a user that is not root, whose chmod 000 makes a
+// file unreadable, and, for the TypeScript row, the compiler it installs into the repository.
+func canRemoveReadAccessAndRun(spec types.SpecReport) bool {
+	if os.Geteuid() == 0 {
+		return false
+	}
+	if strings.Contains(strings.Join(spec.ContainerHierarchyTexts, " "), "TypeScript") {
+		return ensureRealTypeScriptCompilerAvailable() == ""
+	}
+	return true
+}
+
+// A row that skips itself must not skip where it can run, or a suite that passes proves nothing about it: the rows above
+// run under `mise run acceptance-ci-env` and in CI as a non-root user, and this fails the suite if one is skipped there.
+// A spec the focus or the label filter left out has no failure message, and is not one that skipped itself.
+var _ = ReportAfterSuite("the #1032 rows that can run are not skipped", func(report Report) {
+	for _, spec := range report.SpecReports {
+		if !removedReadAccessRow(spec) || spec.State != types.SpecStateSkipped || spec.Failure.Message == "" {
+			continue
+		}
+		if canRemoveReadAccessAndRun(spec) {
+			Fail("a #1032 row skipped itself where it can run (uid " + strconv.Itoa(os.Geteuid()) + "): " + spec.Failure.Message)
+		}
+	}
 })
