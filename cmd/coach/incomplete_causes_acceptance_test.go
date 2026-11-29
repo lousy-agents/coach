@@ -61,11 +61,37 @@ var _ = Describe("coach codesignal --format json names why a scan is incomplete,
 		Expect(decodeCoachReport(stdout).IncompleteCauses).To(ContainElement(And(ContainSubstring("Go toolchain"), ContainSubstring("PATH"))))
 	})
 
-	It("carries no causes for a scan that is complete, and the key is absent", func() {
-		stdout, stderr, exitCode := scanOf(map[string]string{"go.mod": goModuleFile, "pkg/db/db.go": dbPackageFile}, os.Environ, "--format=json")
+	DescribeTable("carries an empty list of causes for a scan that is complete, never an absent key",
+		func(files map[string]string, args ...string) {
+			stdout, stderr, exitCode := scanOf(files, os.Environ, append([]string{"--format=json"}, args...)...)
 
-		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
-		Expect(string(stdout)).NotTo(ContainSubstring("incomplete_causes"))
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+			Expect(string(stdout)).To(ContainSubstring(`"incomplete_causes":[]`))
+			Expect(decodeCoachReport(stdout).IncompleteCauses).To(BeEmpty())
+		},
+		Entry("a scan with no project policy, schema 1", map[string]string{"go.mod": goModuleFile, "pkg/db/db.go": dbPackageFile}),
+		Entry("a scan with a project policy, schema 2", healthyFirstScreenLab().files, "--project-config", ".lousy-agents/coach.json"),
+	)
+
+	It("names the base side's causes with the side, as the text report shows them under its base line", func() {
+		lab := healthyFirstScreenLab()
+		lab.baseGoMod = goModNewerThanInstalled
+		text := lab.scanIn(true, os.Environ())
+		scanned := lab.scanIn(true, os.Environ(), "--format=json")
+		baseCauses := []string{}
+		for _, line := range strings.Split(string(text.stdout), "\n") {
+			if strings.HasPrefix(line, "    cause: ") {
+				baseCauses = append(baseCauses, strings.TrimPrefix(line, "    cause: "))
+			}
+		}
+		Expect(baseCauses).NotTo(BeEmpty(), "the text report names the base's cause:\n%s", text.stdout)
+
+		report := decodeCoachReport(scanned.stdout)
+
+		Expect(report.IncompleteCauses).To(HaveLen(len(baseCauses)))
+		Expect(report.IncompleteCauses[0]).To(HavePrefix("base "))
+		Expect(report.IncompleteCauses[0]).To(ContainSubstring(": " + strings.SplitN(baseCauses[0], "\n", 2)[0]))
+		Expect(report.IncompleteCauses[0]).To(ContainSubstring("go.mod requires Go 1.99 or later"))
 	})
 
 	It("names the diagnostic that made a --worktree scan incomplete when no project coverage did", func() {

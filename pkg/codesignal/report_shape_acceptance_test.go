@@ -109,11 +109,11 @@ var _ = Describe("Report shape: always-present top-level keys, Coverage members,
 			"project_provenance", "project_scope", "project_next_actions", "layer_membership", "base_project_coverage",
 		}
 
-		schema1OptionalKeys := []string{"signals_withheld", "incomplete_causes"}
+		schema1OptionalKeys := []string{"signals_withheld"}
 
 		// optional keys that schema-2 omits when nil/empty (omitempty)
 		schema2OptionalKeys := []string{
-			"project_provenance", "project_scope", "project_next_actions", "layer_membership", "signals_withheld", "base_project_coverage", "incomplete_causes",
+			"project_provenance", "project_scope", "project_next_actions", "layer_membership", "signals_withheld", "base_project_coverage",
 		}
 
 		It("keeps schema_version \"2\"'s marshalled key set in sync with Report's own json tags minus the omitempty-optional project keys and signals_withheld", func() {

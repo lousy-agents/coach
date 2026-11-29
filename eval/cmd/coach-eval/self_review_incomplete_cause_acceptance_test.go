@@ -77,6 +77,12 @@ var _ = Describe("the self-review hook names the cause when it blocks on incompl
 							To(Equal(reasonFor(budgetCause + " (+2 more: " + moreHint + ")")))
 					})
 
+					It("says a cause that only the base side has, with the side as the report shows it", func() {
+						baseCause := "base 583ca7721e1b: project_callgraph_build_failed: go.mod requires Go 1.99 or later; Coach does not download a toolchain"
+
+						Expect(reason([]string{baseCause}, 0)).To(Equal(reasonFor(baseCause)))
+					})
+
 					It("does not count when there is one cause, and counts one other", func() {
 						Expect(reason([]string{diskFullCause, compilerCause}, 0)).To(Equal(reasonFor(diskFullCause + " (+1 more: " + moreHint + ")")))
 					})
