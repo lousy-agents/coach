@@ -17,8 +17,12 @@ func renderSignal(b *strings.Builder, signal codesignal.Signal) {
 	fmt.Fprintf(b, "source_scope: %s\n", signal.SourceScope)
 	fmt.Fprintf(b, "changed: %t\n", signal.Changed)
 	fmt.Fprintf(b, "evidence: %s\n", signal.Evidence)
+	renderMachineEvidence(b, signal.MachineEvidence)
 	fmt.Fprintf(b, "why it matters: %s\n", signal.WhyItMatters)
 	fmt.Fprintf(b, "recommendation: %s\n", signal.Recommendation)
+	for _, location := range signal.RelatedLocations {
+		fmt.Fprintf(b, "related: %s:%d\n", location.Path, location.Location.StartRow+1)
+	}
 }
 
 func renderPathSteps(b *strings.Builder, steps []codesignal.ProjectPathStep) {
