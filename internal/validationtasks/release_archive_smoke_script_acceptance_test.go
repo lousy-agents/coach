@@ -127,7 +127,7 @@ var _ = Describe("the release archive smoke script (#276)", func() {
 		Entry("a binary the system cannot execute", []byte("not an executable, no interpreter line\n"), "--version"),
 		Entry("a binary whose baseline scan exits 3 (coverage incomplete)", stubCoach("echo v1", "exit 3"), "codesignal --baseline"),
 		Entry("a binary whose baseline scan exits 1", stubCoach("echo v1", "exit 1"), "codesignal --baseline"),
-		Entry("an archive with no coach in it", nil, "coach"),
+		Entry("an archive with no coach in it", nil, "holds no coach binary"),
 	)
 
 	Describe("keeps the job log short", func() {
