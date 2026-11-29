@@ -1,7 +1,6 @@
 package projectmodel
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -71,14 +70,7 @@ func (a *goSourceAnalysis) consume(
 	a.files = append(a.files, File{ID: "file:" + f, Path: f, Language: "go"})
 	a.filesProcessed++
 
-	if a.memo != nil {
-		a.memo.analyses++
-	}
-	result, analyzeErr := analyzer.AnalyzeBytes(context.Background(), semantics.FileInput{
-		Path:     f,
-		Language: semantics.LanguageGo,
-		Content:  content,
-	})
+	imports, analyzeErr := goImports(a.memo, analyzer, f, content)
 	if analyzeErr != nil {
 		code := DiagFileUnavailable
 		if errors.Is(analyzeErr, semantics.ErrSyntax) {
@@ -90,7 +82,7 @@ func (a *goSourceAnalysis) consume(
 
 	fromID := "package:" + path.Dir(f)
 	owner := modules[fileModule[f]]
-	for _, imp := range result.Imports {
+	for _, imp := range imports {
 		kind, to := classifyGoImport(imp.Path, owner, modules, packageFiles)
 		switch kind {
 		case "unresolved":

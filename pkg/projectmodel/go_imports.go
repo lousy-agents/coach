@@ -25,7 +25,7 @@ const (
 type GoBuildOptions struct {
 	Roots   []string
 	Budgets GoBudgets
-	// Memo, when set, is shared by the calls of one run.
+	// Memo, when set, is shared by the BuildGoModel calls of one run (see GoAnalysisMemo); nil analyses every file.
 	Memo *GoAnalysisMemo
 }
 
