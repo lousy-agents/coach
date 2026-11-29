@@ -7,23 +7,27 @@ import (
 
 var _ = Describe("coach codesignal TypeScript reduce accumulators", func() {
 	DescribeTable("reports state.hidden_input_mutation only for caller-owned values",
-		func(addedFunction string, wantEvidence []string) {
+		func(addedFunction string, wantWrites []string) {
 			repo := newTempGitRepo()
 			base := "export type Item = { name: string; value: string; seen?: boolean };\n"
 			initialSHA := commitFile(repo, "reduce.ts", base)
-			commitFile(repo, "reduce.ts", base+"\n"+addedFunction)
+			head := base + "\n" + addedFunction
+			commitFile(repo, "reduce.ts", head)
 
 			report, _ := runCoachCodesignal(repo, initialSHA)
 
 			Expect(report.Summary.FilesAnalyzed).To(Equal(1), "the file must be analyzed, or an empty result proves nothing")
 			Expect(report.Diagnostics).To(BeEmpty())
-			gotEvidence := []string{}
+			gotWrites := []string{}
 			for _, signal := range signalsForPath(report, "reduce.ts") {
-				if signal.RuleID == "state.hidden_input_mutation" {
-					gotEvidence = append(gotEvidence, signal.Evidence)
+				if signal.RuleID != "state.hidden_input_mutation" {
+					continue
+				}
+				for _, write := range signal.RelatedLocations {
+					gotWrites = append(gotWrites, head[write.Location.StartByte:write.Location.EndByte])
 				}
 			}
-			Expect(gotEvidence).To(ConsistOf(wantEvidence))
+			Expect(gotWrites).To(ConsistOf(wantWrites))
 		},
 		Entry("a fresh object literal accumulator asserted to a record type", `export function byName(items: Item[]) {
   return items.reduce((acc, item) => {
