@@ -93,6 +93,22 @@ var _ = Describe("release changelog", func() {
 		)
 	})
 
+	// eval/ is the separate evaluation module: tooling that measures coach, not
+	// something a coach user invokes, so a fix or a feature there is not release
+	// news (GitHub issue #1033). Its scope is the only thing that says so.
+	When("a commit fixes or adds evaluation tooling", func() {
+		DescribeTable("it is excluded from the generated release notes",
+			func(subject string) {
+				Expect(isExcluded(subject)).To(BeTrue(),
+					"subject %q is evaluation tooling and would reach release notes describing the coach CLI", subject)
+			},
+			Entry("fix", "fix(eval): count the second constructor"),
+			Entry("feat", "feat(eval): add the fire fixture"),
+			Entry("breaking fix", "fix(eval)!: rename the table key"),
+			Entry("breaking feature", "feat(eval)!: drop the old expect.json form"),
+		)
+	})
+
 	// The filter must stay narrow. Excluding a user-facing change would ship a
 	// release whose notes omit the reason to upgrade.
 	When("a commit changes behavior a coach user can invoke", func() {
@@ -105,6 +121,11 @@ var _ = Describe("release changelog", func() {
 			Entry("scoped fix", "fix(semantics): keep partial results on syntax errors"),
 			Entry("unscoped feature", "feat: add a coach subcommand"),
 			Entry("breaking feature", "feat(githubingest)!: change the error sentinel"),
+			Entry("a fix in the analysis the evaluation measures", "fix(codesignal): name the first incomplete-coverage cause"),
+			Entry("a fix whose scope only starts like eval", "fix(evaluator): keep the partial result"),
+			Entry("a fix whose scope ends like eval", "fix(medieval): keep the partial result"),
+			Entry("a fix that mentions eval in its subject", "fix(cli): report the eval module's exit code"),
+			Entry("an unscoped fix", "fix: keep the partial result"),
 		)
 	})
 
