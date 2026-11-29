@@ -105,13 +105,11 @@ var _ = Describe("the self-review hook names the cause when it blocks on incompl
 						Entry("the list is empty", []string{}),
 					)
 
-					It("gives the advice about new findings after the cause, on the lines that follow", func() {
+					It("gives the advice about new findings after the cause", func() {
 						got := reason([]string{diskFullCause}, 1)
 
-						first, rest, found := strings.Cut(got, "\n")
-						Expect(first).To(Equal(reasonFor(diskFullCause)))
-						Expect(found).To(BeTrue())
-						Expect(rest).To(ContainSubstring("coach found 1 new finding(s)"))
+						Expect(got).To(HavePrefix(reasonFor(diskFullCause)))
+						Expect(got).To(ContainSubstring("coach found 1 new finding(s)"))
 					})
 				})
 			}

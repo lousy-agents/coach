@@ -103,13 +103,13 @@ var _ = Describe("Report shape: always-present top-level keys, Coverage members,
 
 		// project_* keys that schema-1 never emits:
 		// - project_changes/facts/summary/coverage: schema-2 always-present keys
-		// - project_provenance/scope/project_next_actions, layer_membership, base_project_coverage and incomplete_causes: schema-2 optional (omitempty); nil in an empty report
+		// - project_provenance/scope/project_next_actions, layer_membership and base_project_coverage: schema-2 optional (omitempty); nil in an empty report
 		schema1ExcludedKeys := []string{
 			"project_changes", "project_facts", "project_summary", "project_coverage",
-			"project_provenance", "project_scope", "project_next_actions", "layer_membership", "base_project_coverage", "incomplete_causes",
+			"project_provenance", "project_scope", "project_next_actions", "layer_membership", "base_project_coverage",
 		}
 
-		schema1OptionalKeys := []string{"signals_withheld"}
+		schema1OptionalKeys := []string{"signals_withheld", "incomplete_causes"}
 
 		// optional keys that schema-2 omits when nil/empty (omitempty)
 		schema2OptionalKeys := []string{

@@ -43,7 +43,8 @@ type reportWireV1 struct {
 	Diagnostics   []Diagnostic `json:"diagnostics"`
 	Coverage      Coverage     `json:"coverage"`
 
-	SignalsWithheld *SignalsWithheld `json:"signals_withheld,omitempty"`
+	SignalsWithheld  *SignalsWithheld `json:"signals_withheld,omitempty"`
+	IncompleteCauses []string         `json:"incomplete_causes,omitempty"`
 }
 
 type reportWireV2 struct {
@@ -53,7 +54,6 @@ type reportWireV2 struct {
 	ProjectSummary  *ProjectSummary  `json:"project_summary"`
 	ProjectCoverage *domain.Coverage `json:"project_coverage"`
 
-	IncompleteCauses    []string         `json:"incomplete_causes,omitempty"`
 	BaseProjectCoverage *domain.Coverage `json:"base_project_coverage,omitempty"`
 
 	ProjectProvenance  *ProjectProvenance  `json:"project_provenance,omitempty"`
@@ -72,7 +72,8 @@ func (r Report) MarshalJSON() ([]byte, error) {
 		Diagnostics:   nonNilSlice(r.Diagnostics),
 		Coverage:      nonNilCoverage(r.Coverage),
 
-		SignalsWithheld: r.SignalsWithheld,
+		SignalsWithheld:  r.SignalsWithheld,
+		IncompleteCauses: r.IncompleteCauses,
 	}
 	if r.SchemaVersion != "2" {
 		return json.Marshal(base)
@@ -92,7 +93,6 @@ func (r Report) MarshalJSON() ([]byte, error) {
 		ProjectFacts:        nonNilSlice(r.ProjectFacts),
 		ProjectSummary:      projectSummary,
 		ProjectCoverage:     projectCoverage,
-		IncompleteCauses:    r.IncompleteCauses,
 		BaseProjectCoverage: r.BaseProjectCoverage,
 		ProjectProvenance:   normalizeProvenance(r.ProjectProvenance),
 		ProjectScope:        normalizeScope(r.ProjectScope),
