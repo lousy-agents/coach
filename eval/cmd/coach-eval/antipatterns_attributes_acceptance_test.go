@@ -118,6 +118,17 @@ var _ = Describe("coach-eval antipatterns: the confidence and the advice of an e
 		Expect(outcome.stderr).To(ContainSubstring("count"))
 	})
 
+	It("holds the good variant's findings to the schema as it holds the bad variant's", func() {
+		noBasis := strings.Replace(expectedWith(""), `"good":"none"`,
+			`"good":[{"rule_id":"`+attributeRule+`","path":"`+attributePath+`","subject":"Other:c","confidence":"low"}]`, 1)
+
+		outcome := run(noBasis, low)
+
+		Expect(outcome.exitCode).To(Equal(2), outcome.stderr)
+		Expect(outcome.stderr).To(ContainSubstring("good variant"))
+		Expect(outcome.stderr).To(ContainSubstring("basis"))
+	})
+
 	Describe("a basis that points into docs/", func() {
 		var repository string
 

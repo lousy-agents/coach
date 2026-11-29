@@ -88,6 +88,17 @@ var _ = Describe("coach-eval antipatterns: a fixture with a fire variant and no 
 		Entry("a finding nobody expected is reported as well", strings.Replace(reported("low", "medium"), `]}`, `,{"rule_id":"complexity.branch_density","path":"src/a.ts","subject":"collect"}]}`, 1), "unexpected complexity.branch_density"),
 	)
 
+	It("holds the fire variant's findings to the schema: a confidence with no basis is refused", func() {
+		noBasis := expectFire(`{"rule_id":"state.hidden_input_mutation","path":"src/a.ts","subject":"` + voidSubject + `","confidence":"low"}`)
+		writeFire(noBasis, reported("low", "medium"))
+
+		outcome := runAntipatterns(fixtures, cannedCoach())
+
+		Expect(outcome.exitCode).To(Equal(2), outcome.stderr)
+		Expect(outcome.stderr).To(ContainSubstring("fire variant"))
+		Expect(outcome.stderr).To(ContainSubstring("basis"))
+	})
+
 	DescribeTable("exits 2 and names the fixture when the expectation is not a fire fixture's",
 		func(expect, problem string) {
 			writeFire(expect, reported("low", "medium"))
