@@ -1,0 +1,43 @@
+{
+  "id": "hidden-input-mutation-out-parameter",
+  "name": "Hidden input mutation, a declared out-parameter of a void function",
+  "source": "Command-query separation (Meyer, Object-Oriented Software Construction, ch. 23) and GitHub issue #268's required pair: two TypeScript functions that differ only in return type, collect(out): void and collectAndReturn(out): string[]. A void function's non-readonly parameter is a declared output, so its finding is lower in confidence and its advice does not tell the caller to return a copy; a function that returns a value keeps today's confidence and advice",
+  "seed": "none",
+  "status": "covered",
+  "language": [
+    "typescript"
+  ],
+  "expect": {
+    "fire": [
+      {
+        "rule_id": "state.hidden_input_mutation",
+        "path": "src/collect.ts",
+        "subject": "collect:out",
+        "count": 1,
+        "confidence": "low",
+        "recommendation": {
+          "contains": [
+            "out-parameter"
+          ],
+          "excludes": [
+            "Return a copy"
+          ]
+        },
+        "basis": "#268"
+      },
+      {
+        "rule_id": "state.hidden_input_mutation",
+        "path": "src/collect.ts",
+        "subject": "collectAndReturn:out",
+        "count": 1,
+        "confidence": "medium",
+        "recommendation": {
+          "contains": [
+            "Return a copy"
+          ]
+        },
+        "basis": "#268"
+      }
+    ]
+  }
+}
