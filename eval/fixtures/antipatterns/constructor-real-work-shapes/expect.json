@@ -59,6 +59,12 @@
         "path": "shapes/alias.go",
         "subject": "NewAliased",
         "count": 1
+      },
+      {
+        "rule_id": "coupling.tight_constructor_init",
+        "path": "shapes/generic_box.go",
+        "subject": "NewBox",
+        "count": 1
       }
     ],
     "good": "none"

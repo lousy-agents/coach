@@ -79,6 +79,27 @@ func NewD() *D { return &D{Drivers: sql.Drivers()} }
 
 func NewE() *E { return &E{Home: os.Getenv("HOME")} }
 `
+	goTypeParameterResults = `package store
+
+import "os"
+
+type Box[K any] struct{ home string }
+
+func NewValue[T any]() T {
+	var zero T
+	_ = os.Getenv("HOME")
+	return zero
+}
+
+func NewPointer[T any]() *T {
+	_ = os.Getenv("HOME")
+	return new(T)
+}
+
+func NewBox[T any]() *Box[T] {
+	return &Box[T]{home: os.Getenv("HOME")}
+}
+`
 	goTwoWorkingConstructors = `package store
 
 import "os"
@@ -223,6 +244,16 @@ var _ = Describe("coupling.tight_constructor_init reports a Go constructor that 
 			subjects = append(subjects, signal.Subject)
 		}
 		Expect(subjects).To(Equal([]string{"NewE"}), "os.Getpid, net.ParseIP, http.NewRequest and sql.Drivers are not in the table; os.Getenv is")
+	})
+
+	It("does not read a type parameter of the function as a type of the package, and still reports a generic type of the package", func() {
+		signals := baselineTightSignals("store.go", goTypeParameterResults)
+
+		var subjects []string
+		for _, signal := range signals {
+			subjects = append(subjects, signal.Subject)
+		}
+		Expect(subjects).To(Equal([]string{"NewBox"}), "NewValue and NewPointer return their caller's type; NewBox returns Box, a type of the package")
 	})
 
 	It("does not see I/O that a constructor reaches through a helper (a documented miss)", func() {
