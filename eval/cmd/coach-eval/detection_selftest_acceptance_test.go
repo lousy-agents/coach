@@ -151,6 +151,20 @@ var _ = Describe("coach-eval detection-selftest: every override mutation turns H
 		})
 	})
 
+	When("coach exits 2 on the invalid override for a reason that does not name the variable", func() {
+		It("exits 2 as well: a refusal that is not the override's own does not show the override is there", func() {
+			selftestFixture(pack, "branch", selftestBranchRule, selftestBranchRule, reportOf(), nil)
+			path := filepath.Join(GinkgoT().TempDir(), "coach")
+			script := "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo 'coach: unknown flag' >&2; exit 2; fi\ncat report.json\n"
+			Expect(os.WriteFile(path, []byte(script), 0o755)).To(Succeed())
+
+			outcome := runSelftest(nil, path, pack)
+
+			Expect(outcome.exitCode).To(Equal(2), outcome.stdout)
+			Expect(outcome.stderr).To(ContainSubstring("override is absent"))
+		})
+	})
+
 	When("a mutation leaves H3 green", func() {
 		It("exits 1 and names the mutation that did not turn its rule red, and only that one", func() {
 			selftestFixture(pack, "branch", selftestBranchRule, selftestBranchRule, reportOf(ruleSignal(selftestBranchRule)), nil)
@@ -189,7 +203,7 @@ var _ = Describe("coach-eval detection-selftest: every override mutation turns H
 			output := decodeSelftest(outcome.stdout)
 			Expect(outcomes(output)["disable "+selftestHiddenRule]).To(Equal("coach_failed"))
 			Expect(outcome.stderr).To(ContainSubstring("disable " + selftestHiddenRule))
-			Expect(outcome.stderr).To(ContainSubstring("coach exited 1"))
+			Expect(outcome.stderr).To(ContainSubstring("exit status 1"))
 		})
 	})
 

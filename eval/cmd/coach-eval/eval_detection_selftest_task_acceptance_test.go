@@ -31,6 +31,8 @@ var _ = Describe("the eval-detection-selftest mise task (#785)", func() {
 
 	It("says what each exit status means, and has no exit 3", func() {
 		Expect(task).To(ContainSubstring("exit 0, 1 a mutation left H3 green, coach failed on it, or the baseline is not green, 2 the override is absent"))
-		Expect(task).NotTo(ContainSubstring("3 "))
+		description := regexp.MustCompile(`description = "([^"]*)"`).FindStringSubmatch(task)
+		Expect(description).NotTo(BeNil())
+		Expect(description[1]).NotTo(MatchRegexp(`\b3\b`), "the design's section 10 row has three exit codes, 0, 1 and 2")
 	})
 })

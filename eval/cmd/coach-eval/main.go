@@ -34,10 +34,11 @@ var commands = map[string]func(args []string, stdout, stderr io.Writer) int{
 	"hook-health": func(args []string, stdout, stderr io.Writer) int {
 		return evalharness.HookHealth(args, os.Stdin, stdout, stderr)
 	},
-	"antipatterns": evalharness.Antipatterns,
-	"detection":    evalharness.Detection,
-	"patterns":     patterns,
-	"trend":        evalharness.Trend,
+	"antipatterns":       evalharness.Antipatterns,
+	"detection":          evalharness.Detection,
+	"detection-selftest": evalharness.DetectionSelftest,
+	"patterns":           patterns,
+	"trend":              evalharness.Trend,
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
