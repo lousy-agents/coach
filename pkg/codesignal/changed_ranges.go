@@ -32,11 +32,22 @@ func markChanged(signals []Signal, validRanges []LineRange) []Signal {
 		if sig.Lifecycle == "resolved" {
 			sig.Changed = false
 		} else {
-			sig.Changed = overlapsAny(sig.Location, validRanges)
+			sig.Changed = overlapsAny(sig.Location, validRanges) || relatedLocationsOverlap(sig, validRanges)
 		}
 		out[i] = sig
 	}
 	return out
+}
+
+// relatedLocationsOverlap reports whether one of the signal's related locations in its own file is in a changed
+// range. A signal that covers several places is changed when any of them is.
+func relatedLocationsOverlap(sig Signal, validRanges []LineRange) bool {
+	for _, related := range sig.RelatedLocations {
+		if related.Path == sig.Path && overlapsAny(related.Location, validRanges) {
+			return true
+		}
+	}
+	return false
 }
 
 func overlapsAny(loc semantics.Location, ranges []LineRange) bool {

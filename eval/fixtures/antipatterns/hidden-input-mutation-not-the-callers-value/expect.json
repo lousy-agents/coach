@@ -1,0 +1,17 @@
+{
+  "id": "hidden-input-mutation-not-the-callers-value",
+  "name": "Hidden input mutation is not reported for a write that is not to the caller's value",
+  "source": "Command-query separation violated by a function that rewrites its argument (Meyer, Object-Oriented Software Construction, ch. 23): a write through the receiver, to a local copy, or to a variable that hides the parameter does not rewrite an argument",
+  "seed": "state.hidden_input_mutation: the receiver, the local copy and the shadowed parameter are the shapes the rule is defined not to report",
+  "status": "covered",
+  "expect": {
+    "bad": [
+      {
+        "rule_id": "state.hidden_input_mutation",
+        "path": "orders/person.go",
+        "subject": "Rename:p"
+      }
+    ],
+    "good": "none"
+  }
+}

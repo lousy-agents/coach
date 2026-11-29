@@ -109,20 +109,22 @@ func runHookScript(script, bin string, args ...string) hookRun {
 	return run
 }
 
-var _ = Describe("the self-review hook does not pass silently when no changed TypeScript file was analyzed (#944)", func() {
+var _ = Describe("the self-review hook blocks a review that analyzed no changed TypeScript file only for a reason other than test_only (#944, #969)", func() {
 	scripts := selfReviewCopies
 	modes := map[string]bool{"with jq": true, "without jq": false}
 	typeScriptTestOnly := []map[string]any{excludedGroup("typescript", "test_only")}
+	typeScriptOutsideInclude := []map[string]any{excludedGroup("typescript", "outside_include")}
 
 	for scriptName, scriptPath := range scripts {
 		for modeName, withJQ := range modes {
 			Describe(scriptName+", "+modeName, func() {
-				blocks := func(report hookReport) {
+				blocks := func(report hookReport, reason string) {
 					run := runSelfReview(scriptPath(), report.json(), 0, withJQ)
 
 					Expect(run.exitCode).To(Equal(2), "stderr: %s", run.stderr)
 					Expect(run.stderr).To(ContainSubstring("no changed TypeScript file was analyzed"))
-					Expect(run.stderr).To(ContainSubstring("tsconfig"))
+					Expect(run.stderr).To(ContainSubstring(`excluded for reason "` + reason + `"`))
+					Expect(run.stderr).NotTo(ContainSubstring("tsconfig"))
 					Expect(run.stderr).To(ContainSubstring("coach codesignal --worktree --scope all"))
 				}
 				staysSilent := func(report hookReport) {
@@ -133,42 +135,65 @@ var _ = Describe("the self-review hook does not pass silently when no changed Ty
 					Expect(run.stdout).To(BeEmpty())
 				}
 
-				When("changed files exist, none was analyzed, and a TypeScript group was excluded (AC-1)", func() {
-					It("reports the #944 repro: one modified file, excluded as test_only", func() {
-						blocks(hookReport{modified: 1, excluded: typeScriptTestOnly})
+				When("every excluded TypeScript group is test_only, a test file named by pattern", func() {
+					DescribeTable("passes silently whatever kind of change it is",
+						func(report hookReport) { staysSilent(report) },
+						Entry("one modified file", hookReport{modified: 1, excluded: typeScriptTestOnly}),
+						Entry("one added file", hookReport{added: 1, excluded: typeScriptTestOnly}),
+						Entry("one deleted file", hookReport{deleted: 1, excluded: typeScriptTestOnly}),
+						Entry("one untracked file", hookReport{untracked: 1, excluded: typeScriptTestOnly}),
+						Entry("a tsx group", hookReport{modified: 1, excluded: []map[string]any{excludedGroup("tsx", "test_only")}}),
+						Entry("a TypeScript and a tsx group", hookReport{modified: 1, excluded: []map[string]any{excludedGroup("typescript", "test_only"), excludedGroup("tsx", "test_only")}}),
+						Entry("a Go group beside a TypeScript group", hookReport{modified: 1, excluded: []map[string]any{excludedGroup("go", "test_only"), excludedGroup("typescript", "test_only")}}),
+					)
+					It("passes when only a Go group was excluded, as for a change to _test.go files alone", func() {
+						staysSilent(hookReport{modified: 1, excluded: []map[string]any{excludedGroup("go", "test_only")}})
 					})
-					It("reports a tsx group", func() {
-						blocks(hookReport{modified: 1, excluded: []map[string]any{excludedGroup("tsx", "test_only")}})
+				})
+
+				When("a TypeScript or tsx group is excluded for a reason other than test_only, and no changed file was analyzed", func() {
+					It("blocks and names that reason", func() {
+						blocks(hookReport{modified: 1, excluded: typeScriptOutsideInclude}, "outside_include")
 					})
-					It("reports a TypeScript group excluded for any reason", func() {
-						blocks(hookReport{modified: 1, excluded: []map[string]any{excludedGroup("typescript", "outside_include")}})
+					It("blocks for a tsx group", func() {
+						blocks(hookReport{modified: 1, excluded: []map[string]any{excludedGroup("tsx", "outside_include")}}, "outside_include")
 					})
-					It("finds the TypeScript group among others", func() {
-						blocks(hookReport{modified: 1, excluded: []map[string]any{excludedGroup("go", "test_only"), excludedGroup("typescript", "test_only")}})
+					It("blocks on the non-test group when a test_only TypeScript group sits beside it, and names that reason", func() {
+						blocks(hookReport{modified: 1, excluded: []map[string]any{excludedGroup("typescript", "test_only"), excludedGroup("typescript", "outside_include")}}, "outside_include")
 					})
+					It("names the first non-test group's reason when two TypeScript groups carry different non-test reasons", func() {
+						blocks(hookReport{modified: 1, excluded: []map[string]any{excludedGroup("typescript", "outside_include"), excludedGroup("typescript", "not_in_build")}}, "outside_include")
+					})
+					It("blocks and says no reason was given for a TypeScript group that carries none", func() {
+						blocks(hookReport{modified: 1, excluded: []map[string]any{{"language": "typescript", "count": 1}}}, "no reason given")
+					})
+					DescribeTable("keeps only letters, digits, dot, underscore, hyphen and space in the reason",
+						func(reason, shown string) {
+							blocks(hookReport{modified: 1, excluded: []map[string]any{excludedGroup("typescript", reason)}}, shown)
+						},
+						Entry("a shell substitution", "outside$(echo)include", "outsideechoinclude"),
+						Entry("a semicolon and a slash", "outside;rm/include", "outsiderminclude"),
+					)
 					DescribeTable("counts every kind of change",
-						func(report hookReport) { blocks(report) },
-						Entry("added only", hookReport{added: 1, excluded: typeScriptTestOnly}),
-						Entry("deleted only", hookReport{deleted: 1, excluded: typeScriptTestOnly}),
-						Entry("untracked only", hookReport{untracked: 1, excluded: typeScriptTestOnly}),
+						func(report hookReport) { blocks(report, "outside_include") },
+						Entry("added only", hookReport{added: 1, excluded: typeScriptOutsideInclude}),
+						Entry("deleted only", hookReport{deleted: 1, excluded: typeScriptOutsideInclude}),
+						Entry("untracked only", hookReport{untracked: 1, excluded: typeScriptOutsideInclude}),
 					)
 				})
 
-				When("one of the three conditions is false (AC-2)", func() {
+				When("one of the three conditions is false", func() {
 					It("passes when nothing changed", func() {
-						staysSilent(hookReport{excluded: typeScriptTestOnly})
+						staysSilent(hookReport{excluded: typeScriptOutsideInclude})
 					})
 					It("passes when a changed file was analyzed", func() {
-						staysSilent(hookReport{modified: 1, filesAnalyzed: 1, excluded: typeScriptTestOnly})
-					})
-					It("passes when only a Go group was excluded, as for a change to _test.go files alone", func() {
-						staysSilent(hookReport{modified: 1, excluded: []map[string]any{excludedGroup("go", "test_only")}})
+						staysSilent(hookReport{modified: 1, filesAnalyzed: 1, excluded: typeScriptOutsideInclude})
 					})
 					It("passes when nothing was excluded", func() {
 						staysSilent(hookReport{modified: 1})
 					})
 					It("passes when only a JavaScript group was excluded", func() {
-						staysSilent(hookReport{modified: 1, excluded: []map[string]any{excludedGroup("javascript", "test_only")}})
+						staysSilent(hookReport{modified: 1, excluded: []map[string]any{excludedGroup("javascript", "outside_include")}})
 					})
 				})
 
@@ -189,7 +214,7 @@ var _ = Describe("the self-review hook does not pass silently when no changed Ty
 
 				When("the review itself did not complete", func() {
 					It("names that problem, not the unanalyzed TypeScript, so one reason is reported", func() {
-						run := runSelfReview(scriptPath(), hookReport{modified: 1, excluded: typeScriptTestOnly}.json(), 3, withJQ)
+						run := runSelfReview(scriptPath(), hookReport{modified: 1, excluded: typeScriptOutsideInclude}.json(), 3, withJQ)
 
 						Expect(run.exitCode).To(Equal(2))
 						Expect(run.stderr).To(ContainSubstring("the review is incomplete"))
@@ -200,13 +225,23 @@ var _ = Describe("the self-review hook does not pass silently when no changed Ty
 		}
 	}
 
+	for scriptName, scriptPath := range scripts {
+		// POSIX does not define \n in a sed replacement (GNU sed does), so the text path splits lines with tr.
+		It(scriptName+" reads no sed expression with a \\n", func() {
+			script, err := os.ReadFile(scriptPath())
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(script)).NotTo(MatchRegexp(`sed (-n )?'[^']*\\n`))
+		})
+	}
+
 	When("the agent expects the json form", func() {
 		It("blocks with the reason in the decision", func() {
-			run := runSelfReview(scripts["scripts/coach-self-review.sh as generated"](), hookReport{modified: 1, excluded: typeScriptTestOnly}.json(), 0, true, "json")
+			run := runSelfReview(scripts["scripts/coach-self-review.sh as generated"](), hookReport{modified: 1, excluded: typeScriptOutsideInclude}.json(), 0, true, "json")
 
 			Expect(run.exitCode).To(Equal(0))
 			Expect(run.stdout).To(ContainSubstring(`"decision":"block"`))
 			Expect(run.stdout).To(ContainSubstring("no changed TypeScript file was analyzed"))
+			Expect(run.stdout).To(ContainSubstring(`excluded for reason \"outside_include\"`))
 		})
 	})
 })

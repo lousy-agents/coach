@@ -1,0 +1,9 @@
+package service
+
+type Account struct {
+	Name string
+}
+
+func Rename(account *Account) {
+	account.Name = "renamed"
+}

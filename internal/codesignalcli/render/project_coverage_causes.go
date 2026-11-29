@@ -21,13 +21,14 @@ var routineDiagnosticCodes = []string{
 	"project_call_unresolved_framework_registration",
 }
 
-// incompleteCauseDiagnostics are the head's coverage diagnostics that can have made it incomplete: none when the head is
-// complete (a diff's base side is then the cause), and otherwise all but the routine ones.
-func incompleteCauseDiagnostics(report *codesignal.Report) []domain.Diagnostic {
-	if report.ProjectCoverage.Complete {
+// incompleteCauseDiagnostics are the coverage's diagnostics that can have made it incomplete: none when it is complete
+// (a diff's other side is then the cause), and otherwise all but the routine ones. The head's and the base's coverage
+// are read by this one rule.
+func incompleteCauseDiagnostics(coverage *domain.Coverage) []domain.Diagnostic {
+	if coverage == nil || coverage.Complete {
 		return nil
 	}
-	return slices.DeleteFunc(slices.Clone(report.ProjectCoverage.Diagnostics), func(diagnostic domain.Diagnostic) bool {
+	return slices.DeleteFunc(slices.Clone(coverage.Diagnostics), func(diagnostic domain.Diagnostic) bool {
 		return slices.Contains(routineDiagnosticCodes, diagnostic.Code)
 	})
 }
@@ -36,12 +37,7 @@ func incompleteCauseDiagnostics(report *codesignal.Report) []domain.Diagnostic {
 // and falls back to the report's own project-coverage diagnostics when the head names none, as when only the base side
 // is incomplete.
 func projectCoverageCauses(report *codesignal.Report) []string {
-	groups := groupProjectDiagnostics(incompleteCauseDiagnostics(report))
-	slices.SortStableFunc(groups, compareByActionability)
-	causes := make([]string, 0, len(groups))
-	for _, group := range groups {
-		causes = append(causes, fmt.Sprintf("%s: %s%s", group.code, group.message, occurrenceSuffix(group.count)))
-	}
+	causes := causeLines(incompleteCauseDiagnostics(report.ProjectCoverage))
 	if len(causes) > 0 {
 		return causes
 	}
@@ -53,9 +49,36 @@ func projectCoverageCauses(report *codesignal.Report) []string {
 	return causes
 }
 
+// baseCoverageCauses names the base's causes by the same rule as the head's, from the coverage the report carries for
+// the base, and none when it carries none.
+func baseCoverageCauses(report *codesignal.Report) []string {
+	return causeLines(incompleteCauseDiagnostics(report.BaseProjectCoverage))
+}
+
+// causeLines merges diagnostics that carry one message and puts a cause the user can act on before a limit of the
+// analysis.
+func causeLines(diagnostics []domain.Diagnostic) []string {
+	groups := groupCauses(diagnostics)
+	slices.SortStableFunc(groups, compareByActionability)
+	causes := make([]string, 0, len(groups))
+	for _, group := range groups {
+		causes = append(causes, fmt.Sprintf("%s: %s%s", strings.Join(group.codes, ", "), group.message, occurrenceSuffix(group.repeats())))
+	}
+	return causes
+}
+
 // compareByActionability puts a limit of the analysis after every cause the user can act on.
-func compareByActionability(a, b projectDiagnosticGroup) int {
-	return limitRank(a.code) - limitRank(b.code)
+func compareByActionability(a, b causeGroup) int {
+	return groupRank(a) - groupRank(b)
+}
+
+// groupRank is a limit's rank only when every code of the group is a limit: a group that one actionable code reports is
+// actionable.
+func groupRank(group causeGroup) int {
+	if slices.ContainsFunc(group.codes, func(code string) bool { return limitRank(code) == 0 }) {
+		return 0
+	}
+	return 1
 }
 
 func limitRank(code string) int {

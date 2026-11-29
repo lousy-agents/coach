@@ -58,14 +58,14 @@ func runSelfReviewInRepo(script, repo string, withJQ bool) hookRun {
 	return run
 }
 
-var _ = Describe("the self-review hook, run against the real coach (#944)", func() {
+var _ = Describe("the self-review hook, run against the real coach (#944, #969)", func() {
 	const service = "export function a(): number {\n  return 1;\n}\n"
 	const editedService = "export function a(): number {\n  return 2;\n}\n"
 
 	for copyName, copyPath := range selfReviewCopies {
 		for modeName, withJQ := range map[string]bool{"with jq": true, "without jq": false} {
 			Describe(copyName+", "+modeName, func() {
-				DescribeTable("a TypeScript change that the tsconfig leaves out is not a silent pass",
+				DescribeTable("a TypeScript change the tsconfig leaves out does not block, because Coach analyzes it or excludes it as a test (#969)",
 					func(tsconfig string) {
 						repo := realCoachRepo(
 							map[string]string{"tsconfig.json": tsconfig, "src/svc.ts": service},
@@ -73,13 +73,23 @@ var _ = Describe("the self-review hook, run against the real coach (#944)", func
 
 						run := runSelfReviewInRepo(copyPath(), repo, withJQ)
 
-						Expect(run.exitCode).To(Equal(2), "stderr: %s", run.stderr)
-						Expect(run.stderr).To(ContainSubstring("no changed TypeScript file was analyzed"))
-						Expect(run.stderr).To(ContainSubstring("coach codesignal --worktree --scope all"))
+						Expect(run.exitCode).To(Equal(0), "stderr: %s", run.stderr)
+						Expect(run.stderr).To(BeEmpty())
 					},
 					Entry("an empty files list", `{"files":[]}`),
 					Entry("an include that names another directory", `{"include":["lib"]}`),
 				)
+
+				It("a TypeScript tests-only edit stays silent, because Coach excludes the test by name (#969)", func() {
+					repo := realCoachRepo(
+						map[string]string{"tsconfig.json": `{"include":["src"]}`, "src/svc.ts": service, "src/svc.test.ts": service},
+						map[string]string{"src/svc.test.ts": editedService})
+
+					run := runSelfReviewInRepo(copyPath(), repo, withJQ)
+
+					Expect(run.exitCode).To(Equal(0), "stderr: %s", run.stderr)
+					Expect(run.stderr).To(BeEmpty())
+				})
 
 				It("a Go change to _test.go files alone stays silent, because that file is correctly excluded", func() {
 					repo := realCoachRepo(
