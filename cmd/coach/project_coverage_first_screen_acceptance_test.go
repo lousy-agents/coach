@@ -195,6 +195,8 @@ var _ = Describe("coach codesignal says on its first screen whether project cove
 		Expect(block).NotTo(ContainSubstring("base "), "the base is healthy, so the block says nothing about it")
 	})
 
+	// Q7 (#282), R1: this lab reproduces #934's wrong answer for 9676ee6e. Red at its parent 71c96812:
+	// the base's cause is folded into the head's line instead of naming each side apart.
 	It("names both sides, not merged, when the head and the base are both incomplete", func() {
 		repo := newTempGitRepo()
 		commitFiles(repo, map[string]string{
@@ -238,6 +240,8 @@ var _ = Describe("coach codesignal says on its first screen whether project cove
 		Expect(header).To(ContainSubstring("project_roots_empty"))
 	})
 
+	// Q7 (#282), R1: this lab reproduces #934's wrong answer for 24df9214. Red at its parent eaffc94e:
+	// with the head complete, a routine head diagnostic is named as the cause.
 	It("names the base side, and no unevaluated head rule, when the head is complete but carries a routine diagnostic (Key B)", func() {
 		lab := healthyFirstScreenLab()
 		lab.files["pkg/handlers/h.go"] = handlersRegisteringAFunction

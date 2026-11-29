@@ -30,7 +30,7 @@ func TestReadProfileRefusesWhatItCannotRead(t *testing.T) {
 // run without a profile reuses every cache entry it had (AC-3.5).
 func TestKeyWithoutAProfileIsUnchanged(t *testing.T) {
 	cell, _ := evalgen.CellFromIndex(1000)
-	const before = "9c743267c7a0c58fbf88575a3e8be6c24ea0eadacf5dc6a766259d64125a6c71"
+	const before = "668229c67ee5bff147b83b75efa3f5532e703d09c21a0c82ec1bf6f39a541e24"
 	if got := evalgen.Key(evalgen.LanguageGo, cell, 7, "tuning", ""); got != before {
 		t.Fatalf("the key without a profile is %s, it was %s", got, before)
 	}

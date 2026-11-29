@@ -1,6 +1,8 @@
 package codesignalcli
 
 import (
+	"slices"
+
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectconfig"
 	"github.com/lousy-agents/coach/pkg/codesignal"
 	"github.com/lousy-agents/coach/pkg/projectmodel"
@@ -59,7 +61,27 @@ func combineProjectCoverage(model, bypass projectmodel.Coverage) projectmodel.Co
 	combined := model
 	combined.Complete = model.Complete && bypass.Complete
 	if len(bypass.Diagnostics) > 0 {
-		combined.Diagnostics = append(append([]projectmodel.Diagnostic(nil), model.Diagnostics...), bypass.Diagnostics...)
+		combined.Diagnostics = unionDiagnostics(model.Diagnostics, bypass.Diagnostics)
 	}
 	return combined
+}
+
+// unionDiagnostics returns the model's diagnostics plus the bypass diagnostics
+// the model does not already report. Each model entry absorbs at most one
+// identical bypass entry, so a cut-short input that the model and the
+// layer-bypass search both see is reported once. Entries the bypass reports on
+// its own are kept, including identical ones for distinct call sites. It is a
+// multiset difference on purpose: the TypeScript caller's diagnosticsExcluding is
+// a set difference (#935), and the two must not be unified.
+func unionDiagnostics(model, bypass []projectmodel.Diagnostic) []projectmodel.Diagnostic {
+	merged := append([]projectmodel.Diagnostic(nil), model...)
+	unabsorbed := append([]projectmodel.Diagnostic(nil), model...)
+	for _, diagnostic := range bypass {
+		if i := slices.Index(unabsorbed, diagnostic); i >= 0 {
+			unabsorbed = slices.Delete(unabsorbed, i, i+1)
+			continue
+		}
+		merged = append(merged, diagnostic)
+	}
+	return merged
 }
