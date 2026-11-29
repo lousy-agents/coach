@@ -14,6 +14,9 @@ func modelFromTSSidecarResponse(meta SnapshotMeta, opts TSSidecarOptions, resp p
 		complete = false
 		diagnostics = append(diagnostics, gaps...)
 	}
+	unlisted, noProjectCovers := rootSourcesUnlistedDiagnostics(rootScopes)
+	diagnostics = append(diagnostics, unlisted...)
+	complete = complete && !noProjectCovers
 
 	return Model{
 		SchemaVersion:     SchemaVersion,
