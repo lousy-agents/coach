@@ -23,7 +23,13 @@ var _ = Describe("coach-eval antipatterns: the count of an expected finding", fu
 		entry := `{"rule_id":"state.hidden_input_mutation","path":"orders/reset.go","subject":"` + subject + `"` + count + `}`
 		return `{"id":"reset","name":"Reset","source":"Meyer","seed":"none","status":"covered","expect":{"bad":[` + entry + `],"good":"none"}}`
 	}
-	signals := func(n int) []string { return strings.Split(strings.TrimSpace(strings.Repeat(signal+" ", n)), " ") }
+	signals := func(n int) []string {
+		reported := make([]string, n)
+		for i := range reported {
+			reported[i] = signal
+		}
+		return reported
+	}
 	run := func(expect string, reported int) generateOutcome {
 		writeFixture(fixtures, "reset", expect, variantFiles(reportOf(signals(reported)...), nil), variantFiles(reportOf(), nil))
 		return runAntipatterns(fixtures, cannedCoach())
