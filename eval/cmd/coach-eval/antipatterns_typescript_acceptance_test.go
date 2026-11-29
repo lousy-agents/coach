@@ -139,6 +139,27 @@ var _ = Describe("coach-eval antipatterns: a TypeScript fixture (GitHub issue #9
 	)
 })
 
+// The pack scans a TypeScript fixture with the real coach, as `mise run eval-antipatterns` does.
+var _ = Describe("coach-eval antipatterns: a TypeScript fixture, scanned by the coach built from this checkout (GitHub issue #986)", func() {
+	It("passes when coach reports the confidence and the advice the fixture's basis gives, which is today's for a function that returns", func() {
+		fixtures := GinkgoT().TempDir()
+		const returning = "export function collectAndReturn(out: string[]): string[] {\n  out.push(\"a\");\n  return out;\n}\n"
+		expect := `{"id":"collect-and-return","name":"Collect and return","source":"Fowler","seed":"none","status":"covered","language":["typescript"],
+ "expect":{"fire":[{"rule_id":"state.hidden_input_mutation","path":"src/a.ts","subject":"collectAndReturn:out","count":1,"confidence":"medium","recommendation":{"contains":["Return a copy"]},"basis":"#268"}]}}`
+		dir := filepath.Join(fixtures, "collect-and-return")
+		Expect(os.MkdirAll(filepath.Join(dir, "fire", "src"), 0o755)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(dir, "expect.json"), []byte(expect), 0o644)).To(Succeed())
+		for name, content := range map[string]string{"tsconfig.json.txt": tsConfig, "src/a.ts.txt": returning} {
+			Expect(os.WriteFile(filepath.Join(dir, "fire", name), []byte(content), 0o644)).To(Succeed())
+		}
+
+		outcome := runAntipatterns(fixtures, antipatternCoach())
+
+		Expect(outcome.exitCode).To(Equal(0), outcome.stderr)
+		Expect(outcome.stdout).To(ContainSubstring(`"pass": 1`))
+	})
+})
+
 // writeFakeCompiler is a tsc that prints the version it is given, in a directory of its own.
 func writeFakeCompiler(version string) string {
 	path := filepath.Join(GinkgoT().TempDir(), "tsc")
