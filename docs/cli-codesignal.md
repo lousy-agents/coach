@@ -70,7 +70,7 @@ Default `--scope` is `production`. `--build-target <pattern>` further limits Go 
 A short text report per signal (`rule_id`, `severity`, `path`, `line`,
 `lifecycle`, `source_scope`, `changed`, `evidence`, why it matters,
 recommendation), or a quiet report if nothing matched. `lifecycle` is `introduced`, `existing`, `resolved`, or `unknown`
-(and `baseline` under `--baseline`). The text report also prints a `policy:` line when a project policy is selected. `--top` caps findings, not diagnostics: diagnostics still print after the findings, so on a large repository the text report can be long. Use `--format json` for machine reads.
+(and `baseline` under `--baseline`). The text report also prints a `policy:` line when a project policy is selected. `--top` caps findings, not diagnostics: diagnostics still print after the findings. The text report prints each project coverage diagnostic once per code and message, adding `(N occurrences)` when an entry repeats, and the header's `diagnostics:` count is followed by `project diagnostics: N`, the number of project coverage diagnostics of every code, when project coverage carries any. `--format json` keeps one entry per diagnostic, each with its `path` where it has one. Use `--format json` for machine reads.
 
 Diff-mode limits (do not treat these as a clean PR):
 
@@ -949,6 +949,8 @@ additionally include `project_provenance` and `project_scope`, and
 `project_next_actions` when a complete scan finds no configured covered
 match. Go schema-2 reports omit those keys.
 
+`project_facts` is filled only by TypeScript project analysis, from its reachability search (`BuildTypeScriptReachabilityFromModel` in `internal/codesignalcli/ts_project_revision.go`). A Go schema-2 report carries `"project_facts": []`, because the Go project backend computes no reachability facts: `BuildGoReachability` has no non-test caller.
+
 Go and TypeScript schema-2 reports include `layer_membership` when the policy
 declares at least one layer and the count could be computed: `head`, and `base`
 when a base revision was analyzed, each with `revision`, `analyzed_files`, and
@@ -1012,6 +1014,11 @@ whole-file additive total: it grows with file length and a split clears it, so
 twice the threshold says nothing about how hard the code is to follow. It is
 still ranked by magnitude among `complexity.branch_density` findings (see
 Report order).
+
+Three rules are gated by counts rather than a metric value, and none emits `high`. Like the four metric thresholds above, these values are fixed in the released `coach`: no flag or policy key changes them.
+
+- `structure.constructor_density` and `structure.pointer_return_density` report a file's `constructor_func` or `pointer_return` findings only when that file has at least 2 findings of that kind (`densityGateThreshold` in `pkg/codesignal/registry.go`). Below that, they are ignored. Both emit `low`.
+- `structure.react_component_orchestration_density` emits `medium` for a TypeScript or TSX component with at least 3 unique state domains, at least 1 coordinated transition and at least 3 workspace branches (`reactStateDomainMinUnique`, `reactStateDomainMinTransitions` and `reactStateDomainMinBranches` in `pkg/codesignal/rule_react_orchestration.go`). It also needs one supporting signal: an effect transition that updates two or more bindings, any transition that updates three or more, an imperative UI call, or a shared panel dependency (`reactOrchestrationSupportingMet` in the same file).
 
 Only `complexity.cognitive_complexity` and `complexity.max_nesting_depth` can
 emit `high`, so `--min-severity high` shows only those two rules. Every other

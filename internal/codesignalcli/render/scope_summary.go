@@ -30,8 +30,8 @@ func renderDiffSummary(b *strings.Builder, report *codesignal.Report) {
 		fmt.Fprintf(b, "scope: %s, filtered: %d, ", report.Scope.AppliedScope, filtered)
 	}
 
-	fmt.Fprintf(b, "files analyzed: %d, active signals: %d, diagnostics: %d\n",
-		report.Summary.FilesAnalyzed, report.Summary.ActiveSignals, len(report.Diagnostics))
+	fmt.Fprintf(b, "files analyzed: %d, active signals: %d, diagnostics: %d%s\n",
+		report.Summary.FilesAnalyzed, report.Summary.ActiveSignals, len(report.Diagnostics), projectDiagnosticsClause(report))
 }
 
 func renderBaselineSummary(b *strings.Builder, report *codesignal.Report) {
@@ -51,9 +51,19 @@ func renderBaselineSummary(b *strings.Builder, report *codesignal.Report) {
 		excluded = sumCoverageGroups(report.Coverage.Excluded)
 	}
 
-	fmt.Fprintf(b, "%s: %d, analyzed: %d, unsupported: %d, excluded: %d, unanalyzable: %d, active signals: %d, diagnostics: %d\n",
-		discoveredLabel(report), tracked, analyzed, unsupported, excluded, unanalyzable, report.Summary.ActiveSignals, len(report.Diagnostics))
+	fmt.Fprintf(b, "%s: %d, analyzed: %d, unsupported: %d, excluded: %d, unanalyzable: %d, active signals: %d, diagnostics: %d%s\n",
+		discoveredLabel(report), tracked, analyzed, unsupported, excluded, unanalyzable, report.Summary.ActiveSignals, len(report.Diagnostics), projectDiagnosticsClause(report))
 	renderPolicyDisclosure(b, report)
+}
+
+// projectDiagnosticsClause names the second diagnostic scope: the header's
+// diagnostics count covers report.Diagnostics only, while project coverage
+// diagnostics print in their own section further down.
+func projectDiagnosticsClause(report *codesignal.Report) string {
+	if report.ProjectCoverage == nil || len(report.ProjectCoverage.Diagnostics) == 0 {
+		return ""
+	}
+	return fmt.Sprintf(", project diagnostics: %d", len(report.ProjectCoverage.Diagnostics))
 }
 
 // discoveredLabel names what the discovered count covers. A --worktree scan
