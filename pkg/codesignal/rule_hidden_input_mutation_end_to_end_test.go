@@ -20,14 +20,14 @@ func TestHiddenInputMutation_EndToEndPerLanguage(t *testing.T) {
 			srcPath:        "../../internal/jsbridge/testdata/parity/ts_mutates_input.src",
 			resultPath:     "example/mutate.ts",
 			lang:           semantics.LanguageTypeScript,
-			wantConfidence: "medium",
+			wantConfidence: "low",
 		},
 		{
 			name:           "tsx",
 			srcPath:        "../../internal/jsbridge/testdata/parity/tsx_mutates_input.src",
 			resultPath:     "example/mutate.tsx",
 			lang:           semantics.LanguageTSX,
-			wantConfidence: "medium",
+			wantConfidence: "low",
 		},
 	}
 

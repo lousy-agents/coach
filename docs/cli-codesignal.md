@@ -945,7 +945,7 @@ When `signals_withheld` is present, `active_signals == len(signals) +
 below_min_severity + beyond_top`, reading an absent key as `0`. In a
 `schema_version: "2"` report, `project_changes[]` is shortened to the changes
 whose mirrored signal survived, so `len(project_changes)` can also be below
-`project_summary.active_changes`, which keeps the full count. `project_summary.unknown_changes` counts the changes whose lifecycle is `unknown` (coverage was incomplete), so a report whose findings are all `unknown` no longer shows `active_changes` with every other counter at 0; the text line is `Project summary: active=N, introduced=N, existing=N, resolved=N, baseline=N, unknown=N`. Each project
+`project_summary.active_changes`, which keeps the full count. `project_summary.unknown_changes` counts the changes whose lifecycle is `unknown` (coverage was incomplete), so a report whose findings are all `unknown` no longer shows `active_changes` with every other counter at 0; the text line is `Project summary: active=N, introduced=N, existing=N, resolved=N, baseline=N, unknown=N`. `summary.active_signals` counts every signal, file-local and project, while `project_summary.active_changes` counts the project ones alone, so the first is the larger whenever the report holds a file-local finding: with `--base`, one in a changed file; with `--baseline` or `--worktree` alone, one in any analyzed file. When the two differ, the text header names both kinds: `active signals: 19 (2 file-local, 17 project)`. When they agree, or no project policy is selected, the header is the plain number. Each project
 change is also a signal, so the withheld ones are already counted in
 `below_min_severity` and `beyond_top`. See
 [Narrowing the rendered report](#narrowing-the-rendered-report).
@@ -1202,6 +1202,27 @@ File-local (no project policy selected):
 | `coupling.deep_relative_import` | TypeScript/TSX imports |
 | `complexity.cognitive_complexity` | per-function score (threshold in codesignal) |
 | `structure.react_component_orchestration_density` | TS/TSX component facts |
+
+For TypeScript, `state.hidden_input_mutation` reports a mutation of a parameter that the
+function declares as an output at `confidence: low`, with advice that does not ask for a returned
+value. A parameter is a declared output when the function's own return type is written and is exactly
+`void`, and the parameter's own type is written and is not `readonly` (neither `readonly T[]` nor
+`Readonly<T>`, `ReadonlyArray<T>`, `ReadonlyMap<K, V>` or `ReadonlySet<T>`, in parentheses or not, or any
+member of a union or an intersection spelled that way). Every
+other mutation keeps `confidence: medium` and the advice to return a copy: a function with no written
+return type, a `Promise<void>`, a parameter with no written type, a `readonly` parameter, and a direct
+assignment (`cfg.name = x`, `cfg["name"] = x`, `cfg.count++`, `delete cfg.name`, with the parameter in
+parentheses, non-null or a type assertion, and a member declared with a quoted key) to a member that the parameter's own
+inline object type declares `readonly` (`cfg: { readonly name: string }`), whose mutation contradicts its
+declared type; the writes through one parameter of one function are one finding, so one such write keeps
+`medium` for all of them. A write to another member of that type, and a mutating call through a `readonly`
+member (`cfg.list.push(x)`, whose binding is `readonly` and whose array is not), are still outputs.
+
+Only the parameter's own annotation is read, with no lookup, so these forms do not count as `readonly`:
+a named interface, a type alias (including a same-file `type RO = readonly string[]`), an object type
+inside a union or an intersection, a member of a nested inline type, and a write through an index that is
+not a string literal (`cfg[key] = x`), a string key with an escape sequence (`cfg["a\nb"] = x`, which is never taken for a member named `b`), a numeric key (`cfg[0] = x`, `readonly 0: string`), and a readonly index signature (`{ readonly [k: string]: number }`). A key is compared as it is written. Nothing is hidden and no finding is added or removed;
+only the confidence and the advice differ.
 
 With a selected project policy (`--project-config` or discovery): `architecture.layer_violation` and, when
 `required_layer` is set, `architecture.layer_bypass` (Go and TypeScript).
