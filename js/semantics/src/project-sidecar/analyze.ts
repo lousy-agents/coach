@@ -35,7 +35,7 @@ export function analyzeProject(opts: AnalyzeOptions): AnalyzeResult {
     return emptyComplete(counts, opts.files, opts.roots, snapshot);
   }
   if (deadline !== undefined && Date.now() >= deadline) {
-    return timeoutBeforeStart(counts, opts.timeoutMs ?? 0, opts.roots, snapshot);
+    return timeoutBeforeStart(counts, opts.timeoutMs ?? 0, opts.roots, snapshot, opts.files);
   }
 
   const api = startAnalysisAPI(snapshot, opts.compiler.api, opts.tsserverPath);
@@ -54,21 +54,22 @@ function emptyComplete(
 ): AnalyzeResult {
   const hasTsSources = files.some((f) => f.path.endsWith(".ts") || f.path.endsWith(".tsx"));
   return hasTsSources
-    ? sourcesWithNoProjectConfigResult(counts, roots, snapshot)
-    : vacuousProjectResult(counts, roots, snapshot);
+    ? sourcesWithNoProjectConfigResult(counts, roots, snapshot, files)
+    : vacuousProjectResult(counts, roots, snapshot, files);
 }
 
 function emptyAnalysisResult(
   coverage: Coverage,
   roots: readonly string[] | undefined,
   snapshot: ProjectSnapshot,
+  files: readonly ProjectFile[],
 ): AnalyzeResult {
   return {
     edges: [],
     callGraph: [],
     reachabilityFacts: [],
     coverage,
-    rootScopes: computeRootScopes(roots, [], snapshot, new Set()),
+    rootScopes: computeRootScopes(roots, [], snapshot, new Set(), files),
   };
 }
 
@@ -76,14 +77,16 @@ function vacuousProjectResult(
   counts: Record<string, number>,
   roots: readonly string[] | undefined,
   snapshot: ProjectSnapshot,
+  files: readonly ProjectFile[],
 ): AnalyzeResult {
-  return emptyAnalysisResult({ phase: SIDECAR_PHASE, complete: true, counts }, roots, snapshot);
+  return emptyAnalysisResult({ phase: SIDECAR_PHASE, complete: true, counts }, roots, snapshot, files);
 }
 
 function sourcesWithNoProjectConfigResult(
   counts: Record<string, number>,
   roots: readonly string[] | undefined,
   snapshot: ProjectSnapshot,
+  files: readonly ProjectFile[],
 ): AnalyzeResult {
   return emptyAnalysisResult(
     {
@@ -96,6 +99,7 @@ function sourcesWithNoProjectConfigResult(
     },
     roots,
     snapshot,
+    files,
   );
 }
 
@@ -104,6 +108,7 @@ function timeoutBeforeStart(
   timeoutMs: number,
   roots: readonly string[] | undefined,
   snapshot: ProjectSnapshot,
+  files: readonly ProjectFile[],
 ): AnalyzeResult {
   return emptyAnalysisResult(
     {
@@ -115,6 +120,7 @@ function timeoutBeforeStart(
     },
     roots,
     snapshot,
+    files,
   );
 }
 
@@ -170,6 +176,6 @@ function runProjects(
       budgets: deadline !== undefined ? { timeout_ms: opts.timeoutMs ?? 0 } : undefined,
       diagnostics: diagnostics.length > 0 ? canonicalizeDiagnostics(diagnostics) : undefined,
     },
-    rootScopes: computeRootScopes(opts.roots, projects, snapshot, visited),
+    rootScopes: computeRootScopes(opts.roots, projects, snapshot, visited, opts.files),
   };
 }

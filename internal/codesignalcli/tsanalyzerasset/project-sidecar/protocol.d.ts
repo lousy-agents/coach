@@ -80,6 +80,8 @@ export interface RootScopeFact {
     analyzed_files: number;
     analyzed_paths?: string[];
     unanalyzed_paths?: string[];
+    unlisted_paths?: string[];
+    listed_files?: number;
 }
 export declare const KIND_POSSIBLE_CALL_REACHABILITY = "possible_call_reachability";
 /** One node in a ReachabilityFactWire.path, mirroring internal/projectbridge.ReachabilityStepFact. */

@@ -17,7 +17,7 @@ export function analyzeProject(opts) {
         return emptyComplete(counts, opts.files, opts.roots, snapshot);
     }
     if (deadline !== undefined && Date.now() >= deadline) {
-        return timeoutBeforeStart(counts, opts.timeoutMs ?? 0, opts.roots, snapshot);
+        return timeoutBeforeStart(counts, opts.timeoutMs ?? 0, opts.roots, snapshot, opts.files);
     }
     const api = startAnalysisAPI(snapshot, opts.compiler.api, opts.tsserverPath);
     try {
@@ -30,22 +30,22 @@ export function analyzeProject(opts) {
 function emptyComplete(counts, files, roots, snapshot) {
     const hasTsSources = files.some((f) => f.path.endsWith(".ts") || f.path.endsWith(".tsx"));
     return hasTsSources
-        ? sourcesWithNoProjectConfigResult(counts, roots, snapshot)
-        : vacuousProjectResult(counts, roots, snapshot);
+        ? sourcesWithNoProjectConfigResult(counts, roots, snapshot, files)
+        : vacuousProjectResult(counts, roots, snapshot, files);
 }
-function emptyAnalysisResult(coverage, roots, snapshot) {
+function emptyAnalysisResult(coverage, roots, snapshot, files) {
     return {
         edges: [],
         callGraph: [],
         reachabilityFacts: [],
         coverage,
-        rootScopes: computeRootScopes(roots, [], snapshot, new Set()),
+        rootScopes: computeRootScopes(roots, [], snapshot, new Set(), files),
     };
 }
-function vacuousProjectResult(counts, roots, snapshot) {
-    return emptyAnalysisResult({ phase: SIDECAR_PHASE, complete: true, counts }, roots, snapshot);
+function vacuousProjectResult(counts, roots, snapshot, files) {
+    return emptyAnalysisResult({ phase: SIDECAR_PHASE, complete: true, counts }, roots, snapshot, files);
 }
-function sourcesWithNoProjectConfigResult(counts, roots, snapshot) {
+function sourcesWithNoProjectConfigResult(counts, roots, snapshot, files) {
     return emptyAnalysisResult({
         phase: SIDECAR_PHASE,
         complete: false,
@@ -53,16 +53,16 @@ function sourcesWithNoProjectConfigResult(counts, roots, snapshot) {
         diagnostics: [
             { code: "ts_no_project_config", message: "no tsconfig.json was discovered while .ts/.tsx sources were provided" },
         ],
-    }, roots, snapshot);
+    }, roots, snapshot, files);
 }
-function timeoutBeforeStart(counts, timeoutMs, roots, snapshot) {
+function timeoutBeforeStart(counts, timeoutMs, roots, snapshot, files) {
     return emptyAnalysisResult({
         phase: SIDECAR_PHASE,
         complete: false,
         counts,
         budgets: { timeout_ms: timeoutMs },
         diagnostics: [{ code: "ts_sidecar_timeout", message: "timeout_ms exceeded before analysis started" }],
-    }, roots, snapshot);
+    }, roots, snapshot, files);
 }
 function startAnalysisAPI(snapshot, ApiCtor, tsserverPath) {
     try {
@@ -108,7 +108,7 @@ function runProjects(api, snapshot, tsconfigPaths, opts, deadline, counts) {
             budgets: deadline !== undefined ? { timeout_ms: opts.timeoutMs ?? 0 } : undefined,
             diagnostics: diagnostics.length > 0 ? canonicalizeDiagnostics(diagnostics) : undefined,
         },
-        rootScopes: computeRootScopes(opts.roots, projects, snapshot, visited),
+        rootScopes: computeRootScopes(opts.roots, projects, snapshot, visited, opts.files),
     };
 }
 //# sourceMappingURL=analyze.js.map

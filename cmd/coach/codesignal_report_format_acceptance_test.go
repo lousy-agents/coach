@@ -118,7 +118,8 @@ var _ = Describe("coach codesignal", func() {
 			Expect(document).To(HaveKey("signals"))
 			Expect(document).To(HaveKey("diagnostics"))
 			Expect(document).To(HaveKey("coverage"))
-			Expect(document).To(HaveLen(6), "JSON mode must not add CLI-only fields around codesignal.Report")
+			Expect(document).To(HaveKey("incomplete_causes"))
+			Expect(document).To(HaveLen(7), "JSON mode must not add CLI-only fields around codesignal.Report")
 		})
 
 		It("emits empty coverage.excluded and coverage.unsupported arrays when scope excludes nothing", func() {
