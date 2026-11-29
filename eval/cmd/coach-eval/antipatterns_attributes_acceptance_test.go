@@ -1,0 +1,155 @@
+package main_test
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+const (
+	attributeRule    = "state.hidden_input_mutation"
+	attributePath    = "orders/reset.go"
+	attributeSubject = "Reset:c"
+	adviceReported   = "This parameter is a declared out-parameter; consider readonly on the parameters that are only read."
+)
+
+type reportedSignal struct{ confidence, recommendation string }
+
+// reportWithAttributes is a coach report whose signals carry the confidence and the advice coach gives them.
+func reportWithAttributes(signals ...reportedSignal) string {
+	var entries []string
+	for _, signal := range signals {
+		entry, _ := json.Marshal(map[string]string{
+			"rule_id": attributeRule, "path": attributePath, "subject": attributeSubject,
+			"confidence": signal.confidence, "recommendation": signal.recommendation,
+		})
+		entries = append(entries, string(entry))
+	}
+	return `{"signals":[` + strings.Join(entries, ",") + `]}`
+}
+
+// expectedWith is a covered fixture whose bad variant expects one finding, with the extra JSON members given.
+func expectedWith(members string) string {
+	if members != "" {
+		members = "," + members
+	}
+	return `{"id":"reset","name":"Reset","source":"Meyer","seed":"none","status":"covered","expect":{"bad":[{"rule_id":"` +
+		attributeRule + `","path":"` + attributePath + `","subject":"` + attributeSubject + `"` + members + `}],"good":"none"}}`
+}
+
+var _ = Describe("coach-eval antipatterns: the confidence and the advice of an expected finding (GitHub issue #986)", func() {
+	var fixtures string
+
+	BeforeEach(func() { fixtures = GinkgoT().TempDir() })
+
+	run := func(expect string, reported ...reportedSignal) generateOutcome {
+		writeFixture(fixtures, "reset", expect, variantFiles(reportWithAttributes(reported...), nil), variantFiles(reportOf(), nil))
+		return runAntipatterns(fixtures, cannedCoach())
+	}
+	low := reportedSignal{"low", adviceReported}
+	medium := reportedSignal{"medium", "Return a copy instead of mutating the caller's value."}
+
+	DescribeTable("passes when what the expectation states is met, and ignores what it does not state",
+		func(members string, reported reportedSignal) {
+			outcome := run(expectedWith(members), reported)
+
+			Expect(outcome.exitCode).To(Equal(0), outcome.stderr)
+		},
+		Entry("no attribute stated, any confidence and advice", "", medium),
+		Entry("the confidence met", `"confidence":"low","basis":"#268"`, low),
+		Entry("a fragment the advice holds", `"recommendation":{"contains":["out-parameter"]},"basis":"#268"`, low),
+		Entry("a fragment the advice must not hold, and it does not", `"recommendation":{"excludes":["Return a copy"]},"basis":"#268"`, low),
+		Entry("all of them, with a count", `"count":1,"confidence":"low","recommendation":{"contains":["readonly"],"excludes":["Return a copy"]},"basis":"#268"`, low),
+	)
+
+	DescribeTable("exits 1 and names the finding and what differs when a stated attribute is not met",
+		func(members, differs string, reported reportedSignal) {
+			outcome := run(expectedWith(members), reported)
+
+			Expect(outcome.exitCode).To(Equal(1), outcome.stderr)
+			Expect(outcome.stderr).To(ContainSubstring(attributeSubject))
+			Expect(outcome.stderr).To(ContainSubstring(differs))
+		},
+		Entry("the confidence differs", `"confidence":"low","basis":"#268"`, "confidence: expected low, got medium", medium),
+		Entry("a fragment the advice must hold is missing", `"recommendation":{"contains":["out-parameter"]},"basis":"#268"`, `advice does not contain "out-parameter"`, medium),
+		Entry("a fragment the advice must not hold is there", `"recommendation":{"excludes":["Return a copy"]},"basis":"#268"`, `advice contains "Return a copy"`, medium),
+	)
+
+	It("holds every reported signal of the finding to the stated attributes, not only the first", func() {
+		outcome := run(expectedWith(`"count":2,"confidence":"low","basis":"#268"`), low, medium)
+
+		Expect(outcome.exitCode).To(Equal(1), outcome.stderr)
+		Expect(outcome.stderr).To(ContainSubstring("confidence: expected low, got medium"))
+	})
+
+	DescribeTable("exits 2 and names the fixture when the expectation is not one the schema allows",
+		func(members, problem string) {
+			outcome := run(expectedWith(members), low)
+
+			Expect(outcome.exitCode).To(Equal(2), outcome.stderr)
+			Expect(outcome.stderr).To(ContainSubstring("reset"))
+			Expect(outcome.stderr).To(ContainSubstring(problem))
+		},
+		Entry("a confidence with no basis", `"confidence":"low"`, "basis"),
+		Entry("advice with no basis", `"recommendation":{"contains":["readonly"]}`, "basis"),
+		Entry("a confidence that is not low, medium or high", `"confidence":"urgent","basis":"#268"`, "urgent"),
+		Entry("a fragment that is the whole sentence", fmt.Sprintf(`"recommendation":{"contains":[%q]},"basis":"#268"`, strings.Repeat("a", 81)), "80"),
+		Entry("advice that asserts nothing", `"recommendation":{},"basis":"#268"`, "asserts nothing"),
+		Entry("a basis that has words beside the pointer", `"confidence":"low","basis":"#268 copied from a run"`, "one pointer"),
+		Entry("a member the schema does not define, which would otherwise be ignored", `"confidnce":"low"`, "confidnce"),
+		Entry("a basis that points at a run", `"confidence":"low","basis":"eval/runs/42.json"`, "one pointer"),
+	)
+
+	It("exits 2 when two expected findings of one variant name one place and give it different counts", func() {
+		entry := func(count int) string {
+			return fmt.Sprintf(`{"rule_id":%q,"path":%q,"subject":%q,"count":%d,"basis":"#268"}`, attributeRule, attributePath, attributeSubject, count)
+		}
+		twice := `{"id":"reset","name":"Reset","source":"Meyer","seed":"none","status":"covered","expect":{"bad":[` + entry(1) + `,` + entry(2) + `],"good":"none"}}`
+
+		outcome := run(twice, low)
+
+		Expect(outcome.exitCode).To(Equal(2), outcome.stderr)
+		Expect(outcome.stderr).To(ContainSubstring("reset"))
+		Expect(outcome.stderr).To(ContainSubstring("count"))
+	})
+
+	Describe("a basis that points into docs/", func() {
+		var repository string
+
+		BeforeEach(func() {
+			repository = GinkgoT().TempDir()
+			Expect(os.MkdirAll(filepath.Join(repository, "docs"), 0o755)).To(Succeed())
+			Expect(os.WriteFile(filepath.Join(repository, "docs", "rules.md"), []byte("# Rules\n\n## state.hidden_input_mutation\n\nText.\n"), 0o644)).To(Succeed())
+		})
+
+		runWith := func(basis string) generateOutcome {
+			writeFixture(fixtures, "reset", expectedWith(`"confidence":"low","basis":"`+basis+`"`), variantFiles(reportWithAttributes(low), nil), variantFiles(reportOf(), nil))
+			return runAntipatterns(fixtures, cannedCoach(), "--repo", repository)
+		}
+
+		DescribeTable("passes when the file exists and the anchor, when there is one, is a heading of it",
+			func(basis string) {
+				Expect(runWith(basis).exitCode).To(Equal(0))
+			},
+			Entry("the file", "docs/rules.md"),
+			Entry("a heading of the file", "docs/rules.md#statehidden_input_mutation"),
+			Entry("an issue, which is not looked up", "#268"),
+		)
+
+		DescribeTable("exits 2 and names the basis when what it points at is not there",
+			func(basis string) {
+				outcome := runWith(basis)
+
+				Expect(outcome.exitCode).To(Equal(2), outcome.stderr)
+				Expect(outcome.stderr).To(ContainSubstring(basis))
+			},
+			Entry("a file that does not exist", "docs/missing.md"),
+			Entry("an anchor the file has no heading for", "docs/rules.md#no-such-heading"),
+		)
+	})
+})
