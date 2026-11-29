@@ -1,0 +1,5 @@
+package reprotor
+
+type A struct{ N int }
+
+func NewA(n int) *A { return &A{N: n} }
