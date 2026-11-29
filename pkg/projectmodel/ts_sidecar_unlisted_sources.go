@@ -8,14 +8,15 @@ import "fmt"
 
 // rootSourcesUnlistedDiagnostics names each root with TypeScript sources that no tsconfig read in the scan lists, and
 // says whether the model is incomplete because of one. A root that no project lists a file of is incomplete: none of
-// its findings can be there. A root with a project that lists some of it keeps `complete` as it was, until the owner
-// rules on what `complete` promises where a policy's roots and a tsconfig disagree (#1031).
+// its findings can be there. A project lists a file of a root wherever its tsconfig is: a nested root, or a sibling
+// that a tsconfig outside it includes, is listed. A root with a project that lists some of it keeps `complete` as it
+// was, until the owner rules on what `complete` promises where a policy's roots and a tsconfig disagree (#1031).
 func rootSourcesUnlistedDiagnostics(scopes []RootScope) (diagnostics []Diagnostic, incomplete bool) {
 	for _, scope := range scopes {
 		if len(scope.UnlistedPaths) == 0 {
 			continue
 		}
-		covered := scope.CandidateFiles > 0
+		covered := scope.CandidateFiles > 0 || scope.ListedFiles > 0
 		diagnostics = append(diagnostics, Diagnostic{
 			Code:    DiagRootSourcesUnlisted,
 			Message: rootSourcesUnlistedMessage(scope.Root, len(scope.UnlistedPaths), covered),

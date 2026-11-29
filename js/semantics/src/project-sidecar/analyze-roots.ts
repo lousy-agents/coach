@@ -15,10 +15,21 @@ export function computeRootScopes(
   if (!roots || roots.length === 0) return undefined;
   const normalizedRoots = [...new Set(roots.map(normalizeRoot))].sort();
   const dropRoot = testHookDropRoot !== undefined ? normalizeRoot(testHookDropRoot) : undefined;
-  const unlisted = unlistedSources(projects, snapshot, files);
+  const listed = listedByAnyProject(projects, snapshot);
+  const unlisted = unlistedSources(listed, snapshot, files);
+  const listedPaths = [...listed].map((path) => fromVirtualPath(path)).filter((path): path is string => path !== undefined);
   return normalizedRoots
     .filter((root) => root !== dropRoot)
-    .map((root) => rootScopeFor(root, projects, snapshot, visited, unlisted));
+    .map((root) => rootScopeFor(root, projects, snapshot, visited, unlisted, listedPaths));
+}
+
+/** The files the opened projects list (rootFiles), wherever each project's tsconfig is. */
+function listedByAnyProject(projects: readonly Project[], snapshot: ProjectSnapshot): Set<string> {
+  const listed = new Set<string>();
+  for (const project of projects) {
+    for (const virtualPath of project.rootFiles) listed.add(snapshot.canonicalizeVirtualPath(virtualPath));
+  }
+  return listed;
 }
 
 /**
@@ -26,11 +37,7 @@ export function computeRootScopes(
  * file it only imports is analysed with it but not listed, so it is unlisted here. A source under a dot-prefixed
  * directory is left out, as the compiler's default include leaves it out.
  */
-function unlistedSources(projects: readonly Project[], snapshot: ProjectSnapshot, files: readonly ProjectFile[]): string[] {
-  const listed = new Set<string>();
-  for (const project of projects) {
-    for (const virtualPath of project.rootFiles) listed.add(snapshot.canonicalizeVirtualPath(virtualPath));
-  }
+function unlistedSources(listed: ReadonlySet<string>, snapshot: ProjectSnapshot, files: readonly ProjectFile[]): string[] {
   return files
     .map((file) => file.path)
     .filter((path) => isDefaultIncluded(path) && !listed.has(snapshot.canonicalizeVirtualPath(toVirtualPath(path))))
@@ -47,6 +54,7 @@ function rootScopeFor(
   snapshot: ProjectSnapshot,
   visited: ReadonlySet<string>,
   unlisted: readonly string[],
+  listedPaths: readonly string[],
 ): RootScopeFact {
   const candidates = new Set<string>();
   for (const project of projects) {
@@ -65,6 +73,7 @@ function rootScopeFor(
   analyzedPaths.sort();
   unanalyzedPaths.sort();
   const unlistedPaths = unlisted.filter((path) => isWithinRoot(path, root));
+  const listedFiles = listedPaths.filter((path) => isWithinRoot(path, root)).length;
   return {
     root,
     candidate_files: candidates.size,
@@ -72,5 +81,6 @@ function rootScopeFor(
     analyzed_paths: analyzedPaths.length > 0 ? analyzedPaths : undefined,
     unanalyzed_paths: unanalyzedPaths.length > 0 ? unanalyzedPaths : undefined,
     unlisted_paths: unlistedPaths.length > 0 ? unlistedPaths : undefined,
+    listed_files: listedFiles > 0 ? listedFiles : undefined,
   };
 }
