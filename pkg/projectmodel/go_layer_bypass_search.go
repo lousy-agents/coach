@@ -3,21 +3,23 @@ package projectmodel
 import "fmt"
 
 // layerBypassSearch is the result of one source/sink witness search.
-// truncatedSearch reflects this search's own budget (MaxSearchNodes, ctx
-// wall-time/cancellation) plus the one non-budget case, ambiguousLayer,
-// where the search never runs at all. It does not reflect
-// callGraphIncomplete or !dirsComplete: both already carry their own
-// diagnostic and already force complete to false, and both already force
-// every pair to skip as truncated. Folding either into truncatedSearch
-// would additionally claim a project_layer_bypass_budget_exceeded that
-// never happened -- e.g. a call-graph dead end at a local-targeted
-// synthetic wrapper, or a root load failure.
+// truncatedSearch reflects only this search's own budget (MaxSearchNodes, ctx
+// wall-time/cancellation), so it alone claims a
+// project_layer_bypass_budget_exceeded. layerNotApplied marks the search that
+// never ran because the required layer had no node to remove; that cause has its
+// own diagnostic and is not a budget. Neither reflects callGraphIncomplete or
+// !dirsComplete: both already carry their own diagnostic and already force
+// complete to false, and both already force every pair to skip as truncated.
+// Folding either into truncatedSearch would additionally claim a
+// project_layer_bypass_budget_exceeded that never happened -- e.g. a call-graph
+// dead end at a local-targeted synthetic wrapper, or a root load failure.
 type layerBypassSearch struct {
 	witnesses            []LayerBypassWitness
 	evaluated            int
 	truncatedPairs       int
 	nodesVisited         int
 	truncatedSearch      bool
+	layerNotApplied      bool
 	unclassifiedNodeSeen bool
 }
 

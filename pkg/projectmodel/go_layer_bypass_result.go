@@ -5,11 +5,11 @@ import (
 	"time"
 )
 
-func assembleLayerBypassResult(loaded *loadedGoSnapshot, callGraph CallGraphResult, sources, sinks []string, requiredLayerNodes map[string]bool, search layerBypassSearch, sourceDiagnostics, dirDiagnostics []Diagnostic, sourcesComplete, dirsComplete bool, ambiguity layerAmbiguity, opts LayerBypassOptions, start time.Time, memDelta int64) LayerBypassResult {
+func assembleLayerBypassResult(loaded *loadedGoSnapshot, callGraph CallGraphResult, sources, sinks []string, requiredLayerNodes map[string]bool, search layerBypassSearch, sourceDiagnostics, dirDiagnostics []Diagnostic, sourcesComplete, dirsComplete bool, layerCause goLayerCause, opts LayerBypassOptions, start time.Time, memDelta int64) LayerBypassResult {
 	diagnostics := append([]Diagnostic{}, callGraph.Coverage.Diagnostics...)
 	diagnostics = append(diagnostics, sourceDiagnostics...)
 	diagnostics = append(diagnostics, dirDiagnostics...)
-	diagnostics = ambiguity.diagnostics(diagnostics, opts.RequiredLayer, search.unclassifiedNodeSeen)
+	diagnostics = layerCause.diagnostics(diagnostics, opts.RequiredLayer, search.unclassifiedNodeSeen)
 	if search.truncatedSearch && !containsDiagnosticCode(diagnostics, DiagLayerBypassBudgetExceeded) {
 		diagnostics = append(diagnostics, Diagnostic{Code: DiagLayerBypassBudgetExceeded})
 	}
@@ -27,7 +27,7 @@ func assembleLayerBypassResult(loaded *loadedGoSnapshot, callGraph CallGraphResu
 		Algorithm: LayerBypassAlgorithm,
 		Coverage: canonicalCoverage(Coverage{
 			Phase:    "go_layer_bypass",
-			Complete: callGraph.Coverage.Complete && sourcesComplete && dirsComplete && !search.truncatedSearch,
+			Complete: callGraph.Coverage.Complete && sourcesComplete && dirsComplete && !search.truncatedSearch && !search.layerNotApplied,
 			Counts: map[string]int{
 				"sources_identified":               len(sources),
 				"sinks_pinned":                     len(sinks),

@@ -42,7 +42,7 @@ func (s *goReachabilitySourceSearch) collectRoot(ctx context.Context, loaded *lo
 	}
 	if root.loadErr != nil {
 		s.complete = false
-		s.diagnostics = append(s.diagnostics, Diagnostic{Code: DiagReachabilitySourceLoadFailed, Path: root.dir, Message: stripTempDir(root.loadErr.Error(), loaded.tempDir)})
+		s.diagnostics = append(s.diagnostics, Diagnostic{Code: DiagReachabilitySourceLoadFailed, Path: root.dir, Message: loadFailureMessage(root.loadErr, loaded.tempDir)})
 		return false
 	}
 	for _, p := range root.pkgs {
