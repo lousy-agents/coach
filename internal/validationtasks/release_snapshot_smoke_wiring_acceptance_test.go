@@ -2,6 +2,7 @@ package validationtasks
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -11,12 +12,23 @@ import (
 const linuxSnapshotArchive = "dist/coach_linux_x86_64.tar.gz"
 
 func stepRunsSmokeOn(step parsedWorkflowStep, archive string) bool {
-	for _, line := range strings.Split(step.Run, "\n") {
-		if strings.TrimSpace(line) == releaseArchiveSmokeScript+" "+archive {
-			return true
-		}
+	return slices.ContainsFunc(strings.Split(step.Run, "\n"), func(line string) bool {
+		return strings.TrimSpace(line) == releaseArchiveSmokeScript+" "+archive
+	})
+}
+
+func runsLinuxSmoke(step parsedWorkflowStep) bool { return stepRunsSmokeOn(step, linuxSnapshotArchive) }
+
+func isGoReleaserStep(step parsedWorkflowStep) bool {
+	return strings.Contains(step.Uses, "goreleaser/goreleaser-action@")
+}
+
+func jobNames(workflow parsedWorkflow) []string {
+	names := make([]string, 0, len(workflow.Jobs))
+	for name := range workflow.Jobs {
+		names = append(names, name)
 	}
-	return false
+	return names
 }
 
 var _ = Describe("the release snapshot runs the packaged Linux binary (#276)", func() {
@@ -32,27 +44,17 @@ var _ = Describe("the release snapshot runs the packaged Linux binary (#276)", f
 
 	It("runs the smoke script on the linux_x86_64 archive in a step after GoReleaser builds it", func() {
 		steps := release.parsed.Jobs["snapshot"].Steps
-		goreleaser, smoke := -1, -1
-		for i, step := range steps {
-			if strings.Contains(step.Uses, "goreleaser/goreleaser-action@") {
-				goreleaser = i
-			}
-			if stepRunsSmokeOn(step, linuxSnapshotArchive) {
-				smoke = i
-			}
-		}
+		goreleaser := slices.IndexFunc(steps, isGoReleaserStep)
+		smoke := slices.IndexFunc(steps, runsLinuxSmoke)
 
 		Expect(goreleaser).To(BeNumerically(">=", 0))
 		Expect(smoke).To(BeNumerically(">", goreleaser), "the smoke step must follow the GoReleaser snapshot step")
 	})
 
 	It("lets the smoke step fail the job", func() {
-		var smoke []parsedWorkflowStep
-		for _, step := range release.parsed.Jobs["snapshot"].Steps {
-			if stepRunsSmokeOn(step, linuxSnapshotArchive) {
-				smoke = append(smoke, step)
-			}
-		}
+		smoke := slices.DeleteFunc(slices.Clone(release.parsed.Jobs["snapshot"].Steps), func(step parsedWorkflowStep) bool {
+			return !runsLinuxSmoke(step)
+		})
 
 		Expect(smoke).To(HaveLen(1), "the snapshot job must run the smoke exactly once")
 		Expect(smoke[0].ContinueOnError).To(BeNil(), "continue-on-error would let a failed smoke pass the job")
@@ -67,17 +69,10 @@ var _ = Describe("the release snapshot runs the packaged Linux binary (#276)", f
 	})
 
 	It("adds no job: the smoke is a step of the snapshot job", func() {
-		var names []string
-		for name := range release.parsed.Jobs {
-			names = append(names, name)
-		}
-
-		Expect(names).To(ConsistOf("snapshot", "release"))
+		Expect(jobNames(release.parsed)).To(ConsistOf("snapshot", "release"))
 	})
 
 	It("leaves the tag release job without the smoke step", func() {
-		for _, step := range release.parsed.Jobs["release"].Steps {
-			Expect(stepRunsSmokeOn(step, linuxSnapshotArchive)).To(BeFalse(), "the release job's gate is the rest of #276")
-		}
+		Expect(slices.IndexFunc(release.parsed.Jobs["release"].Steps, runsLinuxSmoke)).To(Equal(-1), "the release job's gate is the rest of #276")
 	})
 })
