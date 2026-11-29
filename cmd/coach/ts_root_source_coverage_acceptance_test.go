@@ -94,6 +94,43 @@ var _ = Describe("A TypeScript project analysis reports coverage incomplete when
 			Expect(diagnosticNamingRootAndCount(report.ProjectCoverage, ".", 1)).To(BeTrue(), "a coverage diagnostic names root . and the one unlisted file, top.ts: %+v", report.ProjectCoverage.Diagnostics)
 		})
 	})
+
+	When("a nested root's files are listed by the tsconfig of the root above it, which leaves one of them out", func() {
+		It("names the nested root and the one unlisted file, and keeps complete as it was, so the scan exits 0 (#1031 Key B, nested root)", func() {
+			repo := tsRepoWithPolicy(`{"schema_version":"1","roots":[".","src"]}`+"\n", map[string]string{
+				"tsconfig.json":     `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["src/handlers"]}` + "\n",
+				"src/handlers/h.ts": "export const H = 1;\n",
+				"src/extra/e.ts":    "export const E = 1;\n",
+			})
+
+			stdout, stderr, exitCode := tsBaselineWithFlag(repo, "--baseline")
+
+			report := decodeCoachReport(stdout)
+			Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s", stdout)
+			Expect(diagnosticNamingRootAndCount(report.ProjectCoverage, "src", 1)).To(BeTrue(), "a coverage diagnostic names root src and its one unlisted file: %+v", report.ProjectCoverage.Diagnostics)
+			Expect(report.ProjectCoverage.Complete).To(BeTrue(), "a project lists a file of the root, so complete is as it was: %+v", report.ProjectCoverage)
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		})
+	})
+
+	When("a sibling root's files are listed by a tsconfig outside it, which leaves one of them out", func() {
+		It("names the sibling root and the one unlisted file, and keeps complete as it was, so the scan exits 0 (#1031 Key B, sibling root)", func() {
+			repo := tsRepoWithPolicy(`{"schema_version":"1","roots":["app","lib"]}`+"\n", map[string]string{
+				"app/tsconfig.json": `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["./**/*.ts","../lib/core.ts"]}` + "\n",
+				"app/main.ts":       "export const M = 1;\n",
+				"lib/core.ts":       "export const C = 1;\n",
+				"lib/extra.ts":      "export const X = 1;\n",
+			})
+
+			stdout, stderr, exitCode := tsBaselineWithFlag(repo, "--baseline")
+
+			report := decodeCoachReport(stdout)
+			Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s", stdout)
+			Expect(diagnosticNamingRootAndCount(report.ProjectCoverage, "lib", 1)).To(BeTrue(), "a coverage diagnostic names root lib and its one unlisted file: %+v", report.ProjectCoverage.Diagnostics)
+			Expect(report.ProjectCoverage.Complete).To(BeTrue(), "a project lists a file of the root, so complete is as it was: %+v", report.ProjectCoverage)
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		})
+	})
 })
 
 // diagnosticNamingLayerAndCount is whether a coverage diagnostic names layer and carries count as a whole token.

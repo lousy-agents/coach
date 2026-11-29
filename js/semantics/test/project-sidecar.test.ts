@@ -1043,6 +1043,7 @@ interface WireRootScope {
   analyzed_paths?: string[];
   unanalyzed_paths?: string[];
   unlisted_paths?: string[];
+  listed_files?: number;
 }
 
 function rootScopes(response: WireResponse): WireRootScope[] {
@@ -1214,6 +1215,28 @@ describe("root_scopes unlisted_paths (#1031)", () => {
     assert.equal(exitCode, 0, JSON.stringify(response));
 
     assert.equal(rootScopes(response).find((s) => s.root === ".")?.unlisted_paths, undefined, JSON.stringify(response));
+  });
+
+  test("a root counts the files any project lists under it, wherever that project's tsconfig is", async () => {
+    const { response, exitCode } = await runSidecar({
+      roots: [".", "src", "lib", "docs"],
+      files: [
+        file("tsconfig.json", JSON.stringify({ compilerOptions, include: ["src/handlers", "lib/core.ts"] })),
+        file("src/handlers/h.ts", `export const H = 1;\n`),
+        file("src/extra/e.ts", `export const E = 1;\n`),
+        file("lib/core.ts", `export const C = 1;\n`),
+        file("lib/extra.ts", `export const X = 1;\n`),
+        file("docs/d.ts", `export const D = 1;\n`),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    const scopes = rootScopes(response);
+    const listed = (root: string) => scopes.find((s) => s.root === root)?.listed_files;
+    assert.equal(listed("."), 2, JSON.stringify(scopes));
+    assert.equal(listed("src"), 1, JSON.stringify(scopes));
+    assert.equal(listed("lib"), 1, JSON.stringify(scopes));
+    assert.equal(listed("docs"), undefined, JSON.stringify(scopes));
   });
 
   test("with no tsconfig at all, every TypeScript source under a root is unlisted", async () => {

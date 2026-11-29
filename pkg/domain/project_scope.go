@@ -41,6 +41,8 @@ type RootScope struct {
 	// UnlistedPaths are the TypeScript sources under the root that no opened project lists: a file a project only imports
 	// is analysed with it and is unlisted.
 	UnlistedPaths []string `json:"unlisted_paths,omitempty"`
+	// ListedFiles counts the files under the root that any opened project lists, whatever directory its tsconfig is in.
+	ListedFiles int `json:"listed_files,omitempty"`
 }
 
 // canonicalRootScopes assumes Root is unique per Model. A duplicate Root is

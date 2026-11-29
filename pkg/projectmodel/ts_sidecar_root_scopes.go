@@ -19,6 +19,7 @@ func rootScopesFromWire(in []projectbridge.RootScopeFact) []RootScope {
 			AnalyzedPaths:   rs.AnalyzedPaths,
 			UnanalyzedPaths: rs.UnanalyzedPaths,
 			UnlistedPaths:   rs.UnlistedPaths,
+			ListedFiles:     rs.ListedFiles,
 		})
 	}
 	return scopes

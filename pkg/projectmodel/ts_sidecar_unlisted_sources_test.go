@@ -34,6 +34,7 @@ func TestARootWithUnlistedSourcesIsNamedAndIsIncompleteOnlyWhenNoProjectListsAFi
 	cases := []unlistedRootCase{
 		{"unlisted sources and no listed file", RootScope{Root: "b", UnlistedPaths: []string{"b/y.ts"}}, true, true},
 		{"unlisted sources beside a listed file", RootScope{Root: ".", CandidateFiles: 1, AnalyzedFiles: 1, UnlistedPaths: []string{"top.ts"}}, true, false},
+		{"unlisted sources beside files that a project elsewhere lists", RootScope{Root: "src", ListedFiles: 1, UnlistedPaths: []string{"src/extra/e.ts"}}, true, false},
 		{"no unlisted source and no listed file", RootScope{Root: "docs"}, false, false},
 		{"no unlisted source", RootScope{Root: "a", CandidateFiles: 1, AnalyzedFiles: 1}, false, false},
 	}
