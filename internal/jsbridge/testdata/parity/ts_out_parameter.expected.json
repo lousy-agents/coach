@@ -1,0 +1,169 @@
+{
+  "id": 0,
+  "result": {
+    "path": "example/collect.ts",
+    "language": "typescript",
+    "parse_status": "ok",
+    "metrics": {
+      "ifs": 0,
+      "fors": 0,
+      "expr_switches": 0,
+      "type_switches": 0,
+      "selects": 0,
+      "functions": 4,
+      "methods": 1,
+      "max_nesting_depth": 1,
+      "max_cognitive_complexity": 0,
+      "sum_cognitive_complexity": 0
+    },
+    "findings": [
+      {
+        "kind": "mutates_input",
+        "name": "collect:out",
+        "location": {
+          "start_byte": 49,
+          "end_byte": 57,
+          "start_row": 1,
+          "start_col": 2,
+          "end_row": 1,
+          "end_col": 10
+        },
+        "confidence": "low",
+        "evidence": "out.push",
+        "recommendation": "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable.",
+        "suggested_skill": "refactor-hidden-mutation"
+      },
+      {
+        "kind": "mutates_input",
+        "name": "collectAndReturn:out",
+        "location": {
+          "start_byte": 129,
+          "end_byte": 137,
+          "start_row": 5,
+          "start_col": 2,
+          "end_row": 5,
+          "end_col": 10
+        },
+        "confidence": "medium",
+        "evidence": "out.push",
+        "recommendation": "Return a copy instead of mutating the caller's value, or document/rename this function to make the in-place mutation explicit.",
+        "suggested_skill": "refactor-hidden-mutation"
+      },
+      {
+        "kind": "mutates_input",
+        "name": "collectReadonly:out",
+        "location": {
+          "start_byte": 227,
+          "end_byte": 235,
+          "start_row": 10,
+          "start_col": 2,
+          "end_row": 10,
+          "end_col": 10
+        },
+        "confidence": "medium",
+        "evidence": "out.push",
+        "recommendation": "Return a copy instead of mutating the caller's value, or document/rename this function to make the in-place mutation explicit.",
+        "suggested_skill": "refactor-hidden-mutation"
+      },
+      {
+        "kind": "mutates_input",
+        "name": "collect:out",
+        "location": {
+          "start_byte": 307,
+          "end_byte": 315,
+          "start_row": 15,
+          "start_col": 4,
+          "end_row": 15,
+          "end_col": 12
+        },
+        "confidence": "low",
+        "evidence": "out.push",
+        "recommendation": "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable.",
+        "suggested_skill": "refactor-hidden-mutation"
+      },
+      {
+        "kind": "mutates_input",
+        "name": "collectArrow/\u003cfunc lit\u003e:out",
+        "location": {
+          "start_byte": 386,
+          "end_byte": 394,
+          "start_row": 20,
+          "start_col": 2,
+          "end_row": 20,
+          "end_col": 10
+        },
+        "confidence": "low",
+        "evidence": "out.push",
+        "recommendation": "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable.",
+        "suggested_skill": "refactor-hidden-mutation"
+      }
+    ],
+    "cognitive_complexity": [
+      {
+        "name": "collect",
+        "kind": "function",
+        "location": {
+          "start_byte": 7,
+          "end_byte": 65,
+          "start_row": 0,
+          "start_col": 7,
+          "end_row": 2,
+          "end_col": 1
+        },
+        "score": 0
+      },
+      {
+        "name": "collectAndReturn",
+        "kind": "function",
+        "location": {
+          "start_byte": 74,
+          "end_byte": 159,
+          "start_row": 4,
+          "start_col": 7,
+          "end_row": 7,
+          "end_col": 1
+        },
+        "score": 0
+      },
+      {
+        "name": "collectReadonly",
+        "kind": "function",
+        "location": {
+          "start_byte": 168,
+          "end_byte": 243,
+          "start_row": 9,
+          "start_col": 7,
+          "end_row": 11,
+          "end_col": 1
+        },
+        "score": 0
+      },
+      {
+        "name": "collect",
+        "kind": "method",
+        "location": {
+          "start_byte": 272,
+          "end_byte": 325,
+          "start_row": 14,
+          "start_col": 2,
+          "end_row": 16,
+          "end_col": 3
+        },
+        "score": 0
+      },
+      {
+        "name": "collectArrow",
+        "kind": "arrow",
+        "location": {
+          "start_byte": 357,
+          "end_byte": 402,
+          "start_row": 19,
+          "start_col": 28,
+          "end_row": 21,
+          "end_col": 1
+        },
+        "score": 0
+      }
+    ]
+  }
+}

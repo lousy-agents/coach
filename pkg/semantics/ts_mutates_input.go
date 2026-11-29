@@ -43,6 +43,7 @@ func (c *tsFeatureCollector) checkMutatesInputForNode(n engine.Node, source []by
 func (c *tsFeatureCollector) recordMutatesInput(base engine.Node, evidence engine.Node, source []byte, scopes []tsParamScope) {
 	name := base.Utf8Text(source)
 	var owner string
+	declaredOutput := false
 	found := false
 	for i := len(scopes) - 1; i >= 0; i-- {
 		isParam, ok := scopes[i].bindings[name]
@@ -53,6 +54,7 @@ func (c *tsFeatureCollector) recordMutatesInput(base engine.Node, evidence engin
 			return
 		}
 		owner = scopes[i].ownerName
+		declaredOutput = scopes[i].outParameters[name]
 		found = true
 		break
 	}
@@ -70,5 +72,9 @@ func (c *tsFeatureCollector) recordMutatesInput(base engine.Node, evidence engin
 	}
 	c.mutatesInputSeen[key] = true
 
-	c.findings = append(c.findings, newMutatesInputFinding(owner, name, evidence, source))
+	finding := newMutatesInputFinding(owner, name, evidence, source)
+	if declaredOutput {
+		finding = asDeclaredOutParameterFinding(finding)
+	}
+	c.findings = append(c.findings, finding)
 }

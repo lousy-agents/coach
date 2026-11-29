@@ -12,6 +12,9 @@ import (
 type tsParamScope struct {
 	ownerName string
 	bindings  map[string]bool
+	// outParameters holds the parameters that are declared outputs of a void
+	// function (tsDeclaredOutParameters); nil for any other function.
+	outParameters map[string]bool
 }
 
 // tsAnonymousFunctionOwnerName names a function with no syntactic name. It
@@ -33,8 +36,9 @@ func newTSParamScope(decl engine.Node, source []byte) tsParamScope {
 		bindings[accumulator] = false
 	}
 	return tsParamScope{
-		ownerName: tsFunctionOwnerName(decl, source),
-		bindings:  bindings,
+		ownerName:     tsFunctionOwnerName(decl, source),
+		bindings:      bindings,
+		outParameters: tsDeclaredOutParameters(decl, source),
 	}
 }
 
