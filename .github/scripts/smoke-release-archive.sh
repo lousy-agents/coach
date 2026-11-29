@@ -86,6 +86,7 @@ for key in introduced_signals existing_signals resolved_signals unknown_signals;
   expect_equal "$key" "$(summary "$key" absent)" "$(jq -r --arg key "$key" '.diff[$key]' "$smoke/expected.json")"
 done
 
+mkdir -p "$(dirname -- "$evidence")"
 jq -n --arg archive "$name" --arg sha256 "$digest" --arg runner "${SMOKE_RUNNER:-}" \
   --arg run_id "${GITHUB_RUN_ID:-}" --arg attempt "${GITHUB_RUN_ATTEMPT:-}" \
   '{archive: $archive, sha256: $sha256, runner: $runner, run_id: $run_id, attempt: $attempt}' >"$evidence"
