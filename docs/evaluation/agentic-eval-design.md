@@ -644,7 +644,7 @@ Coach's version and configuration are printed with every result (c.5).
   - Neither imports grading.
   - No production ring imports any eval ring.
   - Grading may import detection, and tooling may import everything.
-  - The schema ring imports no other ring and no package of the root module; generation, detection, grading and tooling may import it.
+  - The schema ring imports no other ring and no package of the root module; generation, detection, grading, real-code and tooling may import it.
   - Graders call the pinned `coach` binary, never `pkg/`.
 - **Enforcement.** `eval-precommit` runs Coach's layer check over `eval/`, using its own policy (`coach codesignal --baseline --project-config eval/.lousy-agents/coach.json`). If Coach cannot scope roots to `eval/`, the fallback is a module-layer Go test pointed at `eval/`.
 - **Self-scan.** Coach's main self-scan treats `eval/` code as first-party code. No fixture or generated program is ever tracked.
@@ -776,9 +776,9 @@ Each exit code below maps one condition. "R" means the run can be resumed.
 }
 ```
 
-The join key is `(source.sha, rule_id, path, subject, lines)`; within one manifest, no two rows share `(rule_id, path, subject, lines)`.
+The join key is `(source.sha, rule_id, path, subject, lines)`; within one manifest, no two rows share `(rule_id, path, subject, lines)`. This repository's census manifest excludes `eval/**` and `vendor/`, and filters before sampling (c.2, c.3).
 
-Only a `fire` row may assert on the finding it expects: `count` (exactly that many findings for the row's `(rule_id, path, subject)`; absent means at least one), `confidence`, and a `recommendation` given as fragments Coach's advice must contain or must not contain (each at most 80 characters, never the whole sentence). Each such assertion needs a `basis` that points at a published definition, a `docs/` Markdown path with an optional anchor or an issue, and never at Coach's output, a run, a report or a census record (section 6, item 5). Nothing requires a `must_not_fire` row beside a `fire` row, so two `fire` rows can grade two variants of one rule differently. `eval/internal/evalmanifest` parses and validates these rows. This repository's census manifest excludes `eval/**` and `vendor/`, and filters before sampling (c.2, c.3).
+Only a `fire` row may assert on the finding it expects: `count` (exactly that many findings for the row's `(rule_id, path, subject)`; absent means at least one), `confidence`, and a `recommendation` given as fragments Coach's advice must contain or must not contain (each at most 80 characters, never the whole sentence). Each such assertion needs a `basis` that points at a published definition, a `docs/` Markdown path with an optional anchor or an issue, and never at Coach's output, a run, a report or a census record (section 6, item 5). Nothing requires a `must_not_fire` row beside a `fire` row, so two `fire` rows can grade two variants of one rule differently. `eval/internal/evalmanifest` parses and validates these rows.
 
 ### `eval/patterns/references.json` and the profile (#872)
 
