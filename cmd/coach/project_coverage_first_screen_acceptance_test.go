@@ -166,7 +166,7 @@ var _ = Describe("coach codesignal says on its first screen whether project cove
 		scanned := lab.scanIn(true, os.Environ())
 		block := coverageBlock(string(scanned.stdout))
 
-		Expect(block).To(HavePrefix(baseOnlyHeadline(scanned.base) + "\n  cause: project_callgraph_build_failed: go.mod requires Go 1.99 or later"))
+		Expect(block).To(HavePrefix(baseOnlyHeadline(scanned.base) + "\n  cause: project_callgraph_build_failed, project_layer_bypass_source_load_failed: go.mod requires Go 1.99 or later"))
 		Expect(block).NotTo(ContainSubstring("to see why"), "the report carries the base's cause, so the first screen names it instead of pointing at a scan of the base")
 	})
 
@@ -190,7 +190,7 @@ var _ = Describe("coach codesignal says on its first screen whether project cove
 		block := coverageBlock(string(scanned.stdout))
 
 		Expect(block).To(ContainSubstring("project coverage: INCOMPLETE"))
-		Expect(block).To(ContainSubstring("cause: project_callgraph_build_failed: go.mod requires Go 1.99 or later"))
+		Expect(block).To(ContainSubstring("cause: project_callgraph_build_failed, project_layer_bypass_source_load_failed: go.mod requires Go 1.99 or later"))
 		Expect(block).NotTo(ContainSubstring("base "), "the base is healthy, so the block says nothing about it")
 	})
 
@@ -213,9 +213,9 @@ var _ = Describe("coach codesignal says on its first screen whether project cove
 		block := coverageBlock(string(stdout))
 		Expect(block).To(ContainSubstring("project coverage: INCOMPLETE; the project results below may be partial"))
 		Expect(block).To(ContainSubstring("not evaluated: architecture.layer_bypass"))
-		Expect(block).To(ContainSubstring("cause: project_callgraph_build_failed: go.mod requires Go 1.99 or later"))
+		Expect(block).To(ContainSubstring("cause: project_callgraph_build_failed, project_layer_bypass_source_load_failed: go.mod requires Go 1.99 or later"))
 		Expect(block).To(ContainSubstring("  base " + base[:12] + " is INCOMPLETE too, so lifecycle (new/existing/resolved) is unknown for project findings"))
-		Expect(block).To(ContainSubstring("is INCOMPLETE too, so lifecycle (new/existing/resolved) is unknown for project findings\n    cause: project_callgraph_build_failed: go.mod requires Go 1.99 or later"))
+		Expect(block).To(ContainSubstring("is INCOMPLETE too, so lifecycle (new/existing/resolved) is unknown for project findings\n    cause: project_callgraph_build_failed, project_layer_bypass_source_load_failed: go.mod requires Go 1.99 or later"))
 		Expect(block).NotTo(ContainSubstring("to see why"))
 	})
 
@@ -244,7 +244,7 @@ var _ = Describe("coach codesignal says on its first screen whether project cove
 		scanned := lab.scanIn(true, os.Environ())
 		block := coverageBlock(string(scanned.stdout))
 
-		Expect(block).To(HavePrefix(baseOnlyHeadline(scanned.base) + "\n  cause: project_callgraph_build_failed: go.mod requires Go 1.99 or later"))
+		Expect(block).To(HavePrefix(baseOnlyHeadline(scanned.base) + "\n  cause: project_callgraph_build_failed, project_layer_bypass_source_load_failed: go.mod requires Go 1.99 or later"))
 		Expect(block).NotTo(ContainSubstring("not evaluated:"), "the head evaluated every rule")
 		Expect(block).NotTo(ContainSubstring("project_call_unresolved"), "a routine call diagnostic of the base is no cause")
 	})
@@ -265,7 +265,7 @@ var _ = Describe("coach codesignal says on its first screen whether project cove
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 		header := coverageBlock(string(stdout))
 		Expect(header).To(ContainSubstring("not evaluated: architecture.layer_bypass"))
-		Expect(header).To(ContainSubstring("cause: project_callgraph_build_failed: go.mod requires Go 1.99 or later"))
+		Expect(header).To(ContainSubstring("cause: project_callgraph_build_failed, project_layer_bypass_source_load_failed: go.mod requires Go 1.99 or later"))
 		Expect(header).NotTo(ContainSubstring("project_call_unresolved_framework_registration"), "a routine diagnostic is no cause")
 	})
 
@@ -286,7 +286,7 @@ var _ = Describe("coach codesignal says on its first screen whether project cove
 		stdout, _ := lab.scan(false, os.Environ())
 		header := firstScreen(string(stdout))
 
-		Expect(header).To(ContainSubstring("cause: project_callgraph_build_failed: go.mod requires Go 1.99 or later"))
+		Expect(header).To(ContainSubstring("cause: project_callgraph_build_failed, project_layer_bypass_source_load_failed: go.mod requires Go 1.99 or later"))
 		Expect(header).To(ContainSubstring("install Go 1.99 or later or put it first on PATH, then re-run"))
 		Expect(header).NotTo(MatchRegexp(`(?m)^  cause: .*\n\n`), "a blank line inside the block ends it early")
 	})

@@ -55,20 +55,30 @@ func baseCoverageCauses(report *codesignal.Report) []string {
 	return causeLines(incompleteCauseDiagnostics(report.BaseProjectCoverage))
 }
 
-// causeLines groups repeated diagnostics and puts a cause the user can act on before a limit of the analysis.
+// causeLines merges diagnostics that carry one message and puts a cause the user can act on before a limit of the
+// analysis.
 func causeLines(diagnostics []domain.Diagnostic) []string {
-	groups := groupProjectDiagnostics(diagnostics)
+	groups := groupCauses(diagnostics)
 	slices.SortStableFunc(groups, compareByActionability)
 	causes := make([]string, 0, len(groups))
 	for _, group := range groups {
-		causes = append(causes, fmt.Sprintf("%s: %s%s", group.code, group.message, occurrenceSuffix(group.count)))
+		causes = append(causes, fmt.Sprintf("%s: %s%s", strings.Join(group.codes, ", "), group.message, occurrenceSuffix(group.repeats())))
 	}
 	return causes
 }
 
 // compareByActionability puts a limit of the analysis after every cause the user can act on.
-func compareByActionability(a, b projectDiagnosticGroup) int {
-	return limitRank(a.code) - limitRank(b.code)
+func compareByActionability(a, b causeGroup) int {
+	return groupRank(a) - groupRank(b)
+}
+
+// groupRank is a limit's rank only when every code of the group is a limit: a group that one actionable code reports is
+// actionable.
+func groupRank(group causeGroup) int {
+	if slices.ContainsFunc(group.codes, func(code string) bool { return limitRank(code) == 0 }) {
+		return 0
+	}
+	return 1
 }
 
 func limitRank(code string) int {
