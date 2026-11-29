@@ -18,5 +18,5 @@
     ],
     "good": "none"
   },
-  "note": "Known miss, recorded without adjusting the fixture: structure.react_component_orchestration_density does not fire on the bad variant at the first run. The reason is that the docs define the thresholds (3 unique state domains, 1 coordinated transition, 3 workspace branches, one supporting signal) but not what counts as a state domain, a coordinated transition, a workspace branch or a supporting signal, so the reading in this fixture is the author's, not the rule's."
+  "note": "Known miss, recorded without adjusting the fixture. structure.react_component_orchestration_density does not fire on the bad variant. docs/cli-codesignal.md line 1043 gives the thresholds (3 unique state domains, 1 coordinated transition, 3 workspace branches, and one supporting signal) and says they are named in pkg/codesignal/rule_react_orchestration.go, which this fixture did not read. The docs do not define a state domain, a coordinated transition, a workspace branch or a supporting signal beyond those names (lines 1043, 1088 and 1204 do not define them). The bad variant is the author's reading of those four words from the docs alone. So this miss is a detector gap or a docs gap; the evidence so far cannot tell which."
 }
