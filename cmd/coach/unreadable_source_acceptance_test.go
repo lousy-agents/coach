@@ -14,10 +14,14 @@ import (
 	"github.com/lousy-agents/coach/pkg/domain"
 )
 
-// removeReadAccess takes the file's read permission away, and skips the row when the file can still be read, as it can
-// by root: `mise run acceptance-ci-env` runs the suite as a non-root user, where the row runs.
+// removeReadAccess edits the file, so that git lists it as changed in the working tree, and takes its read permission
+// away. It skips the row when the file can still be read, as it can by root: `mise run acceptance-ci-env` runs the suite
+// as a non-root user, where the row runs.
 func removeReadAccess(path string) {
 	GinkgoHelper()
+	contents, err := os.ReadFile(path)
+	Expect(err).NotTo(HaveOccurred())
+	Expect(os.WriteFile(path, append(contents, '\n'), 0o644)).To(Succeed(), "an edit makes git list the file as changed, whatever its timestamps, as a mode change alone does not always")
 	Expect(os.Chmod(path, 0o000)).To(Succeed())
 	DeferCleanup(func() { _ = os.Chmod(path, 0o644) })
 	if _, err := os.ReadFile(path); err == nil {
@@ -67,13 +71,14 @@ var _ = Describe("A source file under a root that cannot be read makes project c
 	})
 
 	When("a TypeScript file has its read permission removed", func() {
-		It("names the file and the cause, reports coverage incomplete, and exits 3 under --fail-on-incomplete-coverage", func() {
+		It("names the file and the cause, reports coverage incomplete, and exits 3 under --fail-on-incomplete-coverage", Label("ts-project-backend"), func() {
 			skipWithoutRealTypeScriptCompiler()
 			repo := tsRepoWithPolicy(`{"schema_version":"1","roots":["."]}`+"\n", map[string]string{
 				"tsconfig.json": tsProjectTSConfigJSON,
 				"src/a.ts":      "import { B } from \"./b\";\nexport const A = B;\n",
 				"src/b.ts":      "export const B = 1;\n",
 			})
+			commitFile(repo, ".gitignore", "node_modules/\n")
 			removeReadAccess(filepath.Join(repo, "src", "b.ts"))
 
 			stdout, stderr, exitCode := runCoachBinary(commandPath, repo, nil,
@@ -82,7 +87,7 @@ var _ = Describe("A source file under a root that cannot be read makes project c
 			report := decodeCoachReport(stdout)
 			Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s", stdout)
 			diagnostic, named := diagnosticNamingFile(report.Diagnostics, "src/b.ts")
-			Expect(named).To(BeTrue(), "a diagnostic names the file: %+v", report.Diagnostics)
+			Expect(named).To(BeTrue(), "a diagnostic names the file: %+v (exit %d, coverage %+v, stderr %s)", report.Diagnostics, exitCode, report.ProjectCoverage, stderr)
 			Expect(diagnostic.Message).To(ContainSubstring("permission denied"), "and the cause")
 			Expect(report.ProjectCoverage.Complete).To(BeFalse(), "%+v", report.ProjectCoverage)
 			Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
