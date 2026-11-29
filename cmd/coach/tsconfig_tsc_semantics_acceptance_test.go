@@ -95,6 +95,17 @@ var tscOracleRows = []tscOracleRow{
 	{name: "extends: base in the root includes ./src", tsconfig: `{"extends":"./base.json"}`, extraConfigs: map[string]string{"base.json": `{"include":["./src"]}`}, want: []string{"src/a.ts", "src/b.ts", "src/sub/s.ts", "src/x.tsx"}},
 	{name: "extends: base in the root excludes ./dist", tsconfig: `{"extends":"./base.json"}`, extraConfigs: map[string]string{"base.json": `{"exclude":["./dist"]}`}, want: []string{"lib/l.ts", "root.ts", "scripts/build.ts", "src/a.ts", "src/b.ts", "src/sub/s.ts", "src/x.tsx", "test/t.test.ts", "v1.2/d.ts", "v1.2/sub/e.ts"}},
 	{name: "extends: base in cfg/ includes ../v1.2 (a dot)", tsconfig: `{"extends":"./cfg/base.json"}`, extraConfigs: map[string]string{"cfg/base.json": `{"include":["../v1.2"]}`}, want: []string{}},
+	{name: "exclude nomatch, dist (only the second entry matches)", tsconfig: `{"exclude":["nomatch","dist"]}`, want: []string{"lib/l.ts", "root.ts", "scripts/build.ts", "src/a.ts", "src/b.ts", "src/sub/s.ts", "src/x.tsx", "test/t.test.ts", "v1.2/d.ts", "v1.2/sub/e.ts"}},
+	{name: "exclude dist, nomatch (only the first entry matches)", tsconfig: `{"exclude":["dist","nomatch"]}`, want: []string{"lib/l.ts", "root.ts", "scripts/build.ts", "src/a.ts", "src/b.ts", "src/sub/s.ts", "src/x.tsx", "test/t.test.ts", "v1.2/d.ts", "v1.2/sub/e.ts"}},
+	{name: "exclude dist, src/sub (both entries match)", tsconfig: `{"exclude":["dist","src/sub"]}`, want: []string{"lib/l.ts", "root.ts", "scripts/build.ts", "src/a.ts", "src/b.ts", "src/x.tsx", "test/t.test.ts", "v1.2/d.ts", "v1.2/sub/e.ts"}},
+	{name: "include src, lib with exclude lib, src/sub", tsconfig: `{"include":["src","lib"],"exclude":["lib","src/sub"]}`, want: []string{"src/a.ts", "src/b.ts", "src/x.tsx"}},
+	{name: "files scripts/build.ts, src/a.ts (both entries select)", tsconfig: `{"files":["scripts/build.ts","src/a.ts"]}`, want: []string{"scripts/build.ts", "src/a.ts"}},
+	{name: "files src/a.ts, scripts/build.ts, include lib (the last files entry and include select)", tsconfig: `{"files":["src/a.ts","scripts/build.ts"],"include":["lib"]}`, want: []string{"lib/l.ts", "scripts/build.ts", "src/a.ts"}},
+	{name: "files src/a.ts, exclude src (exclude never filters a files entry)", tsconfig: `{"files":["src/a.ts"],"exclude":["src"]}`, want: []string{"src/a.ts"}},
+	{name: "files src/a.ts, dist/out.ts, exclude dist", tsconfig: `{"files":["src/a.ts","dist/out.ts"],"exclude":["dist"]}`, want: []string{"dist/out.ts", "src/a.ts"}},
+	{name: "files src/a.ts, include src, exclude src", tsconfig: `{"files":["src/a.ts"],"include":["src"],"exclude":["src"]}`, want: []string{"src/a.ts"}},
+	{name: "files src/a.ts, include src, exclude src/a.ts (the rest of src stays selected)", tsconfig: `{"files":["src/a.ts"],"include":["src"],"exclude":["src/a.ts"]}`, want: []string{"src/a.ts", "src/b.ts", "src/sub/s.ts", "src/x.tsx"}},
+	{name: "files src/a.ts, include src, exclude **/*.ts (a glob exclude spares the files entry)", tsconfig: `{"files":["src/a.ts"],"include":["src"],"exclude":["**/*.ts"]}`, want: []string{"src/a.ts", "src/x.tsx"}},
 }
 
 const (
