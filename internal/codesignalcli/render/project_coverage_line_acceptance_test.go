@@ -94,6 +94,17 @@ var _ = Describe("the first-screen project coverage block (#934)", func() {
 		}))
 	})
 
+	It("names the base cause alone when the head is complete and carries any other diagnostic (Key B)", func() {
+		report := incomplete(diagnostic("project_root_duplicate"))
+		report.ProjectCoverage.Complete = true
+		report.Diagnostics = []codesignal.Diagnostic{{Kind: codesignal.DiagKindProjectLifecycleIndeterminate, Message: "base coverage incomplete"}}
+
+		Expect(block(report)).To(Equal([]string{
+			"project coverage: INCOMPLETE; the project results below may be partial",
+			"  cause: project_lifecycle_indeterminate: base coverage incomplete",
+		}))
+	})
+
 	DescribeTable("never prints as a cause a diagnostic that also occurs on a complete run (Key B)",
 		func(routine string) {
 			lines := block(incomplete(diagnostic(routine), diagnostic("project_root_unavailable")))

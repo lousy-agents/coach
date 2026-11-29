@@ -23,7 +23,7 @@ func renderProjectCoverageLine(b *strings.Builder, report *codesignal.Report) {
 		return
 	}
 	b.WriteString("project coverage: INCOMPLETE; the project results below may be partial\n")
-	if rules := unevaluatedProjectRules(report.ProjectCoverage.Diagnostics); len(rules) > 0 {
+	if rules := unevaluatedProjectRules(incompleteCauseDiagnostics(report)); len(rules) > 0 {
 		fmt.Fprintf(b, "  not evaluated: %s\n", strings.Join(rules, ", "))
 	}
 	causes := projectCoverageCauses(report)
