@@ -24,7 +24,7 @@ const (
 func withSetAEdited(source string) string { return strings.Replace(source, "x.F = 1", "x.F = 22", 1) }
 
 // mutationByFunction reads each hidden-input signal of path by its subject.
-func mutationByFunction[V any](report *codesignal.Report, path string, value func(codesignal.Signal) V) map[string]V {
+func mutationByFunction[V any](report codesignal.Report, path string, value func(codesignal.Signal) V) map[string]V {
 	found := map[string]V{}
 	for _, signal := range report.Signals {
 		if signal.RuleID == hiddenInputMutationRuleID && signal.Path == path {
@@ -38,18 +38,18 @@ func changedFlag(signal codesignal.Signal) bool { return signal.Changed }
 
 func lifecycleOf(signal codesignal.Signal) codesignal.Lifecycle { return signal.Lifecycle }
 
-func scanDiff(repo, base string, extra ...string) *codesignal.Report {
+func scanDiff(repo, base string, extra ...string) codesignal.Report {
 	GinkgoHelper()
 	stdout, stderr, exitCode := runCoachCodesignalRaw(repo, base, append([]string{"--format=json"}, extra...)...)
 	Expect(exitCode).To(BeElementOf(0, 3), "stderr: %s", stderr)
-	return decodeCoachReport(stdout)
+	return *decodeCoachReport(stdout)
 }
 
-func scanBaseline(repo string, extra ...string) *codesignal.Report {
+func scanBaseline(repo string, extra ...string) codesignal.Report {
 	GinkgoHelper()
 	stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, append([]string{"--format=json"}, extra...)...)
 	Expect(exitCode).To(BeElementOf(0, 3), "stderr: %s", stderr)
-	return decodeCoachReport(stdout)
+	return *decodeCoachReport(stdout)
 }
 
 func writeCRLFOnDisk(repo, contents string) {
