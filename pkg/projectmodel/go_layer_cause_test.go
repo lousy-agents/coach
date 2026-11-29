@@ -26,8 +26,8 @@ func TestGoLayerCauseDiagnostics(t *testing.T) {
 		{"an applied layer does not repeat an ambiguous code already raised", goLayerApplied, []Diagnostic{{Code: DiagLayerBypassAmbiguousLayer}}, true, []string{DiagLayerBypassAmbiguousLayer}},
 		{"an unmatched layer names the layer alone", goLayerUnmatched, nil, false, []string{DiagLayerBypassRequiredLayerUnmatched}},
 		{"a layer without a function is ambiguous alone", goLayerWithoutFunction, nil, false, []string{DiagLayerBypassAmbiguousLayer}},
-		{"a root that failed to load adds nothing, its own diagnostic says why", goLayerRootFailedToLoad, nil, false, nil},
-		{"a root that failed to load keeps the diagnostics it was given", goLayerRootFailedToLoad, []Diagnostic{{Code: DiagLayerBypassSourceLoadFailed}}, false, []string{DiagLayerBypassSourceLoadFailed}},
+		{"a root that failed to load adds nothing, its own diagnostic says why", goLayerInputIncomplete, nil, false, nil},
+		{"a root that failed to load keeps the diagnostics it was given", goLayerInputIncomplete, []Diagnostic{{Code: DiagLayerBypassSourceLoadFailed}}, false, []string{DiagLayerBypassSourceLoadFailed}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, test.run)
@@ -58,7 +58,7 @@ func TestGoLayerCauseOf(t *testing.T) {
 		{"a layer with nothing under its prefixes is unmatched", LayerBypassOptions{RequiredLayer: BypassLayer{Name: "service", Prefixes: []string{"pkg/none"}}}, nil, false, goLayerUnmatched},
 		{"a layer with nothing under its prefixes is unmatched although a root failed", LayerBypassOptions{RequiredLayer: BypassLayer{Name: "service", Prefixes: []string{"pkg/none"}}}, nil, true, goLayerUnmatched},
 		{"a package without a function is a layer without a function", LayerBypassOptions{RequiredLayer: serviceLayer}, nil, false, goLayerWithoutFunction},
-		{"a package under the layer in a snapshot with a failed root may hold the layer's functions", LayerBypassOptions{RequiredLayer: serviceLayer}, nil, true, goLayerRootFailedToLoad},
+		{"a package under the layer in a snapshot with a failed root may hold the layer's functions", LayerBypassOptions{RequiredLayer: serviceLayer}, nil, true, goLayerInputIncomplete},
 	}
 	for _, test := range tests {
 		t.Run(test.name, test.run)

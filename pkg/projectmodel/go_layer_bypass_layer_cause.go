@@ -12,35 +12,27 @@ const (
 	goLayerUnmatched goLayerCause = "unmatched"
 	// goLayerWithoutFunction: a package sits under the prefixes but declares no function the search could follow.
 	goLayerWithoutFunction goLayerCause = "without_function"
-	// goLayerRootFailedToLoad: a package sits under the prefixes, but a root failed to load and no loaded root
-	// holds a function of the layer, so the layer's functions may be in the root that failed.
-	goLayerRootFailedToLoad goLayerCause = "root_failed_to_load"
+	// goLayerInputIncomplete: a package sits under the prefixes, but the input was cut short (a root failed to load,
+	// a package of the layer does not build, or a budget or deadline was reached) and no loaded root holds a function
+	// of the layer, so the layer's functions may be in what was not read. The cut has its own diagnostic.
+	goLayerInputIncomplete goLayerCause = "input_incomplete"
 )
 
-func (s *loadedGoSnapshot) hasFailedRoot() bool {
-	for _, root := range s.roots {
-		if root.loadErr != nil {
-			return true
-		}
-	}
-	return false
-}
-
-func goLayerCauseOf(snapshot fs.FS, opts LayerBypassOptions, layerNodes map[string]bool, anyRootFailed bool) goLayerCause {
+func goLayerCauseOf(snapshot fs.FS, opts LayerBypassOptions, layerNodes map[string]bool, inputIncomplete bool) goLayerCause {
 	switch {
 	case len(opts.RequiredLayer.Prefixes) > 0 && len(layerNodes) > 0:
 		return goLayerApplied
 	case !goLayerHasPackage(snapshot, opts.RequiredLayer, opts.Roots):
 		return goLayerUnmatched
-	case anyRootFailed:
-		return goLayerRootFailedToLoad
+	case inputIncomplete:
+		return goLayerInputIncomplete
 	default:
 		return goLayerWithoutFunction
 	}
 }
 
 // diagnostics adds the diagnostic for the cause alone: unmatched names the layer, a layer without a function is
-// ambiguous, and a root that failed to load adds nothing because its own load-failure diagnostic already says why.
+// ambiguous, and a layer whose input was cut short adds nothing because the cut's own diagnostic already says why.
 // An applied layer is ambiguous only when a node on a followed path had no source position.
 func (c goLayerCause) diagnostics(base []Diagnostic, layer BypassLayer, unclassifiedNodeSeen bool) []Diagnostic {
 	diagnostics := append([]Diagnostic{}, base...)
