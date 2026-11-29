@@ -5,20 +5,29 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
 
 var (
-	goSinkPatternLiteral  = regexp.MustCompile(`"\(\*database/sql\.DB\)\.[A-Za-z]+"`)
-	prismaMethodsBlock    = regexp.MustCompile(`(?s)className: "PrismaClient".*?new Set\(\[(.*?)\]\)`)
-	quotedNameLiteral     = regexp.MustCompile(`"([$A-Za-z]+)"`)
-	readmeAnchorLink      = regexp.MustCompile(`\]\(\.\./README\.md#([^)\s]+)\)`)
-	goSinkNameInSection   = regexp.MustCompile(`\(\*database/sql\.DB\)\.[A-Za-z]+`)
-	backtickedNameLiteral = regexp.MustCompile("`([$A-Za-z]+)`")
+	goSinkPatternLiteral     = regexp.MustCompile(`"\(\*database/sql\.DB\)\.[A-Za-z]+"`)
+	prismaMethodsBlock       = regexp.MustCompile(`(?s)className: "PrismaClient".*?new Set\(\[(.*?)\]\)`)
+	quotedNameLiteral        = regexp.MustCompile(`"([$A-Za-z]+)"`)
+	routeVerbsBlock          = regexp.MustCompile(`ROUTE_REGISTRATION_METHODS[^=]*= new Set\(\[([^\]]*)\]\)`)
+	quotedVerbLiteral        = regexp.MustCompile(`"([a-z]+)"`)
+	prismaModuleSpecifier    = regexp.MustCompile(`moduleSpecifier: "([^"]+)"`)
+	sourceSinkPackLiteral    = regexp.MustCompile(`SourceSinkPack != "([^"]+)"`)
+	typescriptVersionMention = regexp.MustCompile(`TypeScript (\d+\.\d+\.\d+)`)
+	nodeMajorsMention        = regexp.MustCompile(`Node (\d+(?: or \d+)*)`)
+	readmeAnchorLink         = regexp.MustCompile(`\]\(\.\./README\.md#([^)\s]+)\)`)
+	goSinkNameInSection      = regexp.MustCompile(`\(\*database/sql\.DB\)\.[A-Za-z]+`)
+	backtickedNameLiteral    = regexp.MustCompile("`([$A-Za-z]+)`")
 )
 
 func repositoryText(relative string) string {
@@ -46,19 +55,53 @@ func prismaClientMethods() []string {
 	return methods
 }
 
-// githubHeadingSlug is the anchor GitHub gives a heading: lowercase, letters and digits kept, spaces and hyphens kept
-// as hyphens, everything else dropped.
-func githubHeadingSlug(heading string) string {
-	var slug strings.Builder
-	for _, r := range strings.ToLower(heading) {
-		switch {
-		case unicode.IsLetter(r) || unicode.IsDigit(r) || r == '-':
-			slug.WriteRune(r)
-		case r == ' ':
-			slug.WriteRune('-')
-		}
+// routeRegistrationVerbs is ROUTE_REGISTRATION_METHODS in the order the TypeScript registry declares it.
+func routeRegistrationVerbs() []string {
+	GinkgoHelper()
+	block := routeVerbsBlock.FindStringSubmatch(repositoryText("js/semantics/src/project-sidecar/reachability-registry.ts"))
+	Expect(block).To(HaveLen(2), "ROUTE_REGISTRATION_METHODS is not where the spec expects it")
+	var verbs []string
+	for _, match := range quotedVerbLiteral.FindAllStringSubmatch(block[1], -1) {
+		verbs = append(verbs, match[1])
 	}
-	return slug.String()
+	Expect(verbs).NotTo(BeEmpty())
+	return verbs
+}
+
+func prismaModuleSpecifierValue() string {
+	GinkgoHelper()
+	match := prismaModuleSpecifier.FindStringSubmatch(repositoryText("js/semantics/src/project-sidecar/reachability-registry.ts"))
+	Expect(match).To(HaveLen(2), "the PrismaClient moduleSpecifier is not where the spec expects it")
+	return match[1]
+}
+
+func sourceSinkPackValue() string {
+	GinkgoHelper()
+	match := sourceSinkPackLiteral.FindStringSubmatch(repositoryText("internal/codesignalcli/projectconfig/validate_layer_references.go"))
+	Expect(match).To(HaveLen(2), "the source_sink_pack check is not where the spec expects it")
+	return match[1]
+}
+
+// listedInProse renders names the way the docs list a set: each backticked, comma-separated, with "or" before the last.
+func listedInProse(names []string) string {
+	ticked := make([]string, len(names))
+	for i, name := range names {
+		ticked[i] = "`" + name + "`"
+	}
+	return naturalOr(ticked)
+}
+
+func naturalOr(items []string) string {
+	switch len(items) {
+	case 0:
+		return ""
+	case 1:
+		return items[0]
+	case 2:
+		return items[0] + " or " + items[1]
+	default:
+		return strings.Join(items[:len(items)-1], ", ") + ", or " + items[len(items)-1]
+	}
 }
 
 // layerBypassSubsection is the raw text of the CLI contract's layer-bypass sources and sinks subsection: from its heading
@@ -91,6 +134,21 @@ func setOf(names []string) map[string]bool {
 		set[name] = true
 	}
 	return set
+}
+
+// githubHeadingSlug is the anchor GitHub gives a heading: lowercase, letters and digits kept, spaces and hyphens kept
+// as hyphens, everything else dropped.
+func githubHeadingSlug(heading string) string {
+	var slug strings.Builder
+	for _, r := range strings.ToLower(heading) {
+		switch {
+		case unicode.IsLetter(r) || unicode.IsDigit(r) || r == '-':
+			slug.WriteRune(r)
+		case r == ' ':
+			slug.WriteRune('-')
+		}
+	}
+	return slug.String()
 }
 
 func readmeHeadingAnchors() map[string]bool {
@@ -147,29 +205,57 @@ var _ = Describe("the layer-bypass sources and sinks are documented from the reg
 		Expect(doc).To(ContainSubstring("no `sql.Tx`, ORM, or other driver"))
 	})
 
-	It("says what a TypeScript source is and that a sink counts only when its class resolves through @prisma/client", func() {
+	It("says what a TypeScript source is, with the route verbs the TypeScript registry declares", func() {
 		doc := documentText("docs/cli-codesignal.md")
 
-		Expect(doc).To(ContainSubstring("a handler passed to a route-registration call"))
-		Expect(doc).To(ContainSubstring("`get`, `post`, `put`, `patch`, `delete`, or `all`"))
-		Expect(doc).To(ContainSubstring("only when the class resolves through `@prisma/client` in `node_modules`"))
+		Expect(doc).To(ContainSubstring("a handler passed to a route-registration call, " + listedInProse(routeRegistrationVerbs()) + ","))
 	})
 
-	It("says the registry is fixed, and that no finding is not a claim the layer is respected", func() {
+	It("says a sink counts only when its class resolves through the module the TypeScript registry names", func() {
+		section := layerBypassSubsection()
+
+		Expect(section).To(ContainSubstring("only when the class resolves through `" + prismaModuleSpecifierValue() + "` in `node_modules`"))
+	})
+
+	It("says the registry is fixed, with the one source_sink_pack value the validator accepts", func() {
 		doc := documentText("docs/cli-codesignal.md")
 
-		Expect(doc).To(ContainSubstring("`source_sink_pack` accepts only `builtin-v1`"))
+		Expect(doc).To(ContainSubstring("`source_sink_pack` accepts only `" + sourceSinkPackValue() + "`"))
 		Expect(doc).To(ContainSubstring("No finding means no path between these sources and sinks was found, not that the layer is respected"))
 	})
 })
 
-var _ = Describe("the README names the TypeScript version, the Node majors, and the check that reports a gap (#959)", func() {
-	It("names TypeScript 7.0.2, Node 24 or 26, and the --check-project command", func() {
+var _ = Describe("the README names the TypeScript versions and Node majors the toolchain accepts (#959)", func() {
+	It("names every supported TypeScript version and Node major, and the --check-project command", func() {
 		readme := documentText("README.md")
 
-		Expect(readme).To(ContainSubstring("TypeScript 7.0.2"))
-		Expect(readme).To(ContainSubstring("Node 24 or 26"))
+		for _, version := range tstoolchain.SupportedTypescriptVersionsCopy() {
+			Expect(readme).To(ContainSubstring("TypeScript "+version), "the README does not name TypeScript %s", version)
+		}
+		Expect(readme).To(ContainSubstring("Node "+naturalOr(tstoolchain.SupportedNodeMajorsCopy())), "the README does not name the Node majors the toolchain accepts")
 		Expect(readme).To(ContainSubstring("`coach codesignal --baseline --check-project --project-language typescript`"))
+	})
+
+	It("names no TypeScript version and no Node major the toolchain does not accept, in every occurrence", func() {
+		readme := repositoryText("README.md")
+		supportedVersions := setOf(tstoolchain.SupportedTypescriptVersionsCopy())
+		supportedMajors := setOf(tstoolchain.SupportedNodeMajorsCopy())
+
+		versions := typescriptVersionMention.FindAllStringSubmatch(readme, -1)
+		Expect(versions).NotTo(BeEmpty(), "the README names no TypeScript version")
+		for _, match := range versions {
+			Expect(supportedVersions).To(HaveKey(match[1]), "the README names TypeScript %s, which the toolchain does not accept", match[1])
+		}
+
+		majors := nodeMajorsMention.FindAllStringSubmatch(readme, -1)
+		Expect(majors).NotTo(BeEmpty(), "the README names no Node major")
+		for _, match := range majors {
+			for _, major := range strings.Split(strings.ReplaceAll(match[1], " or ", " "), " ") {
+				_, err := strconv.Atoi(major)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(supportedMajors).To(HaveKey(major), "the README names Node %s, which the toolchain does not accept", major)
+			}
+		}
 	})
 })
 
