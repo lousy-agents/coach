@@ -94,10 +94,12 @@ func loadGoSnapshot(ctx context.Context, loader goProgramLoader, snapshot fs.FS,
 }
 
 // stripTempDir removes the materialized snapshot's absolute temp-dir prefix
-// from msg (as embedded by go/packages error text), so
+// from msg (as embedded by go/packages error text), with the slash that
+// follows it, so a file is named by its path in the repository
+// ("pkg/service/s.go:4:2", not "/pkg/service/s.go:4:2") and
 // CallGraphResult.Coverage.Diagnostics stays deterministic across runs and
 // across different absolute snapshot roots -- mirroring relCallSitePath's
 // tempDir stripping for call-site paths.
 func stripTempDir(msg, tempDir string) string {
-	return strings.ReplaceAll(msg, tempDir, "")
+	return strings.NewReplacer(tempDir+"/", "", tempDir, "").Replace(msg)
 }
