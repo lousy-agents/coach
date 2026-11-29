@@ -210,6 +210,17 @@ const collectAndReturn = function (out: string[]): string[] { out.push("a"); ret
 			Entry("a delete", `function clear(cfg: { readonly name?: string }): void { delete cfg.name; }`),
 			Entry("one readonly member among others", `function rename(cfg: { id: string; readonly name: string; size: number }): void { cfg.name = "a"; }`),
 			Entry("an object type in parentheses", `function rename(cfg: ({ readonly name: string })): void { cfg.name = "a"; }`),
+			Entry("a string key in double quotes", `function rename(cfg: { readonly name: string }): void { cfg["name"] = "a"; }`),
+			Entry("a string key in single quotes", `function rename(cfg: { readonly name: string }): void { cfg['name'] = "a"; }`),
+			Entry("a parameter in parentheses", `function rename(cfg: { readonly name: string }): void { (cfg).name = "a"; }`),
+			Entry("a parameter in two parentheses", `function rename(cfg: { readonly name: string }): void { ((cfg)).name = "a"; }`),
+			Entry("a non-null parameter", `function rename(cfg: { readonly name: string }): void { cfg!.name = "a"; }`),
+			Entry("a parameter in parentheses and a string key", `function rename(cfg: { readonly name: string }): void { (cfg)["name"] = "a"; }`),
+			Entry("a member declared with a single-quoted key", `function rename(cfg: { readonly 'name': string }): void { cfg.name = "a"; }`),
+			Entry("a member declared with a double-quoted key", `function rename(cfg: { readonly "name": string }): void { cfg.name = "a"; }`),
+			Entry("a member whose name is not an identifier", `function rename(cfg: { readonly "first-name": string }): void { cfg["first-name"] = "a"; }`),
+			Entry("an increment through a string key", `function grow(cfg: { readonly count: number }): void { cfg["count"]++; }`),
+			Entry("a delete through a string key", `function clear(cfg: { readonly name?: string }): void { delete cfg["name"]; }`),
 			Entry("a destructuring assignment target", `function rename(cfg: { readonly name: string }, source: { value: string }): void { ({ value: cfg.name } = source); }`),
 		)
 
@@ -248,7 +259,9 @@ const collectAndReturn = function (out: string[]): string[] { out.push("a"); ret
 			Entry("an element written through a readonly member", `function fill(cfg: { readonly list: number[] }): void { cfg.list[0] = 1; }`),
 			Entry("a member of a nested inline type", `function rename(cfg: { inner: { readonly name: string } }): void { cfg.inner.name = "a"; }`),
 			Entry("a member named like a readonly one, one level down", `function rename(cfg: { readonly name: string; inner: { name: string } }): void { cfg.inner.name = "a"; }`),
-			Entry("a member written through an index, which is not looked up", `function rename(cfg: { readonly name: string }): void { cfg["name"] = "a"; }`),
+			Entry("a member written through a computed index, which would need the value of the index", `function rename(cfg: { readonly name: string }, key: string): void { cfg[key] = "a"; }`),
+			Entry("a member written through a string key that no member of the type has", `function rename(cfg: { readonly name: string }): void { cfg["other"] = "a"; }`),
+			Entry("an element of a parameter in parentheses, past the first member", `function fill(cfg: { readonly list: number[] }): void { (cfg).list[0] = 1; }`),
 			Entry("a member of a named type, which is not looked up", `interface Settings { readonly name: string }
 function rename(cfg: Settings): void { cfg.name = "a"; }`),
 			Entry("a member of a type alias, which is not looked up", `type Settings = { readonly name: string };
