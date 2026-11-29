@@ -32,7 +32,7 @@ var _ = Describe("coach codesignal says which --base commit a clone lacks, and w
 	})
 
 	When("the clone is shallow and lacks the --base commit", func() {
-		It("names the missing commit and the shallow clone, gives both remedies, and says no git version", func() {
+		It("names the missing commit and the shallow clone, gives the fetch-depth remedy, and says no git version", func() {
 			shallow := filepath.Join(GinkgoT().TempDir(), "shallow")
 			gitOutputIn(GinkgoT().TempDir(), "clone", "--quiet", "--depth", "1", "file://"+source, shallow)
 
@@ -42,8 +42,8 @@ var _ = Describe("coach codesignal says which --base commit a clone lacks, and w
 			Expect(exitCode).To(Equal(1), "stderr: %s", message)
 			Expect(message).To(ContainSubstring(base), "names the missing commit: %s", message)
 			Expect(message).To(ContainSubstring("shallow clone"), "names the shallow clone: %s", message)
-			Expect(message).To(MatchRegexp(`git fetch`), "remedy one, fetch the commit: %s", message)
-			Expect(message).To(MatchRegexp(`full clone|clone that has`), "remedy two, run in a clone that has it: %s", message)
+			Expect(message).To(ContainSubstring("fetch-depth"), "the remedy names fetch-depth: %s", message)
+			Expect(message).To(MatchRegexp(`--deepen|--unshallow`), "the remedy names --deepen or --unshallow: %s", message)
 			Expect(message).NotTo(MatchRegexp(gitVersionPattern), "the cause is the missing commit, not the git version: %s", message)
 		})
 	})
