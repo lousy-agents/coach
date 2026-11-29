@@ -260,6 +260,7 @@ const collectAndReturn = function (out: string[]): string[] { out.push("a"); ret
 			Entry("a member of a nested inline type", `function rename(cfg: { inner: { readonly name: string } }): void { cfg.inner.name = "a"; }`),
 			Entry("a member named like a readonly one, one level down", `function rename(cfg: { readonly name: string; inner: { name: string } }): void { cfg.inner.name = "a"; }`),
 			Entry("a member written through a computed index, which would need the value of the index", `function rename(cfg: { readonly name: string }, key: string): void { cfg[key] = "a"; }`),
+			Entry("a string key with no text, when a member has a numeric name", `function rename(cfg: { readonly 0: string }): void { cfg[""] = "a"; }`),
 			Entry("a computed index when a member has the empty name", `function rename(cfg: { readonly "": string }, key: string): void { cfg[key] = "a"; }`),
 			Entry("a member written through a string key that no member of the type has", `function rename(cfg: { readonly name: string }): void { cfg["other"] = "a"; }`),
 			Entry("an element of a parameter in parentheses, past the first member", `function fill(cfg: { readonly list: number[] }): void { (cfg).list[0] = 1; }`),
