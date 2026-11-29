@@ -171,6 +171,17 @@ var _ = Describe("the first-screen block names the base side's own cause (#962)"
 		})
 	})
 
+	When("a report carries a complete coverage for the base", func() {
+		// A report coach builds never does, but a decoded one can. A complete coverage has no cause, whatever diagnostics
+		// it lists, so the instruction to scan the base stays.
+		It("names none of that coverage's diagnostics as a cause", func() {
+			report := diff(completeHead, incompleteBase(diagnostic("project_base_a")))
+			report.BaseProjectCoverage.Complete = true
+
+			Expect(block(report)).To(Equal([]string{baseHeadline, instruction}))
+		})
+	})
+
 	When("the base side was expected but unavailable, so the report carries no coverage for it", func() {
 		// Pin: this holds before the field exists. With nothing to read there is no cause to name, so the instruction
 		// to scan the base stays.

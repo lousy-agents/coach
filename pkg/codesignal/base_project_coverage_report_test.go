@@ -74,6 +74,10 @@ func TestBaseProjectCoverageIsAbsentWhenThereIsNoIncompleteBaseSide(t *testing.T
 			Scope: Scope{Revision: "pqr678", Base: "main"}, ProjectCoverage: complete,
 			BaseProjectChanges: []ProjectChange{projectLifecycleChange("bypass:service:go-C", "go")},
 		}, Options{ProjectEnabled: true}},
+		{"a base coverage supplied although no base side was analyzed", Input{
+			Scope: Scope{Revision: "pqr678", Base: "main"}, ProjectCoverage: complete,
+			BaseProjectCoverage: &domain.Coverage{Phase: "go_model_build", Diagnostics: []domain.Diagnostic{{Code: "project_callgraph_build_failed", Message: "a failure"}}},
+		}, Options{ProjectEnabled: true}},
 		{"a scan without project analysis", Input{Scope: Scope{Revision: "pqr678", Base: "main"}, ProjectBaseAnalyzed: true, BaseProjectCoverage: &domain.Coverage{Phase: "full"}}, Options{}},
 	}
 	for _, test := range tests {
