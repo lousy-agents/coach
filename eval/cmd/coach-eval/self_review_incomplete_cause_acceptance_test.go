@@ -87,6 +87,12 @@ var _ = Describe("the self-review hook names the cause when it blocks on incompl
 						Expect(reason([]string{diskFullCause, compilerCause}, 0)).To(Equal(reasonFor(diskFullCause + " (+1 more: " + moreHint + ")")))
 					})
 
+					It("says a cause with <, > and & as they are, though the report holds them as \\u003c, \\u003e and \\u0026", func() {
+						cause := "project_callgraph_build_failed: cannot use a<b> && c & d (type map[string]<int>)"
+
+						Expect(reason([]string{cause}, 0)).To(Equal(reasonFor(cause)))
+					})
+
 					It("keeps the reason on one line when a cause has continuation lines or control characters", func() {
 						got := reason([]string{"project_layer_bypass_source_load_failed: go.mod requires Go 1.99\ninstall Go 1.99\u0007 or later"}, 0)
 

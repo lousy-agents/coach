@@ -115,4 +115,19 @@ var _ = Describe("coach codesignal --format json names why a scan is incomplete,
 		Expect(skipped).NotTo(BeEmpty())
 		Expect(report.IncompleteCauses).To(ContainElement("worktree_symlink_skipped: " + skipped[0].Message))
 	})
+
+	for _, mode := range scopePolicyModes {
+		It("names a policy that HEAD selects and the disk lacks, under "+mode.name+", as the cause of the exit 3", func() {
+			repo, base := diskPolicyRepo(scopePolicyFile{coachConfigPath, goLayerPolicyConfigJSON})
+			Expect(os.Remove(filepath.Join(repo, coachConfigPath))).To(Succeed())
+
+			stdout, stderr, exitCode := mode.run(repo, base, "--format=json", failOnIncompleteCoverageFlag)
+
+			Expect(exitCode).To(Equal(3), "stdout=%s stderr=%s", stdout, stderr)
+			report := decodeCoachReport(stdout)
+			absent := diagnosticsOfKind(report.Diagnostics, "project_policy_absent_on_disk")
+			Expect(absent).NotTo(BeEmpty())
+			Expect(report.IncompleteCauses).To(Equal([]string{"project_policy_absent_on_disk: " + absent[0].Message}))
+		})
+	}
 })

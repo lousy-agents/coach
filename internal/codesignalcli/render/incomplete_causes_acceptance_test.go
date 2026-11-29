@@ -31,4 +31,21 @@ var _ = Describe("the causes an incomplete scan names (GitHub issue #999)", func
 
 		Expect(IncompleteCauses(report)).To(Equal([]string{"project_backend_unavailable: no backend can run the policy"}))
 	})
+
+	It("names only the causes of the project coverage when it names some, and none of the other diagnostics that also make the scan incomplete", func() {
+		report := &codesignal.Report{
+			Scope: codesignal.Scope{Revision: "abc1234", Worktree: &codesignal.WorktreeScope{}},
+			ProjectCoverage: &domain.Coverage{
+				Phase: "go_model_build", Complete: false,
+				Diagnostics: []domain.Diagnostic{{Code: "project_callgraph_build_failed", Message: "pkg/service/s.go:4:2: undefined: x"}},
+			},
+			Diagnostics: []codesignal.Diagnostic{
+				{Kind: codesignal.DiagKindWorktreeSymlinkSkipped, Message: "a link was skipped"},
+				{Kind: "project_backend_unavailable", Message: "a backend was unavailable"},
+				{Kind: codesignal.DiagKindProjectPolicyAbsentOnDisk, Message: "the policy is absent"},
+			},
+		}
+
+		Expect(IncompleteCauses(report)).To(Equal([]string{"project_callgraph_build_failed: pkg/service/s.go:4:2: undefined: x"}))
+	})
 })
