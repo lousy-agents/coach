@@ -127,6 +127,9 @@ type goProjectBackend struct{}
 // model and sets ProjectBackendResult.BaseAnalyzed. A revision that cannot
 // be read as a Git snapshot (see revisionfs.New) is returned as a real
 // error, not swallowed into an empty result.
+// newGoAnalysisMemo makes the memo that both sides of one analysis share; a spec replaces it to see the memo it is given.
+var newGoAnalysisMemo = projectmodel.NewGoAnalysisMemo
+
 func NewGoProjectBackend() ProjectBackend {
 	return &goProjectBackend{}
 }
@@ -139,7 +142,8 @@ func (b *goProjectBackend) Analyze(ctx context.Context, req ProjectBackendReques
 	policy := layerPolicyFromConfig(config)
 	bypassLayer, hasBypassLayer := goBypassLayerFromConfig(config)
 
-	head, err := b.evaluateRevision(ctx, snapshotOpenerOrCommitted(req.HeadSnapshot), req.Dir, req.HeadRevision, config.Roots, policy, bypassLayer, hasBypassLayer, req.ConfigDigest)
+	memo := newGoAnalysisMemo()
+	head, err := b.evaluateRevision(ctx, snapshotOpenerOrCommitted(req.HeadSnapshot), req.Dir, req.HeadRevision, config.Roots, policy, bypassLayer, hasBypassLayer, req.ConfigDigest, memo)
 	if err != nil {
 		return nil, err
 	}
@@ -157,7 +161,7 @@ func (b *goProjectBackend) Analyze(ctx context.Context, req ProjectBackendReques
 		return result, nil
 	}
 
-	base, err := b.evaluateRevision(ctx, committedSnapshot, req.Dir, req.BaseRevision, config.Roots, policy, bypassLayer, hasBypassLayer, req.ConfigDigest)
+	base, err := b.evaluateRevision(ctx, committedSnapshot, req.Dir, req.BaseRevision, config.Roots, policy, bypassLayer, hasBypassLayer, req.ConfigDigest, memo)
 	if err != nil {
 		return nil, err
 	}
@@ -196,7 +200,7 @@ type goRevisionEvaluation struct {
 // -- exactly like any other incomplete project-model phase, rather than
 // silently reporting a "resolved"/"introduced"/"existing" claim on a witness
 // that only disappeared because the search was truncated.
-func (b *goProjectBackend) evaluateRevision(ctx context.Context, open SnapshotOpener, dir, revision string, roots []string, policy codesignal.LayerPolicy, bypassLayer projectmodel.BypassLayer, hasBypassLayer bool, configDigest string) (goRevisionEvaluation, error) {
+func (b *goProjectBackend) evaluateRevision(ctx context.Context, open SnapshotOpener, dir, revision string, roots []string, policy codesignal.LayerPolicy, bypassLayer projectmodel.BypassLayer, hasBypassLayer bool, configDigest string, memo *projectmodel.GoAnalysisMemo) (goRevisionEvaluation, error) {
 	snapshot, err := open(dir, revision)
 	if err != nil {
 		return goRevisionEvaluation{}, fmt.Errorf("coach: building Go snapshot at revision %q: %w", revision, err)
@@ -209,6 +213,7 @@ func (b *goProjectBackend) evaluateRevision(ctx context.Context, open SnapshotOp
 	}, projectmodel.GoBuildOptions{
 		Roots:   roots,
 		Budgets: goProjectBudgets,
+		Memo:    memo,
 	})
 	if err != nil {
 		return goRevisionEvaluation{}, fmt.Errorf("coach: building Go project model at revision %q: %w", revision, err)
