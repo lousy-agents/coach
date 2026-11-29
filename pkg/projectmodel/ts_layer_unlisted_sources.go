@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"path"
 	"sort"
-
-	"github.com/lousy-agents/coach/pkg/domain"
 )
 
 // LayerSourceGapDiagnostics names each policy layer that contains TypeScript sources no tsconfig read in the scan
@@ -61,18 +59,9 @@ func sortedUnique(lists [][]string) []string {
 func countContainedBy(layer ProjectScopePolicyLayer, paths []string) int {
 	count := 0
 	for _, p := range paths {
-		if layerContainsPath(layer, p) {
+		if layerMatchesAnyPath(layer, []string{p}) {
 			count++
 		}
 	}
 	return count
-}
-
-func layerContainsPath(layer ProjectScopePolicyLayer, p string) bool {
-	for _, prefix := range layer.Prefixes {
-		if domain.LayerPrefixContains(prefix, p) {
-			return true
-		}
-	}
-	return false
 }
