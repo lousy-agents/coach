@@ -70,7 +70,7 @@ Default `--scope` is `production`. `--build-target <pattern>` further limits Go 
 A short text report per signal (`rule_id`, `severity`, `path`, `line`,
 `lifecycle`, `source_scope`, `changed`, `evidence`, why it matters,
 recommendation), or a quiet report if nothing matched. `lifecycle` is `introduced`, `existing`, `resolved`, or `unknown`
-(and `baseline` under `--baseline`). The text report also prints a `policy:` line when a project policy is selected. `--top` caps findings, not diagnostics: diagnostics still print after the findings, so on a large repository the text report can be long. Use `--format json` for machine reads.
+(and `baseline` under `--baseline`). The text report also prints a `policy:` line when a project policy is selected. `--top` caps findings, not diagnostics: diagnostics still print after the findings. The text report prints each project coverage diagnostic once per code and message with an occurrence count, and the header's `diagnostics:` count is followed by `project diagnostics: N` (every call site) when project coverage carries any. `--format json` keeps one entry per call site, each with its path. Use `--format json` for machine reads.
 
 Diff-mode limits (do not treat these as a clean PR):
 
