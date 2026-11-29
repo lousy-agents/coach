@@ -56,12 +56,15 @@ Steps:
    `REACHABILITY_ALGORITHM` in
    `js/semantics/src/project-sidecar/reachability-registry.ts`, which
    `TSReachabilityAlgorithm` mirrors in Go and which must stay equal to it.
-   Those registries' own comments require it. A change to how Go calls are resolved (`pkg/projectmodel` call-graph construction) bumps the `@N` in `CallGraphAlgorithm` (`pkg/projectmodel/go_callgraph.go`); its x/tools suffix is held to go.mod by a test. A bump also updates the layer
-   versions in `docs/cli-codesignal.md` and the specs and goldens that pin
-   `rule_version`. `docs/cli-codesignal.md` defines `rule_version` as tracking
-   trigger and evidence only, so a severity-only change needs no bump. A
-   project-rule version, backend version or registry bump changes finding
-   identity, so the PR shall say so; FINDINGS where it does not.
+   Those registries' own comments require it. A change to how Go calls are
+   resolved (`pkg/projectmodel` call-graph construction) also bumps the `@N` in
+   `CallGraphAlgorithm` (`pkg/projectmodel/go_callgraph.go`); its x/tools suffix
+   is held to go.mod by a test. A bump also updates the layer versions in
+   `docs/cli-codesignal.md` and the specs and goldens that pin `rule_version`.
+   `docs/cli-codesignal.md` defines `rule_version` as tracking trigger and
+   evidence only, so a severity-only change needs no bump. A layer-bypass
+   registry, `*RuleVersion` or `*BackendVersion` bump changes finding identity,
+   so the PR shall say so; FINDINGS where it does not.
 4. Treat a test that asserts a file contains a string as no evidence that the
    behavior works. Config, prompt, and script changes are the usual offenders: a
    spec that greps for a pattern passes whether or not the pattern does
