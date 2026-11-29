@@ -23,12 +23,39 @@ type workflowPullRequestTrigger struct {
 	Paths []string `yaml:"paths"`
 }
 
+type workflowCallInput struct {
+	Required bool   `yaml:"required"`
+	Type     string `yaml:"type"`
+}
+
+type workflowCallTrigger struct {
+	WorkflowCall *struct {
+		Inputs map[string]workflowCallInput `yaml:"inputs"`
+	} `yaml:"workflow_call"`
+}
+
 type parsedWorkflowJob struct {
-	Env   map[string]string    `yaml:"env"`
-	Steps []parsedWorkflowStep `yaml:"steps"`
+	Env            map[string]string    `yaml:"env"`
+	Steps          []parsedWorkflowStep `yaml:"steps"`
+	Uses           string               `yaml:"uses"`
+	Needs          yaml.Node            `yaml:"needs"`
+	If             string               `yaml:"if"`
+	RunsOn         string               `yaml:"runs-on"`
+	TimeoutMinutes int                  `yaml:"timeout-minutes"`
+	Permissions    map[string]string    `yaml:"permissions"`
+	Environment    any                  `yaml:"environment"`
+	Strategy       parsedWorkflowMatrix `yaml:"strategy"`
+	With           map[string]string    `yaml:"with"`
+}
+
+type parsedWorkflowMatrix struct {
+	Matrix struct {
+		Include []map[string]string `yaml:"include"`
+	} `yaml:"matrix"`
 }
 
 type parsedWorkflowStep struct {
+	Name            string         `yaml:"name"`
 	Uses            string         `yaml:"uses"`
 	Run             string         `yaml:"run"`
 	If              string         `yaml:"if"`

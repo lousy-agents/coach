@@ -1,0 +1,9 @@
+package util
+
+type Items struct {
+	Count int
+}
+
+func Size(items *Items) int {
+	return items.Count
+}
