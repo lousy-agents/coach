@@ -118,7 +118,7 @@ var _ = Describe("coupling.tight_constructor_init reports a Go constructor that 
 		Expect(signal.Location.StartRow).To(Equal(uint(10)), "the finding is anchored at the first call")
 	})
 
-	It("prints the calls and a related line for each, in the text report", func() {
+	It("prints the calls and a related line for each distinct line, in the text report", func() {
 		repo := newTempGitRepo()
 		commitFile(repo, "store.go", goStoreThreeCalls)
 
@@ -128,7 +128,17 @@ var _ = Describe("coupling.tight_constructor_init reports a Go constructor that 
 		text := string(stdout)
 		Expect(strings.Count(text, "rule_id: "+tightConstructorRuleID)).To(Equal(1))
 		Expect(text).To(ContainSubstring("machine_evidence.calls: os.Getenv,sql.Open\n"))
-		Expect(strings.Count(text, "related: store.go:")).To(Equal(3))
+		Expect(strings.Count(text, "related: store.go:")).To(Equal(2), "one line for each distinct line: the last two calls are on one")
+		Expect(text).To(ContainSubstring("related: store.go:11\nrelated: store.go:12\n"))
+	})
+
+	It("gives advice that fits a constructor that reads state, not the TypeScript advice about instantiating collaborators", func() {
+		signal := baselineTightSignals("store.go", goStoreThreeCalls)[0]
+
+		Expect(signal.WhyItMatters).To(ContainSubstring("environment"))
+		Expect(signal.WhyItMatters).NotTo(ContainSubstring("instantiates"))
+		Expect(signal.Recommendation).To(ContainSubstring("through its parameters"))
+		Expect(signal.Recommendation).NotTo(ContainSubstring("instantiating"))
 	})
 
 	It("reports each constructor of a file on its own", func() {
@@ -154,6 +164,8 @@ var _ = Describe("coupling.tight_constructor_init reports a Go constructor that 
 		Expect(signals[0].MachineEvidence).To(BeEmpty())
 		Expect(signals[0].RelatedLocations).To(BeEmpty())
 		Expect(signals[0].RuleVersion).To(Equal("2"))
+		Expect(signals[0].WhyItMatters).To(ContainSubstring("instantiates its own collaborators"))
+		Expect(signals[0].Recommendation).To(ContainSubstring("instead of instantiating them directly"))
 	})
 
 	Describe("in a diff", func() {
