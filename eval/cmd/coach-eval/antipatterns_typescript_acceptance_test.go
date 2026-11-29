@@ -105,6 +105,16 @@ var _ = Describe("coach-eval antipatterns: a TypeScript fixture (GitHub issue #9
 		Entry("one that is not the pinned version", func() string { return writeFakeCompiler("Version 5.0.0") }),
 	)
 
+	It("finds the checkout's pinned compiler when EVAL_TSC is not set, as a fresh checkout with js/semantics installed does", func() {
+		suiteTypeScriptCompiler()
+		writeFixture(fixtures, "collect", typeScriptExpect("typescript"), typeScriptVariant(typeScriptReport, nil), typeScriptVariant(reportOf(), nil))
+
+		outcome := runAntipatternsWith([]string{"EVAL_TSC="}, fixtures, recordingCoach(log))
+
+		Expect(outcome.exitCode).To(Equal(0), outcome.stderr)
+		Expect(scanned()).To(ContainSubstring("--project-language typescript"))
+	})
+
 	It("does not need the compiler when no fixture is TypeScript", func() {
 		writeFixture(fixtures, "layer", layerExpect, variantFiles(reportOf(layerSignal), nil), variantFiles(reportOf(), nil))
 
