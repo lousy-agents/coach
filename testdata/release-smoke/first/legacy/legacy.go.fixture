@@ -1,0 +1,9 @@
+package legacy
+
+type Counter struct {
+	Value int
+}
+
+func Reset(counter *Counter) {
+	counter.Value = 0
+}

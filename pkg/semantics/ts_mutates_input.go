@@ -4,17 +4,6 @@ import (
 	"github.com/lousy-agents/coach/pkg/semantics/internal/engine"
 )
 
-// tsMutatesInputKey dedupes mutates_input findings by (owning function,
-// parameter, mutation-expression location), mirroring the Go detector's
-// dedup rule: repeated mutation of the same parameter through the same
-// source location must not produce duplicate findings.
-type tsMutatesInputKey struct {
-	ownerName string
-	paramName string
-	startByte uint
-	endByte   uint
-}
-
 // checkMutatesInputForNode runs the mutates_input detector (Story 2)
 // matching n's own kind, when scopes has at least one enclosing
 // function-like/method scope to attribute a mutation to.
@@ -45,6 +34,7 @@ func (c *tsFeatureCollector) checkMutatesInputForNode(n engine.Node, source []by
 func (c *tsFeatureCollector) recordMutatesInput(base engine.Node, evidence engine.Node, written engine.Node, source []byte, scopes []tsParamScope) {
 	name := base.Utf8Text(source)
 	var owner string
+	var declaration uint
 	var output tsDeclaredOutParameter
 	declaredOutput := false
 	found := false
@@ -57,6 +47,7 @@ func (c *tsFeatureCollector) recordMutatesInput(base engine.Node, evidence engin
 			return
 		}
 		owner = scopes[i].ownerName
+		declaration = scopes[i].declaration
 		output, declaredOutput = scopes[i].outParameters[name]
 		found = true
 		break
@@ -65,19 +56,27 @@ func (c *tsFeatureCollector) recordMutatesInput(base engine.Node, evidence engin
 		return
 	}
 
-	loc := locationFromNode(evidence)
-	key := tsMutatesInputKey{ownerName: owner, paramName: name, startByte: loc.StartByte, endByte: loc.EndByte}
-	if c.mutatesInputSeen == nil {
-		c.mutatesInputSeen = map[tsMutatesInputKey]bool{}
+	group := mutatesInputGroup{declaration: declaration, paramName: name}
+	c.findings = c.mutatesInput.record(c.findings, group, owner, evidence)
+	if declaredOutput {
+		c.settleOutParameterFinding(group, output.contradictedBy(written, source))
 	}
-	if c.mutatesInputSeen[key] {
+}
+
+// settleOutParameterFinding gives the finding of group the confidence and advice of a declared out-parameter, unless
+// a write through the parameter, this one or an earlier one, contradicts its declared type: such a finding keeps the
+// confidence and advice of a hidden mutation, however many other writes it holds.
+func (c *tsFeatureCollector) settleOutParameterFinding(group mutatesInputGroup, contradicted bool) {
+	if c.contradictedOutputs == nil {
+		c.contradictedOutputs = map[mutatesInputGroup]bool{}
+	}
+	if contradicted {
+		c.contradictedOutputs[group] = true
+	}
+	finding := &c.findings[c.mutatesInput[group]]
+	if c.contradictedOutputs[group] {
+		*finding = asHiddenMutationFinding(*finding)
 		return
 	}
-	c.mutatesInputSeen[key] = true
-
-	finding := newMutatesInputFinding(owner, name, evidence, source)
-	if declaredOutput && !output.contradictedBy(written, source) {
-		finding = asDeclaredOutParameterFinding(finding)
-	}
-	c.findings = append(c.findings, finding)
+	*finding = asDeclaredOutParameterFinding(*finding)
 }

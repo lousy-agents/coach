@@ -1,8 +1,6 @@
 package evalharness
 
 import (
-	"fmt"
-	"sort"
 	"strings"
 )
 
@@ -43,12 +41,12 @@ func judge(status string, expected []expectedFinding, scan scanResult, incomplet
 	case status == statusNotCovered:
 		return report.knownMiss(scan, incompleteExpected)
 	}
-	missing, unexpected := difference(expected, scan.findings)
-	if len(missing) == 0 && len(unexpected) == 0 {
+	missing, unexpected, miscounted := difference(expected, scan.findings)
+	if len(missing) == 0 && len(unexpected) == 0 && len(miscounted) == 0 {
 		report.Result = resultPass
 		return report
 	}
-	return report.failed(resultFail, describe(missing, unexpected))
+	return report.failed(resultFail, describe(missing, unexpected, miscounted))
 }
 
 func (r variantReport) failed(result, detail string) variantReport {
@@ -75,37 +73,4 @@ func nonNil[T any](list []T) []T {
 		return []T{}
 	}
 	return list
-}
-
-// difference is the expected findings Coach did not report, and the reported ones nobody expected.
-func difference(expected []expectedFinding, actual []observedFinding) (missing, unexpected []expectedFinding) {
-	want := map[expectedFinding]bool{}
-	for _, finding := range expected {
-		want[finding] = true
-	}
-	got := map[expectedFinding]bool{}
-	for _, finding := range actual {
-		got[finding] = true
-		if !want[finding] {
-			unexpected = append(unexpected, finding)
-		}
-	}
-	for _, finding := range expected {
-		if !got[finding] {
-			missing = append(missing, finding)
-		}
-	}
-	return missing, unexpected
-}
-
-func describe(missing, unexpected []expectedFinding) string {
-	var parts []string
-	for _, finding := range missing {
-		parts = append(parts, fmt.Sprintf("missing %s at %s (%s)", finding.RuleID, finding.Path, finding.Subject))
-	}
-	for _, finding := range unexpected {
-		parts = append(parts, fmt.Sprintf("unexpected %s at %s (%s)", finding.RuleID, finding.Path, finding.Subject))
-	}
-	sort.Strings(parts)
-	return strings.Join(parts, "; ")
 }

@@ -42,9 +42,19 @@
           "end_col": 10
         },
         "confidence": "low",
-        "evidence": "cfg.name",
+        "evidence": "writes through parameter cfg",
         "recommendation": "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable.",
-        "suggested_skill": "refactor-hidden-mutation"
+        "suggested_skill": "refactor-hidden-mutation",
+        "related_locations": [
+          {
+            "start_byte": 123,
+            "end_byte": 131,
+            "start_row": 7,
+            "start_col": 2,
+            "end_row": 7,
+            "end_col": 10
+          }
+        ]
       },
       {
         "kind": "mutates_input",
@@ -58,25 +68,27 @@
           "end_col": 12
         },
         "confidence": "low",
-        "evidence": "(cfg).name",
+        "evidence": "writes through parameter cfg",
         "recommendation": "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable.",
-        "suggested_skill": "refactor-hidden-mutation"
-      },
-      {
-        "kind": "mutates_input",
-        "name": "updateWrapped:cfg",
-        "location": {
-          "start_byte": 216,
-          "end_byte": 225,
-          "start_row": 12,
-          "start_col": 2,
-          "end_row": 12,
-          "end_col": 11
-        },
-        "confidence": "low",
-        "evidence": "cfg!.name",
-        "recommendation": "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable.",
-        "suggested_skill": "refactor-hidden-mutation"
+        "suggested_skill": "refactor-hidden-mutation",
+        "related_locations": [
+          {
+            "start_byte": 190,
+            "end_byte": 200,
+            "start_row": 11,
+            "start_col": 2,
+            "end_row": 11,
+            "end_col": 12
+          },
+          {
+            "start_byte": 216,
+            "end_byte": 225,
+            "start_row": 12,
+            "start_col": 2,
+            "end_row": 12,
+            "end_col": 11
+          }
+        ]
       },
       {
         "kind": "mutates_input",
@@ -90,25 +102,27 @@
           "end_col": 8
         },
         "confidence": "low",
-        "evidence": "arr[0]",
+        "evidence": "writes through parameter arr",
         "recommendation": "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable.",
-        "suggested_skill": "refactor-hidden-mutation"
-      },
-      {
-        "kind": "mutates_input",
-        "name": "updateCollection:arr",
-        "location": {
-          "start_byte": 306,
-          "end_byte": 317,
-          "start_row": 17,
-          "start_col": 2,
-          "end_row": 17,
-          "end_col": 13
-        },
-        "confidence": "low",
-        "evidence": "arr[\"push\"]",
-        "recommendation": "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable.",
-        "suggested_skill": "refactor-hidden-mutation"
+        "suggested_skill": "refactor-hidden-mutation",
+        "related_locations": [
+          {
+            "start_byte": 294,
+            "end_byte": 300,
+            "start_row": 16,
+            "start_col": 2,
+            "end_row": 16,
+            "end_col": 8
+          },
+          {
+            "start_byte": 306,
+            "end_byte": 317,
+            "start_row": 17,
+            "start_col": 2,
+            "end_row": 17,
+            "end_col": 13
+          }
+        ]
       }
     ],
     "cognitive_complexity": [

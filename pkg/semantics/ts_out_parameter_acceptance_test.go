@@ -53,17 +53,6 @@ func mutationNamed(findings []semantics.Finding, name string) semantics.Finding 
 	return semantics.Finding{}
 }
 
-func mutationWithEvidence(findings []semantics.Finding, evidence string) semantics.Finding {
-	GinkgoHelper()
-	for _, finding := range findings {
-		if finding.Evidence == evidence {
-			return finding
-		}
-	}
-	Fail("no mutates_input finding with evidence " + evidence)
-	return semantics.Finding{}
-}
-
 func expectKeepsTodaysAdvice(finding semantics.Finding) {
 	GinkgoHelper()
 	Expect(finding.Confidence).To(Equal(todaysMutatesInputConfidence))
@@ -224,16 +213,23 @@ const collectAndReturn = function (out: string[]): string[] { out.push("a"); ret
 			Entry("a destructuring assignment target", `function rename(cfg: { readonly name: string }, source: { value: string }): void { ({ value: cfg.name } = source); }`),
 		)
 
-		It("decides for each write, so a write to a member that is not readonly is still an out-parameter", func() {
-			findings := analyzeTypeScriptMutations(`function rename(cfg: { readonly id: string; name: string }): void {
+		DescribeTable("keeps it for the whole finding when the function also writes to a member that is not readonly, in either order",
+			func(source string) {
+				findings := analyzeTypeScriptMutations(source)
+				Expect(findings).To(HaveLen(1), "the writes through one parameter are one finding")
+				Expect(findings[0].RelatedLocations).To(HaveLen(2))
+
+				expectKeepsTodaysAdvice(findings[0])
+			},
+			Entry("the readonly member first", `function rename(cfg: { readonly id: string; name: string }): void {
   cfg.id = "a";
   cfg.name = "b";
-}`)
-			Expect(findings).To(HaveLen(2))
-
-			expectKeepsTodaysAdvice(mutationWithEvidence(findings, "cfg.id"))
-			expectOutParameterAdvice(mutationWithEvidence(findings, "cfg.name"))
-		})
+}`),
+			Entry("the readonly member last", `function rename(cfg: { readonly id: string; name: string }): void {
+  cfg.name = "b";
+  cfg.id = "a";
+}`),
+		)
 	})
 
 	When("a write does not assign to a member that the inline object type declares readonly", func() {

@@ -29,9 +29,19 @@
           "end_col": 9
         },
         "confidence": "medium",
-        "evidence": "cfg.Name",
+        "evidence": "writes through parameter cfg",
         "recommendation": "Return a copy instead of mutating the caller's value, or document/rename this function to make the in-place mutation explicit.",
-        "suggested_skill": "refactor-hidden-mutation"
+        "suggested_skill": "refactor-hidden-mutation",
+        "related_locations": [
+          {
+            "start_byte": 254,
+            "end_byte": 262,
+            "start_row": 13,
+            "start_col": 1,
+            "end_row": 13,
+            "end_col": 9
+          }
+        ]
       },
       {
         "kind": "mutates_input",
@@ -45,9 +55,19 @@
           "end_col": 5
         },
         "confidence": "medium",
-        "evidence": "*cfg",
+        "evidence": "writes through parameter cfg",
         "recommendation": "Return a copy instead of mutating the caller's value, or document/rename this function to make the in-place mutation explicit.",
-        "suggested_skill": "refactor-hidden-mutation"
+        "suggested_skill": "refactor-hidden-mutation",
+        "related_locations": [
+          {
+            "start_byte": 308,
+            "end_byte": 312,
+            "start_row": 17,
+            "start_col": 1,
+            "end_row": 17,
+            "end_col": 5
+          }
+        ]
       },
       {
         "kind": "mutates_input",
@@ -61,9 +81,19 @@
           "end_col": 11
         },
         "confidence": "medium",
-        "evidence": "(cfg).Name",
+        "evidence": "writes through parameter cfg",
         "recommendation": "Return a copy instead of mutating the caller's value, or document/rename this function to make the in-place mutation explicit.",
-        "suggested_skill": "refactor-hidden-mutation"
+        "suggested_skill": "refactor-hidden-mutation",
+        "related_locations": [
+          {
+            "start_byte": 400,
+            "end_byte": 410,
+            "start_row": 21,
+            "start_col": 1,
+            "end_row": 21,
+            "end_col": 11
+          }
+        ]
       },
       {
         "kind": "mutates_input",
@@ -77,9 +107,19 @@
           "end_col": 11
         },
         "confidence": "medium",
-        "evidence": "(items)[0]",
+        "evidence": "writes through parameter items",
         "recommendation": "Return a copy instead of mutating the caller's value, or document/rename this function to make the in-place mutation explicit.",
-        "suggested_skill": "refactor-hidden-mutation"
+        "suggested_skill": "refactor-hidden-mutation",
+        "related_locations": [
+          {
+            "start_byte": 424,
+            "end_byte": 434,
+            "start_row": 22,
+            "start_col": 1,
+            "end_row": 22,
+            "end_col": 11
+          }
+        ]
       },
       {
         "kind": "mutates_input",
@@ -93,9 +133,19 @@
           "end_col": 10
         },
         "confidence": "medium",
-        "evidence": "cfg.Count",
+        "evidence": "writes through parameter cfg",
         "recommendation": "Return a copy instead of mutating the caller's value, or document/rename this function to make the in-place mutation explicit.",
-        "suggested_skill": "refactor-hidden-mutation"
+        "suggested_skill": "refactor-hidden-mutation",
+        "related_locations": [
+          {
+            "start_byte": 491,
+            "end_byte": 500,
+            "start_row": 26,
+            "start_col": 1,
+            "end_row": 26,
+            "end_col": 10
+          }
+        ]
       },
       {
         "kind": "mutates_input",
@@ -109,9 +159,19 @@
           "end_col": 9
         },
         "confidence": "medium",
-        "evidence": "items[0]",
+        "evidence": "writes through parameter items",
         "recommendation": "Return a copy instead of mutating the caller's value, or document/rename this function to make the in-place mutation explicit.",
-        "suggested_skill": "refactor-hidden-mutation"
+        "suggested_skill": "refactor-hidden-mutation",
+        "related_locations": [
+          {
+            "start_byte": 504,
+            "end_byte": 512,
+            "start_row": 27,
+            "start_col": 1,
+            "end_row": 27,
+            "end_col": 9
+          }
+        ]
       }
     ],
     "cognitive_complexity": [

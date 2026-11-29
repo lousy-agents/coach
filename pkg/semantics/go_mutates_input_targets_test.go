@@ -19,7 +19,7 @@ func f(cfg *Config) {
 }
 `,
 			wantName: "f:cfg",
-			evidence: "cfg.Count",
+			site:     "cfg.Count",
 		},
 		{
 			name: "slice index decrement",
@@ -30,7 +30,7 @@ func f(items []int) {
 }
 `,
 			wantName: "f:items",
-			evidence: "items[0]",
+			site:     "items[0]",
 		},
 	}
 
@@ -51,7 +51,7 @@ func expectGoUpdateExpressionFinding(t *testing.T, tt goMutatesInputFindingCase)
 	if got == nil {
 		t.Fatalf("computeGoFeatures findings for update expression %q: want a mutates_input finding named %q, got %+v", tt.source, tt.wantName, findings)
 	}
-	if got.Evidence != tt.evidence {
-		t.Errorf("mutates_input Evidence for update expression: got %q, want %q", got.Evidence, tt.evidence)
+	if site := siteText([]byte(tt.source), got.Location); site != tt.site {
+		t.Errorf("mutates_input write site: got %q, want %q", site, tt.site)
 	}
 }

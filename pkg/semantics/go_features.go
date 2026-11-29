@@ -26,7 +26,8 @@ type featureCollector struct {
 	// nested Stat-gated if on the same path resolves the same act call
 	// once per enclosing guard.
 	goToctouActSeen map[goToctouLocationKey]goToctouRecorded
-	mutatesSeen     map[mutatesInputKey]bool
+	mutatesInput    mutatesInputFindings
+	mutatesDecl     uint
 }
 
 // walk visits n and its descendants in pre-order, incrementing metrics

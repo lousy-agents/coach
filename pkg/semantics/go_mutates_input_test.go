@@ -5,45 +5,6 @@ import (
 	"testing"
 )
 
-// AC-5: multiple writes through the same parameter at distinct source
-// locations must produce one finding per distinct location, and writing to
-// the exact same expression location must never be double-counted.
-func TestGoMutatesInput_DuplicateWritesDeduped(t *testing.T) {
-	source := []byte(`package main
-
-type Config struct {
-	Name string
-	Age  int
-}
-
-func f(cfg *Config) {
-	cfg.Name = "x"
-	cfg.Age = 1
-	cfg.Name = "y"
-}
-`)
-	root, closeTree := mustParseGo(t, source)
-	defer closeTree()
-
-	_, findings := computeGoFeatures(root, source)
-
-	got := countMutatesInputFindings(findings, "f:cfg")
-	if got != 3 {
-		t.Errorf("computeGoFeatures findings for %q: got %d mutates_input findings named %q (one per distinct mutation-expression location), want 3; findings=%+v", source, got, "f:cfg", findings)
-	}
-
-	seenLocations := map[uint]bool{}
-	for _, f := range findings {
-		if f.Kind != "mutates_input" || f.Name != "f:cfg" {
-			continue
-		}
-		if seenLocations[f.Location.StartByte] {
-			t.Errorf("computeGoFeatures findings for %q: duplicate mutates_input finding at the same Location.StartByte %d", source, f.Location.StartByte)
-		}
-		seenLocations[f.Location.StartByte] = true
-	}
-}
-
 // AC-6: computeGoFeatures is only reached from AnalyzeBytes on a clean parse
 // (analyzer.go returns a partial Result on root.HasError() before ever
 // calling spec.computeFeatures), so a file with syntax errors can never

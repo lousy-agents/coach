@@ -1,0 +1,49 @@
+name: Release smoke
+
+on:
+  workflow_call:
+    inputs:
+      archive:
+        description: Archive file name in the release-snapshot-archives artifact, for example coach_linux_x86_64.tar.gz
+        required: true
+        type: string
+      runner:
+        description: Runner label the archive is smoked on, for example ubuntu-24.04
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      SMOKE_RUNNER: ${{ inputs.runner }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the snapshot archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-snapshot-archives
+          path: handoff
+
+      - name: Smoke the packaged binary
+        run: |
+          .github/scripts/smoke-release-archive.sh \
+            "handoff/${{ inputs.archive }}" handoff/checksums.txt testdata/release-smoke \
+            "smoke-evidence/${{ inputs.archive }}.json"
+
+      - name: Upload the smoke evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: smoke-evidence-${{ inputs.archive }}
+          path: smoke-evidence/
+          if-no-files-found: error

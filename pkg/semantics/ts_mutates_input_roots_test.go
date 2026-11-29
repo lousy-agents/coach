@@ -16,7 +16,7 @@ func TestTSMutatesInput_WrappedParameterRoots(t *testing.T) {
 }
 `,
 			wantName: "f:p",
-			evidence: "(p).x",
+			site:     "(p).x",
 		},
 		{
 			name: "non-null assertion property root",
@@ -25,7 +25,7 @@ func TestTSMutatesInput_WrappedParameterRoots(t *testing.T) {
 }
 `,
 			wantName: "g:p",
-			evidence: "p!.x",
+			site:     "p!.x",
 		},
 	}
 
@@ -47,8 +47,8 @@ func expectWrappedRootFinding(t *testing.T, tt tsMutatesInputFindingCase) {
 		t.Errorf("Finding.Name = %q, want %q", got.Name, tt.wantName)
 	}
 	gotText := tt.source[got.Location.StartByte:got.Location.EndByte]
-	if gotText != tt.evidence {
-		t.Errorf("Finding.Location text = %q, want %q", gotText, tt.evidence)
+	if gotText != tt.site {
+		t.Errorf("Finding.Location text = %q, want %q", gotText, tt.site)
 	}
 }
 

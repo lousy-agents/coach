@@ -4,17 +4,7 @@ import (
 	"github.com/lousy-agents/coach/pkg/semantics/internal/engine"
 )
 
-// mutatesInputKey dedupes findings by (parameter, mutation-expression
-// location) per AC-5: repeated writes to the same parameter through the
-// same source location must not produce duplicate findings.
-type mutatesInputKey struct {
-	paramName string
-	startByte uint
-	endByte   uint
-}
-
-// checkMutatesInput emits one "mutates_input" Finding per distinct
-// (parameter, mutation-expression location) pair where decl's body writes
+// checkMutatesInput emits one "mutates_input" Finding per parameter that decl's body writes
 // through a syntactically pointer/map/slice-typed parameter, either via a
 // selector on the parameter or a dereference of it (cfg.Name = x,
 // (*cfg).Name = x) or via index assignment on a map/slice parameter
@@ -34,7 +24,7 @@ func (c *featureCollector) checkMutatesInput(decl engine.Node, source []byte) {
 		return
 	}
 
-	c.mutatesSeen = map[mutatesInputKey]bool{}
+	c.mutatesDecl = locationFromNode(decl).StartByte
 	c.findAssignments(body, source, funcName, mutableParams)
 }
 
@@ -79,11 +69,6 @@ func (c *featureCollector) findAssignments(n engine.Node, source []byte, funcNam
 }
 
 func (c *featureCollector) recordMutatesInput(funcName, paramName string, target engine.Node, source []byte) {
-	loc := locationFromNode(target)
-	key := mutatesInputKey{paramName: paramName, startByte: loc.StartByte, endByte: loc.EndByte}
-	if c.mutatesSeen[key] {
-		return
-	}
-	c.mutatesSeen[key] = true
-	c.findings = append(c.findings, newMutatesInputFinding(funcName, paramName, target, source))
+	group := mutatesInputGroup{declaration: c.mutatesDecl, paramName: paramName}
+	c.findings = c.mutatesInput.record(c.findings, group, funcName, target)
 }

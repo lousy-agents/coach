@@ -50,8 +50,8 @@ func f(cfg *Config) {
 	if got == nil {
 		t.Fatalf("computeGoFeatures findings for direct pointer dereference assignment %q: want a mutates_input finding named %q, got %+v", source, "f:cfg", findings)
 	}
-	if got.Evidence != "*cfg" {
-		t.Errorf("mutates_input Evidence: got %q, want %q", got.Evidence, "*cfg")
+	if site := siteText(source, got.Location); site != "*cfg" {
+		t.Errorf("mutates_input write site: got %q, want %q", site, "*cfg")
 	}
 }
 
@@ -75,8 +75,8 @@ func f(cfg *Config) {
 	if got == nil {
 		t.Fatalf("computeGoFeatures findings for parenthesized dereference assignment %q: want a mutates_input finding named %q, got %+v", source, "f:cfg", findings)
 	}
-	if got.Evidence != "*cfg" {
-		t.Errorf("mutates_input Evidence for parenthesized dereference assignment: got %q, want %q", got.Evidence, "*cfg")
+	if site := siteText(source, got.Location); site != "*cfg" {
+		t.Errorf("mutates_input write site: got %q, want %q", site, "*cfg")
 	}
 }
 
@@ -127,7 +127,7 @@ func f(cfg *Config) {
 }
 `,
 			wantName: "f:cfg",
-			evidence: "(cfg).Name",
+			site:     "(cfg).Name",
 		},
 		{
 			name: "index on parenthesized slice parameter",
@@ -138,7 +138,7 @@ func g(items []int) {
 }
 `,
 			wantName: "g:items",
-			evidence: "(items)[0]",
+			site:     "(items)[0]",
 		},
 	}
 
@@ -153,7 +153,7 @@ type goMutatesInputFindingCase struct {
 	name     string
 	source   string
 	wantName string
-	evidence string
+	site     string
 }
 
 func expectParenthesizedRootWriteFinding(t *testing.T, tt goMutatesInputFindingCase) {
@@ -166,7 +166,7 @@ func expectParenthesizedRootWriteFinding(t *testing.T, tt goMutatesInputFindingC
 	if got == nil {
 		t.Fatalf("computeGoFeatures findings for %q: want a mutates_input finding named %q, got %+v", tt.source, tt.wantName, findings)
 	}
-	if got.Evidence != tt.evidence {
-		t.Errorf("mutates_input Evidence: got %q, want %q", got.Evidence, tt.evidence)
+	if site := siteText([]byte(tt.source), got.Location); site != tt.site {
+		t.Errorf("mutates_input write site: got %q, want %q", site, tt.site)
 	}
 }

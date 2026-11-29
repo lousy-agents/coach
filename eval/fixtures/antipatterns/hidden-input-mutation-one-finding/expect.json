@@ -1,0 +1,18 @@
+{
+  "id": "hidden-input-mutation-one-finding",
+  "name": "Hidden input mutation, one finding per function and parameter",
+  "source": "Command-query separation violated by a function that rewrites its argument (Meyer, Object-Oriented Software Construction, ch. 23): a function that writes three fields of one parameter has one defect, not three",
+  "seed": "state.hidden_input_mutation in mergePAX(hdr *Header, ...) of the Go standard library, which reported six findings for one function and one parameter",
+  "status": "covered",
+  "expect": {
+    "bad": [
+      {
+        "rule_id": "state.hidden_input_mutation",
+        "path": "orders/reset.go",
+        "subject": "Reset:c",
+        "count": 1
+      }
+    ],
+    "good": "none"
+  }
+}

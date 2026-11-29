@@ -38,7 +38,7 @@ func TestTSXMutatesInput_CompoundAssignment(t *testing.T) {
 	defer closeTree()
 
 	_, findings := computeTSFeatures(root, []byte(source))
-	got := mutatesInputFindingNamed(findings, "Widget/<func lit>:props", "props.value")
+	got := mutatesInputFindingNamed(source, findings, "Widget/<func lit>:props", "props.value")
 	if got == nil {
 		t.Fatalf("computeTSFeatures for TSX compound assignment %q: want mutates_input named %q with evidence %q, got %+v", source, "Widget/<func lit>:props", "props.value", findings)
 	}

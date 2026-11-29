@@ -67,6 +67,8 @@ Default `--scope` is `production`. `--build-target <pattern>` further limits Go 
 
 Under `--scope production`, a Go file named `*_test.go` is `test_only`. So is a TypeScript or TSX file whose name matches `*.test.ts(x)` or `*.spec.ts(x)`, or whose path has a `__tests__/` or `__mocks__/` directory, whatever the tsconfig selects. Directories such as `test/` or `tests/`, `*.stories.tsx` files and `.d.ts` files are not recognized as tests. Any other TypeScript or TSX file is analyzed: `production` when the root tsconfig selects it, and `unknown` when it does not, or when there is no tsconfig, so a tsconfig that selects nothing (for example `{"files": [], "references": [...]}`) no longer hides every file. `--scope all` analyzes every file and labels each TypeScript file `unknown`.
 
+Each signal carries `source_scope`, one of `production`, `test_only`, `unknown`, or `excluded`. `excluded` marks a Go file outside the production set of the `--build-target` you name; without `--build-target`, such a file is `unknown`. `coverage.excluded` counts the files left out of the analysis, grouped by `reason` (`test_only` or `excluded`) and by `language`. Files in a language Coach does not analyze are counted under `coverage.unsupported` in `--baseline`, with reason `unsupported_language` and the file extension in `language`; under `--base`, each is a diagnostic of kind `unsupported_language`.
+
 ## What you should see
 
 A short text report per signal (`rule_id`, `severity`, `path`, `line`,
@@ -538,7 +540,7 @@ Save this as `scripts/coach-self-review.sh`. It reads the agent's event payload 
 ```sh
 #!/bin/sh
 # coach-self-review.sh [exit2|json]: run when a coding agent finishes a turn; the harness's payload arrives on stdin.
-# Clean means the review ran, no in-scope file went unread, a change that excluded TypeScript still analyzed some file, and the project policy on disk is the committed one.
+# Clean means the review ran, no in-scope file went unread, a change that excluded TypeScript for a reason other than test_only still analyzed some file, and the project policy on disk is the committed one.
 # New findings (lifecycle introduced) are passed to the agent as advice: at most 10, in whole lines of at most 4000 bytes.
 # exit2 (Claude Code, Codex): the reason goes to stderr with exit 2.
 # json (GitHub Copilot): the reason goes in {"decision":"block","reason":"..."} on stdout with exit 0.
@@ -560,10 +562,11 @@ if [ $have_jq = yes ]; then
     elif (.scope.policy | has("matches_head")) then (.scope.policy.matches_head | tostring)
     else "missing" end' 2>/dev/null) || policy=missing
   new=$(printf '%s' "$report" | jq '[.signals[]? | select(.lifecycle == "introduced")] | length' 2>/dev/null) || new=0
-  # unanalyzed: files changed in the working tree, none analyzed, and a TypeScript group excluded.
+  # unanalyzed: files changed in the working tree, none analyzed, and a TypeScript group excluded for a reason other than test_only.
   unanalyzed=$(printf '%s' "$report" | jq -r '(((.scope.worktree // {}) | (.modified // 0) + (.added // 0) + (.deleted // 0) + (.untracked // 0)) > 0)
     and ((.summary.files_analyzed // 1) == 0)
-    and ([.coverage.excluded[]? | select(.language == "typescript" or .language == "tsx")] | length > 0)' 2>/dev/null) || unanalyzed=false
+    and ([.coverage.excluded[]? | select(.language == "typescript" or .language == "tsx") | select((.reason // "") != "test_only")] | length > 0)' 2>/dev/null) || unanalyzed=false
+  unanalyzed_reason=$(printf '%s' "$report" | jq -r '[.coverage.excluded[]? | select(.language == "typescript" or .language == "tsx") | select((.reason // "") != "test_only") | (.reason // "no reason given")] | first // "no reason given" | gsub("[^A-Za-z0-9_. -]"; "")' 2>/dev/null) || unanalyzed_reason=""
 else
   case $(printf '%s' "$report" | tr -d ' \t\r\n') in
     *'"matches_head":false'*) policy=false ;;
@@ -577,12 +580,18 @@ else
   analyzed=$(printf '%s' "$compact" | sed -n 's/.*"summary":{[^}]*"files_analyzed":\([0-9]*\).*/\1/p')
   excluded=$(printf '%s' "$compact" | sed -n 's/.*"excluded":\[\([^]]*\)\].*/\1/p')
   unanalyzed=false
+  unanalyzed_reason=""
   case $worktree in
     *'"modified":'[1-9]*|*'"added":'[1-9]*|*'"deleted":'[1-9]*|*'"untracked":'[1-9]*)
-      case $excluded in
-        *'"language":"typescript"'*|*'"language":"tsx"'*) [ "${analyzed:-1}" -eq 0 ] && unanalyzed=true ;;
-      esac ;;
+      if [ "${analyzed:-1}" -eq 0 ]; then
+        groups=$(printf '%s' "$excluded" | tr '{' '\n' | grep -e '"language":"typescript"' -e '"language":"tsx"' | grep -v '"reason":"test_only"')
+        if [ -n "$groups" ]; then
+          unanalyzed=true
+          unanalyzed_reason=$(printf '%s\n' "$groups" | head -n 1 | sed -n 's/.*"reason":"\([^"]*\)".*/\1/p' | tr -cd 'A-Za-z0-9_. -')
+        fi
+      fi ;;
   esac
+  [ "$unanalyzed" = true ] && [ -z "$unanalyzed_reason" ] && unanalyzed_reason="no reason given"
 fi
 problem=""
 case $rc in
@@ -595,7 +604,7 @@ case $rc in
   1|2) problem="the review did not run (exit $rc)" ;;
   *) problem="the review is incomplete: a project or working-tree input was not analyzed (exit $rc)" ;;
 esac
-[ -z "$problem" ] && [ "$unanalyzed" = true ] && problem="no changed TypeScript file was analyzed, so this review says nothing about them. Check the tsconfig, or run coach codesignal --worktree --scope all"
+[ -z "$problem" ] && [ "$unanalyzed" = true ] && problem="no changed TypeScript file was analyzed: its TypeScript group was excluded for reason \"$unanalyzed_reason\", so this review says nothing about those files. Run coach codesignal --worktree --scope all to read them"
 [ -z "$problem" ] && [ "${new:-0}" -eq 0 ] && exit 0
 reason=""
 [ -n "$problem" ] && reason="coach self-review is not clean: $problem. Tell the user."
@@ -649,7 +658,7 @@ The hook's exit-code handling:
 
 | Coach exit | What the hook does |
 | --- | --- |
-| `0` | The review ran. It is clean unless `scope.policy.matches_head` is `false`; a clean review with new findings still asks for one more turn, below. A report with no `scope.policy` key makes the hook block, because the policy check could not run. `"policy":null` (no policy read) passes, and a policy that `HEAD` selects and the working tree lacks is exit `3` below, not this row. A review that analyzed no file is not clean when the working tree changed and a TypeScript group was excluded (`summary.files_analyzed` is `0`, `scope.worktree` counts a change, and `coverage.excluded` holds a `typescript` or `tsx` group): the hook blocks, says no changed TypeScript file was analyzed, and points to the tsconfig and to `coach codesignal --worktree --scope all`. It does not fire when any changed file was analyzed. A change to `_test.go` files alone excludes only a Go group and still passes. A change that touches only TypeScript test files by name (`*.test.ts(x)`, `*.spec.ts(x)`, or a `__tests__/` or `__mocks__/` directory) also triggers this, whatever the tsconfig selects, because the default scope leaves those files out; that costs one extra advisory turn, and for that change the advice to check the tsconfig does not apply. Without `jq`, the script matches the same fields in the report's text, as it does for `scope.policy`. |
+| `0` | The review ran. It is clean unless `scope.policy.matches_head` is `false`; a clean review with new findings still asks for one more turn, below. A report with no `scope.policy` key makes the hook block, because the policy check could not run. `"policy":null` (no policy read) passes, and a policy that `HEAD` selects and the working tree lacks is exit `3` below, not this row. A review that analyzed no file is not clean when the working tree changed and a TypeScript or `tsx` group was excluded for a reason other than `test_only` (`summary.files_analyzed` is `0`, `scope.worktree` counts a change, and `coverage.excluded` holds such a group): the hook blocks, says no changed TypeScript file was analyzed, names the excluded reason, and points to `coach codesignal --worktree --scope all`. It does not fire when any changed file was analyzed. A TypeScript change whose group is `test_only`, a test file that Coach excludes by name, passes silently. A change to `_test.go` files alone excludes only a Go group and still passes. The rule reads each group's `reason` and assumes a Coach build that includes #281's TypeScript test-pattern classifier: v0.14.0 and earlier do not, and label a TypeScript file outside the tsconfig `test_only`, which the hook passes. Without `jq`, the script matches the same fields in the report's text, as it does for `scope.policy`. |
 | `1`, `2`, `127` | The review did not run: an operational failure (`1`), a usage error such as running outside the repository root (`2`), or `coach` not found on `PATH` (`127`, which the hook's message says in those words). The hook says so and blocks. |
 | `3` | Required coverage is incomplete: a project-level gap, part of the in-scope working tree was not read, or the policy `HEAD` selects is absent on disk and no project policy was read. Not clean. |
 | any other | Not clean. |
@@ -702,7 +711,7 @@ Each snippet checks that the script exists before it runs it. A missing script, 
 
 ### Test the hook by hand
 
-Pipe a payload to the script from the repository root, because it reads its input from stdin:
+Save the script in [The check](#the-check) to `scripts/coach-self-review.sh`, the path the hook settings in the README read, and put `coach` on your `PATH`, because the script runs it. Then, from the repository root, pipe a payload to the script, because it reads its input from stdin:
 
 ```sh
 echo '{"stop_hook_active":false}' | sh scripts/coach-self-review.sh exit2; echo "exit $?"
@@ -914,7 +923,7 @@ path: , kind: worktree_scan_incomplete, message: an untracked nested repository 
 
 ## Lifecycle and counters
 
-A finding's fingerprint is computed from its rule, path, subject, evidence, and occurrence ordinal. It is not computed from its line, its severity, or `rule_version`. So a line shift or a severity change keeps the fingerprint, while a change of file path or of evidence gives the finding a new one. The `id` also includes the start position, so a line shift changes the `id` but not the fingerprint.
+A finding's fingerprint is computed from its rule, path, subject, evidence, and occurrence ordinal. It is not computed from its line, its severity, or `rule_version`. So a line shift or a severity change keeps the fingerprint, while a change of file path or of evidence gives the finding a new one. The fingerprints of `state.hidden_input_mutation` changed when its `rule_version` went from `"1"` to `"2"`: a report or stored finding made before then holds a fingerprint for each write, and none of them matches the one fingerprint that function and parameter now have. A diff that is scanned by one build, base and head both, is unaffected. A baseline kept from an earlier build reads, against a later one, as every earlier finding resolved and every current one introduced. The `id` also includes the start position, so a line shift changes the `id` but not the fingerprint.
 
 Every entry in `signals[]` is counted in exactly one of `introduced_signals`,
 `existing_signals`, `resolved_signals`, `baseline_signals`,
@@ -1204,8 +1213,9 @@ other mutation keeps `confidence: medium` and the advice to return a copy: a fun
 return type, a `Promise<void>`, a parameter with no written type, a `readonly` parameter, and a direct
 assignment (`cfg.name = x`, `cfg.count++`, `delete cfg.name`) to a member that the parameter's own
 inline object type declares `readonly` (`cfg: { readonly name: string }`), whose mutation contradicts its
-declared type. A write to another member of that type, and a mutating call through a `readonly` member
-(`cfg.list.push(x)`, whose binding is `readonly` and whose array is not), are still outputs.
+declared type; the writes through one parameter of one function are one finding, so one such write keeps
+`medium` for all of them. A write to another member of that type, and a mutating call through a `readonly`
+member (`cfg.list.push(x)`, whose binding is `readonly` and whose array is not), are still outputs.
 
 Only the parameter's own annotation is read, with no lookup, so these forms do not count as `readonly`:
 a named interface, a type alias (including a same-file `type RO = readonly string[]`), an object type
@@ -1321,6 +1331,14 @@ declared layers.` A policy with no `forbidden_imports` gets the count alone,
 with no `forbidden_imports` wording. `architecture.layer_bypass` is defined against
 `required_layer` alone, and file-local rules run on every analyzed file
 regardless of layers.
+
+### `state.hidden_input_mutation`
+
+A function that writes through one of its parameters yields one finding for each parameter, however many writes it makes. The finding's `subject` is `<function>:<parameter>`, its `location` is the first write, and its `related_locations` list every write in source order, the first included. The text report prints each as a `related: <path>:<line>` line. A write in a closure inside the function belongs to the function's finding. Two functions that share a name, such as two methods of one name on different receivers, or two anonymous callbacks under one function, are two findings, because the finding follows the declaration, not the name.
+
+The finding's `evidence` is `writes through parameter <parameter>`. It names no write, so adding a write to a function that is already reported leaves the finding's fingerprint as it was: the finding stays `existing`, and `changed` is true when any of its writes is in a changed range.
+
+`rule_version` is `"2"`. Version 1 reported one finding for each write, with the written expression as `evidence`. Which functions this rule reports is the same in both versions. The collapse changes the fingerprint of every finding of this rule once, as [Lifecycle and counters](#lifecycle-and-counters) says.
 
 ### `security.toctou_check_then_act`
 

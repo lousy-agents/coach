@@ -14,10 +14,10 @@ type tsLayerBypassSearchResult struct {
 	unclassifiedNodeSeen bool
 }
 
-func tsLayerBypassRunSearch(ctx context.Context, sources, sinks []string, adjacency map[string][]string, nodePositions map[string]layerBypassNodePosition, requiredLayer BypassLayer, ambiguousLayer bool) tsLayerBypassSearchResult {
+func tsLayerBypassRunSearch(ctx context.Context, sources, sinks []string, adjacency map[string][]string, nodePositions map[string]layerBypassNodePosition, requiredLayer BypassLayer, layerUnmatched bool) tsLayerBypassSearchResult {
 	var result tsLayerBypassSearchResult
 
-	if ambiguousLayer {
+	if layerUnmatched {
 		result.truncatedPairs = len(sources) * len(sinks)
 	} else {
 		result.searchSources(ctx, sources, sinks, adjacency, nodePositions, requiredLayer)

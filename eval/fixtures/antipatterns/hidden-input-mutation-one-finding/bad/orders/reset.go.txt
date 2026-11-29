@@ -1,0 +1,16 @@
+package orders
+
+// Config holds a caller's settings.
+type Config struct {
+	Name    string
+	Retries int
+	Verbose bool
+}
+
+// Reset rewrites three fields of the caller's config in place. It is one function that writes through one parameter,
+// so it is one thing to fix, however many fields it writes.
+func Reset(c *Config) {
+	c.Name = ""
+	c.Retries = 0
+	c.Verbose = false
+}

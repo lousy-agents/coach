@@ -11,7 +11,10 @@ import (
 // that shadows an outer parameter but is not itself reportable here.
 type tsParamScope struct {
 	ownerName string
-	bindings  map[string]bool
+	// declaration is the start byte of the function-like construct the scope belongs to. Two functions with one
+	// owner name still differ in it.
+	declaration uint
+	bindings    map[string]bool
 	// outParameters holds the parameters that are declared outputs of a void
 	// function (tsDeclaredOutParameters); nil for any other function.
 	outParameters map[string]tsDeclaredOutParameter
@@ -37,6 +40,7 @@ func newTSParamScope(decl engine.Node, source []byte) tsParamScope {
 	}
 	return tsParamScope{
 		ownerName:     tsFunctionOwnerName(decl, source),
+		declaration:   locationFromNode(decl).StartByte,
 		bindings:      bindings,
 		outParameters: tsDeclaredOutParameters(decl, source),
 	}

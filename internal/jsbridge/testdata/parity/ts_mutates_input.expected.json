@@ -29,9 +29,19 @@
           "end_col": 10
         },
         "confidence": "low",
-        "evidence": "cfg.name",
+        "evidence": "writes through parameter cfg",
         "recommendation": "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable.",
-        "suggested_skill": "refactor-hidden-mutation"
+        "suggested_skill": "refactor-hidden-mutation",
+        "related_locations": [
+          {
+            "start_byte": 143,
+            "end_byte": 151,
+            "start_row": 8,
+            "start_col": 2,
+            "end_row": 8,
+            "end_col": 10
+          }
+        ]
       },
       {
         "kind": "mutates_input",
@@ -45,25 +55,27 @@
           "end_col": 12
         },
         "confidence": "low",
-        "evidence": "(cfg).name",
+        "evidence": "writes through parameter cfg",
         "recommendation": "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable.",
-        "suggested_skill": "refactor-hidden-mutation"
-      },
-      {
-        "kind": "mutates_input",
-        "name": "updateWrapped:cfg",
-        "location": {
-          "start_byte": 243,
-          "end_byte": 252,
-          "start_row": 13,
-          "start_col": 2,
-          "end_row": 13,
-          "end_col": 11
-        },
-        "confidence": "low",
-        "evidence": "cfg!.name",
-        "recommendation": "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable.",
-        "suggested_skill": "refactor-hidden-mutation"
+        "suggested_skill": "refactor-hidden-mutation",
+        "related_locations": [
+          {
+            "start_byte": 217,
+            "end_byte": 227,
+            "start_row": 12,
+            "start_col": 2,
+            "end_row": 12,
+            "end_col": 12
+          },
+          {
+            "start_byte": 243,
+            "end_byte": 252,
+            "start_row": 13,
+            "start_col": 2,
+            "end_row": 13,
+            "end_col": 11
+          }
+        ]
       },
       {
         "kind": "mutates_input",
@@ -77,25 +89,27 @@
           "end_col": 8
         },
         "confidence": "low",
-        "evidence": "arr[0]",
+        "evidence": "writes through parameter arr",
         "recommendation": "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable.",
-        "suggested_skill": "refactor-hidden-mutation"
-      },
-      {
-        "kind": "mutates_input",
-        "name": "updateCollection:arr",
-        "location": {
-          "start_byte": 361,
-          "end_byte": 372,
-          "start_row": 18,
-          "start_col": 2,
-          "end_row": 18,
-          "end_col": 13
-        },
-        "confidence": "low",
-        "evidence": "arr[\"push\"]",
-        "recommendation": "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable.",
-        "suggested_skill": "refactor-hidden-mutation"
+        "suggested_skill": "refactor-hidden-mutation",
+        "related_locations": [
+          {
+            "start_byte": 349,
+            "end_byte": 355,
+            "start_row": 17,
+            "start_col": 2,
+            "end_row": 17,
+            "end_col": 8
+          },
+          {
+            "start_byte": 361,
+            "end_byte": 372,
+            "start_row": 18,
+            "start_col": 2,
+            "end_row": 18,
+            "end_col": 13
+          }
+        ]
       },
       {
         "kind": "mutates_input",
@@ -109,9 +123,19 @@
           "end_col": 15
         },
         "confidence": "low",
-        "evidence": "bucket[\"add\"]",
+        "evidence": "writes through parameter bucket",
         "recommendation": "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable.",
-        "suggested_skill": "refactor-hidden-mutation"
+        "suggested_skill": "refactor-hidden-mutation",
+        "related_locations": [
+          {
+            "start_byte": 379,
+            "end_byte": 392,
+            "start_row": 19,
+            "start_col": 2,
+            "end_row": 19,
+            "end_col": 15
+          }
+        ]
       },
       {
         "kind": "mutates_input",
@@ -125,9 +149,19 @@
           "end_col": 10
         },
         "confidence": "low",
-        "evidence": "cfg.name",
+        "evidence": "writes through parameter cfg",
         "recommendation": "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable.",
-        "suggested_skill": "refactor-hidden-mutation"
+        "suggested_skill": "refactor-hidden-mutation",
+        "related_locations": [
+          {
+            "start_byte": 584,
+            "end_byte": 592,
+            "start_row": 30,
+            "start_col": 2,
+            "end_row": 30,
+            "end_col": 10
+          }
+        ]
       }
     ],
     "cognitive_complexity": [

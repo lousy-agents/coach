@@ -74,7 +74,7 @@ func expectHiddenInputMutationSignal(t *testing.T, got Signal, tt hiddenInputMut
 		got, want string
 	}{
 		{"RuleID", got.RuleID, "state.hidden_input_mutation"},
-		{"RuleVersion", got.RuleVersion, "1"},
+		{"RuleVersion", got.RuleVersion, "2"},
 		{"Kind", got.Kind, "hidden_input_mutation"},
 		{"Category", string(got.Category), "state_management"},
 		{"Severity", string(got.Severity), "medium"},
