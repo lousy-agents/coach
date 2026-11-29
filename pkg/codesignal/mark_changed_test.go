@@ -86,13 +86,15 @@ func TestChangedRangeOverlap_MarkChangedReadsRelatedLocationsInTheSignalsOwnFile
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			signals := []Signal{{Lifecycle: "existing", Path: "a.go", Location: outside, RelatedLocations: tc.related}}
-
-			signals = markChanged(signals, ranges)
-
-			if signals[0].Changed != tc.want {
-				t.Errorf("Changed = %v, want %v for %+v", signals[0].Changed, tc.want, signals[0])
-			}
+			expectMarkedChanged(t, Signal{Lifecycle: "existing", Path: "a.go", Location: outside, RelatedLocations: tc.related}, ranges, tc.want)
 		})
+	}
+}
+
+func expectMarkedChanged(t *testing.T, signal Signal, ranges []LineRange, want bool) {
+	t.Helper()
+	marked := markChanged([]Signal{signal}, ranges)
+	if marked[0].Changed != want {
+		t.Errorf("Changed = %v, want %v for %+v", marked[0].Changed, want, marked[0])
 	}
 }
