@@ -33,9 +33,9 @@ type LayerBypassOptions struct {
 // does pass through the required layer) also exists elsewhere in the graph.
 //
 // A witness is only ever emitted at LayerBypassConfidenceHigh, and only when
-// opts.RequiredLayer is unambiguous (its Prefixes are non-empty and match at
-// least one local package in the snapshot -- see
-// DiagLayerBypassAmbiguousLayer) and the underlying call graph, source
+// opts.RequiredLayer is applied (its Prefixes are non-empty and hold at least
+// one function of a loaded root -- see DiagLayerBypassRequiredLayerUnmatched
+// and DiagLayerBypassAmbiguousLayer) and the underlying call graph, source
 // identification, and node-classification walk all completed within budget
 // for the pair involved. Any of those conditions failing suppresses the
 // witness for that pair entirely rather than downgrading its confidence;
@@ -81,18 +81,17 @@ func BuildGoLayerBypass(ctx context.Context, snapshot fs.FS, opts LayerBypassOpt
 	callGraphIncomplete := !callGraph.Coverage.Complete
 
 	requiredLayerNodes := requiredLayerNodeSet(opts.RequiredLayer, nodePositions)
-	// ambiguousLayer guards against the false-positive case where an
-	// unconfigured/unmatched RequiredLayer would remove nothing from
-	// adjacency, silently turning this into an ordinary reachability search
-	// that could misreport a genuinely compliant path as a bypass witness.
-	ambiguousLayer := len(opts.RequiredLayer.Prefixes) == 0 || len(requiredLayerNodes) == 0
+	// A layer with no node would remove nothing from adjacency, silently turning
+	// this into an ordinary reachability search that could misreport a genuinely
+	// compliant path as a bypass witness, so the search does not run then.
+	layerCause := goLayerCauseOf(snapshot, opts, requiredLayerNodes, loaded.hasFailedRoot())
 
 	bypassAdjacency := adjacency
-	if !ambiguousLayer {
+	if layerCause == goLayerApplied {
 		bypassAdjacency = removeLayerNodesFromAdjacency(adjacency, requiredLayerNodes)
 	}
 
-	search := searchLayerBypassWitnesses(ctx, sources, sinks, bypassAdjacency, nodePositions, opts, callGraphIncomplete, dirsComplete, ambiguousLayer)
+	search := searchLayerBypassWitnesses(ctx, sources, sinks, bypassAdjacency, nodePositions, opts, callGraphIncomplete, dirsComplete, layerCause)
 
 	runtime.ReadMemStats(&memAfter)
 	memDelta := int64(memAfter.TotalAlloc) - int64(memBefore.TotalAlloc)
@@ -100,14 +99,14 @@ func BuildGoLayerBypass(ctx context.Context, snapshot fs.FS, opts LayerBypassOpt
 		memDelta = 0
 	}
 
-	return assembleLayerBypassResult(loaded, callGraph, sources, sinks, requiredLayerNodes, search, sourceDiagnostics, dirDiagnostics, sourcesComplete, dirsComplete, layerAmbiguity{ambiguous: ambiguousLayer, unmatched: ambiguousLayer && !goLayerHasPackage(snapshot, opts.RequiredLayer, opts.Roots)}, opts, start, memDelta), nil
+	return assembleLayerBypassResult(loaded, callGraph, sources, sinks, requiredLayerNodes, search, sourceDiagnostics, dirDiagnostics, sourcesComplete, dirsComplete, layerCause, opts, start, memDelta), nil
 }
 
-func searchLayerBypassWitnesses(ctx context.Context, sources, sinks []string, bypassAdjacency map[string][]string, nodePositions map[string]layerBypassNodePosition, opts LayerBypassOptions, callGraphIncomplete, dirsComplete, ambiguousLayer bool) layerBypassSearch {
+func searchLayerBypassWitnesses(ctx context.Context, sources, sinks []string, bypassAdjacency map[string][]string, nodePositions map[string]layerBypassNodePosition, opts LayerBypassOptions, callGraphIncomplete, dirsComplete bool, layerCause goLayerCause) layerBypassSearch {
 	var search layerBypassSearch
-	if ambiguousLayer {
+	if layerCause != goLayerApplied {
 		search.truncatedPairs = len(sources) * len(sinks)
-		search.truncatedSearch = true
+		search.layerNotApplied = true
 		return search
 	}
 	budget := bfsBudget{max: opts.MaxSearchNodes}

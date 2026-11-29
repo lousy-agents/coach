@@ -33,7 +33,6 @@ func layerBypassNodePackageDirsFromLoaded(ctx context.Context, loaded *loadedGoS
 		}
 		if root.loadErr != nil {
 			acc.complete = false
-			acc.diagnostics = append(acc.diagnostics, Diagnostic{Code: DiagLayerBypassSourceLoadFailed, Path: root.dir, Message: stripTempDir(root.loadErr.Error(), loaded.tempDir)})
 			continue
 		}
 		acc.addFunctions(ctx, root)
