@@ -31,12 +31,9 @@ func coveredFixtureIDs(table antipatternTable) map[string]bool {
 	for _, fixture := range table.Fixtures {
 		if fixture.Status == "covered" {
 			covered[fixture.ID] = true
-			if fixture.Fire.Result != "" {
-				ExpectWithOffset(1, fixture.Fire.Result).To(Equal("pass"), fixture.ID)
-				continue
+			for _, variant := range fixture.variants() {
+				ExpectWithOffset(1, variant.Result).To(Equal("pass"), fixture.ID)
 			}
-			ExpectWithOffset(1, fixture.Bad.Result).To(Equal("pass"), fixture.ID)
-			ExpectWithOffset(1, fixture.Good.Result).To(Equal("pass"), fixture.ID)
 		}
 	}
 	return covered
