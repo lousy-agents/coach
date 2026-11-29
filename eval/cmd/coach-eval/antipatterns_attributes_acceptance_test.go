@@ -22,7 +22,10 @@ const (
 const rulesDocument = "# Rules\n\n## state.hidden_input_mutation\n\nText.\n\n## Repeated\n\n## Repeated\n\n## `Code` and more ##\n\n## Rule 2 notes\n\n" +
 	"## Rules — overview\n\n## It’s here\n\n## A [link text](https://example.com/x) heading\n\n" +
 	"Setext title\n============\n\nSecond level setext\n-------------------\n\n" +
-	"```sh\n# not a heading only a shell comment\n```\n\n~~~\n# tilde fenced comment\n~~~\n\n    # indented code comment\n"
+	"```sh\n# not a heading only a shell comment\n```\n\n~~~\n# tilde fenced comment\n~~~\n\n    # indented code comment\n\n" +
+	"## Hyphen-ated word\n\nTwo line\nsetext title\n==========\n\n" +
+	"````\n```\n# comment inside a longer fence\n````\n\n    indented line\n---\n\n" +
+	"* starred item\n---\n\nParagraph before a fence\n```\ncode\n```\n---\n"
 
 type reportedSignal struct{ confidence, recommendation string }
 
@@ -162,6 +165,8 @@ var _ = Describe("coach-eval antipatterns: the confidence and the advice of an e
 			Entry("a heading with a typographic apostrophe, which the anchor drops", "docs/rules.md#its-here"),
 			Entry("a heading with a link, whose anchor is the link's text", "docs/rules.md#a-link-text-heading"),
 			Entry("a heading underlined with =", "docs/rules.md#setext-title"),
+			Entry("a heading with a hyphen in it", "docs/rules.md#hyphen-ated-word"),
+			Entry("a heading of two lines, underlined", "docs/rules.md#two-line-setext-title"),
 			Entry("a heading underlined with -", "docs/rules.md#second-level-setext"),
 			Entry("an issue, which is not looked up", "#268"),
 		)
@@ -179,6 +184,10 @@ var _ = Describe("coach-eval antipatterns: the confidence and the advice of an e
 			Entry("a comment line inside a fenced code block, which is not a heading", "docs/rules.md#not-a-heading-only-a-shell-comment"),
 			Entry("a comment line inside a ~~~ fence", "docs/rules.md#tilde-fenced-comment"),
 			Entry("a line of indented code", "docs/rules.md#indented-code-comment"),
+			Entry("a comment line inside a fence of four backticks that a line of three does not close", "docs/rules.md#comment-inside-a-longer-fence"),
+			Entry("a line of indented code, which a line of dashes does not turn into a heading", "docs/rules.md#indented-line"),
+			Entry("a list item, which a line of dashes does not turn into a heading", "docs/rules.md#-starred-item"),
+			Entry("a paragraph before a fence, which a line of dashes after the fence does not turn into a heading", "docs/rules.md#paragraph-before-a-fence"),
 		)
 	})
 })
