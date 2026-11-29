@@ -22,18 +22,21 @@ func TestHeaderActiveSignalsCount(t *testing.T) {
 		{"the header counts more than the Project summary, so the difference is file-local", &codesignal.ProjectSummary{ActiveChanges: 1}, 3, "active signals: 3 (2 file-local, 1 project),"},
 	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			report := &codesignal.Report{
-				Scope:          codesignal.Scope{AppliedScope: "production"},
-				Summary:        codesignal.Summary{FilesAnalyzed: 1, ActiveSignals: tt.active},
-				ProjectSummary: tt.summary,
-			}
+		t.Run(tt.name, func(t *testing.T) { expectHeader(t, headerOf(tt.active, tt.summary), tt.want) })
+	}
+}
 
-			got := ReportText(report)
+func headerOf(active int, summary *codesignal.ProjectSummary) string {
+	return ReportText(&codesignal.Report{
+		Scope:          codesignal.Scope{AppliedScope: "production"},
+		Summary:        codesignal.Summary{FilesAnalyzed: 1, ActiveSignals: active},
+		ProjectSummary: summary,
+	})
+}
 
-			if !strings.Contains(got, tt.want) {
-				t.Errorf("header should contain %q; got:\n%s", tt.want, got)
-			}
-		})
+func expectHeader(t *testing.T, got, want string) {
+	t.Helper()
+	if !strings.Contains(got, want) {
+		t.Errorf("header should contain %q; got:\n%s", want, got)
 	}
 }
