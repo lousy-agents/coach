@@ -21,6 +21,9 @@ type Report struct {
 	ProjectFacts    []ProjectFact    `json:"project_facts"`
 	ProjectSummary  *ProjectSummary  `json:"project_summary"`
 	ProjectCoverage *domain.Coverage `json:"project_coverage"`
+	// BaseProjectCoverage is the base side's coverage, carried only when a base side was analyzed and did not complete,
+	// so that its causes are in the report instead of only the fact that it was incomplete.
+	BaseProjectCoverage *domain.Coverage `json:"base_project_coverage,omitempty"`
 
 	ProjectProvenance  *ProjectProvenance  `json:"project_provenance,omitempty"`
 	ProjectScope       *ProjectScopeReport `json:"project_scope,omitempty"`
@@ -46,6 +49,8 @@ type reportWireV2 struct {
 	ProjectFacts    []ProjectFact    `json:"project_facts"`
 	ProjectSummary  *ProjectSummary  `json:"project_summary"`
 	ProjectCoverage *domain.Coverage `json:"project_coverage"`
+
+	BaseProjectCoverage *domain.Coverage `json:"base_project_coverage,omitempty"`
 
 	ProjectProvenance  *ProjectProvenance  `json:"project_provenance,omitempty"`
 	ProjectScope       *ProjectScopeReport `json:"project_scope,omitempty"`
@@ -78,15 +83,16 @@ func (r Report) MarshalJSON() ([]byte, error) {
 		projectSummary = &ProjectSummary{}
 	}
 	return json.Marshal(reportWireV2{
-		reportWireV1:       base,
-		ProjectChanges:     nonNilSlice(r.ProjectChanges),
-		ProjectFacts:       nonNilSlice(r.ProjectFacts),
-		ProjectSummary:     projectSummary,
-		ProjectCoverage:    projectCoverage,
-		ProjectProvenance:  normalizeProvenance(r.ProjectProvenance),
-		ProjectScope:       normalizeScope(r.ProjectScope),
-		ProjectNextActions: r.ProjectNextActions,
-		LayerMembership:    r.LayerMembership,
+		reportWireV1:        base,
+		ProjectChanges:      nonNilSlice(r.ProjectChanges),
+		ProjectFacts:        nonNilSlice(r.ProjectFacts),
+		ProjectSummary:      projectSummary,
+		ProjectCoverage:     projectCoverage,
+		BaseProjectCoverage: r.BaseProjectCoverage,
+		ProjectProvenance:   normalizeProvenance(r.ProjectProvenance),
+		ProjectScope:        normalizeScope(r.ProjectScope),
+		ProjectNextActions:  r.ProjectNextActions,
+		LayerMembership:     r.LayerMembership,
 	})
 }
 
