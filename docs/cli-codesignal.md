@@ -1221,7 +1221,7 @@ member (`cfg.list.push(x)`, whose binding is `readonly` and whose array is not),
 Only the parameter's own annotation is read, with no lookup, so these forms do not count as `readonly`:
 a named interface, a type alias (including a same-file `type RO = readonly string[]`), an object type
 inside a union or an intersection, a member of a nested inline type, and a write through an index that is
-not a string literal (`cfg[key] = x`). A key is compared as it is written. Nothing is hidden and no finding is added or removed;
+not a string literal (`cfg[key] = x`), a string key with an escape sequence (`cfg["a\nb"] = x`, which is never taken for a member named `b`), and a readonly index signature (`{ readonly [k: string]: number }`). A key is compared as it is written. Nothing is hidden and no finding is added or removed;
 only the confidence and the advice differ.
 
 With a selected project policy (`--project-config` or discovery): `architecture.layer_violation` and, when

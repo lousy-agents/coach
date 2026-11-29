@@ -37,15 +37,19 @@ func tsWithoutWrappers(expr engine.Node) engine.Node {
 }
 
 // tsStringKey returns the text of a string literal in either kind of quotes, as it is written, and false for any
-// other node: two spellings of one value (an escape sequence and the character it stands for) are two keys.
+// other node and for a literal with an escape sequence, whose value this does not compute: two spellings of one
+// value are two keys.
 func tsStringKey(literal engine.Node, source []byte) (string, bool) {
 	if literal == nil || literal.Kind() != "string" {
 		return "", false
 	}
 	text := ""
 	for i := 0; i < literal.ChildCount(); i++ {
-		if child := literal.Child(i); child.Kind() == "string_fragment" {
+		switch child := literal.Child(i); child.Kind() {
+		case "string_fragment":
 			text = child.Utf8Text(source)
+		case "escape_sequence":
+			return "", false
 		}
 	}
 	return text, true
