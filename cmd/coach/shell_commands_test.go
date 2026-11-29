@@ -4,8 +4,9 @@ import "strings"
 
 // shellCommands splits one line of a shell script into its simple commands, each as its words with the quotes taken off
 // and their contents kept as written (a backslash inside single quotes is a backslash). A command ends at an unquoted
-// pipe, parenthesis, semicolon or ampersand. It reads the scripts this repository ships, not every shell.
-func shellCommands(line string) [][]string {
+// pipe, parenthesis, semicolon or ampersand. The second result is true when a quote is still open at the end of the line.
+// It reads the scripts this repository ships, not every shell.
+func shellCommands(line string) ([][]string, bool) {
 	var (
 		commands [][]string
 		words    []string
@@ -47,5 +48,5 @@ func shellCommands(line string) [][]string {
 		}
 	}
 	endCommand()
-	return commands
+	return commands, quote != 0
 }

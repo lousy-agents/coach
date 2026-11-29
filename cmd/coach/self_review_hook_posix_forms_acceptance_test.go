@@ -1,6 +1,7 @@
 package main
 
 import (
+	"path"
 	"regexp"
 	"strings"
 
@@ -9,10 +10,10 @@ import (
 )
 
 var (
-	flagWord         = regexp.MustCompile(`^-[A-Za-z]+$`)
+	flagWord         = regexp.MustCompile(`^-[A-Za-z0-9]+$`)
 	gnuAlternation   = regexp.MustCompile(`(^|[^\\])(\\\\)*\\[|+?]`)
-	gnuEscapedLetter = regexp.MustCompile(`(^|[^\\])(\\\\)*\\[ntswbdSWB<>]`)
-	statement        = regexp.MustCompile(`(^|[^A-Za-z0-9_])(sed|grep) `)
+	gnuEscapedLetter = regexp.MustCompile(`(^|[^\\])(\\\\)*\\[ntswbdSWBx<>]`)
+	statement        = regexp.MustCompile(`\b(sed|grep)\b`)
 )
 
 // The options POSIX 2008 defines for each command. grep -o is not one of them and is allowed: BSD grep and busybox have it.
@@ -20,38 +21,58 @@ var posixOptions = map[string]string{"sed": "nef", "grep": "EFceflinqsvxo"}
 
 // posixProblems is every form of the script's sed and grep commands that POSIX does not define and GNU does, which a Mac's
 // BSD sed or busybox refuses (GitHub issue #973): a quoted expression left open at the end of a line, an option POSIX does
-// not have, and in an expression a GNU escape (\n, \t, \s, \w, \b, \d, \<, \>) or GNU's \|, \+ and \?.
+// not have, and in an expression a GNU escape (\n, \t, \s, \w, \b, \d, \S, \W, \B, \x, \<, \>) or GNU's \|, \+ and
+// \?. It reads every sed and grep word of a simple command, whatever shell word precedes it. Known gaps, forms it does not
+// name: the I flag of s///, one-line a\text and i\text, and the 0,/re/ address.
 func posixProblems(script string) []string {
 	var problems []string
 	for _, line := range strings.Split(script, "\n") {
 		if strings.HasPrefix(strings.TrimSpace(line), "#") || !statement.MatchString(line) {
 			continue
 		}
-		if strings.Count(line, "'")%2 != 0 {
+		commands, open := shellCommands(line)
+		if open {
 			problems = append(problems, "an expression across lines: "+line)
 			continue
 		}
-		for _, command := range shellCommands(line) {
+		for _, command := range commands {
 			problems = append(problems, commandProblems(command, line)...)
 		}
 	}
 	return problems
 }
 
+// commandProblems reads the arguments of every sed and grep among a simple command's words, wherever the shell puts them:
+// after if, then, while, !, {, an assignment, command, xargs or env.
 func commandProblems(words []string, line string) []string {
-	options, known := posixOptions[words[0]]
-	if !known {
-		return nil
-	}
 	var problems []string
-	for _, word := range words[1:] {
+	for position, word := range words {
+		command := commandName(word)
+		if options, known := posixOptions[command]; known {
+			problems = append(problems, argumentProblems(command, options, words[position+1:], line)...)
+		}
+	}
+	return problems
+}
+
+// commandName is a word with the directory of an absolute or relative path to a command taken off.
+func commandName(word string) string {
+	if strings.HasPrefix(word, "/") || strings.HasPrefix(word, "./") {
+		return path.Base(word)
+	}
+	return word
+}
+
+func argumentProblems(command, options string, arguments []string, line string) []string {
+	var problems []string
+	for _, word := range arguments {
 		switch {
 		case strings.HasPrefix(word, "--"):
-			problems = append(problems, words[0]+" "+word+" is not a POSIX option: "+line)
+			problems = append(problems, command+" "+word+" is not a POSIX option: "+line)
 		case flagWord.MatchString(word):
-			problems = append(problems, unknownOptions(words[0], word, options, line)...)
+			problems = append(problems, unknownOptions(command, word, options, line)...)
 		case gnuAlternation.MatchString(word), gnuEscapedLetter.MatchString(word):
-			problems = append(problems, "a GNU-only form in a "+words[0]+" expression: "+line)
+			problems = append(problems, "a GNU-only form in a "+command+" expression: "+line)
 		}
 	}
 	return problems
@@ -107,6 +128,9 @@ var _ = Describe("the documented self-review hook uses only the sed and grep for
 		Entry("grep -P", `x=$(printf a | grep -P 'a')`),
 		Entry("grep -r", `grep -r a /dev/null`),
 		Entry("grep -z", `x=$(printf a | grep -z a)`),
+		Entry(`\| after an escaped backslash`, `x=$(printf a | sed 's/a\\\|b/c/')`),
+		Entry(`\n after an escaped backslash`, `x=$(printf a | sed 's/a\\\n/b/')`),
+		Entry("a relative path to the command", `./sed -r 's/a/b/' /dev/null`),
 		Entry(`\< in a grep pattern`, `x=$(printf a | grep 'a\<b')`),
 		Entry(`\> in a sed pattern`, `x=$(printf a | sed 's/a\>/b/')`),
 		Entry(`\S in a sed pattern`, `x=$(printf a | sed 's/\S/x/g')`),
