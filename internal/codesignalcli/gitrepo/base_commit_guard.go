@@ -21,6 +21,9 @@ func refuseWhenTheBaseCommitIsNotHere(run Runner, dir, base, version string) err
 		return nil
 	}
 	missing, err := commitMissingOf(run, dir, commit)
+	if gitSaysTheCommitIsNotHere(err, commit) {
+		return baseCommitIsNotHere(run, dir, version, commit)
+	}
 	if err != nil {
 		return cannotTellWhatIsMissing(version, err)
 	}
@@ -52,4 +55,14 @@ func baseCommitWithoutFetching(run Runner, dir, base string) (string, error) {
 		return "", fmt.Errorf("git printed %q where the object id of --base was expected", commit)
 	}
 	return commit, nil
+}
+
+// baseCommitIsNotHere is the refusal for a --base commit that is in no object store of the clone. A shallow question
+// that is not answered leaves the guard's own refusal for a question it could not answer.
+func baseCommitIsNotHere(run Runner, dir, version, commit string) error {
+	shallow, err := repositoryIsShallow(run, dir)
+	if err != nil {
+		return cannotTellWhatIsMissing(version, err)
+	}
+	return &OperationalError{Message: absentBaseCommitMessage(commit, shallow)}
 }
