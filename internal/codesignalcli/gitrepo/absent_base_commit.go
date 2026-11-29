@@ -19,6 +19,21 @@ func gitSaysTheCommitIsNotHere(err error, commit string) bool {
 	return errors.As(err, &failure) && failure.exitCode == 128 && strings.Contains(failure.stderr, "fatal: bad object "+commit)
 }
 
+// commitIsInNoObjectStore is whether commit is absent from a repository that has no promisor remote to supply it. A
+// git before 2.44 refuses to list a commit it lacks and says so; a newer one lists it as missing, as it does a commit a
+// promisor remote could supply, so there the repository decides whether the commit is promised or simply absent.
+func commitIsInNoObjectStore(run Runner, dir, commit string) bool {
+	missing, err := commitMissingOf(run, dir, commit)
+	if gitSaysTheCommitIsNotHere(err, commit) {
+		return true
+	}
+	if err != nil || !missing.any() {
+		return false
+	}
+	partial, err := IsPartialClone(run, dir)
+	return err == nil && !partial
+}
+
 // repositoryIsShallow is whether the clone holds only the latest part of its history. The question reads no object.
 func repositoryIsShallow(run Runner, dir string) (bool, error) {
 	output, err := run(dir, "rev-parse", "--is-shallow-repository")
@@ -50,11 +65,9 @@ func shallowRemedy(run Runner, dir string) string {
 // the clone holds is a commit the clone lacks; any other name is worded as it always was, with the remedy for a shallow
 // clone added.
 func unresolvedBase(run Runner, dir, base string) error {
-	if objectID.MatchString(base) {
-		if _, err := commitMissingOf(run, dir, base); gitSaysTheCommitIsNotHere(err, base) {
-			shallow, _ := repositoryIsShallow(run, dir)
-			return &OperationalError{Message: "coach codesignal: " + absentBaseCommitMessage(base, shallow)}
-		}
+	if objectID.MatchString(base) && commitIsInNoObjectStore(run, dir, base) {
+		shallow, _ := repositoryIsShallow(run, dir)
+		return &OperationalError{Message: "coach codesignal: " + absentBaseCommitMessage(base, shallow)}
 	}
 	return &OperationalError{Message: fmt.Sprintf("coach codesignal: --base %q cannot be resolved to a commit%s", base, shallowRemedy(run, dir))}
 }

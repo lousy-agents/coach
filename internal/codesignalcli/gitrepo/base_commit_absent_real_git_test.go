@@ -75,6 +75,9 @@ type absentBaseCase struct {
 	ask     func(clone, base string) string
 	clone   func(t *testing.T) (clone, base string)
 	shallow bool
+	// forGitBefore244 marks the guard, which only runs on a git before 2.44 and whose refusal of an absent commit
+	// depends on what such a git says about it: a newer git would answer the guard's questions differently.
+	forGitBefore244 bool
 }
 
 // everyGitAndEveryClone is the refusal asked of both kinds of git, in a shallow clone and in a complete one.
@@ -87,14 +90,18 @@ func everyGitAndEveryClone() []absentBaseCase {
 		{"a git before 2.44", askedOfAGitBefore244},
 		{"a git that can be told not to fetch", askedOfAGitThatCanBeToldNotToFetch},
 	} {
+		before244 := ask.name == "a git before 2.44"
 		cases = append(cases,
-			absentBaseCase{ask.name + " in a shallow clone that lacks the first commit", ask.ask, shallowCloneLackingTheFirstCommit, true},
-			absentBaseCase{ask.name + " in a complete clone and a commit that no clone has", ask.ask, completeCloneAndACommitNoCloneHas, false})
+			absentBaseCase{ask.name + " in a shallow clone that lacks the first commit", ask.ask, shallowCloneLackingTheFirstCommit, true, before244},
+			absentBaseCase{ask.name + " in a complete clone and a commit that no clone has", ask.ask, completeCloneAndACommitNoCloneHas, false, before244})
 	}
 	return cases
 }
 
 func (c absentBaseCase) check(t *testing.T) {
+	if supported, version, _ := askGitsVersion(RunBytes, "."); c.forGitBefore244 && supported {
+		t.Skipf("the installed git is %s; the guard answers for a git before 2.44, and its refusal is pinned with a fake git in base_commit_absent_classification_test.go", version)
+	}
 	clone, base := c.clone(t)
 
 	message := c.ask(clone, base)
