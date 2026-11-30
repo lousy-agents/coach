@@ -19,7 +19,7 @@ func headingTexts(document string) []string {
 		paragraph []string
 		fence     string
 	)
-	for _, line := range strings.Split(document, "\n") {
+	for _, line := range withoutFrontMatter(strings.Split(document, "\n")) {
 		line = strings.TrimSuffix(line, "\r")
 		if fence != "" {
 			fence = fenceAfter(fence, line)

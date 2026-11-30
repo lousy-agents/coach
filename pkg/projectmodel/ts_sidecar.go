@@ -49,7 +49,7 @@ func buildTypeScriptModel(ctx context.Context, analyzer tsProjectAnalyzer, snaps
 		ctx = context.Background()
 	}
 
-	files, filesSeen, truncated := collectTSSidecarFiles(snapshot, opts.Roots, opts.Budgets)
+	files, filesSeen, truncated, unreadable := collectTSSidecarFiles(snapshot, opts.Roots, opts.Budgets)
 	req := projectbridge.Request{
 		Version:   projectbridge.ProtocolVersion,
 		Op:        projectbridge.OpAnalyzeProject,
@@ -73,7 +73,17 @@ func buildTypeScriptModel(ctx context.Context, analyzer tsProjectAnalyzer, snaps
 	if truncated {
 		model = applyTSSidecarInputBudgetTruncation(model)
 	}
+	if len(unreadable) > 0 {
+		model = applyTSSidecarUnreadableFiles(model, unreadable)
+	}
 	return model, nil
+}
+
+func applyTSSidecarUnreadableFiles(model Model, unreadable []Diagnostic) Model {
+	model.Coverage.Complete = false
+	model.Coverage.Diagnostics = append(model.Coverage.Diagnostics, unreadable...)
+	model.Coverage = canonicalCoverage(model.Coverage)
+	return model
 }
 
 func applyTSSidecarInputBudgetTruncation(model Model) Model {

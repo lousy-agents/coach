@@ -61,7 +61,7 @@ func BuildGoModel(snapshot fs.FS, meta SnapshotMeta, opts GoBuildOptions) (Model
 	// the phase opts.Budgets bounds: allFiles is already in deterministic
 	// lexical order, so truncating at MaxInputFiles/MaxInputBytes always
 	// drops the same trailing files across repeated calls.
-	analyzed, edges, unresolvedEdges, excludedEdges, sourceTruncated, moreDiags :=
+	analyzed, edges, unresolvedEdges, excludedEdges, sourceTruncated, unreadable, moreDiags :=
 		analyzeGoSources(snapshot, func(path string, content []byte) ([]semantics.ImportFeature, error) {
 			return goImports(opts.Memo, analyzer, path, content)
 		}, opts.Workers, allFiles, modules, packageFiles, fileModule, opts.Budgets)
@@ -99,7 +99,7 @@ func BuildGoModel(snapshot fs.FS, meta SnapshotMeta, opts GoBuildOptions) (Model
 		ImportEdges: edges,
 		Coverage: canonicalCoverage(Coverage{
 			Phase:    "go_model_build",
-			Complete: discovery.Complete && !sourceTruncated,
+			Complete: discovery.Complete && !sourceTruncated && !unreadable,
 			Counts: map[string]int{
 				"roots_seen":       countDistinctRoots(modules, workspaces),
 				"files_seen":       len(analyzed),

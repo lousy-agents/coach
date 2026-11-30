@@ -1,0 +1,1 @@
+{"name":"deep-import-bad","private":true}

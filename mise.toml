@@ -395,6 +395,7 @@ go -C eval build -o "$bin_dir/coach-eval" ./cmd/coach-eval
 # Arguments after `--` reach the command.
 [tasks.eval-antipatterns]
 description = "Scan the Go anti-pattern fixtures with coach built from this checkout; exit 0 every covered fixture passes, 1 a covered fixture fails, 2 unusable input"
+depends = ["js-install"]
 run = """
 set -eu
 bin_dir=$(mktemp -d)
@@ -402,6 +403,33 @@ trap 'rm -rf "$bin_dir"' EXIT
 go build -trimpath -buildvcs=false -o "$bin_dir/coach" ./cmd/coach
 go -C eval build -o "$bin_dir/coach-eval" ./cmd/coach-eval
 "$bin_dir/coach-eval" antipatterns --coach "$bin_dir/coach" --fixtures eval/fixtures/antipatterns "$@"
+"""
+
+# Scores each of the twelve rules from the cached detection fixtures (base and mutated trees) with a coach built from this
+# checkout. Arguments after `--` reach the command, such as --fixtures DIR.
+[tasks.eval-detection]
+description = "Per-rule H3 from cached fixtures with coach built from this checkout; exit 0, 1 a rule mismatch, a promoted known_miss or a failing pack fixture, 2 unusable input, a SHA that does not match or a missing compiler, 3 coach non-zero"
+depends = ["js-install"]
+run = """
+set -eu
+bin_dir=$(mktemp -d)
+trap 'rm -rf "$bin_dir"' EXIT
+go build -trimpath -buildvcs=false -o "$bin_dir/coach" ./cmd/coach
+go -C eval build -o "$bin_dir/coach-eval" ./cmd/coach-eval
+"$bin_dir/coach-eval" detection --coach "$bin_dir/coach" "$@"
+"""
+
+# Proves H3 can go red: builds coach with the coach_eval_override tag, requires a green baseline, then requires every mutation (a disabled rule, a lowered threshold) to turn the targeted rule red. Never skips: an absent override is exit 2.
+[tasks.eval-detection-selftest]
+description = "Every override mutation turns H3 red on its rule; exit 0, 1 a mutation left H3 green, coach failed on it, or the baseline is not green, 2 the override is absent or the pack has no covered rule to mutate"
+depends = ["js-install"]
+run = """
+set -eu
+bin_dir=$(mktemp -d)
+trap 'rm -rf "$bin_dir"' EXIT
+go build -tags coach_eval_override -trimpath -buildvcs=false -o "$bin_dir/coach" ./cmd/coach
+go -C eval build -o "$bin_dir/coach-eval" ./cmd/coach-eval
+"$bin_dir/coach-eval" detection-selftest --coach "$bin_dir/coach" "$@"
 """
 
 # Runs the self-review hook on every tuning cell: healthy on the unmodified program, and blocking on a probe edit that

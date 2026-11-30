@@ -1,7 +1,6 @@
 package evalharness
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -56,41 +55,22 @@ func scanVariant(coach, fixture, variant string, valid validity) (scanResult, er
 	if _, err := os.Stat(filepath.Join(work, policyPath)); err == nil {
 		args = append(args, "--project-config", policyPath)
 	}
-	output, err := runIn(work, nil, "", coach, args...)
+	stdout, stderr, err := runSplit(work, coach, args...)
 	status := antipatternExit(err)
 	if status != 0 && status != coachIncomplete {
-		return scanResult{}, fmt.Errorf("fixture %s: coach failed: %v: %s", label, err, strings.TrimSpace(output))
+		return scanResult{}, coachRunError{fmt.Sprintf("fixture %s: coach failed: %v: %s", label, err, strings.TrimSpace(stderr+stdout))}
 	}
-	report, err := readReport(output)
+	report, err := readReport(stdout)
 	if err != nil {
 		return scanResult{}, fmt.Errorf("fixture %s: %v", label, err)
+	}
+	if refusal := report.globalCompilerRefusal("fixture " + label); refusal != "" {
+		return scanResult{}, fmt.Errorf("%s", refusal)
 	}
 	return scanResult{scan: strings.Join(args, " "), findings: *report.Signals, complete: status == 0, diagnostics: report.kinds()}, nil
 }
 
-// coachReport is the part of a coach report the table reads.
-type coachReport struct {
-	Signals     *[]observedFinding `json:"signals"`
-	Diagnostics []struct {
-		Kind string `json:"kind"`
-	} `json:"diagnostics"`
-}
+// coachRunError is a scan that coach itself failed, as eval-detection tells from an input it cannot use.
+type coachRunError struct{ message string }
 
-func (r coachReport) kinds() []string {
-	kinds := []string{}
-	for _, diagnostic := range r.Diagnostics {
-		kinds = append(kinds, diagnostic.Kind)
-	}
-	return kinds
-}
-
-func readReport(report string) (coachReport, error) {
-	var parsed coachReport
-	if err := json.Unmarshal([]byte(report), &parsed); err != nil {
-		return coachReport{}, fmt.Errorf("the coach report is not JSON: %v", err)
-	}
-	if parsed.Signals == nil {
-		return coachReport{}, fmt.Errorf("the coach report has no signals key")
-	}
-	return parsed, nil
-}
+func (e coachRunError) Error() string { return e.message }

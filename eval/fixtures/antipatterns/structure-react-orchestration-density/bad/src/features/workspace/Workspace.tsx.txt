@@ -1,0 +1,29 @@
+import { useState } from "./react";
+
+export function Workspace(props: { panel: string }) {
+  const [filter, setFilter] = useState("");
+  const [selection, setSelection] = useState<string[]>([]);
+  const [open, setOpen] = useState(false);
+
+  function reset() {
+    setFilter("");
+    setSelection([]);
+    setOpen(false);
+  }
+
+  function choose(mode: string) {
+    if (mode === "a") {
+      setFilter(mode);
+    } else if (mode === "b") {
+      setSelection([mode]);
+    } else {
+      setOpen(true);
+    }
+  }
+
+  return (
+    <div onClick={reset}>
+      <span onClick={() => choose(props.panel)}>{filter}{selection.length}{String(open)}</span>
+    </div>
+  );
+}

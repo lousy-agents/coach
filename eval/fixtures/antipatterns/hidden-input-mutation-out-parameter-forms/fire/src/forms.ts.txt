@@ -1,0 +1,13 @@
+export const gather = (out: string[]): void => {
+  out.push("a");
+};
+
+export class Collector {
+  add(out: string[]): void {
+    out.push("a");
+  }
+}
+
+export function noReturnType(out: string[]) {
+  out.push("a");
+}

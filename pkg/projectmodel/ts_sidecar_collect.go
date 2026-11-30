@@ -41,28 +41,31 @@ import (
 // diagnostic (BuildTypeScriptModelViaSidecar does this uniformly across
 // every response outcome, mirroring BuildGoModel's own truncation
 // handling).
-func collectTSSidecarFiles(snapshot fs.FS, roots []string, budgets GoBudgets) ([]projectbridge.ProjectFile, int, bool) {
+func collectTSSidecarFiles(snapshot fs.FS, roots []string, budgets GoBudgets) (files []projectbridge.ProjectFile, filesSeen int, truncated bool, unreadable []Diagnostic) {
 	paths := listTSSidecarPaths(snapshot, roots)
-	files, truncated := readTSSidecarFilesBudgeted(snapshot, paths, budgets)
-	return files, len(paths), truncated
+	files, truncated, unreadable = readTSSidecarFilesBudgeted(snapshot, paths, budgets)
+	return files, len(paths), truncated, unreadable
 }
 
-func readTSSidecarFilesBudgeted(snapshot fs.FS, paths []string, budgets GoBudgets) ([]projectbridge.ProjectFile, bool) {
-	files := make([]projectbridge.ProjectFile, 0, len(paths))
+// readTSSidecarFilesBudgeted also names each file it could not read: the sidecar never sees such a file, so nothing
+// else says that it was left out (#1032).
+func readTSSidecarFilesBudgeted(snapshot fs.FS, paths []string, budgets GoBudgets) (files []projectbridge.ProjectFile, truncated bool, unreadable []Diagnostic) {
+	files = make([]projectbridge.ProjectFile, 0, len(paths))
 	filesAdmitted := 0
 	bytesAdmitted := int64(0)
 	for _, p := range paths {
 		if budgets.MaxInputFiles > 0 && filesAdmitted >= budgets.MaxInputFiles {
-			return files, true
+			return files, true, unreadable
 		}
 
 		content, err := fs.ReadFile(snapshot, p)
 		if err != nil {
+			unreadable = append(unreadable, Diagnostic{Code: DiagFileUnavailable, Path: p, Message: p + " could not be read, so it was not analysed (" + err.Error() + ")"})
 			continue
 		}
 
 		if budgets.MaxInputBytes > 0 && bytesAdmitted+int64(len(content)) > budgets.MaxInputBytes {
-			return files, true
+			return files, true, unreadable
 		}
 		bytesAdmitted += int64(len(content))
 
@@ -72,7 +75,7 @@ func readTSSidecarFilesBudgeted(snapshot fs.FS, paths []string, budgets GoBudget
 		})
 		filesAdmitted++
 	}
-	return files, false
+	return files, false, unreadable
 }
 
 func listTSSidecarPaths(snapshot fs.FS, roots []string) []string {

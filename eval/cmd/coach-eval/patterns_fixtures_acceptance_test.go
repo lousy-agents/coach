@@ -52,7 +52,11 @@ func standInProfiles() string {
 	Expect(err).NotTo(HaveOccurred())
 	root := filepath.Join(GinkgoT().TempDir(), "stand-in")
 	for _, entry := range entries {
-		copyStrippingTxt(filepath.Join(pack, entry.Name(), "bad"), filepath.Join(root, entry.Name()))
+		bad := filepath.Join(pack, entry.Name(), "bad")
+		if _, err := os.Stat(bad); err != nil {
+			continue
+		}
+		copyStrippingTxt(bad, filepath.Join(root, entry.Name()))
 	}
 	profiles := filepath.Join(GinkgoT().TempDir(), "profiles")
 	Expect(os.MkdirAll(profiles, 0o755)).To(Succeed())
