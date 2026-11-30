@@ -25,7 +25,7 @@ func resolveRevisionsBy(run Runner, dir, base string) (headSHA, mergeBaseSHA str
 		if bound := BoundFailure(runErr); bound != nil {
 			return "", "", bound
 		}
-		return "", "", &OperationalError{Message: fmt.Sprintf("coach codesignal: --base %q cannot be resolved to a commit", base)}
+		return "", "", unresolvedBase(run, dir, base)
 	}
 
 	mergeBaseOutput, runErr := run(dir, "merge-base", base, "HEAD")
