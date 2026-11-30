@@ -4,6 +4,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/lousy-agents/coach/pkg/domain"
 	"github.com/lousy-agents/coach/pkg/projectmodel"
 )
 
@@ -86,6 +87,89 @@ var _ = Describe("A Go project analysis sets complete false when it could not pa
 			Expect(containsFileDiagnostic(coverage.Diagnostics, projectmodel.DiagFileSyntaxError, "pkg/handlers/broken_test.go")).To(BeTrue(), "%+v", coverage.Diagnostics)
 			Expect(coverage.Complete).To(BeFalse(), "%+v", coverage)
 			Expect(outcome.exitCode).To(Equal(3), "stderr: %s", outcome.stderr)
+		})
+	})
+
+	When("the policy root's own directory starts with an underscore (Key A F2)", func() {
+		It("still judges the files in it: a syntax error under the root makes complete false in either scope", func() {
+			repo := newTempGitRepo()
+			commitFile(repo, "_lib/go.mod", goModuleFile)
+			commitFile(repo, "_lib/ok.go", "package lib\n\nfunc Ok() int { return 1 }\n")
+			commitFile(repo, "_lib/bad.go", goSyntaxErrorFile)
+			commitFile(repo, "project.json", `{"schema_version":"1","roots":["_lib"]}`+"\n")
+
+			for _, scope := range []string{"production", "all"} {
+				outcome := scan(repo, "--scope", scope)
+
+				coverage := decodeCoachReport(outcome.stdout).ProjectCoverage
+				Expect(coverage).NotTo(BeNil(), "stdout: %.400s", outcome.stdout)
+				Expect(containsFileDiagnostic(coverage.Diagnostics, projectmodel.DiagFileSyntaxError, "_lib/bad.go")).To(BeTrue(), "the fixture must make coach read the file: %+v", coverage.Diagnostics)
+				Expect(coverage.Complete).To(BeFalse(), "scope %s: the root is first-party by declaration: %+v", scope, coverage)
+				Expect(outcome.exitCode).To(Equal(3), "scope %s, stderr: %s", scope, outcome.stderr)
+			}
+		})
+
+		It("still hides an underscore directory below that root", func() {
+			repo := newTempGitRepo()
+			commitFile(repo, "_lib/go.mod", goModuleFile)
+			commitFile(repo, "_lib/ok.go", "package lib\n\nfunc Ok() int { return 1 }\n")
+			commitFile(repo, "_lib/_gen/bad.go", goSyntaxErrorFile)
+			commitFile(repo, "project.json", `{"schema_version":"1","roots":["_lib"]}`+"\n")
+
+			outcome := scan(repo)
+
+			coverage := decodeCoachReport(outcome.stdout).ProjectCoverage
+			Expect(coverage).NotTo(BeNil(), "stdout: %.400s", outcome.stdout)
+			Expect(coverage.Complete).To(BeTrue(), "%+v", coverage)
+			Expect(outcome.exitCode).To(Equal(0), "stderr: %s", outcome.stderr)
+		})
+	})
+
+	When("a Go file cannot be read as Go source for a reason other than a syntax error (Key A N1)", func() {
+		It("makes complete false, because a first-party source was skipped", func() {
+			repo := goLayeredRepo()
+			commitFile(repo, "pkg/handlers/empty.go", "")
+
+			outcome := scan(repo)
+
+			coverage := decodeCoachReport(outcome.stdout).ProjectCoverage
+			Expect(coverage).NotTo(BeNil(), "stdout: %.400s", outcome.stdout)
+			Expect(containsFileDiagnostic(coverage.Diagnostics, projectmodel.DiagFileUnavailable, "pkg/handlers/empty.go")).To(BeTrue(), "%+v", coverage.Diagnostics)
+			Expect(coverage.Complete).To(BeFalse(), "%+v", coverage)
+			Expect(outcome.exitCode).To(Equal(3), "stderr: %s", outcome.stderr)
+		})
+	})
+
+	When("the scan is a diff whose base holds a _test.go file with a syntax error, and the head adds a clean file (--base, Key A F1)", func() {
+		diff := func(scope string) (head, base *domain.Coverage, exitCode int) {
+			repo := goLayeredRepo()
+			commitFile(repo, "pkg/handlers/broken_test.go", goSyntaxErrorFile)
+			baseSHA := runGitInRepo(repo, "rev-parse", "HEAD")
+			commitFile(repo, "pkg/handlers/clean.go", "package handlers\n\nfunc Clean() int { return 1 }\n")
+
+			stdout, _, exit := runCoachCodesignalRaw(repo, baseSHA, "--project-config", "project.json", "--format=json", "--fail-on-incomplete-coverage", "--scope", scope)
+
+			report := decodeCoachReport(stdout)
+			Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s", stdout)
+			return report.ProjectCoverage, report.BaseProjectCoverage, exit
+		}
+
+		It("reads both sides as complete under --scope production, so the scan exits 0", func() {
+			head, base, exitCode := diff("production")
+
+			Expect(head.Complete).To(BeTrue(), "%+v", head)
+			Expect(base).To(BeNil(), "the base side reads a test file as out of scope, so it is complete and carries no base coverage")
+			Expect(exitCode).To(Equal(0))
+		})
+
+		It("reads both sides as incomplete under --scope all, so the scan exits 3", func() {
+			head, base, exitCode := diff("all")
+
+			Expect(head.Complete).To(BeFalse(), "%+v", head)
+			Expect(base).NotTo(BeNil(), "the base side is read under the same scope as the head")
+			Expect(base.Complete).To(BeFalse(), "%+v", base)
+			Expect(containsFileDiagnostic(base.Diagnostics, projectmodel.DiagFileSyntaxError, "pkg/handlers/broken_test.go")).To(BeTrue(), "%+v", base.Diagnostics)
+			Expect(exitCode).To(Equal(3))
 		})
 	})
 
