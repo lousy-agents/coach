@@ -108,6 +108,8 @@ var _ = Describe("A Go project analysis sets complete false when it could not pa
 		Entry("node_modules, production", "production", "node_modules/x/x.go"),
 		Entry("a dot directory, all", "all", ".hidden/h.go"),
 		Entry("an underscore directory, all", "all", "_tools/x.go"),
+		Entry("a _test.go file under an underscore directory, production", "production", "_tools/x_test.go"),
+		Entry("a _test.go file under an underscore directory, all", "all", "_tools/x_test.go"),
 		Entry("node_modules, all", "all", "node_modules/x/x.go"),
 		Entry("vendor, all", "all", "vendor/v/v.go"),
 		Entry("testdata, all", "all", "testdata/t.go"),
