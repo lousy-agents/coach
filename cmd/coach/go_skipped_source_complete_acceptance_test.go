@@ -89,7 +89,7 @@ var _ = Describe("A Go project analysis sets complete false when it could not pa
 		})
 	})
 
-	DescribeTable("a Go file under a directory the analysis already leaves out never flips complete, in either scope (today's exclusion set, pinned)",
+	DescribeTable("a Go file under a directory the Go toolchain does not build never flips complete, in either scope (AC6)",
 		func(scope, brokenPath string) {
 			repo := goLayeredRepo()
 			commitFile(repo, brokenPath, goSyntaxErrorFile)
@@ -104,7 +104,11 @@ var _ = Describe("A Go project analysis sets complete false when it could not pa
 		Entry("a dot directory, production", "production", ".hidden/h.go"),
 		Entry("vendor, production", "production", "vendor/v/v.go"),
 		Entry("testdata, production", "production", "testdata/t.go"),
+		Entry("an underscore directory, production", "production", "_tools/x.go"),
+		Entry("node_modules, production", "production", "node_modules/x/x.go"),
 		Entry("a dot directory, all", "all", ".hidden/h.go"),
+		Entry("an underscore directory, all", "all", "_tools/x.go"),
+		Entry("node_modules, all", "all", "node_modules/x/x.go"),
 		Entry("vendor, all", "all", "vendor/v/v.go"),
 		Entry("testdata, all", "all", "testdata/t.go"),
 	)

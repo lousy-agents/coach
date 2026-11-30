@@ -258,7 +258,7 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 		})
 	})
 
-	DescribeTable("a file under a directory the analysis already leaves out is neither counted nor flips complete, in either scope (today's exclusion set, pinned)",
+	DescribeTable("a file under a directory the toolchain does not build is neither counted nor flips complete, in either scope (AC6)",
 		func(scope, unreadPath string) {
 			repo := tsRepoWithPolicy(rootPolicy, map[string]string{
 				"tsconfig.json": includeSrcOnly,
@@ -276,8 +276,42 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 		},
 		Entry("node_modules, production", "production", "node_modules/pkg/n.ts"),
 		Entry("a dot directory, production", "production", ".gen/g.ts"),
+		Entry("vendor, production", "production", "vendor/v.ts"),
+		Entry("testdata, production", "production", "testdata/t.ts"),
+		Entry("an underscore directory, production", "production", "_tools/x.ts"),
 		Entry("node_modules, all", "all", "node_modules/pkg/n.ts"),
 		Entry("a dot directory, all", "all", ".gen/g.ts"),
+		Entry("vendor, all", "all", "vendor/v.ts"),
+		Entry("testdata, all", "all", "testdata/t.ts"),
+		Entry("an underscore directory, all", "all", "_tools/x.ts"),
+	)
+
+	DescribeTable("a test-pattern directory that starts with an underscore is decided by the scope, not by the underscore exclusion (AC6 clarification)",
+		func(directory string) {
+			repo := tsRepoWithPolicy(rootPolicy, map[string]string{
+				"tsconfig.json": includeSrcOnly,
+				"src/a.ts":      aSource,
+				directory:       aTest,
+			})
+
+			productionStdout, _, productionExit := tsBaselineWithFlag(repo)
+			allStdout, allStderr, allExit := tsBaselineWithFlag(repo, "--scope", "all")
+
+			production := decodeCoachReport(productionStdout).ProjectCoverage
+			Expect(production).NotTo(BeNil(), "stdout: %.400s", productionStdout)
+			Expect(production.Complete).To(BeTrue(), "%+v", production)
+			Expect(productionExit).To(Equal(0))
+			Expect(production.Counts).To(HaveKeyWithValue("test_sources_unlisted", 1), "the note counts it: %+v", production.Diagnostics)
+			all := decodeCoachReport(allStdout).ProjectCoverage
+			Expect(all).NotTo(BeNil(), "stdout: %.400s", allStdout)
+			Expect(all.Complete).To(BeFalse(), "%+v", all)
+			Expect(allExit).To(Equal(3), "stderr: %s", allStderr)
+			cause := diagnosticsWithCode(all, domain.DiagRootSourcesUnlisted)
+			Expect(cause).To(HaveLen(1), "%+v", all.Diagnostics)
+			Expect(cause[0].Message).To(Equal(rootCause(1, directory, true)))
+		},
+		Entry("__tests__", "lib/__tests__/c.ts"),
+		Entry("__mocks__", "lib/__mocks__/m.ts"),
 	)
 
 	When("the scan is a diff, both sides read with the same scope (--base)", func() {
