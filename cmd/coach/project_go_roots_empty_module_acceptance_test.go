@@ -42,14 +42,16 @@ var _ = Describe("A Go root that holds Go source but no module says so truthfull
 			commitFile(repo, "project.json", moduleAbovePolicy)
 		})
 
-		It("names the roots, says no module sits at or under them, names the go.mod above and says a root must hold or sit under a module", func() {
+		It("names the roots, says no module sits at or under them, names the go.mod above and says a root inside that module is not read", func() {
 			stdout, _ := scan(repo)
 
 			message := messageOf(stdout)
 			Expect(message).To(ContainSubstring("[pkg]"))
 			Expect(message).To(ContainSubstring("no go.mod sits at or under them"))
 			Expect(message).To(ContainSubstring("a go.mod sits above them (go.mod)"))
-			Expect(message).To(ContainSubstring("a Go root must hold or sit under a module"))
+			Expect(message).To(ContainSubstring("a root inside that module is not read"))
+			Expect(message).To(ContainSubstring("Coach reads a Go root only when a module sits at or under it"))
+			Expect(message).NotTo(ContainSubstring("under a module"), "pkg sits under the module at the repository root and is still refused")
 			Expect(message).NotTo(ContainSubstring(issue1047Denial))
 		})
 
