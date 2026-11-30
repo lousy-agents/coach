@@ -127,7 +127,7 @@ func (b *tsProjectBackend) Analyze(ctx context.Context, req ProjectBackendReques
 
 	pmKind, pmVersion, pmOrigin := pkgmanager.AtRevision(ctx, req.Dir, req.HeadRevision, config.Roots)
 
-	head, err := b.evaluateRevision(ctx, snapshotOpenerOrCommitted(req.HeadSnapshot), req.Dir, req.HeadRevision, runtime, config.Roots, policy, bypassLayer, hasBypassLayer, req.ConfigDigest)
+	head, err := b.evaluateRevision(ctx, snapshotOpenerOrCommitted(req.HeadSnapshot), req.Dir, req.HeadRevision, runtime, config.Roots, policy, bypassLayer, hasBypassLayer, req.ConfigDigest, req.TestOnly)
 	if err != nil {
 		return nil, err
 	}
@@ -168,7 +168,7 @@ func (b *tsProjectBackend) Analyze(ctx context.Context, req ProjectBackendReques
 	// evaluator runs identically regardless of which revision is being
 	// evaluated. ProjectScope, unlike Facts, does have a base-side
 	// counterpart: BaseProjectScope is kept.
-	base, err := b.evaluateRevision(ctx, committedSnapshot, req.Dir, req.BaseRevision, runtime, config.Roots, policy, bypassLayer, hasBypassLayer, req.ConfigDigest)
+	base, err := b.evaluateRevision(ctx, committedSnapshot, req.Dir, req.BaseRevision, runtime, config.Roots, policy, bypassLayer, hasBypassLayer, req.ConfigDigest, req.TestOnly)
 	if err != nil {
 		return nil, err
 	}

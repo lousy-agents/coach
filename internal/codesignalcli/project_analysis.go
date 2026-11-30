@@ -35,6 +35,9 @@ type ProjectAnalysis struct {
 	// from and whether it is the one committed at HEAD.
 	PolicyScope codesignal.PolicyScope
 	Backend     ProjectBackend
+	// TestOnly says whether a repository-relative path is a test_only source, so the backend does not read its
+	// absence from the model as a skipped first-party source. nil means no file is a test.
+	TestOnly func(path string) bool
 	// AbsentPolicyPath is the policy the revision selects that the working tree does not hold; empty when there is none.
 	AbsentPolicyPath string
 	// Worktree, when set, lays the working tree over the head revision
@@ -65,6 +68,8 @@ type ProjectBackendRequest struct {
 	// HeadSnapshot opens the head revision's file view; nil reads the
 	// committed revision. The base revision is always committed.
 	HeadSnapshot SnapshotOpener
+	// TestOnly is ProjectAnalysis.TestOnly.
+	TestOnly func(path string) bool
 	// HeadUnreadable is the changed files the head's working-tree view could not read, absent from HeadSnapshot.
 	HeadUnreadable []UnreadableSource
 }
@@ -149,6 +154,7 @@ func applyProjectBackend(ctx context.Context, input codesignal.Input, opts codes
 		Config:       project.Config,
 		ConfigDigest: project.ConfigDigest,
 		Language:     project.Language,
+		TestOnly:     project.TestOnly,
 	}
 	if project.Worktree != nil {
 		request.HeadSnapshot = project.Worktree.OpenHead

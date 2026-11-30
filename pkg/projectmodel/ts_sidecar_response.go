@@ -7,7 +7,7 @@ import (
 )
 
 func modelFromTSSidecarResponse(meta SnapshotMeta, opts TSSidecarOptions, resp projectbridge.Response, files []projectbridge.ProjectFile) Model {
-	rootScopes := rootScopesFromWire(resp.RootScopes)
+	rootScopes := firstPartyUnlisted(rootScopesFromWire(resp.RootScopes), opts.TestOnly)
 	complete := resp.Coverage.Complete
 	diagnostics := diagnosticsFromWire(resp.Coverage.Diagnostics)
 	if gaps := rootScopeIncompleteDiagnostics(rootScopes); len(gaps) > 0 {
@@ -15,9 +15,9 @@ func modelFromTSSidecarResponse(meta SnapshotMeta, opts TSSidecarOptions, resp p
 		diagnostics = append(diagnostics, gaps...)
 	}
 	if resp.Coverage.Counts["tsconfig_count"] > 0 {
-		unlisted, noProjectCovers := rootSourcesUnlistedDiagnostics(rootScopes)
+		unlisted := rootSourcesUnlistedDiagnostics(rootScopes)
 		diagnostics = append(diagnostics, unlisted...)
-		complete = complete && !noProjectCovers
+		complete = complete && len(unlisted) == 0
 	}
 
 	return Model{

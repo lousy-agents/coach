@@ -69,7 +69,7 @@ func TestAnalyzeGoSourcesAnalysesAsManyFilesAtOnceAsItHasWorkers(t *testing.T) {
 		snapshot, names := numberedGoFiles(8)
 		probe := newConcurrencyProbe(workers)
 
-		analyzeGoSources(snapshot, probe.analyze, workers, names, map[string]*modfile.File{}, map[string][]string{}, map[string]string{}, GoBudgets{})
+		analyzeGoSources(snapshot, probe.analyze, workers, names, map[string]*modfile.File{}, map[string][]string{}, map[string]string{}, GoBudgets{}, nil)
 
 		if probe.peak != workers {
 			t.Errorf("with %d workers, %d files were analysed at once, want %d", workers, probe.peak, workers)
@@ -81,7 +81,7 @@ func TestAnalyzeGoSourcesReportsFilesAndEdgesInTheOrderOfTheFileList(t *testing.
 	snapshot, names := numberedGoFiles(12)
 	probe := newConcurrencyProbe(4)
 
-	files, edges, _, _, _, _, _ := analyzeGoSources(snapshot, probe.analyze, 4, names, map[string]*modfile.File{}, map[string][]string{}, map[string]string{}, GoBudgets{})
+	files, edges, _, _, _, _, _ := analyzeGoSources(snapshot, probe.analyze, 4, names, map[string]*modfile.File{}, map[string][]string{}, map[string]string{}, GoBudgets{}, nil)
 
 	for i, name := range names {
 		if files[i].Path != name {
@@ -98,7 +98,7 @@ func TestAnalyzeGoSourcesWithNoWorkerCountUsesOneWorkerPerCPU(t *testing.T) {
 	want := min(runtime.GOMAXPROCS(0), len(names))
 	probe := newConcurrencyProbe(want)
 
-	analyzeGoSources(snapshot, probe.analyze, 0, names, map[string]*modfile.File{}, map[string][]string{}, map[string]string{}, GoBudgets{})
+	analyzeGoSources(snapshot, probe.analyze, 0, names, map[string]*modfile.File{}, map[string][]string{}, map[string]string{}, GoBudgets{}, nil)
 
 	if probe.peak != want {
 		t.Errorf("%d files were analysed at once with no worker count, want %d (one per CPU, no more files than there are)", probe.peak, want)

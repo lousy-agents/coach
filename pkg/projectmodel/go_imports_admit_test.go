@@ -70,7 +70,7 @@ func TestAnalyzeGoSourcesDoesNotAnalyseAFileItCouldNotRead(t *testing.T) {
 		defer mu.Unlock()
 		analysed = append(analysed, path)
 		return nil, nil
-	}, 3, names, map[string]*modfile.File{}, map[string][]string{}, map[string]string{}, GoBudgets{})
+	}, 3, names, map[string]*modfile.File{}, map[string][]string{}, map[string]string{}, GoBudgets{}, nil)
 
 	if len(analysed) != 4 {
 		t.Errorf("%d files were analysed, want the 4 that could be read: %v", len(analysed), analysed)
