@@ -37,6 +37,14 @@ const DiagBackendUnavailable = "project_backend_unavailable"
 // not cover every candidate file.
 const DiagRootScopeIncomplete = "project_root_scope_incomplete"
 
+// DiagRootSourcesUnlisted marks a TypeScript root with sources that no tsconfig read in the scan lists. Whether it also
+// makes the model incomplete depends on whether any project lists a file of the root.
+const DiagRootSourcesUnlisted = "project_root_sources_unlisted"
+
+// DiagLayerSourcesUnlisted marks a policy layer that contains TypeScript sources that no tsconfig read in the scan
+// lists, so the layer rules did not read them.
+const DiagLayerSourcesUnlisted = "project_layer_sources_unlisted"
+
 func CanonicalCoverage(in Coverage) Coverage {
 	if len(in.Diagnostics) == 0 {
 		return in

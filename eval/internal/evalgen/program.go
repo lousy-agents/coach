@@ -10,7 +10,7 @@ import (
 
 const (
 	// GeneratorVersion changes whenever the emitted trees can change for the same cell and seed.
-	GeneratorVersion = "go-2"
+	GeneratorVersion = "go-3"
 	// GoDirective matches eval/go.mod, with no toolchain line, so the host's Go always satisfies it.
 	GoDirective = "1.26.0"
 )

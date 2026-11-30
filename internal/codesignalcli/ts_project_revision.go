@@ -60,6 +60,8 @@ func (b *tsProjectBackend) evaluateRevision(ctx context.Context, open SnapshotOp
 		scope = &resolved
 	}
 
+	model.Coverage.Diagnostics = append(model.Coverage.Diagnostics, projectmodel.LayerSourceGapDiagnostics(model, projectScopePolicyFromConfig(roots, policy))...)
+
 	changes, diagnostics := codesignal.EvaluateTypeScriptLayerViolations(model, policy, tsLayerRuleVersion, tsLayerBackendVersion, configDigest)
 	modelCoverage := model.Coverage
 	coverage := modelCoverage
