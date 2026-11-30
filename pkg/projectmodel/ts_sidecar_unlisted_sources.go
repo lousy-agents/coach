@@ -31,23 +31,28 @@ func rootSourcesUnlistedDiagnostics(scopes []RootScope, testOnly func(path strin
 }
 
 func rootSourcesUnlistedMessage(root string, paths []string, covered, hasTests bool) string {
-	subject, verb, pronoun := sourcesPhrase(len(paths))
-	consequence := fmt.Sprintf("so %s not analysed", verb)
-	remedy := "widen the include of the tsconfig.json that covers the root, or remove " + pronoun + " from its exclude" + scopeRemedy(hasTests)
+	subject, was, object := sourcesPhrase(len(paths))
 	if !covered {
-		consequence = fmt.Sprintf("so %s not analysed and the root's findings are missing", verb)
-		remedy = "add a tsconfig.json under the root that includes " + pronoun + scopeRemedy(hasTests)
+		return fmt.Sprintf("root %q: %s listed by no tsconfig.json read in this scan %s not analysed, and the root's findings are missing (%s). To analyse %s, add a tsconfig.json under the root that includes %s. %s%s",
+			root, subject, was, namedPaths(paths), object, object, onlyOneTSConfig, scopeOptOut(hasTests, object))
 	}
-	return fmt.Sprintf("root %q: %s listed by no tsconfig.json read in this scan (%s), %s; %s (analysing several tsconfigs is a documented limit, #628)", root, subject, namedPaths(paths), consequence, remedy)
+	return fmt.Sprintf("root %q: %s listed by no tsconfig.json read in this scan %s not analysed (%s). To analyse %s, add %s to the include of the tsconfig.json that covers the root, or take %s out of its exclude; %s %s%s",
+		root, subject, was, namedPaths(paths), object, object, object, checkBuild, onlyOneTSConfig, scopeOptOut(hasTests, object))
 }
 
-// scopeRemedy is the clause that offers the default scope as a way to stop counting test files, said only when an
-// unlisted file is one. It is reached only under --scope all: under production a test file is not counted at all.
-func scopeRemedy(hasTests bool) string {
+const (
+	checkBuild      = "check first whether that file also drives your build."
+	onlyOneTSConfig = "Only one tsconfig per root is analysed (#628)."
+)
+
+// scopeOptOut is the sentence that offers the default scope as a way to accept the unlisted files as unanalysed, said
+// only when one of them is a test file. It is an opt-out, not a fix, and says so. It is reached only under --scope all:
+// under production a test file is not counted at all.
+func scopeOptOut(hasTests bool, object string) string {
 	if !hasTests {
 		return ""
 	}
-	return ", or scan with --scope production, which leaves test files out"
+	return " To accept " + object + " as unanalysed, scan with --scope production instead."
 }
 
 func anyMatches(paths []string, matches func(path string) bool) bool {
@@ -74,9 +79,9 @@ func namedPaths(paths []string) string {
 }
 
 // sourcesPhrase is the count of unlisted sources with the verb and the pronoun that agree with it.
-func sourcesPhrase(count int) (subject, verb, pronoun string) {
+func sourcesPhrase(count int) (subject, was, object string) {
 	if count == 1 {
-		return "1 TypeScript source file is", "it was", "it"
+		return "1 TypeScript file", "was", "it"
 	}
-	return fmt.Sprintf("%d TypeScript source files are", count), "they were", "them"
+	return fmt.Sprintf("%d TypeScript files", count), "were", "them"
 }

@@ -25,7 +25,8 @@ type firstPartyCase struct {
 }
 
 // Only a first-party unlisted source in scope counts and makes the model incomplete (#1065). Each clause of the filter
-// flips alone: the classifier, the scope, and each directory the toolchain does not read.
+// flips alone: the classifier and the scope. The sidecar already leaves out node_modules and dot directories; no other
+// directory is excluded, so a file under vendor, testdata or an underscore directory is counted like any other.
 func TestOnlyAFirstPartyUnlistedSourceInScopeCountsAndMakesTheModelIncomplete(t *testing.T) {
 	cases := []firstPartyCase{
 		{"a first-party source", isTestFile, false, ".", []string{"lib/b.ts"}, 1},
@@ -34,19 +35,10 @@ func TestOnlyAFirstPartyUnlistedSourceInScopeCountsAndMakesTheModelIncomplete(t 
 		{"a test file and a first-party one under production", isTestFile, false, ".", []string{"lib/b.ts", "lib/b.test.ts"}, 1},
 		{"a test file and a first-party one under all", isTestFile, true, ".", []string{"lib/b.ts", "lib/b.test.ts"}, 2},
 		{"a test file when nothing is classified a test", nil, false, ".", []string{"lib/b.test.ts"}, 1},
+		{"a file under vendor is counted, as today", isTestFile, false, ".", []string{"lib/vendor/v.ts"}, 1},
+		{"a file under an underscore directory is counted, as today", isTestFile, false, ".", []string{"lib/_gen/g.ts"}, 1},
 		{"a test under a __tests__ directory under production", isTestOrTestsDir, false, ".", []string{"src/__tests__/c.ts"}, 0},
 		{"a test under a __tests__ directory under all", isTestOrTestsDir, true, ".", []string{"src/__tests__/c.ts"}, 1},
-		{"a test under vendor under all", isTestOrTestsDir, true, ".", []string{"vendor/x.test.ts"}, 0},
-		{"a file under vendor", isTestFile, false, ".", []string{"lib/vendor/v.ts"}, 0},
-		{"a file under vendor under all", isTestFile, true, ".", []string{"lib/vendor/v.ts"}, 0},
-		{"a file under testdata", isTestFile, false, ".", []string{"testdata/t.ts"}, 0},
-		{"a file under an underscore directory", isTestFile, false, ".", []string{"lib/_gen/g.ts"}, 0},
-		{"a file under node_modules", isTestFile, false, ".", []string{"node_modules/p/n.ts"}, 0},
-		{"a file under a dot directory", isTestFile, false, ".", []string{".gen/g.ts"}, 0},
-		{"a file whose own name starts with an underscore", isTestFile, false, ".", []string{"lib/_b.ts"}, 1},
-		{"a file in a root whose own directory starts with an underscore", isTestFile, false, "_lib", []string{"_lib/b.ts"}, 1},
-		{"a file under an underscore directory inside such a root", isTestFile, false, "_lib", []string{"_lib/_gen/g.ts"}, 0},
-		{"a directory that only contains the name vendor", isTestFile, false, ".", []string{"lib/vendors/v.ts"}, 1},
 	}
 	for _, c := range cases {
 		t.Run(c.name, c.check)
@@ -161,7 +153,10 @@ func TestTheCauseNamesThreePathsAndOffersTheScopeOnlyForATestFile(t *testing.T) 
 	if !strings.Contains(with, "(a.ts, b.ts, c.test.ts and 1 more)") {
 		t.Errorf("message %q does not name three paths and the rest", with)
 	}
-	if !strings.Contains(with, "--scope production") || strings.Contains(without, "--scope") {
-		t.Errorf("the scope remedy is wrong: with %q, without %q", with, without)
+	if !strings.HasSuffix(with, " To accept them as unanalysed, scan with --scope production instead.") || strings.Contains(without, "--scope") {
+		t.Errorf("the opt-out is wrong: with %q, without %q", with, without)
+	}
+	if !strings.Contains(without, "check first whether that file also drives your build") {
+		t.Errorf("message %q does not warn that the tsconfig may drive the build", without)
 	}
 }

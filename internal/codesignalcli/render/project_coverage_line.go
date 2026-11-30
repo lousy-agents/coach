@@ -41,12 +41,15 @@ func renderProjectCoverageLine(b *strings.Builder, report *codesignal.Report) {
 // `project coverage: complete` knows `--scope all` would read otherwise. It prints nothing when the report carries no
 // such diagnostic. It never changes the coverage line it follows.
 func writeTestSourcesNote(b *strings.Builder, report *codesignal.Report) {
-	counts := report.ProjectCoverage.Counts
 	if !hasCoverageDiagnostic(report.ProjectCoverage, domain.DiagTestSourcesUnlisted) {
 		return
 	}
-	fmt.Fprintf(b, "note: %d of %d test files are listed by no tsconfig.json; --scope all would report project coverage incomplete\n",
-		counts[domain.CountTestSourcesUnlisted], counts[domain.CountTestSourcesSeen])
+	unlisted := report.ProjectCoverage.Counts[domain.CountTestSourcesUnlisted]
+	subject := fmt.Sprintf("%d test files are", unlisted)
+	if unlisted == 1 {
+		subject = "1 test file is"
+	}
+	fmt.Fprintf(b, "note (this result is unaffected): %s listed by no tsconfig.json, so --scope all would report coverage incomplete\n", subject)
 }
 
 func hasCoverageDiagnostic(coverage *domain.Coverage, code string) bool {

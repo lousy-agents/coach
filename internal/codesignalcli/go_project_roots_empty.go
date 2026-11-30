@@ -71,7 +71,7 @@ func notReadClause(modules, directory, roots string) string {
 // no project when the roots hold no tsconfig.json and no TypeScript source. A
 // coverage that is already incomplete keeps its own cause.
 func withEmptyTSProjectsJudged(coverage projectmodel.Coverage, roots []string) projectmodel.Coverage {
-	if !coverage.Complete || coverage.Counts["tsconfig_count"] != 0 {
+	if !coverage.Complete || projectmodel.SourceResolverConfigs(coverage.Counts) != 0 {
 		return coverage
 	}
 

@@ -6,6 +6,8 @@ import (
 	"strings"
 )
 
+// tsConfig is what this package reads of a tsconfig.json to label a file production or unknown for the file-local scan.
+// It never feeds project coverage: whether a source was listed is decided by the project analysis's own resolver (#1065).
 type tsConfig struct {
 	// Path-only; npm package extends are not resolved. Non-string (e.g. TS 5
 	// multi-base arrays) is ignored so the rest of the file still parses.

@@ -17,7 +17,7 @@ const tsNoProjectConfigCode = "ts_no_project_config"
 // is incomplete, as for any other roots that analysed nothing.
 func withUnreadableTSConfigJudged(coverage projectmodel.Coverage, roots []string, unreadable []UnreadableSource) projectmodel.Coverage {
 	configs := unreadableUnder(unreadable, roots, isTSConfig)
-	if len(configs) == 0 || coverage.Counts["tsconfig_count"] != 0 {
+	if len(configs) == 0 || projectmodel.SourceResolverConfigs(coverage.Counts) != 0 {
 		return coverage
 	}
 	judged := coverage

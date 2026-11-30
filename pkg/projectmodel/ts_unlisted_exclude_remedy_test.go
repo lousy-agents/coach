@@ -11,10 +11,10 @@ func TestTheRemedyForARootWithAProjectNamesTheExcludeToo(t *testing.T) {
 	one := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "src", ListedFiles: 1, UnlistedPaths: []string{"src/legacy/e.ts"}}}, nil)
 	many := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "src", ListedFiles: 1, UnlistedPaths: []string{"src/legacy/e.ts", "src/legacy/f.ts"}}}, nil)
 
-	if !strings.Contains(one[0].Message, "widen the include of the tsconfig.json that covers the root, or remove it from its exclude") {
-		t.Errorf("one file: %q; want the include widened or the file removed from its exclude", one[0].Message)
+	if !strings.Contains(one[0].Message, "add it to the include of the tsconfig.json that covers the root, or take it out of its exclude") {
+		t.Errorf("one file: %q; want it added to the include or taken out of its exclude", one[0].Message)
 	}
-	if !strings.Contains(many[0].Message, "or remove them from its exclude") {
+	if !strings.Contains(many[0].Message, "or take them out of its exclude") {
 		t.Errorf("two files: %q; want the pronoun to agree with the count", many[0].Message)
 	}
 }
@@ -36,7 +36,7 @@ func TestTheRemedyForALayerNamesTheExcludeToo(t *testing.T) {
 	diagnostics := LayerSourceGapDiagnostics(model, policy, nil)
 
 	store, ok := layerDiagnosticFor(diagnostics, "store")
-	if !ok || !strings.Contains(store.Message, "widen the include of the tsconfig.json that covers the layer's files, or remove it from its exclude") {
+	if !ok || !strings.Contains(store.Message, "add it to the include of the tsconfig.json that covers the layer's files, or take it out of its exclude") {
 		t.Errorf("diagnostics = %+v; want the store layer's remedy to name the exclude", diagnostics)
 	}
 }
@@ -50,7 +50,7 @@ func TestTheRemedyForALayerWithSeveralUnlistedFilesAgreesInNumber(t *testing.T) 
 	diagnostics := LayerSourceGapDiagnostics(model, policy, nil)
 
 	store, ok := layerDiagnosticFor(diagnostics, "store")
-	if !ok || !strings.Contains(store.Message, "so the layer rules did not read them; widen the include of the tsconfig.json that covers the layer's files, or remove them from its exclude") {
+	if !ok || !strings.Contains(store.Message, "so the layer rules did not read them (src/store/s.ts, src/store/t.ts). To analyse them, add them to the include of the tsconfig.json that covers the layer's files, or take them out of its exclude") {
 		t.Errorf("diagnostics = %+v; want the store layer's remedy to name the exclude in the plural", diagnostics)
 	}
 }
