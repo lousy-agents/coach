@@ -24,8 +24,8 @@ func LayerSourceGapDiagnostics(model Model, policy ProjectScopePolicy) []Diagnos
 		subject, _, pronoun := sourcesPhrase(count)
 		diagnostics = append(diagnostics, Diagnostic{
 			Code: DiagLayerSourcesUnlisted,
-			Message: fmt.Sprintf("layer %q: %s listed by no tsconfig.json read in this scan, so the layer rules did not read %s; widen the include of the tsconfig.json that covers the layer's files (analysing several tsconfigs is a documented limit, #628)",
-				layer.Name, subject, pronoun),
+			Message: fmt.Sprintf("layer %q: %s listed by no tsconfig.json read in this scan, so the layer rules did not read %s; widen the include of the tsconfig.json that covers the layer's files, or remove %s from its exclude (analysing several tsconfigs is a documented limit, #628)",
+				layer.Name, subject, pronoun, pronoun),
 		})
 	}
 	return diagnostics

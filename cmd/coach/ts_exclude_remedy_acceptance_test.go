@@ -1,0 +1,70 @@
+package main
+
+import (
+	"strings"
+
+	"github.com/lousy-agents/coach/pkg/domain"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+// A tsconfig `exclude` that leaves a file out on purpose is reported as an unlisted source, because the scan cannot tell it
+// from a file the include misses, so the remedy a reader sees names both ways to reach the file (#1043). The expectation
+// is the issue's own wording: "widen the include or remove it from exclude".
+var _ = Describe("The remedy of an unlisted TypeScript source names the tsconfig exclude (#1043)", Label("ts-project-backend"), func() {
+	const policy = `{"schema_version":"1","language":"typescript","roots":["src"],"layers":[{"name":"legacy","prefixes":["src/legacy"]}]}` + "\n"
+
+	BeforeEach(func() {
+		skipWithoutRealTypeScriptCompiler()
+	})
+
+	When("a tsconfig includes src and excludes src/legacy, and a file lives in src/legacy", func() {
+		var coverage *domain.Coverage
+
+		BeforeEach(func() {
+			repo := tsRepoWithPolicy(policy, map[string]string{
+				"src/tsconfig.json": `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["."],"exclude":["legacy"]}` + "\n",
+				"src/a.ts":          "export const A = 1;\n",
+				"src/legacy/e.ts":   "export const E = 1;\n",
+			})
+
+			stdout, _, _ := tsBaselineWithFlag(repo, "--baseline")
+
+			report := decodeCoachReport(stdout)
+			Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s", stdout)
+			coverage = report.ProjectCoverage
+		})
+
+		It("tells the reader of the root's diagnostic that the file may be removed from the exclude", func() {
+			message := messageOfDiagnosticAt(coverage, "src")
+
+			Expect(message).To(ContainSubstring("widen the include of the tsconfig.json that covers the root, or remove it from its exclude"), "diagnostics: %+v", coverage.Diagnostics)
+		})
+
+		It("tells the reader of the layer's diagnostic the same", func() {
+			message := messageOfDiagnosticNamingLayer(coverage, "legacy")
+
+			Expect(message).To(ContainSubstring("or remove it from its exclude"), "diagnostics: %+v", coverage.Diagnostics)
+		})
+	})
+})
+
+// messageOfDiagnosticAt is the message of the coverage diagnostic whose path is path.
+func messageOfDiagnosticAt(coverage *domain.Coverage, path string) string {
+	for _, diagnostic := range coverage.Diagnostics {
+		if diagnostic.Path == path {
+			return diagnostic.Message
+		}
+	}
+	return ""
+}
+
+// messageOfDiagnosticNamingLayer is the message of the coverage diagnostic that opens with the layer's name.
+func messageOfDiagnosticNamingLayer(coverage *domain.Coverage, layer string) string {
+	for _, diagnostic := range coverage.Diagnostics {
+		if strings.HasPrefix(diagnostic.Message, `layer "`+layer+`"`) {
+			return diagnostic.Message
+		}
+	}
+	return ""
+}

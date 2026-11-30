@@ -1,0 +1,42 @@
+package projectmodel
+
+import (
+	"strings"
+	"testing"
+)
+
+// A file that a tsconfig `exclude` leaves out on purpose is reported the same as one its include misses, because the
+// scan cannot tell the two apart, so the remedy names both ways to reach it. (#1043)
+func TestTheRemedyForARootWithAProjectNamesTheExcludeToo(t *testing.T) {
+	one, _ := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "src", ListedFiles: 1, UnlistedPaths: []string{"src/legacy/e.ts"}}})
+	many, _ := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "src", ListedFiles: 1, UnlistedPaths: []string{"src/legacy/e.ts", "src/legacy/f.ts"}}})
+
+	if !strings.Contains(one[0].Message, "widen the include of the tsconfig.json that covers the root, or remove it from its exclude") {
+		t.Errorf("one file: %q; want the include widened or the file removed from its exclude", one[0].Message)
+	}
+	if !strings.Contains(many[0].Message, "or remove them from its exclude") {
+		t.Errorf("two files: %q; want the pronoun to agree with the count", many[0].Message)
+	}
+}
+
+func TestTheRemedyForARootNoProjectListsIsNotAboutAnExclude(t *testing.T) {
+	uncovered, _ := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "b", UnlistedPaths: []string{"b/y.ts"}}})
+
+	if strings.Contains(uncovered[0].Message, "exclude") {
+		t.Errorf("uncovered root: %q; a root that no project lists is not one whose exclude can be the cause", uncovered[0].Message)
+	}
+}
+
+func TestTheRemedyForALayerNamesTheExcludeToo(t *testing.T) {
+	model := Model{Coverage: Coverage{Counts: map[string]int{"tsconfig_count": 1}}, RootScopes: []RootScope{
+		{Root: "src", UnlistedPaths: []string{"src/store/s.ts"}},
+	}}
+	policy := ProjectScopePolicy{Roots: []string{"src"}, Layers: []ProjectScopePolicyLayer{{Name: "store", Prefixes: []string{"src/store"}}}}
+
+	diagnostics := LayerSourceGapDiagnostics(model, policy)
+
+	store, ok := layerDiagnosticFor(diagnostics, "store")
+	if !ok || !strings.Contains(store.Message, "widen the include of the tsconfig.json that covers the layer's files, or remove it from its exclude") {
+		t.Errorf("diagnostics = %+v; want the store layer's remedy to name the exclude", diagnostics)
+	}
+}
