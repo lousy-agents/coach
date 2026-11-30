@@ -65,6 +65,8 @@ type ProjectBackendRequest struct {
 	// HeadSnapshot opens the head revision's file view; nil reads the
 	// committed revision. The base revision is always committed.
 	HeadSnapshot SnapshotOpener
+	// HeadUnreadable is the changed files the head's working-tree view could not read, absent from HeadSnapshot.
+	HeadUnreadable []UnreadableSource
 }
 
 // ProjectBackendResult is the builder-facing project observation bundle.
@@ -150,6 +152,7 @@ func applyProjectBackend(ctx context.Context, input codesignal.Input, opts codes
 	}
 	if project.Worktree != nil {
 		request.HeadSnapshot = project.Worktree.OpenHead
+		request.HeadUnreadable = project.Worktree.unreadableSources()
 	}
 	result, err := project.Backend.Analyze(ctx, request)
 	if err != nil {
