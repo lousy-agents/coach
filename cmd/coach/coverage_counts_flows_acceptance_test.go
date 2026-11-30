@@ -16,19 +16,24 @@ import (
 var coverageCountKeys = []string{"tracked_files_discovered", "files_analyzed", "files_unanalyzable"}
 
 var _ = Describe("The coverage counts are printed only where they are measured (GitHub issue #1052)", func() {
-	scanJSON := func(repo string, args ...string) (coverage map[string]json.RawMessage, summaryFilesAnalyzed int) {
+	scanReport := func(repo string, args ...string) (coverage map[string]json.RawMessage, summary struct{ FilesAnalyzed, FilesUnanalyzed int }) {
 		stdout, stderr, exitCode := runCoachBinary(commandPath, repo, nil, append([]string{"codesignal", "--format=json"}, args...)...)
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 
 		var report struct {
 			Coverage map[string]json.RawMessage `json:"coverage"`
 			Summary  struct {
-				FilesAnalyzed int `json:"files_analyzed"`
+				FilesAnalyzed   int `json:"files_analyzed"`
+				FilesUnanalyzed int `json:"files_unanalyzed"`
 			} `json:"summary"`
 		}
 		Expect(json.Unmarshal(stdout, &report)).To(Succeed(), "stdout: %.400s", stdout)
 		Expect(report.Coverage).NotTo(BeNil(), "the coverage object is always present: %.400s", stdout)
-		return report.Coverage, report.Summary.FilesAnalyzed
+		return report.Coverage, struct{ FilesAnalyzed, FilesUnanalyzed int }(report.Summary)
+	}
+	scanJSON := func(repo string, args ...string) (map[string]json.RawMessage, int) {
+		coverage, summary := scanReport(repo, args...)
+		return coverage, summary.FilesAnalyzed
 	}
 
 	expectNoCountPrinted := func(coverage map[string]json.RawMessage) {
@@ -107,21 +112,25 @@ var _ = Describe("The coverage counts are printed only where they are measured (
 			Expect(analyzed).To(Equal(1))
 		})
 
-		// The documented relation (docs/cli-codesignal.md, the coverage paragraph): summary.files_analyzed is
-		// coverage.files_analyzed plus coverage.files_unanalyzable, and every tracked file is one of analysed,
-		// unanalysable or unsupported. The numbers come from that definition and the three files below.
-		It("counts an unanalysable file in the summary's files_analyzed and not in the coverage's", func() {
+		// The documented relations (docs/cli-codesignal.md, the coverage paragraph): coverage.files_analyzed counts files analysed
+		// cleanly and coverage.files_unanalyzable the files that were not, a file with a syntax error and a file skipped before
+		// parsing alike; summary.files_analyzed counts the files that were parsed, a syntax error included, and
+		// summary.files_unanalyzed the files skipped before parsing. The numbers come from those definitions and the four
+		// files below, not from the output.
+		It("tells a file with a syntax error from one skipped before parsing", func() {
 			repo := newTempGitRepo()
 			commitFile(repo, "a.go", "package a\n\nfunc A() int { return 1 }\n")
 			commitFile(repo, "broken.go", "package a\n\nfunc {\n")
+			commitFile(repo, "bin.go", "package a\n\x00\x00\x00 binary\n")
 			commitFile(repo, "notes.txt", "hello\n")
 
-			coverage, summaryAnalyzed := scanJSON(repo, "--baseline")
+			coverage, summary := scanReport(repo, "--baseline")
 
-			Expect(coverage).To(HaveKeyWithValue("tracked_files_discovered", json.RawMessage("3")), "a.go, broken.go and notes.txt")
-			Expect(coverage).To(HaveKeyWithValue("files_analyzed", json.RawMessage("1")), "a.go")
-			Expect(coverage).To(HaveKeyWithValue("files_unanalyzable", json.RawMessage("1")), "broken.go has a syntax error")
-			Expect(summaryAnalyzed).To(Equal(2), "the summary counts a.go and broken.go: coverage.files_analyzed plus coverage.files_unanalyzable")
+			Expect(coverage).To(HaveKeyWithValue("tracked_files_discovered", json.RawMessage("4")), "a.go, broken.go, bin.go and notes.txt")
+			Expect(coverage).To(HaveKeyWithValue("files_analyzed", json.RawMessage("1")), "a.go alone is analysed cleanly")
+			Expect(coverage).To(HaveKeyWithValue("files_unanalyzable", json.RawMessage("2")), "broken.go has a syntax error and bin.go is skipped before parsing")
+			Expect(summary.FilesAnalyzed).To(Equal(2), "a.go and broken.go were parsed; a syntax error is parsed")
+			Expect(summary.FilesUnanalyzed).To(Equal(1), "bin.go was skipped before parsing")
 		})
 
 		It("prints the tracked count as a measured zero on a tree with no tracked file", func() {
