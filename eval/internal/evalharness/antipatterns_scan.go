@@ -55,12 +55,12 @@ func scanVariant(coach, fixture, variant string, valid validity) (scanResult, er
 	if _, err := os.Stat(filepath.Join(work, policyPath)); err == nil {
 		args = append(args, "--project-config", policyPath)
 	}
-	output, err := runIn(work, nil, "", coach, args...)
+	stdout, stderr, err := runSplit(work, coach, args...)
 	status := antipatternExit(err)
 	if status != 0 && status != coachIncomplete {
-		return scanResult{}, coachRunError{fmt.Sprintf("fixture %s: coach failed: %v: %s", label, err, strings.TrimSpace(output))}
+		return scanResult{}, coachRunError{fmt.Sprintf("fixture %s: coach failed: %v: %s", label, err, strings.TrimSpace(stderr+stdout))}
 	}
-	report, err := readReport(output)
+	report, err := readReport(stdout)
 	if err != nil {
 		return scanResult{}, fmt.Errorf("fixture %s: %v", label, err)
 	}
