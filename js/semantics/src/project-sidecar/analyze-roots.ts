@@ -1,20 +1,51 @@
 import type { Project } from "typescript/unstable/sync";
 
 import { isWithinRoot, normalizeRoot } from "./discover.js";
-import type { RootScopeFact } from "./protocol.js";
+import type { ProjectFile, RootScopeFact } from "./protocol.js";
 import { testHookDropRoot } from "./test-hook.js";
-import { fromVirtualPath, type ProjectSnapshot } from "./vfs.js";
+import { fromVirtualPath, toVirtualPath, type ProjectSnapshot } from "./vfs.js";
 
 export function computeRootScopes(
   roots: readonly string[] | undefined,
   projects: readonly Project[],
   snapshot: ProjectSnapshot,
   visited: ReadonlySet<string>,
+  files: readonly ProjectFile[],
 ): RootScopeFact[] | undefined {
   if (!roots || roots.length === 0) return undefined;
   const normalizedRoots = [...new Set(roots.map(normalizeRoot))].sort();
   const dropRoot = testHookDropRoot !== undefined ? normalizeRoot(testHookDropRoot) : undefined;
-  return normalizedRoots.filter((root) => root !== dropRoot).map((root) => rootScopeFor(root, projects, snapshot, visited));
+  const listed = listedByAnyProject(projects, snapshot);
+  const unlisted = unlistedSources(listed, snapshot, files);
+  const listedPaths = [...listed].map((path) => fromVirtualPath(path)).filter((path): path is string => path !== undefined);
+  return normalizedRoots
+    .filter((root) => root !== dropRoot)
+    .map((root) => rootScopeFor(root, projects, snapshot, visited, unlisted, listedPaths));
+}
+
+/** The files the opened projects list (rootFiles), wherever each project's tsconfig is. */
+function listedByAnyProject(projects: readonly Project[], snapshot: ProjectSnapshot): Set<string> {
+  const listed = new Set<string>();
+  for (const project of projects) {
+    for (const virtualPath of project.rootFiles) listed.add(snapshot.canonicalizeVirtualPath(virtualPath));
+  }
+  return listed;
+}
+
+/**
+ * The TypeScript sources no opened project lists. A project lists the files its own include reaches (rootFiles), and a
+ * file it only imports is analysed with it but not listed, so it is unlisted here. A source under a dot-prefixed
+ * directory is left out, as the compiler's default include leaves it out.
+ */
+function unlistedSources(listed: ReadonlySet<string>, snapshot: ProjectSnapshot, files: readonly ProjectFile[]): string[] {
+  return files
+    .map((file) => file.path)
+    .filter((path) => isDefaultIncluded(path) && !listed.has(snapshot.canonicalizeVirtualPath(toVirtualPath(path))))
+    .sort();
+}
+
+function isDefaultIncluded(path: string): boolean {
+  return (path.endsWith(".ts") || path.endsWith(".tsx")) && !path.split("/").some((segment) => segment.startsWith("."));
 }
 
 function rootScopeFor(
@@ -22,6 +53,8 @@ function rootScopeFor(
   projects: readonly Project[],
   snapshot: ProjectSnapshot,
   visited: ReadonlySet<string>,
+  unlisted: readonly string[],
+  listedPaths: readonly string[],
 ): RootScopeFact {
   const candidates = new Set<string>();
   for (const project of projects) {
@@ -39,11 +72,15 @@ function rootScopeFor(
   }
   analyzedPaths.sort();
   unanalyzedPaths.sort();
+  const unlistedPaths = unlisted.filter((path) => isWithinRoot(path, root));
+  const listedFiles = listedPaths.filter((path) => isWithinRoot(path, root)).length;
   return {
     root,
     candidate_files: candidates.size,
     analyzed_files: analyzedPaths.length,
     analyzed_paths: analyzedPaths.length > 0 ? analyzedPaths : undefined,
     unanalyzed_paths: unanalyzedPaths.length > 0 ? unanalyzedPaths : undefined,
+    unlisted_paths: unlistedPaths.length > 0 ? unlistedPaths : undefined,
+    listed_files: listedFiles > 0 ? listedFiles : undefined,
   };
 }

@@ -14,6 +14,11 @@ func modelFromTSSidecarResponse(meta SnapshotMeta, opts TSSidecarOptions, resp p
 		complete = false
 		diagnostics = append(diagnostics, gaps...)
 	}
+	if resp.Coverage.Counts["tsconfig_count"] > 0 {
+		unlisted, noProjectCovers := rootSourcesUnlistedDiagnostics(rootScopes)
+		diagnostics = append(diagnostics, unlisted...)
+		complete = complete && !noProjectCovers
+	}
 
 	return Model{
 		SchemaVersion:     SchemaVersion,
