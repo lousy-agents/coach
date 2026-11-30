@@ -1,0 +1,20 @@
+{
+  "id": "coupling-deep-relative-import",
+  "name": "Deep relative import, three or more `..` segments",
+  "source": "docs/cli-codesignal.md, rule table under ### Severity (line 1032): `..` segments in a relative import path (evidence: the import path); fires at 3 or more; threshold 3; confidence always medium. Language table under ## Rule IDs (line 1202): TypeScript/TSX imports",
+  "seed": "hand-authored from the documented definition, before any run of coach",
+  "status": "covered",
+  "language": ["typescript"],
+  "expect": {
+    "bad": [
+      {
+        "rule_id": "coupling.deep_relative_import",
+        "path": "src/features/billing/invoice/render.ts",
+        "subject": "../../../shared/format",
+        "confidence": "medium",
+        "basis": "docs/cli-codesignal.md#severity"
+      }
+    ],
+    "good": "none"
+  }
+}

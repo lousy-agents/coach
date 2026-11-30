@@ -1,0 +1,5 @@
+import { fmt } from "../../../shared/format";
+
+export function render(value: string): string {
+  return fmt(value);
+}
