@@ -14,24 +14,38 @@ import (
 // is not judged: a diff that adds the project has no Go source before it.
 // Coverage already incomplete for another cause is left alone, because a zero
 // count then says discovery stopped early, not that the roots hold no Go source.
-func withEmptyRootsJudged(coverage projectmodel.Coverage, roots, modulesAbove []string) projectmodel.Coverage {
+func withEmptyRootsJudged(coverage projectmodel.Coverage, roots []string, observed goEmptyRootsObservation, unreadable []UnreadableSource) projectmodel.Coverage {
 	if !coverage.Complete || coverage.Counts["files_seen"] != 0 {
 		return coverage
 	}
 
-	return withRootsEmptyDiagnostic(coverage, goRootsEmptyMessage(roots, coverage.Counts, modulesAbove))
+	return withRootsEmptyDiagnostic(coverage, goRootsEmptyMessage(roots, coverage.Counts, observed, unreadableUnder(unreadable, roots, isGoSource)))
 }
 
 // goRootsEmptyMessage words project_roots_empty for Go. Where no module sits at or under the roots (roots_seen is 0), the
 // roots may well hold Go source: what is missing is a module, so it says that, and names the go.mod above the roots, whose
 // module does not make a root inside it readable. Where a module is there and holds no Go file, the roots do hold no Go source.
-func goRootsEmptyMessage(roots []string, counts map[string]int, modulesAbove []string) string {
+func goRootsEmptyMessage(roots []string, counts map[string]int, observed goEmptyRootsObservation, unreadable []UnreadableSource) string {
 	list := strings.Join(roots, ", ")
 	tail := fmt.Sprintf("roots_seen=%d, files_seen=%d; the Go project analysis saw nothing", counts["roots_seen"], counts["files_seen"])
-	if counts["roots_seen"] != 0 {
-		return fmt.Sprintf("the policy's roots [%s] hold no Go source: %s", list, tail)
+	if counts["roots_seen"] == 0 {
+		return fmt.Sprintf("the policy's roots [%s] hold no Go module: no go.mod sits at or under them%s; %s", list, modulesAboveClause(list, observed.modulesAbove), tail)
 	}
-	return fmt.Sprintf("the policy's roots [%s] hold no Go module: no go.mod sits at or under them%s; %s", list, modulesAboveClause(list, modulesAbove), tail)
+	return fmt.Sprintf("the policy's roots [%s] %s: %s", list, goSourceUnreadClause(observed, unreadable), tail)
+}
+
+// goSourceUnreadClause says why a root that holds a module analysed no Go file: its Go source could not be read, it lies
+// outside every module, it sits only where the Go tool does not look, or there is none.
+func goSourceUnreadClause(observed goEmptyRootsObservation, unreadable []UnreadableSource) string {
+	switch {
+	case len(unreadable) > 0:
+		return "hold Go source that could not be read: " + unreadableList(unreadable)
+	case observed.sourceOutsideModules:
+		return "hold Go source outside every module, so none of it was read"
+	case observed.sourceInSkippedDirectories:
+		return "hold Go source only under directories the Go tool does not read (testdata, vendor, or a name that starts with a dot), so none of it was read"
+	}
+	return "hold no Go source"
 }
 
 func modulesAboveClause(roots string, modulesAbove []string) string {
