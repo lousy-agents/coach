@@ -7,35 +7,17 @@ import (
 	"github.com/lousy-agents/coach/internal/projectbridge"
 )
 
-// A test file under node_modules, vendor, testdata or a dot directory is not counted as seen; one under __tests__ is.
-func TestATestFileUnderADirectoryNoToolchainBuildsIsNotCountedAsSeen(t *testing.T) {
-	files := []projectbridge.ProjectFile{{Path: "src/a.test.ts"}, {Path: ".gen/g.test.ts"}, {Path: "src/.cache/c.test.ts"}, {Path: "vendor/v.test.ts"}, {Path: "_tools/t.test.ts"}, {Path: "src/__tests__/c.ts"}}
-	rules := sourceScope{testOnly: isTestOrTestsDir}
+// A test file under node_modules or a dot directory is not counted as seen; one under vendor, testdata, an underscore
+// directory or __tests__ is, because TypeScript hides only what tsc skips.
+func TestATestFileUnderADirectoryTscSkipsIsNotCountedAsSeen(t *testing.T) {
+	files := []projectbridge.ProjectFile{{Path: "src/a.test.ts"}, {Path: ".gen/g.test.ts"}, {Path: "src/.cache/c.test.ts"}, {Path: "node_modules/p/n.test.ts"}, {Path: "vendor/v.test.ts"}, {Path: "_tools/t.test.ts"}, {Path: "src/__tests__/c.ts"}, {Path: "types/x.d.ts"}}
+	rules := sourceScope{testOnly: isTestOrTestsDir, hides: isTypeScriptSkippedDirectory}
 	raw := []RootScope{{Root: ".", UnlistedPaths: []string{"src/a.test.ts"}}}
 
 	seen, unlisted := testSourceCounts(raw, files, rules)
 
-	if seen != 2 || unlisted != 1 {
-		t.Errorf("seen %d, unlisted %d; want 2 (a.test.ts and the __tests__ file) and 1", seen, unlisted)
-	}
-}
-
-// The classifier is asked about a directory with the file's own extension, because test directories exist for
-// TypeScript and not for Go: a Go file under __tests__ is hidden by the underscore, a TypeScript file under it is not.
-func TestAGoFileUnderADirectoryNamedLikeATestDirectoryIsStillHiddenByTheUnderscore(t *testing.T) {
-	classifier := func(p string) bool {
-		if strings.HasSuffix(p, ".go") {
-			return strings.HasSuffix(p, "_test.go")
-		}
-		return isTestOrTestsDir(p)
-	}
-	rules := sourceScope{testOnly: classifier, includesTests: true}
-
-	if rules.countsAsSource(".", "pkg/__tests__/x.go") {
-		t.Errorf("a Go file under __tests__ counts; want hidden by the underscore")
-	}
-	if !rules.countsAsSource(".", "pkg/__tests__/x.ts") {
-		t.Errorf("a TypeScript file under __tests__ is hidden; want decided by the scope")
+	if seen != 4 || unlisted != 1 {
+		t.Errorf("seen %d, unlisted %d; want 4 (a.test.ts, vendor, _tools, __tests__) and 1", seen, unlisted)
 	}
 }
 
@@ -58,13 +40,22 @@ func TestTheRootHoldingAFileIsTheLongestDeclaredRootOrTheRepositoryRoot(t *testi
 	}
 }
 
-func TestAGoRootNamedWithAnUnderscoreDoesNotHideItsOwnFiles(t *testing.T) {
-	rules := sourceScope{roots: []string{"_lib"}}
-
-	if !rules.countsAsSource(rules.rootHolding("_lib/bad.go"), "_lib/bad.go") {
-		t.Errorf("a file directly under a root named _lib is hidden; want counted")
+// Go keeps the Go tool's own list: vendor, testdata, node_modules, dot and underscore directories hide a file, a test file
+// among them, and only below the declared root.
+func TestGoHidesTheGoToolsDirectoriesBelowTheDeclaredRoot(t *testing.T) {
+	classifier := func(p string) bool { return strings.HasSuffix(p, "_test.go") }
+	rules := sourceScope{testOnly: classifier, includesTests: true, hides: isGoIgnoredDirectory, roots: []string{"_lib"}}
+	cases := map[string]bool{
+		"_lib/bad.go":            true,
+		"_lib/_gen/bad.go":       false,
+		"_lib/x_test.go":         true,
+		"_lib/_tools/x_test.go":  false,
+		"_lib/vendor/v.go":       false,
+		"_lib/node_modules/n.go": false,
 	}
-	if rules.countsAsSource(rules.rootHolding("_lib/_gen/bad.go"), "_lib/_gen/bad.go") {
-		t.Errorf("a file under an underscore directory below the root counts; want hidden")
+	for file, counts := range cases {
+		if got := rules.countsAsSource(rules.rootHolding(file), file); got != counts {
+			t.Errorf("countsAsSource(%q) = %v; want %v", file, got, counts)
+		}
 	}
 }

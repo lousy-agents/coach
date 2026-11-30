@@ -10,13 +10,24 @@ func withinRoot(root, p string) bool {
 	return root == "." || root == "" || p == root || strings.HasPrefix(p, strings.TrimSuffix(root, "/")+"/")
 }
 
-// A source under a directory the language's toolchain does not build from is not a first-party source: skipping it is
-// not a gap (#1065, AC6). node_modules, vendor, testdata and dot-prefixed directories are never built; directories whose
-// names start with an underscore are ignored by the Go tool and are likewise hidden from coverage, unless the test
-// classifier names the directory (sourceScope.underHiddenDirectory).
+// A source under a directory the language's own toolchain skips is not a first-party source: leaving it out is not a
+// gap (#1065, AC6 as amended). The two languages keep their own lists. tsc skips node_modules and dot-prefixed
+// directories by default, so those are all TypeScript hides: a TypeScript file under vendor, testdata or an
+// underscore-prefixed directory is first-party and counts. The Go tool also ignores vendor, testdata and
+// underscore-prefixed directories.
 
-func isNeverBuiltDirectory(name string) bool {
-	return name == "node_modules" || name == "vendor" || name == "testdata" || strings.HasPrefix(name, ".")
+func isTypeScriptSkippedDirectory(name string) bool {
+	return name == "node_modules" || strings.HasPrefix(name, ".")
+}
+
+func isGoIgnoredDirectory(name string) bool {
+	return isTypeScriptSkippedDirectory(name) || name == "vendor" || name == "testdata" || strings.HasPrefix(name, "_")
+}
+
+// isDeclarationFile is a TypeScript declaration file, which declares types and holds nothing for a rule to read, so
+// it never counts as unanalysed source.
+func isDeclarationFile(p string) bool {
+	return strings.HasSuffix(p, ".d.ts")
 }
 
 // underDirectoryNamed is whether p sits under a directory below root whose name satisfies hides. The directories of

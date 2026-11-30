@@ -8,7 +8,7 @@ import (
 
 func modelFromTSSidecarResponse(meta SnapshotMeta, opts TSSidecarOptions, resp projectbridge.Response, files []projectbridge.ProjectFile) Model {
 	raw := rootScopesFromWire(resp.RootScopes)
-	rules := sourceScope{testOnly: opts.TestOnly, includesTests: opts.IncludesTests}
+	rules := sourceScope{testOnly: opts.TestOnly, includesTests: opts.IncludesTests, hides: isTypeScriptSkippedDirectory}
 	rootScopes := firstPartyUnlisted(raw, rules)
 	counts := resp.Coverage.Counts
 	complete := resp.Coverage.Complete

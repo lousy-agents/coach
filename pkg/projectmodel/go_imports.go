@@ -68,7 +68,7 @@ func BuildGoModel(snapshot fs.FS, meta SnapshotMeta, opts GoBuildOptions) (Model
 	analyzed, edges, unresolvedEdges, excludedEdges, sourceTruncated, skipped, moreDiags :=
 		analyzeGoSources(snapshot, func(path string, content []byte) ([]semantics.ImportFeature, error) {
 			return goImports(opts.Memo, analyzer, path, content)
-		}, opts.Workers, allFiles, modules, packageFiles, fileModule, opts.Budgets, sourceScope{testOnly: opts.TestOnly, includesTests: opts.IncludesTests, roots: opts.Roots})
+		}, opts.Workers, allFiles, modules, packageFiles, fileModule, opts.Budgets, sourceScope{testOnly: opts.TestOnly, includesTests: opts.IncludesTests, hides: isGoIgnoredDirectory, roots: opts.Roots})
 	diagnostics = append(diagnostics, moreDiags...)
 
 	filesSkipped := 0
