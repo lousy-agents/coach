@@ -9,9 +9,10 @@ import (
 
 const goSyntaxErrorFile = "package broken\n\nfunc Broken( {\n"
 
-// The G9 owner ruling on #1031 row 3 (#1065), Go side: project_coverage.complete is false when a first-party Go file
-// under a declared root could not be parsed. A _test.go file and a file under a directory the Go tool does not read
-// (dot, underscore, vendor, testdata) are not first-party sources here. Expectations come from #1065's criteria.
+// The G9 owner ruling on #1031 row 3 (#1065), Go side: project_coverage.complete is false when a Go file in scope under a
+// declared root could not be parsed. Completeness is relative to the scope: a _test.go file is out of scope under
+// --scope production and in scope under --scope all. A file under a directory the Go tool does not read (dot,
+// underscore, vendor, testdata) is never in scope. Expectations come from #1065's criteria.
 var _ = Describe("A Go project analysis sets complete false when it could not parse a first-party source (#1065)", func() {
 	scan := func(repo string, extra ...string) (outcome scanOutcome) {
 		args := append([]string{"--project-config", "project.json", "--format=json", "--fail-on-incomplete-coverage"}, extra...)
@@ -46,7 +47,7 @@ var _ = Describe("A Go project analysis sets complete false when it could not pa
 		})
 	})
 
-	When("only a _test.go file has a syntax error (row 4b)", func() {
+	When("only a _test.go file has a syntax error, under --scope production (row 4b)", func() {
 		It("stays complete, and exits 0", func() {
 			repo := goLayeredRepo()
 			commitFile(repo, "pkg/handlers/broken_test.go", goSyntaxErrorFile)
@@ -56,7 +57,7 @@ var _ = Describe("A Go project analysis sets complete false when it could not pa
 			coverage := decodeCoachReport(outcome.stdout).ProjectCoverage
 			Expect(coverage).NotTo(BeNil(), "stdout: %.400s", outcome.stdout)
 			Expect(containsFileDiagnostic(coverage.Diagnostics, projectmodel.DiagFileSyntaxError, "pkg/handlers/broken_test.go")).To(BeTrue(), "the fixture must make coach read the file and see the error, or this row proves nothing: %+v", coverage.Diagnostics)
-			Expect(coverage.Complete).To(BeTrue(), "a test_only file is not a first-party source here: %+v", coverage)
+			Expect(coverage.Complete).To(BeTrue(), "a test file is out of scope under production: %+v", coverage)
 			Expect(outcome.exitCode).To(Equal(0), "stderr: %s", outcome.stderr)
 		})
 	})
@@ -74,7 +75,7 @@ var _ = Describe("A Go project analysis sets complete false when it could not pa
 			Expect(outcome.exitCode).To(Equal(3), "stderr: %s", outcome.stderr)
 		})
 
-		It("stays complete for a _test.go file with a syntax error", func() {
+		It("sets complete false for a _test.go file with a syntax error, because tests are in scope", func() {
 			repo := goLayeredRepo()
 			commitFile(repo, "pkg/handlers/broken_test.go", goSyntaxErrorFile)
 
@@ -82,27 +83,32 @@ var _ = Describe("A Go project analysis sets complete false when it could not pa
 
 			coverage := decodeCoachReport(outcome.stdout).ProjectCoverage
 			Expect(coverage).NotTo(BeNil(), "stdout: %.400s", outcome.stdout)
-			Expect(coverage.Complete).To(BeTrue(), "%+v", coverage)
-			Expect(outcome.exitCode).To(Equal(0), "stderr: %s", outcome.stderr)
+			Expect(containsFileDiagnostic(coverage.Diagnostics, projectmodel.DiagFileSyntaxError, "pkg/handlers/broken_test.go")).To(BeTrue(), "%+v", coverage.Diagnostics)
+			Expect(coverage.Complete).To(BeFalse(), "%+v", coverage)
+			Expect(outcome.exitCode).To(Equal(3), "stderr: %s", outcome.stderr)
 		})
 	})
 
-	DescribeTable("a Go file under a directory the Go tool does not read is not a first-party source, so its syntax error does not flip complete (exclusion list)",
-		func(brokenPath string) {
+	DescribeTable("a Go file under a directory the Go tool does not read is never in scope, so its syntax error does not flip complete, in either scope (exclusion list)",
+		func(scope, brokenPath string) {
 			repo := goLayeredRepo()
 			commitFile(repo, brokenPath, goSyntaxErrorFile)
 
-			outcome := scan(repo)
+			outcome := scan(repo, "--scope", scope)
 
 			coverage := decodeCoachReport(outcome.stdout).ProjectCoverage
 			Expect(coverage).NotTo(BeNil(), "stdout: %.400s", outcome.stdout)
 			Expect(coverage.Complete).To(BeTrue(), "%s is not a first-party source: %+v", brokenPath, coverage)
 			Expect(outcome.exitCode).To(Equal(0), "stderr: %s", outcome.stderr)
 		},
-		Entry("a dot directory", ".hidden/h.go"),
-		Entry("an underscore directory", "_scratch/s.go"),
-		Entry("vendor", "vendor/v/v.go"),
-		Entry("testdata", "testdata/t.go"),
+		Entry("a dot directory, production", "production", ".hidden/h.go"),
+		Entry("an underscore directory, production", "production", "_scratch/s.go"),
+		Entry("vendor, production", "production", "vendor/v/v.go"),
+		Entry("testdata, production", "production", "testdata/t.go"),
+		Entry("a dot directory, all", "all", ".hidden/h.go"),
+		Entry("an underscore directory, all", "all", "_scratch/s.go"),
+		Entry("vendor, all", "all", "vendor/v/v.go"),
+		Entry("testdata, all", "all", "testdata/t.go"),
 	)
 })
 
