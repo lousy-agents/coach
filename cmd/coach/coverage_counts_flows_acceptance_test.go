@@ -1,0 +1,121 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+// coverageCountKeys are the three counts of full-repository accounting that only a baseline scan measures. A report
+// never prints a coverage count it did not measure (GitHub issue #1052, chief ruling 7268735019): under --base and
+// --worktree they are absent, and a measured zero under --baseline still prints.
+var coverageCountKeys = []string{"tracked_files_discovered", "files_analyzed", "files_unanalyzable"}
+
+var _ = Describe("The coverage counts are printed only where they are measured (GitHub issue #1052)", func() {
+	scanJSON := func(repo string, args ...string) (coverage map[string]json.RawMessage, summaryFilesAnalyzed int) {
+		stdout, stderr, exitCode := runCoachBinary(commandPath, repo, nil, append([]string{"codesignal", "--format=json"}, args...)...)
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+
+		var report struct {
+			Coverage map[string]json.RawMessage `json:"coverage"`
+			Summary  struct {
+				FilesAnalyzed int `json:"files_analyzed"`
+			} `json:"summary"`
+		}
+		Expect(json.Unmarshal(stdout, &report)).To(Succeed(), "stdout: %.400s", stdout)
+		Expect(report.Coverage).NotTo(BeNil(), "the coverage object is always present: %.400s", stdout)
+		return report.Coverage, report.Summary.FilesAnalyzed
+	}
+
+	expectNoCountPrinted := func(coverage map[string]json.RawMessage) {
+		for _, key := range coverageCountKeys {
+			Expect(coverage).NotTo(HaveKey(key), "a diff-flow report did not measure %s, so it does not print one", key)
+		}
+	}
+
+	When("--base compares two commits and a filtered group is excluded", func() {
+		It("omits the three counts and still reports the excluded group and the summary's count", func() {
+			repo := newTempGitRepo()
+			base := commitFile(repo, "a.go", "package a\n\nfunc A() int { return 1 }\n")
+			commitFile(repo, "a.go", "package a\n\nfunc A() int { return 2 }\n")
+			commitFile(repo, "b_test.go", "package a\n\nfunc B() int { return 3 }\n")
+
+			coverage, analyzed := scanJSON(repo, "--base", base)
+
+			expectNoCountPrinted(coverage)
+			Expect(string(coverage["excluded"])).To(ContainSubstring(`"test_only"`), "the excluded group is the reason the coverage object exists on a diff")
+			Expect(analyzed).To(Equal(1), "the summary counts the one analysed file")
+		})
+	})
+
+	When("--base compares two commits and nothing is excluded", func() {
+		It("omits the three counts and reports empty groups", func() {
+			repo := newTempGitRepo()
+			base := commitFile(repo, "a.go", "package a\n\nfunc A() int { return 1 }\n")
+			commitFile(repo, "a.go", "package a\n\nfunc A() int { return 2 }\n")
+
+			coverage, analyzed := scanJSON(repo, "--base", base)
+
+			expectNoCountPrinted(coverage)
+			Expect(string(coverage["excluded"])).To(Equal("[]"))
+			Expect(string(coverage["unsupported"])).To(Equal("[]"))
+			Expect(analyzed).To(Equal(1))
+		})
+	})
+
+	When("--worktree runs on a dirty tree", func() {
+		It("omits the three counts while the summary counts the modified and the untracked file it analysed", func() {
+			repo := newTempGitRepo()
+			commitFile(repo, "a.go", "package a\n\nfunc A() int { return 1 }\n")
+			Expect(os.WriteFile(filepath.Join(repo, "a.go"), []byte("package a\n\nfunc A() int { return 2 }\n"), 0o644)).To(Succeed())
+			Expect(os.WriteFile(filepath.Join(repo, "c.go"), []byte("package a\n\nfunc C() int { return 3 }\n"), 0o644)).To(Succeed())
+
+			coverage, analyzed := scanJSON(repo, "--worktree")
+
+			expectNoCountPrinted(coverage)
+			Expect(analyzed).To(Equal(2), "the summary and the text header count the two files; the coverage did not print a contradicting zero")
+		})
+	})
+
+	When("--worktree runs on a clean tree", func() {
+		It("omits the three counts and the summary counts none", func() {
+			repo := newTempGitRepo()
+			commitFile(repo, "a.go", "package a\n\nfunc A() int { return 1 }\n")
+
+			coverage, analyzed := scanJSON(repo, "--worktree")
+
+			expectNoCountPrinted(coverage)
+			Expect(analyzed).To(Equal(0))
+		})
+	})
+
+	When("--baseline scans the tracked tree", func() {
+		It("prints all three counts, measured, and they agree with the summary", func() {
+			repo := newTempGitRepo()
+			commitFile(repo, "a.go", "package a\n\nfunc A() int { return 1 }\n")
+			commitFile(repo, "notes.txt", "hello\n")
+
+			coverage, analyzed := scanJSON(repo, "--baseline")
+
+			Expect(coverage).To(HaveKeyWithValue("tracked_files_discovered", json.RawMessage("2")))
+			Expect(coverage).To(HaveKeyWithValue("files_analyzed", json.RawMessage("1")))
+			Expect(coverage).To(HaveKeyWithValue("files_unanalyzable", json.RawMessage("0")))
+			Expect(analyzed).To(Equal(1))
+		})
+
+		It("prints a measured zero as a zero and does not omit it", func() {
+			repo := newTempGitRepo()
+			commitFile(repo, "b_test.go", "package a\n\nfunc B() int { return 3 }\n")
+
+			coverage, analyzed := scanJSON(repo, "--baseline")
+
+			Expect(coverage).To(HaveKeyWithValue("files_analyzed", json.RawMessage("0")), "the only file is test-only, so none was analysed, and that is a measurement")
+			Expect(coverage).To(HaveKeyWithValue("files_unanalyzable", json.RawMessage("0")))
+			Expect(coverage).To(HaveKey("tracked_files_discovered"))
+			Expect(analyzed).To(Equal(0))
+		})
+	})
+})
