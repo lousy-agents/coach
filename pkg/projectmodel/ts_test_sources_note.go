@@ -2,7 +2,6 @@ package projectmodel
 
 import (
 	"strconv"
-	"strings"
 
 	"github.com/lousy-agents/coach/internal/projectbridge"
 	"github.com/lousy-agents/coach/pkg/domain"
@@ -19,47 +18,24 @@ func testSourceCounts(raw []RootScope, files []projectbridge.ProjectFile, rules 
 	}
 	seenPaths, unlistedPaths := map[string]bool{}, map[string]bool{}
 	for _, scope := range raw {
-		addTestFilesUnder(seenPaths, scope.Root, files, rules)
-		addTestPaths(unlistedPaths, scope.UnlistedPaths, rules)
+		for _, p := range testFilesUnder(scope.Root, files, rules) {
+			seenPaths[p] = true
+		}
+		for _, p := range narrowedTo(scope.UnlistedPaths, rules.isTest) {
+			unlistedPaths[p] = true
+		}
 	}
 	return len(seenPaths), len(unlistedPaths)
 }
 
-func addTestFilesUnder(into map[string]bool, root string, files []projectbridge.ProjectFile, rules sourceScope) {
+func testFilesUnder(root string, files []projectbridge.ProjectFile, rules sourceScope) []string {
+	var paths []string
 	for _, file := range files {
 		if isTypeScriptSource(file.Path) && withinRoot(root, file.Path) && rules.isTest(file.Path) && !underDotDirectory(file.Path) {
-			into[file.Path] = true
+			paths = append(paths, file.Path)
 		}
 	}
-}
-
-func addTestPaths(into map[string]bool, paths []string, rules sourceScope) {
-	for _, p := range paths {
-		if rules.isTest(p) {
-			into[p] = true
-		}
-	}
-}
-
-func isTypeScriptSource(p string) bool {
-	return strings.HasSuffix(p, ".ts") || strings.HasSuffix(p, ".tsx")
-}
-
-func withinRoot(root, p string) bool {
-	return root == "." || root == "" || p == root || strings.HasPrefix(p, strings.TrimSuffix(root, "/")+"/")
-}
-
-// underDotDirectory mirrors the sidecar's own rule that a source under a dot-prefixed directory is not unlisted
-// (js/semantics/src/project-sidecar/analyze-roots.ts isDefaultIncluded), so a test file there is not counted as seen
-// either. The sidecar never collects node_modules. No other directory is excluded: each language keeps the exclusion
-// set it has, and the test classifier decides before any of them.
-func underDotDirectory(p string) bool {
-	for _, segment := range strings.Split(p, "/") {
-		if strings.HasPrefix(segment, ".") {
-			return true
-		}
-	}
-	return false
+	return paths
 }
 
 // testSourcesNote is the informational diagnostic that says the scope left unlisted test files out, and the counts that

@@ -36,3 +36,16 @@ func TestWhenNoTsconfigWasOpenedNoLayerIsNamed(t *testing.T) {
 		t.Errorf("diagnostics = %+v; want none", diagnostics)
 	}
 }
+
+// A repository where the resolver opened no project keeps its own distinct cause and gets no unlisted or test report.
+func TestNoResolverOpenedStaysDistinctFromUnlisted(t *testing.T) {
+	response := unlistedResponse(".", []string{"src/a.ts", "src/a.test.ts"})
+	response.Coverage.Counts = map[string]int{"tsconfig_count": 0}
+	files := []projectbridge.ProjectFile{{Path: "src/a.ts"}, {Path: "src/a.test.ts"}}
+
+	model := modelFromTSSidecarResponse(SnapshotMeta{}, TSSidecarOptions{TestOnly: isTestFile}, response, files)
+
+	if len(diagnosticsOf(model.Coverage, DiagRootSourcesUnlisted)) != 0 || len(diagnosticsOf(model.Coverage, DiagTestSourcesUnlisted)) != 0 {
+		t.Errorf("diagnostics = %+v; want neither unlisted report", model.Coverage.Diagnostics)
+	}
+}
