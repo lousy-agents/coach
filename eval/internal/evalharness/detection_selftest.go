@@ -36,8 +36,7 @@ func DetectionSelftest(args []string, stdout, stderr io.Writer) int {
 	jsonArgs := append(slices.Clone(args), "--format", "json")
 	code, baseline, detail := detectUnder("", jsonArgs)
 	if code != DetectionOK {
-		fmt.Fprintf(stderr, "coach-eval detection-selftest: the baseline is not green: detection exited %d: %s\n", code, detail)
-		return SelftestNotKilled
+		return baselineRefusal(code, detail, stderr)
 	}
 	report := selftestReport{Baseline: "green", Mutations: []mutationResult{}, NoMutation: []noMutationEntry{}}
 	for _, rule := range baseline.Rules {
@@ -92,4 +91,16 @@ func ruleResult(table detectionTable, ruleID string) string {
 		}
 	}
 	return ""
+}
+
+// baselineRefusal ends a run whose baseline detection did not exit 0. An input that detection refuses as unusable (no
+// fixture and no pack, a missing compiler) leaves nothing to mutate, which is a failed precondition like an absent
+// override; any other status is a baseline that is red or that coach could not scan, and proves nothing.
+func baselineRefusal(code int, detail string, stderr io.Writer) int {
+	if code == DetectionUnusable {
+		fmt.Fprintf(stderr, "coach-eval detection-selftest: no mutation could run: the baseline detection refused its input (exit %d): %s\n", code, detail)
+		return SelftestNothingToMutate
+	}
+	fmt.Fprintf(stderr, "coach-eval detection-selftest: the baseline is not green: detection exited %d: %s\n", code, detail)
+	return SelftestNotKilled
 }
