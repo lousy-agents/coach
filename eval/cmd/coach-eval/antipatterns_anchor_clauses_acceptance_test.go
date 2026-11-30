@@ -41,6 +41,8 @@ var _ = Describe("coach-eval antipatterns: a docs basis's anchor is a heading Gi
 		Entry("a line of dashes under a paragraph in a file that does not start with dashes", "Intro line\n---\n", "intro-line"),
 		Entry("a block that opens with three dashes and is closed by four, which does not close it", "---\nkey: v\n----\n", "key-v"),
 		Entry("a block that opens with four dashes, which is a thematic break and not front matter", "----\ntitle: x\n----\n", "title-x"),
+		Entry("a heading on the line right after the front matter closes", "---\nkey: v\n---\n# Heading\n", "heading"),
+		Entry("a line of dashes that is indented, which does not open front matter", " ---\nkey: v\n---\n# Heading\n", "key-v"),
 	)
 
 	DescribeTable("refuses what GitHub does not render as a heading",
@@ -53,6 +55,7 @@ var _ = Describe("coach-eval antipatterns: a docs basis's anchor is a heading Gi
 		Entry("the last lines of front matter read as a heading by the line of dashes that closes it", frontMatter+"# Real heading\n", "title-reference-changes-restructured-and-condensed"),
 		Entry("front matter in a file with Windows line ends", "---\r\ntitle: Reference\r\n---\r\n\r\n# Real heading\r\n", "title-reference"),
 		Entry("a # comment inside front matter", "---\n# a yaml comment\nkey: v\n---\n", "a-yaml-comment"),
+		Entry("a line of dashes with a trailing space, which opens front matter", "--- \nkey: v\n---\n# Heading\n", "key-v"),
 		Entry("a lone line of dashes, which is a thematic break and not a heading with an empty anchor", "# Title\n\n---\n\n---\n", "-1"),
 		Entry("a quote and a line of dashes", "> quote\n---\n", "-quote"),
 		Entry("a list item and a line of dashes", "1. item\n---\n", "1-item"),
