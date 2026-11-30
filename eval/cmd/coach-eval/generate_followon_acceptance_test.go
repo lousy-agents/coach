@@ -62,7 +62,7 @@ var _ = Describe("a generated Go program's follow-on slot", func() {
 		program := generateOne(GinkgoT().TempDir(), append(programCells[1].flags(), "--seed", "9")...)
 		manifest := manifestOf(program)
 
-		Expect(manifest["program"].(map[string]any)["generator_version"]).To(Equal("go-2"))
+		Expect(manifest["program"].(map[string]any)["generator_version"]).To(Equal("go-3"))
 		Expect(followOnField(manifest)).NotTo(Equal(followOnFirstField(manifest)))
 	})
 

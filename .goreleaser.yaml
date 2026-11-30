@@ -79,3 +79,4 @@ changelog:
       - '^build(\([^)]*\))?!?:'
       - '^refactor(\([^)]*\))?!?:'
       - '^style(\([^)]*\))?!?:'
+      - '^(fix|feat)\(eval\)!?:'

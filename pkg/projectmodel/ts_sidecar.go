@@ -69,6 +69,7 @@ func buildTypeScriptModel(ctx context.Context, analyzer tsProjectAnalyzer, snaps
 	default:
 		model = modelFromTSSidecarResponse(meta, opts, resp, files)
 	}
+	model = nameTSConfigOutsideRoots(model, snapshot, opts.Roots)
 	if truncated {
 		model = applyTSSidecarInputBudgetTruncation(model)
 	}
