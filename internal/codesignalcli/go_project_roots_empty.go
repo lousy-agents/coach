@@ -14,13 +14,35 @@ import (
 // is not judged: a diff that adds the project has no Go source before it.
 // Coverage already incomplete for another cause is left alone, because a zero
 // count then says discovery stopped early, not that the roots hold no Go source.
-func withEmptyRootsJudged(coverage projectmodel.Coverage, roots []string) projectmodel.Coverage {
+func withEmptyRootsJudged(coverage projectmodel.Coverage, roots, modulesAbove []string) projectmodel.Coverage {
 	if !coverage.Complete || coverage.Counts["files_seen"] != 0 {
 		return coverage
 	}
 
-	return withRootsEmptyDiagnostic(coverage, fmt.Sprintf("the policy's roots [%s] hold no Go source: roots_seen=%d, files_seen=%d; the Go project analysis saw nothing",
-		strings.Join(roots, ", "), coverage.Counts["roots_seen"], coverage.Counts["files_seen"]))
+	return withRootsEmptyDiagnostic(coverage, goRootsEmptyMessage(roots, coverage.Counts, modulesAbove))
+}
+
+// goRootsEmptyMessage words project_roots_empty for Go. Where no module sits at or under the roots (roots_seen is 0), the
+// roots may well hold Go source: what is missing is a module, so it says that, and names the go.mod above the roots, whose
+// module does not make a root inside it readable. Where a module is there and holds no Go file, the roots do hold no Go source.
+func goRootsEmptyMessage(roots []string, counts map[string]int, modulesAbove []string) string {
+	list := strings.Join(roots, ", ")
+	tail := fmt.Sprintf("roots_seen=%d, files_seen=%d; the Go project analysis saw nothing", counts["roots_seen"], counts["files_seen"])
+	if counts["roots_seen"] != 0 {
+		return fmt.Sprintf("the policy's roots [%s] hold no Go source: %s", list, tail)
+	}
+	return fmt.Sprintf("the policy's roots [%s] hold no Go module: no go.mod sits at or under them%s; %s", list, modulesAboveClause(list, modulesAbove), tail)
+}
+
+func modulesAboveClause(roots string, modulesAbove []string) string {
+	remedy := fmt.Sprintf("a root inside that module is not read: Coach reads a Go root only when a module sits at or under it, so name the module's directory as the root, or add a go.mod at or under [%s]", roots)
+	switch len(modulesAbove) {
+	case 0:
+		return ""
+	case 1:
+		return fmt.Sprintf(", and a go.mod sits above them (%s): %s", modulesAbove[0], remedy)
+	}
+	return fmt.Sprintf(", and go.mod files sit above them (%s): %s", strings.Join(modulesAbove, ", "), remedy)
 }
 
 // withEmptyTSProjectsJudged does the same for the head side of a TypeScript
