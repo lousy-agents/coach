@@ -220,6 +220,26 @@ var _ = Describe("coach-eval detection-selftest: every override mutation turns H
 		})
 	})
 
+	When("no mutation ran, because no covered rule has one", func() {
+		It("exits 2 and says so: a selftest that ran nothing has shown nothing either way, and exit 0 would read as proof", func() {
+			writeFixture(pack, "global", packMissExpect, variantFiles(reportOf(), nil), variantFiles(reportOf(), nil))
+
+			outcome := runSelftest(nil, selftestCoach(true), pack)
+
+			Expect(outcome.exitCode).To(Equal(2), outcome.stdout)
+			Expect(outcome.stderr).To(ContainSubstring("no covered rule has a mutation"))
+		})
+
+		It("exits 2 when the only covered rules are outside the override surface", func() {
+			writeFixture(pack, "layer", layerExpect, variantFiles(reportOf(layerSignal), nil), variantFiles(reportOf(), nil))
+
+			outcome := runSelftest(nil, selftestCoach(true), pack)
+
+			Expect(outcome.exitCode).To(Equal(2), outcome.stdout)
+			Expect(outcome.stderr).To(ContainSubstring("no covered rule has a mutation"))
+		})
+	})
+
 	When("a rule has no mutation", func() {
 		It("lists a covered rule outside the override surface and a rule with no fixture, each with its reason", func() {
 			selftestFixture(pack, "hidden", selftestHiddenRule, selftestHiddenRule, reportOf(), nil)
