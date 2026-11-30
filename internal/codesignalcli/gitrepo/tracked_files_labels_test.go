@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/internal/gitfixture"
+	"github.com/lousy-agents/coach/pkg/codesignal"
 )
 
 // TestDiscoverTrackedFilesLabelsExtensionlessFiles proves an extensionless
@@ -58,7 +59,7 @@ func TestDiscoverTrackedFilesIncludesUntouchedFirstCommitFile(t *testing.T) {
 	if !found {
 		t.Errorf("DiscoverTrackedFiles(headSHA) = %#v, want untouched.go included even though it was last modified in an earlier commit", files)
 	}
-	if coverage.TrackedFilesDiscovered != 2 {
-		t.Errorf("coverage.TrackedFilesDiscovered = %d, want 2 (untouched.go and other.go both exist at headSHA)", coverage.TrackedFilesDiscovered)
+	if codesignal.Count(coverage.TrackedFilesDiscovered) != 2 {
+		t.Errorf("coverage.TrackedFilesDiscovered = %d, want 2 (untouched.go and other.go both exist at headSHA)", codesignal.Count(coverage.TrackedFilesDiscovered))
 	}
 }

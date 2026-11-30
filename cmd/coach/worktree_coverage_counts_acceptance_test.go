@@ -31,13 +31,13 @@ var _ = Describe("coach codesignal --worktree reports coverage counts that add u
 		return *scanGoBaseline(repo, "--worktree").Coverage
 	}
 	accountedFor := func(coverage codesignal.Coverage) int {
-		return coverage.FilesAnalyzed + groupedFiles(coverage.Unsupported) + groupedFiles(coverage.Excluded) + coverage.FilesUnanalyzable
+		return codesignal.Count(coverage.FilesAnalyzed) + groupedFiles(coverage.Unsupported) + groupedFiles(coverage.Excluded) + codesignal.Count(coverage.FilesUnanalyzable)
 	}
 
 	It("accounts for every discovered file when nothing changed (control)", func() {
 		coverage := coverageOf(goOverlayRepo())
 
-		Expect(coverage.TrackedFilesDiscovered).To(Equal(accountedFor(coverage)))
+		Expect(codesignal.Count(coverage.TrackedFilesDiscovered)).To(Equal(accountedFor(coverage)))
 	})
 
 	When("go.mod is deleted from the working tree", func() {
@@ -48,7 +48,7 @@ var _ = Describe("coach codesignal --worktree reports coverage counts that add u
 			coverage := coverageOf(repo)
 
 			Expect(unsupportedLanguages(coverage)).NotTo(ContainElement(".mod"))
-			Expect(coverage.TrackedFilesDiscovered).To(Equal(accountedFor(coverage)))
+			Expect(codesignal.Count(coverage.TrackedFilesDiscovered)).To(Equal(accountedFor(coverage)))
 		})
 	})
 
@@ -60,8 +60,8 @@ var _ = Describe("coach codesignal --worktree reports coverage counts that add u
 
 			coverage := coverageOf(repo)
 
-			Expect(coverage.TrackedFilesDiscovered).To(Equal(control.TrackedFilesDiscovered - 1))
-			Expect(coverage.TrackedFilesDiscovered).To(Equal(accountedFor(coverage)))
+			Expect(codesignal.Count(coverage.TrackedFilesDiscovered)).To(Equal(codesignal.Count(control.TrackedFilesDiscovered) - 1))
+			Expect(codesignal.Count(coverage.TrackedFilesDiscovered)).To(Equal(accountedFor(coverage)))
 		})
 	})
 
@@ -73,8 +73,8 @@ var _ = Describe("coach codesignal --worktree reports coverage counts that add u
 
 			coverage := coverageOf(repo)
 
-			Expect(coverage.FilesUnanalyzable).To(Equal(1))
-			Expect(coverage.TrackedFilesDiscovered).To(Equal(accountedFor(coverage)))
+			Expect(codesignal.Count(coverage.FilesUnanalyzable)).To(Equal(1))
+			Expect(codesignal.Count(coverage.TrackedFilesDiscovered)).To(Equal(accountedFor(coverage)))
 		})
 	})
 
@@ -86,8 +86,8 @@ var _ = Describe("coach codesignal --worktree reports coverage counts that add u
 
 			coverage := coverageOf(repo)
 
-			Expect(coverage.FilesAnalyzed).To(Equal(control.FilesAnalyzed + 1))
-			Expect(coverage.TrackedFilesDiscovered).To(Equal(accountedFor(coverage)))
+			Expect(codesignal.Count(coverage.FilesAnalyzed)).To(Equal(codesignal.Count(control.FilesAnalyzed) + 1))
+			Expect(codesignal.Count(coverage.TrackedFilesDiscovered)).To(Equal(accountedFor(coverage)))
 		})
 	})
 	When("new files of an unsupported language are added to the working tree", func() {
@@ -111,8 +111,8 @@ var _ = Describe("coach codesignal --worktree reports coverage counts that add u
 
 			Expect(unsupportedCount(coverage, ".md")).To(Equal(unsupportedCount(control, ".md") + 1))
 			Expect(unsupportedCount(coverage, ".sh")).To(Equal(unsupportedCount(control, ".sh") + 2))
-			Expect(coverage.TrackedFilesDiscovered).To(Equal(control.TrackedFilesDiscovered + 3))
-			Expect(coverage.TrackedFilesDiscovered).To(Equal(accountedFor(coverage)))
+			Expect(codesignal.Count(coverage.TrackedFilesDiscovered)).To(Equal(codesignal.Count(control.TrackedFilesDiscovered) + 3))
+			Expect(codesignal.Count(coverage.TrackedFilesDiscovered)).To(Equal(accountedFor(coverage)))
 		})
 
 		It("adds to the group of a committed file with the same extension", func() {
@@ -135,7 +135,7 @@ var _ = Describe("coach codesignal --worktree reports coverage counts that add u
 			coverage := coverageOf(repo)
 
 			Expect(unsupportedCount(coverage, ".json")).To(Equal(unsupportedCount(control, ".json")))
-			Expect(coverage.TrackedFilesDiscovered).To(Equal(control.TrackedFilesDiscovered))
+			Expect(codesignal.Count(coverage.TrackedFilesDiscovered)).To(Equal(codesignal.Count(control.TrackedFilesDiscovered)))
 		})
 	})
 
@@ -150,8 +150,8 @@ var _ = Describe("coach codesignal --worktree reports coverage counts that add u
 			coverage := coverageOf(repo)
 
 			Expect(unsupportedLanguages(coverage)).NotTo(ContainElement(".md"))
-			Expect(coverage.TrackedFilesDiscovered).To(Equal(control.TrackedFilesDiscovered - 1))
-			Expect(coverage.TrackedFilesDiscovered).To(Equal(accountedFor(coverage)))
+			Expect(codesignal.Count(coverage.TrackedFilesDiscovered)).To(Equal(codesignal.Count(control.TrackedFilesDiscovered) - 1))
+			Expect(codesignal.Count(coverage.TrackedFilesDiscovered)).To(Equal(accountedFor(coverage)))
 		})
 
 		It("no longer counts a deleted file that --scope excludes", func() {
@@ -164,8 +164,8 @@ var _ = Describe("coach codesignal --worktree reports coverage counts that add u
 			coverage := coverageOf(repo)
 
 			Expect(groupedFiles(coverage.Excluded)).To(BeZero())
-			Expect(coverage.TrackedFilesDiscovered).To(Equal(control.TrackedFilesDiscovered - 1))
-			Expect(coverage.TrackedFilesDiscovered).To(Equal(accountedFor(coverage)))
+			Expect(codesignal.Count(coverage.TrackedFilesDiscovered)).To(Equal(codesignal.Count(control.TrackedFilesDiscovered) - 1))
+			Expect(codesignal.Count(coverage.TrackedFilesDiscovered)).To(Equal(accountedFor(coverage)))
 		})
 	})
 })

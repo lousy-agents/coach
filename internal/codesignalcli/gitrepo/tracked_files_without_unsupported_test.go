@@ -22,21 +22,21 @@ func TestWithoutUnsupportedFileKeepsDiscoveredEqualToItsParts(t *testing.T) {
 		{
 			name:     "the only file of an extension removes its group",
 			path:     "go.mod",
-			in:       codesignal.Coverage{TrackedFilesDiscovered: 3, Unsupported: []codesignal.CoverageGroup{group(".json", 1), group(".mod", 1)}},
+			in:       codesignal.Coverage{TrackedFilesDiscovered: codesignal.Counted(3), Unsupported: []codesignal.CoverageGroup{group(".json", 1), group(".mod", 1)}},
 			wantFile: 2,
 			want:     []codesignal.CoverageGroup{group(".json", 1)},
 		},
 		{
 			name:     "one of several files of an extension lowers the count",
 			path:     "docs/b.json",
-			in:       codesignal.Coverage{TrackedFilesDiscovered: 3, Unsupported: []codesignal.CoverageGroup{group(".json", 2)}},
+			in:       codesignal.Coverage{TrackedFilesDiscovered: codesignal.Counted(3), Unsupported: []codesignal.CoverageGroup{group(".json", 2)}},
 			wantFile: 2,
 			want:     []codesignal.CoverageGroup{group(".json", 1)},
 		},
 		{
 			name:     "a file without an extension uses the stable label",
 			path:     "Makefile",
-			in:       codesignal.Coverage{TrackedFilesDiscovered: 2, Unsupported: []codesignal.CoverageGroup{group("(no extension)", 1), group(".md", 1)}},
+			in:       codesignal.Coverage{TrackedFilesDiscovered: codesignal.Counted(2), Unsupported: []codesignal.CoverageGroup{group("(no extension)", 1), group(".md", 1)}},
 			wantFile: 1,
 			want:     []codesignal.CoverageGroup{group(".md", 1)},
 		},
@@ -58,8 +58,8 @@ func assertWithoutUnsupportedFile(t *testing.T, in codesignal.Coverage, path str
 
 	got := gitrepo.WithoutUnsupportedFile(in, path)
 
-	if got.TrackedFilesDiscovered != wantFile {
-		t.Errorf("WithoutUnsupportedFile(%q) TrackedFilesDiscovered = %d, want %d", path, got.TrackedFilesDiscovered, wantFile)
+	if codesignal.Count(got.TrackedFilesDiscovered) != wantFile {
+		t.Errorf("WithoutUnsupportedFile(%q) TrackedFilesDiscovered = %d, want %d", path, codesignal.Count(got.TrackedFilesDiscovered), wantFile)
 	}
 	if !reflect.DeepEqual(got.Unsupported, want) {
 		t.Errorf("WithoutUnsupportedFile(%q) Unsupported = %+v, want %+v", path, got.Unsupported, want)

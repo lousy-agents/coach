@@ -69,7 +69,7 @@ func cutShortDiagnostics(setBudget func()) []projectmodel.Diagnostic {
 		ConfigDigest: projectconfig.Digest(goLayerBypassSearchConfigJSON),
 		Backend:      NewGoProjectBackend(),
 	}
-	report, err := AnalyzeBaseline(context.Background(), dir, sha, files, nil, "", codesignal.Coverage{TrackedFilesDiscovered: 3}, project)
+	report, err := AnalyzeBaseline(context.Background(), dir, sha, files, nil, "", codesignal.Coverage{TrackedFilesDiscovered: codesignal.Counted(3)}, project)
 	Expect(err).NotTo(HaveOccurred())
 	return report.ProjectCoverage.Diagnostics
 }

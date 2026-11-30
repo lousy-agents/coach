@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/lousy-agents/coach/pkg/codesignal"
 	"os/exec"
 	"strings"
 
@@ -46,6 +47,6 @@ var _ = Describe("coach codesignal: a repository whose tree listing is past the 
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 		Expect(string(stderr)).NotTo(ContainSubstring("exceeded"), "stderr: %s", stderr)
 		report := decodeCoachReport(stdout)
-		Expect(report.Coverage.TrackedFilesDiscovered).To(Equal(85001), "every file of the tree, and a.go")
+		Expect(codesignal.Count(report.Coverage.TrackedFilesDiscovered)).To(Equal(85001), "every file of the tree, and a.go")
 	})
 })

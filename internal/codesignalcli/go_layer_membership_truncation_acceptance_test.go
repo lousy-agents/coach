@@ -36,7 +36,7 @@ var _ = Describe("Go layer membership when the project model was truncated", fun
 			ConfigDigest: projectconfig.Digest(goLayerMembershipConfigJSON),
 			Backend:      NewGoProjectBackend(),
 		}
-		report, err := AnalyzeBaseline(context.Background(), dir, sha, files, nil, "", codesignal.Coverage{TrackedFilesDiscovered: 4}, project)
+		report, err := AnalyzeBaseline(context.Background(), dir, sha, files, nil, "", codesignal.Coverage{TrackedFilesDiscovered: codesignal.Counted(4)}, project)
 		Expect(err).NotTo(HaveOccurred())
 		return report
 	}
