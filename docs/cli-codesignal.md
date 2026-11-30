@@ -802,6 +802,7 @@ What it reads:
 - A rename staged with `git mv` is selected as a committed rename is: its signals are `unknown`, with `continuity_not_determined`. The exception is a git before 2.44 in a partial clone, where the status runs with `--no-renames`: the rename is two paths, the moved file's signals are `introduced`, the old name's signals are `resolved`, and there is no `continuity_not_determined` diagnostic.
 - A changed file that cannot be read, or that changes while it is read, is named by `worktree_changes_not_analyzed`. The message gives the cause: permission denied, not a regular file, over the size limit, a failed read, or a name on disk that differs from the name git records.
 - `--scope`, `unsupported_language` and `coverage.unsupported` apply as they do without `--worktree`.
+- `--worktree` on its own compares the working tree with `HEAD`, so `coverage` has no `tracked_files_discovered`, `files_analyzed` or `files_unanalyzable`: the summary's `files_analyzed` is the count of files it analysed. With `--baseline --worktree` all three are present, and `tracked_files_discovered` also counts the new and untracked files the scan discovers.
 - `git status` can run a repository's clean filter when it must compare same-size content. No flag disables it. Coach reads file bytes itself, not through git's content filters.
 
 `scope.worktree` is present only under `--worktree`:
@@ -902,6 +903,7 @@ path: , kind: worktree_scan_incomplete, message: an untracked nested repository 
 
 ## Diff-mode caveats
 
+- `coverage` in a `--base` scan carries `unsupported` and `excluded` (the groups of files it filtered out); `tracked_files_discovered`, `files_analyzed` and `files_unanalyzable` are absent, because a diff does not measure the whole repository. `summary.files_analyzed` is the diff's own count (see [JSON report](#json-report)).
 - Without `--worktree`, dirty / uncommitted files are ignored as analysis input. A TypeScript project scan emits `worktree_report_reflects_committed_head` when relevant worktree changes exist; the report still applies to committed HEAD. Supported-language file-local dirt uses `worktree_changes_not_analyzed`. Unsupported dirt uses `worktree_not_clean`. The status is run without rename detection, so a file renamed in the index (`git mv`) is two paths wherever it is reported: its old path, deleted, and its new path, added, in `dirty_worktree.paths`, in the warning of `--check-project`, and in the count and the names of `worktree_changes_not_analyzed` ("2 staged files"), where v0.11.0 reported the new path alone. A status-check failure uses `worktree_status_check_failed`. With `--worktree` the supported-language files are read from the working tree instead; see [Uncommitted work](#uncommitted-work---worktree).
 - Diff mode passes `--find-renames` (default 50% similarity) and
   `--find-copies-harder` (unmodified files are copy-source candidates) to
@@ -1026,6 +1028,16 @@ code.
 `summary` counts: `files_analyzed`, `files_with_diagnostics`, `active_signals`,
 `introduced_signals`, `existing_signals`, `resolved_signals`, `baseline_signals`,
 `unknown_signals`.
+
+`coverage` is always an object, and its `unsupported` and `excluded` groups are
+present on every scan. The three counts `tracked_files_discovered`,
+`files_analyzed` and `files_unanalyzable` are accounting for the whole
+repository, which only a baseline scan measures. Under `--baseline`, with or
+without `--worktree`, all three are present, a measured zero prints as `0`, and
+`files_analyzed` agrees with `summary.files_analyzed`. Under `--base`, and under
+`--worktree` without `--baseline`, they are absent: a diff does not measure the
+repository, and a count it did not measure is not printed as `0`. In those flows
+`summary.files_analyzed` is the number of files the scan analysed.
 
 Each signal includes `id`, `fingerprint`, `rule_id`, `rule_version`, `kind`,
 `category`, `severity`, `confidence`, `lifecycle`, `changed`, `path`,
