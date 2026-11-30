@@ -116,7 +116,7 @@ var _ = Describe("project_roots_empty names what was observed, not only that fil
 		}, "pkg/a/a.go (permission denied), pkg/b/b.go (permission denied), pkg/c/c.go (permission denied), pkg/d/d.go (permission denied), pkg/e/e.go (permission denied), and 1 more"),
 	)
 
-	When("a nested tsconfig.json has its read permission removed beside a readable root tsconfig.json", Label("ts-project-backend"), func() {
+	When("a nested TypeScript tsconfig.json has its read permission removed beside a readable root one", Label("ts-project-backend"), func() {
 		It("does not say the roots hold a tsconfig.json that could not be read, because a project was opened", func() {
 			skipWithoutRealTypeScriptCompiler()
 			repo := tsRepoWithPolicy(`{"schema_version":"1","roots":["."]}`+"\n", map[string]string{
