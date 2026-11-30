@@ -4,6 +4,7 @@
   "source": "Layer bypass with a required_layer the program does not have: the handler reaches the repository and the policy requires a service layer, but no package sits under the service prefix. Known miss, by design: pkg/projectmodel/go_layer_bypass.go treats a required layer with no call-graph node as ambiguous and reports nothing, so that a mistyped prefix cannot remove nothing and flag everything",
   "seed": "none",
   "status": "not_covered",
+  "rule_id": "architecture.layer_bypass",
   "expect_incomplete": true,
   "expect": {
     "bad": "none",
