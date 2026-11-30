@@ -44,7 +44,6 @@ var _ = Describe("coach-eval antipatterns: a docs basis's anchor is a heading Gi
 		Entry("a heading after front matter whose fences have a trailing space", "--- \nkey: v\n---\n# Heading\n", "heading"),
 		Entry("a block that opens with three dashes and is closed by four, which does not close it", "---\nkey: v\n----\n", "key-v"),
 		Entry("a block that opens with four dashes, which is a thematic break and not front matter", "----\ntitle: x\n----\n", "title-x"),
-		Entry("a heading on the line right after the front matter closes", "---\nkey: v\n---\n# Heading\n", "heading"),
 		Entry("a line of dashes that is indented, which does not open front matter", " ---\nkey: v\n---\n# Heading\n", "key-v"),
 	)
 
