@@ -230,6 +230,14 @@ var _ = Describe("coach-eval detection-selftest: every override mutation turns H
 			Expect(outcome.stderr).To(ContainSubstring("no covered rule has a mutation"))
 		})
 
+		It("exits 2 when there is no fixture and no pack at all, which detection refuses as unusable input, and names that cause", func() {
+			outcome := runSelftest(nil, selftestCoach(true))
+
+			Expect(outcome.exitCode).To(Equal(2), outcome.stdout)
+			Expect(outcome.stderr).To(ContainSubstring("no mutation could run: the baseline detection refused its input (exit 2)"))
+			Expect(outcome.stderr).To(ContainSubstring("no fixture"))
+		})
+
 		It("exits 2 when the only covered rules are outside the override surface", func() {
 			writeFixture(pack, "layer", layerExpect, variantFiles(reportOf(layerSignal), nil), variantFiles(reportOf(), nil))
 
