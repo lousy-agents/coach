@@ -29,6 +29,19 @@ func unreadableUnder(unreadable []UnreadableSource, roots []string, matches func
 	return under
 }
 
+// splitUnreadableBySkippedDirectory separates the files the Go tool would read if they could be read from those under a
+// directory it never walks into: making the second kind readable would not get it read, so it is not the cause.
+func splitUnreadableBySkippedDirectory(unreadable []UnreadableSource) (wouldBeRead, skipped []UnreadableSource) {
+	for _, source := range unreadable {
+		if underSkippedDirectory(source.Path) {
+			skipped = append(skipped, source)
+		} else {
+			wouldBeRead = append(wouldBeRead, source)
+		}
+	}
+	return wouldBeRead, skipped
+}
+
 func isGoSource(name string) bool { return strings.HasSuffix(name, ".go") }
 
 func isTSConfig(name string) bool { return path.Base(name) == "tsconfig.json" }

@@ -19,7 +19,10 @@ func withEmptyRootsJudged(coverage projectmodel.Coverage, roots []string, observ
 		return coverage
 	}
 
-	return withRootsEmptyDiagnostic(coverage, goRootsEmptyMessage(roots, coverage.Counts, observed, unreadableUnder(unreadable, roots, isGoSource)))
+	named, skipped := splitUnreadableBySkippedDirectory(unreadableUnder(unreadable, roots, isGoSource))
+	observed.sourceInSkippedDirectories = observed.sourceInSkippedDirectories || len(skipped) > 0
+
+	return withRootsEmptyDiagnostic(coverage, goRootsEmptyMessage(roots, coverage.Counts, observed, named))
 }
 
 // goRootsEmptyMessage words project_roots_empty for Go. Where no module sits at or under the roots (roots_seen is 0), the
