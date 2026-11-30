@@ -30,7 +30,7 @@ func testSourceCounts(raw []RootScope, files []projectbridge.ProjectFile, rules 
 
 // isTestSource is a test file that a toolchain would build from, which is what the scope leaves out under production.
 func isTestSource(root, p string, rules sourceScope) bool {
-	return rules.isTest(p) && !underDirectoryNamed(root, p, isNeverBuiltDirectory)
+	return rules.isTest(p) && !rules.underHiddenDirectory(root, p)
 }
 
 func testFilesUnder(root string, files []projectbridge.ProjectFile, rules sourceScope) []string {

@@ -12,16 +12,11 @@ func withinRoot(root, p string) bool {
 
 // A source under a directory the language's toolchain does not build from is not a first-party source: skipping it is
 // not a gap (#1065, AC6). node_modules, vendor, testdata and dot-prefixed directories are never built; directories whose
-// names start with an underscore are ignored by the Go tool and are likewise hidden from coverage. A test-pattern
-// directory such as __tests__ starts with an underscore too, but the test classifier decides before this rule, so it is
-// never hidden by the underscore.
+// names start with an underscore are ignored by the Go tool and are likewise hidden from coverage, unless the test
+// classifier names the directory (sourceScope.underHiddenDirectory).
 
 func isNeverBuiltDirectory(name string) bool {
 	return name == "node_modules" || name == "vendor" || name == "testdata" || strings.HasPrefix(name, ".")
-}
-
-func isHiddenDirectory(name string) bool {
-	return isNeverBuiltDirectory(name) || strings.HasPrefix(name, "_")
 }
 
 // underDirectoryNamed is whether p sits under a directory below root whose name satisfies hides. The directories of

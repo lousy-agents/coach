@@ -1,7 +1,6 @@
 package projectmodel
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/lousy-agents/coach/internal/projectbridge"
@@ -12,7 +11,7 @@ import (
 // never change `complete`.
 func TestTestFilesNoResolverListsAreReportedOnceUnderProductionAndNeverChangeComplete(t *testing.T) {
 	files := []projectbridge.ProjectFile{{Path: "src/a.ts"}, {Path: "src/a.test.ts"}, {Path: "src/b.test.ts"}, {Path: "src/__tests__/c.ts"}}
-	isTest := func(p string) bool { return strings.HasSuffix(p, ".test.ts") || strings.Contains(p, "/__tests__/") }
+	isTest := isTestOrTestsDir
 	response := unlistedResponse(".", []string{"src/a.test.ts", "src/b.test.ts"})
 
 	model := modelFromTSSidecarResponse(SnapshotMeta{}, TSSidecarOptions{TestOnly: isTest}, response, files)

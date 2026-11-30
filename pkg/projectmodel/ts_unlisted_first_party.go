@@ -1,5 +1,10 @@
 package projectmodel
 
+import (
+	"path"
+	"strings"
+)
+
 // The rule (#1065, the owner's ruling on #1031 row 3): a first-party source in scope that the project's source resolver
 // did not list makes the model incomplete. The only resolver today is a tsconfig, which the sidecar reads, and it
 // reports what it left out as each root's UnlistedPaths. Everything that decides which of those count lives here, so a
@@ -17,14 +22,24 @@ func (s sourceScope) isTest(p string) bool { return s.testOnly != nil && s.testO
 
 func (s sourceScope) inScope(p string) bool { return s.includesTests || !s.isTest(p) }
 
-// countsAsSource is whether a path is a first-party source in scope. The test classifier decides first: a test file is
-// decided by the scope, and hidden only by a directory no toolchain builds from. Every other file is hidden by any
-// hidden directory, underscore-prefixed ones included.
+// countsAsSource is whether a path is a first-party source in scope: not under a hidden directory (see
+// underHiddenDirectory), and not a test file the scope leaves out.
 func (s sourceScope) countsAsSource(root, p string) bool {
-	if s.isTest(p) {
-		return s.includesTests && !underDirectoryNamed(root, p, isNeverBuiltDirectory)
-	}
-	return !underDirectoryNamed(root, p, isHiddenDirectory)
+	return !s.underHiddenDirectory(root, p) && s.inScope(p)
+}
+
+// underHiddenDirectory is whether p sits under a directory below root that hides it from coverage (AC6): one no toolchain
+// builds from, or an underscore-prefixed one that is not itself a test-pattern directory. A test-pattern directory such as
+// __tests__ starts with an underscore, but the classifier names it, so the scope decides what is in it. The classifier is
+// asked about the single segment, so an ancestor that is a test directory does not make a nested _tools one.
+func (s sourceScope) underHiddenDirectory(root, p string) bool {
+	extension := path.Ext(p)
+	return underDirectoryNamed(root, p, func(name string) bool {
+		if isNeverBuiltDirectory(name) {
+			return true
+		}
+		return strings.HasPrefix(name, "_") && !s.isTest(name+"/probe"+extension)
+	})
 }
 
 // SourceResolverConfigs is how many configurations the scan's source resolvers found. It is the one place that maps a

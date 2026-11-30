@@ -11,7 +11,7 @@ import (
 func isTestFile(path string) bool { return strings.HasSuffix(path, ".test.ts") }
 
 func isTestOrTestsDir(path string) bool {
-	return isTestFile(path) || strings.Contains(path, "/__tests__/")
+	return isTestFile(path) || strings.HasPrefix(path, "__tests__/") || strings.Contains(path, "/__tests__/")
 }
 
 type firstPartyCase struct {
@@ -45,7 +45,9 @@ func TestOnlyAFirstPartyUnlistedSourceInScopeCountsAndMakesTheModelIncomplete(t 
 		{"a root whose own directory starts with an underscore does not hide its files", isTestFile, false, "_lib", []string{"_lib/b.ts"}, 1},
 		{"an underscore directory inside such a root hides its files", isTestFile, false, "_lib", []string{"_lib/_gen/g.ts"}, 0},
 		{"a test under vendor is hidden under all", isTestFile, true, ".", []string{"vendor/x.test.ts"}, 0},
-		{"a test under an underscore directory that is not a test directory is counted under all", isTestFile, true, ".", []string{"_tools/x.test.ts"}, 1},
+		{"a test under an underscore directory that is not a test directory is hidden under all", isTestOrTestsDir, true, ".", []string{"_tools/x.test.ts"}, 0},
+		{"a test under a test directory is counted under all", isTestOrTestsDir, true, ".", []string{"__tests__/x.test.ts"}, 1},
+		{"an underscore directory inside a test directory still hides", isTestOrTestsDir, true, ".", []string{"src/__tests__/_tools/x.test.ts"}, 0},
 		{"a test under a __tests__ directory under production", isTestOrTestsDir, false, ".", []string{"src/__tests__/c.ts"}, 0},
 		{"a test under a __tests__ directory under all", isTestOrTestsDir, true, ".", []string{"src/__tests__/c.ts"}, 1},
 	}
