@@ -308,6 +308,27 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 		Entry("all", "all"),
 	)
 
+	DescribeTable("a test directory under another underscore directory is hidden by that ancestor, in either scope (AC6, chief's clarification)",
+		func(scope string) {
+			repo := tsRepoWithPolicy(rootPolicy, map[string]string{
+				"tsconfig.json":         includeSrcOnly,
+				"src/a.ts":              aSource,
+				"_tools/__tests__/a.ts": aTest,
+			})
+
+			stdout, stderr, exitCode := tsBaselineWithFlag(repo, "--scope", scope)
+
+			coverage := decodeCoachReport(stdout).ProjectCoverage
+			Expect(coverage).NotTo(BeNil(), "stdout: %.400s", stdout)
+			Expect(unlistedDiagnostics(coverage)).To(BeEmpty(), "%+v", coverage.Diagnostics)
+			Expect(diagnosticsWithCode(coverage, testSourcesUnlistedCode)).To(BeEmpty(), "%+v", coverage.Diagnostics)
+			Expect(coverage.Complete).To(BeTrue(), "%+v", coverage)
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		},
+		Entry("production", "production"),
+		Entry("all", "all"),
+	)
+
 	DescribeTable("a test-pattern directory that starts with an underscore is decided by the scope, not by the underscore exclusion (AC6 clarification)",
 		func(directory string) {
 			repo := tsRepoWithPolicy(rootPolicy, map[string]string{
