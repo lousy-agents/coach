@@ -24,7 +24,7 @@ func analyzeGoSources(
 	packageFiles map[string][]string,
 	fileModule map[string]string,
 	budgets GoBudgets,
-) (files []File, edges []ImportEdge, unresolvedEdges, excludedEdges int, truncated bool, diagnostics []Diagnostic) {
+) (files []File, edges []ImportEdge, unresolvedEdges, excludedEdges int, truncated, unreadable bool, diagnostics []Diagnostic) {
 	admitted, truncated := admitGoSources(snapshot, allFiles, budgets)
 	results := analyzeAdmittedGoSources(admitted, imports, workers)
 
@@ -32,7 +32,7 @@ func analyzeGoSources(
 	for i, source := range admitted {
 		analysis.add(source, results[i], modules, packageFiles, fileModule)
 	}
-	return analysis.files, analysis.edges, analysis.unresolvedEdges, analysis.excludedEdges, analysis.truncated, analysis.diagnostics
+	return analysis.files, analysis.edges, analysis.unresolvedEdges, analysis.excludedEdges, analysis.truncated, analysis.unreadable, analysis.diagnostics
 }
 
 type goSourceAnalysis struct {
@@ -41,6 +41,7 @@ type goSourceAnalysis struct {
 	unresolvedEdges int
 	excludedEdges   int
 	truncated       bool
+	unreadable      bool
 	diagnostics     []Diagnostic
 }
 
@@ -55,6 +56,7 @@ func (a *goSourceAnalysis) add(
 	f := source.path
 	a.files = append(a.files, File{ID: "file:" + f, Path: f, Language: "go"})
 	if source.readErr != nil {
+		a.unreadable = true
 		a.diagnostics = append(a.diagnostics, Diagnostic{Code: DiagFileUnavailable, Path: f, Message: source.readErr.Error()})
 		return
 	}
