@@ -15,19 +15,19 @@ import (
 // write returns; confidence, evidence and name do not change, so no fingerprint moves. The expected texts come from the
 // issue, not from Coach's output.
 func adviceWhenTheWriteIsTheOnlyEffect(param string) string {
-	return fmt.Sprintf("The caller's later reads of %s depend on this call having happened, and nothing in the code says so. That is temporal coupling. Return the new value so the order is carried by the data.", param)
+	return fmt.Sprintf("Callers that read %s after this call depend on it having run first, and nothing in the signature says so. That is temporal coupling. Return the new value instead, unless filling %s is this function's documented contract.", param, param)
 }
 
 func adviceWhenTheFunctionAlsoReturnsAValue(param string) string {
-	return fmt.Sprintf("This returns a value and also changes %s, so a caller who uses only the result will not see the change. That is temporal coupling. Return both, or split the function.", param)
+	return fmt.Sprintf("This returns a result and also changes %s, so a caller who uses only the result misses the change. That is temporal coupling. Return the change too, or split the function, unless filling %s is the documented contract.", param, param)
 }
 
 func adviceWhenTheReturnTypeIsNotDeclared(param string) string {
-	return fmt.Sprintf("The caller's later reads of %s depend on this call having happened, and nothing in the code says so. That is temporal coupling. Return the new value, or split the function, so the order is carried by the data.", param)
+	return fmt.Sprintf("Callers that read %s after this call depend on it having run first, and nothing in the code says so. That is temporal coupling. Return the new value instead, unless filling %s is the intended contract.", param, param)
 }
 
 func adviceOfADeclaredOutParameter(param string) string {
-	return fmt.Sprintf("This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable. That is temporal coupling: the caller's later reads of %s depend on this call having happened.", param)
+	return fmt.Sprintf("Callers that read %s after this call depend on it having run first. That is temporal coupling. This void function declares %s as its output. If intended, mark the parameters it only reads as readonly so the contract is machine-checkable.", param, param)
 }
 
 type adviceRow struct {
@@ -115,8 +115,8 @@ var _ = Describe("The advice of a mutates_input finding names temporal coupling 
 			language: semantics.LanguageTypeScript, path: "example.ts", name: "collect:out", param: "out", confidence: "medium", recommendation: adviceWhenTheReturnTypeIsNotDeclared,
 			source: "export function collect(out: string[]) { out.push(\"a\"); }\n",
 		}),
-		Entry("TypeScript, a Promise<void> function is not a void function", adviceRow{
-			language: semantics.LanguageTypeScript, path: "example.ts", name: "collect:out", param: "out", confidence: "medium", recommendation: adviceWhenTheFunctionAlsoReturnsAValue,
+		Entry("TypeScript, a Promise<void> function has no result, though it is not a declared output", adviceRow{
+			language: semantics.LanguageTypeScript, path: "example.ts", name: "collect:out", param: "out", confidence: "medium", recommendation: adviceWhenTheWriteIsTheOnlyEffect,
 			source: "export async function collect(out: string[]): Promise<void> { out.push(\"a\"); }\n",
 		}),
 		Entry("TypeScript, a write that contradicts a readonly member of a void function's parameter", adviceRow{
