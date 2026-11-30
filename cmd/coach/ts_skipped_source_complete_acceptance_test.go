@@ -258,7 +258,7 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 		})
 	})
 
-	DescribeTable("a file under a directory the toolchain does not build is neither counted nor flips complete, in either scope (AC6)",
+	DescribeTable("a file under a directory tsc skips by default is neither counted nor flips complete, in either scope (AC6 as amended)",
 		func(scope, unreadPath string) {
 			repo := tsRepoWithPolicy(rootPolicy, map[string]string{
 				"tsconfig.json": includeSrcOnly,
@@ -276,44 +276,74 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 		},
 		Entry("node_modules, production", "production", "node_modules/pkg/n.ts"),
 		Entry("a dot directory, production", "production", ".gen/g.ts"),
+		Entry("node_modules, all", "all", "node_modules/pkg/n.ts"),
+		Entry("a dot directory, all", "all", ".gen/g.ts"),
+	)
+
+	DescribeTable("TypeScript under vendor, testdata or an underscore directory is first-party, so an unlisted file counts and is named, in either scope (AC6 as amended)",
+		func(scope, firstPartyPath string) {
+			repo := tsRepoWithPolicy(rootPolicy, map[string]string{
+				"tsconfig.json": includeSrcOnly,
+				"src/a.ts":      aSource,
+				firstPartyPath:  "export const F = 1;\n",
+			})
+
+			stdout, stderr, exitCode := tsBaselineWithFlag(repo, "--scope", scope)
+
+			coverage := decodeCoachReport(stdout).ProjectCoverage
+			Expect(coverage).NotTo(BeNil(), "stdout: %.400s", stdout)
+			cause := diagnosticsWithCode(coverage, domain.DiagRootSourcesUnlisted)
+			Expect(cause).To(HaveLen(1), "%s is first-party: %+v", firstPartyPath, coverage.Diagnostics)
+			Expect(cause[0].Message).To(Equal(rootCause(1, firstPartyPath, false)))
+			Expect(coverage.Complete).To(BeFalse(), "%+v", coverage)
+			Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
+		},
 		Entry("vendor, production", "production", "vendor/v.ts"),
 		Entry("testdata, production", "production", "testdata/t.ts"),
 		Entry("an underscore directory, production", "production", "_tools/x.ts"),
-		Entry("node_modules, all", "all", "node_modules/pkg/n.ts"),
-		Entry("a dot directory, all", "all", ".gen/g.ts"),
+		Entry("src/vendor, production", "production", "lib/vendor/own.ts"),
 		Entry("vendor, all", "all", "vendor/v.ts"),
 		Entry("testdata, all", "all", "testdata/t.ts"),
 		Entry("an underscore directory, all", "all", "_tools/x.ts"),
+		Entry("src/_internal, all", "all", "lib/_internal/i.ts"),
 	)
 
-	DescribeTable("a test file under an underscore directory that is not a test directory is hidden by the underscore, in either scope (AC6, second block)",
-		func(scope string) {
+	DescribeTable("a test file or a test directory under vendor, testdata or an underscore directory follows the scope, like any test (AC7 first)",
+		func(testPath string) {
 			repo := tsRepoWithPolicy(rootPolicy, map[string]string{
-				"tsconfig.json":    includeSrcOnly,
-				"src/a.ts":         aSource,
-				"_tools/a.test.ts": aTest,
+				"tsconfig.json": includeSrcOnly,
+				"src/a.ts":      aSource,
+				testPath:        aTest,
 			})
 
-			stdout, stderr, exitCode := tsBaselineWithFlag(repo, "--scope", scope)
+			productionStdout, _, productionExit := tsBaselineWithFlag(repo)
+			allStdout, allStderr, allExit := tsBaselineWithFlag(repo, "--scope", "all")
 
-			coverage := decodeCoachReport(stdout).ProjectCoverage
-			Expect(coverage).NotTo(BeNil(), "stdout: %.400s", stdout)
-			Expect(unlistedDiagnostics(coverage)).To(BeEmpty(), "%+v", coverage.Diagnostics)
-			Expect(diagnosticsWithCode(coverage, testSourcesUnlistedCode)).To(BeEmpty(), "the note does not count it: %+v", coverage.Diagnostics)
-			Expect(coverage.Counts).NotTo(HaveKey("test_sources_seen"))
-			Expect(coverage.Complete).To(BeTrue(), "%+v", coverage)
-			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+			production := decodeCoachReport(productionStdout).ProjectCoverage
+			Expect(production).NotTo(BeNil(), "stdout: %.400s", productionStdout)
+			Expect(production.Complete).To(BeTrue(), "%+v", production)
+			Expect(productionExit).To(Equal(0))
+			Expect(production.Counts).To(HaveKeyWithValue("test_sources_unlisted", 1), "the note counts it: %+v", production.Diagnostics)
+			all := decodeCoachReport(allStdout).ProjectCoverage
+			Expect(all).NotTo(BeNil(), "stdout: %.400s", allStdout)
+			Expect(all.Complete).To(BeFalse(), "%+v", all)
+			Expect(allExit).To(Equal(3), "stderr: %s", allStderr)
+			cause := diagnosticsWithCode(all, domain.DiagRootSourcesUnlisted)
+			Expect(cause).To(HaveLen(1), "%+v", all.Diagnostics)
+			Expect(cause[0].Message).To(Equal(rootCause(1, testPath, true)))
 		},
-		Entry("production", "production"),
-		Entry("all", "all"),
+		Entry("a test file under an underscore directory", "_tools/a.test.ts"),
+		Entry("a test directory under an underscore directory", "_tools/__tests__/a.ts"),
+		Entry("a test file under vendor", "vendor/a.test.ts"),
+		Entry("a test file under testdata", "testdata/a.spec.ts"),
 	)
 
-	DescribeTable("a test directory under another underscore directory is hidden by that ancestor, in either scope (AC6, chief's clarification)",
+	DescribeTable("a declaration file never counts as unanalysed source, in either scope",
 		func(scope string) {
 			repo := tsRepoWithPolicy(rootPolicy, map[string]string{
-				"tsconfig.json":         includeSrcOnly,
-				"src/a.ts":              aSource,
-				"_tools/__tests__/a.ts": aTest,
+				"tsconfig.json":  includeSrcOnly,
+				"src/a.ts":       aSource,
+				"types/api.d.ts": "export interface Api { id: string }\n",
 			})
 
 			stdout, stderr, exitCode := tsBaselineWithFlag(repo, "--scope", scope)
@@ -321,7 +351,6 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 			coverage := decodeCoachReport(stdout).ProjectCoverage
 			Expect(coverage).NotTo(BeNil(), "stdout: %.400s", stdout)
 			Expect(unlistedDiagnostics(coverage)).To(BeEmpty(), "%+v", coverage.Diagnostics)
-			Expect(diagnosticsWithCode(coverage, testSourcesUnlistedCode)).To(BeEmpty(), "%+v", coverage.Diagnostics)
 			Expect(coverage.Complete).To(BeTrue(), "%+v", coverage)
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 		},
