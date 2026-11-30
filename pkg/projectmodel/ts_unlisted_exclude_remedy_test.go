@@ -40,3 +40,17 @@ func TestTheRemedyForALayerNamesTheExcludeToo(t *testing.T) {
 		t.Errorf("diagnostics = %+v; want the store layer's remedy to name the exclude", diagnostics)
 	}
 }
+
+func TestTheRemedyForALayerWithSeveralUnlistedFilesAgreesInNumber(t *testing.T) {
+	model := Model{Coverage: Coverage{Counts: map[string]int{"tsconfig_count": 1}}, RootScopes: []RootScope{
+		{Root: "src", UnlistedPaths: []string{"src/store/s.ts", "src/store/t.ts"}},
+	}}
+	policy := ProjectScopePolicy{Roots: []string{"src"}, Layers: []ProjectScopePolicyLayer{{Name: "store", Prefixes: []string{"src/store"}}}}
+
+	diagnostics := LayerSourceGapDiagnostics(model, policy)
+
+	store, ok := layerDiagnosticFor(diagnostics, "store")
+	if !ok || !strings.Contains(store.Message, "so the layer rules did not read them; widen the include of the tsconfig.json that covers the layer's files, or remove them from its exclude") {
+		t.Errorf("diagnostics = %+v; want the store layer's remedy to name the exclude in the plural", diagnostics)
+	}
+}
