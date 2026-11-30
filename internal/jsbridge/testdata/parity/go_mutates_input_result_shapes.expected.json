@@ -30,7 +30,7 @@
         },
         "confidence": "medium",
         "evidence": "writes through parameter h",
-        "recommendation": "The caller's later reads of h depend on this call having happened, and nothing in the code says so. That is temporal coupling. Return the new value so the order is carried by the data.",
+        "recommendation": "Callers that read h after this call depend on it having run first, and nothing in the signature says so. That is temporal coupling. Return the new value instead, unless filling h is this function's documented contract.",
         "suggested_skill": "refactor-hidden-mutation",
         "related_locations": [
           {
@@ -56,7 +56,7 @@
         },
         "confidence": "medium",
         "evidence": "writes through parameter h",
-        "recommendation": "The caller's later reads of h depend on this call having happened, and nothing in the code says so. That is temporal coupling. Return the new value so the order is carried by the data.",
+        "recommendation": "Callers that read h after this call depend on it having run first, and nothing in the signature says so. That is temporal coupling. Return the new value instead, unless filling h is this function's documented contract.",
         "suggested_skill": "refactor-hidden-mutation",
         "related_locations": [
           {
@@ -82,7 +82,7 @@
         },
         "confidence": "medium",
         "evidence": "writes through parameter h",
-        "recommendation": "This returns a value and also changes h, so a caller who uses only the result will not see the change. That is temporal coupling. Return both, or split the function.",
+        "recommendation": "This returns a result and also changes h, so a caller who uses only the result misses the change. That is temporal coupling. Return the change too, or split the function, unless filling h is the documented contract.",
         "suggested_skill": "refactor-hidden-mutation",
         "related_locations": [
           {
@@ -108,7 +108,7 @@
         },
         "confidence": "medium",
         "evidence": "writes through parameter items",
-        "recommendation": "The caller's later reads of items depend on this call having happened, and nothing in the code says so. That is temporal coupling. Return the new value so the order is carried by the data.",
+        "recommendation": "Callers that read items after this call depend on it having run first, and nothing in the signature says so. That is temporal coupling. Return the new value instead, unless filling items is this function's documented contract.",
         "suggested_skill": "refactor-hidden-mutation",
         "related_locations": [
           {
@@ -134,7 +134,7 @@
         },
         "confidence": "medium",
         "evidence": "writes through parameter m",
-        "recommendation": "This returns a value and also changes m, so a caller who uses only the result will not see the change. That is temporal coupling. Return both, or split the function.",
+        "recommendation": "This returns a result and also changes m, so a caller who uses only the result misses the change. That is temporal coupling. Return the change too, or split the function, unless filling m is the documented contract.",
         "suggested_skill": "refactor-hidden-mutation",
         "related_locations": [
           {

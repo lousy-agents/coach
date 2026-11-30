@@ -20,7 +20,7 @@
             "temporal coupling"
           ],
           "excludes": [
-            "declared out-parameter"
+            "as its output"
           ]
         },
         "basis": "#268"

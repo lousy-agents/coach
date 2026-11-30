@@ -16,21 +16,21 @@ const (
 	resultShapeValue
 )
 
-// hiddenMutationAdvice names temporal coupling, which is what a write through a parameter is: the caller's later reads
-// of the parameter depend on the call having happened, and nothing in the code says so. It says what to do about it
-// for the shape of the function, and changes nothing a fingerprint hashes.
+// hiddenMutationAdvice names temporal coupling, which is what a write through a parameter is: callers that read the
+// parameter after the call depend on it having run first. The remedy is conditional on filling the parameter not being
+// the function's contract, because a decoder or reader writes through its destination by design.
 func hiddenMutationAdvice(shape resultShape, param string) string {
 	switch shape {
 	case resultShapeNone:
-		return fmt.Sprintf("The caller's later reads of %s depend on this call having happened, and nothing in the code says so. That is temporal coupling. Return the new value so the order is carried by the data.", param)
+		return fmt.Sprintf("Callers that read %s after this call depend on it having run first, and nothing in the signature says so. That is temporal coupling. Return the new value instead, unless filling %s is this function's documented contract.", param, param)
 	case resultShapeValue:
-		return fmt.Sprintf("This returns a value and also changes %s, so a caller who uses only the result will not see the change. That is temporal coupling. Return both, or split the function.", param)
+		return fmt.Sprintf("This returns a result and also changes %s, so a caller who uses only the result misses the change. That is temporal coupling. Return the change too, or split the function, unless filling %s is the documented contract.", param, param)
 	}
-	return fmt.Sprintf("The caller's later reads of %s depend on this call having happened, and nothing in the code says so. That is temporal coupling. Return the new value, or split the function, so the order is carried by the data.", param)
+	return fmt.Sprintf("Callers that read %s after this call depend on it having run first, and nothing in the code says so. That is temporal coupling. Return the new value instead, unless filling %s is the intended contract.", param, param)
 }
 
-// declaredOutParameterAdvice is the advice for a declared out-parameter of a void function: the signature already says
-// the parameter is an output, so the advice does not tell the caller to return a value the function may not return.
+// declaredOutParameterAdvice is the advice for a declared out-parameter of a void function: the signature already
+// declares the parameter as the output, so the advice asks only for the contract to be machine-checkable.
 func declaredOutParameterAdvice(param string) string {
-	return fmt.Sprintf("This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable. That is temporal coupling: the caller's later reads of %s depend on this call having happened.", param)
+	return fmt.Sprintf("Callers that read %s after this call depend on it having run first. That is temporal coupling. This void function declares %s as its output. If intended, mark the parameters it only reads as readonly so the contract is machine-checkable.", param, param)
 }

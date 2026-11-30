@@ -119,6 +119,14 @@ var _ = Describe("The advice of a mutates_input finding names temporal coupling 
 			language: semantics.LanguageTypeScript, path: "example.ts", name: "collect:out", param: "out", confidence: "medium", recommendation: adviceWhenTheWriteIsTheOnlyEffect,
 			source: "export async function collect(out: string[]): Promise<void> { out.push(\"a\"); }\n",
 		}),
+		Entry("TypeScript, a Promise of a value is a result", adviceRow{
+			language: semantics.LanguageTypeScript, path: "example.ts", name: "collect:out", param: "out", confidence: "medium", recommendation: adviceWhenTheFunctionAlsoReturnsAValue,
+			source: "export async function collect(out: string[]): Promise<string> { out.push(\"a\"); return \"a\"; }\n",
+		}),
+		Entry("TypeScript, a void type argument of another generic is a result", adviceRow{
+			language: semantics.LanguageTypeScript, path: "example.ts", name: "collect:out", param: "out", confidence: "medium", recommendation: adviceWhenTheFunctionAlsoReturnsAValue,
+			source: "export function collect(out: string[]): Array<void> { out.push(\"a\"); return []; }\n",
+		}),
 		Entry("TypeScript, a write that contradicts a readonly member of a void function's parameter", adviceRow{
 			language: semantics.LanguageTypeScript, path: "example.ts", name: "rename:cfg", param: "cfg", confidence: "medium", recommendation: adviceWhenTheWriteIsTheOnlyEffect,
 			source: "export function rename(cfg: { readonly name: string }): void { cfg.name = \"x\"; }\n",

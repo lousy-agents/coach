@@ -17,12 +17,12 @@
         "confidence": "low",
         "recommendation": {
           "contains": [
-            "out-parameter",
+            "as its output",
             "temporal coupling"
           ],
           "excludes": [
             "Return the new value",
-            "Return both"
+            "Return the change too"
           ]
         },
         "basis": "#268"
@@ -35,7 +35,7 @@
         "confidence": "medium",
         "recommendation": {
           "contains": [
-            "This returns a value and also changes out",
+            "This returns a result and also changes out",
             "temporal coupling"
           ]
         },

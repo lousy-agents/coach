@@ -17,12 +17,12 @@
         "confidence": "low",
         "recommendation": {
           "contains": [
-            "out-parameter",
+            "as its output",
             "temporal coupling"
           ],
           "excludes": [
             "Return the new value",
-            "Return both"
+            "Return the change too"
           ]
         },
         "basis": "#268"
@@ -35,12 +35,12 @@
         "confidence": "low",
         "recommendation": {
           "contains": [
-            "out-parameter",
+            "as its output",
             "temporal coupling"
           ],
           "excludes": [
             "Return the new value",
-            "Return both"
+            "Return the change too"
           ]
         },
         "basis": "#268"
@@ -54,7 +54,7 @@
         "recommendation": {
           "contains": [
             "temporal coupling",
-            "Return the new value, or split the function"
+            "nothing in the code says so"
           ]
         },
         "basis": "#268"

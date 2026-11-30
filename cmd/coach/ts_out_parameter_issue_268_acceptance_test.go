@@ -35,8 +35,8 @@ function collectAndReturn(out: string[]): string[] { out.push("a"); return out; 
 `
 	// The advice, since #1066, of a mutation of a function that declares a result, and of a function that declares void
 	// but whose parameter is readonly.
-	issue268ReturnsAndWritesAdvice = "This returns a value and also changes out, so a caller who uses only the result will not see the change. That is temporal coupling. Return both, or split the function."
-	issue268OnlyEffectAdvice       = "The caller's later reads of violations depend on this call having happened, and nothing in the code says so. That is temporal coupling. Return the new value so the order is carried by the data."
+	issue268ReturnsAndWritesAdvice = "This returns a result and also changes out, so a caller who uses only the result misses the change. That is temporal coupling. Return the change too, or split the function, unless filling out is the documented contract."
+	issue268OnlyEffectAdvice       = "Callers that read violations after this call depend on it having run first, and nothing in the signature says so. That is temporal coupling. Return the new value instead, unless filling violations is this function's documented contract."
 )
 
 var issue268Return = regexp.MustCompile(`(?i)\breturn\b`)

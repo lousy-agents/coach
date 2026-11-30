@@ -30,7 +30,7 @@
         },
         "confidence": "medium",
         "evidence": "writes through parameter cfg",
-        "recommendation": "The caller's later reads of cfg depend on this call having happened, and nothing in the code says so. That is temporal coupling. Return the new value so the order is carried by the data.",
+        "recommendation": "Callers that read cfg after this call depend on it having run first, and nothing in the signature says so. That is temporal coupling. Return the new value instead, unless filling cfg is this function's documented contract.",
         "suggested_skill": "refactor-hidden-mutation",
         "related_locations": [
           {
@@ -56,7 +56,7 @@
         },
         "confidence": "medium",
         "evidence": "writes through parameter cfg",
-        "recommendation": "The caller's later reads of cfg depend on this call having happened, and nothing in the code says so. That is temporal coupling. Return the new value so the order is carried by the data.",
+        "recommendation": "Callers that read cfg after this call depend on it having run first, and nothing in the signature says so. That is temporal coupling. Return the new value instead, unless filling cfg is this function's documented contract.",
         "suggested_skill": "refactor-hidden-mutation",
         "related_locations": [
           {
@@ -82,7 +82,7 @@
         },
         "confidence": "medium",
         "evidence": "writes through parameter cfg",
-        "recommendation": "The caller's later reads of cfg depend on this call having happened, and nothing in the code says so. That is temporal coupling. Return the new value so the order is carried by the data.",
+        "recommendation": "Callers that read cfg after this call depend on it having run first, and nothing in the signature says so. That is temporal coupling. Return the new value instead, unless filling cfg is this function's documented contract.",
         "suggested_skill": "refactor-hidden-mutation",
         "related_locations": [
           {
@@ -108,7 +108,7 @@
         },
         "confidence": "medium",
         "evidence": "writes through parameter items",
-        "recommendation": "The caller's later reads of items depend on this call having happened, and nothing in the code says so. That is temporal coupling. Return the new value so the order is carried by the data.",
+        "recommendation": "Callers that read items after this call depend on it having run first, and nothing in the signature says so. That is temporal coupling. Return the new value instead, unless filling items is this function's documented contract.",
         "suggested_skill": "refactor-hidden-mutation",
         "related_locations": [
           {
@@ -134,7 +134,7 @@
         },
         "confidence": "medium",
         "evidence": "writes through parameter cfg",
-        "recommendation": "The caller's later reads of cfg depend on this call having happened, and nothing in the code says so. That is temporal coupling. Return the new value so the order is carried by the data.",
+        "recommendation": "Callers that read cfg after this call depend on it having run first, and nothing in the signature says so. That is temporal coupling. Return the new value instead, unless filling cfg is this function's documented contract.",
         "suggested_skill": "refactor-hidden-mutation",
         "related_locations": [
           {
@@ -160,7 +160,7 @@
         },
         "confidence": "medium",
         "evidence": "writes through parameter items",
-        "recommendation": "The caller's later reads of items depend on this call having happened, and nothing in the code says so. That is temporal coupling. Return the new value so the order is carried by the data.",
+        "recommendation": "Callers that read items after this call depend on it having run first, and nothing in the signature says so. That is temporal coupling. Return the new value instead, unless filling items is this function's documented contract.",
         "suggested_skill": "refactor-hidden-mutation",
         "related_locations": [
           {

@@ -14,3 +14,7 @@ export function collectUndeclared(out: string[]) {
 export function rename(cfg: { readonly name: string }): void {
   cfg.name = "x";
 }
+
+export async function collectLater(out: string[]): Promise<void> {
+  out.push("a");
+}

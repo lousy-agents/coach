@@ -54,7 +54,7 @@ func expectKeepsTodaysAdvice(finding semantics.Finding) {
 	GinkgoHelper()
 	Expect(finding.Confidence).To(Equal(todaysMutatesInputConfidence))
 	Expect(finding.Recommendation).To(ContainSubstring("temporal coupling"))
-	Expect(finding.Recommendation).NotTo(ContainSubstring("declared out-parameter"), "a finding that is not a declared output does not get the out-parameter advice")
+	Expect(finding.Recommendation).NotTo(ContainSubstring("as its output"), "a finding that is not a declared output does not get the declared-output advice")
 }
 
 func expectOutParameterAdvice(finding semantics.Finding) {
@@ -66,7 +66,8 @@ func expectOutParameterAdvice(finding semantics.Finding) {
 	Expect(finding.Recommendation).To(ContainSubstring("temporal coupling"))
 	Expect(returnInstruction.MatchString(finding.Recommendation)).To(BeFalse(),
 		"the advice must not tell the caller to return the value of a void function: %q", finding.Recommendation)
-	Expect(finding.Recommendation).To(ContainSubstring("out-parameter"))
+	Expect(finding.Recommendation).To(ContainSubstring("declares"))
+	Expect(finding.Recommendation).To(ContainSubstring("as its output"))
 	Expect(finding.Recommendation).To(ContainSubstring("readonly"))
 }
 
