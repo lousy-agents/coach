@@ -21,17 +21,22 @@ func testSourceCounts(raw []RootScope, files []projectbridge.ProjectFile, rules 
 		for _, p := range testFilesUnder(scope.Root, files, rules) {
 			seenPaths[p] = true
 		}
-		for _, p := range narrowedTo(scope.UnlistedPaths, rules.isTest) {
+		for _, p := range narrowedTo(scope.UnlistedPaths, func(p string) bool { return isTestSource(scope.Root, p, rules) }) {
 			unlistedPaths[p] = true
 		}
 	}
 	return len(seenPaths), len(unlistedPaths)
 }
 
+// isTestSource is a test file that a toolchain would build from, which is what the scope leaves out under production.
+func isTestSource(root, p string, rules sourceScope) bool {
+	return rules.isTest(p) && !underDirectoryNamed(root, p, isNeverBuiltDirectory)
+}
+
 func testFilesUnder(root string, files []projectbridge.ProjectFile, rules sourceScope) []string {
 	var paths []string
 	for _, file := range files {
-		if isTypeScriptSource(file.Path) && withinRoot(root, file.Path) && rules.isTest(file.Path) && !underDotDirectory(file.Path) {
+		if isTypeScriptSource(file.Path) && withinRoot(root, file.Path) && isTestSource(root, file.Path, rules) {
 			paths = append(paths, file.Path)
 		}
 	}

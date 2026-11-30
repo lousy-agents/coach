@@ -10,15 +10,33 @@ func withinRoot(root, p string) bool {
 	return root == "." || root == "" || p == root || strings.HasPrefix(p, strings.TrimSuffix(root, "/")+"/")
 }
 
-// underDotDirectory mirrors the sidecar's own rule that a source under a dot-prefixed directory is not unlisted
-// (js/semantics/src/project-sidecar/analyze-roots.ts isDefaultIncluded), so a test file there is not counted as seen
-// either. The sidecar never collects node_modules. No other directory is excluded: each language keeps the exclusion
-// set it has, and the test classifier decides before any of them.
-func underDotDirectory(p string) bool {
-	for _, segment := range strings.Split(p, "/") {
-		if strings.HasPrefix(segment, ".") {
+// A source under a directory the language's toolchain does not build from is not a first-party source: skipping it is
+// not a gap (#1065, AC6). node_modules, vendor, testdata and dot-prefixed directories are never built; directories whose
+// names start with an underscore are ignored by the Go tool and are likewise hidden from coverage. A test-pattern
+// directory such as __tests__ starts with an underscore too, but the test classifier decides before this rule, so it is
+// never hidden by the underscore.
+
+func isNeverBuiltDirectory(name string) bool {
+	return name == "node_modules" || name == "vendor" || name == "testdata" || strings.HasPrefix(name, ".")
+}
+
+func isHiddenDirectory(name string) bool {
+	return isNeverBuiltDirectory(name) || strings.HasPrefix(name, "_")
+}
+
+// underDirectoryNamed is whether p sits under a directory below root whose name satisfies hides. The directories of
+// root itself and above it are not judged, so a root named `_lib` does not hide everything in it.
+func underDirectoryNamed(root, p string, hides func(name string) bool) bool {
+	relative := p
+	if root != "." && root != "" {
+		relative = strings.TrimPrefix(p, strings.TrimSuffix(root, "/")+"/")
+	}
+	directory, rest, found := strings.Cut(relative, "/")
+	for found {
+		if hides(directory) {
 			return true
 		}
+		directory, rest, found = strings.Cut(rest, "/")
 	}
 	return false
 }

@@ -6,15 +6,15 @@ import (
 	"github.com/lousy-agents/coach/internal/projectbridge"
 )
 
-// A test file under a dot directory is not counted as seen, as the sidecar leaves such a source out of the unlisted set.
-func TestATestFileUnderADotDirectoryIsNotCountedAsSeen(t *testing.T) {
-	files := []projectbridge.ProjectFile{{Path: "src/a.test.ts"}, {Path: ".gen/g.test.ts"}, {Path: "src/.cache/c.test.ts"}}
-	rules := sourceScope{testOnly: isTestFile}
+// A test file under node_modules, vendor, testdata or a dot directory is not counted as seen; one under __tests__ is.
+func TestATestFileUnderADirectoryNoToolchainBuildsIsNotCountedAsSeen(t *testing.T) {
+	files := []projectbridge.ProjectFile{{Path: "src/a.test.ts"}, {Path: ".gen/g.test.ts"}, {Path: "src/.cache/c.test.ts"}, {Path: "vendor/v.test.ts"}, {Path: "src/__tests__/c.ts"}}
+	rules := sourceScope{testOnly: isTestOrTestsDir}
 	raw := []RootScope{{Root: ".", UnlistedPaths: []string{"src/a.test.ts"}}}
 
 	seen, unlisted := testSourceCounts(raw, files, rules)
 
-	if seen != 1 || unlisted != 1 {
-		t.Errorf("seen %d, unlisted %d; want 1 and 1", seen, unlisted)
+	if seen != 2 || unlisted != 1 {
+		t.Errorf("seen %d, unlisted %d; want 2 (a.test.ts and the __tests__ file) and 1", seen, unlisted)
 	}
 }

@@ -92,8 +92,10 @@ func (a *goSourceAnalysis) add(
 	}
 }
 
-// isFirstParty is whether a file that could not be parsed is one whose absence makes the model incomplete: one in scope.
-// A test file is in scope only under --scope all (#1065). The directories the inventory already prunes never reach here.
+// isFirstParty is whether a file that could not be parsed is one whose absence makes the model incomplete: a source in
+// scope that the Go tool would build. A test file is in scope only under --scope all, and a file under node_modules or
+// an underscore directory is never built (#1065, AC6). testdata, vendor and dot directories never reach here, because
+// the inventory prunes them.
 func (a *goSourceAnalysis) isFirstParty(file string) bool {
-	return a.rules.inScope(file)
+	return a.rules.countsAsSource(".", file)
 }

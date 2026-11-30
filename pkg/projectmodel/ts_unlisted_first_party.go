@@ -17,6 +17,16 @@ func (s sourceScope) isTest(p string) bool { return s.testOnly != nil && s.testO
 
 func (s sourceScope) inScope(p string) bool { return s.includesTests || !s.isTest(p) }
 
+// countsAsSource is whether a path is a first-party source in scope. The test classifier decides first: a test file is
+// decided by the scope, and hidden only by a directory no toolchain builds from. Every other file is hidden by any
+// hidden directory, underscore-prefixed ones included.
+func (s sourceScope) countsAsSource(root, p string) bool {
+	if s.isTest(p) {
+		return s.includesTests && !underDirectoryNamed(root, p, isNeverBuiltDirectory)
+	}
+	return !underDirectoryNamed(root, p, isHiddenDirectory)
+}
+
 // SourceResolverConfigs is how many configurations the scan's source resolvers found. It is the one place that maps a
 // resolver's own count to this rule, so a second resolver adds its count here and no caller changes. Zero means no
 // resolver opened anything: every source is then unlisted, the resolver's own "none found" cause (`ts_no_project_config`
@@ -34,7 +44,7 @@ func firstPartyUnlisted(scopes []RootScope, rules sourceScope) []RootScope {
 	for i, scope := range scopes {
 		narrowed[i] = scope
 		narrowed[i].UnlistedPaths = narrowedTo(scope.UnlistedPaths, func(p string) bool {
-			return rules.inScope(p)
+			return rules.countsAsSource(scope.Root, p)
 		})
 	}
 	return narrowed
