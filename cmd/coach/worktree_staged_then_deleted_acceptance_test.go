@@ -91,8 +91,8 @@ var _ = Describe("coach codesignal --worktree treats a staged path deleted from 
 
 			coverage := baseline(renamedThenDeleted()).Coverage
 
-			Expect(coverage.TrackedFilesDiscovered).To(Equal(control.Coverage.TrackedFilesDiscovered - 1))
-			Expect(coverage.FilesUnanalyzable).To(BeZero())
+			Expect(codesignal.Count(coverage.TrackedFilesDiscovered)).To(Equal(codesignal.Count(control.Coverage.TrackedFilesDiscovered) - 1))
+			Expect(codesignal.Count(coverage.FilesUnanalyzable)).To(BeZero())
 		})
 	})
 
@@ -137,8 +137,8 @@ var _ = Describe("coach codesignal --worktree treats a staged path deleted from 
 
 			coverage := baseline(stagedThenDeleted()).Coverage
 
-			Expect(coverage.TrackedFilesDiscovered).To(Equal(control.Coverage.TrackedFilesDiscovered))
-			Expect(coverage.FilesUnanalyzable).To(BeZero())
+			Expect(codesignal.Count(coverage.TrackedFilesDiscovered)).To(Equal(codesignal.Count(control.Coverage.TrackedFilesDiscovered)))
+			Expect(codesignal.Count(coverage.FilesUnanalyzable)).To(BeZero())
 		})
 	})
 
@@ -174,8 +174,8 @@ var _ = Describe("coach codesignal --worktree treats a staged path deleted from 
 
 			coverage := baseline(copiedThenDeleted()).Coverage
 
-			Expect(coverage.TrackedFilesDiscovered).To(Equal(control.Coverage.TrackedFilesDiscovered))
-			Expect(coverage.FilesUnanalyzable).To(BeZero())
+			Expect(codesignal.Count(coverage.TrackedFilesDiscovered)).To(Equal(codesignal.Count(control.Coverage.TrackedFilesDiscovered)))
+			Expect(codesignal.Count(coverage.FilesUnanalyzable)).To(BeZero())
 		})
 	})
 })

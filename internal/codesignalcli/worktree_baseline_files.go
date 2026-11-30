@@ -25,7 +25,7 @@ func (v *WorktreeView) baselineFiles(discovered []gitrepo.SelectedFile, coverage
 	files := make([]gitrepo.SelectedFile, 0, len(discovered))
 	for _, file := range discovered {
 		if deleted[file.Path] {
-			coverage.TrackedFilesDiscovered--
+			coverage = coverage.WithTrackedChange(-1)
 			continue
 		}
 		files = append(files, file)
@@ -39,7 +39,7 @@ func (v *WorktreeView) baselineFiles(discovered []gitrepo.SelectedFile, coverage
 		coverage = gitrepo.WithUnsupportedFile(coverage, name)
 	}
 	added := changedFilesFromStatus(entries, files)
-	coverage.TrackedFilesDiscovered += len(added)
+	coverage = coverage.WithTrackedChange(len(added))
 	return append(files, added...), coverage, nil
 }
 

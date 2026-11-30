@@ -24,7 +24,7 @@ var _ = Describe("coach codesignal --baseline --worktree takes the source of a s
 		return *decodeCoachReport(stdout).Coverage
 	}
 	accountedFor := func(coverage codesignal.Coverage) int {
-		return coverage.FilesAnalyzed + groupedFiles(coverage.Unsupported) + groupedFiles(coverage.Excluded) + coverage.FilesUnanalyzable
+		return codesignal.Count(coverage.FilesAnalyzed) + groupedFiles(coverage.Unsupported) + groupedFiles(coverage.Excluded) + codesignal.Count(coverage.FilesUnanalyzable)
 	}
 
 	It("stops counting a renamed-away unsupported file under its old extension", func() {
@@ -37,7 +37,7 @@ var _ = Describe("coach codesignal --baseline --worktree takes the source of a s
 		coverage := coverageOf(repo)
 
 		Expect(unsupportedLanguages(coverage)).NotTo(ContainElement(".sh"))
-		Expect(coverage.TrackedFilesDiscovered).To(Equal(accountedFor(coverage)))
+		Expect(codesignal.Count(coverage.TrackedFilesDiscovered)).To(Equal(accountedFor(coverage)))
 	})
 
 	It("counts a file renamed from an unsupported to a supported extension once, at its new path", func() {
@@ -49,9 +49,9 @@ var _ = Describe("coach codesignal --baseline --worktree takes the source of a s
 		coverage := coverageOf(repo)
 
 		Expect(unsupportedLanguages(coverage)).NotTo(ContainElement(".sh"))
-		Expect(coverage.FilesAnalyzed).To(Equal(control.FilesAnalyzed + 1))
-		Expect(coverage.TrackedFilesDiscovered).To(Equal(control.TrackedFilesDiscovered),
+		Expect(codesignal.Count(coverage.FilesAnalyzed)).To(Equal(codesignal.Count(control.FilesAnalyzed) + 1))
+		Expect(codesignal.Count(coverage.TrackedFilesDiscovered)).To(Equal(codesignal.Count(control.TrackedFilesDiscovered)),
 			"one path left and one arrived")
-		Expect(coverage.TrackedFilesDiscovered).To(Equal(accountedFor(coverage)))
+		Expect(codesignal.Count(coverage.TrackedFilesDiscovered)).To(Equal(accountedFor(coverage)))
 	})
 })

@@ -62,7 +62,7 @@ var _ = Describe("coach codesignal --worktree treats a file removed from the ind
 
 		coverage := coverageOf(repo)
 
-		Expect(coverage.TrackedFilesDiscovered).To(Equal(control.TrackedFilesDiscovered))
-		Expect(coverage.FilesAnalyzed).To(Equal(control.FilesAnalyzed))
+		Expect(codesignal.Count(coverage.TrackedFilesDiscovered)).To(Equal(codesignal.Count(control.TrackedFilesDiscovered)))
+		Expect(codesignal.Count(coverage.FilesAnalyzed)).To(Equal(codesignal.Count(control.FilesAnalyzed)))
 	})
 })

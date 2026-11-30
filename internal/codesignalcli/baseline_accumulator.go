@@ -49,14 +49,14 @@ func (f *baselineFiles) add(ctx context.Context, sf gitrepo.SelectedFile) error 
 
 	f.changes = append(f.changes, codesignal.FileChange{Path: sf.Path, SourceScope: sf.SourceScope, Head: headResult})
 	if headResult.ParseStatus == "ok" {
-		f.coverage.FilesAnalyzed++
+		f.coverage = f.coverage.WithAnalyzedChange(1)
 	} else {
-		f.coverage.FilesUnanalyzable++
+		f.coverage = f.coverage.WithUnanalyzableChange(1)
 	}
 	return nil
 }
 
 func (f *baselineFiles) skip(reasons ...codesignal.Diagnostic) {
 	f.diagnostics = append(f.diagnostics, reasons...)
-	f.coverage.FilesUnanalyzable++
+	f.coverage = f.coverage.WithUnanalyzableChange(1)
 }

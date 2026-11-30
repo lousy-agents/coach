@@ -10,7 +10,7 @@ func reportWithSeverities(schemaVersion string, severities ...Severity) *Report 
 	report := &Report{
 		SchemaVersion: schemaVersion,
 		Summary:       Summary{ActiveSignals: len(severities)},
-		Coverage:      &Coverage{TrackedFilesDiscovered: 7},
+		Coverage:      &Coverage{TrackedFilesDiscovered: Counted(7)},
 	}
 	for i, severity := range severities {
 		id := string(rune('a' + i))

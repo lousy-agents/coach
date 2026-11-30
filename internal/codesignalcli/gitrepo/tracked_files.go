@@ -20,13 +20,13 @@ import (
 // coverage.Unsupported, grouped by extension. A git failure (bad revision,
 // missing git executable, etc.) is returned as an *OperationalError.
 func DiscoverTrackedFiles(dir, revisionSHA string) ([]SelectedFile, codesignal.Coverage, error) {
-	var coverage codesignal.Coverage
+	coverage := codesignal.MeasuredCoverage()
 	var files []SelectedFile
 	unsupportedCounts := make(map[string]int)
 
 	err := streamListing(dir, snapshotListingWallTime, []string{"ls-tree", "-r", "-z", "--name-only", revisionSHA}, func(record []byte) error {
 		path := string(record)
-		coverage.TrackedFilesDiscovered++
+		coverage = coverage.WithTrackedChange(1)
 
 		ext := filepath.Ext(path)
 		lang, ok := semantics.LanguageForExtension(ext)
@@ -105,6 +105,6 @@ func WithoutUnsupportedFile(coverage codesignal.Coverage, path string) codesigna
 		}
 	}
 	coverage.Unsupported = remaining
-	coverage.TrackedFilesDiscovered--
+	coverage = coverage.WithTrackedChange(-1)
 	return coverage
 }

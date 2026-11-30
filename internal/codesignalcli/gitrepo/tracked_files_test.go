@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/internal/gitfixture"
+	"github.com/lousy-agents/coach/pkg/codesignal"
 )
 
 func TestDiscoverTrackedFilesTalliesUnsupportedByExtension(t *testing.T) {
@@ -18,8 +19,8 @@ func TestDiscoverTrackedFilesTalliesUnsupportedByExtension(t *testing.T) {
 		t.Fatalf("DiscoverTrackedFiles: unexpected error: %v", err)
 	}
 
-	if coverage.TrackedFilesDiscovered != 4 {
-		t.Errorf("coverage.TrackedFilesDiscovered = %d, want 4", coverage.TrackedFilesDiscovered)
+	if codesignal.Count(coverage.TrackedFilesDiscovered) != 4 {
+		t.Errorf("coverage.TrackedFilesDiscovered = %d, want 4", codesignal.Count(coverage.TrackedFilesDiscovered))
 	}
 
 	if len(files) != 1 || files[0].Path != "a.go" {
