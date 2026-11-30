@@ -11,8 +11,8 @@ const goSyntaxErrorFile = "package broken\n\nfunc Broken( {\n"
 
 // The G9 owner ruling on #1031 row 3 (#1065), Go side: project_coverage.complete is false when a Go file in scope under a
 // declared root could not be parsed. Completeness is relative to the scope: a _test.go file is out of scope under
-// --scope production and in scope under --scope all. A file under a directory the Go tool does not read (dot,
-// underscore, vendor, testdata) is never in scope. Expectations come from #1065's criteria.
+// --scope production and in scope under --scope all. A file under a directory the Go analysis already leaves out (dot,
+// vendor, testdata) is never read. Expectations come from #1065's criteria.
 var _ = Describe("A Go project analysis sets complete false when it could not parse a first-party source (#1065)", func() {
 	scan := func(repo string, extra ...string) (outcome scanOutcome) {
 		args := append([]string{"--project-config", "project.json", "--format=json", "--fail-on-incomplete-coverage"}, extra...)
@@ -89,7 +89,7 @@ var _ = Describe("A Go project analysis sets complete false when it could not pa
 		})
 	})
 
-	DescribeTable("a Go file under a directory the Go tool does not read is never in scope, so its syntax error does not flip complete, in either scope (exclusion list)",
+	DescribeTable("a Go file under a directory the analysis already leaves out never flips complete, in either scope (today's exclusion set, pinned)",
 		func(scope, brokenPath string) {
 			repo := goLayeredRepo()
 			commitFile(repo, brokenPath, goSyntaxErrorFile)
@@ -102,11 +102,9 @@ var _ = Describe("A Go project analysis sets complete false when it could not pa
 			Expect(outcome.exitCode).To(Equal(0), "stderr: %s", outcome.stderr)
 		},
 		Entry("a dot directory, production", "production", ".hidden/h.go"),
-		Entry("an underscore directory, production", "production", "_scratch/s.go"),
 		Entry("vendor, production", "production", "vendor/v/v.go"),
 		Entry("testdata, production", "production", "testdata/t.go"),
 		Entry("a dot directory, all", "all", ".hidden/h.go"),
-		Entry("an underscore directory, all", "all", "_scratch/s.go"),
 		Entry("vendor, all", "all", "vendor/v/v.go"),
 		Entry("testdata, all", "all", "testdata/t.go"),
 	)

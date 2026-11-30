@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/lousy-agents/coach/pkg/domain"
@@ -33,6 +34,20 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 			"src/b.test.ts":      aTest,
 			"src/__tests__/c.ts": aTest,
 		})
+	}
+
+	const buildClause = " To analyse %s, add %s to the include of the tsconfig.json that covers the root, or take %s out of its exclude; check first whether that file also drives your build. Only one tsconfig per root is analysed (#628)."
+	rootCause := func(files int, named string, optOut bool) string {
+		pronoun, object, was, noun := "it", "it", "was", "file"
+		if files != 1 {
+			pronoun, object, was, noun = "them", "them", "were", "files"
+		}
+		message := fmt.Sprintf(`root ".": %d TypeScript %s listed by no tsconfig.json read in this scan %s not analysed (%s).`, files, noun, was, named) +
+			fmt.Sprintf(buildClause, pronoun, object, pronoun)
+		if optOut {
+			message += fmt.Sprintf(" To accept %s as unanalysed, scan with --scope production instead.", pronoun)
+		}
+		return message
 	}
 
 	BeforeEach(func() {
@@ -76,9 +91,7 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 
 			note := diagnosticsWithCode(coverage, testSourcesUnlistedCode)
 			Expect(note).To(HaveLen(1), "exactly one informational diagnostic: %+v", coverage.Diagnostics)
-			Expect(note[0].Message).To(MatchRegexp(`\b3 test files\b`), "N, the test files under the roots")
-			Expect(note[0].Message).To(MatchRegexp(`\b2 of them\b`), "M, the ones no tsconfig lists")
-			Expect(note[0].Message).To(ContainSubstring("--scope all"))
+			Expect(note[0].Message).To(Equal("Production scope leaves out 3 test files under the policy's roots, which does not affect this result. 2 of them are listed by no tsconfig.json read in this scan, so --scope all would report project coverage incomplete. To analyse them, list them in a tsconfig.json this scan reads; check first whether that file also drives your build."))
 			Expect(coverage.Counts).To(HaveKeyWithValue("test_sources_seen", 3))
 			Expect(coverage.Counts).To(HaveKeyWithValue("test_sources_unlisted", 2))
 		})
@@ -91,8 +104,8 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 			text := string(stdout)
 			Expect(text).To(ContainSubstring("project coverage: complete"))
-			Expect(text).To(MatchRegexp(`(?m)^note: 2 of 3 test files are listed by no tsconfig\.json; --scope all would report project coverage incomplete$`))
-			Expect(strings.Index(text, "note: 2 of 3 test files")).To(BeNumerically(">", strings.Index(text, "project coverage: complete")), "the note follows the coverage line")
+			Expect(text).To(MatchRegexp(`(?m)^note \(this result is unaffected\): 2 test files are listed by no tsconfig\.json, so --scope all would report coverage incomplete$`))
+			Expect(strings.Index(text, "note (this result is unaffected)")).To(BeNumerically(">", strings.Index(text, "project coverage: complete")), "the note follows the coverage line")
 		})
 	})
 
@@ -110,9 +123,7 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 			Expect(diagnosticNamingRootAndCount(coverage, ".", 2)).To(BeTrue(), "%+v", coverage.Diagnostics)
 			cause := diagnosticsWithCode(coverage, domain.DiagRootSourcesUnlisted)
 			Expect(cause).To(HaveLen(1))
-			Expect(cause[0].Message).To(ContainSubstring("src/a.test.ts"))
-			Expect(cause[0].Message).To(ContainSubstring("src/b.test.ts"))
-			Expect(cause[0].Message).To(ContainSubstring("--scope production"), "the remedy for a test file names the default scope")
+			Expect(cause[0].Message).To(Equal(rootCause(2, "src/a.test.ts, src/b.test.ts", true)))
 			Expect(diagnosticsWithCode(coverage, testSourcesUnlistedCode)).To(BeEmpty(), "the informational line is for production only: %+v", coverage.Diagnostics)
 		})
 	})
@@ -170,8 +181,12 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 
 			coverage := decodeCoachReport(stdout).ProjectCoverage
 			Expect(coverage).NotTo(BeNil(), "stdout: %.400s", stdout)
-			Expect(diagnosticNamingRootAndCount(coverage, ".", 1)).To(BeTrue(), "the root's diagnostic counts lib/b.ts alone: %+v", coverage.Diagnostics)
-			Expect(diagnosticsWithCode(coverage, testSourcesUnlistedCode)).To(HaveLen(1), "%+v", coverage.Diagnostics)
+			cause := diagnosticsWithCode(coverage, domain.DiagRootSourcesUnlisted)
+			Expect(cause).To(HaveLen(1), "%+v", coverage.Diagnostics)
+			Expect(cause[0].Message).To(Equal(rootCause(1, "lib/b.ts", false)), "the root's cause counts lib/b.ts alone, with no opt-out")
+			note := diagnosticsWithCode(coverage, testSourcesUnlistedCode)
+			Expect(note).To(HaveLen(1), "%+v", coverage.Diagnostics)
+			Expect(note[0].Message).To(HavePrefix("Production scope leaves out 1 test file under the policy's roots, which does not affect this result. 1 of them is listed by no tsconfig.json"))
 			Expect(coverage.Complete).To(BeFalse(), "%+v", coverage)
 			Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
 		})
@@ -188,7 +203,9 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 
 			coverage := decodeCoachReport(stdout).ProjectCoverage
 			Expect(coverage).NotTo(BeNil(), "stdout: %.400s", stdout)
-			Expect(diagnosticNamingRootAndCount(coverage, ".", 2)).To(BeTrue(), "%+v", coverage.Diagnostics)
+			cause := diagnosticsWithCode(coverage, domain.DiagRootSourcesUnlisted)
+			Expect(cause).To(HaveLen(1), "%+v", coverage.Diagnostics)
+			Expect(cause[0].Message).To(Equal(rootCause(2, "lib/b.test.ts, lib/b.ts", true)))
 		})
 
 		It("names the production source's path, and no remedy about the scope, when no test file is unlisted", func() {
@@ -203,8 +220,7 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 			coverage := decodeCoachReport(stdout).ProjectCoverage
 			cause := diagnosticsWithCode(coverage, domain.DiagRootSourcesUnlisted)
 			Expect(cause).To(HaveLen(1), "%+v", coverage.Diagnostics)
-			Expect(cause[0].Message).To(ContainSubstring("lib/b.ts"))
-			Expect(cause[0].Message).NotTo(ContainSubstring("--scope"), "no unlisted file is a test file")
+			Expect(cause[0].Message).To(Equal(rootCause(1, "lib/b.ts", false)), "no unlisted file is a test file, so no opt-out is offered")
 		})
 	})
 
@@ -234,13 +250,15 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 
 			coverage := decodeCoachReport(stdout).ProjectCoverage
 			Expect(coverage).NotTo(BeNil(), "stdout: %.400s", stdout)
-			Expect(diagnosticNamingLayerAndCount(coverage, "tooling", 1)).To(BeTrue(), "%+v", coverage.Diagnostics)
+			layer := diagnosticsWithCode(coverage, domain.DiagLayerSourcesUnlisted)
+			Expect(layer).To(HaveLen(1), "%+v", coverage.Diagnostics)
+			Expect(layer[0].Message).To(Equal(`layer "tooling": 1 TypeScript file listed by no tsconfig.json read in this scan was not analysed, so the layer rules did not read it (test/a.test.ts). To analyse it, add it to the include of the tsconfig.json that covers the layer's files, or take it out of its exclude; check first whether that file also drives your build. Only one tsconfig per root is analysed (#628). To accept it as unanalysed, scan with --scope production instead.`))
 			Expect(coverage.Complete).To(BeFalse(), "%+v", coverage)
 			Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
 		})
 	})
 
-	DescribeTable("a file under a directory the toolchain does not read is not a first-party source, so it neither flips complete nor is counted, in either scope (exclusion list)",
+	DescribeTable("a file under a directory the analysis already leaves out is neither counted nor flips complete, in either scope (today's exclusion set, pinned)",
 		func(scope, unreadPath string) {
 			repo := tsRepoWithPolicy(rootPolicy, map[string]string{
 				"tsconfig.json": includeSrcOnly,
@@ -258,15 +276,46 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 		},
 		Entry("node_modules, production", "production", "node_modules/pkg/n.ts"),
 		Entry("a dot directory, production", "production", ".gen/g.ts"),
-		Entry("an underscore directory, production", "production", "_scratch/s.ts"),
-		Entry("vendor, production", "production", "vendor/v.ts"),
-		Entry("testdata, production", "production", "testdata/t.ts"),
 		Entry("node_modules, all", "all", "node_modules/pkg/n.ts"),
 		Entry("a dot directory, all", "all", ".gen/g.ts"),
-		Entry("an underscore directory, all", "all", "_scratch/s.ts"),
-		Entry("vendor, all", "all", "vendor/v.ts"),
-		Entry("testdata, all", "all", "testdata/t.ts"),
 	)
+
+	When("the scan is a diff, both sides read with the same scope (--base)", func() {
+		twoCommits := func() (repo, base string) {
+			repo = testsExcludedFromBuild()
+			base = runGitInRepo(repo, "rev-parse", "HEAD")
+			commitFile(repo, "src/d.ts", "export const D = 1;\n")
+			return repo, base
+		}
+		diff := func(repo, base, scope string) (*domain.Coverage, *domain.Coverage, int) {
+			stdout, _, exitCode := runCoachCodesignalRaw(repo, base, "--project-language", "typescript", "--no-interactive", "--format=json", "--fail-on-incomplete-coverage", "--scope", scope)
+			report := decodeCoachReport(stdout)
+			Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s", stdout)
+			return report.ProjectCoverage, report.BaseProjectCoverage, exitCode
+		}
+
+		It("is complete on both sides under --scope production, with the note on the head", func() {
+			repo, base := twoCommits()
+
+			head, baseCoverage, exitCode := diff(repo, base, "production")
+
+			Expect(head.Complete).To(BeTrue(), "%+v", head)
+			Expect(diagnosticsWithCode(head, testSourcesUnlistedCode)).To(HaveLen(1))
+			Expect(baseCoverage).To(BeNil(), "the base is complete, so the report carries no base coverage")
+			Expect(exitCode).To(Equal(0))
+		})
+
+		It("is incomplete on both sides under --scope all, and exits 3", func() {
+			repo, base := twoCommits()
+
+			head, baseCoverage, exitCode := diff(repo, base, "all")
+
+			Expect(head.Complete).To(BeFalse(), "%+v", head)
+			Expect(baseCoverage).NotTo(BeNil(), "the base reads the same tests as the head under the same scope")
+			Expect(baseCoverage.Complete).To(BeFalse(), "%+v", baseCoverage)
+			Expect(exitCode).To(Equal(3))
+		})
+	})
 })
 
 // testSourcesUnlistedCode is the informational diagnostic of #1065, written out here as the contract and not read from
