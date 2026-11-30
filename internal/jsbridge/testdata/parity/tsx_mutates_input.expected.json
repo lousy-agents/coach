@@ -43,7 +43,7 @@
         },
         "confidence": "low",
         "evidence": "writes through parameter cfg",
-        "recommendation": "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable.",
+        "recommendation": "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable. That is temporal coupling: the caller's later reads of cfg depend on this call having happened.",
         "suggested_skill": "refactor-hidden-mutation",
         "related_locations": [
           {
@@ -69,7 +69,7 @@
         },
         "confidence": "low",
         "evidence": "writes through parameter cfg",
-        "recommendation": "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable.",
+        "recommendation": "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable. That is temporal coupling: the caller's later reads of cfg depend on this call having happened.",
         "suggested_skill": "refactor-hidden-mutation",
         "related_locations": [
           {
@@ -103,7 +103,7 @@
         },
         "confidence": "low",
         "evidence": "writes through parameter arr",
-        "recommendation": "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable.",
+        "recommendation": "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable. That is temporal coupling: the caller's later reads of arr depend on this call having happened.",
         "suggested_skill": "refactor-hidden-mutation",
         "related_locations": [
           {

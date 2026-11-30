@@ -17,7 +17,10 @@
         "confidence": "medium",
         "recommendation": {
           "contains": [
-            "Return a copy"
+            "temporal coupling"
+          ],
+          "excludes": [
+            "declared out-parameter"
           ]
         },
         "basis": "#268"

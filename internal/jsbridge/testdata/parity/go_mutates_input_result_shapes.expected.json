@@ -1,0 +1,232 @@
+{
+  "id": 0,
+  "result": {
+    "path": "example/shapes.go",
+    "language": "go",
+    "parse_status": "ok",
+    "metrics": {
+      "ifs": 0,
+      "fors": 0,
+      "expr_switches": 0,
+      "type_switches": 0,
+      "selects": 0,
+      "functions": 6,
+      "methods": 0,
+      "max_nesting_depth": 1,
+      "max_cognitive_complexity": 0,
+      "sum_cognitive_complexity": 0
+    },
+    "findings": [
+      {
+        "kind": "mutates_input",
+        "name": "Fill:h",
+        "location": {
+          "start_byte": 69,
+          "end_byte": 72,
+          "start_row": 4,
+          "start_col": 23,
+          "end_row": 4,
+          "end_col": 26
+        },
+        "confidence": "medium",
+        "evidence": "writes through parameter h",
+        "recommendation": "The caller's later reads of h depend on this call having happened, and nothing in the code says so. That is temporal coupling. Return the new value so the order is carried by the data.",
+        "suggested_skill": "refactor-hidden-mutation",
+        "related_locations": [
+          {
+            "start_byte": 69,
+            "end_byte": 72,
+            "start_row": 4,
+            "start_col": 23,
+            "end_row": 4,
+            "end_col": 26
+          }
+        ]
+      },
+      {
+        "kind": "mutates_input",
+        "name": "FillOrFail:h",
+        "location": {
+          "start_byte": 115,
+          "end_byte": 118,
+          "start_row": 6,
+          "start_col": 35,
+          "end_row": 6,
+          "end_col": 38
+        },
+        "confidence": "medium",
+        "evidence": "writes through parameter h",
+        "recommendation": "The caller's later reads of h depend on this call having happened, and nothing in the code says so. That is temporal coupling. Return the new value so the order is carried by the data.",
+        "suggested_skill": "refactor-hidden-mutation",
+        "related_locations": [
+          {
+            "start_byte": 115,
+            "end_byte": 118,
+            "start_row": 6,
+            "start_col": 35,
+            "end_row": 6,
+            "end_col": 38
+          }
+        ]
+      },
+      {
+        "kind": "mutates_input",
+        "name": "FillAndCount:h",
+        "location": {
+          "start_byte": 173,
+          "end_byte": 176,
+          "start_row": 8,
+          "start_col": 35,
+          "end_row": 8,
+          "end_col": 38
+        },
+        "confidence": "medium",
+        "evidence": "writes through parameter h",
+        "recommendation": "This returns a value and also changes h, so a caller who uses only the result will not see the change. That is temporal coupling. Return both, or split the function.",
+        "suggested_skill": "refactor-hidden-mutation",
+        "related_locations": [
+          {
+            "start_byte": 173,
+            "end_byte": 176,
+            "start_row": 8,
+            "start_col": 35,
+            "end_row": 8,
+            "end_col": 38
+          }
+        ]
+      },
+      {
+        "kind": "mutates_input",
+        "name": "FillItems:items",
+        "location": {
+          "start_byte": 226,
+          "end_byte": 234,
+          "start_row": 10,
+          "start_col": 30,
+          "end_row": 10,
+          "end_col": 38
+        },
+        "confidence": "medium",
+        "evidence": "writes through parameter items",
+        "recommendation": "The caller's later reads of items depend on this call having happened, and nothing in the code says so. That is temporal coupling. Return the new value so the order is carried by the data.",
+        "suggested_skill": "refactor-hidden-mutation",
+        "related_locations": [
+          {
+            "start_byte": 226,
+            "end_byte": 234,
+            "start_row": 10,
+            "start_col": 30,
+            "end_row": 10,
+            "end_col": 38
+          }
+        ]
+      },
+      {
+        "kind": "mutates_input",
+        "name": "FillMap:m",
+        "location": {
+          "start_byte": 288,
+          "end_byte": 294,
+          "start_row": 12,
+          "start_col": 46,
+          "end_row": 12,
+          "end_col": 52
+        },
+        "confidence": "medium",
+        "evidence": "writes through parameter m",
+        "recommendation": "This returns a value and also changes m, so a caller who uses only the result will not see the change. That is temporal coupling. Return both, or split the function.",
+        "suggested_skill": "refactor-hidden-mutation",
+        "related_locations": [
+          {
+            "start_byte": 288,
+            "end_byte": 294,
+            "start_row": 12,
+            "start_col": 46,
+            "end_row": 12,
+            "end_col": 52
+          }
+        ]
+      }
+    ],
+    "cognitive_complexity": [
+      {
+        "name": "Fill",
+        "kind": "function",
+        "location": {
+          "start_byte": 46,
+          "end_byte": 78,
+          "start_row": 4,
+          "start_col": 0,
+          "end_row": 4,
+          "end_col": 32
+        },
+        "score": 0
+      },
+      {
+        "name": "FillOrFail",
+        "kind": "function",
+        "location": {
+          "start_byte": 80,
+          "end_byte": 136,
+          "start_row": 6,
+          "start_col": 0,
+          "end_row": 6,
+          "end_col": 56
+        },
+        "score": 0
+      },
+      {
+        "name": "FillAndCount",
+        "kind": "function",
+        "location": {
+          "start_byte": 138,
+          "end_byte": 194,
+          "start_row": 8,
+          "start_col": 0,
+          "end_row": 8,
+          "end_col": 56
+        },
+        "score": 0
+      },
+      {
+        "name": "FillItems",
+        "kind": "function",
+        "location": {
+          "start_byte": 196,
+          "end_byte": 240,
+          "start_row": 10,
+          "start_col": 0,
+          "end_row": 10,
+          "end_col": 44
+        },
+        "score": 0
+      },
+      {
+        "name": "FillMap",
+        "kind": "function",
+        "location": {
+          "start_byte": 242,
+          "end_byte": 320,
+          "start_row": 12,
+          "start_col": 0,
+          "end_row": 12,
+          "end_col": 78
+        },
+        "score": 0
+      },
+      {
+        "name": "Peek",
+        "kind": "function",
+        "location": {
+          "start_byte": 322,
+          "end_byte": 361,
+          "start_row": 14,
+          "start_col": 0,
+          "end_row": 14,
+          "end_col": 39
+        },
+        "score": 0
+      }
+    ]
+  }
+}

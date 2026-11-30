@@ -38,10 +38,12 @@ function collectAndReturn(out: string[]): string[] { out.push("a"); return out; 
 		outParameter, returned := bySubject["collect:out"], bySubject["collectAndReturn:out"]
 
 		Expect(returned.Confidence).To(Equal(codesignal.Confidence("medium")))
-		Expect(returned.Recommendation).To(HavePrefix("Return a copy instead of mutating the caller's value"))
+		Expect(returned.Recommendation).To(HavePrefix("This returns a value and also changes out"))
+		Expect(returned.Recommendation).To(ContainSubstring("temporal coupling"))
 
 		Expect(outParameter.Confidence).To(Equal(codesignal.Confidence("low")), "the analyzer's lower confidence is not dropped on the way to the signal")
 		Expect(outParameter.Recommendation).To(ContainSubstring("out-parameter"))
+		Expect(outParameter.Recommendation).To(ContainSubstring("temporal coupling"))
 		Expect(regexp.MustCompile(`(?i)\breturn\b`).MatchString(outParameter.Recommendation)).To(BeFalse(), "got %q", outParameter.Recommendation)
 		Expect(outParameter.Severity).To(Equal(returned.Severity), "severity is not changed by this rule's confidence")
 	})

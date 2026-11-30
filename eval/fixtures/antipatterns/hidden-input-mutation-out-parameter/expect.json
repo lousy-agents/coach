@@ -1,7 +1,7 @@
 {
   "id": "hidden-input-mutation-out-parameter",
   "name": "Hidden input mutation, a declared out-parameter of a void function",
-  "source": "Command-query separation (Meyer, Object-Oriented Software Construction, ch. 23) and GitHub issue #268's required pair: two TypeScript functions that differ only in return type, collect(out): void and collectAndReturn(out): string[]. A void function's non-readonly parameter is a declared output, so its finding is lower in confidence and its advice does not tell the caller to return a copy; a function that returns a value keeps today's confidence and advice",
+  "source": "Command-query separation (Meyer, Object-Oriented Software Construction, ch. 23) and GitHub issue #268's required pair: two TypeScript functions that differ only in return type, collect(out): void and collectAndReturn(out): string[]. A void function's non-readonly parameter is a declared output, so its finding is lower in confidence and its advice does not tell the caller to return a value and names temporal coupling (#1066); a function that returns a value keeps today's confidence and gets the advice for a function that returns a value and also changes the parameter",
   "seed": "none",
   "status": "covered",
   "language": [
@@ -17,10 +17,12 @@
         "confidence": "low",
         "recommendation": {
           "contains": [
-            "out-parameter"
+            "out-parameter",
+            "temporal coupling"
           ],
           "excludes": [
-            "Return a copy"
+            "Return the new value",
+            "Return both"
           ]
         },
         "basis": "#268"
@@ -33,7 +35,8 @@
         "confidence": "medium",
         "recommendation": {
           "contains": [
-            "Return a copy"
+            "This returns a value and also changes out",
+            "temporal coupling"
           ]
         },
         "basis": "#268"

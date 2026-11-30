@@ -133,5 +133,19 @@
     "path": "example/store.go",
     "language": "go",
     "expected": "go_tight_constructor.expected.json"
+  },
+  {
+    "name": "go_mutates_input_result_shapes",
+    "src": "go_mutates_input_result_shapes.src",
+    "path": "example/shapes.go",
+    "language": "go",
+    "expected": "go_mutates_input_result_shapes.expected.json"
+  },
+  {
+    "name": "ts_mutates_input_result_shapes",
+    "src": "ts_mutates_input_result_shapes.src",
+    "path": "example/shapes.ts",
+    "language": "typescript",
+    "expected": "ts_mutates_input_result_shapes.expected.json"
   }
 ]
