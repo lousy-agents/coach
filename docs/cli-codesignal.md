@@ -1034,10 +1034,15 @@ present on every scan. The three counts `tracked_files_discovered`,
 `files_analyzed` and `files_unanalyzable` are accounting for the whole
 repository, which only a baseline scan measures. Under `--baseline`, with or
 without `--worktree`, all three are present and a measured zero prints as `0`.
-There, `summary.files_analyzed` is `coverage.files_analyzed` plus
-`coverage.files_unanalyzable`: a file that cannot be analysed (a syntax error,
-an unreadable file) is in the summary's count and in `files_unanalyzable`, not
-in `coverage.files_analyzed`. Under `--base`, and under
+There, `coverage.files_analyzed` counts the files
+analysed cleanly and `coverage.files_unanalyzable` counts the files that were
+not: one with a syntax error, and one skipped before parsing (a binary file, or
+under `--worktree` an unreadable file or a symbolic link).
+`summary.files_analyzed` counts the files that were parsed, a file with a syntax
+error included, and `summary.files_unanalyzed` counts the files skipped before
+parsing. So a file with a syntax error is in `coverage.files_unanalyzable` and in
+`summary.files_analyzed`, and a skipped file is in `coverage.files_unanalyzable`
+and in `summary.files_unanalyzed`, not in `summary.files_analyzed`. Under `--base`, and under
 `--worktree` without `--baseline`, they are absent: a diff does not measure the
 repository, and a count it did not measure is not printed as `0`. In those flows
 `summary.files_analyzed` is the number of files the scan analysed.
