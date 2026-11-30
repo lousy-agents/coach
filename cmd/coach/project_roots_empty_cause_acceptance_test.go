@@ -94,6 +94,59 @@ var _ = Describe("project_roots_empty names what was observed, not only that fil
 		Entry("a Go file outside the roots", "other/x.go"),
 	)
 
+	When("Go source lies both outside every module and under a directory the Go tool does not read", func() {
+		It("names Go source outside every module before Go source under a directory the Go tool does not read", func() {
+			repo := newTempGitRepo()
+			commitFiles(repo, map[string]string{"svc/go.mod": goModuleFile, "tools/gen.go": "package x\n", "testdata/x.go": "package x\n", "project.json": rootsEmptyCausePolicy})
+
+			Expect(scanMessage(repo)).To(Equal(goRoots + "hold Go source outside every module, so none of it was read: roots_seen=1, files_seen=0; the Go project analysis saw nothing"))
+		})
+	})
+
+	DescribeTable("the file that cannot be read decides the cause when it is a file the Go tool would read, with its read permission removed",
+		func(files map[string]string, unreadable, expected string) {
+			files["project.json"] = rootsEmptyCausePolicy
+			repo := newTempGitRepo()
+			commitFiles(repo, files)
+			removeReadAccess(filepath.Join(repo, filepath.FromSlash(unreadable)))
+
+			Expect(scanMessage(repo, "--worktree")).To(Equal(goRoots + expected + ": " + goClosing))
+		},
+		Entry("source outside every module that cannot be read is named before the cause of being outside",
+			map[string]string{"svc/go.mod": goModuleFile, "tools/gen.go": "package x\n"}, "tools/gen.go",
+			"hold Go source that could not be read: tools/gen.go (permission denied)"),
+		Entry("source that cannot be read is named before source readable under a directory the Go tool does not read",
+			map[string]string{"go.mod": goModuleFile, "pkg/handlers/handlers.go": handlersWithoutImport, "testdata/x.go": "package x\n"}, "pkg/handlers/handlers.go",
+			"hold Go source that could not be read: pkg/handlers/handlers.go (permission denied)"),
+		Entry("only the unreadable file the Go tool would read is named, not one under testdata",
+			map[string]string{"go.mod": goModuleFile, "pkg/a/a.go": "package a\n", "testdata/x.go": "package x\n"}, "pkg/a/a.go",
+			"hold Go source that could not be read: pkg/a/a.go (permission denied)"),
+	)
+
+	DescribeTable("the only Go file that cannot be read is under a directory the Go tool does not read, with its read permission removed",
+		func(path string) {
+			repo := newTempGitRepo()
+			commitFiles(repo, map[string]string{"go.mod": goModuleFile, path: "package x\n", "project.json": rootsEmptyCausePolicy})
+			removeReadAccess(filepath.Join(repo, filepath.FromSlash(path)))
+
+			Expect(scanMessage(repo, "--worktree")).To(Equal(goRoots + "hold Go source only under directories the Go tool does not read (testdata, vendor, or a name that starts with a dot), so none of it was read: " + goClosing))
+		},
+		Entry("under testdata", "testdata/x/x.go"),
+		Entry("under vendor", "vendor/x/x.go"),
+		Entry("under a directory named with a leading dot", ".hidden/x/x.go"),
+	)
+
+	When("a Go file under testdata and one the Go tool would read both have their read permission removed", func() {
+		It("names only the file the Go tool would read", func() {
+			repo := newTempGitRepo()
+			commitFiles(repo, map[string]string{"go.mod": goModuleFile, "pkg/a/a.go": "package a\n", "testdata/x.go": "package x\n", "project.json": rootsEmptyCausePolicy})
+			removeReadAccess(filepath.Join(repo, "pkg", "a", "a.go"))
+			removeReadAccess(filepath.Join(repo, "testdata", "x.go"))
+
+			Expect(scanMessage(repo, "--worktree")).To(Equal(goRoots + "hold Go source that could not be read: pkg/a/a.go (permission denied): " + goClosing))
+		})
+	})
+
 	DescribeTable("every Go file under the root has its read permission removed",
 		func(unreadable map[string]string, listed string) {
 			files := map[string]string{"go.mod": goModuleFile, "project.json": rootsEmptyCausePolicy}
