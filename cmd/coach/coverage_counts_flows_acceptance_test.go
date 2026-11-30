@@ -112,25 +112,69 @@ var _ = Describe("The coverage counts are printed only where they are measured (
 			Expect(analyzed).To(Equal(1))
 		})
 
-		// The documented relations (docs/cli-codesignal.md, the coverage paragraph): coverage.files_analyzed counts files analysed
-		// cleanly and coverage.files_unanalyzable the files that were not, a file with a syntax error and a file skipped before
-		// parsing alike; summary.files_analyzed counts the files that were parsed, a syntax error included, and
-		// summary.files_unanalyzed the files skipped before parsing. The numbers come from those definitions and the four
-		// files below, not from the output.
-		It("tells a file with a syntax error from one skipped before parsing", func() {
+		// The documented counts (docs/cli-codesignal.md, the coverage paragraph): coverage.files_analyzed counts the files
+		// analysed cleanly and coverage.files_unanalyzable the files that were not, a file with a syntax error and a file
+		// skipped before parsing alike; summary.files_analyzed counts the files that were parsed, a syntax error included,
+		// and summary.files_unanalyzed the files skipped before parsing. Each row's numbers come from those definitions and
+		// the files it commits, not from the output.
+		It("counts a file with a syntax error as parsed in the summary and as unanalysable in the coverage", func() {
 			repo := newTempGitRepo()
 			commitFile(repo, "a.go", "package a\n\nfunc A() int { return 1 }\n")
 			commitFile(repo, "broken.go", "package a\n\nfunc {\n")
-			commitFile(repo, "bin.go", "package a\n\x00\x00\x00 binary\n")
 			commitFile(repo, "notes.txt", "hello\n")
 
 			coverage, summary := scanReport(repo, "--baseline")
 
-			Expect(coverage).To(HaveKeyWithValue("tracked_files_discovered", json.RawMessage("4")), "a.go, broken.go, bin.go and notes.txt")
+			Expect(coverage).To(HaveKeyWithValue("tracked_files_discovered", json.RawMessage("3")), "a.go, broken.go and notes.txt")
 			Expect(coverage).To(HaveKeyWithValue("files_analyzed", json.RawMessage("1")), "a.go alone is analysed cleanly")
-			Expect(coverage).To(HaveKeyWithValue("files_unanalyzable", json.RawMessage("2")), "broken.go has a syntax error and bin.go is skipped before parsing")
-			Expect(summary.FilesAnalyzed).To(Equal(2), "a.go and broken.go were parsed; a syntax error is parsed")
-			Expect(summary.FilesUnanalyzed).To(Equal(1), "bin.go was skipped before parsing")
+			Expect(coverage).To(HaveKeyWithValue("files_unanalyzable", json.RawMessage("1")), "broken.go has a syntax error")
+			Expect(summary.FilesAnalyzed).To(Equal(2), "a.go and broken.go were parsed")
+			Expect(summary.FilesUnanalyzed).To(Equal(0), "no file was skipped before parsing")
+		})
+
+		It("counts a binary file as unanalysable in the coverage and as unanalysed, not parsed, in the summary", func() {
+			repo := newTempGitRepo()
+			commitFile(repo, "a.go", "package a\n\nfunc A() int { return 1 }\n")
+			commitFile(repo, "bin.go", "package a\n\x00\x00\x00 binary\n")
+
+			coverage, summary := scanReport(repo, "--baseline")
+
+			Expect(coverage).To(HaveKeyWithValue("tracked_files_discovered", json.RawMessage("2")))
+			Expect(coverage).To(HaveKeyWithValue("files_analyzed", json.RawMessage("1")), "a.go")
+			Expect(coverage).To(HaveKeyWithValue("files_unanalyzable", json.RawMessage("1")), "bin.go has NUL bytes and is skipped before parsing")
+			Expect(summary.FilesAnalyzed).To(Equal(1), "bin.go was never parsed")
+			Expect(summary.FilesUnanalyzed).To(Equal(1), "bin.go")
+		})
+
+		It("counts a symbolic link the working tree put in a source file's place as unanalysable and unanalysed", func() {
+			repo := newTempGitRepo()
+			commitFile(repo, "a.go", "package a\n\nfunc A() int { return 1 }\n")
+			commitFile(repo, "c.go", "package a\n\nfunc C() int { return 3 }\n")
+			Expect(os.Remove(filepath.Join(repo, "c.go"))).To(Succeed())
+			Expect(os.Symlink("a.go", filepath.Join(repo, "c.go"))).To(Succeed())
+
+			coverage, summary := scanReport(repo, "--baseline", "--worktree")
+
+			Expect(coverage).To(HaveKeyWithValue("tracked_files_discovered", json.RawMessage("2")))
+			Expect(coverage).To(HaveKeyWithValue("files_analyzed", json.RawMessage("1")), "a.go")
+			Expect(coverage).To(HaveKeyWithValue("files_unanalyzable", json.RawMessage("1")), "c.go is a symbolic link now, and is not followed")
+			Expect(summary.FilesAnalyzed).To(Equal(1))
+			Expect(summary.FilesUnanalyzed).To(Equal(1), "c.go")
+		})
+
+		It("counts a file the working tree made unreadable as unanalysable and unanalysed", func() {
+			repo := newTempGitRepo()
+			commitFile(repo, "a.go", "package a\n\nfunc A() int { return 1 }\n")
+			commitFile(repo, "d.go", "package a\n\nfunc D() int { return 4 }\n")
+			removeReadAccess(filepath.Join(repo, "d.go"))
+
+			coverage, summary := scanReport(repo, "--baseline", "--worktree")
+
+			Expect(coverage).To(HaveKeyWithValue("tracked_files_discovered", json.RawMessage("2")))
+			Expect(coverage).To(HaveKeyWithValue("files_analyzed", json.RawMessage("1")), "a.go")
+			Expect(coverage).To(HaveKeyWithValue("files_unanalyzable", json.RawMessage("1")), "d.go cannot be read")
+			Expect(summary.FilesAnalyzed).To(Equal(1))
+			Expect(summary.FilesUnanalyzed).To(Equal(1), "d.go")
 		})
 
 		It("prints the tracked count as a measured zero on a tree with no tracked file", func() {
