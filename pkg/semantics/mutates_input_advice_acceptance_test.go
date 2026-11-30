@@ -123,6 +123,10 @@ var _ = Describe("The advice of a mutates_input finding names temporal coupling 
 			language: semantics.LanguageTypeScript, path: "example.ts", name: "collect:out", param: "out", confidence: "medium", recommendation: adviceWhenTheFunctionAlsoReturnsAValue,
 			source: "export async function collect(out: string[]): Promise<string> { out.push(\"a\"); return \"a\"; }\n",
 		}),
+		Entry("TypeScript, a Promise with a second type argument is not Promise<void>", adviceRow{
+			language: semantics.LanguageTypeScript, path: "example.ts", name: "collect:out", param: "out", confidence: "medium", recommendation: adviceWhenTheFunctionAlsoReturnsAValue,
+			source: "export function collect(out: string[]): Promise<void, string> { out.push(\"a\"); return Promise.resolve(); }\n",
+		}),
 		Entry("TypeScript, a void type argument of another generic is a result", adviceRow{
 			language: semantics.LanguageTypeScript, path: "example.ts", name: "collect:out", param: "out", confidence: "medium", recommendation: adviceWhenTheFunctionAlsoReturnsAValue,
 			source: "export function collect(out: string[]): Array<void> { out.push(\"a\"); return []; }\n",

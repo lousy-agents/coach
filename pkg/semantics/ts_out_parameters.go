@@ -48,9 +48,6 @@ func tsResultShape(decl engine.Node, source []byte) resultShape {
 
 // tsIsPromiseOfVoid reports whether declared is exactly Promise<void>.
 func tsIsPromiseOfVoid(declared engine.Node, source []byte) bool {
-	if declared.Kind() != "generic_type" {
-		return false
-	}
 	name := declared.ChildByFieldName("name")
 	arguments := declared.ChildByFieldName("type_arguments")
 	if name == nil || arguments == nil || name.Utf8Text(source) != "Promise" {
@@ -58,11 +55,11 @@ func tsIsPromiseOfVoid(declared engine.Node, source []byte) bool {
 	}
 	var typeArguments []engine.Node
 	for i := 0; i < arguments.ChildCount(); i++ {
-		if child := arguments.Child(i); child.Kind() != "<" && child.Kind() != ">" && child.Kind() != "," {
+		if child := arguments.Child(i); child.Kind() != "<" && child.Kind() != ">" {
 			typeArguments = append(typeArguments, child)
 		}
 	}
-	return len(typeArguments) == 1 && typeArguments[0].Kind() == "predefined_type" && typeArguments[0].Utf8Text(source) == "void"
+	return len(typeArguments) == 1 && typeArguments[0].Utf8Text(source) == "void"
 }
 
 // tsDeclaresVoidReturn reports whether decl's return type annotation is
