@@ -15,6 +15,11 @@ import (
 
 const rootsEmptyCausePolicy = `{"schema_version":"1","roots":["."],"layers":[{"name":"handlers","prefixes":["pkg/handlers"]}],"forbidden_imports":[]}` + "\n"
 
+const (
+	rootsEmptyCausePolicyUnderSvc = `{"schema_version":"1","roots":["svc"],"layers":[{"name":"svc","prefixes":["svc"]}],"forbidden_imports":[]}` + "\n"
+	rootsEmptyCausePolicyTwoRoots = `{"schema_version":"1","roots":["a","b"],"layers":[{"name":"a","prefixes":["a"]},{"name":"b","prefixes":["b"]}],"forbidden_imports":[]}` + "\n"
+)
+
 // GitHub issue #1055: project_roots_empty chose its sentence from files_seen=0, so it said "hold no Go source" for roots that
 // do hold Go source Coach did not read. The expectations come from the issue's criteria and docs/cli-codesignal.md's
 // --fail-on-incomplete-coverage contract (a root whose files were not read is incomplete, and the report says why), not from
@@ -57,6 +62,36 @@ var _ = Describe("project_roots_empty names what was observed, not only that fil
 		Entry("under testdata", "testdata/x/x.go"),
 		Entry("under vendor", "vendor/x/x.go"),
 		Entry("under a directory named with a leading dot", ".hidden/x/x.go"),
+	)
+
+	DescribeTable("the module holds no Go file and Go source lies outside every module",
+		func(policy, path, root string, module string) {
+			repo := newTempGitRepo()
+			commitFiles(repo, map[string]string{module + "go.mod": goModuleFile, path: "package x\n", "project.json": policy})
+
+			Expect(scanMessage(repo)).To(Equal("the policy's roots [" + root + "] hold Go source outside every module, so none of it was read: roots_seen=1, files_seen=0; the Go project analysis saw nothing"))
+		},
+		Entry("in a directory beside the module", rootsEmptyCausePolicy, "tools/gen.go", ".", "svc/"),
+		Entry("directly in the root", rootsEmptyCausePolicy, "gen.go", ".", "svc/"),
+	)
+
+	It("names Go source under a directory the Go tool does not read in whichever root holds it", func() {
+		repo := newTempGitRepo()
+		commitFiles(repo, map[string]string{"a/go.mod": goModuleFile, "b/go.mod": goModuleFile, "b/testdata/x.go": "package x\n", "project.json": rootsEmptyCausePolicyTwoRoots})
+
+		Expect(scanMessage(repo)).To(Equal("the policy's roots [a, b] hold Go source only under directories the Go tool does not read (testdata, vendor, or a name that starts with a dot), so none of it was read: roots_seen=2, files_seen=0; the Go project analysis saw nothing"))
+	})
+
+	DescribeTable("a file with its read permission removed is not named when it is not Go source under the roots",
+		func(unreadable string) {
+			repo := newTempGitRepo()
+			commitFiles(repo, map[string]string{"svc/go.mod": goModuleFile, unreadable: "export const A = 1;\n", "project.json": rootsEmptyCausePolicyUnderSvc})
+			removeReadAccess(filepath.Join(repo, filepath.FromSlash(unreadable)))
+
+			Expect(scanMessage(repo, "--worktree")).To(Equal("the policy's roots [svc] hold no Go source: roots_seen=1, files_seen=0; the Go project analysis saw nothing"))
+		},
+		Entry("a TypeScript file under the root", "svc/web/app.ts"),
+		Entry("a Go file outside the roots", "other/x.go"),
 	)
 
 	DescribeTable("every Go file under the root has its read permission removed",
@@ -107,6 +142,8 @@ var _ = Describe("project_roots_empty names what was observed, not only that fil
 			for _, other := range report.ProjectCoverage.Diagnostics {
 				Expect(other.Code).NotTo(Equal("ts_no_project_config"), "a tsconfig.json exists, so it is false that none was discovered: %+v", other)
 			}
+			Expect(report.ProjectProvenance).NotTo(BeNil())
+			Expect(report.ProjectProvenance.Head.Coverage.Model).To(Equal("incomplete"))
 		},
 		Label("ts-project-backend"),
 		// files_seen counts the files the TypeScript analysis was handed: the source and package.json, or package.json alone.
