@@ -35,14 +35,18 @@ func goRootsEmptyMessage(roots []string, counts map[string]int, modulesAbove []s
 }
 
 func modulesAboveClause(roots string, modulesAbove []string) string {
-	remedy := fmt.Sprintf("a root inside that module is not read: Coach reads a Go root only when a module sits at or under it, so name the module's directory as the root, or add a go.mod at or under [%s]", roots)
 	switch len(modulesAbove) {
 	case 0:
 		return ""
 	case 1:
-		return fmt.Sprintf(", and a go.mod sits above them (%s): %s", modulesAbove[0], remedy)
+		return fmt.Sprintf(", and a go.mod sits above them (%s): %s", modulesAbove[0], notReadClause("that module", "the module's", roots))
 	}
-	return fmt.Sprintf(", and go.mod files sit above them (%s): %s", strings.Join(modulesAbove, ", "), remedy)
+	return fmt.Sprintf(", and go.mod files sit above them (%s): %s", strings.Join(modulesAbove, ", "), notReadClause("those modules", "a module's", roots))
+}
+
+// notReadClause says that a root inside the module or modules above the roots is not read, and what to do about it.
+func notReadClause(modules, directory, roots string) string {
+	return fmt.Sprintf("a root inside %s is not read: Coach reads a Go root only when a module sits at or under it, so name %s directory as the root, or add a go.mod at or under [%s]", modules, directory, roots)
 }
 
 // withEmptyTSProjectsJudged does the same for the head side of a TypeScript
