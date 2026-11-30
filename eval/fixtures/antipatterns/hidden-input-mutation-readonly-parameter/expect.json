@@ -17,7 +17,8 @@
         "confidence": "medium",
         "recommendation": {
           "contains": [
-            "temporal coupling"
+            "temporal coupling",
+            "nothing in the signature says so"
           ],
           "excludes": [
             "as its output"
