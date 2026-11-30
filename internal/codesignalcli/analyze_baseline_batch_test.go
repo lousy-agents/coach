@@ -36,7 +36,7 @@ func TestAnalyzeBaselineInterleavedReadFailures(t *testing.T) {
 		{Path: "c.go", Language: semantics.LanguageGo},
 	}
 
-	report, err := AnalyzeBaseline(context.Background(), dir, headSHA, files, nil, "", codesignal.Coverage{TrackedFilesDiscovered: 5}, nil)
+	report, err := AnalyzeBaseline(context.Background(), dir, headSHA, files, nil, "", codesignal.Coverage{TrackedFilesDiscovered: codesignal.Counted(5)}, nil)
 	if err != nil {
 		t.Fatalf("AnalyzeBaseline: unexpected error: %v", err)
 	}
@@ -58,10 +58,10 @@ func TestAnalyzeBaselineInterleavedReadFailures(t *testing.T) {
 	if report.Coverage == nil {
 		t.Fatal("report.Coverage = nil, want non-nil")
 	}
-	if report.Coverage.FilesAnalyzed != 3 {
-		t.Errorf("report.Coverage.FilesAnalyzed = %d, want 3 (a.go, b.go, c.go)", report.Coverage.FilesAnalyzed)
+	if codesignal.Count(report.Coverage.FilesAnalyzed) != 3 {
+		t.Errorf("report.Coverage.FilesAnalyzed = %d, want 3 (a.go, b.go, c.go)", codesignal.Count(report.Coverage.FilesAnalyzed))
 	}
-	if report.Coverage.FilesUnanalyzable != 2 {
-		t.Errorf("report.Coverage.FilesUnanalyzable = %d, want 2 (missing1.go, missing2.go)", report.Coverage.FilesUnanalyzable)
+	if codesignal.Count(report.Coverage.FilesUnanalyzable) != 2 {
+		t.Errorf("report.Coverage.FilesUnanalyzable = %d, want 2 (missing1.go, missing2.go)", codesignal.Count(report.Coverage.FilesUnanalyzable))
 	}
 }

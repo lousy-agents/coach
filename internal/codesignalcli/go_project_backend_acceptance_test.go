@@ -50,7 +50,7 @@ var _ = Describe("Go layer-bypass search coverage folding into project lifecycle
 			ConfigDigest: projectconfig.Digest(goLayerBypassSearchConfigJSON),
 			Backend:      NewGoProjectBackend(),
 		}
-		report, err := AnalyzeBaseline(context.Background(), dir, sha, files, nil, "", codesignal.Coverage{TrackedFilesDiscovered: 1}, project)
+		report, err := AnalyzeBaseline(context.Background(), dir, sha, files, nil, "", codesignal.Coverage{TrackedFilesDiscovered: codesignal.Counted(1)}, project)
 		Expect(err).NotTo(HaveOccurred())
 
 		Expect(report.ProjectChanges).To(HaveLen(1), "the high-confidence witness must still surface as a ProjectChange even though the search was incomplete")
@@ -85,7 +85,7 @@ var _ = Describe("Go layer-bypass search coverage folding into project lifecycle
 			ConfigDigest: projectconfig.Digest(goLayerBypassSearchConfigJSON),
 			Backend:      NewGoProjectBackend(),
 		}
-		report, err := AnalyzeBaseline(context.Background(), dir, sha, files, nil, "", codesignal.Coverage{TrackedFilesDiscovered: 1}, project)
+		report, err := AnalyzeBaseline(context.Background(), dir, sha, files, nil, "", codesignal.Coverage{TrackedFilesDiscovered: codesignal.Counted(1)}, project)
 		Expect(err).NotTo(HaveOccurred())
 
 		Expect(calls).To(Equal(1), "the bypass seam must actually have been invoked, or the MaxSearchNodes assertion below is vacuous")
@@ -146,7 +146,7 @@ func neverChangesWhichFindingsRealGoBackend() {
 			ConfigDigest: projectconfig.Digest(cfg),
 			Backend:      NewGoProjectBackend(),
 		}
-		report, err := AnalyzeBaseline(context.Background(), dir, sha, files, nil, "", codesignal.Coverage{TrackedFilesDiscovered: 2}, project)
+		report, err := AnalyzeBaseline(context.Background(), dir, sha, files, nil, "", codesignal.Coverage{TrackedFilesDiscovered: codesignal.Counted(2)}, project)
 		Expect(err).NotTo(HaveOccurred())
 		return report
 	}

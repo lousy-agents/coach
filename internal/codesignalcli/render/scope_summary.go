@@ -45,9 +45,9 @@ func renderBaselineSummary(b *strings.Builder, report *codesignal.Report) {
 
 	var tracked, analyzed, unanalyzable, unsupported, excluded int
 	if report.Coverage != nil {
-		tracked = report.Coverage.TrackedFilesDiscovered
-		analyzed = report.Coverage.FilesAnalyzed
-		unanalyzable = report.Coverage.FilesUnanalyzable
+		tracked = codesignal.Count(report.Coverage.TrackedFilesDiscovered)
+		analyzed = codesignal.Count(report.Coverage.FilesAnalyzed)
+		unanalyzable = codesignal.Count(report.Coverage.FilesUnanalyzable)
 		unsupported = sumCoverageGroups(report.Coverage.Unsupported)
 		excluded = sumCoverageGroups(report.Coverage.Excluded)
 	}

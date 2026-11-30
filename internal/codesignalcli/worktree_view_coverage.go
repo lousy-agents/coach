@@ -8,9 +8,7 @@ import "github.com/lousy-agents/coach/pkg/codesignal"
 // unanalyzable. Either way discovered stays equal to the sum of its parts.
 func (v *WorktreeView) coverageForAbsentSource(coverage codesignal.Coverage, name string) codesignal.Coverage {
 	if v.removed[name] {
-		coverage.TrackedFilesDiscovered--
-		return coverage
+		return coverage.WithTrackedChange(-1)
 	}
-	coverage.FilesUnanalyzable++
-	return coverage
+	return coverage.WithUnanalyzableChange(1)
 }

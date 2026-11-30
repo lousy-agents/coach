@@ -40,7 +40,7 @@ var _ = Describe("Report shape: always-present top-level keys, Coverage members,
 	When("a schema-1 baseline-mode Input has a non-nil Coverage with nil Unsupported/Excluded slices", func() {
 		It("still serializes coverage.unsupported and coverage.excluded as present, empty arrays rather than null", func() {
 			report := build(codesignal.Options{Baseline: true}, codesignal.Input{
-				Coverage: &codesignal.Coverage{TrackedFilesDiscovered: 3, FilesAnalyzed: 3},
+				Coverage: &codesignal.Coverage{TrackedFilesDiscovered: codesignal.Counted(3), FilesAnalyzed: codesignal.Counted(3)},
 			})
 			fields := rawReportFields(report)
 

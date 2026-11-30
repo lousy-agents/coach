@@ -43,3 +43,16 @@ func underAnyRoot(name string, roots []string) bool {
 	}
 	return false
 }
+
+// unreadableSources is the changed files the overlay could not read, with the cause a reader sees. The head snapshot lacks
+// them, so a project analysis that finds no file under its roots can name them as the reason.
+func (v *WorktreeView) unreadableSources() []UnreadableSource {
+	if v == nil {
+		return nil
+	}
+	sources := make([]UnreadableSource, 0, len(v.outcome.Unreadable))
+	for _, entry := range v.outcome.Unreadable {
+		sources = append(sources, UnreadableSource{Path: entry.Path, Cause: unreadableCause(entry.Reason)})
+	}
+	return sources
+}

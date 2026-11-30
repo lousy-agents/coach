@@ -132,7 +132,7 @@ func (b *tsProjectBackend) Analyze(ctx context.Context, req ProjectBackendReques
 		return nil, err
 	}
 
-	head.coverage = withEmptyTSProjectsJudged(head.coverage, config.Roots)
+	head.coverage = withEmptyTSProjectsJudged(withUnreadableTSConfigJudged(head.coverage, config.Roots, req.HeadUnreadable), config.Roots)
 	head.phases.model = withEmptyTSProjectsJudged(head.phases.model, config.Roots)
 
 	result := &ProjectBackendResult{

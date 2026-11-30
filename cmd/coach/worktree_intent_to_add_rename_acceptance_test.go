@@ -98,8 +98,8 @@ var _ = Describe("coach codesignal --worktree treats an intent-to-add rename as 
 
 			coverage := baseline(movedWithIntentToAdd()).Coverage
 
-			Expect(coverage.TrackedFilesDiscovered).To(Equal(control.Coverage.TrackedFilesDiscovered))
-			Expect(coverage.FilesAnalyzed).To(Equal(control.Coverage.FilesAnalyzed))
+			Expect(codesignal.Count(coverage.TrackedFilesDiscovered)).To(Equal(codesignal.Count(control.Coverage.TrackedFilesDiscovered)))
+			Expect(codesignal.Count(coverage.FilesAnalyzed)).To(Equal(codesignal.Count(control.Coverage.FilesAnalyzed)))
 		})
 	})
 })

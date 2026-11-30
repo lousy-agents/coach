@@ -16,6 +16,6 @@ func WithUnsupportedFile(coverage codesignal.Coverage, path string) codesignal.C
 		counts[group.Language] += group.Count
 	}
 	coverage.Unsupported = unsupportedGroups(counts)
-	coverage.TrackedFilesDiscovered++
+	coverage = coverage.WithTrackedChange(1)
 	return coverage
 }

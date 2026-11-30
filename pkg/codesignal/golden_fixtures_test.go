@@ -158,9 +158,9 @@ func baselineScenarioInput() Input {
 	return Input{
 		Scope: Scope{Revision: "abc123"},
 		Coverage: &Coverage{
-			TrackedFilesDiscovered: 12,
-			FilesAnalyzed:          10,
-			FilesUnanalyzable:      2,
+			TrackedFilesDiscovered: Counted(12),
+			FilesAnalyzed:          Counted(10),
+			FilesUnanalyzable:      Counted(2),
 			Unsupported: []CoverageGroup{
 				{Reason: "unsupported_language", Language: "python", Count: 1},
 			},
