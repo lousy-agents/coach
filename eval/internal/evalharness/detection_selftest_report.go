@@ -46,13 +46,22 @@ func (r *selftestReport) record(result mutationResult) {
 	r.Summary.NotKilled++
 }
 
-// printNotKilled names, on the error output, each mutation that did not turn its rule red.
-func (r selftestReport) printNotKilled(stderr io.Writer) {
+// verdict names, on the error output, each mutation that did not turn its rule red, and is the exit status of the run:
+// a run with no mutation in it is not a pass, because zero kills of zero mutations says nothing about the detector.
+func (r selftestReport) verdict(stderr io.Writer) int {
 	for _, result := range r.Mutations {
 		if result.Outcome != mutationKilled {
 			fmt.Fprintf(stderr, "not killed: %s: %s: %s\n", result.Name, result.Outcome, result.Detail)
 		}
 	}
+	switch {
+	case len(r.Mutations) == 0:
+		fmt.Fprintln(stderr, "coach-eval detection-selftest: no covered rule has a mutation: the pack and the fixtures cover no rule the override can change, so H3 was not shown able to go red")
+		return SelftestNothingToMutate
+	case r.Summary.NotKilled > 0:
+		return SelftestNotKilled
+	}
+	return SelftestOK
 }
 
 func (r selftestReport) print(stdout io.Writer) {

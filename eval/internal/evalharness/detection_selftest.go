@@ -11,14 +11,18 @@ const (
 	SelftestOK             = 0
 	SelftestNotKilled      = 1
 	SelftestOverrideAbsent = 2
+	// SelftestNothingToMutate is the same status as an absent override: a precondition of the proof failed, so nothing
+	// was shown either way.
+	SelftestNothingToMutate = 2
 )
 
 // DetectionSelftest proves that H3 can go red. It runs the detection on an unmodified coach, which must be green, and
 // then once per mutation of a covered rule (a disabled rule, a lowered threshold) with the override of a coach built
 // with -tags coach_eval_override. A mutation is killed when the detection exits 1 and the row of the rule it targets is
 // the red one; a red row of another rule, a green run and a coach that exits non-zero are not kills. It exits 1 when a
-// mutation is not killed or the baseline is not green, and 2 when the coach has no override, or the input is unusable;
-// it has no way to skip (design sections 8 and 10).
+// mutation is not killed or the baseline is not green, and 2 when the coach has no override, the input is unusable or no
+// covered rule had a mutation to run, since a run that killed nothing and ran nothing proves nothing; it has no way to
+// skip (design sections 8 and 10).
 func DetectionSelftest(args []string, stdout, stderr io.Writer) int {
 	options, err := parseDetectionOptions(args, stderr)
 	if err != nil {
@@ -40,11 +44,7 @@ func DetectionSelftest(args []string, stdout, stderr io.Writer) int {
 		report.mutate(rule, jsonArgs)
 	}
 	report.print(stdout)
-	report.printNotKilled(stderr)
-	if report.Summary.NotKilled > 0 {
-		return SelftestNotKilled
-	}
-	return SelftestOK
+	return report.verdict(stderr)
 }
 
 // mutate runs the mutations of one rule, or lists it with the reason it has none.
