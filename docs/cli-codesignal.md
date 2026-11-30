@@ -1033,8 +1033,11 @@ code.
 present on every scan. The three counts `tracked_files_discovered`,
 `files_analyzed` and `files_unanalyzable` are accounting for the whole
 repository, which only a baseline scan measures. Under `--baseline`, with or
-without `--worktree`, all three are present, a measured zero prints as `0`, and
-`files_analyzed` agrees with `summary.files_analyzed`. Under `--base`, and under
+without `--worktree`, all three are present and a measured zero prints as `0`.
+There, `summary.files_analyzed` is `coverage.files_analyzed` plus
+`coverage.files_unanalyzable`: a file that cannot be analysed (a syntax error,
+an unreadable file) is in the summary's count and in `files_unanalyzable`, not
+in `coverage.files_analyzed`. Under `--base`, and under
 `--worktree` without `--baseline`, they are absent: a diff does not measure the
 repository, and a count it did not measure is not printed as `0`. In those flows
 `summary.files_analyzed` is the number of files the scan analysed.
