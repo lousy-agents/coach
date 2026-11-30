@@ -784,7 +784,6 @@ path: websockets/v1/vendor/github.com/gorilla/websocket/client.go
           <div class="gap-title">
             <h3>A source file that cannot be read is named and makes coverage incomplete (package specs; CLI not reproduced)</h3>
             <span class="chip closed">closed</span>
-            
           </div>
           <p>The fix is held by the <code>pkg/projectmodel</code> specs and the CLI rows added with it. Pass 52 did not reproduce the red at the CLI: under <code>--worktree</code> an edited unreadable file was already named and already made coverage incomplete before the fix, and a missing committed object is unreachable on git 2.43.0. It is archived on spec evidence, and the page does not claim more. The CLI rows skip as root. The message the Go scan gives when the only Go file is unreadable is <a href="https://github.com/lousy-agents/coach/issues/1055">#1055</a>.</p>
           <div class="tracks">
