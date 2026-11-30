@@ -25,6 +25,7 @@ func (c *featureCollector) checkMutatesInput(decl engine.Node, source []byte) {
 	}
 
 	c.mutatesDecl = locationFromNode(decl).StartByte
+	c.mutatesResult = goResultShape(decl, source)
 	c.findAssignments(body, source, funcName, mutableParams)
 }
 
@@ -70,5 +71,5 @@ func (c *featureCollector) findAssignments(n engine.Node, source []byte, funcNam
 
 func (c *featureCollector) recordMutatesInput(funcName, paramName string, target engine.Node, source []byte) {
 	group := mutatesInputGroup{declaration: c.mutatesDecl, paramName: paramName}
-	c.findings = c.mutatesInput.record(c.findings, group, funcName, target)
+	c.findings = c.mutatesInput.record(c.findings, group, funcName, target, c.mutatesResult)
 }

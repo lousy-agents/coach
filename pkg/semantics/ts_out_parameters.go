@@ -32,6 +32,18 @@ func tsDeclaredOutParameters(decl engine.Node, source []byte) map[string]tsDecla
 	return outputs
 }
 
+// tsResultShape reads what decl declares it returns, and infers nothing: no annotation is undeclared, `void` is none,
+// and any other type, Promise<void> and undefined included, is a value.
+func tsResultShape(decl engine.Node, source []byte) resultShape {
+	if tsAnnotatedType(decl.ChildByFieldName("return_type")) == nil {
+		return resultShapeUndeclared
+	}
+	if tsDeclaresVoidReturn(decl, source) {
+		return resultShapeNone
+	}
+	return resultShapeValue
+}
+
 // tsDeclaresVoidReturn reports whether decl's return type annotation is
 // exactly void. Promise<void>, undefined and a missing annotation are not.
 func tsDeclaresVoidReturn(decl engine.Node, source []byte) bool {

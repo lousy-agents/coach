@@ -36,6 +36,7 @@ func (c *tsFeatureCollector) recordMutatesInput(base engine.Node, evidence engin
 	var owner string
 	var declaration uint
 	var output tsDeclaredOutParameter
+	var shape resultShape
 	declaredOutput := false
 	found := false
 	for i := len(scopes) - 1; i >= 0; i-- {
@@ -49,6 +50,7 @@ func (c *tsFeatureCollector) recordMutatesInput(base engine.Node, evidence engin
 		owner = scopes[i].ownerName
 		declaration = scopes[i].declaration
 		output, declaredOutput = scopes[i].outParameters[name]
+		shape = scopes[i].result
 		found = true
 		break
 	}
@@ -57,7 +59,7 @@ func (c *tsFeatureCollector) recordMutatesInput(base engine.Node, evidence engin
 	}
 
 	group := mutatesInputGroup{declaration: declaration, paramName: name}
-	c.findings = c.mutatesInput.record(c.findings, group, owner, evidence)
+	c.findings = c.mutatesInput.record(c.findings, group, owner, evidence, shape)
 	if declaredOutput {
 		c.settleOutParameterFinding(group, output.contradictedBy(written, source))
 	}
@@ -75,8 +77,8 @@ func (c *tsFeatureCollector) settleOutParameterFinding(group mutatesInputGroup, 
 	}
 	finding := &c.findings[c.mutatesInput[group]]
 	if c.contradictedOutputs[group] {
-		*finding = asHiddenMutationFinding(*finding)
+		*finding = asHiddenMutationFinding(*finding, group.paramName)
 		return
 	}
-	*finding = asDeclaredOutParameterFinding(*finding)
+	*finding = asDeclaredOutParameterFinding(*finding, group.paramName)
 }

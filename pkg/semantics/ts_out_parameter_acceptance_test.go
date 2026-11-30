@@ -10,13 +10,10 @@ import (
 	"github.com/lousy-agents/coach/pkg/semantics"
 )
 
-// todaysMutatesInputRecommendation and todaysMutatesInputConfidence are the
-// values GitHub issue #268 says every mutates_input finding carries before
-// the change, and the ones its acceptance criteria 4 to 6 require to be kept.
-const (
-	todaysMutatesInputRecommendation = "Return a copy instead of mutating the caller's value, or document/rename this function to make the in-place mutation explicit."
-	todaysMutatesInputConfidence     = "medium"
-)
+// todaysMutatesInputConfidence is the confidence GitHub issue #268 says every mutates_input finding carries before the
+// change, and the one its acceptance criteria 4 to 6 require to be kept. The advice of a finding that is not a declared
+// out-parameter used to be one fixed sentence; since #1066 it names temporal coupling and follows the result shape.
+const todaysMutatesInputConfidence = "medium"
 
 var returnInstruction = regexp.MustCompile(`(?i)\breturn\b`)
 
@@ -56,7 +53,8 @@ func mutationNamed(findings []semantics.Finding, name string) semantics.Finding 
 func expectKeepsTodaysAdvice(finding semantics.Finding) {
 	GinkgoHelper()
 	Expect(finding.Confidence).To(Equal(todaysMutatesInputConfidence))
-	Expect(finding.Recommendation).To(Equal(todaysMutatesInputRecommendation))
+	Expect(finding.Recommendation).To(ContainSubstring("temporal coupling"))
+	Expect(finding.Recommendation).NotTo(ContainSubstring("declared out-parameter"), "a finding that is not a declared output does not get the out-parameter advice")
 }
 
 func expectOutParameterAdvice(finding semantics.Finding) {
@@ -65,7 +63,7 @@ func expectOutParameterAdvice(finding semantics.Finding) {
 	Expect(confidenceRank[finding.Confidence]).To(BeNumerically("<", confidenceRank[todaysMutatesInputConfidence]),
 		"a declared out-parameter is reported with lower confidence than today's %q", todaysMutatesInputConfidence)
 	Expect(finding.Recommendation).NotTo(BeEmpty())
-	Expect(finding.Recommendation).NotTo(Equal(todaysMutatesInputRecommendation))
+	Expect(finding.Recommendation).To(ContainSubstring("temporal coupling"))
 	Expect(returnInstruction.MatchString(finding.Recommendation)).To(BeFalse(),
 		"the advice must not tell the caller to return the value of a void function: %q", finding.Recommendation)
 	Expect(finding.Recommendation).To(ContainSubstring("out-parameter"))
