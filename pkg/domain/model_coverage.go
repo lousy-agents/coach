@@ -45,6 +45,18 @@ const DiagRootSourcesUnlisted = "project_root_sources_unlisted"
 // lists, so the layer rules did not read them.
 const DiagLayerSourcesUnlisted = "project_layer_sources_unlisted"
 
+// DiagTestSourcesUnlisted is informational: under --scope production, test files that no source resolver lists are
+// outside the scan, and --scope all would count them. It never changes `complete`. The counts are the
+// CountTestSourcesSeen and CountTestSourcesUnlisted keys of Coverage.Counts. Neither names a resolver.
+const DiagTestSourcesUnlisted = "project_test_sources_unlisted"
+
+// CountTestSourcesSeen is the test files under the declared roots; CountTestSourcesUnlisted is those among them that no
+// source resolver lists.
+const (
+	CountTestSourcesSeen     = "test_sources_seen"
+	CountTestSourcesUnlisted = "test_sources_unlisted"
+)
+
 func CanonicalCoverage(in Coverage) Coverage {
 	if len(in.Diagnostics) == 0 {
 		return in

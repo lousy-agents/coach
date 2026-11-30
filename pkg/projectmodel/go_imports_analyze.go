@@ -24,12 +24,12 @@ func analyzeGoSources(
 	packageFiles map[string][]string,
 	fileModule map[string]string,
 	budgets GoBudgets,
-	testOnly func(path string) bool,
+	rules sourceScope,
 ) (files []File, edges []ImportEdge, unresolvedEdges, excludedEdges int, truncated, skipped bool, diagnostics []Diagnostic) {
 	admitted, truncated := admitGoSources(snapshot, allFiles, budgets)
 	results := analyzeAdmittedGoSources(admitted, imports, workers)
 
-	analysis := goSourceAnalysis{files: make([]File, 0, len(admitted)), truncated: truncated, testOnly: testOnly}
+	analysis := goSourceAnalysis{files: make([]File, 0, len(admitted)), truncated: truncated, rules: rules}
 	for i, source := range admitted {
 		analysis.add(source, results[i], modules, packageFiles, fileModule)
 	}
@@ -45,7 +45,7 @@ type goSourceAnalysis struct {
 	// skipped is whether a first-party file was left out of the model, because it could not be read or parsed.
 	skipped     bool
 	diagnostics []Diagnostic
-	testOnly    func(path string) bool
+	rules       sourceScope
 }
 
 // add reports one admitted file with the result of analysing it.
@@ -92,11 +92,8 @@ func (a *goSourceAnalysis) add(
 	}
 }
 
-// isFirstParty is whether a file that could not be parsed is one whose absence makes the model incomplete: not a test
-// the classifier calls test_only, and not under a directory the Go tool does not read (#1065).
+// isFirstParty is whether a file that could not be parsed is one whose absence makes the model incomplete: in scope
+// (a test file is in scope only under --scope all), and not under a directory the Go tool does not read (#1065).
 func (a *goSourceAnalysis) isFirstParty(file string) bool {
-	if a.testOnly != nil && a.testOnly(file) {
-		return false
-	}
-	return !underUnreadDirectory(".", file)
+	return a.rules.inScope(file) && !underUnreadDirectory(".", file)
 }

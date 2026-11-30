@@ -6,7 +6,6 @@ import (
 	"github.com/lousy-agents/coach/internal/codesignalcli"
 	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectconfig"
-	"github.com/lousy-agents/coach/internal/codesignalcli/sourcescope"
 	"github.com/lousy-agents/coach/pkg/codesignal"
 )
 
@@ -74,7 +73,6 @@ func analysisOf(choice policyChoice, source policyref.Ref, language chosenProjec
 			ConfigDigest:  choice.scope.Digest,
 			PolicyScope:   choice.scope,
 			Backend:       backend,
-			TestOnly:      sourcescope.IsTestOnlyPath,
 		},
 		diagnostics: withoutOutdatedDeprecation(diags, choice.scope.Path),
 		language:    language.scope.Language,

@@ -6,26 +6,26 @@ import (
 	"sort"
 )
 
-// LayerSourceGapDiagnostics names each policy layer that contains TypeScript sources no tsconfig read in the scan
-// lists, with the count of them: the layer rules did not read those files. A file is counted once, however many roots
+// LayerSourceGapDiagnostics names each policy layer that contains first-party TypeScript sources no tsconfig read in the
+// scan lists, with the count of them and the first few paths (model.RootScopes already holds only the first-party ones): the layer rules did not read those files. A file is counted once, however many roots
 // hold it and however many of the layer's prefixes contain it. Only the policy's roots are read. With no tsconfig opened
 // every source is unlisted and `ts_no_project_config` has said so, so no layer is named.
-func LayerSourceGapDiagnostics(model Model, policy ProjectScopePolicy) []Diagnostic {
-	if model.Coverage.Counts["tsconfig_count"] == 0 {
+func LayerSourceGapDiagnostics(model Model, policy ProjectScopePolicy, testOnly func(path string) bool) []Diagnostic {
+	if !sourceResolverOpened(model.Coverage.Counts) {
 		return nil
 	}
 	unlisted := unlistedPathsUnderRoots(model.RootScopes, policy.Roots)
 	var diagnostics []Diagnostic
 	for _, layer := range policy.Layers {
-		count := countContainedBy(layer, unlisted)
-		if count == 0 {
+		contained := containedBy(layer, unlisted)
+		if len(contained) == 0 {
 			continue
 		}
-		subject, _, pronoun := sourcesPhrase(count)
+		subject, _, pronoun := sourcesPhrase(len(contained))
 		diagnostics = append(diagnostics, Diagnostic{
 			Code: DiagLayerSourcesUnlisted,
-			Message: fmt.Sprintf("layer %q: %s listed by no tsconfig.json read in this scan, so the layer rules did not read %s; widen the include of the tsconfig.json that covers the layer's files, or remove %s from its exclude (analysing several tsconfigs is a documented limit, #628)",
-				layer.Name, subject, pronoun, pronoun),
+			Message: fmt.Sprintf("layer %q: %s listed by no tsconfig.json read in this scan (%s), so the layer rules did not read %s; widen the include of the tsconfig.json that covers the layer's files, or remove %s from its exclude%s (analysing several tsconfigs is a documented limit, #628)",
+				layer.Name, subject, namedPaths(contained), pronoun, pronoun, scopeRemedy(anyMatches(contained, testOnly))),
 		})
 	}
 	return diagnostics
@@ -60,12 +60,12 @@ func sortedUnique(lists [][]string) []string {
 	return paths
 }
 
-func countContainedBy(layer ProjectScopePolicyLayer, paths []string) int {
-	count := 0
+func containedBy(layer ProjectScopePolicyLayer, paths []string) []string {
+	var contained []string
 	for _, p := range paths {
 		if layerMatchesAnyPath(layer, []string{p}) {
-			count++
+			contained = append(contained, p)
 		}
 	}
-	return count
+	return contained
 }

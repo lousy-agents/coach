@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/lousy-agents/coach/pkg/codesignal"
+	"github.com/lousy-agents/coach/pkg/domain"
 )
 
 // maxFirstScreenCauses bounds the causes the header names, so a scan that fails everywhere still opens on one screen;
@@ -22,8 +23,10 @@ func renderProjectCoverageLine(b *strings.Builder, report *codesignal.Report) {
 	switch {
 	case !sides.head && !sides.base:
 		b.WriteString("project coverage: complete\n")
+		writeTestSourcesNote(b, report)
 	case !sides.head:
 		fmt.Fprintf(b, "project coverage: head complete; base %s INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings\n", shortRevision(report.Scope.Base))
+		writeTestSourcesNote(b, report)
 		writeBaseCauses(b, report, "  ")
 	default:
 		writeIncompleteHead(b, report)
@@ -32,6 +35,27 @@ func renderProjectCoverageLine(b *strings.Builder, report *codesignal.Report) {
 			writeBaseCauses(b, report, "    ")
 		}
 	}
+}
+
+// writeTestSourcesNote says on the first screen that the scope left unlisted test files out, so a reader of
+// `project coverage: complete` knows `--scope all` would read otherwise. It prints nothing when the report carries no
+// such diagnostic. It never changes the coverage line it follows.
+func writeTestSourcesNote(b *strings.Builder, report *codesignal.Report) {
+	counts := report.ProjectCoverage.Counts
+	if !hasCoverageDiagnostic(report.ProjectCoverage, domain.DiagTestSourcesUnlisted) {
+		return
+	}
+	fmt.Fprintf(b, "note: %d of %d test files are listed by no tsconfig.json; --scope all would report project coverage incomplete\n",
+		counts[domain.CountTestSourcesUnlisted], counts[domain.CountTestSourcesSeen])
+}
+
+func hasCoverageDiagnostic(coverage *domain.Coverage, code string) bool {
+	for _, diagnostic := range coverage.Diagnostics {
+		if diagnostic.Code == code {
+			return true
+		}
+	}
+	return false
 }
 
 func writeIncompleteHead(b *strings.Builder, report *codesignal.Report) {

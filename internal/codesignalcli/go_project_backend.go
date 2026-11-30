@@ -143,7 +143,7 @@ func (b *goProjectBackend) Analyze(ctx context.Context, req ProjectBackendReques
 	bypassLayer, hasBypassLayer := goBypassLayerFromConfig(config)
 
 	memo := newGoAnalysisMemo()
-	head, err := b.evaluateRevision(ctx, snapshotOpenerOrCommitted(req.HeadSnapshot), req.Dir, req.HeadRevision, config.Roots, policy, bypassLayer, hasBypassLayer, req.ConfigDigest, memo, req.TestOnly)
+	head, err := b.evaluateRevision(ctx, snapshotOpenerOrCommitted(req.HeadSnapshot), req.Dir, req.HeadRevision, config.Roots, policy, bypassLayer, hasBypassLayer, req.ConfigDigest, memo, req.TestOnly, req.IncludesTests)
 	if err != nil {
 		return nil, err
 	}
@@ -161,7 +161,7 @@ func (b *goProjectBackend) Analyze(ctx context.Context, req ProjectBackendReques
 		return result, nil
 	}
 
-	base, err := b.evaluateRevision(ctx, committedSnapshot, req.Dir, req.BaseRevision, config.Roots, policy, bypassLayer, hasBypassLayer, req.ConfigDigest, memo, req.TestOnly)
+	base, err := b.evaluateRevision(ctx, committedSnapshot, req.Dir, req.BaseRevision, config.Roots, policy, bypassLayer, hasBypassLayer, req.ConfigDigest, memo, req.TestOnly, req.IncludesTests)
 	if err != nil {
 		return nil, err
 	}
@@ -202,7 +202,7 @@ type goRevisionEvaluation struct {
 // -- exactly like any other incomplete project-model phase, rather than
 // silently reporting a "resolved"/"introduced"/"existing" claim on a witness
 // that only disappeared because the search was truncated.
-func (b *goProjectBackend) evaluateRevision(ctx context.Context, open SnapshotOpener, dir, revision string, roots []string, policy codesignal.LayerPolicy, bypassLayer projectmodel.BypassLayer, hasBypassLayer bool, configDigest string, memo *projectmodel.GoAnalysisMemo, testOnly func(path string) bool) (goRevisionEvaluation, error) {
+func (b *goProjectBackend) evaluateRevision(ctx context.Context, open SnapshotOpener, dir, revision string, roots []string, policy codesignal.LayerPolicy, bypassLayer projectmodel.BypassLayer, hasBypassLayer bool, configDigest string, memo *projectmodel.GoAnalysisMemo, testOnly func(path string) bool, includesTests bool) (goRevisionEvaluation, error) {
 	snapshot, err := open(dir, revision)
 	if err != nil {
 		return goRevisionEvaluation{}, fmt.Errorf("coach: building Go snapshot at revision %q: %w", revision, err)
@@ -213,10 +213,11 @@ func (b *goProjectBackend) evaluateRevision(ctx context.Context, open SnapshotOp
 		Revision:     revision,
 		ConfigDigest: configDigest,
 	}, projectmodel.GoBuildOptions{
-		Roots:    roots,
-		Budgets:  goProjectBudgets,
-		Memo:     memo,
-		TestOnly: testOnly,
+		Roots:         roots,
+		Budgets:       goProjectBudgets,
+		Memo:          memo,
+		TestOnly:      testOnly,
+		IncludesTests: includesTests,
 	})
 	if err != nil {
 		return goRevisionEvaluation{}, fmt.Errorf("coach: building Go project model at revision %q: %w", revision, err)

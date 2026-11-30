@@ -32,7 +32,7 @@ func TestWhenNoTsconfigWasOpenedNoLayerIsNamed(t *testing.T) {
 	}
 	policy := ProjectScopePolicy{Roots: []string{"src"}, Layers: []ProjectScopePolicyLayer{{Name: "store", Prefixes: []string{"src/store"}}}}
 
-	if diagnostics := LayerSourceGapDiagnostics(model, policy); len(diagnostics) != 0 {
+	if diagnostics := LayerSourceGapDiagnostics(model, policy, nil); len(diagnostics) != 0 {
 		t.Errorf("diagnostics = %+v; want none", diagnostics)
 	}
 }

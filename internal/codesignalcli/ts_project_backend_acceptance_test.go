@@ -47,7 +47,7 @@ var _ = Describe("tsProjectBackend.evaluateRevision", func() {
 			policy := codesignal.LayerPolicy{}
 			b := &tsProjectBackend{}
 
-			evaluation, err := b.evaluateRevision(context.Background(), committedSnapshot, dir, revision, runtime, roots, policy, projectmodel.BypassLayer{}, false, "pcfg_test", nil)
+			evaluation, err := b.evaluateRevision(context.Background(), committedSnapshot, dir, revision, runtime, roots, policy, projectmodel.BypassLayer{}, false, "pcfg_test", nil, false)
 
 			Expect(err).To(HaveOccurred(), "expected a policy root with no matching root_scopes entry to surface as a real Go error, not a soft-skipped nil project scope")
 			Expect(evaluation.scope).To(BeNil())

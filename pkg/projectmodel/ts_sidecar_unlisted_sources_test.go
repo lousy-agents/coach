@@ -21,7 +21,7 @@ type unlistedRootCase struct {
 }
 
 func (c unlistedRootCase) check(t *testing.T) {
-	diagnostics := rootSourcesUnlistedDiagnostics([]RootScope{c.scope})
+	diagnostics := rootSourcesUnlistedDiagnostics([]RootScope{c.scope}, nil)
 
 	if (len(diagnostics) == 1) != c.diagnosed {
 		t.Fatalf("rootSourcesUnlistedDiagnostics = %+v; want diagnosed %v", diagnostics, c.diagnosed)
@@ -44,7 +44,7 @@ func TestARootWithUnlistedSourcesIsNamed(t *testing.T) {
 func TestTheRootDiagnosticNamesTheRootTheCountAndTheLimit(t *testing.T) {
 	scope := RootScope{Root: "b", UnlistedPaths: []string{"b/y.ts", "b/z.tsx", "b/w.ts"}}
 
-	diagnostics := rootSourcesUnlistedDiagnostics([]RootScope{scope})
+	diagnostics := rootSourcesUnlistedDiagnostics([]RootScope{scope}, nil)
 
 	if len(diagnostics) != 1 {
 		t.Fatalf("diagnostics = %+v; want one", diagnostics)

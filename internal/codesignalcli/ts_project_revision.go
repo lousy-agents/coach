@@ -28,7 +28,7 @@ type tsRevisionEvaluation struct {
 // Coverage, so a routine reachability gap alone stays visible only through
 // model.Coverage.Diagnostics and the returned facts, never degrading an
 // otherwise complete layer finding.
-func (b *tsProjectBackend) evaluateRevision(ctx context.Context, open SnapshotOpener, dir, revision string, runtime *tsRuntime, roots []string, policy codesignal.LayerPolicy, bypassLayer projectmodel.BypassLayer, hasBypassLayer bool, configDigest string, testOnly func(path string) bool) (tsRevisionEvaluation, error) {
+func (b *tsProjectBackend) evaluateRevision(ctx context.Context, open SnapshotOpener, dir, revision string, runtime *tsRuntime, roots []string, policy codesignal.LayerPolicy, bypassLayer projectmodel.BypassLayer, hasBypassLayer bool, configDigest string, testOnly func(path string) bool, includesTests bool) (tsRevisionEvaluation, error) {
 	snapshot, err := open(dir, revision)
 	if err != nil {
 		return tsRevisionEvaluation{}, fmt.Errorf("coach: building TypeScript snapshot at revision %q: %w", revision, err)
@@ -39,14 +39,15 @@ func (b *tsProjectBackend) evaluateRevision(ctx context.Context, open SnapshotOp
 		Revision:     revision,
 		ConfigDigest: configDigest,
 	}, projectmodel.TSSidecarOptions{
-		BinaryPath: runtime.ExecPath,
-		Args:       runtime.ExecArgs,
-		Dir:        runtime.AnalyzerDir,
-		Path:       filepath.Dir(runtime.ExecPath),
-		Roots:      roots,
-		Timeout:    tsSidecarWallTime,
-		Budgets:    tsProjectBudgets,
-		TestOnly:   testOnly,
+		BinaryPath:    runtime.ExecPath,
+		Args:          runtime.ExecArgs,
+		Dir:           runtime.AnalyzerDir,
+		Path:          filepath.Dir(runtime.ExecPath),
+		Roots:         roots,
+		Timeout:       tsSidecarWallTime,
+		Budgets:       tsProjectBudgets,
+		TestOnly:      testOnly,
+		IncludesTests: includesTests,
 	})
 	if err != nil {
 		return tsRevisionEvaluation{}, fmt.Errorf("coach: building TypeScript project model at revision %q: %w", revision, err)
@@ -61,7 +62,7 @@ func (b *tsProjectBackend) evaluateRevision(ctx context.Context, open SnapshotOp
 		scope = &resolved
 	}
 
-	model.Coverage.Diagnostics = append(model.Coverage.Diagnostics, projectmodel.LayerSourceGapDiagnostics(model, projectScopePolicyFromConfig(roots, policy))...)
+	model.Coverage.Diagnostics = append(model.Coverage.Diagnostics, projectmodel.LayerSourceGapDiagnostics(model, projectScopePolicyFromConfig(roots, policy), testOnly)...)
 
 	changes, diagnostics := codesignal.EvaluateTypeScriptLayerViolations(model, policy, tsLayerRuleVersion, tsLayerBackendVersion, configDigest)
 	modelCoverage := model.Coverage

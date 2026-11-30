@@ -23,7 +23,7 @@ func assertStoreLayerNamed(t *testing.T, policyRoot, scopeRoot string) {
 	}}
 	policy := ProjectScopePolicy{Roots: []string{policyRoot}, Layers: []ProjectScopePolicyLayer{{Name: "store", Prefixes: []string{"src/store"}}}}
 
-	diagnostics := LayerSourceGapDiagnostics(model, policy)
+	diagnostics := LayerSourceGapDiagnostics(model, policy, nil)
 
 	if _, ok := layerDiagnosticFor(diagnostics, "store"); !ok {
 		t.Errorf("diagnostics = %+v; want the store layer named, whatever way the root is spelled", diagnostics)

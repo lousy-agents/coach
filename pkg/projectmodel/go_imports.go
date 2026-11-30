@@ -29,9 +29,10 @@ type GoBuildOptions struct {
 	Workers int
 	// Memo, when set, is shared by the BuildGoModel calls of one run (see GoAnalysisMemo); nil analyses every file.
 	Memo *GoAnalysisMemo
-	// TestOnly says whether a repository-relative path is a test_only source, whose syntax error does not make the
-	// model incomplete. nil means no file is a test.
+	// TestOnly says whether a repository-relative path is a test_only source. nil means no file is a test.
 	TestOnly func(path string) bool
+	// IncludesTests is --scope all: a test file whose syntax error is then in scope makes the model incomplete.
+	IncludesTests bool
 }
 
 // BuildGoModel builds a Model's raw Go workspace/module/package/file/import
@@ -67,7 +68,7 @@ func BuildGoModel(snapshot fs.FS, meta SnapshotMeta, opts GoBuildOptions) (Model
 	analyzed, edges, unresolvedEdges, excludedEdges, sourceTruncated, skipped, moreDiags :=
 		analyzeGoSources(snapshot, func(path string, content []byte) ([]semantics.ImportFeature, error) {
 			return goImports(opts.Memo, analyzer, path, content)
-		}, opts.Workers, allFiles, modules, packageFiles, fileModule, opts.Budgets, opts.TestOnly)
+		}, opts.Workers, allFiles, modules, packageFiles, fileModule, opts.Budgets, sourceScope{testOnly: opts.TestOnly, includesTests: opts.IncludesTests})
 	diagnostics = append(diagnostics, moreDiags...)
 
 	filesSkipped := 0
