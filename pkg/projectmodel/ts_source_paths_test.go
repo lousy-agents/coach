@@ -38,3 +38,33 @@ func TestAGoFileUnderADirectoryNamedLikeATestDirectoryIsStillHiddenByTheUndersco
 		t.Errorf("a TypeScript file under __tests__ is hidden; want decided by the scope")
 	}
 }
+
+func TestTheRootHoldingAFileIsTheLongestDeclaredRootOrTheRepositoryRoot(t *testing.T) {
+	rules := sourceScope{roots: []string{"svc", "svc/_inner", "./lib/"}}
+	cases := map[string]string{
+		"svc/a.go":        "svc",
+		"svc/_inner/b.go": "svc/_inner",
+		"lib/c.go":        "lib",
+		"other/d.go":      ".",
+		"svcx/e.go":       ".",
+	}
+	for file, want := range cases {
+		if got := rules.rootHolding(file); got != want {
+			t.Errorf("rootHolding(%q) = %q; want %q", file, got, want)
+		}
+	}
+	if got := (sourceScope{}).rootHolding("a.go"); got != "." {
+		t.Errorf("with no declared root, rootHolding = %q; want the repository root", got)
+	}
+}
+
+func TestAGoRootNamedWithAnUnderscoreDoesNotHideItsOwnFiles(t *testing.T) {
+	rules := sourceScope{roots: []string{"_lib"}}
+
+	if !rules.countsAsSource(rules.rootHolding("_lib/bad.go"), "_lib/bad.go") {
+		t.Errorf("a file directly under a root named _lib is hidden; want counted")
+	}
+	if rules.countsAsSource(rules.rootHolding("_lib/_gen/bad.go"), "_lib/_gen/bad.go") {
+		t.Errorf("a file under an underscore directory below the root counts; want hidden")
+	}
+}

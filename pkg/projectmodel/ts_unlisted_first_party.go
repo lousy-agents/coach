@@ -16,6 +16,21 @@ import (
 type sourceScope struct {
 	testOnly      func(path string) bool
 	includesTests bool
+	// roots are the declared roots a Go source is judged under; a TypeScript source arrives with its own root.
+	roots []string
+}
+
+// rootHolding is the declared root that holds p, the longest when several do, or the repository root when none is
+// declared: the directories of the root itself and above it are not judged for hidden directories.
+func (s sourceScope) rootHolding(p string) string {
+	holder := "."
+	for _, root := range s.roots {
+		root = path.Clean(root)
+		if root != "." && withinRoot(root, p) && (holder == "." || len(root) > len(holder)) {
+			holder = root
+		}
+	}
+	return holder
 }
 
 func (s sourceScope) isTest(p string) bool { return s.testOnly != nil && s.testOnly(p) }
@@ -31,7 +46,9 @@ func (s sourceScope) countsAsSource(root, p string) bool {
 // underHiddenDirectory is whether p sits under a directory below root that hides it from coverage (AC6): one no toolchain
 // builds from, or an underscore-prefixed one that is not itself a test-pattern directory. A test-pattern directory such as
 // __tests__ starts with an underscore, but the classifier names it, so the scope decides what is in it. The classifier is
-// asked about the single segment, so an ancestor that is a test directory does not make a nested _tools one.
+// asked about the single segment, so an ancestor that is a test directory does not make a nested _tools one. The probe
+// `<segment>/probe.<ext>` couples this rule to a path-shaped classifier: a change to the test pattern in sourcescope
+// must keep that path answering true for a test directory such as __tests__, or underscore test directories are hidden.
 func (s sourceScope) underHiddenDirectory(root, p string) bool {
 	extension := path.Ext(p)
 	return underDirectoryNamed(root, p, func(name string) bool {
