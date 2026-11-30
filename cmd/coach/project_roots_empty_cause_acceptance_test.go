@@ -116,6 +116,28 @@ var _ = Describe("project_roots_empty names what was observed, not only that fil
 		}, "pkg/a/a.go (permission denied), pkg/b/b.go (permission denied), pkg/c/c.go (permission denied), pkg/d/d.go (permission denied), pkg/e/e.go (permission denied), and 1 more"),
 	)
 
+	When("a nested tsconfig.json has its read permission removed beside a readable root tsconfig.json", Label("ts-project-backend"), func() {
+		It("does not say the roots hold a tsconfig.json that could not be read, because a project was opened", func() {
+			skipWithoutRealTypeScriptCompiler()
+			repo := tsRepoWithPolicy(`{"schema_version":"1","roots":["."]}`+"\n", map[string]string{
+				"tsconfig.json":       tsProjectTSConfigJSON,
+				"src/a.ts":            "export const A = 1;\n",
+				"tools/tsconfig.json": tsProjectTSConfigJSON,
+			})
+			commitFile(repo, ".gitignore", "node_modules/\n")
+			removeReadAccess(filepath.Join(repo, "tools", "tsconfig.json"))
+
+			stdout, _, _ := runCoachCodesignalBaselineRaw(repo, "--worktree", "--project-language", "typescript", "--no-interactive", "--format=json")
+
+			report := decodeCoachReport(stdout)
+			Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s", stdout)
+			Expect(report.ProjectCoverage.Counts["tsconfig_count"]).To(BeNumerically(">", 0), "a project must have been opened, or the row proves nothing")
+			for _, diagnostic := range report.ProjectCoverage.Diagnostics {
+				Expect(diagnostic.Message).NotTo(ContainSubstring("hold a tsconfig.json that could not be read"), "%+v", diagnostic)
+			}
+		})
+	})
+
 	DescribeTable("the TypeScript project's only tsconfig.json has its read permission removed",
 		func(filesSeen int, alsoUnreadable ...string) {
 			skipWithoutRealTypeScriptCompiler()
