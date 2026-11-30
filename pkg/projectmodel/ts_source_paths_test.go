@@ -10,14 +10,14 @@ import (
 // A test file under node_modules or a dot directory is not counted as seen; one under vendor, testdata, an underscore
 // directory or __tests__ is, because TypeScript hides only what tsc skips.
 func TestATestFileUnderADirectoryTscSkipsIsNotCountedAsSeen(t *testing.T) {
-	files := []projectbridge.ProjectFile{{Path: "src/a.test.ts"}, {Path: ".gen/g.test.ts"}, {Path: "src/.cache/c.test.ts"}, {Path: "node_modules/p/n.test.ts"}, {Path: "vendor/v.test.ts"}, {Path: "_tools/t.test.ts"}, {Path: "src/__tests__/c.ts"}, {Path: "types/x.d.ts"}}
+	files := []projectbridge.ProjectFile{{Path: "src/a.test.ts"}, {Path: ".gen/g.test.ts"}, {Path: "src/.cache/c.test.ts"}, {Path: "node_modules/p/n.test.ts"}, {Path: "vendor/v.test.ts"}, {Path: "_tools/t.test.ts"}, {Path: "src/__tests__/c.ts"}, {Path: "types/x.d.ts"}, {Path: "src/__tests__/t.d.ts"}}
 	rules := sourceScope{testOnly: isTestOrTestsDir, hides: isTypeScriptSkippedDirectory}
 	raw := []RootScope{{Root: ".", UnlistedPaths: []string{"src/a.test.ts"}}}
 
 	seen, unlisted := testSourceCounts(raw, files, rules)
 
 	if seen != 4 || unlisted != 1 {
-		t.Errorf("seen %d, unlisted %d; want 4 (a.test.ts, vendor, _tools, __tests__) and 1", seen, unlisted)
+		t.Errorf("seen %d, unlisted %d; want 4 (a.test.ts, vendor, _tools, __tests__; a declaration file under __tests__ is not a test source) and 1", seen, unlisted)
 	}
 }
 
