@@ -1,0 +1,27 @@
+{
+  "id": "hidden-input-mutation-readonly-parameter",
+  "name": "Hidden input mutation, a readonly parameter written through an assertion",
+  "source": "GitHub issue #268's false-green trap: the readonly negative case must be present and must still fire at medium, because the mutation contradicts the declared contract; an implementation that keys only on a void return would wrongly downgrade it",
+  "seed": "none",
+  "status": "covered",
+  "language": [
+    "typescript"
+  ],
+  "expect": {
+    "fire": [
+      {
+        "rule_id": "state.hidden_input_mutation",
+        "path": "src/frozen.ts",
+        "subject": "appendToFrozen:items",
+        "count": 1,
+        "confidence": "medium",
+        "recommendation": {
+          "contains": [
+            "Return a copy"
+          ]
+        },
+        "basis": "#268"
+      }
+    ]
+  }
+}

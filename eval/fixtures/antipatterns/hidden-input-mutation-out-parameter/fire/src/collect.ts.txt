@@ -1,0 +1,8 @@
+export function collect(out: string[]): void {
+  out.push("a");
+}
+
+export function collectAndReturn(out: string[]): string[] {
+  out.push("a");
+  return out;
+}

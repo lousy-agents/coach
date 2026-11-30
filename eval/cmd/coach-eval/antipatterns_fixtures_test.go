@@ -101,24 +101,33 @@ func runAntipatternsWith(env []string, fixtures, coach string, extraArgs ...stri
 	return runGenerateCommand(cmd)
 }
 
+// variantOutcome is what the runner reports for one variant of a fixture.
+type variantOutcome struct {
+	Result           string   `json:"result"`
+	Scan             string   `json:"scan"`
+	CoverageComplete bool     `json:"coverage_complete"`
+	Diagnostics      []string `json:"diagnostics"`
+}
+
+type fixtureOutcome struct {
+	ID     string         `json:"id"`
+	Status string         `json:"status"`
+	Bad    variantOutcome `json:"bad"`
+	Good   variantOutcome `json:"good"`
+	Fire   variantOutcome `json:"fire"`
+}
+
+// variants is the variants the fixture has: a fire fixture has its fire variant and no bad or good one.
+func (f fixtureOutcome) variants() []variantOutcome {
+	if f.Fire.Result != "" {
+		return []variantOutcome{f.Fire}
+	}
+	return []variantOutcome{f.Bad, f.Good}
+}
+
 type antipatternTable struct {
-	Fixtures []struct {
-		ID     string `json:"id"`
-		Status string `json:"status"`
-		Bad    struct {
-			Result           string   `json:"result"`
-			Scan             string   `json:"scan"`
-			CoverageComplete bool     `json:"coverage_complete"`
-			Diagnostics      []string `json:"diagnostics"`
-		} `json:"bad"`
-		Good struct {
-			Result           string   `json:"result"`
-			Scan             string   `json:"scan"`
-			CoverageComplete bool     `json:"coverage_complete"`
-			Diagnostics      []string `json:"diagnostics"`
-		} `json:"good"`
-	} `json:"fixtures"`
-	Summary struct {
+	Fixtures []fixtureOutcome `json:"fixtures"`
+	Summary  struct {
 		Pass       int      `json:"pass"`
 		Fail       int      `json:"fail"`
 		NotCovered []string `json:"not_covered"`
