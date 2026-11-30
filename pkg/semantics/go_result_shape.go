@@ -21,5 +21,5 @@ func goResultShape(decl engine.Node, source []byte) resultShape {
 }
 
 func goIsErrorType(node engine.Node, source []byte) bool {
-	return node != nil && node.Kind() == "type_identifier" && node.Utf8Text(source) == "error"
+	return node != nil && node.Utf8Text(source) == "error"
 }
