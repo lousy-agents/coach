@@ -6,10 +6,7 @@ import (
 	"github.com/lousy-agents/coach/pkg/semantics/internal/engine"
 )
 
-const (
-	hiddenMutationConfidence = "medium"
-	hiddenMutationAdvice     = "Return a copy instead of mutating the caller's value, or document/rename this function to make the in-place mutation explicit."
-)
+const hiddenMutationConfidence = "medium"
 
 // mutatesInputGroup identifies the finding a write belongs to: the declaration that holds it and the parameter it
 // writes through. The function name is not part of it, because two methods of one name on different receivers, and
@@ -25,7 +22,7 @@ type mutatesInputFindings map[mutatesInputGroup]int
 
 // record adds the write at site to its group's finding, creating the finding when the group has none. A write at a
 // span the group already holds is not added twice.
-func (g *mutatesInputFindings) record(findings []Finding, group mutatesInputGroup, funcName string, site engine.Node) []Finding {
+func (g *mutatesInputFindings) record(findings []Finding, group mutatesInputGroup, funcName string, site engine.Node, shape resultShape) []Finding {
 	if *g == nil {
 		*g = mutatesInputFindings{}
 	}
@@ -33,7 +30,7 @@ func (g *mutatesInputFindings) record(findings []Finding, group mutatesInputGrou
 	index, found := (*g)[group]
 	if !found {
 		(*g)[group] = len(findings)
-		return append(findings, newMutatesInputFinding(funcName, group.paramName, loc))
+		return append(findings, newMutatesInputFinding(funcName, group.paramName, loc, shape))
 	}
 	finding := &findings[index]
 	if holdsSpan(finding.RelatedLocations, loc) {
@@ -59,7 +56,7 @@ func holdsSpan(locations []Location, loc Location) bool {
 // newMutatesInputFinding builds a "mutates_input" Finding for writes through parameter paramName within
 // function/method funcName, located at its first write. Its Evidence does not name a write, so that adding a write
 // to a function that is already reported leaves the finding's identity as it was.
-func newMutatesInputFinding(funcName, paramName string, first Location) Finding {
+func newMutatesInputFinding(funcName, paramName string, first Location, shape resultShape) Finding {
 	return Finding{
 		Kind:             "mutates_input",
 		Name:             funcName + ":" + paramName,
@@ -67,7 +64,7 @@ func newMutatesInputFinding(funcName, paramName string, first Location) Finding 
 		RelatedLocations: []Location{first},
 		Confidence:       hiddenMutationConfidence,
 		Evidence:         "writes through parameter " + paramName,
-		Recommendation:   hiddenMutationAdvice,
+		Recommendation:   hiddenMutationAdvice(shape, paramName),
 		SuggestedSkill:   "refactor-hidden-mutation",
 	}
 }
@@ -78,15 +75,16 @@ func newMutatesInputFinding(funcName, paramName string, first Location) Finding 
 // forbids it to return, and the signature already says the parameter is an
 // output. It is still reported; only how sure the finding is, and what it
 // suggests, change.
-func asDeclaredOutParameterFinding(finding Finding) Finding {
+func asDeclaredOutParameterFinding(finding Finding, param string) Finding {
 	finding.Confidence = "low"
-	finding.Recommendation = "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable."
+	finding.Recommendation = declaredOutParameterAdvice(param)
 	return finding
 }
 
-// asHiddenMutationFinding gives finding the confidence and advice of a mutation that is not a declared output.
-func asHiddenMutationFinding(finding Finding) Finding {
+// asHiddenMutationFinding gives finding the confidence and advice of a mutation that is not a declared output. A
+// declared output belongs to a void function, so the advice is that of a write that is the function's only effect.
+func asHiddenMutationFinding(finding Finding, param string) Finding {
 	finding.Confidence = hiddenMutationConfidence
-	finding.Recommendation = hiddenMutationAdvice
+	finding.Recommendation = hiddenMutationAdvice(resultShapeNone, param)
 	return finding
 }

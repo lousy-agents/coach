@@ -155,7 +155,7 @@ var _ = Describe("coach-eval antipatterns: a TypeScript fixture, scanned by the 
 		fixtures := GinkgoT().TempDir()
 		const returning = "export function collectAndReturn(out: string[]): string[] {\n  out.push(\"a\");\n  return out;\n}\n"
 		expect := `{"id":"collect-and-return","name":"Collect and return","source":"Fowler","seed":"none","status":"covered","language":["typescript"],
- "expect":{"fire":[{"rule_id":"state.hidden_input_mutation","path":"src/a.ts","subject":"collectAndReturn:out","count":1,"confidence":"medium","recommendation":{"contains":["Return a copy"]},"basis":"#268"}]}}`
+ "expect":{"fire":[{"rule_id":"state.hidden_input_mutation","path":"src/a.ts","subject":"collectAndReturn:out","count":1,"confidence":"medium","recommendation":{"contains":["This returns a result and also changes out","temporal coupling"]},"basis":"#268"}]}}`
 		dir := filepath.Join(fixtures, "collect-and-return")
 		Expect(os.MkdirAll(filepath.Join(dir, "fire", "src"), 0o755)).To(Succeed())
 		Expect(os.WriteFile(filepath.Join(dir, "expect.json"), []byte(expect), 0o644)).To(Succeed())

@@ -1,7 +1,7 @@
 {
   "id": "hidden-input-mutation-out-parameter-forms",
   "name": "Hidden input mutation, an arrow function, a method and a function with no declared return type",
-  "source": "GitHub issue #268's acceptance-test guidance: an arrow function and a method push their scopes through different paths from a function declaration, so both are covered; a function with no declared return type keeps today's confidence and advice, since the analyzer shall not infer one",
+  "source": "GitHub issue #268's acceptance-test guidance: an arrow function and a method push their scopes through different paths from a function declaration, so both are covered; a function with no declared return type keeps today's confidence and gets the advice that names temporal coupling without assuming a result shape, since the analyzer shall not infer one",
   "seed": "none",
   "status": "covered",
   "language": [
@@ -17,10 +17,12 @@
         "confidence": "low",
         "recommendation": {
           "contains": [
-            "out-parameter"
+            "as its output",
+            "temporal coupling"
           ],
           "excludes": [
-            "Return a copy"
+            "Return the new value",
+            "Return the change too"
           ]
         },
         "basis": "#268"
@@ -33,10 +35,12 @@
         "confidence": "low",
         "recommendation": {
           "contains": [
-            "out-parameter"
+            "as its output",
+            "temporal coupling"
           ],
           "excludes": [
-            "Return a copy"
+            "Return the new value",
+            "Return the change too"
           ]
         },
         "basis": "#268"
@@ -49,7 +53,8 @@
         "confidence": "medium",
         "recommendation": {
           "contains": [
-            "Return a copy"
+            "temporal coupling",
+            "nothing in the code says so"
           ]
         },
         "basis": "#268"

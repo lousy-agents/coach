@@ -17,7 +17,11 @@
         "confidence": "medium",
         "recommendation": {
           "contains": [
-            "Return a copy"
+            "temporal coupling",
+            "nothing in the signature says so"
+          ],
+          "excludes": [
+            "as its output"
           ]
         },
         "basis": "#268"

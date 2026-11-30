@@ -30,7 +30,7 @@
         },
         "confidence": "low",
         "evidence": "writes through parameter out",
-        "recommendation": "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable.",
+        "recommendation": "Callers that read out after this call depend on it having run first. That is temporal coupling. This void function declares out as its output. If intended, mark the parameters it only reads as readonly so the contract is machine-checkable.",
         "suggested_skill": "refactor-hidden-mutation",
         "related_locations": [
           {
@@ -56,7 +56,7 @@
         },
         "confidence": "medium",
         "evidence": "writes through parameter out",
-        "recommendation": "Return a copy instead of mutating the caller's value, or document/rename this function to make the in-place mutation explicit.",
+        "recommendation": "This returns a result and also changes out, so a caller who uses only the result misses the change. That is temporal coupling. Return the change too, or split the function, unless filling out is the documented contract.",
         "suggested_skill": "refactor-hidden-mutation",
         "related_locations": [
           {
@@ -82,7 +82,7 @@
         },
         "confidence": "medium",
         "evidence": "writes through parameter out",
-        "recommendation": "Return a copy instead of mutating the caller's value, or document/rename this function to make the in-place mutation explicit.",
+        "recommendation": "Callers that read out after this call depend on it having run first, and nothing in the signature says so. That is temporal coupling. Return the new value instead, unless filling out is this function's documented contract.",
         "suggested_skill": "refactor-hidden-mutation",
         "related_locations": [
           {
@@ -108,7 +108,7 @@
         },
         "confidence": "low",
         "evidence": "writes through parameter out",
-        "recommendation": "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable.",
+        "recommendation": "Callers that read out after this call depend on it having run first. That is temporal coupling. This void function declares out as its output. If intended, mark the parameters it only reads as readonly so the contract is machine-checkable.",
         "suggested_skill": "refactor-hidden-mutation",
         "related_locations": [
           {
@@ -134,7 +134,7 @@
         },
         "confidence": "low",
         "evidence": "writes through parameter out",
-        "recommendation": "This parameter is a declared out-parameter: the function returns void, so the caller reads its result through the parameter. If that is intended, mark the parameters the function only reads as readonly so the contract is machine-checkable.",
+        "recommendation": "Callers that read out after this call depend on it having run first. That is temporal coupling. This void function declares out as its output. If intended, mark the parameters it only reads as readonly so the contract is machine-checkable.",
         "suggested_skill": "refactor-hidden-mutation",
         "related_locations": [
           {
@@ -160,7 +160,7 @@
         },
         "confidence": "medium",
         "evidence": "writes through parameter out",
-        "recommendation": "Return a copy instead of mutating the caller's value, or document/rename this function to make the in-place mutation explicit.",
+        "recommendation": "Callers that read out after this call depend on it having run first, and nothing in the signature says so. That is temporal coupling. Return the new value instead, unless filling out is this function's documented contract.",
         "suggested_skill": "refactor-hidden-mutation",
         "related_locations": [
           {
@@ -186,7 +186,7 @@
         },
         "confidence": "medium",
         "evidence": "writes through parameter cfg",
-        "recommendation": "Return a copy instead of mutating the caller's value, or document/rename this function to make the in-place mutation explicit.",
+        "recommendation": "Callers that read cfg after this call depend on it having run first, and nothing in the signature says so. That is temporal coupling. Return the new value instead, unless filling cfg is this function's documented contract.",
         "suggested_skill": "refactor-hidden-mutation",
         "related_locations": [
           {

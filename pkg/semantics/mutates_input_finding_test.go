@@ -11,8 +11,8 @@ func TestMutatesInputFindings_RecordKeepsWritesInSourceOrderAndAnchorsAtTheFirst
 	group := mutatesInputGroup{declaration: 1, paramName: "p"}
 
 	var groups mutatesInputFindings
-	findings := groups.record(nil, group, "f", second)
-	findings = groups.record(findings, group, "f", first)
+	findings := groups.record(nil, group, "f", second, resultShapeNone)
+	findings = groups.record(findings, group, "f", first, resultShapeNone)
 
 	if len(findings) != 1 {
 		t.Fatalf("findings: got %d, want one for the group: %+v", len(findings), findings)
@@ -35,8 +35,8 @@ func TestMutatesInputFindings_RecordDoesNotCountOneSpanTwice(t *testing.T) {
 	group := mutatesInputGroup{declaration: 1, paramName: "p"}
 
 	var groups mutatesInputFindings
-	findings := groups.record(nil, group, "f", site)
-	findings = groups.record(findings, group, "f", site)
+	findings := groups.record(nil, group, "f", site, resultShapeNone)
+	findings = groups.record(findings, group, "f", site, resultShapeNone)
 
 	if len(findings) != 1 || len(findings[0].RelatedLocations) != 1 {
 		t.Errorf("findings: got %+v, want one finding with one write", findings)

@@ -18,6 +18,8 @@ type tsParamScope struct {
 	// outParameters holds the parameters that are declared outputs of a void
 	// function (tsDeclaredOutParameters); nil for any other function.
 	outParameters map[string]tsDeclaredOutParameter
+	// result is what the function declares it returns: void, another type, or nothing written down.
+	result resultShape
 }
 
 // tsAnonymousFunctionOwnerName names a function with no syntactic name. It
@@ -43,6 +45,7 @@ func newTSParamScope(decl engine.Node, source []byte) tsParamScope {
 		declaration:   locationFromNode(decl).StartByte,
 		bindings:      bindings,
 		outParameters: tsDeclaredOutParameters(decl, source),
+		result:        tsResultShape(decl, source),
 	}
 }
 

@@ -29,6 +29,7 @@ type featureCollector struct {
 	mutatesInput    mutatesInputFindings
 	realWorkImports map[string]string
 	mutatesDecl     uint
+	mutatesResult   resultShape
 }
 
 // walk visits n and its descendants in pre-order, incrementing metrics

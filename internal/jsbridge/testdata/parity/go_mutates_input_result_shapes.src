@@ -1,0 +1,15 @@
+package example
+
+type Header struct{ N int }
+
+func Fill(h *Header) { h.N = 1 }
+
+func FillOrFail(h *Header) error { h.N = 1; return nil }
+
+func FillAndCount(h *Header) int { h.N = 1; return h.N }
+
+func FillItems(items []int) { items[0] = 1 }
+
+func FillMap(m map[string]int) (int, error) { m["a"] = 1; return len(m), nil }
+
+func Peek(h *Header) int { return h.N }

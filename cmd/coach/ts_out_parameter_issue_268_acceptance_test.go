@@ -33,8 +33,10 @@ function collectAndReturn(out: string[]): string[] { out.push("a"); return out; 
     (violations as ValidationViolation[]).push({ rule_id: "LP-003", severity: "error", message: "m" });
 }
 `
-	// The advice the issue quotes, which a mutation of a function that returns a value, or of a readonly parameter, keeps.
-	issue268TodaysAdvice = "Return a copy instead of mutating the caller's value, or document/rename this function to make the in-place mutation explicit."
+	// The advice, since #1066, of a mutation of a function that declares a result, and of a function that declares void
+	// but whose parameter is readonly.
+	issue268ReturnsAndWritesAdvice = "This returns a result and also changes out, so a caller who uses only the result misses the change. That is temporal coupling. Return the change too, or split the function, unless filling out is the documented contract."
+	issue268OnlyEffectAdvice       = "Callers that read violations after this call depend on it having run first, and nothing in the signature says so. That is temporal coupling. Return the new value instead, unless filling violations is this function's documented contract."
 )
 
 var issue268Return = regexp.MustCompile(`(?i)\breturn\b`)
@@ -64,22 +66,22 @@ var _ = Describe("state.hidden_input_mutation on a declared out-parameter of a v
 
 		Expect(flagged.confidence).To(Equal("low"))
 		Expect(flagged.advice).NotTo(BeEmpty())
-		Expect(flagged.advice).NotTo(Equal(issue268TodaysAdvice))
+		Expect(flagged.advice).To(ContainSubstring("temporal coupling"))
 		Expect(issue268Return.MatchString(flagged.advice)).To(BeFalse(), "a void function cannot return the value: %q", flagged.advice)
 	})
 
-	It("tells the issue's two functions apart: the void one is lower, the one that returns keeps today's confidence and advice", func() {
+	It("tells the issue's two functions apart: the void one is lower, the one that returns keeps today's confidence and gets the advice for a function that returns a value", func() {
 		found := scan()
 
 		Expect(found["collect:out"].confidence).To(Equal("low"))
 		Expect(found["collectAndReturn:out"].confidence).To(Equal("medium"))
-		Expect(found["collectAndReturn:out"].advice).To(Equal(issue268TodaysAdvice))
+		Expect(found["collectAndReturn:out"].advice).To(Equal(issue268ReturnsAndWritesAdvice))
 	})
 
-	It("keeps a mutation of a readonly parameter at medium with today's advice, since it contradicts the declared contract", func() {
+	It("keeps a mutation of a readonly parameter at medium, with the advice for a write that is the only effect, since it contradicts the declared contract", func() {
 		found := scan()["frozen:violations"]
 
 		Expect(found.confidence).To(Equal("medium"))
-		Expect(found.advice).To(Equal(issue268TodaysAdvice))
+		Expect(found.advice).To(Equal(issue268OnlyEffectAdvice))
 	})
 })
