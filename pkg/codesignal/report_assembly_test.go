@@ -6,9 +6,9 @@ import (
 
 func TestBuild_CoveragePassesThroughFromInputToReport(t *testing.T) {
 	coverage := &Coverage{
-		TrackedFilesDiscovered: 10,
-		FilesAnalyzed:          8,
-		FilesUnanalyzable:      2,
+		TrackedFilesDiscovered: Counted(10),
+		FilesAnalyzed:          Counted(8),
+		FilesUnanalyzable:      Counted(2),
 		Unsupported:            []CoverageGroup{{Reason: "unsupported_language", Language: "python", Count: 1}},
 		Excluded:               []CoverageGroup{{Reason: "vendored", Count: 1}},
 	}

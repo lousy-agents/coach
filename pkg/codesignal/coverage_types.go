@@ -1,20 +1,57 @@
 package codesignal
 
-// Coverage reports file-discovery accounting for a Repository Baseline run.
-// A base-diff Report also sets Coverage, but only to carry Excluded (the
-// diff flow's filtered-file tally, for the same "why did my file disappear"
-// disclosure a baseline report gives); TrackedFilesDiscovered, FilesAnalyzed,
-// and FilesUnanalyzable are full-repository accounting that only baseline
-// mode computes, and read as zero on a diff-flow report regardless of how
-// many files it actually analyzed -- see Report.Summary for diff-flow file
-// counts instead. Coverage is nil on a diff-flow report when nothing was
-// filtered.
+// Coverage reports file-discovery accounting.
+//
+// TrackedFilesDiscovered, FilesAnalyzed and FilesUnanalyzable are full-repository accounting that only a Repository
+// Baseline run (--baseline, with or without --worktree) measures. They are nil on a diff-flow report (--base,
+// --worktree), where they are absent from the JSON instead of printed as a zero that was never measured; a measured
+// zero is a non-nil pointer to zero and is printed. Report.Summary carries the diff flow's own file counts. A count is
+// replaced, never changed through its pointer, so copies of a Coverage do not share one: use Counted to set one and
+// Count to read one.
+//
+// A diff-flow Report still sets Coverage, to carry Excluded (the filtered-file tally, for the same "why did my file
+// disappear" disclosure a baseline report gives) and Unsupported. Coverage is an object on every report.
 type Coverage struct {
-	TrackedFilesDiscovered int             `json:"tracked_files_discovered"`
-	FilesAnalyzed          int             `json:"files_analyzed"`
-	FilesUnanalyzable      int             `json:"files_unanalyzable"`
+	TrackedFilesDiscovered *int            `json:"tracked_files_discovered,omitempty"`
+	FilesAnalyzed          *int            `json:"files_analyzed,omitempty"`
+	FilesUnanalyzable      *int            `json:"files_unanalyzable,omitempty"`
 	Unsupported            []CoverageGroup `json:"unsupported"`
 	Excluded               []CoverageGroup `json:"excluded"`
+}
+
+// Counted is a measured count, for a Coverage field.
+func Counted(n int) *int { return &n }
+
+// Count is the value of a Coverage count, and zero when it was not measured.
+func Count(count *int) int {
+	if count == nil {
+		return 0
+	}
+	return *count
+}
+
+// MeasuredCoverage is a Coverage whose three counts are measured, all at zero, for a scan that accounts for every
+// tracked file.
+func MeasuredCoverage() Coverage {
+	return Coverage{TrackedFilesDiscovered: Counted(0), FilesAnalyzed: Counted(0), FilesUnanalyzable: Counted(0)}
+}
+
+// WithTrackedChange is the coverage with its tracked-file count moved by delta.
+func (c Coverage) WithTrackedChange(delta int) Coverage {
+	c.TrackedFilesDiscovered = Counted(Count(c.TrackedFilesDiscovered) + delta)
+	return c
+}
+
+// WithAnalyzedChange is the coverage with its analysed-file count moved by delta.
+func (c Coverage) WithAnalyzedChange(delta int) Coverage {
+	c.FilesAnalyzed = Counted(Count(c.FilesAnalyzed) + delta)
+	return c
+}
+
+// WithUnanalyzableChange is the coverage with its unanalysable-file count moved by delta.
+func (c Coverage) WithUnanalyzableChange(delta int) Coverage {
+	c.FilesUnanalyzable = Counted(Count(c.FilesUnanalyzable) + delta)
+	return c
 }
 
 // CoverageGroup summarizes a set of files sharing an exclusion/unsupported

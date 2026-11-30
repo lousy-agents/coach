@@ -28,7 +28,7 @@ func TestAnalyzeBaseline(t *testing.T) {
 		{Path: "missing.go", Language: semantics.LanguageGo},
 	}
 
-	report, err := AnalyzeBaseline(context.Background(), dir, headSHA, files, nil, "", codesignal.Coverage{TrackedFilesDiscovered: 3}, nil)
+	report, err := AnalyzeBaseline(context.Background(), dir, headSHA, files, nil, "", codesignal.Coverage{TrackedFilesDiscovered: codesignal.Counted(3)}, nil)
 	if err != nil {
 		t.Fatalf("AnalyzeBaseline: unexpected error: %v", err)
 	}
@@ -48,11 +48,11 @@ func TestAnalyzeBaseline(t *testing.T) {
 	if report.Coverage == nil {
 		t.Fatal("report.Coverage = nil, want non-nil")
 	}
-	if report.Coverage.FilesAnalyzed != 1 {
-		t.Errorf("report.Coverage.FilesAnalyzed = %d, want 1 (only clean.go)", report.Coverage.FilesAnalyzed)
+	if codesignal.Count(report.Coverage.FilesAnalyzed) != 1 {
+		t.Errorf("report.Coverage.FilesAnalyzed = %d, want 1 (only clean.go)", codesignal.Count(report.Coverage.FilesAnalyzed))
 	}
-	if report.Coverage.FilesUnanalyzable != 2 {
-		t.Errorf("report.Coverage.FilesUnanalyzable = %d, want 2 (missing.go and broken.go)", report.Coverage.FilesUnanalyzable)
+	if codesignal.Count(report.Coverage.FilesUnanalyzable) != 2 {
+		t.Errorf("report.Coverage.FilesUnanalyzable = %d, want 2 (missing.go and broken.go)", codesignal.Count(report.Coverage.FilesUnanalyzable))
 	}
 
 	expectBaselineLifecycleSignal(t, report.Signals, "clean.go")

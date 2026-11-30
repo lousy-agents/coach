@@ -3,6 +3,8 @@ package main
 import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"github.com/lousy-agents/coach/pkg/codesignal"
 )
 
 var _ = Describe("coach codesignal --baseline", func() {
@@ -16,8 +18,8 @@ var _ = Describe("coach codesignal --baseline", func() {
 			Expect(stderr).To(BeEmpty())
 
 			Expect(report.Coverage).NotTo(BeNil())
-			Expect(report.Coverage.TrackedFilesDiscovered).To(Equal(2))
-			Expect(report.Coverage.FilesAnalyzed).To(Equal(1))
+			Expect(codesignal.Count(report.Coverage.TrackedFilesDiscovered)).To(Equal(2))
+			Expect(codesignal.Count(report.Coverage.FilesAnalyzed)).To(Equal(1))
 
 			foundUnsupported := false
 			for _, g := range report.Coverage.Unsupported {

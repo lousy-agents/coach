@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/lousy-agents/coach/pkg/codesignal"
 	"os"
 	"path/filepath"
 	"strings"
@@ -137,7 +138,7 @@ var _ = Describe("coach codesignal --worktree says what it read and on which rev
 		It("keeps the committed-mode label, which names tracked files only (control)", func() {
 			stdout, _, exitCode := runCoachCodesignalBaselineRaw(changedRepo(), "--format=json")
 			Expect(exitCode).To(Equal(0))
-			Expect(decodeCoachReport(stdout).Coverage.TrackedFilesDiscovered).To(BeNumerically(">", 0))
+			Expect(codesignal.Count(decodeCoachReport(stdout).Coverage.TrackedFilesDiscovered)).To(BeNumerically(">", 0))
 
 			text, _, textExit := runCoachCodesignalBaselineRaw(changedRepo())
 
@@ -149,7 +150,7 @@ var _ = Describe("coach codesignal --worktree says what it read and on which rev
 			repo := changedRepo()
 			stdout, _, jsonExit := runCoachCodesignalBaselineRaw(repo, "--worktree", "--format=json")
 			Expect(jsonExit).To(Equal(0))
-			discovered := decodeCoachReport(stdout).Coverage.TrackedFilesDiscovered
+			discovered := codesignal.Count(decodeCoachReport(stdout).Coverage.TrackedFilesDiscovered)
 
 			text, _, textExit := runCoachCodesignalBaselineRaw(repo, "--worktree")
 
