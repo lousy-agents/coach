@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -93,7 +94,7 @@ var _ = Describe("The coverage counts are printed only where they are measured (
 	})
 
 	When("--baseline scans the tracked tree", func() {
-		It("prints all three counts, measured, and they agree with the summary", func() {
+		It("prints all three counts, measured", func() {
 			repo := newTempGitRepo()
 			commitFile(repo, "a.go", "package a\n\nfunc A() int { return 1 }\n")
 			commitFile(repo, "notes.txt", "hello\n")
@@ -104,6 +105,39 @@ var _ = Describe("The coverage counts are printed only where they are measured (
 			Expect(coverage).To(HaveKeyWithValue("files_analyzed", json.RawMessage("1")))
 			Expect(coverage).To(HaveKeyWithValue("files_unanalyzable", json.RawMessage("0")))
 			Expect(analyzed).To(Equal(1))
+		})
+
+		// The documented relation (docs/cli-codesignal.md, the coverage paragraph): summary.files_analyzed is
+		// coverage.files_analyzed plus coverage.files_unanalyzable, and every tracked file is one of analysed,
+		// unanalysable or unsupported. The numbers come from that definition and the three files below.
+		It("counts an unanalysable file in the summary's files_analyzed and not in the coverage's", func() {
+			repo := newTempGitRepo()
+			commitFile(repo, "a.go", "package a\n\nfunc A() int { return 1 }\n")
+			commitFile(repo, "broken.go", "package a\n\nfunc {\n")
+			commitFile(repo, "notes.txt", "hello\n")
+
+			coverage, summaryAnalyzed := scanJSON(repo, "--baseline")
+
+			Expect(coverage).To(HaveKeyWithValue("tracked_files_discovered", json.RawMessage("3")), "a.go, broken.go and notes.txt")
+			Expect(coverage).To(HaveKeyWithValue("files_analyzed", json.RawMessage("1")), "a.go")
+			Expect(coverage).To(HaveKeyWithValue("files_unanalyzable", json.RawMessage("1")), "broken.go has a syntax error")
+			Expect(summaryAnalyzed).To(Equal(2), "the summary counts a.go and broken.go: coverage.files_analyzed plus coverage.files_unanalyzable")
+		})
+
+		It("prints the tracked count as a measured zero on a tree with no tracked file", func() {
+			repo := newTempGitRepo()
+			commit := exec.Command("git", "commit", "--allow-empty", "-m", "empty")
+			commit.Dir = repo
+			commit.Env = commitEnv
+			output, err := commit.CombinedOutput()
+			Expect(err).NotTo(HaveOccurred(), "git commit: %s", output)
+
+			coverage, analyzed := scanJSON(repo, "--baseline")
+
+			Expect(coverage).To(HaveKeyWithValue("tracked_files_discovered", json.RawMessage("0")), "nothing is tracked, and that is a measurement")
+			Expect(coverage).To(HaveKeyWithValue("files_analyzed", json.RawMessage("0")))
+			Expect(coverage).To(HaveKeyWithValue("files_unanalyzable", json.RawMessage("0")))
+			Expect(analyzed).To(Equal(0))
 		})
 
 		It("prints a measured zero as a zero and does not omit it", func() {
