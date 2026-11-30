@@ -23,8 +23,8 @@ func withEmptyRootsJudged(coverage projectmodel.Coverage, roots, modulesAbove []
 }
 
 // goRootsEmptyMessage words project_roots_empty for Go. Where no module sits at or under the roots (roots_seen is 0), the
-// roots may well hold Go source: what is missing is a module, so it says that, and names the go.mod above the roots that
-// a root must hold or sit under. Where a module is there and holds no Go file, the roots do hold no Go source.
+// roots may well hold Go source: what is missing is a module, so it says that, and names the go.mod above the roots, whose
+// module does not make a root inside it readable. Where a module is there and holds no Go file, the roots do hold no Go source.
 func goRootsEmptyMessage(roots []string, counts map[string]int, modulesAbove []string) string {
 	list := strings.Join(roots, ", ")
 	tail := fmt.Sprintf("roots_seen=%d, files_seen=%d; the Go project analysis saw nothing", counts["roots_seen"], counts["files_seen"])
@@ -35,7 +35,7 @@ func goRootsEmptyMessage(roots []string, counts map[string]int, modulesAbove []s
 }
 
 func modulesAboveClause(roots string, modulesAbove []string) string {
-	remedy := fmt.Sprintf("a Go root must hold or sit under a module, so name the module's directory as the root, or add a go.mod at or under [%s]", roots)
+	remedy := fmt.Sprintf("a root inside that module is not read: Coach reads a Go root only when a module sits at or under it, so name the module's directory as the root, or add a go.mod at or under [%s]", roots)
 	switch len(modulesAbove) {
 	case 0:
 		return ""
