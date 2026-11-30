@@ -1252,7 +1252,7 @@ value. A parameter is a declared output when the function's own return type is w
 `void`, and the parameter's own type is written and is not `readonly` (neither `readonly T[]` nor
 `Readonly<T>`, `ReadonlyArray<T>`, `ReadonlyMap<K, V>` or `ReadonlySet<T>`, in parentheses or not, or any
 member of a union or an intersection spelled that way). Every
-other mutation keeps `confidence: medium` and the advice to return a copy: a function with no written
+other mutation keeps `confidence: medium` and gets the advice for its function's result, as [`state.hidden_input_mutation`](#statehidden_input_mutation) below says: a function with no written
 return type, a `Promise<void>`, a parameter with no written type, a `readonly` parameter, and a direct
 assignment (`cfg.name = x`, `cfg["name"] = x`, `cfg.count++`, `delete cfg.name`, with the parameter in
 parentheses, non-null or a type assertion, and a member declared with a quoted key) to a member that the parameter's own
@@ -1384,6 +1384,8 @@ A function that writes through one of its parameters yields one finding for each
 A write or mutating call counts when its receiver reaches the parameter through any number of parentheses, non-null assertions (`p!`), and type assertions (`p as T`, `<T>p`, `p satisfies T`), so `(violations as Violation[]).push(x)` is reported as `violations.push(x)` is, which is how a `readonly` parameter is written to.
 
 The finding's `evidence` is `writes through parameter <parameter>`. It names no write, so adding a write to a function that is already reported leaves the finding's fingerprint as it was: the finding stays `existing`, and `changed` is true when any of its writes is in a changed range.
+
+The finding's `recommendation` names temporal coupling, and it is chosen by what the function that holds the write returns: the caller's later reads of the parameter depend on the call having happened, and nothing in the code says so. For Go, a function with no result, or whose every result is `error`, gets "The caller's later reads of `<parameter>` depend on this call having happened, and nothing in the code says so. That is temporal coupling. Return the new value so the order is carried by the data."; any other result gets "This returns a value and also changes `<parameter>`, so a caller who uses only the result will not see the change. That is temporal coupling. Return both, or split the function." For TypeScript the same two texts follow the declared return type, `void` for the first and any other written type, `Promise<void>` included, for the second; a function with no written return type, which is never inferred, gets one text that names the coupling and offers both remedies; and a declared output keeps `confidence: low` and its advice, with one sentence that names the coupling added. The advice is not part of the fingerprint, and `confidence`, `severity`, `evidence` and `subject` do not depend on it, so no fingerprint and no signal id moves when the advice changes.
 
 `rule_version` is `"2"`. Version 1 reported one finding for each write, with the written expression as `evidence`. Which functions this rule reports is the same in both versions. The collapse changes the fingerprint of every finding of this rule once, as [Lifecycle and counters](#lifecycle-and-counters) says.
 
