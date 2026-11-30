@@ -38,6 +38,12 @@ func headAnalyzedFiles(stdout []byte) float64 {
 	return counts.analyzedFiles
 }
 
+// projectAnalyzedFiles is project_coverage.counts.files_analyzed. It is read where an excluded file makes the model
+// incomplete (#1065), because layer_membership is computed only from a complete model.
+func projectAnalyzedFiles(stdout []byte) float64 {
+	return float64(decodeCoachReport(stdout).ProjectCoverage.Counts["files_analyzed"])
+}
+
 // worktreeConfigFiles decodes scope.worktree.config_files. present is false
 // when the report has no scope.worktree object at all.
 func worktreeConfigFiles(stdout []byte) (files []string, present bool) {
@@ -133,7 +139,7 @@ var _ = Describe("coach codesignal --worktree for TypeScript project analysis", 
 
 			stdout := scanTypeScriptBaseline(repo, "--worktree")
 
-			Expect(headAnalyzedFiles(stdout)).To(Equal(float64(2)), "the edited exclude drops pkg/util/misc.ts from the project")
+			Expect(projectAnalyzedFiles(stdout)).To(Equal(float64(2)), "the edited exclude drops pkg/util/misc.ts from the project")
 			files, present := worktreeConfigFiles(stdout)
 			Expect(present).To(BeTrue(), "stdout: %.600s", stdout)
 			Expect(files).To(Equal([]string{"tsconfig.json"}))
