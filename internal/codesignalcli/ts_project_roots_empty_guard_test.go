@@ -54,3 +54,30 @@ func TestWithEmptyTSProjectsJudgedOnlyJudgesOtherwiseCompleteCoverageWithNoProje
 		})
 	}
 }
+
+func TestWithUnreadableTSConfigJudgedNeedsAnUnreadableConfigAndNoOpenedResolver(t *testing.T) {
+	unreadableConfig := []UnreadableSource{{Path: "svc/tsconfig.json", Cause: "permission denied"}}
+	rows := []struct {
+		name       string
+		coverage   projectmodel.Coverage
+		unreadable []UnreadableSource
+		wantJudged bool
+	}{
+		{"an unreadable config and no resolver opened is judged", projectmodel.Coverage{Complete: true, Counts: map[string]int{"tsconfig_count": 0}}, unreadableConfig, true},
+		{"an unreadable config beside an opened resolver is left alone: the resolver clause alone decides", projectmodel.Coverage{Complete: true, Counts: map[string]int{"tsconfig_count": 1}}, unreadableConfig, false},
+		{"no unreadable config is left alone: the config clause alone decides", projectmodel.Coverage{Complete: true, Counts: map[string]int{"tsconfig_count": 0}}, nil, false},
+	}
+	for _, row := range rows {
+		t.Run(row.name, func(t *testing.T) {
+			got := withUnreadableTSConfigJudged(row.coverage, []string{"svc"}, row.unreadable)
+
+			named := false
+			for _, diagnostic := range got.Diagnostics {
+				named = named || diagnostic.Code == projectmodel.DiagRootsEmpty
+			}
+			if named != row.wantJudged {
+				t.Fatalf("project_roots_empty named = %v, want %v; diagnostics %+v", named, row.wantJudged, got.Diagnostics)
+			}
+		})
+	}
+}
