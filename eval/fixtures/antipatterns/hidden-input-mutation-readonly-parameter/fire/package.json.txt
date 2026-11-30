@@ -1,0 +1,4 @@
+{
+  "name": "hidden-input-mutation-readonly-parameter",
+  "private": true
+}

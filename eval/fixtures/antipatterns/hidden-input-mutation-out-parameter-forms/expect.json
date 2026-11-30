@@ -1,0 +1,59 @@
+{
+  "id": "hidden-input-mutation-out-parameter-forms",
+  "name": "Hidden input mutation, an arrow function, a method and a function with no declared return type",
+  "source": "GitHub issue #268's acceptance-test guidance: an arrow function and a method push their scopes through different paths from a function declaration, so both are covered; a function with no declared return type keeps today's confidence and advice, since the analyzer shall not infer one",
+  "seed": "none",
+  "status": "covered",
+  "language": [
+    "typescript"
+  ],
+  "expect": {
+    "fire": [
+      {
+        "rule_id": "state.hidden_input_mutation",
+        "path": "src/forms.ts",
+        "subject": "gather/<func lit>:out",
+        "count": 1,
+        "confidence": "low",
+        "recommendation": {
+          "contains": [
+            "out-parameter"
+          ],
+          "excludes": [
+            "Return a copy"
+          ]
+        },
+        "basis": "#268"
+      },
+      {
+        "rule_id": "state.hidden_input_mutation",
+        "path": "src/forms.ts",
+        "subject": "add:out",
+        "count": 1,
+        "confidence": "low",
+        "recommendation": {
+          "contains": [
+            "out-parameter"
+          ],
+          "excludes": [
+            "Return a copy"
+          ]
+        },
+        "basis": "#268"
+      },
+      {
+        "rule_id": "state.hidden_input_mutation",
+        "path": "src/forms.ts",
+        "subject": "noReturnType:out",
+        "count": 1,
+        "confidence": "medium",
+        "recommendation": {
+          "contains": [
+            "Return a copy"
+          ]
+        },
+        "basis": "#268"
+      }
+    ]
+  }
+}

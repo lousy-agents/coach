@@ -1,0 +1,4 @@
+{
+  "name": "hidden-input-mutation-out-parameter",
+  "private": true
+}
