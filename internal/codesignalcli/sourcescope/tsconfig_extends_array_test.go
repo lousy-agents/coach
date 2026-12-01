@@ -1,16 +1,26 @@
 package sourcescope
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
 
-// A dot directory is not walked, so only a reference reaches a config in it.
 func TestAReferenceEndingInJSONNamesAFileWhateverItsCaseNeverADirectory(t *testing.T) {
-	labels := classifyTS(t, map[string]string{
-		"tsconfig.json":               `{"files":[],"references":[{"path":"./.cfg/app.JSON"}]}`,
-		".cfg/app.JSON/tsconfig.json": `{"include":["**/*"]}`,
-	}, ".cfg/app.JSON/x.ts")
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "app.JSON"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "app.JSON", "tsconfig.json"), []byte(`{}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	resolvedRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	if labels[".cfg/app.JSON/x.ts"] != Unknown {
-		t.Errorf(".cfg/app.JSON/x.ts = %q, want %q: a reference ending in .JSON is a file, which the project analysis is not sent, so the directory's tsconfig.json is not read", labels[".cfg/app.JSON/x.ts"], Unknown)
+	if _, ok := resolveTSConfigReference(resolvedRoot, resolvedRoot, tsReference{Path: "./app.JSON"}); ok {
+		t.Error("a reference ending in .JSON is a file, which the project analysis is not sent, so the directory's tsconfig.json is not read")
 	}
 }
 

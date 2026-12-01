@@ -9,15 +9,13 @@ import (
 	"github.com/lousy-agents/coach/pkg/semantics"
 )
 
-func TestNestedTSConfigsInNodeModulesAndDotDirectoriesSelectNothing(t *testing.T) {
+func TestNestedTSConfigsInNodeModulesSelectNothing(t *testing.T) {
 	labels := classifyTS(t, map[string]string{
 		"tsconfig.json":                  `{"include":["src"]}`,
 		"node_modules/pkg/tsconfig.json": `{"include":["."]}`,
-		".config/tsconfig.json":          `{"include":["."]}`,
-		"packages/.hidden/tsconfig.json": `{"include":["."]}`,
-	}, "src/a.ts", "node_modules/pkg/p.ts", ".config/c.ts", "packages/.hidden/h.ts")
+	}, "src/a.ts", "node_modules/pkg/p.ts")
 
-	want := map[string]string{"src/a.ts": Production, "node_modules/pkg/p.ts": Unknown, ".config/c.ts": Unknown, "packages/.hidden/h.ts": Unknown}
+	want := map[string]string{"src/a.ts": Production, "node_modules/pkg/p.ts": Unknown}
 	for path, label := range want {
 		if labels[path] != label {
 			t.Errorf("%s = %q, want %q", path, labels[path], label)

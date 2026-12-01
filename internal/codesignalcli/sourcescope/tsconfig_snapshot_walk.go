@@ -4,11 +4,11 @@ import (
 	"io/fs"
 	"path/filepath"
 	"sort"
-	"strings"
 )
 
 // snapshotTSConfigPaths is every file named exactly tsconfig.json in the snapshot that stays inside it, in sorted path
-// order, leaving out node_modules and directories whose names start with a dot, as the project analysis does.
+// order, leaving out node_modules, the one directory the project analysis is never sent: a config in a dot directory is
+// sent and opened, so it is read here.
 func snapshotTSConfigPaths(snapshotRoot string) ([]string, error) {
 	var paths []string
 	err := filepath.WalkDir(snapshotRoot, func(path string, entry fs.DirEntry, err error) error {
@@ -31,7 +31,7 @@ func snapshotTSConfigPaths(snapshotRoot string) ([]string, error) {
 // classifyWalkEntry says whether to skip the directory entry names, or which config file it is, symlink-resolved.
 func classifyWalkEntry(snapshotRoot, path string, entry fs.DirEntry) (skipDirectory bool, config string) {
 	if entry.IsDir() {
-		return path != snapshotRoot && (entry.Name() == "node_modules" || strings.HasPrefix(entry.Name(), ".")), ""
+		return path != snapshotRoot && entry.Name() == "node_modules", ""
 	}
 	if entry.Name() != "tsconfig.json" {
 		return false, ""
