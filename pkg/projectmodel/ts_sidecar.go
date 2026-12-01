@@ -25,9 +25,6 @@ type TSSidecarOptions struct {
 	// IncludesTests is --scope all: a test file is then a source in scope, and one no resolver lists makes the model
 	// incomplete. Without it a test file is out of scope and is reported by one informational diagnostic instead.
 	IncludesTests bool
-	// UnparsedSources are the repository-relative paths the per-file analysis could not parse. A first-party
-	// TypeScript source among them in scope makes the model incomplete.
-	UnparsedSources []string
 }
 
 // tsProjectAnalyzer is the port a TypeScript Model build sends its single

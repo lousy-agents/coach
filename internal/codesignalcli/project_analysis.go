@@ -73,8 +73,6 @@ type ProjectBackendRequest struct {
 	// TestOnly and IncludesTests are ProjectAnalysis's.
 	TestOnly      func(path string) bool
 	IncludesTests bool
-	// HeadUnparsed is the head files the per-file analysis could not parse.
-	HeadUnparsed []string
 	// HeadUnreadable is the changed files the head's working-tree view could not read, absent from HeadSnapshot.
 	HeadUnreadable []UnreadableSource
 }
@@ -161,7 +159,6 @@ func applyProjectBackend(ctx context.Context, input codesignal.Input, opts codes
 		Language:      project.Language,
 		TestOnly:      project.TestOnly,
 		IncludesTests: project.IncludesTests,
-		HeadUnparsed:  unparsedHeadPaths(input.Files),
 	}
 	if project.Worktree != nil {
 		request.HeadSnapshot = project.Worktree.OpenHead

@@ -19,7 +19,7 @@ func modelFromTSSidecarResponse(meta SnapshotMeta, opts TSSidecarOptions, resp p
 	}
 	parsing := rules
 	parsing.roots = selectedRootsFrom(opts.Roots)
-	if unparsed := unparsedSourceDiagnostics(opts.UnparsedSources, parsing); len(unparsed) > 0 {
+	if unparsed := unparsedSourceDiagnostics(files, parsing); len(unparsed) > 0 {
 		complete = false
 		diagnostics = append(diagnostics, unparsed...)
 	}
