@@ -13,7 +13,8 @@ import (
 // parser cannot parse. The project model is built from the compiler's reading of the files, which recovers from a
 // syntax error, so the model does not say that a source was left out of the per-file analysis: this is the TypeScript
 // side of the rule that a first-party source left out makes the model incomplete (#1065), as DiagFileSyntaxError is
-// for a Go file. Every file the snapshot holds is judged, whatever flow reads it and whatever the change touched.
+// for a Go file. Every file the snapshot holds is judged, whatever flow reads it and whatever the change touched. An
+// empty source is a valid module with nothing to analyse, unlike an empty Go file, which has no package clause.
 func unparsedSourceDiagnostics(files []projectbridge.ProjectFile, rules sourceScope) []Diagnostic {
 	candidates := firstPartyTypeScriptSources(files, rules)
 	if len(candidates) == 0 {
@@ -28,7 +29,7 @@ func unparsedSourceDiagnostics(files []projectbridge.ProjectFile, rules sourceSc
 	var diagnostics []Diagnostic
 	for i, source := range candidates {
 		switch {
-		case results[i] == nil:
+		case results[i] == nil, errors.Is(results[i], semantics.ErrEmptyContent):
 		case errors.Is(results[i], semantics.ErrSyntax):
 			diagnostics = append(diagnostics, Diagnostic{Code: DiagFileSyntaxError, Path: source.Path, Message: fmt.Sprintf("Coach could not parse %s, so no per-file rule read it; correct the syntax error, or report a parser gap if the file is valid", source.Path)})
 		default:
