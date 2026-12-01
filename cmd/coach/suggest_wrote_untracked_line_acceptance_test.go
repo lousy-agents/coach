@@ -14,6 +14,8 @@ const wroteUntrackedPolicyLine = "coach codesignal: wrote .lousy-agents/coach.js
 
 const wroteReplacesCommittedPolicyLine = "coach codesignal: wrote .lousy-agents/coach.json (it replaces the committed copy). The next scan reads it from disk; commit it to share it. Next: coach codesignal --baseline"
 
+const wroteCustomPolicyLine = "coach codesignal: wrote custom.json (untracked). A scan reads it only with --project-config custom.json; commit it to share it. Next: coach codesignal --baseline --project-config custom.json"
+
 // Approving a TypeScript --suggest-project-config candidate says what was written, where, and the next step. The
 // "(untracked)" word is only printed when the file really is untracked. The claim that the next scan reads the file from
 // disk is checked, not assumed, by running that next scan.
@@ -86,7 +88,7 @@ var _ = Describe("Approving a TypeScript --suggest-project-config candidate name
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 		_, err := os.ReadFile(filepath.Join(repo, "custom.json"))
 		Expect(err).NotTo(HaveOccurred(), "approval writes the named output: stderr: %s", stderr)
-		Expect(string(stderr)).To(ContainSubstring("coach codesignal: wrote custom.json"), "stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring(wroteCustomPolicyLine), "the whole line, so the next step must name the flag: stderr: %s", stderr)
 		Expect(string(stderr)).To(ContainSubstring("--project-config custom.json"), "the next step names the flag that reads this file: stderr: %s", stderr)
 		Expect(string(stderr)).NotTo(ContainSubstring("The next scan reads it from disk"), "a scan without --project-config does not read custom.json: stderr: %s", stderr)
 
@@ -128,4 +130,11 @@ var _ = Describe("The note on the written line says what the file does to the co
 		Entry("a path the index holds no entry for is untracked", configauthoring.IndexUntracked, " (untracked)"),
 		Entry("a path the index holds an entry for replaces the committed copy", configauthoring.IndexTracked, " (it replaces the committed copy)"),
 	)
+
+	It("prints the whole line with neither clause for a state the index could not read", func() {
+		line := writtenPolicyLine(configauthoring.DefaultSuggestConfigRel, configauthoring.IndexUnknown)
+
+		Expect(line).NotTo(ContainSubstring("(untracked)"), "line: %s", line)
+		Expect(line).NotTo(ContainSubstring("replaces the committed copy"), "line: %s", line)
+	})
 })
