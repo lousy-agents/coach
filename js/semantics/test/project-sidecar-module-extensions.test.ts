@@ -135,10 +135,21 @@ describe("a require of a specifier the sidecar's own resolution reads (#1065)", 
     assert.deepEqual(await resolvedTo("./b.jsx", [file("src/b.tsx", `export const b = 1;\n`)]), ["file:src/b.tsx"]);
   });
 
-  test("the source an emitted extension names wins over a file that has the emitted extension itself", async () => {
+  test("the source an emitted extension names wins over both a file that has the emitted extension itself and one with .ts appended to it", async () => {
     assert.deepEqual(
-      await resolvedTo("./x.mjs", [file("src/x.mts", `export const x = 1;\n`), file("src/x.mjs", `export const y = 1;\n`)]),
+      await resolvedTo("./x.mjs", [file("src/x.mts", `export const x = 1;\n`), file("src/x.mjs", `export const y = 1;\n`), file("src/x.mjs.ts", `export const z = 1;\n`)]),
       ["file:src/x.mts"],
+    );
+  });
+
+  test("an .mjs specifier does not resolve to the source's own name with .ts appended, which the compiler does not do", async () => {
+    assert.deepEqual(await resolvedTo("./x.mjs", [file("src/x.mts.ts", `export const x = 1;\n`)]), ["unresolved:./x.mjs"]);
+  });
+
+  test("the specifier's own name with an extension appended wins over a directory index of the rewritten name", async () => {
+    assert.deepEqual(
+      await resolvedTo("./x.js", [file("src/x.js.tsx", `export const a = 1;\n`), file("src/x.ts/index.ts", `export const b = 1;\n`)]),
+      ["file:src/x.js.tsx"],
     );
   });
 });
