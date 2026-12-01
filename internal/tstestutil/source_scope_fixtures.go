@@ -244,6 +244,45 @@ func SourceScopeFixtures() []SourceScopeFixture {
 			Labels: map[string]string{"app/a.ts": "O"},
 		},
 		{
+			Name: "a reference written as an absolute path names no config in the repository (#628)",
+			Tsconfig: map[string]string{
+				"tsconfig.json":         `{"files":[],"references":[{"path":"/sub/tsconfig.lib.json"}]}`,
+				"sub/tsconfig.lib.json": `{"include":["."]}`,
+			},
+			Labels: map[string]string{"sub/x.ts": "O"},
+		},
+		{
+			Name: "a reference written with a drive letter names no config in the repository (#628)",
+			Tsconfig: map[string]string{
+				"tsconfig.json":          `{"files":[],"references":[{"path":"C:\\x\\tsconfig.lib.json"}]}`,
+				"C:/x/tsconfig.lib.json": `{"include":["."]}`,
+			},
+			Labels: map[string]string{"C:/x/y.ts": "O"},
+		},
+		{
+			Name: "an empty reference path names nothing (#628)",
+			Tsconfig: map[string]string{
+				"tsconfig.json": `{"files":[],"references":[{"path":""}]}`,
+			},
+			Labels: map[string]string{"src/a.ts": "O"},
+		},
+		{
+			Name: "a reference into node_modules names no config, which the project analysis is never sent (#628)",
+			Tsconfig: map[string]string{
+				"tsconfig.json":                     `{"files":[],"references":[{"path":"./node_modules/shared"}]}`,
+				"node_modules/shared/tsconfig.json": `{"include":["../../src"]}`,
+			},
+			Labels: map[string]string{"src/x.ts": "O"},
+		},
+		{
+			Name: "the files entries of a nested config are relative to its own directory (#628)",
+			Tsconfig: map[string]string{
+				"tsconfig.json":            `{"files":[]}`,
+				"packages/a/tsconfig.json": `{"files":["index.ts"]}`,
+			},
+			Labels: map[string]string{"packages/a/index.ts": "P", "index.ts": "O"},
+		},
+		{
 			Name: "a reference that leaves the repository, or names no config, selects nothing, and a cycle is not an error (#628)",
 			Tsconfig: map[string]string{
 				"tsconfig.json":   `{"include":["a"],"references":[{"path":"../outside"},{"path":"./missing"},{"path":"./b"}]}`,
