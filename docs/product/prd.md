@@ -228,6 +228,8 @@ WHERE the user passes `--fail-on-incomplete-coverage` and required project cover
 
 WHERE the base side of a diff is incomplete, THE Coach CLI shall report it in `base_project_coverage` and on the first screen, shall read every project finding it could affect as `lifecycle: unknown`, never `introduced`, `existing` or `resolved`, and shall not change the exit status because of it.
 
+The owner approved judging the head side only on 2026-12-01 as the current position, not as settled design (see #1092).
+
 WHEN the selected project policy differs from the policy selected at `HEAD`, THE Coach CLI shall state the difference in the report and shall qualify any clean result.
 
 WHEN `--worktree` is passed and any worktree overlay read is incomplete, except a `worktree_scan_incomplete` cause that hides no in-scope, supported-language path, THE Coach CLI shall qualify the verdict and shall not print an unqualified all-clear.
