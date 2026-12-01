@@ -1,33 +1,18 @@
 package configauthoring
 
 import (
-	"path"
-	"strings"
-
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectconfig"
+	"github.com/lousy-agents/coach/pkg/domain"
 )
 
-// matchingSourceFiles returns the files under one of layer's prefixes, in the order given. A prefix that cleans to "."
-// is the repository root, so it holds every file.
+// matchingSourceFiles returns the files under one of layer's prefixes, in the order given. The prefix "." is the
+// repository root, which holds every file.
 func matchingSourceFiles(layer projectconfig.Layer, files []string) []string {
 	var matched []string
 	for _, file := range files {
-		if underAnyPrefix(file, layer.Prefixes) {
+		if domain.AnyLayerPrefixContains(layer.Prefixes, file) {
 			matched = append(matched, file)
 		}
 	}
 	return matched
-}
-
-func underAnyPrefix(file string, prefixes []string) bool {
-	for _, prefix := range prefixes {
-		if coversFile(path.Clean(prefix), file) {
-			return true
-		}
-	}
-	return false
-}
-
-func coversFile(dir, file string) bool {
-	return dir == "." || file == dir || strings.HasPrefix(file, dir+"/")
 }
