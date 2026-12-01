@@ -100,10 +100,15 @@ func TestMissingCompilerGuidance(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := MissingCompilerGuidance(tt.declared, tt.found, tt.reason); got != tt.want {
-				t.Errorf("MissingCompilerGuidance(%q, %q, %q) = %q, want %q", tt.declared, tt.found, tt.reason, got, tt.want)
-			}
+			assertMissingReasonWording(t, tt.declared, tt.found, tt.reason, tt.want)
 		})
+	}
+}
+
+func assertMissingReasonWording(t *testing.T, declared, found string, reason manifestReason, want string) {
+	t.Helper()
+	if got := MissingCompilerGuidance(declared, found, reason); got != want {
+		t.Errorf("MissingCompilerGuidance(%q, %q, %q) = %q, want %q", declared, found, reason, got, want)
 	}
 }
 
