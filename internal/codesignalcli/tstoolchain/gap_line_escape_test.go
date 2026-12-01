@@ -19,10 +19,14 @@ func TestGapLineEscapesARootNameAndAVersion(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := gapRemediationLine("typescript_version_mismatch", policyref.Ref{}, []projectreadiness.RootFinding{tt.finding})
-			if got != tt.want {
-				t.Errorf("gapRemediationLine =\n%q\nwant\n%q", got, tt.want)
-			}
+			assertGapLine(t, tt.finding, tt.want)
 		})
+	}
+}
+
+func assertGapLine(t *testing.T, finding projectreadiness.RootFinding, want string) {
+	t.Helper()
+	if got := gapRemediationLine("typescript_version_mismatch", policyref.Ref{}, []projectreadiness.RootFinding{finding}); got != want {
+		t.Errorf("gapRemediationLine =\n%q\nwant\n%q", got, want)
 	}
 }
