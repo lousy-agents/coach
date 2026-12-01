@@ -12,7 +12,7 @@ func IsTestOnlyPath(filePath string) bool {
 	switch path.Ext(filePath) {
 	case ".go":
 		return strings.HasSuffix(filePath, "_test.go")
-	case ".ts", ".tsx":
+	case ".ts", ".tsx", ".mts", ".cts":
 		return isTypeScriptTestPath(filePath)
 	default:
 		return false

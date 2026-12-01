@@ -12,11 +12,11 @@ func shouldCollectTSSidecarPath(p string) bool {
 	return isTSSidecarSourceFile(p) || isTSSidecarConfigFile(path.Base(p))
 }
 
-// isTSSidecarSourceFile reports whether p is a TypeScript/TSX source file
+// isTSSidecarSourceFile reports whether p is a TypeScript source file (.ts, .tsx, .mts or .cts)
 // by extension, independent of node_modules/ exclusion (handled by the
 // caller).
 func isTSSidecarSourceFile(p string) bool {
-	return strings.HasSuffix(p, ".ts") || strings.HasSuffix(p, ".tsx")
+	return isTypeScriptSource(p)
 }
 
 // isListingOnlyJavaScriptFile reports whether p is a JavaScript-family source. Coach analyses TypeScript only, so such a

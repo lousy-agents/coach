@@ -229,6 +229,8 @@ test("dispose falls through to backend.dispose() when no onDispose is given", as
 test("languageForExtension mirrors semantics.LanguageForExtension", () => {
   assert.equal(languageForExtension(".go"), "go");
   assert.equal(languageForExtension(".TS"), "typescript");
+  assert.equal(languageForExtension(".mts"), "typescript");
+  assert.equal(languageForExtension(".CTS"), "typescript");
   assert.equal(languageForExtension(".tsx"), "tsx");
   assert.equal(languageForExtension(".py"), undefined);
   assert.equal(languageForExtension("go"), undefined);
