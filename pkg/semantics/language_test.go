@@ -11,6 +11,9 @@ func TestLanguageForExtension(t *testing.T) {
 	tests := []languageForExtensionCase{
 		{ext: ".ts", wantLang: LanguageTypeScript, wantOK: true},
 		{ext: ".TS", wantLang: LanguageTypeScript, wantOK: true},
+		{ext: ".mts", wantLang: LanguageTypeScript, wantOK: true},
+		{ext: ".MTS", wantLang: LanguageTypeScript, wantOK: true},
+		{ext: ".cts", wantLang: LanguageTypeScript, wantOK: true},
 		{ext: ".tsx", wantLang: LanguageTSX, wantOK: true},
 		{ext: ".go", wantLang: LanguageGo, wantOK: true},
 		{ext: ".js", wantLang: "", wantOK: false},

@@ -131,6 +131,8 @@ export function languageForExtension(ext: string): Language | undefined {
     case ".go":
       return "go";
     case ".ts":
+    case ".mts":
+    case ".cts":
       return "typescript";
     case ".tsx":
       return "tsx";
