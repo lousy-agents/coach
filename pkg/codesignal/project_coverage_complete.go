@@ -12,27 +12,14 @@ func requiredSideComplete(model, bypass string) bool {
 	return model == "complete" && (bypass == "complete" || bypass == "not_requested")
 }
 
-// isRequiredCoverageComplete reports whether required project coverage is
-// complete for all analyzed sides. Required coverage tracks model and bypass
-// only; reachability incompleteness alone does not block completeness.
+// RequiredCoverageIncomplete reports whether required project coverage is incomplete on the side the scan judges: the
+// head of a --base diff, the working tree under --worktree, the revision under --baseline. The base side of a diff is
+// reported in base_project_coverage and makes lifecycle unknown, but it does not decide this (GitHub issue #1092).
+// Model or bypass incompleteness on the judged side counts; reachability incompleteness alone does not.
 //
-// A side's coverage is required-complete when its model phase is "complete"
-// and its bypass phase is "complete" or "not_requested".
-func isRequiredCoverageComplete(headModel, headBypass, baseModel, baseBypass string, projectBaseAnalyzed bool) bool {
-	return requiredSideComplete(headModel, headBypass) &&
-		(!projectBaseAnalyzed || requiredSideComplete(baseModel, baseBypass))
-}
-
-// RequiredCoverageIncomplete reports whether required project coverage is
-// incomplete for any analyzed side of the report. Model or bypass
-// incompleteness on any side counts; reachability incompleteness alone does
-// not.
-//
-// A report with provenance (TypeScript) is judged by its model and bypass
-// phases. A report without it, which is every schema-1 report and every Go
-// report, is incomplete when a project_backend_unavailable diagnostic is
-// present or its own completeness signals say so; see
-// provenanceFreeCoverageIncomplete.
+// A report with provenance (TypeScript) is judged by the head's model and bypass phases. A report without it, which is
+// every schema-1 report and every Go report, is incomplete when a project_backend_unavailable diagnostic is present or
+// its own completeness signals say so; see provenanceFreeCoverageIncomplete.
 func RequiredCoverageIncomplete(report *Report) bool {
 	if report == nil {
 		return false
@@ -46,23 +33,40 @@ func RequiredCoverageIncomplete(report *Report) bool {
 	return hasProjectBackendUnavailable(report.Diagnostics) || provenanceFreeCoverageIncomplete(report)
 }
 
-// provenanceFreeCoverageIncomplete reads completeness from what a report
-// without provenance does carry. Its project_coverage already folds the model
-// and any required-layer bypass search into one complete flag. The base side
-// of a diff is not in project_coverage, so an incomplete base side arrives as
-// a project_lifecycle_indeterminate diagnostic; project_coverage_incomplete is
-// raised for the head side only. Both are signals the text verdict uses to
-// qualify an all-clear.
+// provenanceFreeCoverageIncomplete reads completeness from what a report without provenance does carry. Its
+// project_coverage already folds the model and any required-layer bypass search of the head side into one complete flag.
+// The base side of a diff is not in project_coverage, so an incomplete base side arrives as a
+// project_lifecycle_indeterminate diagnostic that names only the base; it is a signal the text verdict uses to qualify
+// an all-clear, and it does not decide the exit status.
 func provenanceFreeCoverageIncomplete(report *Report) bool {
 	if report.ProjectCoverage != nil && !report.ProjectCoverage.Complete {
 		return true
 	}
-	return HasProjectCoverageDiagnostic(report.Diagnostics)
+	return slices.ContainsFunc(report.Diagnostics, judgedSideIncompleteDiagnostic)
+}
+
+// judgedSideIncompleteDiagnostic is whether d says the judged side's coverage is incomplete: a project_coverage_incomplete
+// diagnostic does, and so does a lifecycle diagnostic unless its only reasons are the base's.
+func judgedSideIncompleteDiagnostic(d Diagnostic) bool {
+	switch d.Kind {
+	case DiagKindProjectCoverageIncomplete:
+		return true
+	case DiagKindProjectLifecycleIndeterminate:
+		return !namesOnlyTheBase(d.Message)
+	}
+	return false
+}
+
+// namesOnlyTheBase is whether a lifecycle diagnostic's message gives base reasons and no head reason.
+func namesOnlyTheBase(message string) bool {
+	base := strings.Contains(message, baseCoverageIncompleteReason) || strings.Contains(message, baseCoverageUnavailableReason)
+	head := strings.Contains(message, headCoverageIncompleteReason) || strings.Contains(message, headCoverageUnavailableReason)
+	return base && !head
 }
 
 // HasProjectCoverageDiagnostic reports whether diags carry a signal that
-// project coverage was incomplete on either analyzed side. The exit-3
-// predicate and the text verdict both use it, so they cannot disagree.
+// project coverage was incomplete on either analyzed side. The text verdict uses it to qualify an all-clear for either
+// side; the exit status reads the judged side only.
 func HasProjectCoverageDiagnostic(diags []Diagnostic) bool {
 	return slices.ContainsFunc(diags, func(d Diagnostic) bool {
 		return d.Kind == DiagKindProjectCoverageIncomplete || d.Kind == DiagKindProjectLifecycleIndeterminate
@@ -70,16 +74,7 @@ func HasProjectCoverageDiagnostic(diags []Diagnostic) bool {
 }
 
 func requiredProvenanceComplete(prov *ProjectProvenance) bool {
-	var baseModel, baseBypass string
-	baseAnalyzed := prov.Base != nil
-	if baseAnalyzed {
-		baseModel = prov.Base.Coverage.Model
-		baseBypass = prov.Base.Coverage.Bypass
-	}
-	return isRequiredCoverageComplete(
-		prov.Head.Coverage.Model, prov.Head.Coverage.Bypass,
-		baseModel, baseBypass, baseAnalyzed,
-	)
+	return requiredSideComplete(prov.Head.Coverage.Model, prov.Head.Coverage.Bypass)
 }
 
 func hasProjectBackendUnavailable(diags []Diagnostic) bool {
