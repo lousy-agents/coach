@@ -8,6 +8,7 @@ import (
 	"github.com/lousy-agents/coach/internal/codesignalcli/gitrepo"
 	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectconfig"
+	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tssetup"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
@@ -69,11 +70,16 @@ func analysisErrorReportFor(err error, language string, policy policyref.Ref, ha
 		if remediation == "" {
 			remediation = tssetup.ScanSetupOfferRemediation(unresolvedWithReadiness.Code, unresolvedWithReadiness.Policy, unresolvedWithReadiness.Readiness)
 		}
-		if guidance := tstoolchain.GuidanceOfResult(unresolvedWithReadiness.Readiness); guidance != "" {
+		guidance := tstoolchain.GuidanceOfResult(unresolvedWithReadiness.Readiness)
+		if guidance != "" && unresolvedWithReadiness.Readiness.Checks.Compiler.Code == projectreadiness.GapTypescriptVersionMismatch {
 			remediation = guidance
+			guidance = ""
 		}
-		return classTwoReport(unresolvedWithReadiness.RemediationLine(), nil,
-			tssetup.AppendedRemediationLine(hasControllingTerminal, language, remediation))
+		appended := tssetup.AppendedRemediationLine(hasControllingTerminal, language, remediation)
+		if guidance != "" {
+			appended = joinNonEmptyLines(appended, guidance)
+		}
+		return classTwoReport(unresolvedWithReadiness.RemediationLine(), nil, appended)
 	}
 	var unresolved *tstoolchain.CompilerUnresolvedError
 	if errors.As(err, &unresolved) {
@@ -112,4 +118,12 @@ func classTwoReport(message string, alsoFailing []string, appended string) analy
 		lines = append(lines, appended)
 	}
 	return analysisErrorReport{lines: lines, exitCode: 2}
+}
+
+// joinNonEmptyLines is the two lines, skipping an empty one.
+func joinNonEmptyLines(first, second string) string {
+	if first == "" {
+		return second
+	}
+	return first + "\n" + second
 }
