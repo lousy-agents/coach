@@ -1,7 +1,6 @@
 package main
 
 import (
-	"path/filepath"
 	"regexp"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -90,8 +89,8 @@ var _ = Describe("The suggest-project-config coverage preview does not claim a l
 		Entry("a prefix outside the selected root lists nothing, because the scan analyses only the sources under a selected root", func() string {
 			skipWithoutRealTypeScriptCompiler()
 			repo := newTempGitRepo()
-			commitFile(repo, "web/package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
-			installRealTypescriptCompiler(filepath.Join(repo, "web"), true)
+			commitFile(repo, "package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
+			installRealTypescriptCompiler(repo, true)
 			commitFile(repo, "web/tsconfig.json", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10","jsx":"preserve"}}`+"\n")
 			commitFile(repo, "web/page.ts", "export const W = 1;\n")
 			commitFile(repo, "app/page.ts", "export const A = 1;\n")
