@@ -77,6 +77,20 @@ var _ = Describe("coach codesignal --check-project tells a user whose dependenci
 		Entry("pnpm", "pnpm", "10.0.0", "pnpm-lock.yaml", "lockfileVersion: '9.0'\n"),
 	)
 
+	When("a lockfile names a package manager Coach does not support", func() {
+		It("says what was ruled out instead of telling the user to run an install Coach has no view of", func() {
+			repo := viteApp("yarn.lock", "# yarn lockfile v1\n")
+
+			doc, _ := checkProjectBothFormats(repo, pathWith("yarn", "1.22.22"), "--project-config", "project.json")
+
+			action, found := prepareCompiler(doc)
+			Expect(found).To(BeTrue(), "next_actions: %+v", doc.NextActions)
+			Expect(action.Executable).To(BeFalse())
+			Expect(action.Detail).To(HavePrefix("no compiler-setup choice is executable here: "))
+			Expect(action.Detail).NotTo(ContainSubstring("Run yarn install"))
+		})
+	})
+
 	When("the user runs the install and it yields the supported compiler", func() {
 		It("reports the compiler check passing, and the step is gone", func() {
 			repo := viteApp("", "")
