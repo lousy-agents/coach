@@ -67,13 +67,18 @@ var _ = Describe("The output of a scan of a TypeScript project that lists JavaSc
 
 		report := decodeCoachReport(outcome.stdout)
 		Expect(report.ProjectCoverage.Complete).To(BeFalse())
-		for _, cause := range report.IncompleteCauses {
-			Expect(cause).NotTo(ContainSubstring("project_test_sources_listed_not_analysed"), "%v", report.IncompleteCauses)
-		}
-		for _, line := range strings.Split(string(textOut), "\n") {
-			if strings.Contains(line, "cause:") {
-				Expect(line).NotTo(ContainSubstring("project_test_sources_listed_not_analysed"), "%s", line)
-			}
-		}
+		Expect(strings.Join(report.IncompleteCauses, "\n")).NotTo(ContainSubstring("project_test_sources_listed_not_analysed"))
+		Expect(causeLinesOf(string(textOut))).NotTo(ContainSubstring("project_test_sources_listed_not_analysed"))
 	})
 })
+
+// causeLinesOf is the lines of a text report that name a cause, joined.
+func causeLinesOf(text string) string {
+	var lines []string
+	for _, line := range strings.Split(text, "\n") {
+		if strings.Contains(line, "cause:") {
+			lines = append(lines, line)
+		}
+	}
+	return strings.Join(lines, "\n")
+}
