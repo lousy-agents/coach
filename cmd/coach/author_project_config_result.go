@@ -32,9 +32,20 @@ func reportAuthoringResult(result configauthoring.Result, stderr *os.File) int {
 		return 2
 	}
 	if result.WrittenPath != "" {
-		fmt.Fprintf(stderr, "coach codesignal: wrote %s%s. The next scan reads it from disk; commit it to share it. Next: coach codesignal --baseline\n", result.WrittenPath, writtenIndexNote(result.WrittenIndex))
+		fmt.Fprintln(stderr, writtenPolicyLine(result.WrittenPath, result.WrittenIndex))
 	}
 	return 0
+}
+
+// writtenPolicyLine names the file an approval wrote and the step that reads it. A scan with no flag reads the default
+// path, so only that path may be said to be read from disk. Any other path is read only with --project-config, so the
+// line names that flag in the next step.
+func writtenPolicyLine(path string, state configauthoring.IndexState) string {
+	note := writtenIndexNote(state)
+	if path == configauthoring.DefaultSuggestConfigRel {
+		return fmt.Sprintf("coach codesignal: wrote %s%s. The next scan reads it from disk; commit it to share it. Next: coach codesignal --baseline", path, note)
+	}
+	return fmt.Sprintf("coach codesignal: wrote %s%s. A scan reads it only with --project-config %s; commit it to share it. Next: coach codesignal --baseline --project-config %s", path, note, path, path)
 }
 
 // writtenIndexNote says what the written file does to the committed copy, if the index knows. A path the index holds no
