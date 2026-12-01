@@ -88,8 +88,31 @@ var _ = Describe("coach codesignal --check-project reports a prepare_compiler st
 
 			action := prepareCompilerAction(doc)
 			Expect(action.Executable).To(BeTrue())
+			Expect(action.Choices).To(ContainElement("mise_project"))
+			Expect(action.Choices).NotTo(ContainElement("npm"), "the scan's menu here is mise alone, so project_package is not a verified choice")
 			Expect(action.Detail).NotTo(ContainSubstring("project-package"))
 			Expect(text).NotTo(ContainSubstring("manifest_context_ambiguous"), "the step can run through mise, so it is not described as ruled out")
+		})
+	})
+
+	When("the scan runs with no terminal", func() {
+		scanWithoutTerminal := func(repo string) string {
+			_, stderr, exitCode := runCoachCheckProjectEnv(repo, pathWithNpm(), "--baseline", "--project-config", "project.json", "--project-language", "typescript", "--no-interactive")
+			Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
+			return string(stderr)
+		}
+
+		It("does not send a repository whose manifest context is ambiguous to a terminal route that will offer nothing", func() {
+			stderr := scanWithoutTerminal(twoContextRepo())
+
+			Expect(stderr).To(ContainSubstring("typescript_compiler_missing"))
+			Expect(stderr).NotTo(ContainSubstring("offers project-package setup"), "the terminal scan withholds project_package here, so naming it as the route leads to a menu with nothing in it")
+		})
+
+		It("still names the terminal scan for a repository whose one manifest context can use project_package", func() {
+			stderr := scanWithoutTerminal(oneContextRepo())
+
+			Expect(stderr).To(ContainSubstring("offers project-package setup"))
 		})
 	})
 })
