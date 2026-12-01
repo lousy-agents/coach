@@ -216,10 +216,10 @@ func runSelectedMiseInstall(locate tstoolchain.MiseLocator, ctx context.Context,
 	}
 }
 
-// compilerGuidanceFor is the unsupported-TypeScript guidance when the compiler check is a version mismatch, and "" otherwise.
+// compilerGuidanceFor is the unsupported-TypeScript guidance the compiler check carries, and "" otherwise.
 func compilerGuidanceFor(readiness *projectreadiness.Result) string {
-	if readiness == nil || readiness.Checks.Compiler.Code != projectreadiness.GapTypescriptVersionMismatch {
+	if readiness == nil {
 		return ""
 	}
-	return readiness.Checks.Compiler.Detail
+	return tstoolchain.GuidanceOf(readiness.Checks.Compiler)
 }

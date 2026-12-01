@@ -35,7 +35,7 @@ func nextActionForCheck(kind string, check projectreadiness.Check) projectreadin
 	case projectreadiness.NextActionPrepareCompiler:
 		action.Supported = tstoolchain.SupportedTypescriptVersionsCopy()
 		action.FoundVersion = check.FoundVersion
-		if check.Code == projectreadiness.GapTypescriptVersionMismatch || tstoolchain.IsUnsupportedTypescriptGuidance(check.Detail) {
+		if tstoolchain.CarriesUnsupportedGuidance(check) {
 			action.Detail = check.Detail
 		}
 	case projectreadiness.NextActionResolvePackageManager:

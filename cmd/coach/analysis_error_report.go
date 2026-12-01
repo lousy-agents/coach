@@ -115,10 +115,10 @@ func classTwoReport(message string, alsoFailing []string, appended string) analy
 	return analysisErrorReport{lines: lines, exitCode: 2}
 }
 
-// compilerGuidanceOf is the unsupported-TypeScript guidance when the readiness compiler check is a version mismatch.
+// compilerGuidanceOf is the unsupported-TypeScript guidance the readiness compiler check carries, if any.
 func compilerGuidanceOf(readiness *projectreadiness.Result) string {
-	if readiness == nil || readiness.Checks.Compiler.Code != projectreadiness.GapTypescriptVersionMismatch {
+	if readiness == nil {
 		return ""
 	}
-	return readiness.Checks.Compiler.Detail
+	return tstoolchain.GuidanceOf(readiness.Checks.Compiler)
 }
