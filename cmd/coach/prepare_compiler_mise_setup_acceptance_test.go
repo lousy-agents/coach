@@ -23,7 +23,7 @@ import (
 
 var _ = Describe("coach's interim standalone prepare_compiler mise setup dispatch (coach#328 Task 5, AC-SET-1..AC-SET-8/19/22/23/24)", func() {
 	When("mise is trusted but neither scope declares an exact supported TypeScript version", func() {
-		It("offers no installation choice, exits 0, and never invokes mise install (AC-SET-1, AC-23)", func() {
+		It("offers no installation choice, exits 2 having set nothing up, and never invokes mise install (AC-SET-1, AC-23)", func() {
 			repo := noSupportedCompilerRepo()
 			path, miseDir := pathWithStatefulStubNodeAndMise("v24.9.9", "7.0.2")
 			GinkgoT().Setenv("PATH", path)
@@ -40,9 +40,10 @@ var _ = Describe("coach's interim standalone prepare_compiler mise setup dispatc
 			exitCode := prepareCompilerMiseTypeScript(repo, stdin, stdoutFile, stderrFile, policyref.Ref{})
 
 			transcript := readStderr()
-			Expect(exitCode).To(Equal(0), "stderr: %s", transcript)
+			Expect(exitCode).To(Equal(2), "stderr: %s", transcript)
 			Expect(readStdout()).To(BeEmpty(), "no report must ever reach stdout from this flow")
 			Expect(transcript).To(ContainSubstring("no executable mise compiler-setup choice is currently offered"), "transcript: %s", transcript)
+			Expect(transcript).To(ContainSubstring("nothing was set up"), "transcript: %s", transcript)
 			Expect(transcript).NotTo(ContainSubstring("  - mise_project"), "a scope with no in-set pin cannot make post-install readiness pass, transcript: %s", transcript)
 			Expect(transcript).NotTo(ContainSubstring("  - mise_global"), "transcript: %s", transcript)
 			Expect(miseInvocationsIncludeInstall(miseDir)).To(BeFalse(), "a non-executable choice must never invoke `mise install`")
@@ -176,7 +177,44 @@ var _ = Describe("coach's interim standalone prepare_compiler mise setup dispatc
 			Expect(foundPolicy).To(BeTrue(), "next_actions: %+v", doc.NextActions)
 			Expect(foundPrepare).To(BeTrue(), "next_actions: %+v", doc.NextActions)
 			Expect(policyAction.Executable).To(BeFalse())
-			Expect(prepareAction.Executable).To(BeTrue(), "--check-project's own next_actions must be unaffected by --prepare-compiler's own withholding")
+			Expect(prepareAction.Executable).To(BeFalse(), "no installation choice is verified for this repository, so --check-project does not call the step executable, whatever --prepare-compiler withholds for the policy gap")
+		})
+	})
+
+	When("both a policy gap and a compiler gap exist and the project mise.toml pins a supported TypeScript version (AC-SET-13)", func() {
+		It("still reports prepare_compiler as executable with the verified choice, while --prepare-compiler withholds it for the policy gap", func() {
+			repo := newTempGitRepo()
+			commitFile(repo, "package.json", `{"name":"example","version":"1.0.0"}`+"\n")
+			commitFile(repo, "tsconfig.json", `{"compilerOptions":{}}`+"\n")
+			writeWorktreeFile(repo, "mise.toml", "[tools]\n\"npm:typescript\" = \"7.0.2\"\n")
+
+			path, miseDir := pathWithStatefulStubNodeAndMise("v24.9.9", "7.0.2")
+			GinkgoT().Setenv("PATH", path)
+			GinkgoT().Setenv("HOME", os.Getenv("HOME"))
+
+			stdin := authoringStdin("")
+			defer stdin.Close()
+			stdoutFile, stderrFile, readStdout, readStderr := authoringOutputFiles()
+			defer stdoutFile.Close()
+			defer stderrFile.Close()
+
+			exitCode := prepareCompilerMiseTypeScript(repo, stdin, stdoutFile, stderrFile, policyref.Ref{})
+
+			Expect(exitCode).To(Equal(2))
+			Expect(readStdout()).To(BeEmpty(), "no report must ever reach stdout from this flow")
+			Expect(readStderr()).To(ContainSubstring("author_policy"))
+			Expect(miseInvocationsIncludeInstall(miseDir)).To(BeFalse(), "compiler setup must never be attempted while a policy gap remains")
+
+			stdout, stderr, exitCodeCheck := runCoachCheckProjectEnv(repo, path, "--baseline", "--check-project", "--project-language", "typescript", "--format", "json")
+			Expect(exitCodeCheck).To(Equal(0), "stderr: %s", stderr)
+			var doc readinessResultDoc
+			Expect(json.Unmarshal(stdout, &doc)).To(Succeed(), "stdout: %s", stdout)
+			Expect(gapCodes(doc)).To(ContainElement("policy_missing"))
+			Expect(gapCodes(doc)).To(ContainElement("typescript_compiler_missing"))
+			prepareAction, foundPrepare := nextActionOfKind(doc, "prepare_compiler")
+			Expect(foundPrepare).To(BeTrue(), "next_actions: %+v", doc.NextActions)
+			Expect(prepareAction.Executable).To(BeTrue(), "a policy gap does not make a verified choice disappear: %+v", prepareAction)
+			Expect(prepareAction.Choices).To(Equal([]string{"mise_project"}), "%+v", prepareAction)
 		})
 	})
 
