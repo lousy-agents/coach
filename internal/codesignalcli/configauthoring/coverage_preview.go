@@ -55,13 +55,17 @@ func (a *directoryAccumulator) add(group []string) {
 	}
 }
 
-func printCoveragePreview(out io.Writer, discovered projectmodel.TSRootDiscoveryResult, layers []projectconfig.Layer) {
+func printCoveragePreview(out io.Writer, discovered projectmodel.TSRootDiscoveryResult, layers []projectconfig.Layer, sources coverageSources) {
 	dirs := discoveredDirectories(discovered)
 
 	fmt.Fprintln(out, "Coverage preview:")
 	for _, layer := range layers {
-		matched := matchingDiscoveredDirectories(layer, dirs)
-		fmt.Fprintf(out, "  layer %q (prefixes: %s) matches: %s\n", layer.Name, strings.Join(layer.Prefixes, ", "), formatStringList(matched))
+		prefixes := strings.Join(layer.Prefixes, ", ")
+		if sources.undetermined != "" {
+			fmt.Fprintf(out, "  layer %q (prefixes: %s): files could not be determined (%s); this preview does not mean the layer is empty\n", layer.Name, prefixes, sources.undetermined)
+			continue
+		}
+		fmt.Fprintf(out, "  layer %q (prefixes: %s) matches: %s\n", layer.Name, prefixes, formatStringList(matchingSourceFiles(layer, sources.files)))
 	}
 
 	uncovered := uncoveredDiscoveredDirectories(dirs, layers)

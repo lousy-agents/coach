@@ -141,7 +141,7 @@ func finalizeApprovedCandidate(result Result, dir string, candidateOut io.Writer
 	return result
 }
 
-func collectAuthoringAnswers(in io.Reader, transcript io.Writer, discovered projectmodel.TSRootDiscoveryResult) Result {
+func collectAuthoringAnswers(in io.Reader, transcript io.Writer, dir string, discovered projectmodel.TSRootDiscoveryResult) Result {
 	reader := bufio.NewReader(in)
 	roots, cancelled := promptForRoots(transcript, reader, discovered)
 	if cancelled {
@@ -163,7 +163,7 @@ func collectAuthoringAnswers(in io.Reader, transcript io.Writer, discovered proj
 		return Result{Roots: roots, Layers: layers, ForbiddenImports: forbidden, Cancelled: true}
 	}
 
-	approved := promptForApproval(transcript, reader, discovered, roots, layers, forbidden, requiredLayer)
+	approved := promptForApproval(transcript, reader, dir, discovered, roots, layers, forbidden, requiredLayer)
 	return Result{Roots: roots, Layers: layers, ForbiddenImports: forbidden, RequiredLayer: requiredLayer, Approved: approved}
 }
 
@@ -176,7 +176,7 @@ func collectAuthoringAnswers(in io.Reader, transcript io.Writer, discovered proj
 // directory is created inside the approved write, never before the user
 // approves, and never for an explicit --output.
 func Author(dir string, in io.Reader, out io.Writer, candidateOut io.Writer, discovered projectmodel.TSRootDiscoveryResult, outputPath string, outputSet bool, ensureDefaultSuggestDir bool) Result {
-	result := collectAuthoringAnswers(in, out, discovered)
+	result := collectAuthoringAnswers(in, out, dir, discovered)
 	if !result.Approved {
 		return result
 	}

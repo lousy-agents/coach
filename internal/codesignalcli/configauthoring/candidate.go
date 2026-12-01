@@ -20,9 +20,9 @@ import (
 // exhausted/erroring read, does not. There is no retry here: the point of
 // this gate is that the user either approves what was just shown or they
 // don't, so a single read is always enough to decide it.
-func promptForApproval(out io.Writer, reader *bufio.Reader, discovered projectmodel.TSRootDiscoveryResult, roots []string, layers []projectconfig.Layer, forbidden []projectconfig.ForbiddenImport, requiredLayer string) bool {
+func promptForApproval(out io.Writer, reader *bufio.Reader, dir string, discovered projectmodel.TSRootDiscoveryResult, roots []string, layers []projectconfig.Layer, forbidden []projectconfig.ForbiddenImport, requiredLayer string) bool {
 	printCandidateSummary(out, roots, layers, forbidden, requiredLayer)
-	printCoveragePreview(out, discovered, layers)
+	printCoveragePreview(out, discovered, layers, readCoverageSources(dir))
 
 	fmt.Fprintln(out, "Type 'approve' to write this project config, or anything else to cancel without writing:")
 	fmt.Fprint(out, "> ")

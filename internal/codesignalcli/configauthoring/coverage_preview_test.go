@@ -59,7 +59,7 @@ func noLayersDeclaredAllEveryDiscoveredDirectoryShown(t *testing.T, discovered p
 }
 
 func aLayerWhosePrefixUniversalRootMatchesEvery(t *testing.T, discovered projectmodel.TSRootDiscoveryResult) {
-	result, out := runAuthoring(discovered,
+	result, out := runAuthoringIn(t, coverageSourcesRepo(t), discovered,
 		"1,2",
 		"everything", ".",
 		"",
@@ -76,9 +76,9 @@ func aLayerWhosePrefixUniversalRootMatchesEvery(t *testing.T, discovered project
 	if everythingLine == "" {
 		t.Fatalf("expected a coverage line for layer everything, got:\n%s", out)
 	}
-	for _, dir := range []string{"apps/api", "apps/web", "libs/shared", "libsx/legacy"} {
-		if !strings.Contains(everythingLine, dir) {
-			t.Fatalf("expected the \".\" prefix to match every discovered directory, missing %q, got:\n%s", dir, everythingLine)
+	for _, file := range []string{"apps/api/a.ts", "apps/web/w.ts", "libs/shared/x.ts", "libsx/legacy/y.ts"} {
+		if !strings.Contains(everythingLine, file) {
+			t.Fatalf("expected the \".\" prefix to match every tracked source, missing %q, got:\n%s", file, everythingLine)
 		}
 	}
 
