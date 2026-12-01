@@ -77,6 +77,27 @@ var _ = Describe("coach codesignal --check-project tells a user whose dependenci
 		Entry("pnpm", "pnpm", "10.0.0", "pnpm-lock.yaml", "lockfileVersion: '9.0'\n"),
 	)
 
+	When("the declared pin is exact and supported, a lockfile names npm, and a different compiler is installed", func() {
+		It("keeps the step executable and names the terminal scan as its route, since project_package can reinstall it", func() {
+			repo := newTempGitRepo()
+			commitFile(repo, "package.json", fmt.Sprintf(`{"name":"app","private":true,"devDependencies":{"typescript":%q}}`+"\n", tstoolchain.SupportedTypescriptVersions[0]))
+			commitFile(repo, "package-lock.json", `{"name":"app","lockfileVersion":3}`+"\n")
+			commitFile(repo, "tsconfig.json", `{"compilerOptions":{}}`+"\n")
+			commitFile(repo, "project.json", `{"schema_version":"1","roots":["."]}`+"\n")
+			writeInstalledTypescript(repo, tstoolchain.SupportedTypescriptVersions[0])
+			writeWorktreeFile(repo, "node_modules/typescript/package.json", `{"name":"typescript","version":"5.4.0"}`+"\n")
+
+			doc, _ := checkProjectBothFormats(repo, pathWith("npm", "11.0.0"), "--project-config", "project.json")
+
+			Expect(gapCodes(doc)).To(ContainElement("typescript_version_mismatch"))
+			action, found := prepareCompiler(doc)
+			Expect(found).To(BeTrue(), "next_actions: %+v", doc.NextActions)
+			Expect(action.Executable).To(BeTrue())
+			Expect(action.Detail).To(ContainSubstring("offers project-package setup"))
+			Expect(action.Detail).NotTo(ContainSubstring("Coach cannot install TypeScript"))
+		})
+	})
+
 	When("a lockfile names a package manager Coach does not support", func() {
 		It("says what was ruled out instead of telling the user to run an install Coach has no view of", func() {
 			repo := viteApp("yarn.lock", "# yarn lockfile v1\n")
