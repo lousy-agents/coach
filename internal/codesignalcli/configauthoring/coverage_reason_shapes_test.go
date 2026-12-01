@@ -18,10 +18,8 @@ func TestCompilerUndeterminedReasonShapes(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := compilerUndeterminedReason(tt.check); got != tt.want {
-				t.Fatalf("compilerUndeterminedReason = %q, want %q", got, tt.want)
-			}
-		})
+		if got := compilerUndeterminedReason(tt.check); got != tt.want {
+			t.Errorf("%s: compilerUndeterminedReason = %q, want %q", tt.name, got, tt.want)
+		}
 	}
 }

@@ -25,10 +25,8 @@ func TestTypeScriptFirstPartySource(t *testing.T) {
 		{"a .mts file is not a TypeScript source for the scan", "app", "app/m.mts", false},
 	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := TypeScriptFirstPartySource(tt.root, tt.path); got != tt.want {
-				t.Fatalf("TypeScriptFirstPartySource(%q, %q) = %v, want %v", tt.root, tt.path, got, tt.want)
-			}
-		})
+		if got := TypeScriptFirstPartySource(tt.root, tt.path); got != tt.want {
+			t.Errorf("%s: TypeScriptFirstPartySource(%q, %q) = %v, want %v", tt.name, tt.root, tt.path, got, tt.want)
+		}
 	}
 }
