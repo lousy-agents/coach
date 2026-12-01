@@ -125,7 +125,7 @@ func TestAggregateReadinessOrdersNextActionsPolicyBeforeCompiler(t *testing.T) {
 	_, _, nextActions, _ := aggregateReadiness(checks, false, nil)
 	want := []projectreadiness.NextAction{
 		{Kind: "author_policy", Executable: false},
-		{Kind: "prepare_compiler", Executable: true, Supported: []string{"7.0.2"}},
+		{Kind: "prepare_compiler", Executable: false, Supported: []string{"7.0.2"}},
 	}
 	if len(nextActions) != len(want) {
 		t.Fatalf("nextActions = %#v, want %#v", nextActions, want)

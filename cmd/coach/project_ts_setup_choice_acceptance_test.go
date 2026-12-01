@@ -322,7 +322,7 @@ var _ = Describe("codesignalcli.AvailableSetupChoices", func() {
 	})
 
 	When("no mise.toml exists, no global mise typescript pin exists, and the manifest declares a disqualifying version", func() {
-		It("reduces to cancel alone -- there is no origin left that leaves the manifest unmodified (AC-SET-11), and this is intentional, not a bug", func() {
+		It("reduces to cancel alone -- there is no origin left that leaves the manifest unmodified (AC-SET-11)", func() {
 			readiness := projectreadiness.Result{
 				Checks: projectreadiness.Checks{
 					PackageManager: passingPackageManager,

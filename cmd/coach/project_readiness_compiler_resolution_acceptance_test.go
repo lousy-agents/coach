@@ -180,7 +180,7 @@ var _ = Describe("coach codesignal --baseline --check-project --project-language
 
 			action, _ := nextActionOfKind(doc, "prepare_compiler")
 			Expect(action.Kind).To(Equal("prepare_compiler"))
-			Expect(action.Executable).To(BeTrue())
+			Expect(action.Executable).To(BeFalse(), "no lockfile and no mise pin: no installation choice is verified, so the step is not executable")
 			Expect(action.RuntimeKind).To(BeEmpty(), "prepare_compiler carries no runtime_kind field")
 			Expect(action.Supported).To(Equal([]string{"7.0.2"}))
 			Expect(action.FoundVersion).To(Equal("5.4.0"))
