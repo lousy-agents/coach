@@ -53,7 +53,7 @@ func LanguageForExtension(ext string) (Language, bool) {
 	switch strings.ToLower(ext) {
 	case ".go":
 		return LanguageGo, true
-	case ".ts":
+	case ".ts", ".mts", ".cts":
 		return LanguageTypeScript, true
 	case ".tsx":
 		return LanguageTSX, true
