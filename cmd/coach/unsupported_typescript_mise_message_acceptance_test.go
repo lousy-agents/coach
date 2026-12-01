@@ -2,7 +2,6 @@ package main
 
 import (
 	"regexp"
-	"strconv"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -36,7 +35,7 @@ var _ = Describe("A project declaring an unsupported TypeScript version is told 
 
 		_, text := checkProjectBothFormats(repo, pathWithStubNode("v24.9.9"))
 
-		Expect(text).To(ContainSubstring(quotedInner(a0Declared)), "readiness text quotes the wording: %s", text)
+		Expect(text).To(ContainSubstring(detailBlockLines(a0Declared)), "readiness text lays the wording out line by line: %s", text)
 		Expect(text).To(ContainSubstring(miseCommand), "text: %s", text)
 		Expect(text).To(ContainSubstring(miseLink), "text: %s", text)
 		Expect(npmInstall.MatchString(text)).To(BeFalse(), "no message suggests npm install: %s", text)
@@ -83,15 +82,9 @@ var _ = Describe("A project declaring an unsupported TypeScript version is told 
 		_, text := checkProjectBothFormats(repo, pathWithStubNode("v24.9.9"))
 		_, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-language", "typescript")
 
-		Expect(text).To(ContainSubstring(quotedInner(a0Undeclared)), "readiness text quotes the wording: %s", text)
+		Expect(text).To(ContainSubstring(detailBlockLines(a0Undeclared)), "readiness text lays the wording out line by line: %s", text)
 		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
 		Expect(string(stderr)).To(ContainSubstring(a0Undeclared), "stderr: %s", stderr)
 		Expect(npmInstall.MatchString(string(stderr))).To(BeFalse(), "stderr: %s", stderr)
 	})
 })
-
-// quotedInner is the wording as the readiness text shows it: a check detail is quoted, so its newlines read as \n.
-func quotedInner(wording string) string {
-	quoted := strconv.Quote(wording)
-	return quoted[1 : len(quoted)-1]
-}

@@ -2,7 +2,7 @@ package main
 
 import (
 	"fmt"
-	"strconv"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -16,10 +16,9 @@ import (
 // the scan's stderr, and --prepare-compiler's stderr.
 func expectWordingOnEverySurface(repo, want string) {
 	doc, text := checkProjectBothFormats(repo, pathWithStubNode("v24.9.9"))
-	// The readiness text quotes every check detail, so the wording's newlines show as \n there. The JSON, the scan's stderr
-	// and the --prepare-compiler line carry the wording as written.
-	quoted := strconv.Quote(want)
-	Expect(text).To(ContainSubstring(quoted[1:len(quoted)-1]), "readiness text quotes the wording: %s", text)
+	// The readiness text lays a multi-line detail out one line at a time, each indented, so the command stands alone on its line.
+	Expect(text).To(ContainSubstring(detailBlockLines(want)), "readiness text lays the wording out line by line: %s", text)
+	Expect(text).NotTo(ContainSubstring(`\n`), "no backslash-n reaches the readiness text: %s", text)
 	var prepare *readinessNextActionDoc
 	for i := range doc.NextActions {
 		if doc.NextActions[i].Kind == "prepare_compiler" {
@@ -192,3 +191,12 @@ var _ = Describe("A missing TypeScript compiler whose declaration an install can
 		Expect(string(prepareStderr)).To(Equal("coach codesignal --baseline --prepare-compiler --project-language typescript: no executable mise compiler-setup choice is currently offered; nothing was set up.\n"), "the install can satisfy the range, so the --prepare-compiler line carries no wording")
 	})
 })
+
+// detailBlockLines is a multi-line detail as the readiness text lays it out: each line on its own line, indented.
+func detailBlockLines(wording string) string {
+	var b strings.Builder
+	for _, line := range strings.Split(wording, "\n") {
+		b.WriteString("      " + line + "\n")
+	}
+	return b.String()
+}
