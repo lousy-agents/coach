@@ -8,6 +8,13 @@ import (
 	"github.com/lousy-agents/coach/pkg/domain"
 )
 
+// writeTestSourcesNotes says on the first screen what the production scope left out of the test files, whether the head is
+// complete or not: the notes are informational and never a cause, so an incomplete head carries them after its causes.
+func writeTestSourcesNotes(b *strings.Builder, report *codesignal.Report) {
+	writeTestSourcesNote(b, report)
+	writeListedJavaScriptTestNote(b, report)
+}
+
 // writeTestSourcesNote says on the first screen that the scope left unlisted test files out, so a reader of
 // `project coverage: complete` knows `--scope all` would read otherwise. It prints nothing when the report carries no
 // such diagnostic. It never changes the coverage line it follows.

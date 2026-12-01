@@ -23,12 +23,10 @@ func renderProjectCoverageLine(b *strings.Builder, report *codesignal.Report) {
 	switch {
 	case !sides.head && !sides.base:
 		b.WriteString("project coverage: complete\n")
-		writeTestSourcesNote(b, report)
-		writeListedJavaScriptTestNote(b, report)
+		writeTestSourcesNotes(b, report)
 	case !sides.head:
 		fmt.Fprintf(b, "project coverage: head complete; base %s INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings, exit status unaffected\n", shortRevision(report.Scope.Base))
-		writeTestSourcesNote(b, report)
-		writeListedJavaScriptTestNote(b, report)
+		writeTestSourcesNotes(b, report)
 		writeBaseCauses(b, report, "  ")
 	default:
 		writeIncompleteHead(b, report)
@@ -54,6 +52,7 @@ func writeIncompleteHead(b *strings.Builder, report *codesignal.Report) {
 	writeRuleLine(b, "not evaluated", notEvaluated)
 	writeRuleLine(b, "partly evaluated", partlyEvaluated)
 	writeCauses(b, projectCoverageCauses(report), "  ", "under Project coverage below")
+	writeTestSourcesNotes(b, report)
 }
 
 // writeCauses prints up to maxFirstScreenCauses causes, each with its continuation lines indented under it, and says
