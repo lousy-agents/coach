@@ -44,7 +44,8 @@ func TestTheCollectorForwardsModuleSpecificSourcesWithTheirBytes(t *testing.T) {
 		"src/c.d.mts":   {Data: []byte("export declare const c: number;\n")},
 	}
 
-	files, filesSeen, _, _ := collectTSSidecarFiles(snapshot, nil, GoBudgets{})
+	input := collectTSSidecarFiles(snapshot, nil, GoBudgets{})
+	files, filesSeen := input.files, input.filesSeen
 
 	var sent []string
 	for _, f := range files {

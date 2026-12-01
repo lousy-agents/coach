@@ -19,9 +19,10 @@ export function computeRootScopes(
   const listed = listedByAnyProject(projects, snapshot);
   const unlisted = unlistedSources(listed, snapshot, files);
   const listedPaths = [...listed].map((path) => fromVirtualPath(path)).filter((path): path is string => path !== undefined);
+  const listedJavaScript = listedPaths.filter(isJavaScriptFamily).sort();
   return normalizedRoots
     .filter((root) => root !== dropRoot)
-    .map((root) => rootScopeFor(root, projects, snapshot, visited, unlisted, listedPaths));
+    .map((root) => rootScopeFor(root, projects, snapshot, visited, unlisted, listedPaths, listedJavaScript));
 }
 
 /** The files the opened projects list (rootFiles), wherever each project's tsconfig is, with how many projects list each. */
@@ -55,6 +56,11 @@ function unlistedSources(listed: ReadonlySet<string>, snapshot: ProjectSnapshot,
     .sort();
 }
 
+/** JavaScript sources are listed, never analysed: Coach analyses TypeScript only. */
+function isJavaScriptFamily(path: string): boolean {
+  return /\.(js|jsx|mjs|cjs)$/.test(path);
+}
+
 function isDefaultIncluded(path: string): boolean {
   return isTypeScriptSourcePath(path) && !path.split("/").some((segment) => segment.startsWith("."));
 }
@@ -66,15 +72,9 @@ function rootScopeFor(
   visited: ReadonlySet<string>,
   unlisted: readonly string[],
   listedPaths: readonly string[],
+  listedJavaScript: readonly string[],
 ): RootScopeFact {
-  const candidates = new Set<string>();
-  for (const project of projects) {
-    const configRepoPath = fromVirtualPath(project.configFileName);
-    if (configRepoPath === undefined || !isWithinRoot(configRepoPath, root)) continue;
-    for (const virtualPath of project.rootFiles) {
-      candidates.add(snapshot.canonicalizeVirtualPath(virtualPath));
-    }
-  }
+  const candidates = candidateFiles(root, projects, snapshot);
   const analyzedPaths: string[] = [];
   const unanalyzedPaths: string[] = [];
   for (const candidate of candidates) {
@@ -83,7 +83,6 @@ function rootScopeFor(
   }
   analyzedPaths.sort();
   unanalyzedPaths.sort();
-  const unlistedPaths = unlisted.filter((path) => isWithinRoot(path, root));
   const listedFiles = listedPaths.filter((path) => isWithinRoot(path, root)).length;
   return {
     root,
@@ -91,7 +90,28 @@ function rootScopeFor(
     analyzed_files: analyzedPaths.length,
     analyzed_paths: analyzedPaths.length > 0 ? analyzedPaths : undefined,
     unanalyzed_paths: unanalyzedPaths.length > 0 ? unanalyzedPaths : undefined,
-    unlisted_paths: unlistedPaths.length > 0 ? unlistedPaths : undefined,
+    unlisted_paths: underRoot(unlisted, root),
     listed_files: listedFiles > 0 ? listedFiles : undefined,
+    listed_javascript_paths: underRoot(listedJavaScript, root),
   };
+}
+
+/** The TypeScript files the projects whose tsconfig is under the root list. JavaScript is listed, never a candidate. */
+function candidateFiles(root: string, projects: readonly Project[], snapshot: ProjectSnapshot): Set<string> {
+  const candidates = new Set<string>();
+  for (const project of projects) {
+    const configRepoPath = fromVirtualPath(project.configFileName);
+    if (configRepoPath === undefined || !isWithinRoot(configRepoPath, root)) continue;
+    for (const virtualPath of project.rootFiles) {
+      const canonical = snapshot.canonicalizeVirtualPath(virtualPath);
+      if (!isJavaScriptFamily(canonical)) candidates.add(canonical);
+    }
+  }
+  return candidates;
+}
+
+/** The paths under the root, or undefined when there are none, which the wire omits. */
+function underRoot(paths: readonly string[], root: string): string[] | undefined {
+  const held = paths.filter((path) => isWithinRoot(path, root));
+  return held.length > 0 ? held : undefined;
 }

@@ -11,14 +11,17 @@ import (
 
 const analysisLimitDiagnosticPrefix = "project_call_unresolved_"
 
-// routineDiagnosticCodes are the call diagnostics a complete run carries too: a call the analysis cannot follow (through an
-// interface, a function value, reflection, or a registered handler) does not make the coverage incomplete, so it is no
-// cause of it. A synthetic wrapper does, and stays one.
+// routineDiagnosticCodes are the diagnostics a complete run carries too, so none is a cause of incompleteness: a call the
+// analysis cannot follow (through an interface, a function value, reflection, or a registered handler) does not make the
+// coverage incomplete (a synthetic wrapper does, and stays one), and the two notes about test files the production scope
+// leaves out say that the result is unaffected.
 var routineDiagnosticCodes = []string{
 	"project_call_unresolved_interface",
 	"project_call_unresolved_function_value",
 	"project_call_unresolved_reflection",
 	"project_call_unresolved_framework_registration",
+	domain.DiagTestSourcesUnlisted,
+	domain.DiagTestSourcesListedNotAnalysed,
 }
 
 // incompleteCauseDiagnostics are the coverage's diagnostics that can have made it incomplete: none when it is complete
