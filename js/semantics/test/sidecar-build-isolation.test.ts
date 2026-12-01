@@ -11,6 +11,10 @@ import { fileURLToPath } from "node:url";
 import { describe, test } from "node:test";
 
 const TEST_SOURCE_DIR = fileURLToPath(new URL("../test", import.meta.url));
+const AGENTS_FILE = fileURLToPath(new URL("../../../AGENTS.md", import.meta.url));
+
+// How a test file shells out to a build tool: a child_process call whose command is npm or mise.
+const SHELLS_OUT_TO_A_BUILD_TOOL = /execFileSync\(\s*"(npm|mise)"|execSync\(\s*["'`](npm|mise)/;
 
 function testSources(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -31,6 +35,30 @@ describe("the vendored sidecar is built before the tests run, never by one of th
   });
 
   test("no test file shells out to npm or mise, which a build would need", () => {
-    assert.deepEqual(rebuilders(/execFileSync\(\s*"(npm|mise)"|execSync\(\s*["'`](npm|mise)/), []);
+    assert.deepEqual(rebuilders(SHELLS_OUT_TO_A_BUILD_TOOL), []);
+  });
+
+  test("the pattern for shelling out recognises every way of calling npm or mise from a test", () => {
+    const calls = [
+      'execFileSync("npm", ["run", "x"])',
+      'execSync("npm run x")',
+      "spawnSync('mise', ['run', 'x'])",
+      'spawn("npm", ["run", "x"])',
+      'execFile("mise", ["run", "x"], cb)',
+      "exec(`npm run x`)",
+      'spawnSync("mise", ["run", "project-sidecar-build"])',
+    ];
+    assert.deepEqual(
+      calls.filter((call) => !SHELLS_OUT_TO_A_BUILD_TOOL.test(call)),
+      [],
+    );
+    assert.equal(SHELLS_OUT_TO_A_BUILD_TOOL.test('spawnSync("node", ["script.js"])'), false, "node itself is how a test runs a script");
+  });
+
+  test("the single-test command AGENTS.md documents builds the sidecar before the tests, as npm test does", () => {
+    const documented = readFileSync(AGENTS_FILE, "utf8");
+    const sequence = documented.match(/npm run build:backend[^\n]*build:test/);
+    assert.ok(sequence, "AGENTS.md documents the JS single-test sequence");
+    assert.ok(sequence[0].includes("npm run build:project-sidecar"), `the documented sequence is: ${sequence[0]}`);
   });
 });
