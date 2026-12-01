@@ -7,6 +7,7 @@ import (
 	"bufio"
 	"io"
 
+	"github.com/lousy-agents/coach/internal/codesignalcli/gitrepo"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectconfig"
 	"github.com/lousy-agents/coach/pkg/projectmodel"
 )
@@ -89,6 +90,14 @@ type Result struct {
 	// broken pipe or full disk on the other end). Only meaningful when
 	// Approved is true and ValidationError is nil.
 	WriteError error
+
+	// WrittenPath is the repository-relative, slash-separated path the approved
+	// candidate was written to. It is empty when the candidate was emitted to
+	// candidateOut instead.
+	WrittenPath string
+
+	// WrittenIndex is what the git index held for WrittenPath after the write.
+	WrittenIndex IndexState
 }
 
 // finalizeApprovedCandidate validates result's collected fields and either
@@ -138,6 +147,8 @@ func finalizeApprovedCandidate(result Result, dir string, candidateOut io.Writer
 		result.WriteError = writeErr
 		return result
 	}
+	result.WrittenPath = clean
+	result.WrittenIndex = pathIndexState(gitrepo.RunBytes, dir, clean)
 	return result
 }
 
