@@ -113,6 +113,54 @@ describe("an import written with the emitted extension resolves to the .mts or .
   });
 });
 
+describe("a require of a specifier the sidecar's own resolution reads (#1065)", () => {
+  const requires = (...specifiers: string[]): string =>
+    `declare const require: (specifier: string) => unknown;\nexport const loaded = [${specifiers.map((specifier) => `require("${specifier}")`).join(", ")}];\n`;
+
+  const resolvedTo = async (specifier: string, sources: WireFile[]): Promise<string[]> => {
+    const { response } = await runSidecar({ roots: ["."], files: [tsconfig(["src"]), ...sources, file("src/use.ts", requires(specifier))] });
+    return (response.import_edges ?? []).filter((e) => e.from === "file:src/use.ts").map((e) => e.to);
+  };
+
+  test("a .cjs specifier that names a file whose name is that plus .ts still resolves, as before", async () => {
+    assert.deepEqual(await resolvedTo("./odd.cjs", [file("src/odd.cjs.ts", `export const b = 1;\n`)]), ["file:src/odd.cjs.ts"]);
+  });
+
+  test("an .mjs specifier that names a directory of that name with an index still resolves, as before", async () => {
+    assert.deepEqual(await resolvedTo("./lib.mjs", [file("src/lib.mjs/index.ts", `export const a = 1;\n`)]), ["file:src/lib.mjs/index.ts"]);
+  });
+
+  test("a .js or .jsx specifier resolves to the .ts or .tsx source", async () => {
+    assert.deepEqual(await resolvedTo("./a.js", [file("src/a.ts", `export const a = 1;\n`)]), ["file:src/a.ts"]);
+    assert.deepEqual(await resolvedTo("./b.jsx", [file("src/b.tsx", `export const b = 1;\n`)]), ["file:src/b.tsx"]);
+  });
+
+  test("the source an emitted extension names wins over a file that has the emitted extension itself", async () => {
+    assert.deepEqual(
+      await resolvedTo("./x.mjs", [file("src/x.mts", `export const x = 1;\n`), file("src/x.mjs.ts", `export const y = 1;\n`)]),
+      ["file:src/x.mts"],
+    );
+  });
+});
+
+describe("what counts as a TypeScript source by its name (#1065)", () => {
+  test("a file that only has .ts inside its name is not one, and the declaration files of the three extensions are listed alike", async () => {
+    const { response } = await runSidecar({
+      roots: ["."],
+      files: [
+        tsconfig(["src/ok.ts"]),
+        file("src/ok.ts", `export const ok = 1;\n`),
+        file("src/vite.config.ts.timestamp-1.mjs", `export default {};\n`),
+        file("src/t.d.ts", `export declare const t: number;\n`),
+        file("src/m.d.mts", `export declare const m: number;\n`),
+        file("src/c.d.cts", `export declare const c: number;\n`),
+      ],
+    });
+
+    assert.deepEqual(rootScopes(response)[0]?.unlisted_paths, ["src/c.d.cts", "src/m.d.mts", "src/t.d.ts"], JSON.stringify(rootScopes(response)));
+  });
+});
+
 describe("the reachability rules read an .mts file (#1065)", () => {
   test("a route registered in an .mts file reaches a query, as in a .ts file", async () => {
     const { response, exitCode } = await runSidecar({
