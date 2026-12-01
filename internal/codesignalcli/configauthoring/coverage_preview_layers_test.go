@@ -9,7 +9,7 @@ import (
 
 func coveragePreviewMixedLayerMatches(t *testing.T, discovered projectmodel.TSRootDiscoveryResult) {
 	result, out := runAuthoringIn(t, coverageSourcesRepo(t), discovered,
-		"1,2",
+		"1,2,libs/shared",
 		"libsLayer", "libs",
 		"apiLayer", "apps/api",
 		"unusedLayer", "services/other",

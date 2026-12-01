@@ -76,10 +76,13 @@ func aLayerWhosePrefixUniversalRootMatchesEvery(t *testing.T, discovered project
 	if everythingLine == "" {
 		t.Fatalf("expected a coverage line for layer everything, got:\n%s", out)
 	}
-	for _, file := range []string{"apps/api/a.ts", "apps/web/w.ts", "libs/shared/x.ts", "libsx/legacy/y.ts"} {
+	for _, file := range []string{"apps/api/a.ts", "apps/web/w.ts"} {
 		if !strings.Contains(everythingLine, file) {
-			t.Fatalf("expected the \".\" prefix to match every tracked source, missing %q, got:\n%s", file, everythingLine)
+			t.Fatalf("expected the \".\" prefix to match every source under a selected root, missing %q, got:\n%s", file, everythingLine)
 		}
+	}
+	if strings.Contains(everythingLine, "libs/shared/x.ts") {
+		t.Fatalf("libs/shared is not a selected root, so the scan does not analyse its source and the preview must not list it, got:\n%s", everythingLine)
 	}
 
 	uncoveredLine := lineContaining(out, "no declared layer matches")
