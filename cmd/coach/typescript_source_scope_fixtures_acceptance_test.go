@@ -14,8 +14,8 @@ import (
 // README's TypeScript paragraph: production (P) is a file the tsconfig selects
 // and no test name claims; test_only (T) is a file a test name pattern claims,
 // whatever the tsconfig selects; unknown (O) is a non-test file the tsconfig
-// does not select. A solution-style root selects no files, so its referenced
-// packages' files are unknown under the root alone.
+// does not select. A solution-style root selects no files itself, and the files of the configs it references are
+// production (#628).
 type sourceScopeRow struct {
 	tsconfig map[string]string
 	labels   map[string]string
@@ -118,15 +118,32 @@ var _ = Describe("coach codesignal's default scope classifies TypeScript files f
 				"scripts/build.ts": "O", "test/helper.ts": "O",
 			},
 		}),
-		Entry("a solution-style root selects no files, so the referenced packages' files are unknown", sourceScopeRow{
+		Entry("a solution-style root selects no files itself, and the files of the configs it references are production (#628)", sourceScopeRow{
 			tsconfig: map[string]string{
 				"tsconfig.json":                   `{"files":[],"references":[{"path":"packages/db"},{"path":"packages/handlers"}]}`,
 				"packages/db/tsconfig.json":       `{"include":["src/**/*"]}`,
 				"packages/handlers/tsconfig.json": `{"include":["src/**/*"]}`,
 			},
 			labels: map[string]string{
-				"packages/db/src/db.ts": "O", "packages/handlers/src/h.ts": "O", "packages/handlers/src/h.test.ts": "T",
+				"packages/db/src/db.ts": "P", "packages/handlers/src/h.ts": "P", "packages/handlers/src/h.test.ts": "T", "scripts/build.ts": "O",
 			},
+		}),
+		Entry("a reference to a file is used as written, and a config's patterns are relative to its own directory (#628)", sourceScopeRow{
+			tsconfig: map[string]string{
+				"tsconfig.json":      `{"files":[],"references":[{"path":"./tsconfig.app.json"},{"path":"./tsconfig.node.json"}]}`,
+				"tsconfig.app.json":  `{"include":["src"]}`,
+				"tsconfig.node.json": `{"include":["vite.config.ts"]}`,
+			},
+			labels: map[string]string{
+				"src/main.tsx": "P", "src/App.tsx": "P", "vite.config.ts": "P", "src/App.test.tsx": "T", "scripts/other.ts": "O",
+			},
+		}),
+		Entry("a reference that leaves the repository, or names no config, selects nothing, and a cycle is not an error (#628)", sourceScopeRow{
+			tsconfig: map[string]string{
+				"tsconfig.json":   `{"include":["a"],"references":[{"path":"../outside"},{"path":"./missing"},{"path":"./b"}]}`,
+				"b/tsconfig.json": `{"include":["."],"references":[{"path":".."}]}`,
+			},
+			labels: map[string]string{"a/a.ts": "P", "b/b.ts": "P", "c/c.ts": "O"},
 		}),
 	)
 })
