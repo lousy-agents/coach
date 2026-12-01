@@ -147,5 +147,19 @@
     "path": "example/shapes.ts",
     "language": "typescript",
     "expected": "ts_mutates_input_result_shapes.expected.json"
+  },
+  {
+    "name": "tsx_attribute_ampersand",
+    "src": "tsx_attribute_ampersand.src",
+    "path": "example/page.tsx",
+    "language": "tsx",
+    "expected": "tsx_attribute_ampersand.expected.json"
+  },
+  {
+    "name": "tsx_attribute_ampersand_genuine_error",
+    "src": "tsx_attribute_ampersand_genuine_error.src",
+    "path": "example/broken.tsx",
+    "language": "tsx",
+    "expected": "tsx_attribute_ampersand_genuine_error.expected.json"
   }
 ]

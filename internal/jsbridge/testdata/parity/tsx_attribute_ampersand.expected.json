@@ -1,0 +1,89 @@
+{
+  "id": 0,
+  "result": {
+    "path": "example/page.tsx",
+    "language": "tsx",
+    "parse_status": "ok",
+    "imports": [
+      {
+        "path": "next/image",
+        "location": {
+          "start_byte": 18,
+          "end_byte": 30,
+          "start_row": 0,
+          "start_col": 18,
+          "end_row": 0,
+          "end_col": 30
+        }
+      }
+    ],
+    "metrics": {
+      "ifs": 0,
+      "fors": 0,
+      "expr_switches": 0,
+      "type_switches": 0,
+      "selects": 0,
+      "functions": 2,
+      "methods": 0,
+      "max_nesting_depth": 1,
+      "max_cognitive_complexity": 0,
+      "sum_cognitive_complexity": 0
+    },
+    "findings": [
+      {
+        "kind": "mutates_input",
+        "name": "mutate:list",
+        "location": {
+          "start_byte": 484,
+          "end_byte": 493,
+          "start_row": 17,
+          "start_col": 2,
+          "end_row": 17,
+          "end_col": 11
+        },
+        "confidence": "medium",
+        "evidence": "writes through parameter list",
+        "recommendation": "Callers that read list after this call depend on it having run first, and nothing in the code says so. That is temporal coupling. Return the new value instead, unless filling list is the intended contract.",
+        "suggested_skill": "refactor-hidden-mutation",
+        "related_locations": [
+          {
+            "start_byte": 484,
+            "end_byte": 493,
+            "start_row": 17,
+            "start_col": 2,
+            "end_row": 17,
+            "end_col": 11
+          }
+        ]
+      }
+    ],
+    "cognitive_complexity": [
+      {
+        "name": "Page",
+        "kind": "function",
+        "location": {
+          "start_byte": 48,
+          "end_byte": 439,
+          "start_row": 2,
+          "start_col": 15,
+          "end_row": 14,
+          "end_col": 1
+        },
+        "score": 0
+      },
+      {
+        "name": "mutate",
+        "kind": "function",
+        "location": {
+          "start_byte": 448,
+          "end_byte": 520,
+          "start_row": 16,
+          "start_col": 7,
+          "end_row": 18,
+          "end_col": 1
+        },
+        "score": 0
+      }
+    ]
+  }
+}
