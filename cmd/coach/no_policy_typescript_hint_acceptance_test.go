@@ -13,6 +13,8 @@ const noPolicyTypeScriptHint = "coach codesignal: this scan checked files one by
 
 // A TypeScript repository with no project policy gets the next step on stderr after the report. The exit code is unchanged
 // (message-only). A Go repository, a repository that has a policy, and one with no tracked .ts or .tsx file get no such line.
+// The rows run with the CI environment variable removed, so they test the hint itself rather than CI's suppression of it;
+// one row pins that suppression.
 var _ = Describe("A baseline scan of a TypeScript repository with no project policy names the next step on stderr", func() {
 	typeScriptRepo := func(extra map[string]string) string {
 		repo := newTempGitRepo()
@@ -25,6 +27,21 @@ var _ = Describe("A baseline scan of a TypeScript repository with no project pol
 		return repo
 	}
 
+	envWithoutCI := func() []string {
+		var env []string
+		for _, entry := range os.Environ() {
+			if !strings.HasPrefix(entry, "CI=") {
+				env = append(env, entry)
+			}
+		}
+		return env
+	}
+
+	runHintScan := func(repo string, extraArgs ...string) (stdout, stderr []byte, exitCode int) {
+		args := append([]string{"codesignal", "--baseline"}, extraArgs...)
+		return runCoachBinary(commandPath, repo, envWithoutCI(), args...)
+	}
+
 	stderrLines := func(stderr []byte) []string {
 		return strings.Split(strings.TrimRight(string(stderr), "\n"), "\n")
 	}
@@ -32,7 +49,7 @@ var _ = Describe("A baseline scan of a TypeScript repository with no project pol
 	It("prints the next-step line on stderr, once, and exits 0", func() {
 		repo := typeScriptRepo(nil)
 
-		_, stderr, exitCode := runCoachCodesignalBaselineRaw(repo)
+		_, stderr, exitCode := runHintScan(repo)
 
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 		Expect(stderrLines(stderr)).To(ContainElement(noPolicyTypeScriptHint), "stderr: %s", stderr)
@@ -41,7 +58,7 @@ var _ = Describe("A baseline scan of a TypeScript repository with no project pol
 	It("prints the same one line, once, every time it fires", func() {
 		repo := typeScriptRepo(nil)
 
-		_, stderr, _ := runCoachCodesignalBaselineRaw(repo)
+		_, stderr, _ := runHintScan(repo)
 
 		Expect(strings.Count(string(stderr), noPolicyTypeScriptHint)).To(Equal(1), "stderr: %s", stderr)
 	})
@@ -49,7 +66,7 @@ var _ = Describe("A baseline scan of a TypeScript repository with no project pol
 	It("is text-only: a JSON scan prints no hint on stdout or stderr, and exits 0 as it would without the hint", func() {
 		repo := typeScriptRepo(nil)
 
-		stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--format=json")
+		stdout, stderr, exitCode := runHintScan(repo, "--format=json")
 
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 		Expect(string(stdout)).NotTo(ContainSubstring("no project policy was found"), "stdout is the JSON report only")
@@ -59,7 +76,7 @@ var _ = Describe("A baseline scan of a TypeScript repository with no project pol
 	It("never fires on the self-review hook's path, a --worktree JSON scan", func() {
 		repo := typeScriptRepo(nil)
 
-		_, stderr, _ := runCoachBinary(commandPath, repo, nil, "codesignal", "--worktree", "--no-interactive", "--fail-on-incomplete-coverage", "--format", "json")
+		_, stderr, _ := runCoachBinary(commandPath, repo, envWithoutCI(), "codesignal", "--worktree", "--no-interactive", "--fail-on-incomplete-coverage", "--format", "json")
 
 		Expect(string(stderr)).NotTo(ContainSubstring("no project policy was found"), "stderr: %s", stderr)
 	})
@@ -68,7 +85,7 @@ var _ = Describe("A baseline scan of a TypeScript repository with no project pol
 		func(build func() string) {
 			repo := build()
 
-			_, stderr, _ := runCoachCodesignalBaselineRaw(repo)
+			_, stderr, _ := runHintScan(repo)
 
 			Expect(string(stderr)).NotTo(ContainSubstring("no project policy was found"), "stderr: %s", stderr)
 		},
@@ -93,7 +110,7 @@ var _ = Describe("A baseline scan of a TypeScript repository with no project pol
 		repo := typeScriptRepo(map[string]string{coachConfigPath: `{"schema_version":"1","roots":["."]}` + "\n"})
 		Expect(os.Remove(filepath.Join(repo, coachConfigPath))).To(Succeed())
 
-		stdout, stderr, _ := runCoachCodesignalBaselineRaw(repo)
+		stdout, stderr, _ := runHintScan(repo)
 
 		Expect(string(stdout)).To(ContainSubstring("committed at HEAD and absent on disk"), "the report warns about the missing policy: stdout: %s", stdout)
 		Expect(string(stderr)).NotTo(ContainSubstring("no project policy was found"), "the hint would contradict the warning: stderr: %s", stderr)
@@ -102,7 +119,16 @@ var _ = Describe("A baseline scan of a TypeScript repository with no project pol
 	It("prints no hint under --no-interactive, where the step it names would exit 2", func() {
 		repo := typeScriptRepo(nil)
 
-		_, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--no-interactive")
+		_, stderr, exitCode := runHintScan(repo, "--no-interactive")
+
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		Expect(string(stderr)).NotTo(ContainSubstring("no project policy was found"), "stderr: %s", stderr)
+	})
+
+	It("prints no hint under a CI environment variable, where the step it names needs a terminal CI does not have", func() {
+		repo := typeScriptRepo(nil)
+
+		_, stderr, exitCode := runCoachBinary(commandPath, repo, append(envWithoutCI(), "CI=true"), "codesignal", "--baseline")
 
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 		Expect(string(stderr)).NotTo(ContainSubstring("no project policy was found"), "stderr: %s", stderr)
@@ -111,7 +137,7 @@ var _ = Describe("A baseline scan of a TypeScript repository with no project pol
 	It("prints no hint for a text --base scan of the same repository (a control for the baseline clause)", func() {
 		repo := typeScriptRepo(nil)
 
-		_, stderr, _ := runCoachCodesignalRaw(repo, "HEAD~1")
+		_, stderr, _ := runCoachBinary(commandPath, repo, envWithoutCI(), "codesignal", "--base", "HEAD~1")
 
 		Expect(string(stderr)).NotTo(ContainSubstring("no project policy was found"), "stderr: %s", stderr)
 	})
@@ -122,8 +148,8 @@ var _ = Describe("A baseline scan of a TypeScript repository with no project pol
 		commitFile(repo, "tsconfig.json", `{"compilerOptions":{}}`+"\n")
 		commitFile(repo, "src/page.tsx", "export default function Page() {\n  return null;\n}\n")
 
-		_, stderr, _ := runCoachCodesignalBaselineRaw(repo)
+		_, stderr, _ := runHintScan(repo)
 
-		Expect(strings.Split(strings.TrimRight(string(stderr), "\n"), "\n")).To(ContainElement(noPolicyTypeScriptHint), "stderr: %s", stderr)
+		Expect(stderrLines(stderr)).To(ContainElement(noPolicyTypeScriptHint), "stderr: %s", stderr)
 	})
 })
