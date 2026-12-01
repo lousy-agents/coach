@@ -124,4 +124,23 @@ var _ = Describe("The suggest-project-config coverage preview does not claim a l
 		Expect(change.MachineEvidence).To(HaveKeyWithValue("importer", "app/page.test.ts"))
 		Expect(change.MachineEvidence).To(HaveKeyWithValue("importee", "lib/l.ts"))
 	})
+
+	// A layer is the union of its prefixes. The second prefix holds the only file, so a preview that honoured only the
+	// first would print "(none tracked at HEAD)" for a layer the scan reads a file into.
+	It("a layer with two disjoint prefixes lists a file under the second, which the first does not contain", func() {
+		skipWithoutRealTypeScriptCompiler()
+		repo := newTempGitRepo()
+		commitFile(repo, "package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
+		installRealTypescriptCompiler(repo, true)
+		commitFile(repo, "tsconfig.json", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10","jsx":"preserve"}}`+"\n")
+		commitFile(repo, "lib/l.ts", "export const L = 1;\n")
+
+		_, stderr, _, _ := runCoachBinaryWithControllingTerminal(commandPath, repo, stubToolchainEnv(pathWithStubNode("v24.9.9")), "1\napp\napp,lib\n\n\n\ncancel\n",
+			"codesignal", "--baseline", "--suggest-project-config", "--project-language", "typescript")
+
+		twoPrefixes := regexp.MustCompile(`layer "app" \(prefixes: app, lib\)([^\n]*)`)
+		match := twoPrefixes.FindSubmatch(stderr)
+		Expect(match).NotTo(BeNil(), "the preview prints the layer with both prefixes, joined by \", \": stderr: %s", stderr)
+		Expect(string(match[1])).To(MatchRegexp(`^ matches: lib/l\.ts$`), "lib/ holds the file, so the preview lists it: stderr: %s", stderr)
+	})
 })
