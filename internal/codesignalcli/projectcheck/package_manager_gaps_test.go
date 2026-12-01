@@ -62,7 +62,7 @@ func findNextAction(actions []projectreadiness.NextAction, kind string) (project
 	return projectreadiness.NextAction{}, false
 }
 
-func TestAggregateReadinessWithholdsPrepareCompilerWhenNoChoiceVerified(t *testing.T) {
+func TestAggregateReadinessKeepsPrepareCompilerAsAnInstructionWhenNoChoiceVerified(t *testing.T) {
 	checks := projectreadiness.Checks{
 		Compiler:       projectreadiness.Check{State: projectreadiness.Fail, Code: projectreadiness.GapTypescriptCompilerMissing},
 		PackageManager: projectreadiness.Check{State: projectreadiness.Fail, Code: projectreadiness.GapPackageManagerVersionUnsupported, Kind: "yarn"},
@@ -70,7 +70,11 @@ func TestAggregateReadinessWithholdsPrepareCompilerWhenNoChoiceVerified(t *testi
 
 	_, _, nextActions, _ := aggregateReadiness(checks, false, nil)
 
-	if _, ok := findNextAction(nextActions, projectreadiness.NextActionPrepareCompiler); ok {
-		t.Fatalf("prepare_compiler present in %#v, want withheld: no installation choice is verified", nextActions)
+	action, ok := findNextAction(nextActions, projectreadiness.NextActionPrepareCompiler)
+	if !ok {
+		t.Fatalf("prepare_compiler missing from %#v, want it kept as an instruction", nextActions)
+	}
+	if action.Executable || len(action.Choices) != 0 {
+		t.Fatalf("prepare_compiler = %#v, want not executable with no choice: no installation choice is verified", action)
 	}
 }

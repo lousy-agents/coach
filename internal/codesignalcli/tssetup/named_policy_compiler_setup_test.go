@@ -50,7 +50,7 @@ func TestCompilerSetupOfferRechecksTheNamedPolicyAfterAMiseInstall(t *testing.T)
 }
 
 func TestMiseChoicesForPrepareCompilerAreSizedAgainstTheNamedPolicysRoots(t *testing.T) {
-	_ = stubMiseThatInstallsTypescript(t)
+	locate := stubMiseThatInstallsTypescript(t)
 	repo, revision := namedPolicyRepoWithTwoRoots(t)
 	namedRoots := []string{"packages/a", "packages/b"}
 	want := verifiedMiseChoiceKinds(tstoolchain.EvaluateMiseSetupChoices(repo, namedRoots))
@@ -58,9 +58,16 @@ func TestMiseChoicesForPrepareCompilerAreSizedAgainstTheNamedPolicysRoots(t *tes
 	if sameChoiceKinds(want, atTheRoot) {
 		t.Fatalf("the fixture's roots %v must change the mise menu against the repository root; both offered %#v", namedRoots, want)
 	}
-	action := projectreadiness.NextAction{Kind: projectreadiness.NextActionPrepareCompiler, Executable: true}
+	readiness, err := projectcheck.RunWithLocator(locate, repo, revision, policyref.Named(namedPolicyPath))
+	if err != nil {
+		t.Fatalf("projectcheck.Run: %v", err)
+	}
+	action, ok := prepareCompilerNextAction(&readiness)
+	if !ok {
+		t.Fatalf("the fixture must report a prepare_compiler step: %+v", readiness.NextActions)
+	}
 
-	got := miseChoicesForPrepareCompiler(repo, revision, policyref.Named(namedPolicyPath), action)
+	got := miseChoicesForPrepareCompiler(action)
 
 	if !sameChoiceKinds(got, want) {
 		t.Errorf("miseChoicesForPrepareCompiler = %#v, want %#v (the menu for the named policy's roots %v); the repository root would give %#v", got, want, namedRoots, atTheRoot)
