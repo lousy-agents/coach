@@ -1,6 +1,7 @@
 package sourcescope
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"testing"
@@ -30,16 +31,18 @@ func TestApplySourceScopeUnresolvableExtendsKeepsTheConfigsOwnPatterns(t *testin
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			files := map[string]string{"src/app.ts": "export const app = 1\n", "test/app.ts": "export const test = 1\n"}
-			for path, content := range tc.files {
-				files[path] = content
-			}
-			repo := newScopeTestRepo(t, files)
+			repo := newScopeTestRepo(t, withAppAndTestSources(tc.files))
 			head := scopeTestCommit(t, repo)
 
 			expectSourceScopeOfAppAndTest(t, repo, head, Production, tc.wantTest)
 		})
 	}
+}
+
+func withAppAndTestSources(configs map[string]string) map[string]string {
+	files := map[string]string{"src/app.ts": "export const app = 1\n", "test/app.ts": "export const test = 1\n"}
+	maps.Copy(files, configs)
+	return files
 }
 
 func TestApplySourceScopeExtendsSymlinkEscapingSnapshotIsNotRead(t *testing.T) {
