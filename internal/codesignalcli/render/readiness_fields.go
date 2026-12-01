@@ -62,7 +62,7 @@ func readinessCheckFields(check projectreadiness.Check) []readinessCheckField {
 		{label: "declared_version", value: terminalText(declaredVersion)},
 		{label: "supported_versions", value: terminalList(check.SupportedVersions, ",")},
 		{label: "root_findings", value: terminalText(projectreadiness.FormatRootFindings(check.RootFindings))},
-		{label: "detail", value: terminalText(check.Detail)},
+		{label: "detail", value: inlineDetail(check.Detail)},
 		{label: "origins", value: terminalText(projectreadiness.FormatOriginFindings(check.OriginFindings))},
 	}
 }

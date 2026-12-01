@@ -21,6 +21,10 @@ type projectOriginContext struct {
 	someRootsResolvedNothing bool
 	declarations             []rootDeclaration
 	rejectedDeclaration      string
+	// unreadable is whether a manifest or an installed package.json at a root could not be read; hasManifest is whether
+	// any root has a package.json. The undeclared wording names the reason from these.
+	unreadable  bool
+	hasManifest bool
 }
 
 type rootDeclaration struct {
@@ -39,5 +43,8 @@ func evaluateProjectOrigin(worktreeRoot string, roots []string) (originEvaluatio
 		summary.absorb(resolveProjectRoot(worktreeRoot, root))
 	}
 	summary.close(len(roots))
-	return summary.evaluation(), summary.projectOriginContext
+	ctx := summary.projectOriginContext
+	ctx.unreadable = summary.unreadable
+	ctx.hasManifest = summary.firstManifestDir != ""
+	return summary.evaluation(), ctx
 }

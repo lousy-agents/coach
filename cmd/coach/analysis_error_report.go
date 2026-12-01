@@ -65,12 +65,7 @@ type analysisErrorReport struct {
 func analysisErrorReportFor(err error, language string, policy policyref.Ref, hasControllingTerminal bool, dir string) analysisErrorReport {
 	var unresolvedWithReadiness *tssetup.CompilerUnresolvedErrorWithReadiness
 	if errors.As(err, &unresolvedWithReadiness) {
-		remediation := tssetup.PrepareCompilerRemediationWithReadiness(unresolvedWithReadiness.Code, unresolvedWithReadiness.Policy, unresolvedWithReadiness.Readiness)
-		if remediation == "" {
-			remediation = tssetup.ScanSetupOfferRemediation(unresolvedWithReadiness.Code, unresolvedWithReadiness.Policy, unresolvedWithReadiness.Readiness)
-		}
-		return classTwoReport(unresolvedWithReadiness.RemediationLine(), nil,
-			tssetup.AppendedRemediationLine(hasControllingTerminal, language, remediation))
+		return classTwoReport(unresolvedWithReadiness.RemediationLine(), nil, unresolvedAppendedLine(unresolvedWithReadiness, hasControllingTerminal, language))
 	}
 	var unresolved *tstoolchain.CompilerUnresolvedError
 	if errors.As(err, &unresolved) {
