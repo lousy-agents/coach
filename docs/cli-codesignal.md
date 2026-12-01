@@ -527,6 +527,15 @@ Still being built. Do not expect these to work yet: unattended package-manager
 setup for the scanned project, Bun as a project runtime, and a packaged
 foreign-repository TypeScript journey.
 
+### Unsupported TypeScript
+
+When the TypeScript compiler installed for a project is outside the supported set, and no supported compiler is available, Coach says the way out on three surfaces: the `--check-project` readiness text and its JSON `prepare_compiler` detail, the scan's stderr, and the `--prepare-compiler` line. Coach analyses with TypeScript 7.0.2, so the way out is a global mise pin of that version:
+
+- A project that declares a range reads: `Coach analyses with TypeScript 7.0.2. This project declares <range> (installed <version>). To scan it without changing the project, make 7.0.2 available through mise: mise use -g npm:typescript@7.0.2. That is a global mise pin: a bare tsc outside projects with their own pin becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed: https://mise.jdx.dev/getting-started.html`
+- A project that declares no TypeScript reads: `Coach analyses with TypeScript 7.0.2; this project does not declare typescript. To scan it without changing package.json, the lockfile or node_modules, run: mise use -g npm:typescript@7.0.2, then rerun this scan.` followed by the same global-pin and undo sentences.
+
+The pin does not change the project's package.json, lockfile or node_modules. Undo it with `mise unuse -g npm:typescript`.
+
 ## Agent self-review hook
 
 The hook in the [README](../README.md#run-the-review-when-your-coding-agent-finishes) runs `coach codesignal --worktree` when a coding agent finishes a turn. When the review did not run or was not clean, or it found new findings, it asks the agent to continue once: to tell the user why, and to consider the new findings. `--worktree` is described in [Uncommitted work](#uncommitted-work---worktree). Coach ships the CLI behaviour; the hook is an example to copy, and Coach runs no hook service.
