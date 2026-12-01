@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 	. "github.com/onsi/ginkgo/v2"
@@ -15,61 +14,13 @@ import (
 // shall say what the user does themselves (#1091).
 var _ = Describe("coach codesignal --check-project tells a user whose dependencies are not installed to install them (#1091)", func() {
 	const withoutLockfile = "Coach cannot install TypeScript for this project. Run your package manager's install (npm, pnpm, or Bun), then rerun this command to see which TypeScript version it installed."
-	withLockfile := func(manager string) string {
-		return fmt.Sprintf("Coach cannot install TypeScript for this project. Run %s install, then rerun this command to see which TypeScript version it installed.", manager)
-	}
-
-	viteApp := func(lockfile, contents string) string {
-		repo := newTempGitRepo()
-		commitFile(repo, "package.json", `{"name":"app","private":true,"type":"module","devDependencies":{"typescript":"~7.0.2"}}`+"\n")
-		commitFile(repo, "tsconfig.json", `{"compilerOptions":{}}`+"\n")
-		commitFile(repo, "project.json", `{"schema_version":"1","roots":["."]}`+"\n")
-		if lockfile != "" {
-			commitFile(repo, lockfile, contents)
-		}
-		return repo
-	}
-	repoDeclaring := func(declared, installed, lockfile string) string {
-		repo := newTempGitRepo()
-		devDependencies := "{}"
-		if declared != "" {
-			devDependencies = fmt.Sprintf(`{"typescript":%q}`, declared)
-		}
-		commitFile(repo, "package.json", fmt.Sprintf(`{"name":"app","private":true,"devDependencies":%s}`+"\n", devDependencies))
-		commitFile(repo, "tsconfig.json", `{"compilerOptions":{}}`+"\n")
-		commitFile(repo, "project.json", `{"schema_version":"1","roots":["."]}`+"\n")
-		if lockfile != "" {
-			commitFile(repo, lockfile, `{"name":"app","lockfileVersion":3}`+"\n")
-		}
-		if installed != "" {
-			writeInstalledTypescript(repo, tstoolchain.SupportedTypescriptVersions[0])
-			writeWorktreeFile(repo, "node_modules/typescript/package.json", fmt.Sprintf(`{"name":"typescript","version":%q}`+"\n", installed))
-		}
-		return repo
-	}
-	pathWith := func(manager, version string) string {
-		path := writeStubNodeScript("v24.9.9") + string(os.PathListSeparator) + pathExcludingToolchain()
-		if manager == "" {
-			return path
-		}
-		return writeStubNodeScript("v24.9.9") + string(os.PathListSeparator) + writeRecordingStubPackageManagerScript(manager, version) + string(os.PathListSeparator) + pathExcludingToolchain()
-	}
-	prepareCompiler := func(doc readinessResultDoc) (readinessNextActionDoc, bool) {
-		for _, action := range doc.NextActions {
-			if action.Kind == "prepare_compiler" {
-				return action, true
-			}
-		}
-		return readinessNextActionDoc{}, false
-	}
-
 	When("there is no lockfile, so no package manager is checked", func() {
 		It("reports the step as not executable and tells the user to run their own install", func() {
-			repo := viteApp("", "")
+			repo := userInstallViteApp("", "")
 
-			doc, text := checkProjectBothFormats(repo, pathWith("", ""), "--project-config", "project.json")
+			doc, text := checkProjectBothFormats(repo, userInstallPathWith("", ""), "--project-config", "project.json")
 
-			action, found := prepareCompiler(doc)
+			action, found := userInstallPrepareCompiler(doc)
 			Expect(found).To(BeTrue(), "next_actions: %+v", doc.NextActions)
 			Expect(action.Executable).To(BeFalse())
 			Expect(action.Detail).To(Equal(withoutLockfile))
@@ -81,15 +32,15 @@ var _ = Describe("coach codesignal --check-project tells a user whose dependenci
 
 	DescribeTable("when a lockfile names the package manager, the detail names that manager's install",
 		func(manager, version, lockfile, contents string) {
-			repo := viteApp(lockfile, contents)
+			repo := userInstallViteApp(lockfile, contents)
 
-			doc, text := checkProjectBothFormats(repo, pathWith(manager, version), "--project-config", "project.json")
+			doc, text := checkProjectBothFormats(repo, userInstallPathWith(manager, version), "--project-config", "project.json")
 
-			action, found := prepareCompiler(doc)
+			action, found := userInstallPrepareCompiler(doc)
 			Expect(found).To(BeTrue(), "next_actions: %+v", doc.NextActions)
 			Expect(action.Executable).To(BeFalse(), "the scan withholds project_package for a range declaration, so no flow can run the step")
-			Expect(action.Detail).To(Equal(withLockfile(manager)))
-			Expect(text).To(ContainSubstring(withLockfile(manager)))
+			Expect(action.Detail).To(Equal(userInstallWithLockfile(manager)))
+			Expect(text).To(ContainSubstring(userInstallWithLockfile(manager)))
 		},
 		Entry("npm", "npm", "11.0.0", "package-lock.json", `{"name":"app","lockfileVersion":3}`+"\n"),
 		Entry("pnpm", "pnpm", "10.0.0", "pnpm-lock.yaml", "lockfileVersion: '9.0'\n"),
@@ -105,10 +56,10 @@ var _ = Describe("coach codesignal --check-project tells a user whose dependenci
 			writeInstalledTypescript(repo, tstoolchain.SupportedTypescriptVersions[0])
 			writeWorktreeFile(repo, "node_modules/typescript/package.json", `{"name":"typescript","version":"5.4.0"}`+"\n")
 
-			doc, _ := checkProjectBothFormats(repo, pathWith("npm", "11.0.0"), "--project-config", "project.json")
+			doc, _ := checkProjectBothFormats(repo, userInstallPathWith("npm", "11.0.0"), "--project-config", "project.json")
 
 			Expect(gapCodes(doc)).To(ContainElement("typescript_version_mismatch"))
-			action, found := prepareCompiler(doc)
+			action, found := userInstallPrepareCompiler(doc)
 			Expect(found).To(BeTrue(), "next_actions: %+v", doc.NextActions)
 			Expect(action.Executable).To(BeTrue())
 			Expect(action.Detail).To(ContainSubstring("offers project-package setup"))
@@ -118,11 +69,11 @@ var _ = Describe("coach codesignal --check-project tells a user whose dependenci
 
 	When("a lockfile names a package manager Coach does not support", func() {
 		It("says what was ruled out instead of telling the user to run an install Coach has no view of", func() {
-			repo := viteApp("yarn.lock", "# yarn lockfile v1\n")
+			repo := userInstallViteApp("yarn.lock", "# yarn lockfile v1\n")
 
-			doc, _ := checkProjectBothFormats(repo, pathWith("yarn", "1.22.22"), "--project-config", "project.json")
+			doc, _ := checkProjectBothFormats(repo, userInstallPathWith("yarn", "1.22.22"), "--project-config", "project.json")
 
-			action, found := prepareCompiler(doc)
+			action, found := userInstallPrepareCompiler(doc)
 			Expect(found).To(BeTrue(), "next_actions: %+v", doc.NextActions)
 			Expect(action.Executable).To(BeFalse())
 			Expect(action.Detail).To(HavePrefix("no compiler-setup choice is executable here: "))
@@ -132,41 +83,41 @@ var _ = Describe("coach codesignal --check-project tells a user whose dependenci
 
 	When("the user runs the install and it yields the supported compiler", func() {
 		It("reports the compiler check passing, and the step is gone", func() {
-			repo := viteApp("", "")
+			repo := userInstallViteApp("", "")
 			writeInstalledTypescript(repo, tstoolchain.SupportedTypescriptVersions[0])
 
-			doc, _ := checkProjectBothFormats(repo, pathWith("", ""), "--project-config", "project.json")
+			doc, _ := checkProjectBothFormats(repo, userInstallPathWith("", ""), "--project-config", "project.json")
 
 			Expect(doc.Checks.Compiler.State).To(Equal("pass"))
-			_, found := prepareCompiler(doc)
+			_, found := userInstallPrepareCompiler(doc)
 			Expect(found).To(BeFalse(), "next_actions: %+v", doc.NextActions)
 		})
 	})
 
 	When("the user runs the install and it yields another 7.0 patch", func() {
 		It("reports typescript_version_mismatch", func() {
-			repo := viteApp("", "")
+			repo := userInstallViteApp("", "")
 			writeInstalledTypescript(repo, "7.0.99")
 
-			doc, _ := checkProjectBothFormats(repo, pathWith("", ""), "--project-config", "project.json")
+			doc, _ := checkProjectBothFormats(repo, userInstallPathWith("", ""), "--project-config", "project.json")
 
 			Expect(gapCodes(doc)).To(ContainElement("typescript_version_mismatch"))
-			action, _ := prepareCompiler(doc)
+			action, _ := userInstallPrepareCompiler(doc)
 			Expect(action.Detail).NotTo(ContainSubstring("Coach cannot install TypeScript"), "the installed compiler already satisfies ~7.0.2, so a second install changes nothing")
 		})
 	})
 
 	DescribeTable("an install that cannot change the outcome is not asked for; the reasons are printed instead",
 		func(declared, installed, lockfile string) {
-			repo := repoDeclaring(declared, installed, lockfile)
+			repo := userInstallRepoDeclaring(declared, installed, lockfile)
 			manager := ""
 			if lockfile != "" {
 				manager = "npm"
 			}
 
-			doc, _ := checkProjectBothFormats(repo, pathWith(manager, "11.0.0"), "--project-config", "project.json")
+			doc, _ := checkProjectBothFormats(repo, userInstallPathWith(manager, "11.0.0"), "--project-config", "project.json")
 
-			action, found := prepareCompiler(doc)
+			action, found := userInstallPrepareCompiler(doc)
 			Expect(found).To(BeTrue(), "next_actions: %+v", doc.NextActions)
 			Expect(action.Executable).To(BeFalse())
 			Expect(action.Detail).NotTo(ContainSubstring("Coach cannot install TypeScript"), "following that instruction and rerunning would print the same thing")
@@ -181,9 +132,9 @@ var _ = Describe("coach codesignal --check-project tells a user whose dependenci
 
 	When("--prepare-compiler runs on a terminal for a stock app that no flow can install for", func() {
 		It("says that nothing was set up and names no scan route, since the scan would offer nothing", func() {
-			repo := viteApp("", "")
+			repo := userInstallViteApp("", "")
 
-			stdout, stderr, _, exitCode := runCoachBinaryWithControllingTerminal(commandPath, repo, stubToolchainEnv(pathWith("", "")), "",
+			stdout, stderr, _, exitCode := runCoachBinaryWithControllingTerminal(commandPath, repo, stubToolchainEnv(userInstallPathWith("", "")), "",
 				"codesignal", "--baseline", "--prepare-compiler", "--project-language", "typescript", "--project-config", "project.json")
 
 			Expect(exitCode).To(Equal(2), "stdout: %s stderr: %s", stdout, stderr)
@@ -200,7 +151,7 @@ var _ = Describe("coach codesignal --check-project tells a user whose dependenci
 			commitFile(repo, "tsconfig.json", `{"compilerOptions":{}}`+"\n")
 			commitFile(repo, "project.json", `{"schema_version":"1","roots":["."]}`+"\n")
 
-			stdout, stderr, _, exitCode := runCoachBinaryWithControllingTerminal(commandPath, repo, stubToolchainEnv(pathWith("npm", "11.0.0")), "",
+			stdout, stderr, _, exitCode := runCoachBinaryWithControllingTerminal(commandPath, repo, stubToolchainEnv(userInstallPathWith("npm", "11.0.0")), "",
 				"codesignal", "--baseline", "--prepare-compiler", "--project-language", "typescript", "--project-config", "project.json")
 
 			Expect(exitCode).To(Equal(2), "stdout: %s stderr: %s", stdout, stderr)

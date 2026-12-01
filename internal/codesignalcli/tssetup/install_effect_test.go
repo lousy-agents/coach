@@ -25,11 +25,14 @@ func TestInstallCanChangeOnlyForAMissingCompilerWhoseDeclaredRangeAdmitsASupport
 		{"a workspace specifier", projectreadiness.GapTypescriptCompilerMissing, "workspace:*", false},
 	}
 	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			if got := installCanChange(projectreadiness.Check{Code: c.code, DeclaredVersion: c.declared}); got != c.want {
-				t.Errorf("installCanChange(%s, declared %q) = %v, want %v", c.code, c.declared, got, c.want)
-			}
-		})
+		t.Run(c.name, func(t *testing.T) { assertInstallCanChange(t, c.code, c.declared, c.want) })
+	}
+}
+
+func assertInstallCanChange(t *testing.T, code, declared string, want bool) {
+	t.Helper()
+	if got := installCanChange(projectreadiness.Check{Code: code, DeclaredVersion: declared}); got != want {
+		t.Errorf("installCanChange(%s, declared %q) = %v, want %v", code, declared, got, want)
 	}
 }
 
