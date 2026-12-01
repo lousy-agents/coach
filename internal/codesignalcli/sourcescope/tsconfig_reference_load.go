@@ -2,25 +2,36 @@ package sourcescope
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
 // resolveTSConfigReference reads a reference the way the project analysis does: a path ending in .json, whatever its case,
 // is a file as written, and anything else, a trailing slash included, is a directory whose tsconfig.json is the config.
-// A file the project analysis is not sent (one not named tsconfig*.json) is unresolved there, so it is here. The result is
-// symlink-resolved and must stay inside the snapshot.
-func resolveTSConfigReference(snapshotRoot, dir, reference string) (string, bool) {
-	if reference == "" {
+// An empty path, an absolute path, a drive-letter path, a file the project analysis is not sent (one not named
+// tsconfig*.json) and anything under node_modules, which it is never sent either, name no config there, so they name none
+// here. The result is symlink-resolved and must stay inside the snapshot.
+func resolveTSConfigReference(snapshotRoot, dir string, reference tsReference) (string, bool) {
+	if reference.Path == "" || reference.Absolute {
 		return "", false
 	}
-	target := filepath.Join(dir, filepath.FromSlash(reference))
-	if !strings.HasSuffix(strings.ToLower(reference), ".json") {
+	target := filepath.Join(dir, filepath.FromSlash(reference.Path))
+	if !strings.HasSuffix(strings.ToLower(reference.Path), ".json") {
 		target = filepath.Join(target, "tsconfig.json")
 	}
 	if !isProjectAnalysisConfigName(filepath.Base(target)) {
 		return "", false
 	}
-	return withinSnapshot(snapshotRoot, target)
+	resolved, ok := withinSnapshot(snapshotRoot, target)
+	if !ok || underNodeModules(snapshotRoot, resolved) {
+		return "", false
+	}
+	return resolved, true
+}
+
+func underNodeModules(snapshotRoot, path string) bool {
+	rel, err := filepath.Rel(snapshotRoot, path)
+	return err == nil && slices.Contains(strings.Split(filepath.ToSlash(rel), "/"), "node_modules")
 }
 
 // withinSnapshot is the symlink-resolved path, when it stays inside snapshotRoot.

@@ -22,6 +22,9 @@ type tsConfig struct {
 
 type tsReference struct {
 	Path string `json:"path"`
+	// Absolute is whether the path, as written, is an absolute path or has a drive letter. It is set when the config is
+	// read, because the path is then written with "/" and the written form is what tells.
+	Absolute bool `json:"-"`
 }
 
 // isTSConfigPathSpecifier is true for ./ ../ .\ ..\ or absolute paths only.

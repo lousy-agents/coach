@@ -58,7 +58,7 @@ type referenceSource struct {
 func referencedConfigPaths(snapshotRoot string, source referenceSource) []string {
 	var paths []string
 	for _, reference := range source.references {
-		if configPath, ok := resolveTSConfigReference(snapshotRoot, source.dir, reference.Path); ok {
+		if configPath, ok := resolveTSConfigReference(snapshotRoot, source.dir, reference); ok {
 			paths = append(paths, configPath)
 		}
 	}

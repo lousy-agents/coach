@@ -64,3 +64,16 @@ func TestEachBaseOfAnExtendsArrayBringsTheBasesItExtends(t *testing.T) {
 		t.Errorf("labels = %v, want deep/d.ts production and other/o.ts unknown", labels)
 	}
 }
+
+// The project analysis lists the files of a config it cannot parse as if the config were empty, so a malformed config
+// is not read here at all and is not parity-tested; what is pinned is that it does not hide the configs after it.
+func TestAMalformedConfigDoesNotStopTheConfigsAfterItFromBeingRead(t *testing.T) {
+	labels := classifyTS(t, map[string]string{
+		"a/tsconfig.json": `{ this is not json`,
+		"b/tsconfig.json": `{"include":["src"]}`,
+	}, "b/src/x.ts")
+
+	if labels["b/src/x.ts"] != Production {
+		t.Errorf("b/src/x.ts = %q, want %q: a/tsconfig.json sorts first and cannot be read, b/tsconfig.json can", labels["b/src/x.ts"], Production)
+	}
+}

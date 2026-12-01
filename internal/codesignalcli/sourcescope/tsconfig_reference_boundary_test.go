@@ -37,7 +37,7 @@ func TestResolveTSConfigReferenceStaysInsideTheSnapshot(t *testing.T) {
 		{"", false},
 	}
 	for _, tc := range cases {
-		if _, ok := resolveTSConfigReference(resolvedRoot, resolvedRoot, tc.reference); ok != tc.want {
+		if _, ok := resolveTSConfigReference(resolvedRoot, resolvedRoot, tsReference{Path: tc.reference}); ok != tc.want {
 			t.Errorf("resolveTSConfigReference(%q) ok = %v, want %v", tc.reference, ok, tc.want)
 		}
 	}
