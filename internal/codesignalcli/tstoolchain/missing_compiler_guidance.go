@@ -5,14 +5,14 @@ package tstoolchain
 func missingCompilerGuidance(aggregate compilerAggregate) string {
 	declared := aggregate.namedDeclaration()
 	if declared == "" {
-		return MissingCompilerGuidance("", "")
+		return MissingCompilerGuidance("", "", manifestReasonOf(aggregate))
 	}
 	if DeclarationExcludesSupportedTypescript(declared) {
 		found := ""
 		if nativeInvalid, ok := aggregate.firstOfClass(ClassNativeInvalid); ok {
 			found = nativeInvalid.Version
 		}
-		return MissingCompilerGuidance(declared, found)
+		return MissingCompilerGuidance(declared, found, manifestUndeclared)
 	}
 	return ""
 }

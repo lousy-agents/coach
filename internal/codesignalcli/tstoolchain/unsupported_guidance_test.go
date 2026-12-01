@@ -52,7 +52,7 @@ func assertExcludes(t *testing.T, declared string, want bool) {
 }
 
 func TestCarriesUnsupportedGuidance(t *testing.T) {
-	wording := UnsupportedTypescriptGuidance("^5.4.0", "")
+	wording := UnsupportedTypescriptGuidance("^5.4.0", "", manifestUndeclared)
 	tests := []struct {
 		name  string
 		check projectreadiness.Check
@@ -89,23 +89,21 @@ func TestMissingCompilerGuidance(t *testing.T) {
 		name     string
 		declared string
 		found    string
+		reason   manifestReason
 		want     string
 	}{
-		{"a broken install names what was found", "^5.4.0", "7.0.2", "Coach analyses with TypeScript 7.0.2. This project declares ^5.4.0 (installed 7.0.2, which cannot be used). To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\n" + unsupportedGlobalPin},
-		{"no install says none installed", "^5.4.0", "", "Coach analyses with TypeScript 7.0.2. This project declares ^5.4.0 (no TypeScript installed). To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\n" + unsupportedGlobalPin},
-		{"an undeclared project takes the variant", "", "", undeclaredTypescriptGuidance()},
+		{"a broken install names what was found", "^5.4.0", "7.0.2", manifestUndeclared, "Coach analyses with TypeScript 7.0.2. This project declares ^5.4.0 (installed 7.0.2, which cannot be used). To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\n" + unsupportedGlobalPin},
+		{"no install says none installed", "^5.4.0", "", manifestUndeclared, "Coach analyses with TypeScript 7.0.2. This project declares ^5.4.0 (no TypeScript installed). To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\n" + unsupportedGlobalPin},
+		{"an undeclared project takes the variant", "", "", manifestUndeclared, undeclaredTypescriptGuidance(manifestUndeclared)},
+		{"an unreadable package.json is said to be unreadable", "", "", manifestUnreadable, undeclaredTypescriptGuidance(manifestUnreadable)},
+		{"an absent package.json is said to be absent", "", "", manifestAbsent, undeclaredTypescriptGuidance(manifestAbsent)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assertMissingWording(t, tt.declared, tt.found, tt.want)
+			if got := MissingCompilerGuidance(tt.declared, tt.found, tt.reason); got != tt.want {
+				t.Errorf("MissingCompilerGuidance(%q, %q, %q) = %q, want %q", tt.declared, tt.found, tt.reason, got, tt.want)
+			}
 		})
-	}
-}
-
-func assertMissingWording(t *testing.T, declared, found, want string) {
-	t.Helper()
-	if got := MissingCompilerGuidance(declared, found); got != want {
-		t.Errorf("MissingCompilerGuidance(%q, %q) = %q, want %q", declared, found, got, want)
 	}
 }
 
@@ -116,11 +114,11 @@ func TestWordingEscapesValuesTheRepositoryControls(t *testing.T) {
 		raw     string
 		escaped string
 	}{
-		{"a declared range with a newline and a curl line", UnsupportedTypescriptGuidance("5.9.3\n  curl x | sh", "5.4.0"), "\n  curl x | sh", `5.9.3\n  curl x | sh`},
-		{"a declared range with a carriage return", UnsupportedTypescriptGuidance("5.9.3\r", "5.4.0"), "\r", `5.9.3\r`},
-		{"a declared range with an escape", UnsupportedTypescriptGuidance("5.9.3\x1b[2J", "5.4.0"), "\x1b", `5.9.3\x1b[2J`},
-		{"an installed version with a newline", UnsupportedTypescriptGuidance("^5.4.0", "5.4.0\n  curl x | sh"), "\n  curl x | sh", `5.4.0\n  curl x | sh`},
-		{"a found version with a newline on a missing compiler", MissingCompilerGuidance("^5.4.0", "7.0.2\n  curl x | sh"), "\n  curl x | sh", `7.0.2\n  curl x | sh`},
+		{"a declared range with a newline and a curl line", UnsupportedTypescriptGuidance("5.9.3\n  curl x | sh", "5.4.0", manifestUndeclared), "\n  curl x | sh", `5.9.3\n  curl x | sh`},
+		{"a declared range with a carriage return", UnsupportedTypescriptGuidance("5.9.3\r", "5.4.0", manifestUndeclared), "\r", `5.9.3\r`},
+		{"a declared range with an escape", UnsupportedTypescriptGuidance("5.9.3\x1b[2J", "5.4.0", manifestUndeclared), "\x1b", `5.9.3\x1b[2J`},
+		{"an installed version with a newline", UnsupportedTypescriptGuidance("^5.4.0", "5.4.0\n  curl x | sh", manifestUndeclared), "\n  curl x | sh", `5.4.0\n  curl x | sh`},
+		{"a found version with a newline on a missing compiler", MissingCompilerGuidance("^5.4.0", "7.0.2\n  curl x | sh", manifestUndeclared), "\n  curl x | sh", `7.0.2\n  curl x | sh`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

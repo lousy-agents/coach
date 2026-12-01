@@ -49,8 +49,8 @@ type PrepareCompilerMiseResult struct {
 	// cancellation: no prompt was ever shown.
 	NoChoicesOffered bool
 
-	// CompilerGuidance is the unsupported-TypeScript guidance, set when the compiler check is a version mismatch, so
-	// the no-choices line can say the way out. It is empty for every other compiler state.
+	// CompilerGuidance is the unsupported-TypeScript wording the compiler check carries: a version mismatch, or a missing
+	// compiler whose declaration an install cannot satisfy. It is empty for every other compiler state.
 	CompilerGuidance string
 
 	// Cancelled is true when the user declined an explicit choice selection

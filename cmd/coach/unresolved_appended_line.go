@@ -1,6 +1,9 @@
 package main
 
 import (
+	"fmt"
+	"io"
+
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tssetup"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
@@ -30,5 +33,13 @@ func joinNonEmptyLines(first, second string) string {
 		return second
 	default:
 		return first + "\n" + second
+	}
+}
+
+// printUnresolvedGuidance prints the unsupported-TypeScript wording a compiler gap carries, after its remediation line. A
+// terminal scan prints it as a non-terminal scan does, so the wording reaches the user either way.
+func printUnresolvedGuidance(stderr io.Writer, readiness *projectreadiness.Result) {
+	if guidance := tstoolchain.GuidanceOfResult(readiness); guidance != "" {
+		fmt.Fprintln(stderr, guidance)
 	}
 }

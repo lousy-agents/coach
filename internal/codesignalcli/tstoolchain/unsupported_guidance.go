@@ -16,18 +16,18 @@ const unsupportedGlobalPin = "That is a global mise pin: a bare tsc outside proj
 // UnsupportedTypescriptGuidance is what Coach tells a user whose installed TypeScript is outside the supported set and
 // who has no supported compiler to scan with. declared is the project's declared range, or "" when the project declares
 // no TypeScript at all, which takes the variant wording. installed is the version the mismatch found.
-func UnsupportedTypescriptGuidance(declared, installed string) string {
+func UnsupportedTypescriptGuidance(declared, installed string, reason manifestReason) string {
 	if declared == "" {
-		return undeclaredTypescriptGuidance()
+		return undeclaredTypescriptGuidance(reason)
 	}
 	return declaredTypescriptGuidance(declared, "(installed "+wordingValue(installed)+")")
 }
 
 // MissingCompilerGuidance is the wording for a missing compiler that an install cannot fix. found is the version of an
 // install Coach found but cannot use, or "" when none was found, so the wording names what is there.
-func MissingCompilerGuidance(declared, found string) string {
+func MissingCompilerGuidance(declared, found string, reason manifestReason) string {
 	if declared == "" {
-		return undeclaredTypescriptGuidance()
+		return undeclaredTypescriptGuidance(reason)
 	}
 	clause := "(no TypeScript installed)"
 	if found != "" {
@@ -40,8 +40,8 @@ func declaredTypescriptGuidance(declared, clause string) string {
 	return "Coach analyses with TypeScript 7.0.2. This project declares " + wordingValue(declared) + " " + clause + ". To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\n" + unsupportedGlobalPin
 }
 
-func undeclaredTypescriptGuidance() string {
-	return "Coach analyses with TypeScript 7.0.2; this project's package.json does not declare typescript. To scan it without changing package.json, the lockfile or node_modules, run this command:\n  mise use -g npm:typescript@7.0.2\nThen rerun this scan. " + unsupportedGlobalPin
+func undeclaredTypescriptGuidance(reason manifestReason) string {
+	return "Coach analyses with TypeScript 7.0.2; " + reason.lead() + ". To scan it without changing package.json, the lockfile or node_modules, run this command:\n  mise use -g npm:typescript@7.0.2\nThen rerun this scan. " + unsupportedGlobalPin
 }
 
 // DeclarationExcludesSupportedTypescript reports whether a declared range can never admit the supported compiler. A
