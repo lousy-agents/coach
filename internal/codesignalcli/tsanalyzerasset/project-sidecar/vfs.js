@@ -12,16 +12,26 @@ export function fromVirtualPath(virtualPath) {
     const prefix = `${VIRTUAL_ROOT}/`;
     return virtualPath.startsWith(prefix) ? virtualPath.slice(prefix.length) : undefined;
 }
-export function buildProjectSnapshot(files, createVirtualFileSystem) {
+export function buildProjectSnapshot(files, createVirtualFileSystem, listingPaths = []) {
     const inventory = indexSnapshotFiles(files);
     const packages = mirrorInSnapshotPackages(files, inventory.contentByPath);
-    const record = { ...inventory.record, ...packages.mirrorRecord };
+    const record = { ...listingStubs(listingPaths), ...inventory.record, ...packages.mirrorRecord };
     return {
         fs: confinedFileSystem(record, createVirtualFileSystem),
         nonMirrorVirtualPaths: inventory.nonMirrorVirtualPaths,
         packagesByName: packages.packagesByName,
         ...pathCanonicalizers(inventory.originalByLower, packages.mirrorToOriginal, packages.mirrorByLower),
     };
+}
+/**
+ * An empty file for each path the request only names. It lets a tsconfig's include list the file, and nothing else: it
+ * is in neither the inventory nor the packages, so resolution sees what it saw before the file was named.
+ */
+function listingStubs(listingPaths) {
+    const stubs = {};
+    for (const path of listingPaths)
+        stubs[toVirtualPath(path)] = "";
+    return stubs;
 }
 function indexSnapshotFiles(files) {
     const record = {};

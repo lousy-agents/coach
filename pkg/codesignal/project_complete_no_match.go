@@ -20,7 +20,7 @@ func isCompleteNoMatch(opts Options, prov *ProjectProvenance, input Input, proje
 		baseModel = prov.Base.Coverage.Model
 		baseBypass = prov.Base.Coverage.Bypass
 	}
-	if !isRequiredCoverageComplete(
+	if !bothSidesRequiredComplete(
 		prov.Head.Coverage.Model, prov.Head.Coverage.Bypass,
 		baseModel, baseBypass,
 		input.ProjectBaseAnalyzed,
@@ -31,6 +31,14 @@ func isCompleteNoMatch(opts Options, prov *ProjectProvenance, input Input, proje
 		return false
 	}
 	return opts.Baseline || !hasPreFilterProjectChanges(projectSummary)
+}
+
+// bothSidesRequiredComplete reports whether required coverage is complete on every analyzed side. A clean verdict is
+// qualified by an incomplete base too: lifecycle is unknown then, and an unknown lifecycle is not an all-clear, though it
+// does not decide the exit status.
+func bothSidesRequiredComplete(headModel, headBypass, baseModel, baseBypass string, projectBaseAnalyzed bool) bool {
+	return requiredSideComplete(headModel, headBypass) &&
+		(!projectBaseAnalyzed || requiredSideComplete(baseModel, baseBypass))
 }
 
 func hasActiveLayerFinding(projectChanges []ProjectChange) bool {

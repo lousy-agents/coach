@@ -1,0 +1,4 @@
+export default function Page() {
+  const broken = ;
+  return <a href="https://x.example/?a=1&b=2">x</a>;
+}

@@ -4,13 +4,14 @@ import { SidecarBackendError, } from "./analyze-types.js";
 import { canonicalizeDiagnostics, canonicalizeEdges } from "./canonical.js";
 import { describeErrorWithoutPaths } from "./describe-error.js";
 import { discoverTsconfigPaths } from "./discover.js";
+import { isTypeScriptSourcePath } from "./source-extensions.js";
 import { SIDECAR_PHASE, } from "./protocol.js";
 import { canonicalizeCallGraph, canonicalizeReachabilityFacts } from "./reachability.js";
 import { buildProjectSnapshot, toVirtualPath } from "./vfs.js";
 export { SidecarBackendError };
 export function analyzeProject(opts) {
     const deadline = opts.timeoutMs && opts.timeoutMs > 0 ? Date.now() + opts.timeoutMs : undefined;
-    const snapshot = buildProjectSnapshot(opts.files, opts.compiler.createVirtualFileSystem);
+    const snapshot = buildProjectSnapshot(opts.files, opts.compiler.createVirtualFileSystem, opts.listingPaths);
     const tsconfigPaths = discoverTsconfigPaths(opts.files, opts.roots);
     const counts = { files_seen: opts.files.length, tsconfig_count: tsconfigPaths.length };
     if (tsconfigPaths.length === 0) {
@@ -28,7 +29,7 @@ export function analyzeProject(opts) {
     }
 }
 function emptyComplete(counts, files, roots, snapshot) {
-    const hasTsSources = files.some((f) => f.path.endsWith(".ts") || f.path.endsWith(".tsx"));
+    const hasTsSources = files.some((f) => isTypeScriptSourcePath(f.path));
     return hasTsSources
         ? sourcesWithNoProjectConfigResult(counts, roots, snapshot, files)
         : vacuousProjectResult(counts, roots, snapshot, files);

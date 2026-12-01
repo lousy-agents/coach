@@ -1,4 +1,5 @@
 import { resolvePackageExports } from "./resolve-exports.js";
+import { emittedToSourceExtension } from "./source-extensions.js";
 import { VIRTUAL_ROOT, type ProjectSnapshot } from "./vfs.js";
 
 export type ResolvedKind = "snapshot" | "external" | "unresolved";
@@ -63,24 +64,22 @@ function resolveRelative(fromVirtualPath: string, specifier: string, paths: Read
 }
 
 /**
- * Tries, in order: the exact path; a `.js`/`.jsx` specifier rewritten to
- * `.ts`/`.tsx`; `.ts`/`.tsx`/`.d.ts` appended; and `/index.ts`/`/index.tsx`.
+ * Tries, in order: a `.js`/`.jsx`/`.mjs`/`.cjs` specifier rewritten to `.ts`/`.tsx`/`.mts`/`.cts`; the exact path; then
+ * `.ts`/`.tsx`/`.d.ts` appended and `/index.ts`/`/index.tsx`, to the exact path only, as the compiler does: `./odd.cjs` can
+ * name `odd.cjs.ts` or a directory `odd.cjs`, and never `odd.cts.ts`.
  */
 function probeCandidates(base: string, paths: ReadonlySet<string>): string | undefined {
-  const rewritten = base.replace(/\.jsx$/, ".tsx").replace(/\.js$/, ".ts");
-  const candidates = [
-    rewritten,
-    base,
-    `${rewritten}.ts`,
-    `${rewritten}.tsx`,
-    `${rewritten}.d.ts`,
-    `${rewritten}/index.ts`,
-    `${rewritten}/index.tsx`,
-  ];
+  const rewritten = emittedToSourceExtension(base);
+  const candidates = [rewritten, base, ...appendedCandidates(base)];
   for (const candidate of candidates) {
     if (paths.has(candidate)) return candidate;
   }
   return undefined;
+}
+
+/** What a path with no extension to rewrite can name: the path plus a source extension, or a directory's index. */
+function appendedCandidates(path: string): string[] {
+  return [`${path}.ts`, `${path}.tsx`, `${path}.d.ts`, `${path}/index.ts`, `${path}/index.tsx`];
 }
 
 interface AliasMatch {

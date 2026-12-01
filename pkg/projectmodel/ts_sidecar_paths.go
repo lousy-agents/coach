@@ -12,11 +12,22 @@ func shouldCollectTSSidecarPath(p string) bool {
 	return isTSSidecarSourceFile(p) || isTSSidecarConfigFile(path.Base(p))
 }
 
-// isTSSidecarSourceFile reports whether p is a TypeScript/TSX source file
+// isTSSidecarSourceFile reports whether p is a TypeScript source file (.ts, .tsx, .mts or .cts)
 // by extension, independent of node_modules/ exclusion (handled by the
 // caller).
 func isTSSidecarSourceFile(p string) bool {
-	return strings.HasSuffix(p, ".ts") || strings.HasSuffix(p, ".tsx")
+	return isTypeScriptSource(p)
+}
+
+// isListingOnlyJavaScriptFile reports whether p is a JavaScript-family source. Coach analyses TypeScript only, so such a
+// file is forwarded as a path and never as bytes: a tsconfig's include can then list it, and the cause says so.
+func isListingOnlyJavaScriptFile(p string) bool {
+	switch path.Ext(p) {
+	case ".js", ".jsx", ".mjs", ".cjs":
+		return true
+	default:
+		return false
+	}
 }
 
 // isTSSidecarConfigFile reports whether base (a bare filename, not a

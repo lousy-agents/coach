@@ -46,10 +46,11 @@ export interface ProjectSnapshot {
 export function buildProjectSnapshot(
   files: readonly ProjectFile[],
   createVirtualFileSystem: CreateVirtualFileSystem,
+  listingPaths: readonly string[] = [],
 ): ProjectSnapshot {
   const inventory = indexSnapshotFiles(files);
   const packages = mirrorInSnapshotPackages(files, inventory.contentByPath);
-  const record = { ...inventory.record, ...packages.mirrorRecord };
+  const record = { ...listingStubs(listingPaths), ...inventory.record, ...packages.mirrorRecord };
 
   return {
     fs: confinedFileSystem(record, createVirtualFileSystem),
@@ -57,6 +58,16 @@ export function buildProjectSnapshot(
     packagesByName: packages.packagesByName,
     ...pathCanonicalizers(inventory.originalByLower, packages.mirrorToOriginal, packages.mirrorByLower),
   };
+}
+
+/**
+ * An empty file for each path the request only names. It lets a tsconfig's include list the file, and nothing else: it
+ * is in neither the inventory nor the packages, so resolution sees what it saw before the file was named.
+ */
+function listingStubs(listingPaths: readonly string[]): Record<string, string> {
+  const stubs: Record<string, string> = {};
+  for (const path of listingPaths) stubs[toVirtualPath(path)] = "";
+  return stubs;
 }
 
 interface SnapshotInventory {

@@ -2,6 +2,7 @@ import type { Project } from "typescript/unstable/sync";
 
 import type { Diagnostic, ImportEdgeFact } from "./protocol.js";
 import { collectEdgesFromSourceFile } from "./edges-walk.js";
+import { isTypeScriptSourcePath } from "./source-extensions.js";
 import type { ProjectSnapshot } from "./vfs.js";
 
 type AstModule = typeof import("typescript/unstable/ast");
@@ -45,7 +46,7 @@ function extractEdgesFromRootFile(
   const canonicalVirtual = snapshot.canonicalizeVirtualPath(virtualPath);
   const repoPath = snapshot.toRepoPath(virtualPath);
   if (repoPath === undefined) return undefined;
-  if (!(repoPath.endsWith(".ts") || repoPath.endsWith(".tsx"))) return undefined;
+  if (!isTypeScriptSourcePath(repoPath)) return undefined;
   if (seen.has(canonicalVirtual)) return undefined;
 
   const sf = project.program.getSourceFile(virtualPath) ?? project.program.getSourceFile(canonicalVirtual);

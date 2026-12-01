@@ -10,6 +10,7 @@ import {
 import { canonicalizeDiagnostics, canonicalizeEdges } from "./canonical.js";
 import { describeErrorWithoutPaths } from "./describe-error.js";
 import { discoverTsconfigPaths } from "./discover.js";
+import { isTypeScriptSourcePath } from "./source-extensions.js";
 import {
   SIDECAR_PHASE,
   type CallGraphEdgeFact,
@@ -27,7 +28,7 @@ export { SidecarBackendError };
 
 export function analyzeProject(opts: AnalyzeOptions): AnalyzeResult {
   const deadline = opts.timeoutMs && opts.timeoutMs > 0 ? Date.now() + opts.timeoutMs : undefined;
-  const snapshot = buildProjectSnapshot(opts.files, opts.compiler.createVirtualFileSystem);
+  const snapshot = buildProjectSnapshot(opts.files, opts.compiler.createVirtualFileSystem, opts.listingPaths);
   const tsconfigPaths = discoverTsconfigPaths(opts.files, opts.roots);
   const counts: Record<string, number> = { files_seen: opts.files.length, tsconfig_count: tsconfigPaths.length };
 
@@ -52,7 +53,7 @@ function emptyComplete(
   roots: readonly string[] | undefined,
   snapshot: ProjectSnapshot,
 ): AnalyzeResult {
-  const hasTsSources = files.some((f) => f.path.endsWith(".ts") || f.path.endsWith(".tsx"));
+  const hasTsSources = files.some((f) => isTypeScriptSourcePath(f.path));
   return hasTsSources
     ? sourcesWithNoProjectConfigResult(counts, roots, snapshot, files)
     : vacuousProjectResult(counts, roots, snapshot, files);

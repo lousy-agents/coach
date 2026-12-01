@@ -1,9 +1,19 @@
 package projectmodel
 
-import "strings"
+import (
+	"path"
+	"strings"
+)
 
+// isTypeScriptSource is a .ts, .tsx, .mts or .cts file. .mts and .cts are the module-specific forms of .ts, and a
+// project lists and analyses them as it does a .ts file.
 func isTypeScriptSource(p string) bool {
-	return strings.HasSuffix(p, ".ts") || strings.HasSuffix(p, ".tsx")
+	switch path.Ext(p) {
+	case ".ts", ".tsx", ".mts", ".cts":
+		return true
+	default:
+		return false
+	}
 }
 
 func withinRoot(root, p string) bool {
@@ -24,10 +34,17 @@ func isGoIgnoredDirectory(name string) bool {
 	return isTypeScriptSkippedDirectory(name) || name == "vendor" || name == "testdata" || strings.HasPrefix(name, "_")
 }
 
+// TypeScriptFirstPartySource is whether path is a TypeScript source the scan counts as first-party under root: a .ts or
+// .tsx file under root that is not a declaration file and sits under no node_modules or dot-prefixed directory. The
+// coverage preview asks it, so it lists the sources the scan analyses and no others.
+func TypeScriptFirstPartySource(root, path string) bool {
+	return isTypeScriptSource(path) && withinRoot(root, path) && !isDeclarationFile(path) && !underDirectoryNamed(root, path, isTypeScriptSkippedDirectory)
+}
+
 // isDeclarationFile is a TypeScript declaration file, which declares types and holds nothing for a rule to read, so
 // it never counts as unanalysed source.
 func isDeclarationFile(p string) bool {
-	return strings.HasSuffix(p, ".d.ts")
+	return strings.HasSuffix(p, ".d.ts") || strings.HasSuffix(p, ".d.mts") || strings.HasSuffix(p, ".d.cts")
 }
 
 // underDirectoryNamed is whether p sits under a directory below root whose name satisfies hides. The directories of

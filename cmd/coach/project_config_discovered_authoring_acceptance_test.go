@@ -204,6 +204,7 @@ var _ = Describe("coach codesignal guided policy authoring on a discovered .lous
 			Expect(string(stderr)).To(MatchRegexp(candidateRootsPattern), "the approved candidate must be printed on stderr with the root that answer 1 selected; stderr: %s", stderr)
 			Expect(string(stderr)).To(ContainSubstring(coachConfigPath), "stderr: %s", stderr)
 			Expect(string(stderr)).To(ContainSubstring("no file was created"), "stderr: %s", stderr)
+			Expect(string(stderr)).NotTo(ContainSubstring("coach codesignal: wrote "), "the layerless offer writes no file, so it reports no written path: stderr: %s", stderr)
 
 			onDisk, err := os.ReadFile(filepath.Join(repo, coachConfigPath))
 			Expect(err).NotTo(HaveOccurred())
