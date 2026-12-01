@@ -1,4 +1,5 @@
 import { resolvePackageExports } from "./resolve-exports.js";
+import { emittedToSourceExtension } from "./source-extensions.js";
 import { VIRTUAL_ROOT } from "./vfs.js";
 /**
  * Manual, hand-rolled specifier resolver used only where the real TS
@@ -37,11 +38,11 @@ function resolveRelative(fromVirtualPath, specifier, paths) {
     return probeCandidates(joined, paths);
 }
 /**
- * Tries, in order: the exact path; a `.js`/`.jsx` specifier rewritten to
- * `.ts`/`.tsx`; `.ts`/`.tsx`/`.d.ts` appended; and `/index.ts`/`/index.tsx`.
+ * Tries, in order: the exact path; a `.js`/`.jsx`/`.mjs`/`.cjs` specifier
+ * rewritten to `.ts`/`.tsx`/`.mts`/`.cts`; `.ts`/`.tsx`/`.d.ts` appended; and `/index.ts`/`/index.tsx`.
  */
 function probeCandidates(base, paths) {
-    const rewritten = base.replace(/\.jsx$/, ".tsx").replace(/\.js$/, ".ts");
+    const rewritten = emittedToSourceExtension(base);
     const candidates = [
         rewritten,
         base,

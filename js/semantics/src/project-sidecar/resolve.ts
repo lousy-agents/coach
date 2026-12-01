@@ -1,4 +1,5 @@
 import { resolvePackageExports } from "./resolve-exports.js";
+import { emittedToSourceExtension } from "./source-extensions.js";
 import { VIRTUAL_ROOT, type ProjectSnapshot } from "./vfs.js";
 
 export type ResolvedKind = "snapshot" | "external" | "unresolved";
@@ -63,11 +64,11 @@ function resolveRelative(fromVirtualPath: string, specifier: string, paths: Read
 }
 
 /**
- * Tries, in order: the exact path; a `.js`/`.jsx` specifier rewritten to
- * `.ts`/`.tsx`; `.ts`/`.tsx`/`.d.ts` appended; and `/index.ts`/`/index.tsx`.
+ * Tries, in order: the exact path; a `.js`/`.jsx`/`.mjs`/`.cjs` specifier
+ * rewritten to `.ts`/`.tsx`/`.mts`/`.cts`; `.ts`/`.tsx`/`.d.ts` appended; and `/index.ts`/`/index.tsx`.
  */
 function probeCandidates(base: string, paths: ReadonlySet<string>): string | undefined {
-  const rewritten = base.replace(/\.jsx$/, ".tsx").replace(/\.js$/, ".ts");
+  const rewritten = emittedToSourceExtension(base);
   const candidates = [
     rewritten,
     base,

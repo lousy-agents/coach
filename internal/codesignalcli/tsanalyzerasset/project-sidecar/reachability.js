@@ -1,6 +1,7 @@
 import { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import { canonicalizeCallGraph, canonicalizeReachabilityFacts } from "./reachability-canonical.js";
 import { isRouteRegistrationCall, processRouteRegistration } from "./reachability-routes.js";
+import { isTypeScriptSourcePath } from "./source-extensions.js";
 export { canonicalizeCallGraph, canonicalizeReachabilityFacts };
 /**
  * alreadyVisitedSources is seeded from every prior project's own walk in
@@ -23,7 +24,7 @@ export function extractReachabilityForProject(project, snapshot, alreadyVisited,
         const repoPath = snapshot.toRepoPath(virtualPath);
         if (repoPath === undefined)
             continue;
-        if (!(repoPath.endsWith(".ts") || repoPath.endsWith(".tsx")))
+        if (!isTypeScriptSourcePath(repoPath))
             continue;
         if (seen.has(canonicalVirtual))
             continue;
