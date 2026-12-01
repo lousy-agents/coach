@@ -80,6 +80,92 @@ func SourceScopeFixtures() []SourceScopeFixture {
 			},
 		},
 		{
+			Name: "a solution-style root whose referenced configs extend npm packages still selects their files, as create-vite's vue-ts does (#628)",
+			Tsconfig: map[string]string{
+				"tsconfig.json":      `{"files":[],"references":[{"path":"./tsconfig.app.json"},{"path":"./tsconfig.node.json"}]}`,
+				"tsconfig.app.json":  `{"extends":"@vue/tsconfig/tsconfig.dom.json","include":["src/**/*.ts"]}`,
+				"tsconfig.node.json": `{"extends":"@tsconfig/node22/tsconfig.json","include":["vite.config.ts"]}`,
+			},
+			Labels: map[string]string{"src/main.ts": "P", "vite.config.ts": "P", "scripts/x.ts": "O"},
+		},
+		{
+			Name: "a config that extends an npm package keeps its own references (#628)",
+			Tsconfig: map[string]string{
+				"tsconfig.json":     `{"extends":"@x/base/tsconfig.json","files":[],"references":[{"path":"./tsconfig.lib.json"}]}`,
+				"tsconfig.lib.json": `{"include":["lib"]}`,
+			},
+			Labels: map[string]string{"lib/l.ts": "P", "other/o.ts": "O"},
+		},
+		{
+			Name: "a referenced config with a UTF-8 byte order mark is still read (#628)",
+			Tsconfig: map[string]string{
+				"tsconfig.json":     `{"files":[],"references":[{"path":"./tsconfig.app.json"}]}`,
+				"tsconfig.app.json": "\ufeff" + `{"include":["src"]}`,
+			},
+			Labels: map[string]string{"src/a.ts": "P", "other/o.ts": "O"},
+		},
+		{
+			Name: "a root config that extends an npm package keeps its own include (#628)",
+			Tsconfig: map[string]string{
+				"tsconfig.json": `{"extends":"@tsconfig/node20/tsconfig.json","include":["src"]}`,
+			},
+			Labels: map[string]string{"src/a.ts": "P", "other/o.ts": "O"},
+		},
+		{
+			Name: "a root config with a UTF-8 byte order mark is still read (#628)",
+			Tsconfig: map[string]string{
+				"tsconfig.json": "\ufeff" + `{"include":["src"]}`,
+			},
+			Labels: map[string]string{"src/a.ts": "P", "other/o.ts": "O"},
+		},
+		{
+			Name: "${configDir} in an extended config's include is the directory of the config that extends it (#628)",
+			Tsconfig: map[string]string{
+				"tsconfig.json":      `{"extends":"./tsconfig.base.json"}`,
+				"tsconfig.base.json": `{"include":["${configDir}/src"]}`,
+			},
+			Labels: map[string]string{"src/app.ts": "P", "other/o.ts": "O"},
+		},
+		{
+			Name: "${configDir} in a base in another directory still names the extending config's directory (#628)",
+			Tsconfig: map[string]string{
+				"tsconfig.json":          `{"extends":"./cfg/tsconfig.base.json"}`,
+				"cfg/tsconfig.base.json": `{"include":["${configDir}/src"]}`,
+			},
+			Labels: map[string]string{"src/app.ts": "P", "other/o.ts": "O", "cfg/src/c.ts": "O"},
+		},
+		{
+			Name: "an extends target the project analysis is not sent, because its name does not start with tsconfig, is unresolved, so the config's own patterns apply (#628)",
+			Tsconfig: map[string]string{
+				"tsconfig.json": `{"extends":"./base.json","exclude":["test"]}`,
+				"base.json":     `{"include":["src"]}`,
+			},
+			Labels: map[string]string{"src/app.ts": "P", "other/o.ts": "P", "test/app.ts": "O"},
+		},
+		{
+			Name: "an npm extends partway up a chain leaves the include the config before it declares (#628)",
+			Tsconfig: map[string]string{
+				"tsconfig.json":     `{"extends":"./tsconfig.mid.json"}`,
+				"tsconfig.mid.json": `{"extends":"@x/y","include":["src"]}`,
+			},
+			Labels: map[string]string{"src/app.ts": "P", "other/o.ts": "O"},
+		},
+		{
+			Name: "an extends that leaves the repository is unresolved, so the config's own include applies (#628)",
+			Tsconfig: map[string]string{
+				"tsconfig.json": `{"extends":"../../../../etc/tsconfig.json","include":["src"]}`,
+			},
+			Labels: map[string]string{"src/app.ts": "P", "other/o.ts": "O"},
+		},
+		{
+			Name: "a reference written with a trailing slash names a directory, so its tsconfig.json is not found as a file (#628)",
+			Tsconfig: map[string]string{
+				"tsconfig.json":     `{"files":[],"references":[{"path":"./tsconfig.app.json/"}]}`,
+				"tsconfig.app.json": `{"include":["src"]}`,
+			},
+			Labels: map[string]string{"src/a.ts": "O"},
+		},
+		{
 			Name: "a reference that leaves the repository, or names no config, selects nothing, and a cycle is not an error (#628)",
 			Tsconfig: map[string]string{
 				"tsconfig.json":   `{"include":["a"],"references":[{"path":"../outside"},{"path":"./missing"},{"path":"./b"}]}`,
