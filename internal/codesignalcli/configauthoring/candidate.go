@@ -22,7 +22,7 @@ import (
 // don't, so a single read is always enough to decide it.
 func promptForApproval(out io.Writer, reader *bufio.Reader, dir string, read SourceReader, discovered projectmodel.TSRootDiscoveryResult, roots []string, layers []projectconfig.Layer, forbidden []projectconfig.ForbiddenImport, requiredLayer string) bool {
 	printCandidateSummary(out, roots, layers, forbidden, requiredLayer)
-	printCoveragePreview(out, discovered, layers, readCoverageSources(read, dir))
+	printCoveragePreview(out, discovered, layers, readCoverageSources(read, dir, roots))
 
 	fmt.Fprintln(out, "Type 'approve' to write this project config, or anything else to cancel without writing:")
 	fmt.Fprint(out, "> ")

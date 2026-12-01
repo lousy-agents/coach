@@ -5,10 +5,11 @@ import (
 	"strings"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectconfig"
+	"github.com/lousy-agents/coach/pkg/projectmodel"
 )
 
-// SourceReport is what the coverage preview reads from a repository at HEAD: the tracked paths, and the TypeScript
-// compiler's readiness, because the sources a scan analyses depend on it.
+// SourceReport is what the coverage preview reads from a repository at HEAD: the tracked paths the default scope does
+// not treat as test-only, and the TypeScript compiler's readiness, because the sources a scan analyses depend on it.
 type SourceReport struct {
 	Paths    []string
 	Compiler CompilerReadiness
@@ -36,7 +37,7 @@ type coverageSources struct {
 // readCoverageSources lists the tracked TypeScript sources at HEAD in dir. The sources a scan analyses depend on the
 // TypeScript compiler, so they are reported as undetermined, with the reason, when the compiler is not usable or the
 // repository cannot be listed.
-func readCoverageSources(read SourceReader, dir string) coverageSources {
+func readCoverageSources(read SourceReader, dir string, roots []string) coverageSources {
 	if dir == "" {
 		return coverageSources{undetermined: "no repository was given"}
 	}
@@ -49,11 +50,20 @@ func readCoverageSources(read SourceReader, dir string) coverageSources {
 	}
 	var sources []string
 	for _, file := range report.Paths {
-		if isTypeScriptSource(file) {
+		if firstPartyUnderAnyRoot(file, roots) {
 			sources = append(sources, file)
 		}
 	}
 	return coverageSources{files: sources}
+}
+
+func firstPartyUnderAnyRoot(file string, roots []string) bool {
+	for _, root := range roots {
+		if projectmodel.TypeScriptFirstPartySource(root, file) {
+			return true
+		}
+	}
+	return false
 }
 
 func compilerUndeterminedReason(check CompilerReadiness) string {
@@ -71,15 +81,6 @@ func compilerUndeterminedReason(check CompilerReadiness) string {
 		reason += ", supported " + strings.Join(check.SupportedVersions, ", ")
 	}
 	return reason
-}
-
-func isTypeScriptSource(path string) bool {
-	for _, suffix := range []string{".ts", ".tsx", ".mts", ".cts"} {
-		if strings.HasSuffix(path, suffix) {
-			return true
-		}
-	}
-	return false
 }
 
 // matchingSourceFiles returns the files under one of layer's prefixes, in the order given. A prefix that cleans to "."
