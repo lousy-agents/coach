@@ -30,21 +30,21 @@ func loadTSConfigSet(dir string) (tsConfigSet, bool, error) {
 		return tsConfigSet{root}, true, nil
 	}
 	visited := map[string]bool{filepath.Join(resolvedDir, "tsconfig.json"): true}
-	queue := []referenceSource{{dir: resolvedDir, references: root.References}}
+	queue := referencedConfigPaths(resolvedDir, referenceSource{dir: resolvedDir, references: root.References})
 	set := tsConfigSet{root}
 	for len(queue) > 0 {
-		source := queue[0]
+		configPath := queue[0]
 		queue = queue[1:]
-		for _, configPath := range referencedConfigPaths(resolvedDir, source) {
-			if visited[configPath] {
-				continue
-			}
-			visited[configPath] = true
-			if config, references, ok := loadReferencedTSConfig(resolvedDir, configPath); ok {
-				set = append(set, config)
-				queue = append(queue, referenceSource{dir: filepath.Dir(configPath), references: references})
-			}
+		if visited[configPath] {
+			continue
 		}
+		visited[configPath] = true
+		config, references, ok := loadReferencedTSConfig(resolvedDir, configPath)
+		if !ok {
+			continue
+		}
+		set = append(set, config)
+		queue = append(queue, referencedConfigPaths(resolvedDir, referenceSource{dir: filepath.Dir(configPath), references: references})...)
 	}
 	return set, true, nil
 }
