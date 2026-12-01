@@ -283,6 +283,14 @@ func SourceScopeFixtures() []SourceScopeFixture {
 			Labels: map[string]string{"packages/a/index.ts": "P", "index.ts": "O"},
 		},
 		{
+			Name: "a config that cannot be parsed is read as an empty one, and does not stop the configs after it from being read (#628)",
+			Tsconfig: map[string]string{
+				"a/tsconfig.json": `{ this is not json`,
+				"b/tsconfig.json": `{"include":["src"]}`,
+			},
+			Labels: map[string]string{"a/src/y.ts": "P", "b/src/x.ts": "P", "b/other/z.ts": "O"},
+		},
+		{
 			Name: "a reference that leaves the repository, or names no config, selects nothing, and a cycle is not an error (#628)",
 			Tsconfig: map[string]string{
 				"tsconfig.json":   `{"include":["a"],"references":[{"path":"../outside"},{"path":"./missing"},{"path":"./b"}]}`,
