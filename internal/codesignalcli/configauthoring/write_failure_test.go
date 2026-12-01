@@ -23,7 +23,7 @@ func TestAuthorProjectConfig_ApprovedAndOutputUnset_WriteFailureIsReportedNotSil
 		"approve",
 	}, "\n") + "\n")
 
-	result := Author(t.TempDir(), in, transcript, candidateOut, discovered, "", false, false)
+	result := Author(t.TempDir(), in, transcript, candidateOut, discovered, "", false, false, readRepositorySources)
 
 	if !result.Approved {
 		t.Fatalf("expected Approved = true (the candidate itself is valid), got false; transcript:\n%s", transcript.String())
