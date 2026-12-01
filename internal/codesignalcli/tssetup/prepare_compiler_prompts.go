@@ -15,13 +15,14 @@ import (
 // installMiseTypescriptProject/Global) actually does -- never a different,
 // aspirational behavior.
 func printMisePreparePreview(out io.Writer, choice, version string) {
-	toolSpec := miseInstallToolSpec(version)
+	shownVersion := Printable(version)
+	toolSpec := Printable(miseInstallToolSpec(version))
 	fmt.Fprintln(out, "Before this setup command runs, here is exactly what it will do:")
 	fmt.Fprintf(out, "  Selected mise scope: %s\n", choice)
 	fmt.Fprintln(out, "  Executable: mise")
 	fmt.Fprintf(out, "  Arguments: install %s; then mise where %s to locate the installed compiler\n", toolSpec, toolSpec)
 	fmt.Fprintln(out, "  Working directory: a private, freshly created directory outside this repository -- mise never discovers this repository's own configuration while installing")
-	fmt.Fprintf(out, "  Expected mise changes: installs TypeScript %s into mise's shared tool store (via `mise install`); does not modify this project's mise.toml or any global mise configuration file\n", version)
+	fmt.Fprintf(out, "  Expected mise changes: installs TypeScript %s into mise's shared tool store (via `mise install`); does not modify this project's mise.toml or any global mise configuration file\n", shownVersion)
 	fmt.Fprintf(out, "  Network use: yes -- mise downloads %s from the npm registry\n", toolSpec)
 	fmt.Fprintln(out, "  Lifecycle-script policy: lifecycle scripts are suppressed for the backing npm invocation (npm_config_ignore_scripts=true); mise's own current default npm backend, and its npm.shell_out=true fallback, also suppress them independently today")
 	fmt.Fprintf(out, "  Timeout: %s\n", miseInstallTimeout)

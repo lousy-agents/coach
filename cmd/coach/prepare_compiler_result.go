@@ -38,9 +38,9 @@ func reportPrepareCompilerMiseResult(result tssetup.PrepareCompilerMiseResult, r
 	if !result.Succeeded {
 		switch {
 		case result.VerificationFailed():
-			fmt.Fprintf(stderr, "%s: mise install exited 0 but the installed TypeScript %s is not eligible (%s); expected the native platform package %s alongside it -- Coach does not attempt to repair or clean this up.\n", prepareCompilerMiseUsagePrefix, result.Version, result.Class, tstoolchain.NativeTypescriptPackageName())
+			fmt.Fprintf(stderr, "%s: mise install exited 0 but the installed TypeScript %s is not eligible (%s); expected the native platform package %s alongside it -- Coach does not attempt to repair or clean this up.\n", prepareCompilerMiseUsagePrefix, tssetup.Printable(result.Version), result.Class, tstoolchain.NativeTypescriptPackageName())
 		case result.AttemptFailed():
-			fmt.Fprintf(stderr, "%s: mise install failed; mise's install store may now contain a partial or failed install of TypeScript %s under the %s scope -- Coach does not attempt to clean this up.\n", prepareCompilerMiseUsagePrefix, result.Version, result.Choice)
+			fmt.Fprintf(stderr, "%s: mise install failed; mise's install store may now contain a partial or failed install of TypeScript %s under the %s scope -- Coach does not attempt to clean this up.\n", prepareCompilerMiseUsagePrefix, tssetup.Printable(result.Version), result.Choice)
 		case result.NeverStarted():
 			fmt.Fprintf(stderr, "%s: mise install could not even be started (%s).\n", prepareCompilerMiseUsagePrefix, result.Code)
 		default:
@@ -52,8 +52,8 @@ func reportPrepareCompilerMiseResult(result tssetup.PrepareCompilerMiseResult, r
 	state, version := "", ""
 	if result.PostInstallReadiness != nil {
 		state = string(result.PostInstallReadiness.Checks.Compiler.State)
-		version = result.PostInstallReadiness.Checks.Compiler.Version
+		version = tssetup.Printable(result.PostInstallReadiness.Checks.Compiler.Version)
 	}
-	fmt.Fprintf(stderr, "%s: installed TypeScript %s via %s; rerun readiness reports compiler check %s (version=%s).\n", prepareCompilerMiseUsagePrefix, result.Version, result.Origin, state, version)
+	fmt.Fprintf(stderr, "%s: installed TypeScript %s via %s; rerun readiness reports compiler check %s (version=%s).\n", prepareCompilerMiseUsagePrefix, tssetup.Printable(result.Version), result.Origin, state, version)
 	return 0
 }

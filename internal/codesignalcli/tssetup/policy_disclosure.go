@@ -2,6 +2,7 @@ package tssetup
 
 import (
 	"fmt"
+	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
 	"io"
 	"strconv"
 
@@ -25,16 +26,15 @@ func printPolicyDisclosure(out io.Writer, readiness *projectreadiness.Result) {
 		if !disclosed {
 			continue
 		}
-		fmt.Fprintf(out, "TypeScript compiler setup: warning %s (root=%s): %s.\n", warning.Code, printable(warning.Root), why)
+		fmt.Fprintf(out, "TypeScript compiler setup: warning %s (root=%s): %s.\n", warning.Code, Printable(warning.Root), why)
 	}
 }
 
-// printable is text from the repository made safe to write to a terminal: text Go would quote unchanged is returned
+// Printable is text from the repository made safe to write to a terminal: text Go would quote unchanged is returned
 // as it is, and anything else is shown in Go syntax, so no control character reaches the terminal.
-func printable(text string) string {
-	quoted := strconv.Quote(text)
-	if quoted == `"`+text+`"` {
+func Printable(text string) string {
+	if shellword.Printable(text) {
 		return text
 	}
-	return quoted
+	return strconv.Quote(text)
 }
