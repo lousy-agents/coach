@@ -2037,6 +2037,37 @@ describe("tsconfig references (#628)", () => {
     assert.deepEqual(root?.unlisted_paths, ["packages/app/src/a.ts"], JSON.stringify(root));
   });
 
+  test("a referenced config the request holds but the roots do not cover is named and not opened", async () => {
+    const { response, exitCode } = await runSidecar({
+      roots: ["packages/app"],
+      files: [
+        file("packages/app/tsconfig.json", JSON.stringify({ compilerOptions: bundler, include: ["src"], references: [{ path: "../lib" }] })),
+        file("packages/app/src/a.ts", `export const a = 1;\n`),
+        file("packages/lib/tsconfig.json", JSON.stringify({ compilerOptions: bundler, include: ["src"] })),
+        file("packages/lib/src/l.ts", `export const l = 1;\n`),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.ok(codes(response).includes("ts_reference_outside_roots"), JSON.stringify(response.coverage.diagnostics));
+    assert.equal(response.coverage.counts?.tsconfig_count, 1, "the lib config is outside the roots, so it is not opened");
+  });
+
+  test("diagnostics are reported in sorted path order, whatever order the references are written in", async () => {
+    const { response, exitCode } = await runSidecar({
+      roots: ["."],
+      files: [
+        file("tsconfig.json", JSON.stringify({ files: [], references: [{ path: "z" }, { path: "a" }] })),
+        file("z/tsconfig.json", JSON.stringify({ compilerOptions: bundler, references: [{ path: "../missing-z" }] })),
+        file("a/tsconfig.json", JSON.stringify({ compilerOptions: bundler, references: [{ path: "../missing-a" }] })),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    const unresolved = (response.coverage.diagnostics ?? []).filter((d) => d.code === "ts_reference_unresolved").map((d) => d.path);
+    assert.deepEqual(unresolved, ["a/tsconfig.json", "z/tsconfig.json"]);
+  });
+
   test("references are not inherited through extends", async () => {
     const { response, exitCode } = await runSidecar({
       roots: ["."],
