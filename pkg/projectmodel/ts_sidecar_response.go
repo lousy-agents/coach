@@ -17,6 +17,12 @@ func modelFromTSSidecarResponse(meta SnapshotMeta, opts TSSidecarOptions, resp p
 		complete = false
 		diagnostics = append(diagnostics, gaps...)
 	}
+	parsing := rules
+	parsing.roots = selectedRootsFrom(opts.Roots)
+	if unparsed := unparsedSourceDiagnostics(opts.UnparsedSources, parsing); len(unparsed) > 0 {
+		complete = false
+		diagnostics = append(diagnostics, unparsed...)
+	}
 	if sourceResolverOpened(resp.Coverage.Counts) {
 		unlisted := rootSourcesUnlistedDiagnostics(rootScopes, opts.TestOnly)
 		diagnostics = append(diagnostics, unlisted...)
