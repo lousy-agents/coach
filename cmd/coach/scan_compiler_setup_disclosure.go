@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/tssetup"
@@ -16,14 +15,11 @@ import (
 // there is nothing to act on. It returns "" when no menu was built, so the
 // runtime-boundary path's output is unchanged.
 func withheldSetupChoicesLine(withheld []tssetup.WithheldChoice) string {
-	if len(withheld) == 0 {
+	summary := tssetup.WithheldChoicesSummary(withheld)
+	if summary == "" {
 		return ""
 	}
-	reasons := make([]string, 0, len(withheld))
-	for _, entry := range withheld {
-		reasons = append(reasons, fmt.Sprintf("%s (%s)", entry.Kind, entry.Reason))
-	}
-	return "coach codesignal: no compiler-setup choice is executable here: " + strings.Join(reasons, ", ") + "."
+	return "coach codesignal: " + summary
 }
 
 // setupResidueDisclosure renders AC-SET-7's "identify files that may have

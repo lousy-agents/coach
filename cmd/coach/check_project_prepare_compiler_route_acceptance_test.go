@@ -49,17 +49,17 @@ var _ = Describe("coach codesignal --check-project reports a prepare_compiler st
 	}
 
 	When("the policy selects two roots that each own a manifest, so the scan withholds project_package as ambiguous", func() {
-		It("reports the step as not executable, says why, and does not offer npm as a verified choice", func() {
+		It("reports the step as not executable and says why, naming no --prepare-compiler", func() {
 			repo := twoContextRepo()
 
 			doc, text := checkProjectBothFormats(repo, pathWithNpm(), "--project-config", "project.json")
 
 			action := prepareCompilerAction(doc)
 			Expect(action.Executable).To(BeFalse(), "the scan's menu offers nothing here, so no consented flow can run this step")
-			Expect(action.Choices).NotTo(ContainElement("npm"), "project_package is not a verified choice when the install cannot satisfy every selected root")
 			Expect(action.Detail).To(ContainSubstring("manifest_context_ambiguous"))
 			Expect(text).To(ContainSubstring("prepare_compiler (executable=false)"))
 			Expect(text).To(ContainSubstring("manifest_context_ambiguous"))
+			Expect(text).NotTo(ContainSubstring("--prepare-compiler"), "no mise choice is verified, so no message may name the flag that only runs mise")
 		})
 	})
 
@@ -75,6 +75,21 @@ var _ = Describe("coach codesignal --check-project reports a prepare_compiler st
 			Expect(action.Detail).To(ContainSubstring("offers project-package setup"))
 			Expect(text).To(ContainSubstring("offers project-package setup"))
 			Expect(text).NotTo(ContainSubstring("--prepare-compiler"), "no mise choice is verified, so no message may name the flag that only runs mise")
+		})
+	})
+
+	When("the policy selects two roots that each own a manifest, but a verified mise scope can still install the compiler", func() {
+		It("keeps the step executable and does not name the scan's project-package setup as its route", func() {
+			repo := twoContextRepo()
+			writeWorktreeFile(repo, "mise.toml", fmt.Sprintf("[tools]\n\"npm:typescript\" = %q\n", supported))
+			path := pathWithNpm() + string(os.PathListSeparator) + writeStatefulStubMiseScript(supported)
+
+			doc, text := checkProjectBothFormats(repo, path, "--project-config", "project.json")
+
+			action := prepareCompilerAction(doc)
+			Expect(action.Executable).To(BeTrue())
+			Expect(action.Detail).NotTo(ContainSubstring("project-package"))
+			Expect(text).NotTo(ContainSubstring("manifest_context_ambiguous"), "the step can run through mise, so it is not described as ruled out")
 		})
 	})
 })
