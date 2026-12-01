@@ -11,21 +11,18 @@ import (
 )
 
 func TestWithheldChoicesSummaryNamesEveryCandidateRuledOutWithItsReason(t *testing.T) {
-	cases := []struct {
-		name     string
-		withheld []WithheldChoice
-		want     string
-	}{
-		{"none", nil, ""},
-		{"one", []WithheldChoice{{Kind: ChoiceProjectPackage, Reason: "manifest_context_ambiguous"}}, "no compiler-setup choice is executable here: project_package (manifest_context_ambiguous)."},
-		{"two", []WithheldChoice{{Kind: ChoiceProjectMise, Reason: "mise_unverifiable"}, {Kind: ChoiceProjectPackage, Reason: "manifest_context_ambiguous"}}, "no compiler-setup choice is executable here: project_mise (mise_unverifiable), project_package (manifest_context_ambiguous)."},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := WithheldChoicesSummary(tc.withheld); got != tc.want {
-				t.Errorf("WithheldChoicesSummary() = %q, want %q", got, tc.want)
-			}
-		})
+	ambiguous := WithheldChoice{Kind: ChoiceProjectPackage, Reason: "manifest_context_ambiguous"}
+	unverifiable := WithheldChoice{Kind: ChoiceProjectMise, Reason: "mise_unverifiable"}
+
+	assertSummary(t, nil, "")
+	assertSummary(t, []WithheldChoice{ambiguous}, "no compiler-setup choice is executable here: project_package (manifest_context_ambiguous).")
+	assertSummary(t, []WithheldChoice{unverifiable, ambiguous}, "no compiler-setup choice is executable here: project_mise (mise_unverifiable), project_package (manifest_context_ambiguous).")
+}
+
+func assertSummary(t *testing.T, withheld []WithheldChoice, want string) {
+	t.Helper()
+	if got := WithheldChoicesSummary(withheld); got != want {
+		t.Errorf("WithheldChoicesSummary(%d entries) = %q, want %q", len(withheld), got, want)
 	}
 }
 
@@ -33,7 +30,8 @@ func TestAStepNothingCanRunCarriesNoChoices(t *testing.T) {
 	readiness := projectreadiness.Result{}
 	readiness.Checks.PackageManager.Kind = "npm"
 	action := projectreadiness.NextAction{Kind: projectreadiness.NextActionPrepareCompiler, Executable: true, Choices: []string{"npm"}}
-	menu := Menu{Withheld: []WithheldChoice{{Kind: ChoiceProjectPackage, Reason: "manifest_context_ambiguous"}}}
+	ambiguous := WithheldChoice{Kind: ChoiceProjectPackage, Reason: "manifest_context_ambiguous"}
+	menu := Menu{Withheld: []WithheldChoice{ambiguous}}
 
 	got := routedPrepareCompiler(action, readiness, menu, policyref.Ref{})
 
@@ -48,18 +46,22 @@ func TestWithSetupRouteOfNoResultIsNoResult(t *testing.T) {
 	}
 }
 
+func writePackageManifest(t *testing.T, repo, pkg string) {
+	t.Helper()
+	target := filepath.Join(repo, filepath.FromSlash(pkg), "package.json")
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(target, []byte("{\"name\":\"pkg\",\"version\":\"1.0.0\"}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func repoWithTwoPackagesAndPolicy(t *testing.T, policyPath, policy string) (repo, revision string) {
 	t.Helper()
 	repo = gitfixture.Init(t)
-	for _, pkg := range []string{"packages/a", "packages/b"} {
-		target := filepath.Join(repo, filepath.FromSlash(pkg), "package.json")
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(target, []byte("{\"name\":\"pkg\",\"version\":\"1.0.0\"}\n"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
+	writePackageManifest(t, repo, "packages/a")
+	writePackageManifest(t, repo, "packages/b")
 	return repo, gitfixture.CommitFile(t, repo, policyPath, policy)
 }
 
