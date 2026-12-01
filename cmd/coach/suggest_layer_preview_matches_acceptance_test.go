@@ -14,10 +14,12 @@ var _ = Describe("The suggest-project-config coverage preview does not claim a l
 	// The answers: select root 1, define one layer "app" with prefix "app", end layers, leave forbidden and required empty,
 	// then cancel at the approval gate. The preview is printed before that gate. It goes to stderr.
 	const previewAnswers = "1\napp\napp\n\n\n\ncancel\n"
-	appLayerLine := regexp.MustCompile(`layer "app" \(prefixes: app\) matches: ([^\n]*)`)
+	// The text after the layer's prefixes: " matches: <files>" when the files are listed, or ": files could not be
+	// determined (<reason>); this preview does not mean the layer is empty" when they are not.
+	appLayerRest := regexp.MustCompile(`layer "app" \(prefixes: app\)([^\n]*)`)
 
-	layerMatches := func(stderr []byte) string {
-		match := appLayerLine.FindSubmatch(stderr)
+	layerRest := func(stderr []byte) string {
+		match := appLayerRest.FindSubmatch(stderr)
 		Expect(match).NotTo(BeNil(), "the preview prints a line for layer app: %s", stderr)
 		return string(match[1])
 	}
@@ -29,7 +31,7 @@ var _ = Describe("The suggest-project-config coverage preview does not claim a l
 			_, stderr, _, _ := runCoachBinaryWithControllingTerminal(commandPath, repo, stubToolchainEnv(pathWithStubNode("v24.9.9")), previewAnswers,
 				"codesignal", "--baseline", "--suggest-project-config", "--project-language", "typescript")
 
-			Expect(layerMatches(stderr)).To(MatchRegexp(want), "app/ holds tracked sources, so the preview lists them or says why it cannot: stderr: %s", stderr)
+			Expect(layerRest(stderr)).To(MatchRegexp(want), "app/ holds tracked sources, so the preview lists them or says why it cannot: stderr: %s", stderr)
 		},
 		Entry("with a usable compiler, the preview lists the files under app/", func() string {
 			skipWithoutRealTypeScriptCompiler()
@@ -39,7 +41,7 @@ var _ = Describe("The suggest-project-config coverage preview does not claim a l
 			commitFile(repo, "tsconfig.json", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10","jsx":"preserve"}}`+"\n")
 			commitFile(repo, "app/page.tsx", "export default function Page() {\n  return null;\n}\n")
 			return repo
-		}, `^app/page\.tsx$`),
+		}, `^ matches: app/page\.tsx$`),
 		Entry("with an unsupported compiler, the preview says the files could not be determined, and why", func() string {
 			repo := newTempGitRepo()
 			commitFile(repo, "package.json", `{"name":"example","version":"1.0.0","devDependencies":{"typescript":"^4"}}`+"\n")
@@ -47,6 +49,6 @@ var _ = Describe("The suggest-project-config coverage preview does not claim a l
 			commitFile(repo, "app/page.tsx", "export default function Page() {\n  return null;\n}\n")
 			writeInstalledTypescript(repo, "4.9.5")
 			return repo
-		}, `^files could not be determined \(.+\); this preview does not mean the layer is empty$`),
+		}, `^: files could not be determined \(.+\); this preview does not mean the layer is empty$`),
 	)
 })
