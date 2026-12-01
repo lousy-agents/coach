@@ -57,7 +57,8 @@ func judgedSideIncompleteDiagnostic(d Diagnostic) bool {
 	return false
 }
 
-// namesOnlyTheBase is whether a lifecycle diagnostic's message gives base reasons and no head reason.
+// namesOnlyTheBase is whether a lifecycle diagnostic's message gives base reasons and no head reason. The reason strings are the constants project_lifecycle_state.go writes into the message, which carries the only record of
+// which side failed; a reason that is not recognised counts as the head's, so the gate fails closed.
 func namesOnlyTheBase(message string) bool {
 	base := strings.Contains(message, baseCoverageIncompleteReason) || strings.Contains(message, baseCoverageUnavailableReason)
 	head := strings.Contains(message, headCoverageIncompleteReason) || strings.Contains(message, headCoverageUnavailableReason)
