@@ -1129,7 +1129,7 @@ describe("root_scopes", () => {
       roots: ["src"],
       files: [
         // The only tsconfig.json is at the repo root, outside "src", so
-        // discoverTsconfigPaths (scoped to roots) finds nothing and this
+        // discoverProjectConfigs (scoped to roots) finds nothing and this
         // request takes the "no project config" early-return path in
         // analyze.ts rather than runProjects -- root_scopes must still be
         // populated from opts.roots itself, not from a discovered project.
