@@ -78,7 +78,7 @@ var _ = Describe("The suggest-project-config coverage preview does not claim a l
 			commitFile(repo, "app/.gen/g.ts", "export const G = 1;\n")
 			return repo
 		}, `^ matches: \(none tracked at HEAD\)$`),
-		Entry("a prefix that holds only a test file lists nothing under the default scope, which does not analyse tests", func() string {
+		Entry("a prefix that holds only a test file lists it, because the scan's layer rules read test files too", func() string {
 			skipWithoutRealTypeScriptCompiler()
 			repo := newTempGitRepo()
 			commitFile(repo, "package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
@@ -86,7 +86,7 @@ var _ = Describe("The suggest-project-config coverage preview does not claim a l
 			commitFile(repo, "tsconfig.json", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10","jsx":"preserve"}}`+"\n")
 			commitFile(repo, "app/page.test.tsx", "export const P = 1;\n")
 			return repo
-		}, `^ matches: \(none tracked at HEAD\)$`),
+		}, `^ matches: app/page\.test\.tsx$`),
 		Entry("a prefix outside the selected root lists nothing, because the scan analyses only the sources under a selected root", func() string {
 			skipWithoutRealTypeScriptCompiler()
 			repo := newTempGitRepo()
@@ -98,4 +98,30 @@ var _ = Describe("The suggest-project-config coverage preview does not claim a l
 			return repo
 		}, `^ matches: \(none tracked at HEAD\)$`),
 	)
+
+	// The scan is the reference here: a test file under a layer's prefix is a layer member in the default scope, and the
+	// forbidden import from it is reported. The expectations come from the scan's own output, not from the preview.
+	It("the scan's own layer membership counts a test file in its layer, and reports the forbidden import from it", func() {
+		skipWithoutRealTypeScriptCompiler()
+		repo := newTempGitRepo()
+		commitFile(repo, "package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
+		installRealTypescriptCompiler(repo, true)
+		commitFile(repo, "tsconfig.json", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10","jsx":"preserve"}}`+"\n")
+		commitFile(repo, "project.json", `{"schema_version":"1","roots":["."],"layers":[{"name":"app","prefixes":["app"]},{"name":"lib","prefixes":["lib"]}],"forbidden_imports":[{"from":"app","to":"lib"}]}`+"\n")
+		commitFile(repo, "lib/l.ts", "export const L = 1;\n")
+		commitFile(repo, "app/page.test.ts", "import { L } from \"../lib/l\";\n\nexport const P = L;\n")
+
+		stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		counts, present := decodeLayerMembership(stdout, "head")
+		Expect(present).To(BeTrue(), "stdout: %s", stdout)
+		Expect(counts).To(Equal(layerMembershipCounts{analyzedFiles: 2, filesOutsideLayer: 0}), "the test file is a member of layer app, so it is analysed: %s", stdout)
+
+		report := decodeCoachReport(stdout)
+		Expect(report.ProjectChanges).To(HaveLen(1), "got %s", stdout)
+		change := report.ProjectChanges[0]
+		Expect(change.RuleID).To(Equal("architecture.layer_violation"))
+		Expect(change.MachineEvidence).To(HaveKeyWithValue("importer", "app/page.test.ts"))
+		Expect(change.MachineEvidence).To(HaveKeyWithValue("importee", "lib/l.ts"))
+	})
 })
