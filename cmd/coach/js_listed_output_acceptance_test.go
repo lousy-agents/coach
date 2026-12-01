@@ -59,6 +59,17 @@ var _ = Describe("The output of a scan of a TypeScript project that lists JavaSc
 		Expect(exitCode).To(Equal(0))
 	})
 
+	It("says the note about unlisted TypeScript test files on the first screen, as a note and not a cause, when the head is incomplete for another reason", func() {
+		repo := tsRepoWithPolicy(rootPolicy, map[string]string{"tsconfig.json": allowJSInclude, "src/a.ts": "export const A = 1;\n", "src/real.js": "module.exports = 2;\n", "test/x.test.ts": "export const T = 1;\n"})
+
+		textOut, _, _ := runCoachCodesignalBaselineRaw(repo, "--project-language", "typescript", "--no-interactive")
+
+		firstScreen := strings.SplitN(string(textOut), "\n\n", 2)[0]
+		Expect(firstScreen).To(ContainSubstring("project coverage: INCOMPLETE"), "%.600s", textOut)
+		Expect(firstScreen).To(ContainSubstring("note (this result is unaffected): 1 test file is listed by no tsconfig.json, so --scope all would report coverage incomplete"), "%.800s", textOut)
+		Expect(causeLinesOf(firstScreen)).NotTo(ContainSubstring("project_test_sources_unlisted"))
+	})
+
 	It("never prints the note as a cause when the head is incomplete for another reason", func() {
 		repo := tsRepoWithPolicy(rootPolicy, map[string]string{"tsconfig.json": allowJSInclude, "src/a.ts": "export const A = 1;\n", "src/x.test.js": "module.exports = 1;\n", "src/real.js": "module.exports = 2;\n"})
 
@@ -69,6 +80,7 @@ var _ = Describe("The output of a scan of a TypeScript project that lists JavaSc
 		Expect(report.ProjectCoverage.Complete).To(BeFalse())
 		Expect(strings.Join(report.IncompleteCauses, "\n")).NotTo(ContainSubstring("project_test_sources_listed_not_analysed"))
 		Expect(causeLinesOf(string(textOut))).NotTo(ContainSubstring("project_test_sources_listed_not_analysed"))
+		Expect(string(textOut)).To(ContainSubstring(note), "the note is on the first screen, as a note, when the head is incomplete too")
 	})
 })
 
