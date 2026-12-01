@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/internal/gitfixture"
-	"github.com/lousy-agents/coach/internal/tstestutil"
 	"github.com/lousy-agents/coach/pkg/projectmodel"
 )
 
@@ -31,7 +30,7 @@ func coverageSourcesRepo(t *testing.T) string {
 
 func writeUsableTypeScriptCompiler(t *testing.T, dir, version string) {
 	t.Helper()
-	unscoped := fmt.Sprintf("typescript-%s-%s", runtime.GOOS, tstestutil.NPMArch())
+	unscoped := fmt.Sprintf("typescript-%s-%s", runtime.GOOS, npmArchForFixture())
 	files := map[string]string{
 		filepath.Join(dir, "node_modules", "typescript", "package.json"):            fmt.Sprintf(`{"name":"typescript","version":%q}`+"\n", version),
 		filepath.Join(dir, "node_modules", "@typescript", unscoped, "package.json"): fmt.Sprintf(`{"name":%q,"version":%q}`+"\n", "@typescript/"+unscoped, version),
@@ -52,4 +51,16 @@ func runAuthoringIn(t *testing.T, dir string, discovered projectmodel.TSRootDisc
 	out := &bytes.Buffer{}
 	in := strings.NewReader(strings.Join(lines, "\n") + "\n")
 	return Author(dir, in, out, out, discovered, "", false, false, readRepositorySources), out.String()
+}
+
+// npmArchForFixture is the architecture part of the native compiler package's name, as npm writes it.
+func npmArchForFixture() string {
+	switch runtime.GOARCH {
+	case "amd64":
+		return "x64"
+	case "386":
+		return "ia32"
+	default:
+		return runtime.GOARCH
+	}
 }
