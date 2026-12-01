@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 
+	"github.com/lousy-agents/coach/internal/tstestutil"
 	"github.com/lousy-agents/coach/pkg/codesignal"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -19,6 +20,14 @@ import (
 type sourceScopeRow struct {
 	tsconfig map[string]string
 	labels   map[string]string
+}
+
+func sourceScopeEntries() []TableEntry {
+	var entries []TableEntry
+	for _, fixture := range tstestutil.SourceScopeFixtures() {
+		entries = append(entries, Entry(fixture.Name, sourceScopeRow{tsconfig: fixture.Tsconfig, labels: fixture.Labels}))
+	}
+	return entries
 }
 
 var sourceScopeFileBody = `import { existsSync, readFileSync } from "fs";
@@ -95,55 +104,6 @@ var _ = Describe("coach codesignal's default scope classifies TypeScript files f
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 			expectSourceScopes(decodeCoachReport(stdout), row.labels)
 		},
-		Entry("no tsconfig: a test name is test_only, every other file is unknown", sourceScopeRow{
-			labels: map[string]string{
-				"src/app.ts": "O", "src/app.test.ts": "T", "src/app.spec.tsx": "T", "src/__tests__/legacy.ts": "T",
-				"src/__mocks__/m.ts": "T", "src/contest.ts": "O", "src/latest.ts": "O", "src/ui/Button.stories.tsx": "O",
-				"scripts/build.ts": "O", "test/helper.ts": "O",
-			},
-		}),
-		Entry("a plain tsconfig selects every file, and test names still decide test_only", sourceScopeRow{
-			tsconfig: map[string]string{"tsconfig.json": `{"compilerOptions":{"strict":true}}`},
-			labels: map[string]string{
-				"src/app.ts": "P", "src/app.test.ts": "T", "src/app.spec.tsx": "T", "src/__tests__/legacy.ts": "T",
-				"src/__mocks__/m.ts": "T", "src/contest.ts": "P", "src/latest.ts": "P", "src/ui/Button.stories.tsx": "P",
-				"scripts/build.ts": "P", "test/helper.ts": "P",
-			},
-		}),
-		Entry("an include of src/**/* selects src, and a file outside it is unknown", sourceScopeRow{
-			tsconfig: map[string]string{"tsconfig.json": `{"include":["src/**/*"]}`},
-			labels: map[string]string{
-				"src/app.ts": "P", "src/app.test.ts": "T", "src/app.spec.tsx": "T", "src/__tests__/legacy.ts": "T",
-				"src/__mocks__/m.ts": "T", "src/contest.ts": "P", "src/latest.ts": "P", "src/ui/Button.stories.tsx": "P",
-				"scripts/build.ts": "O", "test/helper.ts": "O",
-			},
-		}),
-		Entry("a solution-style root selects no files itself, and the files of the configs it references are production (#628)", sourceScopeRow{
-			tsconfig: map[string]string{
-				"tsconfig.json":                   `{"files":[],"references":[{"path":"packages/db"},{"path":"packages/handlers"}]}`,
-				"packages/db/tsconfig.json":       `{"include":["src/**/*"]}`,
-				"packages/handlers/tsconfig.json": `{"include":["src/**/*"]}`,
-			},
-			labels: map[string]string{
-				"packages/db/src/db.ts": "P", "packages/handlers/src/h.ts": "P", "packages/handlers/src/h.test.ts": "T", "scripts/build.ts": "O",
-			},
-		}),
-		Entry("a reference to a file is used as written, and a config's patterns are relative to its own directory (#628)", sourceScopeRow{
-			tsconfig: map[string]string{
-				"tsconfig.json":      `{"files":[],"references":[{"path":"./tsconfig.app.json"},{"path":"./tsconfig.node.json"}]}`,
-				"tsconfig.app.json":  `{"include":["src"]}`,
-				"tsconfig.node.json": `{"include":["vite.config.ts"]}`,
-			},
-			labels: map[string]string{
-				"src/main.tsx": "P", "src/App.tsx": "P", "vite.config.ts": "P", "src/App.test.tsx": "T", "scripts/other.ts": "O",
-			},
-		}),
-		Entry("a reference that leaves the repository, or names no config, selects nothing, and a cycle is not an error (#628)", sourceScopeRow{
-			tsconfig: map[string]string{
-				"tsconfig.json":   `{"include":["a"],"references":[{"path":"../outside"},{"path":"./missing"},{"path":"./b"}]}`,
-				"b/tsconfig.json": `{"include":["."],"references":[{"path":".."}]}`,
-			},
-			labels: map[string]string{"a/a.ts": "P", "b/b.ts": "P", "c/c.ts": "O"},
-		}),
+		sourceScopeEntries(),
 	)
 })
