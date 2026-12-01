@@ -40,9 +40,10 @@ var _ = Describe("coach codesignal (real scan): appended interactive-setup remed
 			Expect(stdout).To(BeEmpty(), "stdout must stay reserved for the final report; none was produced")
 
 			lines := stderrLines(stderr)
-			Expect(lines).To(HaveLen(2), "stderr: %s", stderr)
+			Expect(lines).To(HaveLen(5), "stderr: %s", stderr)
 			Expect(lines[0]).To(Equal("typescript_compiler_missing: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json"), "the existing D3 remediation line must not change")
 			Expect(lines[1]).To(Equal("on a terminal: coach codesignal --baseline --prepare-compiler --project-language typescript --project-config project.json"), "AC-SET-9's appended command must be the interactive setup flow that resolves this exact gap")
+			Expect(lines[2:]).To(Equal(undeclaredWordingLines), "the undeclared wording follows the on-terminal line, line by line: stderr: %s", stderr)
 		})
 	})
 
@@ -101,8 +102,9 @@ var _ = Describe("coach codesignal (real scan): appended interactive-setup remed
 			Expect(stdout).To(BeEmpty(), "stdout must stay reserved for the final report; none was produced")
 
 			lines := stderrLines(stderr)
-			Expect(lines).To(HaveLen(1), "a gap whose readiness snapshot offers no genuinely executable compiler-setup choice must never print a --prepare-compiler command that only opens to report it had nothing to do; stderr: %s", stderr)
+			Expect(lines).To(HaveLen(4), "a gap whose readiness snapshot offers no genuinely executable compiler-setup choice must never print a --prepare-compiler command that only opens to report it had nothing to do; stderr: %s", stderr)
 			Expect(lines[0]).To(Equal("typescript_compiler_missing: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json"))
+			Expect(lines[1:]).To(Equal(undeclaredWordingLines), "the undeclared wording follows the gap line, line by line: stderr: %s", stderr)
 		})
 	})
 
@@ -122,9 +124,10 @@ var _ = Describe("coach codesignal (real scan): appended interactive-setup remed
 			Expect(stdout).To(BeEmpty())
 
 			lines := stderrLines(stderr)
-			Expect(lines).To(HaveLen(2), "stderr: %s", stderr)
+			Expect(lines).To(HaveLen(5), "stderr: %s", stderr)
 			Expect(lines[0]).To(Equal("typescript_compiler_missing: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json"))
 			Expect(lines[1]).To(Equal("on a terminal: coach codesignal --baseline --prepare-compiler --project-language typescript --project-config project.json"))
+			Expect(lines[2:]).To(Equal(undeclaredWordingLines), "the undeclared wording follows the on-terminal line, line by line: stderr: %s", stderr)
 		})
 	})
 
@@ -433,4 +436,11 @@ func alsoFailingGapCodes(lines []string) []string {
 		codes = append(codes, code)
 	}
 	return codes
+}
+
+// undeclaredWordingLines is the undeclared-project wording as a scan's stderr prints it, one line at a time.
+var undeclaredWordingLines = []string{
+	"Coach analyses with TypeScript 7.0.2; this project's package.json does not declare typescript. To scan it without changing package.json, the lockfile or node_modules, run this command:",
+	"  mise use -g npm:typescript@7.0.2",
+	"Then rerun this scan. That is a global mise pin: a bare tsc outside projects with their own pin becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed: https://mise.jdx.dev/getting-started.html",
 }
