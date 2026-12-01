@@ -62,8 +62,19 @@ func loadReferencedTSConfig(snapshotRoot, configPath string) (tsConfig, []tsRefe
 		rebased := rebaseTSConfigPatterns(snapshotRoot, dir, dir, *config.Files)
 		config.Files = &rebased
 	}
-	if len(config.Extends) == 0 {
-		return config, references, true
+	if len(config.Extends) > 0 {
+		config = resolveTSConfigExtends(snapshotRoot, dir, configPath, config)
 	}
-	return resolveTSConfigExtends(snapshotRoot, dir, configPath, config), references, true
+	return config.withDefaultInclude(snapshotRoot, dir), references, true
+}
+
+// withDefaultInclude is the config as the project analysis lists it when it names neither include nor files, even after
+// extends: everything under the config's own directory, not under the repository.
+func (c tsConfig) withDefaultInclude(snapshotRoot, dir string) tsConfig {
+	rel, err := filepath.Rel(snapshotRoot, dir)
+	if c.Include != nil || c.Files != nil || err != nil || rel == "." {
+		return c
+	}
+	c.Include = []string{filepath.ToSlash(rel) + "/**/*"}
+	return c
 }

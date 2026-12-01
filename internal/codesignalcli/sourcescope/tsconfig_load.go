@@ -41,8 +41,9 @@ func resolvedBase(snapshotRoot, currentDir, configDir, extends string, stack map
 	return fillFromBases(own, snapshotRoot, baseDir, configDir, base.Extends, onPath), true
 }
 
-// readTSConfigFile does not follow extends. Missing/malformed => ok=false;
-// other I/O errors are returned.
+// readTSConfigFile does not follow extends. A missing file is ok=false and other I/O errors are returned. A file that
+// cannot be parsed is an empty config, as TypeScript reads it: the project analysis then lists the default include, so
+// dropping the config would label listed files unknown.
 func readTSConfigFile(path string) (tsConfig, bool, error) {
 	data, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
@@ -53,7 +54,7 @@ func readTSConfigFile(path string) (tsConfig, bool, error) {
 	}
 	var config tsConfig
 	if err := json.Unmarshal(stripJSONCComments(bytes.TrimPrefix(data, utf8ByteOrderMark)), &config); err != nil {
-		return tsConfig{}, false, nil
+		return tsConfig{}, true, nil
 	}
 	return config.withSlashes(), true, nil
 }

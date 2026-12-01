@@ -280,7 +280,7 @@ func SourceScopeFixtures() []SourceScopeFixture {
 				"tsconfig.json":            `{"files":[]}`,
 				"packages/a/tsconfig.json": `{"files":["index.ts"]}`,
 			},
-			Labels: map[string]string{"packages/a/index.ts": "P", "index.ts": "O"},
+			Labels: map[string]string{"packages/a/index.ts": "P", "packages/a/other.ts": "O", "index.ts": "O"},
 		},
 		{
 			Name: "a config that cannot be parsed is read as an empty one, and does not stop the configs after it from being read (#628)",
@@ -296,6 +296,14 @@ func SourceScopeFixtures() []SourceScopeFixture {
 				"a/tsconfig.json": `{"compilerOptions":{}}`,
 			},
 			Labels: map[string]string{"a/x.ts": "P", "a/deep/y.ts": "P", "b/z.ts": "O"},
+		},
+		{
+			Name: "a nested config that extends a base which sets an include keeps the base's include, not its own directory (#628)",
+			Tsconfig: map[string]string{
+				"tsconfig.base.json": `{"include":["src"]}`,
+				"a/tsconfig.json":    `{"extends":"../tsconfig.base.json"}`,
+			},
+			Labels: map[string]string{"src/x.ts": "P", "a/z.ts": "O"},
 		},
 		{
 			Name: "a reference that leaves the repository, or names no config, selects nothing, and a cycle is not an error (#628)",
