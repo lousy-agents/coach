@@ -329,6 +329,24 @@ func SourceScopeFixtures() []SourceScopeFixture {
 			Labels: map[string]string{".sb/y.ts": "P", ".sb/x/z.ts": "P", ".cd/w.ts": "P", "other/o.ts": "O"},
 		},
 		{
+			Name: "a directory whose name has an extension is read as a file by include \".\" and \"./\", and lists nothing (#628)",
+			Tsconfig: map[string]string{
+				"pkg.v2/tsconfig.json": `{"include":["."]}`,
+				"pkg.v3/tsconfig.json": `{"include":["./"]}`,
+				"pkgv2/tsconfig.json":  `{"include":["."]}`,
+			},
+			Labels: map[string]string{"pkg.v2/a.ts": "O", "pkg.v2/s/b.ts": "O", "pkg.v3/a.ts": "O", "pkgv2/a.ts": "P", "pkgv2/s/b.ts": "P"},
+		},
+		{
+			Name: "a dot directory named in include is a directory, as a leading dot is not an extension (#628)",
+			Tsconfig: map[string]string{
+				"a/tsconfig.json": `{"include":[".config"]}`,
+				"b/tsconfig.json": `{"include":["./.config/"]}`,
+				"c/tsconfig.json": `{"include":["cfg"]}`,
+			},
+			Labels: map[string]string{"a/.config/c.ts": "P", "b/.config/c.ts": "P", "c/cfg/c.ts": "P", "a/other/o.ts": "O"},
+		},
+		{
 			Name: "a reference that leaves the repository, or names no config, selects nothing, and a cycle is not an error (#628)",
 			Tsconfig: map[string]string{
 				"tsconfig.json":   `{"include":["a"],"references":[{"path":"../outside"},{"path":"./missing"},{"path":"./b"}]}`,
