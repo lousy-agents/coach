@@ -30,7 +30,7 @@ var _ = Describe("the first-screen project coverage block (#934)", func() {
 
 	const baseSHA = "0123456789abcdef0123456789abcdef01234567"
 	baseIncompleteDiagnostic := codesignal.Diagnostic{Kind: codesignal.DiagKindProjectLifecycleIndeterminate, Message: "project lifecycle is indeterminate: base coverage incomplete"}
-	baseHeadline := "project coverage: head complete; base 0123456789ab INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings"
+	baseHeadline := "project coverage: head complete; base 0123456789ab INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings, exit status unaffected"
 	baseRemedy := "  to see why, scan base " + baseSHA + " on its own: check it out (for example `git worktree add --detach <dir> " + baseSHA + "`), then run `coach codesignal --baseline` there"
 	diff := func(report *codesignal.Report, diagnostics ...codesignal.Diagnostic) *codesignal.Report {
 		report.Scope = codesignal.Scope{Base: baseSHA, Revision: "abc1234"}
