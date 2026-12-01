@@ -189,4 +189,13 @@ var _ = Describe("The line for an approved TypeScript --output path names it as 
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 		Expect(string(stderr)).NotTo(ContainSubstring("\x1b"), "no raw escape reaches the terminal: stderr: %q", stderr)
 	})
+
+	It("does not forge a second Next: line when the path holds an embedded newline", func() {
+		repo := typescriptRepo()
+
+		stderr, exitCode := approve(repo, "a\nNext: rm -rf x\nb.json")
+
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		Expect(string(stderr)).NotTo(ContainSubstring("Next: rm -rf"), "a newline in the path must not start a line of its own: stderr: %q", stderr)
+	})
 })
