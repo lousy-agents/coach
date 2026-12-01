@@ -93,3 +93,18 @@ func TestNothingListedLeavesTheCountsAsTheyCame(t *testing.T) {
 		t.Fatalf("got %v, want %v", got, counts)
 	}
 }
+
+// A file under nested roots is listed by the project of each root that holds it, but it is one file: the counts name each
+// file once, however many roots hold it, as the count of test files does.
+func TestAFileUnderNestedRootsIsCountedOnce(t *testing.T) {
+	scopes := []RootScope{
+		{Root: ".", ListedJavaScriptPaths: []string{"a.js", "src/inner/x.js"}},
+		{Root: "src/inner", ListedJavaScriptPaths: []string{"src/inner/x.js"}},
+	}
+
+	got := withListedJavaScriptCounts(map[string]int{}, scopes)
+
+	if !reflect.DeepEqual(got, map[string]int{"listed_js_files": 2}) {
+		t.Errorf("two distinct files, got %v", got)
+	}
+}

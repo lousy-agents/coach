@@ -28,8 +28,12 @@ func TestTheListedJavaScriptTestNoteStatesTheCountAndOnlyWhenThereIsOne(t *testi
 	}
 	one := listedJavaScriptTestNote(1)
 	many := listedJavaScriptTestNote(3)
+	two := listedJavaScriptTestNote(2)
 	if one == nil || one.Code != DiagTestSourcesListedNotAnalysed || !strings.Contains(one.Message, "1 JavaScript test file that a tsconfig.json lists,") {
 		t.Errorf("the note for one: %+v", one)
+	}
+	if two == nil || !strings.Contains(two.Message, "2 JavaScript test files that a tsconfig.json lists,") {
+		t.Errorf("the note for two: %+v", two)
 	}
 	if many == nil || !strings.Contains(many.Message, "3 JavaScript test files that a tsconfig.json lists,") {
 		t.Errorf("the note for three: %+v", many)
