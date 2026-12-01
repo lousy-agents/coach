@@ -9,15 +9,18 @@ import (
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
 )
 
-// WithSetupRoute makes --check-project's prepare_compiler step agree with the scan about project_package, the one choice
-// whose eligibility the readiness snapshot cannot decide alone, because it depends on which manifest context the install
-// would run in (withProjectPackageResolution). "Executable" means some consented Coach flow can run the step.
+// WithSetupRoute makes --check-project's prepare_compiler step agree with the scan's setup menu, the one that decides
+// whether a consented Coach flow can run the step ("executable" means one can). The menu is the readiness snapshot's
+// choices with project_package decided by the manifest context it would install in (withProjectPackageResolution), which
+// the snapshot alone cannot say (#1091).
 //
-// When the scan would withhold project_package and nothing else is offered, the step is not executable and its detail says
-// what was ruled out. When project_package is the only executable choice, the detail names the interactive terminal scan
-// as the route, because --prepare-compiler runs mise alone (#1091). A step with no project_package choice to judge is
-// returned as it was, and so is a result with no prepare_compiler step.
-func WithSetupRoute(result *projectreadiness.Result, dir, revision string, policy policyref.Ref) *projectreadiness.Result {
+// When the menu offers nothing, the step is not executable and its detail says what the user does themselves: run their
+// own install and rerun the check, naming the manager a lockfile names. Where several manifest contexts are why
+// project_package is withheld, a single install would not help, and the detail says what was ruled out instead. When
+// project_package is the only executable choice, the detail names the interactive terminal scan as the route, because
+// --prepare-compiler runs mise alone. Package managers are not listed among the choices when project_package is
+// withheld. A result with no prepare_compiler step is returned as it was.
+func WithSetupRoute(result *projectreadiness.Result, dir string, policy policyref.Ref) *projectreadiness.Result {
 	if result == nil {
 		return nil
 	}
@@ -25,13 +28,11 @@ func WithSetupRoute(result *projectreadiness.Result, dir, revision string, polic
 	index := slices.IndexFunc(readiness.NextActions, func(action projectreadiness.NextAction) bool {
 		return action.Kind == projectreadiness.NextActionPrepareCompiler
 	})
-	offered := AvailableChoices(readiness)
-	if index < 0 || !menuOffersChoice(offered, ChoiceProjectPackage) {
+	if index < 0 {
 		return result
 	}
-	menu, _, _ := withProjectPackageResolution(offered, dir, revision, policy)
 	actions := slices.Clone(readiness.NextActions)
-	actions[index] = routedPrepareCompiler(actions[index], readiness, menu, policy)
+	actions[index] = routedPrepareCompiler(actions[index], readiness, ResolvedMenu(readiness, dir, policy), policy)
 	readiness.NextActions = actions
 	return &readiness
 }
@@ -51,11 +52,34 @@ func routedPrepareCompiler(action projectreadiness.NextAction, readiness project
 	case !menuOffersExecutableChoice(menu):
 		action.Executable = false
 		action.Choices = nil
-		action.Detail = WithheldChoicesSummary(menu.Withheld)
+		action.Detail = noSetupChoiceDetail(menu, readiness.Checks.PackageManager)
 	default:
 		action.Detail = ScanSetupOfferRemediation(readiness.Checks.Compiler.Code, menu, policy)
 	}
 	return action
+}
+
+// noSetupChoiceDetail is what a step with nothing to run says. Ambiguous manifest contexts and a package manager that
+// failed its own check get the reasons, because installing is not what they need; otherwise the user installs their
+// dependencies themselves and reruns the check, as the lockfile (or its absence) allows.
+func noSetupChoiceDetail(menu Menu, packageManager projectreadiness.Check) string {
+	const cannotInstall = "Coach cannot install TypeScript for this project. "
+	const rerun = ", then rerun this command to see which TypeScript version it installed."
+	switch {
+	case withheldForManifestContext(menu) || packageManager.State == projectreadiness.Fail:
+		return WithheldChoicesSummary(menu.Withheld)
+	case packageManager.State == projectreadiness.Pass && packageManager.Kind != "":
+		return cannotInstall + "Run " + packageManager.Kind + " install" + rerun
+	case packageManager.State == projectreadiness.NotChecked:
+		return cannotInstall + "Run your package manager's install (npm, pnpm, or Bun)" + rerun
+	}
+	return WithheldChoicesSummary(menu.Withheld)
+}
+
+func withheldForManifestContext(menu Menu) bool {
+	return slices.ContainsFunc(menu.Withheld, func(entry WithheldChoice) bool {
+		return entry.Kind == ChoiceProjectPackage && (entry.Reason == setupChoiceReasonManifestContextAmbiguous || entry.Reason == setupChoiceReasonManifestContextUnresolved)
+	})
 }
 
 func withoutPackageManagerKind(choices []string, kind string) []string {

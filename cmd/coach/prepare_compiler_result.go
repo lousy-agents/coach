@@ -20,7 +20,7 @@ func reportPrepareCompilerMiseResult(result tssetup.PrepareCompilerMiseResult, r
 		return 2
 	}
 	if result.NoChoicesOffered {
-		fmt.Fprintf(stderr, "%s: no executable mise compiler-setup choice is currently offered; nothing was set up.\n", prepareCompilerMiseUsagePrefix)
+		fmt.Fprintf(stderr, "%s: no executable mise compiler-setup choice is currently offered; nothing was set up.%s\n", prepareCompilerMiseUsagePrefix, scanRouteSentence(result.ScanRoute))
 		return 2
 	}
 	if result.Cancelled {
@@ -52,4 +52,13 @@ func reportPrepareCompilerMiseResult(result tssetup.PrepareCompilerMiseResult, r
 	}
 	fmt.Fprintf(stderr, "%s: installed TypeScript %s via %s; rerun readiness reports compiler check %s (version=%s).\n", prepareCompilerMiseUsagePrefix, result.Version, result.Origin, state, version)
 	return 0
+}
+
+// scanRouteSentence is the second sentence of the nothing-was-set-up message when the project package manager could set
+// TypeScript up through the terminal scan; --prepare-compiler itself cannot.
+func scanRouteSentence(route string) string {
+	if route == "" {
+		return ""
+	}
+	return " To set up with the project package manager, rerun the scan " + route + "."
 }

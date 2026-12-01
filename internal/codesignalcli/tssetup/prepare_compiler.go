@@ -49,6 +49,10 @@ type PrepareCompilerMiseResult struct {
 	// cancellation: no prompt was ever shown.
 	NoChoicesOffered bool
 
+	// ScanRoute names the interactive terminal scan as the way to set up with the project package manager, when it is the
+	// one choice that could: --prepare-compiler runs mise alone. Empty otherwise.
+	ScanRoute string
+
 	// Cancelled is true when the user declined an explicit choice selection
 	// or the single-use install confirmation, including any unrecognized
 	// answer: no default is ever assumed. No install was attempted when
@@ -151,7 +155,7 @@ func runPrepareCompilerMiseSetupWith(locate tstoolchain.MiseLocator, ctx context
 	}
 	choices := miseChoicesForPrepareCompiler(action)
 	if len(choices) == 0 {
-		return PrepareCompilerMiseResult{NoChoicesOffered: true}
+		return PrepareCompilerMiseResult{NoChoicesOffered: true, ScanRoute: scanRouteFor(readiness, dir, policy)}
 	}
 
 	printPolicyDisclosure(out, readiness)
@@ -210,4 +214,12 @@ func runSelectedMiseInstall(locate tstoolchain.MiseLocator, ctx context.Context,
 	default:
 		return miseInstallResult{}
 	}
+}
+
+// scanRouteFor is the terminal scan's route when the menu that scan opens offers project_package and no mise scope.
+func scanRouteFor(readiness *projectreadiness.Result, dir string, policy policyref.Ref) string {
+	if readiness == nil {
+		return ""
+	}
+	return ScanSetupOfferRemediation(readiness.Checks.Compiler.Code, ResolvedMenu(*readiness, dir, policy), policy)
 }
