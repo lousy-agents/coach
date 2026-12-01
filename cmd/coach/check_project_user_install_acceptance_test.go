@@ -29,6 +29,24 @@ var _ = Describe("coach codesignal --check-project tells a user whose dependenci
 		}
 		return repo
 	}
+	repoDeclaring := func(declared, installed, lockfile string) string {
+		repo := newTempGitRepo()
+		devDependencies := "{}"
+		if declared != "" {
+			devDependencies = fmt.Sprintf(`{"typescript":%q}`, declared)
+		}
+		commitFile(repo, "package.json", fmt.Sprintf(`{"name":"app","private":true,"devDependencies":%s}`+"\n", devDependencies))
+		commitFile(repo, "tsconfig.json", `{"compilerOptions":{}}`+"\n")
+		commitFile(repo, "project.json", `{"schema_version":"1","roots":["."]}`+"\n")
+		if lockfile != "" {
+			commitFile(repo, lockfile, `{"name":"app","lockfileVersion":3}`+"\n")
+		}
+		if installed != "" {
+			writeInstalledTypescript(repo, tstoolchain.SupportedTypescriptVersions[0])
+			writeWorktreeFile(repo, "node_modules/typescript/package.json", fmt.Sprintf(`{"name":"typescript","version":%q}`+"\n", installed))
+		}
+		return repo
+	}
 	pathWith := func(manager, version string) string {
 		path := writeStubNodeScript("v24.9.9") + string(os.PathListSeparator) + pathExcludingToolchain()
 		if manager == "" {
@@ -140,22 +158,10 @@ var _ = Describe("coach codesignal --check-project tells a user whose dependenci
 
 	DescribeTable("an install that cannot change the outcome is not asked for; the reasons are printed instead",
 		func(declared, installed, lockfile string) {
-			repo := newTempGitRepo()
-			devDependencies := "{}"
-			if declared != "" {
-				devDependencies = fmt.Sprintf(`{"typescript":%q}`, declared)
-			}
-			commitFile(repo, "package.json", fmt.Sprintf(`{"name":"app","private":true,"devDependencies":%s}`+"\n", devDependencies))
-			commitFile(repo, "tsconfig.json", `{"compilerOptions":{}}`+"\n")
-			commitFile(repo, "project.json", `{"schema_version":"1","roots":["."]}`+"\n")
+			repo := repoDeclaring(declared, installed, lockfile)
 			manager := ""
 			if lockfile != "" {
-				commitFile(repo, lockfile, `{"name":"app","lockfileVersion":3}`+"\n")
 				manager = "npm"
-			}
-			if installed != "" {
-				writeInstalledTypescript(repo, tstoolchain.SupportedTypescriptVersions[0])
-				writeWorktreeFile(repo, "node_modules/typescript/package.json", fmt.Sprintf(`{"name":"typescript","version":%q}`+"\n", installed))
 			}
 
 			doc, _ := checkProjectBothFormats(repo, pathWith(manager, "11.0.0"), "--project-config", "project.json")
@@ -170,6 +176,7 @@ var _ = Describe("coach codesignal --check-project tells a user whose dependenci
 		Entry("the declared ^5.4.0 admits no supported version, and 5.4.0 is installed", "^5.4.0", "5.4.0", "package-lock.json"),
 		Entry("the declared ^5.4.0 admits no supported version, and nothing is installed", "^5.4.0", "", "package-lock.json"),
 		Entry("no typescript is declared at all, so an install never adds one", "", "", "package-lock.json"),
+		Entry("an exact 7.0.2 is declared but another compiler is installed, which is a mismatch, not a missing compiler", "7.0.2", "5.4.0", ""),
 	)
 
 	When("--prepare-compiler runs on a terminal for a stock app that no flow can install for", func() {
