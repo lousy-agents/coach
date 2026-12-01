@@ -138,3 +138,55 @@ var _ = Describe("The note on the written line says what the file does to the co
 		Expect(line).NotTo(ContainSubstring("replaces the committed copy"), "line: %s", line)
 	})
 })
+
+// The written line names a command the user will paste, so the path in it is one shell word, and a path a terminal cannot
+// show is withheld. Key A's review found a raw path printed inside the Next: command, where a semicolon or a control
+// character changes what a paste runs or what a terminal shows.
+var _ = Describe("The line for an approved TypeScript --output path names it as one shell word, and withholds a path that cannot be shown", Label("ts-project-backend"), func() {
+	BeforeEach(func() {
+		skipWithoutRealTypeScriptCompiler()
+	})
+
+	approve := func(repo, output string) (stderr []byte, exitCode int) {
+		_, stderr, _, exitCode = runCoachBinaryWithControllingTerminal(commandPath, repo, stubToolchainEnv(pathWithStubNode("v24.9.9")), discoveredAuthoringSessionAnswers,
+			"codesignal", "--baseline", "--suggest-project-config", "--project-language", "typescript", "--output", output)
+		return stderr, exitCode
+	}
+	typescriptRepo := func() string {
+		repo := newTempGitRepo()
+		commitFile(repo, "package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
+		installRealTypescriptCompiler(repo, true)
+		commitFile(repo, "tsconfig.json", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"}}`+"\n")
+		commitFile(repo, "src/a.ts", "export const A = 1;\n")
+		return repo
+	}
+
+	It("names a path with a space as one quoted shell word in its next step", func() {
+		repo := typescriptRepo()
+		commitFile(repo, "cfg dir/keep.txt", "x\n")
+
+		stderr, exitCode := approve(repo, "cfg dir/my policy.json")
+
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring("--project-config 'cfg dir/my policy.json'"), "a pasted path must stay one word: stderr: %s", stderr)
+	})
+
+	It("quotes a path with a semicolon, so pasting the next step runs no second command", func() {
+		repo := typescriptRepo()
+
+		stderr, exitCode := approve(repo, "p;touch x.json")
+
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring("--project-config 'p;touch x.json'"), "stderr: %s", stderr)
+		Expect(string(stderr)).NotTo(ContainSubstring("--project-config p;touch"), "an unquoted semicolon would run a second command: stderr: %s", stderr)
+	})
+
+	It("withholds a path with a control character, so no escape sequence reaches the terminal", func() {
+		repo := typescriptRepo()
+
+		stderr, exitCode := approve(repo, "a\x1b[2Jb.json")
+
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		Expect(string(stderr)).NotTo(ContainSubstring("\x1b"), "no raw escape reaches the terminal: stderr: %q", stderr)
+	})
+})
