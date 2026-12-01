@@ -8,25 +8,44 @@ import (
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
 )
 
+// unsupportedGlobalPin is the closing paragraph of every unsupported-TypeScript wording: what the pin is, and how to undo it.
+const unsupportedGlobalPin = "That is a global mise pin: a bare tsc outside projects with their own pin becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed: https://mise.jdx.dev/getting-started.html"
+
 // UnsupportedTypescriptGuidance is what Coach tells a user whose installed TypeScript is outside the supported set and
 // who has no supported compiler to scan with. declared is the project's declared range, or "" when the project declares
-// no TypeScript at all, which takes the variant wording.
+// no TypeScript at all, which takes the variant wording. installed is the version the mismatch found.
 func UnsupportedTypescriptGuidance(declared, installed string) string {
-	const globalPin = "That is a global mise pin: a bare tsc outside projects with their own pin becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed: https://mise.jdx.dev/getting-started.html"
 	if declared == "" {
-		return "Coach analyses with TypeScript 7.0.2; this project does not declare typescript. To scan it without changing package.json, the lockfile or node_modules, run: mise use -g npm:typescript@7.0.2, then rerun this scan. " + globalPin
+		return undeclaredTypescriptGuidance()
 	}
-	installedClause := "(installed " + installed + ")"
-	if installed == "" {
-		installedClause = "(no TypeScript installed)"
+	return declaredTypescriptGuidance(declared, "(installed "+installed+")")
+}
+
+// MissingCompilerGuidance is the wording for a missing compiler that an install cannot fix. found is the version of an
+// install Coach found but cannot use, or "" when none was found, so the wording names what is there.
+func MissingCompilerGuidance(declared, found string) string {
+	if declared == "" {
+		return undeclaredTypescriptGuidance()
 	}
-	return "Coach analyses with TypeScript 7.0.2. This project declares " + declared + " " + installedClause + ". To scan it without changing the project, make 7.0.2 available through mise: mise use -g npm:typescript@7.0.2. " + globalPin
+	clause := "(no TypeScript installed)"
+	if found != "" {
+		clause = "(installed " + found + ", which cannot be used)"
+	}
+	return declaredTypescriptGuidance(declared, clause)
+}
+
+func declaredTypescriptGuidance(declared, clause string) string {
+	return "Coach analyses with TypeScript 7.0.2. This project declares " + declared + " " + clause + ". To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\n" + unsupportedGlobalPin
+}
+
+func undeclaredTypescriptGuidance() string {
+	return "Coach analyses with TypeScript 7.0.2; this project's package.json does not declare typescript. To scan it without changing package.json, the lockfile or node_modules, run this command:\n  mise use -g npm:typescript@7.0.2\nThen rerun this scan. " + unsupportedGlobalPin
 }
 
 // DeclarationExcludesSupportedTypescript reports whether a declared range can never admit the supported compiler. A
 // declaration the constraint parser cannot read keeps its own reasons rather than taking the wording.
 func DeclarationExcludesSupportedTypescript(declared string) bool {
-	constraint, err := semver.NewConstraint(strings.TrimSpace(declared))
+	constraint, err := semver.NewConstraint(declared)
 	if err != nil {
 		return false
 	}

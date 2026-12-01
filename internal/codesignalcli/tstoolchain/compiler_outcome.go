@@ -102,10 +102,14 @@ func missingCompilerCheckFromAggregate(aggregate compilerAggregate) projectreadi
 func missingCompilerGuidance(aggregate compilerAggregate) string {
 	declared := aggregate.namedDeclaration()
 	if declared == "" {
-		return UnsupportedTypescriptGuidance("", "")
+		return MissingCompilerGuidance("", "")
 	}
 	if DeclarationExcludesSupportedTypescript(declared) {
-		return UnsupportedTypescriptGuidance(declared, "")
+		found := ""
+		if nativeInvalid, ok := aggregate.firstOfClass(ClassNativeInvalid); ok {
+			found = nativeInvalid.Version
+		}
+		return MissingCompilerGuidance(declared, found)
 	}
 	return ""
 }

@@ -24,7 +24,16 @@ func TestDeclarationExcludesSupportedTypescript(t *testing.T) {
 		{"a caret range on the supported major", "^7", false},
 		{"a comparator the supported version satisfies", ">=5", false},
 		{"any version", "*", false},
+		{"surrounding space is trimmed before the range is read", " ^5.4.0 ", true},
+		{"a prerelease below the supported major", "^5.4.0-beta.1", true},
+		{"a prerelease on the supported major admits it", "^7.0.0-beta.1", false},
+		{"a union with a branch that admits the supported compiler", "^5 || ^7", false},
+		{"an npm alias is not judged", "npm:typescript@^5", false},
 		{"a dist-tag is not judged", "latest", false},
+		{"a workspace reference is not judged", "workspace:*", false},
+		{"a URL is not judged", "https://example.com/typescript.tgz", false},
+		{"a file reference is not judged", "file:../typescript", false},
+		{"a git reference is not judged", "git+https://github.com/microsoft/TypeScript.git", false},
 		{"an empty declaration is not judged", "", false},
 	}
 	for _, tt := range tests {
@@ -71,5 +80,25 @@ func assertGuidanceCarried(t *testing.T, check projectreadiness.Check, want bool
 	}
 	if got := GuidanceOf(check); got != wantDetail {
 		t.Errorf("GuidanceOf = %q, want %q", got, wantDetail)
+	}
+}
+
+func TestMissingCompilerGuidance(t *testing.T) {
+	tests := []struct {
+		name     string
+		declared string
+		found    string
+		want     string
+	}{
+		{"a broken install names what was found", "^5.4.0", "7.0.2", "Coach analyses with TypeScript 7.0.2. This project declares ^5.4.0 (installed 7.0.2, which cannot be used). To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\n" + unsupportedGlobalPin},
+		{"no install says none installed", "^5.4.0", "", "Coach analyses with TypeScript 7.0.2. This project declares ^5.4.0 (no TypeScript installed). To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\n" + unsupportedGlobalPin},
+		{"an undeclared project takes the variant", "", "", undeclaredTypescriptGuidance()},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := MissingCompilerGuidance(tt.declared, tt.found); got != tt.want {
+				t.Errorf("MissingCompilerGuidance(%q, %q) = %q, want %q", tt.declared, tt.found, got, tt.want)
+			}
+		})
 	}
 }

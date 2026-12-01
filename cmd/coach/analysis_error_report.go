@@ -8,7 +8,6 @@ import (
 	"github.com/lousy-agents/coach/internal/codesignalcli/gitrepo"
 	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectconfig"
-	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tssetup"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
@@ -70,7 +69,7 @@ func analysisErrorReportFor(err error, language string, policy policyref.Ref, ha
 		if remediation == "" {
 			remediation = tssetup.ScanSetupOfferRemediation(unresolvedWithReadiness.Code, unresolvedWithReadiness.Policy, unresolvedWithReadiness.Readiness)
 		}
-		if guidance := compilerGuidanceOf(unresolvedWithReadiness.Readiness); guidance != "" {
+		if guidance := tstoolchain.GuidanceOfResult(unresolvedWithReadiness.Readiness); guidance != "" {
 			remediation = guidance
 		}
 		return classTwoReport(unresolvedWithReadiness.RemediationLine(), nil,
@@ -113,9 +112,4 @@ func classTwoReport(message string, alsoFailing []string, appended string) analy
 		lines = append(lines, appended)
 	}
 	return analysisErrorReport{lines: lines, exitCode: 2}
-}
-
-// compilerGuidanceOf is the unsupported-TypeScript guidance the readiness compiler check carries, if any.
-func compilerGuidanceOf(readiness *projectreadiness.Result) string {
-	return tstoolchain.GuidanceOfResult(readiness)
 }
