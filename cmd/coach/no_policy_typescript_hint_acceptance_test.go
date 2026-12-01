@@ -36,6 +36,32 @@ var _ = Describe("A baseline scan of a TypeScript repository with no project pol
 		Expect(stderrLines(stderr)).To(ContainElement(noPolicyTypeScriptHint), "stderr: %s", stderr)
 	})
 
+	It("prints the same one line, once, every time it fires", func() {
+		repo := typeScriptRepo(nil)
+
+		_, stderr, _ := runCoachCodesignalBaselineRaw(repo)
+
+		Expect(strings.Count(string(stderr), noPolicyTypeScriptHint)).To(Equal(1), "stderr: %s", stderr)
+	})
+
+	It("is text-only: a JSON scan prints no hint on stdout or stderr, and exits 0 as it would without the hint", func() {
+		repo := typeScriptRepo(nil)
+
+		stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--format=json")
+
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		Expect(string(stdout)).NotTo(ContainSubstring("no project policy was found"), "stdout is the JSON report only")
+		Expect(string(stderr)).NotTo(ContainSubstring("no project policy was found"), "stderr: %s", stderr)
+	})
+
+	It("never fires on the self-review hook's path, a --worktree JSON scan", func() {
+		repo := typeScriptRepo(nil)
+
+		_, stderr, _ := runCoachBinary(commandPath, repo, nil, "codesignal", "--worktree", "--no-interactive", "--fail-on-incomplete-coverage", "--format", "json")
+
+		Expect(string(stderr)).NotTo(ContainSubstring("no project policy was found"), "stderr: %s", stderr)
+	})
+
 	DescribeTable("prints no such line in these cases",
 		func(build func() string) {
 			repo := build()
