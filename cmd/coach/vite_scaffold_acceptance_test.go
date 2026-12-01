@@ -42,6 +42,11 @@ var _ = Describe("The create-vite scaffolds are the committed proof that standar
 			expectOneConsistentReading(scaffold)
 		}, scaffoldEntries())
 
+	DescribeTable("draws, from its own code and with no policy, exactly the file-local findings the hand-written expectation names (#1080)",
+		func(scaffold viteScaffold) {
+			expectTheFindingsTheScaffoldDrawsByItself(scaffold)
+		}, scaffoldEntries())
+
 	DescribeTable("reports exactly one layer violation for the one forbidden import a second commit adds, under --base",
 		func(scaffold viteScaffold) {
 			requireSupportedTypeScript(scaffold)

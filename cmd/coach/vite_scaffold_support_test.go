@@ -20,9 +20,9 @@ import (
 const scaffoldRoot = "testdata/scaffolds"
 
 var viteScaffolds = []viteScaffold{
-	{"react-ts", 3, []string{"src/App.tsx", "src/main.tsx", "vite.config.ts"}, 1},
-	{"react-compiler-ts", 3, []string{"src/App.tsx", "src/main.tsx", "vite.config.ts"}, 1},
-	{"vanilla-ts", 2, []string{"src/counter.ts", "src/main.ts"}, 0},
+	{"react-ts", 3, []string{"src/App.tsx", "src/main.tsx", "vite.config.ts"}, 1, nil},
+	{"react-compiler-ts", 3, []string{"src/App.tsx", "src/main.tsx", "vite.config.ts"}, 1, nil},
+	{"vanilla-ts", 2, []string{"src/counter.ts", "src/main.ts"}, 0, []string{"state.hidden_input_mutation src/counter.ts"}},
 }
 
 const viteRootsPolicy = `{"schema_version":"1","roots":["."]}` + "\n"
@@ -103,6 +103,10 @@ type viteScaffold struct {
 	// outsideLayers is the sources that the layer "app" (prefix src) does not contain, by hand: vite.config.ts in the React
 	// scaffolds, none in vanilla-ts.
 	outsideLayers int
+	// findings are the file-local findings the scaffold draws by itself, as "rule path": none for the React scaffolds, and for
+	// vanilla-ts the one its src/counter.ts draws, because setupCounter(element) writes element.innerHTML (#1080). It is
+	// real, and the first finding a user of the stock template sees, so it stays visible here and is not suppressed.
+	findings []string
 }
 
 func scaffoldEntries() []TableEntry {
@@ -225,4 +229,21 @@ func expectOneConsistentReading(scaffold viteScaffold) {
 		ExpectWithOffset(1, diagnostic.Code).NotTo(ContainSubstring("unmatched"), "no unmatched-layer cause: %+v", diagnostic)
 	}
 	ExpectWithOffset(1, exitCode).To(Equal(0), "stderr: %s", stderr)
+}
+
+// expectTheFindingsTheScaffoldDrawsByItself is the file-local reading of the stock template, with no project policy: the
+// findings a new user sees first.
+func expectTheFindingsTheScaffoldDrawsByItself(scaffold viteScaffold) {
+	repo := scaffoldRepo(scaffold.template, viteRootsPolicy, nil)
+
+	stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--format=json", "--no-interactive")
+
+	report := decodeCoachReport(stdout)
+	var found []string
+	for _, signal := range report.Signals {
+		found = append(found, signal.RuleID+" "+signal.Path)
+	}
+	slices.Sort(found)
+	ExpectWithOffset(1, found).To(Equal(scaffold.findings), "stderr: %s", stderr)
+	ExpectWithOffset(1, exitCode).To(Equal(0))
 }
