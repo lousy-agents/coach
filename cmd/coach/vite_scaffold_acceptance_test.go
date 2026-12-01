@@ -35,6 +35,13 @@ var _ = Describe("The create-vite scaffolds are the committed proof that standar
 			expectCompleteUnderDefaultScope(scaffold)
 		}, scaffoldEntries())
 
+	DescribeTable("parses every source, agrees with itself on its files_analyzed, and matches the layer app with the src files (#1079)",
+		func(scaffold viteScaffold) {
+			requireSupportedTypeScript(scaffold)
+
+			expectOneConsistentReading(scaffold)
+		}, scaffoldEntries())
+
 	DescribeTable("reports exactly one layer violation for the one forbidden import a second commit adds, under --base",
 		func(scaffold viteScaffold) {
 			requireSupportedTypeScript(scaffold)
