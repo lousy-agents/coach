@@ -91,7 +91,23 @@ func missingCompilerCheckFromAggregate(aggregate compilerAggregate) projectreadi
 	check := missingCompilerCheck(found, aggregate.namedDeclaration())
 	check.Detail = detail
 	check.OriginFindings = aggregate.originFindings()
+	if guidance := missingCompilerGuidance(aggregate); guidance != "" {
+		check.Detail = guidance
+	}
 	return check
+}
+
+// missingCompilerGuidance is the wording for a missing compiler that an install cannot fix: a declaration the install
+// cannot satisfy, or no TypeScript declared. A declaration an install can satisfy has none, and keeps its own reasons.
+func missingCompilerGuidance(aggregate compilerAggregate) string {
+	declared := aggregate.namedDeclaration()
+	if declared == "" {
+		return UnsupportedTypescriptGuidance("", "")
+	}
+	if DeclarationExcludesSupportedTypescript(declared) {
+		return UnsupportedTypescriptGuidance(declared, "")
+	}
+	return ""
 }
 
 func missingCompilerCheck(found, declared string) projectreadiness.Check {
