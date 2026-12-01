@@ -9,6 +9,7 @@ import (
 	"github.com/lousy-agents/coach/internal/codesignalcli/internal/gitfixture"
 	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectcheck"
+	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
 
@@ -36,16 +37,7 @@ func TestMiseChoicesForPrepareCompilerAreTheMiseScopesReadinessVerified(t *testi
 		t.Fatalf("write mise.toml: %v", err)
 	}
 
-	stubNodeOnPath(t, "v24.9.9")
-	readiness, err := projectcheck.Run(repo, revision, policyref.Ref{})
-	if err != nil {
-		t.Fatalf("projectcheck.Run: %v", err)
-	}
-	action, ok := prepareCompilerNextAction(readiness)
-	if !ok {
-		t.Fatalf("the fixture must report a prepare_compiler step: %+v", readiness.NextActions)
-	}
-	got := miseChoicesForPrepareCompiler(action)
+	got := miseChoicesForPrepareCompiler(prepareCompilerActionOf(t, repo, revision))
 
 	want := []string{tstoolchain.OriginMiseProject, tstoolchain.OriginMiseGlobal}
 	if len(got) != len(want) {
@@ -93,16 +85,7 @@ func TestMiseChoicesForPrepareCompilerUsesDiscoveredRootsWhenConfigPathEmpty(t *
 		t.Fatalf("fixture roots %v must change the mise menu versus [.]; both offered %#v", discoveredRoots, want)
 	}
 
-	stubNodeOnPath(t, "v24.9.9")
-	readiness, err := projectcheck.Run(repo, revision, policyref.Ref{})
-	if err != nil {
-		t.Fatalf("projectcheck.Run: %v", err)
-	}
-	action, ok := prepareCompilerNextAction(readiness)
-	if !ok {
-		t.Fatalf("the fixture must report a prepare_compiler step: %+v", readiness.NextActions)
-	}
-	got := miseChoicesForPrepareCompiler(action)
+	got := miseChoicesForPrepareCompiler(prepareCompilerActionOf(t, repo, revision))
 	if !sameChoiceKinds(got, want) {
 		t.Fatalf("miseChoicesForPrepareCompiler with an empty project-config path = %#v, want %#v (EvaluateMiseSetupChoices on discovered roots %v); [.] would offer %#v", got, want, discoveredRoots, dotRoots)
 	}
@@ -114,4 +97,20 @@ func TestFilterMiseChoiceKindsDropsNonMiseChoices(t *testing.T) {
 	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
 		t.Fatalf("filterMiseChoiceKinds = %#v, want %#v", got, want)
 	}
+}
+
+// prepareCompilerActionOf is the prepare_compiler step readiness reports for the repository, which carries the choices
+// it verified.
+func prepareCompilerActionOf(t *testing.T, repo, revision string) projectreadiness.NextAction {
+	t.Helper()
+	stubNodeOnPath(t, "v24.9.9")
+	readiness, err := projectcheck.Run(repo, revision, policyref.Ref{})
+	if err != nil {
+		t.Fatalf("projectcheck.Run: %v", err)
+	}
+	action, ok := prepareCompilerNextAction(readiness)
+	if !ok {
+		t.Fatalf("the fixture must report a prepare_compiler step: %+v", readiness.NextActions)
+	}
+	return action
 }
