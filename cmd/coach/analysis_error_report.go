@@ -67,7 +67,7 @@ func analysisErrorReportFor(err error, language string, policy policyref.Ref, ha
 	if errors.As(err, &unresolvedWithReadiness) {
 		remediation := tssetup.PrepareCompilerRemediationWithReadiness(unresolvedWithReadiness.Code, unresolvedWithReadiness.Policy, unresolvedWithReadiness.Readiness)
 		if remediation == "" {
-			remediation = tssetup.ScanSetupOfferRemediation(unresolvedWithReadiness.Code, unresolvedWithReadiness.Policy, unresolvedWithReadiness.Readiness)
+			remediation = scanSetupRemediation(unresolvedWithReadiness, dir)
 		}
 		return classTwoReport(unresolvedWithReadiness.RemediationLine(), nil,
 			tssetup.AppendedRemediationLine(hasControllingTerminal, language, remediation))
@@ -96,6 +96,15 @@ func analysisErrorReportFor(err error, language string, policy policyref.Ref, ha
 		return analysisErrorReport{lines: []string{opErr.Message}, exitCode: 1}
 	}
 	return analysisErrorReport{lines: []string{err.Error()}, exitCode: 1}
+}
+
+// scanSetupRemediation names the terminal scan as the route only when the menu that scan would open, after its manifest
+// context is resolved, offers project_package: a readiness snapshot alone cannot say so (#1091).
+func scanSetupRemediation(unresolved *tssetup.CompilerUnresolvedErrorWithReadiness, dir string) string {
+	if unresolved.Readiness == nil {
+		return ""
+	}
+	return tssetup.ScanSetupOfferRemediation(unresolved.Code, tssetup.ResolvedMenu(*unresolved.Readiness, dir, unresolved.Policy), unresolved.Policy)
 }
 
 // classTwoReport assembles the shape every class-2 diagnostic shares (owner

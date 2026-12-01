@@ -36,16 +36,33 @@ func WithSetupRoute(result *projectreadiness.Result, dir, revision string, polic
 	return &readiness
 }
 
+// ResolvedMenu is the setup menu the scan offers for readiness: the choices readiness allows, with project_package
+// withheld where the manifest context it would install in cannot be resolved to one.
+func ResolvedMenu(readiness projectreadiness.Result, dir string, policy policyref.Ref) Menu {
+	menu, _, _ := withProjectPackageResolution(AvailableChoices(readiness), dir, readiness.Revision, policy)
+	return menu
+}
+
 func routedPrepareCompiler(action projectreadiness.NextAction, readiness projectreadiness.Result, menu Menu, policy policyref.Ref) projectreadiness.NextAction {
+	if !menuOffersChoice(menu, ChoiceProjectPackage) {
+		action.Choices = withoutPackageManagerKind(action.Choices, readiness.Checks.PackageManager.Kind)
+	}
 	switch {
 	case !menuOffersExecutableChoice(menu):
 		action.Executable = false
 		action.Choices = nil
 		action.Detail = WithheldChoicesSummary(menu.Withheld)
 	default:
-		action.Detail = ScanSetupOfferRemediation(readiness.Checks.Compiler.Code, policy, &readiness)
+		action.Detail = ScanSetupOfferRemediation(readiness.Checks.Compiler.Code, menu, policy)
 	}
 	return action
+}
+
+func withoutPackageManagerKind(choices []string, kind string) []string {
+	if choices == nil {
+		return nil
+	}
+	return slices.DeleteFunc(slices.Clone(choices), func(choice string) bool { return choice == kind })
 }
 
 // WithheldChoicesSummary says why the setup menu offers nothing: every candidate it ruled out, with its reason. It is
