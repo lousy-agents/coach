@@ -16,7 +16,9 @@ export function analyzeProject(opts) {
     const tsconfigPaths = discovery.paths;
     const counts = { files_seen: opts.files.length, tsconfig_count: tsconfigPaths.length };
     if (tsconfigPaths.length === 0) {
-        return emptyComplete(counts, opts.files, opts.roots, snapshot);
+        return discovery.diagnostics.length > 0
+            ? emptyAnalysisResult({ phase: SIDECAR_PHASE, complete: false, counts, diagnostics: canonicalizeDiagnostics(discovery.diagnostics) }, opts.roots, snapshot, opts.files)
+            : emptyComplete(counts, opts.files, opts.roots, snapshot);
     }
     if (deadline !== undefined && Date.now() >= deadline) {
         return timeoutBeforeStart(counts, opts.timeoutMs ?? 0, opts.roots, snapshot, opts.files);

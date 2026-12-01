@@ -1,3 +1,4 @@
+import { findExtendsCycles } from "./extends-cycles.js";
 import { cycleDiagnostics } from "./reference-cycles.js";
 import { judgeReference, referencesOf, type ReferenceScope } from "./reference-resolve.js";
 import type { Diagnostic, ProjectFile } from "./protocol.js";
@@ -52,7 +53,13 @@ export function discoverProjectConfigs(files: readonly ProjectFile[], roots: rea
   }
 
   diagnostics.push(...cycleDiagnostics(graph));
-  return { paths: [...opened].sort(), diagnostics, complete };
+  const extendsCycles = findExtendsCycles([...opened], contentByPath, graph);
+  diagnostics.push(...extendsCycles.diagnostics);
+  return {
+    paths: [...opened].filter((path) => !extendsCycles.blocked.has(path)).sort(),
+    diagnostics,
+    complete: complete && extendsCycles.diagnostics.length === 0,
+  };
 }
 
 /** Reads one config's references: the configs the scan follows, what to report, and whether the model can still be complete. */
