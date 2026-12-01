@@ -33,13 +33,16 @@ func TestAGenuineSyntaxErrorBesideTheRejectedShapeGivesNoRecoveredTree(t *testin
 		"a rejected shape in a plain string only": "const q = \"a&b\";\nconst broken = (;\n",
 	}
 	for name, source := range cases {
-		t.Run(name, func(t *testing.T) {
-			tree, _ := reparseWithoutRejectedAmpersands(context.Background(), newSyntaxParser(), []byte(source))
-			if tree != nil {
-				tree.Close()
-				t.Errorf("a recovered tree was returned for %q; the file has a genuine error", source)
-			}
-		})
+		t.Run(name, func(t *testing.T) { requireNoRecoveredTree(t, source) })
+	}
+}
+
+func requireNoRecoveredTree(t *testing.T, source string) {
+	t.Helper()
+	tree, _ := reparseWithoutRejectedAmpersands(context.Background(), newSyntaxParser(), []byte(source))
+	if tree != nil {
+		tree.Close()
+		t.Errorf("a recovered tree was returned for %q; the file has a genuine error", source)
 	}
 }
 
