@@ -1,4 +1,5 @@
 import { collectEdgesFromSourceFile } from "./edges-walk.js";
+import { isTypeScriptSourcePath } from "./source-extensions.js";
 export function extractEdgesForProject(project, snapshot, alreadyVisited, ast) {
     const edges = [];
     const diagnostics = [];
@@ -20,7 +21,7 @@ function extractEdgesFromRootFile(project, snapshot, virtualPath, seen, ast) {
     const repoPath = snapshot.toRepoPath(virtualPath);
     if (repoPath === undefined)
         return undefined;
-    if (!(repoPath.endsWith(".ts") || repoPath.endsWith(".tsx")))
+    if (!isTypeScriptSourcePath(repoPath))
         return undefined;
     if (seen.has(canonicalVirtual))
         return undefined;

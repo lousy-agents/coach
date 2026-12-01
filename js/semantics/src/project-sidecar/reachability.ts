@@ -5,6 +5,7 @@ import { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import { canonicalizeCallGraph, canonicalizeReachabilityFacts } from "./reachability-canonical.js";
 import { isRouteRegistrationCall, processRouteRegistration } from "./reachability-routes.js";
 import type { AstCompiler, ReachabilityExtractionResult } from "./reachability-types.js";
+import { isTypeScriptSourcePath } from "./source-extensions.js";
 import type { ProjectSnapshot } from "./vfs.js";
 
 export { canonicalizeCallGraph, canonicalizeReachabilityFacts };
@@ -37,7 +38,7 @@ export function extractReachabilityForProject(
     const canonicalVirtual = snapshot.canonicalizeVirtualPath(virtualPath);
     const repoPath = snapshot.toRepoPath(virtualPath);
     if (repoPath === undefined) continue;
-    if (!(repoPath.endsWith(".ts") || repoPath.endsWith(".tsx"))) continue;
+    if (!isTypeScriptSourcePath(repoPath)) continue;
     if (seen.has(canonicalVirtual)) continue;
     seen.add(canonicalVirtual);
     newlyVisitedPaths.push(canonicalVirtual);
