@@ -1,0 +1,39 @@
+package main
+
+import (
+	"github.com/lousy-agents/coach/internal/codesignalcli/configauthoring"
+	"github.com/lousy-agents/coach/internal/codesignalcli/gitrepo"
+	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
+	"github.com/lousy-agents/coach/internal/codesignalcli/projectcheck"
+	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
+)
+
+// authoringRevision is the revision the coverage preview reads: the sources a scan of HEAD would analyse.
+const authoringRevision = "HEAD"
+
+// readAuthoringSources is the source reader of guided authoring. It lists the paths tracked at HEAD and reads the
+// TypeScript compiler's readiness there, which is how the preview knows whether the scan's sources can be determined.
+func readAuthoringSources(dir string) (configauthoring.SourceReport, error) {
+	files, _, err := gitrepo.DiscoverTrackedFiles(dir, authoringRevision)
+	if err != nil {
+		return configauthoring.SourceReport{}, err
+	}
+	readiness, err := projectcheck.Run(dir, authoringRevision, policyref.Ref{})
+	if err != nil {
+		return configauthoring.SourceReport{}, err
+	}
+	paths := make([]string, 0, len(files))
+	for _, file := range files {
+		paths = append(paths, file.Path)
+	}
+	check := readiness.Checks.Compiler
+	return configauthoring.SourceReport{
+		Paths: paths,
+		Compiler: configauthoring.CompilerReadiness{
+			Passed:            check.State == projectreadiness.Pass,
+			Code:              check.Code,
+			FoundVersion:      check.FoundVersion,
+			SupportedVersions: check.SupportedVersions,
+		},
+	}, nil
+}

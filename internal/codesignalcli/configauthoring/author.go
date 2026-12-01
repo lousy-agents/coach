@@ -141,7 +141,7 @@ func finalizeApprovedCandidate(result Result, dir string, candidateOut io.Writer
 	return result
 }
 
-func collectAuthoringAnswers(in io.Reader, transcript io.Writer, dir string, discovered projectmodel.TSRootDiscoveryResult) Result {
+func collectAuthoringAnswers(in io.Reader, transcript io.Writer, dir string, read SourceReader, discovered projectmodel.TSRootDiscoveryResult) Result {
 	reader := bufio.NewReader(in)
 	roots, cancelled := promptForRoots(transcript, reader, discovered)
 	if cancelled {
@@ -163,7 +163,7 @@ func collectAuthoringAnswers(in io.Reader, transcript io.Writer, dir string, dis
 		return Result{Roots: roots, Layers: layers, ForbiddenImports: forbidden, Cancelled: true}
 	}
 
-	approved := promptForApproval(transcript, reader, dir, discovered, roots, layers, forbidden, requiredLayer)
+	approved := promptForApproval(transcript, reader, dir, read, discovered, roots, layers, forbidden, requiredLayer)
 	return Result{Roots: roots, Layers: layers, ForbiddenImports: forbidden, RequiredLayer: requiredLayer, Approved: approved}
 }
 
@@ -174,9 +174,11 @@ func collectAuthoringAnswers(in io.Reader, transcript io.Writer, dir string, dis
 // preselects roots or infers layers. ensureDefaultSuggestDir is set only
 // for --suggest-project-config with --output omitted: the .lousy-agents
 // directory is created inside the approved write, never before the user
-// approves, and never for an explicit --output.
-func Author(dir string, in io.Reader, out io.Writer, candidateOut io.Writer, discovered projectmodel.TSRootDiscoveryResult, outputPath string, outputSet bool, ensureDefaultSuggestDir bool) Result {
-	result := collectAuthoringAnswers(in, out, dir, discovered)
+// approves, and never for an explicit --output. read supplies the coverage
+// preview's sources; the caller supplies it because the compiler check it
+// reads lives outside this package's imports.
+func Author(dir string, in io.Reader, out io.Writer, candidateOut io.Writer, discovered projectmodel.TSRootDiscoveryResult, outputPath string, outputSet bool, ensureDefaultSuggestDir bool, read SourceReader) Result {
+	result := collectAuthoringAnswers(in, out, dir, read, discovered)
 	if !result.Approved {
 		return result
 	}

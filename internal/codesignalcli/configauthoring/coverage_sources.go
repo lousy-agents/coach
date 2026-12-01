@@ -4,12 +4,27 @@ import (
 	"path"
 	"strings"
 
-	"github.com/lousy-agents/coach/internal/codesignalcli/gitrepo"
-	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
-	"github.com/lousy-agents/coach/internal/codesignalcli/projectcheck"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectconfig"
-	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
 )
+
+// SourceReport is what the coverage preview reads from a repository at HEAD: the tracked paths, and the TypeScript
+// compiler's readiness, because the sources a scan analyses depend on it.
+type SourceReport struct {
+	Paths    []string
+	Compiler CompilerReadiness
+}
+
+// CompilerReadiness is the TypeScript compiler check as far as the coverage preview needs it.
+type CompilerReadiness struct {
+	Passed            bool
+	Code              string
+	FoundVersion      string
+	SupportedVersions []string
+}
+
+// SourceReader reports the SourceReport of the repository at dir. The caller supplies it, because the compiler check
+// belongs to readiness packages that this package does not import.
+type SourceReader func(dir string) (SourceReport, error)
 
 // coverageSources is what the coverage preview matches each layer's prefixes against: the tracked TypeScript sources at
 // HEAD, or the reason they cannot be determined.
@@ -21,32 +36,28 @@ type coverageSources struct {
 // readCoverageSources lists the tracked TypeScript sources at HEAD in dir. The sources a scan analyses depend on the
 // TypeScript compiler, so they are reported as undetermined, with the reason, when the compiler is not usable or the
 // repository cannot be listed.
-func readCoverageSources(dir string) coverageSources {
+func readCoverageSources(read SourceReader, dir string) coverageSources {
 	if dir == "" {
 		return coverageSources{undetermined: "no repository was given"}
 	}
-	files, _, err := gitrepo.DiscoverTrackedFiles(dir, "HEAD")
+	report, err := read(dir)
 	if err != nil {
 		return coverageSources{undetermined: err.Error()}
 	}
-	readiness, err := projectcheck.Run(dir, "HEAD", policyref.Ref{})
-	if err != nil {
-		return coverageSources{undetermined: err.Error()}
-	}
-	if reason := compilerUndeterminedReason(readiness.Checks.Compiler); reason != "" {
+	if reason := compilerUndeterminedReason(report.Compiler); reason != "" {
 		return coverageSources{undetermined: reason}
 	}
 	var sources []string
-	for _, file := range files {
-		if isTypeScriptSource(file.Path) {
-			sources = append(sources, file.Path)
+	for _, file := range report.Paths {
+		if isTypeScriptSource(file) {
+			sources = append(sources, file)
 		}
 	}
 	return coverageSources{files: sources}
 }
 
-func compilerUndeterminedReason(check projectreadiness.Check) string {
-	if check.State == projectreadiness.Pass {
+func compilerUndeterminedReason(check CompilerReadiness) string {
+	if check.Passed {
 		return ""
 	}
 	if check.Code == "" {

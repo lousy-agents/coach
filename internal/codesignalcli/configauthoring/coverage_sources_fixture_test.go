@@ -51,5 +51,5 @@ func runAuthoringIn(t *testing.T, dir string, discovered projectmodel.TSRootDisc
 	t.Helper()
 	out := &bytes.Buffer{}
 	in := strings.NewReader(strings.Join(lines, "\n") + "\n")
-	return Author(dir, in, out, out, discovered, "", false, false), out.String()
+	return Author(dir, in, out, out, discovered, "", false, false, readRepositorySources), out.String()
 }
