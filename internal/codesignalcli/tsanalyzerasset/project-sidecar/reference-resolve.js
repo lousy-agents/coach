@@ -27,20 +27,23 @@ export function referencesOf(contentB64) {
 function resolveReference(fromConfig, reference) {
     if (reference.startsWith("/") || /^[A-Za-z]:[\\/]/.test(reference))
         return undefined;
-    const parts = fromConfig.split("/").slice(0, -1);
-    for (const segment of reference.replace(/\\/g, "/").split("/")) {
+    const joined = joinSegments(fromConfig.split("/").slice(0, -1), reference.replace(/\\/g, "/").split("/"));
+    if (joined === undefined)
+        return undefined;
+    return /\.json$/i.test(reference) ? joined : `${joined === "" ? "" : `${joined}/`}tsconfig.json`;
+}
+function joinSegments(directory, segments) {
+    const parts = [...directory];
+    for (const segment of segments) {
         if (segment === "" || segment === ".")
             continue;
-        if (segment === "..") {
-            if (parts.length === 0)
-                return undefined;
-            parts.pop();
-        }
-        else {
+        if (segment !== "..") {
             parts.push(segment);
         }
+        else if (parts.pop() === undefined) {
+            return undefined;
+        }
     }
-    const resolved = parts.join("/");
-    return /\.json$/i.test(reference) ? resolved : `${resolved === "" ? "" : `${resolved}/`}tsconfig.json`;
+    return parts.join("/");
 }
 //# sourceMappingURL=reference-resolve.js.map

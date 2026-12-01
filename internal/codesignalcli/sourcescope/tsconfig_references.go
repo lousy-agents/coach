@@ -1,9 +1,7 @@
 package sourcescope
 
 import (
-	"os"
 	"path/filepath"
-	"strings"
 )
 
 // tsConfigSet is the root tsconfig.json and the configs reachable from it through "references". A file is in the set's
@@ -37,9 +35,15 @@ func loadTSConfigSet(dir string) (tsConfigSet, bool, error) {
 	for len(queue) > 0 {
 		source := queue[0]
 		queue = queue[1:]
-		for _, found := range readReferences(resolvedDir, source, visited) {
-			set = append(set, found.config)
-			queue = append(queue, found.next)
+		for _, configPath := range referencedConfigPaths(resolvedDir, source) {
+			if visited[configPath] {
+				continue
+			}
+			visited[configPath] = true
+			if config, references, ok := loadReferencedTSConfig(resolvedDir, configPath); ok {
+				set = append(set, config)
+				queue = append(queue, referenceSource{dir: filepath.Dir(configPath), references: references})
+			}
 		}
 	}
 	return set, true, nil
@@ -50,70 +54,13 @@ type referenceSource struct {
 	references []tsReference
 }
 
-type referencedConfig struct {
-	config tsConfig
-	next   referenceSource
-}
-
-// readReferences loads each config source references that is inside the snapshot and not yet visited.
-func readReferences(snapshotRoot string, source referenceSource, visited map[string]bool) []referencedConfig {
-	var found []referencedConfig
+// referencedConfigPaths is the config each of source's references names, for those inside the snapshot.
+func referencedConfigPaths(snapshotRoot string, source referenceSource) []string {
+	var paths []string
 	for _, reference := range source.references {
-		configPath, ok := resolveTSConfigReference(snapshotRoot, source.dir, reference.Path)
-		if !ok || visited[configPath] {
-			continue
-		}
-		visited[configPath] = true
-		config, references, ok := loadReferencedTSConfig(snapshotRoot, configPath)
-		if ok {
-			found = append(found, referencedConfig{config: config, next: referenceSource{dir: filepath.Dir(configPath), references: references}})
+		if configPath, ok := resolveTSConfigReference(snapshotRoot, source.dir, reference.Path); ok {
+			paths = append(paths, configPath)
 		}
 	}
-	return found
-}
-
-// resolveTSConfigReference follows tsc: a directory names its tsconfig.json, a file is used as written. The result is
-// symlink-resolved and must stay inside the snapshot.
-func resolveTSConfigReference(snapshotRoot, dir, reference string) (string, bool) {
-	if reference == "" {
-		return "", false
-	}
-	target := filepath.Join(dir, filepath.FromSlash(reference))
-	if info, err := os.Stat(target); err == nil && info.IsDir() {
-		target = filepath.Join(target, "tsconfig.json")
-	}
-	resolved, err := filepath.EvalSymlinks(target)
-	if err != nil {
-		return "", false
-	}
-	rel, err := filepath.Rel(snapshotRoot, resolved)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return "", false
-	}
-	return filepath.Clean(resolved), true
-}
-
-// loadReferencedTSConfig reads one referenced config with its patterns made relative to the snapshot root, then fills
-// whatever it leaves unset from its extends chain.
-func loadReferencedTSConfig(snapshotRoot, configPath string) (tsConfig, []tsReference, bool) {
-	config, ok, err := readTSConfigFile(configPath)
-	if err != nil || !ok {
-		return tsConfig{}, nil, false
-	}
-	dir := filepath.Dir(configPath)
-	references := config.References
-	config.Include = rebaseTSConfigPatterns(snapshotRoot, dir, config.Include)
-	config.Exclude = rebaseTSConfigPatterns(snapshotRoot, dir, config.Exclude)
-	if config.Files != nil {
-		rebased := rebaseTSConfigPatterns(snapshotRoot, dir, *config.Files)
-		config.Files = &rebased
-	}
-	if config.Extends == "" {
-		return config, references, true
-	}
-	resolved, ok, err := resolveTSConfigExtends(snapshotRoot, dir, configPath, config)
-	if err != nil || !ok {
-		return tsConfig{}, nil, false
-	}
-	return resolved, references, true
+	return paths
 }

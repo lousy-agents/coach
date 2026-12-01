@@ -10,11 +10,10 @@ export interface ConfigDiscovery {
   complete: boolean;
 }
 
-interface DiscoveryState {
-  opened: Set<string>;
-  graph: Map<string, string[]>;
+interface OpenedConfig {
+  followed: string[];
   diagnostics: Diagnostic[];
-  complete: boolean;
+  incomplete: boolean;
 }
 
 /**
@@ -32,34 +31,40 @@ export function discoverProjectConfigs(files: readonly ProjectFile[], roots: rea
     holds: (path) => contentByPath.has(path),
     inRoots: (path) => !scopedRoots || scopedRoots.some((root) => isWithinRoot(path, root)),
   };
-  const state: DiscoveryState = { opened: new Set(), graph: new Map(), diagnostics: [], complete: true };
+  const opened = new Set<string>();
+  const graph = new Map<string, string[]>();
+  const diagnostics: Diagnostic[] = [];
+  let complete = true;
 
   let pending = [...contentByPath.keys()].filter((path) => basename(path) === "tsconfig.json" && scope.inRoots(path)).sort();
   while (pending.length > 0) {
     const next = new Set<string>();
     for (const config of pending) {
-      for (const target of openConfig(config, contentByPath.get(config), scope, state)) next.add(target);
+      if (opened.has(config)) continue;
+      opened.add(config);
+      const result = openConfig(config, contentByPath.get(config), scope);
+      diagnostics.push(...result.diagnostics);
+      complete = complete && !result.incomplete;
+      graph.set(config, result.followed);
+      for (const target of result.followed) next.add(target);
     }
-    pending = [...next].filter((path) => !state.opened.has(path)).sort();
+    pending = [...next].filter((path) => !opened.has(path)).sort();
   }
 
-  state.diagnostics.push(...cycleDiagnostics(state.graph));
-  return { paths: [...state.opened].sort(), diagnostics: state.diagnostics, complete: state.complete };
+  diagnostics.push(...cycleDiagnostics(graph));
+  return { paths: [...opened].sort(), diagnostics, complete };
 }
 
-/** Opens one config and returns the configs it references that the scan follows. */
-function openConfig(config: string, contentB64: string | undefined, scope: ReferenceScope, state: DiscoveryState): string[] {
-  if (state.opened.has(config)) return [];
-  state.opened.add(config);
-  const followed: string[] = [];
+/** Reads one config's references: the configs the scan follows, what to report, and whether the model can still be complete. */
+function openConfig(config: string, contentB64: string | undefined, scope: ReferenceScope): OpenedConfig {
+  const result: OpenedConfig = { followed: [], diagnostics: [], incomplete: false };
   for (const reference of referencesOf(contentB64)) {
     const outcome = judgeReference(config, reference, scope);
-    if (outcome.diagnostic) state.diagnostics.push(outcome.diagnostic);
-    if (outcome.incomplete) state.complete = false;
-    if (outcome.target !== undefined) followed.push(outcome.target);
+    if (outcome.diagnostic) result.diagnostics.push(outcome.diagnostic);
+    if (outcome.incomplete) result.incomplete = true;
+    if (outcome.target !== undefined) result.followed.push(outcome.target);
   }
-  state.graph.set(config, followed);
-  return followed;
+  return result;
 }
 
 function basename(p: string): string {

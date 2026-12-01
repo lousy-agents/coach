@@ -38,24 +38,28 @@ type parityRepository struct {
 func parityEntries() []TableEntry {
 	var entries []TableEntry
 	for _, fixture := range tstestutil.SourceScopeFixtures() {
-		files := map[string]string{}
-		for path, content := range fixture.Tsconfig {
-			files[path] = content
-		}
-		production := []string{}
-		for path, label := range fixture.Labels {
-			files[path] = "export const value = 1;\n"
-			if label == "P" {
-				production = append(production, path)
-			}
-		}
-		sort.Strings(production)
-		entries = append(entries, Entry("#281 row: "+fixture.Name, parityRepository{fixture.Name, files, production}))
+		entries = append(entries, Entry("#281 row: "+fixture.Name, fixtureRepository(fixture)))
 	}
 	for _, scaffold := range parityScaffolds {
 		entries = append(entries, Entry("create-vite "+scaffold.template, parityRepository{scaffold.template, scaffoldProject(scaffold.template), scaffold.production}))
 	}
 	return entries
+}
+
+func fixtureRepository(fixture tstestutil.SourceScopeFixture) parityRepository {
+	files := map[string]string{}
+	for path, content := range fixture.Tsconfig {
+		files[path] = content
+	}
+	production := []string{}
+	for path, label := range fixture.Labels {
+		files[path] = "export const value = 1;\n"
+		if label == "P" {
+			production = append(production, path)
+		}
+	}
+	sort.Strings(production)
+	return parityRepository{fixture.Name, files, production}
 }
 
 var parityScaffolds = []struct {

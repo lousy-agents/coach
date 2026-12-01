@@ -40,16 +40,20 @@ export function referencesOf(contentB64: string | undefined): string[] {
 /** The repository-relative config a reference names, or undefined when it leaves the repository. */
 function resolveReference(fromConfig: string, reference: string): string | undefined {
   if (reference.startsWith("/") || /^[A-Za-z]:[\\/]/.test(reference)) return undefined;
-  const parts = fromConfig.split("/").slice(0, -1);
-  for (const segment of reference.replace(/\\/g, "/").split("/")) {
+  const joined = joinSegments(fromConfig.split("/").slice(0, -1), reference.replace(/\\/g, "/").split("/"));
+  if (joined === undefined) return undefined;
+  return /\.json$/i.test(reference) ? joined : `${joined === "" ? "" : `${joined}/`}tsconfig.json`;
+}
+
+function joinSegments(directory: string[], segments: readonly string[]): string | undefined {
+  const parts = [...directory];
+  for (const segment of segments) {
     if (segment === "" || segment === ".") continue;
-    if (segment === "..") {
-      if (parts.length === 0) return undefined;
-      parts.pop();
-    } else {
+    if (segment !== "..") {
       parts.push(segment);
+    } else if (parts.pop() === undefined) {
+      return undefined;
     }
   }
-  const resolved = parts.join("/");
-  return /\.json$/i.test(reference) ? resolved : `${resolved === "" ? "" : `${resolved}/`}tsconfig.json`;
+  return parts.join("/");
 }
