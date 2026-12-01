@@ -142,6 +142,16 @@ describe("a require of a specifier the sidecar's own resolution reads (#1065)", 
     );
   });
 
+  test("an exact file with the emitted extension wins over one with .ts appended to it, as the compiler picks", async () => {
+    assert.deepEqual(await resolvedTo("./x.mjs", [file("src/x.mjs", `export const y = 1;\n`), file("src/x.mjs.ts", `export const z = 1;\n`)]), ["file:src/x.mjs"]);
+    assert.deepEqual(await resolvedTo("./x.js", [file("src/x.js", `module.exports = 1;\n`), file("src/x.js.ts", `export const z = 1;\n`)]), ["file:src/x.js"]);
+  });
+
+  test("a specifier with no extension reaches a declaration file and a directory's .tsx index", async () => {
+    assert.deepEqual(await resolvedTo("./d", [file("src/d.d.ts", `export declare const d: number;\n`)]), ["file:src/d.d.ts"]);
+    assert.deepEqual(await resolvedTo("./dir", [file("src/dir/index.tsx", `export const D = 1;\n`)]), ["file:src/dir/index.tsx"]);
+  });
+
   test("an .mjs specifier does not resolve to the source's own name with .ts appended, which the compiler does not do", async () => {
     assert.deepEqual(await resolvedTo("./x.mjs", [file("src/x.mts.ts", `export const x = 1;\n`)]), ["unresolved:./x.mjs"]);
   });
