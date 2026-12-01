@@ -16,6 +16,8 @@ var _ = Describe("A project declaring an unsupported TypeScript version is told 
 	const miseCommand = "mise use -g npm:typescript@7.0.2"
 	const miseLink = "https://mise.jdx.dev/getting-started.html"
 	const supportedSentence = "Coach analyses with TypeScript 7.0.2."
+	const a0Declared = "Coach analyses with TypeScript 7.0.2. This project declares ^5.0.0 (installed 5.9.3). To scan it without changing the project, make 7.0.2 available through mise: mise use -g npm:typescript@7.0.2. That is a global mise pin: a bare tsc outside projects with their own pin becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed: https://mise.jdx.dev/getting-started.html"
+	const a0Undeclared = "Coach analyses with TypeScript 7.0.2; this project does not declare typescript. To scan it without changing package.json, the lockfile or node_modules, run: mise use -g npm:typescript@7.0.2, then rerun this scan. That is a global mise pin: a bare tsc outside projects with their own pin becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed: https://mise.jdx.dev/getting-started.html"
 	npmInstall := regexp.MustCompile(`(?i)npm install`)
 
 	unsupportedRepo := func() string {
@@ -33,7 +35,7 @@ var _ = Describe("A project declaring an unsupported TypeScript version is told 
 
 		_, text := checkProjectBothFormats(repo, pathWithStubNode("v24.9.9"))
 
-		Expect(text).To(ContainSubstring(supportedSentence), "text: %s", text)
+		Expect(text).To(ContainSubstring(a0Declared), "text: %s", text)
 		Expect(text).To(ContainSubstring(miseCommand), "text: %s", text)
 		Expect(text).To(ContainSubstring(miseLink), "text: %s", text)
 		Expect(npmInstall.MatchString(text)).To(BeFalse(), "no message suggests npm install: %s", text)
@@ -51,7 +53,7 @@ var _ = Describe("A project declaring an unsupported TypeScript version is told 
 			}
 		}
 		Expect(prepare).NotTo(BeNil(), "an unsupported declaration with no supported compiler reports prepare_compiler: %+v", doc.NextActions)
-		Expect(prepare.Detail).To(ContainSubstring(miseCommand), "%+v", prepare)
+		Expect(prepare.Detail).To(Equal(a0Declared), "%+v", prepare)
 		Expect(prepare.Detail).To(ContainSubstring(miseLink), "%+v", prepare)
 		Expect(npmInstall.MatchString(prepare.Detail)).To(BeFalse(), "%+v", prepare)
 	})
@@ -63,9 +65,26 @@ var _ = Describe("A project declaring an unsupported TypeScript version is told 
 
 		message := string(stderr)
 		Expect(exitCode).To(Equal(2), "stderr: %s", message)
-		Expect(message).To(ContainSubstring(supportedSentence), "stderr: %s", message)
+		Expect(message).To(ContainSubstring(a0Declared), "stderr: %s", message)
 		Expect(message).To(ContainSubstring(miseCommand), "stderr: %s", message)
 		Expect(message).To(ContainSubstring(miseLink), "stderr: %s", message)
 		Expect(strings.Contains(strings.ToLower(message), "npm install")).To(BeFalse(), "stderr: %s", message)
+	})
+
+	It("a project that declares no TypeScript is told the global pin in the variant wording, on the readiness text and the scan's stderr", func() {
+		repo := newTempGitRepo()
+		commitFile(repo, "package.json", `{"name":"example","version":"1.0.0"}`+"\n")
+		commitFile(repo, "tsconfig.json", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"}}`+"\n")
+		commitFile(repo, "src/a.ts", "export const A = 1;\n")
+		commitFile(repo, coachConfigPath, `{"schema_version":"1","roots":["."]}`+"\n")
+		writeInstalledTypescript(repo, "5.9.3")
+
+		_, text := checkProjectBothFormats(repo, pathWithStubNode("v24.9.9"))
+		_, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-language", "typescript")
+
+		Expect(text).To(ContainSubstring(a0Undeclared), "text: %s", text)
+		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring(a0Undeclared), "stderr: %s", stderr)
+		Expect(npmInstall.MatchString(string(stderr))).To(BeFalse(), "stderr: %s", stderr)
 	})
 })
