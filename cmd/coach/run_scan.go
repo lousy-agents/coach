@@ -38,7 +38,7 @@ func runCodesignalScan(dir string, f codesignalFlags, stdin, stdout, stderr *os.
 	}
 	exitCode := renderScanResult(report, f, stdout, stderr)
 	if exitCode == 0 {
-		printNoPolicyTypeScriptHint(dir, f.baseline && f.format == "text", report, stderr)
+		printNoPolicyTypeScriptHint(dir, f, report, stderr)
 		offerAuthoringForLayerlessDiscoveredPolicy(dir, f, report, stderr, ports)
 	}
 	return exitCode
