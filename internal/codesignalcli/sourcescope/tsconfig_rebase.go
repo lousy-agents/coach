@@ -1,7 +1,6 @@
 package sourcescope
 
 import (
-	"path"
 	"path/filepath"
 	"strings"
 )
@@ -28,21 +27,10 @@ func rebaseTSConfigPatterns(snapshotRoot, declaringDir, configDir string, patter
 	rebased := make([]string, len(patterns))
 	for i, pattern := range patterns {
 		if rest, found := strings.CutPrefix(pattern, configDirVariable); found {
-			rebased[i] = joinedAsWritten(relConfig, rest)
+			rebased[i] = filepath.ToSlash(filepath.Join(relConfig, rest))
 			continue
 		}
-		rebased[i] = joinedAsWritten(relDeclaring, pattern)
+		rebased[i] = filepath.ToSlash(filepath.Join(relDeclaring, pattern))
 	}
 	return rebased
-}
-
-// joinedAsWritten is pattern resolved against dir. A pattern that names a directory by "." or ".." still names one when
-// it is resolved, but its last component is then the directory's own name, which may hold a "." (".config") that makes
-// includeSpecGlob read it as a file, so it is written as the directory's contents.
-func joinedAsWritten(dir, pattern string) string {
-	joined := filepath.ToSlash(filepath.Join(dir, pattern))
-	if last := path.Base(path.Clean(filepath.ToSlash(pattern))); last == "." || last == ".." {
-		return joined + "/**/*"
-	}
-	return joined
 }
