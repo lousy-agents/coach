@@ -20,8 +20,8 @@ func reportPrepareCompilerMiseResult(result tssetup.PrepareCompilerMiseResult, r
 		return 2
 	}
 	if result.NoChoicesOffered {
-		fmt.Fprintf(stderr, "%s: no executable mise compiler-setup choice is currently offered; nothing to set up.\n", prepareCompilerMiseUsagePrefix)
-		return 0
+		fmt.Fprintf(stderr, "%s: no executable mise compiler-setup choice is currently offered; nothing was set up.\n", prepareCompilerMiseUsagePrefix)
+		return 2
 	}
 	if result.Cancelled {
 		fmt.Fprintf(stderr, "%s: setup was cancelled or not confirmed; no report was produced and no mise state was changed.\n", prepareCompilerMiseUsagePrefix)
