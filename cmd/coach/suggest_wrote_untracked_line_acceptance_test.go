@@ -71,4 +71,49 @@ var _ = Describe("Approving a TypeScript --suggest-project-config candidate name
 		Expect(string(stderr)).To(ContainSubstring(wroteReplacesCommittedPolicyLine), "the index holds the committed entry, so the line says what the file replaces: stderr: %s", stderr)
 		Expect(string(stderr)).NotTo(ContainSubstring("(untracked)"), "the file is tracked at HEAD, so it is not untracked: stderr: %s", stderr)
 	})
+
+	It("names --project-config for a policy written to a path other than the default, and does not claim the next scan reads it", func() {
+		repo := newTempGitRepo()
+		commitFile(repo, "package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
+		installRealTypescriptCompiler(repo, true)
+		commitFile(repo, "tsconfig.json", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"}}`+"\n")
+		commitFile(repo, "src/a.ts", "export const A = 1;\n")
+
+		_, stderr, _, exitCode := runCoachBinaryWithControllingTerminal(commandPath, repo, stubToolchainEnv(pathWithStubNode("v24.9.9")), discoveredAuthoringSessionAnswers,
+			"codesignal", "--baseline", "--suggest-project-config", "--project-language", "typescript", "--output", "custom.json")
+
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		_, err := os.ReadFile(filepath.Join(repo, "custom.json"))
+		Expect(err).NotTo(HaveOccurred(), "approval writes the named output: stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring("coach codesignal: wrote custom.json"), "stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring("--project-config custom.json"), "the next step names the flag that reads this file: stderr: %s", stderr)
+		Expect(string(stderr)).NotTo(ContainSubstring("The next scan reads it from disk"), "a scan without --project-config does not read custom.json: stderr: %s", stderr)
+
+		stdout, nextStderr, nextExit := runCoachCodesignalBaselineRaw(repo, "--format=json", "--project-config", "custom.json")
+		Expect(nextExit).To(Equal(0), "stderr: %s", nextStderr)
+		var report struct {
+			Scope struct {
+				Policy *struct {
+					Path string `json:"path"`
+				} `json:"policy"`
+			} `json:"scope"`
+		}
+		Expect(json.Unmarshal(stdout, &report)).To(Succeed(), "stdout: %.400s", stdout)
+		Expect(report.Scope.Policy).NotTo(BeNil(), "the named next step reads the policy it wrote")
+		Expect(report.Scope.Policy.Path).To(Equal("custom.json"))
+	})
+
+	It("refuses an --output path whose directory does not exist, with exit 2 and no wrote line", func() {
+		repo := newTempGitRepo()
+		commitFile(repo, "package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
+		installRealTypescriptCompiler(repo, true)
+		commitFile(repo, "tsconfig.json", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"}}`+"\n")
+		commitFile(repo, "src/a.ts", "export const A = 1;\n")
+
+		_, stderr, _, exitCode := runCoachBinaryWithControllingTerminal(commandPath, repo, stubToolchainEnv(pathWithStubNode("v24.9.9")), discoveredAuthoringSessionAnswers,
+			"codesignal", "--baseline", "--suggest-project-config", "--project-language", "typescript", "--output", "custom/policy.json")
+
+		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
+		Expect(string(stderr)).NotTo(ContainSubstring("coach codesignal: wrote "), "nothing was written, so nothing is reported as written: stderr: %s", stderr)
+	})
 })
