@@ -1,8 +1,6 @@
 package tssetup
 
 import (
-	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
-	"github.com/lousy-agents/coach/internal/codesignalcli/projectcheck"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
@@ -19,26 +17,10 @@ func prepareCompilerNextAction(readiness *projectreadiness.Result) (projectreadi
 	return projectreadiness.NextAction{}, false
 }
 
-// miseChoicesForPrepareCompiler names which of mise_project/mise_global are
-// genuinely offered for action, consuming rather than re-deriving
-// projectcheck.Run' own verification data: action.Choices when the
-// package-manager-adapter restriction already populated it, or each mise
-// scope's own projectreadiness.MiseChoice.Verified (miseSetupChoicesForReadiness,
-// the same tstoolchain.EvaluateMiseSetupChoices call projectcheck.Run itself
-// makes) when it did not -- action.Choices is nil exactly when no adapter
-// rejection has restricted it yet, not when nothing is offered (see
-// restrictPrepareCompilerChoices' own contract).
-func miseChoicesForPrepareCompiler(dir, revision string, policy policyref.Ref, action projectreadiness.NextAction) []string {
-	if action.Choices != nil {
-		return filterMiseChoiceKinds(action.Choices)
-	}
-	var offered []string
-	for _, choice := range miseSetupChoicesForReadiness(dir, revision, policy) {
-		if choice.Verified {
-			offered = append(offered, choice.Kind)
-		}
-	}
-	return offered
+// miseChoicesForPrepareCompiler names which of mise_project/mise_global are genuinely offered for action: the verified
+// choices projectcheck.Run narrowed it to, which are none when the step is not executable.
+func miseChoicesForPrepareCompiler(action projectreadiness.NextAction) []string {
+	return filterMiseChoiceKinds(action.Choices)
 }
 
 // filterMiseChoiceKinds keeps only the mise origins this flow handles.
@@ -53,14 +35,4 @@ func filterMiseChoiceKinds(choices []string) []string {
 		}
 	}
 	return mise
-}
-
-// miseSetupChoicesForReadiness reuses the policy path and roots
-// projectcheck.Run just checked. A discovered policy is the one Discover selects.
-func miseSetupChoicesForReadiness(dir, revision string, policy policyref.Ref) []projectreadiness.MiseChoice {
-	roots, err := projectcheck.PolicyRoots(dir, revision, policy)
-	if err != nil {
-		return nil
-	}
-	return tstoolchain.EvaluateMiseSetupChoices(dir, roots)
 }

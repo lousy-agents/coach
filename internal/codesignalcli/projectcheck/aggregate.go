@@ -79,7 +79,7 @@ func aggregateReadiness(checks projectreadiness.Checks, dirtyRelevant bool, mise
 	gaps = append(gaps, pmGaps...)
 	nextActions = append(nextActions, pmActions...)
 	status = raiseStatus(status, pmStatus)
-	nextActions = restrictPrepareCompilerChoices(nextActions, checks.PackageManager.State == projectreadiness.Fail, verifiedChoices)
+	nextActions = restrictPrepareCompilerChoices(nextActions, verifiedChoices)
 
 	if len(gaps) == 0 && hasReadinessLimitWarning(checks, dirtyRelevant) {
 		status = projectreadiness.StatusReadyWithLimits
