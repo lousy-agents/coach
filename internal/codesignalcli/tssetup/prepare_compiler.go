@@ -215,11 +215,3 @@ func runSelectedMiseInstall(locate tstoolchain.MiseLocator, ctx context.Context,
 		return miseInstallResult{}
 	}
 }
-
-// scanRouteFor is the terminal scan's route when the menu that scan opens offers project_package and no mise scope.
-func scanRouteFor(readiness *projectreadiness.Result, dir string, policy policyref.Ref) string {
-	if readiness == nil {
-		return ""
-	}
-	return ScanSetupOfferRemediation(readiness.Checks.Compiler.Code, ResolvedMenu(*readiness, dir, policy), policy)
-}

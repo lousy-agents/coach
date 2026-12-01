@@ -59,14 +59,15 @@ func routedPrepareCompiler(action projectreadiness.NextAction, readiness project
 	return action
 }
 
-// noSetupChoiceDetail is what a step with nothing to run says. Ambiguous manifest contexts and a package manager that
-// failed its own check get the reasons, because installing is not what they need; otherwise the user installs their
-// dependencies themselves and reruns the check, as the lockfile (or its absence) allows.
+// noSetupChoiceDetail is what a step with nothing to run says. Ambiguous manifest contexts, and a package manager that
+// failed its own check (a lockfile for one Coach does not support), get the reasons, because installing is not what
+// they need; otherwise the user installs their dependencies themselves and reruns the check, as the lockfile (or its
+// absence) allows.
 func noSetupChoiceDetail(menu Menu, packageManager projectreadiness.Check) string {
 	const cannotInstall = "Coach cannot install TypeScript for this project. "
 	const rerun = ", then rerun this command to see which TypeScript version it installed."
 	switch {
-	case withheldForManifestContext(menu) || packageManager.State == projectreadiness.Fail:
+	case withheldForManifestContext(menu):
 		return WithheldChoicesSummary(menu.Withheld)
 	case packageManager.State == projectreadiness.Pass && packageManager.Kind != "":
 		return cannotInstall + "Run " + packageManager.Kind + " install" + rerun
@@ -100,4 +101,12 @@ func WithheldChoicesSummary(withheld []WithheldChoice) string {
 		reasons = append(reasons, fmt.Sprintf("%s (%s)", entry.Kind, entry.Reason))
 	}
 	return "no compiler-setup choice is executable here: " + strings.Join(reasons, ", ") + "."
+}
+
+// scanRouteFor is the terminal scan's route when the menu that scan opens offers project_package and no mise scope.
+func scanRouteFor(readiness *projectreadiness.Result, dir string, policy policyref.Ref) string {
+	if readiness == nil {
+		return ""
+	}
+	return ScanSetupOfferRemediation(readiness.Checks.Compiler.Code, ResolvedMenu(*readiness, dir, policy), policy)
 }
