@@ -22,7 +22,11 @@ func TestTypeScriptFirstPartySource(t *testing.T) {
 		{"a file under an underscore-prefixed directory is first-party for TypeScript", "app", "app/_lib/l.ts", true},
 		{"a file under vendor is first-party for TypeScript", "app", "app/vendor/v.ts", true},
 		{"a file under testdata is first-party for TypeScript", "app", "app/testdata/t.ts", true},
-		{"a .mts file is not a TypeScript source for the scan", "app", "app/m.mts", false},
+		{"a .mts file is a TypeScript source for the scan (#1065, Task B)", "app", "app/m.mts", true},
+		{"a .cts file is a TypeScript source for the scan (#1065, Task B)", "app", "app/c.cts", true},
+		{"a .d.mts file is a declaration file, not first-party", "app", "app/types.d.mts", false},
+		{"a .d.cts file is a declaration file, not first-party", "app", "app/types.d.cts", false},
+		{"a .mjs file is JavaScript, not a TypeScript source", "app", "app/m.mjs", false},
 	}
 	for _, tt := range tests {
 		if got := TypeScriptFirstPartySource(tt.root, tt.path); got != tt.want {

@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"path"
 	"strings"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/gitrepo"
@@ -35,9 +36,22 @@ func trackedTypeScriptSource(dir, revision string) bool {
 		return false
 	}
 	for _, file := range files {
-		if strings.HasSuffix(file.Path, ".ts") || strings.HasSuffix(file.Path, ".tsx") {
+		if isTypeScriptSourcePath(file.Path) {
 			return true
 		}
 	}
 	return false
+}
+
+// isTypeScriptSourcePath is a .ts, .tsx, .mts or .cts file that is not a declaration file of the module-specific forms:
+// a .d.mts or .d.cts file declares types and is no source the scan would read, as the coverage rules treat it.
+func isTypeScriptSourcePath(p string) bool {
+	switch path.Ext(p) {
+	case ".ts", ".tsx":
+		return true
+	case ".mts", ".cts":
+		return !strings.HasSuffix(p, ".d.mts") && !strings.HasSuffix(p, ".d.cts")
+	default:
+		return false
+	}
 }

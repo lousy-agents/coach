@@ -2,6 +2,7 @@ import type { Project } from "typescript/unstable/sync";
 
 import { isWithinRoot, normalizeRoot } from "./discover.js";
 import type { ProjectFile, RootScopeFact } from "./protocol.js";
+import { isTypeScriptSourcePath } from "./source-extensions.js";
 import { testHookDropRoot } from "./test-hook.js";
 import { fromVirtualPath, toVirtualPath, type ProjectSnapshot } from "./vfs.js";
 
@@ -55,7 +56,7 @@ function unlistedSources(listed: ReadonlySet<string>, snapshot: ProjectSnapshot,
 }
 
 function isDefaultIncluded(path: string): boolean {
-  return (path.endsWith(".ts") || path.endsWith(".tsx")) && !path.split("/").some((segment) => segment.startsWith("."));
+  return isTypeScriptSourcePath(path) && !path.split("/").some((segment) => segment.startsWith("."));
 }
 
 function rootScopeFor(

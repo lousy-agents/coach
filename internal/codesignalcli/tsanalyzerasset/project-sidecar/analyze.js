@@ -4,6 +4,7 @@ import { SidecarBackendError, } from "./analyze-types.js";
 import { canonicalizeDiagnostics, canonicalizeEdges } from "./canonical.js";
 import { describeErrorWithoutPaths } from "./describe-error.js";
 import { discoverProjectConfigs } from "./discover.js";
+import { isTypeScriptSourcePath } from "./source-extensions.js";
 import { SIDECAR_PHASE, } from "./protocol.js";
 import { canonicalizeCallGraph, canonicalizeReachabilityFacts } from "./reachability.js";
 import { buildProjectSnapshot, toVirtualPath } from "./vfs.js";
@@ -29,7 +30,7 @@ export function analyzeProject(opts) {
     }
 }
 function emptyComplete(counts, files, roots, snapshot) {
-    const hasTsSources = files.some((f) => f.path.endsWith(".ts") || f.path.endsWith(".tsx"));
+    const hasTsSources = files.some((f) => isTypeScriptSourcePath(f.path));
     return hasTsSources
         ? sourcesWithNoProjectConfigResult(counts, roots, snapshot, files)
         : vacuousProjectResult(counts, roots, snapshot, files);

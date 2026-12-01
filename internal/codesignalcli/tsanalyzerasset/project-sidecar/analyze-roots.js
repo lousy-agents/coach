@@ -1,4 +1,5 @@
 import { isWithinRoot, normalizeRoot } from "./discover.js";
+import { isTypeScriptSourcePath } from "./source-extensions.js";
 import { testHookDropRoot } from "./test-hook.js";
 import { fromVirtualPath, toVirtualPath } from "./vfs.js";
 export function computeRootScopes(roots, projects, snapshot, visited, files) {
@@ -42,7 +43,7 @@ function unlistedSources(listed, snapshot, files) {
         .sort();
 }
 function isDefaultIncluded(path) {
-    return (path.endsWith(".ts") || path.endsWith(".tsx")) && !path.split("/").some((segment) => segment.startsWith("."));
+    return isTypeScriptSourcePath(path) && !path.split("/").some((segment) => segment.startsWith("."));
 }
 function rootScopeFor(root, projects, snapshot, visited, unlisted, listedPaths) {
     const candidates = new Set();
