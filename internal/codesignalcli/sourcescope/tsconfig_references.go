@@ -1,10 +1,7 @@
 package sourcescope
 
 import (
-	"io/fs"
 	"path/filepath"
-	"sort"
-	"strings"
 )
 
 // tsConfigSet is every tsconfig.json in the snapshot and the configs they reference. A file is in the set's program
@@ -50,28 +47,6 @@ func loadTSConfigSet(dir string) (tsConfigSet, bool, error) {
 		queue = append(queue, referencedConfigPaths(resolvedDir, referenceSource{dir: filepath.Dir(configPath), references: references})...)
 	}
 	return set, len(set) > 0, nil
-}
-
-// snapshotTSConfigPaths is every file named exactly tsconfig.json in the snapshot that stays inside it, in sorted path
-// order, leaving out node_modules and directories whose names start with a dot, as the project analysis does.
-func snapshotTSConfigPaths(snapshotRoot string) ([]string, error) {
-	var paths []string
-	err := filepath.WalkDir(snapshotRoot, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if entry.IsDir() && path != snapshotRoot && (entry.Name() == "node_modules" || strings.HasPrefix(entry.Name(), ".")) {
-			return filepath.SkipDir
-		}
-		if !entry.IsDir() && entry.Name() == "tsconfig.json" {
-			if resolved, ok := withinSnapshot(snapshotRoot, path); ok {
-				paths = append(paths, resolved)
-			}
-		}
-		return nil
-	})
-	sort.Strings(paths)
-	return paths, err
 }
 
 type referenceSource struct {
