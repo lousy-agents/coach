@@ -97,23 +97,6 @@ func missingCompilerCheckFromAggregate(aggregate compilerAggregate) projectreadi
 	return check
 }
 
-// missingCompilerGuidance is the wording for a missing compiler that an install cannot fix: a declaration the install
-// cannot satisfy, or no TypeScript declared. A declaration an install can satisfy has none, and keeps its own reasons.
-func missingCompilerGuidance(aggregate compilerAggregate) string {
-	declared := aggregate.namedDeclaration()
-	if declared == "" {
-		return MissingCompilerGuidance("", "")
-	}
-	if DeclarationExcludesSupportedTypescript(declared) {
-		found := ""
-		if nativeInvalid, ok := aggregate.firstOfClass(ClassNativeInvalid); ok {
-			found = nativeInvalid.Version
-		}
-		return MissingCompilerGuidance(declared, found)
-	}
-	return ""
-}
-
 func missingCompilerCheck(found, declared string) projectreadiness.Check {
 	check := projectreadiness.Check{
 		State:           projectreadiness.Fail,

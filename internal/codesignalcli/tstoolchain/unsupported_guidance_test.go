@@ -119,12 +119,17 @@ func TestWordingEscapesValuesTheRepositoryControls(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if strings.Contains(tt.wording, tt.raw) {
-				t.Errorf("the wording carries the raw %q from the repository: %q", tt.raw, tt.wording)
-			}
-			if !strings.Contains(tt.wording, tt.escaped) {
-				t.Errorf("the wording does not show the value escaped as %q: %q", tt.escaped, tt.wording)
-			}
+			assertEscapedWording(t, tt.wording, tt.raw, tt.escaped)
 		})
+	}
+}
+
+func assertEscapedWording(t *testing.T, wording, raw, escaped string) {
+	t.Helper()
+	if strings.Contains(wording, raw) {
+		t.Errorf("the wording carries the raw %q from the repository: %q", raw, wording)
+	}
+	if !strings.Contains(wording, escaped) {
+		t.Errorf("the wording does not show the value escaped as %q: %q", escaped, wording)
 	}
 }

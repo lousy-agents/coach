@@ -8,7 +8,6 @@ import (
 	"github.com/lousy-agents/coach/internal/codesignalcli/gitrepo"
 	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectconfig"
-	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tssetup"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
@@ -66,20 +65,7 @@ type analysisErrorReport struct {
 func analysisErrorReportFor(err error, language string, policy policyref.Ref, hasControllingTerminal bool, dir string) analysisErrorReport {
 	var unresolvedWithReadiness *tssetup.CompilerUnresolvedErrorWithReadiness
 	if errors.As(err, &unresolvedWithReadiness) {
-		remediation := tssetup.PrepareCompilerRemediationWithReadiness(unresolvedWithReadiness.Code, unresolvedWithReadiness.Policy, unresolvedWithReadiness.Readiness)
-		if remediation == "" {
-			remediation = tssetup.ScanSetupOfferRemediation(unresolvedWithReadiness.Code, unresolvedWithReadiness.Policy, unresolvedWithReadiness.Readiness)
-		}
-		guidance := tstoolchain.GuidanceOfResult(unresolvedWithReadiness.Readiness)
-		if guidance != "" && unresolvedWithReadiness.Readiness.Checks.Compiler.Code == projectreadiness.GapTypescriptVersionMismatch {
-			remediation = guidance
-			guidance = ""
-		}
-		appended := tssetup.AppendedRemediationLine(hasControllingTerminal, language, remediation)
-		if guidance != "" {
-			appended = joinNonEmptyLines(appended, guidance)
-		}
-		return classTwoReport(unresolvedWithReadiness.RemediationLine(), nil, appended)
+		return classTwoReport(unresolvedWithReadiness.RemediationLine(), nil, unresolvedAppendedLine(unresolvedWithReadiness, hasControllingTerminal, language))
 	}
 	var unresolved *tstoolchain.CompilerUnresolvedError
 	if errors.As(err, &unresolved) {
@@ -118,12 +104,4 @@ func classTwoReport(message string, alsoFailing []string, appended string) analy
 		lines = append(lines, appended)
 	}
 	return analysisErrorReport{lines: lines, exitCode: 2}
-}
-
-// joinNonEmptyLines is the two lines, skipping an empty one.
-func joinNonEmptyLines(first, second string) string {
-	if first == "" {
-		return second
-	}
-	return first + "\n" + second
 }

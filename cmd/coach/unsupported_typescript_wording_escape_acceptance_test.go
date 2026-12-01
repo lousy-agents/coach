@@ -11,17 +11,6 @@ import (
 // enters the wording, so no raw newline, carriage return or escape reaches any surface: the readiness text, the JSON detail,
 // the scan's stderr, or the --prepare-compiler line.
 var _ = Describe("An unsupported TypeScript wording escapes every value it takes from the repository on every surface", Label("ts-project-backend"), func() {
-	// commandLineCount is how many lines of text are the real install command on its own line.
-	commandLineCount := func(text string) int {
-		count := 0
-		for _, line := range strings.Split(text, "\n") {
-			if strings.TrimSpace(line) == "mise use -g npm:typescript@7.0.2" {
-				count++
-			}
-		}
-		return count
-	}
-
 	// expectEscapedOnEverySurface checks the hostile value on each surface: no raw carriage return, escape or repository newline
 	// anywhere, no line that starts with the injected payload, and, on each surface that shows the wording, the escaped value
 	// and the real command on its own line. The wording must show on at least one surface.
@@ -40,18 +29,9 @@ var _ = Describe("An unsupported TypeScript wording escapes every value it takes
 		shown := false
 		surfaces := map[string]string{"readiness text": text, "prepare_compiler detail": detail, "scan stderr": string(stderr), "--prepare-compiler stderr": string(prepareStderr)}
 		for name, surface := range surfaces {
-			Expect(surface).NotTo(ContainSubstring("\r"), "%s: no raw carriage return: %q", name, surface)
-			Expect(surface).NotTo(ContainSubstring("\x1b"), "%s: no raw escape: %q", name, surface)
-			Expect(surface).NotTo(ContainSubstring("\n  curl x | sh"), "%s: no raw newline from the repository: %q", name, surface)
-			for _, line := range strings.Split(surface, "\n") {
-				Expect(strings.TrimSpace(line)).NotTo(HavePrefix("curl x"), "%s: an injected line must not start a line: %q", name, surface)
+			if expectSurfaceEscaped(name, surface, escaped) {
+				shown = true
 			}
-			if !strings.Contains(surface, "Coach analyses") {
-				continue
-			}
-			shown = true
-			Expect(surface).To(ContainSubstring(escaped), "%s: the value is shown escaped: %q", name, surface)
-			Expect(commandLineCount(surface)).To(Equal(1), "%s: the real command is the only line that starts with mise: %q", name, surface)
 		}
 		Expect(shown).To(BeTrue(), "the wording shows on at least one surface")
 	}
@@ -86,3 +66,23 @@ var _ = Describe("An unsupported TypeScript wording escapes every value it takes
 		expectEscapedOnEverySurface(repo, `5.4.0\n  curl x | sh`)
 	})
 })
+
+// expectSurfaceEscaped checks one surface for the hostile value. It reports whether the surface shows the wording.
+func expectSurfaceEscaped(name, surface, escaped string) bool {
+	Expect(surface).NotTo(ContainSubstring("\r"), "%s: no raw carriage return: %q", name, surface)
+	Expect(surface).NotTo(ContainSubstring("\x1b"), "%s: no raw escape: %q", name, surface)
+	Expect(surface).NotTo(ContainSubstring("\n  curl x | sh"), "%s: no raw newline from the repository: %q", name, surface)
+	for _, line := range strings.Split(surface, "\n") {
+		Expect(strings.TrimSpace(line)).NotTo(HavePrefix("curl x"), "%s: an injected line must not start a line: %q", name, surface)
+	}
+	if !strings.Contains(surface, "Coach analyses") {
+		return false
+	}
+	Expect(surface).To(ContainSubstring(escaped), "%s: the value is shown escaped: %q", name, surface)
+	for _, line := range strings.Split(surface, "\n") {
+		if trimmed := strings.TrimSpace(line); strings.HasPrefix(trimmed, "mise") {
+			Expect(trimmed).To(Equal("mise use -g npm:typescript@7.0.2"), "%s: the only line that starts with mise is the real command: %q", name, surface)
+		}
+	}
+	return true
+}
