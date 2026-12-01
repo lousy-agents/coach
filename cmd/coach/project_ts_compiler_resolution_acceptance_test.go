@@ -104,7 +104,7 @@ var _ = Describe("coach codesignal --project-language typescript against the pri
 	})
 
 	When("the installed compiler is an exact 5.x version", func() {
-		It("exits 2 with empty stdout and one stderr line naming typescript_version_mismatch, each root's finding, and the --check-project invocation", func() {
+		It("exits 2 with empty stdout, the gap line naming typescript_version_mismatch, each root's finding and the --check-project invocation, then the wording", func() {
 			repo := newTempGitRepo()
 			commitFile(repo, "pkg/db/d.ts", tsRealDbFile)
 			commitFile(repo, "pkg/handlers/h.ts", tsRealHandlersWithoutImport)

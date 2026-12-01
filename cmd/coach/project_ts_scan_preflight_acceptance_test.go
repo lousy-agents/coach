@@ -92,7 +92,7 @@ var _ = Describe("coach codesignal (real scan): appended interactive-setup remed
 	})
 
 	When("a --baseline scan's compiler gap offers no genuinely executable compiler-setup choice (no package manager and no mise present), and no controlling terminal is available (O2)", func() {
-		It("keeps the existing --check-project remediation as the only stderr line, never naming --prepare-compiler for a menu that would only open to report nothing to set up", func() {
+		It("keeps the --check-project remediation first, then the undeclared wording, and never names --prepare-compiler for a menu that would only open to report nothing to set up", func() {
 			repo := noSupportedCompilerRepo()
 			path := pathWithStubNode("v24.9.9")
 
