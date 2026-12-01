@@ -12,25 +12,32 @@ import (
 
 // parseConcurrently returns, at the position of each source, the error parsing it returned.
 func parseConcurrently(analyzer *semantics.Analyzer, sources []projectbridge.ProjectFile) []error {
-	results := make([]error, len(sources))
+	parsing := &concurrentParse{analyzer: analyzer, sources: sources, results: make([]error, len(sources))}
 	queue := make(chan int)
-	var group sync.WaitGroup
 	for range goWorkerCount(0, len(sources)) {
-		group.Add(1)
-		go parseQueued(analyzer, sources, results, queue, &group)
+		parsing.group.Add(1)
+		go parsing.work(queue)
 	}
 	for i := range sources {
 		queue <- i
 	}
 	close(queue)
-	group.Wait()
-	return results
+	parsing.group.Wait()
+	return parsing.results
 }
 
-func parseQueued(analyzer *semantics.Analyzer, sources []projectbridge.ProjectFile, results []error, queue <-chan int, group *sync.WaitGroup) {
-	defer group.Done()
+// concurrentParse is the parse of a list of sources by a pool of workers, each result at the position of its source.
+type concurrentParse struct {
+	analyzer *semantics.Analyzer
+	sources  []projectbridge.ProjectFile
+	results  []error
+	group    sync.WaitGroup
+}
+
+func (p *concurrentParse) work(queue <-chan int) {
+	defer p.group.Done()
 	for i := range queue {
-		results[i] = parseTypeScriptSource(analyzer, sources[i])
+		p.results[i] = parseTypeScriptSource(p.analyzer, p.sources[i])
 	}
 }
 
