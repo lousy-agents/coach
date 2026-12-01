@@ -131,6 +131,35 @@ var _ = Describe("A TypeScript project judges every first-party source in scope 
 		})
 	})
 
+	When("a first-party source is empty, whitespace or only a comment", func() {
+		files := map[string]string{"tsconfig.json": scaffoldTSConfig, "src/ok.ts": cleanTS, "src/empty.ts": "", "src/blank.ts": " \n\t\n", "src/comment.ts": "// nothing to analyse here\n"}
+
+		It("is a valid module with nothing to analyse, so the project stays complete (--baseline)", func() {
+			outcome := baseline(repoWith(rootPolicy, files))
+
+			report := decodeCoachReport(outcome.stdout)
+			Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s", outcome.stdout)
+			Expect(report.ProjectCoverage.Diagnostics).To(BeEmpty(), "%+v", report.ProjectCoverage.Diagnostics)
+			Expect(report.ProjectCoverage.Complete).To(BeTrue(), "%+v", report.ProjectCoverage)
+			Expect(outcome.exitCode).To(Equal(0), "stderr: %s", outcome.stderr)
+		})
+
+		It("is a valid module with nothing to analyse, so a diff stays complete too (--base)", func() {
+			repo := repoWith(rootPolicy, files)
+			baseSHA := runGitInRepo(repo, "rev-parse", "HEAD")
+			commitFile(repo, "src/added.ts", cleanTS)
+
+			outcome := diff(repo, baseSHA)
+
+			report := decodeCoachReport(outcome.stdout)
+			Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s", outcome.stdout)
+			Expect(report.ProjectCoverage.Diagnostics).To(BeEmpty(), "%+v", report.ProjectCoverage.Diagnostics)
+			Expect(report.ProjectCoverage.Complete).To(BeTrue(), "%+v", report.ProjectCoverage)
+			Expect(report.BaseProjectCoverage).To(BeNil(), "the base side holds the same sources: %+v", report.BaseProjectCoverage)
+			Expect(outcome.exitCode).To(Equal(0), "stderr: %s", outcome.stderr)
+		})
+	})
+
 	When("a declaration file does not parse (--baseline)", func() {
 		It("is not named, because it declares types and holds nothing for a rule to read", func() {
 			repo := repoWith(rootPolicy, map[string]string{"tsconfig.json": scaffoldTSConfig, "src/ok.ts": cleanTS, "types/x.d.ts": "declare const x: ;\n"})
