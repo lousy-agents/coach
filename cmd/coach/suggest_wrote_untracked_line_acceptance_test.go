@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/lousy-agents/coach/internal/codesignalcli/configauthoring"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -116,4 +117,15 @@ var _ = Describe("Approving a TypeScript --suggest-project-config candidate name
 		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
 		Expect(string(stderr)).NotTo(ContainSubstring("coach codesignal: wrote "), "nothing was written, so nothing is reported as written: stderr: %s", stderr)
 	})
+})
+
+var _ = Describe("The note on the written line says what the file does to the committed copy only when git knows", func() {
+	DescribeTable("writtenIndexNote",
+		func(state configauthoring.IndexState, want string) {
+			Expect(writtenIndexNote(state)).To(Equal(want))
+		},
+		Entry("an index that could not be read says neither", configauthoring.IndexUnknown, ""),
+		Entry("a path the index holds no entry for is untracked", configauthoring.IndexUntracked, " (untracked)"),
+		Entry("a path the index holds an entry for replaces the committed copy", configauthoring.IndexTracked, " (it replaces the committed copy)"),
+	)
 })

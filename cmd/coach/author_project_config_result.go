@@ -31,6 +31,7 @@ func reportAuthoringResult(result configauthoring.Result, stderr *os.File) int {
 		fmt.Fprintf(stderr, "%s: %s\n", authorTSUsagePrefix, result.WriteError)
 		return 2
 	}
+	// finalizeApprovedCandidate sets WrittenPath on every approved write, so no row reaches this guard; it keeps an approval that wrote nothing from printing a line.
 	if result.WrittenPath != "" {
 		fmt.Fprintln(stderr, writtenPolicyLine(result.WrittenPath, result.WrittenIndex))
 	}
