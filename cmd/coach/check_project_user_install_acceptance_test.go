@@ -133,6 +133,55 @@ var _ = Describe("coach codesignal --check-project tells a user whose dependenci
 			doc, _ := checkProjectBothFormats(repo, pathWith("", ""), "--project-config", "project.json")
 
 			Expect(gapCodes(doc)).To(ContainElement("typescript_version_mismatch"))
+			action, _ := prepareCompiler(doc)
+			Expect(action.Detail).NotTo(ContainSubstring("Coach cannot install TypeScript"), "the installed compiler already satisfies ~7.0.2, so a second install changes nothing")
+		})
+	})
+
+	DescribeTable("an install that cannot change the outcome is not asked for; the reasons are printed instead",
+		func(declared, installed, lockfile string) {
+			repo := newTempGitRepo()
+			devDependencies := "{}"
+			if declared != "" {
+				devDependencies = fmt.Sprintf(`{"typescript":%q}`, declared)
+			}
+			commitFile(repo, "package.json", fmt.Sprintf(`{"name":"app","private":true,"devDependencies":%s}`+"\n", devDependencies))
+			commitFile(repo, "tsconfig.json", `{"compilerOptions":{}}`+"\n")
+			commitFile(repo, "project.json", `{"schema_version":"1","roots":["."]}`+"\n")
+			manager := ""
+			if lockfile != "" {
+				commitFile(repo, lockfile, `{"name":"app","lockfileVersion":3}`+"\n")
+				manager = "npm"
+			}
+			if installed != "" {
+				writeInstalledTypescript(repo, tstoolchain.SupportedTypescriptVersions[0])
+				writeWorktreeFile(repo, "node_modules/typescript/package.json", fmt.Sprintf(`{"name":"typescript","version":%q}`+"\n", installed))
+			}
+
+			doc, _ := checkProjectBothFormats(repo, pathWith(manager, "11.0.0"), "--project-config", "project.json")
+
+			action, found := prepareCompiler(doc)
+			Expect(found).To(BeTrue(), "next_actions: %+v", doc.NextActions)
+			Expect(action.Executable).To(BeFalse())
+			Expect(action.Detail).NotTo(ContainSubstring("Coach cannot install TypeScript"), "following that instruction and rerunning would print the same thing")
+			Expect(action.Detail).To(HavePrefix("no compiler-setup choice is executable here: "))
+		},
+		Entry("the declared ~7.0.2 is already satisfied by the installed 7.0.99, which is not supported", "~7.0.2", "7.0.99", ""),
+		Entry("the declared ^5.4.0 admits no supported version, and 5.4.0 is installed", "^5.4.0", "5.4.0", "package-lock.json"),
+		Entry("the declared ^5.4.0 admits no supported version, and nothing is installed", "^5.4.0", "", "package-lock.json"),
+		Entry("no typescript is declared at all, so an install never adds one", "", "", "package-lock.json"),
+	)
+
+	When("--prepare-compiler runs on a terminal for a stock app that no flow can install for", func() {
+		It("says that nothing was set up and names no scan route, since the scan would offer nothing", func() {
+			repo := viteApp("", "")
+
+			stdout, stderr, _, exitCode := runCoachBinaryWithControllingTerminal(commandPath, repo, stubToolchainEnv(pathWith("", "")), "",
+				"codesignal", "--baseline", "--prepare-compiler", "--project-language", "typescript", "--project-config", "project.json")
+
+			Expect(exitCode).To(Equal(2), "stdout: %s stderr: %s", stdout, stderr)
+			Expect(string(stderr)).To(ContainSubstring("nothing was set up"))
+			Expect(string(stderr)).NotTo(ContainSubstring("To set up with the project package manager"))
 		})
 	})
 
