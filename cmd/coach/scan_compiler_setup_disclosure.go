@@ -6,20 +6,19 @@ import (
 	"github.com/lousy-agents/coach/internal/codesignalcli/tssetup"
 )
 
-// withheldSetupChoicesLine renders AvailableSetupChoices' own reasons for
+// withheldSetupChoicesLines renders AvailableSetupChoices' own reasons for
 // ruling out every candidate, for the one outcome that leaves the customer
 // without a next step: a real compiler gap where nothing at all could be
 // offered. The gap line printed above it names --check-project, which only
 // re-reports the same gap, so without the reasons (an unconfigured mise, a
 // manifest that declares no supported compiler, a rejected package manager)
-// there is nothing to act on. It returns "" when no menu was built, so the
+// there is nothing to act on. It is empty when no menu was built, so the
 // runtime-boundary path's output is unchanged.
-func withheldSetupChoicesLine(withheld []tssetup.WithheldChoice) string {
-	summary := tssetup.WithheldChoicesSummary(withheld)
-	if summary == "" {
-		return ""
+func withheldSetupChoicesLines(withheld []tssetup.WithheldChoice) []string {
+	if len(withheld) == 0 {
+		return nil
 	}
-	return "coach codesignal: " + summary
+	return []string{"coach codesignal: " + tssetup.WithheldChoicesSummary(withheld)}
 }
 
 // setupResidueDisclosure renders AC-SET-7's "identify files that may have

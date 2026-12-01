@@ -7,23 +7,23 @@ import (
 	"github.com/lousy-agents/coach/internal/codesignalcli/tssetup"
 )
 
-// TestWithheldSetupChoicesLine pins the disclosure that breaks the
+// TestWithheldSetupChoicesLines pins the disclosure that breaks the
 // --check-project loop when nothing at all could be offered, and its silence
 // on the runtime-boundary path where no menu was ever built.
-func TestWithheldSetupChoicesLine(t *testing.T) {
+func TestWithheldSetupChoicesLines(t *testing.T) {
 	t.Run("lists every withheld kind and reason when nothing is executable", func(t *testing.T) {
-		line := withheldSetupChoicesLine([]tssetup.WithheldChoice{
+		lines := withheldSetupChoicesLines([]tssetup.WithheldChoice{
 			{Kind: tssetup.ChoiceProjectPackage, Reason: "manifest_declaration"},
 			{Kind: tssetup.ChoiceProjectMise, Reason: "mise_unconfigured"},
 		})
 		want := "coach codesignal: no compiler-setup choice is executable here: project_package (manifest_declaration), project_mise (mise_unconfigured)."
-		if line != want {
-			t.Fatalf("withheldSetupChoicesLine() = %q, want %q", line, want)
+		if len(lines) != 1 || lines[0] != want {
+			t.Fatalf("withheldSetupChoicesLines() = %q, want [%q]", lines, want)
 		}
 	})
 	t.Run("is silent when no menu was built", func(t *testing.T) {
-		if got := withheldSetupChoicesLine(nil); got != "" {
-			t.Fatalf("withheldSetupChoicesLine(nil) = %q, want empty: no menu was built, so there is nothing to explain", got)
+		if got := withheldSetupChoicesLines(nil); len(got) != 0 {
+			t.Fatalf("withheldSetupChoicesLines(nil) = %q, want none: no menu was built, so there is nothing to explain", got)
 		}
 	})
 }
