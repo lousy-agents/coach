@@ -2,6 +2,7 @@ package semantics
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -26,6 +27,15 @@ var rejectedShapeCases = []rejectedShapeCase{
 	{"a line break after the equals sign", "<a href=\n\"a&b\">", []int{0}},
 	{"an equals sign and an ampersand inside the string, once", `<a title="a='&b'">`, []int{0}},
 	{"a string that is never closed", `<a href="a&b`, nil},
+	{"an unterminated single-quoted string after an equals sign in a comment, then a rejected attribute", "// fallback = 'none\n<a href=\"https://x.example/?a=1&b=2\">", []int{0}},
+	{"an unterminated single-quoted string in JSX text, then a rejected attribute", `<p>x = 'y</p><a href="a&b">`, []int{0}},
+	{"an unterminated double-quoted string after an equals sign, then a rejected attribute in single quotes", `// a = "b` + "\n" + `<a href='a&b'>`, []int{0}},
+	{"a named reference of thirty-one letters", `<a href="a&` + strings.Repeat("a", 31) + `;b">`, []int{0}},
+	{"a decimal reference of six digits", `<a href="a&#123456;b">`, []int{0}},
+	{"a hexadecimal reference of seven digits", `<a href="a&#x1234567;b">`, []int{0}},
+	{"a named reference of thirty letters", `<a href="a&` + strings.Repeat("a", 30) + `;b">`, nil},
+	{"a decimal reference of five digits", `<a href="a&#12345;b">`, nil},
+	{"a hexadecimal reference of six digits", `<a href="a&#x123456;b">`, nil},
 	{"a named entity", `<a href="a&amp;b">`, nil},
 	{"an unknown name completed by a semicolon", `<a href="a&foo;b">`, nil},
 	{"a numeric entity", `<a href="a&#38;b">`, nil},
