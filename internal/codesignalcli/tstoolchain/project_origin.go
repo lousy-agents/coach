@@ -13,7 +13,11 @@ type projectRootOutcome struct {
 	installed    bool
 	disqualified bool
 	unreadable   bool
-	ambiguous    bool
+	// manifestUnreadable and installedUnreadable say which file could not be read: the project's package.json, or the
+	// installed TypeScript's node_modules/typescript/package.json. Both also set unreadable.
+	manifestUnreadable  bool
+	installedUnreadable bool
+	ambiguous           bool
 }
 
 type projectOriginContext struct {
@@ -23,8 +27,10 @@ type projectOriginContext struct {
 	rejectedDeclaration      string
 	// unreadable is whether a manifest or an installed package.json at a root could not be read; hasManifest is whether
 	// any root has a package.json. The undeclared wording names the reason from these.
-	unreadable  bool
-	hasManifest bool
+	unreadable          bool
+	manifestUnreadable  bool
+	installedUnreadable bool
+	hasManifest         bool
 }
 
 type rootDeclaration struct {
@@ -45,6 +51,8 @@ func evaluateProjectOrigin(worktreeRoot string, roots []string) (originEvaluatio
 	summary.close(len(roots))
 	ctx := summary.projectOriginContext
 	ctx.unreadable = summary.unreadable
+	ctx.manifestUnreadable = summary.manifestUnreadable
+	ctx.installedUnreadable = summary.installedUnreadable
 	ctx.hasManifest = summary.firstManifestDir != ""
 	return summary.evaluation(), ctx
 }

@@ -20,7 +20,7 @@ func UnsupportedTypescriptGuidance(declared, installed string, reason manifestRe
 	if declared == "" {
 		return undeclaredTypescriptGuidance(reason)
 	}
-	return declaredTypescriptGuidance(declared, "(installed "+wordingValue(installed)+")")
+	return declaredTypescriptGuidance(declared, "(installed "+escapedValue(installed)+")")
 }
 
 // MissingCompilerGuidance is the wording for a missing compiler that an install cannot fix. found is the version of an
@@ -31,13 +31,13 @@ func MissingCompilerGuidance(declared, found string, reason manifestReason) stri
 	}
 	clause := "(no TypeScript installed)"
 	if found != "" {
-		clause = "(installed " + wordingValue(found) + ", which cannot be used)"
+		clause = "(installed " + escapedValue(found) + ", which cannot be used)"
 	}
 	return declaredTypescriptGuidance(declared, clause)
 }
 
 func declaredTypescriptGuidance(declared, clause string) string {
-	return "Coach analyses with TypeScript 7.0.2. This project declares " + wordingValue(declared) + " " + clause + ". To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\n" + unsupportedGlobalPin
+	return "Coach analyses with TypeScript 7.0.2. This project declares " + escapedValue(declared) + " " + clause + ". To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\n" + unsupportedGlobalPin
 }
 
 func undeclaredTypescriptGuidance(reason manifestReason) string {
@@ -84,10 +84,10 @@ func IsUnsupportedTypescriptGuidance(detail string) bool {
 	return strings.HasPrefix(detail, "Coach analyses with TypeScript 7.0.2")
 }
 
-// wordingValue is a value the repository or its install supplies, escaped for the wording. A printable value is returned as
+// escapedValue is a value the repository or its install supplies, escaped for the wording. A printable value is returned as
 // it is. Any other is quoted as Go quotes it, so a newline, a carriage return or an escape shows as \n, \r or \x1b and
 // cannot start a line of its own or reach the terminal.
-func wordingValue(value string) string {
+func escapedValue(value string) string {
 	if shellword.Printable(value) {
 		return value
 	}

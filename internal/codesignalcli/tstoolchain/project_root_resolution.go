@@ -17,11 +17,13 @@ func resolveProjectRoot(worktreeRoot, root string) projectRootOutcome {
 	manifestFields, manifestUnreadable := readPackageJSONTypescriptFields(manifestDir)
 	if manifestUnreadable {
 		outcome.unreadable = true
+		outcome.manifestUnreadable = true
 		return outcome
 	}
 	installedVersion, installedExists, installedUnreadable := readInstalledTypescriptVersion(manifestDir)
 	if installedUnreadable {
 		outcome.unreadable = true
+		outcome.installedUnreadable = true
 		return outcome
 	}
 

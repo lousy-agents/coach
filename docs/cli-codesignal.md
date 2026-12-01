@@ -535,6 +535,14 @@ When no supported TypeScript compiler is available, Coach says the way out on th
 - **Nothing installed, and a declared range that no install can satisfy.** A range that excludes 7.0.2, such as `^5.4.0`, `~5.4` or `>=5 <6`, reads the same wording with `(no TypeScript installed)`. When an install was found but cannot be used, the clause names it: `(installed <version>, which cannot be used)`.
 - **A project that declares no TypeScript.** It reads: `Coach analyses with TypeScript 7.0.2; this project's package.json does not declare typescript. To scan it without changing package.json, the lockfile or node_modules, run this command:`, then the command on its own line, then `Then rerun this scan.` and the global-pin paragraph.
 
+The lead of the no-declaration wording names what the repository holds, so it stays true:
+
+- **A `package.json` that cannot be read** reads `Coach could not read this project's package.json`.
+- **An installed `node_modules/typescript/package.json` that cannot be read** reads `Coach could not read node_modules/typescript/package.json`, so the file named is the one that failed.
+- **A project with no `package.json`** reads `this project has no package.json`.
+
+Each keeps the same command, on its own line, and the same global-pin paragraph.
+
 A range an install can satisfy, such as `~7.0.2`, with nothing installed gets no wording: the install is the next step. A declaration Coach cannot read, such as a dist-tag, a `workspace:` reference, a URL or a git reference, is not judged and keeps its own reasons.
 
 The global-pin paragraph says that a bare `tsc` outside projects with their own pin becomes 7.0.2, and how to undo it with `mise unuse -g npm:typescript`. The pin does not change the project's package.json, lockfile or node_modules.
