@@ -12,11 +12,9 @@ import (
 // predicate cannot drift apart unnoticed.
 func TestTheWorkaroundFiresExactlyWhenTheUpstreamGrammarRejectsTheString(t *testing.T) {
 	var failures []string
-	for _, content := range everyAttributeContent([]byte{'a', 'Z', '&', ';', '1', '#', 'x', ' ', 'f', 'g'}, 4) {
-		for _, quote := range []string{`"`, `'`} {
-			if message := checkAttributeString(quote + content + quote); message != "" && len(failures) < 10 {
-				failures = append(failures, message)
-			}
+	for _, attribute := range everyQuotedAttribute([]byte{'a', 'Z', '&', ';', '1', '#', 'x', ' ', 'f', 'g'}, 4) {
+		if message := checkAttributeString(attribute); message != "" && len(failures) < 10 {
+			failures = append(failures, message)
 		}
 	}
 	if len(failures) > 0 {
@@ -24,21 +22,34 @@ func TestTheWorkaroundFiresExactlyWhenTheUpstreamGrammarRejectsTheString(t *test
 	}
 }
 
-// everyAttributeContent is every string of up to length of the symbols, the empty one included.
-func everyAttributeContent(symbols []byte, length int) []string {
-	contents := []string{""}
+// everyQuotedAttribute is every string of up to length of the symbols, the empty one included, in either quote.
+func everyQuotedAttribute(symbols []byte, length int) []string {
+	var quoted []string
+	for _, content := range everyString(symbols, length) {
+		quoted = append(quoted, `"`+content+`"`, `'`+content+`'`)
+	}
+	return quoted
+}
+
+func everyString(symbols []byte, length int) []string {
+	all := []string{""}
 	last := []string{""}
 	for range length {
-		var next []string
-		for _, prefix := range last {
-			for _, symbol := range symbols {
-				next = append(next, prefix+string(symbol))
-			}
-		}
-		contents = append(contents, next...)
-		last = next
+		last = appendEachSymbol(last, symbols)
+		all = append(all, last...)
 	}
-	return contents
+	return all
+}
+
+// appendEachSymbol is every string made of one of prefixes and one of the symbols.
+func appendEachSymbol(prefixes []string, symbols []byte) []string {
+	var next []string
+	for _, prefix := range prefixes {
+		for _, symbol := range symbols {
+			next = append(next, prefix+string(symbol))
+		}
+	}
+	return next
 }
 
 func checkAttributeString(attribute string) string {

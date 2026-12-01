@@ -43,18 +43,22 @@ func TestRejectedAttributeAmpersandsAreExactlyTheShapesTheUpstreamGrammarRejects
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			var want []int
-			for ordinal, offset := range ampersandOffsets(c.source) {
-				if containsInt(c.rejected, ordinal) {
-					want = append(want, offset)
-				}
-			}
+			want := ampersandsAtOrdinals(c.source, c.rejected)
 			got := rejectedAttributeAmpersands([]byte(c.source))
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("rejected ampersands of %q = %v; want %v", c.source, got, want)
 			}
 		})
 	}
+}
+
+// ampersandsAtOrdinals is the offsets of the ampersands of source at the given ordinals among its ampersands.
+func ampersandsAtOrdinals(source string, ordinals []int) []int {
+	var offsets []int
+	for _, ordinal := range ordinals {
+		offsets = append(offsets, ampersandOffsets(source)[ordinal])
+	}
+	return offsets
 }
 
 func ampersandOffsets(source string) []int {
@@ -65,13 +69,4 @@ func ampersandOffsets(source string) []int {
 		}
 	}
 	return offsets
-}
-
-func containsInt(values []int, want int) bool {
-	for _, v := range values {
-		if v == want {
-			return true
-		}
-	}
-	return false
 }
