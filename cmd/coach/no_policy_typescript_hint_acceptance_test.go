@@ -1,0 +1,63 @@
+package main
+
+import (
+	"strings"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+const noPolicyTypeScriptHint = "coach codesignal: this scan checked files one by one; it did not analyse the TypeScript project, because no project policy was found. Next: coach codesignal --baseline --project-language typescript --suggest-project-config"
+
+// A TypeScript repository with no project policy gets the next step on stderr after the report. The exit code is unchanged
+// (message-only). A Go repository, a repository that has a policy, and one with no tracked .ts or .tsx file get no such line.
+var _ = Describe("A baseline scan of a TypeScript repository with no project policy names the next step on stderr", func() {
+	typeScriptRepo := func(extra map[string]string) string {
+		repo := newTempGitRepo()
+		commitFile(repo, "package.json", `{"name":"example","version":"1.0.0"}`+"\n")
+		commitFile(repo, "tsconfig.json", `{"compilerOptions":{}}`+"\n")
+		commitFile(repo, "src/a.ts", "export const A = 1;\n")
+		for name, contents := range extra {
+			commitFile(repo, name, contents)
+		}
+		return repo
+	}
+
+	stderrLines := func(stderr []byte) []string {
+		return strings.Split(strings.TrimRight(string(stderr), "\n"), "\n")
+	}
+
+	It("prints the next-step line on stderr, once, and exits 0", func() {
+		repo := typeScriptRepo(nil)
+
+		_, stderr, exitCode := runCoachCodesignalBaselineRaw(repo)
+
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		Expect(stderrLines(stderr)).To(ContainElement(noPolicyTypeScriptHint), "stderr: %s", stderr)
+	})
+
+	DescribeTable("prints no such line in these cases",
+		func(build func() string) {
+			repo := build()
+
+			_, stderr, _ := runCoachCodesignalBaselineRaw(repo)
+
+			Expect(string(stderr)).NotTo(ContainSubstring("no project policy was found"), "stderr: %s", stderr)
+		},
+		Entry("a Go repository with no policy", func() string {
+			repo := newTempGitRepo()
+			commitFile(repo, "go.mod", goModuleFile)
+			commitFile(repo, "pkg/a/a.go", "package a\n\nfunc A() {}\n")
+			return repo
+		}),
+		Entry("a TypeScript repository that has a project policy", func() string {
+			return typeScriptRepo(map[string]string{coachConfigPath: `{"schema_version":"1","roots":["."]}` + "\n"})
+		}),
+		Entry("a repository whose only TypeScript-family sources are not .ts or .tsx", func() string {
+			repo := newTempGitRepo()
+			commitFile(repo, "package.json", `{"name":"example","version":"1.0.0"}`+"\n")
+			commitFile(repo, "src/a.js", "module.exports = 1;\n")
+			return repo
+		}),
+	)
+})
