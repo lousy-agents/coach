@@ -52,22 +52,23 @@ func routedPrepareCompiler(action projectreadiness.NextAction, readiness project
 	case !menuOffersExecutableChoice(menu):
 		action.Executable = false
 		action.Choices = nil
-		action.Detail = noSetupChoiceDetail(menu, readiness.Checks.PackageManager)
+		action.Detail = noSetupChoiceDetail(menu, readiness.Checks)
 	default:
 		action.Detail = ScanSetupOfferRemediation(readiness.Checks.Compiler.Code, menu, policy)
 	}
 	return action
 }
 
-// noSetupChoiceDetail is what a step with nothing to run says. Ambiguous manifest contexts, and a package manager that
-// failed its own check (a lockfile for one Coach does not support), get the reasons, because installing is not what
-// they need; otherwise the user installs their dependencies themselves and reruns the check, as the lockfile (or its
-// absence) allows.
-func noSetupChoiceDetail(menu Menu, packageManager projectreadiness.Check) string {
+// noSetupChoiceDetail is what a step with nothing to run says. Ambiguous manifest contexts, a package manager that failed
+// its own check (a lockfile for one Coach does not support), and a declaration an install cannot change the outcome of
+// get the reasons, because installing is not what they need; otherwise the user installs their dependencies themselves
+// and reruns the check, as the lockfile (or its absence) allows.
+func noSetupChoiceDetail(menu Menu, checks projectreadiness.Checks) string {
 	const cannotInstall = "Coach cannot install TypeScript for this project. "
 	const rerun = ", then rerun this command to see which TypeScript version it installed."
+	packageManager := checks.PackageManager
 	switch {
-	case withheldForManifestContext(menu):
+	case withheldForManifestContext(menu) || !installCanChange(checks.Compiler):
 		return WithheldChoicesSummary(menu.Withheld)
 	case packageManager.State == projectreadiness.Pass && packageManager.Kind != "":
 		return cannotInstall + "Run " + packageManager.Kind + " install" + rerun
