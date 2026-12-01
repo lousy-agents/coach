@@ -38,25 +38,22 @@ function resolveRelative(fromVirtualPath, specifier, paths) {
     return probeCandidates(joined, paths);
 }
 /**
- * Tries, in order: the exact path; a `.js`/`.jsx`/`.mjs`/`.cjs` specifier
- * rewritten to `.ts`/`.tsx`/`.mts`/`.cts`; `.ts`/`.tsx`/`.d.ts` appended; and `/index.ts`/`/index.tsx`.
+ * Tries, in order: a `.js`/`.jsx`/`.mjs`/`.cjs` specifier rewritten to
+ * `.ts`/`.tsx`/`.mts`/`.cts`; the exact path; then `.ts`/`.tsx`/`.d.ts` appended and `/index.ts`/`/index.tsx`, to the
+ * rewritten path and to the exact one, because `./odd.cjs` can name `odd.cjs.ts` or a directory `odd.cjs`.
  */
 function probeCandidates(base, paths) {
     const rewritten = emittedToSourceExtension(base);
-    const candidates = [
-        rewritten,
-        base,
-        `${rewritten}.ts`,
-        `${rewritten}.tsx`,
-        `${rewritten}.d.ts`,
-        `${rewritten}/index.ts`,
-        `${rewritten}/index.tsx`,
-    ];
+    const candidates = [rewritten, base, ...appendedCandidates(rewritten), ...appendedCandidates(base)];
     for (const candidate of candidates) {
         if (paths.has(candidate))
             return candidate;
     }
     return undefined;
+}
+/** What a path with no extension to rewrite can name: the path plus a source extension, or a directory's index. */
+function appendedCandidates(path) {
+    return [`${path}.ts`, `${path}.tsx`, `${path}.d.ts`, `${path}/index.ts`, `${path}/index.tsx`];
 }
 function matchPathAlias(specifier, aliases, paths) {
     const pattern = bestMatchingPattern(specifier, Object.keys(aliases.paths));
