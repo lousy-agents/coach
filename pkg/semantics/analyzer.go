@@ -39,9 +39,16 @@ func (a *Analyzer) AnalyzeBytes(ctx context.Context, in FileInput) (*Result, err
 	if err != nil {
 		return nil, err
 	}
-	defer tree.Close()
+	defer func() { tree.Close() }()
 
 	root := tree.RootNode()
+	if root.HasError() && in.Language == LanguageTSX {
+		if recovered, _ := reparseWithoutRejectedAmpersands(ctx, sp, in.Content); recovered != nil {
+			tree.Close()
+			tree = recovered
+			root = tree.RootNode()
+		}
+	}
 	if root.HasError() {
 		issues := collectSyntaxIssues(root)
 		result := &Result{

@@ -95,7 +95,7 @@ func tsxWithAmpersandAttribute(attribute string) string {
 }
 
 var _ = Describe("A TSX file whose JSX attribute string holds an ampersand the upstream grammar rejects (GitHub issue #1082)", func() {
-	It("analyses the stock create-next-app page.tsx: no syntax error, and its imports and components are found", func() {
+	It("analyses the stock create-next-app page.tsx: no syntax error, and its imports and functions are found", func() {
 		result, err := analyzeAmpersandTSX(createNextAppPageTSX)
 
 		Expect(err).NotTo(HaveOccurred())
@@ -103,8 +103,8 @@ var _ = Describe("A TSX file whose JSX attribute string holds an ampersand the u
 		Expect(result.SyntaxErrors).To(BeEmpty())
 		Expect(result.Imports).To(HaveLen(1))
 		Expect(result.Imports[0].Path).To(Equal("next/image"))
-		Expect(result.ReactComponents).To(HaveLen(1))
-		Expect(result.ReactComponents[0].Name).To(Equal("Home"))
+		Expect(result.CognitiveComplexity).To(HaveLen(1))
+		Expect(result.CognitiveComplexity[0].Name).To(Equal("Home"))
 	})
 
 	DescribeTable("a string that the upstream grammar rejects parses, whatever the quote",
@@ -166,6 +166,50 @@ var _ = Describe("A TSX file whose JSX attribute string holds an ampersand the u
 		Expect(string(encoded)).NotTo(ContainSubstring("Q_Zb"))
 		Expect(strings.Contains(string(encoded), "&")).To(BeFalse(), "nothing in the result quotes the attribute: %s", encoded)
 	})
+
+	It("lets a rule that reads an attribute string read the original bytes: a tab panel's label keeps its ampersand", func() {
+		source := "\"use client\";\n\nexport function TabHost() {\n  return (\n    <div role=\"tabpanel\" aria-label=\"Q&Zb\">\n      a\n    </div>\n  );\n}\n"
+
+		result, err := analyzeAmpersandTSX(source)
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(result.ReactComponents).To(HaveLen(1))
+		Expect(result.ReactComponents[0].WorkspaceBranches).To(HaveLen(1))
+		Expect(result.ReactComponents[0].WorkspaceBranches[0].Label).To(Equal("Q&Zb"))
+	})
+
+	It("keeps the original result for a genuine error: the ampersand's own syntax issue is among those reported, at its own place", func() {
+		source := "function App() {\n  const broken = ;\n  return <a href=\"a&b\">x</a>;\n}\n"
+
+		result, err := analyzeAmpersandTSX(source)
+
+		Expect(err).To(HaveOccurred())
+		Expect(result.ParseStatus).To(Equal(semantics.ParseStatus("syntax_errors")))
+		ampersand := uint(strings.Index(source, "&b"))
+		var starts []uint
+		for _, issue := range result.SyntaxErrors {
+			starts = append(starts, issue.Location.StartByte)
+		}
+		Expect(starts).To(ContainElement(ampersand), "the issues of the original parse: %+v", result.SyntaxErrors)
+	})
+
+	It("leaves a TypeScript file alone: JSX is not valid there, whatever the ampersand", func() {
+		result, err := mustAnalyzer().AnalyzeBytes(context.Background(), semantics.FileInput{Path: "page.ts", Language: semantics.LanguageTypeScript, Content: []byte("export const a = <a href=\"a&b\">x</a>;\n")})
+
+		Expect(err).To(HaveOccurred())
+		Expect(result.ParseStatus).To(Equal(semantics.ParseStatus("syntax_errors")))
+	})
+
+	DescribeTable("a string with spacing around the equals sign parses",
+		func(attribute string) {
+			result, err := analyzeAmpersandTSX(tsxWithAmpersandAttribute(attribute))
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result.ParseStatus).To(Equal(semantics.ParseStatus("ok")))
+		},
+		Entry("spaces", `href = "a&b"`),
+		Entry("a line break", "href=\n\"a&b\""),
+	)
 
 	It("still reports a genuine syntax error in a file that also holds the ampersand shape", func() {
 		source := "export default function Page() {\n  const broken = ;\n  return <a href=\"a&b\">x</a>;\n}\n"
