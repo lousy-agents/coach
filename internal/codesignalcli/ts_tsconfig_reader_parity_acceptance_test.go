@@ -1,6 +1,7 @@
 package codesignalcli
 
 import (
+	"slices"
 	"sort"
 
 	"github.com/lousy-agents/coach/internal/tstestutil"
@@ -50,7 +51,7 @@ type parityRepository struct {
 }
 
 func parityEntries() []TableEntry {
-	return parityEntriesOf(append(parityRowsAtTheRepositoryRoot(), parityRowsWithAnotherRoot()...))
+	return parityEntriesOf(slices.Concat(parityRowsAtTheRepositoryRoot(), parityRowsWithAnotherRoot(), parityRowsWithKnownDifferences()))
 }
 
 func parityEntriesOf(rows []parityRepository) []TableEntry {
