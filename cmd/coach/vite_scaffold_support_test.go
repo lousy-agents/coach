@@ -98,6 +98,7 @@ func expectCompleteUnderDefaultScope(scaffold viteScaffold) {
 	ExpectWithOffset(1, report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s", stdout)
 	ExpectWithOffset(1, report.ProjectCoverage.Counts["files_analyzed"]).To(Equal(scaffold.sources), "%+v", report.ProjectCoverage)
 	ExpectWithOffset(1, report.ProjectCoverage.Complete).To(BeTrue(), "%+v", report.ProjectCoverage)
+	ExpectWithOffset(1, report.ProjectCoverage.Counts).NotTo(HaveKey("files_listed_by_multiple_projects"), "the scaffold's projects list disjoint files: %+v", report.ProjectCoverage)
 	ExpectWithOffset(1, exitCode).To(Equal(0), "stderr: %s", stderr)
 }
 

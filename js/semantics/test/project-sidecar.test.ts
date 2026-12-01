@@ -16,6 +16,7 @@ import { before, describe, test } from "node:test";
 import { createVirtualFileSystem } from "typescript/unstable/fs";
 
 import { analyzeProject } from "../dist/project-sidecar/analyze.js";
+import { cycleDiagnostics } from "../dist/project-sidecar/reference-cycles.js";
 import { buildProjectSnapshot, toVirtualPath } from "../dist/project-sidecar/vfs.js";
 
 import {
@@ -1971,6 +1972,37 @@ describe("tsconfig references (#628)", () => {
     assert.deepEqual(codes(response), ["ts_reference_cycle"], JSON.stringify(response.coverage.diagnostics));
   });
 
+  test("a config reached by two paths, one of them through a cycle, is reported as part of exactly one cycle", async () => {
+    const { response, exitCode } = await runSidecar({
+      roots: ["."],
+      files: [
+        file("a/tsconfig.json", JSON.stringify({ compilerOptions: bundler, include: ["src"], references: [{ path: "../b" }, { path: "../c" }] })),
+        file("a/src/a.ts", `export const a = 1;\n`),
+        file("b/tsconfig.json", JSON.stringify({ compilerOptions: bundler, include: ["src"], references: [{ path: "../c" }] })),
+        file("b/src/b.ts", `export const b = 1;\n`),
+        file("c/tsconfig.json", JSON.stringify({ compilerOptions: bundler, include: ["src"], references: [{ path: "../b" }] })),
+        file("c/src/c.ts", `export const c = 1;\n`),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.deepEqual(codes(response), ["ts_reference_cycle"], "c is reached from a and from b; the b-c cycle is one cycle: " + JSON.stringify(response.coverage.diagnostics));
+  });
+
+  test("a reference with an empty path names no config and is not a cycle", async () => {
+    const { response, exitCode } = await runSidecar({
+      roots: ["."],
+      files: [
+        file("tsconfig.json", JSON.stringify({ compilerOptions: bundler, include: ["src"], references: [{ path: "" }] })),
+        file("src/a.ts", `export const a = 1;\n`),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.ok(!codes(response).includes("ts_reference_cycle"), JSON.stringify(response.coverage.diagnostics));
+    assert.equal(response.coverage.counts?.files_analyzed, 1);
+  });
+
   test("a reference that does not resolve, inside the roots, is named and makes the model incomplete", async () => {
     const { response, exitCode } = await runSidecar({
       roots: ["."],
@@ -2085,12 +2117,13 @@ describe("tsconfig references (#628)", () => {
     assert.deepEqual(codes(response), [], JSON.stringify(response.coverage.diagnostics));
   });
 
-  test("a file two projects list is analysed once, by the first config in sorted path order, and counted once in one aggregate", async () => {
+  test("a file two projects list is analysed once, by the first config in sorted path order, and counted once in one aggregate, while a file only one project lists is not counted", async () => {
     const { response, exitCode } = await runSidecar({
       roots: ["."],
       files: [
         file("tsconfig.json", `{ "files": [], "references": [{ "path": "./b" }, { "path": "./a" }] }`),
-        file("a/tsconfig.json", JSON.stringify({ compilerOptions: { ...bundler, paths: { "@y": ["./y.ts"] } }, include: ["../shared"] })),
+        file("a/tsconfig.json", JSON.stringify({ compilerOptions: { ...bundler, paths: { "@y": ["./y.ts"] } }, include: ["../shared", "own"] })),
+        file("a/own/o.ts", `export const own = 1;\n`),
         file("a/y.ts", `export const fromA = 1;\n`),
         file("b/tsconfig.json", JSON.stringify({ compilerOptions: { ...bundler, paths: { "@y": ["./y.ts"] } }, include: ["../shared"] })),
         file("b/y.ts", `export const fromB = 1;\n`),
@@ -2102,5 +2135,32 @@ describe("tsconfig references (#628)", () => {
     assert.equal(response.coverage.counts?.files_listed_by_multiple_projects, 1, JSON.stringify(response.coverage.counts));
     assert.deepEqual(edgeTargetsFrom(response, "file:shared/x.ts"), ["file:a/y.ts"], "a/tsconfig.json sorts before b/tsconfig.json");
     assert.equal(response.coverage.diagnostics?.filter((d) => d.path === "shared/x.ts").length ?? 0, 0, "one aggregate count, no per-file message");
+  });
+});
+
+describe("cycleDiagnostics (#628)", () => {
+  /** A graph that fails the test, instead of hanging it, once a walk looks configs up more often than visiting each once allows. */
+  class BoundedGraph extends Map<string, string[]> {
+    lookups = 0;
+    constructor(private readonly limit: number) {
+      super();
+    }
+    override get(key: string): string[] | undefined {
+      if (++this.lookups > this.limit) throw new Error(`more than ${this.limit} lookups: a config is visited more than once`);
+      return super.get(key);
+    }
+  }
+
+  test("a deep diamond of references with no cycle gets no diagnostic, and visits each config once", () => {
+    const layers = 40;
+    const graph = new BoundedGraph(4 * layers);
+    for (let layer = 0; layer < layers; layer++) {
+      graph.set(`l${layer}x`, [`l${layer + 1}x`, `l${layer + 1}y`]);
+      graph.set(`l${layer}y`, [`l${layer + 1}x`, `l${layer + 1}y`]);
+    }
+    graph.set(`l${layers}x`, []);
+    graph.set(`l${layers}y`, []);
+
+    assert.deepEqual(cycleDiagnostics(graph), []);
   });
 });
