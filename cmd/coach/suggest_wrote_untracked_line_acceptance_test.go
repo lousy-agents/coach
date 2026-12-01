@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -16,10 +15,15 @@ const wroteUntrackedPolicyLine = "coach codesignal: wrote .lousy-agents/coach.js
 // "(untracked)" word is only printed when the file really is untracked. The claim that the next scan reads the file from
 // disk is checked, not assumed, by running that next scan.
 var _ = Describe("Approving a TypeScript --suggest-project-config candidate names the file it wrote and the next step", Label("ts-project-backend"), func() {
+	BeforeEach(func() {
+		skipWithoutRealTypeScriptCompiler()
+	})
+
 	It("writes the policy untracked, prints the line on stderr, and the next scan reads that file from disk", func() {
 		repo := newTempGitRepo()
-		commitFile(repo, "package.json", `{"name":"example","version":"1.0.0"}`+"\n")
-		commitFile(repo, "tsconfig.json", `{"compilerOptions":{}}`+"\n")
+		commitFile(repo, "package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
+		installRealTypescriptCompiler(repo, true)
+		commitFile(repo, "tsconfig.json", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"}}`+"\n")
 		commitFile(repo, "src/a.ts", "export const A = 1;\n")
 
 		_, stderr, _, exitCode := runCoachBinaryWithControllingTerminal(commandPath, repo, stubToolchainEnv(pathWithStubNode("v24.9.9")), discoveredAuthoringSessionAnswers,
@@ -28,7 +32,7 @@ var _ = Describe("Approving a TypeScript --suggest-project-config candidate name
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 		_, err := os.ReadFile(filepath.Join(repo, coachConfigPath))
 		Expect(err).NotTo(HaveOccurred(), "approval writes the canonical policy; stderr: %s", stderr)
-		Expect(strings.Split(strings.TrimRight(string(stderr), "\n"), "\n")).To(ContainElement(wroteUntrackedPolicyLine), "stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring(wroteUntrackedPolicyLine), "the terminal capture prefixes the line with the prompt marker, so match the line's text: stderr: %s", stderr)
 		Expect(gitStatusPorcelain(repo)).To(ContainSubstring("?? .lousy-agents/"), "the line says (untracked), so the file must be untracked")
 
 		stdout, nextStderr, nextExit := runCoachCodesignalBaselineRaw(repo, "--format=json")

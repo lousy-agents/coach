@@ -7,6 +7,7 @@ import (
 	"bufio"
 	"io"
 
+	"github.com/lousy-agents/coach/internal/codesignalcli/gitrepo"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectconfig"
 	"github.com/lousy-agents/coach/pkg/projectmodel"
 )
@@ -89,6 +90,15 @@ type Result struct {
 	// broken pipe or full disk on the other end). Only meaningful when
 	// Approved is true and ValidationError is nil.
 	WriteError error
+
+	// WrittenPath is the repository-relative, slash-separated path the approved
+	// candidate was written to. It is empty when the candidate was emitted to
+	// candidateOut instead.
+	WrittenPath string
+
+	// WrittenUntracked reports whether the git index held no entry for
+	// WrittenPath after the write. It is false when the index cannot be read.
+	WrittenUntracked bool
 }
 
 // finalizeApprovedCandidate validates result's collected fields and either
@@ -138,7 +148,16 @@ func finalizeApprovedCandidate(result Result, dir string, candidateOut io.Writer
 		result.WriteError = writeErr
 		return result
 	}
+	result.WrittenPath = clean
+	result.WrittenUntracked = pathIsUntracked(dir, clean)
 	return result
+}
+
+// pathIsUntracked reports whether the git index holds no entry for path. An index that cannot be read says nothing about
+// the path, so that case is not reported as untracked.
+func pathIsUntracked(dir, path string) bool {
+	at, err := gitrepo.IndexEntries(gitrepo.RunBytes, dir, path)
+	return err == nil && len(at.Entries) == 0
 }
 
 func collectAuthoringAnswers(in io.Reader, transcript io.Writer, discovered projectmodel.TSRootDiscoveryResult) Result {

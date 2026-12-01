@@ -31,5 +31,12 @@ func reportAuthoringResult(result configauthoring.Result, stderr *os.File) int {
 		fmt.Fprintf(stderr, "%s: %s\n", authorTSUsagePrefix, result.WriteError)
 		return 2
 	}
+	if result.WrittenPath != "" {
+		untracked := ""
+		if result.WrittenUntracked {
+			untracked = " (untracked)"
+		}
+		fmt.Fprintf(stderr, "coach codesignal: wrote %s%s. The next scan reads it from disk; commit it to share it. Next: coach codesignal --baseline\n", result.WrittenPath, untracked)
+	}
 	return 0
 }
