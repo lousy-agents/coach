@@ -7,7 +7,7 @@ import (
 	"github.com/lousy-agents/coach/pkg/semantics"
 )
 
-func classifySourceFile(file gitrepo.SelectedFile, goProduction map[string]bool, buildTarget string, config tsConfig, hasTSConfig bool) string {
+func classifySourceFile(file gitrepo.SelectedFile, goProduction map[string]bool, buildTarget string, configs tsConfigSet, hasTSConfig bool) string {
 	switch file.Language {
 	case semantics.LanguageGo:
 		if goProduction[file.Path] {
@@ -24,7 +24,7 @@ func classifySourceFile(file gitrepo.SelectedFile, goProduction map[string]bool,
 		if isTypeScriptTestPath(file.Path) {
 			return TestOnly
 		}
-		if hasTSConfig && config.selects(file.Path) {
+		if hasTSConfig && configs.selects(file.Path) {
 			return Production
 		}
 		return Unknown

@@ -25,13 +25,23 @@ export function computeRootScopes(
     .map((root) => rootScopeFor(root, projects, snapshot, visited, unlisted, listedPaths, listedJavaScript));
 }
 
-/** The files the opened projects list (rootFiles), wherever each project's tsconfig is. */
-function listedByAnyProject(projects: readonly Project[], snapshot: ProjectSnapshot): Set<string> {
-  const listed = new Set<string>();
+/** The files the opened projects list (rootFiles), wherever each project's tsconfig is, with how many projects list each. */
+function listingCounts(projects: readonly Project[], snapshot: ProjectSnapshot): Map<string, number> {
+  const counts = new Map<string, number>();
   for (const project of projects) {
-    for (const virtualPath of project.rootFiles) listed.add(snapshot.canonicalizeVirtualPath(virtualPath));
+    const own = new Set([...project.rootFiles].map((virtualPath) => snapshot.canonicalizeVirtualPath(virtualPath)));
+    for (const path of own) counts.set(path, (counts.get(path) ?? 0) + 1);
   }
-  return listed;
+  return counts;
+}
+
+function listedByAnyProject(projects: readonly Project[], snapshot: ProjectSnapshot): Set<string> {
+  return new Set(listingCounts(projects, snapshot).keys());
+}
+
+/** How many files more than one opened project lists. Such a file is analysed once, by the first project in sorted order. */
+export function countFilesListedByMultipleProjects(projects: readonly Project[], snapshot: ProjectSnapshot): number {
+  return [...listingCounts(projects, snapshot).values()].filter((count) => count > 1).length;
 }
 
 /**

@@ -9,13 +9,22 @@ import (
 // tsConfig is what this package reads of a tsconfig.json to label a file production or unknown for the file-local scan.
 // It never feeds project coverage: whether a source was listed is decided by the project analysis's own resolver (#1065).
 type tsConfig struct {
-	// Path-only; npm package extends are not resolved. Non-string (e.g. TS 5
-	// multi-base arrays) is ignored so the rest of the file still parses.
-	Extends string   `json:"extends"`
+	// A string or, from TypeScript 5, an array of them, as written. Anything else is ignored so the rest of the file
+	// still parses.
+	Extends []string `json:"-"`
 	Include []string `json:"include"`
 	Exclude []string `json:"exclude"`
 	// Non-nil distinguishes explicit "files": [] (selects nothing) from omitted.
 	Files *[]string `json:"files"`
+	// Only the config's own references, as written: they are never inherited through extends.
+	References []tsReference `json:"references"`
+}
+
+type tsReference struct {
+	Path string `json:"path"`
+	// Absolute is whether the path, as written, is an absolute path or has a drive letter. It is set when the config is
+	// read, because the path is then written with "/" and the written form is what tells.
+	Absolute bool `json:"-"`
 }
 
 // isTSConfigPathSpecifier is true for ./ ../ .\ ..\ or absolute paths only.
@@ -50,40 +59,45 @@ func (c tsConfig) matchesInclude(path string) bool {
 	return c.Files == nil
 }
 
-// UnmarshalJSON accepts only string extends; other shapes leave Extends empty
+// UnmarshalJSON accepts an extends that is a string or an array of strings; any other shape leaves Extends empty
 // without failing the whole config.
 func (c *tsConfig) UnmarshalJSON(data []byte) error {
 	type tsConfigAlias tsConfig
 	var aux struct {
-		Extends json.RawMessage `json:"extends"`
+		Extends    json.RawMessage `json:"extends"`
+		References json.RawMessage `json:"references"`
 		tsConfigAlias
 	}
 	if err := json.Unmarshal(data, &aux); err != nil {
 		return err
 	}
 	*c = tsConfig(aux.tsConfigAlias)
-	if len(aux.Extends) > 0 {
-		var extends string
-		if err := json.Unmarshal(aux.Extends, &extends); err == nil {
-			c.Extends = extends
-		}
+	c.Extends = extendsList(aux.Extends)
+	// A malformed references value drops the references, not the config's own patterns.
+	var references []tsReference
+	if err := json.Unmarshal(aux.References, &references); err == nil {
+		c.References = references
 	}
 	return nil
 }
 
-// rebaseTSConfigPatterns prefixes patterns with baseDir relative to snapshotRoot
-// (TS resolves them against the declaring config's directory). Nil stays nil.
-func rebaseTSConfigPatterns(snapshotRoot, baseDir string, patterns []string) []string {
-	if patterns == nil {
+// extendsList reads an extends value: one base, or the bases of a TypeScript 5 array, in order. A non-string element is
+// skipped, and any other shape names no base.
+func extendsList(raw json.RawMessage) []string {
+	var single string
+	if err := json.Unmarshal(raw, &single); err == nil {
+		return []string{single}
+	}
+	var elements []json.RawMessage
+	if err := json.Unmarshal(raw, &elements); err != nil {
 		return nil
 	}
-	relBaseDir, err := filepath.Rel(snapshotRoot, baseDir)
-	if err != nil {
-		return patterns
+	var bases []string
+	for _, element := range elements {
+		var base string
+		if err := json.Unmarshal(element, &base); err == nil {
+			bases = append(bases, base)
+		}
 	}
-	rebased := make([]string, len(patterns))
-	for i, pattern := range patterns {
-		rebased[i] = filepath.ToSlash(filepath.Join(relBaseDir, pattern))
-	}
-	return rebased
+	return bases
 }

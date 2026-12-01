@@ -36,7 +36,7 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 		})
 	}
 
-	const buildClause = " To analyse %s, add %s to the include of the tsconfig.json that covers the root, or take %s out of its exclude; check first whether that file also drives your build. Only one tsconfig per root is analysed (#628)."
+	const buildClause = " To analyse %s, add %s to the include of the tsconfig.json that covers the root, or take %s out of its exclude; check first whether that file also drives your build. Coach reads each tsconfig.json under a root, and the configs they reference."
 	rootCause := func(files int, named string, optOut bool) string {
 		pronoun, object, was, noun := "it", "it", "was", "file"
 		if files != 1 {
@@ -252,7 +252,7 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 			Expect(coverage).NotTo(BeNil(), "stdout: %.400s", stdout)
 			layer := diagnosticsWithCode(coverage, domain.DiagLayerSourcesUnlisted)
 			Expect(layer).To(HaveLen(1), "%+v", coverage.Diagnostics)
-			Expect(layer[0].Message).To(Equal(`layer "tooling": 1 TypeScript file listed by no tsconfig.json read in this scan was not analysed, so the layer rules did not read it (test/a.test.ts). To analyse it, add it to the include of the tsconfig.json that covers the layer's files, or take it out of its exclude; check first whether that file also drives your build. Only one tsconfig per root is analysed (#628). To accept it as unanalysed, scan with --scope production instead.`))
+			Expect(layer[0].Message).To(Equal(`layer "tooling": 1 TypeScript file listed by no tsconfig.json read in this scan was not analysed, so the layer rules did not read it (test/a.test.ts). To analyse it, add it to the include of the tsconfig.json that covers the layer's files, or take it out of its exclude; check first whether that file also drives your build. Coach reads each tsconfig.json under a root, and the configs they reference. To accept it as unanalysed, scan with --scope production instead.`))
 			Expect(coverage.Complete).To(BeFalse(), "%+v", coverage)
 			Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
 		})

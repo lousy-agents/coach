@@ -158,6 +158,14 @@ description = "Install js/semantics dev dependencies (scripts skipped; js-build 
 run = "npm ci --ignore-scripts"
 dir = "js/semantics"
 
+[tasks.scaffolds-check]
+description = "Regenerate the committed create-vite scaffolds in a temporary directory and compare them with cmd/coach/testdata/scaffolds (needs the network; local only, in no workflow)"
+run = "node cmd/coach/testdata/scaffolds/regenerate.mjs check"
+
+[tasks.scaffolds-regenerate]
+description = "Regenerate the committed create-vite scaffolds in place (needs the network; local only, in no workflow)"
+run = "node cmd/coach/testdata/scaffolds/regenerate.mjs write"
+
 [tasks.js-build]
 description = "Typecheck and compile the TS package"
 run = "npm run build"
