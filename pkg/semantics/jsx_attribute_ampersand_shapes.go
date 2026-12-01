@@ -16,7 +16,7 @@ func rejectedAttributeAmpersands(content []byte) []int {
 		}
 		end := closingQuote(content, open)
 		if end < 0 {
-			break
+			continue
 		}
 		offsets = append(offsets, rejectedAmpersandsIn(content, open+1, end)...)
 		i = end
@@ -41,15 +41,15 @@ func rejectedAmpersandsIn(content []byte, from, end int) []int {
 
 // rejectedLoneAmpersand is whether an ampersand that ends at after, in a string that ends at end, is one the upstream
 // grammar rejects. Ampersands in a row pair off and are accepted; the one that is left over is rejected when it ends the
-// string, when letters follow it that no semicolon completes, or when a hash follows it that no digits and semicolon
-// complete.
+// string, when letters follow it that no semicolon completes or that outrun the longest name, or when a hash follows it that
+// no digits and semicolon complete or that outrun the longest number.
 func rejectedLoneAmpersand(content []byte, after, end int) bool {
 	if after == end {
 		return true
 	}
 	switch next := content[after]; {
 	case isASCIILetter(next):
-		return !endsWithSemicolon(content, runOf(content, after, end, isASCIILetter), end)
+		return !validNamedReference(content, after, end)
 	case next == '#':
 		return !validNumericReference(content, after+1, end)
 	}
