@@ -10,6 +10,7 @@ import (
 )
 
 // authoringRevision is the revision the coverage preview reads: the sources a scan of HEAD would analyse.
+// It is a constant, not a literal: the budget scan reads a literal second argument of a call named Run as a git subcommand.
 const authoringRevision = "HEAD"
 
 // readAuthoringSources is the source reader of guided authoring. It lists the paths tracked at HEAD and reads the
