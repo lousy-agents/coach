@@ -58,8 +58,7 @@ func commitParityRepository(repository parityRepository) (repo, head string) {
 	return repo, head
 }
 
-func sidecarListedProductionFiles(repo, head string) []string {
-	roots := []string{"."}
+func sidecarListedProductionFiles(repo, head string, roots []string) []string {
 	runtime, cleanup, err := PrepareTSRuntime(context.Background(), repo, roots)
 	Expect(err).NotTo(HaveOccurred())
 	DeferCleanup(cleanup)
