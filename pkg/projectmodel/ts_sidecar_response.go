@@ -9,10 +9,13 @@ import (
 func modelFromTSSidecarResponse(meta SnapshotMeta, opts TSSidecarOptions, resp projectbridge.Response, files []projectbridge.ProjectFile) Model {
 	raw := rootScopesFromWire(resp.RootScopes)
 	rules := sourceScope{testOnly: opts.TestOnly, includesTests: opts.IncludesTests, hides: isTypeScriptSkippedDirectory}
-	rootScopes := firstPartyUnlisted(raw, rules)
-	counts := resp.Coverage.Counts
+	rootScopes := firstPartyListedJavaScript(firstPartyUnlisted(raw, rules), rules)
+	listed := listedJavaScriptOutcomeOf(raw, rootScopes, resp.Coverage.Counts, rules)
+	counts := listed.counts
 	complete := resp.Coverage.Complete
 	diagnostics := diagnosticsFromWire(resp.Coverage.Diagnostics)
+	diagnostics = append(diagnostics, listed.diagnostics...)
+	complete = complete && !listed.incomplete
 	if gaps := rootScopeIncompleteDiagnostics(rootScopes); len(gaps) > 0 {
 		complete = false
 		diagnostics = append(diagnostics, gaps...)

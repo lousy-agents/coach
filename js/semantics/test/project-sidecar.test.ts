@@ -1101,14 +1101,19 @@ describe("root_scopes", () => {
       files: [
         file(
           "src/tsconfig.json",
-          JSON.stringify({ compilerOptions: { module: "commonjs", moduleResolution: "node10", allowJs: true } }),
+          JSON.stringify({
+            compilerOptions: { module: "commonjs", moduleResolution: "node10", resolveJsonModule: true },
+            include: ["*.ts", "data.json"],
+          }),
         ),
         file("src/a.ts", `export const a = 1;\n`),
-        // A .js file matched by the tsconfig's own include scope (allowJs)
-        // becomes a project root file -- a real candidate -- but this
-        // sidecar's edge extraction only incorporates .ts/.tsx sources
-        // (see edges.ts), so it is never added to the analyzed/visited set.
-        file("src/legacy.js", `module.exports.b = 1;\n`),
+        // A .json file matched by the tsconfig's own include scope
+        // (resolveJsonModule) becomes a project root file -- a real
+        // candidate -- but this sidecar's edge extraction only incorporates
+        // .ts/.tsx sources (see edges.ts), so it is never added to the
+        // analyzed/visited set. A JavaScript file is not this case: it is
+        // listed, never a candidate (project-sidecar-listed-javascript.test.ts).
+        file("src/data.json", `{"b":1}\n`),
       ],
     });
     assert.equal(exitCode, 0, JSON.stringify(response));
@@ -1120,7 +1125,7 @@ describe("root_scopes", () => {
     assert.equal(src?.candidate_files, 2, JSON.stringify(scopes));
     assert.equal(src?.analyzed_files, 1, JSON.stringify(scopes));
     assert.deepEqual(src?.analyzed_paths, ["src/a.ts"], JSON.stringify(scopes));
-    assert.deepEqual(src?.unanalyzed_paths, ["src/legacy.js"], JSON.stringify(scopes));
+    assert.deepEqual(src?.unanalyzed_paths, ["src/data.json"], JSON.stringify(scopes));
     assertRootScopePathInvariants(src!);
   });
 

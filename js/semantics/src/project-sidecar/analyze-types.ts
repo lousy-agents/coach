@@ -21,6 +21,7 @@ export class SidecarBackendError extends Error {}
 
 export interface AnalyzeOptions {
   files: readonly ProjectFile[];
+  listingPaths?: readonly string[];
   roots?: readonly string[];
   timeoutMs?: number;
   /** Test-only: injects a fixed synchronous delay before processing each

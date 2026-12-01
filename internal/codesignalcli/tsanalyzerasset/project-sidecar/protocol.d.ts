@@ -19,6 +19,11 @@ export interface Request {
     op: string;
     id: number;
     files: ProjectFile[];
+    /**
+     * Files a project may list but the analysis never reads (JavaScript sources): they exist in the snapshot, empty, so a
+     * tsconfig's include can list them, and are not `files`, so no input count or budget sees them.
+     */
+    listing_paths?: string[];
     roots?: string[];
     timeout_ms?: number;
 }
@@ -82,6 +87,8 @@ export interface RootScopeFact {
     unanalyzed_paths?: string[];
     unlisted_paths?: string[];
     listed_files?: number;
+    /** The JavaScript-family files under the root that an opened project lists. They are not candidates. */
+    listed_javascript_paths?: string[];
 }
 export declare const KIND_POSSIBLE_CALL_REACHABILITY = "possible_call_reachability";
 /** One node in a ReachabilityFactWire.path, mirroring internal/projectbridge.ReachabilityStepFact. */
