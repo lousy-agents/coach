@@ -5,11 +5,13 @@ import (
 	"testing"
 )
 
-var rejectedShapeCases = []struct {
+type rejectedShapeCase struct {
 	name     string
 	source   string
 	rejected []int
-}{
+}
+
+var rejectedShapeCases = []rejectedShapeCase{
 	{"an ampersand and a letter, double quotes", `<a href="a&b">`, []int{0}},
 	{"an ampersand and a letter, single quotes", `<a href='a&b'>`, []int{0}},
 	{"an ampersand that starts the string", `<a href="&b">`, []int{0}},
@@ -43,13 +45,15 @@ var rejectedShapeCases = []struct {
 // never rewritten. rejected holds the ordinals, among the ampersands of the source, of the ones that are candidates.
 func TestRejectedAttributeAmpersandsAreExactlyTheShapesTheUpstreamGrammarRejects(t *testing.T) {
 	for _, c := range rejectedShapeCases {
-		t.Run(c.name, func(t *testing.T) {
-			want := ampersandsAtOrdinals(c.source, c.rejected)
-			got := rejectedAttributeAmpersands([]byte(c.source))
-			if !reflect.DeepEqual(got, want) {
-				t.Errorf("rejected ampersands of %q = %v; want %v", c.source, got, want)
-			}
-		})
+		t.Run(c.name, c.check)
+	}
+}
+
+func (c rejectedShapeCase) check(t *testing.T) {
+	want := ampersandsAtOrdinals(c.source, c.rejected)
+	got := rejectedAttributeAmpersands([]byte(c.source))
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("rejected ampersands of %q = %v; want %v", c.source, got, want)
 	}
 }
 
