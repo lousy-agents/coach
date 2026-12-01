@@ -83,19 +83,32 @@ func (c *tsConfig) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// rebaseTSConfigPatterns prefixes patterns with baseDir relative to snapshotRoot
-// (TS resolves them against the declaring config's directory). Nil stays nil.
-func rebaseTSConfigPatterns(snapshotRoot, baseDir string, patterns []string) []string {
+// configDirVariable is TypeScript's template for the directory of the config that is being resolved. In a base config it
+// names the directory of the config that extends it, not the base's own.
+const configDirVariable = "${configDir}"
+
+// rebaseTSConfigPatterns prefixes patterns with declaringDir relative to snapshotRoot (TS resolves them against the
+// declaring config's directory), and replaces ${configDir} with configDir, the directory of the config at the head of
+// the extends chain. Nil stays nil.
+func rebaseTSConfigPatterns(snapshotRoot, declaringDir, configDir string, patterns []string) []string {
 	if patterns == nil {
 		return nil
 	}
-	relBaseDir, err := filepath.Rel(snapshotRoot, baseDir)
+	relDeclaring, err := filepath.Rel(snapshotRoot, declaringDir)
+	if err != nil {
+		return patterns
+	}
+	relConfig, err := filepath.Rel(snapshotRoot, configDir)
 	if err != nil {
 		return patterns
 	}
 	rebased := make([]string, len(patterns))
 	for i, pattern := range patterns {
-		rebased[i] = filepath.ToSlash(filepath.Join(relBaseDir, pattern))
+		if rest, found := strings.CutPrefix(pattern, configDirVariable); found {
+			rebased[i] = filepath.ToSlash(filepath.Join(relConfig, rest))
+			continue
+		}
+		rebased[i] = filepath.ToSlash(filepath.Join(relDeclaring, pattern))
 	}
 	return rebased
 }

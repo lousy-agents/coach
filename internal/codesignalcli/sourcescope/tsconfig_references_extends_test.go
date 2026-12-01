@@ -2,15 +2,16 @@ package sourcescope
 
 import "testing"
 
-func TestReferencedConfigInheritsFromItsExtendsRelativeToItsOwnDirectory(t *testing.T) {
+// A dot directory is never walked, so only a reference reaches the config in it.
+func TestReferencedConfigInheritsFromItsExtendsRelativeToTheBasesDirectory(t *testing.T) {
 	labels := classifyTS(t, map[string]string{
-		"tsconfig.json":     `{"files":[],"references":[{"path":"pkg"}]}`,
-		"pkg/tsconfig.json": `{"extends":"../base.json"}`,
-		"base.json":         `{"include":["lib"]}`,
-	}, "lib/a.ts", "pkg/lib/a.ts", "other/a.ts")
+		"tsconfig.json":      `{"files":[],"references":[{"path":".pkg"}]}`,
+		".pkg/tsconfig.json": `{"extends":"../tsconfig.base.json"}`,
+		"tsconfig.base.json": `{"include":["lib"]}`,
+	}, "lib/a.ts", ".pkg/lib/a.ts", "other/a.ts")
 
-	// The base's include is relative to the base's directory, the repository root, not to the referencing pkg.
-	want := map[string]string{"lib/a.ts": Production, "pkg/lib/a.ts": Unknown, "other/a.ts": Unknown}
+	// The base's include is relative to the base's directory, the repository root, not to the referencing .pkg.
+	want := map[string]string{"lib/a.ts": Production, ".pkg/lib/a.ts": Unknown, "other/a.ts": Unknown}
 	for path, label := range want {
 		if labels[path] != label {
 			t.Errorf("%s = %q, want %q", path, labels[path], label)
@@ -21,8 +22,8 @@ func TestReferencedConfigInheritsFromItsExtendsRelativeToItsOwnDirectory(t *test
 // A dot directory is never walked, so only a reference can reach the config in it.
 func TestReferencesAreNotInheritedThroughExtends(t *testing.T) {
 	labels := classifyTS(t, map[string]string{
-		"tsconfig.json":      `{"extends":"./base.json","include":["a"]}`,
-		"base.json":          `{"references":[{"path":".pkg"}]}`,
+		"tsconfig.json":      `{"extends":"./tsconfig.base.json","include":["a"]}`,
+		"tsconfig.base.json": `{"references":[{"path":".pkg"}]}`,
 		".pkg/tsconfig.json": `{"include":["src"]}`,
 	}, "a/a.ts", ".pkg/src/p.ts")
 
