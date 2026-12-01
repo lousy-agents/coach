@@ -151,11 +151,11 @@ func runPrepareCompilerMiseSetupWith(locate tstoolchain.MiseLocator, ctx context
 	}
 	action, ok := prepareCompilerNextAction(readiness)
 	if !ok || !action.Executable {
-		return PrepareCompilerMiseResult{NoChoicesOffered: true, CompilerGuidance: compilerGuidanceFor(readiness)}
+		return PrepareCompilerMiseResult{NoChoicesOffered: true, CompilerGuidance: tstoolchain.GuidanceOfResult(readiness)}
 	}
 	choices := miseChoicesForPrepareCompiler(action)
 	if len(choices) == 0 {
-		return PrepareCompilerMiseResult{NoChoicesOffered: true, CompilerGuidance: compilerGuidanceFor(readiness)}
+		return PrepareCompilerMiseResult{NoChoicesOffered: true, CompilerGuidance: tstoolchain.GuidanceOfResult(readiness)}
 	}
 
 	printPolicyDisclosure(out, readiness)
@@ -214,12 +214,4 @@ func runSelectedMiseInstall(locate tstoolchain.MiseLocator, ctx context.Context,
 	default:
 		return miseInstallResult{}
 	}
-}
-
-// compilerGuidanceFor is the unsupported-TypeScript guidance the compiler check carries, and "" otherwise.
-func compilerGuidanceFor(readiness *projectreadiness.Result) string {
-	if readiness == nil {
-		return ""
-	}
-	return tstoolchain.GuidanceOf(readiness.Checks.Compiler)
 }

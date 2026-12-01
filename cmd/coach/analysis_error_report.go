@@ -117,8 +117,5 @@ func classTwoReport(message string, alsoFailing []string, appended string) analy
 
 // compilerGuidanceOf is the unsupported-TypeScript guidance the readiness compiler check carries, if any.
 func compilerGuidanceOf(readiness *projectreadiness.Result) string {
-	if readiness == nil {
-		return ""
-	}
-	return tstoolchain.GuidanceOf(readiness.Checks.Compiler)
+	return tstoolchain.GuidanceOfResult(readiness)
 }

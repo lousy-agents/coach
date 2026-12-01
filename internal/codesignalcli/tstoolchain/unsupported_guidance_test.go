@@ -50,16 +50,21 @@ func TestCarriesUnsupportedGuidance(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := CarriesUnsupportedGuidance(tt.check); got != tt.want {
-				t.Errorf("CarriesUnsupportedGuidance = %v, want %v", got, tt.want)
-			}
-			wantDetail := ""
-			if tt.want {
-				wantDetail = tt.check.Detail
-			}
-			if got := GuidanceOf(tt.check); got != wantDetail {
-				t.Errorf("GuidanceOf = %q, want %q", got, wantDetail)
-			}
+			assertGuidanceCarried(t, tt.check, tt.want)
 		})
+	}
+}
+
+func assertGuidanceCarried(t *testing.T, check projectreadiness.Check, want bool) {
+	t.Helper()
+	if got := CarriesUnsupportedGuidance(check); got != want {
+		t.Errorf("CarriesUnsupportedGuidance = %v, want %v", got, want)
+	}
+	wantDetail := ""
+	if want {
+		wantDetail = check.Detail
+	}
+	if got := GuidanceOf(check); got != wantDetail {
+		t.Errorf("GuidanceOf = %q, want %q", got, wantDetail)
 	}
 }

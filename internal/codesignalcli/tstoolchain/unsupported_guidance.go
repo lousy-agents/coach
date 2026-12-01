@@ -49,6 +49,14 @@ func GuidanceOf(check projectreadiness.Check) string {
 	return check.Detail
 }
 
+// GuidanceOfResult is the wording a readiness result's compiler check carries, or "" when there is no result or it carries none.
+func GuidanceOfResult(result *projectreadiness.Result) string {
+	if result == nil {
+		return ""
+	}
+	return GuidanceOf(result.Checks.Compiler)
+}
+
 // IsUnsupportedTypescriptGuidance is whether a detail is the wording, so a caller can carry it without carrying any other
 // detail a missing compiler has.
 func IsUnsupportedTypescriptGuidance(detail string) bool {
