@@ -29,7 +29,12 @@ var _ = Describe("The output of a scan of a TypeScript project that lists JavaSc
 		asText := runCoachCodesignalBaselineRaw
 		textOut, _, _ := asText(repo, "--project-language", "typescript", "--no-interactive")
 
-		messages := jsListedMessages(decodeCoachReport(asJSON.stdout).ProjectCoverage.Diagnostics)
+		var messages []string
+		for _, diagnostic := range decodeCoachReport(asJSON.stdout).ProjectCoverage.Diagnostics {
+			if string(diagnostic.Code) == jsListedNotAnalysedCode {
+				messages = append(messages, diagnostic.Message)
+			}
+		}
 		Expect(messages).To(HaveLen(1))
 		for _, emitted := range []string{messages[0], string(textOut)} {
 			Expect(emitted).To(ContainSubstring("2 JavaScript files are part of this project and Coach analyses TypeScript only, so rules did not read them"))
@@ -70,6 +75,5 @@ var _ = Describe("The output of a scan of a TypeScript project that lists JavaSc
 				Expect(line).NotTo(ContainSubstring("project_test_sources_listed_not_analysed"), "%s", line)
 			}
 		}
-		Expect(string(textOut)).To(ContainSubstring(note))
 	})
 })

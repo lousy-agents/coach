@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/lousy-agents/coach/pkg/domain"
 )
 
 func isJavaScriptTestFile(p string) bool { return strings.HasSuffix(p, ".test.js") }
@@ -59,8 +61,8 @@ func TestOneCausePerRootThatListsJavaScriptStatesTheTotal(t *testing.T) {
 	})
 
 	want := []Diagnostic{
-		{Code: DiagSourcesListedNotAnalysed, Path: "a", Message: "2 JavaScript files are part of this project and Coach analyses TypeScript only, so rules did not read them"},
-		{Code: DiagSourcesListedNotAnalysed, Path: "c", Message: "1 JavaScript file is part of this project and Coach analyses TypeScript only, so rules did not read it"},
+		{Code: DiagSourcesListedNotAnalysed, Path: "a", Message: "2 JavaScript files are part of this project and Coach analyses TypeScript only, so rules did not read them. " + domain.ListedJavaScriptRemedy},
+		{Code: DiagSourcesListedNotAnalysed, Path: "c", Message: "1 JavaScript file is part of this project and Coach analyses TypeScript only, so rules did not read it. " + domain.ListedJavaScriptRemedy},
 	}
 	if !reflect.DeepEqual(diagnostics, want) {
 		t.Fatalf("got %+v, want %+v", diagnostics, want)

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"strings"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -94,8 +96,15 @@ func jsListedMessages(diagnostics []projectmodel.Diagnostic) []string {
 	var messages []string
 	for _, diagnostic := range diagnostics {
 		if string(diagnostic.Code) == jsListedNotAnalysedCode {
-			messages = append(messages, diagnostic.Message)
+			messages = append(messages, jsListedHeadline(diagnostic.Message))
 		}
 	}
 	return messages
+}
+
+// jsListedHeadline is the sentence of the cause that counts the files; the sentence after it is the remedy, which
+// js_listed_output_acceptance_test.go asserts on its own.
+func jsListedHeadline(message string) string {
+	headline, _, _ := strings.Cut(message, ". ")
+	return headline
 }

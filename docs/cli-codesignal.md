@@ -538,10 +538,11 @@ JavaScript, such as `"include": ["src"]`, reads incomplete under
 `--fail-on-incomplete-coverage` and exits `3`, until Coach analyses JavaScript.
 The cause is `project_sources_listed_not_analysed`, one per root, reading
 `N JavaScript files are part of this project and Coach analyses TypeScript
-only, so rules did not read them`. `project_coverage.counts` holds one
+only, so rules did not read them`, and the same message ends with the remedy
+below, so the report says what to change. `project_coverage.counts` holds one
 `listed_<extension>_files` count per extension (`listed_js_files`,
-`listed_jsx_files`, `listed_mjs_files`, `listed_cjs_files`), summed over the
-roots and absent when nothing of that extension is listed.
+`listed_jsx_files`, `listed_mjs_files`, `listed_cjs_files`), each file counted once
+when nested roots both hold it, and absent when nothing of that extension is listed.
 
 What counts is what the project lists: the files its own `include` reaches,
 the same set the TypeScript analysis starts from. A JavaScript file that only

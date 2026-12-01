@@ -60,7 +60,7 @@ func listedJavaScriptMessages(diagnostics []projectmodel.Diagnostic) []string {
 	var messages []string
 	for _, diagnostic := range diagnostics {
 		if string(diagnostic.Code) == "project_sources_listed_not_analysed" {
-			messages = append(messages, diagnostic.Message)
+			messages = append(messages, strings.SplitN(diagnostic.Message, ". ", 2)[0])
 		}
 	}
 	return messages

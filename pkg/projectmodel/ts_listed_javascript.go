@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"path"
 	"strings"
+
+	"github.com/lousy-agents/coach/pkg/domain"
 )
 
 // The JavaScript side of the rule in ts_unlisted_first_party.go (#1065): a JavaScript-family file that a project lists
@@ -43,19 +45,17 @@ func listedJavaScriptDiagnostics(scopes []RootScope) []Diagnostic {
 
 func listedJavaScriptMessage(count int) string {
 	if count == 1 {
-		return "1 JavaScript file is part of this project and Coach analyses TypeScript only, so rules did not read it"
+		return "1 JavaScript file is part of this project and Coach analyses TypeScript only, so rules did not read it. " + domain.ListedJavaScriptRemedy
 	}
-	return fmt.Sprintf("%d JavaScript files are part of this project and Coach analyses TypeScript only, so rules did not read them", count)
+	return fmt.Sprintf("%d JavaScript files are part of this project and Coach analyses TypeScript only, so rules did not read them. %s", count, domain.ListedJavaScriptRemedy)
 }
 
 // withListedJavaScriptCounts adds one listed_<extension>_files count per extension, summed over the roots. An extension
 // nothing lists has no key, and nothing listed returns counts as it came.
 func withListedJavaScriptCounts(counts map[string]int, scopes []RootScope) map[string]int {
 	perExtension := map[string]int{}
-	for _, scope := range scopes {
-		for _, p := range scope.ListedJavaScriptPaths {
-			perExtension[listedJavaScriptCountKey(path.Ext(p))]++
-		}
+	for p := range distinctListedPaths(scopes) {
+		perExtension[listedJavaScriptCountKey(path.Ext(p))]++
 	}
 	if len(perExtension) == 0 {
 		return counts
@@ -68,6 +68,18 @@ func withListedJavaScriptCounts(counts map[string]int, scopes []RootScope) map[s
 		merged[k] = v
 	}
 	return merged
+}
+
+// distinctListedPaths is each listed JavaScript path once. A file under nested roots is listed by the project of each root
+// that holds it, and is still one file.
+func distinctListedPaths(scopes []RootScope) map[string]bool {
+	distinct := map[string]bool{}
+	for _, scope := range scopes {
+		for _, p := range scope.ListedJavaScriptPaths {
+			distinct[p] = true
+		}
+	}
+	return distinct
 }
 
 func listedJavaScriptCountKey(extension string) string {
