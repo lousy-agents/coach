@@ -184,7 +184,7 @@ var _ = Describe("coach codesignal --baseline --check-project --project-language
 			Expect(action.RuntimeKind).To(BeEmpty(), "prepare_compiler carries no runtime_kind field")
 			Expect(action.Supported).To(Equal([]string{"7.0.2"}))
 			Expect(action.FoundVersion).To(Equal("5.4.0"))
-			Expect(action.Detail).To(BeEmpty(), "prepare_compiler carries no detail field")
+			Expect(action.Detail).To(Equal("Coach analyses with TypeScript 7.0.2. This project declares 7.0.2 (installed 5.4.0). To scan it without changing the project, make 7.0.2 available through mise: mise use -g npm:typescript@7.0.2. That is a global mise pin: a bare tsc outside projects with their own pin becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed: https://mise.jdx.dev/getting-started.html"), "prepare_compiler carries the unsupported-TypeScript wording as its detail")
 		})
 	})
 
