@@ -3,14 +3,13 @@ package projectmodel
 import (
 	"testing"
 
-	"github.com/lousy-agents/coach/internal/projectbridge"
 	"github.com/lousy-agents/coach/pkg/domain"
 )
 
 // Under production, test files that no resolver lists are reported by one informational diagnostic with counts, and
 // never change `complete`.
 func TestTestFilesNoResolverListsAreReportedOnceUnderProductionAndNeverChangeComplete(t *testing.T) {
-	files := []projectbridge.ProjectFile{{Path: "src/a.ts"}, {Path: "src/a.test.ts"}, {Path: "src/b.test.ts"}, {Path: "src/__tests__/c.ts"}}
+	files := projectFiles(map[string]string{"src/a.ts": parsingTS, "src/a.test.ts": parsingTS, "src/b.test.ts": parsingTS, "src/__tests__/c.ts": parsingTS})
 	isTest := isTestOrTestsDir
 	response := unlistedResponse(".", []string{"src/a.test.ts", "src/b.test.ts"})
 
@@ -38,7 +37,7 @@ type absenceCase struct {
 }
 
 func (c absenceCase) check(t *testing.T) {
-	files := []projectbridge.ProjectFile{{Path: "src/a.ts"}, {Path: "src/a.test.ts"}}
+	files := projectFiles(map[string]string{"src/a.ts": parsingTS, "src/a.test.ts": parsingTS})
 
 	model := modelFromTSSidecarResponse(SnapshotMeta{}, c.opts, unlistedResponse(".", c.unlisted), files)
 

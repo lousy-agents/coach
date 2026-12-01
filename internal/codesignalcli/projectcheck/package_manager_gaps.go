@@ -2,7 +2,15 @@ package projectcheck
 
 import (
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
+	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
+
+// installableDeclaration is whether the project's own package manager could land a supported compiler: the manifest
+// declares one of the supported versions, each of which is exact. A range, no declaration, or an unsupported version is
+// a choice that would leave the compiler check failing as it was.
+func installableDeclaration(declaration string) bool {
+	return tstoolchain.IsSupportedTypescriptVersion(declaration)
+}
 
 // packageManagerGapEntries: the four package_manager_* codes are
 // setup-scoped, reported only while checks.Compiler has not passed, and
@@ -17,7 +25,7 @@ func packageManagerGapEntries(checks projectreadiness.Checks, miseChoices []proj
 		return nil, nil, status, nil
 	}
 
-	if checks.PackageManager.State == projectreadiness.Pass && checks.PackageManager.Kind != "" {
+	if checks.PackageManager.State == projectreadiness.Pass && checks.PackageManager.Kind != "" && installableDeclaration(checks.Compiler.DeclaredVersion) {
 		verified = append(verified, checks.PackageManager.Kind)
 	}
 	if checks.PackageManager.State == projectreadiness.Fail && projectreadiness.IsPackageManagerGapCode(checks.PackageManager.Code) {
