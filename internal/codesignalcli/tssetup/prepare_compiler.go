@@ -45,7 +45,7 @@ type PrepareCompilerMiseResult struct {
 
 	// NoChoicesOffered is true when the prepare_compiler next action was
 	// absent, not executable, or named no mise installation choice at all --
-	// there was nothing to set up. This is not a failure and not a
+	// nothing was set up and the compiler gap stands. It is not a
 	// cancellation: no prompt was ever shown.
 	NoChoicesOffered bool
 
@@ -149,7 +149,7 @@ func runPrepareCompilerMiseSetupWith(locate tstoolchain.MiseLocator, ctx context
 	if !ok || !action.Executable {
 		return PrepareCompilerMiseResult{NoChoicesOffered: true}
 	}
-	choices := miseChoicesForPrepareCompiler(dir, revision, policy, action)
+	choices := miseChoicesForPrepareCompiler(action)
 	if len(choices) == 0 {
 		return PrepareCompilerMiseResult{NoChoicesOffered: true}
 	}
