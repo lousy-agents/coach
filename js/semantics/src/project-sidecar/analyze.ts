@@ -27,7 +27,7 @@ export { SidecarBackendError };
 
 export function analyzeProject(opts: AnalyzeOptions): AnalyzeResult {
   const deadline = opts.timeoutMs && opts.timeoutMs > 0 ? Date.now() + opts.timeoutMs : undefined;
-  const snapshot = buildProjectSnapshot(opts.files, opts.compiler.createVirtualFileSystem);
+  const snapshot = buildProjectSnapshot(opts.files, opts.compiler.createVirtualFileSystem, opts.listingPaths);
   const tsconfigPaths = discoverTsconfigPaths(opts.files, opts.roots);
   const counts: Record<string, number> = { files_seen: opts.files.length, tsconfig_count: tsconfigPaths.length };
 
