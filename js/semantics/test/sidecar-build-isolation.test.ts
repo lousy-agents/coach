@@ -14,7 +14,7 @@ const TEST_SOURCE_DIR = fileURLToPath(new URL("../test", import.meta.url));
 const AGENTS_FILE = fileURLToPath(new URL("../../../AGENTS.md", import.meta.url));
 
 // How a test file shells out to a build tool: a child_process call whose command is npm or mise.
-const SHELLS_OUT_TO_A_BUILD_TOOL = /execFileSync\(\s*"(npm|mise)"|execSync\(\s*["'`](npm|mise)/;
+const SHELLS_OUT_TO_A_BUILD_TOOL = /\b(exec|execSync|execFile|execFileSync|spawn|spawnSync)\(\s*["'`](npm|mise)\b/;
 
 function testSources(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
