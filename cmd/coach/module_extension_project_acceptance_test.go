@@ -51,7 +51,7 @@ var _ = Describe("A TypeScript project reads .mts and .cts sources as it reads .
 		Entry("an .mts importer of an .mts file through .mjs", "src/ui/button.mts", "../ui/button.mjs", "src/data/store.mts"),
 		Entry("a .cts importer of a .cts file through .cjs", "src/ui/button.cts", "../ui/button.cjs", "src/data/store.cts"),
 		Entry("a .ts importer of an .mts file through .mjs", "src/ui/button.mts", "../ui/button.mjs", "src/data/store.ts"),
-		Entry("an .mts importer of a .ts file through .js, the control that passes before the change", "src/ui/button.ts", "../ui/button.js", "src/data/store.ts"),
+		Entry("a .ts importer of a .ts file through .js, the control that passes before the change", "src/ui/button.ts", "../ui/button.js", "src/data/store.ts"),
 	)
 
 	DescribeTable("a source no tsconfig lists is a first-party source Coach did not analyse",

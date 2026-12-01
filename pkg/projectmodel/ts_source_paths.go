@@ -34,8 +34,8 @@ func isGoIgnoredDirectory(name string) bool {
 	return isTypeScriptSkippedDirectory(name) || name == "vendor" || name == "testdata" || strings.HasPrefix(name, "_")
 }
 
-// TypeScriptFirstPartySource is whether path is a TypeScript source the scan counts as first-party under root: a .ts or
-// .tsx file under root that is not a declaration file and sits under no node_modules or dot-prefixed directory. The
+// TypeScriptFirstPartySource is whether path is a TypeScript source the scan counts as first-party under root: a .ts,
+// .tsx, .mts or .cts file under root that is not a declaration file and sits under no node_modules or dot-prefixed directory. The
 // coverage preview asks it, so it lists the sources the scan analyses and no others.
 func TypeScriptFirstPartySource(root, path string) bool {
 	return isTypeScriptSource(path) && withinRoot(root, path) && !isDeclarationFile(path) && !underDirectoryNamed(root, path, isTypeScriptSkippedDirectory)

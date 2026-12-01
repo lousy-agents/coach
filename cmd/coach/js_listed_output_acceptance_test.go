@@ -68,6 +68,7 @@ var _ = Describe("The output of a scan of a TypeScript project that lists JavaSc
 		Expect(firstScreen).To(ContainSubstring("project coverage: INCOMPLETE"), "%.600s", textOut)
 		Expect(firstScreen).To(ContainSubstring("note (this result is unaffected): 1 test file is listed by no tsconfig.json, so --scope all would report coverage incomplete"), "%.800s", textOut)
 		Expect(causeLinesOf(firstScreen)).NotTo(ContainSubstring("project_test_sources_unlisted"))
+		Expect(firstScreen).To(MatchRegexp(`(?s)cause: project_sources_listed_not_analysed.*note \(this result is unaffected\)`), "the notes follow the causes: %.800s", textOut)
 	})
 
 	It("never prints the note as a cause when the head is incomplete for another reason", func() {
