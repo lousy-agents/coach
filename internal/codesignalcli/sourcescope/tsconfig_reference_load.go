@@ -5,8 +5,9 @@ import (
 	"strings"
 )
 
-// resolveTSConfigReference reads a reference the way the project analysis does: a path ending in .json is a file as
-// written, and anything else, a trailing slash included, is a directory whose tsconfig.json is the config. The result is
+// resolveTSConfigReference reads a reference the way the project analysis does: a path ending in .json, whatever its case,
+// is a file as written, and anything else, a trailing slash included, is a directory whose tsconfig.json is the config.
+// A file the project analysis is not sent (one not named tsconfig*.json) is unresolved there, so it is here. The result is
 // symlink-resolved and must stay inside the snapshot.
 func resolveTSConfigReference(snapshotRoot, dir, reference string) (string, bool) {
 	if reference == "" {
@@ -15,6 +16,9 @@ func resolveTSConfigReference(snapshotRoot, dir, reference string) (string, bool
 	target := filepath.Join(dir, filepath.FromSlash(reference))
 	if !strings.HasSuffix(strings.ToLower(reference), ".json") {
 		target = filepath.Join(target, "tsconfig.json")
+	}
+	if !isProjectAnalysisConfigName(filepath.Base(target)) {
+		return "", false
 	}
 	return withinSnapshot(snapshotRoot, target)
 }

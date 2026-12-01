@@ -2,14 +2,28 @@ package sourcescope
 
 import "testing"
 
-func TestAReferenceToAFileEndingInJSONIsMatchedWithoutRegardToCase(t *testing.T) {
+// A dot directory is not walked, so only a reference reaches a config in it.
+func TestAReferenceEndingInJSONNamesAFileWhateverItsCaseNeverADirectory(t *testing.T) {
 	labels := classifyTS(t, map[string]string{
-		"tsconfig.json":         `{"files":[],"references":[{"path":"./app/tsconfig.app.JSON"}]}`,
-		"app/tsconfig.app.JSON": `{"include":["**/*"]}`,
-	}, "app/a.ts")
+		"tsconfig.json":               `{"files":[],"references":[{"path":"./.cfg/app.JSON"}]}`,
+		".cfg/app.JSON/tsconfig.json": `{"include":["**/*"]}`,
+	}, ".cfg/app.JSON/x.ts")
 
-	if labels["app/a.ts"] != Production {
-		t.Errorf("app/a.ts = %q, want %q: a reference ending in .JSON names a file, as the project analysis reads it", labels["app/a.ts"], Production)
+	if labels[".cfg/app.JSON/x.ts"] != Unknown {
+		t.Errorf(".cfg/app.JSON/x.ts = %q, want %q: a reference ending in .JSON is a file, which the project analysis is not sent, so the directory's tsconfig.json is not read", labels[".cfg/app.JSON/x.ts"], Unknown)
+	}
+}
+
+func TestAReferenceToAFileTheProjectAnalysisIsNotSentSelectsNothing(t *testing.T) {
+	labels := classifyTS(t, map[string]string{
+		"tsconfig.json":         `{"files":[],"references":[{"path":"./cfg/app.json"},{"path":"./cfg/tsconfig.app.JSON"}]}`,
+		"cfg/app.json":          `{"include":["**/*"]}`,
+		"cfg/tsconfig.app.JSON": `{"include":["**/*"]}`,
+	}, "cfg/a.ts")
+
+	// cfg/a.ts is not under either referenced config's own tsconfig.json, which does not exist.
+	if labels["cfg/a.ts"] != Unknown {
+		t.Errorf("cfg/a.ts = %q, want %q", labels["cfg/a.ts"], Unknown)
 	}
 }
 
