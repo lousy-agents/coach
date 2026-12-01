@@ -2,6 +2,7 @@ package main
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -16,8 +17,8 @@ var _ = Describe("A project declaring an unsupported TypeScript version is told 
 	const miseCommand = "mise use -g npm:typescript@7.0.2"
 	const miseLink = "https://mise.jdx.dev/getting-started.html"
 	const supportedSentence = "Coach analyses with TypeScript 7.0.2."
-	const a0Declared = "Coach analyses with TypeScript 7.0.2. This project declares ^5.0.0 (installed 5.9.3). To scan it without changing the project, make 7.0.2 available through mise: mise use -g npm:typescript@7.0.2. That is a global mise pin: a bare tsc outside projects with their own pin becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed: https://mise.jdx.dev/getting-started.html"
-	const a0Undeclared = "Coach analyses with TypeScript 7.0.2; this project does not declare typescript. To scan it without changing package.json, the lockfile or node_modules, run: mise use -g npm:typescript@7.0.2, then rerun this scan. That is a global mise pin: a bare tsc outside projects with their own pin becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed: https://mise.jdx.dev/getting-started.html"
+	const a0Declared = "Coach analyses with TypeScript 7.0.2. This project declares ^5.0.0 (installed 5.9.3). To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\nThat is a global mise pin: a bare tsc outside projects with their own pin becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed: https://mise.jdx.dev/getting-started.html"
+	const a0Undeclared = "Coach analyses with TypeScript 7.0.2; this project's package.json does not declare typescript. To scan it without changing package.json, the lockfile or node_modules, run this command:\n  mise use -g npm:typescript@7.0.2\nThen rerun this scan. That is a global mise pin: a bare tsc outside projects with their own pin becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed: https://mise.jdx.dev/getting-started.html"
 	npmInstall := regexp.MustCompile(`(?i)npm install`)
 
 	unsupportedRepo := func() string {
@@ -35,7 +36,7 @@ var _ = Describe("A project declaring an unsupported TypeScript version is told 
 
 		_, text := checkProjectBothFormats(repo, pathWithStubNode("v24.9.9"))
 
-		Expect(text).To(ContainSubstring(a0Declared), "text: %s", text)
+		Expect(text).To(ContainSubstring(quotedInner(a0Declared)), "readiness text quotes the wording: %s", text)
 		Expect(text).To(ContainSubstring(miseCommand), "text: %s", text)
 		Expect(text).To(ContainSubstring(miseLink), "text: %s", text)
 		Expect(npmInstall.MatchString(text)).To(BeFalse(), "no message suggests npm install: %s", text)
@@ -82,9 +83,15 @@ var _ = Describe("A project declaring an unsupported TypeScript version is told 
 		_, text := checkProjectBothFormats(repo, pathWithStubNode("v24.9.9"))
 		_, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-language", "typescript")
 
-		Expect(text).To(ContainSubstring(a0Undeclared), "text: %s", text)
+		Expect(text).To(ContainSubstring(quotedInner(a0Undeclared)), "readiness text quotes the wording: %s", text)
 		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
 		Expect(string(stderr)).To(ContainSubstring(a0Undeclared), "stderr: %s", stderr)
 		Expect(npmInstall.MatchString(string(stderr))).To(BeFalse(), "stderr: %s", stderr)
 	})
 })
+
+// quotedInner is the wording as the readiness text shows it: a check detail is quoted, so its newlines read as \n.
+func quotedInner(wording string) string {
+	quoted := strconv.Quote(wording)
+	return quoted[1 : len(quoted)-1]
+}
