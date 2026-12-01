@@ -228,6 +228,22 @@ func SourceScopeFixtures() []SourceScopeFixture {
 			Labels: map[string]string{"shared/s.ts": "P", "app/a.ts": "O"},
 		},
 		{
+			Name: "a reference to a file ending in .JSON names a file the project analysis is not sent, so it selects nothing (#628)",
+			Tsconfig: map[string]string{
+				"tsconfig.json":         `{"files":[],"references":[{"path":"./app/tsconfig.app.JSON"}]}`,
+				"app/tsconfig.app.JSON": `{"include":["**/*"]}`,
+			},
+			Labels: map[string]string{"app/a.ts": "O"},
+		},
+		{
+			Name: "a reference to a file not named tsconfig*.json selects nothing, as the project analysis is not sent it (#628)",
+			Tsconfig: map[string]string{
+				"tsconfig.json": `{"files":[],"references":[{"path":"./app/app.json"}]}`,
+				"app/app.json":  `{"include":["**/*"]}`,
+			},
+			Labels: map[string]string{"app/a.ts": "O"},
+		},
+		{
 			Name: "a reference that leaves the repository, or names no config, selects nothing, and a cycle is not an error (#628)",
 			Tsconfig: map[string]string{
 				"tsconfig.json":   `{"include":["a"],"references":[{"path":"../outside"},{"path":"./missing"},{"path":"./b"}]}`,
