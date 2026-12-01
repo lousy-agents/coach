@@ -37,9 +37,11 @@ var _ = Describe("A baseline scan of a TypeScript repository with no project pol
 		return env
 	}
 
+	// The hint is printed only on an interactive terminal, so these rows attach one.
 	runHintScan := func(repo string, extraArgs ...string) (stdout, stderr []byte, exitCode int) {
 		args := append([]string{"codesignal", "--baseline"}, extraArgs...)
-		return runCoachBinary(commandPath, repo, envWithoutCI(), args...)
+		stdout, stderr, _, exitCode = runCoachBinaryWithControllingTerminal(commandPath, repo, envWithoutCI(), "", args...)
+		return stdout, stderr, exitCode
 	}
 
 	stderrLines := func(stderr []byte) []string {
@@ -132,6 +134,15 @@ var _ = Describe("A baseline scan of a TypeScript repository with no project pol
 
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 		Expect(string(stderr)).NotTo(ContainSubstring("no project policy was found"), "stderr: %s", stderr)
+	})
+
+	It("prints no hint with no controlling terminal and CI unset, because the step it names needs a terminal", func() {
+		repo := typeScriptRepo(nil)
+
+		_, stderr, exitCode := runCoachBinary(commandPath, repo, envWithoutCI(), "codesignal", "--baseline")
+
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		Expect(stderrLines(stderr)).NotTo(ContainElement(noPolicyTypeScriptHint), "stderr: %s", stderr)
 	})
 
 	It("prints no hint for a text --base scan of the same repository (a control for the baseline clause)", func() {
