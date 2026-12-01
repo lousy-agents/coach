@@ -118,6 +118,15 @@ var _ = Describe("The JavaScript files a tsconfig lists are counted by extension
 			Entry("a file under __mocks__", "src/__mocks__/x.js"),
 		)
 
+		It("is said on the first screen, as a TypeScript test file the scope leaves out is, without changing the result", func() {
+			repo := tsRepoWithPolicy(rootPolicy, map[string]string{"tsconfig.json": allowJSInclude, "src/x.ts": "export const X = 1;\n", "src/x.test.js": "module.exports = 1;\n"})
+
+			stdout, _, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-language", "typescript", "--no-interactive")
+
+			Expect(string(stdout)).To(MatchRegexp(`(?m)^note \(this result is unaffected\): 1 JavaScript test file is listed by a tsconfig\.json and not analysed, so --scope all would report coverage incomplete$`), "%.600s", stdout)
+			Expect(exitCode).To(Equal(0))
+		})
+
 		It("still counts a file whose name only contains the word test", func() {
 			counts, messages := scan(map[string]string{"tsconfig.json": allowJSInclude, "src/x.ts": "export const X = 1;\n", "src/latest.js": "module.exports = 1;\n", "src/test.js": "module.exports = 2;\n"})
 
