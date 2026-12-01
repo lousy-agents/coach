@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -86,4 +88,42 @@ var _ = Describe("A baseline scan of a TypeScript repository with no project pol
 			return repo
 		}),
 	)
+
+	It("prints no hint when the policy is committed at HEAD but missing on disk, because the report already warns about it", func() {
+		repo := typeScriptRepo(map[string]string{coachConfigPath: `{"schema_version":"1","roots":["."]}` + "\n"})
+		Expect(os.Remove(filepath.Join(repo, coachConfigPath))).To(Succeed())
+
+		stdout, stderr, _ := runCoachCodesignalBaselineRaw(repo)
+
+		Expect(string(stdout)).To(ContainSubstring("committed at HEAD and absent on disk"), "the report warns about the missing policy: stdout: %s", stdout)
+		Expect(string(stderr)).NotTo(ContainSubstring("no project policy was found"), "the hint would contradict the warning: stderr: %s", stderr)
+	})
+
+	It("prints no hint under --no-interactive, where the step it names would exit 2", func() {
+		repo := typeScriptRepo(nil)
+
+		_, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--no-interactive")
+
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		Expect(string(stderr)).NotTo(ContainSubstring("no project policy was found"), "stderr: %s", stderr)
+	})
+
+	It("prints no hint for a text --base scan of the same repository (a control for the baseline clause)", func() {
+		repo := typeScriptRepo(nil)
+
+		_, stderr, _ := runCoachCodesignalRaw(repo, "HEAD~1")
+
+		Expect(string(stderr)).NotTo(ContainSubstring("no project policy was found"), "stderr: %s", stderr)
+	})
+
+	It("prints the hint for a repository whose only TypeScript sources are .tsx (a control for the .tsx suffix)", func() {
+		repo := newTempGitRepo()
+		commitFile(repo, "package.json", `{"name":"example","version":"1.0.0"}`+"\n")
+		commitFile(repo, "tsconfig.json", `{"compilerOptions":{}}`+"\n")
+		commitFile(repo, "src/page.tsx", "export default function Page() {\n  return null;\n}\n")
+
+		_, stderr, _ := runCoachCodesignalBaselineRaw(repo)
+
+		Expect(strings.Split(strings.TrimRight(string(stderr), "\n"), "\n")).To(ContainElement(noPolicyTypeScriptHint), "stderr: %s", stderr)
+	})
 })
