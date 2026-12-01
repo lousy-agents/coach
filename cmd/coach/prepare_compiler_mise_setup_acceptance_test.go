@@ -181,6 +181,43 @@ var _ = Describe("coach's interim standalone prepare_compiler mise setup dispatc
 		})
 	})
 
+	When("both a policy gap and a compiler gap exist and the project mise.toml pins a supported TypeScript version (AC-SET-13)", func() {
+		It("still reports prepare_compiler as executable with the verified choice, while --prepare-compiler withholds it for the policy gap", func() {
+			repo := newTempGitRepo()
+			commitFile(repo, "package.json", `{"name":"example","version":"1.0.0"}`+"\n")
+			commitFile(repo, "tsconfig.json", `{"compilerOptions":{}}`+"\n")
+			writeWorktreeFile(repo, "mise.toml", "[tools]\n\"npm:typescript\" = \"7.0.2\"\n")
+
+			path, miseDir := pathWithStatefulStubNodeAndMise("v24.9.9", "7.0.2")
+			GinkgoT().Setenv("PATH", path)
+			GinkgoT().Setenv("HOME", os.Getenv("HOME"))
+
+			stdin := authoringStdin("")
+			defer stdin.Close()
+			stdoutFile, stderrFile, readStdout, readStderr := authoringOutputFiles()
+			defer stdoutFile.Close()
+			defer stderrFile.Close()
+
+			exitCode := prepareCompilerMiseTypeScript(repo, stdin, stdoutFile, stderrFile, policyref.Ref{})
+
+			Expect(exitCode).To(Equal(2))
+			Expect(readStdout()).To(BeEmpty(), "no report must ever reach stdout from this flow")
+			Expect(readStderr()).To(ContainSubstring("author_policy"))
+			Expect(miseInvocationsIncludeInstall(miseDir)).To(BeFalse(), "compiler setup must never be attempted while a policy gap remains")
+
+			stdout, stderr, exitCodeCheck := runCoachCheckProjectEnv(repo, path, "--baseline", "--check-project", "--project-language", "typescript", "--format", "json")
+			Expect(exitCodeCheck).To(Equal(0), "stderr: %s", stderr)
+			var doc readinessResultDoc
+			Expect(json.Unmarshal(stdout, &doc)).To(Succeed(), "stdout: %s", stdout)
+			Expect(gapCodes(doc)).To(ContainElement("policy_missing"))
+			Expect(gapCodes(doc)).To(ContainElement("typescript_compiler_missing"))
+			prepareAction, foundPrepare := nextActionOfKind(doc, "prepare_compiler")
+			Expect(foundPrepare).To(BeTrue(), "next_actions: %+v", doc.NextActions)
+			Expect(prepareAction.Executable).To(BeTrue(), "a policy gap does not make a verified choice disappear: %+v", prepareAction)
+			Expect(prepareAction.Choices).To(Equal([]string{"mise_project"}), "%+v", prepareAction)
+		})
+	})
+
 	When("the project mise.toml already declares the frozen TypeScript version but it is not yet installed, and the user selects mise_project and confirms", func() {
 		It("installs it, reruns readiness, and the fresh result reports the compiler check passing at that version (AC-SET-3, AC-SET-6, AC-SET-19, AC-SET-23)", func() {
 			repo := noSupportedCompilerRepo()
