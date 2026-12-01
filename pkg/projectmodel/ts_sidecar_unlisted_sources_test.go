@@ -12,31 +12,29 @@ func hasToken(message, token string) bool {
 	return regexp.MustCompile(`\b` + regexp.QuoteMeta(token) + `\b`).MatchString(message)
 }
 
-// A root whose TypeScript no tsconfig lists is named with the count of its unlisted files. It makes the model
-// incomplete only when no project lists any file of the root: with one that lists some, the rest is a gap the report
-// names and `complete` keeps its value, which is the owner's to rule on (#1031). Each clause below flips alone.
+// A root whose TypeScript no tsconfig lists is named with the count of its unlisted files, whether or not a project
+// lists some other file of the root. Each clause below flips alone.
 type unlistedRootCase struct {
-	name       string
-	scope      RootScope
-	diagnosed  bool
-	incomplete bool
+	name      string
+	scope     RootScope
+	diagnosed bool
 }
 
 func (c unlistedRootCase) check(t *testing.T) {
-	diagnostics, incomplete := rootSourcesUnlistedDiagnostics([]RootScope{c.scope})
+	diagnostics := rootSourcesUnlistedDiagnostics([]RootScope{c.scope}, nil)
 
-	if (len(diagnostics) == 1) != c.diagnosed || incomplete != c.incomplete {
-		t.Fatalf("rootSourcesUnlistedDiagnostics = %+v, %v; want diagnosed %v, incomplete %v", diagnostics, incomplete, c.diagnosed, c.incomplete)
+	if (len(diagnostics) == 1) != c.diagnosed {
+		t.Fatalf("rootSourcesUnlistedDiagnostics = %+v; want diagnosed %v", diagnostics, c.diagnosed)
 	}
 }
 
-func TestARootWithUnlistedSourcesIsNamedAndIsIncompleteOnlyWhenNoProjectListsAFileOfIt(t *testing.T) {
+func TestARootWithUnlistedSourcesIsNamed(t *testing.T) {
 	cases := []unlistedRootCase{
-		{"unlisted sources and no listed file", RootScope{Root: "b", UnlistedPaths: []string{"b/y.ts"}}, true, true},
-		{"unlisted sources beside a listed file", RootScope{Root: ".", CandidateFiles: 1, AnalyzedFiles: 1, UnlistedPaths: []string{"top.ts"}}, true, false},
-		{"unlisted sources beside files that a project elsewhere lists", RootScope{Root: "src", ListedFiles: 1, UnlistedPaths: []string{"src/extra/e.ts"}}, true, false},
-		{"no unlisted source and no listed file", RootScope{Root: "docs"}, false, false},
-		{"no unlisted source", RootScope{Root: "a", CandidateFiles: 1, AnalyzedFiles: 1}, false, false},
+		{"unlisted sources and no listed file", RootScope{Root: "b", UnlistedPaths: []string{"b/y.ts"}}, true},
+		{"unlisted sources beside a listed file", RootScope{Root: ".", CandidateFiles: 1, AnalyzedFiles: 1, UnlistedPaths: []string{"top.ts"}}, true},
+		{"unlisted sources beside files that a project elsewhere lists", RootScope{Root: "src", ListedFiles: 1, UnlistedPaths: []string{"src/extra/e.ts"}}, true},
+		{"no unlisted source and no listed file", RootScope{Root: "docs"}, false},
+		{"no unlisted source", RootScope{Root: "a", CandidateFiles: 1, AnalyzedFiles: 1}, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, c.check)
@@ -46,7 +44,7 @@ func TestARootWithUnlistedSourcesIsNamedAndIsIncompleteOnlyWhenNoProjectListsAFi
 func TestTheRootDiagnosticNamesTheRootTheCountAndTheLimit(t *testing.T) {
 	scope := RootScope{Root: "b", UnlistedPaths: []string{"b/y.ts", "b/z.tsx", "b/w.ts"}}
 
-	diagnostics, _ := rootSourcesUnlistedDiagnostics([]RootScope{scope})
+	diagnostics := rootSourcesUnlistedDiagnostics([]RootScope{scope}, nil)
 
 	if len(diagnostics) != 1 {
 		t.Fatalf("diagnostics = %+v; want one", diagnostics)
@@ -78,7 +76,7 @@ func TestAnUnlistedRootFlipsTheModelToIncompleteAndNamesItInTheCoverage(t *testi
 	}
 }
 
-func TestAnUnlistedSourceBesideAListedOneLeavesTheModelCompleteAndNamesItInTheCoverage(t *testing.T) {
+func TestAnUnlistedSourceBesideAListedOneFlipsTheModelToIncompleteAndNamesItInTheCoverage(t *testing.T) {
 	response := projectbridge.Response{
 		Coverage:   projectbridge.Coverage{Complete: true, Counts: map[string]int{"tsconfig_count": 1}},
 		RootScopes: []projectbridge.RootScopeFact{{Root: ".", CandidateFiles: 1, AnalyzedFiles: 1, AnalyzedPaths: []string{"pkg/p.ts"}, UnlistedPaths: []string{"top.ts"}}},
@@ -86,8 +84,8 @@ func TestAnUnlistedSourceBesideAListedOneLeavesTheModelCompleteAndNamesItInTheCo
 
 	model := modelFromTSSidecarResponse(SnapshotMeta{}, TSSidecarOptions{}, response, nil)
 
-	if !model.Coverage.Complete {
-		t.Errorf("coverage = %+v; want complete as before", model.Coverage)
+	if model.Coverage.Complete {
+		t.Errorf("coverage = %+v; want incomplete", model.Coverage)
 	}
 	if len(model.Coverage.Diagnostics) != 1 || model.Coverage.Diagnostics[0].Code != DiagRootSourcesUnlisted {
 		t.Errorf("diagnostics = %+v; want one %s", model.Coverage.Diagnostics, DiagRootSourcesUnlisted)

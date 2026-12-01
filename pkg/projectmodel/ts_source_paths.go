@@ -1,0 +1,48 @@
+package projectmodel
+
+import "strings"
+
+func isTypeScriptSource(p string) bool {
+	return strings.HasSuffix(p, ".ts") || strings.HasSuffix(p, ".tsx")
+}
+
+func withinRoot(root, p string) bool {
+	return root == "." || root == "" || p == root || strings.HasPrefix(p, strings.TrimSuffix(root, "/")+"/")
+}
+
+// A source under a directory the language's own toolchain skips is not a first-party source: leaving it out is not a
+// gap (#1065, AC6 as amended). The two languages keep their own lists. tsc skips node_modules and dot-prefixed
+// directories by default, so those are all TypeScript hides: a TypeScript file under vendor, testdata or an
+// underscore-prefixed directory is first-party and counts. The Go tool also ignores vendor, testdata and
+// underscore-prefixed directories.
+
+func isTypeScriptSkippedDirectory(name string) bool {
+	return name == "node_modules" || strings.HasPrefix(name, ".")
+}
+
+func isGoIgnoredDirectory(name string) bool {
+	return isTypeScriptSkippedDirectory(name) || name == "vendor" || name == "testdata" || strings.HasPrefix(name, "_")
+}
+
+// isDeclarationFile is a TypeScript declaration file, which declares types and holds nothing for a rule to read, so
+// it never counts as unanalysed source.
+func isDeclarationFile(p string) bool {
+	return strings.HasSuffix(p, ".d.ts")
+}
+
+// underDirectoryNamed is whether p sits under a directory below root whose name satisfies hides. The directories of
+// root itself and above it are not judged, so a root named `_lib` does not hide everything in it.
+func underDirectoryNamed(root, p string, hides func(name string) bool) bool {
+	relative := p
+	if root != "." && root != "" {
+		relative = strings.TrimPrefix(p, strings.TrimSuffix(root, "/")+"/")
+	}
+	directory, rest, found := strings.Cut(relative, "/")
+	for found {
+		if hides(directory) {
+			return true
+		}
+		directory, rest, found = strings.Cut(rest, "/")
+	}
+	return false
+}

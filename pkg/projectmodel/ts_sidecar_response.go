@@ -7,17 +7,25 @@ import (
 )
 
 func modelFromTSSidecarResponse(meta SnapshotMeta, opts TSSidecarOptions, resp projectbridge.Response, files []projectbridge.ProjectFile) Model {
-	rootScopes := rootScopesFromWire(resp.RootScopes)
+	raw := rootScopesFromWire(resp.RootScopes)
+	rules := sourceScope{testOnly: opts.TestOnly, includesTests: opts.IncludesTests, hides: isTypeScriptSkippedDirectory}
+	rootScopes := firstPartyUnlisted(raw, rules)
+	counts := resp.Coverage.Counts
 	complete := resp.Coverage.Complete
 	diagnostics := diagnosticsFromWire(resp.Coverage.Diagnostics)
 	if gaps := rootScopeIncompleteDiagnostics(rootScopes); len(gaps) > 0 {
 		complete = false
 		diagnostics = append(diagnostics, gaps...)
 	}
-	if resp.Coverage.Counts["tsconfig_count"] > 0 {
-		unlisted, noProjectCovers := rootSourcesUnlistedDiagnostics(rootScopes)
+	if sourceResolverOpened(resp.Coverage.Counts) {
+		unlisted := rootSourcesUnlistedDiagnostics(rootScopes, opts.TestOnly)
 		diagnostics = append(diagnostics, unlisted...)
-		complete = complete && !noProjectCovers
+		complete = complete && len(unlisted) == 0
+		seen, unlistedTests := testSourceCounts(raw, files, rules)
+		if note := testSourcesNote(seen, unlistedTests); note != nil {
+			diagnostics = append(diagnostics, *note)
+			counts = withTestSourceCounts(counts, seen, unlistedTests)
+		}
 	}
 
 	return Model{
@@ -33,7 +41,7 @@ func modelFromTSSidecarResponse(meta SnapshotMeta, opts TSSidecarOptions, resp p
 		Coverage: canonicalCoverage(Coverage{
 			Phase:       tsSidecarPhase,
 			Complete:    complete,
-			Counts:      resp.Coverage.Counts,
+			Counts:      counts,
 			Budgets:     resp.Coverage.Budgets,
 			Diagnostics: diagnostics,
 		}),

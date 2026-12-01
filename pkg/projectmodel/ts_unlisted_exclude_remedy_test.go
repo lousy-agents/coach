@@ -8,19 +8,19 @@ import (
 // A file that a tsconfig `exclude` leaves out on purpose is reported the same as one its include misses, because the
 // scan cannot tell the two apart, so the remedy names both ways to reach it. (#1043)
 func TestTheRemedyForARootWithAProjectNamesTheExcludeToo(t *testing.T) {
-	one, _ := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "src", ListedFiles: 1, UnlistedPaths: []string{"src/legacy/e.ts"}}})
-	many, _ := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "src", ListedFiles: 1, UnlistedPaths: []string{"src/legacy/e.ts", "src/legacy/f.ts"}}})
+	one := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "src", ListedFiles: 1, UnlistedPaths: []string{"src/legacy/e.ts"}}}, nil)
+	many := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "src", ListedFiles: 1, UnlistedPaths: []string{"src/legacy/e.ts", "src/legacy/f.ts"}}}, nil)
 
-	if !strings.Contains(one[0].Message, "widen the include of the tsconfig.json that covers the root, or remove it from its exclude") {
-		t.Errorf("one file: %q; want the include widened or the file removed from its exclude", one[0].Message)
+	if !strings.Contains(one[0].Message, "add it to the include of the tsconfig.json that covers the root, or take it out of its exclude") {
+		t.Errorf("one file: %q; want it added to the include or taken out of its exclude", one[0].Message)
 	}
-	if !strings.Contains(many[0].Message, "or remove them from its exclude") {
+	if !strings.Contains(many[0].Message, "or take them out of its exclude") {
 		t.Errorf("two files: %q; want the pronoun to agree with the count", many[0].Message)
 	}
 }
 
 func TestTheRemedyForARootNoProjectListsIsNotAboutAnExclude(t *testing.T) {
-	uncovered, _ := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "b", UnlistedPaths: []string{"b/y.ts"}}})
+	uncovered := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "b", UnlistedPaths: []string{"b/y.ts"}}}, nil)
 
 	if strings.Contains(uncovered[0].Message, "exclude") {
 		t.Errorf("uncovered root: %q; a root that no project lists is not one whose exclude can be the cause", uncovered[0].Message)
@@ -33,10 +33,10 @@ func TestTheRemedyForALayerNamesTheExcludeToo(t *testing.T) {
 	}}
 	policy := ProjectScopePolicy{Roots: []string{"src"}, Layers: []ProjectScopePolicyLayer{{Name: "store", Prefixes: []string{"src/store"}}}}
 
-	diagnostics := LayerSourceGapDiagnostics(model, policy)
+	diagnostics := LayerSourceGapDiagnostics(model, policy, nil)
 
 	store, ok := layerDiagnosticFor(diagnostics, "store")
-	if !ok || !strings.Contains(store.Message, "widen the include of the tsconfig.json that covers the layer's files, or remove it from its exclude") {
+	if !ok || !strings.Contains(store.Message, "add it to the include of the tsconfig.json that covers the layer's files, or take it out of its exclude") {
 		t.Errorf("diagnostics = %+v; want the store layer's remedy to name the exclude", diagnostics)
 	}
 }
@@ -47,10 +47,10 @@ func TestTheRemedyForALayerWithSeveralUnlistedFilesAgreesInNumber(t *testing.T) 
 	}}
 	policy := ProjectScopePolicy{Roots: []string{"src"}, Layers: []ProjectScopePolicyLayer{{Name: "store", Prefixes: []string{"src/store"}}}}
 
-	diagnostics := LayerSourceGapDiagnostics(model, policy)
+	diagnostics := LayerSourceGapDiagnostics(model, policy, nil)
 
 	store, ok := layerDiagnosticFor(diagnostics, "store")
-	if !ok || !strings.Contains(store.Message, "so the layer rules did not read them; widen the include of the tsconfig.json that covers the layer's files, or remove them from its exclude") {
+	if !ok || !strings.Contains(store.Message, "so the layer rules did not read them (src/store/s.ts, src/store/t.ts). To analyse them, add them to the include of the tsconfig.json that covers the layer's files, or take them out of its exclude") {
 		t.Errorf("diagnostics = %+v; want the store layer's remedy to name the exclude in the plural", diagnostics)
 	}
 }

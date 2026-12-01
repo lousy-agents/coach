@@ -26,7 +26,7 @@ import {
   spawnSidecarWithoutResponse,
   type WireFile,
   type WireResponse,
-} from "./project-sidecar-harness.js";
+} from "./__tests__/project-sidecar-harness.js";
 
 const PACKAGE_ROOT = fileURLToPath(new URL("..", import.meta.url));
 const REAL_TS_PACKAGE_DIR = join(PACKAGE_ROOT, "node_modules", "typescript");
@@ -1031,7 +1031,7 @@ describe("coverage", () => {
 });
 
 /**
- * WireResponse (project-sidecar-harness.ts) does not yet declare root_scopes
+ * WireResponse (__tests__/project-sidecar-harness.ts) does not yet declare root_scopes
  * -- it mirrors only the fields exercised elsewhere in this suite -- so
  * these specs read it through a local shape rather than widening the shared
  * harness type.

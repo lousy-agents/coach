@@ -30,7 +30,7 @@ var _ = Describe("coach codesignal --worktree reads a tsconfig reached through e
 	It("reads the uncommitted base config from disk, so its exclude applies, and lists it", func() {
 		stdout := scanTypeScriptBaseline(extendsBaseRepo(), "--worktree")
 
-		Expect(headAnalyzedFiles(stdout)).To(Equal(float64(2)),
+		Expect(projectAnalyzedFiles(stdout)).To(Equal(float64(2)),
 			"the base config's exclude drops pkg/util/misc.ts only if the edited tsconfig.base.json was read, not served from HEAD")
 		files, present := worktreeConfigFiles(stdout)
 		Expect(present).To(BeTrue(), "stdout: %.600s", stdout)

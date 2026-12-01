@@ -1,18 +1,21 @@
 package projectmodel
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // A tsconfig lists the files its include reaches, and a scan analyses only those. The roots are named only when some
 // tsconfig was opened: with none, every source is unlisted and `ts_no_project_config` already says so (#1019). TypeScript the include leaves out
-// is analysed by no project, and nothing else says so, so a reader of `complete: true` would take it as read. The
-// limit that only one tsconfig covers a root's files is #628's.
+// is analysed by no project, and nothing else says so, so these diagnostics do, and the model is incomplete. The limit
+// that only one tsconfig covers a root's files is #628's.
 
-// rootSourcesUnlistedDiagnostics names each root with TypeScript sources that no tsconfig read in the scan lists, and
-// says whether the model is incomplete because of one. A root that no project lists a file of is incomplete: none of
-// its findings can be there. A project lists a file of a root wherever its tsconfig is: a nested root, or a sibling
-// that a tsconfig outside it includes, is listed. A root with a project that lists some of it keeps `complete` as it
-// was, until the owner rules on what `complete` promises where a policy's roots and a tsconfig disagree (#1031).
-func rootSourcesUnlistedDiagnostics(scopes []RootScope) (diagnostics []Diagnostic, incomplete bool) {
+// rootSourcesUnlistedDiagnostics names each root with first-party TypeScript sources that no tsconfig read in the scan
+// lists. Each is a source coach skipped under a declared root, so the model that carries one is incomplete (#1065, the
+// owner's ruling on #1031 row 3). A project lists a file of a root wherever its tsconfig is: a nested root, or a sibling
+// that a tsconfig outside it includes, is listed, and only the files it leaves out are named.
+func rootSourcesUnlistedDiagnostics(scopes []RootScope, testOnly func(path string) bool) []Diagnostic {
+	var diagnostics []Diagnostic
 	for _, scope := range scopes {
 		if len(scope.UnlistedPaths) == 0 {
 			continue
@@ -20,29 +23,65 @@ func rootSourcesUnlistedDiagnostics(scopes []RootScope) (diagnostics []Diagnosti
 		covered := scope.CandidateFiles > 0 || scope.ListedFiles > 0
 		diagnostics = append(diagnostics, Diagnostic{
 			Code:    DiagRootSourcesUnlisted,
-			Message: rootSourcesUnlistedMessage(scope.Root, len(scope.UnlistedPaths), covered),
+			Message: rootSourcesUnlistedMessage(scope.Root, scope.UnlistedPaths, covered, anyMatches(scope.UnlistedPaths, testOnly)),
 			Path:    scope.Root,
 		})
-		incomplete = incomplete || !covered
 	}
-	return diagnostics, incomplete
+	return diagnostics
 }
 
-func rootSourcesUnlistedMessage(root string, count int, covered bool) string {
-	subject, verb, pronoun := sourcesPhrase(count)
-	consequence := fmt.Sprintf("so %s not analysed", verb)
-	remedy := "widen the include of the tsconfig.json that covers the root, or remove " + pronoun + " from its exclude"
+func rootSourcesUnlistedMessage(root string, paths []string, covered, hasTests bool) string {
+	subject, was, object := sourcesPhrase(len(paths))
 	if !covered {
-		consequence = fmt.Sprintf("so %s not analysed and the root's findings are missing", verb)
-		remedy = "add a tsconfig.json under the root that includes " + pronoun
+		return fmt.Sprintf("root %q: %s listed by no tsconfig.json read in this scan %s not analysed, and the root's findings are missing (%s). To analyse %s, add a tsconfig.json under the root that includes %s. %s%s",
+			root, subject, was, namedPaths(paths), object, object, onlyOneTSConfig, scopeOptOut(hasTests, object))
 	}
-	return fmt.Sprintf("root %q: %s listed by no tsconfig.json read in this scan, %s; %s (analysing several tsconfigs is a documented limit, #628)", root, subject, consequence, remedy)
+	return fmt.Sprintf("root %q: %s listed by no tsconfig.json read in this scan %s not analysed (%s). To analyse %s, add %s to the include of the tsconfig.json that covers the root, or take %s out of its exclude; %s %s%s",
+		root, subject, was, namedPaths(paths), object, object, object, checkBuild, onlyOneTSConfig, scopeOptOut(hasTests, object))
+}
+
+const (
+	checkBuild      = "check first whether that file also drives your build."
+	onlyOneTSConfig = "Only one tsconfig per root is analysed (#628)."
+)
+
+// scopeOptOut is the sentence that offers the default scope as a way to accept the unlisted files as unanalysed, said
+// only when one of them is a test file. It is an opt-out, not a fix, and says so. It is reached only under --scope all:
+// under production a test file is not counted at all.
+func scopeOptOut(hasTests bool, object string) string {
+	if !hasTests {
+		return ""
+	}
+	return " To accept " + object + " as unanalysed, scan with --scope production instead."
+}
+
+func anyMatches(paths []string, matches func(path string) bool) bool {
+	if matches == nil {
+		return false
+	}
+	for _, p := range paths {
+		if matches(p) {
+			return true
+		}
+	}
+	return false
+}
+
+// maxNamedPaths bounds the files a cause names, so a root with hundreds of unlisted files stays one readable line.
+const maxNamedPaths = 3
+
+// namedPaths is the first few paths, in order, and how many more there are.
+func namedPaths(paths []string) string {
+	if len(paths) <= maxNamedPaths {
+		return strings.Join(paths, ", ")
+	}
+	return fmt.Sprintf("%s and %d more", strings.Join(paths[:maxNamedPaths], ", "), len(paths)-maxNamedPaths)
 }
 
 // sourcesPhrase is the count of unlisted sources with the verb and the pronoun that agree with it.
-func sourcesPhrase(count int) (subject, verb, pronoun string) {
+func sourcesPhrase(count int) (subject, was, object string) {
 	if count == 1 {
-		return "1 TypeScript source file is", "it was", "it"
+		return "1 TypeScript file", "was", "it"
 	}
-	return fmt.Sprintf("%d TypeScript source files are", count), "they were", "them"
+	return fmt.Sprintf("%d TypeScript files", count), "were", "them"
 }

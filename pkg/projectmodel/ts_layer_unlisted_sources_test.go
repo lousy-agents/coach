@@ -31,7 +31,7 @@ func TestALayerThatContainsUnlistedSourcesIsNamedWithTheirCount(t *testing.T) {
 		},
 	}
 
-	diagnostics := LayerSourceGapDiagnostics(model, policy)
+	diagnostics := LayerSourceGapDiagnostics(model, policy, nil)
 
 	store, ok := layerDiagnosticFor(diagnostics, "store")
 	if !ok || !hasToken(store.Message, "store") || !hasToken(store.Message, "2") {

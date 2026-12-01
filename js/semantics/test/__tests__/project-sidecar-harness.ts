@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const PACKAGE_ROOT = fileURLToPath(new URL("..", import.meta.url));
+const PACKAGE_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 export const BIN_PATH = join(PACKAGE_ROOT, "bin", "coach-ts-project-sidecar");
 export const DEFAULT_COMPILER_MODULE = join(PACKAGE_ROOT, "node_modules", "typescript");
 export const DEFAULT_NATIVE_PACKAGE = join(

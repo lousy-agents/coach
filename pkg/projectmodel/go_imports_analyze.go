@@ -24,15 +24,16 @@ func analyzeGoSources(
 	packageFiles map[string][]string,
 	fileModule map[string]string,
 	budgets GoBudgets,
-) (files []File, edges []ImportEdge, unresolvedEdges, excludedEdges int, truncated, unreadable bool, diagnostics []Diagnostic) {
+	rules sourceScope,
+) (files []File, edges []ImportEdge, unresolvedEdges, excludedEdges int, truncated, skipped bool, diagnostics []Diagnostic) {
 	admitted, truncated := admitGoSources(snapshot, allFiles, budgets)
 	results := analyzeAdmittedGoSources(admitted, imports, workers)
 
-	analysis := goSourceAnalysis{files: make([]File, 0, len(admitted)), truncated: truncated}
+	analysis := goSourceAnalysis{files: make([]File, 0, len(admitted)), truncated: truncated, rules: rules}
 	for i, source := range admitted {
 		analysis.add(source, results[i], modules, packageFiles, fileModule)
 	}
-	return analysis.files, analysis.edges, analysis.unresolvedEdges, analysis.excludedEdges, analysis.truncated, analysis.unreadable, analysis.diagnostics
+	return analysis.files, analysis.edges, analysis.unresolvedEdges, analysis.excludedEdges, analysis.truncated, analysis.skipped, analysis.diagnostics
 }
 
 type goSourceAnalysis struct {
@@ -41,8 +42,10 @@ type goSourceAnalysis struct {
 	unresolvedEdges int
 	excludedEdges   int
 	truncated       bool
-	unreadable      bool
-	diagnostics     []Diagnostic
+	// skipped is whether a first-party file was left out of the model, because it could not be read or parsed.
+	skipped     bool
+	diagnostics []Diagnostic
+	rules       sourceScope
 }
 
 // add reports one admitted file with the result of analysing it.
@@ -56,11 +59,12 @@ func (a *goSourceAnalysis) add(
 	f := source.path
 	a.files = append(a.files, File{ID: "file:" + f, Path: f, Language: "go"})
 	if source.readErr != nil {
-		a.unreadable = true
+		a.skipped = true
 		a.diagnostics = append(a.diagnostics, Diagnostic{Code: DiagFileUnavailable, Path: f, Message: source.readErr.Error()})
 		return
 	}
 	if result.err != nil {
+		a.skipped = a.skipped || a.isFirstParty(f)
 		code := DiagFileUnavailable
 		if errors.Is(result.err, semantics.ErrSyntax) {
 			code = DiagFileSyntaxError
@@ -86,4 +90,12 @@ func (a *goSourceAnalysis) add(
 			Site: fmt.Sprintf("%s:%d", f, imp.Location.StartRow+1),
 		})
 	}
+}
+
+// isFirstParty is whether a file that could not be parsed is one whose absence makes the model incomplete: a source in
+// scope that the Go tool would build. A test file is in scope only under --scope all, and a file under node_modules or
+// an underscore directory below its declared root is never built (#1065, AC6). The root's own directory is not judged.
+// testdata, vendor and dot directories never reach here, because the inventory prunes them.
+func (a *goSourceAnalysis) isFirstParty(file string) bool {
+	return a.rules.countsAsSource(a.rules.rootHolding(file), file)
 }

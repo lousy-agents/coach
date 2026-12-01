@@ -20,6 +20,11 @@ type TSSidecarOptions struct {
 	Args       []string
 	Timeout    time.Duration
 	Budgets    GoBudgets
+	// TestOnly says whether a repository-relative path is a test_only source (#281). nil means no file is a test.
+	TestOnly func(path string) bool
+	// IncludesTests is --scope all: a test file is then a source in scope, and one no resolver lists makes the model
+	// incomplete. Without it a test file is out of scope and is reported by one informational diagnostic instead.
+	IncludesTests bool
 }
 
 // tsProjectAnalyzer is the port a TypeScript Model build sends its single

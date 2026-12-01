@@ -35,6 +35,11 @@ type ProjectAnalysis struct {
 	// from and whether it is the one committed at HEAD.
 	PolicyScope codesignal.PolicyScope
 	Backend     ProjectBackend
+	// TestOnly says whether a repository-relative path is a test_only source. nil means no file is a test.
+	TestOnly func(path string) bool
+	// IncludesTests is --scope all. Under the default scope a test file is out of scope, so the backend does not read its
+	// absence from the model as a skipped source.
+	IncludesTests bool
 	// AbsentPolicyPath is the policy the revision selects that the working tree does not hold; empty when there is none.
 	AbsentPolicyPath string
 	// Worktree, when set, lays the working tree over the head revision
@@ -65,6 +70,9 @@ type ProjectBackendRequest struct {
 	// HeadSnapshot opens the head revision's file view; nil reads the
 	// committed revision. The base revision is always committed.
 	HeadSnapshot SnapshotOpener
+	// TestOnly and IncludesTests are ProjectAnalysis's.
+	TestOnly      func(path string) bool
+	IncludesTests bool
 	// HeadUnreadable is the changed files the head's working-tree view could not read, absent from HeadSnapshot.
 	HeadUnreadable []UnreadableSource
 }
@@ -141,14 +149,16 @@ func applyProjectBackend(ctx context.Context, input codesignal.Input, opts codes
 		return withWorktree(input, project, dir, headRevision), opts, nil
 	}
 	request := ProjectBackendRequest{
-		Dir:          dir,
-		HeadRevision: headRevision,
-		BaseRevision: baseRevision,
-		Baseline:     baseline,
-		Policy:       project.Policy,
-		Config:       project.Config,
-		ConfigDigest: project.ConfigDigest,
-		Language:     project.Language,
+		Dir:           dir,
+		HeadRevision:  headRevision,
+		BaseRevision:  baseRevision,
+		Baseline:      baseline,
+		Policy:        project.Policy,
+		Config:        project.Config,
+		ConfigDigest:  project.ConfigDigest,
+		Language:      project.Language,
+		TestOnly:      project.TestOnly,
+		IncludesTests: project.IncludesTests,
 	}
 	if project.Worktree != nil {
 		request.HeadSnapshot = project.Worktree.OpenHead

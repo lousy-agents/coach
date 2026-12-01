@@ -6,6 +6,7 @@ import (
 
 	"github.com/lousy-agents/coach/internal/codesignalcli"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectconfig"
+	"github.com/lousy-agents/coach/internal/codesignalcli/sourcescope"
 	"github.com/lousy-agents/coach/internal/codesignalcli/terminal"
 	"github.com/lousy-agents/coach/pkg/codesignal"
 )
@@ -37,6 +38,8 @@ func prepareScanProjectAnalysis(dir, revision string, f codesignalFlags, status 
 		project.AbsentPolicyPath = absent.Path
 		project.Worktree = view
 		project.Status = status.get()
+		project.TestOnly = sourcescope.IsTestOnlyPath
+		project.IncludesTests = f.scope == "all"
 	}
 	return project, append(prepared.diagnostics, migrationDiags...), nil
 }

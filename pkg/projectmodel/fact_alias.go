@@ -13,6 +13,7 @@ const (
 	DiagBackendUnavailable                            = domain.DiagBackendUnavailable
 	DiagRootScopeIncomplete                           = domain.DiagRootScopeIncomplete
 	DiagRootSourcesUnlisted                           = domain.DiagRootSourcesUnlisted
+	DiagTestSourcesUnlisted                           = domain.DiagTestSourcesUnlisted
 	DiagLayerSourcesUnlisted                          = domain.DiagLayerSourcesUnlisted
 	ReachabilityAlgorithm                             = domain.ReachabilityAlgorithm
 	TSReachabilityAlgorithm                           = domain.TSReachabilityAlgorithm

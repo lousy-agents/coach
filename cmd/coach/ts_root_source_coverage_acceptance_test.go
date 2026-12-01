@@ -60,7 +60,7 @@ var _ = Describe("A TypeScript project analysis reports coverage incomplete when
 	})
 
 	When("the one root's tsconfig include reaches only part of the root's TypeScript, and a policy layer matches the part it leaves out", func() {
-		It("names the store layer and the count of its unanalysed files in a coverage diagnostic, and records complete as it is today (#1031 row 3)", func() {
+		It("names the store layer and the count of its unanalysed files in a coverage diagnostic, sets complete false, and exits 3 (#1031 row 3, #1065 row 6)", func() {
 			repo := tsRepoWithPolicy(storeLayerPolicyJSON, map[string]string{
 				"tsconfig.json":     `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["src/handlers"]}` + "\n",
 				"src/handlers/h.ts": "import { S } from \"../store/s\";\nexport const H = S;\n",
@@ -68,13 +68,13 @@ var _ = Describe("A TypeScript project analysis reports coverage incomplete when
 				"src/extra/e.ts":    "export const E = 1;\n",
 			})
 
-			stdout, _, _ := tsBaselineWithFlag(repo, "--baseline")
+			stdout, stderr, exitCode := tsBaselineWithFlag(repo, "--baseline")
 
 			report := decodeCoachReport(stdout)
 			Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s", stdout)
 			Expect(diagnosticNamingLayerAndCount(report.ProjectCoverage, "store", 1)).To(BeTrue(), "a coverage diagnostic names the store layer and the one unanalysed store file: %+v", report.ProjectCoverage.Diagnostics)
-			// Owner question (#1031 comment 7261138182): complete is recorded as it is today until the owner rules.
-			Expect(report.ProjectCoverage.Complete).To(BeTrue(), "complete is recorded as today: %+v", report.ProjectCoverage)
+			Expect(report.ProjectCoverage.Complete).To(BeFalse(), "the store layer's source is unlisted, and the owner ruled that complete turns false (#1065): %+v", report.ProjectCoverage)
+			Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
 		})
 	})
 
@@ -96,7 +96,7 @@ var _ = Describe("A TypeScript project analysis reports coverage incomplete when
 	})
 
 	When("a nested root's files are listed by the tsconfig of the root above it, which leaves one of them out", func() {
-		It("names the nested root and the one unlisted file, and keeps complete as it was, so the scan exits 0 (#1031 Key B, nested root)", func() {
+		It("names the nested root and the one unlisted file, sets complete false, and exits 3 (#1031 Key B, nested root; #1065)", func() {
 			repo := tsRepoWithPolicy(`{"schema_version":"1","roots":[".","src"]}`+"\n", map[string]string{
 				"tsconfig.json":     `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["src/handlers"]}` + "\n",
 				"src/handlers/h.ts": "export const H = 1;\n",
@@ -108,13 +108,13 @@ var _ = Describe("A TypeScript project analysis reports coverage incomplete when
 			report := decodeCoachReport(stdout)
 			Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s", stdout)
 			Expect(diagnosticNamingRootAndCount(report.ProjectCoverage, "src", 1)).To(BeTrue(), "a coverage diagnostic names root src and its one unlisted file: %+v", report.ProjectCoverage.Diagnostics)
-			Expect(report.ProjectCoverage.Complete).To(BeTrue(), "a project lists a file of the root, so complete is as it was: %+v", report.ProjectCoverage)
-			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+			Expect(report.ProjectCoverage.Complete).To(BeFalse(), "src/extra/e.ts is a first-party source under a declared root that no tsconfig lists: %+v", report.ProjectCoverage)
+			Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
 		})
 	})
 
 	When("a sibling root's files are listed by a tsconfig outside it, which leaves one of them out", func() {
-		It("names the sibling root and the one unlisted file, and keeps complete as it was, so the scan exits 0 (#1031 Key B, sibling root)", func() {
+		It("names the sibling root and the one unlisted file, sets complete false, and exits 3 (#1031 Key B, sibling root; #1065)", func() {
 			repo := tsRepoWithPolicy(`{"schema_version":"1","roots":["app","lib"]}`+"\n", map[string]string{
 				"app/tsconfig.json": `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["./**/*.ts","../lib/core.ts"]}` + "\n",
 				"app/main.ts":       "export const M = 1;\n",
@@ -127,8 +127,8 @@ var _ = Describe("A TypeScript project analysis reports coverage incomplete when
 			report := decodeCoachReport(stdout)
 			Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s", stdout)
 			Expect(diagnosticNamingRootAndCount(report.ProjectCoverage, "lib", 1)).To(BeTrue(), "a coverage diagnostic names root lib and its one unlisted file: %+v", report.ProjectCoverage.Diagnostics)
-			Expect(report.ProjectCoverage.Complete).To(BeTrue(), "a project lists a file of the root, so complete is as it was: %+v", report.ProjectCoverage)
-			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+			Expect(report.ProjectCoverage.Complete).To(BeFalse(), "lib/extra.ts is a first-party source under a declared root that no tsconfig lists: %+v", report.ProjectCoverage)
+			Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
 		})
 	})
 })
