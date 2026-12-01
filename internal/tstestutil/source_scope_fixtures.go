@@ -306,6 +306,13 @@ func SourceScopeFixtures() []SourceScopeFixture {
 			Labels: map[string]string{"src/x.ts": "P", "a/z.ts": "O"},
 		},
 		{
+			Name: "a config in a dot directory is opened, as the project analysis opens it (#628)",
+			Tsconfig: map[string]string{
+				".storybook/tsconfig.json": `{"include":["../stories/**/*"]}`,
+			},
+			Labels: map[string]string{"stories/a.ts": "P", "other/b.ts": "O"},
+		},
+		{
 			Name: "a reference that leaves the repository, or names no config, selects nothing, and a cycle is not an error (#628)",
 			Tsconfig: map[string]string{
 				"tsconfig.json":   `{"include":["a"],"references":[{"path":"../outside"},{"path":"./missing"},{"path":"./b"}]}`,
