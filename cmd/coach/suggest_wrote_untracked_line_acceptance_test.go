@@ -11,6 +11,8 @@ import (
 
 const wroteUntrackedPolicyLine = "coach codesignal: wrote .lousy-agents/coach.json (untracked). The next scan reads it from disk; commit it to share it. Next: coach codesignal --baseline"
 
+const wroteReplacesCommittedPolicyLine = "coach codesignal: wrote .lousy-agents/coach.json (it replaces the committed copy). The next scan reads it from disk; commit it to share it. Next: coach codesignal --baseline"
+
 // Approving a TypeScript --suggest-project-config candidate says what was written, where, and the next step. The
 // "(untracked)" word is only printed when the file really is untracked. The claim that the next scan reads the file from
 // disk is checked, not assumed, by running that next scan.
@@ -51,5 +53,22 @@ var _ = Describe("Approving a TypeScript --suggest-project-config candidate name
 		Expect(report.Scope.Policy.Path).To(Equal(coachConfigPath))
 		Expect(report.Scope.Policy.MatchesHead).To(BeFalse(), "the policy is not committed")
 		Expect(report.Scope.Policy.Cause).To(Equal("not_committed"))
+	})
+
+	It("says it replaces the committed copy, and never says untracked, when the policy is committed at HEAD and missing on disk", func() {
+		repo := newTempGitRepo()
+		commitFile(repo, "package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
+		installRealTypescriptCompiler(repo, true)
+		commitFile(repo, "tsconfig.json", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"}}`+"\n")
+		commitFile(repo, "src/a.ts", "export const A = 1;\n")
+		commitFile(repo, coachConfigPath, `{"schema_version":"1","roots":["."]}`+"\n")
+		Expect(os.Remove(filepath.Join(repo, coachConfigPath))).To(Succeed())
+
+		_, stderr, _, exitCode := runCoachBinaryWithControllingTerminal(commandPath, repo, stubToolchainEnv(pathWithStubNode("v24.9.9")), discoveredAuthoringSessionAnswers,
+			"codesignal", "--baseline", "--suggest-project-config", "--project-language", "typescript")
+
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring(wroteReplacesCommittedPolicyLine), "the index holds the committed entry, so the line says what the file replaces: stderr: %s", stderr)
+		Expect(string(stderr)).NotTo(ContainSubstring("(untracked)"), "the file is tracked at HEAD, so it is not untracked: stderr: %s", stderr)
 	})
 })
