@@ -14,9 +14,10 @@ const noPolicyTypeScriptHintLine = "coach codesignal: this scan checked files on
 // printNoPolicyTypeScriptHint names the next step after a text-report baseline scan that read no project policy in a
 // repository with tracked .ts or .tsx sources. It is message-only: the report and the exit code are left as they are.
 // A JSON report, which the self-review hook reads, never carries it. A policy committed at HEAD and missing on disk is
-// already warned about in the report, and the step the hint names exits 2 under --no-interactive, so neither prints it.
+// already warned about in the report. The step the hint names needs a terminal to answer, so the hint is not printed
+// where no one could take it: under --no-interactive, under CI, or with no controlling terminal.
 func printNoPolicyTypeScriptHint(dir string, f codesignalFlags, report *codesignal.Report, stderr *os.File) {
-	if !f.baseline || f.format != "text" || nonInteractiveRequested(f) || report.Scope.Policy != nil {
+	if !f.baseline || f.format != "text" || nonInteractiveRequested(f) || !authoringInteractive(f.noInteractive) || report.Scope.Policy != nil {
 		return
 	}
 	if _, absent := codesignal.DiagnosticOfKind(report.Diagnostics, codesignal.DiagKindProjectPolicyAbsentOnDisk); absent {
