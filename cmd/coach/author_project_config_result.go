@@ -32,11 +32,20 @@ func reportAuthoringResult(result configauthoring.Result, stderr *os.File) int {
 		return 2
 	}
 	if result.WrittenPath != "" {
-		untracked := ""
-		if result.WrittenUntracked {
-			untracked = " (untracked)"
-		}
-		fmt.Fprintf(stderr, "coach codesignal: wrote %s%s. The next scan reads it from disk; commit it to share it. Next: coach codesignal --baseline\n", result.WrittenPath, untracked)
+		fmt.Fprintf(stderr, "coach codesignal: wrote %s%s. The next scan reads it from disk; commit it to share it. Next: coach codesignal --baseline\n", result.WrittenPath, writtenIndexNote(result.WrittenIndex))
 	}
 	return 0
+}
+
+// writtenIndexNote says what the written file does to the committed copy, if the index knows. A path the index holds no
+// entry for is untracked; one it holds is replaced by the file. An index that could not be read says neither.
+func writtenIndexNote(state configauthoring.IndexState) string {
+	switch state {
+	case configauthoring.IndexUntracked:
+		return " (untracked)"
+	case configauthoring.IndexTracked:
+		return " (it replaces the committed copy)"
+	default:
+		return ""
+	}
 }

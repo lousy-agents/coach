@@ -96,9 +96,8 @@ type Result struct {
 	// candidateOut instead.
 	WrittenPath string
 
-	// WrittenUntracked reports whether the git index held no entry for
-	// WrittenPath after the write. It is false when the index cannot be read.
-	WrittenUntracked bool
+	// WrittenIndex is what the git index held for WrittenPath after the write.
+	WrittenIndex IndexState
 }
 
 // finalizeApprovedCandidate validates result's collected fields and either
@@ -149,15 +148,8 @@ func finalizeApprovedCandidate(result Result, dir string, candidateOut io.Writer
 		return result
 	}
 	result.WrittenPath = clean
-	result.WrittenUntracked = pathIsUntracked(dir, clean)
+	result.WrittenIndex = pathIndexState(gitrepo.RunBytes, dir, clean)
 	return result
-}
-
-// pathIsUntracked reports whether the git index holds no entry for path. An index that cannot be read says nothing about
-// the path, so that case is not reported as untracked.
-func pathIsUntracked(dir, path string) bool {
-	at, err := gitrepo.IndexEntries(gitrepo.RunBytes, dir, path)
-	return err == nil && len(at.Entries) == 0
 }
 
 func collectAuthoringAnswers(in io.Reader, transcript io.Writer, discovered projectmodel.TSRootDiscoveryResult) Result {
