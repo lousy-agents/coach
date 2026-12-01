@@ -59,7 +59,7 @@ var _ = Describe("The suggest-project-config coverage preview does not claim a l
 			commitFile(repo, "tsconfig.json", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10","jsx":"preserve"}}`+"\n")
 			commitFile(repo, "app/types.d.ts", "export type T = 1;\n")
 			return repo
-		}, `^ matches: \(none\)$`),
+		}, `^ matches: \(none tracked at HEAD\)$`),
 		Entry("a prefix that holds only a file under node_modules lists nothing, because the scan does not count node_modules", func() string {
 			skipWithoutRealTypeScriptCompiler()
 			repo := newTempGitRepo()
@@ -68,7 +68,7 @@ var _ = Describe("The suggest-project-config coverage preview does not claim a l
 			commitFile(repo, "tsconfig.json", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10","jsx":"preserve"}}`+"\n")
 			commitFile(repo, "app/node_modules/n/index.ts", "export const N = 1;\n")
 			return repo
-		}, `^ matches: \(none\)$`),
+		}, `^ matches: \(none tracked at HEAD\)$`),
 		Entry("a prefix that holds only a file under a dot-prefixed directory lists nothing, because the scan does not count it", func() string {
 			skipWithoutRealTypeScriptCompiler()
 			repo := newTempGitRepo()
@@ -77,7 +77,7 @@ var _ = Describe("The suggest-project-config coverage preview does not claim a l
 			commitFile(repo, "tsconfig.json", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10","jsx":"preserve"}}`+"\n")
 			commitFile(repo, "app/.gen/g.ts", "export const G = 1;\n")
 			return repo
-		}, `^ matches: \(none\)$`),
+		}, `^ matches: \(none tracked at HEAD\)$`),
 		Entry("a prefix that holds only a test file lists nothing under the default scope, which does not analyse tests", func() string {
 			skipWithoutRealTypeScriptCompiler()
 			repo := newTempGitRepo()
@@ -86,7 +86,7 @@ var _ = Describe("The suggest-project-config coverage preview does not claim a l
 			commitFile(repo, "tsconfig.json", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10","jsx":"preserve"}}`+"\n")
 			commitFile(repo, "app/page.test.tsx", "export const P = 1;\n")
 			return repo
-		}, `^ matches: \(none\)$`),
+		}, `^ matches: \(none tracked at HEAD\)$`),
 		Entry("a prefix outside the selected root lists nothing, because the scan analyses only the sources under a selected root", func() string {
 			skipWithoutRealTypeScriptCompiler()
 			repo := newTempGitRepo()
@@ -96,6 +96,6 @@ var _ = Describe("The suggest-project-config coverage preview does not claim a l
 			commitFile(repo, "web/page.ts", "export const W = 1;\n")
 			commitFile(repo, "app/page.ts", "export const A = 1;\n")
 			return repo
-		}, `^ matches: \(none\)$`),
+		}, `^ matches: \(none tracked at HEAD\)$`),
 	)
 })

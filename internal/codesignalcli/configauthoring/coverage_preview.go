@@ -65,11 +65,18 @@ func printCoveragePreview(out io.Writer, discovered projectmodel.TSRootDiscovery
 			fmt.Fprintf(out, "  layer %q (prefixes: %s): files could not be determined (%s); this preview does not mean the layer is empty\n", layer.Name, prefixes, sources.undetermined)
 			continue
 		}
-		fmt.Fprintf(out, "  layer %q (prefixes: %s) matches: %s\n", layer.Name, prefixes, formatStringList(matchingSourceFiles(layer, sources.files)))
+		fmt.Fprintf(out, "  layer %q (prefixes: %s) matches: %s\n", layer.Name, prefixes, formatSourceList(matchingSourceFiles(layer, sources.files)))
 	}
 
 	uncovered := uncoveredDiscoveredDirectories(dirs, layers)
 	fmt.Fprintf(out, "  discovered directories no declared layer matches: %s\n", formatStringList(uncovered))
+}
+
+func formatSourceList(files []string) string {
+	if len(files) == 0 {
+		return "(none tracked at HEAD)"
+	}
+	return strings.Join(files, ", ")
 }
 
 func formatStringList(items []string) string {

@@ -16,5 +16,8 @@ func compilerUndeterminedReason(check CompilerReadiness) string {
 	if len(check.SupportedVersions) > 0 {
 		reason += ", supported " + strings.Join(check.SupportedVersions, ", ")
 	}
+	if check.Code == "typescript_compiler_missing" {
+		reason += "; install the project's dependencies, then rerun this command"
+	}
 	return reason
 }
