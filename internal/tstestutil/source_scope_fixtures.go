@@ -166,6 +166,68 @@ func SourceScopeFixtures() []SourceScopeFixture {
 			Labels: map[string]string{"src/a.ts": "O"},
 		},
 		{
+			Name: "backslash separators in an include are read as slashes, as TypeScript reads them (#628)",
+			Tsconfig: map[string]string{
+				"tsconfig.json": `{"include":["src\\**\\*"]}`,
+			},
+			Labels: map[string]string{"src/x.ts": "P", "src/sub/y.ts": "P", "other/o.ts": "O"},
+		},
+		{
+			Name: "backslash separators in a files entry are read as slashes (#628)",
+			Tsconfig: map[string]string{
+				"tsconfig.json": `{"files":["src\\x.ts"],"include":["lib"]}`,
+			},
+			Labels: map[string]string{"src/x.ts": "P", "lib/l.ts": "P", "other/o.ts": "O"},
+		},
+		{
+			Name: "backslash separators in a reference are read as slashes (#628)",
+			Tsconfig: map[string]string{
+				"tsconfig.json":         `{"files":[],"references":[{"path":".\\app\\tsconfig.app.json"}]}`,
+				"app/tsconfig.app.json": `{"include":["**/*"]}`,
+			},
+			Labels: map[string]string{"app/a.ts": "P", "other/o.ts": "O"},
+		},
+		{
+			Name: "backslash separators in an extends are read as slashes (#628)",
+			Tsconfig: map[string]string{
+				"tsconfig.json":      `{"extends":".\\tsconfig.base.json","include":["lib"]}`,
+				"tsconfig.base.json": `{"files":["extra/e.ts"]}`,
+			},
+			Labels: map[string]string{"extra/e.ts": "P", "lib/l.ts": "P", "other/o.ts": "O"},
+		},
+		{
+			Name: "backslash separators in an exclude are read as slashes (#628)",
+			Tsconfig: map[string]string{
+				"tsconfig.json": `{"exclude":["src\\gen"]}`,
+			},
+			Labels: map[string]string{"src/a.ts": "P", "src/gen/g.ts": "O", "other/o.ts": "P"},
+		},
+		{
+			Name: "an extends array is applied as TypeScript 5 applies it (#628)",
+			Tsconfig: map[string]string{
+				"tsconfig.json":      `{"extends":["./tsconfig.base.json"],"include":["lib"]}`,
+				"tsconfig.base.json": `{"files":["extra/e.ts"]}`,
+			},
+			Labels: map[string]string{"extra/e.ts": "P", "lib/l.ts": "P", "other/o.ts": "O"},
+		},
+		{
+			Name: "in an extends array a later base wins over an earlier one, and the config's own include over both (#628)",
+			Tsconfig: map[string]string{
+				"tsconfig.json":   `{"extends":["./tsconfig.a.json","./tsconfig.b.json"]}`,
+				"tsconfig.a.json": `{"include":["a"],"exclude":["a/skip"]}`,
+				"tsconfig.b.json": `{"include":["b"]}`,
+			},
+			Labels: map[string]string{"a/a.ts": "O", "b/b.ts": "P", "other/o.ts": "O"},
+		},
+		{
+			Name: "an extends array base in another directory keeps its patterns relative to the base (#628)",
+			Tsconfig: map[string]string{
+				"app/tsconfig.json":  `{"extends":["../tsconfig.base.json"]}`,
+				"tsconfig.base.json": `{"include":["shared/**/*"]}`,
+			},
+			Labels: map[string]string{"shared/s.ts": "P", "app/a.ts": "O"},
+		},
+		{
 			Name: "a reference that leaves the repository, or names no config, selects nothing, and a cycle is not an error (#628)",
 			Tsconfig: map[string]string{
 				"tsconfig.json":   `{"include":["a"],"references":[{"path":"../outside"},{"path":"./missing"},{"path":"./b"}]}`,
