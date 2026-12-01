@@ -137,7 +137,7 @@ describe("a require of a specifier the sidecar's own resolution reads (#1065)", 
 
   test("the source an emitted extension names wins over a file that has the emitted extension itself", async () => {
     assert.deepEqual(
-      await resolvedTo("./x.mjs", [file("src/x.mts", `export const x = 1;\n`), file("src/x.mjs.ts", `export const y = 1;\n`)]),
+      await resolvedTo("./x.mjs", [file("src/x.mts", `export const x = 1;\n`), file("src/x.mjs", `export const y = 1;\n`)]),
       ["file:src/x.mts"],
     );
   });
