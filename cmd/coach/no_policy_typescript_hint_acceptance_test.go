@@ -130,7 +130,7 @@ var _ = Describe("A baseline scan of a TypeScript repository with no project pol
 	It("prints no hint under a CI environment variable, where the step it names needs a terminal CI does not have", func() {
 		repo := typeScriptRepo(nil)
 
-		_, stderr, exitCode := runCoachBinary(commandPath, repo, append(envWithoutCI(), "CI=true"), "codesignal", "--baseline")
+		_, stderr, _, exitCode := runCoachBinaryWithControllingTerminal(commandPath, repo, append(envWithoutCI(), "CI=true"), "", "codesignal", "--baseline")
 
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 		Expect(string(stderr)).NotTo(ContainSubstring("no project policy was found"), "stderr: %s", stderr)
@@ -148,7 +148,7 @@ var _ = Describe("A baseline scan of a TypeScript repository with no project pol
 	It("prints no hint for a text --base scan of the same repository (a control for the baseline clause)", func() {
 		repo := typeScriptRepo(nil)
 
-		_, stderr, _ := runCoachBinary(commandPath, repo, envWithoutCI(), "codesignal", "--base", "HEAD~1")
+		_, stderr, _, _ := runCoachBinaryWithControllingTerminal(commandPath, repo, envWithoutCI(), "", "codesignal", "--base", "HEAD~1")
 
 		Expect(string(stderr)).NotTo(ContainSubstring("no project policy was found"), "stderr: %s", stderr)
 	})
