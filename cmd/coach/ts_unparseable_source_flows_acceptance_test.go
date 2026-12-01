@@ -88,7 +88,7 @@ var _ = Describe("A TypeScript project judges every first-party source in scope 
 	})
 
 	When("a source does not parse at the base and the change fixes it (--base), as the Go side's twin does", func() {
-		It("reads the head side as complete and the base side as incomplete, so the scan exits 3 while the base is incomplete", func() {
+		It("reads the head side as complete and the base side as incomplete, and the exit status follows the head (#1092)", func() {
 			repo := repoWith(rootPolicy, map[string]string{"tsconfig.json": scaffoldTSConfig, "src/ok.ts": cleanTS, "src/bad.ts": brokenTS})
 			baseSHA := runGitInRepo(repo, "rev-parse", "HEAD")
 			commitFile(repo, "src/bad.ts", cleanTS)
@@ -101,7 +101,7 @@ var _ = Describe("A TypeScript project judges every first-party source in scope 
 			Expect(report.BaseProjectCoverage).NotTo(BeNil(), "the base side is judged: %.400s", outcome.stdout)
 			Expect(report.BaseProjectCoverage.Complete).To(BeFalse(), "%+v", report.BaseProjectCoverage)
 			Expect(containsFileDiagnostic(report.BaseProjectCoverage.Diagnostics, projectmodel.DiagFileSyntaxError, "src/bad.ts")).To(BeTrue(), "%+v", report.BaseProjectCoverage.Diagnostics)
-			Expect(outcome.exitCode).To(Equal(3), "stderr: %s", outcome.stderr)
+			Expect(outcome.exitCode).To(Equal(0), "an incomplete base is reported and does not change the exit status; stderr: %s", outcome.stderr)
 		})
 	})
 
