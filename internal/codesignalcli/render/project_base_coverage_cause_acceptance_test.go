@@ -14,7 +14,7 @@ import (
 var _ = Describe("the first-screen block names the base side's own cause (#962)", func() {
 	const baseSHA = "0123456789abcdef0123456789abcdef01234567"
 	const (
-		baseHeadline = "project coverage: head complete; base 0123456789ab INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings"
+		baseHeadline = "project coverage: head complete; base 0123456789ab INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings, exit status unaffected"
 		bothHeadline = "  base 0123456789ab is INCOMPLETE too, so lifecycle (new/existing/resolved) is unknown for project findings"
 		moreTail     = "and %d more, listed under base_project_coverage in --format json"
 	)
