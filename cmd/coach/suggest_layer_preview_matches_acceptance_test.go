@@ -49,7 +49,7 @@ var _ = Describe("The suggest-project-config coverage preview does not claim a l
 			commitFile(repo, "app/page.tsx", "export default function Page() {\n  return null;\n}\n")
 			writeInstalledTypescript(repo, "4.9.5")
 			return repo
-		}, `^: files could not be determined \(.+\); this preview does not mean the layer is empty$`),
+		}, `^: files could not be determined \(the TypeScript compiler check reports typescript_version_mismatch, found 4\.9\.5, supported 7\.0\.2\); this preview does not mean the layer is empty$`),
 		// A declaration file is not first-party: isDeclarationFile in pkg/projectmodel is the scan's rule.
 		Entry("a prefix that holds only a declaration file lists nothing, because the scan does not analyse .d.ts", func() string {
 			skipWithoutRealTypeScriptCompiler()
