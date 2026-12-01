@@ -42,7 +42,7 @@ func routedPrepareCompiler(action projectreadiness.NextAction, readiness project
 		action.Executable = false
 		action.Choices = nil
 		action.Detail = WithheldChoicesSummary(menu.Withheld)
-	case !menuOffersExecutableMiseChoice(menu):
+	default:
 		action.Detail = ScanSetupOfferRemediation(readiness.Checks.Compiler.Code, policy, &readiness)
 	}
 	return action
