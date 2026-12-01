@@ -47,7 +47,7 @@ func loadReferencedTSConfig(snapshotRoot, configPath string) (tsConfig, []tsRefe
 		rebased := rebaseTSConfigPatterns(snapshotRoot, dir, dir, *config.Files)
 		config.Files = &rebased
 	}
-	if config.Extends == "" {
+	if len(config.Extends) == 0 {
 		return config, references, true
 	}
 	return resolveTSConfigExtends(snapshotRoot, dir, configPath, config), references, true

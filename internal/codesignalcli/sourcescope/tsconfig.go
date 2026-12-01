@@ -9,9 +9,9 @@ import (
 // tsConfig is what this package reads of a tsconfig.json to label a file production or unknown for the file-local scan.
 // It never feeds project coverage: whether a source was listed is decided by the project analysis's own resolver (#1065).
 type tsConfig struct {
-	// Path-only; npm package extends are not resolved. Non-string (e.g. TS 5
-	// multi-base arrays) is ignored so the rest of the file still parses.
-	Extends string   `json:"extends"`
+	// A string or, from TypeScript 5, an array of them, as written. Anything else is ignored so the rest of the file
+	// still parses.
+	Extends []string `json:"-"`
 	Include []string `json:"include"`
 	Exclude []string `json:"exclude"`
 	// Non-nil distinguishes explicit "files": [] (selects nothing) from omitted.
@@ -56,7 +56,7 @@ func (c tsConfig) matchesInclude(path string) bool {
 	return c.Files == nil
 }
 
-// UnmarshalJSON accepts only string extends; other shapes leave Extends empty
+// UnmarshalJSON accepts an extends that is a string or an array of strings; any other shape leaves Extends empty
 // without failing the whole config.
 func (c *tsConfig) UnmarshalJSON(data []byte) error {
 	type tsConfigAlias tsConfig
@@ -69,16 +69,32 @@ func (c *tsConfig) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	*c = tsConfig(aux.tsConfigAlias)
-	if len(aux.Extends) > 0 {
-		var extends string
-		if err := json.Unmarshal(aux.Extends, &extends); err == nil {
-			c.Extends = extends
-		}
-	}
+	c.Extends = extendsList(aux.Extends)
 	// A malformed references value drops the references, not the config's own patterns.
 	var references []tsReference
 	if err := json.Unmarshal(aux.References, &references); err == nil {
 		c.References = references
 	}
 	return nil
+}
+
+// extendsList reads an extends value: one base, or the bases of a TypeScript 5 array, in order. A non-string element is
+// skipped, and any other shape names no base.
+func extendsList(raw json.RawMessage) []string {
+	var single string
+	if err := json.Unmarshal(raw, &single); err == nil {
+		return []string{single}
+	}
+	var elements []json.RawMessage
+	if err := json.Unmarshal(raw, &elements); err != nil {
+		return nil
+	}
+	var bases []string
+	for _, element := range elements {
+		var base string
+		if err := json.Unmarshal(element, &base); err == nil {
+			bases = append(bases, base)
+		}
+	}
+	return bases
 }

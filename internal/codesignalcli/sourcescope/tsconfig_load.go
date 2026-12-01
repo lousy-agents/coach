@@ -4,29 +4,41 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 )
 
-// resolveTSConfigExtends applies config's extends chain. Patterns config declares itself shall already be relative to
-// snapshotRoot; patterns it inherits are rebased to the base that declared them. A base that cannot be resolved (an npm
-// package, a target outside the snapshot, a name the project analysis is not sent, a cycle) contributes nothing and ends
-// the chain: TypeScript reports it and still applies the config's own patterns, so the config is kept rather than
-// dropped. tsconfig is attacker-influenced, and no base is read from outside the snapshot.
+// resolveTSConfigExtends fills what config leaves unset from its extends bases. Patterns config declares itself shall
+// already be relative to snapshotRoot; patterns it inherits are rebased to the base that declared them. A base that
+// cannot be resolved (an npm package, a target outside the snapshot, a name the project analysis is not sent, a cycle)
+// contributes nothing: TypeScript reports it and still applies the config's own patterns, so the config is kept rather
+// than dropped. tsconfig is attacker-influenced, and no base is read from outside the snapshot.
 func resolveTSConfigExtends(snapshotRoot, dir, configPath string, config tsConfig) tsConfig {
-	visited := map[string]bool{filepath.Clean(configPath): true}
-	currentDir, extends := dir, config.Extends
-	for extends != "" {
-		base, baseDir, basePath, ok := resolveExtendedTSConfig(snapshotRoot, currentDir, extends)
-		if !ok || visited[basePath] {
-			return config
-		}
-		visited[basePath] = true
+	stack := map[string]bool{filepath.Clean(configPath): true}
+	return fillFromBases(config, snapshotRoot, dir, dir, config.Extends, stack)
+}
 
-		config = applyTSConfigBase(config, snapshotRoot, baseDir, dir, base)
-		currentDir, extends = baseDir, base.Extends
+// fillFromBases fills what config leaves unset from each base, the last base first: of several bases, a later one wins
+// over an earlier one, and each base brings the bases it extends.
+func fillFromBases(config tsConfig, snapshotRoot, currentDir, configDir string, bases []string, stack map[string]bool) tsConfig {
+	for i := len(bases) - 1; i >= 0; i-- {
+		if inherited, ok := resolvedBase(snapshotRoot, currentDir, configDir, bases[i], stack); ok {
+			config = fillUnset(config, inherited)
+		}
 	}
 	return config
+}
+
+func resolvedBase(snapshotRoot, currentDir, configDir, extends string, stack map[string]bool) (tsConfig, bool) {
+	base, baseDir, basePath, ok := resolveExtendedTSConfig(snapshotRoot, currentDir, extends)
+	if !ok || stack[basePath] {
+		return tsConfig{}, false
+	}
+	onPath := maps.Clone(stack)
+	onPath[basePath] = true
+	own := rebasedPatterns(base, snapshotRoot, baseDir, configDir)
+	return fillFromBases(own, snapshotRoot, baseDir, configDir, base.Extends, onPath), true
 }
 
 // readTSConfigFile does not follow extends. Missing/malformed => ok=false;
@@ -43,7 +55,7 @@ func readTSConfigFile(path string) (tsConfig, bool, error) {
 	if err := json.Unmarshal(stripJSONCComments(bytes.TrimPrefix(data, utf8ByteOrderMark)), &config); err != nil {
 		return tsConfig{}, false, nil
 	}
-	return config, true, nil
+	return config.withSlashes(), true, nil
 }
 
 var utf8ByteOrderMark = []byte{0xEF, 0xBB, 0xBF}
