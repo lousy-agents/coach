@@ -38,7 +38,7 @@ func tsSidecarFileLanguage(p string) (string, bool) {
 	switch {
 	case strings.HasSuffix(p, ".tsx"):
 		return "tsx", true
-	case strings.HasSuffix(p, ".ts"):
+	case isTypeScriptSource(p):
 		return "typescript", true
 	case strings.HasSuffix(p, ".json"):
 		return "json", true
