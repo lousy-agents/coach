@@ -61,6 +61,25 @@ func SourceScopeFixtures() []SourceScopeFixture {
 			},
 		},
 		{
+			Name: "a nested tsconfig.json no config references still selects its own files, as the project analysis lists them (#1087)",
+			Tsconfig: map[string]string{
+				"tsconfig.json":              `{"include":["src"]}`,
+				"packages/app/tsconfig.json": `{"include":["src"]}`,
+			},
+			Labels: map[string]string{
+				"src/a.ts": "P", "packages/app/src/b.ts": "P", "packages/app/src/b.test.ts": "T", "packages/app/scripts/c.ts": "O", "scripts/d.ts": "O",
+			},
+		},
+		{
+			Name: "with no tsconfig.json at the root, a nested one still selects its own files (#1087)",
+			Tsconfig: map[string]string{
+				"packages/app/tsconfig.json": `{"include":["src"]}`,
+			},
+			Labels: map[string]string{
+				"packages/app/src/b.ts": "P", "packages/app/scripts/c.ts": "O", "src/a.ts": "O",
+			},
+		},
+		{
 			Name: "a reference that leaves the repository, or names no config, selects nothing, and a cycle is not an error (#628)",
 			Tsconfig: map[string]string{
 				"tsconfig.json":   `{"include":["a"],"references":[{"path":"../outside"},{"path":"./missing"},{"path":"./b"}]}`,
