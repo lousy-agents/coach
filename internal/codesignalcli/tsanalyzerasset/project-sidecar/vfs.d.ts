@@ -29,7 +29,7 @@ export interface ProjectSnapshot {
     canonicalizeVirtualPath(virtualPath: string): string;
     toRepoPath(virtualPath: string): string | undefined;
 }
-export declare function buildProjectSnapshot(files: readonly ProjectFile[], createVirtualFileSystem: CreateVirtualFileSystem): ProjectSnapshot;
+export declare function buildProjectSnapshot(files: readonly ProjectFile[], createVirtualFileSystem: CreateVirtualFileSystem, listingPaths?: readonly string[]): ProjectSnapshot;
 export declare function isRecord(v: unknown): v is Record<string, unknown>;
 export {};
 //# sourceMappingURL=vfs.d.ts.map

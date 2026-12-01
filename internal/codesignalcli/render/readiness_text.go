@@ -60,10 +60,11 @@ func renderReadinessNextActionLine(b *strings.Builder, action projectreadiness.N
 	if action.FoundVersion != "" {
 		fmt.Fprintf(b, " found_version=%s", terminalText(action.FoundVersion))
 	}
-	if action.Detail != "" {
-		fmt.Fprintf(b, " detail=%s", terminalText(action.Detail))
+	if detail := inlineDetail(action.Detail); detail != "" {
+		fmt.Fprintf(b, " detail=%s", detail)
 	}
 	b.WriteString("\n")
+	b.WriteString(detailBlock("    ", action.Detail))
 }
 
 func renderReadinessCheckLine(b *strings.Builder, name string, check projectreadiness.Check) {
@@ -78,4 +79,5 @@ func renderReadinessCheckLine(b *strings.Builder, name string, check projectread
 		fmt.Fprintf(b, " %s=%s", field.label, field.value)
 	}
 	b.WriteString("\n")
+	b.WriteString(detailBlock("    ", check.Detail))
 }

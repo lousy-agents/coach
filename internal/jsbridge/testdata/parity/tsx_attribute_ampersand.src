@@ -1,0 +1,19 @@
+import Image from "next/image";
+
+export default function Page() {
+  return (
+    <main>
+      <a href="https://x.example/?framework=next.js&utm_source=create-next-app&utm_medium=appdir" id="a">
+        Templates
+      </a>
+      <a href='https://x.example/?a=1&b=2' id="b">x</a>
+      <a href="ends&">y</a>
+      <a href="valid&amp;entity">z</a>
+      <Image src="/next.svg" alt="Next.js logo" width={100} height={20} />
+    </main>
+  );
+}
+
+export function mutate(list: string[]) {
+  list.push("after the attributes");
+}

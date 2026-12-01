@@ -41,6 +41,24 @@ const DiagRootScopeIncomplete = "project_root_scope_incomplete"
 // model that carries it is incomplete.
 const DiagRootSourcesUnlisted = "project_root_sources_unlisted"
 
+// DiagSourcesListedNotAnalysed marks a TypeScript root whose projects list JavaScript-family files. Coach analyses
+// TypeScript only, so each is a first-party source that no rule read, and the model that carries the cause is
+// incomplete. Coverage.Counts holds one listed_<extension>_files key per extension, such as listed_js_files.
+const DiagSourcesListedNotAnalysed = "project_sources_listed_not_analysed"
+
+// ListedJavaScriptRemedy is the sentence that ends the message of DiagSourcesListedNotAnalysed. The remedy is in the
+// tsconfig.json, not in the policy: a policy's layers play no part in the cause, and narrowing its roots helps only where
+// a tsconfig.json sits under the narrowed root and does not list the files.
+const ListedJavaScriptRemedy = "To clear it, stop the tsconfig.json from listing them: an include of the TypeScript files or an exclude of the JavaScript ones, or allowJs off if the JavaScript does not need checking. Narrowing the policy's roots helps only where a tsconfig.json under the narrowed root does not list them. A directory whose tsconfig.json must keep listing JavaScript has no other route to complete coverage today except scanning without --fail-on-incomplete-coverage."
+
+// DiagTestSourcesListedNotAnalysed is informational: under --scope production, JavaScript test files that a project
+// lists are outside the scan, and --scope all would count them as DiagSourcesListedNotAnalysed. It never changes
+// `complete`. The count is the CountTestSourcesListedNotAnalysed key of Coverage.Counts.
+const (
+	DiagTestSourcesListedNotAnalysed  = "project_test_sources_listed_not_analysed"
+	CountTestSourcesListedNotAnalysed = "test_sources_listed_not_analysed"
+)
+
 // DiagLayerSourcesUnlisted marks a policy layer that contains TypeScript sources that no tsconfig read in the scan
 // lists, so the layer rules did not read them.
 const DiagLayerSourcesUnlisted = "project_layer_sources_unlisted"

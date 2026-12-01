@@ -52,6 +52,9 @@ type PrepareCompilerMiseResult struct {
 	// ScanRoute names the interactive terminal scan as the way to set up with the project package manager, when it is the
 	// one choice that could: --prepare-compiler runs mise alone. Empty otherwise.
 	ScanRoute string
+	// CompilerGuidance is the unsupported-TypeScript wording the compiler check carries: a version mismatch, or a missing
+	// compiler whose declaration an install cannot satisfy. It is empty for every other compiler state.
+	CompilerGuidance string
 
 	// Cancelled is true when the user declined an explicit choice selection
 	// or the single-use install confirmation, including any unrecognized
@@ -151,11 +154,11 @@ func runPrepareCompilerMiseSetupWith(locate tstoolchain.MiseLocator, ctx context
 	}
 	action, ok := prepareCompilerNextAction(readiness)
 	if !ok || !action.Executable {
-		return PrepareCompilerMiseResult{NoChoicesOffered: true}
+		return PrepareCompilerMiseResult{NoChoicesOffered: true, CompilerGuidance: tstoolchain.GuidanceOfResult(readiness)}
 	}
 	choices := miseChoicesForPrepareCompiler(action)
 	if len(choices) == 0 {
-		return PrepareCompilerMiseResult{NoChoicesOffered: true, ScanRoute: scanRouteFor(readiness, dir, policy)}
+		return PrepareCompilerMiseResult{NoChoicesOffered: true, ScanRoute: scanRouteFor(readiness, dir, policy), CompilerGuidance: tstoolchain.GuidanceOfResult(readiness)}
 	}
 
 	printPolicyDisclosure(out, readiness)

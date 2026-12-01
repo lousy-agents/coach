@@ -27,6 +27,7 @@ export interface WireRequest {
   op: string;
   id: number;
   files: WireFile[];
+  listing_paths?: string[];
   roots?: string[];
   timeout_ms?: number;
 }

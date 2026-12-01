@@ -23,10 +23,10 @@ func renderProjectCoverageLine(b *strings.Builder, report *codesignal.Report) {
 	switch {
 	case !sides.head && !sides.base:
 		b.WriteString("project coverage: complete\n")
-		writeTestSourcesNote(b, report)
+		writeTestSourcesNotes(b, report)
 	case !sides.head:
-		fmt.Fprintf(b, "project coverage: head complete; base %s INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings\n", shortRevision(report.Scope.Base))
-		writeTestSourcesNote(b, report)
+		fmt.Fprintf(b, "project coverage: head complete; base %s INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings, exit status unaffected\n", shortRevision(report.Scope.Base))
+		writeTestSourcesNotes(b, report)
 		writeBaseCauses(b, report, "  ")
 	default:
 		writeIncompleteHead(b, report)
@@ -35,21 +35,6 @@ func renderProjectCoverageLine(b *strings.Builder, report *codesignal.Report) {
 			writeBaseCauses(b, report, "    ")
 		}
 	}
-}
-
-// writeTestSourcesNote says on the first screen that the scope left unlisted test files out, so a reader of
-// `project coverage: complete` knows `--scope all` would read otherwise. It prints nothing when the report carries no
-// such diagnostic. It never changes the coverage line it follows.
-func writeTestSourcesNote(b *strings.Builder, report *codesignal.Report) {
-	if !hasCoverageDiagnostic(report.ProjectCoverage, domain.DiagTestSourcesUnlisted) {
-		return
-	}
-	unlisted := report.ProjectCoverage.Counts[domain.CountTestSourcesUnlisted]
-	subject := fmt.Sprintf("%d test files are", unlisted)
-	if unlisted == 1 {
-		subject = "1 test file is"
-	}
-	fmt.Fprintf(b, "note (this result is unaffected): %s listed by no tsconfig.json, so --scope all would report coverage incomplete\n", subject)
 }
 
 func hasCoverageDiagnostic(coverage *domain.Coverage, code string) bool {
@@ -67,6 +52,7 @@ func writeIncompleteHead(b *strings.Builder, report *codesignal.Report) {
 	writeRuleLine(b, "not evaluated", notEvaluated)
 	writeRuleLine(b, "partly evaluated", partlyEvaluated)
 	writeCauses(b, projectCoverageCauses(report), "  ", "under Project coverage below")
+	writeTestSourcesNotes(b, report)
 }
 
 // writeCauses prints up to maxFirstScreenCauses causes, each with its continuation lines indented under it, and says

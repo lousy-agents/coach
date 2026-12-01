@@ -54,14 +54,16 @@ func buildTypeScriptModel(ctx context.Context, analyzer tsProjectAnalyzer, snaps
 		ctx = context.Background()
 	}
 
-	files, filesSeen, truncated, unreadable := collectTSSidecarFiles(snapshot, opts.Roots, opts.Budgets)
+	input := collectTSSidecarFiles(snapshot, opts.Roots, opts.Budgets)
+	files, filesSeen, truncated, unreadable := input.files, input.filesSeen, input.truncated, input.unreadable
 	req := projectbridge.Request{
-		Version:   projectbridge.ProtocolVersion,
-		Op:        projectbridge.OpAnalyzeProject,
-		ID:        1,
-		Files:     files,
-		Roots:     selectedRootsFrom(opts.Roots),
-		TimeoutMS: opts.Timeout.Milliseconds(),
+		Version:      projectbridge.ProtocolVersion,
+		Op:           projectbridge.OpAnalyzeProject,
+		ID:           1,
+		Files:        files,
+		ListingPaths: input.listingPaths,
+		Roots:        selectedRootsFrom(opts.Roots),
+		TimeoutMS:    opts.Timeout.Milliseconds(),
 	}
 
 	resp, transportErr := analyzer.Analyze(ctx, req)

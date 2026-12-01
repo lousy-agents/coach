@@ -1,0 +1,57 @@
+package semantics
+
+// rejectedAttributeAmpersands is the offsets of the ampersands the upstream grammar rejects in what looks like a JSX
+// attribute string: a quoted string right after an equals sign. An ampersand that ends the string, or that is followed
+// by letters that no semicolon completes, is rejected; a numeric or complete named entity, an ampersand followed by a
+// space, a digit or another ampersand, and anything outside such a string are accepted, so they are not candidates.
+func rejectedAttributeAmpersands(content []byte) []int {
+	var offsets []int
+	for i := 0; i < len(content); i++ {
+		if content[i] != '=' {
+			continue
+		}
+		open := skipSpaces(content, i+1)
+		if open >= len(content) || (content[open] != '"' && content[open] != '\'') {
+			continue
+		}
+		end := closingQuote(content, open)
+		if end < 0 {
+			continue
+		}
+		offsets = append(offsets, rejectedAmpersandsIn(content, open+1, end)...)
+		i = end
+	}
+	return offsets
+}
+
+func rejectedAmpersandsIn(content []byte, from, end int) []int {
+	var offsets []int
+	for k := from; k < end; k++ {
+		if content[k] != '&' {
+			continue
+		}
+		runEnd := runOf(content, k, end, func(b byte) bool { return b == '&' })
+		if (runEnd-k)%2 == 1 && rejectedLoneAmpersand(content, runEnd, end) {
+			offsets = append(offsets, runEnd-1)
+		}
+		k = runEnd - 1
+	}
+	return offsets
+}
+
+// rejectedLoneAmpersand is whether an ampersand that ends at after, in a string that ends at end, is one the upstream
+// grammar rejects. Ampersands in a row pair off and are accepted; the one that is left over is rejected when it ends the
+// string, when letters follow it that no semicolon completes or that outrun the longest name, or when a hash follows it that
+// no digits and semicolon complete or that outrun the longest number.
+func rejectedLoneAmpersand(content []byte, after, end int) bool {
+	if after == end {
+		return true
+	}
+	switch next := content[after]; {
+	case isASCIILetter(next):
+		return !validNamedReference(content, after, end)
+	case next == '#':
+		return !validNumericReference(content, after+1, end)
+	}
+	return false
+}

@@ -51,13 +51,15 @@ func runScanCompilerSetupOffer(dir string, f codesignalFlags, stdin, stdout, std
 	fmt.Fprintln(stderr, wrapped.RemediationLine())
 
 	if result.NoChoicesOffered {
-		if line := withheldSetupChoicesLine(result.Withheld); line != "" {
+		for _, line := range withheldSetupChoicesLines(result.Withheld) {
 			fmt.Fprintln(stderr, line)
 		}
+		printUnresolvedGuidance(stderr, wrapped.Readiness)
 		return 2
 	}
 	if result.Cancelled {
 		fmt.Fprintln(stderr, "coach codesignal: compiler setup was cancelled or not confirmed; no report was produced and no setup command ran.")
+		printUnresolvedGuidance(stderr, wrapped.Readiness)
 		return 2
 	}
 	if !result.Succeeded {
@@ -65,13 +67,16 @@ func runScanCompilerSetupOffer(dir string, f codesignalFlags, stdin, stdout, std
 		if line := setupResidueDisclosure(result); line != "" {
 			fmt.Fprintln(stderr, line)
 		}
+		printUnresolvedGuidance(stderr, wrapped.Readiness)
 		return 2
 	}
 	if result.PostInstallReadiness == nil {
 		fmt.Fprintln(stderr, "coach codesignal: compiler setup succeeded, but the readiness recheck itself failed to run; no report was produced.")
+		printUnresolvedGuidance(stderr, wrapped.Readiness)
 		return 2
 	}
 	fmt.Fprintln(stderr, "coach codesignal: compiler setup succeeded, but the readiness recheck still reports a gap; no report was produced.")
+	printUnresolvedGuidance(stderr, wrapped.Readiness)
 	return 2
 }
 

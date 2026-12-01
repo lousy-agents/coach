@@ -30,3 +30,26 @@ func terminalList(items []string, sep string) string {
 	}
 	return strings.Join(safe, sep)
 }
+
+// detailBlock lays a multi-line detail out for a readiness line: a "detail:" header, then each line on its own line,
+// indented, and each line through terminalText, so every control character other than the newline stays escaped. A detail
+// with no newline gets no block and keeps its single-line form.
+func detailBlock(indent, detail string) string {
+	if !strings.Contains(detail, "\n") {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString(indent + "detail:\n")
+	for _, line := range strings.Split(detail, "\n") {
+		b.WriteString(indent + "  " + terminalText(line) + "\n")
+	}
+	return b.String()
+}
+
+// inlineDetail is a single-line detail as a readiness line shows it, or "" for a detail that spans lines, which detailBlock lays out.
+func inlineDetail(detail string) string {
+	if strings.Contains(detail, "\n") {
+		return ""
+	}
+	return terminalText(detail)
+}

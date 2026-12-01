@@ -39,6 +39,7 @@ async function main() {
     try {
         const { edges, callGraph, reachabilityFacts, coverage, rootScopes } = analyzeProject({
             files: req.files ?? [],
+            listingPaths: req.listing_paths,
             roots: req.roots,
             timeoutMs: req.timeout_ms,
             testDelayMsPerProject: readTestDelayHook(),

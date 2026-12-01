@@ -43,6 +43,9 @@ type RootScope struct {
 	UnlistedPaths []string `json:"unlisted_paths,omitempty"`
 	// ListedFiles counts the files under the root that any opened project lists, whatever directory its tsconfig is in.
 	ListedFiles int `json:"listed_files,omitempty"`
+	// ListedJavaScriptPaths are the JavaScript-family files under the root that an opened project lists. Coach analyses
+	// TypeScript only, so each is a first-party source no rule read; they are not candidates.
+	ListedJavaScriptPaths []string `json:"listed_javascript_paths,omitempty"`
 }
 
 // canonicalRootScopes assumes Root is unique per Model. A duplicate Root is
@@ -56,6 +59,7 @@ func canonicalRootScopes(in []RootScope) []RootScope {
 		out[i].AnalyzedPaths = sortedStrings(out[i].AnalyzedPaths)
 		out[i].UnanalyzedPaths = sortedStrings(out[i].UnanalyzedPaths)
 		out[i].UnlistedPaths = sortedStrings(out[i].UnlistedPaths)
+		out[i].ListedJavaScriptPaths = sortedStrings(out[i].ListedJavaScriptPaths)
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		return out[i].Root < out[j].Root

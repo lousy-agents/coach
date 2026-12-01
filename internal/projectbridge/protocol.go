@@ -30,12 +30,16 @@ type ProjectFile struct {
 }
 
 type Request struct {
-	Version   int           `json:"version"`
-	Op        string        `json:"op"`
-	ID        int64         `json:"id"`
-	Files     []ProjectFile `json:"files"`
-	Roots     []string      `json:"roots,omitempty"`
-	TimeoutMS int64         `json:"timeout_ms,omitempty"`
+	Version int           `json:"version"`
+	Op      string        `json:"op"`
+	ID      int64         `json:"id"`
+	Files   []ProjectFile `json:"files"`
+	// ListingPaths are files a project may list but the analysis never reads: the sidecar makes them exist, empty, so a
+	// tsconfig's include can list them, and names the listed ones in RootScopeFact.ListedJavaScriptPaths. They carry
+	// no bytes and are not Files, so no input budget counts them.
+	ListingPaths []string `json:"listing_paths,omitempty"`
+	Roots        []string `json:"roots,omitempty"`
+	TimeoutMS    int64    `json:"timeout_ms,omitempty"`
 }
 
 type ImportEdgeFact struct {
@@ -59,6 +63,9 @@ type RootScopeFact struct {
 	UnanalyzedPaths []string `json:"unanalyzed_paths,omitempty"`
 	UnlistedPaths   []string `json:"unlisted_paths,omitempty"`
 	ListedFiles     int      `json:"listed_files,omitempty"`
+	// ListedJavaScriptPaths are the JavaScript-family files under the root that an opened project lists. They are not
+	// candidates: the sidecar never analyses them.
+	ListedJavaScriptPaths []string `json:"listed_javascript_paths,omitempty"`
 }
 
 // KindPossibleCallReachability mirrors projectmodel.KindPossibleCallReachability.
