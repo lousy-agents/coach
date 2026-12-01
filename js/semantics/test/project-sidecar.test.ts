@@ -2254,6 +2254,20 @@ describe("tsconfig extends cycles (#1096)", { concurrency: false }, () => {
     assert.deepEqual(edgeTargetsFrom(response, "file:b/src/y.ts"), ["file:b/src/z.ts"], "b does not reach the cycle, so it is opened");
   });
 
+  test("an extends written without .json and with backslashes names the same file, so its cycle is found", withinTenSeconds, async () => {
+    const { response, exitCode } = await runSidecar({
+      roots: ["."],
+      files: [
+        file("tsconfig.json", JSON.stringify({ extends: ".\\tsconfig.a", compilerOptions: bundler, include: ["src"] })),
+        file("tsconfig.a.json", JSON.stringify({ extends: "./tsconfig" })),
+        file("src/a.ts", `export const a = 1;\n`),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(cycleDiagnostics(response).length, 1, JSON.stringify(response.coverage.diagnostics));
+  });
+
   test("a shared base reached by two paths is not a cycle", withinTenSeconds, async () => {
     const { response, exitCode } = await runSidecar({
       roots: ["."],
