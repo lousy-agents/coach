@@ -185,7 +185,7 @@ var _ = Describe("coach codesignal (real scan): guided policy authoring guard is
 // acceptance_test.go pins that no-TTY shape).
 var _ = Describe("coach codesignal (real scan): guided policy authoring guard leaves other gaps on a controlling terminal untouched (AC-17)", func() {
 	When("a --baseline scan resolves no TypeScript compiler (not a project-config gap), no package manager and no mise are available to set it up, and a controlling terminal is available", func() {
-		It("never enters guided POLICY authoring, never opens the compiler-setup prompt either (there is nothing installable to offer), keeps the existing --check-project remediation as the only stderr line, and exits 2", func() {
+		It("never enters guided POLICY authoring, never opens the compiler-setup prompt either (there is nothing installable to offer), keeps the --check-project remediation first, then the wording for a project with no package.json, and exits 2", func() {
 			repo := newTempGitRepo()
 			commitFile(repo, "project.json", `{"schema_version":"1","roots":["."]}`+"\n")
 
@@ -199,7 +199,8 @@ var _ = Describe("coach codesignal (real scan): guided policy authoring guard le
 			Expect(string(stderr)).NotTo(ContainSubstring("Discovered TypeScript roots"), "a CompilerUnresolvedError must never reach the TypeScript-specific guided POLICY authoring session -- that is a different gap entirely")
 
 			lines := stderrLines(stderr)
-			Expect(lines).To(HaveLen(2), "a compiler gap with no installable choice must never open the interactive compiler-setup prompt, but must say why nothing was offered; stderr: %s", stderr)
+			Expect(lines).To(HaveLen(2+len(absentWordingLines)), "a compiler gap with no installable choice must never open the interactive compiler-setup prompt, but must say why nothing was offered; stderr: %s", stderr)
+			Expect(lines[2:]).To(Equal(absentWordingLines), "the wording for a project with no package.json follows the choices line: stderr: %s", stderr)
 			Expect(lines[0]).To(Equal("typescript_compiler_missing: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json"), "the existing remediation line must not change")
 			Expect(lines[1]).To(HavePrefix("coach codesignal: no compiler-setup choice is executable here: "), "AvailableSetupChoices computed a reason for every choice it ruled out; dropping them leaves the customer with a --check-project loop that re-reports the same gap and no way to break it. stderr: %s", stderr)
 			Expect(lines[1]).To(ContainSubstring("project_package ("), "the withheld project-package choice and its reason must reach the customer; stderr: %s", stderr)

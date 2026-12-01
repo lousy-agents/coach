@@ -444,3 +444,10 @@ var undeclaredWordingLines = []string{
 	"  mise use -g npm:typescript@7.0.2",
 	"Then rerun this scan. That is a global mise pin: a bare tsc outside projects with their own pin becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed: https://mise.jdx.dev/getting-started.html",
 }
+
+// absentWordingLines is the wording for a project with no package.json, as a scan's stderr prints it, one line at a time.
+var absentWordingLines = []string{
+	"Coach analyses with TypeScript 7.0.2; this project has no package.json. To scan it without changing package.json, the lockfile or node_modules, run this command:",
+	"  mise use -g npm:typescript@7.0.2",
+	"Then rerun this scan. That is a global mise pin: a bare tsc outside projects with their own pin becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed: https://mise.jdx.dev/getting-started.html",
+}
