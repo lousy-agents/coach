@@ -49,6 +49,10 @@ type PrepareCompilerMiseResult struct {
 	// cancellation: no prompt was ever shown.
 	NoChoicesOffered bool
 
+	// CompilerGuidance is the unsupported-TypeScript guidance, set when the compiler check is a version mismatch, so
+	// the no-choices line can say the way out. It is empty for every other compiler state.
+	CompilerGuidance string
+
 	// Cancelled is true when the user declined an explicit choice selection
 	// or the single-use install confirmation, including any unrecognized
 	// answer: no default is ever assumed. No install was attempted when
@@ -147,11 +151,11 @@ func runPrepareCompilerMiseSetupWith(locate tstoolchain.MiseLocator, ctx context
 	}
 	action, ok := prepareCompilerNextAction(readiness)
 	if !ok || !action.Executable {
-		return PrepareCompilerMiseResult{NoChoicesOffered: true}
+		return PrepareCompilerMiseResult{NoChoicesOffered: true, CompilerGuidance: compilerGuidanceFor(readiness)}
 	}
 	choices := miseChoicesForPrepareCompiler(action)
 	if len(choices) == 0 {
-		return PrepareCompilerMiseResult{NoChoicesOffered: true}
+		return PrepareCompilerMiseResult{NoChoicesOffered: true, CompilerGuidance: compilerGuidanceFor(readiness)}
 	}
 
 	printPolicyDisclosure(out, readiness)
@@ -210,4 +214,12 @@ func runSelectedMiseInstall(locate tstoolchain.MiseLocator, ctx context.Context,
 	default:
 		return miseInstallResult{}
 	}
+}
+
+// compilerGuidanceFor is the unsupported-TypeScript guidance when the compiler check is a version mismatch, and "" otherwise.
+func compilerGuidanceFor(readiness *projectreadiness.Result) string {
+	if readiness == nil || readiness.Checks.Compiler.Code != projectreadiness.GapTypescriptVersionMismatch {
+		return ""
+	}
+	return readiness.Checks.Compiler.Detail
 }
