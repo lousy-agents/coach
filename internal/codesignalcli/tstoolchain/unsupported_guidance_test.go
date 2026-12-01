@@ -29,10 +29,15 @@ func TestDeclarationExcludesSupportedTypescript(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := DeclarationExcludesSupportedTypescript(tt.declared); got != tt.want {
-				t.Errorf("DeclarationExcludesSupportedTypescript(%q) = %v, want %v", tt.declared, got, tt.want)
-			}
+			assertExcludes(t, tt.declared, tt.want)
 		})
+	}
+}
+
+func assertExcludes(t *testing.T, declared string, want bool) {
+	t.Helper()
+	if got := DeclarationExcludesSupportedTypescript(declared); got != want {
+		t.Errorf("DeclarationExcludesSupportedTypescript(%q) = %v, want %v", declared, got, want)
 	}
 }
 
