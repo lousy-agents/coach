@@ -6,10 +6,9 @@ import (
 	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectcheck"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
-	"github.com/lousy-agents/coach/internal/codesignalcli/sourcescope"
 )
 
-// authoringRevision is the revision the coverage preview reads: the sources a scan of HEAD would analyse.
+// authoringRevision is the revision the coverage preview reads its tracked paths and compiler check from.
 // It is a constant, not a literal: the budget scan reads a literal second argument of a call named Run as a git subcommand.
 const authoringRevision = "HEAD"
 
@@ -26,9 +25,7 @@ func readAuthoringSources(dir string) (configauthoring.SourceReport, error) {
 	}
 	paths := make([]string, 0, len(files))
 	for _, file := range files {
-		if !sourcescope.IsTestOnlyPath(file.Path) {
-			paths = append(paths, file.Path)
-		}
+		paths = append(paths, file.Path)
 	}
 	check := readiness.Checks.Compiler
 	return configauthoring.SourceReport{
