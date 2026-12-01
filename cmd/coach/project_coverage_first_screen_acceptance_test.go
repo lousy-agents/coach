@@ -100,7 +100,7 @@ func (l firstScreenLab) scanIn(diff bool, environment []string, extra ...string)
 
 // baseOnlyHeadline and baseRemedy are the lines a diff whose base alone is incomplete prints, for the base sha.
 func baseOnlyHeadline(base string) string {
-	return "project coverage: head complete; base " + base[:12] + " INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings"
+	return "project coverage: head complete; base " + base[:12] + " INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings, exit status unaffected"
 }
 
 func baseRemedy(base string) string {

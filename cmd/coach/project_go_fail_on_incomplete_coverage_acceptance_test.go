@@ -77,7 +77,7 @@ var _ = Describe("coach codesignal --fail-on-incomplete-coverage with the Go pro
 	})
 
 	When("only the base side of a diff is incomplete", func() {
-		It("exits 3 even though the head side is complete", func() {
+		It("does not exit 3, because the base is reported and does not decide (#1092)", func() {
 			repo := goLayeredRepo()
 			baseSHA := commitJunkFiles(repo, junkFileCount)
 			runGitInRepo(repo, "rm", "-r", "-q", "junk")
@@ -89,9 +89,10 @@ var _ = Describe("coach codesignal --fail-on-incomplete-coverage with the Go pro
 
 			report := decodeCoachReport(stdout)
 			Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s", stdout)
-			Expect(report.ProjectCoverage.Complete).To(BeTrue(),
-				"project_coverage is head-only; the base side must be what makes this exit 3")
-			Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
+			Expect(report.ProjectCoverage.Complete).To(BeTrue(), "project_coverage is the head's: %+v", report.ProjectCoverage)
+			Expect(report.BaseProjectCoverage).NotTo(BeNil(), "the incomplete base is reported: %.400s", stdout)
+			Expect(report.BaseProjectCoverage.Complete).To(BeFalse())
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 		})
 	})
 

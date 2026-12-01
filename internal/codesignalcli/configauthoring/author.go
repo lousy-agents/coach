@@ -7,6 +7,7 @@ import (
 	"bufio"
 	"io"
 
+	"github.com/lousy-agents/coach/internal/codesignalcli/gitrepo"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectconfig"
 	"github.com/lousy-agents/coach/pkg/projectmodel"
 )
@@ -89,6 +90,14 @@ type Result struct {
 	// broken pipe or full disk on the other end). Only meaningful when
 	// Approved is true and ValidationError is nil.
 	WriteError error
+
+	// WrittenPath is the repository-relative, slash-separated path the approved
+	// candidate was written to. It is empty when the candidate was emitted to
+	// candidateOut instead.
+	WrittenPath string
+
+	// WrittenIndex is what the git index held for WrittenPath after the write.
+	WrittenIndex IndexState
 }
 
 // finalizeApprovedCandidate validates result's collected fields and either
@@ -138,10 +147,12 @@ func finalizeApprovedCandidate(result Result, dir string, candidateOut io.Writer
 		result.WriteError = writeErr
 		return result
 	}
+	result.WrittenPath = clean
+	result.WrittenIndex = pathIndexState(gitrepo.RunBytes, dir, clean)
 	return result
 }
 
-func collectAuthoringAnswers(in io.Reader, transcript io.Writer, discovered projectmodel.TSRootDiscoveryResult) Result {
+func collectAuthoringAnswers(in io.Reader, transcript io.Writer, dir string, read SourceReader, discovered projectmodel.TSRootDiscoveryResult) Result {
 	reader := bufio.NewReader(in)
 	roots, cancelled := promptForRoots(transcript, reader, discovered)
 	if cancelled {
@@ -163,7 +174,7 @@ func collectAuthoringAnswers(in io.Reader, transcript io.Writer, discovered proj
 		return Result{Roots: roots, Layers: layers, ForbiddenImports: forbidden, Cancelled: true}
 	}
 
-	approved := promptForApproval(transcript, reader, discovered, roots, layers, forbidden, requiredLayer)
+	approved := promptForApproval(transcript, reader, dir, read, discovered, roots, layers, forbidden, requiredLayer)
 	return Result{Roots: roots, Layers: layers, ForbiddenImports: forbidden, RequiredLayer: requiredLayer, Approved: approved}
 }
 
@@ -174,9 +185,11 @@ func collectAuthoringAnswers(in io.Reader, transcript io.Writer, discovered proj
 // preselects roots or infers layers. ensureDefaultSuggestDir is set only
 // for --suggest-project-config with --output omitted: the .lousy-agents
 // directory is created inside the approved write, never before the user
-// approves, and never for an explicit --output.
-func Author(dir string, in io.Reader, out io.Writer, candidateOut io.Writer, discovered projectmodel.TSRootDiscoveryResult, outputPath string, outputSet bool, ensureDefaultSuggestDir bool) Result {
-	result := collectAuthoringAnswers(in, out, discovered)
+// approves, and never for an explicit --output. read supplies the coverage
+// preview's sources; the caller supplies it because the compiler check it
+// reads lives outside this package's imports.
+func Author(dir string, in io.Reader, out io.Writer, candidateOut io.Writer, discovered projectmodel.TSRootDiscoveryResult, outputPath string, outputSet bool, ensureDefaultSuggestDir bool, read SourceReader) Result {
+	result := collectAuthoringAnswers(in, out, dir, read, discovered)
 	if !result.Approved {
 		return result
 	}
