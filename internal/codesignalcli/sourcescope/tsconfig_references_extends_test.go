@@ -18,17 +18,29 @@ func TestReferencedConfigInheritsFromItsExtendsRelativeToItsOwnDirectory(t *test
 	}
 }
 
+// A dot directory is never walked, so only a reference can reach the config in it.
 func TestReferencesAreNotInheritedThroughExtends(t *testing.T) {
 	labels := classifyTS(t, map[string]string{
-		"tsconfig.json":     `{"extends":"./base.json","include":["a"]}`,
-		"base.json":         `{"references":[{"path":"pkg"}]}`,
-		"pkg/tsconfig.json": `{"include":["src"]}`,
-	}, "a/a.ts", "pkg/src/p.ts")
+		"tsconfig.json":      `{"extends":"./base.json","include":["a"]}`,
+		"base.json":          `{"references":[{"path":".pkg"}]}`,
+		".pkg/tsconfig.json": `{"include":["src"]}`,
+	}, "a/a.ts", ".pkg/src/p.ts")
 
-	if labels["pkg/src/p.ts"] != Unknown {
-		t.Errorf("pkg/src/p.ts = %q, want %q: a base's references are not the extender's", labels["pkg/src/p.ts"], Unknown)
+	if labels[".pkg/src/p.ts"] != Unknown {
+		t.Errorf(".pkg/src/p.ts = %q, want %q: a base's references are not the extender's", labels[".pkg/src/p.ts"], Unknown)
 	}
 	if labels["a/a.ts"] != Production {
 		t.Errorf("a/a.ts = %q, want %q", labels["a/a.ts"], Production)
+	}
+}
+
+func TestAReferenceReachesAConfigInADotDirectoryTheWalkSkips(t *testing.T) {
+	labels := classifyTS(t, map[string]string{
+		"tsconfig.json":      `{"files":[],"references":[{"path":".pkg"}]}`,
+		".pkg/tsconfig.json": `{"include":["src"]}`,
+	}, ".pkg/src/p.ts")
+
+	if labels[".pkg/src/p.ts"] != Production {
+		t.Errorf(".pkg/src/p.ts = %q, want %q", labels[".pkg/src/p.ts"], Production)
 	}
 }

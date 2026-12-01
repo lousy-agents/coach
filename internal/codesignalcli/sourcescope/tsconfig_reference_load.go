@@ -16,7 +16,12 @@ func resolveTSConfigReference(snapshotRoot, dir, reference string) (string, bool
 	if info, err := os.Stat(target); err == nil && info.IsDir() {
 		target = filepath.Join(target, "tsconfig.json")
 	}
-	resolved, err := filepath.EvalSymlinks(target)
+	return withinSnapshot(snapshotRoot, target)
+}
+
+// withinSnapshot is the symlink-resolved path, when it stays inside snapshotRoot.
+func withinSnapshot(snapshotRoot, path string) (string, bool) {
+	resolved, err := filepath.EvalSymlinks(path)
 	if err != nil {
 		return "", false
 	}
