@@ -5,29 +5,16 @@ import (
 	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
 
-// restrictPrepareCompilerChoices: once the project package-manager adapter
-// has actually been evaluated and rejected (checks.PackageManager.State ==
-// projectreadiness.Fail, passed as adapterRejected), a rejected installation choice
-// never appears in prepare_compiler's Choices, and prepare_compiler is
-// withheld entirely when no verified installation choice remains. An
-// adapter that has not been evaluated (projectreadiness.NotChecked -- no recognized
-// packageManager field or lockfile at all) must never by itself count as
-// "no installation choice exists" -- only a genuine rejection does, so this
-// is a no-op unless adapterRejected is true.
-func restrictPrepareCompilerChoices(actions []projectreadiness.NextAction, adapterRejected bool, verified []string) []projectreadiness.NextAction {
-	if !adapterRejected {
-		return actions
-	}
+// restrictPrepareCompilerChoices narrows prepare_compiler to the installation choices that are verified: a step with
+// no verified choice has nothing to run, so it stays in the report as an instruction with Executable false instead of
+// promising a command that would set nothing up.
+func restrictPrepareCompilerChoices(actions []projectreadiness.NextAction, verified []string) []projectreadiness.NextAction {
 	restricted := make([]projectreadiness.NextAction, 0, len(actions))
 	for _, action := range actions {
-		if action.Kind != projectreadiness.NextActionPrepareCompiler {
-			restricted = append(restricted, action)
-			continue
+		if action.Kind == projectreadiness.NextActionPrepareCompiler {
+			action.Choices = append([]string(nil), verified...)
+			action.Executable = len(verified) > 0
 		}
-		if len(verified) == 0 {
-			continue
-		}
-		action.Choices = append([]string(nil), verified...)
 		restricted = append(restricted, action)
 	}
 	return restricted

@@ -23,7 +23,7 @@ import (
 
 var _ = Describe("coach's interim standalone prepare_compiler mise setup dispatch (coach#328 Task 5, AC-SET-1..AC-SET-8/19/22/23/24)", func() {
 	When("mise is trusted but neither scope declares an exact supported TypeScript version", func() {
-		It("offers no installation choice, exits 0, and never invokes mise install (AC-SET-1, AC-23)", func() {
+		It("offers no installation choice, exits 2 having set nothing up, and never invokes mise install (AC-SET-1, AC-23)", func() {
 			repo := noSupportedCompilerRepo()
 			path, miseDir := pathWithStatefulStubNodeAndMise("v24.9.9", "7.0.2")
 			GinkgoT().Setenv("PATH", path)
@@ -40,9 +40,10 @@ var _ = Describe("coach's interim standalone prepare_compiler mise setup dispatc
 			exitCode := prepareCompilerMiseTypeScript(repo, stdin, stdoutFile, stderrFile, policyref.Ref{})
 
 			transcript := readStderr()
-			Expect(exitCode).To(Equal(0), "stderr: %s", transcript)
+			Expect(exitCode).To(Equal(2), "stderr: %s", transcript)
 			Expect(readStdout()).To(BeEmpty(), "no report must ever reach stdout from this flow")
 			Expect(transcript).To(ContainSubstring("no executable mise compiler-setup choice is currently offered"), "transcript: %s", transcript)
+			Expect(transcript).To(ContainSubstring("nothing was set up"), "transcript: %s", transcript)
 			Expect(transcript).NotTo(ContainSubstring("  - mise_project"), "a scope with no in-set pin cannot make post-install readiness pass, transcript: %s", transcript)
 			Expect(transcript).NotTo(ContainSubstring("  - mise_global"), "transcript: %s", transcript)
 			Expect(miseInvocationsIncludeInstall(miseDir)).To(BeFalse(), "a non-executable choice must never invoke `mise install`")
@@ -176,7 +177,7 @@ var _ = Describe("coach's interim standalone prepare_compiler mise setup dispatc
 			Expect(foundPolicy).To(BeTrue(), "next_actions: %+v", doc.NextActions)
 			Expect(foundPrepare).To(BeTrue(), "next_actions: %+v", doc.NextActions)
 			Expect(policyAction.Executable).To(BeFalse())
-			Expect(prepareAction.Executable).To(BeTrue(), "--check-project's own next_actions must be unaffected by --prepare-compiler's own withholding")
+			Expect(prepareAction.Executable).To(BeFalse(), "no installation choice is verified for this repository, so --check-project does not call the step executable, whatever --prepare-compiler withholds for the policy gap")
 		})
 	})
 

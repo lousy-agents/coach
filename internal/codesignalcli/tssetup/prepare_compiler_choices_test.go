@@ -8,16 +8,13 @@ import (
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/internal/gitfixture"
 	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
-	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
+	"github.com/lousy-agents/coach/internal/codesignalcli/projectcheck"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
 
-// TestMiseChoicesForPrepareCompilerFallsBackToVerifiedChoicesWhenActionChoicesNil
-// proves that when action.Choices is nil (no package-manager-adapter
-// restriction has run), miseChoicesForPrepareCompiler recomputes the same
-// tstoolchain.EvaluateMiseSetupChoices verification projectcheck.Run itself uses,
-// rather than assuming nothing is offered.
-func TestMiseChoicesForPrepareCompilerFallsBackToVerifiedChoicesWhenActionChoicesNil(t *testing.T) {
+// TestMiseChoicesForPrepareCompilerAreTheMiseScopesReadinessVerified proves that the choices prepare_compiler offers are
+// the mise scopes projectcheck.Run verified, so none is offered that readiness did not verify.
+func TestMiseChoicesForPrepareCompilerAreTheMiseScopesReadinessVerified(t *testing.T) {
 	originalProbeVersion := tstoolchain.ProbeMiseToolVersion
 	originalGlobalHazard := tstoolchain.ProbeMiseGlobalConfigHazard
 	originalDetect := tstoolchain.DetectGlobalMiseTypescriptVersion
@@ -39,8 +36,16 @@ func TestMiseChoicesForPrepareCompilerFallsBackToVerifiedChoicesWhenActionChoice
 		t.Fatalf("write mise.toml: %v", err)
 	}
 
-	action := projectreadiness.NextAction{Kind: projectreadiness.NextActionPrepareCompiler, Executable: true}
-	got := miseChoicesForPrepareCompiler(repo, revision, policyref.Ref{}, action)
+	stubNodeOnPath(t, "v24.9.9")
+	readiness, err := projectcheck.Run(repo, revision, policyref.Ref{})
+	if err != nil {
+		t.Fatalf("projectcheck.Run: %v", err)
+	}
+	action, ok := prepareCompilerNextAction(readiness)
+	if !ok {
+		t.Fatalf("the fixture must report a prepare_compiler step: %+v", readiness.NextActions)
+	}
+	got := miseChoicesForPrepareCompiler(action)
 
 	want := []string{tstoolchain.OriginMiseProject, tstoolchain.OriginMiseGlobal}
 	if len(got) != len(want) {
@@ -88,8 +93,16 @@ func TestMiseChoicesForPrepareCompilerUsesDiscoveredRootsWhenConfigPathEmpty(t *
 		t.Fatalf("fixture roots %v must change the mise menu versus [.]; both offered %#v", discoveredRoots, want)
 	}
 
-	action := projectreadiness.NextAction{Kind: projectreadiness.NextActionPrepareCompiler, Executable: true}
-	got := miseChoicesForPrepareCompiler(repo, revision, policyref.Ref{}, action)
+	stubNodeOnPath(t, "v24.9.9")
+	readiness, err := projectcheck.Run(repo, revision, policyref.Ref{})
+	if err != nil {
+		t.Fatalf("projectcheck.Run: %v", err)
+	}
+	action, ok := prepareCompilerNextAction(readiness)
+	if !ok {
+		t.Fatalf("the fixture must report a prepare_compiler step: %+v", readiness.NextActions)
+	}
+	got := miseChoicesForPrepareCompiler(action)
 	if !sameChoiceKinds(got, want) {
 		t.Fatalf("miseChoicesForPrepareCompiler with an empty project-config path = %#v, want %#v (EvaluateMiseSetupChoices on discovered roots %v); [.] would offer %#v", got, want, discoveredRoots, dotRoots)
 	}
