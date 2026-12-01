@@ -8,7 +8,7 @@ import (
 // The per-extension counts of the JavaScript-listed cause (#1065): one diagnostic per root says how many JavaScript
 // files the project lists, and project_coverage.counts says how many of each extension, so a reader can tell a stray
 // .cjs config from a JavaScript-heavy source tree. The counts are summed over the roots and a key is absent when its
-// count is zero. A JavaScript file named like a test is not classified as a test by sourcescope, so it counts under both scopes.
+// count is zero. Under --scope production a JavaScript file named like a test is left out, as a TypeScript test file is, and gets a count (test_sources_listed_not_analysed) instead; under --scope all it counts.
 var _ = Describe("The JavaScript files a tsconfig lists are counted by extension", Label("ts-project-backend"), func() {
 	const rootPolicy = `{"schema_version":"1","roots":["."]}` + "\n"
 	const allowJSInclude = `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10","allowJs":true,"jsx":"preserve"},"include":["src"]}` + "\n"
@@ -68,6 +68,7 @@ var _ = Describe("The JavaScript files a tsconfig lists are counted by extension
 	})
 
 	Describe("a JavaScript file named like a test", func() {
+		const oneJS = "1 JavaScript file is part of this project and Coach analyses TypeScript only, so rules did not read it"
 		files := map[string]string{
 			"tsconfig.json": allowJSInclude,
 			"src/x.ts":      "export const X = 1;\n",
@@ -75,15 +76,59 @@ var _ = Describe("The JavaScript files a tsconfig lists are counted by extension
 			"src/a.test.js": "module.exports = 2;\n",
 		}
 
-		DescribeTable("is counted under either scope, because the test classifier names TypeScript files only (sourcescope pins src/app.test.js as not a test)",
-			func(scope []string) {
-				counts, messages := scan(files, scope...)
+		It("is outside the production scope, as a TypeScript test file is, so it is not counted and gets the test note only", func() {
+			counts, messages := scan(files)
 
-				Expect(messages).To(ConsistOf("2 JavaScript files are part of this project and Coach analyses TypeScript only, so rules did not read them"))
-				Expect(counts).To(HaveKeyWithValue("listed_js_files", 2))
+			Expect(messages).To(ConsistOf(oneJS))
+			Expect(counts).To(HaveKeyWithValue("listed_js_files", 1))
+			Expect(counts).To(HaveKeyWithValue("test_sources_listed_not_analysed", 1))
+		})
+
+		It("is counted under --scope all, where tests are in scope", func() {
+			counts, messages := scan(files, "--scope", "all")
+
+			Expect(messages).To(ConsistOf("2 JavaScript files are part of this project and Coach analyses TypeScript only, so rules did not read them"))
+			Expect(counts).To(HaveKeyWithValue("listed_js_files", 2))
+			Expect(counts).NotTo(HaveKey("test_sources_listed_not_analysed"))
+		})
+	})
+
+	Describe("a project whose only listed JavaScript is a test file", func() {
+		DescribeTable("names the path as a test by the JavaScript family's own conventions",
+			func(path string) {
+				files := map[string]string{"tsconfig.json": allowJSInclude, "src/x.ts": "export const X = 1;\n", path: "module.exports = 1;\n"}
+				repo := tsRepoWithPolicy(rootPolicy, files)
+
+				production := scanRepo(repo, "--fail-on-incomplete-coverage")
+				all := scanRepo(repo, "--fail-on-incomplete-coverage", "--scope", "all")
+
+				productionCoverage := decodeCoachReport(production.stdout).ProjectCoverage
+				Expect(jsListedMessages(productionCoverage.Diagnostics)).To(BeEmpty(), "%+v", productionCoverage.Diagnostics)
+				Expect(productionCoverage.Complete).To(BeTrue(), "%+v", productionCoverage)
+				Expect(productionCoverage.Counts).To(HaveKeyWithValue("test_sources_listed_not_analysed", 1))
+				Expect(production.exitCode).To(Equal(0), "stderr: %s", production.stderr)
+				Expect(decodeCoachReport(all.stdout).ProjectCoverage.Complete).To(BeFalse(), "--scope all names it: %.400s", all.stdout)
+				Expect(all.exitCode).To(Equal(3), "stderr: %s", all.stderr)
 			},
-			Entry("under the default scope", []string(nil)),
-			Entry("under --scope all", []string{"--scope", "all"}),
+			Entry("a .test.js file", "src/x.test.js"),
+			Entry("a .spec.mjs file", "src/x.spec.mjs"),
+			Entry("a .test.jsx file", "src/x.test.jsx"),
+			Entry("a .spec.cjs file", "src/x.spec.cjs"),
+			Entry("a file under __tests__", "src/__tests__/x.js"),
+			Entry("a file under __mocks__", "src/__mocks__/x.js"),
 		)
+
+		It("still counts a file whose name only contains the word test", func() {
+			counts, messages := scan(map[string]string{"tsconfig.json": allowJSInclude, "src/x.ts": "export const X = 1;\n", "src/latest.js": "module.exports = 1;\n", "src/test.js": "module.exports = 2;\n"})
+
+			Expect(messages).To(ConsistOf("2 JavaScript files are part of this project and Coach analyses TypeScript only, so rules did not read them"))
+			Expect(counts).NotTo(HaveKey("test_sources_listed_not_analysed"))
+		})
 	})
 })
+
+func scanRepo(repo string, extra ...string) scanOutcome {
+	args := append([]string{"--project-language", "typescript", "--no-interactive", "--format=json"}, extra...)
+	stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, args...)
+	return scanOutcome{stdout: stdout, stderr: stderr, exitCode: exitCode}
+}
