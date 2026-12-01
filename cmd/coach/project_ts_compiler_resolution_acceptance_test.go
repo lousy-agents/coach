@@ -16,7 +16,7 @@ import (
 
 var _ = Describe("coach codesignal --project-language typescript against the private embedded analyzer and a confined, host-resolved compiler (coach#326 Task 3)", func() {
 	When("no exact TypeScript compiler is genuinely locatable anywhere in the analyzed repository", func() {
-		It("exits 2 with empty stdout and one stderr line naming the gap code and the --check-project invocation in JSON mode", func() {
+		It("exits 2 with empty stdout, the gap line naming the gap code and the --check-project invocation, then the undeclared wording, in JSON mode", func() {
 			repo := newTempGitRepo()
 			commitFile(repo, "pkg/db/d.ts", tsRealDbFile)
 			commitFile(repo, "pkg/handlers/h.ts", tsRealHandlersWithoutImport)
@@ -27,11 +27,11 @@ var _ = Describe("coach codesignal --project-language typescript against the pri
 			stdout, stderr, exitCode := runCoachCodesignalBaselineEnv(repo, path, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
 			Expect(exitCode).To(Equal(2), "stdout: %s stderr: %s", stdout, stderr)
 			Expect(stdout).To(BeEmpty(), "never producing a report means nothing is written to stdout")
-			Expect(strings.TrimSpace(string(stderr))).To(Equal("typescript_compiler_missing: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json"), "no package manager and no mise scope are declared, so the readiness menu offers nothing installable and O2 withholds the appended --prepare-compiler command")
+			Expect(strings.TrimSpace(string(stderr))).To(Equal("typescript_compiler_missing: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json\n"+strings.Join(absentWordingLines, "\n")), "no package manager and no mise scope are declared, so the readiness menu offers nothing installable and O2 withholds the appended --prepare-compiler command")
 			Expect(string(stderr)).NotTo(ContainSubstring("coach:"))
 		})
 
-		It("exits 2 with empty stdout and one stderr line naming the gap code and the --check-project invocation in text mode", func() {
+		It("exits 2 with empty stdout, the gap line naming the gap code and the --check-project invocation, then the undeclared wording, in text mode", func() {
 			repo := newTempGitRepo()
 			commitFile(repo, "pkg/db/d.ts", tsRealDbFile)
 			commitFile(repo, "pkg/handlers/h.ts", tsRealHandlersWithoutImport)
@@ -42,7 +42,7 @@ var _ = Describe("coach codesignal --project-language typescript against the pri
 			stdout, stderr, exitCode := runCoachCodesignalBaselineEnv(repo, path, "--project-config", "project.json", "--project-language", "typescript")
 			Expect(exitCode).To(Equal(2), "stdout: %s stderr: %s", stdout, stderr)
 			Expect(stdout).To(BeEmpty(), "never producing a report means nothing is written to stdout")
-			Expect(strings.TrimSpace(string(stderr))).To(Equal("typescript_compiler_missing: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json"), "no package manager and no mise scope are declared, so the readiness menu offers nothing installable and O2 withholds the appended --prepare-compiler command")
+			Expect(strings.TrimSpace(string(stderr))).To(Equal("typescript_compiler_missing: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json\n"+strings.Join(absentWordingLines, "\n")), "no package manager and no mise scope are declared, so the readiness menu offers nothing installable and O2 withholds the appended --prepare-compiler command")
 			Expect(string(stderr)).NotTo(ContainSubstring("coach:"))
 		})
 
@@ -104,7 +104,7 @@ var _ = Describe("coach codesignal --project-language typescript against the pri
 	})
 
 	When("the installed compiler is an exact 5.x version", func() {
-		It("exits 2 with empty stdout and one stderr line naming typescript_version_mismatch, each root's finding, and the --check-project invocation", func() {
+		It("exits 2 with empty stdout, the gap line naming typescript_version_mismatch, each root's finding and the --check-project invocation, then the wording", func() {
 			repo := newTempGitRepo()
 			commitFile(repo, "pkg/db/d.ts", tsRealDbFile)
 			commitFile(repo, "pkg/handlers/h.ts", tsRealHandlersWithoutImport)
@@ -117,9 +117,10 @@ var _ = Describe("coach codesignal --project-language typescript against the pri
 			stdout, stderr, exitCode := runCoachCodesignalBaselineEnv(repo, path, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
 			Expect(exitCode).To(Equal(2), "stdout: %s stderr: %s", stdout, stderr)
 			Expect(stdout).To(BeEmpty(), "never producing a report means nothing is written to stdout")
-			Expect(strings.TrimSpace(string(stderr))).To(Equal("typescript_version_mismatch (.@5.4.0): run coach codesignal --baseline --check-project --project-language typescript --project-config project.json"), "no package manager and no mise scope are declared, so the readiness menu offers nothing installable and O2 withholds the appended --prepare-compiler command")
+			Expect(strings.TrimSpace(string(stderr))).To(Equal("typescript_version_mismatch (.@5.4.0): run coach codesignal --baseline --check-project --project-language typescript --project-config project.json\n"+
+				"Coach analyses with TypeScript 7.0.2. This project declares 5.4.0 (installed 5.4.0). To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\nThat is a global mise pin: a bare tsc outside projects with their own pin becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed: https://mise.jdx.dev/getting-started.html"), "no package manager and no mise scope are declared, so the readiness menu offers nothing installable and O2 withholds the appended --prepare-compiler command")
 			Expect(string(stderr)).NotTo(ContainSubstring("coach:"))
-			Expect(strings.Count(strings.TrimSpace(string(stderr)), "\n")).To(Equal(0), "just the D3 refusal line: O2 withholds the appended --prepare-compiler command when nothing is genuinely offered, got %q", stderr)
+			Expect(string(stderr)).NotTo(ContainSubstring("--prepare-compiler"), "O2 withholds the appended --prepare-compiler command when nothing is genuinely offered, got %q", stderr)
 			Expect(string(stderr)).NotTo(ContainSubstring(repo), "the refusal must never print a filesystem path, got %q", stderr)
 		})
 	})

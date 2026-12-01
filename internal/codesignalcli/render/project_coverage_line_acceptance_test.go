@@ -195,7 +195,7 @@ var _ = Describe("the first-screen project coverage block (#934)", func() {
 		))
 	})
 
-	DescribeTable("never prints as a cause a diagnostic that also occurs on a complete run (Key B)",
+	DescribeTable("never prints as a cause a diagnostic that also occurs on a complete run, or one that says the result is unaffected (Key B)",
 		func(routine string) {
 			lines := block(incomplete(diagnostic(routine), diagnostic("project_root_unavailable")))
 
@@ -209,6 +209,8 @@ var _ = Describe("the first-screen project coverage block (#934)", func() {
 		Entry("a function value call", "project_call_unresolved_function_value"),
 		Entry("a reflection call", "project_call_unresolved_reflection"),
 		Entry("a handler registration", "project_call_unresolved_framework_registration"),
+		Entry("the note about unlisted test files the production scope left out", "project_test_sources_unlisted"),
+		Entry("the note about listed JavaScript test files the production scope left out", "project_test_sources_listed_not_analysed"),
 	)
 
 	It("names a synthetic wrapper, which makes the call graph incomplete, as a cause", func() {

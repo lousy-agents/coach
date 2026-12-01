@@ -19,6 +19,17 @@ func isTSSidecarSourceFile(p string) bool {
 	return isTypeScriptSource(p)
 }
 
+// isListingOnlyJavaScriptFile reports whether p is a JavaScript-family source. Coach analyses TypeScript only, so such a
+// file is forwarded as a path and never as bytes: a tsconfig's include can then list it, and the cause says so.
+func isListingOnlyJavaScriptFile(p string) bool {
+	switch path.Ext(p) {
+	case ".js", ".jsx", ".mjs", ".cjs":
+		return true
+	default:
+		return false
+	}
+}
+
 // isTSSidecarConfigFile reports whether base (a bare filename, not a
 // path) is a config file the sidecar needs forwarded: "package.json"
 // exactly, or any "tsconfig*.json" basename (e.g. "tsconfig.json",

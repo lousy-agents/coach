@@ -41,10 +41,20 @@ import (
 // diagnostic (BuildTypeScriptModelViaSidecar does this uniformly across
 // every response outcome, mirroring BuildGoModel's own truncation
 // handling).
-func collectTSSidecarFiles(snapshot fs.FS, roots []string, budgets GoBudgets) (files []projectbridge.ProjectFile, filesSeen int, truncated bool, unreadable []Diagnostic) {
-	paths := listTSSidecarPaths(snapshot, roots)
-	files, truncated, unreadable = readTSSidecarFilesBudgeted(snapshot, paths, budgets)
-	return files, len(paths), truncated, unreadable
+func collectTSSidecarFiles(snapshot fs.FS, roots []string, budgets GoBudgets) collectedTSSidecarInput {
+	listed := listTSSidecarPaths(snapshot, roots)
+	files, truncated, unreadable := readTSSidecarFilesBudgeted(snapshot, listed.sources, budgets)
+	return collectedTSSidecarInput{files: files, filesSeen: len(listed.sources), truncated: truncated, unreadable: unreadable, listingPaths: listed.javascript}
+}
+
+// collectedTSSidecarInput is what the walk handed the sidecar. listingPaths are JavaScript files that go over the wire
+// as paths only, so they are in no count and no budget: filesSeen is the TypeScript and config files alone.
+type collectedTSSidecarInput struct {
+	files        []projectbridge.ProjectFile
+	filesSeen    int
+	truncated    bool
+	unreadable   []Diagnostic
+	listingPaths []string
 }
 
 // readTSSidecarFilesBudgeted also names each file it could not read: the sidecar never sees such a file, so nothing
@@ -78,17 +88,26 @@ func readTSSidecarFilesBudgeted(snapshot fs.FS, paths []string, budgets GoBudget
 	return files, false, unreadable
 }
 
-func listTSSidecarPaths(snapshot fs.FS, roots []string) []string {
+// tsSidecarPaths are the walk's two lists: the files whose bytes the sidecar reads, and the JavaScript files it is
+// only told exist.
+type tsSidecarPaths struct {
+	sources    []string
+	javascript []string
+}
+
+func listTSSidecarPaths(snapshot fs.FS, roots []string) tsSidecarPaths {
 	collector := &tsSidecarPathCollector{}
 	for _, root := range tsSidecarWalkRoots(roots) {
 		_ = fs.WalkDir(snapshot, root, collector.visit)
 	}
 	sort.Strings(collector.paths)
-	return dedupeSorted(collector.paths)
+	sort.Strings(collector.javascript)
+	return tsSidecarPaths{sources: dedupeSorted(collector.paths), javascript: dedupeSorted(collector.javascript)}
 }
 
 type tsSidecarPathCollector struct {
-	paths []string
+	paths      []string
+	javascript []string
 }
 
 func (c *tsSidecarPathCollector) visit(p string, entry fs.DirEntry, err error) error {
@@ -98,8 +117,11 @@ func (c *tsSidecarPathCollector) visit(p string, entry fs.DirEntry, err error) e
 	if entry.IsDir() {
 		return c.visitDir(entry)
 	}
-	if shouldCollectTSSidecarPath(p) {
+	switch {
+	case shouldCollectTSSidecarPath(p):
 		c.paths = append(c.paths, p)
+	case isListingOnlyJavaScriptFile(p):
+		c.javascript = append(c.javascript, p)
 	}
 	return nil
 }

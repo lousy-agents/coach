@@ -12,7 +12,7 @@ import (
 const noPolicyTypeScriptHint = "coach codesignal: this scan checked files one by one; it did not analyse the TypeScript project, because no project policy was found. Next: coach codesignal --baseline --project-language typescript --suggest-project-config"
 
 // A TypeScript repository with no project policy gets the next step on stderr after the report. The exit code is unchanged
-// (message-only). A Go repository, a repository that has a policy, and one with no tracked .ts or .tsx file get no such line.
+// (message-only). A Go repository, a repository that has a policy, and one with no tracked TypeScript source (.ts, .tsx, .mts or .cts, not a declaration file) get no such line.
 // The rows run with the CI environment variable removed, so they test the hint itself rather than CI's suppression of it;
 // one row pins that suppression.
 var _ = Describe("A baseline scan of a TypeScript repository with no project policy names the next step on stderr", func() {
