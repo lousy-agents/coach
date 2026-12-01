@@ -321,6 +321,14 @@ func SourceScopeFixtures() []SourceScopeFixture {
 			Labels: map[string]string{".config/c.ts": "P", "packages/.hidden/h.ts": "P", "other/o.ts": "O"},
 		},
 		{
+			Name: "a config in a dot directory that includes its parent, or its own directory by ${configDir}, selects those files (#628)",
+			Tsconfig: map[string]string{
+				".sb/x/tsconfig.json": `{"include":[".."]}`,
+				".cd/tsconfig.json":   `{"include":["${configDir}"]}`,
+			},
+			Labels: map[string]string{".sb/y.ts": "P", ".sb/x/z.ts": "P", ".cd/w.ts": "P", "other/o.ts": "O"},
+		},
+		{
 			Name: "a reference that leaves the repository, or names no config, selects nothing, and a cycle is not an error (#628)",
 			Tsconfig: map[string]string{
 				"tsconfig.json":   `{"include":["a"],"references":[{"path":"../outside"},{"path":"./missing"},{"path":"./b"}]}`,
