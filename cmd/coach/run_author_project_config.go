@@ -118,6 +118,6 @@ func authorProjectConfigTypeScript(dir string, f codesignalFlags, stdin, stdout,
 		outputSet = true
 	}
 
-	result := configauthoring.Author(root, stdin, stderr, stdout, discovered, outputPath, outputSet, ensureDefaultSuggestDir)
+	result := configauthoring.Author(root, stdin, stderr, stdout, discovered, outputPath, outputSet, ensureDefaultSuggestDir, readAuthoringSources)
 	return reportAuthoringResult(result, stderr)
 }

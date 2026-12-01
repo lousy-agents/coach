@@ -8,8 +8,8 @@ import (
 )
 
 func coveragePreviewMixedLayerMatches(t *testing.T, discovered projectmodel.TSRootDiscoveryResult) {
-	result, out := runAuthoring(discovered,
-		"1,2",
+	result, out := runAuthoringIn(t, coverageSourcesRepo(t), discovered,
+		"1,2,libs/shared",
 		"libsLayer", "libs",
 		"apiLayer", "apps/api",
 		"unusedLayer", "services/other",
@@ -48,11 +48,11 @@ func layerLibsMatchesLibsSharedNotStringPrefix(t *testing.T, out string) {
 	if libsLine == "" {
 		t.Fatalf("expected a coverage line for layer libsLayer, got:\n%s", out)
 	}
-	if !strings.Contains(libsLine, "libs/shared") {
-		t.Fatalf("expected layer libsLayer's coverage line to list its matching discovered directory, got:\n%s", libsLine)
+	if !strings.Contains(libsLine, "libs/shared/x.ts") {
+		t.Fatalf("expected layer libsLayer's coverage line to list its matching tracked source, got:\n%s", libsLine)
 	}
-	if strings.Contains(libsLine, "libsx/legacy") {
-		t.Fatalf("expected layer libsLayer's coverage line NOT to list libsx/legacy (a string-prefix sibling of prefix %q, not a path-segment match), got:\n%s", "libs", libsLine)
+	if strings.Contains(libsLine, "libsx/legacy/y.ts") {
+		t.Fatalf("expected layer libsLayer's coverage line NOT to list libsx/legacy/y.ts (a string-prefix sibling of prefix %q, not a path-segment match), got:\n%s", "libs", libsLine)
 	}
 }
 

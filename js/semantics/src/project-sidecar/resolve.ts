@@ -64,13 +64,13 @@ function resolveRelative(fromVirtualPath: string, specifier: string, paths: Read
 }
 
 /**
- * Tries, in order: a `.js`/`.jsx`/`.mjs`/`.cjs` specifier rewritten to
- * `.ts`/`.tsx`/`.mts`/`.cts`; the exact path; then `.ts`/`.tsx`/`.d.ts` appended and `/index.ts`/`/index.tsx`, to the
- * rewritten path and to the exact one, because `./odd.cjs` can name `odd.cjs.ts` or a directory `odd.cjs`.
+ * Tries, in order: a `.js`/`.jsx`/`.mjs`/`.cjs` specifier rewritten to `.ts`/`.tsx`/`.mts`/`.cts`; the exact path; then
+ * `.ts`/`.tsx`/`.d.ts` appended and `/index.ts`/`/index.tsx`, to the exact path only, as the compiler does: `./odd.cjs` can
+ * name `odd.cjs.ts` or a directory `odd.cjs`, and never `odd.cts.ts`.
  */
 function probeCandidates(base: string, paths: ReadonlySet<string>): string | undefined {
   const rewritten = emittedToSourceExtension(base);
-  const candidates = [rewritten, base, ...appendedCandidates(rewritten), ...appendedCandidates(base)];
+  const candidates = [rewritten, base, ...appendedCandidates(base)];
   for (const candidate of candidates) {
     if (paths.has(candidate)) return candidate;
   }
