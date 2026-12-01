@@ -16,6 +16,12 @@ type tsConfig struct {
 	Exclude []string `json:"exclude"`
 	// Non-nil distinguishes explicit "files": [] (selects nothing) from omitted.
 	Files *[]string `json:"files"`
+	// Only the config's own references, as written: they are never inherited through extends.
+	References []tsReference `json:"references"`
+}
+
+type tsReference struct {
+	Path string `json:"path"`
 }
 
 // isTSConfigPathSpecifier is true for ./ ../ .\ ..\ or absolute paths only.
@@ -55,7 +61,8 @@ func (c tsConfig) matchesInclude(path string) bool {
 func (c *tsConfig) UnmarshalJSON(data []byte) error {
 	type tsConfigAlias tsConfig
 	var aux struct {
-		Extends json.RawMessage `json:"extends"`
+		Extends    json.RawMessage `json:"extends"`
+		References json.RawMessage `json:"references"`
 		tsConfigAlias
 	}
 	if err := json.Unmarshal(data, &aux); err != nil {
@@ -67,6 +74,11 @@ func (c *tsConfig) UnmarshalJSON(data []byte) error {
 		if err := json.Unmarshal(aux.Extends, &extends); err == nil {
 			c.Extends = extends
 		}
+	}
+	// A malformed references value drops the references, not the config's own patterns.
+	var references []tsReference
+	if err := json.Unmarshal(aux.References, &references); err == nil {
+		c.References = references
 	}
 	return nil
 }

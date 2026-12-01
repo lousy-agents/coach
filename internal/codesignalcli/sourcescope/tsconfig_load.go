@@ -23,15 +23,19 @@ func loadTSConfig(dir string) (tsConfig, bool, error) {
 		return config, true, nil
 	}
 
-	visited := map[string]bool{filepath.Clean(filepath.Join(dir, "tsconfig.json")): true}
-
 	// EvalSymlinks so rebase math uses the same path space as baseDir.
 	resolvedDir, err := filepath.EvalSymlinks(dir)
 	if err != nil {
 		return tsConfig{}, false, nil
 	}
+	return resolveTSConfigExtends(resolvedDir, dir, filepath.Join(dir, "tsconfig.json"), config)
+}
 
-	snapshotRoot, currentDir, extends := resolvedDir, dir, config.Extends
+// resolveTSConfigExtends applies config's extends chain. Patterns config declares itself shall already be relative to
+// snapshotRoot; patterns it inherits are rebased to the base that declared them.
+func resolveTSConfigExtends(snapshotRoot, dir, configPath string, config tsConfig) (tsConfig, bool, error) {
+	visited := map[string]bool{filepath.Clean(configPath): true}
+	currentDir, extends := dir, config.Extends
 	for extends != "" {
 		base, baseDir, basePath, ok := resolveExtendedTSConfig(snapshotRoot, currentDir, extends)
 		if !ok || visited[basePath] {

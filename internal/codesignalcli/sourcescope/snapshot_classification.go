@@ -41,14 +41,14 @@ func classifySourceFiles(dir, headSHA, buildTarget, scope string, files []gitrep
 	if err != nil {
 		return nil, err
 	}
-	config, hasTSConfig, err := loadTSConfig(snapshotDir)
+	configs, hasTSConfig, err := loadTSConfigSet(snapshotDir)
 	if err != nil {
 		return nil, err
 	}
 
 	classified := make([]gitrepo.SelectedFile, len(files))
 	for i, file := range files {
-		file.SourceScope = classifySourceFile(file, goProduction, buildTarget, config, hasTSConfig)
+		file.SourceScope = classifySourceFile(file, goProduction, buildTarget, configs, hasTSConfig)
 		classified[i] = file
 	}
 	return classified, nil
