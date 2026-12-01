@@ -291,6 +291,13 @@ func SourceScopeFixtures() []SourceScopeFixture {
 			Labels: map[string]string{"a/src/y.ts": "P", "b/src/x.ts": "P", "b/other/z.ts": "O"},
 		},
 		{
+			Name: "a nested config that sets no include selects its own directory, not the repository (#628)",
+			Tsconfig: map[string]string{
+				"a/tsconfig.json": `{"compilerOptions":{}}`,
+			},
+			Labels: map[string]string{"a/x.ts": "P", "a/deep/y.ts": "P", "b/z.ts": "O"},
+		},
+		{
 			Name: "a reference that leaves the repository, or names no config, selects nothing, and a cycle is not an error (#628)",
 			Tsconfig: map[string]string{
 				"tsconfig.json":   `{"include":["a"],"references":[{"path":"../outside"},{"path":"./missing"},{"path":"./b"}]}`,
