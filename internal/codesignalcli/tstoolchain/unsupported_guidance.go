@@ -1,11 +1,13 @@
 package tstoolchain
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/Masterminds/semver/v3"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
+	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
 )
 
 // unsupportedGlobalPin is the closing paragraph of every unsupported-TypeScript wording: what the pin is, and how to undo it.
@@ -18,7 +20,7 @@ func UnsupportedTypescriptGuidance(declared, installed string) string {
 	if declared == "" {
 		return undeclaredTypescriptGuidance()
 	}
-	return declaredTypescriptGuidance(declared, "(installed "+installed+")")
+	return declaredTypescriptGuidance(declared, "(installed "+wordingValue(installed)+")")
 }
 
 // MissingCompilerGuidance is the wording for a missing compiler that an install cannot fix. found is the version of an
@@ -29,13 +31,13 @@ func MissingCompilerGuidance(declared, found string) string {
 	}
 	clause := "(no TypeScript installed)"
 	if found != "" {
-		clause = "(installed " + found + ", which cannot be used)"
+		clause = "(installed " + wordingValue(found) + ", which cannot be used)"
 	}
 	return declaredTypescriptGuidance(declared, clause)
 }
 
 func declaredTypescriptGuidance(declared, clause string) string {
-	return "Coach analyses with TypeScript 7.0.2. This project declares " + declared + " " + clause + ". To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\n" + unsupportedGlobalPin
+	return "Coach analyses with TypeScript 7.0.2. This project declares " + wordingValue(declared) + " " + clause + ". To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\n" + unsupportedGlobalPin
 }
 
 func undeclaredTypescriptGuidance() string {
@@ -80,4 +82,14 @@ func GuidanceOfResult(result *projectreadiness.Result) string {
 // detail a missing compiler has.
 func IsUnsupportedTypescriptGuidance(detail string) bool {
 	return strings.HasPrefix(detail, "Coach analyses with TypeScript 7.0.2")
+}
+
+// wordingValue is a value the repository or its install supplies, escaped for the wording. A printable value is returned as
+// it is. Any other is quoted as Go quotes it, so a newline, a carriage return or an escape shows as \n, \r or \x1b and
+// cannot start a line of its own or reach the terminal.
+func wordingValue(value string) string {
+	if shellword.Printable(value) {
+		return value
+	}
+	return strconv.Quote(value)
 }
