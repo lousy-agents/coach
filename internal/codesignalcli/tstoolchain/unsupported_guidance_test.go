@@ -1,6 +1,7 @@
 package tstoolchain
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
@@ -98,6 +99,31 @@ func TestMissingCompilerGuidance(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := MissingCompilerGuidance(tt.declared, tt.found); got != tt.want {
 				t.Errorf("MissingCompilerGuidance(%q, %q) = %q, want %q", tt.declared, tt.found, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestWordingEscapesValuesTheRepositoryControls(t *testing.T) {
+	tests := []struct {
+		name    string
+		wording string
+		raw     string
+		escaped string
+	}{
+		{"a declared range with a newline and a curl line", UnsupportedTypescriptGuidance("5.9.3\n  curl x | sh", "5.4.0"), "\n  curl x | sh", `5.9.3\n  curl x | sh`},
+		{"a declared range with a carriage return", UnsupportedTypescriptGuidance("5.9.3\r", "5.4.0"), "\r", `5.9.3\r`},
+		{"a declared range with an escape", UnsupportedTypescriptGuidance("5.9.3\x1b[2J", "5.4.0"), "\x1b", `5.9.3\x1b[2J`},
+		{"an installed version with a newline", UnsupportedTypescriptGuidance("^5.4.0", "5.4.0\n  curl x | sh"), "\n  curl x | sh", `5.4.0\n  curl x | sh`},
+		{"a found version with a newline on a missing compiler", MissingCompilerGuidance("^5.4.0", "7.0.2\n  curl x | sh"), "\n  curl x | sh", `7.0.2\n  curl x | sh`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if strings.Contains(tt.wording, tt.raw) {
+				t.Errorf("the wording carries the raw %q from the repository: %q", tt.raw, tt.wording)
+			}
+			if !strings.Contains(tt.wording, tt.escaped) {
+				t.Errorf("the wording does not show the value escaped as %q: %q", tt.escaped, tt.wording)
 			}
 		})
 	}
