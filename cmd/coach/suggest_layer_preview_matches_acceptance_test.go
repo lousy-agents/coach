@@ -1,0 +1,53 @@
+package main
+
+import (
+	"regexp"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+// #1081: the suggest-project-config coverage preview matched a layer's prefixes against discovered directories only, so a
+// prefix that holds tracked sources printed "matches: (none)". The preview must either list or count the files under the
+// prefix, or say that it cannot determine them and why. It must never print "(none)" for a prefix that holds sources.
+var _ = Describe("The suggest-project-config coverage preview does not claim a layer prefix matches nothing when it holds tracked sources (#1081)", Label("ts-project-backend"), func() {
+	// The answers: select root 1, define one layer "app" with prefix "app", end layers, leave forbidden and required empty,
+	// then cancel at the approval gate. The preview is printed before that gate.
+	const previewAnswers = "1\napp\napp\n\n\n\ncancel\n"
+	appLayerLine := regexp.MustCompile(`layer "app" \(prefixes: app\) matches: ([^\n]*)`)
+
+	layerMatches := func(transcript []byte) string {
+		match := appLayerLine.FindSubmatch(transcript)
+		Expect(match).NotTo(BeNil(), "the preview prints a line for layer app: %s", transcript)
+		return string(match[1])
+	}
+
+	DescribeTable("a layer prefix that holds tracked sources is listed or counted, or reported as undetermined",
+		func(setup func() string) {
+			repo := setup()
+
+			_, stderr, _, _ := runCoachBinaryWithControllingTerminal(commandPath, repo, stubToolchainEnv(pathWithStubNode("v24.9.9")), previewAnswers,
+				"codesignal", "--baseline", "--suggest-project-config", "--project-language", "typescript")
+
+			matches := layerMatches(stderr)
+			Expect(matches).NotTo(Equal("(none)"), "app/ holds tracked sources, so the preview must not claim nothing matches; stderr: %s", stderr)
+		},
+		Entry("with a usable compiler, the preview lists the files under app/", func() string {
+			skipWithoutRealTypeScriptCompiler()
+			repo := newTempGitRepo()
+			commitFile(repo, "package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
+			installRealTypescriptCompiler(repo, true)
+			commitFile(repo, "tsconfig.json", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10","jsx":"preserve"}}`+"\n")
+			commitFile(repo, "app/page.tsx", "export default function Page() {\n  return null;\n}\n")
+			return repo
+		}),
+		Entry("with an unsupported compiler, the preview says it cannot determine the files, and why", func() string {
+			repo := newTempGitRepo()
+			commitFile(repo, "package.json", `{"name":"example","version":"1.0.0","devDependencies":{"typescript":"^4"}}`+"\n")
+			commitFile(repo, "tsconfig.json", `{"compilerOptions":{}}`+"\n")
+			commitFile(repo, "app/page.tsx", "export default function Page() {\n  return null;\n}\n")
+			writeInstalledTypescript(repo, "4.9.5")
+			return repo
+		}),
+	)
+})
