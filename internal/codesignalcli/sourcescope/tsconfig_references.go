@@ -31,25 +31,15 @@ func loadTSConfigSet(dir string) (tsConfigSet, bool, error) {
 	if err != nil {
 		return tsConfigSet{root}, true, nil
 	}
-
-	set := tsConfigSet{root}
 	visited := map[string]bool{filepath.Join(resolvedDir, "tsconfig.json"): true}
 	queue := []referenceSource{{dir: resolvedDir, references: root.References}}
+	set := tsConfigSet{root}
 	for len(queue) > 0 {
 		source := queue[0]
 		queue = queue[1:]
-		for _, reference := range source.references {
-			configPath, ok := resolveTSConfigReference(resolvedDir, source.dir, reference.Path)
-			if !ok || visited[configPath] {
-				continue
-			}
-			visited[configPath] = true
-			config, references, ok := loadReferencedTSConfig(resolvedDir, configPath)
-			if !ok {
-				continue
-			}
-			set = append(set, config)
-			queue = append(queue, referenceSource{dir: filepath.Dir(configPath), references: references})
+		for _, found := range readReferences(resolvedDir, source, visited) {
+			set = append(set, found.config)
+			queue = append(queue, found.next)
 		}
 	}
 	return set, true, nil
@@ -58,6 +48,28 @@ func loadTSConfigSet(dir string) (tsConfigSet, bool, error) {
 type referenceSource struct {
 	dir        string
 	references []tsReference
+}
+
+type referencedConfig struct {
+	config tsConfig
+	next   referenceSource
+}
+
+// readReferences loads each config source references that is inside the snapshot and not yet visited.
+func readReferences(snapshotRoot string, source referenceSource, visited map[string]bool) []referencedConfig {
+	var found []referencedConfig
+	for _, reference := range source.references {
+		configPath, ok := resolveTSConfigReference(snapshotRoot, source.dir, reference.Path)
+		if !ok || visited[configPath] {
+			continue
+		}
+		visited[configPath] = true
+		config, references, ok := loadReferencedTSConfig(snapshotRoot, configPath)
+		if ok {
+			found = append(found, referencedConfig{config: config, next: referenceSource{dir: filepath.Dir(configPath), references: references}})
+		}
+	}
+	return found
 }
 
 // resolveTSConfigReference follows tsc: a directory names its tsconfig.json, a file is used as written. The result is

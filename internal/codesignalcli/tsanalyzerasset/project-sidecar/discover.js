@@ -1,4 +1,5 @@
-import { parseJsonc } from "./jsonc.js";
+import { cycleDiagnostics } from "./reference-cycles.js";
+import { judgeReference, referencesOf } from "./reference-resolve.js";
 /**
  * Finds the configs to open: every `tsconfig.json` under a root, plus every config those reference, and so on. A
  * reference to a directory is that directory's `tsconfig.json`; a reference to a file is used as written. References
@@ -9,98 +10,41 @@ import { parseJsonc } from "./jsonc.js";
  */
 export function discoverProjectConfigs(files, roots) {
     const scopedRoots = roots && roots.length > 0 ? roots.map(normalizeRoot) : undefined;
-    const inRoots = (path) => !scopedRoots || scopedRoots.some((root) => isWithinRoot(path, root));
     const contentByPath = new Map(files.map((f) => [f.path, f.content_b64]));
-    const opened = new Set();
-    const graph = new Map();
-    const diagnostics = [];
-    let complete = true;
-    let pending = [...contentByPath.keys()].filter((path) => basename(path) === "tsconfig.json" && inRoots(path)).sort();
+    const scope = {
+        holds: (path) => contentByPath.has(path),
+        inRoots: (path) => !scopedRoots || scopedRoots.some((root) => isWithinRoot(path, root)),
+    };
+    const state = { opened: new Set(), graph: new Map(), diagnostics: [], complete: true };
+    let pending = [...contentByPath.keys()].filter((path) => basename(path) === "tsconfig.json" && scope.inRoots(path)).sort();
     while (pending.length > 0) {
         const next = new Set();
         for (const config of pending) {
-            if (opened.has(config))
-                continue;
-            opened.add(config);
-            const targets = [];
-            for (const reference of referencesOf(contentByPath.get(config))) {
-                const resolved = resolveReference(config, reference);
-                if (resolved === undefined) {
-                    complete = false;
-                    diagnostics.push({ code: "ts_reference_outside_repository", path: config, message: `reference "${reference}" in ${config} points outside the repository, so it is not followed` });
-                }
-                else if (contentByPath.has(resolved) && inRoots(resolved)) {
-                    targets.push(resolved);
-                    next.add(resolved);
-                }
-                else if (!inRoots(resolved)) {
-                    diagnostics.push({ code: "ts_reference_outside_roots", path: config, message: `reference "${reference}" in ${config} resolves to ${resolved}, which is outside the scanned roots, so it is not followed` });
-                }
-                else {
-                    complete = false;
-                    diagnostics.push({ code: "ts_reference_unresolved", path: config, message: `reference "${reference}" in ${config} resolves to ${resolved}, which is not in the scan` });
-                }
-            }
-            graph.set(config, targets);
+            for (const target of openConfig(config, contentByPath.get(config), scope, state))
+                next.add(target);
         }
-        pending = [...next].filter((path) => !opened.has(path)).sort();
+        pending = [...next].filter((path) => !state.opened.has(path)).sort();
     }
-    diagnostics.push(...cycleDiagnostics(graph));
-    return { paths: [...opened].sort(), diagnostics, complete };
+    state.diagnostics.push(...cycleDiagnostics(state.graph));
+    return { paths: [...state.opened].sort(), diagnostics: state.diagnostics, complete: state.complete };
 }
-function referencesOf(contentB64) {
-    if (contentB64 === undefined)
+/** Opens one config and returns the configs it references that the scan follows. */
+function openConfig(config, contentB64, scope, state) {
+    if (state.opened.has(config))
         return [];
-    const references = parseJsonc(Buffer.from(contentB64, "base64").toString("utf8"))?.references;
-    if (!Array.isArray(references))
-        return [];
-    return references.flatMap((entry) => {
-        const path = typeof entry === "object" && entry !== null ? entry.path : undefined;
-        return typeof path === "string" && path !== "" ? [path] : [];
-    });
-}
-/** The repository-relative config a reference names, or undefined when it leaves the repository. */
-function resolveReference(fromConfig, reference) {
-    if (reference.startsWith("/") || /^[A-Za-z]:[\\/]/.test(reference))
-        return undefined;
-    const parts = fromConfig.split("/").slice(0, -1);
-    for (const segment of reference.replace(/\\/g, "/").split("/")) {
-        if (segment === "" || segment === ".")
-            continue;
-        if (segment === "..") {
-            if (parts.length === 0)
-                return undefined;
-            parts.pop();
-        }
-        else {
-            parts.push(segment);
-        }
+    state.opened.add(config);
+    const followed = [];
+    for (const reference of referencesOf(contentB64)) {
+        const outcome = judgeReference(config, reference, scope);
+        if (outcome.diagnostic)
+            state.diagnostics.push(outcome.diagnostic);
+        if (outcome.incomplete)
+            state.complete = false;
+        if (outcome.target !== undefined)
+            followed.push(outcome.target);
     }
-    const resolved = parts.join("/");
-    return /\.json$/i.test(reference) ? resolved : `${resolved === "" ? "" : `${resolved}/`}tsconfig.json`;
-}
-/** One diagnostic for each config that references a config on the path that leads to it, in sorted order. */
-function cycleDiagnostics(graph) {
-    const diagnostics = [];
-    const done = new Set();
-    const onPath = new Set();
-    const visit = (config) => {
-        onPath.add(config);
-        for (const target of graph.get(config) ?? []) {
-            if (onPath.has(target)) {
-                diagnostics.push({ code: "ts_reference_cycle", path: config, message: `${config} references ${target}, which references it back; each config is opened once` });
-            }
-            else if (!done.has(target)) {
-                visit(target);
-            }
-        }
-        onPath.delete(config);
-        done.add(config);
-    };
-    for (const config of [...graph.keys()].sort())
-        if (!done.has(config))
-            visit(config);
-    return diagnostics;
+    state.graph.set(config, followed);
+    return followed;
 }
 function basename(p) {
     const idx = p.lastIndexOf("/");
