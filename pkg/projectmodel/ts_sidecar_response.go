@@ -10,13 +10,12 @@ func modelFromTSSidecarResponse(meta SnapshotMeta, opts TSSidecarOptions, resp p
 	raw := rootScopesFromWire(resp.RootScopes)
 	rules := sourceScope{testOnly: opts.TestOnly, includesTests: opts.IncludesTests, hides: isTypeScriptSkippedDirectory}
 	rootScopes := firstPartyListedJavaScript(firstPartyUnlisted(raw, rules), rules)
-	counts := withListedJavaScriptCounts(resp.Coverage.Counts, rootScopes)
+	listed := listedJavaScriptOutcomeOf(raw, rootScopes, resp.Coverage.Counts, rules)
+	counts := listed.counts
 	complete := resp.Coverage.Complete
 	diagnostics := diagnosticsFromWire(resp.Coverage.Diagnostics)
-	if listedJavaScript := listedJavaScriptDiagnostics(rootScopes); len(listedJavaScript) > 0 {
-		complete = false
-		diagnostics = append(diagnostics, listedJavaScript...)
-	}
+	diagnostics = append(diagnostics, listed.diagnostics...)
+	complete = complete && !listed.incomplete
 	if gaps := rootScopeIncompleteDiagnostics(rootScopes); len(gaps) > 0 {
 		complete = false
 		diagnostics = append(diagnostics, gaps...)

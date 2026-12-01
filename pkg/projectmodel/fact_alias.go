@@ -15,6 +15,7 @@ const (
 	DiagRootSourcesUnlisted                           = domain.DiagRootSourcesUnlisted
 	DiagTestSourcesUnlisted                           = domain.DiagTestSourcesUnlisted
 	DiagSourcesListedNotAnalysed                      = domain.DiagSourcesListedNotAnalysed
+	DiagTestSourcesListedNotAnalysed                  = domain.DiagTestSourcesListedNotAnalysed
 	DiagLayerSourcesUnlisted                          = domain.DiagLayerSourcesUnlisted
 	ReachabilityAlgorithm                             = domain.ReachabilityAlgorithm
 	TSReachabilityAlgorithm                           = domain.TSReachabilityAlgorithm

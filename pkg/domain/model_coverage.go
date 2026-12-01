@@ -46,6 +46,14 @@ const DiagRootSourcesUnlisted = "project_root_sources_unlisted"
 // incomplete. Coverage.Counts holds one listed_<extension>_files key per extension, such as listed_js_files.
 const DiagSourcesListedNotAnalysed = "project_sources_listed_not_analysed"
 
+// DiagTestSourcesListedNotAnalysed is informational: under --scope production, JavaScript test files that a project
+// lists are outside the scan, and --scope all would count them as DiagSourcesListedNotAnalysed. It never changes
+// `complete`. The count is the CountTestSourcesListedNotAnalysed key of Coverage.Counts.
+const (
+	DiagTestSourcesListedNotAnalysed  = "project_test_sources_listed_not_analysed"
+	CountTestSourcesListedNotAnalysed = "test_sources_listed_not_analysed"
+)
+
 // DiagLayerSourcesUnlisted marks a policy layer that contains TypeScript sources that no tsconfig read in the scan
 // lists, so the layer rules did not read them.
 const DiagLayerSourcesUnlisted = "project_layer_sources_unlisted"

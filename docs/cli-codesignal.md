@@ -548,17 +548,32 @@ the same set the TypeScript analysis starts from. A JavaScript file that only
 a TypeScript file imports is not listed and not counted, and neither is one
 the `include` leaves out, so `"include": ["**/*.ts"]` lists no JavaScript file.
 A JavaScript file under `node_modules` or a directory whose name starts with
-`.` is not counted. Coach does not classify a JavaScript file as a test, so a
-`*.test.js` that a project lists counts under `--scope production` as well as
-under `--scope all`. The listed JavaScript files are not read and do not count
+`.` is not counted. Under `--scope production` a JavaScript file named like a
+test (`*.test.<ext>` or `*.spec.<ext>` for `.js`, `.jsx`, `.mjs` and `.cjs`, or
+any file under `__tests__` or `__mocks__`) is left out, as a TypeScript test
+file is: it is not a cause, `project_test_sources_listed_not_analysed` notes it,
+`test_sources_listed_not_analysed` in `project_coverage.counts` counts it, and
+the first screen prints `note (this result is unaffected)`. Under `--scope all`
+it counts like any listed JavaScript. The listed JavaScript files are not read and do not count
 against the input-file or input-byte budgets, so a repository that is mostly
 JavaScript still gets its TypeScript analysed and reports this cause, not a
 budget cause.
 
-The remedies are to narrow the policy's `roots` or `layers` to directories
-that hold TypeScript only, or not to use `--fail-on-incomplete-coverage` for
-that repository. Without the flag the report still says `project_coverage` is
-incomplete and names the cause, and the exit status is unchanged.
+The remedy is in the `tsconfig.json`, not in the policy: stop it from listing
+the JavaScript files. An `include` of the TypeScript files (`"include":
+["src/**/*.ts"]`, or the TypeScript directory), an `exclude` of the JavaScript
+directory or of a stray configuration file such as `eslint.config.mjs`, or
+turning `allowJs` off when the JavaScript does not need checking, each reads
+complete; check first that the file does not also drive your build. Narrowing
+the policy's `roots` helps only where a `tsconfig.json` sits under the narrowed
+root and does not list the JavaScript: with the only `tsconfig.json` above the
+narrowed root, the scan reads `ts_no_project_config` instead. Narrowing the
+policy's `layers` does nothing, because the cause belongs to a root, not to a
+layer. A directory that mixes JavaScript and TypeScript, whose `tsconfig.json`
+must keep listing the JavaScript, has no complete-coverage route today: scan
+without `--fail-on-incomplete-coverage` until Coach analyses JavaScript. Without
+the flag the report still says `project_coverage` is incomplete and names the
+cause, and the exit status is unchanged.
 
 ## Agent self-review hook
 
