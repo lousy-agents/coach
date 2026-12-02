@@ -326,7 +326,7 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 	service.Unused()
 }
 `)},
-				"repo/tx.go":         {Data: []byte("package repo\n\nimport \"database/sql\"\n\ntype Tx struct{ DB *sql.DB }\n\nfunc (t *Tx) Close() error {\n\tt.DB.Exec(\"COMMIT\")\n\treturn nil\n}\n")},
+				"repo/tx.go":         {Data: []byte("package repo\n\nimport \"database/sql\"\n\ntype Tx struct{ DB *sql.DB }\n\nfunc (t *Tx) Read(p []byte) (int, error) { return 0, nil }\n\nfunc (t *Tx) Close() error {\n\tt.DB.Exec(\"COMMIT\")\n\treturn nil\n}\n")},
 				"service/service.go": {Data: []byte("package service\n\nfunc Unused() {}\n")},
 			}
 			result, err := projectmodel.BuildGoLayerBypass(context.Background(), snapshot, projectmodel.LayerBypassOptions{
@@ -340,4 +340,39 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 		Entry("a deferred r.Body.Close()", "	defer r.Body.Close()\n	_ = repo.Tx{}"),
 		Entry("an io.Closer holding the request body", "	var c io.Closer = r.Body\n	c.Close()\n	_ = repo.Tx{}"),
 	)
+
+	When("the handler asserts its ResponseWriter to an interface that only a standard-library pointer receiver and a first-party type that reaches the store implement", func() {
+		It("reports no witness, because the value may be the standard-library response", func() {
+			snapshot := fstest.MapFS{
+				"go.mod": {Data: []byte("module example.com/flusher\n\ngo 1.25\n")},
+				"handler.go": {Data: []byte(`package flusher
+
+import (
+	"net/http"
+
+	"example.com/flusher/repo"
+	"example.com/flusher/service"
+)
+
+var _ = repo.Buf{}
+
+func Handler(w http.ResponseWriter, r *http.Request) {
+	if f, ok := w.(interface{ Flush() }); ok {
+		f.Flush()
+	}
+	service.Unused()
+}
+`)},
+				"repo/buf.go":        {Data: []byte("package repo\n\nimport \"database/sql\"\n\ntype Buf struct{ DB *sql.DB }\n\nfunc (b Buf) Flush() { b.DB.Exec(\"COMMIT\") }\n")},
+				"service/service.go": {Data: []byte("package service\n\nfunc Unused() {}\n")},
+			}
+			result, err := projectmodel.BuildGoLayerBypass(context.Background(), snapshot, projectmodel.LayerBypassOptions{
+				RequiredLayer: projectmodel.BypassLayer{Name: "service", Prefixes: []string{"service"}},
+			})
+			Expect(err).NotTo(HaveOccurred())
+
+			Expect(result.Witnesses).To(BeEmpty(), "net/http's response implements Flush through its pointer receiver, got %+v", result.Witnesses)
+			Expect(result.Coverage.Complete).To(BeTrue(), "got %+v", result.Coverage.Diagnostics)
+		})
+	})
 })
