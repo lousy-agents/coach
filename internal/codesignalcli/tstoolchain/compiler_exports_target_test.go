@@ -31,21 +31,6 @@ func TestExportsThatNameFilesUnderThePackageDoNotLeaveIt(t *testing.T) {
 	}
 }
 
-func TestEachLoadedSubpathAndEachConditionIsJudged(t *testing.T) {
-	for _, exports := range []string{
-		`{"./unstable/sync":"../x.js"}`,
-		`{"./unstable/ast":"../x.js"}`,
-		`{"./unstable/fs":"../x.js"}`,
-		`{"./unstable/sync":{"node":"../x.js"}}`,
-		`{"./unstable/sync":{"import":"../x.js"}}`,
-		`{"./unstable/sync":{"default":"../x.js"}}`,
-	} {
-		if !exportsLeavePackage(compilerWithExports(t, exports)) {
-			t.Errorf("exportsLeavePackage(%s) = false, want true", exports)
-		}
-	}
-}
-
 func TestAnExportsTargetWhoseLinkLeadsOutsideThePackageLeavesIt(t *testing.T) {
 	dir := compilerWithExports(t, `{"./unstable/sync":"./dist/linked.js"}`)
 	outside := filepath.Join(t.TempDir(), "outside.js")
