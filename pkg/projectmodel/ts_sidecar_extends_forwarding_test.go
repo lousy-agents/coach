@@ -10,6 +10,7 @@ import (
 type extendsForwardingCase struct {
 	name     string
 	snapshot fstest.MapFS
+	roots    []string
 	forward  []string
 	once     []string
 	withhold []string
@@ -17,7 +18,7 @@ type extendsForwardingCase struct {
 
 func checkExtendsForwarding(t *testing.T, tc extendsForwardingCase) {
 	t.Helper()
-	paths := forwardedPaths(t, tc.snapshot)
+	paths := forwardedPaths(t, tc.snapshot, tc.roots...)
 	for _, want := range tc.forward {
 		if !slices.Contains(paths, want) {
 			t.Errorf("%s is not forwarded, got %v", want, paths)
@@ -191,6 +192,28 @@ func TestSidecarForwardsExtendsTargetsWithinTheSnapshot(t *testing.T) {
 				"a.json":          {Data: []byte(`{}`)},
 			},
 			withhold: []string{"a.json"},
+		},
+		{
+			name: "a name ending in .json is that file, then that name with .json added",
+			snapshot: fstest.MapFS{
+				"a/package.json":  {Data: []byte(`{"tsconfig":"./foo.json"}`)},
+				"a/x.json":        {Data: []byte(`{"extends":"."}`)},
+				"a/tsconfig.json": {Data: []byte(`{"extends":"./x.json"}`)},
+				"a/foo.json.json": {Data: []byte(`{}`)},
+			},
+			forward: []string{"a/foo.json.json"},
+		},
+		{
+			name: "a field that names a directory outside the roots still has its tsconfig.json followed",
+			snapshot: fstest.MapFS{
+				"app/package.json":     {Data: []byte(`{"tsconfig":"../shared"}`)},
+				"app/x.json":           {Data: []byte(`{"extends":"."}`)},
+				"app/tsconfig.json":    {Data: []byte(`{"extends":"./x.json"}`)},
+				"shared/tsconfig.json": {Data: []byte(`{"extends":"./base.json"}`)},
+				"shared/base.json":     {Data: []byte(`{}`)},
+			},
+			roots:   []string{"app"},
+			forward: []string{"shared/tsconfig.json", "shared/base.json"},
 		},
 		{
 			name: "a backslash in the field is a separator",

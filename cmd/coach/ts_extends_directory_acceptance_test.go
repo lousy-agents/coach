@@ -89,4 +89,29 @@ var _ = Describe("coach codesignal --project-language typescript reads an extend
 		Expect(codes).To(ContainElement("ts_extends_cycle"))
 		Expect(took).To(BeNumerically("<", 30*time.Second), "the scan ran to its sidecar timeout")
 	})
+	It("analyses a project whose package.json tsconfig field resolves to the repository root, and reports no cycle where tsc finds none", func() {
+		codes, complete, _ := tsExtendsDirectoryScan(map[string]string{
+			"package.json":    tsRootPackageJSON(""),
+			"tsconfig.json":   `{"compilerOptions":{"strict":true},"include":["src"]}`,
+			"d/package.json":  `{"tsconfig":".."}`,
+			"d/tsconfig.json": `{"extends":".","include":["src"]}`,
+			"d/src/a.ts":      "export const a = 1;\n",
+		})
+
+		Expect(codes).NotTo(ContainElement("ts_extends_cycle"))
+		Expect(complete).To(BeTrue())
+	})
+
+	It("names the cycle, and returns, when a field that resolves to the repository root closes it", func() {
+		codes, _, took := tsExtendsDirectoryScan(map[string]string{
+			"package.json":   tsRootPackageJSON(""),
+			"tsconfig.json":  `{"extends":"./d/x.json","include":["src"]}`,
+			"d/package.json": `{"tsconfig":".."}`,
+			"d/x.json":       `{"extends":"."}`,
+		})
+
+		Expect(codes).To(ContainElement("ts_extends_cycle"))
+		Expect(took).To(BeNumerically("<", 30*time.Second), "the scan ran to its sidecar timeout")
+	})
+
 })

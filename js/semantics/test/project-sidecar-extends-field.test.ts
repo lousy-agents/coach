@@ -163,4 +163,42 @@ describe("tsconfig extends of \".\" and \"..\" through the package.json tsconfig
       if (expectCycle) assert.match(messages[0], selfCycle, name);
     }
   });
+  test("a field that resolves to the repository root reads the root's tsconfig.json, however it is written (#1154)", withinTenSeconds, async () => {
+    for (const field of ["..", "../", "./.."]) {
+      const { response, exitCode } = await scan([
+        file("tsconfig.json", JSON.stringify({ compilerOptions: bundler })),
+        file("d/package.json", JSON.stringify({ tsconfig: field })),
+        file("d/tsconfig.json", JSON.stringify({ extends: ".", include: ["src"] })),
+        file("d/src/a.ts", `export const a = 1;\n`),
+      ]);
+      assert.equal(exitCode, 0, `${field}: ${JSON.stringify(response)}`);
+
+      assert.equal(cycleDiagnostics(response).length, 0, `${field}: ${JSON.stringify(response.coverage.diagnostics)}`);
+    }
+  });
+
+  test("a loop through the root's tsconfig.json, reached by a field that resolves to the repository root, is found (#1154)", withinTenSeconds, async () => {
+    const { response, exitCode } = await scan([
+      file("tsconfig.json", JSON.stringify({ extends: "./d/x.json", compilerOptions: bundler, include: ["src"] })),
+      file("d/package.json", JSON.stringify({ tsconfig: ".." })),
+      file("d/x.json", JSON.stringify({ extends: "." })),
+      file("src/a.ts", `export const a = 1;\n`),
+    ]);
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(cycleDiagnostics(response).length, 1, JSON.stringify(response.coverage.diagnostics));
+  });
+
+  test("a name ending in .json is that file, then that name with .json added, then the directory (#1154)", withinTenSeconds, async () => {
+    const { response, exitCode } = await scan([
+      file("a/package.json", JSON.stringify({ tsconfig: "./foo.json" })),
+      file("a/tsconfig.json", JSON.stringify({ extends: ".", compilerOptions: bundler })),
+      file("a/foo.json.json", JSON.stringify({})),
+      file("a/foo.json/tsconfig.json", JSON.stringify({ extends: "../tsconfig.json" })),
+    ]);
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(cycleDiagnostics(response).length, 0, JSON.stringify(response.coverage.diagnostics));
+  });
+
 });
