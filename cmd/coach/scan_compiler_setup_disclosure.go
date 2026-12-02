@@ -3,6 +3,7 @@ package main
 import (
 	"strings"
 
+	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tssetup"
 )
 
@@ -32,12 +33,22 @@ func withheldSetupChoicesLines(withheld []tssetup.WithheldChoice) []string {
 func setupResidueDisclosure(result tssetup.CompilerSetupOfferResult) string {
 	if result.ResidueUnknown {
 		if len(result.ChangedPaths) > 0 {
-			return "coach codesignal: Coach could not determine which files the setup command changed under " + strings.Join(result.ChangedPaths, ", ") + "; inspect it before rerunning."
+			return "coach codesignal: Coach could not determine which files the setup command changed under " + printablePaths(result.ChangedPaths) + "; inspect it before rerunning."
 		}
 		return "coach codesignal: Coach could not determine which files the setup command changed; inspect the working tree before rerunning."
 	}
 	if len(result.ChangedPaths) == 0 {
 		return ""
 	}
-	return "coach codesignal: the setup command may have changed: " + strings.Join(result.ChangedPaths, ", ")
+	return "coach codesignal: the setup command may have changed: " + printablePaths(result.ChangedPaths)
+}
+
+// printablePaths is the changed paths joined for a terminal, each made safe to print: a file name the setup command
+// produced may carry an escape or a NEL, and the lockfile it installs from is repository text.
+func printablePaths(paths []string) string {
+	safe := make([]string, len(paths))
+	for i, path := range paths {
+		safe[i] = shellword.Display(path)
+	}
+	return strings.Join(safe, ", ")
 }

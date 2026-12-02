@@ -8,6 +8,7 @@ import (
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectcheck"
+	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
 
@@ -66,6 +67,7 @@ func miseOriginForSetupChoiceKind(kind ChoiceKind) string {
 }
 
 func miseSetupOfferFailureDetail(installed miseInstallResult, version, origin string) string {
+	version = shellword.Display(version)
 	switch {
 	case installed.Observed && installed.Class != "":
 		return fmt.Sprintf("mise install exited 0 but the installed TypeScript %s is not eligible (%s)", version, installed.Class)

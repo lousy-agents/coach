@@ -50,7 +50,13 @@ func gapRemediationLine(code string, policy policyref.Ref, findings []projectrea
 }
 
 func formatRemediationRootFindings(findings []projectreadiness.RootFinding) string {
-	formatted := projectreadiness.FormatRootFindings(findings)
+	safe := make([]projectreadiness.RootFinding, len(findings))
+	for i, finding := range findings {
+		safe[i] = finding
+		safe[i].Root = escapedValue(finding.Root)
+		safe[i].Version = escapedValue(finding.Version)
+	}
+	formatted := projectreadiness.FormatRootFindings(safe)
 	if formatted == "" {
 		return ""
 	}

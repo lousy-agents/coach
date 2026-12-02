@@ -9,13 +9,15 @@ import (
 type projectRootSummary struct {
 	projectOriginContext
 
-	findings         []string
-	rootsWithFinding int
-	ambiguous        bool
-	disqualified     bool
-	unreadable       bool
-	installedDir     string
-	firstManifestDir string
+	findings            []string
+	rootsWithFinding    int
+	ambiguous           bool
+	disqualified        bool
+	unreadable          bool
+	manifestUnreadable  bool
+	installedUnreadable bool
+	installedDir        string
+	firstManifestDir    string
 }
 
 func (s *projectRootSummary) close(roots int) {
@@ -74,6 +76,8 @@ func (s *projectRootSummary) absorb(outcome projectRootOutcome) {
 	}
 	s.ambiguous = s.ambiguous || outcome.ambiguous
 	s.unreadable = s.unreadable || outcome.unreadable
+	s.manifestUnreadable = s.manifestUnreadable || outcome.manifestUnreadable
+	s.installedUnreadable = s.installedUnreadable || outcome.installedUnreadable
 	s.absorbDisqualified(outcome)
 	s.absorbManifestDir(outcome)
 }

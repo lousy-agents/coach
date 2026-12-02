@@ -4,6 +4,7 @@ package shellword
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -38,6 +39,16 @@ func Printable(text string) bool {
 // substitution or a pattern negation in some shells, so none of them is plain
 // where it could be read that way.
 var plainWord = regexp.MustCompile(`^[A-Za-z0-9@%+:,./_-][A-Za-z0-9@%+=:,./_-]*$`)
+
+// Display is text a repository or its install supplies, made safe to show on a terminal: printable text is returned
+// as it is, and anything else is shown in Go syntax, so each control character appears as an escape and none reaches the
+// terminal.
+func Display(text string) string {
+	if Printable(text) {
+		return text
+	}
+	return strconv.Quote(text)
+}
 
 // Word is text as one shell word: bare when it holds only characters a shell
 // leaves alone, quoted otherwise.
