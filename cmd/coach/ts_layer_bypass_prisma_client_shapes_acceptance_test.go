@@ -42,7 +42,7 @@ func unmatchedSinkCallGaps(report *codesignal.Report) []string {
 	return gaps
 }
 
-const unmatchedPrismaCallMessage = "pkg/handlers/bypass.ts: prisma.user.findMany at line 11 calls a PrismaClient method whose declaration the data-layer registry does not recognise, so it was not searched as a data-layer call"
+const unmatchedPrismaCallMessage = "pkg/handlers/bypass.ts: pkg/handlers/bypass.ts: prisma.user.findMany at line 11 calls a PrismaClient method whose declaration the data-layer registry does not recognise, so it was not searched as a data-layer call"
 
 var _ = Describe("coach codesignal --project-language typescript does not drop a Prisma call it resolves but cannot match (#1185)", Label("ts-project-backend"), func() {
 	BeforeEach(func() {

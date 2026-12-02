@@ -58,6 +58,7 @@ var tsReachabilityGapDiagnosticCodes = map[string]bool{
 	"ts_reachability_type_only_gap":               true,
 	"ts_reachability_unresolved_type_gap":         true,
 	domain.TSGapUntracedRouteReceiver:             true,
+	domain.TSGapUnmatchedSinkCall:                 true,
 }
 
 // TypeScriptReachabilityHasGap is whether diagnostics hold a hop the depth-1 reachability walk deliberately left
@@ -77,6 +78,12 @@ func TypeScriptUnsearchedHandlerCount(diagnostics []Diagnostic) int {
 // search could not enter. One diagnostic is raised per source line, so the count is a floor.
 func TypeScriptUntracedRouteCallCount(diagnostics []Diagnostic) int {
 	return domain.CountDiagnostics(diagnostics, domain.IsUntracedRouteGap)
+}
+
+// TypeScriptUnmatchedSinkCallCount is how many resolved calls named a registry sink method on a value of the sink class's
+// type without the registry matching their declaration, a floor for the same reason.
+func TypeScriptUnmatchedSinkCallCount(diagnostics []Diagnostic) int {
+	return domain.CountDiagnostics(diagnostics, domain.IsUnmatchedSinkCallGap)
 }
 
 // TypeScriptDynamicImportCallGapCount is how many calls, inside handlers the walk did enter, go through a dynamic import and
