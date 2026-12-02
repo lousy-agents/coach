@@ -67,7 +67,7 @@ var _ = Describe("coach codesignal --project-language typescript carries per-pha
 			Expect(result.HeadBypassCoverage).NotTo(BeNil())
 			Expect(result.HeadCoverage).NotTo(BeNil())
 
-			Expect(result.HeadBypassCoverage.Phase).To(Equal("ts_layer_bypass"), "the bypass-phase coverage must be the bypass search's own Coverage (tsBypassCoverageForFold), not the folded model Coverage, got %+v", result.HeadBypassCoverage)
+			Expect(result.HeadBypassCoverage.Phase).To(Equal("bounded"), "the bypass-phase coverage must be the bypass search's own Coverage (tsBypassCoverageForFold), marked bounded because the routine gap left a call unfollowed (#1136), not the folded model Coverage, got %+v", result.HeadBypassCoverage)
 			Expect(result.HeadBypassCoverage.Complete).To(BeTrue(), "tsBypassCoverageForFold must exclude the routine reachability-gap term from the bypass search's own completeness; BuildTypeScriptLayerBypassFromModel's raw Coverage folds the gap in via tsReachabilityHasGap and would report false here, got %+v", result.HeadBypassCoverage)
 			Expect(result.HeadCoverage.Phase).To(Equal(result.HeadModelCoverage.Phase), "the existing folded HeadCoverage keeps the model's own Phase unchanged, per combineProjectCoverage's documented convention")
 			Expect(*result.HeadBypassCoverage).NotTo(Equal(*result.HeadCoverage), "the bypass-phase coverage and the existing folded model+bypass HeadCoverage are different values")
