@@ -5,9 +5,7 @@ import (
 	"strings"
 )
 
-// IsTestOnlyPath is whether a repository-relative path is a source this package labels test_only by its name: a Go
-// _test.go file, or a TypeScript or TSX file that names a test (isTypeScriptTestPath). The project analysis and the
-// authoring preview's source list are handed it, so a file it calls a test is not read there as a first-party source.
+// IsTestOnlyPath reports whether a repository-relative path is labelled test_only by its name.
 //
 // A Go file under testdata is labelled test_only too (isGoTestOnlyPath) and is left out of this answer on purpose: the
 // Go project analysis prunes testdata itself, so the answer would change nothing there, and the only consumer it would
