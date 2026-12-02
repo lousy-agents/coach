@@ -27,29 +27,32 @@ func TestDirectoryTSConfigTargetReadsThePackageJSONTSConfigFieldBeforeTSConfigJS
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			root := t.TempDir()
-			directory := filepath.Join(root, "dir")
-			for _, name := range []string{"dir/custom.json", "dir/tsconfig.json", "outer.json"} {
-				if err := os.MkdirAll(filepath.Dir(filepath.Join(root, name)), 0o755); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(filepath.Join(root, name), []byte("{}"), 0o644); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if err := os.MkdirAll(filepath.Join(directory, "sub"), 0o755); err != nil {
-				t.Fatal(err)
-			}
-			if tc.manifest != "" {
-				if err := os.WriteFile(filepath.Join(directory, "package.json"), []byte(tc.manifest), 0o644); err != nil {
-					t.Fatal(err)
-				}
-			}
-
-			want := filepath.Join(directory, filepath.FromSlash(tc.want))
-			if got := directoryTSConfigTarget(directory); got != filepath.Clean(want) {
-				t.Errorf("directoryTSConfigTarget = %q, want %q", got, filepath.Clean(want))
+			directory := writeDirectoryFixture(t, tc.manifest)
+			want := filepath.Clean(filepath.Join(directory, filepath.FromSlash(tc.want)))
+			if got := directoryTSConfigTarget(directory); got != want {
+				t.Errorf("directoryTSConfigTarget = %q, want %q", got, want)
 			}
 		})
 	}
+}
+
+// writeDirectoryFixture lays out dir/{custom.json,tsconfig.json,sub/}, a sibling outer.json, and dir/package.json when
+// manifest is not empty, and returns dir.
+func writeDirectoryFixture(t *testing.T, manifest string) string {
+	t.Helper()
+	root := t.TempDir()
+	directory := filepath.Join(root, "dir")
+	if err := os.MkdirAll(filepath.Join(directory, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{"dir/custom.json": "{}", "dir/tsconfig.json": "{}", "outer.json": "{}"}
+	if manifest != "" {
+		files["dir/package.json"] = manifest
+	}
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(name)), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return directory
 }
