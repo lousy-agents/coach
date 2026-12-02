@@ -389,6 +389,19 @@ func SourceScopeFixtures() []SourceScopeFixture {
 			},
 		},
 		{
+			Name: "a dot-leading wildcard also selects the files and directories whose name starts as it does (#1137)",
+			Tsconfig: map[string]string{
+				"a/tsconfig.json": `{"include":[".c?"]}`,
+				"b/tsconfig.json": `{"include":[".c?.ts"]}`,
+				"c/tsconfig.json": `{"include":[".*.ts"]}`,
+			},
+			Labels: map[string]string{
+				"a/.cxyz.ts": "P", "a/.cdx/e.ts": "P", "a/.cd.d/h.ts": "P", "a/.cdq/i.ts": "P", "a/z.ts": "O",
+				"b/.cf.ts": "P", "b/.cfx.ts": "P", "b/.cf.ts.d/q.ts": "P", "b/z.ts": "O",
+				"c/.a.ts": "P", "c/.b/c.ts": "P", "c/z.ts": "O",
+			},
+		},
+		{
 			Name: "a reference that leaves the repository, or names no config, selects nothing, and a cycle is not an error (#628)",
 			Tsconfig: map[string]string{
 				"tsconfig.json":   `{"include":["a"],"references":[{"path":"../outside"},{"path":"./missing"},{"path":"./b"}]}`,
