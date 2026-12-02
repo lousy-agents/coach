@@ -34,6 +34,9 @@ func (w *callGraphWalk) walkBlock(fn *ssa.Function, blk *ssa.BasicBlock, root lo
 
 func (w *callGraphWalk) applyClassification(result callSiteClassification) {
 	w.facts = append(w.facts, result.Facts...)
+	for _, sink := range result.InterfaceSinks {
+		w.interfaceSinks[sink.node] = sink.implementations
+	}
 	for _, d := range result.Diagnostics {
 		w.diagnostics = append(w.diagnostics, d)
 		w.counts[callSiteDiagnosticCounts[d.Code]]++

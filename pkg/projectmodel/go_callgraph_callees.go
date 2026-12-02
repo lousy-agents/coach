@@ -19,9 +19,10 @@ type calleeResolver struct {
 // has no function to follow, and whether an interface dispatch on the way had several implementations and was not
 // followed.
 type resolvedCallees struct {
-	targets    []*ssa.Function
-	unresolved []string
-	bounded    bool
+	targets        []*ssa.Function
+	unresolved     []string
+	interfaceSinks []interfaceSink
+	bounded        bool
 }
 
 func newCalleeResolver(prog *ssa.Program) *calleeResolver {
@@ -78,14 +79,7 @@ func (w *calleeWalk) dispatch(receiver types.Type, method *types.Func) {
 	for _, implementation := range w.resolver.implementations.of(receiver, method) {
 		implementations.resolve(implementation)
 	}
-	w.result.unresolved = append(w.result.unresolved, implementations.result.unresolved...)
-	if implementations.result.bounded || len(implementations.result.targets) > 1 {
-		w.result.bounded = true
-		return
-	}
-	for _, target := range implementations.result.targets {
-		w.add(target)
-	}
+	w.merge(receiver, method, implementations.result)
 }
 
 func (w *calleeWalk) add(fn *ssa.Function) {

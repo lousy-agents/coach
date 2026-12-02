@@ -31,8 +31,9 @@ var callSiteDiagnosticCounts = map[string]string{
 // frameworkRegistrationCallees entry contributes its CallFact plus zero or
 // more diagnostics, one per handler-typed argument.
 type callSiteClassification struct {
-	Facts       []CallFact
-	Diagnostics []Diagnostic
+	Facts          []CallFact
+	Diagnostics    []Diagnostic
+	InterfaceSinks []interfaceSink
 }
 
 // classifyCallSite resolves site's callee within fn and reports the
@@ -66,10 +67,10 @@ func classifyCallSite(fn *ssa.Function, site ssa.CallInstruction, tempDir string
 // reaches nothing, no wrapper and no bound is an interface call with no implementation, a bound adds nothing (the
 // report states it once), and the wrappers it could not follow are one diagnostic naming them all.
 func classifyResolved(from string, resolved resolvedCallees, sitePath string, registration func(target *ssa.Function) []Diagnostic) callSiteClassification {
-	if len(resolved.targets) == 0 && len(resolved.unresolved) == 0 && !resolved.bounded {
+	if len(resolved.targets) == 0 && len(resolved.unresolved) == 0 && len(resolved.interfaceSinks) == 0 && !resolved.bounded {
 		return callSiteClassification{Diagnostics: []Diagnostic{{Code: DiagCallUnresolvedInterface, Path: sitePath}}}
 	}
-	var result callSiteClassification
+	result := callSiteClassification{Facts: interfaceSinkFacts(from, resolved.interfaceSinks), InterfaceSinks: resolved.interfaceSinks}
 	for _, target := range resolved.targets {
 		result.Facts = append(result.Facts, CallFact{From: from, To: graphNodeID(target)})
 		result.Diagnostics = append(result.Diagnostics, registration(target)...)

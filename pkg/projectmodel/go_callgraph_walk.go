@@ -11,6 +11,7 @@ import (
 // coverage, and budget counters without a labeled break across four loops.
 type callGraphWalk struct {
 	facts          []CallFact
+	interfaceSinks map[string][]string
 	diagnostics    []Diagnostic
 	counts         map[string]int
 	complete       bool
@@ -21,9 +22,10 @@ type callGraphWalk struct {
 
 func newCallGraphWalk(loaded *loadedGoSnapshot) callGraphWalk {
 	return callGraphWalk{
-		diagnostics: append([]Diagnostic{}, loaded.discovery.Diagnostics...),
-		complete:    loaded.discovery.Complete,
-		truncated:   loaded.loadStopped,
+		diagnostics:    append([]Diagnostic{}, loaded.discovery.Diagnostics...),
+		interfaceSinks: map[string][]string{},
+		complete:       loaded.discovery.Complete,
+		truncated:      loaded.loadStopped,
 		counts: map[string]int{
 			"roots_seen":                        len(loaded.moduleDirs),
 			"roots_built":                       0,

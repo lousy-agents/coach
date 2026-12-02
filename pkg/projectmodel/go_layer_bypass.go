@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io/fs"
 	"runtime"
-	"sort"
 	"time"
 
 	"github.com/lousy-agents/coach/pkg/projectmodel/internal/ssaload"
@@ -78,8 +77,7 @@ func BuildGoLayerBypass(ctx context.Context, snapshot fs.FS, opts LayerBypassOpt
 	nodePositions, dirsComplete, dirDiagnostics := layerBypassNodePackageDirsFromLoaded(ctx, loaded)
 
 	adjacency := buildCallGraphAdjacency(callGraph.CallFacts)
-	sinks := append([]string(nil), ReachabilitySinkPatterns...)
-	sort.Strings(sinks)
+	sinks := searchedSinks(callGraph)
 
 	callGraphIncomplete := !callGraph.Coverage.Complete
 
@@ -95,6 +93,9 @@ func BuildGoLayerBypass(ctx context.Context, snapshot fs.FS, opts LayerBypassOpt
 	}
 
 	search := searchLayerBypassWitnesses(ctx, sources, sinks, bypassAdjacency, nodePositions, opts, callGraphIncomplete, dirsComplete, layerCause)
+	for i := range search.witnesses {
+		search.witnesses[i].SinkImplementations = callGraph.InterfaceSinks[search.witnesses[i].Sink]
+	}
 
 	runtime.ReadMemStats(&memAfter)
 	memDelta := int64(memAfter.TotalAlloc) - int64(memBefore.TotalAlloc)
