@@ -597,12 +597,12 @@ The remedy is in the `tsconfig.json`, not in the policy. For JavaScript that
 nothing imports, stop the `tsconfig.json` from listing it: an `include` of the
 TypeScript files (`"include": ["src/**/*.ts"]`, or the TypeScript directory), an
 `exclude` of the JavaScript directory or of a stray configuration file such as
-`eslint.config.mjs`, or turning `allowJs` off when the JavaScript does not need
-checking, each reads complete. For JavaScript that a TypeScript file imports, an
+`eslint.config.mjs`, or turning `allowJs` off when the build does not need the JavaScript in its
+program, each reads complete. For JavaScript that a TypeScript file imports, an
 `include` or `exclude` does not take it out of the program, because TypeScript
 still reads a file that an import names; the routes are turning `allowJs` off or
 converting the file to TypeScript. With `allowJs` off, a TypeScript file that
-imports the JavaScript fails to compile under `noImplicitAny` unless you add a declaration file for it. Either way, check first that your
+imports the JavaScript fails to compile under `noImplicitAny` unless you add a declaration file for it. With `allowJs` off, `tsc` also stops copying the JavaScript to `outDir`. Either way, check first that your
 build does not use the file, for example with `tsc -b` or your bundler. Narrowing
 the policy's `roots` helps only where a `tsconfig.json` sits under the narrowed
 root and does not list the JavaScript: with the only `tsconfig.json` above the
