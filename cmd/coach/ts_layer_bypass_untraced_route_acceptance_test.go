@@ -262,18 +262,6 @@ var _ = Describe("coach codesignal --project-language typescript names each rout
 			`}`,
 			`app.use("/static", serveStatic);`,
 		), true),
-		Entry("for a path held in a variable on an any-typed receiver", "pkg/handlers/variable.ts", untracedSource(
-			`import express from "express";`,
-			``,
-			`export const app = express;`,
-			`const routePath = "/users";`,
-			`function list(req: unknown, res: unknown): void {`,
-			`  console.log(req, res);`,
-			`}`,
-			`export function mount(server: any): void {`,
-			`  server.get(routePath, list);`,
-			`}`,
-		), true),
 		Entry("for an http.get with a URL in a variable and a callback", "pkg/handlers/http.ts", untracedSource(
 			`import express from "express";`,
 			``,

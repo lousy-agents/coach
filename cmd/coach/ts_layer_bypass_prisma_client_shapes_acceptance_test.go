@@ -1,6 +1,8 @@
 package main
 
 import (
+	"strconv"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -42,7 +44,58 @@ func unmatchedSinkCallGaps(report *codesignal.Report) []string {
 	return gaps
 }
 
-const unmatchedPrismaCallMessage = "pkg/handlers/bypass.ts: pkg/handlers/bypass.ts: prisma.user.findMany at line 11 calls a PrismaClient method whose declaration the data-layer registry does not recognise, so it was not searched as a data-layer call"
+func unmatchedPrismaCall(call string, line int) string {
+	return "pkg/handlers/bypass.ts: pkg/handlers/bypass.ts: " + call + " at line " + strconv.Itoa(line) +
+		" calls a PrismaClient method whose declaration the data-layer registry does not recognise, so it was not searched as a data-layer call. " +
+		"To clear this, run without --fail-on-incomplete-coverage, or remove required_layer, which turns the bypass search off."
+}
+
+var unmatchedPrismaCallMessage = unmatchedPrismaCall("prisma.user.findMany", 11)
+
+// tsGeneratedPrismaClientWithExtendsDTS adds $extends, whose client reaches each model through declarations in the package's
+// runtime library rather than through the generated delegate.
+const tsGeneratedPrismaClientWithExtendsDTS = `import type { ExtendedClient } from "./runtime/library";
+export declare namespace Prisma {
+  export type PrismaPromise<T> = Promise<T>;
+  export interface UserDelegate {
+    findMany(args?: unknown): Prisma.PrismaPromise<unknown[]>;
+  }
+}
+
+export declare class PrismaClient {
+  constructor(options?: unknown);
+  get user(): Prisma.UserDelegate;
+  $extends(extension: unknown): ExtendedClient;
+}
+`
+
+const tsPrismaRuntimeLibraryDTS = `export interface ExtendedModel {
+  findMany(args?: unknown): Promise<unknown[]>;
+}
+export interface ExtendedClient {
+  user: ExtendedModel;
+}
+export declare class Decimal {}
+`
+
+func prismaHandlerCalling(lines ...string) string {
+	return untracedSource(append([]string{
+		`import { PrismaClient } from "@prisma/client";`,
+		``,
+		`const prisma = new PrismaClient();`,
+		``,
+		`interface App {`,
+		`  get(path: string, handler: (req: unknown, res: unknown) => void): void;`,
+		`}`,
+		`declare const app: App;`,
+		``,
+		`export async function getUsersBypass(req: unknown, res: unknown): Promise<void> {`,
+	}, append(lines,
+		`  console.log(req, res);`,
+		`}`,
+		`app.get("/users-bypass", getUsersBypass);`,
+	)...)...)
+}
 
 var _ = Describe("coach codesignal --project-language typescript does not drop a Prisma call it resolves but cannot match (#1185)", Label("ts-project-backend"), func() {
 	BeforeEach(func() {
@@ -127,6 +180,52 @@ var _ = Describe("coach codesignal --project-language typescript does not drop a
 		Expect(unmatchedSinkCallGaps(report)).To(BeEmpty())
 		Expect(layerBypassChangeCount(report)).To(Equal(1))
 	})
+
+	DescribeTable("names a generated client's sink call reached by a shape other than the client's own property",
+		func(call string, line int, body ...string) {
+			report, exitCode := scan(tsProjectTSConfigJSON, map[string]string{
+				"vendor/prisma-client/package.json":         `{"name":"@prisma/client","types":"index.d.ts"}`,
+				"vendor/prisma-client/index.d.ts":           tsGeneratedPrismaClientWithExtendsDTS,
+				"vendor/prisma-client/runtime/library.d.ts": tsPrismaRuntimeLibraryDTS,
+				"pkg/handlers/bypass.ts":                    prismaHandlerCalling(body...),
+			})
+
+			Expect(unmatchedSinkCallGaps(report)).To(Equal([]string{unmatchedPrismaCall(call, line)}))
+			Expect(frameworkTypesMessages(report)).To(BeEmpty(), "the client and its runtime library both resolve")
+			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+			Expect(exitCode).To(Equal(3))
+		},
+		Entry("a delegate destructured from the client", "user.findMany", 12,
+			`  const { user } = prisma;`,
+			`  await user.findMany();`),
+		Entry("a client extended with $extends", "extended.user.findMany", 12,
+			`  const extended = prisma.$extends({});`,
+			`  await extended.user.findMany();`),
+	)
+
+	DescribeTable("k1: an import of a subpath of @prisma/client whose types resolve raises no framework-types cause",
+		func(files map[string]string, bypasses int) {
+			report, exitCode := scan(tsProjectTSConfigJSON, files)
+
+			Expect(frameworkTypesMessages(report)).To(BeEmpty())
+			Expect(changeLifecycles(report, "architecture.layer_bypass")).NotTo(ContainElement("unknown"))
+			Expect(layerBypassChangeCount(report)).To(Equal(bypasses))
+			Expect(exitCode).To(Equal(0))
+		},
+		Entry("from a handler beside a client the registry matches", map[string]string{
+			"vendor/prisma-client/package.json":         tsPrismaClientPackageJSON,
+			"vendor/prisma-client/index.ts":             tsPrismaClientIndexTS,
+			"vendor/prisma-client/runtime/library.d.ts": tsPrismaRuntimeLibraryDTS,
+			"pkg/handlers/bypass.ts": "import type { Decimal } from \"@prisma/client/runtime/library\";\nexport type Money = Decimal;\n" +
+				prismaHandlersFile("@prisma/client"),
+		}, 1),
+		Entry("from the package's own declarations, with no handler importing the client", map[string]string{
+			"vendor/prisma-client/package.json":         `{"name":"@prisma/client","types":"index.d.ts"}`,
+			"vendor/prisma-client/index.d.ts":           tsGeneratedPrismaClientWithExtendsDTS,
+			"vendor/prisma-client/runtime/library.d.ts": tsPrismaRuntimeLibraryDTS,
+			"pkg/handlers/plain.ts":                     "import type { Decimal } from \"@prisma/client/runtime/library\";\nexport type Money = Decimal;\n",
+		}, 0),
+	)
 
 	It("raises nothing for a project with no Prisma client", func() {
 		report, exitCode := scan(tsProjectTSConfigJSON, map[string]string{
