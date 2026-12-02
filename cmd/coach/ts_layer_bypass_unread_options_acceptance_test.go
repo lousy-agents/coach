@@ -1,6 +1,9 @@
 package main
 
 import (
+	"fmt"
+	"strings"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -87,6 +90,16 @@ var _ = Describe("The bypass search reads route options only through a literal d
 		Entry("H7: a handler key holding a constant object", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\n\nconst cfg = { type: \"email\" };\napi.post(\"/jobs\", { handler: cfg });\n"),
 		Entry("L8: a handler key holding a string-typed value", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\ndeclare const name: string;\n\napi.post(\"/users\", { handler: name });\n"),
 	)
+
+	It("names the file and line of each unsearched handler in the cause that fails the strict flag", func() {
+		prefix := head + objectApp
+		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": prefix + "r.get(\"/users\", { validateStatus: getUsers });\n"})
+
+		text, _, _, exitCode := scan(repo)
+
+		Expect(exitCode).To(Equal(3), "%s", text)
+		Expect(string(text)).To(ContainSubstring(fmt.Sprintf("(at pkg/handlers/users.ts:%d)", strings.Count(prefix, "\n")+1)), "%s", text)
+	})
 
 	DescribeTable("a hook or handler the search can name is followed, whatever the options type, so a bypass through it is found",
 		func(file string) {
