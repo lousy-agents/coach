@@ -14,9 +14,17 @@ const defaultPolicyPath = ".lousy-agents/coach.json"
 // beside it.
 func renderCoveredAllClear(b *strings.Builder, report *codesignal.Report) {
 	lead := coveredScanLead(report)
+	bypass := bypassVerdictClause(report)
 	if cause := policyVerdictClause(report); cause != "" {
-		fmt.Fprintf(b, "%s, but %s.\n", lead, cause)
+		fmt.Fprintf(b, "%s, but %s.", lead, cause)
+		if bypass != "" {
+			fmt.Fprintf(b, " Separately, %s.", bypass)
+		}
+		b.WriteString("\n")
 		return
+	}
+	if bypass != "" {
+		lead += "; " + bypass
 	}
 	fmt.Fprintf(b, "%s.\n", lead)
 }
