@@ -52,8 +52,8 @@ var _ = Describe("unresolvedAppendedLine: a version mismatch shows its wording i
 		It("prints the wording alone, with the remediation it replaces gone", func() {
 			unresolved := mismatchWithAProjectPackageChoice()
 
-			Expect(unresolvedAppendedLine(unresolved, false, "typescript", oneManifestContext())).To(Equal(mismatchWording),
-				"a mismatch shows the unsupported-TypeScript wording in place of its remediation, never after it")
+			Expect(unresolvedAppendedLine(unresolved, false, "typescript", oneManifestContext())).To(Equal(forUserWithMise(mismatchWording, "coach codesignal --baseline --project-language typescript")),
+				"a mismatch shows the unsupported-TypeScript wording in place of its remediation, never after it, in the form a user with mise gets")
 		})
 	})
 })
