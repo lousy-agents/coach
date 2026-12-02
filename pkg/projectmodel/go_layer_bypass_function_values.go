@@ -7,8 +7,8 @@ import (
 )
 
 // functionValueBounds collects the calls through a function value that a source reaches on the search graph, each
-// with the first source by name that reaches it. A call reached only through the required layer is not on that graph,
-// so it is not collected.
+// with the first source that reaches it. Sources are searched in name order, so that is the first by name. A call
+// reached only through the required layer is not on that graph, so it is not collected.
 type functionValueBounds struct {
 	calls   map[string][]string
 	reached map[functionValueCall]string
@@ -31,7 +31,7 @@ func (f *functionValueBounds) note(call functionValueCall, source string) {
 	if f.reached == nil {
 		f.reached = map[functionValueCall]string{}
 	}
-	if first, seen := f.reached[call]; !seen || source < first {
+	if _, seen := f.reached[call]; !seen {
 		f.reached[call] = source
 	}
 }

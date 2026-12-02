@@ -48,6 +48,7 @@ func classifyCallSite(fn *ssa.Function, site ssa.CallInstruction, tempDir string
 	if common.IsInvoke() {
 		resolved = callees.interfaceCall(common)
 	} else {
+		// go/ssa gives a builtin such as len no static callee, yet it has no body to follow and reaches no sink.
 		if _, builtin := common.Value.(*ssa.Builtin); builtin {
 			return callSiteClassification{}
 		}
