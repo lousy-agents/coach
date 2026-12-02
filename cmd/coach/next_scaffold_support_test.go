@@ -72,27 +72,24 @@ func newTSToolchain(withMise bool) tsToolchain {
 		"HTTP_PROXY=http://127.0.0.1:9", "HTTPS_PROXY=http://127.0.0.1:9", "NO_PROXY=",
 	}
 	if withMise {
-		mise := requireRealMise()
-		Expect(os.Symlink(mise, filepath.Join(bin, "mise"))).To(Succeed())
-		data := filepath.Join(home, "mise-data")
-		config := filepath.Join(home, "mise-config")
-		tstestutil.StageMiseGlobalTypeScript(data, config)
-		env = append(env, "MISE_DATA_DIR="+data, "MISE_CONFIG_DIR="+config, "MISE_CACHE_DIR="+filepath.Join(home, "mise-cache"), "MISE_OFFLINE=1")
+		env = append(env, stageGlobalMiseTypeScript(home, bin)...)
 	}
 	return tsToolchain{env: env, home: home}
 }
 
-// requireRealMise returns the real mise binary. The pin must be read by real mise, because a stub cannot report the
-// mise_global origin a user's scan reports. A host without mise skips; CI has it and a skip there fails the run.
-func requireRealMise() string {
-	path, err := exec.LookPath("mise")
-	if err != nil {
-		if os.Getenv("CI") != "" {
-			Fail("mise is not on PATH in CI, so the global-pin route is not proven here: " + err.Error())
-		}
-		Skip("mise is not on PATH; the global-pin route is proven only with the real mise")
-	}
-	return path
+// stageGlobalMiseTypeScript gives the test HOME a global mise pin of the repository's own compiler, the route a user is told to
+// take (`mise use -g npm:typescript@<version>`), and returns the environment that makes real mise read it: the install tree is
+// copied from js/semantics/node_modules/typescript and mise runs offline, so no network is used. The real mise binary is
+// required, and its absence fails the spec: a stub cannot report the mise_global origin this route proves, and mise is a tool
+// this repository pins.
+func stageGlobalMiseTypeScript(home, bin string) []string {
+	mise, err := exec.LookPath("mise")
+	Expect(err).NotTo(HaveOccurred(), "the global-pin route is proven only with the real mise, which the repository's mise.toml pins: install it")
+	Expect(os.Symlink(mise, filepath.Join(bin, "mise"))).To(Succeed())
+	data := filepath.Join(home, "mise-data")
+	config := filepath.Join(home, "mise-config")
+	tstestutil.StageGlobalMiseTypeScript(data, config)
+	return []string{"MISE_DATA_DIR=" + data, "MISE_CONFIG_DIR=" + config, "MISE_CACHE_DIR=" + filepath.Join(home, "mise-cache"), "MISE_OFFLINE=1"}
 }
 
 func (t tsToolchain) run(repo string, args ...string) (stdout, stderr []byte, exitCode int) {

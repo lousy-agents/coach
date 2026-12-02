@@ -9,10 +9,10 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// StageMiseGlobalTypeScript lays out what `mise use -g npm:typescript@<version>` leaves behind, from this repository's own
+// StageGlobalMiseTypeScript lays out what `mise use -g npm:typescript@<version>` leaves behind, from this repository's own
 // compiler instead of the network: the install tree real mise resolves with `mise where`, and the global config that pins
 // it. It returns the pinned version. A mise run with MISE_DATA_DIR=data and MISE_CONFIG_DIR=config sees a global pin.
-func StageMiseGlobalTypeScript(data, config string) (version string) {
+func StageGlobalMiseTypeScript(data, config string) (version string) {
 	version = TypeScriptVersion()
 	tool := filepath.Join(data, "installs", "npm-typescript")
 	modules := filepath.Join(tool, version, "node_modules")
