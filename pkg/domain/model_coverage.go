@@ -52,6 +52,11 @@ const DiagSourcesListedNotAnalysed = "project_sources_listed_not_analysed"
 // the cause.
 const ListedJavaScriptRemedy = "To clear it, narrow the policy's roots to a directory with its own tsconfig.json that does not list them. Otherwise, stop your build's tsconfig from listing them, by an include of the TypeScript files, an exclude of the JavaScript ones, or allowJs off if the JavaScript does not need checking. Check first whether that file is used by your build (for example by tsc -b or your bundler), because adding a file to that config's include adds it to its type-check, and an edit there can change or break the build. Without --worktree, Coach reads tsconfig files from the committed HEAD, so an uncommitted edit leaves this cause unchanged: commit the change and rerun, or rerun with --worktree, which reads uncommitted edits. A directory whose tsconfig.json must keep listing JavaScript has no other route to complete coverage today except scanning without --fail-on-incomplete-coverage."
 
+// ImportedJavaScriptRemedy ends the message of DiagSourcesListedNotAnalysed for a root that holds JavaScript an import reached.
+// An include or an exclude in a tsconfig.json changes what it lists, and a file an import reaches stays in the program, so the
+// routes here are the ones that take the file out of what Coach claims to cover.
+const ImportedJavaScriptRemedy = "To clear it, narrow the policy's roots to directories that reach no JavaScript, turn allowJs off in the tsconfig.json that reaches it if the JavaScript does not need checking, or convert the file to TypeScript. An include or an exclude changes what a tsconfig.json lists, not what the program holds, so it does not clear this cause for a file that a TypeScript file imports. Without --worktree, Coach reads tsconfig files from the committed HEAD, so commit the change and rerun, or rerun with --worktree."
+
 // DiagTestSourcesListedNotAnalysed is informational: under --scope production, JavaScript test files that a project
 // lists are outside the scan, and --scope all would count them as DiagSourcesListedNotAnalysed. It never changes
 // `complete`. The count is the CountTestSourcesListedNotAnalysed key of Coverage.Counts.

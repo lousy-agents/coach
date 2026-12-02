@@ -15,7 +15,7 @@ const jsListedNotAnalysedCode = "project_sources_listed_not_analysed"
 // first-party source Coach does not analyse, so project coverage is incomplete. A file that only an import reaches is not
 // listed, and js_in_program_acceptance_test.go counts it on its own (#1180). The expectations are written from the brief
 // before the rows were run.
-var _ = Describe("A TypeScript project with allowJs names the JavaScript files its tsconfig lists, and only those", Label("ts-project-backend"), func() {
+var _ = Describe("A TypeScript project with allowJs names the JavaScript files its tsconfig lists", Label("ts-project-backend"), func() {
 	const rootPolicy = `{"schema_version":"1","roots":["."]}` + "\n"
 	const plainJSX = "export const Clock = () => null;\n"
 

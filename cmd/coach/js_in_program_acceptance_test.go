@@ -43,6 +43,10 @@ var _ = Describe("A first-party JavaScript file in the TypeScript program makes 
 		Expect(outcome.exitCode).To(Equal(3), "stderr: %s", outcome.stderr)
 		Expect(countsOf(outcome)).To(HaveKeyWithValue("imported_js_files", 1))
 		Expect(countsOf(outcome)).NotTo(HaveKey("listed_js_files"), "nothing lists it: the count is of what was imported")
+		message := coverage.Diagnostics[0].Message
+		Expect(message).To(ContainSubstring("convert the file to TypeScript"), "%s", message)
+		Expect(message).To(ContainSubstring("turn allowJs off"), "%s", message)
+		Expect(message).NotTo(ContainSubstring("an include of the TypeScript files"), "an include leaves an imported file in the program: %s", message)
 	})
 
 	It("counts a file by how it arrived: one listed and one imported are two counts of their own", func() {

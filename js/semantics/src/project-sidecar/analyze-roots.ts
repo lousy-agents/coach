@@ -20,9 +20,10 @@ export function computeRootScopes(
   const unlisted = unlistedSources(listed, snapshot, files);
   const listedPaths = [...listed].map((path) => fromVirtualPath(path)).filter((path): path is string => path !== undefined);
   const listedJavaScript = listedPaths.filter(isJavaScriptFamily).sort();
+  const importedJavaScript = importedJavaScriptInPrograms(projects, snapshot, listed);
   return normalizedRoots
     .filter((root) => root !== dropRoot)
-    .map((root) => rootScopeFor(root, projects, snapshot, visited, unlisted, listedPaths, listedJavaScript));
+    .map((root) => rootScopeFor(root, projects, snapshot, visited, unlisted, listedPaths, listedJavaScript, importedJavaScript));
 }
 
 /** The files the opened projects list (rootFiles), wherever each project's tsconfig is, with how many projects list each. */
@@ -56,6 +57,28 @@ function unlistedSources(listed: ReadonlySet<string>, snapshot: ProjectSnapshot,
     .sort();
 }
 
+/**
+ * The first-party JavaScript the opened programs hold that no project lists: files an import reached, with allowJs on. It names
+ * paths only and reads no file. A specifier such as ./foo.js that resolves to foo.ts never appears, because the program holds
+ * foo.ts, and a file the program holds from node_modules is left out.
+ */
+function importedJavaScriptInPrograms(projects: readonly Project[], snapshot: ProjectSnapshot, listed: ReadonlySet<string>): string[] {
+  const imported = new Set<string>();
+  for (const project of projects) {
+    for (const virtualPath of project.program.getSourceFileNames()) {
+      const canonical = snapshot.canonicalizeVirtualPath(virtualPath);
+      const repoPath = fromVirtualPath(canonical);
+      if (repoPath === undefined || !isJavaScriptFamily(repoPath) || isUnderNodeModules(repoPath) || listed.has(canonical)) continue;
+      imported.add(repoPath);
+    }
+  }
+  return [...imported].sort();
+}
+
+function isUnderNodeModules(path: string): boolean {
+  return path.split("/").includes("node_modules");
+}
+
 /** JavaScript sources are listed, never analysed: Coach analyses TypeScript only. */
 function isJavaScriptFamily(path: string): boolean {
   return /\.(js|jsx|mjs|cjs)$/.test(path);
@@ -73,6 +96,7 @@ function rootScopeFor(
   unlisted: readonly string[],
   listedPaths: readonly string[],
   listedJavaScript: readonly string[],
+  importedJavaScript: readonly string[],
 ): RootScopeFact {
   const candidates = candidateFiles(root, projects, snapshot);
   const analyzedPaths: string[] = [];
@@ -93,6 +117,7 @@ function rootScopeFor(
     unlisted_paths: underRoot(unlisted, root),
     listed_files: listedFiles > 0 ? listedFiles : undefined,
     listed_javascript_paths: underRoot(listedJavaScript, root),
+    imported_javascript_paths: underRoot(importedJavaScript, root),
   };
 }
 
