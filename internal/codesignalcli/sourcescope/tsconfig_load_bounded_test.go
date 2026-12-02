@@ -110,3 +110,11 @@ func TestAnExtendedBaseOverTheCapContributesNothing(t *testing.T) {
 		t.Errorf("a base over the cap labels other/z.ts %q, want it not read", notRead["other/z.ts"])
 	}
 }
+
+func TestAConfigThatIsNotThereIsNotFoundAndIsNotAnError(t *testing.T) {
+	_, found, err := readConfigIn(t, "tsconfig.json", func(string) {})
+
+	if found || err != nil {
+		t.Errorf("a missing config = (found %v, %v), want not found and no error", found, err)
+	}
+}

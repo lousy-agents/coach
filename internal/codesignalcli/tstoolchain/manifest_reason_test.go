@@ -31,3 +31,35 @@ func TestTheUnreadableFileOfTheRepositoryRootIsNotGivenAPath(t *testing.T) {
 		t.Errorf("unreadableFileOf(root, root/packages/web) = %q, want packages/web/package.json", got)
 	}
 }
+
+func TestTheSummaryKeepsTheFirstUnreadableFileOfEachKindAndNeverTheOtherKinds(t *testing.T) {
+	var summary projectRootSummary
+
+	summary.absorb(projectRootOutcome{root: "a", unreadable: true, installedUnreadable: true, unreadableFile: "a/node_modules/typescript/package.json"})
+	summary.absorb(projectRootOutcome{root: "b", unreadable: true, manifestUnreadable: true, unreadableFile: "b/package.json"})
+	summary.absorb(projectRootOutcome{root: "c", unreadable: true, manifestUnreadable: true, unreadableFile: "c/package.json"})
+	summary.absorb(projectRootOutcome{root: "d", unreadable: true, installedUnreadable: true, unreadableFile: "d/node_modules/typescript/package.json"})
+
+	if summary.manifestFile != "b/package.json" {
+		t.Errorf("manifestFile = %q, want the first unreadable package.json, b/package.json", summary.manifestFile)
+	}
+	if summary.installedFile != "a/node_modules/typescript/package.json" {
+		t.Errorf("installedFile = %q, want the first unreadable installed package.json", summary.installedFile)
+	}
+}
+
+func TestTheReasonNamesTheFileOfTheKindThatCouldNotBeRead(t *testing.T) {
+	both := projectOriginContext{manifestFile: "a/package.json", installedFile: "b/node_modules/typescript/package.json"}
+
+	manifest := both
+	manifest.manifestUnreadable = true
+	installed := both
+	installed.installedUnreadable = true
+
+	if got := manifestReasonOf(compilerAggregate{project: manifest}); got.kind != manifestUnreadable.kind || got.file != "a/package.json" {
+		t.Errorf("manifestReasonOf(manifest unreadable) = %+v, want the unreadable package.json and a/package.json", got)
+	}
+	if got := manifestReasonOf(compilerAggregate{project: installed}); got.kind != manifestInstalledUnreadable.kind || got.file != "b/node_modules/typescript/package.json" {
+		t.Errorf("manifestReasonOf(installed unreadable) = %+v, want the unreadable installed package.json and its path", got)
+	}
+}
