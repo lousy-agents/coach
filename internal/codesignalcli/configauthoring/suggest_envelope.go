@@ -41,8 +41,8 @@ type suggestCoverageWire struct {
 func suggestCoverageWireFrom(in projectmodel.Coverage) suggestCoverageWire {
 	diagnostics := make([]projectmodel.Diagnostic, 0, len(in.Diagnostics))
 	for _, diag := range in.Diagnostics {
-		if diag.Code == projectmodel.DiagRootAmbiguous {
-			diag.Message = suggestAmbiguousMessage(diag.Path)
+		if suggestRewords(diag.Code) {
+			diag.Message = suggestDiagnosticMessage(diag)
 		}
 		diagnostics = append(diagnostics, diag)
 	}

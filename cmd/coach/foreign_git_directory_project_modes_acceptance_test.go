@@ -106,7 +106,7 @@ var _ = Describe("coach codesignal: the project modes still run in the repositor
 		commitFile(repo, "go.mod", "module example.com/single\n\ngo 1.25\n")
 		commitFile(repo, "main.go", "package main\n\nfunc main() {}\n")
 
-		stdout, stderr, exitCode := runCoachBinary(commandPath, repo, environmentNamingNoRepository(), "codesignal", "--baseline", "--suggest-project-config")
+		stdout, stderr, exitCode := runCoachOnTerminal(repo, environmentNamingNoRepository(), "codesignal", "--baseline", "--suggest-project-config")
 
 		Expect(exitCode).To(Equal(0), "stdout=%s stderr=%s", stdout, stderr)
 		Expect(string(stdout)).To(ContainSubstring(`"roots"`))
