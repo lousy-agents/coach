@@ -58,6 +58,11 @@
             "matchUpdateTypes": ["major"],
             "dependencyDashboardApproval": true,
             "automerge": false
+        },
+        {
+            "description": "Never update the committed generator scaffolds: each is a generator's pinned output that scaffolds-check compares byte for byte (#1227). Kept last, because Renovate applies package rules in order",
+            "matchFileNames": ["cmd/coach/testdata/scaffolds/**"],
+            "enabled": false
         }
     ],
     "customManagers": [
