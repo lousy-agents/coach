@@ -66,6 +66,9 @@ type RootScopeFact struct {
 	// ListedJavaScriptPaths are the JavaScript-family files under the root that an opened project lists. They are not
 	// candidates: the sidecar never analyses them.
 	ListedJavaScriptPaths []string `json:"listed_javascript_paths,omitempty"`
+	// ImportedJavaScriptPaths are the first-party JavaScript-family files under the root that an opened program holds and no
+	// project lists: an import reached them. Like the listed ones, no rule read them.
+	ImportedJavaScriptPaths []string `json:"imported_javascript_paths,omitempty"`
 }
 
 // KindPossibleCallReachability mirrors projectmodel.KindPossibleCallReachability.

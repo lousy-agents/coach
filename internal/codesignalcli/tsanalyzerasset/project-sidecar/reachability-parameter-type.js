@@ -13,6 +13,11 @@ export function declaredParameterType(call, index, project, compiler) {
     const written = fillsRest ? restElementType(parameters[parameters.length - 1], project, compiler) : undefined;
     return written ?? project.checker.getParameterType(signature, index);
 }
+/** Whether the argument at index fills the signature's rest parameter, where a spread or an argument typed any cannot be read. */
+export function fillsRestParameter(call, index, project) {
+    const signature = project.checker.getResolvedSignature(call);
+    return signature !== undefined && signature.hasRestParameter && index >= signature.getParameters().length - 1;
+}
 function restElementType(rest, project, compiler) {
     const declaration = rest?.declarations?.[0]?.resolve(project);
     if (declaration === undefined || declaration.kind !== compiler.ast.SyntaxKind.Parameter)
@@ -51,5 +56,18 @@ export function takesHandlerOption(declared, project, compiler) {
     const nonNull = project.checker.getNonNullableType(declared) ?? declared;
     const property = project.checker.getPropertyOfType(nonNull, "handler");
     return property !== undefined && acceptsFunction(project.checker.getTypeOfSymbol(property), project, compiler);
+}
+/**
+ * Whether a parameter of this type can take a property of that name: no declared type says nothing, any, unknown and an index
+ * signature take any name, and an object type takes the names it declares. An HTTP client's config declares no `onResponse`, so it
+ * does not take a route hook.
+ */
+export function parameterTakesProperty(declared, name, project, compiler) {
+    if (declared === undefined)
+        return true;
+    const nonNull = project.checker.getNonNullableType(declared) ?? declared;
+    if ((nonNull.flags & (compiler.typeFlags.Any | compiler.typeFlags.Unknown)) !== 0)
+        return true;
+    return project.checker.getPropertyOfType(nonNull, name) !== undefined || project.checker.getIndexInfosOfType(nonNull).length > 0;
 }
 //# sourceMappingURL=reachability-parameter-type.js.map

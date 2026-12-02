@@ -49,7 +49,7 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 		Expect(screen).NotTo(ContainSubstring("architecture.layer_violation"), "the layer-violation evaluation completed: %s", screen)
 	})
 
-	It("still degrades a finding to unknown when the search was cut short", func() {
+	It("a required layer that matches no file degrades layer_violation and layer_bypass", func() {
 		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsInlineArrowHandlerFile})
 		commitFile(repo, "project.json", tsLayerBypassAmbiguousConfigJSON)
 		base := runGitInRepo(repo, "rev-parse", "HEAD")
@@ -59,7 +59,7 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 
 		violations := projectLayerViolations(decodeCoachReport(stdout))
 		Expect(violations).To(HaveLen(1))
-		Expect(violations[0].Lifecycle).To(Equal(codesignal.Lifecycle("unknown")), "a search cut short is the documented case that makes lifecycle unknown")
+		Expect(violations[0].Lifecycle).To(Equal(codesignal.Lifecycle("unknown")), "a required layer that matches no file is a model cause, so it degrades every rule")
 	})
 
 	It("keeps a layer violation resolved, when the base had the forbidden import and the head removes it beside an inline handler", func() {

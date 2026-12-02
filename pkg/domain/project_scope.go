@@ -46,6 +46,9 @@ type RootScope struct {
 	// ListedJavaScriptPaths are the JavaScript-family files under the root that an opened project lists. Coach analyses
 	// TypeScript only, so each is a first-party source no rule read; they are not candidates.
 	ListedJavaScriptPaths []string `json:"listed_javascript_paths,omitempty"`
+	// ImportedJavaScriptPaths are the first-party JavaScript-family files under the root that the TypeScript program holds
+	// and no project lists, because a TypeScript file imports them (allowJs on). Each is in the program and read by no rule.
+	ImportedJavaScriptPaths []string `json:"imported_javascript_paths,omitempty"`
 }
 
 // canonicalRootScopes assumes Root is unique per Model. A duplicate Root is
@@ -60,6 +63,7 @@ func canonicalRootScopes(in []RootScope) []RootScope {
 		out[i].UnanalyzedPaths = sortedStrings(out[i].UnanalyzedPaths)
 		out[i].UnlistedPaths = sortedStrings(out[i].UnlistedPaths)
 		out[i].ListedJavaScriptPaths = sortedStrings(out[i].ListedJavaScriptPaths)
+		out[i].ImportedJavaScriptPaths = sortedStrings(out[i].ImportedJavaScriptPaths)
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		return out[i].Root < out[j].Root

@@ -1,0 +1,7 @@
+import { a } from "./a";
+export type * from "./models";
+export type * as Prisma from "./prismaNamespace";
+
+export function mutate(list: string[]) {
+  list.push(a);
+}
