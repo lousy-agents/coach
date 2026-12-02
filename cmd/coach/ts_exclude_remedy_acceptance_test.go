@@ -38,13 +38,13 @@ var _ = Describe("The remedy of an unlisted TypeScript source names the tsconfig
 		It("tells the reader of the root's diagnostic that the file may be taken out of the exclude", func() {
 			message := messageOfDiagnosticAt(coverage, "src")
 
-			Expect(message).To(ContainSubstring("add it to the include of the tsconfig.json that covers the root, or take it out of its exclude"), "diagnostics: %+v", coverage.Diagnostics)
+			Expect(message).To(ContainSubstring("an edit to its include or exclude can change or break the build"), "diagnostics: %+v", coverage.Diagnostics)
 		})
 
 		It("tells the reader of the layer's diagnostic the same", func() {
 			message := messageOfDiagnosticNamingLayer(coverage, "legacy")
 
-			Expect(message).To(ContainSubstring("or take it out of its exclude"), "diagnostics: %+v", coverage.Diagnostics)
+			Expect(message).To(ContainSubstring("an edit to its include or exclude can change or break the build"), "diagnostics: %+v", coverage.Diagnostics)
 		})
 	})
 })

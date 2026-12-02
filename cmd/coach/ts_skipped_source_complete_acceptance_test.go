@@ -36,14 +36,14 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 		})
 	}
 
-	const buildClause = " To analyse %s, add %s to the include of the tsconfig.json that covers the root, or take %s out of its exclude; check first whether that file also drives your build. Coach reads each tsconfig.json under a root, and the configs they reference."
+	const buildClause = " To analyse %s, add a tsconfig.json in a directory the build does not compile, in the directory that holds %s, whose include lists %s. Coach reads each tsconfig.json under a root, and the configs they reference. The tsconfig.json that covers the root belongs to the build: an edit to its include or exclude can change or break the build. Check first whether that file also drives your build. Make such an edit only if no separate tsconfig.json can list %s."
 	rootCause := func(files int, named string, optOut bool) string {
 		pronoun, object, was, noun := "it", "it", "was", "file"
 		if files != 1 {
 			pronoun, object, was, noun = "them", "them", "were", "files"
 		}
 		message := fmt.Sprintf(`root ".": %d TypeScript %s listed by no tsconfig.json read in this scan %s not analysed (%s).`, files, noun, was, named) +
-			fmt.Sprintf(buildClause, pronoun, object, pronoun)
+			fmt.Sprintf(buildClause, pronoun, object, object, object)
 		if optOut {
 			message += fmt.Sprintf(" To accept %s as unanalysed, scan with --scope production instead.", pronoun)
 		}
@@ -91,7 +91,7 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 
 			note := diagnosticsWithCode(coverage, testSourcesUnlistedCode)
 			Expect(note).To(HaveLen(1), "exactly one informational diagnostic: %+v", coverage.Diagnostics)
-			Expect(note[0].Message).To(Equal("Production scope leaves out 3 test files under the policy's roots, which does not affect this result. 2 of them are listed by no tsconfig.json read in this scan, so --scope all would report project coverage incomplete. To analyse them, list them in a tsconfig.json this scan reads; check first whether that file also drives your build."))
+			Expect(note[0].Message).To(Equal("Production scope leaves out 3 test files under the policy's roots, which does not affect this result. 2 of them are listed by no tsconfig.json read in this scan, so --scope all would report project coverage incomplete. To analyse them, add a tsconfig.json in a directory the build does not compile, in the directory that holds them, whose include lists them; check first whether the build's tsconfig.json also drives your build."))
 			Expect(coverage.Counts).To(HaveKeyWithValue("test_sources_seen", 3))
 			Expect(coverage.Counts).To(HaveKeyWithValue("test_sources_unlisted", 2))
 		})
@@ -252,7 +252,7 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 			Expect(coverage).NotTo(BeNil(), "stdout: %.400s", stdout)
 			layer := diagnosticsWithCode(coverage, domain.DiagLayerSourcesUnlisted)
 			Expect(layer).To(HaveLen(1), "%+v", coverage.Diagnostics)
-			Expect(layer[0].Message).To(Equal(`layer "tooling": 1 TypeScript file listed by no tsconfig.json read in this scan was not analysed, so the layer rules did not read it (test/a.test.ts). To analyse it, add it to the include of the tsconfig.json that covers the layer's files, or take it out of its exclude; check first whether that file also drives your build. Coach reads each tsconfig.json under a root, and the configs they reference. To accept it as unanalysed, scan with --scope production instead.`))
+			Expect(layer[0].Message).To(Equal(`layer "tooling": 1 TypeScript file listed by no tsconfig.json read in this scan was not analysed, so the layer rules did not read it (test/a.test.ts). To analyse it, add a tsconfig.json in a directory the build does not compile, in the directory that holds it, whose include lists it. Coach reads each tsconfig.json under a root, and the configs they reference. The tsconfig.json that covers the layer's files belongs to the build: an edit to its include or exclude can change or break the build. Check first whether that file also drives your build. Make such an edit only if no separate tsconfig.json can list it. To accept it as unanalysed, scan with --scope production instead.`))
 			Expect(coverage.Complete).To(BeFalse(), "%+v", coverage)
 			Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
 		})

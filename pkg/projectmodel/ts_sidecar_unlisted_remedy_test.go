@@ -10,10 +10,10 @@ func TestTheRemedyFollowsWhetherAnyProjectListsAFileOfTheRoot(t *testing.T) {
 	covered := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "src", ListedFiles: 1, UnlistedPaths: []string{"src/e.ts"}}}, nil)
 	uncovered := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "b", UnlistedPaths: []string{"b/y.ts"}}}, nil)
 
-	if !strings.Contains(covered[0].Message, "add it to the include of the tsconfig.json that covers the root") || strings.Contains(covered[0].Message, "findings are missing") {
-		t.Errorf("covered root: %q; want it added to the include and no missing findings", covered[0].Message)
+	if !strings.Contains(covered[0].Message, "add a tsconfig.json in a directory the build does not compile") || !strings.Contains(covered[0].Message, "an edit to its include or exclude can change or break the build") || strings.Contains(covered[0].Message, "findings are missing") {
+		t.Errorf("covered root: %q; want a separate tsconfig.json named first, the build's edit caveated, and no missing findings", covered[0].Message)
 	}
-	if !strings.Contains(uncovered[0].Message, "add a tsconfig.json under the root that includes it, or reference a config that does from a tsconfig.json under the root") || !strings.Contains(uncovered[0].Message, "findings are missing") {
+	if !strings.Contains(uncovered[0].Message, "add a tsconfig.json in a subdirectory rather than at the root of a directory your build compiles, one whose include lists it") || !strings.Contains(uncovered[0].Message, "findings are missing") {
 		t.Errorf("uncovered root: %q; want a tsconfig added and the missing findings said", uncovered[0].Message)
 	}
 }
@@ -31,7 +31,7 @@ func TestTheCauseNamesThreePathsAndOffersTheScopeOnlyForATestFile(t *testing.T) 
 	if !strings.HasSuffix(with, " To accept them as unanalysed, scan with --scope production instead.") || strings.Contains(without, "--scope") {
 		t.Errorf("the opt-out is wrong: with %q, without %q", with, without)
 	}
-	if !strings.Contains(without, "check first whether that file also drives your build") {
+	if !strings.Contains(without, "Check first whether that file also drives your build") {
 		t.Errorf("message %q does not warn that the tsconfig may drive the build", without)
 	}
 }
