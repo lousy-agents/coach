@@ -139,12 +139,12 @@ var _ = Describe("a compiler that a link leads outside the repository to is neve
 		Entry("--check-project, a link at the package manifest", "check-project", "", packageJSONLink),
 		Entry("--baseline, a link whose target is written with a parent step", "baseline", "node_modules", relativeLink),
 		Entry("--check-project, a link whose target is written with a parent step", "check-project", "node_modules", relativeLink),
-		Entry("--baseline, an entry file inside an in-repository target is a link out", "baseline", "", insideEntryLinksOut),
-		Entry("--worktree, an entry file inside an in-repository target is a link out", "worktree", "", insideEntryLinksOut),
-		Entry("--check-project, an entry file inside an in-repository target is a link out", "check-project", "", insideEntryLinksOut),
-		Entry("--baseline, a native executable inside an in-repository target is a link out", "baseline", "", insideNativeLinksOut),
-		Entry("--worktree, a native executable inside an in-repository target is a link out", "worktree", "", insideNativeLinksOut),
-		Entry("--check-project, a native executable inside an in-repository target is a link out", "check-project", "", insideNativeLinksOut),
+		Entry("--baseline, layout 4", "baseline", "", insideEntryLinksOut),
+		Entry("--worktree, layout 4", "worktree", "", insideEntryLinksOut),
+		Entry("--check-project, layout 4", "check-project", "", insideEntryLinksOut),
+		Entry("--baseline, layout 5", "baseline", "", insideNativeLinksOut),
+		Entry("--worktree, layout 5", "worktree", "", insideNativeLinksOut),
+		Entry("--check-project, layout 5", "check-project", "", insideNativeLinksOut),
 	)
 
 	DescribeTable("a policy root that is a link out is refused, and nothing under it is read",

@@ -48,7 +48,7 @@ func TestAnOffenderOutsideTheRepositoryIsNamedAsItIs(t *testing.T) {
 	}
 }
 
-func TestADirectoryWhoseTargetHoldsALinkOutIsRefused(t *testing.T) {
+func TestACompilerDirectoryThatIsNotConfinedToTheRepositoryIsRefused(t *testing.T) {
 	repoReal, repo, outside := containmentFixture(t)
 	target := filepath.Join(repo, "store", "target")
 	if err := os.MkdirAll(target, 0o755); err != nil {

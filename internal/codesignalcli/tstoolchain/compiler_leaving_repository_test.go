@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestTheNativePackageBesideWhatTheCompilerLinkResolvesToIsCheckedToo(t *testing.T) {
+func TestThePlatformPackageIsConfinedToTheRepository(t *testing.T) {
 	_, repo, outside := containmentFixture(t)
 	store := filepath.Join(repo, "store", "typescript")
 	if err := os.MkdirAll(store, 0o755); err != nil {
