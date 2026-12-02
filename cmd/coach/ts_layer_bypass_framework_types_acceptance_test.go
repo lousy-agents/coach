@@ -72,6 +72,16 @@ func layerBypassChangeCount(report *codesignal.Report) int {
 	return count
 }
 
+func changeLifecycles(report *codesignal.Report, ruleID string) []codesignal.Lifecycle {
+	var lifecycles []codesignal.Lifecycle
+	for _, change := range report.ProjectChanges {
+		if change.RuleID == ruleID {
+			lifecycles = append(lifecycles, change.Lifecycle)
+		}
+	}
+	return lifecycles
+}
+
 func frameworkTypesMessages(report *codesignal.Report) []string {
 	var messages []string
 	for _, diagnostic := range report.ProjectCoverage.Diagnostics {
@@ -142,7 +152,8 @@ var _ = Describe("coach codesignal --project-language typescript says when a fra
 			Expect(frameworkTypesMessages(report)).To(Equal([]string{wantMessage}))
 			Expect(report.ProjectProvenance).NotTo(BeNil())
 			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
-			Expect(report.ProjectCoverage.Complete).To(BeTrue(), "the cause is the bypass search's alone; the layer_violation coverage stays complete: %+v", report.ProjectCoverage)
+			Expect(report.ProjectCoverage.Complete).To(BeFalse(), "the bypass phase is incomplete, so the stated project coverage is: %+v", report.ProjectCoverage)
+			Expect(changeLifecycles(report, "architecture.layer_violation")).To(Equal([]codesignal.Lifecycle{"baseline"}), "the cause is the bypass search's alone; layer_violation keeps its lifecycle")
 
 			text, textStderr, _ := scan(lab)
 			firstScreen := strings.SplitN(string(text), "\n\n", 2)[0]
