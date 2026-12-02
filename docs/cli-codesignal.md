@@ -625,6 +625,8 @@ without `--fail-on-incomplete-coverage` until Coach analyses JavaScript. Without
 the flag the report still says `project_coverage` is incomplete and names the
 cause, and the exit status is unchanged.
 
+Leaving generated TypeScript out of a scan has three routes. A dot-directory reads clean, whether or not code imports it. A tsconfig `exclude` always reads incomplete (`project_root_sources_unlisted`). Narrowing the roots reads incomplete when the narrowed root has no tsconfig (`ts_no_project_config`). When the narrowed root has a tsconfig and a layered file imports the excluded code, project coverage stays complete and `--fail-on-incomplete-coverage` exits `0`; the import is reported as `project_import_unresolved`, and the no-findings verdict says the analysis is incomplete. Otherwise narrowing reads clean.
+
 ## Agent self-review hook
 
 The hook in the [README](../README.md#run-the-review-when-your-coding-agent-finishes) runs `coach codesignal --worktree` when a coding agent finishes a turn. When the review did not run or was not clean, or it found new findings, it asks the agent to continue once: to tell the user why, and to consider the new findings. `--worktree` is described in [Uncommitted work](#uncommitted-work---worktree). Coach ships the CLI behaviour; the hook is an example to copy, and Coach runs no hook service.
