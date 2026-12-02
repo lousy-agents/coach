@@ -47,6 +47,7 @@ var _ = Describe("a rescan after an uncommitted go.work edit says the diagnostic
 			for _, args := range [][]string{{"add", "-A"}, {"commit", "-qm", message}} {
 				command := exec.Command("git", args...)
 				command.Dir = repo
+				command.Env = commitEnv
 				output, err := command.CombinedOutput()
 				Expect(err).NotTo(HaveOccurred(), "git %v: %s", args, output)
 			}
