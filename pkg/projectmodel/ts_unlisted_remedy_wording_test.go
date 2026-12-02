@@ -10,7 +10,8 @@ import (
 // wording to that order.
 const (
 	separateTSConfigPhrase = "add a separate tsconfig.json under the root, one your build does not use (for example in a tests or config directory; an include may use ../ to reach files outside it), whose include lists"
-	commitFirstPhrase      = "Without --worktree, Coach reads tsconfig files from the committed HEAD, so an uncommitted edit leaves this cause unchanged: commit the new or edited file before you rerun, or rerun with --worktree, which reads uncommitted edits."
+	commitFirstPhrase      = "Without --worktree, Coach reads tsconfig files from the committed HEAD, so an uncommitted tsconfig edit leaves this cause unchanged: commit the new or edited file before you rerun, or rerun with --worktree, which reads uncommitted edits."
+	commitNotePhrase       = "Without --worktree, Coach reads tsconfig files from the committed HEAD, so an uncommitted tsconfig edit leaves this note unchanged: commit the new or edited file before you rerun, or rerun with --worktree, which reads uncommitted edits."
 	leadingBuildEditPhrase = "to the include of the tsconfig.json that covers"
 )
 
@@ -46,7 +47,7 @@ func TestTheTestSourcesNoteSaysNoActionAtTheDefaultScopeAndEndsWithTheScan(t *te
 	if !strings.HasPrefix(msg, "No action is needed at the default scope.") || !strings.HasSuffix(msg, "Then scan with --scope all.") {
 		t.Errorf("the test-sources note must lead with no action at the default scope and end with the scan: %s", msg)
 	}
-	if !strings.Contains(msg, separateTSConfigPhrase) || !strings.Contains(msg, commitFirstPhrase) {
+	if !strings.Contains(msg, separateTSConfigPhrase) || !strings.Contains(msg, commitNotePhrase) {
 		t.Errorf("the test-sources note must name a separate tsconfig.json and the committed-HEAD rule: %s", msg)
 	}
 }
