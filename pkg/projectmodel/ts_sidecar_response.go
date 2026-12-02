@@ -27,7 +27,7 @@ func modelFromTSSidecarResponse(meta SnapshotMeta, opts TSSidecarOptions, resp p
 		diagnostics = append(diagnostics, unparsed...)
 	}
 	if sourceResolverOpened(resp.Coverage.Counts) {
-		unlisted := rootSourcesUnlistedDiagnostics(rootScopes, opts.TestOnly)
+		unlisted := rootSourcesUnlistedDiagnostics(rootScopes, opts.TestOnly, tsconfigTextsOf(files))
 		diagnostics = append(diagnostics, unlisted...)
 		complete = complete && len(unlisted) == 0
 		seen, unlistedTests := testSourceCounts(raw, files, rules)

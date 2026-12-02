@@ -36,18 +36,38 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 		})
 	}
 
-	const buildClause = " To analyse %s, add %s to the include of the tsconfig.json that covers the root, or take %s out of its exclude; check first whether that file also drives your build. Coach reads each tsconfig.json under a root, and the configs they reference."
-	rootCause := func(files int, named string, optOut bool) string {
+	const separateClause = " To analyse %s, add a separate tsconfig.json under the root, one your build does not use (for example in a tests or config directory; an include may use ../ to reach files outside it), whose include lists %s. If it extends another tsconfig, give it its own exclude, because it otherwise inherits that config's exclude, which may be what leaves %s out."
+	const commitClause = " Without --worktree, Coach reads tsconfig files from the committed HEAD, so commit the new or edited file before you rerun, or rerun with --worktree."
+	const buildConsequence = " Adding a file to a build config adds it to that config's type-check, and its rootDir or outDir can reject it, so an edit can change or break the build."
+	rootHead := func(files int, named string) (string, string, string, string) {
 		pronoun, object, was, noun := "it", "it", "was", "file"
 		if files != 1 {
 			pronoun, object, was, noun = "them", "them", "were", "files"
 		}
-		message := fmt.Sprintf(`root ".": %d TypeScript %s listed by no tsconfig.json read in this scan %s not analysed (%s).`, files, noun, was, named) +
-			fmt.Sprintf(buildClause, pronoun, object, pronoun)
+		return fmt.Sprintf(`root ".": %d TypeScript %s listed by no tsconfig.json read in this scan %s not analysed (%s).`, files, noun, was, named), pronoun, object, was
+	}
+	// rootCause is the message of a root whose config reaches none of the unlisted files: the config is not named.
+	rootCause := func(files int, named string, optOut bool) string {
+		head, pronoun, object, _ := rootHead(files, named)
+		message := head
 		if optOut {
 			message += fmt.Sprintf(" To accept %s as unanalysed, scan with --scope production instead.", pronoun)
 		}
-		return message
+		return message + fmt.Sprintf(separateClause, pronoun, object, object) +
+			fmt.Sprintf(" Your build's config for the root is not named here, because no single config is known to cover %s.", named) +
+			commitClause
+	}
+	// rootCauseNamed is the message of a root whose config reaches the files and whose exclude leaves them out.
+	rootCauseNamed := func(files int, named string, optOut bool) string {
+		head, pronoun, object, _ := rootHead(files, named)
+		message := head
+		if optOut {
+			message += fmt.Sprintf(" To accept %s as unanalysed, scan with --scope production instead.", pronoun)
+		}
+		return message + fmt.Sprintf(separateClause, pronoun, object, object) +
+			fmt.Sprintf(" The config that covers %s is tsconfig.json, and its exclude leaves %s out. To analyse %s there instead, take %s out of its exclude.", object, object, object, object) +
+			" Check first whether tsconfig.json is used by your build (for example by tsc -b or your bundler)." +
+			buildConsequence + commitClause
 	}
 
 	BeforeEach(func() {
@@ -91,7 +111,7 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 
 			note := diagnosticsWithCode(coverage, testSourcesUnlistedCode)
 			Expect(note).To(HaveLen(1), "exactly one informational diagnostic: %+v", coverage.Diagnostics)
-			Expect(note[0].Message).To(Equal("Production scope leaves out 3 test files under the policy's roots, which does not affect this result. 2 of them are listed by no tsconfig.json read in this scan, so --scope all would report project coverage incomplete. To analyse them, list them in a tsconfig.json this scan reads; check first whether that file also drives your build."))
+			Expect(note[0].Message).To(Equal("No action is needed at the default scope. Production scope leaves out 3 test files under the policy's roots, which does not affect this result. 2 of them are listed by no tsconfig.json read in this scan, so --scope all would report project coverage incomplete. To analyse them, add a separate tsconfig.json under the root, one your build does not use (for example in a tests or config directory; an include may use ../ to reach files outside it), whose include lists them. If it extends another tsconfig, give it its own exclude, because it otherwise inherits that config's exclude, which may be what leaves them out. Without --worktree, Coach reads tsconfig files from the committed HEAD, so commit the new or edited file before you rerun, or rerun with --worktree. Then scan with --scope all."))
 			Expect(coverage.Counts).To(HaveKeyWithValue("test_sources_seen", 3))
 			Expect(coverage.Counts).To(HaveKeyWithValue("test_sources_unlisted", 2))
 		})
@@ -123,7 +143,7 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 			Expect(diagnosticNamingRootAndCount(coverage, ".", 2)).To(BeTrue(), "%+v", coverage.Diagnostics)
 			cause := diagnosticsWithCode(coverage, domain.DiagRootSourcesUnlisted)
 			Expect(cause).To(HaveLen(1))
-			Expect(cause[0].Message).To(Equal(rootCause(2, "src/a.test.ts, src/b.test.ts", true)))
+			Expect(cause[0].Message).To(Equal(rootCauseNamed(2, "src/a.test.ts, src/b.test.ts", true)))
 			Expect(diagnosticsWithCode(coverage, testSourcesUnlistedCode)).To(BeEmpty(), "the informational line is for production only: %+v", coverage.Diagnostics)
 		})
 	})
@@ -186,7 +206,7 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 			Expect(cause[0].Message).To(Equal(rootCause(1, "lib/b.ts", false)), "the root's cause counts lib/b.ts alone, with no opt-out")
 			note := diagnosticsWithCode(coverage, testSourcesUnlistedCode)
 			Expect(note).To(HaveLen(1), "%+v", coverage.Diagnostics)
-			Expect(note[0].Message).To(HavePrefix("Production scope leaves out 1 test file under the policy's roots, which does not affect this result. 1 of them is listed by no tsconfig.json"))
+			Expect(note[0].Message).To(HavePrefix("No action is needed at the default scope. Production scope leaves out 1 test file under the policy's roots, which does not affect this result. 1 of them is listed by no tsconfig.json"))
 			Expect(coverage.Complete).To(BeFalse(), "%+v", coverage)
 			Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
 		})
@@ -252,7 +272,7 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 			Expect(coverage).NotTo(BeNil(), "stdout: %.400s", stdout)
 			layer := diagnosticsWithCode(coverage, domain.DiagLayerSourcesUnlisted)
 			Expect(layer).To(HaveLen(1), "%+v", coverage.Diagnostics)
-			Expect(layer[0].Message).To(Equal(`layer "tooling": 1 TypeScript file listed by no tsconfig.json read in this scan was not analysed, so the layer rules did not read it (test/a.test.ts). To analyse it, add it to the include of the tsconfig.json that covers the layer's files, or take it out of its exclude; check first whether that file also drives your build. Coach reads each tsconfig.json under a root, and the configs they reference. To accept it as unanalysed, scan with --scope production instead.`))
+			Expect(layer[0].Message).To(Equal(`layer "tooling": 1 TypeScript file listed by no tsconfig.json read in this scan was not analysed, so the layer rules did not read it (test/a.test.ts). To accept it as unanalysed, scan with --scope production instead. To analyse it, add a separate tsconfig.json under the root, one your build does not use (for example in a tests or config directory; an include may use ../ to reach files outside it), whose include lists it. If it extends another tsconfig, give it its own exclude, because it otherwise inherits that config's exclude, which may be what leaves it out. Without --worktree, Coach reads tsconfig files from the committed HEAD, so commit the new or edited file before you rerun, or rerun with --worktree.`))
 			Expect(coverage.Complete).To(BeFalse(), "%+v", coverage)
 			Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
 		})
