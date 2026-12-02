@@ -92,6 +92,21 @@ var _ = Describe("coach codesignal --baseline leaves Go code committed under a t
 		)
 	})
 
+	When("a --build-target names the directory under testdata", func() {
+		It("makes the Go file production under the default scope, because the build target's own production set decides, and leaves its label test_only under --scope all", func() {
+			repo := newRepositoryWithCodeUnderTestdata()
+			commitFile(repo, "go.mod", goModuleFile)
+
+			production := decodedBaselineWith(repo, "--build-target", "./testdata")
+			goSignals := signalsForPath(production, "testdata/t.go")
+			Expect(goSignals).NotTo(BeEmpty())
+			Expect(goSignals[0].SourceScope).To(Equal("production"))
+
+			all := decodedBaselineWith(repo, "--scope", "all", "--build-target", "./testdata")
+			Expect(signalsForPath(all, "testdata/t.go")[0].SourceScope).To(Equal("test_only"))
+		})
+	})
+
 	When("--scope all is given", func() {
 		It("keeps the Go file under testdata, labelled test_only, and labels the TypeScript file as it is on main", func() {
 			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(newRepositoryWithCodeUnderTestdata(), "--scope", "all", "--format=json")
@@ -109,3 +124,12 @@ var _ = Describe("coach codesignal --baseline leaves Go code committed under a t
 		})
 	})
 })
+
+func decodedBaselineWith(repo string, extraArgs ...string) *codesignal.Report {
+	GinkgoHelper()
+	stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, append(extraArgs, "--format=json")...)
+	Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+	var report codesignal.Report
+	Expect(json.Unmarshal(stdout, &report)).To(Succeed(), "stdout: %s", stdout)
+	return &report
+}

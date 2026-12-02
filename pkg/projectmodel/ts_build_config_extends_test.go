@@ -13,8 +13,9 @@ func TestAnExtendingConfigWithItsOwnExcludeAndNoIncludeOrFilesNamesNothing(t *te
 	}
 }
 
-// A config with extends whose own files and exclude state its patterns is named: files count as its own patterns, so
-// only the missing include is inherited, and that is not the case here (this row kills the mutant that drops files).
+// A config with extends whose own files and exclude state its patterns is named. tsc also inherits the base's include when
+// a config states only files, so the base's include applies as well; the naming holds because the config's own files reach
+// the path. This row kills the mutant that stops counting files as the config's own patterns.
 func TestAnExtendingConfigWithItsOwnFilesAndExcludeIsNamed(t *testing.T) {
 	texts := map[string][]byte{
 		"tsconfig.json": []byte(`{"extends":"./tsconfig.base.json","files":["src/a.ts"],"exclude":["src/legacy"]}`),
