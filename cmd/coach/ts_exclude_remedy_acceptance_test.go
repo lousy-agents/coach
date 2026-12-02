@@ -38,7 +38,7 @@ var _ = Describe("The remedy of an unlisted TypeScript source names the tsconfig
 		It("names the root's config and says its exclude leaves the file out", func() {
 			message := messageOfDiagnosticAt(coverage, "src")
 
-			Expect(message).To(ContainSubstring("Your build's config for the root is src/tsconfig.json, and its exclude leaves it out."), "diagnostics: %+v", coverage.Diagnostics)
+			Expect(message).To(ContainSubstring("The config that covers it is src/tsconfig.json, and its exclude leaves it out. To analyse it there instead, take it out of its exclude."), "diagnostics: %+v", coverage.Diagnostics)
 		})
 
 		It("names a separate tsconfig.json for the layer's diagnostic, and no config path", func() {

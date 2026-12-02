@@ -11,7 +11,7 @@ func TestTheRemedyFollowsWhetherAnyProjectListsAFileOfTheRoot(t *testing.T) {
 	covered := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "src", ListedFiles: 1, UnlistedPaths: []string{"src/e.ts"}}}, nil, map[string][]byte{"src/tsconfig.json": []byte(`{"include":["."]}`)})
 	uncovered := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "b", UnlistedPaths: []string{"b/y.ts"}}}, nil, nil)
 
-	if !strings.Contains(covered[0].Message, separateTSConfigPhrase) || !strings.Contains(covered[0].Message, "Your build's config for the root is src/tsconfig.json") || strings.Contains(covered[0].Message, "findings are missing") {
+	if !strings.Contains(covered[0].Message, separateTSConfigPhrase) || !strings.Contains(covered[0].Message, "The config that covers it is src/tsconfig.json") || strings.Contains(covered[0].Message, "findings are missing") {
 		t.Errorf("covered root: %q; want a separate tsconfig.json first, the build's config named, and no missing findings", covered[0].Message)
 	}
 	if !strings.Contains(uncovered[0].Message, separateTSConfigPhrase) || !strings.Contains(uncovered[0].Message, "findings are missing") {

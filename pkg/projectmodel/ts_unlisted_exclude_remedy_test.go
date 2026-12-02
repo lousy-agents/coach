@@ -12,10 +12,10 @@ func TestTheRemedyForARootWithAProjectNamesTheExcludeToo(t *testing.T) {
 	one := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "src", ListedFiles: 1, UnlistedPaths: []string{"src/legacy/e.ts"}}}, nil, texts)
 	many := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "src", ListedFiles: 1, UnlistedPaths: []string{"src/legacy/e.ts", "src/legacy/f.ts"}}}, nil, texts)
 
-	if !strings.Contains(one[0].Message, "Your build's config for the root is src/tsconfig.json, and its exclude leaves it out.") {
+	if !strings.Contains(one[0].Message, "The config that covers it is src/tsconfig.json, and its exclude leaves it out. To analyse it there instead, take it out of its exclude.") {
 		t.Errorf("one file: %q; want the named config and its exclude", one[0].Message)
 	}
-	if !strings.Contains(many[0].Message, "Your build's config for the root is src/tsconfig.json, and its exclude leaves them out.") {
+	if !strings.Contains(many[0].Message, "The config that covers them is src/tsconfig.json, and its exclude leaves them out. To analyse them there instead, take them out of its exclude.") {
 		t.Errorf("two files: %q; want the pronoun to agree with the count", many[0].Message)
 	}
 }

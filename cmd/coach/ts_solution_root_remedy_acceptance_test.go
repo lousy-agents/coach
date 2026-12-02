@@ -45,7 +45,7 @@ var _ = Describe("the root remedy for a solution-style tsconfig.json names the r
 			})
 
 			cause := rootRemedy(repo)
-			Expect(cause).To(ContainSubstring("Your build's config for the root is tsconfig.app.json, which the root's tsconfig.json references, and its exclude leaves it out."), "%s", cause)
+			Expect(cause).To(ContainSubstring("The config that covers it is tsconfig.app.json, which the root's tsconfig.json references, and its exclude leaves it out. To analyse it there instead, take it out of its exclude."), "%s", cause)
 			Expect(cause).NotTo(ContainSubstring("Your build's config for the root is tsconfig.json"), "%s", cause)
 		})
 	})

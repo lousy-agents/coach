@@ -36,7 +36,7 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 		})
 	}
 
-	const separateClause = " To analyse %s, add a separate tsconfig.json under the root, one your build does not use (for example in your tests directory), whose include lists %s."
+	const separateClause = " To analyse %s, add a separate tsconfig.json under the root, one your build does not use (for example in your tests directory), whose include lists %s. If it extends another tsconfig, give it its own exclude, because it otherwise inherits that config's exclude, which may be what leaves %s out."
 	const commitClause = " Without --worktree, Coach reads tsconfig files from the committed HEAD, so commit the new or edited file before you rerun, or rerun with --worktree."
 	const buildConsequence = " Adding a file to a build config adds it to that config's type-check, and its rootDir or outDir can reject it, so an edit can change or break the build."
 	rootHead := func(files int, named string) (string, string, string, string) {
@@ -53,7 +53,7 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 		if optOut {
 			message += fmt.Sprintf(" To accept %s as unanalysed, scan with --scope production instead.", pronoun)
 		}
-		return message + fmt.Sprintf(separateClause, pronoun, object) +
+		return message + fmt.Sprintf(separateClause, pronoun, object, object) +
 			fmt.Sprintf(" Your build's config for the root is not named here, because no single config is known to cover %s.", named) +
 			commitClause
 	}
@@ -64,8 +64,8 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 		if optOut {
 			message += fmt.Sprintf(" To accept %s as unanalysed, scan with --scope production instead.", pronoun)
 		}
-		return message + fmt.Sprintf(separateClause, pronoun, object) +
-			fmt.Sprintf(" Your build's config for the root is tsconfig.json, and its exclude leaves %s out.", object) +
+		return message + fmt.Sprintf(separateClause, pronoun, object, object) +
+			fmt.Sprintf(" The config that covers %s is tsconfig.json, and its exclude leaves %s out. To analyse %s there instead, take %s out of its exclude.", object, object, object, object) +
 			" Check first whether tsconfig.json is used by your build (for example by tsc -b or your bundler)." +
 			buildConsequence + commitClause
 	}
@@ -111,7 +111,7 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 
 			note := diagnosticsWithCode(coverage, testSourcesUnlistedCode)
 			Expect(note).To(HaveLen(1), "exactly one informational diagnostic: %+v", coverage.Diagnostics)
-			Expect(note[0].Message).To(Equal("No action is needed at the default scope. Production scope leaves out 3 test files under the policy's roots, which does not affect this result. 2 of them are listed by no tsconfig.json read in this scan, so --scope all would report project coverage incomplete. To analyse them, add a separate tsconfig.json under the root, one your build does not use (for example in your tests directory), whose include lists them. Without --worktree, Coach reads tsconfig files from the committed HEAD, so commit the new or edited file before you rerun, or rerun with --worktree. Then scan with --scope all."))
+			Expect(note[0].Message).To(Equal("No action is needed at the default scope. Production scope leaves out 3 test files under the policy's roots, which does not affect this result. 2 of them are listed by no tsconfig.json read in this scan, so --scope all would report project coverage incomplete. To analyse them, add a separate tsconfig.json under the root, one your build does not use (for example in your tests directory), whose include lists them. If it extends another tsconfig, give it its own exclude, because it otherwise inherits that config's exclude, which may be what leaves them out. Without --worktree, Coach reads tsconfig files from the committed HEAD, so commit the new or edited file before you rerun, or rerun with --worktree. Then scan with --scope all."))
 			Expect(coverage.Counts).To(HaveKeyWithValue("test_sources_seen", 3))
 			Expect(coverage.Counts).To(HaveKeyWithValue("test_sources_unlisted", 2))
 		})
@@ -272,7 +272,7 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 			Expect(coverage).NotTo(BeNil(), "stdout: %.400s", stdout)
 			layer := diagnosticsWithCode(coverage, domain.DiagLayerSourcesUnlisted)
 			Expect(layer).To(HaveLen(1), "%+v", coverage.Diagnostics)
-			Expect(layer[0].Message).To(Equal(`layer "tooling": 1 TypeScript file listed by no tsconfig.json read in this scan was not analysed, so the layer rules did not read it (test/a.test.ts). To accept it as unanalysed, scan with --scope production instead. To analyse it, add a separate tsconfig.json under the root, one your build does not use (for example in your tests directory), whose include lists it. Without --worktree, Coach reads tsconfig files from the committed HEAD, so commit the new or edited file before you rerun, or rerun with --worktree.`))
+			Expect(layer[0].Message).To(Equal(`layer "tooling": 1 TypeScript file listed by no tsconfig.json read in this scan was not analysed, so the layer rules did not read it (test/a.test.ts). To accept it as unanalysed, scan with --scope production instead. To analyse it, add a separate tsconfig.json under the root, one your build does not use (for example in your tests directory), whose include lists it. If it extends another tsconfig, give it its own exclude, because it otherwise inherits that config's exclude, which may be what leaves it out. Without --worktree, Coach reads tsconfig files from the committed HEAD, so commit the new or edited file before you rerun, or rerun with --worktree.`))
 			Expect(coverage.Complete).To(BeFalse(), "%+v", coverage)
 			Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
 		})

@@ -25,3 +25,19 @@ func TestTheListedJavaScriptRemedyNarrowsRootsBeforeTheBuildEdit(t *testing.T) {
 		t.Errorf("the listed-JavaScript remedy must narrow the policy's roots before the build's tsconfig.json: %q", msg)
 	}
 }
+
+func TestTheRootAndLayerFallbacksNameNoConfigRouteThatEditsTheBuild(t *testing.T) {
+	for _, code := range []string{DiagRootSourcesUnlisted, DiagLayerSourcesUnlisted} {
+		msg := DefaultDiagnosticMessage(code)
+		if strings.Contains(msg, "reference such a config") {
+			t.Errorf("%s fallback names a config route that edits the build without saying so: %q", code, msg)
+		}
+	}
+}
+
+func TestTheTestSourcesFallbackEndsWithAPeriod(t *testing.T) {
+	msg := DefaultDiagnosticMessage(DiagTestSourcesUnlisted)
+	if !strings.HasSuffix(msg, "Then scan with --scope all.") {
+		t.Errorf("the test-sources fallback must end with a period after --scope all: %q", msg)
+	}
+}
