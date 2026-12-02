@@ -68,7 +68,7 @@ var _ = Describe("coach codesignal words the verdict by what happened to each ch
 	It("says an empty supported file was not analysed, in a sentence of its own", func() {
 		text := changed(map[string]string{"empty.go": ""}, "base")
 
-		Expect(verdictOf(text)).To(ContainSubstring("the analysis is incomplete: 1 empty file was not analyzed (empty.go)"))
+		Expect(verdictOf(text)).To(ContainSubstring("the analysis is incomplete: 1 empty file was not analyzed (empty.go): add content to it or delete it"))
 	})
 
 	It("says a binary supported file was not analysed, in a sentence of its own", func() {
@@ -93,7 +93,7 @@ var _ = Describe("coach codesignal words the verdict by what happened to each ch
 		}, "base")
 
 		verdict := verdictOf(text)
-		Expect(verdict).To(ContainSubstring("1 empty file was not analyzed (empty.go)"))
+		Expect(verdict).To(ContainSubstring("1 empty file was not analyzed (empty.go): add content to it or delete it"))
 		Expect(verdict).To(ContainSubstring("1 binary file was not analyzed (binary.go)"))
 		Expect(verdict).To(ContainSubstring("1 file has a syntax error and was analyzed only in part (broken.go)"))
 		Expect(verdict).NotTo(ContainSubstring("README.md"))
