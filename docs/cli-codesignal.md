@@ -598,9 +598,25 @@ directory with the same exclude (`cfg/.`) behaves differently: a first-party sou
 
 For a JavaScript file an import reached, the remedy is not an `include` or an
 `exclude`: those change what the `tsconfig.json` lists, and the file stays in the
-program. The message then names the routes that take it out of what Coach claims
-to cover: narrow the policy's `roots` to directories that reach no JavaScript,
-turn `allowJs` off where the JavaScript does not need checking (a TypeScript file that imports the JavaScript then fails to compile under `noImplicitAny` unless you add a declaration file for it), or convert the file to TypeScript.
+program. The message leads with the routes that cannot break your build: narrow
+the policy's `roots` to the directories you want covered, or convert the file to
+TypeScript. Narrowing is a statement of what Coach covers: files outside the roots
+are not analysed, an import that leaves the roots is reported as not evaluated
+(`project_import_unresolved` where a layer policy applies), and a layer rule cannot
+see a forbidden dependency that passes through a file outside the roots. Turning
+`allowJs` off is presented as a change to the build, with its consequences: a
+TypeScript file that imports the JavaScript then fails to compile under
+`noImplicitAny` (TS7016) unless you add a declaration file for it, and `tsc` stops
+copying the JavaScript into `outDir`, so the build output loses it unless something
+else copies it. Check first whether that `tsconfig.json` drives your build.
+
+Known gaps in what counts as in the program. A JavaScript file that only another
+JavaScript file imports is not counted, because Coach names JavaScript by path and
+reads none of it, so the count can be lower than the number of JavaScript files `tsc`
+lists. A first-party workspace package reached through a symlink in `node_modules`
+is not counted, because the sidecar's mirror of workspace packages does not carry
+JavaScript. In both cases a scan can read complete while `tsc` holds such a file in the
+program.
 
 For a file the project lists, the remedy is in the `tsconfig.json`, not in the policy: stop it from listing
 the JavaScript files. An `include` of the TypeScript files (`"include":
