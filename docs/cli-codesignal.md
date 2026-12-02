@@ -602,7 +602,7 @@ checking, each reads complete. For JavaScript that a TypeScript file imports, an
 `include` or `exclude` does not take it out of the program, because TypeScript
 still reads a file that an import names; the routes are turning `allowJs` off or
 converting the file to TypeScript. With `allowJs` off, a TypeScript file that
-imports the JavaScript can fail to compile. Either way, check first that your
+imports the JavaScript fails to compile under `noImplicitAny` unless you add a declaration file for it. Either way, check first that your
 build does not use the file, for example with `tsc -b` or your bundler. Narrowing
 the policy's `roots` helps only where a `tsconfig.json` sits under the narrowed
 root and does not list the JavaScript: with the only `tsconfig.json` above the
