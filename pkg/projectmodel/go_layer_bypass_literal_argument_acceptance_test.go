@@ -69,7 +69,13 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 
 func helper(store repo.Store) { store.Find("1") }
 
-var _ = helper
+func setup() { repo.Store{}.Find("1") }
+
+var kept func()
+
+func keep(f func()) { kept = f }
+
+var _, _, _ = helper, setup, keep
 `
 }
 
@@ -115,6 +121,18 @@ var _ = Describe("a function literal a Go handler hands to code outside the root
 			"\t\"sync\"\n", "\tvar once sync.Once\n\tonce.Do(func() { helper(store) })",
 			"(*database/sql.DB).Query", []string{"example.com/lit.Handler$1", "example.com/lit.helper", "(example.com/lit/repo.Store).Find"}),
 	)
+
+	It("does not follow a named function handed outside the roots, only a literal", func() {
+		result := searchLiteralArguments("\t\"sync\"\n", "\tvar once sync.Once\n\tonce.Do(setup)")
+
+		Expect(result.Witnesses).To(BeEmpty(), "got %+v", result.Witnesses)
+	})
+
+	It("does not take a literal handed to a function in the roots for a call, since that function's own calls are walked", func() {
+		result := searchLiteralArguments("", "\tkeep(func() { store.Find(\"1\") })")
+
+		Expect(result.Witnesses).To(BeEmpty(), "keep stores the literal and never calls it, got %+v", result.Witnesses)
+	})
 
 	It("reports nothing for a literal that reaches no sink, such as a sort.Slice comparator", func() {
 		result := searchLiteralArguments("\t\"sort\"\n", "\tids := []string{\"b\", \"a\"}\n\tsort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })")
