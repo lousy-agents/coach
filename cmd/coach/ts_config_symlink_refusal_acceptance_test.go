@@ -1,0 +1,177 @@
+package main
+
+import (
+	"fmt"
+	"maps"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/lousy-agents/coach/pkg/codesignal"
+)
+
+const tsConfigSymlinkNotFollowedCode = "ts_config_symlink_not_followed"
+
+func symlinkRefusalMessage(config, reached string) string {
+	return config + " reaches " + reached + " through a symbolic link, which Coach does not follow, so the configuration it extends was not read"
+}
+
+type symlinkShape struct {
+	files    map[string]string
+	symlinks map[string]string
+	labelled []string
+}
+
+func commitSymlinkShape(repo string, shape symlinkShape, extra map[string]string) {
+	GinkgoHelper()
+	all := maps.Clone(shape.files)
+	maps.Copy(all, extra)
+	for index, path := range shape.labelled {
+		all[path] = fmt.Sprintf(sourceScopeFileBody, index+1)
+	}
+	for path := range shape.symlinks {
+		if _, exists := all[path]; !exists {
+			all[path] = "placeholder, replaced by a symlink\n"
+		}
+	}
+	commitFiles(repo, all)
+	for path, target := range shape.symlinks {
+		typechangeFileToSymlink(repo, path, target)
+	}
+}
+
+func symlinkFieldShape(field string, symlinks map[string]string) symlinkShape {
+	return symlinkShape{
+		files: map[string]string{
+			"pkg/tsconfig.json":       `{"extends":"."}`,
+			"pkg/tsconfig.base.json":  `{"include":["src"]}`,
+			"pkg/package.json":        `{"tsconfig":"` + field + `"}`,
+			"real/package.json":       `{"tsconfig":"./tsconfig.base.json"}`,
+			"real/tsconfig.base.json": `{"include":["src"]}`,
+		},
+		symlinks: symlinks,
+		labelled: []string{"pkg/src/a.ts", "pkg/other/b.ts"},
+	}
+}
+
+var (
+	symlinkShapeParentFallback = symlinkShape{
+		files:    map[string]string{"pkg/app/tsconfig.json": `{"extends":".."}`, "pkg/tsconfig.json": "{}", "real/tsconfig.json": `{"include":["../pkg/app/src"]}`},
+		symlinks: map[string]string{"pkg/tsconfig.json": "../real/tsconfig.json"},
+		labelled: []string{"pkg/app/src/a.ts", "pkg/app/other/b.ts"},
+	}
+	symlinkShapeExplicitLinkedDirectory = symlinkShape{
+		files:    map[string]string{"pkg/tsconfig.json": `{"extends":"./linkdir/tsconfig.json"}`, "real/tsconfig.json": `{"include":["../pkg/src"]}`},
+		symlinks: map[string]string{"pkg/linkdir": "../real"},
+		labelled: []string{"pkg/src/a.ts", "pkg/other/b.ts"},
+	}
+	symlinkShapeExplicitParent = symlinkShape{
+		files:    map[string]string{"pkg/app/tsconfig.json": `{"extends":"../tsconfig.json"}`, "pkg/tsconfig.json": "{}", "real/tsconfig.json": `{"include":["../pkg/app/src"]}`},
+		symlinks: map[string]string{"pkg/tsconfig.json": "../real/tsconfig.json"},
+		labelled: []string{"pkg/app/src/a.ts", "pkg/app/other/b.ts"},
+	}
+)
+
+const symlinkPolicyJSON = `{"schema_version":"1","language":"typescript","roots":["."]}`
+
+func projectDiagnosticsByCode(report *codesignal.Report) map[string][]string {
+	found := map[string][]string{}
+	for _, diagnostic := range report.ProjectCoverage.Diagnostics {
+		found[diagnostic.Code] = append(found[diagnostic.Code], diagnostic.Path+": "+diagnostic.Message)
+	}
+	return found
+}
+
+// A config whose resolution goes through a committed symlink is not read, by the project analysis or by source scope.
+// Under a policy the report names that once, as the cause, and says nothing that is only a consequence of it (#1193).
+var _ = Describe("coach codesignal names a tsconfig it did not read because it is reached through a symbolic link (#1193)", Label("ts-project-backend"), func() {
+	BeforeEach(func() {
+		skipWithoutRealTypeScriptCompiler()
+	})
+
+	scanWithPolicy := func(shape symlinkShape, extra map[string]string) (*codesignal.Report, int) {
+		GinkgoHelper()
+		repo := newTempGitRepo()
+		commitSymlinkShape(repo, shape, maps.Clone(map[string]string{
+			"package.json": tsRealCompilerPackageJSON(realTypescriptVersion()),
+			"policy.json":  symlinkPolicyJSON,
+		}))
+		if extra != nil {
+			commitFiles(repo, extra)
+		}
+		installRealTypescriptCompiler(repo, true)
+		stdout, stderr, exitCode := runCoachBinary(commandPath, repo, nil, "codesignal", "--baseline", "--format=json", "--no-interactive",
+			"--project-config", "policy.json", "--project-language", "typescript", "--fail-on-incomplete-coverage")
+		Expect(stdout).NotTo(BeEmpty(), "stderr: %s", stderr)
+		return decodeCoachReport(stdout), exitCode
+	}
+
+	DescribeTable("gives exactly one named cause and none of its consequences, and exits 3",
+		func(shape symlinkShape, config, reached string) {
+			report, exitCode := scanWithPolicy(shape, nil)
+
+			Expect(exitCode).To(Equal(3))
+			Expect(report.ProjectCoverage.Complete).To(BeFalse())
+			found := projectDiagnosticsByCode(report)
+			Expect(found[tsConfigSymlinkNotFollowedCode]).To(Equal([]string{config + ": " + symlinkRefusalMessage(config, reached)}))
+			Expect(found).NotTo(HaveKey("ts_extends_cycle"), "the config extends no cycle")
+			Expect(found).NotTo(HaveKey("ts_config_diagnostic"), "the link text is not a config to parse or read")
+		},
+		Entry("F1: a package.json that is a symlink, read for extends \".\"",
+			symlinkFieldShape("./tsconfig.base.json", map[string]string{"pkg/package.json": "../real/package.json"}),
+			"pkg/tsconfig.json", "pkg/package.json"),
+		Entry("F2: a package.json tsconfig field whose target is a symlink",
+			symlinkFieldShape("./tsconfig.base.json", map[string]string{"pkg/tsconfig.base.json": "../real/tsconfig.base.json"}),
+			"pkg/tsconfig.json", "pkg/tsconfig.base.json"),
+		Entry("F3: a package.json tsconfig field through a symlinked directory",
+			symlinkFieldShape("./linkdir/tsconfig.base.json", map[string]string{"pkg/linkdir": "../real"}),
+			"pkg/tsconfig.json", "pkg/linkdir/tsconfig.base.json"),
+		Entry("F4: extends \"..\" whose tsconfig.json is a symlink", symlinkShapeParentFallback, "pkg/app/tsconfig.json", "pkg/tsconfig.json"),
+		Entry("D1: an explicit extends through a symlinked directory", symlinkShapeExplicitLinkedDirectory, "pkg/tsconfig.json", "pkg/linkdir/tsconfig.json"),
+		Entry("D2b: an explicit extends of a parent tsconfig.json that is a symlink", symlinkShapeExplicitParent, "pkg/app/tsconfig.json", "pkg/tsconfig.json"),
+	)
+
+	It("still reports a genuine extends cycle and a genuine parse error on other configs in the same repository", func() {
+		report, _ := scanWithPolicy(symlinkShapeExplicitLinkedDirectory, map[string]string{
+			"cyc/tsconfig.json":    `{"extends":"./other.json"}`,
+			"cyc/other.json":       `{"extends":"./tsconfig.json"}`,
+			"cyc/src/c.ts":         "export const c = 1;\n",
+			"broken/tsconfig.json": `{"compilerOptions": {`,
+			"broken/src/d.ts":      "export const d = 1;\n",
+		})
+
+		found := projectDiagnosticsByCode(report)
+		Expect(found[tsConfigSymlinkNotFollowedCode]).To(HaveLen(1))
+		Expect(found["ts_extends_cycle"]).To(ContainElement(HavePrefix("cyc/")), "%v", found)
+		Expect(found["ts_config_diagnostic"]).To(ContainElement(HavePrefix("broken/tsconfig.json: ")), "%v", found)
+	})
+})
+
+// Without a policy there is no project analysis to report on, so no diagnostic is raised: the only trace of a refused
+// link is how source scope labels the files, pinned here as a known difference from tsc, which follows the link.
+var _ = Describe("coach codesignal without a policy labels files as if a symlinked tsconfig were not there (#1193)", func() {
+	DescribeTable("raises nothing and labels the files the unread config would have left out as production",
+		func(shape symlinkShape) {
+			repo := newTempGitRepo()
+			commitSymlinkShape(repo, shape, nil)
+			report, _ := runCoachCodesignalBaseline(repo)
+
+			labels := map[string]string{}
+			for _, signal := range report.Signals {
+				labels[signal.Path] = signal.SourceScope
+			}
+			want := map[string]string{}
+			for _, path := range shape.labelled {
+				want[path] = "production"
+			}
+			Expect(labels).To(Equal(want))
+			for _, diagnostic := range report.Diagnostics {
+				Expect(diagnostic.Kind).NotTo(Equal(tsConfigSymlinkNotFollowedCode))
+			}
+		},
+		Entry("D1: an explicit extends through a symlinked directory", symlinkShapeExplicitLinkedDirectory),
+		Entry("D2b: an explicit extends of a parent tsconfig.json that is a symlink", symlinkShapeExplicitParent),
+		Entry("F2: a package.json tsconfig field whose target is a symlink",
+			symlinkFieldShape("./tsconfig.base.json", map[string]string{"pkg/tsconfig.base.json": "../real/tsconfig.base.json"})),
+	)
+})
