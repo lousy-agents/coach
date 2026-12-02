@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -158,6 +159,27 @@ var _ = Describe("A tsconfig that extends an npm package names that cause (relea
 		)), "a count for the whole scan, not for project a: %v", messages)
 		Expect(strings.Join(messages, " ")).NotTo(ContainSubstring("project rules ran"), "project a analysed nothing")
 		Expect(exitCode).To(Equal(3))
+	})
+
+	It("states the project analysis's own count under --base, the one project_coverage reports", func() {
+		repo := tsRepoWithPolicy(viteRootsPolicy, map[string]string{
+			"tsconfig.json": npmExtendsBareConfig,
+			"src/index.ts":  "export const value = 1;\n",
+			"src/other.ts":  "export const other = 2;\n",
+		})
+		base := runGitInRepo(repo, "rev-parse", "HEAD")
+		commitFile(repo, "src/added.ts", "export const added = 3;\n")
+
+		stdout, stderr, exitCode := runCoachCodesignalRaw(repo, base, "--project-config", ".lousy-agents/coach.json", "--project-language", "typescript", "--no-interactive", "--format=json", "--fail-on-incomplete-coverage")
+
+		report := decodeCoachReport(stdout)
+		Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s stderr: %s", stdout, stderr)
+		message, found := configDiagnosticMessage(report.ProjectCoverage.Diagnostics, "tsconfig.json")
+		Expect(found).To(BeTrue(), "diagnostics: %+v", report.ProjectCoverage.Diagnostics)
+		Expect(message).To(ContainSubstring(fmt.Sprintf("The project analysis read %d files, using only the settings Coach could read.", report.ProjectCoverage.Counts["files_analyzed"])),
+			"the number is the project analysis's, which project_coverage reports: %s", message)
+		Expect(message).NotTo(ContainSubstring("The scan analysed"), "%s", message)
+		Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
 	})
 
 	It("says the same thing in the text report, where a person reads it", func() {

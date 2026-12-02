@@ -65,9 +65,9 @@ func TestNameNpmPackageExtendsSaysWhatTheScanAnalysedInAll(t *testing.T) {
 		counts map[string]int
 		want   string
 	}{
-		{"none", map[string]int{"files_analyzed": 0}, "The scan analysed no file with the settings Coach could read."},
-		{"one", map[string]int{"files_analyzed": 1}, "The scan analysed 1 file in all, using only the settings Coach could read."},
-		{"several", map[string]int{"files_analyzed": 2}, "The scan analysed 2 files in all, using only the settings Coach could read."},
+		{"none", map[string]int{"files_analyzed": 0}, "The project analysis read no file with the settings Coach could read."},
+		{"one", map[string]int{"files_analyzed": 1}, "The project analysis read 1 file, using only the settings Coach could read."},
+		{"several", map[string]int{"files_analyzed": 2}, "The project analysis read 2 files, using only the settings Coach could read."},
 		{"no count", nil, ""},
 	}
 	for _, test := range tests {
@@ -87,7 +87,7 @@ func expectScanAnalysed(t *testing.T, counts map[string]int, want string) {
 	if strings.Contains(got, "project rules ran") || strings.Contains(got, "still analysed") {
 		t.Fatalf("the message says nothing about which project or which rules: %q", got)
 	}
-	if want == "" && strings.Contains(got, "The scan analysed") {
+	if want == "" && strings.Contains(got, "The project analysis read") {
 		t.Fatalf("a model with no count says nothing about what was analysed: %q", got)
 	}
 }
