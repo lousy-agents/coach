@@ -17,7 +17,7 @@ var errTSConfigFound = errors.New("tsconfig.json found")
 func typeScriptInRoots(snapshot fs.FS, roots []string) string {
 	finder := &typeScriptFinder{}
 	for _, root := range roots {
-		finder.root = path.Clean(root)
+		finder.root = root
 		if errors.Is(fs.WalkDir(snapshot, finder.root, finder.visit), errTSConfigFound) {
 			return "the roots hold a TypeScript project (" + finder.config + ")"
 		}
