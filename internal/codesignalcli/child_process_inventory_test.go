@@ -8,10 +8,9 @@ import (
 	"testing"
 )
 
-// childProcessStarters is every production file that starts a program, and why its working directory is acceptable. A program
-// that is started from the repository can be one the repository's own configuration redirects (a version manager's shim reads
-// the configuration of the directory it runs in), so a probe of the host runs from a directory of its own, and only a program
-// that operates on the tree itself, or on a copy of committed bytes, or that a person has just approved, runs inside one.
+// childProcessStarters is every production file that starts a program, and why its working directory is acceptable. A probe of the
+// host runs from a directory of its own; only a program that operates on the tree itself, or on a copy of committed bytes, or that
+// a person has just approved, runs inside one.
 var childProcessStarters = map[string]string{
 	"internal/codesignalcli/gitrepo/git_command.go":         "git operates on the repository itself",
 	"internal/codesignalcli/sourcescope/go_build_target.go": "go list reads a copy of committed bytes extracted to a directory of its own",

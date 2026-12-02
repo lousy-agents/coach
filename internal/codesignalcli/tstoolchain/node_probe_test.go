@@ -52,7 +52,7 @@ func TestANodeProbeIsGivenTheMiseProbeEnvironmentAndNothingElse(t *testing.T) {
 		t.Errorf("the probe's environment holds a variable the probe is not given:\n%s", environment)
 	}
 	if !strings.Contains(environment, "MISE_DATA_DIR=/data") {
-		t.Errorf("the probe's environment lacks MISE_DATA_DIR, which a shim needs to find the user's tools:\n%s", environment)
+		t.Errorf("the probe's environment lacks MISE_DATA_DIR, which finds the user's tools:\n%s", environment)
 	}
 }
 

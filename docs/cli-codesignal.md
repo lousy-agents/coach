@@ -559,7 +559,7 @@ Coach runs a TypeScript compiler from two places only: a mise install, or the pr
 
 When it declines a compiler of the project's own, the report says so and gives the cause. For a link that leads out it names the link nearest the repository root. Without a mise pin the compiler check fails and the text reads `Coach does not follow a link out of the repository, and <path> leads outside it`, in a scan and in `--check-project`. When the scan goes on with a compiler from mise, it carries `<path> leads outside the repository, so Coach did not run it` as a `project_compiler_not_run` diagnostic in the report, and `--check-project` carries it as a `project_compiler_not_run` warning in the readiness result, so that using mise's compiler is never silent.
 
-Coach starts the programs it probes on the host (node, mise and the package managers) from a directory of its own, with a minimal environment, and never from the repository. node on `PATH` can be a version manager's shim, and a shim resolves the node to run from the configuration of the directory it starts in, so the node a scan uses is the one the user's own configuration names. The programs that run inside the repository are git, which operates on it, and the setup commands a person has just approved.
+Coach starts the programs it probes on the host (node, mise and the package managers) from a directory of its own, with a minimal environment, and never from the repository. The programs that run inside the repository are git, which operates on it, and the setup commands a person has just approved.
 
 A version range or an installed version that a report echoes is shown in full up to 100 characters, then cut with an ellipsis, so a long value cannot fill a report.
 
