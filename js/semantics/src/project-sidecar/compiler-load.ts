@@ -1,5 +1,7 @@
 import { constants } from "node:fs";
-import { open } from "node:fs/promises";
+import { open, realpath } from "node:fs/promises";
+import { sep } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import type { CompilerBundle } from "./analyze.js";
 import { describeErrorWithoutPaths } from "./describe-error.js";
@@ -52,6 +54,7 @@ export async function loadCompiler(rootURL: URL): Promise<CompilerBundle> {
   const syncURL = resolveExportURL(pkg, rootURL, "./unstable/sync");
   const astURL = resolveExportURL(pkg, rootURL, "./unstable/ast");
   const fsURL = resolveExportURL(pkg, rootURL, "./unstable/fs");
+  await requireInsidePackage(rootURL, [syncURL, astURL, fsURL]);
 
   const [sync, ast, fsMod] = await Promise.all([
     importCompilerModule(syncURL, "typescript/unstable/sync"),
@@ -112,7 +115,41 @@ function resolveExportURL(pkg: Record<string, unknown>, rootURL: URL, subpath: s
   if (!relative) {
     throw new CompilerLoadError(`resolved TypeScript compiler does not declare a "${subpath}" export (required unstable API)`);
   }
+  if (!isPackageTarget(relative)) {
+    throw new CompilerLoadError(`the resolved TypeScript compiler's "${subpath}" export does not name a file inside its package`);
+  }
   return new URL(relative, rootURL);
+}
+
+/**
+ * Node's rule for the target of an exports entry: it starts with "./" and no segment after that is empty, ".", ".." or
+ * "node_modules", so it can only name a file under the package. Anything else is read as a path out of it.
+ */
+function isPackageTarget(target: string): boolean {
+  if (!target.startsWith("./") || target.includes("%")) return false;
+  return !target
+    .slice(2)
+    .split(/[\\/]/)
+    .some((segment) => segment === "" || segment === "." || segment === ".." || segment.toLowerCase() === "node_modules");
+}
+
+/**
+ * Every module this loads is a file whose real path, after every link, is under the real directory of the compiler package, so
+ * a link inside the package cannot make an export name a file somewhere else.
+ */
+async function requireInsidePackage(rootURL: URL, targets: readonly URL[]): Promise<void> {
+  const root = await realpath(fileURLToPath(rootURL));
+  for (const target of targets) {
+    let real: string;
+    try {
+      real = await realpath(fileURLToPath(target));
+    } catch (err) {
+      throw new CompilerLoadError(`could not resolve a module of the resolved TypeScript compiler: ${describeErrorWithoutPaths(err)}`);
+    }
+    if (real !== root && !real.startsWith(root + sep)) {
+      throw new CompilerLoadError("a module of the resolved TypeScript compiler is not a file inside its package");
+    }
+  }
 }
 
 function pickConditionalExport(mapped: unknown): string | undefined {

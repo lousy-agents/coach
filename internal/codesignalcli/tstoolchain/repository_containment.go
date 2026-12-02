@@ -64,5 +64,8 @@ func compilerLeavingRepository(repoRoot, manifestDir string) string {
 			return repositoryPathOf(repoRoot, repoReal, namedLink(repoReal, repoRoot, leaving))
 		}
 	}
+	if exportsLeavePackage(compiler) {
+		return repositoryPathOf(repoRoot, repoReal, filepath.Join(compiler, "package.json"))
+	}
 	return ""
 }
