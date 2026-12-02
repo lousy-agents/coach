@@ -25,19 +25,19 @@ const (
 func classifyPath(root, relative string) pathKind {
 	current := root
 	elements := strings.Split(relative, "/")
+	last := len(elements) - 1
 	for index, element := range elements {
 		current = filepath.Join(current, element)
 		info, err := os.Lstat(current)
 		if err != nil {
 			return pathUnreadable
 		}
-		if index < len(elements)-1 {
-			if !info.IsDir() {
-				return pathUnreadable
-			}
-			continue
+		if index == last {
+			return lastElementKind(info)
 		}
-		return lastElementKind(info)
+		if !info.IsDir() {
+			return pathUnreadable
+		}
 	}
 	return pathUnreadable
 }
