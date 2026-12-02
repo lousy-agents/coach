@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -15,8 +16,14 @@ import (
 )
 
 // runCoachSuggest runs `coach codesignal [args...]` in repo, returning raw
-// stdout/stderr without assuming success.
+// stdout/stderr without assuming success. A --suggest-project-config
+// invocation runs with a controlling terminal on stdin, as a person's does,
+// because Go suggest refuses without one (#1171).
 func runCoachSuggest(repo string, args ...string) (stdout, stderr []byte, exitCode int) {
+	if slices.Contains(args, "--suggest-project-config") {
+		stdout, stderr, _, exitCode = startCoachBinaryWithControllingTerminal(commandPath, repo, nil, append([]string{"codesignal"}, args...)...).wait()
+		return stdout, stderr, exitCode
+	}
 	command := exec.Command(commandPath, append([]string{"codesignal"}, args...)...)
 	command.Dir = repo
 	var outBuf, errBuf bytes.Buffer

@@ -18,7 +18,7 @@ var _ = Describe("coach suggest project config default path", func() {
 			subdir := filepath.Join(repo, "nested")
 			Expect(os.MkdirAll(subdir, 0o755)).To(Succeed())
 
-			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(subdir, "--suggest-project-config")
+			stdout, stderr, exitCode := runCoachOnTerminal(subdir, nil, "codesignal", "--baseline", "--suggest-project-config")
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 			Expect(string(stderr)).To(ContainSubstring("project_config_suggestion_ready"))
 
@@ -44,7 +44,7 @@ var _ = Describe("coach suggest project config default path", func() {
 			commitFile(repo, "go.mod", "module example.com/explicitoutput\n\ngo 1.25\n")
 			commitFile(repo, "main.go", "package main\n\nfunc main() {}\n")
 
-			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--suggest-project-config", "--output", "other.json")
+			stdout, stderr, exitCode := runCoachOnTerminal(repo, nil, "codesignal", "--baseline", "--suggest-project-config", "--output", "other.json")
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 			Expect(stdout).To(BeEmpty(), "an explicit --output write must not also print the candidate")
 
@@ -69,7 +69,7 @@ var _ = Describe("coach suggest project config default path", func() {
 			Expect(os.MkdirAll(filepath.Join(repo, ".lousy-agents"), 0o755)).To(Succeed())
 			Expect(os.WriteFile(filepath.Join(repo, ".lousy-agents", "coach.json"), original, 0o644)).To(Succeed())
 
-			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--suggest-project-config")
+			stdout, stderr, exitCode := runCoachOnTerminal(repo, nil, "codesignal", "--baseline", "--suggest-project-config")
 			Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
 			Expect(stdout).To(BeEmpty(), "a create-only refusal must not print the candidate")
 			Expect(string(stderr)).To(ContainSubstring("project_config_suggestion_output_exists"))
@@ -91,7 +91,7 @@ var _ = Describe("coach suggest project config default path", func() {
 			DeferCleanup(os.RemoveAll, elsewhere)
 			Expect(os.Symlink(elsewhere, filepath.Join(repo, ".lousy-agents"))).To(Succeed())
 
-			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--suggest-project-config")
+			stdout, stderr, exitCode := runCoachOnTerminal(repo, nil, "codesignal", "--baseline", "--suggest-project-config")
 			Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
 			Expect(stdout).To(BeEmpty(), "a rejected symlink parent must not print the candidate")
 			Expect(string(stderr)).To(ContainSubstring("project_config_suggestion_output_invalid"))
