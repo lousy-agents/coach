@@ -10,7 +10,7 @@ import (
 // On a terminal, a scan that stops at a compiler gap offers the interactive setup. Its stderr still carries the unsupported
 // TypeScript wording, so the user who runs the scan in a terminal is told the global pin as well.
 var _ = Describe("A scan run in a terminal still tells an unsupported TypeScript project the global pin", Label("ts-project-backend"), func() {
-	const wordingHead = "Coach analyses with TypeScript 7.0.2. This project declares ^5.4.0"
+	const routeHead = "coach codesignal: the TypeScript project analysis did not run. This project declares TypeScript ^5.4.0"
 
 	It("a range that excludes 7.0.2, with nothing installed, carries the wording on the terminal scan's stderr", func() {
 		repo := newTempGitRepo()
@@ -23,8 +23,8 @@ var _ = Describe("A scan run in a terminal still tells an unsupported TypeScript
 			"codesignal", "--baseline", "--project-config", "project.json", "--project-language", "typescript")
 
 		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
-		Expect(string(stderr)).To(ContainSubstring(wordingHead), "the terminal scan carries the wording: stderr: %s", stderr)
-		Expect(string(stderr)).To(ContainSubstring("\n  mise use -g npm:typescript@7.0.2\n"), "the command is on its own line: stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring(routeHead+", which cannot supply 7.0.2, and mise is not installed.\n1) Install and activate mise"), "the terminal scan says the numbered route: stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring("\n   mise use -g npm:typescript@7.0.2\n3) Rerun in this directory: coach codesignal --baseline"), "the pin command is step 2: stderr: %s", stderr)
 		Expect(strings.Count(string(stderr), "mise use -g npm:typescript@7.0.2")).To(Equal(1), "the command appears once: stderr: %s", stderr)
 	})
 
@@ -40,6 +40,6 @@ var _ = Describe("A scan run in a terminal still tells an unsupported TypeScript
 			"codesignal", "--baseline", "--project-config", "project.json", "--project-language", "typescript")
 
 		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
-		Expect(string(stderr)).To(ContainSubstring(wordingHead+" (installed 5.4.0)"), "the terminal scan carries the wording: stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring(routeHead+" (installed 5.4.0), which cannot supply 7.0.2, and mise is not installed."), "the terminal scan says the numbered route and names the installed version: stderr: %s", stderr)
 	})
 })
