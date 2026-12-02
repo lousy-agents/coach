@@ -78,6 +78,17 @@ func TestDirectoryTSConfigTargetReadsAPackageJSONThroughASymlinkThatStaysInTheSn
 	expectTarget(t, snapshot, directory, filepath.Join(directory, "custom.json"))
 }
 
+func TestDirectoryTSConfigTargetReadsAPackageJSONWhenTheSnapshotRootIsReachedThroughASymlink(t *testing.T) {
+	snapshot, directory, _ := boundaryFixture(t)
+	writeManifest(t, filepath.Join(directory, "package.json"), `{"tsconfig":"./custom.json"}`)
+	link := filepath.Join(filepath.Dir(snapshot), "snapshot-link")
+	if err := os.Symlink(snapshot, link); err != nil {
+		t.Fatal(err)
+	}
+
+	expectTarget(t, link, filepath.Join(link, "dir"), filepath.Join(link, "dir", "custom.json"))
+}
+
 func TestDirectoryTSConfigTargetNeverReadsTheParentOfTheSnapshot(t *testing.T) {
 	snapshot, _, _ := boundaryFixture(t)
 	parent := filepath.Dir(snapshot)

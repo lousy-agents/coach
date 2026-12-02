@@ -12,7 +12,7 @@ import (
 // tsconfig.json when the field is absent, is not a string, or names no file. The project analysis resolves the same two
 // spellings the same way (#1155), so the two readers select the same files (#1159).
 func directoryTSConfigTarget(snapshotRoot, directory string) string {
-	if field := packageJSONTSConfigField(filepath.Join(directory, "package.json")); field != "" && !filepath.IsAbs(field) {
+	if field := packageJSONTSConfigField(snapshotRoot, filepath.Join(directory, "package.json")); field != "" && !filepath.IsAbs(field) {
 		written := strings.ReplaceAll(field, `\`, "/")
 		target := filepath.Join(directory, filepath.FromSlash(written))
 		if named, found := firstFile(packageFieldCandidates(written, target)); found {
@@ -47,11 +47,11 @@ func packageFieldCandidates(written, target string) []string {
 	return []string{target + ".json", asDirectory}
 }
 
-// packageJSONTSConfigField is the string in a package.json's tsconfig field, or "" when the file, the field or a string
-// there is missing.
-func packageJSONTSConfigField(manifestPath string) string {
-	data, err := os.ReadFile(manifestPath)
-	if err != nil {
+// packageJSONTSConfigField is the string in a package.json's tsconfig field, or "" when the file is not one the scan may
+// read (see readManifestWithinSnapshot), or the file, the field or a string there is missing.
+func packageJSONTSConfigField(snapshotRoot, manifestPath string) string {
+	data, ok := readManifestWithinSnapshot(snapshotRoot, manifestPath)
+	if !ok {
 		return ""
 	}
 	var manifest struct {
