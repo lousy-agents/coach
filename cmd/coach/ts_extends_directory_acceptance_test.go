@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"maps"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -12,9 +13,10 @@ const tsExtendsDirectoryPolicy = `{"schema_version":"1","roots":["."],"layers":[
 
 // tsExtendsDirectoryScan runs a TypeScript project scan of repo, which holds the files, and returns the project
 // coverage's diagnostic codes, whether it is complete, and how long the scan took.
-func tsExtendsDirectoryScan(files map[string]string) (codes []string, complete bool, took time.Duration) {
+func tsExtendsDirectoryScan(fixture map[string]string) (codes []string, complete bool, took time.Duration) {
 	GinkgoHelper()
 	repo := newTempGitRepo()
+	files := maps.Clone(fixture)
 	files["project.json"] = tsExtendsDirectoryPolicy
 	files["src/a.ts"] = "export const a = 1;\n"
 	commitFiles(repo, files)
