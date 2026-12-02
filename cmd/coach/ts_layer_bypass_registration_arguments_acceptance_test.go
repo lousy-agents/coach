@@ -35,6 +35,19 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 	const tsInlineHandlerInAnyOptionsFile = prismaHead + "interface Fastify {\n  get(path: string, options: any): void;\n}\ndeclare const fastify: Fastify;\n\nfastify.get(\"/users\", " + inlineOptionsHandler + ");\n"
 	const tsInlineHandlerInRecordOptionsFile = prismaHead + "interface Fastify {\n  get(path: string, options: Record<string, unknown>): void;\n}\ndeclare const fastify: Fastify;\n\nfastify.get(\"/users\", " + inlineOptionsHandler + ");\n"
 
+	const unknownRestApp = "interface App {\n  get(path: string, ...handlers: unknown[]): void;\n}\ndeclare const app: App;\n\n"
+	const aliasedRestApp = "type Handler = (req: unknown, res: unknown, next: () => void) => void;\ntype Handlers = Handler[];\ninterface App {\n  get(path: string, ...handlers: Handlers): void;\n}\ndeclare const app: App;\n\n"
+	const tsAnyHandlerIntoUnknownRestFile = prismaHead + unknownRestApp + bypassHandler + "const h: any = getUsers;\napp.get(\"/users\", h);\n"
+	const tsCastToAnyIntoAliasedRestFile = prismaHead + aliasedRestApp + bypassHandler + "app.get(\"/users\", getUsers as any);\n"
+	const tsSpreadIntoAliasedRestFile = prismaHead + aliasedRestApp + middleware + bypassHandler + "const chain: Handlers = [auth, getUsers];\napp.get(\"/users\", ...chain);\n"
+	const okHandler = "export function ok(req: unknown, res: unknown): void {\n  console.log(req, res);\n}\n"
+	const tsSpreadInRouteOptionsFile = prismaHead + hookedOptionsApp + bypassHandler + okHandler + "const base = { preHandler: getUsers };\nfastify.get(\"/users\", { ...base, handler: ok });\n"
+	const errorHandlerApp = "interface Fastify {\n  get(path: string, options: { errorHandler?: (req: unknown, res: unknown) => void; handler: (req: unknown, res: unknown) => void }): void;\n}\ndeclare const fastify: Fastify;\n\n"
+	const tsErrorHandlerOptionFile = prismaHead + errorHandlerApp + bypassHandler + okHandler + "fastify.get(\"/users\", { errorHandler: getUsers, handler: ok });\n"
+	const tsTemplatePathFile = prismaHead + handlerArrayApp + bypassHandler + "app.get(`/users`, getUsers);\n"
+	const tsTemplatePathWithSubstitutionFile = prismaHead + handlerArrayApp + bypassHandler + "const id = 1;\napp.get(`/users/${id}`, getUsers);\n"
+	const tsClientHookNamedOptionFile = "interface Client {\n  get(url: string, options?: { timeout?: number }): void;\n}\ndeclare const client: Client;\n\nclient.get(\"/x\", { onResponse: () => 1 });\n"
+
 	scan := func(repo string) (text []byte, ruleIDs map[string]bool, bypass string, exitCode int) {
 		args := []string{"--project-config", "project.json", "--project-language", "typescript", "--fail-on-incomplete-coverage"}
 		jsonOut, _, exitCode := runCoachCodesignalBaselineRaw(repo, append(append([]string{}, args...), "--format=json")...)
@@ -62,6 +75,9 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		Entry("a handler in a route-options object with nothing after it", tsHandlerInOptionsAloneFile),
 		Entry("a handler in route options as a shorthand property", tsHandlerShorthandFile),
 		Entry("a Fastify hook and the handler, both named", tsHookAndHandlerFile),
+		Entry("a Fastify errorHandler and the handler, both named", tsErrorHandlerOptionFile),
+		Entry("a path written as a template literal", tsTemplatePathFile),
+		Entry("a path written as a template literal with a substitution", tsTemplatePathWithSubstitutionFile),
 	)
 
 	DescribeTable("a handler position the search cannot enter is counted as not searched, never read as clean",
@@ -86,5 +102,19 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		Entry("a handler declared any, inside an array", tsHandlerAnyInArrayFile),
 		Entry("an inline handler in route options typed any", tsInlineHandlerInAnyOptionsFile),
 		Entry("an inline handler in route options typed Record", tsInlineHandlerInRecordOptionsFile),
+		Entry("an any-typed handler into a rest parameter typed unknown", tsAnyHandlerIntoUnknownRestFile),
+		Entry("a handler cast to any into a rest parameter written as an alias", tsCastToAnyIntoAliasedRestFile),
+		Entry("an array spread into a rest parameter written as an alias", tsSpreadIntoAliasedRestFile),
+		Entry("a spread inside route options", tsSpreadInRouteOptionsFile),
 	)
+
+	It("does not read a hook-named property in an HTTP client's options as a registration, because the parameter declares no such property", func() {
+		repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": tsClientHookNamedOptionFile})
+
+		text, _, bypass, exitCode := scan(repo)
+
+		Expect(exitCode).To(Equal(0), "stdout: %.600s", text)
+		Expect(bypass).To(Equal("complete"))
+		Expect(string(text)).NotTo(ContainSubstring("route handler"), "%s", text)
+	})
 })
