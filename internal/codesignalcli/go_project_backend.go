@@ -203,7 +203,7 @@ type goRevisionEvaluation struct {
 // LayerBypassResult.Coverage is returned whole as the bypass phase's own
 // coverage, which degrades the lifecycle of layer-bypass witnesses and the
 // reported coverage, and is folded into the returned Coverage through
-// goBypassCoverageForFold, so only a cause the layer rules share degrades
+// bypassCoverageForFold, so only a cause the layer rules share degrades
 // every finding's lifecycle (#1211).
 func (b *goProjectBackend) evaluateRevision(ctx context.Context, open SnapshotOpener, dir, revision string, roots []string, policy codesignal.LayerPolicy, bypassLayer projectmodel.BypassLayer, hasBypassLayer bool, configDigest string, memo *projectmodel.GoAnalysisMemo, testOnly func(path string) bool, includesTests bool) (goRevisionEvaluation, error) {
 	snapshot, err := open(dir, revision)
@@ -247,7 +247,7 @@ func (b *goProjectBackend) evaluateRevision(ctx context.Context, open SnapshotOp
 		bypassChanges, bypassDiagnostics := codesignal.EvaluateGoLayerBypass(bypassResult, goBypassRuleVersion, goBypassBackendVersion, configDigest)
 		changes = append(changes, bypassChanges...)
 		diagnostics = append(diagnostics, bypassDiagnostics...)
-		coverage = combineProjectCoverage(coverage, goBypassCoverageForFold(bypassResult.Coverage))
+		coverage = combineProjectCoverage(coverage, bypassCoverageForFold(bypassResult.Coverage))
 		bypassCoverage = &bypassResult.Coverage
 	}
 

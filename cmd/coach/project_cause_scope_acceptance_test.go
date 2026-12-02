@@ -139,6 +139,17 @@ var _ = Describe("Each coverage cause degrades only the rules whose findings it 
 			for _, change := range bypassChanges(report) {
 				Expect(change.Lifecycle).To(Equal(codesignal.Lifecycle("unknown")))
 			}
+
+			_, _, strictExit := runCoachCodesignalRaw(repo, base, "--project-config", "project.json", "--project-language", "typescript", "--fail-on-incomplete-coverage")
+			Expect(strictExit).To(Equal(0), "the headline says the exit status is unaffected")
 		})
+	})
+
+	It("lists every coverage cause in the CLI docs with the kind that decides which rules it degrades", func() {
+		doc := documentText("docs/cli-codesignal.md")
+		for _, code := range codesignal.ProjectCauseCodes() {
+			kind, _ := codesignal.ProjectCauseKindOf(code)
+			Expect(doc).To(ContainSubstring("| `"+code+"` | "+string(kind)+" |"), "the docs table does not classify %s as %s", code, kind)
+		}
 	})
 })

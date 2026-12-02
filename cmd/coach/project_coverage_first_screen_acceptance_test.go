@@ -191,7 +191,7 @@ var _ = Describe("coach codesignal says on its first screen whether project cove
 		scanned := lab.scanIn(true, os.Environ())
 		block := coverageBlock(string(scanned.stdout))
 
-		Expect(block).To(HavePrefix(baseOnlyHeadline(scanned.base) + "\n  cause: project_callgraph_build_failed, project_layer_bypass_source_load_failed: go.mod requires Go 1.99 or later"))
+		Expect(block).To(HavePrefix(scopedBaseHeadline(scanned.base)+"\n  cause: project_callgraph_build_failed, project_layer_bypass_source_load_failed: go.mod requires Go 1.99 or later"), "the base cannot build its call graph, which changes only layer-bypass findings (#1211)")
 		Expect(block).NotTo(ContainSubstring("to see why"), "the report carries the base's cause, so the first screen names it instead of pointing at a scan of the base")
 		Expect(block).NotTo(ContainSubstring("(err:"), "the raw error of the failed tool is left to the JSON report, nested parentheses and all")
 	})
@@ -274,7 +274,7 @@ var _ = Describe("coach codesignal says on its first screen whether project cove
 		scanned := lab.scanIn(true, os.Environ())
 		block := coverageBlock(string(scanned.stdout))
 
-		Expect(block).To(HavePrefix(baseOnlyHeadline(scanned.base) + "\n  cause: project_callgraph_build_failed, project_layer_bypass_source_load_failed: go.mod requires Go 1.99 or later"))
+		Expect(block).To(HavePrefix(scopedBaseHeadline(scanned.base)+"\n  cause: project_callgraph_build_failed, project_layer_bypass_source_load_failed: go.mod requires Go 1.99 or later"), "the base cannot build its call graph, which changes only layer-bypass findings (#1211)")
 		Expect(block).NotTo(ContainSubstring("not evaluated:"), "the head evaluated every rule")
 		Expect(block).NotTo(ContainSubstring("project_call_unresolved"), "a routine call diagnostic of the base is no cause")
 		Expect(block).NotTo(ContainSubstring("to see why"), "the report carries the base's cause, so the first screen names it")
