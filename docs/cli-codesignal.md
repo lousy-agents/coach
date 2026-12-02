@@ -162,6 +162,62 @@ argument is a usage error: exit 2, usage on stderr, and nothing on stdout.
 | `2` | Usage (including an invalid `--min-severity` or `--top` value), invalid `--project-config` (empty stdout, stderr names the path/revision), a `--project-config` that does not exist on disk (empty stdout, stderr names the path and `project_config_missing`, no fallback to another policy; a committed policy gets the one `git restore` command that brings it back unless a restore would overwrite or recreate something or git cannot run it (a staged edit, whose message names the restore from the index that keeps the edit and, as the labelled way to drop it, the restore from the revision; an unmerged entry, a symbolic link, a sparse checkout, a skip-worktree mark, or a question git could not answer); a policy that was never committed but that the index holds gets the command that restores the staged copy from the index when it is a staged regular file, and the reason with no command when it is unmerged, is not a regular file, or is marked skip-worktree or left out by a sparse checkout; a path under a regular file gets the cause and the file in the way with no restore command; and none of these is offered authoring) or that is unusable on disk: a symbolic link, a directory or other file that is not a regular file, a path under a symbolic link, a file that cannot be read, or a parent that cannot be searched (`project_config_invalid`, naming the reason), a git directory that belongs to another repository (empty stdout, stderr says `the repository git reports (<git directory>) is not the one that holds this working tree`; [A git directory that belongs to another repository](#a-git-directory-that-belongs-to-another-repository)), unsupported `--project-language`, or a TypeScript **scan** that cannot resolve a supported compiler or host Node (empty stdout except the policy-candidate document on the guided-authoring path; one or more stderr lines). |
 | `3` | Required project coverage (model or bypass) is incomplete on the side being judged: the head of a `--base` diff, the working tree under `--worktree`, or the revision under `--baseline`. An incomplete base does not change the exit status: it is reported in `base_project_coverage` and on the first screen, and every project finding it could affect reads `lifecycle: unknown`, never `introduced`, `existing` or `resolved`. Also when the policy `HEAD` selects is absent on disk and no project policy was read (`project_policy_absent_on_disk`), **and** `--fail-on-incomplete-coverage` was supplied — the report is still written to stdout. Under `--worktree` it also covers part of the working tree that is in scope and was not read: a `worktree_scan_incomplete` entry whose `hides_in_scope` is `yes` or `unknown`, or a changed file that could not be read. An entry with `hides_in_scope` of `no` exits `0` ([Uncommitted work](#uncommitted-work---worktree)). Also: `--prepare-compiler` operational failure resolving the baseline revision or computing readiness (a deliberate exception to the scan contract's `1`, kept because the flag follows suggestion mode's table). |
 
+A Go analysis deadline is wall-clock and includes package loading. On a cold build cache or a heavily loaded machine `--fail-on-incomplete-coverage` can exit `3`; warming the build cache removes most of the cold cost.
+
+### Warming the Go build cache before a gating scan
+
+A scan of a Go project with `--fail-on-incomplete-coverage` reads incomplete when package loading costs more than the scan's wall-clock budget, which a cold build cache makes likely. Warming the cache removes most of that cost. The exit code still depends on the project's own coverage, not on the cache: a project whose analysis is incomplete for another reason exits `3` with a warm cache too.
+
+One [CI run](https://github.com/lousy-agents/coach/actions/runs/46882915978) on a GitHub-hosted runner (`ubuntu-24.04`, image 20261129.29.1, 4 vCPUs) timed the steps below against a small Go module with a required layer and one call the scan does not follow. It is one sample, not a benchmark:
+
+- cold scan, empty build cache: exit `3`, 8.8 s;
+- warm-up, `go build ./...` in an empty build cache: 8.5 s;
+- warm scan after the warm-up: exit `3`, 0.3 s.
+
+Both scans exit `3` for the same cause, `project_call_unresolved_synthetic_wrapper`. The cache changed the time, not the verdict.
+
+The steps, verbatim from that run. They assume the build step has built `coach` into `$RUNNER_TEMP`, and that `HEAD~1` is the base of the change being scanned:
+
+```yaml
+      - name: Build coach with its own build cache
+        run: GOCACHE="$RUNNER_TEMP/build-cache" go build -o "$RUNNER_TEMP/coach" ./cmd/coach
+
+      - name: Cold scan with an empty build cache, gating mode
+        working-directory: ${{ runner.temp }}/fixture
+        run: |
+          export GOCACHE="$(mktemp -d)"
+          start=$(date +%s%3N)
+          set +e
+          "$RUNNER_TEMP/coach" codesignal --base HEAD~1 --project-config .lousy-agents/coach.json --fail-on-incomplete-coverage --format json > cold.json 2> cold.err
+          code=$?
+          set -e
+          echo "COLD exit=$code ms=$(( $(date +%s%3N) - start ))"
+          echo "--- cold stdout (JSON)"; cat cold.json
+          echo "--- cold stderr"; cat cold.err
+
+      - name: Warm-up, go build ./... in a fresh build cache
+        working-directory: ${{ runner.temp }}/fixture
+        run: |
+          export GOCACHE="$(mktemp -d)"
+          echo "WARM_GOCACHE=$GOCACHE" >> "$GITHUB_ENV"
+          start=$(date +%s%3N)
+          go build ./...
+          echo "WARM-UP ms=$(( $(date +%s%3N) - start ))"
+
+      - name: Warm scan, gating mode, after the warm-up
+        working-directory: ${{ runner.temp }}/fixture
+        run: |
+          export GOCACHE="$WARM_GOCACHE"
+          start=$(date +%s%3N)
+          set +e
+          "$RUNNER_TEMP/coach" codesignal --base HEAD~1 --project-config .lousy-agents/coach.json --fail-on-incomplete-coverage --format json > warm.json 2> warm.err
+          code=$?
+          set -e
+          echo "WARM exit=$code ms=$(( $(date +%s%3N) - start ))"
+          echo "--- warm stdout (JSON)"; cat warm.json
+          echo "--- warm stderr"; cat warm.err
+```
+
 `--check-project` exits `0` so you inspect the payload; do not treat that
 status as a gate.
 
