@@ -187,4 +187,81 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 			Expect(result.Coverage.Complete).To(BeTrue(), "got %+v", result.Coverage.Diagnostics)
 		})
 	})
+
+	When("the handler holds only a decorator in the required layer that wraps the store behind the same interface", func() {
+		It("reports no high-confidence witness through the store, because every call the handler makes passes through the decorator", func() {
+			snapshot := fstest.MapFS{
+				"go.mod":             {Data: []byte("module example.com/dispatch\n\ngo 1.25\n")},
+				"handler.go":         {Data: []byte("package dispatch\n\nimport (\n\t\"net/http\"\n\n\t\"example.com/dispatch/service\"\n)\n\nfunc Handler(w http.ResponseWriter, r *http.Request) {\n\tservice.New().Find(\"1\")\n}\n")},
+				"repo/repo.go":       {Data: []byte("package repo\n\nimport \"database/sql\"\n\ntype Finder interface{ Find(id string) }\n\ntype Store struct{ *sql.DB }\n\nfunc (s Store) Find(id string) { s.Query(\"SELECT 1\", id) }\n")},
+				"service/service.go": {Data: []byte("package service\n\nimport \"example.com/dispatch/repo\"\n\ntype Cached struct{ Next repo.Finder }\n\nfunc (c Cached) Find(id string) { c.Next.Find(id) }\n\nfunc New() repo.Finder { return Cached{Next: repo.Store{}} }\n")},
+			}
+			result, err := projectmodel.BuildGoLayerBypass(context.Background(), snapshot, projectmodel.LayerBypassOptions{
+				RequiredLayer: projectmodel.BypassLayer{Name: "service", Prefixes: []string{"service"}},
+			})
+			Expect(err).NotTo(HaveOccurred())
+
+			Expect(result.Witnesses).NotTo(ContainElement(HaveField("Confidence", projectmodel.LayerBypassConfidenceHigh)), "no execution reaches the store without the decorator, got %+v", result.Witnesses)
+		})
+	})
+
+	When("the handler calls an interface method that two types implement, both reaching the store outside the required layer", func() {
+		It("reports no witness, because the search does not choose between the implementations", func() {
+			result := searchDispatch(dispatchHandler(
+				"type locator interface{ Locate(id string) }\n\ntype primary struct{ store repo.Store }\n\nfunc (p primary) Locate(id string) { p.store.Find(id) }\n\ntype replica struct{ store repo.Store }\n\nfunc (r replica) Locate(id string) { r.store.Find(id) }\n\nfunc pick(primaryFirst bool, s repo.Store) locator {\n\tif primaryFirst {\n\t\treturn primary{s}\n\t}\n\treturn replica{s}\n}\n",
+				"	pick(r == nil, store).Locate(\"1\")"))
+
+			Expect(result.Witnesses).To(BeEmpty(), "got %+v", result.Witnesses)
+			Expect(result.Coverage.Complete).To(BeTrue(), "the bound is a stated limit of the search, not a gap in what it read: %+v", result.Coverage.Diagnostics)
+			Expect(result.Coverage.Counts["underlying_unresolved_call_sites"]).To(BeZero(), "the bound adds no per-site diagnostic: %+v", result.Coverage.Diagnostics)
+		})
+	})
+
+	When("the handler calls an interface method that a first-party type and an external type implement, and only the first-party one reaches the store", func() {
+		It("reports no witness, because the value may be the external type", func() {
+			result := searchDispatch(`package dispatch
+
+import (
+	"net/http"
+	"strings"
+
+	"example.com/dispatch/repo"
+	"example.com/dispatch/service"
+)
+
+type sizer interface{ Len() int }
+
+type rows struct{ store repo.Store }
+
+func (r rows) Len() int { r.store.Find("1"); return 0 }
+
+var _ sizer = &strings.Builder{}
+
+func Handler(w http.ResponseWriter, r *http.Request) {
+	var s sizer = rows{repo.Store{}}
+	s.Len()
+	service.Unused()
+}
+`)
+
+			Expect(result.Witnesses).To(BeEmpty(), "got %+v", result.Witnesses)
+			Expect(result.Coverage.Complete).To(BeTrue(), "got %+v", result.Coverage.Diagnostics)
+		})
+	})
+
+	When("the only other implementation of the handler's interface is a fake declared in a _test.go file", func() {
+		It("reports the witness through the one implementation the program holds, because test files are not loaded at any scope", func() {
+			snapshot := dispatchSnapshot(dispatchHandler(
+				"type locator interface{ Locate(id string) }\n\ntype local struct{ store repo.Store }\n\nfunc (l local) Locate(id string) { l.store.Find(id) }\n",
+				"	var l locator = local{store}\n	l.Locate(\"1\")"))
+			snapshot["handler_test.go"] = &fstest.MapFile{Data: []byte("package dispatch\n\ntype fakeLocator struct{}\n\nfunc (fakeLocator) Locate(id string) {}\n\nvar _ locator = fakeLocator{}\n")}
+			result, err := projectmodel.BuildGoLayerBypass(context.Background(), snapshot, projectmodel.LayerBypassOptions{
+				RequiredLayer: projectmodel.BypassLayer{Name: "service", Prefixes: []string{"service"}},
+			})
+			Expect(err).NotTo(HaveOccurred())
+
+			Expect(result.Witnesses).To(HaveLen(1), "got %+v", result.Coverage.Diagnostics)
+			Expect(witnessNodeIDs(result.Witnesses[0])).To(Equal([]string{"example.com/dispatch.Handler", "(example.com/dispatch.local).Locate", dispatchStoreFind, "(*database/sql.DB).Query"}))
+		})
+	})
 })
