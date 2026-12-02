@@ -97,7 +97,7 @@ func nonLiteralLoadDiagnostic(importer, kind, expression, site string) Diagnosti
 	return Diagnostic{
 		Path:     importer,
 		Kind:     DiagKindProjectImportNonLiteral,
-		Message:  fmt.Sprintf("%s in %s takes a non-literal specifier (%q), so layer rules did not evaluate it; it was not checked against the layer rules", callee, importer, expression),
+		Message:  fmt.Sprintf("%s in %s takes a non-literal specifier (%q), so it was not checked against the layer rules", callee, importer, expression),
 		Location: &location,
 	}
 }
