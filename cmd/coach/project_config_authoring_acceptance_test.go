@@ -42,7 +42,7 @@ var _ = Describe("coach codesignal --baseline --suggest-project-config --project
 			Expect(stderr.String()).To(ContainSubstring("no terminal is available"), "stderr: %s", stderr.String())
 
 			Expect(stderr.String()).To(ContainSubstring("Run this once in a terminal: coach codesignal --baseline --project-language typescript --suggest-project-config"), "stderr must name the one terminal command: %s", stderr.String())
-			Expect(stderr.String()).To(ContainSubstring("commit project.json and rerun here with --project-config project.json"), "stderr must say what follows: %s", stderr.String())
+			Expect(stderr.String()).To(ContainSubstring("commit project.json and rerun: coach codesignal --baseline --project-language typescript --project-config project.json"), "stderr must say what follows: %s", stderr.String())
 
 			_, statErr := os.Stat(filepath.Join(repo, "project.json"))
 			Expect(os.IsNotExist(statErr)).To(BeTrue(), "no policy config file must be written when there is no controlling terminal")

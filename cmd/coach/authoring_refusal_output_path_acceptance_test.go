@@ -26,7 +26,7 @@ var _ = Describe("The guided policy refusal names the path the user asked for", 
 	It("names --output and the file to commit when --output is given", func() {
 		message := refusal("--output", "policies/custom.json")
 
-		Expect(message).To(ContainSubstring("Run this once in a terminal: coach codesignal --baseline --project-language typescript --suggest-project-config --output policies/custom.json. Then commit policies/custom.json and rerun here with --project-config policies/custom.json."))
+		Expect(message).To(ContainSubstring("Run this once in a terminal: coach codesignal --baseline --project-language typescript --suggest-project-config --output policies/custom.json. Then commit policies/custom.json and rerun: coach codesignal --baseline --project-language typescript --project-config policies/custom.json."))
 		Expect(message).NotTo(ContainSubstring(".lousy-agents/coach.json"), "the default path is not the one asked for: %s", message)
 	})
 })

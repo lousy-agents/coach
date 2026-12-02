@@ -40,7 +40,7 @@ func TestNewLayerMembershipNamesTheKeysOutsideEveryLayerOnlyWhenThereAreFewEnoug
 	expectOutsideFiles(t, "none outside", NewLayerMembership([]string{"src/a.ts"}, prefixes), nil)
 	expectOutsideFiles(t, "one outside", NewLayerMembership([]string{"src/a.ts", "env.d.ts"}, prefixes), []string{"env.d.ts"})
 	expectOutsideFiles(t, "three outside, the most that are named, in sorted order", NewLayerMembership([]string{"c.ts", "src/a.ts", "a.ts", "b.ts"}, prefixes), []string{"a.ts", "b.ts", "c.ts"})
-	expectOutsideFiles(t, "four outside, one more than are named", NewLayerMembership([]string{"d.ts", "c.ts", "a.ts", "b.ts"}, prefixes), nil)
+	expectOutsideFiles(t, "four outside, one more than are named: the first three in sorted order", NewLayerMembership([]string{"d.ts", "c.ts", "a.ts", "b.ts"}, prefixes), []string{"a.ts", "b.ts", "c.ts"})
 }
 
 func expectOutsideFiles(t *testing.T, name string, membership LayerMembership, want []string) {

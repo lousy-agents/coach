@@ -262,7 +262,7 @@ func TestRenderTextNoActiveFindingsVerdict(t *testing.T) {
 				ProjectNextActions: []codesignal.ProjectNextAction{{Kind: "inspect_diagnostics"}},
 				ProjectCoverage:    &projectmodel.Coverage{Phase: "final", Complete: true},
 			},
-			wantContains: []string{"No findings in files inside declared layers."},
+			wantContains: []string{"No layer findings in files inside declared layers."},
 			wantAbsent:   []string{"incomplete"},
 		},
 		{
