@@ -12,8 +12,10 @@ import (
 
 const tsConfigSymlinkNotFollowedCode = "ts_config_symlink_not_followed"
 
-func symlinkRefusalMessage(config, specifier, reached string) string {
-	return config + ` extends "` + specifier + `" (` + reached + "), a symbolic link Coach does not follow; this configuration was not read"
+// symlinkRefusalMessage names the link the extends ran into: the first element of the path that is a symbolic link, which
+// for an extends through a linked directory is the directory, not the file under it.
+func symlinkRefusalMessage(config, specifier, link string) string {
+	return config + ` reaches "` + specifier + `" through the symbolic link ` + link + ", which Coach does not follow; this configuration was not read"
 }
 
 type symlinkShape struct {
@@ -126,9 +128,9 @@ var _ = Describe("coach codesignal names a tsconfig it did not read because it i
 			"pkg/tsconfig.json", ".", "pkg/tsconfig.base.json"),
 		Entry("F3: a package.json tsconfig field through a symlinked directory",
 			symlinkFieldShape("./linkdir/tsconfig.base.json", map[string]string{"pkg/linkdir": "../real"}),
-			"pkg/tsconfig.json", ".", "pkg/linkdir/tsconfig.base.json"),
+			"pkg/tsconfig.json", ".", "pkg/linkdir"),
 		Entry("F4: extends \"..\" whose tsconfig.json is a symlink", symlinkShapeParentFallback, "pkg/app/tsconfig.json", "..", "pkg/tsconfig.json"),
-		Entry("D1: an explicit extends through a symlinked directory", symlinkShapeExplicitLinkedDirectory, "pkg/tsconfig.json", "./linkdir/tsconfig.json", "pkg/linkdir/tsconfig.json"),
+		Entry("D1: an explicit extends through a symlinked directory", symlinkShapeExplicitLinkedDirectory, "pkg/tsconfig.json", "./linkdir/tsconfig.json", "pkg/linkdir"),
 		Entry("D2b: an explicit extends of a parent tsconfig.json that is a symlink", symlinkShapeExplicitParent, "pkg/app/tsconfig.json", "../tsconfig.json", "pkg/tsconfig.json"),
 	)
 
@@ -137,7 +139,7 @@ var _ = Describe("coach codesignal names a tsconfig it did not read because it i
 
 		Expect(exitCode).To(Equal(3))
 		found := projectDiagnosticsByCode(report)
-		Expect(found[tsConfigSymlinkNotFollowedCode]).To(Equal([]string{"pkg/tsconfig.json: " + symlinkRefusalMessage("pkg/tsconfig.json", "./linkdir/tsconfig.json", "pkg/linkdir/tsconfig.json")}))
+		Expect(found[tsConfigSymlinkNotFollowedCode]).To(Equal([]string{"pkg/tsconfig.json: " + symlinkRefusalMessage("pkg/tsconfig.json", "./linkdir/tsconfig.json", "pkg/linkdir")}))
 		Expect(found).NotTo(HaveKey("ts_config_diagnostic"))
 	})
 
@@ -177,7 +179,7 @@ var _ = Describe("coach codesignal names a tsconfig it did not read because it i
 
 		Expect(exitCode).To(Equal(3))
 		found := projectDiagnosticsByCode(report)
-		Expect(found[tsConfigSymlinkNotFollowedCode]).To(Equal([]string{"pkg/tsconfig.json: " + symlinkRefusalMessage("pkg/tsconfig.json", "./linkdir/tsconfig.json", "pkg/linkdir/tsconfig.json")}))
+		Expect(found[tsConfigSymlinkNotFollowedCode]).To(Equal([]string{"pkg/tsconfig.json: " + symlinkRefusalMessage("pkg/tsconfig.json", "./linkdir/tsconfig.json", "pkg/linkdir")}))
 		Expect(found["ts_config_diagnostic"]).NotTo(BeEmpty(), "the config's own syntax error is genuine: %v", found)
 		for _, message := range found["ts_config_diagnostic"] {
 			Expect(message).NotTo(ContainSubstring("pkg/linkdir/tsconfig.json"), "nothing about the unread base")
@@ -194,6 +196,88 @@ var _ = Describe("coach codesignal names a tsconfig it did not read because it i
 		Expect(report.ProjectCoverage.Complete).To(BeTrue(), "%+v", report.ProjectCoverage)
 		Expect(report.ProjectCoverage.Counts["files_analyzed"]).To(Equal(2))
 		Expect(projectDiagnosticsByCode(report)).NotTo(HaveKey(tsConfigSymlinkNotFollowedCode))
+	})
+
+	It("B3: names every base of an extends array that it refused, not only the first", func() {
+		report, exitCode := scanWithPolicy(symlinkShape{
+			files: map[string]string{
+				"pkg/tsconfig.json":    `{"extends":["./l1/tsconfig.json","./l2/tsconfig2.json"]}`,
+				"real1/tsconfig.json":  `{"include":["../pkg/src"]}`,
+				"real2/tsconfig2.json": `{"compilerOptions":{"strict":true}}`,
+			},
+			symlinks: map[string]string{"pkg/l1": "../real1", "pkg/l2": "../real2"},
+			labelled: []string{"pkg/src/a.ts"},
+		}, nil)
+
+		Expect(exitCode).To(Equal(3))
+		found := projectDiagnosticsByCode(report)
+		Expect(found[tsConfigSymlinkNotFollowedCode]).To(Equal([]string{
+			"pkg/tsconfig.json: " + symlinkRefusalMessage("pkg/tsconfig.json", "./l1/tsconfig.json", "pkg/l1"),
+			"pkg/tsconfig.json: " + symlinkRefusalMessage("pkg/tsconfig.json", "./l2/tsconfig2.json", "pkg/l2"),
+		}))
+		Expect(found).NotTo(HaveKey("ts_config_diagnostic"), "neither base's unread text is reported as a config error")
+	})
+
+	It("names a root tsconfig.json that is itself a symbolic link, and leaves the analysis of the root's sources incomplete", func() {
+		report, exitCode := scanWithPolicy(symlinkShape{
+			files:    map[string]string{"real/tsconfig.json": `{"include":["../src"]}`},
+			symlinks: map[string]string{"tsconfig.json": "real/tsconfig.json"},
+			labelled: []string{"src/a.ts"},
+		}, nil)
+
+		Expect(projectDiagnosticsByCode(report)[tsConfigSymlinkNotFollowedCode]).To(Equal([]string{
+			"tsconfig.json: tsconfig.json is a symbolic link Coach does not follow; this configuration was not read",
+		}))
+		Expect(report.ProjectCoverage.Complete).To(BeFalse())
+		Expect(exitCode).To(Equal(3))
+	})
+
+	It("names no package.json that is a symbolic link when no extends reaches it, since a package.json is not a tsconfig", func() {
+		report, _ := scanWithPolicy(symlinkShape{
+			files:    map[string]string{"pkg/tsconfig.json": `{"include":["src"]}`, "real/package.json": `{"name":"real"}`},
+			symlinks: map[string]string{"pkg/package.json": "../real/package.json"},
+			labelled: []string{"pkg/src/a.ts"},
+		}, nil)
+
+		Expect(projectDiagnosticsByCode(report)).NotTo(HaveKey(tsConfigSymlinkNotFollowedCode))
+	})
+
+	It("names no package.json whose extends key runs through a link, since only a tsconfig's extends is a config's", func() {
+		report, _ := scanWithPolicy(symlinkShape{
+			files: map[string]string{
+				"pkg/tsconfig.json":  `{"include":["src"]}`,
+				"pkg/package.json":   `{"name":"pkg","extends":"./linkdir/tsconfig.json"}`,
+				"real/tsconfig.json": `{"compilerOptions":{"strict":true}}`,
+			},
+			symlinks: map[string]string{"pkg/linkdir": "../real"},
+			labelled: []string{"pkg/src/a.ts"},
+		}, nil)
+
+		Expect(projectDiagnosticsByCode(report)).NotTo(HaveKey(tsConfigSymlinkNotFollowedCode))
+	})
+
+	It("keeps a genuine self-extending cycle on another config, which only that config's refusal could explain", func() {
+		report, _ := scanWithPolicy(symlinkShapeExplicitLinkedDirectory, map[string]string{
+			"self/tsconfig.json": `{"extends":"./tsconfig.json"}`,
+			"self/src/c.ts":      "export const c = 1;\n",
+		})
+
+		Expect(projectDiagnosticsByCode(report)["ts_extends_cycle"]).To(ContainElement(HavePrefix("self/tsconfig.json: ")))
+	})
+
+	It("lists the link's cause among the other diagnostics in code order, ahead of a cycle the analyzer reported first", func() {
+		report, _ := scanWithPolicy(symlinkShapeExplicitLinkedDirectory, map[string]string{
+			"self/tsconfig.json": `{"extends":"./tsconfig.json"}`,
+			"self/src/c.ts":      "export const c = 1;\n",
+		})
+
+		var codes []string
+		for _, diagnostic := range report.ProjectCoverage.Diagnostics {
+			if diagnostic.Code == tsConfigSymlinkNotFollowedCode || diagnostic.Code == "ts_extends_cycle" {
+				codes = append(codes, diagnostic.Code)
+			}
+		}
+		Expect(codes).To(Equal([]string{tsConfigSymlinkNotFollowedCode, "ts_extends_cycle"}))
 	})
 
 	It("still reports a genuine extends cycle and a genuine parse error on other configs in the same repository", func() {
