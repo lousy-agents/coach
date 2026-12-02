@@ -9,7 +9,7 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// The usage text and the behavior agree (gate 6): a usage line that shows `[--no-interactive]` is a form that works without a
+// The usage text and the behavior agree: a usage line that shows `[--no-interactive]` is a form that works without a
 // terminal. The two guided modes need one, by design, because they ask a person to approve a policy or a mise change, so
 // their usage lines do not advertise the flag, and a run that gives it is refused and writes nothing.
 var _ = Describe("coach codesignal's usage lists --no-interactive only on the forms that work without a terminal", func() {

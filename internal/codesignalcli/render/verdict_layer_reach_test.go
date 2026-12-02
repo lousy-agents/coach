@@ -9,13 +9,18 @@ import (
 )
 
 // verdictLineAfterLayerMembership returns the line printed directly after the
-// layer-membership line, which is where the verdict sits.
+// layer-membership line, which is where the verdict sits, or the covered all-clear, which carries what that line says.
 func verdictLineAfterLayerMembership(t *testing.T, text string) string {
 	t.Helper()
 	lines := strings.Split(text, "\n")
 	for i, line := range lines {
 		if strings.Contains(line, "sit outside every declared layer") && i+1 < len(lines) {
 			return lines[i+1]
+		}
+	}
+	for _, line := range lines {
+		if strings.HasPrefix(line, "No layer findings") {
+			return line
 		}
 	}
 	t.Fatalf("no layer-membership line in:\n%s", text)

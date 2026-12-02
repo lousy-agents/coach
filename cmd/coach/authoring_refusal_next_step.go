@@ -12,5 +12,5 @@ func authoringRefusalNextStep(f codesignalFlags) string {
 		return command + ". Then commit " + defaultPolicyFile + " and rerun here."
 	}
 	file := shellword.Word(f.output)
-	return command + " --output " + file + ". Then commit " + file + " and rerun here with --project-config " + file + "."
+	return command + " --output " + file + ". Then commit " + file + " and rerun: coach codesignal --baseline --project-language typescript --project-config " + file + "."
 }

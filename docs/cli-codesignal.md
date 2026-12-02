@@ -1446,18 +1446,29 @@ every layer, the text prints one line per revision, each starting `Head
 revision <sha>:` or `Base revision <sha>:`. For Go the line adds `(a Go file is
 in a layer when its package directory is)`, because a layer prefix that names a
 file (`pkg/db/db.go`) contains no package directory, so that file counts as
-outside. When the policy declares `forbidden_imports` and either revision's
-count is above zero, the text verdict carries the same scope: the all-clear
-reads `...; forbidden_imports was evaluated only between files counted inside
-declared layers`, a complete scan with no findings reads `Complete scan: no findings in the N
-project files inside declared layers` (N is the analyzed files minus the files
-outside every layer; without a count it reads `in files inside declared
-layers`) with the same clause after it, and an incomplete verdict keeps its causes and adds
-`Separately, forbidden_imports was evaluated only between files counted inside
-declared layers.` A policy with no `forbidden_imports` gets the count alone,
-with no `forbidden_imports` wording. `architecture.layer_bypass` is defined against
-`required_layer` alone, and file-local rules run on every analyzed file
-regardless of layers.
+outside. A complete scan that finds no layer finding says which files the layer rules
+covered, in place of that line, where only the head has files outside a layer.
+With every file inside a layer it reads `No layer findings in the N project files;
+every one is inside a declared layer` (`in the 1 project file; it is inside a
+declared layer` for one). Otherwise it reads `No layer findings. K of N project
+files are inside a declared layer; M files (a.ts, b.ts, c.ts and 2 more) are outside every
+declared layer, so forbidden_imports was not checked for imports to or from them`,
+naming up to three files and counting the rest (a Go project names none, because
+a Go file is placed by its package directory), and saying `no layer rule was applied to
+them` when the policy declares no `forbidden_imports`. When no project file is
+inside a declared layer it says so and what to check: `No project file is inside
+a declared layer, so forbidden_imports had no files to check. Check that the
+layer paths in .lousy-agents/coach.json name directories under its roots, then rerun
+this scan`. Without a count the verdict reads `No layer findings in files inside
+declared layers`. When the policy declares `forbidden_imports` and either
+revision's count is above zero, the other verdicts carry the same scope: the
+unqualified all-clear reads `...; forbidden_imports was evaluated only between
+files counted inside declared layers`, and an incomplete verdict keeps its causes
+and adds `Separately, forbidden_imports was evaluated only between files counted
+inside declared layers.` A policy with no `forbidden_imports` gets the count
+alone, with no `forbidden_imports` wording. `architecture.layer_bypass` is
+defined against `required_layer` alone, and file-local rules run on every
+analyzed file regardless of layers.
 
 ### `state.hidden_input_mutation`
 

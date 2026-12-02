@@ -38,14 +38,14 @@ func NewLayerMembership(keys []string, prefixes []string) LayerMembership {
 		}
 	}
 	membership := LayerMembership{AnalyzedFiles: len(keys), FilesOutsideLayers: len(outside)}
-	if len(outside) > 0 && len(outside) <= OutsideFilesNamedCap {
+	if len(outside) > 0 {
 		sort.Strings(outside)
-		membership.OutsideFiles = outside
+		membership.OutsideFiles = outside[:min(len(outside), OutsideFilesNamedCap)]
 	}
 	return membership
 }
 
-// OutsideFilesNamedCap is the most keys a LayerMembership names; past it, the count alone is said.
+// OutsideFilesNamedCap is the most keys a LayerMembership names, in sorted order; the count says how many more there are.
 const OutsideFilesNamedCap = 3
 
 // AnyLayerPrefixContains reports whether any of a layer's prefixes contains key,

@@ -11,7 +11,7 @@ import (
 
 // worktree_not_clean says the report reflects the committed revision while the working tree holds changes the scan did not
 // read. It lists every change a user could expect the scan to read, and leaves out only the lockfiles Coach's own install
-// remedy writes (gate 6): an untracked package-lock.json, pnpm-lock.yaml, yarn.lock, bun.lock or bun.lockb. A file that
+// remedy writes: an untracked package-lock.json, pnpm-lock.yaml, yarn.lock, bun.lock or bun.lockb. A file that
 // changes what a scan reads (a source under allowJs, a go.mod, a jsconfig, a policy at a named path) stays listed.
 var _ = Describe("worktree_not_clean lists the changes a user could expect the scan to read", func() {
 	repoWithCommittedFiles := func() string {

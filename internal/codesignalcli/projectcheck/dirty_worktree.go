@@ -34,7 +34,7 @@ func relevantDirtyPaths(entries []gitrepo.WorktreeEntry, roots []string, policyP
 		if gitrepo.SamePath(entry.Path, policyPath) {
 			continue
 		}
-		if IsRelevantDirtyPath(entry.Path, roots, policyPath) {
+		if IsRelevantDirtyEntry(entry, roots, policyPath) {
 			relevant = append(relevant, entry.Path)
 		}
 	}
@@ -99,6 +99,6 @@ var installLockfileBasenames = map[string]bool{
 // contradicts the path it printed. A lockfile that is tracked, staged or modified is a change to what an install resolves
 // and stays relevant.
 func IsUntrackedInstallLockfile(entry gitrepo.WorktreeEntry) bool {
-	untracked, staged, modified, unmerged := gitrepo.ClassifyWorktreeStatus(entry.Code)
-	return untracked && !staged && !modified && !unmerged && installLockfileBasenames[path.Base(entry.Path)]
+	untracked, _, _, _ := gitrepo.ClassifyWorktreeStatus(entry.Code)
+	return untracked && installLockfileBasenames[path.Base(entry.Path)]
 }
