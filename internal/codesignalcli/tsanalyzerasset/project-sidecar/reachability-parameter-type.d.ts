@@ -1,5 +1,6 @@
 import type { Project, Type } from "typescript/unstable/sync";
 import type * as astns from "typescript/unstable/ast";
+import { type OptionAcceptor } from "./reachability-route-options.js";
 import type { AstCompiler } from "./reachability-types.js";
 /**
  * The type a call's resolved signature declares for the argument at index, or undefined when the compiler resolved no
@@ -16,10 +17,6 @@ export declare function fillsRestParameter(call: astns.CallExpression, index: nu
 export declare function acceptsFunction(type: Type | undefined, project: Project, compiler: AstCompiler, depth?: number): boolean;
 /** Whether a parameter of this type takes route options that carry the handler, as a Fastify `{ handler }` does. */
 export declare function takesHandlerOption(declared: Type, project: Project, compiler: AstCompiler): boolean;
-/**
- * Whether a parameter of this type can take a property of that name: no declared type says nothing, any, unknown and an index
- * signature take any name, and an object type takes the names it declares. An HTTP client's config declares no `onResponse`, so it
- * does not take a route hook.
- */
-export declare function parameterTakesProperty(declared: Type | undefined, name: string, project: Project, compiler: AstCompiler): boolean;
+/** What the declared options parameter takes. With no declared type, it takes everything. */
+export declare function optionAcceptor(declared: Type | undefined, project: Project, compiler: AstCompiler): OptionAcceptor;
 //# sourceMappingURL=reachability-parameter-type.d.ts.map

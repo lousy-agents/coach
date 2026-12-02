@@ -1,5 +1,5 @@
 import { containsDynamicImport } from "./reachability-dynamic.js";
-import { acceptsFunction, declaredParameterType, fillsRestParameter, parameterTakesProperty, takesHandlerOption } from "./reachability-parameter-type.js";
+import { acceptsFunction, declaredParameterType, fillsRestParameter, optionAcceptor, takesHandlerOption } from "./reachability-parameter-type.js";
 import { routeOptionHandlers } from "./reachability-route-options.js";
 /**
  * Whether an argument can be a route handler: a function (an inline one, a named one, a value that is a function or undefined, or
@@ -14,7 +14,7 @@ function isHandlerLike(argument, position, project, compiler) {
     const resolved = position.declared !== undefined;
     if (!type)
         return !resolved;
-    if ((type.flags & compiler.typeFlags.Any) !== 0)
+    if ((type.flags & (compiler.typeFlags.Any | compiler.typeFlags.Unknown)) !== 0)
         return !resolved || position.atRest || acceptsFunction(position.declared, project, compiler);
     if (acceptsFunction(type, project, compiler))
         return true;
@@ -41,8 +41,7 @@ export function isHandlerArgument(call, index, project, compiler) {
     return isHandlerLike(argument, position, project, compiler);
 }
 function isHandlerOptions(options, declared, project, compiler) {
-    const takes = (name) => parameterTakesProperty(declared, name, project, compiler);
-    if (routeOptionHandlers(options, compiler, takes).length > 0)
+    if (routeOptionHandlers(options, compiler, optionAcceptor(declared, project, compiler)).length > 0)
         return true;
     return declared === undefined ? options.properties.some((property) => isHandlerProperty(property, project, compiler)) : takesHandlerOption(declared, project, compiler);
 }

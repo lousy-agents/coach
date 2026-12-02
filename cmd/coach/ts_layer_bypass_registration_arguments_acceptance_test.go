@@ -53,6 +53,8 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 	const fastifyUnionOptionsApp = "type Handler = (req: unknown, res: unknown) => void;\ninterface Fastify {\n  get(path: string, options: { handler: Handler } | { preHandler: Handler; handler: Handler }): void;\n}\ndeclare const fastify: Fastify;\n\n"
 	const fastifyStringUnionOptionsApp = "type Handler = (req: unknown, res: unknown) => void;\ninterface Fastify {\n  get(path: string, options: string | { preHandler?: Handler; handler: Handler }): void;\n}\ndeclare const fastify: Fastify;\n\n"
 	const fastifyThreeArgApp = "type Handler = (req: unknown, res: unknown) => void;\ninterface Fastify {\n  get(path: string, options: { schema?: object; preHandler?: Handler }, handler: Handler): void;\n}\ndeclare const fastify: Fastify;\n\n"
+	const fastifyClosedOptionsApp = "interface Fastify {\n  get(path: string, options: { schema?: object }): void;\n}\ndeclare const fastify: Fastify;\n\n"
+	const tsHandlerInClosedOptionsFile = prismaHead + fastifyClosedOptionsApp + bypassHandler + "fastify.get(\"/users\", { handler: getUsers });\n"
 	const tsHandlerIntoObjectOptionsFile = prismaHead + fastifyOptionsObjectApp + bypassHandler + "fastify.get(\"/users\", { handler: getUsers });\n"
 	const tsHandlerIntoEmptyOptionsFile = prismaHead + fastifyEmptyOptionsApp + bypassHandler + "fastify.get(\"/users\", { handler: getUsers });\n"
 	const tsHookInUnionOptionsFile = prismaHead + fastifyUnionOptionsApp + bypassHandler + okHandler + "fastify.get(\"/users\", { preHandler: getUsers, handler: ok });\n"
@@ -92,6 +94,7 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		Entry("a Fastify hook and the handler, both named", tsHookAndHandlerFile),
 		Entry("a Fastify errorHandler and the handler, both named", tsErrorHandlerOptionFile),
 		Entry("a handler in route options typed object", tsHandlerIntoObjectOptionsFile),
+		Entry("a handler in route options whose type declares only a schema", tsHandlerInClosedOptionsFile),
 		Entry("a handler in route options typed {}", tsHandlerIntoEmptyOptionsFile),
 		Entry("a hook in route options typed as a union of option types", tsHookInUnionOptionsFile),
 		Entry("a hook in route options typed string or an options type", tsHookInStringUnionOptionsFile),

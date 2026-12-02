@@ -1,6 +1,7 @@
 import type { Project, Symbol, Type, UnionType } from "typescript/unstable/sync";
 import type * as astns from "typescript/unstable/ast";
 
+import { ROUTE_OPTION_HANDLERS, type OptionAcceptor } from "./reachability-route-options.js";
 import type { AstCompiler } from "./reachability-types.js";
 
 const MAX_TYPE_DEPTH = 3;
@@ -63,13 +64,23 @@ export function takesHandlerOption(declared: Type, project: Project, compiler: A
 }
 
 /**
- * Whether a parameter of this type can take a property of that name: no declared type says nothing, any, unknown and an index
- * signature take any name, and an object type takes the names it declares. An HTTP client's config declares no `onResponse`, so it
- * does not take a route hook.
+ * Whether a value of this type can take a property of that name. A type that says nothing takes any name: any, unknown, `object`,
+ * and `{}`; so does an index signature. An object type takes the names it declares, a union takes what a member takes, and a
+ * primitive takes none. An HTTP client's config declares no `onResponse`, so it does not take a route hook.
  */
-export function parameterTakesProperty(declared: Type | undefined, name: string, project: Project, compiler: AstCompiler): boolean {
-  if (declared === undefined) return true;
-  const nonNull = project.checker.getNonNullableType(declared) ?? declared;
-  if ((nonNull.flags & (compiler.typeFlags.Any | compiler.typeFlags.Unknown)) !== 0) return true;
-  return project.checker.getPropertyOfType(nonNull, name) !== undefined || project.checker.getIndexInfosOfType(nonNull).length > 0;
+function typeTakesProperty(type: Type, name: string, project: Project, compiler: AstCompiler, depth = 0): boolean {
+  const nonNull = project.checker.getNonNullableType(type) ?? type;
+  if ((nonNull.flags & (compiler.typeFlags.Any | compiler.typeFlags.Unknown | compiler.typeFlags.NonPrimitive)) !== 0) return true;
+  if ((nonNull.flags & compiler.typeFlags.Union) !== 0) {
+    return depth < MAX_TYPE_DEPTH && (nonNull as UnionType).getTypes().some((member) => typeTakesProperty(member, name, project, compiler, depth + 1));
+  }
+  if ((nonNull.flags & compiler.typeFlags.Object) === 0) return false;
+  const declaresNothing = project.checker.getPropertiesOfType(nonNull).length === 0;
+  return project.checker.getPropertyOfType(nonNull, name) !== undefined || project.checker.getIndexInfosOfType(nonNull).length > 0 || declaresNothing;
+}
+
+/** What the declared options parameter takes. With no declared type, it takes everything. */
+export function optionAcceptor(declared: Type | undefined, project: Project, compiler: AstCompiler): OptionAcceptor {
+  const accepts = (name: string) => declared === undefined || typeTakesProperty(declared, name, project, compiler);
+  return { takes: accepts, takesAnyHandlerOrHook: declared === undefined || [...ROUTE_OPTION_HANDLERS].some(accepts) };
 }

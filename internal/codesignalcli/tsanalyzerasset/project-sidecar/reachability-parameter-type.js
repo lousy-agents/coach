@@ -1,3 +1,4 @@
+import { ROUTE_OPTION_HANDLERS } from "./reachability-route-options.js";
 const MAX_TYPE_DEPTH = 3;
 /**
  * The type a call's resolved signature declares for the argument at index, or undefined when the compiler resolved no
@@ -58,16 +59,25 @@ export function takesHandlerOption(declared, project, compiler) {
     return property !== undefined && acceptsFunction(project.checker.getTypeOfSymbol(property), project, compiler);
 }
 /**
- * Whether a parameter of this type can take a property of that name: no declared type says nothing, any, unknown and an index
- * signature take any name, and an object type takes the names it declares. An HTTP client's config declares no `onResponse`, so it
- * does not take a route hook.
+ * Whether a value of this type can take a property of that name. A type that says nothing takes any name: any, unknown, `object`,
+ * and `{}`; so does an index signature. An object type takes the names it declares, a union takes what a member takes, and a
+ * primitive takes none. An HTTP client's config declares no `onResponse`, so it does not take a route hook.
  */
-export function parameterTakesProperty(declared, name, project, compiler) {
-    if (declared === undefined)
+function typeTakesProperty(type, name, project, compiler, depth = 0) {
+    const nonNull = project.checker.getNonNullableType(type) ?? type;
+    if ((nonNull.flags & (compiler.typeFlags.Any | compiler.typeFlags.Unknown | compiler.typeFlags.NonPrimitive)) !== 0)
         return true;
-    const nonNull = project.checker.getNonNullableType(declared) ?? declared;
-    if ((nonNull.flags & (compiler.typeFlags.Any | compiler.typeFlags.Unknown)) !== 0)
-        return true;
-    return project.checker.getPropertyOfType(nonNull, name) !== undefined || project.checker.getIndexInfosOfType(nonNull).length > 0;
+    if ((nonNull.flags & compiler.typeFlags.Union) !== 0) {
+        return depth < MAX_TYPE_DEPTH && nonNull.getTypes().some((member) => typeTakesProperty(member, name, project, compiler, depth + 1));
+    }
+    if ((nonNull.flags & compiler.typeFlags.Object) === 0)
+        return false;
+    const declaresNothing = project.checker.getPropertiesOfType(nonNull).length === 0;
+    return project.checker.getPropertyOfType(nonNull, name) !== undefined || project.checker.getIndexInfosOfType(nonNull).length > 0 || declaresNothing;
+}
+/** What the declared options parameter takes. With no declared type, it takes everything. */
+export function optionAcceptor(declared, project, compiler) {
+    const accepts = (name) => declared === undefined || typeTakesProperty(declared, name, project, compiler);
+    return { takes: accepts, takesAnyHandlerOrHook: declared === undefined || [...ROUTE_OPTION_HANDLERS].some(accepts) };
 }
 //# sourceMappingURL=reachability-parameter-type.js.map
