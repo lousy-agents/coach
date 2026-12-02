@@ -25,7 +25,7 @@ func nameNpmPackageExtends(model Model, snapshot fs.FS) Model {
 	renamed := false
 	for i, diagnostic := range diagnostics {
 		if config, specifier, ok := npmPackageExtendsOf(snapshot, diagnostic); ok {
-			diagnostics[i].Message = npmPackageExtendsMessage(config, specifier)
+			diagnostics[i].Message = npmPackageExtendsMessage(config, specifier, noFileAnalysed(model.Coverage.Counts))
 			renamed = true
 		}
 	}
@@ -68,4 +68,11 @@ func pointsIntoNodeModules(config, spec, unreadable string) bool {
 // a drive path.
 func isBarePackageSpecifier(spec string) bool {
 	return !isRelativeExtendsSpec(spec) && !path.IsAbs(spec) && !strings.Contains(spec, `\`) && !strings.Contains(spec, ":")
+}
+
+// noFileAnalysed is true when the model counts analysed files and the count is zero, as when the config's own include matches
+// nothing. A model that carries no count says nothing either way.
+func noFileAnalysed(counts map[string]int) bool {
+	analysed, counted := counts["files_analyzed"]
+	return counted && analysed == 0
 }
