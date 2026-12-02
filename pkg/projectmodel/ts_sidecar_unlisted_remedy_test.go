@@ -31,7 +31,7 @@ func TestTheCauseNamesThreePathsAndOffersTheScopeOnlyForATestFile(t *testing.T) 
 	if !strings.HasSuffix(with, " To accept them as unanalysed, scan with --scope production instead.") || strings.Contains(without, "--scope") {
 		t.Errorf("the opt-out is wrong: with %q, without %q", with, without)
 	}
-	if !strings.Contains(without, "Check first whether that file also drives your build") {
+	if !strings.Contains(without, "check first whether that config drives your build") {
 		t.Errorf("message %q does not warn that the tsconfig may drive the build", without)
 	}
 }

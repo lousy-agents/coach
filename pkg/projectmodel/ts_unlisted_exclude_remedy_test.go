@@ -50,7 +50,7 @@ func TestTheRemedyForALayerWithSeveralUnlistedFilesAgreesInNumber(t *testing.T) 
 	diagnostics := LayerSourceGapDiagnostics(model, policy, nil)
 
 	store, ok := layerDiagnosticFor(diagnostics, "store")
-	if !ok || !strings.Contains(store.Message, "so the layer rules did not read them (src/store/s.ts, src/store/t.ts). To analyse them, add a tsconfig.json in a directory the build does not compile, in the directory that holds them, whose include lists them. Coach reads each tsconfig.json under a root, and the configs they reference. The tsconfig.json that covers the layer's files belongs to the build: an edit to its include or exclude can change or break the build") {
+	if !ok || !strings.Contains(store.Message, "so the layer rules did not read them (src/store/s.ts, src/store/t.ts). To analyse them, add a tsconfig.json in a directory the build does not compile, in the directory that holds them, whose include lists them. Coach reads tsconfig.json from the committed HEAD in a --baseline scan, so commit the new file and rerun, or scan with --worktree to read it uncommitted. Adding a file to a build config adds it to that config's type-check, and its rootDir or outDir can reject it, so an edit can change or break the build") {
 		t.Errorf("diagnostics = %+v; want the store layer's remedy to name the exclude in the plural", diagnostics)
 	}
 }
