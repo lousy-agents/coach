@@ -37,6 +37,19 @@ func WithTx(db *sql.DB, fn func(*sql.Tx) error) error {
 	}
 	return fn(tx)
 }
+
+var registered []func()
+
+// Register stores f to run later, Never drops it, and OnError runs it only when err is not nil.
+func Register(f func()) { registered = append(registered, f) }
+
+func Never(f func()) {}
+
+func OnError(err error, f func()) {
+	if err != nil {
+		f()
+	}
+}
 `
 
 const literalArgumentStore = `package repo
@@ -46,6 +59,8 @@ import "database/sql"
 type Store struct{ DB *sql.DB }
 
 func (s Store) Find(id string) { s.DB.Query("SELECT 1", id) }
+
+func (s Store) Flush() { s.Find("1") }
 `
 
 func literalArgumentHandler(imports, body string) string {
@@ -75,7 +90,17 @@ var kept func()
 
 func keep(f func()) { kept = f }
 
-var _, _, _ = helper, setup, keep
+type keeper struct{}
+
+func (keeper) Keep(f func()) { kept = f }
+
+func (keeper) Run(f func()) { kept = f }
+
+func keepAll[T any](f func()) { kept = f }
+
+type runner interface{ Run(func()) }
+
+var _, _, _, _, _ = helper, setup, keep, keeper{}, keepAll[int]
 `
 }
 
@@ -117,10 +142,55 @@ var _ = Describe("a function literal a Go handler hands to code outside the root
 		Entry("a transaction wrapper from another module",
 			"\t\"database/sql\"\n\t\"example.com/txlib\"\n", "\tvar db *sql.DB\n\t_ = txlib.WithTx(db, func(tx *sql.Tx) error { _, err := tx.Exec(\"DELETE\"); return err })",
 			"(*database/sql.Tx).Exec", []string{"example.com/lit.Handler$1"}),
+		Entry("a literal stored by code outside the roots to run later",
+			"\t\"example.com/txlib\"\n", "\ttxlib.Register(func() { store.Find(\"1\") })",
+			"(*database/sql.DB).Query", []string{"example.com/lit.Handler$1", "(example.com/lit/repo.Store).Find"}),
+		Entry("a literal that code outside the roots drops without calling",
+			"\t\"example.com/txlib\"\n", "\ttxlib.Never(func() { store.Find(\"1\") })",
+			"(*database/sql.DB).Query", []string{"example.com/lit.Handler$1", "(example.com/lit/repo.Store).Find"}),
+		Entry("a literal that code outside the roots calls only on a condition",
+			"\t\"example.com/txlib\"\n", "\ttxlib.OnError(nil, func() { store.Find(\"1\") })",
+			"(*database/sql.DB).Query", []string{"example.com/lit.Handler$1", "(example.com/lit/repo.Store).Find"}),
+		Entry("time.AfterFunc",
+			"\t\"time\"\n", "\ttime.AfterFunc(time.Second, func() { store.Find(\"1\") })",
+			"(*database/sql.DB).Query", []string{"example.com/lit.Handler$1", "(example.com/lit/repo.Store).Find"}),
+		Entry("sync.OnceFunc, whose result is never called",
+			"\t\"sync\"\n", "\t_ = sync.OnceFunc(func() { store.Find(\"1\") })",
+			"(*database/sql.DB).Query", []string{"example.com/lit.Handler$1", "(example.com/lit/repo.Store).Find"}),
+		Entry("flag.Func",
+			"\t\"flag\"\n", "\tflag.Func(\"n\", \"u\", func(string) error { store.Find(\"1\"); return nil })",
+			"(*database/sql.DB).Query", []string{"example.com/lit.Handler$1", "(example.com/lit/repo.Store).Find"}),
+		Entry("a method outside the roots reached through a bound method value",
+			"\t\"sync\"\n", "\tvar once sync.Once\n\tdo := once.Do\n\tdo(func() { store.Find(\"1\") })",
+			"(*database/sql.DB).Query", []string{"example.com/lit.Handler$1", "(example.com/lit/repo.Store).Find"}),
+		Entry("a method outside the roots reached through a method expression",
+			"\t\"sync\"\n", "\tvar once sync.Once\n\t(*sync.Once).Do(&once, func() { store.Find(\"1\") })",
+			"(*database/sql.DB).Query", []string{"example.com/lit.Handler$1", "(example.com/lit/repo.Store).Find"}),
 		Entry("a literal that calls a helper reaching the sink",
 			"\t\"sync\"\n", "\tvar once sync.Once\n\tonce.Do(func() { helper(store) })",
 			"(*database/sql.DB).Query", []string{"example.com/lit.Handler$1", "example.com/lit.helper", "(example.com/lit/repo.Store).Find"}),
 	)
+
+	DescribeTable("a literal handed to a call whose callee is in the roots, or not statically known, is not followed by this rule",
+		func(imports, body string) {
+			result := searchLiteralArguments(imports, body)
+
+			Expect(result.Witnesses).To(BeEmpty(), "got %+v", result.Witnesses)
+		},
+		Entry("an interface call, which has no static callee", "", "\tvar x interface{ Run(func()) }\n\tx.Run(func() { store.Find(\"1\") })"),
+		Entry("an interface method whose one implementation is in the roots", "", "\tvar rn runner = keeper{}\n\trn.Run(func() { store.Find(\"1\") })"),
+		Entry("a method in the roots called through a method expression", "", "\tkeeper.Keep(keeper{}, func() { store.Find(\"1\") })"),
+		Entry("a method in the roots called through a bound method value", "", "\tset := keeper{}.Keep\n\tset(func() { store.Find(\"1\") })"),
+		Entry("a generic function in the roots", "", "\tkeepAll[int](func() { store.Find(\"1\") })"),
+		Entry("a method value handed outside the roots", "\t\"sync\"\n", "\tvar once sync.Once\n\tonce.Do(store.Flush)"),
+	)
+
+	It("keeps a single finding, sourced at the literal, when a handler registers a literal that is itself a route handler", func() {
+		result := searchLiteralArguments("", "\thttp.HandleFunc(\"/x\", func(w http.ResponseWriter, r *http.Request) { store.Find(\"1\") })")
+
+		Expect(result.Witnesses).To(ConsistOf(HaveField("Source", "example.com/lit.Handler$1")),
+			"the outer handler registers the literal and never runs it, got %+v", result.Witnesses)
+	})
 
 	It("does not follow a named function handed outside the roots, only a literal", func() {
 		result := searchLiteralArguments("\t\"sync\"\n", "\tvar once sync.Once\n\tonce.Do(setup)")
