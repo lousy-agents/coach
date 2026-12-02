@@ -262,4 +262,14 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 			Expect(witnessNodeIDs(result.Witnesses[0])).To(Equal([]string{"example.com/dispatch.Handler", "(example.com/dispatch.local).Locate", dispatchStoreFind, "(*database/sql.DB).Query"}))
 		})
 	})
+
+	When("the handler calls an interface method whose only implementations, in the loaded program, are pinned sinks outside the snapshot", func() {
+		It("reports the interface method as the sink and names every implementation, without choosing one", func() {
+			result := searchDispatch(dispatchHandler("", "	var q repo.Querier = store.DB\n	q.Query(\"SELECT 1\")"))
+
+			Expect(result.Witnesses).To(HaveLen(1), "got %+v, diagnostics %+v", result.Witnesses, result.Coverage.Diagnostics)
+			Expect(result.Witnesses[0].Sink).To(Equal("(example.com/dispatch/repo.Querier).Query"))
+			Expect(result.Witnesses[0]).To(HaveField("SinkImplementations", Equal([]string{"(*database/sql.DB).Query", "(*database/sql.Tx).Query"})))
+		})
+	})
 })
