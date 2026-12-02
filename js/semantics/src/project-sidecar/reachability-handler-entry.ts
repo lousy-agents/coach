@@ -20,7 +20,7 @@ export function enterHandler(
   if (compiler.ast.isSpreadAssignment(handler)) {
     acc.recordGap(
       GAP_LOCAL_CALL_NOT_FOLLOWED,
-      "a spread in route options cannot be resolved to its properties, so the handlers and hooks it adds were not followed",
+      "route options were not followed: a spread in them cannot be resolved to its properties, so the handlers and hooks it adds were not searched",
       handler,
       sf,
       snapshot,

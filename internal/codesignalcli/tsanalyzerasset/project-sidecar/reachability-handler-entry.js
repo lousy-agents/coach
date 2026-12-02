@@ -4,7 +4,7 @@ import { walkSourceForReachability } from "./reachability-walk.js";
 /** Enters one handler node a registration hands the search: walks the function it names, or records why it could not. */
 export function enterHandler(handler, sf, project, snapshot, acc, compiler) {
     if (compiler.ast.isSpreadAssignment(handler)) {
-        acc.recordGap(GAP_LOCAL_CALL_NOT_FOLLOWED, "a spread in route options cannot be resolved to its properties, so the handlers and hooks it adds were not followed", handler, sf, snapshot);
+        acc.recordGap(GAP_LOCAL_CALL_NOT_FOLLOWED, "route options were not followed: a spread in them cannot be resolved to its properties, so the handlers and hooks it adds were not searched", handler, sf, snapshot);
         return;
     }
     const fn = resolveHandlerFunction(handler, project, compiler);

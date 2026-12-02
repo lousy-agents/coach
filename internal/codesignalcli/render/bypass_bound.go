@@ -61,6 +61,22 @@ func dynamicImportCallsClause(report *codesignal.Report) string {
 	}
 }
 
+// routeOptionsSpreadClause counts the registrations whose route options held a spread the search could not read. The analyzer
+// raises one diagnostic per source line, so the count is a floor.
+func routeOptionsSpreadClause(report *codesignal.Report) string {
+	if report.ProjectCoverage == nil {
+		return ""
+	}
+	switch count := domain.CountDiagnostics(report.ProjectCoverage.Diagnostics, domain.IsRouteOptionsSpreadGap); count {
+	case 0:
+		return ""
+	case 1:
+		return "at least 1 call's route options were not followed (a spread in them cannot be read)"
+	default:
+		return fmt.Sprintf("at least %d calls' route options were not followed (a spread in them cannot be read)", count)
+	}
+}
+
 // bypassBoundLine is the one line the first screen carries whenever a bypass search ran, even one cut short: what it covers,
 // what the bound left unsearched when a call was left unfollowed, and no direct bypass found only where the search backs it.
 func bypassBoundLine(report *codesignal.Report) string {
@@ -71,12 +87,12 @@ func bypassBoundLine(report *codesignal.Report) string {
 	if bypassBounded(report) || leftHelperCallsUnfollowed(report) {
 		line += "; " + bypassNotSearchedClause
 	}
-	for _, clause := range []string{unsearchedHandlersClause(report), dynamicImportCallsClause(report)} {
+	for _, clause := range []string{unsearchedHandlersClause(report), dynamicImportCallsClause(report), routeOptionsSpreadClause(report)} {
 		if clause != "" {
 			line += "; " + clause
 		}
 	}
-	if noDirectBypassFound(report) {
+	if noDirectBypassFound(report) && routeOptionsSpreadClause(report) == "" {
 		line += "; no direct bypass found"
 	}
 	return line
