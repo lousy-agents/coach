@@ -35,9 +35,9 @@ function resolveExtends(fromConfig, specifier, contentByPath) {
 /**
  * The config the compiler reads for a directory: the file its package.json "tsconfig" field names, and the directory's
  * tsconfig.json when the field is absent, is not a string, or names nothing the request holds. tsc reads the field as an
- * extends path, which it verifies with --showConfig (#1154): a name ending in ".json" is that file, any other name is that
- * name with ".json" added, and when no such file is there it is a directory that reads its tsconfig.json; a name that
- * ends in a slash is only the directory. A parent directory is allowed, and the file is read as JSON, not JSONC: comments
+ * extends path, which it verifies with --showConfig (#1154): a name ending in ".json" is that file and then that name with
+ * ".json" added, any other name is that name with ".json" added, and when no such file is there it is a directory that
+ * reads its tsconfig.json; a name that ends in a slash, or that is the repository root, is only the directory. A parent directory is allowed, and the file is read as JSON, not JSONC: comments
  * in the package.json make tsc ignore the field. An extensionless file and an upper-case ".JSON" are not followed.
  */
 function configOfDirectory(directory, contentByPath) {
@@ -58,10 +58,10 @@ function fieldTarget(directory, contentByPath) {
     return fieldCandidates(written, joined).find((candidate) => contentByPath.has(candidate));
 }
 function fieldCandidates(written, joined) {
-    const asDirectory = `${joined}/tsconfig.json`;
-    if (written.endsWith("/"))
+    const asDirectory = joined === "" ? "tsconfig.json" : `${joined}/tsconfig.json`;
+    if (written.endsWith("/") || joined === "")
         return [asDirectory];
-    return joined.endsWith(".json") ? [joined, asDirectory] : [`${joined}.json`, asDirectory];
+    return joined.endsWith(".json") ? [joined, `${joined}.json`, asDirectory] : [`${joined}.json`, asDirectory];
 }
 function strictJson(text) {
     try {
