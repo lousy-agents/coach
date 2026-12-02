@@ -28,6 +28,10 @@ var scaffoldLayerFiles = map[string]string{
 	"app/ui/view.ts":       "import { users } from \"../service/users\";\n\nexport const view = users().length;\n",
 }
 
+// tsEnteredHealthRouteFile registers a named handler the bypass search enters and that calls no data layer, for a row about
+// something else that still needs the search to have entered a route handler, so the no-route cause does not apply.
+const tsEnteredHealthRouteFile = "interface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\n\nexport function health(req: unknown, res: unknown): void {\n  console.log(req, res);\n}\napp.get(\"/health\", health);\n"
+
 func noRouteSourcesMessages(report *codesignal.Report) []string {
 	var messages []string
 	if report.ProjectCoverage == nil {
