@@ -2,14 +2,15 @@ package projectmodel
 
 import (
 	"io/fs"
-
-	"github.com/lousy-agents/coach/pkg/domain"
 	"path"
 	"slices"
+	"strings"
+
+	"github.com/lousy-agents/coach/pkg/domain"
 )
 
-// DiagTSConfigSymlinkNotFollowed is raised, once per config, when resolving the config's extends runs into a path the
-// revision records as a symbolic link, which Coach does not follow.
+// DiagTSConfigSymlinkNotFollowed is raised, once per config, when the config's extends resolves through a path the revision
+// records as a symbolic link, or when a tsconfig is itself such a link, which Coach does not follow.
 const DiagTSConfigSymlinkNotFollowed = domain.DiagTSConfigSymlinkNotFollowed
 
 // The analyzer's codes for a config it could not read or parse, and for an extends chain that returns to a config already on
@@ -19,60 +20,72 @@ const (
 	tsExtendsCycleCode     = "ts_extends_cycle"
 )
 
-// tsConfigSymlinkCauses names each collected config whose extends resolution was refused a symbolic link, with the first
-// path it was refused.
-func tsConfigSymlinkCauses(view fs.FS, collected []string) []Diagnostic {
-	causes, reached := extendsSymlinkCauses(view, collected)
-	for _, config := range hiddenTSConfigs(view) {
-		if !reached[config] {
-			causes = append(causes, Diagnostic{
-				Code:    DiagTSConfigSymlinkNotFollowed,
-				Path:    config,
-				Message: config + " is a symbolic link, which Coach does not follow, so it was not read",
-			})
-		}
-	}
-	return causes
+// symlinkRefusal is one config Coach did not read because of a link: the config the cause is reported on, the path it was
+// refused, and whether the refusal leaves the analysis incomplete.
+type symlinkRefusal struct {
+	cause      Diagnostic
+	spec       string
+	reached    string
+	incomplete bool
 }
 
-// extendsSymlinkCauses names each collected config whose extends resolution was refused a link, and returns the paths
-// those resolutions reached, so a link already named as reached is not named again on its own.
-func extendsSymlinkCauses(view fs.FS, collected []string) ([]Diagnostic, map[string]bool) {
-	var causes []Diagnostic
-	reached := map[string]bool{}
+// tsConfigSymlinkRefusals names each config the collected tsconfig files could not read because of a link. A refused
+// extends always leaves the analysis incomplete, since which settings the base held cannot be known without reading it. A
+// tsconfig that is itself a link, and that no extends reached, does so only when it governs a source file.
+func tsConfigSymlinkRefusals(view fs.FS, collected, linkedTSConfigs, sources []string) []symlinkRefusal {
+	refusals := extendsSymlinkRefusals(view, collected)
+	for _, config := range linkedTSConfigs {
+		if slices.ContainsFunc(refusals, func(r symlinkRefusal) bool { return r.reached == config }) {
+			continue
+		}
+		refusals = append(refusals, symlinkRefusal{
+			cause: Diagnostic{
+				Code:    DiagTSConfigSymlinkNotFollowed,
+				Path:    config,
+				Message: config + " is a symbolic link Coach does not follow; this configuration was not read",
+			},
+			reached:    config,
+			incomplete: governsSource(path.Dir(config), sources),
+		})
+	}
+	return refusals
+}
+
+func extendsSymlinkRefusals(view fs.FS, collected []string) []symlinkRefusal {
+	var refusals []symlinkRefusal
 	for _, config := range collected {
 		if !isTSConfigBasename(path.Base(config)) {
 			continue
 		}
-		link, refused := firstRefusal(view, func(snapshot fs.FS) { extendsTargetsOf(snapshot, config) })
-		if refused {
-			reached[link] = true
-			causes = append(causes, Diagnostic{
-				Code:    DiagTSConfigSymlinkNotFollowed,
-				Path:    config,
-				Message: config + " reaches " + link + " through a symbolic link, which Coach does not follow, so the configuration it extends was not read",
-			})
+		if refusal, ok := firstExtendsRefusal(view, config); ok {
+			refusals = append(refusals, refusal)
 		}
 	}
-	return causes, reached
+	return refusals
 }
 
-// applyTSConfigSymlinkCauses adds causes to the model and drops what follows only from them: a config whose base was not
-// read can be reported by the analyzer as unreadable, as a parse error of the link text, or as extending itself, and none
-// of that is true of the config the user wrote.
-func applyTSConfigSymlinkCauses(model Model, causes []Diagnostic) Model {
-	if len(causes) == 0 {
-		return model
+// firstExtendsRefusal is the cause for the first extends spec of config whose resolution was refused a link.
+func firstExtendsRefusal(view fs.FS, config string) (symlinkRefusal, bool) {
+	for _, spec := range relativeExtendsSpecs(view, config) {
+		reached, refused := firstRefusal(view, func(snapshot fs.FS) { resolveExtendsTarget(snapshot, path.Dir(config), spec) })
+		if refused {
+			return symlinkRefusal{
+				cause: Diagnostic{
+					Code:    DiagTSConfigSymlinkNotFollowed,
+					Path:    config,
+					Message: config + ` extends "` + spec + `" (` + reached + "), a symbolic link Coach does not follow; this configuration was not read",
+				},
+				spec:       spec,
+				reached:    reached,
+				incomplete: true,
+			}, true
+		}
 	}
-	refused := make([]string, 0, len(causes))
-	for _, cause := range causes {
-		refused = append(refused, cause.Path)
-	}
-	kept := slices.DeleteFunc(slices.Clone(model.Coverage.Diagnostics), func(d Diagnostic) bool {
-		return (d.Code == tsConfigDiagnosticCode || d.Code == tsExtendsCycleCode) && slices.Contains(refused, d.Path)
+	return symlinkRefusal{}, false
+}
+
+func governsSource(directory string, sources []string) bool {
+	return slices.ContainsFunc(sources, func(source string) bool {
+		return isTypeScriptSource(source) && (directory == "." || strings.HasPrefix(source, directory+"/"))
 	})
-	model.Coverage.Complete = false
-	model.Coverage.Diagnostics = append(kept, causes...)
-	model.Coverage = canonicalCoverage(model.Coverage)
-	return model
 }

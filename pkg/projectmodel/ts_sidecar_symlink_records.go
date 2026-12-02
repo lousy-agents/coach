@@ -2,7 +2,7 @@ package projectmodel
 
 import (
 	"io/fs"
-	"sort"
+	"path"
 )
 
 // firstRefusal runs resolve against view with an empty record and returns the first path it was refused, if any.
@@ -20,16 +20,20 @@ func firstRefusal(view fs.FS, resolve func(fs.FS)) (string, bool) {
 	return (*refusing.refused)[0], true
 }
 
-// hiddenTSConfigs are the tsconfig files view's listings left out because they are links, sorted.
-func hiddenTSConfigs(view fs.FS) []string {
-	refusing, ok := view.(linkRefusingFS)
+// withoutLinkedConfigs drops the config files the snapshot records as symbolic links, so the analyzer is never sent a
+// link's text as a config, and returns the tsconfig files dropped. A source file that is a link is kept, as before.
+func withoutLinkedConfigs(snapshot fs.FS, paths []string) (kept, linkedTSConfigs []string) {
+	links, ok := snapshot.(symlinkReporter)
 	if !ok {
-		return nil
+		return paths, nil
 	}
-	hidden := make([]string, 0, len(*refusing.hiddenConfigs))
-	for config := range *refusing.hiddenConfigs {
-		hidden = append(hidden, config)
+	for _, p := range paths {
+		switch {
+		case !links.IsSymlink(p) || !isTSSidecarConfigFile(path.Base(p)):
+			kept = append(kept, p)
+		case isTSConfigBasename(path.Base(p)):
+			linkedTSConfigs = append(linkedTSConfigs, p)
+		}
 	}
-	sort.Strings(hidden)
-	return hidden
+	return kept, linkedTSConfigs
 }

@@ -42,13 +42,15 @@ import (
 // every response outcome, mirroring BuildGoModel's own truncation
 // handling).
 func collectTSSidecarFiles(snapshot fs.FS, roots []string, budgets GoBudgets) collectedTSSidecarInput {
-	view, _ := refuseSymlinks(snapshot)
-	listed := listTSSidecarPaths(view, roots)
-	listed.sources = withExtendsTargets(view, listed.sources)
-	files, truncated, unreadable := readTSSidecarFilesBudgeted(view, listed.sources, budgets)
+	view := refuseSymlinks(snapshot)
+	listed := listTSSidecarPaths(snapshot, roots)
+	walked := listed.sources
+	sources, linkedTSConfigs := withoutLinkedConfigs(snapshot, walked)
+	listed.sources = withExtendsTargets(view, sources)
+	files, truncated, unreadable := readTSSidecarFilesBudgeted(snapshot, listed.sources, budgets)
 	return collectedTSSidecarInput{
 		files: files, filesSeen: len(listed.sources), truncated: truncated, unreadable: unreadable, listingPaths: listed.javascript,
-		symlinkCauses: tsConfigSymlinkCauses(view, listed.sources),
+		symlinkRefusals: tsConfigSymlinkRefusals(view, listed.sources, linkedTSConfigs, walked),
 	}
 }
 
@@ -60,8 +62,8 @@ type collectedTSSidecarInput struct {
 	truncated    bool
 	unreadable   []Diagnostic
 	listingPaths []string
-	// symlinkCauses name each config whose extends resolution was refused a symbolic link.
-	symlinkCauses []Diagnostic
+	// symlinkRefusals are the configs Coach did not read because of a symbolic link.
+	symlinkRefusals []symlinkRefusal
 }
 
 // readTSSidecarFilesBudgeted also names each file it could not read: the sidecar never sees such a file, so nothing

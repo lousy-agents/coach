@@ -156,8 +156,8 @@ var _ = Describe("coach codesignal names a tsconfig it did not read because it i
 
 	It("names a symbolic link to a tsconfig in a directory that holds no source file, and leaves the coverage complete", func() {
 		report, exitCode := scanWithPolicy(symlinkShape{
-			files:    map[string]string{"tsconfig.json": `{"include":["src"]}`, "real/tsconfig.json": `{"include":["src"]}`},
-			symlinks: map[string]string{"empty/tsconfig.json": "../real/tsconfig.json"},
+			files:    map[string]string{"tsconfig.json": `{"include":["src"]}`, "shared/base.json": `{"compilerOptions":{"strict":true}}`},
+			symlinks: map[string]string{"empty/tsconfig.json": "../shared/base.json"},
 			labelled: []string{"src/a.ts"},
 		}, nil)
 
