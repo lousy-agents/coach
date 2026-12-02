@@ -2315,9 +2315,10 @@ describe("tsconfig extends cycles (#1096)", { concurrency: false }, () => {
 
   test("an extends of \".\" that reaches a plain tsconfig.json is not a cycle (#1154)", withinTenSeconds, async () => {
     const { response, exitCode } = await scan([
-      file("tsconfig.json", JSON.stringify({ compilerOptions: bundler, include: ["src"] })),
-      file("tsconfig.app.json", JSON.stringify({ extends: ".", include: ["src"] })),
-      file("src/a.ts", `export const a = 1;\n`),
+      file("tsconfig.json", JSON.stringify({ files: [], references: [{ path: "./pkg/tsconfig.app.json" }] })),
+      file("pkg/tsconfig.json", JSON.stringify({ compilerOptions: bundler })),
+      file("pkg/tsconfig.app.json", JSON.stringify({ extends: ".", include: ["src"] })),
+      file("pkg/src/a.ts", `export const a = 1;\n`),
     ]);
     assert.equal(exitCode, 0, JSON.stringify(response));
 
@@ -2333,7 +2334,11 @@ describe("tsconfig extends cycles (#1096)", { concurrency: false }, () => {
     ]);
     assert.equal(exitCode, 0, JSON.stringify(response));
 
-    assert.equal(cycleDiagnostics(response).length, 1, JSON.stringify(response.coverage.diagnostics));
+    assert.deepEqual(
+      (response.coverage.diagnostics ?? []).map((d) => d.code),
+      ["ts_extends_cycle"],
+      "the extender of the cycle is not opened, so the compiler reports no circularity of its own",
+    );
     assert.equal(response.coverage.complete, false);
   });
 
