@@ -3,9 +3,10 @@ package tstoolchain
 import (
 	"context"
 	"encoding/json"
-	"github.com/lousy-agents/coach/internal/codesignalcli/boundedfs"
 	"os"
 	"path/filepath"
+
+	"github.com/lousy-agents/coach/internal/codesignalcli/boundedfs"
 )
 
 // DetectGlobalMiseTypescriptVersion reports the globally configured

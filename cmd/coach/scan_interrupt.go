@@ -36,8 +36,8 @@ func newScanInterrupt() *scanInterrupt {
 		select {
 		case received := <-interrupt.signals:
 			interrupt.received.Store(received)
-			cancel()
 			interrupt.endAfterGrace(received)
+			cancel()
 		case <-ctx.Done():
 		}
 	}()
@@ -45,7 +45,8 @@ func newScanInterrupt() *scanInterrupt {
 }
 
 // endAfterGrace ends the process by the signal when the scan has not returned by itself in time: a call that does not look
-// at the context, such as a read that blocks, would otherwise leave the signal unanswered for as long as it lasts.
+// at the context, such as a read that blocks, would otherwise leave the signal unanswered for as long as it lasts. It is
+// armed before the context is cancelled, so a scan that returns at once finds the deadline there to stop.
 func (interrupt *scanInterrupt) endAfterGrace(received os.Signal) {
 	interrupt.mu.Lock()
 	defer interrupt.mu.Unlock()
