@@ -22,18 +22,41 @@ func renderProjectCoverageLine(b *strings.Builder, report *codesignal.Report) {
 	sides := incompleteSides(report)
 	switch {
 	case !sides.head && !sides.base:
-		b.WriteString("project coverage: complete\n")
+		writeCompleteCoverageLine(b, report)
 		writeTestSourcesNotes(b, report)
 	case !sides.head:
 		fmt.Fprintf(b, "project coverage: head complete; base %s INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings, exit status unaffected\n", shortRevision(report.Scope.Base))
 		writeBaseCauses(b, report, "  ")
 		writeTestSourcesNotes(b, report)
+		writeBypassBoundLine(b, report)
 	default:
 		writeIncompleteHead(b, report)
 		if sides.base {
 			fmt.Fprintf(b, "  base %s is INCOMPLETE too, so lifecycle (new/existing/resolved) is unknown for project findings\n", shortRevision(report.Scope.Base))
 			writeBaseCauses(b, report, "    ")
 		}
+	}
+}
+
+// writeCompleteCoverageLine says the model is complete, and for a bounded bypass search says "bounded" instead, because
+// "complete" would claim a bypass search the depth-1 walk did not make. A search that ran without leaving a call unfollowed
+// stays "complete" and states the bound on a line of its own.
+func writeCompleteCoverageLine(b *strings.Builder, report *codesignal.Report) {
+	if !bypassBounded(report) {
+		b.WriteString("project coverage: complete\n")
+		writeBypassBoundLine(b, report)
+		return
+	}
+	b.WriteString("project coverage: bounded: model complete; " + bypassBoundClause + ", so a bypass through a helper in another file is not searched (exit status unaffected)")
+	if !hasBypassFinding(report) {
+		b.WriteString("; no direct bypass found")
+	}
+	b.WriteString("\n")
+}
+
+func writeBypassBoundLine(b *strings.Builder, report *codesignal.Report) {
+	if line := bypassBoundLine(report); line != "" {
+		b.WriteString(line + "\n")
 	}
 }
 
@@ -53,6 +76,7 @@ func writeIncompleteHead(b *strings.Builder, report *codesignal.Report) {
 	writeRuleLine(b, "partly evaluated", partlyEvaluated)
 	writeCauses(b, projectCoverageCauses(report), "  ", "under Project coverage below")
 	writeTestSourcesNotes(b, report)
+	writeBypassBoundLine(b, report)
 }
 
 // writeCauses prints up to maxFirstScreenCauses causes, each with its continuation lines indented under it, and says

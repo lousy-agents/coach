@@ -57,6 +57,12 @@ var tsReachabilityGapDiagnosticCodes = map[string]bool{
 	"ts_reachability_unresolved_type_gap":         true,
 }
 
+// TypeScriptReachabilityHasGap is whether diagnostics hold a hop the depth-1 reachability walk deliberately left
+// unverified, which bounds what the layer-bypass search could see.
+func TypeScriptReachabilityHasGap(diagnostics []Diagnostic) bool {
+	return tsReachabilityHasGap(diagnostics)
+}
+
 func tsReachabilityHasGap(diagnostics []Diagnostic) bool {
 	for _, d := range diagnostics {
 		if tsReachabilityGapDiagnosticCodes[d.Code] {
