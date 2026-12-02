@@ -46,6 +46,10 @@ func noRouteSourcesMessages(report *codesignal.Report) []string {
 }
 
 var _ = Describe("coach codesignal --project-language typescript does not call a bypass search over no route handler complete", Label("ts-project-backend"), func() {
+	BeforeEach(func() {
+		skipWithoutRealTypeScriptCompiler()
+	})
+
 	scaffolds := map[string]func(policy string, extra map[string]string) string{
 		"next": nextScaffoldRepo,
 		"react-router": func(policy string, extra map[string]string) string {
