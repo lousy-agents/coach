@@ -164,6 +164,60 @@ argument is a usage error: exit 2, usage on stderr, and nothing on stdout.
 
 A Go analysis deadline is wall-clock and includes package loading. On a cold build cache or a heavily loaded machine the strict flag can exit `3`; warming the build cache removes most of the cold cost.
 
+### Warming the Go build cache before a strict scan
+
+A strict scan of a Go project reads incomplete when package loading costs more than the scan's wall-clock budget, which a cold build cache makes likely. Warming the cache removes most of that cost. The exit code still depends on the project's own coverage, not on the cache: a project whose analysis is incomplete for another reason exits `3` with a warm cache too.
+
+One CI run on a GitHub-hosted runner (`ubuntu-24.04`, image 20261129.29.1, 4 vCPUs) timed the steps below against a small Go module with a required layer and one call the scan does not follow. It is one sample, not a benchmark:
+
+- cold scan, empty build cache: exit `3`, 8.8 s;
+- warm-up, `go build ./...` in an empty build cache: 8.5 s;
+- warm scan after the warm-up: exit `3`, 0.3 s.
+
+Both scans exit `3` for the same cause, `project_call_unresolved_synthetic_wrapper`. The cache changed the time, not the verdict.
+
+The steps, verbatim from that run. They assume the build step has built `coach` into `$RUNNER_TEMP`, and that `HEAD~1` is the base of the change being scanned:
+
+```yaml
+      - name: Build coach with its own build cache
+        run: GOCACHE="$RUNNER_TEMP/build-cache" go build -o "$RUNNER_TEMP/coach" ./cmd/coach
+
+      - name: Cold scan with an empty build cache, gating mode
+        working-directory: ${{ runner.temp }}/fixture
+        run: |
+          export GOCACHE="$(mktemp -d)"
+          start=$(date +%s%3N)
+          set +e
+          "$RUNNER_TEMP/coach" codesignal --base HEAD~1 --project-config .lousy-agents/coach.json --fail-on-incomplete-coverage --format json > cold.json 2> cold.err
+          code=$?
+          set -e
+          echo "COLD exit=$code ms=$(( $(date +%s%3N) - start ))"
+          echo "--- cold stdout (JSON)"; cat cold.json
+          echo "--- cold stderr"; cat cold.err
+
+      - name: Warm-up, go build ./... in a fresh build cache
+        working-directory: ${{ runner.temp }}/fixture
+        run: |
+          export GOCACHE="$(mktemp -d)"
+          echo "WARM_GOCACHE=$GOCACHE" >> "$GITHUB_ENV"
+          start=$(date +%s%3N)
+          go build ./...
+          echo "WARM-UP ms=$(( $(date +%s%3N) - start ))"
+
+      - name: Warm scan, gating mode, after the warm-up
+        working-directory: ${{ runner.temp }}/fixture
+        run: |
+          export GOCACHE="$WARM_GOCACHE"
+          start=$(date +%s%3N)
+          set +e
+          "$RUNNER_TEMP/coach" codesignal --base HEAD~1 --project-config .lousy-agents/coach.json --fail-on-incomplete-coverage --format json > warm.json 2> warm.err
+          code=$?
+          set -e
+          echo "WARM exit=$code ms=$(( $(date +%s%3N) - start ))"
+          echo "--- warm stdout (JSON)"; cat warm.json
+          echo "--- warm stderr"; cat warm.err
+```
+
 `--check-project` exits `0` so you inspect the payload; do not treat that
 status as a gate.
 
