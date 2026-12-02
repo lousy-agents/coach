@@ -17,6 +17,7 @@ type unanalyzedFiles struct {
 	binary      []string
 	tooLarge    []string
 	syntax      []string
+	base        baseUnanalyzed
 	// other counts the files that are not analysed for a reason this list has no name for, which keep the generic
 	// "N paths were not analyzed".
 	other int
@@ -25,23 +26,24 @@ type unanalyzedFiles struct {
 const pathsListedBeforeMore = 5
 
 func classifyUnanalyzed(report *codesignal.Report) unanalyzedFiles {
-	byKind := map[string]map[string]bool{}
+	head, base := pathsByKind{}, pathsByKind{}
 	for _, diagnostic := range report.Diagnostics {
-		kind := strings.TrimPrefix(diagnostic.Kind, "base_")
 		if diagnostic.Path == "" {
 			continue
 		}
-		if byKind[kind] == nil {
-			byKind[kind] = map[string]bool{}
+		if kind, isBase := strings.CutPrefix(diagnostic.Kind, "base_"); isBase {
+			base.add(kind, diagnostic.Path)
+		} else {
+			head.add(diagnostic.Kind, diagnostic.Path)
 		}
-		byKind[kind][diagnostic.Path] = true
 	}
 	files := unanalyzedFiles{
-		unsupported: sortedPaths(byKind["unsupported_language"]),
-		empty:       sortedPaths(byKind["empty_content"]),
-		binary:      sortedPaths(byKind["binary_content"]),
-		tooLarge:    sortedPaths(byKind["file_too_large"]),
-		syntax:      sortedPaths(byKind["syntax_errors"]),
+		unsupported: sortedPaths(head.union(base, "unsupported_language")),
+		empty:       sortedPaths(head["empty_content"]),
+		binary:      sortedPaths(head["binary_content"]),
+		tooLarge:    sortedPaths(head["file_too_large"]),
+		syntax:      sortedPaths(head["syntax_errors"]),
+		base:        classifyBase(base),
 	}
 	named := len(files.unsupported) + len(files.empty) + len(files.binary) + len(files.tooLarge)
 	files.other = max(report.Summary.FilesUnanalyzed-named, 0)
@@ -69,6 +71,7 @@ func (files unanalyzedFiles) causes() []string {
 	causes = appendKind(causes, files.binary, "binary file was not analyzed", "binary files were not analyzed")
 	causes = appendKind(causes, files.tooLarge, "file was too large to analyze", "files were too large to analyze")
 	causes = appendKind(causes, files.syntax, "file has a syntax error and was analyzed only in part", "files have a syntax error and were analyzed only in part")
+	causes = append(causes, files.base.causes()...)
 	if files.other > 0 {
 		causes = append(causes, pathCountClause(files.other))
 	}

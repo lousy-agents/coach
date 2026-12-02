@@ -237,6 +237,106 @@ func TestRenderTextNoActiveFindingsVerdict(t *testing.T) {
 			wantAbsent: []string{"4 paths were not analyzed"},
 		},
 		{
+			name: "words a syntax error of the base revision as a fact about the base, never about the head",
+			report: &codesignal.Report{
+				Summary: codesignal.Summary{FilesUnanalyzed: 0},
+				Diagnostics: []codesignal.Diagnostic{
+					{Path: "a.go", Kind: "base_syntax_errors"},
+				},
+			},
+			wantContains: []string{"the analysis is incomplete: the base revision of 1 file had a syntax error (a.go)"},
+			wantAbsent:   []string{"analyzed only in part", "was not analyzed"},
+		},
+		{
+			name: "names several files whose base revision had a syntax error",
+			report: &codesignal.Report{
+				Summary: codesignal.Summary{FilesUnanalyzed: 0},
+				Diagnostics: []codesignal.Diagnostic{
+					{Path: "a.go", Kind: "base_syntax_errors"},
+					{Path: "b.go", Kind: "base_syntax_errors"},
+				},
+			},
+			wantContains: []string{"the base revision of 2 files had a syntax error (a.go, b.go)"},
+			wantAbsent:   []string{"analyzed only in part"},
+		},
+		{
+			name: "words an empty base revision as a fact about the base",
+			report: &codesignal.Report{
+				Summary: codesignal.Summary{FilesUnanalyzed: 0},
+				Diagnostics: []codesignal.Diagnostic{
+					{Path: "a.go", Kind: "base_empty_content"},
+				},
+			},
+			wantContains: []string{"the base revision of 1 file was empty (a.go)"},
+			wantAbsent:   []string{"empty file was not analyzed"},
+		},
+		{
+			name: "words several empty base revisions in the plural",
+			report: &codesignal.Report{
+				Summary: codesignal.Summary{FilesUnanalyzed: 0},
+				Diagnostics: []codesignal.Diagnostic{
+					{Path: "a.go", Kind: "base_empty_content"},
+					{Path: "b.go", Kind: "base_empty_content"},
+				},
+			},
+			wantContains: []string{"the base revision of 2 files were empty (a.go, b.go)"},
+		},
+		{
+			name: "words a binary base revision as a fact about the base",
+			report: &codesignal.Report{
+				Summary: codesignal.Summary{FilesUnanalyzed: 0},
+				Diagnostics: []codesignal.Diagnostic{
+					{Path: "a.go", Kind: "base_binary_content"},
+				},
+			},
+			wantContains: []string{"the base revision of 1 file was binary (a.go)"},
+			wantAbsent:   []string{"binary file was not analyzed"},
+		},
+		{
+			name: "words several binary base revisions in the plural",
+			report: &codesignal.Report{
+				Summary: codesignal.Summary{FilesUnanalyzed: 0},
+				Diagnostics: []codesignal.Diagnostic{
+					{Path: "a.go", Kind: "base_binary_content"},
+					{Path: "b.go", Kind: "base_binary_content"},
+				},
+			},
+			wantContains: []string{"the base revision of 2 files were binary (a.go, b.go)"},
+		},
+		{
+			name: "words a base revision that was too large as a fact about the base",
+			report: &codesignal.Report{
+				Summary: codesignal.Summary{FilesUnanalyzed: 0},
+				Diagnostics: []codesignal.Diagnostic{
+					{Path: "a.go", Kind: "base_file_too_large"},
+				},
+			},
+			wantContains: []string{"the base revision of 1 file was too large to analyze (a.go)"},
+			wantAbsent:   []string{"was too large to analyze (a.go); "},
+		},
+		{
+			name: "words several base revisions that were too large in the plural",
+			report: &codesignal.Report{
+				Summary: codesignal.Summary{FilesUnanalyzed: 0},
+				Diagnostics: []codesignal.Diagnostic{
+					{Path: "a.go", Kind: "base_file_too_large"},
+					{Path: "b.go", Kind: "base_file_too_large"},
+				},
+			},
+			wantContains: []string{"the base revision of 2 files were too large to analyze (a.go, b.go)"},
+		},
+		{
+			name: "keeps a head syntax error and a base syntax error of different files in their own sentences",
+			report: &codesignal.Report{
+				Summary: codesignal.Summary{FilesUnanalyzed: 0},
+				Diagnostics: []codesignal.Diagnostic{
+					{Path: "head.go", Kind: "syntax_errors"},
+					{Path: "old.go", Kind: "base_syntax_errors"},
+				},
+			},
+			wantContains: []string{"1 file has a syntax error and was analyzed only in part (head.go); the base revision of 1 file had a syntax error (old.go)"},
+		},
+		{
 
 			name: "falls back to a generic incomplete-analysis clause for a pathless diagnostic unrelated to project coverage",
 			report: &codesignal.Report{
