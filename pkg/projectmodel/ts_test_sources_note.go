@@ -61,7 +61,7 @@ func testSourcesNote(seen, unlisted int) *Diagnostic {
 		Code: DiagTestSourcesUnlisted,
 		Message: "Production scope leaves out " + subject + " under the policy's roots, which does not affect this result. " +
 			listed + " listed by no tsconfig.json read in this scan, so --scope all would report project coverage incomplete. " +
-			"To analyse them, add a tsconfig.json in a directory the build does not compile, in the directory that holds them, whose include lists them; check first whether the build's tsconfig.json also drives your build.",
+			"To analyse them, add a tsconfig.json in a directory the build does not compile, in the directory that holds them, whose include lists them. " + commitFirst + " " + buildConsequence + " Check first whether the build's tsconfig.json also drives your build.",
 	}
 }
 

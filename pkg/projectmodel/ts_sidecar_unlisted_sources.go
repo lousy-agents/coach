@@ -2,6 +2,7 @@ package projectmodel
 
 import (
 	"fmt"
+	"path"
 	"strings"
 )
 
@@ -33,12 +34,19 @@ func rootSourcesUnlistedDiagnostics(scopes []RootScope, testOnly func(path strin
 func rootSourcesUnlistedMessage(root string, paths []string, covered, hasTests bool) string {
 	subject, was, object := sourcesPhrase(len(paths))
 	if !covered {
-		return fmt.Sprintf("root %q: %s listed by no tsconfig.json read in this scan %s not analysed, and the root's findings are missing (%s). To analyse %s, add a tsconfig.json in a subdirectory rather than at the root of a directory your build compiles, one whose include lists %s, or reference such a config from a tsconfig.json under the root. %s%s",
-			root, subject, was, namedPaths(paths), object, object, configsRead, scopeOptOut(hasTests, object))
+		return fmt.Sprintf("root %q: %s listed by no tsconfig.json read in this scan %s not analysed, and the root's findings are missing (%s). To analyse %s, add a tsconfig.json in a subdirectory rather than at the root of a directory your build compiles, one whose include lists %s, or reference such a config from a tsconfig.json under the root. %s %s%s",
+			root, subject, was, namedPaths(paths), object, object, commitFirst, configsRead, scopeOptOut(hasTests, object))
 	}
-	return fmt.Sprintf("root %q: %s listed by no tsconfig.json read in this scan %s not analysed (%s). To analyse %s, add a tsconfig.json in a directory the build does not compile, in the directory that holds %s, whose include lists %s. %s The tsconfig.json that covers the root belongs to the build: an edit to its include or exclude can change or break the build. %s Make such an edit only if no separate tsconfig.json can list %s.%s",
-		root, subject, was, namedPaths(paths), object, object, object, configsRead, checkBuildFirst, object, scopeOptOut(hasTests, object))
+	return fmt.Sprintf("root %q: %s listed by no tsconfig.json read in this scan %s not analysed (%s). To analyse %s, add a tsconfig.json in a directory the build does not compile, in the directory that holds %s, whose include lists %s. %s %s The build's config for the root is %s, or the config it references that covers the root; an edit to its include or exclude can change or break the build, so check first whether that config drives your build, and make such an edit only if no separate tsconfig.json can list %s.%s",
+		root, subject, was, namedPaths(paths), object, object, object, commitFirst, buildConsequence, path.Join(root, "tsconfig.json"), object, scopeOptOut(hasTests, object))
 }
+
+// commitFirst says why an edit to a tsconfig is not read yet: a --baseline scan reads the committed tsconfig (ADR-009), and
+// --worktree reads the working tree's tsconfig*.json.
+const commitFirst = "Coach reads tsconfig.json from the committed HEAD in a --baseline scan, so commit the new file and rerun, or scan with --worktree to read it uncommitted."
+
+// buildConsequence says what an edit to a build's config does: a file added to its include joins its type-check.
+const buildConsequence = "Adding a file to a build config adds it to that config's type-check, and its rootDir or outDir can reject it, so an edit can change or break the build."
 
 const (
 	checkBuild      = "check first whether that file also drives your build."
