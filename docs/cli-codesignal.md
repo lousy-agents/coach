@@ -547,7 +547,7 @@ Each keeps the same command, on its own line, and the same global-pin paragraph.
 
 A range an install can satisfy, such as `~7.0.2`, with nothing installed gets no wording: the install is the next step. A declaration Coach cannot read, such as a dist-tag, a `workspace:` reference, a URL or a git reference, is not judged and keeps its own reasons.
 
-The global-pin paragraph says that a bare `tsc` outside projects with their own pin becomes 7.0.2, and how to undo it with `mise unuse -g npm:typescript`. The pin does not change the project's package.json, lockfile or node_modules.
+The global-pin paragraph says that a bare `tsc` in any directory without its own mise pin, this project included, becomes 7.0.2, and how to undo it with `mise unuse -g npm:typescript`. The pin does not change the project's package.json, lockfile or node_modules.
 
 ### A TypeScript project does not analyse JavaScript
 
