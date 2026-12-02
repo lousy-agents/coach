@@ -121,4 +121,16 @@ var _ = Describe("a Go handler that reaches a call through a function value is a
 		Expect(bounds).To(HaveLen(1), "got %+v", result.Coverage.Diagnostics)
 		Expect(bounds[0].Message).To(ContainSubstring("example.com/fv.Admin"), "handlers are named in sorted order, got %s", bounds[0].Message)
 	})
+
+	It("does not take a call to a builtin such as len or append for a call through a function value", func() {
+		handler := functionValueHandlerHead + "var _ = repo.Store{}\n\nfunc Handler(w http.ResponseWriter, r *http.Request) {\n\tids := append([]string{}, r.URL.Path)\n\t_ = len(ids)\n\tservice.Unused()\n}\n"
+		result := searchFunctionValues(handler)
+
+		Expect(functionValueBounds(result)).To(BeEmpty(), "got %+v", result.Coverage.Diagnostics)
+		Expect(result.Coverage.Complete).To(BeTrue(), "got %+v", result.Coverage.Diagnostics)
+		Expect(result.Coverage.Diagnostics).NotTo(ContainElement(And(
+			HaveField("Code", projectmodel.DiagCallUnresolvedFunctionValue),
+			HaveField("Path", HavePrefix("handler.go:")),
+		)), "a builtin has no callee to follow and reaches no sink")
+	})
 })
