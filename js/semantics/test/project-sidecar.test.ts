@@ -2471,6 +2471,106 @@ describe("tsconfig extends cycles (#1096)", { concurrency: false }, () => {
     assert.ok(messages.some((m) => /b\/inner\/tsconfig\.json -> b\/outer\.json -> b\/inner\/tsconfig\.json/.test(m)), messages.join("\n"));
   });
 
+  const cycleMessages = (response: WireResponse) => cycleDiagnostics(response).map((d) => d.message);
+
+  test("a tsconfig field that names a directory reads that directory's tsconfig.json, so \".\" is not a cycle (#1154)", withinTenSeconds, async () => {
+    const { response, exitCode } = await scan([
+      file("package.json", JSON.stringify({ tsconfig: "./sub" })),
+      file("tsconfig.json", JSON.stringify({ extends: ".", compilerOptions: bundler, include: ["src"] })),
+      file("sub/tsconfig.json", JSON.stringify({ compilerOptions: { strict: true } })),
+      file("src/a.ts", `export const a = 1;\n`),
+    ]);
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(cycleDiagnostics(response).length, 0, JSON.stringify(response.coverage.diagnostics));
+    assert.equal(response.coverage.complete, true, JSON.stringify(response.coverage));
+  });
+
+  test("a loop through the tsconfig.json of a directory that the package.json field names is found, from a base that is not named tsconfig (#1154)", withinTenSeconds, async () => {
+    const { response, exitCode } = await scan([
+      file("tsconfig.json", JSON.stringify({ extends: "./d/x.json", compilerOptions: bundler, include: ["src"] })),
+      file("d/package.json", JSON.stringify({ tsconfig: "./sub" })),
+      file("d/x.json", JSON.stringify({ extends: "." })),
+      file("d/sub/tsconfig.json", JSON.stringify({ extends: "../x.json" })),
+      file("src/a.ts", `export const a = 1;\n`),
+    ]);
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(cycleDiagnostics(response).length, 1, JSON.stringify(response.coverage.diagnostics));
+  });
+
+  test("a config that extends its parent, whose field names the config's own directory, extends itself (#1154)", withinTenSeconds, async () => {
+    const { response, exitCode } = await scan([
+      file("pkg/package.json", JSON.stringify({ tsconfig: "./cfg" })),
+      file("pkg/cfg/tsconfig.json", JSON.stringify({ extends: ".." })),
+    ]);
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.match(cycleMessages(response)[0] ?? "", /pkg\/cfg\/tsconfig\.json -> pkg\/cfg\/tsconfig\.json/, JSON.stringify(response.coverage.diagnostics));
+  });
+
+  test("a field that names a directory, with the directory's own tsconfig.json, is not a cycle when the config is beside the package.json (#1154)", withinTenSeconds, async () => {
+    const { response, exitCode } = await scan([
+      file("pkg/package.json", JSON.stringify({ tsconfig: "./cfg" })),
+      file("pkg/tsconfig.json", JSON.stringify({ extends: ".", compilerOptions: bundler, include: ["src"] })),
+      file("pkg/cfg/tsconfig.json", JSON.stringify({ compilerOptions: { strict: true } })),
+      file("pkg/src/a.ts", `export const a = 1;\n`),
+    ]);
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(cycleDiagnostics(response).length, 0, JSON.stringify(response.coverage.diagnostics));
+  });
+
+  test("a name without .json is the .json file first, and with a trailing slash it is the directory, as tsc reads them (#1154)", withinTenSeconds, async () => {
+    const { response, exitCode } = await scan([
+      file("a/package.json", JSON.stringify({ tsconfig: "./sub" })),
+      file("a/tsconfig.json", JSON.stringify({ extends: ".", compilerOptions: bundler })),
+      file("a/sub.json", JSON.stringify({})),
+      file("a/sub/tsconfig.json", JSON.stringify({ extends: "../tsconfig.json" })),
+      file("b/package.json", JSON.stringify({ tsconfig: "./sub/" })),
+      file("b/tsconfig.json", JSON.stringify({ extends: ".", compilerOptions: bundler })),
+      file("b/sub.json", JSON.stringify({})),
+      file("b/sub/tsconfig.json", JSON.stringify({ extends: "../tsconfig.json" })),
+    ]);
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.deepEqual(cycleDiagnostics(response).map((d) => (d.path ?? "").split("/")[0]), ["b"], JSON.stringify(response.coverage.diagnostics));
+  });
+
+  test("a directory named like a .json file reads its tsconfig.json (#1154)", withinTenSeconds, async () => {
+    const { response, exitCode } = await scan([
+      file("a/package.json", JSON.stringify({ tsconfig: "./x.json" })),
+      file("a/tsconfig.json", JSON.stringify({ extends: ".", compilerOptions: bundler })),
+      file("a/x.json/tsconfig.json", JSON.stringify({ compilerOptions: { strict: true } })),
+    ]);
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(cycleDiagnostics(response).length, 0, JSON.stringify(response.coverage.diagnostics));
+  });
+
+  test("a field is read as tsc reads it: an extensionless file, an upper-case .JSON file and comments in package.json are not followed, a backslash is a separator (#1154)", withinTenSeconds, async () => {
+    const selfCycle = /a\/tsconfig\.json -> a\/tsconfig\.json/;
+    const own = (directory: string, manifest: string, extra: ReturnType<typeof file>[]) => [
+      file(`${directory}/package.json`, manifest),
+      file(`${directory}/tsconfig.json`, JSON.stringify({ extends: ".", compilerOptions: bundler })),
+      ...extra,
+    ];
+    const cases: [string, string, ReturnType<typeof file>[], boolean][] = [
+      ["extensionless", JSON.stringify({ tsconfig: "./custom" }), [file("a/custom", JSON.stringify({ extends: "./tsconfig.json" }))], true],
+      ["upper-case", JSON.stringify({ tsconfig: "./Custom.JSON" }), [file("a/Custom.JSON", JSON.stringify({}))], true],
+      ["comment", `{"tsconfig":"./custom.json"} // note`, [file("a/custom.json", JSON.stringify({}))], true],
+      ["backslash", JSON.stringify({ tsconfig: ".\\custom.json" }), [file("a/custom.json", JSON.stringify({}))], false],
+      ["empty", JSON.stringify({ tsconfig: "" }), [file("a/custom.json", JSON.stringify({}))], true],
+    ];
+    for (const [name, manifest, extra, expectCycle] of cases) {
+      const { response, exitCode } = await scan(own("a", manifest, extra));
+      assert.equal(exitCode, 0, `${name}: ${JSON.stringify(response)}`);
+      const messages = cycleMessages(response);
+      assert.equal(messages.length, expectCycle ? 1 : 0, `${name}: ${JSON.stringify(response.coverage.diagnostics)}`);
+      if (expectCycle) assert.match(messages[0], selfCycle, name);
+    }
+  });
+
   test("a cycle that crosses directories through ../ is found (#1154)", withinTenSeconds, async () => {
     const { response, exitCode } = await scan([
       file("a/tsconfig.json", JSON.stringify({ extends: "../b/tsconfig.json", include: ["src"] })),

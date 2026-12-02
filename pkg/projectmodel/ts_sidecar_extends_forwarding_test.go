@@ -1,6 +1,7 @@
 package projectmodel
 
 import (
+	"bytes"
 	"slices"
 	"testing"
 	"testing/fstest"
@@ -130,6 +131,89 @@ func TestSidecarForwardsExtendsTargetsWithinTheSnapshot(t *testing.T) {
 			withhold: []string{"a/not-there.json", "b/node_modules/pkg/base.json", "c/custom.json"},
 		},
 		{
+			name: "a tsconfig field that names a directory is followed to that directory's tsconfig.json, with or without a trailing slash",
+			snapshot: fstest.MapFS{
+				"a/package.json":         {Data: []byte(`{"tsconfig":"./sub"}`)},
+				"a/tsconfig.json":        {Data: []byte(`{"extends":"."}`)},
+				"a/sub/tsconfig.json":    {Data: []byte(`{}`)},
+				"b/package.json":         {Data: []byte(`{"tsconfig":"./sub/"}`)},
+				"b/x.json":               {Data: []byte(`{"extends":"."}`)},
+				"b/tsconfig.json":        {Data: []byte(`{"extends":"./x.json"}`)},
+				"b/sub/tsconfig.json":    {Data: []byte(`{}`)},
+				"c/package.json":         {Data: []byte(`{"tsconfig":"./x.json"}`)},
+				"c/y.json":               {Data: []byte(`{"extends":"."}`)},
+				"c/tsconfig.json":        {Data: []byte(`{"extends":"./y.json"}`)},
+				"c/x.json/tsconfig.json": {Data: []byte(`{}`)},
+			},
+			forward: []string{"a/sub/tsconfig.json", "b/sub/tsconfig.json", "c/x.json/tsconfig.json"},
+		},
+		{
+			name: "a name without .json is the .json file when there is one, and with a trailing slash the directory is read instead",
+			snapshot: fstest.MapFS{
+				"a/package.json":      {Data: []byte(`{"tsconfig":"./sub"}`)},
+				"a/x.json":            {Data: []byte(`{"extends":"."}`)},
+				"a/tsconfig.json":     {Data: []byte(`{"extends":"./x.json"}`)},
+				"a/sub.json":          {Data: []byte(`{}`)},
+				"a/sub/tsconfig.json": {Data: []byte(`{}`)},
+				"b/package.json":      {Data: []byte(`{"tsconfig":"./sub/"}`)},
+				"b/x.json":            {Data: []byte(`{"extends":"."}`)},
+				"b/tsconfig.json":     {Data: []byte(`{"extends":"./x.json"}`)},
+				"b/sub.json":          {Data: []byte(`{}`)},
+				"b/sub/tsconfig.json": {Data: []byte(`{}`)},
+			},
+			forward:  []string{"a/sub.json", "b/sub/tsconfig.json"},
+			withhold: []string{"a/sub/tsconfig.json", "b/sub.json"},
+		},
+		{
+			name: "an extensionless file, an upper-case .JSON file and comments in package.json are not what the field names",
+			snapshot: fstest.MapFS{
+				"a/package.json":  {Data: []byte(`{"tsconfig":"./custom"}`)},
+				"a/x.json":        {Data: []byte(`{"extends":"."}`)},
+				"a/tsconfig.json": {Data: []byte(`{"extends":"./x.json"}`)},
+				"a/custom":        {Data: []byte(`{}`)},
+				"b/package.json":  {Data: []byte(`{"tsconfig":"./Custom.JSON"}`)},
+				"b/x.json":        {Data: []byte(`{"extends":"."}`)},
+				"b/tsconfig.json": {Data: []byte(`{"extends":"./x.json"}`)},
+				"b/Custom.JSON":   {Data: []byte(`{}`)},
+				"c/package.json":  {Data: []byte("{\"tsconfig\":\"./custom.json\"} // note")},
+				"c/x.json":        {Data: []byte(`{"extends":"."}`)},
+				"c/tsconfig.json": {Data: []byte(`{"extends":"./x.json"}`)},
+				"c/custom.json":   {Data: []byte(`{}`)},
+			},
+			withhold: []string{"a/custom", "b/Custom.JSON", "c/custom.json"},
+		},
+		{
+			name: "a backslash in the field is a separator",
+			snapshot: fstest.MapFS{
+				"a/package.json":  {Data: []byte(`{"tsconfig":".\\custom.json"}`)},
+				"a/tsconfig.json": {Data: []byte(`{"extends":"."}`)},
+				"a/custom.json":   {Data: []byte(`{}`)},
+			},
+			forward: []string{"a/custom.json"},
+		},
+		{
+			name: "an extends of \".\" in a directory with no tsconfig.json and no field forwards nothing",
+			snapshot: fstest.MapFS{
+				"b/x.json":      {Data: []byte(`{"extends":"."}`)},
+				"tsconfig.json": {Data: []byte(`{"extends":"./b/x.json"}`)},
+			},
+			forward:  []string{"b/x.json"},
+			withhold: []string{"b/tsconfig.json"},
+		},
+		{
+			name: "a package.json exactly at the size the collector reads is read, and one byte over is not",
+			snapshot: fstest.MapFS{
+				"a/package.json":  {Data: paddedManifest(`{"tsconfig":"./custom.json"}`, maxTSSidecarExtendsConfigBytes)},
+				"a/tsconfig.json": {Data: []byte(`{"extends":"."}`)},
+				"a/custom.json":   {Data: []byte(`{}`)},
+				"b/package.json":  {Data: paddedManifest(`{"tsconfig":"./custom.json"}`, maxTSSidecarExtendsConfigBytes+1)},
+				"b/tsconfig.json": {Data: []byte(`{"extends":"."}`)},
+				"b/custom.json":   {Data: []byte(`{}`)},
+			},
+			forward:  []string{"a/custom.json"},
+			withhold: []string{"b/custom.json"},
+		},
+		{
 			name: "a target that climbs out of the snapshot is never forwarded",
 			snapshot: fstest.MapFS{
 				"pkg/tsconfig.json": {Data: []byte(`{"extends":"../../outside.json"}`)},
@@ -142,4 +226,9 @@ func TestSidecarForwardsExtendsTargetsWithinTheSnapshot(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) { checkExtendsForwarding(t, tc) })
 	}
+}
+
+// paddedManifest is manifest followed by spaces to exactly size bytes, which is still one JSON document.
+func paddedManifest(manifest string, size int) []byte {
+	return append([]byte(manifest), bytes.Repeat([]byte(" "), size-len(manifest))...)
 }
