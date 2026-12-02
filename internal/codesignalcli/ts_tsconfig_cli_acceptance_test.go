@@ -81,6 +81,7 @@ var _ = Describe("the tsc command line refuses some include specs the project an
 // tscRefusedRows are the parity rows whose tsconfig the command line refuses, and whose point is the project analysis
 // reading it.
 var tscRefusedRows = map[string]string{
+	fixtureRowName("a dot-leading wildcard also selects the files and directories whose name starts as it does (#1137)"):                     "include [\".c?\"], which tsc -p finds no inputs for; [\".c?.ts\"] and [\".*.ts\"] build, and the project analysis lists more than tsc -p there",
 	fixtureRowName("a wildcard in a dot-leading component selects the files and the directories it matches (#1137)"):                         "include [\".c?\"], which tsc -p finds no inputs for",
 	fixtureRowName(`a config in a dot directory that includes its parent, or its own directory by ${configDir}, selects those files (#628)`): "include [\"..\"] and ${configDir} resolve to the dot directory, whose name holds a dot",
 	fixtureRowName(`a config that includes its own dot directory selects the files directly in it (#628)`):                                   "include [\".\"] in a directory whose name holds a dot",

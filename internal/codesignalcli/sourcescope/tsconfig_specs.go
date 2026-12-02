@@ -20,7 +20,8 @@ func normalizeTSConfigSpec(spec string) string {
 // extension names a directory, which it expands to <spec>/**/*; the config's own directory, written "." or "./", is every
 // file. A component that starts with a dot is matched both as a file and as a directory, whatever follows its dot, so
 // ".config" and ".config.d" select their files and ".eslintrc.ts" selects itself. A wildcard there also takes the
-// characters after it up to a further extension (".c?" selects ".cd.ts" and ".c.ts"), as the project analysis lists them. Any other component
+// characters after it up to a further extension (".c?" selects ".cd.ts" and ".c.ts"), and every file and directory whose
+// name starts as the pattern does up to the wildcard (".c?" selects ".cdx/e.ts"), as the project analysis lists them. Any other component
 // holding a "." is a file name ("pkg.v2"). The tsc command line reads a dot-leading component as a file name only, and
 // finds no inputs for a directory; source scope follows the project analysis, because it may never label a file that
 // analysis lists as anything but production.
@@ -31,7 +32,8 @@ func includeSpecGlobs(spec string) []string {
 	case normalized == "":
 		return []string{"**/*"}
 	case strings.HasPrefix(last, ".") && strings.ContainsAny(last, "*?"):
-		return []string{normalized, normalized + "*", normalized + "/**/*"}
+		prefix := normalized[:len(normalized)-len(last)] + last[:strings.IndexAny(last, "*?")] + "*"
+		return []string{normalized, normalized + "*", normalized + "/**/*", prefix, prefix + "/**/*"}
 	case strings.HasPrefix(last, "."):
 		return []string{normalized, normalized + "/**/*"}
 	case strings.ContainsAny(last, "*?."):
