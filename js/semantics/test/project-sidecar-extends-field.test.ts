@@ -214,4 +214,26 @@ describe("tsconfig extends of \".\" and \"..\" through the package.json tsconfig
     assert.equal(cycleDiagnostics(response).length, 0, JSON.stringify(response.coverage.diagnostics));
   });
 
+  test("a package.json that starts with a byte order mark still has its tsconfig field followed, as tsc follows it (#1154)", withinTenSeconds, async () => {
+    const { response, exitCode } = await scan([
+      file("a/package.json", `\uFEFF${JSON.stringify({ tsconfig: "./custom.json" })}`),
+      file("a/tsconfig.json", JSON.stringify({ extends: ".", compilerOptions: bundler })),
+      file("a/custom.json", JSON.stringify({})),
+    ]);
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(cycleDiagnostics(response).length, 0, JSON.stringify(response.coverage.diagnostics));
+  });
+
+  test("a loop through the root's tsconfig.json, closed by a field of \"..\" in a top-level directory, is found from a config that extends \".\" (#1154)", withinTenSeconds, async () => {
+    const { response, exitCode } = await scan([
+      file("tsconfig.json", JSON.stringify({ extends: "./pkg/tsconfig.app.json", compilerOptions: bundler })),
+      file("pkg/package.json", JSON.stringify({ tsconfig: ".." })),
+      file("pkg/tsconfig.app.json", JSON.stringify({ extends: "." })),
+    ]);
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(cycleDiagnostics(response).length, 1, JSON.stringify(response.coverage.diagnostics));
+  });
+
 });

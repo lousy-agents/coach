@@ -239,6 +239,15 @@ func TestSidecarForwardsExtendsTargetsWithinTheSnapshot(t *testing.T) {
 			forward: []string{"shared/cfg.json/tsconfig.json", "shared/cfg.json/base.json"},
 		},
 		{
+			name: "a package.json that starts with a byte order mark still has its field followed",
+			snapshot: fstest.MapFS{
+				"a/package.json":  {Data: append([]byte{0xEF, 0xBB, 0xBF}, []byte(`{"tsconfig":"./custom.json"}`)...)},
+				"a/tsconfig.json": {Data: []byte(`{"extends":"."}`)},
+				"a/custom.json":   {Data: []byte(`{}`)},
+			},
+			forward: []string{"a/custom.json"},
+		},
+		{
 			name: "a backslash in the field is a separator",
 			snapshot: fstest.MapFS{
 				"a/package.json":  {Data: []byte(`{"tsconfig":".\\custom.json"}`)},
@@ -287,4 +296,17 @@ func TestSidecarForwardsExtendsTargetsWithinTheSnapshot(t *testing.T) {
 // paddedManifest is manifest followed by spaces to exactly size bytes, which is still one JSON document.
 func paddedManifest(manifest string, size int) []byte {
 	return append([]byte(manifest), bytes.Repeat([]byte(" "), size-len(manifest))...)
+}
+
+func TestForwardedExtendsTargetsNeverFollowsADirectoryFormFromUnderNodeModules(t *testing.T) {
+	snapshot := fstest.MapFS{
+		"node_modules/pkg/x.json":        {Data: []byte(`{"extends":"."}`)},
+		"node_modules/pkg/tsconfig.json": {Data: []byte(`{}`)},
+		"node_modules/pkg/package.json":  {Data: []byte(`{"tsconfig":"./custom.json"}`)},
+		"node_modules/pkg/custom.json":   {Data: []byte(`{}`)},
+	}
+
+	if targets := ForwardedExtendsTargets(snapshot, []string{"node_modules/pkg/x.json"}); len(targets) != 0 {
+		t.Errorf("ForwardedExtendsTargets followed an extends of \".\" under node_modules: %v", targets)
+	}
 }
