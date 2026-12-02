@@ -8,24 +8,12 @@ func keepImportEdges(edges []ImportEdge, scope scopeFilter) []ImportEdge {
 	})
 }
 
+// keepCallFacts and keepReachabilityFacts decide by the file that acts, as keepImportEdges does: a call made in a file in scope,
+// and a route whose source is in scope, stay whatever file they pass through or reach.
 func keepCallFacts(calls []CallFact, scope scopeFilter) []CallFact {
-	return keepWhere(calls, func(call CallFact) bool {
-		return scope.inScopeNode(call.From) && scope.inScopeNode(call.To)
-	})
+	return keepWhere(calls, func(call CallFact) bool { return scope.inScopeNode(call.From) })
 }
 
 func keepReachabilityFacts(facts []ReachabilityFact, scope scopeFilter) []ReachabilityFact {
-	return keepWhere(facts, scope.reachabilityFactInScope)
-}
-
-func (s scopeFilter) reachabilityFactInScope(fact ReachabilityFact) bool {
-	if !s.inScopeNode(fact.Source) || !s.inScopeNode(fact.Sink) {
-		return false
-	}
-	for _, step := range fact.Path {
-		if !s.inScopeNode(step.NodeID) {
-			return false
-		}
-	}
-	return true
+	return keepWhere(facts, func(fact ReachabilityFact) bool { return scope.inScopeNode(fact.Source) })
 }

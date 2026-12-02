@@ -34,6 +34,7 @@ func scopeFilterModel() Model {
 		ReachabilityFacts: []ReachabilityFact{
 			{ID: "ok", Source: "file:app/a.ts#f", Sink: "(PrismaClient).findMany", Path: []ReachabilityStep{{NodeID: "file:app/a.ts#f"}, {NodeID: "file:lib/l.ts#g"}}},
 			{ID: "source", Source: "file:app/a.test.ts#f", Sink: "(PrismaClient).findMany"},
+			{ID: "sink", Source: "file:app/a.ts#f", Sink: "file:lib/l.test.ts#g"},
 			{ID: "step", Source: "file:app/a.ts#f", Sink: "(PrismaClient).findMany", Path: []ReachabilityStep{{NodeID: "file:app/a.ts#f"}, {NodeID: "file:lib/l.test.ts#g"}}},
 		},
 		RootScopes: []RootScope{{
@@ -63,12 +64,16 @@ func TestOnlyTheFilesTheProductionScopeKeepsStayInTheModel(t *testing.T) {
 	if !reflect.DeepEqual(got.ImportEdges, wantEdges) {
 		t.Errorf("edges %+v, want %+v: an importer and a Go site that are tests are each left out, an importee that is a test is kept, and an edge with no site stays", got.ImportEdges, wantEdges)
 	}
-	wantCalls := []CallFact{{From: "file:app/a.ts#f", To: "file:lib/l.ts#g"}, {From: "file:app/a.ts#f", To: "(PrismaClient).findMany"}}
+	wantCalls := []CallFact{{From: "file:app/a.ts#f", To: "file:lib/l.ts#g"}, {From: "file:app/a.ts#f", To: "file:lib/l.test.ts#g"}, {From: "file:app/a.ts#f", To: "(PrismaClient).findMany"}}
 	if !reflect.DeepEqual(got.CallFacts, wantCalls) {
-		t.Errorf("calls %+v, want %+v: either end in a test file, and a sink with no file stays", got.CallFacts, wantCalls)
+		t.Errorf("calls %+v, want %+v: a call made in a test file is left out, a call into one stays, and a sink with no file stays", got.CallFacts, wantCalls)
 	}
-	if len(got.ReachabilityFacts) != 1 || got.ReachabilityFacts[0].ID != "ok" {
-		t.Errorf("reachability %+v: a fact whose source, or any step, is in a test file is left out", got.ReachabilityFacts)
+	var reachable []string
+	for _, fact := range got.ReachabilityFacts {
+		reachable = append(reachable, fact.ID)
+	}
+	if want := []string{"ok", "sink", "step"}; !reflect.DeepEqual(reachable, want) {
+		t.Errorf("reachability %v, want %v: a fact whose source is in a test file is left out, and one that only passes through, or ends in, a test file stays", reachable, want)
 	}
 }
 
