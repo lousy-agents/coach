@@ -12,10 +12,15 @@ import (
 
 const untracedRouteGapCode = "ts_reachability_untraced_route_receiver_gap"
 
-func untracedRouteMessage(call string, line int) string {
-	return call + " at line " + strconv.Itoa(line) + " registers handlers on a receiver that could not be traced to express, so they were not searched. " +
-		"To have them searched, declare or import the router where it is registered, so the import can be followed; " +
-		"or narrow required_layer to leave this file out; or run without --fail-on-incomplete-coverage."
+// untracedRouteMessage names the file, the call and its line, and only the remedies a row shows to work: committing
+// express's type declarations where the file could not see them, and otherwise running without the strict flag or removing
+// required_layer, which turns the bypass search off.
+func untracedRouteMessage(file, call string, line int, expressTypesVisible bool) string {
+	found := file + ": " + call + " at line " + strconv.Itoa(line) + " registers handlers on a receiver that could not be traced to express, so they were not searched. "
+	if expressTypesVisible {
+		return found + "To clear this, run without --fail-on-incomplete-coverage, or remove required_layer, which turns the bypass search off."
+	}
+	return found + "To have them searched, commit express's type declarations to the repository; otherwise run without --fail-on-incomplete-coverage, or remove required_layer, which turns the bypass search off."
 }
 
 func untracedSource(source ...string) string { return strings.Join(source, "\n") + "\n" }
@@ -85,10 +90,11 @@ var _ = Describe("coach codesignal --project-language typescript names each rout
 		report, text, exitCode := scan("pkg/handlers/register.ts", injectedRouterSource, false, "--fail-on-incomplete-coverage")
 
 		Expect(exitCode).To(Equal(3))
-		Expect(untracedRouteGaps(report)).To(Equal([]string{"pkg/handlers/register.ts: " + untracedRouteMessage(`router.get("/users")`, 12)}))
+		Expect(untracedRouteGaps(report)).To(Equal([]string{"pkg/handlers/register.ts: " + untracedRouteMessage("pkg/handlers/register.ts", `router.get("/users")`, 12, false)}))
 		Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
 		firstScreen := strings.SplitN(string(text), "\n\n", 2)[0]
 		Expect(firstScreen).To(ContainSubstring("at least 1 route-shaped call on a receiver not traced to express was not searched"))
+		Expect(firstScreen).To(ContainSubstring("pkg/handlers/register.ts: router.get(\"/users\") at line 12"), "the first screen names the file")
 		Expect(firstScreen).NotTo(ContainSubstring("route handler was not searched"), "the untraced call is not counted with the handlers the search did not enter")
 	})
 
@@ -96,7 +102,7 @@ var _ = Describe("coach codesignal --project-language typescript names each rout
 		func(source, call string, line int) {
 			report, _, _ := scan("pkg/handlers/register.ts", source, false)
 
-			Expect(untracedRouteGaps(report)).To(Equal([]string{"pkg/handlers/register.ts: " + untracedRouteMessage(call, line)}))
+			Expect(untracedRouteGaps(report)).To(Equal([]string{"pkg/handlers/register.ts: " + untracedRouteMessage("pkg/handlers/register.ts", call, line, false)}))
 		},
 		Entry("an app passed in as any, with a named handler", untracedSource(
 			`import express from "express";`,
@@ -212,7 +218,7 @@ var _ = Describe("coach codesignal --project-language typescript names each rout
 		), true, "--fail-on-incomplete-coverage")
 
 		Expect(frameworkTypesMessages(report)).To(BeEmpty(), "express's types are vendored, so only the untraced call is incomplete")
-		Expect(untracedRouteGaps(report)).To(Equal([]string{"pkg/handlers/register.ts: " + untracedRouteMessage(`server.post("/users")`, 8)}))
+		Expect(untracedRouteGaps(report)).To(Equal([]string{"pkg/handlers/register.ts: " + untracedRouteMessage("pkg/handlers/register.ts", `server.post("/users")`, 8, true)}))
 		Expect(exitCode).To(Equal(3))
 	})
 

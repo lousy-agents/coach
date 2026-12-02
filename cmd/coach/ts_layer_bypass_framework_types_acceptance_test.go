@@ -12,8 +12,8 @@ import (
 const (
 	frameworkTypesUnavailableCode = "ts_reachability_framework_types_unavailable"
 
-	expressTypesUnavailableMessage = "types for express were not available to the scan; routes registered on it were not searched"
-	prismaTypesUnavailableMessage  = "types for @prisma/client were not available to the scan; calls through it were not searched for the data layer"
+	expressTypesUnavailableMessage = "types for express were not available to the scan (imported by pkg/handlers/routes.ts); routes registered on it were not searched"
+	prismaTypesUnavailableMessage  = "types for @prisma/client were not available to the scan (imported by pkg/handlers/routes.ts); calls through it were not searched for the data layer"
 
 	tsExpressPackageJSON = `{"name":"express","main":"index"}`
 	tsExpressIndexTS     = "export interface Express {\n  get(path: string, handler: (req: unknown, res: unknown) => unknown): void;\n}\n\nexport default function express(): Express {\n  return { get(): void {} };\n}\n"
@@ -162,6 +162,32 @@ var _ = Describe("coach codesignal --project-language typescript says when a fra
 		Entry("express is imported and its types are absent", frameworkTypesLab{vendorPrisma: true, config: tsLayerBypassRequiredConfigJSON}, expressTypesUnavailableMessage),
 		Entry("@prisma/client is imported and its types are absent", frameworkTypesLab{vendorExpress: true, config: tsLayerBypassRequiredConfigJSON}, prismaTypesUnavailableMessage),
 	)
+
+	It("counts @prisma/client as unresolved when it is committed but its generated client is not", func() {
+		repo := newTempGitRepo()
+		commitFrameworkTypesLab(repo, frameworkTypesLab{vendorExpress: true, config: tsLayerBypassRequiredConfigJSON})
+		commitFile(repo, "vendor/prisma-client/package.json", tsPrismaClientPackageJSON)
+		commitFile(repo, "vendor/prisma-client/index.ts", "export * from \"./generated/client\";\n")
+		stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--no-interactive", "--format=json", "--fail-on-incomplete-coverage")
+
+		Expect(exitCode).To(Equal(3), "stderr: %s stdout: %s", stderr, stdout)
+		report := decodeCoachReport(stdout)
+		Expect(frameworkTypesMessages(report)).To(Equal([]string{prismaTypesUnavailableMessage}))
+		Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+	})
+
+	It("raises no cause and finds the bypass when express's types are committed as @types/express", func() {
+		repo := newTempGitRepo()
+		commitFrameworkTypesLab(repo, frameworkTypesLab{vendorPrisma: true, config: tsLayerBypassRequiredConfigJSON})
+		commitFile(repo, "vendor/types-express/package.json", `{"name":"@types/express","types":"index.d.ts"}`)
+		commitFile(repo, "vendor/types-express/index.d.ts", tsExpressIndexDTS)
+		stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--no-interactive", "--format=json", "--fail-on-incomplete-coverage")
+
+		Expect(exitCode).To(Equal(0), "stderr: %s stdout: %s", stderr, stdout)
+		report := decodeCoachReport(stdout)
+		Expect(frameworkTypesMessages(report)).To(BeEmpty())
+		Expect(layerBypassChangeCount(report)).To(Equal(1))
+	})
 
 	DescribeTable("no framework-types cause",
 		func(lab frameworkTypesLab) {
