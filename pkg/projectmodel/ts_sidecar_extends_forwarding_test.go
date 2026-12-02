@@ -1,6 +1,7 @@
 package projectmodel
 
 import (
+	"slices"
 	"testing"
 	"testing/fstest"
 )
@@ -13,40 +14,11 @@ type extendsForwardingCase struct {
 	withhold []string
 }
 
-func forwardedPaths(t *testing.T, snapshot fstest.MapFS) []string {
-	t.Helper()
-	collected := collectTSSidecarFiles(snapshot, []string{"."}, GoBudgets{})
-	paths := make([]string, 0, len(collected.files))
-	for _, file := range collected.files {
-		paths = append(paths, file.Path)
-	}
-	return paths
-}
-
-func containsPath(paths []string, want string) bool {
-	for _, p := range paths {
-		if p == want {
-			return true
-		}
-	}
-	return false
-}
-
-func countPath(paths []string, want string) int {
-	n := 0
-	for _, p := range paths {
-		if p == want {
-			n++
-		}
-	}
-	return n
-}
-
 func checkExtendsForwarding(t *testing.T, tc extendsForwardingCase) {
 	t.Helper()
 	paths := forwardedPaths(t, tc.snapshot)
 	for _, want := range tc.forward {
-		if !containsPath(paths, want) {
+		if !slices.Contains(paths, want) {
 			t.Errorf("%s is not forwarded, got %v", want, paths)
 		}
 	}
@@ -56,7 +28,7 @@ func checkExtendsForwarding(t *testing.T, tc extendsForwardingCase) {
 		}
 	}
 	for _, unwanted := range tc.withhold {
-		if containsPath(paths, unwanted) {
+		if slices.Contains(paths, unwanted) {
 			t.Errorf("%s is forwarded, got %v", unwanted, paths)
 		}
 	}

@@ -82,12 +82,7 @@ func (v *WorktreeView) build(dir, revision string) (fs.FS, error) {
 		return nil, v.status.Err
 	}
 	changed := gitrepo.ChangedPaths(v.status.Entries)
-	candidates := overlayCandidates(changed)
-	overlay, outcome, err := worktreeoverlay.New(committed, candidates, v.diskAt(dir), v.overlayOptions(dir)...)
-	if err != nil {
-		return nil, err
-	}
-	overlay, outcome, candidates, err = v.withExtendsBases(committed, dir, overlay, outcome, candidates, changed)
+	overlay, outcome, candidates, err := v.layerOverCommitted(committed, dir, changed)
 	if err != nil {
 		return nil, err
 	}
