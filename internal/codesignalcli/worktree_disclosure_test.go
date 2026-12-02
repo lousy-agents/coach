@@ -137,7 +137,7 @@ func TestWorktreeDisclosureDiagnostics(t *testing.T) {
 			output: porcelainZ("?? package-lock.json", "?? pnpm-lock.yaml", "?? yarn.lock", "?? bun.lock", "?? bun.lockb"),
 			want: []codesignal.Diagnostic{{
 				Kind:    codesignal.DiagKindWorktreeNotClean,
-				Message: "working tree is not clean: bun.lock, bun.lockb, package-lock.json, pnpm-lock.yaml, yarn.lock (a lockfile an install writes: commit it, or scan with --worktree)",
+				Message: "working tree is not clean: bun.lock, bun.lockb, package-lock.json, pnpm-lock.yaml, yarn.lock (a lockfile an install writes: commit it)",
 			}},
 		},
 		{

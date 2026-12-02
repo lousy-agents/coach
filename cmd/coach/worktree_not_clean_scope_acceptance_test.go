@@ -54,7 +54,7 @@ var _ = Describe("worktree_not_clean lists the changes a user could expect the s
 			message := listed(repo)
 
 			Expect(message).To(ContainSubstring(name), "%s changes which package manager a scan finds", name)
-			Expect(message).To(ContainSubstring("a lockfile an install writes: commit it, or scan with --worktree"), "the line says what the file is and what to do: %s", message)
+			Expect(message).To(ContainSubstring("a lockfile an install writes: commit it"), "the line says what the file is and what to do: %s", message)
 		},
 		Entry("npm", "package-lock.json"),
 		Entry("pnpm", "pnpm-lock.yaml"),
@@ -63,6 +63,28 @@ var _ = Describe("worktree_not_clean lists the changes a user could expect the s
 		Entry("bun, binary", "bun.lockb"),
 		Entry("npm, in a nested package", "tools/package-lock.json"),
 	)
+
+	It("shows the lockfile, with the advice, when six other files are untracked too", func() {
+		repo := repoWithCommittedFiles()
+		for _, name := range []string{"a.txt", "b.txt", "c.txt", "d.txt", "e.txt", "f.txt"} {
+			write(repo, name, "left behind\n")
+		}
+		write(repo, "package-lock.json", "{}\n")
+
+		message := listed(repo)
+
+		Expect(message).To(ContainSubstring("package-lock.json"), "the lockfile is listed first, ahead of the cut at five paths: %s", message)
+		Expect(message).To(ContainSubstring("(a lockfile an install writes: commit it)"), "%s", message)
+	})
+
+	It("adds no lockfile advice when six untracked files show and none is a lockfile", func() {
+		repo := repoWithCommittedFiles()
+		for _, name := range []string{"a.txt", "b.txt", "c.txt", "d.txt", "e.txt", "f.txt"} {
+			write(repo, name, "left behind\n")
+		}
+
+		Expect(listed(repo)).NotTo(ContainSubstring("lockfile"))
+	})
 
 	It("adds no lockfile advice to a line that lists no lockfile", func() {
 		repo := repoWithCommittedFiles()

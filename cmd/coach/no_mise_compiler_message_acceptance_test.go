@@ -57,7 +57,7 @@ var _ = Describe("The scan's compiler message is a numbered route a literal read
 
 		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
 		Expect(string(stderr)).To(MatchRegexp(`(?m)^   mise use -g npm:typescript@7\.0\.2$`), "stderr: %s", stderr)
-		Expect(string(stderr)).To(ContainSubstring("in your global mise config. That changes tsc for every directory without its own mise pin, including this one. Coach changes no files in this project. Once the project's dependencies are installed, its npm scripts and npx use the project's own TypeScript; until then they also resolve to 7.0.2. Undo with mise unuse -g npm:typescript."), "stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring("in your global mise config. That changes tsc for every directory without its own mise pin, including this one. Coach changes no files in this project. Undo with mise unuse -g npm:typescript."), "stderr: %s", stderr)
 	})
 
 	It("with no mise, without a terminal, says the same three steps", func() {

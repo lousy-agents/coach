@@ -47,7 +47,7 @@ var _ = Describe("The scan the written-policy line names picks up the policy wit
 		Expect(report.ProjectCoverage).NotTo(BeNil(), "the project analysis ran: %.400s", stdout)
 	})
 
-	It("ends the instructed path with no warning Coach's own instructions caused", func() {
+	It("ends the instructed path with one line about the lockfile the install left, which says what to do", func() {
 		skipWithoutRealTypeScriptCompiler()
 		repo := newTempGitRepo()
 		commitFile(repo, ".gitignore", "node_modules/\n")
@@ -67,8 +67,7 @@ var _ = Describe("The scan the written-policy line names picks up the policy wit
 		Expect(scanExit).To(Equal(0), "stderr: %s", scanStderr)
 		Expect(string(stdout)).To(ContainSubstring("same as HEAD."), "the policy is the committed one: %s", stdout)
 		Expect(string(stdout)).NotTo(ContainSubstring("not committed at HEAD"), "%s", stdout)
-		Expect(string(stdout)).NotTo(ContainSubstring("worktree_not_clean"), "the lockfile the install left behind is not a change the scan was expected to read: %s", stdout)
-		Expect(string(stdout)).NotTo(ContainSubstring("worktree_report_reflects_committed_head"), "the lockfile the install left behind is not a change the committed report is missing: %s", stdout)
-		Expect(string(stdout)).NotTo(ContainSubstring("inspect_diagnostics"), "nothing is left for the reader to resolve: %s", stdout)
+		Expect(string(stdout)).To(ContainSubstring("working tree is not clean: package-lock.json (a lockfile an install writes: commit it)"), "a lockfile on disk changes which package manager a scan finds, so it is listed, with what to do: %s", stdout)
+		Expect(string(stdout)).NotTo(ContainSubstring("the policy is not committed"), "the policy itself raises nothing: %s", stdout)
 	})
 })
