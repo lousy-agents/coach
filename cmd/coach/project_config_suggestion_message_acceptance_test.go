@@ -42,7 +42,7 @@ var _ = Describe("coach codesignal --baseline --suggest-project-config (Go): the
 		It("names the file it wrote, says later scans read it and it is uncommitted and roots-only, says how to revert, and names the next command", func() {
 			repo := goRepo()
 
-			_, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--suggest-project-config")
+			_, stderr, exitCode := runCoachOnTerminal(repo, nil, "codesignal", "--baseline", "--suggest-project-config")
 
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 			code, message := primaryDiagnostic(stderr)
@@ -55,7 +55,7 @@ var _ = Describe("coach codesignal --baseline --suggest-project-config (Go): the
 		It("names the file it wrote and says scans read it only through --project-config or after it is moved into place", func() {
 			repo := goRepo()
 
-			_, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--suggest-project-config", "--output", "candidate.json")
+			_, stderr, exitCode := runCoachOnTerminal(repo, nil, "codesignal", "--baseline", "--suggest-project-config", "--output", "candidate.json")
 
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 			code, message := primaryDiagnostic(stderr)
@@ -72,7 +72,7 @@ var _ = Describe("coach codesignal --baseline --suggest-project-config (Go): the
 			repo := goRepo()
 			Expect(os.MkdirAll(filepath.Join(repo, ".lousy-agents"), 0o755)).To(Succeed())
 
-			_, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--suggest-project-config", "--output", ".lousy-agents/coach.json")
+			_, stderr, exitCode := runCoachOnTerminal(repo, nil, "codesignal", "--baseline", "--suggest-project-config", "--output", ".lousy-agents/coach.json")
 
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 			_, message := primaryDiagnostic(stderr)
@@ -88,7 +88,7 @@ var _ = Describe("coach codesignal --baseline --suggest-project-config (Go): the
 				Skip("this filesystem is case-sensitive, so no other spelling names the policy file")
 			}
 
-			_, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--suggest-project-config", "--output", ".Lousy-Agents/Coach.json")
+			_, stderr, exitCode := runCoachOnTerminal(repo, nil, "codesignal", "--baseline", "--suggest-project-config", "--output", ".Lousy-Agents/Coach.json")
 
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 			_, message := primaryDiagnostic(stderr)
@@ -100,7 +100,7 @@ var _ = Describe("coach codesignal --baseline --suggest-project-config (Go): the
 		It("says scans read it while .lousy-agents/coach.json is absent, warn that it is deprecated, and how to keep using it", func() {
 			repo := goRepo()
 
-			_, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--suggest-project-config", "--output", "project.json")
+			_, stderr, exitCode := runCoachOnTerminal(repo, nil, "codesignal", "--baseline", "--suggest-project-config", "--output", "project.json")
 
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 			_, message := primaryDiagnostic(stderr)
@@ -118,7 +118,7 @@ var _ = Describe("coach codesignal --baseline --suggest-project-config (Go): the
 			commitFile(repo, ".lousy-agents/coach.json", "{\"schema_version\":\"1\",\"roots\":[\".\"]}\n")
 			Expect(os.Remove(filepath.Join(repo, ".lousy-agents", "coach.json"))).To(Succeed())
 
-			_, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--suggest-project-config")
+			_, stderr, exitCode := runCoachOnTerminal(repo, nil, "codesignal", "--baseline", "--suggest-project-config")
 
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 			_, message := primaryDiagnostic(stderr)
@@ -137,7 +137,7 @@ var _ = Describe("coach codesignal --baseline --suggest-project-config (Go): the
 			repo := goRepo()
 			original := seedDefaultPolicy(repo)
 
-			_, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--suggest-project-config")
+			_, stderr, exitCode := runCoachOnTerminal(repo, nil, "codesignal", "--baseline", "--suggest-project-config")
 
 			Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
 			code, message := primaryDiagnostic(stderr)
@@ -159,7 +159,7 @@ var _ = Describe("coach codesignal --baseline --suggest-project-config (Go): the
 			repo := goRepo()
 			Expect(os.WriteFile(filepath.Join(repo, "candidate.json"), []byte("do-not-touch\n"), 0o644)).To(Succeed())
 
-			_, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--suggest-project-config", "--output", "candidate.json")
+			_, stderr, exitCode := runCoachOnTerminal(repo, nil, "codesignal", "--baseline", "--suggest-project-config", "--output", "candidate.json")
 
 			Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
 			code, message := primaryDiagnostic(stderr)
@@ -174,7 +174,8 @@ var _ = Describe("coach codesignal --baseline --suggest-project-config (Go): the
 
 			help := string(stdout) + string(stderr)
 			Expect(help).NotTo(ContainSubstring("never auto-applied"))
-			Expect(help).To(ContainSubstring("generate a project config from Go module/workspace discovery at HEAD (requires --baseline). " +
+			Expect(help).To(ContainSubstring("generate a project config from Go module/workspace discovery at HEAD (requires --baseline and a person at a terminal: " +
+				"refused with exit 2, writing nothing, when stdin is not a terminal, under --no-interactive, or with CI set). " +
 				"Go: writes a roots-only config to .lousy-agents/coach.json, which later scans read, and prints it on stdout; " +
 				"refuses if the file exists; does not prompt. " +
 				"With --project-language typescript: runs an interactive guided-authoring session and writes only after you type approve"))
