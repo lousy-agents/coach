@@ -7,7 +7,7 @@ import (
 
 const layerBypassRuleID = "architecture.layer_bypass"
 
-// GitHub issue #1111, criterion 9: a layer_bypass whose path passes through a test file follows --scope too. A route
+// GitHub issue #1111, criterion 9: a layer_bypass whose route is registered in a test file follows --scope too. A route
 // registered in a test file that reaches a query without the required layer is no finding under the default scope, and is
 // one, stamped test_only, under --scope all; the same shape in a production file is reported, and stamped production,
 // under both.

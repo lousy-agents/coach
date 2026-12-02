@@ -49,8 +49,8 @@ var _ = Describe("a file under a dot directory that a tsconfig exclude removes i
 	}
 
 	const (
-		dotExcludeTSConfig   = `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["**/*",".config/**/*"],"exclude":[".config/."]}` + "\n"
-		noExcludeTSConfig    = `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["**/*",".config/**/*"]}` + "\n"
+		dotExcludeTSConfig   = `{"compilerOptions":{"module":"esnext","moduleResolution":"bundler"},"include":["**/*",".config/**/*"],"exclude":[".config/."]}` + "\n"
+		noExcludeTSConfig    = `{"compilerOptions":{"module":"esnext","moduleResolution":"bundler"},"include":["**/*",".config/**/*"]}` + "\n"
 		dotDirLayerPolicy    = `{"schema_version":"1","roots":["."],"layers":[{"name":"cfg","prefixes":[".config"]},{"name":"ui","prefixes":["ui"]}],"forbidden_imports":[{"from":"cfg","to":"ui"}]}`
 		dotDirForbiddenFile  = "import { button } from \"../ui/button\";\n\nexport const c = button;\n"
 		dotDirUIButtonFile   = "export const button = 1;\n"
@@ -68,28 +68,34 @@ var _ = Describe("a file under a dot directory that a tsconfig exclude removes i
 			Expect(scopeRootAnalysed(with)).To(Equal(with.ProjectCoverage.Counts["files_analyzed"]), "source scope and the program agree on the analysed count")
 			Expect(with.ProjectCoverage.Counts["files_seen"]-control.ProjectCoverage.Counts["files_seen"]).To(Equal(1), "the known difference: the sidecar's input lists the excluded file")
 		},
-		Entry("exclude spelled \".config/.\"", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["**/*",".config/**/*"],"exclude":[".config/."]}`+"\n",
+		Entry("exclude spelled \".config/.\"", `{"compilerOptions":{"module":"esnext","moduleResolution":"bundler"},"include":["**/*",".config/**/*"],"exclude":[".config/."]}`+"\n",
 			map[string]string{".config/c.ts": dotDirCleanExcluded},
 			map[string]string{}),
-		Entry("exclude spelled \".config\"", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["**/*",".config/**/*"],"exclude":[".config"]}`+"\n",
+		Entry("exclude spelled \".config\"", `{"compilerOptions":{"module":"esnext","moduleResolution":"bundler"},"include":["**/*",".config/**/*"],"exclude":[".config"]}`+"\n",
 			map[string]string{".config/c.ts": dotDirCleanExcluded},
 			map[string]string{}),
-		Entry("a d.ts sibling that a nested files list does not name", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["src/**/*.ts"]}`+"\n",
+		Entry("a d.ts sibling that a nested files list does not name", `{"compilerOptions":{"module":"esnext","moduleResolution":"bundler"},"include":["src/**/*.ts"]}`+"\n",
 			map[string]string{
-				".config/tsconfig.json": `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"files":["./c.ts"]}` + "\n",
+				".config/tsconfig.json": `{"compilerOptions":{"module":"esnext","moduleResolution":"bundler"},"files":["./c.ts"]}` + "\n",
 				".config/c.ts":          dotDirCleanExcluded,
 				".config/d.ts":          dotDirCleanExcluded,
 			},
 			map[string]string{
-				".config/tsconfig.json": `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"files":["./c.ts"]}` + "\n",
+				".config/tsconfig.json": `{"compilerOptions":{"module":"esnext","moduleResolution":"bundler"},"files":["./c.ts"]}` + "\n",
 				".config/c.ts":          dotDirCleanExcluded,
 			}),
 	)
 
-	It("reads complete with exit 0 when the excluded dot-directory file has a syntax error", func() {
+	It("a syntax error in a dot-directory file does not make the read incomplete, with the file excluded", func() {
 		report := scan(dotExcludeTSConfig, map[string]string{".config/c.ts": dotDirSyntaxErrorCfg})
 
-		Expect(report.ProjectCoverage.Complete).To(BeTrue(), "an excluded file is not read, so its syntax error does not make the read incomplete")
+		Expect(report.ProjectCoverage.Complete).To(BeTrue(), "a dot-directory file is never first-party for the parse rule, so its syntax error does not make the read incomplete")
+	})
+
+	It("a syntax error in a dot-directory file does not make the read incomplete, with the file included (control)", func() {
+		report := scan(noExcludeTSConfig, map[string]string{".config/c.ts": dotDirSyntaxErrorCfg})
+
+		Expect(report.ProjectCoverage.Complete).To(BeTrue(), "the same syntax error reads complete whether or not an exclude removes the file, so the row does not depend on the exclude")
 	})
 
 	When("a forbidden import sits in a dot-directory file that the exclude removes", func() {

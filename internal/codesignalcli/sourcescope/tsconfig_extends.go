@@ -37,9 +37,6 @@ func resolveExtendedTSConfig(snapshotRoot, dir, extends string) (config tsConfig
 		target = filepath.Join(dir, target)
 	}
 	target = resolveTSConfigExtendsTarget(target)
-	if !isProjectAnalysisConfigName(filepath.Base(target)) {
-		return tsConfig{}, "", "", false
-	}
 
 	resolvedRoot, err := filepath.EvalSymlinks(snapshotRoot)
 	if err != nil {

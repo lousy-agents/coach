@@ -33,3 +33,23 @@ func parityRowsWithAnotherRoot() []parityRepository {
 		},
 	}
 }
+
+// parityRowsWithKnownDifferences are repositories where the project analysis deliberately opens nothing that source scope
+// still reads. A circular extends chain stalled the sidecar, so it is no longer opened and the scan is incomplete (#1096);
+// source scope ends the chain and keeps the config's own patterns, so it can label more files production than are listed.
+func parityRowsWithKnownDifferences() []parityRepository {
+	const sourceFile = "export const value = 1;\n"
+	return []parityRepository{
+		{
+			name: "a circular extends chain is not opened by the sidecar, which names it, while source scope keeps the config's own include (#1096)",
+			files: map[string]string{
+				"tsconfig.json":   `{"extends":"./tsconfig.a.json","include":["src"]}`,
+				"tsconfig.a.json": `{"extends":"./tsconfig.json"}`,
+				"src/a.ts":        sourceFile,
+			},
+			roots:    []string{"."},
+			listed:   []string{},
+			labelled: []string{"src/a.ts"},
+		},
+	}
+}

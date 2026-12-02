@@ -77,7 +77,7 @@ func sidecarListedProductionFiles(repo, head string, roots []string) []string {
 		Dir:        runtime.AnalyzerDir,
 		Path:       filepath.Dir(runtime.ExecPath),
 		Roots:      roots,
-		Timeout:    2 * time.Minute,
+		Timeout:    30 * time.Second,
 		Budgets:    tsProjectBudgets,
 	})
 	Expect(err).NotTo(HaveOccurred())
