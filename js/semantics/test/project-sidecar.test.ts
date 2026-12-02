@@ -2360,8 +2360,19 @@ describe("tsconfig extends cycles (#1096)", { concurrency: false }, () => {
     ]);
     assert.equal(exitCode, 0, JSON.stringify(response));
 
-    assert.match(cycleDiagnostics(response)[0]?.message ?? "", /tsconfig\.json -> pkg\/tsconfig\.json -> tsconfig\.json/, JSON.stringify(response.coverage.diagnostics));
+    assert.match(cycleDiagnostics(response)[0]?.message ?? "", /pkg\/tsconfig\.json -> tsconfig\.json -> pkg\/tsconfig\.json/, JSON.stringify(response.coverage.diagnostics));
     assert.equal(response.coverage.complete, false);
+  });
+
+  test("an extends of \"..\" in a nested directory names that directory's parent, not the repository root (#1154)", withinTenSeconds, async () => {
+    const { response, exitCode } = await scan([
+      file("a/tsconfig.json", JSON.stringify({ extends: "./b/tsconfig.json", compilerOptions: bundler, include: ["src"] })),
+      file("a/b/tsconfig.json", JSON.stringify({ extends: ".." })),
+      file("a/src/x.ts", `export const x = 1;\n`),
+    ]);
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(cycleDiagnostics(response).length, 1, JSON.stringify(response.coverage.diagnostics));
   });
 
   test("an extends of \"..\" from a base that is not named tsconfig is found too (#1154)", withinTenSeconds, async () => {

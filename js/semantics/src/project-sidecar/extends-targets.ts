@@ -15,13 +15,15 @@ export function extendsTargets(config: string, contentByPath: ReadonlyMap<string
 
 /**
  * A relative `extends` names a file beside the config, with `.json` added when it is left off; a package name or an
- * absolute path names none we hold. The one directory the compiler reads is ".", which it resolves to the tsconfig.json
- * of the config's own directory, so a config can extend itself that way (#1154).
+ * absolute path names none we hold. The two directories the compiler reads are "." and "..", which it resolves to the
+ * tsconfig.json of the config's own directory and of its parent, so a config can extend itself or loop through its
+ * parent that way (#1154). Nothing else resolves: "./", "./.", "../.." and a name written with a directory in it do not.
  */
 function resolveExtends(fromConfig: string, specifier: string): string | undefined {
   const written = specifier.replace(/\\/g, "/");
   const directory = fromConfig.split("/").slice(0, -1);
   if (written === ".") return [...directory, "tsconfig.json"].join("/");
+  if (written === "..") return directory.length === 0 ? undefined : [...directory.slice(0, -1), "tsconfig.json"].join("/");
   if (!written.startsWith("./") && !written.startsWith("../")) return undefined;
   const joined = joinSegments(directory, written.split("/"));
   if (joined === undefined) return undefined;

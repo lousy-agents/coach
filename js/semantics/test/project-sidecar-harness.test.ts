@@ -6,12 +6,18 @@ import { describe, test } from "node:test";
 
 import { spawnAndCollect } from "./__tests__/project-sidecar-harness.js";
 
+/** A killed process nobody has waited for stays a zombie that `kill(pid, 0)` still finds: where /proc says so, it has ended. */
 function isRunning(pid: number): boolean {
   try {
     process.kill(pid, 0);
-    return true;
   } catch {
     return false;
+  }
+  try {
+    const afterCommand = readFileSync(`/proc/${pid}/stat`, "utf8").split(")").pop() ?? "";
+    return afterCommand.trim().split(" ")[0] !== "Z";
+  } catch {
+    return true;
   }
 }
 
