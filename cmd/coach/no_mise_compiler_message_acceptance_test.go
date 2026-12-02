@@ -50,6 +50,16 @@ var _ = Describe("The scan's compiler message is a numbered route a literal read
 		Expect(string(stderr)).NotTo(ContainSubstring(notExecutable), "stderr: %s", stderr)
 	})
 
+	It("with no mise, says in step 2 that the pin edits the global mise config, that Coach changes nothing in the project, and how to undo it, with the command alone on its line", func() {
+		repo := repoDeclaring("^5")
+
+		_, stderr, exitCode := runCoachBinary(commandPath, repo, newTSToolchain(false).env, "codesignal", "--baseline", "--no-interactive")
+
+		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
+		Expect(string(stderr)).To(MatchRegexp(`(?m)^   mise use -g npm:typescript@7\.0\.2$`), "stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring("in your global mise config. That changes tsc for every directory without its own mise pin; Coach changes nothing in this project. Undo with mise unuse -g npm:typescript."), "stderr: %s", stderr)
+	})
+
 	It("with no mise, without a terminal, says the same three steps", func() {
 		repo := repoDeclaring("^5")
 
