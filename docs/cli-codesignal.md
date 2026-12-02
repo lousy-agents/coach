@@ -533,11 +533,11 @@ foreign-repository TypeScript journey.
 
 ### Coach does not read node_modules
 
-Coach analyses the committed tree and does not read `node_modules`. The TypeScript compiler, the framework types that the layer-bypass rule needs, and a configuration that an npm package supplies are therefore not read by the scan. Each is a limit, and each section that names a remedy links here.
+Nothing under `node_modules` is read for analysis. The TypeScript compiler is the one exception, which Coach reads from `node_modules/typescript` to run. Without `--worktree`, a scan analyses the committed tree. Framework types, and a configuration that an npm package supplies, are therefore not analysis input, and each section that names a remedy links here.
 
 ### Unsupported TypeScript
 
-The compiler is one of the limits in [Coach does not read node_modules](#coach-does-not-read-node_modules).
+The compiler is the one exception to [Coach does not read node_modules](#coach-does-not-read-node_modules): Coach runs the compiler the project installs, and reads its version from `node_modules`.
 
 When no supported TypeScript compiler is available, Coach says the way out on three surfaces: the `--check-project` readiness text and its JSON `prepare_compiler` detail, the scan's stderr, and the `--prepare-compiler` line. The wording covers three cases:
 
@@ -1562,7 +1562,7 @@ Both languages:
 
 ### Layer-bypass sources and sinks
 
-The framework types for the TypeScript sinks come from `node_modules`, which Coach does not read; see [Coach does not read node_modules](#coach-does-not-read-node_modules).
+The framework types for the TypeScript sinks come from `node_modules`, which Coach does not read for analysis; see [Coach does not read node_modules](#coach-does-not-read-node_modules).
 
 `architecture.layer_bypass` reports a path from a source to a sink in the registries below, for a `required_layer` that is set. The registries are fixed in the released `coach`: `source_sink_pack` accepts only `builtin-v1`.
 
