@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -32,10 +33,8 @@ func hungAnalyzerPIDs() []int {
 		if err != nil {
 			continue
 		}
-		for _, argument := range strings.Split(string(cmdline), "\x00") {
-			if argument == analyzerTestHookFlagPrefix+analyzerTestHookHang {
-				pids = append(pids, pid)
-			}
+		if slices.Contains(strings.Split(string(cmdline), "\x00"), analyzerTestHookFlagPrefix+analyzerTestHookHang) {
+			pids = append(pids, pid)
 		}
 	}
 	return pids
@@ -74,12 +73,7 @@ func expectInterruptedScanStopsTheAnalyzer(scanArguments func(repo string) []str
 	command.Stderr = &stderr
 	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	ExpectWithOffset(1, command.Start()).To(Succeed())
-	DeferCleanup(func() {
-		_ = syscall.Kill(-command.Process.Pid, syscall.SIGKILL)
-		for _, pid := range hungAnalyzerPIDs() {
-			_ = syscall.Kill(pid, syscall.SIGKILL)
-		}
-	})
+	DeferCleanup(killScanAndAnalyzers, command)
 	finished := make(chan error, 1)
 	go func() { finished <- command.Wait() }()
 
@@ -99,4 +93,11 @@ func baselineScanArguments(string) []string { return scanCommonArguments("--base
 func diffScanArguments(repo string) []string {
 	commitFile(repo, "src/added_after_the_base.ts", "export const added = 1;\n")
 	return scanCommonArguments("--base", "HEAD~1")
+}
+
+func killScanAndAnalyzers(command *exec.Cmd) {
+	_ = syscall.Kill(-command.Process.Pid, syscall.SIGKILL)
+	for _, pid := range hungAnalyzerPIDs() {
+		_ = syscall.Kill(pid, syscall.SIGKILL)
+	}
 }
