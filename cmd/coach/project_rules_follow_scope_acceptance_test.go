@@ -1,6 +1,8 @@
 package main
 
 import (
+	"strings"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -151,6 +153,28 @@ var _ = Describe("The project layer rules follow --scope for TypeScript (GitHub 
 			},
 			Entry("under the default scope", []string(nil), []string{"app/page.ts"}),
 			Entry("under --scope all, where the test file's finding is alongside it", []string{"--scope", "all"}, []string{"app/page.ts", "app/page.test.ts"}),
+		)
+	})
+
+	When("a production file imports a test-classified file of the forbidden layer", func() {
+		DescribeTable("the production file's import is still a finding, because the scope decides which files are judged and not what they may import",
+			func(target string, scope []string) {
+				repo := tsRepoWithPolicy(policy, map[string]string{
+					"tsconfig.json": tsconfig,
+					target:          lib,
+					"app/page.ts":   "import { name } from \"../" + strings.TrimSuffix(target, ".ts") + "\";\nexport const used = name;\n",
+				})
+
+				stdout := scan(repo, scope...)
+
+				changes := projectChangesOf(stdout, layerViolationRule)
+				Expect(projectChangePaths(changes)).To(ConsistOf("app/page.ts"), "%.600s", stdout)
+				Expect(changes[0].SourceScope).To(Equal("production"))
+			},
+			Entry("a __mocks__ file, at the default scope", "lib/__mocks__/m.ts", []string(nil)),
+			Entry("a __mocks__ file, under --scope all", "lib/__mocks__/m.ts", []string{"--scope", "all"}),
+			Entry("a .spec.ts file, at the default scope", "lib/m.spec.ts", []string(nil)),
+			Entry("a .spec.ts file, under --scope all", "lib/m.spec.ts", []string{"--scope", "all"}),
 		)
 	})
 })
