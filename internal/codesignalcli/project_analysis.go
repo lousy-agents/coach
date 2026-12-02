@@ -162,7 +162,7 @@ func applyProjectBackend(ctx context.Context, input codesignal.Input, opts codes
 	}
 	if project.Worktree != nil {
 		request.HeadSnapshot = project.Worktree.OpenHead
-		request.HeadUnreadable = project.Worktree.unreadableSources()
+		request.HeadUnreadable = project.Worktree.unreadableSources(dir, headRevision)
 	}
 	result, err := project.Backend.Analyze(ctx, request)
 	if err != nil {
