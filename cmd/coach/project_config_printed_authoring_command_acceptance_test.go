@@ -50,7 +50,7 @@ var _ = Describe("coach codesignal: the authoring command printed for a missing 
 			command := printedAuthoringCommand(stderr)
 			Expect(command).NotTo(BeEmpty(), "a missing policy that nothing commits is offered authoring:\n%s", stderr)
 			createDirectoryTheLineNames(repo, named, stderr)
-			output, exitCode := runInShell(repo, "'"+commandPath+"'"+strings.TrimPrefix(command, "coach"))
+			output, exitCode := runInShellOnTerminal(repo, "'"+commandPath+"'"+strings.TrimPrefix(command, "coach"))
 			Expect(exitCode).To(Equal(0), "the printed command must work when pasted:\ncommand: %s\noutput: %s\nstderr:\n%s", command, output, stderr)
 
 			Expect(filepath.Join(repo, named)).To(BeARegularFile(), "the command writes the policy at the named path:\ncommand: %s", command)

@@ -168,4 +168,18 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 			Expect(change.Lifecycle).To(Equal(codesignal.Lifecycle("unknown")), "the base may have held this bypass in the handler it did not enter: %+v", change)
 		}
 	})
+
+	It("points a bypass finding that is unknown only because its phase was incomplete to the per-change diagnostic that exists", func() {
+		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsInlineArrowHandlerFile})
+		base := runGitInRepo(repo, "rev-parse", "HEAD")
+		commitFile(repo, "pkg/handlers/bypass.ts", tsHandlersBypassFile)
+
+		stdout, _, _ := runCoachCodesignalRaw(repo, base, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
+
+		report := decodeCoachReport(stdout)
+		changes := bypassChanges(report)
+		Expect(changes).NotTo(BeEmpty())
+		Expect(changes[0].Evidence).To(ContainSubstring("project_change_lifecycle_indeterminate"), "the report-level project_lifecycle_indeterminate diagnostic is not raised for this cause: %s", changes[0].Evidence)
+		Expect(changes[0].Evidence).NotTo(ContainSubstring("see the project_lifecycle_indeterminate"))
+	})
 })

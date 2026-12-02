@@ -24,6 +24,13 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 	const tsDynamicImportCallInBodyFile = "interface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\n\nexport async function lazyUsers(req: unknown, res: unknown): Promise<void> {\n  const users = await import(\"../util/users\");\n  console.log(await users.allUsers(), req, res);\n}\napp.get(\"/lazy-users\", lazyUsers);\n"
 	const oneDynamicCall = "at least 1 call through a dynamic import was not followed"
 
+	const tsAxiosValidateStatusFile = "interface Axios {\n  get(url: string, config?: { validateStatus?: (status: number) => boolean }): void;\n}\ndeclare const axios: Axios;\n\naxios.get(\"/x\", { validateStatus: (status: number) => status < 500 });\n"
+	const tsAxiosProgressMethodFile = "interface Axios {\n  post(url: string, data?: unknown, config?: { onUploadProgress?: (event: unknown) => void }): void;\n}\ndeclare const axios: Axios;\n\naxios.post(\"/x\", { a: 1 }, {\n  onUploadProgress(event) {\n    console.log(event);\n  },\n});\n"
+	const tsAxiosAnyConfigFile = "interface Axios {\n  post(url: string, data?: unknown, config?: { timeout?: number }): void;\n}\ndeclare const axios: Axios;\ndeclare const config: any;\n\naxios.post(\"/x\", { a: 1 }, config);\n"
+	const tsOptionalHandlerFile = "type Handler = (req: unknown, res: unknown) => void;\ninterface App {\n  get(path: string, handler?: Handler): void;\n}\ndeclare const app: App;\ndeclare const flag: boolean;\n\nconst maybe: Handler | undefined = flag ? (req, res) => { console.log(req, res); } : undefined;\napp.get(\"/users\", maybe);\n"
+	const tsAnyHandlerFile = "interface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\ndeclare const handler: any;\n\napp.get(\"/users\", handler);\n"
+	const tsOptionsHandlerFile = "interface Fastify {\n  get(path: string, options: { handler: (req: unknown, res: unknown) => void }): void;\n}\ndeclare const fastify: Fastify;\n\nfastify.get(\"/users\", {\n  handler: (req, res) => {\n    console.log(req, res);\n  },\n});\n"
+
 	scan := func(repo string, extra ...string) (text []byte, report *codesignal.Report, exitCode int) {
 		args := append([]string{"--project-config", "project.json", "--project-language", "typescript"}, extra...)
 		jsonOut, _, exitCode := runCoachCodesignalBaselineRaw(repo, append(append([]string{}, args...), "--format=json")...)
@@ -77,6 +84,50 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"))
 			Expect(report.ProjectCoverage.Complete).To(BeTrue(), "%+v", report.ProjectCoverage)
 			Expect(string(text)).NotTo(ContainSubstring("route handler"), "there is no route registration: %s", text)
+		})
+	})
+
+	DescribeTable("an HTTP client call whose config carries a function is not a route registration, because its parameter takes no handler",
+		func(file string) {
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": file})
+
+			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
+
+			Expect(exitCode).To(Equal(0), "stdout: %.600s", text)
+			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"))
+			Expect(string(text)).NotTo(ContainSubstring("route handler"), "%s", text)
+		},
+		Entry("a validateStatus callback in the config", tsAxiosValidateStatusFile),
+		Entry("a method in the config", tsAxiosProgressMethodFile),
+		Entry("a config the compiler types as any", tsAxiosAnyConfigFile),
+	)
+
+	DescribeTable("a handler the parameter takes is a registration whatever its own type is",
+		func(file string) {
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": file})
+
+			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
+
+			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler))
+			expectNoAllClear(text)
+		},
+		Entry("a handler typed as itself or undefined", tsOptionalHandlerFile),
+		Entry("a handler the compiler types as any, into a parameter that takes one", tsAnyHandlerFile),
+		Entry("route options that carry the handler, into a parameter whose type has one", tsOptionsHandlerFile),
+	)
+
+	When("a cache's get is called with a key and a callback, beside real routes", func() {
+		It("is not a route registration, because its first argument is not a route path", func() {
+			file := "interface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ninterface Cache {\n  get(key: string, done: (value: unknown) => void): void;\n}\ndeclare const app: App;\ndeclare const cache: Cache;\n\nexport function health(req: unknown, res: unknown): number {\n  return 1;\n}\napp.get(\"/health\", health);\ncache.get(\"session\", (value) => {\n  console.log(value);\n});\n"
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/cache.ts": file})
+
+			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
+
+			Expect(exitCode).To(Equal(0), "stdout: %.600s", text)
+			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"))
+			Expect(string(text)).NotTo(ContainSubstring("route handler"), "%s", text)
 		})
 	})
 
@@ -189,6 +240,8 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 			screen := firstScreenOf(string(text))
 			Expect(screen).To(ContainSubstring("; "+helperClause), "%s", screen)
 			Expect(screen).To(ContainSubstring("; "+oneHandler), "%s", screen)
+			Expect(screen).To(ContainSubstring("partly evaluated: architecture.layer_bypass"), "the search ran on the handlers it entered: %s", screen)
+			Expect(screen).NotTo(ContainSubstring("cause: ts_reachability_local_call_not_followed_gap"), "a call left unfollowed bounds the search and is no cause of incompleteness: %s", screen)
 			expectNoAllClear(text)
 		})
 	})

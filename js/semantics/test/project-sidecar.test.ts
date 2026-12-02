@@ -1668,6 +1668,71 @@ describe("TS reachability", () => {
     );
   });
 
+  test("every handler a registration carries is searched or counted: named ones in an array or after options resolve, an inline one in an array is a gap", async () => {
+    const { response } = await runSidecar({
+      files: [
+        reachabilityTsconfig(),
+        file(
+          "src/app.ts",
+          [
+            `interface App {`,
+            `  get(path: string, ...handlers: unknown[]): void;`,
+            `}`,
+            `declare const app: App;`,
+            `declare function auth(req: unknown, res: unknown, next: () => void): void;`,
+            `export function getUsers(req: unknown, res: unknown): number {`,
+            `  return 1;`,
+            `}`,
+            `app.get("/users", [auth], getUsers);`,
+            `app.get("/orders", { schema: {} }, getUsers);`,
+            `app.get("/inline", [(req: unknown, res: unknown) => 1]);`,
+            ``,
+          ].join("\n"),
+        ),
+      ],
+    });
+
+    const gaps = (response.coverage.diagnostics ?? []).filter((d) => d.code === "ts_reachability_unresolved_handler_gap");
+    assert.equal(gaps.length, 1, JSON.stringify(response.coverage));
+  });
+
+  test("a call whose first argument is a key, not a route path, is no registration; a catch-all path is one", async () => {
+    const { response } = await runSidecar({
+      files: [
+        reachabilityTsconfig(),
+        file(
+          "src/app.ts",
+          [
+            `interface Cache {`,
+            `  get(key: string, done: (value: unknown) => void): void;`,
+            `}`,
+            `declare const cache: Cache;`,
+            `cache.get("session", (value) => {`,
+            `  console.log(value);`,
+            `});`,
+            ``,
+          ].join("\n"),
+        ),
+        file(
+          "src/catch-all.ts",
+          [
+            `interface Cache {`,
+            `  get(key: string, done: (value: unknown) => void): void;`,
+            `}`,
+            `declare const router: Cache;`,
+            `router.get("*", (value) => {`,
+            `  console.log(value);`,
+            `});`,
+            ``,
+          ].join("\n"),
+        ),
+      ],
+    });
+
+    const gapPaths = (response.coverage.diagnostics ?? []).filter((d) => d.code === "ts_reachability_unresolved_handler_gap").map((d) => d.path);
+    assert.deepEqual(gapPaths, ["src/catch-all.ts"], JSON.stringify(response.coverage));
+  });
+
   test("a handler the compiler cannot type is still counted as a handler the walk did not enter", async () => {
     const { response } = await runSidecar({
       files: [

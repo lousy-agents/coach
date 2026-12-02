@@ -3,7 +3,8 @@ import type { Project } from "typescript/unstable/sync";
 
 import type { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import { containsDynamicImport } from "./reachability-dynamic.js";
-import { isHandlerLike, receiverHasMethod } from "./reachability-handler-like.js";
+import { isHandlerArgument, receiverHasMethod } from "./reachability-handler-like.js";
+import { registrationHandlers } from "./reachability-registration-handlers.js";
 import type { AstCompiler } from "./reachability-types.js";
 import { routePathKind } from "./reachability-route-shape.js";
 import { GAP_DYNAMIC_IMPORT, GAP_UNRESOLVED_HANDLER, ROUTE_REGISTRATION_METHODS } from "./reachability-registry.js";
@@ -16,7 +17,7 @@ export function isRouteRegistrationCall(call: astns.CallExpression, project: Pro
   const callee = call.expression;
   if (!ast.isIdentifier(callee.name) || !ROUTE_REGISTRATION_METHODS.has(callee.name.text)) return false;
   if (call.arguments.length < 2 || routePathKind(call.arguments[0], project, compiler) !== "route") return false;
-  return receiverHasMethod(callee, project) && isHandlerLike(call.arguments[1], project, compiler);
+  return receiverHasMethod(callee, project) && call.arguments.some((_, index) => index > 0 && isHandlerArgument(call, index, project, compiler));
 }
 
 export function processRouteRegistration(
@@ -27,8 +28,20 @@ export function processRouteRegistration(
   acc: ReachabilityAccumulator,
   compiler: AstCompiler,
 ): void {
-  const handlerArg = call.arguments[1];
-  const fn = resolveHandlerFunction(handlerArg, project, compiler);
+  for (const handler of registrationHandlers(call, project, compiler)) {
+    processHandler(handler, sf, project, snapshot, acc, compiler);
+  }
+}
+
+function processHandler(
+  handler: astns.Node,
+  sf: astns.SourceFile,
+  project: Project,
+  snapshot: ProjectSnapshot,
+  acc: ReachabilityAccumulator,
+  compiler: AstCompiler,
+): void {
+  const fn = resolveHandlerFunction(handler, project, compiler);
   if (fn) {
     const sourceId = functionSourceId(fn, snapshot);
     if (sourceId && acc.noteSource(sourceId)) {
@@ -36,11 +49,11 @@ export function processRouteRegistration(
     }
     return;
   }
-  if (containsDynamicImport(handlerArg, compiler.ast)) {
+  if (containsDynamicImport(handler, compiler.ast)) {
     acc.recordGap(
       GAP_DYNAMIC_IMPORT,
       "route handler is resolved through a dynamic import, so it cannot be statically added as a reachability source",
-      handlerArg,
+      handler,
       sf,
       snapshot,
     );
@@ -49,7 +62,7 @@ export function processRouteRegistration(
   acc.recordGap(
     GAP_UNRESOLVED_HANDLER,
     "route handler did not resolve to a locally declared named function (e.g. an inline arrow/function expression, or a handler bound through something other than a direct or re-exported function declaration), so it cannot be statically added as a reachability source",
-    handlerArg,
+    handler,
     sf,
     snapshot,
   );
@@ -61,14 +74,19 @@ export function processRouteRegistration(
  * itself is an alias (e.g. `import { h } from "./handlers"` -- the
  * identifier's own declaration is the ImportSpecifier, not the function).
  */
-function resolveHandlerFunction(handlerArg: astns.Expression, project: Project, compiler: AstCompiler): astns.FunctionDeclaration | undefined {
+function resolveHandlerFunction(handlerArg: astns.Node, project: Project, compiler: AstCompiler): astns.FunctionDeclaration | undefined {
   const { ast, symbolFlags } = compiler;
-  if (!ast.isIdentifier(handlerArg)) return undefined;
-  const symbol = project.checker.getSymbolAtLocation(handlerArg);
+  const symbol = handlerSymbol(handlerArg, project, compiler);
   if (!symbol) return undefined;
   const resolvedSymbol = (symbol.flags & symbolFlags.Alias) !== 0 ? project.checker.getAliasedSymbol(symbol) : symbol;
   const declNode = resolvedSymbol.declarations?.[0]?.resolve(project);
   return declNode && ast.isFunctionDeclaration(declNode) && declNode.name ? declNode : undefined;
+}
+
+function handlerSymbol(handler: astns.Node, project: Project, compiler: AstCompiler) {
+  const { ast } = compiler;
+  if (ast.isShorthandPropertyAssignment(handler)) return project.checker.getShorthandAssignmentValueSymbol(handler);
+  return ast.isIdentifier(handler) ? project.checker.getSymbolAtLocation(handler) : undefined;
 }
 
 function functionSourceId(fn: astns.FunctionDeclaration, snapshot: ProjectSnapshot): string | undefined {

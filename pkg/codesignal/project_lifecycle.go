@@ -34,6 +34,8 @@ func indexProjectChangesByKey(changes []ProjectChange) (map[string]ProjectChange
 // project_lifecycle_indeterminate diagnostic emitted once per report.
 const DiagKindProjectChangeLifecycleIndeterminate = "project_change_lifecycle_indeterminate"
 
+const bypassPhaseEvidenceNote = ` (lifecycle is "unknown": see the ` + DiagKindProjectChangeLifecycleIndeterminate + ` diagnostic for why)`
+
 // indeterminateLifecycleEvidenceNote is appended to a ProjectChange's own
 // Evidence whenever classifyProjectChanges degrades it to lifecycle
 // "unknown", so a reader scanning findings one at a time can see why without
@@ -57,6 +59,7 @@ func classifyProjectChanges(hasBase bool, state projectLifecycleIndeterminacy, c
 	baseByKey, baseDiags := indexProjectChangesByKey(baseChanges)
 	diagnostics := append(headDiags, baseDiags...)
 
+	globalIndeterminate := state.any()
 	changeState := func(change ProjectChange) projectLifecycleIndeterminacy { return state.forChange(change) }
 	// Several changes can share one anchor; their per-path diagnostics would
 	// otherwise repeat byte for byte.
@@ -73,7 +76,7 @@ func classifyProjectChanges(hasBase bool, state projectLifecycleIndeterminacy, c
 		case state.any():
 			change.Lifecycle = "unknown"
 			change.Changed = false
-			change.Evidence += indeterminateLifecycleEvidenceNote
+			change.Evidence += lifecycleEvidenceNote(globalIndeterminate)
 			diagnostics = appendDistinctDiagnostics(diagnostics, seen, degradedProjectChangeDiagnostics(change.PrimaryAnchor.Path, state)...)
 		case !hasBase:
 			change.Lifecycle = noBaseLifecycle
@@ -110,7 +113,7 @@ func classifyProjectChanges(hasBase bool, state projectLifecycleIndeterminacy, c
 			// runs with lifecycleIndeterminate true, and the note is never
 			// misattributed to a determinate change.
 			change.Lifecycle = "unknown"
-			change.Evidence += indeterminateLifecycleEvidenceNote
+			change.Evidence += lifecycleEvidenceNote(globalIndeterminate)
 			diagnostics = appendDistinctDiagnostics(diagnostics, seen, degradedProjectChangeDiagnostics(change.PrimaryAnchor.Path, state)...)
 		case moved:
 			change.Lifecycle = "unknown"
@@ -126,6 +129,15 @@ func classifyProjectChanges(hasBase bool, state projectLifecycleIndeterminacy, c
 	}
 
 	return result, diagnostics
+}
+
+// lifecycleEvidenceNote points a degraded change to the diagnostic that exists for its cause: the report-level one when the
+// whole report is indeterminate, and the per-change one when only its own rule's phase was.
+func lifecycleEvidenceNote(reportIndeterminate bool) string {
+	if reportIndeterminate {
+		return indeterminateLifecycleEvidenceNote
+	}
+	return bypassPhaseEvidenceNote
 }
 
 func projectChangeChanged(head, base ProjectChange) bool {
