@@ -12,8 +12,11 @@ import (
 // applies (#1155) to the same names, so the two readers select the same files (#1159): a target outside the snapshot or
 // under node_modules is never looked up, and a file that is not a regular file is not one.
 func directoryTSConfigTarget(snapshotRoot, directory string) string {
-	if relative, found := packageFieldTarget(snapshotRoot, directory); found {
+	switch relative, outcome := packageFieldTarget(snapshotRoot, directory); outcome {
+	case fieldNamesAConfig:
 		return filepath.Join(snapshotRoot, filepath.FromSlash(relative))
+	case fieldStopsAtALink:
+		return ""
 	}
 	return fallbackTSConfig(snapshotRoot, directory)
 }
