@@ -1,11 +1,8 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
-	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -53,17 +50,10 @@ var _ = Describe("coach codesignal --baseline --suggest-project-config", func() 
 			// *os.File: an *os.File stderr is also subject to the file-size
 			// limit and the run degrades to exit 1 with an empty envelope,
 			// which would be a false green for this branch.
-			command := exec.Command("sh", "-c", "ulimit -f 0; exec "+commandPath+" codesignal --baseline --suggest-project-config --output out.json")
-			command.Dir = repo
-			var stderr bytes.Buffer
-			command.Stderr = &stderr
-
-			err := command.Run()
-			var exitErr *exec.ExitError
-			Expect(errors.As(err, &exitErr)).To(BeTrue(), "expected an ExitError, got: %s (stderr: %s)", err, stderr.String())
-			Expect(exitErr.ExitCode()).To(Equal(2))
-			Expect(stderr.String()).To(ContainSubstring("project_config_suggestion_output_invalid"))
-			Expect(stderr.String()).NotTo(ContainSubstring(repo), "the envelope must not leak the absolute repository path")
+			output, exitCode := runInShellOnTerminal(repo, "ulimit -f 0; exec "+commandPath+" codesignal --baseline --suggest-project-config --output out.json")
+			Expect(exitCode).To(Equal(2), "output: %s", output)
+			Expect(output).To(ContainSubstring("project_config_suggestion_output_invalid"))
+			Expect(output).NotTo(ContainSubstring(repo), "the envelope must not leak the absolute repository path")
 
 			_, statErr := os.Stat(filepath.Join(repo, "out.json"))
 			Expect(os.IsNotExist(statErr)).To(BeTrue(), "the partially-written target must be removed on write failure")

@@ -1,16 +1,60 @@
 package main
 
 import (
+	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"syscall"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
 
-// A non-interactive invocation, by the --no-interactive flag or a non-empty CI, never authors the policy a later scan
-// reads, for Go as for TypeScript: an unattended run would otherwise write the policy that judges the code with no person
-// reading it first (#1171).
+// goSuggestRefusal is the whole of the Go refusal: one text for every signal that refuses, so an agent cannot tell from
+// it which signal to remove.
+func goSuggestRefusal(next string) string {
+	return "coach codesignal --baseline --suggest-project-config: this invocation is non-interactive (no controlling terminal, --no-interactive, or a non-empty CI environment variable); refusing to write a policy config. This file is the policy later scans judge the code by, so a person should review and commit it. " + next
+}
+
+// runCoachWithTerminalStdinAndStdoutFile runs coach with a controlling terminal on stdin and stdout redirected to a
+// regular file, as `coach … > out.json` in a person's terminal does.
+func runCoachWithTerminalStdinAndStdoutFile(repo string, env []string, args ...string) (stdout, stderr []byte, exitCode int) {
+	master, slave := openPTYPair()
+	defer master.Close()
+	outFile, err := os.CreateTemp("", "coach-stdout-*")
+	Expect(err).NotTo(HaveOccurred())
+	DeferCleanup(os.Remove, outFile.Name())
+	errFile, err := os.CreateTemp("", "coach-stderr-*")
+	Expect(err).NotTo(HaveOccurred())
+	DeferCleanup(os.Remove, errFile.Name())
+
+	command := exec.Command(commandPath, args...)
+	command.Dir = repo
+	command.Env = env
+	command.Stdin = slave
+	command.Stdout = outFile
+	command.Stderr = errFile
+	command.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
+	runErr := command.Run()
+	Expect(slave.Close()).To(Succeed())
+	Expect(outFile.Close()).To(Succeed())
+	Expect(errFile.Close()).To(Succeed())
+	stdout, err = os.ReadFile(outFile.Name())
+	Expect(err).NotTo(HaveOccurred())
+	stderr, err = os.ReadFile(errFile.Name())
+	Expect(err).NotTo(HaveOccurred())
+	if runErr == nil {
+		return stdout, stderr, 0
+	}
+	var exitErr *exec.ExitError
+	Expect(errors.As(runErr, &exitErr)).To(BeTrue(), "expected an ExitError, got: %s (stderr: %s)", runErr, stderr)
+	return stdout, stderr, exitErr.ExitCode()
+}
+
+// A non-interactive invocation never authors the policy a later scan reads, for Go as for TypeScript: by the
+// --no-interactive flag, a non-empty CI, or, for Go, no controlling terminal on stdin, which an agent's shell cannot
+// supply by unsetting a variable (#1171).
 var _ = Describe("coach codesignal --baseline --suggest-project-config refuses a non-interactive invocation for Go as for TypeScript (#1171)", func() {
 	type invocation struct {
 		language string
@@ -46,7 +90,9 @@ var _ = Describe("coach codesignal --baseline --suggest-project-config refuses a
 
 	policyPath := func(repo string) string { return filepath.Join(repo, ".lousy-agents", "coach.json") }
 
-	DescribeTable("refuses with exit 2 on stderr, writes no policy, and names the command to run in a terminal",
+	const defaultRoute = "Ask a person to run this in a terminal where CI is unset, without --no-interactive: coach codesignal --baseline --suggest-project-config\nThen review and commit .lousy-agents/coach.json, and rerun your scan here (for example: coach codesignal --baseline).\n"
+
+	DescribeTable("refuses with exit 2 on stderr, writes no policy, and says the same thing whichever signal refused",
 		func(call invocation) {
 			repo := repoFor(call.language)
 
@@ -54,13 +100,12 @@ var _ = Describe("coach codesignal --baseline --suggest-project-config refuses a
 
 			Expect(exitCode).To(Equal(2), "stdout: %s stderr: %s", stdout, stderr)
 			Expect(stdout).To(BeEmpty(), "no candidate may reach stdout when nothing was authored")
-			Expect(string(stderr)).To(ContainSubstring("this invocation is non-interactive (--no-interactive, or a non-empty CI environment variable)"))
 			Expect(string(stderr)).NotTo(ContainSubstring("cannot be combined"), "a refusal, not a flag-combination error")
 			Expect(policyPath(repo)).NotTo(BeAnExistingFile(), "a non-interactive invocation must write no policy")
 			if call.language == "go" {
-				Expect(string(stderr)).To(ContainSubstring("refusing to write a policy config. Ask a person to run this in a terminal where CI is unset, without --no-interactive: coach codesignal --baseline --suggest-project-config\nThen review and commit .lousy-agents/coach.json, and rerun your scan here (for example: coach codesignal --baseline).\n"), "stderr: %s", stderr)
-				Expect(string(stderr)).NotTo(ContainSubstring("In a terminal, run:"), "an agent whose shell has CI set reads its own shell as a terminal and loops")
+				Expect(string(stderr)).To(Equal(goSuggestRefusal(defaultRoute)))
 			} else {
+				Expect(string(stderr)).To(ContainSubstring("this invocation is non-interactive (--no-interactive, or a non-empty CI environment variable)"))
 				Expect(string(stderr)).To(ContainSubstring("refusing to enter guided policy authoring"), "the TypeScript refusal is unchanged; stderr: %s", stderr)
 			}
 		},
@@ -68,26 +113,46 @@ var _ = Describe("coach codesignal --baseline --suggest-project-config refuses a
 		Entry("Go, --no-interactive alone, on a terminal", invocation{language: "go", terminal: true, flags: []string{"--no-interactive"}}),
 		Entry("Go, CI=1 alone, with no terminal (an agent's shell)", invocation{language: "go", env: []string{"CI=1"}}),
 		Entry("Go, --no-interactive alone, with no terminal", invocation{language: "go", flags: []string{"--no-interactive"}}),
+		Entry("Go, no terminal alone: CI unset and no flag, as an agent that unset CI", invocation{language: "go"}),
 		Entry("TypeScript, CI=1 alone, on a terminal", invocation{language: "typescript", terminal: true, env: []string{"CI=1"}}),
 		Entry("TypeScript, --no-interactive alone, on a terminal", invocation{language: "typescript", terminal: true, flags: []string{"--no-interactive"}}),
 	)
 
 	DescribeTable("names the --output path in the command, and the scan to rerun, with the --project-config it needs to read a path other than the default",
-		func(output, wantCommand, wantRerun string) {
+		func(output string, makeDir bool, wantNext string) {
 			repo := repoFor("go")
+			if makeDir {
+				Expect(os.MkdirAll(filepath.Join(repo, filepath.Dir(filepath.Clean(output))), 0o755)).To(Succeed())
+			}
 
 			_, stderr, exitCode := run(repo, invocation{language: "go", flags: []string{"--output", output}, env: []string{"CI=1"}})
 
 			Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
-			Expect(string(stderr)).To(ContainSubstring(": "+wantCommand+"\n"+wantRerun+"\n"), "stderr: %s", stderr)
+			Expect(string(stderr)).To(Equal(goSuggestRefusal(wantNext)))
 			Expect(filepath.Join(repo, output)).NotTo(BeAnExistingFile())
 		},
-		Entry("a path with a space is one quoted word everywhere it is named", "policy dir/coach.json",
-			"coach codesignal --baseline --suggest-project-config --output 'policy dir/coach.json'",
-			"Then review and commit 'policy dir/coach.json', and rerun your scan here (for example: coach codesignal --baseline --project-config 'policy dir/coach.json')."),
-		Entry("the default path spelled with ./ needs no --project-config", "./.lousy-agents/coach.json",
-			"coach codesignal --baseline --suggest-project-config --output ./.lousy-agents/coach.json",
-			"Then review and commit .lousy-agents/coach.json, and rerun your scan here (for example: coach codesignal --baseline)."),
+		Entry("a path with a space, in a directory that exists, is one quoted word everywhere it is named", "policy dir/coach.json", true,
+			"Ask a person to run this in a terminal where CI is unset, without --no-interactive: coach codesignal --baseline --suggest-project-config --output 'policy dir/coach.json'\nThen review and commit 'policy dir/coach.json', and rerun your scan here (for example: coach codesignal --baseline --project-config 'policy dir/coach.json').\n"),
+		Entry("a directory that does not exist yet is named first, because --output does not create it", "policy dir/coach.json", false,
+			"Ask a person to run this in a terminal where CI is unset, without --no-interactive, after making sure 'policy dir' exists at the repository root: coach codesignal --baseline --suggest-project-config --output 'policy dir/coach.json'\nThen review and commit 'policy dir/coach.json', and rerun your scan here (for example: coach codesignal --baseline --project-config 'policy dir/coach.json').\n"),
+		Entry("the default path spelled with ./ is named in the normalized form --output accepts, and needs no --project-config", "./.lousy-agents/coach.json", false,
+			"Ask a person to run this in a terminal where CI is unset, without --no-interactive: coach codesignal --baseline --suggest-project-config --output .lousy-agents/coach.json\nThen review and commit .lousy-agents/coach.json, and rerun your scan here (for example: coach codesignal --baseline).\n"),
+	)
+
+	DescribeTable("when the policy is already there, says so instead of naming a command that refuses to replace it",
+		func(flags []string, existing, wantNext string) {
+			repo := repoFor("go")
+			commitFile(repo, existing, `{"schema_version":"1","roots":["."]}`+"\n")
+
+			_, stderr, exitCode := run(repo, invocation{language: "go", flags: flags})
+
+			Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
+			Expect(string(stderr)).To(Equal(goSuggestRefusal(wantNext)))
+		},
+		Entry("the default path", nil, ".lousy-agents/coach.json",
+			".lousy-agents/coach.json already exists, so the policy is already there.\nReview and commit .lousy-agents/coach.json, and rerun your scan here (for example: coach codesignal --baseline).\n"),
+		Entry("an --output path", []string{"--output", "policy.json"}, "policy.json",
+			"policy.json already exists, so the policy is already there.\nReview and commit policy.json, and rerun your scan here (for example: coach codesignal --baseline --project-config policy.json).\n"),
 	)
 
 	It("does not advertise --no-interactive on the Go suggest usage line, where the flag can only refuse", func() {
@@ -97,19 +162,24 @@ var _ = Describe("coach codesignal --baseline --suggest-project-config refuses a
 		Expect(string(stdout)).To(ContainSubstring("   or: coach codesignal --baseline --suggest-project-config [--output <path>]\n"))
 	})
 
-	DescribeTable("the Go control: with neither signal it still writes the candidate",
-		func(call invocation) {
-			repo := repoFor("go")
+	It("the Go control: on a terminal with neither signal it writes the candidate", func() {
+		repo := repoFor("go")
 
-			stdout, stderr, exitCode := run(repo, call)
+		stdout, stderr, exitCode := run(repo, invocation{language: "go", terminal: true})
 
-			Expect(exitCode).To(Equal(0), "stdout: %s stderr: %s", stdout, stderr)
-			Expect(policyPath(repo)).To(BeAnExistingFile())
-			written, err := os.ReadFile(policyPath(repo))
-			Expect(err).NotTo(HaveOccurred())
-			Expect(string(written)).To(ContainSubstring(`"roots"`))
-		},
-		Entry("on a terminal", invocation{language: "go", terminal: true}),
-		Entry("with no terminal", invocation{language: "go"}),
-	)
+		Expect(exitCode).To(Equal(0), "stdout: %s stderr: %s", stdout, stderr)
+		written, err := os.ReadFile(policyPath(repo))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(written)).To(ContainSubstring(`"roots"`))
+	})
+
+	It("the Go control: on a terminal with stdout redirected to a file it still writes, because the check reads stdin", func() {
+		repo := repoFor("go")
+
+		stdout, stderr, exitCode := runCoachWithTerminalStdinAndStdoutFile(repo, envWithout("CI"), "codesignal", "--baseline", "--suggest-project-config")
+
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		Expect(string(stdout)).To(ContainSubstring(`"roots"`), "the candidate reached the redirected stdout")
+		Expect(policyPath(repo)).To(BeAnExistingFile())
+	})
 })
