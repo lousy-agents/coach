@@ -190,8 +190,8 @@ var _ = Describe("coach codesignal reports how many Go project files under the c
 		})
 	})
 
-	When("a diff is incomplete because an unsupported file changed and a package sits outside every layer", func() {
-		It("keeps the causes whole and adds the reach as a separate sentence", func() {
+	When("a diff changes only a file in a language Coach does not analyse and a package sits outside every layer", func() {
+		It("states the reach on the all-clear verdict and names the unsupported file on a line of its own", func() {
 			repo := newTempGitRepo()
 			commitFile(repo, "go.mod", goModuleFile)
 			commitFile(repo, "pkg/db/db.go", dbPackageFile)
@@ -204,9 +204,8 @@ var _ = Describe("coach codesignal reports how many Go project files under the c
 
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 			text := string(stdout)
-			Expect(text).To(ContainSubstring("No active CodeSignal findings, but the analysis is incomplete: "))
-			Expect(text).To(ContainSubstring(". Separately, forbidden_imports was evaluated only between files counted inside declared layers.\n"))
-			Expect(strings.Index(text, "the analysis is incomplete")).To(BeNumerically("<", strings.Index(text, "Separately,")))
+			Expect(text).To(ContainSubstring("No active CodeSignal findings; forbidden_imports was evaluated only between files counted inside declared layers.\n1 changed file is not in a language Coach analyses: notes.txt\n"))
+			Expect(text).NotTo(ContainSubstring("the analysis is incomplete"))
 		})
 	})
 
