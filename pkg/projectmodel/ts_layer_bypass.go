@@ -61,7 +61,7 @@ func BuildTypeScriptLayerBypassFromModel(budgetCtx context.Context, model Model,
 
 	diagnostics := tsLayerBypassDiagnostics(model.Coverage.Diagnostics, requiredLayer, layerUnmatched, search.unclassifiedNodeSeen, search.truncatedSearch)
 
-	complete := model.Coverage.Complete && !tsReachabilityHasGap(model.Coverage.Diagnostics) && !TypeScriptFrameworkTypesUnavailable(model.Coverage.Diagnostics) && !layerUnmatched && !search.truncatedSearch
+	complete := model.Coverage.Complete && !tsReachabilityHasGap(model.Coverage.Diagnostics) && !TypeScriptFrameworkTypesUnavailable(model.Coverage.Diagnostics) && !TypeScriptNoRouteSources(model.Coverage.Diagnostics) && !layerUnmatched && !search.truncatedSearch
 
 	sort.Slice(search.witnesses, func(i, j int) bool {
 		if search.witnesses[i].Source != search.witnesses[j].Source {
