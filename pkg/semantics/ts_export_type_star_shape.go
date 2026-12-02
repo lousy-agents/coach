@@ -4,6 +4,13 @@ import "github.com/lousy-agents/coach/pkg/semantics/internal/engine"
 
 // rejectedExportTypeKeyword is the ERROR node holding `type` when node is exactly `export`, ERROR{type}, `*` or a
 // namespace_export, `from`, a string, and an optional semicolon, with comments allowed between them; otherwise nil.
+//
+// Rows flip the keyword's kind (`export foo * from`), its being alone (`export type type * from`), the number of parts
+// (text after the module) and an error inside the module (an invalid escape). The grammar recovers no other input into
+// an export_statement with a lone ERROR{type} in second place, so the clauses on the statement's kind, on `export`,
+// `*`, `from`, a string, a final semicolon and an error inside the star are not reachable today. They stay because they
+// are the shape #1198 names, so that a grammar update that recovers some other statement this way cannot widen the
+// recovery without a failing row.
 func rejectedExportTypeKeyword(node engine.Node) engine.Node {
 	if node.Kind() != "export_statement" {
 		return nil
@@ -34,9 +41,5 @@ func rejectedExportTypeKeyword(node engine.Node) engine.Node {
 }
 
 func isLoneTypeKeyword(node engine.Node) bool {
-	if !node.IsError() || node.ChildCount() != 1 {
-		return false
-	}
-	keyword := node.Child(0)
-	return keyword.Kind() == "type" && keyword.StartByte() == node.StartByte() && keyword.EndByte() == node.EndByte()
+	return node.IsError() && node.ChildCount() == 1 && node.Child(0).Kind() == "type"
 }

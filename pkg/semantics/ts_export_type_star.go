@@ -33,9 +33,6 @@ func withoutRejectedExportTypeKeywords(root engine.Node, content []byte) []byte 
 }
 
 func rejectedExportTypeKeywords(node engine.Node, found []engine.Node) []engine.Node {
-	if !node.HasError() {
-		return found
-	}
 	if keyword := rejectedExportTypeKeyword(node); keyword != nil {
 		return append(found, keyword)
 	}
