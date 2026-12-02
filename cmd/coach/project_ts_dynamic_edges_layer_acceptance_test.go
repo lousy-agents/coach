@@ -202,7 +202,7 @@ var _ = Describe("coach codesignal --project-language typescript evaluates strin
 			Expect(sites[0].Location.StartRow).To(Equal(wantRow))
 			Expect(sites[0].Message).To(ContainSubstring(wantCallee))
 			Expect(sites[0].Message).To(ContainSubstring(wantExpression))
-			Expect(sites[0].Message).To(ContainSubstring("did not evaluate it"))
+			Expect(sites[0].Message).To(ContainSubstring("so it was not checked against the layer rules"))
 			Expect(sites[0].Side).To(Equal("head"))
 			Expect(sites[0].Revision).NotTo(BeEmpty())
 
