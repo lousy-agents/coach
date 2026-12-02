@@ -144,6 +144,14 @@ var _ = Describe("RenderText verdict when files sit outside every declared layer
 				ProjectNextActions: []codesignal.ProjectNextAction{{Kind: "review_policy_coverage"}},
 			},
 			"Complete scan: no findings in the 1 project file inside declared layers.\n"),
+		Entry("a scan where every project file sits outside every layer says no layer rule had files to check, not that nothing was found in zero files",
+			&codesignal.Report{
+				LayerMembership: &codesignal.LayerMembershipReport{
+					Head: codesignal.LayerMembershipRevisionReport{Revision: "head", AnalyzedFiles: 3, FilesOutsideLayers: 3},
+				},
+				ProjectNextActions: []codesignal.ProjectNextAction{{Kind: "review_policy_coverage"}},
+			},
+			"Complete scan: no project file is inside a declared layer, so no layer rule had files to check.\n"),
 		Entry("a scan with no layer-membership count says so without inventing a number",
 			&codesignal.Report{ProjectNextActions: []codesignal.ProjectNextAction{{Kind: "review_policy_coverage"}}},
 			"Complete scan: no findings in files inside declared layers.\n"),
