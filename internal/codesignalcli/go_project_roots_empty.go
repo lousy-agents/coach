@@ -89,7 +89,6 @@ func withRootsEmptyDiagnostic(coverage projectmodel.Coverage, message string) pr
 	return domain.CanonicalCoverage(judged)
 }
 
-// typeScriptClause gives the next step for TypeScript found where no Go module is, and nothing when none was found.
 func typeScriptClause(found string) string {
 	if found == "" {
 		return ""

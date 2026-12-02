@@ -1,56 +1,57 @@
 package codesignalcli
 
 import (
+	"errors"
 	"io/fs"
 	"path"
-	"strings"
+
+	"github.com/lousy-agents/coach/pkg/projectmodel"
 )
 
-// typeScriptInRoots names the TypeScript a Go analysis found under roots that hold no Go module: the first tsconfig.json,
-// or else the first TypeScript source file, and the empty string where there is neither. A policy that names no language
-// runs the Go analysis, so on a TypeScript tree this is what turns a Go-only cause into a next step. node_modules and
-// dot-prefixed directories hold dependencies and tooling, not the project.
+var errTSConfigFound = errors.New("tsconfig.json found")
+
+// typeScriptInRoots names the TypeScript under roots that the TypeScript analysis would read: the first tsconfig.json, or
+// else the first first-party TypeScript source, and the empty string where there is neither. It reads source by the
+// analysis's own rule (projectmodel.TypeScriptFirstPartySource), so declaration files and files under node_modules or a
+// dot-prefixed directory below a root are never named.
 func typeScriptInRoots(snapshot fs.FS, roots []string) string {
-	var config, source string
+	finder := &typeScriptFinder{}
 	for _, root := range roots {
-		_ = fs.WalkDir(snapshot, path.Clean(root), func(name string, entry fs.DirEntry, err error) error {
-			switch {
-			case err != nil:
-				return nil
-			case entry.IsDir():
-				return skipNonProjectDirectory(name)
-			case config == "" && path.Base(name) == "tsconfig.json":
-				config = name
-			case source == "" && isTypeScriptSourceName(name):
-				source = name
-			}
-			return nil
-		})
+		finder.root = path.Clean(root)
+		if errors.Is(fs.WalkDir(snapshot, finder.root, finder.visit), errTSConfigFound) {
+			return "the roots hold a TypeScript project (" + finder.config + ")"
+		}
 	}
-	if config != "" {
-		return "they hold a TypeScript project (" + config + ")"
-	}
-	if source != "" {
-		return "they hold TypeScript source (" + source + ")"
+	if finder.source != "" {
+		return "the roots hold TypeScript source (" + finder.source + ")"
 	}
 	return ""
 }
 
-func skipNonProjectDirectory(name string) error {
-	base := path.Base(name)
-	if base == "node_modules" || strings.HasPrefix(base, ".") && name != "." && base != "." {
-		return fs.SkipDir
+type typeScriptFinder struct {
+	root, config, source string
+}
+
+func (f *typeScriptFinder) visit(name string, entry fs.DirEntry, err error) error {
+	switch {
+	case err != nil:
+		return nil
+	case entry.IsDir():
+		return f.skipDirectory(name)
+	case path.Base(name) == "tsconfig.json":
+		f.config = name
+		return errTSConfigFound
+	case f.source == "" && projectmodel.TypeScriptFirstPartySource(f.root, name):
+		f.source = name
 	}
 	return nil
 }
 
-func isTypeScriptSourceName(name string) bool {
-	if strings.HasSuffix(name, ".d.ts") {
-		return false
+// skipDirectory skips a directory below the root that the TypeScript analysis does not read. The root's own name is not
+// judged, so a root named .tools is read.
+func (f *typeScriptFinder) skipDirectory(name string) error {
+	if name != f.root && projectmodel.TypeScriptSkippedDirectory(path.Base(name)) {
+		return fs.SkipDir
 	}
-	switch path.Ext(name) {
-	case ".ts", ".tsx", ".mts", ".cts":
-		return true
-	}
-	return false
+	return nil
 }
