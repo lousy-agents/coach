@@ -30,32 +30,43 @@ func isSkippedTree(entry fs.DirEntry) bool {
 	return entry.IsDir() && (entry.Name() == "testdata" || entry.Name() == "node_modules")
 }
 
-// productionFilesMatching is the module-relative path of each production Go file whose text matches pattern.
+// productionScan collects the module-relative path of each production Go file whose text matches a pattern.
+type productionScan struct {
+	root     string
+	pattern  *regexp.Regexp
+	matching []string
+}
+
+func (scan *productionScan) visit(path string, entry fs.DirEntry, err error) error {
+	if err != nil {
+		return err
+	}
+	if isSkippedTree(entry) {
+		return fs.SkipDir
+	}
+	if isProductionGoFile(entry) {
+		return scan.record(path)
+	}
+	return nil
+}
+
+func (scan *productionScan) record(path string) error {
+	data, err := os.ReadFile(path)
+	if err != nil || !scan.pattern.Match(data) {
+		return err
+	}
+	relative, err := filepath.Rel(scan.root, path)
+	scan.matching = append(scan.matching, filepath.ToSlash(relative))
+	return err
+}
+
 func productionFilesMatching(t *testing.T, pattern *regexp.Regexp) []string {
 	t.Helper()
-	root := moduleRoot(t)
-	var matching []string
+	scan := &productionScan{root: moduleRoot(t), pattern: pattern}
 	for _, top := range []string{"cmd", "internal", "pkg"} {
-		walk := func(path string, entry fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if isSkippedTree(entry) {
-				return fs.SkipDir
-			}
-			if !isProductionGoFile(entry) {
-				return nil
-			}
-			data, readErr := os.ReadFile(path)
-			if readErr == nil && pattern.Match(data) {
-				relative, _ := filepath.Rel(root, path)
-				matching = append(matching, filepath.ToSlash(relative))
-			}
-			return readErr
-		}
-		if err := filepath.WalkDir(filepath.Join(root, top), walk); err != nil {
+		if err := filepath.WalkDir(filepath.Join(scan.root, top), scan.visit); err != nil {
 			t.Fatal(err)
 		}
 	}
-	return matching
+	return scan.matching
 }
