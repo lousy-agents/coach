@@ -66,6 +66,20 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 		})
 	})
 
+	When("a handlers layer holds an HTTP client that makes calls through get and post, and no route registration", func() {
+		It("counts no route handler, reads the bypass search complete, and exits 0 under the flag", func() {
+			client := "interface Http {\n  get(url: string, config: { headers: Record<string, string> }): Promise<unknown>;\n  post(url: string, body: { a: number }, config: { retry: number }): Promise<unknown>;\n}\ndeclare const http: Http;\n\nexport async function fetchUsers(): Promise<unknown> {\n  await http.post(\"/x\", { a: 1 }, { retry: 1 });\n  return http.get(\"/users\", { headers: {} });\n}\n"
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": client})
+
+			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
+
+			Expect(exitCode).To(Equal(0), "stdout: %.600s", text)
+			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"))
+			Expect(report.ProjectCoverage.Complete).To(BeTrue(), "%+v", report.ProjectCoverage)
+			Expect(string(text)).NotTo(ContainSubstring("route handler"), "there is no route registration: %s", text)
+		})
+	})
+
 	When("two inline arrow handlers are registered on one source line", func() {
 		It("never says more than it knows: the count is a floor, because one diagnostic is raised per line", func() {
 			oneLine := "interface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n  post(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\n\napp.get(\"/a\", async (req, res) => { console.log(req, res); }); app.post(\"/b\", async (req, res) => { console.log(req, res); });\n"

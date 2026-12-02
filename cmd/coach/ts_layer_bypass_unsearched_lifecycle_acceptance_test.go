@@ -119,4 +119,57 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 		Expect(violations).To(HaveLen(1), "%+v", report.ProjectChanges)
 		Expect(violations[0].Lifecycle).To(Equal(codesignal.Lifecycle("unknown")), "an unlisted source is a cause that can hide an import, so it degrades the layer rules as before")
 	})
+
+	bypassChanges := func(report *codesignal.Report) []codesignal.ProjectChange {
+		var changes []codesignal.ProjectChange
+		for _, change := range report.ProjectChanges {
+			if change.RuleID == "architecture.layer_bypass" {
+				changes = append(changes, change)
+			}
+		}
+		return changes
+	}
+
+	It("reads a bypass finding as unknown, never resolved, when the named handler that made it is rewritten as an inline handler making the same call", func() {
+		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsHandlersBypassFile})
+		base := runGitInRepo(repo, "rev-parse", "HEAD")
+		commitFile(repo, "pkg/handlers/users.ts", tsInlineArrowHandlerFile)
+
+		stdout, _, _ := runCoachCodesignalRaw(repo, base, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
+
+		report := decodeCoachReport(stdout)
+		Expect(report.ProjectSummary.ResolvedChanges).To(Equal(0), "the call is still in the head; the search did not enter the handler that holds it: %+v", report.ProjectSummary)
+		changes := bypassChanges(report)
+		Expect(changes).NotTo(BeEmpty(), "%+v", report.ProjectChanges)
+		for _, change := range changes {
+			Expect(change.Lifecycle).To(Equal(codesignal.Lifecycle("unknown")), "%+v", change)
+		}
+	})
+
+	It("reads it as unknown when the named bypass handler is deleted and an unrelated inline handler is added in another file, with no copy detection to pair them", func() {
+		repo := boundedBypassRepo(map[string]string{"pkg/handlers/old_bypass.ts": tsHandlersBypassFile})
+		base := runGitInRepo(repo, "rev-parse", "HEAD")
+		removeFile(repo, "pkg/handlers/old_bypass.ts")
+		commitFile(repo, "pkg/handlers/orders.ts", "interface App {\n  post(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\n\napp.post(\"/orders\", (req, res) => {\n  console.log(\"order\", req, res);\n});\n")
+
+		stdout, _, _ := runCoachCodesignalRaw(repo, base, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
+
+		report := decodeCoachReport(stdout)
+		Expect(report.ProjectSummary.ResolvedChanges).To(Equal(0), "an unentered handler cannot show the finding was fixed: %+v", report.ProjectSummary)
+	})
+
+	It("still degrades a layer violation to unknown when the base's tsconfig.json cannot be read, a cause that can hide an import", func() {
+		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsBoundedHelperHandlerFile, "pkg/util/users.ts": tsBoundedHelperFile})
+		commitFile(repo, "tsconfig.json", "{ this is not json\n")
+		base := runGitInRepo(repo, "rev-parse", "HEAD")
+		commitFile(repo, "tsconfig.json", tsProjectTSConfigJSON)
+		commitFile(repo, "pkg/handlers/bad.ts", tsRealHandlersImportingDB)
+
+		stdout, _, _ := runCoachCodesignalRaw(repo, base, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
+
+		report := decodeCoachReport(stdout)
+		violations := layerViolations(report)
+		Expect(violations).To(HaveLen(1), "%+v", report.ProjectChanges)
+		Expect(violations[0].Lifecycle).To(Equal(codesignal.Lifecycle("unknown")), "the base could not say what it imported")
+	})
 })
