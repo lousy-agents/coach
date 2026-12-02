@@ -57,17 +57,23 @@ func (ws *workspaceUseResolution) resolveUse(d *goProjectDiscovery, w, usePath s
 	// is no second go.work to choose between (#1169).
 	if resolved != w && d.Workspaces[resolved] != nil && !ws.ambiguousSeen[resolved] {
 		ws.ambiguousSeen[resolved] = true
-		ws.diagnostics = append(ws.diagnostics, Diagnostic{Code: DiagRootAmbiguous, Path: resolved, Message: nestedWorkspaceMessage(resolved)})
+		ws.diagnostics = append(ws.diagnostics, Diagnostic{Code: DiagRootAmbiguous, Path: resolved, Message: nestedWorkspaceMessage(w, resolved)})
 	}
 	if _, ok := d.Modules[resolved]; ok {
 		ws.validWorkspaces[w] = true
 	}
 }
 
-// nestedWorkspaceMessage names the nested go.work at dir, which a use entry resolves to. Every file under dir is still
-// analysed; only which module owns it is ambiguous, so the message says so and names the two edits that clear it.
-func nestedWorkspaceMessage(dir string) string {
-	return fmt.Sprintf("a use entry names %s, which holds its own go.work (%s/go.work), so which module owns the packages under %s is ambiguous. The files under %s are still analysed; only their attribution is ambiguous. Removing the use entry, or that go.work, clears this diagnostic, and either edit changes the Go build, so check first whether your build uses it. Without --worktree, Coach reads go.work from the committed HEAD, so an uncommitted edit leaves this diagnostic unchanged: commit the edit before you rerun, or rerun with --worktree, which reads uncommitted edits.", dir, dir, dir, dir)
+func nestedWorkspaceMessage(w, dir string) string {
+	holder := path.Join(w, "go.work")
+	nested := path.Join(dir, "go.work")
+	target := dir
+	places := "at the root and inside " + dir
+	if dir == "." {
+		target = "the root"
+		places = "at the root"
+	}
+	return fmt.Sprintf("the use entry in %s names %s, which holds its own go.work (%s), so which module owns the packages under %s is ambiguous. The files under %s are still analysed; only their attribution is ambiguous. Removing the use entry, or %s, clears this diagnostic. Either edit can break the build, so run go build ./... %s after it. Without --worktree, Coach reads go.work from the committed HEAD, so an uncommitted edit leaves this diagnostic unchanged: commit the edit before you rerun, or rerun with --worktree, which reads uncommitted edits.", holder, target, nested, target, target, nested, places)
 }
 
 // roots returns the deduplicated, sorted set of every module directory plus

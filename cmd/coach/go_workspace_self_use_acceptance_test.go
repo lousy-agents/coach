@@ -5,7 +5,6 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// goProjectDiagnosticMessage returns the message of the first project diagnostic with code, or "" when none carries it.
 func goProjectDiagnosticMessage(stdout []byte, code string) string {
 	report := decodeCoachReport(stdout)
 	Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s", stdout)
@@ -17,8 +16,6 @@ func goProjectDiagnosticMessage(stdout []byte, code string) string {
 	return ""
 }
 
-// A go.work that names its own directory is not ambiguous, and a nested go.work that a use entry names is, with the path
-// in the message. The duplicate code stays distinct from both (#1169).
 var _ = Describe("a go.work's use entries draw project_root_ambiguous only for a nested go.work, and name that go.work's path (#1169)", func() {
 	It("draws no ambiguity for a go.work whose only use entry is its own directory, and the scan reads complete", func() {
 		repo := newTempGitRepo()
