@@ -17,14 +17,13 @@ func tscPassesIn(repo string, args ...string) {
 	ExpectWithOffset(1, err).NotTo(HaveOccurred(), "the build must still pass: %s", output)
 }
 
-// The build-keeping rows: following the printed remedy on a committed edit leaves the scan complete and the build's own
-// compile passing (#1150).
-var _ = Describe("following the printed remedy on a committed tsconfig edit leaves the scan complete and the build passing (#1150)", Label("ts-project-backend"), func() {
+// The build-keeping rows: a committed tsconfig edit leaves the scan complete and the build's own compile passing (#1150).
+var _ = Describe("committed tsconfig edits leave the scan complete and the build passing (#1150)", Label("ts-project-backend"), func() {
 	BeforeEach(func() {
 		skipWithoutRealTypeScriptCompiler()
 	})
 
-	It("excluding the JavaScript from the build's own tsconfig.json clears the listed-JavaScript cause, and the build still compiles", func() {
+	It("excluding JavaScript that nothing imports clears the listed-JavaScript cause, and the build still compiles", func() {
 		repo := newTempGitRepo()
 		commitFile(repo, "package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
 		commitFile(repo, "app/tsconfig.json", `{"compilerOptions":{"module":"esnext","moduleResolution":"bundler","allowJs":true,"noEmit":true},"include":["**/*"]}`+"\n")

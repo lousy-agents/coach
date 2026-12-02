@@ -20,7 +20,7 @@ func TestTheGoWorkDuplicateRemedyMarksGoWorkAsTheBuildsFile(t *testing.T) {
 func TestTheListedJavaScriptRemedyNarrowsRootsBeforeTheBuildEdit(t *testing.T) {
 	msg := ListedJavaScriptRemedy
 	narrow := strings.Index(msg, "narrow the policy's roots")
-	build := strings.Index(msg, "Otherwise, stop your build's tsconfig from listing them")
+	build := strings.Index(msg, "Otherwise, take the JavaScript out of the program")
 	if narrow < 0 || build < 0 || narrow > build || strings.Contains(msg, "narrowing helps only where") || strings.Contains(msg, "belongs to the build") {
 		t.Errorf("the listed-JavaScript remedy must narrow the policy's roots before the build's tsconfig.json: %q", msg)
 	}

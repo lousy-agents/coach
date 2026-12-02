@@ -11,7 +11,7 @@ import (
 func TestTheListedJavaScriptCauseNamesTheRemediesThatWork(t *testing.T) {
 	message := DefaultDiagnosticMessage(DiagSourcesListedNotAnalysed)
 
-	for _, want := range []string{"include", "exclude", "allowJs", "with its own tsconfig.json that does not list them", "no other route", "--fail-on-incomplete-coverage"} {
+	for _, want := range []string{"turn allowJs off", "convert the file to TypeScript", "with its own tsconfig.json that does not list them", "no other route", "--fail-on-incomplete-coverage"} {
 		if !strings.Contains(message, want) {
 			t.Errorf("the default message must mention %q: %s", want, message)
 		}

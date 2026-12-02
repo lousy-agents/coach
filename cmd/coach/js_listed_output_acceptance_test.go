@@ -38,7 +38,7 @@ var _ = Describe("The output of a scan of a TypeScript project that lists JavaSc
 		Expect(messages).To(HaveLen(1))
 		for _, emitted := range []string{messages[0], string(textOut)} {
 			Expect(emitted).To(ContainSubstring("2 JavaScript files are part of this project and Coach analyses TypeScript only, so rules did not read them"))
-			for _, word := range []string{"include", "exclude", "allowJs", "with its own tsconfig.json that does not list them", "no other route", "--fail-on-incomplete-coverage"} {
+			for _, word := range []string{"turn allowJs off", "convert the file to TypeScript", "with its own tsconfig.json that does not list them", "no other route", "--fail-on-incomplete-coverage"} {
 				Expect(emitted).To(ContainSubstring(word), "the remedy must reach the output")
 			}
 			Expect(emitted).NotTo(ContainSubstring("layers"), "narrowing layers does not clear the cause")
