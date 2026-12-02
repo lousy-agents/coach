@@ -122,6 +122,17 @@ var _ = Describe("a Go handler that reaches a call through a function value is a
 		Expect(bounds[0].Message).To(ContainSubstring("example.com/fv.Admin"), "handlers are named in sorted order, got %s", bounds[0].Message)
 	})
 
+	It("names no function-value bound for another unresolved call a handler reaches, an interface call with no implementation", func() {
+		handler := functionValueHandlerHead + "type finder interface{ find(id string) }\n\nvar lookup finder\n\nvar _ = repo.Store{}\n\nfunc Handler(w http.ResponseWriter, r *http.Request) {\n\tlookup.find(\"1\")\n\tservice.Unused()\n}\n"
+		result := searchFunctionValues(handler)
+
+		Expect(result.Coverage.Diagnostics).To(ContainElement(And(
+			HaveField("Code", projectmodel.DiagCallUnresolvedInterface),
+			HaveField("Path", sitePath(handler, `lookup.find("1")`)),
+		)), "the fixture must reach an unresolved call that is not a function value")
+		Expect(functionValueBounds(result)).To(BeEmpty(), "got %+v", result.Coverage.Diagnostics)
+	})
+
 	It("does not take a call to a builtin such as len or append for a call through a function value", func() {
 		handler := functionValueHandlerHead + "var _ = repo.Store{}\n\nfunc Handler(w http.ResponseWriter, r *http.Request) {\n\tids := append([]string{}, r.URL.Path)\n\t_ = len(ids)\n\tservice.Unused()\n}\n"
 		result := searchFunctionValues(handler)
