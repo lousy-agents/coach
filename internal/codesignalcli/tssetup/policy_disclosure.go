@@ -2,10 +2,10 @@ package tssetup
 
 import (
 	"fmt"
-	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
 	"io"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
+	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
 )
 
 var policyDisclosures = map[string]string{

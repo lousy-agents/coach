@@ -4,11 +4,11 @@ import (
 	"bufio"
 	"context"
 	"fmt"
-	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
 	"io"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectcheck"
+	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
 

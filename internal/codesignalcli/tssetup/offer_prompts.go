@@ -3,11 +3,11 @@ package tssetup
 import (
 	"bufio"
 	"fmt"
-	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
 	"io"
 	"strings"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/prompt"
+	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
 )
 
 // promptForSetupConfirmation is the single-use explicit confirmation gate

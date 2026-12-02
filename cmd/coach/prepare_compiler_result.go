@@ -2,9 +2,9 @@ package main
 
 import (
 	"fmt"
-	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
 	"os"
 
+	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tssetup"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
