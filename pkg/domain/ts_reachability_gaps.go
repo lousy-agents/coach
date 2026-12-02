@@ -6,6 +6,10 @@ import "strings"
 // js/semantics/src/project-sidecar/reachability-routes.ts raises one when a route handler is itself resolved through a
 // dynamic import (the handler is never entered), and reachability-gaps.ts raises the other for a call inside a handler the
 // walk did enter. ts_reachability_unresolved_handler_gap is raised when a handler does not resolve to a named function.
+// DiagTSFrameworkTypesUnavailable is raised once per route or sink framework package the program imports without its types
+// resolving. It mirrors js/semantics/src/project-sidecar/reachability-registry.ts's FRAMEWORK_TYPES_UNAVAILABLE.
+const DiagTSFrameworkTypesUnavailable = "ts_reachability_framework_types_unavailable"
+
 const (
 	TSGapUnresolvedHandler = "ts_reachability_unresolved_handler_gap"
 	TSGapDynamicImport     = "ts_reachability_dynamic_import_gap"

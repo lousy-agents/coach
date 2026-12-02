@@ -1,9 +1,10 @@
 package projectmodel
 
-// DiagTSFrameworkTypesUnavailable mirrors js/semantics/src/project-sidecar/reachability-registry.ts's
-// FRAMEWORK_TYPES_UNAVAILABLE: the program imports a package the reachability registry knows as a route or sink
+import "github.com/lousy-agents/coach/pkg/domain"
+
+// DiagTSFrameworkTypesUnavailable: the program imports a package the reachability registry knows as a route or sink
 // framework, and that package's types did not resolve, so the search could recognise none of its routes or sinks.
-const DiagTSFrameworkTypesUnavailable = "ts_reachability_framework_types_unavailable"
+const DiagTSFrameworkTypesUnavailable = domain.DiagTSFrameworkTypesUnavailable
 
 // TypeScriptFrameworkTypesUnavailable is whether diagnostics hold a DiagTSFrameworkTypesUnavailable cause.
 func TypeScriptFrameworkTypesUnavailable(diagnostics []Diagnostic) bool {
