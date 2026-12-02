@@ -31,14 +31,26 @@ func assertShownEscaped(t *testing.T, got string, row repositoryValue) {
 	}
 }
 
-func TestMisePreparePreviewShowsItsVersionEscaped(t *testing.T) {
+// eachRepositoryValue runs render with each hostile value as its own subtest, checking that its output shows the value escaped.
+func eachRepositoryValue(t *testing.T, label string, render func(value string) string) {
+	t.Helper()
 	for _, row := range repositoryValues {
-		t.Run(row.name, func(t *testing.T) {
-			var out bytes.Buffer
-			printMisePreparePreview(&out, "mise_project", row.value)
-			assertShownEscaped(t, out.String(), row)
-		})
+		t.Run(label+" with "+row.name, func(t *testing.T) { assertShownEscaped(t, render(row.value), row) })
 	}
+}
+
+func previewText(preview Preview) string {
+	var out bytes.Buffer
+	printSetupPreview(&out, preview)
+	return out.String()
+}
+
+func TestMisePreparePreviewShowsItsVersionEscaped(t *testing.T) {
+	eachRepositoryValue(t, "mise version", func(value string) string {
+		var out bytes.Buffer
+		printMisePreparePreview(&out, "mise_project", value)
+		return out.String()
+	})
 }
 
 func TestSetupPreviewShowsEveryRepositoryFieldEscaped(t *testing.T) {
@@ -54,13 +66,7 @@ func TestSetupPreviewShowsEveryRepositoryFieldEscaped(t *testing.T) {
 		{"pin disclosure", func(v string) Preview { return Preview{PinDisclosure: v} }},
 	}
 	for _, field := range fields {
-		for _, row := range repositoryValues {
-			t.Run(field.name+" with "+row.name, func(t *testing.T) {
-				var out bytes.Buffer
-				printSetupPreview(&out, field.preview(row.value))
-				assertShownEscaped(t, out.String(), row)
-			})
-		}
+		eachRepositoryValue(t, field.name, func(value string) string { return previewText(field.preview(value)) })
 	}
 }
 
@@ -73,19 +79,14 @@ func TestMiseSetupFailureDetailShowsItsVersionEscaped(t *testing.T) {
 		{"not eligible", miseInstallResult{Observed: true, Class: "native_invalid"}},
 	}
 	for _, install := range installs {
-		for _, row := range repositoryValues {
-			t.Run(install.name+" with "+row.name, func(t *testing.T) {
-				assertShownEscaped(t, miseSetupOfferFailureDetail(install.installed, row.value, "mise_project"), row)
-			})
-		}
+		eachRepositoryValue(t, install.name, func(value string) string {
+			return miseSetupOfferFailureDetail(install.installed, value, "mise_project")
+		})
 	}
 }
 
 func TestProjectPackageFailureDetailShowsItsErrorEscaped(t *testing.T) {
-	for _, row := range repositoryValues {
-		t.Run(row.name, func(t *testing.T) {
-			detail := projectPackageSetupFailureDetail(Outcome{}, errors.New("registry "+row.value))
-			assertShownEscaped(t, detail, row)
-		})
-	}
+	eachRepositoryValue(t, "project-package error", func(value string) string {
+		return projectPackageSetupFailureDetail(Outcome{}, errors.New("registry "+value))
+	})
 }
