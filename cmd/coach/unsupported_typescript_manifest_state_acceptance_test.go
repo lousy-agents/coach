@@ -47,7 +47,7 @@ var _ = Describe("The unsupported TypeScript wording says what the project's pac
 		commitFile(repo, coachConfigPath, `{"schema_version":"1","roots":["."]}`+"\n")
 		writeWorktreeFile(repo, "node_modules/typescript/package.json", "{ not json\n")
 
-		_, stderr, _ := runCoachCodesignalBaselineRaw(repo, "--project-language", "typescript")
+		_, stderr, _ := newTSToolchain(false).run(repo, "--baseline", "--project-language", "typescript")
 
 		Expect(string(stderr)).To(ContainSubstring("Coach could not read node_modules/typescript/package.json"), "the wording names the installed file: stderr: %s", stderr)
 		Expect(string(stderr)).NotTo(ContainSubstring("Coach could not read this project's package.json"), "the project's package.json is readable here: stderr: %s", stderr)

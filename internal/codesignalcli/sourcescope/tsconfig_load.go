@@ -67,6 +67,9 @@ func readTSConfigFile(snapshotRoot, path string) (tsConfig, bool, error) {
 	if err := json.Unmarshal(stripJSONCComments(bytes.TrimPrefix(data, utf8ByteOrderMark)), &config); err != nil {
 		return tsConfig{}, true, nil
 	}
+	if !config.withinSpecLimits() {
+		return tsConfig{}, false, nil
+	}
 	return config.withSlashes(), true, nil
 }
 
