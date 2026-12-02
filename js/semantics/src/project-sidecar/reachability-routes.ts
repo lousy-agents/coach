@@ -5,7 +5,7 @@ import type { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import { containsDynamicImport } from "./reachability-dynamic.js";
 import type { AstCompiler } from "./reachability-types.js";
 import { GAP_DYNAMIC_IMPORT, GAP_UNRESOLVED_HANDLER } from "./reachability-registry.js";
-import { isExpressTyped } from "./reachability-express.js";
+import { isExpressRouter, isExpressTyped } from "./reachability-express.js";
 import { handlerCandidates, type HandlerCandidate } from "./reachability-handler-arguments.js";
 import { isCallToPackage } from "./reachability-package-call.js";
 import { registrationShape, type ReceiverJudge, type RegistrationShape } from "./reachability-registration.js";
@@ -90,5 +90,5 @@ function processHandlerCandidate(
  */
 function isNotAHandler(node: astns.Node, project: Project, snapshot: ProjectSnapshot, compiler: AstCompiler): boolean {
   if (compiler.ast.isCallExpression(node)) return isCallToPackage(node, project, snapshot, compiler);
-  return isExpressTyped(node as astns.Expression, project);
+  return isExpressRouter(node as astns.Expression, project);
 }

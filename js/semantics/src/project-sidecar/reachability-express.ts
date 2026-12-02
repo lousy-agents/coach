@@ -14,3 +14,13 @@ export function isExpressTyped(expression: astns.Expression, project: Project): 
   const declaringPath = project.checker.getTypeAtLocation(expression)?.getSymbol()?.declarations?.[0]?.path;
   return declaringPath !== undefined && EXPRESS_TYPE_PACKAGES.some((name) => declaringPath.startsWith(`${VIRTUAL_ROOT}/node_modules/${name}/`));
 }
+
+/**
+ * A router or an application, which can be mounted on a path: it has a `use` method, which a handler type
+ * (`Handler`, `RequestHandler`) and a request type do not.
+ */
+export function isExpressRouter(expression: astns.Expression, project: Project): boolean {
+  if (!isExpressTyped(expression, project)) return false;
+  const type = project.checker.getTypeAtLocation(expression);
+  return type !== undefined && project.checker.getPropertyOfType(type, "use") !== undefined;
+}

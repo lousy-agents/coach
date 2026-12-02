@@ -1,6 +1,6 @@
 import { containsDynamicImport } from "./reachability-dynamic.js";
 import { GAP_DYNAMIC_IMPORT, GAP_UNRESOLVED_HANDLER } from "./reachability-registry.js";
-import { isExpressTyped } from "./reachability-express.js";
+import { isExpressRouter, isExpressTyped } from "./reachability-express.js";
 import { handlerCandidates } from "./reachability-handler-arguments.js";
 import { isCallToPackage } from "./reachability-package-call.js";
 import { registrationShape } from "./reachability-registration.js";
@@ -57,6 +57,6 @@ function processHandlerCandidate(candidate, shape, sf, project, snapshot, acc, c
 function isNotAHandler(node, project, snapshot, compiler) {
     if (compiler.ast.isCallExpression(node))
         return isCallToPackage(node, project, snapshot, compiler);
-    return isExpressTyped(node, project);
+    return isExpressRouter(node, project);
 }
 //# sourceMappingURL=reachability-routes.js.map
