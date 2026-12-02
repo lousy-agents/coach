@@ -1831,6 +1831,27 @@ describe("TS reachability", () => {
     assert.equal(response.coverage.complete, true, JSON.stringify(response.coverage));
   });
 
+  test("a call through a dynamic import() binding inside an inline handler body is a gap, like one inside a named handler", async () => {
+    const { response, exitCode } = await runSidecar({
+      files: [
+        file("src/mod.ts", [`export async function doThing(): Promise<void> {}`, ``].join("\n")),
+        ...inlineHandlerApp([
+          `app.get("/a", async (req, res) => {`,
+          `  const m = await import("./mod");`,
+          `  await m.doThing();`,
+          `  console.log(req, res);`,
+          `});`,
+        ]),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+    assert.equal(response.error, undefined, JSON.stringify(response));
+
+    const codes = (response.coverage.diagnostics ?? []).map((d) => d.code);
+    assert.ok(codes.includes("ts_reachability_dynamic_import_gap"), JSON.stringify(response.coverage));
+    assert.ok(!codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(response.coverage));
+  });
+
   test("calling the same sink twice from one source yields exactly one fact", async () => {
     const { response, exitCode } = await runSidecar({
       files: [
