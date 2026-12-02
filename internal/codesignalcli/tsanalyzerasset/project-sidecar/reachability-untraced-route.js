@@ -45,10 +45,13 @@ export function recordUnsearchedRouteCall(call, code, sf, snapshot, acc, ast) {
     const file = snapshot.toRepoPath(sf.path) ?? sf.fileName;
     acc.recordGap(code, `${file}: ${site} at line ${line} ${UNSEARCHED_ROUTE_REASONS[code]} run without --fail-on-incomplete-coverage, or remove required_layer, which turns the bypass search off.`, call, sf, snapshot);
 }
-/** Whether the receiver's type is declared by a route package's own declarations (express, or its @types packages), as a
- * router imported from another file is, so its registrations are routes though the registering file imports no express. */
+/** Whether the method the call names is declared by a route package's own declarations (express, or its @types packages),
+ * as on a router imported from another file, or on a type of the user's that extends or intersects express's Router, so
+ * its registrations are routes though the registering file imports no express. */
 function receiverTypeFromRoutePackage(callee, project) {
-    const declaration = project.checker.getTypeAtLocation(callee.expression)?.getSymbol()?.declarations?.[0]?.resolve(project);
+    const receiver = project.checker.getTypeAtLocation(callee.expression);
+    const method = receiver ? project.checker.getPropertyOfType(receiver, callee.name.text) : undefined;
+    const declaration = method?.declarations?.[0]?.resolve(project);
     if (!declaration)
         return false;
     const path = declaration.getSourceFile().path;

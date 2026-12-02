@@ -83,10 +83,13 @@ export function recordUnsearchedRouteCall(
   );
 }
 
-/** Whether the receiver's type is declared by a route package's own declarations (express, or its @types packages), as a
- * router imported from another file is, so its registrations are routes though the registering file imports no express. */
+/** Whether the method the call names is declared by a route package's own declarations (express, or its @types packages),
+ * as on a router imported from another file, or on a type of the user's that extends or intersects express's Router, so
+ * its registrations are routes though the registering file imports no express. */
 function receiverTypeFromRoutePackage(callee: astns.PropertyAccessExpression, project: Project): boolean {
-  const declaration = project.checker.getTypeAtLocation(callee.expression)?.getSymbol()?.declarations?.[0]?.resolve(project);
+  const receiver = project.checker.getTypeAtLocation(callee.expression);
+  const method = receiver ? project.checker.getPropertyOfType(receiver, callee.name.text) : undefined;
+  const declaration = method?.declarations?.[0]?.resolve(project);
   if (!declaration) return false;
   const path = declaration.getSourceFile().path;
   return ROUTE_PACKAGE_DIRECTORIES.some((directory) => path.startsWith(`${VIRTUAL_ROOT}/node_modules/${directory}/`));

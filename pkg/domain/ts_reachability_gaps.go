@@ -17,8 +17,9 @@ const (
 	// route method or use, a route path or a string the scan cannot read, a function passed after it) on a receiver the
 	// types do not trace.
 	TSGapUntracedRouteReceiver = "ts_reachability_untraced_route_receiver_gap"
-	// TSGapUnreadRoutePath is raised for a route registration in a file importing express on a receiver the types trace,
-	// whose path is a string the scan cannot read, so it cannot tell the call from a cache read with a loader.
+	// TSGapUnreadRoutePath is raised for a route registration on a receiver the types trace, in a file importing express or
+	// on a method express's declarations give, whose path is a value the scan cannot read, so it cannot tell the call from a
+	// cache read with a loader.
 	TSGapUnreadRoutePath = "ts_reachability_unread_route_path_gap"
 	// TSGapUnmatchedSinkCall is raised for a resolved call that names a registry sink method on a value of the sink class's
 	// type, whose declaration the registry does not match, as a generated Prisma client's delegate methods are not.
