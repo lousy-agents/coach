@@ -133,8 +133,8 @@ func TestWorktreeDisclosureDiagnostics(t *testing.T) {
 			}},
 		},
 		{
-			name:   "untracked files that are neither sources nor configuration are not a dirty tree",
-			output: porcelainZ("?? readme.txt", "?? notes.md", "?? package-lock.json"),
+			name:   "untracked lockfiles an install writes are not a dirty tree",
+			output: porcelainZ("?? package-lock.json", "?? pnpm-lock.yaml", "?? yarn.lock", "?? bun.lock", "?? bun.lockb"),
 			want:   nil,
 		},
 		{

@@ -24,13 +24,12 @@ func (s worktreePathSets) diagnostics() []codesignal.Diagnostic {
 }
 
 type worktreePathSets struct {
-	policyPaths                []string
-	leaveOutUntrackedNonConfig bool
-	untracked                  []string
-	staged                     []string
-	modified                   []string
-	unmerged                   []string
-	unsupported                []string
+	leaveOutInstallLockfiles bool
+	untracked                []string
+	staged                   []string
+	modified                 []string
+	unmerged                 []string
+	unsupported              []string
 }
 
 func (s *worktreePathSets) appendSupported(path string, untracked, staged, modified, unmerged bool) {

@@ -50,6 +50,7 @@ var _ = Describe("The scan the written-policy line names picks up the policy wit
 	It("ends the instructed path with no warning Coach's own instructions caused", func() {
 		skipWithoutRealTypeScriptCompiler()
 		repo := newTempGitRepo()
+		commitFile(repo, ".gitignore", "node_modules/\n")
 		commitFile(repo, "package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
 		installRealTypescriptCompiler(repo, true)
 		commitFile(repo, "tsconfig.json", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["src"]}`+"\n")

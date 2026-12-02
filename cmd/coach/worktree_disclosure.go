@@ -12,5 +12,5 @@ func committedWorkingTreeDisclosure(status *scanStatus, f codesignalFlags) []cod
 	if f.worktree {
 		return nil
 	}
-	return codesignalcli.WorkingTreeDisclosureDiagnostics(status.get(), f.namedPolicy.Path)
+	return codesignalcli.WorkingTreeDisclosureDiagnostics(status.get())
 }

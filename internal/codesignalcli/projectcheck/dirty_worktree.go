@@ -83,5 +83,22 @@ func pathUnderRoot(candidate, root string) bool {
 // IsRelevantDirtyEntry is IsRelevantDirtyPath for a status entry: one an install leaves behind (see IsUntrackedInstallLockfile)
 // is not a change the committed report is missing.
 func IsRelevantDirtyEntry(entry gitrepo.WorktreeEntry, roots []string, policyPath string) bool {
-	return IsRelevantDirtyPath(entry.Path, roots, policyPath)
+	return !IsUntrackedInstallLockfile(entry) && IsRelevantDirtyPath(entry.Path, roots, policyPath)
+}
+
+var installLockfileBasenames = map[string]bool{
+	"package-lock.json": true,
+	"pnpm-lock.yaml":    true,
+	"yarn.lock":         true,
+	"bun.lock":          true,
+	"bun.lockb":         true,
+}
+
+// IsUntrackedInstallLockfile is whether entry is a lockfile that a package manager's install writes, and nothing else about
+// it is changed: Coach's own remedies tell the user to run that install, so a report that warns of the file it caused
+// contradicts the path it printed. A lockfile that is tracked, staged or modified is a change to what an install resolves
+// and stays relevant.
+func IsUntrackedInstallLockfile(entry gitrepo.WorktreeEntry) bool {
+	untracked, staged, modified, unmerged := gitrepo.ClassifyWorktreeStatus(entry.Code)
+	return untracked && !staged && !modified && !unmerged && installLockfileBasenames[path.Base(entry.Path)]
 }

@@ -1,6 +1,9 @@
 package codesignalcli
 
-import "github.com/lousy-agents/coach/internal/codesignalcli/gitrepo"
+import (
+	"github.com/lousy-agents/coach/internal/codesignalcli/gitrepo"
+	"github.com/lousy-agents/coach/internal/codesignalcli/projectcheck"
+)
 
 func collectWorktreePaths(entries []gitrepo.WorktreeEntry) worktreePathSets {
 	var sets worktreePathSets
@@ -10,10 +13,10 @@ func collectWorktreePaths(entries []gitrepo.WorktreeEntry) worktreePathSets {
 	return sets
 }
 
-// collectCommittedScanWorktreePaths is collectWorktreePaths for a scan of the committed revision, which also leaves out an
-// untracked file that is neither a source nor a configuration the scan reads (readsAsConfiguration).
-func collectCommittedScanWorktreePaths(entries []gitrepo.WorktreeEntry, policyPaths []string) worktreePathSets {
-	sets := worktreePathSets{policyPaths: policyPaths, leaveOutUntrackedNonConfig: true}
+// collectCommittedScanWorktreePaths is collectWorktreePaths for a scan of the committed revision, which also leaves out the
+// lockfiles Coach's own install remedy writes (projectcheck.IsUntrackedInstallLockfile).
+func collectCommittedScanWorktreePaths(entries []gitrepo.WorktreeEntry) worktreePathSets {
+	sets := worktreePathSets{leaveOutInstallLockfiles: true}
 	for _, entry := range entries {
 		sets.add(entry)
 	}
@@ -29,7 +32,7 @@ func (s *worktreePathSets) add(entry gitrepo.WorktreeEntry) {
 		return
 	}
 	if !supportedWorktreePath(entry.Path) {
-		if s.leaveOutUntrackedNonConfig && untracked && !staged && !modified && !unmerged && !s.readsAsConfiguration(entry.Path) {
+		if s.leaveOutInstallLockfiles && projectcheck.IsUntrackedInstallLockfile(entry) {
 			return
 		}
 		s.unsupported = append(s.unsupported, entry.Path)
