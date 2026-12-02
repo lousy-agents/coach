@@ -199,7 +199,9 @@ var _ = Describe("The create-next-app scaffold is the committed proof that a sta
 				}
 				Expect(kinds).To(ContainElement(diagnosticKind), "diagnostics: %+v", report.Diagnostics)
 			},
+			Entry("a relative path to a file the repository does not have is unresolved", "../ui/missing", "project_import_unresolved"),
 			Entry("a file the @/ alias claims and the repository does not have is unresolved", "@/app/ui/missing", "project_import_unresolved"),
+			// Pins today's behavior: no alias claims ~/, so it is taken for an npm package. A change here is intended once #1134 lands.
 			Entry("a prefix no alias claims (~/ where the alias is @/) is taken for a package, so it is external and not evaluated", "~/app/ui/view", "project_external_imports_not_evaluated"),
 		)
 	})
