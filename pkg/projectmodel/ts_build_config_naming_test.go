@@ -77,3 +77,36 @@ func TestARootConfigIsNamedOnlyWhenItCoversTheUnlistedFiles(t *testing.T) {
 		t.Errorf("named %q for a file its include does not reach; want none", got)
 	}
 }
+
+// A config with extends inherits any of include, files and exclude it does not state, so a name is given only when the
+// config states its own include or files and its own exclude (Key B on #1152).
+func TestAnExtendingRootThatInheritsItsIncludeNamesNothing(t *testing.T) {
+	texts := map[string][]byte{
+		"tsconfig.json":      []byte(`{"extends":"./tsconfig.base.json"}`),
+		"tsconfig.base.json": []byte(`{"include":["src"]}`),
+	}
+	if got := buildConfigNamedFor("tsconfig.json", []string{"test/x.test.ts"}, texts); got != "" {
+		t.Errorf("named %q for a file the inherited include may not reach; want none", got)
+	}
+}
+
+func TestAnExtendingRootThatInheritsItsExcludeNamesNothing(t *testing.T) {
+	texts := map[string][]byte{
+		"tsconfig.json":      []byte(`{"extends":"./tsconfig.base.json","include":["**/*.ts"]}`),
+		"tsconfig.base.json": []byte(`{"exclude":["test"]}`),
+	}
+	if got := buildConfigNamedFor("tsconfig.json", []string{"test/x.test.ts"}, texts); got != "" {
+		t.Errorf("named %q for a file the inherited exclude may leave out; want none", got)
+	}
+}
+
+func TestAnExtendingRootThatStatesItsOwnIncludeAndExcludeIsNamed(t *testing.T) {
+	texts := map[string][]byte{
+		"tsconfig.json":      []byte(`{"extends":"./tsconfig.base.json","include":["src"],"exclude":["src/legacy"]}`),
+		"tsconfig.base.json": []byte(`{"compilerOptions":{}}`),
+	}
+	build := buildConfigFor("tsconfig.json", []string{"src/legacy/old.ts"}, texts)
+	if build.path != "tsconfig.json" || !build.excluded {
+		t.Errorf("named %+v; want tsconfig.json with its exclude leaving the file out", build)
+	}
+}
