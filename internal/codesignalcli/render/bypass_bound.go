@@ -5,7 +5,9 @@ import "github.com/lousy-agents/coach/pkg/codesignal"
 // The TypeScript layer-bypass search follows direct calls from a route handler's own body and no further, on every scan
 // with a required_layer (#1136). These helpers say so wherever a reader could take "no bypass" for more than that.
 
-const bypassBoundClause = "layer bypass follows direct calls from the handler only"
+const bypassBoundClause = "checks only calls in the handler's own body"
+
+const bypassNotSearchedClause = "calls through helper functions were not searched"
 
 // bypassSearchRan is whether a TypeScript required_layer rule ran on the head side: its provenance bypass value is
 // anything but not_requested and not_run.
@@ -34,20 +36,24 @@ func hasBypassFinding(report *codesignal.Report) bool {
 }
 
 // bypassVerdictClause is what a clean verdict adds when the bypass search ran: it found no direct bypass, which is all a
-// search bounded to direct calls can say.
+// search bounded to the handler's own body can say.
 func bypassVerdictClause(report *codesignal.Report) string {
 	if !bypassSearchRan(report) || hasBypassFinding(report) {
 		return ""
 	}
-	return "no direct bypass found (" + bypassBoundClause + ")"
+	return "no direct layer bypass found (calls through helper functions are not searched)"
 }
 
-// writeBypassBoundLine is the one line the first screen carries when the bound limited the search or the search ran at all.
+// bypassBoundLine is the one line the first screen carries whenever the bypass search ran: what it covered, what the bound
+// left unsearched when a call was left unfollowed, and no direct bypass found when it found none.
 func bypassBoundLine(report *codesignal.Report) string {
 	if !bypassSearchRan(report) {
 		return ""
 	}
-	line := "layer bypass: follows direct calls from the handler only"
+	line := "  layer bypass: " + bypassBoundClause
+	if bypassBounded(report) {
+		line += "; " + bypassNotSearchedClause
+	}
 	if !hasBypassFinding(report) {
 		line += "; no direct bypass found"
 	}

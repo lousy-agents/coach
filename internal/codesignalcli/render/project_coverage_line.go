@@ -39,19 +39,14 @@ func renderProjectCoverageLine(b *strings.Builder, report *codesignal.Report) {
 }
 
 // writeCompleteCoverageLine says the model is complete, and for a bounded bypass search says "bounded" instead, because
-// "complete" would claim a bypass search the depth-1 walk did not make. A search that ran without leaving a call unfollowed
-// stays "complete" and states the bound on a line of its own.
+// "complete" would claim a bypass search the depth-1 walk did not make. Either way the bypass line below it states the bound.
 func writeCompleteCoverageLine(b *strings.Builder, report *codesignal.Report) {
-	if !bypassBounded(report) {
+	if bypassBounded(report) {
+		b.WriteString("project coverage: bounded; the project model is complete\n")
+	} else {
 		b.WriteString("project coverage: complete\n")
-		writeBypassBoundLine(b, report)
-		return
 	}
-	b.WriteString("project coverage: bounded: model complete; " + bypassBoundClause + ", so a bypass through a helper in another file is not searched (exit status unaffected)")
-	if !hasBypassFinding(report) {
-		b.WriteString("; no direct bypass found")
-	}
-	b.WriteString("\n")
+	writeBypassBoundLine(b, report)
 }
 
 func writeBypassBoundLine(b *strings.Builder, report *codesignal.Report) {
