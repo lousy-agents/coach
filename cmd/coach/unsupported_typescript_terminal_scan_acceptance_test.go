@@ -23,7 +23,7 @@ var _ = Describe("A scan run in a terminal still tells an unsupported TypeScript
 			"codesignal", "--baseline", "--project-config", "project.json", "--project-language", "typescript")
 
 		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
-		Expect(string(stderr)).To(ContainSubstring(routeHead+", which cannot supply 7.0.2, and mise is not installed. 1) Install and activate mise"), "the terminal scan says the numbered route: stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring(routeHead+", which cannot supply 7.0.2, and mise is not installed.\n1) Install and activate mise"), "the terminal scan says the numbered route: stderr: %s", stderr)
 		Expect(string(stderr)).To(ContainSubstring("2) mise use -g npm:typescript@7.0.2  3) Rerun in this directory: coach codesignal --baseline"), "the pin command is step 2: stderr: %s", stderr)
 		Expect(strings.Count(string(stderr), "mise use -g npm:typescript@7.0.2")).To(Equal(1), "the command appears once: stderr: %s", stderr)
 	})

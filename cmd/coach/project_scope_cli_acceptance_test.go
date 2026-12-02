@@ -149,7 +149,7 @@ var _ = Describe("coach codesignal project_scope, provenance, and next_actions C
 		})
 
 		It("text verdict does not claim a complete scan found nothing", func() {
-			Expect(string(textOut)).NotTo(ContainSubstring("Complete scan: no findings"))
+			Expect(string(textOut)).NotTo(ContainSubstring("No findings in the"))
 			Expect(string(textOut)).NotTo(ContainSubstring("Complete scan found no configured covered match"))
 		})
 
@@ -334,7 +334,7 @@ var _ = Describe("coach codesignal project_scope, provenance, and next_actions C
 
 		It("text verdict says the scan is complete and names the files it covered (not the no-findings or incomplete sentences)", func() {
 			text := string(textOut)
-			Expect(text).To(ContainSubstring("Complete scan: no findings in the 2 project files inside declared layers."))
+			Expect(text).To(ContainSubstring("No findings in the 2 project files; every one is inside a declared layer."))
 			Expect(text).NotTo(ContainSubstring("Complete scan found no configured covered match"))
 			Expect(text).NotTo(ContainSubstring("No active CodeSignal findings."))
 		})
@@ -342,7 +342,7 @@ var _ = Describe("coach codesignal project_scope, provenance, and next_actions C
 		It("text 'Project scope:' section appears before the complete_no_match verdict", func() {
 			text := string(textOut)
 			scopeIdx := strings.Index(text, "Project scope:")
-			verdictIdx := strings.Index(text, "Complete scan: no findings in the 2 project files inside declared layers.")
+			verdictIdx := strings.Index(text, "No findings in the 2 project files; every one is inside a declared layer.")
 			Expect(scopeIdx).To(BeNumerically(">=", 0), "expected 'Project scope:' in text")
 			Expect(verdictIdx).To(BeNumerically(">=", 0), "expected complete_no_match verdict in text")
 			Expect(scopeIdx).To(BeNumerically("<", verdictIdx),

@@ -14,7 +14,7 @@ import (
 // and activate mise, pin 7.0.2, rerun the scan. A person who has mise is told the pin command without a line above it that
 // says nothing is executable. A project that only needs its dependencies installed is told that, on the scan itself.
 var _ = Describe("The scan's compiler message is a numbered route a literal reader can follow", Label("ts-project-backend"), func() {
-	const numbered = "coach codesignal: the TypeScript project analysis did not run. This project declares TypeScript ^5, which cannot supply 7.0.2, and mise is not installed. 1) Install and activate mise: https://mise.jdx.dev/getting-started.html  2) mise use -g npm:typescript@7.0.2  3) Rerun in this directory: coach codesignal --baseline"
+	const numbered = "coach codesignal: the TypeScript project analysis did not run. This project declares TypeScript ^5, which cannot supply 7.0.2, and mise is not installed." + miseRouteSteps + "coach codesignal --baseline"
 	const notExecutable = "no compiler-setup choice is executable here"
 
 	repoDeclaring := func(declared string) string {
@@ -68,7 +68,9 @@ var _ = Describe("The scan's compiler message is a numbered route a literal read
 		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
 		Expect(string(stderr)).To(ContainSubstring("\n  mise use -g npm:typescript@7.0.2\n"), "stderr: %s", stderr)
 		Expect(string(stderr)).NotTo(ContainSubstring(notExecutable), "stderr: %s", stderr)
-		Expect(string(stderr)).NotTo(ContainSubstring("and mise is not installed. 1) Install"), "mise is installed here, so the no-mise route is not the one said: stderr: %s", stderr)
+		Expect(string(stderr)).NotTo(ContainSubstring("and mise is not installed."), "mise is installed here, so the no-mise route is not the one said: stderr: %s", stderr)
+		Expect(string(stderr)).NotTo(ContainSubstring("If mise is not installed"), "mise is installed here, so the install sentence is noise: stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring("\nThen rerun: coach codesignal --baseline"), "the scan fails with exit 2, so it says the step that follows the pin: stderr: %s", stderr)
 	})
 
 	It("for a project whose declaration only needs an install, the scan itself says to run the package manager's install and rerun the scan", func() {

@@ -30,6 +30,9 @@ type LayerMembershipRevisionReport struct {
 	Revision           string `json:"revision"`
 	AnalyzedFiles      int    `json:"analyzed_files"`
 	FilesOutsideLayers int    `json:"files_outside_layers"`
+
+	// OutsideFilesNamed is OutsideFiles of the revision's membership, for the text verdict only.
+	OutsideFilesNamed []string `json:"-"`
 }
 
 // buildLayerMembership constructs the LayerMembershipReport from Input. It

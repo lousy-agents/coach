@@ -62,7 +62,8 @@ var _ = Describe("coach codesignal reports how many TypeScript project files und
 						"pkg/handlers/h.ts": tsRealHandlersWithoutImport,
 						"pkg/util/misc.ts":  tsUtilMiscFile,
 					},
-					wantVerdict: "Complete scan: no findings in the 2 project files inside declared layers; forbidden_imports was evaluated only between files counted inside declared layers.",
+					wantVerdict: "No findings in 2 of 3 project files; 1 file (pkg/util/misc.ts) is outside every declared layer, so no layer rule was applied to it.",
+					wantAbsent:  "forbidden_imports was evaluated only",
 				},
 				{
 					name: "nothing outside",
@@ -70,7 +71,7 @@ var _ = Describe("coach codesignal reports how many TypeScript project files und
 						"pkg/db/d.ts":       tsRealDbFile,
 						"pkg/handlers/h.ts": tsRealHandlersWithoutImport,
 					},
-					wantVerdict: "Complete scan: no findings in the 2 project files inside declared layers.",
+					wantVerdict: "No findings in the 2 project files; every one is inside a declared layer.",
 					wantAbsent:  "forbidden_imports was evaluated only",
 				},
 			} {

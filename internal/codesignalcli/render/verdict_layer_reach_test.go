@@ -32,6 +32,7 @@ func TestEveryNoActiveFindingsVerdictCarriesTheLayerReach(t *testing.T) {
 		name        string
 		report      codesignal.Report
 		verdictLead string
+		reachEnd    string
 	}{
 		{
 			name:        "all-clear",
@@ -46,7 +47,8 @@ func TestEveryNoActiveFindingsVerdictCarriesTheLayerReach(t *testing.T) {
 		{
 			name:        "complete no-match scan",
 			report:      codesignal.Report{ProjectNextActions: noMatch},
-			verdictLead: "Complete scan: no findings in the 17 project files inside declared layers;",
+			verdictLead: "No findings in 17 of 20 project files;",
+			reachEnd:    "so no layer rule was applied to them.",
 		},
 		{
 			name:        "complete no-match scan with unanalyzed paths",
@@ -89,8 +91,12 @@ func TestEveryNoActiveFindingsVerdictCarriesTheLayerReach(t *testing.T) {
 			if !strings.HasPrefix(verdict, tt.verdictLead) {
 				t.Fatalf("verdict = %q, want it to start with %q", verdict, tt.verdictLead)
 			}
-			if !strings.HasSuffix(verdict, layerReachClause+".") {
-				t.Fatalf("verdict = %q, want it to end with the reach of forbidden_imports %q", verdict, layerReachClause)
+			want := layerReachClause + "."
+			if tt.reachEnd != "" {
+				want = tt.reachEnd
+			}
+			if !strings.HasSuffix(verdict, want) {
+				t.Fatalf("verdict = %q, want it to end with the reach of forbidden_imports %q", verdict, want)
 			}
 		})
 	}

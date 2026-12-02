@@ -9,6 +9,10 @@ import "strings"
 type LayerMembership struct {
 	AnalyzedFiles      int `json:"analyzed_files"`
 	FilesOutsideLayers int `json:"files_outside_layers"`
+
+	// OutsideFiles names the keys outside every layer when there are few enough to name; it stays off the wire, because the
+	// text wording is the only reader.
+	OutsideFiles []string `json:"-"`
 }
 
 // LayerPrefixContains reports whether key lies at or under prefix. The

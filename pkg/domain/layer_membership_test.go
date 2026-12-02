@@ -31,3 +31,30 @@ func assertAnyLayerPrefixContains(t *testing.T, prefixes []string, key string, w
 		t.Fatalf("AnyLayerPrefixContains(%q, %q) = %v, want %v", prefixes, key, got, want)
 	}
 }
+
+func TestNewLayerMembershipNamesTheKeysOutsideEveryLayerOnlyWhenThereAreFewEnoughToName(t *testing.T) {
+	prefixes := []string{"src"}
+	tests := []struct {
+		name string
+		keys []string
+		want []string
+	}{
+		{name: "none outside", keys: []string{"src/a.ts"}, want: nil},
+		{name: "one outside", keys: []string{"src/a.ts", "env.d.ts"}, want: []string{"env.d.ts"}},
+		{name: "three outside, the most that are named, in sorted order", keys: []string{"c.ts", "src/a.ts", "a.ts", "b.ts"}, want: []string{"a.ts", "b.ts", "c.ts"}},
+		{name: "four outside, one more than are named", keys: []string{"d.ts", "c.ts", "a.ts", "b.ts"}, want: nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := NewLayerMembership(tt.keys, prefixes).OutsideFiles
+			if len(got) != len(tt.want) {
+				t.Fatalf("OutsideFiles = %v, want %v", got, tt.want)
+			}
+			for i := range got {
+				if got[i] != tt.want[i] {
+					t.Fatalf("OutsideFiles = %v, want %v", got, tt.want)
+				}
+			}
+		})
+	}
+}
