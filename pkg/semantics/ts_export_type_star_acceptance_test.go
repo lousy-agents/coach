@@ -40,6 +40,8 @@ var _ = Describe("A TypeScript or TSX file with an `export type *` re-export (Gi
 		Entry("several, with an import and a value export", "import { a } from \"./a\";\nexport type * from \"./m\";\nexport type * as ns from \"./n\";\nexport const b = a;\n"),
 		Entry("no semicolon", "export type * from \"./m\"\nexport const b = 1\n"),
 		Entry("a comment between the keywords", "export /* note */ type * from \"./m\";\n"),
+		Entry("no space after the keyword", "export type*from\"./m\";\n"),
+		Entry("a comment right after the keyword", "export type/*c*/* from \"./m\";\n"),
 		Entry("beside an ambient module declaration", "declare module \"x\" {\n  export const y: number;\n}\nexport type * from \"./m\";\n"),
 	)
 
@@ -69,6 +71,7 @@ var _ = Describe("A TypeScript or TSX file with an `export type *` re-export (Gi
 		Entry("text after the module", "export type * from 'm' extra;\n"),
 		Entry("as with no name", "export type * as from 'm';\n"),
 		Entry("the keyword twice", "export type type * from 'm';\n"),
+		Entry("another word in place of the keyword", "export foo * from 'm';\n"),
 	)
 
 	It("parses a TSX file that needs both recoveries Coach carries: an `export type *` and an ampersand in a JSX attribute string", func() {

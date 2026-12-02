@@ -35,6 +35,9 @@ func TestOnlyTheExactRejectedShapeIsRecovered(t *testing.T) {
 		"the keyword twice":                             "export type type * from \"./m\";\n",
 		"a name in place of the star":                   "export type Foo from \"./m\";\n",
 		"a default export in place of the star":         "export type default from \"./m\";\n",
+		"another word in place of the keyword":          "export foo * from \"./m\";\n",
+		"text after the module":                         "export type * from \"./m\" extra;\n",
+		"an invalid escape in the module":               "export type * from \"m\\u{zzzz}\";\n",
 	}
 	for name, source := range cases {
 		t.Run(name, func(t *testing.T) {
