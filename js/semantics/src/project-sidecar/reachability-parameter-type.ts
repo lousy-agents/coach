@@ -1,4 +1,4 @@
-import type { Project, Type, UnionType } from "typescript/unstable/sync";
+import type { Project, Symbol, Type, UnionType } from "typescript/unstable/sync";
 import type * as astns from "typescript/unstable/ast";
 
 import type { AstCompiler } from "./reachability-types.js";
@@ -7,11 +7,31 @@ const MAX_TYPE_DEPTH = 3;
 
 /**
  * The type a call's resolved signature declares for the argument at index, or undefined when the compiler resolved no
- * signature (an unresolved receiver), where the argument's own shape is all there is to read.
+ * signature (an unresolved receiver), where the argument's own shape is all there is to read. A rest parameter is read from its
+ * written type, `Array<H>` or `H[]`, because the compiler hands back any for every argument that fills one.
  */
-export function declaredParameterType(call: astns.CallExpression, index: number, project: Project): Type | undefined {
+export function declaredParameterType(call: astns.CallExpression, index: number, project: Project, compiler: AstCompiler): Type | undefined {
   const signature = project.checker.getResolvedSignature(call);
-  return signature === undefined ? undefined : project.checker.getParameterType(signature, index);
+  if (signature === undefined) return undefined;
+  const parameters = signature.getParameters();
+  const fillsRest = signature.hasRestParameter && index >= parameters.length - 1;
+  const written = fillsRest ? restElementType(parameters[parameters.length - 1], project, compiler) : undefined;
+  return written ?? project.checker.getParameterType(signature, index);
+}
+
+function restElementType(rest: Symbol | undefined, project: Project, compiler: AstCompiler): Type | undefined {
+  const declaration = rest?.declarations?.[0]?.resolve(project);
+  if (declaration === undefined || declaration.kind !== compiler.ast.SyntaxKind.Parameter) return undefined;
+  const typeNode = (declaration as astns.ParameterDeclaration).type;
+  const element = typeNode === undefined ? undefined : elementTypeNode(typeNode, compiler.ast);
+  return element === undefined ? undefined : project.checker.getTypeFromTypeNode(element);
+}
+
+function elementTypeNode(node: astns.TypeNode, ast: typeof astns): astns.TypeNode | undefined {
+  if (ast.isTypeOperatorNode(node)) return elementTypeNode(node.type, ast);
+  if (ast.isArrayTypeNode(node)) return node.elementType;
+  const isArrayName = ast.isTypeReferenceNode(node) && ast.isIdentifier(node.typeName) && (node.typeName.text === "Array" || node.typeName.text === "ReadonlyArray");
+  return isArrayName && ast.isTypeReferenceNode(node) && node.typeArguments?.length === 1 ? node.typeArguments[0] : undefined;
 }
 
 /**

@@ -1,5 +1,6 @@
 import { containsDynamicImport } from "./reachability-dynamic.js";
 import { acceptsFunction, declaredParameterType, takesHandlerOption } from "./reachability-parameter-type.js";
+import { routeOptionHandlers } from "./reachability-route-options.js";
 /**
  * Whether an argument can be a route handler: a function (an inline one, a named one, a value that is a function or undefined, or
  * the result of a call such as middleware), or an expression that resolves through a dynamic import. A value the compiler types
@@ -24,21 +25,25 @@ function takesArrayOrFunction(declared, project, compiler) {
 }
 /**
  * Whether the argument at index, after the path, can hold a route handler: a handler itself, an array of them (Express
- * middleware), or route options whose declared parameter carries the handler (a Fastify `{ handler }`). The decision rests on the
- * resolved signature, so a config object that merely has a function in it (an HTTP client's `validateStatus`) is no registration.
- * Where no signature resolved, an object with a function in it still counts.
+ * middleware, spread or not), or route options that carry a handler or a hook (a Fastify `{ handler }`, `{ preHandler }`). The
+ * decision rests on the resolved signature, so a config object that merely has a function in it (an HTTP client's
+ * `validateStatus`) is no registration. Where no signature resolved, an object with a function in it still counts.
  */
 export function isHandlerArgument(call, index, project, compiler) {
     const { ast } = compiler;
     const argument = call.arguments[index];
-    const declared = declaredParameterType(call, index, project);
+    const declared = declaredParameterType(call, index, project, compiler);
     const resolved = declared !== undefined;
     if (ast.isArrayLiteralExpression(argument))
         return argument.elements.some((element) => isHandlerLike(element, declared, resolved, project, compiler));
-    if (ast.isObjectLiteralExpression(argument)) {
-        return resolved ? takesHandlerOption(declared, project, compiler) : argument.properties.some((property) => isHandlerProperty(property, project, compiler));
-    }
+    if (ast.isObjectLiteralExpression(argument))
+        return isHandlerOptions(argument, declared, project, compiler);
     return isHandlerLike(argument, declared, resolved, project, compiler);
+}
+function isHandlerOptions(options, declared, project, compiler) {
+    if (routeOptionHandlers(options, compiler).length > 0)
+        return true;
+    return declared === undefined ? options.properties.some((property) => isHandlerProperty(property, project, compiler)) : takesHandlerOption(declared, project, compiler);
 }
 function isHandlerProperty(property, project, compiler) {
     const { ast } = compiler;
