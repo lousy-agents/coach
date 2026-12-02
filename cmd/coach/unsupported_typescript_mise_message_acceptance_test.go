@@ -65,10 +65,9 @@ var _ = Describe("A project declaring an unsupported TypeScript version is told 
 
 		message := string(stderr)
 		Expect(exitCode).To(Equal(2), "stderr: %s", message)
-		Expect(message).To(ContainSubstring(a0Declared), "stderr: %s", message)
+		Expect(message).To(ContainSubstring(forUserWithMise(a0Declared, "coach codesignal --baseline --project-language typescript")), "stderr: %s", message)
 		Expect(message).To(ContainSubstring(miseCommand), "stderr: %s", message)
-		Expect(message).To(ContainSubstring(miseLink), "stderr: %s", message)
-		Expect(strings.Contains(strings.ToLower(message), "npm install")).To(BeFalse(), "stderr: %s", message)
+				Expect(strings.Contains(strings.ToLower(message), "npm install")).To(BeFalse(), "stderr: %s", message)
 	})
 
 	It("a project that declares no TypeScript is told the global pin in the variant wording, on the readiness text and the scan's stderr", func() {
@@ -84,7 +83,7 @@ var _ = Describe("A project declaring an unsupported TypeScript version is told 
 
 		Expect(text).To(ContainSubstring(detailBlockLines(a0Undeclared)), "readiness text lays the wording out line by line: %s", text)
 		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
-		Expect(string(stderr)).To(ContainSubstring(a0Undeclared), "stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring(forUserWithMise(a0Undeclared, "coach codesignal --baseline --project-language typescript")), "stderr: %s", stderr)
 		Expect(npmInstall.MatchString(string(stderr))).To(BeFalse(), "stderr: %s", stderr)
 	})
 })

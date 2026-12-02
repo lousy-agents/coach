@@ -30,7 +30,7 @@ func expectWordingOnEverySurface(repo, want string) {
 
 	_, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-language", "typescript")
 	Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
-	Expect(string(stderr)).To(ContainSubstring(want), "scan stderr: %s", stderr)
+	Expect(string(stderr)).To(ContainSubstring(forUserWithMise(want, "coach codesignal --baseline --project-language typescript")), "scan stderr: %s", stderr)
 
 	_, prepareStderr, _, prepareExit := runCoachBinaryWithControllingTerminal(commandPath, repo, stubToolchainEnv(pathWithStubNode("v24.9.9")), "",
 		"codesignal", "--baseline", "--prepare-compiler", "--project-language", "typescript")

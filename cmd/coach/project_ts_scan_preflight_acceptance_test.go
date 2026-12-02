@@ -40,10 +40,10 @@ var _ = Describe("coach codesignal (real scan): appended interactive-setup remed
 			Expect(stdout).To(BeEmpty(), "stdout must stay reserved for the final report; none was produced")
 
 			lines := stderrLines(stderr)
-			Expect(lines).To(HaveLen(5), "stderr: %s", stderr)
+			Expect(lines).To(HaveLen(6), "stderr: %s", stderr)
 			Expect(lines[0]).To(Equal("typescript_compiler_missing: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json"), "the existing D3 remediation line must not change")
 			Expect(lines[1]).To(Equal("on a terminal: coach codesignal --baseline --prepare-compiler --project-language typescript --project-config project.json"), "AC-SET-9's appended command must be the interactive setup flow that resolves this exact gap")
-			Expect(lines[2:]).To(Equal(undeclaredWordingLines), "the undeclared wording follows the on-terminal line, line by line: stderr: %s", stderr)
+			Expect(lines[2:]).To(Equal(undeclaredWordingLinesMiseInstalled), "the undeclared wording follows the on-terminal line, line by line: stderr: %s", stderr)
 		})
 	})
 
@@ -124,10 +124,10 @@ var _ = Describe("coach codesignal (real scan): appended interactive-setup remed
 			Expect(stdout).To(BeEmpty())
 
 			lines := stderrLines(stderr)
-			Expect(lines).To(HaveLen(5), "stderr: %s", stderr)
+			Expect(lines).To(HaveLen(6), "stderr: %s", stderr)
 			Expect(lines[0]).To(Equal("typescript_compiler_missing: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json"))
 			Expect(lines[1]).To(Equal("on a terminal: coach codesignal --baseline --prepare-compiler --project-language typescript --project-config project.json"))
-			Expect(lines[2:]).To(Equal(undeclaredWordingLines), "the undeclared wording follows the on-terminal line, line by line: stderr: %s", stderr)
+			Expect(lines[2:]).To(Equal(undeclaredWordingLinesMiseInstalled), "the undeclared wording follows the on-terminal line, line by line: stderr: %s", stderr)
 		})
 	})
 
@@ -443,6 +443,21 @@ var undeclaredWordingLines = []string{
 	"Coach analyses with TypeScript 7.0.2; this project's package.json does not declare typescript. To scan it without changing package.json, the lockfile or node_modules, run this command:",
 	"  mise use -g npm:typescript@7.0.2",
 	"Then rerun this scan. That is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed, install and activate it first: https://mise.jdx.dev/getting-started.html",
+}
+
+// undeclaredWordingLinesMiseInstalled is that wording for a user whose mise is installed: the install sentence and the
+// first "Then rerun this scan." give way to the scan to rerun, as a --project-config project.json scan prints it.
+var undeclaredWordingLinesMiseInstalled = []string{
+	"Coach analyses with TypeScript 7.0.2; this project's package.json does not declare typescript. To scan it without changing package.json, the lockfile or node_modules, run this command:",
+	"  mise use -g npm:typescript@7.0.2",
+	"That is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes 7.0.2; undo with mise unuse -g npm:typescript.",
+	"Then rerun: coach codesignal --baseline --project-config project.json --project-language typescript",
+}
+
+// forUserWithMise is a wording as a scan prints it for a user whose mise is installed.
+func forUserWithMise(wording, rerun string) string {
+	const installHint = " If mise is not installed, install and activate it first: https://mise.jdx.dev/getting-started.html"
+	return strings.TrimSuffix(strings.Replace(wording, "Then rerun this scan. ", "", 1), installHint) + "\nThen rerun: " + rerun
 }
 
 // absentWordingLines is the wording for a project with no package.json, as a scan's stderr prints it, one line at a time.

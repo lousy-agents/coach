@@ -54,7 +54,7 @@ func runScanCompilerSetupOffer(dir string, f codesignalFlags, stdin, stdout, std
 		printNoSetupChoices(stderr, dir, wrapped, result)
 		return 2
 	}
-	printSetupNotCompleted(stderr, wrapped, result)
+	printSetupNotCompleted(stderr, dir, wrapped, result)
 	return 2
 }
 

@@ -15,7 +15,7 @@ import (
 )
 
 func verdictLine(text string) string {
-	for _, prefix := range []string{"No active CodeSignal findings", "Complete scan"} {
+	for _, prefix := range []string{"No active CodeSignal findings", "Complete scan", "No findings in", "No project file is inside"} {
 		idx := strings.Index(text, prefix)
 		if idx < 0 {
 			continue

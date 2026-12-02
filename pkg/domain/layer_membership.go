@@ -1,6 +1,9 @@
 package domain
 
-import "strings"
+import (
+	"sort"
+	"strings"
+)
 
 // LayerMembership counts a revision's project files under the configured roots
 // and how many of them no declared layer contains. It describes reach only:
@@ -28,14 +31,22 @@ func LayerPrefixContains(prefix, key string) bool {
 // a layer rule matches: a package directory for Go, a file path for
 // TypeScript. Each analyzed file contributes one key.
 func NewLayerMembership(keys []string, prefixes []string) LayerMembership {
-	outside := 0
+	var outside []string
 	for _, key := range keys {
 		if !AnyLayerPrefixContains(prefixes, key) {
-			outside++
+			outside = append(outside, key)
 		}
 	}
-	return LayerMembership{AnalyzedFiles: len(keys), FilesOutsideLayers: outside}
+	membership := LayerMembership{AnalyzedFiles: len(keys), FilesOutsideLayers: len(outside)}
+	if len(outside) > 0 && len(outside) <= OutsideFilesNamedCap {
+		sort.Strings(outside)
+		membership.OutsideFiles = outside
+	}
+	return membership
 }
+
+// OutsideFilesNamedCap is the most keys a LayerMembership names; past it, the count alone is said.
+const OutsideFilesNamedCap = 3
 
 // AnyLayerPrefixContains reports whether any of a layer's prefixes contains key,
 // by LayerPrefixContains. A layer is the union of its prefixes, so every

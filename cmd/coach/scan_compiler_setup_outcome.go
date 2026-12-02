@@ -18,10 +18,10 @@ func printNoSetupChoices(stderr *os.File, dir string, wrapped *tssetup.CompilerU
 			fmt.Fprintln(stderr, line)
 		}
 	}
-	printUnresolvedGuidance(stderr, wrapped.Readiness)
+	printUnresolvedGuidance(stderr, wrapped.Readiness, wrapped.Policy, dir)
 }
 
-func printSetupNotCompleted(stderr *os.File, wrapped *tssetup.CompilerUnresolvedErrorWithReadiness, result tssetup.CompilerSetupOfferResult) {
+func printSetupNotCompleted(stderr *os.File, dir string, wrapped *tssetup.CompilerUnresolvedErrorWithReadiness, result tssetup.CompilerSetupOfferResult) {
 	switch {
 	case result.Cancelled:
 		fmt.Fprintln(stderr, "coach codesignal: compiler setup was cancelled or not confirmed; no report was produced and no setup command ran.")
@@ -35,5 +35,5 @@ func printSetupNotCompleted(stderr *os.File, wrapped *tssetup.CompilerUnresolved
 	default:
 		fmt.Fprintln(stderr, "coach codesignal: compiler setup succeeded, but the readiness recheck still reports a gap; no report was produced.")
 	}
-	printUnresolvedGuidance(stderr, wrapped.Readiness)
+	printUnresolvedGuidance(stderr, wrapped.Readiness, wrapped.Policy, dir)
 }

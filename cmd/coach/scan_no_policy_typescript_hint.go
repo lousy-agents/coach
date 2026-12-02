@@ -9,7 +9,7 @@ import (
 	"github.com/lousy-agents/coach/pkg/projectmodel"
 )
 
-const noPolicyTypeScriptHintLine = "coach codesignal: this scan checked files one by one. It did not analyze the TypeScript project because no project policy was found. Next, in a terminal: coach codesignal --baseline --project-language typescript --suggest-project-config (it asks you to review and approve a policy)"
+const noPolicyTypeScriptHintLine = "coach codesignal: this scan checked files one by one. It did not analyze the TypeScript project because no project policy was found. Next, in a terminal: coach codesignal --baseline --project-language typescript --suggest-project-config (it asks you to review and approve a policy), then commit .lousy-agents/coach.json"
 
 // printNoPolicyTypeScriptHint names the next step after a text-report baseline scan that read no project policy in a
 // repository with tracked TypeScript sources (.ts, .tsx, .mts or .cts, not their declaration files or sources under node_modules or a dot-prefixed directory, which

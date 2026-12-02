@@ -30,6 +30,16 @@ func compilerGapRouteLine(readiness *projectreadiness.Result, policy policyref.R
 	return ""
 }
 
+// scanGuidance is the unsupported-TypeScript wording a scan prints for a compiler gap. A user whose mise is installed gets it
+// without the sentence about installing mise, and with the scan to rerun after the pin.
+func scanGuidance(readiness *projectreadiness.Result, policy policyref.Ref, dir string) string {
+	guidance := tstoolchain.GuidanceOfResult(readiness)
+	if guidance == "" || tssetup.MiseNotInstalled(tssetup.ResolvedMenu(*readiness, dir, policy).Withheld) {
+		return guidance
+	}
+	return tstoolchain.ForUserWithMise(guidance, invocation.Command{Mode: invocation.Scan, Policy: policy}.Phrase(""))
+}
+
 // declarationCannotSupply is whether the project's own declaration rules out the supported compiler, or declares none, so
 // that no install of its dependencies could be what is missing.
 func declarationCannotSupply(declared string) bool {

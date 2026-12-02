@@ -63,5 +63,6 @@ func layerMembershipRevision(revision string, membership domain.LayerMembership)
 		Revision:           revision,
 		AnalyzedFiles:      membership.AnalyzedFiles,
 		FilesOutsideLayers: membership.FilesOutsideLayers,
+		OutsideFilesNamed:  membership.OutsideFiles,
 	}
 }
