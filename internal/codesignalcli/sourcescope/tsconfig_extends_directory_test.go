@@ -38,11 +38,11 @@ func TestDirectoryTSConfigTargetReadsThePackageJSONTSConfigFieldBeforeTSConfigJS
 }
 
 // writeDirectoryFixture lays out dir/{custom.json,tsconfig.json,sub/}, a sibling outer.json, and dir/package.json when
-// manifest is not empty, and returns dir.
-func writeDirectoryFixture(t *testing.T, manifest string) string {
+// manifest is not empty, and returns the snapshot root and dir.
+func writeDirectoryFixture(t *testing.T, manifest string) (root, directory string) {
 	t.Helper()
-	root := t.TempDir()
-	directory := filepath.Join(root, "dir")
+	root = t.TempDir()
+	directory = filepath.Join(root, "dir")
 	if err := os.MkdirAll(filepath.Join(directory, "sub"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -63,14 +63,14 @@ func writeDirectoryFixture(t *testing.T, manifest string) string {
 			t.Fatal(err)
 		}
 	}
-	return directory
+	return root, directory
 }
 
 func expectDirectoryTarget(t *testing.T, manifest, want string) {
 	t.Helper()
-	directory := writeDirectoryFixture(t, manifest)
+	root, directory := writeDirectoryFixture(t, manifest)
 	expected := filepath.Clean(filepath.Join(directory, filepath.FromSlash(want)))
-	if got := directoryTSConfigTarget(directory); got != expected {
+	if got := directoryTSConfigTarget(root, directory); got != expected {
 		t.Errorf("directoryTSConfigTarget = %q, want %q", got, expected)
 	}
 }

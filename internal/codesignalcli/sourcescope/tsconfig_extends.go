@@ -37,7 +37,7 @@ func resolveExtendedTSConfig(snapshotRoot, dir, extends string) (config tsConfig
 		target = filepath.Join(dir, target)
 	}
 	if extends == "." || extends == ".." {
-		target = directoryTSConfigTarget(target)
+		target = directoryTSConfigTarget(snapshotRoot, target)
 	} else {
 		target = resolveTSConfigExtendsTarget(target)
 	}
