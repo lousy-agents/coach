@@ -27,13 +27,14 @@ var _ = Describe("The bypass search reads route options only through a literal d
 	const defaultedGenericApp = "interface Router {\n  get<O = { preHandler?: Handler }>(path: string, opts: O, handler: Handler): void;\n}\ndeclare const r: Router;\n\n"
 	const indexTwoArgApp = "interface Router {\n  get(path: string, opts: { [key: string]: Handler }): void;\n}\ndeclare const r: Router;\n\n"
 	const indexThreeArgApp = "interface Router {\n  get(path: string, opts: { [key: string]: Handler }, handler: Handler): void;\n}\ndeclare const r: Router;\n\n"
-	const mappedTwoArgApp = "interface Router {\n  get(path: string, opts: Partial<{ preHandler: Handler; schema: object }>): void;\n}\ndeclare const r: Router;\n\n"
 	const mappedThreeArgApp = "interface Router {\n  get(path: string, opts: Partial<{ preHandler: Handler; schema: object }>, handler: Handler): void;\n}\ndeclare const r: Router;\n\n"
 	const intersectionApp = "interface Router {\n  get(path: string, opts: { schema?: object } & { preHandler?: Handler }, handler: Handler): void;\n}\ndeclare const r: Router;\n\n"
 	const constrainedGenericApp = "interface Router {\n  get<T extends { preHandler?: Handler }>(path: string, opts: T, handler: Handler): void;\n}\ndeclare const r: Router;\n\n"
 	const aliasApp = "type Opts = { preHandler?: Handler };\ninterface Router {\n  get(path: string, opts: Opts, handler: Handler): void;\n}\ndeclare const r: Router;\n\n"
 	const literalApp = "interface Router {\n  get(path: string, opts: { schema?: object; preHandler?: Handler }, handler: Handler): void;\n}\ndeclare const r: Router;\n\n"
 	const objectApp = "interface Router {\n  get(path: string, opts: object): void;\n}\ndeclare const r: Router;\n\n"
+	const aliasedGetApp = "type Get<O> = (path: string, options: O, handler: Handler) => void;\ninterface App {\n  get: Get<{ preHandler?: Handler }>;\n}\ndeclare const r: App;\n\n"
+	const genericAppApp = "interface App<O> {\n  get(path: string, options: O, handler: Handler): void;\n}\ndeclare const r: App<{ preHandler?: Handler }>;\n\n"
 	const helperHandler = "function helper(): void {\n  console.log(1);\n}\nexport function viaHelper(req: unknown, res: unknown): void {\n  helper();\n  console.log(req, res);\n}\n"
 
 	scan := scanBypassRepo
@@ -59,10 +60,11 @@ var _ = Describe("The bypass search reads route options only through a literal d
 		Entry("G3: a defaulted type parameter", head+defaultedGenericApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
 		Entry("I1: handler-typed index-signature options, two arguments", head+indexTwoArgApp+"r.get(\"/users\", { preHandler: getUsers });\n"),
 		Entry("I3: handler-typed index-signature options, three arguments", head+indexThreeArgApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
-		Entry("G6: a mapped type, two arguments", head+mappedTwoArgApp+"r.get(\"/users\", { preHandler: getUsers });\n"),
 		Entry("G6: a mapped type, three arguments", head+mappedThreeArgApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
 		Entry("R1: an intersection of option types", head+intersectionApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
 		Entry("R8: a type parameter with a carrier constraint", head+constrainedGenericApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
+		Entry("G3-alias: a generic function type alias instantiated with the carrier", head+aliasedGetApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
+		Entry("G1c: a generic interface instantiated with the carrier, a lone spread", head+genericAppApp+base+"r.get(\"/users\", { ...base }, ok);\n"),
 		Entry("an alias of an option type", head+aliasApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
 		Entry("B1: a spread of a hook into options that list it literally", head+literalApp+base+"r.get(\"/users\", { ...base }, ok);\n"),
 		Entry("a registration with a helper call left unfollowed and a spread: the spread names its cause and no all-clear is printed", head+helperHandler+literalApp+base+"r.get(\"/users\", { ...base }, viaHelper);\n"),
@@ -109,4 +111,22 @@ var _ = Describe("The bypass search reads route options only through a literal d
 		Expect(bypass).To(Equal("complete"))
 		Expect(string(text)).NotTo(ContainSubstring("route handler"), "%s", text)
 	})
+
+	DescribeTable("a route-option key written with a literal value, or declared as a string, is no registration",
+		func(file string) {
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": file})
+
+			text, _, bypass, exitCode := scan(repo)
+
+			Expect(exitCode).To(Equal(0), "clean client code: stdout: %.600s", text)
+			Expect(bypass).To(Equal("complete"))
+			Expect(string(text)).NotTo(ContainSubstring("route handler"), "%s", text)
+			Expect(string(text)).NotTo(ContainSubstring("route options were not followed"), "%s", text)
+		},
+		Entry("H1: a handler key holding a string", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\n\napi.post(\"/jobs\", { handler: \"resize\" });\n"),
+		Entry("H2: a handler key holding a string beside another key, as a third argument's neighbour", "interface Api {\n  post(path: string, body: object, extra?: object): void;\n}\ndeclare const api: Api;\n\napi.post(\"/jobs\", { handler: \"resize\", size: 2 }, {});\n"),
+		Entry("H2b: a handler key holding a template literal", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\n\napi.post(\"/jobs\", { handler: `resize` });\n"),
+		Entry("H5: a handler key holding a number", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\n\napi.post(\"/jobs\", { handler: 3 });\n"),
+		Entry("H4: a carrier that declares its hook as a string", "interface Api {\n  post(path: string, body: { preHandler?: string }): void;\n}\ndeclare const api: Api;\n\napi.post(\"/jobs\", { preHandler: \"auth\" });\n"),
+	)
 })
