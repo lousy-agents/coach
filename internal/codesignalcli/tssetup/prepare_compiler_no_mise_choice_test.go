@@ -15,6 +15,7 @@ func TestPrepareCompilerReportsNoChoicesWhenItsExecutableActionHasNoMiseOrigin(t
 	const wording = "Coach analyses with TypeScript 7.0.2. This project declares 7.0.2 (installed 5.9.3). To scan it without changing the project, make 7.0.2 available through mise, with this command:\n" +
 		"  mise use -g npm:typescript@7.0.2"
 	readiness := &projectreadiness.Result{
+		Warnings: []projectreadiness.Warning{{Code: projectreadiness.WarnPolicyNotCommitted, Root: "."}},
 		Checks: projectreadiness.Checks{
 			Policy: projectreadiness.Check{State: projectreadiness.Pass},
 			Compiler: projectreadiness.Check{
