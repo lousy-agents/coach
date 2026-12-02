@@ -12,10 +12,10 @@ import (
 func renderRelatedLines(b *strings.Builder, signal codesignal.Signal) {
 	var previous string
 	for _, location := range signal.RelatedLocations {
-		line := fmt.Sprintf("related: %s:%d\n", location.Path, location.Location.StartRow+1)
-		if line != previous {
-			b.WriteString(line)
+		place := fmt.Sprintf("%s:%d", location.Path, location.Location.StartRow+1)
+		if place != previous {
+			fmt.Fprintf(b, "related: %s:%d\n", terminalText(location.Path), location.Location.StartRow+1)
 		}
-		previous = line
+		previous = place
 	}
 }

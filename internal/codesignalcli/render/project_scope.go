@@ -26,19 +26,19 @@ func renderInclusionRule(b *strings.Builder, rule string) {
 	case projectmodel.InclusionRuleTSConfigIncludesNoTestClassification:
 		fmt.Fprintf(b, "inclusion: TypeScript files are those the snapshot tsconfig includes; project analysis does not classify tests by name, so a test file the tsconfig includes is analyzed too.\n")
 	default:
-		fmt.Fprintf(b, "inclusion: %s\n", rule)
+		fmt.Fprintf(b, "inclusion: %s\n", terminalText(rule))
 	}
 }
 
 func renderProjectScopeRevision(b *strings.Builder, label string, rev codesignal.ProjectScopeRevisionReport) {
 	fmt.Fprintf(b, "%s_revision: %s\n", label, rev.Revision)
 	for _, root := range rev.Roots {
-		fmt.Fprintf(b, "  root: %s  candidate_files: %d  analyzed_files: %d\n", root.Root, root.CandidateFiles, root.AnalyzedFiles)
+		fmt.Fprintf(b, "  root: %s  candidate_files: %d  analyzed_files: %d\n", terminalText(root.Root), root.CandidateFiles, root.AnalyzedFiles)
 	}
 	if len(rev.MatchedLayers) > 0 {
-		fmt.Fprintf(b, "matched_layers: %s\n", strings.Join(rev.MatchedLayers, ", "))
+		fmt.Fprintf(b, "matched_layers: %s\n", terminalList(rev.MatchedLayers, ", "))
 	}
 	if len(rev.UnmatchedLayers) > 0 {
-		fmt.Fprintf(b, "unmatched_layers: %s\n", strings.Join(rev.UnmatchedLayers, ", "))
+		fmt.Fprintf(b, "unmatched_layers: %s\n", terminalList(rev.UnmatchedLayers, ", "))
 	}
 }

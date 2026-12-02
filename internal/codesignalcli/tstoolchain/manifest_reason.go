@@ -5,15 +5,18 @@ package tstoolchain
 type manifestReason string
 
 const (
-	manifestUndeclared manifestReason = ""
-	manifestUnreadable manifestReason = "unreadable"
-	manifestAbsent     manifestReason = "absent"
+	manifestUndeclared          manifestReason = ""
+	manifestUnreadable          manifestReason = "unreadable"
+	manifestInstalledUnreadable manifestReason = "installed-unreadable"
+	manifestAbsent              manifestReason = "absent"
 )
 
 func (r manifestReason) lead() string {
 	switch r {
 	case manifestUnreadable:
 		return "Coach could not read this project's package.json"
+	case manifestInstalledUnreadable:
+		return "Coach could not read node_modules/typescript/package.json"
 	case manifestAbsent:
 		return "this project has no package.json"
 	default:
@@ -24,8 +27,10 @@ func (r manifestReason) lead() string {
 // manifestReasonOf reads the reason from the project facts the compiler aggregate carries.
 func manifestReasonOf(aggregate compilerAggregate) manifestReason {
 	switch {
-	case aggregate.project.unreadable:
+	case aggregate.project.manifestUnreadable:
 		return manifestUnreadable
+	case aggregate.project.installedUnreadable:
+		return manifestInstalledUnreadable
 	case !aggregate.project.hasManifest:
 		return manifestAbsent
 	default:

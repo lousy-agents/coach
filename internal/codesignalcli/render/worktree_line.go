@@ -54,7 +54,7 @@ func renderWorktreeLine(b *strings.Builder, report *codesignal.Report) {
 		fmt.Fprintf(b, ", compared with merge-base %s", shortRevision(report.Scope.Base))
 	}
 	if len(worktree.ConfigFiles) > 0 {
-		fmt.Fprintf(b, "; configuration read from disk: %s", strings.Join(worktree.ConfigFiles, ", "))
+		fmt.Fprintf(b, "; configuration read from disk: %s", terminalList(worktree.ConfigFiles, ", "))
 	}
 	b.WriteString(".\n")
 }
