@@ -11,7 +11,8 @@ import {
   REACHABILITY_FRAMEWORK_PACKAGES,
   ROUTE_REGISTRATION_METHODS,
 } from "./reachability-registry.js";
-import { looksLikeRouteRegistration, routePathKind } from "./reachability-route-shape.js";
+import { routePathKind } from "./reachability-route-path.js";
+import { looksLikeRouteRegistration } from "./reachability-route-shape.js";
 import type { AstCompiler } from "./reachability-types.js";
 import { VIRTUAL_ROOT, type ProjectSnapshot } from "./vfs.js";
 

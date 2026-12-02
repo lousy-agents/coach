@@ -6,7 +6,7 @@ import { containsDynamicImport } from "./reachability-dynamic.js";
 import { isHandlerArgument, receiverHasMethod } from "./reachability-handler-like.js";
 import { registrationHandlers } from "./reachability-registration-handlers.js";
 import type { AstCompiler } from "./reachability-types.js";
-import { routePathKind } from "./reachability-route-shape.js";
+import { routePathKind } from "./reachability-route-path.js";
 import { GAP_DYNAMIC_IMPORT, GAP_UNRESOLVED_HANDLER, ROUTE_REGISTRATION_METHODS } from "./reachability-registry.js";
 import { walkSourceForReachability } from "./reachability-walk.js";
 import type { ProjectSnapshot } from "./vfs.js";

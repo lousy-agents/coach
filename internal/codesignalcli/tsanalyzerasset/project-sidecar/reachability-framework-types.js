@@ -1,4 +1,5 @@
 import { importedModuleSpecifier } from "./reachability-import-specifiers.js";
+import { mayBindRequiredExport } from "./reachability-required-export-bindings.js";
 import { FRAMEWORK_TYPES_UNAVAILABLE, REACHABILITY_FRAMEWORK_PACKAGES } from "./reachability-registry.js";
 /**
  * Raises one FRAMEWORK_TYPES_UNAVAILABLE diagnostic per registry framework package that sf imports without its types
@@ -41,24 +42,5 @@ export function frameworkTypesResolved(specifier, framework, project, compiler) 
         const resolved = (exported.flags & compiler.symbolFlags.Alias) !== 0 ? project.checker.getAliasedSymbol(exported) : exported;
         return (resolved.declarations?.length ?? 0) > 0;
     });
-}
-/** Whether the statement holding specifier may bind one of names: an import or re-export that names one, or whose bindings
- * cannot be read from its syntax (a default or namespace import, export *, a require). */
-function mayBindRequiredExport(specifier, names, ast) {
-    const statement = specifier.parent;
-    if (ast.isImportDeclaration(statement)) {
-        const clause = statement.importClause;
-        if (!clause)
-            return false;
-        if (clause.name || !clause.namedBindings || !ast.isNamedImports(clause.namedBindings))
-            return true;
-        return clause.namedBindings.elements.some((element) => names.includes((element.propertyName ?? element.name).text));
-    }
-    if (ast.isExportDeclaration(statement)) {
-        if (!statement.exportClause || !ast.isNamedExports(statement.exportClause))
-            return true;
-        return statement.exportClause.elements.some((element) => names.includes((element.propertyName ?? element.name).text));
-    }
-    return true;
 }
 //# sourceMappingURL=reachability-framework-types.js.map
