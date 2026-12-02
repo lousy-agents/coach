@@ -248,7 +248,7 @@ var _ = Describe("RenderText project scope, provenance, and next-actions section
 				},
 			}
 			text := ReportText(report)
-			Expect(text).To(ContainSubstring("Complete scan found no configured covered match.\n1 changed file is not in a language Coach analyses: docs/x.md\n"))
+			Expect(text).To(ContainSubstring("Complete scan found no configured covered match.\n1 changed file is not in a language Coach analyzes: docs/x.md\n"))
 			Expect(text).NotTo(ContainSubstring("not analyzed"))
 		})
 	})

@@ -181,7 +181,7 @@ var _ = Describe("coach codesignal --base --worktree behaves as the committed sc
 				Expect(parityDiagnosticPaths(scan.report, "unsupported_language")).To(Equal([]string{path}))
 				Expect(scan.report.Summary.FilesUnanalyzed).To(Equal(1))
 				Expect(scan.report.Summary.ActiveSignals).To(BeZero())
-				Expect(scan.text).To(ContainSubstring("No active CodeSignal findings.\n1 changed file is not in a language Coach analyses: " + path + "\n"))
+				Expect(scan.text).To(ContainSubstring("No active CodeSignal findings.\n1 changed file is not in a language Coach analyzes: " + path + "\n"))
 				Expect(scan.text).NotTo(ContainSubstring("the analysis is incomplete"))
 				Expect(scan.text).To(ContainSubstring("path: " + path + ", kind: unsupported_language"))
 			}

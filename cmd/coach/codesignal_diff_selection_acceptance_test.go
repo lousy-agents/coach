@@ -41,7 +41,7 @@ var _ = Describe("coach codesignal", func() {
 			stdout, stderr, exitCode := runCoachCodesignalRaw(repo, initialSHA)
 
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
-			Expect(string(stdout)).To(ContainSubstring("No active CodeSignal findings.\n1 changed file is not in a language Coach analyses: notes.txt"))
+			Expect(string(stdout)).To(ContainSubstring("No active CodeSignal findings.\n1 changed file is not in a language Coach analyzes: notes.txt"))
 			Expect(string(stdout)).NotTo(ContainSubstring("the analysis is incomplete"))
 			Expect(string(stdout)).To(ContainSubstring("unsupported_language"))
 		})

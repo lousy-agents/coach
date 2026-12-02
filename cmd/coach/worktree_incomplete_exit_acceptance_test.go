@@ -114,7 +114,7 @@ var _ = Describe("coach codesignal --worktree exits 3 when part of the working t
 			stdout, stderr, exitCode := runCoachCodesignalRaw(repo, "HEAD", "--worktree", "--fail-on-incomplete-coverage")
 
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
-			Expect(string(stdout)).To(ContainSubstring("1 changed file is not in a language Coach analyses: README.md"))
+			Expect(string(stdout)).To(ContainSubstring("1 changed file is not in a language Coach analyzes: README.md"))
 			Expect(string(stdout)).NotTo(ContainSubstring("the analysis is incomplete"))
 		})
 

@@ -58,7 +58,7 @@ var _ = Describe("coach codesignal words the verdict by what happened to each ch
 			text := changed(map[string]string{"README.md": "# readme, edited\n"}, mode)
 
 			Expect(verdictOf(text)).To(Equal("No active CodeSignal findings."), "got %q", text)
-			Expect(text).To(ContainSubstring("\n1 changed file is not in a language Coach analyses: README.md\n"))
+			Expect(text).To(ContainSubstring("\n1 changed file is not in a language Coach analyzes: README.md\n"))
 			Expect(strings.Split(text, "\nDiagnostics:")[0]).NotTo(ContainSubstring("incomplete"))
 		},
 		Entry("--base", "base"),
@@ -97,7 +97,7 @@ var _ = Describe("coach codesignal words the verdict by what happened to each ch
 		Expect(verdict).To(ContainSubstring("1 binary file was not analyzed (binary.go)"))
 		Expect(verdict).To(ContainSubstring("1 file has a syntax error and was analyzed only in part (broken.go)"))
 		Expect(verdict).NotTo(ContainSubstring("README.md"))
-		Expect(text).To(ContainSubstring("\n2 changed files are not in a language Coach analyses: README.md, styles.css\n"))
+		Expect(text).To(ContainSubstring("\n2 changed files are not in a language Coach analyzes: README.md, styles.css\n"))
 	})
 
 	// A diagnostic of kind base_syntax_errors says the base revision of a file had a syntax error. When the change fixes it

@@ -156,7 +156,7 @@ func TestRenderTextNoActiveFindingsVerdict(t *testing.T) {
 				Diagnostics: []codesignal.Diagnostic{{Path: "README.md", Kind: "unsupported_language", Message: "m"}},
 			},
 			wantContains: []string{
-				"No active CodeSignal findings.\n1 changed file is not in a language Coach analyses: README.md\n",
+				"No active CodeSignal findings.\n1 changed file is not in a language Coach analyzes: README.md\n",
 			},
 			wantAbsent: []string{"incomplete", "not analyzed"},
 		},
@@ -168,7 +168,7 @@ func TestRenderTextNoActiveFindingsVerdict(t *testing.T) {
 					{Path: "notes.txt", Kind: "unsupported_language"}, {Path: "README.md", Kind: "unsupported_language"},
 				},
 			},
-			wantContains: []string{"2 changed files are not in a language Coach analyses: README.md, notes.txt"},
+			wantContains: []string{"2 changed files are not in a language Coach analyzes: README.md, notes.txt"},
 			wantAbsent:   []string{"incomplete"},
 		},
 		{
@@ -185,7 +185,7 @@ func TestRenderTextNoActiveFindingsVerdict(t *testing.T) {
 				Summary:     codesignal.Summary{FilesUnanalyzed: 1},
 				Diagnostics: []codesignal.Diagnostic{{Path: "notes.txt", Kind: "base_unsupported_language", Message: "m"}},
 			},
-			wantContains: []string{"No active CodeSignal findings.", "1 changed file is not in a language Coach analyses: notes.txt"},
+			wantContains: []string{"No active CodeSignal findings.", "1 changed file is not in a language Coach analyzes: notes.txt"},
 			wantAbsent:   []string{"incomplete"},
 		},
 		{
@@ -207,7 +207,7 @@ func TestRenderTextNoActiveFindingsVerdict(t *testing.T) {
 					{Path: "README.md", Kind: "unsupported_language"}, {Path: "big.go", Kind: "file_too_large"},
 				},
 			},
-			wantContains: []string{"the analysis is incomplete: 1 file was too large to analyze (big.go)", "1 changed file is not in a language Coach analyses: README.md"},
+			wantContains: []string{"the analysis is incomplete: 1 file was too large to analyze (big.go)", "1 changed file is not in a language Coach analyzes: README.md"},
 		},
 		{
 			name: "a path with another reason keeps the generic count beside the named kinds",
@@ -217,7 +217,7 @@ func TestRenderTextNoActiveFindingsVerdict(t *testing.T) {
 					{Path: "a.go", Kind: "empty_content"}, {Path: "b.go", Kind: "analysis_failed"},
 				},
 			},
-			wantContains: []string{"1 empty file was not analyzed (a.go); 1 path was not analyzed"},
+			wantContains: []string{"1 empty file was not analyzed (a.go): add content to it or delete it; 1 path was not analyzed"},
 		},
 		{
 			name: "counts one affected path when four diagnostics share it",
@@ -335,6 +335,26 @@ func TestRenderTextNoActiveFindingsVerdict(t *testing.T) {
 				},
 			},
 			wantContains: []string{"1 file has a syntax error and was analyzed only in part (head.go); the base revision of 1 file had a syntax error (old.go)"},
+		},
+		{
+			name: "gives several empty files the same next step in the plural",
+			report: &codesignal.Report{
+				Summary: codesignal.Summary{FilesUnanalyzed: 2},
+				Diagnostics: []codesignal.Diagnostic{
+					{Path: "a.go", Kind: "empty_content"},
+					{Path: "b.go", Kind: "empty_content"},
+				},
+			},
+			wantContains: []string{"2 empty files were not analyzed (a.go, b.go): add content to them or delete them"},
+		},
+		{
+			name: "gives no next step to a binary file, which has none the same way",
+			report: &codesignal.Report{
+				Summary:     codesignal.Summary{FilesUnanalyzed: 1},
+				Diagnostics: []codesignal.Diagnostic{{Path: "a.go", Kind: "binary_content"}},
+			},
+			wantContains: []string{"1 binary file was not analyzed (a.go)."},
+			wantAbsent:   []string{"add content"},
 		},
 		{
 
