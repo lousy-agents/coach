@@ -27,6 +27,9 @@ var _ = Describe("The bypass search reads route options only through a literal d
 	const defaultedGenericApp = "interface Router {\n  get<O = { preHandler?: Handler }>(path: string, opts: O, handler: Handler): void;\n}\ndeclare const r: Router;\n\n"
 	const indexTwoArgApp = "interface Router {\n  get(path: string, opts: { [key: string]: Handler }): void;\n}\ndeclare const r: Router;\n\n"
 	const indexThreeArgApp = "interface Router {\n  get(path: string, opts: { [key: string]: Handler }, handler: Handler): void;\n}\ndeclare const r: Router;\n\n"
+	const mappedTwoArgApp = "type Opts = { preHandler: Handler; handler: Handler };\ninterface Router {\n  get(path: string, opts: Partial<Opts>): void;\n}\ndeclare const r: Router;\n\n"
+	const pickTwoArgApp = "type Opts = { preHandler: Handler; handler: Handler };\ninterface Router {\n  get(path: string, opts: Pick<Opts, \"preHandler\">): void;\n}\ndeclare const r: Router;\n\n"
+	const unresolvedTypeApp = "interface Router {\n  get(path: string, opts: SomeUnknownType): void;\n}\ndeclare const r: Router;\n\n"
 	const mappedThreeArgApp = "interface Router {\n  get(path: string, opts: Partial<{ preHandler: Handler; schema: object }>, handler: Handler): void;\n}\ndeclare const r: Router;\n\n"
 	const intersectionApp = "interface Router {\n  get(path: string, opts: { schema?: object } & { preHandler?: Handler }, handler: Handler): void;\n}\ndeclare const r: Router;\n\n"
 	const constrainedGenericApp = "interface Router {\n  get<T extends { preHandler?: Handler }>(path: string, opts: T, handler: Handler): void;\n}\ndeclare const r: Router;\n\n"
@@ -60,6 +63,9 @@ var _ = Describe("The bypass search reads route options only through a literal d
 		Entry("G3: a defaulted type parameter", head+defaultedGenericApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
 		Entry("I1: handler-typed index-signature options, two arguments", head+indexTwoArgApp+"r.get(\"/users\", { preHandler: getUsers });\n"),
 		Entry("I3: handler-typed index-signature options, three arguments", head+indexThreeArgApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
+		Entry("G6: a mapped type of a library, two arguments", head+mappedTwoArgApp+"r.get(\"/users\", { preHandler: getUsers });\n"),
+		Entry("G6: a Pick of a library, two arguments", head+pickTwoArgApp+"r.get(\"/users\", { preHandler: getUsers });\n"),
+		Entry("G6: a type reference that does not resolve, two arguments", head+unresolvedTypeApp+"r.get(\"/users\", { preHandler: getUsers });\n"),
 		Entry("G6: a mapped type, three arguments", head+mappedThreeArgApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
 		Entry("R1: an intersection of option types", head+intersectionApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
 		Entry("R8: a type parameter with a carrier constraint", head+constrainedGenericApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
@@ -127,6 +133,8 @@ var _ = Describe("The bypass search reads route options only through a literal d
 		Entry("H2: a handler key holding a string beside another key, as a third argument's neighbour", "interface Api {\n  post(path: string, body: object, extra?: object): void;\n}\ndeclare const api: Api;\n\napi.post(\"/jobs\", { handler: \"resize\", size: 2 }, {});\n"),
 		Entry("H2b: a handler key holding a template literal", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\n\napi.post(\"/jobs\", { handler: `resize` });\n"),
 		Entry("H5: a handler key holding a number", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\n\napi.post(\"/jobs\", { handler: 3 });\n"),
+		Entry("C2: a hook-named key in a body typed with the object keyword", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\n\napi.post(\"/jobs\", { onError: () => 1 });\n"),
+		Entry("C3: a hook-named key in a body typed Record<string, unknown>", "interface Api {\n  post(path: string, body: Record<string, unknown>): void;\n}\ndeclare const api: Api;\n\napi.post(\"/jobs\", { onError: () => 1 });\n"),
 		Entry("H4: a carrier that declares its hook as a string", "interface Api {\n  post(path: string, body: { preHandler?: string }): void;\n}\ndeclare const api: Api;\n\napi.post(\"/jobs\", { preHandler: \"auth\" });\n"),
 	)
 })
