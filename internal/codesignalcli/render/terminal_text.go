@@ -27,6 +27,16 @@ func terminalList(items []string, sep string) string {
 	return strings.Join(safe, sep)
 }
 
+// terminalLines is free text made safe line by line. A newline stays a line break, the layout a multi-line message is
+// printed in; every other control character is escaped, as terminalText escapes it.
+func terminalLines(text, sep string) string {
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		lines[i] = terminalText(line)
+	}
+	return strings.Join(lines, sep)
+}
+
 // detailBlock lays a multi-line detail out for a readiness line: a "detail:" header, then each line on its own line,
 // indented, and each line through terminalText, so every control character other than the newline stays escaped. A detail
 // with no newline gets no block and keeps its single-line form.

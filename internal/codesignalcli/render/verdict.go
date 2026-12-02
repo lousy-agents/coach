@@ -35,7 +35,7 @@ func renderNoActiveFindingsVerdict(b *strings.Builder, report *codesignal.Report
 	if len(causes) == 0 {
 		causes = append(causes, "additional diagnostics were recorded")
 	}
-	fmt.Fprintf(b, "%s, but the analysis is incomplete: %s%s.%s\n", noActiveFindingsLead(report), strings.Join(causes, "; "), policyTrailingClause(report), layerReachSentence(report))
+	fmt.Fprintf(b, "%s, but the analysis is incomplete: %s%s.%s\n", noActiveFindingsLead(report), terminalList(causes, "; "), policyTrailingClause(report), layerReachSentence(report))
 }
 
 func renderCoveredNoMatchVerdict(b *strings.Builder, report *codesignal.Report) {
@@ -45,7 +45,7 @@ func renderCoveredNoMatchVerdict(b *strings.Builder, report *codesignal.Report) 
 		if unanalyzed > 0 {
 			causes = append([]string{pathCountClause(unanalyzed)}, causes...)
 		}
-		fmt.Fprintf(b, "Scan found no configured covered match, but the analysis is incomplete: %s%s.%s\n", strings.Join(causes, "; "), policyTrailingClause(report), layerReachSentence(report))
+		fmt.Fprintf(b, "Scan found no configured covered match, but the analysis is incomplete: %s%s.%s\n", terminalList(causes, "; "), policyTrailingClause(report), layerReachSentence(report))
 		return
 	}
 	if unanalyzed == 0 {
