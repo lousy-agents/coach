@@ -148,7 +148,27 @@ var _ = Describe("The bypass search reads route options only through a literal d
 		Entry("H7: a handler key holding a constant object", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\n\nconst cfg = { type: \"email\" };\napi.post(\"/jobs\", { handler: cfg });\n"),
 		Entry("H8: a handler key holding an empty object", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\n\napi.post(\"/jobs\", { handler: {} });\n"),
 		Entry("H9: a handler key holding a value of a named interface type", "interface Job {\n  handler: { type: string };\n}\ninterface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\ndeclare const job: Job;\n\napi.post(\"/jobs\", { handler: job.handler });\n"),
+		Entry("O6: a handler key holding a constant tuple of strings", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\n\nconst t = [\"a\", \"b\"] as const;\napi.post(\"/jobs\", { handler: t });\n"),
 		Entry("C4: a named body type with string fields, a plain literal", "interface CreateUserBody {\n  name: string;\n  email: string;\n}\ninterface Api {\n  post(path: string, body: CreateUserBody): void;\n}\ndeclare const api: Api;\n\napi.post(\"/users\", { name: \"x\", email: \"y\" });\n"),
 		Entry("H4: a carrier that declares its hook as a string", "interface Api {\n  post(path: string, body: { preHandler?: string }): void;\n}\ndeclare const api: Api;\n\napi.post(\"/jobs\", { preHandler: \"auth\" });\n"),
+	)
+
+	DescribeTable("a function the search cannot see through a constant or a nested value is never read as clean",
+		func(file string) {
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": file})
+
+			text, _, _, _ := scan(repo)
+
+			Expect(string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
+			Expect(string(text)).NotTo(ContainSubstring("no direct layer bypass found"), "%s", text)
+		},
+		Entry("O7: a handler key holding an object whose property is the function", head+objectApp+"r.get(\"/users\", { handler: { run: getUsers } });\n"),
+		Entry("O9: a handler key holding a constant list of functions", head+objectApp+"const chain = [getUsers];\nr.get(\"/users\", { handler: chain });\n"),
+		Entry("O10: a hook holding a constant list of functions, beside a handler", head+literalApp+"const hooks = [getUsers];\nr.get(\"/users\", { preHandler: hooks }, ok);\n"),
+		Entry("V1: a function in an arbitrary key", head+objectApp+"r.get(\"/users\", { validateStatus: (s: number) => s < 500 });\n"),
+		Entry("V2: a named function in an arbitrary key", head+objectApp+"r.get(\"/users\", { validateStatus: getUsers });\n"),
+		Entry("V3: a named function in a misspelled hook key", head+objectApp+"r.get(\"/users\", { beforeHandler: getUsers });\n"),
+		Entry("V4: a named function in an arbitrary key, into options typed any", head+"interface Router {\n  get(path: string, opts: any): void;\n}\ndeclare const r: Router;\n\nr.get(\"/users\", { validate: getUsers });\n"),
+		Entry("V5: an inline function in an arbitrary key", head+objectApp+"r.get(\"/users\", { transform: () => 1 });\n"),
 	)
 })
