@@ -610,6 +610,8 @@ reads complete (#1116). A `d.ts` sibling that a nested `files` list does not nam
 directory with the same exclude (`cfg/.`) behaves differently: a first-party source that no tsconfig lists reads incomplete
 (exit `3`), because a dot directory is never first-party. The difference is in the listing and the count, not a coverage gap.
 
+Excluding generated TypeScript from a scan is only clean when it sits in a dot-directory; narrowing the roots or adding a tsconfig `exclude` each produce a different incompleteness.
+
 The remedy is in the `tsconfig.json`, not in the policy: stop it from listing
 the JavaScript files. An `include` of the TypeScript files (`"include":
 ["src/**/*.ts"]`, or the TypeScript directory), an `exclude` of the JavaScript
