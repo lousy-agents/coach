@@ -6,6 +6,7 @@ import (
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tssetup"
+	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
 
 // runScanCompilerSetupOffer implements the interactive compiler-setup offer
@@ -51,8 +52,14 @@ func runScanCompilerSetupOffer(dir string, f codesignalFlags, stdin, stdout, std
 	fmt.Fprintln(stderr, wrapped.RemediationLine())
 
 	if result.NoChoicesOffered {
-		for _, line := range withheldSetupChoicesLines(result.Withheld) {
-			fmt.Fprintln(stderr, line)
+		if route := compilerGapRouteLine(wrapped.Readiness, wrapped.Policy, dir); route != "" {
+			fmt.Fprintln(stderr, route)
+			return 2
+		}
+		if tstoolchain.GuidanceOfResult(wrapped.Readiness) == "" {
+			for _, line := range withheldSetupChoicesLines(result.Withheld) {
+				fmt.Fprintln(stderr, line)
+			}
 		}
 		printUnresolvedGuidance(stderr, wrapped.Readiness)
 		return 2

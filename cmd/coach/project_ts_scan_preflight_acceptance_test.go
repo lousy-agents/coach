@@ -102,9 +102,9 @@ var _ = Describe("coach codesignal (real scan): appended interactive-setup remed
 			Expect(stdout).To(BeEmpty(), "stdout must stay reserved for the final report; none was produced")
 
 			lines := stderrLines(stderr)
-			Expect(lines).To(HaveLen(4), "a gap whose readiness snapshot offers no genuinely executable compiler-setup choice must never print a --prepare-compiler command that only opens to report it had nothing to do; stderr: %s", stderr)
+			Expect(lines).To(HaveLen(2), "a gap whose readiness snapshot offers no genuinely executable compiler-setup choice must never print a --prepare-compiler command that only opens to report it had nothing to do; stderr: %s", stderr)
 			Expect(lines[0]).To(Equal("typescript_compiler_missing: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json"))
-			Expect(lines[1:]).To(Equal(undeclaredWordingLines), "the undeclared wording follows the gap line, line by line: stderr: %s", stderr)
+			Expect(lines[1]).To(Equal(undeclaredNumberedRoute), "the numbered route follows the gap line: stderr: %s", stderr)
 		})
 	})
 
@@ -451,3 +451,10 @@ var absentWordingLines = []string{
 	"  mise use -g npm:typescript@7.0.2",
 	"Then rerun this scan. That is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed, install and activate it first: https://mise.jdx.dev/getting-started.html",
 }
+
+// noMiseRouteTail is how the numbered route ends for a scan run with --project-config project.json --project-language typescript
+// and no mise on PATH: the mise steps and the scan to rerun, as typed.
+const noMiseRouteTail = "and mise is not installed. 1) Install and activate mise: https://mise.jdx.dev/getting-started.html  2) mise use -g npm:typescript@7.0.2  3) Rerun in this directory: coach codesignal --baseline --project-config project.json --project-language typescript"
+
+// undeclaredNumberedRoute is the line such a scan prints for a project that declares no TypeScript, or has no package.json.
+const undeclaredNumberedRoute = "coach codesignal: the TypeScript project analysis did not run. This project does not declare TypeScript, " + noMiseRouteTail

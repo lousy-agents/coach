@@ -18,6 +18,9 @@ func unresolvedAppendedLine(unresolved *tssetup.CompilerUnresolvedErrorWithReadi
 		remediation = scanSetupRemediation(unresolved, dir)
 	}
 	guidance := tstoolchain.GuidanceOfResult(unresolved.Readiness)
+	if route := compilerGapRouteLine(unresolved.Readiness, unresolved.Policy, dir); route != "" && (guidance != "" || remediation == "") {
+		return route
+	}
 	if guidance != "" && unresolved.Readiness.Checks.Compiler.Code == projectreadiness.GapTypescriptVersionMismatch {
 		remediation, guidance = guidance, ""
 	}

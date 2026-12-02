@@ -96,7 +96,7 @@ var _ = Describe("The create-react-router scaffold is the committed proof that a
 			Expect(prepare).To(BeNumerically(">=", 0), "next_actions: %+v", readiness.NextActions)
 			Expect(readiness.NextActions[prepare].Executable).To(BeFalse())
 			Expect(scanExit).To(Equal(2), "stdout: %.300s", scanOut)
-			Expect(string(scanErr) + string(scanOut)).To(MatchRegexp(command.String()))
+			Expect(string(scanErr)+string(scanOut)).To(ContainSubstring("the TypeScript project analysis did not run. This project declares TypeScript ^5.9.3, which cannot supply 7.0.2, and mise is not installed. 1) Install and activate mise: https://mise.jdx.dev/getting-started.html  2) mise use -g npm:typescript@"+tstestutil.TypeScriptVersion()+"  3) Rerun in this directory: coach codesignal --baseline --project-language typescript"), "the scan says the numbered route")
 			Expect(string(checkOut)+string(scanErr)+string(scanOut)).NotTo(MatchRegexp(`npm (i|install|add)\b`), "no message suggests installing into the project")
 		})
 	})
