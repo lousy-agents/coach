@@ -223,6 +223,9 @@ func (b *goProjectBackend) evaluateRevision(ctx context.Context, open SnapshotOp
 		return goRevisionEvaluation{}, fmt.Errorf("coach: building Go project model at revision %q: %w", revision, err)
 	}
 
+	model = projectmodel.ModelInScope(model, testOnly, includesTests)
+	policy.TestOnly = testOnly
+
 	changes, _ := codesignal.EvaluateGoLayerViolations(model, policy, goLayerRuleVersion, goLayerBackendVersion, configDigest)
 	coverage := model.Coverage
 	var diagnostics []codesignal.Diagnostic

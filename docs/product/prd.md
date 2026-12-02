@@ -128,6 +128,8 @@ WHEN the Coach CLI analyzes source for a CodeSignal report without `--worktree`,
 
 WHEN the user requests a baseline scan without `--worktree`, THE Coach CLI shall analyze committed Go, TypeScript, and TSX files that pass the active scope filter at `HEAD`.
 
+WHERE a project policy is in force, THE Coach CLI shall evaluate the project rules (`architecture.layer_violation`, `architecture.layer_bypass`) and count `layer_membership` over the files that pass the active scope filter, so that under `--scope production` a test file produces no project finding and is not counted, and under `--scope all` a finding anchored at a test file is reported and carries `source_scope: test_only`, a finding anchored at any other file carrying `source_scope: production`.
+
 WHEN the user omits `--scope`, THE Coach CLI shall use production scope.
 
 WHEN the user requests a diff scan against a Git ref without `--worktree`, THE Coach CLI shall analyze the change between the merge base of that ref and `HEAD`.

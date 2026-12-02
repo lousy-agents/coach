@@ -108,6 +108,7 @@ func signalFromProjectChange(change ProjectChange) Signal {
 		Confidence:     change.Confidence,
 		Lifecycle:      change.Lifecycle,
 		Changed:        change.Changed,
+		SourceScope:    change.SourceScope,
 		Path:           change.PrimaryAnchor.Path,
 		Subject:        change.SemanticKey,
 		Location:       change.PrimaryAnchor.Location,
