@@ -40,7 +40,7 @@ var _ = Describe("the TypeScript sidecar client keeps its deadline when a descen
 		if err != nil {
 			return false
 		}
-		return syscall.Kill(pid, 0) == syscall.ESRCH
+		return processGone(pid)
 	}
 
 	killRecordedProcess := func(pidFile string) {
