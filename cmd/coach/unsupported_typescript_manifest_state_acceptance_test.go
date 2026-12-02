@@ -52,4 +52,29 @@ var _ = Describe("The unsupported TypeScript wording says what the project's pac
 		Expect(string(stderr)).To(ContainSubstring("Coach could not read node_modules/typescript/package.json"), "the wording names the installed file: stderr: %s", stderr)
 		Expect(string(stderr)).NotTo(ContainSubstring("Coach could not read this project's package.json"), "the project's package.json is readable here: stderr: %s", stderr)
 	})
+	It("an unreadable package.json of a nested root is said to be that file, by its path in the repository", func() {
+		repo := newTempGitRepo()
+		commitFile(repo, "packages/web/package.json", "{ this is not json\n")
+		commitFile(repo, "packages/web/tsconfig.json", `{"compilerOptions":{}}`+"\n")
+		commitFile(repo, "packages/web/src/a.ts", "export const A = 1;\n")
+		commitFile(repo, coachConfigPath, `{"schema_version":"1","roots":["packages/web"]}`+"\n")
+
+		_, stderr, _ := runCoachCodesignalBaselineRaw(repo, "--project-language", "typescript")
+
+		Expect(string(stderr)).To(ContainSubstring("Coach could not read packages/web/package.json"), "the wording names the file: stderr: %s", stderr)
+		Expect(string(stderr)).NotTo(ContainSubstring("this project's package.json"), "stderr: %s", stderr)
+	})
+
+	It("an unreadable installed package.json of a nested root is said to be that file, by its path in the repository", func() {
+		repo := newTempGitRepo()
+		commitFile(repo, "packages/web/package.json", `{"name":"web","private":true}`+"\n")
+		commitFile(repo, "packages/web/tsconfig.json", `{"compilerOptions":{}}`+"\n")
+		commitFile(repo, "packages/web/src/a.ts", "export const A = 1;\n")
+		commitFile(repo, coachConfigPath, `{"schema_version":"1","roots":["packages/web"]}`+"\n")
+		writeWorktreeFile(repo, "packages/web/node_modules/typescript/package.json", "{ not json\n")
+
+		_, stderr, _ := runCoachCodesignalBaselineRaw(repo, "--project-language", "typescript")
+
+		Expect(string(stderr)).To(ContainSubstring("Coach could not read packages/web/node_modules/typescript/package.json"), "the wording names the file: stderr: %s", stderr)
+	})
 })
