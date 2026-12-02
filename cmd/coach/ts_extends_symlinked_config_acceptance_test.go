@@ -11,6 +11,8 @@ import (
 // The project analysis reads the git tree, where a symlink is only its link text, so it reads nothing through one. Source
 // scope labels files by the same configs, so a config it reaches through a committed symlink, by any route, has to be left
 // unread too, or it labels files production that the project analysis does not list, or leaves a listed file unknown (#1166).
+// A config whose extends runs into such a link is not read by the analysis either, so the files only it would select read
+// unknown, as files under a config that cannot be read do (#1193's ruling, #1189).
 var _ = Describe("coach codesignal labels files by a config only as the project analysis reads it, through no symlink (#1166)", func() {
 	// scopes commits files, makes each symlinks entry a committed symlink, and returns the source_scope of the two files.
 	scopes := func(files map[string]string, symlinks map[string]string, labelled ...string) map[string]string {
@@ -53,11 +55,11 @@ var _ = Describe("coach codesignal labels files by a config only as the project 
 		Expect(found).To(Equal(map[string]string{"pkg/src/a.ts": "production", "pkg/other/b.ts": "unknown"}))
 	})
 
-	DescribeTable("leaves the config unread, so the file the field would have left out is still production",
+	DescribeTable("leaves the config unread, so the files only it would select read unknown",
 		func(field string, symlinks map[string]string) {
 			found := scopes(fieldFiles(field), symlinks, "pkg/src/a.ts", "pkg/other/b.ts")
 
-			Expect(found).To(Equal(map[string]string{"pkg/src/a.ts": "production", "pkg/other/b.ts": "production"}))
+			Expect(found).To(Equal(map[string]string{"pkg/src/a.ts": "unknown", "pkg/other/b.ts": "unknown"}))
 		},
 		Entry("a package.json that is a symlink to another package.json", "./tsconfig.base.json", map[string]string{"pkg/package.json": "../real/package.json"}),
 		Entry("a field whose target is a symlink to a config", "./tsconfig.base.json", map[string]string{"pkg/tsconfig.base.json": "../real/tsconfig.base.json"}),
@@ -71,7 +73,7 @@ var _ = Describe("coach codesignal labels files by a config only as the project 
 			"real/tsconfig.json":    `{"include":["../pkg/app/src"]}`,
 		}, map[string]string{"pkg/tsconfig.json": "../real/tsconfig.json"}, "pkg/app/src/a.ts", "pkg/app/other/b.ts")
 
-		Expect(found).To(Equal(map[string]string{"pkg/app/src/a.ts": "production", "pkg/app/other/b.ts": "production"}))
+		Expect(found).To(Equal(map[string]string{"pkg/app/src/a.ts": "production", "pkg/app/other/b.ts": "unknown"}), "a.ts is selected by real/tsconfig.json's own include")
 	})
 	// An app config that extends its parent directory reads the directory's package.json field first. When the field's target
 	// is a symlink the sidecar stops there, so the app config inherits nothing; falling back to the parent's own
@@ -84,6 +86,6 @@ var _ = Describe("coach codesignal labels files by a config only as the project 
 			"real/tsconfig.base.json": `{"include":["app/src"]}`,
 		}, map[string]string{"pkg/tsconfig.base.json": "../real/tsconfig.base.json"}, "pkg/app/src/a.ts", "pkg/app/other/b.ts")
 
-		Expect(found).To(Equal(map[string]string{"pkg/app/src/a.ts": "production", "pkg/app/other/b.ts": "production"}))
+		Expect(found).To(Equal(map[string]string{"pkg/app/src/a.ts": "production", "pkg/app/other/b.ts": "unknown"}), "a.ts is selected by pkg/tsconfig.json's own include")
 	})
 })
