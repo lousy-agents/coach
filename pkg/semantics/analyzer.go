@@ -120,15 +120,27 @@ func (a *Analyzer) AnalyzeBytes(ctx context.Context, in FileInput) (*Result, err
 	return result, nil
 }
 
-// parseSource parses in.Content. A TSX file whose first parse has errors gets the tree of the recovery for the
-// ampersands the upstream grammar rejects in JSX attribute strings when that gives a clean one (GitHub issue #1082).
+// parseSource parses in.Content. A TypeScript or TSX file whose first parse has errors is parsed again with the syntax
+// recoveries for valid input the upstream grammar rejects, and gets that tree when it is clean: the `type` keyword of
+// `export type *` (GitHub issue #1198) and, in TSX, the ampersands of JSX attribute strings (GitHub issue #1082).
 func parseSource(ctx context.Context, in FileInput) (engine.Tree, error) {
 	parser := newSyntaxParser()
 	tree, err := parser.parse(ctx, in.Content, in.Language)
-	if err != nil || in.Language != LanguageTSX || !tree.RootNode().HasError() {
+	if err != nil || (in.Language != LanguageTypeScript && in.Language != LanguageTSX) || !tree.RootNode().HasError() {
 		return tree, err
 	}
-	if recovered, _ := reparseWithoutRejectedAmpersands(ctx, parser, in.Content); recovered != nil {
+	content := in.Content
+	if blanked := withoutRejectedExportTypeKeywords(tree.RootNode(), in.Content); blanked != nil {
+		if recovered := reparseClean(ctx, parser, blanked, in.Language); recovered != nil {
+			tree.Close()
+			return recovered, nil
+		}
+		content = blanked
+	}
+	if in.Language != LanguageTSX {
+		return tree, nil
+	}
+	if recovered, _ := reparseWithoutRejectedAmpersands(ctx, parser, content); recovered != nil {
 		tree.Close()
 		return recovered, nil
 	}

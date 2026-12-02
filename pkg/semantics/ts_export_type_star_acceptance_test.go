@@ -71,6 +71,14 @@ var _ = Describe("A TypeScript or TSX file with an `export type *` re-export (Gi
 		Entry("the keyword twice", "export type type * from 'm';\n"),
 	)
 
+	It("parses a TSX file that needs both recoveries Coach carries: an `export type *` and an ampersand in a JSX attribute string", func() {
+		source := "export type * from \"./m\";\n\nexport default function Page() {\n  return <a href=\"/?a=1&b=2\">x</a>;\n}\n"
+		result, err := analyzeExportTypeStar(semantics.LanguageTSX, source)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(result.ParseStatus).To(Equal(semantics.ParseStatus("ok")))
+		Expect(result.CognitiveComplexity).To(HaveLen(1))
+	})
+
 	It("still reports a genuine syntax error elsewhere in the file, with the original parse's issue at the keyword among them", func() {
 		source := "export type * from \"./m\";\nexport const broken = ;\n"
 		for _, language := range languages {
