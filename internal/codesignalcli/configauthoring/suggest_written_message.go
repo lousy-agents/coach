@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/lousy-agents/coach/internal/codesignalcli/gitrepo"
 	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
 )
 
@@ -19,6 +20,17 @@ const (
 	writtenDefaultPolicy
 	writtenLegacyPolicy
 )
+
+// writtenPolicyState is which policy the written file is and what the git index holds for it. The default policy's index
+// entry is read at its canonical path, whatever spelling --output used.
+func writtenPolicyState(root, writtenPath string) (writtenPolicy, IndexState) {
+	policy := policyWrittenAt(root, writtenPath)
+	indexPath := writtenPath
+	if policy == writtenDefaultPolicy {
+		indexPath = DefaultSuggestConfigRel
+	}
+	return policy, pathIndexState(gitrepo.RunBytes, root, indexPath)
+}
 
 // policyWrittenAt decides by file identity, not by spelling, so another letter case of a policy path on a
 // case-insensitive filesystem still counts as that policy.

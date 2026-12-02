@@ -97,24 +97,12 @@ func Suggest(dir, outputPath string, outputSet bool) SuggestionResult {
 		return suggestFailureAfterDiscovery(revisionSHA, result, SuggestDiagFailed, "", err.Error())
 	}
 
-	writtenPath := DefaultSuggestConfigRel
-	if outputSet {
-		writtenPath = cleanOutput
-		if writeFail, writeOK := writeSuggestCandidate(root, cleanOutput, outputPath, true, revisionSHA, result, candidate); !writeOK {
-			return writeFail
-		}
-	} else if err := EnsureDefaultSuggestConfigDir(root); err != nil {
-		return suggestFailureAfterDiscovery(revisionSHA, result, SuggestDiagOutputInvalid, DefaultSuggestConfigRel, err.Error())
-	} else if writeFail, writeOK := writeSuggestCandidate(root, DefaultSuggestConfigRel, DefaultSuggestConfigRel, false, revisionSHA, result, candidate); !writeOK {
+	writtenPath, writeFail, writeOK := writeSuggestion(root, cleanOutput, outputPath, outputSet, revisionSHA, result, candidate)
+	if !writeOK {
 		return writeFail
 	}
 
-	policy := policyWrittenAt(root, writtenPath)
-	indexPath := writtenPath
-	if policy == writtenDefaultPolicy {
-		indexPath = DefaultSuggestConfigRel
-	}
-	index := pathIndexState(gitrepo.RunBytes, root, indexPath)
+	policy, index := writtenPolicyState(root, writtenPath)
 	return suggestSuccessResult(revisionSHA, result, candidate, writtenPath, policy, index, outputSet)
 }
 
