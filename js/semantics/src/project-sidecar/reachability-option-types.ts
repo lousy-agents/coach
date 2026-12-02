@@ -2,7 +2,7 @@ import type * as astns from "typescript/unstable/ast";
 import type { Project, Type, UnionType } from "typescript/unstable/sync";
 
 import { acceptsFunction } from "./reachability-parameter-type.js";
-import { writtenTypeLists } from "./reachability-written-type.js";
+import { writtenTypeIsUnreadReference, writtenTypeLists } from "./reachability-written-type.js";
 import { ROUTE_OPTION_HANDLERS, type OptionAcceptor } from "./reachability-route-options.js";
 import type { AstCompiler } from "./reachability-types.js";
 
@@ -36,10 +36,11 @@ function typeDeclaresProperty(type: Type, name: string, viaIndex: boolean, proje
  */
 export function optionAcceptor(declared: Type | undefined, node: astns.TypeNode | undefined, project: Project, compiler: AstCompiler): OptionAcceptor {
   if (declared === undefined) return { lists: () => true, declares: () => true, declaresAnyHandlerOrHook: false };
+  const unreadReference = writtenTypeIsUnreadReference(node, declared, compiler);
   const declaresNamed = (name: string) => typeDeclaresProperty(declared, name, false, project, compiler);
   return {
     lists: (name) => writtenTypeLists(node, name, project, compiler),
-    declares: (name) => typeDeclaresProperty(declared, name, true, project, compiler),
+    declares: (name) => unreadReference || typeDeclaresProperty(declared, name, true, project, compiler),
     declaresAnyHandlerOrHook: [...ROUTE_OPTION_HANDLERS].some(declaresNamed),
   };
 }

@@ -1,5 +1,5 @@
 import { acceptsFunction } from "./reachability-parameter-type.js";
-import { writtenTypeLists } from "./reachability-written-type.js";
+import { writtenTypeIsUnreadReference, writtenTypeLists } from "./reachability-written-type.js";
 import { ROUTE_OPTION_HANDLERS } from "./reachability-route-options.js";
 const MAX_TYPE_DEPTH = 3;
 /**
@@ -33,10 +33,11 @@ function typeDeclaresProperty(type, name, viaIndex, project, compiler, depth = 0
 export function optionAcceptor(declared, node, project, compiler) {
     if (declared === undefined)
         return { lists: () => true, declares: () => true, declaresAnyHandlerOrHook: false };
+    const unreadReference = writtenTypeIsUnreadReference(node, declared, compiler);
     const declaresNamed = (name) => typeDeclaresProperty(declared, name, false, project, compiler);
     return {
         lists: (name) => writtenTypeLists(node, name, project, compiler),
-        declares: (name) => typeDeclaresProperty(declared, name, true, project, compiler),
+        declares: (name) => unreadReference || typeDeclaresProperty(declared, name, true, project, compiler),
         declaresAnyHandlerOrHook: [...ROUTE_OPTION_HANDLERS].some(declaresNamed),
     };
 }

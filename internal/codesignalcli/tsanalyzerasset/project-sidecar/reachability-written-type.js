@@ -42,4 +42,18 @@ export function writtenParameterType(call, index, project, compiler) {
         return project.checker.getTypeFromTypeNode(written.type);
     return project.checker.getParameterType(signature, index);
 }
+/**
+ * Whether the written type is a name the scan cannot read: a type reference (not the any, unknown or object keyword) that
+ * resolves to any, as a library mapped type (`Partial<...>`) or an unresolved name does, since the sidecar carries no library
+ * types. A `Record` of a keyword is a request body's shape, not an options type.
+ */
+export function writtenTypeIsUnreadReference(node, declared, compiler) {
+    const { ast } = compiler;
+    if (node === undefined || declared === undefined || !ast.isTypeReferenceNode(node))
+        return false;
+    if ((declared.flags & compiler.typeFlags.Any) === 0)
+        return false;
+    const isRecord = ast.isIdentifier(node.typeName) && node.typeName.text === "Record";
+    return !(isRecord && node.typeArguments?.[1] !== undefined && !ast.isTypeReferenceNode(node.typeArguments[1]) && !ast.isFunctionTypeNode(node.typeArguments[1]));
+}
 //# sourceMappingURL=reachability-written-type.js.map
