@@ -1,0 +1,43 @@
+package main
+
+import (
+	"encoding/json"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+// The line printed after a policy is written says the next step in the order a user can follow it: commit the file, then
+// scan with the plain command. A plain scan finds the policy and its language on its own (gate 6, #1136 walkthrough), so
+// the step needs no --project-language.
+var _ = Describe("The scan the written-policy line names picks up the policy without --project-language", Label("ts-project-backend"), func() {
+	It("reads language typescript from the policy and runs the project analysis", func() {
+		skipWithoutRealTypeScriptCompiler()
+		repo := newTempGitRepo()
+		commitFile(repo, "package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
+		installRealTypescriptCompiler(repo, true)
+		commitFile(repo, "tsconfig.json", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["src"]}`+"\n")
+		commitFile(repo, "src/a.ts", "export const A = 1;\n")
+		_, stderr, _, exitCode := runCoachBinaryWithControllingTerminal(commandPath, repo, nil, "1\napp\nsrc\n\n\n\napprove\n",
+			"codesignal", "--baseline", "--project-language", "typescript", "--suggest-project-config")
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring("Next: commit .lousy-agents/coach.json, then coach codesignal --baseline"), "%s", stderr)
+		runGitInRepo(repo, "add", ".lousy-agents/coach.json")
+		runGitInRepo(repo, "commit", "-q", "-m", "commit the policy")
+
+		stdout, scanStderr, scanExit := runCoachBinary(commandPath, repo, nil, "codesignal", "--baseline", "--format=json", "--no-interactive")
+
+		Expect(scanExit).To(Equal(0), "stderr: %s", scanStderr)
+		var report struct {
+			Scope struct {
+				ProjectLanguage string `json:"project_language"`
+			} `json:"scope"`
+			ProjectCoverage *struct {
+				Complete bool `json:"complete"`
+			} `json:"project_coverage"`
+		}
+		Expect(json.Unmarshal(stdout, &report)).To(Succeed(), "stdout: %.400s", stdout)
+		Expect(report.Scope.ProjectLanguage).To(Equal("typescript"))
+		Expect(report.ProjectCoverage).NotTo(BeNil(), "the project analysis ran: %.400s", stdout)
+	})
+})
