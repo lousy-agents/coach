@@ -67,6 +67,10 @@ describe("a compiler's exports name files under its package (#1199)", () => {
     });
   }
 
+  test("a target under the package that is not there is reported by the load that fails on it", async () => {
+    assert.match(await refusalOf({ target: "./missing.js" }), /failed to load .* from the resolved TypeScript compiler/);
+  });
+
   test("a target that links to a file outside the package is refused", async () => {
     const linkTo = join(REAL_TS_PACKAGE_DIR, "dist", "api", "sync", "api.js");
     assert.match(await refusalOf({ target: "./linked.js", linkTo }), /is not a file inside its package/);
