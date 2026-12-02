@@ -126,19 +126,19 @@ var _ = Describe("a compiler that a link leads outside the repository to is neve
 
 	DescribeTable("refused with a named cause, whichever mode asks for the compiler",
 		func(mode, named string, link func(repo, outside string)) { refused(mode, named, link) },
-		Entry("--baseline, a link at the first level below the root", "baseline", "node_modules", nodeModulesLink),
-		Entry("--worktree, a link at the first level below the root", "worktree", "node_modules", nodeModulesLink),
-		Entry("--check-project, a link at the first level below the root", "check-project", "node_modules", nodeModulesLink),
-		Entry("--baseline, a link at the second level", "baseline", "node_modules/typescript", typescriptLink),
-		Entry("--worktree, a link at the second level", "worktree", "node_modules/typescript", typescriptLink),
-		Entry("--check-project, a link at the second level", "check-project", "node_modules/typescript", typescriptLink),
-		Entry("--baseline, a link at the entry file", "baseline", "", entryLink),
-		Entry("--worktree, a link at the entry file", "worktree", "", entryLink),
-		Entry("--check-project, a link at the entry file", "check-project", "", entryLink),
-		Entry("--baseline, a link at the package manifest", "baseline", "", packageJSONLink),
-		Entry("--check-project, a link at the package manifest", "check-project", "", packageJSONLink),
-		Entry("--baseline, a link whose target is written with a parent step", "baseline", "node_modules", relativeLink),
-		Entry("--check-project, a link whose target is written with a parent step", "check-project", "node_modules", relativeLink),
+		Entry("--baseline, layout 1", "baseline", "node_modules", nodeModulesLink),
+		Entry("--worktree, layout 1", "worktree", "node_modules", nodeModulesLink),
+		Entry("--check-project, layout 1", "check-project", "node_modules", nodeModulesLink),
+		Entry("--baseline, layout 2", "baseline", "node_modules/typescript", typescriptLink),
+		Entry("--worktree, layout 2", "worktree", "node_modules/typescript", typescriptLink),
+		Entry("--check-project, layout 2", "check-project", "node_modules/typescript", typescriptLink),
+		Entry("--baseline, layout 3", "baseline", "", entryLink),
+		Entry("--worktree, layout 3", "worktree", "", entryLink),
+		Entry("--check-project, layout 3", "check-project", "", entryLink),
+		Entry("--baseline, layout 6", "baseline", "", packageJSONLink),
+		Entry("--check-project, layout 6", "check-project", "", packageJSONLink),
+		Entry("--baseline, layout 7", "baseline", "node_modules", relativeLink),
+		Entry("--check-project, layout 7", "check-project", "node_modules", relativeLink),
 		Entry("--baseline, layout 4", "baseline", "", insideEntryLinksOut),
 		Entry("--worktree, layout 4", "worktree", "", insideEntryLinksOut),
 		Entry("--check-project, layout 4", "check-project", "", insideEntryLinksOut),
@@ -147,7 +147,7 @@ var _ = Describe("a compiler that a link leads outside the repository to is neve
 		Entry("--check-project, layout 5", "check-project", "", insideNativeLinksOut),
 	)
 
-	DescribeTable("a policy root that is a link out is refused, and nothing under it is read",
+	DescribeTable("a root that is not confined to the repository is refused, and nothing under it is read",
 		func(mode string) {
 			outside, marker := outsideProject()
 			repo := insideRepo("app")

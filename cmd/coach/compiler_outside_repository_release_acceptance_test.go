@@ -49,7 +49,7 @@ var _ = Describe("a refused compiler is said, and a plain scan starts nothing fr
 		Expect(run.exitCode).NotTo(BeZero(), "stdout: %.300s stderr: %.300s", run.stdout, run.stderr)
 		Expect(string(run.stderr) + string(run.stdout)).To(ContainSubstring("does not follow a link out of the repository"))
 	})
-	It("refuses a policy root that does not exist under a link that leads out, and reads nothing under the link", func() {
+	It("refuses a root that is not confined to the repository, and reads nothing under it", func() {
 		outside := GinkgoT().TempDir()
 		Expect(os.WriteFile(filepath.Join(outside, "package.json"), []byte(`{"devDependencies":{"typescript":"^9.9.9-read-outside"}}`), 0o644)).To(Succeed())
 		repo := repositoryWithPolicyRoots("app/sub")
