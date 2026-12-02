@@ -54,17 +54,17 @@ var _ = Describe("a file under a dot directory that a tsconfig exclude removes i
 			Expect(scopeRootAnalysed(with)).To(Equal(with.ProjectCoverage.Counts["files_analyzed"]), "source scope and the program agree on the analysed count")
 			Expect(with.ProjectCoverage.Counts["files_seen"]-control.ProjectCoverage.Counts["files_seen"]).To(Equal(1), "the known difference: the sidecar's input lists the excluded file")
 		},
-		Entry("exclude spelled \".config/.\"", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["**/*.ts"],"exclude":[".config/."]}`+"\n",
+		Entry("exclude spelled \".config/.\"", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["**/*"],"exclude":[".config/."]}`+"\n",
 			map[string]string{".config/c.ts": "export const c = 1;\n"},
 			map[string]string{}),
-		Entry("exclude spelled \".config\"", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["**/*.ts"],"exclude":[".config"]}`+"\n",
+		Entry("exclude spelled \".config\"", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["**/*"],"exclude":[".config"]}`+"\n",
 			map[string]string{".config/c.ts": "export const c = 1;\n"},
 			map[string]string{}),
-		Entry("a .d.ts sibling that a nested files list does not name", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["src/**/*.ts"]}`+"\n",
+		Entry("a d.ts sibling that a nested files list does not name", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["src/**/*.ts"]}`+"\n",
 			map[string]string{
 				".config/tsconfig.json": `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"files":["./c.ts"]}` + "\n",
 				".config/c.ts":          "export const c = 1;\n",
-				".config/d.d.ts":        "export declare const d: number;\n",
+				".config/d.ts":          "export declare const d: number;\n",
 			},
 			map[string]string{
 				".config/tsconfig.json": `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"files":["./c.ts"]}` + "\n",
