@@ -1668,7 +1668,7 @@ describe("TS reachability", () => {
     );
   });
 
-  test("array middleware before the handler, and route options before it, are registrations", async () => {
+  test("every handler a registration carries is searched or counted: named ones in an array or after options resolve, an inline one in an array is a gap", async () => {
     const { response } = await runSidecar({
       files: [
         reachabilityTsconfig(),
@@ -1685,6 +1685,7 @@ describe("TS reachability", () => {
             `}`,
             `app.get("/users", [auth], getUsers);`,
             `app.get("/orders", { schema: {} }, getUsers);`,
+            `app.get("/inline", [(req: unknown, res: unknown) => 1]);`,
             ``,
           ].join("\n"),
         ),
@@ -1692,7 +1693,7 @@ describe("TS reachability", () => {
     });
 
     const gaps = (response.coverage.diagnostics ?? []).filter((d) => d.code === "ts_reachability_unresolved_handler_gap");
-    assert.equal(gaps.length, 2, JSON.stringify(response.coverage));
+    assert.equal(gaps.length, 1, JSON.stringify(response.coverage));
   });
 
   test("a call whose first argument is a key, not a route path, is no registration; a catch-all path is one", async () => {
