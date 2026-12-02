@@ -83,7 +83,7 @@ func unresolvedImportDiagnostic(importer, specifier, site string) Diagnostic {
 	return Diagnostic{
 		Path:     importer,
 		Kind:     DiagKindProjectImportUnresolved,
-		Message:  fmt.Sprintf("import of %q from %s did not resolve within the snapshot, so layer rules cannot tell whether it crosses a layer; the layer verdict is incomplete", specifier, importer),
+		Message:  fmt.Sprintf("import of %q from %s did not resolve within the snapshot; this import could not be resolved, so it was not checked against the layer rules", specifier, importer),
 		Location: &location,
 	}
 }
