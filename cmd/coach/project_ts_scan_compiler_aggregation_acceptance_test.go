@@ -48,7 +48,7 @@ var _ = Describe("coach codesignal --baseline --project-language typescript: the
 			stdout, stderr, exitCode := runCoachCodesignalBaselineEnv(repo, path, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
 			Expect(exitCode).To(Equal(2), "stdout: %s stderr: %s", stdout, stderr)
 			Expect(stdout).To(BeEmpty())
-			Expect(strings.TrimSpace(string(stderr))).To(Equal("typescript_compiler_missing: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json"), "no package manager and no mise scope are declared, so the readiness menu offers nothing installable and O2 withholds the appended --prepare-compiler command")
+			Expect(strings.TrimSpace(string(stderr))).To(Equal("typescript_compiler_missing: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json\ncoach codesignal: Coach cannot install TypeScript for this project. Run your package manager's install (npm, pnpm, or Bun), then rerun: coach codesignal --baseline --project-config project.json --project-language typescript"), "no package manager and no mise scope are declared, so the readiness menu offers nothing installable, O2 withholds the appended --prepare-compiler command, and the scan says the install to run")
 		})
 	})
 
@@ -62,7 +62,7 @@ var _ = Describe("coach codesignal --baseline --project-language typescript: the
 			stdout, stderr, exitCode := runCoachCodesignalBaselineEnv(repo, path, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
 			Expect(exitCode).To(Equal(2), "stdout: %s stderr: %s", stdout, stderr)
 			Expect(strings.TrimSpace(string(stderr))).To(Equal("typescript_version_mismatch: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json\n"+
-				"Coach analyses with TypeScript 7.0.2; this project's package.json does not declare typescript. To scan it without changing package.json, the lockfile or node_modules, run this command:\n  mise use -g npm:typescript@7.0.2\nThen rerun this scan. That is a global mise pin: a bare tsc outside projects with their own pin becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed: https://mise.jdx.dev/getting-started.html"),
+				"Coach analyses with TypeScript 7.0.2; this project's package.json does not declare typescript. To scan it without changing package.json, the lockfile or node_modules, run this command:\n  mise use -g npm:typescript@7.0.2\nThat is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes 7.0.2; undo with mise unuse -g npm:typescript.\nThen rerun: coach codesignal --baseline --project-config project.json --project-language typescript"),
 				"a mismatch a mise origin caused must not attribute the unsupported compiler to a selected root that resolved nothing, and the pinned 5.9.3 is not itself installable so O2 withholds the appended --prepare-compiler command too, got %q", stderr)
 		})
 	})

@@ -9,7 +9,7 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-const noPolicyTypeScriptHint = "coach codesignal: this scan checked files one by one; it did not analyse the TypeScript project, because no project policy was found. Next: coach codesignal --baseline --project-language typescript --suggest-project-config"
+const noPolicyTypeScriptHint = "coach codesignal: this scan checked files one by one. It did not analyze the TypeScript project because no project policy was found. Next, in a terminal: coach codesignal --baseline --project-language typescript --suggest-project-config (it asks you to review and approve a policy). Then commit .lousy-agents/coach.json and rerun: coach codesignal --baseline"
 
 // A TypeScript repository with no project policy gets the next step on stderr after the report. The exit code is unchanged
 // (message-only). A Go repository, a repository that has a policy, and one with no tracked TypeScript source (.ts, .tsx, .mts or .cts, not a declaration file) get no such line.
@@ -118,31 +118,31 @@ var _ = Describe("A baseline scan of a TypeScript repository with no project pol
 		Expect(string(stderr)).NotTo(ContainSubstring("no project policy was found"), "the hint would contradict the warning: stderr: %s", stderr)
 	})
 
-	It("prints no hint under --no-interactive, where the step it names would exit 2", func() {
+	It("prints the same line under --no-interactive, which says the next step needs a terminal", func() {
 		repo := typeScriptRepo(nil)
 
 		_, stderr, exitCode := runHintScan(repo, "--no-interactive")
 
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
-		Expect(string(stderr)).NotTo(ContainSubstring("no project policy was found"), "stderr: %s", stderr)
+		Expect(stderrLines(stderr)).To(ContainElement(noPolicyTypeScriptHint), "stderr: %s", stderr)
 	})
 
-	It("prints no hint under a CI environment variable, where the step it names needs a terminal CI does not have", func() {
+	It("prints the same line under a CI environment variable", func() {
 		repo := typeScriptRepo(nil)
 
 		_, stderr, _, exitCode := runCoachBinaryWithControllingTerminal(commandPath, repo, append(envWithoutCI(), "CI=true"), "", "codesignal", "--baseline")
 
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
-		Expect(string(stderr)).NotTo(ContainSubstring("no project policy was found"), "stderr: %s", stderr)
+		Expect(stderrLines(stderr)).To(ContainElement(noPolicyTypeScriptHint), "stderr: %s", stderr)
 	})
 
-	It("prints no hint with no controlling terminal and CI unset, because the step it names needs a terminal", func() {
+	It("prints the same line with no controlling terminal and CI unset, as a pipeline run would", func() {
 		repo := typeScriptRepo(nil)
 
 		_, stderr, exitCode := runCoachBinary(commandPath, repo, envWithoutCI(), "codesignal", "--baseline")
 
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
-		Expect(stderrLines(stderr)).NotTo(ContainElement(noPolicyTypeScriptHint), "stderr: %s", stderr)
+		Expect(stderrLines(stderr)).To(ContainElement(noPolicyTypeScriptHint), "stderr: %s", stderr)
 	})
 
 	It("prints no hint for a text --base scan of the same repository (a control for the baseline clause)", func() {
