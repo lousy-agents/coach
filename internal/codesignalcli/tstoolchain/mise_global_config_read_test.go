@@ -35,41 +35,47 @@ func TestAGlobalMiseConfigThatIsASymlinkIntoDotfilesIsFollowedAndRead(t *testing
 	}
 }
 
+// refusedWithin is the error of reading a global mise config, which fails the test when the read does not return in time.
+func refusedWithin(t *testing.T, name, path string) error {
+	t.Helper()
+	done := make(chan error, 1)
+	go func() {
+		_, err := readGlobalMiseConfig(path)
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(5 * time.Second):
+		t.Fatalf("%s: the read did not return", name)
+		return nil
+	}
+}
+
 func TestAGlobalMiseConfigThatIsNotABoundedRegularFileIsRefused(t *testing.T) {
 	dir := t.TempDir()
 	over := filepath.Join(dir, "over.toml")
-	if err := os.WriteFile(over, []byte(strings.Repeat("#", boundedfs.MaxConfigBytes+1)), 0o644); err != nil {
-		t.Fatal(err)
-	}
 	fifo := filepath.Join(dir, "fifo.toml")
-	if err := syscall.Mkfifo(fifo, 0o644); err != nil {
-		t.Fatal(err)
-	}
 	toDevice := filepath.Join(dir, "device.toml")
-	if err := os.Symlink("/dev/zero", toDevice); err != nil {
-		t.Fatal(err)
-	}
 	dangling := filepath.Join(dir, "dangling.toml")
-	if err := os.Symlink(filepath.Join(dir, "gone.toml"), dangling); err != nil {
-		t.Fatal(err)
+	setup := []error{
+		os.WriteFile(over, []byte(strings.Repeat("#", boundedfs.MaxConfigBytes+1)), 0o644),
+		syscall.Mkfifo(fifo, 0o644),
+		os.Symlink("/dev/zero", toDevice),
+		os.Symlink(filepath.Join(dir, "gone.toml"), dangling),
+	}
+	for _, err := range setup {
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	for name, path := range map[string]string{"over the cap": over, "a FIFO": fifo, "a symlink to a device": toDevice, "a dangling symlink": dangling} {
-		done := make(chan error, 1)
-		go func() {
-			_, err := readGlobalMiseConfig(path)
-			done <- err
-		}()
-		select {
-		case err := <-done:
-			if err == nil {
-				t.Errorf("%s: no error, want it refused", name)
-			}
-		case <-time.After(5 * time.Second):
-			t.Fatalf("%s: the read did not return", name)
+		if refusedWithin(t, name, path) == nil {
+			t.Errorf("%s: no error, want it refused", name)
 		}
 	}
-	if _, err := readGlobalMiseConfig(over); !errors.Is(err, boundedfs.ErrTooLarge) {
+	if err := refusedWithin(t, "over the cap", over); !errors.Is(err, boundedfs.ErrTooLarge) {
 		t.Errorf("over the cap: err = %v, want boundedfs.ErrTooLarge", err)
 	}
 }
