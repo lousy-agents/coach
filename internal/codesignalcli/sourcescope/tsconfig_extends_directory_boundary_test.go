@@ -96,7 +96,7 @@ func TestDirectoryTSConfigTargetNeverReadsTheParentOfTheSnapshot(t *testing.T) {
 	parent := filepath.Dir(snapshot)
 	writeManifest(t, filepath.Join(parent, "package.json"), `{"tsconfig":"./outside/custom.json"}`)
 
-	expectTarget(t, snapshot, parent, filepath.Join(parent, "tsconfig.json"))
+	expectTarget(t, snapshot, parent, "")
 }
 
 func TestDirectoryTSConfigTargetReadsAPackageJSONUpToOneMebibyteAndNoFurther(t *testing.T) {

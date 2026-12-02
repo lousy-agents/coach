@@ -28,3 +28,18 @@ func TestDirectoryTSConfigTargetNeverReadsThroughALinkToADirectoryOutsideTheSnap
 func TestDirectoryTSConfigTargetNeverReadsThroughALinkToADirectoryInsideTheSnapshot(t *testing.T) {
 	expectLinkedDirectoryNotFollowed(t, func(snapshot, _ string) string { return filepath.Join(snapshot, "real") })
 }
+
+// The directory's own tsconfig.json is read as a field's target is: a symlink holds only link text for the project
+// analysis, so a tsconfig.json that is one, in the directory or above it, is no config.
+func TestDirectoryTSConfigTargetIsNoConfigWhenTheDirectorysTSConfigIsASymlink(t *testing.T) {
+	snapshot, directory, _ := boundaryFixture(t)
+	writeManifest(t, filepath.Join(snapshot, "real", "tsconfig.json"), "{}")
+	if err := os.Remove(filepath.Join(directory, "tsconfig.json")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(snapshot, "real", "tsconfig.json"), filepath.Join(directory, "tsconfig.json")); err != nil {
+		t.Fatal(err)
+	}
+
+	expectTarget(t, snapshot, directory, "")
+}

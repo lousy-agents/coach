@@ -2,6 +2,7 @@ package sourcescope
 
 import (
 	"encoding/json"
+	"path"
 	"path/filepath"
 )
 
@@ -13,6 +14,17 @@ import (
 func directoryTSConfigTarget(snapshotRoot, directory string) string {
 	if relative, found := packageFieldTarget(snapshotRoot, directory); found {
 		return filepath.Join(snapshotRoot, filepath.FromSlash(relative))
+	}
+	return fallbackTSConfig(snapshotRoot, directory)
+}
+
+// fallbackTSConfig is the directory's tsconfig.json when the field names nothing. The project analysis reads a symlink as
+// its link text, so a tsconfig.json that is one, or that is reached through one, is not a config: the answer is no config,
+// which an empty path is.
+func fallbackTSConfig(snapshotRoot, directory string) string {
+	resolvedRoot, relative, ok := snapshotRelativeDirectory(snapshotRoot, directory)
+	if !ok || !isRegularPath(resolvedRoot, path.Join(relative, "tsconfig.json")) {
+		return ""
 	}
 	return filepath.Join(directory, "tsconfig.json")
 }
