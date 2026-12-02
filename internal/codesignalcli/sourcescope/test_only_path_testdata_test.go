@@ -2,9 +2,9 @@ package sourcescope
 
 import "testing"
 
-// The project analysis is handed IsTestOnlyPath, and it reads a Go file under testdata through its own skipped-directory
-// rule: a file there that cannot be read is named as the reason a root analysed nothing. Calling it test-only would drop
-// it from that account, which the file-local label (isGoTestOnlyPath) does not.
+// IsTestOnlyPath is handed to the project analysis and to the authoring preview. The Go project analysis prunes testdata
+// by itself, so a Go file there changes nothing for it; only the authoring preview's source list would change, so the
+// file-local label (isGoTestOnlyPath) and this answer differ on purpose until that is decided separately.
 func TestIsTestOnlyPathLeavesGoUnderTestdataToTheProjectAnalysis(t *testing.T) {
 	cases := []struct {
 		path               string
