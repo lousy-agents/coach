@@ -80,7 +80,7 @@ func expectInterruptedScanStopsTheAnalyzer(scanArguments func(repo string) []str
 	EventuallyWithOffset(1, hungAnalyzerPIDs, 60*time.Second, 100*time.Millisecond).ShouldNot(BeEmpty(), "the hung analyzer is running before the interrupt")
 	ExpectWithOffset(1, syscall.Kill(-command.Process.Pid, interrupt)).To(Succeed())
 
-	EventuallyWithOffset(1, finished, 15*time.Second).Should(Receive(), "coach ends after the interrupt; stderr: %s", stderr.String())
+	EventuallyWithOffset(1, finished, 15*time.Second).Should(Receive(), func() string { return "coach ends after the interrupt; stderr: " + stderr.String() })
 	status, ok := command.ProcessState.Sys().(syscall.WaitStatus)
 	ExpectWithOffset(1, ok).To(BeTrue())
 	ExpectWithOffset(1, status.Signaled()).To(BeTrue(), "coach ends by the signal, as it does when nothing handles it; stderr: %s", stderr.String())
