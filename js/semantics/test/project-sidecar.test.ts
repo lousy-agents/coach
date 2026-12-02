@@ -2441,10 +2441,17 @@ describe("tsconfig extends cycles (#1096)", { concurrency: false }, () => {
       file("a/tsconfig.json", JSON.stringify({ extends: ".", compilerOptions: bundler })),
       file("b/package.json", JSON.stringify({ tsconfig: 5 })),
       file("b/tsconfig.json", JSON.stringify({ extends: ".", compilerOptions: bundler })),
+      file("c/package.json", JSON.stringify({ tsconfig: "/custom.json" })),
+      file("c/tsconfig.json", JSON.stringify({ extends: ".", compilerOptions: bundler })),
+      file("c/custom.json", JSON.stringify({})),
     ]);
     assert.equal(exitCode, 0, JSON.stringify(response));
 
-    assert.deepEqual(cycleDiagnostics(response).map((d) => d.path), ["a/tsconfig.json", "b/tsconfig.json"], JSON.stringify(response.coverage.diagnostics));
+    assert.deepEqual(
+      cycleDiagnostics(response).map((d) => d.path),
+      ["a/tsconfig.json", "b/tsconfig.json", "c/tsconfig.json"],
+      JSON.stringify(response.coverage.diagnostics),
+    );
   });
 
   test("a tsconfig field is read as an extends path: .json is added when left off, and a parent directory is allowed (#1154)", withinTenSeconds, async () => {

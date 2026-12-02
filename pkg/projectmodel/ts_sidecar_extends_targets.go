@@ -61,5 +61,5 @@ func extendsRawSpecs(content []byte) [][]byte {
 }
 
 func isRelativeExtendsSpec(spec string) bool {
-	return strings.HasPrefix(spec, "./") || strings.HasPrefix(spec, "../")
+	return spec == "." || spec == ".." || strings.HasPrefix(spec, "./") || strings.HasPrefix(spec, "../")
 }
