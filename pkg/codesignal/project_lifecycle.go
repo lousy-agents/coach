@@ -34,6 +34,8 @@ func indexProjectChangesByKey(changes []ProjectChange) (map[string]ProjectChange
 // project_lifecycle_indeterminate diagnostic emitted once per report.
 const DiagKindProjectChangeLifecycleIndeterminate = "project_change_lifecycle_indeterminate"
 
+const bypassPhaseEvidenceNote = ` (lifecycle is "unknown": see the ` + DiagKindProjectChangeLifecycleIndeterminate + ` diagnostic for why)`
+
 // indeterminateLifecycleEvidenceNote is appended to a ProjectChange's own
 // Evidence whenever classifyProjectChanges degrades it to lifecycle
 // "unknown", so a reader scanning findings one at a time can see why without
@@ -41,8 +43,6 @@ const DiagKindProjectChangeLifecycleIndeterminate = "project_change_lifecycle_in
 // diagnostic in the report's top-level Diagnostics[]. Evidence is excluded
 // from fingerprint/ID computation (see appendProjectIdentity), so this never
 // affects lifecycle identity or Changed.
-const bypassPhaseEvidenceNote = ` (lifecycle is "unknown": see the ` + DiagKindProjectChangeLifecycleIndeterminate + ` diagnostic for why)`
-
 const indeterminateLifecycleEvidenceNote = ` (lifecycle is "unknown": see the project_lifecycle_indeterminate diagnostic for why)`
 
 // classifyProjectChanges computes identity, lifecycle, and causal Changed
