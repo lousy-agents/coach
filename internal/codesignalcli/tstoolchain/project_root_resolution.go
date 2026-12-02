@@ -18,12 +18,14 @@ func resolveProjectRoot(worktreeRoot, root string) projectRootOutcome {
 	if manifestUnreadable {
 		outcome.unreadable = true
 		outcome.manifestUnreadable = true
+		outcome.unreadableFile = unreadableFileOf(worktreeRoot, manifestDir, "package.json")
 		return outcome
 	}
 	installedVersion, installedExists, installedUnreadable := readInstalledTypescriptVersion(manifestDir)
 	if installedUnreadable {
 		outcome.unreadable = true
 		outcome.installedUnreadable = true
+		outcome.unreadableFile = unreadableFileOf(worktreeRoot, manifestDir, "node_modules/typescript/package.json")
 		return outcome
 	}
 
