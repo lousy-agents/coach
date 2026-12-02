@@ -62,7 +62,7 @@ var _ = Describe("coach codesignal reports how many TypeScript project files und
 						"pkg/handlers/h.ts": tsRealHandlersWithoutImport,
 						"pkg/util/misc.ts":  tsUtilMiscFile,
 					},
-					wantVerdict: "Complete scan found no configured covered match; forbidden_imports was evaluated only between files counted inside declared layers.",
+					wantVerdict: "Complete scan: no findings in the 2 project files inside declared layers; forbidden_imports was evaluated only between files counted inside declared layers.",
 				},
 				{
 					name: "nothing outside",
@@ -70,7 +70,7 @@ var _ = Describe("coach codesignal reports how many TypeScript project files und
 						"pkg/db/d.ts":       tsRealDbFile,
 						"pkg/handlers/h.ts": tsRealHandlersWithoutImport,
 					},
-					wantVerdict: "Complete scan found no configured covered match.",
+					wantVerdict: "Complete scan: no findings in the 2 project files inside declared layers.",
 					wantAbsent:  "forbidden_imports was evaluated only",
 				},
 			} {

@@ -36,7 +36,7 @@ var _ = Describe("RenderText verdict when files sit outside every declared layer
 				LayerMembership:    layerMembershipWith(3),
 				ProjectNextActions: []codesignal.ProjectNextAction{{Kind: "review_policy_coverage"}},
 			},
-			"Complete scan found no configured covered match; "+layerReachClause+".\n"),
+			"Complete scan: no findings in the 17 project files inside declared layers; "+layerReachClause+".\n"),
 		Entry("with an unanalyzed-paths tail the reach is a separate sentence, not part of the causes",
 			&codesignal.Report{
 				LayerMembership:    layerMembershipWith(3),
@@ -129,6 +129,17 @@ var _ = Describe("RenderText verdict when files sit outside every declared layer
 				LayerMembership:    layerMembershipWith(0),
 				ProjectNextActions: []codesignal.ProjectNextAction{{Kind: "review_policy_coverage"}},
 			},
-			"Complete scan found no configured covered match.\n"),
+			"Complete scan: no findings in the 20 project files inside declared layers.\n"),
+		Entry("a single file inside a layer is counted in the singular",
+			&codesignal.Report{
+				LayerMembership: &codesignal.LayerMembershipReport{
+					Head: codesignal.LayerMembershipRevisionReport{Revision: "head", AnalyzedFiles: 1},
+				},
+				ProjectNextActions: []codesignal.ProjectNextAction{{Kind: "review_policy_coverage"}},
+			},
+			"Complete scan: no findings in the 1 project file inside declared layers.\n"),
+		Entry("a scan with no layer-membership count says so without inventing a number",
+			&codesignal.Report{ProjectNextActions: []codesignal.ProjectNextAction{{Kind: "review_policy_coverage"}}},
+			"Complete scan: no findings in files inside declared layers.\n"),
 	)
 })

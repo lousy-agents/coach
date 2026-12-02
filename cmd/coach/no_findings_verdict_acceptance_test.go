@@ -122,7 +122,7 @@ var _ = Describe("coach codesignal rendered verdict, negative control: incomplet
 			expectIncompleteVerdictDiscrimination(cleanRepo, incompleteRepo,
 				"this backend intentionally keeps exit 0 for a degraded-but-nonfatal compiler startup failure; exit status alone cannot discriminate these two runs",
 				"the native package present and version-equal but unloadable",
-				"Complete scan found no configured covered match.\n",
+				"Complete scan: no findings in the 2 project files inside declared layers.\n",
 				"--project-language", "typescript")
 		})
 	})
