@@ -1,6 +1,11 @@
 package render
 
-import "github.com/lousy-agents/coach/pkg/codesignal"
+import (
+	"fmt"
+	"slices"
+
+	"github.com/lousy-agents/coach/pkg/codesignal"
+)
 
 // The TypeScript layer-bypass search follows direct calls from a route handler's own body and no further, on every scan
 // with a required_layer (#1136). These helpers say so wherever a reader could take "no bypass" for more than that.
@@ -18,6 +23,34 @@ func bypassVerdictClause(report *codesignal.Report) string {
 	return "no direct layer bypass found (calls through helper functions are not searched)"
 }
 
+const localCallGapCode = "ts_reachability_local_call_not_followed_gap"
+
+var unsearchedHandlerGapCodes = []string{"ts_reachability_unresolved_handler_gap", "ts_reachability_dynamic_import_gap"}
+
+func leftHelperCallsUnfollowed(report *codesignal.Report) bool {
+	return report.ProjectCoverage != nil && hasCoverageDiagnostic(report.ProjectCoverage, localCallGapCode)
+}
+
+// unsearchedHandlersClause counts the route handlers whose bodies the search never entered, one diagnostic per handler.
+func unsearchedHandlersClause(report *codesignal.Report) string {
+	if report.ProjectCoverage == nil {
+		return ""
+	}
+	count := 0
+	for _, diagnostic := range report.ProjectCoverage.Diagnostics {
+		if slices.Contains(unsearchedHandlerGapCodes, diagnostic.Code) {
+			count++
+		}
+	}
+	switch count {
+	case 0:
+		return ""
+	case 1:
+		return "1 route handler was not searched (an inline function the search does not enter)"
+	}
+	return fmt.Sprintf("%d route handlers were not searched (inline functions the search does not enter)", count)
+}
+
 // bypassBoundLine is the one line the first screen carries whenever a bypass search ran, even one cut short: what it covers,
 // what the bound left unsearched when a call was left unfollowed, and no direct bypass found only where the search backs it.
 func bypassBoundLine(report *codesignal.Report) string {
@@ -25,8 +58,11 @@ func bypassBoundLine(report *codesignal.Report) string {
 		return ""
 	}
 	line := "  layer bypass: " + bypassBoundClause
-	if bypassBounded(report) {
+	if bypassBounded(report) || leftHelperCallsUnfollowed(report) {
 		line += "; " + bypassNotSearchedClause
+	}
+	if clause := unsearchedHandlersClause(report); clause != "" {
+		line += "; " + clause
 	}
 	if noDirectBypassFound(report) {
 		line += "; no direct bypass found"

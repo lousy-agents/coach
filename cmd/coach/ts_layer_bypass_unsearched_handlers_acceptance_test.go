@@ -17,6 +17,8 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 
 	const tsSecondInlineArrowHandlerFile = "import { PrismaClient } from \"@prisma/client\";\n\nconst prisma = new PrismaClient();\n\ninterface App {\n  post(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\n\napp.post(\"/orders\", async (req, res) => {\n  const orders = await prisma.order.findMany();\n  console.log(orders, req, res);\n});\n"
 
+	const tsDynamicImportHandlerFile = "interface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\n\napp.get(\"/lazy\", async (req, res) => {\n  const users = await import(\"../util/users\");\n  console.log(users, req, res);\n});\n"
+
 	scan := func(repo string, extra ...string) (text []byte, report *codesignal.Report, exitCode int) {
 		args := append([]string{"--project-config", "project.json", "--project-language", "typescript"}, extra...)
 		jsonOut, _, exitCode := runCoachCodesignalBaselineRaw(repo, append(append([]string{}, args...), "--format=json")...)
@@ -67,6 +69,21 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 			text, _, _ := scan(repo, "--fail-on-incomplete-coverage")
 
 			Expect(firstScreenOf(string(text))).To(ContainSubstring(twoHandlers), "%s", firstScreenOf(string(text)))
+		})
+	})
+
+	When("a handler is resolved through a dynamic import", func() {
+		It("is counted among the handlers the search did not enter", func() {
+			repo := boundedBypassRepo(map[string]string{
+				"pkg/handlers/lazy.ts": tsDynamicImportHandlerFile,
+				"pkg/util/users.ts":    tsBoundedHelperFile,
+			})
+
+			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
+
+			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler))
 		})
 	})
 

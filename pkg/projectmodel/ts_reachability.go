@@ -63,6 +63,19 @@ func TypeScriptReachabilityHasGap(diagnostics []Diagnostic) bool {
 	return tsReachabilityHasGap(diagnostics)
 }
 
+// TypeScriptUnsearchedHandlerCount is how many route handlers the depth-1 walk never entered: handlers registered as an inline
+// function, bound through something other than a named function declaration, or resolved through a dynamic import. One
+// diagnostic is raised per registration site, so the count is the number of such handlers.
+func TypeScriptUnsearchedHandlerCount(diagnostics []Diagnostic) int {
+	count := 0
+	for _, d := range diagnostics {
+		if d.Code == "ts_reachability_unresolved_handler_gap" || d.Code == "ts_reachability_dynamic_import_gap" {
+			count++
+		}
+	}
+	return count
+}
+
 // TypeScriptReachabilityHasLocalCallGap is whether the depth-1 walk left at least one call to a function declared in the
 // snapshot unfollowed, whatever else it left unverified. That alone makes "the search followed only the handler's own body"
 // true of the scan.

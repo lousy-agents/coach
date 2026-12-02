@@ -105,13 +105,17 @@ func (b *tsProjectBackend) evaluateRevision(ctx context.Context, open SnapshotOp
 // which is not itself a project-model or requested-bypass failure --
 // folding that in unchanged would wrongly degrade an otherwise complete
 // layer-violation finding to lifecycle "unknown" over the ordinary shape of
-// layered code. Its fourth return value is the pre-fold bypass coverage, marked bounded when
-// a call was left unfollowed and the search ran to the end. The incomplete-coverage warning is withheld only when such calls
-// are the only gap: a handler never searched keeps it, as before, and so does a search cut short.
+// layered code. A route handler the walk never entered (an inline function) is different: the search read nothing of its body,
+// so the bypass phase is incomplete. Its fourth return value is the pre-fold bypass coverage, marked bounded when a call was
+// left unfollowed and the search ran to the end. The incomplete-coverage warning is withheld only when such calls are the only
+// gap: an unentered handler keeps it, and so does a search cut short.
 func (b *tsProjectBackend) evaluateLayerBypass(ctx context.Context, model projectmodel.Model, bypassLayer projectmodel.BypassLayer, configDigest string) ([]codesignal.ProjectChange, []codesignal.Diagnostic, projectmodel.Coverage, projectmodel.Coverage) {
 	bypassResult := projectmodel.BuildTypeScriptLayerBypassFromModel(ctx, model, bypassLayer)
 	bypassPhaseCoverage := tsBypassCoverageForFold(model.Coverage, bypassResult.Coverage)
 	diagnostics := model.Coverage.Diagnostics
+	if projectmodel.TypeScriptUnsearchedHandlerCount(diagnostics) > 0 {
+		bypassPhaseCoverage.Complete = false
+	}
 	bounded := bypassPhaseCoverage.Complete && projectmodel.TypeScriptReachabilityHasLocalCallGap(diagnostics)
 	evaluated := bypassResult
 	if bounded && projectmodel.TypeScriptReachabilityLocalCallGapsOnly(diagnostics) {
