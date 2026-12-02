@@ -3,7 +3,7 @@
  * project-sidecar.test.ts so the suite file stays below cognitive-complexity
  * thresholds while this helper owns the process I/O state machine.
  */
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -108,6 +108,15 @@ export function runSidecar(
   return spawnAndCollect(BIN_PATH, fullRequest(request), env, argv).then(readResponse);
 }
 
+/** Like `runSidecar`, with a budget the caller picks, so a hung sidecar fails the row inside the row's own timeout. */
+export function runSidecarWithin(
+  budgetMs: number,
+  request: PartialRequest,
+): Promise<{ response: WireResponse; rawLine: string; exitCode: number | null }> {
+  const argv = [`--compiler-module=${DEFAULT_COMPILER_MODULE}`, `--native-package=${DEFAULT_NATIVE_PACKAGE}`];
+  return spawnAndCollect(BIN_PATH, fullRequest(request), undefined, argv, budgetMs).then(readResponse);
+}
+
 export function spawnSidecarWithoutResponse(request: PartialRequest, args: readonly string[]): Promise<SidecarRun> {
   return spawnAndCollect(BIN_PATH, fullRequest(request), undefined, args);
 }
@@ -127,6 +136,7 @@ export function spawnAndCollect(
 ): Promise<SidecarRun> {
   return new Promise((resolve, reject) => {
     const child = spawn(binPath, args ? [...args] : [], {
+      detached: true,
       stdio: ["pipe", "pipe", "pipe"],
       env: { ...process.env, ...env },
     });
@@ -137,12 +147,12 @@ export function spawnAndCollect(
       if (settled) return;
       settled = true;
       clearTimeout(budget);
+      killProcessGroup(child);
       fn();
     };
 
     const budget = setTimeout(() => {
       finish(() => {
-        child.kill("SIGKILL");
         reject(new Error(`sidecar did not exit within the test budget; stderr so far: ${buckets.stderr}`));
       });
     }, budgetMs);
@@ -162,6 +172,16 @@ export function spawnAndCollect(
     child.stdin.write(`${JSON.stringify(request)}\n`);
     child.stdin.end();
   });
+}
+
+/** The sidecar starts a native compiler that inherits its pipes: killing only the sidecar leaves that child holding them, and `node --test` waits for it. */
+function killProcessGroup(child: ChildProcess): void {
+  if (child.pid === undefined) return;
+  try {
+    process.kill(-child.pid, "SIGKILL");
+  } catch {
+    // The group is already gone.
+  }
 }
 
 function readResponse(run: SidecarRun): { response: WireResponse; rawLine: string; exitCode: number | null } {
