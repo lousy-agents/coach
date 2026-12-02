@@ -10,8 +10,8 @@ import (
 
 // runSuggestProjectConfig refuses a non-interactive invocation before it writes anything: the file it writes is the
 // policy the next scan reads, so an unattended run must not author it with no person reading it first (#1171). CI and
-// --no-interactive are the early signals; a controlling terminal on stdin is the backstop, because an agent can unset a
-// variable in its own shell but cannot give itself a terminal by doing so.
+// --no-interactive are the early signals; stdin being a terminal is the backstop, because an agent can unset a variable
+// in its own shell but cannot give itself a terminal by doing so.
 func runSuggestProjectConfig(dir string, f codesignalFlags, stdout, stderr *os.File) int {
 	if nonInteractiveRequested(f) || !terminal.HasControllingTerminal(os.Stdin) {
 		fmt.Fprint(stderr, goSuggestNonInteractiveRefusal(dir, f))
