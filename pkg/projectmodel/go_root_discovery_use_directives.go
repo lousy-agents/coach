@@ -1,6 +1,7 @@
 package projectmodel
 
 import (
+	"fmt"
 	"path"
 	"sort"
 	"strings"
@@ -52,13 +53,21 @@ func (ws *workspaceUseResolution) resolveUse(d *goProjectDiscovery, w, usePath s
 		ws.diagnostics = append(ws.diagnostics, Diagnostic{Code: DiagRootDuplicate, Path: resolved})
 	}
 	ws.seen[resolved] = true
-	if d.Workspaces[resolved] != nil && !ws.ambiguousSeen[resolved] {
+	// A use entry that names the workspace's own directory is not ambiguous: the go.work is that workspace's own, so there
+	// is no second go.work to choose between (#1169).
+	if resolved != w && d.Workspaces[resolved] != nil && !ws.ambiguousSeen[resolved] {
 		ws.ambiguousSeen[resolved] = true
-		ws.diagnostics = append(ws.diagnostics, Diagnostic{Code: DiagRootAmbiguous, Path: resolved})
+		ws.diagnostics = append(ws.diagnostics, Diagnostic{Code: DiagRootAmbiguous, Path: resolved, Message: nestedWorkspaceMessage(resolved)})
 	}
 	if _, ok := d.Modules[resolved]; ok {
 		ws.validWorkspaces[w] = true
 	}
+}
+
+// nestedWorkspaceMessage names the nested go.work at dir, which a use entry resolves to. Every file under dir is still
+// analysed; only which module owns it is ambiguous, so the message says so and names the two edits that clear it.
+func nestedWorkspaceMessage(dir string) string {
+	return fmt.Sprintf("a use entry names %s, which holds its own go.work (%s/go.work), so which module owns the packages under %s is ambiguous. The files under %s are still analysed; only their attribution is ambiguous. Removing the use entry, or that go.work, clears this diagnostic, and either edit changes the Go build, so check first whether your build uses it. Without --worktree, Coach reads go.work from the committed HEAD, so an uncommitted edit leaves this diagnostic unchanged: commit the edit before you rerun, or rerun with --worktree, which reads uncommitted edits.", dir, dir, dir, dir)
 }
 
 // roots returns the deduplicated, sorted set of every module directory plus
