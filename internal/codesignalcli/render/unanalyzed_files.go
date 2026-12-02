@@ -67,11 +67,10 @@ func (files unanalyzedFiles) qualifiesVerdict() bool { return files.other > 0 }
 // causes are the sentences that say what was left out of the analysis, one per kind of file.
 func (files unanalyzedFiles) causes() []string {
 	var causes []string
-	causes = appendKind(causes, files.empty, "empty file was not analyzed", "empty files were not analyzed")
-	causes = withNextStep(causes, files.empty, ": add content to it or delete it", ": add content to them or delete them")
-	causes = appendKind(causes, files.binary, "binary file was not analyzed", "binary files were not analyzed")
-	causes = appendKind(causes, files.tooLarge, "file was too large to analyze", "files were too large to analyze")
-	causes = appendKind(causes, files.syntax, "file has a syntax error and was analyzed only in part", "files have a syntax error and were analyzed only in part")
+	causes = appendKind(causes, files.empty, "empty file was not analyzed", "empty files were not analyzed", ": add content to it or delete it", ": add content to them or delete them")
+	causes = appendKind(causes, files.binary, "binary file was not analyzed", "binary files were not analyzed", "", "")
+	causes = appendKind(causes, files.tooLarge, "file was too large to analyze", "files were too large to analyze", "", "")
+	causes = appendKind(causes, files.syntax, "file has a syntax error and was analyzed only in part", "files have a syntax error and were analyzed only in part", "", "")
 	causes = append(causes, files.base.causes()...)
 	if files.other > 0 {
 		causes = append(causes, pathCountClause(files.other))
@@ -79,28 +78,16 @@ func (files unanalyzedFiles) causes() []string {
 	return causes
 }
 
-// withNextStep ends the sentence appendKind just added for paths with what a reader can do about it. It adds nothing
-// when there were no paths, and so no sentence to end.
-func withNextStep(causes, paths []string, one, many string) []string {
+// appendKind adds the sentence for one kind of file: the count, what happened to them, the paths, and the next step a reader
+// can take, which is empty for a kind that has none.
+func appendKind(causes, paths []string, one, many, stepOne, stepMany string) []string {
 	switch len(paths) {
 	case 0:
 		return causes
 	case 1:
-		causes[len(causes)-1] += one
-	default:
-		causes[len(causes)-1] += many
+		return append(causes, fmt.Sprintf("1 %s (%s)%s", one, terminalList(paths, ""), stepOne))
 	}
-	return causes
-}
-
-func appendKind(causes, paths []string, one, many string) []string {
-	switch len(paths) {
-	case 0:
-		return causes
-	case 1:
-		return append(causes, fmt.Sprintf("1 %s (%s)", one, terminalList(paths, "")))
-	}
-	return append(causes, fmt.Sprintf("%d %s (%s)", len(paths), many, namedPaths(paths)))
+	return append(causes, fmt.Sprintf("%d %s (%s)%s", len(paths), many, namedPaths(paths), stepMany))
 }
 
 // unsupportedLine is the true statement about files in a language Coach does not analyse, which is not a gap in the
