@@ -260,6 +260,18 @@ func TestSidecarForwardsExtendsTargetsWithinTheSnapshot(t *testing.T) {
 			forward: []string{"shared/tsconfig.json", "shared/base.json"},
 		},
 		{
+			name: "a name ending in .json is that file before that name with .json added, when both are there",
+			snapshot: fstest.MapFS{
+				"a/package.json":   {Data: []byte(`{"tsconfig":"./both.json"}`)},
+				"a/x.json":         {Data: []byte(`{"extends":"."}`)},
+				"a/tsconfig.json":  {Data: []byte(`{"extends":"./x.json"}`)},
+				"a/both.json":      {Data: []byte(`{}`)},
+				"a/both.json.json": {Data: []byte(`{}`)},
+			},
+			forward:  []string{"a/both.json"},
+			withhold: []string{"a/both.json.json"},
+		},
+		{
 			name: "a backslash in the field is a separator",
 			snapshot: fstest.MapFS{
 				"a/package.json":  {Data: []byte(`{"tsconfig":".\\custom.json"}`)},
@@ -312,13 +324,15 @@ func paddedManifest(manifest string, size int) []byte {
 
 func TestForwardedExtendsTargetsNeverFollowsADirectoryFormFromUnderNodeModules(t *testing.T) {
 	snapshot := fstest.MapFS{
-		"node_modules/pkg/x.json":        {Data: []byte(`{"extends":"."}`)},
-		"node_modules/pkg/tsconfig.json": {Data: []byte(`{}`)},
-		"node_modules/pkg/package.json":  {Data: []byte(`{"tsconfig":"./custom.json"}`)},
-		"node_modules/pkg/custom.json":   {Data: []byte(`{}`)},
+		"node_modules/pkg/x.json":          {Data: []byte(`{"extends":"."}`)},
+		"node_modules/pkg/tsconfig.json":   {Data: []byte(`{}`)},
+		"node_modules/pkg/package.json":    {Data: []byte(`{"tsconfig":"./custom.json"}`)},
+		"node_modules/pkg/custom.json":     {Data: []byte(`{}`)},
+		"node_modules/p/tsconfig.json":     {Data: []byte(`{}`)},
+		"node_modules/p/tsconfig.app.json": {Data: []byte(`{"extends":"."}`)},
 	}
 
-	if targets := ForwardedExtendsTargets(snapshot, []string{"node_modules/pkg/x.json"}); len(targets) != 0 {
+	if targets := ForwardedExtendsTargets(snapshot, []string{"node_modules/pkg/x.json", "node_modules/p/tsconfig.app.json"}); len(targets) != 0 {
 		t.Errorf("ForwardedExtendsTargets followed an extends of \".\" under node_modules: %v", targets)
 	}
 }
