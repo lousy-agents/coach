@@ -2,6 +2,7 @@ import type * as astns from "typescript/unstable/ast";
 import type { Project } from "typescript/unstable/sync";
 
 import { isHandlerArgument } from "./reachability-handler-like.js";
+import { declaredParameterType, parameterTakesProperty } from "./reachability-parameter-type.js";
 import { routeOptionHandlers } from "./reachability-route-options.js";
 import type { AstCompiler } from "./reachability-types.js";
 
@@ -15,15 +16,17 @@ export function registrationHandlers(call: astns.CallExpression, project: Projec
   const handlers: astns.Node[] = [];
   call.arguments.forEach((argument, index) => {
     if (index === 0 || !isHandlerArgument(call, index, project, compiler)) return;
-    handlers.push(...unitsOf(argument, compiler));
+    handlers.push(...unitsOf(call, index, project, compiler));
   });
   return handlers;
 }
 
-function unitsOf(argument: astns.Expression, compiler: AstCompiler): astns.Node[] {
+function unitsOf(call: astns.CallExpression, index: number, project: Project, compiler: AstCompiler): astns.Node[] {
   const { ast } = compiler;
+  const argument = call.arguments[index];
   if (ast.isArrayLiteralExpression(argument)) return [...argument.elements];
   if (!ast.isObjectLiteralExpression(argument)) return [argument];
-  const holders = routeOptionHandlers(argument, compiler);
+  const declared = declaredParameterType(call, index, project, compiler);
+  const holders = routeOptionHandlers(argument, compiler, (name) => parameterTakesProperty(declared, name, project, compiler));
   return holders.length > 0 ? holders : [argument];
 }

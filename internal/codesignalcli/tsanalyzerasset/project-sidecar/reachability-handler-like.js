@@ -1,23 +1,24 @@
 import { containsDynamicImport } from "./reachability-dynamic.js";
-import { acceptsFunction, declaredParameterType, takesHandlerOption } from "./reachability-parameter-type.js";
+import { acceptsFunction, declaredParameterType, fillsRestParameter, parameterTakesProperty, takesHandlerOption } from "./reachability-parameter-type.js";
 import { routeOptionHandlers } from "./reachability-route-options.js";
 /**
  * Whether an argument can be a route handler: a function (an inline one, a named one, a value that is a function or undefined, or
  * the result of a call such as middleware), or an expression that resolves through a dynamic import. A value the compiler types
- * as any counts only where the parameter it fills takes a function, or where no signature resolved: an any-typed config for an
- * HTTP client is no handler.
+ * as any counts where the parameter it fills takes a function, where it is a rest parameter, or where no signature resolved: an
+ * any-typed config for an HTTP client is no handler.
  */
-function isHandlerLike(argument, declared, signatureResolved, project, compiler) {
+function isHandlerLike(argument, position, project, compiler) {
     if (containsDynamicImport(argument, compiler.ast))
         return true;
     const type = project.checker.getTypeAtLocation(argument);
+    const resolved = position.declared !== undefined;
     if (!type)
-        return !signatureResolved;
+        return !resolved;
     if ((type.flags & compiler.typeFlags.Any) !== 0)
-        return signatureResolved ? acceptsFunction(declared, project, compiler) : true;
+        return !resolved || position.atRest || acceptsFunction(position.declared, project, compiler);
     if (acceptsFunction(type, project, compiler))
         return true;
-    return project.checker.isArrayLikeType(type) && (signatureResolved ? takesArrayOrFunction(declared, project, compiler) : true);
+    return project.checker.isArrayLikeType(type) && (!resolved || takesArrayOrFunction(position.declared, project, compiler));
 }
 /** A rest parameter reaches the call as its array type, so an array argument fits a parameter that is an array or takes a function. */
 function takesArrayOrFunction(declared, project, compiler) {
@@ -32,16 +33,16 @@ function takesArrayOrFunction(declared, project, compiler) {
 export function isHandlerArgument(call, index, project, compiler) {
     const { ast } = compiler;
     const argument = call.arguments[index];
-    const declared = declaredParameterType(call, index, project, compiler);
-    const resolved = declared !== undefined;
+    const position = { declared: declaredParameterType(call, index, project, compiler), atRest: fillsRestParameter(call, index, project) };
     if (ast.isArrayLiteralExpression(argument))
-        return argument.elements.some((element) => isHandlerLike(element, declared, resolved, project, compiler));
+        return argument.elements.some((element) => isHandlerLike(element, position, project, compiler));
     if (ast.isObjectLiteralExpression(argument))
-        return isHandlerOptions(argument, declared, project, compiler);
-    return isHandlerLike(argument, declared, resolved, project, compiler);
+        return isHandlerOptions(argument, position.declared, project, compiler);
+    return isHandlerLike(argument, position, project, compiler);
 }
 function isHandlerOptions(options, declared, project, compiler) {
-    if (routeOptionHandlers(options, compiler).length > 0)
+    const takes = (name) => parameterTakesProperty(declared, name, project, compiler);
+    if (routeOptionHandlers(options, compiler, takes).length > 0)
         return true;
     return declared === undefined ? options.properties.some((property) => isHandlerProperty(property, project, compiler)) : takesHandlerOption(declared, project, compiler);
 }
@@ -49,7 +50,7 @@ function isHandlerProperty(property, project, compiler) {
     const { ast } = compiler;
     if (ast.isMethodDeclaration(property))
         return true;
-    return ast.isPropertyAssignment(property) && isHandlerLike(property.initializer, undefined, false, project, compiler);
+    return ast.isPropertyAssignment(property) && isHandlerLike(property.initializer, { declared: undefined, atRest: false }, project, compiler);
 }
 /** Whether the receiver's type has the method the call names, as an Express app, a router and an HTTP client all do. */
 export function receiverHasMethod(callee, project) {

@@ -19,9 +19,16 @@ export function isRouteRegistrationCall(call: astns.CallExpression, project: Pro
   return receiverHasMethod(callee, project) && call.arguments.some((_, index) => index > 0 && isHandlerArgument(call, index, project, compiler));
 }
 
-/** A route path is a string literal that starts with "/" or is "*": a cache's get("key", fn) is not a registration. */
+/** A route path is a string or template literal that starts with "/" or is "*": a cache's get("key", fn) is not a registration. */
 function isRoutePath(argument: astns.Expression, ast: AstCompiler["ast"]): boolean {
-  return ast.isStringLiteral(argument) && (argument.text.startsWith("/") || argument.text === "*");
+  const text = routePathText(argument, ast);
+  return text !== undefined && (text.startsWith("/") || text === "*");
+}
+
+/** The text a path literal starts with: a string, a template without substitutions, or the head of a template with them. */
+function routePathText(argument: astns.Expression, ast: AstCompiler["ast"]): string | undefined {
+  if (ast.isStringLiteral(argument) || ast.isNoSubstitutionTemplateLiteral(argument)) return argument.text;
+  return ast.isTemplateExpression(argument) ? argument.head.text : undefined;
 }
 
 export function processRouteRegistration(
