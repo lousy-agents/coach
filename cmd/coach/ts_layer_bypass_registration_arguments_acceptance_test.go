@@ -181,6 +181,7 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		Entry("a spread into a body typed any", clientFile("any", "api.post(\"/users\", { ...user });")),
 		Entry("a spread into an axios-shaped generic body", axiosShapedApp+"axios.post(\"/users\", { ...req.body });\n"),
 		Entry("a hook-named key in a body typed object", clientFile("object", "api.patch(\"/users/1\", { name: \"x\", onError: () => 1 });")),
+		Entry("a handler key holding a name rather than a function", clientFile("object", "api.post(\"/users\", { handler: \"name\" });")),
 		Entry("a spread into a closed body type", clientFile("{ name?: string }", "api.post(\"/users\", { ...user });")),
 		Entry("a spread into route options typed as an index signature of handlers", prismaHead+fastifyHandlerIndexApp+bypassHandler+"const base = { preHandler: getUsers };\nfastify.get(\"/users\", { ...base });\n"),
 		Entry("a hook-named key into a body typed as a generic parameter constrained to object", "interface Api {\n  patch<D extends object>(path: string, body: D): void;\n}\ndeclare const api: Api;\n\napi.patch(\"/users/1\", { name: \"x\", onError: () => 1 });\n"),
