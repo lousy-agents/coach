@@ -42,6 +42,9 @@ var _ = Describe("The create-react-router scaffold is the committed proof that a
 		Expect(manifest.Command).To(ContainSubstring("create-react-router@" + reactRouterScaffoldVersion))
 		Expect(manifest.GeneratedOn).To(MatchRegexp(`^\d{4}-\d{2}-\d{2}$`))
 		Expect(manifest.TypeScriptRange).To(Equal("^5.9.3"))
+		raw, err := os.ReadFile(filepath.Join(reactRouterScaffoldDirectory, "manifest.json"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(raw)).To(ContainSubstring("dev-only"), "the manifest records typegen as a developer step")
 	})
 
 	It("declares exactly the TypeScript sources and the path alias the hand-written expectation names, and pins the typegen output", func() {

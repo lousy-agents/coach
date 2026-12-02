@@ -125,6 +125,7 @@ for (const scaffold of scaffoldsOf(registry).filter((candidate) => candidate.nam
       version: scaffold.version,
       template: scaffold.template,
       command: [...scaffold.command, ...(scaffold.after ?? []).flatMap((step) => ["&&", ...step])].join(" ").replace("@/*", '"@/*"'),
+      ...(scaffold.after ? { typegen: "dev-only: regenerate.mjs runs the install and react-router typegen to pin .react-router/types; no scan and no spec runs either" } : {}),
       generated_on: new Date().toISOString().slice(0, 10),
       typescript_range: JSON.parse(readFileSync(join(directory, "project", "package.json"), "utf8")).devDependencies.typescript,
     };
