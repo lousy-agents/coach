@@ -1,0 +1,83 @@
+package main
+
+import (
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+const npmExtendsBareConfig = `{"extends":"@team/shared-config/tsconfig.base.json","include":["src"]}` + "\n"
+
+const npmExtendsRelativeMissingConfig = `{"extends":"./missing-base.json","include":["src"]}` + "\n"
+
+// A tsconfig that extends a package reaches into node_modules, which Coach does not read: it reads the committed tree. The
+// scan said "File '@vue/tsconfig/tsconfig.dom.json' not found.", which a user answers by checking a path that exists, so the
+// message names the cause instead. A configuration that was not read leaves the project's settings incomplete, so the scan
+// stays incomplete and exits 3 under the flag; no row here asks for a complete reading.
+var _ = Describe("A tsconfig that extends an npm package names that cause (release scope: the create-vite Vue and Svelte templates)", Label("ts-project-backend"), func() {
+	BeforeEach(func() {
+		skipWithoutRealTypeScriptCompiler()
+	})
+
+	DescribeTable("a scaffold's config that extends a package says the package is not read, not that a file is not found",
+		func(scaffold npmExtendsScaffold) {
+			repo := scaffoldRepo(scaffold.template, viteRootsPolicy, nil)
+
+			stdout, stderr, exitCode := tsBaselineWithFlag(repo)
+
+			report := decodeCoachReport(stdout)
+			Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s", stdout)
+			message, found := configDiagnosticMessage(report.ProjectCoverage.Diagnostics, scaffold.config)
+			Expect(found).To(BeTrue(), "diagnostics: %+v", report.ProjectCoverage.Diagnostics)
+			Expect(message).To(ContainSubstring(scaffold.config + " extends '" + scaffold.specifier + "', which is in an npm package."))
+			Expect(message).To(ContainSubstring("Coach reads the committed tree and does not read node_modules, so that configuration was not read and this project's settings are incomplete."))
+			Expect(message).NotTo(ContainSubstring("not found"), "the raw compiler text blames a path that exists")
+			Expect(report.ProjectCoverage.Complete).To(BeFalse())
+			Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
+		}, npmExtendsScaffoldEntries())
+
+	It("names the cause for a package that is absent from the repository, whatever its name", func() {
+		repo := tsRepoWithPolicy(viteRootsPolicy, map[string]string{
+			"tsconfig.json": npmExtendsBareConfig,
+			"src/index.ts":  "export const value = 1;\n",
+		})
+
+		stdout, stderr, exitCode := tsBaselineWithFlag(repo)
+
+		report := decodeCoachReport(stdout)
+		Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s", stdout)
+		message, found := configDiagnosticMessage(report.ProjectCoverage.Diagnostics, "tsconfig.json")
+		Expect(found).To(BeTrue(), "diagnostics: %+v", report.ProjectCoverage.Diagnostics)
+		Expect(message).To(ContainSubstring("tsconfig.json extends '@team/shared-config/tsconfig.base.json', which is in an npm package."))
+		Expect(message).NotTo(ContainSubstring("not found"))
+		Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
+	})
+
+	It("says the same thing in the text report, where a person reads it", func() {
+		repo := tsRepoWithPolicy(viteRootsPolicy, map[string]string{
+			"tsconfig.json": npmExtendsBareConfig,
+			"src/index.ts":  "export const value = 1;\n",
+		})
+
+		stdout, stderr, _ := runCoachCodesignalBaselineRaw(repo, "--project-language", "typescript", "--no-interactive")
+
+		text := string(stdout) + string(stderr)
+		Expect(text).To(ContainSubstring("extends '@team/shared-config/tsconfig.base.json', which is in an npm package."))
+		Expect(text).NotTo(ContainSubstring("not found"))
+	})
+
+	It("keeps the compiler's own message for a relative extends whose file is missing", func() {
+		repo := tsRepoWithPolicy(viteRootsPolicy, map[string]string{
+			"tsconfig.json": npmExtendsRelativeMissingConfig,
+			"src/index.ts":  "export const value = 1;\n",
+		})
+
+		stdout, _, _ := tsBaselineWithFlag(repo)
+
+		report := decodeCoachReport(stdout)
+		Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s", stdout)
+		message, found := configDiagnosticMessage(report.ProjectCoverage.Diagnostics, "tsconfig.json")
+		Expect(found).To(BeTrue(), "diagnostics: %+v", report.ProjectCoverage.Diagnostics)
+		Expect(message).To(ContainSubstring("Cannot read file 'missing-base.json'."))
+		Expect(message).NotTo(ContainSubstring("npm package"))
+	})
+})
