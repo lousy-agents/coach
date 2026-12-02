@@ -11,8 +11,8 @@ import (
 // bounded search: the report must say the search is incomplete, count each separately, and make no all-clear claim (#1136). A
 // named handler that reaches the layer through a helper stays bounded (ts_layer_bypass_helper_bound_acceptance_test.go).
 var _ = Describe("A route handler the bypass search never entered makes the search incomplete", Label("ts-project-backend"), func() {
-	const oneHandler = "1 route handler was not searched (the search does not enter it)"
-	const twoHandlers = "2 route handlers were not searched (the search does not enter them)"
+	const oneHandler = "at least 1 route handler was not searched (the search does not enter it)"
+	const twoHandlers = "at least 2 route handlers were not searched (the search does not enter them)"
 	const helperClause = "calls through helper functions were not searched"
 
 	const tsSecondInlineArrowHandlerFile = "import { PrismaClient } from \"@prisma/client\";\n\nconst prisma = new PrismaClient();\n\ninterface App {\n  post(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\n\napp.post(\"/orders\", async (req, res) => {\n  const orders = await prisma.order.findMany();\n  console.log(orders, req, res);\n});\n"
@@ -22,7 +22,7 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 	const tsMiddlewareHandlerFile = "interface App {\n  get(path: string, ...handlers: Array<(req: unknown, res: unknown) => void>): void;\n}\ndeclare const app: App;\ndeclare function auth(): (req: unknown, res: unknown) => void;\n\nexport function list(req: unknown, res: unknown): number {\n  return 1;\n}\napp.get(\"/u\", auth(), list);\n"
 
 	const tsDynamicImportCallInBodyFile = "interface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\n\nexport async function lazyUsers(req: unknown, res: unknown): Promise<void> {\n  const users = await import(\"../util/users\");\n  console.log(await users.allUsers(), req, res);\n}\napp.get(\"/lazy-users\", lazyUsers);\n"
-	const oneDynamicCall = "1 call through a dynamic import was not followed"
+	const oneDynamicCall = "at least 1 call through a dynamic import was not followed"
 
 	scan := func(repo string, extra ...string) (text []byte, report *codesignal.Report, exitCode int) {
 		args := append([]string{"--project-config", "project.json", "--project-language", "typescript"}, extra...)
@@ -63,6 +63,20 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 			Expect(exitCode).To(Equal(0))
 			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
 			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler))
+		})
+	})
+
+	When("two inline arrow handlers are registered on one source line", func() {
+		It("never says more than it knows: the count is a floor, because one diagnostic is raised per line", func() {
+			oneLine := "interface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n  post(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\n\napp.get(\"/a\", async (req, res) => { console.log(req, res); }); app.post(\"/b\", async (req, res) => { console.log(req, res); });\n"
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/one_line.ts": oneLine})
+
+			text, _, exitCode := scan(repo, "--fail-on-incomplete-coverage")
+
+			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			screen := firstScreenOf(string(text))
+			Expect(screen).To(ContainSubstring("at least 1 route handler was not searched"), "%s", screen)
+			Expect(screen).NotTo(MatchRegexp(`(^|[^t] )2 route handlers were not searched`), "two handlers on one line are one diagnostic: %s", screen)
 		})
 	})
 

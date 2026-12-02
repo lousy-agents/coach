@@ -71,4 +71,52 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 		Expect(violations).To(HaveLen(1))
 		Expect(violations[0].Lifecycle).To(Equal(codesignal.Lifecycle("unknown")), "a search cut short is the documented case that makes lifecycle unknown")
 	})
+
+	It("keeps a layer violation resolved, when the base had the forbidden import and the head removes it beside an inline handler", func() {
+		repo := boundedBypassRepo(map[string]string{
+			"pkg/handlers/users.ts": tsInlineArrowHandlerFile,
+			"pkg/handlers/bad.ts":   tsRealHandlersImportingDB,
+		})
+		base := runGitInRepo(repo, "rev-parse", "HEAD")
+		commitFile(repo, "pkg/handlers/bad.ts", tsRealHandlersWithoutImport)
+
+		stdout, stderr, exitCode := runCoachCodesignalRaw(repo, base, "--project-config", "project.json", "--project-language", "typescript", "--fail-on-incomplete-coverage", "--format=json")
+
+		report := decodeCoachReport(stdout)
+		Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
+		Expect(report.ProjectSummary.ResolvedChanges).To(Equal(1), "%+v", report.ProjectSummary)
+		Expect(report.ProjectSummary.UnknownChanges).To(Equal(0), "%+v", report.ProjectSummary)
+	})
+
+	It("reads a bypass finding as unknown when the search left a handler unentered, because the missing witness could be in it", func() {
+		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsInlineArrowHandlerFile})
+		base := runGitInRepo(repo, "rev-parse", "HEAD")
+		commitFile(repo, "pkg/handlers/bypass.ts", tsHandlersBypassFile)
+
+		stdout, _, _ := runCoachCodesignalRaw(repo, base, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
+
+		var bypass []codesignal.ProjectChange
+		for _, change := range decodeCoachReport(stdout).ProjectChanges {
+			if change.RuleID == "architecture.layer_bypass" {
+				bypass = append(bypass, change)
+			}
+		}
+		Expect(bypass).To(HaveLen(1))
+		Expect(bypass[0].Lifecycle).To(Equal(codesignal.Lifecycle("unknown")), "the bypass phase is the one that is incomplete")
+	})
+
+	It("still degrades a layer violation to unknown when a source the tsconfig does not list could hide an import", func() {
+		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsBoundedHelperHandlerFile, "pkg/util/users.ts": tsBoundedHelperFile})
+		commitFile(repo, "tsconfig.json", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["pkg"]}`)
+		commitFile(repo, "loose/extra.ts", "export const loose = 1;\n")
+		base := runGitInRepo(repo, "rev-parse", "HEAD")
+		commitFile(repo, "pkg/handlers/bad.ts", tsRealHandlersImportingDB)
+
+		stdout, _, _ := runCoachCodesignalRaw(repo, base, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
+
+		report := decodeCoachReport(stdout)
+		violations := layerViolations(report)
+		Expect(violations).To(HaveLen(1), "%+v", report.ProjectChanges)
+		Expect(violations[0].Lifecycle).To(Equal(codesignal.Lifecycle("unknown")), "an unlisted source is a cause that can hide an import, so it degrades the layer rules as before")
+	})
 })
