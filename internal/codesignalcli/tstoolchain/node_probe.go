@@ -16,5 +16,5 @@ func runNodeProbe(ctx context.Context, name string, args ...string) (data []byte
 		return nil, nil, fmt.Errorf("starting %s: %w", name, tempErr)
 	}
 	defer func() { _ = os.RemoveAll(probeDir) }()
-	return subprocess.ProbeAt(ctx, hostNodeVersionProbeTimeout, maxHostNodeVersionProbeOutput, probeDir, MiseProbeEnv(), name, args...)
+	return subprocess.ProbeAt(ctx, hostNodeVersionProbeTimeout, maxHostNodeVersionProbeOutput, probeDir, MiseProbeEnvIn(probeDir), name, args...)
 }
