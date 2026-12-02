@@ -168,7 +168,7 @@ A Go analysis deadline is wall-clock and includes package loading. On a cold bui
 
 A scan of a Go project with `--fail-on-incomplete-coverage` reads incomplete when package loading costs more than the scan's wall-clock budget, which a cold build cache makes likely. Warming the cache removes most of that cost. The exit code still depends on the project's own coverage, not on the cache: a project whose analysis is incomplete for another reason exits `3` with a warm cache too.
 
-One CI run on a GitHub-hosted runner (`ubuntu-24.04`, image 20261129.29.1, 4 vCPUs) timed the steps below against a small Go module with a required layer and one call the scan does not follow. It is one sample, not a benchmark:
+One [CI run](https://github.com/lousy-agents/coach/actions/runs/46882915978) on a GitHub-hosted runner (`ubuntu-24.04`, image 20261129.29.1, 4 vCPUs) timed the steps below against a small Go module with a required layer and one call the scan does not follow. It is one sample, not a benchmark:
 
 - cold scan, empty build cache: exit `3`, 8.8 s;
 - warm-up, `go build ./...` in an empty build cache: 8.5 s;
