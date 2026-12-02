@@ -26,7 +26,7 @@ func compilerWithExports(t *testing.T, exports string) (compilerDir string) {
 func TestExportsThatNameFilesUnderThePackageDoNotLeaveIt(t *testing.T) {
 	dir := compilerWithExports(t, `{"./unstable/sync":"./dist/a.js","./unstable/ast":{"node":"./dist/a.js","default":"./dist/a.js"},"./unstable/fs":"./dist/missing.js","./other":"../../x.js"}`)
 
-	if exportsLeavePackage(dir) {
+	if manifestLeavesPackage(dir) {
 		t.Fatal("exportsLeavePackage = true, want the exports of the loaded subpaths accepted, a subpath nothing loads ignored")
 	}
 }
@@ -41,7 +41,7 @@ func TestAnExportsTargetWhoseLinkLeadsOutsideThePackageLeavesIt(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !exportsLeavePackage(dir) {
+	if !manifestLeavesPackage(dir) {
 		t.Fatal("exportsLeavePackage = false, want a target that links outside the package refused")
 	}
 }
@@ -52,7 +52,7 @@ func TestAnExportsTargetWhoseLinkStaysInThePackageDoesNotLeaveIt(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if exportsLeavePackage(dir) {
+	if manifestLeavesPackage(dir) {
 		t.Fatal("exportsLeavePackage = true, want a link inside the package accepted")
 	}
 }
@@ -64,7 +64,7 @@ func TestAPackageJSONThatCannotBeReadOrParsedNamesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if exportsLeavePackage(missing) || exportsLeavePackage(broken) {
+	if manifestLeavesPackage(missing) || manifestLeavesPackage(broken) {
 		t.Fatal("exportsLeavePackage = true for a package.json that is absent or unparseable, want false: it is judged where it is read")
 	}
 }

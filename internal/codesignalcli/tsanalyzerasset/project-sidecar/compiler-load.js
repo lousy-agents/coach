@@ -2,7 +2,7 @@ import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { describeErrorWithoutPaths } from "./describe-error.js";
 import { CompilerLoadError } from "./compiler-load-error.js";
-import { requireInsidePackage, resolveExportURL } from "./compiler-exports.js";
+import { requireInsidePackage, requirePackageImports, resolveExportURL } from "./compiler-exports.js";
 export { CompilerLoadError };
 /**
  * Every `ast.<name>` this sidecar calls, so version skew that drops one
@@ -42,6 +42,7 @@ const AST_REQUIRED_EXPORTS = [
  */
 export async function loadCompiler(rootURL) {
     const pkg = await readCompilerPackageJson(rootURL);
+    requirePackageImports(pkg);
     const syncURL = resolveExportURL(pkg, rootURL, "./unstable/sync");
     const astURL = resolveExportURL(pkg, rootURL, "./unstable/ast");
     const fsURL = resolveExportURL(pkg, rootURL, "./unstable/fs");

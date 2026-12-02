@@ -4,4 +4,9 @@ export declare function resolveExportURL(pkg: Record<string, unknown>, rootURL: 
  * a link inside the package cannot make an export name a file somewhere else.
  */
 export declare function requireInsidePackage(rootURL: URL, targets: readonly URL[]): Promise<void>;
+/**
+ * Every target of the package's "imports" field, at any depth of conditions and fallbacks, is a file under the package. An imports
+ * target may name another package, which Node then looks for in node_modules, so one that does not start with "./" is refused.
+ */
+export declare function requirePackageImports(pkg: Record<string, unknown>): void;
 //# sourceMappingURL=compiler-exports.d.ts.map
