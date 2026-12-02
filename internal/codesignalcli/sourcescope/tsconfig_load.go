@@ -1,52 +1,49 @@
 package sourcescope
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 )
 
-// loadTSConfig resolves path-shaped extends chains. Child fields override
-// base fields (no merge). Inherited patterns are rebased to the declaring
-// base's directory. Cycles, escapes, npm extends, and I/O failures fail open
-// (ok=false) — tsconfig is attacker-influenced (e.g. fork PR input).
-func loadTSConfig(dir string) (tsConfig, bool, error) {
-	config, ok, err := readTSConfigFile(filepath.Join(dir, "tsconfig.json"))
-	if err != nil {
-		return tsConfig{}, false, err
-	}
-	if !ok {
-		return tsConfig{}, false, nil
-	}
-	if config.Extends == "" {
-		return config, true, nil
-	}
-
-	visited := map[string]bool{filepath.Clean(filepath.Join(dir, "tsconfig.json")): true}
-
-	// EvalSymlinks so rebase math uses the same path space as baseDir.
-	resolvedDir, err := filepath.EvalSymlinks(dir)
-	if err != nil {
-		return tsConfig{}, false, nil
-	}
-
-	snapshotRoot, currentDir, extends := resolvedDir, dir, config.Extends
-	for extends != "" {
-		base, baseDir, basePath, ok := resolveExtendedTSConfig(snapshotRoot, currentDir, extends)
-		if !ok || visited[basePath] {
-			return tsConfig{}, false, nil
-		}
-		visited[basePath] = true
-
-		config = applyTSConfigBase(config, snapshotRoot, baseDir, base)
-		currentDir, extends = baseDir, base.Extends
-	}
-	return config, true, nil
+// resolveTSConfigExtends fills what config leaves unset from its extends bases. Patterns config declares itself shall
+// already be relative to snapshotRoot; patterns it inherits are rebased to the base that declared them. A base that
+// cannot be resolved (an npm package, a target outside the snapshot, a name the project analysis is not sent, a cycle)
+// contributes nothing: TypeScript reports it and still applies the config's own patterns, so the config is kept rather
+// than dropped. tsconfig is attacker-influenced, and no base is read from outside the snapshot.
+func resolveTSConfigExtends(snapshotRoot, dir, configPath string, config tsConfig) tsConfig {
+	stack := map[string]bool{filepath.Clean(configPath): true}
+	return fillFromBases(config, snapshotRoot, dir, dir, config.Extends, stack)
 }
 
-// readTSConfigFile does not follow extends. Missing/malformed => ok=false;
-// other I/O errors are returned.
+// fillFromBases fills what config leaves unset from each base, the last base first: of several bases, a later one wins
+// over an earlier one, and each base brings the bases it extends.
+func fillFromBases(config tsConfig, snapshotRoot, currentDir, configDir string, bases []string, stack map[string]bool) tsConfig {
+	for i := len(bases) - 1; i >= 0; i-- {
+		if inherited, ok := resolvedBase(snapshotRoot, currentDir, configDir, bases[i], stack); ok {
+			config = fillUnset(config, inherited)
+		}
+	}
+	return config
+}
+
+func resolvedBase(snapshotRoot, currentDir, configDir, extends string, stack map[string]bool) (tsConfig, bool) {
+	base, baseDir, basePath, ok := resolveExtendedTSConfig(snapshotRoot, currentDir, extends)
+	if !ok || stack[basePath] {
+		return tsConfig{}, false
+	}
+	onPath := maps.Clone(stack)
+	onPath[basePath] = true
+	own := rebasedPatterns(base, snapshotRoot, baseDir, configDir)
+	return fillFromBases(own, snapshotRoot, baseDir, configDir, base.Extends, onPath), true
+}
+
+// readTSConfigFile does not follow extends. A missing file is ok=false and other I/O errors are returned. A file that
+// cannot be parsed is an empty config, as TypeScript reads it: the project analysis then lists the default include, so
+// dropping the config would label listed files unknown.
 func readTSConfigFile(path string) (tsConfig, bool, error) {
 	data, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
@@ -56,8 +53,10 @@ func readTSConfigFile(path string) (tsConfig, bool, error) {
 		return tsConfig{}, false, fmt.Errorf("reading %s: %w", path, err)
 	}
 	var config tsConfig
-	if err := json.Unmarshal(stripJSONCComments(data), &config); err != nil {
-		return tsConfig{}, false, nil
+	if err := json.Unmarshal(stripJSONCComments(bytes.TrimPrefix(data, utf8ByteOrderMark)), &config); err != nil {
+		return tsConfig{}, true, nil
 	}
-	return config, true, nil
+	return config.withSlashes(), true, nil
 }
+
+var utf8ByteOrderMark = []byte{0xEF, 0xBB, 0xBF}

@@ -1,0 +1,8 @@
+{
+  "create_vite": "9.4.0",
+  "scaffolds": [
+    { "template": "react-ts" },
+    { "template": "react-compiler-ts" },
+    { "template": "vanilla-ts" }
+  ]
+}
