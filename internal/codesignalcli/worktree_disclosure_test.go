@@ -125,12 +125,17 @@ func TestWorktreeDisclosureDiagnostics(t *testing.T) {
 			}},
 		},
 		{
-			name:   "unsupported files are a dirty tree without a not-analyzed kind",
-			output: porcelainZ("?? readme.txt", "?? notes.md"),
+			name:   "modified tracked unsupported files are a dirty tree without a not-analyzed kind",
+			output: porcelainZ(" M readme.txt", " M notes.md"),
 			want: []codesignal.Diagnostic{{
 				Kind:    codesignal.DiagKindWorktreeNotClean,
 				Message: "working tree is not clean: notes.md, readme.txt",
 			}},
+		},
+		{
+			name:   "untracked files that are neither sources nor configuration are not a dirty tree",
+			output: porcelainZ("?? readme.txt", "?? notes.md", "?? package-lock.json"),
+			want:   nil,
 		},
 		{
 			name:   "supported files suppress the unsupported-only notice",

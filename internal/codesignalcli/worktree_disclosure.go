@@ -18,12 +18,15 @@ const worktreeDisclosureSampleLimit = 5
 // WorkingTreeDisclosureDiagnostics reports uncommitted paths the committed
 // snapshot scan does not read. A status-check failure is one diagnostic and
 // does not fail the scan. A clean tree returns nil.
-func WorkingTreeDisclosureDiagnostics(status WorktreeStatus) []codesignal.Diagnostic {
+func WorkingTreeDisclosureDiagnostics(status WorktreeStatus, policyPaths ...string) []codesignal.Diagnostic {
 	if status.Err != nil {
 		return []codesignal.Diagnostic{worktreeStatusFailureDiagnostic(status.Err)}
 	}
-	return disclosureDiagnostics(status.Entries)
+	return disclosureDiagnostics(status.Entries, policyPaths)
 }
+
+// defaultPolicyPath is where a scan reads the project policy from when none is named.
+const defaultPolicyPath = ".lousy-agents/coach.json"
 
 func worktreeStatusFailureDiagnostic(err error) codesignal.Diagnostic {
 	return worktreeDisclosureDiagnostic(
@@ -32,8 +35,8 @@ func worktreeStatusFailureDiagnostic(err error) codesignal.Diagnostic {
 	)
 }
 
-func disclosureDiagnostics(entries []gitrepo.WorktreeEntry) []codesignal.Diagnostic {
-	return collectWorktreePaths(entries).diagnostics()
+func disclosureDiagnostics(entries []gitrepo.WorktreeEntry, policyPaths []string) []codesignal.Diagnostic {
+	return collectCommittedScanWorktreePaths(entries, policyPaths).diagnostics()
 }
 
 func unsupportedOnlyDiagnostic(unsupported []string) []codesignal.Diagnostic {
