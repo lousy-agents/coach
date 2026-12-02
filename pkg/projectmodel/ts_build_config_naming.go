@@ -15,6 +15,7 @@ var (
 	configReferences = regexp.MustCompile(`"references"\s*:\s*\[([^\]]*)\]`)
 	configInclude    = regexp.MustCompile(`"include"\s*:\s*\[([^\]]*)\]`)
 	configFiles      = regexp.MustCompile(`"files"\s*:\s*\[([^\]]*)\]`)
+	configExclude    = regexp.MustCompile(`"exclude"\s*:\s*\[([^\]]*)\]`)
 	configPathValue  = regexp.MustCompile(`"path"\s*:\s*"((?:[^"\\]|\\.)*)"`)
 	quotedValue      = regexp.MustCompile(`"((?:[^"\\]|\\.)*)"`)
 )
@@ -34,37 +35,63 @@ func tsconfigTextsOf(files []projectbridge.ProjectFile) map[string][]byte {
 	return texts
 }
 
-// buildConfigNamedFor names the tsconfig the build reads for the unlisted paths, by path, or returns "" when no single
-// file can be named. A root tsconfig.json with its own include is named as itself. A solution-style one (it references
-// configs and lists no files of its own) is never named: the one referenced config whose include covers every path is
-// named instead, and when there is none, or more than one, or a reference cannot be read, nothing is named.
-func buildConfigNamedFor(rootConfig string, paths []string, texts map[string][]byte) string {
+// namedBuildConfig is the tsconfig the build reads for the unlisted files, when the scan shows one. The zero value names
+// none.
+type namedBuildConfig struct {
+	path       string
+	referenced bool // the root's solution-style tsconfig.json references this config
+	excluded   bool // this config's exclude leaves every unlisted file out
+}
+
+// buildConfigFor names the tsconfig the build reads for the unlisted paths, or none. A root tsconfig.json with its own
+// include is named only when its include reaches every path. A solution-style one (it references configs and lists no
+// files of its own) is never named: the one referenced config whose include reaches every path is named instead, and
+// when there is none, or more than one, or a reference or the root file cannot be read, nothing is named.
+func buildConfigFor(rootConfig string, paths []string, texts map[string][]byte) namedBuildConfig {
 	text, ok := texts[rootConfig]
 	if !ok {
-		return ""
+		return namedBuildConfig{}
 	}
 	references, solution := solutionReferences(string(text))
 	if !solution {
-		return rootConfig
+		return coveringConfig(rootConfig, text, paths, false)
 	}
-	named := ""
+	var named namedBuildConfig
+	covering := 0
 	for _, reference := range references {
 		target, ok := referencedConfigPath(rootConfig, reference)
 		if !ok {
-			return ""
+			return namedBuildConfig{}
 		}
 		referenced, ok := texts[target]
 		if !ok {
-			return ""
+			return namedBuildConfig{}
 		}
-		if configCoversAll(target, referenced, paths) {
-			if named != "" {
-				return ""
-			}
-			named = target
+		if candidate := coveringConfig(target, referenced, paths, true); candidate.path != "" {
+			named = candidate
+			covering++
 		}
 	}
+	if covering != 1 {
+		return namedBuildConfig{}
+	}
 	return named
+}
+
+// buildConfigNamedFor is the path buildConfigFor names, or "".
+func buildConfigNamedFor(rootConfig string, paths []string, texts map[string][]byte) string {
+	return buildConfigFor(rootConfig, paths, texts).path
+}
+
+func coveringConfig(configPath string, text []byte, paths []string, referenced bool) namedBuildConfig {
+	if !configCoversAll(configPath, text, paths) {
+		return namedBuildConfig{}
+	}
+	return namedBuildConfig{
+		path:       configPath,
+		referenced: referenced,
+		excluded:   configExcludesAll(configPath, string(text), paths),
+	}
 }
 
 // solutionReferences returns the references of a config that lists no files of its own, and ok. Any other config is not
@@ -123,6 +150,23 @@ func configCoversAll(configPath string, text []byte, paths []string) bool {
 	return true
 }
 
+// configExcludesAll reports whether the config's exclude patterns leave out every path.
+func configExcludesAll(configPath, text string, paths []string) bool {
+	match := configExclude.FindStringSubmatch(text)
+	if match == nil || len(paths) == 0 {
+		return false
+	}
+	patterns := quotedValues(match[1])
+	dir := path.Dir(configPath)
+	for _, p := range paths {
+		rel, ok := relativeToDir(dir, p)
+		if !ok || !anyIncludeMatches(patterns, rel) {
+			return false
+		}
+	}
+	return true
+}
+
 func coveragePatterns(text string) []string {
 	hasInclude := configInclude.MatchString(text)
 	hasFiles := configFiles.MatchString(text)
@@ -171,6 +215,9 @@ func anyIncludeMatches(patterns []string, rel string) bool {
 // `**` matches any number of segments.
 func includeMatches(pattern, rel string) bool {
 	pattern = path.Clean(strings.TrimPrefix(pattern, "./"))
+	if pattern == "." {
+		pattern = "**/*"
+	}
 	if !strings.ContainsAny(path.Base(pattern), "*?[") && path.Ext(pattern) == "" {
 		pattern = path.Join(pattern, "**", "*")
 	}

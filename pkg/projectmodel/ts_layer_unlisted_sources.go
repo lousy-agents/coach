@@ -24,8 +24,8 @@ func LayerSourceGapDiagnostics(model Model, policy ProjectScopePolicy, testOnly 
 		subject, was, object := sourcesPhrase(len(contained))
 		diagnostics = append(diagnostics, Diagnostic{
 			Code: DiagLayerSourcesUnlisted,
-			Message: fmt.Sprintf("layer %q: %s listed by no tsconfig.json read in this scan %s not analysed, so the layer rules did not read %s (%s). To analyse %s, add a tsconfig.json in a directory the build does not compile, in the directory that holds %s, whose include lists %s. %s %s The config for the layer's files is not named here, because no single config is known to cover %s; an edit to the build's include or exclude can change or break the build, so check first whether that config drives your build, and make such an edit only if no separate tsconfig.json can list %s.%s",
-				layer.Name, subject, was, object, namedPaths(contained), object, object, object, commitFirst, buildConsequence, namedPaths(contained), object, scopeOptOut(anyMatches(contained, testOnly), object)),
+			Message: fmt.Sprintf("layer %q: %s listed by no tsconfig.json read in this scan %s not analysed, so the layer rules did not read %s (%s).%s%s %s",
+				layer.Name, subject, was, object, namedPaths(contained), scopeOptOut(anyMatches(contained, testOnly), object), separateTSConfigClause(object), commitFirst),
 		})
 	}
 	return diagnostics

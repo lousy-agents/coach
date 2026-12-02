@@ -7,9 +7,9 @@ import (
 )
 
 // A tsconfig lists the files its include reaches, and a scan analyses only those. The roots are named only when some
-// tsconfig was opened: with none, every source is unlisted and `ts_no_project_config` already says so (#1019). TypeScript the include leaves out
-// is analysed by no project, and nothing else says so, so these diagnostics do, and the model is incomplete. The limit
-// that a config is read only when it is a tsconfig.json under a root, or one of those references it, is what #628 settled.
+// tsconfig was opened: with none, every source is unlisted and `ts_no_project_config` already says so (#1019). TypeScript the
+// include leaves out is analysed by no project, and nothing else says so, so these diagnostics do, and the model is
+// incomplete. A config is read only when it is a tsconfig.json under a root, or one of those references it (#628).
 
 // rootSourcesUnlistedDiagnostics names each root with first-party TypeScript sources that no tsconfig read in the scan
 // lists. Each is a source coach skipped under a declared root, so the model that carries one is incomplete (#1065, the
@@ -22,53 +22,55 @@ func rootSourcesUnlistedDiagnostics(scopes []RootScope, testOnly func(path strin
 			continue
 		}
 		covered := scope.CandidateFiles > 0 || scope.ListedFiles > 0
-		buildConfig := buildConfigNamedFor(path.Join(scope.Root, "tsconfig.json"), scope.UnlistedPaths, configTexts)
+		build := buildConfigFor(path.Join(scope.Root, "tsconfig.json"), scope.UnlistedPaths, configTexts)
 		diagnostics = append(diagnostics, Diagnostic{
 			Code:    DiagRootSourcesUnlisted,
-			Message: rootSourcesUnlistedMessage(scope.Root, scope.UnlistedPaths, covered, anyMatches(scope.UnlistedPaths, testOnly), buildConfig),
+			Message: rootSourcesUnlistedMessage(scope.Root, scope.UnlistedPaths, covered, anyMatches(scope.UnlistedPaths, testOnly), build),
 			Path:    scope.Root,
 		})
 	}
 	return diagnostics
 }
 
-func rootSourcesUnlistedMessage(root string, paths []string, covered, hasTests bool, buildConfig string) string {
+func rootSourcesUnlistedMessage(root string, paths []string, covered, hasTests bool, build namedBuildConfig) string {
 	subject, was, object := sourcesPhrase(len(paths))
+	diagnosis := fmt.Sprintf("root %q: %s listed by no tsconfig.json read in this scan %s not analysed", root, subject, was)
 	if !covered {
-		return fmt.Sprintf("root %q: %s listed by no tsconfig.json read in this scan %s not analysed, and the root's findings are missing (%s). To analyse %s, add a tsconfig.json in a subdirectory rather than at the root of a directory your build compiles, one whose include lists %s, or reference such a config from a tsconfig.json under the root. %s %s%s",
-			root, subject, was, namedPaths(paths), object, object, commitFirst, configsRead, scopeOptOut(hasTests, object))
+		return fmt.Sprintf("%s, and the root's findings are missing (%s).%s%s %s",
+			diagnosis, namedPaths(paths), scopeOptOut(hasTests, object), separateTSConfigClause(object), commitFirst)
 	}
-	return fmt.Sprintf("root %q: %s listed by no tsconfig.json read in this scan %s not analysed (%s). To analyse %s, add a tsconfig.json in a directory the build does not compile, in the directory that holds %s, whose include lists %s. %s %s %s%s",
-		root, subject, was, namedPaths(paths), object, object, object, commitFirst, buildConsequence, buildConfigSentence(root, paths, object, buildConfig), scopeOptOut(hasTests, object))
+	return fmt.Sprintf("%s (%s).%s%s %s %s",
+		diagnosis, namedPaths(paths), scopeOptOut(hasTests, object), separateTSConfigClause(object), buildConfigSentences(paths, object, build), commitFirst)
 }
 
-// buildConfigSentence says which config the build reads for the root's unlisted files. It names a file only when the scan
-// shows that file is the build's: the root's own tsconfig.json, or the config a solution-style one references that
-// covers them. Otherwise it names none, so no remedy points at a file that compiles nothing.
-func buildConfigSentence(root string, paths []string, object, buildConfig string) string {
-	const caveat = "so check first whether that config drives your build, and make such an edit only if no separate tsconfig.json can list "
-	switch buildConfig {
-	case "":
-		return "The build's config for the root is not named here, because no single config is known to cover " + namedPaths(paths) + "; an edit to the build's include or exclude can change or break the build, " + caveat + object + "."
-	case path.Join(root, "tsconfig.json"):
-		return "The build's config for the root is " + buildConfig + ", or the config it references that covers the root; an edit to its include or exclude can change or break the build, " + caveat + object + "."
-	default:
-		return "The build's config for the root is " + buildConfig + ", which the root's tsconfig.json references and whose include covers " + object + "; an edit to its include or exclude can change or break the build, " + caveat + object + "."
-	}
+// separateTSConfigClause is the route that analyses the files without changing the build: a tsconfig.json under the root
+// that the build does not use, so the build's own config is not edited (#1150).
+func separateTSConfigClause(object string) string {
+	return " To analyse " + object + ", add a separate tsconfig.json under the root, one your build does not use (for example in your tests directory), whose include lists " + object + "."
 }
 
-// commitFirst says why an edit to a tsconfig is not read yet: a --baseline scan reads the committed tsconfig (ADR-009), and
-// --worktree reads the working tree's tsconfig*.json.
-const commitFirst = "Coach reads tsconfig.json from the committed HEAD in a --baseline scan, so commit the new file and rerun, or scan with --worktree to read it uncommitted."
+// buildConfigSentences says which config the build reads for the unlisted files. It names a config only when the scan
+// shows the config's include reaches every one of them, and says what leaves them out when the config's exclude does.
+func buildConfigSentences(paths []string, object string, build namedBuildConfig) string {
+	if build.path == "" {
+		return "Your build's config for the root is not named here, because no single config is known to cover " + namedPaths(paths) + "."
+	}
+	sentence := "Your build's config for the root is " + build.path
+	if build.referenced {
+		sentence += ", which the root's tsconfig.json references"
+	}
+	if build.excluded {
+		sentence += ", and its exclude leaves " + object + " out"
+	}
+	return sentence + ". Check first whether " + build.path + " is used by your build (for example by tsc -b or your bundler). " + buildConsequence
+}
+
+// commitFirst says that a --baseline scan reads the committed tsconfig files, so an edit shows only once it is committed
+// or scanned with --worktree (#1150).
+const commitFirst = "Without --worktree, Coach reads tsconfig files from the committed HEAD, so commit the new or edited file before you rerun, or rerun with --worktree."
 
 // buildConsequence says what an edit to a build's config does: a file added to its include joins its type-check.
 const buildConsequence = "Adding a file to a build config adds it to that config's type-check, and its rootDir or outDir can reject it, so an edit can change or break the build."
-
-const (
-	checkBuild      = "check first whether that file also drives your build."
-	checkBuildFirst = "Check first whether that file also drives your build."
-	configsRead     = "Coach reads each tsconfig.json under a root, and the configs they reference."
-)
 
 // scopeOptOut is the sentence that offers the default scope as a way to accept the unlisted files as unanalysed, said
 // only when one of them is a test file. It is an opt-out, not a fix, and says so. It is reached only under --scope all:

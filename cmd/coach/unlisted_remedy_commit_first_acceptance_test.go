@@ -23,7 +23,7 @@ var _ = Describe("an uncommitted edit to a tsconfig.json shows only under --work
 		stdout, _, _ := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--scope", "all", "--format=json")
 		report := decodeCoachReport(stdout)
 		Expect(report.ProjectCoverage.Complete).To(BeFalse(), "a --baseline scan reads the committed tsconfig.json, which still leaves the scripts out")
-		Expect(strings.Join(report.IncompleteCauses, "\n")).To(ContainSubstring("reads tsconfig.json from the committed HEAD"), "the remedy says why the uncommitted edit is not seen: %v", report.IncompleteCauses)
+		Expect(strings.Join(report.IncompleteCauses, "\n")).To(ContainSubstring("Without --worktree, Coach reads tsconfig files from the committed HEAD"), "the remedy says why the uncommitted edit is not seen: %v", report.IncompleteCauses)
 	})
 
 	It("reads the uncommitted edit under --worktree, so the scripts are listed and the scan is complete", func() {
