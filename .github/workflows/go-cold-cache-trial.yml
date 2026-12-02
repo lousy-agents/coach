@@ -1,0 +1,50 @@
+name: go-cold-cache-trial
+
+on:
+  push:
+    branches:
+      - ccr-cf43a026-m7d0j6-ci-cold-cache-trial
+
+permissions:
+  contents: read
+
+jobs:
+  cold-cache-trial:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Record the runner
+        run: echo "image=${ImageOS:-unknown} ${ImageVersion:-unknown} arch=$RUNNER_ARCH cpus=$(nproc)"
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Build coach with its own build cache
+        run: GOCACHE="$RUNNER_TEMP/build-cache" go build -o "$RUNNER_TEMP/coach" ./cmd/coach
+
+      - name: Scan with an empty build cache
+        run: |
+          export GOCACHE="$(mktemp -d)"
+          start=$(date +%s%3N)
+          set +e
+          "$RUNNER_TEMP/coach" codesignal --baseline --project-config .lousy-agents/coach.json --fail-on-incomplete-coverage > cold.txt 2>&1
+          code=$?
+          set -e
+          echo "cold scan exit=$code ms=$(( $(date +%s%3N) - start ))"
+
+      - name: Warm the build cache, then scan
+        run: |
+          export GOCACHE="$(mktemp -d)"
+          start=$(date +%s%3N)
+          go build ./...
+          echo "warm-up ms=$(( $(date +%s%3N) - start ))"
+          start=$(date +%s%3N)
+          set +e
+          "$RUNNER_TEMP/coach" codesignal --baseline --project-config .lousy-agents/coach.json --fail-on-incomplete-coverage > warm.txt 2>&1
+          code=$?
+          set -e
+          echo "warm scan exit=$code ms=$(( $(date +%s%3N) - start ))"
