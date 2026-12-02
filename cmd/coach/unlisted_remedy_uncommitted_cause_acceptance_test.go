@@ -34,7 +34,7 @@ var _ = Describe("a rescan after an uncommitted tsconfig edit says the cause is 
 		causes := strings.Join(decodeCoachReport(scanTypeScriptBaseline(repo)).IncompleteCauses, "\n")
 		Expect(causes).To(ContainSubstring("project_sources_listed_not_analysed"), "the fixture must list JavaScript: %s", causes)
 		Expect(causes).To(ContainSubstring("so an uncommitted tsconfig edit leaves this cause unchanged: commit the change and rerun, or rerun with --worktree, which reads uncommitted edits."), "%s", causes)
-		Expect(causes).To(ContainSubstring("turn allowJs off if the JavaScript does not need checking, or convert the file to TypeScript"), "%s", causes)
+		Expect(causes).To(ContainSubstring("turn allowJs off if the build does not need the JavaScript in its program, or convert the file to TypeScript"), "%s", causes)
 		Expect(causes).To(ContainSubstring("with allowJs off, a TypeScript file that imports the JavaScript fails to compile under noImplicitAny unless you add a declaration file for it"), "%s", causes)
 	})
 

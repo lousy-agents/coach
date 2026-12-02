@@ -56,7 +56,7 @@ var _ = Describe("the printed remedy for JavaScript that a TypeScript file impor
 		Expect(causes).To(ContainSubstring("project_sources_listed_not_analysed"), "the fixture must list JavaScript: %s", causes)
 		Expect(causes).NotTo(ContainSubstring("an include of the TypeScript files"), "an include-only route leaves the imported file in the program: %s", causes)
 		Expect(causes).NotTo(ContainSubstring("an exclude of the JavaScript ones"), "an exclude leaves an imported file in the program: %s", causes)
-		Expect(causes).To(ContainSubstring("turn allowJs off if the JavaScript does not need checking, or convert the file to TypeScript"), "%s", causes)
+		Expect(causes).To(ContainSubstring("turn allowJs off if the build does not need the JavaScript in its program, or convert the file to TypeScript"), "%s", causes)
 		Expect(causes).To(ContainSubstring("with allowJs off, a TypeScript file that imports the JavaScript fails to compile under noImplicitAny unless you add a declaration file for it"), "%s", causes)
 	})
 
