@@ -34,14 +34,31 @@ var _ = Describe("coach codesignal --project-language typescript with a required
 		skipWithoutRealTypeScriptCompiler()
 	})
 
-	It("reports a handler that calls the sink directly as architecture.layer_bypass", func() {
-		repo := boundedBypassRepo(map[string]string{"pkg/handlers/bypass.ts": tsHandlersBypassFile})
+	When("a route handler calls the sink directly, with no call the depth-1 walk leaves unfollowed", func() {
+		var stdout, text []byte
+		var exitCode int
 
-		stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--fail-on-incomplete-coverage", "--format=json")
-		Expect(exitCode).To(Equal(0), "stderr: %s stdout: %s", stderr, stdout)
+		BeforeEach(func() {
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/bypass.ts": tsHandlersBypassFile})
+			stdout, _, exitCode = runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--fail-on-incomplete-coverage", "--format=json")
+			text, _, _ = runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--fail-on-incomplete-coverage", "--format=text")
+		})
 
-		report := decodeCoachReport(stdout)
-		Expect(projectChangeRuleIDs(report.ProjectChanges)).To(HaveKey("architecture.layer_bypass"), "got %+v", report.ProjectChanges)
+		It("reports the bypass as architecture.layer_bypass and exits 0", func() {
+			Expect(exitCode).To(Equal(0))
+			Expect(projectChangeRuleIDs(decodeCoachReport(stdout).ProjectChanges)).To(HaveKey("architecture.layer_bypass"))
+		})
+
+		It("keeps the bypass phase complete, because the search is exhaustive over the direct calls", func() {
+			report := decodeCoachReport(stdout)
+			Expect(containsProjectModelDiagnosticCode(report.ProjectCoverage.Diagnostics, "ts_reachability_local_call_not_followed_gap")).To(BeFalse(), "a direct call leaves no gap, so the bypass search is exhaustive: %+v", report.ProjectCoverage.Diagnostics)
+			Expect(report.ProjectProvenance).NotTo(BeNil())
+			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"))
+		})
+
+		It("still prints the first-screen bypass line whenever a required_layer rule ran", func() {
+			Expect(firstScreenOf(string(text))).To(ContainSubstring("bypass"), "the first screen names the bypass search it ran: %q", firstScreenOf(string(text)))
+		})
 	})
 
 	When("a route handler reaches the sink through a helper declared in another file", func() {
@@ -63,7 +80,9 @@ var _ = Describe("coach codesignal --project-language typescript with a required
 		})
 
 		It("does not report the bypass phase as complete, because the search stopped at the handler's own body", func() {
-			provenance := decodeCoachReport(stdout).ProjectProvenance
+			report := decodeCoachReport(stdout)
+			Expect(containsProjectModelDiagnosticCode(report.ProjectCoverage.Diagnostics, "ts_reachability_local_call_not_followed_gap")).To(BeTrue(), "the helper call is the gap that makes the search bounded: %+v", report.ProjectCoverage.Diagnostics)
+			provenance := report.ProjectProvenance
 			Expect(provenance).NotTo(BeNil())
 			bypass := provenance.Head.Coverage.Bypass
 			Expect(bypass).NotTo(Equal("complete"), "a search bounded to the handler's direct calls is not a complete bypass search")
