@@ -29,7 +29,7 @@ func TestScanSetupOfferRemediationWritesAPolicyPathAsAShellWouldReadIt(t *testin
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			assertRemediation(t, ScanSetupOfferRemediation(projectreadiness.GapTypescriptCompilerMissing, policyref.Named(c.path), projectPackageOnlyReadiness()), c.want)
+			assertRemediation(t, ScanSetupOfferRemediation(projectreadiness.GapTypescriptCompilerMissing, AvailableChoices(*projectPackageOnlyReadiness()), policyref.Named(c.path)), c.want)
 		})
 	}
 }

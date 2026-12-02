@@ -12,10 +12,10 @@ import (
 // unresolvedAppendedLine is the line a scan prints after a compiler gap: the interactive-setup remediation, then the
 // unsupported-TypeScript wording when the compiler check carries it. A version mismatch shows the wording in place of its
 // remediation; the other gaps keep their remediation and add the wording after it.
-func unresolvedAppendedLine(unresolved *tssetup.CompilerUnresolvedErrorWithReadiness, hasControllingTerminal bool, language string) string {
+func unresolvedAppendedLine(unresolved *tssetup.CompilerUnresolvedErrorWithReadiness, hasControllingTerminal bool, language, dir string) string {
 	remediation := tssetup.PrepareCompilerRemediationWithReadiness(unresolved.Code, unresolved.Policy, unresolved.Readiness)
 	if remediation == "" {
-		remediation = tssetup.ScanSetupOfferRemediation(unresolved.Code, unresolved.Policy, unresolved.Readiness)
+		remediation = scanSetupRemediation(unresolved, dir)
 	}
 	guidance := tstoolchain.GuidanceOfResult(unresolved.Readiness)
 	if guidance != "" && unresolved.Readiness.Checks.Compiler.Code == projectreadiness.GapTypescriptVersionMismatch {

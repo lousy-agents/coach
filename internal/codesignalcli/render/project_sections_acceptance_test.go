@@ -81,9 +81,9 @@ var _ = Describe("RenderText project scope, provenance, and next-actions section
 			Expect(scopeIdx).To(BeNumerically("<", findingsIdx), "Project scope: must precede Project findings:")
 		})
 
-		It("states what project analysis includes in the inclusion_rule description, without a pointer to #281", func() {
+		It("states what project analysis includes in the inclusion_rule description, with the scope that leaves test files out, without a pointer to #281", func() {
 			text := ReportText(report)
-			Expect(text).To(ContainSubstring("inclusion: TypeScript files are those the snapshot tsconfig includes; project analysis does not classify tests by name, so a test file the tsconfig includes is analyzed too."))
+			Expect(text).To(ContainSubstring("inclusion: TypeScript files are those the snapshot tsconfig includes. Under --scope production the project rules leave out a test file, as the file-local rules do; under --scope all a test file the tsconfig includes is analyzed too."))
 			Expect(text).NotTo(ContainSubstring("#281"))
 		})
 

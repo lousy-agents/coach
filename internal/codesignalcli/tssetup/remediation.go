@@ -74,11 +74,10 @@ func PrepareCompilerRemediation(gapCode string, policy policyref.Ref) string {
 // it. It returns "" whenever PrepareCompilerRemediationWithReadiness would
 // already offer its own command (a verified mise choice exists too), so the
 // two remediations are never both printed for the same gap.
-func ScanSetupOfferRemediation(gapCode string, policy policyref.Ref, readiness *projectreadiness.Result) string {
-	if readiness == nil || !gapCodeIsExecutablePrepareCompiler(gapCode) {
+func ScanSetupOfferRemediation(gapCode string, menu Menu, policy policyref.Ref) string {
+	if !gapCodeIsExecutablePrepareCompiler(gapCode) {
 		return ""
 	}
-	menu := AvailableChoices(*readiness)
 	if !menuOffersExecutableChoice(menu) || menuOffersExecutableMiseChoice(menu) {
 		return ""
 	}

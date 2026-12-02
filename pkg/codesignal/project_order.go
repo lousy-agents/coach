@@ -54,6 +54,7 @@ func withCanonicalProjectChangeArrays(in ProjectChange) ProjectChange {
 		Severity:             in.Severity,
 		Confidence:           in.Confidence,
 		Lifecycle:            in.Lifecycle,
+		SourceScope:          in.SourceScope,
 		Changed:              in.Changed,
 		CausalEvidenceDigest: in.CausalEvidenceDigest,
 		PrimaryAnchor:        in.PrimaryAnchor,

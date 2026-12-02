@@ -53,6 +53,9 @@ func (b *tsProjectBackend) evaluateRevision(ctx context.Context, open SnapshotOp
 		return tsRevisionEvaluation{}, fmt.Errorf("coach: building TypeScript project model at revision %q: %w", revision, err)
 	}
 
+	model = projectmodel.ModelInScope(model, testOnly, includesTests)
+	policy.TestOnly = testOnly
+
 	resolved, hasScope, err := revisionProjectScope(model, roots, policy, revision)
 	if err != nil {
 		return tsRevisionEvaluation{}, err
