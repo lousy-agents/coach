@@ -7,6 +7,7 @@ import (
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
+	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
 
 // WithSetupRoute makes --check-project's prepare_compiler step agree with the scan about project_package, the one choice
@@ -52,7 +53,7 @@ func routedPrepareCompiler(action projectreadiness.NextAction, readiness project
 		action.Executable = false
 		action.Choices = nil
 		action.Detail = WithheldChoicesSummary(menu.Withheld)
-	default:
+	case tstoolchain.GuidanceOf(readiness.Checks.Compiler) == "":
 		action.Detail = ScanSetupOfferRemediation(readiness.Checks.Compiler.Code, menu, policy)
 	}
 	return action
