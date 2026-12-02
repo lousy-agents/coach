@@ -41,3 +41,10 @@ func TestTheTestSourcesFallbackEndsWithAPeriod(t *testing.T) {
 		t.Errorf("the test-sources fallback must end with a period after --scope all: %q", msg)
 	}
 }
+
+func TestTheTestSourcesFallbackSaysWhatToDoIfTheNewConfigExtendsAnother(t *testing.T) {
+	msg := DefaultDiagnosticMessage(DiagTestSourcesUnlisted)
+	if !strings.Contains(msg, "If it extends another tsconfig, give it its own exclude") {
+		t.Errorf("the test-sources fallback must carry the extends sentence the root and layer fallbacks carry: %q", msg)
+	}
+}
