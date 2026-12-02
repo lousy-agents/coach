@@ -71,6 +71,10 @@ interface FrameworkPackage {
     packageName: string;
     /** "route" for a package whose app or router registers routes, "sink" for one whose client is a data-layer sink. */
     role: "route" | "sink";
+    /** Exports the registry recognises the package through, which have to resolve to a declaration for its types to count
+     * as available: a package whose declarations re-export something absent, such as @prisma/client without its generated
+     * client, is not. */
+    requiredExports: readonly string[];
     /** What the search could not do without the package's types, completing "types for <package> were not available to
      * the scan; ...". */
     unsearched: string;

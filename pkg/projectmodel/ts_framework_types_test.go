@@ -6,8 +6,8 @@ import (
 )
 
 func TestTypeScriptFrameworkTypesCausesKeepsOnePerPackageOnlyWhenABypassSearchWasRequested(t *testing.T) {
-	express := Diagnostic{Code: DiagTSFrameworkTypesUnavailable, Message: "types for express were not available to the scan; routes registered on it were not searched", Path: "a.ts"}
-	expressAgain := Diagnostic{Code: DiagTSFrameworkTypesUnavailable, Message: express.Message, Path: "b.ts"}
+	express := Diagnostic{Code: DiagTSFrameworkTypesUnavailable, Message: "types for express were not available to the scan (imported by a.ts); routes registered on it were not searched", Path: "a.ts"}
+	expressAgain := Diagnostic{Code: DiagTSFrameworkTypesUnavailable, Message: "types for express were not available to the scan (imported by b.ts); routes registered on it were not searched", Path: "b.ts"}
 	gap := Diagnostic{Code: "ts_reachability_local_call_not_followed_gap"}
 	diagnostics := []Diagnostic{express, gap, expressAgain}
 

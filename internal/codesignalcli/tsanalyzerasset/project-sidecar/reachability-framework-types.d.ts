@@ -12,4 +12,7 @@ import type { ProjectSnapshot } from "./vfs.js";
 export declare function recordUnavailableFrameworkTypes(sf: astns.SourceFile, project: Project, snapshot: ProjectSnapshot, acc: ReachabilityAccumulator, compiler: AstCompiler): void;
 export declare function importedModuleSpecifier(statement: astns.Statement, ast: typeof astns): astns.StringLiteral | undefined;
 export declare function registryFrameworkOf(specifier: string): (typeof REACHABILITY_FRAMEWORK_PACKAGES)[number] | undefined;
+/** Whether the import's module resolves to declarations, and each export the registry recognises the package through
+ * resolves to a declaration of its own. */
+export declare function frameworkTypesResolved(specifier: astns.StringLiteral, framework: (typeof REACHABILITY_FRAMEWORK_PACKAGES)[number], project: Project, compiler: AstCompiler): boolean;
 //# sourceMappingURL=reachability-framework-types.d.ts.map

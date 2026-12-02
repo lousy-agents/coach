@@ -23,10 +23,10 @@ export function recordUnavailableFrameworkTypes(
     if (!specifier) continue;
     const framework = registryFrameworkOf(specifier.text);
     if (!framework) continue;
-    if (moduleTypesResolved(specifier, project)) continue;
+    if (frameworkTypesResolved(specifier, framework, project, compiler)) continue;
     acc.recordPackageGap(
       FRAMEWORK_TYPES_UNAVAILABLE,
-      `types for ${framework.packageName} were not available to the scan; ${framework.unsearched}`,
+      `types for ${framework.packageName} were not available to the scan (imported by ${snapshot.toRepoPath(sf.path) ?? sf.fileName}); ${framework.unsearched}`,
       framework.packageName,
       sf,
       snapshot,
@@ -54,7 +54,22 @@ export function registryFrameworkOf(specifier: string): (typeof REACHABILITY_FRA
   );
 }
 
-function moduleTypesResolved(specifier: astns.StringLiteral, project: Project): boolean {
+/** Whether the import's module resolves to declarations, and each export the registry recognises the package through
+ * resolves to a declaration of its own. */
+export function frameworkTypesResolved(
+  specifier: astns.StringLiteral,
+  framework: (typeof REACHABILITY_FRAMEWORK_PACKAGES)[number],
+  project: Project,
+  compiler: AstCompiler,
+): boolean {
   const moduleSymbol = project.checker.getSymbolAtLocation(specifier);
-  return (moduleSymbol?.declarations?.length ?? 0) > 0;
+  if (!moduleSymbol || (moduleSymbol.declarations?.length ?? 0) === 0) return false;
+  if (framework.requiredExports.length === 0) return true;
+  const exports = project.checker.getExportsOfModule(moduleSymbol);
+  return framework.requiredExports.every((name) => {
+    const exported = exports.find((symbol) => symbol.name === name);
+    if (!exported) return false;
+    const resolved = (exported.flags & compiler.symbolFlags.Alias) !== 0 ? project.checker.getAliasedSymbol(exported) : exported;
+    return (resolved.declarations?.length ?? 0) > 0;
+  });
 }

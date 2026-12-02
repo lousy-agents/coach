@@ -115,10 +115,11 @@ export const GAP_UNTRACED_ROUTE_RECEIVER = "ts_reachability_untraced_route_recei
 export const FRAMEWORK_TYPES_UNAVAILABLE = "ts_reachability_framework_types_unavailable";
 /** Packages whose routes or sinks the reachability search recognises only through their types. */
 export const REACHABILITY_FRAMEWORK_PACKAGES = [
-    { packageName: "express", role: "route", unsearched: "routes registered on it were not searched" },
+    { packageName: "express", role: "route", requiredExports: [], unsearched: "routes registered on it were not searched" },
     ...REACHABILITY_SINK_CLASSES.map((sink) => ({
         packageName: sink.moduleSpecifier,
         role: "sink",
+        requiredExports: [sink.className],
         unsearched: "calls through it were not searched for the data layer",
     })),
 ];

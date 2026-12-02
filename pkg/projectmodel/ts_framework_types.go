@@ -1,6 +1,10 @@
 package projectmodel
 
-import "github.com/lousy-agents/coach/pkg/domain"
+import (
+	"strings"
+
+	"github.com/lousy-agents/coach/pkg/domain"
+)
 
 // DiagTSFrameworkTypesUnavailable: the program imports a package the reachability registry knows as a route or sink
 // framework, and that package's types did not resolve, so the search could recognise none of its routes or sinks.
@@ -17,7 +21,7 @@ func TypeScriptFrameworkTypesUnavailable(diagnostics []Diagnostic) bool {
 }
 
 // TypeScriptFrameworkTypesCauses returns diagnostics with the DiagTSFrameworkTypesUnavailable causes kept once per
-// message when a layer-bypass search was requested, and dropped otherwise: the cause speaks only of that search, and the
+// package when a layer-bypass search was requested, and dropped otherwise: the cause speaks only of that search, and the
 // sidecar raises it once per tsconfig project that imports the package.
 func TypeScriptFrameworkTypesCauses(diagnostics []Diagnostic, bypassRequested bool) []Diagnostic {
 	filter := frameworkTypesCauseFilter{bypassRequested: bypassRequested, seen: map[string]bool{}}
@@ -39,9 +43,17 @@ func (f frameworkTypesCauseFilter) keep(d Diagnostic) bool {
 	if d.Code != DiagTSFrameworkTypesUnavailable {
 		return true
 	}
-	if !f.bypassRequested || f.seen[d.Message] {
+	pkg := frameworkOfCause(d.Message)
+	if !f.bypassRequested || f.seen[pkg] {
 		return false
 	}
-	f.seen[d.Message] = true
+	f.seen[pkg] = true
 	return true
+}
+
+// frameworkOfCause is the package a DiagTSFrameworkTypesUnavailable message names. The message also names the file that
+// imported it, which differs between the tsconfig projects that raise it, so one cause is kept per package.
+func frameworkOfCause(message string) string {
+	pkg, _, _ := strings.Cut(strings.TrimPrefix(message, "types for "), " ")
+	return pkg
 }

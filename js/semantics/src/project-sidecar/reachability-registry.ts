@@ -134,6 +134,10 @@ interface FrameworkPackage {
   packageName: string;
   /** "route" for a package whose app or router registers routes, "sink" for one whose client is a data-layer sink. */
   role: "route" | "sink";
+  /** Exports the registry recognises the package through, which have to resolve to a declaration for its types to count
+   * as available: a package whose declarations re-export something absent, such as @prisma/client without its generated
+   * client, is not. */
+  requiredExports: readonly string[];
   /** What the search could not do without the package's types, completing "types for <package> were not available to
    * the scan; ...". */
   unsearched: string;
@@ -141,10 +145,11 @@ interface FrameworkPackage {
 
 /** Packages whose routes or sinks the reachability search recognises only through their types. */
 export const REACHABILITY_FRAMEWORK_PACKAGES: readonly FrameworkPackage[] = [
-  { packageName: "express", role: "route", unsearched: "routes registered on it were not searched" },
+  { packageName: "express", role: "route", requiredExports: [], unsearched: "routes registered on it were not searched" },
   ...REACHABILITY_SINK_CLASSES.map((sink) => ({
     packageName: sink.moduleSpecifier,
     role: "sink" as const,
+    requiredExports: [sink.className],
     unsearched: "calls through it were not searched for the data layer",
   })),
 ];

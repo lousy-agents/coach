@@ -2,7 +2,7 @@ import { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import { canonicalizeCallGraph, canonicalizeReachabilityFacts } from "./reachability-canonical.js";
 import { recordUnavailableFrameworkTypes } from "./reachability-framework-types.js";
 import { isRouteRegistrationCall, processRouteRegistration } from "./reachability-routes.js";
-import { importsRoutePackage, isUntracedRouteShapedCall, recordUntracedRouteCall } from "./reachability-untraced-route.js";
+import { isUntracedRouteShapedCall, recordUntracedRouteCall, routeImportsOf } from "./reachability-untraced-route.js";
 import { isTypeScriptSourcePath } from "./source-extensions.js";
 export { canonicalizeCallGraph, canonicalizeReachabilityFacts };
 /**
@@ -48,14 +48,14 @@ export function extractReachabilityForProject(project, snapshot, alreadyVisited,
 }
 function collectRouteRegistrations(sf, project, snapshot, acc, compiler) {
     const { ast } = compiler;
-    const routeFile = importsRoutePackage(sf, ast);
+    const routeImports = routeImportsOf(sf, project, compiler);
     const visit = (node) => {
         if (ast.isCallExpression(node)) {
             if (isRouteRegistrationCall(node, project, compiler)) {
                 processRouteRegistration(node, sf, project, snapshot, acc, compiler);
             }
-            else if (routeFile && isUntracedRouteShapedCall(node, project, compiler)) {
-                recordUntracedRouteCall(node, sf, snapshot, acc);
+            else if (routeImports.imports && isUntracedRouteShapedCall(node, project, compiler)) {
+                recordUntracedRouteCall(node, sf, snapshot, acc, routeImports.typesVisible);
             }
         }
         node.forEachChild(visit);
