@@ -1,0 +1,107 @@
+package sourcescope
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// manifestOfSize is a package.json of exactly size bytes whose tsconfig field names custom.json, with the padding before
+// the field so a reader that stops early never sees it.
+func manifestOfSize(t *testing.T, size int) string {
+	t.Helper()
+	const prefix, suffix = `{"pad":"`, `","tsconfig":"./custom.json"}`
+	padding := size - len(prefix) - len(suffix)
+	if padding < 0 {
+		t.Fatalf("size %d is smaller than the manifest", size)
+	}
+	return prefix + strings.Repeat("x", padding) + suffix
+}
+
+// boundaryFixture lays out outside/package.json beside a snapshot root that holds dir/{custom.json,tsconfig.json} and
+// returns the snapshot root, dir, and the outside directory.
+func boundaryFixture(t *testing.T) (snapshot, directory, outside string) {
+	t.Helper()
+	parent := t.TempDir()
+	snapshot = filepath.Join(parent, "snapshot")
+	directory = filepath.Join(snapshot, "dir")
+	outside = filepath.Join(parent, "outside")
+	for _, name := range []string{
+		filepath.Join(directory, "custom.json"), filepath.Join(directory, "tsconfig.json"),
+		filepath.Join(outside, "custom.json"), filepath.Join(snapshot, "tsconfig.json"),
+	} {
+		if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(name, []byte("{}"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return snapshot, directory, outside
+}
+
+func writeManifest(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func expectTarget(t *testing.T, snapshot, directory, want string) {
+	t.Helper()
+	if got := directoryTSConfigTarget(snapshot, directory); got != want {
+		t.Errorf("directoryTSConfigTarget = %q, want %q", got, want)
+	}
+}
+
+func TestDirectoryTSConfigTargetNeverReadsAPackageJSONThroughASymlinkOutOfTheSnapshot(t *testing.T) {
+	snapshot, directory, outside := boundaryFixture(t)
+	writeManifest(t, filepath.Join(outside, "package.json"), `{"tsconfig":"./custom.json"}`)
+	if err := os.Symlink(filepath.Join(outside, "package.json"), filepath.Join(directory, "package.json")); err != nil {
+		t.Fatal(err)
+	}
+
+	expectTarget(t, snapshot, directory, filepath.Join(directory, "tsconfig.json"))
+}
+
+func TestDirectoryTSConfigTargetReadsAPackageJSONThroughASymlinkThatStaysInTheSnapshot(t *testing.T) {
+	snapshot, directory, _ := boundaryFixture(t)
+	writeManifest(t, filepath.Join(snapshot, "shared", "package.json"), `{"tsconfig":"./custom.json"}`)
+	if err := os.Symlink(filepath.Join(snapshot, "shared", "package.json"), filepath.Join(directory, "package.json")); err != nil {
+		t.Fatal(err)
+	}
+
+	expectTarget(t, snapshot, directory, filepath.Join(directory, "custom.json"))
+}
+
+func TestDirectoryTSConfigTargetNeverReadsTheParentOfTheSnapshot(t *testing.T) {
+	snapshot, _, _ := boundaryFixture(t)
+	parent := filepath.Dir(snapshot)
+	writeManifest(t, filepath.Join(parent, "package.json"), `{"tsconfig":"./outside/custom.json"}`)
+
+	expectTarget(t, snapshot, parent, filepath.Join(parent, "tsconfig.json"))
+}
+
+func TestDirectoryTSConfigTargetReadsAPackageJSONUpToOneMebibyteAndNoFurther(t *testing.T) {
+	const limit = 1 << 20
+	cases := []struct {
+		name string
+		size int
+		want string
+	}{
+		{"exactly at the cap is read", limit, "custom.json"},
+		{"one byte over the cap is not", limit + 1, "tsconfig.json"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			snapshot, directory, _ := boundaryFixture(t)
+			writeManifest(t, filepath.Join(directory, "package.json"), manifestOfSize(t, tc.size))
+
+			expectTarget(t, snapshot, directory, filepath.Join(directory, tc.want))
+		})
+	}
+}
