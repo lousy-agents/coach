@@ -74,11 +74,11 @@ var _ = Describe("the first-screen block names the base side's own cause (#962)"
 		})
 
 		It("keeps a message of several lines indented under its cause", func() {
-			multiline := domain.Diagnostic{Code: "project_callgraph_build_failed", Message: "go.mod requires Go 1.99\nbut Go 1.27 is installed"}
+			multiline := domain.Diagnostic{Code: "project_root_invalid", Message: "go.mod requires Go 1.99\nbut Go 1.27 is installed"}
 
 			Expect(block(diff(completeHead, incompleteBase(multiline)))).To(Equal([]string{
 				baseHeadline,
-				"  cause: project_callgraph_build_failed: go.mod requires Go 1.99",
+				"  cause: project_root_invalid: go.mod requires Go 1.99",
 				"    but Go 1.27 is installed",
 			}))
 		})

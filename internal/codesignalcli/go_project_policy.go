@@ -66,19 +66,6 @@ func combineProjectCoverage(model, bypass projectmodel.Coverage) projectmodel.Co
 	return combined
 }
 
-// goBypassCoverageForFold is what the Go layer-bypass search adds to the project coverage every rule's lifecycle reads:
-// all its diagnostics, and its incompleteness only when the required layer matched nothing or was ambiguous, a policy
-// cause the layer rules share. A search stopped by its budget or deadline, or by a call it could not follow, ran after
-// the import graph was read completely, so it cannot hide a forbidden import; its incompleteness reaches the
-// layer-bypass lifecycle and the reported coverage through the bypass phase's own coverage instead (#1211).
-func goBypassCoverageForFold(bypass projectmodel.Coverage) projectmodel.Coverage {
-	folded := bypass
-	folded.Complete = bypass.Complete || !slices.ContainsFunc(bypass.Diagnostics, func(diagnostic projectmodel.Diagnostic) bool {
-		return diagnostic.Code == projectmodel.DiagLayerBypassRequiredLayerUnmatched || diagnostic.Code == projectmodel.DiagLayerBypassAmbiguousLayer
-	})
-	return folded
-}
-
 // unionDiagnostics returns the model's diagnostics plus the bypass diagnostics
 // the model does not already report. Each model entry absorbs at most one
 // identical bypass entry, so a cut-short input that the model and the

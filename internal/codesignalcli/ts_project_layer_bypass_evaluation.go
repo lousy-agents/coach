@@ -35,7 +35,7 @@ func (b *tsProjectBackend) evaluateLayerBypass(ctx context.Context, model projec
 		evaluated.Coverage.Complete = true
 	}
 	bypassChanges, bypassDiagnostics := codesignal.EvaluateTypeScriptLayerBypass(evaluated, tsBypassRuleVersion, tsBypassBackendVersion, configDigest)
-	coverage := combineProjectCoverage(model.Coverage, foldedBypassCoverage)
+	coverage := combineProjectCoverage(model.Coverage, bypassCoverageForFold(foldedBypassCoverage))
 	if bounded {
 		bypassPhaseCoverage.Phase = codesignal.BypassPhaseBounded
 	}

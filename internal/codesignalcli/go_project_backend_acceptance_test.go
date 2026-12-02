@@ -58,11 +58,10 @@ var _ = Describe("Go layer-bypass search coverage folding into project lifecycle
 		Expect(change.RuleID).To(Equal("architecture.layer_bypass"))
 		Expect(string(change.Lifecycle)).To(Equal("unknown"), "an incomplete layer-bypass search must never let a witness claim a determinate lifecycle")
 		Expect(report.ProjectCoverage).NotTo(BeNil())
-		Expect(report.ProjectCoverage.Complete).To(BeFalse(), "the reported project coverage carries the bypass search's own incompleteness")
+		Expect(report.ProjectCoverage.Complete).To(BeFalse(), "combineProjectCoverage must fold the bypass search's own incomplete Coverage into the reported project coverage")
 
 		Expect(countDiagnosticsOfKind(report.Diagnostics, "project_layer_bypass_coverage_incomplete")).To(Equal(1))
-		Expect(countDiagnosticsOfKind(report.Diagnostics, codesignal.DiagKindProjectChangeLifecycleIndeterminate)).To(Equal(1), "the witness's own phase is the incomplete one, so the witness carries the lifecycle diagnostic")
-		Expect(countDiagnosticsOfKind(report.Diagnostics, "project_lifecycle_indeterminate")).To(Equal(0), "a search cut short leaves the model phase, and so the report's other findings, determinate (#1211)")
+		Expect(countDiagnosticsOfKind(report.Diagnostics, "project_lifecycle_indeterminate")).To(Equal(1))
 	})
 
 	It("passes MaxSearchNodes as 0 (unbounded) deliberately, not goProjectBudgets.MaxGraphNodes", func() {
@@ -95,7 +94,7 @@ var _ = Describe("Go layer-bypass search coverage folding into project lifecycle
 		Expect(countDiagnosticsOfKind(report.Diagnostics, "project_layer_bypass_coverage_incomplete")).To(Equal(0))
 	})
 
-	It("degrades only the base-side coverage-incomplete diagnostic to base_-prefixed and marks the witness, not the report, indeterminate when only the base revision's search is incomplete", degradesOnlyBaseSideCoverageIncompleteDiagnostic)
+	It("degrades only the base-side coverage-incomplete diagnostic to base_-prefixed and still marks the report indeterminate when only the base revision's search is incomplete", degradesOnlyBaseSideCoverageIncompleteDiagnostic)
 
 	It("keeps head- and base-side coverage-incomplete diagnostics distinct when both revisions' searches are incomplete", func() {
 		buildGoLayerBypass = func(ctx context.Context, snapshot fs.FS, opts projectmodel.LayerBypassOptions) (projectmodel.LayerBypassResult, error) {
@@ -219,14 +218,13 @@ func degradesOnlyBaseSideCoverageIncompleteDiagnostic() {
 	Expect(err).NotTo(HaveOccurred())
 
 	Expect(report.ProjectChanges).To(HaveLen(1))
-	Expect(string(report.ProjectChanges[0].Lifecycle)).To(Equal("unknown"), "the base revision's own incomplete search degrades the lifecycle of a layer-bypass witness, which it may have missed at the base")
+	Expect(string(report.ProjectChanges[0].Lifecycle)).To(Equal("unknown"), "the base revision's own incomplete search must degrade the whole report's lifecycle claims, including the head-side witness")
 
 	Expect(report.ProjectCoverage).NotTo(BeNil())
 	Expect(report.ProjectCoverage.Complete).To(BeTrue(), "sanity: the head-side search alone must have completed cleanly, or this spec would not be isolating the base-side failure it claims to")
 	Expect(countDiagnosticsOfKind(report.Diagnostics, "project_layer_bypass_coverage_incomplete")).To(Equal(0), "the head-side search completed, so it must not also report incomplete coverage")
 	Expect(countDiagnosticsOfKind(report.Diagnostics, "base_project_layer_bypass_coverage_incomplete")).To(Equal(1))
-	Expect(countDiagnosticsOfKind(report.Diagnostics, codesignal.DiagKindProjectChangeLifecycleIndeterminate)).To(Equal(1), "the witness carries the base side's lifecycle diagnostic")
-	Expect(countDiagnosticsOfKind(report.Diagnostics, "project_lifecycle_indeterminate")).To(Equal(0), "the base's model phase completed, so the report as a whole stays determinate (#1211)")
+	Expect(countDiagnosticsOfKind(report.Diagnostics, "project_lifecycle_indeterminate")).To(Equal(1))
 }
 
 // goLayerBypassSearchConfigJSON declares a handlers/service layer pair with

@@ -12,3 +12,15 @@ func reportedProjectCoverage(input Input) *domain.Coverage {
 	}
 	return reported
 }
+
+// reportedBaseProjectCoverage is the base side's coverage as the report carries it, incomplete when the base's bypass
+// search was, so a base-side witness that reads unknown always has a base side that says why (#1211).
+func reportedBaseProjectCoverage(input Input) *domain.Coverage {
+	base := input.BaseProjectCoverage
+	if base == nil || !base.Complete || input.BaseBypassCoverage == nil || input.BaseBypassCoverage.Complete {
+		return base
+	}
+	incomplete := *base
+	incomplete.Complete = false
+	return &incomplete
+}
