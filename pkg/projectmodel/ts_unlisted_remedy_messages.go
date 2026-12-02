@@ -16,7 +16,7 @@ func rootSourcesUnlistedMessage(root string, paths []string, covered, hasTests b
 // separateTSConfigClause is the route that analyses the files without changing the build: a tsconfig.json under the root
 // that the build does not use, so the build's own config is not edited (#1150).
 func separateTSConfigClause(object string) string {
-	return " To analyse " + object + ", add a separate tsconfig.json under the root, one your build does not use (for example in a tests or config directory; an include may use ../ to reach files outside it), whose include lists " + object + ". If it extends another tsconfig, give it its own exclude, because it otherwise inherits that config's exclude, which may be what leaves " + object + " out."
+	return " To analyse " + object + ", add a separate tsconfig.json under the root, one your build does not use (for example in a tests or config directory; an include may use ../ to reach files outside it), whose include lists " + object + ". A files entry is a literal path, so a glob belongs in include. If it extends another tsconfig, give it its own exclude, because it otherwise inherits that config's exclude, which may be what leaves " + object + " out."
 }
 
 // buildConfigSentences says which config the build reads for the unlisted files. It names a config only when the scan
@@ -37,7 +37,7 @@ func buildConfigSentences(paths []string, object string, build namedBuildConfig)
 
 // commitFirst says that a --baseline scan reads the committed tsconfig files, so an edit shows only once it is committed
 // or scanned with --worktree (#1150).
-const commitFirst = "Without --worktree, Coach reads tsconfig files from the committed HEAD, so commit the new or edited file before you rerun, or rerun with --worktree."
+const commitFirst = "Without --worktree, Coach reads tsconfig files from the committed HEAD, so an uncommitted edit leaves this cause unchanged: commit the new or edited file before you rerun, or rerun with --worktree, which reads uncommitted edits."
 
 // buildConsequence says what an edit to a build's config does: a file added to its include joins its type-check.
 const buildConsequence = "Adding a file to a build config adds it to that config's type-check, and its rootDir or outDir can reject it, so an edit can change or break the build."
