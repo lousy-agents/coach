@@ -1,0 +1,80 @@
+package main
+
+import (
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+// goProjectDiagnosticMessage returns the message of the first project diagnostic with code, or "" when none carries it.
+func goProjectDiagnosticMessage(stdout []byte, code string) string {
+	report := decodeCoachReport(stdout)
+	Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s", stdout)
+	for _, diagnostic := range report.ProjectCoverage.Diagnostics {
+		if diagnostic.Code == code {
+			return diagnostic.Message
+		}
+	}
+	return ""
+}
+
+// A go.work that names its own directory is not ambiguous, and a nested go.work that a use entry names is, with the path
+// in the message. The duplicate code stays distinct from both (#1169).
+var _ = Describe("a go.work's use entries draw project_root_ambiguous only for a nested go.work, and name that go.work's path (#1169)", func() {
+	It("draws no ambiguity for a go.work whose only use entry is its own directory, and the scan reads complete", func() {
+		repo := newTempGitRepo()
+		commitFile(repo, "go.mod", goModuleFile)
+		commitFile(repo, "a.go", "package app\n\nfunc A() {}\n")
+		commitFile(repo, "go.work", "go 1.25\n\nuse .\n")
+		commitFile(repo, "project.json", `{"schema_version":"1","roots":["."]}`+"\n")
+
+		report := scanGoBaseline(repo)
+		Expect(coverageDiagnosticCodes(runGoScanJSON(repo))).NotTo(ContainElement("project_root_ambiguous"), "use . names the workspace's own directory, which is not ambiguous")
+		Expect(report.ProjectCoverage.Complete).To(BeTrue(), "a self-use leaves the scan complete")
+	})
+
+	It("draws no ambiguity for a go.work that uses its own directory and a sibling module, and the scan reads complete", func() {
+		repo := newTempGitRepo()
+		commitFile(repo, "go.mod", goModuleFile)
+		commitFile(repo, "a.go", "package app\n\nfunc A() {}\n")
+		commitFile(repo, "sub/go.mod", "module example.com/app/sub\n\ngo 1.25\n")
+		commitFile(repo, "sub/s.go", "package sub\n\nfunc S() {}\n")
+		commitFile(repo, "go.work", "go 1.25\n\nuse (\n\t.\n\t./sub\n)\n")
+		commitFile(repo, "project.json", `{"schema_version":"1","roots":["."]}`+"\n")
+
+		report := scanGoBaseline(repo)
+		Expect(coverageDiagnosticCodes(runGoScanJSON(repo))).NotTo(ContainElement("project_root_ambiguous"), "a self-use beside a sibling is not ambiguous")
+		Expect(report.ProjectCoverage.Complete).To(BeTrue(), "the self-use and the sibling leave the scan complete")
+	})
+
+	It("draws project_root_ambiguous for a nested go.work that a use entry names, and says which path it is and that its files are still analysed", func() {
+		repo := newTempGitRepo()
+		commitFile(repo, "go.mod", goModuleFile)
+		commitFile(repo, "a/go.mod", "module example.com/app/a\n\ngo 1.25\n")
+		commitFile(repo, "a/go.work", "go 1.25\n\nuse ./x\n")
+		commitFile(repo, "a/x/go.mod", "module example.com/app/a/x\n\ngo 1.25\n")
+		commitFile(repo, "a/x/x.go", "package x\n\nfunc X() {}\n")
+		commitFile(repo, "b/go.mod", "module example.com/app/b\n\ngo 1.25\n")
+		commitFile(repo, "b/b.go", "package b\n\nfunc B() {}\n")
+		commitFile(repo, "go.work", "go 1.25\n\nuse (\n\t./a\n\t./b\n)\n")
+		commitFile(repo, "project.json", `{"schema_version":"1","roots":["."]}`+"\n")
+
+		stdout := runGoScanJSON(repo)
+		Expect(coverageDiagnosticCodes(stdout)).To(ContainElement("project_root_ambiguous"), "a use entry that names a nested go.work is ambiguous")
+		message := goProjectDiagnosticMessage(stdout, "project_root_ambiguous")
+		Expect(message).To(ContainSubstring("which holds its own go.work (a/go.work)"), "the message names the nested go.work's path: %s", message)
+		Expect(message).To(ContainSubstring("The files under a are still analysed"), "the message says what Coach did about the files: %s", message)
+	})
+
+	It("keeps project_root_duplicate for two spellings of one directory, distinct from project_root_ambiguous", func() {
+		repo := newTempGitRepo()
+		commitFile(repo, "go.mod", goModuleFile)
+		commitFile(repo, "sub/go.mod", "module example.com/app/sub\n\ngo 1.25\n")
+		commitFile(repo, "sub/s.go", "package sub\n\nfunc S() {}\n")
+		commitFile(repo, "go.work", "go 1.25\n\nuse (\n\t./sub\n\tsub\n)\n")
+		commitFile(repo, "project.json", `{"schema_version":"1","roots":["."]}`+"\n")
+
+		codes := coverageDiagnosticCodes(runGoScanJSON(repo))
+		Expect(codes).To(ContainElement("project_root_duplicate"), "two spellings of sub list it twice")
+		Expect(codes).NotTo(ContainElement("project_root_ambiguous"), "a directory with no go.work of its own is not ambiguous")
+	})
+})
