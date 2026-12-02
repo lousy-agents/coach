@@ -146,7 +146,7 @@ var _ = Describe("RenderText verdict when files sit outside every declared layer
 			&codesignal.Report{LayerMembership: ptr(membershipOf(10, 4, nil)), ProjectNextActions: coveredNextActions},
 			"No findings in 6 of 10 project files; 4 files are outside every declared layer, so no layer rule was applied to them.\n"),
 		Entry("a Go project, whose layers are placed by package directory, never names a file",
-			&codesignal.Report{LayerMembership: goMembershipOf(5, 1, []string{"pkg/x"}), ProjectNextActions: coveredNextActions},
+			&codesignal.Report{LayerMembership: ptr(goMembershipOf(5, 1, []string{"pkg/x"})), ProjectNextActions: coveredNextActions},
 			"No findings in 4 of 5 project files; 1 file is outside every declared layer, so no layer rule was applied to it.\n"),
 		Entry("every project file outside every layer says no layer rule had files to check",
 			&codesignal.Report{LayerMembership: ptr(membershipOf(3, 3, []string{"a.ts", "b.ts", "c.ts"})), ProjectNextActions: coveredNextActions},
