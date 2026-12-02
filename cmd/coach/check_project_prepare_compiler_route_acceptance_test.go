@@ -71,8 +71,7 @@ var _ = Describe("coach codesignal --check-project reports a prepare_compiler st
 
 			action := prepareCompilerAction(doc)
 			Expect(action.Executable).To(BeTrue())
-			Expect(action.Detail).To(ContainSubstring("on a terminal: "))
-			Expect(action.Detail).To(ContainSubstring("offers project-package setup"))
+			Expect(action.Detail).To(Equal("on a terminal: coach codesignal --baseline --project-config project.json --project-language typescript -- offers project-package setup"), "the named policy is in the command the user is told to run")
 			Expect(text).To(ContainSubstring("offers project-package setup"))
 			Expect(text).NotTo(ContainSubstring("--prepare-compiler"), "no mise choice is verified, so no message may name the flag that only runs mise")
 		})
