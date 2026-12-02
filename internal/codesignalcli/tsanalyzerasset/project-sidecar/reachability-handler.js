@@ -10,14 +10,21 @@ export function resolveHandlerFunction(handlerArg, project, compiler) {
     const { ast, symbolFlags } = compiler;
     if (ast.isArrowFunction(handlerArg) || ast.isFunctionExpression(handlerArg) || ast.isMethodDeclaration(handlerArg))
         return handlerArg;
-    if (!ast.isIdentifier(handlerArg))
-        return undefined;
-    const symbol = project.checker.getSymbolAtLocation(handlerArg);
+    const symbol = referencedSymbol(handlerArg, project, ast);
     if (!symbol)
         return undefined;
     const resolvedSymbol = (symbol.flags & symbolFlags.Alias) !== 0 ? project.checker.getAliasedSymbol(symbol) : symbol;
     const declNode = resolvedSymbol.declarations?.[0]?.resolve(project);
     return declNode && ast.isFunctionDeclaration(declNode) && declNode.name ? declNode : undefined;
+}
+/**
+ * The symbol a handler argument names: an identifier's own, or, for a shorthand property of an options object
+ * (`{ handler }`), the symbol of the variable the shorthand refers to and not of the property it creates.
+ */
+function referencedSymbol(node, project, ast) {
+    if (ast.isShorthandPropertyAssignment(node))
+        return project.checker.getShorthandAssignmentValueSymbol(node);
+    return ast.isIdentifier(node) ? project.checker.getSymbolAtLocation(node) : undefined;
 }
 /**
  * A named handler is identified by its name. An inline handler has none, so

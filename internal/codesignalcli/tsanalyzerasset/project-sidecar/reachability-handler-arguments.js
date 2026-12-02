@@ -43,13 +43,16 @@ function optionCandidates(options, ast) {
             candidates.push(...optionValues(member.name, member.initializer, ast));
         }
         else if (ast.isShorthandPropertyAssignment(member)) {
-            candidates.push(...optionValues(member.name, member.name, ast));
+            candidates.push({ node: member, expected: isHookName(member.name, ast) });
         }
     }
     return candidates;
 }
+function isHookName(name, ast) {
+    return (ast.isIdentifier(name) || ast.isStringLiteral(name)) && HOOK_PROPERTY_NAMES.has(name.text);
+}
 function optionValues(name, value, ast) {
-    const expected = (ast.isIdentifier(name) || ast.isStringLiteral(name)) && HOOK_PROPERTY_NAMES.has(name.text);
+    const expected = isHookName(name, ast);
     const values = ast.isArrayLiteralExpression(value) ? [...value.elements] : [value];
     return values.map((node) => ({ node, expected }));
 }

@@ -54,14 +54,18 @@ function optionCandidates(options: astns.ObjectLiteralExpression, ast: typeof as
     } else if (ast.isPropertyAssignment(member)) {
       candidates.push(...optionValues(member.name, member.initializer, ast));
     } else if (ast.isShorthandPropertyAssignment(member)) {
-      candidates.push(...optionValues(member.name, member.name as astns.Expression, ast));
+      candidates.push({ node: member, expected: isHookName(member.name, ast) });
     }
   }
   return candidates;
 }
 
+function isHookName(name: astns.Node, ast: typeof astns): boolean {
+  return (ast.isIdentifier(name) || ast.isStringLiteral(name)) && HOOK_PROPERTY_NAMES.has(name.text);
+}
+
 function optionValues(name: astns.Node, value: astns.Expression, ast: typeof astns): HandlerCandidate[] {
-  const expected = (ast.isIdentifier(name) || ast.isStringLiteral(name)) && HOOK_PROPERTY_NAMES.has(name.text);
+  const expected = isHookName(name, ast);
   const values = ast.isArrayLiteralExpression(value) ? [...value.elements] : [value];
   return values.map((node) => ({ node, expected }));
 }

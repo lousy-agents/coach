@@ -18,12 +18,20 @@ import type { ProjectSnapshot } from "./vfs.js";
 export function resolveHandlerFunction(handlerArg: astns.Node, project: Project, compiler: AstCompiler): HandlerFunction | undefined {
   const { ast, symbolFlags } = compiler;
   if (ast.isArrowFunction(handlerArg) || ast.isFunctionExpression(handlerArg) || ast.isMethodDeclaration(handlerArg)) return handlerArg;
-  if (!ast.isIdentifier(handlerArg)) return undefined;
-  const symbol = project.checker.getSymbolAtLocation(handlerArg);
+  const symbol = referencedSymbol(handlerArg, project, ast);
   if (!symbol) return undefined;
   const resolvedSymbol = (symbol.flags & symbolFlags.Alias) !== 0 ? project.checker.getAliasedSymbol(symbol) : symbol;
   const declNode = resolvedSymbol.declarations?.[0]?.resolve(project);
   return declNode && ast.isFunctionDeclaration(declNode) && declNode.name ? declNode : undefined;
+}
+
+/**
+ * The symbol a handler argument names: an identifier's own, or, for a shorthand property of an options object
+ * (`{ handler }`), the symbol of the variable the shorthand refers to and not of the property it creates.
+ */
+function referencedSymbol(node: astns.Node, project: Project, ast: typeof astns) {
+  if (ast.isShorthandPropertyAssignment(node)) return project.checker.getShorthandAssignmentValueSymbol(node);
+  return ast.isIdentifier(node) ? project.checker.getSymbolAtLocation(node) : undefined;
 }
 
 /**

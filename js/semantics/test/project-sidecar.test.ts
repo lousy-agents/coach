@@ -1971,6 +1971,79 @@ describe("TS reachability", () => {
     assert.ok(gap.codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(gap.response.coverage));
   });
 
+  test("a use path that is a regular expression or an array is a path, not a handler", async () => {
+    const { sources, codes, response } = await expressScan(
+      [`app.use(/^\\/api/, listUsers);`, `app.use(["/a", "/b"], listUsers);`],
+      [tsconfigWithInterop()],
+    );
+    assert.deepEqual(sources, ["file:src/app.ts#listUsers"], JSON.stringify(response));
+    assert.ok(!codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(response.coverage));
+  });
+
+  test("an inline handler of a use without a path is named `use`, and a path written over several lines is named on one", async () => {
+    const { sources, response } = await expressScan(
+      [
+        `app.use(async (req, res, next) => {`,
+        `  await prisma.user.findMany();`,
+        `  next();`,
+        `});`,
+        `app.get(USERS +`,
+        `    "/x", async (req, res) => {`,
+        `  await prisma.user.findMany();`,
+        `  console.log(req, res);`,
+        `});`,
+      ],
+      [tsconfigWithInterop()],
+    );
+    assert.deepEqual(sources, ['file:src/app.ts#get USERS + "/x"', "file:src/app.ts#use"], JSON.stringify(response));
+  });
+
+  test("a variable typed with an Express handler type is an unresolved handler, not a router mounted on a path", async () => {
+    const { sources, codes, response } = await expressScan(
+      [
+        `const h: express.Handler = async (req, res) => {`,
+        `  await prisma.user.findMany();`,
+        `  console.log(req, res);`,
+        `};`,
+        `app.use(h);`,
+        `app.get("/u", h);`,
+      ],
+      [tsconfigWithInterop()],
+    );
+    assert.deepEqual(sources, [], JSON.stringify(response));
+    assert.equal(codes.filter((code) => code === "ts_reachability_unresolved_handler_gap").length, 2, JSON.stringify(response.coverage));
+  });
+
+  test("a call imported from a package that the snapshot does not hold is skipped, and a require of a path is first-party code", async () => {
+    const external = await expressScan([`import cors from "cors";`, `app.use(cors());`], [tsconfigWithInterop()]);
+    assert.ok(!external.codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(external.response.coverage));
+
+    const firstParty = await expressScan(
+      [`const relative = require("./x");`, `const absolute = require("/abs/x");`, `app.use(relative());`, `app.use(absolute());`],
+      [tsconfigWithInterop()],
+    );
+    assert.equal(
+      firstParty.codes.filter((code) => code === "ts_reachability_unresolved_handler_gap").length,
+      2,
+      JSON.stringify(firstParty.response.coverage),
+    );
+  });
+
+  test("a shorthand handler property and an array of hook functions in an options object are searched", async () => {
+    const { sources, response } = await expressScan([
+      `function handler(req: unknown, reply: unknown): void {`,
+      `  void prisma.user.findMany();`,
+      `  console.log(req, reply);`,
+      `}`,
+      `fastify.route({ method: "GET", url: "/j", handler });`,
+      `fastify.get("/g", { preHandler: [async (req, reply) => {`,
+      `  await prisma.user.findMany();`,
+      `  console.log(req, reply);`,
+      `}] }, () => undefined);`,
+    ]);
+    assert.deepEqual(sources, ["file:src/app.ts#get /g", "file:src/app.ts#handler"], JSON.stringify(response));
+  });
+
   test("middleware bound by require of a package is skipped, and use on an unknown receiver is not a registration", async () => {
     const required = await expressScan([`const cors = require("cors");`, `app.use(cors());`], [tsconfigWithInterop()]);
     assert.ok(!required.codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(required.response.coverage));
