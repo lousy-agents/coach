@@ -1,38 +1,107 @@
 package projectmodel
 
 import (
+	"strings"
 	"testing"
 	"testing/fstest"
 )
 
-func TestNameNpmPackageExtendsRewordsOnlyABaseTheConfigNames(t *testing.T) {
-	const config = `{"extends":"@vue/tsconfig/tsconfig.dom.json"}`
-	const notFound = "File '@vue/tsconfig/tsconfig.dom.json' not found."
-	snapshot := fstest.MapFS{"tsconfig.app.json": {Data: []byte(config)}}
+const (
+	npmNotFound  = "File '@vue/tsconfig/tsconfig.dom.json' not found."
+	npmConfig    = `{"extends":"@vue/tsconfig/tsconfig.dom.json"}`
+	npmConfigDir = "tsconfig.app.json"
+)
 
-	tests := []struct {
-		name       string
-		diagnostic Diagnostic
-		snapshot   fstest.MapFS
-		renamed    bool
-	}{
-		{"a bare package the config extends", Diagnostic{Code: "ts_config_diagnostic", Message: notFound, Path: "tsconfig.app.json"}, snapshot, true},
-		{"another diagnostic code", Diagnostic{Code: "ts_other", Message: notFound, Path: "tsconfig.app.json"}, snapshot, false},
-		{"a message that is not a missing file", Diagnostic{Code: "ts_config_diagnostic", Message: "Cannot read file 'x'.", Path: "tsconfig.app.json"}, snapshot, false},
-		{"a relative specifier", Diagnostic{Code: "ts_config_diagnostic", Message: "File './base.json' not found.", Path: "tsconfig.app.json"}, fstest.MapFS{"tsconfig.app.json": {Data: []byte(`{"extends":"./base.json"}`)}}, false},
-		{"a base the config does not name", Diagnostic{Code: "ts_config_diagnostic", Message: "File 'src/missing.ts' not found.", Path: "tsconfig.app.json"}, snapshot, false},
-		{"no config path", Diagnostic{Code: "ts_config_diagnostic", Message: notFound}, snapshot, false},
-		{"a config absent from the snapshot", Diagnostic{Code: "ts_config_diagnostic", Message: notFound, Path: "tsconfig.app.json"}, fstest.MapFS{}, false},
+type npmExtendsCase struct {
+	name       string
+	diagnostic Diagnostic
+	snapshot   fstest.MapFS
+	renamed    bool
+}
+
+func configDiagnostic(message string) Diagnostic {
+	return Diagnostic{Code: "ts_config_diagnostic", Message: message, Path: npmConfigDir}
+}
+
+func npmSnapshot(contents string) fstest.MapFS {
+	return fstest.MapFS{npmConfigDir: {Data: []byte(contents)}}
+}
+
+func TestNameNpmPackageExtendsRewordsOnlyABaseTheConfigNames(t *testing.T) {
+	tests := []npmExtendsCase{
+		{"a bare package the config extends", configDiagnostic(npmNotFound), npmSnapshot(npmConfig), true},
+		{"another diagnostic code", Diagnostic{Code: "ts_other", Message: npmNotFound, Path: npmConfigDir}, npmSnapshot(npmConfig), false},
+		{"a message that is not a missing file", configDiagnostic("Cannot read file 'x'."), npmSnapshot(npmConfig), false},
+		{"a relative specifier", configDiagnostic("File './base.json' not found."), npmSnapshot(`{"extends":"./base.json"}`), false},
+		{"a base the config does not name", configDiagnostic("File 'src/missing.ts' not found."), npmSnapshot(npmConfig), false},
+		{"a config absent from the snapshot", configDiagnostic(npmNotFound), fstest.MapFS{}, false},
+		{"an absolute specifier", configDiagnostic("File '/abs/base.json' not found."), npmSnapshot(`{"extends":"/abs/base.json"}`), false},
+		{"a specifier with a backslash", configDiagnostic(`File '@x\base.json' not found.`), npmSnapshot(`{"extends":"@x\\base.json"}`), false},
+		{"a specifier with a drive letter", configDiagnostic("File 'c:/base.json' not found."), npmSnapshot(`{"extends":"c:/base.json"}`), false},
+		{"a config past the size cap", configDiagnostic(npmNotFound), npmSnapshot(npmConfig + strings.Repeat(" ", maxTSSidecarExtendsConfigBytes)), false},
+		{"a base the config escapes in JSON", configDiagnostic("File '@scope/pkg/tsconfig.json' not found."), npmSnapshot(`{"extends":"@scope\/pkg/tsconfig.json"}`), true},
+		{"a base two relative configs away", configDiagnostic("File '@tsconfig/node20/tsconfig.json' not found."), fstest.MapFS{
+			npmConfigDir: {Data: []byte(`{"extends":"./base.json"}`)},
+			"base.json":  {Data: []byte(`{"extends":"@tsconfig/node20/tsconfig.json"}`)},
+		}, true},
+		{"a base only a cycle of relative configs leads to", configDiagnostic(npmNotFound), fstest.MapFS{
+			npmConfigDir: {Data: []byte(`{"extends":"./a.json"}`)},
+			"a.json":     {Data: []byte(`{"extends":"./tsconfig.app.json"}`)},
+		}, false},
 	}
 	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			model := Model{Coverage: Coverage{Diagnostics: []Diagnostic{test.diagnostic}}}
+		t.Run(test.name, func(t *testing.T) { expectRenamed(t, test) })
+	}
+}
 
-			got := nameNpmPackageExtends(model, test.snapshot).Coverage.Diagnostics[0].Message
+func expectRenamed(t *testing.T, test npmExtendsCase) {
+	t.Helper()
+	model := Model{Coverage: Coverage{Diagnostics: []Diagnostic{test.diagnostic}}}
 
-			if renamed := got != test.diagnostic.Message; renamed != test.renamed {
-				t.Fatalf("renamed = %v, want %v: %q", renamed, test.renamed, got)
-			}
-		})
+	got := nameNpmPackageExtends(model, test.snapshot).Coverage.Diagnostics[0].Message
+
+	if renamed := got != test.diagnostic.Message; renamed != test.renamed {
+		t.Fatalf("renamed = %v, want %v: %q", renamed, test.renamed, got)
+	}
+}
+
+func TestNameNpmPackageExtendsNamesTheConfigThatExtendsThePackage(t *testing.T) {
+	snapshot := fstest.MapFS{
+		npmConfigDir: {Data: []byte(`{"extends":"./base.json"}`)},
+		"base.json":  {Data: []byte(`{"extends":"@tsconfig/node20/tsconfig.json"}`)},
+	}
+	model := Model{Coverage: Coverage{Diagnostics: []Diagnostic{configDiagnostic("File '@tsconfig/node20/tsconfig.json' not found.")}}}
+
+	got := nameNpmPackageExtends(model, snapshot).Coverage.Diagnostics[0].Message
+
+	if !strings.HasPrefix(got, "base.json extends '@tsconfig/node20/tsconfig.json', which is in an npm package.") {
+		t.Fatalf("the message names the leaf, not the config that extends the package: %q", got)
+	}
+}
+
+func TestNameNpmPackageExtendsSaysWhatWasAnalysedAndHintsAtARelativeFile(t *testing.T) {
+	bare := Model{Coverage: Coverage{Diagnostics: []Diagnostic{configDiagnostic("File 'base.json' not found.")}}}
+
+	got := nameNpmPackageExtends(bare, npmSnapshot(`{"extends":"base.json"}`)).Coverage.Diagnostics[0].Message
+
+	for _, want := range []string{"The project's files were still analysed, with only the settings Coach could read.", "a file in this repository is written './base.json'"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("message lacks %q: %q", want, got)
+		}
+	}
+	scoped := nameNpmPackageExtends(Model{Coverage: Coverage{Diagnostics: []Diagnostic{configDiagnostic(npmNotFound)}}}, npmSnapshot(npmConfig)).Coverage.Diagnostics[0].Message
+	if strings.Contains(scoped, "written './") {
+		t.Errorf("a scoped package is not a misspelt relative file: %q", scoped)
+	}
+}
+
+func TestNameNpmPackageExtendsKeepsDiagnosticsInCanonicalOrder(t *testing.T) {
+	other := configDiagnostic("Option 'x' is not supported.")
+	model := Model{Coverage: Coverage{Diagnostics: []Diagnostic{configDiagnostic(npmNotFound), other}}}
+
+	got := nameNpmPackageExtends(model, npmSnapshot(npmConfig)).Coverage.Diagnostics
+
+	if got[0].Message != other.Message {
+		t.Fatalf("the reworded diagnostic sorts after %q, as the model's own order does: %+v", other.Message, got)
 	}
 }

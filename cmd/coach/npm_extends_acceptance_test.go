@@ -7,6 +7,10 @@ import (
 
 const npmExtendsBareConfig = `{"extends":"@team/shared-config/tsconfig.base.json","include":["src"]}` + "\n"
 
+const npmExtendsChainLeafConfig = `{"extends":"./base.json","include":["src"]}` + "\n"
+
+const npmExtendsChainBaseConfig = `{"extends":"@tsconfig/node20/tsconfig.json"}` + "\n"
+
 const npmExtendsRelativeMissingConfig = `{"extends":"./missing-base.json","include":["src"]}` + "\n"
 
 // A tsconfig that extends a package reaches into node_modules, which Coach does not read: it reads the committed tree. The
@@ -50,6 +54,24 @@ var _ = Describe("A tsconfig that extends an npm package names that cause (relea
 		Expect(message).To(ContainSubstring("tsconfig.json extends '@team/shared-config/tsconfig.base.json', which is in an npm package."))
 		Expect(message).NotTo(ContainSubstring("not found"))
 		Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
+	})
+
+	It("names the cause when the package is extended through a relative base, and names the config that extends it", func() {
+		repo := tsRepoWithPolicy(viteRootsPolicy, map[string]string{
+			"tsconfig.json": npmExtendsChainLeafConfig,
+			"base.json":     npmExtendsChainBaseConfig,
+			"src/index.ts":  "export const value = 1;\n",
+		})
+
+		stdout, _, exitCode := tsBaselineWithFlag(repo)
+
+		report := decodeCoachReport(stdout)
+		Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s", stdout)
+		message, found := configDiagnosticMessage(report.ProjectCoverage.Diagnostics, "tsconfig.json")
+		Expect(found).To(BeTrue(), "diagnostics: %+v", report.ProjectCoverage.Diagnostics)
+		Expect(message).To(ContainSubstring("base.json extends '@tsconfig/node20/tsconfig.json', which is in an npm package."))
+		Expect(message).NotTo(ContainSubstring("not found"))
+		Expect(exitCode).To(Equal(3))
 	})
 
 	It("says the same thing in the text report, where a person reads it", func() {
