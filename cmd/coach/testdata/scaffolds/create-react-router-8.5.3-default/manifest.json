@@ -1,0 +1,8 @@
+{
+  "generator": "create-react-router",
+  "version": "8.5.3",
+  "template": "default",
+  "command": "npx --yes create-react-router@8.5.3 app --no-install --no-git-init --yes && npm install --ignore-scripts --no-audit --no-fund && npx react-router typegen",
+  "generated_on": "2026-12-02",
+  "typescript_range": "^5.9.3"
+}
