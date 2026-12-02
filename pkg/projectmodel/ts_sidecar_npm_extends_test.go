@@ -44,6 +44,12 @@ func TestNameNpmPackageExtendsRewordsOnlyABaseTheConfigNames(t *testing.T) {
 			npmConfigDir: {Data: []byte(`{"extends":"./base.json"}`)},
 			"base.json":  {Data: []byte(`{"extends":"@tsconfig/node20/tsconfig.json"}`)},
 		}, true},
+		{"a relative path into node_modules", configDiagnostic("Cannot read file 'node_modules/x/tsconfig.json'."), npmSnapshot(`{"extends":"./node_modules/x/tsconfig.json"}`), true},
+		{"a relative path into node_modules from a nested config", Diagnostic{Code: "ts_config_diagnostic", Message: "Cannot read file '/node_modules/x/tsconfig.json'.", Path: "app/tsconfig.json"}, fstest.MapFS{
+			"app/tsconfig.json": {Data: []byte(`{"extends":"../node_modules/x/tsconfig.json"}`)},
+		}, true},
+		{"a relative path that is not under node_modules", configDiagnostic("Cannot read file 'missing-base.json'."), npmSnapshot(`{"extends":"./missing-base.json"}`), false},
+		{"a node_modules path the config does not name", configDiagnostic("Cannot read file 'node_modules/y/tsconfig.json'."), npmSnapshot(`{"extends":"./node_modules/x/tsconfig.json"}`), false},
 		{"a base only a cycle of relative configs leads to", configDiagnostic(npmNotFound), fstest.MapFS{
 			npmConfigDir: {Data: []byte(`{"extends":"./a.json"}`)},
 			"a.json":     {Data: []byte(`{"extends":"./tsconfig.app.json"}`)},
@@ -84,7 +90,7 @@ func TestNameNpmPackageExtendsSaysWhatWasAnalysedAndHintsAtARelativeFile(t *test
 
 	got := nameNpmPackageExtends(bare, npmSnapshot(`{"extends":"base.json"}`)).Coverage.Diagnostics[0].Message
 
-	for _, want := range []string{"The project's files were still analysed, with only the settings Coach could read.", "a file in this repository is written './base.json'"} {
+	for _, want := range []string{"The project's files were still analysed, and project rules ran on them, with only the settings Coach could read.", "If this scan used --fail-on-incomplete-coverage, run it without that flag", "with default compiler settings", "a file in this repository is written './base.json'"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("message lacks %q: %q", want, got)
 		}
