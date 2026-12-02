@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/boundedfs"
+	"github.com/lousy-agents/coach/internal/codesignalcli/gitrepo"
 )
 
 // resolveTSConfigExtends fills what config leaves unset from its extends bases. Patterns config declares itself shall
@@ -46,14 +47,16 @@ func resolvedBase(snapshotRoot, currentDir, configDir, extends string, stack map
 
 // readTSConfigFile does not follow extends. A missing file is ok=false and other I/O errors are returned. A config is
 // repository content, so it is read through boundedfs: a file past the cap, a FIFO and a device are errors and not an
-// allocation of the file's size or a hang. A file that cannot be parsed is an empty config, as TypeScript reads it: the
+// allocation of the file's size or a hang. The cap is the size the project analysis's own snapshot readers allow, so that the
+// two read the same configs: a smaller one here would drop a config they read, and label files differently with no
+// diagnostic to say so. A file that cannot be parsed is an empty config, as TypeScript reads it: the
 // project analysis then lists the default include, so dropping the config would label listed files unknown.
 func readTSConfigFile(snapshotRoot, path string) (tsConfig, bool, error) {
 	relative, err := filepath.Rel(snapshotRoot, path)
 	if err != nil {
 		return tsConfig{}, false, fmt.Errorf("reading %s: %w", path, err)
 	}
-	data, err := boundedfs.ReadFile(snapshotRoot, relative, boundedfs.MaxConfigBytes)
+	data, err := boundedfs.ReadFile(snapshotRoot, relative, gitrepo.RevisionFileBytes)
 	if errors.Is(err, fs.ErrNotExist) {
 		return tsConfig{}, false, nil
 	}
