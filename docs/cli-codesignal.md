@@ -584,6 +584,8 @@ against the input-file or input-byte budgets, so a repository that is mostly
 JavaScript still gets its TypeScript analysed and reports this cause, not a
 budget cause.
 
+With `allowJs` on, any first-party JavaScript the project reaches is outside Coach's analysis. Known gap: a JavaScript file that a TypeScript file imports is not analysed and does not yet make coverage incomplete, so a narrowed root whose TypeScript imports that JavaScript can read complete. Detection is tracked in #1191.
+
 A file under a dot directory is in the sidecar's input even when no `tsconfig.json` `include` reaches it, so `files_seen`
 counts it and the sidecar's model lists it. Where an `include` reaches a dot directory and an `exclude` (`".config/."` or
 `".config"`) removes the file, the program, the analysed count, source scope and the exit code leave it out, and the report
@@ -591,12 +593,17 @@ reads complete (#1116). A `d.ts` sibling that a nested `files` list does not nam
 directory with the same exclude (`cfg/.`) behaves differently: a first-party source that no tsconfig lists reads incomplete
 (exit `3`), because a dot directory is never first-party. The difference is in the listing and the count, not a coverage gap.
 
-The remedy is in the `tsconfig.json`, not in the policy: stop it from listing
-the JavaScript files. An `include` of the TypeScript files (`"include":
-["src/**/*.ts"]`, or the TypeScript directory), an `exclude` of the JavaScript
-directory or of a stray configuration file such as `eslint.config.mjs`, or
-turning `allowJs` off when the JavaScript does not need checking, each reads
-complete; check first that the file does not also drive your build. Narrowing
+The remedy is in the `tsconfig.json`, not in the policy. For JavaScript that
+nothing imports, stop the `tsconfig.json` from listing it: an `include` of the
+TypeScript files (`"include": ["src/**/*.ts"]`, or the TypeScript directory), an
+`exclude` of the JavaScript directory or of a stray configuration file such as
+`eslint.config.mjs`, or turning `allowJs` off when the JavaScript does not need
+checking, each reads complete. For JavaScript that a TypeScript file imports, an
+`include` or `exclude` does not take it out of the program, because TypeScript
+still reads a file that an import names; the routes are turning `allowJs` off or
+converting the file to TypeScript. With `allowJs` off, a TypeScript file that
+imports the JavaScript can fail to compile. Either way, check first that your
+build does not use the file, for example with `tsc -b` or your bundler. Narrowing
 the policy's `roots` helps only where a `tsconfig.json` sits under the narrowed
 root and does not list the JavaScript: with the only `tsconfig.json` above the
 narrowed root, the scan reads `ts_no_project_config` instead. Narrowing the
