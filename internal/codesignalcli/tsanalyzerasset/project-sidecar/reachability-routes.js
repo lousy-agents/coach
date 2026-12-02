@@ -13,7 +13,24 @@ export function isRouteRegistrationCall(call, project, compiler) {
     const receiverType = project.checker.getTypeAtLocation(callee.expression);
     if (!receiverType)
         return false;
-    return project.checker.getPropertyOfType(receiverType, callee.name.text) !== undefined;
+    if (project.checker.getPropertyOfType(receiverType, callee.name.text) === undefined)
+        return false;
+    return isHandlerLike(call.arguments[1], project, compiler);
+}
+/**
+ * Whether the second argument can be a route handler: a function (an inline one, a named one, or the result of a call such as
+ * middleware), a value the compiler cannot type, or an expression that resolves through a dynamic import. An object or a
+ * literal is not, so a client call such as http.post("/x", { a: 1 }) is no route registration.
+ */
+function isHandlerLike(handlerArg, project, compiler) {
+    if (containsDynamicImport(handlerArg, compiler.ast))
+        return true;
+    const type = project.checker.getTypeAtLocation(handlerArg);
+    if (!type)
+        return true;
+    if ((type.flags & compiler.typeFlags.Any) !== 0)
+        return true;
+    return project.checker.getSignaturesOfType(type, compiler.signatureKind.Call).length > 0;
 }
 export function processRouteRegistration(call, sf, project, snapshot, acc, compiler) {
     const handlerArg = call.arguments[1];

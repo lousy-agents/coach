@@ -192,6 +192,8 @@ describe("analyzeProject compiler constructor", () => {
       compiler: {
         api: FakeApi as unknown as typeof import("typescript/unstable/sync").API,
         symbolFlags: {} as typeof import("typescript/unstable/sync").SymbolFlags,
+        signatureKind: {} as typeof import("typescript/unstable/sync").SignatureKind,
+        typeFlags: {} as typeof import("typescript/unstable/sync").TypeFlags,
         ast: {} as typeof import("typescript/unstable/ast"),
         createVirtualFileSystem,
       },
@@ -1636,6 +1638,86 @@ describe("TS reachability", () => {
     // A routine reachability gap does not flip the project-wide Complete bit
     // -- see the "resolved route-to-query facts" test above for why.
     assert.equal(response.coverage.complete, true, JSON.stringify(response.coverage));
+  });
+
+  test("the result of a call, as with middleware, is a handler the walk did not enter", async () => {
+    const { response } = await runSidecar({
+      files: [
+        reachabilityTsconfig(),
+        file(
+          "src/app.ts",
+          [
+            `interface App {`,
+            `  get(path: string, ...handlers: Array<(req: unknown, res: unknown) => void>): void;`,
+            `}`,
+            `declare const app: App;`,
+            `declare function auth(): (req: unknown, res: unknown) => void;`,
+            `export function list(req: unknown, res: unknown): number {`,
+            `  return 1;`,
+            `}`,
+            `app.get("/u", auth(), list);`,
+            ``,
+          ].join("\n"),
+        ),
+      ],
+    });
+
+    assert.ok(
+      response.coverage.diagnostics?.some((d) => d.code === "ts_reachability_unresolved_handler_gap"),
+      JSON.stringify(response.coverage),
+    );
+  });
+
+  test("a handler the compiler cannot type is still counted as a handler the walk did not enter", async () => {
+    const { response } = await runSidecar({
+      files: [
+        reachabilityTsconfig(),
+        file(
+          "src/app.ts",
+          [
+            `interface App {`,
+            `  get(path: string, handler: (req: unknown, res: unknown) => void): void;`,
+            `}`,
+            `declare const app: App;`,
+            `declare const untyped: any;`,
+            `app.get("/u", untyped);`,
+            ``,
+          ].join("\n"),
+        ),
+      ],
+    });
+
+    assert.ok(
+      response.coverage.diagnostics?.some((d) => d.code === "ts_reachability_unresolved_handler_gap"),
+      JSON.stringify(response.coverage),
+    );
+  });
+
+  test("an HTTP client's get and post calls are no route registration, so they raise no handler gap", async () => {
+    const { response } = await runSidecar({
+      files: [
+        reachabilityTsconfig(),
+        file(
+          "src/client.ts",
+          [
+            `interface Http {`,
+            `  get(url: string, config: { headers: Record<string, string> }): Promise<unknown>;`,
+            `  post(url: string, body: { a: number }, config: { retry: number }): Promise<unknown>;`,
+            `}`,
+            `declare const http: Http;`,
+            `export async function fetchUsers(): Promise<unknown> {`,
+            `  await http.post("/x", { a: 1 }, { retry: 1 });`,
+            `  return http.get("/users", { headers: {} });`,
+            `}`,
+            ``,
+          ].join("\n"),
+        ),
+      ],
+    });
+
+    const codes = (response.coverage.diagnostics ?? []).map((d) => d.code);
+    assert.ok(!codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(response.coverage));
+    assert.ok(!codes.includes("ts_reachability_dynamic_import_gap"), JSON.stringify(response.coverage));
   });
 
   test("a dynamic import() inside a handler body is a gap, not silence", async () => {

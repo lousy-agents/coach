@@ -172,4 +172,20 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 		Expect(violations).To(HaveLen(1), "%+v", report.ProjectChanges)
 		Expect(violations[0].Lifecycle).To(Equal(codesignal.Lifecycle("unknown")), "the base could not say what it imported")
 	})
+
+	It("reads a bypass finding as unknown, not introduced, when only the base's search left a handler unentered", func() {
+		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsInlineArrowHandlerFile})
+		base := runGitInRepo(repo, "rev-parse", "HEAD")
+		commitFile(repo, "pkg/handlers/users.ts", tsHandlersBypassFile)
+
+		stdout, _, _ := runCoachCodesignalRaw(repo, base, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
+
+		report := decodeCoachReport(stdout)
+		Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"), "the head enters every handler")
+		changes := bypassChanges(report)
+		Expect(changes).NotTo(BeEmpty(), "%+v", report.ProjectChanges)
+		for _, change := range changes {
+			Expect(change.Lifecycle).To(Equal(codesignal.Lifecycle("unknown")), "the base may have held this bypass in the handler it did not enter: %+v", change)
+		}
+	})
 })

@@ -57,7 +57,7 @@ func classifyProjectChanges(hasBase bool, state projectLifecycleIndeterminacy, c
 	baseByKey, baseDiags := indexProjectChangesByKey(baseChanges)
 	diagnostics := append(headDiags, baseDiags...)
 
-	lifecycleIndeterminate := state.any()
+	changeState := func(change ProjectChange) projectLifecycleIndeterminacy { return state.forChange(change) }
 	// Several changes can share one anchor; their per-path diagnostics would
 	// otherwise repeat byte for byte.
 	seen := map[Diagnostic]struct{}{}
@@ -68,8 +68,9 @@ func classifyProjectChanges(hasBase bool, state projectLifecycleIndeterminacy, c
 		change := headByKey[key]
 		baseChange, inBase := baseByKey[key]
 		movedPath, moved := continuity.headPath(change)
+		state := changeState(change)
 		switch {
-		case lifecycleIndeterminate:
+		case state.any():
 			change.Lifecycle = "unknown"
 			change.Changed = false
 			change.Evidence += indeterminateLifecycleEvidenceNote
@@ -100,8 +101,9 @@ func classifyProjectChanges(hasBase bool, state projectLifecycleIndeterminacy, c
 		}
 		change := baseByKey[key]
 		movedPath, moved := continuity.basePath(change)
+		state := changeState(change)
 		switch {
-		case lifecycleIndeterminate || !hasBase:
+		case state.any() || !hasBase:
 			// !hasBase only reaches here when baseByKey is non-empty, which
 			// projectLifecycleState (project_lifecycle_state.go) already treats as
 			// lifecycleIndeterminate on its own -- so this branch always
