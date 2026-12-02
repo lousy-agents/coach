@@ -66,7 +66,7 @@ var _ = Describe("coach project-analysis failure reports", func() {
 		fields := strings.Fields(suggest)
 		Expect(fields).NotTo(BeEmpty(), "the line names the authoring command: %s", remediation)
 		Expect(fields[0]).To(Equal("coach"))
-		remediationStdout, remediationStderr, remediationExit := runCoachBinary(commandPath, repo, nil, fields[1:]...)
+		remediationStdout, remediationStderr, remediationExit := runCoachOnTerminal(repo, nil, fields[1:]...)
 		Expect(remediationExit).To(Equal(0), "the printed remediation command must actually succeed for this Go repository; stdout: %s stderr: %s", remediationStdout, remediationStderr)
 	})
 
