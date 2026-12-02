@@ -10,7 +10,7 @@ import (
 
 // layerBypassDiagnosticPrefixes are the codes of the phases that only the layer-bypass rule depends on: the call graph,
 // the reachability facts and the search over them. Any other project diagnostic (roots, files, backend) leaves every project rule affected.
-var layerBypassDiagnosticPrefixes = []string{"project_layer_bypass_", "project_callgraph_", "project_call_unresolved_", "project_reachability_"}
+var layerBypassDiagnosticPrefixes = []string{"project_layer_bypass_", "project_callgraph_", "project_call_unresolved_", "project_reachability_", "ts_reachability_"}
 
 // partialDiagnosticCodes are the causes that stop a walk part way, so the rule ran on what it had read: a budget or a
 // discovery that stopped. Every other cause leaves the rule without its input.
@@ -22,6 +22,8 @@ var partialDiagnosticCodes = []string{
 	"project_callgraph_budget_exceeded",
 	"project_layer_bypass_budget_exceeded",
 	"project_reachability_budget_exceeded",
+	domain.TSGapUnresolvedHandler,
+	domain.TSGapDynamicImport,
 }
 
 // projectRuleStates splits the project rules a failed phase feeds into those it left unevaluated and those it left
