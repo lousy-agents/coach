@@ -46,9 +46,9 @@ func unsearchedHandlersClause(report *codesignal.Report) string {
 	case 0:
 		return ""
 	case 1:
-		return "1 route handler was not searched (an inline function the search does not enter)"
+		return "1 route handler was not searched (the search does not enter it)"
 	}
-	return fmt.Sprintf("%d route handlers were not searched (inline functions the search does not enter)", count)
+	return fmt.Sprintf("%d route handlers were not searched (the search does not enter them)", count)
 }
 
 // bypassBoundLine is the one line the first screen carries whenever a bypass search ran, even one cut short: what it covers,
