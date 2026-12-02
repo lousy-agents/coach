@@ -216,6 +216,29 @@ func TestSidecarForwardsExtendsTargetsWithinTheSnapshot(t *testing.T) {
 			forward: []string{"shared/tsconfig.json", "shared/base.json"},
 		},
 		{
+			name: "a field that resolves to the repository root is the root's tsconfig.json, not a file named after it",
+			snapshot: fstest.MapFS{
+				"d/package.json":  {Data: []byte(`{"tsconfig":".."}`)},
+				"d/x.json":        {Data: []byte(`{"extends":"."}`)},
+				"d/tsconfig.json": {Data: []byte(`{"extends":"./x.json"}`)},
+				"..json":          {Data: []byte(`{}`)},
+				"tsconfig.json":   {Data: []byte(`{}`)},
+			},
+			withhold: []string{"..json"},
+		},
+		{
+			name: "a .json name that is a directory outside the roots still has its tsconfig.json followed",
+			snapshot: fstest.MapFS{
+				"app/package.json":              {Data: []byte(`{"tsconfig":"../shared/cfg.json"}`)},
+				"app/x.json":                    {Data: []byte(`{"extends":"."}`)},
+				"app/tsconfig.json":             {Data: []byte(`{"extends":"./x.json"}`)},
+				"shared/cfg.json/tsconfig.json": {Data: []byte(`{"extends":"./base.json"}`)},
+				"shared/cfg.json/base.json":     {Data: []byte(`{}`)},
+			},
+			roots:   []string{"app"},
+			forward: []string{"shared/cfg.json/tsconfig.json", "shared/cfg.json/base.json"},
+		},
+		{
 			name: "a backslash in the field is a separator",
 			snapshot: fstest.MapFS{
 				"a/package.json":  {Data: []byte(`{"tsconfig":".\\custom.json"}`)},

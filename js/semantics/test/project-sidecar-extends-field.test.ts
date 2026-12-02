@@ -201,4 +201,17 @@ describe("tsconfig extends of \".\" and \"..\" through the package.json tsconfig
     assert.equal(cycleDiagnostics(response).length, 0, JSON.stringify(response.coverage.diagnostics));
   });
 
+  test("a field that resolves to the repository root is not a file named .json at the root (#1154)", withinTenSeconds, async () => {
+    const { response, exitCode } = await scan([
+      file("tsconfig.json", JSON.stringify({ compilerOptions: bundler })),
+      file(".json", JSON.stringify({ extends: "./d/tsconfig.json" })),
+      file("d/package.json", JSON.stringify({ tsconfig: ".." })),
+      file("d/tsconfig.json", JSON.stringify({ extends: ".", include: ["src"] })),
+      file("d/src/a.ts", `export const a = 1;\n`),
+    ]);
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(cycleDiagnostics(response).length, 0, JSON.stringify(response.coverage.diagnostics));
+  });
+
 });
