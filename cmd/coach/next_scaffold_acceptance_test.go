@@ -178,26 +178,29 @@ var _ = Describe("The create-next-app scaffold is the committed proof that a sta
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 		})
 
-		It("reports no layer violation, and names the import unresolved, when the alias is not the scaffold's", func() {
-			toolchain := newTSToolchain(true)
-			repo := nextScaffoldRepo(nextLayersPolicy, map[string]string{
-				"app/domain/model.ts": "export const model = 1;\n",
-				"app/ui/view.ts":      "import { model } from \"@/app/domain/model\";\n\nexport const view = model + 1;\n",
-			})
-			base := runGitInRepo(repo, "rev-parse", "HEAD")
-			commitFile(repo, "app/domain/model.ts", "import { view } from \"@nope/app/ui/view\";\n\nexport const model = view;\n")
+		DescribeTable("reports no layer violation for an import through an alias the scaffold does not resolve, and says which kind of miss it is",
+			func(specifier string, diagnosticKind string) {
+				toolchain := newTSToolchain(true)
+				repo := nextScaffoldRepo(nextLayersPolicy, map[string]string{
+					"app/domain/model.ts": "export const model = 1;\n",
+					"app/ui/view.ts":      "import { model } from \"@/app/domain/model\";\n\nexport const view = model + 1;\n",
+				})
+				base := runGitInRepo(repo, "rev-parse", "HEAD")
+				commitFile(repo, "app/domain/model.ts", "import { view } from \""+specifier+"\";\n\nexport const model = view;\n")
 
-			stdout, stderr, _ := toolchain.run(repo, "--base", base, "--project-language", "typescript", "--no-interactive", "--format=json")
+				stdout, stderr, _ := toolchain.run(repo, "--base", base, "--project-language", "typescript", "--no-interactive", "--format=json")
 
-			report := decodeCoachReport(stdout)
-			Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s stderr: %s", stdout, stderr)
-			Expect(layerViolationCount(report)).To(BeZero(), "project changes: %+v", report.ProjectChanges)
-			Expect(unresolvedEdgeCount(report)).To(BeNumerically(">=", 1), "%+v", report.ProjectCoverage.Counts)
-			kinds := []string{}
-			for _, diagnostic := range report.Diagnostics {
-				kinds = append(kinds, diagnostic.Kind)
-			}
-			Expect(kinds).To(ContainElement("project_import_unresolved"), "diagnostics: %+v", report.Diagnostics)
-		})
+				report := decodeCoachReport(stdout)
+				Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s stderr: %s", stdout, stderr)
+				Expect(layerViolationCount(report)).To(BeZero(), "project changes: %+v", report.ProjectChanges)
+				var kinds []string
+				for _, diagnostic := range report.Diagnostics {
+					kinds = append(kinds, diagnostic.Kind)
+				}
+				Expect(kinds).To(ContainElement(diagnosticKind), "diagnostics: %+v", report.Diagnostics)
+			},
+			Entry("a file the @/ alias claims and the repository does not have is unresolved", "@/app/ui/missing", "project_import_unresolved"),
+			Entry("a prefix no alias claims (~/ where the alias is @/) is taken for a package, so it is external and not evaluated", "~/app/ui/view", "project_external_imports_not_evaluated"),
+		)
 	})
 })

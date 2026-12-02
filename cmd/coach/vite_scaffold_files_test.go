@@ -67,7 +67,7 @@ func scaffoldDirectoryNames() []string {
 	Expect(err).NotTo(HaveOccurred())
 	var found []string
 	for _, entry := range entries {
-		if entry.IsDir() {
+		if entry.IsDir() && strings.HasPrefix(entry.Name(), "create-vite-") {
 			found = append(found, strings.TrimPrefix(entry.Name(), "create-vite-"))
 		}
 	}

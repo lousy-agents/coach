@@ -35,9 +35,13 @@ func readNextScaffoldManifest() scaffoldManifest {
 	return manifest
 }
 
-// nextScaffoldRepo commits the scaffold as generated with the policy and the extra files, and installs no compiler.
+// nextScaffoldRepo commits the scaffold as generated with the policy and the extra files, and installs no compiler. The
+// scaffold's own .gitignore ignores next-env.d.ts, which next dev and next build write, so a user's repository does not
+// track it and neither does this one; the fixture directory keeps it because it is generator output.
 func nextScaffoldRepo(policy string, extra map[string]string) string {
 	files := scaffoldFiles(nextScaffoldDirectory)
+	Expect(files[".gitignore"]).To(ContainSubstring("next-env.d.ts"), "the omission below is the scaffold's own")
+	delete(files, "next-env.d.ts")
 	files[coachConfigPath] = policy
 	for name, contents := range extra {
 		files[name] = contents
