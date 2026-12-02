@@ -582,6 +582,13 @@ against the input-file or input-byte budgets, so a repository that is mostly
 JavaScript still gets its TypeScript analysed and reports this cause, not a
 budget cause.
 
+A file under a dot directory is in the sidecar's input even when no `tsconfig.json` `include` reaches it, so `files_seen`
+counts it and the sidecar's model lists it. Where an `include` reaches a dot directory and an `exclude` (`".config/."` or
+`".config"`) removes the file, the program, the analysed count, source scope and the exit code leave it out, and the report
+reads complete (#1116). A `d.ts` sibling that a nested `files` list does not name is listed in the same way. An ordinary
+directory with the same exclude (`cfg/.`) behaves differently: a first-party source that no tsconfig lists reads incomplete
+(exit `3`), because a dot directory is never first-party. The difference is in the listing and the count, not a coverage gap.
+
 The remedy is in the `tsconfig.json`, not in the policy: stop it from listing
 the JavaScript files. An `include` of the TypeScript files (`"include":
 ["src/**/*.ts"]`, or the TypeScript directory), an `exclude` of the JavaScript
