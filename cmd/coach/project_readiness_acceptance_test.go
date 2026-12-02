@@ -254,12 +254,15 @@ var _ = Describe("coach codesignal --baseline --check-project --project-language
 	})
 
 	DescribeTable("lists an uncommitted package-manager setup input at the repository root as a relevant dirty path even when the selected root is nested (SA-280-027)",
-		func(relPath, contents string) {
+		func(relPath, contents string, committed bool) {
 			repo := newTempGitRepo()
 			commitFile(repo, "app/package.json", `{"name":"example","version":"1.0.0","devDependencies":{"typescript":"7.0.2"}}`+"\n")
 			writeInstalledTypescriptUnder(repo, "app", "7.0.2")
 			commitFile(repo, "app/tsconfig.json", `{"compilerOptions":{}}`+"\n")
 			commitFile(repo, "project.json", `{"schema_version":"1","roots":["app"]}`+"\n")
+			if committed {
+				commitFile(repo, relPath, "{}\n")
+			}
 			writeWorktreeFile(repo, relPath, contents)
 			writeWorktreeFile(repo, "unrelated.txt", "not a setup input\n")
 
@@ -275,9 +278,10 @@ var _ = Describe("coach codesignal --baseline --check-project --project-language
 			Expect(doc.DirtyWorktree.Paths).NotTo(ContainElement("unrelated.txt"),
 				"a nested selected root must not make every uncommitted path relevant")
 		},
-		Entry(".npmrc", ".npmrc", "# comment-only npmrc; not a registry redirect\n"),
-		Entry("bunfig.toml", "bunfig.toml", "telemetry = false\n"),
-		Entry("bun.lock", "bun.lock", "{\n  \"lockfileVersion\": 0,\n}\n"),
+		Entry(".npmrc", ".npmrc", "# comment-only npmrc; not a registry redirect\n", false),
+		Entry("bunfig.toml", "bunfig.toml", "telemetry = false\n", false),
+		// An untracked install lockfile is what Coach's own remedy writes, so only a modified one is a change (worktree_not_clean_scope_acceptance_test.go).
+		Entry("bun.lock, modified", "bun.lock", "{\n  \"lockfileVersion\": 0,\n}\n", true),
 	)
 
 	When("HEAD has a committed directory named package.json and no package.json blob, with no policy committed", func() {
