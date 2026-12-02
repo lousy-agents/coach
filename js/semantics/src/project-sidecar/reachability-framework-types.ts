@@ -34,7 +34,7 @@ export function recordUnavailableFrameworkTypes(
   }
 }
 
-function importedModuleSpecifier(statement: astns.Statement, ast: typeof astns): astns.StringLiteral | undefined {
+export function importedModuleSpecifier(statement: astns.Statement, ast: typeof astns): astns.StringLiteral | undefined {
   if (ast.isImportDeclaration(statement) && ast.isStringLiteral(statement.moduleSpecifier)) {
     return statement.moduleSpecifier;
   }
@@ -48,7 +48,7 @@ function importedModuleSpecifier(statement: astns.Statement, ast: typeof astns):
   return undefined;
 }
 
-function registryFrameworkOf(specifier: string): (typeof REACHABILITY_FRAMEWORK_PACKAGES)[number] | undefined {
+export function registryFrameworkOf(specifier: string): (typeof REACHABILITY_FRAMEWORK_PACKAGES)[number] | undefined {
   return REACHABILITY_FRAMEWORK_PACKAGES.find(
     (framework) => specifier === framework.packageName || specifier.startsWith(`${framework.packageName}/`),
   );

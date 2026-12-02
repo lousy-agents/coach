@@ -57,6 +57,7 @@ var tsReachabilityGapDiagnosticCodes = map[string]bool{
 	"ts_reachability_local_call_not_followed_gap": true,
 	"ts_reachability_type_only_gap":               true,
 	"ts_reachability_unresolved_type_gap":         true,
+	domain.TSGapUntracedRouteReceiver:             true,
 }
 
 // TypeScriptReachabilityHasGap is whether diagnostics hold a hop the depth-1 reachability walk deliberately left
@@ -70,6 +71,12 @@ func TypeScriptReachabilityHasGap(diagnostics []Diagnostic) bool {
 // diagnostic is raised per registration site, so the count is the number of such handlers.
 func TypeScriptUnsearchedHandlerCount(diagnostics []Diagnostic) int {
 	return domain.CountDiagnostics(diagnostics, domain.IsUnenteredHandlerGap)
+}
+
+// TypeScriptUntracedRouteCallCount is how many route-shaped calls, on a receiver neither its types nor its import trace, the
+// search could not enter. One diagnostic is raised per source line, so the count is a floor.
+func TypeScriptUntracedRouteCallCount(diagnostics []Diagnostic) int {
+	return domain.CountDiagnostics(diagnostics, domain.IsUntracedRouteGap)
 }
 
 // TypeScriptDynamicImportCallGapCount is how many calls, inside handlers the walk did enter, go through a dynamic import and

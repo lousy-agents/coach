@@ -123,6 +123,7 @@ export const GAP_UNRESOLVED_HANDLER = "ts_reachability_unresolved_handler_gap";
 export const GAP_LOCAL_CALL_NOT_FOLLOWED = "ts_reachability_local_call_not_followed_gap";
 export const GAP_TYPE_ONLY = "ts_reachability_type_only_gap";
 export const GAP_UNRESOLVED_TYPE = "ts_reachability_unresolved_type_gap";
+export const GAP_UNTRACED_ROUTE_RECEIVER = "ts_reachability_untraced_route_receiver_gap";
 
 /** Raised once per registry framework package (REACHABILITY_FRAMEWORK_PACKAGES) a program imports while that package's
  * types did not resolve. pkg/projectmodel mirrors it as TSFrameworkTypesUnavailable; it is not a per-hop gap, so it is
@@ -131,6 +132,8 @@ export const FRAMEWORK_TYPES_UNAVAILABLE = "ts_reachability_framework_types_unav
 
 interface FrameworkPackage {
   packageName: string;
+  /** "route" for a package whose app or router registers routes, "sink" for one whose client is a data-layer sink. */
+  role: "route" | "sink";
   /** What the search could not do without the package's types, completing "types for <package> were not available to
    * the scan; ...". */
   unsearched: string;
@@ -138,9 +141,10 @@ interface FrameworkPackage {
 
 /** Packages whose routes or sinks the reachability search recognises only through their types. */
 export const REACHABILITY_FRAMEWORK_PACKAGES: readonly FrameworkPackage[] = [
-  { packageName: "express", unsearched: "routes registered on it were not searched" },
+  { packageName: "express", role: "route", unsearched: "routes registered on it were not searched" },
   ...REACHABILITY_SINK_CLASSES.map((sink) => ({
     packageName: sink.moduleSpecifier,
+    role: "sink" as const,
     unsearched: "calls through it were not searched for the data layer",
   })),
 ];
@@ -153,4 +157,9 @@ export const REACHABILITY_GAP_DIAGNOSTIC_CODES = [
   GAP_LOCAL_CALL_NOT_FOLLOWED,
   GAP_TYPE_ONLY,
   GAP_UNRESOLVED_TYPE,
+  GAP_UNTRACED_ROUTE_RECEIVER,
 ] as const;
+
+/** Methods a call on a receiver the types do not trace is treated as registering a route with: the route registration methods,
+ * and use, which mounts middleware or a router at a path. */
+export const UNTRACED_ROUTE_METHODS: ReadonlySet<string> = new Set([...ROUTE_REGISTRATION_METHODS, "use"]);

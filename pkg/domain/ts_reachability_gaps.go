@@ -13,6 +13,9 @@ const DiagTSFrameworkTypesUnavailable = "ts_reachability_framework_types_unavail
 const (
 	TSGapUnresolvedHandler = "ts_reachability_unresolved_handler_gap"
 	TSGapDynamicImport     = "ts_reachability_dynamic_import_gap"
+	// TSGapUntracedRouteReceiver is raised for a call in a file importing express that has a route registration's shape (a
+	// route method or use, a string-literal path, a function passed after it) on a receiver the types do not trace.
+	TSGapUntracedRouteReceiver = "ts_reachability_untraced_route_receiver_gap"
 
 	tsHandlerDynamicImportMessagePrefix = "route handler is resolved through a dynamic import"
 )
@@ -37,4 +40,9 @@ func CountDiagnostics(diagnostics []Diagnostic, match func(Diagnostic) bool) int
 		}
 	}
 	return count
+}
+
+// IsUntracedRouteGap is whether d says a route-shaped call on a receiver the search could not trace went unsearched.
+func IsUntracedRouteGap(d Diagnostic) bool {
+	return d.Code == TSGapUntracedRouteReceiver
 }

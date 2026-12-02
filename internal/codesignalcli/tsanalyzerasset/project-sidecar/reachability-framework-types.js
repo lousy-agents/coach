@@ -17,7 +17,7 @@ export function recordUnavailableFrameworkTypes(sf, project, snapshot, acc, comp
         acc.recordPackageGap(FRAMEWORK_TYPES_UNAVAILABLE, `types for ${framework.packageName} were not available to the scan; ${framework.unsearched}`, framework.packageName, sf, snapshot);
     }
 }
-function importedModuleSpecifier(statement, ast) {
+export function importedModuleSpecifier(statement, ast) {
     if (ast.isImportDeclaration(statement) && ast.isStringLiteral(statement.moduleSpecifier)) {
         return statement.moduleSpecifier;
     }
@@ -28,7 +28,7 @@ function importedModuleSpecifier(statement, ast) {
     }
     return undefined;
 }
-function registryFrameworkOf(specifier) {
+export function registryFrameworkOf(specifier) {
     return REACHABILITY_FRAMEWORK_PACKAGES.find((framework) => specifier === framework.packageName || specifier.startsWith(`${framework.packageName}/`));
 }
 function moduleTypesResolved(specifier, project) {
