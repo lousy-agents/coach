@@ -55,6 +55,9 @@ func classifySourceFiles(dir, headSHA, buildTarget, scope string, files []gitrep
 }
 
 func classifyFilename(file gitrepo.SelectedFile) string {
+	if isUnderTestdata(file.Path) {
+		return Excluded
+	}
 	if isTestPath(file) {
 		return TestOnly
 	}

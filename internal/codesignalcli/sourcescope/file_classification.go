@@ -8,6 +8,9 @@ import (
 )
 
 func classifySourceFile(file gitrepo.SelectedFile, goProduction map[string]bool, buildTarget string, configs tsConfigSet, hasTSConfig bool) string {
+	if isUnderTestdata(file.Path) {
+		return Excluded
+	}
 	switch file.Language {
 	case semantics.LanguageGo:
 		if goProduction[file.Path] {
