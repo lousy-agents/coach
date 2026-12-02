@@ -152,7 +152,24 @@ var _ = Describe("coach codesignal --baseline --suggest-project-config refuses a
 			defaultRoute, "", ".lousy-agents/coach.json"),
 	)
 
-	DescribeTable("when the policy is already there, says so instead of naming a command that refuses to replace it",
+	DescribeTable("when something that is not a file is already at the target, says so and names moving it aside first",
+		func(flags []string, existing, wantNext string) {
+			repo := repoFor("go")
+			commitFile(repo, existing+"/keep.txt", "not a policy\n")
+
+			_, stderr, exitCode := run(repo, invocation{language: "go", flags: flags})
+
+			Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
+			Expect(string(stderr)).To(Equal(goSuggestRefusal(wantNext)))
+			Expect(string(stderr)).NotTo(ContainSubstring("the policy is already there"))
+		},
+		Entry("a directory at the default path", nil, ".lousy-agents/coach.json",
+			".lousy-agents/coach.json already exists and is not a file, so no policy can be written there. Move it aside, then ask a person to run this in a terminal where CI is unset, without --no-interactive: coach codesignal --baseline --suggest-project-config\nThen review and commit .lousy-agents/coach.json, and rerun your scan here (for example: coach codesignal --baseline).\n"),
+		Entry("a directory at an --output path", []string{"--output", "d/p.json"}, "d/p.json",
+			"d/p.json already exists and is not a file, so no policy can be written there. Move it aside, then ask a person to run this in a terminal where CI is unset, without --no-interactive: coach codesignal --baseline --suggest-project-config --output d/p.json\nThen review and commit d/p.json, and rerun your scan here (for example: coach codesignal --baseline --project-config d/p.json).\n"),
+	)
+
+	DescribeTable("when a file is already at the target, says only that, and what to do if it is the policy",
 		func(flags []string, existing, wantNext string) {
 			repo := repoFor("go")
 			commitFile(repo, existing, `{"schema_version":"1","roots":["."]}`+"\n")
@@ -163,9 +180,9 @@ var _ = Describe("coach codesignal --baseline --suggest-project-config refuses a
 			Expect(string(stderr)).To(Equal(goSuggestRefusal(wantNext)))
 		},
 		Entry("the default path", nil, ".lousy-agents/coach.json",
-			".lousy-agents/coach.json already exists, so the policy is already there.\nReview and commit .lousy-agents/coach.json, and rerun your scan here (for example: coach codesignal --baseline).\n"),
+			".lousy-agents/coach.json already exists.\nIf it is your policy, review and commit .lousy-agents/coach.json, and rerun your scan here (for example: coach codesignal --baseline).\n"),
 		Entry("an --output path", []string{"--output", "policy.json"}, "policy.json",
-			"policy.json already exists, so the policy is already there.\nReview and commit policy.json, and rerun your scan here (for example: coach codesignal --baseline --project-config policy.json).\n"),
+			"policy.json already exists.\nIf it is your policy, review and commit policy.json, and rerun your scan here (for example: coach codesignal --baseline --project-config policy.json).\n"),
 	)
 
 	It("does not advertise --no-interactive on the Go suggest usage line, where the flag can only refuse", func() {
