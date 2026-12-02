@@ -67,7 +67,7 @@ func parseSnapshotLsTreeEntry(entry string) (listedEntry, error) {
 	}
 	parsedSize, err := strconv.ParseInt(fields[3], 10, 64)
 	if err != nil {
-		return listedEntry{path: p, kind: fields[1], symlink: fields[0] == gitSymlinkMode}, nil
+		return listedEntry{path: p, kind: fields[1]}, nil
 	}
 	return listedEntry{path: p, kind: fields[1], size: parsedSize, symlink: fields[0] == gitSymlinkMode}, nil
 }

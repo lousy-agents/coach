@@ -5,10 +5,9 @@ import (
 	"strings"
 )
 
-// applyTSConfigSymlinkRefusals adds each refusal's cause to the model and drops only what the refusal itself caused for that
-// config: an extends cycle that is the config extending itself, and a report that names the base it could not read, by its
-// path or by the extends as written. Any
-// other report on that config, a syntax error of its own included, is kept.
+// applyTSConfigSymlinkRefusals adds each refusal's cause to the model and drops only what the refusal itself caused: an
+// extends cycle that is the config extending itself, and a report that names the base it could not read, by its path or by
+// the extends as written. Any other report, a syntax error of the config's own included, is kept.
 func applyTSConfigSymlinkRefusals(model Model, refusals []symlinkRefusal) Model {
 	if len(refusals) == 0 {
 		return model
@@ -23,19 +22,18 @@ func applyTSConfigSymlinkRefusals(model Model, refusals []symlinkRefusal) Model 
 		}
 	}
 	model.Coverage.Diagnostics = kept
-	model.Coverage = canonicalCoverage(model.Coverage)
 	return model
 }
 
+// causedByRefusal is whether d only follows from r. The analyzer reports a base it could not read on the config at the
+// head of the chain, which for a refusal in a base it reached through another extends is not the config r is reported on,
+// so that report is matched by the path or spec it names, on any config; a self-extending cycle is matched on r's config.
 func causedByRefusal(d Diagnostic, r symlinkRefusal) bool {
-	if d.Path != r.cause.Path {
-		return false
-	}
 	switch d.Code {
 	case tsExtendsCycleCode:
-		return strings.Contains(d.Message, "cycle: "+d.Path+" -> "+d.Path+";")
+		return d.Path == r.cause.Path && strings.Contains(d.Message, "cycle: "+d.Path+" -> "+d.Path+";")
 	case tsConfigDiagnosticCode:
-		return strings.Contains(d.Message, r.reached) || (r.spec != "" && strings.Contains(d.Message, "'"+r.spec+"'"))
+		return strings.Contains(d.Message, "'"+r.reached+"'") || strings.Contains(d.Message, "'"+r.spec+"'")
 	}
 	return false
 }

@@ -5,17 +5,17 @@ import (
 	"path"
 )
 
-// firstRefusal runs resolve against view with an empty record and returns the first path it was refused, if any.
-func firstRefusal(view fs.FS, resolve func(fs.FS)) (string, bool) {
+// firstRefusal runs resolve against view with an empty record and, when the resolution failed, returns the first path it
+// was refused. A resolution that probed a link and then read another candidate (extends "./base" with base a linked
+// directory and base.json a file) read its config, so nothing was refused.
+func firstRefusal(view fs.FS, resolve func(fs.FS) bool) (refusedPath, bool) {
 	refusing, ok := view.(linkRefusingFS)
 	if !ok {
-		resolve(view)
-		return "", false
+		return refusedPath{}, false
 	}
 	*refusing.refused = nil
-	resolve(refusing)
-	if len(*refusing.refused) == 0 {
-		return "", false
+	if resolve(refusing) || len(*refusing.refused) == 0 {
+		return refusedPath{}, false
 	}
 	return (*refusing.refused)[0], true
 }

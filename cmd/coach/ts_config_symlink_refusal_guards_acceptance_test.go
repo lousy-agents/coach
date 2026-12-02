@@ -100,9 +100,9 @@ var _ = Describe("coach codesignal names a symlinked tsconfig exactly where it r
 	It("Key B B1: names nothing for an extends whose first candidate is a link when it reads the next one", func() {
 		report, exitCode := scanSymlinkShape(symlinkShape{
 			files: map[string]string{
-				"pkg/tsconfig.json":    `{"extends":"./base"}`,
-				"pkg/base.json":        `{"include":["src"]}`,
-				"shared/tsconfig.json": `{}`,
+				"pkg/tsconfig.json": `{"extends":"./base"}`,
+				"pkg/base.json":     `{"include":["src"]}`,
+				"shared/notes.txt":  "not a config\n",
 			},
 			symlinks: map[string]string{"pkg/base": "../shared"},
 			labelled: []string{"pkg/src/a.ts"},
@@ -118,7 +118,7 @@ var _ = Describe("coach codesignal names a symlinked tsconfig exactly where it r
 			files: map[string]string{
 				"pkg/tsconfig.json":  `{"extends":"./base.json","include":["src"]}`,
 				"pkg/base.json":      `{"extends":"./linkdir/tsconfig.json"}`,
-				"real/tsconfig.json": `{"compilerOptions":{"strict":true}}`,
+				"real/tsconfig.json": `{"include":["../pkg/src"]}`,
 			},
 			symlinks: map[string]string{"pkg/linkdir": "../real"},
 			labelled: []string{"pkg/src/a.ts"},
