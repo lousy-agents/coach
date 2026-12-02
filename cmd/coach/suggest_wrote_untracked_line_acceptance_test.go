@@ -10,17 +10,17 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-const wroteUntrackedPolicyLine = "coach codesignal: wrote .lousy-agents/coach.json (untracked). The next scan reads it from disk; commit it to share it. Next: coach codesignal --baseline"
+const wroteUntrackedPolicyLine = "coach codesignal: wrote .lousy-agents/coach.json (untracked). The next scan reads it from disk. Next: commit .lousy-agents/coach.json, then coach codesignal --baseline"
 
-const wroteReplacesCommittedPolicyLine = "coach codesignal: wrote .lousy-agents/coach.json (it replaces the committed copy). The next scan reads it from disk; commit it to share it. Next: coach codesignal --baseline"
+const wroteReplacesCommittedPolicyLine = "coach codesignal: wrote .lousy-agents/coach.json (it replaces the committed copy). The next scan reads it from disk. Next: commit .lousy-agents/coach.json, then coach codesignal --baseline"
 
-const wroteCustomPolicyLine = "coach codesignal: wrote custom.json (untracked). A scan reads it only with --project-config custom.json; commit it to share it. Next: coach codesignal --baseline --project-config custom.json"
+const wroteCustomPolicyLine = "coach codesignal: wrote custom.json (untracked). A scan reads it only with --project-config custom.json. Next: commit custom.json, then coach codesignal --baseline --project-config custom.json"
 
 // The line for a path the terminal cannot show: the whole withheld line, its index-state note included.
-const wroteUnprintablePolicyLine = "coach codesignal: wrote a policy whose name is not printed here, because it holds a character a terminal cannot show. (untracked) A scan reads it only with --project-config and the same path; commit it to share it. Next: coach codesignal --baseline --project-config with that path."
+const wroteUnprintablePolicyLine = "coach codesignal: wrote a policy whose name is not printed here, because it holds a character a terminal cannot show. (untracked) A scan reads it only with --project-config and the same path. Next: commit it, then coach codesignal --baseline --project-config with that path."
 
 // The line for a path with a space: the path is one shell word in the written slot and in both next-step slots.
-const wroteSpacePolicyLine = "coach codesignal: wrote 'cfg dir/my policy.json' (untracked). A scan reads it only with --project-config 'cfg dir/my policy.json'; commit it to share it. Next: coach codesignal --baseline --project-config 'cfg dir/my policy.json'"
+const wroteSpacePolicyLine = "coach codesignal: wrote 'cfg dir/my policy.json' (untracked). A scan reads it only with --project-config 'cfg dir/my policy.json'. Next: commit 'cfg dir/my policy.json', then coach codesignal --baseline --project-config 'cfg dir/my policy.json'"
 
 // Approving a TypeScript --suggest-project-config candidate says what was written, where, and the next step. The
 // "(untracked)" word is only printed when the file really is untracked. The claim that the next scan reads the file from

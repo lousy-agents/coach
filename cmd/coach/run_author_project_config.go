@@ -42,7 +42,7 @@ var tsAuthoringRootBudgets = projectmodel.GoBudgets{
 // path is acceptable in that text where it would not be in the envelope.
 func runAuthorProjectConfigTypeScript(dir string, f codesignalFlags, stdout, stderr *os.File, ports scanPorts) int {
 	if reason := interactiveRefusalReason(f, os.Stdin); reason != "" {
-		fmt.Fprintf(stderr, "%s: %s; refusing to enter guided policy authoring or write a policy config. Draft the schema-1 project-config document yourself, have a human review and commit it, then rerun with --project-config <path>.\n", authorTSUsagePrefix, reason)
+		fmt.Fprintf(stderr, "coach codesignal: %s, so Coach will not ask for or write a policy here. %s\n", authoringRefusalLead(reason), authoringRefusalNextStep(f))
 		return 2
 	}
 	return authorProjectConfigTypeScript(dir, f, os.Stdin, stdout, stderr, ports)
@@ -120,4 +120,13 @@ func authorProjectConfigTypeScript(dir string, f codesignalFlags, stdin, stdout,
 
 	result := configauthoring.Author(root, stdin, stderr, stdout, discovered, outputPath, outputSet, ensureDefaultSuggestDir, readAuthoringSources)
 	return reportAuthoringResult(result, stderr)
+}
+
+// authoringRefusalLead is the reason as the refusal sentence says it: a missing terminal is "no terminal is available", and a
+// run the user or CI marked non-interactive keeps the interactivity rule's own words.
+func authoringRefusalLead(reason string) string {
+	if reason == noTerminalReason {
+		return "no terminal is available"
+	}
+	return reason
 }

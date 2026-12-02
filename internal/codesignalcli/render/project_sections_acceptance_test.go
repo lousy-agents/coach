@@ -89,7 +89,8 @@ var _ = Describe("RenderText project scope, provenance, and next-actions section
 
 		It("renders the complete_no_match sentence that does not imply compliance", func() {
 			text := ReportText(report)
-			Expect(text).To(ContainSubstring("Complete scan found no configured covered match."))
+			Expect(text).To(ContainSubstring("No layer findings in files inside declared layers."))
+			Expect(text).NotTo(ContainSubstring("Complete scan found no configured covered match"))
 			Expect(text).NotTo(ContainSubstring("No active CodeSignal findings."))
 			Expect(text).NotTo(ContainSubstring("compliant"))
 			Expect(text).NotTo(ContainSubstring("clean architecture"))
@@ -161,7 +162,7 @@ var _ = Describe("RenderText project scope, provenance, and next-actions section
 
 			text := ReportText(report)
 			Expect(text).To(ContainSubstring("No active CodeSignal findings, but the analysis is incomplete"))
-			Expect(text).NotTo(ContainSubstring("Complete scan found no configured covered match."))
+			Expect(text).NotTo(ContainSubstring("No layer findings in files inside declared layers"))
 		})
 	})
 

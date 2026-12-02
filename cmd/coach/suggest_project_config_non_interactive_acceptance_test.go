@@ -107,7 +107,7 @@ var _ = Describe("coach codesignal --baseline --suggest-project-config refuses a
 				Expect(string(stderr)).To(Equal(goSuggestRefusal(defaultRoute)))
 			} else {
 				Expect(string(stderr)).To(ContainSubstring("this invocation is non-interactive (--no-interactive, or a non-empty CI environment variable)"))
-				Expect(string(stderr)).To(ContainSubstring("refusing to enter guided policy authoring"), "the TypeScript refusal is unchanged; stderr: %s", stderr)
+				Expect(string(stderr)).To(ContainSubstring("Run this once in a terminal: coach codesignal --baseline --project-language typescript --suggest-project-config."), "the TypeScript refusal names the one terminal command (A2b); stderr: %s", stderr)
 			}
 		},
 		Entry("Go, CI=1 alone, on a terminal", invocation{language: "go", terminal: true, env: []string{"CI=1"}}),
