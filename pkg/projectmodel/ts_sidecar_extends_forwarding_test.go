@@ -239,13 +239,25 @@ func TestSidecarForwardsExtendsTargetsWithinTheSnapshot(t *testing.T) {
 			forward: []string{"shared/cfg.json/tsconfig.json", "shared/cfg.json/base.json"},
 		},
 		{
-			name: "a package.json that starts with a byte order mark still has its field followed",
+			name: "a package.json that starts with a byte order mark has its field left unread, as the compiler in the sidecar leaves it (a known difference from tsc)",
 			snapshot: fstest.MapFS{
 				"a/package.json":  {Data: append([]byte{0xEF, 0xBB, 0xBF}, []byte(`{"tsconfig":"./custom.json"}`)...)},
 				"a/tsconfig.json": {Data: []byte(`{"extends":"."}`)},
 				"a/custom.json":   {Data: []byte(`{}`)},
 			},
-			forward: []string{"a/custom.json"},
+			withhold: []string{"a/custom.json"},
+		},
+		{
+			name: "a field that ends in a slash, outside the roots, still has the directory's tsconfig.json followed",
+			snapshot: fstest.MapFS{
+				"app/package.json":     {Data: []byte(`{"tsconfig":"../shared/"}`)},
+				"app/x.json":           {Data: []byte(`{"extends":"."}`)},
+				"app/tsconfig.json":    {Data: []byte(`{"extends":"./x.json"}`)},
+				"shared/tsconfig.json": {Data: []byte(`{"extends":"./base.json"}`)},
+				"shared/base.json":     {Data: []byte(`{}`)},
+			},
+			roots:   []string{"app"},
+			forward: []string{"shared/tsconfig.json", "shared/base.json"},
 		},
 		{
 			name: "a backslash in the field is a separator",

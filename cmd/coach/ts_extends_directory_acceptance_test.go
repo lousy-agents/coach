@@ -114,4 +114,16 @@ var _ = Describe("coach codesignal --project-language typescript reads an extend
 		Expect(took).To(BeNumerically("<", 30*time.Second), "the scan ran to its sidecar timeout")
 	})
 
+	It("names the cycle, and returns, when a config in a top-level directory extends \".\" and the directory's field is \"..\"", func() {
+		codes, _, took := tsExtendsDirectoryScan(map[string]string{
+			"package.json":          tsRootPackageJSON(""),
+			"tsconfig.json":         `{"extends":"./pkg/tsconfig.app.json","include":["src"]}`,
+			"pkg/package.json":      `{"tsconfig":".."}`,
+			"pkg/tsconfig.app.json": `{"extends":"."}`,
+		})
+
+		Expect(codes).To(ContainElement("ts_extends_cycle"))
+		Expect(took).To(BeNumerically("<", 30*time.Second), "the scan ran to its sidecar timeout")
+	})
+
 })

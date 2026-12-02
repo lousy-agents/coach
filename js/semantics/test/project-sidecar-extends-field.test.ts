@@ -214,7 +214,10 @@ describe("tsconfig extends of \".\" and \"..\" through the package.json tsconfig
     assert.equal(cycleDiagnostics(response).length, 0, JSON.stringify(response.coverage.diagnostics));
   });
 
-  test("a package.json that starts with a byte order mark still has its tsconfig field followed, as tsc follows it (#1154)", withinTenSeconds, async () => {
+  // Known difference (#1154): tsc follows the tsconfig field of a package.json that starts with a UTF-8 byte order mark, but
+  // the compiler inside the sidecar does not, so the sidecar must not follow it either: following it here would send a
+  // config that the compiler then extends onto itself, which hangs. The false cycle this reports is the safe side of it.
+  test("a package.json that starts with a byte order mark has its tsconfig field left unread, as the compiler in the sidecar leaves it (#1154)", withinTenSeconds, async () => {
     const { response, exitCode } = await scan([
       file("a/package.json", `\uFEFF${JSON.stringify({ tsconfig: "./custom.json" })}`),
       file("a/tsconfig.json", JSON.stringify({ extends: ".", compilerOptions: bundler })),
@@ -222,7 +225,7 @@ describe("tsconfig extends of \".\" and \"..\" through the package.json tsconfig
     ]);
     assert.equal(exitCode, 0, JSON.stringify(response));
 
-    assert.equal(cycleDiagnostics(response).length, 0, JSON.stringify(response.coverage.diagnostics));
+    assert.match(cycleDiagnostics(response)[0]?.message ?? "", /a\/tsconfig\.json -> a\/tsconfig\.json/, JSON.stringify(response.coverage.diagnostics));
   });
 
   test("a loop through the root's tsconfig.json, closed by a field of \"..\" in a top-level directory, is found from a config that extends \".\" (#1154)", withinTenSeconds, async () => {
