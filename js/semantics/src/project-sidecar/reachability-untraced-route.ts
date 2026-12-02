@@ -5,10 +5,15 @@ import type { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import { frameworkTypesResolved, registryFrameworkOf } from "./reachability-framework-types.js";
 import { importedModuleSpecifier } from "./reachability-import-specifiers.js";
 import { receiverHasMethod } from "./reachability-handler-like.js";
-import { GAP_UNREAD_ROUTE_PATH, GAP_UNTRACED_ROUTE_RECEIVER, ROUTE_REGISTRATION_METHODS } from "./reachability-registry.js";
+import {
+  GAP_UNREAD_ROUTE_PATH,
+  GAP_UNTRACED_ROUTE_RECEIVER,
+  REACHABILITY_FRAMEWORK_PACKAGES,
+  ROUTE_REGISTRATION_METHODS,
+} from "./reachability-registry.js";
 import { looksLikeRouteRegistration, routePathKind } from "./reachability-route-shape.js";
 import type { AstCompiler } from "./reachability-types.js";
-import type { ProjectSnapshot } from "./vfs.js";
+import { VIRTUAL_ROOT, type ProjectSnapshot } from "./vfs.js";
 
 /** What a file's imports of route framework packages say: whether it has any, as a value or as a type only (`import type
  * { Router } from "express"` is how a file that is handed its router usually says so), and whether all of their types
@@ -31,16 +36,21 @@ export function routeImportsOf(sf: astns.SourceFile, project: Project, compiler:
 }
 
 /** The gap a route-shaped call (see looksLikeRouteRegistration) that the search will not enter raises: one on a receiver the
- * types do not trace, or a typed route registration whose path the scan cannot read. A typed call with a route path is a
- * route the search enters, and so raises none. */
-export function unsearchedRouteCallGap(call: astns.CallExpression, project: Project, compiler: AstCompiler): string | undefined {
+ * types do not trace, in a file that sees express's types, or a typed route registration whose path the scan cannot read,
+ * in such a file or on a receiver whose type express's declarations give, wherever it was imported from. A typed call with
+ * a route path is a route the search enters, and so raises none. */
+export function unsearchedRouteCallGap(
+  call: astns.CallExpression,
+  project: Project,
+  compiler: AstCompiler,
+  routeImports: RouteImports,
+): string | undefined {
   if (!looksLikeRouteRegistration(call, project, compiler)) return undefined;
   const callee = call.expression as astns.PropertyAccessExpression;
-  if (!receiverHasMethod(callee, project)) return GAP_UNTRACED_ROUTE_RECEIVER;
-  if (ROUTE_REGISTRATION_METHODS.has(callee.name.text) && routePathKind(call.arguments[0], project, compiler) === "unread") {
-    return GAP_UNREAD_ROUTE_PATH;
-  }
-  return undefined;
+  const fileSeesExpress = routeImports.imports && routeImports.typesVisible;
+  if (!receiverHasMethod(callee, project)) return fileSeesExpress ? GAP_UNTRACED_ROUTE_RECEIVER : undefined;
+  if (!ROUTE_REGISTRATION_METHODS.has(callee.name.text) || routePathKind(call.arguments[0], project, compiler) !== "unread") return undefined;
+  return fileSeesExpress || receiverTypeFromRoutePackage(callee, project) ? GAP_UNREAD_ROUTE_PATH : undefined;
 }
 
 const UNSEARCHED_ROUTE_REASONS: Record<string, string> = {
@@ -71,3 +81,16 @@ export function recordUnsearchedRouteCall(
     snapshot,
   );
 }
+
+/** Whether the receiver's type is declared by a route package's own declarations (express, or its @types packages), as a
+ * router imported from another file is, so its registrations are routes though the registering file imports no express. */
+function receiverTypeFromRoutePackage(callee: astns.PropertyAccessExpression, project: Project): boolean {
+  const declaration = project.checker.getTypeAtLocation(callee.expression)?.getSymbol()?.declarations?.[0]?.resolve(project);
+  if (!declaration) return false;
+  const path = declaration.getSourceFile().path;
+  return ROUTE_PACKAGE_DIRECTORIES.some((directory) => path.startsWith(`${VIRTUAL_ROOT}/node_modules/${directory}/`));
+}
+
+const ROUTE_PACKAGE_DIRECTORIES = REACHABILITY_FRAMEWORK_PACKAGES.filter((framework) => framework.role === "route").flatMap(
+  (framework) => [framework.packageName, `@types/${framework.packageName}`, `@types/${framework.packageName}-serve-static-core`],
+);

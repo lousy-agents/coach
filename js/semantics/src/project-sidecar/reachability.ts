@@ -75,8 +75,8 @@ function collectRouteRegistrations(
     if (ast.isCallExpression(node)) {
       if (isRouteRegistrationCall(node, project, compiler)) {
         processRouteRegistration(node, sf, project, snapshot, acc, compiler);
-      } else if (routeImports.imports && routeImports.typesVisible) {
-        const gap = unsearchedRouteCallGap(node, project, compiler);
+      } else {
+        const gap = unsearchedRouteCallGap(node, project, compiler, routeImports);
         if (gap) recordUnsearchedRouteCall(node, gap, sf, snapshot, acc, ast);
       }
     }

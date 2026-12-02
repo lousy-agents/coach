@@ -1,8 +1,9 @@
 import { frameworkTypesResolved, registryFrameworkOf } from "./reachability-framework-types.js";
 import { importedModuleSpecifier } from "./reachability-import-specifiers.js";
 import { receiverHasMethod } from "./reachability-handler-like.js";
-import { GAP_UNREAD_ROUTE_PATH, GAP_UNTRACED_ROUTE_RECEIVER, ROUTE_REGISTRATION_METHODS } from "./reachability-registry.js";
+import { GAP_UNREAD_ROUTE_PATH, GAP_UNTRACED_ROUTE_RECEIVER, REACHABILITY_FRAMEWORK_PACKAGES, ROUTE_REGISTRATION_METHODS, } from "./reachability-registry.js";
 import { looksLikeRouteRegistration, routePathKind } from "./reachability-route-shape.js";
+import { VIRTUAL_ROOT } from "./vfs.js";
 export function routeImportsOf(sf, project, compiler) {
     const found = { imports: false, typesVisible: true };
     for (const statement of sf.statements) {
@@ -16,18 +17,19 @@ export function routeImportsOf(sf, project, compiler) {
     return found;
 }
 /** The gap a route-shaped call (see looksLikeRouteRegistration) that the search will not enter raises: one on a receiver the
- * types do not trace, or a typed route registration whose path the scan cannot read. A typed call with a route path is a
- * route the search enters, and so raises none. */
-export function unsearchedRouteCallGap(call, project, compiler) {
+ * types do not trace, in a file that sees express's types, or a typed route registration whose path the scan cannot read,
+ * in such a file or on a receiver whose type express's declarations give, wherever it was imported from. A typed call with
+ * a route path is a route the search enters, and so raises none. */
+export function unsearchedRouteCallGap(call, project, compiler, routeImports) {
     if (!looksLikeRouteRegistration(call, project, compiler))
         return undefined;
     const callee = call.expression;
+    const fileSeesExpress = routeImports.imports && routeImports.typesVisible;
     if (!receiverHasMethod(callee, project))
-        return GAP_UNTRACED_ROUTE_RECEIVER;
-    if (ROUTE_REGISTRATION_METHODS.has(callee.name.text) && routePathKind(call.arguments[0], project, compiler) === "unread") {
-        return GAP_UNREAD_ROUTE_PATH;
-    }
-    return undefined;
+        return fileSeesExpress ? GAP_UNTRACED_ROUTE_RECEIVER : undefined;
+    if (!ROUTE_REGISTRATION_METHODS.has(callee.name.text) || routePathKind(call.arguments[0], project, compiler) !== "unread")
+        return undefined;
+    return fileSeesExpress || receiverTypeFromRoutePackage(callee, project) ? GAP_UNREAD_ROUTE_PATH : undefined;
 }
 const UNSEARCHED_ROUTE_REASONS = {
     [GAP_UNTRACED_ROUTE_RECEIVER]: "registers handlers on a receiver that could not be traced to express, so they were not searched. To clear this,",
@@ -42,4 +44,14 @@ export function recordUnsearchedRouteCall(call, code, sf, snapshot, acc, ast) {
     const file = snapshot.toRepoPath(sf.path) ?? sf.fileName;
     acc.recordGap(code, `${file}: ${site} at line ${line} ${UNSEARCHED_ROUTE_REASONS[code]} run without --fail-on-incomplete-coverage, or remove required_layer, which turns the bypass search off.`, call, sf, snapshot);
 }
+/** Whether the receiver's type is declared by a route package's own declarations (express, or its @types packages), as a
+ * router imported from another file is, so its registrations are routes though the registering file imports no express. */
+function receiverTypeFromRoutePackage(callee, project) {
+    const declaration = project.checker.getTypeAtLocation(callee.expression)?.getSymbol()?.declarations?.[0]?.resolve(project);
+    if (!declaration)
+        return false;
+    const path = declaration.getSourceFile().path;
+    return ROUTE_PACKAGE_DIRECTORIES.some((directory) => path.startsWith(`${VIRTUAL_ROOT}/node_modules/${directory}/`));
+}
+const ROUTE_PACKAGE_DIRECTORIES = REACHABILITY_FRAMEWORK_PACKAGES.filter((framework) => framework.role === "route").flatMap((framework) => [framework.packageName, `@types/${framework.packageName}`, `@types/${framework.packageName}-serve-static-core`]);
 //# sourceMappingURL=reachability-untraced-route.js.map

@@ -41,9 +41,10 @@ export function registryFrameworkOf(specifier: string): (typeof REACHABILITY_FRA
   );
 }
 
-/** Whether the import's module resolves to declarations, and, for an import of the package itself, each export the registry
- * recognises the package through resolves to a declaration of its own. A subpath such as @prisma/client/runtime/library
- * does not carry those exports, so only its resolving is asked. */
+/** Whether the import's module resolves to declarations, and, for an import of the package itself or of a subpath that may
+ * bind one of the exports the registry recognises the package through (@prisma/client/edge binding PrismaClient), each of
+ * those exports resolves to a declaration of its own. A subpath imported only for other names, such as a type from
+ * @prisma/client/runtime/library, does not carry those exports, so only its resolving is asked. */
 export function frameworkTypesResolved(
   specifier: astns.StringLiteral,
   framework: (typeof REACHABILITY_FRAMEWORK_PACKAGES)[number],
@@ -52,7 +53,8 @@ export function frameworkTypesResolved(
 ): boolean {
   const moduleSymbol = project.checker.getSymbolAtLocation(specifier);
   if (!moduleSymbol || (moduleSymbol.declarations?.length ?? 0) === 0) return false;
-  if (specifier.text !== framework.packageName || framework.requiredExports.length === 0) return true;
+  if (framework.requiredExports.length === 0) return true;
+  if (specifier.text !== framework.packageName && !mayBindRequiredExport(specifier, framework.requiredExports, compiler.ast)) return true;
   const exports = project.checker.getExportsOfModule(moduleSymbol);
   return framework.requiredExports.every((name) => {
     const exported = exports.find((symbol) => symbol.name === name);
@@ -62,3 +64,20 @@ export function frameworkTypesResolved(
   });
 }
 
+
+/** Whether the statement holding specifier may bind one of names: an import or re-export that names one, or whose bindings
+ * cannot be read from its syntax (a default or namespace import, export *, a require). */
+function mayBindRequiredExport(specifier: astns.StringLiteral, names: readonly string[], ast: typeof astns): boolean {
+  const statement = specifier.parent;
+  if (ast.isImportDeclaration(statement)) {
+    const clause = statement.importClause;
+    if (!clause) return false;
+    if (clause.name || !clause.namedBindings || !ast.isNamedImports(clause.namedBindings)) return true;
+    return clause.namedBindings.elements.some((element) => names.includes((element.propertyName ?? element.name).text));
+  }
+  if (ast.isExportDeclaration(statement)) {
+    if (!statement.exportClause || !ast.isNamedExports(statement.exportClause)) return true;
+    return statement.exportClause.elements.some((element) => names.includes((element.propertyName ?? element.name).text));
+  }
+  return true;
+}
