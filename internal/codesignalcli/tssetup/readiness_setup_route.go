@@ -52,7 +52,9 @@ func routedPrepareCompiler(action projectreadiness.NextAction, readiness project
 	case !menuOffersExecutableChoice(menu):
 		action.Executable = false
 		action.Choices = nil
-		action.Detail = WithheldChoicesSummary(menu.Withheld)
+		if tstoolchain.GuidanceOf(readiness.Checks.Compiler) == "" {
+			action.Detail = WithheldChoicesSummary(menu.Withheld)
+		}
 	case tstoolchain.GuidanceOf(readiness.Checks.Compiler) == "":
 		action.Detail = ScanSetupOfferRemediation(readiness.Checks.Compiler.Code, menu, policy)
 	}
