@@ -16,5 +16,11 @@
     {
       "template": "app-router"
     }
+  ],
+  "create_react_router": "8.5.3",
+  "react_router_scaffolds": [
+    {
+      "template": "default"
+    }
   ]
 }
