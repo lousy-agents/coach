@@ -12,9 +12,10 @@ import (
 const jsListedNotAnalysedCode = "project_sources_listed_not_analysed"
 
 // The JavaScript side of the G9 rule (#1065): a JavaScript-family file in the TypeScript program's own rootFiles is a
-// first-party source Coach does not analyse, so project coverage is incomplete. A file that only an import reaches is
-// not listed. The expectations are written from the brief before the rows were run.
-var _ = Describe("A TypeScript project with allowJs names the JavaScript files its tsconfig lists, and only those", Label("ts-project-backend"), func() {
+// first-party source Coach does not analyse, so project coverage is incomplete. A file that only an import reaches is not
+// listed, and js_in_program_acceptance_test.go counts it on its own (#1180). The expectations are written from the brief
+// before the rows were run.
+var _ = Describe("A TypeScript project with allowJs names the JavaScript files its tsconfig lists", Label("ts-project-backend"), func() {
 	const rootPolicy = `{"schema_version":"1","roots":["."]}` + "\n"
 	const plainJSX = "export const Clock = () => null;\n"
 
@@ -68,25 +69,6 @@ var _ = Describe("A TypeScript project with allowJs names the JavaScript files i
 			Expect(jsListedMessages(coverage.Diagnostics)).To(ConsistOf("2 JavaScript files are part of this project and Coach analyses TypeScript only, so rules did not read them"), "%+v", coverage.Diagnostics)
 			Expect(coverage.Complete).To(BeFalse(), "two listed JavaScript-family files were not analysed: %+v", coverage)
 			Expect(outcome.exitCode).To(Equal(3), "stderr: %s", outcome.stderr)
-		},
-		scopes,
-	)
-
-	DescribeTable("row (c): a .js file reached only by an import from a .ts file is not counted",
-		func(scope []string) {
-			repo := tsRepoWithPolicy(rootPolicy, map[string]string{
-				"tsconfig.json": `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10","allowJs":true},"include":["src/index.ts"]}` + "\n",
-				"src/index.ts":  "import { h } from \"./helper\";\nexport const I = h;\n",
-				"src/helper.js": "exports.h = 1;\n",
-			})
-
-			outcome := scan(repo, scope)
-
-			coverage := decodeCoachReport(outcome.stdout).ProjectCoverage
-			Expect(coverage).NotTo(BeNil(), "stdout: %.400s", outcome.stdout)
-			Expect(jsListedMessages(coverage.Diagnostics)).To(BeEmpty(), "helper.js is reached by an import, not listed: %+v", coverage.Diagnostics)
-			Expect(coverage.Complete).To(BeTrue(), "%+v", coverage)
-			Expect(outcome.exitCode).To(Equal(0), "stderr: %s", outcome.stderr)
 		},
 		scopes,
 	)
