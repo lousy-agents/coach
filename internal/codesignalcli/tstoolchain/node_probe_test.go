@@ -55,3 +55,17 @@ func TestANodeProbeIsGivenTheMiseProbeEnvironmentAndNothingElse(t *testing.T) {
 		t.Errorf("the probe's environment lacks MISE_DATA_DIR, which a shim needs to find the user's tools:\n%s", environment)
 	}
 }
+
+func TestANodeProbeThatCannotHaveADirectoryOfItsOwnDoesNotRunAtAll(t *testing.T) {
+	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
+	marker := filepath.Join(t.TempDir(), "ran")
+
+	_, _, err := runNodeProbe(context.Background(), probeScript(t, `echo ran > `+marker))
+
+	if err == nil {
+		t.Fatal("runNodeProbe = nil error, want a probe that has no directory of its own refused")
+	}
+	if _, statErr := os.Stat(marker); statErr == nil {
+		t.Fatal("the probe ran without a directory of its own")
+	}
+}
