@@ -209,6 +209,15 @@ var _ = Describe("coach codesignal --project-language typescript names each rout
 			`  superagent.delete("/x", (err: unknown) => console.log(err));`,
 			`}`,
 		), `superagent.delete("/x")`, 6),
+		Entry("N1: an http.get with a URL in a string parameter and a callback, a known residual false alarm of a path the scan cannot read", untracedSource(
+			`import express from "express";`,
+			``,
+			`export const app = express;`,
+			`declare const http: any;`,
+			`export function fetchUsers(url: string): void {`,
+			`  http.get(url, (res: unknown) => console.log(res));`,
+			`}`,
+		), `http.get(url)`, 6),
 		Entry("a cache key that starts with a slash, the known residual false alarm of a check that cannot see types", untracedSource(
 			`import express from "express";`,
 			``,

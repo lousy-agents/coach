@@ -227,6 +227,51 @@ var _ = Describe("coach codesignal --project-language typescript does not drop a
 		}, 0),
 	)
 
+	DescribeTable("K1: an import that binds PrismaClient from a subpath whose generated client is not committed is the framework-types cause",
+		func(subpath string) {
+			report, exitCode := scan(tsProjectTSConfigJSON, map[string]string{
+				"vendor/prisma-client/package.json": `{"name":"@prisma/client","types":"index.d.ts"}`,
+				"vendor/prisma-client/index.d.ts":   "export * from \".prisma/client/default\";\n",
+				"vendor/prisma-client/edge.d.ts":    "export * from \".prisma/client/edge\";\n",
+				"pkg/handlers/bypass.ts":            prismaHandlersFile("@prisma/client/" + subpath),
+			})
+
+			Expect(frameworkTypesMessages(report)).To(Equal([]string{
+				"types for @prisma/client were not available to the scan (imported by pkg/handlers/bypass.ts); calls through it were not searched for the data layer",
+			}))
+			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+			Expect(exitCode).To(Equal(3))
+		},
+		Entry("the edge client", "edge"),
+		Entry("the index entry", "index"),
+	)
+
+	It("N4: names a delegate destructured from a generated client in a source directory, which only its declaring file ties to PrismaClient", func() {
+		report, exitCode := scan(tsProjectTSConfigJSON, map[string]string{
+			"pkg/generated/prisma/index.d.ts": tsGeneratedPrismaClientDTS,
+			"pkg/handlers/bypass.ts": untracedSource(
+				`import { PrismaClient } from "../generated/prisma";`,
+				``,
+				`const prisma = new PrismaClient();`,
+				``,
+				`interface App {`,
+				`  get(path: string, handler: (req: unknown, res: unknown) => void): void;`,
+				`}`,
+				`declare const app: App;`,
+				``,
+				`export async function getUsersBypass(req: unknown, res: unknown): Promise<void> {`,
+				`  const { user } = prisma;`,
+				`  await user.findMany();`,
+				`  console.log(req, res);`,
+				`}`,
+				`app.get("/users-bypass", getUsersBypass);`,
+			),
+		})
+
+		Expect(unmatchedSinkCallGaps(report)).To(Equal([]string{unmatchedPrismaCall("user.findMany", 12)}))
+		Expect(exitCode).To(Equal(3))
+	})
+
 	It("raises nothing for a project with no Prisma client", func() {
 		report, exitCode := scan(tsProjectTSConfigJSON, map[string]string{
 			"pkg/handlers/plain.ts": "export function hello(): string {\n  return \"hi\";\n}\n",

@@ -91,7 +91,57 @@ var _ = Describe("coach codesignal --project-language typescript reads a route p
 		},
 		Entry("g3: a path passed in as a string", ``, `router.get(routePath, getUsers);`, "router.get(routePath)"),
 		Entry("g4: a template literal that starts with a substitution", `const BASE = "/api";`, "router.get(`${BASE}/users`, getUsers);", "router.get(`${BASE}/users`)"),
+		Entry("N4: a path cast to any", ``, `router.get(routePath as any, getUsers);`, "router.get(routePath as any)"),
+		Entry("N4: a path typed as a union of strings", `declare const either: "/users" | "/people";`, `router.get(either, getUsers);`, "router.get(either)"),
+		Entry("K3: an array of paths held in a variable", `declare const paths: string[];`, `router.get(paths, getUsers);`, "router.get(paths)"),
 	)
+
+	DescribeTable("K3: searches a typed route whose path is an array of route paths or a regular expression, and finds its bypass",
+		func(registration string) {
+			report, _, exitCode := scan(typedRouterSource(``, registration))
+
+			Expect(layerBypassChangeCount(report)).To(Equal(1))
+			Expect(projectDiagnosticMessages(report, unreadRoutePathGapCode)).To(BeEmpty())
+			Expect(exitCode).To(Equal(0))
+		},
+		Entry("an array literal of paths", `router.get(["/users", "/people"], getUsers);`),
+		Entry("a regular expression literal", `router.get(/^\/users$/, getUsers);`),
+	)
+
+	It("K2: names a typed router imported from another file, whose path it cannot read, though the registering file imports no express", func() {
+		repo := newTempGitRepo()
+		commitUntracedRouteLab(repo, "pkg/handlers/register.ts", untracedSource(
+			`import { PrismaClient } from "@prisma/client";`,
+			`import { router } from "./router";`,
+			``,
+			`const prisma = new PrismaClient();`,
+			`async function getUsers(req: unknown, res: unknown): Promise<void> {`,
+			`  await prisma.user.findMany();`,
+			`  console.log(req, res);`,
+			`}`,
+			`export function registerUsers(routePath: string): void {`,
+			`  router.get(routePath, getUsers);`,
+			`}`,
+		), true)
+		commitFile(repo, "pkg/handlers/router.ts", "import express from \"express\";\n\nexport const router = express();\n")
+		stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--no-interactive", "--format=json", "--fail-on-incomplete-coverage")
+		Expect(stdout).NotTo(BeEmpty(), "stderr: %s", stderr)
+		report := decodeCoachReport(stdout)
+
+		Expect(projectDiagnosticMessages(report, unreadRoutePathGapCode)).To(Equal([]string{
+			"pkg/handlers/register.ts: " + unreadRoutePathMessage("pkg/handlers/register.ts", "router.get(routePath)", 10),
+		}))
+		Expect(exitCode).To(Equal(3))
+	})
+
+	It("N4: raises no unread-path gap for a typed use whose path it cannot read, since use is not a route the search enters", func() {
+		report, _, _ := scan(typedRouterSource(
+			`function mw(req: unknown, res: unknown, next: () => void): void {`+"\n"+`  next();`+"\n"+`}`,
+			`router.use(routePath, mw);`,
+		))
+
+		Expect(projectDiagnosticMessages(report, unreadRoutePathGapCode)).To(BeEmpty())
+	})
 
 	DescribeTable("names a route-shaped call with a non-literal path on an untraced receiver",
 		func(registration, call string) {
