@@ -223,6 +223,8 @@ var _ = Describe("EvaluateTypeScriptLayerViolations", func() {
 			Expect(diagnostics[0].Path).To(Equal("pkg/handlers/h.ts"))
 			Expect(diagnostics[0].Message).To(ContainSubstring(`"pkg/db/d"`))
 			Expect(diagnostics[0].Message).To(ContainSubstring("did not resolve"))
+			Expect(diagnostics[0].Message).To(ContainSubstring("this import could not be resolved, so it was not checked against the layer rules"))
+			Expect(diagnostics[0].Message).NotTo(ContainSubstring("the layer verdict is incomplete"), "the coverage is complete, so the message must not say the verdict is incomplete")
 			Expect(diagnostics[0].Location).NotTo(BeNil())
 			Expect(diagnostics[0].Location.StartRow).To(Equal(uint(9)))
 		})
