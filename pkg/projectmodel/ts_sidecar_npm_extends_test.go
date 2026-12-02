@@ -1,6 +1,7 @@
 package projectmodel
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -110,5 +111,70 @@ func TestNameNpmPackageExtendsKeepsDiagnosticsInCanonicalOrder(t *testing.T) {
 
 	if got[0].Message != other.Message {
 		t.Fatalf("the reworded diagnostic sorts after %q, as the model's own order does: %+v", other.Message, got)
+	}
+}
+
+func TestNameNpmPackageExtendsGivesABareNameWithNoExtensionNoRelativeHint(t *testing.T) {
+	model := Model{Coverage: Coverage{Diagnostics: []Diagnostic{configDiagnostic("File 'my-tsconfig' not found.")}}}
+
+	got := nameNpmPackageExtends(model, npmSnapshot(`{"extends":"my-tsconfig"}`)).Coverage.Diagnostics[0].Message
+
+	if !strings.HasPrefix(got, "tsconfig.app.json extends 'my-tsconfig', which is in an npm package.") || strings.Contains(got, "written './") {
+		t.Fatalf("a bare name with no .json is a package name, with no hint to write it as a file: %q", got)
+	}
+}
+
+func TestNameNpmPackageExtendsKeepsTheCompilersTextForAChainPastTheWalkBound(t *testing.T) {
+	long := fstest.MapFS{}
+	for i := 0; i <= maxTSSidecarExtendsTargets+10; i++ {
+		long[chainConfig(i)] = &fstest.MapFile{Data: []byte(`{"extends":"./` + chainConfig(i+1) + `"}`)}
+	}
+	long[chainConfig(maxTSSidecarExtendsTargets+11)] = &fstest.MapFile{Data: []byte(npmConfig)}
+
+	test := npmExtendsCase{name: "past the bound", diagnostic: Diagnostic{Code: "ts_config_diagnostic", Message: npmNotFound, Path: chainConfig(0)}, snapshot: long, renamed: false}
+
+	expectRenamed(t, test)
+}
+
+func chainConfig(i int) string { return "c" + strconv.Itoa(i) + ".json" }
+
+func TestNameNpmPackageExtendsNamesTheConfigNearestTheLeafThenTheFirstListed(t *testing.T) {
+	tests := []struct {
+		name     string
+		snapshot fstest.MapFS
+		want     string
+	}{
+		{"two bases at the same depth: the first listed", fstest.MapFS{
+			npmConfigDir: {Data: []byte(`{"extends":["./a.json","./b.json"]}`)},
+			"a.json":     {Data: []byte(npmConfig)},
+			"b.json":     {Data: []byte(npmConfig)},
+		}, "a.json extends"},
+		{"a deeper base listed first and a nearer one second: the nearer", fstest.MapFS{
+			npmConfigDir: {Data: []byte(`{"extends":["./a.json","./b.json"]}`)},
+			"a.json":     {Data: []byte(`{"extends":"./deep.json"}`)},
+			"deep.json":  {Data: []byte(npmConfig)},
+			"b.json":     {Data: []byte(npmConfig)},
+		}, "b.json extends"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			model := Model{Coverage: Coverage{Diagnostics: []Diagnostic{configDiagnostic(npmNotFound)}}}
+
+			got := nameNpmPackageExtends(model, test.snapshot).Coverage.Diagnostics[0].Message
+
+			if !strings.HasPrefix(got, test.want) {
+				t.Fatalf("want a message that starts %q, got %q", test.want, got)
+			}
+		})
+	}
+}
+
+func TestNameNpmPackageExtendsDoesNotSayFilesWereAnalysedWhenNoneWere(t *testing.T) {
+	model := Model{Coverage: Coverage{Counts: map[string]int{"files_analyzed": 0}, Diagnostics: []Diagnostic{configDiagnostic(npmNotFound)}}}
+
+	got := nameNpmPackageExtends(model, npmSnapshot(npmConfig)).Coverage.Diagnostics[0].Message
+
+	if strings.Contains(got, "still analysed") || !strings.Contains(got, "No file of this project was analysed") {
+		t.Fatalf("with no file analysed the message says so: %q", got)
 	}
 }
