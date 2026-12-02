@@ -13,6 +13,9 @@ import (
 	"github.com/lousy-agents/coach/pkg/projectmodel"
 )
 
+// coldCacheRemedy is the remedy for a Go scan whose deadline passed while packages loaded, as the strategist ruled it.
+const coldCacheRemedy = "Warm the Go build cache first (`go build ./...` in each module the roots cover); this caches the standard library and dependencies. The project's own packages are compiled on every scan. If it still exceeds the deadline, the machine is too loaded or the roots too wide: re-run on a quieter machine or narrow the roots."
+
 // budgetCodes are the three causes a Go scan reports when its deadline passes.
 var budgetCodes = []string{
 	projectmodel.DiagCallGraphBudgetExceeded,
@@ -28,8 +31,7 @@ func expectTrueBudgetAdvice(message string) {
 	GinkgoHelper()
 	Expect(message).To(ContainSubstring("in a Go project the deadline can pass while Go packages are loading"), "what is known, and said of Go alone because the layer-bypass code is shared with TypeScript")
 	Expect(message).To(ContainSubstring("cold Go build cache"))
-	Expect(message).To(ContainSubstring("go build ./..."), "the remedy that warms the cache")
-	Expect(message).To(ContainSubstring("less loaded"), "the other remedy, named beside the first")
+	Expect(message).To(ContainSubstring(coldCacheRemedy), "the remedy, as ruled, warms the build cache and names the quieter machine or the narrower roots")
 	Expect(message).NotTo(MatchRegexp(`because the machine`), "load is a remedy here, not a cause Coach knows")
 }
 
@@ -84,11 +86,11 @@ var _ = Describe("the advice for a Go scan whose deadline passed is true about t
 
 	It("keeps what each message already says about the result and the policy's roots", func() {
 		Expect(budgetAdvice(domain.Coverage{Diagnostics: []domain.Diagnostic{{Code: projectmodel.DiagLayerBypassBudgetExceeded}}}, projectmodel.DiagLayerBypassBudgetExceeded)).
-			To(And(ContainSubstring("does not mean there is no bypass"), ContainSubstring("narrow the policy's roots")))
+			To(And(ContainSubstring("does not mean there is no bypass"), ContainSubstring("narrow the roots")))
 		Expect(budgetAdvice(domain.Coverage{Diagnostics: []domain.Diagnostic{{Code: projectmodel.DiagReachabilityBudgetExceeded}}}, projectmodel.DiagReachabilityBudgetExceeded)).
-			To(And(ContainSubstring("does not mean there is none"), ContainSubstring("narrow the policy's roots")))
+			To(And(ContainSubstring("does not mean there is none"), ContainSubstring("narrow the roots")))
 		Expect(budgetAdvice(domain.Coverage{Diagnostics: []domain.Diagnostic{{Code: projectmodel.DiagCallGraphBudgetExceeded}}}, projectmodel.DiagCallGraphBudgetExceeded)).
-			To(And(ContainSubstring("call facts are partial"), ContainSubstring("narrow the policy's roots")))
+			To(And(ContainSubstring("call facts are partial"), ContainSubstring("narrow the roots")))
 	})
 
 	It("gives the same true advice when a cold Go build cache used the deadline while packages were loading", func() {
