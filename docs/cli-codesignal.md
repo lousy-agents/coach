@@ -622,11 +622,13 @@ the policy's `roots` to the directories you want covered, or convert the file to
 TypeScript. Narrowing clears the cause only where a `tsconfig.json` sits under the
 narrowed root; without one the scan reports `ts_no_project_config` instead.
 Narrowing is a statement of what Coach covers: files outside the roots
-are not analysed, an import that leaves the roots is reported as not evaluated
-(`project_import_unresolved` where a layer policy applies), and a layer rule cannot
-see a forbidden dependency that passes through a file outside the roots. Turning
-`allowJs` off (and `checkJs` with it, if it is set, because `checkJs` without
-`allowJs` is an error, TS5052) is presented as a change to the build, with its consequences: a
+are not analysed, and a layer rule cannot see a forbidden dependency that passes
+through a file outside the roots. Where a layer policy applies, an import that
+leaves the roots is reported as not evaluated (`project_import_unresolved`); with
+no layer policy nothing is reported. Turning `allowJs` off is presented as a change
+to the build, with its consequences. Turn `checkJs` off with it: `checkJs` with
+`allowJs` explicitly false is an error (TS5052), and `checkJs` with `allowJs` absent
+turns `allowJs` on, so the file stays in the program. The consequences: a
 TypeScript file that imports the JavaScript then fails to compile under
 `noImplicitAny` (TS7016) unless you add a declaration file for it, and `tsc` stops
 copying the JavaScript into `outDir`, so the build output loses it unless something
@@ -637,8 +639,9 @@ JavaScript file imports is not counted, because Coach names JavaScript by path a
 reads none of it, so the count can be lower than the number of JavaScript files `tsc`
 lists. A first-party workspace package reached through a symlink in `node_modules`
 is not counted, because the sidecar's mirror of workspace packages does not carry
-JavaScript. In both cases a scan can read complete while `tsc` holds such a file in the
-program.
+JavaScript. In the symlink case a scan can read complete while `tsc` holds such a file in
+the program; in the JavaScript-only chain the scan is already incomplete, because the
+first JavaScript file in it counts.
 
 For a file the project lists, the remedy is in the `tsconfig.json`, not in the policy: stop it from listing
 the JavaScript files. An `include` of the TypeScript files (`"include":
