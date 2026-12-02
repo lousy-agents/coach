@@ -9,6 +9,8 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"github.com/lousy-agents/coach/pkg/codesignal"
 )
 
 const handlersRegisteringAFunction = "package handlers\n\nimport (\n\t\"net/http\"\n\n\t\"example.com/app/pkg/db\"\n)\n\nfunc Use(w http.ResponseWriter, r *http.Request) {\n\t_ = db.Name\n}\n\nfunc Register() {\n\thttp.HandleFunc(\"/\", Use)\n}\n"
@@ -157,8 +159,11 @@ var _ = Describe("coach codesignal says on its first screen whether project cove
 	DescribeTable("a layer violation keeps its lifecycle when only the layer-bypass search could not run, because the Go toolchain is missing (#1211)",
 		func(diff bool) {
 			stdout, _ := healthyFirstScreenLab().scan(diff, onlyGitOnPath())
+			header := firstScreen(string(stdout))
 
 			Expect(projectSummaryLine.FindString(string(stdout))).To(And(ContainSubstring("active=1"), ContainSubstring("unknown=0")))
+			Expect(header).To(ContainSubstring("not evaluated: architecture.layer_bypass"), "the first screen still discloses the search that did not run")
+			Expect(header).NotTo(ContainSubstring(codesignal.LayerViolationRuleID), "the import rule ran")
 		},
 		Entry("--baseline", false),
 		Entry("--base", true),
