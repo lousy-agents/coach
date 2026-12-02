@@ -9,7 +9,7 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// An extends of ".." reads the package.json of the directory it names. A package.json that a committed symlink points at
+// An extends of "." reads the package.json of the directory it names. A package.json that a committed symlink points at
 // a file outside the repository is not read: the scan is not allowed to see the host's files, whatever they say (#1166).
 var _ = Describe("coach codesignal labels a file by a package.json tsconfig field only from inside the repository (#1166)", func() {
 	It("ignores a package.json that is a symlink to a file outside the repository", func() {

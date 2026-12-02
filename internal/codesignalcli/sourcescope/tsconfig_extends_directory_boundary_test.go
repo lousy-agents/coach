@@ -68,14 +68,56 @@ func TestDirectoryTSConfigTargetNeverReadsAPackageJSONThroughASymlinkOutOfTheSna
 	expectTarget(t, snapshot, directory, filepath.Join(directory, "tsconfig.json"))
 }
 
-func TestDirectoryTSConfigTargetReadsAPackageJSONThroughASymlinkThatStaysInTheSnapshot(t *testing.T) {
+// The project analysis reads the git tree, where a symlink is only its link text, so it never reads a package.json that
+// is one. Source scope has to agree or it labels files the project analysis does not list (#1166).
+func TestDirectoryTSConfigTargetIgnoresAPackageJSONThatIsASymlinkEvenInsideTheSnapshot(t *testing.T) {
 	snapshot, directory, _ := boundaryFixture(t)
 	writeManifest(t, filepath.Join(snapshot, "shared", "package.json"), `{"tsconfig":"./custom.json"}`)
 	if err := os.Symlink(filepath.Join(snapshot, "shared", "package.json"), filepath.Join(directory, "package.json")); err != nil {
 		t.Fatal(err)
 	}
 
-	expectTarget(t, snapshot, directory, filepath.Join(directory, "custom.json"))
+	expectTarget(t, snapshot, directory, filepath.Join(directory, "tsconfig.json"))
+}
+
+// A field that names a path outside the snapshot is never looked up on the host: whether the file is there must not
+// change the answer, or a repository could probe the host's paths.
+func TestDirectoryTSConfigTargetNeverLooksUpAFieldTargetOutsideTheSnapshot(t *testing.T) {
+	snapshot, directory, outside := boundaryFixture(t)
+	writeManifest(t, filepath.Join(directory, "package.json"), `{"tsconfig":"../../outside/custom.json"}`)
+	if _, err := os.Stat(filepath.Join(outside, "custom.json")); err != nil {
+		t.Fatal(err)
+	}
+
+	expectTarget(t, snapshot, directory, filepath.Join(directory, "tsconfig.json"))
+}
+
+// A field that names the snapshot root is only the root's tsconfig.json: "<root>.json" beside the snapshot is not read.
+func TestDirectoryTSConfigTargetReadsOnlyTheRootsTSConfigForAFieldThatNamesTheRoot(t *testing.T) {
+	snapshot, directory, _ := boundaryFixture(t)
+	writeManifest(t, filepath.Join(directory, "package.json"), `{"tsconfig":".."}`)
+	writeManifest(t, snapshot+".json", "{}")
+
+	expectTarget(t, snapshot, directory, filepath.Join(snapshot, "tsconfig.json"))
+}
+
+func TestDirectoryTSConfigTargetNeverReadsAFieldTargetUnderNodeModules(t *testing.T) {
+	snapshot, directory, _ := boundaryFixture(t)
+	writeManifest(t, filepath.Join(directory, "package.json"), `{"tsconfig":"./node_modules/pkg"}`)
+	writeManifest(t, filepath.Join(directory, "node_modules", "pkg.json"), "{}")
+
+	expectTarget(t, snapshot, directory, filepath.Join(directory, "tsconfig.json"))
+}
+
+func TestDirectoryTSConfigTargetNeverReadsAFieldTargetThatIsASymlink(t *testing.T) {
+	snapshot, directory, _ := boundaryFixture(t)
+	writeManifest(t, filepath.Join(directory, "package.json"), `{"tsconfig":"./linked.json"}`)
+	writeManifest(t, filepath.Join(directory, "other.json"), "{}")
+	if err := os.Symlink(filepath.Join(directory, "other.json"), filepath.Join(directory, "linked.json")); err != nil {
+		t.Fatal(err)
+	}
+
+	expectTarget(t, snapshot, directory, filepath.Join(directory, "tsconfig.json"))
 }
 
 func TestDirectoryTSConfigTargetReadsAPackageJSONWhenTheSnapshotRootIsReachedThroughASymlink(t *testing.T) {
