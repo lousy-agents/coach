@@ -533,11 +533,11 @@ foreign-repository TypeScript journey.
 
 ### Coach does not read node_modules
 
-Coach analyses the files committed at HEAD (or the working tree with `--worktree`) and does not analyse anything under `node_modules`. When the compiler in use is the project's own package, Coach reads `node_modules/typescript/package.json`, the native package's `package.json` under `node_modules/@typescript/`, the JavaScript API under `node_modules/typescript/dist`, and the native `lib/tsc` binary, which it runs. An unreadable compiler package fails the scan's setup; under the mise origins the compiler comes from mise. Framework types and configuration that an npm package supplies are not analysis input, and each section that names a remedy links here.
+Coach analyses the files committed at HEAD (or the working tree with `--worktree`) and does not analyse anything under `node_modules`. The TypeScript compiler packages are the one exception. Coach reads `node_modules/typescript/package.json` for the installed version when it is present. When the compiler in use is the project's own package, Coach also reads the native package's `package.json` under `node_modules/@typescript/typescript-<os>-<arch>/`, reads the JavaScript API under `node_modules/typescript/dist`, and runs the native binary `lib/tsc` in that package, a sibling of `node_modules/typescript`. An unreadable compiler package fails the scan's setup. Framework types and configuration that an npm package supplies are not analysis input, and each section that names a remedy links here.
 
 ### Unsupported TypeScript
 
-When the compiler is the project's own install, the scan reads its package from `node_modules`, as [Coach does not read node_modules](#coach-does-not-read-node_modules) explains.
+The compiler that runs depends on the origin, as [Coach does not read node_modules](#coach-does-not-read-node_modules) explains. Under the project origin, it is the project's own package. Under the mise origins, it is mise's own copy, and the project's `node_modules/typescript/package.json` is read only for its version, when it is installed.
 
 When no supported TypeScript compiler is available, Coach says the way out on three surfaces: the `--check-project` readiness text and its JSON `prepare_compiler` detail, the scan's stderr, and the `--prepare-compiler` line. The wording covers three cases:
 
@@ -1568,7 +1568,7 @@ The framework types for the TypeScript sinks come from `node_modules`, which Coa
 
 **Go.** A source is a local function with the `net/http.HandlerFunc` signature, `func(http.ResponseWriter, *http.Request)`. A sink is `(*database/sql.DB).Exec`, `(*database/sql.DB).ExecContext`, `(*database/sql.DB).Query`, or `(*database/sql.DB).QueryContext`, and nothing else: no `sql.Tx`, ORM, or other driver.
 
-**TypeScript.** A source is a handler passed to a route-registration call, `get`, `post`, `put`, `patch`, `delete`, or `all`, on a receiver that has that method. A sink is one of these `PrismaClient` methods, and only when the class resolves through `@prisma/client` in `node_modules`: `findMany`, `findFirst`, `findFirstOrThrow`, `findUnique`, `findUniqueOrThrow`, `create`, `createMany`, `createManyAndReturn`, `update`, `updateMany`, `updateManyAndReturn`, `upsert`, `delete`, `deleteMany`, `aggregate`, `count`, `groupBy`, `$queryRaw`, `$queryRawUnsafe`, `$executeRaw`, and `$executeRawUnsafe`.
+**TypeScript.** A source is a handler passed to a route-registration call, `get`, `post`, `put`, `patch`, `delete`, or `all`, on a receiver that has that method. A sink is one of these `PrismaClient` methods, and only when the class's declaration is in the snapshot: `findMany`, `findFirst`, `findFirstOrThrow`, `findUnique`, `findUniqueOrThrow`, `create`, `createMany`, `createManyAndReturn`, `update`, `updateMany`, `updateManyAndReturn`, `upsert`, `delete`, `deleteMany`, `aggregate`, `count`, `groupBy`, `$queryRaw`, `$queryRawUnsafe`, `$executeRaw`, and `$executeRawUnsafe`. A generated client whose declarations are not committed is not matched. That is a known gap, not evidence that the code is safe.
 
 No finding means no path between these sources and sinks was found, not that the layer is respected.
 
