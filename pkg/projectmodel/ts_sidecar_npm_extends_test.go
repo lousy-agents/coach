@@ -50,6 +50,10 @@ func TestNameNpmPackageExtendsRewordsOnlyABaseTheConfigNames(t *testing.T) {
 		}, true},
 		{"a relative path that is not under node_modules", configDiagnostic("Cannot read file 'missing-base.json'."), npmSnapshot(`{"extends":"./missing-base.json"}`), false},
 		{"a node_modules path the config does not name", configDiagnostic("Cannot read file 'node_modules/y/tsconfig.json'."), npmSnapshot(`{"extends":"./node_modules/x/tsconfig.json"}`), false},
+		{"a relative path into node_modules with no extension", configDiagnostic("File './node_modules/@x/p/tsconfig' not found."), npmSnapshot(`{"extends":"./node_modules/@x/p/tsconfig"}`), true},
+		{"a relative path to a package directory in node_modules", configDiagnostic("File './node_modules/@x/p' not found."), npmSnapshot(`{"extends":"./node_modules/@x/p"}`), true},
+		{"a missing relative file outside node_modules", configDiagnostic("File './missing' not found."), npmSnapshot(`{"extends":"./missing"}`), false},
+		{"a node_modules path the config does not write", configDiagnostic("File './node_modules/@x/q' not found."), npmSnapshot(`{"extends":"./node_modules/@x/p"}`), false},
 		{"a node_modules path written without a leading dot", configDiagnostic("Cannot read file 'node_modules/x/tsconfig.json'."), npmSnapshot(`{"extends":"node_modules/x/tsconfig.json"}`), false},
 		{"a base only a cycle of relative configs leads to", configDiagnostic(npmNotFound), fstest.MapFS{
 			npmConfigDir: {Data: []byte(`{"extends":"./a.json"}`)},
@@ -91,7 +95,7 @@ func TestNameNpmPackageExtendsSaysWhatWasAnalysedAndHintsAtARelativeFile(t *test
 
 	got := nameNpmPackageExtends(bare, npmSnapshot(`{"extends":"base.json"}`)).Coverage.Diagnostics[0].Message
 
-	for _, want := range []string{"The project's files were still analysed, and project rules ran on them, with only the settings Coach could read.", "If this scan used --fail-on-incomplete-coverage, run it without that flag", "with the settings this configuration states itself", "a file in this repository is written './base.json'"} {
+	for _, want := range []string{"If this scan used --fail-on-incomplete-coverage, run it without that flag", "with the settings this configuration states itself", "a file in this repository is written './base.json'"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("message lacks %q: %q", want, got)
 		}

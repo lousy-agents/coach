@@ -111,6 +111,47 @@ var _ = Describe("A tsconfig that extends an npm package names that cause (relea
 		Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
 	})
 
+	DescribeTable("names the cause for a relative path into node_modules written without an extension",
+		func(spec string) {
+			repo := tsRepoWithPolicy(viteRootsPolicy, map[string]string{
+				"tsconfig.json": `{"extends":"` + spec + `","include":["src"]}` + "\n",
+				"src/index.ts":  "export const value = 1;\n",
+			})
+
+			stdout, _, exitCode := tsBaselineWithFlag(repo)
+
+			report := decodeCoachReport(stdout)
+			Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s", stdout)
+			message, found := configDiagnosticMessage(report.ProjectCoverage.Diagnostics, "tsconfig.json")
+			Expect(found).To(BeTrue(), "diagnostics: %+v", report.ProjectCoverage.Diagnostics)
+			Expect(message).To(ContainSubstring("tsconfig.json extends '" + spec + "', which is in an npm package."))
+			Expect(message).NotTo(ContainSubstring("not found"))
+			Expect(exitCode).To(Equal(3))
+		},
+		Entry("a file without .json", "./node_modules/@x/p/tsconfig"),
+		Entry("a package directory", "./node_modules/@x/p"),
+	)
+
+	It("does not say a project analysed anything when one project of a references layout analysed nothing", func() {
+		repo := tsRepoWithPolicy(viteRootsPolicy, map[string]string{
+			"tsconfig.json":   `{"files":[],"references":[{"path":"./a"},{"path":"./b"}]}` + "\n",
+			"a/tsconfig.json": `{"extends":"@team/shared-config/tsconfig.base.json","include":["src"]}` + "\n",
+			"b/tsconfig.json": `{"include":["src"]}` + "\n",
+			"b/src/index.ts":  "export const value = 1;\n",
+		})
+
+		stdout, _, exitCode := tsBaselineWithFlag(repo)
+
+		report := decodeCoachReport(stdout)
+		Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s", stdout)
+		message, found := configDiagnosticMessage(report.ProjectCoverage.Diagnostics, "a/tsconfig.json")
+		Expect(found).To(BeTrue(), "diagnostics: %+v", report.ProjectCoverage.Diagnostics)
+		Expect(message).To(ContainSubstring("a/tsconfig.json extends '@team/shared-config/tsconfig.base.json', which is in an npm package."))
+		Expect(message).To(ContainSubstring("The scan analysed 1 file in all, using only the settings Coach could read."), "a count for the whole scan, not for project a: %s", message)
+		Expect(message).NotTo(ContainSubstring("project rules ran"), "project a analysed nothing: %s", message)
+		Expect(exitCode).To(Equal(3))
+	})
+
 	It("says the same thing in the text report, where a person reads it", func() {
 		repo := tsRepoWithPolicy(viteRootsPolicy, map[string]string{
 			"tsconfig.json": npmExtendsBareConfig,

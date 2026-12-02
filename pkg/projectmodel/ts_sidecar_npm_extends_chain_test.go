@@ -59,23 +59,36 @@ func expectNamedConfig(t *testing.T, snapshot fstest.MapFS, want string) {
 	}
 }
 
-func TestNameNpmPackageExtendsDoesNotSayFilesWereAnalysedWhenNoneWere(t *testing.T) {
-	model := Model{Coverage: Coverage{Counts: map[string]int{"files_analyzed": 0}, Diagnostics: []Diagnostic{configDiagnostic(npmNotFound)}}}
-
-	got := nameNpmPackageExtends(model, npmSnapshot(npmConfig)).Coverage.Diagnostics[0].Message
-
-	if strings.Contains(got, "still analysed") || !strings.Contains(got, "No file of this project was analysed") {
-		t.Fatalf("with no file analysed the message says so: %q", got)
+func TestNameNpmPackageExtendsSaysWhatTheScanAnalysedInAll(t *testing.T) {
+	tests := []struct {
+		name   string
+		counts map[string]int
+		want   string
+	}{
+		{"none", map[string]int{"files_analyzed": 0}, "The scan analysed no file with the settings Coach could read."},
+		{"one", map[string]int{"files_analyzed": 1}, "The scan analysed 1 file in all, using only the settings Coach could read."},
+		{"several", map[string]int{"files_analyzed": 2}, "The scan analysed 2 files in all, using only the settings Coach could read."},
+		{"no count", nil, ""},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) { expectScanAnalysed(t, test.counts, test.want) })
 	}
 }
 
-func TestNameNpmPackageExtendsSaysFilesWereAnalysedWhenSomeWere(t *testing.T) {
-	model := Model{Coverage: Coverage{Counts: map[string]int{"files_analyzed": 2}, Diagnostics: []Diagnostic{configDiagnostic(npmNotFound)}}}
+func expectScanAnalysed(t *testing.T, counts map[string]int, want string) {
+	t.Helper()
+	model := Model{Coverage: Coverage{Counts: counts, Diagnostics: []Diagnostic{configDiagnostic(npmNotFound)}}}
 
 	got := nameNpmPackageExtends(model, npmSnapshot(npmConfig)).Coverage.Diagnostics[0].Message
 
-	if !strings.Contains(got, "still analysed") || strings.Contains(got, "No file of this project was analysed") {
-		t.Fatalf("with files analysed the message says so: %q", got)
+	if want != "" && !strings.Contains(got, want) {
+		t.Fatalf("want %q in %q", want, got)
+	}
+	if strings.Contains(got, "project rules ran") || strings.Contains(got, "still analysed") {
+		t.Fatalf("the message says nothing about which project or which rules: %q", got)
+	}
+	if want == "" && strings.Contains(got, "The scan analysed") {
+		t.Fatalf("a model with no count says nothing about what was analysed: %q", got)
 	}
 }
 
