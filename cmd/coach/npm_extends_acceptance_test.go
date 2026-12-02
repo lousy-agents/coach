@@ -35,7 +35,8 @@ var _ = Describe("A tsconfig that extends an npm package names that cause (relea
 			message, found := configDiagnosticMessage(report.ProjectCoverage.Diagnostics, scaffold.config)
 			Expect(found).To(BeTrue(), "diagnostics: %+v", report.ProjectCoverage.Diagnostics)
 			Expect(message).To(ContainSubstring(scaffold.config + " extends '" + scaffold.specifier + "', which is in an npm package."))
-			Expect(message).To(ContainSubstring("Coach reads the committed tree and does not read node_modules, so that configuration was not read and this project's settings are incomplete."))
+			Expect(message).To(ContainSubstring("Coach does not read node_modules, so that configuration was not read and this project's settings are incomplete."))
+			Expect(message).NotTo(ContainSubstring("committed tree"), "the sentence holds under --worktree too")
 			Expect(message).NotTo(ContainSubstring("not found"), "the raw compiler text blames a path that exists")
 			Expect(report.ProjectCoverage.Complete).To(BeFalse())
 			Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
@@ -91,6 +92,23 @@ var _ = Describe("A tsconfig that extends an npm package names that cause (relea
 		Expect(message).To(ContainSubstring("tsconfig.json extends './node_modules/@team/shared/tsconfig.json', which is in an npm package."))
 		Expect(message).NotTo(ContainSubstring("Cannot read file"))
 		Expect(exitCode).To(Equal(3))
+	})
+
+	It("names the cause under --worktree too, without saying which tree Coach reads", func() {
+		repo := tsRepoWithPolicy(viteRootsPolicy, map[string]string{
+			"tsconfig.json": npmExtendsBareConfig,
+			"src/index.ts":  "export const value = 1;\n",
+		})
+
+		stdout, stderr, exitCode := runCoachBinary(commandPath, repo, nil, "codesignal", "--worktree", "--project-language", "typescript", "--no-interactive", "--format=json", "--fail-on-incomplete-coverage")
+
+		report := decodeCoachReport(stdout)
+		Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s stderr: %s", stdout, stderr)
+		message, found := configDiagnosticMessage(report.ProjectCoverage.Diagnostics, "tsconfig.json")
+		Expect(found).To(BeTrue(), "diagnostics: %+v", report.ProjectCoverage.Diagnostics)
+		Expect(message).To(ContainSubstring("which is in an npm package. Coach does not read node_modules, so that configuration was not read"))
+		Expect(message).NotTo(ContainSubstring("committed tree"), "under --worktree the scan reads uncommitted files: %s", message)
+		Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
 	})
 
 	It("says the same thing in the text report, where a person reads it", func() {
