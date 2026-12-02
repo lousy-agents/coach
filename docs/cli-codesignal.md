@@ -531,7 +531,9 @@ message-only remediation a piped invocation gets, and
 with exit `2` rather than opening a prompt nobody will answer or writing a
 policy nobody has read. Go `--suggest-project-config` also refuses when stdin
 is not a terminal, with neither signal set, because the file it writes is the
-policy later scans judge the code by. Every Go refusal prints the same text: it
+policy later scans judge the code by. The check reads only whether stdin is a
+terminal, so it stops runs with no terminal (CI jobs and most agent shells), but
+it is not a guarantee: a process that allocates a pty passes it. Every Go refusal prints the same text: it
 says why a person should review and commit the file, asks for a person to run
 the command in a terminal where `CI` is unset, without `--no-interactive`, then
 says `Then review and commit .lousy-agents/coach.json, and rerun your scan here
