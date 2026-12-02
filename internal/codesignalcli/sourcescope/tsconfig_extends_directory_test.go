@@ -22,6 +22,14 @@ func TestDirectoryTSConfigTargetReadsThePackageJSONTSConfigFieldBeforeTSConfigJS
 		{"a directory", `{"tsconfig":"./sub"}`, "tsconfig.json"},
 		{"an empty field", `{"tsconfig":""}`, "tsconfig.json"},
 		{"a field that is not a string", `{"tsconfig":5}`, "tsconfig.json"},
+		{"a directory reads its tsconfig.json", `{"tsconfig":"./sub"}`, "sub/tsconfig.json"},
+		{"a trailing slash is only the directory", `{"tsconfig":"./both/"}`, "both/tsconfig.json"},
+		{"the .json file is read before the directory", `{"tsconfig":"./both"}`, "both.json"},
+		{"a name ending in .json that is a directory reads its tsconfig.json", `{"tsconfig":"./dotjson.json"}`, "dotjson.json/tsconfig.json"},
+		{"a name ending in .json is read with .json added when it is not there", `{"tsconfig":"./only.json"}`, "only.json.json"},
+		{"an extensionless file is not read", `{"tsconfig":"./plain"}`, "tsconfig.json"},
+		{"the repository root is its tsconfig.json", `{"tsconfig":".."}`, "../tsconfig.json"},
+		{"an upper-case .JSON is not read", `{"tsconfig":"./Upper.JSON"}`, "tsconfig.json"},
 		{"an absolute path", `{"tsconfig":"/custom.json"}`, "tsconfig.json"},
 		{"a package.json that is not JSON", `{"tsconfig":`, "tsconfig.json"},
 	}
@@ -39,12 +47,20 @@ func writeDirectoryFixture(t *testing.T, manifest string) string {
 	if err := os.MkdirAll(filepath.Join(directory, "sub"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	files := map[string]string{"dir/custom.json": "{}", "dir/tsconfig.json": "{}", "outer.json": "{}"}
+	files := map[string]string{
+		"dir/custom.json": "{}", "dir/tsconfig.json": "{}", "outer.json": "{}", "tsconfig.json": "{}",
+		"dir/sub/tsconfig.json": "{}", "dir/both.json": "{}", "dir/both/tsconfig.json": "{}", "dir/dotjson.json/tsconfig.json": "{}",
+		"dir/only.json.json": "{}", "dir/plain": "{}", "dir/Upper.JSON": "{}",
+	}
 	if manifest != "" {
 		files["dir/package.json"] = manifest
 	}
 	for name, content := range files {
-		if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(name)), []byte(content), 0o644); err != nil {
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
