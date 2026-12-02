@@ -76,22 +76,17 @@ func (a compilerAggregate) originFindings() []projectreadiness.OriginFinding {
 	return findings
 }
 
-func EvaluateOrigins(dir string, roots []string) compilerAggregate {
-	return EvaluateOriginsWith(LocateMiseTypescriptInstall, dir, roots)
-}
-
-// EvaluateOriginsWith is EvaluateOrigins with the locator that finds a compiler mise installed given by the caller.
-func EvaluateOriginsWith(locate MiseLocator, dir string, roots []string) compilerAggregate {
+func EvaluateOrigins(sources CompilerSources, dir string, roots []string) compilerAggregate {
 	worktreeRoot := WorktreeRoot(dir)
-	project, rootContext := evaluateProjectOrigin(worktreeRoot, roots)
+	project, rootContext := evaluateProjectOrigin(sources.Digests, worktreeRoot, roots)
 
 	aggregate := compilerAggregate{project: rootContext}
 	if aggregate.tryOrigin(project) {
 		return aggregate
 	}
-	if aggregate.tryOrigin(evaluateMiseProjectOriginGated(locate, worktreeRoot)) {
+	if aggregate.tryOrigin(evaluateMiseProjectOriginGated(sources, worktreeRoot)) {
 		return aggregate
 	}
-	aggregate.tryOrigin(gatedMiseOriginEvaluation(OriginMiseGlobal, EvaluateMiseGlobalTrust(context.Background()), func() originEvaluation { return evaluateMiseGlobalOrigin(locate) }))
+	aggregate.tryOrigin(gatedMiseOriginEvaluation(OriginMiseGlobal, EvaluateMiseGlobalTrust(context.Background()), func() originEvaluation { return evaluateMiseGlobalOrigin(sources) }))
 	return aggregate
 }

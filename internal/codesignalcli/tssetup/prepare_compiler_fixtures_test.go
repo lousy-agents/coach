@@ -2,6 +2,7 @@ package tssetup
 
 import (
 	"context"
+	"github.com/lousy-agents/coach/internal/tstestutil"
 	"os"
 	"path/filepath"
 	"testing"
@@ -71,14 +72,20 @@ func writeStatefulStubMiseOnPath(t *testing.T, installDir, version string) {
 
 // locateInstalledTypescriptUnder stands in for `mise where`: it finds the
 // compiler only once the stub mise's install has populated installDir.
-func locateInstalledTypescriptUnder(installDir string) tstoolchain.MiseLocator {
-	return func(context.Context, string) (string, bool) {
+func locateInstalledTypescriptUnder(installDir string) tstoolchain.CompilerSources {
+	return stubSources(func(context.Context, string) (string, bool) {
 		pkgDir := filepath.Join(installDir, "node_modules", "typescript")
 		if _, statErr := os.Stat(filepath.Join(pkgDir, "package.json")); statErr != nil {
 			return "", false
 		}
 		return pkgDir, true
-	}
+	})
+}
+
+// stubSources are the compiler sources of a spec whose installs are stubs: where it says mise put the compiler, and the digests of
+// the stubs.
+func stubSources(locate tstoolchain.MiseLocator) tstoolchain.CompilerSources {
+	return tstoolchain.CompilerSources{Locate: locate, Digests: tstestutil.StubDigests}
 }
 
 // notYetInstalledDir returns a path the stub mise's install will create, so

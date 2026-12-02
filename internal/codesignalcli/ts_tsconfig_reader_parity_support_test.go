@@ -59,7 +59,7 @@ func commitParityRepository(repository parityRepository) (repo, head string) {
 }
 
 func sidecarListedProductionFiles(repo, head string, roots []string) []string {
-	runtime, cleanup, err := PrepareTSRuntime(context.Background(), repo, roots)
+	runtime, cleanup, err := PrepareTSRuntime(context.Background(), publishedSources(), repo, roots)
 	Expect(err).NotTo(HaveOccurred())
 	DeferCleanup(cleanup)
 	snapshot, err := revisionfs.New(repo, head)

@@ -427,7 +427,7 @@ var _ = Describe("codesignalcli.AvailableSetupChoices over a real CheckProjectRe
 
 			revision, err := gitrepo.ResolveBaselineRevision(repo)
 			Expect(err).NotTo(HaveOccurred())
-			readiness, err := projectcheck.Run(repo, revision, policyref.Ref{})
+			readiness, err := projectcheck.Run(productionCompilerSources(), repo, revision, policyref.Ref{})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(readiness.Checks.Compiler.State).To(Equal(projectreadiness.Fail), "the fixture must genuinely need setup, or the menu assertion below proves nothing")
 
@@ -449,7 +449,7 @@ var _ = Describe("codesignalcli.AvailableSetupChoices over a real CheckProjectRe
 
 			revision, err := gitrepo.ResolveBaselineRevision(repo)
 			Expect(err).NotTo(HaveOccurred())
-			readiness, err := projectcheck.Run(repo, revision, policyref.Ref{})
+			readiness, err := projectcheck.Run(productionCompilerSources(), repo, revision, policyref.Ref{})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(readiness.Checks.Compiler.State).To(Equal(projectreadiness.Fail))
 

@@ -20,7 +20,7 @@ func TestPrepareCompilerMiseSetupRechecksTheNamedPolicyAfterTheInstall(t *testin
 	})
 	var transcript bytes.Buffer
 
-	result := runPrepareCompilerMiseSetupWith(locate, context.Background(), repo, revision, policyref.Named(namedPolicyPath), readiness, strings.NewReader("mise_project\ninstall\n"), &transcript)
+	result := RunPrepareCompilerMiseSetup(locate, context.Background(), repo, revision, policyref.Named(namedPolicyPath), readiness, strings.NewReader("mise_project\ninstall\n"), &transcript)
 
 	if !result.Succeeded {
 		t.Fatalf("the install did not succeed: %+v\n%s", result, transcript.String())
@@ -32,7 +32,7 @@ func TestCompilerSetupOfferRechecksTheNamedPolicyAfterAMiseInstall(t *testing.T)
 	locate := stubMiseThatInstallsTypescript(t)
 	repo, revision := namedPolicyRepo(t)
 	named := policyref.Named(namedPolicyPath)
-	before, err := projectcheck.RunWithLocator(locate, repo, revision, named)
+	before, err := projectcheck.RunWith(locate, repo, revision, named)
 	if err != nil {
 		t.Fatalf("projectcheck.Run: %v", err)
 	}
@@ -41,7 +41,7 @@ func TestCompilerSetupOfferRechecksTheNamedPolicyAfterAMiseInstall(t *testing.T)
 	}
 	var transcript bytes.Buffer
 
-	result := runCompilerSetupOfferWith(locate, context.Background(), repo, revision, named, projectreadiness.GapTypescriptCompilerMissing, &before, strings.NewReader("project_mise\ninstall\n"), &transcript)
+	result := RunCompilerSetupOffer(locate, context.Background(), repo, revision, named, projectreadiness.GapTypescriptCompilerMissing, &before, strings.NewReader("project_mise\ninstall\n"), &transcript)
 
 	if !result.Succeeded {
 		t.Fatalf("the install did not succeed: %+v\n%s", result, transcript.String())
@@ -53,12 +53,12 @@ func TestMiseChoicesForPrepareCompilerAreSizedAgainstTheNamedPolicysRoots(t *tes
 	locate := stubMiseThatInstallsTypescript(t)
 	repo, revision := namedPolicyRepoWithTwoRoots(t)
 	namedRoots := []string{"packages/a", "packages/b"}
-	want := verifiedMiseChoiceKinds(tstoolchain.EvaluateMiseSetupChoices(repo, namedRoots))
-	atTheRoot := verifiedMiseChoiceKinds(tstoolchain.EvaluateMiseSetupChoices(repo, []string{"."}))
+	want := verifiedMiseChoiceKinds(tstoolchain.EvaluateMiseSetupChoices(publishedSources(), repo, namedRoots))
+	atTheRoot := verifiedMiseChoiceKinds(tstoolchain.EvaluateMiseSetupChoices(publishedSources(), repo, []string{"."}))
 	if sameChoiceKinds(want, atTheRoot) {
 		t.Fatalf("the fixture's roots %v must change the mise menu against the repository root; both offered %#v", namedRoots, want)
 	}
-	readiness, err := projectcheck.RunWithLocator(locate, repo, revision, policyref.Named(namedPolicyPath))
+	readiness, err := projectcheck.RunWith(locate, repo, revision, policyref.Named(namedPolicyPath))
 	if err != nil {
 		t.Fatalf("projectcheck.Run: %v", err)
 	}

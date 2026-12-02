@@ -57,7 +57,7 @@ func stubNodeOnPath(t *testing.T, version string) {
 
 // stubMiseThatInstallsTypescript makes `mise install` put the compiler where the locator it returns looks for it, which
 // is the locator the post-install recheck is given, as the existing install test does, and gives the flow a supported node.
-func stubMiseThatInstallsTypescript(t *testing.T) tstoolchain.MiseLocator {
+func stubMiseThatInstallsTypescript(t *testing.T) tstoolchain.CompilerSources {
 	t.Helper()
 	stubNodeOnPath(t, "v24.9.9")
 	installDir := notYetInstalledDir(t)

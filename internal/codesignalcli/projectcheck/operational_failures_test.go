@@ -13,7 +13,6 @@ import (
 	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectconfig"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
-	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
 
 // aMissingPolicy is the judgment of a policy that is not there: it fails, and finds no roots.
@@ -39,7 +38,7 @@ func TestAFailedPolicyLeavesThePackageManagerNotChecked(t *testing.T) {
 	repo := gitfixture.Init(t)
 	gitfixture.CommitFile(t, repo, "package-lock.json", `{"lockfileVersion":3,"packages":{}}`)
 
-	result, err := evaluate(readinessGit(), tstoolchain.LocateMiseTypescriptInstall, repo, "HEAD", aMissingPolicy)
+	result, err := evaluate(readinessGit(), publishedSources(), repo, "HEAD", aMissingPolicy)
 
 	if err != nil || result.Checks.PackageManager.State != projectreadiness.NotChecked {
 		t.Errorf("package_manager = %+v, %v; want not_checked: no policy root justifies the worktree-root fallback", result.Checks.PackageManager, err)
@@ -56,7 +55,7 @@ func TestRunFailsWhenGitCannotSayWhatIsDirty(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	result, err := Run(repo, "HEAD", policyref.Discovered(""))
+	result, err := Run(publishedSources(), repo, "HEAD", policyref.Discovered(""))
 
 	if err == nil || result != nil {
 		t.Errorf("Run = %+v, %v; want no result and the operational error: git status cannot read the index", result, err)

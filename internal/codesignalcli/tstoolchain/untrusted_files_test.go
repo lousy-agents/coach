@@ -68,7 +68,7 @@ func TestMiseTomlThatIsNotARegularFileIsUnreadable(t *testing.T) {
 		if _, ok := readMiseProjectConfigFile(dir); ok {
 			t.Errorf("%s: the hazard scan read it", shape)
 		}
-		if class := evaluateMiseProjectOrigin(nil, dir).candidate.Class; class != ClassUnreadable {
+		if class := evaluateMiseProjectOrigin(CompilerSources{Digests: PublishedDigests}, dir).candidate.Class; class != ClassUnreadable {
 			t.Errorf("%s: class %q, want %q", shape, class, ClassUnreadable)
 		}
 	})

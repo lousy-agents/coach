@@ -39,7 +39,7 @@ var _ = Describe("tsProjectBackend compiler resolution", Label("ts-project-backe
 			installRealTypescriptCompilerAt(repo)
 
 			cfg := json.RawMessage(`{"schema_version":"1","roots":["."]}`)
-			backend := NewTSProjectBackend()
+			backend := NewTSProjectBackend(publishedSources())
 
 			result, err := backend.Analyze(context.Background(), ProjectBackendRequest{
 				Dir:          repo,
@@ -78,7 +78,7 @@ var _ = Describe("tsProjectBackend compiler resolution from a subdirectory invoc
 			Expect(os.MkdirAll(subDir, 0o755)).To(Succeed())
 
 			cfg := json.RawMessage(`{"schema_version":"1","roots":["."]}`)
-			backend := NewTSProjectBackend()
+			backend := NewTSProjectBackend(publishedSources())
 
 			result, err := backend.Analyze(context.Background(), ProjectBackendRequest{
 				Dir:          subDir,
@@ -113,7 +113,7 @@ var _ = Describe("tsProjectBackend compiler resolution from a nested TypeScript 
 			Expect(os.IsNotExist(statErr)).To(BeTrue(), "nested-only fixture must not have a top-level package.json; that would exercise the already-green worktree-top origin")
 
 			cfg := json.RawMessage(`{"schema_version":"1","roots":["js/semantics"]}`)
-			backend := NewTSProjectBackend()
+			backend := NewTSProjectBackend(publishedSources())
 
 			result, err := backend.Analyze(context.Background(), ProjectBackendRequest{
 				Dir:          repo,

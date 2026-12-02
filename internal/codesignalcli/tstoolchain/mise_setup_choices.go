@@ -88,9 +88,9 @@ func miseScopeSetupWithholdReason(origin, worktreeRoot string) string {
 // EvaluateOrigins' frozen contract is that such a disagreement never
 // evaluates mise at all, so a second, independent computation of setup
 // choices must honor the same rule rather than quietly reaching mise anyway.
-func EvaluateMiseSetupChoices(dir string, roots []string) []projectreadiness.MiseChoice {
+func EvaluateMiseSetupChoices(sources CompilerSources, dir string, roots []string) []projectreadiness.MiseChoice {
 	worktreeRoot := WorktreeRoot(dir)
-	project, _ := evaluateProjectOrigin(worktreeRoot, roots)
+	project, _ := evaluateProjectOrigin(sources.Digests, worktreeRoot, roots)
 	if project.conflict {
 		return nil
 	}

@@ -2,6 +2,7 @@ package tssetup
 
 import (
 	"context"
+	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 	"os"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
@@ -123,16 +124,16 @@ func RunConfirmed(ctx context.Context, preview Preview, confirmed bool) (Outcome
 // readiness result. This function does not interpret PostInstallReadiness; a
 // caller decides whether the fresh result clears the gap that offered this
 // setup.
-func RunConfirmedAndRecheckReadiness(ctx context.Context, preview Preview, confirmed bool, dir, revision string, policy policyref.Ref) (Outcome, error) {
+func RunConfirmedAndRecheckReadiness(sources tstoolchain.CompilerSources, ctx context.Context, preview Preview, confirmed bool, dir, revision string, policy policyref.Ref) (Outcome, error) {
 	outcome, err := RunConfirmed(ctx, preview, confirmed)
 	if err != nil || outcome.Kind != OutcomeSucceeded {
 		return outcome, err
 	}
-	readiness, readinessErr := projectcheck.Run(dir, revision, policy)
+	readiness, readinessErr := projectcheck.RunWith(sources, dir, revision, policy)
 	if readinessErr != nil {
 		return outcome, readinessErr
 	}
-	outcome.PostInstallReadiness = readiness
+	outcome.PostInstallReadiness = &readiness
 	return outcome, nil
 }
 

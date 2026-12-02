@@ -32,7 +32,7 @@ func TestRunPrepareCompilerMiseSetupReportsNoChoicesOffered(t *testing.T) {
 }
 
 func checkRunPrepareCompilerMiseSetupReports(t *testing.T, readiness *projectreadiness.Result) {
-	result := RunPrepareCompilerMiseSetup(context.Background(), t.TempDir(), "HEAD", policyref.Ref{}, readiness, strings.NewReader(""), &bytes.Buffer{})
+	result := RunPrepareCompilerMiseSetup(publishedSources(), context.Background(), t.TempDir(), "HEAD", policyref.Ref{}, readiness, strings.NewReader(""), &bytes.Buffer{})
 	if !result.NoChoicesOffered {
 		t.Fatalf("NoChoicesOffered = false, want true: %+v", result)
 	}
@@ -48,7 +48,7 @@ func TestRunPrepareCompilerMiseSetupCancelsOnUnrecognizedSelection(t *testing.T)
 	})
 	var transcript bytes.Buffer
 
-	result := RunPrepareCompilerMiseSetup(context.Background(), t.TempDir(), "HEAD", policyref.Ref{}, readiness, strings.NewReader("not-a-choice\n"), &transcript)
+	result := RunPrepareCompilerMiseSetup(publishedSources(), context.Background(), t.TempDir(), "HEAD", policyref.Ref{}, readiness, strings.NewReader("not-a-choice\n"), &transcript)
 
 	if !result.Cancelled {
 		t.Fatalf("Cancelled = false, want true: %+v", result)

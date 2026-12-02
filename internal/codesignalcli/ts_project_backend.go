@@ -60,7 +60,9 @@ var tsProjectBudgets = goProjectBudgets
 // materialized private analyzer directory, never anything resolved from the
 // analyzed repository itself) and evaluates it against the config's layer
 // policy via codesignal.EvaluateTypeScriptLayerViolations.
-type tsProjectBackend struct{}
+type tsProjectBackend struct {
+	sources tstoolchain.CompilerSources
+}
 
 // NewTSProjectBackend returns the ProjectBackend registered for
 // --project-language typescript. Analyze always builds the head-side model;
@@ -78,8 +80,8 @@ type tsProjectBackend struct{}
 // failure) is different: it surfaces as a real Go error, since it is an
 // unexpected condition --check-project is expected to have already gated
 // (see PrepareTSRuntime's doc comment).
-func NewTSProjectBackend() ProjectBackend {
-	return &tsProjectBackend{}
+func NewTSProjectBackend(sources tstoolchain.CompilerSources) ProjectBackend {
+	return &tsProjectBackend{sources: sources}
 }
 
 func (b *tsProjectBackend) Analyze(ctx context.Context, req ProjectBackendRequest) (*ProjectBackendResult, error) {
@@ -104,7 +106,7 @@ func (b *tsProjectBackend) Analyze(ctx context.Context, req ProjectBackendReques
 		return nil, fmt.Errorf("coach: resolving repository root for TypeScript analysis: %w", err)
 	}
 
-	runtime, cleanup, err := PrepareTSRuntime(ctx, root, config.Roots)
+	runtime, cleanup, err := PrepareTSRuntime(ctx, b.sources, root, config.Roots)
 	if err != nil {
 		var unresolved *tstoolchain.CompilerUnresolvedError
 		if errors.As(err, &unresolved) {

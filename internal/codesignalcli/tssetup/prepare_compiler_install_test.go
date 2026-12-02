@@ -33,7 +33,7 @@ func TestRunPrepareCompilerMiseSetupInstallsAndReflectsOnRerun(t *testing.T) {
 	revision := gitfixture.CommitFile(t, repo, "package.json", `{"name":"example","version":"1.0.0"}`+"\n")
 	writeProjectMiseTypescriptPin(t, repo, "7.0.2")
 
-	before, err := projectcheck.RunWithLocator(locate, repo, revision, policyref.Ref{})
+	before, err := projectcheck.RunWith(locate, repo, revision, policyref.Ref{})
 	if err != nil {
 		t.Fatalf("CheckProjectReadiness (before): %v", err)
 	}
@@ -46,7 +46,7 @@ func TestRunPrepareCompilerMiseSetupInstallsAndReflectsOnRerun(t *testing.T) {
 	})
 	var transcript bytes.Buffer
 
-	result := runPrepareCompilerMiseSetupWith(locate, context.Background(), repo, revision, policyref.Ref{}, readiness, strings.NewReader("mise_project\ninstall\n"), &transcript)
+	result := RunPrepareCompilerMiseSetup(locate, context.Background(), repo, revision, policyref.Ref{}, readiness, strings.NewReader("mise_project\ninstall\n"), &transcript)
 
 	if !result.Trusted {
 		t.Fatalf("Trusted = false, want true: %+v transcript=%s", result, transcript.String())
@@ -70,7 +70,7 @@ func TestRunPrepareCompilerMiseSetupInstallsAndReflectsOnRerun(t *testing.T) {
 		t.Fatalf("rerun compiler version = %q, want 7.0.2", result.PostInstallReadiness.Checks.Compiler.Version)
 	}
 
-	aggregate := tstoolchain.EvaluateOriginsWith(locate, repo, nil)
+	aggregate := tstoolchain.EvaluateOrigins(locate, repo, nil)
 	if aggregate.Winner == nil {
 		t.Fatalf("evaluateCompilerOrigins winner is nil after a successful install")
 	}

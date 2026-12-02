@@ -18,13 +18,8 @@ const (
 	DeclarationOriginManifest = "manifest"
 )
 
-func ResolveCompiler(dir string, roots []string) projectreadiness.Check {
-	return ResolveCompilerWith(LocateMiseTypescriptInstall, dir, roots)
-}
-
-// ResolveCompilerWith is ResolveCompiler with the locator that finds a compiler mise installed given by the caller.
-func ResolveCompilerWith(locate MiseLocator, dir string, roots []string) projectreadiness.Check {
-	return compilerCheckFromAggregate(EvaluateOriginsWith(locate, dir, roots))
+func ResolveCompiler(sources CompilerSources, dir string, roots []string) projectreadiness.Check {
+	return compilerCheckFromAggregate(EvaluateOrigins(sources, dir, roots))
 }
 
 const (
@@ -63,12 +58,8 @@ func compilerUnresolved(code string) *CompilerUnresolvedError {
 	return &CompilerUnresolvedError{Code: code}
 }
 
-func ResolveCompilerForRuntime(dir string, roots []string) (CompilerResolution, error) {
-	return resolveCompilerForRuntimeWith(LocateMiseTypescriptInstall, dir, roots)
-}
-
-func resolveCompilerForRuntimeWith(locate MiseLocator, dir string, roots []string) (CompilerResolution, error) {
-	aggregate := EvaluateOriginsWith(locate, dir, roots)
+func ResolveCompilerForRuntime(sources CompilerSources, dir string, roots []string) (CompilerResolution, error) {
+	aggregate := EvaluateOrigins(sources, dir, roots)
 	code, findings := compilerOutcomeFromAggregate(aggregate)
 	if code != "" {
 		return CompilerResolution{}, &CompilerUnresolvedError{Code: code, RootFindings: findings}

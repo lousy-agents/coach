@@ -46,7 +46,7 @@ type rootDeclaration struct {
 	declared string
 }
 
-func evaluateProjectOrigin(worktreeRoot string, roots []string) (originEvaluation, projectOriginContext) {
+func evaluateProjectOrigin(digests DigestSource, worktreeRoot string, roots []string) (originEvaluation, projectOriginContext) {
 	if len(roots) == 0 {
 		roots = []string{"."}
 	}
@@ -66,7 +66,7 @@ func evaluateProjectOrigin(worktreeRoot string, roots []string) (originEvaluatio
 	ctx.refusal = summary.refusal
 	ctx.refusals = summary.refusals
 	ctx.hasManifest = summary.firstManifestDir != ""
-	return summary.evaluation(), ctx
+	return summary.evaluation(digests), ctx
 }
 
 // refused is the outcome of a root whose files Coach does not run, because of the finding: it is unreadable, and names it.

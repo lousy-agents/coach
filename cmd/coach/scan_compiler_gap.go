@@ -14,7 +14,7 @@ import (
 func wrapScanAnalysisError(err error, dir, revision string, policy policyref.Ref, stderr *os.File) error {
 	var unresolved *tstoolchain.CompilerUnresolvedError
 	if errors.As(err, &unresolved) {
-		return tssetup.WrapCompilerUnresolvedErrorWithReadiness(unresolved, dir, revision, policy)
+		return tssetup.WrapCompilerUnresolvedErrorWithReadiness(productionCompilerSources(), unresolved, dir, revision, policy)
 	}
 	var runtimeErr *tstoolchain.RuntimeUnresolvedError
 	if errors.As(err, &runtimeErr) {

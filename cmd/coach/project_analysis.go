@@ -65,7 +65,7 @@ func withReadinessForLanguage(err error, dir, revision string, policy policyref.
 	if language != "typescript" {
 		return err
 	}
-	return tssetup.WrapProjectConfigErrorWithReadiness(err, dir, revision, policy)
+	return tssetup.WrapProjectConfigErrorWithReadiness(productionCompilerSources(), err, dir, revision, policy)
 }
 
 func backendUnavailableDiagnostic(policyPath, message string) codesignal.Diagnostic {

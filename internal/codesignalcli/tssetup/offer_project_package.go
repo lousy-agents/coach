@@ -80,7 +80,7 @@ func projectPackageWorkingDirectory(dir, revision string, policy policyref.Ref) 
 // runProjectPackageSetupOffer executes ChoiceProjectPackage through its
 // own library path (BuildPreview/RunConfirmedAndRecheckReadiness),
 // distinct from runMiseSetupOffer's mise install path.
-func runProjectPackageSetupOffer(ctx context.Context, dir, revision string, policy policyref.Ref, workingDirectory string, packageManager projectreadiness.Check, out io.Writer, reader *bufio.Reader) CompilerSetupOfferResult {
+func runProjectPackageSetupOffer(sources tstoolchain.CompilerSources, ctx context.Context, dir, revision string, policy policyref.Ref, workingDirectory string, packageManager projectreadiness.Check, out io.Writer, reader *bufio.Reader) CompilerSetupOfferResult {
 	preview, err := BuildPreview(Choice{Kind: ChoiceProjectPackage}, packageManager, workingDirectory)
 	if err != nil {
 		return CompilerSetupOfferResult{Choice: ChoiceProjectPackage, FailureDetail: shellword.Display(err.Error())}
@@ -88,7 +88,7 @@ func runProjectPackageSetupOffer(ctx context.Context, dir, revision string, poli
 	printSetupPreview(out, preview)
 	confirmed := promptForSetupConfirmation(out, reader)
 
-	outcome, execErr := RunConfirmedAndRecheckReadiness(ctx, preview, confirmed, dir, revision, policy)
+	outcome, execErr := RunConfirmedAndRecheckReadiness(sources, ctx, preview, confirmed, dir, revision, policy)
 	result := CompilerSetupOfferResult{
 		Choice:               ChoiceProjectPackage,
 		ChangedPaths:         repositoryRelativeChangedPaths(dir, outcome.ChangedPaths, outcome.ResidueUnknown),

@@ -56,7 +56,7 @@ func lookupRegisteredBackend(language string) codesignalcli.ProjectBackend {
 	case "go":
 		return codesignalcli.NewGoProjectBackend()
 	case "typescript":
-		return codesignalcli.NewTSProjectBackend()
+		return codesignalcli.NewTSProjectBackend(productionCompilerSources())
 	default:
 		return nil
 	}

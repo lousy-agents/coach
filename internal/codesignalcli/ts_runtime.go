@@ -88,13 +88,13 @@ func mapCompilerRuntimeError(err error) error {
 // readiness-green repository cannot reach an unlocatable compiler here.
 // A clean miss of host Node or of a supported compiler is a
 // tstoolchain.CompilerUnresolvedError (exit 2). Other probe failures stay operational.
-func PrepareTSRuntime(ctx context.Context, dir string, roots []string) (*tsRuntime, func(), error) {
+func PrepareTSRuntime(ctx context.Context, sources tstoolchain.CompilerSources, dir string, roots []string) (*tsRuntime, func(), error) {
 	nodePath, nodeVersion, err := tstoolchain.ResolveHostNode(ctx)
 	if err != nil {
 		return nil, func() {}, mapHostNodeResolveError(err)
 	}
 
-	compiler, err := tstoolchain.ResolveCompilerForRuntime(dir, roots)
+	compiler, err := tstoolchain.ResolveCompilerForRuntime(sources, dir, roots)
 	if err != nil {
 		return nil, func() {}, mapCompilerRuntimeError(err)
 	}

@@ -7,7 +7,7 @@ import (
 	"os"
 )
 
-func evaluateMiseProjectOrigin(locate MiseLocator, dir string) originEvaluation {
+func evaluateMiseProjectOrigin(sources CompilerSources, dir string) originEvaluation {
 	data, err := boundedfs.ReadFile(dir, "mise.toml", boundedfs.MaxConfigBytes)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -21,18 +21,18 @@ func evaluateMiseProjectOrigin(locate MiseLocator, dir string) originEvaluation 
 	case 0:
 		return noCandidateEvaluation(OriginMiseProject, ClassUnconfigured)
 	case 1:
-		return originEvaluation{candidate: ClassifyCandidate(OriginMiseProject, miseCompilerLocator(locate, versions[0]))}
+		return originEvaluation{candidate: ClassifyCandidate(sources.Digests, OriginMiseProject, miseCompilerLocator(sources.Locate, versions[0]))}
 	default:
 		return originEvaluation{conflict: true}
 	}
 }
 
-func evaluateMiseGlobalOrigin(locate MiseLocator) originEvaluation {
+func evaluateMiseGlobalOrigin(sources CompilerSources) originEvaluation {
 	version, found := DetectGlobalMiseTypescriptVersion(context.Background())
 	if !found || !IsExactVersion(version) {
 		return noCandidateEvaluation(OriginMiseGlobal, ClassUnconfigured)
 	}
-	return originEvaluation{candidate: ClassifyCandidate(OriginMiseGlobal, miseCompilerLocator(locate, version))}
+	return originEvaluation{candidate: ClassifyCandidate(sources.Digests, OriginMiseGlobal, miseCompilerLocator(sources.Locate, version))}
 }
 
 func miseCompilerLocator(locate MiseLocator, version string) func() (string, bool) {

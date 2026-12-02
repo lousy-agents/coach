@@ -38,7 +38,7 @@ func TestPrepareCompilerReportsNoChoicesWhenItsExecutableActionHasNoMiseOrigin(t
 
 	var out bytes.Buffer
 	var policy policyref.Ref
-	result := RunPrepareCompilerMiseSetup(context.Background(), t.TempDir(), "", policy, readiness, strings.NewReader(""), &out)
+	result := RunPrepareCompilerMiseSetup(publishedSources(), context.Background(), t.TempDir(), "", policy, readiness, strings.NewReader(""), &out)
 
 	if !result.NoChoicesOffered {
 		t.Fatalf("NoChoicesOffered = false when the executable action names no mise origin, want true: %+v", result)

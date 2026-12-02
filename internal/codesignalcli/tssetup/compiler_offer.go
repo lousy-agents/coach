@@ -133,13 +133,9 @@ type CompilerSetupOfferResult struct {
 // readiness.Checks.Policy must already be projectreadiness.Pass, mirroring
 // RunPrepareCompilerMiseSetup's own precondition: a policy that passes
 // --check-project is required before compiler setup is ever offered (AC-SET-13).
-func RunCompilerSetupOffer(ctx context.Context, dir, revision string, policy policyref.Ref, gapCode string, readiness *projectreadiness.Result, in io.Reader, out io.Writer) CompilerSetupOfferResult {
-	return runCompilerSetupOfferWith(tstoolchain.LocateMiseTypescriptInstall, ctx, dir, revision, policy, gapCode, readiness, in, out)
-}
-
-// runCompilerSetupOfferWith is RunCompilerSetupOffer with the locator that finds the compiler mise installed given by the
-// caller: the install verifies the compiler through it, and so does the readiness recheck after it.
-func runCompilerSetupOfferWith(locate tstoolchain.MiseLocator, ctx context.Context, dir, revision string, policy policyref.Ref, gapCode string, readiness *projectreadiness.Result, in io.Reader, out io.Writer) CompilerSetupOfferResult {
+//
+// The install verifies the compiler through sources, and so does the readiness recheck after it.
+func RunCompilerSetupOffer(sources tstoolchain.CompilerSources, ctx context.Context, dir, revision string, policy policyref.Ref, gapCode string, readiness *projectreadiness.Result, in io.Reader, out io.Writer) CompilerSetupOfferResult {
 	if readiness != nil && readiness.Checks.Policy.State != projectreadiness.Pass {
 		return CompilerSetupOfferResult{PolicyRequired: true, PolicyCode: readiness.Checks.Policy.Code, PolicyRemedy: readiness.Checks.Policy.Remedy, CauseText: readiness.Checks.Policy.CauseText, PolicyCause: readiness.Checks.Policy.PolicyCause}
 	}
@@ -184,9 +180,9 @@ func runCompilerSetupOfferWith(locate tstoolchain.MiseLocator, ctx context.Conte
 	}
 
 	if choice == ChoiceProjectPackage {
-		return runProjectPackageSetupOffer(ctx, dir, revision, policy, projectPackageDirectory, readiness.Checks.PackageManager, out, reader)
+		return runProjectPackageSetupOffer(sources, ctx, dir, revision, policy, projectPackageDirectory, readiness.Checks.PackageManager, out, reader)
 	}
-	return runMiseSetupOffer(locate, ctx, dir, revision, policy, choice, out, reader)
+	return runMiseSetupOffer(sources, ctx, dir, revision, policy, choice, out, reader)
 }
 
 // menuOffersExecutableChoice reports whether menu carries at least one

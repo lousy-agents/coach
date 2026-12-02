@@ -21,7 +21,7 @@ func readAuthoringSources(dir string) (configauthoring.SourceReport, error) {
 	if err != nil {
 		return configauthoring.SourceReport{}, err
 	}
-	readiness, err := projectcheck.Run(dir, authoringRevision, policyref.Ref{})
+	readiness, err := projectcheck.Run(productionCompilerSources(), dir, authoringRevision, policyref.Ref{})
 	if err != nil {
 		return configauthoring.SourceReport{}, err
 	}

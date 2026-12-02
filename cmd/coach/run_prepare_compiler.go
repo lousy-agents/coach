@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 	"os"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/gitrepo"
@@ -23,7 +24,7 @@ func runPrepareCompilerMiseTypeScript(dir string, f codesignalFlags, stdin, stdo
 		fmt.Fprintf(stderr, "%s: %s; refusing to enter interactive compiler setup or mutate mise state.\n", prepareCompilerMiseUsagePrefix, reason)
 		return 2
 	}
-	return prepareCompilerMiseTypeScript(dir, stdin, stdout, stderr, f.namedPolicy)
+	return prepareCompilerMiseTypeScript(productionCompilerSources(), dir, stdin, stdout, stderr, f.namedPolicy)
 }
 
 // prepareCompilerMiseTypeScript writes its entire interactive transcript
@@ -31,14 +32,14 @@ func runPrepareCompilerMiseTypeScript(dir string, f codesignalFlags, stdin, stdo
 // flow never produces a report of its own. stdout is accepted as a
 // parameter only for signature symmetry with the rest of this package's CLI
 // dispatch functions and is otherwise unused.
-func prepareCompilerMiseTypeScript(dir string, stdin, stdout, stderr *os.File, policy policyref.Ref) int {
+func prepareCompilerMiseTypeScript(sources tstoolchain.CompilerSources, dir string, stdin, stdout, stderr *os.File, policy policyref.Ref) int {
 	revision, err := gitrepo.ResolveBaselineRevision(dir)
 	if err != nil {
 		fmt.Fprintf(stderr, "%s: could not resolve the baseline revision: %s\n", prepareCompilerMiseUsagePrefix, err)
 		return 3
 	}
 
-	readiness, err := projectcheck.Run(dir, revision, policy)
+	readiness, err := projectcheck.RunWith(sources, dir, revision, policy)
 	if err != nil {
 		err = wordBlobReadFailure(gitrepo.RunBytes, dir, err, "")
 		fmt.Fprintf(stderr, "%s: could not compute project readiness: %s\n", prepareCompilerMiseUsagePrefix, err)
@@ -47,7 +48,7 @@ func prepareCompilerMiseTypeScript(dir string, stdin, stdout, stderr *os.File, p
 
 	ctx, stop := interruptibleContext()
 	defer stop()
-	result := tssetup.RunPrepareCompilerMiseSetup(ctx, dir, revision, policy, readiness, stdin, stderr)
+	result := tssetup.RunPrepareCompilerMiseSetup(sources, ctx, dir, revision, policy, &readiness, stdin, stderr)
 	return reportPrepareCompilerMiseResult(result, revision, judgedPolicyPath(dir, revision, policy), stderr)
 }
 

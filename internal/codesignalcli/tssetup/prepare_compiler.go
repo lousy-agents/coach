@@ -138,14 +138,9 @@ func (r PrepareCompilerMiseResult) NeverStarted() bool {
 // It never itself checks for a controlling terminal -- that gate belongs to
 // the CLI caller, before readiness is even computed, mirroring
 // runAuthorProjectConfigTypeScript/authorProjectConfigTypeScript's split.
-func RunPrepareCompilerMiseSetup(ctx context.Context, dir, revision string, policy policyref.Ref, readiness *projectreadiness.Result, in io.Reader, out io.Writer) PrepareCompilerMiseResult {
-	return runPrepareCompilerMiseSetupWith(tstoolchain.LocateMiseTypescriptInstall, ctx, dir, revision, policy, readiness, in, out)
-}
-
-// runPrepareCompilerMiseSetupWith is RunPrepareCompilerMiseSetup with the locator that finds the compiler mise installed
-// given by the caller. The install verifies the compiler through it, and the readiness recheck after the install looks
-// through it as well, so a test hands in a locator that finds the compiler where its stand-in for mise put it.
-func runPrepareCompilerMiseSetupWith(locate tstoolchain.MiseLocator, ctx context.Context, dir, revision string, policy policyref.Ref, readiness *projectreadiness.Result, in io.Reader, out io.Writer) PrepareCompilerMiseResult {
+// The install verifies the compiler through sources, and the readiness recheck after the install looks through them as well, so
+// a test hands in the place where its stand-in for mise put the compiler and the digests of its stand-in.
+func RunPrepareCompilerMiseSetup(sources tstoolchain.CompilerSources, ctx context.Context, dir, revision string, policy policyref.Ref, readiness *projectreadiness.Result, in io.Reader, out io.Writer) PrepareCompilerMiseResult {
 	if readiness != nil && readiness.Checks.Policy.State != projectreadiness.Pass {
 		return PrepareCompilerMiseResult{PolicyRequired: true, PolicyCode: readiness.Checks.Policy.Code, PolicyRemedy: readiness.Checks.Policy.Remedy, CauseText: readiness.Checks.Policy.CauseText, PolicyCause: readiness.Checks.Policy.PolicyCause}
 	}
@@ -179,7 +174,7 @@ func runPrepareCompilerMiseSetupWith(locate tstoolchain.MiseLocator, ctx context
 		return PrepareCompilerMiseResult{Cancelled: true, Choice: choice}
 	}
 
-	installed := runSelectedMiseInstall(locate, ctx, choice, worktreeRoot, version)
+	installed := runSelectedMiseInstall(sources, ctx, choice, worktreeRoot, version)
 	resultVersion := installed.Version
 	if resultVersion == "" {
 		resultVersion = version
@@ -200,7 +195,7 @@ func runPrepareCompilerMiseSetupWith(locate tstoolchain.MiseLocator, ctx context
 		return outcome
 	}
 
-	postInstall, err := projectcheck.RunWithLocator(locate, dir, revision, policy)
+	postInstall, err := projectcheck.RunWith(sources, dir, revision, policy)
 	if err == nil {
 		outcome.PostInstallReadiness = &postInstall
 	}
@@ -208,12 +203,12 @@ func runPrepareCompilerMiseSetupWith(locate tstoolchain.MiseLocator, ctx context
 	return outcome
 }
 
-func runSelectedMiseInstall(locate tstoolchain.MiseLocator, ctx context.Context, choice, worktreeRoot, version string) miseInstallResult {
+func runSelectedMiseInstall(sources tstoolchain.CompilerSources, ctx context.Context, choice, worktreeRoot, version string) miseInstallResult {
 	switch choice {
 	case tstoolchain.OriginMiseProject:
-		return installMiseTypescriptProject(locate, ctx, worktreeRoot, version)
+		return installMiseTypescriptProject(sources, ctx, worktreeRoot, version)
 	case tstoolchain.OriginMiseGlobal:
-		return installMiseTypescriptGlobal(locate, ctx, version)
+		return installMiseTypescriptGlobal(sources, ctx, version)
 	default:
 		return miseInstallResult{}
 	}

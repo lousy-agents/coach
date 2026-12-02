@@ -11,7 +11,6 @@ import (
 	"github.com/lousy-agents/coach/internal/codesignalcli/internal/gitfixture"
 	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
-	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
 
 const packageManifestBlob = "100644 blob 0123456789012345678901234567890123456789\tpackage.json\x00"
@@ -151,7 +150,7 @@ func TestACommittedPolicyThatCannotBeLookedUpStopsTheRelevanceOfTheDirtyWorktree
 	})
 	refused := policyJudgment{path: "cfg/p.json", check: projectreadiness.Check{State: projectreadiness.Fail, Code: projectreadiness.GapPolicyInvalid}}
 
-	result, err := evaluate(run, tstoolchain.LocateMiseTypescriptInstall, repo, "HEAD", refused)
+	result, err := evaluate(run, publishedSources(), repo, "HEAD", refused)
 
 	var operational *gitrepo.OperationalError
 	if !errors.As(err, &operational) {

@@ -76,7 +76,7 @@ func splitTextFindingsAndFacts(text string) (findingsSection, factsSection strin
 // exactly as the compiled binary does.
 func analyzeTSProjectBackend(dir, headRevision, baseRevision string, baseline bool, configJSON string) (*codesignalcli.ProjectBackendResult, error) {
 	config := json.RawMessage(configJSON)
-	backend := codesignalcli.NewTSProjectBackend()
+	backend := codesignalcli.NewTSProjectBackend(productionCompilerSources())
 	return backend.Analyze(context.Background(), codesignalcli.ProjectBackendRequest{
 		Dir:          dir,
 		HeadRevision: headRevision,

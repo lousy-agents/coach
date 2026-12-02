@@ -190,12 +190,12 @@ type miseInstallResult struct {
 	Class      string
 }
 
-func installMiseTypescriptProject(locate tstoolchain.MiseLocator, ctx context.Context, worktreeRoot, version string) miseInstallResult {
-	return installMiseTypescript(locate, ctx, tstoolchain.OriginMiseProject, version, tstoolchain.EvaluateMiseProjectTrust(ctx, worktreeRoot))
+func installMiseTypescriptProject(sources tstoolchain.CompilerSources, ctx context.Context, worktreeRoot, version string) miseInstallResult {
+	return installMiseTypescript(sources, ctx, tstoolchain.OriginMiseProject, version, tstoolchain.EvaluateMiseProjectTrust(ctx, worktreeRoot))
 }
 
-func installMiseTypescriptGlobal(locate tstoolchain.MiseLocator, ctx context.Context, version string) miseInstallResult {
-	return installMiseTypescript(locate, ctx, tstoolchain.OriginMiseGlobal, version, tstoolchain.EvaluateMiseGlobalTrust(ctx))
+func installMiseTypescriptGlobal(sources tstoolchain.CompilerSources, ctx context.Context, version string) miseInstallResult {
+	return installMiseTypescript(sources, ctx, tstoolchain.OriginMiseGlobal, version, tstoolchain.EvaluateMiseGlobalTrust(ctx))
 }
 
 // installMiseTypescript runs the frozen row's command sequence: refuse
@@ -204,7 +204,7 @@ func installMiseTypescriptGlobal(locate tstoolchain.MiseLocator, ctx context.Con
 // tstoolchain.ClassifyCandidate against a `mise where`-backed locator to confirm
 // the installed compiler is genuinely eligible rather than merely
 // exit-code-zero.
-func installMiseTypescript(locate tstoolchain.MiseLocator, ctx context.Context, origin, version string, trust tstoolchain.MiseTrust) miseInstallResult {
+func installMiseTypescript(sources tstoolchain.CompilerSources, ctx context.Context, origin, version string, trust tstoolchain.MiseTrust) miseInstallResult {
 	if !trust.Trusted {
 		return miseInstallResult{Code: trust.Code}
 	}
@@ -218,8 +218,8 @@ func installMiseTypescript(locate tstoolchain.MiseLocator, ctx context.Context, 
 		return result
 	}
 
-	candidate := tstoolchain.ClassifyCandidate(origin, func() (string, bool) {
-		return locate(ctx, version)
+	candidate := tstoolchain.ClassifyCandidate(sources.Digests, origin, func() (string, bool) {
+		return sources.Locate(ctx, version)
 	})
 	result.Origin = candidate.Origin
 	result.Version = candidate.Version

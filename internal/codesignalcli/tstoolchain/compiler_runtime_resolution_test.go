@@ -20,14 +20,14 @@ func TestResolveCompilerForRuntimeFallsThroughAbsentProjectOriginToMise(t *testi
 	compilerDir := writeFakeCompilerInstall(t, t.TempDir(), supported)
 	installed := miseInstalling(supported, compilerDir)
 
-	got, err := resolveCompilerForRuntimeWith(installed, dir, nil)
+	got, err := ResolveCompilerForRuntime(installed, dir, nil)
 	if err != nil {
 		t.Fatalf("resolveCompilerForRuntime() error = %v, want the installed project-mise compiler", err)
 	}
 	if got.Origin != OriginMiseProject || got.Version != supported || got.Path != compilerDir {
 		t.Errorf("resolveCompilerForRuntime() = origin=%q version=%q path=%q, want origin=%q version=%q path=%q", got.Origin, got.Version, got.Path, OriginMiseProject, supported, compilerDir)
 	}
-	if check := ResolveCompilerWith(installed, dir, nil); check.State != projectreadiness.Pass || check.Version != supported {
+	if check := ResolveCompiler(installed, dir, nil); check.State != projectreadiness.Pass || check.Version != supported {
 		t.Errorf("resolveCompiler() = %+v, want a pass on the same compiler the runtime resolved", check)
 	}
 }
@@ -42,7 +42,7 @@ func TestResolveCompilerForRuntimeRefusesUninstalledMisePin(t *testing.T) {
 	}
 	installed := miseInstalling("9.9.9", filepath.Join(t.TempDir(), "never-installed"))
 
-	got, err := resolveCompilerForRuntimeWith(installed, dir, nil)
+	got, err := ResolveCompilerForRuntime(installed, dir, nil)
 	if err == nil {
 		t.Fatalf("resolveCompilerForRuntime() = origin=%q version=%q path=%q, want an error because no origin has a compiler on disk", got.Origin, got.Version, got.Path)
 	}

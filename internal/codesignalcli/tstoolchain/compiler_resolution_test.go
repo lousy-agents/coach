@@ -25,7 +25,7 @@ func TestEvaluateCompilerOriginsSelectsGlobalMiseAfterUnavailableProjectOrigin(t
 	stubGlobalMise(t, supported)
 	installed := miseInstalling(supported, compilerDir)
 
-	aggregate := EvaluateOriginsWith(installed, dir, []string{"apps/web", "apps/api"})
+	aggregate := EvaluateOrigins(installed, dir, []string{"apps/web", "apps/api"})
 	if aggregate.Winner == nil {
 		t.Fatalf("evaluateCompilerOrigins() winner = nil, want the global-mise candidate; candidates=%+v", aggregate.candidates)
 	}

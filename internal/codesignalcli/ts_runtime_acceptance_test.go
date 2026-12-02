@@ -22,7 +22,7 @@ var _ = Describe("PrepareTSRuntime resolved-runtime provenance", Label("ts-proje
 		gitfixture.CommitFile(GinkgoT(), repo, "a.ts", "export const a = 1;\n")
 		installRealTypescriptCompilerAt(repo)
 
-		rt, cleanup, err := PrepareTSRuntime(context.Background(), repo, nil)
+		rt, cleanup, err := PrepareTSRuntime(context.Background(), publishedSources(), repo, nil)
 		Expect(err).NotTo(HaveOccurred())
 		defer cleanup()
 

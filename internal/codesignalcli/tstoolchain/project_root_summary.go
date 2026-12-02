@@ -33,15 +33,14 @@ func (s *projectRootSummary) close(roots int) {
 // #280, owner decision D4). A root that declares a version without
 // installing it leaves the origin absent rather than unconfigured, since a
 // compiler was expected there.
-func (s projectRootSummary) evaluation() originEvaluation {
+func (s projectRootSummary) evaluation(digests DigestSource) originEvaluation {
 	if s.ambiguous || len(DedupeStrings(s.findings)) > 1 {
 		return originEvaluation{conflict: true, findings: s.rootFindings}
 	}
 	if s.someRootsResolvedNothing || !s.expectsCompiler() {
 		return s.unavailable()
 	}
-	locate := projectCompilerLocator(s.installDir())
-	return originEvaluation{candidate: ClassifyCandidate(OriginProject, locate)}
+	return originEvaluation{candidate: ClassifyCandidate(digests, OriginProject, projectCompilerLocator(s.installDir()))}
 }
 
 func (s projectRootSummary) expectsCompiler() bool {

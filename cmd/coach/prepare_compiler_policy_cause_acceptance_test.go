@@ -29,7 +29,7 @@ var _ = Describe("coach codesignal --prepare-compiler refusing behind a policy t
 			stderrFile, err := os.CreateTemp(GinkgoT().TempDir(), "stderr")
 			Expect(err).NotTo(HaveOccurred())
 
-			exitCode := prepareCompilerMiseTypeScript(repo, stdinFile, stdoutFile, stderrFile, policyref.Named(policy))
+			exitCode := prepareCompilerMiseTypeScript(productionCompilerSources(), repo, stdinFile, stdoutFile, stderrFile, policyref.Named(policy))
 
 			Expect(exitCode).To(Equal(2))
 			stderr, err := os.ReadFile(stderrFile.Name())

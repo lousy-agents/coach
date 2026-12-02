@@ -21,7 +21,7 @@ func TestWrapCompilerUnresolvedErrorWithReadinessUnwrapsToThePlainError(t *testi
 	head := gitfixture.CommitFile(t, repo, "project.json", `{"schema_version":"1","roots":["."]}`+"\n")
 
 	original := &tstoolchain.CompilerUnresolvedError{Code: projectreadiness.GapTypescriptCompilerMissing, Policy: policyref.Named("project.json")}
-	wrapped := WrapCompilerUnresolvedErrorWithReadiness(original, repo, head, policyref.Named("project.json"))
+	wrapped := WrapCompilerUnresolvedErrorWithReadiness(publishedSources(), original, repo, head, policyref.Named("project.json"))
 
 	var withReadiness *CompilerUnresolvedErrorWithReadiness
 	if !errors.As(wrapped, &withReadiness) {
@@ -45,14 +45,14 @@ func TestWrapCompilerUnresolvedErrorWithReadinessUnwrapsToThePlainError(t *testi
 
 func TestWrapProjectConfigErrorWithReadinessLeavesOtherErrorsUnchanged(t *testing.T) {
 	plain := &gitrepo.OperationalError{Message: "boom"}
-	if got := WrapProjectConfigErrorWithReadiness(plain, ".", "HEAD", policyref.Named("project.json")); got != error(plain) {
-		t.Fatalf("WrapProjectConfigErrorWithReadiness(non-ProjectConfigError) = %v, want the original error unchanged", got)
+	if got := WrapProjectConfigErrorWithReadiness(publishedSources(), plain, ".", "HEAD", policyref.Named("project.json")); got != error(plain) {
+		t.Fatalf("WrapProjectConfigErrorWithReadiness(publishedSources(), non-ProjectConfigError) = %v, want the original error unchanged", got)
 	}
 }
 
 func TestWrapCompilerUnresolvedErrorWithReadinessLeavesOtherErrorsUnchanged(t *testing.T) {
 	plain := &gitrepo.OperationalError{Message: "boom"}
-	if got := WrapCompilerUnresolvedErrorWithReadiness(plain, ".", "HEAD", policyref.Named("project.json")); got != error(plain) {
-		t.Fatalf("WrapCompilerUnresolvedErrorWithReadiness(non-CompilerUnresolvedError) = %v, want the original error unchanged", got)
+	if got := WrapCompilerUnresolvedErrorWithReadiness(publishedSources(), plain, ".", "HEAD", policyref.Named("project.json")); got != error(plain) {
+		t.Fatalf("WrapCompilerUnresolvedErrorWithReadiness(publishedSources(), non-CompilerUnresolvedError) = %v, want the original error unchanged", got)
 	}
 }

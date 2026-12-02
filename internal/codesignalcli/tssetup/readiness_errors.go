@@ -65,12 +65,12 @@ func (e *CompilerUnresolvedErrorWithReadiness) Unwrap() error { return e.Compile
 // recomputing readiness here -- rather than threading a precomputed snapshot
 // down through that backend -- is what lets this wrapping live entirely in
 // this file.
-func WrapCompilerUnresolvedErrorWithReadiness(err error, dir, revision string, policy policyref.Ref) error {
+func WrapCompilerUnresolvedErrorWithReadiness(sources tstoolchain.CompilerSources, err error, dir, revision string, policy policyref.Ref) error {
 	var unresolved *tstoolchain.CompilerUnresolvedError
 	if !errors.As(err, &unresolved) {
 		return err
 	}
-	readiness, readinessErr := projectcheck.Run(dir, revision, policy)
+	readiness, readinessErr := projectcheck.Run(sources, dir, revision, policy)
 	if readinessErr != nil {
 		return err
 	}
@@ -81,12 +81,12 @@ func WrapCompilerUnresolvedErrorWithReadiness(err error, dir, revision string, p
 // AC-SET-13's report-all-gaps requirement. It returns err unchanged when err is not a *projectconfig.ConfigError, or
 // when readiness itself cannot be computed: a masked compiler gap is a strictly smaller problem than losing the
 // original diagnostic entirely.
-func WrapProjectConfigErrorWithReadiness(err error, dir, revision string, policy policyref.Ref) error {
+func WrapProjectConfigErrorWithReadiness(sources tstoolchain.CompilerSources, err error, dir, revision string, policy policyref.Ref) error {
 	var configErr *projectconfig.ConfigError
 	if !errors.As(err, &configErr) {
 		return err
 	}
-	readiness, readinessErr := projectcheck.Run(dir, revision, policy)
+	readiness, readinessErr := projectcheck.Run(sources, dir, revision, policy)
 	if readinessErr != nil {
 		return err
 	}

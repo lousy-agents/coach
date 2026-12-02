@@ -35,7 +35,7 @@ func prepareCompilerAnswering(repo string, policy policyref.Ref, answers string)
 	DeferCleanup(stdoutFile.Close)
 	DeferCleanup(stderrFile.Close)
 
-	exitCode := prepareCompilerMiseTypeScript(repo, stdin, stdoutFile, stderrFile, policy)
+	exitCode := prepareCompilerMiseTypeScript(productionCompilerSources(), repo, stdin, stdoutFile, stderrFile, policy)
 
 	return preparedCompiler{exitCode: exitCode, transcript: readStderr()}
 }

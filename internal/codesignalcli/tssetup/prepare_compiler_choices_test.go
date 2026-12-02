@@ -79,8 +79,8 @@ func TestMiseChoicesForPrepareCompilerUsesDiscoveredRootsWhenConfigPathEmpty(t *
 	revision := gitfixture.CommitFile(t, repo, ".lousy-agents/coach.json", `{"schema_version":"1","roots":["packages/a","packages/b"]}`+"\n")
 
 	discoveredRoots := []string{"packages/a", "packages/b"}
-	want := verifiedMiseChoiceKinds(tstoolchain.EvaluateMiseSetupChoices(repo, discoveredRoots))
-	dotRoots := verifiedMiseChoiceKinds(tstoolchain.EvaluateMiseSetupChoices(repo, []string{"."}))
+	want := verifiedMiseChoiceKinds(tstoolchain.EvaluateMiseSetupChoices(publishedSources(), repo, discoveredRoots))
+	dotRoots := verifiedMiseChoiceKinds(tstoolchain.EvaluateMiseSetupChoices(publishedSources(), repo, []string{"."}))
 	if sameChoiceKinds(want, dotRoots) {
 		t.Fatalf("fixture roots %v must change the mise menu versus [.]; both offered %#v", discoveredRoots, want)
 	}
@@ -104,7 +104,7 @@ func TestFilterMiseChoiceKindsDropsNonMiseChoices(t *testing.T) {
 func prepareCompilerActionOf(t *testing.T, repo, revision string) projectreadiness.NextAction {
 	t.Helper()
 	stubNodeOnPath(t, "v24.9.9")
-	readiness, err := projectcheck.Run(repo, revision, policyref.Ref{})
+	readiness, err := projectcheck.Run(publishedSources(), repo, revision, policyref.Ref{})
 	if err != nil {
 		t.Fatalf("projectcheck.Run: %v", err)
 	}

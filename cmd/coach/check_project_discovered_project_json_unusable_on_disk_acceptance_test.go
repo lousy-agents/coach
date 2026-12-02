@@ -60,7 +60,7 @@ var _ = Describe("coach codesignal --check-project: a root project.json that the
 			stderrFile, err := os.CreateTemp(GinkgoT().TempDir(), "stderr")
 			Expect(err).NotTo(HaveOccurred())
 
-			exitCode := prepareCompilerMiseTypeScript(repo, stdinFile, stdoutFile, stderrFile, policyref.Discovered(""))
+			exitCode := prepareCompilerMiseTypeScript(productionCompilerSources(), repo, stdinFile, stdoutFile, stderrFile, policyref.Discovered(""))
 
 			Expect(exitCode).To(Equal(2))
 			stderr, err := os.ReadFile(stderrFile.Name())

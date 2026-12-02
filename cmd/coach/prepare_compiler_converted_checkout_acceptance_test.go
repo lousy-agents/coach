@@ -25,7 +25,7 @@ var _ = Describe("coach codesignal --prepare-compiler: a committed policy that i
 		stderrFile, err := os.CreateTemp(GinkgoT().TempDir(), "stderr")
 		Expect(err).NotTo(HaveOccurred())
 
-		Expect(prepareCompilerMiseTypeScript(repo, stdinFile, stdoutFile, stderrFile, policyref.Named(policy))).To(Equal(2))
+		Expect(prepareCompilerMiseTypeScript(productionCompilerSources(), repo, stdinFile, stdoutFile, stderrFile, policyref.Named(policy))).To(Equal(2))
 
 		stderr, err := os.ReadFile(stderrFile.Name())
 		Expect(err).NotTo(HaveOccurred())

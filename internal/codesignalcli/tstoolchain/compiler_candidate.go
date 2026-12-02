@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 )
 
-func ClassifyCandidate(origin string, locate func() (string, bool)) candidate {
+func ClassifyCandidate(digests DigestSource, origin string, locate func() (string, bool)) candidate {
 	candidate := candidate{Origin: origin, Class: ClassAbsent}
 	location, ok := locate()
 	if !ok {

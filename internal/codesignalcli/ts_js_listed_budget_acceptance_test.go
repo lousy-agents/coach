@@ -39,7 +39,7 @@ var _ = Describe("A TypeScript project with many listed JavaScript files under a
 		installRealTypescriptCompilerAt(repo)
 
 		cfg := json.RawMessage(`{"schema_version":"1","roots":["."]}`)
-		result, err := NewTSProjectBackend().Analyze(context.Background(), ProjectBackendRequest{
+		result, err := NewTSProjectBackend(publishedSources()).Analyze(context.Background(), ProjectBackendRequest{
 			Dir:          repo,
 			HeadRevision: sha,
 			Baseline:     true,
