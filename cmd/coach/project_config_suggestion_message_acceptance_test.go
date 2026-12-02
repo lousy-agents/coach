@@ -9,6 +9,13 @@ import (
 	. "github.com/onsi/gomega"
 )
 
+const defaultWrittenMessage = "coach codesignal --suggest-project-config: wrote .lousy-agents/coach.json. " +
+	"Scans that do not pass --project-config read this file from now on. " +
+	`It turns on project analysis and report schema_version "2". ` +
+	"The file is not committed. It lists Go roots only, no layers. " +
+	"Review or edit it, then commit it. Delete it to return to file-local scans. " +
+	"Next: coach codesignal --baseline"
+
 var _ = Describe("coach codesignal --baseline --suggest-project-config (Go): the message says what was written and what reads it", func() {
 	goRepo := func() string {
 		repo := newTempGitRepo()
@@ -40,13 +47,7 @@ var _ = Describe("coach codesignal --baseline --suggest-project-config (Go): the
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 			code, message := primaryDiagnostic(stderr)
 			Expect(code).To(Equal("project_config_suggestion_ready"))
-			Expect(message).To(Equal(
-				"coach codesignal --suggest-project-config: wrote .lousy-agents/coach.json. " +
-					"Scans that do not pass --project-config read this file from now on. " +
-					`It turns on project analysis and report schema_version "2". ` +
-					"The file is not committed. It lists Go roots only, no layers. " +
-					"Review or edit it, then commit it. Delete it to return to file-local scans. " +
-					"Next: coach codesignal --baseline"))
+			Expect(message).To(Equal(defaultWrittenMessage))
 		})
 	})
 
@@ -63,6 +64,55 @@ var _ = Describe("coach codesignal --baseline --suggest-project-config (Go): the
 				"coach codesignal --suggest-project-config: wrote candidate.json. " +
 					"Scans do not read this file. " +
 					"To use it, pass --project-config candidate.json, or move it to .lousy-agents/coach.json."))
+		})
+	})
+
+	When("--output names .lousy-agents/coach.json, the path scans read", func() {
+		It("says what the default write says, because later scans read the file", func() {
+			repo := goRepo()
+			Expect(os.MkdirAll(filepath.Join(repo, ".lousy-agents"), 0o755)).To(Succeed())
+
+			_, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--suggest-project-config", "--output", ".lousy-agents/coach.json")
+
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+			_, message := primaryDiagnostic(stderr)
+			Expect(message).To(Equal(defaultWrittenMessage))
+		})
+	})
+
+	When("--output names the root project.json and .lousy-agents/coach.json does not exist", func() {
+		It("says scans read it while .lousy-agents/coach.json is absent, warn that it is deprecated, and how to keep using it", func() {
+			repo := goRepo()
+
+			_, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--suggest-project-config", "--output", "project.json")
+
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+			_, message := primaryDiagnostic(stderr)
+			Expect(message).To(Equal(
+				"coach codesignal --suggest-project-config: wrote project.json. " +
+					"Scans that do not pass --project-config read this file while .lousy-agents/coach.json is absent, " +
+					`which turns on project analysis and report schema_version "2", and they warn that project.json is deprecated. ` +
+					"To keep using it, move it to .lousy-agents/coach.json."))
+		})
+	})
+
+	When("no --output is passed and .lousy-agents/coach.json is committed but deleted on disk", func() {
+		It("says the file replaces the committed copy and names git restore to go back to it", func() {
+			repo := goRepo()
+			commitFile(repo, ".lousy-agents/coach.json", "{\"schema_version\":\"1\",\"roots\":[\".\"]}\n")
+			Expect(os.Remove(filepath.Join(repo, ".lousy-agents", "coach.json"))).To(Succeed())
+
+			_, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--suggest-project-config")
+
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+			_, message := primaryDiagnostic(stderr)
+			Expect(message).To(Equal(
+				"coach codesignal --suggest-project-config: wrote .lousy-agents/coach.json. " +
+					"Scans that do not pass --project-config read this file from now on. " +
+					`It turns on project analysis and report schema_version "2". ` +
+					"It replaces the committed copy. It lists Go roots only, no layers. " +
+					"Review or edit it, then commit it, or run git restore .lousy-agents/coach.json to go back to the committed copy. " +
+					"Next: coach codesignal --baseline"))
 		})
 	})
 
