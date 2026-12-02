@@ -14,6 +14,9 @@ func TestTheGoWorkDuplicateRemedyMarksGoWorkAsTheBuildsFile(t *testing.T) {
 		if !strings.Contains(msg, "go.work is the Go build's file, so this edit can change the build") || !strings.Contains(msg, "The policy's roots must be normalized paths") {
 			t.Errorf("%s: the remedy must mark go.work as the build's file and say why the policy cannot hold the duplicate: %q", code, msg)
 		}
+		if !strings.Contains(msg, "so an uncommitted edit leaves this diagnostic unchanged") {
+			t.Errorf("%s: the remedy must say an uncommitted go.work edit leaves the diagnostic unchanged, because a --baseline scan reads go.work from the committed HEAD: %q", code, msg)
+		}
 	}
 }
 
