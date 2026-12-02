@@ -30,7 +30,7 @@ func (w *callGraphWalk) walkBlock(fn *ssa.Function, blk *ssa.BasicBlock, root lo
 		classification := classifyCallSite(fn, site, loaded.tempDir, httpHandlerIface, callees)
 		w.noteFunctionValueCalls(graphNodeID(fn), classification.Diagnostics)
 		w.applyClassification(classification)
-		w.facts = append(w.facts, literalArgumentFacts(fn, site.Common(), root.localPkgPaths)...)
+		w.facts = append(w.facts, literalArgumentFacts(fn, site.Common(), root.localPkgPaths, w.handlerSig)...)
 	}
 	return false
 }

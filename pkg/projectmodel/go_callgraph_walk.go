@@ -2,6 +2,7 @@ package projectmodel
 
 import (
 	"context"
+	"go/types"
 
 	"golang.org/x/tools/go/callgraph/static"
 )
@@ -13,6 +14,8 @@ type callGraphWalk struct {
 	facts          []CallFact
 	interfaceSinks map[string][]string
 	functionValues map[string][]string
+	// handlerSig is the net/http handler signature in the root being walked, or nil when it imports no net/http.
+	handlerSig     *types.Signature
 	diagnostics    []Diagnostic
 	counts         map[string]int
 	complete       bool
@@ -87,6 +90,7 @@ func (w *callGraphWalk) walkRoot(ctx context.Context, root loadedGoRoot, loaded 
 	cg := static.CallGraph(root.prog)
 	w.counts["callgraph_static_nodes"] += len(cg.Nodes)
 	httpHandlerIface := httpHandlerInterface(root.prog, root.pkgs)
+	w.handlerSig = httpHandlerFuncSignature(root.prog, root.pkgs)
 	callees := newCalleeResolver(root.prog)
 
 	for _, fn := range sortedLocalFunctions(root.prog, root.localPkgPaths) {
