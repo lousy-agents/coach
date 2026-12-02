@@ -15,7 +15,7 @@ import (
 )
 
 // coldCacheRemedy is the remedy for a Go scan whose deadline passed while packages loaded, as the strategist ruled it.
-const coldCacheRemedy = "Warm the Go build cache first (`go build ./...` in each module the roots cover); this caches the standard library and dependencies. The project's own packages are compiled on every scan. If it still exceeds the deadline, the machine is too loaded or the roots too wide: re-run on a quieter machine or narrow the roots."
+const coldCacheRemedy = "In a Go project, warm the Go build cache first (`go build ./...` in each module the roots cover), which caches the standard library and dependencies; unless the build sets `-trimpath`, a Go project's own packages are compiled again on each scan. If it still exceeds the deadline, re-run on a quieter machine or narrow the roots."
 
 // budgetCodes are the three causes a Go scan reports when its deadline passes.
 var budgetCodes = []string{
@@ -140,5 +140,19 @@ var _ = Describe("the advice for a Go scan whose deadline passed is true about t
 
 		result := overrun(dir, 60*time.Second)
 		Expect(result.Coverage.Complete).To(BeTrue(), "after the printed command, the scan finishes inside the deadline")
+	})
+
+	It("says a node or edge budget is cleared by narrowing the roots", func() {
+		message := budgetAdvice(domain.Coverage{Diagnostics: []domain.Diagnostic{{Code: projectmodel.DiagCallGraphBudgetExceeded}}}, projectmodel.DiagCallGraphBudgetExceeded)
+
+		Expect(message).To(ContainSubstring("to clear a node or edge budget, narrow the roots"))
+	})
+
+	It("does not state Go cache advice as fact for the layer-bypass cause that a TypeScript scan also prints", func() {
+		message := defaultMessageOf(domain.DiagLayerBypassBudgetExceeded)
+
+		Expect(message).To(ContainSubstring("In a Go project, warm the Go build cache first"))
+		Expect(message).NotTo(MatchRegexp(`(^|[.;] )Warm the Go build cache`), "unscoped advice would be false on a TypeScript scan")
+		Expect(message).NotTo(MatchRegexp(`(^|[.;] )The project's own packages are compiled`), "unscoped advice would be false on a TypeScript scan")
 	})
 })
