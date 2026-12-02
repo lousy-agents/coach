@@ -98,6 +98,19 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 		Entry("route options, with the handler after them", tsOptionsRouteFile),
 	)
 
+	When("a cache's get is called with a key and a callback, beside real routes", func() {
+		It("is not a route registration, because its first argument is not a route path", func() {
+			file := "interface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ninterface Cache {\n  get(key: string, done: (value: unknown) => void): void;\n}\ndeclare const app: App;\ndeclare const cache: Cache;\n\nexport function health(req: unknown, res: unknown): number {\n  return 1;\n}\napp.get(\"/health\", health);\ncache.get(\"session\", (value) => {\n  console.log(value);\n});\n"
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/cache.ts": file})
+
+			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
+
+			Expect(exitCode).To(Equal(0), "stdout: %.600s", text)
+			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"))
+			Expect(string(text)).NotTo(ContainSubstring("route handler"), "%s", text)
+		})
+	})
+
 	When("two inline arrow handlers are registered on one source line", func() {
 		It("never says more than it knows: the count is a floor, because one diagnostic is raised per line", func() {
 			oneLine := "interface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n  post(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\n\napp.get(\"/a\", async (req, res) => { console.log(req, res); }); app.post(\"/b\", async (req, res) => { console.log(req, res); });\n"
