@@ -15,6 +15,7 @@ var (
 	manifestUnreadable          = manifestReason{kind: "unreadable"}
 	manifestInstalledUnreadable = manifestReason{kind: "installed-unreadable"}
 	manifestAbsent              = manifestReason{kind: "absent"}
+	manifestLeavesRepository    = manifestReason{kind: "leaves-repository"}
 )
 
 func (r manifestReason) lead() string {
@@ -23,6 +24,8 @@ func (r manifestReason) lead() string {
 		return "Coach could not read " + r.fileOr("this project's package.json")
 	case manifestInstalledUnreadable.kind:
 		return "Coach could not read " + r.fileOr("node_modules/typescript/package.json")
+	case manifestLeavesRepository.kind:
+		return "Coach does not follow a link out of the repository, and " + r.fileOr("a root") + " leads outside it"
 	case manifestAbsent.kind:
 		return "this project has no package.json"
 	default:
@@ -40,6 +43,8 @@ func (r manifestReason) fileOr(root string) string {
 // manifestReasonOf reads the reason from the project facts the compiler aggregate carries.
 func manifestReasonOf(aggregate compilerAggregate) manifestReason {
 	switch {
+	case aggregate.project.leavesRepository != "":
+		return manifestReason{kind: manifestLeavesRepository.kind, file: aggregate.project.leavesRepository}
 	case aggregate.project.manifestUnreadable:
 		return manifestReason{kind: manifestUnreadable.kind, file: aggregate.project.manifestFile}
 	case aggregate.project.installedUnreadable:

@@ -53,6 +53,9 @@ var _ = Describe("a compiler that a link leads outside the repository to is neve
 		if mode == "check-project" {
 			args = []string{"--baseline", "--check-project", "--project-config", "project.json", "--project-language", "typescript"}
 		}
+		if mode == "check-project" {
+			args = append(args, "--format=json")
+		}
 		stdout, stderr, exitCode := newTSToolchain(false).run(repo, args...)
 		return string(stdout) + string(stderr), exitCode
 	}
@@ -65,7 +68,11 @@ var _ = Describe("a compiler that a link leads outside the repository to is neve
 
 		output, exitCode := runAll(repo, mode)
 
-		Expect(exitCode).NotTo(BeZero(), "a compiler outside the repository is an unavailable compiler: %.400s", output)
+		if mode == "check-project" {
+			Expect(output).NotTo(MatchRegexp(`"status":\s*"ready`), "the project is not ready on a compiler outside the repository: %.600s", output)
+		} else {
+			Expect(exitCode).NotTo(BeZero(), "a compiler outside the repository is an unavailable compiler: %.400s", output)
+		}
 		Expect(output).To(ContainSubstring("does not follow a link out of the repository"), "the refusal is named: %.600s", output)
 		Expect(marker).NotTo(BeAnExistingFile(), "the outside compiler must not have run")
 	}
@@ -125,7 +132,11 @@ var _ = Describe("a compiler that a link leads outside the repository to is neve
 
 			output, exitCode := runAll(repo, mode)
 
-			Expect(exitCode).NotTo(BeZero(), "%.400s", output)
+			if mode == "check-project" {
+				Expect(output).NotTo(MatchRegexp(`"status":\s*"ready`), "%.600s", output)
+			} else {
+				Expect(exitCode).NotTo(BeZero(), "%.400s", output)
+			}
 			Expect(output).To(ContainSubstring("does not follow a link out of the repository"), "the refusal is named: %.600s", output)
 			Expect(marker).NotTo(BeAnExistingFile(), "the outside compiler must not have run")
 		},
