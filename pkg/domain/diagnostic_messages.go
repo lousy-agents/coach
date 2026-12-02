@@ -21,11 +21,11 @@ var defaultDiagnosticMessages = map[string]string{
 
 	"project_callgraph_budget_exceeded":              "the call-graph build stopped at its budget or deadline, so call facts are partial; to clear a node or edge budget, narrow the roots; in a Go project the deadline can pass while Go packages are loading, which takes longest on a cold Go build cache. In a Go project, warm the Go build cache first (`go build ./...` in each module the roots cover), which caches the standard library and dependencies; the project's own packages are recompiled on each scan. If it still exceeds the deadline, re-run on a quieter machine or narrow the roots.",
 	"project_callgraph_build_failed":                 "the Go sources of a root could not be loaded or type-checked, so no call-graph facts were produced for it; fix the build errors in that root and re-run",
-	"project_call_unresolved_interface":              "a call through an interface method has no statically known callee, so it contributes no call fact",
+	"project_call_unresolved_interface":              "a call through an interface method has no implementation among the program's exported types or the types it converts to an interface, so it contributes no call fact",
 	"project_call_unresolved_function_value":         "a call through a function-typed variable, field or parameter has no statically known callee, so it contributes no call fact",
 	"project_call_unresolved_reflection":             "a call dispatched through reflection has no statically known callee, so it contributes no call fact",
 	"project_call_unresolved_framework_registration": "a handler value was passed to an HTTP registration call instead of being invoked, so the framework's calls to it are not followed",
-	"project_call_unresolved_synthetic_wrapper":      "a call reaches a compiler-generated wrapper (a bound method value or a promoted method) whose real target is in the snapshot, so the route through it is not followed",
+	"project_call_unresolved_synthetic_wrapper":      "a call reaches a compiler-generated wrapper (a bound method value or a promoted method) whose target method has no function to follow because its package is outside the program, so the route through it is not followed",
 	"project_file_budget_exceeded":                   "the file budget was reached before every file was read, so imports from the remaining files are missing; narrow the policy's roots",
 	"project_file_syntax_error":                      "a Go file does not parse, so its imports were not read; fix the syntax error",
 	"project_file_unavailable":                       "a Go file could not be read from the snapshot, so its imports were not read",

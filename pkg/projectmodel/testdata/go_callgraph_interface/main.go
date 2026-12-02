@@ -1,7 +1,8 @@
 package callgraphinterface
 
-// Greeter is implemented by more than one type, so a call through a Greeter
-// value cannot be resolved to a single concrete method statically.
+// Greeter is implemented by two unexported types, but no code converts
+// either to an interface, so neither can be the value a call through a
+// Greeter dispatches to.
 type Greeter interface {
 	Greet()
 }
