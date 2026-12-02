@@ -96,10 +96,10 @@ func suggestExitCodeFor(code string) int {
 	}
 }
 
-func suggestSuccessResult(revisionSHA string, result projectmodel.RootDiscoveryResult, candidate []byte, writtenPath string, index IndexState, outputSet bool) SuggestionResult {
+func suggestSuccessResult(revisionSHA string, result projectmodel.RootDiscoveryResult, candidate []byte, writtenPath string, policy writtenPolicy, index IndexState, outputSet bool) SuggestionResult {
 	envelope := buildSuggestEnvelope(revisionSHA, result.Roots, result.Coverage, projectmodel.Diagnostic{
 		Code:    SuggestDiagReady,
-		Message: suggestWrittenMessage(writtenPath, index),
+		Message: suggestWrittenMessage(writtenPath, policy, index),
 	})
 
 	out := SuggestionResult{Envelope: envelope, ExitCode: 0}

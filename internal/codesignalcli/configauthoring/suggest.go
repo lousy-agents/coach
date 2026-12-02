@@ -109,8 +109,13 @@ func Suggest(dir, outputPath string, outputSet bool) SuggestionResult {
 		return writeFail
 	}
 
-	index := pathIndexState(gitrepo.RunBytes, root, writtenPath)
-	return suggestSuccessResult(revisionSHA, result, candidate, writtenPath, index, outputSet)
+	policy := policyWrittenAt(root, writtenPath)
+	indexPath := writtenPath
+	if policy == writtenDefaultPolicy {
+		indexPath = DefaultSuggestConfigRel
+	}
+	index := pathIndexState(gitrepo.RunBytes, root, indexPath)
+	return suggestSuccessResult(revisionSHA, result, candidate, writtenPath, policy, index, outputSet)
 }
 
 // InvalidArgumentsSuggestionEnvelope builds the stderr diagnostic/

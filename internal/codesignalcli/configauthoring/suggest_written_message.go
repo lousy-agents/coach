@@ -1,6 +1,7 @@
 package configauthoring
 
 import (
+	"os"
 	"path/filepath"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
@@ -10,14 +11,44 @@ import (
 // absent. Together with DefaultSuggestConfigRel it is every path that policy lookup reads.
 const legacyPolicyRel = "project.json"
 
-// suggestWrittenMessage says what was written and what reads it, chosen by the path written rather than by whether
-// --output was passed, because an --output path can be one a scan reads. It is one line because it travels in the NDJSON
-// envelope's message field, where a newline would print as a literal \n.
-func suggestWrittenMessage(writtenPath string, index IndexState) string {
-	switch filepath.ToSlash(writtenPath) {
-	case DefaultSuggestConfigRel:
+// writtenPolicy is which policy the lookup reads, if any, is the file just written.
+type writtenPolicy int
+
+const (
+	writtenNotRead writtenPolicy = iota
+	writtenDefaultPolicy
+	writtenLegacyPolicy
+)
+
+// policyWrittenAt decides by file identity, not by spelling, so another letter case of a policy path on a
+// case-insensitive filesystem still counts as that policy.
+func policyWrittenAt(root, writtenPath string) writtenPolicy {
+	written, err := os.Stat(filepath.Join(root, filepath.FromSlash(writtenPath)))
+	if err != nil {
+		return writtenNotRead
+	}
+	if sameFileAt(written, root, DefaultSuggestConfigRel) {
+		return writtenDefaultPolicy
+	}
+	if sameFileAt(written, root, legacyPolicyRel) {
+		return writtenLegacyPolicy
+	}
+	return writtenNotRead
+}
+
+func sameFileAt(written os.FileInfo, root, rel string) bool {
+	policy, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel)))
+	return err == nil && os.SameFile(written, policy)
+}
+
+// suggestWrittenMessage says what was written and what reads it, chosen by which policy the written file is rather than by
+// whether --output was passed, because an --output path can be one a scan reads. It is one line because it travels in the
+// NDJSON envelope's message field, where a newline would print as a literal \n.
+func suggestWrittenMessage(writtenPath string, policy writtenPolicy, index IndexState) string {
+	switch policy {
+	case writtenDefaultPolicy:
 		return defaultPolicyWrittenMessage(index)
-	case legacyPolicyRel:
+	case writtenLegacyPolicy:
 		return suggestUsagePrefix + ": wrote " + legacyPolicyRel + ". " +
 			"Scans that do not pass --project-config read this file while " + DefaultSuggestConfigRel + " is absent, " +
 			`which turns on project analysis and report schema_version "2", and they warn that project.json is deprecated. ` +
