@@ -134,6 +134,19 @@ var _ = Describe("a function literal a Go handler hands to code outside the root
 		Expect(result.Witnesses).To(BeEmpty(), "keep stores the literal and never calls it, got %+v", result.Witnesses)
 	})
 
+	It("keeps the named bound for a call through a function value inside a literal handed outside the roots, with no all-clear", func() {
+		body := "\tvar once sync.Once\n\ttype deps struct{ find func(string) }\n\td := deps{find: store.Find}\n\tonce.Do(func() { d.find(\"1\") })"
+		result := searchLiteralArguments("\t\"sync\"\n", body)
+
+		Expect(result.Witnesses).To(BeEmpty(), "the search does not follow the func field, got %+v", result.Witnesses)
+		Expect(result.Coverage.Complete).To(BeTrue(), "got %+v", result.Coverage.Diagnostics)
+		Expect(result.Coverage.Diagnostics).To(ContainElement(And(
+			HaveField("Code", projectmodel.DiagLayerBypassFunctionValueNotFollowed),
+			HaveField("Path", "app/"+sitePath(literalArgumentHandler("\t\"sync\"\n", body), `d.find("1")`)),
+			HaveField("Message", And(ContainSubstring("example.com/lit.Handler$1"), ContainSubstring("reached from example.com/lit.Handler"))),
+		)), "got %+v", result.Coverage.Diagnostics)
+	})
+
 	It("reports nothing for a literal that reaches no sink, such as a sort.Slice comparator", func() {
 		result := searchLiteralArguments("\t\"sort\"\n", "\tids := []string{\"b\", \"a\"}\n\tsort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })")
 
