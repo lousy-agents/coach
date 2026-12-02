@@ -20,7 +20,7 @@ var _ = Describe("The scan the written-policy line names picks up the policy wit
 		installRealTypescriptCompiler(repo, true)
 		commitFile(repo, "tsconfig.json", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["src"]}`+"\n")
 		commitFile(repo, "src/a.ts", "export const A = 1;\n")
-		_, stderr, _, exitCode := runCoachBinaryWithControllingTerminal(commandPath, repo, nil, "1\napp\nsrc\n\n\n\napprove\n",
+		_, stderr, _, exitCode := runCoachBinaryWithControllingTerminal(commandPath, repo, envWithout("CI"), "1\napp\nsrc\n\n\n\napprove\n",
 			"codesignal", "--baseline", "--project-language", "typescript", "--suggest-project-config")
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 		Expect(string(stderr)).To(ContainSubstring("Next: commit .lousy-agents/coach.json, then coach codesignal --baseline"), "%s", stderr)
@@ -54,7 +54,7 @@ var _ = Describe("The scan the written-policy line names picks up the policy wit
 		installRealTypescriptCompiler(repo, true)
 		commitFile(repo, "tsconfig.json", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["src"]}`+"\n")
 		commitFile(repo, "src/a.ts", "export const A = 1;\n")
-		_, stderr, _, exitCode := runCoachBinaryWithControllingTerminal(commandPath, repo, nil, "1\napp\nsrc\n\n\n\napprove\n",
+		_, stderr, _, exitCode := runCoachBinaryWithControllingTerminal(commandPath, repo, envWithout("CI"), "1\napp\nsrc\n\n\n\napprove\n",
 			"codesignal", "--baseline", "--project-language", "typescript", "--suggest-project-config")
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 		Expect(os.WriteFile(filepath.Join(repo, "package-lock.json"), []byte("{}\n"), 0o644)).To(Succeed())
