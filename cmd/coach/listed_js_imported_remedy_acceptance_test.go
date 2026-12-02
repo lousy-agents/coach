@@ -57,7 +57,7 @@ var _ = Describe("the printed remedy for JavaScript that a TypeScript file impor
 		Expect(causes).NotTo(ContainSubstring("an include of the TypeScript files"), "an include-only route leaves the imported file in the program: %s", causes)
 		Expect(causes).NotTo(ContainSubstring("an exclude of the JavaScript ones"), "an exclude leaves an imported file in the program: %s", causes)
 		Expect(causes).To(ContainSubstring("turn allowJs off if the JavaScript does not need checking, or convert the file to TypeScript"), "%s", causes)
-		Expect(causes).To(ContainSubstring("with allowJs off, a TypeScript file that imports the JavaScript can fail to compile"), "%s", causes)
+		Expect(causes).To(ContainSubstring("with allowJs off, a TypeScript file that imports the JavaScript fails to compile under noImplicitAny unless you add a declaration file for it"), "%s", causes)
 	})
 
 	It("narrowing the policy's roots to a directory without the JavaScript clears the cause, and the program the scan reads has no app/legacy.js", func() {
