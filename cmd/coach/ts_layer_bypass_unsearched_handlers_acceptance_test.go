@@ -21,6 +21,9 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 
 	const tsMiddlewareHandlerFile = "interface App {\n  get(path: string, ...handlers: Array<(req: unknown, res: unknown) => void>): void;\n}\ndeclare const app: App;\ndeclare function auth(): (req: unknown, res: unknown) => void;\n\nexport function list(req: unknown, res: unknown): number {\n  return 1;\n}\napp.get(\"/u\", auth(), list);\n"
 
+	const tsDynamicImportCallInBodyFile = "interface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\n\nexport async function lazyUsers(req: unknown, res: unknown): Promise<void> {\n  const users = await import(\"../util/users\");\n  console.log(await users.allUsers(), req, res);\n}\napp.get(\"/lazy-users\", lazyUsers);\n"
+	const oneDynamicCall = "1 call through a dynamic import was not followed"
+
 	scan := func(repo string, extra ...string) (text []byte, report *codesignal.Report, exitCode int) {
 		args := append([]string{"--project-config", "project.json", "--project-language", "typescript"}, extra...)
 		jsonOut, _, exitCode := runCoachCodesignalBaselineRaw(repo, append(append([]string{}, args...), "--format=json")...)
@@ -103,6 +106,43 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
 			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
 			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler))
+		})
+	})
+
+	When("a handler the search entered calls through a dynamic import", func() {
+		It("is incomplete, and says a call was not followed, not that a route handler was not searched", func() {
+			repo := boundedBypassRepo(map[string]string{
+				"pkg/handlers/lazy.ts": tsDynamicImportCallInBodyFile,
+				"pkg/util/users.ts":    tsBoundedHelperFile,
+			})
+
+			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
+
+			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+			Expect(report.ProjectCoverage.Complete).To(BeFalse())
+			screen := firstScreenOf(string(text))
+			Expect(screen).To(ContainSubstring("; "+oneDynamicCall), "%s", screen)
+			Expect(screen).NotTo(ContainSubstring("route handler was not searched"), "the handler was entered: %s", screen)
+			Expect(screen).NotTo(ContainSubstring("route handlers were not searched"), "%s", screen)
+			expectNoAllClear(text)
+		})
+	})
+
+	When("one handler is never entered and another that was entered calls through a dynamic import", func() {
+		It("says both, each counted once, and the two statements do not merge", func() {
+			repo := boundedBypassRepo(map[string]string{
+				"pkg/handlers/lazy.ts":   tsDynamicImportCallInBodyFile,
+				"pkg/handlers/inline.ts": tsDynamicImportHandlerFile,
+				"pkg/util/users.ts":      tsBoundedHelperFile,
+			})
+
+			text, _, exitCode := scan(repo, "--fail-on-incomplete-coverage")
+
+			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			screen := firstScreenOf(string(text))
+			Expect(screen).To(ContainSubstring("; "+oneHandler), "%s", screen)
+			Expect(screen).To(ContainSubstring("; "+oneDynamicCall), "%s", screen)
 		})
 	})
 
