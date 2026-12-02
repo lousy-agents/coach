@@ -1,5 +1,6 @@
 import { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import { canonicalizeCallGraph, canonicalizeReachabilityFacts } from "./reachability-canonical.js";
+import { recordUnavailableFrameworkTypes } from "./reachability-framework-types.js";
 import { isRouteRegistrationCall, processRouteRegistration } from "./reachability-routes.js";
 import { isTypeScriptSourcePath } from "./source-extensions.js";
 export { canonicalizeCallGraph, canonicalizeReachabilityFacts };
@@ -33,6 +34,7 @@ export function extractReachabilityForProject(project, snapshot, alreadyVisited,
         const sf = project.program.getSourceFile(virtualPath) ?? project.program.getSourceFile(canonicalVirtual);
         if (!sf)
             continue;
+        recordUnavailableFrameworkTypes(sf, project, snapshot, acc, compiler);
         collectRouteRegistrations(sf, project, snapshot, acc, compiler);
     }
     return {

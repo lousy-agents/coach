@@ -50,6 +50,14 @@ export class ReachabilityAccumulator {
     });
   }
 
+  /** Records one diagnostic per (code, packageName) for this walk, located at the first file that raised it. */
+  recordPackageGap(code: string, message: string, packageName: string, sf: astns.SourceFile, snapshot: ProjectSnapshot): void {
+    const key = `${code}|package:${packageName}`;
+    if (this.seenGapSites.has(key)) return;
+    this.seenGapSites.add(key);
+    this.diagnostics.push({ code, message, path: snapshot.toRepoPath(sf.path) });
+  }
+
   recordGap(code: string, message: string, node: astns.Node, sf: astns.SourceFile, snapshot: ProjectSnapshot): void {
     const repoPath = snapshot.toRepoPath(sf.path);
     const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));

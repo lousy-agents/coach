@@ -35,6 +35,14 @@ export class ReachabilityAccumulator {
             backend: REACHABILITY_BACKEND,
         });
     }
+    /** Records one diagnostic per (code, packageName) for this walk, located at the first file that raised it. */
+    recordPackageGap(code, message, packageName, sf, snapshot) {
+        const key = `${code}|package:${packageName}`;
+        if (this.seenGapSites.has(key))
+            return;
+        this.seenGapSites.add(key);
+        this.diagnostics.push({ code, message, path: snapshot.toRepoPath(sf.path) });
+    }
     recordGap(code, message, node, sf, snapshot) {
         const repoPath = snapshot.toRepoPath(sf.path);
         const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));

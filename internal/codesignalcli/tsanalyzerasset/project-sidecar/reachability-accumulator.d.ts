@@ -11,6 +11,8 @@ export declare class ReachabilityAccumulator {
     constructor(seenSources: Set<string>, factKeys: Set<string>, seenGapSites: Set<string>);
     noteSource(sourceId: string): boolean;
     recordFact(sourceId: string, sinkId: string): void;
+    /** Records one diagnostic per (code, packageName) for this walk, located at the first file that raised it. */
+    recordPackageGap(code: string, message: string, packageName: string, sf: astns.SourceFile, snapshot: ProjectSnapshot): void;
     recordGap(code: string, message: string, node: astns.Node, sf: astns.SourceFile, snapshot: ProjectSnapshot): void;
 }
 //# sourceMappingURL=reachability-accumulator.d.ts.map

@@ -3,6 +3,7 @@ import type { Project } from "typescript/unstable/sync";
 
 import { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import { canonicalizeCallGraph, canonicalizeReachabilityFacts } from "./reachability-canonical.js";
+import { recordUnavailableFrameworkTypes } from "./reachability-framework-types.js";
 import { isRouteRegistrationCall, processRouteRegistration } from "./reachability-routes.js";
 import type { AstCompiler, ReachabilityExtractionResult } from "./reachability-types.js";
 import { isTypeScriptSourcePath } from "./source-extensions.js";
@@ -45,6 +46,7 @@ export function extractReachabilityForProject(
 
     const sf = project.program.getSourceFile(virtualPath) ?? project.program.getSourceFile(canonicalVirtual);
     if (!sf) continue;
+    recordUnavailableFrameworkTypes(sf, project, snapshot, acc, compiler);
     collectRouteRegistrations(sf, project, snapshot, acc, compiler);
   }
 

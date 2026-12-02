@@ -62,6 +62,18 @@ export declare const GAP_UNRESOLVED_HANDLER = "ts_reachability_unresolved_handle
 export declare const GAP_LOCAL_CALL_NOT_FOLLOWED = "ts_reachability_local_call_not_followed_gap";
 export declare const GAP_TYPE_ONLY = "ts_reachability_type_only_gap";
 export declare const GAP_UNRESOLVED_TYPE = "ts_reachability_unresolved_type_gap";
+/** Raised once per registry framework package (REACHABILITY_FRAMEWORK_PACKAGES) a program imports while that package's
+ * types did not resolve. pkg/projectmodel mirrors it as TSFrameworkTypesUnavailable; it is not a per-hop gap, so it is
+ * kept out of REACHABILITY_GAP_DIAGNOSTIC_CODES and the Go side decides which phase it degrades. */
+export declare const FRAMEWORK_TYPES_UNAVAILABLE = "ts_reachability_framework_types_unavailable";
+interface FrameworkPackage {
+    packageName: string;
+    /** What the search could not do without the package's types, completing "types for <package> were not available to
+     * the scan; ...". */
+    unsearched: string;
+}
+/** Packages whose routes or sinks the reachability search recognises only through their types. */
+export declare const REACHABILITY_FRAMEWORK_PACKAGES: readonly FrameworkPackage[];
 /** Every REACHABILITY_GAP_DIAGNOSTIC_CODES member above, for the Go-side
  * parity test to enumerate (see the doc comment above). */
 export declare const REACHABILITY_GAP_DIAGNOSTIC_CODES: readonly ["ts_reachability_dynamic_import_gap", "ts_reachability_unresolved_handler_gap", "ts_reachability_local_call_not_followed_gap", "ts_reachability_type_only_gap", "ts_reachability_unresolved_type_gap"];
