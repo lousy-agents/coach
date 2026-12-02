@@ -38,11 +38,14 @@ export function discoverProjectConfigs(files, roots) {
     }
     diagnostics.push(...cycleDiagnostics(graph));
     const extendsCycles = findExtendsCycles([...opened], contentByPath, graph);
-    diagnostics.push(...extendsCycles.diagnostics);
+    return withoutBlocked({ paths: [...opened], diagnostics, complete }, extendsCycles);
+}
+/** Drops the configs an extends cycle blocks from what is opened, and reports each cycle. */
+function withoutBlocked(discovery, cycles) {
     return {
-        paths: [...opened].filter((path) => !extendsCycles.blocked.has(path)).sort(),
-        diagnostics,
-        complete: complete && extendsCycles.diagnostics.length === 0,
+        paths: discovery.paths.filter((path) => !cycles.blocked.has(path)).sort(),
+        diagnostics: [...discovery.diagnostics, ...cycles.diagnostics],
+        complete: discovery.complete && cycles.diagnostics.length === 0,
     };
 }
 /** Reads one config's references: the configs the scan follows, what to report, and whether the model can still be complete. */
