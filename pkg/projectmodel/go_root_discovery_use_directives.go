@@ -16,10 +16,17 @@ import (
 func (d *goProjectDiscovery) resolveUseDirectives() ([]Diagnostic, map[string]bool) {
 	resolution := useDirectiveResolution{
 		validWorkspaces: map[string]bool{},
-		ambiguousSeen:   map[string]bool{},
+		nestedHolders:   map[string][]string{},
 	}
 	for _, w := range mapKeysSorted(d.Workspaces) {
 		resolution.resolveWorkspace(d, w)
+	}
+	for _, nested := range mapKeysSorted(resolution.nestedHolders) {
+		resolution.diagnostics = append(resolution.diagnostics, Diagnostic{
+			Code:    DiagRootAmbiguous,
+			Path:    nested,
+			Message: nestedWorkspaceMessage(resolution.nestedHolders[nested], nested),
+		})
 	}
 	return resolution.diagnostics, resolution.validWorkspaces
 }
@@ -27,7 +34,7 @@ func (d *goProjectDiscovery) resolveUseDirectives() ([]Diagnostic, map[string]bo
 type useDirectiveResolution struct {
 	diagnostics     []Diagnostic
 	validWorkspaces map[string]bool
-	ambiguousSeen   map[string]bool
+	nestedHolders   map[string][]string
 }
 
 func (r *useDirectiveResolution) resolveWorkspace(d *goProjectDiscovery, w string) {
@@ -52,9 +59,10 @@ func (ws *workspaceUseResolution) resolveUse(d *goProjectDiscovery, w, usePath s
 		ws.diagnostics = append(ws.diagnostics, Diagnostic{Code: DiagRootDuplicate, Path: resolved})
 	}
 	ws.seen[resolved] = true
-	if d.Workspaces[resolved] != nil && !ws.ambiguousSeen[resolved] {
-		ws.ambiguousSeen[resolved] = true
-		ws.diagnostics = append(ws.diagnostics, Diagnostic{Code: DiagRootAmbiguous, Path: resolved})
+	// A use entry that names the workspace's own directory is not ambiguous: the go.work is that workspace's own, so there
+	// is no second go.work to choose between (#1169).
+	if resolved != w && d.Workspaces[resolved] != nil {
+		ws.recordNestedHolder(resolved, w)
 	}
 	if _, ok := d.Modules[resolved]; ok {
 		ws.validWorkspaces[w] = true
