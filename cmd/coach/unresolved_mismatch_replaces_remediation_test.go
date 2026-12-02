@@ -12,7 +12,7 @@ import (
 var _ = Describe("unresolvedAppendedLine: a version mismatch shows its wording in place of its remediation", func() {
 	const mismatchWording = "Coach analyses with TypeScript 7.0.2. This project declares 7.0.2 (installed 5.9.3). To scan it without changing the project, make 7.0.2 available through mise, with this command:\n" +
 		"  mise use -g npm:typescript@7.0.2\n" +
-		"That is a global mise pin: a bare tsc outside projects with their own pin becomes 7.0.2; undo with mise unuse -g npm:typescript."
+		"That is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes 7.0.2; undo with mise unuse -g npm:typescript."
 
 	mismatchWithAProjectPackageChoice := func() *tssetup.CompilerUnresolvedErrorWithReadiness {
 		return &tssetup.CompilerUnresolvedErrorWithReadiness{
