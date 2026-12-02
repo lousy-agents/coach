@@ -1,44 +1,13 @@
 package sourcescope
 
 import (
-	"os"
 	"path/filepath"
 	"testing"
 )
 
-// linkTree writes files under root and makes each links entry a symbolic link to its target, relative to the link.
-func linkTree(t *testing.T, root string, files, links map[string]string) {
-	t.Helper()
-	for path, content := range files {
-		full := filepath.Join(root, filepath.FromSlash(path))
-		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for path, target := range links {
-		full := filepath.Join(root, filepath.FromSlash(path))
-		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Symlink(target, full); err != nil {
-			t.Fatal(err)
-		}
-	}
-}
-
 // Each case flips one clause of extendsRefusedByLink on its own (AGENTS.md guard-clause rule).
 func TestExtendsRefusedByLinkRefusesOnlyWhatTheProjectAnalysisRefuses(t *testing.T) {
-	cases := []struct {
-		name    string
-		files   map[string]string
-		links   map[string]string
-		dir     string
-		extends string
-		want    bool
-	}{
+	cases := []extendsRefusalCase{
 		{"an explicit base under a linked directory is refused",
 			map[string]string{"snap/real/tsconfig.json": "{}"}, map[string]string{"snap/pkg/linkdir": "../real"},
 			"snap/pkg", "./linkdir/tsconfig.json", true},
@@ -63,17 +32,26 @@ func TestExtendsRefusedByLinkRefusesOnlyWhatTheProjectAnalysisRefuses(t *testing
 			"snap/pkg/app", "..", false},
 	}
 	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			root := t.TempDir()
-			linkTree(t, root, tc.files, tc.links)
-			if err := os.MkdirAll(filepath.Join(root, filepath.FromSlash(tc.dir)), 0o755); err != nil {
-				t.Fatal(err)
-			}
-			got := extendsRefusedByLink(filepath.Join(root, "snap"), filepath.Join(root, filepath.FromSlash(tc.dir)), tc.extends)
-			if got != tc.want {
-				t.Errorf("extendsRefusedByLink(%q) = %v, want %v", tc.extends, got, tc.want)
-			}
-		})
+		t.Run(tc.name, func(t *testing.T) { expectExtendsRefusal(t, tc) })
+	}
+}
+
+type extendsRefusalCase struct {
+	name    string
+	files   map[string]string
+	links   map[string]string
+	dir     string
+	extends string
+	want    bool
+}
+
+func expectExtendsRefusal(t *testing.T, tc extendsRefusalCase) {
+	t.Helper()
+	root := t.TempDir()
+	linkTree(t, root, tc.files, tc.links)
+	linkTree(t, root, map[string]string{tc.dir + "/.keep": ""}, nil)
+	if got := extendsRefusedByLink(filepath.Join(root, "snap"), filepath.Join(root, filepath.FromSlash(tc.dir)), tc.extends); got != tc.want {
+		t.Errorf("extendsRefusedByLink(%q) = %v, want %v", tc.extends, got, tc.want)
 	}
 }
 

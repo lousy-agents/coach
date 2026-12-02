@@ -12,13 +12,17 @@ import (
 // because a symbolic link stands on its way, as pkg/projectmodel does: an explicit path none of whose candidates is a
 // regular file and one of which runs into a link, or "." or ".." whose package.json, tsconfig field target or tsconfig.json
 // is a link or sits behind one. A config with such a base is not read by the analysis, so source scope does not label
-// production what only it would select (#1193).
+// production what only it would select (#1193). A path above the snapshot is never looked at: the analysis reads only the
+// revision, so whether a host directory there is a link cannot change what it refuses.
 func extendsRefusedByLink(snapshotRoot, dir, extends string) bool {
 	resolvedRoot, relativeDir, ok := snapshotRelativeDirectory(snapshotRoot, dir)
 	if !ok || !isTSConfigPathSpecifier(extends) || filepath.IsAbs(extends) {
 		return false
 	}
 	written := path.Join(relativeDir, strings.ReplaceAll(extends, `\`, "/"))
+	if written == ".." || strings.HasPrefix(written, "../") {
+		return false
+	}
 	if extends == "." || extends == ".." {
 		return directoryExtendsRefusedByLink(snapshotRoot, resolvedRoot, written)
 	}
