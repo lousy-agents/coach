@@ -59,8 +59,10 @@ var _ = Describe("coach codesignal --project-language typescript names a route-s
 			map[string]string{"pkg/handlers/router.ts": "import express from \"express\";\n\nexport const router = express();\n"}),
 		Entry("handlers spread from an array",
 			`import type { Router } from "express";`, `export function reg(router: Router, p: string): void {`, `router.get(p, ...chain);`, "router.get(p)", nil),
-		Entry("a handler in route options",
-			`import type { Router } from "express";`, `export function reg(router: Router, p: string): void {`, `router.get(p, { handler: getUsers });`, "router.get(p)", nil),
+		Entry("a handler in route options, on a router whose method takes them",
+			`import type { Router } from "express";`,
+			`export interface OptionsRouter extends Router { get(path: string, options: { handler: (req: unknown, res: unknown) => unknown }): void } export function reg(router: OptionsRouter, p: string): void {`,
+			`router.get(p, { handler: getUsers });`, "router.get(p)", nil),
 		Entry("a route path array with an element it cannot read",
 			`import type { Router } from "express";`, `export function reg(router: Router, p: string): void {`, `router.get(["/users", p], getUsers);`, `router.get(["/users", p])`, nil),
 	)
