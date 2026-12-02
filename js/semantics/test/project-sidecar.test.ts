@@ -2352,6 +2352,41 @@ describe("tsconfig extends cycles (#1096)", { concurrency: false }, () => {
     assert.equal(cycleDiagnostics(response).length, 0, JSON.stringify(response.coverage.diagnostics));
   });
 
+  test("an extends of \"..\" names the tsconfig.json of the parent directory, so a loop through it is found (#1154)", withinTenSeconds, async () => {
+    const { response, exitCode } = await scan([
+      file("tsconfig.json", JSON.stringify({ extends: "./pkg/tsconfig.json", compilerOptions: bundler, include: ["src"] })),
+      file("pkg/tsconfig.json", JSON.stringify({ extends: ".." })),
+      file("src/a.ts", `export const a = 1;\n`),
+    ]);
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.match(cycleDiagnostics(response)[0]?.message ?? "", /tsconfig\.json -> pkg\/tsconfig\.json -> tsconfig\.json/, JSON.stringify(response.coverage.diagnostics));
+    assert.equal(response.coverage.complete, false);
+  });
+
+  test("an extends of \"..\" from a base that is not named tsconfig is found too (#1154)", withinTenSeconds, async () => {
+    const { response, exitCode } = await scan([
+      file("tsconfig.json", JSON.stringify({ extends: "./cfg/base.json", compilerOptions: bundler, include: ["src"] })),
+      file("cfg/base.json", JSON.stringify({ extends: ".." })),
+      file("src/a.ts", `export const a = 1;\n`),
+    ]);
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(cycleDiagnostics(response).length, 1, JSON.stringify(response.coverage.diagnostics));
+  });
+
+  test("an extends of \"..\" that reaches a plain tsconfig.json is not a cycle, and from the repository root it names nothing (#1154)", withinTenSeconds, async () => {
+    const { response, exitCode } = await scan([
+      file("tsconfig.json", JSON.stringify({ extends: "..", compilerOptions: bundler, include: ["src"] })),
+      file("pkg/tsconfig.json", JSON.stringify({ extends: "..", include: ["src"] })),
+      file("src/a.ts", `export const a = 1;\n`),
+      file("pkg/src/b.ts", `export const b = 1;\n`),
+    ]);
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(cycleDiagnostics(response).length, 0, JSON.stringify(response.coverage.diagnostics));
+  });
+
   test("a cycle that crosses directories through ../ is found (#1154)", withinTenSeconds, async () => {
     const { response, exitCode } = await scan([
       file("a/tsconfig.json", JSON.stringify({ extends: "../b/tsconfig.json", include: ["src"] })),
