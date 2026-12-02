@@ -27,7 +27,7 @@ func TestThePlatformPackageIsConfinedToTheRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := compilerLeavingRepository(repo, repo); got == "" {
+	if got := compilerLeavingPath(repo, repo); got == "" {
 		t.Fatalf("compilerLeavingRepository = %q, want the native package that leads outside named", got)
 	}
 }
@@ -35,7 +35,7 @@ func TestThePlatformPackageIsConfinedToTheRepository(t *testing.T) {
 func TestARepositoryThatDoesNotResolveHasNoCompilerTrusted(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "gone")
 
-	if got := compilerLeavingRepository(missing, missing); got == "" {
+	if got := compilerLeavingPath(missing, missing); got == "" {
 		t.Fatal("compilerLeavingRepository = \"\", want the unresolvable repository refused")
 	}
 }

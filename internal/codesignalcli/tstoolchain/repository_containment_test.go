@@ -17,11 +17,11 @@ func TestADirectoryWithNoLinkOutOfTheRepositoryLeavesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := linkLeavingRepository(repoReal, filepath.Join(repo, "pkg")); got != "" {
+	if got := linkLeavingPath(repoReal, filepath.Join(repo, "pkg")); got != "" {
 		t.Errorf("linkLeavingRepository = %q, want none for a link that stays inside and one that points nowhere", got)
 	}
-	if got := linkLeavingRepository(repoReal, filepath.Join(repo, "not-there")); got != "" {
-		t.Errorf("linkLeavingRepository(missing) = %q, want none", got)
+	if got := linkLeavingPath(repoReal, filepath.Join(repo, "not-there")); got != "" {
+		t.Errorf("linkLeavingPath(missing) = %q, want none", got)
 	}
 }
 
@@ -34,10 +34,10 @@ func TestALinkOutOfTheRepositoryIsNamedWhereverItSits(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := linkLeavingRepository(repoReal, filepath.Join(repo, "pkg")); got != filepath.Join(repo, "pkg", "escape.js") {
+	if got := linkLeavingPath(repoReal, filepath.Join(repo, "pkg")); got != filepath.Join(repo, "pkg", "escape.js") {
 		t.Errorf("a file link out = %q, want pkg/escape.js", got)
 	}
-	if got := linkLeavingRepository(repoReal, filepath.Join(repo, "linked-dir")); got != filepath.Join(repo, "linked-dir") {
+	if got := linkLeavingPath(repoReal, filepath.Join(repo, "linked-dir")); got != filepath.Join(repo, "linked-dir") {
 		t.Errorf("a directory link out = %q, want the directory itself", got)
 	}
 }

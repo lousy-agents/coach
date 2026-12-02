@@ -23,7 +23,7 @@ func TestAProjectRootWhoseNativePackageLeavesTheRepositoryIsRefused(t *testing.T
 
 	got := resolveProjectRoot(repo, ".")
 
-	if got.leavesRepository == "" || !got.unreadable {
+	if got.refusal.path == "" || !got.unreadable {
 		t.Errorf("a native package that is a link out = %+v, want it refused", got)
 	}
 }
@@ -36,7 +36,7 @@ func TestAProjectRootWithNoLinkOutIsReadAsBefore(t *testing.T) {
 
 	got := resolveProjectRoot(repo, ".")
 
-	if got.leavesRepository != "" || got.unreadable || got.declaration != "5.9.3" {
+	if got.refusal.path != "" || got.unreadable || got.declaration != "5.9.3" {
 		t.Errorf("a root with no link out = %+v, want it read, declaring 5.9.3", got)
 	}
 }
