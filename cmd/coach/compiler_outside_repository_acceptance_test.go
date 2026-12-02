@@ -15,6 +15,23 @@ import (
 	"github.com/lousy-agents/coach/internal/tstestutil"
 )
 
+// repositoryWithLinkedRoot commits a TypeScript policy whose root is a directory, then replaces that directory with a link to
+// target in the working tree.
+func repositoryWithLinkedRoot(target string) string {
+	GinkgoHelper()
+	repo := newTempGitRepo()
+	commitFiles(repo, map[string]string{
+		"package.json":             tsRealCompilerPackageJSON(realTypescriptVersion()),
+		"tsconfig.json":            `{"include":["app/src"]}`,
+		".lousy-agents/coach.json": `{"schema_version":"1","language":"typescript","roots":["app"],"layers":[{"name":"src","prefixes":["app/src"]}],"forbidden_imports":[]}` + "\n",
+		"app/placeholder":          "replaced by a link\n",
+	})
+	Expect(os.Remove(filepath.Join(repo, "app", "placeholder"))).To(Succeed())
+	Expect(os.Remove(filepath.Join(repo, "app"))).To(Succeed())
+	Expect(os.Symlink(target, filepath.Join(repo, "app"))).To(Succeed())
+	return repo
+}
+
 // Coach runs a TypeScript compiler only from a mise-managed install or from the project's own node_modules/typescript, and
 // only when that path, with every link on it followed, is inside the repository's real path. A link that leads out of the
 // repository is refused with a named cause and the compiler is not started (#1199).
@@ -225,16 +242,7 @@ var _ = Describe("a compiler that a link leads outside the repository to is neve
 	// from outside the repository and does not wait on one.
 	It("starts nothing from outside the repository on a plain scan of a committed policy, and returns promptly with the named cause", func() {
 		outside, marker := outsideProject()
-		repo := newTempGitRepo()
-		commitFiles(repo, map[string]string{
-			"package.json":             tsRealCompilerPackageJSON(realTypescriptVersion()),
-			"tsconfig.json":            `{"include":["app/src"]}`,
-			".lousy-agents/coach.json": `{"schema_version":"1","language":"typescript","roots":["app"],"layers":[{"name":"src","prefixes":["app/src"]}],"forbidden_imports":[]}` + "\n",
-			"app/placeholder":          "replaced by a link\n",
-		})
-		Expect(os.Remove(filepath.Join(repo, "app", "placeholder"))).To(Succeed())
-		Expect(os.Remove(filepath.Join(repo, "app"))).To(Succeed())
-		Expect(os.Symlink(outside, filepath.Join(repo, "app"))).To(Succeed())
+		repo := repositoryWithLinkedRoot(outside)
 
 		run := runUntrusted(repo, "codesignal", "--baseline")
 
