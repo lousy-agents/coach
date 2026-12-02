@@ -59,7 +59,7 @@ func writeIncompleteHead(b *strings.Builder, report *codesignal.Report) {
 // where the rest are listed. The head's and the base's causes are printed by this one rule.
 func writeCauses(b *strings.Builder, causes []string, indent, whereListed string) {
 	for _, cause := range causes[:min(len(causes), maxFirstScreenCauses)] {
-		fmt.Fprintf(b, "%scause: %s\n", indent, strings.ReplaceAll(cause, "\n", "\n"+indent+"  "))
+		fmt.Fprintf(b, "%scause: %s\n", indent, terminalLines(cause, "\n"+indent+"  "))
 	}
 	if more := len(causes) - maxFirstScreenCauses; more > 0 {
 		fmt.Fprintf(b, "%sand %d more, listed %s\n", indent, more, whereListed)

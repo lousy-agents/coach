@@ -8,15 +8,15 @@ import (
 )
 
 func renderDiagnostic(b *strings.Builder, diagnostic codesignal.Diagnostic, repeatsMessage bool) {
-	fmt.Fprintf(b, "path: %s, kind: %s", diagnostic.Path, diagnostic.Kind)
+	fmt.Fprintf(b, "path: %s, kind: %s", terminalText(diagnostic.Path), diagnostic.Kind)
 	if !repeatsMessage {
-		fmt.Fprintf(b, ", message: %s", diagnostic.Message)
+		fmt.Fprintf(b, ", message: %s", terminalLines(diagnostic.Message, "\n  "))
 	}
 	if diagnostic.Side != "" {
-		fmt.Fprintf(b, ", side: %s", diagnostic.Side)
+		fmt.Fprintf(b, ", side: %s", terminalText(diagnostic.Side))
 	}
 	if diagnostic.Revision != "" {
-		fmt.Fprintf(b, ", revision: %s", diagnostic.Revision)
+		fmt.Fprintf(b, ", revision: %s", terminalText(diagnostic.Revision))
 	}
 	if diagnostic.Reason != "" {
 		fmt.Fprintf(b, ", reason: %s", diagnostic.Reason)

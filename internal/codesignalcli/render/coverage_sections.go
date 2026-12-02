@@ -17,10 +17,10 @@ func renderCoverageSection(b *strings.Builder, coverage *codesignal.Coverage) {
 
 	b.WriteString("\nCoverage:\n")
 	for _, g := range coverage.Unsupported {
-		fmt.Fprintf(b, "  unsupported: %d %s files\n", g.Count, g.Language)
+		fmt.Fprintf(b, "  unsupported: %d %s files\n", g.Count, terminalText(g.Language))
 	}
 	for _, g := range coverage.Excluded {
-		fmt.Fprintf(b, "  excluded: %d %s %s files\n", g.Count, g.Reason, g.Language)
+		fmt.Fprintf(b, "  excluded: %d %s %s files\n", g.Count, g.Reason, terminalText(g.Language))
 	}
 }
 
@@ -47,7 +47,7 @@ func renderProjectCoverageSection(b *strings.Builder, coverage *projectmodel.Cov
 	writeSortedIntMap(b, "count", coverage.Counts)
 	writeSortedIntMap(b, "budget", coverage.Budgets)
 	for _, group := range groupProjectDiagnostics(coverage.Diagnostics) {
-		fmt.Fprintf(b, "  project diagnostic: %s: %s%s\n", group.code, group.message, occurrenceSuffix(group.count))
+		fmt.Fprintf(b, "  project diagnostic: %s: %s%s\n", group.code, terminalLines(group.message, "\n    "), occurrenceSuffix(group.count))
 	}
 }
 
