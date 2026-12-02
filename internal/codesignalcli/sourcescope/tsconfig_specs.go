@@ -2,6 +2,7 @@ package sourcescope
 
 import (
 	"path"
+	"slices"
 	"strings"
 )
 
@@ -15,24 +16,29 @@ func normalizeTSConfigSpec(spec string) string {
 	return ""
 }
 
-// includeSpecGlob is the glob the project analysis reads an include spec as. A last component with no "*", "?" or
+// includeSpecGlobs are the globs the project analysis reads an include spec as. A last component with no "*", "?" or
 // extension names a directory, which it expands to <spec>/**/*; the config's own directory, written "." or "./", is every
-// file. A component that starts with a dot is a directory whatever follows, so ".config" and ".config.d" are directories
-// and "pkg.v2" is a file name. The tsc command line reads every one of these as a file name and finds no inputs; source
-// scope follows the project analysis, because it may never label a file that analysis lists as anything but production.
-func includeSpecGlob(spec string) string {
+// file. A component that starts with a dot is matched both as a file and as a directory, whatever follows its dot, so
+// ".config" and ".config.d" select their files and ".eslintrc.ts" selects itself. A wildcard there also takes the
+// characters after it up to a further extension (".c?" selects ".cd.ts" and ".c.ts"), as the project analysis lists them. Any other component
+// holding a "." is a file name ("pkg.v2"). The tsc command line reads a dot-leading component as a file name only, and
+// finds no inputs for a directory; source scope follows the project analysis, because it may never label a file that
+// analysis lists as anything but production.
+func includeSpecGlobs(spec string) []string {
 	normalized := normalizeTSConfigSpec(spec)
-	if normalized == "" {
-		return "**/*"
+	last := path.Base(normalized)
+	switch {
+	case normalized == "":
+		return []string{"**/*"}
+	case strings.HasPrefix(last, ".") && strings.ContainsAny(last, "*?"):
+		return []string{normalized, normalized + "*", normalized + "/**/*"}
+	case strings.HasPrefix(last, "."):
+		return []string{normalized, normalized + "/**/*"}
+	case strings.ContainsAny(last, "*?."):
+		return []string{normalized}
+	default:
+		return []string{normalized + "/**/*"}
 	}
-	if namesAFile(path.Base(normalized)) {
-		return normalized
-	}
-	return normalized + "/**/*"
-}
-
-func namesAFile(lastComponent string) bool {
-	return strings.ContainsAny(lastComponent, "*?") || (!strings.HasPrefix(lastComponent, ".") && strings.Contains(lastComponent, "."))
 }
 
 // matchesAnyFileSpec compares literally: tsc reads a files entry as a path, so one holding "*" or "?" names no file
@@ -48,7 +54,7 @@ func matchesAnyFileSpec(filePath string, specs []string) bool {
 
 func matchesAnyIncludeSpec(filePath string, specs []string) bool {
 	for _, spec := range specs {
-		if globMatch(includeSpecGlob(spec), filePath) {
+		if slices.ContainsFunc(includeSpecGlobs(spec), func(glob string) bool { return globMatch(glob, filePath) }) {
 			return true
 		}
 	}
