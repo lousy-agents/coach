@@ -63,7 +63,7 @@ func testSourcesNote(seen, unlisted int) *Diagnostic {
 		Code: DiagTestSourcesUnlisted,
 		Message: "No action is needed at the default scope. Production scope leaves out " + subject + " under the policy's roots, which does not affect this result. " +
 			listed + " listed by no tsconfig.json read in this scan, so --scope all would report project coverage incomplete." +
-			separateTSConfigClause(object) + " " + commitFirst + " Then scan with --scope all.",
+			separateTSConfigClause(object) + " " + commitFirstNote + " Then scan with --scope all.",
 	}
 }
 

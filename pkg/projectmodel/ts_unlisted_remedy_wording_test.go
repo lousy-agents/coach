@@ -47,7 +47,7 @@ func TestTheTestSourcesNoteSaysNoActionAtTheDefaultScopeAndEndsWithTheScan(t *te
 	if !strings.HasPrefix(msg, "No action is needed at the default scope.") || !strings.HasSuffix(msg, "Then scan with --scope all.") {
 		t.Errorf("the test-sources note must lead with no action at the default scope and end with the scan: %s", msg)
 	}
-	if !strings.Contains(msg, separateTSConfigPhrase) || !strings.Contains(msg, commitFirstPhrase) {
+	if !strings.Contains(msg, separateTSConfigPhrase) || !strings.Contains(msg, commitNotePhrase) {
 		t.Errorf("the test-sources note must name a separate tsconfig.json and the committed-HEAD rule: %s", msg)
 	}
 }

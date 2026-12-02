@@ -46,9 +46,10 @@ func TestTheSeparateRouteSaysWhatToDoIfTheNewConfigExtendsAnother(t *testing.T) 
 	root := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "app", CandidateFiles: 1, ListedFiles: 1, UnlistedPaths: []string{"app/scripts/x.ts"}}}, nil, nil)[0].Message
 	layer := LayerSourceGapDiagnostics(Model{Coverage: Coverage{Counts: map[string]int{"tsconfig_count": 1}}, RootScopes: []RootScope{{Root: ".", UnlistedPaths: []string{"scripts/x.ts"}, CandidateFiles: 1}}}, ProjectScopePolicy{Roots: []string{"."}, Layers: []ProjectScopePolicyLayer{{Name: "tooling", Prefixes: []string{"scripts"}}}}, nil)[0].Message
 	note := testSourcesNote(3, 1).Message
+	commitPhrases := map[string]string{"root": commitFirstPhrase, "layer": commitFirstPhrase, "note": commitNotePhrase}
 	for name, msg := range map[string]string{"root": root, "layer": layer, "note": note} {
 		at := strings.Index(msg, extendsRoutePhrase)
-		if at < 0 || at > strings.Index(msg, commitFirstPhrase) {
+		if at < 0 || at > strings.Index(msg, commitPhrases[name]) {
 			t.Errorf("the %s remedy must say, before the commit sentence, what to do when the new config extends another: %s", name, msg)
 		}
 	}
