@@ -32,12 +32,14 @@ func nonInteractiveRequested(f codesignalFlags) bool {
 // every job, so telling a genuinely piped invocation that it was declined
 // would point at an environment variable whose removal changes nothing --
 // there is still no terminal to prompt on.
+const nonInteractiveReason = "this invocation is non-interactive (--no-interactive, or a non-empty CI environment variable)"
+
 func interactiveRefusalReason(f codesignalFlags, stdin *os.File) string {
 	if !terminal.HasControllingTerminal(stdin) {
 		return "no controlling terminal is available"
 	}
 	if nonInteractiveRequested(f) {
-		return "this invocation is non-interactive (--no-interactive, or a non-empty CI environment variable)"
+		return nonInteractiveReason
 	}
 	return ""
 }
