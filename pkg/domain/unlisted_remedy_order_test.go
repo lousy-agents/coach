@@ -9,11 +9,19 @@ import (
 // build's, which can change the build (#1150).
 
 func TestTheGoWorkDuplicateRemedyMarksGoWorkAsTheBuildsFile(t *testing.T) {
-	for _, code := range []string{"project_root_duplicate", "project_root_ambiguous"} {
-		msg := DefaultDiagnosticMessage(code)
-		if !strings.Contains(msg, "go.work is the Go build's file, so this edit can change the build") || !strings.Contains(msg, "The policy's roots must be normalized paths") {
-			t.Errorf("%s: the remedy must mark go.work as the build's file and say why the policy cannot hold the duplicate: %q", code, msg)
-		}
+	msg := DefaultDiagnosticMessage("project_root_duplicate")
+	if !strings.Contains(msg, "go.work is the Go build's file, so this edit can change the build") || !strings.Contains(msg, "The policy's roots must be normalized paths") {
+		t.Errorf("project_root_duplicate: the remedy must mark go.work as the build's file and say why the policy cannot hold the duplicate: %q", msg)
+	}
+	if !strings.Contains(msg, "so an uncommitted edit leaves this diagnostic unchanged") {
+		t.Errorf("project_root_duplicate: the remedy must say an uncommitted go.work edit leaves the diagnostic unchanged, because a --baseline scan reads go.work from the committed HEAD: %q", msg)
+	}
+}
+
+func TestTheGoWorkAmbiguousFallbackKeepsTheFilesAnalysedAndNamesBothEdits(t *testing.T) {
+	msg := DefaultDiagnosticMessage("project_root_ambiguous")
+	if !strings.Contains(msg, "The files under it are still analysed") || !strings.Contains(msg, "Removing every use entry that names it, from each go.work that holds one, or removing that go.work, clears this diagnostic") || !strings.Contains(msg, "run go build ./... in the directory of each go.work that holds one, and in the nested directory, after it") {
+		t.Errorf("project_root_ambiguous: the remedy must say its files are still analysed and name the two edits that clear it: %q", msg)
 	}
 }
 
