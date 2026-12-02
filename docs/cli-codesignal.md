@@ -94,6 +94,8 @@ Diff-mode limits (do not treat these as a clean PR):
   `summary.files_unanalyzed` and `summary.files_with_diagnostics`, and the
   text headline qualifies the all-clear with the numeric unanalyzed count.
 
+The verdict words each changed file by what happened to it. A file in a language Coach does not analyse (`unsupported_language`) was not skipped, so it never qualifies the verdict: the verdict stays the all-clear and a line of its own follows it, for example `1 changed file is not in a language Coach analyses: README.md`. A supported file that could not be analysed qualifies the verdict with a sentence that says which kind it was: `1 empty file was not analyzed (a.go)`, `1 binary file was not analyzed (a.go)`, `1 file was too large to analyze (a.go)`, or `1 file has a syntax error and was analyzed only in part (a.go)`. A file with another reason is counted as `N paths were not analyzed`. This is the text only: `summary.files_unanalyzed` keeps counting every file with a diagnostic that was not parsed, files in a language Coach does not analyse included.
+
 Text `line` is 1-based. JSON `location.start_row` is 0-based.
 
 Coach analyzes Go, TypeScript, and TSX. Other files get an `unsupported_language` diagnostic and are skipped.

@@ -12,21 +12,20 @@ import (
 // coverage, and a diff's base side can be incomplete while the head side is
 // complete, which the Complete field alone cannot see.
 func renderNoActiveFindingsVerdict(b *strings.Builder, report *codesignal.Report) {
+	files := classifyUnanalyzed(report)
+	defer renderUnsupportedLine(b, files)
 	if len(report.ProjectNextActions) > 0 {
-		renderCoveredNoMatchVerdict(b, report)
+		renderCoveredNoMatchVerdict(b, report, files)
 		return
 	}
 
 	incompleteProject := projectCoverageIncomplete(report)
-	if keepUnqualifiedAllClear(report, incompleteProject) {
+	if keepUnqualifiedAllClear(report, files, incompleteProject) {
 		renderAllClear(b, report, noActiveFindingsLead(report))
 		return
 	}
 
-	var causes []string
-	if n := report.Summary.FilesUnanalyzed; n > 0 {
-		causes = append(causes, pathCountClause(n))
-	}
+	causes := files.causes()
 	if incompleteProject {
 		causes = append(causes, "project analysis did not complete")
 	}
@@ -38,21 +37,18 @@ func renderNoActiveFindingsVerdict(b *strings.Builder, report *codesignal.Report
 	fmt.Fprintf(b, "%s, but the analysis is incomplete: %s%s.%s\n", noActiveFindingsLead(report), terminalList(causes, "; "), policyTrailingClause(report), layerReachSentence(report))
 }
 
-func renderCoveredNoMatchVerdict(b *strings.Builder, report *codesignal.Report) {
-	unanalyzed := report.Summary.FilesUnanalyzed
+func renderCoveredNoMatchVerdict(b *strings.Builder, report *codesignal.Report, files unanalyzedFiles) {
+	skipped := files.causes()
 	if unplaced := unplacedImportClauses(report.Diagnostics); len(unplaced) > 0 {
-		causes := unplaced
-		if unanalyzed > 0 {
-			causes = append([]string{pathCountClause(unanalyzed)}, causes...)
-		}
+		causes := append(skipped, unplaced...)
 		fmt.Fprintf(b, "Scan found no configured covered match, but the analysis is incomplete: %s%s.%s\n", terminalList(causes, "; "), policyTrailingClause(report), layerReachSentence(report))
 		return
 	}
-	if unanalyzed == 0 {
+	if len(skipped) == 0 {
 		renderAllClear(b, report, "Complete scan found no configured covered match")
 		return
 	}
-	fmt.Fprintf(b, "Complete scan found no configured covered match, but %s%s.%s\n", pathCountClause(unanalyzed), policyTrailingClause(report), layerReachSentence(report))
+	fmt.Fprintf(b, "Complete scan found no configured covered match, but %s%s.%s\n", terminalList(skipped, "; "), policyTrailingClause(report), layerReachSentence(report))
 }
 
 // noActiveFindingsLead scopes the all-clear to the severity floor: when a

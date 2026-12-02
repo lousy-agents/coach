@@ -236,6 +236,23 @@ var _ = Describe("RenderText project scope, provenance, and next-actions section
 		})
 	})
 
+	When("the only unanalyzed file is in a language Coach does not analyse, alongside ProjectNextActions", func() {
+		It("keeps the complete-no-match sentence and says so on a line of its own", func() {
+			report := &codesignal.Report{
+				SchemaVersion: "2",
+				Scope:         codesignal.Scope{AppliedScope: "all"},
+				Summary:       codesignal.Summary{FilesAnalyzed: 5, FilesUnanalyzed: 1},
+				Diagnostics:   []codesignal.Diagnostic{{Path: "docs/x.md", Kind: "unsupported_language"}},
+				ProjectNextActions: []codesignal.ProjectNextAction{
+					{Kind: "inspect_diagnostics"},
+				},
+			}
+			text := ReportText(report)
+			Expect(text).To(ContainSubstring("Complete scan found no configured covered match.\n1 changed file is not in a language Coach analyses: docs/x.md\n"))
+			Expect(text).NotTo(ContainSubstring("not analyzed"))
+		})
+	})
+
 })
 
 func rendersProjectScopeBlockBEFOREAnyFindings(report *codesignal.Report) {

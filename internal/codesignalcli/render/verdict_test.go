@@ -145,10 +145,79 @@ func TestRenderTextNoActiveFindingsVerdict(t *testing.T) {
 				},
 			},
 			wantContains: []string{
-				"No active CodeSignal findings, but the analysis is incomplete",
-				"additional diagnostics were recorded",
+				"No active CodeSignal findings, but the analysis is incomplete: 1 file has a syntax error and was analyzed only in part (moved.go)",
 			},
-			wantAbsent: []string{"not analyzed"},
+			wantAbsent: []string{"not analyzed", "additional diagnostics were recorded"},
+		},
+		{
+			name: "a file in a language Coach does not analyse keeps the all-clear and is told on a line of its own",
+			report: &codesignal.Report{
+				Summary:     codesignal.Summary{FilesUnanalyzed: 1},
+				Diagnostics: []codesignal.Diagnostic{{Path: "README.md", Kind: "unsupported_language", Message: "m"}},
+			},
+			wantContains: []string{
+				"No active CodeSignal findings.\n1 changed file is not in a language Coach analyses: README.md\n",
+			},
+			wantAbsent: []string{"incomplete", "not analyzed"},
+		},
+		{
+			name: "two files in languages Coach does not analyse are counted and named",
+			report: &codesignal.Report{
+				Summary: codesignal.Summary{FilesUnanalyzed: 2},
+				Diagnostics: []codesignal.Diagnostic{
+					{Path: "notes.txt", Kind: "unsupported_language"}, {Path: "README.md", Kind: "unsupported_language"},
+				},
+			},
+			wantContains: []string{"2 changed files are not in a language Coach analyses: README.md, notes.txt"},
+			wantAbsent:   []string{"incomplete"},
+		},
+		{
+			name: "a counted path that no diagnostic names still qualifies the verdict",
+			report: &codesignal.Report{
+				Summary:     codesignal.Summary{FilesUnanalyzed: 1},
+				Diagnostics: []codesignal.Diagnostic{{Kind: codesignal.DiagKindWorktreeNotClean, Message: "m"}},
+			},
+			wantContains: []string{"No active CodeSignal findings, but the analysis is incomplete: 1 path was not analyzed"},
+		},
+		{
+			name: "a base-side unsupported language is told the same way",
+			report: &codesignal.Report{
+				Summary:     codesignal.Summary{FilesUnanalyzed: 1},
+				Diagnostics: []codesignal.Diagnostic{{Path: "notes.txt", Kind: "base_unsupported_language", Message: "m"}},
+			},
+			wantContains: []string{"No active CodeSignal findings.", "1 changed file is not in a language Coach analyses: notes.txt"},
+			wantAbsent:   []string{"incomplete"},
+		},
+		{
+			name: "five paths of one kind are named and the rest are counted",
+			report: &codesignal.Report{
+				Summary: codesignal.Summary{FilesUnanalyzed: 6},
+				Diagnostics: []codesignal.Diagnostic{
+					{Path: "a.go", Kind: "empty_content"}, {Path: "b.go", Kind: "empty_content"}, {Path: "c.go", Kind: "empty_content"},
+					{Path: "d.go", Kind: "empty_content"}, {Path: "e.go", Kind: "empty_content"}, {Path: "f.go", Kind: "empty_content"},
+				},
+			},
+			wantContains: []string{"6 empty files were not analyzed (a.go, b.go, c.go, d.go, e.go and 1 more)"},
+		},
+		{
+			name: "an unsupported file and a supported file that was too large are not mixed up",
+			report: &codesignal.Report{
+				Summary: codesignal.Summary{FilesUnanalyzed: 2},
+				Diagnostics: []codesignal.Diagnostic{
+					{Path: "README.md", Kind: "unsupported_language"}, {Path: "big.go", Kind: "file_too_large"},
+				},
+			},
+			wantContains: []string{"the analysis is incomplete: 1 file was too large to analyze (big.go)", "1 changed file is not in a language Coach analyses: README.md"},
+		},
+		{
+			name: "a path with another reason keeps the generic count beside the named kinds",
+			report: &codesignal.Report{
+				Summary: codesignal.Summary{FilesUnanalyzed: 2},
+				Diagnostics: []codesignal.Diagnostic{
+					{Path: "a.go", Kind: "empty_content"}, {Path: "b.go", Kind: "analysis_failed"},
+				},
+			},
+			wantContains: []string{"1 empty file was not analyzed (a.go); 1 path was not analyzed"},
 		},
 		{
 			name: "counts one affected path when four diagnostics share it",
