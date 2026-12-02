@@ -1668,6 +1668,33 @@ describe("TS reachability", () => {
     );
   });
 
+  test("array middleware before the handler, and route options before it, are registrations", async () => {
+    const { response } = await runSidecar({
+      files: [
+        reachabilityTsconfig(),
+        file(
+          "src/app.ts",
+          [
+            `interface App {`,
+            `  get(path: string, ...handlers: unknown[]): void;`,
+            `}`,
+            `declare const app: App;`,
+            `declare function auth(req: unknown, res: unknown, next: () => void): void;`,
+            `export function getUsers(req: unknown, res: unknown): number {`,
+            `  return 1;`,
+            `}`,
+            `app.get("/users", [auth], getUsers);`,
+            `app.get("/orders", { schema: {} }, getUsers);`,
+            ``,
+          ].join("\n"),
+        ),
+      ],
+    });
+
+    const gaps = (response.coverage.diagnostics ?? []).filter((d) => d.code === "ts_reachability_unresolved_handler_gap");
+    assert.equal(gaps.length, 2, JSON.stringify(response.coverage));
+  });
+
   test("a handler the compiler cannot type is still counted as a handler the walk did not enter", async () => {
     const { response } = await runSidecar({
       files: [
