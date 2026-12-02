@@ -68,12 +68,27 @@ func (files unanalyzedFiles) qualifiesVerdict() bool { return files.other > 0 }
 func (files unanalyzedFiles) causes() []string {
 	var causes []string
 	causes = appendKind(causes, files.empty, "empty file was not analyzed", "empty files were not analyzed")
+	causes = withNextStep(causes, files.empty, ": add content to it or delete it", ": add content to them or delete them")
 	causes = appendKind(causes, files.binary, "binary file was not analyzed", "binary files were not analyzed")
 	causes = appendKind(causes, files.tooLarge, "file was too large to analyze", "files were too large to analyze")
 	causes = appendKind(causes, files.syntax, "file has a syntax error and was analyzed only in part", "files have a syntax error and were analyzed only in part")
 	causes = append(causes, files.base.causes()...)
 	if files.other > 0 {
 		causes = append(causes, pathCountClause(files.other))
+	}
+	return causes
+}
+
+// withNextStep ends the sentence appendKind just added for paths with what a reader can do about it. It adds nothing
+// when there were no paths, and so no sentence to end.
+func withNextStep(causes, paths []string, one, many string) []string {
+	switch len(paths) {
+	case 0:
+		return causes
+	case 1:
+		causes[len(causes)-1] += one
+	default:
+		causes[len(causes)-1] += many
 	}
 	return causes
 }
@@ -95,9 +110,9 @@ func (files unanalyzedFiles) unsupportedLine() string {
 	case 0:
 		return ""
 	case 1:
-		return "1 changed file is not in a language Coach analyses: " + terminalList(files.unsupported, "")
+		return "1 changed file is not in a language Coach analyzes: " + terminalList(files.unsupported, "")
 	}
-	return fmt.Sprintf("%d changed files are not in a language Coach analyses: %s", len(files.unsupported), namedPaths(files.unsupported))
+	return fmt.Sprintf("%d changed files are not in a language Coach analyzes: %s", len(files.unsupported), namedPaths(files.unsupported))
 }
 
 func namedPaths(paths []string) string {
