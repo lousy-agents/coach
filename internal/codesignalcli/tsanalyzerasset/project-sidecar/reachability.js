@@ -2,7 +2,7 @@ import { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import { canonicalizeCallGraph, canonicalizeReachabilityFacts } from "./reachability-canonical.js";
 import { recordUnavailableFrameworkTypes } from "./reachability-framework-types.js";
 import { isRouteRegistrationCall, processRouteRegistration } from "./reachability-routes.js";
-import { isUntracedRouteShapedCall, recordUntracedRouteCall, routeImportsOf } from "./reachability-untraced-route.js";
+import { recordUnsearchedRouteCall, routeImportsOf, unsearchedRouteCallGap } from "./reachability-untraced-route.js";
 import { isTypeScriptSourcePath } from "./source-extensions.js";
 export { canonicalizeCallGraph, canonicalizeReachabilityFacts };
 /**
@@ -56,8 +56,10 @@ function collectRouteRegistrations(sf, project, snapshot, acc, compiler) {
             if (isRouteRegistrationCall(node, project, compiler)) {
                 processRouteRegistration(node, sf, project, snapshot, acc, compiler);
             }
-            else if (routeImports.imports && routeImports.typesVisible && isUntracedRouteShapedCall(node, project, compiler)) {
-                recordUntracedRouteCall(node, sf, snapshot, acc);
+            else if (routeImports.imports && routeImports.typesVisible) {
+                const gap = unsearchedRouteCallGap(node, project, compiler);
+                if (gap)
+                    recordUnsearchedRouteCall(node, gap, sf, snapshot, acc, ast);
             }
         }
         node.forEachChild(visit);

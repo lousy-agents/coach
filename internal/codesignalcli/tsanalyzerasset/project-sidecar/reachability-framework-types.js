@@ -21,13 +21,14 @@ export function recordUnavailableFrameworkTypes(sf, project, snapshot, acc, comp
 export function registryFrameworkOf(specifier) {
     return REACHABILITY_FRAMEWORK_PACKAGES.find((framework) => specifier === framework.packageName || specifier.startsWith(`${framework.packageName}/`));
 }
-/** Whether the import's module resolves to declarations, and each export the registry recognises the package through
- * resolves to a declaration of its own. */
+/** Whether the import's module resolves to declarations, and, for an import of the package itself, each export the registry
+ * recognises the package through resolves to a declaration of its own. A subpath such as @prisma/client/runtime/library
+ * does not carry those exports, so only its resolving is asked. */
 export function frameworkTypesResolved(specifier, framework, project, compiler) {
     const moduleSymbol = project.checker.getSymbolAtLocation(specifier);
     if (!moduleSymbol || (moduleSymbol.declarations?.length ?? 0) === 0)
         return false;
-    if (framework.requiredExports.length === 0)
+    if (specifier.text !== framework.packageName || framework.requiredExports.length === 0)
         return true;
     const exports = project.checker.getExportsOfModule(moduleSymbol);
     return framework.requiredExports.every((name) => {

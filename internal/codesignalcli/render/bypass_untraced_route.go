@@ -22,3 +22,18 @@ func untracedRouteCallsClause(report *codesignal.Report) string {
 		return fmt.Sprintf("at least %d route-shaped calls on a receiver not traced to express were not searched", count)
 	}
 }
+
+// unreadRoutePathsClause counts the typed route registrations whose path the scan could not read, a floor for the same reason.
+func unreadRoutePathsClause(report *codesignal.Report) string {
+	if report.ProjectCoverage == nil {
+		return ""
+	}
+	switch count := domain.CountDiagnostics(report.ProjectCoverage.Diagnostics, domain.IsUnreadRoutePathGap); count {
+	case 0:
+		return ""
+	case 1:
+		return "at least 1 route-shaped call whose path could not be read was not searched"
+	default:
+		return fmt.Sprintf("at least %d route-shaped calls whose path could not be read were not searched", count)
+	}
+}

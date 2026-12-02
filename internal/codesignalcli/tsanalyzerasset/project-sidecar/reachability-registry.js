@@ -109,6 +109,9 @@ export const GAP_LOCAL_CALL_NOT_FOLLOWED = "ts_reachability_local_call_not_follo
 export const GAP_TYPE_ONLY = "ts_reachability_type_only_gap";
 export const GAP_UNRESOLVED_TYPE = "ts_reachability_unresolved_type_gap";
 export const GAP_UNTRACED_ROUTE_RECEIVER = "ts_reachability_untraced_route_receiver_gap";
+/** A route registration on a receiver the types trace, whose path is a string the scan cannot read, so it cannot tell the
+ * call from a cache read or an HTTP client's get with a callback. */
+export const GAP_UNREAD_ROUTE_PATH = "ts_reachability_unread_route_path_gap";
 /** A resolved call that names a registry sink method on a value of the sink class's type, whose declaration the registry
  * does not match. Recognising such a sink by its origin would report it as a finding instead. */
 export const GAP_UNMATCHED_SINK_CALL = "ts_reachability_unmatched_sink_call_gap";
@@ -135,6 +138,7 @@ export const REACHABILITY_GAP_DIAGNOSTIC_CODES = [
     GAP_TYPE_ONLY,
     GAP_UNRESOLVED_TYPE,
     GAP_UNTRACED_ROUTE_RECEIVER,
+    GAP_UNREAD_ROUTE_PATH,
     GAP_UNMATCHED_SINK_CALL,
 ];
 /** Methods a call on a receiver the types do not trace is treated as registering a route with: the route registration methods,

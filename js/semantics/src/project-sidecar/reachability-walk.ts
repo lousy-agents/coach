@@ -60,7 +60,7 @@ function handleCallInSource(
     );
     return;
   }
-  const unmatchedSink = declNode ? unmatchedSinkClass(call, project, compiler) : undefined;
+  const unmatchedSink = declNode ? unmatchedSinkClass(call, declNode, project, compiler) : undefined;
   if (unmatchedSink) {
     recordUnmatchedSinkCall(call, unmatchedSink, sf, snapshot, acc);
   }

@@ -14,8 +14,12 @@ const (
 	TSGapUnresolvedHandler = "ts_reachability_unresolved_handler_gap"
 	TSGapDynamicImport     = "ts_reachability_dynamic_import_gap"
 	// TSGapUntracedRouteReceiver is raised for a call in a file importing express that has a route registration's shape (a
-	// route method or use, a string-literal path, a function passed after it) on a receiver the types do not trace.
+	// route method or use, a route path or a string the scan cannot read, a function passed after it) on a receiver the
+	// types do not trace.
 	TSGapUntracedRouteReceiver = "ts_reachability_untraced_route_receiver_gap"
+	// TSGapUnreadRoutePath is raised for a route registration in a file importing express on a receiver the types trace,
+	// whose path is a string the scan cannot read, so it cannot tell the call from a cache read with a loader.
+	TSGapUnreadRoutePath = "ts_reachability_unread_route_path_gap"
 	// TSGapUnmatchedSinkCall is raised for a resolved call that names a registry sink method on a value of the sink class's
 	// type, whose declaration the registry does not match, as a generated Prisma client's delegate methods are not.
 	TSGapUnmatchedSinkCall = "ts_reachability_unmatched_sink_call_gap"
@@ -48,6 +52,11 @@ func CountDiagnostics(diagnostics []Diagnostic, match func(Diagnostic) bool) int
 // IsUntracedRouteGap is whether d says a route-shaped call on a receiver the search could not trace went unsearched.
 func IsUntracedRouteGap(d Diagnostic) bool {
 	return d.Code == TSGapUntracedRouteReceiver
+}
+
+// IsUnreadRoutePathGap is whether d says a typed route registration went unsearched because its path could not be read.
+func IsUnreadRoutePathGap(d Diagnostic) bool {
+	return d.Code == TSGapUnreadRoutePath
 }
 
 // IsUnmatchedSinkCallGap is whether d says a call that looks like a data-layer sink was not searched as one.

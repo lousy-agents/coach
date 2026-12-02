@@ -41,8 +41,9 @@ export function registryFrameworkOf(specifier: string): (typeof REACHABILITY_FRA
   );
 }
 
-/** Whether the import's module resolves to declarations, and each export the registry recognises the package through
- * resolves to a declaration of its own. */
+/** Whether the import's module resolves to declarations, and, for an import of the package itself, each export the registry
+ * recognises the package through resolves to a declaration of its own. A subpath such as @prisma/client/runtime/library
+ * does not carry those exports, so only its resolving is asked. */
 export function frameworkTypesResolved(
   specifier: astns.StringLiteral,
   framework: (typeof REACHABILITY_FRAMEWORK_PACKAGES)[number],
@@ -51,7 +52,7 @@ export function frameworkTypesResolved(
 ): boolean {
   const moduleSymbol = project.checker.getSymbolAtLocation(specifier);
   if (!moduleSymbol || (moduleSymbol.declarations?.length ?? 0) === 0) return false;
-  if (framework.requiredExports.length === 0) return true;
+  if (specifier.text !== framework.packageName || framework.requiredExports.length === 0) return true;
   const exports = project.checker.getExportsOfModule(moduleSymbol);
   return framework.requiredExports.every((name) => {
     const exported = exports.find((symbol) => symbol.name === name);

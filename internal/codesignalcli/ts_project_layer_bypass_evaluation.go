@@ -26,7 +26,8 @@ func (b *tsProjectBackend) evaluateLayerBypass(ctx context.Context, model projec
 	diagnostics := model.Coverage.Diagnostics
 	foldedBypassCoverage := bypassPhaseCoverage
 	if projectmodel.TypeScriptUnsearchedHandlerCount(diagnostics)+projectmodel.TypeScriptDynamicImportCallGapCount(diagnostics)+
-		projectmodel.TypeScriptUntracedRouteCallCount(diagnostics)+projectmodel.TypeScriptUnmatchedSinkCallCount(diagnostics) > 0 ||
+		projectmodel.TypeScriptUntracedRouteCallCount(diagnostics)+projectmodel.TypeScriptUnreadRoutePathCount(diagnostics)+
+		projectmodel.TypeScriptUnmatchedSinkCallCount(diagnostics) > 0 ||
 		projectmodel.TypeScriptFrameworkTypesUnavailable(diagnostics) {
 		bypassPhaseCoverage.Complete = false
 	}

@@ -5,6 +5,7 @@ import type { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import { containsDynamicImport } from "./reachability-dynamic.js";
 import { isHandlerLike, receiverHasMethod } from "./reachability-handler-like.js";
 import type { AstCompiler } from "./reachability-types.js";
+import { routePathKind } from "./reachability-route-shape.js";
 import { GAP_DYNAMIC_IMPORT, GAP_UNRESOLVED_HANDLER, ROUTE_REGISTRATION_METHODS } from "./reachability-registry.js";
 import { walkSourceForReachability } from "./reachability-walk.js";
 import type { ProjectSnapshot } from "./vfs.js";
@@ -14,7 +15,7 @@ export function isRouteRegistrationCall(call: astns.CallExpression, project: Pro
   if (!ast.isPropertyAccessExpression(call.expression)) return false;
   const callee = call.expression;
   if (!ast.isIdentifier(callee.name) || !ROUTE_REGISTRATION_METHODS.has(callee.name.text)) return false;
-  if (call.arguments.length < 2 || !ast.isStringLiteral(call.arguments[0])) return false;
+  if (call.arguments.length < 2 || routePathKind(call.arguments[0], project, compiler) !== "route") return false;
   return receiverHasMethod(callee, project) && isHandlerLike(call.arguments[1], project, compiler);
 }
 

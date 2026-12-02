@@ -11,8 +11,9 @@ export interface RouteImports {
     typesVisible: boolean;
 }
 export declare function routeImportsOf(sf: astns.SourceFile, project: Project, compiler: AstCompiler): RouteImports;
-/** Whether call has the shape of a route registration (see looksLikeRouteRegistration) on a receiver the types do not
- * trace. */
-export declare function isUntracedRouteShapedCall(call: astns.CallExpression, project: Project, compiler: AstCompiler): boolean;
-export declare function recordUntracedRouteCall(call: astns.CallExpression, sf: astns.SourceFile, snapshot: ProjectSnapshot, acc: ReachabilityAccumulator): void;
+/** The gap a route-shaped call (see looksLikeRouteRegistration) that the search will not enter raises: one on a receiver the
+ * types do not trace, or a typed route registration whose path the scan cannot read. A typed call with a route path is a
+ * route the search enters, and so raises none. */
+export declare function unsearchedRouteCallGap(call: astns.CallExpression, project: Project, compiler: AstCompiler): string | undefined;
+export declare function recordUnsearchedRouteCall(call: astns.CallExpression, code: string, sf: astns.SourceFile, snapshot: ProjectSnapshot, acc: ReachabilityAccumulator, ast: typeof astns): void;
 //# sourceMappingURL=reachability-untraced-route.d.ts.map
