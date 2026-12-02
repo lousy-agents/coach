@@ -144,6 +144,36 @@ var _ = Describe("A first-party JavaScript file in the TypeScript program makes 
 		Expect(message).To(ContainSubstring("a TypeScript file that imports the JavaScript then fails to compile under noImplicitAny (TS7016) unless you add a declaration file for it"), "%s", message)
 	})
 
+	It("qualifies what narrowing the roots does in the remedy for an imported file: the unevaluated imports only where a layer policy applies, and a tsconfig.json must sit under the narrowed root", func() {
+		repo := tsRepoWithPolicy(rootPolicy, map[string]string{
+			"tsconfig.json": allowJSInclude,
+			"src/index.ts":  "import { h } from \"./helper\";\nexport const I = h;\n",
+			"src/helper.js": "exports.h = 1;\n",
+		})
+
+		coverage := decodeCoachReport(scan(repo).stdout).ProjectCoverage
+
+		message := coverage.Diagnostics[0].Message
+		Expect(message).To(ContainSubstring("where a layer policy applies, imports that leave the roots are reported as not evaluated"), "with no layer policy nothing is reported: %s", message)
+		Expect(message).NotTo(ContainSubstring("and imports that leave the roots are reported as not evaluated"), "%s", message)
+		Expect(message).To(ContainSubstring("clears this cause only where a tsconfig.json sits under the narrowed root"), "without one the scan reports ts_no_project_config instead: %s", message)
+		Expect(message).To(ContainSubstring("ts_no_project_config"), "%s", message)
+	})
+
+	It("says that checkJs goes with allowJs when the remedy for an imported file offers turning allowJs off", func() {
+		repo := tsRepoWithPolicy(rootPolicy, map[string]string{
+			"tsconfig.json": allowJSInclude,
+			"src/index.ts":  "import { h } from \"./helper\";\nexport const I = h;\n",
+			"src/helper.js": "exports.h = 1;\n",
+		})
+
+		coverage := decodeCoachReport(scan(repo).stdout).ProjectCoverage
+
+		message := coverage.Diagnostics[0].Message
+		Expect(message).To(ContainSubstring("checkJs"), "checkJs without allowJs is an error (TS5052): %s", message)
+		Expect(message).To(ContainSubstring("TS5052"), "%s", message)
+	})
+
 	It("counts an imported file once when nested roots both hold it", func() {
 		repo := tsRepoWithPolicy(`{"schema_version":"1","roots":[".","app"]}`+"\n", map[string]string{
 			"tsconfig.json":     allowJSInclude,
