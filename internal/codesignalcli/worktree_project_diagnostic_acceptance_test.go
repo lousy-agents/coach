@@ -129,7 +129,7 @@ func appendsWorktreeReportReflectsCommittedHeadDiagnostic() {
 }
 
 func worktreeReportReflectsCommittedHeadMessageReferences() {
-	status := WorktreeStatus{Entries: gitrepo.ParseWorktreeStatus([]byte("?? bun.lock\x00"))}
+	status := WorktreeStatus{Entries: gitrepo.ParseWorktreeStatus([]byte("A  bun.lock\x00"))}
 
 	backend := identityHandoffBackend{result: &ProjectBackendResult{}}
 	cfg := json.RawMessage(`{"schema_version":"1","roots":["."]}`)

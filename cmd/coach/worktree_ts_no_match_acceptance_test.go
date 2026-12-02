@@ -9,7 +9,7 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-const completeNoMatchVerdict = "Complete scan found no configured covered match"
+const completeNoMatchVerdict = "No layer findings in the 2 project files; every one is inside a declared layer"
 
 var _ = Describe("coach codesignal --worktree never prints a complete no-match verdict over a tree it could not read", Label("ts-project-backend"), func() {
 	BeforeEach(func() {

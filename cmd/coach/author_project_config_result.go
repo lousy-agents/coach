@@ -45,13 +45,13 @@ func reportAuthoringResult(result configauthoring.Result, stderr *os.File) int {
 func writtenPolicyLine(path string, state configauthoring.IndexState) string {
 	note := writtenIndexNote(state)
 	if !shellword.Printable(path) {
-		return "coach codesignal: wrote a policy whose name is not printed here, because it holds a character a terminal cannot show." + note + " A scan reads it only with --project-config and the same path; commit it to share it. Next: coach codesignal --baseline --project-config with that path."
+		return "coach codesignal: wrote a policy whose name is not printed here, because it holds a character a terminal cannot show." + note + " A scan reads it only with --project-config and the same path. Next: commit it, then coach codesignal --baseline --project-config with that path."
 	}
 	if path == configauthoring.DefaultSuggestConfigRel {
-		return fmt.Sprintf("coach codesignal: wrote %s%s. The next scan reads it from disk; commit it to share it. Next: coach codesignal --baseline", path, note)
+		return fmt.Sprintf("coach codesignal: wrote %s%s. The next scan reads it from disk. Next: commit %s, then coach codesignal --baseline", path, note, path)
 	}
 	word := shellword.Word(path)
-	return fmt.Sprintf("coach codesignal: wrote %s%s. A scan reads it only with --project-config %s; commit it to share it. Next: coach codesignal --baseline --project-config %s", word, note, word, word)
+	return fmt.Sprintf("coach codesignal: wrote %s%s. A scan reads it only with --project-config %s. Next: commit %s, then coach codesignal --baseline --project-config %s", word, note, word, word, word)
 }
 
 // writtenIndexNote says what the written file does to the committed copy, if the index knows. A path the index holds no

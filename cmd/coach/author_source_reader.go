@@ -7,6 +7,7 @@ import (
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectcheck"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
 	"github.com/lousy-agents/coach/internal/codesignalcli/sourcescope"
+	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
 
 // authoringRevision is the revision the coverage preview reads its tracked paths and compiler check from.
@@ -35,10 +36,12 @@ func readAuthoringSources(dir string) (configauthoring.SourceReport, error) {
 	return configauthoring.SourceReport{
 		Paths: paths,
 		Compiler: configauthoring.CompilerReadiness{
-			Passed:            check.State == projectreadiness.Pass,
-			Code:              check.Code,
-			FoundVersion:      check.FoundVersion,
-			SupportedVersions: check.SupportedVersions,
+			Passed:                       check.State == projectreadiness.Pass,
+			Code:                         check.Code,
+			FoundVersion:                 check.FoundVersion,
+			SupportedVersions:            check.SupportedVersions,
+			DeclaredVersion:              check.DeclaredVersion,
+			DeclarationExcludesSupported: tstoolchain.DeclarationExcludesSupportedTypescript(check.DeclaredVersion),
 		},
 	}, nil
 }

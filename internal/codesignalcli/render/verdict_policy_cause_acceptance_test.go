@@ -27,12 +27,12 @@ var _ = Describe("ReportText verdict qualified by the project policy (#168 A2a)"
 
 	When("the scan is a covered TypeScript scan with no configured match", func() {
 		It("keeps the unqualified verdict when the policy matches HEAD", func() {
-			Expect(ReportText(coveredReport(matchesHead()))).To(ContainSubstring("\nComplete scan found no configured covered match.\n"))
+			Expect(ReportText(coveredReport(matchesHead()))).To(ContainSubstring("\nNo layer findings in files inside declared layers.\n"))
 		})
 
 		It("qualifies the verdict when the policy differs from HEAD", func() {
 			Expect(ReportText(coveredReport(differs()))).To(ContainSubstring(
-				"\nComplete scan found no configured covered match, but the project policy on disk differs from HEAD.\n"))
+				"\nNo layer findings in files inside declared layers, but the project policy on disk differs from HEAD.\n"))
 		})
 
 		It("adds the policy as a clause of its own after unanalyzed paths", func() {

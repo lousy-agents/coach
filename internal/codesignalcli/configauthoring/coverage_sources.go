@@ -17,6 +17,10 @@ type CompilerReadiness struct {
 	Code              string
 	FoundVersion      string
 	SupportedVersions []string
+	// DeclaredVersion is the range the project declares for TypeScript, and DeclarationExcludesSupported says that no
+	// version in it can be the supported compiler, so setting the compiler up, not an install, is what is missing.
+	DeclaredVersion              string
+	DeclarationExcludesSupported bool
 }
 
 // SourceReader reports the SourceReport of the repository at dir. The caller supplies it, because the compiler check
@@ -28,6 +32,9 @@ type SourceReader func(dir string) (SourceReport, error)
 type coverageSources struct {
 	files        []string
 	undetermined string
+	// compilerNotSet is the one sentence a preview says, once, when the compiler is not set up and the project's declaration
+	// is why an install would not help; the layers then say only that their files cannot be listed yet.
+	compilerNotSet string
 }
 
 // readCoverageSources lists the tracked TypeScript sources at HEAD in dir. The sources a scan analyses depend on the
@@ -40,6 +47,9 @@ func readCoverageSources(read SourceReader, dir string, roots []string) coverage
 	report, err := read(dir)
 	if err != nil {
 		return coverageSources{undetermined: err.Error()}
+	}
+	if note := compilerNotSetNote(report.Compiler); note != "" {
+		return coverageSources{compilerNotSet: note}
 	}
 	if reason := compilerUndeterminedReason(report.Compiler); reason != "" {
 		return coverageSources{undetermined: reason}
