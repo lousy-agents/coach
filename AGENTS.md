@@ -95,7 +95,7 @@ node --test ".claude/workflows/**/*.test.mjs" --test-name-pattern "cycle"
 Single test, JS side (from `js/semantics/`):
 
 ```sh
-npm run build:backend && npm run build && npm run build:test
+npm run build:backend && npm run build && npm run build:project-sidecar && npm run build:test
 node --test "dist-test/**/*.test.js"
 ```
 

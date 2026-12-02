@@ -7,12 +7,11 @@
  * Response line back from stdout.
  */
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { before, describe, test } from "node:test";
+import { describe, test } from "node:test";
 import { createVirtualFileSystem } from "typescript/unstable/fs";
 
 import { analyzeProject } from "../dist/project-sidecar/analyze.js";
@@ -33,10 +32,6 @@ const PACKAGE_ROOT = fileURLToPath(new URL("..", import.meta.url));
 const REAL_TS_PACKAGE_DIR = join(PACKAGE_ROOT, "node_modules", "typescript");
 const NATIVE_PACKAGE_NAME = `@typescript/typescript-${process.platform}-${process.arch}`;
 const REAL_NATIVE_PACKAGE_DIR = join(PACKAGE_ROOT, "node_modules", ...NATIVE_PACKAGE_NAME.split("/"));
-
-before(() => {
-  execFileSync("npm", ["run", "build:project-sidecar"], { cwd: PACKAGE_ROOT, stdio: "pipe" });
-});
 
 function setupAlternateCompiler(opts: {
   includeNativePackage: boolean;
