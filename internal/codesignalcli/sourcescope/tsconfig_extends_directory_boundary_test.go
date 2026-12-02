@@ -92,11 +92,13 @@ func TestDirectoryTSConfigTargetNeverLooksUpAFieldTargetOutsideTheSnapshot(t *te
 	expectTarget(t, snapshot, directory, filepath.Join(directory, "tsconfig.json"))
 }
 
-// A field that names the snapshot root is only the root's tsconfig.json: "<root>.json" beside the snapshot is not read.
+// A field that names the snapshot root is only the root's tsconfig.json: neither a file called "..json" in it nor "<root>.json"
+// beside it is read.
 func TestDirectoryTSConfigTargetReadsOnlyTheRootsTSConfigForAFieldThatNamesTheRoot(t *testing.T) {
 	snapshot, directory, _ := boundaryFixture(t)
 	writeManifest(t, filepath.Join(directory, "package.json"), `{"tsconfig":".."}`)
 	writeManifest(t, snapshot+".json", "{}")
+	writeManifest(t, filepath.Join(snapshot, "..json"), "{}")
 
 	expectTarget(t, snapshot, directory, filepath.Join(snapshot, "tsconfig.json"))
 }
