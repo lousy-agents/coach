@@ -16,15 +16,20 @@ var _ = Describe("project_roots_empty names the TypeScript a Go analysis found i
 		closing  = "; roots_seen=0, files_seen=0; the Go project analysis saw nothing"
 	)
 
-	typeScriptTreeUnder := func(root string, files map[string]string) string {
+	typeScriptTreeUnderRoots := func(roots string, files map[string]string) string {
 		GinkgoHelper()
 		repo := newTempGitRepo()
 		commitFile(repo, "package.json", `{"name":"app","private":true,"devDependencies":{"typescript":"7.0.2"}}`+"\n")
 		for name, content := range files {
 			commitFile(repo, name, content)
 		}
-		commitFile(repo, "project.json", `{"schema_version":"1","roots":["`+root+`"]}`+"\n")
+		commitFile(repo, "project.json", `{"schema_version":"1","roots":[`+roots+`]}`+"\n")
 		return repo
+	}
+
+	typeScriptTreeUnder := func(root string, files map[string]string) string {
+		GinkgoHelper()
+		return typeScriptTreeUnderRoots(`"`+root+`"`, files)
 	}
 
 	typeScriptTree := func(files map[string]string) string {
@@ -93,6 +98,41 @@ var _ = Describe("project_roots_empty names the TypeScript a Go analysis found i
 		Expect(messageFor(repo)).To(Equal("the policy's roots [pkg] hold no Go module: no go.mod sits at or under them, and a go.mod sits above them (go.mod): " +
 			"a root inside that module is not read: Coach reads a Go root only when a module sits at or under it, so name the module's directory as the root in the policy; " +
 			"adding a go.mod at or under [pkg] changes the Go build, because go.mod is the Go build's file; the roots hold TypeScript source (pkg/a.ts)" + nextStep + closing))
+	})
+
+	DescribeTable("names a source file of each extension the TypeScript analysis reads",
+		func(name string) {
+			repo := typeScriptTree(map[string]string{name: "export const x = 1;\n"})
+
+			Expect(messageFor(repo)).To(Equal(noModule + "; the roots hold TypeScript source (" + name + ")" + nextStep + closing))
+		},
+		Entry("a .tsx file", "src/view.tsx"),
+		Entry("a .mts file", "src/index.mts"),
+		Entry("a .cts file", "src/index.cts"),
+	)
+
+	It("names the first tsconfig.json in path order when the roots hold two", func() {
+		repo := typeScriptTree(map[string]string{"web/tsconfig.json": "{}\n", "api/tsconfig.json": "{}\n"})
+
+		Expect(messageFor(repo)).To(Equal(noModule + "; the roots hold a TypeScript project (api/tsconfig.json)" + nextStep + closing))
+	})
+
+	It("names the first source file in path order when the roots hold two and no tsconfig.json", func() {
+		repo := typeScriptTree(map[string]string{"src/b.ts": "export const b = 1;\n", "src/a.ts": "export const a = 1;\n"})
+
+		Expect(messageFor(repo)).To(Equal(noModule + "; the roots hold TypeScript source (src/a.ts)" + nextStep + closing))
+	})
+
+	It("names TypeScript that only the second of two roots holds", func() {
+		repo := typeScriptTreeUnderRoots(`"lib","web"`, map[string]string{"lib/README.md": "notes\n", "web/a.ts": "export const a = 1;\n"})
+
+		Expect(messageFor(repo)).To(Equal("the policy's roots [lib, web] hold no Go module: no go.mod sits at or under them; the roots hold TypeScript source (web/a.ts)" + nextStep + closing))
+	})
+
+	It("names TypeScript in a later root when an earlier root does not exist", func() {
+		repo := typeScriptTreeUnderRoots(`"missing","web"`, map[string]string{"web/a.ts": "export const a = 1;\n"})
+
+		Expect(messageFor(repo)).To(Equal("the policy's roots [missing, web] hold no Go module: no go.mod sits at or under them; the roots hold TypeScript source (web/a.ts)" + nextStep + closing))
 	})
 
 	It("keeps exit 0 under the default flags and exits 3 with --fail-on-incomplete-coverage, as for any incomplete coverage", func() {
