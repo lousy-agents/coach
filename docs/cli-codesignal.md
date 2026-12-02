@@ -553,6 +553,14 @@ A range an install can satisfy, such as `~7.0.2`, with nothing installed gets no
 
 The global-pin paragraph says that a bare `tsc` outside projects with their own pin becomes 7.0.2, and how to undo it with `mise unuse -g npm:typescript`. The pin does not change the project's package.json, lockfile or node_modules.
 
+### Where the TypeScript compiler comes from
+
+Coach runs a TypeScript compiler from two places only: a mise install, or the project's own `node_modules/typescript`. It runs the project's own copy only when every file of the compiler and of its platform package, with every link followed, is inside the repository. Coach walks the directories those links lead to inside the repository as well, so a file that is reached through a link is judged by where it really is. A link that leads outside the repository is not followed, and Coach does not run that compiler. The files its `package.json` `exports` name for the analyzer must be under its package, as Node requires of an exports target: they start with `./` and have no `..` segment, and every one resolves to a real path inside the package. A policy root that does not exist yet is judged by the nearest directory above it that does, so a root under a link that leads out is refused too.
+
+When it declines a compiler of the project's own, the report says so and names the link nearest the repository root that leads out. Without a mise pin the compiler check fails and the text reads `Coach does not follow a link out of the repository, and <path> leads outside it`, in a scan and in `--check-project`. When the scan goes on with a compiler from mise, it carries `<path> leads outside the repository, so Coach did not run it` as a `project_compiler_not_run` diagnostic in the report, and `--check-project` carries it as a `project_compiler_not_run` warning in the readiness result, so that using mise's compiler is never silent.
+
+A version range or an installed version that a report echoes is shown in full up to 100 characters, then cut with an ellipsis, so a long value cannot fill a report.
+
 ### A TypeScript project does not analyse JavaScript
 
 Coach analyses TypeScript only. A `tsconfig.json` with `allowJs` can list

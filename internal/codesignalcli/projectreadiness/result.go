@@ -35,6 +35,7 @@ type Warning struct {
 	FoundVersion      string `json:"found_version,omitempty"`
 	DeclarationOrigin string `json:"declaration_origin,omitempty"`
 	Root              string `json:"root,omitempty"`
+	Cause             string `json:"cause,omitempty"`
 }
 
 // NextAction is one remediation entry. PackageManagerKind names

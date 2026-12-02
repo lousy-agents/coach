@@ -18,7 +18,10 @@ type projectRootOutcome struct {
 	manifestUnreadable  bool
 	installedUnreadable bool
 	unreadableFile      string
-	ambiguous           bool
+	// leavesRepository is the repository path of the link that leads outside the repository, when a root or the compiler
+	// installed for it does: it is refused, and nothing beyond the link is read.
+	leavesRepository string
+	ambiguous        bool
 }
 
 type projectOriginContext struct {
@@ -33,6 +36,8 @@ type projectOriginContext struct {
 	installedUnreadable bool
 	manifestFile        string
 	installedFile       string
+	leavesRepository    string
+	refusals            []ProjectRefusal
 	hasManifest         bool
 }
 
@@ -58,6 +63,16 @@ func evaluateProjectOrigin(worktreeRoot string, roots []string) (originEvaluatio
 	ctx.installedUnreadable = summary.installedUnreadable
 	ctx.manifestFile = summary.manifestFile
 	ctx.installedFile = summary.installedFile
+	ctx.leavesRepository = summary.leavesRepository
+	ctx.refusals = summary.refusals
 	ctx.hasManifest = summary.firstManifestDir != ""
 	return summary.evaluation(), ctx
+}
+
+// refused is the outcome of a root whose files cannot be read because a link on the way to them leads outside the
+// repository: it is unreadable, and names the link.
+func (outcome projectRootOutcome) refused(link string) projectRootOutcome {
+	outcome.unreadable = true
+	outcome.leavesRepository = link
+	return outcome
 }
