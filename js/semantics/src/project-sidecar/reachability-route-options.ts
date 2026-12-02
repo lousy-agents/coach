@@ -35,7 +35,9 @@ export interface OptionAcceptor {
  * holds a handler or a hook, or when the parameter declares one. Empty when none of that holds, as for an HTTP client's body.
  */
 export function routeOptionHandlers(options: astns.ObjectLiteralExpression, compiler: AstCompiler, accepts: OptionAcceptor): astns.Node[] {
-  const namesHandler = options.properties.some((property) => propertyNameText(property, compiler) === "handler");
+  const namesHandler = options.properties.some(
+    (property) => propertyNameText(property, compiler) === "handler" && !holdsLiteralValue(property, compiler),
+  );
   const holders: astns.Node[] = [];
   const spreads: astns.Node[] = [];
   for (const property of options.properties) {
@@ -55,6 +57,14 @@ function propertyNameText(property: astns.ObjectLiteralElementLike, compiler: As
 
 function handlerHolder(property: astns.ObjectLiteralElementLike, compiler: AstCompiler, counts: boolean): astns.Node | undefined {
   const name = propertyNameText(property, compiler);
-  if (name === undefined || !ROUTE_OPTION_HANDLERS.has(name) || !counts) return undefined;
+  if (name === undefined || !ROUTE_OPTION_HANDLERS.has(name) || !counts || holdsLiteralValue(property, compiler)) return undefined;
   return compiler.ast.isPropertyAssignment(property) ? property.initializer : property;
+}
+
+/** A property written with a literal value can never be the function a handler is, so it names no handler whatever its key. */
+function holdsLiteralValue(property: astns.ObjectLiteralElementLike, compiler: AstCompiler): boolean {
+  const { ast } = compiler;
+  if (!ast.isPropertyAssignment(property)) return false;
+  const value = property.initializer;
+  return ast.isStringLiteral(value) || ast.isNoSubstitutionTemplateLiteral(value) || ast.isNumericLiteral(value) || ast.isObjectLiteralExpression(value);
 }
