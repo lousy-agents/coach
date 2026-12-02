@@ -35,3 +35,15 @@ func TestAnExcludeThatRemovesAFileTheIncludeReachesIsStillNamedWhenFilesIsPresen
 		t.Errorf("named %+v; want tsconfig.json with its exclude leaving the file out", build)
 	}
 }
+
+// A files entry is read with its escaped backslashes normalised to separators, so a JSON string that spells a path with a
+// backslash names the file it spells (#1150, Key B's note on #1160). This row kills the mutant that drops the normalisation.
+func TestAFilesEntryWithAnEscapedBackslashNamesTheFileItSpells(t *testing.T) {
+	texts := map[string][]byte{
+		"tsconfig.json": []byte(`{"files":["src\\a.ts"],"exclude":["src/legacy"]}`),
+	}
+	build := buildConfigFor("tsconfig.json", []string{"src/a.ts"}, texts)
+	if build.path != "tsconfig.json" || build.excluded {
+		t.Errorf("named %+v; want tsconfig.json, not excluded: its files entry spells src\\a.ts, the file src/a.ts", build)
+	}
+}
