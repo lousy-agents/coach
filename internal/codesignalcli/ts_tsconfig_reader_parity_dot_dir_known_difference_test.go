@@ -39,7 +39,7 @@ func dotDirKnownDifferenceRows() []parityRepository {
 		{
 			name: "exclude \".config/.\": the sidecar lists .config/c.ts that source scope leaves out (#1116)",
 			files: map[string]string{
-				"tsconfig.json": `{"include":["**/*"],"exclude":[".config/."]}`,
+				"tsconfig.json": `{"include":["**/*",".config/**/*"],"exclude":[".config/."]}`,
 				".config/c.ts":  sourceFile,
 				"src/b.ts":      sourceFile,
 			},
@@ -50,7 +50,7 @@ func dotDirKnownDifferenceRows() []parityRepository {
 		{
 			name: "exclude \".config\": the sidecar lists .config/c.ts that source scope leaves out (#1116)",
 			files: map[string]string{
-				"tsconfig.json": `{"include":["**/*"],"exclude":[".config"]}`,
+				"tsconfig.json": `{"include":["**/*",".config/**/*"],"exclude":[".config"]}`,
 				".config/c.ts":  sourceFile,
 				"src/b.ts":      sourceFile,
 			},

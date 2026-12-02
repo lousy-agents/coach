@@ -15,13 +15,13 @@ var _ = Describe("a file under a dot directory that a tsconfig exclude removes i
 		skipWithoutRealTypeScriptCompiler()
 	})
 
-	scan := func(tsconfig string, extra map[string]string) *codesignal.Report {
+	scanWithPolicy := func(tsconfig, policy string, extra map[string]string) *codesignal.Report {
 		repo := newTempGitRepo()
 		files := map[string]string{
 			".gitignore":    "node_modules/\n",
 			"package.json":  tsRealCompilerPackageJSON(realTypescriptVersion()),
 			"tsconfig.json": tsconfig,
-			"project.json":  singleRootPolicyJSON,
+			"project.json":  policy,
 			"src/a.ts":      "export const a = 1;\n",
 		}
 		for name, contents := range extra {
@@ -35,6 +35,10 @@ var _ = Describe("a file under a dot directory that a tsconfig exclude removes i
 		return decodeCoachReport(stdout)
 	}
 
+	scan := func(tsconfig string, extra map[string]string) *codesignal.Report {
+		return scanWithPolicy(tsconfig, singleRootPolicyJSON, extra)
+	}
+
 	scopeRootAnalysed := func(report *codesignal.Report) int {
 		for _, root := range report.ProjectScope.Head.Roots {
 			if root.Root == "." {
@@ -43,6 +47,16 @@ var _ = Describe("a file under a dot directory that a tsconfig exclude removes i
 		}
 		return -1
 	}
+
+	const (
+		dotExcludeTSConfig   = `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["**/*",".config/**/*"],"exclude":[".config/."]}` + "\n"
+		noExcludeTSConfig    = `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["**/*",".config/**/*"]}` + "\n"
+		dotDirLayerPolicy    = `{"schema_version":"1","roots":["."],"layers":[{"name":"cfg","prefixes":[".config"]},{"name":"ui","prefixes":["ui"]}],"forbidden_imports":[{"from":"cfg","to":"ui"}]}`
+		dotDirForbiddenFile  = "import { button } from \"../ui/button\";\n\nexport const c = button;\n"
+		dotDirUIButtonFile   = "export const button = 1;\n"
+		dotDirCleanExcluded  = "export const c = 1;\n"
+		dotDirSyntaxErrorCfg = "export const c = ;\n"
+	)
 
 	DescribeTable("the excluded file adds one to files_seen and changes nothing the answer reads",
 		func(tsconfig string, withFile, withoutFile map[string]string) {
@@ -54,21 +68,44 @@ var _ = Describe("a file under a dot directory that a tsconfig exclude removes i
 			Expect(scopeRootAnalysed(with)).To(Equal(with.ProjectCoverage.Counts["files_analyzed"]), "source scope and the program agree on the analysed count")
 			Expect(with.ProjectCoverage.Counts["files_seen"]-control.ProjectCoverage.Counts["files_seen"]).To(Equal(1), "the known difference: the sidecar's input lists the excluded file")
 		},
-		Entry("exclude spelled \".config/.\"", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["**/*"],"exclude":[".config/."]}`+"\n",
-			map[string]string{".config/c.ts": "export const c = 1;\n"},
+		Entry("exclude spelled \".config/.\"", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["**/*",".config/**/*"],"exclude":[".config/."]}`+"\n",
+			map[string]string{".config/c.ts": dotDirCleanExcluded},
 			map[string]string{}),
-		Entry("exclude spelled \".config\"", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["**/*"],"exclude":[".config"]}`+"\n",
-			map[string]string{".config/c.ts": "export const c = 1;\n"},
+		Entry("exclude spelled \".config\"", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["**/*",".config/**/*"],"exclude":[".config"]}`+"\n",
+			map[string]string{".config/c.ts": dotDirCleanExcluded},
 			map[string]string{}),
 		Entry("a d.ts sibling that a nested files list does not name", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["src/**/*.ts"]}`+"\n",
 			map[string]string{
 				".config/tsconfig.json": `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"files":["./c.ts"]}` + "\n",
-				".config/c.ts":          "export const c = 1;\n",
-				".config/d.ts":          "export declare const d: number;\n",
+				".config/c.ts":          dotDirCleanExcluded,
+				".config/d.ts":          dotDirCleanExcluded,
 			},
 			map[string]string{
 				".config/tsconfig.json": `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"files":["./c.ts"]}` + "\n",
-				".config/c.ts":          "export const c = 1;\n",
+				".config/c.ts":          dotDirCleanExcluded,
 			}),
 	)
+
+	It("reads complete with exit 0 when the excluded dot-directory file has a syntax error", func() {
+		report := scan(dotExcludeTSConfig, map[string]string{".config/c.ts": dotDirSyntaxErrorCfg})
+
+		Expect(report.ProjectCoverage.Complete).To(BeTrue(), "an excluded file is not read, so its syntax error does not make the read incomplete")
+	})
+
+	When("a forbidden import sits in a dot-directory file that the exclude removes", func() {
+		withForbiddenImport := map[string]string{".config/c.ts": dotDirForbiddenFile, "ui/button.ts": dotDirUIButtonFile}
+
+		It("reports no layer violation and reads complete, because source scope and the program leave the file out", func() {
+			report := scanWithPolicy(dotExcludeTSConfig, dotDirLayerPolicy, withForbiddenImport)
+
+			Expect(report.ProjectCoverage.Complete).To(BeTrue())
+			Expect(layerViolationCount(report)).To(Equal(0), "an excluded file is not analysed, so its import is not an edge: %+v", report.ProjectChanges)
+		})
+
+		It("reports the same import as architecture.layer_violation when nothing excludes it (control: the rule runs on this layout)", func() {
+			report := scanWithPolicy(noExcludeTSConfig, dotDirLayerPolicy, withForbiddenImport)
+
+			Expect(layerViolationCount(report)).To(Equal(1), "without the exclude the import is an edge: %+v", report.ProjectChanges)
+		})
+	})
 })
