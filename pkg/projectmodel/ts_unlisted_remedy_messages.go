@@ -37,7 +37,10 @@ func buildConfigSentences(paths []string, object string, build namedBuildConfig)
 
 // commitFirst says that a --baseline scan reads the committed tsconfig files, so an edit shows only once it is committed
 // or scanned with --worktree (#1150).
-const commitFirst = "Without --worktree, Coach reads tsconfig files from the committed HEAD, so an uncommitted edit leaves this cause unchanged: commit the new or edited file before you rerun, or rerun with --worktree, which reads uncommitted edits."
+const commitFirst = "Without --worktree, Coach reads tsconfig files from the committed HEAD, so an uncommitted tsconfig edit leaves this cause unchanged: commit the new or edited file before you rerun, or rerun with --worktree, which reads uncommitted edits."
+
+// commitFirstNote is commitFirst for the production-scope note, which is informational and reports no cause (#1150).
+const commitFirstNote = "Without --worktree, Coach reads tsconfig files from the committed HEAD, so an uncommitted tsconfig edit leaves this note unchanged: commit the new or edited file before you rerun, or rerun with --worktree, which reads uncommitted edits."
 
 // buildConsequence says what an edit to a build's config does: a file added to its include joins its type-check.
 const buildConsequence = "Adding a file to a build config adds it to that config's type-check, and its rootDir or outDir can reject it, so an edit can change or break the build."
