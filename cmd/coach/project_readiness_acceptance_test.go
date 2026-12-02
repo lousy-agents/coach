@@ -253,36 +253,47 @@ var _ = Describe("coach codesignal --baseline --check-project --project-language
 		})
 	})
 
+	nestedRootRepo := func() string {
+		repo := newTempGitRepo()
+		commitFile(repo, "app/package.json", `{"name":"example","version":"1.0.0","devDependencies":{"typescript":"7.0.2"}}`+"\n")
+		writeInstalledTypescriptUnder(repo, "app", "7.0.2")
+		commitFile(repo, "app/tsconfig.json", `{"compilerOptions":{}}`+"\n")
+		commitFile(repo, "project.json", `{"schema_version":"1","roots":["app"]}`+"\n")
+		writeWorktreeFile(repo, "unrelated.txt", "not a setup input\n")
+		return repo
+	}
+	expectListedAsRelevantDirtyPath := func(repo, relPath string) {
+		path := pathWithStubNode("v24.9.9")
+		stdout, stderr, exitCode := runCoachCheckProjectEnv(repo, path, "--baseline", "--check-project", "--project-language", "typescript", "--project-config", "project.json", "--format", "json")
+		ExpectWithOffset(1, exitCode).To(Equal(0), "stderr: %s", stderr)
+
+		var doc readinessResultDoc
+		ExpectWithOffset(1, json.Unmarshal(stdout, &doc)).To(Succeed(), "stdout: %s", stdout)
+		ExpectWithOffset(1, doc.DirtyWorktree.RelevantChanges).To(BeTrue())
+		ExpectWithOffset(1, doc.DirtyWorktree.Paths).To(ContainElement(relPath),
+			"readiness reads this file as a package-manager setup input, so an uncommitted copy must be listed even when it sits outside the selected root")
+		ExpectWithOffset(1, doc.DirtyWorktree.Paths).NotTo(ContainElement("unrelated.txt"),
+			"a nested selected root must not make every uncommitted path relevant")
+	}
+
 	DescribeTable("lists an uncommitted package-manager setup input at the repository root as a relevant dirty path even when the selected root is nested (SA-280-027)",
-		func(relPath, contents string, committed bool) {
-			repo := newTempGitRepo()
-			commitFile(repo, "app/package.json", `{"name":"example","version":"1.0.0","devDependencies":{"typescript":"7.0.2"}}`+"\n")
-			writeInstalledTypescriptUnder(repo, "app", "7.0.2")
-			commitFile(repo, "app/tsconfig.json", `{"compilerOptions":{}}`+"\n")
-			commitFile(repo, "project.json", `{"schema_version":"1","roots":["app"]}`+"\n")
-			if committed {
-				commitFile(repo, relPath, "{}\n")
-			}
+		func(relPath, contents string) {
+			repo := nestedRootRepo()
 			writeWorktreeFile(repo, relPath, contents)
-			writeWorktreeFile(repo, "unrelated.txt", "not a setup input\n")
 
-			path := pathWithStubNode("v24.9.9")
-			stdout, stderr, exitCode := runCoachCheckProjectEnv(repo, path, "--baseline", "--check-project", "--project-language", "typescript", "--project-config", "project.json", "--format", "json")
-			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
-
-			var doc readinessResultDoc
-			Expect(json.Unmarshal(stdout, &doc)).To(Succeed(), "stdout: %s", stdout)
-			Expect(doc.DirtyWorktree.RelevantChanges).To(BeTrue())
-			Expect(doc.DirtyWorktree.Paths).To(ContainElement(relPath),
-				"readiness reads this file as a package-manager setup input, so an uncommitted copy must be listed even when it sits outside the selected root")
-			Expect(doc.DirtyWorktree.Paths).NotTo(ContainElement("unrelated.txt"),
-				"a nested selected root must not make every uncommitted path relevant")
+			expectListedAsRelevantDirtyPath(repo, relPath)
 		},
-		Entry(".npmrc", ".npmrc", "# comment-only npmrc; not a registry redirect\n", false),
-		Entry("bunfig.toml", "bunfig.toml", "telemetry = false\n", false),
-		// An untracked install lockfile is what Coach's own remedy writes, so only a modified one is a change (worktree_not_clean_scope_acceptance_test.go).
-		Entry("bun.lock, modified", "bun.lock", "{\n  \"lockfileVersion\": 0,\n}\n", true),
+		Entry(".npmrc", ".npmrc", "# comment-only npmrc; not a registry redirect\n"),
+		Entry("bunfig.toml", "bunfig.toml", "telemetry = false\n"),
 	)
+
+	It("lists a modified committed bun.lock at the repository root, though an untracked one is what Coach's own remedy writes and is not listed (SA-280-027)", func() {
+		repo := nestedRootRepo()
+		commitFile(repo, "bun.lock", "{}\n")
+		writeWorktreeFile(repo, "bun.lock", "{\n  \"lockfileVersion\": 0,\n}\n")
+
+		expectListedAsRelevantDirtyPath(repo, "bun.lock")
+	})
 
 	When("HEAD has a committed directory named package.json and no package.json blob, with no policy committed", func() {
 		It("reports project_shape not_checked rather than unsupported_repository_shape, since without a validated policy this check has no basis to condemn the shape (R1)", func() {
