@@ -84,6 +84,7 @@ var _ = Describe("coach codesignal --baseline leaves Go code committed under a t
 				Expect(excludedCount(report, "test_only", language)).To(BeZero())
 			},
 			Entry("Go file in a nested testdata directory", "internal/x/testdata/y.go", testdataGoSource, "go", true),
+			Entry("Go file in a directory below testdata", "testdata/src/y.go", testdataGoSource, "go", true),
 			Entry("Go file in a directory whose name only contains testdata", "mytestdata/y.go", testdataGoSource, "go", false),
 			Entry("Go file in a directory whose name starts with testdata", "testdata2/y.go", testdataGoSource, "go", false),
 			Entry("TypeScript file in testdata with no tsconfig", "pkg/testdata/z.ts", testdataTSSource, "typescript", false),

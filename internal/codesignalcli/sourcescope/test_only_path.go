@@ -2,7 +2,6 @@ package sourcescope
 
 import (
 	"path"
-	"strings"
 )
 
 // IsTestOnlyPath is whether a repository-relative path is a source this package labels test_only: a Go _test.go file,
@@ -11,7 +10,7 @@ import (
 func IsTestOnlyPath(filePath string) bool {
 	switch path.Ext(filePath) {
 	case ".go":
-		return strings.HasSuffix(filePath, "_test.go")
+		return isGoTestOnlyPath(filePath)
 	case ".ts", ".tsx", ".mts", ".cts":
 		return isTypeScriptTestPath(filePath)
 	default:

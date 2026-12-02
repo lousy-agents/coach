@@ -2,7 +2,6 @@ package sourcescope
 
 import (
 	"os"
-	"strings"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/gitrepo"
 	"github.com/lousy-agents/coach/pkg/semantics"
@@ -55,9 +54,6 @@ func classifySourceFiles(dir, headSHA, buildTarget, scope string, files []gitrep
 }
 
 func classifyFilename(file gitrepo.SelectedFile) string {
-	if isUnderTestdata(file.Path) {
-		return Excluded
-	}
 	if isTestPath(file) {
 		return TestOnly
 	}
@@ -67,7 +63,7 @@ func classifyFilename(file gitrepo.SelectedFile) string {
 func isTestPath(file gitrepo.SelectedFile) bool {
 	switch file.Language {
 	case semantics.LanguageGo:
-		return strings.HasSuffix(file.Path, "_test.go")
+		return isGoTestOnlyPath(file.Path)
 	case semantics.LanguageTypeScript, semantics.LanguageTSX:
 		return isTypeScriptTestPath(file.Path)
 	default:
