@@ -18,6 +18,8 @@ const (
 	tsExpressPackageJSON = `{"name":"express","main":"index"}`
 	tsExpressIndexTS     = "export interface Express {\n  get(path: string, handler: (req: unknown, res: unknown) => unknown): void;\n}\n\nexport default function express(): Express {\n  return { get(): void {} };\n}\n"
 
+	tsExpressIndexDTS = "export interface Express {\n  get(path: string, handler: (req: unknown, res: unknown) => unknown): void;\n}\n\nexport default function express(): Express;\n"
+
 	tsExpressHandlersFile = "import express from \"express\";\nimport { PrismaClient } from \"@prisma/client\";\n\nconst prisma = new PrismaClient();\nconst app = express();\n\nexport async function getUsers(req: unknown, res: unknown): Promise<void> {\n  const users = await prisma.user.findMany();\n  console.log(users, req, res);\n}\napp.get(\"/users\", getUsers);\n"
 
 	tsUnrelatedImportFile = "import { pick } from \"lodash\";\n\nexport function choose(value: unknown): unknown {\n  return pick(value);\n}\n"
@@ -26,10 +28,11 @@ const (
 )
 
 type frameworkTypesLab struct {
-	vendorExpress bool
-	vendorPrisma  bool
-	unrelated     bool
-	config        string
+	installExpress bool
+	vendorExpress  bool
+	vendorPrisma   bool
+	unrelated      bool
+	config         string
 }
 
 func commitFrameworkTypesLab(repo string, lab frameworkTypesLab) {
@@ -53,6 +56,10 @@ func commitFrameworkTypesLab(repo string, lab frameworkTypesLab) {
 	}
 	commitFile(repo, "project.json", lab.config)
 	installRealTypescriptCompiler(repo, true)
+	if lab.installExpress {
+		writeUntrackedFile(repo, "node_modules/express/package.json", `{"name":"express","types":"index.d.ts"}`)
+		writeUntrackedFile(repo, "node_modules/express/index.d.ts", tsExpressIndexDTS)
+	}
 }
 
 func layerBypassChangeCount(report *codesignal.Report) int {
@@ -87,6 +94,44 @@ var _ = Describe("coach codesignal --project-language typescript says when a fra
 		args := append([]string{"--project-config", "project.json", "--project-language", "typescript", "--no-interactive"}, extra...)
 		return runCoachCodesignalBaselineRaw(repo, args...)
 	}
+
+	DescribeTable("express's types installed in an untracked node_modules, which the scan does not read",
+		func(mode ...string) {
+			repo := newTempGitRepo()
+			commitFrameworkTypesLab(repo, frameworkTypesLab{installExpress: true, vendorPrisma: true, config: tsLayerBypassRequiredConfigJSON})
+			args := append([]string{"codesignal"}, mode...)
+			args = append(args, "--project-config", "project.json", "--project-language", "typescript", "--no-interactive", "--format=json", "--fail-on-incomplete-coverage")
+
+			stdout, stderr, exitCode := runCoachBinary(commandPath, repo, nil, args...)
+
+			Expect(exitCode).To(Equal(3), "stderr: %s stdout: %s", stderr, stdout)
+			Expect(frameworkTypesMessages(decodeCoachReport(stdout))).To(Equal([]string{expressTypesUnavailableMessage}))
+		},
+		Entry("under --baseline", "--baseline"),
+		Entry("under --worktree", "--worktree"),
+		Entry("under --baseline --worktree", "--baseline", "--worktree"),
+	)
+
+	It("reads an existing bypass as unknown, not resolved, once the framework's types are no longer available, and leaves the layer_violation lifecycle alone", func() {
+		repo := newTempGitRepo()
+		commitFrameworkTypesLab(repo, frameworkTypesLab{vendorExpress: true, vendorPrisma: true, config: tsLayerBypassRequiredConfigJSON})
+		base := runGitInRepo(repo, "rev-parse", "HEAD")
+		runGitInRepo(repo, "rm", "-q", "-r", "vendor/express")
+		runGitInRepo(repo, "commit", "-q", "-m", "drop the vendored express types")
+
+		stdout, stderr, _ := runCoachBinary(commandPath, repo, nil, "codesignal", "--base", base, "--project-config", "project.json", "--project-language", "typescript", "--no-interactive", "--format=json")
+
+		report := decodeCoachReport(stdout)
+		Expect(frameworkTypesMessages(report)).To(Equal([]string{expressTypesUnavailableMessage}), "stderr: %s", stderr)
+		lifecycles := map[string][]codesignal.Lifecycle{}
+		for _, change := range report.ProjectChanges {
+			lifecycles[change.RuleID] = append(lifecycles[change.RuleID], change.Lifecycle)
+		}
+		Expect(lifecycles).To(Equal(map[string][]codesignal.Lifecycle{
+			"architecture.layer_bypass":    {codesignal.Lifecycle("unknown")},
+			"architecture.layer_violation": {codesignal.Lifecycle("existing")},
+		}), "stdout: %s", stdout)
+	})
 
 	DescribeTable("a required_layer policy over a program that imports a registry framework whose types did not resolve",
 		func(lab frameworkTypesLab, wantMessage string) {
