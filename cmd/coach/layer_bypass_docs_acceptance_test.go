@@ -62,10 +62,11 @@ var _ = Describe("the layer-bypass sources and sinks are documented from the reg
 		Expect(doc).To(ContainSubstring("a handler passed to a route-registration call, " + listedInProse(routeRegistrationVerbs()) + ","))
 	})
 
-	It("says a sink counts only when its class resolves through the module the TypeScript registry names", func() {
+	It("says a sink counts only when its class is declared under the mirror of the module the TypeScript registry names", func() {
 		section := layerBypassSubsection()
+		module := prismaModuleSpecifierValue()
 
-		Expect(section).To(ContainSubstring("only when the class resolves through `" + prismaModuleSpecifierValue() + "` in `node_modules`"))
+		Expect(section).To(ContainSubstring("only when the class is declared under the analysis's in-memory `node_modules/" + module + "/` mirror, which the analysis builds from a committed package named `" + module + "` outside `node_modules`"))
 	})
 
 	It("says the registry is fixed, with the one source_sink_pack value the validator accepts", func() {
