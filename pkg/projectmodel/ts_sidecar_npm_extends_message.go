@@ -2,17 +2,20 @@ package projectmodel
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
-func npmPackageExtendsMessage(configPath, spec string, nothingAnalysed bool) string {
-	message := fmt.Sprintf("%s extends '%s', which is in an npm package. Coach does not read node_modules, so that configuration was not read and this project's settings are incomplete. "+
-		"%s "+
-		"Reading a configuration that extends an npm package is not yet supported. If this scan used --fail-on-incomplete-coverage, run it without that flag to see what Coach could read with the settings this configuration states itself, with this gap reported.", configPath, spec, analysedClause(nothingAnalysed))
-	if looksLikeRelativeFile(spec) {
-		message += fmt.Sprintf(" If '%s' is a file in this repository, a file in this repository is written './%s'.", spec, spec)
+func npmPackageExtendsMessage(configPath, spec string, counts map[string]int) string {
+	parts := []string{
+		fmt.Sprintf("%s extends '%s', which is in an npm package. Coach does not read node_modules, so that configuration was not read and this project's settings are incomplete.", configPath, spec),
+		analysedClause(counts),
+		"Reading a configuration that extends an npm package is not yet supported. If this scan used --fail-on-incomplete-coverage, run it without that flag to see what Coach could read with the settings this configuration states itself, with this gap reported.",
 	}
-	return message
+	if looksLikeRelativeFile(spec) {
+		parts = append(parts, fmt.Sprintf("If '%s' is a file in this repository, a file in this repository is written './%s'.", spec, spec))
+	}
+	return strings.Join(slices.DeleteFunc(parts, func(part string) bool { return part == "" }), " ")
 }
 
 // looksLikeRelativeFile is true for a bare specifier that names a .json file with no directory part, which a person wrote
@@ -21,9 +24,17 @@ func looksLikeRelativeFile(spec string) bool {
 	return strings.HasSuffix(spec, ".json") && !strings.Contains(spec, "/")
 }
 
-func analysedClause(nothingAnalysed bool) string {
-	if nothingAnalysed {
-		return "No file of this project was analysed with the settings Coach could read."
+// analysedClause says what the whole scan analysed with the settings it could read. The count is the model's, not one project's,
+// so the sentence says "in all" and names no project and no rule. A model that carries no count says nothing.
+func analysedClause(counts map[string]int) string {
+	analysed, counted := counts["files_analyzed"]
+	switch {
+	case !counted:
+		return ""
+	case analysed == 0:
+		return "The scan analysed no file with the settings Coach could read."
+	case analysed == 1:
+		return "The scan analysed 1 file in all, using only the settings Coach could read."
 	}
-	return "The project's files were still analysed, and project rules ran on them, with only the settings Coach could read."
+	return fmt.Sprintf("The scan analysed %d files in all, using only the settings Coach could read.", analysed)
 }

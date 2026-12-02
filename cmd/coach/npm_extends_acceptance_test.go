@@ -1,6 +1,8 @@
 package main
 
 import (
+	"strings"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -15,7 +17,7 @@ const npmExtendsNodeModulesPathConfig = `{"extends":"./node_modules/@team/shared
 
 const npmExtendsRelativeMissingConfig = `{"extends":"./missing-base.json","include":["src"]}` + "\n"
 
-// A tsconfig that extends a package reaches into node_modules, which Coach does not read: it reads the committed tree. The
+// A tsconfig that extends a package reaches into node_modules, which Coach does not read. The
 // scan said "File '@vue/tsconfig/tsconfig.dom.json' not found.", which a user answers by checking a path that exists, so the
 // message names the cause instead. A configuration that was not read leaves the project's settings incomplete, so the scan
 // stays incomplete and exits 3 under the flag; no row here asks for a complete reading.
@@ -144,11 +146,17 @@ var _ = Describe("A tsconfig that extends an npm package names that cause (relea
 
 		report := decodeCoachReport(stdout)
 		Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s", stdout)
-		message, found := configDiagnosticMessage(report.ProjectCoverage.Diagnostics, "a/tsconfig.json")
-		Expect(found).To(BeTrue(), "diagnostics: %+v", report.ProjectCoverage.Diagnostics)
-		Expect(message).To(ContainSubstring("a/tsconfig.json extends '@team/shared-config/tsconfig.base.json', which is in an npm package."))
-		Expect(message).To(ContainSubstring("The scan analysed 1 file in all, using only the settings Coach could read."), "a count for the whole scan, not for project a: %s", message)
-		Expect(message).NotTo(ContainSubstring("project rules ran"), "project a analysed nothing: %s", message)
+		var messages []string
+		for _, diagnostic := range report.ProjectCoverage.Diagnostics {
+			if diagnostic.Code == "ts_config_diagnostic" && diagnostic.Path == "a/tsconfig.json" {
+				messages = append(messages, diagnostic.Message)
+			}
+		}
+		Expect(messages).To(ContainElement(And(
+			ContainSubstring("a/tsconfig.json extends '@team/shared-config/tsconfig.base.json', which is in an npm package."),
+			ContainSubstring("The scan analysed 1 file in all, using only the settings Coach could read."),
+		)), "a count for the whole scan, not for project a: %v", messages)
+		Expect(strings.Join(messages, " ")).NotTo(ContainSubstring("project rules ran"), "project a analysed nothing")
 		Expect(exitCode).To(Equal(3))
 	})
 

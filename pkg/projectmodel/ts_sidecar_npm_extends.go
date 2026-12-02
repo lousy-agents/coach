@@ -16,16 +16,16 @@ var (
 	compilerCannotRead   = regexp.MustCompile(`^Cannot read file '(.+)'\.$`)
 )
 
-// nameNpmPackageExtends words the cause of a config that extends a package. The sidecar is sent the committed tree and no
-// node_modules, so the compiler reports the base as "File '<package path>' not found.", which reads as a typo in a path
-// that exists. The code, the coverage verdict and the files analysed do not change; only the message does, and only for a
-// specifier that a config on the diagnostic's own extends chain names as a bare package specifier.
+// nameNpmPackageExtends words the cause of a config that extends a package. The sidecar is sent no node_modules, so the compiler
+// reports the base as "File '<package path>' not found.", which reads as a typo in a path that exists. The code, the coverage
+// verdict and the files analysed do not change; only the message does, and only for a path that a config on the diagnostic's own
+// extends chain writes as a bare package specifier or as a relative path into node_modules.
 func nameNpmPackageExtends(model Model, snapshot fs.FS) Model {
 	diagnostics := slices.Clone(model.Coverage.Diagnostics)
 	renamed := false
 	for i, diagnostic := range diagnostics {
 		if config, specifier, ok := npmPackageExtendsOf(snapshot, diagnostic); ok {
-			diagnostics[i].Message = npmPackageExtendsMessage(config, specifier, noFileAnalysed(model.Coverage.Counts))
+			diagnostics[i].Message = npmPackageExtendsMessage(config, specifier, model.Coverage.Counts)
 			renamed = true
 		}
 	}
@@ -44,8 +44,8 @@ func npmPackageExtendsOf(snapshot fs.FS, diagnostic Diagnostic) (config, specifi
 	if diagnostic.Code != diagTSConfig {
 		return "", "", false
 	}
-	if match := compilerFileNotFound.FindStringSubmatch(diagnostic.Message); match != nil && isBarePackageSpecifier(match[1]) {
-		return configNamingExtendsBase(snapshot, diagnostic.Path, func(_, spec string) bool { return spec == match[1] })
+	if match := compilerFileNotFound.FindStringSubmatch(diagnostic.Message); match != nil {
+		return configNamingExtendsBase(snapshot, diagnostic.Path, func(config, spec string) bool { return writesMissingPackage(config, spec, match[1]) })
 	}
 	if match := compilerCannotRead.FindStringSubmatch(diagnostic.Message); match != nil {
 		return configNamingExtendsBase(snapshot, diagnostic.Path, func(config, spec string) bool { return pointsIntoNodeModules(config, spec, match[1]) })
@@ -61,18 +61,20 @@ func pointsIntoNodeModules(config, spec, unreadable string) bool {
 		return false
 	}
 	target := path.Join(path.Dir(config), spec)
-	return isWithinNodeModules(target) && strings.HasSuffix(strings.TrimSuffix(target, ".json"), strings.TrimSuffix(strings.TrimPrefix(unreadable, "/"), ".json"))
+	return isWithinNodeModules(target) && strings.HasSuffix(target, strings.TrimPrefix(unreadable, "/"))
+}
+
+// writesMissingPackage is true when spec, as written in config, is the path the compiler could not find and it names a package:
+// a bare specifier, or a relative path that resolves into node_modules.
+func writesMissingPackage(config, spec, missing string) bool {
+	if spec != missing {
+		return false
+	}
+	return isBarePackageSpecifier(spec) || (isRelativeExtendsSpec(spec) && isWithinNodeModules(path.Join(path.Dir(config), spec)))
 }
 
 // isBarePackageSpecifier is true for a name that resolves through node_modules: not a relative path, an absolute path, or
 // a drive path.
 func isBarePackageSpecifier(spec string) bool {
 	return !isRelativeExtendsSpec(spec) && !path.IsAbs(spec) && !strings.Contains(spec, `\`) && !strings.Contains(spec, ":")
-}
-
-// noFileAnalysed is true when the model counts analysed files and the count is zero, as when the config's own include matches
-// nothing. A model that carries no count says nothing either way.
-func noFileAnalysed(counts map[string]int) bool {
-	analysed, counted := counts["files_analyzed"]
-	return counted && analysed == 0
 }
