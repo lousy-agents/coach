@@ -48,6 +48,9 @@ func classifyCallSite(fn *ssa.Function, site ssa.CallInstruction, tempDir string
 	if common.IsInvoke() {
 		resolved = callees.interfaceCall(common)
 	} else {
+		if _, builtin := common.Value.(*ssa.Builtin); builtin {
+			return callSiteClassification{}
+		}
 		callee := common.StaticCallee()
 		if callee == nil {
 			return callSiteClassification{Diagnostics: []Diagnostic{{Code: DiagCallUnresolvedFunctionValue, Path: sitePath}}}

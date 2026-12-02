@@ -86,6 +86,9 @@ type CallGraphResult struct {
 	// program are all pinned sinks (ReachabilitySinkPatterns) to those implementations, sorted. Such a node is the
 	// To of the calls that reach it and has no outgoing CallFact.
 	InterfaceSinks map[string][]string
+	// FunctionValueCalls maps each node to the positions of the calls it makes through a function value, which have no
+	// statically known callee and contribute no CallFact.
+	FunctionValueCalls map[string][]string
 	// Algorithm is CallGraphAlgorithm, echoed onto the result so callers do
 	// not need to import projectmodel's const block to read it back.
 	Algorithm string
@@ -141,9 +144,10 @@ func buildGoCallGraphFromLoaded(ctx context.Context, loaded *loadedGoSnapshot, o
 
 	buildResult := func(facts []CallFact, complete bool) CallGraphResult {
 		return CallGraphResult{
-			CallFacts:      canonicalCallFacts(facts),
-			InterfaceSinks: walk.interfaceSinks,
-			Algorithm:      CallGraphAlgorithm,
+			CallFacts:          canonicalCallFacts(facts),
+			InterfaceSinks:     walk.interfaceSinks,
+			FunctionValueCalls: walk.functionValues,
+			Algorithm:          CallGraphAlgorithm,
 			Coverage: canonicalCoverage(Coverage{
 				Phase:       "go_call_graph",
 				Complete:    complete,

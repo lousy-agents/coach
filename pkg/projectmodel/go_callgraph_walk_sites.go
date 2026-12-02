@@ -27,7 +27,9 @@ func (w *callGraphWalk) walkBlock(fn *ssa.Function, blk *ssa.BasicBlock, root lo
 		}
 		w.edgesProcessed++
 		w.counts["call_sites_seen"]++
-		w.applyClassification(classifyCallSite(fn, site, loaded.tempDir, httpHandlerIface, callees))
+		classification := classifyCallSite(fn, site, loaded.tempDir, httpHandlerIface, callees)
+		w.noteFunctionValueCalls(graphNodeID(fn), classification.Diagnostics)
+		w.applyClassification(classification)
 	}
 	return false
 }
@@ -46,6 +48,14 @@ func (w *callGraphWalk) applyClassification(result callSiteClassification) {
 			// follow it there; mark the result incomplete rather than
 			// merely diagnosed.
 			w.complete = false
+		}
+	}
+}
+
+func (w *callGraphWalk) noteFunctionValueCalls(from string, diagnostics []Diagnostic) {
+	for _, d := range diagnostics {
+		if d.Code == DiagCallUnresolvedFunctionValue {
+			w.functionValues[from] = append(w.functionValues[from], d.Path)
 		}
 	}
 }

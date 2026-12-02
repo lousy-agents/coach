@@ -92,7 +92,7 @@ func BuildGoLayerBypass(ctx context.Context, snapshot fs.FS, opts LayerBypassOpt
 		bypassAdjacency = removeLayerNodesFromAdjacency(adjacency, requiredLayerNodes)
 	}
 
-	search := searchLayerBypassWitnesses(ctx, sources, sinks, bypassAdjacency, nodePositions, opts, callGraphIncomplete, dirsComplete, layerCause)
+	search := searchLayerBypassWitnesses(ctx, sources, sinks, bypassAdjacency, nodePositions, opts, callGraphIncomplete, dirsComplete, layerCause, callGraph.FunctionValueCalls)
 	for i := range search.witnesses {
 		search.witnesses[i].SinkImplementations = callGraph.InterfaceSinks[search.witnesses[i].Sink]
 	}
@@ -106,8 +106,8 @@ func BuildGoLayerBypass(ctx context.Context, snapshot fs.FS, opts LayerBypassOpt
 	return assembleLayerBypassResult(loaded, callGraph, sources, sinks, requiredLayerNodes, search, sourceDiagnostics, dirDiagnostics, sourcesComplete, dirsComplete, layerCause, opts, start, memDelta), nil
 }
 
-func searchLayerBypassWitnesses(ctx context.Context, sources, sinks []string, bypassAdjacency map[string][]string, nodePositions map[string]layerBypassNodePosition, opts LayerBypassOptions, callGraphIncomplete, dirsComplete bool, layerCause goLayerCause) layerBypassSearch {
-	var search layerBypassSearch
+func searchLayerBypassWitnesses(ctx context.Context, sources, sinks []string, bypassAdjacency map[string][]string, nodePositions map[string]layerBypassNodePosition, opts LayerBypassOptions, callGraphIncomplete, dirsComplete bool, layerCause goLayerCause, functionValueCalls map[string][]string) layerBypassSearch {
+	search := layerBypassSearch{functionValues: functionValueBounds{calls: functionValueCalls}}
 	if layerCause != goLayerApplied {
 		search.truncatedPairs = len(sources) * len(sinks)
 		search.layerNotApplied = true
@@ -124,6 +124,7 @@ func searchLayerBypassWitnesses(ctx context.Context, sources, sinks []string, by
 			search.truncatedSearch = true
 		}
 		search.collectWitnesses(source, sinks, parents, nodePositions, opts.RequiredLayer.Name, hitBudget || ctx.Err() != nil || callGraphIncomplete || !dirsComplete)
+		search.functionValues.reachedFrom(source, parents)
 	}
 	if !search.truncatedSearch && ctx.Err() != nil {
 		search.truncatedSearch = true

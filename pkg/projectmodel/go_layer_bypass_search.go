@@ -21,6 +21,7 @@ type layerBypassSearch struct {
 	truncatedSearch      bool
 	layerNotApplied      bool
 	unclassifiedNodeSeen bool
+	functionValues       functionValueBounds
 }
 
 func (s *layerBypassSearch) collectWitnesses(source string, sinks []string, parents map[string]string, nodePositions map[string]layerBypassNodePosition, requiredLayer string, skip bool) {
