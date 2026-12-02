@@ -3,6 +3,7 @@ package sourcescope
 import (
 	"bytes"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -11,11 +12,17 @@ import (
 // runGoIn runs the go command in a directory of committed bytes. The directory is not trusted: a go.mod there
 // can name a toolchain for go to fetch and run, and a .git directory there, if one were ever written, would be
 // a repository whose config names programs git runs. So the toolchain is the one installed, whatever the
-// caller set, and the callers pass -buildvcs=false, which go would otherwise answer by running git.
-func runGoIn(dir string, args ...string) ([]byte, error) {
-	command := exec.Command("go", args...)
+// caller set, and the callers pass -buildvcs=false, which go would otherwise answer by running git. The go that
+// runs is one that PATH names outside the roots, the repository and the copy of it, and runs with the PATH that
+// leaves out what is under them, so that nothing the repository holds is looked up as go or as a program of go's.
+func runGoIn(dir string, roots []string, args ...string) ([]byte, error) {
+	goCommand, path, err := goOutside(os.Getenv("PATH"), append([]string{dir}, roots...)...)
+	if err != nil {
+		return nil, err
+	}
+	command := exec.Command(goCommand, args...)
 	command.Dir = dir
-	command.Env = append(command.Environ(), "GOTOOLCHAIN=local")
+	command.Env = append(withoutPath(os.Environ()), "PATH="+path, "GOTOOLCHAIN=local")
 	var stderr bytes.Buffer
 	command.Stderr = &stderr
 	output, err := command.Output()
@@ -23,6 +30,16 @@ func runGoIn(dir string, args ...string) ([]byte, error) {
 		return nil, fmt.Errorf("%s: %s", err, strings.TrimSpace(stderr.String()))
 	}
 	return output, err
+}
+
+func withoutPath(environment []string) []string {
+	kept := make([]string, 0, len(environment))
+	for _, entry := range environment {
+		if !strings.HasPrefix(entry, "PATH=") {
+			kept = append(kept, entry)
+		}
+	}
+	return kept
 }
 
 // snapshotBuildTarget preserves the meaning of relative package patterns

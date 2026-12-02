@@ -18,7 +18,7 @@ func goProductionFiles(snapshotDir, repositoryRoot, invocationDir, buildTarget s
 	if err != nil {
 		return nil, err
 	}
-	output, err := runGoIn(snapshotDir, "list", "-buildvcs=false", "-deps", "-json", target)
+	output, err := runGoIn(snapshotDir, []string{repositoryRoot, invocationDir}, "list", "-buildvcs=false", "-deps", "-json", target)
 	if err != nil {
 		return nil, fmt.Errorf("determining Go production files for %q: %w", buildTarget, err)
 	}

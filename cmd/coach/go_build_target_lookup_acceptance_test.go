@@ -84,8 +84,58 @@ var _ = Describe("the go that a --build-target asks which files ship is found ou
 		_, stderr, exitCode := scan(inside)
 
 		Expect(exitCode).NotTo(BeZero())
-		Expect(string(stderr)).To(ContainSubstring("go"), "%s", stderr)
+		Expect(string(stderr)).To(ContainSubstring("go was not found on PATH outside the repository"), "%s", stderr)
 		Expect(marker).NotTo(BeAnExistingFile(), "a go inside the repository ran")
+	})
+})
+
+// What go runs while it answers is looked up on the same PATH, so the programs go runs are not the repository's either. Fetching a
+// module whose path names a repository is such a case: go asks git, by name, what the repository holds.
+var _ = Describe("the programs that go runs for a --build-target are found outside the repository", func() {
+	var repo, marker, realGit string
+
+	gitShim := func(dir string) {
+		GinkgoHelper()
+		Expect(os.MkdirAll(dir, 0o755)).To(Succeed())
+		script := fmt.Sprintf("#!/bin/sh\ncase \"$*\" in *ls-remote*) echo ran >> %q;; esac\nexec %q \"$@\"\n", marker, realGit)
+		Expect(os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0o755)).To(Succeed())
+	}
+
+	scan := func(first string) {
+		GinkgoHelper()
+		realGo, err := exec.LookPath("go")
+		Expect(err).NotTo(HaveOccurred(), "go is needed on PATH")
+		path := strings.Join([]string{first, filepath.Dir(realGo), filepath.Dir(realGit)}, ":")
+		env := append(withoutVariable(os.Environ(), "PATH"), "PATH="+path, "GOPROXY=direct", "GOSUMDB=off", "GOFLAGS=-mod=mod")
+		_, _, _ = runCoachBinary(commandPath, repo, env, "codesignal", "--baseline", "--build-target", "./cmd/app", "--format=json")
+	}
+
+	BeforeEach(func() {
+		var err error
+		realGit, err = exec.LookPath("git")
+		Expect(err).NotTo(HaveOccurred(), "git is needed on PATH")
+		marker = filepath.Join(GinkgoT().TempDir(), "marker")
+		repo = newTempGitRepo()
+		commitFile(repo, "go.mod", "module example.com/fetchfixture\n\ngo 1.25.0\n\nrequire example.invalid/x.git v1.0.0\n")
+		commitFile(repo, "cmd/app/main.go", "package main\n\nimport _ \"example.invalid/x.git\"\n\nfunc main() {}\n")
+	})
+
+	It("runs the git that a PATH entry outside the repository names when go fetches a module (control)", func() {
+		outside := filepath.Join(GinkgoT().TempDir(), "bin")
+		gitShim(outside)
+
+		scan(outside)
+
+		Expect(marker).To(BeAnExistingFile(), "go did not ask git, so this row proves nothing")
+	})
+
+	It("does not run a git that a PATH entry inside the repository names", func() {
+		inside := filepath.Join(repo, "tools", "bin")
+		gitShim(inside)
+
+		scan(inside)
+
+		Expect(marker).NotTo(BeAnExistingFile(), "a git inside the repository ran")
 	})
 })
 
