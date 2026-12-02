@@ -15,7 +15,7 @@ func (x *implementationIndex) index() {
 	}
 	x.methodsByID = map[string][]*ssa.Function{}
 	for fn := range ssautil.AllFunctions(x.prog) {
-		x.addMethod(fn)
+		x.addMethodOf(fn)
 	}
 	for _, pkg := range x.prog.AllPackages() {
 		x.addPackageTypes(pkg)
@@ -30,14 +30,10 @@ func (x *implementationIndex) addPackageTypes(pkg *ssa.Package) {
 	}
 }
 
-// addMethodsOf adds the methods of a declared non-generic, non-interface named type and of its pointer.
+// addMethodsOf adds the methods of a declared named type and of its pointer.
 func (x *implementationIndex) addMethodsOf(declared types.Type) {
-	named, ok := declared.(*types.Named)
-	if !ok || named.TypeParams().Len() > 0 || types.IsInterface(named) {
-		return
-	}
-	x.addMethodSet(named)
-	x.addMethodSet(types.NewPointer(named))
+	x.addMethodSet(declared)
+	x.addMethodSet(types.NewPointer(declared))
 }
 
 func (x *implementationIndex) addMethodSet(recv types.Type) {
@@ -46,26 +42,24 @@ func (x *implementationIndex) addMethodSet(recv types.Type) {
 	}
 }
 
-// addMethod indexes fn when it is a method with a function to follow: a generic method of an uninstantiated receiver
-// is left out, since each instantiation the program builds is indexed instead.
+// addMethodOf indexes the method fn names only when go/ssa builds a function for its receiver. MethodValue builds none
+// for an interface, a generic type, or an instance whose type arguments hold a type parameter, which a generic body
+// makes when it calls a method of its own type parameter's instantiation and which no value can hold at run time.
+func (x *implementationIndex) addMethodOf(fn *ssa.Function) {
+	method, ok := fn.Object().(*types.Func)
+	if !ok || fn.Signature.Recv() == nil {
+		return
+	}
+	if selection := x.prog.MethodSets.MethodSet(fn.Signature.Recv().Type()).Lookup(method.Pkg(), method.Name()); selection != nil {
+		x.addMethod(x.prog.MethodValue(selection))
+	}
+}
+
 func (x *implementationIndex) addMethod(fn *ssa.Function) {
-	if fn == nil || fn.Signature.Recv() == nil || (fn.TypeParams().Len() > 0 && len(fn.TypeArgs()) == 0) {
+	if fn == nil {
 		return
 	}
 	if method, ok := fn.Object().(*types.Func); ok {
 		x.methodsByID[method.Id()] = append(x.methodsByID[method.Id()], fn)
 	}
-}
-
-// concreteMethod is the function of a concrete method. A method of an instantiated generic type is found through its
-// receiver's method set, so it is that instantiation's function, which has a body, and not the generic method's.
-func (r *calleeResolver) concreteMethod(method *types.Func) *ssa.Function {
-	if method == method.Origin() {
-		return r.prog.FuncValue(method)
-	}
-	selection := r.prog.MethodSets.MethodSet(method.Signature().Recv().Type()).Lookup(method.Pkg(), method.Name())
-	if selection == nil {
-		return nil
-	}
-	return r.prog.MethodValue(selection)
 }
