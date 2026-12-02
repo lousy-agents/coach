@@ -69,19 +69,24 @@ func TestALinkToAFileInsideTheRepositoryIsAccepted(t *testing.T) {
 	}
 }
 
+func fillWithFiles(t *testing.T, dir string, count int) {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < count; i++ {
+		if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("f%05d", i)), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestTheEntryLimitCountsEveryDirectoryTheWalkEnters(t *testing.T) {
 	repoReal, repo, _ := containmentFixture(t)
 	root := filepath.Join(repo, "compiler")
 	for _, name := range []string{"one", "two"} {
 		dir := filepath.Join(repo, "store", name)
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		for i := 0; i < maxContainmentEntries*6/10; i++ {
-			if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("f%05d", i)), nil, 0o644); err != nil {
-				t.Fatal(err)
-			}
-		}
+		fillWithFiles(t, dir, maxContainmentEntries*6/10)
 		mustSymlink(t, dir, filepath.Join(root, name))
 	}
 
