@@ -2072,6 +2072,27 @@ describe("TS reachability", () => {
     assert.ok(!bare.codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(bare.response.coverage));
   });
 
+  test("a scoped package with a subpath, a peer or optional dependency, a built-in subpath and a parent's listing are all dependencies", async () => {
+    const nested = [file("packages/web/package.json", JSON.stringify({ name: "web" })), file("packages/web/src/entry.ts", `export const entry = 1;\n`)];
+    const { codes, response } = await expressScan(
+      [
+        `import mw from "@scope/pkg/middleware";`,
+        `import peer from "peer-lib";`,
+        `import optional from "optional-lib";`,
+        `import { readFile } from "fs/promises";`,
+        `app.use(mw());`,
+        `app.use(peer());`,
+        `app.use(optional());`,
+        `app.use(readFile("x"));`,
+      ],
+      [tsconfigWithInterop(), file("src/package.json", JSON.stringify({ peerDependencies: { "peer-lib": "*" }, optionalDependencies: { "optional-lib": "*" }, dependencies: { "@scope/pkg": "*" } })), ...nested],
+      ["express"],
+    );
+    assert.ok(!codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(response.coverage));
+    const parent = await expressScan([`import cors from "cors";`, `app.use(cors());`], [tsconfigWithInterop(), file("src/package.json", JSON.stringify({ name: "src" }))], ["express", "cors"]);
+    assert.ok(!parent.codes.includes("ts_reachability_unresolved_handler_gap"), `the root package.json lists cors for files below it: ${JSON.stringify(parent.response.coverage)}`);
+  });
+
   test("an import that is no dependency of the project is first-party code that could not be followed, so it is a gap", async () => {
     const unlisted = await expressScan([`import cors from "cors";`, `app.use(cors());`], [tsconfigWithInterop()], ["express"]);
     assert.ok(unlisted.codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(unlisted.response.coverage));
