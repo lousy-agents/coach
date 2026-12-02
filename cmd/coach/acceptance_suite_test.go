@@ -45,6 +45,11 @@ func maintenanceOffConfig(existingCount string) []string {
 }
 
 func init() {
+	// A runner's own CI (GitHub Actions sets CI=true) would make every coach child non-interactive, so Go
+	// --suggest-project-config would refuse in CI and write locally (#1171). A spec that means CI sets it itself.
+	if err := os.Unsetenv("CI"); err != nil {
+		panic(err)
+	}
 	for _, entry := range suiteGitConfig {
 		name, value, _ := strings.Cut(entry, "=")
 		if err := os.Setenv(name, value); err != nil {
