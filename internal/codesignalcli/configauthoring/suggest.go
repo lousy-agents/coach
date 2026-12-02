@@ -97,7 +97,9 @@ func Suggest(dir, outputPath string, outputSet bool) SuggestionResult {
 		return suggestFailureAfterDiscovery(revisionSHA, result, SuggestDiagFailed, "", err.Error())
 	}
 
+	writtenPath := DefaultSuggestConfigRel
 	if outputSet {
+		writtenPath = cleanOutput
 		if writeFail, writeOK := writeSuggestCandidate(root, cleanOutput, outputPath, true, revisionSHA, result, candidate); !writeOK {
 			return writeFail
 		}
@@ -107,7 +109,8 @@ func Suggest(dir, outputPath string, outputSet bool) SuggestionResult {
 		return writeFail
 	}
 
-	return suggestSuccessResult(revisionSHA, result, candidate, outputPath, outputSet)
+	index := pathIndexState(gitrepo.RunBytes, root, writtenPath)
+	return suggestSuccessResult(revisionSHA, result, candidate, writtenPath, index, outputSet)
 }
 
 // InvalidArgumentsSuggestionEnvelope builds the stderr diagnostic/
