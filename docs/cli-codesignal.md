@@ -538,9 +538,11 @@ the example scan names `--project-config <path>`, and the command names
 `--output <path>`. For the default path, the command names no `--output`, because
 authoring makes the `.lousy-agents` directory only then. When another `--output`
 directory does not exist yet, the refusal names it first (`after making sure '<dir>'
-exists at the repository root`), and when the file is already there, it says
-the policy is already there instead of naming a command that would refuse to
-replace it.
+exists at the repository root`). When a file is already at the path, it says
+only that the file exists and, if it is your policy, to review and commit it,
+instead of naming a command that would refuse to replace it. When something
+other than a file is at the path, such as a directory, it says so and names
+moving it aside before the command.
 
 Still being built. Do not expect these to work yet: unattended package-manager
 setup for the scanned project, Bun as a project runtime, and a packaged
