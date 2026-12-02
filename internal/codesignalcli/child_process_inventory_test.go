@@ -1,11 +1,9 @@
 package codesignalcli
 
 import (
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -31,46 +29,9 @@ var (
 	probeWithoutDirectory = regexp.MustCompile(`subprocess\.Probe\(|subprocess\.ProbeAt\([^,]+,[^,]+,[^,]+,\s*""`)
 )
 
-func productionSourceFiles(t *testing.T, root string) []string {
-	t.Helper()
-	var files []string
-	for _, top := range []string{"cmd", "internal", "pkg"} {
-		err := filepath.WalkDir(filepath.Join(root, top), func(path string, entry fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			name := entry.Name()
-			if entry.IsDir() && (name == "testdata" || name == "node_modules") {
-				return fs.SkipDir
-			}
-			if !entry.IsDir() && strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") {
-				relative, relErr := filepath.Rel(root, path)
-				if relErr != nil {
-					return relErr
-				}
-				files = append(files, filepath.ToSlash(relative))
-			}
-			return nil
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	return files
-}
-
 func TestNoProductionFileStartsAProgramWithoutAReasonForItsWorkingDirectory(t *testing.T) {
-	root := moduleRoot(t)
-	tooling := []string{"cmd/acceptance-ci-env/", "cmd/thinproof-preflight/", "internal/tstestutil/", "internal/codesignalcli/internal/gitfixture/", "pkg/projectmodel/testdata/"}
-	for _, file := range productionSourceFiles(t, root) {
-		data, err := os.ReadFile(filepath.Join(root, file))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !processStart.Match(data) || slices.ContainsFunc(tooling, func(prefix string) bool { return strings.HasPrefix(file, prefix) }) {
-			continue
-		}
-		if _, listed := childProcessStarters[file]; !listed {
+	for _, file := range productionFilesMatching(t, processStart) {
+		if _, listed := childProcessStarters[file]; !listed && !isToolingFile(file) {
 			t.Errorf("%s starts a program: say in childProcessStarters why its working directory is acceptable, or run it from a directory of its own", file)
 		}
 	}
@@ -80,27 +41,15 @@ func TestEveryListedStarterStillStartsAProgram(t *testing.T) {
 	root := moduleRoot(t)
 	for file := range childProcessStarters {
 		data, err := os.ReadFile(filepath.Join(root, file))
-		if err != nil {
-			t.Errorf("%s is listed but cannot be read: %v", file, err)
-			continue
-		}
-		if !processStart.Match(data) {
-			t.Errorf("%s is listed in childProcessStarters but starts no program", file)
+		if err != nil || !processStart.Match(data) {
+			t.Errorf("%s is listed in childProcessStarters but is unreadable or starts no program (%v)", file, err)
 		}
 	}
 }
 
 func TestNoProbeOfTheHostRunsFromTheScansWorkingDirectory(t *testing.T) {
-	root := moduleRoot(t)
-	for _, file := range productionSourceFiles(t, root) {
-		data, err := os.ReadFile(filepath.Join(root, file))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if strings.HasPrefix(file, "internal/codesignalcli/subprocess/") {
-			continue
-		}
-		if probeWithoutDirectory.Match(data) {
+	for _, file := range productionFilesMatching(t, probeWithoutDirectory) {
+		if !strings.HasPrefix(file, "internal/codesignalcli/subprocess/") {
 			t.Errorf("%s runs a probe with no working directory of its own, so it runs in the scan's", file)
 		}
 	}
