@@ -84,6 +84,49 @@ func TestSidecarForwardsExtendsTargetsWithinTheSnapshot(t *testing.T) {
 			withhold: []string{"node_modules/pkg/base.json"},
 		},
 		{
+			name: "an extends of \".\" is followed to the config the directory's package.json tsconfig field names",
+			snapshot: fstest.MapFS{
+				"package.json":     {Data: []byte(`{"tsconfig":"./custom.json"}`)},
+				"tsconfig.json":    {Data: []byte(`{"extends":"."}`)},
+				"custom.json":      {Data: []byte(`{"extends":"./shared/root.json"}`)},
+				"shared/root.json": {Data: []byte(`{}`)},
+			},
+			forward: []string{"custom.json", "shared/root.json"},
+		},
+		{
+			name: "an extends of \"..\" is followed to the config the parent's package.json tsconfig field names",
+			snapshot: fstest.MapFS{
+				"package.json":      {Data: []byte(`{"tsconfig":"./custom.json"}`)},
+				"custom.json":       {Data: []byte(`{}`)},
+				"pkg/tsconfig.json": {Data: []byte(`{"extends":".."}`)},
+			},
+			forward: []string{"custom.json"},
+		},
+		{
+			name: "a tsconfig field is read as an extends path: .json is added, and a parent directory is allowed",
+			snapshot: fstest.MapFS{
+				"a/package.json":        {Data: []byte(`{"tsconfig":"./custom"}`)},
+				"a/tsconfig.json":       {Data: []byte(`{"extends":"."}`)},
+				"a/custom.json":         {Data: []byte(`{}`)},
+				"b/inner/package.json":  {Data: []byte(`{"tsconfig":"../outer.json"}`)},
+				"b/inner/tsconfig.json": {Data: []byte(`{"extends":"."}`)},
+				"b/outer.json":          {Data: []byte(`{}`)},
+			},
+			forward: []string{"a/custom.json", "b/outer.json"},
+		},
+		{
+			name: "a tsconfig field that names no file, or one under node_modules, forwards nothing beyond the directory's tsconfig.json",
+			snapshot: fstest.MapFS{
+				"a/package.json":               {Data: []byte(`{"tsconfig":"./not-there.json"}`)},
+				"a/tsconfig.json":              {Data: []byte(`{"extends":"."}`)},
+				"b/package.json":               {Data: []byte(`{"tsconfig":"./node_modules/pkg/base.json"}`)},
+				"b/tsconfig.json":              {Data: []byte(`{"extends":"."}`)},
+				"b/node_modules/pkg/base.json": {Data: []byte(`{}`)},
+			},
+			forward:  []string{"a/tsconfig.json", "b/tsconfig.json"},
+			withhold: []string{"a/not-there.json", "b/node_modules/pkg/base.json"},
+		},
+		{
 			name: "a target that climbs out of the snapshot is never forwarded",
 			snapshot: fstest.MapFS{
 				"pkg/tsconfig.json": {Data: []byte(`{"extends":"../../outside.json"}`)},
