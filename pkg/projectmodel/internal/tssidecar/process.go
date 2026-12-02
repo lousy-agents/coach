@@ -24,6 +24,11 @@ const maxResponseBytes = 8 << 20 // 8 MiB
 
 const maxStderrBytes = 4 << 10 // 4 KiB
 
+// killGrace is how long after the deadline the call keeps waiting for the sidecar's pipes. A descendant outside the
+// sidecar's process group is not killed with it and keeps the pipes open, so os/exec closes them when the grace ends,
+// which is what ends the call's read.
+const killGrace = time.Second
+
 // Process is one configured sidecar invocation: BinaryPath is started with
 // Args in Dir, with Path as the child's PATH (see sanitizedEnv), and is
 // bounded by Timeout when it is positive.
@@ -110,6 +115,9 @@ func (p Process) start(runCtx context.Context, reqLine []byte) (*proc, *boundedW
 	cmd.Stdin = bytes.NewReader(append(reqLine, '\n'))
 	stderr := &boundedWriter{limit: maxStderrBytes}
 	cmd.Stderr = stderr
+	cmd.SysProcAttr = ownProcessGroup()
+	cmd.Cancel = cancelProcessTree(cmd)
+	cmd.WaitDelay = killGrace
 
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {

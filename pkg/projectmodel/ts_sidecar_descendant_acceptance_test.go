@@ -43,6 +43,16 @@ var _ = Describe("the TypeScript sidecar client keeps its deadline when a descen
 		return syscall.Kill(pid, 0) == syscall.ESRCH
 	}
 
+	killRecordedProcess := func(pidFile string) {
+		data, err := os.ReadFile(pidFile)
+		if err != nil {
+			return
+		}
+		if pid, err := strconv.Atoi(strings.TrimSpace(string(data))); err == nil {
+			_ = syscall.Kill(pid, syscall.SIGKILL)
+		}
+	}
+
 	When("the sidecar hangs past the timeout", func() {
 		It("reports the timeout within the timeout plus a bounded grace, and leaves no descendant running", func() {
 			opts, pidFile := optsWithDescendant("hang_with_descendant")
@@ -57,6 +67,23 @@ var _ = Describe("the TypeScript sidecar client keeps its deadline when a descen
 			Expect(found).To(BeTrue(), "diagnostics: %+v", model.Coverage.Diagnostics)
 			Expect(diag.Message).To(ContainSubstring("timed out"))
 			Eventually(func() bool { return descendantGone(pidFile) }, 2*time.Second, 50*time.Millisecond).Should(BeTrue(), "the descendant outlived the call")
+		})
+	})
+
+	When("a descendant of the sidecar has left its process group, so killing the group does not end it", func() {
+		It("still returns within the bound, because the call stops reading the pipe", func() {
+			opts, pidFile := optsWithDescendant("hang_with_detached_descendant")
+			DeferCleanup(func() { killRecordedProcess(pidFile) })
+
+			start := time.Now()
+			model, err := projectmodel.BuildTypeScriptModelViaSidecar(context.Background(), tsSidecarSnapshot(), testMeta(), opts)
+			elapsed := time.Since(start)
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(elapsed).To(BeNumerically("<", timeout+2*grace), "the call waited for a descendant outside the sidecar's process group")
+			diag, found := diagnosticWithCode(model.Coverage.Diagnostics, projectmodel.DiagBackendUnavailable)
+			Expect(found).To(BeTrue(), "diagnostics: %+v", model.Coverage.Diagnostics)
+			Expect(diag.Message).To(ContainSubstring("timed out"))
 		})
 	})
 
