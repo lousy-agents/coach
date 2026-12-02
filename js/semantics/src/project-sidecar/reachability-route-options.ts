@@ -18,28 +18,33 @@ export const ROUTE_OPTION_HANDLERS = new Set([
   "errorHandler",
 ]);
 
-/** What the declared options parameter takes: a property by name, and whether it takes any handler or hook at all. */
+/**
+ * What the declared options parameter positively declares: a property by name, and whether it declares any handler or hook. A
+ * parameter that says nothing (any, unknown, `object`, `{}`, a `Record<string, unknown>`) declares none, so it is no evidence that
+ * the argument is route options rather than a request body.
+ */
 export interface OptionAcceptor {
-  takes(name: string): boolean;
-  takesAnyHandlerOrHook: boolean;
+  declares(name: string): boolean;
+  declaresAnyHandlerOrHook: boolean;
 }
 
 /**
- * The nodes in a route-options object that hold a handler or a hook: each property named like one that the declared parameter can
- * take (`handler` is always one), with an array value read as its elements. A spread is a node too, because what it spreads in
- * cannot be read: when the object holds a handler or a hook, or when the declared parameter can take one. Empty when the object
- * names none and the parameter takes none, as an HTTP client's config does.
+ * The nodes in a route-options object that hold a handler or a hook, with an array value read as its elements. An object that names
+ * `handler` is plainly route options, so each hook it names counts whatever the parameter declares. Without a `handler`, a hook
+ * counts only where the parameter declares it. A spread is a node too, because what it spreads in cannot be read: when the object
+ * holds a handler or a hook, or when the parameter declares one. Empty when none of that holds, as for an HTTP client's body.
  */
 export function routeOptionHandlers(options: astns.ObjectLiteralExpression, compiler: AstCompiler, accepts: OptionAcceptor): astns.Node[] {
+  const namesHandler = options.properties.some((property) => propertyNameText(property, compiler) === "handler");
   const holders: astns.Node[] = [];
   const spreads: astns.Node[] = [];
   for (const property of options.properties) {
     if (compiler.ast.isSpreadAssignment(property)) spreads.push(property);
-    const holder = handlerHolder(property, compiler, accepts);
+    const holder = handlerHolder(property, compiler, namesHandler || accepts.declares(propertyNameText(property, compiler) ?? ""));
     if (holder !== undefined) holders.push(...(compiler.ast.isArrayLiteralExpression(holder) ? holder.elements : [holder]));
   }
   if (holders.length > 0) return [...holders, ...spreads];
-  return accepts.takesAnyHandlerOrHook ? spreads : [];
+  return accepts.declaresAnyHandlerOrHook ? spreads : [];
 }
 
 function propertyNameText(property: astns.ObjectLiteralElementLike, compiler: AstCompiler): string | undefined {
@@ -48,8 +53,8 @@ function propertyNameText(property: astns.ObjectLiteralElementLike, compiler: As
   return ast.isIdentifier(property.name) || ast.isStringLiteral(property.name) ? property.name.text : undefined;
 }
 
-function handlerHolder(property: astns.ObjectLiteralElementLike, compiler: AstCompiler, accepts: OptionAcceptor): astns.Node | undefined {
+function handlerHolder(property: astns.ObjectLiteralElementLike, compiler: AstCompiler, counts: boolean): astns.Node | undefined {
   const name = propertyNameText(property, compiler);
-  if (name === undefined || !ROUTE_OPTION_HANDLERS.has(name) || (name !== "handler" && !accepts.takes(name))) return undefined;
+  if (name === undefined || !ROUTE_OPTION_HANDLERS.has(name) || !counts) return undefined;
   return compiler.ast.isPropertyAssignment(property) ? property.initializer : property;
 }

@@ -64,23 +64,24 @@ export function takesHandlerOption(declared: Type, project: Project, compiler: A
 }
 
 /**
- * Whether a value of this type can take a property of that name. A type that says nothing takes any name: any, unknown, `object`,
- * and `{}`; so does an index signature. An object type takes the names it declares, a union takes what a member takes, and a
- * primitive takes none. An HTTP client's config declares no `onResponse`, so it does not take a route hook.
+ * Whether a type positively declares a property of that name: an object type that lists it, or has an index signature that holds
+ * a function; a union or an intersection that has a member that does. Any, unknown, `object`, `{}` and a `Record<string, unknown>`
+ * declare nothing, so a request body typed that way is not taken for route options.
  */
-function typeTakesProperty(type: Type, name: string, project: Project, compiler: AstCompiler, depth = 0): boolean {
+function typeDeclaresProperty(type: Type, name: string, project: Project, compiler: AstCompiler, depth = 0): boolean {
   const nonNull = project.checker.getNonNullableType(type) ?? type;
-  if ((nonNull.flags & (compiler.typeFlags.Any | compiler.typeFlags.Unknown | compiler.typeFlags.NonPrimitive)) !== 0) return true;
-  if ((nonNull.flags & compiler.typeFlags.Union) !== 0) {
-    return depth < MAX_TYPE_DEPTH && (nonNull as UnionType).getTypes().some((member) => typeTakesProperty(member, name, project, compiler, depth + 1));
+  if ((nonNull.flags & (compiler.typeFlags.Union | compiler.typeFlags.Intersection)) !== 0) {
+    const members = (nonNull as UnionType).getTypes();
+    return depth < MAX_TYPE_DEPTH && members.some((member) => typeDeclaresProperty(member, name, project, compiler, depth + 1));
   }
   if ((nonNull.flags & compiler.typeFlags.Object) === 0) return false;
-  const declaresNothing = project.checker.getPropertiesOfType(nonNull).length === 0;
-  return project.checker.getPropertyOfType(nonNull, name) !== undefined || project.checker.getIndexInfosOfType(nonNull).length > 0 || declaresNothing;
+  const holdsFunctions = project.checker.getIndexInfosOfType(nonNull).some((info) => acceptsFunction(info.valueType, project, compiler));
+  return project.checker.getPropertyOfType(nonNull, name) !== undefined || holdsFunctions;
 }
 
-/** What the declared options parameter takes. With no declared type, it takes everything. */
+/** What the declared options parameter positively declares. With no declared type, a named hook counts and a bare spread does not. */
 export function optionAcceptor(declared: Type | undefined, project: Project, compiler: AstCompiler): OptionAcceptor {
-  const accepts = (name: string) => declared === undefined || typeTakesProperty(declared, name, project, compiler);
-  return { takes: accepts, takesAnyHandlerOrHook: declared === undefined || [...ROUTE_OPTION_HANDLERS].some(accepts) };
+  if (declared === undefined) return { declares: () => true, declaresAnyHandlerOrHook: false };
+  const declares = (name: string) => typeDeclaresProperty(declared, name, project, compiler);
+  return { declares, declaresAnyHandlerOrHook: [...ROUTE_OPTION_HANDLERS].some(declares) };
 }

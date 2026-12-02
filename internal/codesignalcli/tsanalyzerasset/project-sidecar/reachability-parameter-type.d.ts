@@ -17,6 +17,6 @@ export declare function fillsRestParameter(call: astns.CallExpression, index: nu
 export declare function acceptsFunction(type: Type | undefined, project: Project, compiler: AstCompiler, depth?: number): boolean;
 /** Whether a parameter of this type takes route options that carry the handler, as a Fastify `{ handler }` does. */
 export declare function takesHandlerOption(declared: Type, project: Project, compiler: AstCompiler): boolean;
-/** What the declared options parameter takes. With no declared type, it takes everything. */
+/** What the declared options parameter positively declares. With no declared type, a named hook counts and a bare spread does not. */
 export declare function optionAcceptor(declared: Type | undefined, project: Project, compiler: AstCompiler): OptionAcceptor;
 //# sourceMappingURL=reachability-parameter-type.d.ts.map

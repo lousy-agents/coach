@@ -14,24 +14,25 @@ export const ROUTE_OPTION_HANDLERS = new Set([
     "errorHandler",
 ]);
 /**
- * The nodes in a route-options object that hold a handler or a hook: each property named like one that the declared parameter can
- * take (`handler` is always one), with an array value read as its elements. A spread is a node too, because what it spreads in
- * cannot be read: when the object holds a handler or a hook, or when the declared parameter can take one. Empty when the object
- * names none and the parameter takes none, as an HTTP client's config does.
+ * The nodes in a route-options object that hold a handler or a hook, with an array value read as its elements. An object that names
+ * `handler` is plainly route options, so each hook it names counts whatever the parameter declares. Without a `handler`, a hook
+ * counts only where the parameter declares it. A spread is a node too, because what it spreads in cannot be read: when the object
+ * holds a handler or a hook, or when the parameter declares one. Empty when none of that holds, as for an HTTP client's body.
  */
 export function routeOptionHandlers(options, compiler, accepts) {
+    const namesHandler = options.properties.some((property) => propertyNameText(property, compiler) === "handler");
     const holders = [];
     const spreads = [];
     for (const property of options.properties) {
         if (compiler.ast.isSpreadAssignment(property))
             spreads.push(property);
-        const holder = handlerHolder(property, compiler, accepts);
+        const holder = handlerHolder(property, compiler, namesHandler || accepts.declares(propertyNameText(property, compiler) ?? ""));
         if (holder !== undefined)
             holders.push(...(compiler.ast.isArrayLiteralExpression(holder) ? holder.elements : [holder]));
     }
     if (holders.length > 0)
         return [...holders, ...spreads];
-    return accepts.takesAnyHandlerOrHook ? spreads : [];
+    return accepts.declaresAnyHandlerOrHook ? spreads : [];
 }
 function propertyNameText(property, compiler) {
     const { ast } = compiler;
@@ -39,9 +40,9 @@ function propertyNameText(property, compiler) {
         return undefined;
     return ast.isIdentifier(property.name) || ast.isStringLiteral(property.name) ? property.name.text : undefined;
 }
-function handlerHolder(property, compiler, accepts) {
+function handlerHolder(property, compiler, counts) {
     const name = propertyNameText(property, compiler);
-    if (name === undefined || !ROUTE_OPTION_HANDLERS.has(name) || (name !== "handler" && !accepts.takes(name)))
+    if (name === undefined || !ROUTE_OPTION_HANDLERS.has(name) || !counts)
         return undefined;
     return compiler.ast.isPropertyAssignment(property) ? property.initializer : property;
 }

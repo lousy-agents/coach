@@ -73,6 +73,8 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 	const tsLoneSpreadInIntersectionThreeArgFile = prismaHead + fastifyIntersectionThreeArgApp + bypassHandler + okHandler + "const base = { preHandler: getUsers };\nfastify.get(\"/users\", { ...base }, ok);\n"
 	const fastifyEmptyOptionsApp2 = "interface Fastify {\n  get(path: string, options: {}): void;\n}\ndeclare const fastify: Fastify;\n\n"
 	const tsHookAndHandlerIntoEmptyOptionsFile = prismaHead + fastifyEmptyOptionsApp2 + bypassHandler + okHandler + "fastify.get(\"/users\", { preHandler: getUsers, handler: ok });\n"
+	const fastifyHandlerIndexApp = "type Handler = (req: unknown, res: unknown) => void;\ninterface Fastify {\n  get(path: string, options: { [key: string]: Handler }): void;\n}\ndeclare const fastify: Fastify;\n\n"
+	const tsLoneSpreadIntoHandlerIndexFile = prismaHead + fastifyHandlerIndexApp + bypassHandler + "const base = { preHandler: getUsers };\nfastify.get(\"/users\", { ...base });\n"
 	clientFile := func(bodyType, call string) string {
 		return "interface Api {\n  post(path: string, body: " + bodyType + "): void;\n  patch(path: string, body: " + bodyType + "): void;\n}\ndeclare const api: Api;\ndeclare const user: { name: string };\n\n" + call + "\n"
 	}
@@ -149,6 +151,7 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		Entry("a lone spread as the options of a handler's route", tsLoneSpreadInThreeArgFile),
 		Entry("a spread beside a schema as the options of a handler's route", tsSpreadWithSchemaInThreeArgFile),
 		Entry("a lone spread in route options typed as an intersection that declares a hook", tsLoneSpreadInIntersectionThreeArgFile),
+		Entry("a lone spread in route options typed as an index signature of handlers", tsLoneSpreadIntoHandlerIndexFile),
 		Entry("an unknown-typed handler into a rest parameter typed unknown", tsUnknownTypedHandlerIntoUnknownRestFile),
 	)
 
