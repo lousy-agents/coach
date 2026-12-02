@@ -22,6 +22,7 @@ func (b *tsProjectBackend) evaluateLayerBypass(ctx context.Context, model projec
 	bypassResult := projectmodel.BuildTypeScriptLayerBypassFromModel(ctx, model, bypassLayer)
 	bypassPhaseCoverage := tsBypassCoverageForFold(model.Coverage, bypassResult.Coverage)
 	diagnostics := model.Coverage.Diagnostics
+	foldedBypassCoverage := bypassPhaseCoverage
 	if projectmodel.TypeScriptUnsearchedHandlerCount(diagnostics)+projectmodel.TypeScriptDynamicImportCallGapCount(diagnostics) > 0 {
 		bypassPhaseCoverage.Complete = false
 	}
@@ -31,7 +32,7 @@ func (b *tsProjectBackend) evaluateLayerBypass(ctx context.Context, model projec
 		evaluated.Coverage.Complete = true
 	}
 	bypassChanges, bypassDiagnostics := codesignal.EvaluateTypeScriptLayerBypass(evaluated, tsBypassRuleVersion, tsBypassBackendVersion, configDigest)
-	coverage := combineProjectCoverage(model.Coverage, bypassPhaseCoverage)
+	coverage := combineProjectCoverage(model.Coverage, foldedBypassCoverage)
 	if bounded {
 		bypassPhaseCoverage.Phase = codesignal.BypassPhaseBounded
 	}

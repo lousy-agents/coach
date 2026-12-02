@@ -54,7 +54,9 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 		violations := layerViolations(decodeCoachReport(jsonOut))
 		Expect(violations).To(HaveLen(1))
 		Expect(violations[0].Lifecycle).To(Equal(codesignal.Lifecycle("baseline")))
-		Expect(firstScreenOf(string(text))).NotTo(ContainSubstring("not evaluated: architecture.layer_bypass, architecture.layer_violation"), "%s", firstScreenOf(string(text)))
+		screen := firstScreenOf(string(text))
+		Expect(screen).To(ContainSubstring("partly evaluated: architecture.layer_bypass"), "the search ran on the handlers it entered: %s", screen)
+		Expect(screen).NotTo(ContainSubstring("architecture.layer_violation"), "the layer-violation evaluation completed: %s", screen)
 	})
 
 	It("still degrades a finding to unknown when the search was cut short", func() {
