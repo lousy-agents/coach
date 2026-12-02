@@ -1,0 +1,90 @@
+package main
+
+import (
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+// tsBoundedHelperHandlerFile is a route handler that calls allUsers, which another file declares and which reaches the
+// Prisma sink. The depth-1 walk does not follow that call, so the bypass search can see only the handler's own body.
+const tsBoundedHelperHandlerFile = "import { allUsers } from \"../util/users\";\n\ninterface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\n\nexport async function getUsers(req: unknown, res: unknown): Promise<void> {\n  const users = await allUsers();\n  console.log(users, req, res);\n}\napp.get(\"/users\", getUsers);\n"
+
+const tsBoundedHelperFile = "import { PrismaClient } from \"@prisma/client\";\n\nconst prisma = new PrismaClient();\n\nexport async function allUsers(): Promise<unknown[]> {\n  return prisma.user.findMany();\n}\n"
+
+// boundedBypassRepo commits a TypeScript project whose required service layer is matched, with the Prisma sink vendored
+// so the sidecar resolves @prisma/client, and then the given handler and helper files.
+func boundedBypassRepo(files map[string]string) string {
+	repo := newTempGitRepo()
+	commitFile(repo, "package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
+	commitFile(repo, "tsconfig.json", tsProjectTSConfigJSON)
+	commitFile(repo, "pkg/db/d.ts", tsRealDbFile)
+	commitFile(repo, "pkg/service/svc.ts", tsServiceNoopFile)
+	commitFile(repo, "vendor/prisma-client/package.json", tsPrismaClientPackageJSON)
+	commitFile(repo, "vendor/prisma-client/index.ts", tsPrismaClientIndexTS)
+	for name, contents := range files {
+		commitFile(repo, name, contents)
+	}
+	commitFile(repo, "project.json", tsLayerBypassRequiredConfigJSON)
+	installRealTypescriptCompiler(repo, true)
+	return repo
+}
+
+var _ = Describe("coach codesignal --project-language typescript with a required_layer: the bypass search follows direct calls from a handler only (#1136)", Label("ts-project-backend"), func() {
+	BeforeEach(func() {
+		skipWithoutRealTypeScriptCompiler()
+	})
+
+	It("reports a handler that calls the sink directly as architecture.layer_bypass", func() {
+		repo := boundedBypassRepo(map[string]string{"pkg/handlers/bypass.ts": tsHandlersBypassFile})
+
+		stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--fail-on-incomplete-coverage", "--format=json")
+		Expect(exitCode).To(Equal(0), "stderr: %s stdout: %s", stderr, stdout)
+
+		report := decodeCoachReport(stdout)
+		Expect(projectChangeRuleIDs(report.ProjectChanges)).To(HaveKey("architecture.layer_bypass"), "got %+v", report.ProjectChanges)
+	})
+
+	When("a route handler reaches the sink through a helper declared in another file", func() {
+		var stdout, text []byte
+		var exitCode int
+
+		BeforeEach(func() {
+			repo := boundedBypassRepo(map[string]string{
+				"pkg/handlers/users.ts": tsBoundedHelperHandlerFile,
+				"pkg/util/users.ts":     tsBoundedHelperFile,
+			})
+			stdout, _, exitCode = runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--fail-on-incomplete-coverage", "--format=json")
+			text, _, _ = runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--fail-on-incomplete-coverage", "--format=text")
+		})
+
+		It("exits 0 and reports no direct bypass, with no finding", func() {
+			Expect(exitCode).To(Equal(0))
+			Expect(projectChangeRuleIDs(decodeCoachReport(stdout).ProjectChanges)).NotTo(HaveKey("architecture.layer_bypass"))
+		})
+
+		It("does not report the bypass phase as complete, because the search stopped at the handler's own body", func() {
+			provenance := decodeCoachReport(stdout).ProjectProvenance
+			Expect(provenance).NotTo(BeNil())
+			bypass := provenance.Head.Coverage.Bypass
+			Expect(bypass).NotTo(Equal("complete"), "a search bounded to the handler's direct calls is not a complete bypass search")
+			Expect(bypass).NotTo(BeElementOf("incomplete", "not_run", "not_requested"), "bounded by design is a distinct value from cut short by a budget")
+		})
+
+		It("states the bound on the first screen and never reads as a bare all-clear", func() {
+			firstScreen := firstScreenOf(string(text))
+			Expect(firstScreen).To(ContainSubstring("direct calls from the handler"), "the first screen states what the bypass search covered: %q", firstScreen)
+			Expect(firstScreen).To(ContainSubstring("no direct bypass found"), "the no-finding wording is not a bare all-clear: %q", firstScreen)
+			Expect(firstScreen).NotTo(ContainSubstring("project coverage: complete"), "%q", firstScreen)
+		})
+	})
+})
+
+// firstScreenOf is the text report up to its first blank line, which is what a reader sees before the details.
+func firstScreenOf(text string) string {
+	for i := 0; i+1 < len(text); i++ {
+		if text[i] == '\n' && text[i+1] == '\n' {
+			return text[:i]
+		}
+	}
+	return text
+}
