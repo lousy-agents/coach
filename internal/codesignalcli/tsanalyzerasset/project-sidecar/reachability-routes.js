@@ -17,7 +17,29 @@ export function isRouteRegistrationCall(call, project, compiler) {
     return project.checker.getPropertyOfType(receiverType, callee.name.text) !== undefined;
 }
 export function processRouteRegistration(call, sf, project, snapshot, acc, compiler) {
-    const handlerArg = call.arguments[1];
+    for (const handlerArg of handlerArguments(call, compiler.ast)) {
+        processHandlerArgument(handlerArg, call, sf, project, snapshot, acc, compiler);
+    }
+}
+/**
+ * Every argument after the path is a function the request may reach, middleware included, so each is searched; an
+ * array literal of them is unpacked one level. Searching only the first would report a route as covered while the
+ * handler that holds the call was never entered.
+ */
+function handlerArguments(call, ast) {
+    const handlers = [];
+    for (let index = 1; index < call.arguments.length; index++) {
+        const arg = call.arguments[index];
+        if (ast.isArrayLiteralExpression(arg)) {
+            handlers.push(...arg.elements);
+        }
+        else {
+            handlers.push(arg);
+        }
+    }
+    return handlers;
+}
+function processHandlerArgument(handlerArg, call, sf, project, snapshot, acc, compiler) {
     const fn = resolveHandlerFunction(handlerArg, project, compiler);
     if (fn) {
         const sourceId = handlerSourceId(fn, call, snapshot, acc, compiler.ast);
@@ -30,6 +52,6 @@ export function processRouteRegistration(call, sf, project, snapshot, acc, compi
         acc.recordGap(GAP_DYNAMIC_IMPORT, "route handler is resolved through a dynamic import, so it cannot be statically added as a reachability source", handlerArg, sf, snapshot);
         return;
     }
-    acc.recordGap(GAP_UNRESOLVED_HANDLER, "route handler is neither an inline function nor a locally declared named function (e.g. a handler bound through a member access, a call result, or a variable), so it cannot be statically added as a reachability source", handlerArg, sf, snapshot);
+    acc.recordGap(GAP_UNRESOLVED_HANDLER, "route handler is neither an inline function nor a locally declared named function (e.g. a handler bound through a member access, a call result, a spread, or a variable), so it cannot be statically added as a reachability source", handlerArg, sf, snapshot);
 }
 //# sourceMappingURL=reachability-routes.js.map
