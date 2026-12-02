@@ -91,7 +91,7 @@ func TestNameNpmPackageExtendsSaysWhatWasAnalysedAndHintsAtARelativeFile(t *test
 
 	got := nameNpmPackageExtends(bare, npmSnapshot(`{"extends":"base.json"}`)).Coverage.Diagnostics[0].Message
 
-	for _, want := range []string{"The project's files were still analysed, and project rules ran on them, with only the settings Coach could read.", "If this scan used --fail-on-incomplete-coverage, run it without that flag", "with default compiler settings", "a file in this repository is written './base.json'"} {
+	for _, want := range []string{"The project's files were still analysed, and project rules ran on them, with only the settings Coach could read.", "If this scan used --fail-on-incomplete-coverage, run it without that flag", "with the settings this configuration states itself", "a file in this repository is written './base.json'"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("message lacks %q: %q", want, got)
 		}

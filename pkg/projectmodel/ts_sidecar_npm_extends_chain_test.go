@@ -68,3 +68,23 @@ func TestNameNpmPackageExtendsDoesNotSayFilesWereAnalysedWhenNoneWere(t *testing
 		t.Fatalf("with no file analysed the message says so: %q", got)
 	}
 }
+
+func TestNameNpmPackageExtendsSaysFilesWereAnalysedWhenSomeWere(t *testing.T) {
+	model := Model{Coverage: Coverage{Counts: map[string]int{"files_analyzed": 2}, Diagnostics: []Diagnostic{configDiagnostic(npmNotFound)}}}
+
+	got := nameNpmPackageExtends(model, npmSnapshot(npmConfig)).Coverage.Diagnostics[0].Message
+
+	if !strings.Contains(got, "still analysed") || strings.Contains(got, "No file of this project was analysed") {
+		t.Fatalf("with files analysed the message says so: %q", got)
+	}
+}
+
+func TestNameNpmPackageExtendsDoesNotClaimDefaultSettings(t *testing.T) {
+	model := Model{Coverage: Coverage{Diagnostics: []Diagnostic{configDiagnostic(npmNotFound)}}}
+
+	got := nameNpmPackageExtends(model, npmSnapshot(npmConfig)).Coverage.Diagnostics[0].Message
+
+	if strings.Contains(got, "default compiler settings") || !strings.Contains(got, "the settings this configuration states itself") {
+		t.Fatalf("a config with its own compilerOptions is read with them, not with defaults: %q", got)
+	}
+}
