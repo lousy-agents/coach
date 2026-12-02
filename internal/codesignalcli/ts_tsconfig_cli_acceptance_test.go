@@ -52,19 +52,7 @@ var _ = Describe("the tsc command line refuses some include specs the project an
 			repo, head := commitParityRepository(repository)
 			installRealTypescriptCompilerAt(repo)
 
-			listed := sidecarListedProductionFiles(repo, head, repository.roots)
-			commandLine := map[string]bool{}
-			refused := []string{}
-			for _, config := range testTsconfigPaths(repository.files) {
-				if tscFindsNoInputs(repo, config) {
-					refused = append(refused, config)
-				}
-				for _, file := range tscListedFiles(repo, config) {
-					commandLine[file] = true
-				}
-			}
-			extra := slices.DeleteFunc(slices.Clone(listed), func(file string) bool { return commandLine[file] })
-
+			refused, extra := whereTheProjectAnalysisDiffersFromTheCommandLine(repo, head, repository)
 			difference, recorded := tscDifferences[repository.name]
 			if !recorded {
 				Expect(refused).To(BeEmpty(), "tsc -p reports TS18003 for these configs; if the shape is meant, record the row in tscDifferences")
@@ -106,6 +94,23 @@ var tscDifferences = map[string]tscDifference{
 	fixtureRowName("a dot directory named in include is a directory, as a leading dot is not an extension (#628)"):                                                                {why: "include [\".config\"] and [\"./.config/\"]", refused: true, extra: []string{"a/.config/c.ts", "b/.config/c.ts"}},
 	fixtureRowName("a reference that leaves the repository, or names no config, selects nothing, and a cycle is not an error (#628)"):                                             {why: "tsc -p reports a reference it cannot resolve as an error and lists nothing; the project analysis skips it and lists the rest", refused: false, extra: []string{"a/a.ts", "b/b.ts"}},
 	fixtureRowName("an extends target the project analysis is not sent, because its name does not start with tsconfig, is unresolved, so the config's own patterns apply (#628)"): {why: "the project analysis is not sent a base not named tsconfig*.json (#1095), so it lists by the config's own include; tsc -p reads the base", refused: false, extra: []string{"other/o.ts"}},
+}
+
+// whereTheProjectAnalysisDiffersFromTheCommandLine returns the configs of the row that `tsc -p` refuses and the files the
+// project analysis lists that the command line lists for none of them.
+func whereTheProjectAnalysisDiffersFromTheCommandLine(repo, head string, repository parityRepository) (refused, extra []string) {
+	commandLine := map[string]bool{}
+	for _, config := range testTsconfigPaths(repository.files) {
+		if tscFindsNoInputs(repo, config) {
+			refused = append(refused, config)
+		}
+		for _, file := range tscListedFiles(repo, config) {
+			commandLine[file] = true
+		}
+	}
+	listed := sidecarListedProductionFiles(repo, head, repository.roots)
+	extra = slices.DeleteFunc(slices.Clone(listed), func(file string) bool { return commandLine[file] })
+	return refused, extra
 }
 
 func fixtureRowName(name string) string { return "#281 row: " + name }
