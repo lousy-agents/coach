@@ -44,11 +44,12 @@ func repositoryPathOf(repoRoot, repoReal, path string) string {
 	return repositoryRelative(repoRoot, path)
 }
 
-// namedLink is the link to name for an offending path: the nearest link to the root on the way to it that leads out, when the
-// path is spelled from the repository root, and the path otherwise, which is a real path inside the repository.
-func namedLink(repoReal, repoRoot, offender string) string {
-	if strings.HasPrefix(offender, repoRoot+string(filepath.Separator)) {
-		return firstLinkLeaving(repoReal, repoRoot, offender)
+// namedPart is the path to name for a finding: for a link that leaves, the nearest link to the root on the way to it that leads
+// out, when the path is spelled from the repository root, and the path itself otherwise, which is a real path inside the
+// repository.
+func namedPart(repoReal, repoRoot string, finding containmentFinding) string {
+	if finding.cause == leavesRepository.cause && strings.HasPrefix(finding.path, repoRoot+string(filepath.Separator)) {
+		return firstLinkLeaving(repoReal, repoRoot, finding.path)
 	}
-	return offender
+	return finding.path
 }

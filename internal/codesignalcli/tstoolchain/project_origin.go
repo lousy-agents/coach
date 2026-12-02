@@ -18,10 +18,10 @@ type projectRootOutcome struct {
 	manifestUnreadable  bool
 	installedUnreadable bool
 	unreadableFile      string
-	// leavesRepository is the repository path of the link that leads outside the repository, when a root or the compiler
-	// installed for it does: it is refused, and nothing beyond the link is read.
-	leavesRepository string
-	ambiguous        bool
+	// refusal is the part of a root, or of the compiler installed for it, that Coach does not run, when there is one: nothing
+	// beyond it is read.
+	refusal   containmentFinding
+	ambiguous bool
 }
 
 type projectOriginContext struct {
@@ -36,7 +36,7 @@ type projectOriginContext struct {
 	installedUnreadable bool
 	manifestFile        string
 	installedFile       string
-	leavesRepository    string
+	refusal             containmentFinding
 	refusals            []ProjectRefusal
 	hasManifest         bool
 }
@@ -63,16 +63,15 @@ func evaluateProjectOrigin(worktreeRoot string, roots []string) (originEvaluatio
 	ctx.installedUnreadable = summary.installedUnreadable
 	ctx.manifestFile = summary.manifestFile
 	ctx.installedFile = summary.installedFile
-	ctx.leavesRepository = summary.leavesRepository
+	ctx.refusal = summary.refusal
 	ctx.refusals = summary.refusals
 	ctx.hasManifest = summary.firstManifestDir != ""
 	return summary.evaluation(), ctx
 }
 
-// refused is the outcome of a root whose files cannot be read because a link on the way to them leads outside the
-// repository: it is unreadable, and names the link.
-func (outcome projectRootOutcome) refused(link string) projectRootOutcome {
+// refused is the outcome of a root whose files Coach does not run, because of the finding: it is unreadable, and names it.
+func (outcome projectRootOutcome) refused(finding containmentFinding) projectRootOutcome {
 	outcome.unreadable = true
-	outcome.leavesRepository = link
+	outcome.refusal = finding
 	return outcome
 }

@@ -1,6 +1,10 @@
 package tstoolchain
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
+)
 
 func TestAnUnreadableFileIsNamedByItsPathAndASpecialCharacterInItIsEscaped(t *testing.T) {
 	tests := []struct {
@@ -61,5 +65,19 @@ func TestTheReasonNamesTheFileOfTheKindThatCouldNotBeRead(t *testing.T) {
 	}
 	if got := manifestReasonOf(compilerAggregate{project: installed}); got.kind != manifestInstalledUnreadable.kind || got.file != "b/node_modules/typescript/package.json" {
 		t.Errorf("manifestReasonOf(installed unreadable) = %+v, want the unreadable installed package.json and its path", got)
+	}
+}
+
+func TestEachRefusalOfACompilerLeadsWithItsOwnCause(t *testing.T) {
+	tests := map[string]string{
+		projectreadiness.RefusalCauseLeavesRepository:      "Coach does not follow a link out of the repository, and node_modules leads outside it",
+		projectreadiness.RefusalCauseTooManyFiles:          "the compiler under node_modules holds more files than Coach checks",
+		projectreadiness.RefusalCauseUnreadable:            "Coach could not read node_modules, which it checks before it runs the compiler",
+		projectreadiness.RefusalCauseExportsOutsidePackage: "Coach did not run the compiler, because node_modules names a file outside its package",
+	}
+	for cause, want := range tests {
+		if got := (manifestReason{kind: manifestLeavesRepository.kind, file: "node_modules", cause: cause}).lead(); got != want {
+			t.Errorf("lead for %q = %q, want %q", cause, got, want)
+		}
 	}
 }

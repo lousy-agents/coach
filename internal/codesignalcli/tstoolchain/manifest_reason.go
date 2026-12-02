@@ -1,6 +1,10 @@
 package tstoolchain
 
-import "path/filepath"
+import (
+	"path/filepath"
+
+	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
+)
 
 // manifestReason is what the project's package.json told Coach when no TypeScript range is declared. The undeclared wording
 // says only what is true: the file declares no TypeScript, cannot be read, or is absent.
@@ -8,6 +12,8 @@ type manifestReason struct {
 	kind string
 	// file is the repository path of the file that could not be read, when it is not the one at the repository root.
 	file string
+	// cause is why a compiler was refused, for the leaves-repository kind.
+	cause string
 }
 
 var (
@@ -15,7 +21,7 @@ var (
 	manifestUnreadable          = manifestReason{kind: "unreadable"}
 	manifestInstalledUnreadable = manifestReason{kind: "installed-unreadable"}
 	manifestAbsent              = manifestReason{kind: "absent"}
-	manifestLeavesRepository    = manifestReason{kind: "leaves-repository"}
+	manifestLeavesRepository    = manifestReason{kind: "refused-compiler"}
 )
 
 func (r manifestReason) lead() string {
@@ -25,11 +31,26 @@ func (r manifestReason) lead() string {
 	case manifestInstalledUnreadable.kind:
 		return "Coach could not read " + r.fileOr("node_modules/typescript/package.json")
 	case manifestLeavesRepository.kind:
-		return "Coach does not follow a link out of the repository, and " + r.fileOr("a root") + " leads outside it"
+		return r.refusalLead()
 	case manifestAbsent.kind:
 		return "this project has no package.json"
 	default:
 		return "this project's package.json does not declare typescript"
+	}
+}
+
+// refusalLead says why a compiler of the project's own was not run, naming what it is true of.
+func (r manifestReason) refusalLead() string {
+	file := r.fileOr("a root")
+	switch r.cause {
+	case projectreadiness.RefusalCauseTooManyFiles:
+		return "the compiler under " + file + " holds more files than Coach checks"
+	case projectreadiness.RefusalCauseUnreadable:
+		return "Coach could not read " + file + ", which it checks before it runs the compiler"
+	case projectreadiness.RefusalCauseExportsOutsidePackage:
+		return "Coach did not run the compiler, because " + file + " names a file outside its package"
+	default:
+		return "Coach does not follow a link out of the repository, and " + file + " leads outside it"
 	}
 }
 
@@ -43,8 +64,8 @@ func (r manifestReason) fileOr(root string) string {
 // manifestReasonOf reads the reason from the project facts the compiler aggregate carries.
 func manifestReasonOf(aggregate compilerAggregate) manifestReason {
 	switch {
-	case aggregate.project.leavesRepository != "":
-		return manifestReason{kind: manifestLeavesRepository.kind, file: aggregate.project.leavesRepository}
+	case aggregate.project.refusal.found():
+		return manifestReason{kind: manifestLeavesRepository.kind, file: aggregate.project.refusal.path, cause: aggregate.project.refusal.cause}
 	case aggregate.project.manifestUnreadable:
 		return manifestReason{kind: manifestUnreadable.kind, file: aggregate.project.manifestFile}
 	case aggregate.project.installedUnreadable:
