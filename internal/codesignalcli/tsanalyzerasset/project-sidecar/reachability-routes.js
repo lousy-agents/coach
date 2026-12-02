@@ -1,5 +1,6 @@
 import { containsDynamicImport } from "./reachability-dynamic.js";
 import { isHandlerArgument, receiverHasMethod } from "./reachability-handler-like.js";
+import { isRoutePath } from "./reachability-route-path.js";
 import { registrationHandlers } from "./reachability-registration-handlers.js";
 import { GAP_DYNAMIC_IMPORT, GAP_UNRESOLVED_HANDLER, ROUTE_REGISTRATION_METHODS } from "./reachability-registry.js";
 import { walkSourceForReachability } from "./reachability-walk.js";
@@ -13,17 +14,6 @@ export function isRouteRegistrationCall(call, project, compiler) {
     if (call.arguments.length < 2 || !isRoutePath(call.arguments[0], ast))
         return false;
     return receiverHasMethod(callee, project) && call.arguments.some((_, index) => index > 0 && isHandlerArgument(call, index, project, compiler));
-}
-/** A route path is a string or template literal that starts with "/" or is "*": a cache's get("key", fn) is not a registration. */
-function isRoutePath(argument, ast) {
-    const text = routePathText(argument, ast);
-    return text !== undefined && (text.startsWith("/") || text === "*");
-}
-/** The text a path literal starts with: a string, a template without substitutions, or the head of a template with them. */
-function routePathText(argument, ast) {
-    if (ast.isStringLiteral(argument) || ast.isNoSubstitutionTemplateLiteral(argument))
-        return argument.text;
-    return ast.isTemplateExpression(argument) ? argument.head.text : undefined;
 }
 export function processRouteRegistration(call, sf, project, snapshot, acc, compiler) {
     for (const handler of registrationHandlers(call, project, compiler)) {
