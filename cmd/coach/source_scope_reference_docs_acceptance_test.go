@@ -35,7 +35,7 @@ var _ = Describe("the CLI contract names each source_scope value and each covera
 		Expect(scopeSectionText()).To(ContainSubstring("Files in a language Coach does not analyze are counted under `coverage.unsupported` in `--baseline`, with reason `unsupported_language` and the file extension in `language`; under `--base`, each is a diagnostic of kind `unsupported_language`."))
 	})
 
-	It("says a Go or TypeScript file under a directory named testdata is excluded, left out under production and labelled excluded under all (#1080)", func() {
-		Expect(scopeSectionText()).To(ContainSubstring("A Go, TypeScript or TSX file with a directory named `testdata` in its path is `excluded` whatever the build target or tsconfig says, because the Go tool and the project analysis leave such directories out: `--scope production` counts it in `coverage.excluded` and does not analyze it, and `--scope all` analyzes it with that label."))
+	It("says a Go file under a directory named testdata is test_only, and that TypeScript under testdata is not left out (#1080)", func() {
+		Expect(scopeSectionText()).To(ContainSubstring("A Go file with a directory named `testdata` in its path is `test_only`, because the Go tool and the project analysis leave such directories out: `--scope production` counts it in `coverage.excluded` and does not analyze it, and `--scope all` analyzes it with that label. A TypeScript or TSX file is labelled by the rules above wherever it sits, because a TypeScript repository may keep real code under a directory named `testdata`."))
 	})
 })
