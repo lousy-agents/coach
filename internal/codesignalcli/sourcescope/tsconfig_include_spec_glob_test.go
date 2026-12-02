@@ -1,22 +1,36 @@
 package sourcescope
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
-func TestIncludeSpecGlobReadsALastComponentAsAFileOnlyByAWildcardOrAnExtension(t *testing.T) {
-	cases := []struct{ spec, want string }{
-		{"src", "src/**/*"},
-		{".config", ".config/**/*"},
-		{"./.config/", ".config/**/*"},
-		{"pkg.v2", "pkg.v2"},
-		{"src/*.ts", "src/*.ts"},
-		{"src/ap?", "src/ap?"},
-		{"src/app*", "src/app*"},
-		{".", "**/*"},
-		{"./", "**/*"},
+func TestIncludeSpecGlobsReadAComponentThatStartsWithADotAsAFileAndAsADirectory(t *testing.T) {
+	cases := []struct {
+		spec string
+		want []string
+	}{
+		{"src", []string{"src/**/*"}},
+		{".config", []string{".config", ".config/**/*"}},
+		{"./.config/", []string{".config", ".config/**/*"}},
+		{".config.d", []string{".config.d", ".config.d/**/*"}},
+		{".eslintrc.ts", []string{".eslintrc.ts", ".eslintrc.ts/**/*"}},
+		{"x/.c.ts", []string{"x/.c.ts", "x/.c.ts/**/*"}},
+		{".c?", []string{".c*", ".c*/**/*"}},
+		{"src/.h*", []string{"src/.h*", "src/.h*/**/*"}},
+		{".*.ts", []string{".*", ".*/**/*"}},
+		{"x/.c?.ts", []string{"x/.c*", "x/.c*/**/*"}},
+		{"pkg.v2", []string{"pkg.v2"}},
+		{"x.", []string{"x."}},
+		{"src/*.ts", []string{"src/*.ts"}},
+		{"src/ap?", []string{"src/ap?"}},
+		{"src/app*", []string{"src/app*"}},
+		{".", []string{"**/*"}},
+		{"./", []string{"**/*"}},
 	}
 	for _, tc := range cases {
-		if got := includeSpecGlob(tc.spec); got != tc.want {
-			t.Errorf("includeSpecGlob(%q) = %q, want %q", tc.spec, got, tc.want)
+		if got := includeSpecGlobs(tc.spec); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("includeSpecGlobs(%q) = %q, want %q", tc.spec, got, tc.want)
 		}
 	}
 }

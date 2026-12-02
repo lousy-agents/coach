@@ -3,8 +3,9 @@ package projectmodel
 import "strings"
 
 // Under --scope production a test file is out of scope for the project rules as it is for the file-local ones (#1111, PRD
-// 8.1): the model the rules read leaves out its files, the import edges it writes or receives, the calls and reachability
-// facts that pass through it, and its share of each root's analyzed files. Coverage is not touched: what the model could
+// 8.1): the model the rules read leaves out its files, the import edges it writes, the calls it makes, the routes it starts,
+// and its share of each root's analyzed files. What a production file imports, calls or reaches stays, even when the target
+// is a test file: the scope decides which files the rules judge. Coverage is not touched: what the model could
 // not read was decided before, under the same classifier. Under --scope all, or with no classifier, the model is returned
 // as it is.
 
