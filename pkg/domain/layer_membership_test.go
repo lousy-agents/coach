@@ -37,22 +37,15 @@ func assertAnyLayerPrefixContains(t *testing.T, prefixes []string, key string, w
 
 func TestNewLayerMembershipNamesTheKeysOutsideEveryLayerOnlyWhenThereAreFewEnoughToName(t *testing.T) {
 	prefixes := []string{"src"}
-	tests := []struct {
-		name string
-		keys []string
-		want []string
-	}{
-		{name: "none outside", keys: []string{"src/a.ts"}, want: nil},
-		{name: "one outside", keys: []string{"src/a.ts", "env.d.ts"}, want: []string{"env.d.ts"}},
-		{name: "three outside, the most that are named, in sorted order", keys: []string{"c.ts", "src/a.ts", "a.ts", "b.ts"}, want: []string{"a.ts", "b.ts", "c.ts"}},
-		{name: "four outside, one more than are named", keys: []string{"d.ts", "c.ts", "a.ts", "b.ts"}, want: nil},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := NewLayerMembership(tt.keys, prefixes).OutsideFiles
-			if !slices.Equal(got, tt.want) {
-				t.Fatalf("OutsideFiles = %v, want %v", got, tt.want)
-			}
-		})
+	expectOutsideFiles(t, "none outside", NewLayerMembership([]string{"src/a.ts"}, prefixes), nil)
+	expectOutsideFiles(t, "one outside", NewLayerMembership([]string{"src/a.ts", "env.d.ts"}, prefixes), []string{"env.d.ts"})
+	expectOutsideFiles(t, "three outside, the most that are named, in sorted order", NewLayerMembership([]string{"c.ts", "src/a.ts", "a.ts", "b.ts"}, prefixes), []string{"a.ts", "b.ts", "c.ts"})
+	expectOutsideFiles(t, "four outside, one more than are named", NewLayerMembership([]string{"d.ts", "c.ts", "a.ts", "b.ts"}, prefixes), nil)
+}
+
+func expectOutsideFiles(t *testing.T, name string, membership LayerMembership, want []string) {
+	t.Helper()
+	if !slices.Equal(membership.OutsideFiles, want) {
+		t.Fatalf("%s: OutsideFiles = %v, want %v", name, membership.OutsideFiles, want)
 	}
 }
