@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/lousy-agents/coach/internal/projectbridge"
@@ -387,6 +389,7 @@ func modeOversized(_ projectbridge.Request) {
 }
 
 func modeHang(_ projectbridge.Request) {
+	signal.Ignore(syscall.SIGTERM)
 	time.Sleep(30 * time.Second)
 }
 
