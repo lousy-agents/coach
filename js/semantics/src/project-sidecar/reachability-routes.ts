@@ -5,7 +5,7 @@ import type { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import { containsDynamicImport } from "./reachability-dynamic.js";
 import type { AstCompiler } from "./reachability-types.js";
 import { GAP_DYNAMIC_IMPORT, GAP_UNRESOLVED_HANDLER, ROUTE_REGISTRATION_METHODS } from "./reachability-registry.js";
-import { walkSourceForReachability } from "./reachability-walk.js";
+import { walkSourceForReachability, type HandlerFunction } from "./reachability-walk.js";
 import type { ProjectSnapshot } from "./vfs.js";
 
 export function isRouteRegistrationCall(call: astns.CallExpression, project: Project, compiler: AstCompiler): boolean {
@@ -30,7 +30,7 @@ export function processRouteRegistration(
   const handlerArg = call.arguments[1];
   const fn = resolveHandlerFunction(handlerArg, project, compiler);
   if (fn) {
-    const sourceId = functionSourceId(fn, snapshot);
+    const sourceId = handlerSourceId(fn, call, snapshot, acc, compiler.ast);
     if (sourceId && acc.noteSource(sourceId)) {
       walkSourceForReachability(fn, sourceId, acc, snapshot, project, compiler);
     }
@@ -48,7 +48,7 @@ export function processRouteRegistration(
   }
   acc.recordGap(
     GAP_UNRESOLVED_HANDLER,
-    "route handler did not resolve to a locally declared named function (e.g. an inline arrow/function expression, or a handler bound through something other than a direct or re-exported function declaration), so it cannot be statically added as a reachability source",
+    "route handler is neither an inline function nor a locally declared named function (e.g. a handler bound through a member access, a call result, or a variable), so it cannot be statically added as a reachability source",
     handlerArg,
     sf,
     snapshot,
@@ -56,13 +56,16 @@ export function processRouteRegistration(
 }
 
 /**
- * Resolves handlerArg to the FunctionDeclaration it names, following one
- * alias hop via Checker.getAliasedSymbol when the identifier's symbol
- * itself is an alias (e.g. `import { h } from "./handlers"` -- the
- * identifier's own declaration is the ImportSpecifier, not the function).
+ * Resolves handlerArg to the function whose body is searched: an inline
+ * arrow or function expression is the handler itself; an identifier
+ * resolves to the FunctionDeclaration it names, following one alias hop via
+ * Checker.getAliasedSymbol when the identifier's symbol itself is an alias
+ * (e.g. `import { h } from "./handlers"` -- the identifier's own
+ * declaration is the ImportSpecifier, not the function).
  */
-function resolveHandlerFunction(handlerArg: astns.Expression, project: Project, compiler: AstCompiler): astns.FunctionDeclaration | undefined {
+function resolveHandlerFunction(handlerArg: astns.Expression, project: Project, compiler: AstCompiler): HandlerFunction | undefined {
   const { ast, symbolFlags } = compiler;
+  if (ast.isArrowFunction(handlerArg) || ast.isFunctionExpression(handlerArg)) return handlerArg;
   if (!ast.isIdentifier(handlerArg)) return undefined;
   const symbol = project.checker.getSymbolAtLocation(handlerArg);
   if (!symbol) return undefined;
@@ -71,9 +74,30 @@ function resolveHandlerFunction(handlerArg: astns.Expression, project: Project, 
   return declNode && ast.isFunctionDeclaration(declNode) && declNode.name ? declNode : undefined;
 }
 
-function functionSourceId(fn: astns.FunctionDeclaration, snapshot: ProjectSnapshot): string | undefined {
-  if (!fn.name) return undefined;
+/**
+ * A named handler is identified by its name. An inline handler has none, so
+ * it is identified by the registration it sits in -- method and route, plus
+ * its position among inline handlers registered for the same route in the
+ * file, which keeps them apart without tying the id to a line number. Both
+ * keep the "file:<repo path>#<name>" shape the Go side parses.
+ */
+function handlerSourceId(
+  fn: HandlerFunction,
+  registration: astns.CallExpression,
+  snapshot: ProjectSnapshot,
+  acc: ReachabilityAccumulator,
+  ast: typeof astns,
+): string | undefined {
   const repoPath = snapshot.toRepoPath(fn.getSourceFile().path);
   if (repoPath === undefined) return undefined;
-  return `file:${repoPath}#${fn.name.text}`;
+  if (ast.isFunctionDeclaration(fn) && fn.name) return `file:${repoPath}#${fn.name.text}`;
+  const label = inlineRegistrationLabel(registration);
+  const ordinal = acc.nextInlineHandlerOrdinal(repoPath, label);
+  return `file:${repoPath}#${label}${ordinal === 1 ? "" : ` (${ordinal})`}`;
+}
+
+function inlineRegistrationLabel(registration: astns.CallExpression): string {
+  const callee = registration.expression as astns.PropertyAccessExpression;
+  const route = registration.arguments[0] as astns.StringLiteral;
+  return `${callee.name.text} ${route.text}`;
 }

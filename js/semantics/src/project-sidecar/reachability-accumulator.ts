@@ -20,6 +20,7 @@ export class ReachabilityAccumulator {
   readonly seenSources: Set<string>;
   private readonly factKeys: Set<string>;
   private readonly seenGapSites: Set<string>;
+  private readonly inlineHandlerCounts = new Map<string, number>();
 
   constructor(seenSources: Set<string>, factKeys: Set<string>, seenGapSites: Set<string>) {
     this.seenSources = seenSources;
@@ -31,6 +32,19 @@ export class ReachabilityAccumulator {
     if (this.seenSources.has(sourceId)) return false;
     this.seenSources.add(sourceId);
     return true;
+  }
+
+  /**
+   * The 1-based position of an inline handler among those registered under
+   * the same label in the same file, in source order. Unlike a line number
+   * it does not change when unrelated lines are added above the handler, so
+   * the finding's semantic key survives an edit elsewhere in the file.
+   */
+  nextInlineHandlerOrdinal(repoPath: string, label: string): number {
+    const key = `${repoPath}#${label}`;
+    const ordinal = (this.inlineHandlerCounts.get(key) ?? 0) + 1;
+    this.inlineHandlerCounts.set(key, ordinal);
+    return ordinal;
   }
 
   recordFact(sourceId: string, sinkId: string): void {

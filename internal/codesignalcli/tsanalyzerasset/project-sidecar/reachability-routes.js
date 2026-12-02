@@ -19,7 +19,7 @@ export function processRouteRegistration(call, sf, project, snapshot, acc, compi
     const handlerArg = call.arguments[1];
     const fn = resolveHandlerFunction(handlerArg, project, compiler);
     if (fn) {
-        const sourceId = functionSourceId(fn, snapshot);
+        const sourceId = handlerSourceId(fn, call, snapshot, acc, compiler.ast);
         if (sourceId && acc.noteSource(sourceId)) {
             walkSourceForReachability(fn, sourceId, acc, snapshot, project, compiler);
         }
@@ -29,16 +29,20 @@ export function processRouteRegistration(call, sf, project, snapshot, acc, compi
         acc.recordGap(GAP_DYNAMIC_IMPORT, "route handler is resolved through a dynamic import, so it cannot be statically added as a reachability source", handlerArg, sf, snapshot);
         return;
     }
-    acc.recordGap(GAP_UNRESOLVED_HANDLER, "route handler did not resolve to a locally declared named function (e.g. an inline arrow/function expression, or a handler bound through something other than a direct or re-exported function declaration), so it cannot be statically added as a reachability source", handlerArg, sf, snapshot);
+    acc.recordGap(GAP_UNRESOLVED_HANDLER, "route handler is neither an inline function nor a locally declared named function (e.g. a handler bound through a member access, a call result, or a variable), so it cannot be statically added as a reachability source", handlerArg, sf, snapshot);
 }
 /**
- * Resolves handlerArg to the FunctionDeclaration it names, following one
- * alias hop via Checker.getAliasedSymbol when the identifier's symbol
- * itself is an alias (e.g. `import { h } from "./handlers"` -- the
- * identifier's own declaration is the ImportSpecifier, not the function).
+ * Resolves handlerArg to the function whose body is searched: an inline
+ * arrow or function expression is the handler itself; an identifier
+ * resolves to the FunctionDeclaration it names, following one alias hop via
+ * Checker.getAliasedSymbol when the identifier's symbol itself is an alias
+ * (e.g. `import { h } from "./handlers"` -- the identifier's own
+ * declaration is the ImportSpecifier, not the function).
  */
 function resolveHandlerFunction(handlerArg, project, compiler) {
     const { ast, symbolFlags } = compiler;
+    if (ast.isArrowFunction(handlerArg) || ast.isFunctionExpression(handlerArg))
+        return handlerArg;
     if (!ast.isIdentifier(handlerArg))
         return undefined;
     const symbol = project.checker.getSymbolAtLocation(handlerArg);
@@ -48,12 +52,26 @@ function resolveHandlerFunction(handlerArg, project, compiler) {
     const declNode = resolvedSymbol.declarations?.[0]?.resolve(project);
     return declNode && ast.isFunctionDeclaration(declNode) && declNode.name ? declNode : undefined;
 }
-function functionSourceId(fn, snapshot) {
-    if (!fn.name)
-        return undefined;
+/**
+ * A named handler is identified by its name. An inline handler has none, so
+ * it is identified by the registration it sits in -- method and route, plus
+ * its position among inline handlers registered for the same route in the
+ * file, which keeps them apart without tying the id to a line number. Both
+ * keep the "file:<repo path>#<name>" shape the Go side parses.
+ */
+function handlerSourceId(fn, registration, snapshot, acc, ast) {
     const repoPath = snapshot.toRepoPath(fn.getSourceFile().path);
     if (repoPath === undefined)
         return undefined;
-    return `file:${repoPath}#${fn.name.text}`;
+    if (ast.isFunctionDeclaration(fn) && fn.name)
+        return `file:${repoPath}#${fn.name.text}`;
+    const label = inlineRegistrationLabel(registration);
+    const ordinal = acc.nextInlineHandlerOrdinal(repoPath, label);
+    return `file:${repoPath}#${label}${ordinal === 1 ? "" : ` (${ordinal})`}`;
+}
+function inlineRegistrationLabel(registration) {
+    const callee = registration.expression;
+    const route = registration.arguments[0];
+    return `${callee.name.text} ${route.text}`;
 }
 //# sourceMappingURL=reachability-routes.js.map

@@ -8,8 +8,16 @@ export declare class ReachabilityAccumulator {
     readonly seenSources: Set<string>;
     private readonly factKeys;
     private readonly seenGapSites;
+    private readonly inlineHandlerCounts;
     constructor(seenSources: Set<string>, factKeys: Set<string>, seenGapSites: Set<string>);
     noteSource(sourceId: string): boolean;
+    /**
+     * The 1-based position of an inline handler among those registered under
+     * the same label in the same file, in source order. Unlike a line number
+     * it does not change when unrelated lines are added above the handler, so
+     * the finding's semantic key survives an edit elsewhere in the file.
+     */
+    nextInlineHandlerOrdinal(repoPath: string, label: string): number;
     recordFact(sourceId: string, sinkId: string): void;
     recordGap(code: string, message: string, node: astns.Node, sf: astns.SourceFile, snapshot: ProjectSnapshot): void;
 }
