@@ -23,6 +23,7 @@ import {
   edgesTo,
   file,
   runSidecar,
+  runSidecarWithin,
   spawnSidecarWithoutResponse,
   type WireFile,
   type WireResponse,
@@ -2266,6 +2267,127 @@ describe("tsconfig extends cycles (#1096)", { concurrency: false }, () => {
     assert.equal(exitCode, 0, JSON.stringify(response));
 
     assert.equal(cycleDiagnostics(response).length, 1, JSON.stringify(response.coverage.diagnostics));
+  });
+
+  const hangBudgetMs = 8_000;
+
+  function scan(files: ReturnType<typeof file>[]) {
+    return runSidecarWithin(hangBudgetMs, { roots: ["."], files });
+  }
+
+  test("an extends of \".\" names the config's own directory, so a config that extends it at the root is a cycle (#1154)", withinTenSeconds, async () => {
+    const { response, exitCode } = await scan([
+      file("tsconfig.json", JSON.stringify({ extends: ".", compilerOptions: bundler, include: ["src"] })),
+      file("src/a.ts", `export const a = 1;\n`),
+    ]);
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    const [diagnostic] = cycleDiagnostics(response);
+    assert.ok(diagnostic, JSON.stringify(response.coverage.diagnostics));
+    assert.match(diagnostic.message, /tsconfig\.json -> tsconfig\.json/);
+    assert.equal(response.coverage.complete, false);
+  });
+
+  test("an extends of \".\" in a nested config is a cycle, and the sibling project is still analysed (#1154)", withinTenSeconds, async () => {
+    const { response, exitCode } = await scan([
+      file("a/tsconfig.json", JSON.stringify({ extends: ".", include: ["src"] })),
+      file("a/src/x.ts", `export const x = 1;\n`),
+      file("b/tsconfig.json", JSON.stringify({ compilerOptions: bundler, include: ["src"] })),
+      file("b/src/y.ts", `import { z } from "./z";\nexport const y = z;\n`),
+      file("b/src/z.ts", `export const z = 1;\n`),
+    ]);
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.match(cycleDiagnostics(response)[0]?.message ?? "", /a\/tsconfig\.json -> a\/tsconfig\.json/);
+    assert.deepEqual(edgeTargetsFrom(response, "file:b/src/y.ts"), ["file:b/src/z.ts"]);
+  });
+
+  test("an extends of \".\" names the tsconfig.json beside the config, so a loop through it is found (#1154)", withinTenSeconds, async () => {
+    const { response, exitCode } = await scan([
+      file("tsconfig.json", JSON.stringify({ extends: "./tsconfig.app.json", compilerOptions: bundler, include: ["src"] })),
+      file("tsconfig.app.json", JSON.stringify({ extends: "." })),
+      file("src/a.ts", `export const a = 1;\n`),
+    ]);
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(cycleDiagnostics(response).length, 1, JSON.stringify(response.coverage.diagnostics));
+  });
+
+  test("an extends of \".\" that reaches a plain tsconfig.json is not a cycle (#1154)", withinTenSeconds, async () => {
+    const { response, exitCode } = await scan([
+      file("tsconfig.json", JSON.stringify({ compilerOptions: bundler, include: ["src"] })),
+      file("tsconfig.app.json", JSON.stringify({ extends: ".", include: ["src"] })),
+      file("src/a.ts", `export const a = 1;\n`),
+    ]);
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(cycleDiagnostics(response).length, 0, JSON.stringify(response.coverage.diagnostics));
+  });
+
+  test("a config that extends a cyclic base is not opened either (#1154)", withinTenSeconds, async () => {
+    const { response, exitCode } = await scan([
+      file("tsconfig.json", JSON.stringify({ extends: "./tsconfig.mid.json", compilerOptions: bundler, include: ["src"] })),
+      file("tsconfig.mid.json", JSON.stringify({ extends: "./tsconfig.loop.json" })),
+      file("tsconfig.loop.json", JSON.stringify({ extends: "./tsconfig.loop.json" })),
+      file("src/a.ts", `export const a = 1;\n`),
+    ]);
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(cycleDiagnostics(response).length, 1, JSON.stringify(response.coverage.diagnostics));
+    assert.equal(response.coverage.complete, false);
+  });
+
+  test("an extends that is a package name is not read as a file beside the config (#1154)", withinTenSeconds, async () => {
+    const { response, exitCode } = await scan([
+      file("tsconfig.json", JSON.stringify({ extends: "tsconfig", compilerOptions: bundler, include: ["src"] })),
+      file("src/a.ts", `export const a = 1;\n`),
+    ]);
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(cycleDiagnostics(response).length, 0, JSON.stringify(response.coverage.diagnostics));
+  });
+
+  test("a cycle that crosses directories through ../ is found (#1154)", withinTenSeconds, async () => {
+    const { response, exitCode } = await scan([
+      file("a/tsconfig.json", JSON.stringify({ extends: "../b/tsconfig.json", include: ["src"] })),
+      file("b/tsconfig.json", JSON.stringify({ extends: "../a/tsconfig.json" })),
+      file("a/src/x.ts", `export const x = 1;\n`),
+    ]);
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(cycleDiagnostics(response).length, 1, JSON.stringify(response.coverage.diagnostics));
+  });
+
+  test("a layered base that every layer shares twice is walked once per config, not once per path (#1154)", withinTenSeconds, async () => {
+    const layers = 26;
+    const layerConfig = (layer: number, side: string) =>
+      file(
+        `tsconfig.l${layer}${side}.json`,
+        JSON.stringify(layer === layers ? { compilerOptions: bundler } : { extends: [`./tsconfig.l${layer + 1}a.json`, `./tsconfig.l${layer + 1}b.json`] }),
+      );
+    const configs = Array.from({ length: layers + 1 }, (_, layer) => ["a", "b"].map((side) => layerConfig(layer, side))).flat();
+    const { response, exitCode } = await scan([
+      file("tsconfig.json", JSON.stringify({ extends: ["./tsconfig.l0a.json", "./tsconfig.l0b.json"], include: ["src"] })),
+      ...configs,
+      file("src/a.ts", `export const a = 1;\n`),
+    ]);
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(cycleDiagnostics(response).length, 0, JSON.stringify(response.coverage.diagnostics));
+  });
+
+  test("a config that references a config that references a cycle is not opened either (#1154)", withinTenSeconds, async () => {
+    const { response, exitCode } = await scan([
+      file("a/tsconfig.json", JSON.stringify({ files: [], references: [{ path: "../b" }] })),
+      file("b/tsconfig.json", JSON.stringify({ files: [], references: [{ path: "../c" }] })),
+      file("c/tsconfig.json", JSON.stringify({ extends: "./tsconfig.json" })),
+      file("d/tsconfig.json", JSON.stringify({ compilerOptions: bundler, include: ["src"] })),
+      file("d/src/y.ts", `export const y = 1;\n`),
+    ]);
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(cycleDiagnostics(response).length, 1, JSON.stringify(response.coverage.diagnostics));
+    assert.equal(response.coverage.complete, false);
   });
 
   test("a shared base reached by two paths is not a cycle", withinTenSeconds, async () => {
