@@ -73,6 +73,9 @@ type pipeMode struct {
 	name     string
 	wantExit int
 	args     []string
+	// onTerminal runs coach with a terminal on stdin: Go --suggest-project-config refuses with no terminal before it
+	// asks git anything, so only on a terminal does it reach the reads this spec holds it to (#1171).
+	onTerminal bool
 }
 
 func (site pipeSite) modes() []pipeMode {
@@ -81,15 +84,15 @@ func (site pipeSite) modes() []pipeMode {
 		suggestExit = site.suggestExitBefore244
 	}
 	modes := []pipeMode{
-		{site.name + ": --baseline", 1, []string{"codesignal", "--baseline"}},
-		{site.name + ": --base", 1, []string{"codesignal", "--base", "HEAD"}},
-		{site.name + ": --check-project", 1, []string{"codesignal", "--baseline", "--check-project", "--project-language", "typescript"}},
-		{site.name + ": --suggest-project-config", suggestExit, []string{"codesignal", "--baseline", "--suggest-project-config", "--output", "suggested.json"}},
+		{site.name + ": --baseline", 1, []string{"codesignal", "--baseline"}, false},
+		{site.name + ": --base", 1, []string{"codesignal", "--base", "HEAD"}, false},
+		{site.name + ": --check-project", 1, []string{"codesignal", "--baseline", "--check-project", "--project-language", "typescript"}, false},
+		{site.name + ": --suggest-project-config", suggestExit, []string{"codesignal", "--baseline", "--suggest-project-config", "--output", "suggested.json"}, true},
 	}
 	if site.terminalFirst {
 		return modes
 	}
-	return append(modes, pipeMode{site.name + ": --prepare-compiler", 1, []string{"codesignal", "--baseline", "--prepare-compiler", "--no-interactive", "--project-language", "typescript"}})
+	return append(modes, pipeMode{site.name + ": --prepare-compiler", 1, []string{"codesignal", "--baseline", "--prepare-compiler", "--no-interactive", "--project-language", "typescript"}, false})
 }
 
 var _ = Describe("coach codesignal: a named pipe where git expects a file under .git", func() {
@@ -115,7 +118,14 @@ var _ = Describe("coach codesignal: a named pipe where git expects a file under 
 		var scans []pipeScan
 		for _, site := range pipeSites {
 			for _, mode := range site.modes() {
-				scans = append(scans, pipeScan{name: mode.name, repo: pipedRepo(site), env: stubToolchainEnv(pathWithStubNode("v24.9.9")), args: mode.args, wantExit: mode.wantExit, question: site.question})
+				scan := pipeScan{name: mode.name, repo: pipedRepo(site), env: stubToolchainEnv(pathWithStubNode("v24.9.9")), args: mode.args, wantExit: mode.wantExit, question: site.question}
+				if mode.onTerminal {
+					master, terminal := openPTYPair()
+					DeferCleanup(master.Close)
+					DeferCleanup(terminal.Close)
+					scan.terminal = terminal
+				}
+				scans = append(scans, scan)
 			}
 		}
 
@@ -132,6 +142,8 @@ type pipeScan struct {
 	env      []string
 	args     []string
 	wantExit int
+	// terminal, when set, is the terminal coach runs with on stdin, as its controlling terminal.
+	terminal *os.File
 	// question is a regular expression that the error on stderr must match: the git question that did not answer.
 	question string
 }
@@ -150,7 +162,7 @@ func runAtOnce(scans []pipeScan, limit time.Duration) []pipeScanResult {
 		running.Add(1)
 		go func() {
 			defer running.Done()
-			stderr, exitCode, elapsed := runCoachWithin(scan.repo, scan.env, limit, scan.args...)
+			stderr, exitCode, elapsed := runCoachWithin(scan.repo, scan.env, limit, scan.terminal, scan.args...)
 			results[i] = pipeScanResult{stderr: stderr, exitCode: exitCode, elapsed: elapsed}
 		}()
 	}
@@ -183,12 +195,17 @@ func pipeProblems(scans []pipeScan, results []pipeScanResult, ceiling time.Durat
 // coach runs in a process group of its own, and the whole group is killed when coach is given up on: a git child
 // blocked on the pipe outlives a coach killed at the limit, and would otherwise keep running, and holding the
 // repository open, long after the spec (#737).
-func runCoachWithin(repo string, env []string, limit time.Duration, args ...string) (stderr []byte, exitCode int, elapsed time.Duration) {
+func runCoachWithin(repo string, env []string, limit time.Duration, terminal *os.File, args ...string) (stderr []byte, exitCode int, elapsed time.Duration) {
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	command := exec.CommandContext(ctx, commandPath, args...)
 	command.Dir, command.Env = repo, env
 	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if terminal != nil {
+		// A session leader leads its own process group too, so the group kill below still reaches git.
+		command.Stdin = terminal
+		command.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
+	}
 	command.Cancel = func() error { return syscall.Kill(-command.Process.Pid, syscall.SIGKILL) }
 	command.WaitDelay = 5 * time.Second
 	var errBuf bytes.Buffer
