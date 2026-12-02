@@ -21,7 +21,7 @@ import {
   type ReachabilityFactWire,
 } from "./protocol.js";
 import { canonicalizeCallGraph, canonicalizeReachabilityFacts } from "./reachability.js";
-import { noRouteSourcesDiagnostic } from "./reachability-no-route-sources.js";
+import { noRouteSourcesDiagnostics } from "./reachability-no-route-sources.js";
 import type { Project } from "typescript/unstable/sync";
 import { buildProjectSnapshot, toVirtualPath, type ProjectSnapshot } from "./vfs.js";
 
@@ -167,8 +167,7 @@ function runProjects(
     }
     scan.ingest(project, snapshot, opts.compiler);
   }
-  const noRouteSources = projects.length > 0 ? noRouteSourcesDiagnostic(reachSourcesVisited.size) : undefined;
-  if (noRouteSources) diagnostics.push(noRouteSources);
+  diagnostics.push(...noRouteSourcesDiagnostics(projects.length, reachSourcesVisited.size));
 
   return {
     edges: canonicalizeEdges(edges),
