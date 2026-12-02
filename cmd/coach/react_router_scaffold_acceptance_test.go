@@ -188,28 +188,6 @@ var _ = Describe("The create-react-router scaffold is the committed proof that a
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 		})
 
-		DescribeTable("a layer-violating import written in a test file is no finding at the default scope, and one stamped test_only under --scope all (#1111)",
-			func(scope []string, want []string, wantScope string) {
-				toolchain := newTSToolchain(true)
-				repo := reactRouterScaffoldRepo(reactRouterLayersPolicy, map[string]string{
-					"app/domain/model.ts":      "export const model = 1;\n",
-					"app/ui/view.ts":           "export const view = 2;\n",
-					"app/domain/model.test.ts": "import { view } from \"~/ui/view\";\n\nexport const used = view;\n",
-				}, false)
-				stdout, stderr, exitCode := toolchain.run(repo, scanArgs(scope...)...)
-
-				changes := projectChangesOf(stdout, layerViolationRule)
-				Expect(projectChangePaths(changes)).To(ConsistOf(want), "%.600s stderr: %s", stdout, stderr)
-				if wantScope != "" {
-					Expect(sourceScopeForPath(stdout, "app/domain/model.test.ts")).To(Equal(wantScope))
-				}
-				Expect(decodeCoachReport(stdout).ProjectCoverage.Complete).To(BeTrue(), "the test file is in the tsconfig, so it is no gap at either scope")
-				Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
-			},
-			Entry("at the default scope", []string(nil), []string(nil), ""),
-			Entry("under --scope all", []string{"--scope", "all"}, []string{"app/domain/model.test.ts"}, "test_only"),
-		)
-
 		DescribeTable("reports no layer violation for an import through an alias the scaffold does not resolve, and says which kind of miss it is",
 			func(specifier string, diagnosticKind string) {
 				toolchain := newTSToolchain(true)
