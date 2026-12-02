@@ -11,6 +11,7 @@ import (
 	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectcheck"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
+	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
 
@@ -82,7 +83,7 @@ func projectPackageWorkingDirectory(dir, revision string, policy policyref.Ref) 
 func runProjectPackageSetupOffer(ctx context.Context, dir, revision string, policy policyref.Ref, workingDirectory string, packageManager projectreadiness.Check, out io.Writer, reader *bufio.Reader) CompilerSetupOfferResult {
 	preview, err := BuildPreview(Choice{Kind: ChoiceProjectPackage}, packageManager, workingDirectory)
 	if err != nil {
-		return CompilerSetupOfferResult{Choice: ChoiceProjectPackage, FailureDetail: err.Error()}
+		return CompilerSetupOfferResult{Choice: ChoiceProjectPackage, FailureDetail: shellword.Display(err.Error())}
 	}
 	printSetupPreview(out, preview)
 	confirmed := promptForSetupConfirmation(out, reader)
@@ -107,7 +108,7 @@ func runProjectPackageSetupOffer(ctx context.Context, dir, revision string, poli
 
 func projectPackageSetupFailureDetail(outcome Outcome, err error) string {
 	if err != nil {
-		return err.Error()
+		return shellword.Display(err.Error())
 	}
 	if outcome.Execution.TimedOut {
 		return fmt.Sprintf("%s %s timed out", outcome.Execution.Executable, strings.Join(outcome.Execution.Args, " "))

@@ -45,18 +45,24 @@ func ResolvedMenu(readiness projectreadiness.Result, dir string, policy policyre
 	return menu
 }
 
+// routedPrepareCompiler keeps the step's own detail when the compiler check carries the unsupported-TypeScript wording: that
+// wording is the way out, and the scan prints it in place of any setup route. Otherwise the detail is the reasons nothing
+// can run, or the route the scan offers.
 func routedPrepareCompiler(action projectreadiness.NextAction, readiness projectreadiness.Result, menu Menu, policy policyref.Ref) projectreadiness.NextAction {
 	if !menuOffersChoice(menu, ChoiceProjectPackage) {
 		action.Choices = withoutPackageManagerKind(action.Choices, readiness.Checks.PackageManager.Kind)
 	}
-	switch {
-	case !menuOffersExecutableChoice(menu):
+	nothingToRun := !menuOffersExecutableChoice(menu)
+	if nothingToRun {
 		action.Executable = false
 		action.Choices = nil
-		if tstoolchain.GuidanceOf(readiness.Checks.Compiler) == "" {
-			action.Detail = noSetupChoiceDetail(menu, readiness.Checks)
-		}
-	default:
+	}
+	if tstoolchain.GuidanceOf(readiness.Checks.Compiler) != "" {
+		return action
+	}
+	if nothingToRun {
+		action.Detail = noSetupChoiceDetail(menu, readiness.Checks)
+	} else {
 		action.Detail = ScanSetupOfferRemediation(readiness.Checks.Compiler.Code, menu, policy)
 	}
 	return action

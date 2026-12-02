@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/prompt"
+	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
 )
 
 // promptForSetupConfirmation is the single-use explicit confirmation gate
@@ -52,13 +53,13 @@ func promptForCompilerSetupChoice(out io.Writer, reader *bufio.Reader, choices [
 func printSetupPreview(out io.Writer, preview Preview) {
 	fmt.Fprintln(out, "Before this setup command runs, here is exactly what it will do:")
 	fmt.Fprintf(out, "  Executable: %s\n", preview.Executable)
-	fmt.Fprintf(out, "  Arguments: %s\n", strings.Join(preview.Args, " "))
-	fmt.Fprintf(out, "  Working directory: %s\n", preview.WorkingDirectory)
-	fmt.Fprintf(out, "  Expected changes: %s\n", preview.ExpectedChanges)
-	fmt.Fprintf(out, "  Network use: %s\n", preview.NetworkDisclosure)
-	fmt.Fprintf(out, "  Lifecycle-script policy: %s\n", preview.ScriptSuppressionPolicy)
+	fmt.Fprintf(out, "  Arguments: %s\n", shellword.Display(strings.Join(preview.Args, " ")))
+	fmt.Fprintf(out, "  Working directory: %s\n", shellword.Display(preview.WorkingDirectory))
+	fmt.Fprintf(out, "  Expected changes: %s\n", shellword.Display(preview.ExpectedChanges))
+	fmt.Fprintf(out, "  Network use: %s\n", shellword.Display(preview.NetworkDisclosure))
+	fmt.Fprintf(out, "  Lifecycle-script policy: %s\n", shellword.Display(preview.ScriptSuppressionPolicy))
 	if preview.PinDisclosure != "" {
-		fmt.Fprintf(out, "  Pin disclosure: %s\n", preview.PinDisclosure)
+		fmt.Fprintf(out, "  Pin disclosure: %s\n", shellword.Display(preview.PinDisclosure))
 	}
 	fmt.Fprintf(out, "  Timeout: %s\n", preview.Timeout)
 }

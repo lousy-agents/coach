@@ -12,14 +12,14 @@ func renderProjectProvenanceSection(b *strings.Builder, prov *codesignal.Project
 		return
 	}
 	b.WriteString("\nProject provenance:\n")
-	fmt.Fprintf(b, "language: %s\n", prov.Language)
+	fmt.Fprintf(b, "language: %s\n", terminalText(prov.Language))
 	fmt.Fprintf(b, "config_digest: %s\n", prov.ConfigDigest)
 	fmt.Fprintf(b, "analyzer: %s %s (protocol %d)\n", prov.Analyzer.Version, prov.Analyzer.Digest, prov.Analyzer.ProtocolVersion)
 	if len(prov.SelectedRoots) > 0 {
-		fmt.Fprintf(b, "selected_roots: %s\n", strings.Join(prov.SelectedRoots, ", "))
+		fmt.Fprintf(b, "selected_roots: %s\n", terminalList(prov.SelectedRoots, ", "))
 	}
-	fmt.Fprintf(b, "runtime: %s %s (%s)\n", prov.Runtime.Kind, prov.Runtime.Version, prov.Runtime.Origin)
-	fmt.Fprintf(b, "compiler: %s (%s)\n", prov.Runtime.CompilerVersion, prov.Runtime.CompilerOrigin)
+	fmt.Fprintf(b, "runtime: %s %s (%s)\n", terminalText(prov.Runtime.Kind), terminalText(prov.Runtime.Version), terminalText(prov.Runtime.Origin))
+	fmt.Fprintf(b, "compiler: %s (%s)\n", terminalText(prov.Runtime.CompilerVersion), terminalText(prov.Runtime.CompilerOrigin))
 	renderPackageManagerLine(b, prov.PackageManager)
 	renderProvenanceRevision(b, "head", prov.Head)
 	if prov.Base != nil {
@@ -32,10 +32,10 @@ func renderPackageManagerLine(b *strings.Builder, pm *codesignal.ProvenancePacka
 		return
 	}
 	if pm.Version != "" {
-		fmt.Fprintf(b, "package_manager: %s %s (%s)\n", pm.Kind, pm.Version, pm.Origin)
+		fmt.Fprintf(b, "package_manager: %s %s (%s)\n", terminalText(pm.Kind), terminalText(pm.Version), terminalText(pm.Origin))
 		return
 	}
-	fmt.Fprintf(b, "package_manager: %s (%s)\n", pm.Kind, pm.Origin)
+	fmt.Fprintf(b, "package_manager: %s (%s)\n", terminalText(pm.Kind), terminalText(pm.Origin))
 }
 
 func renderProvenanceRevision(b *strings.Builder, label string, rev codesignal.ProvenanceRevision) {

@@ -47,7 +47,7 @@ var _ = Describe("coach codesignal --check-project tells a user whose dependenci
 	)
 
 	When("the declared pin is exact and supported, a lockfile names npm, and a different compiler is installed", func() {
-		It("keeps the step executable and names the terminal scan as its route, since project_package can reinstall it", func() {
+		It("keeps the step executable and carries the unsupported-TypeScript wording as the scan does, not the install instruction or the terminal route", func() {
 			repo := newTempGitRepo()
 			commitFile(repo, "package.json", fmt.Sprintf(`{"name":"app","private":true,"devDependencies":{"typescript":%q}}`+"\n", tstoolchain.SupportedTypescriptVersions[0]))
 			commitFile(repo, "package-lock.json", `{"name":"app","lockfileVersion":3}`+"\n")
@@ -62,8 +62,9 @@ var _ = Describe("coach codesignal --check-project tells a user whose dependenci
 			action, found := userInstallPrepareCompiler(doc)
 			Expect(found).To(BeTrue(), "next_actions: %+v", doc.NextActions)
 			Expect(action.Executable).To(BeTrue())
-			Expect(action.Detail).To(ContainSubstring("offers project-package setup"))
+			Expect(tstoolchain.IsUnsupportedTypescriptGuidance(action.Detail)).To(BeTrue(), "got: %s", action.Detail)
 			Expect(action.Detail).NotTo(ContainSubstring("Coach cannot install TypeScript"))
+			Expect(action.Detail).NotTo(ContainSubstring("on a terminal:"))
 		})
 	})
 
@@ -128,6 +129,22 @@ var _ = Describe("coach codesignal --check-project tells a user whose dependenci
 		Entry("the declared ^5.4.0 admits no supported version, and nothing is installed", "^5.4.0", "", "package-lock.json"),
 		Entry("no typescript is declared at all, so an install never adds one", "", "", "package-lock.json"),
 		Entry("an exact 7.0.2 is declared but another compiler is installed, which is a mismatch, not a missing compiler", "7.0.2", "5.4.0", ""),
+	)
+
+	DescribeTable("a declaration the constraint parser cannot judge is not asked to be installed; the reasons are printed",
+		func(declared string) {
+			repo := userInstallRepoDeclaring(declared, "", "package-lock.json")
+
+			doc, _ := checkProjectBothFormats(repo, userInstallPathWith("npm", "11.0.0"), "--project-config", "project.json")
+
+			action, found := userInstallPrepareCompiler(doc)
+			Expect(found).To(BeTrue(), "next_actions: %+v", doc.NextActions)
+			Expect(action.Executable).To(BeFalse())
+			Expect(action.Detail).To(HavePrefix("no compiler-setup choice is executable here: "))
+			Expect(action.Detail).NotTo(ContainSubstring("Coach cannot install TypeScript"), "an install cannot be shown to change the outcome for %q", declared)
+		},
+		Entry("a dist-tag", "latest"),
+		Entry("a workspace protocol", "workspace:*"),
 	)
 
 	When("--prepare-compiler runs on a terminal for a stock app that no flow can install for", func() {

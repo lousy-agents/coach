@@ -74,6 +74,38 @@ var _ = Describe("coach codesignal --check-project's prepare_compiler routing is
 		})
 	})
 
+	When("the declared pin is exact and supported, a lockfile names npm, and a different compiler is installed", func() {
+		It("reports the unsupported-TypeScript wording, as the scan does, and not the terminal route", func() {
+			repo := newTempGitRepo()
+			commitFile(repo, "package.json", fmt.Sprintf(`{"name":"example","version":"1.0.0","devDependencies":{"typescript":%q}}`+"\n", supported))
+			commitFile(repo, "package-lock.json", `{"name":"example","lockfileVersion":3}`+"\n")
+			commitFile(repo, "tsconfig.json", `{"compilerOptions":{}}`+"\n")
+			commitFile(repo, "project.json", `{"schema_version":"1","roots":["."]}`+"\n")
+			writeWorktreeFile(repo, "node_modules/typescript/package.json", `{"name":"typescript","version":"5.4.0"}`+"\n")
+
+			doc, _ := checkProjectBothFormats(repo, pathWithNpm(), "--project-config", "project.json")
+
+			action := prepareCompiler(doc)
+			Expect(action.Executable).To(BeTrue(), "project_package can reinstall the pinned compiler")
+			Expect(tstoolchain.IsUnsupportedTypescriptGuidance(action.Detail)).To(BeTrue(), "a mismatch's detail is the wording, as the non-terminal scan prints it; got: %s", action.Detail)
+			Expect(action.Detail).NotTo(ContainSubstring("on a terminal:"))
+		})
+	})
+
+	When("a mismatch is found under two roots that each own a manifest, so project_package is withheld", func() {
+		It("reports the unsupported-TypeScript wording, as the scan does, and not the ruled-out reasons", func() {
+			repo := repoWithPackages(map[string]string{"project.json": bothRoots})
+			writeInstalledTypescriptCompilerUnder(repo, "packages/a", "5.4.0")
+			writeInstalledTypescriptCompilerUnder(repo, "packages/b", "5.4.0")
+
+			doc, _ := checkProjectBothFormats(repo, pathWithNpm(), "--project-config", "project.json")
+
+			action := prepareCompiler(doc)
+			Expect(action.Executable).To(BeFalse())
+			Expect(tstoolchain.IsUnsupportedTypescriptGuidance(action.Detail)).To(BeTrue(), "the wording is the way out; got: %s", action.Detail)
+		})
+	})
+
 	When("two policies in one repository select different roots", func() {
 		It("decides the step from the policy that was named", func() {
 			repo := repoWithPackages(map[string]string{"one.json": oneRoot, "two.json": bothRoots})
