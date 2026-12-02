@@ -192,7 +192,7 @@ var _ = Describe("coach codesignal narrowing: the text line that says how to see
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 			text := string(stdout)
 			Expect(withheldLine(text)).To(ContainSubstring("; summary counts describe the full analysis"))
-			Expect(strings.Index(text, "Project summary:")).To(BeNumerically(">", strings.Index(text, "withheld: ")),
+			Expect(strings.Index(text, "Project summary (project findings only):")).To(BeNumerically(">", strings.Index(text, "withheld: ")),
 				"the wording must hold where the project summary prints below the withheld line")
 		})
 	})
