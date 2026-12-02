@@ -2458,11 +2458,10 @@ describe("tsconfig extends cycles (#1096)", { concurrency: false }, () => {
     ]);
     assert.equal(exitCode, 0, JSON.stringify(response));
 
-    assert.deepEqual(
-      cycleDiagnostics(response).map((d) => d.path).sort(),
-      ["a/custom.json", "b/inner/tsconfig.json"],
-      JSON.stringify(response.coverage.diagnostics),
-    );
+    const messages = cycleDiagnostics(response).map((d) => d.message);
+    assert.equal(messages.length, 2, JSON.stringify(response.coverage.diagnostics));
+    assert.ok(messages.some((m) => /a\/tsconfig\.json -> a\/custom\.json -> a\/tsconfig\.json/.test(m)), messages.join("\n"));
+    assert.ok(messages.some((m) => /b\/inner\/tsconfig\.json -> b\/outer\.json -> b\/inner\/tsconfig\.json/.test(m)), messages.join("\n"));
   });
 
   test("a cycle that crosses directories through ../ is found (#1154)", withinTenSeconds, async () => {

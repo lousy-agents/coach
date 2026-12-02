@@ -8,24 +8,45 @@ export function extendsTargets(config: string, contentByPath: ReadonlyMap<string
   const declared = parseJsonc(Buffer.from(content, "base64").toString("utf8"))?.extends;
   const specifiers = typeof declared === "string" ? [declared] : Array.isArray(declared) ? declared : [];
   return specifiers.flatMap((specifier: unknown) => {
-    const target = typeof specifier === "string" ? resolveExtends(config, specifier) : undefined;
+    const target = typeof specifier === "string" ? resolveExtends(config, specifier, contentByPath) : undefined;
     return target !== undefined && contentByPath.has(target) ? [target] : [];
   });
 }
 
 /**
  * A relative `extends` names a file beside the config, with `.json` added when it is left off; a package name or an
- * absolute path names none we hold. The two directories the compiler reads are "." and "..", which it resolves to the
- * tsconfig.json of the config's own directory and of its parent, so a config can extend itself or loop through its
- * parent that way (#1154). Nothing else resolves: "./", "./.", "../.." and a name written with a directory in it do not.
+ * absolute path names none we hold. The two directories the compiler reads are "." and "..", the config's own directory
+ * and its parent, so a config can extend itself or loop through its parent that way (#1154). Nothing else resolves: "./",
+ * "./.", "../.." and a name written with a directory in it do not.
  */
-function resolveExtends(fromConfig: string, specifier: string): string | undefined {
+function resolveExtends(fromConfig: string, specifier: string, contentByPath: ReadonlyMap<string, string>): string | undefined {
   const written = specifier.replace(/\\/g, "/");
   const directory = fromConfig.split("/").slice(0, -1);
-  if (written === ".") return [...directory, "tsconfig.json"].join("/");
-  if (written === "..") return directory.length === 0 ? undefined : [...directory.slice(0, -1), "tsconfig.json"].join("/");
+  if (written === ".") return configOfDirectory(directory, contentByPath);
+  if (written === "..") return directory.length === 0 ? undefined : configOfDirectory(directory.slice(0, -1), contentByPath);
   if (!written.startsWith("./") && !written.startsWith("../")) return undefined;
   const joined = joinSegments(directory, written.split("/"));
   if (joined === undefined) return undefined;
   return /\.json$/i.test(joined) ? joined : `${joined}.json`;
+}
+
+/**
+ * The config the compiler reads for a directory: the file its package.json "tsconfig" field names, read as an extends
+ * path (a parent directory is allowed, .json is added when left off), and the directory's tsconfig.json when the field
+ * is absent, is not a string, or names a file that is not there.
+ */
+function configOfDirectory(directory: string[], contentByPath: ReadonlyMap<string, string>): string {
+  const named = fieldTarget(directory, contentByPath);
+  return named ?? [...directory, "tsconfig.json"].join("/");
+}
+
+function fieldTarget(directory: string[], contentByPath: ReadonlyMap<string, string>): string | undefined {
+  const manifest = contentByPath.get([...directory, "package.json"].join("/"));
+  if (manifest === undefined) return undefined;
+  const field = parseJsonc(Buffer.from(manifest, "base64").toString("utf8"))?.tsconfig;
+  if (typeof field !== "string" || field === "" || field.startsWith("/")) return undefined;
+  const joined = joinSegments(directory, field.replace(/\\/g, "/").split("/"));
+  if (joined === undefined) return undefined;
+  const candidates = /\.json$/i.test(joined) ? [joined] : [joined, `${joined}.json`];
+  return candidates.find((candidate) => contentByPath.has(candidate));
 }
