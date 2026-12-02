@@ -6,10 +6,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"github.com/lousy-agents/coach/internal/tstestutil"
 )
 
 // Coach runs a TypeScript compiler only from a mise-managed install or from the project's own node_modules/typescript, and
@@ -20,8 +23,11 @@ var _ = Describe("a compiler that a link leads outside the repository to is neve
 
 	const policy = `{"schema_version":"1","roots":["%s"],"layers":[{"name":"src","prefixes":["src"]}],"forbidden_imports":[]}` + "\n"
 
-	// outsideProject is a directory outside any repository that holds a package.json that declares the supported compiler and
-	// an installed compiler whose entry point leaves a marker when it runs.
+	nativeName := fmt.Sprintf("typescript-%s-%s", runtime.GOOS, tstestutil.NPMArch())
+
+	// outsideProject is a directory outside any repository that holds a package.json that declares the supported compiler and an
+	// installed compiler whose entry point, and whose native executable, leave a marker when they run. The compiler is an ES
+	// module package, so the entry point is one too.
 	outsideProject := func() (dir, marker string) {
 		GinkgoHelper()
 		dir, err := os.MkdirTemp("", "coach-outside-*")
@@ -31,7 +37,9 @@ var _ = Describe("a compiler that a link leads outside the repository to is neve
 		installRealTypescriptCompiler(dir, true)
 		marker = filepath.Join(dir, "marker")
 		entry := filepath.Join(dir, "node_modules", "typescript", "dist", "api", "sync", "api.js")
-		Expect(os.WriteFile(entry, []byte(`require("fs").writeFileSync(`+strconv.Quote(marker)+`, "ran"); throw new Error("not a compiler");`), 0o644)).To(Succeed())
+		Expect(os.WriteFile(entry, []byte(`import { writeFileSync } from "node:fs"; writeFileSync(`+strconv.Quote(marker)+`, "ran"); throw new Error("not a compiler");`), 0o644)).To(Succeed())
+		native := filepath.Join(dir, "node_modules", "@typescript", nativeName, "lib", "tsc")
+		Expect(os.WriteFile(native, []byte("#!/bin/sh\necho ran > "+marker+"\nexit 1\n"), 0o755)).To(Succeed())
 		return dir, marker
 	}
 
@@ -60,7 +68,7 @@ var _ = Describe("a compiler that a link leads outside the repository to is neve
 		return string(stdout) + string(stderr), exitCode
 	}
 
-	refused := func(mode string, link func(repo, outside string)) {
+	refused := func(mode, named string, link func(repo, outside string)) {
 		GinkgoHelper()
 		outside, marker := outsideProject()
 		repo := insideRepo(".")
@@ -68,13 +76,16 @@ var _ = Describe("a compiler that a link leads outside the repository to is neve
 
 		output, exitCode := runAll(repo, mode)
 
+		Expect(marker).NotTo(BeAnExistingFile(), "the outside compiler ran: %.400s", output)
 		if mode == "check-project" {
 			Expect(output).NotTo(MatchRegexp(`"status":\s*"ready`), "the project is not ready on a compiler outside the repository: %.600s", output)
 		} else {
 			Expect(exitCode).NotTo(BeZero(), "a compiler outside the repository is an unavailable compiler: %.400s", output)
 		}
 		Expect(output).To(ContainSubstring("does not follow a link out of the repository"), "the refusal is named: %.600s", output)
-		Expect(marker).NotTo(BeAnExistingFile(), "the outside compiler must not have run")
+		if named != "" {
+			Expect(output).To(ContainSubstring("and "+named+" leads outside it"), "the link is named: %.600s", output)
+		}
 	}
 
 	nodeModulesLink := func(repo, outside string) {
@@ -107,21 +118,50 @@ var _ = Describe("a compiler that a link leads outside the repository to is neve
 		Expect(os.Symlink(filepath.Join(up, "node_modules"), filepath.Join(repo, "node_modules"))).To(Succeed())
 	}
 
+	// storeLink puts a copy of the compiler inside the repository, where node_modules/typescript links to it, and calls tamper on
+	// the store's directory, whose own entries are then what the compiler is made of.
+	storeLink := func(tamper func(storeRoot, outside string)) func(repo, outside string) {
+		return func(repo, outside string) {
+			GinkgoHelper()
+			store := filepath.Join(repo, "store")
+			installRealTypescriptCompiler(store, true)
+			Expect(os.MkdirAll(filepath.Join(repo, "node_modules"), 0o755)).To(Succeed())
+			Expect(os.Symlink(filepath.Join(store, "node_modules", "typescript"), filepath.Join(repo, "node_modules", "typescript"))).To(Succeed())
+			tamper(store, outside)
+		}
+	}
+	insideEntryLinksOut := storeLink(func(store, outside string) {
+		entry := filepath.Join(store, "node_modules", "typescript", "dist", "api", "sync", "api.js")
+		Expect(os.Remove(entry)).To(Succeed())
+		Expect(os.Symlink(filepath.Join(outside, "node_modules", "typescript", "dist", "api", "sync", "api.js"), entry)).To(Succeed())
+	})
+	insideNativeLinksOut := storeLink(func(store, outside string) {
+		native := filepath.Join(store, "node_modules", "@typescript", nativeName, "lib", "tsc")
+		Expect(os.Remove(native)).To(Succeed())
+		Expect(os.Symlink(filepath.Join(outside, "node_modules", "@typescript", nativeName, "lib", "tsc"), native)).To(Succeed())
+	})
+
 	DescribeTable("refused with a named cause, whichever mode asks for the compiler",
-		func(mode string, link func(repo, outside string)) { refused(mode, link) },
-		Entry("--baseline, node_modules is a link out", "baseline", nodeModulesLink),
-		Entry("--worktree, node_modules is a link out", "worktree", nodeModulesLink),
-		Entry("--check-project, node_modules is a link out", "check-project", nodeModulesLink),
-		Entry("--baseline, node_modules/typescript is a link out", "baseline", typescriptLink),
-		Entry("--worktree, node_modules/typescript is a link out", "worktree", typescriptLink),
-		Entry("--check-project, node_modules/typescript is a link out", "check-project", typescriptLink),
-		Entry("--baseline, the compiler's entry point is a link out", "baseline", entryLink),
-		Entry("--worktree, the compiler's entry point is a link out", "worktree", entryLink),
-		Entry("--check-project, the compiler's entry point is a link out", "check-project", entryLink),
-		Entry("--baseline, the compiler's package.json is a link out", "baseline", packageJSONLink),
-		Entry("--check-project, the compiler's package.json is a link out", "check-project", packageJSONLink),
-		Entry("--baseline, a link whose target is written with ..", "baseline", relativeLink),
-		Entry("--check-project, a link whose target is written with ..", "check-project", relativeLink),
+		func(mode, named string, link func(repo, outside string)) { refused(mode, named, link) },
+		Entry("--baseline, a link at the first level below the root", "baseline", "node_modules", nodeModulesLink),
+		Entry("--worktree, a link at the first level below the root", "worktree", "node_modules", nodeModulesLink),
+		Entry("--check-project, a link at the first level below the root", "check-project", "node_modules", nodeModulesLink),
+		Entry("--baseline, a link at the second level", "baseline", "node_modules/typescript", typescriptLink),
+		Entry("--worktree, a link at the second level", "worktree", "node_modules/typescript", typescriptLink),
+		Entry("--check-project, a link at the second level", "check-project", "node_modules/typescript", typescriptLink),
+		Entry("--baseline, a link at the entry file", "baseline", "", entryLink),
+		Entry("--worktree, a link at the entry file", "worktree", "", entryLink),
+		Entry("--check-project, a link at the entry file", "check-project", "", entryLink),
+		Entry("--baseline, a link at the package manifest", "baseline", "", packageJSONLink),
+		Entry("--check-project, a link at the package manifest", "check-project", "", packageJSONLink),
+		Entry("--baseline, a link whose target is written with a parent step", "baseline", "node_modules", relativeLink),
+		Entry("--check-project, a link whose target is written with a parent step", "check-project", "node_modules", relativeLink),
+		Entry("--baseline, an entry file inside an in-repository target is a link out", "baseline", "", insideEntryLinksOut),
+		Entry("--worktree, an entry file inside an in-repository target is a link out", "worktree", "", insideEntryLinksOut),
+		Entry("--check-project, an entry file inside an in-repository target is a link out", "check-project", "", insideEntryLinksOut),
+		Entry("--baseline, a native executable inside an in-repository target is a link out", "baseline", "", insideNativeLinksOut),
+		Entry("--worktree, a native executable inside an in-repository target is a link out", "worktree", "", insideNativeLinksOut),
+		Entry("--check-project, a native executable inside an in-repository target is a link out", "check-project", "", insideNativeLinksOut),
 	)
 
 	DescribeTable("a policy root that is a link out is refused, and nothing under it is read",
@@ -155,5 +195,30 @@ var _ = Describe("a compiler that a link leads outside the repository to is neve
 
 		Expect(output).NotTo(ContainSubstring("does not follow a link out of the repository"))
 		Expect(exitCode).To(BeZero(), "%.400s", output)
+	})
+	// With a compiler of another origin to fall back to, the refusal is still said: in the scan's diagnostics and, for
+	// --check-project, as a warning, so a project whose own compiler was not run never reads as an ordinary one.
+	It("says that the project's compiler was not run when mise supplies one instead", func() {
+		outside, marker := outsideProject()
+		repo := insideRepo(".")
+		nodeModulesLink(repo, outside)
+
+		stdout, stderr, exitCode := newTSToolchain(true).run(repo, "--baseline", "--project-config", "project.json", "--project-language", "typescript", "--no-interactive", "--format=json")
+		checked, _, _ := newTSToolchain(true).run(repo, "--baseline", "--check-project", "--project-config", "project.json", "--project-language", "typescript", "--format=json")
+
+		Expect(marker).NotTo(BeAnExistingFile())
+		report := decodeCoachReport(stdout)
+		Expect(report.ProjectProvenance).NotTo(BeNil(), "stdout: %.300s stderr: %s", stdout, stderr)
+		Expect(report.ProjectProvenance.Runtime.CompilerOrigin).To(Equal("mise_global"))
+		Expect(exitCode).To(BeZero(), "stderr: %s", stderr)
+		var said []string
+		for _, diagnostic := range report.Diagnostics {
+			if diagnostic.Kind == "project_compiler_not_run" {
+				said = append(said, diagnostic.Message)
+			}
+		}
+		Expect(said).To(HaveLen(1), "%+v", report.Diagnostics)
+		Expect(said[0]).To(ContainSubstring("node_modules leads outside the repository, so Coach did not run it"))
+		Expect(string(checked)).To(MatchRegexp(`"code":\s*"project_compiler_not_run"`), "%.600s", checked)
 	})
 })

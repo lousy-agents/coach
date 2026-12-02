@@ -22,7 +22,7 @@ func TestADirectoryReachedThroughALinkedParentThatLeavesIsNamed(t *testing.T) {
 
 func TestADirectoryThatCannotBeReadIsRefusedNotTrusted(t *testing.T) {
 	if os.Geteuid() == 0 {
-		t.Skip("a directory cannot be made unreadable to root")
+		t.Skip("a directory cannot be made unreadable to root; `mise run acceptance-ci-env` runs it as non-root")
 	}
 	repoReal, repo, _ := containmentFixture(t)
 	locked := filepath.Join(repo, "pkg", "locked")
