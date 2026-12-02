@@ -11,24 +11,28 @@ import (
 // is not forwarded, and the sidecar then reports the base it cannot read.
 const maxTSSidecarExtendsTargets = 256
 
+// extendsWalk is the state of one walk: the paths already forwarded or queued, and how many targets were admitted.
+type extendsWalk struct {
+	seen  map[string]bool
+	added int
+}
+
 // withExtendsTargets adds the in-repository extends targets that the collected tsconfig files reach, following chains
 // through a visited set, so a cycle is forwarded once. Roots do not limit this, because a base outside the roots still
 // shapes the program.
 func withExtendsTargets(snapshot fs.FS, paths []string) []string {
-	seen := make(map[string]bool, len(paths))
+	walk := &extendsWalk{seen: make(map[string]bool, len(paths))}
 	var queue []string
 	for _, p := range paths {
-		seen[p] = true
+		walk.seen[p] = true
 		if isTSConfigBasename(path.Base(p)) {
 			queue = append(queue, p)
 		}
 	}
-	added := 0
 	for len(queue) > 0 {
 		config := queue[0]
 		queue = queue[1:]
-		var admitted []string
-		admitted, added = admitExtendsTargets(extendsTargetsOf(snapshot, config), seen, added)
+		admitted := walk.admit(extendsTargetsOf(snapshot, config))
 		paths = append(paths, admitted...)
 		queue = append(queue, admitted...)
 	}
@@ -36,18 +40,18 @@ func withExtendsTargets(snapshot fs.FS, paths []string) []string {
 	return paths
 }
 
-// admitExtendsTargets returns the targets not yet seen, marking each one seen, until the cap is reached.
-func admitExtendsTargets(targets []string, seen map[string]bool, added int) ([]string, int) {
+// admit returns the targets not yet seen, marking each one seen, until the cap is reached.
+func (w *extendsWalk) admit(targets []string) []string {
 	var admitted []string
 	for _, target := range targets {
-		if seen[target] || added >= maxTSSidecarExtendsTargets {
+		if w.seen[target] || w.added >= maxTSSidecarExtendsTargets {
 			continue
 		}
-		seen[target] = true
+		w.seen[target] = true
 		admitted = append(admitted, target)
-		added++
+		w.added++
 	}
-	return admitted, added
+	return admitted
 }
 
 func isTSConfigBasename(base string) bool {
