@@ -99,4 +99,10 @@ var _ = Describe("the text report escapes a repository value it prints (#1115)",
 		Expect(forgedLine).To(BeNumerically(">=", 0), "the continuation is printed: %q", out)
 		Expect(lines[forgedLine]).To(HavePrefix("  "), "a repository continuation starts indented, never at a report line's column: %q", out)
 	})
+
+	It("shows a machine-evidence layer name escaped in full, newline included", func() {
+		report := &codesignal.Report{Signals: []codesignal.Signal{{RuleID: "r", Severity: "medium", MachineEvidence: map[string]string{"layer_from": hostile}}}}
+
+		expectEscaped(ReportText(report))
+	})
 })

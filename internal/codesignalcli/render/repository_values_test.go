@@ -88,7 +88,7 @@ func repositoryValueRows() []repositoryValueRow {
 		{"file-local signal recommendation", true, func(b *strings.Builder, v string) {
 			renderSignal(b, codesignal.Signal{Recommendation: v})
 		}},
-		{"file-local signal machine evidence", true, func(b *strings.Builder, v string) {
+		{"file-local signal machine evidence", false, func(b *strings.Builder, v string) {
 			renderSignal(b, codesignal.Signal{MachineEvidence: map[string]string{"name": v}})
 		}},
 		{"file-local signal related location", false, func(b *strings.Builder, v string) {
