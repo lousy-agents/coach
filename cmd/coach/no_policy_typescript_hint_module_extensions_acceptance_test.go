@@ -10,7 +10,8 @@ import (
 
 // The next-step line for a TypeScript repository with no project policy (no_policy_typescript_hint_acceptance_test.go)
 // counts a tracked .mts or .cts source as TypeScript, as the scan does (#1065, Task B), and a declaration file of any of the
-// three extensions as none, because it declares types and the scan reads nothing in it.
+// three extensions as none, because it declares types and the scan reads nothing in it. A source under node_modules or a
+// dot-prefixed directory counts as none either, because tsc skips it and the scan never counts it as first-party.
 var _ = Describe("The no-policy hint for a repository whose only TypeScript is a .mts or .cts file", func() {
 	hintFor := func(tracked string) string {
 		repo := newTempGitRepo()
@@ -33,6 +34,7 @@ var _ = Describe("The no-policy hint for a repository whose only TypeScript is a
 		Entry("for a .mts source", "src/a.mts"),
 		Entry("for a .cts source", "src/a.cts"),
 		Entry("for a .ts source, the control that passes before the change", "src/a.ts"),
+		Entry("for a .ts source under vendor, which tsc does not skip, as the scan counts it", "vendor/a.ts"),
 	)
 
 	DescribeTable("prints no line",
@@ -43,5 +45,7 @@ var _ = Describe("The no-policy hint for a repository whose only TypeScript is a
 		Entry("for a .d.cts declaration file alone", "src/types.d.cts"),
 		Entry("for a .d.ts declaration file alone, as for the other two", "src/types.d.ts"),
 		Entry("for a .mjs file, which is JavaScript", "src/a.mjs"),
+		Entry("for a .ts source under node_modules, which tsc skips and the scan does not count", "node_modules/pkg/index.ts"),
+		Entry("for a .ts source under a dot-prefixed directory, which tsc skips and the scan does not count", ".cache/a.ts"),
 	)
 })
