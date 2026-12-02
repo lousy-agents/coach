@@ -1,4 +1,5 @@
-import { frameworkTypesResolved, importedModuleSpecifier, registryFrameworkOf } from "./reachability-framework-types.js";
+import { frameworkTypesResolved, registryFrameworkOf } from "./reachability-framework-types.js";
+import { importedModuleSpecifier } from "./reachability-import-specifiers.js";
 import { receiverHasMethod } from "./reachability-handler-like.js";
 import { GAP_UNTRACED_ROUTE_RECEIVER } from "./reachability-registry.js";
 import { looksLikeRouteRegistration } from "./reachability-route-shape.js";
