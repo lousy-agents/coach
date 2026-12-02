@@ -115,7 +115,9 @@ function supportProblems(scaffold, directory) {
   if (!existsSync(manifestPath)) return ["manifest.json is missing"];
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
   const problems = [];
-  if (scaffold.support === undefined) problems.push("scaffolds.json marks no support for this scaffold");
+  if (scaffold.support !== "supported" && scaffold.support !== "unsupported") problems.push(`scaffolds.json marks support ${JSON.stringify(scaffold.support)}, not "supported" or "unsupported"`);
+  if (scaffold.support === "unsupported" && !(scaffold.reason ?? "").trim()) problems.push("an unsupported scaffold needs a reason in scaffolds.json");
+  if (scaffold.support === "supported" && scaffold.reason) problems.push("a supported scaffold has no reason");
   if (manifest.support !== scaffold.support) problems.push(`manifest support is ${JSON.stringify(manifest.support)}, scaffolds.json says ${JSON.stringify(scaffold.support)}`);
   if ((manifest.reason ?? "") !== (scaffold.reason ?? "")) problems.push("manifest reason differs from scaffolds.json");
   return problems;
