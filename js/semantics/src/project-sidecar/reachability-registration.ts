@@ -1,22 +1,10 @@
 import type * as astns from "typescript/unstable/ast";
 
+import { optionsRouteShape, useShape } from "./reachability-registration-forms.js";
+import { isLiteralPath, pathLabel, type ReceiverJudge, type RegistrationShape } from "./reachability-registration-shape.js";
 import { ROUTE_REGISTRATION_METHODS } from "./reachability-registry.js";
 
-export interface RegistrationShape {
-  callee: astns.PropertyAccessExpression;
-  /** The path as written, or "" when the registration has none: it names an inline handler's id. */
-  route: string;
-  /** Index, among the call's arguments, of the first function the request may reach. */
-  firstHandler: number;
-}
-
-/** What the checker says about an expression, which the shape of a registration depends on. */
-export interface ReceiverJudge {
-  /** The expression is typed by Express's own declarations. */
-  isExpress(expression: astns.Expression): boolean;
-  /** The expression has a string type, so it can only be a path. */
-  isStringTyped(expression: astns.Expression): boolean;
-}
+export type { ReceiverJudge, RegistrationShape };
 
 /**
  * How a route is registered. `<receiver>.<verb>(path, ...handlers)` and `<receiver>.route(path).<verb>(...handlers)`,
@@ -44,39 +32,6 @@ export function registrationShape(
   return route === undefined || call.arguments.length === 0 ? undefined : { callee, route, firstHandler: 0 };
 }
 
-function useShape(
-  call: astns.CallExpression,
-  callee: astns.PropertyAccessExpression,
-  ast: typeof astns,
-  sf: astns.SourceFile,
-  judge: ReceiverJudge,
-): RegistrationShape | undefined {
-  if (call.arguments.length === 0 || !judge.isExpress(callee.expression)) return undefined;
-  const first = call.arguments[0];
-  const hasPath = isLiteralPath(first, ast) || ast.isRegularExpressionLiteral(first) || ast.isArrayLiteralExpression(first) || judge.isStringTyped(first);
-  return hasPath ? { callee, route: pathLabel(first, ast, sf), firstHandler: 1 } : { callee, route: "", firstHandler: 0 };
-}
-
-function optionsRouteShape(
-  call: astns.CallExpression,
-  callee: astns.PropertyAccessExpression,
-  ast: typeof astns,
-  sf: astns.SourceFile,
-): RegistrationShape | undefined {
-  const options = call.arguments[0];
-  if (call.arguments.length !== 1 || !ast.isObjectLiteralExpression(options)) return undefined;
-  return { callee, route: optionsUrl(options, ast), firstHandler: 0 };
-}
-
-function optionsUrl(options: astns.ObjectLiteralExpression, ast: typeof astns): string {
-  for (const member of options.properties) {
-    if (ast.isPropertyAssignment(member) && ast.isIdentifier(member.name) && member.name.text === "url" && isLiteralPath(member.initializer, ast)) {
-      return member.initializer.text;
-    }
-  }
-  return "";
-}
-
 function chainedRoute(receiver: astns.Expression, ast: typeof astns, sf: astns.SourceFile, judge: ReceiverJudge): string | undefined {
   let current = receiver;
   while (ast.isCallExpression(current) && ast.isPropertyAccessExpression(current.expression)) {
@@ -91,13 +46,4 @@ function chainedRoute(receiver: astns.Expression, ast: typeof astns, sf: astns.S
     current = callee.expression;
   }
   return undefined;
-}
-
-function isLiteralPath(node: astns.Node | undefined, ast: typeof astns): node is astns.StringLiteral | astns.NoSubstitutionTemplateLiteral {
-  return node !== undefined && (ast.isStringLiteral(node) || ast.isNoSubstitutionTemplateLiteral(node));
-}
-
-function pathLabel(node: astns.Expression, ast: typeof astns, sf: astns.SourceFile): string {
-  if (isLiteralPath(node, ast)) return node.text;
-  return sf.text.slice(node.getStart(sf), node.end).replace(/\s+/g, " ").trim();
 }

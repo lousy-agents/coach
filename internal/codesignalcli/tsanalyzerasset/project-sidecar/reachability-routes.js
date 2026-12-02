@@ -1,7 +1,8 @@
 import { containsDynamicImport } from "./reachability-dynamic.js";
 import { GAP_DYNAMIC_IMPORT, GAP_UNRESOLVED_HANDLER } from "./reachability-registry.js";
 import { isExpressTyped } from "./reachability-express.js";
-import { handlerCandidates, isCallToPackage } from "./reachability-handler-arguments.js";
+import { handlerCandidates } from "./reachability-handler-arguments.js";
+import { isCallToPackage } from "./reachability-package-call.js";
 import { registrationShape } from "./reachability-registration.js";
 import { handlerSourceId, resolveHandlerFunction } from "./reachability-handler.js";
 import { walkSourceForReachability } from "./reachability-walk.js";

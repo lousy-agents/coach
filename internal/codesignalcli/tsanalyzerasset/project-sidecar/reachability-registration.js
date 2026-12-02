@@ -1,3 +1,5 @@
+import { optionsRouteShape, useShape } from "./reachability-registration-forms.js";
+import { isLiteralPath, pathLabel } from "./reachability-registration-shape.js";
 import { ROUTE_REGISTRATION_METHODS } from "./reachability-registry.js";
 /**
  * How a route is registered. `<receiver>.<verb>(path, ...handlers)` and `<receiver>.route(path).<verb>(...handlers)`,
@@ -23,27 +25,6 @@ export function registrationShape(call, ast, sf, judge) {
     const route = chainedRoute(callee.expression, ast, sf, judge);
     return route === undefined || call.arguments.length === 0 ? undefined : { callee, route, firstHandler: 0 };
 }
-function useShape(call, callee, ast, sf, judge) {
-    if (call.arguments.length === 0 || !judge.isExpress(callee.expression))
-        return undefined;
-    const first = call.arguments[0];
-    const hasPath = isLiteralPath(first, ast) || ast.isRegularExpressionLiteral(first) || ast.isArrayLiteralExpression(first) || judge.isStringTyped(first);
-    return hasPath ? { callee, route: pathLabel(first, ast, sf), firstHandler: 1 } : { callee, route: "", firstHandler: 0 };
-}
-function optionsRouteShape(call, callee, ast, sf) {
-    const options = call.arguments[0];
-    if (call.arguments.length !== 1 || !ast.isObjectLiteralExpression(options))
-        return undefined;
-    return { callee, route: optionsUrl(options, ast), firstHandler: 0 };
-}
-function optionsUrl(options, ast) {
-    for (const member of options.properties) {
-        if (ast.isPropertyAssignment(member) && ast.isIdentifier(member.name) && member.name.text === "url" && isLiteralPath(member.initializer, ast)) {
-            return member.initializer.text;
-        }
-    }
-    return "";
-}
 function chainedRoute(receiver, ast, sf, judge) {
     let current = receiver;
     while (ast.isCallExpression(current) && ast.isPropertyAccessExpression(current.expression)) {
@@ -60,13 +41,5 @@ function chainedRoute(receiver, ast, sf, judge) {
         current = callee.expression;
     }
     return undefined;
-}
-function isLiteralPath(node, ast) {
-    return node !== undefined && (ast.isStringLiteral(node) || ast.isNoSubstitutionTemplateLiteral(node));
-}
-function pathLabel(node, ast, sf) {
-    if (isLiteralPath(node, ast))
-        return node.text;
-    return sf.text.slice(node.getStart(sf), node.end).replace(/\s+/g, " ").trim();
 }
 //# sourceMappingURL=reachability-registration.js.map
