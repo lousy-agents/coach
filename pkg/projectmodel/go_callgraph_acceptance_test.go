@@ -13,6 +13,16 @@ import (
 	"github.com/lousy-agents/coach/pkg/projectmodel"
 )
 
+func callFactsFrom(result projectmodel.CallGraphResult, from string) []projectmodel.CallFact {
+	var facts []projectmodel.CallFact
+	for _, fact := range result.CallFacts {
+		if fact.From == from {
+			facts = append(facts, fact)
+		}
+	}
+	return facts
+}
+
 func hasCallGraphDiagnostic(diags []projectmodel.Diagnostic, code string) bool {
 	for _, d := range diags {
 		if d.Code == code {
@@ -92,13 +102,7 @@ func CallInterface(g Greeter) { g.Greet() }
 			result, err := projectmodel.BuildGoCallGraph(context.Background(), snapshot, projectmodel.CallGraphOptions{})
 			Expect(err).NotTo(HaveOccurred())
 
-			var fromCall []projectmodel.CallFact
-			for _, f := range result.CallFacts {
-				if f.From == "example.com/callgraphdispatch.CallInterface" {
-					fromCall = append(fromCall, f)
-				}
-			}
-			Expect(fromCall).To(Equal([]projectmodel.CallFact{
+			Expect(callFactsFrom(result, "example.com/callgraphdispatch.CallInterface")).To(Equal([]projectmodel.CallFact{
 				{From: "example.com/callgraphdispatch.CallInterface", To: "(*example.com/callgraphdispatch.French).Greet"},
 				{From: "example.com/callgraphdispatch.CallInterface", To: "(example.com/callgraphdispatch.English).Greet"},
 			}))
@@ -129,13 +133,7 @@ func Use(f finder) { f.Find("1") }
 			result, err := projectmodel.BuildGoCallGraph(ctx, snapshot, projectmodel.CallGraphOptions{})
 			Expect(err).NotTo(HaveOccurred())
 
-			var fromUse []projectmodel.CallFact
-			for _, f := range result.CallFacts {
-				if f.From == "example.com/callgraphselfembed.Use" {
-					fromUse = append(fromUse, f)
-				}
-			}
-			Expect(fromUse).To(Equal([]projectmodel.CallFact{{From: "example.com/callgraphselfembed.Use", To: "(example.com/callgraphselfembed.leaf).Find"}}))
+			Expect(callFactsFrom(result, "example.com/callgraphselfembed.Use")).To(Equal([]projectmodel.CallFact{{From: "example.com/callgraphselfembed.Use", To: "(example.com/callgraphselfembed.leaf).Find"}}))
 			Expect(result.Coverage.Complete).To(BeTrue())
 		}, SpecTimeout(60*time.Second))
 	})
@@ -228,9 +226,7 @@ func Use(f finder) { f.Find("1") }
 				projectmodel.CallFact{From: "example.com/callgraphsyntheticwrapper.CallBound", To: "(example.com/callgraphsyntheticwrapper.Greeter).Greet"},
 				projectmodel.CallFact{From: "(example.com/callgraphsyntheticwrapper.Greeter).Greet", To: "example.com/callgraphsyntheticwrapper.Target"},
 			))
-			for _, f := range result.CallFacts {
-				Expect(f.To).NotTo(ContainSubstring("$bound"), "got %+v", result.CallFacts)
-			}
+			Expect(result.CallFacts).NotTo(ContainElement(HaveField("To", ContainSubstring("$bound"))))
 			Expect(hasCallGraphDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagCallUnresolvedSyntheticWrapper)).To(BeFalse(), "got %+v", result.Coverage.Diagnostics)
 			Expect(result.Coverage.Counts).To(HaveKeyWithValue("unresolved_synthetic_wrapper", 0))
 			Expect(result.Coverage.Complete).To(BeTrue())

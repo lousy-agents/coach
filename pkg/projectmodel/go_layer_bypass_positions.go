@@ -55,7 +55,7 @@ func (a *layerBypassPositionAcc) addFunctions(ctx context.Context, root loadedGo
 			a.diagnostics = append(a.diagnostics, Diagnostic{Code: DiagLayerBypassBudgetExceeded, Path: root.dir})
 			return
 		}
-		pos, ok := fnPosition(a.tempDir, writtenFunction(fn))
+		pos, ok := fnPosition(a.tempDir, fn)
 		if !ok {
 			continue
 		}

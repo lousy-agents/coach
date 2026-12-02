@@ -8,11 +8,10 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-const goBypassBoundLine = "layer-bypass search: follows direct, method and interface calls; calls through a function value (a method value passed as a callback, or a func-typed field) are not followed"
+const goBypassBoundLine = "layer-bypass search: follows direct, method and interface calls; calls through a function value (a method value passed as a callback, or a func-typed field), through reflection, or from a framework that runs a registered handler are not followed"
 
 const firstScreenPolicyWithoutRequiredLayer = `{"schema_version":"1","roots":["."],"layers":[{"name":"handlers","prefixes":["pkg/handlers"]},{"name":"service","prefixes":["pkg/service"]},{"name":"db","prefixes":["pkg/db"]}],"forbidden_imports":[{"from":"handlers","to":"db"}]}`
 
-// lineAfter is the line that follows the first line starting with prefix, or "" when there is none.
 func lineAfter(text, prefix string) string {
 	lines := strings.Split(text, "\n")
 	for i, line := range lines {

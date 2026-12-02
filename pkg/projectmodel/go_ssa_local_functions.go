@@ -19,8 +19,7 @@ func sortedLocalFunctions(prog *ssa.Program, localPkgPaths map[string]bool) []*s
 		if fn.Blocks == nil {
 			continue
 		}
-		written := writtenFunction(fn)
-		if written.Pkg == nil || !localPkgPaths[written.Pkg.Pkg.Path()] {
+		if !localPkgPaths[writtenPackagePath(fn)] {
 			continue
 		}
 		out = append(out, fn)
@@ -32,12 +31,20 @@ func sortedLocalFunctions(prog *ssa.Program, localPkgPaths map[string]bool) []*s
 // graphNodeID is the call-graph identity of fn: the RelString(nil) of the function as written, so every instantiation of
 // a generic function is one node, named and positioned by its declaration.
 func graphNodeID(fn *ssa.Function) string {
-	return writtenFunction(fn).RelString(nil)
+	if origin := fn.Origin(); origin != nil {
+		return origin.RelString(nil)
+	}
+	return fn.RelString(nil)
 }
 
-func writtenFunction(fn *ssa.Function) *ssa.Function {
+// writtenPackagePath is the path of the package fn was written in, or "" for a compiler-generated function written in
+// none.
+func writtenPackagePath(fn *ssa.Function) string {
 	if origin := fn.Origin(); origin != nil {
-		return origin
+		fn = origin
 	}
-	return fn
+	if fn.Pkg == nil {
+		return ""
+	}
+	return fn.Pkg.Pkg.Path()
 }

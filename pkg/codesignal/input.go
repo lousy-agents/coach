@@ -100,7 +100,7 @@ type Input struct {
 	BaseReachabilityCoverage *domain.Coverage `json:"base_reachability_coverage,omitempty"`
 
 	// BypassSearchBound is the text report's statement of which calls the layer-bypass search follows. It stays out of
-	// JSON: a Go report carries no provenance yet to hold it (#1211).
+	// JSON: a Go report carries no provenance yet to hold it.
 	BypassSearchBound string `json:"-"`
 }
 

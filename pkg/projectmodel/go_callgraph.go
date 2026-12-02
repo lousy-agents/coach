@@ -14,10 +14,9 @@ import (
 // uses the same StaticCallee()/IsInvoke() definition
 // golang.org/x/tools/go/callgraph/static.CallGraph uses; that package is
 // also invoked directly, and its node count is recorded in
-// Coverage.Counts["callgraph_static_nodes"] as a cross-check. Version 2
-// follows compiler-generated wrappers to the method they wrap and resolves
-// interface calls by class hierarchy analysis (see calleeResolver). The
-// version suffix is pinned to go.mod's golang.org/x/tools requirement; see
+// Coverage.Counts["callgraph_static_nodes"] as a cross-check. Compiler-generated
+// wrappers resolve to the method they wrap and interface calls to their
+// implementations (see calleeResolver). The version suffix is pinned to go.mod's golang.org/x/tools requirement; see
 // TestCallGraphAlgorithmVersionMatchesGoMod, which fails if they drift.
 const CallGraphAlgorithm = "go-callgraph-static@2+golang.org/x/tools@v0.53.0"
 

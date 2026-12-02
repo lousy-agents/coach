@@ -57,13 +57,22 @@ func classifyCallSite(fn *ssa.Function, site ssa.CallInstruction, tempDir string
 		resolved = callees.staticCall(callee)
 	}
 
+	return classifyResolved(graphNodeID(fn), resolved, sitePath, func(target *ssa.Function) []Diagnostic {
+		return frameworkRegistrationDiagnostics(target, common, sitePath, httpHandlerIface)
+	})
+}
+
+// classifyResolved turns what a call from the node from resolved to into CallFacts and diagnostics: a call that
+// reaches nothing and no wrapper is an interface call with no implementation, and the wrappers it could not follow are
+// one diagnostic naming them all.
+func classifyResolved(from string, resolved resolvedCallees, sitePath string, registration func(target *ssa.Function) []Diagnostic) callSiteClassification {
 	if len(resolved.targets) == 0 && len(resolved.unresolved) == 0 {
 		return callSiteClassification{Diagnostics: []Diagnostic{{Code: DiagCallUnresolvedInterface, Path: sitePath}}}
 	}
 	var result callSiteClassification
 	for _, target := range resolved.targets {
-		result.Facts = append(result.Facts, CallFact{From: graphNodeID(fn), To: graphNodeID(target)})
-		result.Diagnostics = append(result.Diagnostics, frameworkRegistrationDiagnostics(target, common, sitePath, httpHandlerIface)...)
+		result.Facts = append(result.Facts, CallFact{From: from, To: graphNodeID(target)})
+		result.Diagnostics = append(result.Diagnostics, registration(target)...)
 	}
 	if len(resolved.unresolved) > 0 {
 		result.Diagnostics = append(result.Diagnostics, unresolvedWrapperDiagnostic(resolved.unresolved, sitePath))

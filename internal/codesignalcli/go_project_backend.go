@@ -178,7 +178,7 @@ func (b *goProjectBackend) Analyze(ctx context.Context, req ProjectBackendReques
 
 // goLayerBypassSearchBound is what projectmodel.BuildGoLayerBypass's call graph follows: a call through a function value
 // has no statically known callee, so a bypass through one is not found (#1208).
-const goLayerBypassSearchBound = "follows direct, method and interface calls; calls through a function value (a method value passed as a callback, or a func-typed field) are not followed"
+const goLayerBypassSearchBound = "follows direct, method and interface calls; calls through a function value (a method value passed as a callback, or a func-typed field), through reflection, or from a framework that runs a registered handler are not followed"
 
 // goRevisionEvaluation is what evaluateRevision observes at one revision.
 type goRevisionEvaluation struct {
