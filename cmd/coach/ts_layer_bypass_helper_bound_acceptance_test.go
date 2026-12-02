@@ -9,6 +9,8 @@ import (
 // Prisma sink. The depth-1 walk does not follow that call, so the bypass search can see only the handler's own body.
 const tsBoundedHelperHandlerFile = "import { allUsers } from \"../util/users\";\n\ninterface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\n\nexport async function getUsers(req: unknown, res: unknown): Promise<void> {\n  const users = await allUsers();\n  console.log(users, req, res);\n}\napp.get(\"/users\", getUsers);\n"
 
+const tsCleanHandlerFile = "interface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\n\nexport function health(req: unknown, res: unknown): number {\n  return 1 + 1;\n}\napp.get(\"/health\", health);\n"
+
 const tsBoundedHelperFile = "import { PrismaClient } from \"@prisma/client\";\n\nconst prisma = new PrismaClient();\n\nexport async function allUsers(): Promise<unknown[]> {\n  return prisma.user.findMany();\n}\n"
 
 // boundedBypassRepo commits a TypeScript project whose required service layer is matched, with the Prisma sink vendored
@@ -59,6 +61,32 @@ var _ = Describe("coach codesignal --project-language typescript with a required
 		It("still prints the first-screen bypass line whenever a required_layer rule ran", func() {
 			Expect(firstScreenOf(string(text))).To(ContainSubstring("project coverage: complete"), "%q", firstScreenOf(string(text)))
 			Expect(firstScreenOf(string(text))).To(ContainSubstring("layer bypass: checks only calls in the handler's own body"), "the no-gap first screen names the bound: %q", firstScreenOf(string(text)))
+		})
+	})
+
+	When("a route handler calls nothing that reaches the sink, with no gap and no bypass", func() {
+		var stdout, text []byte
+		var exitCode int
+
+		BeforeEach(func() {
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/clean.ts": tsCleanHandlerFile})
+			stdout, _, exitCode = runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--fail-on-incomplete-coverage", "--format=json")
+			text, _, _ = runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--fail-on-incomplete-coverage", "--format=text")
+		})
+
+		It("exits 0 with no architecture.layer_bypass", func() {
+			Expect(exitCode).To(Equal(0))
+			Expect(projectChangeRuleIDs(decodeCoachReport(stdout).ProjectChanges)).NotTo(HaveKey("architecture.layer_bypass"))
+		})
+
+		It("keeps the bypass phase complete, because there is no gap to bound it", func() {
+			report := decodeCoachReport(stdout)
+			Expect(report.ProjectProvenance).NotTo(BeNil())
+			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"))
+		})
+
+		It("prints the full no-finding line on the first screen", func() {
+			Expect(firstScreenOf(string(text))).To(ContainSubstring("layer bypass: checks only calls in the handler's own body; no direct bypass found"), "%q", firstScreenOf(string(text)))
 		})
 	})
 
