@@ -45,7 +45,7 @@ func evaluate(run gitrepo.Runner, sources tstoolchain.CompilerSources, dir, revi
 	if err != nil {
 		return projectreadiness.Result{}, err
 	}
-	runtime := tstoolchain.CheckNode()
+	runtime := tstoolchain.CheckNode(tstoolchain.WorktreeRoot(dir))
 	node := tstoolchain.NodeCompatibilityMirror(runtime)
 	compiler := tstoolchain.ResolveCompiler(sources, dir, roots)
 	packageManager := pkgmanager.Check(dir, roots, policyCheck.State == projectreadiness.Pass)

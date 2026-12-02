@@ -488,6 +488,8 @@ Coach's supported Node majors are exactly `24` and `26`. Any other major is the
 `node_unsupported` readiness gap. `@lousy-agents/coach-semantics` declares this
 as `engines.node: "^24 || ^26"`.
 
+Coach checks the first `node` on `PATH`, started outside the repository, so a node that the repository pins for itself is not the node it checks. When that node fails the check (missing, unsupported or unverifiable) and the repository pins one in `mise.toml`, `.tool-versions`, `.nvmrc` or `.node-version`, the `runtime` check's detail says `<file> pins node, but Coach does not read it to choose the node it checks`, so the failure is not left without a cause.
+
 `--prepare-compiler` is a consented, interactive mise TypeScript compiler-setup
 session (requires a TTY, and refuses otherwise). It prompts before installing. It
 also refuses, naming the gap without opening a menu, when the readiness gap is

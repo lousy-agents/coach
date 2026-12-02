@@ -54,7 +54,17 @@ const (
 	nodeCheckOrigin = "path"
 )
 
-func CheckNode() projectreadiness.Check {
+// CheckNode is the check of the node that Coach starts, which is found outside the repository at worktreeRoot. A node that fails
+// the check is told with the file of the repository that pins one, since the pin is not what was checked.
+func CheckNode(worktreeRoot string) projectreadiness.Check {
+	check := checkHostNode()
+	if check.State == projectreadiness.Fail {
+		check.Detail = joinedDetail(check.Detail, repositoryPinDetail(worktreeRoot))
+	}
+	return check
+}
+
+func checkHostNode() projectreadiness.Check {
 	rawVersion, major, err := detectHostNodeMajor()
 	if err != nil {
 		if errors.Is(err, errNodeNotFound) {
@@ -66,6 +76,21 @@ func CheckNode() projectreadiness.Check {
 		return projectreadiness.Check{State: projectreadiness.Fail, Code: projectreadiness.GapNodeUnsupported, Kind: NodeCheckKind, Origin: nodeCheckOrigin, Version: rawVersion}
 	}
 	return projectreadiness.Check{State: projectreadiness.Pass, Kind: NodeCheckKind, Origin: nodeCheckOrigin, Version: rawVersion}
+}
+
+func repositoryPinDetail(worktreeRoot string) string {
+	file := repositoryNodePin(worktreeRoot)
+	if file == "" {
+		return ""
+	}
+	return file + " pins node, but Coach does not read it to choose the node it checks, which is the first one on PATH: put a supported node there, or choose it for your user with your version manager"
+}
+
+func joinedDetail(first, second string) string {
+	if first == "" || second == "" {
+		return first + second
+	}
+	return first + "; " + second
 }
 
 // A separate, smaller bound: maxHostNodeVersionProbeOutput (4 KiB) sizes the
