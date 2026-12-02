@@ -6,8 +6,7 @@ import (
 )
 
 // includeMatches reports whether a TypeScript include or files entry reaches rel, a path relative to the config's
-// directory. A pattern that names a directory reaches everything beneath it. `*` and `?` match within one segment, and
-// `**` matches any number of segments.
+// directory. A pattern whose last segment has no wildcard and no extension is taken as a directory, so it reaches everything beneath it.
 func includeMatches(pattern, rel string) bool {
 	pattern = path.Clean(strings.TrimPrefix(pattern, "./"))
 	if pattern == "." {
