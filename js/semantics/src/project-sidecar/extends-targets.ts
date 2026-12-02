@@ -31,9 +31,12 @@ function resolveExtends(fromConfig: string, specifier: string, contentByPath: Re
 }
 
 /**
- * The config the compiler reads for a directory: the file its package.json "tsconfig" field names, read as an extends
- * path (a parent directory is allowed, .json is added when left off), and the directory's tsconfig.json when the field
- * is absent, is not a string, or names a file that is not there.
+ * The config the compiler reads for a directory: the file its package.json "tsconfig" field names, and the directory's
+ * tsconfig.json when the field is absent, is not a string, or names nothing the request holds. tsc reads the field as an
+ * extends path, which it verifies with --showConfig (#1154): a name ending in ".json" is that file, any other name is that
+ * name with ".json" added, and when no such file is there it is a directory that reads its tsconfig.json; a name that
+ * ends in a slash is only the directory. A parent directory is allowed, and the file is read as JSON, not JSONC: comments
+ * in the package.json make tsc ignore the field. An extensionless file and an upper-case ".JSON" are not followed.
  */
 function configOfDirectory(directory: string[], contentByPath: ReadonlyMap<string, string>): string {
   const named = fieldTarget(directory, contentByPath);
@@ -43,10 +46,25 @@ function configOfDirectory(directory: string[], contentByPath: ReadonlyMap<strin
 function fieldTarget(directory: string[], contentByPath: ReadonlyMap<string, string>): string | undefined {
   const manifest = contentByPath.get([...directory, "package.json"].join("/"));
   if (manifest === undefined) return undefined;
-  const field = parseJsonc(Buffer.from(manifest, "base64").toString("utf8"))?.tsconfig;
+  const field = strictJson(Buffer.from(manifest, "base64").toString("utf8"))?.tsconfig;
   if (typeof field !== "string" || field === "" || field.startsWith("/")) return undefined;
-  const joined = joinSegments(directory, field.replace(/\\/g, "/").split("/"));
+  const written = field.replace(/\\/g, "/");
+  const joined = joinSegments(directory, written.split("/"));
   if (joined === undefined) return undefined;
-  const candidates = /\.json$/i.test(joined) ? [joined] : [joined, `${joined}.json`];
-  return candidates.find((candidate) => contentByPath.has(candidate));
+  return fieldCandidates(written, joined).find((candidate) => contentByPath.has(candidate));
+}
+
+function fieldCandidates(written: string, joined: string): string[] {
+  const asDirectory = `${joined}/tsconfig.json`;
+  if (written.endsWith("/")) return [asDirectory];
+  return joined.endsWith(".json") ? [joined, asDirectory] : [`${joined}.json`, asDirectory];
+}
+
+function strictJson(text: string): Record<string, unknown> | undefined {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return typeof parsed === "object" && parsed !== null ? (parsed as Record<string, unknown>) : undefined;
+  } catch {
+    return undefined;
+  }
 }

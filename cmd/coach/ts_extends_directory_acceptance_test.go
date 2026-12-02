@@ -56,6 +56,7 @@ var _ = Describe("coach codesignal --project-language typescript reads an extend
 			"package.json":      tsRootPackageJSON(`{"tsconfig":"./sub"}`),
 			"tsconfig.json":     `{"extends":".","include":["src"]}`,
 			"sub/tsconfig.json": `{"compilerOptions":{"strict":true}}`,
+			"sub/s.ts":          "export const s = 1;\n",
 		})
 
 		Expect(codes).NotTo(ContainElement("ts_extends_cycle"))

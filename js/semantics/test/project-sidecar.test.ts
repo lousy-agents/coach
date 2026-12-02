@@ -2478,6 +2478,7 @@ describe("tsconfig extends cycles (#1096)", { concurrency: false }, () => {
       file("package.json", JSON.stringify({ tsconfig: "./sub" })),
       file("tsconfig.json", JSON.stringify({ extends: ".", compilerOptions: bundler, include: ["src"] })),
       file("sub/tsconfig.json", JSON.stringify({ compilerOptions: { strict: true } })),
+      file("sub/s.ts", `export const s = 1;\n`),
       file("src/a.ts", `export const a = 1;\n`),
     ]);
     assert.equal(exitCode, 0, JSON.stringify(response));
@@ -2560,7 +2561,7 @@ describe("tsconfig extends cycles (#1096)", { concurrency: false }, () => {
       ["upper-case", JSON.stringify({ tsconfig: "./Custom.JSON" }), [file("a/Custom.JSON", JSON.stringify({}))], true],
       ["comment", `{"tsconfig":"./custom.json"} // note`, [file("a/custom.json", JSON.stringify({}))], true],
       ["backslash", JSON.stringify({ tsconfig: ".\\custom.json" }), [file("a/custom.json", JSON.stringify({}))], false],
-      ["empty", JSON.stringify({ tsconfig: "" }), [file("a/custom.json", JSON.stringify({}))], true],
+      ["empty", JSON.stringify({ tsconfig: "" }), [file("a.json", JSON.stringify({}))], true],
     ];
     for (const [name, manifest, extra, expectCycle] of cases) {
       const { response, exitCode } = await scan(own("a", manifest, extra));

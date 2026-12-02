@@ -162,7 +162,7 @@ func TestSidecarForwardsExtendsTargetsWithinTheSnapshot(t *testing.T) {
 				"b/sub/tsconfig.json": {Data: []byte(`{}`)},
 			},
 			forward:  []string{"a/sub.json", "b/sub/tsconfig.json"},
-			withhold: []string{"a/sub/tsconfig.json", "b/sub.json"},
+			withhold: []string{"b/sub.json"},
 		},
 		{
 			name: "an extensionless file, an upper-case .JSON file and comments in package.json are not what the field names",
@@ -181,6 +181,16 @@ func TestSidecarForwardsExtendsTargetsWithinTheSnapshot(t *testing.T) {
 				"c/custom.json":   {Data: []byte(`{}`)},
 			},
 			withhold: []string{"a/custom", "b/Custom.JSON", "c/custom.json"},
+		},
+		{
+			name: "an empty field names nothing, not a .json file named like the directory",
+			snapshot: fstest.MapFS{
+				"a/package.json":  {Data: []byte(`{"tsconfig":""}`)},
+				"a/x.json":        {Data: []byte(`{"extends":"."}`)},
+				"a/tsconfig.json": {Data: []byte(`{"extends":"./x.json"}`)},
+				"a.json":          {Data: []byte(`{}`)},
+			},
+			withhold: []string{"a.json"},
 		},
 		{
 			name: "a backslash in the field is a separator",
