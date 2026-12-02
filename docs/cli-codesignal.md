@@ -1562,6 +1562,10 @@ Both languages:
 
 **TypeScript.** A source is a handler passed to a route-registration call, `get`, `post`, `put`, `patch`, `delete`, or `all`, on a receiver that has that method. A sink is one of these `PrismaClient` methods, and only when the class resolves through `@prisma/client` in `node_modules`: `findMany`, `findFirst`, `findFirstOrThrow`, `findUnique`, `findUniqueOrThrow`, `create`, `createMany`, `createManyAndReturn`, `update`, `updateMany`, `updateManyAndReturn`, `upsert`, `delete`, `deleteMany`, `aggregate`, `count`, `groupBy`, `$queryRaw`, `$queryRawUnsafe`, `$executeRaw`, and `$executeRawUnsafe`.
 
+A TypeScript handler is searched when it is the second argument of the registration call and is an inline arrow function, an inline function expression, or a function declaration named directly or through one import alias. A handler of any other shape (a member access such as `controller.list`, a call result such as `wrap(handler)`, a variable, or a parenthesised expression) is not searched and raises `ts_reachability_unresolved_handler_gap`. Only the second argument is taken: in `app.get(path, auth, handler)` the third is not searched, and no gap is raised for it.
+
+An inline handler has no name, so a finding names it by its registration: `file:src/users.ts#get /users`, in the `evidence:` and `path step:` lines. When one file registers more than one inline handler for the same method and route, the second and later ones are numbered `(2)`, `(3)`, in source order. The receiver is not part of the name, so `app.get("/a", …)` and `admin.get("/a", …)` in one file count together. Inserting another handler for the same method and route above an existing one renumbers the existing one, which a `--base` comparison reads as one finding resolved and one introduced.
+
 No finding means no path between these sources and sinks was found, not that the layer is respected.
 
 ## Signed archive without mise
