@@ -41,7 +41,7 @@ func TestAStepNothingCanRunCarriesNoChoices(t *testing.T) {
 }
 
 func TestWithSetupRouteOfNoResultIsNoResult(t *testing.T) {
-	if got := WithSetupRoute(nil, "", "", policyref.Ref{}); got != nil {
+	if got := WithSetupRoute(nil, "", policyref.Ref{}); got != nil {
 		t.Errorf("WithSetupRoute(nil) = %+v, want nil", got)
 	}
 }
