@@ -4,7 +4,8 @@ import { open } from "node:fs/promises";
 import type { CompilerBundle } from "./analyze.js";
 import { describeErrorWithoutPaths } from "./describe-error.js";
 import { CompilerLoadError } from "./compiler-load-error.js";
-import { requireInsidePackage, requirePackageImports, resolveExportURL } from "./compiler-exports.js";
+import { requireInsidePackage, resolveExportURL } from "./compiler-exports.js";
+import { requirePackageImports } from "./compiler-imports.js";
 
 export { CompilerLoadError };
 

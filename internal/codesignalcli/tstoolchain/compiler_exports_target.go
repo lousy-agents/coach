@@ -51,13 +51,17 @@ func readManifestFields(compilerDir string) (map[string]json.RawMessage, bool) {
 // hasFieldSpelledInAnotherCase is whether a key is "exports" or "imports" in any case but the one Node reads.
 func hasFieldSpelledInAnotherCase(fields map[string]json.RawMessage) bool {
 	for key := range fields {
-		for _, field := range []string{"exports", "imports"} {
-			if key != field && strings.EqualFold(key, field) {
-				return true
-			}
+		if isOtherCaseOfField(key) {
+			return true
 		}
 	}
 	return false
+}
+
+func isOtherCaseOfField(key string) bool {
+	return slices.ContainsFunc([]string{"exports", "imports"}, func(field string) bool {
+		return key != field && strings.EqualFold(key, field)
+	})
 }
 
 func targetOutsidePackage(realDir, target string) bool {

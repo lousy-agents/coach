@@ -23,7 +23,7 @@ export function resolveExportURL(pkg: Record<string, unknown>, rootURL: URL, sub
  * Node's rule for the target of an exports entry: it starts with "./" and no segment after that is empty, ".", ".." or
  * "node_modules", so it can only name a file under the package. Anything else is read as a path out of it.
  */
-function isPackageTarget(target: string): boolean {
+export function isPackageTarget(target: string): boolean {
   // A URL parser drops these, so a segment spelled with one of them in it is read as the segment without it.
   const written = target.replace(/[\t\n\r]/g, "");
   if (!written.startsWith("./") || written.includes("%")) return false;
@@ -62,22 +62,4 @@ function pickConditionalExport(mapped: unknown): string | undefined {
     if (typeof value === "string") return value;
   }
   return undefined;
-}
-
-
-/**
- * Every target of the package's "imports" field, at any depth of conditions and fallbacks, is a file under the package. An imports
- * target may name another package, which Node then looks for in node_modules, so one that does not start with "./" is refused.
- */
-export function requirePackageImports(pkg: Record<string, unknown>): void {
-  if (importTargets(pkg.imports).some((target) => !isPackageTarget(target))) {
-    throw new CompilerLoadError("the resolved TypeScript compiler's imports do not name only files inside its package");
-  }
-}
-
-function importTargets(value: unknown): string[] {
-  if (typeof value === "string") return [value];
-  if (Array.isArray(value)) return value.flatMap(importTargets);
-  if (value !== null && typeof value === "object") return Object.values(value).flatMap(importTargets);
-  return [];
 }

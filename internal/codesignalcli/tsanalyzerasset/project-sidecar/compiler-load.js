@@ -2,7 +2,8 @@ import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { describeErrorWithoutPaths } from "./describe-error.js";
 import { CompilerLoadError } from "./compiler-load-error.js";
-import { requireInsidePackage, requirePackageImports, resolveExportURL } from "./compiler-exports.js";
+import { requireInsidePackage, resolveExportURL } from "./compiler-exports.js";
+import { requirePackageImports } from "./compiler-imports.js";
 export { CompilerLoadError };
 /**
  * Every `ast.<name>` this sidecar calls, so version skew that drops one
