@@ -46,7 +46,7 @@ export function extractReachabilityForProject(project, snapshot, alreadyVisited,
 function collectRouteRegistrations(sf, project, snapshot, acc, compiler) {
     const { ast } = compiler;
     const visit = (node) => {
-        if (ast.isCallExpression(node) && isRouteRegistrationCall(node, project, compiler)) {
+        if (ast.isCallExpression(node) && isRouteRegistrationCall(node, project, compiler, sf)) {
             processRouteRegistration(node, sf, project, snapshot, acc, compiler);
         }
         node.forEachChild(visit);

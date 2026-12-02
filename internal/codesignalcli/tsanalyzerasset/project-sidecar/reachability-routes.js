@@ -1,10 +1,12 @@
 import { containsDynamicImport } from "./reachability-dynamic.js";
 import { GAP_DYNAMIC_IMPORT, GAP_UNRESOLVED_HANDLER } from "./reachability-registry.js";
+import { isExpressTyped } from "./reachability-express.js";
+import { handlerCandidates, isCallToPackage } from "./reachability-handler-arguments.js";
 import { registrationShape } from "./reachability-registration.js";
 import { handlerSourceId, resolveHandlerFunction } from "./reachability-handler.js";
 import { walkSourceForReachability } from "./reachability-walk.js";
-export function isRouteRegistrationCall(call, project, compiler) {
-    const shape = registrationShape(call, compiler.ast);
+export function isRouteRegistrationCall(call, project, compiler, sf) {
+    const shape = registrationShape(call, compiler.ast, sf, receiverJudge(project, compiler));
     if (shape === undefined)
         return false;
     const receiverType = project.checker.getTypeAtLocation(shape.callee.expression);
@@ -12,34 +14,26 @@ export function isRouteRegistrationCall(call, project, compiler) {
         return false;
     return project.checker.getPropertyOfType(receiverType, shape.callee.name.text) !== undefined;
 }
+function receiverJudge(project, compiler) {
+    return {
+        isExpress: (expression) => isExpressTyped(expression, project),
+        isStringTyped: (expression) => {
+            const type = project.checker.getTypeAtLocation(expression);
+            return type !== undefined && (type.isStringLiteralType() || project.checker.typeToString(type) === "string");
+        },
+    };
+}
 export function processRouteRegistration(call, sf, project, snapshot, acc, compiler) {
-    const shape = registrationShape(call, compiler.ast);
+    const shape = registrationShape(call, compiler.ast, sf, receiverJudge(project, compiler));
     if (shape === undefined)
         return;
-    for (const handlerArg of handlerArguments(call, shape, compiler.ast)) {
-        processHandlerArgument(handlerArg, shape, sf, project, snapshot, acc, compiler);
+    for (const candidate of handlerCandidates(call, shape, compiler.ast)) {
+        processHandlerCandidate(candidate, shape, sf, project, snapshot, acc, compiler);
     }
 }
-/**
- * Every argument that is not the path is a function the request may reach, middleware included, so each is searched; an
- * array literal of them is unpacked one level. Searching only the first would report a route as covered while the
- * handler that holds the call was never entered.
- */
-function handlerArguments(call, shape, ast) {
-    const handlers = [];
-    for (let index = shape.firstHandler; index < call.arguments.length; index++) {
-        const arg = call.arguments[index];
-        if (ast.isArrayLiteralExpression(arg)) {
-            handlers.push(...arg.elements);
-        }
-        else {
-            handlers.push(arg);
-        }
-    }
-    return handlers;
-}
-function processHandlerArgument(handlerArg, shape, sf, project, snapshot, acc, compiler) {
-    const fn = resolveHandlerFunction(handlerArg, project, compiler);
+function processHandlerCandidate(candidate, shape, sf, project, snapshot, acc, compiler) {
+    const { node } = candidate;
+    const fn = resolveHandlerFunction(node, project, compiler);
     if (fn) {
         const sourceId = handlerSourceId(fn, shape, snapshot, acc, compiler.ast);
         if (sourceId && acc.noteSource(sourceId)) {
@@ -47,10 +41,21 @@ function processHandlerArgument(handlerArg, shape, sf, project, snapshot, acc, c
         }
         return;
     }
-    if (containsDynamicImport(handlerArg, compiler.ast)) {
-        acc.recordGap(GAP_DYNAMIC_IMPORT, "route handler is resolved through a dynamic import, so it cannot be statically added as a reachability source", handlerArg, sf, snapshot);
+    if (!candidate.expected || isNotAHandler(node, project, snapshot, compiler))
+        return;
+    if (containsDynamicImport(node, compiler.ast)) {
+        acc.recordGap(GAP_DYNAMIC_IMPORT, "route handler is resolved through a dynamic import, so it cannot be statically added as a reachability source", node, sf, snapshot);
         return;
     }
-    acc.recordGap(GAP_UNRESOLVED_HANDLER, "route handler is neither an inline function nor a locally declared named function (e.g. a handler bound through a member access, a call result, a spread, or a variable), so it cannot be statically added as a reachability source", handlerArg, sf, snapshot);
+    acc.recordGap(GAP_UNRESOLVED_HANDLER, "route handler is neither an inline function nor a locally declared named function (e.g. a handler bound through a member access, a call to a function of this project, a spread, or a variable), so it cannot be statically added as a reachability source", node, sf, snapshot);
+}
+/**
+ * A router mounted on a path registers its own routes where they are written, and middleware that a package supplies
+ * is not code of this project, so neither is a handler to enter or a gap to report.
+ */
+function isNotAHandler(node, project, snapshot, compiler) {
+    if (compiler.ast.isCallExpression(node))
+        return isCallToPackage(node, project, snapshot, compiler);
+    return isExpressTyped(node, project);
 }
 //# sourceMappingURL=reachability-routes.js.map

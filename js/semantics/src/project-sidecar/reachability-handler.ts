@@ -9,15 +9,15 @@ import type { ProjectSnapshot } from "./vfs.js";
 
 /**
  * Resolves handlerArg to the function whose body is searched: an inline
- * arrow or function expression is the handler itself; an identifier
+ * arrow or function expression, or a method written in an options object, is the handler itself; an identifier
  * resolves to the FunctionDeclaration it names, following one alias hop via
  * Checker.getAliasedSymbol when the identifier's symbol itself is an alias
  * (e.g. `import { h } from "./handlers"` -- the identifier's own
  * declaration is the ImportSpecifier, not the function).
  */
-export function resolveHandlerFunction(handlerArg: astns.Expression, project: Project, compiler: AstCompiler): HandlerFunction | undefined {
+export function resolveHandlerFunction(handlerArg: astns.Node, project: Project, compiler: AstCompiler): HandlerFunction | undefined {
   const { ast, symbolFlags } = compiler;
-  if (ast.isArrowFunction(handlerArg) || ast.isFunctionExpression(handlerArg)) return handlerArg;
+  if (ast.isArrowFunction(handlerArg) || ast.isFunctionExpression(handlerArg) || ast.isMethodDeclaration(handlerArg)) return handlerArg;
   if (!ast.isIdentifier(handlerArg)) return undefined;
   const symbol = project.checker.getSymbolAtLocation(handlerArg);
   if (!symbol) return undefined;
@@ -49,5 +49,5 @@ export function handlerSourceId(
 }
 
 function inlineRegistrationLabel(registration: RegistrationShape): string {
-  return `${registration.callee.name.text} ${registration.route.text}`;
+  return `${registration.callee.name.text} ${registration.route}`.trimEnd();
 }

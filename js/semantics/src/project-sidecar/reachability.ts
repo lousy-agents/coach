@@ -66,7 +66,7 @@ function collectRouteRegistrations(
 ): void {
   const { ast } = compiler;
   const visit = (node: astns.Node): void => {
-    if (ast.isCallExpression(node) && isRouteRegistrationCall(node, project, compiler)) {
+    if (ast.isCallExpression(node) && isRouteRegistrationCall(node, project, compiler, sf)) {
       processRouteRegistration(node, sf, project, snapshot, acc, compiler);
     }
     node.forEachChild(visit);

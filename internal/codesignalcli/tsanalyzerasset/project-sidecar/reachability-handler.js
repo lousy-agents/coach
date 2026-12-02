@@ -1,6 +1,6 @@
 /**
  * Resolves handlerArg to the function whose body is searched: an inline
- * arrow or function expression is the handler itself; an identifier
+ * arrow or function expression, or a method written in an options object, is the handler itself; an identifier
  * resolves to the FunctionDeclaration it names, following one alias hop via
  * Checker.getAliasedSymbol when the identifier's symbol itself is an alias
  * (e.g. `import { h } from "./handlers"` -- the identifier's own
@@ -8,7 +8,7 @@
  */
 export function resolveHandlerFunction(handlerArg, project, compiler) {
     const { ast, symbolFlags } = compiler;
-    if (ast.isArrowFunction(handlerArg) || ast.isFunctionExpression(handlerArg))
+    if (ast.isArrowFunction(handlerArg) || ast.isFunctionExpression(handlerArg) || ast.isMethodDeclaration(handlerArg))
         return handlerArg;
     if (!ast.isIdentifier(handlerArg))
         return undefined;
@@ -37,6 +37,6 @@ export function handlerSourceId(fn, registration, snapshot, acc, ast) {
     return `file:${repoPath}#${label}${ordinal === 1 ? "" : ` (${ordinal})`}`;
 }
 function inlineRegistrationLabel(registration) {
-    return `${registration.callee.name.text} ${registration.route.text}`;
+    return `${registration.callee.name.text} ${registration.route}`.trimEnd();
 }
 //# sourceMappingURL=reachability-handler.js.map

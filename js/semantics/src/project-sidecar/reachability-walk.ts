@@ -8,7 +8,7 @@ import { isUnfollowedLocalCallee, sinkIdForDeclaration } from "./reachability-si
 import { GAP_LOCAL_CALL_NOT_FOLLOWED } from "./reachability-registry.js";
 import type { ProjectSnapshot } from "./vfs.js";
 
-export type HandlerFunction = astns.FunctionDeclaration | astns.ArrowFunction | astns.FunctionExpression;
+export type HandlerFunction = astns.FunctionDeclaration | astns.ArrowFunction | astns.FunctionExpression | astns.MethodDeclaration;
 
 export function walkSourceForReachability(
   fn: HandlerFunction,

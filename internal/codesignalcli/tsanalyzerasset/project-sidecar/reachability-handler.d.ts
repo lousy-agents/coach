@@ -7,13 +7,13 @@ import type { HandlerFunction } from "./reachability-walk.js";
 import type { ProjectSnapshot } from "./vfs.js";
 /**
  * Resolves handlerArg to the function whose body is searched: an inline
- * arrow or function expression is the handler itself; an identifier
+ * arrow or function expression, or a method written in an options object, is the handler itself; an identifier
  * resolves to the FunctionDeclaration it names, following one alias hop via
  * Checker.getAliasedSymbol when the identifier's symbol itself is an alias
  * (e.g. `import { h } from "./handlers"` -- the identifier's own
  * declaration is the ImportSpecifier, not the function).
  */
-export declare function resolveHandlerFunction(handlerArg: astns.Expression, project: Project, compiler: AstCompiler): HandlerFunction | undefined;
+export declare function resolveHandlerFunction(handlerArg: astns.Node, project: Project, compiler: AstCompiler): HandlerFunction | undefined;
 /**
  * A named handler is identified by its name. An inline handler has none, so
  * it is identified by the registration it sits in -- method and route, plus

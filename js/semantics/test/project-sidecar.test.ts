@@ -1883,6 +1883,130 @@ describe("TS reachability", () => {
     };
   };
 
+  const expressApp = (registrations: string[], extra: WireFile[] = []): WireFile[] => [
+    reachabilityTsconfig(),
+    ...prismaPackageFiles(),
+    file("vendor/express/package.json", JSON.stringify({ name: "express", types: "index.d.ts" })),
+    file(
+      "vendor/express/index.d.ts",
+      [
+        `export = express;`,
+        `declare function express(): express.Express;`,
+        `declare namespace express {`,
+        `  interface Handler { (req: unknown, res: unknown, next: () => void): void | Promise<void>; }`,
+        `  interface IRoute { get(...handlers: Array<Handler | Handler[]>): IRoute; }`,
+        `  interface Router {`,
+        `    get(path: unknown, ...handlers: Array<Handler | Handler[]>): this;`,
+        `    use(...args: unknown[]): this;`,
+        `    route(path: unknown): IRoute;`,
+        `  }`,
+        `  interface Express extends Router {}`,
+        `  function json(): Handler;`,
+        `  function Router(): Router;`,
+        `}`,
+        ``,
+      ].join("\n"),
+    ),
+    file("src/db.ts", [`import { PrismaClient } from "@prisma/client";`, `export const prisma = new PrismaClient();`, ``].join("\n")),
+    ...extra,
+    file(
+      "src/app.ts",
+      [
+        `import express from "express";`,
+        `import { prisma } from "./db";`,
+        `const app = express();`,
+        `const USERS = "/users";`,
+        `declare const fastify: { get(path: string, ...rest: unknown[]): void; route(options: unknown): void };`,
+        `declare function authenticate(): express.Handler;`,
+        `declare function require(name: string): any;`,
+        `async function listUsers(req: unknown, res: unknown): Promise<void> {`,
+        `  await prisma.user.findMany();`,
+        `  console.log(req, res);`,
+        `}`,
+        ...registrations,
+        ``,
+      ].join("\n"),
+    ),
+  ];
+  const expressScan = async (registrations: string[], extra: WireFile[] = []) => {
+    const { response, exitCode } = await runSidecar({ files: expressApp(registrations, extra) });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+    assert.equal(response.error, undefined, JSON.stringify(response));
+    return {
+      sources: (response.reachability_facts ?? []).map((f) => f.source).sort(),
+      codes: (response.coverage.diagnostics ?? []).map((d) => d.code),
+      response,
+    };
+  };
+  const tsconfigWithInterop = () => file("tsconfig.json", JSON.stringify({ compilerOptions: { module: "commonjs", moduleResolution: "node10", esModuleInterop: true } }));
+
+  test("a route on an Express receiver is searched whatever its path expression, named by the path as written", async () => {
+    const { sources, response } = await expressScan(
+      [
+        `app.get(USERS, listUsers);`,
+        `app.get(\`/v\${USERS}\`, async (req, res) => {`,
+        `  await prisma.user.findMany();`,
+        `  console.log(req, res);`,
+        `});`,
+        `app.route(\`/c\${USERS}\`).get(async (req, res) => {`,
+        `  await prisma.user.findMany();`,
+        `  console.log(req, res);`,
+        `});`,
+      ],
+      [tsconfigWithInterop()],
+    );
+    assert.deepEqual(sources, ["file:src/app.ts#get `/c${USERS}`", "file:src/app.ts#get `/v${USERS}`", "file:src/app.ts#listUsers"], JSON.stringify(response));
+  });
+
+  test("app.use is searched by the kind of each argument", async () => {
+    const searched = await expressScan([`app.use(USERS, listUsers);`, `app.use("/api", async (req, res, next) => {`, `  await prisma.user.findMany();`, `  next();`, `});`], [tsconfigWithInterop()]);
+    assert.deepEqual(searched.sources, ["file:src/app.ts#listUsers", "file:src/app.ts#use /api"], JSON.stringify(searched.response));
+    assert.ok(!searched.codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(searched.response.coverage));
+
+    const silent = await expressScan([`app.use(express.json());`, `const api = express.Router();`, `app.use("/api", api);`], [tsconfigWithInterop()]);
+    assert.deepEqual(silent.sources, [], JSON.stringify(silent.response));
+    assert.ok(!silent.codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(silent.response.coverage));
+
+    const gap = await expressScan([`app.use(authenticate());`], [tsconfigWithInterop()]);
+    assert.ok(gap.codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(gap.response.coverage));
+  });
+
+  test("middleware bound by require of a package is skipped, and use on an unknown receiver is not a registration", async () => {
+    const required = await expressScan([`const cors = require("cors");`, `app.use(cors());`], [tsconfigWithInterop()]);
+    assert.ok(!required.codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(required.response.coverage));
+
+    const unknown = await middlewareScan([`declare const bus: { use(...handlers: unknown[]): void };`, `bus.use(authenticate());`]);
+    assert.ok(!unknown.codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(unknown.response.coverage));
+  });
+
+  test("an options object is searched by its function-valued and hook properties, and its configuration is skipped", async () => {
+    const searched = await expressScan([
+      `fastify.get("/a", { schema: { response: {} }, config: { rate: 1 }, preHandler: async (req, reply) => {`,
+      `  await prisma.user.findMany();`,
+      `  console.log(req, reply);`,
+      `} }, () => undefined);`,
+      `fastify.route({ method: "GET", url: "/b", handler(req: unknown, reply: unknown) {`,
+      `  void prisma.user.findMany();`,
+      `  console.log(req, reply);`,
+      `} });`,
+    ]);
+    assert.deepEqual(searched.sources, ["file:src/app.ts#get /a", "file:src/app.ts#route /b"], JSON.stringify(searched.response));
+    assert.ok(!searched.codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(searched.response.coverage));
+
+    const gap = await expressScan([`fastify.get("/a", { preHandler: authenticate() }, () => undefined);`]);
+    assert.ok(gap.codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(gap.response.coverage));
+
+    const skipped = await expressScan([`fastify.get("/a", { config: authenticate(), schema: authenticate() }, () => undefined);`]);
+    assert.ok(!skipped.codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(skipped.response.coverage));
+  });
+
+  test("an inline middleware inserted ahead of a handler renumbers the handler on the same route", async () => {
+    const before = await middlewareScan([`app.get("/a", async (req, res) => {`, `  await prisma.user.findMany();`, `  console.log(req, res);`, `});`]);
+    assert.deepEqual(before.sources, ["file:src/app.ts#get /a"]);
+    const after = await middlewareScan([`app.get("/a", (req, res, next) => next(), async (req, res) => {`, `  await prisma.user.findMany();`, `  console.log(req, res);`, `});`]);
+    assert.deepEqual(after.sources, ["file:src/app.ts#get /a (2)"]);
+  });
+
   test("a handler after a clean middleware is searched, inline or named", async () => {
     const inline = await middlewareScan([
       `app.get("/a", auth, async (req, res) => {`,
