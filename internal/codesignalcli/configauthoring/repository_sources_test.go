@@ -1,12 +1,12 @@
 package configauthoring
 
 import (
+	"github.com/lousy-agents/coach/internal/codesignalcli/compilerstubs"
 	"github.com/lousy-agents/coach/internal/codesignalcli/gitrepo"
 	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectcheck"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
-	"github.com/lousy-agents/coach/internal/tstestutil"
 )
 
 // readRepositorySources is the source reader the command supplies, for this package's tests: the real tracked paths and
@@ -16,7 +16,7 @@ func readRepositorySources(dir string) (SourceReport, error) {
 	if err != nil {
 		return SourceReport{}, err
 	}
-	readiness, err := projectcheck.RunWith(tstoolchain.CompilerSources{Locate: tstoolchain.LocateMiseTypescriptInstall, Digests: tstestutil.StubDigests}, dir, testRevision, policyref.Ref{})
+	readiness, err := projectcheck.RunWith(tstoolchain.CompilerSources{Locate: tstoolchain.LocateMiseTypescriptInstall, Digests: compilerstubs.Digests}, dir, testRevision, policyref.Ref{})
 	if err != nil {
 		return SourceReport{}, err
 	}

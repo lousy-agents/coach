@@ -1,10 +1,9 @@
 package tstoolchain
 
 import (
+	"github.com/lousy-agents/coach/internal/codesignalcli/compilerstubs"
 	"strings"
 	"testing"
-
-	"github.com/lousy-agents/coach/internal/tstestutil"
 )
 
 func splitPackageKey(key string) (name, version string) {
@@ -19,9 +18,9 @@ func TestTheRecordedStubsAreTheStubsThatSpecsInstall(t *testing.T) {
 		name, version := splitPackageKey(key)
 		var stub string
 		if name == "typescript" {
-			stub = tstestutil.StubCompilerDigest(version)
+			stub = compilerstubs.CompilerDigest(version)
 		} else {
-			stub = tstestutil.StubNativeDigest(name, version)
+			stub = compilerstubs.NativeDigest(name, version)
 		}
 		if len(recorded) == 0 || recorded[0] != stub {
 			t.Errorf("%s: the recorded stub is %v, want %s from tstestutil; regenerate with go run ./internal/tstestutil/compilerdigestgen -write-stubs", key, recorded, stub)

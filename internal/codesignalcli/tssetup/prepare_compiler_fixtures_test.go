@@ -2,7 +2,7 @@ package tssetup
 
 import (
 	"context"
-	"github.com/lousy-agents/coach/internal/tstestutil"
+	"github.com/lousy-agents/coach/internal/codesignalcli/compilerstubs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -85,7 +85,7 @@ func locateInstalledTypescriptUnder(installDir string) tstoolchain.CompilerSourc
 // stubSources are the compiler sources of a spec whose installs are stubs: where it says mise put the compiler, and the digests of
 // the stubs.
 func stubSources(locate tstoolchain.MiseLocator) tstoolchain.CompilerSources {
-	return tstoolchain.CompilerSources{Locate: locate, Digests: tstestutil.StubDigests}
+	return tstoolchain.CompilerSources{Locate: locate, Digests: compilerstubs.Digests}
 }
 
 // notYetInstalledDir returns a path the stub mise's install will create, so

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/lousy-agents/coach/internal/codesignalcli/compilerstubs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,7 +12,6 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
-	"github.com/lousy-agents/coach/internal/tstestutil"
 )
 
 // Specs that install a stub compiler, or a variant of the published one, run the build that also accepts those trees (the
@@ -66,8 +66,8 @@ func useStubCompilers() {
 // installs one runs it.
 func writeStubInstall(root, version string) {
 	GinkgoHelper()
-	Expect(tstestutil.WriteStubCompiler(filepath.Join(root, "node_modules", "typescript"), version)).To(Succeed())
-	Expect(tstestutil.WriteStubNative(filepath.Join(root, "node_modules", "@typescript", strings.TrimPrefix(tstestutil.NativePackageName(), "@typescript/")), version)).To(Succeed())
+	Expect(compilerstubs.WriteCompiler(filepath.Join(root, "node_modules", "typescript"), version)).To(Succeed())
+	Expect(compilerstubs.WriteNative(filepath.Join(root, "node_modules", "@typescript", strings.TrimPrefix(compilerstubs.NativePackageName(), "@typescript/")), version)).To(Succeed())
 	if version == tstoolchain.NewestSupportedTypescriptVersion() {
 		useStubCompilers()
 	}
@@ -76,5 +76,5 @@ func writeStubInstall(root, version string) {
 // stubCompilerSources are the compiler sources of a spec that runs the setup in this process and installs stubs: mise as it is
 // installed, and the digests of the stubs, which the build for stubs accepts in the same way.
 func stubCompilerSources() tstoolchain.CompilerSources {
-	return tstoolchain.CompilerSources{Locate: tstoolchain.LocateMiseTypescriptInstall, Digests: tstestutil.StubDigests}
+	return tstoolchain.CompilerSources{Locate: tstoolchain.LocateMiseTypescriptInstall, Digests: compilerstubs.Digests}
 }

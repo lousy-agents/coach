@@ -44,10 +44,14 @@ func oversizedGoModuleFile() string {
 type baselineRunner func(repo string, args ...string) ([]byte, []byte, int)
 
 func expectIncompleteVerdictDiscrimination(cleanRepo, incompleteRepo, exitCodeReason, cause, expectedCleanVerdict string, extraArgs ...string) (cleanReport, incompleteReport *codesignal.Report) {
-	return expectIncompleteVerdictDiscriminationWith(runCoachCodesignalBaselineRaw, runCoachCodesignalBaselineRaw, cleanRepo, incompleteRepo, exitCodeReason, cause, expectedCleanVerdict, extraArgs...)
+	reports := expectIncompleteVerdictDiscriminationWith(runCoachCodesignalBaselineRaw, runCoachCodesignalBaselineRaw, cleanRepo, incompleteRepo, exitCodeReason, cause, expectedCleanVerdict, extraArgs...)
+	return reports.clean, reports.incomplete
 }
 
-func expectIncompleteVerdictDiscriminationWith(runClean, runIncomplete baselineRunner, cleanRepo, incompleteRepo, exitCodeReason, cause, expectedCleanVerdict string, extraArgs ...string) (cleanReport, incompleteReport *codesignal.Report) {
+type verdictReports struct{ clean, incomplete *codesignal.Report }
+
+func expectIncompleteVerdictDiscriminationWith(runClean, runIncomplete baselineRunner, cleanRepo, incompleteRepo, exitCodeReason, cause, expectedCleanVerdict string, extraArgs ...string) verdictReports {
+	var cleanReport, incompleteReport *codesignal.Report
 	runBoth := func(repo, format string) ([]byte, []byte, int) {
 		args := append(append([]string{"--project-config", "project.json"}, extraArgs...), format)
 		if repo == incompleteRepo {
@@ -97,7 +101,7 @@ func expectIncompleteVerdictDiscriminationWith(runClean, runIncomplete baselineR
 	ExpectWithOffset(1, incompleteReport.ProjectCoverage).NotTo(BeNil())
 	ExpectWithOffset(1, incompleteReport.ProjectCoverage.Complete).To(BeFalse())
 
-	return cleanReport, incompleteReport
+	return verdictReports{clean: cleanReport, incomplete: incompleteReport}
 }
 
 var _ = Describe("coach codesignal rendered verdict, negative control: incomplete analysis versus a genuinely clean run", func() {

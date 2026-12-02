@@ -16,7 +16,6 @@ import (
 var _ = Describe("a compiler from mise is run only when it is the published package", Label("ts-project-backend"), func() {
 	BeforeEach(skipWithoutRealTypeScriptCompiler)
 
-	const refusal = "does not match the published 7.0.2 package, so Coach will not run it"
 	const policy = `{"schema_version":"1","roots":["."],"layers":[{"name":"src","prefixes":["src"]}],"forbidden_imports":[]}` + "\n"
 
 	type pin struct {
@@ -67,7 +66,7 @@ var _ = Describe("a compiler from mise is run only when it is the published pack
 
 				output, exitCode := run(toolchain, repo, "worktree")
 
-				Expect(output).NotTo(ContainSubstring(refusal))
+				Expect(output).NotTo(ContainSubstring(publishedPackageRefusal))
 				Expect(exitCode).To(BeZero(), "%.400s", output)
 			})
 
@@ -79,7 +78,7 @@ var _ = Describe("a compiler from mise is run only when it is the published pack
 
 					output, exitCode := run(toolchain, repo, mode)
 
-					Expect(output).To(ContainSubstring(refusal), "the refusal is named: %.600s", output)
+					Expect(output).To(ContainSubstring(publishedPackageRefusal), "the refusal is named: %.600s", output)
 					if mode != "check-project" {
 						Expect(exitCode).NotTo(BeZero(), "%.400s", output)
 					}

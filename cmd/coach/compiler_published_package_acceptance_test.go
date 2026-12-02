@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"github.com/lousy-agents/coach/internal/codesignalcli/compilerstubs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -23,7 +24,6 @@ import (
 var _ = Describe("a project's compiler is run only when it is the published package", Label("ts-project-backend"), func() {
 	BeforeEach(skipWithoutRealTypeScriptCompiler)
 
-	const refusal = "does not match the published 7.0.2 package, so Coach will not run it"
 	const policy = `{"schema_version":"1","roots":["."],"layers":[{"name":"src","prefixes":["src"]}],"forbidden_imports":[]}` + "\n"
 
 	nativeName := fmt.Sprintf("typescript-%s-%s", runtime.GOOS, tstestutil.NPMArch())
@@ -66,14 +66,7 @@ var _ = Describe("a project's compiler is run only when it is the published pack
 
 			output, exitCode := run(newTSToolchain(false), repo, mode)
 
-			Expect(output).To(ContainSubstring(refusal), "%s: the refusal is named: %.600s", mode, output)
-			Expect(output).To(ContainSubstring("reinstall"), "%s: the remedy is named: %.600s", mode, output)
-			if mode != "check-project" {
-				Expect(exitCode).NotTo(BeZero(), "%s: an unverified compiler is an unavailable compiler: %.300s", mode, output)
-			}
-			if marker != "" {
-				Expect(marker).NotTo(BeAnExistingFile(), "%s: the compiler that does not match was run", mode)
-			}
+			expectCompilerRefused(mode, output, exitCode, marker)
 		}
 	}
 
@@ -83,7 +76,7 @@ var _ = Describe("a project's compiler is run only when it is the published pack
 
 		output, exitCode := run(newTSToolchain(false), repo, "worktree")
 
-		Expect(output).NotTo(ContainSubstring(refusal))
+		Expect(output).NotTo(ContainSubstring(publishedPackageRefusal))
 		Expect(exitCode).To(BeZero(), "%.400s", output)
 	})
 
@@ -100,8 +93,8 @@ var _ = Describe("a project's compiler is run only when it is the published pack
 
 	It("does not run the stub that the build for specs accepts", func() {
 		refused(func(repo string) string {
-			Expect(tstestutil.WriteStubCompiler(filepath.Join(repo, "node_modules", "typescript"), "7.0.2")).To(Succeed())
-			Expect(tstestutil.WriteStubNative(filepath.Join(repo, "node_modules", "@typescript", nativeName), "7.0.2")).To(Succeed())
+			Expect(compilerstubs.WriteCompiler(filepath.Join(repo, "node_modules", "typescript"), "7.0.2")).To(Succeed())
+			Expect(compilerstubs.WriteNative(filepath.Join(repo, "node_modules", "@typescript", nativeName), "7.0.2")).To(Succeed())
 			return ""
 		})
 	})
@@ -169,7 +162,7 @@ var _ = Describe("a project's compiler is run only when it is the published pack
 
 		output, exitCode := run(newTSToolchain(false), repo, "worktree")
 
-		Expect(output).NotTo(ContainSubstring(refusal))
+		Expect(output).NotTo(ContainSubstring(publishedPackageRefusal))
 		Expect(exitCode).To(BeZero(), "%.400s", output)
 	})
 
@@ -238,3 +231,19 @@ var _ = Describe("a project's compiler is run only when it is the published pack
 		Expect(marker).NotTo(BeAnExistingFile(), "a compiler was started")
 	})
 })
+
+const publishedPackageRefusal = "does not match the published 7.0.2 package, so Coach will not run it"
+
+// expectCompilerRefused is what a scan of a compiler that is not the published package says and does: the refusal and its remedy
+// are named, the scan does not go on, and nothing of the compiler ran.
+func expectCompilerRefused(mode, output string, exitCode int, marker string) {
+	GinkgoHelper()
+	Expect(output).To(ContainSubstring(publishedPackageRefusal), "%s: the refusal is named: %.600s", mode, output)
+	Expect(output).To(ContainSubstring("reinstall"), "%s: the remedy is named: %.600s", mode, output)
+	if mode != "check-project" {
+		Expect(exitCode).NotTo(BeZero(), "%s: an unverified compiler is an unavailable compiler: %.300s", mode, output)
+	}
+	if marker != "" {
+		Expect(marker).NotTo(BeAnExistingFile(), "%s: the compiler that does not match was run", mode)
+	}
+}

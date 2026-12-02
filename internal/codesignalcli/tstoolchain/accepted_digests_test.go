@@ -1,11 +1,10 @@
 package tstoolchain
 
 import (
+	"github.com/lousy-agents/coach/internal/codesignalcli/compilerstubs"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/lousy-agents/coach/internal/tstestutil"
 )
 
 // The sources that a caller has not given mean that nothing is accepted, never that anything is.
@@ -28,7 +27,7 @@ func TestCompilerSourcesThatAcceptNothingRefuseEveryCompiler(t *testing.T) {
 			t.Errorf("%s: class %q, want %q", name, candidate.Class, ClassNotPublished)
 		}
 	}
-	if !verifiedAgainst(tstestutil.StubDigests, compilerDir, nativeDir, version) {
+	if !verifiedAgainst(compilerstubs.Digests, compilerDir, nativeDir, version) {
 		t.Fatal("the control is wrong: the stub is not accepted by the digests of the stub")
 	}
 }

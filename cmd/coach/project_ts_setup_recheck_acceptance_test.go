@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/lousy-agents/coach/internal/tstestutil"
+	"github.com/lousy-agents/coach/internal/codesignalcli/compilerstubs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -32,8 +32,8 @@ func writeInstallingSetupExecutable(name, version string) string {
 	DeferCleanup(os.RemoveAll, dir)
 
 	nativeName := fmt.Sprintf("typescript-%s-%s", runtime.GOOS, npmArchName())
-	tsManifest := strings.TrimSuffix(tstestutil.StubCompilerManifest(version), "\n")
-	nativeManifest := strings.TrimSuffix(tstestutil.StubNativeManifest("@typescript/"+nativeName, version), "\n")
+	tsManifest := strings.TrimSuffix(compilerstubs.CompilerManifest(version), "\n")
+	nativeManifest := strings.TrimSuffix(compilerstubs.NativeManifest("@typescript/"+nativeName, version), "\n")
 	if version == tstoolchain.NewestSupportedTypescriptVersion() {
 		useStubCompilers()
 	}

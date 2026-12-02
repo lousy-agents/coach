@@ -2,7 +2,7 @@ package tstoolchain
 
 import (
 	"context"
-	"github.com/lousy-agents/coach/internal/tstestutil"
+	"github.com/lousy-agents/coach/internal/codesignalcli/compilerstubs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -14,14 +14,14 @@ func writeFakeCompilerInstall(t *testing.T, root, version string) string {
 	if err := os.MkdirAll(compilerDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := tstestutil.WriteStubCompiler(compilerDir, version); err != nil {
+	if err := compilerstubs.WriteCompiler(compilerDir, version); err != nil {
 		t.Fatal(err)
 	}
 	nativeDir := nativePackageDirNextTo(compilerDir)
 	if err := os.MkdirAll(nativeDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := tstestutil.WriteStubNative(nativeDir, version); err != nil {
+	if err := compilerstubs.WriteNative(nativeDir, version); err != nil {
 		t.Fatal(err)
 	}
 	return compilerDir
@@ -36,5 +36,5 @@ func miseInstalling(version, compilerDir string) CompilerSources {
 		}
 		return "", false
 	}
-	return CompilerSources{Locate: locate, Digests: tstestutil.StubDigests}
+	return CompilerSources{Locate: locate, Digests: compilerstubs.Digests}
 }

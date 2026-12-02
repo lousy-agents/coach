@@ -3,7 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/lousy-agents/coach/internal/tstestutil"
+	"github.com/lousy-agents/coach/internal/codesignalcli/compilerstubs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -126,10 +126,10 @@ var _ = Describe("coach codesignal --baseline --check-project --project-language
 			toolRoot := GinkgoT().TempDir()
 			realDir := filepath.Join(toolRoot, ".mise", "typescript@7.0.2", "node_modules", "typescript")
 			Expect(os.MkdirAll(realDir, 0o755)).To(Succeed())
-			Expect(tstestutil.WriteStubCompiler(realDir, "7.0.2")).To(Succeed())
+			Expect(compilerstubs.WriteCompiler(realDir, "7.0.2")).To(Succeed())
 			nativeUnscoped := fmt.Sprintf("typescript-%s-%s", runtime.GOOS, npmArchName())
 			realNativeDir := filepath.Join(filepath.Dir(realDir), "@typescript", nativeUnscoped)
-			Expect(tstestutil.WriteStubNative(realNativeDir, "7.0.2")).To(Succeed())
+			Expect(compilerstubs.WriteNative(realNativeDir, "7.0.2")).To(Succeed())
 			useStubCompilers()
 
 			symlinkParent := filepath.Join(toolRoot, "node_modules")
