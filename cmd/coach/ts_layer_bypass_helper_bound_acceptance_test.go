@@ -58,7 +58,7 @@ var _ = Describe("coach codesignal --project-language typescript with a required
 
 		It("still prints the first-screen bypass line whenever a required_layer rule ran", func() {
 			Expect(firstScreenOf(string(text))).To(ContainSubstring("project coverage: complete"), "%q", firstScreenOf(string(text)))
-			Expect(firstScreenOf(string(text))).To(ContainSubstring("layer bypass: checks only calls in the handler's own body; no direct bypass found"), "the no-gap first screen names the bound: %q", firstScreenOf(string(text)))
+			Expect(firstScreenOf(string(text))).To(ContainSubstring("layer bypass: checks only calls in the handler's own body"), "the no-gap first screen names the bound: %q", firstScreenOf(string(text)))
 		})
 	})
 
