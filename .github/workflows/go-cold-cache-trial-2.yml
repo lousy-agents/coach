@@ -1,0 +1,128 @@
+name: go-cold-cache-trial-2
+
+on:
+  push:
+    branches:
+      - ccr-cf43a026-m7d0j6-ci-cold-cache-trial-2
+
+permissions:
+  contents: read
+
+jobs:
+  cold-cache-trial-2:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Record the runner
+        run: echo "image=${ImageOS:-unknown} ${ImageVersion:-unknown} arch=$RUNNER_ARCH cpus=$(nproc)"
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Build coach with its own build cache
+        run: GOCACHE="$RUNNER_TEMP/build-cache" go build -o "$RUNNER_TEMP/coach" ./cmd/coach
+
+      - name: Make the fixture, a base commit and a one-file change
+        run: |
+          set -euo pipefail
+          F="$RUNNER_TEMP/fixture"
+          mkdir -p "$F/pkg/service" "$F/pkg/handlers" "$F/.lousy-agents"
+          cd "$F"
+          git init -q
+          git config user.email trial@example.invalid
+          git config user.name trial
+          printf 'module example.com/app\n\ngo 1.25\n' > go.mod
+          cat > .lousy-agents/coach.json <<'JSONFILE'
+          {"schema_version":"1","roots":["."],"layers":[{"name":"service","prefixes":["pkg/service"]},{"name":"handlers","prefixes":["pkg/handlers"]}],"forbidden_imports":[],"required_layer":"service"}
+          JSONFILE
+          cat > pkg/service/service.go <<'GOFILE'
+          package service
+
+          import "database/sql"
+
+          type Store struct {
+              *sql.DB
+          }
+
+          func (s *Store) LoadUser() error {
+              _, err := s.Query("SELECT 1")
+              return err
+          }
+
+          func NewStore(db *sql.DB) *Store { return &Store{DB: db} }
+          GOFILE
+          cat > pkg/handlers/handler.go <<'GOFILE'
+          package handlers
+
+          import (
+              "net/http"
+
+              "example.com/app/pkg/service"
+          )
+
+          func Handler(store *service.Store) http.HandlerFunc {
+              return func(w http.ResponseWriter, r *http.Request) {
+                  load := store.LoadUser
+                  _ = load()
+              }
+          }
+          GOFILE
+          git add -A && git commit -q -m base
+          cat > pkg/handlers/handler.go <<'GOFILE'
+          package handlers
+
+          import (
+              "net/http"
+
+              "example.com/app/pkg/service"
+          )
+
+          func Handler(store *service.Store) http.HandlerFunc {
+              return func(w http.ResponseWriter, r *http.Request) {
+                  load := store.LoadUser
+                  _ = load()
+                  w.WriteHeader(http.StatusOK)
+              }
+          }
+          GOFILE
+          git add -A && git commit -q -m "one-file change"
+          git log --oneline
+
+      - name: Cold scan with an empty build cache, gating mode
+        working-directory: ${{ runner.temp }}/fixture
+        run: |
+          export GOCACHE="$(mktemp -d)"
+          start=$(date +%s%3N)
+          set +e
+          "$RUNNER_TEMP/coach" codesignal --base HEAD~1 --project-config .lousy-agents/coach.json --fail-on-incomplete-coverage --format json > cold.json 2> cold.err
+          code=$?
+          set -e
+          echo "COLD exit=$code ms=$(( $(date +%s%3N) - start ))"
+          echo "--- cold stdout (JSON)"; cat cold.json
+          echo "--- cold stderr"; cat cold.err
+
+      - name: Warm-up, go build ./... in a fresh build cache
+        working-directory: ${{ runner.temp }}/fixture
+        run: |
+          export GOCACHE="$(mktemp -d)"
+          echo "WARM_GOCACHE=$GOCACHE" >> "$GITHUB_ENV"
+          start=$(date +%s%3N)
+          go build ./...
+          echo "WARM-UP ms=$(( $(date +%s%3N) - start ))"
+
+      - name: Warm scan, gating mode, after the warm-up
+        working-directory: ${{ runner.temp }}/fixture
+        run: |
+          export GOCACHE="$WARM_GOCACHE"
+          start=$(date +%s%3N)
+          set +e
+          "$RUNNER_TEMP/coach" codesignal --base HEAD~1 --project-config .lousy-agents/coach.json --fail-on-incomplete-coverage --format json > warm.json 2> warm.err
+          code=$?
+          set -e
+          echo "WARM exit=$code ms=$(( $(date +%s%3N) - start ))"
+          echo "--- warm stdout (JSON)"; cat warm.json
+          echo "--- warm stderr"; cat warm.err
