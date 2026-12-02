@@ -14,14 +14,17 @@ const repositoryForgedValue = "apps\n\rFORGED\x1b[2Jx"
 // hostile value, and each free-text surface against the no-forged-line property.
 func TestRepositoryValueIsEscapedWhereTheReportPrintsIt(t *testing.T) {
 	for _, row := range repositoryValueRows() {
-		t.Run(row.surface, func(t *testing.T) {
-			if row.freeText {
-				checkFreeTextLayout(t, row)
-				return
-			}
-			checkIdentifierEscaped(t, row)
-		})
+		t.Run(row.surface, func(t *testing.T) { checkRepositoryValueRow(t, row) })
 	}
+}
+
+func checkRepositoryValueRow(t *testing.T, row repositoryValueRow) {
+	t.Helper()
+	if row.freeText {
+		checkFreeTextLayout(t, row)
+		return
+	}
+	checkIdentifierEscaped(t, row)
 }
 
 func checkIdentifierEscaped(t *testing.T, row repositoryValueRow) {

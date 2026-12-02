@@ -174,19 +174,23 @@ func repositoryValueRows() []repositoryValueRow {
 	}
 }
 
+const repositoryOrdinaryValue = "apps/web"
+
 func TestRepositoryValueOrdinaryTextIsPrintedAsItWas(t *testing.T) {
-	const ordinary = "apps/web"
 	for _, row := range repositoryValueRows() {
-		t.Run(row.surface, func(t *testing.T) {
-			var b strings.Builder
-			row.print(&b, ordinary)
-			got := b.String()
-			if !strings.Contains(got, ordinary) {
-				t.Errorf("ordinary text is missing from the output:\n%q", got)
-			}
-			if strings.Contains(got, strconv.Quote(ordinary)) {
-				t.Errorf("ordinary text was quoted:\n%q", got)
-			}
-		})
+		t.Run(row.surface, func(t *testing.T) { checkOrdinaryText(t, row) })
+	}
+}
+
+func checkOrdinaryText(t *testing.T, row repositoryValueRow) {
+	t.Helper()
+	var b strings.Builder
+	row.print(&b, repositoryOrdinaryValue)
+	got := b.String()
+	if !strings.Contains(got, repositoryOrdinaryValue) {
+		t.Errorf("ordinary text is missing from the output:\n%q", got)
+	}
+	if strings.Contains(got, strconv.Quote(repositoryOrdinaryValue)) {
+		t.Errorf("ordinary text was quoted:\n%q", got)
 	}
 }
