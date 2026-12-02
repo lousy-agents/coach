@@ -69,7 +69,7 @@ func (s projectRootSummary) installDir() string {
 }
 
 func (s *projectRootSummary) absorb(outcome projectRootOutcome) {
-	s.rootFindings = append(s.rootFindings, projectreadiness.RootFinding{Root: outcome.root, Version: outcome.finding})
+	s.rootFindings = append(s.rootFindings, projectreadiness.RootFinding{Root: outcome.root, Version: shownValue(outcome.finding)})
 	if outcome.finding != "" {
 		s.rootsWithFinding++
 		s.findings = append(s.findings, outcome.finding)
