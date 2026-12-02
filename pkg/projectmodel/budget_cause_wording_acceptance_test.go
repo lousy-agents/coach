@@ -3,6 +3,7 @@ package projectmodel_test
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"time"
 
@@ -117,5 +118,27 @@ var _ = Describe("the advice for a Go scan whose deadline passed is true about t
 
 		Expect(result.Coverage.Complete).To(BeFalse())
 		expectTrueBudgetAdvice(budgetAdvice(result.Coverage, projectmodel.DiagLayerBypassBudgetExceeded))
+	})
+
+	It("completes the same scan once the printed command has warmed a fresh build cache (characterization: the printed route works)", func() {
+		dir := writeBudgetLab()
+		warmed := GinkgoT().TempDir()
+		previous, had := os.LookupEnv("GOCACHE")
+		Expect(os.Setenv("GOCACHE", warmed)).To(Succeed())
+		DeferCleanup(func() {
+			if had {
+				Expect(os.Setenv("GOCACHE", previous)).To(Succeed())
+			} else {
+				Expect(os.Unsetenv("GOCACHE")).To(Succeed())
+			}
+		})
+
+		build := exec.Command("go", "build", "./...")
+		build.Dir = dir
+		output, err := build.CombinedOutput()
+		Expect(err).NotTo(HaveOccurred(), "the printed command: %s", output)
+
+		result := overrun(dir, 60*time.Second)
+		Expect(result.Coverage.Complete).To(BeTrue(), "after the printed command, the scan finishes inside the deadline")
 	})
 })
