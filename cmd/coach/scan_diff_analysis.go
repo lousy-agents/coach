@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"os"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli"
@@ -31,7 +30,10 @@ func runDiffAnalysis(dir string, f codesignalFlags, stdin, stderr *os.File, port
 	if opErr != nil {
 		return nil, opErr
 	}
-	report, err := codesignalcli.AnalyzeChanges(context.Background(), dir, headSHA, mergeBaseSHA, scoped.files, diagnostics, scoped.continuity, f.scope, scoped.excluded, project)
+	interrupt := newScanInterrupt()
+	defer interrupt.Release()
+	report, err := codesignalcli.AnalyzeChanges(interrupt.Context(), dir, headSHA, mergeBaseSHA, scoped.files, diagnostics, scoped.continuity, f.scope, scoped.excluded, project)
+	interrupt.EndIfSignalled()
 	if err != nil {
 		return nil, wrapScanAnalysisError(err, dir, headSHA, f.namedPolicy, stderr)
 	}

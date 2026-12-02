@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"os"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli"
@@ -30,7 +29,10 @@ func runBaselineAnalysis(dir string, f codesignalFlags, stdin, stderr *os.File, 
 		return nil, opErr
 	}
 	disclosure := committedWorkingTreeDisclosure(status, f)
-	report, err := codesignalcli.AnalyzeBaseline(context.Background(), dir, revisionSHA, scoped.files, disclosure, f.scope, scoped.coverage, project)
+	interrupt := newScanInterrupt()
+	defer interrupt.Release()
+	report, err := codesignalcli.AnalyzeBaseline(interrupt.Context(), dir, revisionSHA, scoped.files, disclosure, f.scope, scoped.coverage, project)
+	interrupt.EndIfSignalled()
 	if err != nil {
 		return nil, wrapScanAnalysisError(err, dir, revisionSHA, f.namedPolicy, stderr)
 	}
