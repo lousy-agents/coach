@@ -118,6 +118,16 @@ var _ = Describe("coach codesignal --worktree exits 3 when part of the working t
 			Expect(string(stdout)).NotTo(ContainSubstring("the analysis is incomplete"))
 		})
 
+		It("exits 0 when the only qualification is an untracked supported file that is empty", func() {
+			repo := diffRepo()
+			writeUntrackedFile(repo, "pkg/model/empty.go", "")
+
+			text, exitCode := failOnIncomplete(repo)
+
+			Expect(text).To(ContainSubstring("1 empty file was not analyzed (pkg/model/empty.go): add content to it or delete it"))
+			Expect(exitCode).To(Equal(0))
+		})
+
 		It("exits 0 when the only qualification is a staged rename whose continuity is undetermined", func() {
 			repo := diffRepo()
 			runGitInRepo(repo, "mv", "pkg/model/m.go", "pkg/model/n.go")
