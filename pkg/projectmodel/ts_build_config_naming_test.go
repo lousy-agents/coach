@@ -70,3 +70,10 @@ func TestBuildConfigNamedForNamesOnlyAFileThatTheBuildReads(t *testing.T) {
 		t.Errorf("an unread reference could cover the file: named %q, want none", got)
 	}
 }
+
+func TestARootConfigIsNamedOnlyWhenItCoversTheUnlistedFiles(t *testing.T) {
+	texts := map[string][]byte{"tsconfig.json": []byte(`{"include":["src"]}`)}
+	if got := buildConfigNamedFor("tsconfig.json", []string{"scripts/x.ts"}, texts); got != "" {
+		t.Errorf("named %q for a file its include does not reach; want none", got)
+	}
+}

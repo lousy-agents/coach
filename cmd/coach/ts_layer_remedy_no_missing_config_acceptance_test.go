@@ -27,7 +27,7 @@ var _ = Describe("the layer remedy for an unlisted file on the create-vite react
 		return ""
 	}
 
-	It("says the config is not named here, and never prints src/domain/tsconfig.json, which the layout does not have", func() {
+	It("names no config path, and prints no not-named sentence, for a layer whose config is not known", func() {
 		directory, _ := readScaffoldManifest("react-ts")
 		app := scaffoldFiles(directory)["tsconfig.app.json"]
 		excluded := strings.Replace(app, `"include": ["src"]`, "\"include\": [\"src\"],\n  \"exclude\": [\"src/domain/legacy\"]", 1)
@@ -39,7 +39,8 @@ var _ = Describe("the layer remedy for an unlisted file on the create-vite react
 		})
 
 		cause := layerCause(repo)
-		Expect(cause).To(ContainSubstring("The config for the layer's files is not named here, because no single config is known to cover src/domain/legacy/old.ts"), "%s", cause)
+		Expect(cause).To(ContainSubstring("add a separate tsconfig.json under the root, one your build does not use"), "%s", cause)
 		Expect(cause).NotTo(ContainSubstring("src/domain/tsconfig.json"), "%s", cause)
+		Expect(cause).NotTo(ContainSubstring("not named here"), "%s", cause)
 	})
 })

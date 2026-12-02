@@ -35,16 +35,17 @@ var _ = Describe("The remedy of an unlisted TypeScript source names the tsconfig
 			coverage = report.ProjectCoverage
 		})
 
-		It("tells the reader of the root's diagnostic that the file may be taken out of the exclude", func() {
+		It("names the root's config and says its exclude leaves the file out", func() {
 			message := messageOfDiagnosticAt(coverage, "src")
 
-			Expect(message).To(ContainSubstring("an edit to its include or exclude can change or break the build"), "diagnostics: %+v", coverage.Diagnostics)
+			Expect(message).To(ContainSubstring("Your build's config for the root is src/tsconfig.json, and its exclude leaves it out."), "diagnostics: %+v", coverage.Diagnostics)
 		})
 
-		It("tells the reader of the layer's diagnostic the same", func() {
+		It("names a separate tsconfig.json for the layer's diagnostic, and no config path", func() {
 			message := messageOfDiagnosticNamingLayer(coverage, "legacy")
 
-			Expect(message).To(ContainSubstring("an edit to the build's include or exclude can change or break the build"), "diagnostics: %+v", coverage.Diagnostics)
+			Expect(message).To(ContainSubstring("add a separate tsconfig.json under the root, one your build does not use"), "diagnostics: %+v", coverage.Diagnostics)
+			Expect(message).NotTo(ContainSubstring("not named here"), "diagnostics: %+v", coverage.Diagnostics)
 		})
 	})
 })

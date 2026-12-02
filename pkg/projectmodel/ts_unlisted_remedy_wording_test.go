@@ -7,33 +7,30 @@ import (
 	"github.com/lousy-agents/coach/pkg/domain"
 )
 
-// A remedy for TypeScript sources that no project lists leads with a tsconfig.json of its own that the build does not
-// compile, because an edit to the build's tsconfig.json can break the build (#1150). These pins hold the wording of
-// each message that names a tsconfig to that order.
+// A remedy for TypeScript sources that no project lists leads with a separate tsconfig.json under the root, which the
+// build does not use, and says that Coach reads tsconfig files from the committed HEAD (#1150). These pins hold the
+// wording to that order.
 const (
-	separateTSConfigPhrase = "in a directory the build does not compile"
-	subdirectoryPhrase     = "in a subdirectory rather than at the root of a directory your build compiles"
+	separateTSConfigPhrase = "add a separate tsconfig.json under the root, one your build does not use (for example in your tests directory), whose include lists"
+	commitFirstPhrase      = "Without --worktree, Coach reads tsconfig files from the committed HEAD, so commit the new or edited file before you rerun, or rerun with --worktree."
 	leadingBuildEditPhrase = "to the include of the tsconfig.json that covers"
 )
 
 func TestTheRootRemedyWhenItsRootHasAProjectLeadsWithASeparateTSConfig(t *testing.T) {
-	msg := rootSourcesUnlistedMessage("app", []string{"scripts/x.ts"}, true, false, "app/tsconfig.json")
-	if strings.Contains(msg, leadingBuildEditPhrase) {
-		t.Errorf("the root remedy leads with an edit to the build's tsconfig.json include: %s", msg)
-	}
-	if !strings.Contains(msg, separateTSConfigPhrase) {
-		t.Errorf("the root remedy does not name a tsconfig.json the build does not compile first: %s", msg)
+	msg := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "app", CandidateFiles: 1, ListedFiles: 1, UnlistedPaths: []string{"app/scripts/x.ts"}}}, nil, nil)[0].Message
+	if strings.Contains(msg, leadingBuildEditPhrase) || !strings.Contains(msg, separateTSConfigPhrase) || !strings.Contains(msg, commitFirstPhrase) {
+		t.Errorf("the root remedy must lead with a separate tsconfig.json and say what a --baseline scan reads: %s", msg)
 	}
 }
 
-func TestTheRootRemedyWithNoProjectNamesASubdirectoryTSConfig(t *testing.T) {
-	msg := rootSourcesUnlistedMessage("app", []string{"scripts/x.ts"}, false, false, "")
-	if !strings.Contains(msg, subdirectoryPhrase) {
-		t.Errorf("the root remedy with no project does not warn against a tsconfig.json at a build's root: %s", msg)
+func TestTheRootRemedyWithNoProjectNamesASeparateTSConfig(t *testing.T) {
+	msg := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "app", UnlistedPaths: []string{"app/scripts/x.ts"}}}, nil, nil)[0].Message
+	if !strings.Contains(msg, separateTSConfigPhrase) || strings.Contains(msg, "subdirectory") {
+		t.Errorf("the root remedy with no project must name a separate tsconfig.json, not a subdirectory: %s", msg)
 	}
 }
 
-func TestTheLayerRemedyLeadsWithASeparateTSConfig(t *testing.T) {
+func TestTheLayerRemedyLeadsWithASeparateTSConfigAndNamesNoConfig(t *testing.T) {
 	model := Model{Coverage: Coverage{Counts: map[string]int{"tsconfig_count": 1}}, RootScopes: []RootScope{{Root: ".", UnlistedPaths: []string{"scripts/x.ts"}, CandidateFiles: 1}}}
 	policy := ProjectScopePolicy{Roots: []string{"."}, Layers: []ProjectScopePolicyLayer{{Name: "tooling", Prefixes: []string{"scripts"}}}}
 	diagnostics := LayerSourceGapDiagnostics(model, policy, nil)
@@ -41,23 +38,46 @@ func TestTheLayerRemedyLeadsWithASeparateTSConfig(t *testing.T) {
 		t.Fatalf("want one layer diagnostic, got %+v", diagnostics)
 	}
 	msg := diagnostics[0].Message
-	if strings.Contains(msg, leadingBuildEditPhrase) || !strings.Contains(msg, separateTSConfigPhrase) {
-		t.Errorf("the layer remedy must name a separate tsconfig.json first: %s", msg)
+	if !strings.Contains(msg, separateTSConfigPhrase) || !strings.Contains(msg, commitFirstPhrase) || strings.Contains(msg, "not named here") || strings.Contains(msg, "The config for the layer's files") {
+		t.Errorf("the layer remedy must lead with a separate tsconfig.json and print no config sentence: %s", msg)
 	}
 }
 
-func TestTheTestSourcesNoteLeadsWithASeparateTSConfig(t *testing.T) {
+func TestTheTestSourcesNoteSaysNoActionAtTheDefaultScopeAndEndsWithTheScan(t *testing.T) {
 	msg := testSourcesNote(3, 1).Message
-	if !strings.Contains(msg, separateTSConfigPhrase) {
-		t.Errorf("the test-sources note does not name a separate tsconfig.json first: %s", msg)
+	if !strings.HasPrefix(msg, "No action is needed at the default scope.") || !strings.HasSuffix(msg, "Then scan with --scope all.") {
+		t.Errorf("the test-sources note must lead with no action at the default scope and end with the scan: %s", msg)
+	}
+	if !strings.Contains(msg, separateTSConfigPhrase) || !strings.Contains(msg, commitFirstPhrase) {
+		t.Errorf("the test-sources note must name a separate tsconfig.json and the committed-HEAD rule: %s", msg)
 	}
 }
 
 func TestTheDomainFallbackMessagesLeadWithASeparateTSConfig(t *testing.T) {
 	for _, code := range []string{domain.DiagRootSourcesUnlisted, domain.DiagLayerSourcesUnlisted, domain.DiagTestSourcesUnlisted} {
 		msg := domain.DefaultDiagnosticMessage(code)
-		if strings.Contains(msg, "add them to a tsconfig's include") || !strings.Contains(msg, separateTSConfigPhrase) {
-			t.Errorf("%s fallback message does not name a separate tsconfig.json first: %s", code, msg)
+		if !strings.Contains(msg, separateTSConfigPhrase) || !strings.Contains(msg, commitFirstPhrase) {
+			t.Errorf("%s fallback message does not name a separate tsconfig.json and the committed-HEAD rule: %s", code, msg)
 		}
+	}
+}
+
+func TestTheOptOutIsSaidBeforeTheRouteForATestFile(t *testing.T) {
+	isTest := func(p string) bool { return strings.HasSuffix(p, ".test.ts") }
+	msg := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "src", CandidateFiles: 1, UnlistedPaths: []string{"src/a.test.ts", "src/b.ts"}}}, isTest, nil)[0].Message
+	optOut, route := strings.Index(msg, "To accept"), strings.Index(msg, "To analyse")
+	if optOut < 0 || route < 0 || optOut > route {
+		t.Errorf("the root remedy must say the scope opt-out before the separate tsconfig route: %s", msg)
+	}
+
+	model := Model{Coverage: Coverage{Counts: map[string]int{"tsconfig_count": 1}}, RootScopes: []RootScope{{Root: "src", CandidateFiles: 1, UnlistedPaths: []string{"src/tooling/a.test.ts"}}}}
+	policy := ProjectScopePolicy{Roots: []string{"src"}, Layers: []ProjectScopePolicyLayer{{Name: "tooling", Prefixes: []string{"src/tooling"}}}}
+	layer := LayerSourceGapDiagnostics(model, policy, isTest)
+	if len(layer) != 1 {
+		t.Fatalf("want one layer diagnostic, got %+v", layer)
+	}
+	optOut, route = strings.Index(layer[0].Message, "To accept"), strings.Index(layer[0].Message, "To analyse")
+	if optOut < 0 || route < 0 || optOut > route {
+		t.Errorf("the layer remedy must say the scope opt-out before the separate tsconfig route: %s", layer[0].Message)
 	}
 }

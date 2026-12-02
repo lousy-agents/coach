@@ -45,8 +45,8 @@ var _ = Describe("the root remedy for a solution-style tsconfig.json names the r
 			})
 
 			cause := rootRemedy(repo)
-			Expect(cause).To(ContainSubstring("The build's config for the root is tsconfig.app.json, which the root's tsconfig.json references and whose include covers it"), "%s", cause)
-			Expect(cause).NotTo(ContainSubstring("The build's config for the root is tsconfig.json"), "%s", cause)
+			Expect(cause).To(ContainSubstring("Your build's config for the root is tsconfig.app.json, which the root's tsconfig.json references, and its exclude leaves it out."), "%s", cause)
+			Expect(cause).NotTo(ContainSubstring("Your build's config for the root is tsconfig.json"), "%s", cause)
 		})
 	})
 
@@ -57,8 +57,8 @@ var _ = Describe("the root remedy for a solution-style tsconfig.json names the r
 			})
 
 			cause := rootRemedy(repo)
-			Expect(cause).To(ContainSubstring("not named here, because no single config is known to cover scripts/x.ts"), "%s", cause)
-			Expect(cause).NotTo(ContainSubstring("The build's config for the root is tsconfig.json"), "%s", cause)
+			Expect(cause).To(ContainSubstring("Your build's config for the root is not named here, because no single config is known to cover scripts/x.ts"), "%s", cause)
+			Expect(cause).NotTo(ContainSubstring("Your build's config for the root is tsconfig.json"), "%s", cause)
 		})
 	})
 })
