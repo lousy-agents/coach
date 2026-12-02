@@ -26,7 +26,7 @@ func runCheckProject(dir string, f codesignalFlags, stdout, stderr *os.File) int
 		err = wordBlobReadFailure(gitrepo.RunBytes, dir, err, checkProjectPrefix)
 		return classifyAnalysisError(err, f.projectLanguage, f.namedPolicy, nonInteractiveRequested(f), stderr, dir)
 	}
-	result = tssetup.WithSetupRoute(result, dir, revision, f.namedPolicy)
+	result = tssetup.WithSetupRoute(result, dir, f.namedPolicy)
 
 	if f.format == "json" {
 		encoded, err := render.ReadinessJSON(result)
