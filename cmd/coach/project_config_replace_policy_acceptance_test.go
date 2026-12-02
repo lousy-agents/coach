@@ -69,7 +69,7 @@ var _ = Describe("coach codesignal (Go): a committed policy that is invalid or o
 			expectNoRunnableCommand(line)
 			Expect(line).To(ContainSubstring(fmt.Sprintf("writes a candidate to %q beside the policy, because authoring refuses a path that exists; compare it with %q, replace the policy with it, commit, and rerun", d.beside, d.policy)), "stderr:\n%s", stderr)
 
-			output, exitCode := runInShell(repo, strings.Replace(suggest, "coach ", commandPath+" ", 1))
+			output, exitCode := runInShellOnTerminal(repo, strings.Replace(suggest, "coach ", commandPath+" ", 1))
 			Expect(exitCode).To(Equal(0), "the candidate command must not be refused:\ncommand: %s\noutput: %s", suggest, output)
 			Expect(filepath.Join(repo, d.beside)).To(BeARegularFile())
 			candidate, err := os.ReadFile(filepath.Join(repo, d.beside))
@@ -97,7 +97,7 @@ var _ = Describe("coach codesignal (Go): a committed policy that is invalid or o
 
 		Expect(suggest).To(HaveSuffix(" --output cfg/p.candidate-2.json"), "stderr:\n%s", stderr)
 		Expect(lastLine(stderr)).To(ContainSubstring(`writes a candidate to "cfg/p.candidate-2.json" beside the policy`), "the words name the candidate that is free:\n%s", stderr)
-		output, exitCode := runInShell(repo, strings.Replace(suggest, "coach ", commandPath+" ", 1))
+		output, exitCode := runInShellOnTerminal(repo, strings.Replace(suggest, "coach ", commandPath+" ", 1))
 		Expect(exitCode).To(Equal(0), "the candidate command must not be refused:\ncommand: %s\noutput: %s", suggest, output)
 	})
 
