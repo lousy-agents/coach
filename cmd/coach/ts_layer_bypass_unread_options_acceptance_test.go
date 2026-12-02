@@ -1,0 +1,112 @@
+package main
+
+import (
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+func scanBypassRepo(repo string) (text []byte, ruleIDs map[string]bool, bypass string, exitCode int) {
+	args := []string{"--project-config", "project.json", "--project-language", "typescript", "--fail-on-incomplete-coverage"}
+	jsonOut, _, exitCode := runCoachCodesignalBaselineRaw(repo, append(append([]string{}, args...), "--format=json")...)
+	text, _, _ = runCoachCodesignalBaselineRaw(repo, append(append([]string{}, args...), "--format=text")...)
+	report := decodeCoachReport(jsonOut)
+	return text, projectChangeRuleIDs(report.ProjectChanges), report.ProjectProvenance.Head.Coverage.Bypass, exitCode
+}
+
+// A registration's options are followed only where the written parameter type literally lists the hook. Any other options type
+// (a generic, an index signature, a mapped type, an intersection, an alias, a spread) leaves the hook unread, and a hook the
+// search could not read is never reported as "no direct bypass found" (#1136, the round that cut type resolution).
+var _ = Describe("The bypass search reads route options only through a literal declaration, and says so when it did not", Label("ts-project-backend"), func() {
+	const head = "import { PrismaClient } from \"@prisma/client\";\n\nconst prisma = new PrismaClient();\n\n" +
+		"type Handler = (req: unknown, res: unknown) => void;\n" +
+		"export async function getUsers(req: unknown, res: unknown): Promise<void> {\n  const users = await prisma.user.findMany();\n  console.log(users, req, res);\n}\n" +
+		"export function ok(req: unknown, res: unknown): void {\n  console.log(req, res);\n}\n"
+	const base = "const base = { preHandler: getUsers };\n"
+
+	const genericRouterApp = "interface Router<O> {\n  get(path: string, opts: O, handler: Handler): void;\n}\ndeclare const r: Router<{ preHandler?: Handler }>;\n\n"
+	const defaultedGenericApp = "interface Router {\n  get<O = { preHandler?: Handler }>(path: string, opts: O, handler: Handler): void;\n}\ndeclare const r: Router;\n\n"
+	const indexTwoArgApp = "interface Router {\n  get(path: string, opts: { [key: string]: Handler }): void;\n}\ndeclare const r: Router;\n\n"
+	const indexThreeArgApp = "interface Router {\n  get(path: string, opts: { [key: string]: Handler }, handler: Handler): void;\n}\ndeclare const r: Router;\n\n"
+	const mappedTwoArgApp = "interface Router {\n  get(path: string, opts: Partial<{ preHandler: Handler; schema: object }>): void;\n}\ndeclare const r: Router;\n\n"
+	const mappedThreeArgApp = "interface Router {\n  get(path: string, opts: Partial<{ preHandler: Handler; schema: object }>, handler: Handler): void;\n}\ndeclare const r: Router;\n\n"
+	const intersectionApp = "interface Router {\n  get(path: string, opts: { schema?: object } & { preHandler?: Handler }, handler: Handler): void;\n}\ndeclare const r: Router;\n\n"
+	const constrainedGenericApp = "interface Router {\n  get<T extends { preHandler?: Handler }>(path: string, opts: T, handler: Handler): void;\n}\ndeclare const r: Router;\n\n"
+	const aliasApp = "type Opts = { preHandler?: Handler };\ninterface Router {\n  get(path: string, opts: Opts, handler: Handler): void;\n}\ndeclare const r: Router;\n\n"
+	const literalApp = "interface Router {\n  get(path: string, opts: { schema?: object; preHandler?: Handler }, handler: Handler): void;\n}\ndeclare const r: Router;\n\n"
+	const objectApp = "interface Router {\n  get(path: string, opts: object): void;\n}\ndeclare const r: Router;\n\n"
+	const helperHandler = "function helper(): void {\n  console.log(1);\n}\nexport function viaHelper(req: unknown, res: unknown): void {\n  helper();\n  console.log(req, res);\n}\n"
+
+	scan := scanBypassRepo
+
+	BeforeEach(func() {
+		skipWithoutRealTypeScriptCompiler()
+	})
+
+	DescribeTable("a hook the search could not read is a bound at that call: named once, the strict flag unaffected, and never read as clean",
+		func(file string) {
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": file})
+
+			text, _, bypass, exitCode := scan(repo)
+
+			Expect(exitCode).To(Equal(0), "a bound is not an incomplete search: stdout: %.600s", text)
+			Expect(bypass).To(Equal("bounded"))
+			Expect(firstScreenOf(string(text))).To(ContainSubstring("route options were not followed"), "%s", text)
+			Expect(string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
+			Expect(string(text)).NotTo(ContainSubstring("no direct layer bypass found"), "%s", text)
+		},
+		Entry("G1: a generic whose parameter is the interface's type parameter", head+genericRouterApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
+		Entry("G2: a lone spread through the same generic", head+genericRouterApp+base+"r.get(\"/users\", { ...base }, ok);\n"),
+		Entry("G3: a defaulted type parameter", head+defaultedGenericApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
+		Entry("I1: handler-typed index-signature options, two arguments", head+indexTwoArgApp+"r.get(\"/users\", { preHandler: getUsers });\n"),
+		Entry("I3: handler-typed index-signature options, three arguments", head+indexThreeArgApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
+		Entry("G6: a mapped type, two arguments", head+mappedTwoArgApp+"r.get(\"/users\", { preHandler: getUsers });\n"),
+		Entry("G6: a mapped type, three arguments", head+mappedThreeArgApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
+		Entry("R1: an intersection of option types", head+intersectionApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
+		Entry("R8: a type parameter with a carrier constraint", head+constrainedGenericApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
+		Entry("an alias of an option type", head+aliasApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
+		Entry("B1: a spread of a hook into options that list it literally", head+literalApp+base+"r.get(\"/users\", { ...base }, ok);\n"),
+		Entry("a registration with a helper call left unfollowed and a spread: the spread names its cause and no all-clear is printed", head+helperHandler+literalApp+base+"r.get(\"/users\", { ...base }, viaHelper);\n"),
+	)
+
+	DescribeTable("a hook the written parameter type literally lists is followed, so a bypass through it is found",
+		func(file string) {
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": file})
+
+			text, ruleIDs, _, _ := scan(repo)
+
+			Expect(ruleIDs).To(HaveKey("architecture.layer_bypass"), "the hook calls the data layer directly: %.600s", text)
+			Expect(string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
+		},
+		Entry("a hook in options written as an object type literal", head+literalApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
+		Entry("P01b: a hook beside a followed handler, into options typed object", head+objectApp+"r.get(\"/users\", { handler: ok, preHandler: getUsers });\n"),
+		Entry("P01c: a handler that bypasses, beside a spread", head+objectApp+"const rest = { schema: 1 };\nr.get(\"/users\", { handler: getUsers, ...rest });\n"),
+	)
+
+	It("P01c reads bounded beside the finding when a spread sits beside the handler", func() {
+		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": head + objectApp + "const rest = { schema: 1 };\nr.get(\"/users\", { handler: getUsers, ...rest });\n"})
+
+		text, _, _, _ := scan(repo)
+
+		Expect(firstScreenOf(string(text))).To(ContainSubstring("route options were not followed"), "%s", text)
+	})
+
+	It("P01a: a followed handler that reaches no sink is clean, with nothing left unread", func() {
+		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": head + objectApp + "r.get(\"/users\", { handler: ok });\n"})
+
+		text, _, _, exitCode := scan(repo)
+
+		Expect(exitCode).To(Equal(0), "%s", text)
+		Expect(string(text)).NotTo(ContainSubstring("route options were not followed"), "%s", text)
+		Expect(string(text)).NotTo(ContainSubstring("route handler"), "%s", text)
+	})
+
+	It("L8: a handler key holding a string-typed value is no registration", func() {
+		repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\ndeclare const name: string;\n\napi.post(\"/users\", { handler: name });\n"})
+
+		text, _, bypass, exitCode := scan(repo)
+
+		Expect(exitCode).To(Equal(0), "clean client code: stdout: %.600s", text)
+		Expect(bypass).To(Equal("complete"))
+		Expect(string(text)).NotTo(ContainSubstring("route handler"), "%s", text)
+	})
+})

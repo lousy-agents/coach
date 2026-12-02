@@ -69,14 +69,12 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 	const fastifyIntersectionApp = "type Handler = (req: unknown, res: unknown) => void;\ninterface Fastify {\n  get(path: string, options: { schema?: object } & { preHandler?: Handler; handler: Handler }): void;\n}\ndeclare const fastify: Fastify;\n\n"
 	const fastifyIntersectionThreeArgApp = "type Handler = (req: unknown, res: unknown) => void;\ninterface Fastify {\n  get(path: string, options: { schema?: object } & { preHandler?: Handler }, handler: Handler): void;\n}\ndeclare const fastify: Fastify;\n\n"
 	const tsHookInIntersectionOptionsFile = prismaHead + fastifyIntersectionApp + bypassHandler + okHandler + "fastify.get(\"/users\", { preHandler: getUsers, handler: ok });\n"
-	const tsHookInIntersectionThreeArgFile = prismaHead + fastifyIntersectionThreeArgApp + bypassHandler + okHandler + "fastify.get(\"/users\", { preHandler: getUsers }, ok);\n"
 	const tsLoneSpreadInIntersectionThreeArgFile = prismaHead + fastifyIntersectionThreeArgApp + bypassHandler + okHandler + "const base = { preHandler: getUsers };\nfastify.get(\"/users\", { ...base }, ok);\n"
 	const fastifyEmptyOptionsApp2 = "interface Fastify {\n  get(path: string, options: {}): void;\n}\ndeclare const fastify: Fastify;\n\n"
 	const tsHookAndHandlerIntoEmptyOptionsFile = prismaHead + fastifyEmptyOptionsApp2 + bypassHandler + okHandler + "fastify.get(\"/users\", { preHandler: getUsers, handler: ok });\n"
 	const fastifyHandlerIndexApp = "type Handler = (req: unknown, res: unknown) => void;\ninterface Fastify {\n  get(path: string, options: { [key: string]: Handler }): void;\n}\ndeclare const fastify: Fastify;\n\n"
 	const tsLoneSpreadIntoHandlerIndexFile = prismaHead + fastifyHandlerIndexApp + bypassHandler + "const base = { preHandler: getUsers };\nfastify.get(\"/users\", { ...base });\n"
 	const genericCarrierApp = "type Handler = (req: unknown, res: unknown) => void;\ninterface Fastify {\n  get<T extends { preHandler?: Handler }>(path: string, options: T, handler: Handler): void;\n}\ndeclare const fastify: Fastify;\n\n"
-	const tsHookIntoGenericCarrierFile = prismaHead + genericCarrierApp + bypassHandler + okHandler + "fastify.get(\"/users\", { preHandler: getUsers }, ok);\n"
 	const tsLoneSpreadIntoGenericCarrierFile = prismaHead + genericCarrierApp + bypassHandler + okHandler + "const base = { preHandler: getUsers };\nfastify.get(\"/users\", { ...base }, ok);\n"
 	const tsSpreadOfTypedObjectFile = prismaHead + fastifyThreeArgApp + bypassHandler + okHandler + "const base: { preHandler: (req: unknown, res: unknown) => void } = { preHandler: getUsers };\nfastify.get(\"/users\", { ...base }, ok);\n"
 	clientFile := func(bodyType, call string) string {
@@ -120,8 +118,6 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		Entry("a hook in route options typed string or an options type", tsHookInStringUnionOptionsFile),
 		Entry("a hook written as a string-literal key", tsStringKeyHookFile),
 		Entry("a hook and a handler in route options typed as an intersection", tsHookInIntersectionOptionsFile),
-		Entry("a hook alone in route options typed as an intersection, before the handler", tsHookInIntersectionThreeArgFile),
-		Entry("a hook in route options typed as a generic parameter with a carrier constraint", tsHookIntoGenericCarrierFile),
 		Entry("a hook and a handler in route options typed {}", tsHookAndHandlerIntoEmptyOptionsFile),
 		Entry("a path written as a template literal", tsTemplatePathFile),
 		Entry("a path written as a template literal with a substitution", tsTemplatePathWithSubstitutionFile),
