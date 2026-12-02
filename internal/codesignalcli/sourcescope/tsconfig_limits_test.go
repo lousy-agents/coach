@@ -52,13 +52,29 @@ func TestEveryKindOfEntryCountsTowardTheLimit(t *testing.T) {
 	}
 }
 
-func TestAConfigWhoseFilesListIsOverTheLimitIsNotEvaluated(t *testing.T) {
+func TestAFilesListLongerThanThePatternLimitIsStillEvaluated(t *testing.T) {
 	config := `{"files":[` + quotedList(maxTSConfigSpecs+1, "f") + `]}`
 
 	labels := classifyTS(t, map[string]string{"tsconfig.json": config}, "f0")
 
-	if labels["f0"] != Unknown {
-		t.Errorf("a files list over the limit labels f0 %q, want %q", labels["f0"], Unknown)
+	if labels["f0"] != Production {
+		t.Errorf("a files list longer than the pattern limit labels f0 %q, want %q: literal files are looked up, not compiled", labels["f0"], Production)
+	}
+}
+
+func TestAConfigWhoseFilesBytesAreOverTheLimitIsNotEvaluated(t *testing.T) {
+	long := strings.Repeat("a/", (maxTSConfigSpecBytes-len("x.ts"))/2) + "x.ts"
+	entries := make([]string, 0, maxTSConfigFilesBytes/len(long)+2)
+	entries = append(entries, `"src/listed.ts"`)
+	for i := 0; i <= maxTSConfigFilesBytes/len(long); i++ {
+		entries = append(entries, fmt.Sprintf(`"%d%s"`, i%10, long[1:]))
+	}
+	config := `{"files":[` + strings.Join(entries, ",") + `]}`
+
+	labels := classifyTS(t, map[string]string{"tsconfig.json": config}, "src/listed.ts")
+
+	if labels["src/listed.ts"] != Unknown {
+		t.Errorf("a files list past the byte limit labels src/listed.ts %q, want %q", labels["src/listed.ts"], Unknown)
 	}
 }
 

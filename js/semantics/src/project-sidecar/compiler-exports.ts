@@ -42,6 +42,8 @@ export async function requireInsidePackage(rootURL: URL, targets: readonly URL[]
     try {
       real = await realpath(fileURLToPath(target));
     } catch (err) {
+      // A target that is not there loads nothing, and is reported by the load that fails on it.
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") continue;
       throw new CompilerLoadError(`could not resolve a module of the resolved TypeScript compiler: ${describeErrorWithoutPaths(err)}`);
     }
     if (real !== root && !real.startsWith(root + sep)) {

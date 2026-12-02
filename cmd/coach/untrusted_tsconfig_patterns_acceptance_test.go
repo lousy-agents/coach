@@ -4,6 +4,7 @@ package main
 
 import (
 	"bufio"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,8 +14,7 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// A tsconfig.json under the size a read allows can still list more patterns than a scan can evaluate: each is compiled and
-// matched against every file, and a pattern file of a few tens of MiB compresses to a few hundred KB in git (#1178).
+// A tsconfig.json is evaluated up to the limits on its entries that docs/cli-codesignal.md states (#1178).
 const patternFileBytes = 31 << 20
 
 func writePatternConfig(repo string, bytes int) {
@@ -95,5 +95,32 @@ var _ = Describe("coach codesignal labels files by a tsconfig between 1 MiB and 
 		}
 		Expect(scopes).NotTo(BeEmpty(), "the branchy function raises a signal: %.400s", run.stdout)
 		Expect(scopes).To(HaveEach("production"), "the config selects src")
+	})
+})
+
+var _ = Describe("coach codesignal labels files by a tsconfig that lists thousands of literal files (#1178)", func() {
+	It("labels a file the config names production, as it does for a short list", func() {
+		repo := newTempGitRepo()
+		files := map[string]string{"src/branchy.ts": branchyFunction}
+		listed := []string{"src/branchy.ts"}
+		for i := 0; i < 5000; i++ {
+			name := fmt.Sprintf("lib/f%04d.ts", i)
+			files[name] = fmt.Sprintf("export const f%d = %d;\n", i, i)
+			listed = append(listed, name)
+		}
+		listing, err := json.Marshal(map[string][]string{"files": listed})
+		Expect(err).NotTo(HaveOccurred())
+		files["tsconfig.json"] = string(listing)
+		commitFiles(repo, files)
+
+		run := runUntrusted(repo, "codesignal", "--baseline", "--no-interactive", "--format=json")
+
+		Expect(run.exitCode).To(BeZero(), "stderr: %.300s", run.stderr)
+		var scopes []string
+		for _, signal := range run.report.Signals {
+			scopes = append(scopes, signal.SourceScope)
+		}
+		Expect(scopes).NotTo(BeEmpty(), "the branchy function raises a signal: %.400s", run.stdout)
+		Expect(scopes).To(HaveEach("production"), "the config names src/branchy.ts")
 	})
 })

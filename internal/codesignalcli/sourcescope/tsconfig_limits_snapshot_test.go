@@ -28,3 +28,24 @@ func TestConfigsPastTheSnapshotBudgetAreNotEvaluated(t *testing.T) {
 		t.Errorf("a config past the snapshot's budget labels its file %q, want %q", labels[last], Unknown)
 	}
 }
+
+func TestConfigsPastTheSnapshotsFilesBudgetAreNotEvaluated(t *testing.T) {
+	perConfig := maxTSConfigFiles
+	configs := maxSnapshotTSConfigFiles/perConfig + 1
+	files := map[string]string{}
+	var probes []string
+	for i := 0; i < configs; i++ {
+		dir := fmt.Sprintf("c%02d", i)
+		files[dir+"/tsconfig.json"] = `{"files":["src/listed.ts",` + quotedList(perConfig-1, "g") + `]}`
+		probes = append(probes, dir+"/src/listed.ts")
+	}
+
+	labels := classifyTS(t, files, probes...)
+
+	if labels[probes[0]] != Production || labels[probes[len(probes)-2]] != Production {
+		t.Errorf("configs within the files budget label %v, want %q", labels, Production)
+	}
+	if last := probes[len(probes)-1]; labels[last] != Unknown {
+		t.Errorf("a config past the files budget labels its file %q, want %q", labels[last], Unknown)
+	}
+}
