@@ -1,5 +1,5 @@
 import { containsDynamicImport } from "./reachability-dynamic.js";
-import { isHandlerLike } from "./reachability-handler-like.js";
+import { isHandlerLike, receiverHasMethod } from "./reachability-handler-like.js";
 import { GAP_DYNAMIC_IMPORT, GAP_UNRESOLVED_HANDLER, ROUTE_REGISTRATION_METHODS } from "./reachability-registry.js";
 import { walkSourceForReachability } from "./reachability-walk.js";
 export function isRouteRegistrationCall(call, project, compiler) {
@@ -11,12 +11,7 @@ export function isRouteRegistrationCall(call, project, compiler) {
         return false;
     if (call.arguments.length < 2 || !ast.isStringLiteral(call.arguments[0]))
         return false;
-    const receiverType = project.checker.getTypeAtLocation(callee.expression);
-    if (!receiverType)
-        return false;
-    if (project.checker.getPropertyOfType(receiverType, callee.name.text) === undefined)
-        return false;
-    return isHandlerLike(call.arguments[1], project, compiler);
+    return receiverHasMethod(callee, project) && isHandlerLike(call.arguments[1], project, compiler);
 }
 export function processRouteRegistration(call, sf, project, snapshot, acc, compiler) {
     const handlerArg = call.arguments[1];

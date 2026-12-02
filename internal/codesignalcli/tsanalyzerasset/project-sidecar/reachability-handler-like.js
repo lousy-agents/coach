@@ -14,4 +14,9 @@ export function isHandlerLike(handlerArg, project, compiler) {
         return true;
     return project.checker.getSignaturesOfType(type, compiler.signatureKind.Call).length > 0;
 }
+/** Whether the receiver's type has the method the call names, as an Express app, a router and an HTTP client all do. */
+export function receiverHasMethod(callee, project) {
+    const receiverType = project.checker.getTypeAtLocation(callee.expression);
+    return receiverType !== undefined && project.checker.getPropertyOfType(receiverType, callee.name.text) !== undefined;
+}
 //# sourceMappingURL=reachability-handler-like.js.map
