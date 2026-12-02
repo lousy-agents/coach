@@ -467,7 +467,7 @@ var absentWordingLines = []string{
 	"Then rerun this scan. That is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed, install and activate it first: https://mise.jdx.dev/getting-started.html",
 }
 
-const miseRouteSteps = "\n1) Install and activate mise: https://mise.jdx.dev/getting-started.html\n2) Pin TypeScript 7.0.2 in your global mise config. That changes tsc for every directory without its own mise pin; Coach changes nothing in this project. Undo with mise unuse -g npm:typescript. Run:\n   mise use -g npm:typescript@7.0.2\n3) Rerun in this directory: "
+const miseRouteSteps = "\n1) Install and activate mise: https://mise.jdx.dev/getting-started.html\n2) Pin TypeScript 7.0.2 in your global mise config. That changes tsc for every directory without its own mise pin, including this one. Coach changes no files in this project; npm scripts and npx keep using the project's own TypeScript. Undo with mise unuse -g npm:typescript. Run:\n   mise use -g npm:typescript@7.0.2\n3) Rerun in this directory: "
 
 // noMiseRouteTail is how the numbered route ends for a scan run with --project-config project.json --project-language typescript
 const noMiseRouteTail = "and mise is not installed." + miseRouteSteps + "coach codesignal --baseline --project-config project.json --project-language typescript"
