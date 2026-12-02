@@ -64,17 +64,6 @@ func TestALinkOutOfTheRepositoryIsNamedWhereverItSits(t *testing.T) {
 	}
 }
 
-func TestARelativeLinkWithDotDotThatLeavesTheRepositoryIsNamed(t *testing.T) {
-	repoReal, repo, _ := containmentFixture(t)
-	if err := os.Symlink(filepath.Join("..", "..", "outside", "pkg"), filepath.Join(repo, "pkg", "up")); err != nil {
-		t.Fatal(err)
-	}
-
-	if got := linkLeavingRepository(repoReal, filepath.Join(repo, "pkg")); got != filepath.Join(repo, "pkg", "up") {
-		t.Errorf("a .. link out = %q, want pkg/up", got)
-	}
-}
-
 func TestARepositoryThatDoesNotResolveIsRefused(t *testing.T) {
 	if _, ok := realRepositoryRoot(filepath.Join(t.TempDir(), "gone")); ok {
 		t.Error("realRepositoryRoot(missing) is ok, want a refusal")

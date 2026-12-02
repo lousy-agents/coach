@@ -64,3 +64,14 @@ func TestADirectoryThatCannotBeReadIsRefusedNotTrusted(t *testing.T) {
 		t.Error("an unreadable directory under the compiler is trusted, want it refused")
 	}
 }
+
+func TestARelativeLinkWithDotDotThatLeavesTheRepositoryIsNamed(t *testing.T) {
+	repoReal, repo, _ := containmentFixture(t)
+	if err := os.Symlink(filepath.Join("..", "..", "outside", "pkg"), filepath.Join(repo, "pkg", "up")); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := linkLeavingRepository(repoReal, filepath.Join(repo, "pkg")); got != filepath.Join(repo, "pkg", "up") {
+		t.Errorf("a .. link out = %q, want pkg/up", got)
+	}
+}

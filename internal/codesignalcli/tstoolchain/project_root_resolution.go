@@ -20,7 +20,13 @@ func resolveProjectRoot(worktreeRoot, root string) projectRootOutcome {
 	if link := compilerLeavingRepository(worktreeRoot, manifestDir); link != "" {
 		return outcome.refused(link)
 	}
+	return readProjectRoot(outcome, worktreeRoot)
+}
 
+// readProjectRoot reads the manifest and the installed compiler of the root's manifest directory, which are inside the
+// repository.
+func readProjectRoot(outcome projectRootOutcome, worktreeRoot string) projectRootOutcome {
+	manifestDir := outcome.manifestDir
 	manifestFields, manifestUnreadable := readPackageJSONTypescriptFields(manifestDir)
 	if manifestUnreadable {
 		outcome.unreadable = true
