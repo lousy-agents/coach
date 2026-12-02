@@ -46,9 +46,10 @@ const DiagRootSourcesUnlisted = "project_root_sources_unlisted"
 // incomplete. Coverage.Counts holds one listed_<extension>_files key per extension, such as listed_js_files.
 const DiagSourcesListedNotAnalysed = "project_sources_listed_not_analysed"
 
-// ListedJavaScriptRemedy is the sentence that ends the message of DiagSourcesListedNotAnalysed. The remedy is in the
-// tsconfig.json, not in the policy: a policy's layers play no part in the cause, and narrowing its roots helps only where
-// a tsconfig.json sits under the narrowed root and does not list the files.
+// ListedJavaScriptRemedy is the sentence that ends the message of DiagSourcesListedNotAnalysed. It starts with narrowing
+// the policy's roots, which helps only where a tsconfig.json under the narrowed root does not list the files; the
+// tsconfig.json that lists them is the build's, and an edit there can change the build. A policy's layers play no part in
+// the cause.
 const ListedJavaScriptRemedy = "To clear it, narrow the policy's roots to a directory with its own tsconfig.json that does not list them. Otherwise, stop your build's tsconfig from listing them, by an include of the TypeScript files, an exclude of the JavaScript ones, or allowJs off if the JavaScript does not need checking. Check first whether that file is used by your build (for example by tsc -b or your bundler), because an edit there can change or break the build. Without --worktree, Coach reads tsconfig files from the committed HEAD, so commit the change and rerun, or rerun with --worktree. A directory whose tsconfig.json must keep listing JavaScript has no other route to complete coverage today except scanning without --fail-on-incomplete-coverage."
 
 // DiagTestSourcesListedNotAnalysed is informational: under --scope production, JavaScript test files that a project
