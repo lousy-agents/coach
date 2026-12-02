@@ -1,0 +1,100 @@
+//go:build unix
+
+package main
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+// --build-target asks go which files ship, so a go runs. It is the go that the person's PATH names outside the repository: an entry
+// that is relative, or that leads into the repository or into the copy of it that go reads, is not a place to look for it.
+var _ = Describe("the go that a --build-target asks which files ship is found outside the repository", func() {
+	var repo, marker string
+	var realGo string
+
+	shim := func(dir string) {
+		GinkgoHelper()
+		Expect(os.MkdirAll(dir, 0o755)).To(Succeed())
+		script := fmt.Sprintf("#!/bin/sh\necho ran >> %q\nexec %q \"$@\"\n", marker, realGo)
+		Expect(os.WriteFile(filepath.Join(dir, "go"), []byte(script), 0o755)).To(Succeed())
+	}
+
+	scan := func(path string) (stdout, stderr []byte, exitCode int) {
+		GinkgoHelper()
+		git, err := exec.LookPath("git")
+		Expect(err).NotTo(HaveOccurred(), "git is needed on PATH")
+		env := append(withoutVariable(os.Environ(), "PATH"), "PATH="+path+":"+filepath.Dir(git))
+		return runCoachBinary(commandPath, repo, env, "codesignal", "--baseline", "--build-target", "./cmd/app", "--format=json")
+	}
+
+	BeforeEach(func() {
+		var err error
+		realGo, err = exec.LookPath("go")
+		Expect(err).NotTo(HaveOccurred(), "go is needed on PATH")
+		marker = filepath.Join(GinkgoT().TempDir(), "marker")
+		repo = newTempGitRepo()
+		commitFile(repo, "go.mod", "module example.com/lookupfixture\n\ngo 1.25.0\n")
+		commitFile(repo, "cmd/app/main.go", "package main\n\nimport _ \"example.com/lookupfixture/shipping\"\n\nfunc main() {}\n")
+		commitFile(repo, "shipping/shipping.go", "package shipping\n\nfunc Update(input *int) {\n\t*input = 1\n}\n")
+	})
+
+	expectScanned := func(stdout, stderr []byte, exitCode int) {
+		GinkgoHelper()
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		Expect(sourceScopeForPath(stdout, "shipping/shipping.go")).To(Equal("production"), "go was run, and said that the file ships: %.400s", stdout)
+	}
+
+	It("runs a go that a PATH entry outside the repository names (control)", func() {
+		outside := filepath.Join(GinkgoT().TempDir(), "bin")
+		shim(outside)
+
+		expectScanned(scan(outside + ":" + filepath.Dir(realGo)))
+
+		Expect(marker).To(BeAnExistingFile(), "the go of the first PATH entry was not the one that ran")
+	})
+
+	It("does not run a go that a PATH entry inside the repository names", func() {
+		inside := filepath.Join(repo, "tools", "bin")
+		shim(inside)
+
+		expectScanned(scan(inside + ":" + filepath.Dir(realGo)))
+
+		Expect(marker).NotTo(BeAnExistingFile(), "a go inside the repository ran")
+	})
+
+	It("does not run a go that a relative PATH entry names, and goes on to the go outside", func() {
+		shim(filepath.Join(repo, "tools", "bin"))
+
+		expectScanned(scan(strings.Join([]string{"tools/bin", filepath.Dir(realGo)}, ":")))
+
+		Expect(marker).NotTo(BeAnExistingFile(), "a go that a relative entry names ran")
+	})
+
+	It("says that go was not found when only the repository names one", func() {
+		inside := filepath.Join(repo, "tools", "bin")
+		shim(inside)
+
+		_, stderr, exitCode := scan(inside)
+
+		Expect(exitCode).NotTo(BeZero())
+		Expect(string(stderr)).To(ContainSubstring("go"), "%s", stderr)
+		Expect(marker).NotTo(BeAnExistingFile(), "a go inside the repository ran")
+	})
+})
+
+func withoutVariable(environment []string, name string) []string {
+	kept := make([]string, 0, len(environment))
+	for _, entry := range environment {
+		if !strings.HasPrefix(entry, name+"=") {
+			kept = append(kept, entry)
+		}
+	}
+	return kept
+}
