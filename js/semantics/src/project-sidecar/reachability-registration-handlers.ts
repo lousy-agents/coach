@@ -1,8 +1,10 @@
 import type * as astns from "typescript/unstable/ast";
 import type { Project } from "typescript/unstable/sync";
 
-import { holdsFunction, isHandlerArgument } from "./reachability-handler-like.js";
-import { optionAcceptor, writtenParameterType, writtenParameterTypeNode } from "./reachability-option-types.js";
+import { isHandlerArgument } from "./reachability-handler-like.js";
+import { holdsFunction } from "./reachability-holds-function.js";
+import { optionAcceptor } from "./reachability-option-types.js";
+import { writtenParameterType, writtenParameterTypeNode } from "./reachability-written-type.js";
 import { routeOptionHandlers, type RegistrationUnit } from "./reachability-route-options.js";
 import type { AstCompiler } from "./reachability-types.js";
 

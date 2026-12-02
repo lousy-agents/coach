@@ -1,5 +1,7 @@
-import { holdsFunction, isHandlerArgument } from "./reachability-handler-like.js";
-import { optionAcceptor, writtenParameterType, writtenParameterTypeNode } from "./reachability-option-types.js";
+import { isHandlerArgument } from "./reachability-handler-like.js";
+import { holdsFunction } from "./reachability-holds-function.js";
+import { optionAcceptor } from "./reachability-option-types.js";
+import { writtenParameterType, writtenParameterTypeNode } from "./reachability-written-type.js";
 import { routeOptionHandlers } from "./reachability-route-options.js";
 /**
  * Every expression a route registration hands the search to enter: each handler-bearing argument after the path, with an array
