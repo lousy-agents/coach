@@ -63,7 +63,7 @@ func modulesAboveClause(roots string, modulesAbove []string) string {
 
 // notReadClause says that a root inside the module or modules above the roots is not read, and what to do about it.
 func notReadClause(modules, directory, roots string) string {
-	return fmt.Sprintf("a root inside %s is not read: Coach reads a Go root only when a module sits at or under it, so name %s directory as the root, or add a go.mod at or under [%s]", modules, directory, roots)
+	return fmt.Sprintf("a root inside %s is not read: Coach reads a Go root only when a module sits at or under it, so name %s directory as the root in the policy; adding a go.mod at or under [%s] is an edit to the Go build, which can change the build", modules, directory, roots)
 }
 
 // withEmptyTSProjectsJudged does the same for the head side of a TypeScript

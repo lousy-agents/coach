@@ -33,16 +33,17 @@ func rootSourcesUnlistedDiagnostics(scopes []RootScope, testOnly func(path strin
 func rootSourcesUnlistedMessage(root string, paths []string, covered, hasTests bool) string {
 	subject, was, object := sourcesPhrase(len(paths))
 	if !covered {
-		return fmt.Sprintf("root %q: %s listed by no tsconfig.json read in this scan %s not analysed, and the root's findings are missing (%s). To analyse %s, add a tsconfig.json under the root that includes %s, or reference a config that does from a tsconfig.json under the root. %s%s",
+		return fmt.Sprintf("root %q: %s listed by no tsconfig.json read in this scan %s not analysed, and the root's findings are missing (%s). To analyse %s, add a tsconfig.json in a subdirectory rather than at the root of a directory your build compiles, one whose include lists %s, or reference such a config from a tsconfig.json under the root. %s%s",
 			root, subject, was, namedPaths(paths), object, object, configsRead, scopeOptOut(hasTests, object))
 	}
-	return fmt.Sprintf("root %q: %s listed by no tsconfig.json read in this scan %s not analysed (%s). To analyse %s, add %s to the include of the tsconfig.json that covers the root, or take %s out of its exclude; %s %s%s",
-		root, subject, was, namedPaths(paths), object, object, object, checkBuild, configsRead, scopeOptOut(hasTests, object))
+	return fmt.Sprintf("root %q: %s listed by no tsconfig.json read in this scan %s not analysed (%s). To analyse %s, add a tsconfig.json in a directory the build does not compile, in the directory that holds %s, whose include lists %s. %s The tsconfig.json that covers the root belongs to the build: an edit to its include or exclude can change or break the build. %s Make such an edit only if no separate tsconfig.json can list %s.%s",
+		root, subject, was, namedPaths(paths), object, object, object, configsRead, checkBuildFirst, object, scopeOptOut(hasTests, object))
 }
 
 const (
-	checkBuild  = "check first whether that file also drives your build."
-	configsRead = "Coach reads each tsconfig.json under a root, and the configs they reference."
+	checkBuild      = "check first whether that file also drives your build."
+	checkBuildFirst = "Check first whether that file also drives your build."
+	configsRead     = "Coach reads each tsconfig.json under a root, and the configs they reference."
 )
 
 // scopeOptOut is the sentence that offers the default scope as a way to accept the unlisted files as unanalysed, said
