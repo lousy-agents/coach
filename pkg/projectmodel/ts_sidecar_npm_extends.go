@@ -1,8 +1,6 @@
 package projectmodel
 
 import (
-	"encoding/json"
-	"fmt"
 	"io/fs"
 	"path"
 	"regexp"
@@ -55,59 +53,4 @@ func npmPackageExtendsOf(snapshot fs.FS, diagnostic Diagnostic) (config, specifi
 // a drive path.
 func isBarePackageSpecifier(spec string) bool {
 	return !isRelativeExtendsSpec(spec) && !path.IsAbs(spec) && !strings.Contains(spec, `\`) && !strings.Contains(spec, ":")
-}
-
-// configNamingExtendsBase walks the relative extends chain from start, each config once, and returns the first config that
-// names spec as an extends base.
-func configNamingExtendsBase(snapshot fs.FS, start, spec string) (string, bool) {
-	seen := map[string]bool{start: true}
-	queue := []string{start}
-	for len(queue) > 0 && len(seen) <= maxTSSidecarExtendsTargets {
-		config := queue[0]
-		queue = queue[1:]
-		if configNamesSpec(snapshot, config, spec) {
-			return config, true
-		}
-		for _, target := range extendsTargetsOf(snapshot, config) {
-			if !seen[target] {
-				seen[target] = true
-				queue = append(queue, target)
-			}
-		}
-	}
-	return "", false
-}
-
-func configNamesSpec(snapshot fs.FS, configPath, spec string) bool {
-	info, err := fs.Stat(snapshot, configPath)
-	if err != nil || info.Size() > maxTSSidecarExtendsConfigBytes {
-		return false
-	}
-	content, err := fs.ReadFile(snapshot, configPath)
-	if err != nil {
-		return false
-	}
-	for _, quoted := range extendsRawSpecs(content) {
-		var named string
-		if json.Unmarshal([]byte(`"`+string(quoted)+`"`), &named) == nil && named == spec {
-			return true
-		}
-	}
-	return false
-}
-
-func npmPackageExtendsMessage(configPath, spec string) string {
-	message := fmt.Sprintf("%s extends '%s', which is in an npm package. Coach reads the committed tree and does not read node_modules, so that configuration was not read and this project's settings are incomplete. "+
-		"The project's files were still analysed, with only the settings Coach could read. "+
-		"Reading a configuration that extends an npm package is not yet supported; run the scan without --fail-on-incomplete-coverage to see what Coach could read, with this gap reported.", configPath, spec)
-	if looksLikeRelativeFile(spec) {
-		message += fmt.Sprintf(" If '%s' is a file in this repository, a file in this repository is written './%s'.", spec, spec)
-	}
-	return message
-}
-
-// looksLikeRelativeFile is true for a bare specifier that names a .json file with no directory part, which a person wrote
-// as a repository file and tsc reads as a package.
-func looksLikeRelativeFile(spec string) bool {
-	return strings.HasSuffix(spec, ".json") && !strings.Contains(spec, "/")
 }
