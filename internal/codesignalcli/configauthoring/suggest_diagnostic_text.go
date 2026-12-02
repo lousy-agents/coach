@@ -27,5 +27,5 @@ func suggestAmbiguousMessage(dir string) string {
 		subject = "the root"
 	}
 	nested := path.Join(dir, "go.work")
-	return fmt.Sprintf("the packages under %s belong to two workspaces, because a use entry names %s, which holds its own go.work (%s). --suggest-project-config cannot pick one root for them, so it writes no policy. Remove each use entry that names %s, or %s, and commit the edit before you rerun, because suggest reads HEAD. Or write the roots by hand.", subject, subject, nested, subject, nested)
+	return fmt.Sprintf("the packages under %s belong to more than one workspace, because a use entry names %s, which holds its own go.work (%s). --suggest-project-config cannot pick one root for them, so it writes no policy. Remove each use entry that names %s, or %s, and commit the edit before you rerun, because suggest reads HEAD. Or write the roots by hand.", subject, subject, nested, subject, nested)
 }

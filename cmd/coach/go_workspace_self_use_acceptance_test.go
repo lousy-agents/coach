@@ -103,7 +103,7 @@ var _ = Describe("a go.work's use entries draw project_root_ambiguous only for a
 
 		_, stderr, exitCode := runCoachSuggest(repo, "--baseline", "--suggest-project-config")
 		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
-		Expect(string(stderr)).To(ContainSubstring("the packages under a belong to two workspaces"), "the refusal names the nested go.work's packages: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring("the packages under a belong to more than one workspace"), "the refusal names the nested go.work's packages: %s", stderr)
 		Expect(string(stderr)).To(ContainSubstring("cannot pick one root for them, so it writes no policy"), "the refusal says why suggest cannot choose: %s", stderr)
 		Expect(string(stderr)).NotTo(ContainSubstring("still analysed"), "suggest analyses nothing, so the refusal must not say the files are analysed: %s", stderr)
 		Expect(string(stderr)).To(ContainSubstring("commit the edit before you rerun, because suggest reads HEAD"), "suggest reads HEAD, so an uncommitted edit does not change its answer: %s", stderr)

@@ -17,8 +17,6 @@ func (r *useDirectiveResolution) recordNestedHolder(nested, holder string) {
 	r.nestedHolders[nested] = append(r.nestedHolders[nested], holder)
 }
 
-// nestedWorkspaceMessage names every go.work whose use entry resolves to the nested directory dir, and says what clears
-// the diagnostic and which builds to run after each edit.
 func nestedWorkspaceMessage(holders []string, dir string) string {
 	files := make([]string, 0, len(holders))
 	places := make([]string, 0, len(holders)+1)
@@ -32,8 +30,8 @@ func nestedWorkspaceMessage(holders []string, dir string) string {
 	if len(files) > 1 {
 		subject = "the use entries in " + joinNames(files) + " name " + dirLabel(dir)
 	}
-	return fmt.Sprintf("%s, which holds its own go.work (%s), so which module owns the packages under %s is ambiguous. The files under %s are still analysed; only their attribution is ambiguous. Removing the use entry from %s, or removing %s, clears this diagnostic. Either edit can break the build, so run go build ./... in %s after it. Without --worktree, Coach reads go.work from the committed HEAD, so an uncommitted edit leaves this diagnostic unchanged: commit the edit before you rerun, or rerun with --worktree, which reads uncommitted edits.",
-		subject, nested, dirLabel(dir), dirLabel(dir), joinNames(files), nested, joinNames(places))
+	return fmt.Sprintf("%s, which holds its own go.work (%s), so which module owns the packages under %s is ambiguous. The files under %s are still analysed; only their attribution is ambiguous. Removing every use entry that names %s from %s, or removing %s, clears this diagnostic. Either edit can break the build, so run go build ./... in %s after it. Without --worktree, Coach reads go.work from the committed HEAD, so an uncommitted edit leaves this diagnostic unchanged: commit the edit before you rerun, or rerun with --worktree, which reads uncommitted edits.",
+		subject, nested, dirLabel(dir), dirLabel(dir), dirLabel(dir), joinNames(files), nested, joinNames(places))
 }
 
 func dirLabel(dir string) string {
