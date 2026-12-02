@@ -9,9 +9,13 @@ export function isRouteRegistrationCall(call, project, compiler) {
     const callee = call.expression;
     if (!ast.isIdentifier(callee.name) || !ROUTE_REGISTRATION_METHODS.has(callee.name.text))
         return false;
-    if (call.arguments.length < 2 || !ast.isStringLiteral(call.arguments[0]))
+    if (call.arguments.length < 2 || !isRoutePath(call.arguments[0], ast))
         return false;
     return receiverHasMethod(callee, project) && call.arguments.slice(1).some((argument) => isHandlerArgument(argument, project, compiler));
+}
+/** A route path is a string literal that starts with "/" or is "*": a cache's get("key", fn) is not a registration. */
+function isRoutePath(argument, ast) {
+    return ast.isStringLiteral(argument) && (argument.text.startsWith("/") || argument.text === "*");
 }
 export function processRouteRegistration(call, sf, project, snapshot, acc, compiler) {
     const handlerArg = call.arguments[1];

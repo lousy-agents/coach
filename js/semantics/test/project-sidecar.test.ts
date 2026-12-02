@@ -1695,6 +1695,43 @@ describe("TS reachability", () => {
     assert.equal(gaps.length, 2, JSON.stringify(response.coverage));
   });
 
+  test("a call whose first argument is a key, not a route path, is no registration; a catch-all path is one", async () => {
+    const { response } = await runSidecar({
+      files: [
+        reachabilityTsconfig(),
+        file(
+          "src/app.ts",
+          [
+            `interface Cache {`,
+            `  get(key: string, done: (value: unknown) => void): void;`,
+            `}`,
+            `declare const cache: Cache;`,
+            `cache.get("session", (value) => {`,
+            `  console.log(value);`,
+            `});`,
+            ``,
+          ].join("\n"),
+        ),
+        file(
+          "src/catch-all.ts",
+          [
+            `interface Cache {`,
+            `  get(key: string, done: (value: unknown) => void): void;`,
+            `}`,
+            `declare const router: Cache;`,
+            `router.get("*", (value) => {`,
+            `  console.log(value);`,
+            `});`,
+            ``,
+          ].join("\n"),
+        ),
+      ],
+    });
+
+    const gapPaths = (response.coverage.diagnostics ?? []).filter((d) => d.code === "ts_reachability_unresolved_handler_gap").map((d) => d.path);
+    assert.deepEqual(gapPaths, ["src/catch-all.ts"], JSON.stringify(response.coverage));
+  });
+
   test("a handler the compiler cannot type is still counted as a handler the walk did not enter", async () => {
     const { response } = await runSidecar({
       files: [
