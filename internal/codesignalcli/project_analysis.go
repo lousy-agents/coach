@@ -92,6 +92,9 @@ type ProjectBackendResult struct {
 	BaseDiagnostics []codesignal.Diagnostic
 	HeadCoverage    *projectmodel.Coverage
 	BaseCoverage    *projectmodel.Coverage
+	// BypassSearchBound names the calls a layer-bypass search follows and the ones it does not, when the backend ran
+	// one whose reach is limited by design; empty otherwise.
+	BypassSearchBound string
 	// HeadProjectScope/BaseProjectScope carry the per-revision
 	// projectmodel.ProjectScopeFromModel result (candidate_files/
 	// analyzed_files accounting per policy root, matched/unmatched layers).
@@ -221,6 +224,7 @@ func applyProjectBackend(ctx context.Context, input codesignal.Input, opts codes
 		BaseModelCoverage:        result.BaseModelCoverage,
 		HeadBypassCoverage:       result.HeadBypassCoverage,
 		BaseBypassCoverage:       result.BaseBypassCoverage,
+		BypassSearchBound:        result.BypassSearchBound,
 		HeadReachabilityCoverage: result.HeadReachabilityCoverage,
 		BaseReachabilityCoverage: result.BaseReachabilityCoverage,
 		Language:                 project.Language,

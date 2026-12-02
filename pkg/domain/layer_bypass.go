@@ -1,7 +1,7 @@
 package domain
 
 // LayerBypassAlgorithm identifies the Go layer-bypass traversal.
-const LayerBypassAlgorithm = "go-layer-bypass-registry@1"
+const LayerBypassAlgorithm = "go-layer-bypass-registry@2"
 
 // TSLayerBypassAlgorithm identifies the TypeScript layer-bypass traversal.
 const TSLayerBypassAlgorithm = "ts-layer-bypass-registry@1"
@@ -57,13 +57,16 @@ type BypassLayer struct {
 // under RequiredLayer. Absence of a witness means only that no bypass path
 // was found within this run's coverage.
 type LayerBypassWitness struct {
-	ID               string                `json:"id"`
-	Source           string                `json:"source"`
-	Sink             string                `json:"sink"`
-	RequiredLayer    string                `json:"required_layer"`
-	Path             []LayerBypassStep     `json:"path"`
-	Confidence       LayerBypassConfidence `json:"confidence"`
-	AlgorithmVersion string                `json:"algorithm_version"`
+	ID     string `json:"id"`
+	Source string `json:"source"`
+	Sink   string `json:"sink"`
+	// SinkImplementations names, sorted, the pinned sinks that implement Sink when Sink is an interface method
+	// whose implementations in the loaded program are all pinned sinks; it is empty when Sink is itself a pinned sink.
+	SinkImplementations []string              `json:"sink_implementations,omitempty"`
+	RequiredLayer       string                `json:"required_layer"`
+	Path                []LayerBypassStep     `json:"path"`
+	Confidence          LayerBypassConfidence `json:"confidence"`
+	AlgorithmVersion    string                `json:"algorithm_version"`
 }
 
 // LayerBypassResult is the bounded set of LayerBypassWitnesses for a
