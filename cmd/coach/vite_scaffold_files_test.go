@@ -85,6 +85,10 @@ func expectedScaffoldDirectoryNames() []string {
 		ExpectWithOffset(1, manifest.GeneratedOn).To(MatchRegexp(`^\d{4}-\d{2}-\d{2}$`))
 		expected = append(expected, manifest.Version+"-"+scaffold.template)
 	}
+	for _, scaffold := range npmExtendsScaffolds {
+		_, manifest := readScaffoldManifest(scaffold.template)
+		expected = append(expected, manifest.Version+"-"+scaffold.template)
+	}
 	slices.Sort(expected)
 	return expected
 }

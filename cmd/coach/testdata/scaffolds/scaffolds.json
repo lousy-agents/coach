@@ -9,6 +9,12 @@
     },
     {
       "template": "vanilla-ts"
+    },
+    {
+      "template": "vue-ts"
+    },
+    {
+      "template": "svelte-ts"
     }
   ],
   "create_next_app": "16.4.6",
