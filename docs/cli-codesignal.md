@@ -551,7 +551,7 @@ foreign-repository TypeScript journey.
 
 ### Unsupported TypeScript
 
-When no supported TypeScript compiler is available, Coach says the way out on three surfaces: the `--check-project` readiness text and its JSON `prepare_compiler` detail, the scan's stderr, and the `--prepare-compiler` line. The wording covers three cases:
+When no supported TypeScript compiler is available, Coach says the way out on three surfaces: the `--check-project` readiness text and its JSON `prepare_compiler` detail, the scan's stderr, and the `--prepare-compiler` line. The scan's stderr uses the `--check-project` wording when mise is installed. When mise is not installed it prints the numbered route below instead. The wording covers three cases:
 
 - **An installed compiler outside the supported set.** A project that declares a range reads: `Coach analyses with TypeScript 7.0.2. This project declares <range> (installed <version>). To scan it without changing the project, make 7.0.2 available through mise, with this command:`, then the command on its own line, then the global-pin paragraph.
 - **Nothing installed, and a declared range that no install can satisfy.** A range that excludes 7.0.2, such as `^5.4.0`, `~5.4` or `>=5 <6`, reads the same wording with `(no TypeScript installed)`. When an install was found but cannot be used, the clause names it: `(installed <version>, which cannot be used)`.
@@ -567,7 +567,19 @@ Each keeps the same command, on its own line, and the same global-pin paragraph.
 
 A range an install can satisfy, such as `~7.0.2`, with nothing installed gets no wording: the install is the next step. A declaration Coach cannot read, such as a dist-tag, a `workspace:` reference, a URL or a git reference, is not judged and keeps its own reasons.
 
-The global-pin paragraph says that a bare `tsc` in any directory without its own mise pin, this project included, becomes 7.0.2, and how to undo it with `mise unuse -g npm:typescript`. The pin does not change the project's package.json, lockfile or node_modules.
+With no mise installed and a declaration that cannot supply 7.0.2 (no declaration, or a range that excludes it), the scan's stderr is a numbered route, one step per line:
+
+```
+coach codesignal: the TypeScript project analysis did not run. This project declares TypeScript <range>, which cannot supply 7.0.2, and mise is not installed.
+1) Install and activate mise: https://mise.jdx.dev/getting-started.html
+2) Pin TypeScript 7.0.2 in your global mise config. That changes tsc for every directory without its own mise pin, including this one. Coach changes no files in this project. Once the project's dependencies are installed, its npm scripts and npx use the project's own TypeScript; until then they also resolve to 7.0.2. Undo with mise unuse -g npm:typescript. Run:
+   mise use -g npm:typescript@7.0.2
+3) Rerun in this directory: <the scan command>
+```
+
+The first line reads `This project does not declare TypeScript` for a project that declares none, and adds `(installed <version>)`, or `(installed <version>, which cannot be used)`, when a compiler was found that Coach cannot use. The pin command is on its own line.
+
+The global-pin paragraph says that a bare `tsc` in any directory without its own mise pin, this project included, becomes 7.0.2, and how to undo it with `mise unuse -g npm:typescript`. The pin does not change the project's package.json, lockfile or node_modules. Once the project's dependencies are installed, its npm scripts and `npx` use the project's own TypeScript; until then they also resolve to 7.0.2.
 
 ### A TypeScript project does not analyse JavaScript
 

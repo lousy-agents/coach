@@ -9,7 +9,7 @@ const defaultPolicyFile = ".lousy-agents/coach.json"
 func authoringRefusalNextStep(f codesignalFlags) string {
 	const command = "Run this once in a terminal: coach codesignal --baseline --project-language typescript --suggest-project-config"
 	if !f.outputSet || f.output == "" {
-		return command + ". Then commit " + defaultPolicyFile + " and rerun here."
+		return command + ". Then commit " + defaultPolicyFile + " and rerun: coach codesignal --baseline."
 	}
 	file := shellword.Word(f.output)
 	return command + " --output " + file + ". Then commit " + file + " and rerun: coach codesignal --baseline --project-language typescript --project-config " + file + "."
