@@ -1748,6 +1748,55 @@ describe("TS reachability", () => {
     assert.deepEqual(sources, ["file:src/app.ts#get /a", "file:src/other.ts#get /a"], JSON.stringify(response.reachability_facts));
   });
 
+  test("an inline handler inserted above another for the same route renumbers the one below it", async () => {
+    const original = [`app.get("/a", () => prisma.user.findMany().then(() => undefined));`];
+    const inserted = [`app.get("/a", () => undefined);`, ...original];
+    const sources = async (registrations: string[]) => {
+      const { response, exitCode } = await runSidecar({ files: inlineHandlerApp(registrations) });
+      assert.equal(exitCode, 0, JSON.stringify(response));
+      return (response.reachability_facts ?? []).map((f) => f.source);
+    };
+
+    assert.deepEqual(await sources(original), ["file:src/app.ts#get /a"]);
+    assert.deepEqual(await sources(inserted), ["file:src/app.ts#get /a (2)"]);
+  });
+
+  test("the receiver is not part of an inline handler's id, so two receivers registering one route share a counter", async () => {
+    const { response, exitCode } = await runSidecar({
+      files: inlineHandlerApp([
+        `declare const admin: App;`,
+        `app.get("/a", () => prisma.user.findMany().then(() => undefined));`,
+        `admin.get("/a", () => prisma.user.findMany().then(() => undefined));`,
+      ]),
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    const sources = (response.reachability_facts ?? []).map((f) => f.source).sort();
+    assert.deepEqual(sources, ["file:src/app.ts#get /a", "file:src/app.ts#get /a (2)"], JSON.stringify(response.reachability_facts));
+  });
+
+  test("a handler bound to a variable, or returned by a call, is an unresolved handler, not an inline one", async () => {
+    const { response, exitCode } = await runSidecar({
+      files: inlineHandlerApp([
+        `const bound: Handler = async (req, res) => {`,
+        `  await prisma.user.findMany();`,
+        `  console.log(req, res);`,
+        `};`,
+        `declare function wrap(handler: Handler): Handler;`,
+        `app.get("/a", bound);`,
+        `app.get("/b", wrap(async (req, res) => {`,
+        `  await prisma.user.findMany();`,
+        `  console.log(req, res);`,
+        `}));`,
+      ]),
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(response.reachability_facts, undefined, JSON.stringify(response.reachability_facts));
+    const gaps = (response.coverage.diagnostics ?? []).filter((d) => d.code === "ts_reachability_unresolved_handler_gap");
+    assert.equal(gaps.length, 2, JSON.stringify(response.coverage));
+  });
+
   test("an inline handler that calls a local helper is bounded like a named handler, not an unresolved handler", async () => {
     const { response, exitCode } = await runSidecar({
       files: inlineHandlerApp([
