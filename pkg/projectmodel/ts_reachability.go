@@ -63,20 +63,28 @@ func TypeScriptReachabilityHasGap(diagnostics []Diagnostic) bool {
 	return tsReachabilityHasGap(diagnostics)
 }
 
+// TypeScriptReachabilityHasLocalCallGap is whether the depth-1 walk left at least one call to a function declared in the
+// snapshot unfollowed, whatever else it left unverified. That alone makes "the search followed only the handler's own body"
+// true of the scan.
+func TypeScriptReachabilityHasLocalCallGap(diagnostics []Diagnostic) bool {
+	for _, d := range diagnostics {
+		if d.Code == "ts_reachability_local_call_not_followed_gap" {
+			return true
+		}
+	}
+	return false
+}
+
 // TypeScriptReachabilityLocalCallGapsOnly is whether the only hops the depth-1 walk left unverified are calls to functions
 // declared in the snapshot: at least one such call, and no handler left unsearched, no dynamic import, and no unresolved type
-// beside it. Only then does "the search followed the handler's own body and stopped at helper calls" describe the search.
+// beside it. Only then is the bound by design the whole story, and the incomplete-coverage warning would add nothing.
 func TypeScriptReachabilityLocalCallGapsOnly(diagnostics []Diagnostic) bool {
-	local := false
 	for _, d := range diagnostics {
-		switch {
-		case d.Code == "ts_reachability_local_call_not_followed_gap":
-			local = true
-		case tsReachabilityGapDiagnosticCodes[d.Code]:
+		if d.Code != "ts_reachability_local_call_not_followed_gap" && tsReachabilityGapDiagnosticCodes[d.Code] {
 			return false
 		}
 	}
-	return local
+	return TypeScriptReachabilityHasLocalCallGap(diagnostics)
 }
 
 func tsReachabilityHasGap(diagnostics []Diagnostic) bool {
