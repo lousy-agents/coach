@@ -96,6 +96,8 @@ const (
 	RefusalCauseUnreadable = "unreadable"
 	// RefusalCauseExportsOutsidePackage is a package.json that names a file outside its package.
 	RefusalCauseExportsOutsidePackage = "exports_outside_package"
+	// RefusalCauseNotPublishedPackage is a compiler that is not the package npm publishes for its version.
+	RefusalCauseNotPublishedPackage = "not_published_package"
 )
 
 var refusalEndings = map[string]string{
@@ -103,6 +105,7 @@ var refusalEndings = map[string]string{
 	RefusalCauseTooManyFiles:          " holds more files than Coach checks, so Coach did not run it",
 	RefusalCauseUnreadable:            " could not be read, so Coach did not run it",
 	RefusalCauseExportsOutsidePackage: " names a file outside its package, so Coach did not run it",
+	RefusalCauseNotPublishedPackage:   " does not match the published package, so Coach did not run it",
 }
 
 // RefusalSentence is a refusal in words, for a path that the caller has made safe to show.

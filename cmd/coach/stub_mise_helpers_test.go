@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -48,12 +47,7 @@ func writeStubMiseScript(version string) string {
 	DeferCleanup(os.RemoveAll, dir)
 
 	installDir := filepath.Join(dir, "install")
-	Expect(os.MkdirAll(filepath.Join(installDir, "node_modules", "typescript"), 0o755)).To(Succeed())
-	Expect(os.WriteFile(filepath.Join(installDir, "node_modules", "typescript", "package.json"), []byte(fmt.Sprintf(`{"name":"typescript","version":%q}`+"\n", version)), 0o644)).To(Succeed())
-	nativeUnscoped := fmt.Sprintf("typescript-%s-%s", runtime.GOOS, npmArchName())
-	nativeDir := filepath.Join(installDir, "node_modules", "@typescript", nativeUnscoped)
-	Expect(os.MkdirAll(nativeDir, 0o755)).To(Succeed())
-	Expect(os.WriteFile(filepath.Join(nativeDir, "package.json"), []byte(fmt.Sprintf(`{"name":%q,"version":%q}`+"\n", "@typescript/"+nativeUnscoped, version)), 0o644)).To(Succeed())
+	writeStubInstall(installDir, version)
 
 	script := fmt.Sprintf("#!/bin/sh\necho \"$PWD\" >> %q\necho \"$@\" >> %q\n"+
 		"if [ \"$1\" = \"--version\" ]; then echo \"2026.9.5 linux-x64 (2026-09-10)\"; exit 0; fi\n"+
@@ -109,12 +103,7 @@ func writeVersionedStubMiseScript(tsVersion, toolVersionOutput, configLsJSON, gl
 
 	installDir := filepath.Join(dir, "install")
 	if tsVersion != "" {
-		Expect(os.MkdirAll(filepath.Join(installDir, "node_modules", "typescript"), 0o755)).To(Succeed())
-		Expect(os.WriteFile(filepath.Join(installDir, "node_modules", "typescript", "package.json"), []byte(fmt.Sprintf(`{"name":"typescript","version":%q}`+"\n", tsVersion)), 0o644)).To(Succeed())
-		nativeUnscoped := fmt.Sprintf("typescript-%s-%s", runtime.GOOS, npmArchName())
-		nativeDir := filepath.Join(installDir, "node_modules", "@typescript", nativeUnscoped)
-		Expect(os.MkdirAll(nativeDir, 0o755)).To(Succeed())
-		Expect(os.WriteFile(filepath.Join(nativeDir, "package.json"), []byte(fmt.Sprintf(`{"name":%q,"version":%q}`+"\n", "@typescript/"+nativeUnscoped, tsVersion)), 0o644)).To(Succeed())
+		writeStubInstall(installDir, tsVersion)
 	}
 
 	versionBranch := "exit 1"

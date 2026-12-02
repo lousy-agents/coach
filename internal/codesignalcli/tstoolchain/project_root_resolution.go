@@ -54,3 +54,11 @@ func readProjectRoot(outcome projectRootOutcome, worktreeRoot string) projectRoo
 	outcome.disqualified = disqualifyingDeclaration(declaration)
 	return outcome
 }
+
+// compilerPathIn is the repository path of the installed compiler of a root's manifest directory.
+func compilerPathIn(worktreeRoot, manifestDir string) string {
+	if path := unreadableFileOf(worktreeRoot, manifestDir, "node_modules/typescript"); path != "" {
+		return path
+	}
+	return "node_modules/typescript"
+}

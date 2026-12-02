@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -251,12 +250,11 @@ var _ = Describe("coach codesignal --project-language typescript against the pri
 			repo := newTempGitRepo()
 			version := realTypescriptVersion()
 			commitRealTSLayerFixture(repo, version)
-			compilerDir := installRealTypescriptCompiler(repo, true)
-			nativeName := fmt.Sprintf("typescript-%s-%s", runtime.GOOS, npmArchName())
-			nativeDest := filepath.Join(repo, "node_modules", "@typescript", nativeName)
-			Expect(os.Remove(filepath.Join(nativeDest, "lib", "tsc"))).To(Succeed())
+			toolchain := newTSToolchain(true)
+			compilerDir, nativeDest := miseCompilerOf(toolchain)
+			makeNativeExecutableUnloadable(nativeDest)
 
-			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
+			stdout, stderr, exitCode := runInToolchain(toolchain)(repo, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
 			Expect(exitCode).To(Equal(0), "stderr: %s stdout: %s", stderr, stdout)
 			Expect(stderr).To(BeEmpty())
 
@@ -284,12 +282,11 @@ var _ = Describe("coach codesignal --project-language typescript against the pri
 			repo := newTempGitRepo()
 			version := realTypescriptVersion()
 			commitRealTSLayerFixture(repo, version)
-			installRealTypescriptCompiler(repo, true)
-			nativeName := fmt.Sprintf("typescript-%s-%s", runtime.GOOS, npmArchName())
-			nativeDest := filepath.Join(repo, "node_modules", "@typescript", nativeName)
-			Expect(os.Remove(filepath.Join(nativeDest, "lib", "tsc"))).To(Succeed())
+			toolchain := newTSToolchain(true)
+			_, nativeDest := miseCompilerOf(toolchain)
+			makeNativeExecutableUnloadable(nativeDest)
 
-			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--format=text")
+			stdout, stderr, exitCode := runInToolchain(toolchain)(repo, "--project-config", "project.json", "--project-language", "typescript", "--format=text")
 			Expect(exitCode).To(Equal(0), "stderr: %s stdout: %s", stderr, stdout)
 			Expect(stderr).To(BeEmpty())
 
@@ -309,10 +306,11 @@ var _ = Describe("coach codesignal --project-language typescript against the pri
 			repo := newTempGitRepo()
 			version := realTypescriptVersion()
 			commitRealTSLayerFixture(repo, version)
-			compilerDir := installRealTypescriptCompiler(repo, true)
+			toolchain := newTSToolchain(true)
+			compilerDir, _ := miseCompilerOf(toolchain)
 			breakCompilerExportSubpath(compilerDir, "./unstable/fs")
 
-			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
+			stdout, stderr, exitCode := runInToolchain(toolchain)(repo, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
 			Expect(exitCode).To(Equal(0), "stderr: %s stdout: %s", stderr, stdout)
 			Expect(stderr).To(BeEmpty())
 
@@ -341,10 +339,11 @@ var _ = Describe("coach codesignal --project-language typescript against the pri
 			repo := newTempGitRepo()
 			version := realTypescriptVersion()
 			commitRealTSLayerFixture(repo, version)
-			compilerDir := installRealTypescriptCompiler(repo, true)
+			toolchain := newTSToolchain(true)
+			compilerDir, _ := miseCompilerOf(toolchain)
 			repointCompilerExportSubpath(compilerDir, "./unstable/fs", "./lib/does-not-exist.js")
 
-			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
+			stdout, stderr, exitCode := runInToolchain(toolchain)(repo, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
 			Expect(exitCode).To(Equal(0), "stderr: %s stdout: %s", stderr, stdout)
 			Expect(stderr).To(BeEmpty())
 
@@ -418,44 +417,6 @@ var _ = Describe("coach codesignal --project-language typescript against the pri
 			Expect(string(textStdout)).To(ContainSubstring("node_unsupported"))
 			Expect(string(textStdout)).NotTo(ContainSubstring("node_untested"))
 			Expect(string(textStdout)).NotTo(ContainSubstring("node_missing"))
-		})
-	})
-
-	When("a wrong-version native package canary sits on the omit-tsserverPath walk", Label("ts-project-backend"), func() {
-		BeforeEach(func() {
-			skipWithoutRealTypeScriptCompiler()
-		})
-
-		It("completes a real scan using the approved native path and never runs the canary", func() {
-			repo := newTempGitRepo()
-			version := realTypescriptVersion()
-			commitRealTSLayerFixture(repo, version)
-			installRealTypescriptCompiler(repo, true)
-
-			markerDir, err := os.MkdirTemp("", "coach-native-canary-*")
-			Expect(err).NotTo(HaveOccurred())
-			DeferCleanup(os.RemoveAll, markerDir)
-			approvedMarker := filepath.Join(markerDir, "approved")
-			canaryMarker := filepath.Join(markerDir, "canary")
-
-			nativeName := fmt.Sprintf("typescript-%s-%s", runtime.GOOS, npmArchName())
-			approvedExe := filepath.Join(repo, "node_modules", "@typescript", nativeName, "lib", "tsc")
-			wrapExecutableWithMarker(approvedExe, approvedMarker)
-
-			canaryExe := filepath.Join(repo, "node_modules", "typescript", "node_modules", "@typescript", nativeName, "lib", "tsc")
-			plantCanaryExecutable(canaryExe, canaryMarker)
-
-			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
-			Expect(exitCode).To(Equal(0), "stderr: %s stdout: %s", stderr, stdout)
-			report := decodeCoachReport(stdout)
-			Expect(report.ProjectCoverage).NotTo(BeNil())
-			Expect(report.ProjectCoverage.Complete).To(BeTrue(), "%+v", report.ProjectCoverage)
-			Expect(report.ProjectChanges).To(HaveLen(1))
-
-			_, approvedErr := os.Stat(approvedMarker)
-			Expect(approvedErr).NotTo(HaveOccurred(), "approved native path wrapper must run")
-			_, canaryErr := os.Stat(canaryMarker)
-			Expect(os.IsNotExist(canaryErr)).To(BeTrue(), "canary on the omit-tsserverPath walk must not run")
 		})
 	})
 })

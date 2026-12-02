@@ -64,6 +64,13 @@ func InstallTypeScriptCompiler(repo string, includeNativePackage bool) (packageD
 	return packageDir
 }
 
+// InstallNativeTypeScriptPackage copies the native package of the compiler under repo's node_modules/@typescript, as
+// InstallTypeScriptCompiler does when it is asked for the native package.
+func InstallNativeTypeScriptPackage(repo string) {
+	nativeName := fmt.Sprintf("typescript-%s-%s", runtime.GOOS, NPMArch())
+	copyFileTree(nativeTypescriptDir(), filepath.Join(repo, "node_modules", "@typescript", nativeName))
+}
+
 func copyFileTree(src, dst string) {
 	Expect(filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {

@@ -239,7 +239,7 @@ var _ = Describe("coach's interim standalone prepare_compiler mise setup dispatc
 			defer stdoutFile.Close()
 			defer stderrFile.Close()
 
-			exitCode := prepareCompilerMiseTypeScript(productionCompilerSources(), repo, stdin, stdoutFile, stderrFile, policyref.Ref{})
+			exitCode := prepareCompilerMiseTypeScript(stubCompilerSources(), repo, stdin, stdoutFile, stderrFile, policyref.Ref{})
 
 			transcript := readStderr()
 			Expect(exitCode).To(Equal(0), "stderr: %s", transcript)
@@ -348,7 +348,7 @@ var _ = Describe("coach's interim standalone prepare_compiler mise setup dispatc
 			defer stdoutFile.Close()
 			defer stderrFile.Close()
 
-			exitCode := prepareCompilerMiseTypeScript(productionCompilerSources(), repo, stdin, stdoutFile, stderrFile, policyref.Ref{})
+			exitCode := prepareCompilerMiseTypeScript(stubCompilerSources(), repo, stdin, stdoutFile, stderrFile, policyref.Ref{})
 
 			transcript := readStderr()
 

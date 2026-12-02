@@ -87,10 +87,5 @@ var _ = Describe("a refused compiler is said, and a plain scan starts nothing fr
 			Expect(os.Symlink(repo, reached)).To(Succeed())
 			return reached
 		}),
-		Entry("a link to the repository root inside the compiler's directory", func(repo string) string {
-			installRealTypescriptCompiler(repo, true)
-			Expect(os.Symlink("../..", filepath.Join(repo, "node_modules", "typescript", "self"))).To(Succeed())
-			return repo
-		}),
 	)
 })

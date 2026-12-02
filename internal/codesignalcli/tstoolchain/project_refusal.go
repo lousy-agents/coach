@@ -11,6 +11,9 @@ type ProjectRefusal struct {
 	Cause string
 }
 
+// RefusalNotPublished is a compiler that is not the published package.
+const RefusalNotPublished = projectreadiness.RefusalCauseNotPublishedPackage
+
 // RefusalLeavesRepository is a link that leads outside the repository.
 const RefusalLeavesRepository = projectreadiness.RefusalCauseLeavesRepository
 

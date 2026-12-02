@@ -1,10 +1,6 @@
 package main
 
 import (
-	"fmt"
-	"os"
-	"path/filepath"
-	"runtime"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -45,10 +41,19 @@ func oversizedGoModuleFile() string {
 	return goModuleFile + strings.Repeat("x", oversizedGoModuleFilePaddingBytes)
 }
 
+type baselineRunner func(repo string, args ...string) ([]byte, []byte, int)
+
 func expectIncompleteVerdictDiscrimination(cleanRepo, incompleteRepo, exitCodeReason, cause, expectedCleanVerdict string, extraArgs ...string) (cleanReport, incompleteReport *codesignal.Report) {
+	return expectIncompleteVerdictDiscriminationWith(runCoachCodesignalBaselineRaw, runCoachCodesignalBaselineRaw, cleanRepo, incompleteRepo, exitCodeReason, cause, expectedCleanVerdict, extraArgs...)
+}
+
+func expectIncompleteVerdictDiscriminationWith(runClean, runIncomplete baselineRunner, cleanRepo, incompleteRepo, exitCodeReason, cause, expectedCleanVerdict string, extraArgs ...string) (cleanReport, incompleteReport *codesignal.Report) {
 	runBoth := func(repo, format string) ([]byte, []byte, int) {
 		args := append(append([]string{"--project-config", "project.json"}, extraArgs...), format)
-		return runCoachCodesignalBaselineRaw(repo, args...)
+		if repo == incompleteRepo {
+			return runIncomplete(repo, args...)
+		}
+		return runClean(repo, args...)
 	}
 
 	cleanTextOut, cleanTextErr, cleanTextExit := runBoth(cleanRepo, "--format=text")
@@ -109,17 +114,17 @@ var _ = Describe("coach codesignal rendered verdict, negative control: incomplet
 			commitFile(cleanRepo, "pkg/db/d.ts", tsRealDbFile)
 			commitFile(cleanRepo, "pkg/handlers/h.ts", tsRealHandlersWithoutImport)
 			commitFile(cleanRepo, "project.json", goLayerPolicyConfigJSON)
-			installRealTypescriptCompiler(cleanRepo, true)
+			cleanToolchain := newTSToolchain(true)
 
 			By("using tsRealHandlersImportingDB: project_ts_embedded_analyzer_acceptance_test.go's positive spec already proves this exact fixture reports a real edge against a fully working compiler, so the unloadable native executable below suppresses a real finding, not an absent one")
 			incompleteRepo := newTempGitRepo()
 			incompleteVersion := realTypescriptVersion()
 			commitRealTSLayerFixture(incompleteRepo, incompleteVersion)
-			installRealTypescriptCompiler(incompleteRepo, true)
-			nativeName := fmt.Sprintf("typescript-%s-%s", runtime.GOOS, npmArchName())
-			Expect(os.Remove(filepath.Join(incompleteRepo, "node_modules", "@typescript", nativeName, "lib", "tsc"))).To(Succeed())
+			incompleteToolchain := newTSToolchain(true)
+			_, nativeDir := miseCompilerOf(incompleteToolchain)
+			makeNativeExecutableUnloadable(nativeDir)
 
-			expectIncompleteVerdictDiscrimination(cleanRepo, incompleteRepo,
+			expectIncompleteVerdictDiscriminationWith(runInToolchain(cleanToolchain), runInToolchain(incompleteToolchain), cleanRepo, incompleteRepo,
 				"this backend intentionally keeps exit 0 for a degraded-but-nonfatal compiler startup failure; exit status alone cannot discriminate these two runs",
 				"the native package present and version-equal but unloadable",
 				"Complete scan found no configured covered match.\n",

@@ -7,11 +7,19 @@ import (
 	"runtime"
 
 	. "github.com/onsi/gomega"
+
+	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
+	"github.com/lousy-agents/coach/internal/tstestutil"
 )
 
 func writeInstalledTypescriptCompilerUnder(repo, relDir, version string) {
 	if _, err := os.Stat(filepath.Join(repo, ".gitignore")); err != nil {
 		commitFile(repo, ".gitignore", "node_modules\n")
+	}
+	if version == tstoolchain.NewestSupportedTypescriptVersion() {
+		skipWithoutRealTypeScriptCompiler()
+		tstestutil.InstallTypeScriptCompiler(filepath.Join(repo, relDir), false)
+		return
 	}
 	manifest := "node_modules/typescript/package.json"
 	if relDir != "." && relDir != "" {
@@ -21,6 +29,11 @@ func writeInstalledTypescriptCompilerUnder(repo, relDir, version string) {
 }
 
 func writeInstalledNativeTypescriptUnder(repo, relDir, version string) {
+	if version == tstoolchain.NewestSupportedTypescriptVersion() {
+		skipWithoutRealTypeScriptCompiler()
+		tstestutil.InstallNativeTypeScriptPackage(filepath.Join(repo, relDir))
+		return
+	}
 	unscoped := fmt.Sprintf("typescript-%s-%s", runtime.GOOS, npmArchName())
 	manifest := filepath.Join("node_modules", "@typescript", unscoped, "package.json")
 	if relDir != "." && relDir != "" {

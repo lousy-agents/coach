@@ -20,4 +20,5 @@ var (
 	tooManyFiles     = containmentFinding{cause: projectreadiness.RefusalCauseTooManyFiles}
 	unreadablePart   = containmentFinding{cause: projectreadiness.RefusalCauseUnreadable}
 	exportsOutside   = containmentFinding{cause: projectreadiness.RefusalCauseExportsOutsidePackage}
+	notPublished     = containmentFinding{cause: projectreadiness.RefusalCauseNotPublishedPackage}
 )

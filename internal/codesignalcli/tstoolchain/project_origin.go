@@ -57,6 +57,7 @@ func evaluateProjectOrigin(digests DigestSource, worktreeRoot string, roots []st
 		summary.absorb(resolveProjectRoot(worktreeRoot, root))
 	}
 	summary.close(len(roots))
+	summary.compilerLabel = compilerPathIn(worktreeRoot, summary.installDir())
 	ctx := summary.projectOriginContext
 	ctx.unreadable = summary.unreadable
 	ctx.manifestUnreadable = summary.manifestUnreadable

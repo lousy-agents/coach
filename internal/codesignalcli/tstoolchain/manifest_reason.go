@@ -47,6 +47,8 @@ func (r manifestReason) refusalLead() string {
 		return "the compiler under " + file + " holds more files than Coach checks"
 	case projectreadiness.RefusalCauseUnreadable:
 		return "Coach could not read " + file + ", which it checks before it runs the compiler"
+	case projectreadiness.RefusalCauseNotPublishedPackage:
+		return file + " does not match the published " + NewestSupportedTypescriptVersion() + " package, so Coach will not run it; reinstall the dependencies, or pin the compiler with mise"
 	case projectreadiness.RefusalCauseExportsOutsidePackage:
 		return "Coach did not run the compiler, because " + file + " names a file outside its package"
 	default:
@@ -63,6 +65,9 @@ func (r manifestReason) fileOr(root string) string {
 
 // manifestReasonOf reads the reason from the project facts the compiler aggregate carries.
 func manifestReasonOf(aggregate compilerAggregate) manifestReason {
+	if refused, found := aggregate.firstOfClass(ClassNotPublished); found {
+		return manifestReason{kind: manifestLeavesRepository.kind, file: refused.refusalName(), cause: RefusalNotPublished}
+	}
 	switch {
 	case aggregate.project.refusal.found():
 		return manifestReason{kind: manifestLeavesRepository.kind, file: aggregate.project.refusal.path, cause: aggregate.project.refusal.cause}

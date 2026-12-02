@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/lousy-agents/coach/internal/tstestutil"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -125,11 +126,11 @@ var _ = Describe("coach codesignal --baseline --check-project --project-language
 			toolRoot := GinkgoT().TempDir()
 			realDir := filepath.Join(toolRoot, ".mise", "typescript@7.0.2", "node_modules", "typescript")
 			Expect(os.MkdirAll(realDir, 0o755)).To(Succeed())
-			Expect(os.WriteFile(filepath.Join(realDir, "package.json"), []byte(`{"name":"typescript","version":"7.0.2"}`+"\n"), 0o644)).To(Succeed())
+			Expect(tstestutil.WriteStubCompiler(realDir, "7.0.2")).To(Succeed())
 			nativeUnscoped := fmt.Sprintf("typescript-%s-%s", runtime.GOOS, npmArchName())
 			realNativeDir := filepath.Join(filepath.Dir(realDir), "@typescript", nativeUnscoped)
-			Expect(os.MkdirAll(realNativeDir, 0o755)).To(Succeed())
-			Expect(os.WriteFile(filepath.Join(realNativeDir, "package.json"), []byte(fmt.Sprintf(`{"name":%q,"version":"7.0.2"}`+"\n", "@typescript/"+nativeUnscoped)), 0o644)).To(Succeed())
+			Expect(tstestutil.WriteStubNative(realNativeDir, "7.0.2")).To(Succeed())
+			useStubCompilers()
 
 			symlinkParent := filepath.Join(toolRoot, "node_modules")
 			Expect(os.MkdirAll(symlinkParent, 0o755)).To(Succeed())

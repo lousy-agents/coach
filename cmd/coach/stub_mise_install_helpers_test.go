@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -24,12 +23,7 @@ func writeStatefulStubMiseScript(version string) (dir string) {
 	DeferCleanup(os.RemoveAll, dir)
 
 	staging := filepath.Join(dir, "staging")
-	Expect(os.MkdirAll(filepath.Join(staging, "node_modules", "typescript"), 0o755)).To(Succeed())
-	Expect(os.WriteFile(filepath.Join(staging, "node_modules", "typescript", "package.json"), []byte(fmt.Sprintf(`{"name":"typescript","version":%q}`+"\n", version)), 0o644)).To(Succeed())
-	nativeUnscoped := fmt.Sprintf("typescript-%s-%s", runtime.GOOS, npmArchName())
-	nativeDir := filepath.Join(staging, "node_modules", "@typescript", nativeUnscoped)
-	Expect(os.MkdirAll(nativeDir, 0o755)).To(Succeed())
-	Expect(os.WriteFile(filepath.Join(nativeDir, "package.json"), []byte(fmt.Sprintf(`{"name":%q,"version":%q}`+"\n", "@typescript/"+nativeUnscoped, version)), 0o644)).To(Succeed())
+	writeStubInstall(staging, version)
 
 	installDir := filepath.Join(dir, "install")
 	script := fmt.Sprintf("#!/bin/sh\necho \"$@\" >> %q\n"+
@@ -64,12 +58,7 @@ func writeStatefulStubMiseScriptGlobalAware(version string) (dir string) {
 	DeferCleanup(os.RemoveAll, dir)
 
 	staging := filepath.Join(dir, "staging")
-	Expect(os.MkdirAll(filepath.Join(staging, "node_modules", "typescript"), 0o755)).To(Succeed())
-	Expect(os.WriteFile(filepath.Join(staging, "node_modules", "typescript", "package.json"), []byte(fmt.Sprintf(`{"name":"typescript","version":%q}`+"\n", version)), 0o644)).To(Succeed())
-	nativeUnscoped := fmt.Sprintf("typescript-%s-%s", runtime.GOOS, npmArchName())
-	nativeDir := filepath.Join(staging, "node_modules", "@typescript", nativeUnscoped)
-	Expect(os.MkdirAll(nativeDir, 0o755)).To(Succeed())
-	Expect(os.WriteFile(filepath.Join(nativeDir, "package.json"), []byte(fmt.Sprintf(`{"name":%q,"version":%q}`+"\n", "@typescript/"+nativeUnscoped, version)), 0o644)).To(Succeed())
+	writeStubInstall(staging, version)
 
 	installDir := filepath.Join(dir, "install")
 	script := fmt.Sprintf("#!/bin/sh\necho \"$@\" >> %q\n"+

@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"fmt"
+	"github.com/lousy-agents/coach/internal/tstestutil"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -30,8 +32,11 @@ func writeInstallingSetupExecutable(name, version string) string {
 	DeferCleanup(os.RemoveAll, dir)
 
 	nativeName := fmt.Sprintf("typescript-%s-%s", runtime.GOOS, npmArchName())
-	tsManifest := fmt.Sprintf(`{"name":"typescript","version":"%s"}`, version)
-	nativeManifest := fmt.Sprintf(`{"name":"@typescript/%s","version":"%s"}`, nativeName, version)
+	tsManifest := strings.TrimSuffix(tstestutil.StubCompilerManifest(version), "\n")
+	nativeManifest := strings.TrimSuffix(tstestutil.StubNativeManifest("@typescript/"+nativeName, version), "\n")
+	if version == tstoolchain.NewestSupportedTypescriptVersion() {
+		useStubCompilers()
+	}
 
 	script := "#!/bin/sh\n" +
 		"mkdir -p node_modules/typescript\n" +
@@ -90,7 +95,7 @@ var _ = Describe("codesignalcli.RunConfirmedSetupAndRecheckReadiness (AC-SET-6)"
 			preview, err := tssetup.BuildPreview(tssetup.Choice{Kind: tssetup.ChoiceProjectPackage}, projectPackageManager("npm"), repo)
 			Expect(err).NotTo(HaveOccurred())
 
-			outcome, err := tssetup.RunConfirmedAndRecheckReadiness(productionCompilerSources(), context.Background(), preview, true, repo, head, policyref.Named("coach-project.json"))
+			outcome, err := tssetup.RunConfirmedAndRecheckReadiness(stubCompilerSources(), context.Background(), preview, true, repo, head, policyref.Named("coach-project.json"))
 			Expect(err).NotTo(HaveOccurred())
 			Expect(outcome.Kind).To(Equal(tssetup.OutcomeSucceeded))
 

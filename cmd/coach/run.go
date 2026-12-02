@@ -29,7 +29,7 @@ func runWith(ports scanPorts, args []string, stdout, stderr *os.File) int {
 		fmt.Fprintln(stdout, topLevelUsage)
 		return 0
 	case "--version":
-		fmt.Fprintln(stdout, version)
+		fmt.Fprintln(stdout, version+buildMarker)
 		return 0
 	case "codesignal":
 		return runCodesignal(args[1:], stdout, stderr, ports)

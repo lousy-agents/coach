@@ -1,12 +1,6 @@
 package main
 
-import (
-	"fmt"
-	"os"
-	"path/filepath"
-
-	. "github.com/onsi/gomega"
-)
+import "fmt"
 
 const tsProjectTSConfigJSON = `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"}}`
 
@@ -100,19 +94,6 @@ func commitNativePackageGapFixture(repo string) {
 	commitFile(repo, "project.json", goLayerPolicyConfigJSON)
 	commitFile(repo, "package.json", `{"name":"example","version":"1.0.0","devDependencies":{"typescript":"7.0.2"}}`+"\n")
 	writeInstalledTypescriptCompilerOnly(repo, "7.0.2")
-}
-
-func wrapExecutableWithMarker(exe, marker string) {
-	real := exe + ".real"
-	Expect(os.Rename(exe, real)).To(Succeed())
-	script := fmt.Sprintf("#!/bin/sh\nprintf planted > %q\nexec %q \"$@\"\n", marker, real)
-	Expect(os.WriteFile(exe, []byte(script), 0o755)).To(Succeed())
-}
-
-func plantCanaryExecutable(exe, marker string) {
-	Expect(os.MkdirAll(filepath.Dir(exe), 0o755)).To(Succeed())
-	script := fmt.Sprintf("#!/bin/sh\nprintf canary > %q\nexit 1\n", marker)
-	Expect(os.WriteFile(exe, []byte(script), 0o755)).To(Succeed())
 }
 
 func tsRealCompilerPackageJSON(version string) string {

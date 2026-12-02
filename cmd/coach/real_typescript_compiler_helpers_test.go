@@ -1,9 +1,7 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 	"runtime"
 
@@ -38,49 +36,31 @@ func installRealTypescriptCompiler(repo string, includeNativePackage bool) strin
 	return tstestutil.InstallTypeScriptCompiler(repo, includeNativePackage)
 }
 
-// breakCompilerExportSubpath removes subpath from packageDir/package.json's
-// exports map, mirroring js/semantics's own setupAlternateCompiler
-// removeExportSubpath option: it reproduces a resolved compiler whose
-// package.json no longer declares one of the "./unstable/*" exports the
-// analyzer's loadCompiler requires.
+// breakCompilerExportSubpath removes subpath from packageDir/package.json's exports map: a resolved compiler whose package.json no
+// longer declares one of the "./unstable/*" exports the analyzer's loadCompiler requires. The tree it leaves is one of the variants
+// of the published compiler that the build for stubs accepts, so the spec runs that build.
 func breakCompilerExportSubpath(packageDir, subpath string) {
-	pkgPath := filepath.Join(packageDir, "package.json")
-	data, err := os.ReadFile(pkgPath)
-	Expect(err).NotTo(HaveOccurred())
-	var pkg map[string]any
-	Expect(json.Unmarshal(data, &pkg)).To(Succeed())
-	exportsField, ok := pkg["exports"].(map[string]any)
-	Expect(ok).To(BeTrue(), "expected an exports map in %s", pkgPath)
-	_, has := exportsField[subpath]
-	Expect(has).To(BeTrue(), "expected %q in %s exports", subpath, pkgPath)
-	delete(exportsField, subpath)
-	out, err := json.MarshalIndent(pkg, "", "  ")
-	Expect(err).NotTo(HaveOccurred())
-	Expect(os.WriteFile(pkgPath, out, 0o644)).To(Succeed())
+	GinkgoHelper()
+	Expect(subpath).To(Equal(tstestutil.VariantExportSubpath), "only the recorded variant is accepted")
+	Expect(tstestutil.RemoveCompilerExport(packageDir, subpath)).To(Succeed())
+	useStubCompilers()
 }
 
-// repointCompilerExportSubpath rewrites packageDir/package.json's exports
-// map so subpath resolves to target -- a realistic partially-installed or
-// pruned compiler (e.g. `npm prune`-style tree shaking that removed a file
-// an exports entry still names), as distinct from breakCompilerExportSubpath
-// above, which removes the exports entry entirely. Node's own module
-// resolution failure for the missing target embeds target's own resolved
-// absolute path in its Error.message, which is the round-2 leak vector this
-// spec's compilerDir assertion guards against.
+// repointCompilerExportSubpath makes packageDir/package.json's exports map name target for subpath: a pruned compiler whose
+// exports entry still names a file that was removed, as distinct from breakCompilerExportSubpath, which removes the entry.
 func repointCompilerExportSubpath(packageDir, subpath, target string) {
-	pkgPath := filepath.Join(packageDir, "package.json")
-	data, err := os.ReadFile(pkgPath)
-	Expect(err).NotTo(HaveOccurred())
-	var pkg map[string]any
-	Expect(json.Unmarshal(data, &pkg)).To(Succeed())
-	exportsField, ok := pkg["exports"].(map[string]any)
-	Expect(ok).To(BeTrue(), "expected an exports map in %s", pkgPath)
-	_, has := exportsField[subpath]
-	Expect(has).To(BeTrue(), "expected %q in %s exports", subpath, pkgPath)
-	exportsField[subpath] = target
-	out, err := json.MarshalIndent(pkg, "", "  ")
-	Expect(err).NotTo(HaveOccurred())
-	Expect(os.WriteFile(pkgPath, out, 0o644)).To(Succeed())
+	GinkgoHelper()
+	Expect(subpath).To(Equal(tstestutil.VariantExportSubpath), "only the recorded variant is accepted")
+	Expect(target).To(Equal(tstestutil.VariantBrokenExportTarget), "only the recorded variant is accepted")
+	Expect(tstestutil.RepointCompilerExport(packageDir, subpath, target)).To(Succeed())
+	useStubCompilers()
+}
+
+// makeNativeExecutableUnloadable deletes the platform package's executable, leaving the package present at the right version.
+func makeNativeExecutableUnloadable(nativeDir string) {
+	GinkgoHelper()
+	Expect(tstestutil.RemoveNativeExecutable(nativeDir)).To(Succeed())
+	useStubCompilers()
 }
 
 func nativeTypescriptPackageLookupName() string {
@@ -89,4 +69,18 @@ func nativeTypescriptPackageLookupName() string {
 
 func writeInstalledNativeTypescript(repo, version string) {
 	writeInstalledNativeTypescriptUnder(repo, ".", version)
+}
+
+// miseCompilerOf is the directories of the compiler and of its native package in the toolchain's staged mise install, which a
+// spec edits to give a scan a compiler that is not the published package.
+func miseCompilerOf(toolchain tsToolchain) (compilerDir, nativeDir string) {
+	modules := filepath.Join(toolchain.home, "mise-data", "installs", "npm-typescript", realTypescriptVersion(), "node_modules")
+	return filepath.Join(modules, "typescript"), filepath.Join(modules, "@typescript", fmt.Sprintf("typescript-%s-%s", runtime.GOOS, npmArchName()))
+}
+
+// runInToolchain runs a baseline scan in the toolchain's environment.
+func runInToolchain(toolchain tsToolchain) func(repo string, args ...string) ([]byte, []byte, int) {
+	return func(repo string, args ...string) ([]byte, []byte, int) {
+		return toolchain.run(repo, append([]string{"--baseline"}, args...)...)
+	}
 }

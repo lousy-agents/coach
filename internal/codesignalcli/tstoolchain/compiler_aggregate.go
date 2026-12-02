@@ -12,6 +12,9 @@ const (
 	ClassNativeInvalid = "native_invalid"
 	ClassAbsent        = "absent"
 	ClassUnreadable    = "unreadable"
+	// ClassNotPublished is an installed compiler whose tree is not the package npm publishes for its version, whatever origin
+	// supplied it.
+	ClassNotPublished = "not_published"
 
 	ClassUnconfigured = "unconfigured"
 )
@@ -22,6 +25,8 @@ type candidate struct {
 	Version    string
 	Path       string
 	NativePath string
+	// Label is how a refusal of this candidate names it.
+	Label string
 }
 
 type originEvaluation struct {
@@ -57,6 +62,25 @@ func (a *compilerAggregate) tryOrigin(evaluation originEvaluation) bool {
 		return true
 	}
 	return false
+}
+
+// refusals is each compiler that was refused: those of the project's own that a link or the like kept from being run, and each
+// candidate of any origin that is not the published package.
+func (a compilerAggregate) refusals() []ProjectRefusal {
+	refusals := append([]ProjectRefusal{}, a.project.refusals...)
+	for _, candidate := range a.candidates {
+		if candidate.Class == ClassNotPublished {
+			refusals = append(refusals, ProjectRefusal{Path: candidate.refusalName(), Cause: RefusalNotPublished})
+		}
+	}
+	return refusals
+}
+
+func (c candidate) refusalName() string {
+	if c.Label != "" {
+		return c.Label
+	}
+	return "the " + c.Origin + " TypeScript compiler"
 }
 
 func (a compilerAggregate) firstOfClass(class string) (candidate, bool) {

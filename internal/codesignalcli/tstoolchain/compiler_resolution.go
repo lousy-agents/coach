@@ -69,6 +69,6 @@ func ResolveCompilerForRuntime(sources CompilerSources, dir string, roots []stri
 		Version:           aggregate.Winner.Version,
 		Path:              aggregate.Winner.Path,
 		NativePackagePath: aggregate.Winner.NativePath,
-		RefusedProject:    aggregate.project.refusals,
+		RefusedProject:    aggregate.refusals(),
 	}, nil
 }

@@ -4,6 +4,9 @@ package tstoolchain
 // cannot satisfy, or no TypeScript declared. A declaration an install can satisfy has none, and keeps its own reasons.
 func missingCompilerGuidance(aggregate compilerAggregate) string {
 	declared := aggregate.namedDeclaration()
+	if reason := manifestReasonOf(aggregate); reason.kind == manifestLeavesRepository.kind {
+		return MissingCompilerGuidance("", "", reason)
+	}
 	if declared == "" {
 		return MissingCompilerGuidance("", "", manifestReasonOf(aggregate))
 	}

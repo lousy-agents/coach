@@ -19,6 +19,7 @@ type projectRootSummary struct {
 	manifestFile        string
 	installedFile       string
 	refusal             containmentFinding
+	compilerLabel       string
 	refusals            []ProjectRefusal
 	installedDir        string
 	firstManifestDir    string
@@ -40,7 +41,9 @@ func (s projectRootSummary) evaluation(digests DigestSource) originEvaluation {
 	if s.someRootsResolvedNothing || !s.expectsCompiler() {
 		return s.unavailable()
 	}
-	return originEvaluation{candidate: ClassifyCandidate(digests, OriginProject, projectCompilerLocator(s.installDir()))}
+	evaluated := ClassifyCandidate(digests, OriginProject, projectCompilerLocator(s.installDir()))
+	evaluated.Label = s.compilerLabel
+	return originEvaluation{candidate: evaluated}
 }
 
 func (s projectRootSummary) expectsCompiler() bool {
