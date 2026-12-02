@@ -12,12 +12,19 @@ export function extendsTargets(config, contentByPath) {
         return target !== undefined && contentByPath.has(target) ? [target] : [];
     });
 }
-/** A relative `extends` names a file beside the config, with `.json` added when it is left off; a package name or an absolute path names none we hold. */
+/**
+ * A relative `extends` names a file beside the config, with `.json` added when it is left off; a package name or an
+ * absolute path names none we hold. The one directory the compiler reads is ".", which it resolves to the tsconfig.json
+ * of the config's own directory, so a config can extend itself that way (#1154).
+ */
 function resolveExtends(fromConfig, specifier) {
     const written = specifier.replace(/\\/g, "/");
+    const directory = fromConfig.split("/").slice(0, -1);
+    if (written === ".")
+        return [...directory, "tsconfig.json"].join("/");
     if (!written.startsWith("./") && !written.startsWith("../"))
         return undefined;
-    const joined = joinSegments(fromConfig.split("/").slice(0, -1), written.split("/"));
+    const joined = joinSegments(directory, written.split("/"));
     if (joined === undefined)
         return undefined;
     return /\.json$/i.test(joined) ? joined : `${joined}.json`;
