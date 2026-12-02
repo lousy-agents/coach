@@ -78,7 +78,7 @@ var _ = Describe("The suggest-project-config coverage preview does not claim a l
 			commitFile(repo, "app/.gen/g.ts", "export const G = 1;\n")
 			return repo
 		}, `^ matches: \(none tracked at HEAD\)$`),
-		Entry("a prefix that holds only a test file lists it, because the scan's layer rules read test files too", func() string {
+		Entry("a prefix that holds only a test file lists nothing, because the scan's layer rules leave test files out at the default scope (#1111)", func() string {
 			skipWithoutRealTypeScriptCompiler()
 			repo := newTempGitRepo()
 			commitFile(repo, "package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
@@ -86,7 +86,7 @@ var _ = Describe("The suggest-project-config coverage preview does not claim a l
 			commitFile(repo, "tsconfig.json", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10","jsx":"preserve"}}`+"\n")
 			commitFile(repo, "app/page.test.tsx", "export const P = 1;\n")
 			return repo
-		}, `^ matches: app/page\.test\.tsx$`),
+		}, `^ matches: \(none tracked at HEAD\)$`),
 		Entry("a prefix outside the selected root lists nothing, because the scan analyses only the sources under a selected root", func() string {
 			skipWithoutRealTypeScriptCompiler()
 			repo := newTempGitRepo()
@@ -99,31 +99,37 @@ var _ = Describe("The suggest-project-config coverage preview does not claim a l
 		}, `^ matches: \(none tracked at HEAD\)$`),
 	)
 
-	// The scan is the reference here: a test file under a layer's prefix is a layer member in the default scope, and the
-	// forbidden import from it is reported. The expectations come from the scan's own output, not from the preview.
-	It("the scan's own layer membership counts a test file in its layer, and reports the forbidden import from it", func() {
-		skipWithoutRealTypeScriptCompiler()
-		repo := newTempGitRepo()
-		commitFile(repo, "package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
-		installRealTypescriptCompiler(repo, true)
-		commitFile(repo, "tsconfig.json", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10","jsx":"preserve"}}`+"\n")
-		commitFile(repo, "project.json", `{"schema_version":"1","roots":["."],"layers":[{"name":"app","prefixes":["app"]},{"name":"lib","prefixes":["lib"]}],"forbidden_imports":[{"from":"app","to":"lib"}]}`+"\n")
-		commitFile(repo, "lib/l.ts", "export const L = 1;\n")
-		commitFile(repo, "app/page.test.ts", "import { L } from \"../lib/l\";\n\nexport const P = L;\n")
+	// The scan is the reference here, and the layer rules follow --scope (#1111): at the default scope a test file under a
+	// layer's prefix is no member and its forbidden import is no finding; under --scope all it is both. The expectations
+	// come from the scan's own output, not from the preview.
+	DescribeTable("the scan's own layer membership and findings treat a test file by the scope",
+		func(scope []string, wantFiles float64, wantFindings int) {
+			skipWithoutRealTypeScriptCompiler()
+			repo := newTempGitRepo()
+			commitFile(repo, "package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
+			installRealTypescriptCompiler(repo, true)
+			commitFile(repo, "tsconfig.json", `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10","jsx":"preserve"}}`+"\n")
+			commitFile(repo, "project.json", `{"schema_version":"1","roots":["."],"layers":[{"name":"app","prefixes":["app"]},{"name":"lib","prefixes":["lib"]}],"forbidden_imports":[{"from":"app","to":"lib"}]}`+"\n")
+			commitFile(repo, "lib/l.ts", "export const L = 1;\n")
+			commitFile(repo, "app/page.test.ts", "import { L } from \"../lib/l\";\n\nexport const P = L;\n")
 
-		stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
-		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
-		counts, present := decodeLayerMembership(stdout, "head")
-		Expect(present).To(BeTrue(), "stdout: %s", stdout)
-		Expect(counts).To(Equal(layerMembershipCounts{analyzedFiles: 2, filesOutsideLayer: 0}), "the test file is a member of layer app, so it is analysed: %s", stdout)
+			args := append([]string{"--project-config", "project.json", "--project-language", "typescript", "--format=json"}, scope...)
+			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, args...)
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+			counts, present := decodeLayerMembership(stdout, "head")
+			Expect(present).To(BeTrue(), "stdout: %s", stdout)
+			Expect(counts).To(Equal(layerMembershipCounts{analyzedFiles: wantFiles, filesOutsideLayer: 0}), "%s", stdout)
 
-		report := decodeCoachReport(stdout)
-		Expect(report.ProjectChanges).To(HaveLen(1), "got %s", stdout)
-		change := report.ProjectChanges[0]
-		Expect(change.RuleID).To(Equal("architecture.layer_violation"))
-		Expect(change.MachineEvidence).To(HaveKeyWithValue("importer", "app/page.test.ts"))
-		Expect(change.MachineEvidence).To(HaveKeyWithValue("importee", "lib/l.ts"))
-	})
+			changes := projectChangesOf(stdout, layerViolationRule)
+			Expect(changes).To(HaveLen(wantFindings), "got %s", stdout)
+			for _, change := range decodeCoachReport(stdout).ProjectChanges {
+				Expect(change.MachineEvidence).To(HaveKeyWithValue("importer", "app/page.test.ts"))
+				Expect(change.MachineEvidence).To(HaveKeyWithValue("importee", "lib/l.ts"))
+			}
+		},
+		Entry("at the default scope the test file is no member and no finding", []string(nil), float64(1), 0),
+		Entry("under --scope all the test file is a member, and its forbidden import is reported", []string{"--scope", "all"}, float64(2), 1),
+	)
 
 	// A layer is the union of its prefixes. The second prefix holds the only file, so a preview that honoured only the
 	// first would print "(none tracked at HEAD)" for a layer the scan reads a file into.
