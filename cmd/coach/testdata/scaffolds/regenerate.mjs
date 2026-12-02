@@ -40,7 +40,18 @@ function scaffoldsOf(registry) {
     // own defaults, spelled out so a change of its defaults cannot change the fixture without a change here.
     command: ["npx", "--yes", `create-next-app@${registry.create_next_app}`, "app", "--ts", "--tailwind", "--eslint", "--app", "--no-src-dir", "--import-alias", "@/*", "--use-npm", "--skip-install", "--disable-git", "--yes"],
   }));
-  return [...vite, ...next];
+  const reactRouter = (registry.react_router_scaffolds ?? []).map(({ template }) => ({
+    name: `create-react-router-${registry.create_react_router}-${template}`,
+    generator: "create-react-router",
+    version: registry.create_react_router,
+    template,
+    command: ["npx", "--yes", `create-react-router@${registry.create_react_router}`, "app", "--no-install", "--no-git-init", "--yes"],
+    // The scaffold's routes import ./+types/*, which only `react-router typegen` writes, under .react-router/types, a directory
+    // the scaffold's own .gitignore hides. Typegen needs the install, so the install's node_modules and lockfile are not kept.
+    after: [["npm", "install", "--ignore-scripts", "--no-audit", "--no-fund"], ["npx", "react-router", "typegen"]],
+    discard: ["node_modules", "package-lock.json"],
+  }));
+  return [...vite, ...next, ...reactRouter];
 }
 
 function generate(scaffold, into) {
@@ -51,7 +62,17 @@ function generate(scaffold, into) {
     console.error(`${scaffold.command.join(" ")} failed: ${error.stderr?.toString() ?? error.message}`);
     process.exit(2);
   }
-  return join(into, "app");
+  const project = join(into, "app");
+  for (const [afterProgram, ...afterArgs] of scaffold.after ?? []) {
+    try {
+      execFileSync(afterProgram, afterArgs, { cwd: project, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, CI: "1" } });
+    } catch (error) {
+      console.error(`${[afterProgram, ...afterArgs].join(" ")} failed: ${error.stderr?.toString() ?? error.message}`);
+      process.exit(2);
+    }
+  }
+  for (const name of scaffold.discard ?? []) rmSync(join(project, name), { recursive: true, force: true });
+  return project;
 }
 
 function filesOf(root) {
@@ -103,7 +124,8 @@ for (const scaffold of scaffoldsOf(registry).filter((candidate) => candidate.nam
       generator: scaffold.generator,
       version: scaffold.version,
       template: scaffold.template,
-      command: scaffold.command.join(" ").replace("@/*", '"@/*"'),
+      command: [...scaffold.command, ...(scaffold.after ?? []).flatMap((step) => ["&&", ...step])].join(" ").replace("@/*", '"@/*"'),
+      ...(scaffold.after ? { typegen: "dev-only: regenerate.mjs runs the install and react-router typegen to pin .react-router/types; no scan and no spec runs either" } : {}),
       generated_on: new Date().toISOString().slice(0, 10),
       typescript_range: JSON.parse(readFileSync(join(directory, "project", "package.json"), "utf8")).devDependencies.typescript,
     };
