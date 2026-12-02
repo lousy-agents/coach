@@ -608,7 +608,7 @@ var _ = Describe("coach codesignal: --no-interactive and a non-empty CI environm
 
 			Expect(exitCode).To(Equal(2), "stdout: %s stderr: %s", stdout, stderr)
 			Expect(stdout).To(BeEmpty(), "no candidate may be emitted when the guided session never ran")
-			Expect(string(stderr)).To(ContainSubstring("so Coach will not ask for or write a policy here. Run this once in a terminal: coach codesignal --baseline --project-language typescript --suggest-project-config. Then commit .lousy-agents/coach.json and rerun here."), "a non-interactive invocation is refused, and told the one terminal command and the commit that follows; stderr: %s", stderr)
+			Expect(string(stderr)).To(ContainSubstring("so Coach will not ask for or write a policy here. Run this once in a terminal: coach codesignal --baseline --project-language typescript --suggest-project-config. Then commit .lousy-agents/coach.json and rerun: coach codesignal --baseline."), "a non-interactive invocation is refused, and told the one terminal command and the commit that follows; stderr: %s", stderr)
 		},
 		Entry("a non-empty CI environment variable alone, no --no-interactive flag", nil, []string{"CI=1"}),
 		Entry("the --no-interactive flag alone, no CI environment variable", []string{"--no-interactive"}, nil),

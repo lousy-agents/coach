@@ -20,7 +20,7 @@ var _ = Describe("The guided policy refusal names the path the user asked for", 
 	It("keeps the default path when --output is not given", func() {
 		message := refusal()
 
-		Expect(message).To(ContainSubstring("Run this once in a terminal: coach codesignal --baseline --project-language typescript --suggest-project-config. Then commit .lousy-agents/coach.json and rerun here."))
+		Expect(message).To(ContainSubstring("Run this once in a terminal: coach codesignal --baseline --project-language typescript --suggest-project-config. Then commit .lousy-agents/coach.json and rerun: coach codesignal --baseline."))
 	})
 
 	It("names --output and the file to commit when --output is given", func() {

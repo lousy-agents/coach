@@ -90,7 +90,7 @@ var _ = Describe("The create-next-app scaffold is the committed proof that a sta
 			Expect(scanExit).To(Equal(2), "stdout: %.300s", scanOut)
 			Expect(string(scanErr)+string(scanOut)).To(ContainSubstring("the TypeScript project analysis did not run. This project declares TypeScript ^5, which cannot supply 7.0.2, and mise is not installed."+miseRouteSteps+"coach codesignal --baseline --project-language typescript"), "the scan says the numbered route")
 			Expect(string(scanErr)+string(scanOut)).To(MatchRegexp(command.String()), "the scan prints the mise command on its own line, as --check-project does")
-			Expect(string(scanErr)+string(scanOut)).To(ContainSubstring("Coach changes no files in this project; npm scripts and npx keep using the project's own TypeScript."), "the pin is a change to the user's mise config, and the scan says what it leaves alone")
+			Expect(string(scanErr)+string(scanOut)).To(ContainSubstring("Coach changes no files in this project. Once the project's dependencies are installed, its npm scripts and npx use the project's own TypeScript; until then they also resolve to 7.0.2."), "the pin is a change to the user's mise config, and the scan says what it leaves alone")
 			Expect(string(checkOut)+string(scanErr)+string(scanOut)).NotTo(MatchRegexp(`npm (i|install|add)\b`), "no message suggests installing into the project")
 		})
 	})
