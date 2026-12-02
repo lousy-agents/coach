@@ -55,11 +55,11 @@ func (a *layerBypassPositionAcc) addFunctions(ctx context.Context, root loadedGo
 			a.diagnostics = append(a.diagnostics, Diagnostic{Code: DiagLayerBypassBudgetExceeded, Path: root.dir})
 			return
 		}
-		pos, ok := fnPosition(a.tempDir, fn)
+		pos, ok := fnPosition(a.tempDir, writtenFunction(fn))
 		if !ok {
 			continue
 		}
-		a.positions[fn.RelString(nil)] = pos
+		a.positions[graphNodeID(fn)] = pos
 	}
 }
 

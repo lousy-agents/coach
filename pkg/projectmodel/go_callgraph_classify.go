@@ -62,7 +62,7 @@ func classifyCallSite(fn *ssa.Function, site ssa.CallInstruction, tempDir string
 	}
 	var result callSiteClassification
 	for _, target := range resolved.targets {
-		result.Facts = append(result.Facts, CallFact{From: fn.RelString(nil), To: target.RelString(nil)})
+		result.Facts = append(result.Facts, CallFact{From: graphNodeID(fn), To: graphNodeID(target)})
 		result.Diagnostics = append(result.Diagnostics, frameworkRegistrationDiagnostics(target, common, sitePath, httpHandlerIface)...)
 	}
 	if len(resolved.unresolved) > 0 {
