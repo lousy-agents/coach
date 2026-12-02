@@ -156,7 +156,7 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 	)
 
 	It("does not read a hook-named property in an HTTP client's options as a registration, because the parameter declares no such property", func() {
-		repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": tsClientHookNamedOptionFile})
+		repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": tsClientHookNamedOptionFile, "pkg/handlers/health.ts": tsEnteredHealthRouteFile})
 
 		text, _, bypass, exitCode := scan(repo)
 
@@ -167,7 +167,7 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 
 	DescribeTable("a request body is no route handler, whatever the parameter type that takes it",
 		func(file string) {
-			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": file})
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": file, "pkg/handlers/health.ts": tsEnteredHealthRouteFile})
 
 			text, _, bypass, exitCode := scan(repo)
 

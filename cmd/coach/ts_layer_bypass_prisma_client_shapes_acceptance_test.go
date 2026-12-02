@@ -228,6 +228,7 @@ var _ = Describe("coach codesignal --project-language typescript does not drop a
 			"vendor/prisma-client/index.d.ts":           tsGeneratedPrismaClientWithExtendsDTS,
 			"vendor/prisma-client/runtime/library.d.ts": tsPrismaRuntimeLibraryDTS,
 			"pkg/handlers/plain.ts":                     "import type { Decimal } from \"@prisma/client/runtime/library\";\nexport type Money = Decimal;\n",
+			"pkg/handlers/health.ts":                    tsEnteredHealthRouteFile,
 		}, 0),
 	)
 
@@ -297,7 +298,8 @@ var _ = Describe("coach codesignal --project-language typescript does not drop a
 
 	It("raises nothing for a project with no Prisma client", func() {
 		report, exitCode := scan(tsProjectTSConfigJSON, map[string]string{
-			"pkg/handlers/plain.ts": "export function hello(): string {\n  return \"hi\";\n}\n",
+			"pkg/handlers/plain.ts":  "export function hello(): string {\n  return \"hi\";\n}\n",
+			"pkg/handlers/health.ts": tsEnteredHealthRouteFile,
 		})
 
 		Expect(exitCode).To(Equal(0))

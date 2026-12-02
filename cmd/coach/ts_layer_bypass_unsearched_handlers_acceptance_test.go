@@ -76,7 +76,7 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 	When("a handlers layer holds an HTTP client that makes calls through get and post, and no route registration", func() {
 		It("counts no route handler, reads the bypass search complete, and exits 0 under the flag", func() {
 			client := "interface Http {\n  get(url: string, config: { headers: Record<string, string> }): Promise<unknown>;\n  post(url: string, body: { a: number }, config: { retry: number }): Promise<unknown>;\n}\ndeclare const http: Http;\n\nexport async function fetchUsers(): Promise<unknown> {\n  await http.post(\"/x\", { a: 1 }, { retry: 1 });\n  return http.get(\"/users\", { headers: {} });\n}\n"
-			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": client})
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": client, "pkg/handlers/health.ts": tsEnteredHealthRouteFile})
 
 			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
 
@@ -89,7 +89,7 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 
 	DescribeTable("an HTTP client call whose config carries a function is not a route registration, because its parameter takes no handler",
 		func(file string) {
-			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": file})
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": file, "pkg/handlers/health.ts": tsEnteredHealthRouteFile})
 
 			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
 

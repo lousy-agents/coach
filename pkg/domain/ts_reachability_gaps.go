@@ -10,6 +10,10 @@ import "strings"
 // resolving. It mirrors js/semantics/src/project-sidecar/reachability-registry.ts's FRAMEWORK_TYPES_UNAVAILABLE.
 const DiagTSFrameworkTypesUnavailable = "ts_reachability_framework_types_unavailable"
 
+// DiagTSNoRouteSources is raised once per run whose reachability walk entered no route handler, so a layer-bypass search
+// over it searched nothing. It mirrors js/semantics/src/project-sidecar/reachability-registry.ts's NO_ROUTE_SOURCES.
+const DiagTSNoRouteSources = "ts_reachability_no_route_sources"
+
 const (
 	TSGapUnresolvedHandler = "ts_reachability_unresolved_handler_gap"
 	TSGapDynamicImport     = "ts_reachability_dynamic_import_gap"
