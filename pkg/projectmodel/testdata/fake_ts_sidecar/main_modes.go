@@ -397,7 +397,7 @@ func startDescendant(pidFile string, detached bool) {
 	descendant.Stdout = os.Stdout
 	descendant.Stderr = os.Stderr
 	if detached {
-		detach(descendant)
+		descendant.SysProcAttr = detachedProcessAttributes()
 	}
 	if err := descendant.Start(); err != nil {
 		fmt.Fprintln(os.Stderr, "fake_ts_sidecar: starting a descendant:", err)

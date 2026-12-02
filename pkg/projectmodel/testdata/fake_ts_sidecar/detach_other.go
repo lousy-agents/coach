@@ -2,6 +2,6 @@
 
 package main
 
-import "os/exec"
+import "syscall"
 
-func detach(*exec.Cmd) {}
+func detachedProcessAttributes() *syscall.SysProcAttr { return nil }
