@@ -15,7 +15,7 @@ import (
 )
 
 // coldCacheRemedy is the remedy for a Go scan whose deadline passed while packages loaded, as the strategist ruled it.
-const coldCacheRemedy = "In a Go project, warm the Go build cache first (`go build ./...` in each module the roots cover), which caches the standard library and dependencies; unless `GOFLAGS` includes `-trimpath` both for the warm-up and in the environment that runs coach, a Go project's own packages are compiled again on each scan. If it still exceeds the deadline, re-run on a quieter machine or narrow the roots."
+const coldCacheRemedy = "In a Go project, warm the Go build cache first (`go build ./...` in each module the roots cover), which caches the standard library and dependencies; the project's own packages are recompiled on each scan. If it still exceeds the deadline, re-run on a quieter machine or narrow the roots."
 
 // budgetCodes are the three causes a Go scan reports when its deadline passes.
 var budgetCodes = []string{
