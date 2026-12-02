@@ -7,9 +7,9 @@ import (
 	"github.com/lousy-agents/coach/pkg/codesignal"
 )
 
-// A route handler whose body the search never entered (an inline function) is not a bounded search: the report must say the
-// search is incomplete, count the handlers it did not enter, and make no all-clear claim (#1136, Key B's blocker on the third
-// head). A named handler that reaches the layer through a helper stays bounded (ts_layer_bypass_helper_bound_acceptance_test.go).
+// A route handler whose body the search never entered, and a call through a dynamic import that it did not follow, are not a
+// bounded search: the report must say the search is incomplete, count each separately, and make no all-clear claim (#1136). A
+// named handler that reaches the layer through a helper stays bounded (ts_layer_bypass_helper_bound_acceptance_test.go).
 var _ = Describe("A route handler the bypass search never entered makes the search incomplete", Label("ts-project-backend"), func() {
 	const oneHandler = "1 route handler was not searched (the search does not enter it)"
 	const twoHandlers = "2 route handlers were not searched (the search does not enter them)"

@@ -13,15 +13,16 @@ import (
 // which is not itself a project-model or requested-bypass failure --
 // folding that in unchanged would wrongly degrade an otherwise complete
 // layer-violation finding to lifecycle "unknown" over the ordinary shape of
-// layered code. A route handler the walk never entered (an inline function) is different: the search read nothing of its body,
-// so the bypass phase is incomplete. Its fourth return value is the pre-fold bypass coverage, marked bounded when a call was
+// layered code. A route handler the walk never entered (an inline function, a handler it cannot name, or one resolved through a
+// dynamic import) is different, and so is a call through a dynamic import inside a handler it did enter: the search read none of
+// what that handler or call leads to, so the bypass phase is incomplete. Its fourth return value is the pre-fold bypass coverage, marked bounded when a call was
 // left unfollowed and the search ran to the end. The incomplete-coverage warning is withheld only when such calls are the only
 // gap: an unentered handler keeps it, and so does a search cut short.
 func (b *tsProjectBackend) evaluateLayerBypass(ctx context.Context, model projectmodel.Model, bypassLayer projectmodel.BypassLayer, configDigest string) ([]codesignal.ProjectChange, []codesignal.Diagnostic, projectmodel.Coverage, projectmodel.Coverage) {
 	bypassResult := projectmodel.BuildTypeScriptLayerBypassFromModel(ctx, model, bypassLayer)
 	bypassPhaseCoverage := tsBypassCoverageForFold(model.Coverage, bypassResult.Coverage)
 	diagnostics := model.Coverage.Diagnostics
-	if projectmodel.TypeScriptUnsearchedHandlerCount(diagnostics) > 0 {
+	if projectmodel.TypeScriptUnsearchedHandlerCount(diagnostics)+projectmodel.TypeScriptDynamicImportCallGapCount(diagnostics) > 0 {
 		bypassPhaseCoverage.Complete = false
 	}
 	bounded := bypassPhaseCoverage.Complete && projectmodel.TypeScriptReachabilityHasLocalCallGap(diagnostics)

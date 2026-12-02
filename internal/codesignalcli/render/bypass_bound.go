@@ -2,9 +2,9 @@ package render
 
 import (
 	"fmt"
-	"slices"
 
 	"github.com/lousy-agents/coach/pkg/codesignal"
+	"github.com/lousy-agents/coach/pkg/domain"
 )
 
 // The TypeScript layer-bypass search follows direct calls from a route handler's own body and no further, on every scan
@@ -25,8 +25,6 @@ func bypassVerdictClause(report *codesignal.Report) string {
 
 const localCallGapCode = "ts_reachability_local_call_not_followed_gap"
 
-var unsearchedHandlerGapCodes = []string{"ts_reachability_unresolved_handler_gap", "ts_reachability_dynamic_import_gap"}
-
 func leftHelperCallsUnfollowed(report *codesignal.Report) bool {
 	return report.ProjectCoverage != nil && hasCoverageDiagnostic(report.ProjectCoverage, localCallGapCode)
 }
@@ -36,19 +34,30 @@ func unsearchedHandlersClause(report *codesignal.Report) string {
 	if report.ProjectCoverage == nil {
 		return ""
 	}
-	count := 0
-	for _, diagnostic := range report.ProjectCoverage.Diagnostics {
-		if slices.Contains(unsearchedHandlerGapCodes, diagnostic.Code) {
-			count++
-		}
-	}
-	switch count {
+	switch count := domain.CountDiagnostics(report.ProjectCoverage.Diagnostics, domain.IsUnenteredHandlerGap); count {
 	case 0:
 		return ""
 	case 1:
 		return "1 route handler was not searched (the search does not enter it)"
+	default:
+		return fmt.Sprintf("%d route handlers were not searched (the search does not enter them)", count)
 	}
-	return fmt.Sprintf("%d route handlers were not searched (the search does not enter them)", count)
+}
+
+// dynamicImportCallsClause counts the calls, inside handlers the search did enter, that go through a dynamic import and were
+// not followed. It is not the handlers' count: those handlers were searched as far as their own body.
+func dynamicImportCallsClause(report *codesignal.Report) string {
+	if report.ProjectCoverage == nil {
+		return ""
+	}
+	switch count := domain.CountDiagnostics(report.ProjectCoverage.Diagnostics, domain.IsDynamicImportCallGap); count {
+	case 0:
+		return ""
+	case 1:
+		return "1 call through a dynamic import was not followed"
+	default:
+		return fmt.Sprintf("%d calls through dynamic imports were not followed", count)
+	}
 }
 
 // bypassBoundLine is the one line the first screen carries whenever a bypass search ran, even one cut short: what it covers,
@@ -61,8 +70,10 @@ func bypassBoundLine(report *codesignal.Report) string {
 	if bypassBounded(report) || leftHelperCallsUnfollowed(report) {
 		line += "; " + bypassNotSearchedClause
 	}
-	if clause := unsearchedHandlersClause(report); clause != "" {
-		line += "; " + clause
+	for _, clause := range []string{unsearchedHandlersClause(report), dynamicImportCallsClause(report)} {
+		if clause != "" {
+			line += "; " + clause
+		}
 	}
 	if noDirectBypassFound(report) {
 		line += "; no direct bypass found"

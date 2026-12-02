@@ -3,6 +3,8 @@ package projectmodel
 import (
 	"context"
 	"io/fs"
+
+	"github.com/lousy-agents/coach/pkg/domain"
 )
 
 // Deprecated: call BuildTypeScriptModelViaSidecar once and pass the Model to
@@ -67,13 +69,13 @@ func TypeScriptReachabilityHasGap(diagnostics []Diagnostic) bool {
 // function, bound through something other than a named function declaration, or resolved through a dynamic import. One
 // diagnostic is raised per registration site, so the count is the number of such handlers.
 func TypeScriptUnsearchedHandlerCount(diagnostics []Diagnostic) int {
-	count := 0
-	for _, d := range diagnostics {
-		if d.Code == "ts_reachability_unresolved_handler_gap" || d.Code == "ts_reachability_dynamic_import_gap" {
-			count++
-		}
-	}
-	return count
+	return domain.CountDiagnostics(diagnostics, domain.IsUnenteredHandlerGap)
+}
+
+// TypeScriptDynamicImportCallGapCount is how many calls, inside handlers the walk did enter, go through a dynamic import and
+// were not followed.
+func TypeScriptDynamicImportCallGapCount(diagnostics []Diagnostic) int {
+	return domain.CountDiagnostics(diagnostics, domain.IsDynamicImportCallGap)
 }
 
 // TypeScriptReachabilityHasLocalCallGap is whether the depth-1 walk left at least one call to a function declared in the
