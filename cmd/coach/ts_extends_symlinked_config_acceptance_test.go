@@ -73,4 +73,17 @@ var _ = Describe("coach codesignal labels files by a config only as the project 
 
 		Expect(found).To(Equal(map[string]string{"pkg/app/src/a.ts": "production", "pkg/app/other/b.ts": "production"}))
 	})
+	// An app config that extends its parent directory reads the directory's package.json field first. When the field's target
+	// is a symlink the sidecar stops there, so the app config inherits nothing; falling back to the parent's own
+	// tsconfig.json instead would hand the app config that config's include.
+	It("stops at a field target that is a symlink and does not fall back to the directory's own tsconfig.json", func() {
+		found := scopes(map[string]string{
+			"pkg/tsconfig.json":       `{"include":["app/src"]}`,
+			"pkg/package.json":        `{"tsconfig":"./tsconfig.base.json"}`,
+			"pkg/app/tsconfig.json":   `{"extends":".."}`,
+			"real/tsconfig.base.json": `{"include":["app/src"]}`,
+		}, map[string]string{"pkg/tsconfig.base.json": "../real/tsconfig.base.json"}, "pkg/app/src/a.ts", "pkg/app/other/b.ts")
+
+		Expect(found).To(Equal(map[string]string{"pkg/app/src/a.ts": "production", "pkg/app/other/b.ts": "production"}))
+	})
 })

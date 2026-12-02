@@ -37,13 +37,31 @@ func TestDirectoryTSConfigTargetNeverReadsAFieldTargetUnderNodeModules(t *testin
 	expectTarget(t, snapshot, directory, filepath.Join(directory, "tsconfig.json"))
 }
 
-func TestDirectoryTSConfigTargetNeverReadsAFieldTargetThatIsASymlink(t *testing.T) {
-	snapshot, directory, _ := boundaryFixture(t)
-	writeManifest(t, filepath.Join(directory, "package.json"), `{"tsconfig":"./linked.json"}`)
-	writeManifest(t, filepath.Join(directory, "other.json"), "{}")
-	if err := os.Symlink(filepath.Join(directory, "other.json"), filepath.Join(directory, "linked.json")); err != nil {
-		t.Fatal(err)
+// The project analysis reads the git tree, where a symlink is only its link text, so the sidecar stops at a field's target
+// that is one and unresolves the extends. Source scope stops there too: falling back to the directory's tsconfig.json would
+// label files by a config the sidecar never reads.
+func TestDirectoryTSConfigTargetIsNoConfigWhenTheFieldTargetIsASymlink(t *testing.T) {
+	for name, field := range map[string]string{
+		"a name that ends in .json":        "./linked.json",
+		"a name that takes .json after it": "./linked",
+	} {
+		snapshot, directory, _ := boundaryFixture(t)
+		writeManifest(t, filepath.Join(directory, "package.json"), `{"tsconfig":"`+field+`"}`)
+		writeManifest(t, filepath.Join(directory, "other.json"), "{}")
+		if err := os.Symlink(filepath.Join(directory, "other.json"), filepath.Join(directory, "linked.json")); err != nil {
+			t.Fatal(err)
+		}
+
+		if got := directoryTSConfigTarget(snapshot, directory); got != "" {
+			t.Errorf("%s: directoryTSConfigTarget = %q, want no config", name, got)
+		}
 	}
+}
+
+// A candidate that is missing is not a stop: the next candidate is looked at, which is what tsc does.
+func TestDirectoryTSConfigTargetMovesToTheNextCandidateWhenTheFieldTargetIsMissing(t *testing.T) {
+	snapshot, directory, _ := boundaryFixture(t)
+	writeManifest(t, filepath.Join(directory, "package.json"), `{"tsconfig":"./missing.json"}`)
 
 	expectTarget(t, snapshot, directory, filepath.Join(directory, "tsconfig.json"))
 }
