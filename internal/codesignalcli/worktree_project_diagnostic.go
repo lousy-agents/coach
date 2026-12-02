@@ -34,7 +34,7 @@ func hasRelevantDirtyWorktree(entries []gitrepo.WorktreeEntry, roots []string, p
 		if gitrepo.SamePath(entry.Path, policyPath) || isAbsentPolicy(entry.Path, absentPolicyPaths) {
 			continue
 		}
-		if projectcheck.IsRelevantDirtyEntry(entry, roots, policyPath) {
+		if projectcheck.IsRelevantDirtyPath(entry.Path, roots, policyPath) {
 			return true
 		}
 	}

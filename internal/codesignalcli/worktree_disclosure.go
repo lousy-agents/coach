@@ -2,11 +2,14 @@ package codesignalcli
 
 import (
 	"fmt"
+	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/gitrepo"
+	"github.com/lousy-agents/coach/internal/codesignalcli/pkgmanager"
 	"github.com/lousy-agents/coach/pkg/codesignal"
 	"github.com/lousy-agents/coach/pkg/semantics"
 )
@@ -33,7 +36,7 @@ func worktreeStatusFailureDiagnostic(err error) codesignal.Diagnostic {
 }
 
 func disclosureDiagnostics(entries []gitrepo.WorktreeEntry) []codesignal.Diagnostic {
-	return collectCommittedScanWorktreePaths(entries).diagnostics()
+	return collectWorktreePaths(entries).diagnostics()
 }
 
 func unsupportedOnlyDiagnostic(unsupported []string) []codesignal.Diagnostic {
@@ -88,7 +91,15 @@ func worktreeNotCleanMessage(paths []string) string {
 	if truncated {
 		message += ", …"
 	}
+	if slices.ContainsFunc(paths, isInstallLockfile) {
+		message += " (a lockfile an install writes: commit it, or scan with --worktree)"
+	}
 	return message
+}
+
+func isInstallLockfile(name string) bool {
+	_, ok := pkgmanager.LockfileBasenames[path.Base(name)]
+	return ok
 }
 
 func worktreePathSample(paths []string) (string, bool) {
