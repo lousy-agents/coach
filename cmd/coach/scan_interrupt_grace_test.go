@@ -9,16 +9,30 @@ import (
 	"time"
 )
 
-// A scan that is blocked in a call that does not look at its context cannot tear itself down, so a signal it was
-// cancelled for must still end the process once the grace has passed (#1178).
-func TestAScanThatNeverReturnsIsEndedBySignalAfterTheGrace(t *testing.T) {
-	ended := make(chan os.Signal, 1)
-	interrupt := newScanInterruptWith(50*time.Millisecond, func(received os.Signal) { ended <- received })
+// interruptEndingInto is a scanInterrupt that reports the signal it ends the process by to the returned channel, instead
+// of ending the test binary, and that has the given grace.
+func interruptEndingInto(t *testing.T, grace time.Duration) (*scanInterrupt, chan os.Signal) {
+	t.Helper()
+	ended := make(chan os.Signal, 2)
+	interrupt := newScanInterrupt()
+	interrupt.setGrace(grace, func(received os.Signal) { ended <- received })
 	t.Cleanup(interrupt.Release)
+	return interrupt, ended
+}
 
+func sendSelfSIGTERM(t *testing.T) {
+	t.Helper()
 	if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// A scan that is blocked in a call that does not look at its context cannot tear itself down, so a signal it was
+// cancelled for must still end the process once the grace has passed (#1178).
+func TestAScanThatNeverReturnsIsEndedBySignalAfterTheGrace(t *testing.T) {
+	_, ended := interruptEndingInto(t, 50*time.Millisecond)
+
+	sendSelfSIGTERM(t)
 
 	select {
 	case received := <-ended:
@@ -31,13 +45,9 @@ func TestAScanThatNeverReturnsIsEndedBySignalAfterTheGrace(t *testing.T) {
 }
 
 func TestAScanThatReturnsInTimeIsNotEndedTwice(t *testing.T) {
-	ended := make(chan os.Signal, 2)
-	interrupt := newScanInterruptWith(300*time.Millisecond, func(received os.Signal) { ended <- received })
-	t.Cleanup(interrupt.Release)
+	interrupt, ended := interruptEndingInto(t, 300*time.Millisecond)
 
-	if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
-		t.Fatal(err)
-	}
+	sendSelfSIGTERM(t)
 	<-interrupt.Context().Done()
 	interrupt.EndIfSignalled()
 	time.Sleep(600 * time.Millisecond)

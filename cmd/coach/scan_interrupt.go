@@ -28,11 +28,9 @@ type scanInterrupt struct {
 	deadline *time.Timer
 }
 
-func newScanInterrupt() *scanInterrupt { return newScanInterruptWith(interruptGrace, endBySignal) }
-
-func newScanInterruptWith(grace time.Duration, end func(os.Signal)) *scanInterrupt {
+func newScanInterrupt() *scanInterrupt {
 	ctx, cancel := context.WithCancel(context.Background())
-	interrupt := &scanInterrupt{ctx: ctx, cancel: cancel, signals: make(chan os.Signal, 1), grace: grace, end: end}
+	interrupt := &scanInterrupt{ctx: ctx, cancel: cancel, signals: make(chan os.Signal, 1), grace: interruptGrace, end: endBySignal}
 	signal.Notify(interrupt.signals, os.Interrupt, syscall.SIGTERM)
 	go func() {
 		select {
@@ -51,7 +49,15 @@ func newScanInterruptWith(grace time.Duration, end func(os.Signal)) *scanInterru
 func (interrupt *scanInterrupt) endAfterGrace(received os.Signal) {
 	interrupt.mu.Lock()
 	defer interrupt.mu.Unlock()
-	interrupt.deadline = time.AfterFunc(interrupt.grace, func() { interrupt.end(received) })
+	end := interrupt.end
+	interrupt.deadline = time.AfterFunc(interrupt.grace, func() { end(received) })
+}
+
+// setGrace replaces the grace and what ends the process, which a test needs to observe the end without suffering it.
+func (interrupt *scanInterrupt) setGrace(grace time.Duration, end func(os.Signal)) {
+	interrupt.mu.Lock()
+	defer interrupt.mu.Unlock()
+	interrupt.grace, interrupt.end = grace, end
 }
 
 func (interrupt *scanInterrupt) Context() context.Context { return interrupt.ctx }
@@ -69,7 +75,8 @@ func (interrupt *scanInterrupt) EndIfSignalled() {
 		if interrupt.deadline != nil {
 			interrupt.deadline.Stop()
 		}
+		end := interrupt.end
 		interrupt.mu.Unlock()
-		interrupt.end(received)
+		end(received)
 	}
 }

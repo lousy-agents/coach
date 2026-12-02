@@ -10,55 +10,66 @@ import (
 	"time"
 )
 
-func untrustedFile(t *testing.T, path, shape string) {
+var untrustedShapes = []string{"fifo", "device symlink"}
+
+// untrustedDir is a directory in which path is a FIFO, or a symlink to a device.
+func untrustedDir(t *testing.T, path, shape string) string {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	dir := t.TempDir()
+	full := filepath.Join(dir, path)
+	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	var err error
 	if shape == "fifo" {
-		err = syscall.Mkfifo(path, 0o644)
-	} else {
-		err = os.Symlink("/dev/zero", path)
+		if err := syscall.Mkfifo(full, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return dir
 	}
-	if err != nil {
+	if err := os.Symlink("/dev/zero", full); err != nil {
 		t.Fatal(err)
 	}
+	return dir
 }
 
-func within(t *testing.T, f func()) {
+// eachUntrustedShape runs check for every shape, and fails the test, rather than hanging it, when one does not return.
+func eachUntrustedShape(t *testing.T, check func(t *testing.T, shape string)) {
 	t.Helper()
-	done := make(chan struct{})
-	go func() { f(); close(done) }()
-	select {
-	case <-done:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the read did not return within 5 s")
+	for _, shape := range untrustedShapes {
+		done := make(chan struct{})
+		go func() { check(t, shape); close(done) }()
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s: the read did not return within 5 s", shape)
+		}
 	}
 }
 
-func TestUntrustedFilesAreReadAsUnreadableAndNeverBlockOrGrow(t *testing.T) {
-	for _, shape := range []string{"fifo", "device symlink"} {
-		t.Run(shape, func(t *testing.T) {
-			dir := t.TempDir()
-			untrustedFile(t, filepath.Join(dir, "package.json"), shape)
-			untrustedFile(t, filepath.Join(dir, "node_modules", "typescript", "package.json"), shape)
-			untrustedFile(t, filepath.Join(dir, "mise.toml"), shape)
+func TestPackageJSONThatIsNotARegularFileIsUnreadable(t *testing.T) {
+	eachUntrustedShape(t, func(t *testing.T, shape string) {
+		if _, unreadable := readPackageJSONTypescriptFields(untrustedDir(t, "package.json", shape)); !unreadable {
+			t.Errorf("%s: read", shape)
+		}
+	})
+}
 
-			within(t, func() {
-				if _, unreadable := readPackageJSONTypescriptFields(dir); !unreadable {
-					t.Error("package.json that is not a regular file was read")
-				}
-				if _, _, unreadable := readInstalledTypescriptVersion(dir); !unreadable {
-					t.Error("the installed compiler's package.json that is not a regular file was read")
-				}
-				if _, ok := readMiseProjectConfigFile(dir); ok {
-					t.Error("the mise.toml hazard scan read a file that is not a regular file")
-				}
-				if evaluation := evaluateMiseProjectOrigin(nil, dir); evaluation.candidate.Class != ClassUnreadable {
-					t.Errorf("mise.toml that is not a regular file: class %q, want %q", evaluation.candidate.Class, ClassUnreadable)
-				}
-			})
-		})
-	}
+func TestInstalledCompilerManifestThatIsNotARegularFileIsUnreadable(t *testing.T) {
+	eachUntrustedShape(t, func(t *testing.T, shape string) {
+		if _, _, unreadable := readInstalledTypescriptVersion(untrustedDir(t, "node_modules/typescript/package.json", shape)); !unreadable {
+			t.Errorf("%s: read", shape)
+		}
+	})
+}
+
+func TestMiseTomlThatIsNotARegularFileIsUnreadable(t *testing.T) {
+	eachUntrustedShape(t, func(t *testing.T, shape string) {
+		dir := untrustedDir(t, "mise.toml", shape)
+		if _, ok := readMiseProjectConfigFile(dir); ok {
+			t.Errorf("%s: the hazard scan read it", shape)
+		}
+		if class := evaluateMiseProjectOrigin(nil, dir).candidate.Class; class != ClassUnreadable {
+			t.Errorf("%s: class %q, want %q", shape, class, ClassUnreadable)
+		}
+	})
 }
