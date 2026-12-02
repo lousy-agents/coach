@@ -6,7 +6,7 @@ project coverage: INCOMPLETE; the project results below may be partial
   not evaluated: architecture.layer_bypass, architecture.layer_violation
   cause: project_roots_empty: the policy's roots [.] hold no Go module: no go.mod sits at or under them; roots_seen=0, files_seen=0; the Go project analysis saw nothing
 No active CodeSignal findings, but the analysis is incomplete: project analysis did not complete.
-Project summary: active=0, introduced=0, existing=0, resolved=0, baseline=0, unknown=0
+Project summary (project findings only): active=0, introduced=0, existing=0, resolved=0, baseline=0, unknown=0
 
 Diagnostics:
 path: , kind: project_coverage_incomplete, message: project analysis coverage is incomplete; project observations may be partial

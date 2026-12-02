@@ -12,6 +12,7 @@ import (
 type callGraphWalk struct {
 	facts          []CallFact
 	interfaceSinks map[string][]string
+	functionValues map[string][]string
 	diagnostics    []Diagnostic
 	counts         map[string]int
 	complete       bool
@@ -24,6 +25,7 @@ func newCallGraphWalk(loaded *loadedGoSnapshot) callGraphWalk {
 	return callGraphWalk{
 		diagnostics:    append([]Diagnostic{}, loaded.discovery.Diagnostics...),
 		interfaceSinks: map[string][]string{},
+		functionValues: map[string][]string{},
 		complete:       loaded.discovery.Complete,
 		truncated:      loaded.loadStopped,
 		counts: map[string]int{

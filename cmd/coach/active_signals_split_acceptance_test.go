@@ -45,7 +45,7 @@ var _ = Describe("coach codesignal's first screen says what its two totals count
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 			text := string(stdout)
 			Expect(firstScreenHeader(text)).To(ContainSubstring("active signals: 2 (1 file-local, 1 project),"))
-			Expect(text).To(ContainSubstring("Project summary: active=1, "))
+			Expect(text).To(ContainSubstring("Project summary (project findings only): active=1, "))
 		})
 	})
 
@@ -64,7 +64,7 @@ var _ = Describe("coach codesignal's first screen says what its two totals count
 			Expect(exitCode).To(BeElementOf(0, 3), "stderr: %s", stderr)
 			text := string(stdout)
 			Expect(firstScreenHeader(text)).To(ContainSubstring("active signals: 2 (1 file-local, 1 project),"))
-			Expect(text).To(ContainSubstring("Project summary: active=1, "))
+			Expect(text).To(ContainSubstring("Project summary (project findings only): active=1, "))
 		})
 	})
 
@@ -100,7 +100,7 @@ var _ = Describe("coach codesignal's first screen says what its two totals count
 			header := firstScreenHeader(text)
 			Expect(header).To(ContainSubstring("scope: production, filtered: 1,"), "the test file is left out by production scope")
 			Expect(header).To(ContainSubstring("active signals: 3 (2 file-local, 1 project),"))
-			Expect(text).To(ContainSubstring("Project summary: active=1, introduced=0, existing=1, "))
+			Expect(text).To(ContainSubstring("Project summary (project findings only): active=1, introduced=0, existing=1, "))
 
 			jsonOut, jsonErr, jsonExit := runCoachCodesignalRaw(repo, base, "--project-config", ".lousy-agents/coach.json", "--no-interactive", "--format=json")
 			Expect(jsonExit).To(Equal(0), "stderr: %s", jsonErr)
@@ -138,7 +138,7 @@ var _ = Describe("coach codesignal's first screen says what its two totals count
 			text := string(stdout)
 			Expect(firstScreenHeader(text)).To(ContainSubstring("active signals: 1, "))
 			Expect(strings.Contains(firstScreenHeader(text), "file-local")).To(BeFalse())
-			Expect(text).To(ContainSubstring("Project summary: active=1, "))
+			Expect(text).To(ContainSubstring("Project summary (project findings only): active=1, "))
 		})
 	})
 
@@ -152,7 +152,7 @@ var _ = Describe("coach codesignal's first screen says what its two totals count
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 			text := string(stdout)
 			Expect(firstScreenHeader(text)).To(ContainSubstring("active signals: 1, "))
-			Expect(text).NotTo(ContainSubstring("Project summary:"))
+			Expect(text).NotTo(ContainSubstring("Project summary (project findings only):"))
 		})
 	})
 

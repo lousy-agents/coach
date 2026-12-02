@@ -123,6 +123,12 @@ var _ = Describe("project_roots_empty names the TypeScript a Go analysis found i
 		Expect(messageFor(repo)).To(Equal(noModule + "; the roots hold TypeScript source (src/a.ts)" + nextStep + closing))
 	})
 
+	It("names a tsconfig.json in a later root over a source file in an earlier one", func() {
+		repo := typeScriptTreeUnderRoots(`"a","b"`, map[string]string{"a/src/index.ts": "export const a = 1;\n", "b/tsconfig.json": "{}\n"})
+
+		Expect(messageFor(repo)).To(Equal("the policy's roots [a, b] hold no Go module: no go.mod sits at or under them; the roots hold a TypeScript project (b/tsconfig.json)" + nextStep + closing))
+	})
+
 	It("names TypeScript that only the second of two roots holds", func() {
 		repo := typeScriptTreeUnderRoots(`"lib","web"`, map[string]string{"lib/README.md": "notes\n", "web/a.ts": "export const a = 1;\n"})
 
