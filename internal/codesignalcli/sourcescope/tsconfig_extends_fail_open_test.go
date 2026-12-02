@@ -26,7 +26,7 @@ func TestApplySourceScopeUnresolvableExtendsKeepsTheConfigsOwnPatterns(t *testin
 		{"a bare npm package", map[string]string{"tsconfig.json": `{"extends": "some-base-config"` + own, "some-base-config": `{"files": ["src/app.ts"]}`}, Unknown},
 		{"an npm package partway up a chain", map[string]string{"tsconfig.json": `{"extends": "./tsconfig.mid.json"` + own, "tsconfig.mid.json": `{"extends": "@tsconfig/node18/tsconfig.json"}`}, Unknown},
 		{"an absolute path outside the snapshot", map[string]string{"tsconfig.json": `{"extends": "/etc/passwd"` + own}, Unknown},
-		{"a target the project analysis is not sent", map[string]string{"tsconfig.json": `{"extends": "./base.json"` + own, "base.json": `{"files": ["src/app.ts"]}`}, Unknown},
+		{"a target not named tsconfig*.json is applied, so its exclude applies", map[string]string{"tsconfig.json": `{"extends": "./base.json"}`, "base.json": `{"exclude": ["test/**/*.ts"]}`}, Unknown},
 		{"an npm package and no patterns of its own", map[string]string{"tsconfig.json": `{"extends": "@tsconfig/node18/tsconfig.json"}`}, Production},
 	}
 	for _, tc := range cases {

@@ -135,12 +135,12 @@ func SourceScopeFixtures() []SourceScopeFixture {
 			Labels: map[string]string{"src/app.ts": "P", "other/o.ts": "O", "cfg/src/c.ts": "O"},
 		},
 		{
-			Name: "an extends target the project analysis is not sent, because its name does not start with tsconfig, is unresolved, so the config's own patterns apply (#628)",
+			Name: "an extends target whose name does not start with tsconfig is applied, so its include applies and the config's own exclude applies too (#1095)",
 			Tsconfig: map[string]string{
 				"tsconfig.json": `{"extends":"./base.json","exclude":["test"]}`,
 				"base.json":     `{"include":["src"]}`,
 			},
-			Labels: map[string]string{"src/app.ts": "P", "other/o.ts": "P", "test/app.ts": "O"},
+			Labels: map[string]string{"src/app.ts": "P", "other/o.ts": "O", "test/app.ts": "O"},
 		},
 		{
 			Name: "an npm extends partway up a chain leaves the include the config before it declares (#628)",

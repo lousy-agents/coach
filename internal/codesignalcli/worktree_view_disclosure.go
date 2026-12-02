@@ -6,7 +6,6 @@ import (
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/gitrepo"
 	"github.com/lousy-agents/coach/pkg/codesignal"
-	"github.com/lousy-agents/coach/pkg/projectmodel"
 )
 
 // ReadFromDisk reports whether the overlay served the path from the working
@@ -96,5 +95,5 @@ func (v *WorktreeView) accountedFor(entry gitrepo.WorktreeEntry) bool {
 }
 
 func (v *WorktreeView) configRead(name string) bool {
-	return v.overlaid[name] && projectmodel.IsConfigInput(name) && v.reads != nil && v.reads.wasOpened(name)
+	return v.overlaid[name] && v.isConfigRead(name)
 }

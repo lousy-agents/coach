@@ -43,6 +43,7 @@ import (
 // handling).
 func collectTSSidecarFiles(snapshot fs.FS, roots []string, budgets GoBudgets) collectedTSSidecarInput {
 	listed := listTSSidecarPaths(snapshot, roots)
+	listed.sources = withExtendsTargets(snapshot, listed.sources)
 	files, truncated, unreadable := readTSSidecarFilesBudgeted(snapshot, listed.sources, budgets)
 	return collectedTSSidecarInput{files: files, filesSeen: len(listed.sources), truncated: truncated, unreadable: unreadable, listingPaths: listed.javascript}
 }
