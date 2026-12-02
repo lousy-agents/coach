@@ -7,7 +7,7 @@ import { isHandlerArgument, receiverHasMethod } from "./reachability-handler-lik
 import { isRoutePath } from "./reachability-route-path.js";
 import { registrationHandlers } from "./reachability-registration-handlers.js";
 import type { AstCompiler } from "./reachability-types.js";
-import { GAP_DYNAMIC_IMPORT, GAP_UNRESOLVED_HANDLER, ROUTE_REGISTRATION_METHODS } from "./reachability-registry.js";
+import { GAP_DYNAMIC_IMPORT, GAP_LOCAL_CALL_NOT_FOLLOWED, GAP_UNRESOLVED_HANDLER, ROUTE_REGISTRATION_METHODS } from "./reachability-registry.js";
 import { walkSourceForReachability } from "./reachability-walk.js";
 import type { ProjectSnapshot } from "./vfs.js";
 
@@ -41,6 +41,16 @@ function processHandler(
   acc: ReachabilityAccumulator,
   compiler: AstCompiler,
 ): void {
+  if (compiler.ast.isSpreadAssignment(handler)) {
+    acc.recordGap(
+      GAP_LOCAL_CALL_NOT_FOLLOWED,
+      "a spread in route options cannot be resolved to its properties, so the handlers and hooks it adds were not followed",
+      handler,
+      sf,
+      snapshot,
+    );
+    return;
+  }
   const fn = resolveHandlerFunction(handler, project, compiler);
   if (fn) {
     const sourceId = functionSourceId(fn, snapshot);

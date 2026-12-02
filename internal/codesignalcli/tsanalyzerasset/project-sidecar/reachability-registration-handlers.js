@@ -1,5 +1,5 @@
 import { isHandlerArgument } from "./reachability-handler-like.js";
-import { declaredParameterType, optionAcceptor } from "./reachability-parameter-type.js";
+import { optionAcceptor, writtenParameterType } from "./reachability-parameter-type.js";
 import { routeOptionHandlers } from "./reachability-route-options.js";
 /**
  * Every expression a route registration hands the search to enter: each handler-bearing argument after the path, with an array
@@ -23,8 +23,8 @@ function unitsOf(call, index, project, compiler) {
         return [...argument.elements];
     if (!ast.isObjectLiteralExpression(argument))
         return [argument];
-    const declared = declaredParameterType(call, index, project, compiler);
-    const holders = routeOptionHandlers(argument, compiler, optionAcceptor(declared, project, compiler));
+    const written = writtenParameterType(call, index, project, compiler);
+    const holders = routeOptionHandlers(argument, compiler, optionAcceptor(written, project, compiler));
     return holders.length > 0 ? holders : [argument];
 }
 //# sourceMappingURL=reachability-registration-handlers.js.map

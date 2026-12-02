@@ -2,7 +2,7 @@ import type * as astns from "typescript/unstable/ast";
 import type { Project, Type } from "typescript/unstable/sync";
 
 import { containsDynamicImport } from "./reachability-dynamic.js";
-import { acceptsFunction, declaredParameterType, fillsRestParameter, optionAcceptor, takesHandlerOption } from "./reachability-parameter-type.js";
+import { acceptsFunction, declaredParameterType, fillsRestParameter, optionAcceptor, takesHandlerOption, writtenParameterType } from "./reachability-parameter-type.js";
 import { routeOptionHandlers } from "./reachability-route-options.js";
 import type { AstCompiler } from "./reachability-types.js";
 
@@ -46,12 +46,12 @@ export function isHandlerArgument(call: astns.CallExpression, index: number, pro
   const argument = call.arguments[index];
   const position: ArgumentPosition = { declared: declaredParameterType(call, index, project, compiler), atRest: fillsRestParameter(call, index, project) };
   if (ast.isArrayLiteralExpression(argument)) return argument.elements.some((element) => isHandlerLike(element, position, project, compiler));
-  if (ast.isObjectLiteralExpression(argument)) return isHandlerOptions(argument, position.declared, project, compiler);
+  if (ast.isObjectLiteralExpression(argument)) return isHandlerOptions(argument, position.declared, writtenParameterType(call, index, project, compiler), project, compiler);
   return isHandlerLike(argument, position, project, compiler);
 }
 
-function isHandlerOptions(options: astns.ObjectLiteralExpression, declared: Type | undefined, project: Project, compiler: AstCompiler): boolean {
-  if (routeOptionHandlers(options, compiler, optionAcceptor(declared, project, compiler)).length > 0) return true;
+function isHandlerOptions(options: astns.ObjectLiteralExpression, declared: Type | undefined, written: Type | undefined, project: Project, compiler: AstCompiler): boolean {
+  if (routeOptionHandlers(options, compiler, optionAcceptor(written, project, compiler)).length > 0) return true;
   return declared === undefined ? options.properties.some((property) => isHandlerProperty(property, project, compiler)) : takesHandlerOption(declared, project, compiler);
 }
 

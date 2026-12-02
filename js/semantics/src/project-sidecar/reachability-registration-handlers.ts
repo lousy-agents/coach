@@ -2,7 +2,7 @@ import type * as astns from "typescript/unstable/ast";
 import type { Project } from "typescript/unstable/sync";
 
 import { isHandlerArgument } from "./reachability-handler-like.js";
-import { declaredParameterType, optionAcceptor } from "./reachability-parameter-type.js";
+import { optionAcceptor, writtenParameterType } from "./reachability-parameter-type.js";
 import { routeOptionHandlers } from "./reachability-route-options.js";
 import type { AstCompiler } from "./reachability-types.js";
 
@@ -26,7 +26,7 @@ function unitsOf(call: astns.CallExpression, index: number, project: Project, co
   const argument = call.arguments[index];
   if (ast.isArrayLiteralExpression(argument)) return [...argument.elements];
   if (!ast.isObjectLiteralExpression(argument)) return [argument];
-  const declared = declaredParameterType(call, index, project, compiler);
-  const holders = routeOptionHandlers(argument, compiler, optionAcceptor(declared, project, compiler));
+  const written = writtenParameterType(call, index, project, compiler);
+  const holders = routeOptionHandlers(argument, compiler, optionAcceptor(written, project, compiler));
   return holders.length > 0 ? holders : [argument];
 }
