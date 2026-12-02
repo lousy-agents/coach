@@ -52,7 +52,7 @@ var _ = Describe("A first-party JavaScript file in the TypeScript program makes 
 		Expect(message).To(ContainSubstring("narrowing does not make Coach check that code"), "the roots are the claim: %s", message)
 		Expect(message).NotTo(ContainSubstring("an include of the TypeScript files"), "an include leaves an imported file in the program: %s", message)
 		Expect(strings.Index(message, "narrow the policy's roots")).To(BeNumerically("<", strings.Index(message, "allowJs")), "the route that cannot break the build comes first: %s", message)
-		Expect(message).To(ContainSubstring("Turning allowJs off in the tsconfig.json that reaches the file is a change to your build"), "%s", message)
+		Expect(message).To(ContainSubstring("Turning allowJs off in the tsconfig.json that reaches the file"), "%s", message)
 		Expect(message).To(ContainSubstring("tsc stops copying the JavaScript into outDir"), "%s", message)
 		Expect(message).To(ContainSubstring("Check first whether that tsconfig.json drives your build"), "%s", message)
 	})

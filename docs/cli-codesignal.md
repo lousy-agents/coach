@@ -600,11 +600,14 @@ For a JavaScript file an import reached, the remedy is not an `include` or an
 `exclude`: those change what the `tsconfig.json` lists, and the file stays in the
 program. The message leads with the routes that cannot break your build: narrow
 the policy's `roots` to the directories you want covered, or convert the file to
-TypeScript. Narrowing is a statement of what Coach covers: files outside the roots
+TypeScript. Narrowing clears the cause only where a `tsconfig.json` sits under the
+narrowed root; without one the scan reports `ts_no_project_config` instead.
+Narrowing is a statement of what Coach covers: files outside the roots
 are not analysed, an import that leaves the roots is reported as not evaluated
 (`project_import_unresolved` where a layer policy applies), and a layer rule cannot
 see a forbidden dependency that passes through a file outside the roots. Turning
-`allowJs` off is presented as a change to the build, with its consequences: a
+`allowJs` off (and `checkJs` with it, if it is set, because `checkJs` without
+`allowJs` is an error, TS5052) is presented as a change to the build, with its consequences: a
 TypeScript file that imports the JavaScript then fails to compile under
 `noImplicitAny` (TS7016) unless you add a declaration file for it, and `tsc` stops
 copying the JavaScript into `outDir`, so the build output loses it unless something
