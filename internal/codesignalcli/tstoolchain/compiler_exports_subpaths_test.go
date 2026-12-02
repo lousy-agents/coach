@@ -11,7 +11,7 @@ func TestEachLoadedSubpathAndEachConditionIsJudged(t *testing.T) {
 		`{"./unstable/sync":{"import":"../x.js"}}`,
 		`{"./unstable/sync":{"default":"../x.js"}}`,
 	} {
-		if !exportsLeavePackage(compilerWithExports(t, exports)) {
+		if !manifestLeavesPackage(compilerWithExports(t, exports)) {
 			t.Errorf("exportsLeavePackage(%s) = false, want true", exports)
 		}
 	}

@@ -11,7 +11,7 @@ import (
 func TestATargetThatIsInvalidForNodeIsRefusedEvenWhenItLandsInsideThePackage(t *testing.T) {
 	dir := compilerWithExports(t, `{"./unstable/sync":"./dist/../dist/a.js"}`)
 
-	if !exportsLeavePackage(dir) {
+	if !manifestLeavesPackage(dir) {
 		t.Fatal("exportsLeavePackage = false, want a target with a parent segment refused, though it resolves under the package")
 	}
 }

@@ -5,6 +5,7 @@ import type { CompilerBundle } from "./analyze.js";
 import { describeErrorWithoutPaths } from "./describe-error.js";
 import { CompilerLoadError } from "./compiler-load-error.js";
 import { requireInsidePackage, resolveExportURL } from "./compiler-exports.js";
+import { requirePackageImports } from "./compiler-imports.js";
 
 export { CompilerLoadError };
 
@@ -47,6 +48,7 @@ const AST_REQUIRED_EXPORTS = [
  */
 export async function loadCompiler(rootURL: URL): Promise<CompilerBundle> {
   const pkg = await readCompilerPackageJson(rootURL);
+  requirePackageImports(pkg);
   const syncURL = resolveExportURL(pkg, rootURL, "./unstable/sync");
   const astURL = resolveExportURL(pkg, rootURL, "./unstable/ast");
   const fsURL = resolveExportURL(pkg, rootURL, "./unstable/fs");

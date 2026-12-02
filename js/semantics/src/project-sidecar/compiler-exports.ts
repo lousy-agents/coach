@@ -23,9 +23,11 @@ export function resolveExportURL(pkg: Record<string, unknown>, rootURL: URL, sub
  * Node's rule for the target of an exports entry: it starts with "./" and no segment after that is empty, ".", ".." or
  * "node_modules", so it can only name a file under the package. Anything else is read as a path out of it.
  */
-function isPackageTarget(target: string): boolean {
-  if (!target.startsWith("./") || target.includes("%")) return false;
-  return !target
+export function isPackageTarget(target: string): boolean {
+  // A URL parser drops these, so a segment spelled with one of them in it is read as the segment without it.
+  const written = target.replace(/[\t\n\r]/g, "");
+  if (!written.startsWith("./") || written.includes("%")) return false;
+  return !written
     .slice(2)
     .split(/[\\/]/)
     .some((segment) => segment === "" || segment === "." || segment === ".." || segment.toLowerCase() === "node_modules");
@@ -61,4 +63,3 @@ function pickConditionalExport(mapped: unknown): string | undefined {
   }
   return undefined;
 }
-

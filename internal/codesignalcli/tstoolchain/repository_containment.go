@@ -65,7 +65,7 @@ func compilerLeavingRepository(repoRoot, manifestDir string) containmentFinding 
 			return finding.at(repositoryPathOf(repoRoot, repoReal, namedPart(repoReal, repoRoot, finding)))
 		}
 	}
-	if exportsLeavePackage(compiler) {
+	if manifestLeavesPackage(compiler) {
 		return exportsOutside.at(repositoryPathOf(repoRoot, repoReal, filepath.Join(compiler, "package.json")))
 	}
 	return containmentFinding{}
