@@ -207,7 +207,8 @@ func TestRenderTextNoActiveFindingsVerdict(t *testing.T) {
 					{Path: "README.md", Kind: "unsupported_language"}, {Path: "big.go", Kind: "file_too_large"},
 				},
 			},
-			wantContains: []string{"the analysis is incomplete: 1 file was too large to analyze (big.go)", "1 changed file is not in a language Coach analyzes: README.md"},
+			wantContains: []string{"the analysis is incomplete: 1 file was too large to analyze (big.go).\n", "1 changed file is not in a language Coach analyzes: README.md"},
+			wantAbsent:   []string{"path was not analyzed", "paths were not analyzed"},
 		},
 		{
 			name: "a path with another reason keeps the generic count beside the named kinds",
@@ -353,8 +354,40 @@ func TestRenderTextNoActiveFindingsVerdict(t *testing.T) {
 				Summary:     codesignal.Summary{FilesUnanalyzed: 1},
 				Diagnostics: []codesignal.Diagnostic{{Path: "a.go", Kind: "binary_content"}},
 			},
-			wantContains: []string{"1 binary file was not analyzed (a.go)."},
-			wantAbsent:   []string{"add content"},
+			wantContains: []string{"1 binary file was not analyzed (a.go).\n"},
+			wantAbsent:   []string{"add content", "path was not analyzed"},
+		},
+		{
+			name: "an empty file is the whole of the cause and adds no generic count",
+			report: &codesignal.Report{
+				Summary:     codesignal.Summary{FilesUnanalyzed: 1},
+				Diagnostics: []codesignal.Diagnostic{{Path: "a.go", Kind: "empty_content"}},
+			},
+			wantContains: []string{"the analysis is incomplete: 1 empty file was not analyzed (a.go): add content to it or delete it.\n"},
+			wantAbsent:   []string{"path was not analyzed", "paths were not analyzed"},
+		},
+		{
+			name: "a file that was too large is the whole of the cause and adds no generic count",
+			report: &codesignal.Report{
+				Summary:     codesignal.Summary{FilesUnanalyzed: 1},
+				Diagnostics: []codesignal.Diagnostic{{Path: "a.go", Kind: "file_too_large"}},
+			},
+			wantContains: []string{"the analysis is incomplete: 1 file was too large to analyze (a.go).\n"},
+			wantAbsent:   []string{"path was not analyzed", "paths were not analyzed"},
+		},
+		{
+			name: "every named kind is taken off the count, so none leaves a generic one behind",
+			report: &codesignal.Report{
+				Summary: codesignal.Summary{FilesUnanalyzed: 4},
+				Diagnostics: []codesignal.Diagnostic{
+					{Path: "README.md", Kind: "unsupported_language"}, {Path: "e.go", Kind: "empty_content"},
+					{Path: "b.go", Kind: "binary_content"}, {Path: "t.go", Kind: "file_too_large"},
+				},
+			},
+			wantContains: []string{
+				"1 empty file was not analyzed (e.go): add content to it or delete it; 1 binary file was not analyzed (b.go); 1 file was too large to analyze (t.go).\n",
+			},
+			wantAbsent: []string{"path was not analyzed", "paths were not analyzed"},
 		},
 		{
 
