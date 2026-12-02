@@ -80,6 +80,22 @@ var _ = Describe("coach codesignal --baseline --suggest-project-config (Go): the
 		})
 	})
 
+	When("--output names .lousy-agents/coach.json in another letter case on a case-insensitive filesystem", func() {
+		It("says what the default write says, because the file written is the one scans read", func() {
+			repo := goRepo()
+			Expect(os.MkdirAll(filepath.Join(repo, ".lousy-agents"), 0o755)).To(Succeed())
+			if _, err := os.Stat(filepath.Join(repo, ".LOUSY-AGENTS")); err != nil {
+				Skip("this filesystem is case-sensitive, so no other spelling names the policy file")
+			}
+
+			_, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--suggest-project-config", "--output", ".Lousy-Agents/Coach.json")
+
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+			_, message := primaryDiagnostic(stderr)
+			Expect(message).To(Equal(defaultWrittenMessage))
+		})
+	})
+
 	When("--output names the root project.json and .lousy-agents/coach.json does not exist", func() {
 		It("says scans read it while .lousy-agents/coach.json is absent, warn that it is deprecated, and how to keep using it", func() {
 			repo := goRepo()
@@ -130,6 +146,7 @@ var _ = Describe("coach codesignal --baseline --suggest-project-config (Go): the
 				"coach codesignal --suggest-project-config: .lousy-agents/coach.json already exists and was not changed. " +
 					"To write a candidate beside it for comparison, rerun with --output <path>."))
 			Expect(message).NotTo(ContainSubstring("--output target"))
+			Expect(string(stderr)).To(ContainSubstring("rerun with --output <path>."), "a person reading raw stderr sees the placeholder as written, not HTML-escaped")
 
 			untouched, err := os.ReadFile(filepath.Join(repo, ".lousy-agents", "coach.json"))
 			Expect(err).NotTo(HaveOccurred())
