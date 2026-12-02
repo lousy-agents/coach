@@ -4,5 +4,6 @@
   "template": "vanilla-ts",
   "command": "npm create vite@9.4.0 app -- --template vanilla-ts --no-interactive",
   "generated_on": "2026-12-01",
-  "typescript_range": "~7.0.2"
+  "typescript_range": "~7.0.2",
+  "support": "supported"
 }
