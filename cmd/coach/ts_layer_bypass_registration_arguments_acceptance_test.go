@@ -197,6 +197,8 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 			Expect(bypass).To(Equal("bounded"))
 			Expect(firstScreenOf(string(text))).NotTo(ContainSubstring(oneHandler), "%s", text)
 			Expect(firstScreenOf(string(text))).To(ContainSubstring("layer bypass: checks only calls in the handler's own body"), "%s", text)
+			Expect(firstScreenOf(string(text))).To(ContainSubstring("route options were not followed"), "%s", text)
+			Expect(string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
 		},
 		Entry("a spread beside a hook and a handler", tsSpreadInRouteOptionsFile),
 		Entry("a lone spread as the options of a handler's route", tsLoneSpreadInThreeArgFile),
