@@ -1,8 +1,10 @@
 package projectmodel
 
+// keepImportEdges keeps the edges a file in scope writes, whatever they import: the scope decides which files the rules judge,
+// and a production file that imports a test-classified file of a forbidden layer is still a violation.
 func keepImportEdges(edges []ImportEdge, scope scopeFilter) []ImportEdge {
 	return keepWhere(edges, func(edge ImportEdge) bool {
-		return scope.inScopeNode(edge.From) && scope.inScopeNode(edge.To) && scope.inScopeSite(edge.Site)
+		return scope.inScopeNode(edge.From) && scope.inScopeSite(edge.Site)
 	})
 }
 

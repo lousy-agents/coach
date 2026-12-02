@@ -56,11 +56,12 @@ func TestOnlyTheFilesTheProductionScopeKeepsStayInTheModel(t *testing.T) {
 	}
 	wantEdges := []ImportEdge{
 		{From: "file:app/a.ts", To: "file:lib/l.ts", Site: "app/a.ts:1"},
+		{From: "file:app/a.ts", To: "file:lib/l.test.ts", Site: "app/a.ts:2"},
 		{From: "package:app", To: "package:lib", Site: "app/a.go:3"},
 		{From: "package:app", To: "fmt"},
 	}
 	if !reflect.DeepEqual(got.ImportEdges, wantEdges) {
-		t.Errorf("edges %+v, want %+v: an importer, an importee and a Go site that are tests are each left out, and an edge with no site stays", got.ImportEdges, wantEdges)
+		t.Errorf("edges %+v, want %+v: an importer and a Go site that are tests are each left out, an importee that is a test is kept, and an edge with no site stays", got.ImportEdges, wantEdges)
 	}
 	wantCalls := []CallFact{{From: "file:app/a.ts#f", To: "file:lib/l.ts#g"}, {From: "file:app/a.ts#f", To: "(PrismaClient).findMany"}}
 	if !reflect.DeepEqual(got.CallFacts, wantCalls) {
