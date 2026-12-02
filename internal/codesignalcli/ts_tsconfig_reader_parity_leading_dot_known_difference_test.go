@@ -10,7 +10,7 @@ import (
 // file as not production. Both rows below are named known differences, not agreement, and each pins what each reader does
 // today, so a change in either one fails its row. Whether TypeScript 7 intends the prefix reading, or it is a defect in the
 // Go port's matcher, is open (#1145). The control holds the one shape where the readers agree.
-var _ = Describe("a dot-leading include component is read as a prefix by the sidecar and as an exact name by source scope (#1145, known difference)", Label("ts-project-backend"), func() {
+var _ = Describe("a dot-leading include component is read as a prefix by the sidecar and as an exact name by source scope (#1145, known difference: open whether TypeScript 7 intends the prefix reading or it is a Go-port matcher defect)", Label("ts-project-backend"), func() {
 	BeforeEach(skipWithoutRealTypeScriptCompiler)
 
 	DescribeTable("the sidecar lists the prefixed file, and source scope leaves it out",
