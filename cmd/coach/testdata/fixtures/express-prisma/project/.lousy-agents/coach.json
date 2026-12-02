@@ -1,0 +1,11 @@
+{
+  "schema_version": "1",
+  "language": "typescript",
+  "roots": ["."],
+  "layers": [
+    { "name": "http", "prefixes": ["src/index.ts", "src/routes", "src/middleware"] },
+    { "name": "service", "prefixes": ["src/services"] },
+    { "name": "data", "prefixes": ["src/prisma.ts", "src/drafts.ts"] }
+  ],
+  "required_layer": "service"
+}
