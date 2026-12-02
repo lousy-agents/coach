@@ -7,17 +7,21 @@ import (
 )
 
 // calleeResolver maps a call to the declared functions it may reach. A compiler-generated wrapper stands for the
-// function it wraps, and an interface method stands for every implementation implementationIndex finds.
+// function it wraps, and an interface method stands for its implementation when implementationIndex finds exactly one.
+// An interface method with several implementations is a bound of the search: following all of them would report a
+// witness through a value the call may never hold, such as the store a decorator wraps.
 type calleeResolver struct {
 	prog            *ssa.Program
 	implementations implementationIndex
 }
 
-// resolvedCallees is what one call reaches: the declared functions, and the compiler-generated wrappers whose target
-// method has no function to follow.
+// resolvedCallees is what one call reaches: the declared functions, the compiler-generated wrappers whose target method
+// has no function to follow, and whether an interface dispatch on the way had several implementations and was not
+// followed.
 type resolvedCallees struct {
 	targets    []*ssa.Function
 	unresolved []string
+	bounded    bool
 }
 
 func newCalleeResolver(prog *ssa.Program) *calleeResolver {
@@ -70,8 +74,17 @@ func (w *calleeWalk) resolve(fn *ssa.Function) {
 }
 
 func (w *calleeWalk) dispatch(receiver types.Type, method *types.Func) {
+	implementations := calleeWalk{resolver: w.resolver, seen: w.seen}
 	for _, implementation := range w.resolver.implementations.of(receiver, method) {
-		w.resolve(implementation)
+		implementations.resolve(implementation)
+	}
+	w.result.unresolved = append(w.result.unresolved, implementations.result.unresolved...)
+	if implementations.result.bounded || len(implementations.result.targets) > 1 {
+		w.result.bounded = true
+		return
+	}
+	for _, target := range implementations.result.targets {
+		w.add(target)
 	}
 }
 

@@ -63,10 +63,10 @@ func classifyCallSite(fn *ssa.Function, site ssa.CallInstruction, tempDir string
 }
 
 // classifyResolved turns what a call from the node from resolved to into CallFacts and diagnostics: a call that
-// reaches nothing and no wrapper is an interface call with no implementation, and the wrappers it could not follow are
-// one diagnostic naming them all.
+// reaches nothing, no wrapper and no bound is an interface call with no implementation, a bound adds nothing (the
+// report states it once), and the wrappers it could not follow are one diagnostic naming them all.
 func classifyResolved(from string, resolved resolvedCallees, sitePath string, registration func(target *ssa.Function) []Diagnostic) callSiteClassification {
-	if len(resolved.targets) == 0 && len(resolved.unresolved) == 0 {
+	if len(resolved.targets) == 0 && len(resolved.unresolved) == 0 && !resolved.bounded {
 		return callSiteClassification{Diagnostics: []Diagnostic{{Code: DiagCallUnresolvedInterface, Path: sitePath}}}
 	}
 	var result callSiteClassification

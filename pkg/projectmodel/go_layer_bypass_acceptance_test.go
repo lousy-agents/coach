@@ -187,19 +187,14 @@ var _ = Describe("BuildGoLayerBypass", func() {
 	})
 
 	When("the only surviving route to the sink is through an interface dispatch with two implementations, only one of which reaches the sink", func() {
-		It("follows the dispatch to every implementation and reports the witness through the one that reaches the sink", func() {
+		It("reports no witness and no per-site diagnostic, on complete coverage, because the search does not choose between the implementations", func() {
 			snapshot := os.DirFS("testdata/go_layer_bypass_interface_dispatch")
 			result, err := projectmodel.BuildGoLayerBypass(context.Background(), snapshot, projectmodel.LayerBypassOptions{
 				RequiredLayer: requiredServiceLayer,
 			})
 			Expect(err).NotTo(HaveOccurred())
 
-			Expect(result.Witnesses).To(HaveLen(1), "got %+v, diagnostics %+v", result.Witnesses, result.Coverage.Diagnostics)
-			Expect(witnessNodeIDs(result.Witnesses[0])).To(Equal([]string{
-				"example.com/layerbypassinterface.Handler",
-				"(example.com/layerbypassinterface.realAccessor).Query",
-				"(*database/sql.DB).Query",
-			}))
+			Expect(result.Witnesses).To(BeEmpty(), "got %+v", result.Witnesses)
 			Expect(result.Coverage.Complete).To(BeTrue(), "got %+v", result.Coverage.Diagnostics)
 			Expect(result.Coverage.Counts["underlying_unresolved_call_sites"]).To(BeZero(), "got %+v", result.Coverage.Diagnostics)
 		})

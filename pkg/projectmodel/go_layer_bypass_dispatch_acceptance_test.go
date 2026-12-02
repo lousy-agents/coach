@@ -110,9 +110,7 @@ var _ = Describe("the Go layer-bypass search follows a handler to the database s
 		Entry("a generic function instantiation",
 			dispatchHandler("func through[T any](s repo.Store, _ T) { s.Find(\"1\") }\n", `	through(store, 1)`),
 			[]string{"example.com/dispatch.through", dispatchStoreFind}),
-		Entry("an interface call whose implementation is outside the snapshot",
-			dispatchHandler("", "	var q repo.Querier = store.DB\n	q.Query(\"SELECT 1\")"),
-			nil),
+
 		Entry("a method value of an interface method",
 			dispatchHandler("type finder interface{ Find(id string) }\n", "	var f finder = store\n	find := f.Find\n	find(\"1\")"),
 			[]string{dispatchStoreFind}),

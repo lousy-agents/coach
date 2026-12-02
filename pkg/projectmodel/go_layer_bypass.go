@@ -26,9 +26,12 @@ type LayerBypassOptions struct {
 // same handler-shaped source and pinned database-sink registry
 // BuildGoReachability uses) with a statically resolved CallFact path that
 // survives deleting every call-graph node whose owning package directory
-// falls under opts.RequiredLayer's prefixes. A surviving path is, by
-// construction, a route from source to sink that never passes through the
-// required layer -- the witness IS the proof, and it is emitted whenever
+// falls under opts.RequiredLayer's prefixes. Every edge of the graph is a
+// call whose callee is known statically: a direct call, a compiler-generated
+// wrapper resolved to the method it wraps, or an interface call with a single
+// implementation (an interface with several is not followed; see
+// calleeResolver). A surviving path is therefore a route from source to sink
+// that never passes through the required layer, and it is emitted whenever
 // step finds one, regardless of whether a separate compliant path (one that
 // does pass through the required layer) also exists elsewhere in the graph.
 //

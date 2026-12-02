@@ -73,8 +73,8 @@ var _ = Describe("BuildGoCallGraph", func() {
 		})
 	})
 
-	When("a call site dispatches through an interface value whose implementations are converted to it", func() {
-		It("emits one CallFact per implementing method, naming the declared method even where the pointer type's wrapper also implements it", func() {
+	When("a call site dispatches through an interface value with two implementations converted to it", func() {
+		It("emits no CallFact for the site and no diagnostic, because the search does not choose between the implementations", func() {
 			snapshot := fstest.MapFS{
 				"go.mod": {Data: []byte("module example.com/callgraphdispatch\n\ngo 1.25\n")},
 				"main.go": {Data: []byte(`package callgraphdispatch
@@ -102,10 +102,7 @@ func CallInterface(g Greeter) { g.Greet() }
 			result, err := projectmodel.BuildGoCallGraph(context.Background(), snapshot, projectmodel.CallGraphOptions{})
 			Expect(err).NotTo(HaveOccurred())
 
-			Expect(callFactsFrom(result, "example.com/callgraphdispatch.CallInterface")).To(Equal([]projectmodel.CallFact{
-				{From: "example.com/callgraphdispatch.CallInterface", To: "(*example.com/callgraphdispatch.French).Greet"},
-				{From: "example.com/callgraphdispatch.CallInterface", To: "(example.com/callgraphdispatch.English).Greet"},
-			}))
+			Expect(callFactsFrom(result, "example.com/callgraphdispatch.CallInterface")).To(BeEmpty())
 			Expect(result.Coverage.Counts).To(HaveKeyWithValue("unresolved_interface", 0))
 			Expect(result.Coverage.Complete).To(BeTrue())
 		})
