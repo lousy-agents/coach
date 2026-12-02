@@ -41,10 +41,3 @@ func incompleteRootDiagnostic(diags []projectmodel.Diagnostic) (code, path, mess
 	}
 	return "", "", "", false
 }
-
-func suggestDiagnosticMessage(diag projectmodel.Diagnostic) string {
-	if diag.Message != "" {
-		return diag.Message
-	}
-	return diag.Code
-}
