@@ -1,6 +1,8 @@
 package main
 
 import (
+	"fmt"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -17,6 +19,12 @@ const tsExpressTSConfig = `{"compilerOptions":{"module":"commonjs","moduleResolu
 // the data layer, a Fastify-style receiver that does not, and a first-party call that returns a handler.
 const tsExpressRoutePrelude = "import express from \"express\";\nimport { PrismaClient } from \"@prisma/client\";\n\nconst prisma = new PrismaClient();\nconst app = express();\nconst USERS = \"/users\";\nconst base = \"/v1\";\ndeclare const fastify: {\n  get(path: string, ...rest: unknown[]): void;\n  route(options: unknown): void;\n};\ndeclare function authenticate(): express.Handler;\n\nfunction requireUser(req: unknown, res: unknown, next: () => void): void {\n  void prisma.user.findMany();\n  console.log(req, res);\n  next();\n}\n\nasync function listUsers(req: unknown, res: unknown): Promise<void> {\n  const users = await prisma.user.findMany();\n  console.log(users, req, res);\n}\n\n"
 
+// tsExpressProjectPackageJSON lists the packages the express fixtures import, as a project that uses them does: a call to a
+// package is skipped as middleware only when the project depends on it.
+func tsExpressProjectPackageJSON(version string) string {
+	return fmt.Sprintf(`{"dependencies":{"express":"*","cors":"*"},"devDependencies":{"typescript":%q}}`, version)
+}
+
 func tsExpressRoute(registration string) string { return tsExpressRoutePrelude + registration + "\n" }
 
 var _ = Describe("coach codesignal --project-language typescript searches a route by its receiver and by the kind of each argument (issue #1162)", Label("ts-project-backend"), func() {
@@ -26,7 +34,7 @@ var _ = Describe("coach codesignal --project-language typescript searches a rout
 
 	scan := func(source string) *codesignal.Report {
 		repo := newTempGitRepo()
-		commitFile(repo, "package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
+		commitFile(repo, "package.json", tsExpressProjectPackageJSON(realTypescriptVersion()))
 		commitFile(repo, "tsconfig.json", tsExpressTSConfig)
 		commitFile(repo, "pkg/db/d.ts", tsRealDbFile)
 		commitFile(repo, "pkg/service/svc.ts", tsServiceNoopFile)
@@ -76,6 +84,8 @@ var _ = Describe("coach codesignal --project-language typescript searches a rout
 		Entry("a variable typed with an Express handler type, registered by name", "const h: express.Handler = async (req, res) => {\n  await prisma.user.findMany();\n  console.log(req, res);\n};\napp.get(\"/users\", h);"),
 		Entry("a variable typed with an Express handler type, passed to app.use", "const h: express.Handler = async (req, res) => {\n  await prisma.user.findMany();\n  console.log(req, res);\n};\napp.use(h);"),
 		Entry("a Fastify-style hook property that is a first-party call", "fastify.get(\"/users\", { preHandler: authenticate() }, async () => undefined);"),
+		Entry("a call to an import the project does not list as a dependency", "import { guard } from \"@app/auth\";\napp.use(guard());"),
+		Entry("a call to a package that package.json does not list", "import helmet from \"helmet\";\napp.use(helmet());"),
 	)
 
 	DescribeTable("an argument that is not a handler, or a route that is not recognised, is skipped without a gap",
@@ -88,6 +98,8 @@ var _ = Describe("coach codesignal --project-language typescript searches a rout
 			Expect(projectChangeRuleIDs(report.ProjectChanges)).NotTo(HaveKey("architecture.layer_bypass"))
 		},
 		Entry("middleware imported from a package", "app.use(express.json());"),
+		Entry("middleware imported from a package that package.json lists", "import cors from \"cors\";\napp.use(cors());"),
+		Entry("a call to a Node built-in", "import { createHash } from \"node:crypto\";\napp.use(createHash(\"sha1\"));"),
 		Entry("a router mounted on a path", "const api = express.Router();\napp.use(\"/api\", api);"),
 		Entry("a path held in a variable on a receiver that is not known to be Express, where the literal heuristic still applies", "fastify.get(USERS, async (req, reply) => {\n  await prisma.user.findMany();\n  console.log(req, reply);\n});"),
 		Entry("a Fastify-style options object that holds only configuration", "fastify.get(\"/users\", { schema: { response: {} }, config: { rate: 1 } }, async () => undefined);"),

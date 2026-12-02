@@ -1883,7 +1883,8 @@ describe("TS reachability", () => {
     };
   };
 
-  const expressApp = (registrations: string[], extra: WireFile[] = []): WireFile[] => [
+  const expressApp = (registrations: string[], extra: WireFile[] = [], dependencies: string[] = ["express", "cors", "helmet"]): WireFile[] => [
+    file("package.json", JSON.stringify({ dependencies: Object.fromEntries(dependencies.map((name) => [name, "*"])) })),
     reachabilityTsconfig(),
     ...prismaPackageFiles(),
     file("vendor/express/package.json", JSON.stringify({ name: "express", types: "index.d.ts" })),
@@ -1928,8 +1929,8 @@ describe("TS reachability", () => {
       ].join("\n"),
     ),
   ];
-  const expressScan = async (registrations: string[], extra: WireFile[] = []) => {
-    const { response, exitCode } = await runSidecar({ files: expressApp(registrations, extra) });
+  const expressScan = async (registrations: string[], extra: WireFile[] = [], dependencies?: string[]) => {
+    const { response, exitCode } = await runSidecar({ files: expressApp(registrations, extra, dependencies) });
     assert.equal(exitCode, 0, JSON.stringify(response));
     assert.equal(response.error, undefined, JSON.stringify(response));
     return {
@@ -2058,6 +2059,43 @@ describe("TS reachability", () => {
       2,
       JSON.stringify(firstParty.response.coverage),
     );
+  });
+
+  test("a call to a package is silent only when the package is a dependency of the project or a Node built-in", async () => {
+    const listed = await expressScan([`import cors from "cors";`, `import helmet from "helmet";`, `app.use(cors());`, `app.use(helmet());`], [tsconfigWithInterop()]);
+    assert.ok(!listed.codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(listed.response.coverage));
+
+    const builtin = await expressScan([`import { createHash } from "node:crypto";`, `app.use(createHash("sha1"));`], [tsconfigWithInterop()], []);
+    assert.ok(!builtin.codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(builtin.response.coverage));
+
+    const bare = await expressScan([`import { randomUUID } from "crypto";`, `app.use(randomUUID());`], [tsconfigWithInterop()], []);
+    assert.ok(!bare.codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(bare.response.coverage));
+  });
+
+  test("an import that is no dependency of the project is first-party code that could not be followed, so it is a gap", async () => {
+    const unlisted = await expressScan([`import cors from "cors";`, `app.use(cors());`], [tsconfigWithInterop()], ["express"]);
+    assert.ok(unlisted.codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(unlisted.response.coverage));
+
+    const alias = await expressScan([`import { auth2 } from "@app/auth";`, `app.use(auth2());`], [tsconfigWithInterop()]);
+    assert.ok(alias.codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(alias.response.coverage));
+
+    const required = await expressScan([`const { guard } = require("@app/auth");`, `app.use(guard());`], [tsconfigWithInterop()]);
+    assert.ok(required.codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(required.response.coverage));
+  });
+
+  test("a dependency that resolves to first-party source is searched or reported like a relative import, not skipped as a package", async () => {
+    const workspace = [
+      file("packages/auth/package.json", JSON.stringify({ name: "@app/auth", main: "index" })),
+      file("packages/auth/index.ts", `export function guard(): (req: unknown, res: unknown) => void {\n  return () => undefined;\n}\n`),
+    ];
+    const { codes, response } = await expressScan([`import { guard } from "@app/auth";`, `app.use(guard());`], [tsconfigWithInterop(), ...workspace], ["express", "@app/auth"]);
+    assert.ok(codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(response.coverage));
+  });
+
+  test("a package that only the package.json of another directory lists is no dependency of the file", async () => {
+    const nested = [file("packages/web/package.json", JSON.stringify({ dependencies: { cors: "*" } }))];
+    const { codes, response } = await expressScan([`import cors from "cors";`, `app.use(cors());`], [tsconfigWithInterop(), ...nested], ["express"]);
+    assert.ok(codes.includes("ts_reachability_unresolved_handler_gap"), `src/app.ts is not under packages/web: ${JSON.stringify(response.coverage)}`);
   });
 
   test("a shorthand handler property and an array of hook functions in an options object are searched", async () => {
