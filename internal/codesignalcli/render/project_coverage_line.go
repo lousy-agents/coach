@@ -26,8 +26,8 @@ func renderProjectCoverageLine(b *strings.Builder, report *codesignal.Report) {
 		writeTestSourcesNotes(b, report)
 	case !sides.head:
 		fmt.Fprintf(b, "project coverage: head complete; base %s INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings, exit status unaffected\n", shortRevision(report.Scope.Base))
-		writeTestSourcesNotes(b, report)
 		writeBaseCauses(b, report, "  ")
+		writeTestSourcesNotes(b, report)
 	default:
 		writeIncompleteHead(b, report)
 		if sides.base {

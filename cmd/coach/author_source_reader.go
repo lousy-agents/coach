@@ -6,6 +6,7 @@ import (
 	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectcheck"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
+	"github.com/lousy-agents/coach/internal/codesignalcli/sourcescope"
 )
 
 // authoringRevision is the revision the coverage preview reads its tracked paths and compiler check from.
@@ -13,7 +14,8 @@ import (
 const authoringRevision = "HEAD"
 
 // readAuthoringSources is the source reader of guided authoring. It lists the paths tracked at HEAD and reads the
-// TypeScript compiler's readiness there, which is how the preview knows whether the scan's sources can be determined.
+// TypeScript compiler's readiness there, which is how the preview knows whether the scan's sources can be determined. A
+// test-only path is left out, as the default scope leaves it out of the project rules, so the preview lists what the scan reads.
 func readAuthoringSources(dir string) (configauthoring.SourceReport, error) {
 	files, _, err := gitrepo.DiscoverTrackedFiles(dir, authoringRevision)
 	if err != nil {
@@ -25,7 +27,9 @@ func readAuthoringSources(dir string) (configauthoring.SourceReport, error) {
 	}
 	paths := make([]string, 0, len(files))
 	for _, file := range files {
-		paths = append(paths, file.Path)
+		if !sourcescope.IsTestOnlyPath(file.Path) {
+			paths = append(paths, file.Path)
+		}
 	}
 	check := readiness.Checks.Compiler
 	return configauthoring.SourceReport{

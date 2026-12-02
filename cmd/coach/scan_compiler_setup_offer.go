@@ -51,7 +51,7 @@ func runScanCompilerSetupOffer(dir string, f codesignalFlags, stdin, stdout, std
 	fmt.Fprintln(stderr, wrapped.RemediationLine())
 
 	if result.NoChoicesOffered {
-		if line := withheldSetupChoicesLine(result.Withheld); line != "" {
+		for _, line := range withheldSetupChoicesLines(result.Withheld) {
 			fmt.Fprintln(stderr, line)
 		}
 		printUnresolvedGuidance(stderr, wrapped.Readiness)

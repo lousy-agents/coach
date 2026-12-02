@@ -1,6 +1,8 @@
-// Regenerates, or checks, the committed create-vite scaffolds next to this file (#628).
+// Regenerates, or checks, the committed scaffolds next to this file: the create-vite ones (#628) and the create-next-app one
+// (#1132).
 //
 //   node regenerate.mjs write   regenerate every scaffold named in scaffolds.json, replacing project/ and manifest.json
+//   node regenerate.mjs write|check <text>   only the scaffolds whose directory name contains <text>
 //   node regenerate.mjs check   regenerate into a temporary directory and compare with the committed project/;
 //                               exit 1 on any byte difference, 2 when the generator could not run
 //
@@ -20,16 +22,33 @@ if (mode !== "write" && mode !== "check") {
   process.exit(2);
 }
 
-function fixtureName(template) {
-  return `create-vite-${registry.create_vite}-${template}`;
+// Each scaffold is one generator run: where it is committed, the command that makes it, and the manifest fields it adds.
+function scaffoldsOf(registry) {
+  const vite = registry.scaffolds.map(({ template }) => ({
+    name: `create-vite-${registry.create_vite}-${template}`,
+    generator: "create-vite",
+    version: registry.create_vite,
+    template,
+    command: ["npm", "create", `vite@${registry.create_vite}`, "app", "--", "--template", template, "--no-interactive"],
+  }));
+  const next = (registry.next_scaffolds ?? []).map(({ template }) => ({
+    name: `create-next-app-${registry.create_next_app}-${template}`,
+    generator: "create-next-app",
+    version: registry.create_next_app,
+    template,
+    // The App Router with TypeScript, Tailwind and ESLint, no src directory, and the default @/* alias: create-next-app's
+    // own defaults, spelled out so a change of its defaults cannot change the fixture without a change here.
+    command: ["npx", "--yes", `create-next-app@${registry.create_next_app}`, "app", "--ts", "--tailwind", "--eslint", "--app", "--no-src-dir", "--import-alias", "@/*", "--use-npm", "--skip-install", "--disable-git", "--yes"],
+  }));
+  return [...vite, ...next];
 }
 
-function generate(template, into) {
-  const args = ["create", `vite@${registry.create_vite}`, "app", "--", "--template", template, "--no-interactive"];
+function generate(scaffold, into) {
+  const [program, ...args] = scaffold.command;
   try {
-    execFileSync("npm", args, { cwd: into, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, CI: "1" } });
+    execFileSync(program, args, { cwd: into, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, CI: "1" } });
   } catch (error) {
-    console.error(`npm ${args.join(" ")} failed: ${error.stderr?.toString() ?? error.message}`);
+    console.error(`${scaffold.command.join(" ")} failed: ${error.stderr?.toString() ?? error.message}`);
     process.exit(2);
   }
   return join(into, "app");
@@ -62,18 +81,18 @@ function differences(generated, committed) {
 }
 
 let failed = false;
-for (const { template } of registry.scaffolds) {
-  const directory = join(here, fixtureName(template));
+for (const scaffold of scaffoldsOf(registry).filter((candidate) => candidate.name.includes(process.argv[3] ?? ""))) {
+  const directory = join(here, scaffold.name);
   const scratch = mkdtempSync(join(tmpdir(), "scaffold-"));
   try {
-    const generated = generate(template, scratch);
+    const generated = generate(scaffold, scratch);
     if (mode === "check") {
       const problems = differences(generated, join(directory, "project"));
       if (problems.length > 0) {
         failed = true;
-        console.error(`${fixtureName(template)}:\n  ${problems.join("\n  ")}`);
+        console.error(`${scaffold.name}:\n  ${problems.join("\n  ")}`);
       } else {
-        console.log(`${fixtureName(template)}: identical`);
+        console.log(`${scaffold.name}: identical`);
       }
       continue;
     }
@@ -81,15 +100,15 @@ for (const { template } of registry.scaffolds) {
     mkdirSync(directory, { recursive: true });
     cpSync(generated, join(directory, "project"), { recursive: true, filter: (source) => !source.split("/").includes("node_modules") });
     const manifest = {
-      generator: "create-vite",
-      version: registry.create_vite,
-      template,
-      command: `npm create vite@${registry.create_vite} app -- --template ${template} --no-interactive`,
+      generator: scaffold.generator,
+      version: scaffold.version,
+      template: scaffold.template,
+      command: scaffold.command.join(" ").replace("@/*", '"@/*"'),
       generated_on: new Date().toISOString().slice(0, 10),
       typescript_range: JSON.parse(readFileSync(join(directory, "project", "package.json"), "utf8")).devDependencies.typescript,
     };
     writeFileSync(join(directory, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-    console.log(`${fixtureName(template)}: written`);
+    console.log(`${scaffold.name}: written`);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

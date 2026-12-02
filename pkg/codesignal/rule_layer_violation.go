@@ -1,7 +1,6 @@
 package codesignal
 
 import (
-	"sort"
 	"strconv"
 	"strings"
 
@@ -40,6 +39,11 @@ type LayerPolicy struct {
 	// keeps the default of evaluating TypeScript type-only edges. The Go
 	// evaluator ignores it because Go has no type-only import edge.
 	ExcludeTypeOnlyEdges bool
+
+	// TestOnly says whether a repository-relative path is a test file. It decides only which import site a finding is
+	// anchored at when production and test files make the same violation: the production one, so the finding is a
+	// production finding. Which files are in scope is decided before the rule runs. nil means no file is a test.
+	TestOnly func(path string) bool
 }
 
 // EvaluateGoLayerViolations evaluates model's internal Go import edges
@@ -72,7 +76,7 @@ func EvaluateGoLayerViolations(model domain.Model, policy LayerPolicy, ruleVersi
 	changes := make([]ProjectChange, 0, len(keys))
 	for _, key := range keys {
 		layers := groupLayers[key]
-		changes = append(changes, layerViolationChange(key, groups[key], layers[0], layers[1], ruleVersion, backendVersion, configDigest, ""))
+		changes = append(changes, layerViolationChange(key, groups[key], layers[0], layers[1], ruleVersion, backendVersion, configDigest, "", policy.TestOnly))
 	}
 	return changes, nil
 }
@@ -117,7 +121,7 @@ func EvaluateTypeScriptLayerViolations(model domain.Model, policy LayerPolicy, r
 	changes := make([]ProjectChange, 0, len(keys))
 	for _, key := range keys {
 		layers := groupLayers[key]
-		changes = append(changes, layerViolationChange(key, groups[key], layers[0], layers[1], ruleVersion, backendVersion, configDigest, "typescript"))
+		changes = append(changes, layerViolationChange(key, groups[key], layers[0], layers[1], ruleVersion, backendVersion, configDigest, "typescript", policy.TestOnly))
 	}
 	return changes, diagnostics
 }
@@ -140,12 +144,12 @@ func allEdgesTypeOnly(edges []domain.ImportEdge) bool {
 // passes "") keeps its already-frozen MachineEvidence keys (issue #211)
 // while EvaluateTypeScriptLayerViolations gains a "language": "typescript"
 // entry.
-func layerViolationChange(key layerPairKey, edges []domain.ImportEdge, layerFromName, layerToName, ruleVersion, backendVersion, configDigest, language string) ProjectChange {
+func layerViolationChange(key layerPairKey, edges []domain.ImportEdge, layerFromName, layerToName, ruleVersion, backendVersion, configDigest, language string, testOnly func(path string) bool) ProjectChange {
 	sites := make([]string, 0, len(edges))
 	for _, edge := range edges {
 		sites = append(sites, edge.Site)
 	}
-	sort.Strings(sites)
+	sortSitesProductionFirst(sites, testOnly)
 
 	primary := parseSiteLocation(sites[0])
 	var related []ProjectLocation
