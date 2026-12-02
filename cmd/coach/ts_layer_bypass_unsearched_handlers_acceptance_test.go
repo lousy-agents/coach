@@ -19,6 +19,8 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 
 	const tsDynamicImportHandlerFile = "interface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\n\napp.get(\"/lazy\", async (req, res) => {\n  const users = await import(\"../util/users\");\n  console.log(users, req, res);\n});\n"
 
+	const tsMiddlewareHandlerFile = "interface App {\n  get(path: string, ...handlers: Array<(req: unknown, res: unknown) => void>): void;\n}\ndeclare const app: App;\ndeclare function auth(): (req: unknown, res: unknown) => void;\n\nexport function list(req: unknown, res: unknown): number {\n  return 1;\n}\napp.get(\"/u\", auth(), list);\n"
+
 	scan := func(repo string, extra ...string) (text []byte, report *codesignal.Report, exitCode int) {
 		args := append([]string{"--project-config", "project.json", "--project-language", "typescript"}, extra...)
 		jsonOut, _, exitCode := runCoachCodesignalBaselineRaw(repo, append(append([]string{}, args...), "--format=json")...)
@@ -42,6 +44,8 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 
 			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
 			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"), "neither complete nor bounded: the body was never read")
+			Expect(report.ProjectCoverage.Complete).To(BeFalse(), "%+v", report.ProjectCoverage)
+			Expect(report.IncompleteCauses).NotTo(BeEmpty())
 			screen := firstScreenOf(string(text))
 			Expect(screen).To(ContainSubstring("project coverage: INCOMPLETE"), "%s", screen)
 			Expect(screen).To(ContainSubstring("layer bypass: checks only calls in the handler's own body; "+oneHandler), "%s", screen)
@@ -69,6 +73,21 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 			text, _, _ := scan(repo, "--fail-on-incomplete-coverage")
 
 			Expect(firstScreenOf(string(text))).To(ContainSubstring(twoHandlers), "%s", firstScreenOf(string(text)))
+		})
+	})
+
+	When("the route handler is the result of a call, as with middleware: app.get(path, auth(), handler)", func() {
+		It("is incomplete in project_coverage and in the report's causes, and exits 3 under the flag", func() {
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsMiddlewareHandlerFile})
+
+			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
+
+			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(report.ProjectCoverage.Complete).To(BeFalse(), "an unentered handler is not a complete project coverage: %+v", report.ProjectCoverage)
+			Expect(report.IncompleteCauses).NotTo(BeEmpty(), "the report names why it is incomplete")
+			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler))
+			expectNoAllClear(text)
 		})
 	})
 
