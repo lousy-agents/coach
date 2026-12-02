@@ -82,7 +82,12 @@ var _ = Describe("a go.work's use entries draw project_root_ambiguous only for a
 			}
 		}
 		Expect(ambiguous).To(Equal(1), "two use entries that name one nested go.work draw one diagnostic")
-		Expect(goProjectDiagnosticMessage(stdout, "project_root_ambiguous")).To(ContainSubstring("the use entry in go.work names a,"), "the message says which go.work holds the use entry")
+		message := goProjectDiagnosticMessage(stdout, "project_root_ambiguous")
+		Expect(message).To(ContainSubstring("the use entries in go.work and b/go.work name a,"), "every go.work that holds an entry is named: %s", message)
+
+		commitFile(repo, "go.work", "go 1.25\n")
+		after := goProjectDiagnosticMessage(runGoScanJSON(repo), "project_root_ambiguous")
+		Expect(after).To(ContainSubstring("the use entry in b/go.work names a,"), "removing one entry leaves the diagnostic naming the other holder: %s", after)
 	})
 
 	It("refuses --suggest-project-config for a nested go.work, naming it and saying that suggest writes no policy", func() {
@@ -101,6 +106,7 @@ var _ = Describe("a go.work's use entries draw project_root_ambiguous only for a
 		Expect(string(stderr)).To(ContainSubstring("the packages under a belong to two workspaces"), "the refusal names the nested go.work's packages: %s", stderr)
 		Expect(string(stderr)).To(ContainSubstring("cannot pick one root for them, so it writes no policy"), "the refusal says why suggest cannot choose: %s", stderr)
 		Expect(string(stderr)).NotTo(ContainSubstring("still analysed"), "suggest analyses nothing, so the refusal must not say the files are analysed: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring("commit the edit before you rerun, because suggest reads HEAD"), "suggest reads HEAD, so an uncommitted edit does not change its answer: %s", stderr)
 	})
 
 	It("keeps project_root_duplicate for two spellings of one directory, distinct from project_root_ambiguous", func() {
@@ -114,5 +120,34 @@ var _ = Describe("a go.work's use entries draw project_root_ambiguous only for a
 		codes := coverageDiagnosticCodes(runGoScanJSON(repo))
 		Expect(codes).To(ContainElement("project_root_duplicate"), "two spellings of sub list it twice")
 		Expect(codes).NotTo(ContainElement("project_root_ambiguous"), "a directory with no go.work of its own is not ambiguous")
+	})
+
+	It("names the go.work of a sub-workspace whose use entry is .., and the build advice runs in that directory and in the root", func() {
+		repo := newTempGitRepo()
+		commitFile(repo, "go.mod", goModuleFile)
+		commitFile(repo, "a.go", "package app\n\nfunc A() {}\n")
+		commitFile(repo, "go.work", "go 1.25\n\nuse .\n")
+		commitFile(repo, "sub/go.mod", "module example.com/app/sub\n\ngo 1.25\n")
+		commitFile(repo, "sub/s.go", "package sub\n\nfunc S() {}\n")
+		commitFile(repo, "sub/go.work", "go 1.25\n\nuse (\n\t.\n\t..\n)\n")
+		commitFile(repo, "project.json", `{"schema_version":"1","roots":["."]}`+"\n")
+
+		message := goProjectDiagnosticMessage(runGoScanJSON(repo), "project_root_ambiguous")
+		Expect(message).To(ContainSubstring("the use entry in sub/go.work names the root, which holds its own go.work (go.work)"), "the message names the go.work that holds the entry: %s", message)
+		Expect(message).To(ContainSubstring("run go build ./... in sub and the root after it"), "the advice names the holder's directory as well as the root: %s", message)
+	})
+
+	It("draws no ambiguity for a self-use spelled ./, ./., or \"./\"", func() {
+		for _, spelling := range []string{"./", "./.", `"./"`} {
+			repo := newTempGitRepo()
+			commitFile(repo, "go.mod", goModuleFile)
+			commitFile(repo, "a.go", "package app\n\nfunc A() {}\n")
+			commitFile(repo, "go.work", "go 1.25\n\nuse "+spelling+"\n")
+			commitFile(repo, "project.json", `{"schema_version":"1","roots":["."]}`+"\n")
+
+			stdout := runGoScanJSON(repo)
+			Expect(coverageDiagnosticCodes(stdout)).NotTo(ContainElement("project_root_ambiguous"), "use %s names the workspace's own directory", spelling)
+			Expect(decodeCoachReport(stdout).ProjectCoverage.Complete).To(BeTrue(), "use %s leaves the scan complete", spelling)
+		}
 	})
 })
