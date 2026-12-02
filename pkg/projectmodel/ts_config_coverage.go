@@ -1,0 +1,42 @@
+package projectmodel
+
+import (
+	"path"
+)
+
+func coveringConfig(configPath string, text []byte, paths []string, referenced bool) namedBuildConfig {
+	if !configCoversAll(configPath, text, paths) {
+		return namedBuildConfig{}
+	}
+	return namedBuildConfig{
+		path:       configPath,
+		referenced: referenced,
+		excluded:   configExcludesAll(configPath, string(text), paths),
+	}
+}
+
+// configCoversAll reports whether the config at configPath, which lists files of its own, reaches every path: its include
+// and files entries are the patterns, and an absent include and files means everything beneath its directory.
+func configCoversAll(configPath string, text []byte, paths []string) bool {
+	if _, solution := solutionReferences(string(text)); solution || len(paths) == 0 || inheritsPatterns(string(text)) {
+		return false
+	}
+	patterns := coveragePatterns(string(text))
+	dir := path.Dir(configPath)
+	for _, p := range paths {
+		rel, ok := relativeToDir(dir, p)
+		if !ok || !anyIncludeMatches(patterns, rel) {
+			return false
+		}
+	}
+	return true
+}
+
+// inheritsPatterns reports whether a config with extends leaves some of its include, files or exclude to its base. The
+// text does not say what the base holds, so such a config's coverage is unknown and it covers nothing.
+func inheritsPatterns(text string) bool {
+	if !configExtends.MatchString(text) {
+		return false
+	}
+	return !configExclude.MatchString(text) || !(configInclude.MatchString(text) || configFiles.MatchString(text))
+}

@@ -54,14 +54,16 @@ func testSourcesNote(seen, unlisted int) *Diagnostic {
 		subject = strconv.Itoa(seen) + " test files"
 	}
 	listed := strconv.Itoa(unlisted) + " of them are"
+	object := "them"
 	if unlisted == 1 {
 		listed = "1 of them is"
+		object = "it"
 	}
 	return &Diagnostic{
 		Code: DiagTestSourcesUnlisted,
-		Message: "Production scope leaves out " + subject + " under the policy's roots, which does not affect this result. " +
-			listed + " listed by no tsconfig.json read in this scan, so --scope all would report project coverage incomplete. " +
-			"To analyse them, list them in a tsconfig.json this scan reads; check first whether that file also drives your build.",
+		Message: "No action is needed at the default scope. Production scope leaves out " + subject + " under the policy's roots, which does not affect this result. " +
+			listed + " listed by no tsconfig.json read in this scan, so --scope all would report project coverage incomplete." +
+			separateTSConfigClause(object) + " " + commitFirst + " Then scan with --scope all.",
 	}
 }
 

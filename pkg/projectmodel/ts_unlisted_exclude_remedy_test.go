@@ -5,29 +5,22 @@ import (
 	"testing"
 )
 
-// A file that a tsconfig `exclude` leaves out on purpose is reported the same as one its include misses, because the
-// scan cannot tell the two apart, so the remedy names both ways to reach it. (#1043)
+// A file that a tsconfig `exclude` leaves out on purpose is named with the exclude, so the reader sees which config
+// leaves it out (#1043, #1150).
 func TestTheRemedyForARootWithAProjectNamesTheExcludeToo(t *testing.T) {
-	one := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "src", ListedFiles: 1, UnlistedPaths: []string{"src/legacy/e.ts"}}}, nil)
-	many := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "src", ListedFiles: 1, UnlistedPaths: []string{"src/legacy/e.ts", "src/legacy/f.ts"}}}, nil)
+	texts := map[string][]byte{"src/tsconfig.json": []byte(`{"include":["."],"exclude":["legacy"]}`)}
+	one := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "src", ListedFiles: 1, UnlistedPaths: []string{"src/legacy/e.ts"}}}, nil, texts)
+	many := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "src", ListedFiles: 1, UnlistedPaths: []string{"src/legacy/e.ts", "src/legacy/f.ts"}}}, nil, texts)
 
-	if !strings.Contains(one[0].Message, "add it to the include of the tsconfig.json that covers the root, or take it out of its exclude") {
-		t.Errorf("one file: %q; want it added to the include or taken out of its exclude", one[0].Message)
+	if !strings.Contains(one[0].Message, "The config that covers it is src/tsconfig.json, and its exclude leaves it out. To analyse it there instead, take it out of its exclude.") {
+		t.Errorf("one file: %q; want the named config and its exclude", one[0].Message)
 	}
-	if !strings.Contains(many[0].Message, "or take them out of its exclude") {
+	if !strings.Contains(many[0].Message, "The config that covers them is src/tsconfig.json, and its exclude leaves them out. To analyse them there instead, take them out of its exclude.") {
 		t.Errorf("two files: %q; want the pronoun to agree with the count", many[0].Message)
 	}
 }
 
-func TestTheRemedyForARootNoProjectListsIsNotAboutAnExclude(t *testing.T) {
-	uncovered := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "b", UnlistedPaths: []string{"b/y.ts"}}}, nil)
-
-	if strings.Contains(uncovered[0].Message, "exclude") {
-		t.Errorf("uncovered root: %q; a root that no project lists is not one whose exclude can be the cause", uncovered[0].Message)
-	}
-}
-
-func TestTheRemedyForALayerNamesTheExcludeToo(t *testing.T) {
+func TestTheLayerRemedyNamesNoConfigEvenWhenAnExcludeLeavesTheFilesOut(t *testing.T) {
 	model := Model{Coverage: Coverage{Counts: map[string]int{"tsconfig_count": 1}}, RootScopes: []RootScope{
 		{Root: "src", UnlistedPaths: []string{"src/store/s.ts"}},
 	}}
@@ -36,8 +29,8 @@ func TestTheRemedyForALayerNamesTheExcludeToo(t *testing.T) {
 	diagnostics := LayerSourceGapDiagnostics(model, policy, nil)
 
 	store, ok := layerDiagnosticFor(diagnostics, "store")
-	if !ok || !strings.Contains(store.Message, "add it to the include of the tsconfig.json that covers the layer's files, or take it out of its exclude") {
-		t.Errorf("diagnostics = %+v; want the store layer's remedy to name the exclude", diagnostics)
+	if !ok || !strings.Contains(store.Message, separateTSConfigPhrase) || strings.Contains(store.Message, "src/store/tsconfig.json") {
+		t.Errorf("diagnostics = %+v; want the store layer to name a separate tsconfig.json and no config path", diagnostics)
 	}
 }
 
@@ -50,7 +43,7 @@ func TestTheRemedyForALayerWithSeveralUnlistedFilesAgreesInNumber(t *testing.T) 
 	diagnostics := LayerSourceGapDiagnostics(model, policy, nil)
 
 	store, ok := layerDiagnosticFor(diagnostics, "store")
-	if !ok || !strings.Contains(store.Message, "so the layer rules did not read them (src/store/s.ts, src/store/t.ts). To analyse them, add them to the include of the tsconfig.json that covers the layer's files, or take them out of its exclude") {
-		t.Errorf("diagnostics = %+v; want the store layer's remedy to name the exclude in the plural", diagnostics)
+	if !ok || !strings.Contains(store.Message, "so the layer rules did not read them (src/store/s.ts, src/store/t.ts). To analyse them, "+separateTSConfigPhrase) {
+		t.Errorf("diagnostics = %+v; want the store layer's remedy to agree in the plural", diagnostics)
 	}
 }
