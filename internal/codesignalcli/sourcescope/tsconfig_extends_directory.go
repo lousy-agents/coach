@@ -15,13 +15,20 @@ func directoryTSConfigTarget(directory string) string {
 	if field := packageJSONTSConfigField(filepath.Join(directory, "package.json")); field != "" && !filepath.IsAbs(field) {
 		written := strings.ReplaceAll(field, `\`, "/")
 		target := filepath.Join(directory, filepath.FromSlash(written))
-		for _, candidate := range packageFieldCandidates(written, target) {
-			if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
-				return candidate
-			}
+		if named, found := firstFile(packageFieldCandidates(written, target)); found {
+			return named
 		}
 	}
 	return filepath.Join(directory, "tsconfig.json")
+}
+
+func firstFile(candidates []string) (string, bool) {
+	for _, candidate := range candidates {
+		if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+			return candidate, true
+		}
+	}
+	return "", false
 }
 
 // packageFieldCandidates are the files tsc 7.0.2 reads for a package.json tsconfig field, in order (the same rules as
