@@ -9,7 +9,7 @@ import (
 
 // tsMiddlewareRoutePrelude registers routes the way Express does: a path, then any number of middleware and handler
 // functions, or an array of them.
-const tsMiddlewareRoutePrelude = "import { PrismaClient } from \"@prisma/client\";\n\nconst prisma = new PrismaClient();\n\ninterface Handler {\n  (req: unknown, res: unknown, next: () => void): void | Promise<void>;\n}\ninterface App {\n  get(path: string, ...handlers: Array<Handler | Handler[]>): void;\n}\ndeclare const app: App;\ndeclare function authenticate(): Handler;\n\nfunction auth(req: unknown, res: unknown, next: () => void): void {\n  console.log(req, res);\n  next();\n}\n\nasync function listUsers(req: unknown, res: unknown): Promise<void> {\n  const users = await prisma.user.findMany();\n  console.log(users, req, res);\n}\n"
+const tsMiddlewareRoutePrelude = "import { PrismaClient } from \"@prisma/client\";\n\nconst prisma = new PrismaClient();\n\ninterface Handler {\n  (req: unknown, res: unknown, next: () => void): void | Promise<void>;\n}\ninterface Route {\n  get(...handlers: Array<Handler | Handler[]>): Route;\n  post(...handlers: Array<Handler | Handler[]>): Route;\n}\ninterface App {\n  get(path: string, ...handlers: Array<Handler | Handler[]>): void;\n  route(path: string): Route;\n}\ndeclare const app: App;\ndeclare function authenticate(): Handler;\n\nfunction auth(req: unknown, res: unknown, next: () => void): void {\n  console.log(req, res);\n  next();\n}\n\nasync function listUsers(req: unknown, res: unknown): Promise<void> {\n  const users = await prisma.user.findMany();\n  console.log(users, req, res);\n}\n"
 
 const tsCleanMiddlewareThenInlineBypass = tsMiddlewareRoutePrelude + "\napp.get(\"/users\", auth, async (req, res) => {\n  const users = await prisma.user.findMany();\n  console.log(users, req, res);\n});\n"
 
@@ -22,6 +22,10 @@ const tsArrayOfHandlersBypass = tsMiddlewareRoutePrelude + "\napp.get(\"/users\"
 const tsCallResultMiddlewareAfterResolved = tsMiddlewareRoutePrelude + "\napp.get(\"/users\", auth, authenticate(), listUsers);\n"
 
 const tsSpreadAfterResolved = tsMiddlewareRoutePrelude + "\nconst handlers: Handler[] = [listUsers];\napp.get(\"/users\", auth, ...handlers);\n"
+
+const tsRouteChainInlineBypass = tsMiddlewareRoutePrelude + "\napp.route(\"/users\").get(auth, async (req, res) => {\n  const users = await prisma.user.findMany();\n  console.log(users, req, res);\n});\n"
+
+const tsRouteChainSecondVerbBypass = tsMiddlewareRoutePrelude + "\napp.route(\"/users\").get(auth).post(auth, listUsers);\n"
 
 const tsSpreadHandlers = tsMiddlewareRoutePrelude + "\nconst handlers: Handler[] = [auth, listUsers];\napp.get(\"/users\", ...handlers);\n"
 
@@ -58,6 +62,8 @@ var _ = Describe("coach codesignal --project-language typescript searches every 
 		Entry("a named handler after a clean named middleware", tsCleanMiddlewareThenNamedBypass),
 		Entry("an inline handler after middleware that is a call result", tsCallResultMiddlewareThenInlineBypass),
 		Entry("a named handler inside an array of handlers", tsArrayOfHandlersBypass),
+		Entry("an inline handler after middleware on app.route(path).get(...)", tsRouteChainInlineBypass),
+		Entry("a named handler on the second verb of app.route(path).get(...).post(...)", tsRouteChainSecondVerbBypass),
 	)
 
 	DescribeTable("an argument that is not a function body is an unresolved handler, never silence",
