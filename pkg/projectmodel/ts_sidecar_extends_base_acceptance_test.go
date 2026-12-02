@@ -48,6 +48,22 @@ var _ = Describe("the sidecar resolves a tsconfig extends target that is not nam
 			Expect(found).To(BeFalse(), "scripts/s.ts is outside the base's include, so it is not a program root: %+v", model.ImportEdges)
 		})
 	})
+
+	When("a tsconfig extends a base named configs/a.json that extends b.json, which extends a.json again", func() {
+		It("returns an incomplete model with a diagnostic instead of hanging on the cycle", func() {
+			snapshot := fstest.MapFS{
+				"tsconfig.json":  tsconfigJSON(map[string]any{"extends": "./configs/a.json"}),
+				"configs/a.json": tsconfigJSON(map[string]any{"extends": "./b.json"}),
+				"configs/b.json": tsconfigJSON(map[string]any{"extends": "./a.json"}),
+				"src/a.ts":       file("export const a = 1;\n"),
+			}
+
+			model, err := projectmodel.BuildTypeScriptModelViaSidecar(ctx, snapshot, testMeta(), realSidecarOptions(sidecarPath))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(model.Coverage.Complete).To(BeFalse(), "a cycle of extends is not a complete read: %+v", model.Coverage)
+			Expect(model.Coverage.Diagnostics).NotTo(BeEmpty(), "the cycle is named by a diagnostic: %+v", model.Coverage)
+		})
+	})
 })
 
 func edgeFromPath(edges []projectmodel.ImportEdge, from string) (projectmodel.ImportEdge, bool) {

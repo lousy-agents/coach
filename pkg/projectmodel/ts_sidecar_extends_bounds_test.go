@@ -41,3 +41,18 @@ func TestSidecarDoesNotFollowAnOversizedConfig(t *testing.T) {
 		withhold: []string{"base.json"},
 	})
 }
+
+// A config of exactly the byte cap is still followed, so the cap is an inclusive bound.
+func TestSidecarFollowsAConfigAtTheByteCap(t *testing.T) {
+	const extendsLine = `{"extends":"./base.json"}`
+	atCap := append([]byte(extendsLine), make([]byte, 1<<20-len(extendsLine))...)
+	checkExtendsForwarding(t, extendsForwardingCase{
+		name: "a config of exactly the byte cap is followed",
+		snapshot: fstest.MapFS{
+			"tsconfig.json": {Data: atCap},
+			"base.json":     {Data: []byte(`{}`)},
+			"src/a.ts":      {Data: []byte("export const a = 1;\n")},
+		},
+		forward: []string{"base.json"},
+	})
+}

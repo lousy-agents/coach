@@ -9,6 +9,7 @@ type extendsForwardingCase struct {
 	name     string
 	snapshot fstest.MapFS
 	forward  []string
+	once     []string
 	withhold []string
 }
 
@@ -31,12 +32,27 @@ func containsPath(paths []string, want string) bool {
 	return false
 }
 
+func countPath(paths []string, want string) int {
+	n := 0
+	for _, p := range paths {
+		if p == want {
+			n++
+		}
+	}
+	return n
+}
+
 func checkExtendsForwarding(t *testing.T, tc extendsForwardingCase) {
 	t.Helper()
 	paths := forwardedPaths(t, tc.snapshot)
 	for _, want := range tc.forward {
 		if !containsPath(paths, want) {
 			t.Errorf("%s is not forwarded, got %v", want, paths)
+		}
+	}
+	for _, member := range tc.once {
+		if n := countPath(paths, member); n != 1 {
+			t.Errorf("%s is forwarded %d times, want once, got %v", member, n, paths)
 		}
 	}
 	for _, unwanted := range tc.withhold {
@@ -75,6 +91,16 @@ func TestSidecarForwardsExtendsTargetsWithinTheSnapshot(t *testing.T) {
 				"b.json":        {Data: []byte(`{"extends":"./a.json"}`)},
 			},
 			forward: []string{"a.json", "b.json"},
+			once:    []string{"a.json", "b.json"},
+		},
+		{
+			name: "an extends spec without the .json suffix resolves to the file with it appended",
+			snapshot: fstest.MapFS{
+				"tsconfig.json":     {Data: []byte(`{"extends":"./configs/base"}`)},
+				"configs/base.json": {Data: []byte(`{"include":["../src"]}`)},
+				"src/a.ts":          {Data: []byte("export const a = 1;\n")},
+			},
+			forward: []string{"configs/base.json"},
 		},
 		{
 			name: "a target under node_modules is never forwarded",
