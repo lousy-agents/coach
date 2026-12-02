@@ -29,7 +29,10 @@ type WorktreeView struct {
 	counts      gitrepo.WorktreeCounts
 	overlaid    map[string]bool
 	removed     map[string]bool
-	absent      map[string]bool
+	// extendsBases holds the changed files overlaid because a tsconfig extends them; they are configuration the sidecar
+	// reads although projectmodel.IsConfigInput does not name them.
+	extendsBases map[string]bool
+	absent       map[string]bool
 	// fileLocalRead holds the overlaid paths file-local analysis actually read.
 	// An overlaid path outside it, such as an unmerged file in a diff scan or a
 	// source file only the project backend read, is disclosed.
@@ -78,8 +81,13 @@ func (v *WorktreeView) build(dir, revision string) (fs.FS, error) {
 	if v.status.Err != nil {
 		return nil, v.status.Err
 	}
-	candidates := overlayCandidates(gitrepo.ChangedPaths(v.status.Entries))
+	changed := gitrepo.ChangedPaths(v.status.Entries)
+	candidates := overlayCandidates(changed)
 	overlay, outcome, err := worktreeoverlay.New(committed, candidates, v.diskAt(dir), v.overlayOptions(dir)...)
+	if err != nil {
+		return nil, err
+	}
+	overlay, outcome, candidates, err = v.withExtendsBases(committed, dir, overlay, outcome, candidates, changed)
 	if err != nil {
 		return nil, err
 	}
