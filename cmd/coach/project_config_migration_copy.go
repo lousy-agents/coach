@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/lousy-agents/coach/internal/codesignalcli/boundedfs"
 	"os"
 	"path/filepath"
 
@@ -14,7 +15,7 @@ func copyWorktreeProjectConfig(dir string) error {
 	if err != nil {
 		return err
 	}
-	data, err := os.ReadFile(filepath.Join(root, projectconfig.DefaultPath))
+	data, err := boundedfs.ReadFile(root, projectconfig.DefaultPath, boundedfs.MaxConfigBytes)
 	if err != nil {
 		return err
 	}

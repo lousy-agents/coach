@@ -5,6 +5,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+
+	"github.com/lousy-agents/coach/internal/codesignalcli/boundedfs"
 )
 
 type packageJSONManifest struct {
@@ -16,7 +18,7 @@ type packageJSONManifest struct {
 // fields, unreadable=false) from one that exists and cannot be parsed or
 // opened, which the caller must never report as absent.
 func readPackageJSONTypescriptFields(dir string) (fields map[string]string, unreadable bool) {
-	data, err := os.ReadFile(filepath.Join(dir, "package.json"))
+	data, err := boundedfs.ReadFile(dir, "package.json", boundedfs.MaxConfigBytes)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, false
@@ -42,7 +44,7 @@ func readInstalledTypescriptVersion(dir string) (version string, exists bool, un
 }
 
 func readTypescriptVersionAt(packageDir string) (version string, exists bool, unreadable bool) {
-	data, err := os.ReadFile(filepath.Join(packageDir, "package.json"))
+	data, err := boundedfs.ReadFile(packageDir, "package.json", boundedfs.MaxConfigBytes)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return "", false, false
