@@ -58,7 +58,7 @@ var _ = Describe("BuildGoCallGraph", func() {
 		})
 	})
 
-	When("a call site dispatches through an interface value that no type the program converts to an interface implements", func() {
+	When("a call site dispatches through an interface value that no type in the program implements", func() {
 		It("emits no CallFact for that site but records an unresolved-interface diagnostic", func() {
 			snapshot := os.DirFS("testdata/go_callgraph_interface")
 			result, err := projectmodel.BuildGoCallGraph(context.Background(), snapshot, projectmodel.CallGraphOptions{})
@@ -237,8 +237,8 @@ func Use(f finder) { f.Find("1") }
 	})
 
 	When("a function calls a local generic function through two different instantiations", func() {
-		It("routes each call site to the generic origin's own identity instead of an unresolved-synthetic-wrapper diagnostic, using one consistent identity across instantiations", func() {
-			expectGenericInstantiationsRouteToTheirOrigin()
+		It("routes each call site to its own instantiation, whose calls are walked, instead of an unresolved-synthetic-wrapper diagnostic", func() {
+			expectGenericInstantiationsRouteToTheirOwnNodes()
 		})
 	})
 
@@ -375,7 +375,7 @@ func expectExternalWrapperTargetKeepsItsCallFact() {
 		"a call site whose synthetic wrapper targets a function outside the snapshot must not flip Coverage.Complete false")
 }
 
-func expectGenericInstantiationsRouteToTheirOrigin() {
+func expectGenericInstantiationsRouteToTheirOwnNodes() {
 	snapshot := os.DirFS("testdata/go_callgraph_generic")
 	result, err := projectmodel.BuildGoCallGraph(context.Background(), snapshot, projectmodel.CallGraphOptions{})
 	Expect(err).NotTo(HaveOccurred())
@@ -386,18 +386,12 @@ func expectGenericInstantiationsRouteToTheirOrigin() {
 	Expect(result.Coverage.Complete).To(BeTrue(),
 		"a local generic call must not silently zero out Coverage.Complete for the whole snapshot")
 
-	genericEdgeCount := 0
-	for _, f := range result.CallFacts {
-		if f.From == "example.com/callgraphgeneric.CallGeneric" {
-			Expect(f.To).To(Equal("example.com/callgraphgeneric.Identity"),
-				"both Identity[int] and Identity[string] call sites must route to the same origin identity, got %+v", result.CallFacts)
-			genericEdgeCount++
-		}
-	}
-	Expect(genericEdgeCount).To(Equal(2), "expected one CallFact per instantiated call site, both routed to the same origin identity, got %+v", result.CallFacts)
-
-	Expect(hasCallFact(result.CallFacts,
-		"example.com/callgraphgeneric.Identity",
-		"example.com/callgraphgeneric.Sink",
-	)).To(BeTrue(), "expected the generic origin's own outgoing call to still be walked directly, got %+v", result.CallFacts)
+	Expect(callFactsFrom(result, "example.com/callgraphgeneric.CallGeneric")).To(ConsistOf(
+		projectmodel.CallFact{From: "example.com/callgraphgeneric.CallGeneric", To: "example.com/callgraphgeneric.Identity[int]"},
+		projectmodel.CallFact{From: "example.com/callgraphgeneric.CallGeneric", To: "example.com/callgraphgeneric.Identity[string]"},
+	), "each instantiation is a node of its own, because its calls depend on its type arguments")
+	Expect(result.CallFacts).To(ContainElements(
+		projectmodel.CallFact{From: "example.com/callgraphgeneric.Identity[int]", To: "example.com/callgraphgeneric.Sink"},
+		projectmodel.CallFact{From: "example.com/callgraphgeneric.Identity[string]", To: "example.com/callgraphgeneric.Sink"},
+	))
 }

@@ -272,4 +272,72 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 			Expect(result.Witnesses[0]).To(HaveField("SinkImplementations", Equal([]string{"(*database/sql.DB).Query", "(*database/sql.Tx).Query"})))
 		})
 	})
+
+	When("the handler and the required layer call one generic function with different type arguments, and only the required layer's reaches the store", func() {
+		It("reports no witness, because the handler's instantiation never calls the store", func() {
+			snapshot := dispatchSnapshot(`package dispatch
+
+import (
+	"net/http"
+
+	"example.com/dispatch/gen"
+	"example.com/dispatch/service"
+)
+
+type memory struct{}
+
+func (memory) Find(id string) {}
+
+func Handler(w http.ResponseWriter, r *http.Request) {
+	gen.Run(memory{}, "1")
+	service.Load()
+}
+`)
+			snapshot["gen/gen.go"] = &fstest.MapFile{Data: []byte("package gen\n\ntype Finder interface{ Find(id string) }\n\nfunc Run[T Finder](t T, id string) { t.Find(id) }\n")}
+			snapshot["service/service.go"] = &fstest.MapFile{Data: []byte("package service\n\nimport (\n\t\"example.com/dispatch/gen\"\n\t\"example.com/dispatch/repo\"\n)\n\nfunc Load() { gen.Run(repo.Store{}, \"1\") }\n")}
+			result, err := projectmodel.BuildGoLayerBypass(context.Background(), snapshot, projectmodel.LayerBypassOptions{
+				RequiredLayer: projectmodel.BypassLayer{Name: "service", Prefixes: []string{"service"}},
+			})
+			Expect(err).NotTo(HaveOccurred())
+
+			Expect(result.Witnesses).To(BeEmpty(), "Run[memory] does not call repo.Store.Find, got %+v", result.Witnesses)
+			Expect(result.Coverage.Complete).To(BeTrue(), "got %+v", result.Coverage.Diagnostics)
+		})
+	})
+
+	DescribeTable("when the handler calls an interface method that a standard-library type implements beside a first-party type that reaches the store, the search reports no witness, because the value may be the standard-library type",
+		func(body string) {
+			snapshot := fstest.MapFS{
+				"go.mod": {Data: []byte("module example.com/closer\n\ngo 1.25\n")},
+				"handler.go": {Data: []byte(`package closer
+
+import (
+	"io"
+	"net/http"
+
+	"example.com/closer/repo"
+	"example.com/closer/service"
+)
+
+var _ io.Closer
+
+func Handler(w http.ResponseWriter, r *http.Request) {
+` + body + `
+	service.Unused()
+}
+`)},
+				"repo/tx.go":         {Data: []byte("package repo\n\nimport \"database/sql\"\n\ntype Tx struct{ DB *sql.DB }\n\nfunc (t *Tx) Close() error {\n\tt.DB.Exec(\"COMMIT\")\n\treturn nil\n}\n")},
+				"service/service.go": {Data: []byte("package service\n\nfunc Unused() {}\n")},
+			}
+			result, err := projectmodel.BuildGoLayerBypass(context.Background(), snapshot, projectmodel.LayerBypassOptions{
+				RequiredLayer: projectmodel.BypassLayer{Name: "service", Prefixes: []string{"service"}},
+			})
+			Expect(err).NotTo(HaveOccurred())
+
+			Expect(result.Witnesses).To(BeEmpty(), "got %+v", result.Witnesses)
+			Expect(result.Coverage.Complete).To(BeTrue(), "got %+v", result.Coverage.Diagnostics)
+		},
+		Entry("a deferred r.Body.Close()", "	defer r.Body.Close()\n	_ = repo.Tx{}"),
+		Entry("an io.Closer holding the request body", "	var c io.Closer = r.Body\n	c.Close()\n	_ = repo.Tx{}"),
+	)
 })
