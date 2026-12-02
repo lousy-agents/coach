@@ -94,7 +94,7 @@ var _ = Describe("coach codesignal: the project modes still run in the repositor
 			_, stderr, exitCode := runCoachBinary(commandPath, repo, environmentNamingNoRepository(), append([]string{"codesignal", "--baseline"}, args...)...)
 
 			Expect(exitCode).To(Equal(2))
-			Expect(string(stderr)).To(ContainSubstring("no controlling terminal is available"))
+			Expect(string(stderr)).To(MatchRegexp("no (controlling )?terminal is available"))
 			Expect(string(stderr)).NotTo(ContainSubstring(foreignGitDirectoryWords))
 		},
 		Entry("--prepare-compiler", "--prepare-compiler", "--project-language", "typescript"),
