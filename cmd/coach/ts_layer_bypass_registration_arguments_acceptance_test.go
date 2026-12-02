@@ -57,6 +57,8 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 	const tsHandlerInClosedOptionsFile = prismaHead + fastifyClosedOptionsApp + bypassHandler + "fastify.get(\"/users\", { handler: getUsers });\n"
 	const tsHandlerIntoObjectOptionsFile = prismaHead + fastifyOptionsObjectApp + bypassHandler + "fastify.get(\"/users\", { handler: getUsers });\n"
 	const tsHandlerIntoEmptyOptionsFile = prismaHead + fastifyEmptyOptionsApp + bypassHandler + "fastify.get(\"/users\", { handler: getUsers });\n"
+	const fastifyErrorHandlerUnionApp = "type Handler = (req: unknown, res: unknown) => void;\ninterface Fastify {\n  get(path: string, options: { handler: Handler } | { errorHandler: Handler; handler: Handler }): void;\n}\ndeclare const fastify: Fastify;\n\n"
+	const tsErrorHandlerInUnionOptionsFile = prismaHead + fastifyErrorHandlerUnionApp + bypassHandler + okHandler + "fastify.get(\"/users\", { errorHandler: getUsers, handler: ok });\n"
 	const tsHookInUnionOptionsFile = prismaHead + fastifyUnionOptionsApp + bypassHandler + okHandler + "fastify.get(\"/users\", { preHandler: getUsers, handler: ok });\n"
 	const tsHookInStringUnionOptionsFile = prismaHead + fastifyStringUnionOptionsApp + bypassHandler + okHandler + "fastify.get(\"/users\", { preHandler: getUsers, handler: ok });\n"
 	const tsStringKeyHookFile = prismaHead + hookedOptionsApp + bypassHandler + okHandler + "fastify.get(\"/users\", { \"preHandler\": getUsers, handler: ok });\n"
@@ -97,6 +99,7 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		Entry("a handler in route options whose type declares only a schema", tsHandlerInClosedOptionsFile),
 		Entry("a handler in route options typed {}", tsHandlerIntoEmptyOptionsFile),
 		Entry("a hook in route options typed as a union of option types", tsHookInUnionOptionsFile),
+		Entry("an errorHandler in route options typed as a union of option types", tsErrorHandlerInUnionOptionsFile),
 		Entry("a hook in route options typed string or an options type", tsHookInStringUnionOptionsFile),
 		Entry("a hook written as a string-literal key", tsStringKeyHookFile),
 		Entry("a path written as a template literal", tsTemplatePathFile),
