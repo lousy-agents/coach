@@ -86,15 +86,31 @@ func supportedWorktreeMessage(classification string, paths []string) string {
 }
 
 func worktreeNotCleanMessage(paths []string) string {
-	sample, truncated := worktreePathSample(paths)
+	shown := lockfilesFirst(paths)
+	sample, truncated := worktreePathSample(shown)
 	message := "working tree is not clean: " + sample
 	if truncated {
 		message += ", …"
 	}
-	if slices.ContainsFunc(paths, isInstallLockfile) {
-		message += " (a lockfile an install writes: commit it, or scan with --worktree)"
+	if slices.ContainsFunc(shown[:min(len(shown), worktreeDisclosureSampleLimit)], isInstallLockfile) {
+		message += " (a lockfile an install writes: commit it)"
 	}
 	return message
+}
+
+// lockfilesFirst puts the lockfiles ahead of the other paths, each group in its own order, so a lockfile is never the path that
+// the cut at the sample limit hides: it changes which package manager a scan finds.
+func lockfilesFirst(paths []string) []string {
+	ordered := slices.Clone(paths)
+	slices.SortStableFunc(ordered, func(a, b string) int { return boolRank(isInstallLockfile(b)) - boolRank(isInstallLockfile(a)) })
+	return ordered
+}
+
+func boolRank(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 func isInstallLockfile(name string) bool {

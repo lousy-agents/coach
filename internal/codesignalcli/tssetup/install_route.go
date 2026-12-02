@@ -46,7 +46,7 @@ func MiseNotInstalled(withheld []WithheldChoice) bool {
 // MiseRoute is the numbered route for a project whose declaration cannot supply the supported TypeScript, when mise is not
 // installed: install and activate it, pin the compiler, rerun the scan. Each step is one thing a person types or does.
 func MiseRoute(checks projectreadiness.Checks, rerun string) string {
-	return "coach codesignal: the TypeScript project analysis did not run. " + declarationClause(checks.Compiler) + ", and mise is not installed.\n1) Install and activate mise: https://mise.jdx.dev/getting-started.html\n2) Pin TypeScript 7.0.2 in your global mise config. That changes tsc for every directory without its own mise pin, including this one. Coach changes no files in this project. Once the project's dependencies are installed, its npm scripts and npx use the project's own TypeScript; until then they also resolve to 7.0.2. Undo with mise unuse -g npm:typescript. Run:\n   mise use -g npm:typescript@7.0.2\n3) Rerun in this directory: " + rerun
+	return "coach codesignal: the TypeScript project analysis did not run. " + declarationClause(checks.Compiler) + ", and mise is not installed.\n1) Install and activate mise: https://mise.jdx.dev/getting-started.html\n2) Pin TypeScript 7.0.2 in your global mise config. That changes tsc for every directory without its own mise pin, including this one. Coach changes no files in this project. Undo with mise unuse -g npm:typescript. Run:\n   mise use -g npm:typescript@7.0.2\n3) Rerun in this directory: " + rerun
 }
 
 func declarationClause(compiler projectreadiness.Check) string {
