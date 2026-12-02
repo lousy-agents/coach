@@ -67,6 +67,8 @@ Default `--scope` is `production`. `--build-target <pattern>` further limits Go 
 
 Under `--scope production`, a Go file named `*_test.go` is `test_only`. So is a TypeScript or TSX file (`.ts`, `.tsx`, `.mts` or `.cts`) whose name matches `*.test.<ext>` or `*.spec.<ext>` for one of those extensions, or whose path has a `__tests__/` or `__mocks__/` directory, whatever the tsconfig selects. Directories such as `test/` or `tests/`, `*.stories.tsx` files and declaration files (`.d.ts`, `.d.mts`, `.d.cts`) are not recognized as tests. Any other TypeScript or TSX file is analyzed: `production` when the root tsconfig selects it, and `unknown` when it does not, or when there is no tsconfig, so a tsconfig that selects nothing (for example `{"files": [], "references": [...]}`) no longer hides every file. `--scope all` analyzes every file. It labels a TypeScript file that matches a test pattern `test_only`, as a Go `_test.go` file is, and every other TypeScript file `unknown`.
 
+The project rules follow `--scope` too. Under `--scope production` the model that `architecture.layer_violation`, `architecture.layer_bypass`, the reachability facts and `layer_membership` read leaves out every file Coach classifies `test_only`, for Go and TypeScript alike: a forbidden import written in a test file is no finding, while a production file's import of a test-classified file still is, because the scope decides which files the rules judge and not what they may import, the file is listed under `coverage.excluded` in the same report, and `layer_membership.analyzed_files` does not count it. Under `--scope all` the test file is in scope: its finding appears and is counted. Each project finding carries `source_scope`, `test_only` when it is anchored at a test file and `production` otherwise; when production and test files make the same Go package-pair violation, the finding is anchored at the production site and stamped `production`. `project_coverage.complete` does not depend on this: a test file out of scope is a gap neither in the project model nor in the report. The Go layer-bypass search loads a module's packages without their tests, so it reads no test file under either scope. A baseline saved before this behavior shows the findings on test files as resolved at the default scope; they are still reported under `--scope all`, stamped `test_only`.
+
 Each signal carries `source_scope`, one of `production`, `test_only`, `unknown`, or `excluded`. `excluded` marks a Go file outside the production set of the `--build-target` you name; without `--build-target`, such a file is `unknown`. `coverage.excluded` counts the files left out of the analysis, grouped by `reason` (`test_only` or `excluded`) and by `language`. Files in a language Coach does not analyze are counted under `coverage.unsupported` in `--baseline`, with reason `unsupported_language` and the file extension in `language`; under `--base`, each is a diagnostic of kind `unsupported_language`.
 
 ## What you should see
@@ -579,6 +581,13 @@ it counts like any listed JavaScript. The listed JavaScript files are not read a
 against the input-file or input-byte budgets, so a repository that is mostly
 JavaScript still gets its TypeScript analysed and reports this cause, not a
 budget cause.
+
+A file under a dot directory is in the sidecar's input even when no `tsconfig.json` `include` reaches it, so `files_seen`
+counts it and the sidecar's model lists it. Where an `include` reaches a dot directory and an `exclude` (`".config/."` or
+`".config"`) removes the file, the program, the analysed count, source scope and the exit code leave it out, and the report
+reads complete (#1116). A `d.ts` sibling that a nested `files` list does not name is listed in the same way. An ordinary
+directory with the same exclude (`cfg/.`) behaves differently: a first-party source that no tsconfig lists reads incomplete
+(exit `3`), because a dot directory is never first-party. The difference is in the listing and the count, not a coverage gap.
 
 The remedy is in the `tsconfig.json`, not in the policy: stop it from listing
 the JavaScript files. An `include` of the TypeScript files (`"include":

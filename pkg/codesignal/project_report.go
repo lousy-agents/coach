@@ -24,6 +24,9 @@ type ProjectChange struct {
 	Severity         Severity   `json:"severity"`
 	Confidence       Confidence `json:"confidence"`
 	Lifecycle        Lifecycle  `json:"lifecycle"`
+	// SourceScope says whether the finding is anchored at a test file (test_only) or at any other (production). Under the
+	// default scope no finding is test_only: the project rules leave test files out, as the file-local rules do (#1111).
+	SourceScope string `json:"source_scope,omitempty"`
 
 	// Changed is derived by the lifecycle classifier from causal evidence and
 	// the primary anchor. A producer may set it while constructing an
