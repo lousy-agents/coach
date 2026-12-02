@@ -93,6 +93,19 @@ var _ = Describe("no program of the scanned repository's own mise configuration 
 		Entry("the review hook's command, a dotted key", dottedKeyConfiguration, shimHookArgs),
 		Entry("the review hook's command, a table", tableConfiguration, shimHookArgs),
 	)
+
+	It("still scans through the shim, with the node the user's own configuration resolves", func() {
+		toolchain := stageShimmedNode(newTSToolchain(true))
+		repo, marker := trustedRepositoryRunning(toolchain, "[env]\nSETTING = \"value\"\n")
+
+		stdout, stderr, exitCode := toolchain.run(repo, shimScanArgs...)
+
+		Expect(marker).NotTo(BeAnExistingFile())
+		Expect(exitCode).To(BeZero(), "stdout %.300s stderr %.300s", stdout, stderr)
+		report := decodeCoachReport(stdout)
+		Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout %.300s", stdout)
+		Expect(report.ProjectCoverage.Complete).To(BeTrue(), "stdout %.600s", stdout)
+	})
 })
 
 var (
