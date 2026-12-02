@@ -3,8 +3,8 @@ import type { Project, Type } from "typescript/unstable/sync";
 
 import { containsDynamicImport } from "./reachability-dynamic.js";
 import { acceptsFunction, declaredParameterType, fillsRestParameter, takesHandlerOption } from "./reachability-parameter-type.js";
-import { optionAcceptor, writtenParameterType } from "./reachability-option-types.js";
-import { routeOptionHandlers } from "./reachability-route-options.js";
+import { optionAcceptor, writtenParameterType, writtenParameterTypeNode } from "./reachability-option-types.js";
+import { routeOptionHandlers, type OptionAcceptor } from "./reachability-route-options.js";
 import type { AstCompiler } from "./reachability-types.js";
 
 /** What the call's resolved signature says about the argument at one position. */
@@ -47,13 +47,38 @@ export function isHandlerArgument(call: astns.CallExpression, index: number, pro
   const argument = call.arguments[index];
   const position: ArgumentPosition = { declared: declaredParameterType(call, index, project, compiler), atRest: fillsRestParameter(call, index, project) };
   if (ast.isArrayLiteralExpression(argument)) return argument.elements.some((element) => isHandlerLike(element, position, project, compiler));
-  if (ast.isObjectLiteralExpression(argument)) return isHandlerOptions(argument, position.declared, writtenParameterType(call, index, project, compiler), project, compiler);
+  if (ast.isObjectLiteralExpression(argument)) {
+    const written = writtenParameterType(call, index, project, compiler);
+    return isHandlerOptions(argument, position.declared, optionAcceptor(written, writtenParameterTypeNode(call, index, project), project, compiler), project, compiler);
+  }
   return isHandlerLike(argument, position, project, compiler);
 }
 
-function isHandlerOptions(options: astns.ObjectLiteralExpression, declared: Type | undefined, written: Type | undefined, project: Project, compiler: AstCompiler): boolean {
-  if (routeOptionHandlers(options, compiler, optionAcceptor(written, project, compiler)).length > 0) return true;
+function isHandlerOptions(options: astns.ObjectLiteralExpression, declared: Type | undefined, accepts: OptionAcceptor, project: Project, compiler: AstCompiler): boolean {
+  if (routeOptionHandlers(options, compiler, accepts, (property) => holdsFunction(property, project, compiler), false).length > 0) return true;
   return declared === undefined ? options.properties.some((property) => isHandlerProperty(property, project, compiler)) : takesHandlerOption(declared, project, compiler);
+}
+
+/**
+ * Whether a property of a route-options object holds a function, a list of them, or a value the compiler cannot type. A string or
+ * an object in `handler` is no handler. Without library types every type reads as array-like, so only an object type can be a list.
+ */
+export function holdsFunction(property: astns.ObjectLiteralElementLike, project: Project, compiler: AstCompiler): boolean {
+  const { ast } = compiler;
+  if (ast.isMethodDeclaration(property)) return true;
+  const value = ast.isShorthandPropertyAssignment(property) ? property.name : ast.isPropertyAssignment(property) ? property.initializer : undefined;
+  if (value === undefined || !ast.isExpression(value)) return false;
+  if (containsDynamicImport(value, ast)) return true;
+  if (ast.isArrayLiteralExpression(value)) return value.elements.some((element) => holdsFunctionValue(element, project, compiler));
+  return holdsFunctionValue(value, project, compiler);
+}
+
+function holdsFunctionValue(value: astns.Expression, project: Project, compiler: AstCompiler): boolean {
+  const type = project.checker.getTypeAtLocation(value);
+  if (!type) return false;
+  if ((type.flags & (compiler.typeFlags.Any | compiler.typeFlags.Unknown)) !== 0) return true;
+  if (acceptsFunction(type, project, compiler)) return true;
+  return (type.flags & compiler.typeFlags.Object) !== 0 && project.checker.isArrayLikeType(type);
 }
 
 function isHandlerProperty(property: astns.ObjectLiteralElementLike, project: Project, compiler: AstCompiler): boolean {

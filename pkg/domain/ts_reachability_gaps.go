@@ -12,7 +12,7 @@ const (
 	TSGapLocalCall         = "ts_reachability_local_call_not_followed_gap"
 
 	tsHandlerDynamicImportMessagePrefix = "route handler is resolved through a dynamic import"
-	tsRouteOptionsSpreadMessagePrefix   = "route options were not followed"
+	tsRouteOptionsMessagePrefix         = "route options were not followed"
 )
 
 // IsUnenteredHandlerGap is whether d says a route handler's body was never entered by the depth-1 walk.
@@ -26,10 +26,10 @@ func IsDynamicImportCallGap(d Diagnostic) bool {
 	return d.Code == TSGapDynamicImport && !IsUnenteredHandlerGap(d)
 }
 
-// IsRouteOptionsSpreadGap is whether d says a spread in a route registration's options could not be read, so the handlers and
-// hooks it adds were not searched. It shares its code with a helper call left unfollowed and is told apart by its message.
-func IsRouteOptionsSpreadGap(d Diagnostic) bool {
-	return d.Code == TSGapLocalCall && strings.HasPrefix(d.Message, tsRouteOptionsSpreadMessagePrefix)
+// IsRouteOptionsGap is whether d says a route registration's options held a spread or a hook the search did not read, so the
+// handlers and hooks they add were not searched. It shares its code with a helper call left unfollowed and is told apart by its message.
+func IsRouteOptionsGap(d Diagnostic) bool {
+	return d.Code == TSGapLocalCall && strings.HasPrefix(d.Message, tsRouteOptionsMessagePrefix)
 }
 
 // CountDiagnostics is how many of diagnostics satisfy match.

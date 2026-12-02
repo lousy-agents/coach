@@ -3,6 +3,7 @@ import type { Project } from "typescript/unstable/sync";
 
 import type { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import { containsDynamicImport } from "./reachability-dynamic.js";
+import type { RegistrationUnit } from "./reachability-route-options.js";
 import type { AstCompiler } from "./reachability-types.js";
 import { GAP_DYNAMIC_IMPORT, GAP_LOCAL_CALL_NOT_FOLLOWED, GAP_UNRESOLVED_HANDLER } from "./reachability-registry.js";
 import { walkSourceForReachability } from "./reachability-walk.js";
@@ -10,17 +11,20 @@ import type { ProjectSnapshot } from "./vfs.js";
 
 /** Enters one handler node a registration hands the search: walks the function it names, or records why it could not. */
 export function enterHandler(
-  handler: astns.Node,
+  unit: RegistrationUnit,
   sf: astns.SourceFile,
   project: Project,
   snapshot: ProjectSnapshot,
   acc: ReachabilityAccumulator,
   compiler: AstCompiler,
 ): void {
-  if (compiler.ast.isSpreadAssignment(handler)) {
+  const handler = unit.node;
+  if (unit.bound) {
     acc.recordGap(
       GAP_LOCAL_CALL_NOT_FOLLOWED,
-      "route options were not followed: a spread in them cannot be resolved to its properties, so the handlers and hooks it adds were not searched",
+      compiler.ast.isSpreadAssignment(handler)
+        ? "route options were not followed: a spread in them cannot be resolved to its properties, so the handlers and hooks it adds were not searched"
+        : "route options were not followed: a hook in them is written through a type the search does not read, so it was not searched",
       handler,
       sf,
       snapshot,

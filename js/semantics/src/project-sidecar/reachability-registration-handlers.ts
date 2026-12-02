@@ -1,32 +1,35 @@
 import type * as astns from "typescript/unstable/ast";
 import type { Project } from "typescript/unstable/sync";
 
-import { isHandlerArgument } from "./reachability-handler-like.js";
-import { optionAcceptor, writtenParameterType } from "./reachability-option-types.js";
-import { routeOptionHandlers } from "./reachability-route-options.js";
+import { holdsFunction, isHandlerArgument } from "./reachability-handler-like.js";
+import { optionAcceptor, writtenParameterType, writtenParameterTypeNode } from "./reachability-option-types.js";
+import { routeOptionHandlers, type RegistrationUnit } from "./reachability-route-options.js";
 import type { AstCompiler } from "./reachability-types.js";
 
 /**
  * Every expression a route registration hands the search to enter: each handler-bearing argument after the path, with an array
  * literal read as its elements and a route-options object as its handler and hook properties. A value the search cannot take
- * apart (an array held in a variable, a spread, a value typed any, an object that names no handler) stays one expression, so it is
- * counted as not searched and never read as clean.
+ * apart (an array held in a variable, a value typed any, an object that names no handler) stays one expression, so it is counted
+ * as not searched and never read as clean; a hook or spread in route options it did not read is a bound, and says so.
  */
-export function registrationHandlers(call: astns.CallExpression, project: Project, compiler: AstCompiler): astns.Node[] {
-  const handlers: astns.Node[] = [];
+export function registrationHandlers(call: astns.CallExpression, project: Project, compiler: AstCompiler): RegistrationUnit[] {
+  const handlers: RegistrationUnit[] = [];
   call.arguments.forEach((argument, index) => {
-    if (index === 0 || !isHandlerArgument(call, index, project, compiler)) return;
-    handlers.push(...unitsOf(call, index, project, compiler));
+    if (index === 0) return;
+    if (compiler.ast.isObjectLiteralExpression(argument)) handlers.push(...optionsUnits(call, index, argument, project, compiler));
+    else if (isHandlerArgument(call, index, project, compiler)) handlers.push(...unitsOf(argument, compiler));
   });
   return handlers;
 }
 
-function unitsOf(call: astns.CallExpression, index: number, project: Project, compiler: AstCompiler): astns.Node[] {
-  const { ast } = compiler;
-  const argument = call.arguments[index];
-  if (ast.isArrayLiteralExpression(argument)) return [...argument.elements];
-  if (!ast.isObjectLiteralExpression(argument)) return [argument];
-  const written = writtenParameterType(call, index, project, compiler);
-  const holders = routeOptionHandlers(argument, compiler, optionAcceptor(written, project, compiler));
-  return holders.length > 0 ? holders : [argument];
+function unitsOf(argument: astns.Expression, compiler: AstCompiler): RegistrationUnit[] {
+  const nodes = compiler.ast.isArrayLiteralExpression(argument) ? [...argument.elements] : [argument];
+  return nodes.map((node) => ({ node }));
+}
+
+function optionsUnits(call: astns.CallExpression, index: number, options: astns.ObjectLiteralExpression, project: Project, compiler: AstCompiler): RegistrationUnit[] {
+  const accepts = optionAcceptor(writtenParameterType(call, index, project, compiler), writtenParameterTypeNode(call, index, project), project, compiler);
+  const units = routeOptionHandlers(options, compiler, accepts, (property) => holdsFunction(property, project, compiler), true);
+  if (units.length > 0) return units;
+  return isHandlerArgument(call, index, project, compiler) ? [{ node: options }] : [];
 }

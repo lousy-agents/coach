@@ -2,9 +2,12 @@ import { containsDynamicImport } from "./reachability-dynamic.js";
 import { GAP_DYNAMIC_IMPORT, GAP_LOCAL_CALL_NOT_FOLLOWED, GAP_UNRESOLVED_HANDLER } from "./reachability-registry.js";
 import { walkSourceForReachability } from "./reachability-walk.js";
 /** Enters one handler node a registration hands the search: walks the function it names, or records why it could not. */
-export function enterHandler(handler, sf, project, snapshot, acc, compiler) {
-    if (compiler.ast.isSpreadAssignment(handler)) {
-        acc.recordGap(GAP_LOCAL_CALL_NOT_FOLLOWED, "route options were not followed: a spread in them cannot be resolved to its properties, so the handlers and hooks it adds were not searched", handler, sf, snapshot);
+export function enterHandler(unit, sf, project, snapshot, acc, compiler) {
+    const handler = unit.node;
+    if (unit.bound) {
+        acc.recordGap(GAP_LOCAL_CALL_NOT_FOLLOWED, compiler.ast.isSpreadAssignment(handler)
+            ? "route options were not followed: a spread in them cannot be resolved to its properties, so the handlers and hooks it adds were not searched"
+            : "route options were not followed: a hook in them is written through a type the search does not read, so it was not searched", handler, sf, snapshot);
         return;
     }
     const fn = resolveHandlerFunction(handler, project, compiler);

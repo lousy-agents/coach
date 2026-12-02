@@ -55,5 +55,5 @@ func bypassRanToEnd(report *codesignal.Report) bool {
 
 // noDirectBypassFound is the claim a clean report may make about the bypass search: it ran to the end and reported nothing.
 func noDirectBypassFound(report *codesignal.Report) bool {
-	return bypassRanToEnd(report) && !hasBypassFinding(report)
+	return bypassRanToEnd(report) && !hasBypassFinding(report) && routeOptionsClause(report) == ""
 }

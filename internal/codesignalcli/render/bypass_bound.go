@@ -34,12 +34,12 @@ func bypassBoundLine(report *codesignal.Report) string {
 	if bypassBounded(report) || leftHelperCallsUnfollowed(report) {
 		line += "; " + bypassNotSearchedClause
 	}
-	for _, clause := range []string{unsearchedHandlersClause(report), dynamicImportCallsClause(report), routeOptionsSpreadClause(report)} {
+	for _, clause := range []string{unsearchedHandlersClause(report), dynamicImportCallsClause(report), routeOptionsClause(report)} {
 		if clause != "" {
 			line += "; " + clause
 		}
 	}
-	if noDirectBypassFound(report) && routeOptionsSpreadClause(report) == "" {
+	if noDirectBypassFound(report) {
 		line += "; no direct bypass found"
 	}
 	return line
