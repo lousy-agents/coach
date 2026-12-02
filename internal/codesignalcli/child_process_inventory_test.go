@@ -13,7 +13,7 @@ import (
 // a person has just approved, runs inside one.
 var childProcessStarters = map[string]string{
 	"internal/codesignalcli/gitrepo/git_command.go":         "git operates on the repository itself",
-	"internal/codesignalcli/sourcescope/go_build_target.go": "go list reads a copy of committed bytes extracted to a directory of its own, and is the go that PATH names outside the repository",
+	"internal/codesignalcli/sourcescope/go_build_target.go": "go list reads a copy of committed bytes extracted to a directory of its own, is started from another directory of its own, and is the go that PATH names outside the repository",
 	"internal/codesignalcli/subprocess/probe.go":            "the shared probe; its callers choose the directory, and none may leave it empty",
 	"internal/codesignalcli/tssetup/execute.go":             "the setup command a person has just approved, in the directory shown to them",
 	"internal/codesignalcli/tssetup/mise_install.go":        "the mise install a person has just approved",

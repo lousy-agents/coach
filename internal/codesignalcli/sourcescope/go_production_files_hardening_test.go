@@ -40,8 +40,8 @@ func TestGoListInTheSnapshotStampsNoVersionControlAndFetchesNoToolchain(t *testi
 	if err != nil {
 		t.Fatalf("go was not run: %v", err)
 	}
-	if !strings.Contains(string(ran), "args=list -buildvcs=false -deps -json ") {
-		t.Errorf("go was run as %q; want go list with -buildvcs=false, which a flag on the command line sets over GOFLAGS", ran)
+	if !strings.Contains(string(ran), "args=list -C "+snapshot+" -buildvcs=false -deps -json ") {
+		t.Errorf("go was run as %q; want go list in the snapshot with -buildvcs=false, which a flag on the command line sets over GOFLAGS", ran)
 	}
 	if !strings.Contains(string(ran), "toolchain=local\n") {
 		t.Errorf("go was run as %q; want GOTOOLCHAIN=local, whatever the caller set", ran)

@@ -150,7 +150,15 @@ var _ = Describe("the go that a --build-target runs does not read the repository
 		realGo, err := exec.LookPath("go")
 		Expect(err).NotTo(HaveOccurred(), "go is needed on PATH")
 		Expect(os.MkdirAll(dir, 0o755)).To(Succeed())
-		script := fmt.Sprintf("#!/bin/sh\nif [ -f mise.toml ] || [ -f .tool-versions ]; then echo read >> %q; fi\nexec %q \"$@\"\n", marker, realGo)
+		script := fmt.Sprintf(`#!/bin/sh
+d=$PWD
+while [ "$d" != "/" ]; do
+  [ "$d" = "$MISE_CEILING_PATHS" ] && break
+  if [ -f "$d/mise.toml" ] || [ -f "$d/.tool-versions" ]; then echo read >> %q; break; fi
+  d=$(dirname "$d")
+done
+exec %q "$@"
+`, marker, realGo)
 		Expect(os.WriteFile(filepath.Join(dir, "go"), []byte(script), 0o755)).To(Succeed())
 	}
 
@@ -172,6 +180,21 @@ var _ = Describe("the go that a --build-target runs does not read the repository
 		Expect(command.Run()).To(Succeed())
 
 		Expect(marker).To(BeAnExistingFile(), "the go of this row does not read configuration, so the row proves nothing")
+	})
+
+	It("is not started in a directory under which configuration is read, below the one the search is stopped at", func() {
+		shims := filepath.Join(GinkgoT().TempDir(), "bin")
+		versionManagerGo(shims)
+		git, err := exec.LookPath("git")
+		Expect(err).NotTo(HaveOccurred())
+		temporary := GinkgoT().TempDir()
+		Expect(os.WriteFile(filepath.Join(temporary, "mise.toml"), []byte("[tools]\ngo = \"1.25\"\n"), 0o644)).To(Succeed())
+		env := append(withoutVariable(withoutVariable(os.Environ(), "PATH"), "TMPDIR"), "PATH="+shims+":"+filepath.Dir(git), "TMPDIR="+temporary)
+
+		stdout, stderr, exitCode := runCoachBinary(commandPath, repo, env, "codesignal", "--baseline", "--build-target", "./cmd/app", "--format=json")
+
+		Expect(exitCode).To(Equal(0), "stderr: %s stdout: %.300s", stderr, stdout)
+		Expect(marker).NotTo(BeAnExistingFile(), "go was started where configuration above it is read")
 	})
 
 	It("is not started in a directory that holds the repository's configuration", func() {
