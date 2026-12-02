@@ -10,9 +10,13 @@ import (
 const extendsRoutePhrase = "If it extends another tsconfig, give it its own exclude, because it otherwise inherits that config's exclude, which may be what leaves it out."
 
 func TestTheDomainFallbackMessagesLeadWithASeparateTSConfig(t *testing.T) {
-	for _, code := range []string{domain.DiagRootSourcesUnlisted, domain.DiagLayerSourcesUnlisted, domain.DiagTestSourcesUnlisted} {
+	for code, commitPhrase := range map[string]string{
+		domain.DiagRootSourcesUnlisted:  commitFirstPhrase,
+		domain.DiagLayerSourcesUnlisted: commitFirstPhrase,
+		domain.DiagTestSourcesUnlisted:  commitNotePhrase,
+	} {
 		msg := domain.DefaultDiagnosticMessage(code)
-		if !strings.Contains(msg, separateTSConfigPhrase) || !strings.Contains(msg, commitFirstPhrase) {
+		if !strings.Contains(msg, separateTSConfigPhrase) || !strings.Contains(msg, commitPhrase) {
 			t.Errorf("%s fallback message does not name a separate tsconfig.json and the committed-HEAD rule: %s", code, msg)
 		}
 	}
@@ -42,9 +46,10 @@ func TestTheSeparateRouteSaysWhatToDoIfTheNewConfigExtendsAnother(t *testing.T) 
 	root := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "app", CandidateFiles: 1, ListedFiles: 1, UnlistedPaths: []string{"app/scripts/x.ts"}}}, nil, nil)[0].Message
 	layer := LayerSourceGapDiagnostics(Model{Coverage: Coverage{Counts: map[string]int{"tsconfig_count": 1}}, RootScopes: []RootScope{{Root: ".", UnlistedPaths: []string{"scripts/x.ts"}, CandidateFiles: 1}}}, ProjectScopePolicy{Roots: []string{"."}, Layers: []ProjectScopePolicyLayer{{Name: "tooling", Prefixes: []string{"scripts"}}}}, nil)[0].Message
 	note := testSourcesNote(3, 1).Message
+	commitPhrases := map[string]string{"root": commitFirstPhrase, "layer": commitFirstPhrase, "note": commitNotePhrase}
 	for name, msg := range map[string]string{"root": root, "layer": layer, "note": note} {
 		at := strings.Index(msg, extendsRoutePhrase)
-		if at < 0 || at > strings.Index(msg, commitFirstPhrase) {
+		if at < 0 || at > strings.Index(msg, commitPhrases[name]) {
 			t.Errorf("the %s remedy must say, before the commit sentence, what to do when the new config extends another: %s", name, msg)
 		}
 	}
