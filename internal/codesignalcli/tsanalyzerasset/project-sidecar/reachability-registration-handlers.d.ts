@@ -1,0 +1,11 @@
+import type * as astns from "typescript/unstable/ast";
+import type { Project } from "typescript/unstable/sync";
+import type { AstCompiler } from "./reachability-types.js";
+/**
+ * Every expression a route registration hands the search to enter: each handler-bearing argument after the path, with an array
+ * literal read as its elements and a route-options object as its `handler` property. A value the search cannot take apart (an
+ * array held in a variable, an object with no handler property) stays one expression, so it is counted as not searched and
+ * never read as clean.
+ */
+export declare function registrationHandlers(call: astns.CallExpression, project: Project, compiler: AstCompiler): astns.Node[];
+//# sourceMappingURL=reachability-registration-handlers.d.ts.map

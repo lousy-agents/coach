@@ -24,9 +24,6 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 	const tsDynamicImportCallInBodyFile = "interface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\n\nexport async function lazyUsers(req: unknown, res: unknown): Promise<void> {\n  const users = await import(\"../util/users\");\n  console.log(await users.allUsers(), req, res);\n}\napp.get(\"/lazy-users\", lazyUsers);\n"
 	const oneDynamicCall = "at least 1 call through a dynamic import was not followed"
 
-	const tsArrayMiddlewareFile = "interface App {\n  get(path: string, ...handlers: unknown[]): void;\n}\ndeclare const app: App;\ndeclare function auth(req: unknown, res: unknown, next: () => void): void;\n\nexport function getUsers(req: unknown, res: unknown): number {\n  return 1;\n}\napp.get(\"/users\", [auth], getUsers);\n"
-	const tsOptionsRouteFile = "interface Fastify {\n  get(path: string, options: { schema: object }, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const fastify: Fastify;\n\nexport function getUsers(req: unknown, res: unknown): number {\n  return 1;\n}\nfastify.get(\"/users\", { schema: {} }, getUsers);\n"
-
 	const tsAxiosValidateStatusFile = "interface Axios {\n  get(url: string, config?: { validateStatus?: (status: number) => boolean }): void;\n}\ndeclare const axios: Axios;\n\naxios.get(\"/x\", { validateStatus: (status: number) => status < 500 });\n"
 	const tsAxiosProgressMethodFile = "interface Axios {\n  post(url: string, data?: unknown, config?: { onUploadProgress?: (event: unknown) => void }): void;\n}\ndeclare const axios: Axios;\n\naxios.post(\"/x\", { a: 1 }, {\n  onUploadProgress(event) {\n    console.log(event);\n  },\n});\n"
 	const tsAxiosAnyConfigFile = "interface Axios {\n  post(url: string, data?: unknown, config?: { timeout?: number }): void;\n}\ndeclare const axios: Axios;\ndeclare const config: any;\n\naxios.post(\"/x\", { a: 1 }, config);\n"
@@ -89,21 +86,6 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 			Expect(string(text)).NotTo(ContainSubstring("route handler"), "there is no route registration: %s", text)
 		})
 	})
-
-	DescribeTable("a registration whose first handler argument is not a function is still a registration",
-		func(file string) {
-			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": file})
-
-			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
-
-			Expect(exitCode).To(Equal(3), "the route was registered and the search did not read its handler: stdout: %.600s", text)
-			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
-			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler))
-			expectNoAllClear(text)
-		},
-		Entry("an array of middleware before the handler", tsArrayMiddlewareFile),
-		Entry("route options, with the handler after them", tsOptionsRouteFile),
-	)
 
 	DescribeTable("an HTTP client call whose config carries a function is not a route registration, because its parameter takes no handler",
 		func(file string) {

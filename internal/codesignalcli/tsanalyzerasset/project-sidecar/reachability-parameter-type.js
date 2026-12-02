@@ -7,7 +7,10 @@ export function declaredParameterType(call, index, project) {
     const signature = project.checker.getResolvedSignature(call);
     return signature === undefined ? undefined : project.checker.getParameterType(signature, index);
 }
-/** Whether a value of this type can be called, directly or as a member of a union or an array of them. */
+/**
+ * Whether a value of this type can be called, directly or as a member of a union. An array of them is not read, because the
+ * compiler API resolves no element type for an array reference; arrays are decided by the parameter that takes them.
+ */
 export function acceptsFunction(type, project, compiler, depth = 0) {
     if (type === undefined)
         return false;
@@ -19,9 +22,7 @@ export function acceptsFunction(type, project, compiler, depth = 0) {
     if ((nonNull.flags & compiler.typeFlags.Union) !== 0) {
         return nonNull.getTypes().some((member) => acceptsFunction(member, project, compiler, depth + 1));
     }
-    if (!project.checker.isArrayLikeType(nonNull))
-        return false;
-    return project.checker.getIndexInfosOfType(nonNull).some((info) => acceptsFunction(info.valueType, project, compiler, depth + 1));
+    return false;
 }
 /** Whether a parameter of this type takes route options that carry the handler, as a Fastify `{ handler }` does. */
 export function takesHandlerOption(declared, project, compiler) {

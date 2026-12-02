@@ -14,7 +14,13 @@ function isHandlerLike(argument, declared, signatureResolved, project, compiler)
         return !signatureResolved;
     if ((type.flags & compiler.typeFlags.Any) !== 0)
         return signatureResolved ? acceptsFunction(declared, project, compiler) : true;
-    return acceptsFunction(type, project, compiler);
+    if (acceptsFunction(type, project, compiler))
+        return true;
+    return project.checker.isArrayLikeType(type) && (signatureResolved ? takesArrayOrFunction(declared, project, compiler) : true);
+}
+/** A rest parameter reaches the call as its array type, so an array argument fits a parameter that is an array or takes a function. */
+function takesArrayOrFunction(declared, project, compiler) {
+    return declared !== undefined && (project.checker.isArrayLikeType(declared) || acceptsFunction(declared, project, compiler));
 }
 /**
  * Whether the argument at index, after the path, can hold a route handler: a handler itself, an array of them (Express

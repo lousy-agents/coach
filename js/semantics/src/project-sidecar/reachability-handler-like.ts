@@ -16,7 +16,13 @@ function isHandlerLike(argument: astns.Expression, declared: Type | undefined, s
   const type = project.checker.getTypeAtLocation(argument);
   if (!type) return !signatureResolved;
   if ((type.flags & compiler.typeFlags.Any) !== 0) return signatureResolved ? acceptsFunction(declared, project, compiler) : true;
-  return acceptsFunction(type, project, compiler);
+  if (acceptsFunction(type, project, compiler)) return true;
+  return project.checker.isArrayLikeType(type) && (signatureResolved ? takesArrayOrFunction(declared, project, compiler) : true);
+}
+
+/** A rest parameter reaches the call as its array type, so an array argument fits a parameter that is an array or takes a function. */
+function takesArrayOrFunction(declared: Type | undefined, project: Project, compiler: AstCompiler): boolean {
+  return declared !== undefined && (project.checker.isArrayLikeType(declared) || acceptsFunction(declared, project, compiler));
 }
 
 /**

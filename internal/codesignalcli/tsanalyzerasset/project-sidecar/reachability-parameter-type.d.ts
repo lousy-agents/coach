@@ -6,7 +6,10 @@ import type { AstCompiler } from "./reachability-types.js";
  * signature (an unresolved receiver), where the argument's own shape is all there is to read.
  */
 export declare function declaredParameterType(call: astns.CallExpression, index: number, project: Project): Type | undefined;
-/** Whether a value of this type can be called, directly or as a member of a union or an array of them. */
+/**
+ * Whether a value of this type can be called, directly or as a member of a union. An array of them is not read, because the
+ * compiler API resolves no element type for an array reference; arrays are decided by the parameter that takes them.
+ */
 export declare function acceptsFunction(type: Type | undefined, project: Project, compiler: AstCompiler, depth?: number): boolean;
 /** Whether a parameter of this type takes route options that carry the handler, as a Fastify `{ handler }` does. */
 export declare function takesHandlerOption(declared: Type, project: Project, compiler: AstCompiler): boolean;
