@@ -14,6 +14,4 @@ export declare function fillsRestParameter(call: astns.CallExpression, index: nu
  * compiler API resolves no element type for an array reference; arrays are decided by the parameter that takes them.
  */
 export declare function acceptsFunction(type: Type | undefined, project: Project, compiler: AstCompiler, depth?: number): boolean;
-/** Whether a parameter of this type takes route options that carry the handler, as a Fastify `{ handler }` does. */
-export declare function takesHandlerOption(declared: Type, project: Project, compiler: AstCompiler): boolean;
 //# sourceMappingURL=reachability-parameter-type.d.ts.map

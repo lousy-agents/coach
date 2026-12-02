@@ -2,10 +2,8 @@ import type * as astns from "typescript/unstable/ast";
 import type { Project, Type } from "typescript/unstable/sync";
 
 import { containsDynamicImport } from "./reachability-dynamic.js";
-import { acceptsFunction, declaredParameterType, fillsRestParameter, takesHandlerOption } from "./reachability-parameter-type.js";
-import { holdsFunction } from "./reachability-holds-function.js";
-import { optionAcceptor, writtenParameterTypeNode } from "./reachability-written-type.js";
-import { routeOptionHandlers, type OptionAcceptor } from "./reachability-route-options.js";
+import { acceptsFunction, declaredParameterType, fillsRestParameter } from "./reachability-parameter-type.js";
+import { routeOptionUnits } from "./reachability-route-options.js";
 import type { AstCompiler } from "./reachability-types.js";
 
 /** What the call's resolved signature says about the argument at one position. */
@@ -39,30 +37,16 @@ function takesArrayOrFunction(declared: Type | undefined, project: Project, comp
 
 /**
  * Whether the argument at index, after the path, can hold a route handler: a handler itself, an array of them (Express
- * middleware, spread or not), or route options that carry a handler or a hook (a Fastify `{ handler }`, `{ preHandler }`). The
- * decision rests on the resolved signature, so a config object that merely has a function in it (an HTTP client's
- * `validateStatus`) is no registration. Where no signature resolved, an object with a function in it still counts.
+ * middleware, spread or not), or route options that write a handler, a hook, or anything the search cannot take apart. An
+ * object is decided by what it writes, never by the parameter type that takes it.
  */
 export function isHandlerArgument(call: astns.CallExpression, index: number, project: Project, compiler: AstCompiler): boolean {
   const { ast } = compiler;
   const argument = call.arguments[index];
+  if (ast.isObjectLiteralExpression(argument)) return routeOptionUnits(argument, compiler).length > 0;
   const position: ArgumentPosition = { declared: declaredParameterType(call, index, project, compiler), atRest: fillsRestParameter(call, index, project) };
   if (ast.isArrayLiteralExpression(argument)) return argument.elements.some((element) => isHandlerLike(element, position, project, compiler));
-  if (ast.isObjectLiteralExpression(argument)) {
-    return isHandlerOptions(argument, position.declared, optionAcceptor(writtenParameterTypeNode(call, index, project), project, compiler), project, compiler);
-  }
   return isHandlerLike(argument, position, project, compiler);
-}
-
-function isHandlerOptions(options: astns.ObjectLiteralExpression, declared: Type | undefined, accepts: OptionAcceptor, project: Project, compiler: AstCompiler): boolean {
-  if (routeOptionHandlers(options, compiler, accepts, (property) => holdsFunction(property, project, compiler), false).length > 0) return true;
-  return declared === undefined ? options.properties.some((property) => isHandlerProperty(property, project, compiler)) : takesHandlerOption(declared, project, compiler);
-}
-
-function isHandlerProperty(property: astns.ObjectLiteralElementLike, project: Project, compiler: AstCompiler): boolean {
-  const { ast } = compiler;
-  if (ast.isMethodDeclaration(property)) return true;
-  return ast.isPropertyAssignment(property) && isHandlerLike(property.initializer, { declared: undefined, atRest: false }, project, compiler);
 }
 
 /** Whether the receiver's type has the method the call names, as an Express app, a router and an HTTP client all do. */

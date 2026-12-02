@@ -1,22 +1,18 @@
 import type * as astns from "typescript/unstable/ast";
 import type { AstCompiler } from "./reachability-types.js";
-/** The properties of a route-options object that hold code a request runs: Fastify's handler and its lifecycle hooks. */
-export declare const ROUTE_OPTION_HANDLERS: Set<string>;
-/** What the callee's written options parameter lists itself: the only way a hook in the options is followed rather than bounded. */
-export interface OptionAcceptor {
-    lists(name: string): boolean;
-}
-/** A node a route registration hands the search; bound when the search did not read what it stands for and says so instead. */
+/** The keys of a route-options object that hold a handler or a hook, Fastify's among them. */
+export declare const ROUTE_OPTION_HANDLERS: ReadonlySet<string>;
+/** One expression a route registration hands the search to enter. */
 export interface RegistrationUnit {
     node: astns.Node;
-    bound?: boolean;
 }
 /**
- * The nodes in a route-options object that hold a handler or a hook. A `handler` key holding a function is followed, and so is
- * each function-valued hook beside it. Without one, a hook is followed only when another argument decides the call is a route
- * registration and the written parameter type lists the hook itself. Any other property holding a function, and any spread, is a
- * bound: the search did not read it, and says so. An object with neither is plain data and yields nothing.
+ * What the search enters in a route-options object. Only what the object writes decides, never the declared type of the
+ * parameter that takes it: a `handler` or hook-named key holding a function, a name, or a list of them is entered, and so is
+ * the handler a key holds by name. Any other property that is not literal data (a spread, a variable, a call, a function under
+ * another key) leaves the object as one expression the search cannot take apart, which is counted as not searched, as an
+ * object argument is on main. An object written only with literal data yields nothing.
  */
-export declare function routeOptionHandlers(options: astns.ObjectLiteralExpression, compiler: AstCompiler, accepts: OptionAcceptor, holdsFunction: (property: astns.ObjectLiteralElementLike) => boolean, decidedByAnotherArgument: boolean): RegistrationUnit[];
+export declare function routeOptionUnits(options: astns.ObjectLiteralExpression, compiler: AstCompiler): RegistrationUnit[];
 export declare function propertyNameText(property: astns.ObjectLiteralElementLike, compiler: AstCompiler): string | undefined;
 //# sourceMappingURL=reachability-route-options.d.ts.map

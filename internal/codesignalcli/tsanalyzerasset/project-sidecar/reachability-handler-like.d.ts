@@ -3,9 +3,8 @@ import type { Project } from "typescript/unstable/sync";
 import type { AstCompiler } from "./reachability-types.js";
 /**
  * Whether the argument at index, after the path, can hold a route handler: a handler itself, an array of them (Express
- * middleware, spread or not), or route options that carry a handler or a hook (a Fastify `{ handler }`, `{ preHandler }`). The
- * decision rests on the resolved signature, so a config object that merely has a function in it (an HTTP client's
- * `validateStatus`) is no registration. Where no signature resolved, an object with a function in it still counts.
+ * middleware, spread or not), or route options that write a handler, a hook, or anything the search cannot take apart. An
+ * object is decided by what it writes, never by the parameter type that takes it.
  */
 export declare function isHandlerArgument(call: astns.CallExpression, index: number, project: Project, compiler: AstCompiler): boolean;
 /** Whether the receiver's type has the method the call names, as an Express app, a router and an HTTP client all do. */

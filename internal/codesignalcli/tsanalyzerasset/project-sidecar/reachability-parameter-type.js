@@ -51,10 +51,4 @@ export function acceptsFunction(type, project, compiler, depth = 0) {
     }
     return false;
 }
-/** Whether a parameter of this type takes route options that carry the handler, as a Fastify `{ handler }` does. */
-export function takesHandlerOption(declared, project, compiler) {
-    const nonNull = project.checker.getNonNullableType(declared) ?? declared;
-    const property = project.checker.getPropertyOfType(nonNull, "handler");
-    return property !== undefined && acceptsFunction(project.checker.getTypeOfSymbol(property), project, compiler);
-}
 //# sourceMappingURL=reachability-parameter-type.js.map
