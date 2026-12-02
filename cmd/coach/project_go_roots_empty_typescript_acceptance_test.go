@@ -135,6 +135,12 @@ var _ = Describe("project_roots_empty names the TypeScript a Go analysis found i
 		Expect(messageFor(repo)).To(Equal("the policy's roots [missing, web] hold no Go module: no go.mod sits at or under them; the roots hold TypeScript source (web/a.ts)" + nextStep + closing))
 	})
 
+	It("names no tsconfig.json that sits only under a dot-prefixed directory below a root", func() {
+		repo := typeScriptTree(map[string]string{".tools/tsconfig.json": "{}\n"})
+
+		Expect(messageFor(repo)).To(Equal(noModule + closing))
+	})
+
 	It("keeps exit 0 under the default flags and exits 3 with --fail-on-incomplete-coverage, as for any incomplete coverage", func() {
 		repo := typeScriptTree(map[string]string{"tsconfig.json": "{}\n", "src/index.ts": "export const x = 1;\n"})
 
