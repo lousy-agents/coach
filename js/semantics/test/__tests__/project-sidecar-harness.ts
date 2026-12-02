@@ -3,7 +3,7 @@
  * project-sidecar.test.ts so the suite file stays below cognitive-complexity
  * thresholds while this helper owns the process I/O state machine.
  */
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -90,7 +90,7 @@ let nextId = 1;
 
 type PartialRequest = Omit<WireRequest, "version" | "op" | "id"> & Partial<Pick<WireRequest, "version" | "op" | "id">>;
 
-interface SidecarRun {
+export interface SidecarRun {
   exitCode: number | null;
   stdout: string;
   stderr: string;
@@ -105,20 +105,38 @@ export function runSidecar(
     args === undefined
       ? [`--compiler-module=${DEFAULT_COMPILER_MODULE}`, `--native-package=${DEFAULT_NATIVE_PACKAGE}`]
       : [...args];
-  return spawnAndCollect(fullRequest(request), env, argv).then(readResponse);
+  return spawnAndCollect(BIN_PATH, fullRequest(request), env, argv).then(readResponse);
+}
+
+/** Like `runSidecar`, with a budget the caller picks, so a hung sidecar fails the row inside the row's own timeout. */
+export function runSidecarWithin(
+  budgetMs: number,
+  request: PartialRequest,
+): Promise<{ response: WireResponse; rawLine: string; exitCode: number | null }> {
+  const argv = [`--compiler-module=${DEFAULT_COMPILER_MODULE}`, `--native-package=${DEFAULT_NATIVE_PACKAGE}`];
+  return spawnAndCollect(BIN_PATH, fullRequest(request), undefined, argv, budgetMs).then(readResponse);
 }
 
 export function spawnSidecarWithoutResponse(request: PartialRequest, args: readonly string[]): Promise<SidecarRun> {
-  return spawnAndCollect(fullRequest(request), undefined, args);
+  return spawnAndCollect(BIN_PATH, fullRequest(request), undefined, args);
 }
 
 function fullRequest(request: PartialRequest): WireRequest {
   return { version: 1, op: "analyze_project", id: nextId++, ...request };
 }
 
-function spawnAndCollect(request: WireRequest, env?: Record<string, string>, args?: readonly string[]): Promise<SidecarRun> {
+export const SIDECAR_BUDGET_MS = 30000;
+
+export function spawnAndCollect(
+  binPath: string,
+  request: WireRequest,
+  env?: Record<string, string>,
+  args?: readonly string[],
+  budgetMs = SIDECAR_BUDGET_MS,
+): Promise<SidecarRun> {
   return new Promise((resolve, reject) => {
-    const child = spawn(BIN_PATH, args ? [...args] : [], {
+    const child = spawn(binPath, args ? [...args] : [], {
+      detached: true,
       stdio: ["pipe", "pipe", "pipe"],
       env: { ...process.env, ...env },
     });
@@ -129,15 +147,15 @@ function spawnAndCollect(request: WireRequest, env?: Record<string, string>, arg
       if (settled) return;
       settled = true;
       clearTimeout(budget);
+      killProcessGroup(child);
       fn();
     };
 
     const budget = setTimeout(() => {
       finish(() => {
-        child.kill("SIGKILL");
         reject(new Error(`sidecar did not exit within the test budget; stderr so far: ${buckets.stderr}`));
       });
-    }, 30000);
+    }, budgetMs);
     budget.unref();
 
     child.stdout.setEncoding("utf8");
@@ -154,6 +172,16 @@ function spawnAndCollect(request: WireRequest, env?: Record<string, string>, arg
     child.stdin.write(`${JSON.stringify(request)}\n`);
     child.stdin.end();
   });
+}
+
+/** The sidecar starts a native compiler that inherits its pipes: killing only the sidecar leaves that child holding them, and `node --test` waits for it. */
+function killProcessGroup(child: ChildProcess): void {
+  if (child.pid === undefined) return;
+  try {
+    process.kill(-child.pid, "SIGKILL");
+  } catch {
+    // The group is already gone.
+  }
 }
 
 function readResponse(run: SidecarRun): { response: WireResponse; rawLine: string; exitCode: number | null } {

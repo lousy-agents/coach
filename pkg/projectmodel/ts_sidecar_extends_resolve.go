@@ -10,6 +10,9 @@ import (
 // or the path with ".json" appended when the literal path is not a file. A target outside the snapshot, or under
 // node_modules, is never forwarded.
 func resolveExtendsTarget(snapshot fs.FS, dir, spec string) (string, bool) {
+	if spec == "." || spec == ".." {
+		return resolveDirectoryExtends(snapshot, path.Join(dir, spec))
+	}
 	target := path.Join(dir, spec)
 	if !isForwardableTarget(target) {
 		return "", false

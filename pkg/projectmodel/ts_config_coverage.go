@@ -15,15 +15,20 @@ func coveringConfig(configPath string, text []byte, paths []string, referenced b
 	}
 }
 
-// configCoversAll reports whether the config at configPath, which lists files of its own, reaches every path: its include
-// and files entries are the patterns, and an absent include and files means everything beneath its directory.
+// configCoversAll reports whether the config at configPath, which lists files of its own, reaches every path: an include
+// entry is a pattern, a files entry is a literal path that the config reaches exactly, and a config with neither include
+// nor files reaches everything beneath its directory.
 func configCoversAll(configPath string, text []byte, paths []string) bool {
 	if _, solution := solutionReferences(string(text)); solution || len(paths) == 0 || inheritsPatterns(string(text)) {
 		return false
 	}
-	patterns := coveragePatterns(string(text))
 	dir := path.Dir(configPath)
+	listed := listedFilePaths(dir, string(text))
+	patterns := includePatternsOf(string(text))
 	for _, p := range paths {
+		if listed[p] {
+			continue
+		}
 		rel, ok := relativeToDir(dir, p)
 		if !ok || !anyIncludeMatches(patterns, rel) {
 			return false

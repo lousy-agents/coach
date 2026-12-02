@@ -17,20 +17,18 @@ var (
 	quotedValue      = regexp.MustCompile(`"((?:[^"\\]|\\.)*)"`)
 )
 
-func coveragePatterns(text string) []string {
+// includePatternsOf are the config's include entries, which tsc reads as globs. A config with neither include nor files
+// reaches everything beneath its directory. A files entry is a literal path, so it is not a pattern here.
+func includePatternsOf(text string) []string {
 	hasInclude := configInclude.MatchString(text)
-	hasFiles := configFiles.MatchString(text)
-	if !hasInclude && !hasFiles {
+	if !hasInclude && !configFiles.MatchString(text) {
 		return []string{"**/*"}
 	}
-	var patterns []string
-	if match := configInclude.FindStringSubmatch(text); match != nil {
-		patterns = append(patterns, quotedValues(match[1])...)
+	match := configInclude.FindStringSubmatch(text)
+	if match == nil {
+		return nil
 	}
-	if match := configFiles.FindStringSubmatch(text); match != nil {
-		patterns = append(patterns, quotedValues(match[1])...)
-	}
-	return patterns
+	return quotedValues(match[1])
 }
 
 func quotedValues(list string) []string {
