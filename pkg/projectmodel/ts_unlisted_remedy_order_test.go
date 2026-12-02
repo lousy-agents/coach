@@ -10,9 +10,13 @@ import (
 const extendsRoutePhrase = "If it extends another tsconfig, give it its own exclude, because it otherwise inherits that config's exclude, which may be what leaves it out."
 
 func TestTheDomainFallbackMessagesLeadWithASeparateTSConfig(t *testing.T) {
-	for _, code := range []string{domain.DiagRootSourcesUnlisted, domain.DiagLayerSourcesUnlisted, domain.DiagTestSourcesUnlisted} {
+	for code, commitPhrase := range map[string]string{
+		domain.DiagRootSourcesUnlisted:  commitFirstPhrase,
+		domain.DiagLayerSourcesUnlisted: commitFirstPhrase,
+		domain.DiagTestSourcesUnlisted:  commitNotePhrase,
+	} {
 		msg := domain.DefaultDiagnosticMessage(code)
-		if !strings.Contains(msg, separateTSConfigPhrase) || !strings.Contains(msg, commitFirstPhrase) {
+		if !strings.Contains(msg, separateTSConfigPhrase) || !strings.Contains(msg, commitPhrase) {
 			t.Errorf("%s fallback message does not name a separate tsconfig.json and the committed-HEAD rule: %s", code, msg)
 		}
 	}
