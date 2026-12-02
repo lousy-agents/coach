@@ -26,17 +26,16 @@ func readConfigIn(t *testing.T, name string, prepare func(path string)) (tsConfi
 	return readTSConfigFile(root, path)
 }
 
-func TestAConfigAtTheCapIsReadAndOneByteOverIsNot(t *testing.T) {
-	write := func(size int) func(string) {
-		return func(path string) {
-			if err := os.WriteFile(path, []byte(jsonConfigOfSize(size)), 0o644); err != nil {
-				t.Fatal(err)
-			}
-		}
+func writeConfigOfSize(t *testing.T, path string, size int) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(jsonConfigOfSize(size)), 0o644); err != nil {
+		t.Fatal(err)
 	}
+}
 
-	_, atCapFound, atCapErr := readConfigIn(t, "tsconfig.json", write(boundedfs.MaxConfigBytes))
-	_, overFound, overErr := readConfigIn(t, "tsconfig.json", write(boundedfs.MaxConfigBytes+1))
+func TestAConfigAtTheCapIsReadAndOneByteOverIsNot(t *testing.T) {
+	_, atCapFound, atCapErr := readConfigIn(t, "tsconfig.json", func(path string) { writeConfigOfSize(t, path, boundedfs.MaxConfigBytes) })
+	_, overFound, overErr := readConfigIn(t, "tsconfig.json", func(path string) { writeConfigOfSize(t, path, boundedfs.MaxConfigBytes+1) })
 
 	if atCapErr != nil || !atCapFound {
 		t.Errorf("a config of exactly %d bytes = (found %v, %v), want it read", boundedfs.MaxConfigBytes, atCapFound, atCapErr)
