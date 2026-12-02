@@ -77,6 +77,7 @@ func buildTypeScriptModel(ctx context.Context, analyzer tsProjectAnalyzer, snaps
 		model = modelFromTSSidecarResponse(meta, opts, resp, files)
 	}
 	model = nameTSConfigOutsideRoots(model, snapshot, opts.Roots)
+	model = applyTSConfigSymlinkCauses(model, input.symlinkCauses)
 	if truncated {
 		model = applyTSSidecarInputBudgetTruncation(model)
 	}

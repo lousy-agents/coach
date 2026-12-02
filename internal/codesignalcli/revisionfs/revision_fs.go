@@ -26,6 +26,7 @@ type revisionFS struct {
 	isDir    map[string]bool
 	isFile   map[string]bool
 	notBlob  map[string]bool
+	symlinks map[string]bool
 	sizes    map[string]int64
 	children map[string][]fs.DirEntry
 }
@@ -102,6 +103,7 @@ func newThrough(run snapshotRunner, dir, revision string) (fs.FS, error) {
 		blobs:    newBlobReads(dir, revision),
 		isFile:   map[string]bool{},
 		notBlob:  map[string]bool{},
+		symlinks: map[string]bool{},
 		sizes:    map[string]int64{},
 	}
 	runtime.AddCleanup(fsys, (*blobReads).close, fsys.blobs)
@@ -117,6 +119,7 @@ func newThrough(run snapshotRunner, dir, revision string) (fs.FS, error) {
 		}
 		fsys.isFile[listed.path] = true
 		fsys.notBlob[listed.path] = listed.kind != "blob"
+		fsys.symlinks[listed.path] = listed.symlink
 		fsys.sizes[listed.path] = listed.size
 		paths.add(listed.path)
 	}
