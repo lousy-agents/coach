@@ -32,7 +32,7 @@ var _ = Describe("layer membership: how many project files under the configured 
 
 			scope := scopeOf(model, []string{"."}, layers)
 
-			Expect(scope.LayerMembership).To(Equal(&domain.LayerMembership{AnalyzedFiles: 3, FilesOutsideLayers: 1}))
+			Expect(scope.LayerMembership).To(Equal(&domain.LayerMembership{AnalyzedFiles: 3, FilesOutsideLayers: 1, OutsideFiles: []string{"util/misc.ts"}}))
 		})
 
 		It("counts a file once when nested roots both analyze it", func() {
@@ -43,7 +43,7 @@ var _ = Describe("layer membership: how many project files under the configured 
 
 			scope := scopeOf(model, []string{".", "services/payments"}, layers)
 
-			Expect(scope.LayerMembership).To(Equal(&domain.LayerMembership{AnalyzedFiles: 2, FilesOutsideLayers: 1}),
+			Expect(scope.LayerMembership).To(Equal(&domain.LayerMembership{AnalyzedFiles: 2, FilesOutsideLayers: 1, OutsideFiles: []string{"util/misc.ts"}}),
 				"the same file reported by two nested roots is one analyzed file, not two")
 		})
 
@@ -94,7 +94,7 @@ var _ = Describe("layer membership: how many project files under the configured 
 			It("counts every file when nothing was truncated", func() {
 				scope := scopeOf(buildWith(projectmodel.GoBudgets{}), []string{"."}, layers)
 
-				Expect(scope.LayerMembership).To(Equal(&domain.LayerMembership{AnalyzedFiles: 3, FilesOutsideLayers: 2}))
+				Expect(scope.LayerMembership).To(Equal(&domain.LayerMembership{AnalyzedFiles: 3, FilesOutsideLayers: 2, OutsideFiles: []string{"util/a.ts", "util/b.ts"}}))
 			})
 
 			It("does not compute a count, because the analyzer's counts and paths agree yet both omit the skipped tail", func() {
@@ -126,7 +126,7 @@ var _ = Describe("layer membership: how many project files under the configured 
 
 			scope := scopeOf(model, []string{".", "pkg"}, []projectmodel.ProjectScopePolicyLayer{{Name: "pkg", Prefixes: []string{"pkg"}}})
 
-			Expect(scope.LayerMembership).To(Equal(&domain.LayerMembership{AnalyzedFiles: 2, FilesOutsideLayers: 1}),
+			Expect(scope.LayerMembership).To(Equal(&domain.LayerMembership{AnalyzedFiles: 2, FilesOutsideLayers: 1, OutsideFiles: []string{"util/b.ts"}}),
 				"the count was fully known; Go counts the same nesting")
 		})
 
@@ -195,7 +195,7 @@ var _ = Describe("layer membership: how many project files under the configured 
 			Entry("files in one package directory are in or out together",
 				[]string{"pkg/db/db.go", "pkg/db/query.go", "pkg/other/o.go"},
 				[]projectmodel.ProjectScopePolicyLayer{{Name: "db", Prefixes: []string{"pkg/db"}}},
-				domain.LayerMembership{AnalyzedFiles: 3, FilesOutsideLayers: 1}),
+				domain.LayerMembership{AnalyzedFiles: 3, FilesOutsideLayers: 1, OutsideFiles: []string{"pkg/other"}}),
 			Entry("a prefix contains its subdirectories",
 				[]string{"pkg/db/sub/x.go"},
 				[]projectmodel.ProjectScopePolicyLayer{{Name: "db", Prefixes: []string{"pkg/db"}}},
@@ -203,7 +203,7 @@ var _ = Describe("layer membership: how many project files under the configured 
 			Entry("a prefix that only shares a name stem does not contain the directory",
 				[]string{"pkg/dbx/x.go"},
 				[]projectmodel.ProjectScopePolicyLayer{{Name: "db", Prefixes: []string{"pkg/db"}}},
-				domain.LayerMembership{AnalyzedFiles: 1, FilesOutsideLayers: 1}),
+				domain.LayerMembership{AnalyzedFiles: 1, FilesOutsideLayers: 1, OutsideFiles: []string{"pkg/dbx"}}),
 			Entry("the prefix . contains every directory, including the root",
 				[]string{"main.go", "pkg/db/db.go"},
 				[]projectmodel.ProjectScopePolicyLayer{{Name: "all", Prefixes: []string{"."}}},
@@ -211,11 +211,11 @@ var _ = Describe("layer membership: how many project files under the configured 
 			Entry("a prefix that names a file never contains a package directory",
 				[]string{"pkg/db/db.go"},
 				[]projectmodel.ProjectScopePolicyLayer{{Name: "db", Prefixes: []string{"pkg/db/db.go"}}},
-				domain.LayerMembership{AnalyzedFiles: 1, FilesOutsideLayers: 1}),
+				domain.LayerMembership{AnalyzedFiles: 1, FilesOutsideLayers: 1, OutsideFiles: []string{"pkg/db"}}),
 			Entry("a root-level file is outside a layer that does not use .",
 				[]string{"main.go"},
 				[]projectmodel.ProjectScopePolicyLayer{{Name: "db", Prefixes: []string{"pkg/db"}}},
-				domain.LayerMembership{AnalyzedFiles: 1, FilesOutsideLayers: 1}),
+				domain.LayerMembership{AnalyzedFiles: 1, FilesOutsideLayers: 1, OutsideFiles: []string{"."}}),
 		)
 
 		It("does not compute a count when the policy declares no layers", func() {

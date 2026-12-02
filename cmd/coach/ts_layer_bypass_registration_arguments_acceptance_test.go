@@ -48,6 +48,38 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 	const tsTemplatePathWithSubstitutionFile = prismaHead + handlerArrayApp + bypassHandler + "const id = 1;\napp.get(`/users/${id}`, getUsers);\n"
 	const tsClientHookNamedOptionFile = "interface Client {\n  get(url: string, options?: { timeout?: number }): void;\n}\ndeclare const client: Client;\n\nclient.get(\"/x\", { onResponse: () => 1 });\n"
 
+	const fastifyOptionsObjectApp = "interface Fastify {\n  get(path: string, options: object): void;\n}\ndeclare const fastify: Fastify;\n\n"
+	const fastifyEmptyOptionsApp = "interface Fastify {\n  get(path: string, options: {}): void;\n}\ndeclare const fastify: Fastify;\n\n"
+	const fastifyUnionOptionsApp = "type Handler = (req: unknown, res: unknown) => void;\ninterface Fastify {\n  get(path: string, options: { handler: Handler } | { preHandler: Handler; handler: Handler }): void;\n}\ndeclare const fastify: Fastify;\n\n"
+	const fastifyStringUnionOptionsApp = "type Handler = (req: unknown, res: unknown) => void;\ninterface Fastify {\n  get(path: string, options: string | { preHandler?: Handler; handler: Handler }): void;\n}\ndeclare const fastify: Fastify;\n\n"
+	const fastifyThreeArgApp = "type Handler = (req: unknown, res: unknown) => void;\ninterface Fastify {\n  get(path: string, options: { schema?: object; preHandler?: Handler }, handler: Handler): void;\n}\ndeclare const fastify: Fastify;\n\n"
+	const fastifyClosedOptionsApp = "interface Fastify {\n  get(path: string, options: { schema?: object }): void;\n}\ndeclare const fastify: Fastify;\n\n"
+	const tsHandlerInClosedOptionsFile = prismaHead + fastifyClosedOptionsApp + bypassHandler + "fastify.get(\"/users\", { handler: getUsers });\n"
+	const tsHandlerIntoObjectOptionsFile = prismaHead + fastifyOptionsObjectApp + bypassHandler + "fastify.get(\"/users\", { handler: getUsers });\n"
+	const tsHandlerIntoEmptyOptionsFile = prismaHead + fastifyEmptyOptionsApp + bypassHandler + "fastify.get(\"/users\", { handler: getUsers });\n"
+	const fastifyErrorHandlerUnionApp = "type Handler = (req: unknown, res: unknown) => void;\ninterface Fastify {\n  get(path: string, options: { handler: Handler } | { errorHandler: Handler; handler: Handler }): void;\n}\ndeclare const fastify: Fastify;\n\n"
+	const tsErrorHandlerInUnionOptionsFile = prismaHead + fastifyErrorHandlerUnionApp + bypassHandler + okHandler + "fastify.get(\"/users\", { errorHandler: getUsers, handler: ok });\n"
+	const tsHookInUnionOptionsFile = prismaHead + fastifyUnionOptionsApp + bypassHandler + okHandler + "fastify.get(\"/users\", { preHandler: getUsers, handler: ok });\n"
+	const tsHookInStringUnionOptionsFile = prismaHead + fastifyStringUnionOptionsApp + bypassHandler + okHandler + "fastify.get(\"/users\", { preHandler: getUsers, handler: ok });\n"
+	const tsStringKeyHookFile = prismaHead + hookedOptionsApp + bypassHandler + okHandler + "fastify.get(\"/users\", { \"preHandler\": getUsers, handler: ok });\n"
+	const tsLoneSpreadInThreeArgFile = prismaHead + fastifyThreeArgApp + bypassHandler + okHandler + "const base = { preHandler: getUsers };\nfastify.get(\"/users\", { ...base }, ok);\n"
+	const tsSpreadWithSchemaInThreeArgFile = prismaHead + fastifyThreeArgApp + bypassHandler + okHandler + "const base = { preHandler: getUsers };\nfastify.get(\"/users\", { ...base, schema: {} }, ok);\n"
+	const tsUnknownTypedHandlerIntoUnknownRestFile = prismaHead + unknownRestApp + bypassHandler + "const h: unknown = getUsers;\napp.get(\"/users\", h);\n"
+
+	const fastifyIntersectionApp = "type Handler = (req: unknown, res: unknown) => void;\ninterface Fastify {\n  get(path: string, options: { schema?: object } & { preHandler?: Handler; handler: Handler }): void;\n}\ndeclare const fastify: Fastify;\n\n"
+	const fastifyIntersectionThreeArgApp = "type Handler = (req: unknown, res: unknown) => void;\ninterface Fastify {\n  get(path: string, options: { schema?: object } & { preHandler?: Handler }, handler: Handler): void;\n}\ndeclare const fastify: Fastify;\n\n"
+	const tsHookInIntersectionOptionsFile = prismaHead + fastifyIntersectionApp + bypassHandler + okHandler + "fastify.get(\"/users\", { preHandler: getUsers, handler: ok });\n"
+	const tsHookInIntersectionThreeArgFile = prismaHead + fastifyIntersectionThreeArgApp + bypassHandler + okHandler + "fastify.get(\"/users\", { preHandler: getUsers }, ok);\n"
+	const tsLoneSpreadInIntersectionThreeArgFile = prismaHead + fastifyIntersectionThreeArgApp + bypassHandler + okHandler + "const base = { preHandler: getUsers };\nfastify.get(\"/users\", { ...base }, ok);\n"
+	const fastifyEmptyOptionsApp2 = "interface Fastify {\n  get(path: string, options: {}): void;\n}\ndeclare const fastify: Fastify;\n\n"
+	const tsHookAndHandlerIntoEmptyOptionsFile = prismaHead + fastifyEmptyOptionsApp2 + bypassHandler + okHandler + "fastify.get(\"/users\", { preHandler: getUsers, handler: ok });\n"
+	const fastifyHandlerIndexApp = "type Handler = (req: unknown, res: unknown) => void;\ninterface Fastify {\n  get(path: string, options: { [key: string]: Handler }): void;\n}\ndeclare const fastify: Fastify;\n\n"
+	const tsLoneSpreadIntoHandlerIndexFile = prismaHead + fastifyHandlerIndexApp + bypassHandler + "const base = { preHandler: getUsers };\nfastify.get(\"/users\", { ...base });\n"
+	clientFile := func(bodyType, call string) string {
+		return "interface Api {\n  post(path: string, body: " + bodyType + "): void;\n  patch(path: string, body: " + bodyType + "): void;\n}\ndeclare const api: Api;\ndeclare const user: { name: string };\n\n" + call + "\n"
+	}
+	const axiosShapedApp = "interface Axios {\n  post<T = any, D = any>(url: string, data?: D): Promise<T>;\n}\ndeclare const axios: Axios;\ndeclare const req: { body: { name: string } };\n\n"
+
 	scan := func(repo string) (text []byte, ruleIDs map[string]bool, bypass string, exitCode int) {
 		args := []string{"--project-config", "project.json", "--project-language", "typescript", "--fail-on-incomplete-coverage"}
 		jsonOut, _, exitCode := runCoachCodesignalBaselineRaw(repo, append(append([]string{}, args...), "--format=json")...)
@@ -76,6 +108,16 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		Entry("a handler in route options as a shorthand property", tsHandlerShorthandFile),
 		Entry("a Fastify hook and the handler, both named", tsHookAndHandlerFile),
 		Entry("a Fastify errorHandler and the handler, both named", tsErrorHandlerOptionFile),
+		Entry("a handler in route options typed object", tsHandlerIntoObjectOptionsFile),
+		Entry("a handler in route options whose type declares only a schema", tsHandlerInClosedOptionsFile),
+		Entry("a handler in route options typed {}", tsHandlerIntoEmptyOptionsFile),
+		Entry("a hook in route options typed as a union of option types", tsHookInUnionOptionsFile),
+		Entry("an errorHandler in route options typed as a union of option types", tsErrorHandlerInUnionOptionsFile),
+		Entry("a hook in route options typed string or an options type", tsHookInStringUnionOptionsFile),
+		Entry("a hook written as a string-literal key", tsStringKeyHookFile),
+		Entry("a hook and a handler in route options typed as an intersection", tsHookInIntersectionOptionsFile),
+		Entry("a hook alone in route options typed as an intersection, before the handler", tsHookInIntersectionThreeArgFile),
+		Entry("a hook and a handler in route options typed {}", tsHookAndHandlerIntoEmptyOptionsFile),
 		Entry("a path written as a template literal", tsTemplatePathFile),
 		Entry("a path written as a template literal with a substitution", tsTemplatePathWithSubstitutionFile),
 	)
@@ -106,6 +148,11 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		Entry("a handler cast to any into a rest parameter written as an alias", tsCastToAnyIntoAliasedRestFile),
 		Entry("an array spread into a rest parameter written as an alias", tsSpreadIntoAliasedRestFile),
 		Entry("a spread inside route options", tsSpreadInRouteOptionsFile),
+		Entry("a lone spread as the options of a handler's route", tsLoneSpreadInThreeArgFile),
+		Entry("a spread beside a schema as the options of a handler's route", tsSpreadWithSchemaInThreeArgFile),
+		Entry("a lone spread in route options typed as an intersection that declares a hook", tsLoneSpreadInIntersectionThreeArgFile),
+		Entry("a lone spread in route options typed as an index signature of handlers", tsLoneSpreadIntoHandlerIndexFile),
+		Entry("an unknown-typed handler into a rest parameter typed unknown", tsUnknownTypedHandlerIntoUnknownRestFile),
 	)
 
 	It("does not read a hook-named property in an HTTP client's options as a registration, because the parameter declares no such property", func() {
@@ -117,4 +164,23 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		Expect(bypass).To(Equal("complete"))
 		Expect(string(text)).NotTo(ContainSubstring("route handler"), "%s", text)
 	})
+
+	DescribeTable("a request body is no route handler, whatever the parameter type that takes it",
+		func(file string) {
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": file})
+
+			text, _, bypass, exitCode := scan(repo)
+
+			Expect(exitCode).To(Equal(0), "clean client code: stdout: %.600s", text)
+			Expect(bypass).To(Equal("complete"))
+			Expect(string(text)).NotTo(ContainSubstring("route handler"), "%s", text)
+		},
+		Entry("a spread into a body typed Record<string, unknown>", clientFile("Record<string, unknown>", "api.post(\"/users\", { ...user });")),
+		Entry("a spread into a body typed object", clientFile("object", "api.post(\"/users\", { ...user });")),
+		Entry("a spread into a body typed unknown", clientFile("unknown", "api.post(\"/users\", { ...user });")),
+		Entry("a spread into a body typed any", clientFile("any", "api.post(\"/users\", { ...user });")),
+		Entry("a spread into an axios-shaped generic body", axiosShapedApp+"axios.post(\"/users\", { ...req.body });\n"),
+		Entry("a hook-named key in a body typed object", clientFile("object", "api.patch(\"/users/1\", { name: \"x\", onError: () => 1 });")),
+		Entry("a spread into a closed body type", clientFile("{ name?: string }", "api.post(\"/users\", { ...user });")),
+	)
 })
