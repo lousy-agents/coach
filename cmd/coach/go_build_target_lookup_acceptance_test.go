@@ -139,6 +139,55 @@ var _ = Describe("the programs that go runs for a --build-target are found outsi
 	})
 })
 
+// A version manager's go reads the configuration of the directory it is started in, and of the directories above it. go is started
+// from a directory of its own, so that the configuration the repository commits is not what it reads, and it is told the directory
+// of the copy of the repository to read.
+var _ = Describe("the go that a --build-target runs does not read the repository's version-manager configuration", func() {
+	var repo, marker string
+
+	versionManagerGo := func(dir string) {
+		GinkgoHelper()
+		realGo, err := exec.LookPath("go")
+		Expect(err).NotTo(HaveOccurred(), "go is needed on PATH")
+		Expect(os.MkdirAll(dir, 0o755)).To(Succeed())
+		script := fmt.Sprintf("#!/bin/sh\nif [ -f mise.toml ] || [ -f .tool-versions ]; then echo read >> %q; fi\nexec %q \"$@\"\n", marker, realGo)
+		Expect(os.WriteFile(filepath.Join(dir, "go"), []byte(script), 0o755)).To(Succeed())
+	}
+
+	BeforeEach(func() {
+		marker = filepath.Join(GinkgoT().TempDir(), "marker")
+		repo = newTempGitRepo()
+		commitFile(repo, "go.mod", "module example.com/managedfixture\n\ngo 1.25.0\n")
+		commitFile(repo, "mise.toml", "[tools]\ngo = \"1.25\"\n")
+		commitFile(repo, ".tool-versions", "golang 1.25.0\n")
+		commitFile(repo, "cmd/app/main.go", "package main\n\nfunc main() {}\n")
+	})
+
+	It("is a go that reads the configuration of the directory it starts in (the control of this row)", func() {
+		shims := filepath.Join(GinkgoT().TempDir(), "bin")
+		versionManagerGo(shims)
+		command := exec.Command(filepath.Join(shims, "go"), "version")
+		command.Dir = repo
+
+		Expect(command.Run()).To(Succeed())
+
+		Expect(marker).To(BeAnExistingFile(), "the go of this row does not read configuration, so the row proves nothing")
+	})
+
+	It("is not started in a directory that holds the repository's configuration", func() {
+		shims := filepath.Join(GinkgoT().TempDir(), "bin")
+		versionManagerGo(shims)
+		git, err := exec.LookPath("git")
+		Expect(err).NotTo(HaveOccurred())
+		env := append(withoutVariable(os.Environ(), "PATH"), "PATH="+shims+":"+filepath.Dir(git))
+
+		stdout, stderr, exitCode := runCoachBinary(commandPath, repo, env, "codesignal", "--baseline", "--build-target", "./cmd/app", "--format=json")
+
+		Expect(exitCode).To(Equal(0), "stderr: %s stdout: %.300s", stderr, stdout)
+		Expect(marker).NotTo(BeAnExistingFile(), "go was started where the repository's configuration is read")
+	})
+})
+
 func withoutVariable(environment []string, name string) []string {
 	kept := make([]string, 0, len(environment))
 	for _, entry := range environment {
