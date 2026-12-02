@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"strings"
+	"testing/fstest"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -61,6 +62,83 @@ var _ = Describe("BuildGoCallGraph", func() {
 				"expected a project_call_unresolved_interface diagnostic, got %+v", result.Coverage.Diagnostics)
 			Expect(result.Coverage.Counts).To(HaveKeyWithValue("unresolved_interface", 1))
 		})
+	})
+
+	When("a call site dispatches through an interface value whose implementations are converted to it", func() {
+		It("emits one CallFact per implementing method, naming the declared method even where the pointer type's wrapper also implements it", func() {
+			snapshot := fstest.MapFS{
+				"go.mod": {Data: []byte("module example.com/callgraphdispatch\n\ngo 1.25\n")},
+				"main.go": {Data: []byte(`package callgraphdispatch
+
+type Greeter interface{ Greet() }
+
+type English struct{}
+
+func (English) Greet() {}
+
+type French struct{}
+
+func (*French) Greet() {}
+
+func Pick(english bool) Greeter {
+	if english {
+		return English{}
+	}
+	return &French{}
+}
+
+func CallInterface(g Greeter) { g.Greet() }
+`)},
+			}
+			result, err := projectmodel.BuildGoCallGraph(context.Background(), snapshot, projectmodel.CallGraphOptions{})
+			Expect(err).NotTo(HaveOccurred())
+
+			var fromCall []projectmodel.CallFact
+			for _, f := range result.CallFacts {
+				if f.From == "example.com/callgraphdispatch.CallInterface" {
+					fromCall = append(fromCall, f)
+				}
+			}
+			Expect(fromCall).To(Equal([]projectmodel.CallFact{
+				{From: "example.com/callgraphdispatch.CallInterface", To: "(*example.com/callgraphdispatch.French).Greet"},
+				{From: "example.com/callgraphdispatch.CallInterface", To: "(example.com/callgraphdispatch.English).Greet"},
+			}))
+			Expect(result.Coverage.Counts).To(HaveKeyWithValue("unresolved_interface", 0))
+			Expect(result.Coverage.Complete).To(BeTrue())
+		})
+	})
+
+	When("a call site dispatches through an interface one of whose implementations embeds that same interface", func() {
+		It("follows the embedded interface to the concrete implementation once, instead of recursing through the embedding type", func(ctx SpecContext) {
+			snapshot := fstest.MapFS{
+				"go.mod": {Data: []byte("module example.com/callgraphselfembed\n\ngo 1.25\n")},
+				"main.go": {Data: []byte(`package callgraphselfembed
+
+type finder interface{ Find(string) }
+
+type embedsFinder struct{ finder }
+
+type leaf struct{}
+
+func (leaf) Find(string) {}
+
+func Make() finder { return embedsFinder{leaf{}} }
+
+func Use(f finder) { f.Find("1") }
+`)},
+			}
+			result, err := projectmodel.BuildGoCallGraph(ctx, snapshot, projectmodel.CallGraphOptions{})
+			Expect(err).NotTo(HaveOccurred())
+
+			var fromUse []projectmodel.CallFact
+			for _, f := range result.CallFacts {
+				if f.From == "example.com/callgraphselfembed.Use" {
+					fromUse = append(fromUse, f)
+				}
+			}
+			Expect(fromUse).To(Equal([]projectmodel.CallFact{{From: "example.com/callgraphselfembed.Use", To: "(example.com/callgraphselfembed.leaf).Find"}}))
+			Expect(result.Coverage.Complete).To(BeTrue())
+		}, SpecTimeout(60*time.Second))
 	})
 
 	When("a call site invokes a func-typed parameter", func() {
