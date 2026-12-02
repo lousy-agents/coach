@@ -72,7 +72,7 @@ var _ = Describe("coach codesignal --project-language typescript searches a rout
 		Entry("a Fastify-style hook property that is a first-party call", "fastify.get(\"/users\", { preHandler: authenticate() }, async () => undefined);"),
 	)
 
-	DescribeTable("an argument that is not a handler is skipped without a gap",
+	DescribeTable("an argument that is not a handler, or a route that is not recognised, is skipped without a gap",
 		func(registration string) {
 			report := scan(tsExpressRoute(registration))
 
@@ -83,6 +83,7 @@ var _ = Describe("coach codesignal --project-language typescript searches a rout
 		},
 		Entry("middleware imported from a package", "app.use(express.json());"),
 		Entry("a router mounted on a path", "const api = express.Router();\napp.use(\"/api\", api);"),
+		Entry("a path held in a variable on a receiver that is not known to be Express, where the literal heuristic still applies", "fastify.get(USERS, async (req, reply) => {\n  await prisma.user.findMany();\n  console.log(req, reply);\n});"),
 		Entry("a Fastify-style options object that holds only configuration", "fastify.get(\"/users\", { schema: { response: {} }, config: { rate: 1 } }, async () => undefined);"),
 	)
 })
