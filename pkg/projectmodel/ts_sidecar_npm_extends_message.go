@@ -7,8 +7,8 @@ import (
 
 func npmPackageExtendsMessage(configPath, spec string) string {
 	message := fmt.Sprintf("%s extends '%s', which is in an npm package. Coach reads the committed tree and does not read node_modules, so that configuration was not read and this project's settings are incomplete. "+
-		"The project's files were still analysed, with only the settings Coach could read. "+
-		"Reading a configuration that extends an npm package is not yet supported; run the scan without --fail-on-incomplete-coverage to see what Coach could read, with this gap reported.", configPath, spec)
+		"The project's files were still analysed, and project rules ran on them, with only the settings Coach could read. "+
+		"Reading a configuration that extends an npm package is not yet supported. If this scan used --fail-on-incomplete-coverage, run it without that flag to see what Coach could read with default compiler settings, with this gap reported.", configPath, spec)
 	if looksLikeRelativeFile(spec) {
 		message += fmt.Sprintf(" If '%s' is a file in this repository, a file in this repository is written './%s'.", spec, spec)
 	}

@@ -50,6 +50,7 @@ func TestNameNpmPackageExtendsRewordsOnlyABaseTheConfigNames(t *testing.T) {
 		}, true},
 		{"a relative path that is not under node_modules", configDiagnostic("Cannot read file 'missing-base.json'."), npmSnapshot(`{"extends":"./missing-base.json"}`), false},
 		{"a node_modules path the config does not name", configDiagnostic("Cannot read file 'node_modules/y/tsconfig.json'."), npmSnapshot(`{"extends":"./node_modules/x/tsconfig.json"}`), false},
+		{"a node_modules path written without a leading dot", configDiagnostic("Cannot read file 'node_modules/x/tsconfig.json'."), npmSnapshot(`{"extends":"node_modules/x/tsconfig.json"}`), false},
 		{"a base only a cycle of relative configs leads to", configDiagnostic(npmNotFound), fstest.MapFS{
 			npmConfigDir: {Data: []byte(`{"extends":"./a.json"}`)},
 			"a.json":     {Data: []byte(`{"extends":"./tsconfig.app.json"}`)},

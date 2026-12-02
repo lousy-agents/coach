@@ -5,20 +5,23 @@ import (
 	"io/fs"
 )
 
+// extendsSpecMatcher decides whether the extends spec written in config is the base a diagnostic is about.
+type extendsSpecMatcher func(config, spec string) bool
+
 // configNamingExtendsBase walks the relative extends chain from start, each config once, and returns the first config that
-// names spec as an extends base.
-func configNamingExtendsBase(snapshot fs.FS, start, spec string) (string, bool) {
+// writes an extends spec the matcher accepts, with that spec as written.
+func configNamingExtendsBase(snapshot fs.FS, start string, matches extendsSpecMatcher) (config, spec string, ok bool) {
 	walk := &extendsChainWalk{snapshot: snapshot, seen: map[string]bool{start: true}}
 	queue := []string{start}
 	for len(queue) > 0 && len(walk.seen) <= maxTSSidecarExtendsTargets {
-		config := queue[0]
+		current := queue[0]
 		queue = queue[1:]
-		if configNamesSpec(snapshot, config, spec) {
-			return config, true
+		if named, found := namedExtendsSpec(snapshot, current, matches); found {
+			return current, named, true
 		}
-		queue = append(queue, walk.unseenTargets(config)...)
+		queue = append(queue, walk.unseenTargets(current)...)
 	}
-	return "", false
+	return "", "", false
 }
 
 type extendsChainWalk struct {
@@ -38,20 +41,20 @@ func (w *extendsChainWalk) unseenTargets(config string) []string {
 	return unseen
 }
 
-func configNamesSpec(snapshot fs.FS, configPath, spec string) bool {
+func namedExtendsSpec(snapshot fs.FS, configPath string, matches extendsSpecMatcher) (string, bool) {
 	info, err := fs.Stat(snapshot, configPath)
 	if err != nil || info.Size() > maxTSSidecarExtendsConfigBytes {
-		return false
+		return "", false
 	}
 	content, err := fs.ReadFile(snapshot, configPath)
 	if err != nil {
-		return false
+		return "", false
 	}
 	for _, quoted := range extendsRawSpecs(content) {
 		var named string
-		if json.Unmarshal([]byte(`"`+string(quoted)+`"`), &named) == nil && named == spec {
-			return true
+		if json.Unmarshal([]byte(`"`+string(quoted)+`"`), &named) == nil && matches(configPath, named) {
+			return named, true
 		}
 	}
-	return false
+	return "", false
 }
