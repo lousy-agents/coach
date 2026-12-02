@@ -1,6 +1,9 @@
 package domain
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestAnyLayerPrefixContainsUsesTheSingleDefinitionOfLayerMembership(t *testing.T) {
 	tests := []struct {
@@ -47,13 +50,8 @@ func TestNewLayerMembershipNamesTheKeysOutsideEveryLayerOnlyWhenThereAreFewEnoug
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := NewLayerMembership(tt.keys, prefixes).OutsideFiles
-			if len(got) != len(tt.want) {
+			if !slices.Equal(got, tt.want) {
 				t.Fatalf("OutsideFiles = %v, want %v", got, tt.want)
-			}
-			for i := range got {
-				if got[i] != tt.want[i] {
-					t.Fatalf("OutsideFiles = %v, want %v", got, tt.want)
-				}
 			}
 		})
 	}

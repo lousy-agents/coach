@@ -10,20 +10,6 @@ import (
 
 const layerReachClause = "forbidden_imports was evaluated only between files counted inside declared layers"
 
-var coveredNextActions = []codesignal.ProjectNextAction{{Kind: "review_policy_coverage"}}
-
-func membershipOf(analyzed, outside int, named []string) *codesignal.LayerMembershipReport {
-	return &codesignal.LayerMembershipReport{
-		Head: codesignal.LayerMembershipRevisionReport{Revision: "head", AnalyzedFiles: analyzed, FilesOutsideLayers: outside, OutsideFilesNamed: named},
-	}
-}
-
-func goMembershipOf(analyzed, outside int, named []string) *codesignal.LayerMembershipReport {
-	membership := membershipOf(analyzed, outside, named)
-	membership.KeyedByPackageDirectory = true
-	return membership
-}
-
 func layerMembershipWith(outside int) *codesignal.LayerMembershipReport {
 	return &codesignal.LayerMembershipReport{
 		Head:                     codesignal.LayerMembershipRevisionReport{Revision: "head", AnalyzedFiles: 20, FilesOutsideLayers: outside},
