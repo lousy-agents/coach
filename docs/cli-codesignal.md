@@ -630,7 +630,7 @@ cause, and the exit status is unchanged.
 
 Coach parses TypeScript and TSX with a Tree-sitter grammar that rejects some syntax `tsc` accepts. A file that holds only such syntax would read as a syntax error, so Coach parses it a second time with a narrow substitution, and keeps that parse only when it has no error. A file with a genuine syntax error elsewhere is still reported, every location comes from the file's own bytes, and the project analysis reads the original file with the TypeScript compiler, so the substitution changes no import edge and no type-only marker. Coach carries two such recoveries:
 
-- **`export type * from 'm'` and `export type * as ns from 'm'`** (TypeScript 5.0), in `.ts` and `.tsx` files. Prisma's `prisma-client` generator writes them. The re-export stays type-only for the layer rules, so `exclude_type_only_edges` drops it as it drops `export type { … } from` (#1198).
+- **`export type * from 'm'` and `export type * as ns from 'm'`** (TypeScript 5.0), in `.ts`, `.mts`, `.cts` and `.tsx` files. Prisma's `prisma-client` generator writes them. The re-export stays type-only for the layer rules, so `exclude_type_only_edges` drops it as it drops `export type { … } from` (#1198).
 - **An ampersand in a JSX attribute string** that is followed by a letter and not completed by a semicolon, or that ends the string, in `.tsx` files. The stock `create-next-app` `page.tsx` has one (#1082).
 
 Each recovery is removed once the grammar accepts the syntax.
