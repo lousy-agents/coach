@@ -128,3 +128,47 @@ var _ = Describe("The first screen of a diff with a bounded head and an incomple
 		Expect(screen).To(ContainSubstring("layer bypass: checks only calls in the handler's own body; calls through helper functions were not searched"), "%s", screen)
 	})
 })
+
+// The no-finding claim has two guards that each stand alone: the provenance must say the search ran to the end, and the head
+// must carry no diagnostic that a handler went unsearched or the search was cut short. Each row flips one and leaves the other.
+var _ = Describe("The bypass no-finding claim needs both the provenance and the absence of the incomplete diagnostic", func() {
+	const baseModelRevision = "abc1234"
+	render1 := func(bypass domain.Coverage, diagnostics []codesignal.Diagnostic) string {
+		builder, err := codesignal.New(codesignal.Options{ProjectEnabled: true})
+		Expect(err).NotTo(HaveOccurred())
+		model := domain.Coverage{Phase: "ts_sidecar_build", Complete: true}
+		report, err := builder.Build(context.Background(), codesignal.Input{
+			Language:                 "typescript",
+			Scope:                    codesignal.Scope{Revision: baseModelRevision},
+			Diagnostics:              diagnostics,
+			ProjectCoverage:          &model,
+			HeadModelCoverage:        &model,
+			HeadBypassCoverage:       &bypass,
+			HeadReachabilityCoverage: &domain.Coverage{Phase: "ts_reachability", Complete: true},
+		})
+		Expect(err).NotTo(HaveOccurred())
+		return render.ReportText(report)
+	}
+	incompleteWarning := []codesignal.Diagnostic{{Kind: "project_layer_bypass_coverage_incomplete", Message: "absence of a witness does not mean no bypass exists"}}
+
+	It("is printed when the search ran to the end and nothing says a handler went unsearched (the control)", func() {
+		text := render1(domain.Coverage{Phase: "ts_layer_bypass", Complete: true}, nil)
+
+		Expect(text).To(ContainSubstring("no direct bypass found"))
+		Expect(text).To(ContainSubstring("no direct layer bypass found"))
+	})
+
+	It("is not printed when the provenance says the search was cut short, though no diagnostic says so", func() {
+		text := render1(domain.Coverage{Phase: "ts_layer_bypass", Complete: false}, nil)
+
+		Expect(text).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
+		Expect(text).NotTo(ContainSubstring("no direct layer bypass found"), "%s", text)
+	})
+
+	It("is not printed when the head carries the incomplete diagnostic, though the provenance says complete", func() {
+		text := render1(domain.Coverage{Phase: "ts_layer_bypass", Complete: true}, incompleteWarning)
+
+		Expect(text).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
+		Expect(text).NotTo(ContainSubstring("no direct layer bypass found"), "%s", text)
+	})
+})

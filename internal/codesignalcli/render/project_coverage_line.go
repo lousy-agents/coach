@@ -25,7 +25,7 @@ func renderProjectCoverageLine(b *strings.Builder, report *codesignal.Report) {
 		writeCompleteCoverageLine(b, report)
 		writeTestSourcesNotes(b, report)
 	case !sides.head:
-		fmt.Fprintf(b, "project coverage: head complete; base %s INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings, exit status unaffected\n", shortRevision(report.Scope.Base))
+		fmt.Fprintf(b, "project coverage: head %s; base %s INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings, exit status unaffected\n", headCoverageWord(report), shortRevision(report.Scope.Base))
 		writeBaseCauses(b, report, "  ")
 		writeTestSourcesNotes(b, report)
 		writeBypassBoundLine(b, report)
@@ -47,6 +47,15 @@ func writeCompleteCoverageLine(b *strings.Builder, report *codesignal.Report) {
 		b.WriteString("project coverage: complete\n")
 	}
 	writeBypassBoundLine(b, report)
+}
+
+// headCoverageWord is how the first screen names a head side with no required coverage missing: bounded when its bypass search
+// followed only the handler's own body, complete otherwise.
+func headCoverageWord(report *codesignal.Report) string {
+	if bypassBounded(report) {
+		return "bounded"
+	}
+	return "complete"
 }
 
 func writeBypassBoundLine(b *strings.Builder, report *codesignal.Report) {

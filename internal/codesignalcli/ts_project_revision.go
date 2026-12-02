@@ -105,16 +105,20 @@ func (b *tsProjectBackend) evaluateRevision(ctx context.Context, open SnapshotOp
 // which is not itself a project-model or requested-bypass failure --
 // folding that in unchanged would wrongly degrade an otherwise complete
 // layer-violation finding to lifecycle "unknown" over the ordinary shape of
-// layered code. Its fourth return value is the pre-fold bypass coverage, marked bounded when a call was left unfollowed; the
-// incomplete-coverage diagnostic is raised only for a search cut short, not for that bound.
+// layered code. Its fourth return value is the pre-fold bypass coverage, marked bounded when the only unverified hops are calls
+// left unfollowed; any other gap (a handler never searched) keeps the search complete and the incomplete-coverage diagnostic,
+// as before, and so does a search cut short.
 func (b *tsProjectBackend) evaluateLayerBypass(ctx context.Context, model projectmodel.Model, bypassLayer projectmodel.BypassLayer, configDigest string) ([]codesignal.ProjectChange, []codesignal.Diagnostic, projectmodel.Coverage, projectmodel.Coverage) {
 	bypassResult := projectmodel.BuildTypeScriptLayerBypassFromModel(ctx, model, bypassLayer)
 	bypassPhaseCoverage := tsBypassCoverageForFold(model.Coverage, bypassResult.Coverage)
+	bounded := bypassPhaseCoverage.Complete && projectmodel.TypeScriptReachabilityLocalCallGapsOnly(model.Coverage.Diagnostics)
 	evaluated := bypassResult
-	evaluated.Coverage.Complete = bypassPhaseCoverage.Complete
+	if bounded {
+		evaluated.Coverage.Complete = true
+	}
 	bypassChanges, bypassDiagnostics := codesignal.EvaluateTypeScriptLayerBypass(evaluated, tsBypassRuleVersion, tsBypassBackendVersion, configDigest)
 	coverage := combineProjectCoverage(model.Coverage, bypassPhaseCoverage)
-	if bypassPhaseCoverage.Complete && projectmodel.TypeScriptReachabilityHasGap(model.Coverage.Diagnostics) {
+	if bounded {
 		bypassPhaseCoverage.Phase = codesignal.BypassPhaseBounded
 	}
 	return bypassChanges, bypassDiagnostics, coverage, bypassPhaseCoverage

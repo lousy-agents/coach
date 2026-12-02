@@ -63,6 +63,22 @@ func TypeScriptReachabilityHasGap(diagnostics []Diagnostic) bool {
 	return tsReachabilityHasGap(diagnostics)
 }
 
+// TypeScriptReachabilityLocalCallGapsOnly is whether the only hops the depth-1 walk left unverified are calls to functions
+// declared in the snapshot: at least one such call, and no handler left unsearched, no dynamic import, and no unresolved type
+// beside it. Only then does "the search followed the handler's own body and stopped at helper calls" describe the search.
+func TypeScriptReachabilityLocalCallGapsOnly(diagnostics []Diagnostic) bool {
+	local := false
+	for _, d := range diagnostics {
+		switch {
+		case d.Code == "ts_reachability_local_call_not_followed_gap":
+			local = true
+		case tsReachabilityGapDiagnosticCodes[d.Code]:
+			return false
+		}
+	}
+	return local
+}
+
 func tsReachabilityHasGap(diagnostics []Diagnostic) bool {
 	for _, d := range diagnostics {
 		if tsReachabilityGapDiagnosticCodes[d.Code] {

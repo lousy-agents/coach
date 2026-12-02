@@ -11,8 +11,8 @@ const BypassPhaseBounded = "bounded"
 const ProvenanceBounded = "bounded"
 
 // mapCoveragePhase converts a phase-specific Coverage observation to one of
-// the four frozen D7 vocabulary strings: complete, incomplete, not_run,
-// not_requested.
+// the five frozen D7 vocabulary strings: complete, incomplete, not_run,
+// not_requested, and bounded for a TypeScript bypass search that read everything and followed only the handler's own body.
 //
 // scopeNil must be true when the corresponding side's ProjectScope is nil
 // (the analyzer never produced root_scopes for that revision). When scopeNil

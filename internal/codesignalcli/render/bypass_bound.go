@@ -35,17 +35,45 @@ func hasBypassFinding(report *codesignal.Report) bool {
 	return false
 }
 
-// bypassVerdictClause is what a clean verdict adds when the bypass search ran: it found no direct bypass, which is all a
-// search bounded to the handler's own body can say.
+// headBypassIncompleteDiagnostic is the diagnostic a search that left a handler unsearched, or was cut short, raises on the
+// head side. A base-side one carries a "base_" prefix and does not match.
+const headBypassIncompleteDiagnostic = "project_layer_bypass_coverage_incomplete"
+
+// bypassRanToEnd is whether the search read every handler in scope: the provenance says complete or bounded, and no head-side
+// diagnostic says a handler went unsearched. A search cut short, or one that skipped a handler, has found nothing it can name.
+func bypassRanToEnd(report *codesignal.Report) bool {
+	if report == nil || report.ProjectProvenance == nil {
+		return false
+	}
+	switch report.ProjectProvenance.Head.Coverage.Bypass {
+	case "complete", codesignal.ProvenanceBounded:
+	default:
+		return false
+	}
+	for _, diagnostic := range report.Diagnostics {
+		if diagnostic.Kind == headBypassIncompleteDiagnostic {
+			return false
+		}
+	}
+	return true
+}
+
+// noDirectBypassFound is the claim a clean report may make about the bypass search: it ran to the end and reported nothing.
+func noDirectBypassFound(report *codesignal.Report) bool {
+	return bypassRanToEnd(report) && !hasBypassFinding(report)
+}
+
+// bypassVerdictClause is what a clean verdict adds: no direct bypass was found, which is all a search bounded to the
+// handler's own body can say.
 func bypassVerdictClause(report *codesignal.Report) string {
-	if !bypassSearchRan(report) || hasBypassFinding(report) {
+	if !noDirectBypassFound(report) {
 		return ""
 	}
 	return "no direct layer bypass found (calls through helper functions are not searched)"
 }
 
-// bypassBoundLine is the one line the first screen carries whenever the bypass search ran: what it covered, what the bound
-// left unsearched when a call was left unfollowed, and no direct bypass found when it found none.
+// bypassBoundLine is the one line the first screen carries whenever a bypass search ran, even one cut short: what it covers,
+// what the bound left unsearched when a call was left unfollowed, and no direct bypass found only where the search backs it.
 func bypassBoundLine(report *codesignal.Report) string {
 	if !bypassSearchRan(report) {
 		return ""
@@ -54,7 +82,7 @@ func bypassBoundLine(report *codesignal.Report) string {
 	if bypassBounded(report) {
 		line += "; " + bypassNotSearchedClause
 	}
-	if !hasBypassFinding(report) {
+	if noDirectBypassFound(report) {
 		line += "; no direct bypass found"
 	}
 	return line
