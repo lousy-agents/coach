@@ -8,7 +8,7 @@ import (
 // A tsconfig lists the files its include reaches, and a scan analyses only those. The roots are named only when some
 // tsconfig was opened: with none, every source is unlisted and `ts_no_project_config` already says so (#1019). TypeScript the include leaves out
 // is analysed by no project, and nothing else says so, so these diagnostics do, and the model is incomplete. The limit
-// that only one tsconfig covers a root's files is #628's.
+// that a config is read only when it is a tsconfig.json under a root, or one of those references it, is what #628 settled.
 
 // rootSourcesUnlistedDiagnostics names each root with first-party TypeScript sources that no tsconfig read in the scan
 // lists. Each is a source coach skipped under a declared root, so the model that carries one is incomplete (#1065, the
@@ -33,16 +33,16 @@ func rootSourcesUnlistedDiagnostics(scopes []RootScope, testOnly func(path strin
 func rootSourcesUnlistedMessage(root string, paths []string, covered, hasTests bool) string {
 	subject, was, object := sourcesPhrase(len(paths))
 	if !covered {
-		return fmt.Sprintf("root %q: %s listed by no tsconfig.json read in this scan %s not analysed, and the root's findings are missing (%s). To analyse %s, add a tsconfig.json under the root that includes %s. %s%s",
-			root, subject, was, namedPaths(paths), object, object, onlyOneTSConfig, scopeOptOut(hasTests, object))
+		return fmt.Sprintf("root %q: %s listed by no tsconfig.json read in this scan %s not analysed, and the root's findings are missing (%s). To analyse %s, add a tsconfig.json under the root that includes %s, or reference a config that does from a tsconfig.json under the root. %s%s",
+			root, subject, was, namedPaths(paths), object, object, configsRead, scopeOptOut(hasTests, object))
 	}
 	return fmt.Sprintf("root %q: %s listed by no tsconfig.json read in this scan %s not analysed (%s). To analyse %s, add %s to the include of the tsconfig.json that covers the root, or take %s out of its exclude; %s %s%s",
-		root, subject, was, namedPaths(paths), object, object, object, checkBuild, onlyOneTSConfig, scopeOptOut(hasTests, object))
+		root, subject, was, namedPaths(paths), object, object, object, checkBuild, configsRead, scopeOptOut(hasTests, object))
 }
 
 const (
-	checkBuild      = "check first whether that file also drives your build."
-	onlyOneTSConfig = "Only one tsconfig per root is analysed (#628)."
+	checkBuild  = "check first whether that file also drives your build."
+	configsRead = "Coach reads each tsconfig.json under a root, and the configs they reference."
 )
 
 // scopeOptOut is the sentence that offers the default scope as a way to accept the unlisted files as unanalysed, said

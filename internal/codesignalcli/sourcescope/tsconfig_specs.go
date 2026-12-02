@@ -15,17 +15,22 @@ func normalizeTSConfigSpec(spec string) string {
 	return ""
 }
 
-// includeSpecGlob is the glob tsc reads an include spec as. A last component with no ".", "*" or "?" names a
-// directory, which tsc expands to <spec>/**/*; the config's own directory, written "." or "./", is every file.
+// includeSpecGlob is the glob tsc reads an include spec as. A last component with no "*", "?" or extension names a
+// directory, which tsc expands to <spec>/**/*; the config's own directory, written "." or "./", is every file. A leading
+// dot is not an extension, so ".config" is a directory and "pkg.v2" is a file name.
 func includeSpecGlob(spec string) string {
 	normalized := normalizeTSConfigSpec(spec)
 	if normalized == "" {
 		return "**/*"
 	}
-	if strings.ContainsAny(path.Base(normalized), ".*?") {
+	if namesAFile(path.Base(normalized)) {
 		return normalized
 	}
 	return normalized + "/**/*"
+}
+
+func namesAFile(lastComponent string) bool {
+	return strings.ContainsAny(lastComponent, "*?") || strings.Contains(lastComponent[1:], ".")
 }
 
 // matchesAnyFileSpec compares literally: tsc reads a files entry as a path, so one holding "*" or "?" names no file

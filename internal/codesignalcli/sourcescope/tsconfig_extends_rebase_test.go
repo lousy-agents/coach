@@ -43,15 +43,17 @@ func TestLoadTSConfigRebasesExtendsPatternsWhenDirIsASymlink(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	config, ok, err := loadTSConfig(linked)
+	set, ok, err := loadTSConfigSet(linked)
 	if err != nil {
-		t.Fatalf("loadTSConfig() error = %v", err)
+		t.Fatalf("loadTSConfigSet() error = %v", err)
 	}
 	if !ok {
-		t.Fatal("loadTSConfig() ok = false, want true")
+		t.Fatal("loadTSConfigSet() ok = false, want true")
 	}
 	want := []string{"packages/shared/test/**/*.ts"}
-	if !reflect.DeepEqual(config.Exclude, want) {
-		t.Fatalf("loadTSConfig() Exclude = %v, want %v (the base's exclude pattern must be rebased relative to the resolved snapshot root, not the raw symlinked dir)", config.Exclude, want)
+	for _, config := range set {
+		if !reflect.DeepEqual(config.Exclude, want) {
+			t.Fatalf("loadTSConfigSet() Exclude = %v, want %v for every config (the base's exclude pattern must be rebased relative to the resolved snapshot root, not the raw symlinked dir)", config.Exclude, want)
+		}
 	}
 }

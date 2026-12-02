@@ -7,15 +7,15 @@
  * Response line back from stdout.
  */
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { before, describe, test } from "node:test";
+import { describe, test } from "node:test";
 import { createVirtualFileSystem } from "typescript/unstable/fs";
 
 import { analyzeProject } from "../dist/project-sidecar/analyze.js";
+import { cycleDiagnostics } from "../dist/project-sidecar/reference-cycles.js";
 import { buildProjectSnapshot, toVirtualPath } from "../dist/project-sidecar/vfs.js";
 
 import {
@@ -32,10 +32,6 @@ const PACKAGE_ROOT = fileURLToPath(new URL("..", import.meta.url));
 const REAL_TS_PACKAGE_DIR = join(PACKAGE_ROOT, "node_modules", "typescript");
 const NATIVE_PACKAGE_NAME = `@typescript/typescript-${process.platform}-${process.arch}`;
 const REAL_NATIVE_PACKAGE_DIR = join(PACKAGE_ROOT, "node_modules", ...NATIVE_PACKAGE_NAME.split("/"));
-
-before(() => {
-  execFileSync("npm", ["run", "build:project-sidecar"], { cwd: PACKAGE_ROOT, stdio: "pipe" });
-});
 
 function setupAlternateCompiler(opts: {
   includeNativePackage: boolean;
@@ -1134,7 +1130,7 @@ describe("root_scopes", () => {
       roots: ["src"],
       files: [
         // The only tsconfig.json is at the repo root, outside "src", so
-        // discoverTsconfigPaths (scoped to roots) finds nothing and this
+        // discoverProjectConfigs (scoped to roots) finds nothing and this
         // request takes the "no project config" early-return path in
         // analyze.ts rather than runProjects -- root_scopes must still be
         // populated from opts.roots itself, not from a discovered project.
@@ -1862,5 +1858,309 @@ describe("diagnostics", () => {
       configDiagnostics.some((d) => d.path === "packages/api/tsconfig.json"),
       `expected the diagnostic's path field to stay repo-relative even though this test only checks message text: ${JSON.stringify(response.coverage)}`,
     );
+  });
+});
+
+/**
+ * Acceptance coverage for following tsconfig `references` (#628): a project that sets "files": [] and lists
+ * `references` to the configs that own the sources, as create-vite generates for React, lists nothing itself. The
+ * expectations are written by hand from the TypeScript handbook's rules for project references and from the chief's
+ * design on #628, not from the sidecar's output:
+ *   - a reference to a directory is that directory's tsconfig.json, and a reference to a file is that file;
+ *   - the reference graph is walked once per config, a cycle gets a diagnostic and is not a failure;
+ *   - references are not inherited through `extends`;
+ *   - a file listed by two projects is analysed once, and the first config in sorted path order resolves its imports;
+ *   - a reference that does not resolve, or points outside the repository, is a named diagnostic and makes the model
+ *     incomplete; one inside the repository but outside the requested roots is named and not followed.
+ */
+function edgeTargetsFrom(response: WireResponse, from: string): string[] {
+  return (response.import_edges ?? []).filter((edge) => edge.from === from).map((edge) => edge.to);
+}
+
+function codes(response: WireResponse): string[] {
+  return (response.coverage.diagnostics ?? []).map((d) => d.code);
+}
+
+const bundler = { module: "esnext", moduleResolution: "bundler", target: "es2023", noEmit: true };
+
+// The create-vite react-ts layout, with the comments and trailing commas its tsconfig files carry.
+const solutionStyleRoot = `{
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.node.json" }, // the Node side
+  ]
+}
+`;
+const appConfig = `{
+  "compilerOptions": {
+    /* Bundler mode */
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "types": ["vite/client"],
+    "jsx": "react-jsx",
+    "noEmit": true,
+  },
+  "include": ["src"],
+}
+`;
+const nodeConfig = `{
+  "compilerOptions": { "module": "nodenext", "types": ["node"], "noEmit": true },
+  "include": ["vite.config.ts"]
+}
+`;
+
+describe("tsconfig references (#628)", () => {
+  test("a solution-style root opens the configs it references, so their sources are listed and analysed", async () => {
+    const { response, exitCode } = await runSidecar({
+      roots: ["."],
+      files: [
+        file("tsconfig.json", solutionStyleRoot),
+        file("tsconfig.app.json", appConfig),
+        file("tsconfig.node.json", nodeConfig),
+        file("src/main.tsx", `import App from "./App";\nconsole.log(App);\n`),
+        file("src/App.tsx", `export default function App() { return null; }\n`),
+        file("vite.config.ts", `export default {};\n`),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(response.coverage.complete, true, JSON.stringify(response.coverage));
+    assert.equal(response.coverage.counts?.tsconfig_count, 3, "the root and the two configs it references are opened");
+    assert.equal(response.coverage.counts?.files_analyzed, 3, JSON.stringify(response.coverage));
+    assert.deepEqual(codes(response), [], "files: [] and a type package that is not in the snapshot raise no diagnostic");
+    assert.deepEqual(edgeTargetsFrom(response, "file:src/main.tsx"), ["file:src/App.tsx"]);
+    const root = rootScopes(response).find((scope) => scope.root === ".");
+    assert.deepEqual(root?.analyzed_paths, ["src/App.tsx", "src/main.tsx", "vite.config.ts"], JSON.stringify(root));
+    assert.equal(root?.unlisted_paths, undefined, JSON.stringify(root));
+  });
+
+  test("a reference to a directory is that directory's tsconfig.json, and a reference to a file is used as written", async () => {
+    const { response, exitCode } = await runSidecar({
+      roots: ["."],
+      files: [
+        file("tsconfig.json", `{ "files": [], "references": [{ "path": "./packages/a" }, { "path": "./packages/b/tsconfig.lib.json" }] }`),
+        file("packages/a/tsconfig.json", JSON.stringify({ compilerOptions: bundler, include: ["src"] })),
+        file("packages/a/src/a.ts", `export const a = 1;\n`),
+        file("packages/b/tsconfig.lib.json", JSON.stringify({ compilerOptions: bundler, include: ["src"] })),
+        file("packages/b/src/b.ts", `export const b = 1;\n`),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(response.coverage.complete, true, JSON.stringify(response.coverage));
+    assert.equal(response.coverage.counts?.tsconfig_count, 3);
+    assert.equal(response.coverage.counts?.files_analyzed, 2);
+    assert.equal(rootScopes(response)[0]?.unlisted_paths, undefined, JSON.stringify(rootScopes(response)));
+  });
+
+  test("a reference cycle gets a diagnostic, each config is opened once, and the analysis still completes", async () => {
+    const { response, exitCode } = await runSidecar({
+      roots: ["."],
+      files: [
+        file("a/tsconfig.json", JSON.stringify({ compilerOptions: bundler, include: ["src"], references: [{ path: "../b" }] })),
+        file("a/src/a.ts", `export const a = 1;\n`),
+        file("b/tsconfig.json", JSON.stringify({ compilerOptions: bundler, include: ["src"], references: [{ path: "../a" }] })),
+        file("b/src/b.ts", `export const b = 1;\n`),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(response.coverage.counts?.tsconfig_count, 2);
+    assert.equal(response.coverage.counts?.files_analyzed, 2);
+    assert.equal(response.coverage.complete, true, "a cycle skips no source");
+    assert.deepEqual(codes(response), ["ts_reference_cycle"], JSON.stringify(response.coverage.diagnostics));
+  });
+
+  test("a config reached by two paths, one of them through a cycle, is reported as part of exactly one cycle", async () => {
+    const { response, exitCode } = await runSidecar({
+      roots: ["."],
+      files: [
+        file("a/tsconfig.json", JSON.stringify({ compilerOptions: bundler, include: ["src"], references: [{ path: "../b" }, { path: "../c" }] })),
+        file("a/src/a.ts", `export const a = 1;\n`),
+        file("b/tsconfig.json", JSON.stringify({ compilerOptions: bundler, include: ["src"], references: [{ path: "../c" }] })),
+        file("b/src/b.ts", `export const b = 1;\n`),
+        file("c/tsconfig.json", JSON.stringify({ compilerOptions: bundler, include: ["src"], references: [{ path: "../b" }] })),
+        file("c/src/c.ts", `export const c = 1;\n`),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.deepEqual(codes(response), ["ts_reference_cycle"], "c is reached from a and from b; the b-c cycle is one cycle: " + JSON.stringify(response.coverage.diagnostics));
+  });
+
+  test("a reference with an empty path names no config and is not a cycle", async () => {
+    const { response, exitCode } = await runSidecar({
+      roots: ["."],
+      files: [
+        file("tsconfig.json", JSON.stringify({ compilerOptions: bundler, include: ["src"], references: [{ path: "" }] })),
+        file("src/a.ts", `export const a = 1;\n`),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.ok(!codes(response).includes("ts_reference_cycle"), JSON.stringify(response.coverage.diagnostics));
+    assert.equal(response.coverage.counts?.files_analyzed, 1);
+  });
+
+  test("a reference that does not resolve, inside the roots, is named and makes the model incomplete", async () => {
+    const { response, exitCode } = await runSidecar({
+      roots: ["."],
+      files: [
+        file("tsconfig.json", JSON.stringify({ compilerOptions: bundler, include: ["src"], references: [{ path: "./missing" }] })),
+        file("src/a.ts", `export const a = 1;\n`),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(response.coverage.complete, false);
+    const diagnostic = response.coverage.diagnostics?.find((d) => d.code === "ts_reference_unresolved");
+    assert.ok(diagnostic, JSON.stringify(response.coverage.diagnostics));
+    assert.equal(diagnostic.path, "tsconfig.json", "it names the config that holds the reference");
+    assert.match(diagnostic.message, /missing\/tsconfig\.json/, "and the file it looked for");
+  });
+
+  test("a reference that points outside the repository is never followed, is named, and makes the model incomplete", async () => {
+    const { response, exitCode } = await runSidecar({
+      roots: ["."],
+      files: [
+        file("tsconfig.json", JSON.stringify({ compilerOptions: bundler, include: ["src"], references: [{ path: "../../elsewhere" }] })),
+        file("src/a.ts", `export const a = 1;\n`),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(response.coverage.complete, false);
+    assert.ok(codes(response).includes("ts_reference_outside_repository"), JSON.stringify(response.coverage.diagnostics));
+    assert.equal(response.coverage.counts?.tsconfig_count, 1);
+  });
+
+  test("a reference inside the repository but outside the requested roots is named and not followed, and the root stays complete (row A)", async () => {
+    const { response, exitCode } = await runSidecar({
+      roots: ["packages/app"],
+      files: [
+        file("packages/app/tsconfig.json", JSON.stringify({ compilerOptions: bundler, include: ["src"], references: [{ path: "../lib" }] })),
+        file("packages/app/src/a.ts", `export const a = 1;\n`),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(response.coverage.complete, true, JSON.stringify(response.coverage));
+    const diagnostic = response.coverage.diagnostics?.find((d) => d.code === "ts_reference_outside_roots");
+    assert.ok(diagnostic, JSON.stringify(response.coverage.diagnostics));
+    assert.equal(diagnostic.path, "packages/app/tsconfig.json");
+    assert.match(diagnostic.message, /packages\/lib\/tsconfig\.json/);
+    assert.equal(response.coverage.counts?.files_seen, 2, "files_seen counts only packages/app: the tsconfig and the source");
+    assert.equal(response.coverage.counts?.tsconfig_count, 1);
+  });
+
+  test("a solution-style app config whose reference lies outside the roots lists nothing, so its sources are unlisted (row B)", async () => {
+    const { response, exitCode } = await runSidecar({
+      roots: ["packages/app"],
+      files: [
+        file("packages/app/tsconfig.json", `{ "files": [], "references": [{ "path": "../shared/tsconfig.app.json" }] }`),
+        file("packages/app/src/a.ts", `export const a = 1;\n`),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.ok(codes(response).includes("ts_reference_outside_roots"), JSON.stringify(response.coverage.diagnostics));
+    const root = rootScopes(response).find((scope) => scope.root === "packages/app");
+    assert.deepEqual(root?.unlisted_paths, ["packages/app/src/a.ts"], JSON.stringify(root));
+  });
+
+  test("a referenced config the request holds but the roots do not cover is named and not opened", async () => {
+    const { response, exitCode } = await runSidecar({
+      roots: ["packages/app"],
+      files: [
+        file("packages/app/tsconfig.json", JSON.stringify({ compilerOptions: bundler, include: ["src"], references: [{ path: "../lib" }] })),
+        file("packages/app/src/a.ts", `export const a = 1;\n`),
+        file("packages/lib/tsconfig.json", JSON.stringify({ compilerOptions: bundler, include: ["src"] })),
+        file("packages/lib/src/l.ts", `export const l = 1;\n`),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.ok(codes(response).includes("ts_reference_outside_roots"), JSON.stringify(response.coverage.diagnostics));
+    assert.equal(response.coverage.counts?.tsconfig_count, 1, "the lib config is outside the roots, so it is not opened");
+  });
+
+  test("diagnostics are reported in sorted path order, whatever order the references are written in", async () => {
+    const { response, exitCode } = await runSidecar({
+      roots: ["."],
+      files: [
+        file("tsconfig.json", JSON.stringify({ files: [], references: [{ path: "z" }, { path: "a" }] })),
+        file("z/tsconfig.json", JSON.stringify({ compilerOptions: bundler, references: [{ path: "../missing-z" }] })),
+        file("a/tsconfig.json", JSON.stringify({ compilerOptions: bundler, references: [{ path: "../missing-a" }] })),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    const unresolved = (response.coverage.diagnostics ?? []).filter((d) => d.code === "ts_reference_unresolved").map((d) => d.path);
+    assert.deepEqual(unresolved, ["a/tsconfig.json", "z/tsconfig.json"]);
+  });
+
+  test("references are not inherited through extends", async () => {
+    const { response, exitCode } = await runSidecar({
+      roots: ["."],
+      files: [
+        file("base/tsconfig.base.json", JSON.stringify({ compilerOptions: bundler, references: [{ path: "../other" }] })),
+        file("tsconfig.json", JSON.stringify({ extends: "./base/tsconfig.base.json", include: ["src"] })),
+        file("src/a.ts", `export const a = 1;\n`),
+        file("other/tsconfig.json", JSON.stringify({ compilerOptions: bundler, include: ["src"] })),
+        file("other/src/o.ts", `export const o = 1;\n`),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(response.coverage.counts?.tsconfig_count, 2, "the root and other/tsconfig.json (found under the root) are opened; base is not a project");
+    assert.deepEqual(codes(response), [], JSON.stringify(response.coverage.diagnostics));
+  });
+
+  test("a file two projects list is analysed once, by the first config in sorted path order, and counted once in one aggregate, while a file only one project lists is not counted", async () => {
+    const { response, exitCode } = await runSidecar({
+      roots: ["."],
+      files: [
+        file("tsconfig.json", `{ "files": [], "references": [{ "path": "./b" }, { "path": "./a" }] }`),
+        file("a/tsconfig.json", JSON.stringify({ compilerOptions: { ...bundler, paths: { "@y": ["./y.ts"] } }, include: ["../shared", "own"] })),
+        file("a/own/o.ts", `export const own = 1;\n`),
+        file("a/y.ts", `export const fromA = 1;\n`),
+        file("b/tsconfig.json", JSON.stringify({ compilerOptions: { ...bundler, paths: { "@y": ["./y.ts"] } }, include: ["../shared"] })),
+        file("b/y.ts", `export const fromB = 1;\n`),
+        file("shared/x.ts", `import { fromA } from "@y";\nconsole.log(fromA);\n`),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(response.coverage.counts?.files_listed_by_multiple_projects, 1, JSON.stringify(response.coverage.counts));
+    assert.deepEqual(edgeTargetsFrom(response, "file:shared/x.ts"), ["file:a/y.ts"], "a/tsconfig.json sorts before b/tsconfig.json");
+    assert.equal(response.coverage.diagnostics?.filter((d) => d.path === "shared/x.ts").length ?? 0, 0, "one aggregate count, no per-file message");
+  });
+});
+
+describe("cycleDiagnostics (#628)", () => {
+  /** A graph that fails the test, instead of hanging it, once a walk looks configs up more often than visiting each once allows. */
+  class BoundedGraph extends Map<string, string[]> {
+    lookups = 0;
+    constructor(private readonly limit: number) {
+      super();
+    }
+    override get(key: string): string[] | undefined {
+      if (++this.lookups > this.limit) throw new Error(`more than ${this.limit} lookups: a config is visited more than once`);
+      return super.get(key);
+    }
+  }
+
+  test("a deep diamond of references with no cycle gets no diagnostic, and visits each config once", () => {
+    const layers = 40;
+    const graph = new BoundedGraph(4 * layers);
+    for (let layer = 0; layer < layers; layer++) {
+      graph.set(`l${layer}x`, [`l${layer + 1}x`, `l${layer + 1}y`]);
+      graph.set(`l${layer}y`, [`l${layer + 1}x`, `l${layer + 1}y`]);
+    }
+    graph.set(`l${layers}x`, []);
+    graph.set(`l${layers}y`, []);
+
+    assert.deepEqual(cycleDiagnostics(graph), []);
   });
 });

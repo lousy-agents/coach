@@ -7,7 +7,7 @@ import (
 	"github.com/lousy-agents/coach/pkg/semantics"
 )
 
-func TestApplySourceScopeTreatsUnterminatedBlockCommentAsUnknown(t *testing.T) {
+func TestApplySourceScopeReadsAnUnterminatedBlockCommentAsAnEmptyConfig(t *testing.T) {
 	repo := newScopeTestRepo(t, map[string]string{
 		"tsconfig.json": `{"exclude": ["test/**/*.ts"]} /* unterminated`,
 		"src/app.ts":    "export const app = 1\n",
@@ -23,11 +23,11 @@ func TestApplySourceScopeTreatsUnterminatedBlockCommentAsUnknown(t *testing.T) {
 		t.Fatalf("ApplySourceScope() error = %v", err)
 	}
 	if len(files) != 2 {
-		t.Fatalf("ApplySourceScope() = %#v, want both files retained as unknown when tsconfig.json has an unterminated block comment", files)
+		t.Fatalf("ApplySourceScope() = %#v, want both files retained, selected by the default include of an empty config", files)
 	}
 	for _, file := range files {
-		if file.SourceScope != Unknown {
-			t.Errorf("%s source scope = %q, want %q", file.Path, file.SourceScope, Unknown)
+		if file.SourceScope != Production {
+			t.Errorf("%s source scope = %q, want %q: a config that cannot be parsed is read as an empty one", file.Path, file.SourceScope, Production)
 		}
 	}
 }

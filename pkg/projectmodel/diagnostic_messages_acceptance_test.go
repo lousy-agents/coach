@@ -94,4 +94,17 @@ var _ = Describe("every project diagnostic code carries a message (#894)", func(
 
 		Expect(coverage.Diagnostics[0].Message).To(Equal("its own words"))
 	})
+
+	DescribeTable("does not call analysing several tsconfigs a limit, because references are followed (#628)",
+		func(code string) {
+			coverage := domain.CanonicalCoverage(domain.Coverage{Diagnostics: []domain.Diagnostic{{Code: code}}})
+
+			message := coverage.Diagnostics[0].Message
+			Expect(message).NotTo(ContainSubstring("documented limit"))
+			Expect(message).NotTo(ContainSubstring("#628"))
+			Expect(message).To(ContainSubstring("reference"))
+		},
+		Entry("a root with unlisted sources", domain.DiagRootSourcesUnlisted),
+		Entry("a layer with unlisted sources", domain.DiagLayerSourcesUnlisted),
+	)
 })

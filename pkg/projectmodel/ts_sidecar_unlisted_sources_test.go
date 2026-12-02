@@ -53,7 +53,7 @@ func TestTheRootDiagnosticNamesTheRootTheCountAndTheLimit(t *testing.T) {
 	if got.Code != DiagRootSourcesUnlisted || got.Path != "b" {
 		t.Errorf("code %q path %q; want %q for root b", got.Code, got.Path, DiagRootSourcesUnlisted)
 	}
-	for _, want := range []string{`"b"`, "3", "tsconfig.json", "#628"} {
+	for _, want := range []string{`"b"`, "3", "tsconfig.json", "Coach reads each tsconfig.json under a root, and the configs they reference."} {
 		if !strings.Contains(got.Message, want) {
 			t.Errorf("message %q does not contain %q", got.Message, want)
 		}

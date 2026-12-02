@@ -1,9 +1,9 @@
 import { busyWaitMs, ProjectScan } from "./analyze-ingest.js";
-import { computeRootScopes } from "./analyze-roots.js";
+import { computeRootScopes, countFilesListedByMultipleProjects } from "./analyze-roots.js";
 import { SidecarBackendError, } from "./analyze-types.js";
 import { canonicalizeDiagnostics, canonicalizeEdges } from "./canonical.js";
 import { describeErrorWithoutPaths } from "./describe-error.js";
-import { discoverTsconfigPaths } from "./discover.js";
+import { discoverProjectConfigs } from "./discover.js";
 import { isTypeScriptSourcePath } from "./source-extensions.js";
 import { SIDECAR_PHASE, } from "./protocol.js";
 import { canonicalizeCallGraph, canonicalizeReachabilityFacts } from "./reachability.js";
@@ -12,7 +12,8 @@ export { SidecarBackendError };
 export function analyzeProject(opts) {
     const deadline = opts.timeoutMs && opts.timeoutMs > 0 ? Date.now() + opts.timeoutMs : undefined;
     const snapshot = buildProjectSnapshot(opts.files, opts.compiler.createVirtualFileSystem, opts.listingPaths);
-    const tsconfigPaths = discoverTsconfigPaths(opts.files, opts.roots);
+    const discovery = discoverProjectConfigs(opts.files, opts.roots);
+    const tsconfigPaths = discovery.paths;
     const counts = { files_seen: opts.files.length, tsconfig_count: tsconfigPaths.length };
     if (tsconfigPaths.length === 0) {
         return emptyComplete(counts, opts.files, opts.roots, snapshot);
@@ -22,7 +23,7 @@ export function analyzeProject(opts) {
     }
     const api = startAnalysisAPI(snapshot, opts.compiler.api, opts.tsserverPath);
     try {
-        return runProjects(api, snapshot, tsconfigPaths, opts, deadline, counts);
+        return runProjects(api, snapshot, discovery, opts, deadline, counts);
     }
     finally {
         api.close();
@@ -73,16 +74,17 @@ function startAnalysisAPI(snapshot, ApiCtor, tsserverPath) {
         throw new SidecarBackendError(`failed to start ts sidecar analysis backend: ${describeErrorWithoutPaths(err)}`);
     }
 }
-function runProjects(api, snapshot, tsconfigPaths, opts, deadline, counts) {
-    const snap = api.updateSnapshot({ openProjects: tsconfigPaths.map(toVirtualPath) });
-    const projects = snap.getProjects();
+function runProjects(api, snapshot, discovery, opts, deadline, counts) {
+    const snap = api.updateSnapshot({ openProjects: discovery.paths.map(toVirtualPath) });
+    // Sorted by config path, so a file that several projects list is read once, by the first of them.
+    const projects = [...snap.getProjects()].sort((a, b) => (a.configFileName < b.configFileName ? -1 : a.configFileName > b.configFileName ? 1 : 0));
     const visited = new Set();
     const reachVisited = new Set();
     const reachSourcesVisited = new Set();
     const edges = [];
     const callGraph = [];
     const reachabilityFacts = [];
-    const diagnostics = [];
+    const diagnostics = [...discovery.diagnostics];
     const seenConfigDiagnostics = new Set();
     const scan = new ProjectScan(visited, reachVisited, reachSourcesVisited, edges, callGraph, reachabilityFacts, diagnostics, seenConfigDiagnostics);
     for (const project of projects) {
@@ -100,16 +102,22 @@ function runProjects(api, snapshot, tsconfigPaths, opts, deadline, counts) {
         reachabilityFacts: canonicalizeReachabilityFacts(reachabilityFacts),
         coverage: {
             phase: SIDECAR_PHASE,
-            complete: scan.complete,
+            complete: scan.complete && discovery.complete,
             counts: {
                 ...counts,
                 files_analyzed: visited.size,
                 projects_analyzed: scan.projectsProcessed,
+                ...multiplyListedCount(projects, snapshot),
             },
             budgets: deadline !== undefined ? { timeout_ms: opts.timeoutMs ?? 0 } : undefined,
             diagnostics: diagnostics.length > 0 ? canonicalizeDiagnostics(diagnostics) : undefined,
         },
         rootScopes: computeRootScopes(opts.roots, projects, snapshot, visited, opts.files),
     };
+}
+/** The one aggregate that says projects overlap, absent when none do. */
+function multiplyListedCount(projects, snapshot) {
+    const count = countFilesListedByMultipleProjects(projects, snapshot);
+    return count > 0 ? { files_listed_by_multiple_projects: count } : {};
 }
 //# sourceMappingURL=analyze.js.map
