@@ -90,7 +90,7 @@ let nextId = 1;
 
 type PartialRequest = Omit<WireRequest, "version" | "op" | "id"> & Partial<Pick<WireRequest, "version" | "op" | "id">>;
 
-interface SidecarRun {
+export interface SidecarRun {
   exitCode: number | null;
   stdout: string;
   stderr: string;
@@ -105,20 +105,28 @@ export function runSidecar(
     args === undefined
       ? [`--compiler-module=${DEFAULT_COMPILER_MODULE}`, `--native-package=${DEFAULT_NATIVE_PACKAGE}`]
       : [...args];
-  return spawnAndCollect(fullRequest(request), env, argv).then(readResponse);
+  return spawnAndCollect(BIN_PATH, fullRequest(request), env, argv).then(readResponse);
 }
 
 export function spawnSidecarWithoutResponse(request: PartialRequest, args: readonly string[]): Promise<SidecarRun> {
-  return spawnAndCollect(fullRequest(request), undefined, args);
+  return spawnAndCollect(BIN_PATH, fullRequest(request), undefined, args);
 }
 
 function fullRequest(request: PartialRequest): WireRequest {
   return { version: 1, op: "analyze_project", id: nextId++, ...request };
 }
 
-function spawnAndCollect(request: WireRequest, env?: Record<string, string>, args?: readonly string[]): Promise<SidecarRun> {
+export const SIDECAR_BUDGET_MS = 30000;
+
+export function spawnAndCollect(
+  binPath: string,
+  request: WireRequest,
+  env?: Record<string, string>,
+  args?: readonly string[],
+  budgetMs = SIDECAR_BUDGET_MS,
+): Promise<SidecarRun> {
   return new Promise((resolve, reject) => {
-    const child = spawn(BIN_PATH, args ? [...args] : [], {
+    const child = spawn(binPath, args ? [...args] : [], {
       stdio: ["pipe", "pipe", "pipe"],
       env: { ...process.env, ...env },
     });
@@ -137,7 +145,7 @@ function spawnAndCollect(request: WireRequest, env?: Record<string, string>, arg
         child.kill("SIGKILL");
         reject(new Error(`sidecar did not exit within the test budget; stderr so far: ${buckets.stderr}`));
       });
-    }, 30000);
+    }, budgetMs);
     budget.unref();
 
     child.stdout.setEncoding("utf8");
