@@ -42,7 +42,7 @@ var tsAuthoringRootBudgets = projectmodel.GoBudgets{
 // path is acceptable in that text where it would not be in the envelope.
 func runAuthorProjectConfigTypeScript(dir string, f codesignalFlags, stdout, stderr *os.File, ports scanPorts) int {
 	if reason := interactiveRefusalReason(f, os.Stdin); reason != "" {
-		fmt.Fprintf(stderr, "coach codesignal: %s, so Coach will not ask for or write a policy here. Run this once in a terminal: coach codesignal --baseline --project-language typescript --suggest-project-config. Then commit .lousy-agents/coach.json and rerun here.\n", authoringRefusalLead(reason))
+		fmt.Fprintf(stderr, "coach codesignal: %s, so Coach will not ask for or write a policy here. %s\n", authoringRefusalLead(reason), authoringRefusalNextStep(f))
 		return 2
 	}
 	return authorProjectConfigTypeScript(dir, f, os.Stdin, stdout, stderr, ports)
