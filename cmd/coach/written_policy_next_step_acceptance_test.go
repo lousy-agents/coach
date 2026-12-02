@@ -67,5 +67,7 @@ var _ = Describe("The scan the written-policy line names picks up the policy wit
 		Expect(string(stdout)).To(ContainSubstring("same as HEAD."), "the policy is the committed one: %s", stdout)
 		Expect(string(stdout)).NotTo(ContainSubstring("not committed at HEAD"), "%s", stdout)
 		Expect(string(stdout)).NotTo(ContainSubstring("worktree_not_clean"), "the lockfile the install left behind is not a change the scan was expected to read: %s", stdout)
+		Expect(string(stdout)).NotTo(ContainSubstring("worktree_report_reflects_committed_head"), "the lockfile the install left behind is not a change the committed report is missing: %s", stdout)
+		Expect(string(stdout)).NotTo(ContainSubstring("inspect_diagnostics"), "nothing is left for the reader to resolve: %s", stdout)
 	})
 })

@@ -79,3 +79,9 @@ func pathUnderRoot(candidate, root string) bool {
 	}
 	return candidate == root || strings.HasPrefix(candidate, root+"/")
 }
+
+// IsRelevantDirtyEntry is IsRelevantDirtyPath for a status entry: one an install leaves behind (see IsUntrackedInstallLockfile)
+// is not a change the committed report is missing.
+func IsRelevantDirtyEntry(entry gitrepo.WorktreeEntry, roots []string, policyPath string) bool {
+	return IsRelevantDirtyPath(entry.Path, roots, policyPath)
+}

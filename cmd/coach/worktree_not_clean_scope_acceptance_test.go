@@ -10,8 +10,9 @@ import (
 )
 
 // worktree_not_clean says the report reflects the committed revision while the working tree holds changes the scan did not
-// read. It lists the changes that could be what the user expected the scan to read, and leaves out the files Coach's own
-// install remedy leaves behind (gate 6): an untracked file that is neither a source nor a configuration the scan reads.
+// read. It lists every change a user could expect the scan to read, and leaves out only the lockfiles Coach's own install
+// remedy writes (gate 6): an untracked package-lock.json, pnpm-lock.yaml, yarn.lock, bun.lock or bun.lockb. A file that
+// changes what a scan reads (a source under allowJs, a go.mod, a jsconfig, a policy at a named path) stays listed.
 var _ = Describe("worktree_not_clean lists the changes a user could expect the scan to read", func() {
 	repoWithCommittedFiles := func() string {
 		repo := newTempGitRepo()
@@ -22,8 +23,9 @@ var _ = Describe("worktree_not_clean lists the changes a user could expect the s
 		return repo
 	}
 
-	listed := func(repo string) string {
-		stdout, stderr, exitCode := runCoachBinary(commandPath, repo, nil, "codesignal", "--baseline", "--format=json", "--no-interactive")
+	listed := func(repo string, extra ...string) string {
+		args := append([]string{"codesignal", "--baseline", "--format=json", "--no-interactive"}, extra...)
+		stdout, stderr, exitCode := runCoachBinary(commandPath, repo, nil, args...)
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 		var report struct {
 			Diagnostics []struct {
@@ -45,16 +47,19 @@ var _ = Describe("worktree_not_clean lists the changes a user could expect the s
 		Expect(os.WriteFile(filepath.Join(repo, name), []byte(contents), 0o644)).To(Succeed())
 	}
 
-	DescribeTable("an untracked file that is neither a source nor a configuration the scan reads is not listed",
+	DescribeTable("an untracked lockfile that Coach's own install remedy writes is not listed",
 		func(name string) {
 			repo := repoWithCommittedFiles()
 			write(repo, name, "left behind\n")
 
-			Expect(listed(repo)).To(BeEmpty(), "%s is not something the scan was expected to read", name)
+			Expect(listed(repo)).To(BeEmpty(), "%s is what the printed install leaves behind", name)
 		},
-		Entry("a lockfile the install remedy wrote", "package-lock.json"),
-		Entry("a notes file", "NOTES.txt"),
-		Entry("a data file", "data/export.json"),
+		Entry("npm", "package-lock.json"),
+		Entry("pnpm", "pnpm-lock.yaml"),
+		Entry("yarn", "yarn.lock"),
+		Entry("bun, text", "bun.lock"),
+		Entry("bun, binary", "bun.lockb"),
+		Entry("npm, in a nested package", "tools/package-lock.json"),
 	)
 
 	DescribeTable("a change a user could expect the scan to read is still listed",
@@ -71,9 +76,20 @@ var _ = Describe("worktree_not_clean lists the changes a user could expect the s
 			runGitInRepo(repo, "add", "package-lock.json")
 		}, "package-lock.json"),
 		Entry("an untracked tsconfig", func(repo string) { write(repo, "tsconfig.app.json", "{}\n") }, "tsconfig.app.json"),
+		Entry("an untracked jsconfig", func(repo string) { write(repo, "jsconfig.json", "{}\n") }, "jsconfig.json"),
+		Entry("an untracked JavaScript source that a tsconfig with allowJs would include", func(repo string) { write(repo, "src/ui/extra.js", "export const X = 1;\n") }, "src/ui/extra.js"),
+		Entry("an untracked go.mod", func(repo string) { write(repo, "go.mod", "module example\n") }, "go.mod"),
+		Entry("an untracked file that is not a lockfile, whatever its name", func(repo string) { write(repo, "NOTES.txt", "left behind\n") }, "NOTES.txt"),
 		Entry("an untracked package.json", func(repo string) { write(repo, "tools/package.json", "{}\n") }, "tools/package.json"),
 		Entry("an untracked policy at the default path", func(repo string) {
 			write(repo, ".lousy-agents/coach.json", `{"schema_version":"1","roots":["."]}`+"\n")
 		}, ".lousy-agents/coach.json"),
 	)
+
+	It("lists an untracked policy at the path --project-config names", func() {
+		repo := repoWithCommittedFiles()
+		write(repo, "custom.json", `{"schema_version":"1","roots":["."]}`+"\n")
+
+		Expect(listed(repo, "--project-config", "custom.json")).To(ContainSubstring("custom.json"))
+	})
 })
