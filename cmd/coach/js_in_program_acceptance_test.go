@@ -170,8 +170,9 @@ var _ = Describe("A first-party JavaScript file in the TypeScript program makes 
 		coverage := decodeCoachReport(scan(repo).stdout).ProjectCoverage
 
 		message := coverage.Diagnostics[0].Message
-		Expect(message).To(ContainSubstring("checkJs"), "checkJs without allowJs is an error (TS5052): %s", message)
-		Expect(message).To(ContainSubstring("TS5052"), "%s", message)
+		Expect(message).To(ContainSubstring("checkJs with allowJs false is an error (TS5052)"), "%s", message)
+		Expect(message).To(ContainSubstring("checkJs with allowJs absent turns allowJs on, so the file stays in the program"), "deleting allowJs and leaving checkJs on keeps the file in: %s", message)
+		Expect(message).NotTo(ContainSubstring("checkJs without allowJs is an error"), "that holds only when allowJs is explicitly false: %s", message)
 	})
 
 	It("counts an imported file once when nested roots both hold it", func() {
