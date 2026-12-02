@@ -40,7 +40,6 @@ export function recordUntracedRouteCall(
   sf: astns.SourceFile,
   snapshot: ProjectSnapshot,
   acc: ReachabilityAccumulator,
-  expressTypesVisible: boolean,
 ): void {
   const callee = call.expression as astns.PropertyAccessExpression;
   const path = (call.arguments[0] as astns.StringLiteral).text;
@@ -50,18 +49,10 @@ export function recordUntracedRouteCall(
   acc.recordGap(
     GAP_UNTRACED_ROUTE_RECEIVER,
     `${file}: ${site} at line ${line} registers handlers on a receiver that could not be traced to express, so they were not searched. ` +
-      untracedRouteRemedy(expressTypesVisible),
+      "To clear this, run without --fail-on-incomplete-coverage, or remove required_layer, which turns the bypass search off.",
     call,
     sf,
     snapshot,
   );
 }
 
-// Only remedies an acceptance row shows to work are offered: committed type declarations let the search trace the receiver
-// and find the bypass, and the other two clear the gap by not asking for a complete bypass search.
-function untracedRouteRemedy(expressTypesVisible: boolean): string {
-  const fallback = "run without --fail-on-incomplete-coverage, or remove required_layer, which turns the bypass search off.";
-  return expressTypesVisible
-    ? `To clear this, ${fallback}`
-    : `To have them searched, commit express's type declarations to the repository; otherwise ${fallback}`;
-}

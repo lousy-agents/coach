@@ -68,13 +68,15 @@ function collectRouteRegistrations(
   compiler: AstCompiler,
 ): void {
   const { ast } = compiler;
+  // Where the file cannot see express's types, the framework-types cause already says its routes were not searched, so the
+  // untraced-receiver gap would only say it again.
   const routeImports = routeImportsOf(sf, project, compiler);
   const visit = (node: astns.Node): void => {
     if (ast.isCallExpression(node)) {
       if (isRouteRegistrationCall(node, project, compiler)) {
         processRouteRegistration(node, sf, project, snapshot, acc, compiler);
-      } else if (routeImports.imports && isUntracedRouteShapedCall(node, project, compiler)) {
-        recordUntracedRouteCall(node, sf, snapshot, acc, routeImports.typesVisible);
+      } else if (routeImports.imports && routeImports.typesVisible && isUntracedRouteShapedCall(node, project, compiler)) {
+        recordUntracedRouteCall(node, sf, snapshot, acc);
       }
     }
     node.forEachChild(visit);

@@ -10,6 +10,9 @@ import type { ProjectSnapshot } from "./vfs.js";
  * sink and would otherwise report nothing at all.
  */
 export declare function recordUnavailableFrameworkTypes(sf: astns.SourceFile, project: Project, snapshot: ProjectSnapshot, acc: ReachabilityAccumulator, compiler: AstCompiler): void;
+/** The module a top-level statement brings in: an import, an import-equals require, a re-export (`export … from`), or a
+ * variable initialised with a CommonJS require. A barrel that re-exports a framework imports it as surely as a file that
+ * uses it directly. */
 export declare function importedModuleSpecifier(statement: astns.Statement, ast: typeof astns): astns.StringLiteral | undefined;
 export declare function registryFrameworkOf(specifier: string): (typeof REACHABILITY_FRAMEWORK_PACKAGES)[number] | undefined;
 /** Whether the import's module resolves to declarations, and each export the registry recognises the package through

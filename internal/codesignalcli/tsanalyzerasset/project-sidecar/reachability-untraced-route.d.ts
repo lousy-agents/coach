@@ -14,5 +14,5 @@ export declare function routeImportsOf(sf: astns.SourceFile, project: Project, c
 /** Whether call has the shape of a route registration (see looksLikeRouteRegistration) on a receiver the types do not
  * trace. */
 export declare function isUntracedRouteShapedCall(call: astns.CallExpression, project: Project, compiler: AstCompiler): boolean;
-export declare function recordUntracedRouteCall(call: astns.CallExpression, sf: astns.SourceFile, snapshot: ProjectSnapshot, acc: ReachabilityAccumulator, expressTypesVisible: boolean): void;
+export declare function recordUntracedRouteCall(call: astns.CallExpression, sf: astns.SourceFile, snapshot: ProjectSnapshot, acc: ReachabilityAccumulator): void;
 //# sourceMappingURL=reachability-untraced-route.d.ts.map
