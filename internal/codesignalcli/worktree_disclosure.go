@@ -98,8 +98,8 @@ func worktreeNotCleanMessage(paths []string) string {
 	return message
 }
 
-// lockfilesFirst puts the lockfiles ahead of the other paths, each group in its own order, so a lockfile is never the path that
-// the cut at the sample limit hides: it changes which package manager a scan finds.
+// lockfilesFirst puts the lockfiles ahead of the other paths, each group in its own order, so a lockfile is always among the paths
+// shown: it changes which package manager a scan finds.
 func lockfilesFirst(paths []string) []string {
 	ordered := slices.Clone(paths)
 	slices.SortStableFunc(ordered, func(a, b string) int { return boolRank(isInstallLockfile(b)) - boolRank(isInstallLockfile(a)) })
