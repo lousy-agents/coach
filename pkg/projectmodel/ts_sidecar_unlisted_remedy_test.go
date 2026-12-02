@@ -7,8 +7,8 @@ import (
 
 // The remedy follows whether any project lists a file of the root: widen that project's include, or give the root one.
 func TestTheRemedyFollowsWhetherAnyProjectListsAFileOfTheRoot(t *testing.T) {
-	covered := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "src", ListedFiles: 1, UnlistedPaths: []string{"src/e.ts"}}}, nil)
-	uncovered := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "b", UnlistedPaths: []string{"b/y.ts"}}}, nil)
+	covered := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "src", ListedFiles: 1, UnlistedPaths: []string{"src/e.ts"}}}, nil, map[string][]byte{"src/tsconfig.json": []byte(`{"include":["."]}`)})
+	uncovered := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "b", UnlistedPaths: []string{"b/y.ts"}}}, nil, nil)
 
 	if !strings.Contains(covered[0].Message, "add a tsconfig.json in a directory the build does not compile") || !strings.Contains(covered[0].Message, "an edit to its include or exclude can change or break the build") || strings.Contains(covered[0].Message, "findings are missing") {
 		t.Errorf("covered root: %q; want a separate tsconfig.json named first, the build's edit caveated, and no missing findings", covered[0].Message)
@@ -22,8 +22,8 @@ func TestTheRemedyFollowsWhetherAnyProjectListsAFileOfTheRoot(t *testing.T) {
 func TestTheCauseNamesThreePathsAndOffersTheScopeOnlyForATestFile(t *testing.T) {
 	paths := []string{"a.ts", "b.ts", "c.test.ts", "d.ts"}
 
-	with := rootSourcesUnlistedMessage("src", paths, true, true)
-	without := rootSourcesUnlistedMessage("src", paths[:2], true, false)
+	with := rootSourcesUnlistedMessage("src", paths, true, true, "")
+	without := rootSourcesUnlistedMessage("src", paths[:2], true, false, "")
 
 	if !strings.Contains(with, "(a.ts, b.ts, c.test.ts and 1 more)") {
 		t.Errorf("message %q does not name three paths and the rest", with)

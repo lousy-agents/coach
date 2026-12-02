@@ -15,30 +15,46 @@ import (
 // lists. Each is a source coach skipped under a declared root, so the model that carries one is incomplete (#1065, the
 // owner's ruling on #1031 row 3). A project lists a file of a root wherever its tsconfig is: a nested root, or a sibling
 // that a tsconfig outside it includes, is listed, and only the files it leaves out are named.
-func rootSourcesUnlistedDiagnostics(scopes []RootScope, testOnly func(path string) bool) []Diagnostic {
+func rootSourcesUnlistedDiagnostics(scopes []RootScope, testOnly func(path string) bool, configTexts map[string][]byte) []Diagnostic {
 	var diagnostics []Diagnostic
 	for _, scope := range scopes {
 		if len(scope.UnlistedPaths) == 0 {
 			continue
 		}
 		covered := scope.CandidateFiles > 0 || scope.ListedFiles > 0
+		buildConfig := buildConfigNamedFor(path.Join(scope.Root, "tsconfig.json"), scope.UnlistedPaths, configTexts)
 		diagnostics = append(diagnostics, Diagnostic{
 			Code:    DiagRootSourcesUnlisted,
-			Message: rootSourcesUnlistedMessage(scope.Root, scope.UnlistedPaths, covered, anyMatches(scope.UnlistedPaths, testOnly)),
+			Message: rootSourcesUnlistedMessage(scope.Root, scope.UnlistedPaths, covered, anyMatches(scope.UnlistedPaths, testOnly), buildConfig),
 			Path:    scope.Root,
 		})
 	}
 	return diagnostics
 }
 
-func rootSourcesUnlistedMessage(root string, paths []string, covered, hasTests bool) string {
+func rootSourcesUnlistedMessage(root string, paths []string, covered, hasTests bool, buildConfig string) string {
 	subject, was, object := sourcesPhrase(len(paths))
 	if !covered {
 		return fmt.Sprintf("root %q: %s listed by no tsconfig.json read in this scan %s not analysed, and the root's findings are missing (%s). To analyse %s, add a tsconfig.json in a subdirectory rather than at the root of a directory your build compiles, one whose include lists %s, or reference such a config from a tsconfig.json under the root. %s %s%s",
 			root, subject, was, namedPaths(paths), object, object, commitFirst, configsRead, scopeOptOut(hasTests, object))
 	}
-	return fmt.Sprintf("root %q: %s listed by no tsconfig.json read in this scan %s not analysed (%s). To analyse %s, add a tsconfig.json in a directory the build does not compile, in the directory that holds %s, whose include lists %s. %s %s The build's config for the root is %s, or the config it references that covers the root; an edit to its include or exclude can change or break the build, so check first whether that config drives your build, and make such an edit only if no separate tsconfig.json can list %s.%s",
-		root, subject, was, namedPaths(paths), object, object, object, commitFirst, buildConsequence, path.Join(root, "tsconfig.json"), object, scopeOptOut(hasTests, object))
+	return fmt.Sprintf("root %q: %s listed by no tsconfig.json read in this scan %s not analysed (%s). To analyse %s, add a tsconfig.json in a directory the build does not compile, in the directory that holds %s, whose include lists %s. %s %s %s%s",
+		root, subject, was, namedPaths(paths), object, object, object, commitFirst, buildConsequence, buildConfigSentence(root, paths, object, buildConfig), scopeOptOut(hasTests, object))
+}
+
+// buildConfigSentence says which config the build reads for the root's unlisted files. It names a file only when the scan
+// shows that file is the build's: the root's own tsconfig.json, or the config a solution-style one references that
+// covers them. Otherwise it names none, so no remedy points at a file that compiles nothing.
+func buildConfigSentence(root string, paths []string, object, buildConfig string) string {
+	const caveat = "so check first whether that config drives your build, and make such an edit only if no separate tsconfig.json can list "
+	switch buildConfig {
+	case "":
+		return "The build's config for the root is not named here, because no single config is known to cover " + namedPaths(paths) + "; an edit to the build's include or exclude can change or break the build, " + caveat + object + "."
+	case path.Join(root, "tsconfig.json"):
+		return "The build's config for the root is " + buildConfig + ", or the config it references that covers the root; an edit to its include or exclude can change or break the build, " + caveat + object + "."
+	default:
+		return "The build's config for the root is " + buildConfig + ", which the root's tsconfig.json references and whose include covers " + object + "; an edit to its include or exclude can change or break the build, " + caveat + object + "."
+	}
 }
 
 // commitFirst says why an edit to a tsconfig is not read yet: a --baseline scan reads the committed tsconfig (ADR-009), and

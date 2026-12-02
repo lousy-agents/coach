@@ -17,7 +17,7 @@ const (
 )
 
 func TestTheRootRemedyWhenItsRootHasAProjectLeadsWithASeparateTSConfig(t *testing.T) {
-	msg := rootSourcesUnlistedMessage("app", []string{"scripts/x.ts"}, true, false)
+	msg := rootSourcesUnlistedMessage("app", []string{"scripts/x.ts"}, true, false, "app/tsconfig.json")
 	if strings.Contains(msg, leadingBuildEditPhrase) {
 		t.Errorf("the root remedy leads with an edit to the build's tsconfig.json include: %s", msg)
 	}
@@ -27,7 +27,7 @@ func TestTheRootRemedyWhenItsRootHasAProjectLeadsWithASeparateTSConfig(t *testin
 }
 
 func TestTheRootRemedyWithNoProjectNamesASubdirectoryTSConfig(t *testing.T) {
-	msg := rootSourcesUnlistedMessage("app", []string{"scripts/x.ts"}, false, false)
+	msg := rootSourcesUnlistedMessage("app", []string{"scripts/x.ts"}, false, false, "")
 	if !strings.Contains(msg, subdirectoryPhrase) {
 		t.Errorf("the root remedy with no project does not warn against a tsconfig.json at a build's root: %s", msg)
 	}

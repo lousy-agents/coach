@@ -8,8 +8,8 @@ import (
 // A file that a tsconfig `exclude` leaves out on purpose is reported the same as one its include misses, because the
 // scan cannot tell the two apart, so the remedy names both ways to reach it. (#1043)
 func TestTheRemedyForARootWithAProjectNamesTheExcludeToo(t *testing.T) {
-	one := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "src", ListedFiles: 1, UnlistedPaths: []string{"src/legacy/e.ts"}}}, nil)
-	many := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "src", ListedFiles: 1, UnlistedPaths: []string{"src/legacy/e.ts", "src/legacy/f.ts"}}}, nil)
+	one := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "src", ListedFiles: 1, UnlistedPaths: []string{"src/legacy/e.ts"}}}, nil, map[string][]byte{"src/tsconfig.json": []byte(`{"include":["."],"exclude":["legacy"]}`)})
+	many := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "src", ListedFiles: 1, UnlistedPaths: []string{"src/legacy/e.ts", "src/legacy/f.ts"}}}, nil, map[string][]byte{"src/tsconfig.json": []byte(`{"include":["."],"exclude":["legacy"]}`)})
 
 	if !strings.Contains(one[0].Message, "an edit to its include or exclude can change or break the build") {
 		t.Errorf("one file: %q; want it added to the include or taken out of its exclude", one[0].Message)
@@ -20,7 +20,7 @@ func TestTheRemedyForARootWithAProjectNamesTheExcludeToo(t *testing.T) {
 }
 
 func TestTheRemedyForARootNoProjectListsIsNotAboutAnExclude(t *testing.T) {
-	uncovered := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "b", UnlistedPaths: []string{"b/y.ts"}}}, nil)
+	uncovered := rootSourcesUnlistedDiagnostics([]RootScope{{Root: "b", UnlistedPaths: []string{"b/y.ts"}}}, nil, nil)
 
 	if strings.Contains(uncovered[0].Message, "exclude") {
 		t.Errorf("uncovered root: %q; a root that no project lists is not one whose exclude can be the cause", uncovered[0].Message)
