@@ -2,7 +2,7 @@ import { containsDynamicImport } from "./reachability-dynamic.js";
 import { acceptsFunction } from "./reachability-parameter-type.js";
 /**
  * Whether a property of a route-options object holds a function, a list of them, or a value the compiler cannot type. A string or
- * an object in `handler` is no handler. Without library types every type reads as array-like, so only an object type can be a list.
+ * an object in `handler` is no handler. Without library types `isArrayLikeType` reads every object as a list, so a list is an array or tuple type.
  */
 export function holdsFunction(property, project, compiler) {
     const { ast } = compiler;
@@ -25,6 +25,6 @@ function holdsFunctionValue(value, project, compiler) {
         return true;
     if (acceptsFunction(type, project, compiler))
         return true;
-    return (type.flags & compiler.typeFlags.Object) !== 0 && project.checker.isArrayLikeType(type);
+    return project.checker.isArrayType(type) || project.checker.isTupleType(type);
 }
 //# sourceMappingURL=reachability-holds-function.js.map
