@@ -1,6 +1,7 @@
 import type { Project, Symbol, Type, UnionType } from "typescript/unstable/sync";
 import type * as astns from "typescript/unstable/ast";
 
+import { ROUTE_OPTION_HANDLERS, type OptionAcceptor } from "./reachability-route-options.js";
 import type { AstCompiler } from "./reachability-types.js";
 
 const MAX_TYPE_DEPTH = 3;
@@ -63,13 +64,24 @@ export function takesHandlerOption(declared: Type, project: Project, compiler: A
 }
 
 /**
- * Whether a parameter of this type can take a property of that name: no declared type says nothing, any, unknown and an index
- * signature take any name, and an object type takes the names it declares. An HTTP client's config declares no `onResponse`, so it
- * does not take a route hook.
+ * Whether a type positively declares a property of that name: an object type that lists it, or has an index signature that holds
+ * a function; a union or an intersection that has a member that does. Any, unknown, `object`, `{}` and a `Record<string, unknown>`
+ * declare nothing, so a request body typed that way is not taken for route options.
  */
-export function parameterTakesProperty(declared: Type | undefined, name: string, project: Project, compiler: AstCompiler): boolean {
-  if (declared === undefined) return true;
-  const nonNull = project.checker.getNonNullableType(declared) ?? declared;
-  if ((nonNull.flags & (compiler.typeFlags.Any | compiler.typeFlags.Unknown)) !== 0) return true;
-  return project.checker.getPropertyOfType(nonNull, name) !== undefined || project.checker.getIndexInfosOfType(nonNull).length > 0;
+function typeDeclaresProperty(type: Type, name: string, project: Project, compiler: AstCompiler, depth = 0): boolean {
+  const nonNull = project.checker.getNonNullableType(type) ?? type;
+  if ((nonNull.flags & (compiler.typeFlags.Union | compiler.typeFlags.Intersection)) !== 0) {
+    const members = (nonNull as UnionType).getTypes();
+    return depth < MAX_TYPE_DEPTH && members.some((member) => typeDeclaresProperty(member, name, project, compiler, depth + 1));
+  }
+  if ((nonNull.flags & compiler.typeFlags.Object) === 0) return false;
+  const holdsFunctions = project.checker.getIndexInfosOfType(nonNull).some((info) => acceptsFunction(info.valueType, project, compiler));
+  return project.checker.getPropertyOfType(nonNull, name) !== undefined || holdsFunctions;
+}
+
+/** What the declared options parameter positively declares. With no declared type, a named hook counts and a bare spread does not. */
+export function optionAcceptor(declared: Type | undefined, project: Project, compiler: AstCompiler): OptionAcceptor {
+  if (declared === undefined) return { declares: () => true, declaresAnyHandlerOrHook: false };
+  const declares = (name: string) => typeDeclaresProperty(declared, name, project, compiler);
+  return { declares, declaresAnyHandlerOrHook: [...ROUTE_OPTION_HANDLERS].some(declares) };
 }

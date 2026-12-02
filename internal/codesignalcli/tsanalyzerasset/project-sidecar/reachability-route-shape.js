@@ -31,7 +31,7 @@ function holdsHandler(call, index, project, compiler) {
         return isHandlerArgument(call, index, project, compiler);
     if (ast.isObjectLiteralExpression(argument)) {
         const callee = call.expression;
-        return receiverHasMethod(callee, project) ? isHandlerArgument(call, index, project, compiler) : routeOptionHandlers(argument, compiler, () => true).length > 0;
+        return receiverHasMethod(callee, project) ? isHandlerArgument(call, index, project, compiler) : routeOptionHandlers(argument, compiler, { declares: () => true, declaresAnyHandlerOrHook: false }).length > 0;
     }
     return isFunctionValued(argument, project, compiler);
 }

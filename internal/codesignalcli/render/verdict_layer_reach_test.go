@@ -9,13 +9,18 @@ import (
 )
 
 // verdictLineAfterLayerMembership returns the line printed directly after the
-// layer-membership line, which is where the verdict sits.
+// layer-membership line, which is where the verdict sits, or the covered all-clear, which carries what that line says.
 func verdictLineAfterLayerMembership(t *testing.T, text string) string {
 	t.Helper()
 	lines := strings.Split(text, "\n")
 	for i, line := range lines {
 		if strings.Contains(line, "sit outside every declared layer") && i+1 < len(lines) {
 			return lines[i+1]
+		}
+	}
+	for _, line := range lines {
+		if strings.HasPrefix(line, "No layer findings") {
+			return line
 		}
 	}
 	t.Fatalf("no layer-membership line in:\n%s", text)
@@ -32,6 +37,7 @@ func TestEveryNoActiveFindingsVerdictCarriesTheLayerReach(t *testing.T) {
 		name        string
 		report      codesignal.Report
 		verdictLead string
+		reachEnd    string
 	}{
 		{
 			name:        "all-clear",
@@ -46,7 +52,8 @@ func TestEveryNoActiveFindingsVerdictCarriesTheLayerReach(t *testing.T) {
 		{
 			name:        "complete no-match scan",
 			report:      codesignal.Report{ProjectNextActions: noMatch},
-			verdictLead: "Complete scan found no configured covered match;",
+			verdictLead: "No layer findings. 17 of 20 project files are inside a declared layer;",
+			reachEnd:    "imports to or from them.",
 		},
 		{
 			name:        "complete no-match scan with unanalyzed paths",
@@ -89,8 +96,12 @@ func TestEveryNoActiveFindingsVerdictCarriesTheLayerReach(t *testing.T) {
 			if !strings.HasPrefix(verdict, tt.verdictLead) {
 				t.Fatalf("verdict = %q, want it to start with %q", verdict, tt.verdictLead)
 			}
-			if !strings.HasSuffix(verdict, layerReachClause+".") {
-				t.Fatalf("verdict = %q, want it to end with the reach of forbidden_imports %q", verdict, layerReachClause)
+			want := layerReachClause + "."
+			if tt.reachEnd != "" {
+				want = tt.reachEnd
+			}
+			if !strings.HasSuffix(verdict, want) {
+				t.Fatalf("verdict = %q, want it to end with the reach of forbidden_imports %q", verdict, want)
 			}
 		})
 	}

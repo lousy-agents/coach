@@ -1,5 +1,5 @@
 /** The properties of a route-options object that hold code a request runs: Fastify's handler and its lifecycle hooks. */
-const ROUTE_OPTION_HANDLERS = new Set([
+export const ROUTE_OPTION_HANDLERS = new Set([
     "handler",
     "onRequest",
     "preParsing",
@@ -14,28 +14,36 @@ const ROUTE_OPTION_HANDLERS = new Set([
     "errorHandler",
 ]);
 /**
- * The nodes in a route-options object that hold a handler or a hook: each property named like one that the declared parameter can
- * take, with an array value read as its elements. A spread in an object that holds one is a node too, because what it spreads in
- * cannot be read. Empty when the object names none, as an HTTP client's config does not.
+ * The nodes in a route-options object that hold a handler or a hook, with an array value read as its elements. An object that names
+ * `handler` is plainly route options, so each hook it names counts whatever the parameter declares. Without a `handler`, a hook
+ * counts only where the parameter declares it. A spread is a node too, because what it spreads in cannot be read: when the object
+ * holds a handler or a hook, or when the parameter declares one. Empty when none of that holds, as for an HTTP client's body.
  */
-export function routeOptionHandlers(options, compiler, takes) {
+export function routeOptionHandlers(options, compiler, accepts) {
+    const namesHandler = options.properties.some((property) => propertyNameText(property, compiler) === "handler");
     const holders = [];
     const spreads = [];
     for (const property of options.properties) {
         if (compiler.ast.isSpreadAssignment(property))
             spreads.push(property);
-        const holder = handlerHolder(property, compiler, takes);
+        const holder = handlerHolder(property, compiler, namesHandler || accepts.declares(propertyNameText(property, compiler) ?? ""));
         if (holder !== undefined)
             holders.push(...(compiler.ast.isArrayLiteralExpression(holder) ? holder.elements : [holder]));
     }
-    return holders.length > 0 ? [...holders, ...spreads] : [];
+    if (holders.length > 0)
+        return [...holders, ...spreads];
+    return accepts.declaresAnyHandlerOrHook ? spreads : [];
 }
-function handlerHolder(property, compiler, takes) {
+function propertyNameText(property, compiler) {
     const { ast } = compiler;
-    if (ast.isSpreadAssignment(property) || !ast.isIdentifier(property.name))
+    if (ast.isSpreadAssignment(property))
         return undefined;
-    if (!ROUTE_OPTION_HANDLERS.has(property.name.text) || !takes(property.name.text))
+    return ast.isIdentifier(property.name) || ast.isStringLiteral(property.name) ? property.name.text : undefined;
+}
+function handlerHolder(property, compiler, counts) {
+    const name = propertyNameText(property, compiler);
+    if (name === undefined || !ROUTE_OPTION_HANDLERS.has(name) || !counts)
         return undefined;
-    return ast.isPropertyAssignment(property) ? property.initializer : property;
+    return compiler.ast.isPropertyAssignment(property) ? property.initializer : property;
 }
 //# sourceMappingURL=reachability-route-options.js.map

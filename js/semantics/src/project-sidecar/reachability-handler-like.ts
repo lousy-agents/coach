@@ -2,7 +2,7 @@ import type * as astns from "typescript/unstable/ast";
 import type { Project, Type } from "typescript/unstable/sync";
 
 import { containsDynamicImport } from "./reachability-dynamic.js";
-import { acceptsFunction, declaredParameterType, fillsRestParameter, parameterTakesProperty, takesHandlerOption } from "./reachability-parameter-type.js";
+import { acceptsFunction, declaredParameterType, fillsRestParameter, optionAcceptor, takesHandlerOption } from "./reachability-parameter-type.js";
 import { routeOptionHandlers } from "./reachability-route-options.js";
 import type { AstCompiler } from "./reachability-types.js";
 
@@ -25,7 +25,7 @@ function isHandlerLike(argument: astns.Expression, position: ArgumentPosition, p
   const type = project.checker.getTypeAtLocation(argument);
   const resolved = position.declared !== undefined;
   if (!type) return !resolved;
-  if ((type.flags & compiler.typeFlags.Any) !== 0) return !resolved || position.atRest || acceptsFunction(position.declared, project, compiler);
+  if ((type.flags & (compiler.typeFlags.Any | compiler.typeFlags.Unknown)) !== 0) return !resolved || position.atRest || acceptsFunction(position.declared, project, compiler);
   if (acceptsFunction(type, project, compiler)) return true;
   return project.checker.isArrayLikeType(type) && (!resolved || takesArrayOrFunction(position.declared, project, compiler));
 }
@@ -51,8 +51,7 @@ export function isHandlerArgument(call: astns.CallExpression, index: number, pro
 }
 
 function isHandlerOptions(options: astns.ObjectLiteralExpression, declared: Type | undefined, project: Project, compiler: AstCompiler): boolean {
-  const takes = (name: string) => parameterTakesProperty(declared, name, project, compiler);
-  if (routeOptionHandlers(options, compiler, takes).length > 0) return true;
+  if (routeOptionHandlers(options, compiler, optionAcceptor(declared, project, compiler)).length > 0) return true;
   return declared === undefined ? options.properties.some((property) => isHandlerProperty(property, project, compiler)) : takesHandlerOption(declared, project, compiler);
 }
 

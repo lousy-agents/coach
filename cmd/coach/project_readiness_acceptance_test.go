@@ -253,27 +253,35 @@ var _ = Describe("coach codesignal --baseline --check-project --project-language
 		})
 	})
 
+	nestedRootRepo := func() string {
+		repo := newTempGitRepo()
+		commitFile(repo, "app/package.json", `{"name":"example","version":"1.0.0","devDependencies":{"typescript":"7.0.2"}}`+"\n")
+		writeInstalledTypescriptUnder(repo, "app", "7.0.2")
+		commitFile(repo, "app/tsconfig.json", `{"compilerOptions":{}}`+"\n")
+		commitFile(repo, "project.json", `{"schema_version":"1","roots":["app"]}`+"\n")
+		writeWorktreeFile(repo, "unrelated.txt", "not a setup input\n")
+		return repo
+	}
+	expectListedAsRelevantDirtyPath := func(repo, relPath string) {
+		path := pathWithStubNode("v24.9.9")
+		stdout, stderr, exitCode := runCoachCheckProjectEnv(repo, path, "--baseline", "--check-project", "--project-language", "typescript", "--project-config", "project.json", "--format", "json")
+		ExpectWithOffset(1, exitCode).To(Equal(0), "stderr: %s", stderr)
+
+		var doc readinessResultDoc
+		ExpectWithOffset(1, json.Unmarshal(stdout, &doc)).To(Succeed(), "stdout: %s", stdout)
+		ExpectWithOffset(1, doc.DirtyWorktree.RelevantChanges).To(BeTrue())
+		ExpectWithOffset(1, doc.DirtyWorktree.Paths).To(ContainElement(relPath),
+			"readiness reads this file as a package-manager setup input, so an uncommitted copy must be listed even when it sits outside the selected root")
+		ExpectWithOffset(1, doc.DirtyWorktree.Paths).NotTo(ContainElement("unrelated.txt"),
+			"a nested selected root must not make every uncommitted path relevant")
+	}
+
 	DescribeTable("lists an uncommitted package-manager setup input at the repository root as a relevant dirty path even when the selected root is nested (SA-280-027)",
 		func(relPath, contents string) {
-			repo := newTempGitRepo()
-			commitFile(repo, "app/package.json", `{"name":"example","version":"1.0.0","devDependencies":{"typescript":"7.0.2"}}`+"\n")
-			writeInstalledTypescriptUnder(repo, "app", "7.0.2")
-			commitFile(repo, "app/tsconfig.json", `{"compilerOptions":{}}`+"\n")
-			commitFile(repo, "project.json", `{"schema_version":"1","roots":["app"]}`+"\n")
+			repo := nestedRootRepo()
 			writeWorktreeFile(repo, relPath, contents)
-			writeWorktreeFile(repo, "unrelated.txt", "not a setup input\n")
 
-			path := pathWithStubNode("v24.9.9")
-			stdout, stderr, exitCode := runCoachCheckProjectEnv(repo, path, "--baseline", "--check-project", "--project-language", "typescript", "--project-config", "project.json", "--format", "json")
-			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
-
-			var doc readinessResultDoc
-			Expect(json.Unmarshal(stdout, &doc)).To(Succeed(), "stdout: %s", stdout)
-			Expect(doc.DirtyWorktree.RelevantChanges).To(BeTrue())
-			Expect(doc.DirtyWorktree.Paths).To(ContainElement(relPath),
-				"readiness reads this file as a package-manager setup input, so an uncommitted copy must be listed even when it sits outside the selected root")
-			Expect(doc.DirtyWorktree.Paths).NotTo(ContainElement("unrelated.txt"),
-				"a nested selected root must not make every uncommitted path relevant")
+			expectListedAsRelevantDirtyPath(repo, relPath)
 		},
 		Entry(".npmrc", ".npmrc", "# comment-only npmrc; not a registry redirect\n"),
 		Entry("bunfig.toml", "bunfig.toml", "telemetry = false\n"),

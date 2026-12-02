@@ -33,7 +33,7 @@ function holdsHandler(call: astns.CallExpression, index: number, project: Projec
   if (ast.isArrayLiteralExpression(argument) || ast.isSpreadElement(argument)) return isHandlerArgument(call, index, project, compiler);
   if (ast.isObjectLiteralExpression(argument)) {
     const callee = call.expression as astns.PropertyAccessExpression;
-    return receiverHasMethod(callee, project) ? isHandlerArgument(call, index, project, compiler) : routeOptionHandlers(argument, compiler, () => true).length > 0;
+    return receiverHasMethod(callee, project) ? isHandlerArgument(call, index, project, compiler) : routeOptionHandlers(argument, compiler, { declares: () => true, declaresAnyHandlerOrHook: false }).length > 0;
   }
   return isFunctionValued(argument, project, compiler);
 }

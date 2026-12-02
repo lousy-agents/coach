@@ -1,3 +1,4 @@
+import { ROUTE_OPTION_HANDLERS } from "./reachability-route-options.js";
 const MAX_TYPE_DEPTH = 3;
 /**
  * The type a call's resolved signature declares for the argument at index, or undefined when the compiler resolved no
@@ -58,16 +59,26 @@ export function takesHandlerOption(declared, project, compiler) {
     return property !== undefined && acceptsFunction(project.checker.getTypeOfSymbol(property), project, compiler);
 }
 /**
- * Whether a parameter of this type can take a property of that name: no declared type says nothing, any, unknown and an index
- * signature take any name, and an object type takes the names it declares. An HTTP client's config declares no `onResponse`, so it
- * does not take a route hook.
+ * Whether a type positively declares a property of that name: an object type that lists it, or has an index signature that holds
+ * a function; a union or an intersection that has a member that does. Any, unknown, `object`, `{}` and a `Record<string, unknown>`
+ * declare nothing, so a request body typed that way is not taken for route options.
  */
-export function parameterTakesProperty(declared, name, project, compiler) {
+function typeDeclaresProperty(type, name, project, compiler, depth = 0) {
+    const nonNull = project.checker.getNonNullableType(type) ?? type;
+    if ((nonNull.flags & (compiler.typeFlags.Union | compiler.typeFlags.Intersection)) !== 0) {
+        const members = nonNull.getTypes();
+        return depth < MAX_TYPE_DEPTH && members.some((member) => typeDeclaresProperty(member, name, project, compiler, depth + 1));
+    }
+    if ((nonNull.flags & compiler.typeFlags.Object) === 0)
+        return false;
+    const holdsFunctions = project.checker.getIndexInfosOfType(nonNull).some((info) => acceptsFunction(info.valueType, project, compiler));
+    return project.checker.getPropertyOfType(nonNull, name) !== undefined || holdsFunctions;
+}
+/** What the declared options parameter positively declares. With no declared type, a named hook counts and a bare spread does not. */
+export function optionAcceptor(declared, project, compiler) {
     if (declared === undefined)
-        return true;
-    const nonNull = project.checker.getNonNullableType(declared) ?? declared;
-    if ((nonNull.flags & (compiler.typeFlags.Any | compiler.typeFlags.Unknown)) !== 0)
-        return true;
-    return project.checker.getPropertyOfType(nonNull, name) !== undefined || project.checker.getIndexInfosOfType(nonNull).length > 0;
+        return { declares: () => true, declaresAnyHandlerOrHook: false };
+    const declares = (name) => typeDeclaresProperty(declared, name, project, compiler);
+    return { declares, declaresAnyHandlerOrHook: [...ROUTE_OPTION_HANDLERS].some(declares) };
 }
 //# sourceMappingURL=reachability-parameter-type.js.map
