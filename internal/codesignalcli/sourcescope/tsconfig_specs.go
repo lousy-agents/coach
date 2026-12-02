@@ -33,7 +33,7 @@ func includeSpecGlobs(spec string) []string {
 		return []string{"**/*"}
 	case strings.HasPrefix(last, ".") && strings.ContainsAny(last, "*?"):
 		prefix := normalized[:len(normalized)-len(last)] + last[:strings.IndexAny(last, "*?")] + "*"
-		return []string{normalized, normalized + "*", normalized + "/**/*", prefix, prefix + "/**/*"}
+		return []string{prefix, prefix + "/**/*"}
 	case strings.HasPrefix(last, "."):
 		return []string{normalized, normalized + "/**/*"}
 	case strings.ContainsAny(last, "*?."):

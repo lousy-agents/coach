@@ -44,18 +44,18 @@ var _ = Describe("the tsc command line refuses some include specs the project an
 
 	// A scaffold or a fixture that gains such a shape tells us here, not a user. The committed scaffolds and the shared
 	// parity fixtures are projects that build, so every file the project analysis lists is a file the command line lists,
-	// across the configs of the row. Where a row exists to name a refused shape, or the analysis lists more than the command
-	// line on purpose, the row is named below and the table asserts that it still does.
-	DescribeTable("a committed project lists no file under the project analysis that the command line does not, unless its row names why",
+	// across the building configs of the row. A row that names a refused shape, or where the analysis lists more than the
+	// command line on purpose, is recorded in tscDifferences with exactly what the analysis lists beyond the command line,
+	// so a change that grows the difference fails here.
+	DescribeTable("a committed project lists no file under the project analysis that the command line does not, unless its row records the difference",
 		func(repository parityRepository) {
 			repo, head := commitParityRepository(repository)
 			installRealTypescriptCompilerAt(repo)
-			configs := tsconfigPaths(repository.files)
 
 			listed := sidecarListedProductionFiles(repo, head, repository.roots)
 			commandLine := map[string]bool{}
 			refused := []string{}
-			for _, config := range configs {
+			for _, config := range testTsconfigPaths(repository.files) {
 				if tscFindsNoInputs(repo, config) {
 					refused = append(refused, config)
 				}
@@ -65,43 +65,54 @@ var _ = Describe("the tsc command line refuses some include specs the project an
 			}
 			extra := slices.DeleteFunc(slices.Clone(listed), func(file string) bool { return commandLine[file] })
 
-			if _, named := tscRefusedRows[repository.name]; named {
-				Expect(refused).NotTo(BeEmpty(), "this row is listed as a refused shape and no config of it is")
+			difference, recorded := tscDifferences[repository.name]
+			if !recorded {
+				Expect(refused).To(BeEmpty(), "tsc -p reports TS18003 for these configs; if the shape is meant, record the row in tscDifferences")
+				Expect(extra).To(BeEmpty(), "the project analysis lists files the command line does not; if that is meant, record the row in tscDifferences")
 				return
 			}
-			if _, named := tscOverListedRows[repository.name]; named {
-				Expect(extra).NotTo(BeEmpty(), "this row is listed as one the project analysis lists more of than the command line, and it no longer does")
-				return
-			}
-			Expect(refused).To(BeEmpty(), "tsc -p reports TS18003 for these configs; if the shape is meant, add the row to tscRefusedRows with why")
-			Expect(extra).To(BeEmpty(), "the project analysis lists files the command line does not; if that is meant, add the row to tscOverListedRows with why")
+			Expect(len(refused) > 0).To(Equal(difference.refused), "refused configs of the row: %v", refused)
+			Expect(extra).To(ConsistOf(difference.extra), "what the project analysis lists beyond the command line")
 		}, parityEntriesOf(parityRowsAtTheRepositoryRoot()))
+
+	It("records differences only for rows that exist", func() {
+		names := map[string]bool{}
+		for _, row := range parityRowsAtTheRepositoryRoot() {
+			names[row.name] = true
+		}
+		for name := range tscDifferences {
+			Expect(names).To(HaveKey(name), "tscDifferences names a row that is not in the parity table: a renamed or removed row leaves a stale record")
+		}
+	})
 })
 
-// tscRefusedRows are the parity rows whose tsconfig the command line refuses, and whose point is the project analysis
-// reading it.
-var tscRefusedRows = map[string]string{
-	fixtureRowName("a dot-leading wildcard also selects the files and directories whose name starts as it does (#1137)"):                     "include [\".c?\"], which tsc -p finds no inputs for; [\".c?.ts\"] and [\".*.ts\"] build, and the project analysis lists more than tsc -p there",
-	fixtureRowName("a wildcard in a dot-leading component selects the files and the directories it matches (#1137)"):                         "include [\".c?\"], which tsc -p finds no inputs for",
-	fixtureRowName(`a config in a dot directory that includes its parent, or its own directory by ${configDir}, selects those files (#628)`): "include [\"..\"] and ${configDir} resolve to the dot directory, whose name holds a dot",
-	fixtureRowName(`a config that includes its own dot directory selects the files directly in it (#628)`):                                   "include [\".\"] in a directory whose name holds a dot",
-	fixtureRowName(`a directory whose name has an extension is read as a file by include "." and "./", and lists nothing (#628)`):            "include [\".\"] and [\"./\"] in pkg.v2 and pkg.v3",
-	fixtureRowName(`a dot directory named in include is a directory whatever follows its leading dot (#1122)`):                               "include [\".config.d\"], [\".config.ts\"], [\".a.b\"] and [\"x/.config.d\"]",
-	fixtureRowName(`a dot directory named in include is a directory, as a leading dot is not an extension (#628)`):                           "include [\".config\"] and [\"./.config/\"]",
+// tscDifference is where the project analysis and the command line differ on a committed row: whether `tsc -p` refuses a
+// config of it (TS18003), and exactly the files the project analysis lists that the command line does not list for the
+// configs it builds.
+type tscDifference struct {
+	why     string
+	refused bool
+	extra   []string
+}
+
+// tscDifferences are keyed by the parity row's name.
+var tscDifferences = map[string]tscDifference{
+	fixtureRowName("a dot-leading wildcard also selects the files and directories whose name starts as it does (#1137)"):                                                          {why: "include [\".c?\"] finds no inputs under tsc -p; [\".c?.ts\"] and [\".*.ts\"] build, and the project analysis lists more than tsc -p there", refused: true, extra: []string{"a/.cd.d/h.ts", "a/.cdq/i.ts", "a/.cdx/e.ts", "a/.cxyz.ts", "b/.cf.ts.d/q.ts", "b/.cfx.ts", "c/.b/c.ts"}},
+	fixtureRowName("a wildcard in a dot-leading component selects the files and the directories it matches (#1137)"):                                                              {why: "include [\".c?\"] finds no inputs; [\".c*\"] and [\"src/.h*\"] build, and the project analysis lists more than tsc -p there", refused: true, extra: []string{"a/.cd.ts", "a/.cx/f.ts", "b/.cfg/f.ts", "c/src/.hid/f.ts"}},
+	fixtureRowName("a config in a dot directory that includes its parent, or its own directory by ${configDir}, selects those files (#628)"):                                      {why: "include [\"..\"] and ${configDir} resolve to the dot directory, whose name holds a dot", refused: true, extra: []string{".cd/w.ts", ".sb/x/z.ts", ".sb/y.ts"}},
+	fixtureRowName("a config that includes its own dot directory selects the files directly in it (#628)"):                                                                        {why: "include [\".\"] in a directory whose name holds a dot", refused: true, extra: []string{".config/c.ts", "packages/.hidden/h.ts"}},
+	fixtureRowName("a directory whose name has an extension is read as a file by include \".\" and \"./\", and lists nothing (#628)"):                                             {why: "include [\".\"] and [\"./\"] in pkg.v2 and pkg.v3", refused: true, extra: nil},
+	fixtureRowName("a dot directory named in include is a directory whatever follows its leading dot (#1122)"):                                                                    {why: "include [\".config.d\"], [\".config.ts\"], [\".a.b\"] and [\"x/.config.d\"]", refused: true, extra: []string{"a/.config.d/c.ts", "b/.config.ts/c.ts", "c/.a.b/c.ts", "x/.config.d/c.ts"}},
+	fixtureRowName("a dot directory named in include is a directory, as a leading dot is not an extension (#628)"):                                                                {why: "include [\".config\"] and [\"./.config/\"]", refused: true, extra: []string{"a/.config/c.ts", "b/.config/c.ts"}},
+	fixtureRowName("a reference that leaves the repository, or names no config, selects nothing, and a cycle is not an error (#628)"):                                             {why: "tsc -p reports a reference it cannot resolve as an error and lists nothing; the project analysis skips it and lists the rest", refused: false, extra: []string{"a/a.ts", "b/b.ts"}},
+	fixtureRowName("an extends target the project analysis is not sent, because its name does not start with tsconfig, is unresolved, so the config's own patterns apply (#628)"): {why: "the project analysis is not sent a base not named tsconfig*.json (#1095), so it lists by the config's own include; tsc -p reads the base", refused: false, extra: []string{"other/o.ts"}},
 }
 
 func fixtureRowName(name string) string { return "#281 row: " + name }
 
-// tscOverListedRows are the parity rows whose configs the command line accepts but lists fewer files of than the project
-// analysis does.
-var tscOverListedRows = map[string]string{
-	fixtureRowName("a reference that leaves the repository, or names no config, selects nothing, and a cycle is not an error (#628)"):                                             "tsc -p reports a reference it cannot resolve as an error and lists nothing; the project analysis skips it and lists the rest",
-	fixtureRowName("an extends target the project analysis is not sent, because its name does not start with tsconfig, is unresolved, so the config's own patterns apply (#628)"): "the project analysis is not sent a base not named tsconfig*.json (#1095), so it lists by the config's own include; tsc -p reads the base",
-}
-
 var tsconfigNamePattern = regexp.MustCompile(`(^|/)tsconfig[^/]*\.json$`)
 
-func tsconfigPaths(files map[string]string) []string {
+func testTsconfigPaths(files map[string]string) []string {
 	var paths []string
 	for path := range files {
 		if tsconfigNamePattern.MatchString(path) {
