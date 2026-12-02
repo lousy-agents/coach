@@ -11,11 +11,8 @@ export interface RouteImports {
     typesVisible: boolean;
 }
 export declare function routeImportsOf(sf: astns.SourceFile, project: Project, compiler: AstCompiler): RouteImports;
-/**
- * Whether call has the shape of a route registration on a receiver the types do not trace: a route method or use, a string
- * literal path first, and a function passed after it. An HTTP client's get with a config object, and use with no path, are
- * not that shape.
- */
+/** Whether call has the shape of a route registration (see looksLikeRouteRegistration) on a receiver the types do not
+ * trace. */
 export declare function isUntracedRouteShapedCall(call: astns.CallExpression, project: Project, compiler: AstCompiler): boolean;
 export declare function recordUntracedRouteCall(call: astns.CallExpression, sf: astns.SourceFile, snapshot: ProjectSnapshot, acc: ReachabilityAccumulator, expressTypesVisible: boolean): void;
 //# sourceMappingURL=reachability-untraced-route.d.ts.map

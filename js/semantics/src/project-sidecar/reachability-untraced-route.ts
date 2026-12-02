@@ -4,7 +4,8 @@ import type { Project } from "typescript/unstable/sync";
 import type { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import { frameworkTypesResolved, importedModuleSpecifier, registryFrameworkOf } from "./reachability-framework-types.js";
 import { receiverHasMethod } from "./reachability-handler-like.js";
-import { GAP_UNTRACED_ROUTE_RECEIVER, UNTRACED_ROUTE_METHODS } from "./reachability-registry.js";
+import { GAP_UNTRACED_ROUTE_RECEIVER } from "./reachability-registry.js";
+import { looksLikeRouteRegistration } from "./reachability-route-shape.js";
 import type { AstCompiler } from "./reachability-types.js";
 import type { ProjectSnapshot } from "./vfs.js";
 
@@ -28,29 +29,10 @@ export function routeImportsOf(sf: astns.SourceFile, project: Project, compiler:
   return found;
 }
 
-/**
- * Whether call has the shape of a route registration on a receiver the types do not trace: a route method or use, a string
- * literal path first, and a function passed after it. An HTTP client's get with a config object, and use with no path, are
- * not that shape.
- */
+/** Whether call has the shape of a route registration (see looksLikeRouteRegistration) on a receiver the types do not
+ * trace. */
 export function isUntracedRouteShapedCall(call: astns.CallExpression, project: Project, compiler: AstCompiler): boolean {
-  const { ast } = compiler;
-  if (!ast.isPropertyAccessExpression(call.expression)) return false;
-  const callee = call.expression;
-  if (!ast.isIdentifier(callee.name) || !UNTRACED_ROUTE_METHODS.has(callee.name.text)) return false;
-  if (call.arguments.length < 2 || !ast.isStringLiteral(call.arguments[0])) return false;
-  if (!call.arguments.slice(1).some((arg) => isFunctionValued(arg, project, compiler))) return false;
-  return !receiverHasMethod(callee, project);
-}
-
-/** A function written in place, or a value whose type has a call signature. An untyped value is not counted, because a gap
- * here fails --fail-on-incomplete-coverage. */
-function isFunctionValued(arg: astns.Expression, project: Project, compiler: AstCompiler): boolean {
-  const { ast } = compiler;
-  if (ast.isArrowFunction(arg) || ast.isFunctionExpression(arg)) return true;
-  const type = project.checker.getTypeAtLocation(arg);
-  if (!type || (type.flags & compiler.typeFlags.Any) !== 0) return false;
-  return project.checker.getSignaturesOfType(type, compiler.signatureKind.Call).length > 0;
+  return looksLikeRouteRegistration(call, project, compiler) && !receiverHasMethod(call.expression as astns.PropertyAccessExpression, project);
 }
 
 export function recordUntracedRouteCall(
