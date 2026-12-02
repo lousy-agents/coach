@@ -37,6 +37,19 @@ var _ = Describe("coach codesignal without a policy labels files under a symlink
 		Entry("F2: a package.json tsconfig field whose target is a symlink",
 			symlinkFieldShape("./tsconfig.base.json", map[string]string{"pkg/tsconfig.base.json": "../real/tsconfig.base.json"}),
 			map[string]string{"pkg/src/a.ts": "unknown", "pkg/other/b.ts": "unknown"}),
+		Entry("a refusal one hop down, in a base the tsconfig extends", symlinkShape{
+			files: map[string]string{
+				"pkg/tsconfig.json":  `{"extends":"./base.json","include":["src"]}`,
+				"pkg/base.json":      `{"extends":"./linkdir/tsconfig.json"}`,
+				"real/tsconfig.json": `{"files":[]}`,
+			},
+			symlinks: map[string]string{"pkg/linkdir": "../real"},
+			labelled: []string{"pkg/src/a.ts"},
+		}, map[string]string{"pkg/src/a.ts": "unknown"}),
+		Entry("a base that does not exist, which is no link, so the config's own include still selects", symlinkShape{
+			files:    map[string]string{"pkg/tsconfig.json": `{"extends":"./missing.json","include":["src"]}`},
+			labelled: []string{"pkg/src/a.ts"},
+		}, map[string]string{"pkg/src/a.ts": "production"}),
 		Entry("a tsconfig.json that is itself a symbolic link", symlinkShape{
 			files:    map[string]string{"real/tsconfig.json": `{"include":["../pkg/src"]}`, "real/README.txt": "real\n"},
 			symlinks: map[string]string{"pkg/tsconfig.json": "../real/tsconfig.json"},
@@ -100,6 +113,15 @@ var _ = Describe("source scope and the project analysis refuse the same symlinke
 			symlinks: map[string]string{"pkg/base": "../shared"},
 			labelled: []string{"pkg/src/a.ts"},
 		}, "pkg/src/a.ts", false),
+		Entry("a refusal one hop down, in a base the tsconfig extends, is refused by both", symlinkShape{
+			files: map[string]string{
+				"pkg/tsconfig.json":  `{"extends":"./base.json","include":["src"]}`,
+				"pkg/base.json":      `{"extends":"./linkdir/tsconfig.json"}`,
+				"real/tsconfig.json": `{"files":[]}`,
+			},
+			symlinks: map[string]string{"pkg/linkdir": "../real"},
+			labelled: []string{"pkg/src/a.ts"},
+		}, "pkg/src/a.ts", true),
 		Entry("extends \".\" through a linked package.json is refused by both",
 			symlinkFieldShape("./tsconfig.base.json", map[string]string{"pkg/package.json": "../real/package.json"}), "pkg/other/b.ts", true),
 	)
