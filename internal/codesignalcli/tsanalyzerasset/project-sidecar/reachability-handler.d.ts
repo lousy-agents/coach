@@ -2,6 +2,7 @@ import type * as astns from "typescript/unstable/ast";
 import type { Project } from "typescript/unstable/sync";
 import type { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import type { AstCompiler } from "./reachability-types.js";
+import type { RegistrationShape } from "./reachability-registration.js";
 import type { HandlerFunction } from "./reachability-walk.js";
 import type { ProjectSnapshot } from "./vfs.js";
 /**
@@ -20,5 +21,5 @@ export declare function resolveHandlerFunction(handlerArg: astns.Expression, pro
  * file, which keeps them apart without tying the id to a line number. Both
  * keep the "file:<repo path>#<name>" shape the Go side parses.
  */
-export declare function handlerSourceId(fn: HandlerFunction, registration: astns.CallExpression, snapshot: ProjectSnapshot, acc: ReachabilityAccumulator, ast: typeof astns): string | undefined;
+export declare function handlerSourceId(fn: HandlerFunction, registration: RegistrationShape, snapshot: ProjectSnapshot, acc: ReachabilityAccumulator, ast: typeof astns): string | undefined;
 //# sourceMappingURL=reachability-handler.d.ts.map

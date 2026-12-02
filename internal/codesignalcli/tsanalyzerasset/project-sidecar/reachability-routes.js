@@ -1,34 +1,33 @@
 import { containsDynamicImport } from "./reachability-dynamic.js";
-import { GAP_DYNAMIC_IMPORT, GAP_UNRESOLVED_HANDLER, ROUTE_REGISTRATION_METHODS } from "./reachability-registry.js";
+import { GAP_DYNAMIC_IMPORT, GAP_UNRESOLVED_HANDLER } from "./reachability-registry.js";
+import { registrationShape } from "./reachability-registration.js";
 import { handlerSourceId, resolveHandlerFunction } from "./reachability-handler.js";
 import { walkSourceForReachability } from "./reachability-walk.js";
 export function isRouteRegistrationCall(call, project, compiler) {
-    const { ast } = compiler;
-    if (!ast.isPropertyAccessExpression(call.expression))
+    const shape = registrationShape(call, compiler.ast);
+    if (shape === undefined)
         return false;
-    const callee = call.expression;
-    if (!ast.isIdentifier(callee.name) || !ROUTE_REGISTRATION_METHODS.has(callee.name.text))
-        return false;
-    if (call.arguments.length < 2 || !ast.isStringLiteral(call.arguments[0]))
-        return false;
-    const receiverType = project.checker.getTypeAtLocation(callee.expression);
+    const receiverType = project.checker.getTypeAtLocation(shape.callee.expression);
     if (!receiverType)
         return false;
-    return project.checker.getPropertyOfType(receiverType, callee.name.text) !== undefined;
+    return project.checker.getPropertyOfType(receiverType, shape.callee.name.text) !== undefined;
 }
 export function processRouteRegistration(call, sf, project, snapshot, acc, compiler) {
-    for (const handlerArg of handlerArguments(call, compiler.ast)) {
-        processHandlerArgument(handlerArg, call, sf, project, snapshot, acc, compiler);
+    const shape = registrationShape(call, compiler.ast);
+    if (shape === undefined)
+        return;
+    for (const handlerArg of handlerArguments(call, shape, compiler.ast)) {
+        processHandlerArgument(handlerArg, shape, sf, project, snapshot, acc, compiler);
     }
 }
 /**
- * Every argument after the path is a function the request may reach, middleware included, so each is searched; an
+ * Every argument that is not the path is a function the request may reach, middleware included, so each is searched; an
  * array literal of them is unpacked one level. Searching only the first would report a route as covered while the
  * handler that holds the call was never entered.
  */
-function handlerArguments(call, ast) {
+function handlerArguments(call, shape, ast) {
     const handlers = [];
-    for (let index = 1; index < call.arguments.length; index++) {
+    for (let index = shape.firstHandler; index < call.arguments.length; index++) {
         const arg = call.arguments[index];
         if (ast.isArrayLiteralExpression(arg)) {
             handlers.push(...arg.elements);
@@ -39,10 +38,10 @@ function handlerArguments(call, ast) {
     }
     return handlers;
 }
-function processHandlerArgument(handlerArg, call, sf, project, snapshot, acc, compiler) {
+function processHandlerArgument(handlerArg, shape, sf, project, snapshot, acc, compiler) {
     const fn = resolveHandlerFunction(handlerArg, project, compiler);
     if (fn) {
-        const sourceId = handlerSourceId(fn, call, snapshot, acc, compiler.ast);
+        const sourceId = handlerSourceId(fn, shape, snapshot, acc, compiler.ast);
         if (sourceId && acc.noteSource(sourceId)) {
             walkSourceForReachability(fn, sourceId, acc, snapshot, project, compiler);
         }

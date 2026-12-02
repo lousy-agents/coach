@@ -37,8 +37,6 @@ export function handlerSourceId(fn, registration, snapshot, acc, ast) {
     return `file:${repoPath}#${label}${ordinal === 1 ? "" : ` (${ordinal})`}`;
 }
 function inlineRegistrationLabel(registration) {
-    const callee = registration.expression;
-    const route = registration.arguments[0];
-    return `${callee.name.text} ${route.text}`;
+    return `${registration.callee.name.text} ${registration.route.text}`;
 }
 //# sourceMappingURL=reachability-handler.js.map

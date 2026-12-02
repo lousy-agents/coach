@@ -3,6 +3,7 @@ import type { Project } from "typescript/unstable/sync";
 
 import type { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import type { AstCompiler } from "./reachability-types.js";
+import type { RegistrationShape } from "./reachability-registration.js";
 import type { HandlerFunction } from "./reachability-walk.js";
 import type { ProjectSnapshot } from "./vfs.js";
 
@@ -34,7 +35,7 @@ export function resolveHandlerFunction(handlerArg: astns.Expression, project: Pr
  */
 export function handlerSourceId(
   fn: HandlerFunction,
-  registration: astns.CallExpression,
+  registration: RegistrationShape,
   snapshot: ProjectSnapshot,
   acc: ReachabilityAccumulator,
   ast: typeof astns,
@@ -47,8 +48,6 @@ export function handlerSourceId(
   return `file:${repoPath}#${label}${ordinal === 1 ? "" : ` (${ordinal})`}`;
 }
 
-function inlineRegistrationLabel(registration: astns.CallExpression): string {
-  const callee = registration.expression as astns.PropertyAccessExpression;
-  const route = registration.arguments[0] as astns.StringLiteral;
-  return `${callee.name.text} ${route.text}`;
+function inlineRegistrationLabel(registration: RegistrationShape): string {
+  return `${registration.callee.name.text} ${registration.route.text}`;
 }
