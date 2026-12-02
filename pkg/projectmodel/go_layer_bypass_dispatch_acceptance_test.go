@@ -122,6 +122,18 @@ var _ = Describe("the Go layer-bypass search follows a handler to the database s
 		Entry("a method value of a generic type's method",
 			dispatchHandler("type box[T any] struct{ store repo.Store }\n\nfunc (b box[T]) Find(id string) { b.store.Find(id) }\n", "	find := box[int]{store}.Find\n	find(\"1\")"),
 			[]string{"(example.com/dispatch.box[T]).Find", dispatchStoreFind}),
+		Entry("an interface call through a type parameter whose only type argument is an unexported type",
+			dispatchHandler("type locator interface{ Locate(id string) }\n\ntype local struct{ store repo.Store }\n\nfunc (l local) Locate(id string) { l.store.Find(id) }\n\nfunc call[T locator](t T) { t.Locate(\"1\") }\n", "	call(local{store})"),
+			[]string{"example.com/dispatch.call", "(example.com/dispatch.local).Locate", dispatchStoreFind}),
+		Entry("an interface call on a value converted to the interface only inside a generic function",
+			dispatchHandler("type locator interface{ Locate(id string) }\n\ntype local struct{ store repo.Store }\n\nfunc (l local) Locate(id string) { l.store.Find(id) }\n\nfunc asLocator[T locator](t T) locator { return t }\n", "	asLocator(local{store}).Locate(\"1\")"),
+			[]string{"(example.com/dispatch.local).Locate", dispatchStoreFind}),
+		Entry("an interface call on a generic type converted to the interface only inside a generic function",
+			dispatchHandler("type locator interface{ Locate(id string) }\n\ntype box[T any] struct{ store repo.Store }\n\nfunc (b *box[T]) Locate(id string) { b.store.Find(id) }\n\nfunc newLocator[T any](s repo.Store) locator { return &box[T]{s} }\n", "	newLocator[int](store).Locate(\"1\")"),
+			[]string{"(*example.com/dispatch.box[T]).Locate", dispatchStoreFind}),
+		Entry("an interface call through a constraint on an instantiated generic type",
+			dispatchHandler("type locator interface{ Locate(id string) }\n\ntype gbox[T any] struct{ store repo.Store }\n\nfunc (g gbox[T]) Locate(id string) { g.store.Find(id) }\n\nfunc call[L locator](l L) { l.Locate(\"1\") }\n", "	call(gbox[int]{store})"),
+			[]string{"example.com/dispatch.call", "(example.com/dispatch.gbox[T]).Locate", dispatchStoreFind}),
 		Entry("a deferred method call",
 			dispatchHandler("", `	defer store.Find("1")`),
 			[]string{dispatchStoreFind}),
@@ -140,6 +152,39 @@ var _ = Describe("the Go layer-bypass search follows a handler to the database s
 			Expect(result.Witnesses).To(BeEmpty())
 			Expect(hasLayerBypassDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagCallUnresolvedInterface)).To(BeTrue(), "got %+v", result.Coverage.Diagnostics)
 			Expect(hasLayerBypassDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagCallUnresolvedSyntheticWrapper)).To(BeFalse(), "got %+v", result.Coverage.Diagnostics)
+		})
+	})
+
+	When("an interface's unexported method is spelled like an unexported method of another package on a type that embeds the implementation", func() {
+		It("dispatches only to the method of the interface's own package, so the other package's sink call is no witness", func() {
+			snapshot := fstest.MapFS{
+				"go.mod": {Data: []byte("module example.com/dispatch\n\ngo 1.25\n")},
+				"handler.go": {Data: []byte(`package dispatch
+
+import (
+	"net/http"
+
+	"example.com/dispatch/other"
+	"example.com/dispatch/runner"
+	"example.com/dispatch/service"
+)
+
+func Handler(w http.ResponseWriter, r *http.Request) {
+	runner.Run(other.Shadow{})
+	service.Unused()
+}
+`)},
+				"runner/runner.go":   {Data: []byte("package runner\n\ntype Task interface{ run() }\n\ntype Base struct{}\n\nfunc (Base) run() {}\n\nfunc Run(t Task) { t.run() }\n")},
+				"other/other.go":     {Data: []byte("package other\n\nimport (\n\t\"database/sql\"\n\n\t\"example.com/dispatch/runner\"\n)\n\ntype Shadow struct{ runner.Base }\n\nfunc (Shadow) run() {\n\tvar db *sql.DB\n\tdb.Query(\"SELECT 1\")\n}\n")},
+				"service/service.go": {Data: []byte("package service\n\nfunc Unused() {}\n")},
+			}
+			result, err := projectmodel.BuildGoLayerBypass(context.Background(), snapshot, projectmodel.LayerBypassOptions{
+				RequiredLayer: projectmodel.BypassLayer{Name: "service", Prefixes: []string{"service"}},
+			})
+			Expect(err).NotTo(HaveOccurred())
+
+			Expect(result.Witnesses).To(BeEmpty(), "other.Shadow.run is not runner.Task.run, got %+v", result.Witnesses)
+			Expect(result.Coverage.Complete).To(BeTrue(), "got %+v", result.Coverage.Diagnostics)
 		})
 	})
 })
