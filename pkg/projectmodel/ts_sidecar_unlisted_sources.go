@@ -46,7 +46,7 @@ func rootSourcesUnlistedMessage(root string, paths []string, covered, hasTests b
 // separateTSConfigClause is the route that analyses the files without changing the build: a tsconfig.json under the root
 // that the build does not use, so the build's own config is not edited (#1150).
 func separateTSConfigClause(object string) string {
-	return " To analyse " + object + ", add a separate tsconfig.json under the root, one your build does not use (for example in your tests directory), whose include lists " + object + "."
+	return " To analyse " + object + ", add a separate tsconfig.json under the root, one your build does not use (for example in your tests directory), whose include lists " + object + ". If it extends another tsconfig, give it its own exclude, because it otherwise inherits that config's exclude, which may be what leaves " + object + " out."
 }
 
 // buildConfigSentences says which config the build reads for the unlisted files. It names a config only when the scan
@@ -55,12 +55,12 @@ func buildConfigSentences(paths []string, object string, build namedBuildConfig)
 	if build.path == "" {
 		return "Your build's config for the root is not named here, because no single config is known to cover " + namedPaths(paths) + "."
 	}
-	sentence := "Your build's config for the root is " + build.path
+	sentence := "The config that covers " + object + " is " + build.path
 	if build.referenced {
 		sentence += ", which the root's tsconfig.json references"
 	}
 	if build.excluded {
-		sentence += ", and its exclude leaves " + object + " out"
+		sentence += ", and its exclude leaves " + object + " out. To analyse " + object + " there instead, take " + object + " out of its exclude"
 	}
 	return sentence + ". Check first whether " + build.path + " is used by your build (for example by tsc -b or your bundler). " + buildConsequence
 }
