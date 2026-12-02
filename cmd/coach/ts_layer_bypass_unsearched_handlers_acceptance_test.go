@@ -11,8 +11,8 @@ import (
 // search is incomplete, count the handlers it did not enter, and make no all-clear claim (#1136, Key B's blocker on the third
 // head). A named handler that reaches the layer through a helper stays bounded (ts_layer_bypass_helper_bound_acceptance_test.go).
 var _ = Describe("A route handler the bypass search never entered makes the search incomplete", Label("ts-project-backend"), func() {
-	const oneHandler = "1 route handler was not searched (an inline function the search does not enter)"
-	const twoHandlers = "2 route handlers were not searched (inline functions the search does not enter)"
+	const oneHandler = "1 route handler was not searched (the search does not enter it)"
+	const twoHandlers = "2 route handlers were not searched (the search does not enter them)"
 	const helperClause = "calls through helper functions were not searched"
 
 	const tsSecondInlineArrowHandlerFile = "import { PrismaClient } from \"@prisma/client\";\n\nconst prisma = new PrismaClient();\n\ninterface App {\n  post(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\n\napp.post(\"/orders\", async (req, res) => {\n  const orders = await prisma.order.findMany();\n  console.log(orders, req, res);\n});\n"
