@@ -24,6 +24,17 @@ var (
 // extendsTargetsOf returns the snapshot paths that the config at configPath extends. Only relative specs are followed,
 // the ones sourcescope resolves too; npm packages and absolute paths are not.
 func extendsTargetsOf(snapshot fs.FS, configPath string) []string {
+	var targets []string
+	for _, spec := range relativeExtendsSpecs(snapshot, configPath) {
+		if target, ok := resolveExtendsTarget(snapshot, path.Dir(configPath), spec); ok {
+			targets = append(targets, target)
+		}
+	}
+	return targets
+}
+
+// relativeExtendsSpecs are the relative extends specs the config at configPath writes, in order.
+func relativeExtendsSpecs(snapshot fs.FS, configPath string) []string {
 	info, err := fs.Stat(snapshot, configPath)
 	if err != nil || !info.Mode().IsRegular() || info.Size() > maxTSSidecarExtendsConfigBytes {
 		return nil
@@ -32,17 +43,14 @@ func extendsTargetsOf(snapshot fs.FS, configPath string) []string {
 	if err != nil {
 		return nil
 	}
-	var targets []string
+	var specs []string
 	for _, quoted := range extendsRawSpecs(content) {
 		spec, err := strconv.Unquote(`"` + string(quoted) + `"`)
-		if err != nil || !isRelativeExtendsSpec(spec) {
-			continue
-		}
-		if target, ok := resolveExtendsTarget(snapshot, path.Dir(configPath), spec); ok {
-			targets = append(targets, target)
+		if err == nil && isRelativeExtendsSpec(spec) {
+			specs = append(specs, spec)
 		}
 	}
-	return targets
+	return specs
 }
 
 // extendsRawSpecs returns the quoted text of each extends spec in content, for a string value or for each element of

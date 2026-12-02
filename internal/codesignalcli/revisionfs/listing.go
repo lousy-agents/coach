@@ -31,12 +31,16 @@ func (s *snapshotPaths) add(filePath string) {
 	}
 }
 
-// listedEntry is one entry of `git ls-tree -l`: its path, the kind of object it names and its size.
+// listedEntry is one entry of `git ls-tree -l`: its path, the kind of object it names, its size, and whether git records
+// it as a symbolic link (mode 120000), whose blob is the link text.
 type listedEntry struct {
-	path string
-	kind string
-	size int64
+	path    string
+	kind    string
+	size    int64
+	symlink bool
 }
+
+const gitSymlinkMode = "120000"
 
 // parseSnapshotLsTreeEntry parses one `git ls-tree -l` entry (already split
 // on the `-z` NUL terminator) into its path, object kind and blob size. The long format
@@ -65,7 +69,7 @@ func parseSnapshotLsTreeEntry(entry string) (listedEntry, error) {
 	if err != nil {
 		return listedEntry{path: p, kind: fields[1]}, nil
 	}
-	return listedEntry{path: p, kind: fields[1], size: parsedSize}, nil
+	return listedEntry{path: p, kind: fields[1], size: parsedSize, symlink: fields[0] == gitSymlinkMode}, nil
 }
 
 func finalizeSnapshotChildren(childSets map[string]map[string]bool) map[string][]fs.DirEntry {

@@ -51,3 +51,10 @@ func (r *readRecorder) Stat(name string) (fs.FileInfo, error) {
 func (r *readRecorder) ReadDir(name string) ([]fs.DirEntry, error) {
 	return fs.ReadDir(r.FS, name)
 }
+
+// IsSymlink passes on whether the layered snapshot records name as a symbolic link, so a reader that must not follow
+// links can tell under --worktree as it can at a committed revision.
+func (r *readRecorder) IsSymlink(name string) bool {
+	links, ok := r.FS.(interface{ IsSymlink(string) bool })
+	return ok && links.IsSymlink(name)
+}
