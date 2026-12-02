@@ -109,6 +109,20 @@ describe("root_scopes listed_javascript_paths (#1065)", () => {
     assert.equal(rootScopes(response)[0]?.imported_javascript_paths, undefined, JSON.stringify(rootScopes(response)));
   });
 
+  test("JavaScript under a nested node_modules is not named either", async () => {
+    const { response } = await runSidecar({
+      roots: ["."],
+      files: [
+        file("tsconfig.json", JSON.stringify({ compilerOptions: { ...compilerOptions, maxNodeModuleJsDepth: 2 }, include: ["packages"] })),
+        file("packages/x/src/index.ts", `import { d } from "dep";\nexport const I = d;\n`),
+        file("packages/x/node_modules/dep/package.json", JSON.stringify({ name: "dep", version: "1.0.0", main: "index.js" })),
+        file("packages/x/node_modules/dep/index.js", `exports.d = 1;\n`),
+      ],
+    });
+
+    assert.equal(rootScopes(response)[0]?.imported_javascript_paths, undefined, JSON.stringify(rootScopes(response)));
+  });
+
   test("a file the project lists is listed, not also imported", async () => {
     const { response } = await runSidecar({
       roots: ["."],
