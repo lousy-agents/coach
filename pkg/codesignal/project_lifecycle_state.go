@@ -13,8 +13,13 @@ type projectLifecycleIndeterminacy struct {
 	headIncomplete   bool
 	baseIncomplete   bool
 	inconsistentBase bool
-	headRevision     string
-	baseRevision     string
+	// bypassHeadIncomplete and bypassBaseIncomplete are the bypass phase's own incompleteness: it degrades the lifecycle of
+	// architecture.layer_bypass findings and no other rule's, because a handler the search never entered can hide a bypass
+	// and cannot hide an import. They are not part of any().
+	bypassHeadIncomplete bool
+	bypassBaseIncomplete bool
+	headRevision         string
+	baseRevision         string
 }
 
 func (s projectLifecycleIndeterminacy) any() bool {
@@ -67,6 +72,8 @@ func projectLifecycleState(input Input) (state projectLifecycleIndeterminacy, di
 	if input.ProjectBaseAnalyzed && !completeProjectCoverage(input.BaseProjectCoverage) {
 		state.baseIncomplete = true
 	}
+	state.bypassHeadIncomplete = input.HeadBypassCoverage != nil && !input.HeadBypassCoverage.Complete
+	state.bypassBaseIncomplete = input.ProjectBaseAnalyzed && input.BaseBypassCoverage != nil && !input.BaseBypassCoverage.Complete
 	// Non-empty base observations without ProjectBaseAnalyzed are inconsistent.
 	// A non-nil empty slice is not: callers commonly initialize with make/append.
 	if !input.ProjectBaseAnalyzed && len(input.BaseProjectChanges) > 0 {

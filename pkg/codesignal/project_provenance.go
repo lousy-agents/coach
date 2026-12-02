@@ -52,7 +52,8 @@ type ProvenanceRevision struct {
 }
 
 // ProvenanceCoverage holds the coverage phase outcome for each analysis
-// dimension. Values: complete, incomplete, not_run, not_requested.
+// dimension. Values: complete, incomplete, not_run, not_requested, and for bypass alone bounded: the search followed
+// direct calls from the handler only and left a call unfollowed, which is by design and no failure to read.
 type ProvenanceCoverage struct {
 	Model        string `json:"model"`
 	Bypass       string `json:"bypass"`

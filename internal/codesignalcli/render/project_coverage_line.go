@@ -22,18 +22,29 @@ func renderProjectCoverageLine(b *strings.Builder, report *codesignal.Report) {
 	sides := incompleteSides(report)
 	switch {
 	case !sides.head && !sides.base:
-		b.WriteString("project coverage: complete\n")
+		writeCompleteCoverageLine(b, report)
+		writeBypassSearchBound(b, report)
 		writeTestSourcesNotes(b, report)
 	case !sides.head:
-		fmt.Fprintf(b, "project coverage: head complete; base %s INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings, exit status unaffected\n", shortRevision(report.Scope.Base))
+		fmt.Fprintf(b, "project coverage: head %s; base %s INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings, exit status unaffected\n", headCoverageWord(report), shortRevision(report.Scope.Base))
 		writeBaseCauses(b, report, "  ")
+		writeBypassSearchBound(b, report)
 		writeTestSourcesNotes(b, report)
+		writeBypassBoundLine(b, report)
 	default:
 		writeIncompleteHead(b, report)
 		if sides.base {
 			fmt.Fprintf(b, "  base %s is INCOMPLETE too, so lifecycle (new/existing/resolved) is unknown for project findings\n", shortRevision(report.Scope.Base))
 			writeBaseCauses(b, report, "    ")
 		}
+	}
+}
+
+// writeBypassSearchBound says which calls a completed layer-bypass search follows, so a reader does not take the
+// absence of a finding for more than the search covered. An incomplete head names its causes instead.
+func writeBypassSearchBound(b *strings.Builder, report *codesignal.Report) {
+	if report.BypassSearchBound != "" {
+		fmt.Fprintf(b, "layer-bypass search: %s\n", report.BypassSearchBound)
 	}
 }
 
@@ -53,6 +64,7 @@ func writeIncompleteHead(b *strings.Builder, report *codesignal.Report) {
 	writeRuleLine(b, "partly evaluated", partlyEvaluated)
 	writeCauses(b, projectCoverageCauses(report), "  ", "under Project coverage below")
 	writeTestSourcesNotes(b, report)
+	writeBypassBoundLine(b, report)
 }
 
 // writeCauses prints up to maxFirstScreenCauses causes, each with its continuation lines indented under it, and says

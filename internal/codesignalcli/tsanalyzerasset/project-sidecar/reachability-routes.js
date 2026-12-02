@@ -1,7 +1,8 @@
-import { containsDynamicImport } from "./reachability-dynamic.js";
-import { GAP_DYNAMIC_IMPORT, GAP_UNRESOLVED_HANDLER, ROUTE_REGISTRATION_METHODS } from "./reachability-registry.js";
-import { handlerSourceId, resolveHandlerFunction } from "./reachability-handler.js";
-import { walkSourceForReachability } from "./reachability-walk.js";
+import { enterHandler } from "./reachability-handler-entry.js";
+import { isHandlerArgument, receiverHasMethod } from "./reachability-handler-like.js";
+import { isRoutePath } from "./reachability-route-path.js";
+import { registrationHandlers } from "./reachability-registration-handlers.js";
+import { ROUTE_REGISTRATION_METHODS } from "./reachability-registry.js";
 export function isRouteRegistrationCall(call, project, compiler) {
     const { ast } = compiler;
     if (!ast.isPropertyAccessExpression(call.expression))
@@ -9,27 +10,13 @@ export function isRouteRegistrationCall(call, project, compiler) {
     const callee = call.expression;
     if (!ast.isIdentifier(callee.name) || !ROUTE_REGISTRATION_METHODS.has(callee.name.text))
         return false;
-    if (call.arguments.length < 2 || !ast.isStringLiteral(call.arguments[0]))
+    if (call.arguments.length < 2 || !isRoutePath(call.arguments[0], ast))
         return false;
-    const receiverType = project.checker.getTypeAtLocation(callee.expression);
-    if (!receiverType)
-        return false;
-    return project.checker.getPropertyOfType(receiverType, callee.name.text) !== undefined;
+    return receiverHasMethod(callee, project) && call.arguments.some((_, index) => index > 0 && isHandlerArgument(call, index, project, compiler));
 }
 export function processRouteRegistration(call, sf, project, snapshot, acc, compiler) {
-    const handlerArg = call.arguments[1];
-    const fn = resolveHandlerFunction(handlerArg, project, compiler);
-    if (fn) {
-        const sourceId = handlerSourceId(fn, call, snapshot, acc, compiler.ast);
-        if (sourceId && acc.noteSource(sourceId)) {
-            walkSourceForReachability(fn, sourceId, acc, snapshot, project, compiler);
-        }
-        return;
+    for (const handler of registrationHandlers(call, project, compiler)) {
+        enterHandler(handler, call, sf, project, snapshot, acc, compiler);
     }
-    if (containsDynamicImport(handlerArg, compiler.ast)) {
-        acc.recordGap(GAP_DYNAMIC_IMPORT, "route handler is resolved through a dynamic import, so it cannot be statically added as a reachability source", handlerArg, sf, snapshot);
-        return;
-    }
-    acc.recordGap(GAP_UNRESOLVED_HANDLER, "route handler is neither an inline function nor a locally declared named function (e.g. a handler bound through a member access, a call result, or a variable), so it cannot be statically added as a reachability source", handlerArg, sf, snapshot);
 }
 //# sourceMappingURL=reachability-routes.js.map

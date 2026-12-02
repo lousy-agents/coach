@@ -18,6 +18,9 @@ type tsConfig struct {
 	Files *[]string `json:"files"`
 	// Only the config's own references, as written: they are never inherited through extends.
 	References []tsReference `json:"references"`
+	// refusedByLink is set when a base on the config's extends chain is one the project analysis refuses because of a
+	// symbolic link (extendsRefusedByLink): that analysis does not read the config, so it selects no file here.
+	refusedByLink bool
 }
 
 type tsReference struct {
@@ -27,9 +30,11 @@ type tsReference struct {
 	Absolute bool `json:"-"`
 }
 
-// isTSConfigPathSpecifier is true for ./ ../ .\ ..\ or absolute paths only.
+// isTSConfigPathSpecifier is true for ./ ../ .\ ..\ or absolute paths, and for "." and "..", which TypeScript reads as the
+// config's own directory and its parent (#1159).
 func isTSConfigPathSpecifier(extends string) bool {
-	return strings.HasPrefix(extends, "./") ||
+	return extends == "." || extends == ".." ||
+		strings.HasPrefix(extends, "./") ||
 		strings.HasPrefix(extends, "../") ||
 		strings.HasPrefix(extends, `.\`) ||
 		strings.HasPrefix(extends, `..\`) ||
@@ -41,6 +46,9 @@ func (c tsConfig) matchesExclude(path string) bool { return matchesAnyExcludeSpe
 // selects reports whether the program holds path. tsc applies exclude only to
 // what include (or its default) selects, never to a files entry.
 func (c tsConfig) selects(path string) bool {
+	if c.refusedByLink {
+		return false
+	}
 	if c.Files != nil && matchesAnyFileSpec(path, *c.Files) {
 		return true
 	}

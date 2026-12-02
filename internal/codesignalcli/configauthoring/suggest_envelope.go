@@ -1,6 +1,7 @@
 package configauthoring
 
 import (
+	"bytes"
 	"encoding/json"
 	"sort"
 
@@ -39,9 +40,12 @@ type suggestCoverageWire struct {
 }
 
 func suggestCoverageWireFrom(in projectmodel.Coverage) suggestCoverageWire {
-	diagnostics := in.Diagnostics
-	if diagnostics == nil {
-		diagnostics = []projectmodel.Diagnostic{}
+	diagnostics := make([]projectmodel.Diagnostic, 0, len(in.Diagnostics))
+	for _, diag := range in.Diagnostics {
+		if suggestRewords(diag.Code) {
+			diag.Message = suggestDiagnosticMessage(diag)
+		}
+		diagnostics = append(diagnostics, diag)
 	}
 	return suggestCoverageWire{
 		Phase:       "project_config_suggestion",
@@ -73,10 +77,14 @@ func buildSuggestEnvelope(revision string, roots []string, coverage projectmodel
 		Coverage:          suggestCoverageWireFrom(coverage),
 		Diagnostics:       []projectmodel.Diagnostic{primary},
 	}
-	// envelope's fields are plain strings/bools/maps[string]int/slices of
-	// small structs, so Marshal cannot fail for this shape.
-	data, _ := json.Marshal(envelope)
-	return append(data, '\n')
+	// HTML escaping is off because the message is read by a person on raw stderr, where "<path>" must not print as
+	// "\u003cpath\u003e". envelope's fields are plain strings/bools/maps[string]int/slices of small structs, so Encode
+	// cannot fail for this shape; Encode also writes the trailing newline.
+	var buf bytes.Buffer
+	encoder := json.NewEncoder(&buf)
+	encoder.SetEscapeHTML(false)
+	_ = encoder.Encode(envelope)
+	return buf.Bytes()
 }
 
 // zeroSuggestCoverage synthesizes the Coverage shape reported before any

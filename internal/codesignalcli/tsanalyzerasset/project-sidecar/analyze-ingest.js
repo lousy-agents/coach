@@ -73,6 +73,8 @@ function processProjectReachability(project, snapshot, reachVisited, reachSource
     return extractReachabilityForProject(project, snapshot, reachVisited, reachSourcesVisited, {
         ast: compiler.ast,
         symbolFlags: compiler.symbolFlags,
+        signatureKind: compiler.signatureKind,
+        typeFlags: compiler.typeFlags,
     });
 }
 function collectConfigDiagnostics(project, seen) {

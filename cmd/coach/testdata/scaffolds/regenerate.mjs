@@ -23,15 +23,21 @@ if (mode !== "write" && mode !== "check") {
 }
 
 // Each scaffold is one generator run: where it is committed, the command that makes it, and the manifest fields it adds.
+// support ("supported" or "unsupported", the latter with a reason) is the registry's statement of whether Coach supports the
+// scaffold; it is written into the manifest, and check fails when the committed manifest says otherwise.
 function scaffoldsOf(registry) {
-  const vite = registry.scaffolds.map(({ template }) => ({
+  const vite = registry.scaffolds.map(({ template, support, reason }) => ({
+    support,
+    reason,
     name: `create-vite-${registry.create_vite}-${template}`,
     generator: "create-vite",
     version: registry.create_vite,
     template,
     command: ["npm", "create", `vite@${registry.create_vite}`, "app", "--", "--template", template, "--no-interactive"],
   }));
-  const next = (registry.next_scaffolds ?? []).map(({ template }) => ({
+  const next = (registry.next_scaffolds ?? []).map(({ template, support, reason }) => ({
+    support,
+    reason,
     name: `create-next-app-${registry.create_next_app}-${template}`,
     generator: "create-next-app",
     version: registry.create_next_app,
@@ -40,7 +46,9 @@ function scaffoldsOf(registry) {
     // own defaults, spelled out so a change of its defaults cannot change the fixture without a change here.
     command: ["npx", "--yes", `create-next-app@${registry.create_next_app}`, "app", "--ts", "--tailwind", "--eslint", "--app", "--no-src-dir", "--import-alias", "@/*", "--use-npm", "--skip-install", "--disable-git", "--yes"],
   }));
-  const reactRouter = (registry.react_router_scaffolds ?? []).map(({ template }) => ({
+  const reactRouter = (registry.react_router_scaffolds ?? []).map(({ template, support, reason }) => ({
+    support,
+    reason,
     name: `create-react-router-${registry.create_react_router}-${template}`,
     generator: "create-react-router",
     version: registry.create_react_router,
@@ -101,6 +109,20 @@ function differences(generated, committed) {
   return problems;
 }
 
+// The committed manifest must carry the registry's support mark: a missing or different one is a problem, as a byte difference is.
+function supportProblems(scaffold, directory) {
+  const manifestPath = join(directory, "manifest.json");
+  if (!existsSync(manifestPath)) return ["manifest.json is missing"];
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  const problems = [];
+  if (scaffold.support !== "supported" && scaffold.support !== "unsupported") problems.push(`scaffolds.json marks support ${JSON.stringify(scaffold.support)}, not "supported" or "unsupported"`);
+  if (scaffold.support === "unsupported" && !(scaffold.reason ?? "").trim()) problems.push("an unsupported scaffold needs a reason in scaffolds.json");
+  if (scaffold.support === "supported" && scaffold.reason) problems.push("a scaffold is supported, but scaffolds.json gives it a reason");
+  if (manifest.support !== scaffold.support) problems.push(`manifest support is ${JSON.stringify(manifest.support)}, scaffolds.json says ${JSON.stringify(scaffold.support)}`);
+  if ((manifest.reason ?? "") !== (scaffold.reason ?? "")) problems.push("manifest reason differs from scaffolds.json");
+  return problems;
+}
+
 let failed = false;
 for (const scaffold of scaffoldsOf(registry).filter((candidate) => candidate.name.includes(process.argv[3] ?? ""))) {
   const directory = join(here, scaffold.name);
@@ -108,7 +130,7 @@ for (const scaffold of scaffoldsOf(registry).filter((candidate) => candidate.nam
   try {
     const generated = generate(scaffold, scratch);
     if (mode === "check") {
-      const problems = differences(generated, join(directory, "project"));
+      const problems = [...differences(generated, join(directory, "project")), ...supportProblems(scaffold, directory)];
       if (problems.length > 0) {
         failed = true;
         console.error(`${scaffold.name}:\n  ${problems.join("\n  ")}`);
@@ -128,6 +150,8 @@ for (const scaffold of scaffoldsOf(registry).filter((candidate) => candidate.nam
       ...(scaffold.after ? { typegen: "dev-only: regenerate.mjs runs the install and react-router typegen to pin .react-router/types; no scan and no spec runs either" } : {}),
       generated_on: new Date().toISOString().slice(0, 10),
       typescript_range: JSON.parse(readFileSync(join(directory, "project", "package.json"), "utf8")).devDependencies.typescript,
+      support: scaffold.support,
+      ...(scaffold.reason ? { reason: scaffold.reason } : {}),
     };
     writeFileSync(join(directory, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
     console.log(`${scaffold.name}: written`);

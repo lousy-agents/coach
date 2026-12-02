@@ -37,11 +37,11 @@ func codesignalArgsFromRemediationLine(stderr []byte) []string {
 // and no mise scope at all, so readiness's own AvailableSetupChoices menu
 // offers nothing installable: the appended --prepare-compiler command is
 // correctly withheld (O2) rather than naming a command that would only open
-// to report it had nothing to do.
+// to report it had nothing to do, and the scan says the install to run instead.
 func expectTypescriptCompilerMissingScan(stdout, stderr []byte, exitCode int) {
 	Expect(exitCode).To(Equal(2), "stdout: %s stderr: %s", stdout, stderr)
 	Expect(stdout).To(BeEmpty(), "never producing a report means nothing is written to stdout")
-	Expect(strings.TrimSpace(string(stderr))).To(Equal("typescript_compiler_missing: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json"))
+	Expect(strings.TrimSpace(string(stderr))).To(Equal("typescript_compiler_missing: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json\ncoach codesignal: Coach cannot install TypeScript for this project. Run your package manager's install (npm, pnpm, or Bun), then rerun: coach codesignal --baseline --project-config project.json --project-language typescript"), "nothing can be set up for this scan, so it says the install to run and the scan to rerun")
 	Expect(string(stderr)).NotTo(ContainSubstring("coach:"))
 	Expect(string(stderr)).NotTo(ContainSubstring("@typescript/"))
 }

@@ -58,6 +58,11 @@
             "matchUpdateTypes": ["major"],
             "dependencyDashboardApproval": true,
             "automerge": false
+        },
+        {
+            "description": "Never update the committed generator scaffolds: each is a generator's pinned output that scaffolds-check compares byte for byte (#1227). Kept last, because Renovate applies package rules in order",
+            "matchFileNames": ["cmd/coach/testdata/scaffolds/**"],
+            "enabled": false
         }
     ],
     "customManagers": [
@@ -68,7 +73,7 @@
                 "/^pkg/projectmodel/go_callgraph\\.go$/"
             ],
             "matchStrings": [
-                "const CallGraphAlgorithm = \"go-callgraph-static@1\\+golang\\.org/x/tools@(?<currentValue>[^\"]+)\""
+                "const CallGraphAlgorithm = \"go-callgraph-static@\\d+\\+golang\\.org/x/tools@(?<currentValue>[^\"]+)\""
             ],
             "depNameTemplate": "golang.org/x/tools",
             "datasourceTemplate": "go"

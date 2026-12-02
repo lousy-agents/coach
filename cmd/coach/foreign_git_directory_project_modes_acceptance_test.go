@@ -94,7 +94,7 @@ var _ = Describe("coach codesignal: the project modes still run in the repositor
 			_, stderr, exitCode := runCoachBinary(commandPath, repo, environmentNamingNoRepository(), append([]string{"codesignal", "--baseline"}, args...)...)
 
 			Expect(exitCode).To(Equal(2))
-			Expect(string(stderr)).To(ContainSubstring("no controlling terminal is available"))
+			Expect(string(stderr)).To(MatchRegexp("no (controlling )?terminal is available"))
 			Expect(string(stderr)).NotTo(ContainSubstring(foreignGitDirectoryWords))
 		},
 		Entry("--prepare-compiler", "--prepare-compiler", "--project-language", "typescript"),
@@ -106,7 +106,7 @@ var _ = Describe("coach codesignal: the project modes still run in the repositor
 		commitFile(repo, "go.mod", "module example.com/single\n\ngo 1.25\n")
 		commitFile(repo, "main.go", "package main\n\nfunc main() {}\n")
 
-		stdout, stderr, exitCode := runCoachBinary(commandPath, repo, environmentNamingNoRepository(), "codesignal", "--baseline", "--suggest-project-config")
+		stdout, stderr, exitCode := runCoachOnTerminal(repo, environmentNamingNoRepository(), "codesignal", "--baseline", "--suggest-project-config")
 
 		Expect(exitCode).To(Equal(0), "stdout=%s stderr=%s", stdout, stderr)
 		Expect(string(stdout)).To(ContainSubstring(`"roots"`))

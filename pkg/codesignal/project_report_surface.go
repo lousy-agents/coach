@@ -57,7 +57,7 @@ func buildProjectReportSurface(input Input, noBaseLifecycle Lifecycle, includeRe
 	projectSummary = &summaryCounts
 
 	projectFacts = sortProjectFacts(append([]ProjectFact(nil), input.ProjectFacts...))
-	projectCoverage = cloneProjectCoverage(input.ProjectCoverage)
+	projectCoverage = reportedProjectCoverage(input)
 	return projectChanges, projectFacts, projectSummary, projectCoverage, projectSignals, diagnostics
 }
 

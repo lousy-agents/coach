@@ -192,6 +192,8 @@ describe("analyzeProject compiler constructor", () => {
       compiler: {
         api: FakeApi as unknown as typeof import("typescript/unstable/sync").API,
         symbolFlags: {} as typeof import("typescript/unstable/sync").SymbolFlags,
+        signatureKind: {} as typeof import("typescript/unstable/sync").SignatureKind,
+        typeFlags: {} as typeof import("typescript/unstable/sync").TypeFlags,
         ast: {} as typeof import("typescript/unstable/ast"),
         createVirtualFileSystem,
       },
@@ -1650,6 +1652,46 @@ describe("TS reachability", () => {
     );
   });
 
+  test("an inline handler is searched wherever a registration carries it, and a templated route is named by its leading text", async () => {
+    const { response, exitCode } = await runSidecar({
+      files: [
+        reachabilityTsconfig(),
+        ...prismaPackageFiles(),
+        file("src/db.ts", [`import { PrismaClient } from "@prisma/client";`, `export const prisma = new PrismaClient();`, ``].join("\n")),
+        file(
+          "src/app.ts",
+          [
+            `import { prisma } from "./db";`,
+            `type Handler = (req: unknown, res: unknown) => void | Promise<void>;`,
+            `interface App {`,
+            `  get(path: string, ...handlers: Array<Handler | Handler[] | { handler: Handler }>): void;`,
+            `}`,
+            `declare const app: App;`,
+            `declare function auth(req: unknown, res: unknown): void;`,
+            `declare const id: string;`,
+            `app.get("/array", [auth, async (req, res) => { await prisma.user.findMany(); }]);`,
+            `app.get("/middleware", auth, async (req, res) => { await prisma.user.findMany(); });`,
+            `app.get("/options", { handler: async (req, res) => { await prisma.user.findMany(); } });`,
+            `app.get(\`/users/\${id}\`, async (req, res) => { await prisma.user.findMany(); });`,
+            ``,
+          ].join("\n"),
+        ),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    const sources = (response.reachability_facts ?? []).map((f) => f.source).sort();
+    assert.deepEqual(
+      sources,
+      ["file:src/app.ts#get /array", "file:src/app.ts#get /middleware", "file:src/app.ts#get /options", "file:src/app.ts#get /users/${…}"],
+      JSON.stringify(response.reachability_facts),
+    );
+    assert.ok(
+      !response.coverage.diagnostics?.some((d) => d.code === "ts_reachability_unresolved_handler_gap"),
+      JSON.stringify(response.coverage),
+    );
+  });
+
   test("an inline function expression handler is searched, and an expression-bodied arrow is searched too", async () => {
     const { response, exitCode } = await runSidecar({
       files: inlineHandlerApp([
@@ -1829,6 +1871,150 @@ describe("TS reachability", () => {
     // A routine reachability gap does not flip the project-wide Complete bit
     // -- see the "resolved route-to-query facts" test above for why.
     assert.equal(response.coverage.complete, true, JSON.stringify(response.coverage));
+  });
+
+  test("the result of a call, as with middleware, is a handler the walk did not enter", async () => {
+    const { response } = await runSidecar({
+      files: [
+        reachabilityTsconfig(),
+        file(
+          "src/app.ts",
+          [
+            `interface App {`,
+            `  get(path: string, ...handlers: Array<(req: unknown, res: unknown) => void>): void;`,
+            `}`,
+            `declare const app: App;`,
+            `declare function auth(): (req: unknown, res: unknown) => void;`,
+            `export function list(req: unknown, res: unknown): number {`,
+            `  return 1;`,
+            `}`,
+            `app.get("/u", auth(), list);`,
+            ``,
+          ].join("\n"),
+        ),
+      ],
+    });
+
+    assert.ok(
+      response.coverage.diagnostics?.some((d) => d.code === "ts_reachability_unresolved_handler_gap"),
+      JSON.stringify(response.coverage),
+    );
+  });
+
+  test("every handler a registration carries is searched or counted: named ones in an array or after options resolve, a member access in an array is a gap", async () => {
+    const { response } = await runSidecar({
+      files: [
+        reachabilityTsconfig(),
+        file(
+          "src/app.ts",
+          [
+            `interface App {`,
+            `  get(path: string, ...handlers: unknown[]): void;`,
+            `}`,
+            `declare const app: App;`,
+            `declare function auth(req: unknown, res: unknown, next: () => void): void;`,
+            `export function getUsers(req: unknown, res: unknown): number {`,
+            `  return 1;`,
+            `}`,
+            `app.get("/users", [auth], getUsers);`,
+            `app.get("/orders", { schema: {} }, getUsers);`,
+            `declare const handlers: { list: (req: unknown, res: unknown) => number };`,
+            `app.get("/member", [handlers.list]);`,
+            ``,
+          ].join("\n"),
+        ),
+      ],
+    });
+
+    const gaps = (response.coverage.diagnostics ?? []).filter((d) => d.code === "ts_reachability_unresolved_handler_gap");
+    assert.equal(gaps.length, 1, JSON.stringify(response.coverage));
+  });
+
+  test("a call whose first argument is a key, not a route path, is no registration; a catch-all path is one", async () => {
+    const { response } = await runSidecar({
+      files: [
+        reachabilityTsconfig(),
+        file(
+          "src/app.ts",
+          [
+            `interface Cache {`,
+            `  get(key: string, done: (value: unknown) => void): void;`,
+            `}`,
+            `declare const cache: Cache;`,
+            `declare const h: { run: (value: unknown) => void };`,
+            `cache.get("session", h.run);`,
+            ``,
+          ].join("\n"),
+        ),
+        file(
+          "src/catch-all.ts",
+          [
+            `interface Cache {`,
+            `  get(key: string, done: (value: unknown) => void): void;`,
+            `}`,
+            `declare const router: Cache;`,
+            `declare const h: { run: (value: unknown) => void };`,
+            `router.get("*", h.run);`,
+            ``,
+          ].join("\n"),
+        ),
+      ],
+    });
+
+    const gapPaths = (response.coverage.diagnostics ?? []).filter((d) => d.code === "ts_reachability_unresolved_handler_gap").map((d) => d.path);
+    assert.deepEqual(gapPaths, ["src/catch-all.ts"], JSON.stringify(response.coverage));
+  });
+
+  test("a handler the compiler cannot type is still counted as a handler the walk did not enter", async () => {
+    const { response } = await runSidecar({
+      files: [
+        reachabilityTsconfig(),
+        file(
+          "src/app.ts",
+          [
+            `interface App {`,
+            `  get(path: string, handler: (req: unknown, res: unknown) => void): void;`,
+            `}`,
+            `declare const app: App;`,
+            `declare const untyped: any;`,
+            `app.get("/u", untyped);`,
+            ``,
+          ].join("\n"),
+        ),
+      ],
+    });
+
+    assert.ok(
+      response.coverage.diagnostics?.some((d) => d.code === "ts_reachability_unresolved_handler_gap"),
+      JSON.stringify(response.coverage),
+    );
+  });
+
+  test("an HTTP client's get and post calls are no route registration, so they raise no handler gap", async () => {
+    const { response } = await runSidecar({
+      files: [
+        reachabilityTsconfig(),
+        file(
+          "src/client.ts",
+          [
+            `interface Http {`,
+            `  get(url: string, config: { headers: Record<string, string> }): Promise<unknown>;`,
+            `  post(url: string, body: { a: number }, config: { retry: number }): Promise<unknown>;`,
+            `}`,
+            `declare const http: Http;`,
+            `export async function fetchUsers(): Promise<unknown> {`,
+            `  await http.post("/x", { a: 1 }, { retry: 1 });`,
+            `  return http.get("/users", { headers: {} });`,
+            `}`,
+            ``,
+          ].join("\n"),
+        ),
+      ],
+    });
+
+    const codes = (response.coverage.diagnostics ?? []).map((d) => d.code);
+    assert.ok(!codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(response.coverage));
+    assert.ok(!codes.includes("ts_reachability_dynamic_import_gap"), JSON.stringify(response.coverage));
   });
 
   test("a dynamic import() inside a handler body is a gap, not silence", async () => {
