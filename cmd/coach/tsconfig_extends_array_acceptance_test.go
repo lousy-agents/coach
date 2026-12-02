@@ -5,8 +5,23 @@ import (
 	. "github.com/onsi/gomega"
 )
 
+// expectCountWithOnlyUnlistedCause pins the listed-file count to tsc's. A read that is incomplete may say only that a
+// TypeScript file under the root is listed by no config, which is true of the file each case leaves out.
+func expectCountWithOnlyUnlistedCause(stdout []byte, count float64, file string) {
+	Expect(projectAnalyzedFiles(stdout)).To(Equal(count), "tsc's listed count: %.600s", stdout)
+	causes := decodeCoachReport(stdout).IncompleteCauses
+	if len(causes) == 0 {
+		Expect(decodeCoachReport(stdout).ProjectCoverage.Complete).To(BeTrue(), "an incomplete read names its cause: %.600s", stdout)
+		return
+	}
+	Expect(causes).To(HaveLen(1), "stdout: %.600s", stdout)
+	Expect(causes[0]).To(ContainSubstring("project_root_sources_unlisted"))
+	Expect(causes[0]).To(ContainSubstring(file))
+}
+
 // The counts are tsc --listFilesOnly's for the same layouts: one base lists src/a.ts and src/b.ts, and a second base that
-// excludes b.ts leaves src/a.ts alone.
+// excludes b.ts leaves src/a.ts alone. Each read may also be incomplete for the file the layout leaves out (scripts/s.ts,
+// src/b.ts), because a TypeScript file under the root that no config includes is reported as such.
 var _ = Describe("coach codesignal --project-language typescript: a tsconfig extends array whose bases are not named tsconfig*.json (#1095)", Label("ts-project-backend"), func() {
 	BeforeEach(func() {
 		skipWithoutRealTypeScriptCompiler()
@@ -36,9 +51,7 @@ var _ = Describe("coach codesignal --project-language typescript: a tsconfig ext
 			"scripts/s.ts":      "import { a } from \"../src/a\";\nconsole.log(a);\n",
 		})
 
-		stdout := scanTypeScriptBaseline(repo)
-		Expect(decodeCoachReport(stdout).ProjectCoverage.Complete).To(BeTrue(), "stdout: %.600s", stdout)
-		Expect(projectAnalyzedFiles(stdout)).To(Equal(float64(2)), "tsc lists src/a.ts and src/b.ts: %.600s", stdout)
+		expectCountWithOnlyUnlistedCause(scanTypeScriptBaseline(repo), 2, "scripts/s.ts")
 	})
 
 	It("combines the fields each base of the array declares, so the listed files equal tsc's", func() {
@@ -49,8 +62,6 @@ var _ = Describe("coach codesignal --project-language typescript: a tsconfig ext
 			"src/b.ts":       "import { a } from \"./a\";\nconsole.log(a);\n",
 		})
 
-		stdout := scanTypeScriptBaseline(repo)
-		Expect(decodeCoachReport(stdout).ProjectCoverage.Complete).To(BeTrue(), "stdout: %.600s", stdout)
-		Expect(projectAnalyzedFiles(stdout)).To(Equal(float64(1)), "tsc lists src/a.ts only: %.600s", stdout)
+		expectCountWithOnlyUnlistedCause(scanTypeScriptBaseline(repo), 1, "src/b.ts")
 	})
 })

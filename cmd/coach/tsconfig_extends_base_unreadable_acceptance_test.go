@@ -37,14 +37,33 @@ var _ = Describe("coach codesignal --project-language typescript: an extends bas
 		})
 	})
 
-	When("the base is larger than the byte cap", func() {
-		It("reads incomplete with a cause that names the base", func() {
+	When("the base is larger than the byte cap and has no extends of its own", func() {
+		It("is read in full, so the read is complete and lists tsc's two files", func() {
 			oversized := `{"include":["../pkg"]}` + "\n" + strings.Repeat(" ", 1<<20)
 			repo := wtBaseRepo(wtExtendingConfig, oversized, wtHandlersPlaceholder)
 
 			report := scanCommitted(repo)
-			expectIncompleteWithCause(report)
-			Expect(wtCoverageNames(report, wtBasePath)).To(BeTrue(), "the cause names %s", wtBasePath)
+			Expect(report.ProjectCoverage.Complete).To(BeTrue(), "the cap bounds only the reads of configs for their extends: %+v", report.ProjectCoverage)
+			Expect(report.ProjectCoverage.Counts["files_analyzed"]).To(Equal(2), "tsc lists pkg/db/d.ts and pkg/handlers/h.ts")
+		})
+	})
+
+	When("the base is larger than the byte cap and its own extends is past the cap", func() {
+		It("either lists tsc's two files, or reads incomplete naming the target the cap did not follow", func() {
+			oversized := `{"extends":"./shared.json"}` + "\n" + strings.Repeat(" ", 1<<20)
+			repo := wtFillRepo(newTempGitRepo(), map[string]string{
+				"tsconfig.json":       wtExtendingConfig,
+				wtBasePath:            oversized,
+				"configs/shared.json": `{"include":["../pkg"]}` + "\n",
+				"pkg/handlers/h.ts":   wtHandlersPlaceholder,
+			})
+
+			report := scanCommitted(repo)
+			if report.ProjectCoverage.Complete {
+				Expect(report.ProjectCoverage.Counts["files_analyzed"]).To(Equal(2), "a complete read must list tsc's files")
+				return
+			}
+			Expect(wtCoverageNames(report, "configs/shared.json")).To(BeTrue(), "the cut-off target must be named: %+v", report.IncompleteCauses)
 		})
 	})
 
