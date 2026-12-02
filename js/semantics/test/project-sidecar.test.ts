@@ -1980,6 +1980,37 @@ describe("TS reachability", () => {
     assert.ok(!codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(response.coverage));
   });
 
+  test("an array of functions in first position is a list of handlers, each searched, and not a path list", async () => {
+    const handlers = await expressScan(
+      [
+        `async function requireUser(req: unknown, res: unknown): Promise<void> {`,
+        `  await prisma.user.findMany();`,
+        `  console.log(req, res);`,
+        `}`,
+        `app.use([requireUser, authenticate()]);`,
+      ],
+      [tsconfigWithInterop()],
+    );
+    assert.deepEqual(handlers.sources, ["file:src/app.ts#requireUser"], JSON.stringify(handlers.response));
+    assert.ok(handlers.codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(handlers.response.coverage));
+
+    const named = await expressScan([`app.use([listUsers]);`], [tsconfigWithInterop()]);
+    assert.deepEqual(named.sources, ["file:src/app.ts#listUsers"], JSON.stringify(named.response));
+    assert.ok(!named.codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(named.response.coverage));
+  });
+
+  test("an array that mixes a path and a function is a handler list, so the path in it is a gap", async () => {
+    const { sources, codes, response } = await expressScan([`app.use(["/a", listUsers]);`], [tsconfigWithInterop()]);
+    assert.deepEqual(sources, ["file:src/app.ts#listUsers"], JSON.stringify(response));
+    assert.ok(codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(response.coverage));
+  });
+
+  test("an array of string-typed values and regular expressions is still a path list", async () => {
+    const { sources, codes, response } = await expressScan([`app.use([USERS, /^\\/b/, "/c"], listUsers);`], [tsconfigWithInterop()]);
+    assert.deepEqual(sources, ["file:src/app.ts#listUsers"], JSON.stringify(response));
+    assert.ok(!codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(response.coverage));
+  });
+
   test("an inline handler of a use without a path is named `use`, and a path written over several lines is named on one", async () => {
     const { sources, response } = await expressScan(
       [

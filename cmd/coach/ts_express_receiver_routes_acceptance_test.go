@@ -55,6 +55,8 @@ var _ = Describe("coach codesignal --project-language typescript searches a rout
 		Entry("app.route(variable).get(...)", "app.route(USERS).get(listUsers);"),
 		Entry("an inline function passed to app.use", "app.use(async (req, res, next) => {\n  await prisma.user.findMany();\n  console.log(req, res);\n  next();\n});"),
 		Entry("a named function passed to app.use", "app.use(requireUser);"),
+		Entry("an array of functions passed to app.use with no path", "app.use([requireUser, authenticate()]);"),
+		Entry("an array of paths before a function passed to app.use", "app.use([\"/a\", /^\\/b/], listUsers);"),
 		Entry("a Fastify-style options object with a schema and a handler", "fastify.get(\"/users\", { schema: { response: {} } }, async (req, reply) => {\n  await prisma.user.findMany();\n  console.log(req, reply);\n});"),
 		Entry("a function in a Fastify-style hook property", "fastify.get(\"/users\", { preHandler: async (req, reply) => {\n  await prisma.user.findMany();\n  console.log(req, reply);\n} }, async () => undefined);"),
 		Entry("fastify.route({ method, url, handler })", "fastify.route({ method: \"GET\", url: \"/users\", handler: async (req, reply) => {\n  await prisma.user.findMany();\n  console.log(req, reply);\n} });"),
@@ -69,6 +71,8 @@ var _ = Describe("coach codesignal --project-language typescript searches a rout
 				"a first-party call cannot be searched, got %+v", report.ProjectCoverage.Diagnostics)
 		},
 		Entry("app.use(authenticate())", "app.use(authenticate());"),
+		Entry("an array of functions passed to app.use, one of them a first-party call", "app.use([requireUser, authenticate()]);"),
+		Entry("an array that mixes a path and a function", "app.use([\"/a\", listUsers]);"),
 		Entry("a variable typed with an Express handler type, registered by name", "const h: express.Handler = async (req, res) => {\n  await prisma.user.findMany();\n  console.log(req, res);\n};\napp.get(\"/users\", h);"),
 		Entry("a variable typed with an Express handler type, passed to app.use", "const h: express.Handler = async (req, res) => {\n  await prisma.user.findMany();\n  console.log(req, res);\n};\napp.use(h);"),
 		Entry("a Fastify-style hook property that is a first-party call", "fastify.get(\"/users\", { preHandler: authenticate() }, async () => undefined);"),
