@@ -186,42 +186,37 @@ var _ = Describe("BuildGoLayerBypass", func() {
 		}, SpecTimeout(20*time.Second))
 	})
 
-	When("the only surviving route to the sink is through an unresolved interface dispatch", func() {
-		It("produces zero witnesses instead of synthesizing a lower-confidence one", func() {
-			snapshot := os.DirFS("testdata/go_layer_bypass_unresolved")
+	When("the only surviving route to the sink is through an interface dispatch with two implementations, only one of which reaches the sink", func() {
+		It("reports no witness and no per-site diagnostic, on complete coverage, because the search does not choose between the implementations", func() {
+			snapshot := os.DirFS("testdata/go_layer_bypass_interface_dispatch")
 			result, err := projectmodel.BuildGoLayerBypass(context.Background(), snapshot, projectmodel.LayerBypassOptions{
 				RequiredLayer: requiredServiceLayer,
 			})
 			Expect(err).NotTo(HaveOccurred())
 
-			Expect(result.Witnesses).To(BeEmpty(), "an unresolved dispatch must suppress the witness, not synthesize one, got %+v", result.Witnesses)
-			Expect(result.Coverage.Complete).To(BeTrue())
-			Expect(result.Coverage.Counts["underlying_unresolved_call_sites"]).To(BeNumerically(">", 0),
-				"expected this fixture's unresolved interface dispatch to be counted, got %+v", result.Coverage.Counts)
+			Expect(result.Witnesses).To(BeEmpty(), "got %+v", result.Witnesses)
+			Expect(result.Coverage.Complete).To(BeTrue(), "got %+v", result.Coverage.Diagnostics)
+			Expect(result.Coverage.Counts["underlying_unresolved_call_sites"]).To(BeZero(), "got %+v", result.Coverage.Diagnostics)
 		})
 	})
 
 	When("a handler's only route to the pinned database sink passes through a synthetic bound-method-value wrapper whose real target is local to the snapshot", func() {
-		It("produces no witness for the pair and marks Coverage.Complete false with the call graph's synthetic-wrapper diagnostic, instead of silently dead-ending", func() {
+		It("follows the wrapper to the method it binds and reports the witness on a complete search", func() {
 			snapshot := os.DirFS("testdata/go_layer_bypass_bound_method")
 			result, err := projectmodel.BuildGoLayerBypass(context.Background(), snapshot, projectmodel.LayerBypassOptions{
 				RequiredLayer: requiredServiceLayer,
 			})
 			Expect(err).NotTo(HaveOccurred())
 
-			Expect(result.Witnesses).To(BeEmpty(),
-				"a call route that dead-ends at a local-targeted synthetic wrapper must not silently synthesize a bypass witness through it, got %+v", result.Witnesses)
-			Expect(result.Coverage.Complete).To(BeFalse(),
-				"the underlying call graph's synthetic-wrapper dead end must propagate as layer-bypass incompleteness, not report a silently 'complete' no-witness result")
-			Expect(hasLayerBypassDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagCallUnresolvedSyntheticWrapper)).To(BeTrue(),
-				"expected the call graph's project_call_unresolved_synthetic_wrapper diagnostic to surface on LayerBypassResult.Coverage, got %+v", result.Coverage.Diagnostics)
-			Expect(result.Coverage.Counts["source_sink_pairs_evaluated"]).To(Equal(0),
-				"a pair searched against an incompletely built call graph must not count as conclusively evaluated")
-			Expect(result.Coverage.Counts["source_sink_pairs_truncated"]).To(BeNumerically(">", 0))
-			Expect(result.Coverage.Counts["underlying_unresolved_call_sites"]).To(Equal(1),
-				"the call graph's unresolved_synthetic_wrapper count must propagate into LayerBypassResult's unresolved-ratio input, not be dropped to zero")
-			Expect(hasLayerBypassDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagLayerBypassBudgetExceeded)).To(BeFalse(),
-				"no budget was ever exceeded in this run; a call-graph dead end must not also report a false budget-exceeded diagnostic")
+			Expect(result.Witnesses).To(HaveLen(1), "got %+v, diagnostics %+v", result.Witnesses, result.Coverage.Diagnostics)
+			Expect(witnessNodeIDs(result.Witnesses[0])).To(Equal([]string{
+				"example.com/layerbypassboundmethod.Handler",
+				"(example.com/layerbypassboundmethod.queryProxy).Query",
+				"(*database/sql.DB).Query",
+			}))
+			Expect(result.Coverage.Complete).To(BeTrue(), "got %+v", result.Coverage.Diagnostics)
+			Expect(hasLayerBypassDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagCallUnresolvedSyntheticWrapper)).To(BeFalse())
+			Expect(result.Coverage.Counts["source_sink_pairs_truncated"]).To(BeZero())
 		})
 	})
 

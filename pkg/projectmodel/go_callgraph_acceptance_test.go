@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
-	"strings"
+	"testing/fstest"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -12,6 +12,16 @@ import (
 
 	"github.com/lousy-agents/coach/pkg/projectmodel"
 )
+
+func callFactsFrom(result projectmodel.CallGraphResult, from string) []projectmodel.CallFact {
+	var facts []projectmodel.CallFact
+	for _, fact := range result.CallFacts {
+		if fact.From == from {
+			facts = append(facts, fact)
+		}
+	}
+	return facts
+}
 
 func hasCallGraphDiagnostic(diags []projectmodel.Diagnostic, code string) bool {
 	for _, d := range diags {
@@ -48,7 +58,7 @@ var _ = Describe("BuildGoCallGraph", func() {
 		})
 	})
 
-	When("a call site dispatches through an interface value", func() {
+	When("a call site dispatches through an interface value that no type in the program implements", func() {
 		It("emits no CallFact for that site but records an unresolved-interface diagnostic", func() {
 			snapshot := os.DirFS("testdata/go_callgraph_interface")
 			result, err := projectmodel.BuildGoCallGraph(context.Background(), snapshot, projectmodel.CallGraphOptions{})
@@ -61,6 +71,68 @@ var _ = Describe("BuildGoCallGraph", func() {
 				"expected a project_call_unresolved_interface diagnostic, got %+v", result.Coverage.Diagnostics)
 			Expect(result.Coverage.Counts).To(HaveKeyWithValue("unresolved_interface", 1))
 		})
+	})
+
+	When("a call site dispatches through an interface value with two implementations converted to it", func() {
+		It("emits no CallFact for the site and no diagnostic, because the search does not choose between the implementations", func() {
+			snapshot := fstest.MapFS{
+				"go.mod": {Data: []byte("module example.com/callgraphdispatch\n\ngo 1.25\n")},
+				"main.go": {Data: []byte(`package callgraphdispatch
+
+type Greeter interface{ Greet() }
+
+type English struct{}
+
+func (English) Greet() {}
+
+type French struct{}
+
+func (*French) Greet() {}
+
+func Pick(english bool) Greeter {
+	if english {
+		return English{}
+	}
+	return &French{}
+}
+
+func CallInterface(g Greeter) { g.Greet() }
+`)},
+			}
+			result, err := projectmodel.BuildGoCallGraph(context.Background(), snapshot, projectmodel.CallGraphOptions{})
+			Expect(err).NotTo(HaveOccurred())
+
+			Expect(callFactsFrom(result, "example.com/callgraphdispatch.CallInterface")).To(BeEmpty())
+			Expect(result.Coverage.Counts).To(HaveKeyWithValue("unresolved_interface", 0))
+			Expect(result.Coverage.Complete).To(BeTrue())
+		})
+	})
+
+	When("a call site dispatches through an interface one of whose implementations embeds that same interface", func() {
+		It("follows the embedded interface to the concrete implementation once, instead of recursing through the embedding type", func(ctx SpecContext) {
+			snapshot := fstest.MapFS{
+				"go.mod": {Data: []byte("module example.com/callgraphselfembed\n\ngo 1.25\n")},
+				"main.go": {Data: []byte(`package callgraphselfembed
+
+type finder interface{ Find(string) }
+
+type embedsFinder struct{ finder }
+
+type leaf struct{}
+
+func (leaf) Find(string) {}
+
+func Make() finder { return embedsFinder{leaf{}} }
+
+func Use(f finder) { f.Find("1") }
+`)},
+			}
+			result, err := projectmodel.BuildGoCallGraph(ctx, snapshot, projectmodel.CallGraphOptions{})
+			Expect(err).NotTo(HaveOccurred())
+
+			Expect(callFactsFrom(result, "example.com/callgraphselfembed.Use")).To(Equal([]projectmodel.CallFact{{From: "example.com/callgraphselfembed.Use", To: "(example.com/callgraphselfembed.leaf).Find"}}))
+			Expect(result.Coverage.Complete).To(BeTrue())
+		}, SpecTimeout(60*time.Second))
 	})
 
 	When("a call site invokes a func-typed parameter", func() {
@@ -142,32 +214,31 @@ var _ = Describe("BuildGoCallGraph", func() {
 	})
 
 	When("a function's only route to another local function is through a synthetic bound-method-value wrapper", func() {
-		It("does not silently dead-end at the wrapper: it reports an explicit unresolved-synthetic-wrapper diagnostic and marks the root's contribution incomplete instead of returning a dead-end CallFact", func() {
+		It("routes the call to the method the wrapper binds, so the walk continues from it and the root stays complete", func() {
 			snapshot := os.DirFS("testdata/go_callgraph_synthetic_wrapper")
 			result, err := projectmodel.BuildGoCallGraph(context.Background(), snapshot, projectmodel.CallGraphOptions{})
 			Expect(err).NotTo(HaveOccurred())
 
-			for _, f := range result.CallFacts {
-				Expect(f.To).NotTo(ContainSubstring("$bound"),
-					"a call resolving to a synthetic bound-method wrapper must not surface as a CallFact whose target is never walked, got %+v", result.CallFacts)
-			}
-			Expect(hasCallGraphDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagCallUnresolvedSyntheticWrapper)).To(BeTrue(),
-				"expected a project_call_unresolved_synthetic_wrapper diagnostic for the call into the bound-method wrapper, got %+v", result.Coverage.Diagnostics)
-			Expect(result.Coverage.Counts).To(HaveKeyWithValue("unresolved_synthetic_wrapper", 1))
-			Expect(result.Coverage.Complete).To(BeFalse(),
-				"a call site that dead-ends at a synthetic wrapper must mark the root's contribution incomplete, not leave Coverage.Complete true")
+			Expect(result.CallFacts).To(ContainElements(
+				projectmodel.CallFact{From: "example.com/callgraphsyntheticwrapper.CallBound", To: "(example.com/callgraphsyntheticwrapper.Greeter).Greet"},
+				projectmodel.CallFact{From: "(example.com/callgraphsyntheticwrapper.Greeter).Greet", To: "example.com/callgraphsyntheticwrapper.Target"},
+			))
+			Expect(result.CallFacts).NotTo(ContainElement(HaveField("To", ContainSubstring("$bound"))))
+			Expect(hasCallGraphDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagCallUnresolvedSyntheticWrapper)).To(BeFalse(), "got %+v", result.Coverage.Diagnostics)
+			Expect(result.Coverage.Counts).To(HaveKeyWithValue("unresolved_synthetic_wrapper", 0))
+			Expect(result.Coverage.Complete).To(BeTrue())
 		})
 	})
 
 	When("a function's only route to an external function is through a synthetic bound-method-value wrapper whose real target lies outside the snapshot", func() {
-		It("does not treat the dead-end as a lost local edge: the wrapper's own CallFact survives and Coverage.Complete stays true", func() {
+		It("routes the call to the external method itself, so a sink named by its method matches, and Coverage.Complete stays true", func() {
 			expectExternalWrapperTargetKeepsItsCallFact()
 		})
 	})
 
 	When("a function calls a local generic function through two different instantiations", func() {
-		It("routes each call site to the generic origin's own identity instead of an unresolved-synthetic-wrapper diagnostic, using one consistent identity across instantiations", func() {
-			expectGenericInstantiationsRouteToTheirOrigin()
+		It("routes each call site to its own instantiation, whose calls are walked, instead of an unresolved-synthetic-wrapper diagnostic", func() {
+			expectGenericInstantiationsRouteToTheirOwnNodes()
 		})
 	})
 
@@ -295,22 +366,16 @@ func expectExternalWrapperTargetKeepsItsCallFact() {
 	Expect(err).NotTo(HaveOccurred())
 
 	Expect(hasCallGraphDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagCallUnresolvedSyntheticWrapper)).To(BeFalse(),
-		"a wrapper whose real target is outside the snapshot was never going to be walked either way -- it must not be misclassified as a lost local edge, got %+v", result.Coverage.Diagnostics)
+		"a wrapper whose target method resolves is not an unresolved call, got %+v", result.Coverage.Diagnostics)
 	Expect(result.Coverage.Counts).To(HaveKeyWithValue("unresolved_synthetic_wrapper", 0))
 
-	found := false
-	for _, f := range result.CallFacts {
-		if f.From == "example.com/callgraphsyntheticwrapperexternal.CallExternalBound" && strings.Contains(f.To, "Done") {
-			found = true
-		}
-	}
-	Expect(found).To(BeTrue(), "expected a CallFact from CallExternalBound into the external bound-method wrapper, got %+v", result.CallFacts)
+	Expect(result.CallFacts).To(ContainElement(projectmodel.CallFact{From: "example.com/callgraphsyntheticwrapperexternal.CallExternalBound", To: "(*sync.WaitGroup).Done"}))
 
 	Expect(result.Coverage.Complete).To(BeTrue(),
 		"a call site whose synthetic wrapper targets a function outside the snapshot must not flip Coverage.Complete false")
 }
 
-func expectGenericInstantiationsRouteToTheirOrigin() {
+func expectGenericInstantiationsRouteToTheirOwnNodes() {
 	snapshot := os.DirFS("testdata/go_callgraph_generic")
 	result, err := projectmodel.BuildGoCallGraph(context.Background(), snapshot, projectmodel.CallGraphOptions{})
 	Expect(err).NotTo(HaveOccurred())
@@ -321,18 +386,12 @@ func expectGenericInstantiationsRouteToTheirOrigin() {
 	Expect(result.Coverage.Complete).To(BeTrue(),
 		"a local generic call must not silently zero out Coverage.Complete for the whole snapshot")
 
-	genericEdgeCount := 0
-	for _, f := range result.CallFacts {
-		if f.From == "example.com/callgraphgeneric.CallGeneric" {
-			Expect(f.To).To(Equal("example.com/callgraphgeneric.Identity"),
-				"both Identity[int] and Identity[string] call sites must route to the same origin identity, got %+v", result.CallFacts)
-			genericEdgeCount++
-		}
-	}
-	Expect(genericEdgeCount).To(Equal(2), "expected one CallFact per instantiated call site, both routed to the same origin identity, got %+v", result.CallFacts)
-
-	Expect(hasCallFact(result.CallFacts,
-		"example.com/callgraphgeneric.Identity",
-		"example.com/callgraphgeneric.Sink",
-	)).To(BeTrue(), "expected the generic origin's own outgoing call to still be walked directly, got %+v", result.CallFacts)
+	Expect(callFactsFrom(result, "example.com/callgraphgeneric.CallGeneric")).To(ConsistOf(
+		projectmodel.CallFact{From: "example.com/callgraphgeneric.CallGeneric", To: "example.com/callgraphgeneric.Identity[int]"},
+		projectmodel.CallFact{From: "example.com/callgraphgeneric.CallGeneric", To: "example.com/callgraphgeneric.Identity[string]"},
+	), "each instantiation is a node of its own, because its calls depend on its type arguments")
+	Expect(result.CallFacts).To(ContainElements(
+		projectmodel.CallFact{From: "example.com/callgraphgeneric.Identity[int]", To: "example.com/callgraphgeneric.Sink"},
+		projectmodel.CallFact{From: "example.com/callgraphgeneric.Identity[string]", To: "example.com/callgraphgeneric.Sink"},
+	))
 }

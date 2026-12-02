@@ -59,7 +59,10 @@ func (a *layerBypassPositionAcc) addFunctions(ctx context.Context, root loadedGo
 		if !ok {
 			continue
 		}
-		a.positions[fn.RelString(nil)] = pos
+		if name := writtenName(fn); name != graphNodeID(fn) {
+			pos.Name = name
+		}
+		a.positions[graphNodeID(fn)] = pos
 	}
 }
 
