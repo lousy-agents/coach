@@ -87,7 +87,22 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 		})
 	})
 
-	DescribeTable("an HTTP client call whose config carries a function is not a route registration, because its parameter takes no handler",
+	DescribeTable("a config object with a function in a key the search does not follow reads as an unsearched handler, as it does on main, whatever the parameter type that takes it",
+		func(file string) {
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": file})
+
+			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
+
+			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler))
+			expectNoAllClear(text)
+		},
+		Entry("a validateStatus callback in the config", tsAxiosValidateStatusFile),
+		Entry("a method in the config", tsAxiosProgressMethodFile),
+	)
+
+	DescribeTable("an HTTP client call whose argument is no function, and no object that holds one, is not a route registration",
 		func(file string) {
 			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": file})
 
@@ -97,8 +112,6 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"))
 			Expect(string(text)).NotTo(ContainSubstring("route handler"), "%s", text)
 		},
-		Entry("a validateStatus callback in the config", tsAxiosValidateStatusFile),
-		Entry("a method in the config", tsAxiosProgressMethodFile),
 		Entry("a config the compiler types as any", tsAxiosAnyConfigFile),
 	)
 

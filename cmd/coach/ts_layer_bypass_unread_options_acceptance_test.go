@@ -13,15 +13,17 @@ func scanBypassRepo(repo string) (text []byte, ruleIDs map[string]bool, bypass s
 	return text, projectChangeRuleIDs(report.ProjectChanges), report.ProjectProvenance.Head.Coverage.Bypass, exitCode
 }
 
-// A registration's options are followed only where the written parameter type literally lists the hook. Any other options type
-// (a generic, an index signature, a mapped type, an intersection, an alias, a spread) leaves the hook unread, and a hook the
-// search could not read is never reported as "no direct bypass found" (#1136, the round that cut type resolution).
+// At a route-shaped call the search follows only what it positively reads: a function written in place or named, an array of
+// them, a `handler` key holding one, and a hook-named key holding one. Everything else in an options object (a spread, a
+// variable, a function under any other key) takes the path main takes for an object argument: an unsearched handler, never an
+// all-clear. The declared type of the options decides nothing (#1136, the last pass).
 var _ = Describe("The bypass search reads route options only through a literal declaration, and says so when it did not", Label("ts-project-backend"), func() {
 	const head = "import { PrismaClient } from \"@prisma/client\";\n\nconst prisma = new PrismaClient();\n\n" +
 		"type Handler = (req: unknown, res: unknown) => void;\n" +
 		"export async function getUsers(req: unknown, res: unknown): Promise<void> {\n  const users = await prisma.user.findMany();\n  console.log(users, req, res);\n}\n" +
 		"export function ok(req: unknown, res: unknown): void {\n  console.log(req, res);\n}\n"
 	const base = "const base = { preHandler: getUsers };\n"
+	const oneHandler = "at least 1 route handler was not searched (the search does not enter it)"
 
 	const genericRouterApp = "interface Router<O> {\n  get(path: string, opts: O, handler: Handler): void;\n}\ndeclare const r: Router<{ preHandler?: Handler }>;\n\n"
 	const defaultedGenericApp = "interface Router {\n  get<O = { preHandler?: Handler }>(path: string, opts: O, handler: Handler): void;\n}\ndeclare const r: Router;\n\n"
@@ -47,23 +49,20 @@ var _ = Describe("The bypass search reads route options only through a literal d
 		skipWithoutRealTypeScriptCompiler()
 	})
 
-	DescribeTable("a hook the search could not read is a bound at that call: named once, the strict flag unaffected, and never read as clean",
+	DescribeTable("an option the search does not positively follow reads as an unsearched handler, as on main: exit 3 under the flag, and never an all-clear",
 		func(file string) {
 			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": file})
 
 			text, _, bypass, exitCode := scan(repo)
 
-			Expect(exitCode).To(Equal(0), "a bound is not an incomplete search: stdout: %.600s", text)
-			Expect(bypass).To(Equal("bounded"))
-			Expect(firstScreenOf(string(text))).To(ContainSubstring("route options were not followed"), "%s", text)
+			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(bypass).To(Equal("incomplete"))
+			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler), "%s", text)
+			Expect(string(text)).NotTo(ContainSubstring("route options were not followed"), "%s", text)
 			Expect(string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
 			Expect(string(text)).NotTo(ContainSubstring("no direct layer bypass found"), "%s", text)
 		},
-		Entry("G1: a generic whose parameter is the interface's type parameter", head+genericRouterApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
 		Entry("G2: a lone spread through the same generic", head+genericRouterApp+base+"r.get(\"/users\", { ...base }, ok);\n"),
-		Entry("G3: a defaulted type parameter", head+defaultedGenericApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
-		Entry("I1: handler-typed index-signature options, two arguments", head+indexTwoArgApp+"r.get(\"/users\", { preHandler: getUsers });\n"),
-		Entry("I3: handler-typed index-signature options, three arguments", head+indexThreeArgApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
 		Entry("E5: a hook function alone, into options typed any", "interface Api {\n  post(path: string, body: any): void;\n}\ndeclare const api: Api;\n\napi.post(\"/users\", { preHandler: () => 1 });\n"),
 		Entry("E6: a hook function alone, into options typed object", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\n\napi.post(\"/users\", { preHandler: () => 1 });\n"),
 		Entry("E7: a hook function alone, into options typed {}", "interface Api {\n  post(path: string, body: {}): void;\n}\ndeclare const api: Api;\n\napi.post(\"/users\", { preHandler: () => 1 });\n"),
@@ -72,21 +71,24 @@ var _ = Describe("The bypass search reads route options only through a literal d
 		Entry("G6h: a lone spread into a two-argument mapped type", head+mappedTwoArgApp+base+"r.get(\"/users\", { ...base });\n"),
 		Entry("P14: a lone spread into options typed object", head+objectApp+base+"r.get(\"/users\", { ...base });\n"),
 		Entry("K8: a body type that lists a hook, with an inline function", "interface Body {\n  onError?: () => void;\n}\ninterface Api {\n  post(path: string, body: Body): void;\n}\ndeclare const api: Api;\n\napi.post(\"/users\", { onError: () => 1 });\n"),
-		Entry("G6: a mapped type of a library, two arguments", head+mappedTwoArgApp+"r.get(\"/users\", { preHandler: getUsers });\n"),
-		Entry("G6: an inline Partial of a type literal, two arguments", head+inlinePartialTwoArgApp+"r.get(\"/users\", { preHandler: getUsers });\n"),
-		Entry("G6: a Pick of a library, two arguments", head+pickTwoArgApp+"r.get(\"/users\", { preHandler: getUsers });\n"),
-		Entry("G6: a type reference that does not resolve, two arguments", head+unresolvedTypeApp+"r.get(\"/users\", { preHandler: getUsers });\n"),
-		Entry("G6: a mapped type, three arguments", head+mappedThreeArgApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
-		Entry("R1: an intersection of option types", head+intersectionApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
-		Entry("R8: a type parameter with a carrier constraint", head+constrainedGenericApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
-		Entry("G3-alias: a generic function type alias instantiated with the carrier", head+aliasedGetApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
 		Entry("G1c: a generic interface instantiated with the carrier, a lone spread", head+genericAppApp+base+"r.get(\"/users\", { ...base }, ok);\n"),
-		Entry("an alias of an option type", head+aliasApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
 		Entry("B1: a spread of a hook into options that list it literally", head+literalApp+base+"r.get(\"/users\", { ...base }, ok);\n"),
 		Entry("a registration with a helper call left unfollowed and a spread: the spread names its cause and no all-clear is printed", head+helperHandler+literalApp+base+"r.get(\"/users\", { ...base }, viaHelper);\n"),
+		Entry("H9: a handler key holding a value of a named interface type", "interface Job {\n  handler: { type: string };\n}\ninterface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\ndeclare const job: Job;\n\napi.post(\"/jobs\", { handler: job.handler });\n"),
+		Entry("O6: a handler key holding a constant tuple of strings", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\n\nconst t = [\"a\", \"b\"] as const;\napi.post(\"/jobs\", { handler: t });\n"),
+		Entry("O7: a handler key holding an object whose property is the function", head+objectApp+"r.get(\"/users\", { handler: { run: getUsers } });\n"),
+		Entry("O9: a handler key holding a constant list of functions", head+objectApp+"const chain = [getUsers];\nr.get(\"/users\", { handler: chain });\n"),
+		Entry("O10: a hook holding a constant list of functions, beside a handler", head+literalApp+"const hooks = [getUsers];\nr.get(\"/users\", { preHandler: hooks }, ok);\n"),
+		Entry("V1: a function in an arbitrary key", head+objectApp+"r.get(\"/users\", { validateStatus: (s: number) => s < 500 });\n"),
+		Entry("V2: a named function in an arbitrary key", head+objectApp+"r.get(\"/users\", { validateStatus: getUsers });\n"),
+		Entry("V3: a named function in a misspelled hook key", head+objectApp+"r.get(\"/users\", { beforeHandler: getUsers });\n"),
+		Entry("V4: a named function in an arbitrary key, into options typed any", head+"interface Router {\n  get(path: string, opts: any): void;\n}\ndeclare const r: Router;\n\nr.get(\"/users\", { validate: getUsers });\n"),
+		Entry("V5: an inline function in an arbitrary key", head+objectApp+"r.get(\"/users\", { transform: () => 1 });\n"),
+		Entry("H7: a handler key holding a constant object", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\n\nconst cfg = { type: \"email\" };\napi.post(\"/jobs\", { handler: cfg });\n"),
+		Entry("L8: a handler key holding a string-typed value", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\ndeclare const name: string;\n\napi.post(\"/users\", { handler: name });\n"),
 	)
 
-	DescribeTable("a hook the written parameter type literally lists is followed, so a bypass through it is found",
+	DescribeTable("a hook or handler the search can name is followed, whatever the options type, so a bypass through it is found",
 		func(file string) {
 			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": file})
 
@@ -95,17 +97,33 @@ var _ = Describe("The bypass search reads route options only through a literal d
 			Expect(ruleIDs).To(HaveKey("architecture.layer_bypass"), "the hook calls the data layer directly: %.600s", text)
 			Expect(string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
 		},
+		Entry("G1: a generic whose parameter is the interface's type parameter", head+genericRouterApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
+		Entry("G3: a defaulted type parameter", head+defaultedGenericApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
+		Entry("I1: handler-typed index-signature options, two arguments", head+indexTwoArgApp+"r.get(\"/users\", { preHandler: getUsers });\n"),
+		Entry("I3: handler-typed index-signature options, three arguments", head+indexThreeArgApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
+		Entry("G6: a mapped type of a library, two arguments", head+mappedTwoArgApp+"r.get(\"/users\", { preHandler: getUsers });\n"),
+		Entry("G6: an inline Partial of a type literal, two arguments", head+inlinePartialTwoArgApp+"r.get(\"/users\", { preHandler: getUsers });\n"),
+		Entry("G6: a Pick of a library, two arguments", head+pickTwoArgApp+"r.get(\"/users\", { preHandler: getUsers });\n"),
+		Entry("G6: a type reference that does not resolve, two arguments", head+unresolvedTypeApp+"r.get(\"/users\", { preHandler: getUsers });\n"),
+		Entry("G6: a mapped type, three arguments", head+mappedThreeArgApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
+		Entry("R1: an intersection of option types", head+intersectionApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
+		Entry("R8: a type parameter with a carrier constraint", head+constrainedGenericApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
+		Entry("G3-alias: a generic function type alias instantiated with the carrier", head+aliasedGetApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
+		Entry("an alias of an option type", head+aliasApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
 		Entry("a hook in options written as an object type literal", head+literalApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
 		Entry("P01b: a hook beside a followed handler, into options typed object", head+objectApp+"r.get(\"/users\", { handler: ok, preHandler: getUsers });\n"),
 		Entry("P01c: a handler that bypasses, beside a spread", head+objectApp+"const rest = { schema: 1 };\nr.get(\"/users\", { handler: getUsers, ...rest });\n"),
+		Entry("P01b: a hook beside a followed handler, into options typed object", head+objectApp+"r.get(\"/users\", { handler: ok, preHandler: getUsers });\n"),
 	)
 
-	It("P01c reads bounded beside the finding when a spread sits beside the handler", func() {
+	It("P01c reads a handler that bypasses, beside a spread, as a finding and as an unsearched handler", func() {
 		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": head + objectApp + "const rest = { schema: 1 };\nr.get(\"/users\", { handler: getUsers, ...rest });\n"})
 
-		text, _, _, _ := scan(repo)
+		text, ruleIDs, _, _ := scan(repo)
 
-		Expect(firstScreenOf(string(text))).To(ContainSubstring("route options were not followed"), "%s", text)
+		Expect(ruleIDs).To(HaveKey("architecture.layer_bypass"), "%.600s", text)
+		Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler), "%s", text)
+		Expect(string(text)).NotTo(ContainSubstring("route options were not followed"), "%s", text)
 	})
 
 	It("P01a: a followed handler that reaches no sink is clean, with nothing left unread", func() {
@@ -118,17 +136,7 @@ var _ = Describe("The bypass search reads route options only through a literal d
 		Expect(string(text)).NotTo(ContainSubstring("route handler"), "%s", text)
 	})
 
-	It("L8: a handler key holding a string-typed value is no registration", func() {
-		repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\ndeclare const name: string;\n\napi.post(\"/users\", { handler: name });\n"})
-
-		text, _, bypass, exitCode := scan(repo)
-
-		Expect(exitCode).To(Equal(0), "clean client code: stdout: %.600s", text)
-		Expect(bypass).To(Equal("complete"))
-		Expect(string(text)).NotTo(ContainSubstring("route handler"), "%s", text)
-	})
-
-	DescribeTable("a route-option key written with a literal value, or declared as a string, is no registration",
+	DescribeTable("an options object written only with literal data is no registration",
 		func(file string) {
 			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": file})
 
@@ -145,30 +153,8 @@ var _ = Describe("The bypass search reads route options only through a literal d
 		Entry("H5: a handler key holding a number", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\n\napi.post(\"/jobs\", { handler: 3 });\n"),
 		Entry("O4: a handler key holding a list of strings", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\n\napi.post(\"/jobs\", { handler: [\"a\", \"b\"] });\n"),
 		Entry("H6: a handler key holding an object literal", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\n\napi.post(\"/jobs\", { handler: { type: \"email\" } });\n"),
-		Entry("H7: a handler key holding a constant object", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\n\nconst cfg = { type: \"email\" };\napi.post(\"/jobs\", { handler: cfg });\n"),
 		Entry("H8: a handler key holding an empty object", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\n\napi.post(\"/jobs\", { handler: {} });\n"),
-		Entry("H9: a handler key holding a value of a named interface type", "interface Job {\n  handler: { type: string };\n}\ninterface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\ndeclare const job: Job;\n\napi.post(\"/jobs\", { handler: job.handler });\n"),
-		Entry("O6: a handler key holding a constant tuple of strings", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\n\nconst t = [\"a\", \"b\"] as const;\napi.post(\"/jobs\", { handler: t });\n"),
 		Entry("C4: a named body type with string fields, a plain literal", "interface CreateUserBody {\n  name: string;\n  email: string;\n}\ninterface Api {\n  post(path: string, body: CreateUserBody): void;\n}\ndeclare const api: Api;\n\napi.post(\"/users\", { name: \"x\", email: \"y\" });\n"),
 		Entry("H4: a carrier that declares its hook as a string", "interface Api {\n  post(path: string, body: { preHandler?: string }): void;\n}\ndeclare const api: Api;\n\napi.post(\"/jobs\", { preHandler: \"auth\" });\n"),
-	)
-
-	DescribeTable("a function the search cannot see through a constant or a nested value is never read as clean",
-		func(file string) {
-			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": file})
-
-			text, _, _, _ := scan(repo)
-
-			Expect(string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
-			Expect(string(text)).NotTo(ContainSubstring("no direct layer bypass found"), "%s", text)
-		},
-		Entry("O7: a handler key holding an object whose property is the function", head+objectApp+"r.get(\"/users\", { handler: { run: getUsers } });\n"),
-		Entry("O9: a handler key holding a constant list of functions", head+objectApp+"const chain = [getUsers];\nr.get(\"/users\", { handler: chain });\n"),
-		Entry("O10: a hook holding a constant list of functions, beside a handler", head+literalApp+"const hooks = [getUsers];\nr.get(\"/users\", { preHandler: hooks }, ok);\n"),
-		Entry("V1: a function in an arbitrary key", head+objectApp+"r.get(\"/users\", { validateStatus: (s: number) => s < 500 });\n"),
-		Entry("V2: a named function in an arbitrary key", head+objectApp+"r.get(\"/users\", { validateStatus: getUsers });\n"),
-		Entry("V3: a named function in a misspelled hook key", head+objectApp+"r.get(\"/users\", { beforeHandler: getUsers });\n"),
-		Entry("V4: a named function in an arbitrary key, into options typed any", head+"interface Router {\n  get(path: string, opts: any): void;\n}\ndeclare const r: Router;\n\nr.get(\"/users\", { validate: getUsers });\n"),
-		Entry("V5: an inline function in an arbitrary key", head+objectApp+"r.get(\"/users\", { transform: () => 1 });\n"),
 	)
 })

@@ -151,15 +151,15 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		Entry("an unknown-typed handler into a rest parameter typed unknown", tsUnknownTypedHandlerIntoUnknownRestFile),
 	)
 
-	It("reads a hook-named function in an HTTP client's options as a bound, never as clean and never as an unsearched handler", func() {
+	It("reads a hook-named function in an HTTP client's options as an unsearched handler, as main does", func() {
 		repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": tsClientHookNamedOptionFile})
 
 		text, _, bypass, exitCode := scan(repo)
 
-		Expect(exitCode).To(Equal(0), "stdout: %.600s", text)
-		Expect(bypass).To(Equal("bounded"))
-		Expect(firstScreenOf(string(text))).To(ContainSubstring("route options were not followed"), "%s", text)
-		Expect(string(text)).NotTo(ContainSubstring("route handler"), "%s", text)
+		Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+		Expect(bypass).To(Equal("incomplete"))
+		Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler), "%s", text)
+		Expect(string(text)).NotTo(ContainSubstring("route options were not followed"), "%s", text)
 		Expect(string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
 	})
 
@@ -176,15 +176,16 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		Entry("a handler key holding a name rather than a function", clientFile("object", "api.post(\"/users\", { handler: \"name\" });")),
 	)
 
-	DescribeTable("a hook function or a spread in an object at a route-shaped call is a bound, whatever the parameter type that takes it",
+	DescribeTable("a function or a spread in an object at a route-shaped call that the search does not follow reads as an unsearched handler, as on main, whatever the parameter type that takes it",
 		func(file string) {
 			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": file})
 
 			text, _, bypass, exitCode := scan(repo)
 
-			Expect(exitCode).To(Equal(0), "a bound is not an incomplete search: stdout: %.600s", text)
-			Expect(bypass).To(Equal("bounded"))
-			Expect(firstScreenOf(string(text))).To(ContainSubstring("route options were not followed"), "%s", text)
+			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(bypass).To(Equal("incomplete"))
+			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler), "%s", text)
+			Expect(string(text)).NotTo(ContainSubstring("route options were not followed"), "%s", text)
 			Expect(string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
 			Expect(string(text)).NotTo(ContainSubstring("no direct layer bypass found"), "%s", text)
 		},
@@ -199,17 +200,16 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		Entry("a hook-named key into a body typed as a generic parameter constrained to object", "interface Api {\n  patch<D extends object>(path: string, body: D): void;\n}\ndeclare const api: Api;\n\napi.patch(\"/users/1\", { name: \"x\", onError: () => 1 });\n"),
 	)
 
-	DescribeTable("a spread inside a positively declared carrier is a bound at that call: the search says so, and the strict flag is unaffected",
+	DescribeTable("a spread inside a positively declared carrier is an unsearched handler at that call, as on main: the search says so and exits 3 under the strict flag",
 		func(file string) {
 			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": file})
 
 			text, _, bypass, exitCode := scan(repo)
 
-			Expect(exitCode).To(Equal(0), "a bound is not an incomplete search: stdout: %.600s", text)
-			Expect(bypass).To(Equal("bounded"))
-			Expect(firstScreenOf(string(text))).NotTo(ContainSubstring(oneHandler), "%s", text)
-			Expect(firstScreenOf(string(text))).To(ContainSubstring("layer bypass: checks only calls in the handler's own body"), "%s", text)
-			Expect(firstScreenOf(string(text))).To(ContainSubstring("route options were not followed"), "%s", text)
+			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(bypass).To(Equal("incomplete"))
+			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler), "%s", text)
+			Expect(string(text)).NotTo(ContainSubstring("route options were not followed"), "%s", text)
 			Expect(string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
 		},
 		Entry("a spread beside a hook and a handler", tsSpreadInRouteOptionsFile),
