@@ -28,6 +28,7 @@ var _ = Describe("The bypass search reads route options only through a literal d
 	const indexTwoArgApp = "interface Router {\n  get(path: string, opts: { [key: string]: Handler }): void;\n}\ndeclare const r: Router;\n\n"
 	const indexThreeArgApp = "interface Router {\n  get(path: string, opts: { [key: string]: Handler }, handler: Handler): void;\n}\ndeclare const r: Router;\n\n"
 	const mappedTwoArgApp = "type Opts = { preHandler: Handler; handler: Handler };\ninterface Router {\n  get(path: string, opts: Partial<Opts>): void;\n}\ndeclare const r: Router;\n\n"
+	const inlinePartialTwoArgApp = "interface Router {\n  get(path: string, opts: Partial<{ preHandler: Handler; handler: Handler }>): void;\n}\ndeclare const r: Router;\n\n"
 	const pickTwoArgApp = "type Opts = { preHandler: Handler; handler: Handler };\ninterface Router {\n  get(path: string, opts: Pick<Opts, \"preHandler\">): void;\n}\ndeclare const r: Router;\n\n"
 	const unresolvedTypeApp = "interface Router {\n  get(path: string, opts: SomeUnknownType): void;\n}\ndeclare const r: Router;\n\n"
 	const mappedThreeArgApp = "interface Router {\n  get(path: string, opts: Partial<{ preHandler: Handler; schema: object }>, handler: Handler): void;\n}\ndeclare const r: Router;\n\n"
@@ -64,6 +65,7 @@ var _ = Describe("The bypass search reads route options only through a literal d
 		Entry("I1: handler-typed index-signature options, two arguments", head+indexTwoArgApp+"r.get(\"/users\", { preHandler: getUsers });\n"),
 		Entry("I3: handler-typed index-signature options, three arguments", head+indexThreeArgApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
 		Entry("G6: a mapped type of a library, two arguments", head+mappedTwoArgApp+"r.get(\"/users\", { preHandler: getUsers });\n"),
+		Entry("G6: an inline Partial of a type literal, two arguments", head+inlinePartialTwoArgApp+"r.get(\"/users\", { preHandler: getUsers });\n"),
 		Entry("G6: a Pick of a library, two arguments", head+pickTwoArgApp+"r.get(\"/users\", { preHandler: getUsers });\n"),
 		Entry("G6: a type reference that does not resolve, two arguments", head+unresolvedTypeApp+"r.get(\"/users\", { preHandler: getUsers });\n"),
 		Entry("G6: a mapped type, three arguments", head+mappedThreeArgApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
@@ -135,6 +137,8 @@ var _ = Describe("The bypass search reads route options only through a literal d
 		Entry("H5: a handler key holding a number", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\n\napi.post(\"/jobs\", { handler: 3 });\n"),
 		Entry("C2: a hook-named key in a body typed with the object keyword", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\n\napi.post(\"/jobs\", { onError: () => 1 });\n"),
 		Entry("C3: a hook-named key in a body typed Record<string, unknown>", "interface Api {\n  post(path: string, body: Record<string, unknown>): void;\n}\ndeclare const api: Api;\n\napi.post(\"/jobs\", { onError: () => 1 });\n"),
+		Entry("C4: a named body type with string fields, a plain literal", "interface CreateUserBody {\n  name: string;\n  email: string;\n}\ninterface Api {\n  post(path: string, body: CreateUserBody): void;\n}\ndeclare const api: Api;\n\napi.post(\"/users\", { name: \"x\", email: \"y\" });\n"),
+		Entry("C5: a named body type with string fields, a hook-named key beside them", "interface CreateUserBody {\n  name: string;\n}\ninterface Api {\n  post(path: string, body: CreateUserBody): void;\n}\ndeclare const api: Api;\n\napi.post(\"/users\", { name: \"x\", onError: () => 1 });\n"),
 		Entry("H4: a carrier that declares its hook as a string", "interface Api {\n  post(path: string, body: { preHandler?: string }): void;\n}\ndeclare const api: Api;\n\napi.post(\"/jobs\", { preHandler: \"auth\" });\n"),
 	)
 })
