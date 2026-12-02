@@ -151,14 +151,16 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		Entry("an unknown-typed handler into a rest parameter typed unknown", tsUnknownTypedHandlerIntoUnknownRestFile),
 	)
 
-	It("does not read a hook-named property in an HTTP client's options as a registration, because the parameter declares no such property", func() {
+	It("reads a hook-named function in an HTTP client's options as a bound, never as clean and never as an unsearched handler", func() {
 		repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": tsClientHookNamedOptionFile})
 
 		text, _, bypass, exitCode := scan(repo)
 
 		Expect(exitCode).To(Equal(0), "stdout: %.600s", text)
-		Expect(bypass).To(Equal("complete"))
+		Expect(bypass).To(Equal("bounded"))
+		Expect(firstScreenOf(string(text))).To(ContainSubstring("route options were not followed"), "%s", text)
 		Expect(string(text)).NotTo(ContainSubstring("route handler"), "%s", text)
+		Expect(string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
 	})
 
 	DescribeTable("a body with no function and no spread in it is no route handler, whatever the parameter type that takes it",
