@@ -26,13 +26,7 @@ func TestDirectoryTSConfigTargetReadsThePackageJSONTSConfigFieldBeforeTSConfigJS
 		{"a package.json that is not JSON", `{"tsconfig":`, "tsconfig.json"},
 	}
 	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			directory := writeDirectoryFixture(t, tc.manifest)
-			want := filepath.Clean(filepath.Join(directory, filepath.FromSlash(tc.want)))
-			if got := directoryTSConfigTarget(directory); got != want {
-				t.Errorf("directoryTSConfigTarget = %q, want %q", got, want)
-			}
-		})
+		t.Run(tc.name, func(t *testing.T) { expectDirectoryTarget(t, tc.manifest, tc.want) })
 	}
 }
 
@@ -55,4 +49,13 @@ func writeDirectoryFixture(t *testing.T, manifest string) string {
 		}
 	}
 	return directory
+}
+
+func expectDirectoryTarget(t *testing.T, manifest, want string) {
+	t.Helper()
+	directory := writeDirectoryFixture(t, manifest)
+	expected := filepath.Clean(filepath.Join(directory, filepath.FromSlash(want)))
+	if got := directoryTSConfigTarget(directory); got != expected {
+		t.Errorf("directoryTSConfigTarget = %q, want %q", got, expected)
+	}
 }
