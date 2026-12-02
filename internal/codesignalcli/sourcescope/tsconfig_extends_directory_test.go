@@ -19,7 +19,6 @@ func TestDirectoryTSConfigTargetReadsThePackageJSONTSConfigFieldBeforeTSConfigJS
 		{"a parent directory is allowed", `{"tsconfig":"../outer.json"}`, "../outer.json"},
 		{"a backslash is a separator", `{"tsconfig":".\\custom.json"}`, "custom.json"},
 		{"a file that is not there", `{"tsconfig":"./not-there.json"}`, "tsconfig.json"},
-		{"a directory", `{"tsconfig":"./sub"}`, "tsconfig.json"},
 		{"an empty field", `{"tsconfig":""}`, "tsconfig.json"},
 		{"a field that is not a string", `{"tsconfig":5}`, "tsconfig.json"},
 		{"a directory reads its tsconfig.json", `{"tsconfig":"./sub"}`, "sub/tsconfig.json"},
