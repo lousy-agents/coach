@@ -2,7 +2,7 @@ import type * as astns from "typescript/unstable/ast";
 import type { Project } from "typescript/unstable/sync";
 
 import { isHandlerArgument } from "./reachability-handler-like.js";
-import { optionAcceptor, writtenParameterType } from "./reachability-parameter-type.js";
+import { optionAcceptor, writtenParameterType } from "./reachability-option-types.js";
 import { routeOptionHandlers } from "./reachability-route-options.js";
 import type { AstCompiler } from "./reachability-types.js";
 
