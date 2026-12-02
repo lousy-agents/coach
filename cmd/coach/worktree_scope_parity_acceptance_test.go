@@ -171,7 +171,7 @@ var _ = Describe("coach codesignal --base --worktree behaves as the committed sc
 		})
 	})
 
-	DescribeTable("a changed file in a language coach does not analyze is named once and the analysis is reported as incomplete",
+	DescribeTable("a changed file in a language coach does not analyze is named once, on a line of its own, and does not make the analysis incomplete",
 		func(path string, change func(write parityWriter, repo string), expectedWorktree codesignal.WorktreeScope) {
 			committedRepo, worktreeRepo := twinRepos(seedUnsupportedRepo, change)
 
@@ -181,7 +181,8 @@ var _ = Describe("coach codesignal --base --worktree behaves as the committed sc
 				Expect(parityDiagnosticPaths(scan.report, "unsupported_language")).To(Equal([]string{path}))
 				Expect(scan.report.Summary.FilesUnanalyzed).To(Equal(1))
 				Expect(scan.report.Summary.ActiveSignals).To(BeZero())
-				Expect(scan.text).To(ContainSubstring("No active CodeSignal findings, but the analysis is incomplete: 1 path was not analyzed."))
+				Expect(scan.text).To(ContainSubstring("No active CodeSignal findings.\n1 changed file is not in a language Coach analyses: " + path + "\n"))
+				Expect(scan.text).NotTo(ContainSubstring("the analysis is incomplete"))
 				Expect(scan.text).To(ContainSubstring("path: " + path + ", kind: unsupported_language"))
 			}
 			expectSameReportOutcome(committed, worktree)
