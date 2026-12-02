@@ -11,16 +11,6 @@ import (
 // about the layer-violation evaluation, which completed: a forbidden import added beside such a handler is still introduced
 // (#1136, Key B). Only a model or a bypass search that was cut short makes lifecycle unknown.
 var _ = Describe("An unentered route handler does not degrade the lifecycle of a finding from a phase that completed", Label("ts-project-backend"), func() {
-	layerViolations := func(report *codesignal.Report) []codesignal.ProjectChange {
-		var violations []codesignal.ProjectChange
-		for _, change := range report.ProjectChanges {
-			if change.RuleID == "architecture.layer_violation" {
-				violations = append(violations, change)
-			}
-		}
-		return violations
-	}
-
 	BeforeEach(func() {
 		skipWithoutRealTypeScriptCompiler()
 	})
@@ -34,7 +24,7 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 
 		report := decodeCoachReport(stdout)
 		Expect(exitCode).To(Equal(3), "the search left a handler unentered: stderr: %s", stderr)
-		violations := layerViolations(report)
+		violations := projectLayerViolations(report)
 		Expect(violations).To(HaveLen(1), "%+v", report.ProjectChanges)
 		Expect(violations[0].Lifecycle).To(Equal(codesignal.Lifecycle("introduced")), "the layer-violation evaluation completed")
 		Expect(report.ProjectSummary.IntroducedChanges).To(Equal(1), "%+v", report.ProjectSummary)
@@ -51,7 +41,7 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 		jsonOut, _, _ := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
 		text, _, _ := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--format=text")
 
-		violations := layerViolations(decodeCoachReport(jsonOut))
+		violations := projectLayerViolations(decodeCoachReport(jsonOut))
 		Expect(violations).To(HaveLen(1))
 		Expect(violations[0].Lifecycle).To(Equal(codesignal.Lifecycle("baseline")))
 		screen := firstScreenOf(string(text))
@@ -67,7 +57,7 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 
 		stdout, _, _ := runCoachCodesignalRaw(repo, base, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
 
-		violations := layerViolations(decodeCoachReport(stdout))
+		violations := projectLayerViolations(decodeCoachReport(stdout))
 		Expect(violations).To(HaveLen(1))
 		Expect(violations[0].Lifecycle).To(Equal(codesignal.Lifecycle("unknown")), "a search cut short is the documented case that makes lifecycle unknown")
 	})
@@ -115,20 +105,10 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 		stdout, _, _ := runCoachCodesignalRaw(repo, base, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
 
 		report := decodeCoachReport(stdout)
-		violations := layerViolations(report)
+		violations := projectLayerViolations(report)
 		Expect(violations).To(HaveLen(1), "%+v", report.ProjectChanges)
 		Expect(violations[0].Lifecycle).To(Equal(codesignal.Lifecycle("unknown")), "an unlisted source is a cause that can hide an import, so it degrades the layer rules as before")
 	})
-
-	bypassChanges := func(report *codesignal.Report) []codesignal.ProjectChange {
-		var changes []codesignal.ProjectChange
-		for _, change := range report.ProjectChanges {
-			if change.RuleID == "architecture.layer_bypass" {
-				changes = append(changes, change)
-			}
-		}
-		return changes
-	}
 
 	It("reads a bypass finding as unknown, never resolved, when the named handler that made it is rewritten as an inline handler making the same call", func() {
 		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsHandlersBypassFile})
@@ -168,7 +148,7 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 		stdout, _, _ := runCoachCodesignalRaw(repo, base, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
 
 		report := decodeCoachReport(stdout)
-		violations := layerViolations(report)
+		violations := projectLayerViolations(report)
 		Expect(violations).To(HaveLen(1), "%+v", report.ProjectChanges)
 		Expect(violations[0].Lifecycle).To(Equal(codesignal.Lifecycle("unknown")), "the base could not say what it imported")
 	})

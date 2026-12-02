@@ -3,6 +3,7 @@ import type { Project } from "typescript/unstable/sync";
 
 import type { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import { containsDynamicImport } from "./reachability-dynamic.js";
+import { isHandlerLike } from "./reachability-handler-like.js";
 import type { AstCompiler } from "./reachability-types.js";
 import { GAP_DYNAMIC_IMPORT, GAP_UNRESOLVED_HANDLER, ROUTE_REGISTRATION_METHODS } from "./reachability-registry.js";
 import { walkSourceForReachability } from "./reachability-walk.js";
@@ -18,19 +19,6 @@ export function isRouteRegistrationCall(call: astns.CallExpression, project: Pro
   if (!receiverType) return false;
   if (project.checker.getPropertyOfType(receiverType, callee.name.text) === undefined) return false;
   return isHandlerLike(call.arguments[1], project, compiler);
-}
-
-/**
- * Whether the second argument can be a route handler: a function (an inline one, a named one, or the result of a call such as
- * middleware), a value the compiler cannot type, or an expression that resolves through a dynamic import. An object or a
- * literal is not, so a client call such as http.post("/x", { a: 1 }) is no route registration.
- */
-function isHandlerLike(handlerArg: astns.Expression, project: Project, compiler: AstCompiler): boolean {
-  if (containsDynamicImport(handlerArg, compiler.ast)) return true;
-  const type = project.checker.getTypeAtLocation(handlerArg);
-  if (!type) return true;
-  if ((type.flags & compiler.typeFlags.Any) !== 0) return true;
-  return project.checker.getSignaturesOfType(type, compiler.signatureKind.Call).length > 0;
 }
 
 export function processRouteRegistration(
