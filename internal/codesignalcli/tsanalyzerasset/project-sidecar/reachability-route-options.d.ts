@@ -14,7 +14,7 @@ export interface RegistrationUnit {
 /**
  * The nodes in a route-options object that hold a handler or a hook. A `handler` key holding a function is followed, and so is
  * each function-valued hook beside it. Without one, a hook is followed only when another argument decides the call is a route
- * registration and the written parameter type lists the hook itself. Any other hook holding a function, and any spread, is a
+ * registration and the written parameter type lists the hook itself. Any other property holding a function, and any spread, is a
  * bound: the search did not read it, and says so. An object with neither is plain data and yields nothing.
  */
 export declare function routeOptionHandlers(options: astns.ObjectLiteralExpression, compiler: AstCompiler, accepts: OptionAcceptor, holdsFunction: (property: astns.ObjectLiteralElementLike) => boolean, decidedByAnotherArgument: boolean): RegistrationUnit[];

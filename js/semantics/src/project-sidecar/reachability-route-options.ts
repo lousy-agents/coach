@@ -32,7 +32,7 @@ export interface RegistrationUnit {
 /**
  * The nodes in a route-options object that hold a handler or a hook. A `handler` key holding a function is followed, and so is
  * each function-valued hook beside it. Without one, a hook is followed only when another argument decides the call is a route
- * registration and the written parameter type lists the hook itself. Any other hook holding a function, and any spread, is a
+ * registration and the written parameter type lists the hook itself. Any other property holding a function, and any spread, is a
  * bound: the search did not read it, and says so. An object with neither is plain data and yields nothing.
  */
 export function routeOptionHandlers(
@@ -50,9 +50,10 @@ export function routeOptionHandlers(
       bounds.push({ node: property, bound: true });
       continue;
     }
+    if (!holdsFunction(property)) continue;
     const name = propertyNameText(property, compiler);
-    if (name === undefined || !ROUTE_OPTION_HANDLERS.has(name) || !holdsFunction(property)) continue;
-    if (namesHandler || (decidedByAnotherArgument && accepts.lists(name))) read.push(...followedNodes(property, compiler).map((node) => ({ node })));
+    const isHook = name !== undefined && ROUTE_OPTION_HANDLERS.has(name);
+    if (isHook && (namesHandler || (decidedByAnotherArgument && accepts.lists(name)))) read.push(...followedNodes(property, compiler).map((node) => ({ node })));
     else bounds.push({ node: property, bound: true });
   }
   return [...read, ...bounds];
