@@ -133,9 +133,12 @@ func TestWorktreeDisclosureDiagnostics(t *testing.T) {
 			}},
 		},
 		{
-			name:   "untracked lockfiles an install writes are not a dirty tree",
+			name:   "untracked lockfiles an install writes are listed, and the line says what to do",
 			output: porcelainZ("?? package-lock.json", "?? pnpm-lock.yaml", "?? yarn.lock", "?? bun.lock", "?? bun.lockb"),
-			want:   nil,
+			want: []codesignal.Diagnostic{{
+				Kind:    codesignal.DiagKindWorktreeNotClean,
+				Message: "working tree is not clean: bun.lock, bun.lockb, package-lock.json, pnpm-lock.yaml, yarn.lock (a lockfile an install writes: commit it, or scan with --worktree)",
+			}},
 		},
 		{
 			name:   "supported files suppress the unsupported-only notice",
