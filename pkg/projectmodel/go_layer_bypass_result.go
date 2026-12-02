@@ -15,6 +15,8 @@ func assembleLayerBypassResult(loaded *loadedGoSnapshot, callGraph CallGraphResu
 		diagnostics = append(diagnostics, Diagnostic{Code: DiagLayerBypassBudgetExceeded})
 	}
 
+	diagnostics = append(diagnostics, search.functionValues.diagnostics()...)
+
 	sort.Slice(search.witnesses, func(i, j int) bool {
 		if search.witnesses[i].Source != search.witnesses[j].Source {
 			return search.witnesses[i].Source < search.witnesses[j].Source

@@ -22,11 +22,19 @@ func renderProjectCoverageLine(b *strings.Builder, report *codesignal.Report) {
 	sides := incompleteSides(report)
 	switch {
 	case !sides.head && !sides.base:
-		b.WriteString("project coverage: complete\n")
+		bounds := functionValueBounds(report.ProjectCoverage)
+		if len(bounds) > 0 {
+			b.WriteString("project coverage: bounded; the project model is complete\n")
+		} else {
+			b.WriteString("project coverage: complete\n")
+		}
+		writeFunctionValueBound(b, bounds)
 		writeBypassSearchBound(b, report)
 		writeTestSourcesNotes(b, report)
 	case !sides.head:
-		fmt.Fprintf(b, "project coverage: head complete; base %s INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings, exit status unaffected\n", shortRevision(report.Scope.Base))
+		bounds := functionValueBounds(report.ProjectCoverage)
+		fmt.Fprintf(b, "project coverage: head %s; base %s INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings, exit status unaffected\n", headState(bounds), shortRevision(report.Scope.Base))
+		writeFunctionValueBound(b, bounds)
 		writeBaseCauses(b, report, "  ")
 		writeBypassSearchBound(b, report)
 		writeTestSourcesNotes(b, report)
