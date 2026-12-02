@@ -2,7 +2,9 @@ import type * as astns from "typescript/unstable/ast";
 import type { Project } from "typescript/unstable/sync";
 
 import { UNTRACED_ROUTE_METHODS } from "./reachability-registry.js";
+import { isHandlerArgument, receiverHasMethod } from "./reachability-handler-like.js";
 import { routePathKind } from "./reachability-route-path.js";
+import { routeOptionHandlers } from "./reachability-route-options.js";
 import type { AstCompiler } from "./reachability-types.js";
 
 /**
@@ -18,7 +20,22 @@ export function looksLikeRouteRegistration(call: astns.CallExpression, project: 
   if (!ast.isIdentifier(callee.name) || !UNTRACED_ROUTE_METHODS.has(callee.name.text)) return false;
   const [path, ...rest] = call.arguments;
   if (!path || routePathKind(path, project, compiler) === "other") return false;
-  return rest.some((arg) => isFunctionValued(arg, project, compiler));
+  return rest.some((argument, offset) => holdsHandler(call, offset + 1, project, compiler));
+}
+
+/** Whether the argument at index holds a handler: a function, as for a single argument; handlers in an array literal or a
+ * spread, decided as a route registration decides them (isHandlerArgument); or route options that name a handler or a hook.
+ * An options object counts by its declared parameter on a receiver whose method resolved, and only by a handler or hook key
+ * otherwise, so an HTTP client's config with a validateStatus function on an untyped client is not a registration. */
+function holdsHandler(call: astns.CallExpression, index: number, project: Project, compiler: AstCompiler): boolean {
+  const { ast } = compiler;
+  const argument = call.arguments[index];
+  if (ast.isArrayLiteralExpression(argument) || ast.isSpreadElement(argument)) return isHandlerArgument(call, index, project, compiler);
+  if (ast.isObjectLiteralExpression(argument)) {
+    const callee = call.expression as astns.PropertyAccessExpression;
+    return receiverHasMethod(callee, project) ? isHandlerArgument(call, index, project, compiler) : routeOptionHandlers(argument, compiler).length > 0;
+  }
+  return isFunctionValued(argument, project, compiler);
 }
 
 /** A function written in place, or a value whose type has a call signature. An untyped value is not counted, because a gap
