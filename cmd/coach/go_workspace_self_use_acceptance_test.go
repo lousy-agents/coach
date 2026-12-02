@@ -61,7 +61,7 @@ var _ = Describe("a go.work's use entries draw project_root_ambiguous only for a
 		Expect(message).To(ContainSubstring("which holds its own go.work (a/go.work)"), "the message names the nested go.work's path: %s", message)
 		Expect(message).To(ContainSubstring("The files under a are still analysed"), "the message says what Coach did about the files: %s", message)
 		Expect(message).To(ContainSubstring("the use entry in go.work names a, which holds its own go.work (a/go.work)"), "the message names the go.work that holds the use entry: %s", message)
-		Expect(message).To(ContainSubstring("Either edit can break the build, so run go build ./... at the root and inside a after it"), "the message says when the build can break: %s", message)
+		Expect(message).To(ContainSubstring("Either edit can break the build, so run go build ./... in the root and a after it"), "the message says when the build can break: %s", message)
 	})
 
 	It("names the go.work that holds the use entry, once, when two workspaces name the same nested directory", func() {

@@ -17,10 +17,17 @@ import (
 func (d *goProjectDiscovery) resolveUseDirectives() ([]Diagnostic, map[string]bool) {
 	resolution := useDirectiveResolution{
 		validWorkspaces: map[string]bool{},
-		ambiguousSeen:   map[string]bool{},
+		nestedHolders:   map[string][]string{},
 	}
 	for _, w := range mapKeysSorted(d.Workspaces) {
 		resolution.resolveWorkspace(d, w)
+	}
+	for _, nested := range mapKeysSorted(resolution.nestedHolders) {
+		resolution.diagnostics = append(resolution.diagnostics, Diagnostic{
+			Code:    DiagRootAmbiguous,
+			Path:    nested,
+			Message: nestedWorkspaceMessage(resolution.nestedHolders[nested], nested),
+		})
 	}
 	return resolution.diagnostics, resolution.validWorkspaces
 }
@@ -28,7 +35,7 @@ func (d *goProjectDiscovery) resolveUseDirectives() ([]Diagnostic, map[string]bo
 type useDirectiveResolution struct {
 	diagnostics     []Diagnostic
 	validWorkspaces map[string]bool
-	ambiguousSeen   map[string]bool
+	nestedHolders   map[string][]string
 }
 
 func (r *useDirectiveResolution) resolveWorkspace(d *goProjectDiscovery, w string) {
@@ -36,6 +43,17 @@ func (r *useDirectiveResolution) resolveWorkspace(d *goProjectDiscovery, w strin
 	for _, use := range d.Workspaces[w].Use {
 		ws.resolveUse(d, w, use.Path)
 	}
+}
+
+// recordNestedHolder notes that the go.work in holder has a use entry for nested, which holds its own go.work. Every such
+// holder is kept, so the diagnostic can name each one (#1169).
+func (r *useDirectiveResolution) recordNestedHolder(nested, holder string) {
+	for _, existing := range r.nestedHolders[nested] {
+		if existing == holder {
+			return
+		}
+	}
+	r.nestedHolders[nested] = append(r.nestedHolders[nested], holder)
 }
 
 type workspaceUseResolution struct {
@@ -55,25 +73,45 @@ func (ws *workspaceUseResolution) resolveUse(d *goProjectDiscovery, w, usePath s
 	ws.seen[resolved] = true
 	// A use entry that names the workspace's own directory is not ambiguous: the go.work is that workspace's own, so there
 	// is no second go.work to choose between (#1169).
-	if resolved != w && d.Workspaces[resolved] != nil && !ws.ambiguousSeen[resolved] {
-		ws.ambiguousSeen[resolved] = true
-		ws.diagnostics = append(ws.diagnostics, Diagnostic{Code: DiagRootAmbiguous, Path: resolved, Message: nestedWorkspaceMessage(w, resolved)})
+	if resolved != w && d.Workspaces[resolved] != nil {
+		ws.recordNestedHolder(resolved, w)
 	}
 	if _, ok := d.Modules[resolved]; ok {
 		ws.validWorkspaces[w] = true
 	}
 }
 
-func nestedWorkspaceMessage(w, dir string) string {
-	holder := path.Join(w, "go.work")
-	nested := path.Join(dir, "go.work")
-	target := dir
-	places := "at the root and inside " + dir
-	if dir == "." {
-		target = "the root"
-		places = "at the root"
+// nestedWorkspaceMessage names every go.work whose use entry resolves to the nested directory dir, and says what clears
+// the diagnostic and which builds to run after each edit.
+func nestedWorkspaceMessage(holders []string, dir string) string {
+	files := make([]string, 0, len(holders))
+	places := make([]string, 0, len(holders)+1)
+	for _, w := range holders {
+		files = append(files, path.Join(w, "go.work"))
+		places = append(places, dirLabel(w))
 	}
-	return fmt.Sprintf("the use entry in %s names %s, which holds its own go.work (%s), so which module owns the packages under %s is ambiguous. The files under %s are still analysed; only their attribution is ambiguous. Removing the use entry, or %s, clears this diagnostic. Either edit can break the build, so run go build ./... %s after it. Without --worktree, Coach reads go.work from the committed HEAD, so an uncommitted edit leaves this diagnostic unchanged: commit the edit before you rerun, or rerun with --worktree, which reads uncommitted edits.", holder, target, nested, target, target, nested, places)
+	places = append(places, dirLabel(dir))
+	nested := path.Join(dir, "go.work")
+	subject := "the use entry in " + joinNames(files) + " names " + dirLabel(dir)
+	if len(files) > 1 {
+		subject = "the use entries in " + joinNames(files) + " name " + dirLabel(dir)
+	}
+	return fmt.Sprintf("%s, which holds its own go.work (%s), so which module owns the packages under %s is ambiguous. The files under %s are still analysed; only their attribution is ambiguous. Removing the use entry from %s, or removing %s, clears this diagnostic. Either edit can break the build, so run go build ./... in %s after it. Without --worktree, Coach reads go.work from the committed HEAD, so an uncommitted edit leaves this diagnostic unchanged: commit the edit before you rerun, or rerun with --worktree, which reads uncommitted edits.",
+		subject, nested, dirLabel(dir), dirLabel(dir), joinNames(files), nested, joinNames(places))
+}
+
+func dirLabel(dir string) string {
+	if dir == "." {
+		return "the root"
+	}
+	return dir
+}
+
+func joinNames(names []string) string {
+	if len(names) <= 1 {
+		return strings.Join(names, "")
+	}
+	return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
 }
 
 // roots returns the deduplicated, sorted set of every module directory plus
