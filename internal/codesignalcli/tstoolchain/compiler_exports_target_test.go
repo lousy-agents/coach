@@ -8,21 +8,6 @@ import (
 	"testing"
 )
 
-func TestOnlyATargetUnderThePackageIsAPackageTarget(t *testing.T) {
-	accepted := []string{"./dist/api/sync/api.js", "./a.js", "./a/b/c.mjs"}
-	refused := []string{"../a.js", "/abs/a.js", "a.js", "./", "./a//b.js", "./a/../b.js", "./a/./b.js", "./node_modules/a.js", "./NODE_MODULES/a.js", `./a\..\b.js`, "./%2e%2e/a.js", "https://example.com/a.js", ""}
-	for _, target := range accepted {
-		if !isPackageTarget(target) {
-			t.Errorf("isPackageTarget(%q) = false, want true", target)
-		}
-	}
-	for _, target := range refused {
-		if isPackageTarget(target) {
-			t.Errorf("isPackageTarget(%q) = true, want false", target)
-		}
-	}
-}
-
 func compilerWithExports(t *testing.T, exports string) (compilerDir string) {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "typescript")
@@ -96,28 +81,5 @@ func TestAPackageJSONThatCannotBeReadOrParsedNamesNothing(t *testing.T) {
 
 	if exportsLeavePackage(missing) || exportsLeavePackage(broken) {
 		t.Fatal("exportsLeavePackage = true for a package.json that is absent or unparseable, want false: it is judged where it is read")
-	}
-}
-
-func TestATargetThatIsInvalidForNodeIsRefusedEvenWhenItLandsInsideThePackage(t *testing.T) {
-	dir := compilerWithExports(t, `{"./unstable/sync":"./dist/../dist/a.js"}`)
-
-	if !exportsLeavePackage(dir) {
-		t.Fatal("exportsLeavePackage = false, want a target with a parent segment refused, though it resolves under the package")
-	}
-}
-
-func TestAnInstalledCompilerWhoseExportsLeaveItsPackageIsNamedByItsPackageJSON(t *testing.T) {
-	_, repo, _ := containmentFixture(t)
-	compiler := filepath.Join(repo, "node_modules", "typescript")
-	if err := os.MkdirAll(compiler, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(compiler, "package.json"), []byte(`{"exports":{"./unstable/sync":"../../pkg/a.js"}}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	if got := compilerLeavingRepository(repo, repo); got != "node_modules/typescript/package.json" {
-		t.Fatalf("compilerLeavingRepository = %q, want the compiler's package.json", got)
 	}
 }

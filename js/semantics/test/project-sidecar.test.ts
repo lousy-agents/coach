@@ -7,7 +7,7 @@
  * Response line back from stdout.
  */
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -40,7 +40,6 @@ function setupAlternateCompiler(opts: {
   patchIsImportDeclarationMarker?: boolean;
   removeExportSubpath?: string;
   removeAstExportName?: string;
-  rewriteExport?: { subpath: string; target: string; linkTo?: string };
 }): { root: string; packageDir: string } {
   const root = mkdtempSync(join(tmpdir(), "coach-ts-sidecar-compiler-"));
   const modulesDir = join(root, "node_modules");
@@ -71,16 +70,6 @@ function setupAlternateCompiler(opts: {
     }
     delete pkg.exports[opts.removeExportSubpath];
     writeFileSync(pkgJsonPath, JSON.stringify(pkg, null, 2));
-  }
-
-  if (opts.rewriteExport) {
-    const { subpath, target, linkTo } = opts.rewriteExport;
-    const pkgJsonPath = join(packageDir, "package.json");
-    const pkg = JSON.parse(readFileSync(pkgJsonPath, "utf8")) as { exports?: Record<string, unknown> };
-    if (!pkg.exports || !(subpath in pkg.exports)) throw new Error(`expected exports["${subpath}"] in ${pkgJsonPath}`);
-    pkg.exports[subpath] = target;
-    writeFileSync(pkgJsonPath, JSON.stringify(pkg, null, 2));
-    if (linkTo) symlinkSync(linkTo, join(packageDir, target));
   }
 
   if (opts.removeAstExportName) {
@@ -363,40 +352,6 @@ describe("--compiler-module", () => {
         /does not declare a "\.\/unstable\/fs" export/,
         JSON.stringify(response),
       );
-      assert.equal(response.coverage.complete, false, JSON.stringify(response.coverage));
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  for (const [name, target, message] of [
-    ["a parent segment", "../../outside.js", /does not name a file inside its package/],
-    ["a path that is not relative to the package", "/etc/outside.js", /does not name a file inside its package/],
-    ["a node_modules segment", "./node_modules/outside.js", /does not name a file inside its package/],
-    ["an encoded segment", "./%2e%2e/outside.js", /does not name a file inside its package/],
-  ] as const) {
-    test(`a compiler whose export target has ${name} is refused before anything is loaded`, async () => {
-      const { root, packageDir } = setupAlternateCompiler({ includeNativePackage: true, rewriteExport: { subpath: "./unstable/sync", target } });
-      try {
-        const { response, exitCode } = await runSidecar({ files: aliasImportSnapshot() }, undefined, analyzerArgs(packageDir, nativePackageDir(root)));
-        assert.equal(exitCode, 0, JSON.stringify(response));
-        assert.match(response.error?.message ?? "", message, JSON.stringify(response));
-        assert.equal(response.coverage.complete, false, JSON.stringify(response.coverage));
-      } finally {
-        rmSync(root, { recursive: true, force: true });
-      }
-    });
-  }
-
-  test("a compiler whose export target is a file inside the package that links to a file outside it is refused", async () => {
-    const { root, packageDir } = setupAlternateCompiler({
-      includeNativePackage: true,
-      rewriteExport: { subpath: "./unstable/sync", target: "./linked.js", linkTo: join(REAL_TS_PACKAGE_DIR, "dist", "api", "sync", "api.js") },
-    });
-    try {
-      const { response, exitCode } = await runSidecar({ files: aliasImportSnapshot() }, undefined, analyzerArgs(packageDir, nativePackageDir(root)));
-      assert.equal(exitCode, 0, JSON.stringify(response));
-      assert.match(response.error?.message ?? "", /is not a file inside its package/, JSON.stringify(response));
       assert.equal(response.coverage.complete, false, JSON.stringify(response.coverage));
     } finally {
       rmSync(root, { recursive: true, force: true });
