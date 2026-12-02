@@ -98,16 +98,16 @@ func Suggest(dir, outputPath string, outputSet bool) SuggestionResult {
 	}
 
 	if outputSet {
-		if writeFail, writeOK := writeSuggestCandidate(root, cleanOutput, outputPath, revisionSHA, result, candidate); !writeOK {
+		if writeFail, writeOK := writeSuggestCandidate(root, cleanOutput, outputPath, true, revisionSHA, result, candidate); !writeOK {
 			return writeFail
 		}
 	} else if err := EnsureDefaultSuggestConfigDir(root); err != nil {
 		return suggestFailureAfterDiscovery(revisionSHA, result, SuggestDiagOutputInvalid, DefaultSuggestConfigRel, err.Error())
-	} else if writeFail, writeOK := writeSuggestCandidate(root, DefaultSuggestConfigRel, DefaultSuggestConfigRel, revisionSHA, result, candidate); !writeOK {
+	} else if writeFail, writeOK := writeSuggestCandidate(root, DefaultSuggestConfigRel, DefaultSuggestConfigRel, false, revisionSHA, result, candidate); !writeOK {
 		return writeFail
 	}
 
-	return suggestSuccessResult(revisionSHA, result, candidate, outputSet)
+	return suggestSuccessResult(revisionSHA, result, candidate, outputPath, outputSet)
 }
 
 // InvalidArgumentsSuggestionEnvelope builds the stderr diagnostic/

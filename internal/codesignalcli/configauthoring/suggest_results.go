@@ -9,8 +9,11 @@ import (
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/gitrepo"
 	"github.com/lousy-agents/coach/internal/codesignalcli/revisionfs"
+	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
 	"github.com/lousy-agents/coach/pkg/projectmodel"
 )
+
+const suggestUsagePrefix = "coach codesignal --suggest-project-config"
 
 func suggestFailureBeforeDiscovery(revision, code, path, message string) SuggestionResult {
 	envelope := buildSuggestEnvelope(revision, nil, zeroSuggestCoverage(), projectmodel.Diagnostic{Code: code, Path: path, Message: message})
@@ -94,10 +97,10 @@ func suggestExitCodeFor(code string) int {
 	}
 }
 
-func suggestSuccessResult(revisionSHA string, result projectmodel.RootDiscoveryResult, candidate []byte, outputSet bool) SuggestionResult {
+func suggestSuccessResult(revisionSHA string, result projectmodel.RootDiscoveryResult, candidate []byte, outputPath string, outputSet bool) SuggestionResult {
 	envelope := buildSuggestEnvelope(revisionSHA, result.Roots, result.Coverage, projectmodel.Diagnostic{
 		Code:    SuggestDiagReady,
-		Message: "coach codesignal --suggest-project-config: candidate generated successfully",
+		Message: suggestWrittenMessage(outputPath, outputSet),
 	})
 
 	out := SuggestionResult{Envelope: envelope, ExitCode: 0}
@@ -105,4 +108,29 @@ func suggestSuccessResult(revisionSHA string, result projectmodel.RootDiscoveryR
 		out.Candidate = candidate
 	}
 	return out
+}
+
+// suggestWrittenMessage is one line because it travels in the NDJSON
+// envelope's message field, where a newline would print as a literal \n.
+func suggestWrittenMessage(outputPath string, outputSet bool) string {
+	if !outputSet {
+		return suggestUsagePrefix + ": wrote " + DefaultSuggestConfigRel + ". " +
+			"Scans that do not pass --project-config read this file from now on. " +
+			`It turns on project analysis and report schema_version "2". ` +
+			"The file is not committed. It lists Go roots only, no layers. " +
+			"Review or edit it, then commit it. Delete it to return to file-local scans. " +
+			"Next: coach codesignal --baseline"
+	}
+	word := shellword.Word(outputPath)
+	return suggestUsagePrefix + ": wrote " + word + ". " +
+		"Scans do not read this file. " +
+		"To use it, pass --project-config " + word + ", or move it to " + DefaultSuggestConfigRel + "."
+}
+
+func suggestTargetExistsMessage(outputSet bool) string {
+	if !outputSet {
+		return suggestUsagePrefix + ": " + DefaultSuggestConfigRel + " already exists and was not changed. " +
+			"To write a candidate beside it for comparison, rerun with --output <path>."
+	}
+	return suggestUsagePrefix + ": --output target already exists"
 }
