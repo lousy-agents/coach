@@ -62,6 +62,14 @@ func healthyFirstScreenLab() firstScreenLab {
 	}}
 }
 
+// firstScreenLabWithUnparsedSource is the healthy lab plus a Go file that does not parse, a cause that can hide an import,
+// so it leaves the layer violation's lifecycle unknown.
+func firstScreenLabWithUnparsedSource() firstScreenLab {
+	lab := healthyFirstScreenLab()
+	lab.files["pkg/broken/broken.go"] = "package broken\n\nfunc Broken( {\n"
+	return lab
+}
+
 // scan commits the lab and returns coach's output for one mode: the baseline of the head, or the diff from a base
 // commit to a head that changes only the service package.
 func (l firstScreenLab) scan(diff bool, environment []string, extra ...string) (stdout []byte, exitCode int) {
@@ -138,7 +146,7 @@ var _ = Describe("coach codesignal says on its first screen whether project cove
 
 	DescribeTable("the project summary accounts for the findings whose lifecycle coverage made unknown",
 		func(diff bool) {
-			stdout, _ := healthyFirstScreenLab().scan(diff, onlyGitOnPath())
+			stdout, _ := firstScreenLabWithUnparsedSource().scan(diff, os.Environ())
 
 			Expect(projectSummaryLine.FindString(string(stdout))).To(And(ContainSubstring("active=1"), ContainSubstring("unknown=1")))
 		},
@@ -146,18 +154,30 @@ var _ = Describe("coach codesignal says on its first screen whether project cove
 		Entry("--base", true),
 	)
 
+	DescribeTable("a layer violation keeps its lifecycle when only the layer-bypass search could not run, because the Go toolchain is missing (#1211)",
+		func(diff bool) {
+			stdout, _ := healthyFirstScreenLab().scan(diff, onlyGitOnPath())
+
+			Expect(projectSummaryLine.FindString(string(stdout))).To(And(ContainSubstring("active=1"), ContainSubstring("unknown=0")))
+		},
+		Entry("--baseline", false),
+		Entry("--base", true),
+	)
+
 	DescribeTable("the JSON project_summary carries unknown_changes beside the other counters",
-		func(diff bool, environment func() []string, want float64) {
-			stdout, _ := healthyFirstScreenLab().scan(diff, environment(), "--format=json")
+		func(diff bool, lab func() firstScreenLab, environment func() []string, want float64) {
+			stdout, _ := lab().scan(diff, environment(), "--format=json")
 
 			summary := decodedProjectSummary(stdout)
 			Expect(summary).To(HaveKeyWithValue("unknown_changes", want))
 			Expect(summary).To(And(HaveKey("active_changes"), HaveKey("baseline_changes")), "the existing counters stay")
 		},
-		Entry("--baseline, go missing", false, onlyGitOnPath, float64(1)),
-		Entry("--base, go missing", true, onlyGitOnPath, float64(1)),
-		Entry("--baseline, healthy", false, os.Environ, float64(0)),
-		Entry("--base, healthy", true, os.Environ, float64(0)),
+		Entry("--baseline, a Go file that does not parse", false, firstScreenLabWithUnparsedSource, os.Environ, float64(1)),
+		Entry("--base, a Go file that does not parse", true, firstScreenLabWithUnparsedSource, os.Environ, float64(1)),
+		Entry("--baseline, go missing", false, healthyFirstScreenLab, onlyGitOnPath, float64(0)),
+		Entry("--base, go missing", true, healthyFirstScreenLab, onlyGitOnPath, float64(0)),
+		Entry("--baseline, healthy", false, healthyFirstScreenLab, os.Environ, float64(0)),
+		Entry("--base, healthy", true, healthyFirstScreenLab, os.Environ, float64(0)),
 	)
 
 	It("names the base, says why lifecycle is unknown and names the base's own cause, when only the base's coverage is incomplete (#962)", func() {
