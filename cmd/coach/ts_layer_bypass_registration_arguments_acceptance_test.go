@@ -75,6 +75,10 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 	const tsHookAndHandlerIntoEmptyOptionsFile = prismaHead + fastifyEmptyOptionsApp2 + bypassHandler + okHandler + "fastify.get(\"/users\", { preHandler: getUsers, handler: ok });\n"
 	const fastifyHandlerIndexApp = "type Handler = (req: unknown, res: unknown) => void;\ninterface Fastify {\n  get(path: string, options: { [key: string]: Handler }): void;\n}\ndeclare const fastify: Fastify;\n\n"
 	const tsLoneSpreadIntoHandlerIndexFile = prismaHead + fastifyHandlerIndexApp + bypassHandler + "const base = { preHandler: getUsers };\nfastify.get(\"/users\", { ...base });\n"
+	const genericCarrierApp = "type Handler = (req: unknown, res: unknown) => void;\ninterface Fastify {\n  get<T extends { preHandler?: Handler }>(path: string, options: T, handler: Handler): void;\n}\ndeclare const fastify: Fastify;\n\n"
+	const tsHookIntoGenericCarrierFile = prismaHead + genericCarrierApp + bypassHandler + okHandler + "fastify.get(\"/users\", { preHandler: getUsers }, ok);\n"
+	const tsLoneSpreadIntoGenericCarrierFile = prismaHead + genericCarrierApp + bypassHandler + okHandler + "const base = { preHandler: getUsers };\nfastify.get(\"/users\", { ...base }, ok);\n"
+	const tsSpreadOfTypedObjectFile = prismaHead + fastifyThreeArgApp + bypassHandler + okHandler + "const base: { preHandler: (req: unknown, res: unknown) => void } = { preHandler: getUsers };\nfastify.get(\"/users\", { ...base }, ok);\n"
 	clientFile := func(bodyType, call string) string {
 		return "interface Api {\n  post(path: string, body: " + bodyType + "): void;\n  patch(path: string, body: " + bodyType + "): void;\n}\ndeclare const api: Api;\ndeclare const user: { name: string };\n\n" + call + "\n"
 	}
@@ -117,6 +121,7 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		Entry("a hook written as a string-literal key", tsStringKeyHookFile),
 		Entry("a hook and a handler in route options typed as an intersection", tsHookInIntersectionOptionsFile),
 		Entry("a hook alone in route options typed as an intersection, before the handler", tsHookInIntersectionThreeArgFile),
+		Entry("a hook in route options typed as a generic parameter with a carrier constraint", tsHookIntoGenericCarrierFile),
 		Entry("a hook and a handler in route options typed {}", tsHookAndHandlerIntoEmptyOptionsFile),
 		Entry("a path written as a template literal", tsTemplatePathFile),
 		Entry("a path written as a template literal with a substitution", tsTemplatePathWithSubstitutionFile),
@@ -147,11 +152,6 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		Entry("an any-typed handler into a rest parameter typed unknown", tsAnyHandlerIntoUnknownRestFile),
 		Entry("a handler cast to any into a rest parameter written as an alias", tsCastToAnyIntoAliasedRestFile),
 		Entry("an array spread into a rest parameter written as an alias", tsSpreadIntoAliasedRestFile),
-		Entry("a spread inside route options", tsSpreadInRouteOptionsFile),
-		Entry("a lone spread as the options of a handler's route", tsLoneSpreadInThreeArgFile),
-		Entry("a spread beside a schema as the options of a handler's route", tsSpreadWithSchemaInThreeArgFile),
-		Entry("a lone spread in route options typed as an intersection that declares a hook", tsLoneSpreadInIntersectionThreeArgFile),
-		Entry("a lone spread in route options typed as an index signature of handlers", tsLoneSpreadIntoHandlerIndexFile),
 		Entry("an unknown-typed handler into a rest parameter typed unknown", tsUnknownTypedHandlerIntoUnknownRestFile),
 	)
 
@@ -182,5 +182,26 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		Entry("a spread into an axios-shaped generic body", axiosShapedApp+"axios.post(\"/users\", { ...req.body });\n"),
 		Entry("a hook-named key in a body typed object", clientFile("object", "api.patch(\"/users/1\", { name: \"x\", onError: () => 1 });")),
 		Entry("a spread into a closed body type", clientFile("{ name?: string }", "api.post(\"/users\", { ...user });")),
+		Entry("a spread into route options typed as an index signature of handlers", prismaHead+fastifyHandlerIndexApp+bypassHandler+"const base = { preHandler: getUsers };\nfastify.get(\"/users\", { ...base });\n"),
+		Entry("a hook-named key into a body typed as a generic parameter constrained to object", "interface Api {\n  patch<D extends object>(path: string, body: D): void;\n}\ndeclare const api: Api;\n\napi.patch(\"/users/1\", { name: \"x\", onError: () => 1 });\n"),
+	)
+
+	DescribeTable("a spread inside a positively declared carrier is a bound at that call: the search says so, and the strict flag is unaffected",
+		func(file string) {
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": file})
+
+			text, _, bypass, exitCode := scan(repo)
+
+			Expect(exitCode).To(Equal(0), "a bound is not an incomplete search: stdout: %.600s", text)
+			Expect(bypass).To(Equal("bounded"))
+			Expect(firstScreenOf(string(text))).NotTo(ContainSubstring(oneHandler), "%s", text)
+			Expect(firstScreenOf(string(text))).To(ContainSubstring("layer bypass: checks only calls in the handler's own body"), "%s", text)
+		},
+		Entry("a spread beside a hook and a handler", tsSpreadInRouteOptionsFile),
+		Entry("a lone spread as the options of a handler's route", tsLoneSpreadInThreeArgFile),
+		Entry("a spread beside a schema as the options of a handler's route", tsSpreadWithSchemaInThreeArgFile),
+		Entry("a lone spread in route options typed as an intersection that declares a hook", tsLoneSpreadInIntersectionThreeArgFile),
+		Entry("a lone spread into options typed as a generic parameter with a carrier constraint", tsLoneSpreadIntoGenericCarrierFile),
+		Entry("a spread of an object typed to declare the hook", tsSpreadOfTypedObjectFile),
 	)
 })
