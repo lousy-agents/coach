@@ -69,6 +69,8 @@ var _ = Describe("coach codesignal --project-language typescript searches a rout
 				"a first-party call cannot be searched, got %+v", report.ProjectCoverage.Diagnostics)
 		},
 		Entry("app.use(authenticate())", "app.use(authenticate());"),
+		Entry("a variable typed with an Express handler type, registered by name", "const h: express.Handler = async (req, res) => {\n  await prisma.user.findMany();\n  console.log(req, res);\n};\napp.get(\"/users\", h);"),
+		Entry("a variable typed with an Express handler type, passed to app.use", "const h: express.Handler = async (req, res) => {\n  await prisma.user.findMany();\n  console.log(req, res);\n};\napp.use(h);"),
 		Entry("a Fastify-style hook property that is a first-party call", "fastify.get(\"/users\", { preHandler: authenticate() }, async () => undefined);"),
 	)
 
