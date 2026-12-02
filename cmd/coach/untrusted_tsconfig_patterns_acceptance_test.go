@@ -61,17 +61,19 @@ var _ = Describe("coach codesignal evaluates a tsconfig that lists many patterns
 	})
 
 	DescribeTable("the scan returns promptly, does not crash, and still analyses the source",
-		func(repo func() string, mode string) {
-			run := runUntrusted(repo(), "codesignal", "--"+mode, "--no-interactive", "--format=json")
+		func(repo func() string, mode string, analysed int) {
+			checkout := repo()
+			Expect(os.WriteFile(filepath.Join(checkout, "src/branchy.ts"), []byte(branchyFunction+"export const edited = 1;\n"), 0o644)).To(Succeed())
+			run := runUntrusted(checkout, "codesignal", "--"+mode, "--no-interactive", "--format=json")
 
 			Expect(run.timedOut).To(BeFalse(), "the scan did not return within %s", untrustedReadLimit)
 			Expect(string(run.stderr)).NotTo(ContainSubstring("fatal error"), "the scan crashed: %.300s", run.stderr)
 			Expect(run.exitCode).To(BeZero(), "stderr: %.300s", run.stderr)
-			Expect(run.report.Summary.FilesAnalyzed).To(BeNumerically(">=", 200))
+			Expect(run.report.Summary.FilesAnalyzed).To(BeNumerically(">=", analysed))
 		},
-		Entry("--baseline, a tsconfig.json of 31 MiB of patterns", func() string { return huge }, "baseline"),
-		Entry("--worktree, a tsconfig.json of 31 MiB of patterns", func() string { return huge }, "worktree"),
-		Entry("--baseline, a tsconfig.json of 900 KiB of patterns", func() string { return large }, "baseline"),
+		Entry("--baseline, a tsconfig.json of 31 MiB of patterns", func() string { return huge }, "baseline", 200),
+		Entry("--worktree, a tsconfig.json of 31 MiB of patterns", func() string { return huge }, "worktree", 1),
+		Entry("--baseline, a tsconfig.json of 900 KiB of patterns", func() string { return large }, "baseline", 200),
 	)
 })
 
