@@ -152,7 +152,32 @@ var _ = Describe("coach codesignal --baseline --suggest-project-config refuses a
 			defaultRoute, "", ".lousy-agents/coach.json"),
 	)
 
-	DescribeTable("when the policy is already there, says so instead of naming a command that refuses to replace it",
+	DescribeTable("when something that is not a file is already at the target, says so and names moving it aside first",
+		func(flags []string, existing string, place func(repo, existing string), wantNext string) {
+			repo := repoFor("go")
+			place(repo, existing)
+
+			_, stderr, exitCode := run(repo, invocation{language: "go", flags: flags})
+
+			Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
+			Expect(string(stderr)).To(Equal(goSuggestRefusal(wantNext)))
+			Expect(string(stderr)).NotTo(ContainSubstring("the policy is already there"))
+		},
+		Entry("a directory at the default path", nil, ".lousy-agents/coach.json", placeDirectory,
+			".lousy-agents/coach.json already exists and is not a file, so no policy can be written there. Move it aside, then ask a person to run this in a terminal where CI is unset, without --no-interactive: coach codesignal --baseline --suggest-project-config\nThen review and commit .lousy-agents/coach.json, and rerun your scan here (for example: coach codesignal --baseline).\n"),
+		Entry("a directory at an --output path", []string{"--output", "d/p.json"}, "d/p.json", placeDirectory,
+			"d/p.json already exists and is not a file, so no policy can be written there. Move it aside, then ask a person to run this in a terminal where CI is unset, without --no-interactive: coach codesignal --baseline --suggest-project-config --output d/p.json\nThen review and commit d/p.json, and rerun your scan here (for example: coach codesignal --baseline --project-config d/p.json).\n"),
+		// Kills targetKind's IsRegular() -> !IsDir() mutant, and its os.Lstat -> os.Stat mutant: both read this link as the
+		// regular file it points to.
+		Entry("a symbolic link to a regular file at the default path", nil, ".lousy-agents/coach.json", placeLinkToFile,
+			".lousy-agents/coach.json already exists and is not a file, so no policy can be written there. Move it aside, then ask a person to run this in a terminal where CI is unset, without --no-interactive: coach codesignal --baseline --suggest-project-config\nThen review and commit .lousy-agents/coach.json, and rerun your scan here (for example: coach codesignal --baseline).\n"),
+		// Kills the os.Lstat -> os.Stat mutant, which reads a dangling link as nothing there and names a command that then
+		// refuses with output_exists.
+		Entry("a dangling symbolic link at an --output path", []string{"--output", "p.json"}, "p.json", placeDanglingLink,
+			"p.json already exists and is not a file, so no policy can be written there. Move it aside, then ask a person to run this in a terminal where CI is unset, without --no-interactive: coach codesignal --baseline --suggest-project-config --output p.json\nThen review and commit p.json, and rerun your scan here (for example: coach codesignal --baseline --project-config p.json).\n"),
+	)
+
+	DescribeTable("when a file is already at the target, says only that, and what to do if it is the policy",
 		func(flags []string, existing, wantNext string) {
 			repo := repoFor("go")
 			commitFile(repo, existing, `{"schema_version":"1","roots":["."]}`+"\n")
@@ -163,9 +188,9 @@ var _ = Describe("coach codesignal --baseline --suggest-project-config refuses a
 			Expect(string(stderr)).To(Equal(goSuggestRefusal(wantNext)))
 		},
 		Entry("the default path", nil, ".lousy-agents/coach.json",
-			".lousy-agents/coach.json already exists, so the policy is already there.\nReview and commit .lousy-agents/coach.json, and rerun your scan here (for example: coach codesignal --baseline).\n"),
+			".lousy-agents/coach.json already exists.\nIf it is your policy, review and commit .lousy-agents/coach.json, and rerun your scan here (for example: coach codesignal --baseline).\n"),
 		Entry("an --output path", []string{"--output", "policy.json"}, "policy.json",
-			"policy.json already exists, so the policy is already there.\nReview and commit policy.json, and rerun your scan here (for example: coach codesignal --baseline --project-config policy.json).\n"),
+			"policy.json already exists.\nIf it is your policy, review and commit policy.json, and rerun your scan here (for example: coach codesignal --baseline --project-config policy.json).\n"),
 	)
 
 	It("does not advertise --no-interactive on the Go suggest usage line, where the flag can only refuse", func() {
@@ -211,4 +236,30 @@ var _ = Describe("coach codesignal --baseline --suggest-project-config refuses a
 func refusalAuthoringCommand(refusal string) string {
 	line, _, _ := strings.Cut(refusal, "\n")
 	return line[strings.LastIndex(line, "coach codesignal"):]
+}
+
+func placeDirectory(repo, existing string) {
+	GinkgoHelper()
+	commitFile(repo, existing+"/keep.txt", "not a policy\n")
+}
+
+func placeLinkToFile(repo, existing string) {
+	GinkgoHelper()
+	commitFile(repo, "real-policy.json", `{"schema_version":"1","roots":["."]}`+"\n")
+	placeLink(repo, existing, "real-policy.json")
+}
+
+func placeDanglingLink(repo, existing string) {
+	GinkgoHelper()
+	placeLink(repo, existing, "missing.json")
+}
+
+// placeLink makes existing a symbolic link to target, a path relative to the repository root.
+func placeLink(repo, existing, target string) {
+	GinkgoHelper()
+	link := filepath.Join(repo, filepath.FromSlash(existing))
+	Expect(os.MkdirAll(filepath.Dir(link), 0o755)).To(Succeed())
+	relative, err := filepath.Rel(filepath.Dir(link), filepath.Join(repo, target))
+	Expect(err).NotTo(HaveOccurred())
+	Expect(os.Symlink(relative, link)).To(Succeed())
 }
