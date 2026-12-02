@@ -206,7 +206,7 @@ var _ = Describe("A TypeScript project analysis sets complete false when it skip
 			Expect(cause[0].Message).To(Equal(rootCause(1, "lib/b.ts", false)), "the root's cause counts lib/b.ts alone, with no opt-out")
 			note := diagnosticsWithCode(coverage, testSourcesUnlistedCode)
 			Expect(note).To(HaveLen(1), "%+v", coverage.Diagnostics)
-			Expect(note[0].Message).To(HavePrefix("Production scope leaves out 1 test file under the policy's roots, which does not affect this result. 1 of them is listed by no tsconfig.json"))
+			Expect(note[0].Message).To(HavePrefix("No action is needed at the default scope. Production scope leaves out 1 test file under the policy's roots, which does not affect this result. 1 of them is listed by no tsconfig.json"))
 			Expect(coverage.Complete).To(BeFalse(), "%+v", coverage)
 			Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
 		})
