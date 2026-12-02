@@ -4,8 +4,7 @@ import type { Project, Type } from "typescript/unstable/sync";
 import { containsDynamicImport } from "./reachability-dynamic.js";
 import { acceptsFunction, declaredParameterType, fillsRestParameter, takesHandlerOption } from "./reachability-parameter-type.js";
 import { holdsFunction } from "./reachability-holds-function.js";
-import { optionAcceptor } from "./reachability-option-types.js";
-import { writtenParameterType, writtenParameterTypeNode } from "./reachability-written-type.js";
+import { optionAcceptor, writtenParameterTypeNode } from "./reachability-written-type.js";
 import { routeOptionHandlers, type OptionAcceptor } from "./reachability-route-options.js";
 import type { AstCompiler } from "./reachability-types.js";
 
@@ -50,8 +49,7 @@ export function isHandlerArgument(call: astns.CallExpression, index: number, pro
   const position: ArgumentPosition = { declared: declaredParameterType(call, index, project, compiler), atRest: fillsRestParameter(call, index, project) };
   if (ast.isArrayLiteralExpression(argument)) return argument.elements.some((element) => isHandlerLike(element, position, project, compiler));
   if (ast.isObjectLiteralExpression(argument)) {
-    const written = writtenParameterType(call, index, project, compiler);
-    return isHandlerOptions(argument, position.declared, optionAcceptor(written, writtenParameterTypeNode(call, index, project), project, compiler), project, compiler);
+    return isHandlerOptions(argument, position.declared, optionAcceptor(writtenParameterTypeNode(call, index, project), project, compiler), project, compiler);
   }
   return isHandlerLike(argument, position, project, compiler);
 }

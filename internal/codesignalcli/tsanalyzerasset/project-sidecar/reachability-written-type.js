@@ -27,33 +27,8 @@ export function writtenParameterTypeNode(call, index, project) {
     const written = declaration?.parameters?.[index];
     return written?.dotDotDotToken === undefined ? written?.type : undefined;
 }
-/**
- * The type the callee writes for the parameter at index, before the call's own arguments fill in its type parameters: the
- * resolved signature's instantiated type would read a hook off the argument itself, so `D extends object` would "declare" whatever
- * the argument names. A rest parameter and a signature with no declaration fall back to the instantiated type.
- */
-export function writtenParameterType(call, index, project, compiler) {
-    const signature = project.checker.getResolvedSignature(call);
-    if (signature === undefined)
-        return undefined;
-    const declaration = signature.declaration?.resolve(project);
-    const written = declaration?.parameters?.[index];
-    if (written?.type !== undefined && written.dotDotDotToken === undefined)
-        return project.checker.getTypeFromTypeNode(written.type);
-    return project.checker.getParameterType(signature, index);
-}
-/**
- * Whether the written type is a name the scan cannot read: a type reference (not the any, unknown or object keyword) that
- * resolves to any, as a library mapped type (`Partial<...>`) or an unresolved name does, since the sidecar carries no library
- * types. A `Record` of a keyword is a request body's shape, not an options type.
- */
-export function writtenTypeIsUnreadReference(node, declared, compiler) {
-    const { ast } = compiler;
-    if (node === undefined || declared === undefined || !ast.isTypeReferenceNode(node))
-        return false;
-    if ((declared.flags & compiler.typeFlags.Any) === 0)
-        return false;
-    const isRecord = ast.isIdentifier(node.typeName) && node.typeName.text === "Record";
-    return !(isRecord && node.typeArguments?.[1] !== undefined && !ast.isTypeReferenceNode(node.typeArguments[1]) && !ast.isFunctionTypeNode(node.typeArguments[1]));
+/** The hooks the callee's written options parameter lists itself. */
+export function optionAcceptor(node, project, compiler) {
+    return { lists: (name) => writtenTypeLists(node, name, project, compiler) };
 }
 //# sourceMappingURL=reachability-written-type.js.map

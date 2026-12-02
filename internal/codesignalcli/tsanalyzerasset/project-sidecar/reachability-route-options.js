@@ -14,13 +14,12 @@ export const ROUTE_OPTION_HANDLERS = new Set([
     "errorHandler",
 ]);
 /**
- * The nodes in a route-options object that hold a handler or a hook. An object that names a `handler` holding a function is
- * plainly route options, so each function-valued hook it names is followed. Without one, a hook is followed only where the
- * written parameter type lists it. Any other hook, and any spread, is a bound: the search did not read it. Before the call is known
- * to be a registration, a hook counts only where the parameter reaches it; once it is one, every hook and spread in its options
- * is a bound at the least.
+ * The nodes in a route-options object that hold a handler or a hook. A `handler` key holding a function is followed, and so is
+ * each function-valued hook beside it. Without one, a hook is followed only when another argument decides the call is a route
+ * registration and the written parameter type lists the hook itself. Any other hook holding a function, and any spread, is a
+ * bound: the search did not read it, and says so. An object with neither is plain data and yields nothing.
  */
-export function routeOptionHandlers(options, compiler, accepts, holdsFunction, registrationDecided) {
+export function routeOptionHandlers(options, compiler, accepts, holdsFunction, decidedByAnotherArgument) {
     const namesHandler = options.properties.some((property) => propertyNameText(property, compiler) === "handler" && holdsFunction(property));
     const read = [];
     const bounds = [];
@@ -32,13 +31,12 @@ export function routeOptionHandlers(options, compiler, accepts, holdsFunction, r
         const name = propertyNameText(property, compiler);
         if (name === undefined || !ROUTE_OPTION_HANDLERS.has(name) || !holdsFunction(property))
             continue;
-        if (namesHandler || accepts.lists(name))
+        if (namesHandler || (decidedByAnotherArgument && accepts.lists(name)))
             read.push(...followedNodes(property, compiler).map((node) => ({ node })));
-        else if (registrationDecided || accepts.declares(name))
+        else
             bounds.push({ node: property, bound: true });
     }
-    const spreadsCount = registrationDecided || read.length > 0 || bounds.some((unit) => !compiler.ast.isSpreadAssignment(unit.node)) || accepts.declaresAnyHandlerOrHook;
-    return spreadsCount ? [...read, ...bounds] : [];
+    return [...read, ...bounds];
 }
 export function propertyNameText(property, compiler) {
     const { ast } = compiler;

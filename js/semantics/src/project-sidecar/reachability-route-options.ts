@@ -18,38 +18,29 @@ export const ROUTE_OPTION_HANDLERS = new Set([
   "errorHandler",
 ]);
 
-/**
- * What the declared options parameter says about the hooks it can carry. A parameter that says nothing (any, unknown, `object`,
- * `{}`, a `Record<string, unknown>`) declares none, so it is no evidence that the argument is route options rather than a request
- * body.
- */
+/** What the callee's written options parameter lists itself: the only way a hook in the options is followed rather than bounded. */
 export interface OptionAcceptor {
-  /** The written type itself names the hook, so the search follows it. */
   lists(name: string): boolean;
-  /** The type reaches the hook some other way, which the search does not read. */
-  declares(name: string): boolean;
-  declaresAnyHandlerOrHook: boolean;
 }
 
-/** A node a route registration hands the search; bound when the search could not read what it stands for and says so instead. */
+/** A node a route registration hands the search; bound when the search did not read what it stands for and says so instead. */
 export interface RegistrationUnit {
   node: astns.Node;
   bound?: boolean;
 }
 
 /**
- * The nodes in a route-options object that hold a handler or a hook. An object that names a `handler` holding a function is
- * plainly route options, so each function-valued hook it names is followed. Without one, a hook is followed only where the
- * written parameter type lists it. Any other hook, and any spread, is a bound: the search did not read it. Before the call is known
- * to be a registration, a hook counts only where the parameter reaches it; once it is one, every hook and spread in its options
- * is a bound at the least.
+ * The nodes in a route-options object that hold a handler or a hook. A `handler` key holding a function is followed, and so is
+ * each function-valued hook beside it. Without one, a hook is followed only when another argument decides the call is a route
+ * registration and the written parameter type lists the hook itself. Any other hook holding a function, and any spread, is a
+ * bound: the search did not read it, and says so. An object with neither is plain data and yields nothing.
  */
 export function routeOptionHandlers(
   options: astns.ObjectLiteralExpression,
   compiler: AstCompiler,
   accepts: OptionAcceptor,
   holdsFunction: (property: astns.ObjectLiteralElementLike) => boolean,
-  registrationDecided: boolean,
+  decidedByAnotherArgument: boolean,
 ): RegistrationUnit[] {
   const namesHandler = options.properties.some((property) => propertyNameText(property, compiler) === "handler" && holdsFunction(property));
   const read: RegistrationUnit[] = [];
@@ -61,11 +52,10 @@ export function routeOptionHandlers(
     }
     const name = propertyNameText(property, compiler);
     if (name === undefined || !ROUTE_OPTION_HANDLERS.has(name) || !holdsFunction(property)) continue;
-    if (namesHandler || accepts.lists(name)) read.push(...followedNodes(property, compiler).map((node) => ({ node })));
-    else if (registrationDecided || accepts.declares(name)) bounds.push({ node: property, bound: true });
+    if (namesHandler || (decidedByAnotherArgument && accepts.lists(name))) read.push(...followedNodes(property, compiler).map((node) => ({ node })));
+    else bounds.push({ node: property, bound: true });
   }
-  const spreadsCount = registrationDecided || read.length > 0 || bounds.some((unit) => !compiler.ast.isSpreadAssignment(unit.node)) || accepts.declaresAnyHandlerOrHook;
-  return spreadsCount ? [...read, ...bounds] : [];
+  return [...read, ...bounds];
 }
 
 export function propertyNameText(property: astns.ObjectLiteralElementLike, compiler: AstCompiler): string | undefined {
