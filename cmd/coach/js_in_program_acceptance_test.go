@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -48,8 +49,12 @@ var _ = Describe("A first-party JavaScript file in the TypeScript program makes 
 		Expect(countsOf(outcome)).NotTo(HaveKey("listed_js_files"), "nothing lists it: the count is of what was imported")
 		message := coverage.Diagnostics[0].Message
 		Expect(message).To(ContainSubstring("convert the file to TypeScript"), "%s", message)
-		Expect(message).To(ContainSubstring("turn allowJs off"), "%s", message)
+		Expect(message).To(ContainSubstring("narrowing does not make Coach check that code"), "the roots are the claim: %s", message)
 		Expect(message).NotTo(ContainSubstring("an include of the TypeScript files"), "an include leaves an imported file in the program: %s", message)
+		Expect(strings.Index(message, "narrow the policy's roots")).To(BeNumerically("<", strings.Index(message, "allowJs")), "the route that cannot break the build comes first: %s", message)
+		Expect(message).To(ContainSubstring("Turning allowJs off in the tsconfig.json that reaches the file is a change to your build"), "%s", message)
+		Expect(message).To(ContainSubstring("tsc stops copying the JavaScript into outDir"), "%s", message)
+		Expect(message).To(ContainSubstring("Check first whether that tsconfig.json drives your build"), "%s", message)
 	})
 
 	It("counts a file by how it arrived: one listed and one imported are two counts of their own", func() {
@@ -126,7 +131,7 @@ var _ = Describe("A first-party JavaScript file in the TypeScript program makes 
 		Expect(jsListedMessages(decodeCoachReport(outcome.stdout).ProjectCoverage.Diagnostics)).To(BeEmpty())
 	})
 
-	It("tells the user that turning allowJs off can break a strict build, and what to add, in the remedy for an imported file", func() {
+	It("states the consequences of turning allowJs off, and leads with the routes that cannot break the build, in the remedy for an imported file", func() {
 		repo := tsRepoWithPolicy(rootPolicy, map[string]string{
 			"tsconfig.json": allowJSInclude,
 			"src/index.ts":  "import { h } from \"./helper\";\nexport const I = h;\n",
@@ -136,7 +141,7 @@ var _ = Describe("A first-party JavaScript file in the TypeScript program makes 
 		coverage := decodeCoachReport(scan(repo).stdout).ProjectCoverage
 
 		message := coverage.Diagnostics[0].Message
-		Expect(message).To(ContainSubstring("with allowJs off, a TypeScript file that imports the JavaScript fails to compile under noImplicitAny unless you add a declaration file for it"), "%s", message)
+		Expect(message).To(ContainSubstring("a TypeScript file that imports the JavaScript then fails to compile under noImplicitAny (TS7016) unless you add a declaration file for it"), "%s", message)
 	})
 
 	It("counts an imported file once when nested roots both hold it", func() {
@@ -167,7 +172,7 @@ var _ = Describe("A first-party JavaScript file in the TypeScript program makes 
 		Expect(outcome.exitCode).To(Equal(0), "stderr: %s", outcome.stderr)
 	})
 
-	It("counts a JavaScript file once when a symlink and its target are both in the program", func() {
+	It("counts a symlink to a JavaScript file as its own path, as tsc lists it: the link and its target imported are two", func() {
 		repo := tsRepoWithPolicy(rootPolicy, map[string]string{
 			"tsconfig.json": allowJSInclude,
 			"src/index.ts":  "import { r } from \"./real\";\nimport { r as l } from \"./link\";\nexport const I = [r, l];\n",
@@ -179,7 +184,42 @@ var _ = Describe("A first-party JavaScript file in the TypeScript program makes 
 
 		outcome := scan(repo)
 
-		Expect(countsOf(outcome)["imported_js_files"]).To(BeNumerically("<=", 2), "a symlink is one more path at most, never counted twice")
+		Expect(countsOf(outcome)).To(HaveKeyWithValue("imported_js_files", 2), "tsc lists src/real.js and src/link.js")
 		Expect(outcome.exitCode).To(Equal(3), "stderr: %s", outcome.stderr)
+	})
+
+	DescribeTable("an import that leaves the declared roots is reported the same way whether the file it reaches is TypeScript or JavaScript",
+		func(legacyName, legacyBody string) {
+			repo := tsRepoWithPolicy(`{"schema_version":"1","roots":["app/core"],"layers":[{"name":"core","prefixes":["app/core"]},{"name":"legacy","prefixes":["app/legacy.ts"]}],"forbidden_imports":[{"from":"core","to":"legacy"}]}`+"\n", map[string]string{
+				"app/core/tsconfig.json": `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10","allowJs":true},"include":["svc.ts"]}` + "\n",
+				"app/core/svc.ts":        "import { l } from \"../legacy\";\nexport const S = l;\n",
+				"app/" + legacyName:      legacyBody,
+			})
+
+			outcome := scan(repo)
+
+			var kinds []string
+			for _, diagnostic := range decodeCoachReport(outcome.stdout).Diagnostics {
+				kinds = append(kinds, diagnostic.Kind)
+			}
+			Expect(kinds).To(ContainElement("project_import_unresolved"), "the edge leaves the roots and is counted, not dropped: %v", kinds)
+		},
+		Entry("TypeScript", "legacy.ts", "export const l = 1;\n"),
+		Entry("JavaScript", "legacy.js", "exports.l = 1;\n"),
+	)
+
+	It("counts a symlink alone as one path", func() {
+		repo := tsRepoWithPolicy(rootPolicy, map[string]string{
+			"tsconfig.json": allowJSInclude,
+			"src/index.ts":  "import { r } from \"./link\";\nexport const I = r;\n",
+			"src/real.js":   "exports.r = 1;\n",
+		})
+		Expect(os.Symlink("real.js", filepath.Join(repo, "src", "link.js"))).To(Succeed())
+		runGitInRepo(repo, "add", "src/link.js")
+		runGitInRepo(repo, "commit", "-q", "-m", "link the helper")
+
+		outcome := scan(repo)
+
+		Expect(countsOf(outcome)).To(HaveKeyWithValue("imported_js_files", 1), "only src/link.js is imported")
 	})
 })
