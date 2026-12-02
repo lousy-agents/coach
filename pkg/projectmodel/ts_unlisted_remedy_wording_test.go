@@ -10,7 +10,7 @@ import (
 // wording to that order.
 const (
 	separateTSConfigPhrase = "add a separate tsconfig.json under the root, one your build does not use (for example in a tests or config directory; an include may use ../ to reach files outside it), whose include lists"
-	commitFirstPhrase      = "Without --worktree, Coach reads tsconfig files from the committed HEAD, so commit the new or edited file before you rerun, or rerun with --worktree."
+	commitFirstPhrase      = "Without --worktree, Coach reads tsconfig files from the committed HEAD, so an uncommitted edit leaves this cause unchanged: commit the new or edited file before you rerun, or rerun with --worktree, which reads uncommitted edits."
 	leadingBuildEditPhrase = "to the include of the tsconfig.json that covers"
 )
 
