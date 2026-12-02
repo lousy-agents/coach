@@ -192,6 +192,17 @@ var _ = Describe("a function literal a Go handler hands to code outside the root
 			"the outer handler registers the literal and never runs it, got %+v", result.Witnesses)
 	})
 
+	It("follows a literal handed outside the roots in a root that imports no net/http, where nothing is a route handler", func() {
+		snapshot := fstest.MapFS{
+			"go.mod": {Data: []byte("module example.com/nohttp\n\ngo 1.25\n")},
+			"run.go": {Data: []byte("package nohttp\n\nimport \"sync\"\n\nvar once sync.Once\n\nfunc Run() { once.Do(func() { work() }) }\n\nfunc work() {}\n")},
+		}
+		result, err := projectmodel.BuildGoCallGraph(context.Background(), snapshot, projectmodel.CallGraphOptions{})
+		Expect(err).NotTo(HaveOccurred())
+
+		Expect(result.CallFacts).To(ContainElement(projectmodel.CallFact{From: "example.com/nohttp.Run", To: "example.com/nohttp.Run$1"}), "got %+v", result.CallFacts)
+	})
+
 	It("does not follow a named function handed outside the roots, only a literal", func() {
 		result := searchLiteralArguments("\t\"sync\"\n", "\tvar once sync.Once\n\tonce.Do(setup)")
 
