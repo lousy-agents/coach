@@ -32,10 +32,10 @@ func withVariants(stub string, tarball []byte, variants []func(dir string) error
 	accepted := []string{stub}
 	for _, variant := range variants {
 		digest, err := digestOfVariant(tarball, variant)
+		if os.IsNotExist(err) {
+			continue
+		}
 		if err != nil {
-			if os.IsNotExist(err) {
-				continue
-			}
 			return nil, err
 		}
 		accepted = append(accepted, digest)

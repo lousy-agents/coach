@@ -50,13 +50,20 @@ func TestTheProductionWiringAcceptsNoStub(t *testing.T) {
 	accepts := productionCompilerSources().Digests
 
 	for _, pkg := range publishedPackages(t) {
-		for _, stub := range compilerstubs.Digests(pkg.name, pkg.version) {
-			if slices.Contains(accepts(pkg.name, pkg.version), stub) {
-				t.Errorf("%s@%s accepts the stub %s", pkg.name, pkg.version, stub)
-			}
+		if stub, accepted := anyAccepted(accepts(pkg.name, pkg.version), compilerstubs.Digests(pkg.name, pkg.version)); accepted {
+			t.Errorf("%s@%s accepts the stub %s", pkg.name, pkg.version, stub)
 		}
 	}
 	if buildMarker != "" {
 		t.Errorf("buildMarker = %q, want none in the build users run", buildMarker)
 	}
+}
+
+func anyAccepted(accepted, stubs []string) (string, bool) {
+	for _, stub := range stubs {
+		if slices.Contains(accepted, stub) {
+			return stub, true
+		}
+	}
+	return "", false
 }
