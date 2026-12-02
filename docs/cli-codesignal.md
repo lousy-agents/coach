@@ -1447,8 +1447,10 @@ file (`pkg/db/db.go`) contains no package directory, so that file counts as
 outside. When the policy declares `forbidden_imports` and either revision's
 count is above zero, the text verdict carries the same scope: the all-clear
 reads `...; forbidden_imports was evaluated only between files counted inside
-declared layers`, the complete-scan verdict reads the same after `no configured
-covered match`, and an incomplete verdict keeps its causes and adds
+declared layers`, a complete scan with no findings reads `Complete scan: no findings in the N
+project files inside declared layers` (N is the analyzed files minus the files
+outside every layer; without a count it reads `in files inside declared
+layers`) with the same clause after it, and an incomplete verdict keeps its causes and adds
 `Separately, forbidden_imports was evaluated only between files counted inside
 declared layers.` A policy with no `forbidden_imports` gets the count alone,
 with no `forbidden_imports` wording. `architecture.layer_bypass` is defined against

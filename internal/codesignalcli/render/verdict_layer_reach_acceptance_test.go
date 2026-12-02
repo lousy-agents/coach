@@ -124,7 +124,13 @@ var _ = Describe("RenderText verdict when files sit outside every declared layer
 		Entry("a count that was not computed leaves the all-clear unchanged",
 			&codesignal.Report{},
 			"No active CodeSignal findings.\n"),
-		Entry("nothing outside every layer leaves the complete-scan verdict unchanged",
+	)
+
+	DescribeTable("a complete scan with no findings states which project files it covered",
+		func(report *codesignal.Report, want string) {
+			Expect(ReportText(report)).To(ContainSubstring(want))
+		},
+		Entry("nothing outside every layer counts every analyzed file as covered",
 			&codesignal.Report{
 				LayerMembership:    layerMembershipWith(0),
 				ProjectNextActions: []codesignal.ProjectNextAction{{Kind: "review_policy_coverage"}},

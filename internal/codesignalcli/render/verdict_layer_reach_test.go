@@ -46,7 +46,7 @@ func TestEveryNoActiveFindingsVerdictCarriesTheLayerReach(t *testing.T) {
 		{
 			name:        "complete no-match scan",
 			report:      codesignal.Report{ProjectNextActions: noMatch},
-			verdictLead: "Complete scan: no findings in files inside declared layers;",
+			verdictLead: "Complete scan: no findings in the 17 project files inside declared layers;",
 		},
 		{
 			name:        "complete no-match scan with unanalyzed paths",
