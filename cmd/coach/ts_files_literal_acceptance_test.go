@@ -26,7 +26,7 @@ var _ = Describe("a glob in a tsconfig files entry covers nothing, so the remedy
 		})
 		installRealTypescriptCompiler(repo, true)
 
-		stdout, stderr, _ := tsBaselineWithFlag(repo)
+		stdout, stderr, _ := tsBaselineWithFlag(repo, "--scope", "all")
 		report := decodeCoachReport(stdout)
 		var cause string
 		for _, c := range report.IncompleteCauses {
