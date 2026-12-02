@@ -105,6 +105,22 @@ var _ = Describe("host probes run from a private directory with a fixed environm
 		Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout %.300s", stdout)
 		Expect(report.ProjectCoverage.Complete).To(BeTrue(), "stdout %.600s", stdout)
 	})
+
+	It("does not take a configuration from the directories above its private directory", func() {
+		toolchain := stageManagedNode(newTSToolchain(true))
+		above := filepath.Join(toolchain.home, "tmp-above")
+		Expect(os.MkdirAll(above, 0o755)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(above, ".tool-versions"), []byte("node 99.99.99\n"), 0o644)).To(Succeed())
+		toolchain.env = append(toolchain.env, "TMPDIR="+above)
+		repo, _ := repositoryWithProbeMarker(toolchain, "[env]\nSETTING = \"value\"\n")
+
+		stdout, stderr, exitCode := toolchain.run(repo, probeScanArgs...)
+
+		Expect(exitCode).To(BeZero(), "stdout %.300s stderr %.300s", stdout, stderr)
+		report := decodeCoachReport(stdout)
+		Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout %.300s", stdout)
+		Expect(report.ProjectCoverage.Complete).To(BeTrue(), "stdout %.600s", stdout)
+	})
 })
 
 var (
