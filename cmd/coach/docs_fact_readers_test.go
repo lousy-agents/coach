@@ -115,7 +115,7 @@ func layerBypassSubsection() string {
 // tsSinkMethodsListed is the backticked method list after a sink sentence's colon, up to the end of its paragraph.
 func tsSinkMethodsListed(section string) []string {
 	GinkgoHelper()
-	_, list, found := strings.Cut(section, "in `node_modules`:")
+	_, list, found := strings.Cut(section, "outside `node_modules`:")
 	Expect(found).To(BeTrue(), "the TypeScript sink list is not where the spec expects it")
 	list, _, _ = strings.Cut(list, "\n\n")
 	var methods []string
