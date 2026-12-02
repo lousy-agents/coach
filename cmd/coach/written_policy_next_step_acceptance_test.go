@@ -30,14 +30,18 @@ var _ = Describe("The scan the written-policy line names picks up the policy wit
 		Expect(scanExit).To(Equal(0), "stderr: %s", scanStderr)
 		var report struct {
 			Scope struct {
-				ProjectLanguage string `json:"project_language"`
+				ProjectLanguage struct {
+					Language string `json:"language"`
+					Source   string `json:"source"`
+				} `json:"project_language"`
 			} `json:"scope"`
 			ProjectCoverage *struct {
 				Complete bool `json:"complete"`
 			} `json:"project_coverage"`
 		}
 		Expect(json.Unmarshal(stdout, &report)).To(Succeed(), "stdout: %.400s", stdout)
-		Expect(report.Scope.ProjectLanguage).To(Equal("typescript"))
+		Expect(report.Scope.ProjectLanguage.Language).To(Equal("typescript"))
+		Expect(report.Scope.ProjectLanguage.Source).To(Equal("policy"), "the language comes from the policy, with no --project-language")
 		Expect(report.ProjectCoverage).NotTo(BeNil(), "the project analysis ran: %.400s", stdout)
 	})
 })
