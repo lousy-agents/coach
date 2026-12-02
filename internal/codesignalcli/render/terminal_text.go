@@ -1,7 +1,6 @@
 package render
 
 import (
-	"strconv"
 	"strings"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
@@ -15,10 +14,7 @@ import (
 // an escape ("\x1b", "\a", "\u009b") and none reaches the terminal. The JSON output needs no such step,
 // because encoding/json escapes control characters itself.
 func terminalText(text string) string {
-	if shellword.Printable(text) {
-		return text
-	}
-	return strconv.Quote(text)
+	return shellword.Display(text)
 }
 
 // terminalList is items joined by sep, each made safe on its own, so a hostile item cannot hide the

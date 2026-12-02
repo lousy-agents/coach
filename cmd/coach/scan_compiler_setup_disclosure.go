@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
 	"strings"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/tssetup"
@@ -52,7 +53,7 @@ func setupResidueDisclosure(result tssetup.CompilerSetupOfferResult) string {
 func printablePaths(paths []string) string {
 	safe := make([]string, len(paths))
 	for i, path := range paths {
-		safe[i] = tssetup.Printable(path)
+		safe[i] = shellword.Display(path)
 	}
 	return strings.Join(safe, ", ")
 }

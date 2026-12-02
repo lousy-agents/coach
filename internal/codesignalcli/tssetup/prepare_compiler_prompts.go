@@ -3,6 +3,7 @@ package tssetup
 import (
 	"bufio"
 	"fmt"
+	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
 	"io"
 	"strings"
 
@@ -15,8 +16,8 @@ import (
 // installMiseTypescriptProject/Global) actually does -- never a different,
 // aspirational behavior.
 func printMisePreparePreview(out io.Writer, choice, version string) {
-	shownVersion := Printable(version)
-	toolSpec := Printable(miseInstallToolSpec(version))
+	shownVersion := shellword.Display(version)
+	toolSpec := shellword.Display(miseInstallToolSpec(version))
 	fmt.Fprintln(out, "Before this setup command runs, here is exactly what it will do:")
 	fmt.Fprintf(out, "  Selected mise scope: %s\n", choice)
 	fmt.Fprintln(out, "  Executable: mise")

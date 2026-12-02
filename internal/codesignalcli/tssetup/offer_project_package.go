@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
 	"io"
 	"strings"
 
@@ -82,7 +83,7 @@ func projectPackageWorkingDirectory(dir, revision string, policy policyref.Ref) 
 func runProjectPackageSetupOffer(ctx context.Context, dir, revision string, policy policyref.Ref, workingDirectory string, packageManager projectreadiness.Check, out io.Writer, reader *bufio.Reader) CompilerSetupOfferResult {
 	preview, err := BuildPreview(Choice{Kind: ChoiceProjectPackage}, packageManager, workingDirectory)
 	if err != nil {
-		return CompilerSetupOfferResult{Choice: ChoiceProjectPackage, FailureDetail: Printable(err.Error())}
+		return CompilerSetupOfferResult{Choice: ChoiceProjectPackage, FailureDetail: shellword.Display(err.Error())}
 	}
 	printSetupPreview(out, preview)
 	confirmed := promptForSetupConfirmation(out, reader)
@@ -107,7 +108,7 @@ func runProjectPackageSetupOffer(ctx context.Context, dir, revision string, poli
 
 func projectPackageSetupFailureDetail(outcome Outcome, err error) string {
 	if err != nil {
-		return Printable(err.Error())
+		return shellword.Display(err.Error())
 	}
 	if outcome.Execution.TimedOut {
 		return fmt.Sprintf("%s %s timed out", outcome.Execution.Executable, strings.Join(outcome.Execution.Args, " "))

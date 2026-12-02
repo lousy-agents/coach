@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
 	"io"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
@@ -66,7 +67,7 @@ func miseOriginForSetupChoiceKind(kind ChoiceKind) string {
 }
 
 func miseSetupOfferFailureDetail(installed miseInstallResult, version, origin string) string {
-	version = Printable(version)
+	version = shellword.Display(version)
 	switch {
 	case installed.Observed && installed.Class != "":
 		return fmt.Sprintf("mise install exited 0 but the installed TypeScript %s is not eligible (%s)", version, installed.Class)
