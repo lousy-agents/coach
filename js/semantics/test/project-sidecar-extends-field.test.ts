@@ -239,4 +239,16 @@ describe("tsconfig extends of \".\" and \"..\" through the package.json tsconfig
     assert.equal(cycleDiagnostics(response).length, 1, JSON.stringify(response.coverage.diagnostics));
   });
 
+  test("a name ending in .json is that file before that name with .json added, when both are there (#1154)", withinTenSeconds, async () => {
+    const { response, exitCode } = await scan([
+      file("a/package.json", JSON.stringify({ tsconfig: "./both.json" })),
+      file("a/tsconfig.json", JSON.stringify({ extends: ".", compilerOptions: bundler })),
+      file("a/both.json", JSON.stringify({})),
+      file("a/both.json.json", JSON.stringify({ extends: "./tsconfig.json" })),
+    ]);
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(cycleDiagnostics(response).length, 0, JSON.stringify(response.coverage.diagnostics));
+  });
+
 });
