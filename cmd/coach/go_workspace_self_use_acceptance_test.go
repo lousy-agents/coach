@@ -150,4 +150,31 @@ var _ = Describe("a go.work's use entries draw project_root_ambiguous only for a
 			Expect(decodeCoachReport(stdout).ProjectCoverage.Complete).To(BeTrue(), "use %s leaves the scan complete", spelling)
 		}
 	})
+
+	It("says the packages belong to more than one workspace, not two, when more than two go.work files hold the directory's entries", func() {
+		repo := newTempGitRepo()
+		commitFile(repo, "go.mod", goModuleFile)
+		commitFile(repo, "a/go.mod", "module example.com/app/a\n\ngo 1.25\n")
+		commitFile(repo, "a/go.work", "go 1.25\n\nuse .\n")
+		commitFile(repo, "b/go.mod", "module example.com/app/b\n\ngo 1.25\n")
+		commitFile(repo, "b/go.work", "go 1.25\n\nuse (\n\t.\n\t../a\n)\n")
+		commitFile(repo, "go.work", "go 1.25\n\nuse (\n\t.\n\t./a\n)\n")
+
+		_, stderr, exitCode := runCoachSuggest(repo, "--baseline", "--suggest-project-config")
+		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring("the packages under a belong to more than one workspace"), "three workspaces hold a's packages, so two is false: %s", stderr)
+		Expect(string(stderr)).NotTo(ContainSubstring("belong to two workspaces"), "%s", stderr)
+	})
+
+	It("says removing every use entry that names the directory clears it, when one go.work spells the directory twice", func() {
+		repo := newTempGitRepo()
+		commitFile(repo, "go.mod", goModuleFile)
+		commitFile(repo, "a/go.mod", "module example.com/app/a\n\ngo 1.25\n")
+		commitFile(repo, "a/go.work", "go 1.25\n\nuse .\n")
+		commitFile(repo, "go.work", "go 1.25\n\nuse (\n\t./a\n\ta\n)\n")
+		commitFile(repo, "project.json", `{"schema_version":"1","roots":["."]}`+"\n")
+
+		message := goProjectDiagnosticMessage(runGoScanJSON(repo), "project_root_ambiguous")
+		Expect(message).To(ContainSubstring("Removing every use entry that names a from go.work, or removing a/go.work, clears this diagnostic"), "removing one spelling leaves the other, so the advice must cover every entry: %s", message)
+	})
 })

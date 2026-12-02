@@ -17,7 +17,7 @@ func TestTheGoWorkDuplicateRemedyMarksGoWorkAsTheBuildsFile(t *testing.T) {
 
 func TestTheGoWorkAmbiguousFallbackKeepsTheFilesAnalysedAndNamesBothEdits(t *testing.T) {
 	msg := DefaultDiagnosticMessage("project_root_ambiguous")
-	if !strings.Contains(msg, "The files under it are still analysed") || !strings.Contains(msg, "Removing the use entry from each go.work that names it, or removing that go.work, clears this diagnostic") || !strings.Contains(msg, "run go build ./... in each of those directories and in the nested directory after it") {
+	if !strings.Contains(msg, "The files under it are still analysed") || !strings.Contains(msg, "Removing every use entry that names it, from each go.work that holds one, or removing that go.work, clears this diagnostic") || !strings.Contains(msg, "run go build ./... in the directory of each go.work that holds one, and in the nested directory, after it") {
 		t.Errorf("project_root_ambiguous: the remedy must say its files are still analysed and name the two edits that clear it: %q", msg)
 	}
 }
