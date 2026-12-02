@@ -5,11 +5,14 @@ import (
 	"strings"
 )
 
-// IsTestOnlyPath is whether a repository-relative path is a source this package labels test_only: a Go _test.go file,
-// or a TypeScript or TSX file that names a test (isTypeScriptTestPath). It is the single classifier the project
-// analysis is handed, so a file it calls a test is not read as a skipped first-party source there. A Go file under testdata
-// is labelled test_only too (isGoTestOnlyPath) and is left out of this answer: the project analysis reads that directory
-// through its own skipped-directory rule, and a file there that cannot be read is how it names the cause of an empty root.
+// IsTestOnlyPath is whether a repository-relative path is a source this package labels test_only by its name: a Go
+// _test.go file, or a TypeScript or TSX file that names a test (isTypeScriptTestPath). The project analysis and the
+// authoring preview's source list are handed it, so a file it calls a test is not read there as a first-party source.
+//
+// A Go file under testdata is labelled test_only too (isGoTestOnlyPath) and is left out of this answer on purpose: the
+// Go project analysis prunes testdata itself, so the answer would change nothing there, and the only consumer it would
+// change is the authoring preview, which would then stop listing Go files under testdata. That is a separate decision
+// from labelling them in the scan (#1080).
 func IsTestOnlyPath(filePath string) bool {
 	switch path.Ext(filePath) {
 	case ".go":
