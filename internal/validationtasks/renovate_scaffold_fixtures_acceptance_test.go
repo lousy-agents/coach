@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"slices"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -13,6 +14,7 @@ import (
 const scaffoldFixturesGlob = "cmd/coach/testdata/scaffolds/**"
 
 type renovateConfigForScaffolds struct {
+	Extends             []string         `json:"extends"`
 	IgnorePaths         []string         `json:"ignorePaths"`
 	VulnerabilityAlerts map[string]any   `json:"vulnerabilityAlerts"`
 	PackageRules        []map[string]any `json:"packageRules"`
@@ -24,6 +26,16 @@ func readRenovateConfigForScaffolds() renovateConfigForScaffolds {
 	var config renovateConfigForScaffolds
 	Expect(json.Unmarshal(data, &config)).To(Succeed())
 	return config
+}
+
+// vulnerabilityAlertPresets are the Renovate presets that turn vulnerability alerts on, which the top-level
+// vulnerabilityAlerts key does not show when they arrive through extends.
+var vulnerabilityAlertPresets = []string{"security:only-security-updates", ":enableVulnerabilityAlerts"}
+
+func enablesVulnerabilityAlerts(preset string) bool {
+	return slices.ContainsFunc(vulnerabilityAlertPresets, func(enabling string) bool {
+		return preset == enabling || strings.HasPrefix(preset, enabling+"(") || strings.HasPrefix(preset, enabling+"WithLabel")
+	})
 }
 
 // scaffoldRuleIndex is the index of the one package rule that names the scaffold fixtures.
@@ -69,5 +81,11 @@ var _ = Describe("Renovate leaves the committed generator scaffolds as the gener
 
 	It("does not turn vulnerability alerts on, which would open update PRs past the disabled rule", func() {
 		Expect(readRenovateConfigForScaffolds().VulnerabilityAlerts["enabled"]).NotTo(Equal(true))
+	})
+
+	It("extends no preset that turns vulnerability alerts on", func() {
+		Expect(slices.DeleteFunc(readRenovateConfigForScaffolds().Extends, func(preset string) bool {
+			return !enablesVulnerabilityAlerts(preset)
+		})).To(BeEmpty())
 	})
 })
