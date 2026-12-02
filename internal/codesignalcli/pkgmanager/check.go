@@ -5,9 +5,7 @@
 package pkgmanager
 
 import (
-	"os"
-	"path/filepath"
-
+	"github.com/lousy-agents/coach/internal/codesignalcli/boundedfs"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
@@ -92,7 +90,7 @@ func requireReadableLockfile(root, kind string) string {
 		if k != kind {
 			continue
 		}
-		if _, err := os.ReadFile(filepath.Join(root, basename)); err == nil {
+		if err := boundedfs.CheckReadable(root, basename); err == nil {
 			return ""
 		}
 	}

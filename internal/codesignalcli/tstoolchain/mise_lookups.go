@@ -3,6 +3,7 @@ package tstoolchain
 import (
 	"context"
 	"encoding/json"
+	"github.com/lousy-agents/coach/internal/codesignalcli/boundedfs"
 	"os"
 	"path/filepath"
 )
@@ -78,7 +79,7 @@ var ProbeMiseGlobalConfigHazard = func(ctx context.Context) bool {
 		return true
 	}
 	for _, entry := range entries {
-		data, err := os.ReadFile(entry.Path)
+		data, err := boundedfs.ReadFile(filepath.Dir(entry.Path), filepath.Base(entry.Path), boundedfs.MaxConfigBytes)
 		if err != nil {
 			return true
 		}

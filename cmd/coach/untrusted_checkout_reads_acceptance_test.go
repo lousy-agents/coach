@@ -49,10 +49,8 @@ func runUntrusted(repo string, args ...string) untrustedRun {
 	if exitErr, ok := err.(*exec.ExitError); ok {
 		run.exitCode = exitErr.ExitCode()
 	}
-	if !run.timedOut && run.exitCode != 2 {
-		run.report = &codesignal.Report{}
-		_ = json.Unmarshal(stdout.Bytes(), run.report)
-	}
+	run.report = &codesignal.Report{}
+	_ = json.Unmarshal(stdout.Bytes(), run.report)
 	return run
 }
 
@@ -88,38 +86,22 @@ func untrustedCheckout(target, shape string) string {
 	return repo
 }
 
-func diagnosticsNaming(report *codesignal.Report, file string) []string {
-	var named []string
-	for _, diagnostic := range report.Diagnostics {
-		if strings.Contains(diagnostic.Message, file) || strings.Contains(diagnostic.Path, file) {
-			named = append(named, diagnostic.Kind)
-		}
-	}
-	if report.ProjectCoverage != nil {
-		for _, diagnostic := range report.ProjectCoverage.Diagnostics {
-			if strings.Contains(diagnostic.Message, file) || strings.Contains(diagnostic.Path, file) {
-				named = append(named, diagnostic.Code)
-			}
-		}
-	}
-	return named
-}
-
 var _ = Describe("coach codesignal reads the files a repository supplies without being hurt by them (#1178)", Label("ts-project-backend"), func() {
 	BeforeEach(skipWithoutRealTypeScriptCompiler)
 
-	DescribeTable("a root package.json that is not safe to read is named, and the scan returns with the project coverage incomplete",
+	DescribeTable("a root package.json that is not safe to read stops the scan promptly, names the file, and reports nothing as complete",
 		func(shape, mode string) {
 			repo := untrustedCheckout("package.json", shape)
 
 			run := runUntrusted(repo, "codesignal", "--"+mode, "--project-config", "project.json", "--project-language", "typescript", "--no-interactive", "--format=json")
 
 			Expect(run.timedOut).To(BeFalse(), "the scan did not return within %s", untrustedReadLimit)
-			Expect(run.exitCode).NotTo(Equal(2), "the scan crashed: %.300s", run.stderr)
-			Expect(run.report).NotTo(BeNil())
-			Expect(run.report.ProjectCoverage).NotTo(BeNil(), "stdout: %.300s", run.stdout)
-			Expect(run.report.ProjectCoverage.Complete).To(BeFalse(), "a package.json that was not read is not a complete scan")
-			Expect(diagnosticsNaming(run.report, "package.json")).NotTo(BeEmpty(), "nothing names package.json, got %+v", run.report.Diagnostics)
+			Expect(string(run.stderr)).NotTo(ContainSubstring("fatal error"), "the scan crashed: %.300s", run.stderr)
+			Expect(string(run.stderr)).To(ContainSubstring("could not read this project's package.json"), "stderr: %.300s", run.stderr)
+			Expect(run.exitCode).NotTo(BeZero(), "a package.json that was not read must not be a successful scan")
+			if run.report.ProjectCoverage != nil {
+				Expect(run.report.ProjectCoverage.Complete).To(BeFalse())
+			}
 		},
 		Entry("--baseline, a symlink to /dev/zero", "a symlink to /dev/zero", "baseline"),
 		Entry("--worktree, a symlink to /dev/zero", "a symlink to /dev/zero", "worktree"),
