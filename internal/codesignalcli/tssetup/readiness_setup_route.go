@@ -7,6 +7,7 @@ import (
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
+	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
 
 // WithSetupRoute makes --check-project's prepare_compiler step agree with the scan's setup menu, the one that decides
@@ -52,7 +53,9 @@ func routedPrepareCompiler(action projectreadiness.NextAction, readiness project
 	case !menuOffersExecutableChoice(menu):
 		action.Executable = false
 		action.Choices = nil
-		action.Detail = noSetupChoiceDetail(menu, readiness.Checks)
+		if tstoolchain.GuidanceOf(readiness.Checks.Compiler) == "" {
+			action.Detail = noSetupChoiceDetail(menu, readiness.Checks)
+		}
 	default:
 		action.Detail = ScanSetupOfferRemediation(readiness.Checks.Compiler.Code, menu, policy)
 	}

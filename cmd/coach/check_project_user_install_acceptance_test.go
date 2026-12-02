@@ -107,7 +107,7 @@ var _ = Describe("coach codesignal --check-project tells a user whose dependenci
 		})
 	})
 
-	DescribeTable("an install that cannot change the outcome is not asked for; the reasons are printed instead",
+	DescribeTable("an install that cannot change the outcome is not asked for; the unsupported-TypeScript wording is printed instead",
 		func(declared, installed, lockfile string) {
 			repo := userInstallRepoDeclaring(declared, installed, lockfile)
 			manager := ""
@@ -121,7 +121,7 @@ var _ = Describe("coach codesignal --check-project tells a user whose dependenci
 			Expect(found).To(BeTrue(), "next_actions: %+v", doc.NextActions)
 			Expect(action.Executable).To(BeFalse())
 			Expect(action.Detail).NotTo(ContainSubstring("Coach cannot install TypeScript"), "following that instruction and rerunning would print the same thing")
-			Expect(action.Detail).To(HavePrefix("no compiler-setup choice is executable here: "))
+			Expect(tstoolchain.IsUnsupportedTypescriptGuidance(action.Detail)).To(BeTrue(), "the way out is the mise pin the wording gives, not an install: %s", action.Detail)
 		},
 		Entry("the declared ~7.0.2 is already satisfied by the installed 7.0.99, which is not supported", "~7.0.2", "7.0.99", ""),
 		Entry("the declared ^5.4.0 admits no supported version, and 5.4.0 is installed", "^5.4.0", "5.4.0", "package-lock.json"),
