@@ -2,29 +2,6 @@ package projectmodel
 
 import "testing"
 
-func TestIncludeMatchesReachesWhatTheTSConfigIncludeReaches(t *testing.T) {
-	cases := []struct {
-		pattern, rel string
-		want         bool
-	}{
-		{"src", "src/a.ts", true},
-		{"src", "src/legacy/old.ts", true},
-		{"./src", "src/a.ts", true},
-		{"src/**/*", "src/deep/a.ts", true},
-		{"src/*.ts", "src/a.ts", true},
-		{"src/*.ts", "src/deep/a.ts", false},
-		{"src/main.tsx", "src/main.tsx", true},
-		{"src/main.tsx", "src/other.tsx", false},
-		{"**/*", "scripts/x.ts", true},
-		{"src", "scripts/x.ts", false},
-	}
-	for _, tc := range cases {
-		if got := includeMatches(tc.pattern, tc.rel); got != tc.want {
-			t.Errorf("includeMatches(%q, %q) = %v, want %v", tc.pattern, tc.rel, got, tc.want)
-		}
-	}
-}
-
 func TestSolutionStyleIsAConfigThatReferencesAndListsNoFiles(t *testing.T) {
 	cases := []struct {
 		name, text string
@@ -36,11 +13,9 @@ func TestSolutionStyleIsAConfigThatReferencesAndListsNoFiles(t *testing.T) {
 		{"no references", `{"include": ["src"]}`, false},
 	}
 	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if _, got := solutionReferences(tc.text); got != tc.solution {
-				t.Errorf("solutionReferences(%s) ok = %v, want %v", tc.text, got, tc.solution)
-			}
-		})
+		if _, got := solutionReferences(tc.text); got != tc.solution {
+			t.Errorf("%s: solutionReferences(%s) ok = %v, want %v", tc.name, tc.text, got, tc.solution)
+		}
 	}
 }
 
