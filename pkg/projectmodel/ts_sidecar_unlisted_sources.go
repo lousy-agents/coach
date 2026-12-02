@@ -2,57 +2,34 @@ package projectmodel
 
 import (
 	"fmt"
+	"path"
 	"strings"
 )
 
 // A tsconfig lists the files its include reaches, and a scan analyses only those. The roots are named only when some
-// tsconfig was opened: with none, every source is unlisted and `ts_no_project_config` already says so (#1019). TypeScript the include leaves out
-// is analysed by no project, and nothing else says so, so these diagnostics do, and the model is incomplete. The limit
-// that a config is read only when it is a tsconfig.json under a root, or one of those references it, is what #628 settled.
+// tsconfig was opened: with none, every source is unlisted and `ts_no_project_config` already says so (#1019). TypeScript the
+// include leaves out is analysed by no project, and nothing else says so, so these diagnostics do, and the model is
+// incomplete. A config is read only when it is a tsconfig.json under a root, or one of those references it (#628).
 
 // rootSourcesUnlistedDiagnostics names each root with first-party TypeScript sources that no tsconfig read in the scan
 // lists. Each is a source coach skipped under a declared root, so the model that carries one is incomplete (#1065, the
 // owner's ruling on #1031 row 3). A project lists a file of a root wherever its tsconfig is: a nested root, or a sibling
 // that a tsconfig outside it includes, is listed, and only the files it leaves out are named.
-func rootSourcesUnlistedDiagnostics(scopes []RootScope, testOnly func(path string) bool) []Diagnostic {
+func rootSourcesUnlistedDiagnostics(scopes []RootScope, testOnly func(path string) bool, configTexts map[string][]byte) []Diagnostic {
 	var diagnostics []Diagnostic
 	for _, scope := range scopes {
 		if len(scope.UnlistedPaths) == 0 {
 			continue
 		}
 		covered := scope.CandidateFiles > 0 || scope.ListedFiles > 0
+		build := buildConfigFor(path.Join(scope.Root, "tsconfig.json"), scope.UnlistedPaths, configTexts)
 		diagnostics = append(diagnostics, Diagnostic{
 			Code:    DiagRootSourcesUnlisted,
-			Message: rootSourcesUnlistedMessage(scope.Root, scope.UnlistedPaths, covered, anyMatches(scope.UnlistedPaths, testOnly)),
+			Message: rootSourcesUnlistedMessage(scope.Root, scope.UnlistedPaths, covered, anyMatches(scope.UnlistedPaths, testOnly), build),
 			Path:    scope.Root,
 		})
 	}
 	return diagnostics
-}
-
-func rootSourcesUnlistedMessage(root string, paths []string, covered, hasTests bool) string {
-	subject, was, object := sourcesPhrase(len(paths))
-	if !covered {
-		return fmt.Sprintf("root %q: %s listed by no tsconfig.json read in this scan %s not analysed, and the root's findings are missing (%s). To analyse %s, add a tsconfig.json under the root that includes %s, or reference a config that does from a tsconfig.json under the root. %s%s",
-			root, subject, was, namedPaths(paths), object, object, configsRead, scopeOptOut(hasTests, object))
-	}
-	return fmt.Sprintf("root %q: %s listed by no tsconfig.json read in this scan %s not analysed (%s). To analyse %s, add %s to the include of the tsconfig.json that covers the root, or take %s out of its exclude; %s %s%s",
-		root, subject, was, namedPaths(paths), object, object, object, checkBuild, configsRead, scopeOptOut(hasTests, object))
-}
-
-const (
-	checkBuild  = "check first whether that file also drives your build."
-	configsRead = "Coach reads each tsconfig.json under a root, and the configs they reference."
-)
-
-// scopeOptOut is the sentence that offers the default scope as a way to accept the unlisted files as unanalysed, said
-// only when one of them is a test file. It is an opt-out, not a fix, and says so. It is reached only under --scope all:
-// under production a test file is not counted at all.
-func scopeOptOut(hasTests bool, object string) string {
-	if !hasTests {
-		return ""
-	}
-	return " To accept " + object + " as unanalysed, scan with --scope production instead."
 }
 
 func anyMatches(paths []string, matches func(path string) bool) bool {

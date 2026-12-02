@@ -21,7 +21,7 @@ type unlistedRootCase struct {
 }
 
 func (c unlistedRootCase) check(t *testing.T) {
-	diagnostics := rootSourcesUnlistedDiagnostics([]RootScope{c.scope}, nil)
+	diagnostics := rootSourcesUnlistedDiagnostics([]RootScope{c.scope}, nil, nil)
 
 	if (len(diagnostics) == 1) != c.diagnosed {
 		t.Fatalf("rootSourcesUnlistedDiagnostics = %+v; want diagnosed %v", diagnostics, c.diagnosed)
@@ -44,7 +44,7 @@ func TestARootWithUnlistedSourcesIsNamed(t *testing.T) {
 func TestTheRootDiagnosticNamesTheRootTheCountAndTheLimit(t *testing.T) {
 	scope := RootScope{Root: "b", UnlistedPaths: []string{"b/y.ts", "b/z.tsx", "b/w.ts"}}
 
-	diagnostics := rootSourcesUnlistedDiagnostics([]RootScope{scope}, nil)
+	diagnostics := rootSourcesUnlistedDiagnostics([]RootScope{scope}, nil, nil)
 
 	if len(diagnostics) != 1 {
 		t.Fatalf("diagnostics = %+v; want one", diagnostics)
@@ -53,7 +53,7 @@ func TestTheRootDiagnosticNamesTheRootTheCountAndTheLimit(t *testing.T) {
 	if got.Code != DiagRootSourcesUnlisted || got.Path != "b" {
 		t.Errorf("code %q path %q; want %q for root b", got.Code, got.Path, DiagRootSourcesUnlisted)
 	}
-	for _, want := range []string{`"b"`, "3", "tsconfig.json", "Coach reads each tsconfig.json under a root, and the configs they reference."} {
+	for _, want := range []string{`"b"`, "3", "tsconfig.json", "Without --worktree, Coach reads tsconfig files from the committed HEAD"} {
 		if !strings.Contains(got.Message, want) {
 			t.Errorf("message %q does not contain %q", got.Message, want)
 		}

@@ -41,7 +41,7 @@ var _ = Describe("The words of project_roots_empty for a Go root with no module 
 		commitFile(repo, "project.json", moduleAbovePolicy)
 
 		Expect(messageFor(repo)).To(Equal("the policy's roots [pkg] hold no Go module: no go.mod sits at or under them, and a go.mod sits above them (go.mod): " +
-			"a root inside that module is not read: " + reading + ", so name the module's directory as the root, or add a go.mod at or under [pkg]; " + closing))
+			"a root inside that module is not read: " + reading + ", so name the module's directory as the root in the policy; adding a go.mod at or under [pkg] changes the Go build, because go.mod is the Go build's file; " + closing))
 	})
 
 	It("says, with more than one go.mod above the roots, that a root inside those modules is not read, and gives the remedy", func() {
@@ -53,6 +53,6 @@ var _ = Describe("The words of project_roots_empty for a Go root with no module 
 		commitFile(repo, "project.json", nestedAbovePolicy)
 
 		Expect(messageFor(repo)).To(Equal("the policy's roots [svc/pkg] hold no Go module: no go.mod sits at or under them, and go.mod files sit above them (svc/go.mod, go.mod): " +
-			"a root inside those modules is not read: " + reading + ", so name a module's directory as the root, or add a go.mod at or under [svc/pkg]; " + closing))
+			"a root inside those modules is not read: " + reading + ", so name a module's directory as the root in the policy; adding a go.mod at or under [svc/pkg] changes the Go build, because go.mod is the Go build's file; " + closing))
 	})
 })
