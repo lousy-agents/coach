@@ -65,3 +65,29 @@ func repositoryRelative(repoRoot, path string) string {
 	}
 	return filepath.ToSlash(relative)
 }
+
+// rootLeavingRepository is the repository path of a selected root that, with every link followed, is not inside the repository,
+// or "" when it is. A repository that does not resolve is refused as its own root.
+func rootLeavingRepository(repoRoot, selected string) string {
+	repoReal, resolvable := realRepositoryRoot(repoRoot)
+	if !resolvable || !withinRealPath(repoReal, selected) {
+		return repositoryRelative(repoRoot, selected)
+	}
+	return ""
+}
+
+// compilerLeavingRepository is the repository path of the first link under the compiler installed for a project, in its package
+// and in the native package beside it, that leads outside the repository, or "" when none does.
+func compilerLeavingRepository(repoRoot, manifestDir string) string {
+	repoReal, resolvable := realRepositoryRoot(repoRoot)
+	if !resolvable {
+		return repositoryRelative(repoRoot, manifestDir)
+	}
+	compiler := filepath.Join(manifestDir, "node_modules", "typescript")
+	for _, dir := range []string{compiler, nativePackageDirNextTo(compiler)} {
+		if leaving := linkLeavingRepository(repoReal, dir); leaving != "" {
+			return repositoryRelative(repoRoot, leaving)
+		}
+	}
+	return ""
+}

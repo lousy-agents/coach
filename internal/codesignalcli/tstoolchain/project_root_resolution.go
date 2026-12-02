@@ -8,21 +8,17 @@ import (
 
 func resolveProjectRoot(worktreeRoot, root string) projectRootOutcome {
 	outcome := projectRootOutcome{root: root}
-	repoReal, resolvable := realRepositoryRoot(worktreeRoot)
 	selected := SelectedRootAbs(worktreeRoot, root)
-	if !resolvable || !withinRealPath(repoReal, selected) {
-		return outcome.refused(repositoryRelative(worktreeRoot, selected))
+	if link := rootLeavingRepository(worktreeRoot, selected); link != "" {
+		return outcome.refused(link)
 	}
 	manifestDir, ok := NearestPackageJSONDir(selected, worktreeRoot)
 	if !ok {
 		return outcome
 	}
 	outcome.manifestDir = manifestDir
-	if leaving := linkLeavingRepository(repoReal, filepath.Join(manifestDir, "node_modules", "typescript")); leaving != "" {
-		return outcome.refused(repositoryRelative(worktreeRoot, leaving))
-	}
-	if leaving := linkLeavingRepository(repoReal, nativePackageDirNextTo(filepath.Join(manifestDir, "node_modules", "typescript"))); leaving != "" {
-		return outcome.refused(repositoryRelative(worktreeRoot, leaving))
+	if link := compilerLeavingRepository(worktreeRoot, manifestDir); link != "" {
+		return outcome.refused(link)
 	}
 
 	manifestFields, manifestUnreadable := readPackageJSONTypescriptFields(manifestDir)
