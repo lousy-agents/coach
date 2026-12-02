@@ -12,15 +12,11 @@ import (
 
 const untracedRouteGapCode = "ts_reachability_untraced_route_receiver_gap"
 
-// untracedRouteMessage names the file, the call and its line, and only the remedies a row shows to work: committing
-// express's type declarations where the file could not see them, and otherwise running without the strict flag or removing
-// required_layer, which turns the bypass search off.
-func untracedRouteMessage(file, call string, line int, expressTypesVisible bool) string {
-	found := file + ": " + call + " at line " + strconv.Itoa(line) + " registers handlers on a receiver that could not be traced to express, so they were not searched. "
-	if expressTypesVisible {
-		return found + "To clear this, run without --fail-on-incomplete-coverage, or remove required_layer, which turns the bypass search off."
-	}
-	return found + "To have them searched, commit express's type declarations to the repository; otherwise run without --fail-on-incomplete-coverage, or remove required_layer, which turns the bypass search off."
+// untracedRouteMessage names the file, the call and its line, and only the remedies a row shows to work. The gap is raised
+// only where the file can see express's types; where it cannot, the framework-types cause speaks for the file instead.
+func untracedRouteMessage(file, call string, line int) string {
+	return file + ": " + call + " at line " + strconv.Itoa(line) + " registers handlers on a receiver that could not be traced to express, so they were not searched. " +
+		"To clear this, run without --fail-on-incomplete-coverage, or remove required_layer, which turns the bypass search off."
 }
 
 func untracedSource(source ...string) string { return strings.Join(source, "\n") + "\n" }
@@ -52,7 +48,19 @@ func commitUntracedRouteLab(repo, name, source string, vendorExpress bool) {
 	installRealTypescriptCompiler(repo, true)
 }
 
-const tsExpressWithRouterIndexTS = "export interface Router {\n  get(path: string, ...handlers: Array<(req: unknown, res: unknown) => unknown>): void;\n}\n\nexport interface Express extends Router {}\n\nexport default function express(): Express {\n  return { get(): void {} };\n}\n"
+const tsExpressWithRouterIndexTS = "export interface Router {\n  get(path: string, ...handlers: Array<(req: unknown, res: unknown) => unknown>): void;\n  use(path: string, ...handlers: Array<(req: unknown, res: unknown, next: () => void) => unknown>): void;\n}\n\nexport interface Express extends Router {}\n\nexport default function express(): Express {\n  return { get(): void {}, use(): void {} };\n}\n"
+
+var anyServerSource = untracedSource(
+	`import express from "express";`,
+	``,
+	`export const app = express();`,
+	`function createUser(req: unknown, res: unknown): void {`,
+	`  console.log(req, res);`,
+	`}`,
+	`export function mount(server: any): void {`,
+	`  server.post("/users", createUser);`,
+	`}`,
+)
 
 var injectedRouterSource = untracedSource(
 	`import type { Router } from "express";`,
@@ -86,23 +94,77 @@ var _ = Describe("coach codesignal --project-language typescript names each rout
 		return decodeCoachReport(stdout), text, exitCode
 	}
 
-	It("names a router injected through a type-only import, leaves the bypass search incomplete, says so on the first screen and exits 3 under --fail-on-incomplete-coverage", func() {
-		report, text, exitCode := scan("pkg/handlers/register.ts", injectedRouterSource, false, "--fail-on-incomplete-coverage")
+	It("names a call on an any-typed receiver, leaves the bypass search incomplete, says so on the first screen and exits 3 under --fail-on-incomplete-coverage", func() {
+		report, text, exitCode := scan("pkg/handlers/register.ts", anyServerSource, true, "--fail-on-incomplete-coverage")
 
 		Expect(exitCode).To(Equal(3))
-		Expect(untracedRouteGaps(report)).To(Equal([]string{"pkg/handlers/register.ts: " + untracedRouteMessage("pkg/handlers/register.ts", `router.get("/users")`, 12, false)}))
+		Expect(untracedRouteGaps(report)).To(Equal([]string{"pkg/handlers/register.ts: " + untracedRouteMessage("pkg/handlers/register.ts", `server.post("/users")`, 8)}))
 		Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
 		firstScreen := strings.SplitN(string(text), "\n\n", 2)[0]
 		Expect(firstScreen).To(ContainSubstring("at least 1 route-shaped call on a receiver not traced to express was not searched"))
-		Expect(firstScreen).To(ContainSubstring("pkg/handlers/register.ts: router.get(\"/users\") at line 12"), "the first screen names the file")
+		Expect(firstScreen).To(ContainSubstring("pkg/handlers/register.ts: server.post(\"/users\") at line 8"), "the first screen names the file")
 		Expect(firstScreen).NotTo(ContainSubstring("route handler was not searched"), "the untraced call is not counted with the handlers the search did not enter")
 	})
 
+	It("leaves a router injected through a type-only import, with express's types absent, to the framework-types cause alone", func() {
+		report, _, exitCode := scan("pkg/handlers/register.ts", injectedRouterSource, false, "--fail-on-incomplete-coverage")
+
+		Expect(exitCode).To(Equal(3))
+		Expect(untracedRouteGaps(report)).To(BeEmpty(), "the file cannot see express's types, so the framework cause speaks for it")
+		Expect(frameworkTypesMessages(report)).To(Equal([]string{
+			"types for express were not available to the scan (imported by pkg/handlers/register.ts); routes registered on it were not searched",
+		}))
+	})
+
+	DescribeTable("counts a re-export or a require of express as an import of it, so missing types are not a complete scan",
+		func(importer, barrel, barrelSource, routes string) {
+			repo := newTempGitRepo()
+			commitUntracedRouteLab(repo, "pkg/handlers/r.ts", routes, false)
+			if barrel != "" {
+				commitFile(repo, barrel, barrelSource)
+			}
+			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--no-interactive", "--format=json", "--fail-on-incomplete-coverage")
+
+			Expect(exitCode).To(Equal(3), "stderr: %s stdout: %.1500s", stderr, stdout)
+			Expect(frameworkTypesMessages(decodeCoachReport(stdout))).To(Equal([]string{
+				"types for express were not available to the scan (imported by " + importer + "); routes registered on it were not searched",
+			}))
+		},
+		Entry("a barrel that re-exports express's default export by name", "pkg/lib/http.ts",
+			"pkg/lib/http.ts", "export { default as express } from \"express\";\n",
+			untracedSource(
+				`import { express } from "../lib/http";`,
+				`import { PrismaClient } from "@prisma/client";`,
+				``,
+				`const prisma = new PrismaClient();`,
+				`const app = express();`,
+				`export async function getUsers(req: unknown, res: unknown): Promise<void> {`,
+				`  await prisma.user.findMany();`,
+				`  console.log(req, res);`,
+				`}`,
+				`app.get("/users", getUsers);`,
+			)),
+		Entry("a barrel that re-exports everything from express", "pkg/lib/http.ts",
+			"pkg/lib/http.ts", "export * from \"express\";\n",
+			untracedSource(
+				`import { Router } from "../lib/http";`,
+				``,
+				`export const router = Router();`,
+			)),
+		Entry("a CommonJS require of express in a TypeScript file", "pkg/handlers/r.ts", "", "",
+			untracedSource(
+				`declare function require(name: string): any;`,
+				`const express = require("express");`,
+				``,
+				`export const app = express();`,
+			)),
+	)
+
 	DescribeTable("a route-shaped call on an untraced receiver in a file that imports express is named",
 		func(source, call string, line int) {
-			report, _, _ := scan("pkg/handlers/register.ts", source, false)
+			report, _, _ := scan("pkg/handlers/register.ts", source, true)
 
-			Expect(untracedRouteGaps(report)).To(Equal([]string{"pkg/handlers/register.ts: " + untracedRouteMessage("pkg/handlers/register.ts", call, line, false)}))
+			Expect(untracedRouteGaps(report)).To(Equal([]string{"pkg/handlers/register.ts: " + untracedRouteMessage("pkg/handlers/register.ts", call, line)}))
 		},
 		Entry("an app passed in as any, with a named handler", untracedSource(
 			`import express from "express";`,
@@ -138,6 +200,15 @@ var _ = Describe("coach codesignal --project-language typescript names each rout
 			`  server.get("*", notFound);`,
 			`}`,
 		), `server.get("*")`, 8),
+		Entry("a superagent delete with a slash path and a callback, a known residual false alarm", untracedSource(
+			`import express from "express";`,
+			``,
+			`export const app = express;`,
+			`declare const superagent: any;`,
+			`export function remove(): void {`,
+			`  superagent.delete("/x", (err: unknown) => console.log(err));`,
+			`}`,
+		), `superagent.delete("/x")`, 6),
 		Entry("a cache key that starts with a slash, the known residual false alarm of a check that cannot see types", untracedSource(
 			`import express from "express";`,
 			``,
@@ -181,6 +252,43 @@ var _ = Describe("coach codesignal --project-language typescript names each rout
 			`declare const redis: any;`,
 			`redis.get("k", (err: unknown, value: unknown) => console.log(err, value));`,
 		), false),
+		Entry("for a use with a path on a receiver whose express types have use", "pkg/handlers/static.ts", untracedSource(
+			`import express from "express";`,
+			``,
+			`const app = express();`,
+			`function serveStatic(req: unknown, res: unknown, next: () => void): void {`,
+			`  console.log(req, res);`,
+			`  next();`,
+			`}`,
+			`app.use("/static", serveStatic);`,
+		), true),
+		Entry("for a path held in a variable on an any-typed receiver", "pkg/handlers/variable.ts", untracedSource(
+			`import express from "express";`,
+			``,
+			`export const app = express;`,
+			`const routePath = "/users";`,
+			`function list(req: unknown, res: unknown): void {`,
+			`  console.log(req, res);`,
+			`}`,
+			`export function mount(server: any): void {`,
+			`  server.get(routePath, list);`,
+			`}`,
+		), true),
+		Entry("for an http.get with a URL in a variable and a callback", "pkg/handlers/http.ts", untracedSource(
+			`import express from "express";`,
+			``,
+			`export const app = express;`,
+			`declare const http: any;`,
+			`const url = "https://example.com/users";`,
+			`http.get(url, (res: unknown) => console.log(res));`,
+		), true),
+		Entry("for a request.get with a full URL and a callback", "pkg/handlers/request.ts", untracedSource(
+			`import express from "express";`,
+			``,
+			`export const app = express;`,
+			`declare const request: any;`,
+			`request.get("https://example.com/users", (err: unknown, res: unknown) => console.log(err, res));`,
+		), true),
 		Entry("for an HTTP client's get with a config object", "pkg/handlers/client.ts", untracedSource(
 			`import express from "express";`,
 			``,
@@ -243,7 +351,7 @@ var _ = Describe("coach codesignal --project-language typescript names each rout
 		), true, "--fail-on-incomplete-coverage")
 
 		Expect(frameworkTypesMessages(report)).To(BeEmpty(), "express's types are vendored, so only the untraced call is incomplete")
-		Expect(untracedRouteGaps(report)).To(Equal([]string{"pkg/handlers/register.ts: " + untracedRouteMessage("pkg/handlers/register.ts", `server.post("/users")`, 8, true)}))
+		Expect(untracedRouteGaps(report)).To(Equal([]string{"pkg/handlers/register.ts: " + untracedRouteMessage("pkg/handlers/register.ts", `server.post("/users")`, 8)}))
 		Expect(exitCode).To(Equal(3))
 	})
 
