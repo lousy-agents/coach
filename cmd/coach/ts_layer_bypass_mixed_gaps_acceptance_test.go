@@ -32,29 +32,6 @@ var _ = Describe("The TypeScript bypass bound holds beside another gap and under
 		skipWithoutRealTypeScriptCompiler()
 	})
 
-	When("one handler calls a helper and another handler is an inline arrow function", func() {
-		It("reads bounded, keeps the warning for the unsearched handler, states the helper bound, and makes no all-clear claim", func() {
-			repo := boundedBypassRepo(map[string]string{
-				"pkg/handlers/users.ts":  tsBoundedHelperHandlerFile,
-				"pkg/util/users.ts":      tsBoundedHelperFile,
-				"pkg/handlers/inline.ts": tsInlineArrowHandlerFile,
-			})
-
-			text, report, exitCode := scan(repo)
-
-			Expect(exitCode).To(Equal(0), "the search ran to the end, so the gate does not fire")
-			Expect(containsProjectModelDiagnosticCode(report.ProjectCoverage.Diagnostics, "ts_reachability_local_call_not_followed_gap")).To(BeTrue(), "%+v", report.ProjectCoverage.Diagnostics)
-			Expect(containsProjectModelDiagnosticCode(report.ProjectCoverage.Diagnostics, "ts_reachability_unresolved_handler_gap")).To(BeTrue(), "%+v", report.ProjectCoverage.Diagnostics)
-			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("bounded"), "a helper call was left unfollowed, whatever else was")
-			Expect(diagnosticKinds(report)).To(ContainElement("project_layer_bypass_coverage_incomplete"), "the inline handler was never searched")
-			screen := firstScreenOf(string(text))
-			Expect(screen).To(ContainSubstring("project coverage: bounded"), "%s", screen)
-			Expect(screen).To(ContainSubstring("; calls through helper functions were not searched"), "%s", screen)
-			Expect(string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
-			Expect(string(text)).NotTo(ContainSubstring("no direct layer bypass found"), "%s", text)
-		})
-	})
-
 	When("the search was cut short and the helper files carry calls the walk leaves unfollowed", func() {
 		It("is incomplete, exits 3, and keeps the incomplete-coverage warning", func() {
 			repo := boundedBypassRepo(map[string]string{

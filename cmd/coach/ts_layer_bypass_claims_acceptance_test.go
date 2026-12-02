@@ -36,27 +36,6 @@ var _ = Describe("The TypeScript bypass claims are printed only where the search
 		skipWithoutRealTypeScriptCompiler()
 	})
 
-	When("a handler is an inline arrow function that was never searched", func() {
-		It("keeps main's reading: bypass phase complete, the incomplete-coverage warning, and no all-clear anywhere", func() {
-			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsInlineArrowHandlerFile})
-
-			text, jsonOut, exitCode := scan(repo)
-
-			report := decodeCoachReport(jsonOut)
-			Expect(exitCode).To(Equal(0))
-			Expect(containsProjectModelDiagnosticCode(report.ProjectCoverage.Diagnostics, "ts_reachability_unresolved_handler_gap")).To(BeTrue(), "the arrow handler is the gap: %+v", report.ProjectCoverage.Diagnostics)
-			Expect(bypassValue(jsonOut)).To(Equal("complete"), "only a left-unfollowed local call makes a search bounded")
-			var kinds []string
-			for _, diagnostic := range report.Diagnostics {
-				kinds = append(kinds, diagnostic.Kind)
-			}
-			Expect(kinds).To(ContainElement("project_layer_bypass_coverage_incomplete"), "the warning main emits for a handler that went unsearched")
-			Expect(string(text)).NotTo(ContainSubstring(noDirectBypass), "the handler's body was never read: %s", text)
-			Expect(string(text)).NotTo(ContainSubstring(noDirectLayerBypass), "%s", text)
-			Expect(firstScreenOf(string(text))).NotTo(ContainSubstring("project coverage: bounded"), "%s", firstScreenOf(string(text)))
-		})
-	})
-
 	When("the search was cut short because the required layer matches nothing", func() {
 		It("exits 3 and says no all-clear on the first screen or in the verdict", func() {
 			repo := boundedBypassRepo(map[string]string{"pkg/handlers/bypass.ts": tsHandlersBypassFile})

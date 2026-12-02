@@ -1,0 +1,123 @@
+package main
+
+import (
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/lousy-agents/coach/pkg/codesignal"
+)
+
+// A route handler whose body the search never entered (an inline function) is not a bounded search: the report must say the
+// search is incomplete, count the handlers it did not enter, and make no all-clear claim (#1136, Key B's blocker on the third
+// head). A named handler that reaches the layer through a helper stays bounded (ts_layer_bypass_helper_bound_acceptance_test.go).
+var _ = Describe("A route handler the bypass search never entered makes the search incomplete", Label("ts-project-backend"), func() {
+	const oneHandler = "1 route handler was not searched (an inline function the search does not enter)"
+	const twoHandlers = "2 route handlers were not searched (inline functions the search does not enter)"
+	const helperClause = "calls through helper functions were not searched"
+
+	const tsSecondInlineArrowHandlerFile = "import { PrismaClient } from \"@prisma/client\";\n\nconst prisma = new PrismaClient();\n\ninterface App {\n  post(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\n\napp.post(\"/orders\", async (req, res) => {\n  const orders = await prisma.order.findMany();\n  console.log(orders, req, res);\n});\n"
+
+	scan := func(repo string, extra ...string) (text []byte, report *codesignal.Report, exitCode int) {
+		args := append([]string{"--project-config", "project.json", "--project-language", "typescript"}, extra...)
+		jsonOut, _, exitCode := runCoachCodesignalBaselineRaw(repo, append(append([]string{}, args...), "--format=json")...)
+		text, _, _ = runCoachCodesignalBaselineRaw(repo, append(append([]string{}, args...), "--format=text")...)
+		return text, decodeCoachReport(jsonOut), exitCode
+	}
+	expectNoAllClear := func(text []byte) {
+		ExpectWithOffset(1, string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
+		ExpectWithOffset(1, string(text)).NotTo(ContainSubstring("no direct layer bypass found"), "%s", text)
+	}
+
+	BeforeEach(func() {
+		skipWithoutRealTypeScriptCompiler()
+	})
+
+	When("the only handler is an inline arrow function with a direct call to the data layer", func() {
+		It("is incomplete, names the handler it did not enter on the first screen, makes no all-clear claim, and exits 3 under the flag", func() {
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsInlineArrowHandlerFile})
+
+			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
+
+			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"), "neither complete nor bounded: the body was never read")
+			screen := firstScreenOf(string(text))
+			Expect(screen).To(ContainSubstring("project coverage: INCOMPLETE"), "%s", screen)
+			Expect(screen).To(ContainSubstring("layer bypass: checks only calls in the handler's own body; "+oneHandler), "%s", screen)
+			expectNoAllClear(text)
+		})
+
+		It("exits 0 without the flag, as for any incomplete project coverage, and still says so", func() {
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsInlineArrowHandlerFile})
+
+			text, report, exitCode := scan(repo)
+
+			Expect(exitCode).To(Equal(0))
+			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler))
+		})
+	})
+
+	When("two handlers are inline arrow functions", func() {
+		It("counts both", func() {
+			repo := boundedBypassRepo(map[string]string{
+				"pkg/handlers/users.ts":  tsInlineArrowHandlerFile,
+				"pkg/handlers/orders.ts": tsSecondInlineArrowHandlerFile,
+			})
+
+			text, _, _ := scan(repo, "--fail-on-incomplete-coverage")
+
+			Expect(firstScreenOf(string(text))).To(ContainSubstring(twoHandlers), "%s", firstScreenOf(string(text)))
+		})
+	})
+
+	When("one handler calls a helper and another is an inline arrow function", func() {
+		It("is incomplete, and the first screen says both what the bound left unsearched and which handler was not entered", func() {
+			repo := boundedBypassRepo(map[string]string{
+				"pkg/handlers/users.ts":  tsBoundedHelperHandlerFile,
+				"pkg/util/users.ts":      tsBoundedHelperFile,
+				"pkg/handlers/inline.ts": tsInlineArrowHandlerFile,
+			})
+
+			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
+
+			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"), "an unentered handler is not the bounded case, whatever else was left unfollowed")
+			screen := firstScreenOf(string(text))
+			Expect(screen).To(ContainSubstring("; "+helperClause), "%s", screen)
+			Expect(screen).To(ContainSubstring("; "+oneHandler), "%s", screen)
+			expectNoAllClear(text)
+		})
+	})
+
+	When("a handler that calls the helper is the only handler", func() {
+		It("stays bounded and exits 0 under the flag, with no unsearched-handler statement", func() {
+			repo := boundedBypassRepo(map[string]string{
+				"pkg/handlers/users.ts": tsBoundedHelperHandlerFile,
+				"pkg/util/users.ts":     tsBoundedHelperFile,
+			})
+
+			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
+
+			Expect(exitCode).To(Equal(0), "stdout: %.600s", text)
+			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("bounded"))
+			Expect(string(text)).NotTo(ContainSubstring("was not searched ("), "no handler went unentered: %s", text)
+			Expect(string(text)).NotTo(ContainSubstring("were not searched ("), "%s", text)
+		})
+	})
+
+	When("a named handler with a direct call sits beside an inline arrow function", func() {
+		It("still reports the finding, and the search is incomplete", func() {
+			repo := boundedBypassRepo(map[string]string{
+				"pkg/handlers/bypass.ts": tsHandlersBypassFile,
+				"pkg/handlers/inline.ts": tsInlineArrowHandlerFile,
+			})
+
+			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
+
+			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+			Expect(projectChangeRuleIDs(report.ProjectChanges)).To(HaveKey("architecture.layer_bypass"), "a witness the search found is still reported")
+			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler))
+		})
+	})
+})
