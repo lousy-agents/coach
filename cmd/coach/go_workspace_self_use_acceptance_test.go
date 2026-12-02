@@ -63,6 +63,47 @@ var _ = Describe("a go.work's use entries draw project_root_ambiguous only for a
 		message := goProjectDiagnosticMessage(stdout, "project_root_ambiguous")
 		Expect(message).To(ContainSubstring("which holds its own go.work (a/go.work)"), "the message names the nested go.work's path: %s", message)
 		Expect(message).To(ContainSubstring("The files under a are still analysed"), "the message says what Coach did about the files: %s", message)
+		Expect(message).To(ContainSubstring("the use entry in go.work names a, which holds its own go.work (a/go.work)"), "the message names the go.work that holds the use entry: %s", message)
+		Expect(message).To(ContainSubstring("Either edit can break the build, so run go build ./... at the root and inside a after it"), "the message says when the build can break: %s", message)
+	})
+
+	It("names the go.work that holds the use entry, once, when two workspaces name the same nested directory", func() {
+		repo := newTempGitRepo()
+		commitFile(repo, "go.mod", goModuleFile)
+		commitFile(repo, "a/go.mod", "module example.com/app/a\n\ngo 1.25\n")
+		commitFile(repo, "a/go.work", "go 1.25\n\nuse .\n")
+		commitFile(repo, "b/go.mod", "module example.com/app/b\n\ngo 1.25\n")
+		commitFile(repo, "b/go.work", "go 1.25\n\nuse ../a\n")
+		commitFile(repo, "go.work", "go 1.25\n\nuse ./a\n")
+		commitFile(repo, "project.json", `{"schema_version":"1","roots":["."]}`+"\n")
+
+		stdout := runGoScanJSON(repo)
+		ambiguous := 0
+		for _, code := range coverageDiagnosticCodes(stdout) {
+			if code == "project_root_ambiguous" {
+				ambiguous++
+			}
+		}
+		Expect(ambiguous).To(Equal(1), "two use entries that name one nested go.work draw one diagnostic")
+		Expect(goProjectDiagnosticMessage(stdout, "project_root_ambiguous")).To(ContainSubstring("the use entry in go.work names a,"), "the message says which go.work holds the use entry")
+	})
+
+	It("refuses --suggest-project-config for a nested go.work, naming it and saying that suggest writes no policy", func() {
+		repo := newTempGitRepo()
+		commitFile(repo, "go.mod", goModuleFile)
+		commitFile(repo, "a/go.mod", "module example.com/app/a\n\ngo 1.25\n")
+		commitFile(repo, "a/go.work", "go 1.25\n\nuse ./x\n")
+		commitFile(repo, "a/x/go.mod", "module example.com/app/a/x\n\ngo 1.25\n")
+		commitFile(repo, "a/x/x.go", "package x\n\nfunc X() {}\n")
+		commitFile(repo, "b/go.mod", "module example.com/app/b\n\ngo 1.25\n")
+		commitFile(repo, "b/b.go", "package b\n\nfunc B() {}\n")
+		commitFile(repo, "go.work", "go 1.25\n\nuse (\n\t./a\n\t./b\n)\n")
+
+		_, stderr, exitCode := runCoachSuggest(repo, "--baseline", "--suggest-project-config")
+		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring("the packages under a belong to two workspaces"), "the refusal names the nested go.work's packages: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring("cannot pick one root for them, so it writes no policy"), "the refusal says why suggest cannot choose: %s", stderr)
+		Expect(string(stderr)).NotTo(ContainSubstring("still analysed"), "suggest analyses nothing, so the refusal must not say the files are analysed: %s", stderr)
 	})
 
 	It("keeps project_root_duplicate for two spellings of one directory, distinct from project_root_ambiguous", func() {
