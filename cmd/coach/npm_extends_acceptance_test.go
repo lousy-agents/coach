@@ -155,7 +155,7 @@ var _ = Describe("A tsconfig that extends an npm package names that cause (relea
 		}
 		Expect(messages).To(ContainElement(And(
 			ContainSubstring("a/tsconfig.json extends '@team/shared-config/tsconfig.base.json', which is in an npm package."),
-			ContainSubstring("The scan analysed 1 file in all, using only the settings Coach could read."),
+			ContainSubstring("The project analysis read 1 file, using only the settings Coach could read."),
 		)), "a count for the whole scan, not for project a: %v", messages)
 		Expect(strings.Join(messages, " ")).NotTo(ContainSubstring("project rules ran"), "project a analysed nothing")
 		Expect(exitCode).To(Equal(3))

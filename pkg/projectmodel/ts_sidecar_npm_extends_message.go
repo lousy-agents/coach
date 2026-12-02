@@ -24,17 +24,18 @@ func looksLikeRelativeFile(spec string) bool {
 	return strings.HasSuffix(spec, ".json") && !strings.Contains(spec, "/")
 }
 
-// analysedClause says what the whole scan analysed with the settings it could read. The count is the model's, not one project's,
-// so the sentence says "in all" and names no project and no rule. A model that carries no count says nothing.
+// analysedClause says how many files the project analysis read with the settings it could. The count is the project analysis's own,
+// the one project_coverage reports, so the sentence names that analysis, and no project and no rule. A model that carries no count
+// says nothing.
 func analysedClause(counts map[string]int) string {
 	analysed, counted := counts["files_analyzed"]
 	switch {
 	case !counted:
 		return ""
 	case analysed == 0:
-		return "The scan analysed no file with the settings Coach could read."
+		return "The project analysis read no file with the settings Coach could read."
 	case analysed == 1:
-		return "The scan analysed 1 file in all, using only the settings Coach could read."
+		return "The project analysis read 1 file, using only the settings Coach could read."
 	}
-	return fmt.Sprintf("The scan analysed %d files in all, using only the settings Coach could read.", analysed)
+	return fmt.Sprintf("The project analysis read %d files, using only the settings Coach could read.", analysed)
 }
