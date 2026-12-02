@@ -10,7 +10,7 @@ import (
 )
 
 // unsupportedGlobalPin is the closing paragraph of every unsupported-TypeScript wording: what the pin is, and how to undo it.
-const unsupportedGlobalPin = "That is a global mise pin: a bare tsc outside projects with their own pin becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed: https://mise.jdx.dev/getting-started.html"
+const unsupportedGlobalPin = "That is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed: https://mise.jdx.dev/getting-started.html"
 
 // UnsupportedTypescriptGuidance is what Coach tells a user whose installed TypeScript is outside the supported set and
 // who has no supported compiler to scan with. declared is the project's declared range, or "" when the project declares
