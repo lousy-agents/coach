@@ -11,6 +11,8 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	"github.com/onsi/ginkgo/v2/types"
 	. "github.com/onsi/gomega"
+
+	"github.com/lousy-agents/coach/internal/codesignalcli/worktreeoverlay"
 )
 
 const rootsEmptyCausePolicy = `{"schema_version":"1","roots":["."],"layers":[{"name":"handlers","prefixes":["pkg/handlers"]}],"forbidden_imports":[]}` + "\n"
@@ -138,6 +140,16 @@ var _ = Describe("project_roots_empty names what was observed, not only that fil
 		Entry("under vendor", "vendor/x/x.go"),
 		Entry("under a directory named with a leading dot", ".hidden/x/x.go"),
 	)
+
+	When("the only Go file is under testdata and the working tree holds it too large to read (#1080)", func() {
+		It("still names the directories the Go tool does not read as the cause, which does not depend on the file being selected for analysis", func() {
+			repo := newTempGitRepo()
+			commitFiles(repo, map[string]string{"go.mod": goModuleFile, "testdata/x/x.go": "package x\n", "project.json": rootsEmptyCausePolicy})
+			Expect(os.Truncate(filepath.Join(repo, "testdata", "x", "x.go"), worktreeoverlay.MaxFileBytes+1)).To(Succeed())
+
+			Expect(scanMessage(repo, "--worktree")).To(Equal(goRoots + "hold Go source only under directories the Go tool does not read (testdata, vendor, or a name that starts with a dot), so none of it was read: " + goClosing))
+		})
+	})
 
 	When("a Go file under testdata and one the Go tool would read both have their read permission removed", func() {
 		It("names only the file the Go tool would read", func() {

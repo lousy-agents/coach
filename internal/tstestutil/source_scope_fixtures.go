@@ -135,12 +135,12 @@ func SourceScopeFixtures() []SourceScopeFixture {
 			Labels: map[string]string{"src/app.ts": "P", "other/o.ts": "O", "cfg/src/c.ts": "O"},
 		},
 		{
-			Name: "an extends target the project analysis is not sent, because its name does not start with tsconfig, is unresolved, so the config's own patterns apply (#628)",
+			Name: "an extends target whose name does not start with tsconfig is applied, so its include applies and the config's own exclude applies too (#1095)",
 			Tsconfig: map[string]string{
 				"tsconfig.json": `{"extends":"./base.json","exclude":["test"]}`,
 				"base.json":     `{"include":["src"]}`,
 			},
-			Labels: map[string]string{"src/app.ts": "P", "other/o.ts": "P", "test/app.ts": "O"},
+			Labels: map[string]string{"src/app.ts": "P", "other/o.ts": "O", "test/app.ts": "O"},
 		},
 		{
 			Name: "an npm extends partway up a chain leaves the include the config before it declares (#628)",
@@ -345,6 +345,61 @@ func SourceScopeFixtures() []SourceScopeFixture {
 				"c/tsconfig.json": `{"include":["cfg"]}`,
 			},
 			Labels: map[string]string{"a/.config/c.ts": "P", "b/.config/c.ts": "P", "c/cfg/c.ts": "P", "a/other/o.ts": "O"},
+		},
+		{
+			Name: "a dot directory named in include is a directory whatever follows its leading dot (#1122)",
+			Tsconfig: map[string]string{
+				"a/tsconfig.json": `{"include":[".config.d"]}`,
+				"b/tsconfig.json": `{"include":[".config.ts"]}`,
+				"c/tsconfig.json": `{"include":[".a.b"]}`,
+				"tsconfig.json":   `{"include":["x/.config.d"]}`,
+			},
+			Labels: map[string]string{
+				"a/.config.d/c.ts": "P", "a/o.ts": "O", "b/.config.ts/c.ts": "P", "b/z.ts": "O",
+				"c/.a.b/c.ts": "P", "c/z.ts": "O", "x/.config.d/c.ts": "P", "x/z.ts": "O",
+			},
+		},
+		{
+			Name: "an include that names a dotfile selects that file, wherever it sits (#1137)",
+			Tsconfig: map[string]string{
+				"tsconfig.json":   `{"include":[".eslintrc.ts","src/.hidden.ts"]}`,
+				"x/tsconfig.json": `{"include":[".c.ts"]}`,
+			},
+			Labels: map[string]string{
+				".eslintrc.ts": "P", "z.ts": "O", "src/.hidden.ts": "P", "src/z.ts": "O", "x/.c.ts": "P", "x/z.ts": "O",
+			},
+		},
+		{
+			Name: "a dotfile named beside a directory in include is selected with it (#1137)",
+			Tsconfig: map[string]string{
+				"tsconfig.json": `{"include":["src",".x.ts"]}`,
+			},
+			Labels: map[string]string{".x.ts": "P", "src/a.ts": "P", "z.ts": "O"},
+		},
+		{
+			Name: "a wildcard in a dot-leading component selects the files and the directories it matches (#1137)",
+			Tsconfig: map[string]string{
+				"a/tsconfig.json": `{"include":[".c?"]}`,
+				"b/tsconfig.json": `{"include":[".c*"]}`,
+				"c/tsconfig.json": `{"include":["src/.h*"]}`,
+			},
+			Labels: map[string]string{
+				"a/.cx/f.ts": "P", "a/.cd.ts": "P", "a/z.ts": "O", "b/.cfg/f.ts": "P", "b/.c.ts": "P", "b/z.ts": "O",
+				"c/src/.hid/f.ts": "P", "c/src/.h.ts": "P", "c/src/z.ts": "O",
+			},
+		},
+		{
+			Name: "a dot-leading wildcard also selects the files and directories whose name starts as it does (#1137)",
+			Tsconfig: map[string]string{
+				"a/tsconfig.json": `{"include":[".c?"]}`,
+				"b/tsconfig.json": `{"include":[".c?.ts"]}`,
+				"c/tsconfig.json": `{"include":[".*.ts"]}`,
+			},
+			Labels: map[string]string{
+				"a/.cxyz.ts": "P", "a/.cdx/e.ts": "P", "a/.cd.d/h.ts": "P", "a/.cdq/i.ts": "P", "a/z.ts": "O",
+				"b/.cf.ts": "P", "b/.cfx.ts": "P", "b/.cf.ts.d/q.ts": "P", "b/z.ts": "O",
+				"c/.a.ts": "P", "c/.b/c.ts": "P", "c/z.ts": "O",
+			},
 		},
 		{
 			Name: "a reference that leaves the repository, or names no config, selects nothing, and a cycle is not an error (#628)",

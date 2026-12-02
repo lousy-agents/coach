@@ -1,3 +1,4 @@
+import { findExtendsCycles } from "./extends-cycles.js";
 import { cycleDiagnostics } from "./reference-cycles.js";
 import { judgeReference, referencesOf } from "./reference-resolve.js";
 /**
@@ -36,7 +37,16 @@ export function discoverProjectConfigs(files, roots) {
         pending = [...next].filter((path) => !opened.has(path)).sort();
     }
     diagnostics.push(...cycleDiagnostics(graph));
-    return { paths: [...opened].sort(), diagnostics, complete };
+    const extendsCycles = findExtendsCycles([...opened], contentByPath, graph);
+    return withoutBlocked({ paths: [...opened], diagnostics, complete }, extendsCycles);
+}
+/** Drops the configs an extends cycle blocks from what is opened, and reports each cycle. */
+function withoutBlocked(discovery, cycles) {
+    return {
+        paths: discovery.paths.filter((path) => !cycles.blocked.has(path)).sort(),
+        diagnostics: [...discovery.diagnostics, ...cycles.diagnostics],
+        complete: discovery.complete && cycles.diagnostics.length === 0,
+    };
 }
 /** Reads one config's references: the configs the scan follows, what to report, and whether the model can still be complete. */
 function openConfig(config, contentB64, scope) {

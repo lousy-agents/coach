@@ -76,6 +76,19 @@ func dotDirControlRows() []parityRepository {
 	const sourceFile = "export const value = 1;\n"
 	return []parityRepository{
 		{
+			name: "a nested tsconfig with files [\"./c.ts\"] under an ordinary directory agrees: the sibling d.ts is not listed (#1116 control)",
+			files: map[string]string{
+				"tsconfig.json":     `{"include":["src/**/*"]}`,
+				"src/a.ts":          sourceFile,
+				"cfg/tsconfig.json": `{"files":["./c.ts"]}`,
+				"cfg/c.ts":          sourceFile,
+				"cfg/d.ts":          sourceFile,
+			},
+			roots:    []string{"."},
+			listed:   []string{"cfg/c.ts", "src/a.ts"},
+			labelled: []string{"cfg/c.ts", "src/a.ts"},
+		},
+		{
 			name: "exclude \"cfg/.\": the same layout under an ordinary directory agrees (#1116 control)",
 			files: map[string]string{
 				"tsconfig.json": `{"include":["**/*"],"exclude":["cfg/."]}`,
