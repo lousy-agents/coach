@@ -45,7 +45,7 @@ function resolveReference(fromConfig: string, reference: string): string | undef
   return /\.json$/i.test(reference) ? joined : `${joined === "" ? "" : `${joined}/`}tsconfig.json`;
 }
 
-function joinSegments(directory: string[], segments: readonly string[]): string | undefined {
+export function joinSegments(directory: string[], segments: readonly string[]): string | undefined {
   const parts = [...directory];
   for (const segment of segments) {
     if (segment === "" || segment === ".") continue;

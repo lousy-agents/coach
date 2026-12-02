@@ -11,4 +11,5 @@ export interface ReferenceScope {
 }
 export declare function judgeReference(config: string, reference: string, scope: ReferenceScope): ReferenceOutcome;
 export declare function referencesOf(contentB64: string | undefined): string[];
+export declare function joinSegments(directory: string[], segments: readonly string[]): string | undefined;
 //# sourceMappingURL=reference-resolve.d.ts.map
