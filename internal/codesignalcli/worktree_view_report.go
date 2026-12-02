@@ -61,12 +61,16 @@ func unreadableCause(reason string) string {
 func (v *WorktreeView) ConfigFiles() []string {
 	files := []string{}
 	for _, name := range v.outcome.Overlaid {
-		if projectmodel.IsConfigInput(name) && v.reads != nil && v.reads.wasOpened(name) {
+		if v.isConfigRead(name) {
 			files = append(files, name)
 		}
 	}
 	sort.Strings(files)
 	return files
+}
+
+func (v *WorktreeView) isConfigRead(name string) bool {
+	return (projectmodel.IsConfigInput(name) || v.extendsBases[name]) && v.reads != nil && v.reads.wasOpened(name)
 }
 
 // withWorktreeDiagnostics adds the diagnostics a worktree scan owes once the
