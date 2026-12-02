@@ -551,6 +551,14 @@ A range an install can satisfy, such as `~7.0.2`, with nothing installed gets no
 
 The global-pin paragraph says that a bare `tsc` outside projects with their own pin becomes 7.0.2, and how to undo it with `mise unuse -g npm:typescript`. The pin does not change the project's package.json, lockfile or node_modules.
 
+### Where the TypeScript compiler comes from
+
+Coach runs a TypeScript compiler from two places only: a mise install, or the project's own `node_modules/typescript`. It runs the project's own copy only when that path, with every link followed, stays inside the repository. A link on the way to the compiler, or in the compiler's package or its platform package, that leads outside the repository is not followed, and Coach does not run that compiler.
+
+When it declines a compiler of the project's own, the report says so and names the link nearest the repository root that leads out. The `--check-project` text reads `<path> leads outside the repository, so Coach did not run it`, and a scan that goes on with a compiler from mise carries the same sentence as a `project_compiler_not_run` warning in the readiness result and a `project_compiler_not_run` diagnostic in the report, so that using mise's compiler is never silent. Without a mise pin the compiler check fails and `--check-project` names the same link.
+
+A version range or an installed version that a report echoes is shown in full up to 100 characters, then cut with an ellipsis, so a long value cannot fill a report.
+
 ### A TypeScript project does not analyse JavaScript
 
 Coach analyses TypeScript only. A `tsconfig.json` with `allowJs` can list

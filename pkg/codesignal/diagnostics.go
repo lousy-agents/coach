@@ -52,6 +52,10 @@ const (
 	DiagKindProjectCoverageIncomplete     = "project_coverage_incomplete"
 	DiagKindProjectLifecycleIndeterminate = "project_lifecycle_indeterminate"
 	DiagKindWorktreeChangesNotAnalyzed    = "worktree_changes_not_analyzed"
+
+	// DiagKindProjectCompilerNotRun says the project's own compiler was refused, and a compiler of another origin was used. It is
+	// informational: nothing the scan should have analysed was skipped.
+	DiagKindProjectCompilerNotRun = "project_compiler_not_run"
 )
 
 // Diagnostic.Kind values EvaluateTypeScriptLayerViolations emits for import

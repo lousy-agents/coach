@@ -13,4 +13,7 @@ func (s *projectRootSummary) absorbUnreadableFile(outcome projectRootOutcome) {
 	if s.leavesRepository == "" {
 		s.leavesRepository = outcome.leavesRepository
 	}
+	if outcome.leavesRepository != "" {
+		s.refusals = append(s.refusals, ProjectRefusal{Path: outcome.leavesRepository, Cause: RefusalLeavesRepository})
+	}
 }

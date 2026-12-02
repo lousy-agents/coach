@@ -19,6 +19,7 @@ type projectRootSummary struct {
 	manifestFile        string
 	installedFile       string
 	leavesRepository    string
+	refusals            []ProjectRefusal
 	installedDir        string
 	firstManifestDir    string
 }

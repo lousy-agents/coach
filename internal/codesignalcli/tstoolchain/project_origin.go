@@ -37,6 +37,7 @@ type projectOriginContext struct {
 	manifestFile        string
 	installedFile       string
 	leavesRepository    string
+	refusals            []ProjectRefusal
 	hasManifest         bool
 }
 
@@ -63,6 +64,7 @@ func evaluateProjectOrigin(worktreeRoot string, roots []string) (originEvaluatio
 	ctx.manifestFile = summary.manifestFile
 	ctx.installedFile = summary.installedFile
 	ctx.leavesRepository = summary.leavesRepository
+	ctx.refusals = summary.refusals
 	ctx.hasManifest = summary.firstManifestDir != ""
 	return summary.evaluation(), ctx
 }

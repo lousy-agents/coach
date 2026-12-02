@@ -16,6 +16,10 @@ func renderReadinessWarningLine(b *strings.Builder, warning projectreadiness.War
 		b.WriteString(")\n")
 		return
 	}
+	if warning.Code == projectreadiness.WarnProjectCompilerNotRun {
+		fmt.Fprintf(b, "  %s (%s)\n", terminalText(warning.Code), terminalText(projectreadiness.RefusalSentence(warning.Root, warning.Cause)))
+		return
+	}
 	fmt.Fprintf(b, "  %s", terminalText(warning.Code))
 	if warning.Root != "" {
 		fmt.Fprintf(b, " (root=%s)", terminalText(warning.Root))

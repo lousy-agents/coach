@@ -31,15 +31,20 @@ func realRepositoryRoot(repoRoot string) (string, bool) {
 }
 
 // linkLeavingRepository is the first path at or under dir that is, or contains, a link that leads outside the repository, or
-// "" when none does. The walk does not follow a link: it asks where each one leads. A link that points nowhere reads
-// nothing, so it is not one that leaves.
+// "" when none does. A directory that is itself a link is resolved first and its target walked, because a walk does not enter
+// a root that is a link; the walk then asks where each link under it leads and does not follow one. A link that points nowhere
+// reads nothing, so it is not one that leaves.
 func linkLeavingRepository(repoReal, dir string) string {
-	if !withinRealPath(repoReal, dir) {
+	resolved, err := filepath.EvalSymlinks(dir)
+	if os.IsNotExist(err) {
+		return ""
+	}
+	if err != nil || !withinRealPath(repoReal, resolved) {
 		return dir
 	}
 	offender := ""
 	seen := 0
-	_ = filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+	_ = filepath.WalkDir(resolved, func(path string, entry fs.DirEntry, err error) error {
 		seen++
 		if os.IsNotExist(err) {
 			return nil
@@ -57,6 +62,27 @@ func linkLeavingRepository(repoReal, dir string) string {
 	return offender
 }
 
+// firstLinkLeaving is the link on the way from the repository root to path, the nearest to the root, that leads outside the
+// repository, or path itself when no single link on the way does. It names the link a user has to change.
+func firstLinkLeaving(repoReal, repoRoot, path string) string {
+	relative, err := filepath.Rel(repoRoot, path)
+	if err != nil {
+		return path
+	}
+	current := repoRoot
+	for _, element := range strings.Split(relative, string(filepath.Separator)) {
+		current = filepath.Join(current, element)
+		info, err := os.Lstat(current)
+		if err != nil {
+			return path
+		}
+		if info.Mode()&os.ModeSymlink != 0 && !withinRealPath(repoReal, current) {
+			return current
+		}
+	}
+	return path
+}
+
 // repositoryRelative is path as the repository names it, for a message.
 func repositoryRelative(repoRoot, path string) string {
 	relative, err := filepath.Rel(repoRoot, path)
@@ -64,6 +90,14 @@ func repositoryRelative(repoRoot, path string) string {
 		return path
 	}
 	return filepath.ToSlash(relative)
+}
+
+// repositoryPathOf is path as the repository names it, whether it is spelled from the repository root or from its real path.
+func repositoryPathOf(repoRoot, repoReal, path string) string {
+	if strings.HasPrefix(path, repoReal+string(filepath.Separator)) && !strings.HasPrefix(path, repoRoot+string(filepath.Separator)) {
+		return repositoryRelative(repoReal, path)
+	}
+	return repositoryRelative(repoRoot, path)
 }
 
 // rootLeavingRepository is the repository path of a selected root that, with every link followed, is not inside the repository,
@@ -76,18 +110,33 @@ func rootLeavingRepository(repoRoot, selected string) string {
 	return ""
 }
 
-// compilerLeavingRepository is the repository path of the first link under the compiler installed for a project, in its package
-// and in the native package beside it, that leads outside the repository, or "" when none does.
+// compilerLeavingRepository is the repository path of the link, under the compiler installed for a project or on the way to it,
+// that leads outside the repository, or "" when none does. Both packages are checked where they are used: the compiler
+// directory with its links followed, and the native package beside the link and beside what the link resolves to, the second
+// being where the analyzer looks when there is none beside the first.
 func compilerLeavingRepository(repoRoot, manifestDir string) string {
 	repoReal, resolvable := realRepositoryRoot(repoRoot)
 	if !resolvable {
 		return repositoryRelative(repoRoot, manifestDir)
 	}
 	compiler := filepath.Join(manifestDir, "node_modules", "typescript")
-	for _, dir := range []string{compiler, nativePackageDirNextTo(compiler)} {
+	dirs := []string{compiler, nativePackageDirNextTo(compiler)}
+	if resolved, err := filepath.EvalSymlinks(compiler); err == nil {
+		dirs = append(dirs, nativePackageDirNextTo(resolved))
+	}
+	for _, dir := range dirs {
 		if leaving := linkLeavingRepository(repoReal, dir); leaving != "" {
-			return repositoryRelative(repoRoot, leaving)
+			return repositoryPathOf(repoRoot, repoReal, namedLink(repoReal, repoRoot, leaving))
 		}
 	}
 	return ""
+}
+
+// namedLink is the link to name for an offending path: the nearest link to the root on the way to it that leads out, when the
+// path is spelled from the repository root, and the path otherwise, which is a real path inside the repository.
+func namedLink(repoReal, repoRoot, offender string) string {
+	if strings.HasPrefix(offender, repoRoot+string(filepath.Separator)) {
+		return firstLinkLeaving(repoReal, repoRoot, offender)
+	}
+	return offender
 }

@@ -56,7 +56,7 @@ func compilerCheckFromAggregate(aggregate compilerAggregate) projectreadiness.Ch
 }
 
 func passingCompilerCheck(aggregate compilerAggregate) projectreadiness.Check {
-	check := projectreadiness.Check{State: projectreadiness.Pass, Version: aggregate.Winner.Version}
+	check := projectreadiness.Check{State: projectreadiness.Pass, Version: aggregate.Winner.Version, RefusedProject: refusalsOf(aggregate.project.refusals)}
 	if mismatches := aggregate.declarationMismatches(); len(mismatches) > 0 {
 		check.Code = projectreadiness.WarnCompilerDeclarationMismatch
 		check.DeclarationOrigin = DeclarationOriginManifest

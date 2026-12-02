@@ -221,4 +221,26 @@ var _ = Describe("a compiler that a link leads outside the repository to is neve
 		Expect(said[0]).To(ContainSubstring("node_modules leads outside the repository, so Coach did not run it"))
 		Expect(string(checked)).To(MatchRegexp(`"code":\s*"project_compiler_not_run"`), "%.600s", checked)
 	})
+	// The plain command, with nothing but a committed policy: it is all a repository can ask of a scan, and it starts no program
+	// from outside the repository and does not wait on one.
+	It("starts nothing from outside the repository on a plain scan of a committed policy, and returns promptly with the named cause", func() {
+		outside, marker := outsideProject()
+		repo := newTempGitRepo()
+		commitFiles(repo, map[string]string{
+			"package.json":             tsRealCompilerPackageJSON(realTypescriptVersion()),
+			"tsconfig.json":            `{"include":["app/src"]}`,
+			".lousy-agents/coach.json": `{"schema_version":"1","language":"typescript","roots":["app"],"layers":[{"name":"src","prefixes":["app/src"]}],"forbidden_imports":[]}` + "\n",
+			"app/placeholder":          "replaced by a link\n",
+		})
+		Expect(os.Remove(filepath.Join(repo, "app", "placeholder"))).To(Succeed())
+		Expect(os.Remove(filepath.Join(repo, "app"))).To(Succeed())
+		Expect(os.Symlink(outside, filepath.Join(repo, "app"))).To(Succeed())
+
+		run := runUntrusted(repo, "codesignal", "--baseline")
+
+		Expect(run.timedOut).To(BeFalse(), "the scan did not return within %s", untrustedReadLimit)
+		Expect(marker).NotTo(BeAnExistingFile(), "something outside the repository ran")
+		Expect(run.exitCode).NotTo(BeZero(), "stdout: %.300s stderr: %.300s", run.stdout, run.stderr)
+		Expect(string(run.stderr) + string(run.stdout)).To(ContainSubstring("does not follow a link out of the repository"))
+	})
 })
