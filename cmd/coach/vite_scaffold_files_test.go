@@ -20,6 +20,8 @@ type scaffoldManifest struct {
 	Command         string `json:"command"`
 	GeneratedOn     string `json:"generated_on"`
 	TypeScriptRange string `json:"typescript_range"`
+	Support         string `json:"support"`
+	Reason          string `json:"reason"`
 }
 
 func readScaffoldManifest(template string) (directory string, manifest scaffoldManifest) {
