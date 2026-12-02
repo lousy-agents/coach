@@ -19,10 +19,6 @@ var _ = Describe("The TypeScript bypass claims are printed only where the search
 	const noDirectBypass = "no direct bypass found"
 	const noDirectLayerBypass = "no direct layer bypass found"
 	const boundLine = "layer bypass: checks only calls in the handler's own body"
-	// tsInlineArrowHandlerFile registers its handler as an inline arrow function that calls the sink directly, the most common
-	// Express shape. The walk does not take the arrow as a source, so the handler goes unsearched.
-	const tsInlineArrowHandlerFile = "import { PrismaClient } from \"@prisma/client\";\n\nconst prisma = new PrismaClient();\n\ninterface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\n\napp.get(\"/users\", async (req, res) => {\n  const users = await prisma.user.findMany();\n  console.log(users, req, res);\n});\n"
-
 	scan := func(repo string, extra ...string) (text, jsonOut []byte, exitCode int) {
 		base := []string{"--project-config", "project.json", "--project-language", "typescript", "--fail-on-incomplete-coverage"}
 		jsonOut, _, exitCode = runCoachCodesignalBaselineRaw(repo, append(append([]string{}, base...), append(extra, "--format=json")...)...)
