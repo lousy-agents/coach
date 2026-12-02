@@ -36,7 +36,7 @@ func TestTheRemedyForALayerNamesTheExcludeToo(t *testing.T) {
 	diagnostics := LayerSourceGapDiagnostics(model, policy, nil)
 
 	store, ok := layerDiagnosticFor(diagnostics, "store")
-	if !ok || !strings.Contains(store.Message, "an edit to its include or exclude can change or break the build") {
+	if !ok || !strings.Contains(store.Message, "an edit to the build's include or exclude can change or break the build") {
 		t.Errorf("diagnostics = %+v; want the store layer's remedy to name the exclude", diagnostics)
 	}
 }

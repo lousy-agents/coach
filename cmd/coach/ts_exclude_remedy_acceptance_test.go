@@ -44,7 +44,7 @@ var _ = Describe("The remedy of an unlisted TypeScript source names the tsconfig
 		It("tells the reader of the layer's diagnostic the same", func() {
 			message := messageOfDiagnosticNamingLayer(coverage, "legacy")
 
-			Expect(message).To(ContainSubstring("an edit to its include or exclude can change or break the build"), "diagnostics: %+v", coverage.Diagnostics)
+			Expect(message).To(ContainSubstring("an edit to the build's include or exclude can change or break the build"), "diagnostics: %+v", coverage.Diagnostics)
 		})
 	})
 })

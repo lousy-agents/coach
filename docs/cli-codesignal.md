@@ -148,7 +148,7 @@ worktree, unless `--worktree` is passed; the project policy is the exception, re
 worktree `package.json` / `node_modules` / `mise.toml` for compiler and Node
 readiness.
 
-Without `--worktree`, an edit to `tsconfig*.json` has no effect until it is committed; run with `--worktree` to analyse uncommitted TypeScript configuration.
+Without `--worktree`, an edit to `tsconfig*.json` or to a config it extends has no effect until it is committed; run with `--worktree` to analyse uncommitted TypeScript configuration.
 
 `coach codesignal` takes no positional operands. An unexpected positional
 argument is a usage error: exit 2, usage on stderr, and nothing on stdout.
