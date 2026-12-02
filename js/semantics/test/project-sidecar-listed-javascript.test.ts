@@ -15,6 +15,7 @@ interface WireRootScope {
   unanalyzed_paths?: string[];
   listed_files?: number;
   listed_javascript_paths?: string[];
+  imported_javascript_paths?: string[];
 }
 
 function rootScopes(response: WireResponse): WireRootScope[] {
@@ -66,6 +67,75 @@ describe("root_scopes listed_javascript_paths (#1065)", () => {
     });
 
     assert.equal(rootScopes(response)[0]?.listed_javascript_paths, undefined, JSON.stringify(rootScopes(response)));
+  });
+
+  test("a JavaScript file only an import reaches is named as imported, by path alone", async () => {
+    const { response } = await runSidecar({
+      roots: ["."],
+      listing_paths: ["src/helper.js"],
+      files: [
+        file("tsconfig.json", JSON.stringify({ compilerOptions, include: ["src/index.ts"] })),
+        file("src/index.ts", `import { h } from "./helper";\nexport const I = h;\n`),
+      ],
+    });
+
+    assert.deepEqual(rootScopes(response)[0]?.imported_javascript_paths, ["src/helper.js"], JSON.stringify(rootScopes(response)));
+  });
+
+  test("a specifier ./foo.js that resolves to foo.ts is not a JavaScript file in the program", async () => {
+    const { response } = await runSidecar({
+      roots: ["."],
+      files: [
+        file("tsconfig.json", JSON.stringify({ compilerOptions, include: ["src"] })),
+        file("src/index.ts", `import { f } from "./foo.js";\nexport const I = f;\n`),
+        file("src/foo.ts", `export const f = 1;\n`),
+      ],
+    });
+
+    assert.equal(rootScopes(response)[0]?.imported_javascript_paths, undefined, JSON.stringify(rootScopes(response)));
+  });
+
+  test("JavaScript the program holds from node_modules is not named, however deep the compiler reads it", async () => {
+    const { response } = await runSidecar({
+      roots: ["."],
+      files: [
+        file("tsconfig.json", JSON.stringify({ compilerOptions: { ...compilerOptions, maxNodeModuleJsDepth: 2 }, include: ["src"] })),
+        file("src/index.ts", `import { d } from "dep";\nexport const I = d;\n`),
+        file("node_modules/dep/package.json", JSON.stringify({ name: "dep", version: "1.0.0", main: "index.js" })),
+        file("node_modules/dep/index.js", `exports.d = 1;\n`),
+      ],
+    });
+
+    assert.equal(rootScopes(response)[0]?.imported_javascript_paths, undefined, JSON.stringify(rootScopes(response)));
+  });
+
+  test("JavaScript under a nested node_modules is not named either", async () => {
+    const { response } = await runSidecar({
+      roots: ["."],
+      files: [
+        file("tsconfig.json", JSON.stringify({ compilerOptions: { ...compilerOptions, maxNodeModuleJsDepth: 2 }, include: ["packages"] })),
+        file("packages/x/src/index.ts", `import { d } from "dep";\nexport const I = d;\n`),
+        file("packages/x/node_modules/dep/package.json", JSON.stringify({ name: "dep", version: "1.0.0", main: "index.js" })),
+        file("packages/x/node_modules/dep/index.js", `exports.d = 1;\n`),
+      ],
+    });
+
+    assert.equal(rootScopes(response)[0]?.imported_javascript_paths, undefined, JSON.stringify(rootScopes(response)));
+  });
+
+  test("a file the project lists is listed, not also imported", async () => {
+    const { response } = await runSidecar({
+      roots: ["."],
+      listing_paths: ["src/a.js"],
+      files: [
+        file("tsconfig.json", JSON.stringify({ compilerOptions, include: ["src"] })),
+        file("src/index.ts", `import { a } from "./a";\nexport const I = a;\n`),
+      ],
+    });
+
+    const [scope] = rootScopes(response);
+    assert.deepEqual(scope?.listed_javascript_paths, ["src/a.js"], JSON.stringify(scope));
+    assert.equal(scope?.imported_javascript_paths, undefined, JSON.stringify(scope));
   });
 
   test("only the roots that hold a listed file name it", async () => {
