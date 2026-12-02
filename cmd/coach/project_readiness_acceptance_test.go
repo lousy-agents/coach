@@ -285,15 +285,8 @@ var _ = Describe("coach codesignal --baseline --check-project --project-language
 		},
 		Entry(".npmrc", ".npmrc", "# comment-only npmrc; not a registry redirect\n"),
 		Entry("bunfig.toml", "bunfig.toml", "telemetry = false\n"),
+		Entry("bun.lock", "bun.lock", "{\n  \"lockfileVersion\": 0,\n}\n"),
 	)
-
-	It("lists a modified committed bun.lock at the repository root, though an untracked one is what Coach's own remedy writes and is not listed (SA-280-027)", func() {
-		repo := nestedRootRepo()
-		commitFile(repo, "bun.lock", "{}\n")
-		writeWorktreeFile(repo, "bun.lock", "{\n  \"lockfileVersion\": 0,\n}\n")
-
-		expectListedAsRelevantDirtyPath(repo, "bun.lock")
-	})
 
 	When("HEAD has a committed directory named package.json and no package.json blob, with no policy committed", func() {
 		It("reports project_shape not_checked rather than unsupported_repository_shape, since without a validated policy this check has no basis to condemn the shape (R1)", func() {

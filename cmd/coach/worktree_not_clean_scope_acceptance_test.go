@@ -10,9 +10,8 @@ import (
 )
 
 // worktree_not_clean says the report reflects the committed revision while the working tree holds changes the scan did not
-// read. It lists every change a user could expect the scan to read, and leaves out only the lockfiles Coach's own install
-// remedy writes: an untracked package-lock.json, pnpm-lock.yaml, yarn.lock, bun.lock or bun.lockb. A file that
-// changes what a scan reads (a source under allowJs, a go.mod, a jsconfig, a policy at a named path) stays listed.
+// read. It lists every change a user could expect the scan to read, an untracked lockfile included, and says of a lockfile
+// what it is and what to do, because Coach's own install remedy writes one.
 var _ = Describe("worktree_not_clean lists the changes a user could expect the scan to read", func() {
 	repoWithCommittedFiles := func() string {
 		repo := newTempGitRepo()
@@ -47,12 +46,15 @@ var _ = Describe("worktree_not_clean lists the changes a user could expect the s
 		Expect(os.WriteFile(filepath.Join(repo, name), []byte(contents), 0o644)).To(Succeed())
 	}
 
-	DescribeTable("an untracked lockfile that Coach's own install remedy writes is not listed",
+	DescribeTable("an untracked lockfile is listed, and the line says what it is and what to do",
 		func(name string) {
 			repo := repoWithCommittedFiles()
 			write(repo, name, "left behind\n")
 
-			Expect(listed(repo)).To(BeEmpty(), "%s is what the printed install leaves behind", name)
+			message := listed(repo)
+
+			Expect(message).To(ContainSubstring(name), "%s changes which package manager a scan finds", name)
+			Expect(message).To(ContainSubstring("a lockfile an install writes: commit it, or scan with --worktree"), "the line says what the file is and what to do: %s", message)
 		},
 		Entry("npm", "package-lock.json"),
 		Entry("pnpm", "pnpm-lock.yaml"),
@@ -61,6 +63,13 @@ var _ = Describe("worktree_not_clean lists the changes a user could expect the s
 		Entry("bun, binary", "bun.lockb"),
 		Entry("npm, in a nested package", "tools/package-lock.json"),
 	)
+
+	It("adds no lockfile advice to a line that lists no lockfile", func() {
+		repo := repoWithCommittedFiles()
+		write(repo, "NOTES.txt", "left behind\n")
+
+		Expect(listed(repo)).NotTo(ContainSubstring("lockfile"))
+	})
 
 	DescribeTable("a change a user could expect the scan to read is still listed",
 		func(prepare func(repo string), name string) {
