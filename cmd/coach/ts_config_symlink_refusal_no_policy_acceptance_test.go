@@ -5,8 +5,6 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// Without a policy there is no project analysis to report on, so no diagnostic is raised: the only trace of a refused
-// link is how source scope labels the files, pinned here as a known difference from tsc, which follows the link.
 // Without a policy there is no project analysis to report on, so no diagnostic is raised (#1193's ruling: the refusal is
 // named only in project mode). Source scope refuses the same configs the analysis does, and a file only a refused config
 // would have selected reads unknown, as a file under a config that could not be read does (#1189); a file another config
