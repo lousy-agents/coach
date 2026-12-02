@@ -28,6 +28,8 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		return text, projectChangeRuleIDs(report.ProjectChanges), report.ProjectProvenance.Head.Coverage.Bypass, exitCode
 	}
 
+	const tsArrayReturnedByCallFile = prismaHead + handlerArrayApp + "declare function buildChain(): Array<(req: unknown, res: unknown, next: () => void) => void>;\n\nconst chain = buildChain();\napp.get(\"/users\", chain);\n"
+
 	BeforeEach(func() {
 		skipWithoutRealTypeScriptCompiler()
 	})
@@ -48,4 +50,15 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		Entry("a handler in route options as a shorthand property", tsHandlerShorthandFile),
 		Entry("a handler in an array that a constant holds", tsChainConstantFile),
 	)
+
+	It("documents its bound: an array that a call returns is not recognised as a registration where the compiler cannot resolve its type, so nothing is counted for it", func() {
+		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsArrayReturnedByCallFile})
+
+		text, ruleIDs, bypass, exitCode := scan(repo)
+
+		Expect(exitCode).To(Equal(0), "the registration is not recognised, so no gap is counted: %.600s", text)
+		Expect(bypass).To(Equal("complete"))
+		Expect(ruleIDs).NotTo(HaveKey("architecture.layer_bypass"))
+		Expect(string(text)).To(ContainSubstring("checks only calls in the handler's own body"), "the first screen still states what the search covers: %s", text)
+	})
 })
