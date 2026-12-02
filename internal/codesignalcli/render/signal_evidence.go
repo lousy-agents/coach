@@ -37,6 +37,6 @@ func renderMachineEvidence(b *strings.Builder, evidence map[string]string) {
 	}
 	sort.Strings(keys)
 	for _, key := range keys {
-		fmt.Fprintf(b, "machine_evidence.%s: %s\n", key, terminalLines(evidence[key], "\n  "))
+		fmt.Fprintf(b, "machine_evidence.%s: %s\n", key, terminalText(evidence[key]))
 	}
 }
