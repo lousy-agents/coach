@@ -639,15 +639,20 @@ The cause is `project_sources_listed_not_analysed`, one per root, reading
 only, so rules did not read them`, and the same message ends with the remedy
 below, so the report says what to change. `project_coverage.counts` holds one
 `listed_<extension>_files` count per extension (`listed_js_files`,
-`listed_jsx_files`, `listed_mjs_files`, `listed_cjs_files`), each file counted once
-when nested roots both hold it, and absent when nothing of that extension is listed.
+`listed_jsx_files`, `listed_mjs_files`, `listed_cjs_files`) for the files a
+project lists, and one `imported_<extension>_files` count per extension for the
+files an import reached, each file counted once when nested roots both hold it,
+and absent when nothing of that kind is there.
 
-What counts is what the project lists: the files its own `include` reaches,
-the same set the TypeScript analysis starts from. A JavaScript file that only
-a TypeScript file imports is not listed and not counted, and neither is one
-the `include` leaves out, so `"include": ["**/*.ts"]` lists no JavaScript file.
-A JavaScript file under `node_modules` or a directory whose name starts with
-`.` is not counted. Under `--scope production` a JavaScript file named like a
+What counts is what is in the TypeScript program under the declared roots, not
+only what the tsconfig lists: the files its own `include` reaches, and, with
+`allowJs` on, the first-party JavaScript a TypeScript file imports. A file
+`include` leaves out and nothing imports is not in the program, so
+`"include": ["**/*.ts"]` lists no JavaScript file. A specifier such as
+`./foo.js` that resolves to `foo.ts` is the TypeScript file, not a JavaScript
+one, and is not counted. With `allowJs` off the program holds no JavaScript.
+The program is named by path and no file is read. A JavaScript file under
+`node_modules` or a directory whose name starts with `.` is not counted. Under `--scope production` a JavaScript file named like a
 test (`*.test.<ext>` or `*.spec.<ext>` for `.js`, `.jsx`, `.mjs` and `.cjs`, or
 any file under `__tests__` or `__mocks__`) is left out, as a TypeScript test
 file is: it is not a cause, `project_test_sources_listed_not_analysed` notes it,
@@ -665,7 +670,35 @@ reads complete (#1116). A `d.ts` sibling that a nested `files` list does not nam
 directory with the same exclude (`cfg/.`) behaves differently: a first-party source that no tsconfig lists reads incomplete
 (exit `3`), because a dot directory is never first-party. The difference is in the listing and the count, not a coverage gap.
 
-The remedy is in the `tsconfig.json`, not in the policy: stop it from listing
+For a JavaScript file an import reached, the remedy is not an `include` or an
+`exclude`: those change what the `tsconfig.json` lists, and the file stays in the
+program. The message leads with the routes that cannot break your build: narrow
+the policy's `roots` to the directories you want covered, or convert the file to
+TypeScript. Narrowing clears the cause only where a `tsconfig.json` sits under the
+narrowed root; without one the scan reports `ts_no_project_config` instead.
+Narrowing is a statement of what Coach covers: files outside the roots
+are not analysed, and a layer rule cannot see a forbidden dependency that passes
+through a file outside the roots. Where a layer policy applies, an import that
+leaves the roots is reported as not evaluated (`project_import_unresolved`); with
+no layer policy nothing is reported. Turning `allowJs` off is presented as a change
+to the build, with its consequences. Turn `checkJs` off with it: `checkJs` with
+`allowJs` explicitly false is an error (TS5052), and `checkJs` with `allowJs` absent
+turns `allowJs` on, so the file stays in the program. The consequences: a
+TypeScript file that imports the JavaScript then fails to compile under
+`noImplicitAny` (TS7016) unless you add a declaration file for it, and `tsc` stops
+copying the JavaScript into `outDir`, so the build output loses it unless something
+else copies it. Check first whether that `tsconfig.json` drives your build.
+
+Known gaps in what counts as in the program. A JavaScript file that only another
+JavaScript file imports is not counted, because Coach names JavaScript by path and
+reads none of it, so the count can be lower than the number of JavaScript files `tsc`
+lists. A first-party workspace package reached through a symlink in `node_modules`
+is not counted, because the sidecar's mirror of workspace packages does not carry
+JavaScript. In the symlink case a scan can read complete while `tsc` holds such a file in
+the program; in the JavaScript-only chain the scan is already incomplete, because the
+first JavaScript file in it counts.
+
+For a file the project lists, the remedy is in the `tsconfig.json`, not in the policy: stop it from listing
 the JavaScript files. An `include` of the TypeScript files (`"include":
 ["src/**/*.ts"]`, or the TypeScript directory), an `exclude` of the JavaScript
 directory or of a stray configuration file such as `eslint.config.mjs`, or

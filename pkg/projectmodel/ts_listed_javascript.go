@@ -2,8 +2,6 @@ package projectmodel
 
 import (
 	"fmt"
-	"path"
-	"strings"
 
 	"github.com/lousy-agents/coach/pkg/domain"
 )
@@ -19,9 +17,11 @@ func firstPartyListedJavaScript(scopes []RootScope, rules sourceScope) []RootSco
 	narrowed := make([]RootScope, len(scopes))
 	for i, scope := range scopes {
 		narrowed[i] = scope
-		narrowed[i].ListedJavaScriptPaths = narrowedTo(scope.ListedJavaScriptPaths, func(p string) bool {
+		inScope := func(p string) bool {
 			return rules.countsAsSource(scope.Root, p) && (rules.includesTests || !isJavaScriptTestPath(p))
-		})
+		}
+		narrowed[i].ListedJavaScriptPaths = narrowedTo(scope.ListedJavaScriptPaths, inScope)
+		narrowed[i].ImportedJavaScriptPaths = narrowedTo(scope.ImportedJavaScriptPaths, inScope)
 	}
 	return narrowed
 }
@@ -31,57 +31,29 @@ func firstPartyListedJavaScript(scopes []RootScope, rules sourceScope) []RootSco
 func listedJavaScriptDiagnostics(scopes []RootScope) []Diagnostic {
 	var diagnostics []Diagnostic
 	for _, scope := range scopes {
-		if len(scope.ListedJavaScriptPaths) == 0 {
+		total := len(scope.ListedJavaScriptPaths) + len(scope.ImportedJavaScriptPaths)
+		if total == 0 {
 			continue
 		}
 		diagnostics = append(diagnostics, Diagnostic{
 			Code:    DiagSourcesListedNotAnalysed,
-			Message: listedJavaScriptMessage(len(scope.ListedJavaScriptPaths)),
+			Message: listedJavaScriptMessage(total, len(scope.ImportedJavaScriptPaths) > 0),
 			Path:    scope.Root,
 		})
 	}
 	return diagnostics
 }
 
-func listedJavaScriptMessage(count int) string {
+// listedJavaScriptMessage states the total of JavaScript files in the program under a root. A root that holds one that an import
+// reached gets the remedy that takes files out of the program, because an include or exclude changes what the tsconfig
+// lists and leaves an imported file in it.
+func listedJavaScriptMessage(count int, anyImported bool) string {
+	remedy := domain.ListedJavaScriptRemedy
+	if anyImported {
+		remedy = domain.ImportedJavaScriptRemedy
+	}
 	if count == 1 {
-		return "1 JavaScript file is part of this project and Coach analyses TypeScript only, so rules did not read it. " + domain.ListedJavaScriptRemedy
+		return "1 JavaScript file is part of this project and Coach analyses TypeScript only, so rules did not read it. " + remedy
 	}
-	return fmt.Sprintf("%d JavaScript files are part of this project and Coach analyses TypeScript only, so rules did not read them. %s", count, domain.ListedJavaScriptRemedy)
-}
-
-// withListedJavaScriptCounts adds one listed_<extension>_files count per extension, summed over the roots. An extension
-// nothing lists has no key, and nothing listed returns counts as it came.
-func withListedJavaScriptCounts(counts map[string]int, scopes []RootScope) map[string]int {
-	perExtension := map[string]int{}
-	for p := range distinctListedPaths(scopes) {
-		perExtension[listedJavaScriptCountKey(path.Ext(p))]++
-	}
-	if len(perExtension) == 0 {
-		return counts
-	}
-	merged := make(map[string]int, len(counts)+len(perExtension))
-	for k, v := range counts {
-		merged[k] = v
-	}
-	for k, v := range perExtension {
-		merged[k] = v
-	}
-	return merged
-}
-
-// distinctListedPaths is each listed JavaScript path once. A file under nested roots is listed by the project of each root
-// that holds it, and is still one file.
-func distinctListedPaths(scopes []RootScope) map[string]bool {
-	distinct := map[string]bool{}
-	for _, scope := range scopes {
-		for _, p := range scope.ListedJavaScriptPaths {
-			distinct[p] = true
-		}
-	}
-	return distinct
-}
-
-func listedJavaScriptCountKey(extension string) string {
-	return "listed_" + strings.TrimPrefix(extension, ".") + "_files"
+	return fmt.Sprintf("%d JavaScript files are part of this project and Coach analyses TypeScript only, so rules did not read them. %s", count, remedy)
 }
