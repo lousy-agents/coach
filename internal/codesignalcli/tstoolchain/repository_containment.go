@@ -10,17 +10,20 @@ import (
 // entries, so a tree past it is not one, and a tree that big is refused and not walked on.
 const maxContainmentEntries = 20000
 
-// withinRealPath is whether path, with every link on it followed, is repoReal or below it. A path that does not exist is
-// within: there is nothing there to follow.
+// withinRealPath is whether path, with every link on it followed, is repoReal or below it. A path that does not exist is judged
+// by its nearest ancestor that does: nothing is there to follow, but what it would be under may lead outside.
 func withinRealPath(repoReal, path string) bool {
-	resolved, err := filepath.EvalSymlinks(path)
-	if os.IsNotExist(err) {
-		return true
+	for {
+		resolved, err := filepath.EvalSymlinks(path)
+		if err == nil {
+			return resolved == repoReal || strings.HasPrefix(resolved, repoReal+string(filepath.Separator))
+		}
+		parent := filepath.Dir(path)
+		if !os.IsNotExist(err) || parent == path {
+			return false
+		}
+		path = parent
 	}
-	if err != nil {
-		return false
-	}
-	return resolved == repoReal || strings.HasPrefix(resolved, repoReal+string(filepath.Separator))
 }
 
 // realRepositoryRoot is the repository root with its links followed, or false when it cannot be resolved, which is a refusal.
@@ -33,8 +36,11 @@ func realRepositoryRoot(repoRoot string) (string, bool) {
 // or "" when it is. A repository that does not resolve is refused as its own root.
 func rootLeavingRepository(repoRoot, selected string) string {
 	repoReal, resolvable := realRepositoryRoot(repoRoot)
-	if !resolvable || !withinRealPath(repoReal, selected) {
+	if !resolvable {
 		return repositoryRelative(repoRoot, selected)
+	}
+	if !withinRealPath(repoReal, selected) {
+		return repositoryRelative(repoRoot, firstLinkLeaving(repoReal, repoRoot, selected))
 	}
 	return ""
 }

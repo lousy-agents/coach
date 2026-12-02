@@ -49,4 +49,48 @@ var _ = Describe("a refused compiler is said, and a plain scan starts nothing fr
 		Expect(run.exitCode).NotTo(BeZero(), "stdout: %.300s stderr: %.300s", run.stdout, run.stderr)
 		Expect(string(run.stderr) + string(run.stdout)).To(ContainSubstring("does not follow a link out of the repository"))
 	})
+	It("refuses a policy root that does not exist under a link that leads out, and reads nothing under the link", func() {
+		outside := GinkgoT().TempDir()
+		Expect(os.WriteFile(filepath.Join(outside, "package.json"), []byte(`{"devDependencies":{"typescript":"^9.9.9-read-outside"}}`), 0o644)).To(Succeed())
+		repo := repositoryWithPolicyRoots("app/sub")
+		Expect(os.Symlink(outside, filepath.Join(repo, "app"))).To(Succeed())
+
+		stdout, stderr, exitCode := newTSToolchain(false).run(repo, "--baseline", "--check-project", "--project-config", "project.json", "--project-language", "typescript", "--format=json")
+
+		output := string(stdout) + string(stderr)
+		Expect(exitCode).To(BeZero(), "%.400s", output)
+		Expect(output).NotTo(ContainSubstring("read-outside"), "a file under the link was read: %.600s", output)
+		Expect(output).To(ContainSubstring("and app leads outside it"), "%.600s", output)
+	})
+
+	DescribeTable("a layout that stays inside the repository is still scanned",
+		func(layout func(repo string) (scanned string)) {
+			repo := repositoryWithPolicyRoots(".")
+			scanned := layout(repo)
+
+			stdout, stderr, exitCode := newTSToolchain(false).run(scanned, "--worktree", "--project-config", "project.json", "--project-language", "typescript", "--no-interactive", "--format=json")
+
+			Expect(string(stdout) + string(stderr)).NotTo(ContainSubstring("does not follow a link out of the repository"))
+			Expect(exitCode).To(BeZero(), "%.400s", stderr)
+		},
+		Entry("a package manager's store inside the repository, with the platform package beside the real compiler", func(repo string) string {
+			store := filepath.Join(repo, "node_modules", ".pnpm", "typescript@store")
+			installRealTypescriptCompiler(store, true)
+			Expect(os.MkdirAll(filepath.Join(repo, "node_modules"), 0o755)).To(Succeed())
+			Expect(os.Symlink(filepath.Join(store, "node_modules", "typescript"), filepath.Join(repo, "node_modules", "typescript"))).To(Succeed())
+			Expect(os.Symlink(filepath.Join(store, "node_modules", "@typescript"), filepath.Join(repo, "node_modules", "@typescript"))).To(Succeed())
+			return repo
+		}),
+		Entry("a repository reached through a link to it", func(repo string) string {
+			installRealTypescriptCompiler(repo, true)
+			reached := filepath.Join(GinkgoT().TempDir(), "reached")
+			Expect(os.Symlink(repo, reached)).To(Succeed())
+			return reached
+		}),
+		Entry("a link to the repository root inside the compiler's directory", func(repo string) string {
+			installRealTypescriptCompiler(repo, true)
+			Expect(os.Symlink("../..", filepath.Join(repo, "node_modules", "typescript", "self"))).To(Succeed())
+			return repo
+		}),
+	)
 })
