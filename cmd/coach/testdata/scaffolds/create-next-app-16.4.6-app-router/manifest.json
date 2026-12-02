@@ -4,5 +4,6 @@
   "template": "app-router",
   "command": "npx --yes create-next-app@16.4.6 app --ts --tailwind --eslint --app --no-src-dir --import-alias \"@/*\" --use-npm --skip-install --disable-git --yes",
   "generated_on": "2026-12-02",
-  "typescript_range": "^5"
+  "typescript_range": "^5",
+  "support": "supported"
 }

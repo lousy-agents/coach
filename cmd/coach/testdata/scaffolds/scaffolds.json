@@ -2,31 +2,40 @@
   "create_vite": "9.4.0",
   "scaffolds": [
     {
-      "template": "react-ts"
+      "template": "react-ts",
+      "support": "supported"
     },
     {
-      "template": "react-compiler-ts"
+      "template": "react-compiler-ts",
+      "support": "supported"
     },
     {
-      "template": "vanilla-ts"
+      "template": "vanilla-ts",
+      "support": "supported"
     },
     {
-      "template": "vue-ts"
+      "template": "vue-ts",
+      "support": "unsupported",
+      "reason": "its tsconfig.app.json extends @vue/tsconfig/tsconfig.dom.json, a package in node_modules that Coach does not read (#1095)"
     },
     {
-      "template": "svelte-ts"
+      "template": "svelte-ts",
+      "support": "unsupported",
+      "reason": "its tsconfig.app.json extends @tsconfig/svelte/tsconfig.json, a package in node_modules that Coach does not read (#1095)"
     }
   ],
   "create_next_app": "16.4.6",
   "next_scaffolds": [
     {
-      "template": "app-router"
+      "template": "app-router",
+      "support": "supported"
     }
   ],
   "create_react_router": "8.5.3",
   "react_router_scaffolds": [
     {
-      "template": "default"
+      "template": "default",
+      "support": "supported"
     }
   ]
 }
