@@ -23,6 +23,7 @@ func scopeFilterModel() Model {
 			{From: "package:app", To: "package:lib", Site: "app/a.go:3"},
 			{From: "package:app", To: "package:lib", Site: "app/a_test.go:3"},
 			{From: "package:app", To: "fmt"},
+			{From: "file:app/n.test.ts", To: "file:lib/l.ts"},
 		},
 		CallFacts: []CallFact{
 			{From: "file:app/a.ts#f", To: "file:lib/l.ts#g"},

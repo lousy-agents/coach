@@ -55,6 +55,7 @@ var _ = Describe("The project layer rules follow --scope for Go (GitHub issue #1
 			changes := projectChangesOf(stdout, layerViolationRule)
 			Expect(projectChangePaths(changes)).To(ConsistOf("app/app_test.go"), "%.600s", stdout)
 			Expect(changes[0].SourceScope).To(Equal("test_only"))
+			Expect(sourceScopeForPath(stdout, "app/app_test.go")).To(Equal("test_only"), "the finding's signal carries the scope too")
 			Expect(excludedFiles(report, "test_only", "go")).To(BeZero(), "nothing is left out under all: %+v", report.Coverage.Excluded)
 			Expect(report.LayerMembership.Head.AnalyzedFiles).To(Equal(3), "the test file is counted under all")
 		})
@@ -73,6 +74,18 @@ var _ = Describe("The project layer rules follow --scope for Go (GitHub issue #1
 			Entry("under the default scope", []string(nil)),
 			Entry("under --scope all", []string{"--scope", "all"}),
 		)
+
+		It("anchors the finding on the production file even when a test file's path sorts before it", func() {
+			repo := repoWith(appSource)
+			commitFile(repo, "app/zeta.go", appImportingLib)
+
+			stdout := baseline(repo, "--scope", "all")
+
+			changes := projectChangesOf(stdout, layerViolationRule)
+			Expect(changes).To(HaveLen(1), "one finding for the package pair: %.600s", stdout)
+			Expect(changes[0].PrimaryAnchor.Path).To(Equal("app/zeta.go"), "app/app_test.go sorts first and is only related")
+			Expect(changes[0].SourceScope).To(Equal("production"))
+		})
 	})
 })
 
@@ -117,6 +130,7 @@ var _ = Describe("The project layer rules follow --scope for TypeScript (GitHub 
 			changes := projectChangesOf(stdout, layerViolationRule)
 			Expect(projectChangePaths(changes)).To(ConsistOf("app/page.test.ts"), "%.600s", stdout)
 			Expect(changes[0].SourceScope).To(Equal("test_only"))
+			Expect(sourceScopeForPath(stdout, "app/page.test.ts")).To(Equal("test_only"), "the finding's signal carries the scope too")
 			Expect(excludedFiles(report, "test_only", "typescript")).To(BeZero(), "%+v", report.Coverage.Excluded)
 			Expect(report.LayerMembership.Head.AnalyzedFiles).To(Equal(3))
 		})
