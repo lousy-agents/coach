@@ -4,15 +4,13 @@ import (
 	"go/types"
 
 	"golang.org/x/tools/go/ssa"
-	"golang.org/x/tools/go/ssa/ssautil"
 )
 
 // implementationIndex finds the implementations of an interface method by class hierarchy analysis, as
-// golang.org/x/tools/go/callgraph/cha does it, over the functions ssautil.AllFunctions finds. Those hold the methods of
-// exported types and of every type the program converts to an interface, generic instantiations included, so an
-// unexported type no code converts -- which can never be the dynamic value -- stays out, while a converted type that
-// never reaches a particular call still counts: a may-call edge, kept rather than dropping a route a running program
-// takes.
+// golang.org/x/tools/go/callgraph/cha does it, over every type in the loaded program: the methods of every named type of
+// every package, standard library and dependencies included, and of every generic instantiation the program builds. A
+// type the program declares but never converts to an interface still counts, so a value the call never holds can make
+// the dispatch a bound; it never makes it a witness.
 type implementationIndex struct {
 	prog        *ssa.Program
 	methodsByID map[string][]*ssa.Function
@@ -33,19 +31,4 @@ func (x *implementationIndex) of(receiver types.Type, method *types.Func) []*ssa
 		}
 	}
 	return implementations
-}
-
-func (x *implementationIndex) index() {
-	if x.methodsByID != nil {
-		return
-	}
-	x.methodsByID = map[string][]*ssa.Function{}
-	for fn := range ssautil.AllFunctions(x.prog) {
-		if fn.Signature.Recv() == nil {
-			continue
-		}
-		if method, ok := fn.Object().(*types.Func); ok {
-			x.methodsByID[method.Id()] = append(x.methodsByID[method.Id()], fn)
-		}
-	}
 }

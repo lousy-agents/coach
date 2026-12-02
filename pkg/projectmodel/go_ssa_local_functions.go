@@ -28,9 +28,15 @@ func sortedLocalFunctions(prog *ssa.Program, localPkgPaths map[string]bool) []*s
 	return out
 }
 
-// graphNodeID is the call-graph identity of fn: the RelString(nil) of the function as written, so every instantiation of
-// a generic function is one node, named and positioned by its declaration.
+// graphNodeID is the call-graph identity of fn. Each instantiation of a generic function is a node of its own, because
+// its calls depend on its type arguments: Run[memory] and Run[Store] call different methods.
 func graphNodeID(fn *ssa.Function) string {
+	return fn.RelString(nil)
+}
+
+// writtenName is how a node is shown in a witness: the function as written, so an instantiation reads as the generic
+// function a reader can find in the source.
+func writtenName(fn *ssa.Function) string {
 	if origin := fn.Origin(); origin != nil {
 		return origin.RelString(nil)
 	}

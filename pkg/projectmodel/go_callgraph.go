@@ -23,7 +23,7 @@ const CallGraphAlgorithm = "go-callgraph-static@2+golang.org/x/tools@v0.53.0"
 // Stable call-site diagnostic codes for CallGraphResult.Coverage.Diagnostics[i].Code.
 const (
 	// DiagCallUnresolvedInterface marks an interface-method call site with
-	// no implementation among the functions the program holds (see
+	// no implementation among the types of the loaded program (see
 	// calleeResolver), so the site contributes no CallFact. A site with
 	// implementations contributes one CallFact per implementation instead.
 	DiagCallUnresolvedInterface = "project_call_unresolved_interface"

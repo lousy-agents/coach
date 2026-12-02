@@ -57,12 +57,12 @@ func (w *calleeWalk) resolve(fn *ssa.Function) {
 		return
 	}
 	w.seen[fn] = true
-	if fn.Pkg != nil {
+	if fn.Pkg != nil || fn.Origin() != nil {
 		w.add(fn)
 		return
 	}
 	if method, ok := fn.Object().(*types.Func); ok {
-		if target := w.resolver.prog.FuncValue(method.Origin()); target != nil {
+		if target := w.resolver.concreteMethod(method); target != nil {
 			w.add(target)
 			return
 		}
