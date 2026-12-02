@@ -69,6 +69,16 @@ var _ = Describe("coach codesignal reads a Go handler that reaches a call throug
 		}, "\n")), "got %s", text)
 	})
 
+	It("makes no layer-bypass all-clear claim on the first screen when a handler reaches a call it did not follow", func() {
+		repo := functionValueRepo(functionValueHandlers)
+
+		text, stderr, _ := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json")
+		screen := firstScreen(string(text))
+		Expect(screen).To(ContainSubstring("project coverage: bounded"), "stderr: %s", stderr)
+		Expect(screen).NotTo(ContainSubstring("no direct bypass found"))
+		Expect(screen).NotTo(ContainSubstring("no direct layer bypass found"))
+	})
+
 	It("carries the bound as a project coverage diagnostic with the call's path, on coverage that stays complete", func() {
 		repo := functionValueRepo(functionValueHandlers)
 
