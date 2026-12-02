@@ -27,9 +27,11 @@ type tsReference struct {
 	Absolute bool `json:"-"`
 }
 
-// isTSConfigPathSpecifier is true for ./ ../ .\ ..\ or absolute paths only.
+// isTSConfigPathSpecifier is true for ./ ../ .\ ..\ or absolute paths, and for "." and "..", which TypeScript reads as the
+// config's own directory and its parent (#1159).
 func isTSConfigPathSpecifier(extends string) bool {
-	return strings.HasPrefix(extends, "./") ||
+	return extends == "." || extends == ".." ||
+		strings.HasPrefix(extends, "./") ||
 		strings.HasPrefix(extends, "../") ||
 		strings.HasPrefix(extends, `.\`) ||
 		strings.HasPrefix(extends, `..\`) ||
