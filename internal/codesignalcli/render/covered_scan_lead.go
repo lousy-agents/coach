@@ -6,6 +6,8 @@ import (
 	"github.com/lousy-agents/coach/pkg/codesignal"
 )
 
+const coveredScanLeadNoFilesInLayers = "Complete scan: no project file is inside a declared layer, so no layer rule had files to check"
+
 const coveredScanLeadWithoutCount = "Complete scan: no findings in files inside declared layers"
 
 // coveredScanLead names the population the all-clear covers. Without a
@@ -17,6 +19,9 @@ func coveredScanLead(report *codesignal.Report) string {
 		return coveredScanLeadWithoutCount
 	}
 	covered := membership.Head.AnalyzedFiles - membership.Head.FilesOutsideLayers
+	if covered == 0 {
+		return coveredScanLeadNoFilesInLayers
+	}
 	noun := "files"
 	if covered == 1 {
 		noun = "file"

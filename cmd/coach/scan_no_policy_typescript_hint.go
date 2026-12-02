@@ -15,8 +15,8 @@ const noPolicyTypeScriptHintLine = "coach codesignal: this scan checked files on
 // repository with tracked TypeScript sources (.ts, .tsx, .mts or .cts, not their declaration files or sources under node_modules or a dot-prefixed directory, which
 // the scan never counts). It is message-only: the report and the exit code are left as they are.
 // A JSON report, which the self-review hook reads, never carries it. A policy committed at HEAD and missing on disk is
-// already warned about in the report. The step the hint names needs a terminal to answer, so the hint is not printed
-// where no one could take it: under --no-interactive, under CI, or with no controlling terminal.
+// already warned about in the report. The step the hint names needs a terminal, which the hint says; it is printed under
+// --no-interactive and under CI as well, because that is where a pipeline's reader most needs to learn the project was not analyzed.
 func printNoPolicyTypeScriptHint(dir string, f codesignalFlags, report *codesignal.Report, stderr *os.File) {
 	if !f.baseline || f.format != "text" || report.Scope.Policy != nil {
 		return
