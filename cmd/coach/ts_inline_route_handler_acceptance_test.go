@@ -17,7 +17,7 @@ const tsInlineFunctionExpressionHandlerBypass = tsInlineRouteHandlerPrelude + "\
 
 const tsInlineHandlerCallingHelper = tsInlineRouteHandlerPrelude + "\nfunction loadUsers(): Promise<unknown[]> {\n  return prisma.user.findMany();\n}\n\napp.get(\"/users\", async (req, res) => {\n  const users = await loadUsers();\n  console.log(users, req, res);\n});\n"
 
-var _ = Describe("coach codesignal --project-language typescript searches an inline route handler like a named one (issue #1162)", func() {
+var _ = Describe("coach codesignal --project-language typescript searches an inline route handler like a named one (issue #1162)", Label("ts-project-backend"), func() {
 	BeforeEach(func() {
 		skipWithoutRealTypeScriptCompiler()
 	})
