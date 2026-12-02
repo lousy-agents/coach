@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"strings"
 	"time"
 
@@ -387,6 +388,31 @@ func modeOversized(_ projectbridge.Request) {
 
 func modeHang(_ projectbridge.Request) {
 	time.Sleep(30 * time.Second)
+}
+
+// startDescendant starts a copy of this sidecar in hang mode that shares its stdout and stderr and is not waited for,
+// as the native compiler process the real sidecar starts does. It records the descendant's pid in pidFile.
+func startDescendant(pidFile string) {
+	descendant := exec.Command(os.Args[0], "--mode=hang")
+	descendant.Stdout = os.Stdout
+	descendant.Stderr = os.Stderr
+	if err := descendant.Start(); err != nil {
+		fmt.Fprintln(os.Stderr, "fake_ts_sidecar: starting a descendant:", err)
+		return
+	}
+	if pidFile != "" {
+		_ = os.WriteFile(pidFile, []byte(fmt.Sprint(descendant.Process.Pid)), 0o644)
+	}
+}
+
+func modeHangWithDescendant(_ projectbridge.Request) {
+	startDescendant(parseFlag(os.Args[1:], "--pid-file="))
+	time.Sleep(30 * time.Second)
+}
+
+func modeOversizedWithDescendant(req projectbridge.Request) {
+	startDescendant(parseFlag(os.Args[1:], "--pid-file="))
+	modeOversized(req)
 }
 
 func modeVersionMismatch(req projectbridge.Request) {
