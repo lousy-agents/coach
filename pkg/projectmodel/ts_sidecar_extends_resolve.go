@@ -23,7 +23,7 @@ func resolveExtendsTarget(snapshot fs.FS, dir, spec string) (string, bool) {
 }
 
 func isForwardableTarget(target string) bool {
-	return target != "." && target != ".." && !strings.HasPrefix(target, "../") && !isWithinNodeModules(target)
+	return target != "." && target != ".." && !isWithinNodeModules(target)
 }
 
 func extendsCandidates(target string) []string {
