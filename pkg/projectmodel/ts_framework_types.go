@@ -20,16 +20,28 @@ func TypeScriptFrameworkTypesUnavailable(diagnostics []Diagnostic) bool {
 // message when a layer-bypass search was requested, and dropped otherwise: the cause speaks only of that search, and the
 // sidecar raises it once per tsconfig project that imports the package.
 func TypeScriptFrameworkTypesCauses(diagnostics []Diagnostic, bypassRequested bool) []Diagnostic {
+	filter := frameworkTypesCauseFilter{bypassRequested: bypassRequested, seen: map[string]bool{}}
 	kept := make([]Diagnostic, 0, len(diagnostics))
-	seen := map[string]bool{}
 	for _, d := range diagnostics {
-		if d.Code == DiagTSFrameworkTypesUnavailable {
-			if !bypassRequested || seen[d.Message] {
-				continue
-			}
-			seen[d.Message] = true
+		if filter.keep(d) {
+			kept = append(kept, d)
 		}
-		kept = append(kept, d)
 	}
 	return kept
+}
+
+type frameworkTypesCauseFilter struct {
+	bypassRequested bool
+	seen            map[string]bool
+}
+
+func (f frameworkTypesCauseFilter) keep(d Diagnostic) bool {
+	if d.Code != DiagTSFrameworkTypesUnavailable {
+		return true
+	}
+	if !f.bypassRequested || f.seen[d.Message] {
+		return false
+	}
+	f.seen[d.Message] = true
+	return true
 }
