@@ -21,9 +21,13 @@ func configCoversAll(configPath string, text []byte, paths []string) bool {
 	if _, solution := solutionReferences(string(text)); solution || len(paths) == 0 || inheritsPatterns(string(text)) {
 		return false
 	}
-	patterns := coveragePatterns(string(text))
 	dir := path.Dir(configPath)
+	listed := listedFilePaths(dir, string(text))
+	patterns := includePatternsOf(string(text))
 	for _, p := range paths {
+		if listed[p] {
+			continue
+		}
 		rel, ok := relativeToDir(dir, p)
 		if !ok || !anyIncludeMatches(patterns, rel) {
 			return false
