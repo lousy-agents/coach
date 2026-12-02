@@ -68,4 +68,42 @@ var _ = Describe("the first screen names the function-value calls a bounded Go l
 		Expect(lines[0]).To(Equal("project coverage: head bounded; base 0123456789ab INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings, exit status unaffected"))
 		Expect(lines).To(ContainElement(notFollowed(1)))
 	})
+
+	When("the coverage is incomplete for another reason, the bound is not a cause and does not change which rules were evaluated (Key A B1)", func() {
+		withCause := func(code string) *codesignal.Report {
+			report := bounded(1)
+			report.ProjectCoverage.Complete = false
+			report.ProjectCoverage.Diagnostics = append(report.ProjectCoverage.Diagnostics, domain.Diagnostic{Code: code, Message: code + " message"})
+			return report
+		}
+
+		It("names only the other cause on an incomplete head", func() {
+			lines := coverageLines(withCause("project_callgraph_build_failed"))
+
+			Expect(lines).To(Equal([]string{
+				"project coverage: INCOMPLETE; the project results below may be partial",
+				"  not evaluated: architecture.layer_bypass",
+				"  cause: project_callgraph_build_failed: project_callgraph_build_failed message",
+			}))
+		})
+
+		It("keeps a search cut short by its budget partly evaluated", func() {
+			lines := coverageLines(withCause("project_layer_bypass_budget_exceeded"))
+
+			Expect(lines).To(ContainElement("  partly evaluated: architecture.layer_bypass"))
+			Expect(lines).NotTo(ContainElement(HavePrefix("  not evaluated:")))
+			Expect(lines).NotTo(ContainElement(ContainSubstring(domain.DiagLayerBypassFunctionValueNotFollowed)))
+		})
+
+		It("names only the other cause among an incomplete base's causes", func() {
+			report := bounded(0)
+			report.Scope = codesignal.Scope{Base: "0123456789abcdef0123456789abcdef01234567", Revision: "abc1234"}
+			report.Diagnostics = []codesignal.Diagnostic{{Kind: codesignal.DiagKindProjectLifecycleIndeterminate, Message: "project lifecycle is indeterminate: base coverage incomplete"}}
+			report.BaseProjectCoverage = withCause("project_callgraph_build_failed").ProjectCoverage
+
+			lines := coverageLines(report)
+			Expect(lines).To(ContainElement("  cause: project_callgraph_build_failed: project_callgraph_build_failed message"))
+			Expect(lines).NotTo(ContainElement(ContainSubstring(domain.DiagLayerBypassFunctionValueNotFollowed)))
+		})
+	})
 })
