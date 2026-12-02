@@ -599,7 +599,13 @@ Still being built. Do not expect these to work yet: unattended package-manager
 setup for the scanned project, Bun as a project runtime, and a packaged
 foreign-repository TypeScript journey.
 
+### What Coach reads under node_modules
+
+Coach analyses the files committed at HEAD (or the working tree with `--worktree`), and `--base` analyses the base revision the same way; nothing under `node_modules` is analysed. The TypeScript compiler packages are the one exception. Coach reads `node_modules/typescript/package.json` for the installed version when it is present. When the project's installed compiler is a supported version, Coach also reads the native package's `package.json` under `node_modules/@typescript/typescript-<os>-<arch>/`, whichever origin wins, because the project origin is classified first. When the compiler in use is the project's own package, Coach also reads `node_modules/typescript/lib/getExePath.js` and the JavaScript API under `node_modules/typescript/dist`, and runs the native binary `lib/tsc` in that package, a sibling of `node_modules/typescript`. An unreadable project compiler package makes the project origin ineligible, and the scan falls through to mise. Setup fails when no origin is eligible, or when installed compiler versions conflict (`typescript_version_conflict`), which stops the search before mise is tried. Framework types and configuration that an npm package supplies are not analysis input, and each section that names a remedy links here.
+
 ### Unsupported TypeScript
+
+The compiler that runs depends on the origin, as [What Coach reads under node_modules](#what-coach-reads-under-node_modules) explains. Under the project origin, it is the project's own package. Under the mise origins, it is mise's own copy; the project's `node_modules/typescript/package.json` is still read for the version, when it is installed; when the project's installed compiler is a supported version, its native package's `package.json` is read too, whichever origin wins.
 
 When no supported TypeScript compiler is available, Coach says the way out on three surfaces: the `--check-project` readiness text and its JSON `prepare_compiler` detail, the scan's stderr, and the `--prepare-compiler` line. The wording covers three cases:
 
@@ -1626,11 +1632,13 @@ Both languages:
 
 ### Layer-bypass sources and sinks
 
+The framework types for the TypeScript sinks come from `node_modules`, which Coach does not read for analysis; see [What Coach reads under node_modules](#what-coach-reads-under-node_modules).
+
 `architecture.layer_bypass` reports a path from a source to a sink in the registries below, for a `required_layer` that is set. The registries are fixed in the released `coach`: `source_sink_pack` accepts only `builtin-v1`.
 
 **Go.** A source is a local function with the `net/http.HandlerFunc` signature, `func(http.ResponseWriter, *http.Request)`. A sink is `(*database/sql.DB).Exec`, `(*database/sql.DB).ExecContext`, `(*database/sql.DB).Query`, or `(*database/sql.DB).QueryContext`, and nothing else: no `sql.Tx`, ORM, or other driver.
 
-**TypeScript.** A source is a handler passed to a route-registration call, `get`, `post`, `put`, `patch`, `delete`, or `all`, on a receiver that has that method. A sink is one of these `PrismaClient` methods, and only when the class resolves through `@prisma/client` in `node_modules`: `findMany`, `findFirst`, `findFirstOrThrow`, `findUnique`, `findUniqueOrThrow`, `create`, `createMany`, `createManyAndReturn`, `update`, `updateMany`, `updateManyAndReturn`, `upsert`, `delete`, `deleteMany`, `aggregate`, `count`, `groupBy`, `$queryRaw`, `$queryRawUnsafe`, `$executeRaw`, and `$executeRawUnsafe`.
+**TypeScript.** A source is a handler passed to a route-registration call, `get`, `post`, `put`, `patch`, `delete`, or `all`, on a receiver that has that method. A sink is one of these `PrismaClient` methods, and only when the class is declared under the analysis's in-memory `node_modules/@prisma/client/` mirror, which the analysis builds from a committed package named `@prisma/client` outside `node_modules`: `findMany`, `findFirst`, `findFirstOrThrow`, `findUnique`, `findUniqueOrThrow`, `create`, `createMany`, `createManyAndReturn`, `update`, `updateMany`, `updateManyAndReturn`, `upsert`, `delete`, `deleteMany`, `aggregate`, `count`, `groupBy`, `$queryRaw`, `$queryRawUnsafe`, `$executeRaw`, and `$executeRawUnsafe`. A generated client, such as Prisma's `prisma-client` output in `src/generated/prisma`, is not shown to match; that is a known gap, not evidence that the code is safe.
 
 No finding means no path between these sources and sinks was found, not that the layer is respected.
 
