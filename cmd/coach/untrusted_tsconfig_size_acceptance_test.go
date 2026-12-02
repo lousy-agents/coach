@@ -74,3 +74,31 @@ var _ = Describe("coach codesignal reads a tsconfig of any size without exhausti
 		Entry("--worktree, an extended base of 768 MiB", func() string { return extendedHuge }, "worktree"),
 	)
 })
+
+var _ = Describe("coach codesignal --project-config reads a tsconfig of any size without exhausting memory (#1178)", Ordered, Label("ts-project-backend"), func() {
+	var repo string
+
+	BeforeAll(func() {
+		skipWithoutRealTypeScriptCompiler()
+		files := map[string]string{
+			"package.json": tsRootPackageJSON(""),
+			"src/a.ts":     "export const a = 1;\n",
+			"project.json": tsExtendsDirectoryPolicy,
+		}
+		repo = hugeConfigCheckout(files, "tsconfig.json", `,"include":["src"]`)
+		installRealTypescriptCompiler(repo, true)
+	})
+
+	DescribeTable("the scan returns promptly, does not crash, and does not call the project analysis complete",
+		func(mode string) {
+			run := runUntrusted(repo, "codesignal", "--"+mode, "--project-config", "project.json", "--project-language", "typescript", "--no-interactive", "--format=json")
+
+			Expect(run.timedOut).To(BeFalse(), "the scan did not return within %s", untrustedReadLimit)
+			Expect(string(run.stderr)).NotTo(ContainSubstring("fatal error"), "the scan crashed: %.300s", run.stderr)
+			Expect(run.report.ProjectCoverage).NotTo(BeNil(), "stderr: %.300s", run.stderr)
+			Expect(run.report.ProjectCoverage.Complete).To(BeFalse())
+		},
+		Entry("--baseline", "baseline"),
+		Entry("--worktree", "worktree"),
+	)
+})

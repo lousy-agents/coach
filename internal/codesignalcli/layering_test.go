@@ -29,7 +29,7 @@ var allowedSiblingImports = map[string][]string{
 	"render":              {"projectreadiness", "shellword"},
 	"revisionfs":          {"gitrepo"},
 	"shellword":           {},
-	"sourcescope":         {"gitrepo"},
+	"sourcescope":         {"boundedfs", "gitrepo"},
 	"subprocess":          {},
 	"terminal":            {},
 	"tssetup":             {"gitrepo", "invocation", "pkgmanager", "policyref", "projectcheck", "projectconfig", "projectreadiness", "prompt", "shellword", "tstoolchain"},

@@ -50,7 +50,7 @@ func withinSnapshot(snapshotRoot, path string) (string, bool) {
 // loadReferencedTSConfig reads one config with its patterns made relative to the snapshot root, then fills whatever it
 // leaves unset from its extends chain.
 func loadReferencedTSConfig(snapshotRoot, configPath string) (tsConfig, []tsReference, bool) {
-	config, ok, err := readTSConfigFile(configPath)
+	config, ok, err := readTSConfigFile(snapshotRoot, configPath)
 	if err != nil || !ok {
 		return tsConfig{}, nil, false
 	}
