@@ -610,8 +610,6 @@ reads complete (#1116). A `d.ts` sibling that a nested `files` list does not nam
 directory with the same exclude (`cfg/.`) behaves differently: a first-party source that no tsconfig lists reads incomplete
 (exit `3`), because a dot directory is never first-party. The difference is in the listing and the count, not a coverage gap.
 
-Excluding generated TypeScript from a scan is only clean when it sits in a dot-directory; narrowing the roots or adding a tsconfig `exclude` each produce a different incompleteness.
-
 The remedy is in the `tsconfig.json`, not in the policy: stop it from listing
 the JavaScript files. An `include` of the TypeScript files (`"include":
 ["src/**/*.ts"]`, or the TypeScript directory), an `exclude` of the JavaScript
@@ -627,6 +625,8 @@ must keep listing the JavaScript, has no complete-coverage route today: scan
 without `--fail-on-incomplete-coverage` until Coach analyses JavaScript. Without
 the flag the report still says `project_coverage` is incomplete and names the
 cause, and the exit status is unchanged.
+
+Leaving generated TypeScript out of a scan has three outcomes. A dot-directory reads clean, whether or not code imports it. A tsconfig `exclude` always reads incomplete (`project_root_sources_unlisted`). Narrowing the roots reads incomplete when the narrowed root has no tsconfig (`ts_no_project_config`) or when a layered file imports the excluded code (`project_import_unresolved`), and reads clean otherwise.
 
 ## Agent self-review hook
 
