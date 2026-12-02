@@ -13,7 +13,7 @@ const uncommittedGoWorkSentence = "Without --worktree, Coach reads go.work from 
 
 // A --baseline rescan reads go.work from the committed revision, so after the printed remedy is followed on disk the same
 // diagnostic prints again. Each diagnostic says why, in its own message (#1150).
-var _ = Describe("a rescan after an uncommitted go.work edit says the diagnostic is unchanged because the edit is uncommitted, in that diagnostic's own message (#1150)", Label("ts-project-backend"), func() {
+var _ = Describe("a rescan after an uncommitted go.work edit says the diagnostic is unchanged because the edit is uncommitted, in that diagnostic's own message (#1150)", func() {
 	It("says so in the duplicate-use diagnostic's own message, and that diagnostic is the one that prints", func() {
 		repo := newTempGitRepo()
 		commitFile(repo, "go.mod", goModuleFile)
@@ -55,5 +55,18 @@ var _ = Describe("a rescan after an uncommitted go.work edit says the diagnostic
 		gitCommitAll("remove the nested go.work")
 
 		Expect(coverageDiagnosticCodes(runGoScanJSON(repo))).NotTo(ContainElement("project_root_ambiguous"), "after the removal is committed, the baseline scan reads it")
+	})
+
+	It("tells --suggest-project-config to commit the edit before the rerun, and does not offer --worktree, for a duplicate use entry (#1150)", func() {
+		repo := newTempGitRepo()
+		commitFile(repo, "go.mod", goModuleFile)
+		commitFile(repo, "a/go.mod", "module example.com/app/a\n\ngo 1.25\n")
+		commitFile(repo, "a/a.go", "package a\n\nfunc A() {}\n")
+		commitFile(repo, "go.work", "go 1.25\n\nuse (\n\t./a\n\ta\n)\n")
+
+		_, stderr, exitCode := runCoachSuggest(repo, "--baseline", "--suggest-project-config")
+		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring("commit the edit before you rerun, because suggest reads HEAD"), "suggest reads HEAD, so an uncommitted edit does not change its answer: %s", stderr)
+		Expect(string(stderr)).NotTo(ContainSubstring("--worktree"), "suggest refuses --worktree, so the refusal must not offer it: %s", stderr)
 	})
 })
