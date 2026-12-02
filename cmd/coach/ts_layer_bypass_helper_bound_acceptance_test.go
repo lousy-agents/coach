@@ -57,7 +57,8 @@ var _ = Describe("coach codesignal --project-language typescript with a required
 		})
 
 		It("still prints the first-screen bypass line whenever a required_layer rule ran", func() {
-			Expect(firstScreenOf(string(text))).To(ContainSubstring("bypass"), "the first screen names the bypass search it ran: %q", firstScreenOf(string(text)))
+			Expect(firstScreenOf(string(text))).To(ContainSubstring("project coverage: complete"), "%q", firstScreenOf(string(text)))
+			Expect(firstScreenOf(string(text))).To(ContainSubstring("layer bypass: checks only calls in the handler's own body; no direct bypass found"), "the no-gap first screen names the bound: %q", firstScreenOf(string(text)))
 		})
 	})
 
@@ -91,7 +92,8 @@ var _ = Describe("coach codesignal --project-language typescript with a required
 
 		It("states the bound on the first screen and never reads as a bare all-clear", func() {
 			firstScreen := firstScreenOf(string(text))
-			Expect(firstScreen).To(ContainSubstring("direct calls from the handler"), "the first screen states what the bypass search covered: %q", firstScreen)
+			Expect(firstScreen).To(ContainSubstring("project coverage: bounded; the project model is complete"), "the bounded headline: %q", firstScreen)
+			Expect(firstScreen).To(ContainSubstring("calls in the handler's own body"), "the first screen states what the bypass search covered: %q", firstScreen)
 			Expect(firstScreen).To(ContainSubstring("no direct bypass found"), "the no-finding wording is not a bare all-clear: %q", firstScreen)
 			Expect(firstScreen).NotTo(ContainSubstring("project coverage: complete"), "%q", firstScreen)
 		})
