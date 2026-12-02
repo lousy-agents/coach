@@ -1897,6 +1897,17 @@ describe("TS reachability", () => {
     assert.ok(!named.codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(named.response.coverage));
   });
 
+  test("a parenthesised handler is an unresolved handler, not an inline one", async () => {
+    const { sources, codes, response } = await middlewareScan([
+      `app.get("/a", (async (req, res) => {`,
+      `  await prisma.user.findMany();`,
+      `  console.log(req, res);`,
+      `}));`,
+    ]);
+    assert.deepEqual(sources, [], JSON.stringify(response));
+    assert.ok(codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(response.coverage));
+  });
+
   test("a handler in an array of handlers is searched", async () => {
     const { sources, response } = await middlewareScan([`app.get("/a", [auth, listUsers]);`]);
     assert.deepEqual(sources, ["file:src/app.ts#listUsers"], JSON.stringify(response));
