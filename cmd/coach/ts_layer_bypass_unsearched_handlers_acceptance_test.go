@@ -24,6 +24,9 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 	const tsDynamicImportCallInBodyFile = "interface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\n\nexport async function lazyUsers(req: unknown, res: unknown): Promise<void> {\n  const users = await import(\"../util/users\");\n  console.log(await users.allUsers(), req, res);\n}\napp.get(\"/lazy-users\", lazyUsers);\n"
 	const oneDynamicCall = "at least 1 call through a dynamic import was not followed"
 
+	const tsArrayMiddlewareFile = "interface App {\n  get(path: string, ...handlers: unknown[]): void;\n}\ndeclare const app: App;\ndeclare function auth(req: unknown, res: unknown, next: () => void): void;\n\nexport function getUsers(req: unknown, res: unknown): number {\n  return 1;\n}\napp.get(\"/users\", [auth], getUsers);\n"
+	const tsOptionsRouteFile = "interface Fastify {\n  get(path: string, options: { schema: object }, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const fastify: Fastify;\n\nexport function getUsers(req: unknown, res: unknown): number {\n  return 1;\n}\nfastify.get(\"/users\", { schema: {} }, getUsers);\n"
+
 	scan := func(repo string, extra ...string) (text []byte, report *codesignal.Report, exitCode int) {
 		args := append([]string{"--project-config", "project.json", "--project-language", "typescript"}, extra...)
 		jsonOut, _, exitCode := runCoachCodesignalBaselineRaw(repo, append(append([]string{}, args...), "--format=json")...)
@@ -79,6 +82,21 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 			Expect(string(text)).NotTo(ContainSubstring("route handler"), "there is no route registration: %s", text)
 		})
 	})
+
+	DescribeTable("a registration whose first handler argument is not a function is still a registration",
+		func(file string) {
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": file})
+
+			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
+
+			Expect(exitCode).To(Equal(3), "the route was registered and the search did not read its handler: stdout: %.600s", text)
+			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler))
+			expectNoAllClear(text)
+		},
+		Entry("an array of middleware before the handler", tsArrayMiddlewareFile),
+		Entry("route options, with the handler after them", tsOptionsRouteFile),
+	)
 
 	When("two inline arrow handlers are registered on one source line", func() {
 		It("never says more than it knows: the count is a floor, because one diagnostic is raised per line", func() {
@@ -189,6 +207,8 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 			screen := firstScreenOf(string(text))
 			Expect(screen).To(ContainSubstring("; "+helperClause), "%s", screen)
 			Expect(screen).To(ContainSubstring("; "+oneHandler), "%s", screen)
+			Expect(screen).To(ContainSubstring("partly evaluated: architecture.layer_bypass"), "the search ran on the handlers it entered: %s", screen)
+			Expect(screen).NotTo(ContainSubstring("cause: ts_reachability_local_call_not_followed_gap"), "a call left unfollowed bounds the search and is no cause of incompleteness: %s", screen)
 			expectNoAllClear(text)
 		})
 	})
