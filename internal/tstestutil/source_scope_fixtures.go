@@ -360,6 +360,35 @@ func SourceScopeFixtures() []SourceScopeFixture {
 			},
 		},
 		{
+			Name: "an include that names a dotfile selects that file, wherever it sits (#1137)",
+			Tsconfig: map[string]string{
+				"tsconfig.json":   `{"include":[".eslintrc.ts","src/.hidden.ts"]}`,
+				"x/tsconfig.json": `{"include":[".c.ts"]}`,
+			},
+			Labels: map[string]string{
+				".eslintrc.ts": "P", "z.ts": "O", "src/.hidden.ts": "P", "src/z.ts": "O", "x/.c.ts": "P", "x/z.ts": "O",
+			},
+		},
+		{
+			Name: "a dotfile named beside a directory in include is selected with it (#1137)",
+			Tsconfig: map[string]string{
+				"tsconfig.json": `{"include":["src",".x.ts"]}`,
+			},
+			Labels: map[string]string{".x.ts": "P", "src/a.ts": "P", "z.ts": "O"},
+		},
+		{
+			Name: "a wildcard in a dot-leading component selects the files and the directories it matches (#1137)",
+			Tsconfig: map[string]string{
+				"a/tsconfig.json": `{"include":[".c?"]}`,
+				"b/tsconfig.json": `{"include":[".c*"]}`,
+				"c/tsconfig.json": `{"include":["src/.h*"]}`,
+			},
+			Labels: map[string]string{
+				"a/.cx/f.ts": "P", "a/.cd.ts": "P", "a/z.ts": "O", "b/.cfg/f.ts": "P", "b/.c.ts": "P", "b/z.ts": "O",
+				"c/src/.hid/f.ts": "P", "c/src/.h.ts": "P", "c/src/z.ts": "O",
+			},
+		},
+		{
 			Name: "a reference that leaves the repository, or names no config, selects nothing, and a cycle is not an error (#628)",
 			Tsconfig: map[string]string{
 				"tsconfig.json":   `{"include":["a"],"references":[{"path":"../outside"},{"path":"./missing"},{"path":"./b"}]}`,
