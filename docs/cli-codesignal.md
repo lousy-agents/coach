@@ -600,7 +600,7 @@ For a JavaScript file an import reached, the remedy is not an `include` or an
 `exclude`: those change what the `tsconfig.json` lists, and the file stays in the
 program. The message then names the routes that take it out of what Coach claims
 to cover: narrow the policy's `roots` to directories that reach no JavaScript,
-turn `allowJs` off where the JavaScript does not need checking, or convert the file to TypeScript.
+turn `allowJs` off where the JavaScript does not need checking (a TypeScript file that imports the JavaScript then fails to compile under `noImplicitAny` unless you add a declaration file for it), or convert the file to TypeScript.
 
 For a file the project lists, the remedy is in the `tsconfig.json`, not in the policy: stop it from listing
 the JavaScript files. An `include` of the TypeScript files (`"include":
