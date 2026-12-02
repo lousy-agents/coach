@@ -533,11 +533,11 @@ foreign-repository TypeScript journey.
 
 ### Coach does not read node_modules
 
-Nothing under `node_modules` is read for analysis. The TypeScript compiler is the one exception, which Coach reads from `node_modules/typescript` to run. Without `--worktree`, a scan analyses the committed tree. Framework types, and a configuration that an npm package supplies, are therefore not analysis input, and each section that names a remedy links here.
+Coach analyses the files committed at HEAD (or the working tree with `--worktree`) and does not analyse anything under `node_modules`. When the compiler in use is the project's own package, Coach reads `node_modules/typescript/package.json`, the native package's `package.json` under `node_modules/@typescript/`, the JavaScript API under `node_modules/typescript/dist`, and the native `lib/tsc` binary, which it runs. An unreadable compiler package fails the scan's setup; under the mise origins the compiler comes from mise. Framework types and configuration that an npm package supplies are not analysis input, and each section that names a remedy links here.
 
 ### Unsupported TypeScript
 
-The compiler is the one exception to [Coach does not read node_modules](#coach-does-not-read-node_modules): Coach runs the compiler the project installs, and reads its version from `node_modules`.
+When the compiler is the project's own install, the scan reads its package from `node_modules`, as [Coach does not read node_modules](#coach-does-not-read-node_modules) explains.
 
 When no supported TypeScript compiler is available, Coach says the way out on three surfaces: the `--check-project` readiness text and its JSON `prepare_compiler` detail, the scan's stderr, and the `--prepare-compiler` line. The wording covers three cases:
 
