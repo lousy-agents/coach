@@ -65,7 +65,7 @@ func loadReferencedTSConfig(snapshotRoot, configPath string) (tsConfig, []tsRefe
 	if len(config.Extends) > 0 {
 		config = resolveTSConfigExtends(snapshotRoot, dir, configPath, config)
 	}
-	return config.withDefaultInclude(snapshotRoot, dir), references, true
+	return config.withDefaultInclude(snapshotRoot, dir).withFileSet(), references, true
 }
 
 // withDefaultInclude is the config as the project analysis lists it when it names neither include nor files, even after

@@ -14,8 +14,7 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// A tsconfig.json under the size a read allows can still list more patterns than a scan can evaluate: each is compiled and
-// matched against every file, and a pattern file of a few tens of MiB compresses to a few hundred KB in git (#1178).
+// A tsconfig.json is evaluated up to the limits on its entries that docs/cli-codesignal.md states (#1178).
 const patternFileBytes = 31 << 20
 
 func writePatternConfig(repo string, bytes int) {

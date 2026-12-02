@@ -32,7 +32,7 @@ func loadTSConfigSet(dir string) (tsConfigSet, bool, error) {
 	}
 	visited := map[string]bool{}
 	var set tsConfigSet
-	specsLeft := maxSnapshotTSConfigSpecs
+	specsLeft, filesLeft := maxSnapshotTSConfigSpecs, maxSnapshotTSConfigFiles
 	for len(queue) > 0 {
 		configPath := queue[0]
 		queue = queue[1:]
@@ -41,10 +41,11 @@ func loadTSConfigSet(dir string) (tsConfigSet, bool, error) {
 		}
 		visited[configPath] = true
 		config, references, ok := loadReferencedTSConfig(resolvedDir, configPath)
-		if !ok || config.specCount() > specsLeft {
+		if !ok || config.specCount() > specsLeft || config.filesCount() > filesLeft {
 			continue
 		}
 		specsLeft -= config.specCount()
+		filesLeft -= config.filesCount()
 		set = append(set, config)
 		queue = append(queue, referencedConfigPaths(resolvedDir, referenceSource{dir: filepath.Dir(configPath), references: references})...)
 	}
