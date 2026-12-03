@@ -23,13 +23,25 @@ var nodeRemedyPhrases = []string{
 	"mise use -g node@24",
 	"changes your global mise config and no file in this project",
 	"Coach changes no files in this project",
+}
+
+// scanRemedyPhrases are what only the scan's remedy prints: it knows the scan that was run, so it names the bash
+// activation line and the exact scan to run through mise exec.
+var scanRemedyPhrases = []string{
 	"eval \"$(mise activate bash)\"",
 	"mise exec -- coach codesignal --baseline",
 }
 
-func expectNodeRemedy(text string) {
+// checkProjectRemedyPhrases are what --check-project's detail prints instead: it names no command to paste, because it
+// cannot name the policy the person's own scan reads.
+var checkProjectRemedyPhrases = []string{
+	"activate mise in your shell (https://mise.jdx.dev/getting-started.html)",
+	"by putting `mise exec --` in front of the coach command",
+}
+
+func expectNodeRemedy(text string, surfacePhrases []string) {
 	GinkgoHelper()
-	for _, phrase := range nodeRemedyPhrases {
+	for _, phrase := range append(append([]string{}, nodeRemedyPhrases...), surfacePhrases...) {
 		Expect(text).To(ContainSubstring(phrase), "the Node remedy must say %q, got:\n%s", phrase, text)
 	}
 }
@@ -53,7 +65,7 @@ var _ = Describe("a TypeScript scan whose Node cannot be used says how to provid
 			Expect(lines[0]).To(Equal(code + ": run coach codesignal --baseline --check-project --project-language typescript --project-config project.json"))
 			Expect(lines).To(HaveLen(2), "the gap line alone names no remedy: %s", stderr)
 			Expect(lines[1]).To(HavePrefix("coach codesignal: "))
-			expectNodeRemedy(lines[1])
+			expectNodeRemedy(lines[1], scanRemedyPhrases)
 			Expect(lines[1]).To(ContainSubstring("mise exec -- coach codesignal --baseline --project-config project.json"), "the mise exec form names the scan the person ran")
 		},
 		Entry("node_missing, text", "node_missing", pathWithoutNode, "text"),
@@ -73,11 +85,13 @@ var _ = Describe("a TypeScript scan whose Node cannot be used says how to provid
 			Expect(json.Unmarshal(stdout, &doc)).To(Succeed(), "stdout: %s", stdout)
 			action, found := nextActionOfKind(doc, "install_supported_runtime")
 			Expect(found).To(BeTrue(), "stdout: %s", stdout)
-			expectNodeRemedy(action.Detail)
+			expectNodeRemedy(action.Detail, checkProjectRemedyPhrases)
+			expectNoRunnableCommand(action.Detail)
+			Expect(action.Detail).NotTo(ContainSubstring("coach codesignal"), "the detail cannot name the policy the person's scan reads, so it names no scan")
 
 			text, stderr, exitCode := runCoachCheckProjectEnv(repo, path(), args...)
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
-			expectNodeRemedy(string(text))
+			expectNodeRemedy(string(text), checkProjectRemedyPhrases)
 		},
 		Entry("node_missing", pathWithoutNode),
 		Entry("node_unsupported", func() string { return pathWithStubNode("v22.10.0") }),
@@ -114,7 +128,8 @@ var _ = Describe("a TypeScript scan whose Node cannot be used says how to provid
 	It("documents the remedy exactly as Coach prints it, and that Node is read from PATH only", func() {
 		doc := documentText("docs/cli-codesignal.md")
 
-		Expect(doc).To(ContainSubstring(strings.Join(strings.Fields(tstoolchain.NodeRuntimeRemedy(policyref.Ref{})), " ")), "documentText collapses whitespace, so the remedy is compared the same way")
+		Expect(doc).To(ContainSubstring(strings.Join(strings.Fields(tstoolchain.ScanNodeRuntimeRemedy(policyref.Ref{})), " ")), "documentText collapses whitespace, so the remedy is compared the same way")
+		Expect(doc).To(ContainSubstring(strings.Join(strings.Fields(tstoolchain.NodeRuntimeRemedy()), " ")))
 		Expect(doc).To(ContainSubstring("Coach takes Node from `PATH` only."))
 		Expect(doc).To(ContainSubstring("after `mise use -g node@24` alone, a scan still reports `node_missing`"))
 	})
