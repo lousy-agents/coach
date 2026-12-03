@@ -139,42 +139,32 @@ var _ = Describe("An options value the bypass search cannot read is counted as n
 			argShapeRoute("opts: object", "app.get(\"/x\", { tags: [{ run: bad }] });\n")),
 	)
 
-	DescribeTable("a hook that holds an array literal of names is followed, so the bypass through it is found (L7, U2)",
-		func(file string, gap bool) {
-			text, report, exitCode := scan(file, "--fail-on-incomplete-coverage")
+	notEntered := func(file string) {
+		unread(file)
 
-			Expect(projectChangeRuleIDs(report.ProjectChanges)).To(HaveKey("architecture.layer_bypass"), "%s", text)
-			Expect(containsProjectModelDiagnosticCode(report.ProjectCoverage.Diagnostics, argShapeUnentered)).To(Equal(gap), "%+v", report.ProjectCoverage.Diagnostics)
-			if gap {
-				Expect(exitCode).To(Equal(3), "%s", text)
-			} else {
-				Expect(exitCode).To(Equal(0), "%s", text)
-			}
-		},
+		_, report, _ := scan(file, "--fail-on-incomplete-coverage")
+		Expect(projectChangeRuleIDs(report.ProjectChanges)).NotTo(HaveKey("architecture.layer_bypass"))
+	}
+
+	DescribeTable("an options object whose hook holds an array literal of names is not entered: it is an unsearched handler, never a followed one, as on main (L7, U2)",
+		notEntered,
 		Entry("H1: a hook that holds an array of one named handler",
-			argShapeRoute("opts: object", "app.get(\"/x\", { preHandler: [bad] });\n"), false),
-		Entry("H2: a hook that holds an array of a number and a named handler: the handler is followed, the number is not a handler",
-			argShapeRoute("opts: object", "app.get(\"/x\", { preHandler: [1, bad] });\n"), true),
+			argShapeRoute("opts: object", "app.get(\"/x\", { preHandler: [bad] });\n")),
+		Entry("H2: a hook that holds an array of a number and a named handler",
+			argShapeRoute("opts: object", "app.get(\"/x\", { preHandler: [1, bad] });\n")),
 		Entry("H3: an errorHandler that holds an array of one named handler",
-			argShapeRoute("opts: object", "app.get(\"/x\", { errorHandler: [bad] });\n"), false),
+			argShapeRoute("opts: object", "app.get(\"/x\", { errorHandler: [bad] });\n")),
 	)
 
-	DescribeTable("a closed object that holds only data stays clean, in any slot, so the rules above do not over-reach",
-		func(file string) {
-			text, report, exitCode := scan(file, "--fail-on-incomplete-coverage")
-
-			Expect(exitCode).To(Equal(0), "%s", text)
-			Expect(containsProjectModelDiagnosticCode(report.ProjectCoverage.Diagnostics, argShapeUnentered)).To(BeFalse(), "%+v", report.ProjectCoverage.Diagnostics)
-			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"))
-			Expect(string(text)).NotTo(ContainSubstring("route handler"), "%s", text)
-		},
+	DescribeTable("an options object or a config that holds only data is an unsearched handler too, as on main, so no all-clear is printed",
+		notEntered,
 		Entry("K1: a declared closed config, into an optional config parameter",
 			argShapeAxios("{ timeout?: number }", "declare const config: { timeout: number };\naxios.post(\"/x\", { a: 1 }, config);\n")),
 		Entry("K2: a constant closed config, into an optional config parameter",
 			argShapeAxios("{ timeout?: number }", "const config = { timeout: 5 };\naxios.post(\"/x\", { a: 1 }, config);\n")),
 		Entry("K3: a closed config with a nested closed object",
 			argShapeAxios("{ timeout?: number; headers?: { accept: string } }", "declare const config: { timeout: number; headers: { accept: string } };\naxios.post(\"/x\", { a: 1 }, config);\n")),
-		Entry("K4: a closed config under a literal-only options object",
+		Entry("K4: a literal-only options object",
 			argShapeRoute("opts: object", "app.get(\"/x\", { timeout: 5, tags: [\"a\", \"b\"], on: true, off: false, none: null });\n")),
 	)
 })
