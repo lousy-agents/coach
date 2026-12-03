@@ -37,7 +37,7 @@ func scanGuidance(readiness *projectreadiness.Result, policy policyref.Ref, dir 
 	if guidance == "" || tssetup.MiseNotInstalled(tssetup.ResolvedMenu(*readiness, dir, policy).Withheld) {
 		return guidance
 	}
-	return tstoolchain.ForUserWithMise(guidance, invocation.Command{Mode: invocation.Scan, Policy: policy}.Phrase(""))
+	return tstoolchain.ForUserWithMise(guidance, tssetup.ScanRerun(readiness.Checks.Runtime, invocation.Command{Mode: invocation.Scan, Policy: policy}.Phrase("")))
 }
 
 // declarationCannotSupply is whether the project's own declaration rules out the supported compiler, or declares none, so
