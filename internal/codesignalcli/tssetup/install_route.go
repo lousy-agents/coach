@@ -18,6 +18,15 @@ func ScanInstallRoute(menu Menu, checks projectreadiness.Checks, rerun string) (
 	return "coach codesignal: " + install + ", then rerun: " + miseExecRerun(checks.Runtime, rerun), true
 }
 
+// checkRerunSentence ends --check-project's install step: rerun the check, through `mise exec --` when Node comes from
+// mise, for the reason miseExecRerun gives. It names no coach command, as the step cannot name the person's policy.
+func checkRerunSentence(runtime projectreadiness.Check) string {
+	if runtime.MiseProvided {
+		return ", then rerun this command (through `mise exec --` if you ran the install that way) to see which TypeScript version it installed."
+	}
+	return ", then rerun this command to see which TypeScript version it installed."
+}
+
 // miseExecRerun is the rerun to print. When Node comes from mise, it runs through `mise exec --`: from a shell without
 // mise activated a bare rerun finds no Node again, and `mise exec --` works in an activated shell too.
 func miseExecRerun(runtime projectreadiness.Check, rerun string) string {

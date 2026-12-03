@@ -74,10 +74,7 @@ func routedPrepareCompiler(action projectreadiness.NextAction, readiness project
 // and reruns the check, as the lockfile (or its absence) allows.
 func noSetupChoiceDetail(menu Menu, checks projectreadiness.Checks) string {
 	if install, ok := installInstruction(menu, checks); ok {
-		if checks.Runtime.MiseProvided {
-			return install + ", then rerun this command (through `mise exec --` if you ran the install that way) to see which TypeScript version it installed."
-		}
-		return install + ", then rerun this command to see which TypeScript version it installed."
+		return install + checkRerunSentence(checks.Runtime)
 	}
 	return WithheldChoicesSummary(menu.Withheld)
 }
