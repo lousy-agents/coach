@@ -7,8 +7,6 @@ import type { AstCompiler } from "./reachability-types.js";
  * written type, `Array<H>` or `H[]`, because the compiler hands back any for every argument that fills one.
  */
 export declare function declaredParameterType(call: astns.CallExpression, index: number, project: Project, compiler: AstCompiler): Type | undefined;
-/** Whether the argument at index fills the signature's rest parameter, where a spread or an argument typed any cannot be read. */
-export declare function fillsRestParameter(call: astns.CallExpression, index: number, project: Project): boolean;
 /**
  * Whether a value of this type can be called, directly or as a member of a union. An array of them is not read, because the
  * compiler API resolves no element type for an array reference; arrays are decided by the parameter that takes them.

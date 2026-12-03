@@ -1,11 +1,11 @@
 import { containsDynamicImport } from "./reachability-dynamic.js";
-import { acceptsFunction, declaredParameterType, fillsRestParameter } from "./reachability-parameter-type.js";
+import { acceptsFunction, declaredParameterType } from "./reachability-parameter-type.js";
 import { routeOptionUnits } from "./reachability-route-options.js";
 /**
  * Whether an argument can be a route handler: a function (an inline one, a named one, a value that is a function or undefined, or
  * the result of a call such as middleware), or an expression that resolves through a dynamic import. A value the compiler types
- * as any counts where the parameter it fills takes a function, where it is a rest parameter, or where no signature resolved: an
- * any-typed config for an HTTP client is no handler.
+ * as any or unknown counts whatever parameter it fills, because the search cannot see what it holds and reports it as not
+ * searched.
  */
 function isHandlerLike(argument, position, project, compiler) {
     if (containsDynamicImport(argument, compiler.ast))
@@ -15,7 +15,7 @@ function isHandlerLike(argument, position, project, compiler) {
     if (!type)
         return !resolved;
     if ((type.flags & (compiler.typeFlags.Any | compiler.typeFlags.Unknown)) !== 0)
-        return !resolved || position.atRest || acceptsFunction(position.declared, project, compiler);
+        return true;
     if (acceptsFunction(type, project, compiler))
         return true;
     return project.checker.isArrayLikeType(type) && (!resolved || takesArrayOrFunction(position.declared, project, compiler));
@@ -34,7 +34,7 @@ export function isHandlerArgument(call, index, project, compiler) {
     const argument = call.arguments[index];
     if (ast.isObjectLiteralExpression(argument))
         return routeOptionUnits(argument, compiler).length > 0;
-    const position = { declared: declaredParameterType(call, index, project, compiler), atRest: fillsRestParameter(call, index, project) };
+    const position = { declared: declaredParameterType(call, index, project, compiler) };
     if (ast.isArrayLiteralExpression(argument))
         return argument.elements.some((element) => isHandlerLike(element, position, project, compiler));
     return isHandlerLike(argument, position, project, compiler);

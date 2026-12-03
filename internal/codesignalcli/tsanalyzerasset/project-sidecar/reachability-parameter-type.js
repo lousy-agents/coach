@@ -13,11 +13,6 @@ export function declaredParameterType(call, index, project, compiler) {
     const written = fillsRest ? restElementType(parameters[parameters.length - 1], project, compiler) : undefined;
     return written ?? project.checker.getParameterType(signature, index);
 }
-/** Whether the argument at index fills the signature's rest parameter, where a spread or an argument typed any cannot be read. */
-export function fillsRestParameter(call, index, project) {
-    const signature = project.checker.getResolvedSignature(call);
-    return signature !== undefined && signature.hasRestParameter && index >= signature.getParameters().length - 1;
-}
 function restElementType(rest, project, compiler) {
     const declaration = rest?.declarations?.[0]?.resolve(project);
     if (declaration === undefined || declaration.kind !== compiler.ast.SyntaxKind.Parameter)
