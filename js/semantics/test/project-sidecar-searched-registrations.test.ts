@@ -148,14 +148,34 @@ describe("route_registrations_searched (#1230)", () => {
   }
 
   for (const [shape, call] of [
-    ["a use call", 'app.use("/x", ok);'],
-    ["a chained route call", 'app.route("/x").get(ok);'],
-    ["an element-access call", 'app["get"]("/x", ok);'],
+    ["a use call with a string path", 'app.use("/x", ok);'],
+    ["a use call with a template path", "app.use(`/x`, ok);"],
+    ["an element-access call of a registration method", 'app["get"]("/x", ok);'],
+    ["a route chain", 'app.route("/x").get(ok);'],
+    ["a route chain of several methods, which counts once", 'app.route("/x").get(ok).get(ok);'],
   ] as const) {
-    test(`${shape} that no registration recognises leaves no count to read an all-clear from`, async () => {
-      const source = `interface App {\n  use(path: string, handler: () => void): void;\n  route(path: string): { get(handler: () => void): void };\n  get(path: string, handler: () => void): void;\n}\ndeclare const app: App;\n${OK}${call}\n`;
+    const source = `interface App {\n  use(path: string, handler: () => void): void;\n  route(path: string): { get(handler: () => void): { get(handler: () => void): void } };\n  get(path: string, handler: () => void): void;\n}\ndeclare const app: App;\n${OK}`;
 
-      assert.equal((await routeCounts(source)).searched, undefined);
+    test(`${shape} is in the total only, and alone leaves no count to read an all-clear from`, async () => {
+      assert.deepEqual(await routeCounts(`${source}${call}\n`), { registrations: 1, searched: undefined });
+    });
+
+    test(`${shape} beside a followed registration keeps the total above the searched`, async () => {
+      assert.deepEqual(await routeCounts(`${source}app.get("/ok", ok);\n${call}\n`), { registrations: 2, searched: 1 });
+    });
+  }
+
+  for (const [clause, call] of [
+    ["a use call whose first argument is not a string or template literal", "app.use(5, ok);"],
+    ["a use call with no handler", 'app.use("/x");'],
+    ["an element-access call of a method that is not a registration method", 'app["fetch"]("/x", ok);'],
+    ["an element-access call whose method is not a literal", 'app[name]("/x", ok);'],
+    ["a route call that no registration method follows", 'app.route("/x");'],
+  ] as const) {
+    test(`${clause} is in no count`, async () => {
+      const source = `interface App {\n  use(path: string, handler: () => void): void;\n  route(path: string): unknown;\n}\ndeclare const app: App;\ndeclare const name: string;\n${OK}`;
+
+      assert.deepEqual(await routeCounts(`${source}${call}\n`), { registrations: undefined, searched: undefined });
     });
   }
 });

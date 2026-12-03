@@ -1,6 +1,7 @@
 import { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import { canonicalizeCallGraph, canonicalizeReachabilityFacts } from "./reachability-canonical.js";
-import { isRouteRegistrationCall, isUnrecognisedRouteRegistrationCall, processRouteRegistration } from "./reachability-routes.js";
+import { isRouteRegistrationCall, processRouteRegistration } from "./reachability-routes.js";
+import { isUnenteredRegistrationCall } from "./reachability-unentered-registrations.js";
 import { isTypeScriptSourcePath } from "./source-extensions.js";
 export { canonicalizeCallGraph, canonicalizeReachabilityFacts };
 /**
@@ -52,7 +53,7 @@ function collectRouteRegistrations(sf, project, snapshot, acc, compiler) {
         if (ast.isCallExpression(node) && isRouteRegistrationCall(node, project, compiler)) {
             processRouteRegistration(node, sf, project, snapshot, acc, compiler);
         }
-        else if (ast.isCallExpression(node) && isUnrecognisedRouteRegistrationCall(node, project, compiler)) {
+        else if (ast.isCallExpression(node) && isUnenteredRegistrationCall(node, project, compiler)) {
             acc.recordRegistration();
         }
         node.forEachChild(visit);

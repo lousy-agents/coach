@@ -9,14 +9,14 @@ import { ROUTE_REGISTRATION_METHODS } from "./reachability-registry.js";
 import type { ProjectSnapshot } from "./vfs.js";
 
 /** The method call shaped like a route registration: a registration method and a route path, then at least one more argument. */
-function routeShapedCallee(call: astns.CallExpression, ast: AstCompiler["ast"]): astns.PropertyAccessExpression | undefined {
+export function routeShapedCallee(call: astns.CallExpression, ast: AstCompiler["ast"]): astns.PropertyAccessExpression | undefined {
   if (!ast.isPropertyAccessExpression(call.expression)) return undefined;
   const callee = call.expression;
   if (!ast.isIdentifier(callee.name) || !ROUTE_REGISTRATION_METHODS.has(callee.name.text)) return undefined;
   return call.arguments.length >= 2 && isRoutePath(call.arguments[0], ast) ? callee : undefined;
 }
 
-function receiverHasMethod(callee: astns.PropertyAccessExpression, project: Project): boolean {
+export function receiverHasMethod(callee: astns.PropertyAccessExpression, project: Project): boolean {
   const receiverType = project.checker.getTypeAtLocation(callee.expression);
   return receiverType !== undefined && project.checker.getPropertyOfType(receiverType, callee.name.text) !== undefined;
 }
@@ -24,16 +24,6 @@ function receiverHasMethod(callee: astns.PropertyAccessExpression, project: Proj
 export function isRouteRegistrationCall(call: astns.CallExpression, project: Project, compiler: AstCompiler): boolean {
   const callee = routeShapedCallee(call, compiler.ast);
   return callee !== undefined && receiverHasMethod(callee, project);
-}
-
-/**
- * A call shaped like a route registration whose receiver the compiler cannot say has the method, such as an optional
- * chain or a union with undefined. The search never enters it, so it counts among the registrations an all-clear must cover
- * and raises no gap of its own.
- */
-export function isUnrecognisedRouteRegistrationCall(call: astns.CallExpression, project: Project, compiler: AstCompiler): boolean {
-  const callee = routeShapedCallee(call, compiler.ast);
-  return callee !== undefined && !receiverHasMethod(callee, project);
 }
 
 /**
