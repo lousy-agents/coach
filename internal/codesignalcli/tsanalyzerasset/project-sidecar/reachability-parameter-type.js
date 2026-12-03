@@ -16,21 +16,22 @@ export function declaredParameterType(call, index, project, compiler) {
 /**
  * Whether a value of this type can hold a function the search never sees. Only a closed object whose every member, down to
  * MAX_TYPE_DEPTH, is plain data is read as clean: a callable, an any or unknown member, an index signature, or a type nested
- * deeper than the search reads is not.
+ * deeper than the search reads is not. A type that contains itself is read once, so a recursive record of data is clean.
  */
-export function mayHoldFunction(type, project, compiler, depth = 0) {
-    if (type === undefined)
+export function mayHoldFunction(type, project, compiler, path = new Set()) {
+    if (type === undefined || path.has(type.id))
         return false;
     if ((type.flags & (compiler.typeFlags.Any | compiler.typeFlags.Unknown)) !== 0 || acceptsFunction(type, project, compiler))
         return true;
-    if ((type.flags & compiler.typeFlags.Union) !== 0) {
-        return type.getTypes().some((member) => mayHoldFunction(member, project, compiler, depth + 1));
+    const along = new Set(path).add(type.id);
+    if ((type.flags & (compiler.typeFlags.Union | compiler.typeFlags.Intersection)) !== 0) {
+        return type.getTypes().some((member) => mayHoldFunction(member, project, compiler, along));
     }
     if ((type.flags & compiler.typeFlags.Object) === 0)
         return false;
-    if (depth >= MAX_TYPE_DEPTH || project.checker.getIndexInfosOfType(type).length > 0)
+    if (along.size > MAX_TYPE_DEPTH || project.checker.getIndexInfosOfType(type).length > 0)
         return true;
-    return project.checker.getPropertiesOfType(type).some((property) => mayHoldFunction(project.checker.getTypeOfSymbol(property), project, compiler, depth + 1));
+    return project.checker.getPropertiesOfType(type).some((property) => mayHoldFunction(project.checker.getTypeOfSymbol(property), project, compiler, along));
 }
 function restElementType(rest, project, compiler) {
     const declaration = rest?.declarations?.[0]?.resolve(project);
