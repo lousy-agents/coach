@@ -19,6 +19,22 @@ export function declaredParameterType(call: astns.CallExpression, index: number,
   return written ?? project.checker.getParameterType(signature, index);
 }
 
+/**
+ * Whether a value of this type can hold a function the search never sees. Only a closed object whose every member, down to
+ * MAX_TYPE_DEPTH, is plain data is read as clean: a callable, an any or unknown member, an index signature, or a type nested
+ * deeper than the search reads is not.
+ */
+export function mayHoldFunction(type: Type | undefined, project: Project, compiler: AstCompiler, depth = 0): boolean {
+  if (type === undefined) return false;
+  if ((type.flags & (compiler.typeFlags.Any | compiler.typeFlags.Unknown)) !== 0 || acceptsFunction(type, project, compiler)) return true;
+  if ((type.flags & compiler.typeFlags.Union) !== 0) {
+    return (type as UnionType).getTypes().some((member) => mayHoldFunction(member, project, compiler, depth + 1));
+  }
+  if ((type.flags & compiler.typeFlags.Object) === 0) return false;
+  if (depth >= MAX_TYPE_DEPTH || project.checker.getIndexInfosOfType(type).length > 0) return true;
+  return project.checker.getPropertiesOfType(type).some((property) => mayHoldFunction(project.checker.getTypeOfSymbol(property), project, compiler, depth + 1));
+}
+
 function restElementType(rest: Symbol | undefined, project: Project, compiler: AstCompiler): Type | undefined {
   const declaration = rest?.declarations?.[0]?.resolve(project);
   if (declaration === undefined || declaration.kind !== compiler.ast.SyntaxKind.Parameter) return undefined;

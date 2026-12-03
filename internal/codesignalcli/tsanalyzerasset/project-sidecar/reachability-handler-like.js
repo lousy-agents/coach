@@ -1,5 +1,5 @@
 import { containsDynamicImport } from "./reachability-dynamic.js";
-import { acceptsFunction, declaredParameterType } from "./reachability-parameter-type.js";
+import { acceptsFunction, declaredParameterType, mayHoldFunction } from "./reachability-parameter-type.js";
 import { routeOptionUnits } from "./reachability-route-options.js";
 /**
  * Whether an argument can be a route handler: a function (an inline one, a named one, a value that is a function or undefined, or
@@ -16,7 +16,7 @@ function isHandlerLike(argument, position, project, compiler) {
         return !resolved;
     if ((type.flags & (compiler.typeFlags.Any | compiler.typeFlags.Unknown)) !== 0)
         return true;
-    if (acceptsFunction(type, project, compiler))
+    if (acceptsFunction(type, project, compiler) || mayHoldFunction(type, project, compiler))
         return true;
     return project.checker.isArrayLikeType(type) && (!resolved || takesArrayOrFunction(position.declared, project, compiler));
 }

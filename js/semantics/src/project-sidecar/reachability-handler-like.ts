@@ -2,7 +2,7 @@ import type * as astns from "typescript/unstable/ast";
 import type { Project, Type } from "typescript/unstable/sync";
 
 import { containsDynamicImport } from "./reachability-dynamic.js";
-import { acceptsFunction, declaredParameterType } from "./reachability-parameter-type.js";
+import { acceptsFunction, declaredParameterType, mayHoldFunction } from "./reachability-parameter-type.js";
 import { routeOptionUnits } from "./reachability-route-options.js";
 import type { AstCompiler } from "./reachability-types.js";
 
@@ -24,7 +24,7 @@ function isHandlerLike(argument: astns.Expression, position: ArgumentPosition, p
   const resolved = position.declared !== undefined;
   if (!type) return !resolved;
   if ((type.flags & (compiler.typeFlags.Any | compiler.typeFlags.Unknown)) !== 0) return true;
-  if (acceptsFunction(type, project, compiler)) return true;
+  if (acceptsFunction(type, project, compiler) || mayHoldFunction(type, project, compiler)) return true;
   return project.checker.isArrayLikeType(type) && (!resolved || takesArrayOrFunction(position.declared, project, compiler));
 }
 
