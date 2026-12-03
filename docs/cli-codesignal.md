@@ -1771,6 +1771,7 @@ When only search causes are present, `architecture.layer_violation` findings kee
 | `project_layer_bypass_ambiguous_layer` | model | `architecture.layer_bypass`, `architecture.layer_violation` |
 | `project_layer_bypass_budget_exceeded` | search | `architecture.layer_bypass` |
 | `project_layer_bypass_function_value_not_followed` | search | `architecture.layer_bypass`; a stated bound that never makes coverage incomplete, so it never fails `--fail-on-incomplete-coverage` |
+| `project_layer_bypass_no_sources` | search | `architecture.layer_bypass` |
 | `project_layer_bypass_required_layer_unmatched` | model | `architecture.layer_bypass`, `architecture.layer_violation` |
 | `project_layer_bypass_source_load_failed` | search | `architecture.layer_bypass` |
 | `project_layer_sources_unlisted` | model | `architecture.layer_bypass`, `architecture.layer_violation` |
