@@ -102,6 +102,8 @@ func reviewedFixtures() []reviewedFixture {
 		{"X1: a use call", "", "app.use(\"/x\", getUsers);\n"},
 		{"X2: a route chain", "", "app.route(\"/x\").get(getUsers);\n"},
 		{"X3: an element-access registration", "", "app[\"get\"](\"/x\", getUsers);\n"},
+		{"X4: an optional-chained receiver typed with undefined", "const maybe: App | undefined = Math.random() > 2 ? app : undefined;\n", "maybe?.get(\"/x\", getUsers);\n"},
+		{"X5: a route path held in a constant", "const routePath = \"/x\";\n", "app.get(routePath, getUsers);\n"},
 	}
 	var fixtures []reviewedFixture
 	for _, shape := range shapes {
