@@ -1,0 +1,145 @@
+/**
+ * The route registrations the search entered (#1230): a registration counts when every handler it names was entered and the
+ * walk of none of them met a gap other than the depth bound. The count is the sidecar's own, so a report can say how many
+ * registrations an all-clear is about.
+ */
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+
+import { file, runSidecar } from "./__tests__/project-sidecar-harness.js";
+
+const APP = [
+  "interface App {",
+  "  get(path: string, ...handlers: Array<(req: unknown, res: unknown) => void>): void;",
+  "}",
+  "declare const app: App;",
+  "",
+].join("\n");
+const OK = "export function ok(req: unknown, res: unknown): void {\n  console.log(req, res);\n}\n";
+const LAZY = "export async function lazy(req: unknown, res: unknown): Promise<void> {\n  const m = await import(\"./other\");\n  console.log(await m.other(), req, res);\n}\n";
+const OTHER = "export async function other(): Promise<number> {\n  return 1;\n}\n";
+const HELPER_CALLER = "export function viaHelper(req: unknown, res: unknown): void {\n  helper(req, res);\n}\nfunction helper(req: unknown, res: unknown): void {\n  console.log(req, res);\n}\n";
+
+async function routeCounts(source: string, extra: Array<ReturnType<typeof file>> = []): Promise<{ registrations?: number; searched?: number }> {
+  const { response, exitCode } = await runSidecar({
+    files: [
+      file("tsconfig.json", JSON.stringify({ compilerOptions: { module: "esnext", moduleResolution: "bundler", target: "es2022" } })),
+      file("src/routes.ts", source),
+      file("src/other.ts", OTHER),
+      ...extra,
+    ],
+  });
+  assert.equal(exitCode, 0, JSON.stringify(response));
+  assert.equal(response.error, undefined, JSON.stringify(response));
+  const counts = response.coverage.counts;
+  return { registrations: counts?.route_registrations, searched: counts?.route_registrations_searched };
+}
+
+async function searchedCount(source: string, extra: Array<ReturnType<typeof file>> = []): Promise<number | undefined> {
+  return (await routeCounts(source, extra)).searched;
+}
+
+describe("route_registrations_searched (#1230)", () => {
+  test("is the number of registrations whose handlers were all entered", async () => {
+    assert.equal(await searchedCount(APP + OK + 'app.get("/a", ok);\napp.get("/b", ok);\napp.get("/c", ok);\n'), 3);
+  });
+
+  test("is absent when the project has no route registration", async () => {
+    assert.equal(await searchedCount(OK), undefined);
+  });
+
+  test("leaves out a registration whose handler is an inline function, and counts the one beside it", async () => {
+    assert.equal(await searchedCount(APP + OK + 'app.get("/a", ok);\napp.get("/b", (req, res) => { console.log(req, res); });\n'), 1);
+  });
+
+  test("leaves out a registration that names an entered handler and one that was not entered", async () => {
+    assert.equal(await searchedCount(APP + OK + 'app.get("/a", ok, (req, res) => { console.log(req, res); });\n'), undefined);
+  });
+
+  test("counts each registration of a handler that more than one registration names", async () => {
+    assert.equal(await searchedCount(APP + OK + 'app.get("/a", ok);\napp.get("/b", ok);\n'), 2);
+  });
+
+  test("counts a registration whose handler calls a function the walk does not follow, which is the depth bound", async () => {
+    assert.equal(await searchedCount(APP + HELPER_CALLER + 'app.get("/a", viaHelper);\n'), 1);
+  });
+
+  test("leaves out a registration whose handler calls through a dynamic import", async () => {
+    assert.equal(await searchedCount(APP + LAZY + 'app.get("/a", lazy);\n'), undefined);
+  });
+
+  test("leaves out every registration of a handler whose walk met such a gap, not only the first", async () => {
+    assert.equal(await searchedCount(APP + LAZY + OK + 'app.get("/a", lazy);\napp.get("/b", lazy);\napp.get("/c", ok);\n'), 1);
+  });
+
+  test("adds up the registrations of every project", async () => {
+    const count = await searchedCount(APP + OK + 'app.get("/a", ok);\n', [
+      file("second/tsconfig.json", JSON.stringify({ compilerOptions: { module: "esnext", moduleResolution: "bundler", target: "es2022" } })),
+      file("second/routes.ts", APP + OK + 'app.get("/b", ok);\napp.get("/c", ok);\n'),
+    ]);
+    assert.equal(count, 3);
+  });
+
+  test("leaves out a registration whose options name no handler at all", async () => {
+    const options = [
+      "interface Fastify {",
+      "  get(path: string, options: { handler: (req: unknown, res: unknown) => void }): void;",
+      "}",
+      "declare const fastify: Fastify;",
+      "// @ts-expect-error the options name no handler",
+      'fastify.get("/a", {});',
+      "",
+    ].join("\n");
+    assert.equal(await searchedCount(options), undefined);
+  });
+
+  test("leaves out a registration of a handler another project walked and met a gap in", async () => {
+    const compilerOptions = { module: "esnext", moduleResolution: "bundler", target: "es2022" };
+    const { response, exitCode } = await runSidecar({
+      files: [
+        file("a/tsconfig.json", JSON.stringify({ compilerOptions, include: ["../src/a.ts"] })),
+        file("src/a.ts", APP + LAZY + 'app.get("/a", lazy);\n'),
+        file("src/other.ts", OTHER),
+        file("b/tsconfig.json", JSON.stringify({ compilerOptions, include: ["b.ts"] })),
+        file("b/b.ts", 'import { lazy } from "../src/a";\n' + APP.replace("declare const app", "declare const second") + 'second.get("/b", lazy);\n'),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+    assert.equal(response.coverage.counts?.route_registrations_searched, undefined, JSON.stringify(response.coverage));
+  });
+
+  test("leaves out a registration of a handler another project's walk met such a gap in", async () => {
+    const count = await searchedCount(APP + LAZY + 'app.get("/a", lazy);\n', [
+      file("second/tsconfig.json", JSON.stringify({ compilerOptions: { module: "esnext", moduleResolution: "bundler", target: "es2022" }, include: ["../src/routes.ts"] })),
+    ]);
+    assert.equal(count, undefined);
+  });
+
+  test("route_registrations counts every registration met, searched or not, beside the ones searched", async () => {
+    assert.deepEqual(await routeCounts(APP + OK + LAZY + 'app.get("/a", ok);\napp.get("/b", lazy);\napp.get("/c", ok);\n'), { registrations: 3, searched: 2 });
+  });
+
+  test("route_registrations is absent when there is no registration", async () => {
+    assert.deepEqual(await routeCounts(OK), { registrations: undefined, searched: undefined });
+  });
+
+  test("a registration whose receiver the compiler cannot say has the method is in the total, and not in the searched", async () => {
+    const source = APP + OK + 'declare const maybe: App | undefined;\napp.get("/a", ok);\nmaybe?.get("/b", ok);\n';
+
+    assert.deepEqual(await routeCounts(source), { registrations: 2, searched: 1 });
+  });
+
+  test("a route-shaped call on a receiver typed any is in the total", async () => {
+    assert.deepEqual(await routeCounts(OK + 'declare const loose: any;\nloose.get("/a", ok);\n'), { registrations: 1, searched: undefined });
+  });
+
+  for (const [clause, call] of [
+    ["its first argument is not a route path", 'loose.get("key", ok);'],
+    ["its method is not a registration method", 'loose.fetch("/a", ok);'],
+    ["it has no second argument", 'loose.get("/a");'],
+  ] as const) {
+    test(`a call on a receiver typed any is in no count when ${clause}`, async () => {
+      assert.deepEqual(await routeCounts(OK + `declare const loose: any;\n${call}\n`), { registrations: undefined, searched: undefined });
+    });
+  }
+});
