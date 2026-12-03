@@ -8,11 +8,16 @@ import (
 )
 
 // ScanNodeRuntimeRemedy is the scan's remedy when no Node on PATH can be used. The scan knows the policy it read, so it
-// names the bash activation line and a baseline scan of that policy behind `mise exec --`.
+// names the bash activation line and a baseline scan of that policy behind `mise exec --`; a policy whose name cannot be
+// printed gets --check-project's wording, since the withheld sentence is no command to put behind it.
 func ScanNodeRuntimeRemedy(policy policyref.Ref) string {
+	scan := invocation.Command{Mode: invocation.Scan, Policy: policy}
+	if !scan.Printable() {
+		return NodeRuntimeRemedy()
+	}
 	return nodeRuntimeCause() +
 		"Then activate mise in your shell (bash: eval \"$(mise activate bash)\"; other shells: https://mise.jdx.dev/getting-started.html), or run Coach through mise exec:\n" +
-		"  mise exec -- " + invocation.Command{Mode: invocation.Scan, Policy: policy}.Phrase("")
+		"  mise exec -- " + scan.Phrase("")
 }
 
 // NodeRuntimeRemedy is the same remedy for --check-project's install_supported_runtime step. It names no coach command:

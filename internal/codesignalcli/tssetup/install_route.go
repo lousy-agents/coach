@@ -1,6 +1,8 @@
 package tssetup
 
 import (
+	"strings"
+
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
 	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
 )
@@ -19,8 +21,11 @@ func ScanInstallRoute(menu Menu, checks projectreadiness.Checks, rerun string) (
 // miseExecRerun is the rerun to print. When Node comes from mise, it runs through `mise exec --`: from a shell without
 // mise activated a bare rerun finds no Node again, and `mise exec --` works in an activated shell too.
 func miseExecRerun(runtime projectreadiness.Check, rerun string) string {
-	if !runtime.MiseProvided {
+	switch {
+	case !runtime.MiseProvided:
 		return rerun
+	case !strings.HasPrefix(rerun, "coach "):
+		return rerun + ", with `mise exec --` in front of the coach command"
 	}
 	return "mise exec -- " + rerun
 }
