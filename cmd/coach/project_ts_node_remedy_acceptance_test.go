@@ -190,8 +190,8 @@ var _ = Describe("the TypeScript install route says how to run the install when 
 
 		_, stderr, exitCode := runCoachBinary(commandPath, repo, env, "codesignal", "--baseline", "--project-config", "project.json", "--project-language", "typescript")
 		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
-		Expect(string(stderr)).To(ContainSubstring("Run your package manager's install (npm, pnpm, or Bun); "+miseInstallClause+", then rerun: coach codesignal --baseline"), "stderr: %s", stderr)
-		Expect(string(stderr)).To(ContainSubstring("; if you ran the install through `mise exec --`, rerun through it too: mise exec -- coach codesignal --baseline"), "a bare rerun from a shell without mise activated finds no Node again: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring("Run your package manager's install (npm, pnpm, or Bun); "+miseInstallClause+", then rerun: mise exec -- coach codesignal --baseline"), "a bare rerun from a shell without mise activated finds no Node again: %s", stderr)
+		Expect(string(stderr)).NotTo(MatchRegexp(`(^|[^-] )coach codesignal --baseline --project`), "every coach rerun printed on this path carries mise exec --: %s", stderr)
 
 		args := []string{"codesignal", "--baseline", "--check-project", "--project-language", "typescript", "--project-config", "project.json"}
 		stdout, stderr, exitCode := runCoachBinary(commandPath, repo, env, append(args, "--format", "json")...)
