@@ -14,10 +14,11 @@ import (
 func NodeRuntimeRemedy(policy policyref.Ref) string {
 	majors := strings.Join(SupportedNodeMajorsCopy(), " or ")
 	pin := "node@" + SupportedNodeMajorsCopy()[0]
-	return "Coach runs on Node " + majors + " and looks for Node on PATH only; no Node on PATH can be used.\n" +
+	return "Coach runs on Node " + majors + " and found none on PATH it can use. " +
+		"Coach looks for Node on PATH only; a mise-installed Node is not on PATH until mise is activated in the shell or the command is run through `mise exec --`.\n" +
 		"Put Node " + majors + " on PATH, then rerun. With mise, run:\n" +
 		"  mise use -g " + pin + "\n" +
 		"That changes your global mise config and no file in this project; Coach changes no files in this project.\n" +
-		"A Node that mise installed is not on PATH until mise is activated in your shell (bash: eval \"$(mise activate bash)\"; other shells: https://mise.jdx.dev/getting-started.html), or until you run Coach through mise exec:\n" +
+		"Then activate mise in your shell (bash: eval \"$(mise activate bash)\"; other shells: https://mise.jdx.dev/getting-started.html), or run Coach through mise exec:\n" +
 		"  mise exec -- " + invocation.Command{Mode: invocation.Scan, Policy: policy}.Phrase("")
 }

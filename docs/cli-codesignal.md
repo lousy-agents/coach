@@ -550,11 +550,11 @@ as `engines.node: "^24 || ^26"`.
 Coach takes Node from `PATH` only. That differs from the compiler, which Coach also reads from your global mise config: a Node that mise installed is not seen until mise is activated in your shell or the command runs through `mise exec --`. So after `mise use -g node@24` alone, a scan still reports `node_missing`. When no Node on `PATH` can be used (`node_missing`, or `node_unsupported` for another major), the scan prints its gap line and then the remedy, and `--check-project` gives the `install_supported_runtime` next action the same text as its `detail`:
 
 ```
-Coach runs on Node 24 or 26 and looks for Node on PATH only; no Node on PATH can be used.
+Coach runs on Node 24 or 26 and found none on PATH it can use. Coach looks for Node on PATH only; a mise-installed Node is not on PATH until mise is activated in the shell or the command is run through `mise exec --`.
 Put Node 24 or 26 on PATH, then rerun. With mise, run:
   mise use -g node@24
 That changes your global mise config and no file in this project; Coach changes no files in this project.
-A Node that mise installed is not on PATH until mise is activated in your shell (bash: eval "$(mise activate bash)"; other shells: https://mise.jdx.dev/getting-started.html), or until you run Coach through mise exec:
+Then activate mise in your shell (bash: eval "$(mise activate bash)"; other shells: https://mise.jdx.dev/getting-started.html), or run Coach through mise exec:
   mise exec -- coach codesignal --baseline --project-language typescript
 ```
 
