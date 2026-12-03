@@ -39,6 +39,7 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 	const tsConfigBypassFunctionMemberFile = "import { PrismaClient } from \"@prisma/client\";\n\nconst prisma = new PrismaClient();\n\ninterface Api {\n  post(url: string, data?: unknown, config?: unknown): void;\n}\ndeclare const api: Api;\n\nexport function getUsers(status: number): boolean {\n  void prisma.user.findMany();\n  return status < 500;\n}\nconst config = { validateStatus: getUsers };\n\napi.post(\"/users\", { a: 1 }, config);\n"
 	const tsConfigBypassIndexSignatureFile = "import { PrismaClient } from \"@prisma/client\";\n\nconst prisma = new PrismaClient();\n\ninterface Api {\n  post(url: string, data?: unknown, config?: unknown): void;\n}\ndeclare const api: Api;\n\nexport function getUsers(status: number): boolean {\n  void prisma.user.findMany();\n  return status < 500;\n}\nconst config: { [k: string]: unknown } = { validateStatus: getUsers };\n\napi.post(\"/users\", { a: 1 }, config);\n"
 	const tsAxiosNestedClosedConfigFile = "interface Axios {\n  post(url: string, data?: unknown, config?: unknown): void;\n}\ndeclare const axios: Axios;\ndeclare const config: { timeout: number; retry: { limit: number; label: string } };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
+	const tsConfigNestedFourDeepFile = "interface Axios {\n  post(url: string, data?: unknown, config?: unknown): void;\n}\ndeclare const axios: Axios;\ndeclare const config: { a: { b: { c: { d: number } } } };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
 	const tsAxiosAnyConfigFile = "interface Axios {\n  post(url: string, data?: unknown, config?: { timeout?: number }): void;\n}\ndeclare const axios: Axios;\ndeclare const config: any;\n\naxios.post(\"/x\", { a: 1 }, config);\n"
 	const tsOptionalHandlerFile = "type Handler = (req: unknown, res: unknown) => void;\ninterface App {\n  get(path: string, handler?: Handler): void;\n}\ndeclare const app: App;\ndeclare const flag: boolean;\n\nconst maybe: Handler | undefined = flag ? (req, res) => { console.log(req, res); } : undefined;\napp.get(\"/users\", maybe);\n"
 	const tsAnyHandlerFile = "interface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\ndeclare const handler: any;\n\napp.get(\"/users\", handler);\n"
@@ -116,6 +117,7 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 		Entry("a config the compiler types as any", tsAxiosAnyConfigFile),
 		Entry("a config typed with an index signature that can hold a function", tsAxiosIndexSignatureConfigFile),
 		Entry("a config typed with a function member", tsAxiosFunctionMemberConfigFile),
+		Entry("a config of plain data nested four objects deep, past what the search reads", tsConfigNestedFourDeepFile),
 		Entry("a config indexed by string with unknown values", tsConfigIndexUnknownFile),
 		Entry("a config indexed by string with function values", tsConfigIndexFunctionFile),
 		Entry("a config with a member typed any", tsConfigMemberAnyFile),
