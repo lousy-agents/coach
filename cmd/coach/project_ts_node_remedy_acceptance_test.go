@@ -144,3 +144,60 @@ var _ = Describe("a TypeScript scan whose Node cannot be used says how to provid
 		})
 	})
 })
+
+// miseInstallClause is what the install route adds when the Node Coach found is one mise installed: run through mise exec
+// and npm is not on PATH, so the bare install the route names fails (gate 6, F3).
+const miseInstallClause = "if your Node comes from mise and mise is not activated, run the install through `mise exec --`, e.g. `mise exec -- npm install`"
+
+// stubNodeUnderMiseData puts a stub Node 24 where mise installs one, under a mise data directory of the spec's own, and
+// returns the PATH and that directory.
+func stubNodeUnderMiseData() (path, dataDir string) {
+	GinkgoHelper()
+	dataDir, err := os.MkdirTemp("", "coach-mise-data-*")
+	Expect(err).NotTo(HaveOccurred())
+	DeferCleanup(os.RemoveAll, dataDir)
+	bin := filepath.Join(dataDir, "installs", "node", "24.9.9", "bin")
+	Expect(os.MkdirAll(bin, 0o755)).To(Succeed())
+	stub, err := os.ReadFile(filepath.Join(writeStubNodeScript("v24.9.9"), "node"))
+	Expect(err).NotTo(HaveOccurred())
+	Expect(os.WriteFile(filepath.Join(bin, "node"), stub, 0o755)).To(Succeed())
+	return bin + string(os.PathListSeparator) + pathExcludingToolchain(), dataDir
+}
+
+var _ = Describe("the TypeScript install route says how to run the install when Node comes from mise (gate 6, F3, #282)", func() {
+	It("adds the mise exec clause to the scan's route and to --check-project's prepare_compiler detail, in text and JSON", func() {
+		repo := newTempGitRepo()
+		commitNativePackageGapFixture(repo)
+		path, dataDir := stubNodeUnderMiseData()
+		env := append(stubToolchainEnv(path), "MISE_DATA_DIR="+dataDir)
+
+		_, stderr, exitCode := runCoachBinary(commandPath, repo, env, "codesignal", "--baseline", "--project-config", "project.json", "--project-language", "typescript")
+		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring("Run your package manager's install (npm, pnpm, or Bun); "+miseInstallClause+", then rerun: coach codesignal --baseline"), "stderr: %s", stderr)
+
+		args := []string{"codesignal", "--baseline", "--check-project", "--project-language", "typescript", "--project-config", "project.json"}
+		stdout, stderr, exitCode := runCoachBinary(commandPath, repo, env, append(args, "--format", "json")...)
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		var doc readinessResultDoc
+		Expect(json.Unmarshal(stdout, &doc)).To(Succeed(), "stdout: %s", stdout)
+		action, found := nextActionOfKind(doc, "prepare_compiler")
+		Expect(found).To(BeTrue(), "stdout: %s", stdout)
+		Expect(action.Detail).To(ContainSubstring(miseInstallClause))
+
+		text, _, _ := runCoachBinary(commandPath, repo, env, args...)
+		Expect(string(text)).To(ContainSubstring(miseInstallClause))
+	})
+
+	It("leaves the route exactly as it was when Node is on PATH from anywhere else", func() {
+		repo := newTempGitRepo()
+		commitNativePackageGapFixture(repo)
+		_, dataDir := stubNodeUnderMiseData()
+		env := append(stubToolchainEnv(pathWithStubNode("v24.9.9")), "MISE_DATA_DIR="+dataDir)
+
+		stdout, stderr, exitCode := runCoachBinary(commandPath, repo, env, "codesignal", "--baseline", "--project-config", "project.json", "--project-language", "typescript", "--format=json")
+		expectTypescriptCompilerMissingScan(stdout, stderr, exitCode)
+
+		text, _, _ := runCoachBinary(commandPath, repo, env, "codesignal", "--baseline", "--check-project", "--project-language", "typescript", "--project-config", "project.json")
+		Expect(string(text)).NotTo(ContainSubstring("mise exec"), "%s", text)
+	})
+})
