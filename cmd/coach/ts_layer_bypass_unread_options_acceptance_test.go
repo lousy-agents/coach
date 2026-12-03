@@ -16,11 +16,10 @@ func scanBypassRepo(repo string) (text []byte, ruleIDs map[string]bool, bypass s
 	return text, projectChangeRuleIDs(report.ProjectChanges), report.ProjectProvenance.Head.Coverage.Bypass, exitCode
 }
 
-// At a route-shaped call the search follows only what it positively reads: a function written in place or named, an array of
-// them, a `handler` key holding one, and a hook-named key holding one. Everything else in an options object (a spread, a
-// variable, a function under any other key) takes the path main takes for an object argument: an unsearched handler, never an
-// all-clear. The declared type of the options decides nothing (#1136, the last pass).
-var _ = Describe("The bypass search reads route options only through a literal declaration, and says so when it did not", Label("ts-project-backend"), func() {
+// At a route-shaped call the search follows only a name that resolves to a function declaration, or an array literal of them
+// written at the call. Every other argument after the path, an options object of any content or type included, takes the path
+// main takes: an unsearched handler, never an all-clear (#1136).
+var _ = Describe("The bypass search reads an options object after a route path as an unsearched handler, and says so", Label("ts-project-backend"), func() {
 	const head = "import { PrismaClient } from \"@prisma/client\";\n\nconst prisma = new PrismaClient();\n\n" +
 		"type Handler = (req: unknown, res: unknown) => void;\n" +
 		"export async function getUsers(req: unknown, res: unknown): Promise<void> {\n  const users = await prisma.user.findMany();\n  console.log(users, req, res);\n}\n" +
@@ -52,7 +51,7 @@ var _ = Describe("The bypass search reads route options only through a literal d
 		skipWithoutRealTypeScriptCompiler()
 	})
 
-	DescribeTable("an option the search does not positively follow reads as an unsearched handler, as on main: exit 3 under the flag, and never an all-clear",
+	DescribeTable("an argument that is no function declaration or array literal of them reads as an unsearched handler, as on main: exit 3 under the flag, and never an all-clear",
 		func(file string) {
 			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": file})
 
@@ -89,27 +88,6 @@ var _ = Describe("The bypass search reads route options only through a literal d
 		Entry("V5: an inline function in an arbitrary key", head+objectApp+"r.get(\"/users\", { transform: () => 1 });\n"),
 		Entry("H7: a handler key holding a constant object", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\n\nconst cfg = { type: \"email\" };\napi.post(\"/jobs\", { handler: cfg });\n"),
 		Entry("L8: a handler key holding a string-typed value", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\ndeclare const name: string;\n\napi.post(\"/users\", { handler: name });\n"),
-	)
-
-	It("names the file and line of each unsearched handler in the cause that fails the strict flag", func() {
-		prefix := head + objectApp
-		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": prefix + "r.get(\"/users\", { validateStatus: getUsers });\n"})
-
-		text, _, _, exitCode := scan(repo)
-
-		Expect(exitCode).To(Equal(3), "%s", text)
-		Expect(string(text)).To(ContainSubstring(fmt.Sprintf("(at pkg/handlers/users.ts:%d)", strings.Count(prefix, "\n")+1)), "%s", text)
-	})
-
-	DescribeTable("a hook or handler the search can name is followed, whatever the options type, so a bypass through it is found",
-		func(file string) {
-			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": file})
-
-			text, ruleIDs, _, _ := scan(repo)
-
-			Expect(ruleIDs).To(HaveKey("architecture.layer_bypass"), "the hook calls the data layer directly: %.600s", text)
-			Expect(string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
-		},
 		Entry("G1: a generic whose parameter is the interface's type parameter", head+genericRouterApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
 		Entry("G3: a defaulted type parameter", head+defaultedGenericApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
 		Entry("I1: handler-typed index-signature options, two arguments", head+indexTwoArgApp+"r.get(\"/users\", { preHandler: getUsers });\n"),
@@ -126,40 +104,6 @@ var _ = Describe("The bypass search reads route options only through a literal d
 		Entry("a hook in options written as an object type literal", head+literalApp+"r.get(\"/users\", { preHandler: getUsers }, ok);\n"),
 		Entry("P01b: a hook beside a followed handler, into options typed object", head+objectApp+"r.get(\"/users\", { handler: ok, preHandler: getUsers });\n"),
 		Entry("P01c: a handler that bypasses, beside a spread", head+objectApp+"const rest = { schema: 1 };\nr.get(\"/users\", { handler: getUsers, ...rest });\n"),
-		Entry("P01b: a hook beside a followed handler, into options typed object", head+objectApp+"r.get(\"/users\", { handler: ok, preHandler: getUsers });\n"),
-	)
-
-	It("P01c reads a handler that bypasses, beside a spread, as a finding and as an unsearched handler", func() {
-		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": head + objectApp + "const rest = { schema: 1 };\nr.get(\"/users\", { handler: getUsers, ...rest });\n"})
-
-		text, ruleIDs, _, _ := scan(repo)
-
-		Expect(ruleIDs).To(HaveKey("architecture.layer_bypass"), "%.600s", text)
-		Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler), "%s", text)
-		Expect(string(text)).NotTo(ContainSubstring("route options were not followed"), "%s", text)
-	})
-
-	It("P01a: a followed handler that reaches no sink is clean, with nothing left unread", func() {
-		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": head + objectApp + "r.get(\"/users\", { handler: ok });\n"})
-
-		text, _, _, exitCode := scan(repo)
-
-		Expect(exitCode).To(Equal(0), "%s", text)
-		Expect(string(text)).NotTo(ContainSubstring("route options were not followed"), "%s", text)
-		Expect(string(text)).NotTo(ContainSubstring("route handler"), "%s", text)
-	})
-
-	DescribeTable("an options object written only with literal data is no registration",
-		func(file string) {
-			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": file})
-
-			text, _, bypass, exitCode := scan(repo)
-
-			Expect(exitCode).To(Equal(0), "clean client code: stdout: %.600s", text)
-			Expect(bypass).To(Equal("complete"))
-			Expect(string(text)).NotTo(ContainSubstring("route handler"), "%s", text)
-			Expect(string(text)).NotTo(ContainSubstring("route options were not followed"), "%s", text)
-		},
 		Entry("H1: a handler key holding a string", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\n\napi.post(\"/jobs\", { handler: \"resize\" });\n"),
 		Entry("H2: a handler key holding a string beside another key, as a third argument's neighbour", "interface Api {\n  post(path: string, body: object, extra?: object): void;\n}\ndeclare const api: Api;\n\napi.post(\"/jobs\", { handler: \"resize\", size: 2 }, {});\n"),
 		Entry("H2b: a handler key holding a template literal", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\n\napi.post(\"/jobs\", { handler: `resize` });\n"),
@@ -169,5 +113,17 @@ var _ = Describe("The bypass search reads route options only through a literal d
 		Entry("H8: a handler key holding an empty object", "interface Api {\n  post(path: string, body: object): void;\n}\ndeclare const api: Api;\n\napi.post(\"/jobs\", { handler: {} });\n"),
 		Entry("C4: a named body type with string fields, a plain literal", "interface CreateUserBody {\n  name: string;\n  email: string;\n}\ninterface Api {\n  post(path: string, body: CreateUserBody): void;\n}\ndeclare const api: Api;\n\napi.post(\"/users\", { name: \"x\", email: \"y\" });\n"),
 		Entry("H4: a carrier that declares its hook as a string", "interface Api {\n  post(path: string, body: { preHandler?: string }): void;\n}\ndeclare const api: Api;\n\napi.post(\"/jobs\", { preHandler: \"auth\" });\n"),
+		Entry("P01a: a handler that reaches no sink, in a handler key of options typed object", head+objectApp+"r.get(\"/users\", { handler: ok });\n"),
+		Entry("P01c: a handler that bypasses, beside a spread, is not entered, so no finding is made through it", head+objectApp+"const rest = { schema: 1 };\nr.get(\"/users\", { handler: getUsers, ...rest });\n"),
 	)
+
+	It("names the file and line of each unsearched handler in the cause that fails the strict flag", func() {
+		prefix := head + objectApp
+		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": prefix + "r.get(\"/users\", { validateStatus: getUsers });\n"})
+
+		text, _, _, exitCode := scan(repo)
+
+		Expect(exitCode).To(Equal(3), "%s", text)
+		Expect(string(text)).To(ContainSubstring(fmt.Sprintf("(at pkg/handlers/users.ts:%d)", strings.Count(prefix, "\n")+1)), "%s", text)
+	})
 })
