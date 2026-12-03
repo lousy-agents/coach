@@ -13,16 +13,16 @@ func ScanInstallRoute(menu Menu, checks projectreadiness.Checks, rerun string) (
 	if !ok {
 		return "", false
 	}
-	return "coach codesignal: " + install + ", then rerun: " + rerun + miseExecRerunClause(checks.Runtime, rerun), true
+	return "coach codesignal: " + install + ", then rerun: " + miseExecRerun(checks.Runtime, rerun), true
 }
 
-// miseExecRerunClause gives the rerun's `mise exec` form beside the install's: from a shell without mise activated, the
-// bare rerun finds no Node again.
-func miseExecRerunClause(runtime projectreadiness.Check, rerun string) string {
+// miseExecRerun is the rerun to print. When Node comes from mise, it runs through `mise exec --`: from a shell without
+// mise activated a bare rerun finds no Node again, and `mise exec --` works in an activated shell too.
+func miseExecRerun(runtime projectreadiness.Check, rerun string) string {
 	if !runtime.MiseProvided {
-		return ""
+		return rerun
 	}
-	return "; if you ran the install through `mise exec --`, rerun through it too: mise exec -- " + rerun
+	return "mise exec -- " + rerun
 }
 
 // installInstruction is the "run your package manager's install" instruction, without what follows it, or false when the
