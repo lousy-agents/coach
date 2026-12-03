@@ -152,4 +152,8 @@ var _ = Describe("Each coverage cause degrades only the rules whose findings it 
 			Expect(doc).To(ContainSubstring("| `"+code+"` | "+string(kind)+" |"), "the docs table does not classify %s as %s", code, kind)
 		}
 	})
+
+	It("says in the docs table that the Go function-value bound never makes coverage incomplete, so search does not read as a strict failure", func() {
+		Expect(documentText("docs/cli-codesignal.md")).To(ContainSubstring("| `project_layer_bypass_function_value_not_followed` | search | `architecture.layer_bypass`; a stated bound that never makes coverage incomplete, so it never fails `--fail-on-incomplete-coverage` |"))
+	})
 })
