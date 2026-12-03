@@ -23,6 +23,7 @@ var goScopedLifecycleConfigJSON = json.RawMessage(`{"schema_version":"1","roots"
 const (
 	goScopedHandlersClean     = "package handlers\n\nimport (\n\t\"net/http\"\n\n\t\"example.com/app/pkg/service\"\n)\n\nfunc Handler(w http.ResponseWriter, r *http.Request) {\n\tservice.Load()\n\tformat()\n}\n\nfunc format() { pad() }\n\nfunc pad() {}\n"
 	goScopedHandlersImportDB  = "package handlers\n\nimport (\n\t\"net/http\"\n\n\t\"example.com/app/pkg/db\"\n\t\"example.com/app/pkg/service\"\n)\n\nfunc Handler(w http.ResponseWriter, r *http.Request) {\n\tservice.Load()\n\tformat()\n\t_ = db.Name\n}\n\nfunc format() { pad() }\n\nfunc pad() {}\n"
+	goScopedHandlersFuncValue = "package handlers\n\nimport (\n\t\"net/http\"\n\n\t\"example.com/app/pkg/db\"\n\t\"example.com/app/pkg/service\"\n)\n\nfunc Handler(w http.ResponseWriter, r *http.Request) {\n\trun(service.Load)\n\t_ = db.Name\n}\n\nfunc run(step func()) { step() }\n"
 	goScopedServiceFile       = "package service\n\nfunc Load() { step() }\n\nfunc step() { last() }\n\nfunc last() {}\n"
 	goScopedDBFile            = "package db\n\nvar Name = \"db\"\n"
 	goScopedSyntaxErrorSource = "package broken\n\nfunc Broken( {\n"
@@ -145,5 +146,18 @@ var _ = Describe("A Go layer-bypass search cut short by its budget does not degr
 		violations := layerViolationChanges(report)
 		Expect(violations).To(HaveLen(1), "%+v", report.ProjectChanges)
 		Expect(violations[0].Lifecycle).To(Equal(codesignal.Lifecycle("unknown")), "an unparsed source can hide an import, so it degrades the layer rules as before")
+	})
+})
+
+var _ = Describe("A Go call through a function value that the layer-bypass search does not follow leaves the lifecycle of a layer violation alone (#1211)", func() {
+	It("keeps a forbidden import added beside the unfollowed call introduced, in a --base diff, and the first screen does not name layer_violation", func() {
+		report := analyzeGoScopedDiff(goScopedLifecycleRepo(false, true, map[string]string{"pkg/handlers/handlers.go": goScopedHandlersFuncValue}))
+
+		Expect(hasProjectCoverageCode(report, projectmodel.DiagLayerBypassFunctionValueNotFollowed)).To(BeTrue(), "the handler must reach a call through a function value, got %+v", report.ProjectCoverage.Diagnostics)
+		violations := layerViolationChanges(report)
+		Expect(violations).To(HaveLen(1), "%+v", report.ProjectChanges)
+		Expect(violations[0].Lifecycle).To(Equal(codesignal.Lifecycle("introduced")))
+		Expect(report.ProjectSummary.UnknownChanges).To(Equal(0), "%+v", report.ProjectSummary)
+		Expect(firstScreenText(report)).NotTo(ContainSubstring("architecture.layer_violation"))
 	})
 })
