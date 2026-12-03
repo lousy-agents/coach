@@ -111,7 +111,7 @@ var _ = Describe("The bypass no-finding claim needs both the provenance and the 
 	render1 := func(bypass domain.Coverage, diagnostics []codesignal.Diagnostic) string {
 		builder, err := codesignal.New(codesignal.Options{ProjectEnabled: true})
 		Expect(err).NotTo(HaveOccurred())
-		model := domain.Coverage{Phase: "ts_sidecar_build", Complete: true}
+		model := domain.Coverage{Phase: "ts_sidecar_build", Complete: true, Counts: map[string]int{"route_registrations": 2, "route_registrations_searched": 2}}
 		report, err := builder.Build(context.Background(), codesignal.Input{
 			Language:                 "typescript",
 			Scope:                    codesignal.Scope{Revision: baseModelRevision},
@@ -129,7 +129,7 @@ var _ = Describe("The bypass no-finding claim needs both the provenance and the 
 	It("is printed when the search ran to the end and nothing says a handler went unsearched (the control)", func() {
 		text := render1(domain.Coverage{Phase: "ts_layer_bypass", Complete: true}, nil)
 
-		Expect(text).To(ContainSubstring("no direct bypass found"))
+		Expect(text).To(ContainSubstring("no direct bypass found in the 2 route registrations searched"))
 		Expect(text).To(ContainSubstring("no direct layer bypass found"))
 	})
 
