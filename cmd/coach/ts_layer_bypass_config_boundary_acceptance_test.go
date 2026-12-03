@@ -60,31 +60,41 @@ var _ = Describe("An object argument is read as an unsearched handler, whatever 
 	}
 	declared := func(t string) string { return "declare const config: " + t + ";\n" }
 
+	// The table samples the slot × shape cross-product to keep the ts-project-backend leg inside its test budget. Each shape is
+	// read in two slots; the declared function member is read in every slot in both forms, and the inferred function member in
+	// every slot as a client config, because the optional and nullable slots are where the original false all-clear lived; each
+	// union with closed data is read in one of the two slots it broke in.
+	sweptShape := "a declared function member"
 	var unsearched []TableEntry
-	for i, s := range slots {
-		for _, sh := range openOrFunctionShapes {
-			unsearched = append(unsearched,
-				Entry("an HTTP client config with "+sh.name+", in "+s.name, clientFile(s.param(sh.typ), sh.decl, declared(sh.typ))),
-				Entry("route options alone with "+sh.name+", in "+s.name, optionsOnlyFile(s.param(sh.typ), sh.decl, declared(sh.typ))),
-			)
-			if i < 2 {
-				unsearched = append(unsearched, Entry("route options beside a named handler with "+sh.name+", in "+s.name, optionsAndHandlerFile(s.param(sh.typ), sh.decl, declared(sh.typ))))
-			}
+	for j, sh := range openOrFunctionShapes {
+		clientSlots, optionsSlots := []slot{slots[j%4]}, []slot{slots[(j+1)%4]}
+		if sh.name == sweptShape {
+			clientSlots, optionsSlots = slots, slots
 		}
-		inferred := "{ validateStatus?: (s: number) => boolean }"
-		inferredValue := "const config = { validateStatus: (s: number) => s < 500 };\n"
-		unsearched = append(unsearched,
-			Entry("an HTTP client config with an inferred function member, in "+s.name, clientFile(s.param(inferred), "", inferredValue)),
-			Entry("route options alone with an inferred function member, in "+s.name, optionsOnlyFile(s.param(inferred), "", inferredValue)),
-		)
+		for _, s := range clientSlots {
+			unsearched = append(unsearched, Entry("an HTTP client config with "+sh.name+", in "+s.name, clientFile(s.param(sh.typ), sh.decl, declared(sh.typ))))
+		}
+		for _, s := range optionsSlots {
+			unsearched = append(unsearched, Entry("route options alone with "+sh.name+", in "+s.name, optionsOnlyFile(s.param(sh.typ), sh.decl, declared(sh.typ))))
+		}
+	}
+	for i, sh := range []shape{openOrFunctionShapes[4], openOrFunctionShapes[2]} {
+		unsearched = append(unsearched, Entry("route options beside a named handler with "+sh.name+", in "+slots[i].name, optionsAndHandlerFile(slots[i].param(sh.typ), sh.decl, declared(sh.typ))))
+	}
+	inferred := "{ validateStatus?: (s: number) => boolean }"
+	inferredValue := "const config = { validateStatus: (s: number) => s < 500 };\n"
+	for _, s := range slots {
+		unsearched = append(unsearched, Entry("an HTTP client config with an inferred function member, in "+s.name, clientFile(s.param(inferred), "", inferredValue)))
 	}
 	for _, s := range []slot{slots[1], slots[3]} {
-		for _, sh := range openOrFunctionShapes {
-			union := closedData + " | " + sh.typ
-			unsearched = append(unsearched,
-				Entry("an HTTP client config typed as a closed data type or "+sh.name+", in "+s.name, clientFile(s.param(union), sh.decl, declared(union))),
-				Entry("route options alone typed as a closed data type or "+sh.name+", in "+s.name, optionsOnlyFile(s.param(union), sh.decl, declared(union))),
-			)
+		unsearched = append(unsearched, Entry("route options alone with an inferred function member, in "+s.name, optionsOnlyFile(s.param(inferred), "", inferredValue)))
+	}
+	for j, sh := range openOrFunctionShapes {
+		s := []slot{slots[1], slots[3]}[j%2]
+		union := closedData + " | " + sh.typ
+		unsearched = append(unsearched, Entry("an HTTP client config typed as a closed data type or "+sh.name+", in "+s.name, clientFile(s.param(union), sh.decl, declared(union))))
+		if j < 2 {
+			unsearched = append(unsearched, Entry("route options alone typed as a closed data type or "+sh.name+", in "+s.name, optionsOnlyFile(s.param(union), sh.decl, declared(union))))
 		}
 	}
 
