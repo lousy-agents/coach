@@ -97,7 +97,7 @@ var _ = Describe("a first strict scan of a small Go repository on a cold build c
 		}
 		Expect(strings.Join(codes, " ")).NotTo(ContainSubstring("budget_exceeded"),
 			"cold load exceeded budget: the first scan on an empty GOCACHE took %s against the %s analysis deadline (goProjectBuildWallTime). "+
-				"Warm the cache with `go build ./...` in the module and rerun, or run on a less loaded runner; if it persists, the cold path has regressed (see #1023)",
+				"Rerun on a less loaded runner; this spec uses its own empty GOCACHE, so warming the host cache does not change it; if it persists, the cold path has regressed (see #1023)",
 			elapsed.Round(time.Second), coldScanDeadline)
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 		Expect(report.ProjectCoverage.Complete).To(BeTrue(), "%s", stdout)
