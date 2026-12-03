@@ -1817,7 +1817,7 @@ describe("TS reachability", () => {
     assert.deepEqual(sources, ["file:src/app.ts#get /a", "file:src/app.ts#get /a (2)"], JSON.stringify(response.reachability_facts));
   });
 
-  test("a handler bound to a variable, or returned by a call, is an unresolved handler, not an inline one", async () => {
+  test("a handler held in a const is searched under its name, and one returned by a call is an unresolved handler", async () => {
     const { response, exitCode } = await runSidecar({
       files: inlineHandlerApp([
         `const bound: Handler = async (req, res) => {`,
@@ -1834,9 +1834,9 @@ describe("TS reachability", () => {
     });
     assert.equal(exitCode, 0, JSON.stringify(response));
 
-    assert.equal(response.reachability_facts, undefined, JSON.stringify(response.reachability_facts));
+    assert.deepEqual((response.reachability_facts ?? []).map((f) => f.source), ["file:src/app.ts#bound"], JSON.stringify(response.reachability_facts));
     const gaps = (response.coverage.diagnostics ?? []).filter((d) => d.code === "ts_reachability_unresolved_handler_gap");
-    assert.equal(gaps.length, 2, JSON.stringify(response.coverage));
+    assert.equal(gaps.length, 1, JSON.stringify(response.coverage));
   });
 
   test("an inline handler that calls a local helper is bounded like a named handler, not an unresolved handler", async () => {

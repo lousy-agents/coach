@@ -11,11 +11,11 @@ export function enterHandler(unit, registration, sf, project, snapshot, acc, com
             : "route options were not followed: a hook in them is written through a type the search does not read, so it was not searched", handler, sf, snapshot);
         return;
     }
-    const fn = resolveHandlerFunction(handler, project, compiler);
-    if (fn) {
-        const sourceId = handlerSourceId(fn, registration, snapshot, acc, compiler.ast);
+    const resolved = resolveHandlerFunction(handler, project, compiler);
+    if (resolved) {
+        const sourceId = handlerSourceId(resolved, registration, snapshot, acc, compiler.ast);
         if (sourceId && acc.noteSource(sourceId)) {
-            walkSourceForReachability(fn, sourceId, acc, snapshot, project, compiler);
+            walkSourceForReachability(resolved.fn, sourceId, acc, snapshot, project, compiler);
         }
         return;
     }
@@ -23,6 +23,6 @@ export function enterHandler(unit, registration, sf, project, snapshot, acc, com
         acc.recordGap(GAP_DYNAMIC_IMPORT, "route handler is resolved through a dynamic import, so it cannot be statically added as a reachability source", handler, sf, snapshot);
         return;
     }
-    acc.recordGap(GAP_UNRESOLVED_HANDLER, "route handler is neither an inline function nor a locally declared named function (e.g. a handler bound through a member access, a call result, or a variable), so it cannot be statically added as a reachability source", handler, sf, snapshot);
+    acc.recordGap(GAP_UNRESOLVED_HANDLER, "route handler is neither an inline function, a named function, nor a const or unwritten let holding one (e.g. a handler bound through a member access, a call result, or a reassigned variable), so it cannot be statically added as a reachability source", handler, sf, snapshot);
 }
 //# sourceMappingURL=reachability-handler-entry.js.map
