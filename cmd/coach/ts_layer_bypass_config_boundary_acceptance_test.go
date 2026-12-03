@@ -66,36 +66,36 @@ var _ = Describe("An object argument is read as an unsearched handler, whatever 
 	// union with closed data is read in one of the two slots it broke in.
 	sweptShape := "a declared function member"
 	var unsearched []TableEntry
+	addIn := func(label string, in []slot, file func(s slot) string) {
+		for _, s := range in {
+			unsearched = append(unsearched, Entry(label+", in "+s.name, file(s)))
+		}
+	}
 	for j, sh := range openOrFunctionShapes {
 		clientSlots, optionsSlots := []slot{slots[j%4]}, []slot{slots[(j+1)%4]}
 		if sh.name == sweptShape {
 			clientSlots, optionsSlots = slots, slots
 		}
-		for _, s := range clientSlots {
-			unsearched = append(unsearched, Entry("an HTTP client config with "+sh.name+", in "+s.name, clientFile(s.param(sh.typ), sh.decl, declared(sh.typ))))
-		}
-		for _, s := range optionsSlots {
-			unsearched = append(unsearched, Entry("route options alone with "+sh.name+", in "+s.name, optionsOnlyFile(s.param(sh.typ), sh.decl, declared(sh.typ))))
-		}
+		addIn("an HTTP client config with "+sh.name, clientSlots, func(s slot) string { return clientFile(s.param(sh.typ), sh.decl, declared(sh.typ)) })
+		addIn("route options alone with "+sh.name, optionsSlots, func(s slot) string { return optionsOnlyFile(s.param(sh.typ), sh.decl, declared(sh.typ)) })
 	}
-	for i, sh := range []shape{openOrFunctionShapes[4], openOrFunctionShapes[2]} {
-		unsearched = append(unsearched, Entry("route options beside a named handler with "+sh.name+", in "+slots[i].name, optionsAndHandlerFile(slots[i].param(sh.typ), sh.decl, declared(sh.typ))))
+	beside := func(sh shape) func(s slot) string {
+		return func(s slot) string { return optionsAndHandlerFile(s.param(sh.typ), sh.decl, declared(sh.typ)) }
 	}
+	addIn("route options beside a named handler with "+openOrFunctionShapes[4].name, slots[:1], beside(openOrFunctionShapes[4]))
+	addIn("route options beside a named handler with "+openOrFunctionShapes[2].name, slots[1:2], beside(openOrFunctionShapes[2]))
 	inferred := "{ validateStatus?: (s: number) => boolean }"
 	inferredValue := "const config = { validateStatus: (s: number) => s < 500 };\n"
-	for _, s := range slots {
-		unsearched = append(unsearched, Entry("an HTTP client config with an inferred function member, in "+s.name, clientFile(s.param(inferred), "", inferredValue)))
-	}
-	for _, s := range []slot{slots[1], slots[3]} {
-		unsearched = append(unsearched, Entry("route options alone with an inferred function member, in "+s.name, optionsOnlyFile(s.param(inferred), "", inferredValue)))
-	}
+	addIn("an HTTP client config with an inferred function member", slots, func(s slot) string { return clientFile(s.param(inferred), "", inferredValue) })
+	addIn("route options alone with an inferred function member", []slot{slots[1], slots[3]}, func(s slot) string { return optionsOnlyFile(s.param(inferred), "", inferredValue) })
+	unionSlots := func(j int) []slot { return []slot{[]slot{slots[1], slots[3]}[j%2]} }
 	for j, sh := range openOrFunctionShapes {
-		s := []slot{slots[1], slots[3]}[j%2]
 		union := closedData + " | " + sh.typ
-		unsearched = append(unsearched, Entry("an HTTP client config typed as a closed data type or "+sh.name+", in "+s.name, clientFile(s.param(union), sh.decl, declared(union))))
-		if j < 2 {
-			unsearched = append(unsearched, Entry("route options alone typed as a closed data type or "+sh.name+", in "+s.name, optionsOnlyFile(s.param(union), sh.decl, declared(union))))
-		}
+		addIn("an HTTP client config typed as a closed data type or "+sh.name, unionSlots(j), func(s slot) string { return clientFile(s.param(union), sh.decl, declared(union)) })
+	}
+	for j, sh := range openOrFunctionShapes[:2] {
+		union := closedData + " | " + sh.typ
+		addIn("route options alone typed as a closed data type or "+sh.name, unionSlots(j), func(s slot) string { return optionsOnlyFile(s.param(union), sh.decl, declared(union)) })
 	}
 
 	scan := func(file string) (text []byte, report *codesignal.Report, exitCode int) {
