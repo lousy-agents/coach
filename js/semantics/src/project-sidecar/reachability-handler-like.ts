@@ -2,7 +2,7 @@ import type * as astns from "typescript/unstable/ast";
 import type { Project, Type } from "typescript/unstable/sync";
 
 import { containsDynamicImport } from "./reachability-dynamic.js";
-import { acceptsFunction, declaredParameterType, fillsRestParameter } from "./reachability-parameter-type.js";
+import { acceptsFunction, declaredParameterType } from "./reachability-parameter-type.js";
 import { routeOptionUnits } from "./reachability-route-options.js";
 import type { AstCompiler } from "./reachability-types.js";
 
@@ -10,22 +10,20 @@ import type { AstCompiler } from "./reachability-types.js";
 interface ArgumentPosition {
   /** The declared parameter type, or undefined when no signature resolved. */
   declared: Type | undefined;
-  /** Whether the argument fills the rest parameter, where the compiler cannot say what a spread or an any-typed value holds. */
-  atRest: boolean;
 }
 
 /**
  * Whether an argument can be a route handler: a function (an inline one, a named one, a value that is a function or undefined, or
  * the result of a call such as middleware), or an expression that resolves through a dynamic import. A value the compiler types
- * as any counts where the parameter it fills takes a function, where it is a rest parameter, or where no signature resolved: an
- * any-typed config for an HTTP client is no handler.
+ * as any or unknown counts whatever parameter it fills, because the search cannot see what it holds and reports it as not
+ * searched.
  */
 function isHandlerLike(argument: astns.Expression, position: ArgumentPosition, project: Project, compiler: AstCompiler): boolean {
   if (containsDynamicImport(argument, compiler.ast)) return true;
   const type = project.checker.getTypeAtLocation(argument);
   const resolved = position.declared !== undefined;
   if (!type) return !resolved;
-  if ((type.flags & (compiler.typeFlags.Any | compiler.typeFlags.Unknown)) !== 0) return !resolved || position.atRest || acceptsFunction(position.declared, project, compiler);
+  if ((type.flags & (compiler.typeFlags.Any | compiler.typeFlags.Unknown)) !== 0) return true;
   if (acceptsFunction(type, project, compiler)) return true;
   return project.checker.isArrayLikeType(type) && (!resolved || takesArrayOrFunction(position.declared, project, compiler));
 }
@@ -44,7 +42,7 @@ export function isHandlerArgument(call: astns.CallExpression, index: number, pro
   const { ast } = compiler;
   const argument = call.arguments[index];
   if (ast.isObjectLiteralExpression(argument)) return routeOptionUnits(argument, compiler).length > 0;
-  const position: ArgumentPosition = { declared: declaredParameterType(call, index, project, compiler), atRest: fillsRestParameter(call, index, project) };
+  const position: ArgumentPosition = { declared: declaredParameterType(call, index, project, compiler) };
   if (ast.isArrayLiteralExpression(argument)) return argument.elements.some((element) => isHandlerLike(element, position, project, compiler));
   return isHandlerLike(argument, position, project, compiler);
 }
