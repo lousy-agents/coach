@@ -132,6 +132,8 @@ var _ = Describe("a TypeScript scan whose Node cannot be used says how to provid
 		Expect(doc).To(ContainSubstring(strings.Join(strings.Fields(tstoolchain.NodeRuntimeRemedy()), " ")))
 		Expect(doc).To(ContainSubstring("Coach takes Node from `PATH` only."))
 		Expect(doc).To(ContainSubstring("after `mise use -g node@24` alone, a scan still reports `node_missing`"))
+		Expect(doc).To(ContainSubstring("names no `coach` command to paste"), "the detail does name `mise use -g node@24`; what it cannot name is a scan")
+		Expect(doc).To(ContainSubstring("The scan's `mise exec` line names a baseline scan of the same policy"), "the line is built for --baseline whatever mode was run")
 	})
 
 	When("no mise is on PATH, and Node 24 or 26 and the project's own TypeScript are", func() {
@@ -189,6 +191,7 @@ var _ = Describe("the TypeScript install route says how to run the install when 
 		_, stderr, exitCode := runCoachBinary(commandPath, repo, env, "codesignal", "--baseline", "--project-config", "project.json", "--project-language", "typescript")
 		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
 		Expect(string(stderr)).To(ContainSubstring("Run your package manager's install (npm, pnpm, or Bun); "+miseInstallClause+", then rerun: coach codesignal --baseline"), "stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring("; if you ran the install through `mise exec --`, rerun through it too: mise exec -- coach codesignal --baseline"), "a bare rerun from a shell without mise activated finds no Node again: %s", stderr)
 
 		args := []string{"codesignal", "--baseline", "--check-project", "--project-language", "typescript", "--project-config", "project.json"}
 		stdout, stderr, exitCode := runCoachBinary(commandPath, repo, env, append(args, "--format", "json")...)
@@ -198,6 +201,7 @@ var _ = Describe("the TypeScript install route says how to run the install when 
 		action, found := nextActionOfKind(doc, "prepare_compiler")
 		Expect(found).To(BeTrue(), "stdout: %s", stdout)
 		Expect(action.Detail).To(ContainSubstring(miseInstallClause))
+		Expect(action.Detail).To(ContainSubstring("rerun this command (through `mise exec --` if you ran the install that way)"))
 
 		text, _, _ := runCoachBinary(commandPath, repo, env, args...)
 		Expect(string(text)).To(ContainSubstring(miseInstallClause))
