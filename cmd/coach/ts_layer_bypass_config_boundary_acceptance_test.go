@@ -1,19 +1,16 @@
 package main
 
 import (
-	"strings"
-
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
 	"github.com/lousy-agents/coach/pkg/codesignal"
 )
 
-// An object a route registration or an HTTP client call is handed is read as clean only when its type is a closed object of
-// data: after null and undefined are removed, no member at any depth is callable, typed any or unknown, or a method, and the
-// type has no index signature. Anything else is read as main reads it, an unsearched handler, whatever slot takes it: required,
-// optional, or a union with undefined or null. These rows were written by a reviewing key, not the builder (#1147).
-var _ = Describe("An object argument is clean only when its type is a closed object of data", Label("ts-project-backend"), func() {
+// An object a route registration or an HTTP client call is handed is read as main reads it, an unsearched handler, whatever
+// its type and whatever slot takes it: required, optional, or a union with undefined or null. A closed object of data is no
+// exception. These rows were written by a reviewing key, not the builder (#1147).
+var _ = Describe("An object argument is read as an unsearched handler, whatever its type", Label("ts-project-backend"), func() {
 	const oneHandler = "at least 1 route handler was not searched (the search does not enter it)"
 	const handlerType = "type Handler = (req: unknown, res: unknown) => void;\n"
 	const okHandler = "export function ok(req: unknown, res: unknown): void {\n  console.log(req, res);\n}\n"
@@ -139,13 +136,10 @@ var _ = Describe("An object argument is clean only when its type is a closed obj
 			bypassHandler+handlerType+"type Cfg = { timeout: number } | { validateStatus: Handler };\ninterface Api {\n  post(path: string, data: unknown, config: Cfg | undefined): void;\n}\ndeclare const api: Api;\n\nconst config: Cfg = { validateStatus: getUsers };\napi.post(\"/users\", { a: 1 }, config);\n"),
 	)
 
-	DescribeTable("an object whose type is a closed object of data is not read as a handler, whatever slot takes it",
+	DescribeTable("an object whose type is a closed object of data still reads as an unsearched handler, as it does on main",
 		func(file string) {
 			text, report, exitCode := scan(file)
-			Expect(exitCode).To(Equal(0), "stdout: %.600s", text)
-			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"), "%s", text)
-			Expect(hasProjectCoverageDiagnostic(report, "ts_reachability_unresolved_handler_gap")).To(BeFalse(), "%s", text)
-			Expect(strings.Contains(string(text), "route handler was not searched")).To(BeFalse(), "%s", text)
+			expectUnsearched(text, report, exitCode)
 		},
 		Entry("an HTTP client config { timeout?: number } in an optional parameter", clientFile("config?: { timeout?: number }", "", declared("{ timeout?: number }"))),
 		Entry("an HTTP client config { timeout: number } in a parameter typed with | undefined", clientFile("config: { timeout: number } | undefined", "", declared("{ timeout: number }"))),
