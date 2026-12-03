@@ -87,21 +87,21 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 		})
 	})
 
-	When("a handlers layer holds an HTTP client that makes calls through get and post, and no route registration", func() {
-		It("counts no route handler, reads the bypass search complete, and exits 0 under the flag", func() {
+	When("a handlers layer holds an HTTP client that makes calls through get and post with a path", func() {
+		It("reads each options and body object as a handler not searched, as on main, and exits 3 under the flag", func() {
 			client := "interface Http {\n  get(url: string, config: { headers: Record<string, string> }): Promise<unknown>;\n  post(url: string, body: { a: number }, config: { retry: number }): Promise<unknown>;\n}\ndeclare const http: Http;\n\nexport async function fetchUsers(): Promise<unknown> {\n  await http.post(\"/x\", { a: 1 }, { retry: 1 });\n  return http.get(\"/users\", { headers: {} });\n}\n"
 			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": client})
 
 			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
 
-			Expect(exitCode).To(Equal(0), "stdout: %.600s", text)
-			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"))
-			Expect(report.ProjectCoverage.Complete).To(BeTrue(), "%+v", report.ProjectCoverage)
-			Expect(string(text)).NotTo(ContainSubstring("route handler"), "there is no route registration: %s", text)
+			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+			Expect(firstScreenOf(string(text))).To(MatchRegexp(`at least \d+ route handlers? w`), "%s", text)
+			expectNoAllClear(text)
 		})
 	})
 
-	DescribeTable("a config argument the search cannot take apart (a function in a key it does not follow, or a value typed any) reads as an unsearched handler, as it does on main",
+	DescribeTable("a config argument that is not a function declaration, whatever it holds or is typed as, reads as an unsearched handler, as it does on main",
 		func(file string) {
 			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": file})
 
@@ -114,6 +114,8 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 		},
 		Entry("a validateStatus callback in the config", tsAxiosValidateStatusFile),
 		Entry("a method in the config", tsAxiosProgressMethodFile),
+		Entry("a config the compiler types as a closed object with no function in it", tsAxiosTypedConfigFile),
+		Entry("a config the compiler types as a closed object whose members are closed objects of data", tsAxiosNestedClosedConfigFile),
 		Entry("a config the compiler types as any", tsAxiosAnyConfigFile),
 		Entry("a config typed with an index signature that can hold a function", tsAxiosIndexSignatureConfigFile),
 		Entry("a config typed with a function member", tsAxiosFunctionMemberConfigFile),
@@ -127,20 +129,6 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 		Entry("a config with an unknown member one object down", tsConfigNestedUnknownFile),
 		Entry("a config whose function member reaches the data layer", tsConfigBypassFunctionMemberFile),
 		Entry("a config typed as an index signature that holds a function reaching the data layer", tsConfigBypassIndexSignatureFile),
-	)
-
-	DescribeTable("an HTTP client call whose argument is no function, and no object that holds one, is not a route registration",
-		func(file string) {
-			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": file})
-
-			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
-
-			Expect(exitCode).To(Equal(0), "stdout: %.600s", text)
-			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"))
-			Expect(string(text)).NotTo(ContainSubstring("route handler"), "%s", text)
-		},
-		Entry("a config the compiler types as a closed object with no function in it", tsAxiosTypedConfigFile),
-		Entry("a config the compiler types as a closed object whose members are closed objects of data", tsAxiosNestedClosedConfigFile),
 	)
 
 	DescribeTable("a handler the parameter takes is a registration whatever its own type is",

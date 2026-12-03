@@ -3,7 +3,6 @@ import type { Project } from "typescript/unstable/sync";
 
 import { siteOf, type ReachabilityAccumulator } from "./reachability-accumulator.js";
 import { containsDynamicImport } from "./reachability-dynamic.js";
-import type { RegistrationUnit } from "./reachability-route-options.js";
 import type { AstCompiler } from "./reachability-types.js";
 import { GAP_DYNAMIC_IMPORT, GAP_UNRESOLVED_HANDLER } from "./reachability-registry.js";
 import { walkSourceForReachability } from "./reachability-walk.js";
@@ -11,14 +10,13 @@ import type { ProjectSnapshot } from "./vfs.js";
 
 /** Enters one handler node a registration hands the search: walks the function it names, or records why it could not. */
 export function enterHandler(
-  unit: RegistrationUnit,
+  handler: astns.Node,
   sf: astns.SourceFile,
   project: Project,
   snapshot: ProjectSnapshot,
   acc: ReachabilityAccumulator,
   compiler: AstCompiler,
 ): void {
-  const handler = unit.node;
   const fn = resolveHandlerFunction(handler, project, compiler);
   if (fn) {
     const sourceId = functionSourceId(fn, snapshot);
@@ -54,17 +52,11 @@ export function enterHandler(
  */
 function resolveHandlerFunction(handlerArg: astns.Node, project: Project, compiler: AstCompiler): astns.FunctionDeclaration | undefined {
   const { ast, symbolFlags } = compiler;
-  const symbol = handlerSymbol(handlerArg, project, compiler);
+  const symbol = compiler.ast.isIdentifier(handlerArg) ? project.checker.getSymbolAtLocation(handlerArg) : undefined;
   if (!symbol) return undefined;
   const resolvedSymbol = (symbol.flags & symbolFlags.Alias) !== 0 ? project.checker.getAliasedSymbol(symbol) : symbol;
   const declNode = resolvedSymbol.declarations?.[0]?.resolve(project);
   return declNode && ast.isFunctionDeclaration(declNode) && declNode.name ? declNode : undefined;
-}
-
-function handlerSymbol(handler: astns.Node, project: Project, compiler: AstCompiler) {
-  const { ast } = compiler;
-  if (ast.isShorthandPropertyAssignment(handler)) return project.checker.getShorthandAssignmentValueSymbol(handler);
-  return ast.isIdentifier(handler) ? project.checker.getSymbolAtLocation(handler) : undefined;
 }
 
 function functionSourceId(fn: astns.FunctionDeclaration, snapshot: ProjectSnapshot): string | undefined {

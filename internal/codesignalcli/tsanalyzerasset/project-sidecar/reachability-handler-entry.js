@@ -3,8 +3,7 @@ import { containsDynamicImport } from "./reachability-dynamic.js";
 import { GAP_DYNAMIC_IMPORT, GAP_UNRESOLVED_HANDLER } from "./reachability-registry.js";
 import { walkSourceForReachability } from "./reachability-walk.js";
 /** Enters one handler node a registration hands the search: walks the function it names, or records why it could not. */
-export function enterHandler(unit, sf, project, snapshot, acc, compiler) {
-    const handler = unit.node;
+export function enterHandler(handler, sf, project, snapshot, acc, compiler) {
     const fn = resolveHandlerFunction(handler, project, compiler);
     if (fn) {
         const sourceId = functionSourceId(fn, snapshot);
@@ -27,18 +26,12 @@ export function enterHandler(unit, sf, project, snapshot, acc, compiler) {
  */
 function resolveHandlerFunction(handlerArg, project, compiler) {
     const { ast, symbolFlags } = compiler;
-    const symbol = handlerSymbol(handlerArg, project, compiler);
+    const symbol = compiler.ast.isIdentifier(handlerArg) ? project.checker.getSymbolAtLocation(handlerArg) : undefined;
     if (!symbol)
         return undefined;
     const resolvedSymbol = (symbol.flags & symbolFlags.Alias) !== 0 ? project.checker.getAliasedSymbol(symbol) : symbol;
     const declNode = resolvedSymbol.declarations?.[0]?.resolve(project);
     return declNode && ast.isFunctionDeclaration(declNode) && declNode.name ? declNode : undefined;
-}
-function handlerSymbol(handler, project, compiler) {
-    const { ast } = compiler;
-    if (ast.isShorthandPropertyAssignment(handler))
-        return project.checker.getShorthandAssignmentValueSymbol(handler);
-    return ast.isIdentifier(handler) ? project.checker.getSymbolAtLocation(handler) : undefined;
 }
 function functionSourceId(fn, snapshot) {
     if (!fn.name)

@@ -192,8 +192,6 @@ describe("analyzeProject compiler constructor", () => {
       compiler: {
         api: FakeApi as unknown as typeof import("typescript/unstable/sync").API,
         symbolFlags: {} as typeof import("typescript/unstable/sync").SymbolFlags,
-        signatureKind: {} as typeof import("typescript/unstable/sync").SignatureKind,
-        typeFlags: {} as typeof import("typescript/unstable/sync").TypeFlags,
         ast: {} as typeof import("typescript/unstable/ast"),
         createVirtualFileSystem,
       },
@@ -1668,7 +1666,7 @@ describe("TS reachability", () => {
     );
   });
 
-  test("every handler a registration carries is searched or counted: named ones in an array or after options resolve, an inline one in an array is a gap", async () => {
+  test("every handler a registration carries is searched or counted: a named one in an array resolves, an options object and an inline one in an array are each a gap", async () => {
     const { response } = await runSidecar({
       files: [
         reachabilityTsconfig(),
@@ -1693,7 +1691,7 @@ describe("TS reachability", () => {
     });
 
     const gaps = (response.coverage.diagnostics ?? []).filter((d) => d.code === "ts_reachability_unresolved_handler_gap");
-    assert.equal(gaps.length, 1, JSON.stringify(response.coverage));
+    assert.equal(gaps.length, 2, JSON.stringify(response.coverage));
   });
 
   test("a call whose first argument is a key, not a route path, is no registration; a catch-all path is one", async () => {
@@ -1758,7 +1756,7 @@ describe("TS reachability", () => {
     );
   });
 
-  test("an HTTP client's get and post calls are no route registration, so they raise no handler gap", async () => {
+  test("an HTTP client's get and post calls with a path are read as registrations, and their options and body objects are handlers not searched, as on main", async () => {
     const { response } = await runSidecar({
       files: [
         reachabilityTsconfig(),
@@ -1781,7 +1779,7 @@ describe("TS reachability", () => {
     });
 
     const codes = (response.coverage.diagnostics ?? []).map((d) => d.code);
-    assert.ok(!codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(response.coverage));
+    assert.ok(codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(response.coverage));
     assert.ok(!codes.includes("ts_reachability_dynamic_import_gap"), JSON.stringify(response.coverage));
   });
 
