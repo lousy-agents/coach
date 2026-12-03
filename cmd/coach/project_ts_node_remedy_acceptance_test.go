@@ -2,6 +2,9 @@ package main
 
 import (
 	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -114,5 +117,30 @@ var _ = Describe("a TypeScript scan whose Node cannot be used says how to provid
 		Expect(doc).To(ContainSubstring(strings.Join(strings.Fields(tstoolchain.NodeRuntimeRemedy(policyref.Ref{})), " ")), "documentText collapses whitespace, so the remedy is compared the same way")
 		Expect(doc).To(ContainSubstring("Coach takes Node from `PATH` only."))
 		Expect(doc).To(ContainSubstring("after `mise use -g node@24` alone, a scan still reports `node_missing`"))
+	})
+
+	When("no mise is on PATH, and Node 24 or 26 and the project's own TypeScript are", func() {
+		BeforeEach(func() {
+			skipWithoutRealTypeScriptCompiler()
+		})
+
+		It("completes the scan on the project's TypeScript, as the unverifiable mise scopes' text says", func() {
+			repo := newTempGitRepo()
+			commitFile(repo, "package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
+			commitFile(repo, "tsconfig.json", tsProjectTSConfigJSON)
+			commitFile(repo, "pkg/db/d.ts", tsRealDbFile)
+			commitFile(repo, "pkg/handlers/h.ts", tsRealHandlersWithoutImport)
+			commitFile(repo, "project.json", goLayerPolicyConfigJSON)
+			installRealTypescriptCompiler(repo, true)
+			path := filepath.Dir(realHostNodeExecPath()) + string(os.PathListSeparator) + pathExcludingToolchain()
+			probe := exec.Command("sh", "-c", "command -v mise")
+			probe.Env = []string{"PATH=" + path}
+			Expect(probe.Run()).To(HaveOccurred(), "mise must not be reachable on %q", path)
+
+			stdout, stderr, exitCode := runCoachCodesignalBaselineEnv(repo, path, "--project-config", "project.json", "--project-language", "typescript")
+			Expect(exitCode).To(Equal(0), "stderr: %s\n%s", stderr, stdout)
+			Expect(string(stdout)).To(ContainSubstring("project coverage: complete"), "%s", stdout)
+			Expect(string(stdout)).To(MatchRegexp(`compiler: [0-9.]+ \(project\)`), "the project's own TypeScript is the compiler: %s", stdout)
+		})
 	})
 })
