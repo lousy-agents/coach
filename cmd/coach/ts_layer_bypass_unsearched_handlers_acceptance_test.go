@@ -27,6 +27,8 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 	const tsAxiosValidateStatusFile = "interface Axios {\n  get(url: string, config?: { validateStatus?: (status: number) => boolean }): void;\n}\ndeclare const axios: Axios;\n\naxios.get(\"/x\", { validateStatus: (status: number) => status < 500 });\n"
 	const tsAxiosProgressMethodFile = "interface Axios {\n  post(url: string, data?: unknown, config?: { onUploadProgress?: (event: unknown) => void }): void;\n}\ndeclare const axios: Axios;\n\naxios.post(\"/x\", { a: 1 }, {\n  onUploadProgress(event) {\n    console.log(event);\n  },\n});\n"
 	const tsAxiosTypedConfigFile = "interface Axios {\n  post(url: string, data?: unknown, config?: { timeout?: number }): void;\n}\ndeclare const axios: Axios;\ndeclare const config: { timeout: number };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
+	const tsAxiosIndexSignatureConfigFile = "interface Axios {\n  post(url: string, data?: unknown, config?: { timeout?: number; [k: string]: unknown }): void;\n}\ndeclare const axios: Axios;\ndeclare const config: { timeout: number; [k: string]: unknown };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
+	const tsAxiosFunctionMemberConfigFile = "interface Axios {\n  post(url: string, data?: unknown, config?: { timeout?: number; onDone?: () => void }): void;\n}\ndeclare const axios: Axios;\ndeclare const config: { timeout: number; onDone: () => void };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
 	const tsAxiosAnyConfigFile = "interface Axios {\n  post(url: string, data?: unknown, config?: { timeout?: number }): void;\n}\ndeclare const axios: Axios;\ndeclare const config: any;\n\naxios.post(\"/x\", { a: 1 }, config);\n"
 	const tsOptionalHandlerFile = "type Handler = (req: unknown, res: unknown) => void;\ninterface App {\n  get(path: string, handler?: Handler): void;\n}\ndeclare const app: App;\ndeclare const flag: boolean;\n\nconst maybe: Handler | undefined = flag ? (req, res) => { console.log(req, res); } : undefined;\napp.get(\"/users\", maybe);\n"
 	const tsAnyHandlerFile = "interface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\ndeclare const handler: any;\n\napp.get(\"/users\", handler);\n"
@@ -102,6 +104,8 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 		Entry("a validateStatus callback in the config", tsAxiosValidateStatusFile),
 		Entry("a method in the config", tsAxiosProgressMethodFile),
 		Entry("a config the compiler types as any", tsAxiosAnyConfigFile),
+		Entry("a config typed with an index signature that can hold a function", tsAxiosIndexSignatureConfigFile),
+		Entry("a config typed with a function member", tsAxiosFunctionMemberConfigFile),
 	)
 
 	DescribeTable("an HTTP client call whose argument is no function, and no object that holds one, is not a route registration",
