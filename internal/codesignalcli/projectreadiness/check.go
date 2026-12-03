@@ -71,6 +71,10 @@ type Check struct {
 	OriginFindings    []OriginFinding `json:"-"`
 
 	DeclarationMismatches []DeclarationMismatch `json:"-"`
+
+	// MiseProvided is, for the runtime check, whether the Node on PATH is one mise installed: run through `mise exec`
+	// without activation, its npm is not on PATH for a bare install command.
+	MiseProvided bool `json:"-"`
 }
 
 type Checks struct {
