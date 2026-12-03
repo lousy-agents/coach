@@ -126,8 +126,6 @@ function processProjectReachability(
   return extractReachabilityForProject(project, snapshot, reachVisited, reachSourcesVisited, reachUncleanSources, {
     ast: compiler.ast,
     symbolFlags: compiler.symbolFlags,
-    signatureKind: compiler.signatureKind,
-    typeFlags: compiler.typeFlags,
   });
 }
 

@@ -10,5 +10,11 @@ export declare function isRouteRegistrationCall(call: astns.CallExpression, proj
  * and raises no gap of its own.
  */
 export declare function isUnrecognisedRouteRegistrationCall(call: astns.CallExpression, project: Project, compiler: AstCompiler): boolean;
+/**
+ * Enters every argument after the path: a name that resolves to a function declaration, or each element of an array literal of
+ * them, is searched. Anything else (an inline function, an options or config object of any type, a call result) is one handler
+ * the search does not enter, counted as not searched and never read as clean. The registration counts as searched when it
+ * entered every one of them and none of the walks met a gap.
+ */
 export declare function processRouteRegistration(call: astns.CallExpression, sf: astns.SourceFile, project: Project, snapshot: ProjectSnapshot, acc: ReachabilityAccumulator, compiler: AstCompiler): void;
 //# sourceMappingURL=reachability-routes.d.ts.map

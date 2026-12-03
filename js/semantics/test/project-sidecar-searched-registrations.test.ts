@@ -133,13 +133,29 @@ describe("route_registrations_searched (#1230)", () => {
     assert.deepEqual(await routeCounts(OK + 'declare const loose: any;\nloose.get("/a", ok);\n'), { registrations: 1, searched: undefined });
   });
 
+  test("a route-shaped call whose path does not start with a slash is in the total, as on main", async () => {
+    assert.deepEqual(await routeCounts(APP + OK + 'app.get("users", ok);\ndeclare const loose: any;\nloose.get("key", ok);\n'), { registrations: 2, searched: 1 });
+  });
+
   for (const [clause, call] of [
-    ["its first argument is not a route path", 'loose.get("key", ok);'],
+    ["its first argument is not a string or template literal", 'loose.get(5, ok);'],
     ["its method is not a registration method", 'loose.fetch("/a", ok);'],
     ["it has no second argument", 'loose.get("/a");'],
   ] as const) {
     test(`a call on a receiver typed any is in no count when ${clause}`, async () => {
       assert.deepEqual(await routeCounts(OK + `declare const loose: any;\n${call}\n`), { registrations: undefined, searched: undefined });
+    });
+  }
+
+  for (const [shape, call] of [
+    ["a use call", 'app.use("/x", ok);'],
+    ["a chained route call", 'app.route("/x").get(ok);'],
+    ["an element-access call", 'app["get"]("/x", ok);'],
+  ] as const) {
+    test(`${shape} that no registration recognises leaves no count to read an all-clear from`, async () => {
+      const source = `interface App {\n  use(path: string, handler: () => void): void;\n  route(path: string): { get(handler: () => void): void };\n  get(path: string, handler: () => void): void;\n}\ndeclare const app: App;\n${OK}${call}\n`;
+
+      assert.equal((await routeCounts(source)).searched, undefined);
     });
   }
 });
