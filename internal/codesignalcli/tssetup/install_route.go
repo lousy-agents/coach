@@ -25,11 +25,21 @@ func installInstruction(menu Menu, checks projectreadiness.Checks) (string, bool
 	case withheldForManifestContext(menu) || !installCanChange(checks.Compiler):
 		return "", false
 	case packageManager.State == projectreadiness.Pass && packageManager.Kind != "":
-		return cannotInstall + "Run " + packageManager.Kind + " install", true
+		return cannotInstall + "Run " + packageManager.Kind + " install" + miseExecInstallClause(checks.Runtime, packageManager.Kind), true
 	case packageManager.State == projectreadiness.NotChecked:
-		return cannotInstall + "Run your package manager's install (npm, pnpm, or Bun)", true
+		return cannotInstall + "Run your package manager's install (npm, pnpm, or Bun)" + miseExecInstallClause(checks.Runtime, "npm"), true
 	}
 	return "", false
+}
+
+// miseExecInstallClause names the `mise exec` form of the install when the Node Coach found is one mise installed: a
+// person who runs Coach through `mise exec` has no npm on PATH for the bare install (gate 6, #282). It is empty for a
+// Node from anywhere else, so that route reads as it always has.
+func miseExecInstallClause(runtime projectreadiness.Check, manager string) string {
+	if !runtime.MiseProvided {
+		return ""
+	}
+	return "; if your Node comes from mise and mise is not activated, run the install through `mise exec --`, e.g. `mise exec -- " + manager + " install`"
 }
 
 // MiseNotInstalled is whether the setup menu ruled out both mise scopes because no mise could be run, as opposed to mise
