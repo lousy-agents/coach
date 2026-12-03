@@ -1,6 +1,7 @@
 package projectcheck
 
 import (
+	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
@@ -26,6 +27,7 @@ func nextActionForCheck(kind string, check projectreadiness.Check) projectreadin
 	case projectreadiness.NextActionInstallSupportedRuntime:
 		action.RuntimeKind = tstoolchain.NodeCheckKind
 		action.Supported = tstoolchain.SupportedNodeMajorsCopy()
+		action.Detail = tstoolchain.NodeRuntimeRemedy(policyref.Ref{})
 		if check.Code == projectreadiness.GapNodeUnsupported {
 			action.FoundVersion = check.Version
 		}

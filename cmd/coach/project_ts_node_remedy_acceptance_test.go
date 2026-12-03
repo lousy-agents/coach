@@ -6,6 +6,9 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
+	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
 
 // nodeRemedyPhrases are what the Node remedy has to say for a person who follows only the printed text: the cause
@@ -104,4 +107,12 @@ var _ = Describe("a TypeScript scan whose Node cannot be used says how to provid
 		Entry("Node missing, compiler declared ^5 and absent, as a fresh scaffold", `{"name":"example","version":"1.0.0","devDependencies":{"typescript":"^5"}}`+"\n", false, pathWithoutNode),
 		Entry("Node unsupported, compiler installed", `{"name":"example","version":"1.0.0","devDependencies":{"typescript":"7.0.2"}}`+"\n", true, func() string { return pathWithStubNode("v22.10.0") }),
 	)
+
+	It("documents the remedy exactly as Coach prints it, and that Node is read from PATH only", func() {
+		doc := documentText("docs/cli-codesignal.md")
+
+		Expect(doc).To(ContainSubstring(strings.Join(strings.Fields(tstoolchain.NodeRuntimeRemedy(policyref.Ref{})), " ")), "documentText collapses whitespace, so the remedy is compared the same way")
+		Expect(doc).To(ContainSubstring("Coach takes Node from `PATH` only."))
+		Expect(doc).To(ContainSubstring("after `mise use -g node@24` alone, a scan still reports `node_missing`"))
+	})
 })
