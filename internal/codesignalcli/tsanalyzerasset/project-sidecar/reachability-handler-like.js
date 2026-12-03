@@ -1,5 +1,6 @@
 import { containsDynamicImport } from "./reachability-dynamic.js";
-import { acceptsFunction, declaredParameterType, mayHoldFunction } from "./reachability-parameter-type.js";
+import { mayHoldFunction } from "./reachability-may-hold-function.js";
+import { acceptsFunction, declaredParameterType } from "./reachability-parameter-type.js";
 import { routeOptionUnits } from "./reachability-route-options.js";
 /**
  * Whether an argument can be a route handler: a function (an inline one, a named one, a value that is a function or undefined, or

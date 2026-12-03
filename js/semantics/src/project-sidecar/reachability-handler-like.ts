@@ -2,7 +2,8 @@ import type * as astns from "typescript/unstable/ast";
 import type { Project, Type } from "typescript/unstable/sync";
 
 import { containsDynamicImport } from "./reachability-dynamic.js";
-import { acceptsFunction, declaredParameterType, mayHoldFunction } from "./reachability-parameter-type.js";
+import { mayHoldFunction } from "./reachability-may-hold-function.js";
+import { acceptsFunction, declaredParameterType } from "./reachability-parameter-type.js";
 import { routeOptionUnits } from "./reachability-route-options.js";
 import type { AstCompiler } from "./reachability-types.js";
 
