@@ -23,7 +23,7 @@ const coldScanDeadline = 60 * time.Second
 // cache writes nothing to it. The scan of the small repository writes about 89 MB.
 const coldCacheFloorBytes = 10 << 20
 
-var goProjectBuildWallTimeDecl = regexp.MustCompile(`const goProjectBuildWallTime = (\d+) \* time\.Second`)
+var goProjectBuildWallTimeDecl = regexp.MustCompile(`(?m)^const goProjectBuildWallTime = (\d+) \* time\.Second$`)
 
 const coldCacheHandlers = `package handlers
 
@@ -97,7 +97,7 @@ var _ = Describe("a first strict scan of a small Go repository on a cold build c
 		}
 		Expect(strings.Join(codes, " ")).NotTo(ContainSubstring("budget_exceeded"),
 			"cold load exceeded budget: the first scan on an empty GOCACHE took %s against the %s analysis deadline (goProjectBuildWallTime). "+
-				"Rerun on a less loaded runner; this spec uses its own empty GOCACHE, so warming the host cache does not change it; if it persists, the cold path has regressed (see #1023)",
+				"This spec always runs on a fresh empty GOCACHE, so a rerun is cold again. Rerun on a less loaded runner; if it fails there too, the cold path has regressed (see #1023)",
 			elapsed.Round(time.Second), coldScanDeadline)
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 		Expect(report.ProjectCoverage.Complete).To(BeTrue(), "%s", stdout)
@@ -106,11 +106,12 @@ var _ = Describe("a first strict scan of a small Go repository on a cold build c
 	})
 
 	It("keeps its deadline equal to the production goProjectBuildWallTime", func() {
-		declaration := goProjectBuildWallTimeDecl.FindStringSubmatch(repositoryText("internal/codesignalcli/go_project_backend.go"))
-		Expect(declaration).To(HaveLen(2), "goProjectBuildWallTime is not declared where the spec expects it")
-		seconds, err := strconv.Atoi(declaration[1])
+		declarations := goProjectBuildWallTimeDecl.FindAllStringSubmatch(repositoryText("internal/codesignalcli/go_project_backend.go"), -1)
+		Expect(declarations).To(HaveLen(1), "goProjectBuildWallTime is not declared exactly once where the spec expects it")
+		seconds, err := strconv.Atoi(declarations[0][1])
 		Expect(err).NotTo(HaveOccurred())
 
-		Expect(time.Duration(seconds) * time.Second).To(Equal(coldScanDeadline))
+		Expect(time.Duration(seconds)*time.Second).To(Equal(coldScanDeadline),
+			"coldScanDeadline has drifted from production goProjectBuildWallTime")
 	})
 })
