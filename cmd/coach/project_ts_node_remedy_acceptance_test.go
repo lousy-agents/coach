@@ -15,7 +15,7 @@ import (
 // (Node is read from PATH only), the supported majors, the mise route and what it changes, and the two ways a
 // mise-installed Node reaches PATH (gate 6, #282).
 var nodeRemedyPhrases = []string{
-	"looks for Node on PATH only",
+	"Coach looks for Node on PATH only; a mise-installed Node is not on PATH until mise is activated in the shell or the command is run through `mise exec --`.",
 	"Node 24 or 26",
 	"mise use -g node@24",
 	"changes your global mise config and no file in this project",
