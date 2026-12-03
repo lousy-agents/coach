@@ -70,4 +70,47 @@ var _ = Describe("a registration-shaped call the search never enters withholds t
 		exitArgs = append(exitArgs, Entry(shape.name, shape))
 	}
 	DescribeTable("each shape leaves the exit codes where they were", exitArgs...)
+
+	reviewed := reviewedFixtures()
+	reviewedBody := func(fixture reviewedFixture) {
+		text, _ := scopedAllClearScan(fixture.files, false)
+
+		Expect(text).NotTo(ContainSubstring(scopedAllClearPhrase), "a handler that reaches the sink and was never searched is no basis for an all-clear: %s", text)
+	}
+	reviewedArgs := []any{reviewedBody}
+	for _, fixture := range reviewed {
+		reviewedArgs = append(reviewedArgs, Entry(fixture.name, fixture))
+	}
+	DescribeTable("a route whose handler reaches the sink and is never searched prints no all-clear, alone and beside a followed registration", reviewedArgs...)
 })
+
+type reviewedFixture struct {
+	name  string
+	files map[string]string
+}
+
+// reviewedFixtures are the shapes reviewer-1 found printing an all-clear at the #1147 head: handler getUsers reaches the sink in a
+// pkg/handlers file and no search enters it.
+func reviewedFixtures() []reviewedFixture {
+	typedApp := scopedAllClearUnenteredApp
+	followed := scopedAllClearOk + "app.get(\"/ok\", ok);\n"
+	shapes := []struct {
+		name, prelude, call string
+	}{
+		{"Y1: a receiver typed any", "declare const loose: any;\n\n", "loose.get(\"/x\", getUsers);\n"},
+		{"Y2: express imported with no package installed", "import express from \"express\";\n\nconst loose = express();\n\n", "loose.get(\"/x\", getUsers);\n"},
+		{"X1: a use call", "", "app.use(\"/x\", getUsers);\n"},
+		{"X2: a route chain", "", "app.route(\"/x\").get(getUsers);\n"},
+		{"X3: an element-access registration", "", "app[\"get\"](\"/x\", getUsers);\n"},
+	}
+	var fixtures []reviewedFixture
+	for _, shape := range shapes {
+		body := scopedAllClearPrismaHead + scopedAllClearHandler + typedApp + shape.prelude + shape.call
+		beside := scopedAllClearPrismaHead + scopedAllClearHandler + typedApp + followed + shape.prelude + shape.call
+		fixtures = append(fixtures,
+			reviewedFixture{name: shape.name + ", alone", files: map[string]string{"pkg/handlers/routes.ts": body}},
+			reviewedFixture{name: shape.name + ", beside one followed registration", files: map[string]string{"pkg/handlers/routes.ts": beside}},
+		)
+	}
+	return fixtures
+}

@@ -73,11 +73,11 @@ describe("route_registrations_searched (#1230)", () => {
   });
 
   test("adds up the registrations of every project", async () => {
-    const count = await searchedCount(APP + OK + 'app.get("/a", ok);\n', [
+    const counts = await routeCounts(APP + OK + 'app.get("/a", ok);\n', [
       file("second/tsconfig.json", JSON.stringify({ compilerOptions: { module: "esnext", moduleResolution: "bundler", target: "es2022" } })),
       file("second/routes.ts", APP + OK + 'app.get("/b", ok);\napp.get("/c", ok);\n'),
     ]);
-    assert.equal(count, 3);
+    assert.deepEqual(counts, { registrations: 3, searched: 3 });
   });
 
   test("leaves out a registration whose options name no handler at all", async () => {
@@ -174,6 +174,29 @@ describe("route_registrations_searched (#1230)", () => {
   ] as const) {
     test(`${clause} is in no count`, async () => {
       const source = `interface App {\n  use(path: string, handler: () => void): void;\n  route(path: string): unknown;\n}\ndeclare const app: App;\ndeclare const name: string;\n${OK}`;
+
+      assert.deepEqual(await routeCounts(`${source}${call}\n`), { registrations: undefined, searched: undefined });
+    });
+  }
+
+  test("an array literal of handlers is read by its elements, and counts as one searched registration", async () => {
+    assert.deepEqual(await routeCounts(APP + OK + 'app.get("/a", [ok, ok]);\n'), { registrations: 1, searched: 1 });
+  });
+
+  test("an array literal with no handler in it is a registration with nothing searched", async () => {
+    assert.deepEqual(await routeCounts(APP + OK + 'app.get("/a", []);\n'), { registrations: 1, searched: undefined });
+  });
+
+  for (const [clause, call] of [
+    ["an element-access call with no handler", 'app["get"]("/x");'],
+    ["an element-access call whose first argument is not a string or template literal", 'app["get"](5, ok);'],
+    ["a route chain whose route call has no path", "app.route().get(ok);"],
+    ["a route chain whose route call has a path that is not a string or template literal", "app.route(5).get(ok);"],
+    ["a route chain whose method is not a registration method", 'app.route("/x").foo(ok);'],
+    ["a chain on a call that is not route", 'app.other("/x").get(ok);'],
+  ] as const) {
+    test(`${clause} is in no count`, async () => {
+      const source = `interface App {\n  route(path?: unknown): { get(handler: () => void): void; foo(handler: () => void): void };\n  other(path: string): { get(handler: () => void): void };\n  get(path: string, handler?: () => void): void;\n}\ndeclare const app: App;\n${OK}`;
 
       assert.deepEqual(await routeCounts(`${source}${call}\n`), { registrations: undefined, searched: undefined });
     });
