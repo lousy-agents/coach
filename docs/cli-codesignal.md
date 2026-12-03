@@ -1747,6 +1747,7 @@ When only search causes are present, `architecture.layer_violation` findings kee
 | `project_file_unavailable` | model | `architecture.layer_bypass`, `architecture.layer_violation` |
 | `project_layer_bypass_ambiguous_layer` | model | `architecture.layer_bypass`, `architecture.layer_violation` |
 | `project_layer_bypass_budget_exceeded` | search | `architecture.layer_bypass` |
+| `project_layer_bypass_function_value_not_followed` | search | `architecture.layer_bypass` |
 | `project_layer_bypass_required_layer_unmatched` | model | `architecture.layer_bypass`, `architecture.layer_violation` |
 | `project_layer_bypass_source_load_failed` | search | `architecture.layer_bypass` |
 | `project_layer_sources_unlisted` | model | `architecture.layer_bypass`, `architecture.layer_violation` |
@@ -1765,6 +1766,7 @@ When only search causes are present, `architecture.layer_violation` findings kee
 | `project_test_sources_listed_not_analysed` | model | `architecture.layer_bypass`, `architecture.layer_violation` |
 | `project_test_sources_unlisted` | model | `architecture.layer_bypass`, `architecture.layer_violation` |
 | `ts_config_diagnostic` | model | `architecture.layer_bypass`, `architecture.layer_violation` |
+| `ts_config_symlink_not_followed` | model | `architecture.layer_bypass`, `architecture.layer_violation` |
 | `ts_extends_cycle` | model | `architecture.layer_bypass`, `architecture.layer_violation` |
 | `ts_no_project_config` | model | `architecture.layer_bypass`, `architecture.layer_violation` |
 | `ts_project_root_incomplete` | model | `architecture.layer_bypass`, `architecture.layer_violation` |
