@@ -314,3 +314,28 @@ var _ = Describe("the Node remedy names no withheld sentence as a command (#1243
 		Expect(string(stderr)).To(ContainSubstring("by putting `mise exec --` in front of the coach command"), "the remedy still says how to use mise exec: %s", stderr)
 	})
 })
+
+var _ = Describe("the compiler route's rerun runs through mise exec when Node comes from mise (#1243 re-review)", func() {
+	It("prints the scan to rerun after the mise pin with mise exec -- in front of it", func() {
+		repo := newTempGitRepo()
+		commitFile(repo, "project.json", `{"schema_version":"1","roots":["."]}`+"\n")
+		commitFile(repo, "package.json", `{"name":"example","version":"1.0.0"}`+"\n")
+		commitFile(repo, "tsconfig.json", `{"compilerOptions":{}}`+"\n")
+		dataDir, err := os.MkdirTemp("", "coach-mise-data-*")
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(os.RemoveAll, dataDir)
+		nodeBin := filepath.Join(dataDir, "installs", "node", "24.9.9", "bin")
+		Expect(os.MkdirAll(nodeBin, 0o755)).To(Succeed())
+		stub, err := os.ReadFile(filepath.Join(writeStubNodeScript("v24.9.9"), "node"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(os.WriteFile(filepath.Join(nodeBin, "node"), stub, 0o755)).To(Succeed())
+		path := nodeBin + string(os.PathListSeparator) + writeStatefulStubMiseScript(tstoolchain.SupportedTypescriptVersions[0]) + string(os.PathListSeparator) + pathExcludingToolchain()
+		env := append(stubToolchainEnv(path), "MISE_DATA_DIR="+dataDir)
+
+		_, stderr, exitCode := runCoachBinary(commandPath, repo, env, "codesignal", "--baseline", "--project-config", "project.json", "--project-language", "typescript")
+		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring("  mise use -g npm:typescript@7.0.2"), "the route under test is the mise compiler route: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring("\nThen rerun: mise exec -- coach codesignal --baseline --project-config project.json --project-language typescript"), "from a shell without mise activated a bare rerun finds no Node: %s", stderr)
+		expectEveryMiseExecIsACommand(string(stderr))
+	})
+})
