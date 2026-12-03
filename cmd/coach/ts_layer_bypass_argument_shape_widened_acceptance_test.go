@@ -10,7 +10,7 @@ var _ = Describe("A config member whose type can hold a function without naming 
 		skipWithoutRealTypeScriptCompiler()
 	})
 
-	DescribeTable("a member typed object, {}, a list of any or unknown, or a constructor makes the config an unsearched handler, in the optional slot of a route or a client call",
+	DescribeTable("a member typed object, {}, a list of any, unknown or functions, or a constructor makes the config an unsearched handler, in the optional slot of a route or a client call",
 		func(file string) {
 			repo := boundedBypassRepo(map[string]string{"pkg/handlers/shape.ts": file})
 			args := []string{"--project-config", "project.json", "--project-language", "typescript", "--fail-on-incomplete-coverage"}
@@ -48,5 +48,21 @@ var _ = Describe("A config member whose type can hold a function without naming 
 			argShapeAxios("{ timeout?: number }", "declare const config: { cb: new () => unknown };\naxios.post(\"/x\", { a: 1 }, config);\n")),
 		Entry("W12: a client config with a member typed as a class value",
 			argShapeAxios("{ timeout?: number }", "declare class Klass {}\ndeclare const config: { cb: typeof Klass };\naxios.post(\"/x\", { a: 1 }, config);\n")),
+		Entry("W13: a route's options constant that holds an inferred array of functions",
+			argShapeRoute("opts?: { preHandler?: ("+argShapeHandlerFn+")[] }", "const opts = { preHandler: [bad] };\napp.get(\"/x\", opts);\n")),
+		Entry("W14: a route's options with a hooks member annotated as an array of functions",
+			argShapeRoute("opts?: { preHandler?: ("+argShapeHandlerFn+")[] }", "const opts: { preHandler: ("+argShapeHandlerFn+")[] } = { preHandler: [bad] };\napp.get(\"/x\", opts);\n")),
+		Entry("W15: a route's options declared with a hooks member that is an array of functions",
+			argShapeRoute("opts?: { preHandler?: ("+argShapeHandlerFn+")[] }", "declare const opts: { preHandler: ("+argShapeHandlerFn+")[] };\napp.get(\"/x\", opts);\n")),
+		Entry("W16: a route's options constant whose hooks member is an array held in another constant",
+			argShapeRoute("opts?: { preHandler?: ("+argShapeHandlerFn+")[] }", "const chain = [bad];\nconst opts = { preHandler: chain };\napp.get(\"/x\", opts);\n")),
+		Entry("W17: an array of handlers held in a variable, into an optional array parameter",
+			argShapeRoute("opts?: ("+argShapeHandlerFn+")[]", "declare const opts: ("+argShapeHandlerFn+")[];\napp.get(\"/x\", opts);\n")),
+		Entry("W18: a client config with a member that is an array of functions",
+			argShapeAxios("{ timeout?: number }", "declare const config: { cbs: (() => void)[] };\naxios.post(\"/x\", { a: 1 }, config);\n")),
+		Entry("W19: a client config with a member that is a readonly array of functions",
+			argShapeAxios("{ timeout?: number }", "declare const config: { cbs: readonly (() => void)[] };\naxios.post(\"/x\", { a: 1 }, config);\n")),
+		Entry("W20: a client config with a member that is an array of arrays of functions",
+			argShapeAxios("{ timeout?: number }", "declare const config: { cbs: (() => void)[][] };\naxios.post(\"/x\", { a: 1 }, config);\n")),
 	)
 })
