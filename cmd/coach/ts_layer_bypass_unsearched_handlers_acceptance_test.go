@@ -29,6 +29,16 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 	const tsAxiosTypedConfigFile = "interface Axios {\n  post(url: string, data?: unknown, config?: { timeout?: number }): void;\n}\ndeclare const axios: Axios;\ndeclare const config: { timeout: number };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
 	const tsAxiosIndexSignatureConfigFile = "interface Axios {\n  post(url: string, data?: unknown, config?: { timeout?: number; [k: string]: unknown }): void;\n}\ndeclare const axios: Axios;\ndeclare const config: { timeout: number; [k: string]: unknown };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
 	const tsAxiosFunctionMemberConfigFile = "interface Axios {\n  post(url: string, data?: unknown, config?: { timeout?: number; onDone?: () => void }): void;\n}\ndeclare const axios: Axios;\ndeclare const config: { timeout: number; onDone: () => void };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
+	const tsConfigIndexUnknownFile = "interface Axios {\n  post(url: string, data?: unknown, config?: unknown): void;\n}\ndeclare const axios: Axios;\ndeclare const config: { [k: string]: unknown };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
+	const tsConfigIndexFunctionFile = "interface Axios {\n  post(url: string, data?: unknown, config?: unknown): void;\n}\ndeclare const axios: Axios;\ndeclare const config: { [k: string]: (status: number) => boolean };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
+	const tsConfigMemberAnyFile = "interface Axios {\n  post(url: string, data?: unknown, config?: unknown): void;\n}\ndeclare const axios: Axios;\ndeclare const config: { extra: any };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
+	const tsConfigMemberUnknownFile = "interface Axios {\n  post(url: string, data?: unknown, config?: unknown): void;\n}\ndeclare const axios: Axios;\ndeclare const config: { extra: unknown };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
+	const tsConfigDeclaredFunctionMemberFile = "interface Axios {\n  post(url: string, data?: unknown, config?: unknown): void;\n}\ndeclare const axios: Axios;\ndeclare const config: { validateStatus: (status: number) => boolean };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
+	const tsConfigInferredFunctionMemberFile = "interface Axios {\n  post(url: string, data?: unknown, config?: unknown): void;\n}\ndeclare const axios: Axios;\nconst config = { validateStatus: (status: number) => status < 500 };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
+	const tsConfigNestedUnknownFile = "interface Axios {\n  post(url: string, data?: unknown, config?: unknown): void;\n}\ndeclare const axios: Axios;\ndeclare const config: { timeout: number; retry: { extra: unknown } };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
+	const tsConfigBypassFunctionMemberFile = "import { PrismaClient } from \"@prisma/client\";\n\nconst prisma = new PrismaClient();\n\ninterface Api {\n  post(url: string, data?: unknown, config?: unknown): void;\n}\ndeclare const api: Api;\n\nexport function getUsers(status: number): boolean {\n  void prisma.user.findMany();\n  return status < 500;\n}\nconst config = { validateStatus: getUsers };\n\napi.post(\"/users\", { a: 1 }, config);\n"
+	const tsConfigBypassIndexSignatureFile = "import { PrismaClient } from \"@prisma/client\";\n\nconst prisma = new PrismaClient();\n\ninterface Api {\n  post(url: string, data?: unknown, config?: unknown): void;\n}\ndeclare const api: Api;\n\nexport function getUsers(status: number): boolean {\n  void prisma.user.findMany();\n  return status < 500;\n}\nconst config: { [k: string]: unknown } = { validateStatus: getUsers };\n\napi.post(\"/users\", { a: 1 }, config);\n"
+	const tsAxiosNestedClosedConfigFile = "interface Axios {\n  post(url: string, data?: unknown, config?: unknown): void;\n}\ndeclare const axios: Axios;\ndeclare const config: { timeout: number; retry: { limit: number; label: string } };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
 	const tsAxiosAnyConfigFile = "interface Axios {\n  post(url: string, data?: unknown, config?: { timeout?: number }): void;\n}\ndeclare const axios: Axios;\ndeclare const config: any;\n\naxios.post(\"/x\", { a: 1 }, config);\n"
 	const tsOptionalHandlerFile = "type Handler = (req: unknown, res: unknown) => void;\ninterface App {\n  get(path: string, handler?: Handler): void;\n}\ndeclare const app: App;\ndeclare const flag: boolean;\n\nconst maybe: Handler | undefined = flag ? (req, res) => { console.log(req, res); } : undefined;\napp.get(\"/users\", maybe);\n"
 	const tsAnyHandlerFile = "interface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\ndeclare const handler: any;\n\napp.get(\"/users\", handler);\n"
@@ -106,6 +116,15 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 		Entry("a config the compiler types as any", tsAxiosAnyConfigFile),
 		Entry("a config typed with an index signature that can hold a function", tsAxiosIndexSignatureConfigFile),
 		Entry("a config typed with a function member", tsAxiosFunctionMemberConfigFile),
+		Entry("a config indexed by string with unknown values", tsConfigIndexUnknownFile),
+		Entry("a config indexed by string with function values", tsConfigIndexFunctionFile),
+		Entry("a config with a member typed any", tsConfigMemberAnyFile),
+		Entry("a config with a member typed unknown", tsConfigMemberUnknownFile),
+		Entry("a config with a declared function member", tsConfigDeclaredFunctionMemberFile),
+		Entry("a config with an inferred function member", tsConfigInferredFunctionMemberFile),
+		Entry("a config with an unknown member one object down", tsConfigNestedUnknownFile),
+		Entry("a config whose function member reaches the data layer", tsConfigBypassFunctionMemberFile),
+		Entry("a config typed as an index signature that holds a function reaching the data layer", tsConfigBypassIndexSignatureFile),
 	)
 
 	DescribeTable("an HTTP client call whose argument is no function, and no object that holds one, is not a route registration",
@@ -119,6 +138,7 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 			Expect(string(text)).NotTo(ContainSubstring("route handler"), "%s", text)
 		},
 		Entry("a config the compiler types as a closed object with no function in it", tsAxiosTypedConfigFile),
+		Entry("a config the compiler types as a closed object whose members are closed objects of data", tsAxiosNestedClosedConfigFile),
 	)
 
 	DescribeTable("a handler the parameter takes is a registration whatever its own type is",
