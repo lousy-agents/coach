@@ -20,6 +20,10 @@ func (s Store) Find(id string) { s.DB.Query("SELECT 1", id) }
 `
 
 func searchWithHandlers(handlers string) projectmodel.LayerBypassResult {
+	return searchWithLayer(handlers, projectmodel.BypassLayer{Name: "service", Prefixes: []string{"service"}})
+}
+
+func searchWithLayer(handlers string, layer projectmodel.BypassLayer) projectmodel.LayerBypassResult {
 	snapshot := fstest.MapFS{
 		"go.mod":             {Data: []byte("module example.com/nosrc\n\ngo 1.25\n")},
 		"handlers/h.go":      {Data: []byte(handlers)},
@@ -27,7 +31,7 @@ func searchWithHandlers(handlers string) projectmodel.LayerBypassResult {
 		"service/service.go": {Data: []byte("package service\n\nfunc Unused() {}\n")},
 	}
 	result, err := projectmodel.BuildGoLayerBypass(context.Background(), snapshot, projectmodel.LayerBypassOptions{
-		RequiredLayer: projectmodel.BypassLayer{Name: "service", Prefixes: []string{"service"}},
+		RequiredLayer: layer,
 	})
 	Expect(err).NotTo(HaveOccurred())
 	return result
@@ -42,6 +46,22 @@ func noSourcesCauses(result projectmodel.LayerBypassResult) []projectmodel.Diagn
 	}
 	return causes
 }
+
+const frameworkOnlyHandlers = `package handlers
+
+import (
+	"example.com/nosrc/repo"
+	"example.com/nosrc/service"
+)
+
+// Context stands in for a framework's request context, whose handlers the search does not recognise.
+type Context struct{}
+
+func Handle(c *Context) {
+	repo.Store{}.Find("1")
+	service.Unused()
+}
+`
 
 var _ = Describe("a Go layer-bypass search that finds no route handler says so rather than reading as searched", func() {
 	It("names the cause once, with the handler shape the search looks for, when no function has the net/http handler signature", func() {
@@ -65,6 +85,23 @@ func Handle(c *Context) {
 		causes := noSourcesCauses(result)
 		Expect(causes).To(HaveLen(1), "got %+v", result.Coverage.Diagnostics)
 		Expect(causes[0].Message).To(ContainSubstring("func(http.ResponseWriter, *http.Request)"))
+		Expect(causes[0].Message).To(HavePrefix("no route handler found (a function with the net/http handler signature); layer bypass was not searched"))
+		Expect(result.Coverage.Complete).To(BeFalse(), "no source was searched, so the search did not cover the program")
+	})
+
+	It("names nothing when the policy sets no required layer, since no layer-bypass search was asked for", func() {
+		result := searchWithLayer(frameworkOnlyHandlers, projectmodel.BypassLayer{})
+
+		Expect(result.Sources).To(BeEmpty())
+		Expect(noSourcesCauses(result)).To(BeEmpty(), "got %+v", result.Coverage.Diagnostics)
+	})
+
+	It("names nothing when the sources could not be read, since the load failure is the cause", func() {
+		result := searchWithHandlers(frameworkOnlyHandlers + "\nfunc broken() int { return \"not an int\" }\n")
+
+		Expect(result.Sources).To(BeEmpty())
+		Expect(result.Coverage.Diagnostics).To(ContainElement(HaveField("Code", "project_callgraph_build_failed")), "the handlers must fail to load, got %+v", result.Coverage.Diagnostics)
+		Expect(noSourcesCauses(result)).To(BeEmpty(), "got %+v", result.Coverage.Diagnostics)
 	})
 
 	It("names nothing when a function has the net/http handler signature (the control)", func() {

@@ -57,6 +57,14 @@ var _ = Describe("the layer-bypass sources and sinks are documented from the reg
 		Expect(doc).To(ContainSubstring("no ORM or third-party driver, such as `pgx` or `sqlx`, is a sink"))
 	})
 
+	It("says a Go search that finds no route handler is a named cause, and that a gin or echo handler is not one", func() {
+		section := layerBypassSubsection()
+
+		Expect(section).To(ContainSubstring("`project_layer_bypass_no_sources`"))
+		Expect(section).To(ContainSubstring("gin"))
+		Expect(section).To(ContainSubstring("echo"))
+	})
+
 	It("says what a TypeScript source is, with the route verbs the TypeScript registry declares", func() {
 		doc := documentText("docs/cli-codesignal.md")
 

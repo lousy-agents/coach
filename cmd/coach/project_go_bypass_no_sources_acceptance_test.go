@@ -20,11 +20,15 @@ func Handler(c *Context) {
 `
 
 func noSourcesRepo(handlers string) string {
+	return noSourcesRepoWithPolicy(handlers, goLayerBypassPolicyConfigJSON)
+}
+
+func noSourcesRepoWithPolicy(handlers, policy string) string {
 	repo := newTempGitRepo()
 	commitFile(repo, "go.mod", goModuleFile)
 	commitFile(repo, "pkg/service/service.go", servicePackageFile)
 	commitFile(repo, "pkg/handlers/handlers.go", handlers)
-	commitFile(repo, "project.json", goLayerBypassPolicyConfigJSON)
+	commitFile(repo, "project.json", policy)
 	return repo
 }
 
@@ -53,5 +57,19 @@ var _ = Describe("coach codesignal does not read a Go layer-bypass search that e
 		}
 		Expect(json.Unmarshal(stdout, &report)).To(Succeed(), "stderr: %s", stderr)
 		Expect(report.ProjectCoverage.Diagnostics).To(ContainElement(HaveField("Code", "project_layer_bypass_no_sources")), "%s", stdout)
+	})
+
+	It("gives the ruled cause text on its cause line, and fails --fail-on-incomplete-coverage with exit 3", func() {
+		text, stderr, exitCode := runCoachCodesignalBaselineRaw(noSourcesRepo(frameworkContextHandlers), "--project-config", "project.json", "--fail-on-incomplete-coverage")
+
+		Expect(firstScreen(string(text))).To(ContainSubstring("no route handler found (a function with the net/http handler signature); layer bypass was not searched"), "stderr: %s\n%s", stderr, text)
+		Expect(exitCode).To(Equal(3), "no route handler was searched, so the search did not cover the program; stderr: %s", stderr)
+	})
+
+	It("names nothing, and stays complete under --fail-on-incomplete-coverage, when the policy sets no required_layer", func() {
+		text, stderr, exitCode := runCoachCodesignalBaselineRaw(noSourcesRepoWithPolicy(frameworkContextHandlers, firstScreenPolicyWithoutRequiredLayer), "--project-config", "project.json", "--fail-on-incomplete-coverage")
+
+		Expect(string(text)).NotTo(ContainSubstring("project_layer_bypass_no_sources"), "stderr: %s\n%s", stderr, text)
+		Expect(exitCode).To(Equal(0), "stderr: %s\n%s", stderr, text)
 	})
 })
