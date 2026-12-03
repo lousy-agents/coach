@@ -1677,7 +1677,9 @@ describe("TS reachability", () => {
             `  get(path: string, ...handlers: unknown[]): void;`,
             `}`,
             `declare const app: App;`,
-            `declare function auth(req: unknown, res: unknown, next: () => void): void;`,
+            `export function auth(req: unknown, res: unknown, next: () => void): void {`,
+            `  next();`,
+            `}`,
             `export function getUsers(req: unknown, res: unknown): number {`,
             `  return 1;`,
             `}`,
@@ -1694,7 +1696,7 @@ describe("TS reachability", () => {
     assert.equal(gaps.length, 2, JSON.stringify(response.coverage));
   });
 
-  test("a call whose first argument is a key, not a route path, is no registration; a catch-all path is one", async () => {
+  test("a call whose first argument is any string literal is a registration, a key and a catch-all path alike, as on main", async () => {
     const { response } = await runSidecar({
       files: [
         reachabilityTsconfig(),
@@ -1728,7 +1730,7 @@ describe("TS reachability", () => {
     });
 
     const gapPaths = (response.coverage.diagnostics ?? []).filter((d) => d.code === "ts_reachability_unresolved_handler_gap").map((d) => d.path);
-    assert.deepEqual(gapPaths, ["src/catch-all.ts"], JSON.stringify(response.coverage));
+    assert.deepEqual([...gapPaths].sort(), ["src/app.ts", "src/catch-all.ts"], JSON.stringify(response.coverage));
   });
 
   test("a handler the compiler cannot type is still counted as a handler the walk did not enter", async () => {

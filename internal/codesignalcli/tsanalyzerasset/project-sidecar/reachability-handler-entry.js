@@ -23,6 +23,8 @@ export function enterHandler(handler, sf, project, snapshot, acc, compiler) {
  * alias hop via Checker.getAliasedSymbol when the identifier's symbol
  * itself is an alias (e.g. `import { h } from "./handlers"` -- the
  * identifier's own declaration is the ImportSpecifier, not the function).
+ * An overload set or an ambient declaration resolves to the declaration that
+ * holds a body, and to nothing when none does.
  */
 function resolveHandlerFunction(handlerArg, project, compiler) {
     const { ast, symbolFlags } = compiler;
@@ -30,8 +32,12 @@ function resolveHandlerFunction(handlerArg, project, compiler) {
     if (!symbol)
         return undefined;
     const resolvedSymbol = (symbol.flags & symbolFlags.Alias) !== 0 ? project.checker.getAliasedSymbol(symbol) : symbol;
-    const declNode = resolvedSymbol.declarations?.[0]?.resolve(project);
-    return declNode && ast.isFunctionDeclaration(declNode) && declNode.name ? declNode : undefined;
+    for (const declaration of resolvedSymbol.declarations ?? []) {
+        const declNode = declaration.resolve(project);
+        if (declNode && ast.isFunctionDeclaration(declNode) && declNode.name && declNode.body)
+            return declNode;
+    }
+    return undefined;
 }
 function functionSourceId(fn, snapshot) {
     if (!fn.name)
