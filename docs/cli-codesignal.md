@@ -558,7 +558,7 @@ Then activate mise in your shell (bash: eval "$(mise activate bash)"; other shel
   mise exec -- coach codesignal --baseline --project-language typescript
 ```
 
-The scan's `mise exec` line names the scan you ran, with `--project-config` when you named the policy. `--check-project` gives the `install_supported_runtime` next action the same remedy as its `detail`, but names no command to paste, because it cannot know which policy your scan reads:
+The scan's `mise exec` line names a baseline scan of the same policy, with `--project-config` when you named it; for a `--base` or `--worktree` run, put `mise exec --` in front of your own command instead. `--check-project` gives the `install_supported_runtime` next action the same remedy as its `detail`, but names no `coach` command to paste, because it cannot know which policy your scan reads:
 
 ```
 Coach runs on Node 24 or 26 and found none on PATH it can use. Coach looks for Node on PATH only; a mise-installed Node is not on PATH until mise is activated in the shell or the command is run through `mise exec --`.

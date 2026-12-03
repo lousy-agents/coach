@@ -7,16 +7,16 @@ import (
 	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
 )
 
-// ScanNodeRuntimeRemedy is the scan's remedy when no Node on PATH can be used. The scan knows the scan that was run, so
-// it names the bash activation line and that scan, with its policy, behind `mise exec --`.
+// ScanNodeRuntimeRemedy is the scan's remedy when no Node on PATH can be used. The scan knows the policy it read, so it
+// names the bash activation line and a baseline scan of that policy behind `mise exec --`.
 func ScanNodeRuntimeRemedy(policy policyref.Ref) string {
 	return nodeRuntimeCause() +
 		"Then activate mise in your shell (bash: eval \"$(mise activate bash)\"; other shells: https://mise.jdx.dev/getting-started.html), or run Coach through mise exec:\n" +
 		"  mise exec -- " + invocation.Command{Mode: invocation.Scan, Policy: policy}.Phrase("")
 }
 
-// NodeRuntimeRemedy is the same remedy for --check-project's install_supported_runtime step. It names no command to
-// paste: the step cannot know which policy the person's own scan reads, and a scan named without it would judge another.
+// NodeRuntimeRemedy is the same remedy for --check-project's install_supported_runtime step. It names no coach command:
+// the step cannot know which policy the person's own scan reads, and a scan named without it would judge another.
 func NodeRuntimeRemedy() string {
 	return nodeRuntimeCause() +
 		"Then activate mise in your shell (https://mise.jdx.dev/getting-started.html), or run Coach through mise exec by putting `mise exec --` in front of the coach command."
