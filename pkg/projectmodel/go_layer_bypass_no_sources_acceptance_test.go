@@ -77,7 +77,7 @@ func Handle(w http.ResponseWriter, r *http.Request) { service.Unused() }
 func ptr(s string) *string { return &s }
 
 var _ = Describe("a Go layer-bypass search that finds no route handler says so rather than reading as searched", func() {
-	It("names the cause once, with the handler shape the search looks for, when no function has the net/http handler signature", func() {
+	It("names the cause once, with the handler shape the search looks for, when no function has a route handler signature", func() {
 		result := searchWithHandlers(`package handlers
 
 import (
@@ -98,7 +98,7 @@ func Handle(c *Context) {
 		causes := noSourcesCauses(result)
 		Expect(causes).To(HaveLen(1), "got %+v", result.Coverage.Diagnostics)
 		Expect(causes[0].Message).To(ContainSubstring("func(http.ResponseWriter, *http.Request)"))
-		Expect(causes[0].Message).To(HavePrefix("no route handler found (a function with the net/http handler signature); layer bypass was not searched"))
+		Expect(causes[0].Message).To(HavePrefix("no route handler found (a function with the net/http, gin or echo handler signature); layer bypass was not searched"))
 		Expect(result.Coverage.Complete).To(BeFalse(), "no source was searched, so the search did not cover the program")
 	})
 
