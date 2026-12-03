@@ -134,6 +134,7 @@ var _ = Describe("a TypeScript scan whose Node cannot be used says how to provid
 		Expect(doc).To(ContainSubstring("after `mise use -g node@24` alone, a scan still reports `node_missing`"))
 		Expect(doc).To(ContainSubstring("names no `coach` command to paste"), "the detail does name `mise use -g node@24`; what it cannot name is a scan")
 		Expect(doc).To(ContainSubstring("The scan's `mise exec` line names a baseline scan of the same policy"), "the line is built for --baseline whatever mode was run")
+		Expect(doc).To(ContainSubstring("The gap line's own `--check-project` pointer stays without `mise exec --`"))
 	})
 
 	When("no mise is on PATH, and Node 24 or 26 and the project's own TypeScript are", func() {
@@ -268,6 +269,20 @@ var _ = Describe("the TypeScript install route says how to run the install when 
 		Expect(err).NotTo(HaveOccurred())
 		DeferCleanup(os.RemoveAll, dataDir)
 		env := append(stubToolchainEnv(stubNodeAt(dataDir, filepath.Join("installs2", "node", "bin"))), "MISE_DATA_DIR="+dataDir)
+
+		stdout, stderr, exitCode := runCoachBinary(commandPath, repo, env, "codesignal", "--baseline", "--project-config", "project.json", "--project-language", "typescript", "--format=json")
+		expectTypescriptCompilerMissingScan(stdout, stderr, exitCode)
+	})
+
+	It("does not take a sibling directory whose name begins with the data directory's for mise's data directory", func() {
+		repo := newTempGitRepo()
+		commitNativePackageGapFixture(repo)
+		parent, err := os.MkdirTemp("", "coach-mise-parent-*")
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(os.RemoveAll, parent)
+		dataDir := filepath.Join(parent, "mise")
+		Expect(os.MkdirAll(dataDir, 0o755)).To(Succeed())
+		env := append(stubToolchainEnv(stubNodeAt(parent, filepath.Join("mise-other", "installs", "node", "bin"))), "MISE_DATA_DIR="+dataDir)
 
 		stdout, stderr, exitCode := runCoachBinary(commandPath, repo, env, "codesignal", "--baseline", "--project-config", "project.json", "--project-language", "typescript", "--format=json")
 		expectTypescriptCompilerMissingScan(stdout, stderr, exitCode)
