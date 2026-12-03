@@ -5,6 +5,7 @@ export class ProjectScan {
     visited;
     reachVisited;
     reachSourcesVisited;
+    reachUncleanSources;
     edges;
     callGraph;
     reachabilityFacts;
@@ -12,10 +13,13 @@ export class ProjectScan {
     seenConfigDiagnostics;
     complete = true;
     projectsProcessed = 0;
-    constructor(visited, reachVisited, reachSourcesVisited, edges, callGraph, reachabilityFacts, diagnostics, seenConfigDiagnostics) {
+    registrations = 0;
+    searchedRegistrations = 0;
+    constructor(visited, reachVisited, reachSourcesVisited, reachUncleanSources, edges, callGraph, reachabilityFacts, diagnostics, seenConfigDiagnostics) {
         this.visited = visited;
         this.reachVisited = reachVisited;
         this.reachSourcesVisited = reachSourcesVisited;
+        this.reachUncleanSources = reachUncleanSources;
         this.edges = edges;
         this.callGraph = callGraph;
         this.reachabilityFacts = reachabilityFacts;
@@ -30,7 +34,7 @@ export class ProjectScan {
         });
     }
     ingest(project, snapshot, compiler) {
-        const ingested = ingestProject(project, snapshot, this.visited, this.reachVisited, this.reachSourcesVisited, this.seenConfigDiagnostics, compiler);
+        const ingested = ingestProject(project, snapshot, this.visited, this.reachVisited, this.reachSourcesVisited, this.reachUncleanSources, this.seenConfigDiagnostics, compiler);
         for (const key of ingested.configKeys)
             this.seenConfigDiagnostics.add(key);
         if (!ingested.configComplete)
@@ -43,15 +47,19 @@ export class ProjectScan {
             this.reachVisited.add(path);
         for (const sourceId of ingested.reachSources)
             this.reachSourcesVisited.add(sourceId);
+        for (const sourceId of ingested.reachUncleanSources)
+            this.reachUncleanSources.add(sourceId);
         this.callGraph.push(...ingested.callGraph);
         this.reachabilityFacts.push(...ingested.reachabilityFacts);
+        this.registrations += ingested.registrations;
+        this.searchedRegistrations += ingested.searchedRegistrations;
         this.projectsProcessed += 1;
     }
 }
-function ingestProject(project, snapshot, visited, reachVisited, reachSourcesVisited, seenConfigDiagnostics, compiler) {
+function ingestProject(project, snapshot, visited, reachVisited, reachSourcesVisited, reachUncleanSources, seenConfigDiagnostics, compiler) {
     const configResult = collectConfigDiagnostics(project, seenConfigDiagnostics);
     const result = extractEdgesForProject(project, snapshot, visited, compiler.ast);
-    const reachResult = processProjectReachability(project, snapshot, reachVisited, reachSourcesVisited, configResult.diagnostics.length > 0, compiler);
+    const reachResult = processProjectReachability(project, snapshot, reachVisited, reachSourcesVisited, reachUncleanSources, configResult.diagnostics.length > 0, compiler);
     return {
         configKeys: configResult.newKeys,
         configComplete: configResult.diagnostics.length === 0,
@@ -60,17 +68,20 @@ function ingestProject(project, snapshot, visited, reachVisited, reachSourcesVis
         edges: result.edges,
         reachNewlyVisited: reachResult.newlyVisitedPaths,
         reachSources: reachResult.visitedSources,
+        reachUncleanSources: reachResult.uncleanSources,
         callGraph: reachResult.callGraph,
         reachabilityFacts: reachResult.facts,
+        registrations: reachResult.registrations,
+        searchedRegistrations: reachResult.searchedRegistrations,
     };
 }
 // A project whose own config failed to parse never got a real Program
 // built, so no call-graph/reachability extraction is attempted for it.
-function processProjectReachability(project, snapshot, reachVisited, reachSourcesVisited, configDiagnosticsPresent, compiler) {
+function processProjectReachability(project, snapshot, reachVisited, reachSourcesVisited, reachUncleanSources, configDiagnosticsPresent, compiler) {
     if (configDiagnosticsPresent) {
-        return { callGraph: [], facts: [], diagnostics: [], newlyVisitedPaths: [], visitedSources: [] };
+        return { callGraph: [], facts: [], diagnostics: [], newlyVisitedPaths: [], visitedSources: [], registrations: 0, searchedRegistrations: 0, uncleanSources: [] };
     }
-    return extractReachabilityForProject(project, snapshot, reachVisited, reachSourcesVisited, {
+    return extractReachabilityForProject(project, snapshot, reachVisited, reachSourcesVisited, reachUncleanSources, {
         ast: compiler.ast,
         symbolFlags: compiler.symbolFlags,
         signatureKind: compiler.signatureKind,

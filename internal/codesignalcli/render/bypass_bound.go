@@ -1,6 +1,11 @@
 package render
 
-import "github.com/lousy-agents/coach/pkg/codesignal"
+import (
+	"fmt"
+	"slices"
+
+	"github.com/lousy-agents/coach/pkg/codesignal"
+)
 
 // The TypeScript layer-bypass search follows direct calls from a route handler's own body and no further, on every scan
 // with a required_layer (#1136). These helpers say so wherever a reader could take "no bypass" for more than that.
@@ -34,13 +39,43 @@ func bypassBoundLine(report *codesignal.Report) string {
 	if bypassBounded(report) || leftHelperCallsUnfollowed(report) {
 		line += "; " + bypassNotSearchedClause
 	}
-	for _, clause := range []string{unsearchedHandlersClause(report), dynamicImportCallsClause(report)} {
+	for _, clause := range []string{unsearchedHandlersClause(report), dynamicImportCallsClause(report), scopedAllClearClause(report)} {
 		if clause != "" {
 			line += "; " + clause
 		}
 	}
-	if noDirectBypassFound(report) {
-		line += "; no direct bypass found"
-	}
 	return line
+}
+
+const (
+	// routeRegistrationsCount is the sidecar's count of every route registration it met, and routeRegistrationsSearchedCount of
+	// the ones it entered every handler of and read to the end without meeting a gap.
+	routeRegistrationsCount         = "route_registrations"
+	routeRegistrationsSearchedCount = "route_registrations_searched"
+)
+
+// scopedAllClearClause is the all-clear a clean search may make, and it says what it searched: every route registration the
+// scan met, counted. It is empty wherever the unscoped claim is withheld, when none was searched, and when any registration
+// was left unsearched, because that registration is outside what the sentence would name and the gap beside it speaks
+// instead. A search that never evaluated the rule, such as one whose required layer matches nothing, searched no
+// registration whatever the count says.
+func scopedAllClearClause(report *codesignal.Report) string {
+	if !noDirectBypassFound(report) || report.ProjectCoverage == nil || bypassNotEvaluated(report) {
+		return ""
+	}
+	counts := report.ProjectCoverage.Counts
+	searched := counts[routeRegistrationsSearchedCount]
+	switch {
+	case searched <= 0 || searched != counts[routeRegistrationsCount]:
+		return ""
+	case searched == 1:
+		return "no direct bypass found in the 1 route registration searched"
+	default:
+		return fmt.Sprintf("no direct bypass found in the %d route registrations searched", searched)
+	}
+}
+
+func bypassNotEvaluated(report *codesignal.Report) bool {
+	notEvaluated, _ := projectRuleStates(incompleteCauseDiagnostics(report.ProjectCoverage))
+	return slices.Contains(notEvaluated, codesignal.LayerBypassRuleID)
 }

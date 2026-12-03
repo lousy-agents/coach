@@ -24,6 +24,7 @@ function handleCallInSource(call, sourceId, sf, project, snapshot, acc, compiler
     const gap = classifyCalleeGap(call, project, snapshot, compiler);
     if (gap) {
         const { code, message } = gapDiagnosticInfo(gap);
+        acc.recordUncleanSource(sourceId);
         acc.recordGap(code, message, call, sf, snapshot);
         return;
     }
