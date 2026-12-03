@@ -61,7 +61,7 @@ var _ = Describe("A project declaring an unsupported TypeScript version is told 
 	It("the scan's stderr carries the same mise pin, names no npm install, and still exits 2", func() {
 		repo := unsupportedRepo()
 
-		_, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-language", "typescript")
+		_, stderr, exitCode := runCoachCodesignalBaselineEnv(repo, pathWithStubNodeBeforeHost("v24.9.9"), "--project-language", "typescript")
 
 		message := string(stderr)
 		Expect(exitCode).To(Equal(2), "stderr: %s", message)
@@ -79,7 +79,7 @@ var _ = Describe("A project declaring an unsupported TypeScript version is told 
 		writeInstalledTypescript(repo, "5.9.3")
 
 		_, text := checkProjectBothFormats(repo, pathWithStubNode("v24.9.9"))
-		_, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-language", "typescript")
+		_, stderr, exitCode := runCoachCodesignalBaselineEnv(repo, pathWithStubNodeBeforeHost("v24.9.9"), "--project-language", "typescript")
 
 		Expect(text).To(ContainSubstring(detailBlockLines(a0Undeclared)), "readiness text lays the wording out line by line: %s", text)
 		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
