@@ -173,12 +173,29 @@ func stubNodeUnderMiseData() (path, dataDir string) {
 	dataDir, err := os.MkdirTemp("", "coach-mise-data-*")
 	Expect(err).NotTo(HaveOccurred())
 	DeferCleanup(os.RemoveAll, dataDir)
-	bin := filepath.Join(dataDir, "installs", "node", "24.9.9", "bin")
+	return stubNodeAt(dataDir, filepath.Join("installs", "node", "24.9.9", "bin")), dataDir
+}
+
+// stubNodeAt puts a stub Node 24 at dir/sub and returns a PATH that finds it first.
+func stubNodeAt(dir, sub string) string {
+	GinkgoHelper()
+	bin := filepath.Join(dir, sub)
 	Expect(os.MkdirAll(bin, 0o755)).To(Succeed())
 	stub, err := os.ReadFile(filepath.Join(writeStubNodeScript("v24.9.9"), "node"))
 	Expect(err).NotTo(HaveOccurred())
 	Expect(os.WriteFile(filepath.Join(bin, "node"), stub, 0o755)).To(Succeed())
-	return bin + string(os.PathListSeparator) + pathExcludingToolchain(), dataDir
+	return bin + string(os.PathListSeparator) + pathExcludingToolchain()
+}
+
+// unprintablePolicy is a policy name Coach will not print, so a command naming it is withheld as a sentence.
+const unprintablePolicy = "tab\tpolicy.json"
+
+// expectEveryMiseExecIsACommand fails when `mise exec -- ` is followed by anything but a command: a withheld sentence
+// pasted behind it runs `mise exec -- rerun …`, which fails (#1243 review, B1).
+func expectEveryMiseExecIsACommand(text string) {
+	GinkgoHelper()
+	commands := strings.Count(text, "mise exec -- coach ") + strings.Count(text, "mise exec -- npm install")
+	Expect(strings.Count(text, "mise exec -- ")).To(Equal(commands), "a mise exec line is followed by prose: %s", text)
 }
 
 var _ = Describe("the TypeScript install route says how to run the install when Node comes from mise (gate 6, F3, #282)", func() {
@@ -218,5 +235,67 @@ var _ = Describe("the TypeScript install route says how to run the install when 
 
 		text, _, _ := runCoachBinary(commandPath, repo, env, "codesignal", "--baseline", "--check-project", "--project-language", "typescript", "--project-config", "project.json")
 		Expect(string(text)).NotTo(ContainSubstring("mise exec"), "%s", text)
+	})
+
+	It("detects a Node mise runs through its shims", func() {
+		repo := newTempGitRepo()
+		commitNativePackageGapFixture(repo)
+		dataDir, err := os.MkdirTemp("", "coach-mise-data-*")
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(os.RemoveAll, dataDir)
+		env := append(stubToolchainEnv(stubNodeAt(dataDir, "shims")), "MISE_DATA_DIR="+dataDir)
+
+		_, stderr, _ := runCoachBinary(commandPath, repo, env, "codesignal", "--baseline", "--project-config", "project.json", "--project-language", "typescript")
+		Expect(string(stderr)).To(ContainSubstring(miseInstallClause))
+	})
+
+	It("finds mise's data directory under XDG_DATA_HOME when MISE_DATA_DIR is unset", func() {
+		repo := newTempGitRepo()
+		commitNativePackageGapFixture(repo)
+		xdg, err := os.MkdirTemp("", "coach-xdg-data-*")
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(os.RemoveAll, xdg)
+		env := append(stubToolchainEnv(stubNodeAt(xdg, filepath.Join("mise", "installs", "node", "24.9.9", "bin"))), "XDG_DATA_HOME="+xdg)
+
+		_, stderr, _ := runCoachBinary(commandPath, repo, env, "codesignal", "--baseline", "--project-config", "project.json", "--project-language", "typescript")
+		Expect(string(stderr)).To(ContainSubstring(miseInstallClause))
+	})
+
+	It("does not take a directory that only begins with installs for mise's installs", func() {
+		repo := newTempGitRepo()
+		commitNativePackageGapFixture(repo)
+		dataDir, err := os.MkdirTemp("", "coach-mise-data-*")
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(os.RemoveAll, dataDir)
+		env := append(stubToolchainEnv(stubNodeAt(dataDir, filepath.Join("installs2", "node", "bin"))), "MISE_DATA_DIR="+dataDir)
+
+		stdout, stderr, exitCode := runCoachBinary(commandPath, repo, env, "codesignal", "--baseline", "--project-config", "project.json", "--project-language", "typescript", "--format=json")
+		expectTypescriptCompilerMissingScan(stdout, stderr, exitCode)
+	})
+
+	It("puts no withheld sentence behind mise exec when the named policy cannot be printed", func() {
+		repo := newTempGitRepo()
+		commitNativePackageGapFixture(repo)
+		commitFile(repo, unprintablePolicy, goLayerPolicyConfigJSON)
+		path, dataDir := stubNodeUnderMiseData()
+		env := append(stubToolchainEnv(path), "MISE_DATA_DIR="+dataDir)
+
+		_, stderr, exitCode := runCoachBinary(commandPath, repo, env, "codesignal", "--baseline", "--project-config", unprintablePolicy, "--project-language", "typescript")
+		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring(miseInstallClause), "the route must be the one under test: %s", stderr)
+		expectEveryMiseExecIsACommand(string(stderr))
+	})
+})
+
+var _ = Describe("the Node remedy names no withheld sentence as a command (#1243 review, B1)", func() {
+	It("puts no withheld sentence behind mise exec when the named policy cannot be printed", func() {
+		repo := nodeRemedyRepo()
+		commitFile(repo, unprintablePolicy, `{"schema_version":"1","roots":["."]}`+"\n")
+
+		_, stderr, exitCode := runCoachCodesignalBaselineEnv(repo, pathWithoutNode(), "--project-config", unprintablePolicy, "--project-language", "typescript")
+		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring(nodeRemedyPhrases[0]), "the remedy must be printed: %s", stderr)
+		expectEveryMiseExecIsACommand(string(stderr))
+		Expect(string(stderr)).To(ContainSubstring("by putting `mise exec --` in front of the coach command"), "the remedy still says how to use mise exec: %s", stderr)
 	})
 })
