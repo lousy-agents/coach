@@ -36,7 +36,7 @@ var _ = Describe("BuildTypeScriptLayerBypass", func() {
 
 			Expect(result.Algorithm).To(Equal("ts-layer-bypass-registry@1"))
 			Expect(result.Algorithm).NotTo(Equal(projectmodel.LayerBypassAlgorithm),
-				"expected the TS traversal's own algorithm identity, distinct from Go's go-layer-bypass-registry@3")
+				"expected the TS traversal's own algorithm identity, distinct from Go's go-layer-bypass-registry@4")
 
 			Expect(result.Witnesses).To(HaveLen(1), "expected exactly one bypass witness, got %+v", result.Witnesses)
 			witness := result.Witnesses[0]
