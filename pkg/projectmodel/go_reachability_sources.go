@@ -6,8 +6,8 @@ import (
 )
 
 // findGoReachabilitySourcesFromLoaded walks loaded's local functions and
-// returns every function whose signature is identical to
-// net/http.HandlerFunc's underlying func(http.ResponseWriter, *http.Request).
+// returns every function whose signature is identical to a route handler's:
+// the HandlerFunc of net/http, gin or echo (see routeHandlerPackages).
 // Source identification needs each function's own signature, which
 // CallGraphResult's From/To strings do not carry, so this walk stays
 // separate from the call-graph walk rather than growing CallFact.
@@ -50,8 +50,8 @@ func (s *goReachabilitySourceSearch) collectRoot(ctx context.Context, loaded *lo
 			s.complete = false
 		}
 	}
-	handlerSig := httpHandlerFuncSignature(root.prog, root.pkgs)
-	if handlerSig == nil {
+	handlerSigs := routeHandlerSignatures(root.prog, root.pkgs)
+	if len(handlerSigs) == 0 {
 		return false
 	}
 	for _, fn := range sortedLocalFunctions(root.prog, root.localPkgPaths) {
@@ -60,8 +60,17 @@ func (s *goReachabilitySourceSearch) collectRoot(ctx context.Context, loaded *lo
 			s.diagnostics = append(s.diagnostics, Diagnostic{Code: DiagReachabilityBudgetExceeded, Path: root.dir})
 			return true
 		}
-		if types.Identical(fn.Signature, handlerSig) {
+		if hasRouteHandlerSignature(fn.Signature, handlerSigs) {
 			s.seen[graphNodeID(fn)] = true
+		}
+	}
+	return false
+}
+
+func hasRouteHandlerSignature(sig *types.Signature, handlerSigs []*types.Signature) bool {
+	for _, handlerSig := range handlerSigs {
+		if types.Identical(sig, handlerSig) {
+			return true
 		}
 	}
 	return false
