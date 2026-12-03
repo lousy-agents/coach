@@ -192,6 +192,7 @@ describe("analyzeProject compiler constructor", () => {
       compiler: {
         api: FakeApi as unknown as typeof import("typescript/unstable/sync").API,
         symbolFlags: {} as typeof import("typescript/unstable/sync").SymbolFlags,
+        typeFlags: {} as typeof import("typescript/unstable/sync").TypeFlags,
         ast: {} as typeof import("typescript/unstable/ast"),
         createVirtualFileSystem,
       },

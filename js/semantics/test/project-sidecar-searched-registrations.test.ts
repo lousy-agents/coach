@@ -201,4 +201,29 @@ describe("route_registrations_searched (#1230)", () => {
       assert.deepEqual(await routeCounts(`${source}${call}\n`), { registrations: undefined, searched: undefined });
     });
   }
+
+  test("a registration method called with a constant path is in the total only", async () => {
+    const source = `${APP}${OK}const routePath = "/x";\n`;
+
+    assert.deepEqual(await routeCounts(`${source}app.get(routePath, ok);\n`), { registrations: 1, searched: undefined });
+    assert.deepEqual(await routeCounts(`${source}app.get("/ok", ok);\napp.get(routePath, ok);\n`), { registrations: 2, searched: 1 });
+  });
+
+  test("a registration method called with a path held in a string parameter is in the total", async () => {
+    assert.deepEqual(await routeCounts(`${APP}${OK}export function register(path: string): void {\n  app.get(path, ok);\n}\n`), { registrations: 1, searched: undefined });
+  });
+
+  for (const [clause, call] of [
+    ["a first argument that is an object, as in lodash's get(object, path)", 'declare const object: { a: number };\ndeclare function get(o: unknown, p: unknown): void;\nobj.get(object, ok);'],
+    ["a first argument whose type is not a string", "declare const count: number;\nobj.get(count, ok);"],
+    ["a first argument that is a string expression and not a name", 'declare const suffix: string;\nobj.get(suffix + "/x", ok);'],
+    ["a method that is not a registration method", 'declare const routePath: string;\nobj.fetch(routePath, ok);'],
+    ["no second argument", 'declare const routePath: string;\nobj.get(routePath);'],
+  ] as const) {
+    test(`a name as the path is in no count with ${clause}`, async () => {
+      const source = `declare const obj: { get(a: unknown, b?: unknown): void; fetch(a: unknown, b?: unknown): void };\n${OK}`;
+
+      assert.deepEqual(await routeCounts(`${source}${call}\n`), { registrations: undefined, searched: undefined });
+    });
+  }
 });
