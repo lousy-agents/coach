@@ -547,7 +547,7 @@ Coach's supported Node majors are exactly `24` and `26`. Any other major is the
 `node_unsupported` readiness gap. `@lousy-agents/coach-semantics` declares this
 as `engines.node: "^24 || ^26"`.
 
-Coach takes Node from `PATH` only. That differs from the compiler, which Coach also reads from your global mise config: a Node that mise installed is not seen until mise is activated in your shell or the command runs through `mise exec --`. So after `mise use -g node@24` alone, a scan still reports `node_missing`. When no Node on `PATH` can be used (`node_missing`, or `node_unsupported` for another major), the scan prints its gap line and then the remedy, and `--check-project` gives the `install_supported_runtime` next action the same text as its `detail`:
+Coach takes Node from `PATH` only. That differs from the compiler, which Coach also reads from your global mise config: a Node that mise installed is not seen until mise is activated in your shell or the command runs through `mise exec --`. So after `mise use -g node@24` alone, a scan still reports `node_missing`. When no Node on `PATH` can be used (`node_missing`, or `node_unsupported` for another major), the scan prints its gap line and then the remedy:
 
 ```
 Coach runs on Node 24 or 26 and found none on PATH it can use. Coach looks for Node on PATH only; a mise-installed Node is not on PATH until mise is activated in the shell or the command is run through `mise exec --`.
@@ -558,7 +558,17 @@ Then activate mise in your shell (bash: eval "$(mise activate bash)"; other shel
   mise exec -- coach codesignal --baseline --project-language typescript
 ```
 
-The scan's `mise exec` line names the scan you ran, with `--project-config` when you named the policy. Any Node 24 or 26 on `PATH` works the same way; mise is one route, not a requirement.
+The scan's `mise exec` line names the scan you ran, with `--project-config` when you named the policy. `--check-project` gives the `install_supported_runtime` next action the same remedy as its `detail`, but names no command to paste, because it cannot know which policy your scan reads:
+
+```
+Coach runs on Node 24 or 26 and found none on PATH it can use. Coach looks for Node on PATH only; a mise-installed Node is not on PATH until mise is activated in the shell or the command is run through `mise exec --`.
+Put Node 24 or 26 on PATH, then rerun. With mise, run:
+  mise use -g node@24
+That changes your global mise config and no file in this project; Coach changes no files in this project.
+Then activate mise in your shell (https://mise.jdx.dev/getting-started.html), or run Coach through mise exec by putting `mise exec --` in front of the coach command.
+```
+
+Any Node 24 or 26 on `PATH` works the same way; mise is one route, not a requirement.
 
 `--prepare-compiler` is a consented, interactive mise TypeScript compiler-setup
 session (requires a TTY, and refuses otherwise). It prompts before installing. It
