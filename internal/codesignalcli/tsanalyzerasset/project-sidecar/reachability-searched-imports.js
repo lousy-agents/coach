@@ -35,13 +35,19 @@ function staticallyImportedFile(node, sf, project, snapshot, ast) {
         return undefined;
     return project.program.getSourceFile(toVirtualPath(target.to.slice("file:".length)));
 }
-/** The module specifier of an import or export declaration, or of an `import x = require(...)`. */
+/** The module specifier of an import or export declaration, of an `import x = require(...)`, or of a `require("...")` call
+ * with one string literal argument. A require of any other value is not followed. */
 function staticModuleSpecifier(node, ast) {
     let specifier;
     if (ast.isImportDeclaration(node) || ast.isExportDeclaration(node))
         specifier = node.moduleSpecifier;
     else if (ast.isImportEqualsDeclaration(node) && ast.isExternalModuleReference(node.moduleReference))
         specifier = node.moduleReference.expression;
+    else if (isLiteralRequire(node, ast))
+        specifier = node.arguments[0];
     return specifier && ast.isStringLiteral(specifier) ? specifier : undefined;
+}
+function isLiteralRequire(node, ast) {
+    return ast.isCallExpression(node) && ast.isIdentifier(node.expression) && node.expression.text === "require" && node.arguments.length === 1;
 }
 //# sourceMappingURL=reachability-searched-imports.js.map
