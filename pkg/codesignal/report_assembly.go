@@ -34,7 +34,7 @@ func assembleReport(
 		report.ProjectFacts = projectFacts
 		report.ProjectSummary = projectSummary
 		report.ProjectCoverage = projectCoverage
-		if base := reportedBaseProjectCoverage(input); input.ProjectBaseAnalyzed && !completeProjectCoverage(base) {
+		if base := reportedProjectCoverage(input.BaseProjectCoverage, input.BaseBypassCoverage); input.ProjectBaseAnalyzed && !completeProjectCoverage(base) {
 			report.BaseProjectCoverage = base
 		}
 		report.BypassSearchBound = input.BypassSearchBound
