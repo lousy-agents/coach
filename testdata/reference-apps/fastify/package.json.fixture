@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@prisma/client": "file:./vendor/prisma-client",
     "fastify": "^5.0.0",
     "fastify-plugin": "^5.0.0"
   },

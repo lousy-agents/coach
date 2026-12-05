@@ -23,7 +23,9 @@
       "call": "prisma.user.findMany",
       "line": 17
     },
-    "bypasses": "services"
+    "bypasses": "services",
+    "semantic_key": "architecture.layer_bypass:services:file:src/routes/users.ts#exportUsersHandler->(PrismaClient).findMany",
+    "anchors": "zero-width: the line fields above are informative only; the semantic_key is the comparable identity"
   },
   "expected_clean": [
     "GET /users/ (listUsersHandler, through services)",

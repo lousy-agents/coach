@@ -37,9 +37,11 @@ coach codesignal --baseline --project-config .lousy-agents/coach.json --project-
 
 `GET /users/export` reaches `prisma.user.findMany()` from the routes layer and does not pass through `services`. The expected finding is `architecture.layer_bypass` in `src/routes/users.ts`, with the handler at line 22, the registration at line 19, and the sink at line 23. The `usersRoutes` plugin is registered at `src/app/app.ts` line 8 with prefix `/users`.
 
+`expected.json` records the comparable identity as the `semantic_key`: `architecture.layer_bypass:services:file:src/routes/users.ts#exportUsersHandler->(PrismaClient).findMany`. The anchors are zero-width, so the line fields are informative only.
+
 ## Measured on main (10b78297)
 
-Measured 2026-12-05 against the fixture as committed, materialized as above.
+Measured 2026-12-05 against the fixture as committed, materialized as above, with the `@prisma/client` file dependency in place.
 
 | Measure | Result |
 | --- | --- |
@@ -56,6 +58,6 @@ The planted bypass is not reported. The project reports complete, and no diagnos
 
 ## Caveats
 
-- `vendor/prisma-client/` stands in for `@prisma/client`, because the real client needs generated code. It sits outside every declared layer, so no layer rule applies to it.
+- `vendor/prisma-client/` stands in for `@prisma/client`, because the real client needs generated code. `package.json` declares it as `"@prisma/client": "file:./vendor/prisma-client"`. `npm install` links it at `node_modules/@prisma/client`, so `tsc -p tsconfig.json` resolves the import with no `paths` alias and exits 0. It sits outside every declared layer, so no layer rule applies to it. Coach's sidecar resolves the same package from the stand-in's own `package.json` (`name: "@prisma/client"`), which is what the sink matcher requires. A `paths` alias to `vendor/` also makes `tsc` pass, but it stops the sidecar from recognizing `PrismaClient` as the sink, so a local-receiver sanity variant is not reported.
 - The count of 5 matches the five shorthand calls in the source: four on the `usersRoutes` plugin (`GET /`, `GET /:id`, `POST /`, `GET /export`) and one on `app` (`GET /health`).
 - `app.route({ ... })` and `register` are not counted. N therefore covers only the shorthand routes, and it is lower than the number of routes the app serves (seven, counting `/status` and `/version`).

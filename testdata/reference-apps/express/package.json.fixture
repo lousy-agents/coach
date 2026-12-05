@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@prisma/client": "file:./vendor/prisma-client",
     "cors": "^2.8.5",
     "express": "^5.1.0"
   },
