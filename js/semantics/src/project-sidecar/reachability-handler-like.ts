@@ -48,21 +48,13 @@ export function readHandlers(
   compiler: AstCompiler,
   leaf: HandlerLeaf = (expression) => hasHandlerType(expression, project, compiler),
 ): HandlerReading {
-  let undecided = false;
-  for (const handler of handlers) {
-    const reader = new HandlerReader(project, snapshot, compiler, leaf);
-    try {
-      if (reader.judge(handler, 0)) return { unread: true, undecided: false };
-    } catch {
-      return { unread: true, undecided: false };
-    }
-    undecided = undecided || reader.undecided;
-  }
-  return { unread: false, undecided };
+  const readings = handlers.map((handler) => new HandlerReader(project, snapshot, compiler, leaf).read(handler));
+  const unread = readings.some((reading) => reading.unread);
+  return { unread, undecided: !unread && readings.some((reading) => reading.undecided) };
 }
 
 class HandlerReader {
-  undecided = false;
+  private undecided = false;
   private readonly visiting = new Set<astns.Node>();
 
   constructor(
@@ -72,7 +64,17 @@ class HandlerReader {
     private readonly leaf: HandlerLeaf,
   ) {}
 
-  judge(argument: astns.Expression, depth: number): boolean {
+  /** A value that throws while it is read is read as unread. */
+  read(argument: astns.Expression): HandlerReading {
+    try {
+      const unread = this.judge(argument, 0);
+      return { unread, undecided: this.undecided };
+    } catch {
+      return { unread: true, undecided: false };
+    }
+  }
+
+  private judge(argument: astns.Expression, depth: number): boolean {
     const { ast } = this.compiler;
     if (depth > HANDLER_DEPTH_BOUND) return true;
     const operand = withoutWrappers(argument, this.compiler);
