@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"regexp"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -46,6 +47,9 @@ func unenteredGapUnderGapped() []unenteredGapFixture {
 		{"app.route with an options object holding a named handler", app("  route(options: { method: string; url: string; handler: unknown }): void;\n") + unenteredGapNamed + "app.route({ method: \"GET\", url: \"/u\", handler: h });\n"},
 		{"app.route with an options object holding an inline handler", app("  route(options: { method: string; url: string; handler: unknown }): void;\n") + "app.route({ method: \"GET\", url: \"/u\", handler: async (req: unknown, res: unknown) => {\n" + unenteredGapSink + "} });\n"},
 		{"a registration method called through an element access", app(get) + unenteredGapNamed + "app[\"get\"](\"/u\", h);\n"},
+		{"app.use of a call to a factory declared in the same file", app("  use(...handlers: unknown[]): void;\n") + "function makeAuth(): (req: unknown, res: unknown, next: () => void) => void {\n  return (req, res, next) => {\n    console.log(req, res);\n    next();\n  };\n}\n" + "app.use(makeAuth());\n"},
+		{"app.use with a path and a call to a factory declared in the same file", app("  use(...handlers: unknown[]): void;\n") + "function makeAuth(): (req: unknown, res: unknown, next: () => void) => void {\n  return (req, res, next) => {\n    console.log(req, res);\n    next();\n  };\n}\n" + "app.use(\"/api\", makeAuth());\n"},
+		{"app.use of a call to a call on an object declared in the project", app("  use(...handlers: unknown[]): void;\n") + "const auth = { make: (): ((req: unknown) => void) => (req) => console.log(req) };\napp.use(auth.make());\n"},
 		{"a registration on a receiver typed any", unenteredGapHead + "declare const app: any;\n" + unenteredGapNamed + "app.get(\"/u\", h);\n"},
 	}
 }
@@ -58,7 +62,7 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 	repoWith := func(source string, extra map[string]string) string {
 		GinkgoHelper()
 		repo := newTempGitRepo()
-		commitFile(repo, "package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
+		commitFile(repo, "package.json", fmt.Sprintf(`{"dependencies":{"cors":"^2.8.5","serve-static":"^1.15.0","@acme/auth":"workspace:*"},"devDependencies":{"typescript":%q}}`, realTypescriptVersion()))
 		commitFile(repo, "tsconfig.json", tsProjectTSConfigJSON)
 		commitFile(repo, "pkg/db/d.ts", tsRealDbFile)
 		commitFile(repo, "pkg/service/svc.ts", tsServiceNoopFile)
@@ -146,6 +150,57 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 		)
 	})
 
+	Describe("a call in handler position of a use call is silent only when its callee is positively package code", func() {
+		const use = "interface App {\n  use(...handlers: unknown[]): void;\n}\ndeclare const app: App;\n"
+		const factory = "export function makeAuth(): (req: unknown, res: unknown, next: () => void) => void {\n  return (req, res, next) => {\n    console.log(req, res);\n    next();\n  };\n}\n"
+		const aliasTSConfig = `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10","baseUrl":".","paths":{"@acme/auth":["packages/auth/index.ts"],"@alias/auth":["pkg/handlers/auth.ts"]}}}`
+
+		type form struct {
+			name, source string
+			extra        map[string]string
+		}
+		flagged := []form{
+			{"a factory imported from a first-party file", "import { makeAuth } from \"./auth\";\n" + use + "app.use(makeAuth());\n", map[string]string{"pkg/handlers/auth.ts": factory}},
+			{"a factory from a workspace package that the manifest declares", "import { makeAuth } from \"@acme/auth\";\n" + use + "app.use(makeAuth());\n",
+				map[string]string{"tsconfig.json": aliasTSConfig, "packages/auth/index.ts": factory}},
+			{"a factory behind a path alias the manifest does not declare", "import { makeAuth } from \"@alias/auth\";\n" + use + "app.use(makeAuth());\n",
+				map[string]string{"tsconfig.json": aliasTSConfig, "pkg/handlers/auth.ts": factory}},
+			{"a factory from a package the manifest does not list and nothing resolves", "import { makeAuth } from \"not-declared\";\n" + use + "app.use(makeAuth());\n", nil},
+			{"a router factory mounted on a path", "interface Router {\n  get(path: string, ...handlers: unknown[]): Router;\n}\ndeclare function makeRouter(): Router;\n" + use + "app.use(\"/api\", makeRouter());\n", nil},
+		}
+		controls := []form{
+			{"a call to a declared dependency", "import cors from \"cors\";\n" + use + "app.use(cors());\n", nil},
+			{"a call to a declared dependency, after a path", "import cors from \"cors\";\n" + use + "app.use(\"/x\", cors());\n", nil},
+			{"a call to a Node built-in", "import { createRequire } from \"node:module\";\n" + use + "app.use(createRequire(\"/\"));\n", nil},
+			{"a router held in a name, mounted on a path", "interface Router {\n  get(path: string, ...handlers: unknown[]): Router;\n}\ndeclare const router: Router;\n" + use + "app.use(\"/api\", router);\n", nil},
+		}
+
+		flaggedBody := func(f form) {
+			read := scan(unenteredGapHead+f.source, f.extra)
+
+			Expect(read.unresolvedHandlerGaps).To(Equal(1), "%+v", read.report.ProjectCoverage.Diagnostics)
+			Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+			Expect(read.strictExit).To(Equal(3))
+			Expect(read.allClear).To(BeFalse())
+		}
+		controlBody := func(f form) {
+			read := scan(unenteredGapHead+f.source, f.extra)
+
+			Expect(read.unresolvedHandlerGaps).To(Equal(0), "%+v", read.report.ProjectCoverage.Diagnostics)
+			Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"))
+			Expect(read.strictExit).To(Equal(0))
+		}
+		flaggedArgs, controlArgs := []any{flaggedBody}, []any{controlBody}
+		for _, f := range flagged {
+			flaggedArgs = append(flaggedArgs, Entry(f.name, f))
+		}
+		for _, f := range controls {
+			controlArgs = append(controlArgs, Entry(f.name, f))
+		}
+		DescribeTable("a callee that is not positively a package is a handler the search left unread: the gap", flaggedArgs...)
+		DescribeTable("a callee that is a package, and a router mounted by name, leave no gap", controlArgs...)
+	})
+
 	Describe("does not gap what is not a handler the search left unread", func() {
 		It("a router mounted on a path: its own routes are registrations, and they are read", func() {
 			read := scan(unenteredGapHead+unenteredGapRouter+"interface App extends Router {\n}\ndeclare const app: App;\ndeclare const router: Router;\n"+unenteredGapNamed+
@@ -180,6 +235,31 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 			Entry("a call result", "app.use(statics(\"public\"));\n"),
 			Entry("an object that is not a function, as an i18n plugin is", "app.use(plugin);\n"),
 			Entry("a string", "app.use(\"/static\");\n"),
+		)
+
+		DescribeTable("a first argument that is a handler and not a path is never read as a path",
+			func(registration string) {
+				read := scan(unenteredGapHead+"interface App {\n  get(...args: unknown[]): void;\n  use(...handlers: unknown[]): void;\n}\ndeclare const app: App;\n"+
+					unenteredGapNamed+registration, nil)
+
+				Expect(read.unresolvedHandlerGaps).To(Equal(0), "%+v", read.report.ProjectCoverage.Diagnostics)
+				Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"))
+				Expect(read.strictExit).To(Equal(0))
+			},
+			Entry("app.get(h): no path and no second argument, so not a registration", "app.get(h);\n"),
+			Entry("app.get(h, 1): a function where the path belongs", "app.get(h, 1);\n"),
+		)
+
+		DescribeTable("a path expression whose type is any or unknown is not read as a string path, and the registration is left uncounted as on main",
+			func(declaration string) {
+				read := scan(unenteredGapHead+"interface App {\n  get(path: string, ...handlers: unknown[]): void;\n}\ndeclare const app: App;\n"+
+					declaration+unenteredGapNamed+"app.get(p, h);\n", nil)
+
+				Expect(read.unresolvedHandlerGaps).To(Equal(0), "%+v", read.report.ProjectCoverage.Diagnostics)
+				Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"))
+			},
+			Entry("typed any", "declare const p: any;\n"),
+			Entry("untyped, from JSON.parse", "const p = JSON.parse(String(process.argv[2]));\n"),
 		)
 
 		It("a string-typed first argument of a method that is not a registration method", func() {
