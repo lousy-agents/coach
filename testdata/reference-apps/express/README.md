@@ -22,9 +22,11 @@ Coach reads the repository's git history, so the copy must be a repository.
 
 ```sh
 find . -name '*.fixture' -exec sh -c 'mv "$1" "${1%.fixture}"' _ {} \;
-npm install
+npm ci --ignore-scripts
 git init -q && git add -A && git -c user.name=fixture -c user.email=fixture@example.invalid commit -q -m baseline
 ```
+
+The measured state is `npm ci --ignore-scripts` from the committed `package-lock.json.fixture` (materialized as `package-lock.json`). The lockfile pins the `@prisma/client` file dependency and the framework packages, so the install is reproducible.
 
 ## Run
 
