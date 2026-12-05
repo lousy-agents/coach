@@ -90,7 +90,7 @@ var scopedAllClearBaseExit = map[string][2]int{
 	"shape 3a: lone spread into options typed as a handler index signature": {0, 3}, // main: 0 default, 0 strict
 	"shape 3b: lone spread into options typed object":                       {0, 3}, // main: 0 default, 0 strict
 	"shape 4a: route path built from a template":                            {0, 0}, // main: 0 default, 0 strict
-	"shape 4b: optional-chained receiver":                                   {0, 0}, // main: 0 default, 0 strict
+	"shape 4b: optional-chained receiver":                                   {0, 3}, // main: 0 default, 0 strict; the unresolved-handler gap (gate 1) now reads incomplete
 	"zero registrations":                                                    {0, 0}, // main: 0 default, 0 strict
 	"1 followed registration(s)":                                            {0, 0}, // main: 0 default, 0 strict
 	"2 followed registration(s)":                                            {0, 0}, // main: 0 default, 0 strict

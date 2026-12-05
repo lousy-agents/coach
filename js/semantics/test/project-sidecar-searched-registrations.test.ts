@@ -295,6 +295,19 @@ describe("a registration whose handlers the search does not enter records the ha
     assert.deepEqual(await handlerGaps(`${ROUTER}function ok(): void {}\napp.get("/x", ok);\n`), []);
   });
 
+  test("a route-shaped call on a receiver the compiler cannot say has the method is a gap, with the type unresolved", async () => {
+    const gaps = await handlerGaps(`declare const loose: any;\nloose.get("/x", () => undefined);\n`);
+
+    assert.equal(gaps.length, 1, JSON.stringify(gaps));
+  });
+
+  test("a route call that takes an options object holding a handler is a gap, and one with no handler in it is not", async () => {
+    const source = "declare const server: { route(options: { method: string; url: string; handler?: () => void }): void };\n";
+
+    assert.equal((await handlerGaps(`${source}server.route({ method: "GET", url: "/x", handler: () => undefined });\n`)).length, 1);
+    assert.deepEqual(await handlerGaps(`${source}server.route({ method: "GET", url: "/x" });\n`), []);
+  });
+
   const USE = "interface Use { use(...handlers: unknown[]): void }\ndeclare const app: Use;\n";
 
   test("a use call handed a call to a function declared in the project is a gap", async () => {
