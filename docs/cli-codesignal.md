@@ -1788,10 +1788,14 @@ When only search causes are present, `architecture.layer_violation` findings kee
 | `ts_project_root_incomplete` | model | `architecture.layer_bypass`, `architecture.layer_violation` |
 | `ts_project_root_unavailable` | model | `architecture.layer_bypass`, `architecture.layer_violation` |
 | `ts_reachability_dynamic_import_gap` | search | `architecture.layer_bypass` |
+| `ts_reachability_framework_types_unavailable` | search | `architecture.layer_bypass` |
 | `ts_reachability_local_call_not_followed_gap` | search | `architecture.layer_bypass` |
 | `ts_reachability_type_only_gap` | search | `architecture.layer_bypass` |
+| `ts_reachability_unmatched_sink_call_gap` | search | `architecture.layer_bypass` |
+| `ts_reachability_unread_route_path_gap` | search | `architecture.layer_bypass` |
 | `ts_reachability_unresolved_handler_gap` | search | `architecture.layer_bypass` |
 | `ts_reachability_unresolved_type_gap` | search | `architecture.layer_bypass` |
+| `ts_reachability_untraced_route_receiver_gap` | search | `architecture.layer_bypass` |
 | `ts_reference_cycle` | model | `architecture.layer_bypass`, `architecture.layer_violation` |
 | `ts_reference_outside_repository` | model | `architecture.layer_bypass`, `architecture.layer_violation` |
 | `ts_reference_outside_roots` | model | `architecture.layer_bypass`, `architecture.layer_violation` |
