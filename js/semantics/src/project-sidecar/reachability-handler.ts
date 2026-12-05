@@ -51,11 +51,11 @@ export function handlerSourceId(
   if (repoPath === undefined) return undefined;
   if (handler.name !== undefined) {
     const declaration = ast.isFunctionDeclaration(handler.fn) ? handler.fn : handler.fn.parent;
-    return `file:${repoPath}#${handlerName(declaration, handler.name, ast)}`;
+    return acc.uniqueSourceId(`file:${repoPath}#${handlerName(declaration, handler.name, ast)}`, declaration.pos);
   }
   const label = inlineRegistrationLabel(registration, ast);
   const ordinal = acc.nextInlineHandlerOrdinal(repoPath, label);
-  return `file:${repoPath}#${label}${ordinal === 1 ? "" : ` (${ordinal})`}`;
+  return acc.uniqueSourceId(`file:${repoPath}#${label}${ordinal === 1 ? "" : ` (${ordinal})`}`, handler.fn.pos);
 }
 
 /**

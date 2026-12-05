@@ -40,21 +40,31 @@ function writtenSymbol(identifier, project, compiler) {
 }
 /** An assignment or compound assignment's left side, the operand of ++ or --, or a destructuring target of an assignment or a for-of/in loop. */
 function isWriteTarget(identifier, ast) {
-    const parent = identifier.parent;
+    const target = destructuringRoot(identifier, ast);
+    const parent = target.parent;
     if (ast.isPrefixUnaryExpression(parent) || ast.isPostfixUnaryExpression(parent)) {
         return parent.operator === ast.SyntaxKind.PlusPlusToken || parent.operator === ast.SyntaxKind.MinusMinusToken;
     }
-    const root = destructuringRoot(identifier, ast);
-    return isLoopVariable(root, ast) || isAssignedTo(root, ast);
+    return isLoopVariable(target, ast) || isAssignedTo(target, ast);
+}
+/** Whether parent is parentheses, as, satisfies, a type assertion or a non-null assertion around node, which leave node the
+ * thing written: `(h) = f`, `(h as T) = f` and `h! = f` all write h. */
+function isWrapperOf(parent, node, ast) {
+    const wraps = ast.isParenthesizedExpression(parent) ||
+        ast.isAsExpression(parent) ||
+        ast.isSatisfiesExpression(parent) ||
+        ast.isTypeAssertion(parent) ||
+        ast.isNonNullExpression(parent);
+    return wraps && parent.expression === node;
 }
 /** Whether target is the variable a for-of or for-in loop assigns on each pass, written plainly or as a destructuring pattern. */
 function isLoopVariable(target, ast) {
     const parent = target.parent;
     return (ast.isForOfStatement(parent) || ast.isForInStatement(parent)) && parent.initializer === target;
 }
-/** The outermost array or object literal identifier sits in as an element, or identifier itself when it is in none. */
-function destructuringRoot(identifier, ast) {
-    let node = identifier;
+/** The outermost wrapper or array or object literal target sits in as an element, or target itself. */
+function destructuringRoot(target, ast) {
+    let node = target;
     for (;;) {
         const parent = node.parent;
         const holds = ast.isArrayLiteralExpression(parent) ||
@@ -62,7 +72,8 @@ function destructuringRoot(identifier, ast) {
             ast.isShorthandPropertyAssignment(parent) ||
             ast.isSpreadElement(parent) ||
             ast.isSpreadAssignment(parent) ||
-            (ast.isPropertyAssignment(parent) && parent.initializer === node);
+            (ast.isPropertyAssignment(parent) && parent.initializer === node) ||
+            isWrapperOf(parent, node, ast);
         if (!holds)
             return node;
         node = parent;

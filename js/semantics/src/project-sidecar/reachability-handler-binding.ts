@@ -50,12 +50,24 @@ function writtenSymbol(identifier: astns.Identifier, project: Project, compiler:
 
 /** An assignment or compound assignment's left side, the operand of ++ or --, or a destructuring target of an assignment or a for-of/in loop. */
 function isWriteTarget(identifier: astns.Identifier, ast: typeof astns): boolean {
-  const parent = identifier.parent;
+  const target = destructuringRoot(identifier, ast);
+  const parent = target.parent;
   if (ast.isPrefixUnaryExpression(parent) || ast.isPostfixUnaryExpression(parent)) {
     return parent.operator === ast.SyntaxKind.PlusPlusToken || parent.operator === ast.SyntaxKind.MinusMinusToken;
   }
-  const root = destructuringRoot(identifier, ast);
-  return isLoopVariable(root, ast) || isAssignedTo(root, ast);
+  return isLoopVariable(target, ast) || isAssignedTo(target, ast);
+}
+
+/** Whether parent is parentheses, as, satisfies, a type assertion or a non-null assertion around node, which leave node the
+ * thing written: `(h) = f`, `(h as T) = f` and `h! = f` all write h. */
+function isWrapperOf(parent: astns.Node, node: astns.Node, ast: typeof astns): boolean {
+  const wraps =
+    ast.isParenthesizedExpression(parent) ||
+    ast.isAsExpression(parent) ||
+    ast.isSatisfiesExpression(parent) ||
+    ast.isTypeAssertion(parent) ||
+    ast.isNonNullExpression(parent);
+  return wraps && (parent as astns.ParenthesizedExpression).expression === node;
 }
 
 /** Whether target is the variable a for-of or for-in loop assigns on each pass, written plainly or as a destructuring pattern. */
@@ -64,9 +76,9 @@ function isLoopVariable(target: astns.Node, ast: typeof astns): boolean {
   return (ast.isForOfStatement(parent) || ast.isForInStatement(parent)) && parent.initializer === target;
 }
 
-/** The outermost array or object literal identifier sits in as an element, or identifier itself when it is in none. */
-function destructuringRoot(identifier: astns.Identifier, ast: typeof astns): astns.Node {
-  let node: astns.Node = identifier;
+/** The outermost wrapper or array or object literal target sits in as an element, or target itself. */
+function destructuringRoot(target: astns.Node, ast: typeof astns): astns.Node {
+  let node: astns.Node = target;
   for (;;) {
     const parent = node.parent;
     const holds =
@@ -75,7 +87,8 @@ function destructuringRoot(identifier: astns.Identifier, ast: typeof astns): ast
       ast.isShorthandPropertyAssignment(parent) ||
       ast.isSpreadElement(parent) ||
       ast.isSpreadAssignment(parent) ||
-      (ast.isPropertyAssignment(parent) && parent.initializer === node);
+      (ast.isPropertyAssignment(parent) && parent.initializer === node) ||
+      isWrapperOf(parent, node, ast);
     if (!holds) return node;
     node = parent;
   }
