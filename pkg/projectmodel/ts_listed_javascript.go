@@ -24,7 +24,6 @@ func firstPartyListedJavaScript(scopes []RootScope, rules sourceScope) []RootSco
 		}
 		narrowed[i].ListedJavaScriptPaths = narrowedTo(scope.ListedJavaScriptPaths, inScope)
 		narrowed[i].ImportedJavaScriptPaths = narrowedTo(scope.ImportedJavaScriptPaths, inScope)
-		narrowed[i].JavaScriptImporters = importersOfKept(scope.JavaScriptImporters, narrowed[i].ImportedJavaScriptPaths)
 	}
 	return narrowed
 }

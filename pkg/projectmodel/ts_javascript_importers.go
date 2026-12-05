@@ -18,19 +18,3 @@ func importedBySuffix(importers []string) string {
 	}
 	return suffix + ")"
 }
-
-// importersOfKept keeps the importers of the JavaScript files that stayed in scope, so a file narrowed out names no importer.
-func importersOfKept(importers map[string][]string, kept []string) map[string][]string {
-	narrowed := map[string][]string{}
-	for _, path := range kept {
-		reachedBy, ok := importers[path]
-		if !ok {
-			continue
-		}
-		narrowed[path] = reachedBy
-	}
-	if len(narrowed) == 0 {
-		return nil
-	}
-	return narrowed
-}
