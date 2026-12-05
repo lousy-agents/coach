@@ -25,12 +25,15 @@ func TestTheGoWorkAmbiguousFallbackKeepsTheFilesAnalysedAndNamesBothEdits(t *tes
 	}
 }
 
-func TestTheListedJavaScriptRemedyNarrowsRootsBeforeTheBuildEdit(t *testing.T) {
-	msg := ListedJavaScriptRemedy
-	narrow := strings.Index(msg, "narrow the policy's roots")
-	build := strings.Index(msg, "Otherwise, stop your build's tsconfig from listing them")
-	if narrow < 0 || build < 0 || narrow > build || strings.Contains(msg, "narrowing helps only where") || strings.Contains(msg, "belongs to the build") {
-		t.Errorf("the listed-JavaScript remedy must narrow the policy's roots before the build's tsconfig.json: %q", msg)
+func TestTheListedJavaScriptLimitOffersNoRouteAndNoCommand(t *testing.T) {
+	msg := ListedJavaScriptLimit
+	for _, offered := range []string{"narrow", "include", "exclude", "allowJs", "tsc", "mise", "npm", "npx", "--"} {
+		if strings.Contains(msg, offered) {
+			t.Errorf("the listed-JavaScript limit must offer no route and no command, but names %q: %q", offered, msg)
+		}
+	}
+	if !strings.Contains(msg, "converting it to TypeScript is the only change that covers it") {
+		t.Errorf("the listed-JavaScript limit must name converting the file to TypeScript as the only change that covers it: %q", msg)
 	}
 }
 

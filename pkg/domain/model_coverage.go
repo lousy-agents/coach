@@ -46,16 +46,10 @@ const DiagRootSourcesUnlisted = "project_root_sources_unlisted"
 // incomplete. Coverage.Counts holds one listed_<extension>_files key per extension, such as listed_js_files.
 const DiagSourcesListedNotAnalysed = "project_sources_listed_not_analysed"
 
-// ListedJavaScriptRemedy is the sentence that ends the message of DiagSourcesListedNotAnalysed. It starts with narrowing
-// the policy's roots, which helps only where a tsconfig.json under the narrowed root does not list the files; the
-// tsconfig.json that lists them is the build's, and an edit there can change the build. A policy's layers play no part in
-// the cause.
-const ListedJavaScriptRemedy = "To clear it, narrow the policy's roots to a directory with its own tsconfig.json that does not list them. Otherwise, stop your build's tsconfig from listing them, by an include of the TypeScript files, an exclude of the JavaScript ones, or allowJs off if the JavaScript does not need checking. Check first whether that file is used by your build (for example by tsc -b or your bundler), because an edit there can change or break the build: with allowJs off, a TypeScript file that imports the JavaScript can fail to compile. Without --worktree, Coach reads tsconfig files from the committed HEAD, so an uncommitted tsconfig edit leaves this cause unchanged: commit the change and rerun, or rerun with --worktree, which reads uncommitted edits. A directory whose tsconfig.json must keep listing JavaScript has no other route to complete coverage today except scanning without --fail-on-incomplete-coverage."
-
-// ImportedJavaScriptRemedy ends the message of DiagSourcesListedNotAnalysed for a root that holds JavaScript an import reached.
-// An include or an exclude in a tsconfig.json changes what it lists, and a file an import reaches stays in the program, so the
-// routes here are the ones that take the file out of what Coach claims to cover.
-const ImportedJavaScriptRemedy = "To clear it, narrow the policy's roots to the directories you want covered, or convert the file to TypeScript. Narrowing clears this cause only where a tsconfig.json sits under the narrowed root; without one the scan reports ts_no_project_config instead. Files outside the roots are not analysed, and where a layer policy applies, imports that leave the roots are reported as not evaluated: narrowing does not make Coach check that code. Turning allowJs off in the tsconfig.json that reaches the file (and checkJs with it, if it is set: checkJs with allowJs false is an error (TS5052), and checkJs with allowJs absent turns allowJs on, so the file stays in the program) is a change to your build: a TypeScript file that imports the JavaScript then fails to compile under noImplicitAny (TS7016) unless you add a declaration file for it, and tsc stops copying the JavaScript into outDir, so the build output loses it unless something else copies it. Check first whether that tsconfig.json drives your build (for example tsc -b or your bundler). An include or an exclude changes what a tsconfig.json lists, not what the program holds, so it does not clear this cause for a file that a TypeScript file imports. Without --worktree, Coach reads tsconfig files from the committed HEAD, so commit the change and rerun, or rerun with --worktree."
+// ListedJavaScriptLimit ends the message of DiagSourcesListedNotAnalysed. It states the limit and the one change that covers
+// the files, and offers no command and no configuration edit: a tsconfig.json change that takes a file out of what the
+// scan reports leaves the file in the program, or in the build, so it is not a way to cover it.
+const ListedJavaScriptLimit = "Coach does not analyse JavaScript, so coverage stays incomplete while JavaScript is part of the project, and converting it to TypeScript is the only change that covers it."
 
 // DiagTestSourcesListedNotAnalysed is informational: under --scope production, JavaScript test files that a project
 // lists are outside the scan, and --scope all would count them as DiagSourcesListedNotAnalysed. It never changes
