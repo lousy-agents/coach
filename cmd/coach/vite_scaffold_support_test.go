@@ -29,6 +29,14 @@ const viteLayersPolicy = `{"schema_version":"1","language":"typescript","roots":
 // beside them, as the other real-compiler specs do. The scaffold's own package.json and tsconfig files are committed as
 // generated.
 func scaffoldRepo(template, policy string, extra map[string]string) string {
+	repo := uninstalledScaffoldRepo(template, policy, extra)
+	installRealTypescriptCompiler(repo, true)
+	return repo
+}
+
+// uninstalledScaffoldRepo commits the scaffold, its policy, and the extra files, as a user's clone holds them before any
+// install: no node_modules.
+func uninstalledScaffoldRepo(template, policy string, extra map[string]string) string {
 	directory, _ := readScaffoldManifest(template)
 	files := scaffoldFiles(directory)
 	files[coachConfigPath] = policy
@@ -37,7 +45,6 @@ func scaffoldRepo(template, policy string, extra map[string]string) string {
 	}
 	repo := newTempGitRepo()
 	commitFiles(repo, files)
-	installRealTypescriptCompiler(repo, true)
 	return repo
 }
 
