@@ -48,13 +48,13 @@ export function classifyCalleeGap(call, project, snapshot, compiler) {
     const target = resolveTarget(project, importDecl.moduleSpecifier, importDecl.moduleSpecifier.text, snapshot, fromVirtualPath, true);
     return target.resolution === RESOLUTION_SNAPSHOT ? undefined : "unresolved_external";
 }
-function leftmostIdentifier(expr, ast) {
+export function leftmostIdentifier(expr, ast) {
     let cur = expr;
     while (ast.isPropertyAccessExpression(cur))
         cur = cur.expression;
     return ast.isIdentifier(cur) ? cur : undefined;
 }
-function enclosingImportDeclaration(node, ast) {
+export function enclosingImportDeclaration(node, ast) {
     let cur = node;
     while (cur && !ast.isSourceFile(cur)) {
         if (ast.isImportDeclaration(cur))

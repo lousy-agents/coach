@@ -175,6 +175,7 @@ describe("route_registrations_searched (#1230)", () => {
     ["an element-access call of a registration method", 'app["get"]("/x", ok);'],
     ["a route chain", 'app.route("/x").get(ok);'],
     ["a route chain of several methods, which counts once", 'app.route("/x").get(ok).get(ok);'],
+    ["a use call whose first argument is not a string or template literal but which hands a function", "app.use(5, ok);"],
   ] as const) {
     const source = `interface App {\n  use(path: string, handler: () => void): void;\n  route(path: string): { get(handler: () => void): { get(handler: () => void): void } };\n  get(path: string, handler: () => void): void;\n}\ndeclare const app: App;\n${OK}`;
 
@@ -188,7 +189,6 @@ describe("route_registrations_searched (#1230)", () => {
   }
 
   for (const [clause, call] of [
-    ["a use call whose first argument is not a string or template literal", "app.use(5, ok);"],
     ["a use call with no handler", 'app.use("/x");'],
     ["an element-access call of a method that is not a registration method", 'app["fetch"]("/x", ok);'],
     ["an element-access call whose method is not a literal", 'app[name]("/x", ok);'],
@@ -235,10 +235,15 @@ describe("route_registrations_searched (#1230)", () => {
     assert.deepEqual(await routeCounts(`${APP}${OK}export function register(path: string): void {\n  app.get(path, ok);\n}\n`), { registrations: 1, searched: undefined });
   });
 
+  test("a registration method called with a string expression as its path is in the total only", async () => {
+    const source = `${APP}${OK}declare const suffix: string;\n`;
+
+    assert.deepEqual(await routeCounts(`${source}app.get(suffix + "/x", ok);\n`), { registrations: 1, searched: undefined });
+  });
+
   for (const [clause, call] of [
     ["a first argument that is an object, as in lodash's get(object, path)", 'declare const object: { a: number };\ndeclare function get(o: unknown, p: unknown): void;\nobj.get(object, ok);'],
     ["a first argument whose type is not a string", "declare const count: number;\nobj.get(count, ok);"],
-    ["a first argument that is a string expression and not a name", 'declare const suffix: string;\nobj.get(suffix + "/x", ok);'],
     ["a method that is not a registration method", 'declare const routePath: string;\nobj.fetch(routePath, ok);'],
     ["no second argument", 'declare const routePath: string;\nobj.get(routePath);'],
   ] as const) {
@@ -248,4 +253,64 @@ describe("route_registrations_searched (#1230)", () => {
       assert.deepEqual(await routeCounts(`${source}${call}\n`), { registrations: undefined, searched: undefined });
     });
   }
+});
+
+async function handlerGaps(source: string, extra: Array<ReturnType<typeof file>> = []): Promise<string[]> {
+  const { response } = await runSidecar({
+    files: [
+      ...extra,
+      file("tsconfig.json", JSON.stringify({ compilerOptions: { module: "esnext", moduleResolution: "bundler", target: "es2022" } })),
+      file("src/routes.ts", source),
+    ],
+  });
+  return (response.coverage.diagnostics ?? []).filter((d) => d.code === "ts_reachability_unresolved_handler_gap").map((d) => d.message);
+}
+
+describe("a registration whose handlers the search does not enter records the handler gap", () => {
+  const ROUTER = [
+    "interface Router { use(path: string, handler: () => void): void; route(path: string): { get(handler: () => void): void }; get(path: string, handler?: () => void): void }",
+    "declare const app: Router;",
+    "declare const routePath: string;",
+    "",
+  ].join("\n");
+
+  for (const [shape, call] of [
+    ["a use call that hands a function to a path", 'app.use("/x", () => undefined);'],
+    ["an element-access registration", 'app["get"]("/x", () => undefined);'],
+    ["a route chain", 'app.route("/x").get(() => undefined);'],
+    ["a path held in a name", "app.get(routePath, () => undefined);"],
+  ] as const) {
+    test(`${shape} is a gap`, async () => {
+      const gaps = await handlerGaps(`${ROUTER}${call}\n`);
+
+      assert.equal(gaps.length, 1, JSON.stringify(gaps));
+    });
+  }
+
+  test("a use call that hands only a router object, as in app.use('/api', router), is not a gap", async () => {
+    assert.deepEqual(await handlerGaps(`${ROUTER}declare const router: object;\napp.use("/api", router as never);\n`), []);
+  });
+
+  test("a registration whose handler is entered is not a gap", async () => {
+    assert.deepEqual(await handlerGaps(`${ROUTER}function ok(): void {}\napp.get("/x", ok);\n`), []);
+  });
+
+  const USE = "interface Use { use(...handlers: unknown[]): void }\ndeclare const app: Use;\n";
+
+  test("a use call handed a call to a function declared in the project is a gap", async () => {
+    const gaps = await handlerGaps(`${USE}function makeAuth(): () => void {\n  return () => undefined;\n}\napp.use(makeAuth());\n`);
+
+    assert.equal(gaps.length, 1, JSON.stringify(gaps));
+  });
+
+  test("a use call handed a call to a declared dependency is not a gap, and one to an undeclared package is", async () => {
+    const source = `import cors from "cors";\n${USE}app.use(cors());\n`;
+
+    assert.deepEqual(await handlerGaps(source, [file("package.json", JSON.stringify({ dependencies: { cors: "^2" } }))]), []);
+    assert.equal((await handlerGaps(source, [file("package.json", JSON.stringify({ dependencies: {} }))])).length, 1);
+  });
+
+  test("a use call handed a call to a Node built-in is not a gap", async () => {
+    assert.deepEqual(await handlerGaps(`import { createRequire } from "node:module";\n${USE}app.use(createRequire("/"));\n`), []);
+  });
 });
