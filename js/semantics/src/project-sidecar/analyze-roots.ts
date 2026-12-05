@@ -12,6 +12,7 @@ export function computeRootScopes(
   snapshot: ProjectSnapshot,
   visited: ReadonlySet<string>,
   files: readonly ProjectFile[],
+  relativeJavaScript: readonly string[] = [],
 ): RootScopeFact[] | undefined {
   if (!roots || roots.length === 0) return undefined;
   const normalizedRoots = [...new Set(roots.map(normalizeRoot))].sort();
@@ -20,7 +21,7 @@ export function computeRootScopes(
   const unlisted = unlistedSources(listed, snapshot, files);
   const listedPaths = [...listed].map((path) => fromVirtualPath(path)).filter((path): path is string => path !== undefined);
   const listedJavaScript = listedPaths.filter(isJavaScriptFamily).sort();
-  const importedJavaScript = importedJavaScriptInPrograms(projects, snapshot, listed);
+  const importedJavaScript = importedJavaScriptFiles(projects, snapshot, listed, relativeJavaScript);
   return normalizedRoots
     .filter((root) => root !== dropRoot)
     .map((root) => rootScopeFor(root, projects, snapshot, visited, unlisted, listedPaths, listedJavaScript, importedJavaScript));
@@ -73,6 +74,18 @@ function importedJavaScriptInPrograms(projects: readonly Project[], snapshot: Pr
     }
   }
   return [...imported].sort();
+}
+
+/** The program's JavaScript and the JavaScript a relative import reaches on disk, each file once, and never one a project lists. */
+function importedJavaScriptFiles(
+  projects: readonly Project[],
+  snapshot: ProjectSnapshot,
+  listed: ReadonlySet<string>,
+  relativeJavaScript: readonly string[],
+): string[] {
+  const listedRepoPaths = new Set([...listed].map((path) => fromVirtualPath(path)));
+  const reached = relativeJavaScript.filter((path) => !listedRepoPaths.has(path));
+  return [...new Set([...importedJavaScriptInPrograms(projects, snapshot, listed), ...reached])].sort();
 }
 
 function isUnderNodeModules(path: string): boolean {

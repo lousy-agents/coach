@@ -53,7 +53,7 @@ export function resolveSpecifier(
   return viaAlias?.claimedBySpecificPattern ? { kind: "unresolved" } : { kind: "external" };
 }
 
-function isRelativeSpecifier(spec: string): boolean {
+export function isRelativeSpecifier(spec: string): boolean {
   return spec === "." || spec === ".." || spec.startsWith("./") || spec.startsWith("../");
 }
 
@@ -139,7 +139,7 @@ function resolvePackageSpecifier(specifier: string, snapshot: ProjectSnapshot): 
   return undefined;
 }
 
-function normalizeVirtualPath(p: string): string {
+export function normalizeVirtualPath(p: string): string {
   const parts = p.split("/");
   const out: string[] = [];
   for (const part of parts) {
