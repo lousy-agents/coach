@@ -1,10 +1,12 @@
-import { isCallToPackage } from "./reachability-package-call.js";
+import { isHandlerLike } from "./reachability-handler-like.js";
 import { isRoutePath } from "./reachability-route-path.js";
 /**
  * A use call is a registration when it has a route path and a handler, as before, or when it hands the framework a function. It
- * leaves a handler unread when it is given a function, or a call whose callee is not positively package code: unknown is not
- * package, so a first-party factory is unread code. A router held in a name and an object are not functions the search could
- * have entered, and a call to a dependency or a Node built-in is middleware it has no business entering.
+ * leaves a handler unread by the same definition as any registration (see isHandlerLike), with one difference in what a name is:
+ * here a name is a handler when it resolves to a function with a body in the code under analysis, not when its type is callable,
+ * because Express's router type is callable and a router held in a name is not a function the search could have entered. A call
+ * whose callee is not positively package code is unread, so a first-party factory is; a call to a dependency or a Node built-in
+ * is middleware it has no business entering.
  */
 export function classifyUseCall(call, project, snapshot, compiler) {
     const { ast } = compiler;
@@ -13,19 +15,14 @@ export function classifyUseCall(call, project, snapshot, compiler) {
         return undefined;
     const hasPath = call.arguments.length >= 1 && isRoutePath(call.arguments[0], ast);
     const handlers = hasPath ? call.arguments.slice(1) : call.arguments;
-    const leavesUnread = handlers.some((handler) => isFunctionHandler(handler, project, compiler) || isCallNotToPackage(handler, project, snapshot, compiler));
+    const leavesUnread = handlers.some((handler) => isHandlerLike(handler, project, snapshot, compiler, (name) => isFunctionHandler(name, project, compiler)));
     if (hasPath && call.arguments.length >= 2)
         return { handlersLeftUnread: leavesUnread };
     return leavesUnread ? { handlersLeftUnread: true } : undefined;
 }
-function isCallNotToPackage(handler, project, snapshot, compiler) {
-    return compiler.ast.isCallExpression(handler) && !isCallToPackage(handler, project, snapshot, compiler);
-}
-/** An inline function, or a name that resolves to a function with a body in the code under analysis. */
+/** A name that resolves to a function with a body in the code under analysis. */
 function isFunctionHandler(handler, project, compiler) {
     const { ast, symbolFlags } = compiler;
-    if (ast.isArrowFunction(handler) || ast.isFunctionExpression(handler))
-        return true;
     if (!ast.isIdentifier(handler))
         return false;
     const symbol = project.checker.getSymbolAtLocation(handler);

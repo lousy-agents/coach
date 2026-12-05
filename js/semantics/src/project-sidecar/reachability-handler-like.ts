@@ -1,47 +1,86 @@
 import type * as astns from "typescript/unstable/ast";
 import type { Project } from "typescript/unstable/sync";
 
-import { arrayLiteralBehind, arrayLikeHoldsCallable, hasCallSignature, withoutWrappers } from "./reachability-callable-value.js";
+import { HANDLER_DEPTH_BOUND, arrayLiteralBehind, hasHandlerType, withoutWrappers } from "./reachability-callable-value.js";
 import { isCallToPackage } from "./reachability-package-call.js";
 import type { AstCompiler } from "./reachability-types.js";
 import type { ProjectSnapshot } from "./vfs.js";
 
+/** Whether a name or other value, once the syntactic forms are read, is a handler. A call that registers handlers reads it by
+ * type; a use call reads a name that is a function with a body, which leaves a router held in a name out. */
+export type HandlerLeaf = (expression: astns.Expression) => boolean;
+
 /**
- * Whether an argument handed to a registration-shaped call is a handler the search left unread: a function written in place, an
- * expression whose type has a call signature, a call to anything that is not positively package code, an object literal whose
- * handler property is one of those, or an array literal or spread holding one. Parentheses, `as`, `satisfies`, `<T>` and `!` are
- * looked through, so the operand is judged. A call whose arguments are none of these hands the framework nothing to run, which is what
- * an HTTP client's get and a cache's get with a key look like.
+ * Whether an argument handed to a registration-shaped call is a handler the search left unread: a function written in place, a
+ * call to anything that is not positively package code, an object literal whose handler property is one of those, an array
+ * literal or spread holding one, a conditional with one in a branch, a name bound to such an array, or any other value the leaf
+ * accepts, by default one whose type a framework runs (see isHandlerType). Parentheses, `as`, `satisfies`, `<T>` and `!` are
+ * looked through, so the operand is judged. A call whose arguments are none of these hands the framework nothing to run, which is
+ * what an HTTP client's get and a cache's get with a key look like.
  *
  * A value typed any, or whose type the compiler could not resolve, is not counted on its own: an unresolved import is not read
- * here, so it is a known limit and not a guess.
+ * here, so it is a known limit and not a guess. A name met again on the path being read contributes nothing, so a cycle ends,
+ * and a value read past the depth bound, or one that throws, is read as unread.
  */
-export function isHandlerLike(argument: astns.Expression, project: Project, snapshot: ProjectSnapshot, compiler: AstCompiler): boolean {
-  const { ast } = compiler;
-  const operand = withoutWrappers(argument, compiler);
-  if (ast.isArrowFunction(operand) || ast.isFunctionExpression(operand)) return true;
-  if (ast.isArrayLiteralExpression(operand)) return operand.elements.some((element) => isHandlerLike(element, project, snapshot, compiler));
-  if (ast.isSpreadElement(operand)) return spreadHoldsHandler(operand.expression, project, snapshot, compiler);
-  if (ast.isObjectLiteralExpression(operand)) return holdsHandlerProperty(operand, project, snapshot, compiler);
-  if (ast.isCallExpression(operand)) return !isCallToPackage(operand, project, snapshot, compiler);
-  return hasCallSignature(operand, project, compiler);
+export function isHandlerLike(
+  argument: astns.Expression,
+  project: Project,
+  snapshot: ProjectSnapshot,
+  compiler: AstCompiler,
+  leaf: HandlerLeaf = (expression) => hasHandlerType(expression, project, compiler),
+): boolean {
+  try {
+    return new HandlerReader(project, snapshot, compiler, leaf).judge(argument, 0);
+  } catch {
+    return true;
+  }
 }
 
-/** A spread holds a handler when it spreads an array literal that does, or a value typed as an array or tuple whose element type
- * has a call signature. */
-function spreadHoldsHandler(spread: astns.Expression, project: Project, snapshot: ProjectSnapshot, compiler: AstCompiler): boolean {
-  const operand = withoutWrappers(spread, compiler);
-  const literal = arrayLiteralBehind(operand, project, compiler);
-  if (literal !== undefined) return isHandlerLike(literal, project, snapshot, compiler);
-  return arrayLikeHoldsCallable(operand, project, compiler);
-}
+class HandlerReader {
+  private readonly visiting = new Set<astns.Node>();
 
-function holdsHandlerProperty(options: astns.ObjectLiteralExpression, project: Project, snapshot: ProjectSnapshot, compiler: AstCompiler): boolean {
-  const { ast } = compiler;
-  return options.properties.some((property) => {
-    if (ast.isSpreadAssignment(property) || property.name === undefined || !ast.isIdentifier(property.name) || property.name.text !== "handler") return false;
-    if (ast.isMethodDeclaration(property)) return true;
-    if (ast.isPropertyAssignment(property)) return isHandlerLike(property.initializer, project, snapshot, compiler);
-    return ast.isShorthandPropertyAssignment(property) && hasCallSignature(property.name, project, compiler);
-  });
+  constructor(
+    private readonly project: Project,
+    private readonly snapshot: ProjectSnapshot,
+    private readonly compiler: AstCompiler,
+    private readonly leaf: HandlerLeaf,
+  ) {}
+
+  judge(argument: astns.Expression, depth: number): boolean {
+    const { ast } = this.compiler;
+    if (depth > HANDLER_DEPTH_BOUND) return true;
+    const operand = withoutWrappers(argument, this.compiler);
+    if (ast.isArrowFunction(operand) || ast.isFunctionExpression(operand)) return true;
+    if (ast.isSpreadElement(operand)) return this.judgeNamed(operand.expression, depth);
+    if (ast.isConditionalExpression(operand)) return this.judge(operand.whenTrue, depth + 1) || this.judge(operand.whenFalse, depth + 1);
+    if (ast.isObjectLiteralExpression(operand)) return this.holdsHandlerProperty(operand, depth);
+    if (ast.isCallExpression(operand)) return !isCallToPackage(operand, this.project, this.snapshot, this.compiler);
+    return this.judgeNamed(operand, depth);
+  }
+
+  private judgeNamed(expression: astns.Expression, depth: number): boolean {
+    const operand = withoutWrappers(expression, this.compiler);
+    const literal = arrayLiteralBehind(operand, this.project, this.compiler);
+    return literal === undefined ? this.leaf(operand) : this.judgeArray(literal, depth);
+  }
+
+  private judgeArray(literal: astns.ArrayLiteralExpression, depth: number): boolean {
+    if (this.visiting.has(literal)) return false;
+    this.visiting.add(literal);
+    try {
+      return literal.elements.some((element) => this.judge(element, depth + 1));
+    } finally {
+      this.visiting.delete(literal);
+    }
+  }
+
+  private holdsHandlerProperty(options: astns.ObjectLiteralExpression, depth: number): boolean {
+    const { ast } = this.compiler;
+    return options.properties.some((property) => {
+      if (ast.isSpreadAssignment(property) || property.name === undefined || !ast.isIdentifier(property.name) || property.name.text !== "handler") return false;
+      if (ast.isMethodDeclaration(property)) return true;
+      if (ast.isPropertyAssignment(property)) return this.judge(property.initializer, depth + 1);
+      return ast.isShorthandPropertyAssignment(property) && this.judge(property.name, depth + 1);
+    });
+  }
 }
