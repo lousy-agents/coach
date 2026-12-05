@@ -112,8 +112,8 @@ func projectCoverageIncomplete(report *codesignal.Report) bool {
 		codesignal.HasProjectCoverageDiagnostic(report.Diagnostics) || baseCoverageCarriedIncomplete(report)
 }
 
-// baseCoverageCarriedIncomplete is a base side the report carries as incomplete. A base whose bypass search alone was cut
-// short raises no report-wide lifecycle diagnostic, so its carried coverage is what says so.
+// baseCoverageCarriedIncomplete is a base side the report carries as incomplete, which base_project_coverage states
+// whatever the report-wide diagnostics say.
 func baseCoverageCarriedIncomplete(report *codesignal.Report) bool {
 	return report.BaseProjectCoverage != nil && !report.BaseProjectCoverage.Complete
 }
