@@ -16,7 +16,7 @@ func assembleLayerBypassResult(loaded *loadedGoSnapshot, callGraph CallGraphResu
 	}
 
 	diagnostics = append(diagnostics, search.functionValues.diagnostics()...)
-	noSources := searchedNoSource(sources, sourcesComplete, opts.RequiredLayer)
+	noSources := searchedNoSource(sources, sourcesComplete, loaded.programsBuilt(), opts.RequiredLayer)
 	if noSources {
 		diagnostics = append(diagnostics, Diagnostic{Code: DiagLayerBypassNoSources})
 	}
@@ -57,9 +57,10 @@ func assembleLayerBypassResult(loaded *loadedGoSnapshot, callGraph CallGraphResu
 }
 
 // searchedNoSource reports a search asked for by a required layer whose source walk read every root and found no
-// route handler; a walk cut short has its own cause.
-func searchedNoSource(sources []string, sourcesComplete bool, layer BypassLayer) bool {
-	return len(layer.Prefixes) > 0 && sourcesComplete && len(sources) == 0
+// route handler. A walk cut short has its own cause, and so does a module that built no program: with nothing loaded,
+// a handler may be there, and the load failure is what the reader has to fix.
+func searchedNoSource(sources []string, sourcesComplete bool, programsBuilt int, layer BypassLayer) bool {
+	return len(layer.Prefixes) > 0 && sourcesComplete && programsBuilt > 0 && len(sources) == 0
 }
 
 // diagnosticsNotIn drops from diagnostics the entries seen already: the source walk and the position walk each report
