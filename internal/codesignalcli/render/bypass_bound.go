@@ -15,9 +15,9 @@ const bypassBoundClause = "checks only calls in the handler's own body"
 const bypassNotSearchedClause = "calls through helper functions were not searched"
 
 // bypassVerdictClause is what a clean verdict adds: no direct bypass was found, which is all a search bounded to the
-// handler's own body can say.
+// handler's own body can say, and only where the scoped sentence beside it could be said too.
 func bypassVerdictClause(report *codesignal.Report) string {
-	if !noDirectBypassFound(report) {
+	if _, searched := searchedRegistrationsToName(report); !searched {
 		return ""
 	}
 	return "no direct layer bypass found (calls through helper functions are not searched)"
@@ -54,19 +54,29 @@ const (
 	routeRegistrationsSearchedCount = "route_registrations_searched"
 )
 
-// scopedAllClearClause is the all-clear a clean search may make, and it says what it searched: every route registration the
-// scan met, counted. It is empty wherever the unscoped claim is withheld, when none was searched, and when any registration
-// was left unsearched, because that registration is outside what the sentence would name and the gap beside it speaks
-// instead. A search that never evaluated the rule, such as one whose required layer matches nothing, searched no
-// registration whatever the count says.
-func scopedAllClearClause(report *codesignal.Report) string {
+// searchedRegistrationsToName is the number of route registrations a clean search may name, and false wherever no all-clear may
+// be said: the search did not run to its end or found a bypass, the rule was never evaluated (a required layer that matches
+// nothing searched no registration whatever the count says), none was searched, or a registration was left unsearched because
+// that registration is outside what the sentence would name and the gap beside it speaks instead. Both all-clears, the scoped
+// sentence and the verdict's, ask this one question, so neither can say more than the other.
+func searchedRegistrationsToName(report *codesignal.Report) (int, bool) {
 	if !noDirectBypassFound(report) || report.ProjectCoverage == nil || bypassNotEvaluated(report) {
-		return ""
+		return 0, false
 	}
 	counts := report.ProjectCoverage.Counts
 	searched := counts[routeRegistrationsSearchedCount]
+	if searched <= 0 || searched != counts[routeRegistrationsCount] {
+		return 0, false
+	}
+	return searched, true
+}
+
+// scopedAllClearClause is the all-clear a clean search may make, and it says what it searched: every route registration the
+// scan met, counted.
+func scopedAllClearClause(report *codesignal.Report) string {
+	searched, ok := searchedRegistrationsToName(report)
 	switch {
-	case searched <= 0 || searched != counts[routeRegistrationsCount]:
+	case !ok:
 		return ""
 	case searched == 1:
 		return "no direct bypass found in the 1 route registration searched"
