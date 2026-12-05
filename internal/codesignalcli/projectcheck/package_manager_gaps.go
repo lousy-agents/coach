@@ -52,8 +52,26 @@ func packageManagerGapEntries(checks projectreadiness.Checks, miseChoices []proj
 func appendPackageManagerFinding(gaps []projectreadiness.Gap, actions []projectreadiness.NextAction, status projectreadiness.Status, code, kind, foundVersion string) ([]projectreadiness.Gap, []projectreadiness.NextAction, projectreadiness.Status) {
 	gaps = append(gaps, projectreadiness.Gap{Code: code, PackageManagerKind: kind})
 	if actionKind, ok := projectreadiness.NextActionForGapCode(code); ok {
-		actions = append(actions, projectreadiness.NextAction{Kind: actionKind, Executable: projectreadiness.NextActionExecutable(actionKind), PackageManagerKind: kind, FoundVersion: foundVersion})
+		actions = append(actions, projectreadiness.NextAction{Kind: actionKind, Executable: projectreadiness.NextActionExecutable(actionKind), PackageManagerKind: kind, FoundVersion: foundVersion, Detail: miseScopeUnverifiableDetail(code, kind)})
 	}
 	status = raiseStatus(status, projectreadiness.StatusForGapCode(code))
 	return gaps, actions, status
+}
+
+// miseScopeUnverifiableDetail says what a mise scope Coach could not check means for the scan: it is a setup route
+// Coach could not verify, not a step the scan needs, and without mise the project's own TypeScript is used.
+func miseScopeUnverifiableDetail(code, kind string) string {
+	if code != projectreadiness.GapPackageManagerVersionUnverifiable {
+		return ""
+	}
+	var scope string
+	switch kind {
+	case tstoolchain.OriginMiseProject:
+		scope = "this project's mise config"
+	case tstoolchain.OriginMiseGlobal:
+		scope = "your global mise config"
+	default:
+		return ""
+	}
+	return "Coach could not run mise, or read its version, to check " + scope + " for TypeScript; this only matters if you use mise for TypeScript. Without mise, Coach uses the TypeScript this project installs."
 }

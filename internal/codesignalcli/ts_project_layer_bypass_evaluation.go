@@ -23,7 +23,10 @@ func (b *tsProjectBackend) evaluateLayerBypass(ctx context.Context, model projec
 	bypassPhaseCoverage := tsBypassCoverageForFold(model.Coverage, bypassResult.Coverage)
 	diagnostics := model.Coverage.Diagnostics
 	foldedBypassCoverage := bypassPhaseCoverage
-	if projectmodel.TypeScriptUnsearchedHandlerCount(diagnostics)+projectmodel.TypeScriptDynamicImportCallGapCount(diagnostics) > 0 {
+	if projectmodel.TypeScriptDynamicImportCallGapCount(diagnostics) > 0 {
+		bypassPhaseCoverage.Complete = false
+	}
+	if projectmodel.TypeScriptUnsearchedHandlerCount(diagnostics) > 0 {
 		bypassPhaseCoverage.Complete = false
 	}
 	bounded := bypassPhaseCoverage.Complete && projectmodel.TypeScriptReachabilityHasLocalCallGap(diagnostics)

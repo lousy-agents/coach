@@ -1,32 +1,32 @@
 import { boundHandler } from "./reachability-handler-binding.js";
 /**
  * Resolves a handler node to the function whose body is searched: an inline
- * arrow or function expression is the handler itself; an identifier, or a
- * shorthand route-options property, resolves through the checker -- following
- * aliases, so an import or a re-export of a first-party handler resolves too --
- * to a named function declaration or a variable that holds a function
- * (boundHandler).
+ * arrow or function expression is the handler itself; an identifier resolves
+ * through the checker -- following aliases, so an import or a re-export of a
+ * first-party handler resolves too -- to a named function declaration that
+ * holds a body (an overload set or an ambient declaration resolves to the one
+ * with a body, and to nothing when none has one), or to a variable that holds
+ * a function (boundHandler).
  */
 export function resolveHandlerFunction(handler, project, compiler) {
     const { ast, symbolFlags } = compiler;
     if (ast.isArrowFunction(handler) || ast.isFunctionExpression(handler))
         return { fn: handler };
-    const symbol = handlerSymbol(handler, project, compiler);
+    const symbol = ast.isIdentifier(handler) ? project.checker.getSymbolAtLocation(handler) : undefined;
     if (!symbol)
         return undefined;
     const resolvedSymbol = (symbol.flags & symbolFlags.Alias) !== 0 ? project.checker.getAliasedSymbol(symbol) : symbol;
-    const declNode = resolvedSymbol.declarations?.[0]?.resolve(project);
-    if (!declNode)
-        return undefined;
-    if (ast.isFunctionDeclaration(declNode) && declNode.name)
-        return { fn: declNode, name: declNode.name.text };
-    return boundHandler(declNode, resolvedSymbol, project, compiler);
-}
-function handlerSymbol(handler, project, compiler) {
-    const { ast } = compiler;
-    if (ast.isShorthandPropertyAssignment(handler))
-        return project.checker.getShorthandAssignmentValueSymbol(handler);
-    return ast.isIdentifier(handler) ? project.checker.getSymbolAtLocation(handler) : undefined;
+    for (const declaration of resolvedSymbol.declarations ?? []) {
+        const declNode = declaration.resolve(project);
+        if (!declNode)
+            continue;
+        if (ast.isFunctionDeclaration(declNode) && declNode.name && declNode.body)
+            return { fn: declNode, name: declNode.name.text };
+        const bound = boundHandler(declNode, resolvedSymbol, project, compiler);
+        if (bound)
+            return bound;
+    }
+    return undefined;
 }
 /**
  * A handler with a name -- a function declaration, or the variable that holds

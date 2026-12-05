@@ -6,11 +6,12 @@ import { type ResolvedHandler } from "./reachability-handler-binding.js";
 import type { ProjectSnapshot } from "./vfs.js";
 /**
  * Resolves a handler node to the function whose body is searched: an inline
- * arrow or function expression is the handler itself; an identifier, or a
- * shorthand route-options property, resolves through the checker -- following
- * aliases, so an import or a re-export of a first-party handler resolves too --
- * to a named function declaration or a variable that holds a function
- * (boundHandler).
+ * arrow or function expression is the handler itself; an identifier resolves
+ * through the checker -- following aliases, so an import or a re-export of a
+ * first-party handler resolves too -- to a named function declaration that
+ * holds a body (an overload set or an ambient declaration resolves to the one
+ * with a body, and to nothing when none has one), or to a variable that holds
+ * a function (boundHandler).
  */
 export declare function resolveHandlerFunction(handler: astns.Node, project: Project, compiler: AstCompiler): ResolvedHandler | undefined;
 /**

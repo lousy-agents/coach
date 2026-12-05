@@ -34,7 +34,7 @@ func bypassBoundLine(report *codesignal.Report) string {
 	if bypassBounded(report) || leftHelperCallsUnfollowed(report) {
 		line += "; " + bypassNotSearchedClause
 	}
-	for _, clause := range []string{unsearchedHandlersClause(report), dynamicImportCallsClause(report), routeOptionsClause(report)} {
+	for _, clause := range []string{unsearchedHandlersClause(report), dynamicImportCallsClause(report)} {
 		if clause != "" {
 			line += "; " + clause
 		}

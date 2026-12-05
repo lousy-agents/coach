@@ -26,6 +26,20 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 
 	const tsAxiosValidateStatusFile = "interface Axios {\n  get(url: string, config?: { validateStatus?: (status: number) => boolean }): void;\n}\ndeclare const axios: Axios;\n\naxios.get(\"/x\", { validateStatus: (status: number) => status < 500 });\n"
 	const tsAxiosProgressMethodFile = "interface Axios {\n  post(url: string, data?: unknown, config?: { onUploadProgress?: (event: unknown) => void }): void;\n}\ndeclare const axios: Axios;\n\naxios.post(\"/x\", { a: 1 }, {\n  onUploadProgress(event) {\n    console.log(event);\n  },\n});\n"
+	const tsAxiosTypedConfigFile = "interface Axios {\n  post(url: string, data?: unknown, config?: { timeout?: number }): void;\n}\ndeclare const axios: Axios;\ndeclare const config: { timeout: number };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
+	const tsAxiosIndexSignatureConfigFile = "interface Axios {\n  post(url: string, data?: unknown, config?: { timeout?: number; [k: string]: unknown }): void;\n}\ndeclare const axios: Axios;\ndeclare const config: { timeout: number; [k: string]: unknown };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
+	const tsAxiosFunctionMemberConfigFile = "interface Axios {\n  post(url: string, data?: unknown, config?: { timeout?: number; onDone?: () => void }): void;\n}\ndeclare const axios: Axios;\ndeclare const config: { timeout: number; onDone: () => void };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
+	const tsConfigIndexUnknownFile = "interface Axios {\n  post(url: string, data?: unknown, config?: unknown): void;\n}\ndeclare const axios: Axios;\ndeclare const config: { [k: string]: unknown };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
+	const tsConfigIndexFunctionFile = "interface Axios {\n  post(url: string, data?: unknown, config?: unknown): void;\n}\ndeclare const axios: Axios;\ndeclare const config: { [k: string]: (status: number) => boolean };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
+	const tsConfigMemberAnyFile = "interface Axios {\n  post(url: string, data?: unknown, config?: unknown): void;\n}\ndeclare const axios: Axios;\ndeclare const config: { extra: any };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
+	const tsConfigMemberUnknownFile = "interface Axios {\n  post(url: string, data?: unknown, config?: unknown): void;\n}\ndeclare const axios: Axios;\ndeclare const config: { extra: unknown };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
+	const tsConfigDeclaredFunctionMemberFile = "interface Axios {\n  post(url: string, data?: unknown, config?: unknown): void;\n}\ndeclare const axios: Axios;\ndeclare const config: { validateStatus: (status: number) => boolean };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
+	const tsConfigInferredFunctionMemberFile = "interface Axios {\n  post(url: string, data?: unknown, config?: unknown): void;\n}\ndeclare const axios: Axios;\nconst config = { validateStatus: (status: number) => status < 500 };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
+	const tsConfigNestedUnknownFile = "interface Axios {\n  post(url: string, data?: unknown, config?: unknown): void;\n}\ndeclare const axios: Axios;\ndeclare const config: { timeout: number; retry: { extra: unknown } };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
+	const tsConfigBypassFunctionMemberFile = "import { PrismaClient } from \"@prisma/client\";\n\nconst prisma = new PrismaClient();\n\ninterface Api {\n  post(url: string, data?: unknown, config?: unknown): void;\n}\ndeclare const api: Api;\n\nexport function getUsers(status: number): boolean {\n  void prisma.user.findMany();\n  return status < 500;\n}\nconst config = { validateStatus: getUsers };\n\napi.post(\"/users\", { a: 1 }, config);\n"
+	const tsConfigBypassIndexSignatureFile = "import { PrismaClient } from \"@prisma/client\";\n\nconst prisma = new PrismaClient();\n\ninterface Api {\n  post(url: string, data?: unknown, config?: unknown): void;\n}\ndeclare const api: Api;\n\nexport function getUsers(status: number): boolean {\n  void prisma.user.findMany();\n  return status < 500;\n}\nconst config: { [k: string]: unknown } = { validateStatus: getUsers };\n\napi.post(\"/users\", { a: 1 }, config);\n"
+	const tsAxiosNestedClosedConfigFile = "interface Axios {\n  post(url: string, data?: unknown, config?: unknown): void;\n}\ndeclare const axios: Axios;\ndeclare const config: { timeout: number; retry: { limit: number; label: string } };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
+	const tsConfigNestedFourDeepFile = "interface Axios {\n  post(url: string, data?: unknown, config?: unknown): void;\n}\ndeclare const axios: Axios;\ndeclare const config: { a: { b: { c: { d: number } } } };\n\naxios.post(\"/x\", { a: 1 }, config);\n"
 	const tsAxiosAnyConfigFile = "interface Axios {\n  post(url: string, data?: unknown, config?: { timeout?: number }): void;\n}\ndeclare const axios: Axios;\ndeclare const config: any;\n\naxios.post(\"/x\", { a: 1 }, config);\n"
 	const tsOptionalHandlerFile = "type Handler = (req: unknown, res: unknown) => void;\ninterface App {\n  get(path: string, handler?: Handler): void;\n}\ndeclare const app: App;\ndeclare const flag: boolean;\n\nconst maybe: Handler | undefined = flag ? (req, res) => { console.log(req, res); } : undefined;\napp.get(\"/users\", maybe);\n"
 	const tsAnyHandlerFile = "interface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\ndeclare const handler: any;\n\napp.get(\"/users\", handler);\n"
@@ -73,33 +87,48 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 		})
 	})
 
-	When("a handlers layer holds an HTTP client that makes calls through get and post, and no route registration", func() {
-		It("counts no route handler, reads the bypass search complete, and exits 0 under the flag", func() {
+	When("a handlers layer holds an HTTP client that makes calls through get and post with a path", func() {
+		It("reads each options and body object as a handler not searched, as on main, and exits 3 under the flag", func() {
 			client := "interface Http {\n  get(url: string, config: { headers: Record<string, string> }): Promise<unknown>;\n  post(url: string, body: { a: number }, config: { retry: number }): Promise<unknown>;\n}\ndeclare const http: Http;\n\nexport async function fetchUsers(): Promise<unknown> {\n  await http.post(\"/x\", { a: 1 }, { retry: 1 });\n  return http.get(\"/users\", { headers: {} });\n}\n"
 			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": client})
 
 			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
 
-			Expect(exitCode).To(Equal(0), "stdout: %.600s", text)
-			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"))
-			Expect(report.ProjectCoverage.Complete).To(BeTrue(), "%+v", report.ProjectCoverage)
-			Expect(string(text)).NotTo(ContainSubstring("route handler"), "there is no route registration: %s", text)
+			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+			Expect(firstScreenOf(string(text))).To(MatchRegexp(`at least \d+ route handlers? w`), "%s", text)
+			expectNoAllClear(text)
 		})
 	})
 
-	DescribeTable("an HTTP client call whose config carries a function is not a route registration, because its parameter takes no handler",
+	DescribeTable("a config argument that is not a function declaration, whatever it holds or is typed as, reads as an unsearched handler, as it does on main",
 		func(file string) {
 			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": file})
 
 			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
 
-			Expect(exitCode).To(Equal(0), "stdout: %.600s", text)
-			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"))
-			Expect(string(text)).NotTo(ContainSubstring("route handler"), "%s", text)
+			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler))
+			expectNoAllClear(text)
 		},
 		Entry("a validateStatus callback in the config", tsAxiosValidateStatusFile),
 		Entry("a method in the config", tsAxiosProgressMethodFile),
+		Entry("a config the compiler types as a closed object with no function in it", tsAxiosTypedConfigFile),
+		Entry("a config the compiler types as a closed object whose members are closed objects of data", tsAxiosNestedClosedConfigFile),
 		Entry("a config the compiler types as any", tsAxiosAnyConfigFile),
+		Entry("a config typed with an index signature that can hold a function", tsAxiosIndexSignatureConfigFile),
+		Entry("a config typed with a function member", tsAxiosFunctionMemberConfigFile),
+		Entry("a config of plain data nested four objects deep, past what the search reads", tsConfigNestedFourDeepFile),
+		Entry("a config indexed by string with unknown values", tsConfigIndexUnknownFile),
+		Entry("a config indexed by string with function values", tsConfigIndexFunctionFile),
+		Entry("a config with a member typed any", tsConfigMemberAnyFile),
+		Entry("a config with a member typed unknown", tsConfigMemberUnknownFile),
+		Entry("a config with a declared function member", tsConfigDeclaredFunctionMemberFile),
+		Entry("a config with an inferred function member", tsConfigInferredFunctionMemberFile),
+		Entry("a config with an unknown member one object down", tsConfigNestedUnknownFile),
+		Entry("a config whose function member reaches the data layer", tsConfigBypassFunctionMemberFile),
+		Entry("a config typed as an index signature that holds a function reaching the data layer", tsConfigBypassIndexSignatureFile),
 	)
 
 	DescribeTable("a handler the parameter takes is a registration whatever its own type is",
@@ -118,16 +147,17 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 		Entry("route options that carry the handler, into a parameter whose type has one", tsOptionsHandlerFile),
 	)
 
-	When("a cache's get is called with a key and a callback, beside real routes", func() {
-		It("is not a route registration, because its first argument is not a route path", func() {
+	When("a cache's get is called with a key and an inline callback, beside real routes", func() {
+		It("is read as a registration, as on main, so the callback is a handler not searched", func() {
 			file := "interface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ninterface Cache {\n  get(key: string, done: (value: unknown) => void): void;\n}\ndeclare const app: App;\ndeclare const cache: Cache;\n\nexport function health(req: unknown, res: unknown): number {\n  return 1;\n}\napp.get(\"/health\", health);\ncache.get(\"session\", (value) => {\n  console.log(value);\n});\n"
 			repo := boundedBypassRepo(map[string]string{"pkg/handlers/cache.ts": file})
 
 			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
 
-			Expect(exitCode).To(Equal(0), "stdout: %.600s", text)
-			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"))
-			Expect(string(text)).NotTo(ContainSubstring("route handler"), "%s", text)
+			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler))
+			expectNoAllClear(text)
 		})
 	})
 

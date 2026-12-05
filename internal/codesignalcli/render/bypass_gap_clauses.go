@@ -38,19 +38,3 @@ func dynamicImportCallsClause(report *codesignal.Report) string {
 		return fmt.Sprintf("at least %d calls through dynamic imports were not followed", count)
 	}
 }
-
-// routeOptionsClause counts the registrations whose route options held a spread or a hook function that the search did not read. The analyzer
-// raises one diagnostic per source line, so the count is a floor.
-func routeOptionsClause(report *codesignal.Report) string {
-	if report.ProjectCoverage == nil {
-		return ""
-	}
-	switch count := domain.CountDiagnostics(report.ProjectCoverage.Diagnostics, domain.IsRouteOptionsGap); count {
-	case 0:
-		return ""
-	case 1:
-		return "at least 1 call's route options were not followed (a spread or a hook in them was not read)"
-	default:
-		return fmt.Sprintf("at least %d calls' route options were not followed (a spread or a hook in them was not read)", count)
-	}
-}

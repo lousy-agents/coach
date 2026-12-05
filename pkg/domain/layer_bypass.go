@@ -1,7 +1,7 @@
 package domain
 
 // LayerBypassAlgorithm identifies the Go layer-bypass traversal.
-const LayerBypassAlgorithm = "go-layer-bypass-registry@2"
+const LayerBypassAlgorithm = "go-layer-bypass-registry@3"
 
 // TSLayerBypassAlgorithm identifies the TypeScript layer-bypass traversal.
 const TSLayerBypassAlgorithm = "ts-layer-bypass-registry@1"
@@ -22,6 +22,13 @@ const (
 	// layer-bypass diagnostic for that cause. Its Message names the layer and
 	// says what to fix.
 	DiagLayerBypassRequiredLayerUnmatched = "project_layer_bypass_required_layer_unmatched"
+	// DiagLayerBypassFunctionValueNotFollowed names a call through a function
+	// value that a source reaches on the search graph. The search does not
+	// follow it, so a bypass through it is not ruled out; it is a stated bound
+	// and leaves Coverage.Complete as it was. Path is the call's position, and
+	// Message names the function that makes the call and the first source, by
+	// name, that reaches it.
+	DiagLayerBypassFunctionValueNotFollowed = "project_layer_bypass_function_value_not_followed"
 )
 
 // LayerBypassConfidence classifies how a LayerBypassWitness's Path was

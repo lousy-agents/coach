@@ -5,9 +5,9 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// A route registration can carry its handler in any argument after the path, and the search enters each one it can name: a
-// handler behind middleware, in an array literal or a constant that holds one, or in a route-options object (#1136, Key B). A
-// handler it cannot name is counted as a route handler it did not search (ts_layer_bypass_unsearched_handlers_acceptance_test.go).
+// Every argument after the path is a handler: a name that resolves to a function declaration, or an array literal of them
+// written at the call, is searched. Anything else, an options object of any type included, is a route handler that was not
+// searched (ts_layer_bypass_unsearched_handlers_acceptance_test.go), as on main (#1136).
 var _ = Describe("The bypass search enters every handler a route registration carries, or counts it as not searched", Label("ts-project-backend"), func() {
 	const oneHandler = "at least 1 route handler was not searched (the search does not enter it)"
 
@@ -94,7 +94,7 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		skipWithoutRealTypeScriptCompiler()
 	})
 
-	DescribeTable("a handler the registration names is searched, wherever its argument sits",
+	DescribeTable("a handler the registration names as an argument, or in an array written at the call, is searched",
 		func(file string) {
 			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": file})
 
@@ -106,6 +106,21 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		},
 		Entry("a handler after middleware that is itself a function", tsHandlerBehindMiddlewareFile),
 		Entry("a handler in an array with nothing after it", tsHandlerInArrayAloneFile),
+		Entry("a path written as a template literal", tsTemplatePathFile),
+		Entry("a path written as a template literal with a substitution", tsTemplatePathWithSubstitutionFile),
+	)
+
+	DescribeTable("a handler position the search cannot enter, including a route-options object, is counted as not searched, never read as clean",
+		func(file string) {
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": file})
+
+			text, _, bypass, exitCode := scan(repo)
+
+			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(bypass).To(Equal("incomplete"))
+			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler))
+			Expect(string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
+		},
 		Entry("a handler in a route-options object with nothing after it", tsHandlerInOptionsAloneFile),
 		Entry("a handler in route options as a shorthand property", tsHandlerShorthandFile),
 		Entry("a Fastify hook and the handler, both named", tsHookAndHandlerFile),
@@ -119,21 +134,6 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		Entry("a hook written as a string-literal key", tsStringKeyHookFile),
 		Entry("a hook and a handler in route options typed as an intersection", tsHookInIntersectionOptionsFile),
 		Entry("a hook and a handler in route options typed {}", tsHookAndHandlerIntoEmptyOptionsFile),
-		Entry("a path written as a template literal", tsTemplatePathFile),
-		Entry("a path written as a template literal with a substitution", tsTemplatePathWithSubstitutionFile),
-	)
-
-	DescribeTable("a handler position the search cannot enter is counted as not searched, never read as clean",
-		func(file string) {
-			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": file})
-
-			text, _, bypass, exitCode := scan(repo)
-
-			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
-			Expect(bypass).To(Equal("incomplete"))
-			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler))
-			Expect(string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
-		},
 		Entry("an array held in a constant", tsChainConstantFile),
 		Entry("an array that is pushed to after it is declared", tsChainPushFile),
 		Entry("an array reassigned after it is declared", tsChainReassignedFile),
@@ -151,43 +151,32 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		Entry("an unknown-typed handler into a rest parameter typed unknown", tsUnknownTypedHandlerIntoUnknownRestFile),
 	)
 
-	It("reads a hook-named function in an HTTP client's options as a bound, never as clean and never as an unsearched handler", func() {
+	It("reads a hook-named function in an HTTP client's options as an unsearched handler, as main does", func() {
 		repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": tsClientHookNamedOptionFile})
 
 		text, _, bypass, exitCode := scan(repo)
 
-		Expect(exitCode).To(Equal(0), "stdout: %.600s", text)
-		Expect(bypass).To(Equal("bounded"))
-		Expect(firstScreenOf(string(text))).To(ContainSubstring("route options were not followed"), "%s", text)
-		Expect(string(text)).NotTo(ContainSubstring("route handler"), "%s", text)
+		Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+		Expect(bypass).To(Equal("incomplete"))
+		Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler), "%s", text)
+		Expect(string(text)).NotTo(ContainSubstring("route options were not followed"), "%s", text)
 		Expect(string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
 	})
 
-	DescribeTable("a body with no function and no spread in it is no route handler, whatever the parameter type that takes it",
+	DescribeTable("an object at a route-shaped call reads as an unsearched handler, as on main, whatever it holds and whatever the parameter type that takes it",
 		func(file string) {
 			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": file})
 
 			text, _, bypass, exitCode := scan(repo)
 
-			Expect(exitCode).To(Equal(0), "clean client code: stdout: %.600s", text)
-			Expect(bypass).To(Equal("complete"))
-			Expect(string(text)).NotTo(ContainSubstring("route handler"), "%s", text)
-		},
-		Entry("a handler key holding a name rather than a function", clientFile("object", "api.post(\"/users\", { handler: \"name\" });")),
-	)
-
-	DescribeTable("a hook function or a spread in an object at a route-shaped call is a bound, whatever the parameter type that takes it",
-		func(file string) {
-			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": file})
-
-			text, _, bypass, exitCode := scan(repo)
-
-			Expect(exitCode).To(Equal(0), "a bound is not an incomplete search: stdout: %.600s", text)
-			Expect(bypass).To(Equal("bounded"))
-			Expect(firstScreenOf(string(text))).To(ContainSubstring("route options were not followed"), "%s", text)
+			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(bypass).To(Equal("incomplete"))
+			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler), "%s", text)
+			Expect(string(text)).NotTo(ContainSubstring("route options were not followed"), "%s", text)
 			Expect(string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
 			Expect(string(text)).NotTo(ContainSubstring("no direct layer bypass found"), "%s", text)
 		},
+		Entry("a handler key holding a name rather than a function", clientFile("object", "api.post(\"/users\", { handler: \"name\" });")),
 		Entry("a spread into a body typed Record<string, unknown>", clientFile("Record<string, unknown>", "api.post(\"/users\", { ...user });")),
 		Entry("a spread into a body typed object", clientFile("object", "api.post(\"/users\", { ...user });")),
 		Entry("a spread into a body typed unknown", clientFile("unknown", "api.post(\"/users\", { ...user });")),
@@ -199,17 +188,16 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		Entry("a hook-named key into a body typed as a generic parameter constrained to object", "interface Api {\n  patch<D extends object>(path: string, body: D): void;\n}\ndeclare const api: Api;\n\napi.patch(\"/users/1\", { name: \"x\", onError: () => 1 });\n"),
 	)
 
-	DescribeTable("a spread inside a positively declared carrier is a bound at that call: the search says so, and the strict flag is unaffected",
+	DescribeTable("a spread inside a positively declared carrier is an unsearched handler at that call, as on main: the search says so and exits 3 under the strict flag",
 		func(file string) {
 			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": file})
 
 			text, _, bypass, exitCode := scan(repo)
 
-			Expect(exitCode).To(Equal(0), "a bound is not an incomplete search: stdout: %.600s", text)
-			Expect(bypass).To(Equal("bounded"))
-			Expect(firstScreenOf(string(text))).NotTo(ContainSubstring(oneHandler), "%s", text)
-			Expect(firstScreenOf(string(text))).To(ContainSubstring("layer bypass: checks only calls in the handler's own body"), "%s", text)
-			Expect(firstScreenOf(string(text))).To(ContainSubstring("route options were not followed"), "%s", text)
+			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(bypass).To(Equal("incomplete"))
+			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler), "%s", text)
+			Expect(string(text)).NotTo(ContainSubstring("route options were not followed"), "%s", text)
 			Expect(string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
 		},
 		Entry("a spread beside a hook and a handler", tsSpreadInRouteOptionsFile),

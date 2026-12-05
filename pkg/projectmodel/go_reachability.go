@@ -20,19 +20,24 @@ import (
 //
 // The set is closed over the shape of each pinned method: every
 // database/sql type with a method of the same name and signature as one of
-// *sql.DB's four is pinned too, so an interface over that shape that only
+// *sql.DB's six is pinned too, so an interface over that shape that only
 // database/sql implements reaches a sink whichever value is behind it.
 var ReachabilitySinkPatterns = []string{
 	"(*database/sql.Conn).ExecContext",
 	"(*database/sql.Conn).QueryContext",
+	"(*database/sql.Conn).QueryRowContext",
 	"(*database/sql.DB).Exec",
 	"(*database/sql.DB).ExecContext",
 	"(*database/sql.DB).Query",
 	"(*database/sql.DB).QueryContext",
+	"(*database/sql.DB).QueryRow",
+	"(*database/sql.DB).QueryRowContext",
 	"(*database/sql.Tx).Exec",
 	"(*database/sql.Tx).ExecContext",
 	"(*database/sql.Tx).Query",
 	"(*database/sql.Tx).QueryContext",
+	"(*database/sql.Tx).QueryRow",
+	"(*database/sql.Tx).QueryRowContext",
 }
 
 // searchedSinks are the pinned sinks plus every interface sink the call graph reached, sorted.

@@ -33,6 +33,14 @@ type ContextQuerier interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 }
 
+type RowQuerier interface {
+	QueryRow(query string, args ...any) *sql.Row
+}
+
+type ContextRowQuerier interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
 type memory struct{}
 
 func (memory) Query(query string, args ...any) (*sql.Rows, error) { return nil, nil }
@@ -101,6 +109,12 @@ var _ = Describe("The Go layer-bypass sink registry covers every database/sql ty
 		Entry("(*sql.Tx).QueryContext", `tx.QueryContext(ctx, "SELECT 1")`, "(*database/sql.Tx).QueryContext"),
 		Entry("(*sql.Conn).ExecContext", `conn.ExecContext(ctx, "DELETE")`, "(*database/sql.Conn).ExecContext"),
 		Entry("(*sql.Conn).QueryContext", `conn.QueryContext(ctx, "SELECT 1")`, "(*database/sql.Conn).QueryContext"),
+		Entry("(*sql.DB).Query, the control", `db.Query("SELECT 1")`, "(*database/sql.DB).Query"),
+		Entry("(*sql.DB).QueryRow", `db.QueryRow("SELECT 1")`, "(*database/sql.DB).QueryRow"),
+		Entry("(*sql.DB).QueryRowContext", `db.QueryRowContext(ctx, "SELECT 1")`, "(*database/sql.DB).QueryRowContext"),
+		Entry("(*sql.Tx).QueryRow", `tx.QueryRow("SELECT 1")`, "(*database/sql.Tx).QueryRow"),
+		Entry("(*sql.Tx).QueryRowContext", `tx.QueryRowContext(ctx, "SELECT 1")`, "(*database/sql.Tx).QueryRowContext"),
+		Entry("(*sql.Conn).QueryRowContext", `conn.QueryRowContext(ctx, "SELECT 1")`, "(*database/sql.Conn).QueryRowContext"),
 	)
 
 	DescribeTable("an interface declaring the pinned method, implemented only by pinned sinks, is the sink, with every implementation named",
@@ -120,6 +134,10 @@ var _ = Describe("The Go layer-bypass sink registry covers every database/sql ty
 			[]string{"(*database/sql.Conn).ExecContext", "(*database/sql.DB).ExecContext", "(*database/sql.Tx).ExecContext"}),
 		Entry("QueryContext", `var q repo.ContextQuerier = db; q.QueryContext(ctx, "SELECT 1")`, "(example.com/registry/repo.ContextQuerier).QueryContext",
 			[]string{"(*database/sql.Conn).QueryContext", "(*database/sql.DB).QueryContext", "(*database/sql.Tx).QueryContext"}),
+		Entry("QueryRow", `var q repo.RowQuerier = db; q.QueryRow("SELECT 1")`, "(example.com/registry/repo.RowQuerier).QueryRow",
+			[]string{"(*database/sql.DB).QueryRow", "(*database/sql.Tx).QueryRow"}),
+		Entry("QueryRowContext", `var q repo.ContextRowQuerier = db; q.QueryRowContext(ctx, "SELECT 1")`, "(example.com/registry/repo.ContextRowQuerier).QueryRowContext",
+			[]string{"(*database/sql.Conn).QueryRowContext", "(*database/sql.DB).QueryRowContext", "(*database/sql.Tx).QueryRowContext"}),
 	)
 
 	It("does not report an interface that a first-party type in a non-test file also implements", func() {

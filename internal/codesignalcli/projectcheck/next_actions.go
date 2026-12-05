@@ -26,6 +26,7 @@ func nextActionForCheck(kind string, check projectreadiness.Check) projectreadin
 	case projectreadiness.NextActionInstallSupportedRuntime:
 		action.RuntimeKind = tstoolchain.NodeCheckKind
 		action.Supported = tstoolchain.SupportedNodeMajorsCopy()
+		action.Detail = tstoolchain.NodeRuntimeRemedy()
 		if check.Code == projectreadiness.GapNodeUnsupported {
 			action.FoundVersion = check.Version
 		}
