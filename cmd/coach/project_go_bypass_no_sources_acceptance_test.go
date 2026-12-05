@@ -74,7 +74,7 @@ var _ = Describe("coach codesignal does not read a Go layer-bypass search that e
 	It("gives the ruled cause text on its cause line, and fails --fail-on-incomplete-coverage with exit 3", func() {
 		text, stderr, exitCode := runCoachCodesignalBaselineRaw(noSourcesRepo(frameworkContextHandlers), "--project-config", "project.json", "--fail-on-incomplete-coverage")
 
-		Expect(firstScreen(string(text))).To(ContainSubstring("no route handler found (a function with the net/http handler signature); layer bypass was not searched"), "stderr: %s\n%s", stderr, text)
+		Expect(firstScreen(string(text))).To(ContainSubstring("no route handler found (a function with the net/http, gin or echo handler signature); layer bypass was not searched"), "stderr: %s\n%s", stderr, text)
 		Expect(exitCode).To(Equal(3), "no route handler was searched, so the search did not cover the program; stderr: %s", stderr)
 	})
 
