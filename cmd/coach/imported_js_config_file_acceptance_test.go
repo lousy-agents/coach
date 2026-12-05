@@ -12,6 +12,8 @@ import (
 // (#1180(b) follow-up).
 //
 // Rows labelled "red" fail before the change; rows labelled "pin" assert behaviour that already holds and stay green.
+// The importer-form assertions are pins on wording: they pass on the code as it stands and fail against a mutant that
+// changes the wording or drops the three-importer cap.
 var _ = Describe("A configuration file that imports a JavaScript file reads incomplete and names both files", Label("ts-project-backend"), func() {
 	const rootPolicy = `{"schema_version":"1","roots":["."]}` + "\n"
 	const allowJsOff = `{"compilerOptions":{"module":"esnext","moduleResolution":"bundler","strict":true,"target":"es2022"},"include":["src","vite.config.ts"]}` + "\n"
@@ -63,9 +65,23 @@ var _ = Describe("A configuration file that imports a JavaScript file reads inco
 		causes := javaScriptCauses(outcome)
 
 		Expect(causes).To(HaveLen(1))
-		Expect(causes[0]).To(ContainSubstring("tailwind.config.js"))
-		Expect(causes[0]).To(ContainSubstring("vite.config.ts"))
+		Expect(causes[0]).To(ContainSubstring("tailwind.config.js (imported by vite.config.ts)"))
 		Expect(outcome.exitCode).To(Equal(3), "stderr: %s", outcome.stderr)
+	})
+
+	It("pin: names three importers in full and counts the rest, as the docs promise", func() {
+		repo := configRepo(allowJsOff, map[string]string{
+			"src/a.ts":      "import { shared } from \"./shared.js\";\nexport const a: number = shared();\n",
+			"src/b.ts":      "import { shared } from \"./shared.js\";\nexport const b: number = shared();\n",
+			"src/c.ts":      "import { shared } from \"./shared.js\";\nexport const c: number = shared();\n",
+			"src/d.ts":      "import { shared } from \"./shared.js\";\nexport const d: number = shared();\n",
+			"src/shared.js": "export function shared() { return 1; }\n",
+		})
+
+		causes := javaScriptCauses(scan(repo))
+
+		Expect(causes).To(HaveLen(1))
+		Expect(causes[0]).To(ContainSubstring("src/shared.js (imported by src/a.ts, src/b.ts, src/c.ts and 1 more)"))
 	})
 
 	It("pin: converting the JavaScript file to TypeScript and listing it in the tsconfig's include leaves the scan complete", func() {
@@ -118,7 +134,7 @@ var _ = Describe("A configuration file that imports a JavaScript file reads inco
 			causes := javaScriptCauses(outcome)
 
 			Expect(causes).To(HaveLen(1))
-			Expect(causes[0]).To(ContainSubstring("fixtures/helper.js"))
+			Expect(causes[0]).To(ContainSubstring("fixtures/helper.js (imported by src/a.test.ts)"))
 			Expect(decodeCoachReport(outcome.stdout).ProjectCoverage.Counts).To(HaveKeyWithValue("imported_js_files", 1))
 			Expect(outcome.exitCode).To(Equal(3), "stderr: %s", outcome.stderr)
 		},
