@@ -79,16 +79,20 @@ func projectLifecycleState(input Input) (state projectLifecycleIndeterminacy, di
 	if !input.ProjectBaseAnalyzed && len(input.BaseProjectChanges) > 0 {
 		state.inconsistentBase = true
 	}
-	if input.ProjectCoverage != nil && !input.ProjectCoverage.Complete {
+	// The diagnostics describe the judged side's coverage as the report states it, so a search-only gap that leaves the
+	// layer-violation lifecycle alone still reads as incomplete to a JSON consumer, as project_coverage.complete does.
+	reported := input
+	reported.ProjectCoverage = reportedProjectCoverage(input.ProjectCoverage, input.HeadBypassCoverage)
+	if reported.ProjectCoverage != nil && !reported.ProjectCoverage.Complete {
 		diagnostics = append(diagnostics, Diagnostic{
 			Kind:    DiagKindProjectCoverageIncomplete,
 			Message: "project analysis coverage is incomplete; project observations may be partial",
 		})
 	}
-	if state.any() {
+	if state.any() || !completeProjectCoverage(reported.ProjectCoverage) {
 		diagnostics = append(diagnostics, Diagnostic{
 			Kind:    DiagKindProjectLifecycleIndeterminate,
-			Message: projectLifecycleDiagnosticMessage(input),
+			Message: projectLifecycleDiagnosticMessage(reported),
 		})
 	}
 	return state, diagnostics
