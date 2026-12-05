@@ -10,7 +10,7 @@ import (
 	"github.com/lousy-agents/coach/pkg/projectmodel"
 )
 
-const unresolvedImportGapCode = "ts_reachability_unresolved_type_gap"
+const unresolvedImportGapCode = "ts_reachability_unestablished_import_gap"
 
 // A first-party import in the code searched for a handler that resolves to no file in the snapshot, and is neither a built-in
 // module nor a package the project declares, leaves a module the search never reads. The covered code is the one #1255 uses:

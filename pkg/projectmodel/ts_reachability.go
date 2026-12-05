@@ -57,6 +57,7 @@ var tsReachabilityGapDiagnosticCodes = map[string]bool{
 	"ts_reachability_local_call_not_followed_gap": true,
 	"ts_reachability_type_only_gap":               true,
 	"ts_reachability_unresolved_type_gap":         true,
+	"ts_reachability_unestablished_import_gap":    true,
 }
 
 // TypeScriptReachabilityHasGap is whether diagnostics hold a hop the depth-1 reachability walk deliberately left

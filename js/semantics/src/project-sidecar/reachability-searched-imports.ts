@@ -6,7 +6,7 @@ import { isEstablishedPackage } from "./established-packages.js";
 import { RESOLUTION_SNAPSHOT } from "./protocol.js";
 import type { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import { isDynamicImport } from "./reachability-dynamic.js";
-import { GAP_DYNAMIC_IMPORT, GAP_UNRESOLVED_TYPE } from "./reachability-registry.js";
+import { GAP_DYNAMIC_IMPORT, GAP_UNESTABLISHED_IMPORT } from "./reachability-registry.js";
 import type { AstCompiler } from "./reachability-types.js";
 import { isTypeOnlyExportDeclaration, isTypeOnlyImportClause } from "./type-only.js";
 import { toVirtualPath, type ProjectSnapshot } from "./vfs.js";
@@ -46,7 +46,7 @@ const searchedFilesByRun = new WeakMap<ReachabilityAccumulator, Map<string, Sear
  * registers it, the file that declares it, and every first-party module those import statically, transitively. An import() is
  * the dynamic-import gap, where the imported value goes is not tracked, so one whose result reaches the handler through any
  * holder, cast or member is counted. A static value import that resolves to no file in the snapshot, and is neither a built-in
- * module nor a package a package.json on the importing file's directory chain declares, is the unresolved-import gap. It says
+ * module nor a package a package.json on the importing file's directory chain declares, is the unestablished-import gap. It says
  * whether that code holds any such import, so each handler that reaches one is known not to be clean, however many share it.
  */
 export function recordUnfollowedImportsInSearchedCode(
@@ -70,7 +70,7 @@ export function recordUnfollowedImportsInSearchedCode(
     const dynamicImports = kinds.dynamicImports ? searched.dynamicImports : [];
     for (const dynamicImport of dynamicImports) acc.recordGap(GAP_DYNAMIC_IMPORT, DYNAMIC_IMPORT_IN_SEARCHED_CODE, dynamicImport, sf, snapshot);
     for (const specifier of searched.unestablishedImports) {
-      acc.recordGap(GAP_UNRESOLVED_TYPE, unestablishedImportMessage(specifier.text), specifier, sf, snapshot);
+      acc.recordGap(GAP_UNESTABLISHED_IMPORT, unestablishedImportMessage(specifier.text), specifier, sf, snapshot);
     }
     found ||= dynamicImports.length > 0 || searched.unestablishedImports.length > 0;
     pending.push(...searched.imports);

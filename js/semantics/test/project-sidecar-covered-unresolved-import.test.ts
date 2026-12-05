@@ -11,7 +11,7 @@ import { describe, test } from "node:test";
 
 import { file, runSidecar, type WireDiagnostic } from "./__tests__/project-sidecar-harness.js";
 
-const GAP = "ts_reachability_unresolved_type_gap";
+const GAP = "ts_reachability_unestablished_import_gap";
 const APP = [
   "interface App {",
   "  get(path: string, ...handlers: Array<(req: unknown, res: unknown) => void>): void;",

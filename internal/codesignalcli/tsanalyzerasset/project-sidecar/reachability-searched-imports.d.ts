@@ -16,7 +16,7 @@ export declare const UNESTABLISHED_ONLY: SearchedGapKinds;
  * registers it, the file that declares it, and every first-party module those import statically, transitively. An import() is
  * the dynamic-import gap, where the imported value goes is not tracked, so one whose result reaches the handler through any
  * holder, cast or member is counted. A static value import that resolves to no file in the snapshot, and is neither a built-in
- * module nor a package a package.json on the importing file's directory chain declares, is the unresolved-import gap. It says
+ * module nor a package a package.json on the importing file's directory chain declares, is the unestablished-import gap. It says
  * whether that code holds any such import, so each handler that reaches one is known not to be clean, however many share it.
  */
 export declare function recordUnfollowedImportsInSearchedCode(files: readonly astns.SourceFile[], project: Project, snapshot: ProjectSnapshot, acc: ReachabilityAccumulator, compiler: AstCompiler, kinds?: SearchedGapKinds): boolean;
