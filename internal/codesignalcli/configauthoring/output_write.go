@@ -78,10 +78,10 @@ func writeSuggestOutput(repositoryRootDir, cleanOutput string, candidate []byte)
 // write. An ordinary write failure (read-only directory, out of disk space,
 // name too long) is SuggestDiagOutputInvalid; only discovery-result
 // serialization maps to SuggestDiagFailed.
-func writeSuggestCandidate(root, cleanOutput, outputPath, revisionSHA string, result projectmodel.RootDiscoveryResult, candidate []byte) (fail SuggestionResult, ok bool) {
+func writeSuggestCandidate(root, cleanOutput, outputPath string, outputSet bool, revisionSHA string, result projectmodel.RootDiscoveryResult, candidate []byte) (fail SuggestionResult, ok bool) {
 	exists, writeErr := writeSuggestOutput(root, cleanOutput, candidate)
 	if exists {
-		return suggestFailureAfterDiscovery(revisionSHA, result, SuggestDiagOutputExists, outputPath, "coach codesignal --suggest-project-config: --output target already exists"), false
+		return suggestFailureAfterDiscovery(revisionSHA, result, SuggestDiagOutputExists, outputPath, suggestTargetExistsMessage(outputSet)), false
 	}
 	if writeErr != nil {
 		return suggestFailureAfterDiscovery(revisionSHA, result, SuggestDiagOutputInvalid, outputPath, writeErr.Error()), false

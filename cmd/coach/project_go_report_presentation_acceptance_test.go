@@ -36,7 +36,7 @@ var _ = Describe("coach codesignal --project-config with the real Go project-lan
 			Expect(text).To(ContainSubstring("lifecycle: baseline"))
 			Expect(text).To(ContainSubstring("machine_evidence.importer: pkg/handlers"))
 			Expect(text).To(ContainSubstring("machine_evidence.importee: pkg/db"))
-			Expect(text).To(ContainSubstring("Project summary: active=1"))
+			Expect(text).To(ContainSubstring("Project summary (project findings only): active=1"))
 			Expect(text).To(ContainSubstring("Project coverage: phase=go_model_build, complete=true"))
 
 			By("asserting signals[] carries the same structured machine_evidence text shows, so a consumer reading only signals gets full parity")

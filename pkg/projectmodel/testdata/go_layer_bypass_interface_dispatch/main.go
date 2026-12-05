@@ -1,15 +1,14 @@
-package layerbypassunresolved
+package layerbypassinterface
 
 import (
 	"database/sql"
 	"net/http"
 
-	"example.com/layerbypassunresolved/service"
+	"example.com/layerbypassinterface/service"
 )
 
-// dbAccessor is implemented by more than one type, so a call through a
-// dbAccessor value cannot be resolved to a single concrete method
-// statically.
+// dbAccessor has two implementations that are both converted to it, so the
+// call through it may dispatch to either.
 type dbAccessor interface {
 	Query()
 }
@@ -21,11 +20,17 @@ func (realAccessor) Query() {
 	db.Query("SELECT 1")
 }
 
+type cachedAccessor struct{}
+
+func (cachedAccessor) Query() {}
+
 // Handler's only route to the pinned database sink is through the
-// interface-dispatched a.Query() call, which the call graph cannot resolve
-// to a CallFact.
+// interface-dispatched a.Query() call.
 func Handler(w http.ResponseWriter, r *http.Request) {
 	var a dbAccessor = realAccessor{}
+	if r == nil {
+		a = cachedAccessor{}
+	}
 	a.Query()
 	service.Unused()
 }

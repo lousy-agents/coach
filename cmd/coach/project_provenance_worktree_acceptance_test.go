@@ -63,6 +63,7 @@ var _ = Describe("coach codesignal --baseline TypeScript project provenance", La
 				installRealTypescriptCompiler(repo, true)
 
 				Expect(os.WriteFile(filepath.Join(repo, "bun.lock"), []byte("# bun lockfile\n"), 0o644)).To(Succeed())
+				runGitInRepo(repo, "add", "bun.lock")
 
 				report, rawJSON = runCoachBaselineProjectJSON(repo, "project.json")
 			})
@@ -135,6 +136,7 @@ var _ = Describe("coach codesignal --baseline TypeScript project provenance", La
 				installRealTypescriptCompiler(repo, true)
 
 				Expect(os.WriteFile(filepath.Join(repo, "package-lock.json"), []byte(`{"lockfileVersion":3}`), 0o644)).To(Succeed())
+				runGitInRepo(repo, "add", "package-lock.json")
 
 				report, _ = runCoachBaselineProjectJSON(repo, "project.json")
 			})

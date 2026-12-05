@@ -22,7 +22,7 @@ var _ = Describe("coach codesignal --suggest-project-config --output: the destin
 	It("refuses a destination whose parent directory does not exist, naming it", func() {
 		repo := suggestRepo()
 
-		_, stderr, exitCode := runCoachBinary(commandPath, repo, nil, "codesignal", "--baseline", "--suggest-project-config", "--output", "cfg/new.json")
+		_, stderr, exitCode := runCoachOnTerminal(repo, nil, "codesignal", "--baseline", "--suggest-project-config", "--output", "cfg/new.json")
 
 		Expect(exitCode).To(Equal(2))
 		Expect(string(stderr)).To(ContainSubstring(`parent directory \"cfg\" does not exist`))
@@ -33,7 +33,7 @@ var _ = Describe("coach codesignal --suggest-project-config --output: the destin
 		Expect(syscall.Mkfifo(filepath.Join(repo, "f.json"), 0o644)).To(Succeed())
 
 		start := time.Now()
-		_, stderr, exitCode := runCoachBinary(commandPath, repo, nil, "codesignal", "--baseline", "--suggest-project-config", "--output", "f.json")
+		_, stderr, exitCode := runCoachOnTerminal(repo, nil, "codesignal", "--baseline", "--suggest-project-config", "--output", "f.json")
 
 		Expect(exitCode).To(Equal(2))
 		Expect(string(stderr)).To(ContainSubstring("--output target already exists"))
@@ -44,7 +44,7 @@ var _ = Describe("coach codesignal --suggest-project-config --output: the destin
 		repo := suggestRepo()
 		name := "$(touch PWN)\nx.json"
 
-		_, stderr, exitCode := runCoachBinary(commandPath, repo, nil, "codesignal", "--baseline", "--suggest-project-config", "--output", name)
+		_, stderr, exitCode := runCoachOnTerminal(repo, nil, "codesignal", "--baseline", "--suggest-project-config", "--output", name)
 
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 		Expect(filepath.Join(repo, name)).To(BeARegularFile())

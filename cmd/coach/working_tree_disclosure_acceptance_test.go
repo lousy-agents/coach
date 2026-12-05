@@ -174,15 +174,17 @@ var _ = Describe("coach codesignal working tree disclosure", func() {
 		)
 	})
 
+	// An untracked file that is neither a source nor a configuration is not listed (gate 6, worktree_not_clean_scope_acceptance_test.go);
+	// a staged one is a change in the index and is.
 	When("uncommitted files exist but none is a supported language", func() {
 		DescribeTable("the CLI states that the working tree is not clean and does not say analyzable work was skipped",
 			func(mode, format string) {
 				repo := newTempGitRepo()
 				commitBenignHistory(repo)
-				writeUntrackedFile(repo, "notes.md", "# notes\n")
-				writeUntrackedFile(repo, "readme.txt", "hello\n")
-				porcelain := expectDirtyPorcelain(repo, "?? notes.md")
-				Expect(porcelain).To(ContainSubstring("?? readme.txt"))
+				stageWorktreeFile(repo, "notes.md", "# notes\n")
+				stageWorktreeFile(repo, "readme.txt", "hello\n")
+				porcelain := expectDirtyPorcelain(repo, "A  notes.md")
+				Expect(porcelain).To(ContainSubstring("A  readme.txt"))
 
 				stdout, stderr, exitCode := runWorkingTreeCodesignal(repo, mode, format)
 				Expect(exitCode).To(Equal(0), "stderr: %s\nstdout: %s", stderr, stdout)
@@ -280,8 +282,8 @@ var _ = Describe("coach codesignal working tree disclosure", func() {
 			func(mode, format, name, contents string) {
 				repo := newTempGitRepo()
 				commitGoProjectForDisclosure(repo)
-				writeUntrackedFile(repo, name, contents)
-				expectDirtyPorcelain(repo, "?? "+name)
+				stageWorktreeFile(repo, name, contents)
+				expectDirtyPorcelain(repo, "A  "+name)
 
 				stdout, stderr, exitCode := runWorkingTreeCodesignalWithProject(repo, mode, format)
 				Expect(exitCode).To(Equal(0), "stderr: %s\nstdout: %s", stderr, stdout)

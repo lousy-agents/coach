@@ -2,9 +2,9 @@ package sourcescope
 
 import "testing"
 
-// IsTestOnlyPath is handed to the project analysis and to the authoring preview. The Go project analysis prunes testdata
-// by itself, so a Go file there changes nothing for it; only the authoring preview's source list would change, so the
-// file-local label (isGoTestOnlyPath) and this answer differ on purpose until that is decided separately.
+// The Go project analysis prunes testdata by itself, so a Go file there changes nothing for it; only the authoring
+// preview's source list would change, so the file-local label (isGoTestOnlyPath) and this answer differ on purpose until
+// that is decided separately.
 func TestIsTestOnlyPathLeavesGoUnderTestdataToTheProjectAnalysis(t *testing.T) {
 	cases := []struct {
 		path               string

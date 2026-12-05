@@ -2,9 +2,17 @@ package codesignal
 
 import "github.com/lousy-agents/coach/pkg/domain"
 
+// BypassPhaseBounded marks a bypass-phase coverage whose search read everything it was asked to and followed direct calls
+// from the handler only, with at least one call left unfollowed. It maps to ProvenanceBounded when the phase is complete.
+const BypassPhaseBounded = "bounded"
+
+// ProvenanceBounded is the provenance value for a search that was limited by design and not cut short: distinct from
+// "incomplete", which is a budget or a layer the search could not use, and which fails --fail-on-incomplete-coverage.
+const ProvenanceBounded = "bounded"
+
 // mapCoveragePhase converts a phase-specific Coverage observation to one of
-// the four frozen D7 vocabulary strings: complete, incomplete, not_run,
-// not_requested.
+// the five frozen D7 vocabulary strings: complete, incomplete, not_run,
+// not_requested, and bounded for a TypeScript bypass search that read everything and followed only the handler's own body.
 //
 // scopeNil must be true when the corresponding side's ProjectScope is nil
 // (the analyzer never produced root_scopes for that revision). When scopeNil
@@ -17,6 +25,9 @@ func mapCoveragePhase(cov *domain.Coverage, scopeNil bool) string {
 	}
 	if cov.Phase == "not_requested" {
 		return "not_requested"
+	}
+	if cov.Phase == BypassPhaseBounded && cov.Complete {
+		return ProvenanceBounded
 	}
 	if scopeNil && hasDiagCode(cov, domain.DiagBackendUnavailable) {
 		return "not_run"

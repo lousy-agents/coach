@@ -1,10 +1,6 @@
 package codesignal
 
-import (
-	"strings"
-
-	"github.com/lousy-agents/coach/pkg/domain"
-)
+import "github.com/lousy-agents/coach/pkg/domain"
 
 // projectLifecycleIndeterminacy breaks the indeterminacy condition out per
 // cause so each degraded change can be attributed to the responsible side(s).
@@ -13,8 +9,13 @@ type projectLifecycleIndeterminacy struct {
 	headIncomplete   bool
 	baseIncomplete   bool
 	inconsistentBase bool
-	headRevision     string
-	baseRevision     string
+	// bypassHeadIncomplete and bypassBaseIncomplete are the bypass phase's own incompleteness: it degrades the lifecycle of
+	// architecture.layer_bypass findings and no other rule's, because a handler the search never entered can hide a bypass
+	// and cannot hide an import. They are not part of any().
+	bypassHeadIncomplete bool
+	bypassBaseIncomplete bool
+	headRevision         string
+	baseRevision         string
 }
 
 func (s projectLifecycleIndeterminacy) any() bool {
@@ -67,59 +68,16 @@ func projectLifecycleState(input Input) (state projectLifecycleIndeterminacy, di
 	if input.ProjectBaseAnalyzed && !completeProjectCoverage(input.BaseProjectCoverage) {
 		state.baseIncomplete = true
 	}
+	state.bypassHeadIncomplete = input.HeadBypassCoverage != nil && !input.HeadBypassCoverage.Complete
+	state.bypassBaseIncomplete = input.ProjectBaseAnalyzed && input.BaseBypassCoverage != nil && !input.BaseBypassCoverage.Complete
 	// Non-empty base observations without ProjectBaseAnalyzed are inconsistent.
 	// A non-nil empty slice is not: callers commonly initialize with make/append.
 	if !input.ProjectBaseAnalyzed && len(input.BaseProjectChanges) > 0 {
 		state.inconsistentBase = true
 	}
-	if input.ProjectCoverage != nil && !input.ProjectCoverage.Complete {
-		diagnostics = append(diagnostics, Diagnostic{
-			Kind:    DiagKindProjectCoverageIncomplete,
-			Message: "project analysis coverage is incomplete; project observations may be partial",
-		})
-	}
-	if state.any() {
-		diagnostics = append(diagnostics, Diagnostic{
-			Kind:    DiagKindProjectLifecycleIndeterminate,
-			Message: projectLifecycleDiagnosticMessage(input),
-		})
-	}
-	return state, diagnostics
+	return state, reportedCoverageDiagnostics(input, state)
 }
 
 func completeProjectCoverage(coverage *domain.Coverage) bool {
 	return coverage != nil && coverage.Complete
-}
-
-// The reasons the project_lifecycle_indeterminate diagnostic gives, one per side that cannot support a lifecycle claim.
-// BaseProjectCoverageIncomplete reads the base side's from the same constants.
-const (
-	headCoverageUnavailableReason = "head coverage unavailable"
-	headCoverageIncompleteReason  = "head coverage incomplete"
-	baseCoverageUnavailableReason = "base coverage unavailable"
-	baseCoverageIncompleteReason  = "base coverage incomplete"
-)
-
-func projectLifecycleDiagnosticMessage(input Input) string {
-	reasons := make([]string, 0, 2)
-	if input.ProjectCoverage == nil {
-		reasons = append(reasons, headCoverageUnavailableReason)
-	} else if !input.ProjectCoverage.Complete {
-		reasons = append(reasons, headCoverageIncompleteReason)
-	}
-	// Only blame the base side when a base model was analyzed or base
-	// observations were actually supplied. Baseline runs and head-only
-	// diffs never expect base coverage.
-	baseSideExpected := input.ProjectBaseAnalyzed || len(input.BaseProjectChanges) > 0
-	if baseSideExpected {
-		if !input.ProjectBaseAnalyzed || input.BaseProjectCoverage == nil {
-			reasons = append(reasons, baseCoverageUnavailableReason)
-		} else if !input.BaseProjectCoverage.Complete {
-			reasons = append(reasons, baseCoverageIncompleteReason)
-		}
-	}
-	if len(reasons) == 0 {
-		return "project lifecycle is indeterminate"
-	}
-	return "project lifecycle is indeterminate: " + strings.Join(reasons, "; ")
 }

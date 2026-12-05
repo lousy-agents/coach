@@ -161,5 +161,19 @@
     "path": "example/broken.tsx",
     "language": "tsx",
     "expected": "tsx_attribute_ampersand_genuine_error.expected.json"
+  },
+  {
+    "name": "ts_export_type_star",
+    "src": "ts_export_type_star.src",
+    "path": "example/index.ts",
+    "language": "typescript",
+    "expected": "ts_export_type_star.expected.json"
+  },
+  {
+    "name": "tsx_export_type_star_genuine_error",
+    "src": "tsx_export_type_star_genuine_error.src",
+    "path": "example/broken.tsx",
+    "language": "tsx",
+    "expected": "tsx_export_type_star_genuine_error.expected.json"
   }
 ]

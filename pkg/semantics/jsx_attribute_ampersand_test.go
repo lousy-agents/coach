@@ -19,7 +19,7 @@ func TestUpstreamStillRejectsAnAmpersandInAJSXAttributeString(t *testing.T) {
 	defer tree.Close()
 
 	if !tree.RootNode().HasError() {
-		t.Fatalf("the upstream grammar now accepts an ampersand and a letter in a JSX attribute string: delete the workaround in jsx_attribute_ampersand.go and its call in analyzer.go, and the rows that pin it (GitHub issue #1082)")
+		t.Fatalf("the upstream grammar now accepts an ampersand and a letter in a JSX attribute string: delete the workaround in jsx_attribute_ampersand.go and its call in parseSource, the rows that pin it, and its entry in the list of syntax recoveries in docs/cli-codesignal.md (GitHub issue #1082)")
 	}
 }
 

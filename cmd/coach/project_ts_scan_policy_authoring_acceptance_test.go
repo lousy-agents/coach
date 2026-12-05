@@ -199,12 +199,9 @@ var _ = Describe("coach codesignal (real scan): guided policy authoring guard le
 			Expect(string(stderr)).NotTo(ContainSubstring("Discovered TypeScript roots"), "a CompilerUnresolvedError must never reach the TypeScript-specific guided POLICY authoring session -- that is a different gap entirely")
 
 			lines := stderrLines(stderr)
-			Expect(lines).To(HaveLen(2+len(absentWordingLines)), "a compiler gap with no installable choice must never open the interactive compiler-setup prompt, but must say why nothing was offered; stderr: %s", stderr)
-			Expect(lines[2:]).To(Equal(absentWordingLines), "the wording for a project with no package.json follows the choices line: stderr: %s", stderr)
+			Expect(lines).To(HaveLen(6), "a compiler gap with no installable choice must never open the interactive compiler-setup prompt, but must say what to do instead; stderr: %s", stderr)
+			Expect(strings.Join(lines[1:], "\n")).To(Equal(undeclaredNumberedRoute), "a project with no package.json is told the numbered route, in place of the line that said nothing was executable: stderr: %s", stderr)
 			Expect(lines[0]).To(Equal("typescript_compiler_missing: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json"), "the existing remediation line must not change")
-			Expect(lines[1]).To(HavePrefix("coach codesignal: no compiler-setup choice is executable here: "), "AvailableSetupChoices computed a reason for every choice it ruled out; dropping them leaves the customer with a --check-project loop that re-reports the same gap and no way to break it. stderr: %s", stderr)
-			Expect(lines[1]).To(ContainSubstring("project_package ("), "the withheld project-package choice and its reason must reach the customer; stderr: %s", stderr)
-			Expect(lines[1]).To(ContainSubstring("project_mise ("), "the withheld mise scopes and their reasons must reach the customer; stderr: %s", stderr)
 		})
 	})
 
@@ -493,8 +490,8 @@ var _ = Describe("coach codesignal (real scan): the interactive compiler-setup o
 			Expect(string(stderr)).NotTo(ContainSubstring("TypeScript compiler setup:"), "a node_missing gap must never open the interactive compiler-setup menu, regardless of what checks.compiler independently offers")
 
 			lines := stderrLines(stderr)
-			Expect(lines).To(HaveLen(1), "stderr: %s", stderr)
 			Expect(lines[0]).To(Equal("node_missing: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json"))
+			Expect(strings.Join(lines[1:], "\n")).To(HavePrefix("coach codesignal: Coach runs on Node 24 or 26"), "only the Node remedy follows the gap line (gate 6, #282); stderr: %s", stderr)
 			Expect(miseInvocationsIncludeInstall(miseDir)).To(BeFalse(), "withholding the offer must never invoke `mise install`")
 		})
 	})
@@ -515,8 +512,8 @@ var _ = Describe("coach codesignal (real scan): the interactive compiler-setup o
 			Expect(string(stderr)).NotTo(ContainSubstring("TypeScript compiler setup:"), "a node_unsupported gap must never open the interactive compiler-setup menu either")
 
 			lines := stderrLines(stderr)
-			Expect(lines).To(HaveLen(1), "stderr: %s", stderr)
 			Expect(lines[0]).To(Equal("node_unsupported: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json"))
+			Expect(strings.Join(lines[1:], "\n")).To(HavePrefix("coach codesignal: Coach runs on Node 24 or 26"), "only the Node remedy follows the gap line (gate 6, #282); stderr: %s", stderr)
 			Expect(miseInvocationsIncludeInstall(miseDir)).To(BeFalse(), "withholding the offer must never invoke `mise install`")
 		})
 	})
@@ -611,7 +608,7 @@ var _ = Describe("coach codesignal: --no-interactive and a non-empty CI environm
 
 			Expect(exitCode).To(Equal(2), "stdout: %s stderr: %s", stdout, stderr)
 			Expect(stdout).To(BeEmpty(), "no candidate may be emitted when the guided session never ran")
-			Expect(string(stderr)).To(ContainSubstring("refusing to enter guided policy authoring"), "a non-interactive invocation must reuse the existing no-controlling-terminal refusal; stderr: %s", stderr)
+			Expect(string(stderr)).To(ContainSubstring("so Coach will not ask for or write a policy here. Run this once in a terminal: coach codesignal --baseline --project-language typescript --suggest-project-config. Then commit .lousy-agents/coach.json and rerun: coach codesignal --baseline."), "a non-interactive invocation is refused, and told the one terminal command and the commit that follows; stderr: %s", stderr)
 		},
 		Entry("a non-empty CI environment variable alone, no --no-interactive flag", nil, []string{"CI=1"}),
 		Entry("the --no-interactive flag alone, no CI environment variable", []string{"--no-interactive"}, nil),
