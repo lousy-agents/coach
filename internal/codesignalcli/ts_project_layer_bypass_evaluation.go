@@ -7,6 +7,10 @@ import (
 	"github.com/lousy-agents/coach/pkg/projectmodel"
 )
 
+// buildTypeScriptLayerBypass is the BuildTypeScriptLayerBypassFromModel seam evaluateLayerBypass calls, so a test can stop
+// the real search on its deadline, as buildGoLayerBypass lets a Go test stop it on its budget.
+var buildTypeScriptLayerBypass = projectmodel.BuildTypeScriptLayerBypassFromModel
+
 // evaluateLayerBypass folds bypassResult.Coverage into model.Coverage via
 // tsBypassCoverageForFold rather than verbatim: BuildTypeScriptLayerBypassFromModel
 // folds a routine, per-hop reachability gap into its own Coverage.Complete,
@@ -19,7 +23,7 @@ import (
 // left unfollowed and the search ran to the end. The incomplete-coverage warning is withheld only when such calls are the only
 // gap: an unentered handler keeps it, and so does a search cut short.
 func (b *tsProjectBackend) evaluateLayerBypass(ctx context.Context, model projectmodel.Model, bypassLayer projectmodel.BypassLayer, configDigest string) ([]codesignal.ProjectChange, []codesignal.Diagnostic, projectmodel.Coverage, projectmodel.Coverage) {
-	bypassResult := projectmodel.BuildTypeScriptLayerBypassFromModel(ctx, model, bypassLayer)
+	bypassResult := buildTypeScriptLayerBypass(ctx, model, bypassLayer)
 	bypassPhaseCoverage := tsBypassCoverageForFold(model.Coverage, bypassResult.Coverage)
 	diagnostics := model.Coverage.Diagnostics
 	foldedBypassCoverage := bypassPhaseCoverage
