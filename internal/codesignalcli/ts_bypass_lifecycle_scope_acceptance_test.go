@@ -46,7 +46,7 @@ func analyzeTSScopedDiff(dir, base, head string) *codesignal.Report {
 		Language:     "typescript",
 		Config:       tsScopedLifecycleConfigJSON,
 		ConfigDigest: projectconfig.Digest(tsScopedLifecycleConfigJSON),
-		Backend:      NewTSProjectBackend(),
+		Backend:      NewTSProjectBackend(publishedSources()),
 	}
 	report, err := AnalyzeChanges(context.Background(), dir, head, base, files, nil, nil, "all", nil, project)
 	Expect(err).NotTo(HaveOccurred())

@@ -78,6 +78,7 @@ type Check struct {
 
 	// RefusedProject is each project compiler that was refused, on a check that passes with a compiler of another origin.
 	RefusedProject []Refusal `json:"-"`
+
 	// MiseProvided is, for the runtime check, whether the Node on PATH is one mise installed: run through `mise exec`
 	// without activation, its npm is not on PATH for a bare install command.
 	MiseProvided bool `json:"-"`
