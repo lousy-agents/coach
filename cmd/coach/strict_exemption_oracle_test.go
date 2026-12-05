@@ -52,7 +52,9 @@ func checkStrictExemption(binary, workingDir string, env []string, args []string
 		return
 	}
 	head := report.ProjectProvenance.Head.Coverage
-	exemptCause := slices.ContainsFunc(report.ProjectCoverage.Diagnostics, func(d domain.Diagnostic) bool { return d.Code == domain.TSGapUnresolvedHandler })
+	exemptCause := slices.ContainsFunc(report.ProjectCoverage.Diagnostics, func(d domain.Diagnostic) bool {
+		return d.Code == domain.TSGapUnresolvedHandler || d.Code == domain.TSGapStandardLibrary
+	})
 	otherCause := slices.ContainsFunc(report.ProjectCoverage.Diagnostics, func(d domain.Diagnostic) bool {
 		return slices.Contains(otherBypassIncompletenessCodes, d.Code)
 	})

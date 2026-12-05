@@ -1,4 +1,4 @@
-import { isHandlerLike } from "./reachability-handler-like.js";
+import { readHandlers } from "./reachability-handler-like.js";
 import { arrayLikeHoldsCallable, hasHandlerType } from "./reachability-handler-type.js";
 import { isRoutePath } from "./reachability-route-path.js";
 /**
@@ -16,10 +16,9 @@ export function classifyUseCall(call, project, snapshot, compiler) {
         return undefined;
     const hasPath = call.arguments.length >= 1 && isRoutePath(call.arguments[0], ast);
     const handlers = hasPath ? call.arguments.slice(1) : call.arguments;
-    const leavesUnread = handlers.some((handler) => isHandlerLike(handler, project, snapshot, compiler, (value) => isUseHandler(value, project, compiler)));
-    if (hasPath && call.arguments.length >= 2)
-        return { handlersLeftUnread: leavesUnread };
-    return leavesUnread ? { handlersLeftUnread: true } : undefined;
+    const reading = readHandlers(handlers, project, snapshot, compiler, (value) => isUseHandler(value, project, compiler));
+    const registration = { handlersLeftUnread: reading.unread, handlersUndecided: reading.undecided };
+    return (hasPath && call.arguments.length >= 2) || reading.unread || reading.undecided ? registration : undefined;
 }
 /**
  * A name is a handler here when it resolves to a function with a body, or is typed as an array or tuple that holds one; a

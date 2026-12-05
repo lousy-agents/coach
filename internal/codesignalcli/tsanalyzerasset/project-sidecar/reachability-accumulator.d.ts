@@ -8,6 +8,7 @@ export declare class ReachabilityAccumulator {
     readonly seenSources: Set<string>;
     registrations: number;
     searchedRegistrations: number;
+    undecidedRegistrations: number;
     readonly uncleanSources: Set<string>;
     private readonly factKeys;
     private readonly seenGapSites;

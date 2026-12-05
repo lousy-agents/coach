@@ -1,5 +1,5 @@
-import { HANDLER_DEPTH_BOUND, arrayLiteralBehind, withoutWrappers } from "./reachability-callable-value.js";
-import { hasHandlerType, holdsHandlerPropertyByType } from "./reachability-handler-type.js";
+import { HANDLER_DEPTH_BOUND, arrayLiteralBehind, declaredWithType, withoutWrappers } from "./reachability-callable-value.js";
+import { hasHandlerType, hasLibraryDependentType, holdsHandlerPropertyByType } from "./reachability-handler-type.js";
 import { isCallToPackage } from "./reachability-package-call.js";
 /**
  * Whether an argument handed to a registration-shaped call is a handler the search left unread: a function written in place, a
@@ -15,18 +15,29 @@ import { isCallToPackage } from "./reachability-package-call.js";
  * and a value read past the depth bound, or one that throws, is read as unread.
  */
 export function isHandlerLike(argument, project, snapshot, compiler, leaf = (expression) => hasHandlerType(expression, project, compiler)) {
-    try {
-        return new HandlerReader(project, snapshot, compiler, leaf).judge(argument, 0);
+    return readHandlers([argument], project, snapshot, compiler, leaf).unread;
+}
+export function readHandlers(handlers, project, snapshot, compiler, leaf = (expression) => hasHandlerType(expression, project, compiler)) {
+    let undecided = false;
+    for (const handler of handlers) {
+        const reader = new HandlerReader(project, snapshot, compiler, leaf);
+        try {
+            if (reader.judge(handler, 0))
+                return { unread: true, undecided: false };
+        }
+        catch {
+            return { unread: true, undecided: false };
+        }
+        undecided = undecided || reader.undecided;
     }
-    catch {
-        return true;
-    }
+    return { unread: false, undecided };
 }
 class HandlerReader {
     project;
     snapshot;
     compiler;
     leaf;
+    undecided = false;
     visiting = new Set();
     constructor(project, snapshot, compiler, leaf) {
         this.project = project;
@@ -54,7 +65,11 @@ class HandlerReader {
     judgeNamed(expression, depth) {
         const operand = withoutWrappers(expression, this.compiler);
         const literal = arrayLiteralBehind(operand, this.project, this.compiler);
-        return (literal !== undefined && this.judgeArray(literal, depth)) || this.leaf(operand);
+        const handler = (literal !== undefined && this.judgeArray(literal, depth)) || this.leaf(operand);
+        const decidedByLiteral = literal !== undefined && !declaredWithType(operand, this.project, this.compiler);
+        if (!handler && !decidedByLiteral && !this.undecided)
+            this.undecided = hasLibraryDependentType(operand, this.project, this.compiler);
+        return handler;
     }
     judgeArray(literal, depth) {
         if (this.visiting.has(literal))

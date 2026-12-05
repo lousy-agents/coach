@@ -1,7 +1,7 @@
 import type * as astns from "typescript/unstable/ast";
 import type { Project } from "typescript/unstable/sync";
 
-import { isHandlerLike } from "./reachability-handler-like.js";
+import { readHandlers } from "./reachability-handler-like.js";
 import { arrayLikeHoldsCallable, hasHandlerType } from "./reachability-handler-type.js";
 import { isRoutePath } from "./reachability-route-path.js";
 import type { AstCompiler } from "./reachability-types.js";
@@ -11,6 +11,8 @@ import type { ProjectSnapshot } from "./vfs.js";
 export interface UnenteredRegistration {
   /** Whether a function the registration hands the framework is left unread, so that the search records the gap for it. */
   readonly handlersLeftUnread: boolean;
+  /** Whether no handler was found but one argument could not be judged for want of the standard library (see readHandlers). */
+  readonly handlersUndecided: boolean;
 }
 
 /**
@@ -27,9 +29,9 @@ export function classifyUseCall(call: astns.CallExpression, project: Project, sn
   if (!ast.isPropertyAccessExpression(callee) || !ast.isIdentifier(callee.name) || callee.name.text !== "use") return undefined;
   const hasPath = call.arguments.length >= 1 && isRoutePath(call.arguments[0], ast);
   const handlers = hasPath ? call.arguments.slice(1) : call.arguments;
-  const leavesUnread = handlers.some((handler) => isHandlerLike(handler, project, snapshot, compiler, (value) => isUseHandler(value, project, compiler)));
-  if (hasPath && call.arguments.length >= 2) return { handlersLeftUnread: leavesUnread };
-  return leavesUnread ? { handlersLeftUnread: true } : undefined;
+  const reading = readHandlers(handlers, project, snapshot, compiler, (value) => isUseHandler(value, project, compiler));
+  const registration = { handlersLeftUnread: reading.unread, handlersUndecided: reading.undecided };
+  return (hasPath && call.arguments.length >= 2) || reading.unread || reading.undecided ? registration : undefined;
 }
 
 /**

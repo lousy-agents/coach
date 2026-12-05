@@ -61,4 +61,29 @@ export function holdsHandlerPropertyByType(expression, project, compiler) {
     const type = project.checker.getTypeAtLocation(expression);
     return type !== undefined && holdsHandlerProperty(type, project, compiler, false, 0);
 }
+/**
+ * Whether a value has a type that only reads as nothing because the standard library is missing: the checker types an array as
+ * the empty object type and a Promise or Function as an error type named after what was written, and an object whose handler
+ * is one of those is judged by that handler. A value written as any is not one, and neither is an object with members or a call
+ * signature.
+ */
+export function hasLibraryDependentType(expression, project, compiler) {
+    const type = project.checker.getTypeAtLocation(expression);
+    if (type === undefined)
+        return false;
+    if (isLibraryDependent(type, project, compiler))
+        return true;
+    const property = project.checker.getPropertyOfType(type, "handler");
+    const propertyType = property === undefined ? undefined : project.checker.getTypeOfSymbol(property);
+    return propertyType !== undefined && isLibraryDependent(propertyType, project, compiler);
+}
+function isLibraryDependent(type, project, compiler) {
+    const text = project.checker.typeToString(type);
+    if ((type.flags & compiler.typeFlags.Any) !== 0)
+        return text !== "any";
+    return ((type.flags & compiler.typeFlags.Object) !== 0 &&
+        text === "{}" &&
+        project.checker.getPropertiesOfType(type).length === 0 &&
+        project.checker.getSignaturesOfType(type, compiler.signatureKind.Call).length === 0);
+}
 //# sourceMappingURL=reachability-handler-type.js.map

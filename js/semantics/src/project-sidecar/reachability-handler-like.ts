@@ -1,8 +1,8 @@
 import type * as astns from "typescript/unstable/ast";
 import type { Project } from "typescript/unstable/sync";
 
-import { HANDLER_DEPTH_BOUND, arrayLiteralBehind, withoutWrappers } from "./reachability-callable-value.js";
-import { hasHandlerType, holdsHandlerPropertyByType } from "./reachability-handler-type.js";
+import { HANDLER_DEPTH_BOUND, arrayLiteralBehind, declaredWithType, withoutWrappers } from "./reachability-callable-value.js";
+import { hasHandlerType, hasLibraryDependentType, holdsHandlerPropertyByType } from "./reachability-handler-type.js";
 import { isCallToPackage } from "./reachability-package-call.js";
 import type { AstCompiler } from "./reachability-types.js";
 import type { ProjectSnapshot } from "./vfs.js";
@@ -31,14 +31,38 @@ export function isHandlerLike(
   compiler: AstCompiler,
   leaf: HandlerLeaf = (expression) => hasHandlerType(expression, project, compiler),
 ): boolean {
-  try {
-    return new HandlerReader(project, snapshot, compiler, leaf).judge(argument, 0);
-  } catch {
-    return true;
+  return readHandlers([argument], project, snapshot, compiler, leaf).unread;
+}
+
+/** What reading the arguments of a registration found: one of them is a handler the search left unread, or none is and one is
+ * a value whose type reads as nothing only because the standard library is missing, so it could not be judged. */
+export interface HandlerReading {
+  readonly unread: boolean;
+  readonly undecided: boolean;
+}
+
+export function readHandlers(
+  handlers: readonly astns.Expression[],
+  project: Project,
+  snapshot: ProjectSnapshot,
+  compiler: AstCompiler,
+  leaf: HandlerLeaf = (expression) => hasHandlerType(expression, project, compiler),
+): HandlerReading {
+  let undecided = false;
+  for (const handler of handlers) {
+    const reader = new HandlerReader(project, snapshot, compiler, leaf);
+    try {
+      if (reader.judge(handler, 0)) return { unread: true, undecided: false };
+    } catch {
+      return { unread: true, undecided: false };
+    }
+    undecided = undecided || reader.undecided;
   }
+  return { unread: false, undecided };
 }
 
 class HandlerReader {
+  undecided = false;
   private readonly visiting = new Set<astns.Node>();
 
   constructor(
@@ -63,7 +87,10 @@ class HandlerReader {
   private judgeNamed(expression: astns.Expression, depth: number): boolean {
     const operand = withoutWrappers(expression, this.compiler);
     const literal = arrayLiteralBehind(operand, this.project, this.compiler);
-    return (literal !== undefined && this.judgeArray(literal, depth)) || this.leaf(operand);
+    const handler = (literal !== undefined && this.judgeArray(literal, depth)) || this.leaf(operand);
+    const decidedByLiteral = literal !== undefined && !declaredWithType(operand, this.project, this.compiler);
+    if (!handler && !decidedByLiteral && !this.undecided) this.undecided = hasLibraryDependentType(operand, this.project, this.compiler);
+    return handler;
   }
 
   private judgeArray(literal: astns.ArrayLiteralExpression, depth: number): boolean {

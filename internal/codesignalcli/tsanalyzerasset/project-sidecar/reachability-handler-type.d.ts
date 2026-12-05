@@ -20,4 +20,11 @@ export declare function hasHandlerType(expression: astns.Expression, project: Pr
 export declare function arrayLikeHoldsCallable(expression: astns.Expression, project: Project, compiler: AstCompiler, skipRouters?: boolean): boolean;
 /** Whether an object-typed value has a handler property of a type a framework runs, as a spread of an options object does. */
 export declare function holdsHandlerPropertyByType(expression: astns.Expression, project: Project, compiler: AstCompiler): boolean;
+/**
+ * Whether a value has a type that only reads as nothing because the standard library is missing: the checker types an array as
+ * the empty object type and a Promise or Function as an error type named after what was written, and an object whose handler
+ * is one of those is judged by that handler. A value written as any is not one, and neither is an object with members or a call
+ * signature.
+ */
+export declare function hasLibraryDependentType(expression: astns.Expression, project: Project, compiler: AstCompiler): boolean;
 //# sourceMappingURL=reachability-handler-type.d.ts.map

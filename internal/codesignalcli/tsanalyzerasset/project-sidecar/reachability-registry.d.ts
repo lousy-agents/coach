@@ -62,8 +62,9 @@ export declare const GAP_UNRESOLVED_HANDLER = "ts_reachability_unresolved_handle
 export declare const GAP_LOCAL_CALL_NOT_FOLLOWED = "ts_reachability_local_call_not_followed_gap";
 export declare const GAP_TYPE_ONLY = "ts_reachability_type_only_gap";
 export declare const GAP_UNRESOLVED_TYPE = "ts_reachability_unresolved_type_gap";
+export declare const GAP_STANDARD_LIBRARY = "ts_reachability_standard_library_gap";
 /** Every REACHABILITY_GAP_DIAGNOSTIC_CODES member above, for the Go-side
  * parity test to enumerate (see the doc comment above). */
-export declare const REACHABILITY_GAP_DIAGNOSTIC_CODES: readonly ["ts_reachability_dynamic_import_gap", "ts_reachability_unresolved_handler_gap", "ts_reachability_local_call_not_followed_gap", "ts_reachability_type_only_gap", "ts_reachability_unresolved_type_gap"];
+export declare const REACHABILITY_GAP_DIAGNOSTIC_CODES: readonly ["ts_reachability_dynamic_import_gap", "ts_reachability_unresolved_handler_gap", "ts_reachability_local_call_not_followed_gap", "ts_reachability_type_only_gap", "ts_reachability_unresolved_type_gap", "ts_reachability_standard_library_gap"];
 export {};
 //# sourceMappingURL=reachability-registry.d.ts.map

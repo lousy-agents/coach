@@ -6,6 +6,8 @@ import type { ProjectSnapshot } from "./vfs.js";
 export interface UnenteredRegistration {
     /** Whether a function the registration hands the framework is left unread, so that the search records the gap for it. */
     readonly handlersLeftUnread: boolean;
+    /** Whether no handler was found but one argument could not be judged for want of the standard library (see readHandlers). */
+    readonly handlersUndecided: boolean;
 }
 /**
  * A use call is a registration when it has a route path and a handler, as before, or when it hands the framework a function. It

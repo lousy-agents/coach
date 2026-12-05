@@ -19,4 +19,11 @@ export type HandlerLeaf = (expression: astns.Expression) => boolean;
  * and a value read past the depth bound, or one that throws, is read as unread.
  */
 export declare function isHandlerLike(argument: astns.Expression, project: Project, snapshot: ProjectSnapshot, compiler: AstCompiler, leaf?: HandlerLeaf): boolean;
+/** What reading the arguments of a registration found: one of them is a handler the search left unread, or none is and one is
+ * a value whose type reads as nothing only because the standard library is missing, so it could not be judged. */
+export interface HandlerReading {
+    readonly unread: boolean;
+    readonly undecided: boolean;
+}
+export declare function readHandlers(handlers: readonly astns.Expression[], project: Project, snapshot: ProjectSnapshot, compiler: AstCompiler, leaf?: HandlerLeaf): HandlerReading;
 //# sourceMappingURL=reachability-handler-like.d.ts.map

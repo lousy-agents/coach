@@ -1,4 +1,4 @@
-import { isHandlerLike } from "./reachability-handler-like.js";
+import { readHandlers } from "./reachability-handler-like.js";
 import { isRoutePath } from "./reachability-route-path.js";
 import { receiverHasMethod, routeShapedCallee } from "./reachability-routes.js";
 import { ROUTE_REGISTRATION_METHODS } from "./reachability-registry.js";
@@ -24,10 +24,11 @@ export function classifyUnenteredRegistration(call, project, snapshot, compiler)
     if (handlers === undefined)
         return undefined;
     const unread = unreadIfHandler(handlers.arguments, project, snapshot, compiler);
-    return handlers.countsWithoutHandler || unread.handlersLeftUnread ? unread : undefined;
+    return handlers.countsWithoutHandler || unread.handlersLeftUnread || unread.handlersUndecided ? unread : undefined;
 }
 function unreadIfHandler(handlers, project, snapshot, compiler) {
-    return { handlersLeftUnread: handlers.some((handler) => isHandlerLike(handler, project, snapshot, compiler)) };
+    const reading = readHandlers(handlers, project, snapshot, compiler);
+    return { handlersLeftUnread: reading.unread, handlersUndecided: reading.undecided };
 }
 /** The route call that takes an options object holding a handler, as in fastify.route({ method, url, handler }). */
 function routeOptionsHandlers(call, ast) {

@@ -20,6 +20,7 @@ export class ReachabilityAccumulator {
   readonly seenSources: Set<string>;
   registrations = 0;
   searchedRegistrations = 0;
+  undecidedRegistrations = 0;
   readonly uncleanSources: Set<string>;
   private readonly factKeys: Set<string>;
   private readonly seenGapSites: Set<string>;
