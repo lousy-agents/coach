@@ -3,9 +3,10 @@ import type { Project } from "typescript/unstable/sync";
 
 import type { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import type { AstCompiler } from "./reachability-types.js";
-import { classifyCalleeGap, gapDiagnosticInfo } from "./reachability-gaps.js";
+import { classifyCalleeGap, dynamicImportBehind, gapDiagnosticInfo } from "./reachability-gaps.js";
 import { isUnfollowedLocalCallee, sinkIdForDeclaration } from "./reachability-sink.js";
 import { GAP_LOCAL_CALL_NOT_FOLLOWED } from "./reachability-registry.js";
+import { DYNAMIC_IMPORT_IN_SEARCHED_CODE } from "./reachability-searched-imports.js";
 import type { ProjectSnapshot } from "./vfs.js";
 
 export function walkSourceForReachability(
@@ -47,7 +48,9 @@ function handleCallInSource(
   if (gap) {
     const { code, message } = gapDiagnosticInfo(gap);
     acc.recordUncleanSource(sourceId);
-    acc.recordGap(code, message, call, sf, snapshot);
+    const behind = gap === "dynamic_import" ? dynamicImportBehind(call, project, compiler.ast) : undefined;
+    if (behind) acc.recordGap(code, DYNAMIC_IMPORT_IN_SEARCHED_CODE, behind, behind.getSourceFile(), snapshot);
+    else acc.recordGap(code, message, call, sf, snapshot);
     return;
   }
   if (declNode && isUnfollowedLocalCallee(declNode, snapshot, compiler.ast)) {

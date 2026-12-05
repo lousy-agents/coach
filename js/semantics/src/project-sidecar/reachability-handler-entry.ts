@@ -5,6 +5,7 @@ import { siteOf, type ReachabilityAccumulator } from "./reachability-accumulator
 import { containsDynamicImport } from "./reachability-dynamic.js";
 import type { AstCompiler } from "./reachability-types.js";
 import { GAP_DYNAMIC_IMPORT, GAP_UNRESOLVED_HANDLER } from "./reachability-registry.js";
+import { recordDynamicImportsInSearchedCode } from "./reachability-searched-imports.js";
 import { walkSourceForReachability } from "./reachability-walk.js";
 import type { ProjectSnapshot } from "./vfs.js";
 
@@ -25,6 +26,9 @@ export function enterHandler(
     const sourceId = functionSourceId(fn, snapshot);
     if (sourceId && acc.noteSource(sourceId)) {
       walkSourceForReachability(fn, sourceId, acc, snapshot, project, compiler);
+    }
+    if (sourceId && recordDynamicImportsInSearchedCode([sf, fn.getSourceFile()], project, snapshot, acc, compiler)) {
+      acc.recordUncleanSource(sourceId);
     }
     return sourceId;
   }
