@@ -39,7 +39,7 @@ var _ = Describe("coach codesignal says on its first screen which calls a Go lay
 		scanned := lab.scanIn(true, os.Environ())
 		header := firstScreen(string(scanned.stdout))
 
-		Expect(header).To(ContainSubstring(baseOnlyHeadline(scanned.base)))
+		Expect(header).To(ContainSubstring(scopedBaseHeadline(scanned.base)), "the base cannot build its call graph, which changes only layer-bypass findings (#1211)")
 		Expect(strings.Index(header, goBypassBoundLine)).To(BeNumerically(">", strings.Index(header, "  cause:")), "got %s", header)
 		Expect(coverageBlock(string(scanned.stdout))).NotTo(ContainSubstring(goBypassBoundLine), "the bound is not one of the base's causes")
 	})

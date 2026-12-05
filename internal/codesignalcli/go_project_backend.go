@@ -155,6 +155,8 @@ func (b *goProjectBackend) Analyze(ctx context.Context, req ProjectBackendReques
 		HeadDiagnostics: head.diagnostics,
 		HeadCoverage:    &head.coverage,
 
+		HeadBypassCoverage: head.bypassCoverage,
+
 		HeadLayerMembership: head.membership,
 	}
 	if hasBypassLayer {
@@ -171,6 +173,7 @@ func (b *goProjectBackend) Analyze(ctx context.Context, req ProjectBackendReques
 	result.BaseChanges = base.changes
 	result.BaseDiagnostics = base.diagnostics
 	result.BaseCoverage = &base.coverage
+	result.BaseBypassCoverage = base.bypassCoverage
 	result.BaseLayerMembership = base.membership
 	result.BaseAnalyzed = true
 	return result, nil
@@ -185,7 +188,9 @@ type goRevisionEvaluation struct {
 	changes     []codesignal.ProjectChange
 	diagnostics []codesignal.Diagnostic
 	coverage    projectmodel.Coverage
-	membership  *projectmodel.LayerMembership
+	// bypassCoverage is the layer-bypass search's own coverage, nil when the policy sets no required_layer.
+	bypassCoverage *projectmodel.Coverage
+	membership     *projectmodel.LayerMembership
 	// emptyRoots is what the message of project_roots_empty names when no file was seen (see observeEmptyGoRoots).
 	emptyRoots goEmptyRootsObservation
 }
@@ -202,13 +207,11 @@ type goRevisionEvaluation struct {
 // EvaluateGoLayerBypass's diagnostics are not discarded: its
 // project_layer_bypass_coverage_incomplete diagnostic must reach the
 // report, so it is returned alongside the ProjectChanges.
-// LayerBypassResult.Coverage is folded into the returned Coverage via
-// combineProjectCoverage so an incomplete bypass search degrades the
-// project's overall Coverage.Complete -- and therefore
-// projectLifecycleState's lifecycle-unknown gate (pkg/codesignal/project_lifecycle_state.go)
-// -- exactly like any other incomplete project-model phase, rather than
-// silently reporting a "resolved"/"introduced"/"existing" claim on a witness
-// that only disappeared because the search was truncated.
+// LayerBypassResult.Coverage is returned whole as the bypass phase's own
+// coverage, which degrades the lifecycle of layer-bypass witnesses and the
+// reported coverage, and is folded into the returned Coverage through
+// bypassCoverageForFold, so only a cause the layer rules share degrades
+// every finding's lifecycle (#1211).
 func (b *goProjectBackend) evaluateRevision(ctx context.Context, open SnapshotOpener, dir, revision string, roots []string, policy codesignal.LayerPolicy, bypassLayer projectmodel.BypassLayer, hasBypassLayer bool, configDigest string, memo *projectmodel.GoAnalysisMemo, testOnly func(path string) bool, includesTests bool) (goRevisionEvaluation, error) {
 	snapshot, err := open(dir, revision)
 	if err != nil {
@@ -236,6 +239,7 @@ func (b *goProjectBackend) evaluateRevision(ctx context.Context, open SnapshotOp
 	changes, _ := codesignal.EvaluateGoLayerViolations(model, policy, goLayerRuleVersion, goLayerBackendVersion, configDigest)
 	coverage := model.Coverage
 	var diagnostics []codesignal.Diagnostic
+	var bypassCoverage *projectmodel.Coverage
 
 	if hasBypassLayer {
 		bypassResult, err := buildGoLayerBypass(ctx, snapshot, projectmodel.LayerBypassOptions{
@@ -250,14 +254,16 @@ func (b *goProjectBackend) evaluateRevision(ctx context.Context, open SnapshotOp
 		bypassChanges, bypassDiagnostics := codesignal.EvaluateGoLayerBypass(bypassResult, goBypassRuleVersion, goBypassBackendVersion, configDigest)
 		changes = append(changes, bypassChanges...)
 		diagnostics = append(diagnostics, bypassDiagnostics...)
-		coverage = combineProjectCoverage(coverage, bypassResult.Coverage)
+		coverage = combineProjectCoverage(coverage, bypassCoverageForFold(bypassResult.Coverage))
+		bypassCoverage = &bypassResult.Coverage
 	}
 
 	return goRevisionEvaluation{
-		changes:     changes,
-		diagnostics: diagnostics,
-		coverage:    coverage,
-		membership:  projectmodel.GoLayerMembership(model, roots, projectScopePolicyFromConfig(nil, policy).Layers),
+		changes:        changes,
+		diagnostics:    diagnostics,
+		coverage:       coverage,
+		bypassCoverage: bypassCoverage,
+		membership:     projectmodel.GoLayerMembership(model, roots, projectScopePolicyFromConfig(nil, policy).Layers),
 
 		emptyRoots: observeEmptyGoRoots(snapshot, coverage, roots),
 	}, nil

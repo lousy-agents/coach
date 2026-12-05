@@ -9,6 +9,8 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"github.com/lousy-agents/coach/pkg/codesignal"
 )
 
 const handlersRegisteringAFunction = "package handlers\n\nimport (\n\t\"net/http\"\n\n\t\"example.com/app/pkg/db\"\n)\n\nfunc Use(w http.ResponseWriter, r *http.Request) {\n\t_ = db.Name\n}\n\nfunc Register() {\n\thttp.HandleFunc(\"/\", Use)\n}\n"
@@ -60,6 +62,14 @@ func healthyFirstScreenLab() firstScreenLab {
 		"pkg/db/d.go":              dbPackageFile,
 		"pkg/service/s.go":         firstScreenService,
 	}}
+}
+
+// firstScreenLabWithUnparsedSource is the healthy lab plus a Go file that does not parse, a cause that can hide an import,
+// so it leaves the layer violation's lifecycle unknown.
+func firstScreenLabWithUnparsedSource() firstScreenLab {
+	lab := healthyFirstScreenLab()
+	lab.files["pkg/broken/broken.go"] = "package broken\n\nfunc Broken( {\n"
+	return lab
 }
 
 // scan commits the lab and returns coach's output for one mode: the baseline of the head, or the diff from a base
@@ -138,7 +148,7 @@ var _ = Describe("coach codesignal says on its first screen whether project cove
 
 	DescribeTable("the project summary accounts for the findings whose lifecycle coverage made unknown",
 		func(diff bool) {
-			stdout, _ := healthyFirstScreenLab().scan(diff, onlyGitOnPath())
+			stdout, _ := firstScreenLabWithUnparsedSource().scan(diff, os.Environ())
 
 			Expect(projectSummaryLine.FindString(string(stdout))).To(And(ContainSubstring("active=1"), ContainSubstring("unknown=1")))
 		},
@@ -146,18 +156,33 @@ var _ = Describe("coach codesignal says on its first screen whether project cove
 		Entry("--base", true),
 	)
 
+	DescribeTable("a layer violation keeps its lifecycle when only the layer-bypass search could not run, because the Go toolchain is missing (#1211)",
+		func(diff bool) {
+			stdout, _ := healthyFirstScreenLab().scan(diff, onlyGitOnPath())
+			header := firstScreen(string(stdout))
+
+			Expect(projectSummaryLine.FindString(string(stdout))).To(And(ContainSubstring("active=1"), ContainSubstring("unknown=0")))
+			Expect(header).To(ContainSubstring("not evaluated: architecture.layer_bypass"), "the first screen still discloses the search that did not run")
+			Expect(header).NotTo(ContainSubstring(codesignal.LayerViolationRuleID), "the import rule ran")
+		},
+		Entry("--baseline", false),
+		Entry("--base", true),
+	)
+
 	DescribeTable("the JSON project_summary carries unknown_changes beside the other counters",
-		func(diff bool, environment func() []string, want float64) {
-			stdout, _ := healthyFirstScreenLab().scan(diff, environment(), "--format=json")
+		func(diff bool, lab func() firstScreenLab, environment func() []string, want float64) {
+			stdout, _ := lab().scan(diff, environment(), "--format=json")
 
 			summary := decodedProjectSummary(stdout)
 			Expect(summary).To(HaveKeyWithValue("unknown_changes", want))
 			Expect(summary).To(And(HaveKey("active_changes"), HaveKey("baseline_changes")), "the existing counters stay")
 		},
-		Entry("--baseline, go missing", false, onlyGitOnPath, float64(1)),
-		Entry("--base, go missing", true, onlyGitOnPath, float64(1)),
-		Entry("--baseline, healthy", false, os.Environ, float64(0)),
-		Entry("--base, healthy", true, os.Environ, float64(0)),
+		Entry("--baseline, a Go file that does not parse", false, firstScreenLabWithUnparsedSource, os.Environ, float64(1)),
+		Entry("--base, a Go file that does not parse", true, firstScreenLabWithUnparsedSource, os.Environ, float64(1)),
+		Entry("--baseline, go missing", false, healthyFirstScreenLab, onlyGitOnPath, float64(0)),
+		Entry("--base, go missing", true, healthyFirstScreenLab, onlyGitOnPath, float64(0)),
+		Entry("--baseline, healthy", false, healthyFirstScreenLab, os.Environ, float64(0)),
+		Entry("--base, healthy", true, healthyFirstScreenLab, os.Environ, float64(0)),
 	)
 
 	It("names the base, says why lifecycle is unknown and names the base's own cause, when only the base's coverage is incomplete (#962)", func() {
@@ -166,7 +191,7 @@ var _ = Describe("coach codesignal says on its first screen whether project cove
 		scanned := lab.scanIn(true, os.Environ())
 		block := coverageBlock(string(scanned.stdout))
 
-		Expect(block).To(HavePrefix(baseOnlyHeadline(scanned.base) + "\n  cause: project_callgraph_build_failed, project_layer_bypass_source_load_failed: go.mod requires Go 1.99 or later"))
+		Expect(block).To(HavePrefix(scopedBaseHeadline(scanned.base)+"\n  cause: project_callgraph_build_failed, project_layer_bypass_source_load_failed: go.mod requires Go 1.99 or later"), "the base cannot build its call graph, which changes only layer-bypass findings (#1211)")
 		Expect(block).NotTo(ContainSubstring("to see why"), "the report carries the base's cause, so the first screen names it instead of pointing at a scan of the base")
 		Expect(block).NotTo(ContainSubstring("(err:"), "the raw error of the failed tool is left to the JSON report, nested parentheses and all")
 	})
@@ -249,7 +274,7 @@ var _ = Describe("coach codesignal says on its first screen whether project cove
 		scanned := lab.scanIn(true, os.Environ())
 		block := coverageBlock(string(scanned.stdout))
 
-		Expect(block).To(HavePrefix(baseOnlyHeadline(scanned.base) + "\n  cause: project_callgraph_build_failed, project_layer_bypass_source_load_failed: go.mod requires Go 1.99 or later"))
+		Expect(block).To(HavePrefix(scopedBaseHeadline(scanned.base)+"\n  cause: project_callgraph_build_failed, project_layer_bypass_source_load_failed: go.mod requires Go 1.99 or later"), "the base cannot build its call graph, which changes only layer-bypass findings (#1211)")
 		Expect(block).NotTo(ContainSubstring("not evaluated:"), "the head evaluated every rule")
 		Expect(block).NotTo(ContainSubstring("project_call_unresolved"), "a routine call diagnostic of the base is no cause")
 		Expect(block).NotTo(ContainSubstring("to see why"), "the report carries the base's cause, so the first screen names it")
