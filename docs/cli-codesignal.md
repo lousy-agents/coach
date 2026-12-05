@@ -1784,7 +1784,7 @@ When only search causes are present, `architecture.layer_violation` findings kee
 | `ts_sidecar_timeout` | model | `architecture.layer_bypass`, `architecture.layer_violation` |
 | `ts_source_file_missing` | model | `architecture.layer_bypass`, `architecture.layer_violation` |
 
-A declared Go root whose `go.mod` or `go.work` does not parse is reported as `project_root_invalid`, and it leaves project coverage incomplete even when the other roots load, because nothing under it was analysed: the first screen names it, the verdict is qualified, and `--fail-on-incomplete-coverage` exits `3`. Findings from the roots that loaded are still reported. On a diff, a finding inside a root that loaded also reads lifecycle unknown while another root fails to load.
+A declared Go root whose `go.mod` or `go.work` does not parse is reported as `project_root_invalid`, and it leaves project coverage incomplete even when the other roots load, because nothing under it was analysed: the first screen names it, the verdict is qualified, and `--fail-on-incomplete-coverage` exits `3`. Findings from the roots that loaded are still reported, but their lifecycle (new/existing/resolved) reads unknown while another root fails to load, with `--base` and `--baseline` alike. A `go.mod` or `go.work` that does not parse outside every declared root, such as one above them, is not part of the declared project: it is listed as a project diagnostic and leaves coverage complete, unless a `required_layer`'s package load reads it and fails, which reads incomplete through `project_callgraph_build_failed`.
 
 
 ## Signed archive without mise
