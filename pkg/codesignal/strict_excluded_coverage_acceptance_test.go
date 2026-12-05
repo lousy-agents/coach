@@ -1,10 +1,13 @@
 package codesignal_test
 
 import (
+	"encoding/json"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
 	"github.com/lousy-agents/coach/pkg/codesignal"
+	"github.com/lousy-agents/coach/pkg/domain"
 )
 
 var _ = Describe("RequiredCoverageIncomplete for a bypass phase incomplete only for causes the strict flag does not fail on", func() {
@@ -45,4 +48,28 @@ var _ = Describe("RequiredCoverageIncomplete for a bypass phase incomplete only 
 	It("reads a nil report as neither", func() {
 		Expect(codesignal.StrictFlagSkippedUnreadHandlers(nil)).To(BeFalse())
 	})
+
+	DescribeTable("the provenance carries bypass_strict_exempt only for an incomplete bypass phase",
+		func(bypass domain.Coverage, wantMark bool) {
+			report := build(codesignal.Options{ProjectEnabled: true, Baseline: true}, codesignal.Input{
+				Language:               "typescript",
+				Scope:                  codesignal.Scope{Revision: "HEAD_SHA"},
+				HeadProjectScope:       ref(headProjectScope()),
+				HeadModelCoverage:      ref(completeCoverage("model")),
+				HeadBypassCoverage:     &bypass,
+				HeadBypassStrictExempt: true,
+				ProjectCoverage:        &domain.Coverage{Phase: "full", Complete: true},
+			})
+
+			_, present := extractHeadCoverage(report)["bypass_strict_exempt"]
+			Expect(present).To(Equal(wantMark))
+			if present {
+				var mark bool
+				Expect(json.Unmarshal(extractHeadCoverage(report)["bypass_strict_exempt"], &mark)).To(Succeed())
+				Expect(mark).To(BeTrue())
+			}
+		},
+		Entry("incomplete", incompleteCoverage("bypass"), true),
+		Entry("complete", completeCoverage("bypass"), false),
+	)
 })
