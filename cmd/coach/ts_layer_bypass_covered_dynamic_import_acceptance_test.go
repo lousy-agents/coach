@@ -279,6 +279,16 @@ var _ = Describe("coach codesignal --project-language typescript reads a handler
 		expectIncomplete(report, exitCode, 1)
 	})
 
+	It("records the gap when the handler's file loads the module holding the import() through a literal require() (F2)", func() {
+		report, exitCode := scan(map[string]string{
+			"pkg/util/users.ts":  coveredImportUsersModule,
+			"pkg/util/loader.ts": "export async function load(): Promise<unknown> {\n  return (await import(\"./users\")).f();\n}\n",
+			"pkg/handlers/h.ts":  coveredImportHandlerFile("declare function require(id: string): any;\nconst loader = require(\"../util/loader\");\n", "  await loader.load();\n"),
+		})
+
+		expectIncomplete(report, exitCode, 1)
+	})
+
 	DescribeTable("records one gap per import(), not one per handler that reaches it",
 		func(files map[string]string) {
 			report, exitCode := scan(files)
@@ -345,6 +355,21 @@ var _ = Describe("coach codesignal --project-language typescript reads a handler
 		Entry("a static import of the module, with no import() (X5)", map[string]string{
 			"pkg/util/users.ts": coveredImportUsersModule,
 			"pkg/handlers/h.ts": coveredImportHandlerFile("import { f } from \"../util/users\";\n", "  console.log(f);\n"),
+		}, "complete"),
+		Entry("a require() whose specifier is not a literal, of a module holding an import()", map[string]string{
+			"pkg/util/users.ts":  coveredImportUsersModule,
+			"pkg/util/loader.ts": "export async function load(): Promise<unknown> {\n  return (await import(\"./users\")).f();\n}\n",
+			"pkg/handlers/h.ts":  coveredImportHandlerFile("declare function require(id: string): any;\nconst where = \"../util/loader\";\nconst loader = require(where);\n", "  await loader.load();\n"),
+		}, "complete"),
+		Entry("a function other than require() called with the literal path of a module holding an import()", map[string]string{
+			"pkg/util/users.ts":  coveredImportUsersModule,
+			"pkg/util/loader.ts": "export async function load(): Promise<unknown> {\n  return (await import(\"./users\")).f();\n}\n",
+			"pkg/handlers/h.ts":  coveredImportHandlerFile("declare function fetchText(url: string): string;\nconst page = fetchText(\"../util/loader\");\n", "  console.log(page);\n"),
+		}, "complete"),
+		Entry("a require() with a second argument after the literal path of a module holding an import()", map[string]string{
+			"pkg/util/users.ts":  coveredImportUsersModule,
+			"pkg/util/loader.ts": "export async function load(): Promise<unknown> {\n  return (await import(\"./users\")).f();\n}\n",
+			"pkg/handlers/h.ts":  coveredImportHandlerFile("declare function require(id: string, options?: unknown): any;\nconst loader = require(\"../util/loader\", {});\n", "  console.log(loader);\n"),
 		}, "complete"),
 		Entry("an import() in a file nothing imports (T4)", map[string]string{
 			"pkg/util/users.ts":      coveredImportUsersModule,
