@@ -1,6 +1,7 @@
 import { siteOf } from "./reachability-accumulator.js";
 import { containsDynamicImport } from "./reachability-dynamic.js";
 import { GAP_DYNAMIC_IMPORT, GAP_UNRESOLVED_HANDLER } from "./reachability-registry.js";
+import { recordDynamicImportsInSearchedCode } from "./reachability-searched-imports.js";
 import { walkSourceForReachability } from "./reachability-walk.js";
 /** Enters one handler node a registration hands the search: walks the function it names, or records why it could not. */
 export function enterHandler(handler, sf, project, snapshot, acc, compiler) {
@@ -10,6 +11,7 @@ export function enterHandler(handler, sf, project, snapshot, acc, compiler) {
         if (sourceId && acc.noteSource(sourceId)) {
             walkSourceForReachability(fn, sourceId, acc, snapshot, project, compiler);
         }
+        recordDynamicImportsInSearchedCode(sf, project, snapshot, acc, compiler);
         return;
     }
     if (containsDynamicImport(handler, compiler.ast)) {

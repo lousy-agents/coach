@@ -8,8 +8,11 @@ export declare class ReachabilityAccumulator {
     readonly seenSources: Set<string>;
     private readonly factKeys;
     private readonly seenGapSites;
+    private readonly searchedFiles;
     constructor(seenSources: Set<string>, factKeys: Set<string>, seenGapSites: Set<string>);
     noteSource(sourceId: string): boolean;
+    /** Whether path is new to the files scanned for code searched on a handler's behalf, noting it if so. */
+    noteSearchedFile(path: string): boolean;
     recordFact(sourceId: string, sinkId: string): void;
     recordGap(code: string, message: string, node: astns.Node, sf: astns.SourceFile, snapshot: ProjectSnapshot): void;
 }

@@ -7,6 +7,7 @@ export class ReachabilityAccumulator {
     seenSources;
     factKeys;
     seenGapSites;
+    searchedFiles = new Set();
     constructor(seenSources, factKeys, seenGapSites) {
         this.seenSources = seenSources;
         this.factKeys = factKeys;
@@ -16,6 +17,13 @@ export class ReachabilityAccumulator {
         if (this.seenSources.has(sourceId))
             return false;
         this.seenSources.add(sourceId);
+        return true;
+    }
+    /** Whether path is new to the files scanned for code searched on a handler's behalf, noting it if so. */
+    noteSearchedFile(path) {
+        if (this.searchedFiles.has(path))
+            return false;
+        this.searchedFiles.add(path);
         return true;
     }
     recordFact(sourceId, sinkId) {

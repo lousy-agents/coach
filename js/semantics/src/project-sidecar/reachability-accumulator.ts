@@ -20,6 +20,7 @@ export class ReachabilityAccumulator {
   readonly seenSources: Set<string>;
   private readonly factKeys: Set<string>;
   private readonly seenGapSites: Set<string>;
+  private readonly searchedFiles = new Set<string>();
 
   constructor(seenSources: Set<string>, factKeys: Set<string>, seenGapSites: Set<string>) {
     this.seenSources = seenSources;
@@ -30,6 +31,13 @@ export class ReachabilityAccumulator {
   noteSource(sourceId: string): boolean {
     if (this.seenSources.has(sourceId)) return false;
     this.seenSources.add(sourceId);
+    return true;
+  }
+
+  /** Whether path is new to the files scanned for code searched on a handler's behalf, noting it if so. */
+  noteSearchedFile(path: string): boolean {
+    if (this.searchedFiles.has(path)) return false;
+    this.searchedFiles.add(path);
     return true;
   }
 
