@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -25,15 +26,38 @@ func TestTheGoWorkAmbiguousFallbackKeepsTheFilesAnalysedAndNamesBothEdits(t *tes
 	}
 }
 
+// tscCommand finds the compiler command as a word, so a message that names a tsconfig is not read as naming the command.
+var tscCommand = regexp.MustCompile(`\btsc\b`)
+
+func TestTheTscGuardFindsTheCommandAndNotATsconfig(t *testing.T) {
+	for text, want := range map[string]bool{
+		"Run tsc.":                      true,
+		"Run tsc --noEmit.":             true,
+		"Run npx tsc.":                  true,
+		"Run `tsc`.":                    true,
+		"Check tsc's output.":           true,
+		"listed by a tsconfig":          false,
+		"edit tsconfig.json":            false,
+		"a tsconfig.base.json it names": false,
+	} {
+		if got := tscCommand.MatchString(text); got != want {
+			t.Errorf("the tsc guard on %q: got %v, want %v", text, got, want)
+		}
+	}
+}
+
 func TestTheListedJavaScriptLimitOffersNoRouteAndNoCommand(t *testing.T) {
 	msg := ListedJavaScriptLimit
-	for _, offered := range []string{"narrow", "include", "exclude", "allowJs", "tsc", "mise", "npm", "npx", "--"} {
+	for _, offered := range []string{"narrow", "include", "exclude", "allowJs", "mise", "npm", "npx", "--"} {
 		if strings.Contains(msg, offered) {
 			t.Errorf("the listed-JavaScript limit must offer no route and no command, but names %q: %q", offered, msg)
 		}
 	}
-	if !strings.Contains(msg, "converting that JavaScript to TypeScript is the only change that covers it") {
-		t.Errorf("the listed-JavaScript limit must name converting the file to TypeScript as the only change that covers it: %q", msg)
+	if tscCommand.MatchString(msg) {
+		t.Errorf("the listed-JavaScript limit must offer no command, but names tsc: %q", msg)
+	}
+	if !strings.Contains(msg, "converting that JavaScript to TypeScript, with the new file listed by a tsconfig, is the only change that covers it") {
+		t.Errorf("the listed-JavaScript limit must name converting the file to TypeScript, with the new file listed by a tsconfig, as the only change that covers it: %q", msg)
 	}
 }
 

@@ -117,7 +117,7 @@ function runProjects(api, snapshot, discovery, opts, deadline, counts) {
             budgets: deadline !== undefined ? { timeout_ms: opts.timeoutMs ?? 0 } : undefined,
             diagnostics: diagnostics.length > 0 ? canonicalizeDiagnostics(diagnostics) : undefined,
         },
-        rootScopes: computeRootScopes(opts.roots, projects, snapshot, visited, opts.files, relativeJavaScriptImports(projects, snapshot, visited, opts.listingPaths ?? [], opts.compiler.ast)),
+        rootScopes: computeRootScopes(opts.roots, projects, snapshot, visited, opts.files, () => relativeJavaScriptImports(projects, snapshot, visited, opts.listingPaths ?? [], opts.compiler.ast)),
     };
 }
 /** How many route registrations the scan met and how many of them it searched to the end, each absent at zero so that a count of 0 never reads as an all-clear. */
