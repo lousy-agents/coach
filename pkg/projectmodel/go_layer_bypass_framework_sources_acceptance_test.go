@@ -23,6 +23,12 @@ const (
 )
 
 func searchFrameworkHandlers(handlers string) projectmodel.LayerBypassResult {
+	return searchFrameworkHandlersWith(handlers, nil)
+}
+
+// searchFrameworkHandlersWith adds framework files to the stub modules under the roots, as an in-repository fork wired in
+// through replace puts them there.
+func searchFrameworkHandlersWith(handlers string, framework map[string]string) projectmodel.LayerBypassResult {
 	snapshot := fstest.MapFS{
 		"go.mod":                   {Data: []byte(frameworkGoMod)},
 		"third_party/gin/go.mod":   {Data: []byte("module github.com/gin-gonic/gin\n\ngo 1.25\n")},
@@ -33,6 +39,9 @@ func searchFrameworkHandlers(handlers string) projectmodel.LayerBypassResult {
 		"handlers/h.go":            {Data: []byte(handlers)},
 		"repo/repo.go":             {Data: []byte(frameworkStore)},
 		"service/service.go":       {Data: []byte("package service\n\nfunc Unused() {}\n")},
+	}
+	for path, contents := range framework {
+		snapshot[path] = &fstest.MapFile{Data: []byte(contents)}
 	}
 	result, err := projectmodel.BuildGoLayerBypass(context.Background(), snapshot, projectmodel.LayerBypassOptions{
 		Roots:         []string{"."},
@@ -90,5 +99,31 @@ var _ = Describe("a Go layer-bypass search starts from gin and echo route handle
 		Entry("a local package named gin that declares Context and HandlerFunc", "package handlers\n\nimport (\n\t\"example.com/fw/localgin\"\n\t\"example.com/fw/repo\"\n)\n\nfunc List(c *gin.Context) { repo.Store{}.Find(\"1\") }\n"),
 		Entry("an echo Context handler that returns no error", "package handlers\n\nimport (\n\t\"example.com/fw/repo\"\n\n\t\"github.com/labstack/echo/v4\"\n)\n\nfunc List(c echo.Context) { repo.Store{}.Find(\"1\") }\n"),
 		Entry("a handler that takes gin's Context by value", "package handlers\n\nimport (\n\t\"example.com/fw/repo\"\n\n\t\"github.com/gin-gonic/gin\"\n)\n\nfunc List(c gin.Context) { repo.Store{}.Find(\"1\") }\n"),
+	)
+
+	// gin's Logger and Recovery return func(*gin.Context) literals, and echo's middleware returns func(echo.Context) error
+	// literals. Under the roots, as a fork's module, they are local functions with a handler's signature, but no route of the
+	// project serves them.
+	DescribeTable("does not take a function that gin or echo itself declares for a source, when the framework's module is under the roots",
+		func(framework map[string]string, handlers string, sources []string) {
+			result := searchFrameworkHandlersWith(handlers, framework)
+
+			Expect(result.Sources).To(ConsistOf(sources), "got %+v", result.Coverage.Diagnostics)
+			if len(sources) == 0 {
+				Expect(noSourcesCode(result)).To(HaveLen(1), "the project's own handlers are not recognised, so the cause is said: %+v", result.Coverage.Diagnostics)
+			}
+		},
+		Entry("gin's own handler literal, beside a project handler that returns an error",
+			map[string]string{"third_party/gin/logger.go": "package gin\n\nfunc Logger() HandlerFunc { return func(c *Context) {} }\n"},
+			"package handlers\n\nimport (\n\t\"example.com/fw/repo\"\n\n\t\"github.com/gin-gonic/gin\"\n)\n\nfunc List(c *gin.Context) error { repo.Store{}.Find(\"1\"); return nil }\n",
+			[]string{}),
+		Entry("echo's own middleware literal in a package under echo, beside an echo handler that returns no error",
+			map[string]string{"third_party/echo/middleware/recover.go": "package middleware\n\nimport \"github.com/labstack/echo/v4\"\n\nfunc Recover() echo.HandlerFunc { return func(c echo.Context) error { return nil } }\n"},
+			"package handlers\n\nimport (\n\t\"example.com/fw/repo\"\n\n\t\"github.com/labstack/echo/v4\"\n\t_ \"github.com/labstack/echo/v4/middleware\"\n)\n\nfunc List(c echo.Context) { repo.Store{}.Find(\"1\") }\n",
+			[]string{}),
+		Entry("gin's own handler literal, beside a project gin handler, which stays the only source",
+			map[string]string{"third_party/gin/logger.go": "package gin\n\nfunc Logger() HandlerFunc { return func(c *Context) {} }\n"},
+			"package handlers\n\nimport (\n\t\"example.com/fw/repo\"\n\n\t\"github.com/gin-gonic/gin\"\n)\n\nfunc List(c *gin.Context) { repo.Store{}.Find(\"1\") }\n",
+			[]string{"example.com/fw/handlers.List"}),
 	)
 })
