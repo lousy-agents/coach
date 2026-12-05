@@ -69,6 +69,8 @@ type RootScopeFact struct {
 	// ImportedJavaScriptPaths are the first-party JavaScript-family files under the root that an opened program holds and no
 	// project lists: an import reached them. Like the listed ones, no rule read them.
 	ImportedJavaScriptPaths []string `json:"imported_javascript_paths,omitempty"`
+	// JavaScriptImporters names, for an imported JavaScript file a relative import reached, the analysed files that import it.
+	JavaScriptImporters map[string][]string `json:"javascript_importers,omitempty"`
 }
 
 // KindPossibleCallReachability mirrors projectmodel.KindPossibleCallReachability.

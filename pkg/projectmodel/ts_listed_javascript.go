@@ -24,6 +24,7 @@ func firstPartyListedJavaScript(scopes []RootScope, rules sourceScope) []RootSco
 		}
 		narrowed[i].ListedJavaScriptPaths = narrowedTo(scope.ListedJavaScriptPaths, inScope)
 		narrowed[i].ImportedJavaScriptPaths = narrowedTo(scope.ImportedJavaScriptPaths, inScope)
+		narrowed[i].JavaScriptImporters = importersOfKept(scope.JavaScriptImporters, narrowed[i].ImportedJavaScriptPaths)
 	}
 	return narrowed
 }
@@ -39,7 +40,7 @@ func listedJavaScriptDiagnostics(scopes []RootScope) []Diagnostic {
 		}
 		diagnostics = append(diagnostics, Diagnostic{
 			Code:    DiagSourcesListedNotAnalysed,
-			Message: listedJavaScriptMessage(paths),
+			Message: listedJavaScriptMessage(paths, scope.JavaScriptImporters),
 			Path:    scope.Root,
 		})
 	}
@@ -50,7 +51,7 @@ const namedJavaScriptFiles = 3
 
 // listedJavaScriptMessage states the total of JavaScript files in the program under a root, names the first few, and says
 // the limit. The sentence that counts the files comes first and stands alone.
-func listedJavaScriptMessage(paths []string) string {
+func listedJavaScriptMessage(paths []string, importers map[string][]string) string {
 	sorted := append([]string{}, paths...)
 	sort.Strings(sorted)
 	count := len(sorted)
@@ -58,17 +59,52 @@ func listedJavaScriptMessage(paths []string) string {
 	if count == 1 {
 		headline = "1 JavaScript file is part of this project and Coach analyses TypeScript only, so rules did not read it."
 	}
-	return headline + " " + namedFilesSentence(sorted) + " " + domain.ListedJavaScriptLimit
+	return headline + " " + namedFilesSentence(sorted, importers) + " " + domain.ListedJavaScriptLimit
 }
 
-func namedFilesSentence(sorted []string) string {
+func namedFilesSentence(sorted []string, importers map[string][]string) string {
 	shown := sorted
 	if len(shown) > namedJavaScriptFiles {
 		shown = shown[:namedJavaScriptFiles]
 	}
-	sentence := "Files: " + strings.Join(shown, ", ")
+	named := make([]string, len(shown))
+	for i, path := range shown {
+		named[i] = path + importedBySuffix(importers[path])
+	}
+	sentence := "Files: " + strings.Join(named, ", ")
 	if more := len(sorted) - len(shown); more > 0 {
 		sentence += fmt.Sprintf(" and %d more", more)
 	}
 	return sentence + "."
+}
+
+// importedBySuffix says which analysed files import a JavaScript file, so a reader who sees tailwind.config.js named knows
+// the TypeScript file that brought it in. A file the program holds without a relative import to it has no importer to name.
+func importedBySuffix(importers []string) string {
+	if len(importers) == 0 {
+		return ""
+	}
+	shown := importers
+	if len(shown) > namedJavaScriptFiles {
+		shown = shown[:namedJavaScriptFiles]
+	}
+	suffix := " (imported by " + strings.Join(shown, ", ")
+	if more := len(importers) - len(shown); more > 0 {
+		suffix += fmt.Sprintf(" and %d more", more)
+	}
+	return suffix + ")"
+}
+
+// importersOfKept keeps the importers of the JavaScript files that stayed in scope, so a file narrowed out names no importer.
+func importersOfKept(importers map[string][]string, kept []string) map[string][]string {
+	var narrowed map[string][]string
+	for _, path := range kept {
+		if reachedBy, ok := importers[path]; ok {
+			if narrowed == nil {
+				narrowed = map[string][]string{}
+			}
+			narrowed[path] = reachedBy
+		}
+	}
+	return narrowed
 }

@@ -23,6 +23,7 @@ func rootScopesFromWire(in []projectbridge.RootScopeFact) []RootScope {
 
 			ListedJavaScriptPaths:   rs.ListedJavaScriptPaths,
 			ImportedJavaScriptPaths: rs.ImportedJavaScriptPaths,
+			JavaScriptImporters:     rs.JavaScriptImporters,
 		})
 	}
 	return scopes

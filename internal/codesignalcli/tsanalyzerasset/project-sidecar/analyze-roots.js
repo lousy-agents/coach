@@ -2,7 +2,7 @@ import { isWithinRoot, normalizeRoot } from "./discover.js";
 import { isTypeScriptSourcePath } from "./source-extensions.js";
 import { testHookDropRoot } from "./test-hook.js";
 import { fromVirtualPath, toVirtualPath } from "./vfs.js";
-export function computeRootScopes(roots, projects, snapshot, visited, files, relativeJavaScript = []) {
+export function computeRootScopes(roots, projects, snapshot, visited, files, relativeJavaScript = new Map()) {
     if (!roots || roots.length === 0)
         return undefined;
     const normalizedRoots = [...new Set(roots.map(normalizeRoot))].sort();
@@ -11,10 +11,11 @@ export function computeRootScopes(roots, projects, snapshot, visited, files, rel
     const unlisted = unlistedSources(listed, snapshot, files);
     const listedPaths = [...listed].map((path) => fromVirtualPath(path)).filter((path) => path !== undefined);
     const listedJavaScript = listedPaths.filter(isJavaScriptFamily).sort();
-    const importedJavaScript = importedJavaScriptFiles(projects, snapshot, listed, relativeJavaScript);
+    const importedJavaScript = importedJavaScriptFiles(projects, snapshot, listed, [...relativeJavaScript.keys()]);
+    const importers = importersOf(importedJavaScript, relativeJavaScript);
     return normalizedRoots
         .filter((root) => root !== dropRoot)
-        .map((root) => rootScopeFor(root, projects, snapshot, visited, unlisted, listedPaths, listedJavaScript, importedJavaScript));
+        .map((root) => rootScopeFor(root, projects, snapshot, visited, unlisted, listedPaths, listedJavaScript, importedJavaScript, importers));
 }
 /** The files the opened projects list (rootFiles), wherever each project's tsconfig is, with how many projects list each. */
 function listingCounts(projects, snapshot) {
@@ -68,6 +69,16 @@ function importedJavaScriptFiles(projects, snapshot, listed, relativeJavaScript)
     const reached = relativeJavaScript.filter((path) => !listedRepoPaths.has(path));
     return [...new Set([...importedJavaScriptInPrograms(projects, snapshot, listed), ...reached])].sort();
 }
+/** The analysed files whose relative imports reach each counted JavaScript file; a file reached only through the program has none. */
+function importersOf(importedJavaScript, relativeJavaScript) {
+    const importers = new Map();
+    for (const path of importedJavaScript) {
+        const reachedBy = relativeJavaScript.get(path);
+        if (reachedBy !== undefined)
+            importers.set(path, reachedBy);
+    }
+    return importers;
+}
 function isUnderNodeModules(path) {
     return path.split("/").includes("node_modules");
 }
@@ -78,7 +89,7 @@ function isJavaScriptFamily(path) {
 function isDefaultIncluded(path) {
     return isTypeScriptSourcePath(path) && !path.split("/").some((segment) => segment.startsWith("."));
 }
-function rootScopeFor(root, projects, snapshot, visited, unlisted, listedPaths, listedJavaScript, importedJavaScript) {
+function rootScopeFor(root, projects, snapshot, visited, unlisted, listedPaths, listedJavaScript, importedJavaScript, importers) {
     const candidates = candidateFiles(root, projects, snapshot);
     const analyzedPaths = [];
     const unanalyzedPaths = [];
@@ -99,6 +110,7 @@ function rootScopeFor(root, projects, snapshot, visited, unlisted, listedPaths, 
         listed_files: listedFiles > 0 ? listedFiles : undefined,
         listed_javascript_paths: underRoot(listedJavaScript, root),
         imported_javascript_paths: underRoot(importedJavaScript, root),
+        javascript_importers: importersUnderRoot(importers, root),
     };
 }
 /** The TypeScript files the projects whose tsconfig is under the root list. JavaScript is listed, never a candidate. */
@@ -120,5 +132,9 @@ function candidateFiles(root, projects, snapshot) {
 function underRoot(paths, root) {
     const held = paths.filter((path) => isWithinRoot(path, root));
     return held.length > 0 ? held : undefined;
+}
+function importersUnderRoot(importers, root) {
+    const underThisRoot = [...importers].filter(([path]) => isWithinRoot(path, root));
+    return underThisRoot.length > 0 ? Object.fromEntries(underThisRoot.map(([path, reachedBy]) => [path, [...reachedBy]])) : undefined;
 }
 //# sourceMappingURL=analyze-roots.js.map

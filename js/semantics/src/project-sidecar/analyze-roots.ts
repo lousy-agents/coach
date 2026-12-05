@@ -12,7 +12,7 @@ export function computeRootScopes(
   snapshot: ProjectSnapshot,
   visited: ReadonlySet<string>,
   files: readonly ProjectFile[],
-  relativeJavaScript: readonly string[] = [],
+  relativeJavaScript: ReadonlyMap<string, readonly string[]> = new Map(),
 ): RootScopeFact[] | undefined {
   if (!roots || roots.length === 0) return undefined;
   const normalizedRoots = [...new Set(roots.map(normalizeRoot))].sort();
@@ -21,10 +21,11 @@ export function computeRootScopes(
   const unlisted = unlistedSources(listed, snapshot, files);
   const listedPaths = [...listed].map((path) => fromVirtualPath(path)).filter((path): path is string => path !== undefined);
   const listedJavaScript = listedPaths.filter(isJavaScriptFamily).sort();
-  const importedJavaScript = importedJavaScriptFiles(projects, snapshot, listed, relativeJavaScript);
+  const importedJavaScript = importedJavaScriptFiles(projects, snapshot, listed, [...relativeJavaScript.keys()]);
+  const importers = importersOf(importedJavaScript, relativeJavaScript);
   return normalizedRoots
     .filter((root) => root !== dropRoot)
-    .map((root) => rootScopeFor(root, projects, snapshot, visited, unlisted, listedPaths, listedJavaScript, importedJavaScript));
+    .map((root) => rootScopeFor(root, projects, snapshot, visited, unlisted, listedPaths, listedJavaScript, importedJavaScript, importers));
 }
 
 /** The files the opened projects list (rootFiles), wherever each project's tsconfig is, with how many projects list each. */
@@ -88,6 +89,19 @@ function importedJavaScriptFiles(
   return [...new Set([...importedJavaScriptInPrograms(projects, snapshot, listed), ...reached])].sort();
 }
 
+/** The analysed files whose relative imports reach each counted JavaScript file; a file reached only through the program has none. */
+function importersOf(
+  importedJavaScript: readonly string[],
+  relativeJavaScript: ReadonlyMap<string, readonly string[]>,
+): ReadonlyMap<string, readonly string[]> {
+  const importers = new Map<string, readonly string[]>();
+  for (const path of importedJavaScript) {
+    const reachedBy = relativeJavaScript.get(path);
+    if (reachedBy !== undefined) importers.set(path, reachedBy);
+  }
+  return importers;
+}
+
 function isUnderNodeModules(path: string): boolean {
   return path.split("/").includes("node_modules");
 }
@@ -110,6 +124,7 @@ function rootScopeFor(
   listedPaths: readonly string[],
   listedJavaScript: readonly string[],
   importedJavaScript: readonly string[],
+  importers: ReadonlyMap<string, readonly string[]>,
 ): RootScopeFact {
   const candidates = candidateFiles(root, projects, snapshot);
   const analyzedPaths: string[] = [];
@@ -131,6 +146,7 @@ function rootScopeFor(
     listed_files: listedFiles > 0 ? listedFiles : undefined,
     listed_javascript_paths: underRoot(listedJavaScript, root),
     imported_javascript_paths: underRoot(importedJavaScript, root),
+    javascript_importers: importersUnderRoot(importers, root),
   };
 }
 
@@ -152,4 +168,9 @@ function candidateFiles(root: string, projects: readonly Project[], snapshot: Pr
 function underRoot(paths: readonly string[], root: string): string[] | undefined {
   const held = paths.filter((path) => isWithinRoot(path, root));
   return held.length > 0 ? held : undefined;
+}
+
+function importersUnderRoot(importers: ReadonlyMap<string, readonly string[]>, root: string): Record<string, string[]> | undefined {
+  const underThisRoot = [...importers].filter(([path]) => isWithinRoot(path, root));
+  return underThisRoot.length > 0 ? Object.fromEntries(underThisRoot.map(([path, reachedBy]) => [path, [...reachedBy]])) : undefined;
 }
