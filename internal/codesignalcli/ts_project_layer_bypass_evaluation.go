@@ -3,6 +3,7 @@ package codesignalcli
 import (
 	"context"
 	"slices"
+	"strings"
 
 	"github.com/lousy-agents/coach/pkg/codesignal"
 	"github.com/lousy-agents/coach/pkg/domain"
@@ -14,6 +15,18 @@ import (
 // and the report says so. Route handlers on Express and Fastify apps are not read yet, and a strict gate that failed on them
 // would fail every such app.
 var strictExemptBypassCauses = []string{domain.TSGapUnresolvedHandler}
+
+// routeFrameworkPackages are the packages whose missing types leave route handlers unread, which the strict flag does not fail
+// on in this release. A missing data-layer package such as @prisma/client leaves the data layer unsearched and still fails it.
+var routeFrameworkPackages = []string{"express", "fastify"}
+
+func isStrictExemptCause(d domain.Diagnostic) bool {
+	if slices.Contains(strictExemptBypassCauses, d.Code) {
+		return true
+	}
+	return d.Code == domain.DiagTSFrameworkTypesUnavailable &&
+		slices.ContainsFunc(routeFrameworkPackages, func(pkg string) bool { return strings.HasPrefix(d.Message, "types for "+pkg+" were not available") })
+}
 
 // makesBypassIncomplete is whether d is one of the causes evaluateLayerBypass reads as an incomplete bypass phase.
 func makesBypassIncomplete(d domain.Diagnostic) bool {
@@ -33,7 +46,7 @@ func bypassIncompleteOnlyForStrictExemptCauses(model, bypassPhase projectmodel.C
 		if !makesBypassIncomplete(d) {
 			continue
 		}
-		if !slices.Contains(strictExemptBypassCauses, d.Code) {
+		if !isStrictExemptCause(d) {
 			return false
 		}
 		exempt = true

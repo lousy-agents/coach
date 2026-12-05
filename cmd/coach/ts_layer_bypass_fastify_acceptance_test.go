@@ -64,4 +64,27 @@ var _ = Describe("coach codesignal --project-language typescript reads fastify a
 		Expect(untracedRouteGaps(report)).To(BeEmpty(), "the file cannot see fastify's types, so the framework cause speaks for it")
 		Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
 	})
+
+	DescribeTable("a route framework whose types are not installed leaves the bypass incomplete and does not fail the strict flag",
+		func(source string) {
+			read := unenteredGapScan(unenteredGapHead+source, nil)
+
+			Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+			Expect(read.allClear).To(BeFalse())
+			Expect(read.strictExit).To(Equal(0), "unread route handlers do not fail the strict flag in this release, whether the types are missing or the handlers are not entered")
+			Expect(read.strictExempt).To(BeTrue())
+			Expect(read.strictText).To(ContainSubstring(unenteredGapStrictLine))
+		},
+		Entry("fastify", "import fastify from \"fastify\";\nconst app = fastify();\napp.get(\"/health\", async () => ({ ok: true }));\n"),
+		Entry("express", "import express from \"express\";\nconst app = express();\napp.get(\"/health\", (req: unknown, res: unknown) => console.log(req, res));\n"),
+	)
+
+	It("still fails the strict flag when a data-layer package's types are missing beside a route framework's", func() {
+		repo := newTempGitRepo()
+		commitFrameworkTypesLab(repo, frameworkTypesLab{config: tsLayerBypassRequiredConfigJSON})
+		stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--no-interactive", "--format=json", "--fail-on-incomplete-coverage")
+
+		Expect(exitCode).To(Equal(3), "stderr: %s stdout: %s", stderr, stdout)
+		Expect(frameworkTypesMessages(decodeCoachReport(stdout))).To(ConsistOf(expressTypesUnavailableMessage, prismaTypesUnavailableMessage))
+	})
 })
