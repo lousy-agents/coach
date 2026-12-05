@@ -10,7 +10,9 @@ export declare function gapDiagnosticInfo(gap: GapKind): {
 export declare function classifyCalleeGap(call: astns.CallExpression, project: Project, snapshot: ProjectSnapshot, compiler: AstCompiler): GapKind | undefined;
 /**
  * The import() call a dynamic-import gap on call belongs to: the one in the initializer of the variable the callee is reached
- * through. A gap at that import() and one at a call through its result are then one gap, counted once.
+ * through, or, when that initializer holds none, the one behind the variable it reads (`const m = await lazy`), through any
+ * number of such variables. A name destructured from a declaration is reached through that declaration. A gap at that
+ * import() and one at a call through its result are then one gap, counted once.
  */
-export declare function dynamicImportBehind(call: astns.CallExpression, project: Project, ast: typeof astns): astns.Node | undefined;
+export declare function dynamicImportBehind(call: astns.CallExpression, project: Project, ast: typeof astns): astns.CallExpression | undefined;
 //# sourceMappingURL=reachability-gaps.d.ts.map

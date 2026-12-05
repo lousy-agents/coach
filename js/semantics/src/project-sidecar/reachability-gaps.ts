@@ -4,7 +4,7 @@ import type { Project } from "typescript/unstable/sync";
 import { resolveTarget } from "./edges-resolve.js";
 import { RESOLUTION_SNAPSHOT } from "./protocol.js";
 import type { AstCompiler } from "./reachability-types.js";
-import { containsDynamicImport, firstDynamicImport } from "./reachability-dynamic.js";
+import { firstDynamicImport } from "./reachability-dynamic.js";
 import {
   GAP_DYNAMIC_IMPORT,
   GAP_TYPE_ONLY,
@@ -47,16 +47,10 @@ export function classifyCalleeGap(
 ): GapKind | undefined {
   const { ast } = compiler;
   const baseIdent = leftmostIdentifier(call.expression, ast);
-  if (!baseIdent) return undefined;
-  const symbol = project.checker.getSymbolAtLocation(baseIdent);
-  const declNode = symbol?.declarations?.[0]?.resolve(project);
+  const declNode = baseIdent && project.checker.getSymbolAtLocation(baseIdent)?.declarations?.[0]?.resolve(project);
+  if (declNode && isTypeOnlyImport(declNode, ast)) return "type_only";
+  if (dynamicImportBehind(call, project, ast)) return "dynamic_import";
   if (!declNode) return undefined;
-
-  if (ast.isImportSpecifier(declNode) && declNode.isTypeOnly) return "type_only";
-  if (ast.isImportClause(declNode) && declNode.phaseModifier === ast.SyntaxKind.TypeKeyword) return "type_only";
-  if (ast.isVariableDeclaration(declNode) && declNode.initializer && containsDynamicImport(declNode.initializer, ast)) {
-    return "dynamic_import";
-  }
 
   const importDecl = enclosingImportDeclaration(declNode, ast);
   if (!importDecl || !ast.isStringLiteral(importDecl.moduleSpecifier)) return undefined;
@@ -65,14 +59,50 @@ export function classifyCalleeGap(
   return target.resolution === RESOLUTION_SNAPSHOT ? undefined : "unresolved_external";
 }
 
+function isTypeOnlyImport(declNode: astns.Node, ast: typeof astns): boolean {
+  if (ast.isImportSpecifier(declNode)) return declNode.isTypeOnly;
+  return ast.isImportClause(declNode) && declNode.phaseModifier === ast.SyntaxKind.TypeKeyword;
+}
+
 /**
  * The import() call a dynamic-import gap on call belongs to: the one in the initializer of the variable the callee is reached
- * through. A gap at that import() and one at a call through its result are then one gap, counted once.
+ * through, or, when that initializer holds none, the one behind the variable it reads (`const m = await lazy`), through any
+ * number of such variables. A name destructured from a declaration is reached through that declaration. A gap at that
+ * import() and one at a call through its result are then one gap, counted once.
  */
-export function dynamicImportBehind(call: astns.CallExpression, project: Project, ast: typeof astns): astns.Node | undefined {
-  const baseIdent = leftmostIdentifier(call.expression, ast);
-  const declNode = baseIdent && project.checker.getSymbolAtLocation(baseIdent)?.declarations?.[0]?.resolve(project);
-  return declNode && ast.isVariableDeclaration(declNode) && declNode.initializer ? firstDynamicImport(declNode.initializer, ast) : undefined;
+export function dynamicImportBehind(call: astns.CallExpression, project: Project, ast: typeof astns): astns.CallExpression | undefined {
+  const visited = new Set<astns.Node>();
+  let expression: astns.Expression = call.expression;
+  for (;;) {
+    const base = bindingBase(expression, ast);
+    const declNode = base && project.checker.getSymbolAtLocation(base)?.declarations?.[0]?.resolve(project);
+    const declaration = declNode && enclosingVariableDeclaration(declNode, ast);
+    if (!declaration?.initializer || visited.has(declaration)) return undefined;
+    visited.add(declaration);
+    const found = firstDynamicImport(declaration.initializer, ast);
+    if (found) return found;
+    expression = declaration.initializer;
+  }
+}
+
+/** The identifier an expression reads its value through: past member access, parentheses, await and a non-null assertion. */
+function bindingBase(expr: astns.Expression, ast: typeof astns): astns.Identifier | undefined {
+  let cur: astns.Expression = expr;
+  while (
+    ast.isPropertyAccessExpression(cur) ||
+    ast.isParenthesizedExpression(cur) ||
+    ast.isAwaitExpression(cur) ||
+    ast.isNonNullExpression(cur)
+  ) {
+    cur = cur.expression;
+  }
+  return ast.isIdentifier(cur) ? cur : undefined;
+}
+
+function enclosingVariableDeclaration(declNode: astns.Node, ast: typeof astns): astns.VariableDeclaration | undefined {
+  let cur: astns.Node = declNode;
+  while (ast.isBindingElement(cur) || ast.isObjectBindingPattern(cur) || ast.isArrayBindingPattern(cur)) cur = cur.parent;
+  return ast.isVariableDeclaration(cur) ? cur : undefined;
 }
 
 function leftmostIdentifier(expr: astns.Expression, ast: typeof astns): astns.Identifier | undefined {
