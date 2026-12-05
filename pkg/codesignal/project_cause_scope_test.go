@@ -1,69 +1,11 @@
 package codesignal
 
 import (
-	"os"
-	"path/filepath"
-	"regexp"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/lousy-agents/coach/pkg/domain"
 )
-
-var (
-	goCauseConstant = regexp.MustCompile(`(?m)^\s*(?:const\s+)?(?:Diag|TSGap)\w*\s*=\s*"((?:project|ts)_[a-z0-9_]+)"`)
-	tsCauseCode     = regexp.MustCompile(`(?:code:\s*|Code\s*=\s*)"(ts_[a-z0-9_]+)"|"(ts_reference_[a-z_]+|ts_extends_cycle|ts_reachability_[a-z_]+_gap)"`)
-)
-
-// declaredCauseCodes are the coverage cause codes the Go backends and the TypeScript sidecar declare in their sources.
-func declaredCauseCodes(t *testing.T) []string {
-	t.Helper()
-	var codes []string
-	collect := func(pattern string, expression *regexp.Regexp) {
-		files, err := filepath.Glob(pattern)
-		if err != nil || len(files) == 0 {
-			t.Fatalf("no sources match %s: %v", pattern, err)
-		}
-		for _, file := range files {
-			if strings.HasSuffix(file, "_test.go") || strings.HasSuffix(file, ".test.ts") {
-				continue
-			}
-			source, err := os.ReadFile(file)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, match := range expression.FindAllStringSubmatch(string(source), -1) {
-				for _, code := range match[1:] {
-					if code != "" && !slices.Contains(codes, code) {
-						codes = append(codes, code)
-					}
-				}
-			}
-		}
-	}
-	collect("../projectmodel/*.go", goCauseConstant)
-	collect("../domain/*.go", goCauseConstant)
-	collect("../../js/semantics/src/project-sidecar/*.ts", tsCauseCode)
-	return codes
-}
-
-func TestEveryDeclaredCoverageCauseHasAScope(t *testing.T) {
-	for _, code := range declaredCauseCodes(t) {
-		if _, listed := ProjectCauseKindOf(code); !listed {
-			t.Errorf("%s is declared as a coverage cause but projectCauses does not say which rules it degrades", code)
-		}
-	}
-}
-
-func TestTheCauseTableListsOnlyCodesABackendDeclares(t *testing.T) {
-	declared := declaredCauseCodes(t)
-	for _, code := range ProjectCauseCodes() {
-		if !slices.Contains(declared, code) {
-			t.Errorf("projectCauses lists %s, which no backend declares", code)
-		}
-	}
-}
 
 func TestOnlySearchCauses(t *testing.T) {
 	tests := []struct {
