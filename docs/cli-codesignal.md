@@ -691,8 +691,19 @@ only what the tsconfig lists: the files its own `include` reaches, and, with
 `include` leaves out and nothing imports is not in the program, so
 `"include": ["**/*.ts"]` lists no JavaScript file. A specifier such as
 `./foo.js` that resolves to `foo.ts` is the TypeScript file, not a JavaScript
-one, and is not counted. With `allowJs` off the program holds no JavaScript.
-The program is named by path and no file is read. A JavaScript file under
+one, and is not counted. The program is named by path and no file is read.
+
+A relative import counts whatever `allowJs` says. A relative import (`import`,
+`export ... from`, `import x = require()`, `require()` or `import()`) in a
+TypeScript file Coach analyses that resolves on disk, under the roots, to a `.js`,
+`.jsx`, `.mjs` or `.cjs` file names that file as imported, with `allowJs` off as
+well as on, because the build still loads it. Resolution is the extension and index
+probing a bundler or Node does for a relative path (`./helper`, `./helper.js`,
+`./lib` for `lib/index.js`), and a TypeScript file the same specifier reaches wins,
+so `./foo.js` beside a `foo.ts` is the TypeScript file. A declaration file beside
+the JavaScript does not hide it. It is not followed through `baseUrl`, `paths`,
+package `exports` or `node_modules`, a type-only import does not count, and a
+JavaScript file nothing imports is still not counted. A JavaScript file under
 `node_modules` or a directory whose name starts with `.` is not counted. Under `--scope production` a JavaScript file named like a
 test (`*.test.<ext>` or `*.spec.<ext>` for `.js`, `.jsx`, `.mjs` and `.cjs`, or
 any file under `__tests__` or `__mocks__`) is left out, as a TypeScript test
