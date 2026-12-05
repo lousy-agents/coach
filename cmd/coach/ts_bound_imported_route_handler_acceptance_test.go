@@ -166,6 +166,9 @@ var _ = Describe("coach codesignal --project-language typescript enters a handle
 		Entry("two const handlers named alike in two functions", boundHandlerPrisma+boundHandlerAppHead+
 			"function a(): void {\n  const list = async (req: unknown, res: unknown) => "+boundHandlerBody(false)+";\n  app.get(\"/a\", list);\n}\n"+
 			"function b(): void {\n  const list = async (req: unknown, res: unknown) => "+boundHandlerBody(true)+";\n  app.get(\"/b\", list);\n}\n"),
+		Entry("two const handlers named alike in two functions, the first calling the data layer", boundHandlerPrisma+boundHandlerAppHead+
+			"function a(): void {\n  const list = async (req: unknown, res: unknown) => "+boundHandlerBody(true)+";\n  app.get(\"/a\", list);\n}\n"+
+			"function b(): void {\n  const list = async (req: unknown, res: unknown) => "+boundHandlerBody(false)+";\n  app.get(\"/b\", list);\n}\n"),
 		Entry("a module-level const and a nested const named alike", boundHandlerPrisma+boundHandlerAppHead+
 			"const list = async (req: unknown, res: unknown) => "+boundHandlerBody(false)+";\napp.get(\"/a\", list);\n"+
 			"function b(): void {\n  const list = async (req: unknown, res: unknown) => "+boundHandlerBody(true)+";\n  app.get(\"/b\", list);\n}\n"),
