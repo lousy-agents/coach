@@ -61,11 +61,50 @@ func TestOneCausePerRootThatListsJavaScriptStatesTheTotal(t *testing.T) {
 	})
 
 	want := []Diagnostic{
-		{Code: DiagSourcesListedNotAnalysed, Path: "a", Message: "2 JavaScript files are part of this project and Coach analyses TypeScript only, so rules did not read them. " + domain.ListedJavaScriptRemedy},
-		{Code: DiagSourcesListedNotAnalysed, Path: "c", Message: "1 JavaScript file is part of this project and Coach analyses TypeScript only, so rules did not read it. " + domain.ListedJavaScriptRemedy},
+		{Code: DiagSourcesListedNotAnalysed, Path: "a", Message: "2 JavaScript files are part of this project and Coach analyses TypeScript only, so rules did not read them. Files: a/x.js, a/y.cjs. " + domain.ListedJavaScriptLimit},
+		{Code: DiagSourcesListedNotAnalysed, Path: "c", Message: "1 JavaScript file is part of this project and Coach analyses TypeScript only, so rules did not read it. Files: c/z.mjs. " + domain.ListedJavaScriptLimit},
 	}
 	if !reflect.DeepEqual(diagnostics, want) {
 		t.Fatalf("got %+v, want %+v", diagnostics, want)
+	}
+}
+
+func TestTheCauseNamesEveryFileUpToTheCapAndSaysHowManyMoreBeyondIt(t *testing.T) {
+	const headline = " JavaScript files are part of this project and Coach analyses TypeScript only, so rules did not read them. "
+	cases := []struct {
+		name  string
+		paths []string
+		want  string
+	}{
+		{
+			name:  "exactly the cap names every file and no remainder",
+			paths: []string{"r/c.js", "r/a.js", "r/b.js"},
+			want:  "3" + headline + "Files: r/a.js, r/b.js, r/c.js. " + domain.ListedJavaScriptLimit,
+		},
+		{
+			name:  "one past the cap names the first three sorted and one more",
+			paths: []string{"r/d.js", "r/b.js", "r/c.js", "r/a.js"},
+			want:  "4" + headline + "Files: r/a.js, r/b.js, r/c.js and 1 more. " + domain.ListedJavaScriptLimit,
+		},
+		{
+			name:  "listed and imported files are counted together and the remainder is the rest",
+			paths: []string{"r/e.mjs", "r/a.js", "r/b.cjs", "r/c.jsx", "r/d.js"},
+			want:  "5" + headline + "Files: r/a.js, r/b.cjs, r/c.jsx and 2 more. " + domain.ListedJavaScriptLimit,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			split := len(tc.paths) / 2
+			diagnostics := listedJavaScriptDiagnostics([]RootScope{{
+				Root:                    "r",
+				ListedJavaScriptPaths:   tc.paths[:split],
+				ImportedJavaScriptPaths: tc.paths[split:],
+			}})
+
+			if len(diagnostics) != 1 || diagnostics[0].Message != tc.want {
+				t.Fatalf("got %+v, want one cause with message %q", diagnostics, tc.want)
+			}
+		})
 	}
 }
 
