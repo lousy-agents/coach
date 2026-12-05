@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -79,7 +80,9 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 		for name, contents := range extra {
 			commitFile(repo, name, contents)
 		}
-		commitFile(repo, "project.json", tsLayerBypassRequiredConfigJSON)
+		if _, overridden := extra["project.json"]; !overridden {
+			commitFile(repo, "project.json", tsLayerBypassRequiredConfigJSON)
+		}
 		installRealTypescriptCompiler(repo, true)
 		return repo
 	}
@@ -245,6 +248,30 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 			Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
 			Expect(read.strictExit).To(Equal(3))
 			Expect(read.strictText).NotTo(ContainSubstring(unenteredGapStrictLine))
+		})
+
+		It("an unread route handler beside a handler resolved through a dynamic import exits 3 under the strict flag and prints no line", func() {
+			read := scan(unenteredGapHead+"interface App {\n  get(path: string, ...handlers: unknown[]): void;\n}\ndeclare const app: App;\n"+
+				"app.get(\"/inline\", async (req: unknown, res: unknown) => {\n"+unenteredGapSink+"});\n"+
+				"app.get(\"/lazy\", async (req: unknown, res: unknown) => {\n  const users = await import(\"./other\");\n  console.log(users, req, res);\n});\n",
+				map[string]string{"pkg/handlers/other.ts": "export const other = 1;\n"})
+
+			Expect(read.unresolvedHandlerGaps).To(Equal(1))
+			Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+			Expect(read.strictExit).To(Equal(3))
+			Expect(read.strictText).NotTo(ContainSubstring(unenteredGapStrictLine))
+			Expect(read.strictExempt).To(BeFalse())
+		})
+
+		It("unread route handlers beside a required layer that matches nothing exit 3 under the strict flag and print no line", func() {
+			read := scan(unenteredGapHead+"interface App {\n  get(path: string, ...handlers: unknown[]): void;\n}\ndeclare const app: App;\n"+
+				"app.get(\"/inline\", async (req: unknown, res: unknown) => {\n"+unenteredGapSink+"});\n",
+				map[string]string{"project.json": strings.Replace(tsLayerBypassRequiredConfigJSON, `"prefixes":["pkg/service"]`, `"prefixes":["pkg/absent"]`, 1)})
+
+			Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+			Expect(read.strictExit).To(Equal(3))
+			Expect(read.strictText).NotTo(ContainSubstring(unenteredGapStrictLine))
+			Expect(read.strictExempt).To(BeFalse())
 		})
 
 		It("unread route handlers beside an incomplete project model exit 3 under the strict flag and print no line", func() {
