@@ -30,6 +30,12 @@ func isTypeScriptSkippedDirectory(name string) bool {
 	return name == "node_modules" || strings.HasPrefix(name, ".")
 }
 
+// TypeScriptSkippedDirectory is whether a directory below a root holds no source the TypeScript analysis reads: node_modules,
+// or a name that starts with a dot. A root's own name is not judged.
+func TypeScriptSkippedDirectory(name string) bool {
+	return isTypeScriptSkippedDirectory(name)
+}
+
 func isGoIgnoredDirectory(name string) bool {
 	return isTypeScriptSkippedDirectory(name) || name == "vendor" || name == "testdata" || strings.HasPrefix(name, "_")
 }

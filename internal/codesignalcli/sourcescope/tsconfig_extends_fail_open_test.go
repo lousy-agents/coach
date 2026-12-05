@@ -61,8 +61,9 @@ func TestApplySourceScopeExtendsSymlinkEscapingSnapshotIsNotRead(t *testing.T) {
 	}
 	head := scopeTestCommit(t, repo)
 
-	// Read through the link, the base would select src/app.ts alone and leave test/app.ts unknown.
-	expectSourceScopeOfAppAndTest(t, repo, head, Production, Production)
+	// Read through the link, the base would select src/app.ts alone and leave test/app.ts unknown. The project analysis
+	// refuses a base behind a link, so it reads no config here, and neither file is labelled production (#1193).
+	expectSourceScopeOfAppAndTest(t, repo, head, Unknown, Unknown)
 }
 
 func expectSourceScopeOfAppAndTest(t *testing.T, repo, head, wantApp, wantTest string) {

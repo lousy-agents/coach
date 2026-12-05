@@ -75,7 +75,7 @@ func checkHostNode() projectreadiness.Check {
 	if !NodeMajorSupported(major) {
 		return projectreadiness.Check{State: projectreadiness.Fail, Code: projectreadiness.GapNodeUnsupported, Kind: NodeCheckKind, Origin: nodeCheckOrigin, Version: rawVersion}
 	}
-	return projectreadiness.Check{State: projectreadiness.Pass, Kind: NodeCheckKind, Origin: nodeCheckOrigin, Version: rawVersion}
+	return projectreadiness.Check{State: projectreadiness.Pass, Kind: NodeCheckKind, Origin: nodeCheckOrigin, Version: rawVersion, MiseProvided: nodeComesFromMise()}
 }
 
 func repositoryPinDetail(worktreeRoot string) string {

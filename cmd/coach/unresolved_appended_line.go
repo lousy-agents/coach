@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tssetup"
-	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
 
 // unresolvedAppendedLine is the line a scan prints after a compiler gap: the interactive-setup remediation, then the
@@ -17,7 +17,10 @@ func unresolvedAppendedLine(unresolved *tssetup.CompilerUnresolvedErrorWithReadi
 	if remediation == "" {
 		remediation = scanSetupRemediation(unresolved, dir)
 	}
-	guidance := tstoolchain.GuidanceOfResult(unresolved.Readiness)
+	guidance := scanGuidance(unresolved.Readiness, unresolved.Policy, dir)
+	if route := compilerGapRouteLine(unresolved.Readiness, unresolved.Policy, dir); route != "" && (guidance != "" || remediation == "") {
+		return route
+	}
 	if guidance != "" && unresolved.Readiness.Checks.Compiler.Code == projectreadiness.GapTypescriptVersionMismatch {
 		remediation, guidance = guidance, ""
 	}
@@ -38,8 +41,8 @@ func joinNonEmptyLines(first, second string) string {
 
 // printUnresolvedGuidance prints the unsupported-TypeScript wording a compiler gap carries, after its remediation line. A
 // terminal scan prints it as a non-terminal scan does, so the wording reaches the user either way.
-func printUnresolvedGuidance(stderr io.Writer, readiness *projectreadiness.Result) {
-	if guidance := tstoolchain.GuidanceOfResult(readiness); guidance != "" {
+func printUnresolvedGuidance(stderr io.Writer, readiness *projectreadiness.Result, policy policyref.Ref, dir string) {
+	if guidance := scanGuidance(readiness, policy, dir); guidance != "" {
 		fmt.Fprintln(stderr, guidance)
 	}
 }

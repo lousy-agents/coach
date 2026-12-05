@@ -49,7 +49,7 @@ func renderCoveredNoMatchVerdict(b *strings.Builder, report *codesignal.Report) 
 		return
 	}
 	if unanalyzed == 0 {
-		renderAllClear(b, report, "Complete scan found no configured covered match")
+		renderCoveredAllClear(b, report)
 		return
 	}
 	fmt.Fprintf(b, "Complete scan found no configured covered match, but %s%s.%s\n", pathCountClause(unanalyzed), policyTrailingClause(report), layerReachSentence(report))

@@ -12,6 +12,8 @@ import (
 	"github.com/lousy-agents/coach/pkg/projectmodel"
 )
 
+const suggestUsagePrefix = "coach codesignal --suggest-project-config"
+
 func suggestFailureBeforeDiscovery(revision, code, path, message string) SuggestionResult {
 	envelope := buildSuggestEnvelope(revision, nil, zeroSuggestCoverage(), projectmodel.Diagnostic{Code: code, Path: path, Message: message})
 	return SuggestionResult{Envelope: envelope, ExitCode: suggestExitCodeFor(code)}
@@ -94,10 +96,10 @@ func suggestExitCodeFor(code string) int {
 	}
 }
 
-func suggestSuccessResult(revisionSHA string, result projectmodel.RootDiscoveryResult, candidate []byte, outputSet bool) SuggestionResult {
+func suggestSuccessResult(revisionSHA string, result projectmodel.RootDiscoveryResult, candidate []byte, writtenPath string, policy writtenPolicy, index IndexState, outputSet bool) SuggestionResult {
 	envelope := buildSuggestEnvelope(revisionSHA, result.Roots, result.Coverage, projectmodel.Diagnostic{
 		Code:    SuggestDiagReady,
-		Message: "coach codesignal --suggest-project-config: candidate generated successfully",
+		Message: suggestWrittenMessage(writtenPath, policy, index),
 	})
 
 	out := SuggestionResult{Envelope: envelope, ExitCode: 0}
@@ -105,4 +107,12 @@ func suggestSuccessResult(revisionSHA string, result projectmodel.RootDiscoveryR
 		out.Candidate = candidate
 	}
 	return out
+}
+
+func suggestTargetExistsMessage(outputSet bool) string {
+	if !outputSet {
+		return suggestUsagePrefix + ": " + DefaultSuggestConfigRel + " already exists and was not changed. " +
+			"To write a candidate beside it for comparison, rerun with --output <path>."
+	}
+	return suggestUsagePrefix + ": --output target already exists"
 }

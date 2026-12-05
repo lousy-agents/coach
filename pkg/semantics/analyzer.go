@@ -1,10 +1,6 @@
 package semantics
 
-import (
-	"context"
-
-	"github.com/lousy-agents/coach/pkg/semantics/internal/engine"
-)
+import "context"
 
 // Analyzer runs the parse -> syntax-check -> extract pipeline against raw
 // source bytes. It holds no C-backed resources between calls -- Parser,
@@ -118,19 +114,4 @@ func (a *Analyzer) AnalyzeBytes(ctx context.Context, in FileInput) (*Result, err
 		ReactComponents:     reactComponents,
 	}
 	return result, nil
-}
-
-// parseSource parses in.Content. A TSX file whose first parse has errors gets the tree of the recovery for the
-// ampersands the upstream grammar rejects in JSX attribute strings when that gives a clean one (GitHub issue #1082).
-func parseSource(ctx context.Context, in FileInput) (engine.Tree, error) {
-	parser := newSyntaxParser()
-	tree, err := parser.parse(ctx, in.Content, in.Language)
-	if err != nil || in.Language != LanguageTSX || !tree.RootNode().HasError() {
-		return tree, err
-	}
-	if recovered, _ := reparseWithoutRejectedAmpersands(ctx, parser, in.Content); recovered != nil {
-		tree.Close()
-		return recovered, nil
-	}
-	return tree, nil
 }

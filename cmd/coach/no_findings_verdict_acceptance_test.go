@@ -11,7 +11,7 @@ import (
 )
 
 func verdictLine(text string) string {
-	for _, prefix := range []string{"No active CodeSignal findings", "Complete scan found"} {
+	for _, prefix := range []string{"No active CodeSignal findings", "Complete scan", "No layer findings", "No project file is inside"} {
 		idx := strings.Index(text, prefix)
 		if idx < 0 {
 			continue
@@ -131,7 +131,7 @@ var _ = Describe("coach codesignal rendered verdict, negative control: incomplet
 			expectIncompleteVerdictDiscriminationWith(runInToolchain(cleanToolchain), runInToolchain(incompleteToolchain), cleanRepo, incompleteRepo,
 				"this backend intentionally keeps exit 0 for a degraded-but-nonfatal compiler startup failure; exit status alone cannot discriminate these two runs",
 				"the native package present and version-equal but unloadable",
-				"Complete scan found no configured covered match.\n",
+				"No layer findings in the 2 project files; every one is inside a declared layer.\n",
 				"--project-language", "typescript")
 		})
 	})

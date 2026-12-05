@@ -22,18 +22,33 @@ func renderProjectCoverageLine(b *strings.Builder, report *codesignal.Report) {
 	sides := incompleteSides(report)
 	switch {
 	case !sides.head && !sides.base:
-		b.WriteString("project coverage: complete\n")
+		bounds := functionValueBounds(report.ProjectCoverage)
+		writeCompleteCoverageLine(b, report, bounds)
+		writeFunctionValueBound(b, bounds)
+		writeBypassSearchBound(b, report)
 		writeTestSourcesNotes(b, report)
 	case !sides.head:
-		fmt.Fprintf(b, "project coverage: head complete; base %s INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings, exit status unaffected\n", shortRevision(report.Scope.Base))
+		bounds := functionValueBounds(report.ProjectCoverage)
+		b.WriteString(baseOnlyHeadline(report, bounds))
+		writeFunctionValueBound(b, bounds)
 		writeBaseCauses(b, report, "  ")
+		writeBypassSearchBound(b, report)
 		writeTestSourcesNotes(b, report)
+		writeBypassBoundLine(b, report)
 	default:
 		writeIncompleteHead(b, report)
 		if sides.base {
 			fmt.Fprintf(b, "  base %s is INCOMPLETE too, so lifecycle (new/existing/resolved) is unknown for project findings\n", shortRevision(report.Scope.Base))
 			writeBaseCauses(b, report, "    ")
 		}
+	}
+}
+
+// writeBypassSearchBound says which calls a completed layer-bypass search follows, so a reader does not take the
+// absence of a finding for more than the search covered. An incomplete head names its causes instead.
+func writeBypassSearchBound(b *strings.Builder, report *codesignal.Report) {
+	if report.BypassSearchBound != "" {
+		fmt.Fprintf(b, "layer-bypass search: %s\n", report.BypassSearchBound)
 	}
 }
 
@@ -53,6 +68,7 @@ func writeIncompleteHead(b *strings.Builder, report *codesignal.Report) {
 	writeRuleLine(b, "partly evaluated", partlyEvaluated)
 	writeCauses(b, projectCoverageCauses(report), "  ", "under Project coverage below")
 	writeTestSourcesNotes(b, report)
+	writeBypassBoundLine(b, report)
 }
 
 // writeCauses prints up to maxFirstScreenCauses causes, each with its continuation lines indented under it, and says
@@ -93,5 +109,22 @@ func writeBaseRemedy(b *strings.Builder, base string) {
 // diff's base side can be incomplete while the head side is complete.
 func projectCoverageIncomplete(report *codesignal.Report) bool {
 	return (report.ProjectCoverage != nil && !report.ProjectCoverage.Complete) ||
-		codesignal.HasProjectCoverageDiagnostic(report.Diagnostics)
+		codesignal.HasProjectCoverageDiagnostic(report.Diagnostics) || baseCoverageCarriedIncomplete(report)
+}
+
+// baseCoverageCarriedIncomplete is a base side the report carries as incomplete, which base_project_coverage states
+// whatever the report-wide diagnostics say.
+func baseCoverageCarriedIncomplete(report *codesignal.Report) bool {
+	return report.BaseProjectCoverage != nil && !report.BaseProjectCoverage.Complete
+}
+
+// baseOnlyHeadline is the first-screen line of a diff whose head is complete and whose base is not. When every cause of
+// the base's gap could change only layer-bypass findings, it names that rule, because the other findings keep their
+// lifecycle; the exit status follows the head either way.
+func baseOnlyHeadline(report *codesignal.Report, bounds []domain.Diagnostic) string {
+	head, base := headCoverageWord(report, bounds), shortRevision(report.Scope.Base)
+	if codesignal.OnlySearchCauses(incompleteCauseDiagnostics(report.BaseProjectCoverage)) {
+		return fmt.Sprintf("project coverage: head %s; base %s INCOMPLETE for %s, so the lifecycle (new/existing/resolved) of its findings is unknown and other findings keep theirs, exit status unaffected\n", head, base, codesignal.LayerBypassRuleID)
+	}
+	return fmt.Sprintf("project coverage: head %s; base %s INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings, exit status unaffected\n", head, base)
 }

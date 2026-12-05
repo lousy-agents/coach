@@ -98,6 +98,10 @@ type Input struct {
 	BaseBypassCoverage       *domain.Coverage `json:"base_bypass_coverage,omitempty"`
 	HeadReachabilityCoverage *domain.Coverage `json:"head_reachability_coverage,omitempty"`
 	BaseReachabilityCoverage *domain.Coverage `json:"base_reachability_coverage,omitempty"`
+
+	// BypassSearchBound is the text report's statement of which calls the layer-bypass search follows. It stays out of
+	// JSON: a Go report carries no provenance yet to hold it.
+	BypassSearchBound string `json:"-"`
 }
 
 // Scope identifies the repository and revision range an Input covers.

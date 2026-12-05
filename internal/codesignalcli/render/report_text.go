@@ -33,7 +33,9 @@ func ReportTextWithOptions(report *codesignal.Report, opts TextOptions) string {
 	renderProjectCoverageLine(&b, report)
 	renderWithheldSignals(&b, report.SignalsWithheld, opts.SeeAllCommand)
 	renderProjectScopeSection(&b, report.ProjectScope)
-	renderLayerMembershipLine(&b, report.LayerMembership, report.Scope.Worktree != nil)
+	if !membershipLineIsInVerdict(report) {
+		renderLayerMembershipLine(&b, report.LayerMembership, report.Scope.Worktree != nil)
+	}
 	renderActiveFindings(&b, report)
 	renderProjectFacts(&b, report.ProjectFacts)
 	renderDiagnosticsSection(&b, report.Diagnostics)

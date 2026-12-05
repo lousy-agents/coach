@@ -6,10 +6,11 @@ import (
 )
 
 // requiredSideComplete reports whether one analyzed side's required coverage
-// is complete: model must be "complete", and bypass must be "complete" or
-// "not_requested". Reachability is not part of required coverage.
+// is complete: model must be "complete", and bypass must be "complete", "bounded" or
+// "not_requested". A bounded search read everything and followed direct calls only, so it is no gap in what Coach was
+// asked to read; a search cut short is "incomplete". Reachability is not part of required coverage.
 func requiredSideComplete(model, bypass string) bool {
-	return model == "complete" && (bypass == "complete" || bypass == "not_requested")
+	return model == "complete" && (bypass == "complete" || bypass == ProvenanceBounded || bypass == "not_requested")
 }
 
 // RequiredCoverageIncomplete reports whether required project coverage is incomplete on the side the scan judges: the

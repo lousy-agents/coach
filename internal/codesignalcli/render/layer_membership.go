@@ -66,18 +66,33 @@ func hasFilesOutsideLayers(report *codesignal.Report) bool {
 // verdict. It is empty when nothing sits outside a layer or the count was not
 // computed, so those verdicts are unchanged.
 func layerReachSuffix(report *codesignal.Report) string {
-	if !hasFilesOutsideLayers(report) {
-		return ""
+	suffix := ""
+	for _, clause := range byDesignReachClauses(report) {
+		suffix += "; " + clause
 	}
-	return "; " + forbiddenImportsReachClause
+	return suffix
+}
+
+// byDesignReachClauses are the limits of what a clean result looked at: the files outside every layer, and the bypass
+// search's bound to direct calls.
+func byDesignReachClauses(report *codesignal.Report) []string {
+	var clauses []string
+	if hasFilesOutsideLayers(report) {
+		clauses = append(clauses, forbiddenImportsReachClause)
+	}
+	if clause := bypassVerdictClause(report); clause != "" {
+		clauses = append(clauses, clause)
+	}
+	return clauses
 }
 
 // layerReachSentence is the same scoping as a sentence of its own, for a
 // verdict that is already qualified by "but ..." and so cannot take a second
 // "; " clause without mixing a by-design limit into the failure causes.
 func layerReachSentence(report *codesignal.Report) string {
-	if !hasFilesOutsideLayers(report) {
-		return ""
+	sentence := ""
+	for _, clause := range byDesignReachClauses(report) {
+		sentence += " Separately, " + clause + "."
 	}
-	return " Separately, " + forbiddenImportsReachClause + "."
+	return sentence
 }

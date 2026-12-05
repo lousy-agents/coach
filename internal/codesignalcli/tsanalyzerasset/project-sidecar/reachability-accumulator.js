@@ -5,10 +5,14 @@ export class ReachabilityAccumulator {
     facts = [];
     diagnostics = [];
     seenSources;
+    registrations = 0;
+    searchedRegistrations = 0;
+    uncleanSources;
     factKeys;
     seenGapSites;
-    constructor(seenSources, factKeys, seenGapSites) {
+    constructor(seenSources, factKeys, seenGapSites, uncleanSources = new Set()) {
         this.seenSources = seenSources;
+        this.uncleanSources = uncleanSources;
         this.factKeys = factKeys;
         this.seenGapSites = seenGapSites;
     }
@@ -35,15 +39,28 @@ export class ReachabilityAccumulator {
             backend: REACHABILITY_BACKEND,
         });
     }
+    recordUncleanSource(sourceId) {
+        this.uncleanSources.add(sourceId);
+    }
+    recordRegistration() {
+        this.registrations += 1;
+    }
+    recordSearchedRegistration() {
+        this.searchedRegistrations += 1;
+    }
     recordGap(code, message, node, sf, snapshot) {
         const repoPath = snapshot.toRepoPath(sf.path);
-        const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
-        const site = `${repoPath ?? sf.fileName}:${line + 1}`;
+        const site = siteOf(node, sf, snapshot);
         const key = `${code}|${site}`;
         if (this.seenGapSites.has(key))
             return;
         this.seenGapSites.add(key);
         this.diagnostics.push({ code, message, path: repoPath });
     }
+}
+/** The `file:line` where a node sits, in repository terms where the file belongs to the snapshot. */
+export function siteOf(node, sf, snapshot) {
+    const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+    return `${snapshot.toRepoPath(sf.path) ?? sf.fileName}:${line + 1}`;
 }
 //# sourceMappingURL=reachability-accumulator.js.map

@@ -125,11 +125,19 @@ func TestWorktreeDisclosureDiagnostics(t *testing.T) {
 			}},
 		},
 		{
-			name:   "unsupported files are a dirty tree without a not-analyzed kind",
-			output: porcelainZ("?? readme.txt", "?? notes.md"),
+			name:   "modified tracked unsupported files are a dirty tree without a not-analyzed kind",
+			output: porcelainZ(" M readme.txt", " M notes.md"),
 			want: []codesignal.Diagnostic{{
 				Kind:    codesignal.DiagKindWorktreeNotClean,
 				Message: "working tree is not clean: notes.md, readme.txt",
+			}},
+		},
+		{
+			name:   "untracked lockfiles an install writes are listed, and the line says what to do",
+			output: porcelainZ("?? package-lock.json", "?? pnpm-lock.yaml", "?? yarn.lock", "?? bun.lock", "?? bun.lockb"),
+			want: []codesignal.Diagnostic{{
+				Kind:    codesignal.DiagKindWorktreeNotClean,
+				Message: "working tree is not clean: bun.lock, bun.lockb, package-lock.json, pnpm-lock.yaml, yarn.lock (a lockfile an install writes: commit it)",
 			}},
 		},
 		{

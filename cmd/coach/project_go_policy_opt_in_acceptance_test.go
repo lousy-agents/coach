@@ -64,7 +64,7 @@ var _ = Describe("coach codesignal --project-config with the real Go project-lan
 			By("leaking no project-analysis text sections in the default text report")
 			textStdout, textStderr, textExit := runCoachCodesignalBaselineRaw(pair.repoWithoutConfigFile)
 			Expect(textExit).To(Equal(0), "stderr: %s", textStderr)
-			for _, marker := range []string{"Project findings:", "Project summary:", "Project coverage:", "Facts:", "coverage_ref:"} {
+			for _, marker := range []string{"Project findings:", "Project summary (project findings only):", "Project coverage:", "Facts:", "coverage_ref:"} {
 				Expect(string(textStdout)).NotTo(ContainSubstring(marker), "a repository with no project policy must not print %q", marker)
 			}
 
