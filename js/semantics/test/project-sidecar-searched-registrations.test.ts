@@ -52,6 +52,28 @@ describe("route_registrations_searched (#1230)", () => {
     assert.equal(await searchedCount(APP + OK + 'app.get("/a", ok);\napp.get("/b", (req, res) => { console.log(req, res); });\n'), 1);
   });
 
+  for (const [form, handler, extra] of [
+    ["an inline arrow function", "(req: unknown, res: unknown) => { console.log(req, res); }", ""],
+    ["an inline function expression", "function (req: unknown, res: unknown) { console.log(req, res); }", ""],
+    ["a function bound to a const", "boundArrow", "const boundArrow = (req: unknown, res: unknown): void => { console.log(req, res); };\n"],
+    ["a function expression bound to a const", "boundExpr", "const boundExpr = function (req: unknown, res: unknown): void { console.log(req, res); };\n"],
+  ] as const) {
+    test(`${form} as the handler is in the total and not in the searched, alone and beside a followed registration`, async () => {
+      const registration = `${extra}app.get("/a", ${handler});\n`;
+
+      assert.deepEqual(await routeCounts(APP + registration), { registrations: 1, searched: undefined });
+      assert.deepEqual(await routeCounts(APP + OK + 'app.get("/ok", ok);\n' + registration), { registrations: 2, searched: 1 });
+    });
+  }
+
+  test("a function bound to a const in another file and imported is in the total and not in the searched", async () => {
+    const extra = [file("src/bound.ts", "export const imported = (req: unknown, res: unknown): void => { console.log(req, res); };\n")];
+    const importLine = 'import { imported } from "./bound";\n';
+
+    assert.deepEqual(await routeCounts(importLine + APP + 'app.get("/a", imported);\n', extra), { registrations: 1, searched: undefined });
+    assert.deepEqual(await routeCounts(importLine + APP + OK + 'app.get("/ok", ok);\napp.get("/a", imported);\n', extra), { registrations: 2, searched: 1 });
+  });
+
   test("leaves out a registration that names an entered handler and one that was not entered", async () => {
     assert.equal(await searchedCount(APP + OK + 'app.get("/a", ok, (req, res) => { console.log(req, res); });\n'), undefined);
   });
