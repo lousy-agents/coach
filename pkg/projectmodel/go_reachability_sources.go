@@ -1,9 +1,6 @@
 package projectmodel
 
-import (
-	"context"
-	"go/types"
-)
+import "context"
 
 // findGoReachabilitySourcesFromLoaded walks loaded's local functions and
 // returns every function whose signature is identical to a route handler's:
@@ -62,15 +59,6 @@ func (s *goReachabilitySourceSearch) collectRoot(ctx context.Context, loaded *lo
 		}
 		if hasRouteHandlerSignature(fn.Signature, handlerSigs) {
 			s.seen[graphNodeID(fn)] = true
-		}
-	}
-	return false
-}
-
-func hasRouteHandlerSignature(sig *types.Signature, handlerSigs []*types.Signature) bool {
-	for _, handlerSig := range handlerSigs {
-		if types.Identical(sig, handlerSig) {
-			return true
 		}
 	}
 	return false
