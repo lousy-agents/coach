@@ -1,5 +1,6 @@
 import { busyWaitMs, ProjectScan } from "./analyze-ingest.js";
 import { computeRootScopes, countFilesListedByMultipleProjects } from "./analyze-roots.js";
+import { relativeJavaScriptImports } from "./relative-javascript-imports.js";
 import { SidecarBackendError, } from "./analyze-types.js";
 import { canonicalizeDiagnostics, canonicalizeEdges } from "./canonical.js";
 import { describeErrorWithoutPaths } from "./describe-error.js";
@@ -83,12 +84,13 @@ function runProjects(api, snapshot, discovery, opts, deadline, counts) {
     const visited = new Set();
     const reachVisited = new Set();
     const reachSourcesVisited = new Set();
+    const reachUncleanSources = new Set();
     const edges = [];
     const callGraph = [];
     const reachabilityFacts = [];
     const diagnostics = [...discovery.diagnostics];
     const seenConfigDiagnostics = new Set();
-    const scan = new ProjectScan(visited, reachVisited, reachSourcesVisited, edges, callGraph, reachabilityFacts, diagnostics, seenConfigDiagnostics);
+    const scan = new ProjectScan(visited, reachVisited, reachSourcesVisited, reachUncleanSources, edges, callGraph, reachabilityFacts, diagnostics, seenConfigDiagnostics);
     for (const project of projects) {
         if (opts.testDelayMsPerProject)
             busyWaitMs(opts.testDelayMsPerProject);
@@ -110,12 +112,17 @@ function runProjects(api, snapshot, discovery, opts, deadline, counts) {
                 files_analyzed: visited.size,
                 projects_analyzed: scan.projectsProcessed,
                 ...multiplyListedCount(projects, snapshot),
+                ...routeRegistrationCounts(scan.registrations, scan.searchedRegistrations),
             },
             budgets: deadline !== undefined ? { timeout_ms: opts.timeoutMs ?? 0 } : undefined,
             diagnostics: diagnostics.length > 0 ? canonicalizeDiagnostics(diagnostics) : undefined,
         },
-        rootScopes: computeRootScopes(opts.roots, projects, snapshot, visited, opts.files),
+        rootScopes: computeRootScopes(opts.roots, projects, snapshot, visited, opts.files, relativeJavaScriptImports(projects, snapshot, visited, opts.listingPaths ?? [], opts.compiler.ast)),
     };
+}
+/** How many route registrations the scan met and how many of them it searched to the end, each absent at zero so that a count of 0 never reads as an all-clear. */
+function routeRegistrationCounts(registrations, searched) {
+    return { ...(registrations > 0 ? { route_registrations: registrations } : {}), ...(searched > 0 ? { route_registrations_searched: searched } : {}) };
 }
 /** The one aggregate that says projects overlap, absent when none do. */
 function multiplyListedCount(projects, snapshot) {

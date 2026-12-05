@@ -13,5 +13,10 @@ export interface ReachabilityExtractionResult {
     diagnostics: Diagnostic[];
     newlyVisitedPaths: string[];
     visitedSources: string[];
+    /** The route registrations every handler of which the search entered. */
+    registrations: number;
+    searchedRegistrations: number;
+    /** The sources whose walk met a gap that is not the depth bound, so a registration of one is not counted as searched. */
+    uncleanSources: string[];
 }
 //# sourceMappingURL=reachability-types.d.ts.map

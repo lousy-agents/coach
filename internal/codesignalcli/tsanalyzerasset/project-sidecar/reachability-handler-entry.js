@@ -1,8 +1,12 @@
 import { siteOf } from "./reachability-accumulator.js";
 import { containsDynamicImport } from "./reachability-dynamic.js";
 import { GAP_DYNAMIC_IMPORT, GAP_UNRESOLVED_HANDLER } from "./reachability-registry.js";
+import { recordDynamicImportsInSearchedCode } from "./reachability-searched-imports.js";
 import { walkSourceForReachability } from "./reachability-walk.js";
-/** Enters one handler node a registration hands the search: walks the function it names, or records why it could not. */
+/**
+ * Enters one handler node a registration hands the search: walks the function it names, or records why it could not. It says
+ * the id of the source it entered, or undefined when it did not enter one.
+ */
 export function enterHandler(handler, sf, project, snapshot, acc, compiler) {
     const fn = resolveHandlerFunction(handler, project, compiler);
     if (fn) {
@@ -10,13 +14,17 @@ export function enterHandler(handler, sf, project, snapshot, acc, compiler) {
         if (sourceId && acc.noteSource(sourceId)) {
             walkSourceForReachability(fn, sourceId, acc, snapshot, project, compiler);
         }
-        return;
+        if (sourceId && recordDynamicImportsInSearchedCode([sf, fn.getSourceFile()], project, snapshot, acc, compiler)) {
+            acc.recordUncleanSource(sourceId);
+        }
+        return sourceId;
     }
     if (containsDynamicImport(handler, compiler.ast)) {
         acc.recordGap(GAP_DYNAMIC_IMPORT, `route handler is resolved through a dynamic import, so it cannot be statically added as a reachability source (at ${siteOf(handler, sf, snapshot)})`, handler, sf, snapshot);
-        return;
+        return undefined;
     }
     acc.recordGap(GAP_UNRESOLVED_HANDLER, `route handler did not resolve to a locally declared named function (e.g. an inline arrow/function expression, or a handler bound through something other than a direct or re-exported function declaration), so it cannot be statically added as a reachability source (at ${siteOf(handler, sf, snapshot)})`, handler, sf, snapshot);
+    return undefined;
 }
 /**
  * Resolves handlerArg to the FunctionDeclaration it names, following one

@@ -60,6 +60,7 @@ func buildProjectProvenance(input Input, opts Options) *ProjectProvenance {
 		Bypass:       mapCoveragePhase(input.HeadBypassCoverage, headScopeNil),
 		Reachability: mapCoveragePhase(input.HeadReachabilityCoverage, headScopeNil),
 	}
+	headCov.BypassStrictExempt = headCov.Bypass == "incomplete" && input.HeadBypassStrictExempt
 	analyzerProtocolVersion := input.AnalyzerProtocolVersion
 	if analyzerProtocolVersion == 0 {
 		analyzerProtocolVersion = 1

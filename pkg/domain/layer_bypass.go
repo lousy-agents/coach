@@ -29,6 +29,10 @@ const (
 	// Message names the function that makes the call and the first source, by
 	// name, that reaches it.
 	DiagLayerBypassFunctionValueNotFollowed = "project_layer_bypass_function_value_not_followed"
+	// DiagLayerBypassNoSources marks a search whose source walk read every root
+	// and found no route handler, so no path was searched and Coverage.Complete
+	// is false: an empty result would otherwise read as a program with no bypass.
+	DiagLayerBypassNoSources = "project_layer_bypass_no_sources"
 )
 
 // LayerBypassConfidence classifies how a LayerBypassWitness's Path was

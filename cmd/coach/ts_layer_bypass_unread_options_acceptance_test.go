@@ -57,7 +57,7 @@ var _ = Describe("The bypass search reads an options object after a route path a
 
 			text, _, bypass, exitCode := scan(repo)
 
-			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(exitCode).To(Equal(0), "changed by the strict exclusion (unread route handlers do not fail the strict flag in this release): stdout: %.600s", text)
 			Expect(bypass).To(Equal("incomplete"))
 			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler), "%s", text)
 			Expect(string(text)).NotTo(ContainSubstring("route options were not followed"), "%s", text)
@@ -123,7 +123,7 @@ var _ = Describe("The bypass search reads an options object after a route path a
 
 		text, _, _, exitCode := scan(repo)
 
-		Expect(exitCode).To(Equal(3), "%s", text)
+		Expect(exitCode).To(Equal(0), "changed by the strict exclusion (unread route handlers do not fail the strict flag in this release): %s", text)
 		Expect(string(text)).To(ContainSubstring(fmt.Sprintf("(at pkg/handlers/users.ts:%d)", strings.Count(prefix, "\n")+1)), "%s", text)
 	})
 })

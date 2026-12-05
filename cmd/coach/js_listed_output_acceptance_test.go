@@ -22,7 +22,7 @@ var _ = Describe("The output of a scan of a TypeScript project that lists JavaSc
 		return tsRepoWithPolicy(rootPolicy, map[string]string{"tsconfig.json": allowJSInclude, "src/ts/a.ts": "export const A = 1;\n", "src/js/b.js": "module.exports = 1;\n", "src/js/c.mjs": "export const C = 1;\n"})
 	}
 
-	It("says the remedy in the message the report carries, as JSON and as text", func() {
+	It("says the fact, the files and the limit in the message the report carries, as JSON and as text, and offers no route or command", func() {
 		repo := stock()
 
 		asJSON := scanRepo(repo, "--fail-on-incomplete-coverage")
@@ -38,10 +38,11 @@ var _ = Describe("The output of a scan of a TypeScript project that lists JavaSc
 		Expect(messages).To(HaveLen(1))
 		for _, emitted := range []string{messages[0], string(textOut)} {
 			Expect(emitted).To(ContainSubstring("2 JavaScript files are part of this project and Coach analyses TypeScript only, so rules did not read them"))
-			for _, word := range []string{"include", "exclude", "allowJs", "with its own tsconfig.json that does not list them", "no other route", "--fail-on-incomplete-coverage"} {
-				Expect(emitted).To(ContainSubstring(word), "the remedy must reach the output")
-			}
-			Expect(emitted).NotTo(ContainSubstring("layers"), "narrowing layers does not clear the cause")
+			Expect(emitted).To(ContainSubstring("src/js/b.js"), "the cause names the files")
+			Expect(emitted).To(ContainSubstring("converting that JavaScript to TypeScript is the only change that covers it"), "the limit must reach the output")
+		}
+		for _, offered := range []string{"include", "exclude", "allowJs", "narrow", "layers"} {
+			Expect(messages[0]).NotTo(ContainSubstring(offered), "the cause offers no route that does not cover the files")
 		}
 	})
 

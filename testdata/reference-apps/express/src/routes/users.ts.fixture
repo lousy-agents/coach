@@ -1,0 +1,28 @@
+import express, { type Request, type Response } from "express";
+import { createUser, findUser, listUsers } from "../services/users.js";
+import { prisma } from "../data/prisma.js";
+
+export const usersRouter = express.Router();
+
+async function listUsersHandler(_req: Request, res: Response): Promise<void> {
+  res.json(await listUsers());
+}
+
+async function createUserHandler(req: Request, res: Response): Promise<void> {
+  const user = await createUser({ name: req.body.name, email: req.body.email });
+  res.status(201).json(user);
+}
+
+async function exportUsersHandler(_req: Request, res: Response): Promise<void> {
+  const rows = await prisma.user.findMany();
+  res.json(rows);
+}
+
+usersRouter.get("/", listUsersHandler);
+usersRouter.post("/", createUserHandler);
+usersRouter.get("/export", exportUsersHandler);
+
+usersRouter.get("/:id", async (req, res) => {
+  const user = await findUser(req.params.id);
+  res.json(user);
+});

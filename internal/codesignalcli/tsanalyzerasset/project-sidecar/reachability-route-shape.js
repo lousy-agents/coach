@@ -18,8 +18,8 @@ export function looksLikeRouteRegistration(call, project, compiler) {
         return false;
     return rest.some((argument, offset) => holdsHandler(call, offset + 1, project, compiler));
 }
-/** Whether the argument at index holds a handler: a function, or an array literal or a spread of them. An options or config
- * object is never one, however its keys read, so an HTTP client's config with a function in it is not a registration. */
+/** Whether the argument at index holds a handler: a function, an array literal or a spread of them, or an options object the
+ * receiver's method declares a function property for. Any other object is never one, however its keys read. */
 function holdsHandler(call, index, project, compiler) {
     const { ast } = compiler;
     const argument = call.arguments[index];
@@ -27,18 +27,40 @@ function holdsHandler(call, index, project, compiler) {
         return argument.elements.some((element) => isFunctionValued(element, project, compiler));
     if (ast.isSpreadElement(argument))
         return holdsFunctions(argument.expression, project, compiler);
+    if (ast.isObjectLiteralExpression(argument))
+        return isDeclaredHandlerOptions(argument, project, compiler);
     return isFunctionValued(argument, project, compiler);
 }
-/** Whether a spread value is an array whose elements are functions. */
-function holdsFunctions(spread, project, compiler) {
-    const type = project.checker.getTypeAtLocation(spread);
-    const element = type && project.checker.isArrayLikeType(type) ? project.checker.getTypeArguments(type)[0] : undefined;
-    return element !== undefined && project.checker.getSignaturesOfType(element, compiler.signatureKind.Call).length > 0;
+/** Whether the receiver's method declares a parameter, at the position of this object literal, that carries a function in one
+ * of its properties. Only then is the object the handler's holder, so an HTTP client's config object is still not a registration. */
+function isDeclaredHandlerOptions(argument, project, compiler) {
+    const declared = project.checker.getContextualType(argument);
+    if (!declared || project.checker.getSignaturesOfType(declared, compiler.signatureKind.Call).length > 0)
+        return false;
+    const types = project.checker.getTypeOfSymbol(project.checker.getPropertiesOfType(declared));
+    return types.some((type) => type !== undefined && project.checker.getSignaturesOfType(type, compiler.signatureKind.Call).length > 0);
 }
-/** Whether the receiver's type has the method the call names, as an Express app, a router and an HTTP client all do. */
-export function receiverHasMethod(callee, project) {
-    const receiverType = project.checker.getTypeAtLocation(callee.expression);
-    return receiverType !== undefined && project.checker.getPropertyOfType(receiverType, callee.name.text) !== undefined;
+/** Whether a spread value is an array whose elements are functions. The element type is read through the number index, because
+ * an array-like value need not be a type reference, and the checker's getTypeArguments panics on one that is not. */
+function holdsFunctions(spread, project, compiler) {
+    const literal = arrayLiteralBehind(spread, project, compiler);
+    if (literal !== undefined)
+        return literal.elements.some((element) => isFunctionValued(element, project, compiler));
+    const type = project.checker.getTypeAtLocation(spread);
+    if (!type || !project.checker.isArrayLikeType(type))
+        return false;
+    const numberIndex = project.checker.getIndexInfosOfType(type).find((info) => (info.keyType.flags & compiler.typeFlags.NumberLike) !== 0);
+    return numberIndex !== undefined && project.checker.getSignaturesOfType(numberIndex.valueType, compiler.signatureKind.Call).length > 0;
+}
+/** The array literal a spread name was declared with. The checker types such a name as a union the native API cannot take apart,
+ * so the declaration is the only place its elements can be read. */
+function arrayLiteralBehind(spread, project, compiler) {
+    const { ast } = compiler;
+    if (!ast.isIdentifier(spread))
+        return undefined;
+    const declaration = project.checker.getSymbolAtLocation(spread)?.declarations?.[0]?.resolve(project);
+    const initializer = declaration !== undefined && ast.isVariableDeclaration(declaration) ? declaration.initializer : undefined;
+    return initializer !== undefined && ast.isArrayLiteralExpression(initializer) ? initializer : undefined;
 }
 /** A function written in place, or a value whose type has a call signature. An untyped value is not counted, because a gap
  * raised on this shape fails --fail-on-incomplete-coverage. */

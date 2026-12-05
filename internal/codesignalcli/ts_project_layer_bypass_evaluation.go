@@ -2,10 +2,48 @@ package codesignalcli
 
 import (
 	"context"
+	"slices"
 
 	"github.com/lousy-agents/coach/pkg/codesignal"
+	"github.com/lousy-agents/coach/pkg/domain"
 	"github.com/lousy-agents/coach/pkg/projectmodel"
 )
+
+// strictExemptBypassCauses are the diagnostic codes whose incompleteness does not fail --fail-on-incomplete-coverage in this
+// release. Each still makes the bypass coverage incomplete everywhere it is reported; only the strict exit decision skips it,
+// and the report says so. Route handlers on Express and Fastify apps are not read yet, and a strict gate that failed on them
+// would fail every such app.
+var strictExemptBypassCauses = []string{domain.TSGapUnresolvedHandler}
+
+// makesBypassIncomplete is whether d is one of the causes evaluateLayerBypass reads as an incomplete bypass phase.
+func makesBypassIncomplete(d domain.Diagnostic) bool {
+	return domain.IsUnenteredHandlerGap(d) || domain.IsDynamicImportCallGap(d) || domain.IsUntracedRouteGap(d) ||
+		domain.IsUnreadRoutePathGap(d) || domain.IsUnmatchedSinkCallGap(d) || d.Code == domain.DiagTSFrameworkTypesUnavailable
+}
+
+// bypassIncompleteOnlyForStrictExemptCauses is whether the bypass phase of a requested search reads incomplete for exempt causes
+// alone: the model is complete, the search ran to the end, and every cause that makes the bypass phase incomplete is in
+// strictExemptBypassCauses, with at least one present. Anything else, or anything unknown, is false.
+func bypassIncompleteOnlyForStrictExemptCauses(model, bypassPhase projectmodel.Coverage) bool {
+	if !model.Complete || bypassSearchWasCutShort(bypassPhase.Diagnostics) {
+		return false
+	}
+	exempt := false
+	for _, d := range model.Diagnostics {
+		if !makesBypassIncomplete(d) {
+			continue
+		}
+		if !slices.Contains(strictExemptBypassCauses, d.Code) {
+			return false
+		}
+		exempt = true
+	}
+	return exempt
+}
+
+// buildTypeScriptLayerBypass is the BuildTypeScriptLayerBypassFromModel seam evaluateLayerBypass calls, so a test can stop
+// the real search on its deadline, as buildGoLayerBypass lets a Go test stop it on its budget.
+var buildTypeScriptLayerBypass = projectmodel.BuildTypeScriptLayerBypassFromModel
 
 // evaluateLayerBypass folds bypassResult.Coverage into model.Coverage via
 // tsBypassCoverageForFold rather than verbatim: BuildTypeScriptLayerBypassFromModel
@@ -21,7 +59,7 @@ import (
 // left unfollowed and the search ran to the end. The incomplete-coverage warning is withheld only when such calls are the only
 // gap: an unentered handler keeps it, and so does a search cut short.
 func (b *tsProjectBackend) evaluateLayerBypass(ctx context.Context, model projectmodel.Model, bypassLayer projectmodel.BypassLayer, configDigest string) ([]codesignal.ProjectChange, []codesignal.Diagnostic, projectmodel.Coverage, projectmodel.Coverage) {
-	bypassResult := projectmodel.BuildTypeScriptLayerBypassFromModel(ctx, model, bypassLayer)
+	bypassResult := buildTypeScriptLayerBypass(ctx, model, bypassLayer)
 	bypassPhaseCoverage := tsBypassCoverageForFold(model.Coverage, bypassResult.Coverage)
 	diagnostics := model.Coverage.Diagnostics
 	foldedBypassCoverage := bypassPhaseCoverage
@@ -37,7 +75,7 @@ func (b *tsProjectBackend) evaluateLayerBypass(ctx context.Context, model projec
 		evaluated.Coverage.Complete = true
 	}
 	bypassChanges, bypassDiagnostics := codesignal.EvaluateTypeScriptLayerBypass(evaluated, tsBypassRuleVersion, tsBypassBackendVersion, configDigest)
-	coverage := combineProjectCoverage(model.Coverage, foldedBypassCoverage)
+	coverage := combineProjectCoverage(model.Coverage, bypassCoverageForFold(foldedBypassCoverage))
 	if bounded {
 		bypassPhaseCoverage.Phase = codesignal.BypassPhaseBounded
 	}

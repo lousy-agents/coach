@@ -89,6 +89,9 @@ func (b *tsProjectBackend) evaluateRevision(ctx context.Context, open SnapshotOp
 		bypass:       bypassPhaseCoverage,
 		reachability: reachability.Coverage,
 	}
+	if hasBypassLayer {
+		phases.bypassStrictExempt = bypassIncompleteOnlyForStrictExemptCauses(modelCoverage, bypassPhaseCoverage)
+	}
 
 	return tsRevisionEvaluation{
 		changes:     changes,
@@ -107,6 +110,8 @@ type tsPhaseCoverage struct {
 	model        projectmodel.Coverage
 	bypass       projectmodel.Coverage
 	reachability projectmodel.Coverage
+	// bypassStrictExempt is whether every cause of an incomplete bypass phase is one in strictExemptBypassCauses.
+	bypassStrictExempt bool
 }
 
 // projectScopePolicyFromConfig translates roots (config.Roots) and policy
