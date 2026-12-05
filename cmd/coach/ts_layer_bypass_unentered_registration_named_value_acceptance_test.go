@@ -112,7 +112,7 @@ var _ = Describe("a handler position holds a handler by what it is (#1265, closi
 	})
 
 	Describe("a name that refers back to itself ends the reading", func() {
-		const cycles = "declare const server: any;\n" + "const base: string = String(process.argv[2]);\n" +
+		const cycles = namedValueArrayLib + "declare const server: any;\n" + "const base: string = String(process.argv[2]);\n" +
 			unenteredGapNamed + "type Handler = (req: unknown, res: unknown) => void;\n"
 
 		DescribeTable("a cycle contributes nothing, and no handler position makes the project backend unavailable",
@@ -123,10 +123,11 @@ var _ = Describe("a handler position holds a handler by what it is (#1265, closi
 				Expect(read.strictExit).To(Equal(0))
 				Expect(read.unresolvedHandlerGaps).To(Equal(gaps), "%+v", read.report.ProjectCoverage.Diagnostics)
 			},
-			Entry("an array that spreads itself", "var loop: Handler[] = [...loop];\n", "server.get(base + \"/x\", ...loop);\n", 0),
-			Entry("two arrays that spread each other", "var first: Handler[] = [...second];\nvar second: Handler[] = [...first];\n", "server.get(base + \"/x\", ...first);\n", 0),
-			Entry("an array that spreads itself beside a handler", "var loop: Handler[] = [...loop, h];\n", "server.get(base + \"/x\", ...loop);\n", 1),
-			Entry("two arrays that spread each other beside a handler", "var first: Handler[] = [...second, h];\nvar second: Handler[] = [...first];\n", "server.get(base + \"/x\", first);\n", 1),
+			Entry("an array that spreads itself", "var loop = [...loop];\n", "server.get(base + \"/x\", ...loop);\n", 0),
+			Entry("two arrays that spread each other", "var first = [...second];\nvar second = [...first];\n", "server.get(base + \"/x\", ...first);\n", 0),
+			Entry("an array that spreads itself beside a handler", "var loop = [...loop, h];\n", "server.get(base + \"/x\", ...loop);\n", 1),
+			Entry("an array declared as handlers that spreads itself, which its type says holds handlers", "var loop: Handler[] = [...loop];\n", "server.get(base + \"/x\", ...loop);\n", 1),
+			Entry("two arrays that spread each other beside a handler", "var first = [...second, h];\nvar second = [...first];\n", "server.get(base + \"/x\", first);\n", 1),
 		)
 	})
 })

@@ -1,10 +1,12 @@
-import { HANDLER_DEPTH_BOUND, arrayLiteralBehind, hasHandlerType, withoutWrappers } from "./reachability-callable-value.js";
+import { HANDLER_DEPTH_BOUND, arrayLiteralBehind, withoutWrappers } from "./reachability-callable-value.js";
+import { hasHandlerType, holdsHandlerPropertyByType } from "./reachability-handler-type.js";
 import { isCallToPackage } from "./reachability-package-call.js";
 /**
  * Whether an argument handed to a registration-shaped call is a handler the search left unread: a function written in place, a
  * call to anything that is not positively package code, an object literal whose handler property is one of those, an array
  * literal or spread holding one, a conditional with one in a branch, a name bound to such an array, or any other value the leaf
- * accepts, by default one whose type a framework runs (see isHandlerType). Parentheses, `as`, `satisfies`, `<T>` and `!` are
+ * accepts, by default one whose type a framework runs (see isHandlerType). A name bound to an array literal is read through the
+ * literal and then by its declared type, so `let chain: Handler[] = []` is a handler. Parentheses, `as`, `satisfies`, `<T>` and `!` are
  * looked through, so the operand is judged. A call whose arguments are none of these hands the framework nothing to run, which is
  * what an HTTP client's get and a cache's get with a key look like.
  *
@@ -52,7 +54,7 @@ class HandlerReader {
     judgeNamed(expression, depth) {
         const operand = withoutWrappers(expression, this.compiler);
         const literal = arrayLiteralBehind(operand, this.project, this.compiler);
-        return literal === undefined ? this.leaf(operand) : this.judgeArray(literal, depth);
+        return (literal !== undefined && this.judgeArray(literal, depth)) || this.leaf(operand);
     }
     judgeArray(literal, depth) {
         if (this.visiting.has(literal))
@@ -68,7 +70,9 @@ class HandlerReader {
     holdsHandlerProperty(options, depth) {
         const { ast } = this.compiler;
         return options.properties.some((property) => {
-            if (ast.isSpreadAssignment(property) || property.name === undefined || !ast.isIdentifier(property.name) || property.name.text !== "handler")
+            if (ast.isSpreadAssignment(property))
+                return holdsHandlerPropertyByType(property.expression, this.project, this.compiler);
+            if (property.name === undefined || !ast.isIdentifier(property.name) || property.name.text !== "handler")
                 return false;
             if (ast.isMethodDeclaration(property))
                 return true;

@@ -2,6 +2,7 @@ import type * as astns from "typescript/unstable/ast";
 import type { Project } from "typescript/unstable/sync";
 
 import { isHandlerLike } from "./reachability-handler-like.js";
+import { arrayLikeHoldsCallable, hasHandlerType } from "./reachability-handler-type.js";
 import { isRoutePath } from "./reachability-route-path.js";
 import type { AstCompiler } from "./reachability-types.js";
 import type { ProjectSnapshot } from "./vfs.js";
@@ -26,22 +27,36 @@ export function classifyUseCall(call: astns.CallExpression, project: Project, sn
   if (!ast.isPropertyAccessExpression(callee) || !ast.isIdentifier(callee.name) || callee.name.text !== "use") return undefined;
   const hasPath = call.arguments.length >= 1 && isRoutePath(call.arguments[0], ast);
   const handlers = hasPath ? call.arguments.slice(1) : call.arguments;
-  const leavesUnread = handlers.some((handler) => isHandlerLike(handler, project, snapshot, compiler, (name) => isFunctionHandler(name, project, compiler)));
+  const leavesUnread = handlers.some((handler) => isHandlerLike(handler, project, snapshot, compiler, (value) => isUseHandler(value, project, compiler)));
   if (hasPath && call.arguments.length >= 2) return { handlersLeftUnread: leavesUnread };
   return leavesUnread ? { handlersLeftUnread: true } : undefined;
 }
 
-/** A name that resolves to a function with a body in the code under analysis. */
+/**
+ * A name is a handler here when it resolves to a function with a body, or is typed as an array or tuple that holds one; a
+ * property access when it resolves to a function or method with a body, or its type is one a framework runs and is not a router.
+ * An array or tuple is not a router, which is how a typed array name is told from a router held in a name.
+ */
+function isUseHandler(value: astns.Expression, project: Project, compiler: AstCompiler): boolean {
+  const { ast } = compiler;
+  if (ast.isPropertyAccessExpression(value)) return isFunctionHandler(value, project, compiler) || hasHandlerType(value, project, compiler, true);
+  return isFunctionHandler(value, project, compiler) || arrayLikeHoldsCallable(value, project, compiler, true);
+}
+
+/** A name or property that resolves to a function with a body in the code under analysis. */
 function isFunctionHandler(handler: astns.Expression, project: Project, compiler: AstCompiler): boolean {
   const { ast, symbolFlags } = compiler;
-  if (!ast.isIdentifier(handler)) return false;
-  const symbol = project.checker.getSymbolAtLocation(handler);
+  const symbol = ast.isPropertyAccessExpression(handler) ? project.checker.getSymbolAtLocation(handler.name) : ast.isIdentifier(handler) ? project.checker.getSymbolAtLocation(handler) : undefined;
   if (!symbol) return false;
   const resolved = (symbol.flags & symbolFlags.Alias) !== 0 ? project.checker.getAliasedSymbol(symbol) : symbol;
   return (resolved.declarations ?? []).some((declaration) => {
     const node = declaration.resolve(project);
-    if (node === undefined) return false;
-    if (ast.isFunctionDeclaration(node)) return node.body !== undefined;
-    return ast.isVariableDeclaration(node) && node.initializer !== undefined && (ast.isArrowFunction(node.initializer) || ast.isFunctionExpression(node.initializer));
+    return node !== undefined && declaresFunctionWithBody(node, ast);
   });
+}
+
+function declaresFunctionWithBody(node: astns.Node, ast: AstCompiler["ast"]): boolean {
+  if (ast.isFunctionDeclaration(node) || ast.isMethodDeclaration(node)) return node.body !== undefined;
+  const initializer = ast.isVariableDeclaration(node) || ast.isPropertyAssignment(node) ? node.initializer : undefined;
+  return initializer !== undefined && (ast.isArrowFunction(initializer) || ast.isFunctionExpression(initializer));
 }

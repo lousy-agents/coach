@@ -1,7 +1,8 @@
 import type * as astns from "typescript/unstable/ast";
 import type { Project } from "typescript/unstable/sync";
 
-import { HANDLER_DEPTH_BOUND, arrayLiteralBehind, hasHandlerType, withoutWrappers } from "./reachability-callable-value.js";
+import { HANDLER_DEPTH_BOUND, arrayLiteralBehind, withoutWrappers } from "./reachability-callable-value.js";
+import { hasHandlerType, holdsHandlerPropertyByType } from "./reachability-handler-type.js";
 import { isCallToPackage } from "./reachability-package-call.js";
 import type { AstCompiler } from "./reachability-types.js";
 import type { ProjectSnapshot } from "./vfs.js";
@@ -14,7 +15,8 @@ export type HandlerLeaf = (expression: astns.Expression) => boolean;
  * Whether an argument handed to a registration-shaped call is a handler the search left unread: a function written in place, a
  * call to anything that is not positively package code, an object literal whose handler property is one of those, an array
  * literal or spread holding one, a conditional with one in a branch, a name bound to such an array, or any other value the leaf
- * accepts, by default one whose type a framework runs (see isHandlerType). Parentheses, `as`, `satisfies`, `<T>` and `!` are
+ * accepts, by default one whose type a framework runs (see isHandlerType). A name bound to an array literal is read through the
+ * literal and then by its declared type, so `let chain: Handler[] = []` is a handler. Parentheses, `as`, `satisfies`, `<T>` and `!` are
  * looked through, so the operand is judged. A call whose arguments are none of these hands the framework nothing to run, which is
  * what an HTTP client's get and a cache's get with a key look like.
  *
@@ -61,7 +63,7 @@ class HandlerReader {
   private judgeNamed(expression: astns.Expression, depth: number): boolean {
     const operand = withoutWrappers(expression, this.compiler);
     const literal = arrayLiteralBehind(operand, this.project, this.compiler);
-    return literal === undefined ? this.leaf(operand) : this.judgeArray(literal, depth);
+    return (literal !== undefined && this.judgeArray(literal, depth)) || this.leaf(operand);
   }
 
   private judgeArray(literal: astns.ArrayLiteralExpression, depth: number): boolean {
@@ -77,7 +79,8 @@ class HandlerReader {
   private holdsHandlerProperty(options: astns.ObjectLiteralExpression, depth: number): boolean {
     const { ast } = this.compiler;
     return options.properties.some((property) => {
-      if (ast.isSpreadAssignment(property) || property.name === undefined || !ast.isIdentifier(property.name) || property.name.text !== "handler") return false;
+      if (ast.isSpreadAssignment(property)) return holdsHandlerPropertyByType(property.expression, this.project, this.compiler);
+      if (property.name === undefined || !ast.isIdentifier(property.name) || property.name.text !== "handler") return false;
       if (ast.isMethodDeclaration(property)) return true;
       if (ast.isPropertyAssignment(property)) return this.judge(property.initializer, depth + 1);
       return ast.isShorthandPropertyAssignment(property) && this.judge(property.name, depth + 1);

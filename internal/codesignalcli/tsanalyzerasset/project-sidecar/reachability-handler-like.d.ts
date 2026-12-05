@@ -9,7 +9,8 @@ export type HandlerLeaf = (expression: astns.Expression) => boolean;
  * Whether an argument handed to a registration-shaped call is a handler the search left unread: a function written in place, a
  * call to anything that is not positively package code, an object literal whose handler property is one of those, an array
  * literal or spread holding one, a conditional with one in a branch, a name bound to such an array, or any other value the leaf
- * accepts, by default one whose type a framework runs (see isHandlerType). Parentheses, `as`, `satisfies`, `<T>` and `!` are
+ * accepts, by default one whose type a framework runs (see isHandlerType). A name bound to an array literal is read through the
+ * literal and then by its declared type, so `let chain: Handler[] = []` is a handler. Parentheses, `as`, `satisfies`, `<T>` and `!` are
  * looked through, so the operand is judged. A call whose arguments are none of these hands the framework nothing to run, which is
  * what an HTTP client's get and a cache's get with a key look like.
  *
