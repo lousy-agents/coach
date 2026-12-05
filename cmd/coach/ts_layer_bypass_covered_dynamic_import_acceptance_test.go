@@ -7,6 +7,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/lousy-agents/coach/pkg/codesignal"
+	"github.com/lousy-agents/coach/pkg/projectmodel"
 )
 
 const coveredImportPrelude = "import { PrismaClient } from \"@prisma/client\";\nconst prisma = new PrismaClient();\n" +
@@ -231,6 +232,50 @@ var _ = Describe("coach codesignal --project-language typescript reads a handler
 		expectIncomplete(report, exitCode, 1)
 	})
 
+	It("records the gap for a handler declared in a global script whose own file holds the import(), which the registering file does not import (V11)", func() {
+		report, exitCode := scan(map[string]string{
+			"pkg/util/users.ts": coveredImportUsersModule,
+			"pkg/handlers/global.ts": "let lazyG: any;\nlazyG = import(\"../util/users\");\n" +
+				"async function getUsersGlobal(req: unknown, res: unknown): Promise<void> {\n  await (await lazyG).f();\n  console.log(req, res);\n}\n",
+			"pkg/handlers/users.ts": coveredImportPrelude + "app.get(\"/x\", getUsersGlobal);\n",
+		})
+
+		expectIncomplete(report, exitCode, 1)
+	})
+
+	It("records the gap for a handler declared in a clean global script when the registering file holds the import()", func() {
+		report, exitCode := scan(map[string]string{
+			"pkg/util/users.ts":      coveredImportUsersModule,
+			"pkg/handlers/global.ts": "async function getUsersGlobal(req: unknown, res: unknown): Promise<void> {\n  console.log(req, res);\n}\n",
+			"pkg/handlers/users.ts":  coveredImportPrelude + "const lazy = import(\"../util/users\");\nvoid lazy;\napp.get(\"/x\", getUsersGlobal);\n",
+		})
+
+		expectIncomplete(report, exitCode, 1)
+	})
+
+	DescribeTable("keeps saying a handler resolved through a dynamic import was not searched, whatever handler the search entered before or after it",
+		func(registrations string, wantFinding bool) {
+			report, exitCode := scan(map[string]string{
+				"pkg/util/users.ts": coveredImportUsersModule,
+				"pkg/handlers/users.ts": coveredImportPrelude + "declare function lazy(load: () => Promise<unknown>): unknown;\n" +
+					"async function ok(req: unknown, res: unknown): Promise<void> {\n  console.log(req, res);\n}\n" +
+					"async function getUsers(req: unknown, res: unknown): Promise<void> {\n  await prisma.user.findMany();\n  console.log(req, res);\n}\n" +
+					registrations,
+			})
+
+			Expect(report.ProjectCoverage).NotTo(BeNil())
+			Expect(unenteredDynamicHandlerGap(report.ProjectCoverage.Diagnostics)).To(BeTrue(), "%+v", report.ProjectCoverage.Diagnostics)
+			Expect(projectChangeRuleIDs(report.ProjectChanges)["architecture.layer_bypass"]).To(Equal(wantFinding), "%+v", report.ProjectChanges)
+			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+			Expect(exitCode).To(Equal(3))
+		},
+		Entry("a searched handler before it in one registration (W1)", "app.get(\"/users\", ok, lazy(() => import(\"../util/users\")));\n", false),
+		Entry("a searched handler after it in one registration", "app.get(\"/users\", lazy(() => import(\"../util/users\")), ok);\n", false),
+		Entry("a searched handler registered before it (W3)", "app.get(\"/a\", ok);\napp.get(\"/b\", lazy(() => import(\"../util/users\")));\n", false),
+		Entry("a searched handler registered after it", "app.get(\"/b\", lazy(() => import(\"../util/users\")));\napp.get(\"/a\", ok);\n", false),
+		Entry("a handler with a direct bypass registered before it (W6)", "app.get(\"/a\", getUsers);\napp.get(\"/b\", lazy(() => import(\"../util/users\")));\n", true),
+	)
+
 	DescribeTable("leaves a handler whose searched code holds no import() call as it reads on main",
 		func(files map[string]string, wantBypass string) {
 			report, exitCode := scan(files)
@@ -261,3 +306,14 @@ var _ = Describe("coach codesignal --project-language typescript reads a handler
 		}, "complete"),
 	)
 })
+
+// unenteredDynamicHandlerGap is whether diagnostics say a route handler resolved through a dynamic import was never entered,
+// the statement the first screen counts as a handler that was not searched.
+func unenteredDynamicHandlerGap(diagnostics []projectmodel.Diagnostic) bool {
+	for _, d := range diagnostics {
+		if d.Code == "ts_reachability_dynamic_import_gap" && strings.HasPrefix(d.Message, "route handler is resolved through a dynamic import") {
+			return true
+		}
+	}
+	return false
+}
