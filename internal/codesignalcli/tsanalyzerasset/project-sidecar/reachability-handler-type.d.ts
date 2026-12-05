@@ -27,4 +27,7 @@ export declare function holdsHandlerPropertyByType(expression: astns.Expression,
  * signature.
  */
 export declare function hasLibraryDependentType(expression: astns.Expression, project: Project, compiler: AstCompiler): boolean;
+/** Whether a value no handler was found in could not be judged for want of the standard library. A name read through the array
+ * literal it is bound to was judged by that literal, unless it was declared with a type that says more. */
+export declare function couldNotBeJudged(operand: astns.Expression, boundToLiteral: boolean, project: Project, compiler: AstCompiler): boolean;
 //# sourceMappingURL=reachability-handler-type.d.ts.map

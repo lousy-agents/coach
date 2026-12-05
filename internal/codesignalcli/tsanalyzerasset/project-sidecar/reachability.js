@@ -63,7 +63,7 @@ function recordUnenteredRegistration(call, sf, project, snapshot, acc, compiler)
     acc.recordRegistration();
     if (!unentered.handlersLeftUnread) {
         if (unentered.handlersUndecided)
-            acc.undecidedRegistrations += 1;
+            acc.recordUndecidedRegistration();
         return;
     }
     acc.recordGap(GAP_UNRESOLVED_HANDLER, `route registration whose handlers the search does not enter (a registration through an expression, a receiver or a form the search does not follow), so they are not searched (at ${siteOf(call, sf, snapshot)})`, call, sf, snapshot);

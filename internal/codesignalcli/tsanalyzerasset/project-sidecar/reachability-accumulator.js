@@ -43,6 +43,9 @@ export class ReachabilityAccumulator {
     recordUncleanSource(sourceId) {
         this.uncleanSources.add(sourceId);
     }
+    recordUndecidedRegistration() {
+        this.undecidedRegistrations += 1;
+    }
     recordRegistration() {
         this.registrations += 1;
     }

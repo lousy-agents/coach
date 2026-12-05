@@ -1,4 +1,4 @@
-import { HANDLER_DEPTH_BOUND } from "./reachability-callable-value.js";
+import { HANDLER_DEPTH_BOUND, declaredWithType } from "./reachability-callable-value.js";
 import { ROUTE_REGISTRATION_METHODS } from "./reachability-registry.js";
 const ROUTER_MEMBERS = ["use", "route", ...ROUTE_REGISTRATION_METHODS];
 /**
@@ -85,5 +85,10 @@ function isLibraryDependent(type, project, compiler) {
         text === "{}" &&
         project.checker.getPropertiesOfType(type).length === 0 &&
         project.checker.getSignaturesOfType(type, compiler.signatureKind.Call).length === 0);
+}
+/** Whether a value no handler was found in could not be judged for want of the standard library. A name read through the array
+ * literal it is bound to was judged by that literal, unless it was declared with a type that says more. */
+export function couldNotBeJudged(operand, boundToLiteral, project, compiler) {
+    return (!boundToLiteral || declaredWithType(operand, project, compiler)) && hasLibraryDependentType(operand, project, compiler);
 }
 //# sourceMappingURL=reachability-handler-type.js.map
