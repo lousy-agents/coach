@@ -57,11 +57,11 @@ func readReferenceAppExpectation(app string) referenceAppExpectation {
 }
 
 // materializedReferenceApp commits the app with every .fixture suffix removed, as its README says, and copies in the
-// repository's TypeScript compiler. It fails, rather than skips, when that compiler is missing: a reference app that is not
-// scanned proves nothing, and the ts-project-backend leaf installs it.
+// repository's TypeScript compiler. Like every ts-project-backend spec, it skips where that compiler is absent (the verify
+// leaf); the ts-project-backend leaf installs it and runs with -ginkgo.fail-on-empty, so it cannot skip silently there.
 func materializedReferenceApp(app string) string {
 	GinkgoHelper()
-	Expect(ensureRealTypeScriptCompilerAvailable()).To(BeEmpty(), "the reference-app specs need js/semantics' TypeScript compiler; run mise run js-install")
+	skipWithoutRealTypeScriptCompiler()
 	root := filepath.Join(referenceAppsRoot, app)
 	files := map[string]string{}
 	Expect(filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
