@@ -1,8 +1,8 @@
 import type * as astns from "typescript/unstable/ast";
 import type { Project } from "typescript/unstable/sync";
 
-import { HANDLER_DEPTH_BOUND, arrayLiteralBehind, declaredWithType, withoutWrappers } from "./reachability-callable-value.js";
-import { hasHandlerType, hasLibraryDependentType, holdsHandlerPropertyByType } from "./reachability-handler-type.js";
+import { HANDLER_DEPTH_BOUND, arrayLiteralBehind, withoutWrappers } from "./reachability-callable-value.js";
+import { couldNotBeJudged, hasHandlerType, holdsHandlerPropertyByType } from "./reachability-handler-type.js";
 import { isCallToPackage } from "./reachability-package-call.js";
 import type { AstCompiler } from "./reachability-types.js";
 import type { ProjectSnapshot } from "./vfs.js";
@@ -88,8 +88,7 @@ class HandlerReader {
     const operand = withoutWrappers(expression, this.compiler);
     const literal = arrayLiteralBehind(operand, this.project, this.compiler);
     const handler = (literal !== undefined && this.judgeArray(literal, depth)) || this.leaf(operand);
-    const decidedByLiteral = literal !== undefined && !declaredWithType(operand, this.project, this.compiler);
-    if (!handler && !decidedByLiteral && !this.undecided) this.undecided = hasLibraryDependentType(operand, this.project, this.compiler);
+    this.undecided = this.undecided || (!handler && couldNotBeJudged(operand, literal !== undefined, this.project, this.compiler));
     return handler;
   }
 

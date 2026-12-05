@@ -86,7 +86,7 @@ function recordUnenteredRegistration(
   if (unentered === undefined) return;
   acc.recordRegistration();
   if (!unentered.handlersLeftUnread) {
-    if (unentered.handlersUndecided) acc.undecidedRegistrations += 1;
+    if (unentered.handlersUndecided) acc.recordUndecidedRegistration();
     return;
   }
   acc.recordGap(
