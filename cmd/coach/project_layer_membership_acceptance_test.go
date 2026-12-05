@@ -223,7 +223,7 @@ var _ = Describe("coach codesignal reports how many Go project files under the c
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 			text := string(stdout)
 			Expect(text).To(ContainSubstring(
-				"No active CodeSignal findings; 1 changed path is not source Coach analyses; forbidden_imports was evaluated only between files counted inside declared layers.\n"))
+				"Nothing Coach analyses changed: 1 changed path is not source Coach analyses; forbidden_imports was evaluated only between files counted inside declared layers.\n"))
 			Expect(text).NotTo(ContainSubstring("incomplete"))
 		})
 	})
