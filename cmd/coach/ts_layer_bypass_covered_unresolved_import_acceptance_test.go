@@ -182,26 +182,26 @@ var _ = Describe("coach codesignal --project-language typescript reads a handler
 	})
 
 	DescribeTable("pin: stays complete for an import that is established",
-		func(packageJSON, moduleLines string) {
-			report, exitCode, _ := scanWithManifest(packageJSON, map[string]string{
+		func(devDependencies, topLevel, moduleLines string) {
+			report, exitCode, _ := scanWithManifest(manifestWith(devDependencies, topLevel), map[string]string{
 				"pkg/handlers/h.ts": coveredImportHandlerFile(moduleLines, "  console.log(g);\n"),
 			})
 
 			expectComplete(report, exitCode)
 		},
-		Entry("a dependency", manifest(`,"dependencies":{"left-pad":"1.0.0"}`), "import { g } from \"left-pad\";\n"),
-		Entry("a devDependency", manifestWith(`,"left-pad":"1.0.0"`, ""), "import { g } from \"left-pad\";\n"),
-		Entry("a peerDependency", manifest(`,"peerDependencies":{"left-pad":"1.0.0"}`), "import { g } from \"left-pad\";\n"),
-		Entry("an optionalDependency", manifest(`,"optionalDependencies":{"left-pad":"1.0.0"}`), "import { g } from \"left-pad\";\n"),
-		Entry("a subpath of a declared package", manifest(`,"dependencies":{"left-pad":"1.0.0"}`), "import { g } from \"left-pad/lib/g\";\n"),
-		Entry("a scoped dependency", manifest(`,"dependencies":{"@acme/util":"1.0.0"}`), "import { g } from \"@acme/util\";\n"),
-		Entry("a subpath of a scoped dependency", manifest(`,"dependencies":{"@acme/util":"1.0.0"}`), "import { g } from \"@acme/util/lib/g\";\n"),
-		Entry("a package whose types are declared as @types/<name>", manifestWith(`,"@types/left-pad":"1.0.0"`, ""), "import { g } from \"left-pad\";\n"),
-		Entry("a required dependency", manifest(`,"dependencies":{"left-pad":"1.0.0"}`), "const g = require(\"left-pad\");\n"),
-		Entry("a node: built-in", manifest(""), "import { sep as g } from \"node:path\";\n"),
-		Entry("a built-in without the prefix", manifest(""), "import { sep as g } from \"path\";\n"),
-		Entry("a built-in subpath", manifest(""), "import { posix as g } from \"path/posix\";\n"),
-		Entry("a bun: built-in", manifest(""), "import { Database as g } from \"bun:sqlite\";\n"),
+		Entry("a dependency", "", `,"dependencies":{"left-pad":"1.0.0"}`, "import { g } from \"left-pad\";\n"),
+		Entry("a devDependency", `,"left-pad":"1.0.0"`, "", "import { g } from \"left-pad\";\n"),
+		Entry("a peerDependency", "", `,"peerDependencies":{"left-pad":"1.0.0"}`, "import { g } from \"left-pad\";\n"),
+		Entry("an optionalDependency", "", `,"optionalDependencies":{"left-pad":"1.0.0"}`, "import { g } from \"left-pad\";\n"),
+		Entry("a subpath of a declared package", "", `,"dependencies":{"left-pad":"1.0.0"}`, "import { g } from \"left-pad/lib/g\";\n"),
+		Entry("a scoped dependency", "", `,"dependencies":{"@acme/util":"1.0.0"}`, "import { g } from \"@acme/util\";\n"),
+		Entry("a subpath of a scoped dependency", "", `,"dependencies":{"@acme/util":"1.0.0"}`, "import { g } from \"@acme/util/lib/g\";\n"),
+		Entry("a package whose types are declared as @types/<name>", `,"@types/left-pad":"1.0.0"`, "", "import { g } from \"left-pad\";\n"),
+		Entry("a required dependency", "", `,"dependencies":{"left-pad":"1.0.0"}`, "const g = require(\"left-pad\");\n"),
+		Entry("a node: built-in", "", "", "import { sep as g } from \"node:path\";\n"),
+		Entry("a built-in without the prefix", "", "", "import { sep as g } from \"path\";\n"),
+		Entry("a built-in subpath", "", "", "import { posix as g } from \"path/posix\";\n"),
+		Entry("a bun: built-in", "", "", "import { Database as g } from \"bun:sqlite\";\n"),
 	)
 
 	It("pin: a package declared by a package.json above the importing file, but below the root, stays complete", func() {
