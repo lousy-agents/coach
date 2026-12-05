@@ -90,7 +90,9 @@ func (Loader) LoadModule(ctx context.Context, dir, moduleDir string) ([]*package
 		localPkgPaths[p.PkgPath] = true
 	}
 
-	prog, _ := ssautil.AllPackages(pkgs, 0)
+	// InstantiateGenerics builds each instantiation's body, so a type that is only a type argument, or is converted to
+	// an interface only inside generic code, is a runtime type the interface dispatch can find.
+	prog, _ := ssautil.AllPackages(pkgs, ssa.InstantiateGenerics)
 	prog.Build()
 	return pkgs, prog, localPkgPaths, nil
 }

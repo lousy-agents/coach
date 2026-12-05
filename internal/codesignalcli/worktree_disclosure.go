@@ -2,11 +2,14 @@ package codesignalcli
 
 import (
 	"fmt"
+	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/gitrepo"
+	"github.com/lousy-agents/coach/internal/codesignalcli/pkgmanager"
 	"github.com/lousy-agents/coach/pkg/codesignal"
 	"github.com/lousy-agents/coach/pkg/semantics"
 )
@@ -83,12 +86,36 @@ func supportedWorktreeMessage(classification string, paths []string) string {
 }
 
 func worktreeNotCleanMessage(paths []string) string {
-	sample, truncated := worktreePathSample(paths)
+	shown := lockfilesFirst(paths)
+	sample, truncated := worktreePathSample(shown)
 	message := "working tree is not clean: " + sample
 	if truncated {
 		message += ", …"
 	}
+	if slices.ContainsFunc(shown[:min(len(shown), worktreeDisclosureSampleLimit)], isInstallLockfile) {
+		message += " (a lockfile an install writes: commit it)"
+	}
 	return message
+}
+
+// lockfilesFirst puts the lockfiles ahead of the other paths, each group in its own order, so a lockfile is always among the paths
+// shown: it changes which package manager a scan finds.
+func lockfilesFirst(paths []string) []string {
+	ordered := slices.Clone(paths)
+	slices.SortStableFunc(ordered, func(a, b string) int { return boolRank(isInstallLockfile(b)) - boolRank(isInstallLockfile(a)) })
+	return ordered
+}
+
+func boolRank(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+func isInstallLockfile(name string) bool {
+	_, ok := pkgmanager.LockfileBasenames[path.Base(name)]
+	return ok
 }
 
 func worktreePathSample(paths []string) (string, bool) {

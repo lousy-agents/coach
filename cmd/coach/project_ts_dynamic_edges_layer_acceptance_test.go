@@ -175,7 +175,7 @@ var _ = Describe("coach codesignal --project-language typescript evaluates strin
 			Expect(counted[0].Message).To(ContainSubstring("non-source file"))
 
 			_, text := runTypeScriptBaseline(repo, "--format=text")
-			Expect(text).To(ContainSubstring("Complete scan found no configured covered match"), "got %s", text)
+			Expect(text).To(MatchRegexp(`No layer findings( in the \d+ project files?; |\. \d+ of \d+ project files are inside a declared layer; )`), "got %s", text)
 			Expect(text).NotTo(ContainSubstring("the analysis is incomplete"), "got %s", text)
 		},
 		Entry("a side-effect stylesheet import", "import \"./style.css\";\n\nexport const used = 1;\n", "pkg/handlers/style.css", "body { color: red; }\n"),
@@ -202,7 +202,7 @@ var _ = Describe("coach codesignal --project-language typescript evaluates strin
 			Expect(sites[0].Location.StartRow).To(Equal(wantRow))
 			Expect(sites[0].Message).To(ContainSubstring(wantCallee))
 			Expect(sites[0].Message).To(ContainSubstring(wantExpression))
-			Expect(sites[0].Message).To(ContainSubstring("did not evaluate it"))
+			Expect(sites[0].Message).To(ContainSubstring("so it was not checked against the layer rules"))
 			Expect(sites[0].Side).To(Equal("head"))
 			Expect(sites[0].Revision).NotTo(BeEmpty())
 
@@ -399,7 +399,7 @@ var _ = Describe("coach codesignal --project-language typescript evaluates strin
 		commitTypeScriptTypeOnlyFixture(repo, tsTwoExternalImportsHandler, goLayerPolicyConfigJSON)
 		installRealTypescriptCompiler(repo, true)
 		_, text := runTypeScriptBaseline(repo, "--format=text")
-		Expect(text).To(ContainSubstring("Complete scan found no configured covered match"), "got %s", text)
+		Expect(text).To(MatchRegexp(`No layer findings( in the \d+ project files?; |\. \d+ of \d+ project files are inside a declared layer; )`), "got %s", text)
 		Expect(text).NotTo(MatchRegexp(`\d+ paths? (was|were) not analyzed`), "the external count must not read as an unanalyzed path; got %s", text)
 		Expect(text).NotTo(ContainSubstring("the analysis is incomplete"), "an informational count must not qualify the verdict; got %s", text)
 		Expect(text).NotTo(ContainSubstring("did not resolve"), "an external package is not a broken import; got %s", text)

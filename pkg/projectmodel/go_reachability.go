@@ -17,11 +17,37 @@ import (
 // derived from a snapshot, and extending it is a deliberate versioning
 // decision (bump ReachabilityAlgorithm alongside any change here).
 // IDs use ssa.Function.RelString(nil) form, matching CallFact.To.
+//
+// The set is closed over the shape of each pinned method: every
+// database/sql type with a method of the same name and signature as one of
+// *sql.DB's six is pinned too, so an interface over that shape that only
+// database/sql implements reaches a sink whichever value is behind it.
 var ReachabilitySinkPatterns = []string{
+	"(*database/sql.Conn).ExecContext",
+	"(*database/sql.Conn).QueryContext",
+	"(*database/sql.Conn).QueryRowContext",
 	"(*database/sql.DB).Exec",
 	"(*database/sql.DB).ExecContext",
 	"(*database/sql.DB).Query",
 	"(*database/sql.DB).QueryContext",
+	"(*database/sql.DB).QueryRow",
+	"(*database/sql.DB).QueryRowContext",
+	"(*database/sql.Tx).Exec",
+	"(*database/sql.Tx).ExecContext",
+	"(*database/sql.Tx).Query",
+	"(*database/sql.Tx).QueryContext",
+	"(*database/sql.Tx).QueryRow",
+	"(*database/sql.Tx).QueryRowContext",
+}
+
+// searchedSinks are the pinned sinks plus every interface sink the call graph reached, sorted.
+func searchedSinks(callGraph CallGraphResult) []string {
+	sinks := append([]string(nil), ReachabilitySinkPatterns...)
+	for node := range callGraph.InterfaceSinks {
+		sinks = append(sinks, node)
+	}
+	sort.Strings(sinks)
+	return sinks
 }
 
 // ReachabilityOptions bounds one BuildGoReachability call. Roots and
@@ -86,8 +112,7 @@ func BuildGoReachability(ctx context.Context, snapshot fs.FS, opts ReachabilityO
 	sources, sourcesComplete, sourceDiagnostics := findGoReachabilitySourcesFromLoaded(ctx, loaded)
 	adjacency := buildCallGraphAdjacency(callGraph.CallFacts)
 
-	sinks := append([]string(nil), ReachabilitySinkPatterns...)
-	sort.Strings(sinks)
+	sinks := searchedSinks(callGraph)
 
 	// callGraphIncomplete means adjacency itself is missing edges the
 	// underlying call-graph build could not resolve within its own budget

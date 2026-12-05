@@ -1,5 +1,7 @@
 package projectmodel
 
+import "cmp"
+
 // layerBypassNodePosition is one local function's resolved declaration
 // position. Go classifies a node against the required layer by Dir, because a
 // Go layer is a set of package directories (see domain.AnyLayerPrefixContains);
@@ -11,6 +13,8 @@ type layerBypassNodePosition struct {
 	Dir  string
 	File string
 	Line int
+	// Name is the node as a witness shows it, when it differs from the node's identity (a generic instantiation).
+	Name string
 }
 
 // stepPathFullyClassified reports whether every non-sink node on stepPath
@@ -37,12 +41,8 @@ func stepPathFullyClassified(stepPath []ReachabilityStep, nodePositions map[stri
 func layerBypassSteps(stepPath []ReachabilityStep, nodePositions map[string]layerBypassNodePosition) []LayerBypassStep {
 	steps := make([]LayerBypassStep, len(stepPath))
 	for i, step := range stepPath {
-		ls := LayerBypassStep{NodeID: step.NodeID}
-		if pos, ok := nodePositions[step.NodeID]; ok {
-			ls.Path = pos.File
-			ls.Line = pos.Line
-		}
-		steps[i] = ls
+		pos := nodePositions[step.NodeID]
+		steps[i] = LayerBypassStep{NodeID: cmp.Or(pos.Name, step.NodeID), Path: pos.File, Line: pos.Line}
 	}
 	return steps
 }

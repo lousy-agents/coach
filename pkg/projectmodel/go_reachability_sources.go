@@ -61,7 +61,7 @@ func (s *goReachabilitySourceSearch) collectRoot(ctx context.Context, loaded *lo
 			return true
 		}
 		if types.Identical(fn.Signature, handlerSig) {
-			s.seen[fn.RelString(nil)] = true
+			s.seen[graphNodeID(fn)] = true
 		}
 	}
 	return false

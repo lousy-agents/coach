@@ -16,7 +16,7 @@ import (
 // string. The extractors read the tree's nodes against the original bytes, so no span, line, column or text ever shows
 // the replacement. A file with a genuine syntax error keeps the first result.
 //
-// Remove this file, and the call in AnalyzeBytes, when tree-sitter-typescript accepts the input and gotreesitter has
+// Remove this file, and its call in parseSource, when tree-sitter-typescript accepts the input and gotreesitter has
 // been updated to it. TestUpstreamStillRejectsAnAmpersandInAJSXAttributeString fails on that update to say so.
 
 const attributeAmpersandPlaceholder = '_'

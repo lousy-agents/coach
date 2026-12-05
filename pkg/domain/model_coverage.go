@@ -52,6 +52,11 @@ const DiagSourcesListedNotAnalysed = "project_sources_listed_not_analysed"
 // the cause.
 const ListedJavaScriptRemedy = "To clear it, narrow the policy's roots to a directory with its own tsconfig.json that does not list them. Otherwise, stop your build's tsconfig from listing them, by an include of the TypeScript files, an exclude of the JavaScript ones, or allowJs off if the JavaScript does not need checking. Check first whether that file is used by your build (for example by tsc -b or your bundler), because an edit there can change or break the build: with allowJs off, a TypeScript file that imports the JavaScript can fail to compile. Without --worktree, Coach reads tsconfig files from the committed HEAD, so an uncommitted tsconfig edit leaves this cause unchanged: commit the change and rerun, or rerun with --worktree, which reads uncommitted edits. A directory whose tsconfig.json must keep listing JavaScript has no other route to complete coverage today except scanning without --fail-on-incomplete-coverage."
 
+// ImportedJavaScriptRemedy ends the message of DiagSourcesListedNotAnalysed for a root that holds JavaScript an import reached.
+// An include or an exclude in a tsconfig.json changes what it lists, and a file an import reaches stays in the program, so the
+// routes here are the ones that take the file out of what Coach claims to cover.
+const ImportedJavaScriptRemedy = "To clear it, narrow the policy's roots to the directories you want covered, or convert the file to TypeScript. Narrowing clears this cause only where a tsconfig.json sits under the narrowed root; without one the scan reports ts_no_project_config instead. Files outside the roots are not analysed, and where a layer policy applies, imports that leave the roots are reported as not evaluated: narrowing does not make Coach check that code. Turning allowJs off in the tsconfig.json that reaches the file (and checkJs with it, if it is set: checkJs with allowJs false is an error (TS5052), and checkJs with allowJs absent turns allowJs on, so the file stays in the program) is a change to your build: a TypeScript file that imports the JavaScript then fails to compile under noImplicitAny (TS7016) unless you add a declaration file for it, and tsc stops copying the JavaScript into outDir, so the build output loses it unless something else copies it. Check first whether that tsconfig.json drives your build (for example tsc -b or your bundler). An include or an exclude changes what a tsconfig.json lists, not what the program holds, so it does not clear this cause for a file that a TypeScript file imports. Without --worktree, Coach reads tsconfig files from the committed HEAD, so commit the change and rerun, or rerun with --worktree."
+
 // DiagTestSourcesListedNotAnalysed is informational: under --scope production, JavaScript test files that a project
 // lists are outside the scan, and --scope all would count them as DiagSourcesListedNotAnalysed. It never changes
 // `complete`. The count is the CountTestSourcesListedNotAnalysed key of Coverage.Counts.
@@ -63,6 +68,10 @@ const (
 // DiagLayerSourcesUnlisted marks a policy layer that contains TypeScript sources that no tsconfig read in the scan
 // lists, so the layer rules did not read them.
 const DiagLayerSourcesUnlisted = "project_layer_sources_unlisted"
+
+// DiagTSConfigSymlinkNotFollowed: a tsconfig's extends resolves through a path the revision records as a symbolic link,
+// which Coach does not follow, so the configuration it extends was not read.
+const DiagTSConfigSymlinkNotFollowed = "ts_config_symlink_not_followed"
 
 // DiagTestSourcesUnlisted is informational: under --scope production, test files that no source resolver lists are
 // outside the scan, and --scope all would count them. It never changes `complete`. The counts are the

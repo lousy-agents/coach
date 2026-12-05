@@ -71,7 +71,7 @@ func CheckNode() projectreadiness.Check {
 	if !NodeMajorSupported(major) {
 		return projectreadiness.Check{State: projectreadiness.Fail, Code: projectreadiness.GapNodeUnsupported, Kind: NodeCheckKind, Origin: nodeCheckOrigin, Version: rawVersion}
 	}
-	return projectreadiness.Check{State: projectreadiness.Pass, Kind: NodeCheckKind, Origin: nodeCheckOrigin, Version: rawVersion}
+	return projectreadiness.Check{State: projectreadiness.Pass, Kind: NodeCheckKind, Origin: nodeCheckOrigin, Version: rawVersion, MiseProvided: nodeComesFromMise()}
 }
 
 // A separate, smaller bound: maxNodeVersionProbeOutput (4 KiB) sizes the

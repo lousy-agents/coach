@@ -1,6 +1,7 @@
 import { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import { canonicalizeCallGraph, canonicalizeReachabilityFacts } from "./reachability-canonical.js";
 import { isRouteRegistrationCall, processRouteRegistration } from "./reachability-routes.js";
+import { isUnenteredRegistrationCall } from "./reachability-unentered-registrations.js";
 import { isTypeScriptSourcePath } from "./source-extensions.js";
 export { canonicalizeCallGraph, canonicalizeReachabilityFacts };
 /**
@@ -15,8 +16,8 @@ export { canonicalizeCallGraph, canonicalizeReachabilityFacts };
  * dedup. Absence of a fact is never a "verified safe" claim, only "not
  * found within this walk".
  */
-export function extractReachabilityForProject(project, snapshot, alreadyVisited, alreadyVisitedSources, compiler) {
-    const acc = new ReachabilityAccumulator(new Set(alreadyVisitedSources), new Set(), new Set());
+export function extractReachabilityForProject(project, snapshot, alreadyVisited, alreadyVisitedSources, alreadyUncleanSources, compiler) {
+    const acc = new ReachabilityAccumulator(new Set(alreadyVisitedSources), new Set(), new Set(), new Set(alreadyUncleanSources));
     const newlyVisitedPaths = [];
     const seen = new Set(alreadyVisited);
     for (const virtualPath of project.rootFiles) {
@@ -41,6 +42,9 @@ export function extractReachabilityForProject(project, snapshot, alreadyVisited,
         diagnostics: acc.diagnostics,
         newlyVisitedPaths,
         visitedSources: [...acc.seenSources],
+        registrations: acc.registrations,
+        searchedRegistrations: acc.searchedRegistrations,
+        uncleanSources: [...acc.uncleanSources],
     };
 }
 function collectRouteRegistrations(sf, project, snapshot, acc, compiler) {
@@ -48,6 +52,9 @@ function collectRouteRegistrations(sf, project, snapshot, acc, compiler) {
     const visit = (node) => {
         if (ast.isCallExpression(node) && isRouteRegistrationCall(node, project, compiler)) {
             processRouteRegistration(node, sf, project, snapshot, acc, compiler);
+        }
+        else if (ast.isCallExpression(node) && isUnenteredRegistrationCall(node, project, compiler)) {
+            acc.recordRegistration();
         }
         node.forEachChild(visit);
     };
