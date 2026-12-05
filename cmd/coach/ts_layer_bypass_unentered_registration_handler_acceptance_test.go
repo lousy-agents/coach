@@ -1,0 +1,112 @@
+package main
+
+import (
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+// A call that hands the framework nothing to run is not an unread route handler. The gap fires only when an argument after the
+// path is a handler: a function written in place, a value whose type has a call signature, a call to anything that is not
+// positively package code, or an object literal whose handler property is one of those. An HTTP client's get with a computed URL
+// and a config object, and a cache's get with a key, are none of those, so a project that reads complete without them reads
+// complete with them (the strategist's ruling on #1265 B1).
+
+const handlerLikeHead = unenteredGapHead + "interface App {\n  get(path: string, ...handlers: unknown[]): void;\n}\ndeclare const app: App;\n" +
+	"function ok(req: unknown, res: unknown): void {\n  console.log(req, res);\n}\napp.get(\"/ok\", ok);\n"
+
+const handlerLikeClients = "declare const client: { get(url: string, options?: unknown): void; post(url: string, body: unknown): void };\n" +
+	"declare const cache: { get(key: string, fallback: number): number };\ndeclare const loose: any;\ndeclare const emitter: { on(event: string, listener: () => void): void };\n" +
+	"const base: string = String(process.argv[2]);\ndeclare const url: string;\ndeclare const body: object;\n"
+
+var _ = Describe("a call that hands the framework nothing to run is not an unread route handler (#1265 B1)", Label("ts-project-backend"), func() {
+	BeforeEach(func() {
+		skipWithoutRealTypeScriptCompiler()
+	})
+
+	scan := unenteredGapScan
+
+	DescribeTable("a client call with a computed URL reads complete and keeps the all-clear, as on main",
+		func(call string) {
+			read := scan(handlerLikeHead+handlerLikeClients+call, nil)
+
+			Expect(read.unresolvedHandlerGaps).To(Equal(0), "%+v", read.report.ProjectCoverage.Diagnostics)
+			Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"))
+			Expect(read.allClear).To(BeTrue(), "the registration the search followed is the only one it counts")
+			Expect(read.strictExit).To(Equal(0))
+			Expect(read.strictExempt).To(BeFalse())
+		},
+		Entry("client.get(base + path, options)", "client.get(base + \"/users\", { headers: {} });\n"),
+		Entry("cache.get(key + suffix, fallback)", "cache.get(base + \":n\", 0);\n"),
+		Entry("a client typed any, with a computed URL and an options object", "loose.get(base + \"/x\", { headers: {} });\n"),
+		Entry("emitter.on(event, listener), a method that is not a registration method", "emitter.on(\"x\", () => {});\n"),
+	)
+
+	DescribeTable("a client call whose URL is held in a name is counted, so no all-clear prints, and it raises no gap, as on main",
+		func(call string) {
+			read := scan(handlerLikeHead+handlerLikeClients+call, nil)
+
+			Expect(read.unresolvedHandlerGaps).To(Equal(0), "%+v", read.report.ProjectCoverage.Diagnostics)
+			Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"))
+			Expect(read.allClear).To(BeFalse(), "the call is counted among the registrations and was not searched")
+			Expect(read.strictExit).To(Equal(0))
+		},
+		Entry("client.get(url, options)", "client.get(url, { headers: {} });\n"),
+		Entry("client.post(url, body)", "client.post(url, body);\n"),
+		Entry("a client typed any, with a template URL and an options object", "loose.get(`${base}/users`, { headers: {} });\n"),
+	)
+
+	DescribeTable("a registration that hands nothing that could run is counted and raises no gap",
+		func(registration string) {
+			read := scan(handlerLikeHead+"declare const server: any;\ndeclare const tag: { label: string };\nconst base: string = String(process.argv[2]);\n"+registration, nil)
+
+			Expect(read.unresolvedHandlerGaps).To(Equal(0), "%+v", read.report.ProjectCoverage.Diagnostics)
+			Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"))
+			Expect(read.allClear).To(BeFalse(), "an any-typed receiver is not traced, so the registration is counted and not searched")
+		},
+		Entry("a number", "server.get(\"/x\", 1);\n"),
+		Entry("a string", "server.get(\"/x\", \"y\");\n"),
+		Entry("an object literal with no handler property", "server.get(\"/x\", { headers: {} });\n"),
+		Entry("an array", "server.get(\"/x\", [1, 2]);\n"),
+		Entry("an identifier typed as a plain object", "server.get(\"/x\", tag);\n"),
+		Entry("an object literal whose handler is not callable", "server.get(\"/x\", { handler: 1 });\n"),
+	)
+
+	It("an argument typed any does not count as a handler on its own, a known limit: an unresolved import is not read here", func() {
+		read := scan(handlerLikeHead+"declare const server: any;\ndeclare const unknownHandler: any;\nserver.get(\"/x\", unknownHandler);\n", nil)
+
+		Expect(read.unresolvedHandlerGaps).To(Equal(0), "%+v", read.report.ProjectCoverage.Diagnostics)
+		Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"))
+	})
+
+	DescribeTable("each handler form on a receiver the search could not trace raises the gap",
+		func(registration string) {
+			read := scan(unenteredGapHead+"declare const server: any;\nconst base: string = String(process.argv[2]);\n"+
+				"function h(req: unknown, res: unknown): void {\n  console.log(req, res);\n}\nconst bound = (req: unknown, res: unknown): void => {\n  console.log(req, res);\n};\n"+
+				"function makeAuth(): (req: unknown, res: unknown) => void {\n  return h;\n}\n"+registration, nil)
+
+			Expect(read.unresolvedHandlerGaps).To(Equal(1), "%+v", read.report.ProjectCoverage.Diagnostics)
+			Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+			Expect(read.strictExit).To(Equal(0), "the unread-handler cause is exempt from the strict flag in this release")
+			Expect(read.allClear).To(BeFalse())
+		},
+		Entry("a function written in place", "server.get(\"/x\", (req: unknown, res: unknown) => {\n  console.log(req, res);\n});\n"),
+		Entry("a function expression written in place", "server.get(\"/x\", function (req: unknown, res: unknown) {\n  console.log(req, res);\n});\n"),
+		Entry("a named function", "server.get(\"/x\", h);\n"),
+		Entry("a const-bound arrow", "server.get(\"/x\", bound);\n"),
+		Entry("a call to a first-party factory", "server.get(\"/x\", makeAuth());\n"),
+		Entry("an object whose handler is a named function", "server.get(\"/x\", { handler: h });\n"),
+		Entry("an object whose handler is a function written in place", "server.get(\"/x\", { handler: (req: unknown) => console.log(req) });\n"),
+		Entry("an object whose handler is a method", "server.get(\"/x\", { handler(req: unknown) { console.log(req); } });\n"),
+		Entry("an object whose handler is a shorthand name bound to a function", "const handler = h;\nserver.get(\"/x\", { handler });\n"),
+		Entry("a computed path and a named function", "server.get(base + \"/x\", h);\n"),
+		Entry("a computed path and an object with a handler", "server.get(base + \"/x\", { handler: h });\n"),
+	)
+
+	It("a handler imported from another file raises the gap on an untraced receiver", func() {
+		read := scan(unenteredGapHead+"import { imported } from \"./imported\";\ndeclare const server: any;\nserver.get(\"/x\", imported);\n",
+			map[string]string{"pkg/handlers/imported.ts": "export function imported(req: unknown, res: unknown): void {\n  console.log(req, res);\n}\n"})
+
+		Expect(read.unresolvedHandlerGaps).To(Equal(1), "%+v", read.report.ProjectCoverage.Diagnostics)
+		Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+	})
+})
