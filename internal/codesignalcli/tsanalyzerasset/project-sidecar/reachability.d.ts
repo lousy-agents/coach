@@ -16,5 +16,5 @@ export type { AstCompiler, ReachabilityExtractionResult };
  * dedup. Absence of a fact is never a "verified safe" claim, only "not
  * found within this walk".
  */
-export declare function extractReachabilityForProject(project: Project, snapshot: ProjectSnapshot, alreadyVisited: ReadonlySet<string>, alreadyVisitedSources: ReadonlySet<string>, compiler: AstCompiler): ReachabilityExtractionResult;
+export declare function extractReachabilityForProject(project: Project, snapshot: ProjectSnapshot, alreadyVisited: ReadonlySet<string>, alreadyVisitedSources: ReadonlySet<string>, alreadyUncleanSources: ReadonlySet<string>, compiler: AstCompiler): ReachabilityExtractionResult;
 //# sourceMappingURL=reachability.d.ts.map

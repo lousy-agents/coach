@@ -5,10 +5,14 @@ export class ReachabilityAccumulator {
     facts = [];
     diagnostics = [];
     seenSources;
+    registrations = 0;
+    searchedRegistrations = 0;
+    uncleanSources;
     factKeys;
     seenGapSites;
-    constructor(seenSources, factKeys, seenGapSites) {
+    constructor(seenSources, factKeys, seenGapSites, uncleanSources = new Set()) {
         this.seenSources = seenSources;
+        this.uncleanSources = uncleanSources;
         this.factKeys = factKeys;
         this.seenGapSites = seenGapSites;
     }
@@ -34,6 +38,15 @@ export class ReachabilityAccumulator {
             algorithm_version: REACHABILITY_ALGORITHM,
             backend: REACHABILITY_BACKEND,
         });
+    }
+    recordUncleanSource(sourceId) {
+        this.uncleanSources.add(sourceId);
+    }
+    recordRegistration() {
+        this.registrations += 1;
+    }
+    recordSearchedRegistration() {
+        this.searchedRegistrations += 1;
     }
     recordGap(code, message, node, sf, snapshot) {
         const repoPath = snapshot.toRepoPath(sf.path);

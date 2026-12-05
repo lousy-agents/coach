@@ -6,6 +6,7 @@ export declare class ProjectScan {
     readonly visited: Set<string>;
     readonly reachVisited: Set<string>;
     readonly reachSourcesVisited: Set<string>;
+    readonly reachUncleanSources: Set<string>;
     readonly edges: ImportEdgeFact[];
     readonly callGraph: CallGraphEdgeFact[];
     readonly reachabilityFacts: ReachabilityFactWire[];
@@ -13,7 +14,9 @@ export declare class ProjectScan {
     readonly seenConfigDiagnostics: Set<string>;
     complete: boolean;
     projectsProcessed: number;
-    constructor(visited: Set<string>, reachVisited: Set<string>, reachSourcesVisited: Set<string>, edges: ImportEdgeFact[], callGraph: CallGraphEdgeFact[], reachabilityFacts: ReachabilityFactWire[], diagnostics: Diagnostic[], seenConfigDiagnostics: Set<string>);
+    registrations: number;
+    searchedRegistrations: number;
+    constructor(visited: Set<string>, reachVisited: Set<string>, reachSourcesVisited: Set<string>, reachUncleanSources: Set<string>, edges: ImportEdgeFact[], callGraph: CallGraphEdgeFact[], reachabilityFacts: ReachabilityFactWire[], diagnostics: Diagnostic[], seenConfigDiagnostics: Set<string>);
     timedOut(timeoutMs: number | undefined, projectCount: number): void;
     ingest(project: Project, snapshot: ProjectSnapshot, compiler: CompilerBundle): void;
 }

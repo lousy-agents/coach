@@ -18,11 +18,15 @@ export class ReachabilityAccumulator {
   readonly facts: ReachabilityFactWire[] = [];
   readonly diagnostics: Diagnostic[] = [];
   readonly seenSources: Set<string>;
+  registrations = 0;
+  searchedRegistrations = 0;
+  readonly uncleanSources: Set<string>;
   private readonly factKeys: Set<string>;
   private readonly seenGapSites: Set<string>;
 
-  constructor(seenSources: Set<string>, factKeys: Set<string>, seenGapSites: Set<string>) {
+  constructor(seenSources: Set<string>, factKeys: Set<string>, seenGapSites: Set<string>, uncleanSources: Set<string> = new Set()) {
     this.seenSources = seenSources;
+    this.uncleanSources = uncleanSources;
     this.factKeys = factKeys;
     this.seenGapSites = seenGapSites;
   }
@@ -48,6 +52,18 @@ export class ReachabilityAccumulator {
       algorithm_version: REACHABILITY_ALGORITHM,
       backend: REACHABILITY_BACKEND,
     });
+  }
+
+  recordUncleanSource(sourceId: string): void {
+    this.uncleanSources.add(sourceId);
+  }
+
+  recordRegistration(): void {
+    this.registrations += 1;
+  }
+
+  recordSearchedRegistration(): void {
+    this.searchedRegistrations += 1;
   }
 
   recordGap(code: string, message: string, node: astns.Node, sf: astns.SourceFile, snapshot: ProjectSnapshot): void {
