@@ -1,6 +1,6 @@
 #!/bin/sh
 # coach-self-review.sh [exit2|json]: run when a coding agent finishes a turn; the harness's payload arrives on stdin.
-# Clean means the review ran, no in-scope file went unread, a change that excluded TypeScript for a reason other than test_only still analyzed some file, and the project policy on disk is the committed one.
+# Clean means the review ran, no in-scope file went unread, a change that excluded TypeScript for a reason other than test_only still analyzed some file, the project policy on disk is the committed one, and the strict flag let no incompleteness through (bypass_strict_exempt).
 # New findings (lifecycle introduced) are passed to the agent as advice: at most 10, in whole lines of at most 4000 bytes.
 # exit2 (Claude Code, Codex): the reason goes to stderr with exit 2.
 # json (GitHub Copilot): the reason goes in {"decision":"block","reason":"..."} on stdout with exit 0.
@@ -30,6 +30,8 @@ if [ $have_jq = yes ]; then
   # cause: the first of incomplete_causes, the cause line of the text report, on one line and at most 300 characters.
   cause=$(printf '%s' "$report" | jq -r '(.incomplete_causes // []) | first // "" | tostring | gsub("[[:cntrl:]]"; " ") | gsub(" +"; " ") | gsub("^ | $"; "") | if length > 300 then .[0:300] + "..." else . end' 2>/dev/null) || cause=""
   others=$(printf '%s' "$report" | jq -r '(((.incomplete_causes // []) | length) - 1) | if . < 0 then 0 else . end' 2>/dev/null) || others=0
+  # exempt: the strict flag exited 0 on a bypass search it marked incomplete for a cause it does not fail on in this release.
+  exempt=$(printf '%s' "$report" | jq -r '.project_provenance.head.coverage.bypass_strict_exempt // false | tostring' 2>/dev/null) || exempt=false
 else
   case $(printf '%s' "$report" | tr -d ' \t\r\n') in
     *'"matches_head":false'*) policy=false ;;
@@ -39,6 +41,8 @@ else
   esac
   new=$(printf '%s' "$report" | tr -d ' \t\r\n' | sed -n 's/.*"summary":{[^}]*"introduced_signals":\([0-9]*\).*/\1/p')
   compact=$(printf '%s' "$report" | tr -d ' \t\r\n')
+  exempt=false
+  case $compact in *'"bypass_strict_exempt":true'*) exempt=true ;; esac
   worktree=$(printf '%s' "$compact" | sed -n 's/.*"worktree":{\([^}]*\)}.*/\1/p')
   analyzed=$(printf '%s' "$compact" | sed -n 's/.*"summary":{[^}]*"files_analyzed":\([0-9]*\).*/\1/p')
   excluded=$(printf '%s' "$compact" | sed -n 's/.*"excluded":\[\([^]]*\)\].*/\1/p')
@@ -71,7 +75,12 @@ case $rc in
        null|true) ;;
        false) problem="the project policy on disk differs from HEAD" ;;
        *) problem="coach did not report scope.policy, so the policy check cannot run" ;;
-     esac ;;
+     esac
+     if [ -z "$problem" ] && [ "$exempt" = true ]; then
+       more=""
+       [ "${others:-0}" -gt 0 ] && more=" (+$others more: run coach codesignal --worktree to read them)"
+       problem="the review is incomplete: ${cause:-a route handler was not searched}$more (exit 0: the strict flag did not fail on unread route handlers in this release)"
+     fi ;;
   127) problem="coach was not found on PATH (exit 127)" ;;
   1|2) problem="the review did not run (exit $rc)" ;;
   *) if [ -n "${cause:-}" ]; then

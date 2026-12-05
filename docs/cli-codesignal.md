@@ -771,7 +771,7 @@ Save this as `scripts/coach-self-review.sh`. It reads the agent's event payload 
 ```sh
 #!/bin/sh
 # coach-self-review.sh [exit2|json]: run when a coding agent finishes a turn; the harness's payload arrives on stdin.
-# Clean means the review ran, no in-scope file went unread, a change that excluded TypeScript for a reason other than test_only still analyzed some file, and the project policy on disk is the committed one.
+# Clean means the review ran, no in-scope file went unread, a change that excluded TypeScript for a reason other than test_only still analyzed some file, the project policy on disk is the committed one, and the strict flag let no incompleteness through (bypass_strict_exempt).
 # New findings (lifecycle introduced) are passed to the agent as advice: at most 10, in whole lines of at most 4000 bytes.
 # exit2 (Claude Code, Codex): the reason goes to stderr with exit 2.
 # json (GitHub Copilot): the reason goes in {"decision":"block","reason":"..."} on stdout with exit 0.
@@ -801,6 +801,8 @@ if [ $have_jq = yes ]; then
   # cause: the first of incomplete_causes, the cause line of the text report, on one line and at most 300 characters.
   cause=$(printf '%s' "$report" | jq -r '(.incomplete_causes // []) | first // "" | tostring | gsub("[[:cntrl:]]"; " ") | gsub(" +"; " ") | gsub("^ | $"; "") | if length > 300 then .[0:300] + "..." else . end' 2>/dev/null) || cause=""
   others=$(printf '%s' "$report" | jq -r '(((.incomplete_causes // []) | length) - 1) | if . < 0 then 0 else . end' 2>/dev/null) || others=0
+  # exempt: the strict flag exited 0 on a bypass search it marked incomplete for a cause it does not fail on in this release.
+  exempt=$(printf '%s' "$report" | jq -r '.project_provenance.head.coverage.bypass_strict_exempt // false | tostring' 2>/dev/null) || exempt=false
 else
   case $(printf '%s' "$report" | tr -d ' \t\r\n') in
     *'"matches_head":false'*) policy=false ;;
@@ -810,6 +812,8 @@ else
   esac
   new=$(printf '%s' "$report" | tr -d ' \t\r\n' | sed -n 's/.*"summary":{[^}]*"introduced_signals":\([0-9]*\).*/\1/p')
   compact=$(printf '%s' "$report" | tr -d ' \t\r\n')
+  exempt=false
+  case $compact in *'"bypass_strict_exempt":true'*) exempt=true ;; esac
   worktree=$(printf '%s' "$compact" | sed -n 's/.*"worktree":{\([^}]*\)}.*/\1/p')
   analyzed=$(printf '%s' "$compact" | sed -n 's/.*"summary":{[^}]*"files_analyzed":\([0-9]*\).*/\1/p')
   excluded=$(printf '%s' "$compact" | sed -n 's/.*"excluded":\[\([^]]*\)\].*/\1/p')
@@ -842,7 +846,12 @@ case $rc in
        null|true) ;;
        false) problem="the project policy on disk differs from HEAD" ;;
        *) problem="coach did not report scope.policy, so the policy check cannot run" ;;
-     esac ;;
+     esac
+     if [ -z "$problem" ] && [ "$exempt" = true ]; then
+       more=""
+       [ "${others:-0}" -gt 0 ] && more=" (+$others more: run coach codesignal --worktree to read them)"
+       problem="the review is incomplete: ${cause:-a route handler was not searched}$more (exit 0: the strict flag did not fail on unread route handlers in this release)"
+     fi ;;
   127) problem="coach was not found on PATH (exit 127)" ;;
   1|2) problem="the review did not run (exit $rc)" ;;
   *) if [ -n "${cause:-}" ]; then
@@ -907,7 +916,7 @@ The hook's exit-code handling:
 
 | Coach exit | What the hook does |
 | --- | --- |
-| `0` | The review ran. It is clean unless `scope.policy.matches_head` is `false`; a clean review with new findings still asks for one more turn, below. A report with no `scope.policy` key makes the hook block, because the policy check could not run. `"policy":null` (no policy read) passes, and a policy that `HEAD` selects and the working tree lacks is exit `3` below, not this row. A review that analyzed no file is not clean when the working tree changed and a TypeScript or `tsx` group was excluded for a reason other than `test_only` (`summary.files_analyzed` is `0`, `scope.worktree` counts a change, and `coverage.excluded` holds such a group): the hook blocks, says no changed TypeScript file was analyzed, names the excluded reason, and points to `coach codesignal --worktree --scope all`. It does not fire when any changed file was analyzed. A TypeScript change whose group is `test_only`, a test file that Coach excludes by name, passes silently. A change to `_test.go` files alone excludes only a Go group and still passes. The rule reads each group's `reason` and assumes a Coach build that includes #281's TypeScript test-pattern classifier: v0.14.0 and earlier do not, and label a TypeScript file outside the tsconfig `test_only`, which the hook passes. Without `jq`, the script matches the same fields in the report's text, as it does for `scope.policy`. |
+| `0` | The review ran. It is clean unless `scope.policy.matches_head` is `false`, or `project_provenance.head.coverage.bypass_strict_exempt` is `true`: the strict flag let an incomplete layer-bypass search through because its only cause is an unread route handler, which it does not fail on in this release, so the hook blocks, names the first of `incomplete_causes` and says the strict flag did not fail on it. A clean review with new findings still asks for one more turn, below. A report with no `scope.policy` key makes the hook block, because the policy check could not run. `"policy":null` (no policy read) passes, and a policy that `HEAD` selects and the working tree lacks is exit `3` below, not this row. A review that analyzed no file is not clean when the working tree changed and a TypeScript or `tsx` group was excluded for a reason other than `test_only` (`summary.files_analyzed` is `0`, `scope.worktree` counts a change, and `coverage.excluded` holds such a group): the hook blocks, says no changed TypeScript file was analyzed, names the excluded reason, and points to `coach codesignal --worktree --scope all`. It does not fire when any changed file was analyzed. A TypeScript change whose group is `test_only`, a test file that Coach excludes by name, passes silently. A change to `_test.go` files alone excludes only a Go group and still passes. The rule reads each group's `reason` and assumes a Coach build that includes #281's TypeScript test-pattern classifier: v0.14.0 and earlier do not, and label a TypeScript file outside the tsconfig `test_only`, which the hook passes. Without `jq`, the script matches the same fields in the report's text, as it does for `scope.policy`. |
 | `1`, `2`, `127` | The review did not run: an operational failure (`1`), a usage error such as running outside the repository root (`2`), or `coach` not found on `PATH` (`127`, which the hook's message says in those words). The hook says so and blocks. |
 | `3` | Required coverage is incomplete: a project-level gap, part of the in-scope working tree was not read, or the policy `HEAD` selects is absent on disk and no project policy was read. Not clean. |
 | any other | Not clean. |
