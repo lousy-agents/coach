@@ -80,6 +80,12 @@ var _ = BeforeSuite(func() {
 // being reported as an exit code the command never produced. A nil env
 // inherits this process's environment.
 func runCoachBinary(binary, workingDir string, env []string, args ...string) (stdout, stderr []byte, exitCode int) {
+	stdout, stderr, exitCode = runCoachBinaryUnchecked(binary, workingDir, env, args...)
+	checkStrictExemption(binary, workingDir, env, args, stdout, exitCode)
+	return stdout, stderr, exitCode
+}
+
+func runCoachBinaryUnchecked(binary, workingDir string, env []string, args ...string) (stdout, stderr []byte, exitCode int) {
 	command := exec.Command(binary, args...)
 	command.Dir = workingDir
 	command.Env = env

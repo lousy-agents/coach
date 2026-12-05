@@ -66,7 +66,7 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 
 			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
 
-			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(exitCode).To(Equal(0), "changed by the strict exclusion (unread route handlers do not fail the strict flag in this release): stdout: %.600s", text)
 			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"), "neither complete nor bounded: the body was never read")
 			Expect(report.ProjectCoverage.Complete).To(BeFalse(), "%+v", report.ProjectCoverage)
 			Expect(report.IncompleteCauses).NotTo(BeEmpty())
@@ -94,7 +94,7 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 
 			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
 
-			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(exitCode).To(Equal(0), "changed by the strict exclusion (unread route handlers do not fail the strict flag in this release): stdout: %.600s", text)
 			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
 			Expect(firstScreenOf(string(text))).To(MatchRegexp(`at least \d+ route handlers? w`), "%s", text)
 			expectNoAllClear(text)
@@ -107,7 +107,7 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 
 			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
 
-			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(exitCode).To(Equal(0), "changed by the strict exclusion (unread route handlers do not fail the strict flag in this release): stdout: %.600s", text)
 			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
 			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler))
 			expectNoAllClear(text)
@@ -137,7 +137,7 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 
 			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
 
-			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(exitCode).To(Equal(0), "changed by the strict exclusion (unread route handlers do not fail the strict flag in this release): stdout: %.600s", text)
 			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
 			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler))
 			expectNoAllClear(text)
@@ -154,7 +154,7 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 
 			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
 
-			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(exitCode).To(Equal(0), "changed by the strict exclusion (unread route handlers do not fail the strict flag in this release): stdout: %.600s", text)
 			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
 			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler))
 			expectNoAllClear(text)
@@ -168,7 +168,7 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 
 			text, _, exitCode := scan(repo, "--fail-on-incomplete-coverage")
 
-			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(exitCode).To(Equal(0), "changed by the strict exclusion (unread route handlers do not fail the strict flag in this release): stdout: %.600s", text)
 			screen := firstScreenOf(string(text))
 			Expect(screen).To(ContainSubstring("at least 1 route handler was not searched"), "%s", screen)
 			Expect(screen).NotTo(MatchRegexp(`(^|[^t] )2 route handlers were not searched`), "two handlers on one line are one diagnostic: %s", screen)
@@ -194,7 +194,7 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 
 			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
 
-			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(exitCode).To(Equal(0), "changed by the strict exclusion (unread route handlers do not fail the strict flag in this release): stdout: %.600s", text)
 			Expect(report.ProjectCoverage.Complete).To(BeFalse(), "an unentered handler is not a complete project coverage: %+v", report.ProjectCoverage)
 			Expect(report.IncompleteCauses).NotTo(BeEmpty(), "the report names why it is incomplete")
 			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
@@ -248,7 +248,7 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 
 			text, _, exitCode := scan(repo, "--fail-on-incomplete-coverage")
 
-			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(exitCode).To(Equal(3), "a handler resolved through a dynamic import and a call through one are not the exempt cause: stdout: %.600s", text)
 			screen := firstScreenOf(string(text))
 			Expect(screen).To(ContainSubstring("; "+oneHandler), "%s", screen)
 			Expect(screen).To(ContainSubstring("; "+oneDynamicCall), "%s", screen)
@@ -265,7 +265,7 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 
 			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
 
-			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(exitCode).To(Equal(0), "changed by the strict exclusion (unread route handlers do not fail the strict flag in this release): stdout: %.600s", text)
 			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"), "an unentered handler is not the bounded case, whatever else was left unfollowed")
 			screen := firstScreenOf(string(text))
 			Expect(screen).To(ContainSubstring("; "+helperClause), "%s", screen)
@@ -301,7 +301,7 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 
 			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
 
-			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(exitCode).To(Equal(0), "changed by the strict exclusion (unread route handlers do not fail the strict flag in this release): stdout: %.600s", text)
 			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
 			Expect(projectChangeRuleIDs(report.ProjectChanges)).To(HaveKey("architecture.layer_bypass"), "a witness the search found is still reported")
 			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler))

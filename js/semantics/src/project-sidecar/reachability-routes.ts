@@ -3,7 +3,7 @@ import type { Project } from "typescript/unstable/sync";
 
 import type { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import { enterHandler } from "./reachability-handler-entry.js";
-import { isRoutePath } from "./reachability-route-path.js";
+import { isRoutePath, routePathKind } from "./reachability-route-path.js";
 import type { AstCompiler } from "./reachability-types.js";
 import { ROUTE_REGISTRATION_METHODS } from "./reachability-registry.js";
 import type { ProjectSnapshot } from "./vfs.js";
@@ -21,9 +21,24 @@ export function receiverHasMethod(callee: astns.PropertyAccessExpression, projec
   return receiverType !== undefined && project.checker.getPropertyOfType(receiverType, callee.name.text) !== undefined;
 }
 
+/**
+ * Whether the call is a registration the search enters: a registration method on a receiver that has it, with a string or template
+ * literal path, or, where the path is not written as a literal, a path the types show to be a route path (a const, a regular
+ * expression, an array of them). A template that starts with a substitution is the exception: the scan cannot read where it points, so it
+ * is left to the unread-path gap (see reachability-untraced-route.ts) instead of being entered as a route.
+ */
 export function isRouteRegistrationCall(call: astns.CallExpression, project: Project, compiler: AstCompiler): boolean {
-  const callee = routeShapedCallee(call, compiler.ast);
-  return callee !== undefined && receiverHasMethod(callee, project);
+  const callee = routeShapedCallee(call, compiler.ast) ?? typedRoutePathCallee(call, project, compiler);
+  if (callee === undefined || !receiverHasMethod(callee, project)) return false;
+  const path = call.arguments[0];
+  return !(compiler.ast.isTemplateExpression(path) && path.head.text === "");
+}
+
+function typedRoutePathCallee(call: astns.CallExpression, project: Project, compiler: AstCompiler): astns.PropertyAccessExpression | undefined {
+  const { ast } = compiler;
+  if (!ast.isPropertyAccessExpression(call.expression) || !ast.isIdentifier(call.expression.name)) return undefined;
+  if (!ROUTE_REGISTRATION_METHODS.has(call.expression.name.text) || call.arguments.length < 2) return undefined;
+  return routePathKind(call.arguments[0], project, compiler) === "route" ? call.expression : undefined;
 }
 
 /**

@@ -106,7 +106,7 @@ var _ = Describe("An object argument is read as an unsearched handler, whatever 
 		return text, decodeCoachReport(jsonOut), exitCode
 	}
 	expectUnsearched := func(text []byte, report *codesignal.Report, exitCode int) {
-		ExpectWithOffset(1, exitCode).To(Equal(3), "stdout: %.600s", text)
+		ExpectWithOffset(1, exitCode).To(Equal(0), "changed by the strict exclusion (unread route handlers do not fail the strict flag in this release): stdout: %.600s", text)
 		ExpectWithOffset(1, report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"), "%s", text)
 		ExpectWithOffset(1, hasProjectCoverageDiagnostic(report, "ts_reachability_unresolved_handler_gap")).To(BeTrue(), "%s", text)
 		ExpectWithOffset(1, firstScreenOf(string(text))).To(ContainSubstring(oneHandler), "%s", text)

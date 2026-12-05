@@ -92,10 +92,13 @@ type Input struct {
 
 	// Phase-specific coverage observations for each analyzed revision. A nil
 	// pointer means the phase was not observed (treat as not_run in D7 mapping).
-	HeadModelCoverage        *domain.Coverage `json:"head_model_coverage,omitempty"`
-	BaseModelCoverage        *domain.Coverage `json:"base_model_coverage,omitempty"`
-	HeadBypassCoverage       *domain.Coverage `json:"head_bypass_coverage,omitempty"`
-	BaseBypassCoverage       *domain.Coverage `json:"base_bypass_coverage,omitempty"`
+	HeadModelCoverage  *domain.Coverage `json:"head_model_coverage,omitempty"`
+	BaseModelCoverage  *domain.Coverage `json:"base_model_coverage,omitempty"`
+	HeadBypassCoverage *domain.Coverage `json:"head_bypass_coverage,omitempty"`
+	BaseBypassCoverage *domain.Coverage `json:"base_bypass_coverage,omitempty"`
+	// HeadBypassStrictExempt is whether every cause of the head's incomplete bypass phase is one that does not fail
+	// --fail-on-incomplete-coverage in this release. False unless the evaluation established it.
+	HeadBypassStrictExempt   bool             `json:"head_bypass_strict_exempt,omitempty"`
 	HeadReachabilityCoverage *domain.Coverage `json:"head_reachability_coverage,omitempty"`
 	BaseReachabilityCoverage *domain.Coverage `json:"base_reachability_coverage,omitempty"`
 
