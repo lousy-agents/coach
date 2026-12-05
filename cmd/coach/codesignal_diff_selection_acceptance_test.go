@@ -33,7 +33,7 @@ var _ = Describe("coach codesignal", func() {
 	})
 
 	When("the comparison contains no supported changed files", func() {
-		It("exits 0 and qualifies the no-findings verdict as incomplete because of the unsupported_language diagnostic", func() {
+		It("exits 0 and names the changed path as not source Coach analyses, without calling the analysis incomplete", func() {
 			repo := newTempGitRepo()
 			initialSHA := commitFile(repo, "notes.txt", "before\n")
 			commitFile(repo, "notes.txt", "after\n")
@@ -41,8 +41,9 @@ var _ = Describe("coach codesignal", func() {
 			stdout, stderr, exitCode := runCoachCodesignalRaw(repo, initialSHA)
 
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
-			Expect(string(stdout)).To(ContainSubstring("No active CodeSignal findings, but the analysis is incomplete"))
-			Expect(string(stdout)).To(ContainSubstring("unsupported_language"))
+			Expect(string(stdout)).To(ContainSubstring("No active CodeSignal findings; 1 changed path is not source Coach analyses."))
+			Expect(string(stdout)).NotTo(ContainSubstring("incomplete"))
+			Expect(string(stdout)).To(ContainSubstring("unsupported_language"), "the diagnostic is still listed")
 		})
 	})
 
