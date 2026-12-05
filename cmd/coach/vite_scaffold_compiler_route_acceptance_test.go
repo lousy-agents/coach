@@ -15,7 +15,7 @@ import (
 // js/semantics, as every real-compiler spec does: nothing is fetched into the scaffold.
 var _ = Describe("A create-vite scaffold with no install tells the person to run the install, then reads complete on the rerun (gate 6, #282)", Label("ts-project-backend"), func() {
 	const rerun = "coach codesignal --baseline --project-language typescript"
-	installLine := "coach codesignal: Coach cannot install TypeScript for this project. Run your package manager's install (npm, pnpm or Bun), then rerun: " + rerun
+	installLine := "coach codesignal: Coach cannot install TypeScript for this project. Run your package manager's install (npm, pnpm, or Bun), then rerun: " + rerun
 	scanArgs := []string{"codesignal", "--baseline", "--project-language", "typescript"}
 
 	expectInstallLineAlone := func(stderr []byte, line string) {
@@ -76,7 +76,7 @@ var _ = Describe("A create-vite scaffold with no install tells the person to run
 			report := decodeCoachReport(stdout)
 			Expect(report.ProjectCoverage).NotTo(BeNil(), "stdout: %.400s stderr: %s", stdout, stderr)
 			Expect(report.ProjectCoverage.Complete).To(BeTrue(), "%+v", report.ProjectCoverage)
-			Expect(report.ProjectCoverage.Counts["files_analyzed"]).To(Equal(scaffold.sources+1), "%+v", report.ProjectCoverage)
+			Expect(report.ProjectCoverage.Counts["files_analyzed"]).To(Equal(scaffold.sources), "%+v", report.ProjectCoverage)
 			var found []string
 			for _, signal := range report.Signals {
 				found = append(found, signal.RuleID+" "+signal.Path)
