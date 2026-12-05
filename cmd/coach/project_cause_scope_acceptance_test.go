@@ -103,6 +103,15 @@ var _ = Describe("Each coverage cause degrades only the rules whose findings it 
 			Expect(projectLayerViolations(report)).To(ConsistOf(HaveField("Lifecycle", codesignal.Lifecycle("existing"))))
 		})
 
+		It("still tells a JSON consumer the base is incomplete, through a project_lifecycle_indeterminate that names only the base", func() {
+			report := decodeCoachReport(scanBaseThenHead(causeScopeBase(goModNewerThanInstalled, nil), map[string]string{"go.mod": goModuleFile}, "--format=json").stdout)
+
+			Expect(report.Diagnostics).To(ContainElement(And(
+				HaveField("Kind", codesignal.DiagKindProjectLifecycleIndeterminate),
+				HaveField("Message", And(ContainSubstring("base coverage incomplete"), Not(ContainSubstring("head coverage")))),
+			)), "%+v", report.Diagnostics)
+		})
+
 		It("keeps the exit status at 0 under --fail-on-incomplete-coverage, as the headline says", func() {
 			scan := scanBaseThenHead(causeScopeBase(goModNewerThanInstalled, nil), map[string]string{"go.mod": goModuleFile}, "--fail-on-incomplete-coverage")
 
