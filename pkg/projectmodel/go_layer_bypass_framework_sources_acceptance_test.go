@@ -135,4 +135,19 @@ var _ = Describe("a Go layer-bypass search starts from gin and echo route handle
 			"package handlers\n\nimport (\n\t\"example.com/fw/repo\"\n\n\t\"github.com/gin-gonic/gin\"\n)\n\nfunc List(c *gin.Context) { repo.Store{}.Find(\"1\") }\n",
 			[]string{"example.com/fw/handlers.List", "github.com/gin-gonic/gin-extra.Own"}),
 	)
+
+	// Today's behaviour, kept on purpose until sources are recognised by registration (#1276): a companion module of gin
+	// under the roots has an import path of its own, so its handler-shaped literal is a source, and it withholds the
+	// zero-sources cause for a project whose own handlers are not recognised. Moving this row is part of #1276.
+	It("takes a gin companion module's handler-shaped literal for a source when that module is under the roots (#1276)", func() {
+		result := searchFrameworkHandlersWith(
+			"package handlers\n\nimport (\n\t\"example.com/fw/repo\"\n\n\t\"github.com/gin-gonic/gin\"\n)\n\nfunc List(c *gin.Context) error { repo.Store{}.Find(\"1\"); return nil }\n",
+			map[string]string{
+				"third_party/gin-contrib-logger/go.mod":    "module github.com/gin-contrib/logger\n\ngo 1.25\n\nrequire github.com/gin-gonic/gin v1.10.0\n\nreplace github.com/gin-gonic/gin => ../gin\n",
+				"third_party/gin-contrib-logger/logger.go": "package logger\n\nimport \"github.com/gin-gonic/gin\"\n\nfunc New() gin.HandlerFunc { return func(c *gin.Context) {} }\n",
+			})
+
+		Expect(result.Sources).To(ConsistOf("github.com/gin-contrib/logger.New$1"), "got %+v", result.Coverage.Diagnostics)
+		Expect(noSourcesCode(result)).To(BeEmpty(), "the companion's literal withholds the zero-sources cause today: %+v", result.Coverage.Diagnostics)
+	})
 })
