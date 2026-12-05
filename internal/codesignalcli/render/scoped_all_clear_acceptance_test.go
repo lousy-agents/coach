@@ -108,6 +108,30 @@ var _ = Describe("the TypeScript layer-bypass all-clear names the route registra
 		Entry("the rule was left without its input although the provenance says the search completed", report("complete", 3, incomplete("project_layer_bypass_required_layer_unmatched"))),
 	)
 
+	policyDiffers := func(r *codesignal.Report) {
+		r.Scope.Policy = &codesignal.PolicyScope{MatchesHead: false, Cause: codesignal.PolicyCauseDiffersFromHead}
+	}
+	coveredNoMatch := func(r *codesignal.Report) {
+		r.ProjectNextActions = []codesignal.ProjectNextAction{{Kind: "review_policy_coverage"}}
+	}
+	DescribeTable("every sentence that writes the verdict's all-clear asks the same gate",
+		func(mutate func(*codesignal.Report)) {
+			unsearched := ReportText(reportOf("complete", 2, 1, mutate))
+			searched := ReportText(reportOf("complete", 2, 2, mutate))
+
+			Expect(unsearched).NotTo(ContainSubstring("no direct layer bypass found"))
+			Expect(searched).To(ContainSubstring("no direct layer bypass found"), "the path writes the all-clear once every registration is searched, so its absence above is the gate")
+		},
+		Entry("a plain verdict", func(*codesignal.Report) {}),
+		Entry("a verdict qualified by a policy that differs from HEAD, which takes the sentence of its own", policyDiffers),
+		Entry("a covered scan that matched nothing", coveredNoMatch),
+		Entry("a covered scan qualified by a policy that differs from HEAD", func(r *codesignal.Report) { coveredNoMatch(r); policyDiffers(r) }),
+		Entry("a covered scan with paths that were not analyzed", func(r *codesignal.Report) {
+			coveredNoMatch(r)
+			r.Summary.FilesUnanalyzed = 2
+		}),
+	)
+
 	It("leaves the verdict its all-clear when every registration was searched", func() {
 		Expect(bypassVerdictClause(report("complete", 2, nil))).To(Equal("no direct layer bypass found (calls through helper functions are not searched)"))
 	})

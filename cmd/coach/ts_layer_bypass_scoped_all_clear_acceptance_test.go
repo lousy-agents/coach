@@ -161,7 +161,7 @@ var _ = Describe("the TypeScript layer-bypass all-clear names the route registra
 	shapeBody := func(shape scopedAllClearFixture) {
 		text, _ := scopedAllClearScan(shape.files, false)
 
-		Expect(text).NotTo(ContainSubstring(scopedAllClearPhrase), "a route shape that reaches the sink prints no all-clear: %s", text)
+		Expect(text).NotTo(MatchRegexp(scopedAllClearAnyPhrase.String()), "a route shape that reaches the sink prints no all-clear: %s", text)
 	}
 	shapeArgs := []any{shapeBody}
 	for _, shape := range scopedAllClearShapes() {
@@ -172,7 +172,7 @@ var _ = Describe("the TypeScript layer-bypass all-clear names the route registra
 	It("prints no all-clear when no route registration was searched", func() {
 		text, _ := scopedAllClearScan(map[string]string{"pkg/handlers/users.ts": scopedAllClearPrismaHead + scopedAllClearHandler}, false)
 
-		Expect(text).NotTo(ContainSubstring(scopedAllClearPhrase), "N is 0, so no all-clear is printed: %s", text)
+		Expect(text).NotTo(MatchRegexp(scopedAllClearAnyPhrase.String()), "N is 0, so no all-clear is printed: %s", text)
 	})
 
 	countBody := func(count int) {
@@ -191,7 +191,7 @@ var _ = Describe("the TypeScript layer-bypass all-clear names the route registra
 	It("prints no all-clear when one of two registrations is unsearched, and still reports the unsearched handler", func() {
 		text, _ := scopedAllClearScan(scopedAllClearMixed(), false)
 
-		Expect(text).NotTo(ContainSubstring(scopedAllClearPhrase), "an unsearched registration suppresses the all-clear: %s", text)
+		Expect(text).NotTo(MatchRegexp(scopedAllClearAnyPhrase.String()), "an unsearched registration suppresses the all-clear: %s", text)
 		Expect(text).To(ContainSubstring(scopedAllClearGap), "the unsearched handler is still reported: %s", text)
 	})
 
@@ -200,7 +200,7 @@ var _ = Describe("the TypeScript layer-bypass all-clear names the route registra
 
 		Expect(text).To(ContainSubstring("rule_id: architecture.layer_bypass"), "the followed registration's bypass finding prints: %s", text)
 		Expect(text).To(ContainSubstring(scopedAllClearGap), "the unsearched handler is still reported: %s", text)
-		Expect(text).NotTo(ContainSubstring(scopedAllClearPhrase), "an unsearched registration suppresses the all-clear: %s", text)
+		Expect(text).NotTo(MatchRegexp(scopedAllClearAnyPhrase.String()), "an unsearched registration suppresses the all-clear: %s", text)
 	})
 
 	exitBody := func(shape scopedAllClearFixture) {
