@@ -253,6 +253,53 @@ var _ = Describe("coach codesignal --project-language typescript reads a handler
 		expectIncomplete(report, exitCode, 1)
 	})
 
+	DescribeTable("records exactly one gap for one handler registered from two files, one of which holds the import() (G12)",
+		func(withImport, withoutImport string) {
+			report, exitCode := scan(map[string]string{
+				"pkg/util/users.ts": coveredImportUsersModule,
+				"pkg/handlers/h.ts": "export async function h(req: unknown, res: unknown): Promise<void> {\n  console.log(req, res);\n}\n",
+				withoutImport:       coveredImportPrelude + "import { h } from \"./h\";\napp.get(\"/x\", h);\n",
+				withImport:          coveredImportPrelude + "import { h } from \"./h\";\nconst lazy = import(\"../util/users\");\nvoid lazy;\napp.get(\"/y\", h);\n",
+			})
+
+			expectIncomplete(report, exitCode, 1)
+		},
+		Entry("the file without the import() registering first", "pkg/handlers/r2.ts", "pkg/handlers/r1.ts"),
+		Entry("the file with the import() registering first", "pkg/handlers/a_r1.ts", "pkg/handlers/b_r2.ts"),
+	)
+
+	It("records the gap when the handler's file imports the module holding the import() through a tsconfig paths alias (F4)", func() {
+		report, exitCode := scan(map[string]string{
+			"tsconfig.json":     `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10","baseUrl":".","paths":{"@app/*":["pkg/util/*"]}}}`,
+			"pkg/util/users.ts": coveredImportUsersModule,
+			"pkg/util/g.ts":     "export const g = 1;\nexport const later = import(\"./users\");\n",
+			"pkg/handlers/h.ts": coveredImportHandlerFile("import { g } from \"@app/g\";\n", "  console.log(g);\n"),
+		})
+
+		expectIncomplete(report, exitCode, 1)
+	})
+
+	DescribeTable("records one gap per import(), not one per handler that reaches it",
+		func(files map[string]string) {
+			report, exitCode := scan(files)
+
+			expectIncomplete(report, exitCode, 1)
+		},
+		Entry("a helper module with one import() imported by two registering files (G4)", map[string]string{
+			"pkg/util/users.ts":  coveredImportUsersModule,
+			"pkg/util/loader.ts": "export async function load(): Promise<unknown> {\n  return (await import(\"./users\")).f();\n}\n",
+			"pkg/handlers/a.ts":  coveredImportPrelude + "import { load } from \"../util/loader\";\nasync function ha(req: unknown, res: unknown): Promise<void> {\n  await load();\n  console.log(req, res);\n}\napp.get(\"/a\", ha);\n",
+			"pkg/handlers/b.ts":  coveredImportPrelude + "import { load } from \"../util/loader\";\nasync function hb(req: unknown, res: unknown): Promise<void> {\n  await load();\n  console.log(req, res);\n}\napp.get(\"/b\", hb);\n",
+		}),
+		Entry("two handlers registered in one file that holds one import() (G5)", map[string]string{
+			"pkg/util/users.ts": coveredImportUsersModule,
+			"pkg/handlers/h.ts": coveredImportPrelude + "const lazy = import(\"../util/users\");\nvoid lazy;\n" +
+				"async function ha(req: unknown, res: unknown): Promise<void> {\n  console.log(req, res);\n}\n" +
+				"async function hb(req: unknown, res: unknown): Promise<void> {\n  console.log(req, res);\n}\n" +
+				"app.get(\"/a\", ha);\napp.get(\"/b\", hb);\n",
+		}),
+	)
+
 	DescribeTable("keeps saying a handler resolved through a dynamic import was not searched, whatever handler the search entered before or after it",
 		func(registrations string, wantFinding bool) {
 			report, exitCode := scan(map[string]string{
