@@ -49,9 +49,10 @@ var _ = Describe("A first-party JavaScript file in the TypeScript program makes 
 		message := coverage.Diagnostics[0].Message
 		Expect(message).To(ContainSubstring("src/helper.js"), "the cause names the file: %s", message)
 		Expect(message).To(ContainSubstring("converting that JavaScript to TypeScript, with the new file listed by a tsconfig, is the only change that covers it"), "%s", message)
-		for _, offered := range []string{"narrow", "include", "allowJs", "checkJs", "tsc"} {
+		for _, offered := range []string{"narrow", "include", "allowJs", "checkJs"} {
 			Expect(message).NotTo(ContainSubstring(offered), "the cause offers no route that leaves the file in the program: %s", message)
 		}
+		Expect(message).NotTo(MatchRegexp(`\btsc\b`), "the cause names no compiler command, though it names a tsconfig: %s", message)
 	})
 
 	It("counts a file by how it arrived: one listed and one imported are two counts of their own", func() {

@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -27,10 +28,13 @@ func TestTheGoWorkAmbiguousFallbackKeepsTheFilesAnalysedAndNamesBothEdits(t *tes
 
 func TestTheListedJavaScriptLimitOffersNoRouteAndNoCommand(t *testing.T) {
 	msg := ListedJavaScriptLimit
-	for _, offered := range []string{"narrow", "include", "exclude", "allowJs", "tsc", "mise", "npm", "npx", "--"} {
+	for _, offered := range []string{"narrow", "include", "exclude", "allowJs", "mise", "npm", "npx", "--"} {
 		if strings.Contains(msg, offered) {
 			t.Errorf("the listed-JavaScript limit must offer no route and no command, but names %q: %q", offered, msg)
 		}
+	}
+	if regexp.MustCompile(`\btsc\b`).MatchString(msg) {
+		t.Errorf("the listed-JavaScript limit must offer no command, but names tsc: %q", msg)
 	}
 	if !strings.Contains(msg, "converting that JavaScript to TypeScript, with the new file listed by a tsconfig, is the only change that covers it") {
 		t.Errorf("the listed-JavaScript limit must name converting the file to TypeScript, with the new file listed by a tsconfig, as the only change that covers it: %q", msg)
