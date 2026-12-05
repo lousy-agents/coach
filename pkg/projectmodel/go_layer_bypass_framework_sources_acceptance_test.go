@@ -127,5 +127,12 @@ var _ = Describe("a Go layer-bypass search starts from gin and echo route handle
 			map[string]string{"third_party/gin/logger.go": "package gin\n\nfunc Logger() HandlerFunc { return func(c *Context) {} }\n"},
 			"package handlers\n\nimport (\n\t\"example.com/fw/repo\"\n\n\t\"github.com/gin-gonic/gin\"\n)\n\nfunc List(c *gin.Context) { repo.Store{}.Find(\"1\") }\n",
 			[]string{"example.com/fw/handlers.List"}),
+		Entry("a module whose path only begins like gin's, which stays a source of its own",
+			map[string]string{
+				"third_party/gin-extra/go.mod":   "module github.com/gin-gonic/gin-extra\n\ngo 1.25\n\nrequire github.com/gin-gonic/gin v1.10.0\n\nreplace github.com/gin-gonic/gin => ../gin\n",
+				"third_party/gin-extra/extra.go": "package extra\n\nimport \"github.com/gin-gonic/gin\"\n\nfunc Own(c *gin.Context) {}\n",
+			},
+			"package handlers\n\nimport (\n\t\"example.com/fw/repo\"\n\n\t\"github.com/gin-gonic/gin\"\n)\n\nfunc List(c *gin.Context) { repo.Store{}.Find(\"1\") }\n",
+			[]string{"example.com/fw/handlers.List", "github.com/gin-gonic/gin-extra.Own"}),
 	)
 })
