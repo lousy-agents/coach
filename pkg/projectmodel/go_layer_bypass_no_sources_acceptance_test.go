@@ -63,6 +63,19 @@ func Handle(c *Context) {
 }
 `
 
+const netHTTPHandlers = `package handlers
+
+import (
+	"net/http"
+
+	"example.com/nosrc/service"
+)
+
+func Handle(w http.ResponseWriter, r *http.Request) { service.Unused() }
+`
+
+func ptr(s string) *string { return &s }
+
 var _ = Describe("a Go layer-bypass search that finds no route handler says so rather than reading as searched", func() {
 	It("names the cause once, with the handler shape the search looks for, when no function has the net/http handler signature", func() {
 		result := searchWithHandlers(`package handlers
@@ -103,6 +116,28 @@ func Handle(c *Context) {
 		Expect(result.Coverage.Diagnostics).To(ContainElement(HaveField("Code", "project_callgraph_build_failed")), "the handlers must fail to load, got %+v", result.Coverage.Diagnostics)
 		Expect(noSourcesCauses(result)).To(BeEmpty(), "got %+v", result.Coverage.Diagnostics)
 	})
+
+	DescribeTable("names nothing when the module did not load, since a handler may be there and the load failure is the cause",
+		func(goMod *string) {
+			snapshot := fstest.MapFS{
+				"handlers/h.go":      {Data: []byte(netHTTPHandlers)},
+				"repo/repo.go":       {Data: []byte(noSourcesStore)},
+				"service/service.go": {Data: []byte("package service\n\nfunc Unused() {}\n")},
+			}
+			if goMod != nil {
+				snapshot["go.mod"] = &fstest.MapFile{Data: []byte(*goMod)}
+			}
+			result, err := projectmodel.BuildGoLayerBypass(context.Background(), snapshot, projectmodel.LayerBypassOptions{
+				RequiredLayer: projectmodel.BypassLayer{Name: "service", Prefixes: []string{"service"}},
+			})
+			Expect(err).NotTo(HaveOccurred())
+
+			Expect(result.Coverage.Complete).To(BeFalse(), "got %+v", result.Coverage)
+			Expect(noSourcesCauses(result)).To(BeEmpty(), "got %+v", result.Coverage.Diagnostics)
+		},
+		Entry("no go.mod", nil),
+		Entry("a go.mod that does not parse", ptr("garbage\n")),
+	)
 
 	It("names nothing when a function has the net/http handler signature (the control)", func() {
 		result := searchWithHandlers(`package handlers

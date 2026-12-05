@@ -19,6 +19,17 @@ func Handler(c *Context) {
 }
 `
 
+const netHTTPHandlerFile = `package handlers
+
+import (
+	"net/http"
+
+	"example.com/app/pkg/service"
+)
+
+func Handler(w http.ResponseWriter, r *http.Request) { service.LoadUser() }
+`
+
 func noSourcesRepo(handlers string) string {
 	return noSourcesRepoWithPolicy(handlers, goLayerBypassPolicyConfigJSON)
 }
@@ -65,6 +76,26 @@ var _ = Describe("coach codesignal does not read a Go layer-bypass search that e
 		Expect(firstScreen(string(text))).To(ContainSubstring("no route handler found (a function with the net/http handler signature); layer bypass was not searched"), "stderr: %s\n%s", stderr, text)
 		Expect(exitCode).To(Equal(3), "no route handler was searched, so the search did not cover the program; stderr: %s", stderr)
 	})
+
+	DescribeTable("does not tell a reader no route handler was found when the module did not load, since one may be there",
+		func(goMod string) {
+			repo := newTempGitRepo()
+			if goMod != "" {
+				commitFile(repo, "go.mod", goMod)
+			}
+			commitFile(repo, "pkg/service/service.go", servicePackageFile)
+			commitFile(repo, "pkg/handlers/handlers.go", netHTTPHandlerFile)
+			commitFile(repo, "project.json", goLayerBypassPolicyConfigJSON)
+
+			text, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--fail-on-incomplete-coverage")
+
+			Expect(string(text)).NotTo(ContainSubstring("project_layer_bypass_no_sources"), "stderr: %s\n%s", stderr, text)
+			Expect(string(text)).NotTo(ContainSubstring("no route handler found"), "stderr: %s\n%s", stderr, text)
+			Expect(exitCode).To(Equal(3), "the module did not load, so coverage is still incomplete; stderr: %s", stderr)
+		},
+		Entry("no go.mod", ""),
+		Entry("a go.mod that does not parse", "garbage\n"),
+	)
 
 	It("names nothing, and stays complete under --fail-on-incomplete-coverage, when the policy sets no required_layer", func() {
 		text, stderr, exitCode := runCoachCodesignalBaselineRaw(noSourcesRepoWithPolicy(frameworkContextHandlers, firstScreenPolicyWithoutRequiredLayer), "--project-config", "project.json", "--fail-on-incomplete-coverage")
