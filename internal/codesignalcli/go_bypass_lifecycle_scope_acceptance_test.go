@@ -130,6 +130,26 @@ var _ = Describe("A Go layer-bypass search cut short by its budget does not degr
 		Expect(layerViolationChanges(report)).To(ConsistOf(HaveField("Lifecycle", codesignal.Lifecycle("introduced"))))
 	})
 
+	It("still tells a JSON consumer the judged side is incomplete, through project_coverage_incomplete and a project_lifecycle_indeterminate that names the head", func() {
+		searchWithATinyBudget()
+		report := analyzeGoScopedDiff(goScopedLifecycleRepo(false, true, nil))
+
+		encoded, err := json.Marshal(report)
+		Expect(err).NotTo(HaveOccurred())
+		var decoded struct {
+			Diagnostics []struct {
+				Kind    string `json:"kind"`
+				Message string `json:"message"`
+			} `json:"diagnostics"`
+		}
+		Expect(json.Unmarshal(encoded, &decoded)).To(Succeed())
+		Expect(decoded.Diagnostics).To(ContainElement(HaveField("Kind", "project_coverage_incomplete")), "%s", encoded)
+		Expect(decoded.Diagnostics).To(ContainElement(And(
+			HaveField("Kind", "project_lifecycle_indeterminate"),
+			HaveField("Message", ContainSubstring("head coverage incomplete")),
+		)), "%s", encoded)
+	})
+
 	It("keeps a layer violation resolved, when the base had the forbidden import and the head removes it beside the cut-short search", func() {
 		searchWithATinyBudget()
 		report := analyzeGoScopedDiff(goScopedLifecycleRepo(true, false, nil))
