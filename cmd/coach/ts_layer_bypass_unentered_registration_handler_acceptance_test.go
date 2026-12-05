@@ -1,6 +1,8 @@
 package main
 
 import (
+	"regexp"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -22,6 +24,23 @@ const handlerLikeArrayLib = "export {};\ndeclare global {\n  interface Array<T> 
 
 const handlerLikeAuth = handlerLikeArrayLib + "function auth(req: unknown, res: unknown, next: () => void): void {\n  next();\n}\n" +
 	"const chain = [auth, h];\ndeclare const typedChain: Array<(req: unknown) => void>;\ndeclare const tupleChain: [(req: unknown) => void, (req: unknown) => void];\ndeclare const numbers: number[];\n"
+
+var unreadHandlerSite = regexp.MustCompile(`\(at [^)]+\.ts:\d+`)
+
+// expectIncompleteReading is what a reader sees for a registration the search left unread: the headline, the registration's file
+// and line in the gap, and a verdict that carries the incompleteness, never a bare "No layer findings." sentence.
+func expectIncompleteReading(read unenteredGapReading) {
+	GinkgoHelper()
+	Expect(read.text).To(ContainSubstring(unenteredGapIncompleteHeadline))
+	Expect(read.text).To(ContainSubstring("No active CodeSignal findings, but the analysis is incomplete"))
+	Expect(read.text).NotTo(ContainSubstring("No layer findings."))
+	for _, diagnostic := range read.report.ProjectCoverage.Diagnostics {
+		if diagnostic.Code == "ts_reachability_unresolved_handler_gap" {
+			Expect(diagnostic.Path).To(HaveSuffix(".ts"))
+			Expect(unreadHandlerSite.MatchString(diagnostic.Message)).To(BeTrue(), "the gap names the registration's line: %s", diagnostic.Message)
+		}
+	}
+}
 
 var _ = Describe("a call that hands the framework nothing to run is not an unread route handler (#1265 B1)", Label("ts-project-backend"), func() {
 	BeforeEach(func() {
@@ -93,6 +112,7 @@ var _ = Describe("a call that hands the framework nothing to run is not an unrea
 			Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
 			Expect(read.strictExit).To(Equal(0), "the unread-handler cause is exempt from the strict flag in this release")
 			Expect(read.allClear).To(BeFalse())
+			expectIncompleteReading(read)
 		},
 		Entry("a function written in place", "server.get(\"/x\", (req: unknown, res: unknown) => {\n  console.log(req, res);\n});\n"),
 		Entry("a function expression written in place", "server.get(\"/x\", function (req: unknown, res: unknown) {\n  console.log(req, res);\n});\n"),
@@ -129,6 +149,7 @@ var _ = Describe("a call that hands the framework nothing to run is not an unrea
 		Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
 		Expect(read.strictExit).To(Equal(0))
 		Expect(read.allClear).To(BeFalse())
+		expectIncompleteReading(read)
 	})
 
 	DescribeTable("an array or spread that holds nothing callable hands the framework nothing to run",
