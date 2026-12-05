@@ -1,6 +1,7 @@
 import type * as astns from "typescript/unstable/ast";
 import type { Project } from "typescript/unstable/sync";
 
+import { arrayLikeHoldsCallable, arrayLiteralBehind } from "./reachability-callable-value.js";
 import { UNTRACED_ROUTE_METHODS } from "./reachability-registry.js";
 import { routePathKind } from "./reachability-route-path.js";
 import { receiverHasMethod } from "./reachability-routes.js";
@@ -42,25 +43,11 @@ function isDeclaredHandlerOptions(argument: astns.ObjectLiteralExpression, proje
   return types.some((type) => type !== undefined && project.checker.getSignaturesOfType(type, compiler.signatureKind.Call).length > 0);
 }
 
-/** Whether a spread value is an array whose elements are functions. The element type is read through the number index, because
- * an array-like value need not be a type reference, and the checker's getTypeArguments panics on one that is not. */
+/** Whether a spread value is an array whose elements are functions. */
 function holdsFunctions(spread: astns.Expression, project: Project, compiler: AstCompiler): boolean {
   const literal = arrayLiteralBehind(spread, project, compiler);
   if (literal !== undefined) return literal.elements.some((element) => isFunctionValued(element, project, compiler));
-  const type = project.checker.getTypeAtLocation(spread);
-  if (!type || !project.checker.isArrayLikeType(type)) return false;
-  const numberIndex = project.checker.getIndexInfosOfType(type).find((info) => (info.keyType.flags & compiler.typeFlags.NumberLike) !== 0);
-  return numberIndex !== undefined && project.checker.getSignaturesOfType(numberIndex.valueType, compiler.signatureKind.Call).length > 0;
-}
-
-/** The array literal a spread name was declared with. The checker types such a name as a union the native API cannot take apart,
- * so the declaration is the only place its elements can be read. */
-function arrayLiteralBehind(spread: astns.Expression, project: Project, compiler: AstCompiler): astns.ArrayLiteralExpression | undefined {
-  const { ast } = compiler;
-  if (!ast.isIdentifier(spread)) return undefined;
-  const declaration = project.checker.getSymbolAtLocation(spread)?.declarations?.[0]?.resolve(project);
-  const initializer = declaration !== undefined && ast.isVariableDeclaration(declaration) ? declaration.initializer : undefined;
-  return initializer !== undefined && ast.isArrayLiteralExpression(initializer) ? initializer : undefined;
+  return arrayLikeHoldsCallable(spread, project, compiler);
 }
 
 /** A function written in place, or a value whose type has a call signature. An untyped value is not counted, because a gap
