@@ -54,7 +54,7 @@ export function extractReachabilityForProject(project, snapshot, alreadyVisited,
 function recordUnenteredRegistration(call, sf, project, snapshot, acc, compiler, routeImports) {
     const untracedGap = unsearchedRouteCallGap(call, project, compiler, routeImports);
     if (untracedGap !== undefined) {
-        recordUnsearchedRouteCall(call, untracedGap, sf, snapshot, acc, compiler.ast);
+        recordUnsearchedRouteCall(call, untracedGap, sf, snapshot, acc, compiler.ast, routeImports);
         acc.recordRegistration();
         return;
     }

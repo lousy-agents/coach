@@ -122,6 +122,7 @@ export const FRAMEWORK_TYPES_UNAVAILABLE = "ts_reachability_framework_types_unav
 /** Packages whose routes or sinks the reachability search recognises only through their types. */
 export const REACHABILITY_FRAMEWORK_PACKAGES = [
     { packageName: "express", role: "route", requiredExports: [], unsearched: "routes registered on it were not searched" },
+    { packageName: "fastify", role: "route", requiredExports: [], unsearched: "routes registered on it were not searched" },
     ...REACHABILITY_SINK_CLASSES.map((sink) => ({
         packageName: sink.moduleSpecifier,
         role: "sink",

@@ -152,6 +152,7 @@ interface FrameworkPackage {
 /** Packages whose routes or sinks the reachability search recognises only through their types. */
 export const REACHABILITY_FRAMEWORK_PACKAGES: readonly FrameworkPackage[] = [
   { packageName: "express", role: "route", requiredExports: [], unsearched: "routes registered on it were not searched" },
+  { packageName: "fastify", role: "route", requiredExports: [], unsearched: "routes registered on it were not searched" },
   ...REACHABILITY_SINK_CLASSES.map((sink) => ({
     packageName: sink.moduleSpecifier,
     role: "sink" as const,

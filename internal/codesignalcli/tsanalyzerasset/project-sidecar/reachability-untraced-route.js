@@ -6,13 +6,15 @@ import { receiverHasMethod } from "./reachability-routes.js";
 import { looksLikeRouteRegistration } from "./reachability-route-shape.js";
 import { VIRTUAL_ROOT } from "./vfs.js";
 export function routeImportsOf(sf, project, compiler) {
-    const found = { imports: false, typesVisible: true };
+    const found = { imports: false, typesVisible: true, packages: [] };
     for (const statement of sf.statements) {
         const specifier = importedModuleSpecifier(statement, compiler.ast);
         const framework = specifier ? registryFrameworkOf(specifier.text) : undefined;
         if (!specifier || framework?.role !== "route")
             continue;
         found.imports = true;
+        if (!found.packages.includes(framework.packageName))
+            found.packages.push(framework.packageName);
         found.typesVisible &&= frameworkTypesResolved(specifier, framework, project, compiler);
     }
     return found;
@@ -32,18 +34,20 @@ export function unsearchedRouteCallGap(call, project, compiler, routeImports) {
         return undefined;
     return fileSeesExpress || receiverTypeFromRoutePackage(callee, project) ? GAP_UNREAD_ROUTE_PATH : undefined;
 }
-const UNSEARCHED_ROUTE_REASONS = {
-    [GAP_UNTRACED_ROUTE_RECEIVER]: "registers handlers on a receiver that could not be traced to express, so they were not searched. To clear this,",
-    [GAP_UNREAD_ROUTE_PATH]: "registers handlers at a path the scan could not read, so they were not searched. To clear this, write the path as a string literal or a const, or",
-};
-export function recordUnsearchedRouteCall(call, code, sf, snapshot, acc, ast) {
+function unsearchedRouteReason(code, routeImports) {
+    if (code === GAP_UNTRACED_ROUTE_RECEIVER) {
+        return `registers handlers on a receiver that could not be traced to ${routeImports.packages.join(" or ")}, so they were not searched. To clear this,`;
+    }
+    return "registers handlers at a path the scan could not read, so they were not searched. To clear this, write the path as a string literal or a const, or";
+}
+export function recordUnsearchedRouteCall(call, code, sf, snapshot, acc, ast, routeImports) {
     const callee = call.expression;
     const path = call.arguments[0];
     const shownPath = ast.isStringLiteral(path) ? JSON.stringify(path.text) : path.getText(sf);
     const line = sf.getLineAndCharacterOfPosition(call.getStart(sf)).line + 1;
     const site = `${callee.expression.getText(sf)}.${callee.name.getText(sf)}(${shownPath})`;
     const file = snapshot.toRepoPath(sf.path) ?? sf.fileName;
-    acc.recordGap(code, `${file}: ${site} at line ${line} ${UNSEARCHED_ROUTE_REASONS[code]} run without --fail-on-incomplete-coverage, or remove required_layer, which turns the bypass search off.`, call, sf, snapshot);
+    acc.recordGap(code, `${file}: ${site} at line ${line} ${unsearchedRouteReason(code, routeImports)} run without --fail-on-incomplete-coverage, or remove required_layer, which turns the bypass search off.`, call, sf, snapshot);
 }
 /** Whether the method the call names is declared by a route package's own declarations (express, or its @types packages),
  * as on a router imported from another file, or on a type of the user's that extends or intersects express's Router, so
