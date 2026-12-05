@@ -27,8 +27,10 @@ func resolveTSConfigExtends(snapshotRoot, dir, configPath string, config tsConfi
 // over an earlier one, and each base brings the bases it extends.
 func fillFromBases(config tsConfig, snapshotRoot, currentDir, configDir string, bases []string, stack map[string]bool) tsConfig {
 	for i := len(bases) - 1; i >= 0; i-- {
+		config.refusedByLink = config.refusedByLink || extendsRefusedByLink(snapshotRoot, currentDir, bases[i])
 		if inherited, ok := resolvedBase(snapshotRoot, currentDir, configDir, bases[i], stack); ok {
 			config = fillUnset(config, inherited)
+			config.refusedByLink = config.refusedByLink || inherited.refusedByLink
 		}
 	}
 	return config

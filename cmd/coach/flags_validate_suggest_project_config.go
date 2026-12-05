@@ -15,13 +15,9 @@ func validateSuggestProjectConfigFlags(f codesignalFlags, setFlags map[string]bo
 	if !f.baseline {
 		return "coach: --suggest-project-config requires --baseline" + suffix
 	}
-	allowedWithSuggest := map[string]bool{"suggest-project-config": true, "output": true, "baseline": true}
+	allowedWithSuggest := map[string]bool{"suggest-project-config": true, "output": true, "baseline": true, "no-interactive": true}
 	if f.projectLanguage == "typescript" {
-		// --no-interactive rides with the language: only the TypeScript
-		// path prompts, so accepting it for a Go candidate would advertise
-		// a guard over a flow that never opens a session.
 		allowedWithSuggest["project-language"] = true
-		allowedWithSuggest["no-interactive"] = true
 	}
 	if name, disallowed := firstDisallowedFlag(setFlags, allowedWithSuggest); disallowed {
 		return fmt.Sprintf("coach: --suggest-project-config cannot be combined with --%s%s", name, suffix)

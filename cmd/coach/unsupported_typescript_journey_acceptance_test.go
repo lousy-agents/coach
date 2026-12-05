@@ -28,9 +28,9 @@ func expectWordingOnEverySurface(repo, want string) {
 	Expect(prepare).NotTo(BeNil(), "%+v", doc.NextActions)
 	Expect(prepare.Detail).To(Equal(want), "%+v", prepare)
 
-	_, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-language", "typescript")
+	_, stderr, exitCode := runCoachCodesignalBaselineEnv(repo, pathWithStubNodeBeforeHost("v24.9.9"), "--project-language", "typescript")
 	Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
-	Expect(string(stderr)).To(ContainSubstring(want), "scan stderr: %s", stderr)
+	Expect(string(stderr)).To(ContainSubstring(forUserWithMise(want, "coach codesignal --baseline --project-language typescript")), "scan stderr: %s", stderr)
 
 	_, prepareStderr, _, prepareExit := runCoachBinaryWithControllingTerminal(commandPath, repo, stubToolchainEnv(pathWithStubNode("v24.9.9")), "",
 		"codesignal", "--baseline", "--prepare-compiler", "--project-language", "typescript")
@@ -40,9 +40,9 @@ func expectWordingOnEverySurface(repo, want string) {
 
 var _ = Describe("An unsupported TypeScript project is told the global pin on every surface, and a scan completes once the pin is in place", Label("ts-project-backend"), func() {
 	journeyA0Paragraph := func(declared, installed string) string {
-		return fmt.Sprintf("Coach analyses with TypeScript 7.0.2. This project declares %s (installed %s). To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\nThat is a global mise pin: a bare tsc outside projects with their own pin becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed: https://mise.jdx.dev/getting-started.html", declared, installed)
+		return fmt.Sprintf("Coach analyses with TypeScript 7.0.2. This project declares %s (installed %s). To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\nThat is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed, install and activate it first: https://mise.jdx.dev/getting-started.html", declared, installed)
 	}
-	const journeyUndeclared = "Coach analyses with TypeScript 7.0.2; this project's package.json does not declare typescript. To scan it without changing package.json, the lockfile or node_modules, run this command:\n  mise use -g npm:typescript@7.0.2\nThen rerun this scan. That is a global mise pin: a bare tsc outside projects with their own pin becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed: https://mise.jdx.dev/getting-started.html"
+	const journeyUndeclared = "Coach analyses with TypeScript 7.0.2; this project's package.json does not declare typescript. To scan it without changing package.json, the lockfile or node_modules, run this command:\n  mise use -g npm:typescript@7.0.2\nThen rerun this scan. That is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed, install and activate it first: https://mise.jdx.dev/getting-started.html"
 
 	// scaffold is the stock create-vite react-ts shape: a declared typescript range, a tsconfig and a source file.
 	scaffold := func(declared string) string {
@@ -104,9 +104,9 @@ var _ = Describe("An unsupported TypeScript project is told the global pin on ev
 // readiness detail is the wording. A range that an install can realize keeps its own reasons (#1103 owns that case).
 var _ = Describe("A missing TypeScript compiler whose declaration an install cannot satisfy is told the wording in its detail", Label("ts-project-backend"), func() {
 	missingA0 := func(declared string) string {
-		return fmt.Sprintf("Coach analyses with TypeScript 7.0.2. This project declares %s (no TypeScript installed). To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\nThat is a global mise pin: a bare tsc outside projects with their own pin becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed: https://mise.jdx.dev/getting-started.html", declared)
+		return fmt.Sprintf("Coach analyses with TypeScript 7.0.2. This project declares %s (no TypeScript installed). To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\nThat is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed, install and activate it first: https://mise.jdx.dev/getting-started.html", declared)
 	}
-	const undeclaredMissing = "Coach analyses with TypeScript 7.0.2; this project's package.json does not declare typescript. To scan it without changing package.json, the lockfile or node_modules, run this command:\n  mise use -g npm:typescript@7.0.2\nThen rerun this scan. That is a global mise pin: a bare tsc outside projects with their own pin becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed: https://mise.jdx.dev/getting-started.html"
+	const undeclaredMissing = "Coach analyses with TypeScript 7.0.2; this project's package.json does not declare typescript. To scan it without changing package.json, the lockfile or node_modules, run this command:\n  mise use -g npm:typescript@7.0.2\nThen rerun this scan. That is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed, install and activate it first: https://mise.jdx.dev/getting-started.html"
 
 	// detailOf reads the prepare_compiler action's detail and step state from the readiness JSON, and the text.
 	detailOf := func(repo string) (detail string, executable bool, text string) {

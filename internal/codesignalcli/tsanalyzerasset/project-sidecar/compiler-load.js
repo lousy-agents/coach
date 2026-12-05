@@ -56,6 +56,7 @@ export async function loadCompiler(rootURL) {
     return {
         api: requireExport(sync, "API"),
         symbolFlags: requireExport(sync, "SymbolFlags"),
+        typeFlags: requireExport(sync, "TypeFlags"),
         ast: ast,
         createVirtualFileSystem: requireExport(fsMod, "createVirtualFileSystem"),
     };

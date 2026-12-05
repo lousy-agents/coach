@@ -19,6 +19,8 @@ type goEmptyRootsObservation struct {
 	// sourceOutsideModules is whether a Go file lies under a root but in no module: a module's files are all that Coach reads,
 	// and no file was seen, so a Go file elsewhere under the roots belongs to none.
 	sourceOutsideModules bool
+	// typeScript names the TypeScript under roots that hold no module (see typeScriptInRoots), and is empty otherwise.
+	typeScript string
 }
 
 // observeEmptyGoRoots reads what project_roots_empty needs, and only when coverage is complete with no file seen: a scan
@@ -28,6 +30,9 @@ func observeEmptyGoRoots(snapshot fs.FS, coverage projectmodel.Coverage, roots [
 		return goEmptyRootsObservation{}
 	}
 	observed := goEmptyRootsObservation{modulesAbove: goModulesAboveEmptyRoots(snapshot, coverage, roots)}
+	if coverage.Counts["roots_seen"] == 0 {
+		observed.typeScript = typeScriptInRoots(snapshot, roots)
+	}
 	for _, root := range roots {
 		_ = fs.WalkDir(snapshot, path.Clean(root), observed.noteGoSource)
 	}

@@ -12,7 +12,7 @@ import "fmt"
 // complete to false, and both already force every pair to skip as truncated.
 // Folding either into truncatedSearch would additionally claim a
 // project_layer_bypass_budget_exceeded that never happened -- e.g. a call-graph
-// dead end at a local-targeted synthetic wrapper, or a root load failure.
+// dead end at an unresolved synthetic wrapper, or a root load failure.
 type layerBypassSearch struct {
 	witnesses            []LayerBypassWitness
 	evaluated            int
@@ -21,6 +21,7 @@ type layerBypassSearch struct {
 	truncatedSearch      bool
 	layerNotApplied      bool
 	unclassifiedNodeSeen bool
+	functionValues       functionValueBounds
 }
 
 func (s *layerBypassSearch) collectWitnesses(source string, sinks []string, parents map[string]string, nodePositions map[string]layerBypassNodePosition, requiredLayer string, skip bool) {

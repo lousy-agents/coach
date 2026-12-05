@@ -73,16 +73,8 @@ func routedPrepareCompiler(action projectreadiness.NextAction, readiness project
 // get the reasons, because installing is not what they need; otherwise the user installs their dependencies themselves
 // and reruns the check, as the lockfile (or its absence) allows.
 func noSetupChoiceDetail(menu Menu, checks projectreadiness.Checks) string {
-	const cannotInstall = "Coach cannot install TypeScript for this project. "
-	const rerun = ", then rerun this command to see which TypeScript version it installed."
-	packageManager := checks.PackageManager
-	switch {
-	case withheldForManifestContext(menu) || !installCanChange(checks.Compiler):
-		return WithheldChoicesSummary(menu.Withheld)
-	case packageManager.State == projectreadiness.Pass && packageManager.Kind != "":
-		return cannotInstall + "Run " + packageManager.Kind + " install" + rerun
-	case packageManager.State == projectreadiness.NotChecked:
-		return cannotInstall + "Run your package manager's install (npm, pnpm, or Bun)" + rerun
+	if install, ok := installInstruction(menu, checks); ok {
+		return install + checkRerunSentence(checks.Runtime)
 	}
 	return WithheldChoicesSummary(menu.Withheld)
 }

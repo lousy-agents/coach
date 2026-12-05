@@ -6,11 +6,19 @@ export declare class ReachabilityAccumulator {
     readonly facts: ReachabilityFactWire[];
     readonly diagnostics: Diagnostic[];
     readonly seenSources: Set<string>;
+    registrations: number;
+    searchedRegistrations: number;
+    readonly uncleanSources: Set<string>;
     private readonly factKeys;
     private readonly seenGapSites;
-    constructor(seenSources: Set<string>, factKeys: Set<string>, seenGapSites: Set<string>);
+    constructor(seenSources: Set<string>, factKeys: Set<string>, seenGapSites: Set<string>, uncleanSources?: Set<string>);
     noteSource(sourceId: string): boolean;
     recordFact(sourceId: string, sinkId: string): void;
+    recordUncleanSource(sourceId: string): void;
+    recordRegistration(): void;
+    recordSearchedRegistration(): void;
     recordGap(code: string, message: string, node: astns.Node, sf: astns.SourceFile, snapshot: ProjectSnapshot): void;
 }
+/** The `file:line` where a node sits, in repository terms where the file belongs to the snapshot. */
+export declare function siteOf(node: astns.Node, sf: astns.SourceFile, snapshot: ProjectSnapshot): string;
 //# sourceMappingURL=reachability-accumulator.d.ts.map

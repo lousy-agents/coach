@@ -54,6 +54,9 @@ func (c Command) Phrase(verb string) string {
 	return verb + " " + c.text()
 }
 
+// Printable is whether Phrase gives a command a person can paste, rather than the sentence that withholds it.
+func (c Command) Printable() bool { return c.printable() }
+
 // printable is false when the path the command would name cannot be shown.
 func (c Command) printable() bool {
 	if c.Mode == SuggestProjectConfig {

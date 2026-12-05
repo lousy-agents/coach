@@ -28,7 +28,7 @@ type usersWork struct {
 func pasteWhatCoachPrints(repo string, stderr []byte) {
 	GinkgoHelper()
 	if suggest := suggestCommandIn(lastLine(stderr)); suggest != "" {
-		runInShell(repo, strings.Replace(suggest, "coach ", commandPath+" ", 1))
+		runInShellOnTerminal(repo, strings.Replace(suggest, "coach ", commandPath+" ", 1))
 	}
 }
 
@@ -122,7 +122,7 @@ var _ = Describe("coach codesignal (Go): a committed policy that is invalid, wit
 		_, first := scanExpectingRefusal(repo, "--project-config", policy)
 		suggest := strings.Replace(regexpFor(`coach codesignal --baseline --suggest-project-config --output \S+`, first), "coach ", commandPath+" ", 1)
 		Expect(suggest).NotTo(BeEmpty(), "the first message names the command that writes the policy:\n%s", first)
-		output, exitCode := runInShell(repo, suggest)
+		output, exitCode := runInShellOnTerminal(repo, suggest)
 		Expect(exitCode).To(Equal(0), "command: %s\noutput: %s", suggest, output)
 		writeWorktreeFile(repo, policy, validPolicyWithLayers)
 

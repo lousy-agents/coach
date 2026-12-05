@@ -16,7 +16,7 @@ const modulePrefix = "github.com/lousy-agents/coach/internal/codesignalcli"
 var allowedSiblingImports = map[string][]string{
 	"":                    {"gitrepo", "pkgmanager", "policyref", "projectcheck", "projectconfig", "projectreadiness", "revisionfs", "tstoolchain", "worktreeoverlay"},
 	"boundedfs":           {},
-	"configauthoring":     {"gitrepo", "projectconfig", "prompt", "revisionfs"},
+	"configauthoring":     {"gitrepo", "projectconfig", "prompt", "revisionfs", "shellword"},
 	"gitrepo":             {"shellword"},
 	"internal/gitfixture": {},
 	"invocation":          {"policyref", "shellword"},

@@ -59,7 +59,7 @@ var _ = Describe("Renovate call-graph provenance updates", func() {
 				Expect(found).To(BeTrue())
 				Expect(string(source[start:end])).To(Equal(pinnedVersion))
 				updated := string(source[:start]) + "v0.52.0" + string(source[end:])
-				Expect(updated).To(ContainSubstring(`const CallGraphAlgorithm = "go-callgraph-static@1+golang.org/x/tools@v0.52.0"`))
+				Expect(updated).To(ContainSubstring(`const CallGraphAlgorithm = "go-callgraph-static@2+golang.org/x/tools@v0.52.0"`))
 				extracted = true
 			}
 			Expect(extracted).To(BeTrue(), "Renovate must discover the x/tools pin in CallGraphAlgorithm")

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io/fs"
 	"runtime"
-	"sort"
 	"time"
 
 	"github.com/lousy-agents/coach/pkg/projectmodel/internal/ssaload"
@@ -26,9 +25,12 @@ type LayerBypassOptions struct {
 // same handler-shaped source and pinned database-sink registry
 // BuildGoReachability uses) with a statically resolved CallFact path that
 // survives deleting every call-graph node whose owning package directory
-// falls under opts.RequiredLayer's prefixes. A surviving path is, by
-// construction, a route from source to sink that never passes through the
-// required layer -- the witness IS the proof, and it is emitted whenever
+// falls under opts.RequiredLayer's prefixes. Every edge of the graph is a
+// call whose callee is known statically: a direct call, a compiler-generated
+// wrapper resolved to the method it wraps, or an interface call with a single
+// implementation (an interface with several is not followed; see
+// calleeResolver). A surviving path is therefore a route from source to sink
+// that never passes through the required layer, and it is emitted whenever
 // step finds one, regardless of whether a separate compliant path (one that
 // does pass through the required layer) also exists elsewhere in the graph.
 //
@@ -75,8 +77,7 @@ func BuildGoLayerBypass(ctx context.Context, snapshot fs.FS, opts LayerBypassOpt
 	nodePositions, dirsComplete, dirDiagnostics := layerBypassNodePackageDirsFromLoaded(ctx, loaded)
 
 	adjacency := buildCallGraphAdjacency(callGraph.CallFacts)
-	sinks := append([]string(nil), ReachabilitySinkPatterns...)
-	sort.Strings(sinks)
+	sinks := searchedSinks(callGraph)
 
 	callGraphIncomplete := !callGraph.Coverage.Complete
 
@@ -91,7 +92,10 @@ func BuildGoLayerBypass(ctx context.Context, snapshot fs.FS, opts LayerBypassOpt
 		bypassAdjacency = removeLayerNodesFromAdjacency(adjacency, requiredLayerNodes)
 	}
 
-	search := searchLayerBypassWitnesses(ctx, sources, sinks, bypassAdjacency, nodePositions, opts, callGraphIncomplete, dirsComplete, layerCause)
+	search := searchLayerBypassWitnesses(ctx, sources, sinks, bypassAdjacency, nodePositions, opts, callGraphIncomplete, dirsComplete, layerCause, callGraph.FunctionValueCalls)
+	for i := range search.witnesses {
+		search.witnesses[i].SinkImplementations = callGraph.InterfaceSinks[search.witnesses[i].Sink]
+	}
 
 	runtime.ReadMemStats(&memAfter)
 	memDelta := int64(memAfter.TotalAlloc) - int64(memBefore.TotalAlloc)
@@ -102,8 +106,8 @@ func BuildGoLayerBypass(ctx context.Context, snapshot fs.FS, opts LayerBypassOpt
 	return assembleLayerBypassResult(loaded, callGraph, sources, sinks, requiredLayerNodes, search, sourceDiagnostics, dirDiagnostics, sourcesComplete, dirsComplete, layerCause, opts, start, memDelta), nil
 }
 
-func searchLayerBypassWitnesses(ctx context.Context, sources, sinks []string, bypassAdjacency map[string][]string, nodePositions map[string]layerBypassNodePosition, opts LayerBypassOptions, callGraphIncomplete, dirsComplete bool, layerCause goLayerCause) layerBypassSearch {
-	var search layerBypassSearch
+func searchLayerBypassWitnesses(ctx context.Context, sources, sinks []string, bypassAdjacency map[string][]string, nodePositions map[string]layerBypassNodePosition, opts LayerBypassOptions, callGraphIncomplete, dirsComplete bool, layerCause goLayerCause, functionValueCalls map[string][]string) layerBypassSearch {
+	search := layerBypassSearch{functionValues: functionValueBounds{calls: functionValueCalls}}
 	if layerCause != goLayerApplied {
 		search.truncatedPairs = len(sources) * len(sinks)
 		search.layerNotApplied = true
@@ -120,6 +124,7 @@ func searchLayerBypassWitnesses(ctx context.Context, sources, sinks []string, by
 			search.truncatedSearch = true
 		}
 		search.collectWitnesses(source, sinks, parents, nodePositions, opts.RequiredLayer.Name, hitBudget || ctx.Err() != nil || callGraphIncomplete || !dirsComplete)
+		search.functionValues.reachedFrom(source, parents)
 	}
 	if !search.truncatedSearch && ctx.Err() != nil {
 		search.truncatedSearch = true

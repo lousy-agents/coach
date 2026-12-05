@@ -52,7 +52,7 @@ var _ = Describe("the wording of a layer-bypass diagnostic is true and actionabl
 
 		Expect(message).To(ContainSubstring("did not run to completion"))
 		Expect(message).To(ContainSubstring("does not mean there is no bypass"))
-		Expect(message).To(ContainSubstring("narrow the policy's roots"))
+		Expect(message).To(ContainSubstring("narrow the roots"))
 	})
 
 	It("words the layer-bypass budget message for a budget or deadline alone, since an unapplied layer raises its own diagnostics (#936)", func() {

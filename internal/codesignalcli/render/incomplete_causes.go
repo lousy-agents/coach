@@ -15,7 +15,7 @@ func incompleteSides(report *codesignal.Report) coverageSides {
 	if report.ProjectCoverage == nil {
 		return coverageSides{}
 	}
-	baseIncomplete := codesignal.BaseProjectCoverageIncomplete(report.Diagnostics) && report.Scope.Base != ""
+	baseIncomplete := (codesignal.BaseProjectCoverageIncomplete(report.Diagnostics) || baseCoverageCarriedIncomplete(report)) && report.Scope.Base != ""
 	switch {
 	case !projectCoverageIncomplete(report):
 		return coverageSides{}
