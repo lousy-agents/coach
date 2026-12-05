@@ -141,17 +141,16 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 			"app.route({ method: \"GET\", url: \"/export\", handler: exportUsers });\n" +
 			"app.route({ method: \"GET\", url: \"/inline\", handler: async (req: unknown, reply: unknown) => {\n" + unenteredGapSink + "} });\n"
 
-		DescribeTable("both reference-app shapes name every unsearched registration, print no all-clear, and exit 0 under the strict flag",
-			func(source string, gaps int) {
+		DescribeTable("both reference-app shapes with their framework's types not installed name the framework, print no all-clear, and exit 0 under the strict flag",
+			func(source, frameworkMessage string) {
 				read := scan(unenteredGapHead+source, nil)
 
-				Expect(read.unresolvedHandlerGaps).To(Equal(gaps), "one gap for each registration the search left unread: %+v", read.report.ProjectCoverage.Diagnostics)
-				Expect(read.report.ProjectProvenance.Head.Coverage.Reachability).To(Equal("incomplete"))
-				Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+				Expect(read.unresolvedHandlerGaps).To(Equal(0), "the framework-types cause already says the routes were not searched, so no registration is named a second time: %+v", read.report.ProjectCoverage.Diagnostics)
+				Expect(frameworkTypesMessages(read.report)).To(Equal([]string{frameworkMessage}))
+				Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"), "the framework-types cause is the bypass search's, so reachability reads complete")
 				Expect(read.report.ProjectCoverage.Complete).To(BeFalse())
 				Expect(read.text).To(ContainSubstring(unenteredGapIncompleteHeadline))
 				Expect(read.allClear).To(BeFalse())
-				Expect(read.text).To(MatchRegexp(`route handlers were not searched`))
 				Expect(read.defaultExit).To(Equal(0))
 				Expect(read.text).NotTo(ContainSubstring(unenteredGapStrictLine), "no line without the strict flag")
 				Expect(read.strictExit).To(Equal(0), "unread route handlers are the one documented exception to the strict flag in this release")
@@ -159,8 +158,10 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 				Expect(read.strictExempt).To(BeTrue())
 				Expect(bypassFinding(read.report)).To(BeFalse())
 			},
-			Entry("an Express-shaped app with the framework's types not installed", expressShape, 4),
-			Entry("a Fastify-shaped app with the framework's types not installed", fastifyShape, 3),
+			Entry("an Express-shaped app with the framework's types not installed", expressShape,
+				"types for express were not available to the scan (imported by pkg/handlers/r.ts); routes registered on it were not searched"),
+			Entry("a Fastify-shaped app with the framework's types not installed", fastifyShape,
+				"types for fastify were not available to the scan (imported by pkg/handlers/r.ts); routes registered on it were not searched"),
 		)
 
 		It("another incompleteness cause alone, a dynamic import called inside an entered handler, exits 3 under the strict flag and prints no line", func() {

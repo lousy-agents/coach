@@ -106,7 +106,7 @@ var _ = Describe("coach codesignal --project-language typescript says when a fra
 	}
 
 	DescribeTable("express's types installed in an untracked node_modules, which the scan does not read",
-		func(mode ...string) {
+		func(wantExit int, wantReason string, mode ...string) {
 			repo := newTempGitRepo()
 			commitFrameworkTypesLab(repo, frameworkTypesLab{installExpress: true, vendorPrisma: true, config: tsLayerBypassRequiredConfigJSON})
 			args := append([]string{"codesignal"}, mode...)
@@ -114,12 +114,12 @@ var _ = Describe("coach codesignal --project-language typescript says when a fra
 
 			stdout, stderr, exitCode := runCoachBinary(commandPath, repo, nil, args...)
 
-			Expect(exitCode).To(Equal(3), "stderr: %s stdout: %s", stderr, stdout)
+			Expect(exitCode).To(Equal(wantExit), "%s; stderr: %s stdout: %.1500s", wantReason, stderr, stdout)
 			Expect(frameworkTypesMessages(decodeCoachReport(stdout))).To(Equal([]string{expressTypesUnavailableMessage}))
 		},
-		Entry("under --baseline", "--baseline"),
-		Entry("under --worktree", "--worktree"),
-		Entry("under --baseline --worktree", "--baseline", "--worktree"),
+		Entry("under --baseline", 0, "express's missing types leave route handlers unread, which the strict flag does not fail on in this release", "--baseline"),
+		Entry("under --worktree", 3, "the installed node_modules files are untracked changes no rule analysed, which fails the strict flag whatever the cause", "--worktree"),
+		Entry("under --baseline --worktree", 3, "the installed node_modules files are untracked changes no rule analysed, which fails the strict flag whatever the cause", "--baseline", "--worktree"),
 	)
 
 	It("reads an existing bypass as unknown, not resolved, once the framework's types are no longer available, and leaves the layer_violation lifecycle alone", func() {
@@ -144,10 +144,10 @@ var _ = Describe("coach codesignal --project-language typescript says when a fra
 	})
 
 	DescribeTable("a required_layer policy over a program that imports a registry framework whose types did not resolve",
-		func(lab frameworkTypesLab, wantMessage string) {
+		func(lab frameworkTypesLab, wantMessage string, wantExit int) {
 			stdout, stderr, exitCode := scan(lab, "--format=json", "--fail-on-incomplete-coverage")
 
-			Expect(exitCode).To(Equal(3), "stderr: %s stdout: %s", stderr, stdout)
+			Expect(exitCode).To(Equal(wantExit), "a route framework's missing types do not fail the strict flag, a data-layer package's do; stderr: %s stdout: %s", stderr, stdout)
 			report := decodeCoachReport(stdout)
 			Expect(frameworkTypesMessages(report)).To(Equal([]string{wantMessage}))
 			Expect(report.ProjectProvenance).NotTo(BeNil())
@@ -159,8 +159,8 @@ var _ = Describe("coach codesignal --project-language typescript says when a fra
 			firstScreen := strings.SplitN(string(text), "\n\n", 2)[0]
 			Expect(firstScreen).To(ContainSubstring(wantMessage), "the cause is on the first screen; stderr: %s", textStderr)
 		},
-		Entry("express is imported and its types are absent", frameworkTypesLab{vendorPrisma: true, config: tsLayerBypassRequiredConfigJSON}, expressTypesUnavailableMessage),
-		Entry("@prisma/client is imported and its types are absent", frameworkTypesLab{vendorExpress: true, config: tsLayerBypassRequiredConfigJSON}, prismaTypesUnavailableMessage),
+		Entry("express is imported and its types are absent", frameworkTypesLab{vendorPrisma: true, config: tsLayerBypassRequiredConfigJSON}, expressTypesUnavailableMessage, 0),
+		Entry("@prisma/client is imported and its types are absent", frameworkTypesLab{vendorExpress: true, config: tsLayerBypassRequiredConfigJSON}, prismaTypesUnavailableMessage, 3),
 	)
 
 	It("counts @prisma/client as unresolved when it is committed but its generated client is not", func() {
