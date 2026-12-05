@@ -1,0 +1,35 @@
+{
+  "id": "reference-express-app",
+  "name": "Express reference application with one planted layer bypass",
+  "status": "known_miss",
+  "expect_incomplete": false,
+  "policy": ".lousy-agents/coach.json",
+  "required_layer": "services",
+  "expected_finding": {
+    "rule_id": "architecture.layer_bypass",
+    "source": {
+      "path": "src/routes/users.ts",
+      "handler": "exportUsersHandler",
+      "handler_line": 16,
+      "registration": "usersRouter.get(\"/export\", exportUsersHandler)",
+      "registration_line": 23,
+      "mount": "app.use(\"/users\", usersRouter)",
+      "mount_path": "src/app/app.ts",
+      "mount_line": 15,
+      "route": "GET /users/export"
+    },
+    "sink": {
+      "path": "src/routes/users.ts",
+      "call": "prisma.user.findMany",
+      "line": 17
+    },
+    "bypasses": "services"
+  },
+  "expected_clean": [
+    "GET /users/ (listUsersHandler, through services)",
+    "POST /users/ (createUserHandler, through services)",
+    "GET /users/:id (through services)",
+    "GET /health (no data-layer call)"
+  ],
+  "note": "The planted bypass is expected to be reported. On main 10b78297 it is not: the project reports complete, and no diagnostic names the handler or the sink. See README.md, 'Known miss'."
+}

@@ -1,0 +1,12 @@
+{
+  "name": "reference-fastify-app",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "fastify": "^5.0.0",
+    "fastify-plugin": "^5.0.0"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "id": "reference-fastify-app",
+  "name": "Fastify reference application with one planted layer bypass",
+  "status": "known_miss",
+  "expect_incomplete": false,
+  "policy": ".lousy-agents/coach.json",
+  "required_layer": "services",
+  "expected_finding": {
+    "rule_id": "architecture.layer_bypass",
+    "source": {
+      "path": "src/routes/users.ts",
+      "handler": "exportUsersHandler",
+      "handler_line": 22,
+      "registration": "fastify.get(\"/export\", exportUsersHandler)",
+      "registration_line": 19,
+      "plugin": "usersRoutes",
+      "register": "app.register(usersRoutes, { prefix: \"/users\" })",
+      "register_path": "src/app/app.ts",
+      "register_line": 8,
+      "route": "GET /users/export"
+    },
+    "sink": {
+      "path": "src/routes/users.ts",
+      "call": "prisma.user.findMany",
+      "line": 23
+    },
+    "bypasses": "services"
+  },
+  "expected_clean": [
+    "GET /users/ (through services)",
+    "POST /users/ (through services)",
+    "GET /users/:id (through services)",
+    "GET /health (no data-layer call)",
+    "GET /status and GET /version (app.route declarations, no data-layer call)"
+  ],
+  "note": "The planted bypass is expected to be reported. On main 10b78297 it is not: the project reports complete, the app.route declarations are not counted as registrations, and no diagnostic names the handler or the sink. See README.md, 'Known miss'."
+}
