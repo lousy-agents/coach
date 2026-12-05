@@ -8,4 +8,6 @@ import type { AstCompiler } from "./reachability-types.js";
  * that shape. This is the one definition of the shape; a check that also asks the types about the receiver builds on it.
  */
 export declare function looksLikeRouteRegistration(call: astns.CallExpression, project: Project, compiler: AstCompiler): boolean;
+/** Whether the receiver's type has the method the call names, as an Express app, a router and an HTTP client all do. */
+export declare function receiverHasMethod(callee: astns.PropertyAccessExpression, project: Project): boolean;
 //# sourceMappingURL=reachability-route-shape.d.ts.map

@@ -73,9 +73,8 @@ func routedPrepareCompiler(action projectreadiness.NextAction, readiness project
 // get the reasons, because installing is not what they need; otherwise the user installs their dependencies themselves
 // and reruns the check, as the lockfile (or its absence) allows.
 func noSetupChoiceDetail(menu Menu, checks projectreadiness.Checks) string {
-	const rerun = ", then rerun this command to see which TypeScript version it installed."
 	if install, ok := installInstruction(menu, checks); ok {
-		return install + rerun
+		return install + checkRerunSentence(checks.Runtime)
 	}
 	return WithheldChoicesSummary(menu.Withheld)
 }

@@ -8,22 +8,24 @@ import (
 )
 
 // CallGraphAlgorithm identifies the pinned static-analysis backend
-// BuildGoCallGraph uses to resolve direct calls, so downstream consumers can
+// BuildGoCallGraph uses to resolve calls, so downstream consumers can
 // attribute coverage/precision claims to the exact method and x/tools
 // version that produced a CallGraphResult's facts. Direct-call resolution
 // uses the same StaticCallee()/IsInvoke() definition
 // golang.org/x/tools/go/callgraph/static.CallGraph uses; that package is
 // also invoked directly, and its node count is recorded in
-// Coverage.Counts["callgraph_static_nodes"] as a cross-check. The version
-// suffix is pinned to go.mod's golang.org/x/tools requirement; see
+// Coverage.Counts["callgraph_static_nodes"] as a cross-check. Compiler-generated
+// wrappers resolve to the method they wrap and interface calls to their
+// implementations (see calleeResolver). The version suffix is pinned to go.mod's golang.org/x/tools requirement; see
 // TestCallGraphAlgorithmVersionMatchesGoMod, which fails if they drift.
-const CallGraphAlgorithm = "go-callgraph-static@1+golang.org/x/tools@v0.53.0"
+const CallGraphAlgorithm = "go-callgraph-static@2+golang.org/x/tools@v0.53.0"
 
 // Stable call-site diagnostic codes for CallGraphResult.Coverage.Diagnostics[i].Code.
 const (
-	// DiagCallUnresolvedInterface marks an interface-method call site: the
-	// concrete receiver is unknown statically, so the site contributes no
-	// CallFact.
+	// DiagCallUnresolvedInterface marks an interface-method call site with
+	// no implementation among the types of the loaded program (see
+	// calleeResolver), so the site contributes no CallFact. A site with
+	// implementations contributes one CallFact per implementation instead.
 	DiagCallUnresolvedInterface = "project_call_unresolved_interface"
 	// DiagCallUnresolvedFunctionValue marks a call through a func-typed
 	// variable, field, or parameter with no statically known callee.
@@ -39,20 +41,15 @@ const (
 	// invoked directly: the framework invokes it later, at a call site
 	// static analysis cannot see.
 	DiagCallUnresolvedFrameworkRegistration = "project_call_unresolved_framework_registration"
-	// DiagCallUnresolvedSyntheticWrapper marks a call site whose resolved
-	// callee is itself a synthetic wrapper function (fn.Pkg == nil: a
-	// bound-method value or a promoted/embedded-method thunk) whose real
-	// target is itself local to the snapshot. sortedLocalFunctions excludes
-	// the wrapper from the walk, so its own outgoing call is never
-	// processed; returning a CallFact into it would dead-end the graph
-	// silently, so this diagnostic makes that dead end visible instead. A
-	// wrapper whose real target lies outside the snapshot was never going
-	// to be walked either way and is not classified here -- it still
-	// contributes an ordinary CallFact. A generic instantiation (fn.Pkg ==
-	// nil, fn.Origin() != nil) is not classified here either, even when its
-	// target is local: sortedLocalFunctions walks fn.Origin() directly (it
-	// has its own Pkg and Blocks), so classifyCallSite routes the CallFact
-	// to fn.Origin() instead of losing the edge.
+	// DiagCallUnresolvedSyntheticWrapper marks a call site that reaches a
+	// compiler-generated wrapper (fn.Pkg == nil: a bound method value, a
+	// method-expression thunk, or a promoted-method wrapper) whose target
+	// method has no function to follow: not an interface method, which
+	// stands for its implementations, but a method of a package the program
+	// never created. Every package the snapshot imports is created, so this
+	// guards the resolution rather than describing a construct a Go source
+	// can reach. A wrapper whose target resolves contributes CallFacts to it
+	// instead (see calleeResolver). The Message names the wrapper.
 	DiagCallUnresolvedSyntheticWrapper = "project_call_unresolved_synthetic_wrapper"
 	// DiagCallGraphBudgetExceeded marks a call-graph build that stopped
 	// before completion because a budget or context deadline was reached.
@@ -85,6 +82,13 @@ type CallGraphResult struct {
 	// "(*pkgpath.Type).Method"): stable, deterministic, and independent of
 	// the caller's absolute filesystem layout. Sorted by From then To.
 	CallFacts []CallFact
+	// InterfaceSinks maps the node of each interface method a call reached whose implementations in the loaded
+	// program are all pinned sinks (ReachabilitySinkPatterns) to those implementations, sorted. Such a node is the
+	// To of the calls that reach it and has no outgoing CallFact.
+	InterfaceSinks map[string][]string
+	// FunctionValueCalls maps each node to the positions of the calls it makes through a function value, which have no
+	// statically known callee and contribute no CallFact.
+	FunctionValueCalls map[string][]string
 	// Algorithm is CallGraphAlgorithm, echoed onto the result so callers do
 	// not need to import projectmodel's const block to read it back.
 	Algorithm string
@@ -99,16 +103,18 @@ type CallGraphResult struct {
 // discovery, this build has no toolchain-avoidance constraint).
 //
 // Every ssa.CallInstruction reachable from the snapshot's own packages is
-// classified: a direct, statically resolved call contributes a CallFact;
-// interface dispatch, an unresolved function-value call, a
-// reflect.Value.Call/CallSlice dispatch, a function/handler value passed to
-// a recognized HTTP registration call, and a call into a synthetic
-// bound-method-value or promoted-method thunk whose real target is itself
-// local to the snapshot each contribute no CallFact but do contribute an
-// explicit coverage diagnostic/count, so unresolved call sites stay visible
-// rather than silently dropped; the synthetic-wrapper case is also the only
-// one of these that marks Coverage.Complete false, since it means a real
-// local-to-local call edge was structurally present but never walked.
+// classified: a direct, statically resolved call -- including one through a
+// compiler-generated wrapper whose target method resolves -- contributes a
+// CallFact, and an interface call contributes one per implementation (see
+// calleeResolver). An interface call with no implementation, an
+// unresolved function-value call, a reflect.Value.Call/CallSlice dispatch, a
+// function/handler value passed to a recognized HTTP registration call, and
+// a call into a wrapper whose target method cannot be resolved each
+// contribute no CallFact but do contribute an explicit coverage
+// diagnostic/count, so unresolved call sites stay visible rather than
+// silently dropped; the unresolved wrapper is also the only one of these
+// that marks Coverage.Complete false, since it names a method the call
+// certainly reaches but whose route is not followed.
 //
 // BuildGoCallGraph never returns a non-nil error for a per-root load
 // failure or for budget/context exhaustion -- those are reported through
@@ -138,8 +144,10 @@ func buildGoCallGraphFromLoaded(ctx context.Context, loaded *loadedGoSnapshot, o
 
 	buildResult := func(facts []CallFact, complete bool) CallGraphResult {
 		return CallGraphResult{
-			CallFacts: canonicalCallFacts(facts),
-			Algorithm: CallGraphAlgorithm,
+			CallFacts:          canonicalCallFacts(facts),
+			InterfaceSinks:     walk.interfaceSinks,
+			FunctionValueCalls: walk.functionValues,
+			Algorithm:          CallGraphAlgorithm,
 			Coverage: canonicalCoverage(Coverage{
 				Phase:       "go_call_graph",
 				Complete:    complete,

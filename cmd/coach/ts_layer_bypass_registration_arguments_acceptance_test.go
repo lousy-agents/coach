@@ -5,9 +5,9 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// A route registration can carry its handler in any argument after the path, and the search enters each one it can name: a
-// handler behind middleware, in an array literal or a constant that holds one, or in a route-options object (#1136, Key B). A
-// handler it cannot name is counted as a route handler it did not search (ts_layer_bypass_unsearched_handlers_acceptance_test.go).
+// Every argument after the path is a handler: a name that resolves to a function declaration, or an array literal of them
+// written at the call, is searched. Anything else, an options object of any type included, is a route handler that was not
+// searched (ts_layer_bypass_unsearched_handlers_acceptance_test.go), as on main (#1136).
 var _ = Describe("The bypass search enters every handler a route registration carries, or counts it as not searched", Label("ts-project-backend"), func() {
 	const oneHandler = "at least 1 route handler was not searched (the search does not enter it)"
 
@@ -69,12 +69,14 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 	const fastifyIntersectionApp = "type Handler = (req: unknown, res: unknown) => void;\ninterface Fastify {\n  get(path: string, options: { schema?: object } & { preHandler?: Handler; handler: Handler }): void;\n}\ndeclare const fastify: Fastify;\n\n"
 	const fastifyIntersectionThreeArgApp = "type Handler = (req: unknown, res: unknown) => void;\ninterface Fastify {\n  get(path: string, options: { schema?: object } & { preHandler?: Handler }, handler: Handler): void;\n}\ndeclare const fastify: Fastify;\n\n"
 	const tsHookInIntersectionOptionsFile = prismaHead + fastifyIntersectionApp + bypassHandler + okHandler + "fastify.get(\"/users\", { preHandler: getUsers, handler: ok });\n"
-	const tsHookInIntersectionThreeArgFile = prismaHead + fastifyIntersectionThreeArgApp + bypassHandler + okHandler + "fastify.get(\"/users\", { preHandler: getUsers }, ok);\n"
 	const tsLoneSpreadInIntersectionThreeArgFile = prismaHead + fastifyIntersectionThreeArgApp + bypassHandler + okHandler + "const base = { preHandler: getUsers };\nfastify.get(\"/users\", { ...base }, ok);\n"
 	const fastifyEmptyOptionsApp2 = "interface Fastify {\n  get(path: string, options: {}): void;\n}\ndeclare const fastify: Fastify;\n\n"
 	const tsHookAndHandlerIntoEmptyOptionsFile = prismaHead + fastifyEmptyOptionsApp2 + bypassHandler + okHandler + "fastify.get(\"/users\", { preHandler: getUsers, handler: ok });\n"
 	const fastifyHandlerIndexApp = "type Handler = (req: unknown, res: unknown) => void;\ninterface Fastify {\n  get(path: string, options: { [key: string]: Handler }): void;\n}\ndeclare const fastify: Fastify;\n\n"
 	const tsLoneSpreadIntoHandlerIndexFile = prismaHead + fastifyHandlerIndexApp + bypassHandler + "const base = { preHandler: getUsers };\nfastify.get(\"/users\", { ...base });\n"
+	const genericCarrierApp = "type Handler = (req: unknown, res: unknown) => void;\ninterface Fastify {\n  get<T extends { preHandler?: Handler }>(path: string, options: T, handler: Handler): void;\n}\ndeclare const fastify: Fastify;\n\n"
+	const tsLoneSpreadIntoGenericCarrierFile = prismaHead + genericCarrierApp + bypassHandler + okHandler + "const base = { preHandler: getUsers };\nfastify.get(\"/users\", { ...base }, ok);\n"
+	const tsSpreadOfTypedObjectFile = prismaHead + fastifyThreeArgApp + bypassHandler + okHandler + "const base: { preHandler: (req: unknown, res: unknown) => void } = { preHandler: getUsers };\nfastify.get(\"/users\", { ...base }, ok);\n"
 	clientFile := func(bodyType, call string) string {
 		return "interface Api {\n  post(path: string, body: " + bodyType + "): void;\n  patch(path: string, body: " + bodyType + "): void;\n}\ndeclare const api: Api;\ndeclare const user: { name: string };\n\n" + call + "\n"
 	}
@@ -92,7 +94,7 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		skipWithoutRealTypeScriptCompiler()
 	})
 
-	DescribeTable("a handler the registration names is searched, wherever its argument sits",
+	DescribeTable("a handler the registration names as an argument, or in an array written at the call, is searched",
 		func(file string) {
 			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": file})
 
@@ -104,6 +106,21 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		},
 		Entry("a handler after middleware that is itself a function", tsHandlerBehindMiddlewareFile),
 		Entry("a handler in an array with nothing after it", tsHandlerInArrayAloneFile),
+		Entry("a path written as a template literal", tsTemplatePathFile),
+		Entry("a path written as a template literal with a substitution", tsTemplatePathWithSubstitutionFile),
+	)
+
+	DescribeTable("a handler position the search cannot enter, including a route-options object, is counted as not searched, never read as clean",
+		func(file string) {
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": file})
+
+			text, _, bypass, exitCode := scan(repo)
+
+			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(bypass).To(Equal("incomplete"))
+			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler))
+			Expect(string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
+		},
 		Entry("a handler in a route-options object with nothing after it", tsHandlerInOptionsAloneFile),
 		Entry("a handler in route options as a shorthand property", tsHandlerShorthandFile),
 		Entry("a Fastify hook and the handler, both named", tsHookAndHandlerFile),
@@ -116,23 +133,7 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		Entry("a hook in route options typed string or an options type", tsHookInStringUnionOptionsFile),
 		Entry("a hook written as a string-literal key", tsStringKeyHookFile),
 		Entry("a hook and a handler in route options typed as an intersection", tsHookInIntersectionOptionsFile),
-		Entry("a hook alone in route options typed as an intersection, before the handler", tsHookInIntersectionThreeArgFile),
 		Entry("a hook and a handler in route options typed {}", tsHookAndHandlerIntoEmptyOptionsFile),
-		Entry("a path written as a template literal", tsTemplatePathFile),
-		Entry("a path written as a template literal with a substitution", tsTemplatePathWithSubstitutionFile),
-	)
-
-	DescribeTable("a handler position the search cannot enter is counted as not searched, never read as clean",
-		func(file string) {
-			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": file})
-
-			text, _, bypass, exitCode := scan(repo)
-
-			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
-			Expect(bypass).To(Equal("incomplete"))
-			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler))
-			Expect(string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
-		},
 		Entry("an array held in a constant", tsChainConstantFile),
 		Entry("an array that is pushed to after it is declared", tsChainPushFile),
 		Entry("an array reassigned after it is declared", tsChainReassignedFile),
@@ -147,34 +148,35 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		Entry("an any-typed handler into a rest parameter typed unknown", tsAnyHandlerIntoUnknownRestFile),
 		Entry("a handler cast to any into a rest parameter written as an alias", tsCastToAnyIntoAliasedRestFile),
 		Entry("an array spread into a rest parameter written as an alias", tsSpreadIntoAliasedRestFile),
-		Entry("a spread inside route options", tsSpreadInRouteOptionsFile),
-		Entry("a lone spread as the options of a handler's route", tsLoneSpreadInThreeArgFile),
-		Entry("a spread beside a schema as the options of a handler's route", tsSpreadWithSchemaInThreeArgFile),
-		Entry("a lone spread in route options typed as an intersection that declares a hook", tsLoneSpreadInIntersectionThreeArgFile),
-		Entry("a lone spread in route options typed as an index signature of handlers", tsLoneSpreadIntoHandlerIndexFile),
 		Entry("an unknown-typed handler into a rest parameter typed unknown", tsUnknownTypedHandlerIntoUnknownRestFile),
 	)
 
-	It("does not read a hook-named property in an HTTP client's options as a registration, because the parameter declares no such property", func() {
+	It("reads a hook-named function in an HTTP client's options as an unsearched handler, as main does", func() {
 		repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": tsClientHookNamedOptionFile})
 
 		text, _, bypass, exitCode := scan(repo)
 
-		Expect(exitCode).To(Equal(0), "stdout: %.600s", text)
-		Expect(bypass).To(Equal("complete"))
-		Expect(string(text)).NotTo(ContainSubstring("route handler"), "%s", text)
+		Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+		Expect(bypass).To(Equal("incomplete"))
+		Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler), "%s", text)
+		Expect(string(text)).NotTo(ContainSubstring("route options were not followed"), "%s", text)
+		Expect(string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
 	})
 
-	DescribeTable("a request body is no route handler, whatever the parameter type that takes it",
+	DescribeTable("an object at a route-shaped call reads as an unsearched handler, as on main, whatever it holds and whatever the parameter type that takes it",
 		func(file string) {
 			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": file})
 
 			text, _, bypass, exitCode := scan(repo)
 
-			Expect(exitCode).To(Equal(0), "clean client code: stdout: %.600s", text)
-			Expect(bypass).To(Equal("complete"))
-			Expect(string(text)).NotTo(ContainSubstring("route handler"), "%s", text)
+			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(bypass).To(Equal("incomplete"))
+			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler), "%s", text)
+			Expect(string(text)).NotTo(ContainSubstring("route options were not followed"), "%s", text)
+			Expect(string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
+			Expect(string(text)).NotTo(ContainSubstring("no direct layer bypass found"), "%s", text)
 		},
+		Entry("a handler key holding a name rather than a function", clientFile("object", "api.post(\"/users\", { handler: \"name\" });")),
 		Entry("a spread into a body typed Record<string, unknown>", clientFile("Record<string, unknown>", "api.post(\"/users\", { ...user });")),
 		Entry("a spread into a body typed object", clientFile("object", "api.post(\"/users\", { ...user });")),
 		Entry("a spread into a body typed unknown", clientFile("unknown", "api.post(\"/users\", { ...user });")),
@@ -182,5 +184,27 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		Entry("a spread into an axios-shaped generic body", axiosShapedApp+"axios.post(\"/users\", { ...req.body });\n"),
 		Entry("a hook-named key in a body typed object", clientFile("object", "api.patch(\"/users/1\", { name: \"x\", onError: () => 1 });")),
 		Entry("a spread into a closed body type", clientFile("{ name?: string }", "api.post(\"/users\", { ...user });")),
+		Entry("a spread into route options typed as an index signature of handlers", prismaHead+fastifyHandlerIndexApp+bypassHandler+"const base = { preHandler: getUsers };\nfastify.get(\"/users\", { ...base });\n"),
+		Entry("a hook-named key into a body typed as a generic parameter constrained to object", "interface Api {\n  patch<D extends object>(path: string, body: D): void;\n}\ndeclare const api: Api;\n\napi.patch(\"/users/1\", { name: \"x\", onError: () => 1 });\n"),
+	)
+
+	DescribeTable("a spread inside a positively declared carrier is an unsearched handler at that call, as on main: the search says so and exits 3 under the strict flag",
+		func(file string) {
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": file})
+
+			text, _, bypass, exitCode := scan(repo)
+
+			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(bypass).To(Equal("incomplete"))
+			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler), "%s", text)
+			Expect(string(text)).NotTo(ContainSubstring("route options were not followed"), "%s", text)
+			Expect(string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
+		},
+		Entry("a spread beside a hook and a handler", tsSpreadInRouteOptionsFile),
+		Entry("a lone spread as the options of a handler's route", tsLoneSpreadInThreeArgFile),
+		Entry("a spread beside a schema as the options of a handler's route", tsSpreadWithSchemaInThreeArgFile),
+		Entry("a lone spread in route options typed as an intersection that declares a hook", tsLoneSpreadInIntersectionThreeArgFile),
+		Entry("a lone spread into options typed as a generic parameter with a carrier constraint", tsLoneSpreadIntoGenericCarrierFile),
+		Entry("a spread of an object typed to declare the hook", tsSpreadOfTypedObjectFile),
 	)
 })

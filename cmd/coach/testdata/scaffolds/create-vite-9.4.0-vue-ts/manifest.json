@@ -4,5 +4,7 @@
   "template": "vue-ts",
   "command": "npm create vite@9.4.0 app -- --template vue-ts --no-interactive",
   "generated_on": "2026-12-02",
-  "typescript_range": "~6.0.3"
+  "typescript_range": "~6.0.3",
+  "support": "unsupported",
+  "reason": "its tsconfig.app.json extends @vue/tsconfig/tsconfig.dom.json, a package in node_modules that Coach does not read (#1095)"
 }

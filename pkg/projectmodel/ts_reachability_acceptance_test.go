@@ -18,7 +18,7 @@ var _ = Describe("BuildTypeScriptReachability", func() {
 
 			Expect(result.Algorithm).To(Equal("ts-source-sink-registry@1"))
 			Expect(result.Algorithm).NotTo(Equal(projectmodel.ReachabilityAlgorithm),
-				"expected the TS traversal's own algorithm identity, distinct from Go's go-source-sink-registry@1")
+				"expected the TS traversal's own algorithm identity, distinct from Go's go-source-sink-registry@3")
 
 			Expect(result.Facts).To(HaveLen(1), "expected exactly one reachability fact, got %+v", result.Facts)
 			fact := result.Facts[0]

@@ -22,20 +22,8 @@ const (
 // packageFieldTarget is the snapshot-relative path of the config the directory's package.json field names. A directory
 // above the snapshot root is never read, and whether a path outside the snapshot exists is never asked.
 func packageFieldTarget(snapshotRoot, directory string) (string, fieldOutcome) {
-	resolvedRoot, relativeDirectory, ok := snapshotRelativeDirectory(snapshotRoot, directory)
-	if !ok {
-		return "", fieldNamesNothing
-	}
-	field := packageJSONTSConfigField(snapshotRoot, filepath.Join(directory, "package.json"))
-	if field == "" || path.IsAbs(field) || filepath.IsAbs(field) {
-		return "", fieldNamesNothing
-	}
-	written := strings.ReplaceAll(field, `\`, "/")
-	target := path.Join(relativeDirectory, written)
-	if target == ".." || strings.HasPrefix(target, "../") || slices.Contains(strings.Split(target, "/"), "node_modules") {
-		return "", fieldNamesNothing
-	}
-	for _, candidate := range packageFieldCandidates(written, target) {
+	resolvedRoot, candidates := packageFieldCandidatePaths(snapshotRoot, directory)
+	for _, candidate := range candidates {
 		switch classifyPath(resolvedRoot, candidate) {
 		case pathRegular:
 			return candidate, fieldNamesAConfig
@@ -62,4 +50,24 @@ func snapshotRelativeDirectory(snapshotRoot, directory string) (resolvedRoot, re
 		return "", "", false
 	}
 	return resolvedRoot, filepath.ToSlash(rel), true
+}
+
+// packageFieldCandidatePaths is the resolved snapshot root and the snapshot-relative files the directory's package.json
+// field may name, in the order tsc reads them; none for a field that is absent, not a string, absolute, above the
+// snapshot or under node_modules.
+func packageFieldCandidatePaths(snapshotRoot, directory string) (string, []string) {
+	resolvedRoot, relativeDirectory, ok := snapshotRelativeDirectory(snapshotRoot, directory)
+	if !ok {
+		return "", nil
+	}
+	field := packageJSONTSConfigField(snapshotRoot, filepath.Join(directory, "package.json"))
+	if field == "" || path.IsAbs(field) || filepath.IsAbs(field) {
+		return resolvedRoot, nil
+	}
+	written := strings.ReplaceAll(field, `\`, "/")
+	target := path.Join(relativeDirectory, written)
+	if target == ".." || strings.HasPrefix(target, "../") || slices.Contains(strings.Split(target, "/"), "node_modules") {
+		return resolvedRoot, nil
+	}
+	return resolvedRoot, packageFieldCandidates(written, target)
 }

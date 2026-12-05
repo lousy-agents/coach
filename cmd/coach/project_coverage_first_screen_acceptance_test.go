@@ -19,7 +19,7 @@ const (
 	firstScreenService  = "package service\n\nfunc S() {}\n"
 )
 
-var projectSummaryLine = regexp.MustCompile(`(?m)^Project summary: .*$`)
+var projectSummaryLine = regexp.MustCompile(`(?m)^Project summary \(project findings only\): .*$`)
 
 // firstScreen is the report text before the first finding: the header block a reader sees without scrolling.
 func firstScreen(text string) string {
@@ -314,7 +314,7 @@ var _ = Describe("coach codesignal says on its first screen whether project cove
 
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 		Expect(string(stdout)).NotTo(ContainSubstring("project coverage:"))
-		Expect(string(stdout)).NotTo(ContainSubstring("Project summary:"))
+		Expect(string(stdout)).NotTo(ContainSubstring("Project summary (project findings only):"))
 	})
 
 	It("keeps exit 0 and, under --fail-on-incomplete-coverage, exit 3", func() {

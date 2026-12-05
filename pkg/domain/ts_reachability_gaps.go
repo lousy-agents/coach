@@ -24,6 +24,7 @@ const (
 	// TSGapUnmatchedSinkCall is raised for a resolved call that names a registry sink method on a value of the sink class's
 	// type, whose declaration the registry does not match, as a generated Prisma client's delegate methods are not.
 	TSGapUnmatchedSinkCall = "ts_reachability_unmatched_sink_call_gap"
+	TSGapLocalCall         = "ts_reachability_local_call_not_followed_gap"
 
 	tsHandlerDynamicImportMessagePrefix = "route handler is resolved through a dynamic import"
 )

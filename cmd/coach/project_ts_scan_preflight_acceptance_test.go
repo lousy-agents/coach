@@ -86,8 +86,9 @@ var _ = Describe("coach codesignal (real scan): appended interactive-setup remed
 			Expect(stdout).To(BeEmpty(), "stdout must stay reserved for the final report; none was produced")
 
 			lines := stderrLines(stderr)
-			Expect(lines).To(HaveLen(1), "node_missing has no executable prepare-compiler remediation, so no line must be appended; stderr: %s", stderr)
 			Expect(lines[0]).To(Equal("node_missing: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json"))
+			Expect(strings.Join(lines[1:], "\n")).To(HavePrefix("coach codesignal: Coach runs on Node 24 or 26"), "only the Node remedy follows the gap line (gate 6, #282); stderr: %s", stderr)
+			Expect(string(stderr)).NotTo(ContainSubstring("--prepare-compiler"), "node_missing has no executable prepare-compiler remediation")
 		})
 	})
 

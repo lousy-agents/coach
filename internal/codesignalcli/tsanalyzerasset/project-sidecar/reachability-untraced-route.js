@@ -1,9 +1,8 @@
 import { frameworkTypesResolved, registryFrameworkOf } from "./reachability-framework-types.js";
 import { importedModuleSpecifier } from "./reachability-import-specifiers.js";
-import { receiverHasMethod } from "./reachability-handler-like.js";
 import { GAP_UNREAD_ROUTE_PATH, GAP_UNTRACED_ROUTE_RECEIVER, REACHABILITY_FRAMEWORK_PACKAGES, ROUTE_REGISTRATION_METHODS, } from "./reachability-registry.js";
 import { routePathKind } from "./reachability-route-path.js";
-import { looksLikeRouteRegistration } from "./reachability-route-shape.js";
+import { looksLikeRouteRegistration, receiverHasMethod } from "./reachability-route-shape.js";
 import { VIRTUAL_ROOT } from "./vfs.js";
 export function routeImportsOf(sf, project, compiler) {
     const found = { imports: false, typesVisible: true };

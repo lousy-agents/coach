@@ -15,4 +15,6 @@ export declare class ReachabilityAccumulator {
     recordPackageGap(code: string, message: string, packageName: string, sf: astns.SourceFile, snapshot: ProjectSnapshot): void;
     recordGap(code: string, message: string, node: astns.Node, sf: astns.SourceFile, snapshot: ProjectSnapshot): void;
 }
+/** The `file:line` where a node sits, in repository terms where the file belongs to the snapshot. */
+export declare function siteOf(node: astns.Node, sf: astns.SourceFile, snapshot: ProjectSnapshot): string;
 //# sourceMappingURL=reachability-accumulator.d.ts.map

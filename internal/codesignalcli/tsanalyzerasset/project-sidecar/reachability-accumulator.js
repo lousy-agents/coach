@@ -45,13 +45,17 @@ export class ReachabilityAccumulator {
     }
     recordGap(code, message, node, sf, snapshot) {
         const repoPath = snapshot.toRepoPath(sf.path);
-        const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
-        const site = `${repoPath ?? sf.fileName}:${line + 1}`;
+        const site = siteOf(node, sf, snapshot);
         const key = `${code}|${site}`;
         if (this.seenGapSites.has(key))
             return;
         this.seenGapSites.add(key);
         this.diagnostics.push({ code, message, path: repoPath });
     }
+}
+/** The `file:line` where a node sits, in repository terms where the file belongs to the snapshot. */
+export function siteOf(node, sf, snapshot) {
+    const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+    return `${snapshot.toRepoPath(sf.path) ?? sf.fileName}:${line + 1}`;
 }
 //# sourceMappingURL=reachability-accumulator.js.map

@@ -22,11 +22,17 @@ func renderProjectCoverageLine(b *strings.Builder, report *codesignal.Report) {
 	sides := incompleteSides(report)
 	switch {
 	case !sides.head && !sides.base:
-		writeCompleteCoverageLine(b, report)
+		bounds := functionValueBounds(report.ProjectCoverage)
+		writeCompleteCoverageLine(b, report, bounds)
+		writeFunctionValueBound(b, bounds)
+		writeBypassSearchBound(b, report)
 		writeTestSourcesNotes(b, report)
 	case !sides.head:
-		fmt.Fprintf(b, "project coverage: head %s; base %s INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings, exit status unaffected\n", headCoverageWord(report), shortRevision(report.Scope.Base))
+		bounds := functionValueBounds(report.ProjectCoverage)
+		fmt.Fprintf(b, "project coverage: head %s; base %s INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings, exit status unaffected\n", headCoverageWord(report, bounds), shortRevision(report.Scope.Base))
+		writeFunctionValueBound(b, bounds)
 		writeBaseCauses(b, report, "  ")
+		writeBypassSearchBound(b, report)
 		writeTestSourcesNotes(b, report)
 		writeBypassBoundLine(b, report)
 	default:
@@ -35,6 +41,14 @@ func renderProjectCoverageLine(b *strings.Builder, report *codesignal.Report) {
 			fmt.Fprintf(b, "  base %s is INCOMPLETE too, so lifecycle (new/existing/resolved) is unknown for project findings\n", shortRevision(report.Scope.Base))
 			writeBaseCauses(b, report, "    ")
 		}
+	}
+}
+
+// writeBypassSearchBound says which calls a completed layer-bypass search follows, so a reader does not take the
+// absence of a finding for more than the search covered. An incomplete head names its causes instead.
+func writeBypassSearchBound(b *strings.Builder, report *codesignal.Report) {
+	if report.BypassSearchBound != "" {
+		fmt.Fprintf(b, "layer-bypass search: %s\n", report.BypassSearchBound)
 	}
 }
 

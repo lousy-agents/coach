@@ -160,6 +160,7 @@ func layerBypassChange(witness domain.LayerBypassWitness, ruleVersion, backendVe
 	if language != "" {
 		machineEvidence["language"] = language
 	}
+	machineEvidence = withSinkImplementations(machineEvidence, witness.SinkImplementations)
 
 	return ProjectChange{
 		SemanticKey:          "architecture.layer_bypass:" + witness.RequiredLayer + ":" + witness.Source + "->" + witness.Sink,
@@ -176,7 +177,7 @@ func layerBypassChange(witness domain.LayerBypassWitness, ruleVersion, backendVe
 		PrimaryAnchor:        layerBypassPrimaryAnchor(witness.Path),
 		PathSteps:            pathSteps,
 		MachineEvidence:      machineEvidence,
-		Evidence:             witness.Source + " reaches " + witness.Sink + " via a statically resolved path that never passes through required layer \"" + witness.RequiredLayer + "\"",
+		Evidence:             witness.Source + " reaches " + witness.Sink + sinkImplementationsClause(machineEvidence) + " via a statically resolved path that never passes through required layer \"" + witness.RequiredLayer + "\"",
 		WhyItMatters:         layerBypassWhyItMatters,
 		Recommendation:       layerBypassRecommendation,
 		Provenance:           Provenance{Producer: "projectmodel", FindingKind: ruleLayerBypassID},

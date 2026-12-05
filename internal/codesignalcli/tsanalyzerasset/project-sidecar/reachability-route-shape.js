@@ -1,7 +1,5 @@
 import { UNTRACED_ROUTE_METHODS } from "./reachability-registry.js";
-import { isHandlerArgument, receiverHasMethod } from "./reachability-handler-like.js";
 import { routePathKind } from "./reachability-route-path.js";
-import { routeOptionHandlers } from "./reachability-route-options.js";
 /**
  * Whether call reads as an Express route registration from its syntax and its argument types alone: a route method or use, a
  * first argument that is a route path or a string the scan cannot read (see routePathKind), and a function passed after it.
@@ -20,20 +18,27 @@ export function looksLikeRouteRegistration(call, project, compiler) {
         return false;
     return rest.some((argument, offset) => holdsHandler(call, offset + 1, project, compiler));
 }
-/** Whether the argument at index holds a handler: a function, as for a single argument; handlers in an array literal or a
- * spread, decided as a route registration decides them (isHandlerArgument); or route options that name a handler or a hook.
- * An options object counts by its declared parameter on a receiver whose method resolved, and only by a handler or hook key
- * otherwise, so an HTTP client's config with a validateStatus function on an untyped client is not a registration. */
+/** Whether the argument at index holds a handler: a function, or an array literal or a spread of them. An options or config
+ * object is never one, however its keys read, so an HTTP client's config with a function in it is not a registration. */
 function holdsHandler(call, index, project, compiler) {
     const { ast } = compiler;
     const argument = call.arguments[index];
-    if (ast.isArrayLiteralExpression(argument) || ast.isSpreadElement(argument))
-        return isHandlerArgument(call, index, project, compiler);
-    if (ast.isObjectLiteralExpression(argument)) {
-        const callee = call.expression;
-        return receiverHasMethod(callee, project) ? isHandlerArgument(call, index, project, compiler) : routeOptionHandlers(argument, compiler, { declares: () => true, declaresAnyHandlerOrHook: false }).length > 0;
-    }
+    if (ast.isArrayLiteralExpression(argument))
+        return argument.elements.some((element) => isFunctionValued(element, project, compiler));
+    if (ast.isSpreadElement(argument))
+        return holdsFunctions(argument.expression, project, compiler);
     return isFunctionValued(argument, project, compiler);
+}
+/** Whether a spread value is an array whose elements are functions. */
+function holdsFunctions(spread, project, compiler) {
+    const type = project.checker.getTypeAtLocation(spread);
+    const element = type && project.checker.isArrayLikeType(type) ? project.checker.getTypeArguments(type)[0] : undefined;
+    return element !== undefined && project.checker.getSignaturesOfType(element, compiler.signatureKind.Call).length > 0;
+}
+/** Whether the receiver's type has the method the call names, as an Express app, a router and an HTTP client all do. */
+export function receiverHasMethod(callee, project) {
+    const receiverType = project.checker.getTypeAtLocation(callee.expression);
+    return receiverType !== undefined && project.checker.getPropertyOfType(receiverType, callee.name.text) !== undefined;
 }
 /** A function written in place, or a value whose type has a call signature. An untyped value is not counted, because a gap
  * raised on this shape fails --fail-on-incomplete-coverage. */

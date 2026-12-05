@@ -28,6 +28,8 @@ var _ = Describe("coach codesignal labels a file by a package.json tsconfig fiel
 
 		report, _ := runCoachCodesignalBaseline(repo)
 
-		expectSourceScopes(report, map[string]string{"pkg/src/a.ts": "P", "pkg/other/b.ts": "P"})
+		// Read, the outside file would select a.ts alone; refused, it leaves pkg/tsconfig.json unread, so neither file is
+		// production (#1193's ruling).
+		expectSourceScopes(report, map[string]string{"pkg/src/a.ts": "O", "pkg/other/b.ts": "O"})
 	})
 })

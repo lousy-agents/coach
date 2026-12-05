@@ -16,7 +16,7 @@ import (
 var _ = Describe("the layer-bypass sources and sinks are documented from the registries (#959)", func() {
 	It("names each Go sink pattern the registry pins, and only those", func() {
 		patterns := goSinkPatterns()
-		Expect(patterns).To(HaveLen(4), "the Go sink registry is not where the spec expects it")
+		Expect(patterns).To(HaveLen(15), "the Go sink registry is not where the spec expects it")
 
 		doc := documentText("docs/cli-codesignal.md")
 		for _, pattern := range patterns {
@@ -52,8 +52,9 @@ var _ = Describe("the layer-bypass sources and sinks are documented from the reg
 		doc := documentText("docs/cli-codesignal.md")
 
 		Expect(doc).To(ContainSubstring("a local function with the `net/http.HandlerFunc` signature"))
-		Expect(doc).To(ContainSubstring("or `(*database/sql.DB).QueryContext`, and nothing else"))
-		Expect(doc).To(ContainSubstring("no `sql.Tx`, ORM, or other driver"))
+		Expect(doc).To(ContainSubstring("or `(*database/sql.Conn).QueryRowContext`. The sinks searched are exactly this list:"))
+		Expect(doc).To(ContainSubstring("`Prepare`, `PrepareContext` and the `*sql.Stmt` methods are not sinks"))
+		Expect(doc).To(ContainSubstring("no ORM or third-party driver, such as `pgx` or `sqlx`, is a sink"))
 	})
 
 	It("says what a TypeScript source is, with the route verbs the TypeScript registry declares", func() {

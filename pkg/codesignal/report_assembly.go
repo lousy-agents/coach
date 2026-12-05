@@ -37,6 +37,7 @@ func assembleReport(
 		if input.ProjectBaseAnalyzed && !completeProjectCoverage(input.BaseProjectCoverage) {
 			report.BaseProjectCoverage = input.BaseProjectCoverage
 		}
+		report.BypassSearchBound = input.BypassSearchBound
 
 		prov := buildProjectProvenance(input, options)
 		report.ProjectProvenance = prov

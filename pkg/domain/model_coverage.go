@@ -69,6 +69,10 @@ const (
 // lists, so the layer rules did not read them.
 const DiagLayerSourcesUnlisted = "project_layer_sources_unlisted"
 
+// DiagTSConfigSymlinkNotFollowed: a tsconfig's extends resolves through a path the revision records as a symbolic link,
+// which Coach does not follow, so the configuration it extends was not read.
+const DiagTSConfigSymlinkNotFollowed = "ts_config_symlink_not_followed"
+
 // DiagTestSourcesUnlisted is informational: under --scope production, test files that no source resolver lists are
 // outside the scan, and --scope all would count them. It never changes `complete`. The counts are the
 // CountTestSourcesSeen and CountTestSourcesUnlisted keys of Coverage.Counts. Neither names a resolver.
