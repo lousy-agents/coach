@@ -89,8 +89,8 @@ var _ = Describe("A declared Go root that fails to load leaves project coverage 
 		Expect(strictExit).To(Equal(0), "%s", text)
 	})
 
-	DescribeTable("keeps what a single declared root that fails to load already reported",
-		func(roots, prefix string, requiredLayer bool, alsoNamed string) {
+	DescribeTable("names a single declared root that fails to load on the first screen, reads incomplete, and exits 3 under --fail-on-incomplete-coverage",
+		func(roots, prefix string, requiredLayer bool, alsoNamed, notNamed string) {
 			repo := newTempGitRepo()
 			policy := `{"schema_version":"1","roots":` + roots + `,"layers":[{"name":"handlers","prefixes":["` + prefix + `handlers"]},{"name":"service","prefixes":["` + prefix + `service"]}]`
 			if requiredLayer {
@@ -104,15 +104,25 @@ var _ = Describe("A declared Go root that fails to load leaves project coverage 
 			})
 
 			text, report, strictExit := rootLoadScan(repo)
+			screen := firstScreen(text)
 
 			Expect(report.ProjectCoverage.Complete).To(BeFalse(), "%s", text)
-			Expect(projectCoverageCodes(report)).To(ContainElements("project_root_invalid", alsoNamed))
+			Expect(screen).To(ContainSubstring("project coverage: INCOMPLETE"), "%s", text)
+			Expect(screen).To(ContainSubstring("cause: project_root_invalid: "+prefix+"go.mod"), "the root that did not load is named: %s", text)
 			Expect(strictExit).To(Equal(3), "%s", text)
+			if alsoNamed != "" {
+				Expect(projectCoverageCodes(report)).To(ContainElement(alsoNamed))
+			}
+			if notNamed != "" {
+				Expect(projectCoverageCodes(report)).NotTo(ContainElement(notNamed), "%s", text)
+			}
 		},
-		Entry("the repository root, with no required_layer", `["."]`, "", false, "project_roots_empty"),
-		Entry("the repository root, with a required_layer", `["."]`, "", true, "project_layer_bypass_ambiguous_layer"),
-		Entry("a subdirectory root, with no required_layer", `["b"]`, "b/", false, "project_roots_empty"),
-		Entry("a subdirectory root, with a required_layer", `["b"]`, "b/", true, "project_layer_bypass_ambiguous_layer"),
+		// project_roots_empty is a fallback that judges only a coverage otherwise complete with no file seen, and an
+		// incomplete coverage keeps its own cause: the root that did not load now makes it incomplete first (#1266).
+		Entry("the repository root, with no required_layer", `["."]`, "", false, "", "project_roots_empty"),
+		Entry("the repository root, with a required_layer", `["."]`, "", true, "project_layer_bypass_ambiguous_layer", ""),
+		Entry("a subdirectory root, with no required_layer", `["b"]`, "b/", false, "", "project_roots_empty"),
+		Entry("a subdirectory root, with a required_layer", `["b"]`, "b/", true, "project_layer_bypass_ambiguous_layer", ""),
 	)
 
 	It("still reports a finding from the root that loaded, beside the root that did not", func() {

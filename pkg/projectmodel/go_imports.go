@@ -103,7 +103,7 @@ func BuildGoModel(snapshot fs.FS, meta SnapshotMeta, opts GoBuildOptions) (Model
 		ImportEdges: edges,
 		Coverage: canonicalCoverage(Coverage{
 			Phase:    "go_model_build",
-			Complete: discovery.Complete && !sourceTruncated && !skipped,
+			Complete: discovery.Complete && !discovery.hasInvalidRoot() && !sourceTruncated && !skipped,
 			Counts: map[string]int{
 				"roots_seen":       countDistinctRoots(modules, workspaces),
 				"files_seen":       len(analyzed),
