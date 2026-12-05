@@ -48,7 +48,7 @@ var _ = Describe("A first-party JavaScript file in the TypeScript program makes 
 		Expect(countsOf(outcome)).NotTo(HaveKey("listed_js_files"), "nothing lists it: the count is of what was imported")
 		message := coverage.Diagnostics[0].Message
 		Expect(message).To(ContainSubstring("src/helper.js"), "the cause names the file: %s", message)
-		Expect(message).To(ContainSubstring("converting that JavaScript to TypeScript is the only change that covers it"), "%s", message)
+		Expect(message).To(ContainSubstring("converting that JavaScript to TypeScript, with the new file listed by a tsconfig, is the only change that covers it"), "%s", message)
 		for _, offered := range []string{"narrow", "include", "allowJs", "checkJs", "tsc"} {
 			Expect(message).NotTo(ContainSubstring(offered), "the cause offers no route that leaves the file in the program: %s", message)
 		}
