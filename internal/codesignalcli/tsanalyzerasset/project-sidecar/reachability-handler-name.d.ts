@@ -1,0 +1,8 @@
+import type * as astns from "typescript/unstable/ast";
+/**
+ * The name a named handler is identified by: its own name for the first declaration of that name in its file, in source order,
+ * and the name with " (n)" for the nth. Two handlers named alike in different scopes of one file are then two sources, so the
+ * second is searched instead of being skipped as one already seen. A file with one declaration of the name keeps the plain name.
+ */
+export declare function handlerName(declaration: astns.Node, name: string, ast: typeof astns): string;
+//# sourceMappingURL=reachability-handler-name.d.ts.map

@@ -30,7 +30,7 @@ function isWritten(symbol: TsSymbol, sourceFile: astns.SourceFile, project: Proj
   let written = false;
   const visit = (node: astns.Node): void => {
     if (written) return;
-    if (compiler.ast.isIdentifier(node) && isWriteTarget(node, compiler.ast) && project.checker.getSymbolAtLocation(node)?.id === symbol.id) {
+    if (compiler.ast.isIdentifier(node) && isWriteTarget(node, compiler.ast) && writtenSymbol(node, project, compiler)?.id === symbol.id) {
       written = true;
       return;
     }
@@ -40,14 +40,28 @@ function isWritten(symbol: TsSymbol, sourceFile: astns.SourceFile, project: Proj
   return written;
 }
 
-/** An assignment or compound assignment's left side, the operand of ++ or --, a destructuring assignment's target, or a for-of/in variable. */
+/** The variable a write target names. In a shorthand destructuring target ({ h } = ...) the name is the property's at the
+ * checker, so the variable is the shorthand's value symbol. */
+function writtenSymbol(identifier: astns.Identifier, project: Project, compiler: AstCompiler): TsSymbol | undefined {
+  const parent = identifier.parent;
+  if (compiler.ast.isShorthandPropertyAssignment(parent)) return project.checker.getShorthandAssignmentValueSymbol(parent);
+  return project.checker.getSymbolAtLocation(identifier);
+}
+
+/** An assignment or compound assignment's left side, the operand of ++ or --, or a destructuring target of an assignment or a for-of/in loop. */
 function isWriteTarget(identifier: astns.Identifier, ast: typeof astns): boolean {
   const parent = identifier.parent;
   if (ast.isPrefixUnaryExpression(parent) || ast.isPostfixUnaryExpression(parent)) {
     return parent.operator === ast.SyntaxKind.PlusPlusToken || parent.operator === ast.SyntaxKind.MinusMinusToken;
   }
-  if ((ast.isForOfStatement(parent) || ast.isForInStatement(parent)) && parent.initializer === identifier) return true;
-  return isAssignedTo(destructuringRoot(identifier, ast), ast);
+  const root = destructuringRoot(identifier, ast);
+  return isLoopVariable(root, ast) || isAssignedTo(root, ast);
+}
+
+/** Whether target is the variable a for-of or for-in loop assigns on each pass, written plainly or as a destructuring pattern. */
+function isLoopVariable(target: astns.Node, ast: typeof astns): boolean {
+  const parent = target.parent;
+  return (ast.isForOfStatement(parent) || ast.isForInStatement(parent)) && parent.initializer === target;
 }
 
 /** The outermost array or object literal identifier sits in as an element, or identifier itself when it is in none. */

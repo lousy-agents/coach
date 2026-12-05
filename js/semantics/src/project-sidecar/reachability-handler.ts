@@ -4,6 +4,7 @@ import type { Project } from "typescript/unstable/sync";
 import type { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import type { AstCompiler } from "./reachability-types.js";
 import { boundHandler, type ResolvedHandler } from "./reachability-handler-binding.js";
+import { handlerName } from "./reachability-handler-name.js";
 import type { ProjectSnapshot } from "./vfs.js";
 
 /**
@@ -48,7 +49,10 @@ export function handlerSourceId(
 ): string | undefined {
   const repoPath = snapshot.toRepoPath(handler.fn.getSourceFile().path);
   if (repoPath === undefined) return undefined;
-  if (handler.name !== undefined) return `file:${repoPath}#${handler.name}`;
+  if (handler.name !== undefined) {
+    const declaration = ast.isFunctionDeclaration(handler.fn) ? handler.fn : handler.fn.parent;
+    return `file:${repoPath}#${handlerName(declaration, handler.name, ast)}`;
+  }
   const label = inlineRegistrationLabel(registration, ast);
   const ordinal = acc.nextInlineHandlerOrdinal(repoPath, label);
   return `file:${repoPath}#${label}${ordinal === 1 ? "" : ` (${ordinal})`}`;

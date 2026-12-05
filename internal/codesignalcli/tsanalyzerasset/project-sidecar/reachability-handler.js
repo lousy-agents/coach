@@ -1,4 +1,5 @@
 import { boundHandler } from "./reachability-handler-binding.js";
+import { handlerName } from "./reachability-handler-name.js";
 /**
  * Resolves a handler node to the function whose body is searched: an inline
  * arrow or function expression is the handler itself; an identifier resolves
@@ -40,8 +41,10 @@ export function handlerSourceId(handler, registration, snapshot, acc, ast) {
     const repoPath = snapshot.toRepoPath(handler.fn.getSourceFile().path);
     if (repoPath === undefined)
         return undefined;
-    if (handler.name !== undefined)
-        return `file:${repoPath}#${handler.name}`;
+    if (handler.name !== undefined) {
+        const declaration = ast.isFunctionDeclaration(handler.fn) ? handler.fn : handler.fn.parent;
+        return `file:${repoPath}#${handlerName(declaration, handler.name, ast)}`;
+    }
     const label = inlineRegistrationLabel(registration, ast);
     const ordinal = acc.nextInlineHandlerOrdinal(repoPath, label);
     return `file:${repoPath}#${label}${ordinal === 1 ? "" : ` (${ordinal})`}`;
