@@ -96,4 +96,13 @@ var _ = Describe("coach codesignal --project-language typescript enters every in
 		Entry("an inline async arrow after middleware", "async arrow", true),
 		Entry("an inline function expression after middleware", "function expression", true),
 	)
+
+	It("does not read an inline handler that loads a module through a bare dynamic import as clean, and exits 3 under --fail-on-incomplete-coverage", func() {
+		report, exitCode := scan(tsInlineShapesPrelude + "\napp.get(\"/lazy\", async (req, res) => {\n  await import(\"../util/users\");\n  console.log(req, res);\n});\n")
+
+		Expect(report.ProjectCoverage).NotTo(BeNil())
+		Expect(containsProjectModelDiagnosticCode(report.ProjectCoverage.Diagnostics, "ts_reachability_dynamic_import_gap")).To(BeTrue(), "%+v", report.ProjectCoverage)
+		Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+		Expect(exitCode).To(Equal(3))
+	})
 })

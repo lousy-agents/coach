@@ -157,7 +157,7 @@ var _ = Describe("coach codesignal --project-language typescript enters a handle
 		entries(),
 	)
 
-	DescribeTable("searches each of two same-named handlers in one file, in different scopes, and reports the one that calls the data layer",
+	DescribeTable("searches each of two handlers whose names would collide in one file, and reports the one that calls the data layer",
 		func(source string) {
 			report, _ := scan(tsLayerBypassRequiredConfigJSON, map[string]string{"pkg/handlers/app.ts": source})
 
@@ -169,6 +169,16 @@ var _ = Describe("coach codesignal --project-language typescript enters a handle
 		Entry("a module-level const and a nested const named alike", boundHandlerPrisma+boundHandlerAppHead+
 			"const list = async (req: unknown, res: unknown) => "+boundHandlerBody(false)+";\napp.get(\"/a\", list);\n"+
 			"function b(): void {\n  const list = async (req: unknown, res: unknown) => "+boundHandlerBody(true)+";\n  app.get(\"/b\", list);\n}\n"),
+		Entry("a module-level const and a block-scoped const named alike", boundHandlerPrisma+boundHandlerAppHead+
+			"const list = async (req: unknown, res: unknown) => "+boundHandlerBody(false)+";\napp.get(\"/a\", list);\n"+
+			"{\n  const list = async (req: unknown, res: unknown) => "+boundHandlerBody(true)+";\n  app.get(\"/b\", list);\n}\n"),
+		Entry("a module-level function and a nested const named alike", boundHandlerPrisma+boundHandlerAppHead+
+			"async function list(req: unknown, res: unknown) "+boundHandlerBody(false)+"\napp.get(\"/a\", list);\n"+
+			"function b(): void {\n  const list = async (req: unknown, res: unknown) => "+boundHandlerBody(true)+";\n  app.get(\"/b\", list);\n}\n"),
+		Entry("inline handlers whose numbered label equals a literal route", boundHandlerPrisma+boundHandlerAppHead+
+			"app.get(\"/a\", async (req: unknown, res: unknown) => "+boundHandlerBody(false)+");\n"+
+			"app.get(\"/a\", async (req: unknown, res: unknown) => "+boundHandlerBody(false)+");\n"+
+			"app.get(\"/a (2)\", async (req: unknown, res: unknown) => "+boundHandlerBody(true)+");\n"),
 		Entry("two function declarations named alike in two functions", boundHandlerPrisma+boundHandlerAppHead+
 			"function a(): void {\n  async function list(req: unknown, res: unknown) "+boundHandlerBody(false)+"\n  app.get(\"/a\", list);\n}\n"+
 			"function b(): void {\n  async function list(req: unknown, res: unknown) "+boundHandlerBody(true)+"\n  app.get(\"/b\", list);\n}\n"),
@@ -188,6 +198,13 @@ var _ = Describe("coach codesignal --project-language typescript enters a handle
 		Entry("a let reassigned through an object destructuring assignment", tsLayerBypassRequiredConfigJSON, reassignedLet("({ listUsers } = { listUsers: async (req: unknown, res: unknown) => {} });\n")),
 		Entry("a let reassigned through an array destructuring for-of target", tsLayerBypassRequiredConfigJSON, reassignedLet("for ([listUsers] of [[async (req: unknown, res: unknown) => {}]]) {}\n")),
 		Entry("a let reassigned through an object destructuring for-of target", tsLayerBypassRequiredConfigJSON, reassignedLet("for ({ listUsers } of [{ listUsers: async (req: unknown, res: unknown) => {} }]) {}\n")),
+		Entry("a let reassigned through parentheses", tsLayerBypassRequiredConfigJSON, reassignedLet("(listUsers) = async (req: unknown, res: unknown) => {};\n")),
+		Entry("a let reassigned through an as expression", tsLayerBypassRequiredConfigJSON, reassignedLet("(listUsers as unknown) = async (req: unknown, res: unknown) => {};\n")),
+		Entry("a let reassigned through a satisfies expression", tsLayerBypassRequiredConfigJSON, reassignedLet("(listUsers satisfies unknown) = async (req: unknown, res: unknown) => {};\n")),
+		Entry("a let reassigned through a type assertion", tsLayerBypassRequiredConfigJSON, reassignedLet("(<unknown>listUsers) = async (req: unknown, res: unknown) => {};\n")),
+		Entry("a let reassigned through a non-null assertion", tsLayerBypassRequiredConfigJSON, reassignedLet("listUsers! = async (req: unknown, res: unknown) => {};\n")),
+		Entry("a let reassigned through a renamed for-of destructuring target", tsLayerBypassRequiredConfigJSON, reassignedLet("for ({ k: listUsers } of [{ k: async (req: unknown, res: unknown) => {} }]) {}\n")),
+		Entry("a let reassigned through a default-valued shorthand destructuring assignment", tsLayerBypassRequiredConfigJSON, reassignedLet("({ listUsers = async (req: unknown, res: unknown) => {} } = {});\n")),
 		Entry("a member of a default-imported object", tsLayerBypassRequiredConfigJSON, map[string]string{
 			"pkg/handlers/users.ts": boundHandlerPrisma + "export default {\n  listUsers: async (req: unknown, res: unknown) => " + boundHandlerBody(true) + ",\n};\n",
 			"pkg/handlers/app.ts":   "import handlers from \"./users\";\n" + boundHandlerAppHead + "\napp.get(\"/users\", handlers.listUsers);\n",
