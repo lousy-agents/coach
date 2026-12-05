@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -187,6 +188,32 @@ var _ = Describe("coach codesignal --project-language typescript enters a handle
 			"function b(): void {\n  async function list(req: unknown, res: unknown) "+boundHandlerBody(true)+"\n  app.get(\"/b\", list);\n}\n"),
 	)
 
+	It("reports one bypass for one handler registered on two routes", func() {
+		report, _ := scan(tsLayerBypassRequiredConfigJSON, map[string]string{"pkg/handlers/app.ts": boundHandlerPrisma + boundHandlerAppHead +
+			"async function list(req: unknown, res: unknown) " + boundHandlerBody(true) + "\napp.get(\"/a\", list);\napp.get(\"/b\", list);\n"})
+
+		Expect(layerBypassChanges(report.ProjectChanges)).To(HaveLen(1), "%+v", report.ProjectChanges)
+	})
+
+	It("reports one bypass for one handler imported into two files", func() {
+		files := declarationModule("export async function listUsers")(boundHandlerBody(true))
+		files["pkg/handlers/app.ts"] = appRegistering("import { listUsers } from \"./users\";\n", "", false)
+		files["pkg/handlers/admin.ts"] = strings.Replace(appRegistering("import { listUsers } from \"./users\";\n", "", false), "\"/users\"", "\"/admin/users\"", 1)
+		report, _ := scan(tsLayerBypassRequiredConfigJSON, files)
+
+		Expect(layerBypassChanges(report.ProjectChanges)).To(HaveLen(1), "%+v", report.ProjectChanges)
+	})
+
+	It("names the second of two same-named handlers in a file by its ordinal", func() {
+		report, _ := scan(tsLayerBypassRequiredConfigJSON, map[string]string{"pkg/handlers/app.ts": boundHandlerPrisma + boundHandlerAppHead +
+			"function a(): void {\n  async function list(req: unknown, res: unknown) " + boundHandlerBody(false) + "\n  app.get(\"/a\", list);\n}\n" +
+			"function b(): void {\n  async function list(req: unknown, res: unknown) " + boundHandlerBody(true) + "\n  app.get(\"/b\", list);\n}\n"})
+
+		bypasses := layerBypassChanges(report.ProjectChanges)
+		Expect(bypasses).To(HaveLen(1), "%+v", report.ProjectChanges)
+		Expect(fmt.Sprintf("%+v", bypasses[0])).To(ContainSubstring("file:pkg/handlers/app.ts#list (2)"))
+	})
+
 	DescribeTable("does not enter a handler that could be another function at the call, or that is not the project's own code, and exits 3 under --fail-on-incomplete-coverage",
 		func(policy string, files map[string]string) {
 			report, exitCode := scan(policy, files)
@@ -207,6 +234,7 @@ var _ = Describe("coach codesignal --project-language typescript enters a handle
 		Entry("a let reassigned through a type assertion", tsLayerBypassRequiredConfigJSON, reassignedLet("(<unknown>listUsers) = async (req: unknown, res: unknown) => {};\n")),
 		Entry("a let reassigned through a non-null assertion", tsLayerBypassRequiredConfigJSON, reassignedLet("listUsers! = async (req: unknown, res: unknown) => {};\n")),
 		Entry("a let reassigned through a renamed for-of destructuring target", tsLayerBypassRequiredConfigJSON, reassignedLet("for ({ k: listUsers } of [{ k: async (req: unknown, res: unknown) => {} }]) {}\n")),
+		Entry("a let reassigned as a for-in variable", tsLayerBypassRequiredConfigJSON, reassignedLet("for (listUsers in { a: 1 }) {}\n")),
 		Entry("a let reassigned through a default-valued shorthand destructuring assignment", tsLayerBypassRequiredConfigJSON, reassignedLet("({ listUsers = async (req: unknown, res: unknown) => {} } = {});\n")),
 		Entry("a member of a default-imported object", tsLayerBypassRequiredConfigJSON, map[string]string{
 			"pkg/handlers/users.ts": boundHandlerPrisma + "export default {\n  listUsers: async (req: unknown, res: unknown) => " + boundHandlerBody(true) + ",\n};\n",
@@ -228,4 +256,14 @@ var _ = Describe("coach codesignal --project-language typescript enters a handle
 // reassignedLet holds the handler in a let and then writes it again with write, so at the call it may be another function.
 func reassignedLet(write string) map[string]string {
 	return map[string]string{"pkg/handlers/app.ts": appRegistering(boundHandlerPrisma, "let listUsers = async (req: unknown, res: unknown) => "+boundHandlerBody(true)+";\n"+write, false)}
+}
+
+func layerBypassChanges(changes []codesignal.ProjectChange) []codesignal.ProjectChange {
+	var bypasses []codesignal.ProjectChange
+	for _, change := range changes {
+		if change.RuleID == "architecture.layer_bypass" {
+			bypasses = append(bypasses, change)
+		}
+	}
+	return bypasses
 }
