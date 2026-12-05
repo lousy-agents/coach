@@ -18,7 +18,10 @@ func renderScanResult(report *codesignal.Report, f codesignalFlags, stdout, stde
 		fmt.Fprintf(stderr, "coach codesignal: narrowing report: %s\n", err)
 		return 1
 	}
-	textOptions := render.TextOptions{SeeAllCommand: seeAllCommand(f.args)}
+	textOptions := render.TextOptions{
+		SeeAllCommand:                   seeAllCommand(f.args),
+		StrictFlagSkippedUnreadHandlers: f.failOnIncompleteCoverage && codesignal.StrictFlagSkippedUnreadHandlers(report),
+	}
 	if exitCode := renderReport(view, f.format, textOptions, stdout, stderr); exitCode != 0 {
 		return exitCode
 	}

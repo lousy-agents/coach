@@ -23,7 +23,7 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 		stdout, stderr, exitCode := runCoachCodesignalRaw(repo, base, "--project-config", "project.json", "--project-language", "typescript", "--fail-on-incomplete-coverage", "--format=json")
 
 		report := decodeCoachReport(stdout)
-		Expect(exitCode).To(Equal(3), "the search left a handler unentered: stderr: %s", stderr)
+		Expect(exitCode).To(Equal(0), "changed by the strict exclusion (unread route handlers do not fail the strict flag in this release): the search left a handler unentered: stderr: %s", stderr)
 		violations := projectLayerViolations(report)
 		Expect(violations).To(HaveLen(1), "%+v", report.ProjectChanges)
 		Expect(violations[0].Lifecycle).To(Equal(codesignal.Lifecycle("introduced")), "the layer-violation evaluation completed")
@@ -73,7 +73,7 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 		stdout, stderr, exitCode := runCoachCodesignalRaw(repo, base, "--project-config", "project.json", "--project-language", "typescript", "--fail-on-incomplete-coverage", "--format=json")
 
 		report := decodeCoachReport(stdout)
-		Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
+		Expect(exitCode).To(Equal(0), "changed by the strict exclusion (unread route handlers do not fail the strict flag in this release): stderr: %s", stderr)
 		Expect(report.ProjectSummary.ResolvedChanges).To(Equal(1), "%+v", report.ProjectSummary)
 		Expect(report.ProjectSummary.UnknownChanges).To(Equal(0), "%+v", report.ProjectSummary)
 	})

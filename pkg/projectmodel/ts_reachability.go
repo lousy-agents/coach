@@ -54,6 +54,7 @@ func tsReachabilitySourcesReachedASink(facts []ReachabilityFact) []string {
 var tsReachabilityGapDiagnosticCodes = map[string]bool{
 	"ts_reachability_dynamic_import_gap":          true,
 	"ts_reachability_unresolved_handler_gap":      true,
+	"ts_reachability_standard_library_gap":        true,
 	"ts_reachability_local_call_not_followed_gap": true,
 	"ts_reachability_type_only_gap":               true,
 	"ts_reachability_unresolved_type_gap":         true,

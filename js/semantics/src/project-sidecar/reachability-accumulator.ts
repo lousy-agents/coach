@@ -20,6 +20,7 @@ export class ReachabilityAccumulator {
   readonly seenSources: Set<string>;
   registrations = 0;
   searchedRegistrations = 0;
+  undecidedRegistrations = 0;
   readonly uncleanSources: Set<string>;
   private readonly factKeys: Set<string>;
   private readonly seenGapSites: Set<string>;
@@ -56,6 +57,10 @@ export class ReachabilityAccumulator {
 
   recordUncleanSource(sourceId: string): void {
     this.uncleanSources.add(sourceId);
+  }
+
+  recordUndecidedRegistration(): void {
+    this.undecidedRegistrations += 1;
   }
 
   recordRegistration(): void {
