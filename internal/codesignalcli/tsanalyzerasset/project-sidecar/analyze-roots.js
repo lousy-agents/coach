@@ -1,4 +1,5 @@
 import { isWithinRoot, normalizeRoot } from "./discover.js";
+import { importersOf, importersUnderRoot } from "./javascript-importers.js";
 import { isTypeScriptSourcePath } from "./source-extensions.js";
 import { testHookDropRoot } from "./test-hook.js";
 import { fromVirtualPath, toVirtualPath } from "./vfs.js";
@@ -70,16 +71,6 @@ function importedJavaScriptFiles(projects, snapshot, listed, relativeJavaScript)
     const reached = relativeJavaScript.filter((path) => !listedRepoPaths.has(path));
     return [...new Set([...importedJavaScriptInPrograms(projects, snapshot, listed), ...reached])].sort();
 }
-/** The analysed files whose relative imports reach each counted JavaScript file; a file reached only through the program has none. */
-function importersOf(importedJavaScript, relativeJavaScript) {
-    const importers = new Map();
-    for (const path of importedJavaScript) {
-        const reachedBy = relativeJavaScript.get(path);
-        if (reachedBy !== undefined)
-            importers.set(path, reachedBy);
-    }
-    return importers;
-}
 function isUnderNodeModules(path) {
     return path.split("/").includes("node_modules");
 }
@@ -133,9 +124,5 @@ function candidateFiles(root, projects, snapshot) {
 function underRoot(paths, root) {
     const held = paths.filter((path) => isWithinRoot(path, root));
     return held.length > 0 ? held : undefined;
-}
-function importersUnderRoot(importers, root) {
-    const underThisRoot = [...importers].filter(([path]) => isWithinRoot(path, root));
-    return underThisRoot.length > 0 ? Object.fromEntries(underThisRoot.map(([path, reachedBy]) => [path, [...reachedBy]])) : undefined;
 }
 //# sourceMappingURL=analyze-roots.js.map

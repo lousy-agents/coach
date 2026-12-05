@@ -1,6 +1,7 @@
 import type { Project } from "typescript/unstable/sync";
 
 import { isWithinRoot, normalizeRoot } from "./discover.js";
+import { importersOf, importersUnderRoot } from "./javascript-importers.js";
 import type { ProjectFile, RootScopeFact } from "./protocol.js";
 import { isTypeScriptSourcePath } from "./source-extensions.js";
 import { testHookDropRoot } from "./test-hook.js";
@@ -90,19 +91,6 @@ function importedJavaScriptFiles(
   return [...new Set([...importedJavaScriptInPrograms(projects, snapshot, listed), ...reached])].sort();
 }
 
-/** The analysed files whose relative imports reach each counted JavaScript file; a file reached only through the program has none. */
-function importersOf(
-  importedJavaScript: readonly string[],
-  relativeJavaScript: ReadonlyMap<string, readonly string[]>,
-): ReadonlyMap<string, readonly string[]> {
-  const importers = new Map<string, readonly string[]>();
-  for (const path of importedJavaScript) {
-    const reachedBy = relativeJavaScript.get(path);
-    if (reachedBy !== undefined) importers.set(path, reachedBy);
-  }
-  return importers;
-}
-
 function isUnderNodeModules(path: string): boolean {
   return path.split("/").includes("node_modules");
 }
@@ -169,9 +157,4 @@ function candidateFiles(root: string, projects: readonly Project[], snapshot: Pr
 function underRoot(paths: readonly string[], root: string): string[] | undefined {
   const held = paths.filter((path) => isWithinRoot(path, root));
   return held.length > 0 ? held : undefined;
-}
-
-function importersUnderRoot(importers: ReadonlyMap<string, readonly string[]>, root: string): Record<string, string[]> | undefined {
-  const underThisRoot = [...importers].filter(([path]) => isWithinRoot(path, root));
-  return underThisRoot.length > 0 ? Object.fromEntries(underThisRoot.map(([path, reachedBy]) => [path, [...reachedBy]])) : undefined;
 }
