@@ -62,7 +62,7 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 	repoWith := func(source string, extra map[string]string) string {
 		GinkgoHelper()
 		repo := newTempGitRepo()
-		commitFile(repo, "package.json", fmt.Sprintf(`{"dependencies":{"cors":"^2.8.5","serve-static":"^1.15.0","@acme/auth":"workspace:*"},"devDependencies":{"typescript":%q}}`, realTypescriptVersion()))
+		commitFile(repo, "package.json", fmt.Sprintf(`{"dependencies":{"cors":"^2.8.5","express":"^5.1.0","fastify":"^5.0.0","serve-static":"^1.15.0","@acme/auth":"workspace:*"},"devDependencies":{"typescript":%q}}`, realTypescriptVersion()))
 		commitFile(repo, "tsconfig.json", tsProjectTSConfigJSON)
 		commitFile(repo, "pkg/db/d.ts", tsRealDbFile)
 		commitFile(repo, "pkg/service/svc.ts", tsServiceNoopFile)
@@ -82,6 +82,7 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 		defaultExit, strictExit int
 		allClear                bool
 		unresolvedHandlerGaps   int
+		text                    string
 	}
 	scan := func(source string, extra map[string]string) reading {
 		GinkgoHelper()
@@ -94,7 +95,7 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 		report := decodeCoachReport(stdout)
 		Expect(report.ProjectCoverage).NotTo(BeNil())
 		return reading{report, defaultExit, strictExit, unenteredGapAllClear.Match(text),
-			countProjectModelDiagnosticCode(report.ProjectCoverage.Diagnostics, "ts_reachability_unresolved_handler_gap")}
+			countProjectModelDiagnosticCode(report.ProjectCoverage.Diagnostics, "ts_reachability_unresolved_handler_gap"), string(text)}
 	}
 	bypassFinding := func(report *codesignal.Report) bool {
 		return projectChangeRuleIDs(report.ProjectChanges)["architecture.layer_bypass"]
@@ -148,6 +149,45 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 			Entry("app.get(path, cors(), h)", "app.get(\"/x\", cors(), h);\n"),
 			Entry("app.get(path, helmet(), cors(), h)", "app.get(\"/x\", helmet(), cors(), h);\n"),
 		)
+	})
+
+	Describe("route handlers the search does not read are named and never fail the strict flag in this release", func() {
+		const expressShape = "import express from \"express\";\nimport cors from \"cors\";\nconst app = express();\nconst router = express.Router();\n" +
+			"async function exportUsers(req: unknown, res: unknown): Promise<void> {\n" + unenteredGapSink + "}\n" +
+			"app.use(express.json());\napp.use(cors());\napp.get(\"/health\", (req: unknown, res: { send(body: string): void }) => res.send(\"ok\"));\n" +
+			"router.get(\"/\", async (req: unknown, res: unknown) => {\n" + unenteredGapSink + "});\nrouter.get(\"/export\", exportUsers);\n" +
+			"app.use(\"/users\", router);\napp.use((err: unknown, req: unknown, res: unknown, next: () => void) => next());\n"
+		const fastifyShape = "import fastify from \"fastify\";\nconst app = fastify();\n" +
+			"async function exportUsers(req: unknown, reply: unknown): Promise<void> {\n" + unenteredGapSink + "}\n" +
+			"app.get(\"/health\", async () => ({ ok: true }));\n" +
+			"app.route({ method: \"GET\", url: \"/export\", handler: exportUsers });\n" +
+			"app.route({ method: \"GET\", url: \"/inline\", handler: async (req: unknown, reply: unknown) => {\n" + unenteredGapSink + "} });\n"
+
+		DescribeTable("both reference-app shapes name every unsearched registration, print no all-clear, and exit 0 under the strict flag",
+			func(source string, gaps int) {
+				read := scan(unenteredGapHead+source, nil)
+
+				Expect(read.unresolvedHandlerGaps).To(Equal(gaps), "one gap for each registration the search left unread: %+v", read.report.ProjectCoverage.Diagnostics)
+				Expect(read.report.ProjectProvenance.Head.Coverage.Reachability).To(Equal("incomplete"))
+				Expect(read.allClear).To(BeFalse())
+				Expect(read.text).To(MatchRegexp(`route handlers were not searched`))
+				Expect(read.defaultExit).To(Equal(0))
+				Expect(read.strictExit).To(Equal(0), "unread route handlers are the one documented exception to the strict flag in this release")
+				Expect(bypassFinding(read.report)).To(BeFalse())
+			},
+			Entry("an Express-shaped app with the framework's types not installed", expressShape, 4),
+			Entry("a Fastify-shaped app with the framework's types not installed", fastifyShape, 3),
+		)
+
+		It("another incompleteness cause, a dynamic import called inside an entered handler, still exits 3 under the strict flag", func() {
+			read := scan(unenteredGapHead+"interface App {\n  get(path: string, ...handlers: unknown[]): void;\n}\ndeclare const app: App;\n"+
+				"async function h(req: unknown, res: unknown): Promise<void> {\n  const m = await import(\"./other\");\n  console.log(await m.other(), req, res);\n}\napp.get(\"/u\", h);\n",
+				map[string]string{"pkg/handlers/other.ts": "export async function other(): Promise<number> {\n  return 1;\n}\n"})
+
+			Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+			Expect(read.defaultExit).To(Equal(0))
+			Expect(read.strictExit).To(Equal(3))
+		})
 	})
 
 	Describe("a call in handler position of a use call is silent only when its callee is positively package code", func() {
