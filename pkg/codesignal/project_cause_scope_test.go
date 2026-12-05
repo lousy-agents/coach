@@ -20,16 +20,18 @@ func TestOnlySearchCauses(t *testing.T) {
 		{"a code the table does not list is a model cause", []string{"project_not_yet_classified"}, false},
 	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var diagnostics []domain.Diagnostic
-			for _, code := range tt.codes {
-				diagnostics = append(diagnostics, domain.Diagnostic{Code: code})
-			}
-			if got := OnlySearchCauses(diagnostics); got != tt.want {
-				t.Fatalf("OnlySearchCauses(%v) = %v, want %v", tt.codes, got, tt.want)
-			}
-		})
+		if got := OnlySearchCauses(diagnosticsWithCodes(tt.codes)); got != tt.want {
+			t.Errorf("%s: OnlySearchCauses(%v) = %v, want %v", tt.name, tt.codes, got, tt.want)
+		}
 	}
+}
+
+func diagnosticsWithCodes(codes []string) []domain.Diagnostic {
+	var diagnostics []domain.Diagnostic
+	for _, code := range codes {
+		diagnostics = append(diagnostics, domain.Diagnostic{Code: code})
+	}
+	return diagnostics
 }
 
 func TestProjectCauseRules(t *testing.T) {
