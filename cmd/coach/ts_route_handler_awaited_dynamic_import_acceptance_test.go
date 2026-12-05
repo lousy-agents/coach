@@ -16,12 +16,8 @@ const awaitedImportAppHead = "interface Handler {\n  (req: unknown, res: unknown
 const awaitedImportUsersModule = "import { PrismaClient } from \"@prisma/client\";\n\nconst prisma = new PrismaClient();\n\n" +
 	"export async function allUsers(): Promise<unknown> {\n  return prisma.user.findMany();\n}\n"
 
-// awaitedImportHandler registers a handler whose body is body, after the module-level declarations, inline or as a named
-// function declaration.
-func awaitedImportHandler(moduleLevel, body string, inline bool) string {
-	if inline {
-		return awaitedImportAppHead + moduleLevel + "\napp.get(\"/lazy\", async (req, res) => {\n" + body + "  console.log(req, res);\n});\n"
-	}
+// awaitedImportHandler registers a named function handler whose body is body, after the module-level declarations.
+func awaitedImportHandler(moduleLevel, body string) string {
 	return awaitedImportAppHead + moduleLevel +
 		"\nexport async function lazyUsers(req: unknown, res: unknown): Promise<void> {\n" + body + "  console.log(req, res);\n}\n" +
 		"app.get(\"/lazy\", lazyUsers);\n"
@@ -29,7 +25,7 @@ func awaitedImportHandler(moduleLevel, body string, inline bool) string {
 
 const awaitedImportPromise = "const lazy = import(\"../util/users\");\n"
 
-var _ = Describe("coach codesignal --project-language typescript does not read a handler as clean when it calls through an awaited dynamic import", Label("ts-project-backend"), func() {
+var _ = Describe("coach codesignal --project-language typescript does not read a named handler as clean when it loads a module or calls through an awaited dynamic import", Label("ts-project-backend"), func() {
 	BeforeEach(func() {
 		skipWithoutRealTypeScriptCompiler()
 	})
@@ -56,6 +52,7 @@ var _ = Describe("coach codesignal --project-language typescript does not read a
 	shapes := []struct {
 		name, moduleLevel, body string
 	}{
+		{"loads a module through a bare dynamic import", "", "  await import(\"../util/users\");\n"},
 		{"awaits a module-level import() promise into a variable and calls through it", awaitedImportPromise, "  const m = await lazy;\n  await m.allUsers();\n"},
 		{"calls through a parenthesised await of a module-level import() promise", awaitedImportPromise, "  await (await lazy).allUsers();\n"},
 		{"awaits a variable that holds a module-level import() promise", awaitedImportPromise, "  const pending = lazy;\n  const m = await pending;\n  await m.allUsers();\n"},
@@ -66,9 +63,7 @@ var _ = Describe("coach codesignal --project-language typescript does not read a
 	entries := func() []TableEntry {
 		var rows []TableEntry
 		for _, shape := range shapes {
-			rows = append(rows,
-				Entry("an inline handler that "+shape.name, awaitedImportHandler(shape.moduleLevel, shape.body, true)),
-				Entry("a named handler that "+shape.name, awaitedImportHandler(shape.moduleLevel, shape.body, false)))
+			rows = append(rows, Entry("a handler that "+shape.name, awaitedImportHandler(shape.moduleLevel, shape.body)))
 		}
 		return rows
 	}
@@ -86,14 +81,14 @@ var _ = Describe("coach codesignal --project-language typescript does not read a
 	)
 
 	It("records one dynamic-import gap for an import() in a handler and a call through it on a later line", func() {
-		report, _ := scan(awaitedImportHandler("", "  const m = await import(\"../util/users\");\n  await m.allUsers();\n", false))
+		report, _ := scan(awaitedImportHandler("", "  const m = await import(\"../util/users\");\n  await m.allUsers();\n"))
 
 		Expect(report.ProjectCoverage).NotTo(BeNil())
 		Expect(countProjectModelDiagnosticCode(report.ProjectCoverage.Diagnostics, "ts_reachability_dynamic_import_gap")).To(Equal(1), "%+v", report.ProjectCoverage.Diagnostics)
 	})
 
 	It("stops on variables initialised from each other, and completes the search", func() {
-		report, exitCode := scan(awaitedImportHandler("const first: any = second;\nconst second: any = first;\n", "  first.run();\n", true))
+		report, exitCode := scan(awaitedImportHandler("const first: any = second;\nconst second: any = first;\n", "  first.run();\n"))
 
 		Expect(report.ProjectCoverage).NotTo(BeNil())
 		Expect(containsProjectModelDiagnosticCode(report.ProjectCoverage.Diagnostics, "ts_reachability_dynamic_import_gap")).To(BeFalse(), "%+v", report.ProjectCoverage)

@@ -20,8 +20,6 @@ export class ReachabilityAccumulator {
   readonly seenSources: Set<string>;
   private readonly factKeys: Set<string>;
   private readonly seenGapSites: Set<string>;
-  private readonly inlineHandlerCounts = new Map<string, number>();
-  private readonly issuedSourceIds = new Map<string, number>();
 
   constructor(seenSources: Set<string>, factKeys: Set<string>, seenGapSites: Set<string>) {
     this.seenSources = seenSources;
@@ -33,19 +31,6 @@ export class ReachabilityAccumulator {
     if (this.seenSources.has(sourceId)) return false;
     this.seenSources.add(sourceId);
     return true;
-  }
-
-  /**
-   * The 1-based position of an inline handler among those registered under
-   * the same label in the same file, in source order. Unlike a line number
-   * it does not change when unrelated lines are added above the handler, so
-   * the finding's semantic key survives an edit elsewhere in the file.
-   */
-  nextInlineHandlerOrdinal(repoPath: string, label: string): number {
-    const key = `${repoPath}#${label}`;
-    const ordinal = (this.inlineHandlerCounts.get(key) ?? 0) + 1;
-    this.inlineHandlerCounts.set(key, ordinal);
-    return ordinal;
   }
 
   recordFact(sourceId: string, sinkId: string): void {
@@ -63,20 +48,6 @@ export class ReachabilityAccumulator {
       algorithm_version: REACHABILITY_ALGORITHM,
       backend: REACHABILITY_BACKEND,
     });
-  }
-
-  /**
-   * The source id for the handler declared at position, unique among the ids this run has issued: the id itself the first
-   * time, and the id with " (k)" when another handler already holds it. A route is any string, so an inline handler's numbered
-   * label can equal another route's, and a handler is never skipped as one already seen because its id was taken.
-   */
-  uniqueSourceId(id: string, position: number): string {
-    for (let k = 1; ; k++) {
-      const candidate = k === 1 ? id : `${id} (${k})`;
-      const holder = this.issuedSourceIds.get(candidate);
-      if (holder === undefined) this.issuedSourceIds.set(candidate, position);
-      if (holder === undefined || holder === position) return candidate;
-    }
   }
 
   recordGap(code: string, message: string, node: astns.Node, sf: astns.SourceFile, snapshot: ProjectSnapshot): void {

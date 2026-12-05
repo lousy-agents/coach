@@ -13,10 +13,8 @@ import type { ProjectSnapshot } from "./vfs.js";
 const DYNAMIC_IMPORT_NOT_FOLLOWED =
   "a dynamic import() in a searched handler is not followed, so the module it loads, and any call through it, is not searched";
 
-export type HandlerFunction = astns.FunctionDeclaration | astns.ArrowFunction | astns.FunctionExpression;
-
 export function walkSourceForReachability(
-  fn: HandlerFunction,
+  fn: astns.FunctionDeclaration,
   sourceId: string,
   acc: ReachabilityAccumulator,
   snapshot: ProjectSnapshot,

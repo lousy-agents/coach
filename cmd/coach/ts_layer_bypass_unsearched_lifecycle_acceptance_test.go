@@ -15,8 +15,8 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 		skipWithoutRealTypeScriptCompiler()
 	})
 
-	It("keeps a forbidden import added beside a handler the search cannot enter introduced, in a --base diff", func() {
-		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsUnenteredHandlerFile})
+	It("keeps a forbidden import added beside an inline handler introduced, in a --base diff", func() {
+		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsInlineArrowHandlerFile})
 		base := runGitInRepo(repo, "rev-parse", "HEAD")
 		commitFile(repo, "pkg/handlers/bad.ts", tsRealHandlersImportingDB)
 
@@ -34,7 +34,7 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 
 	It("keeps it baseline in a --baseline scan, and does not say layer_violation was not evaluated", func() {
 		repo := boundedBypassRepo(map[string]string{
-			"pkg/handlers/users.ts": tsUnenteredHandlerFile,
+			"pkg/handlers/users.ts": tsInlineArrowHandlerFile,
 			"pkg/handlers/bad.ts":   tsRealHandlersImportingDB,
 		})
 
@@ -50,7 +50,7 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 	})
 
 	It("a required layer that matches no file degrades layer_violation and layer_bypass", func() {
-		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsUnenteredHandlerFile})
+		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsInlineArrowHandlerFile})
 		commitFile(repo, "project.json", tsLayerBypassAmbiguousConfigJSON)
 		base := runGitInRepo(repo, "rev-parse", "HEAD")
 		commitFile(repo, "pkg/handlers/bad.ts", tsRealHandlersImportingDB)
@@ -62,9 +62,9 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 		Expect(violations[0].Lifecycle).To(Equal(codesignal.Lifecycle("unknown")), "a required layer that matches no file is a model cause, so it degrades every rule")
 	})
 
-	It("keeps a layer violation resolved, when the base had the forbidden import and the head removes it beside a handler the search cannot enter", func() {
+	It("keeps a layer violation resolved, when the base had the forbidden import and the head removes it beside an inline handler", func() {
 		repo := boundedBypassRepo(map[string]string{
-			"pkg/handlers/users.ts": tsUnenteredHandlerFile,
+			"pkg/handlers/users.ts": tsInlineArrowHandlerFile,
 			"pkg/handlers/bad.ts":   tsRealHandlersImportingDB,
 		})
 		base := runGitInRepo(repo, "rev-parse", "HEAD")
@@ -79,7 +79,7 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 	})
 
 	It("reads a bypass finding as unknown when the search left a handler unentered, because the missing witness could be in it", func() {
-		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsUnenteredHandlerFile})
+		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsInlineArrowHandlerFile})
 		base := runGitInRepo(repo, "rev-parse", "HEAD")
 		commitFile(repo, "pkg/handlers/bypass.ts", tsHandlersBypassFile)
 
@@ -110,10 +110,10 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 		Expect(violations[0].Lifecycle).To(Equal(codesignal.Lifecycle("unknown")), "an unlisted source is a cause that can hide an import, so it degrades the layer rules as before")
 	})
 
-	It("reads a bypass finding as unknown, never resolved, when the named handler that made it is rewritten as a handler the search cannot enter making the same call", func() {
+	It("reads a bypass finding as unknown, never resolved, when the named handler that made it is rewritten as an inline handler making the same call", func() {
 		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsHandlersBypassFile})
 		base := runGitInRepo(repo, "rev-parse", "HEAD")
-		commitFile(repo, "pkg/handlers/users.ts", tsUnenteredHandlerFile)
+		commitFile(repo, "pkg/handlers/users.ts", tsInlineArrowHandlerFile)
 
 		stdout, _, _ := runCoachCodesignalRaw(repo, base, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
 
@@ -126,11 +126,11 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 		}
 	})
 
-	It("reads it as unknown when the named bypass handler is deleted and an unrelated handler the search cannot enter is added in another file, with no copy detection to pair them", func() {
+	It("reads it as unknown when the named bypass handler is deleted and an unrelated inline handler is added in another file, with no copy detection to pair them", func() {
 		repo := boundedBypassRepo(map[string]string{"pkg/handlers/old_bypass.ts": tsHandlersBypassFile})
 		base := runGitInRepo(repo, "rev-parse", "HEAD")
 		removeFile(repo, "pkg/handlers/old_bypass.ts")
-		commitFile(repo, "pkg/handlers/orders.ts", "interface App {\n  post(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\ndeclare const orders: { create: (req: unknown, res: unknown) => void };\n\napp.post(\"/orders\", orders.create);\n")
+		commitFile(repo, "pkg/handlers/orders.ts", "interface App {\n  post(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\n\napp.post(\"/orders\", (req, res) => {\n  console.log(\"order\", req, res);\n});\n")
 
 		stdout, _, _ := runCoachCodesignalRaw(repo, base, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
 
@@ -154,7 +154,7 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 	})
 
 	It("reads a bypass finding as unknown, not introduced, when only the base's search left a handler unentered", func() {
-		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsUnenteredHandlerFile})
+		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsInlineArrowHandlerFile})
 		base := runGitInRepo(repo, "rev-parse", "HEAD")
 		commitFile(repo, "pkg/handlers/users.ts", tsHandlersBypassFile)
 
@@ -170,7 +170,7 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 	})
 
 	It("points a bypass finding that is unknown only because its phase was incomplete to the per-change diagnostic that exists", func() {
-		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsUnenteredHandlerFile})
+		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsInlineArrowHandlerFile})
 		base := runGitInRepo(repo, "rev-parse", "HEAD")
 		commitFile(repo, "pkg/handlers/bypass.ts", tsHandlersBypassFile)
 

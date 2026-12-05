@@ -3,7 +3,7 @@ import type { Project } from "typescript/unstable/sync";
 
 import { siteOf, type ReachabilityAccumulator } from "./reachability-accumulator.js";
 import { containsDynamicImport } from "./reachability-dynamic.js";
-import { handlerSourceId, resolveHandlerFunction } from "./reachability-handler.js";
+import { handlerName } from "./reachability-handler-name.js";
 import type { AstCompiler } from "./reachability-types.js";
 import { GAP_DYNAMIC_IMPORT, GAP_UNRESOLVED_HANDLER } from "./reachability-registry.js";
 import { walkSourceForReachability } from "./reachability-walk.js";
@@ -12,18 +12,17 @@ import type { ProjectSnapshot } from "./vfs.js";
 /** Enters one handler node a registration hands the search: walks the function it names, or records why it could not. */
 export function enterHandler(
   handler: astns.Node,
-  registration: astns.CallExpression,
   sf: astns.SourceFile,
   project: Project,
   snapshot: ProjectSnapshot,
   acc: ReachabilityAccumulator,
   compiler: AstCompiler,
 ): void {
-  const resolved = resolveHandlerFunction(handler, project, compiler);
-  if (resolved) {
-    const sourceId = handlerSourceId(resolved, registration, snapshot, acc, compiler.ast);
+  const fn = resolveHandlerFunction(handler, project, compiler);
+  if (fn) {
+    const sourceId = functionSourceId(fn, snapshot, compiler.ast);
     if (sourceId && acc.noteSource(sourceId)) {
-      walkSourceForReachability(resolved.fn, sourceId, acc, snapshot, project, compiler);
+      walkSourceForReachability(fn, sourceId, acc, snapshot, project, compiler);
     }
     return;
   }
@@ -39,9 +38,36 @@ export function enterHandler(
   }
   acc.recordGap(
     GAP_UNRESOLVED_HANDLER,
-    `route handler is neither an inline function, a named function, nor a const or unwritten let holding one (e.g. a handler bound through a member access, a call result, or a reassigned variable), so it cannot be statically added as a reachability source (at ${siteOf(handler, sf, snapshot)})`,
+    `route handler did not resolve to a locally declared named function (e.g. an inline arrow/function expression, or a handler bound through something other than a direct or re-exported function declaration), so it cannot be statically added as a reachability source (at ${siteOf(handler, sf, snapshot)})`,
     handler,
     sf,
     snapshot,
   );
+}
+
+/**
+ * Resolves handlerArg to the FunctionDeclaration it names, following one
+ * alias hop via Checker.getAliasedSymbol when the identifier's symbol
+ * itself is an alias (e.g. `import { h } from "./handlers"` -- the
+ * identifier's own declaration is the ImportSpecifier, not the function).
+ * An overload set or an ambient declaration resolves to the declaration that
+ * holds a body, and to nothing when none does.
+ */
+function resolveHandlerFunction(handlerArg: astns.Node, project: Project, compiler: AstCompiler): astns.FunctionDeclaration | undefined {
+  const { ast, symbolFlags } = compiler;
+  const symbol = compiler.ast.isIdentifier(handlerArg) ? project.checker.getSymbolAtLocation(handlerArg) : undefined;
+  if (!symbol) return undefined;
+  const resolvedSymbol = (symbol.flags & symbolFlags.Alias) !== 0 ? project.checker.getAliasedSymbol(symbol) : symbol;
+  for (const declaration of resolvedSymbol.declarations ?? []) {
+    const declNode = declaration.resolve(project);
+    if (declNode && ast.isFunctionDeclaration(declNode) && declNode.name && declNode.body) return declNode;
+  }
+  return undefined;
+}
+
+function functionSourceId(fn: astns.FunctionDeclaration, snapshot: ProjectSnapshot, ast: typeof astns): string | undefined {
+  if (!fn.name) return undefined;
+  const repoPath = snapshot.toRepoPath(fn.getSourceFile().path);
+  if (repoPath === undefined) return undefined;
+  return `file:${repoPath}#${handlerName(fn, fn.name.text, ast)}`;
 }

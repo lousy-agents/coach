@@ -31,11 +31,9 @@ func (s *nodePositionSet) addPair(from, to string) {
 }
 
 // tsLayerBypassNodePosition parses a TS call-graph node ID of the
-// "file:<repo-relative path>#<name>" shape (reachability-handler.ts's
-// handlerSourceId, where <name> is a function's name or, for an inline
-// handler, "<method> <route>" with " (n)" for the nth on one route). It reports
-// false for a synthetic sink node ID (e.g. "(PrismaClient).findMany"), which
-// carries no file path at all.
+// "file:<repo-relative path>#<name>" shape (reachability.ts's
+// functionSourceId). It reports false for a synthetic sink node ID (e.g.
+// "(PrismaClient).findMany"), which carries no file path at all.
 func tsLayerBypassNodePosition(nodeID string) (layerBypassNodePosition, bool) {
 	rest, ok := strings.CutPrefix(nodeID, "file:")
 	if !ok {
