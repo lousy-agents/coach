@@ -1,3 +1,4 @@
+import { declaredDependencyNames } from "./established-packages.js";
 /**
  * All virtual paths live under this synthetic absolute root, disjoint from
  * any real filesystem path, so tsgo's absolute-path-based module
@@ -20,8 +21,20 @@ export function buildProjectSnapshot(files, createVirtualFileSystem, listingPath
         fs: confinedFileSystem(record, createVirtualFileSystem),
         nonMirrorVirtualPaths: inventory.nonMirrorVirtualPaths,
         packagesByName: packages.packagesByName,
+        declaredDependencies: declaredDependenciesByDirectory(files, inventory.contentByPath),
         ...pathCanonicalizers(inventory.originalByLower, packages.mirrorToOriginal, packages.mirrorByLower),
     };
+}
+function declaredDependenciesByDirectory(files, contentByPath) {
+    const byDirectory = new Map();
+    for (const f of files) {
+        if (basename(f.path) !== "package.json" || f.path.split("/").includes("node_modules"))
+            continue;
+        const parsed = tryParseJson(contentByPath.get(f.path) ?? "");
+        if (isRecord(parsed))
+            byDirectory.set(dirnameRepo(f.path), declaredDependencyNames(parsed));
+    }
+    return byDirectory;
 }
 /**
  * An empty file for each path the request only names. It lets a tsconfig's include list the file, and nothing else: it

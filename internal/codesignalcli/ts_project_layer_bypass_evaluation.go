@@ -18,8 +18,9 @@ var buildTypeScriptLayerBypass = projectmodel.BuildTypeScriptLayerBypassFromMode
 // folding that in unchanged would wrongly degrade an otherwise complete
 // layer-violation finding to lifecycle "unknown" over the ordinary shape of
 // layered code. A route handler the walk never entered (an inline function, a handler it cannot name, or one resolved through a
-// dynamic import) is different, and so is a call through a dynamic import inside a handler it did enter: the search read none of
-// what that handler or call leads to, so the bypass phase is incomplete. Its fourth return value is the pre-fold bypass coverage, marked bounded when a call was
+// dynamic import) is different, and so is a call through a dynamic import inside a handler it did enter, and so is a static import in the code searched for a
+// handler that names no file and no established module: the search read none of what that handler, call or import leads to, so
+// the bypass phase is incomplete. Its fourth return value is the pre-fold bypass coverage, marked bounded when a call was
 // left unfollowed and the search ran to the end. The incomplete-coverage warning is withheld only when such calls are the only
 // gap: an unentered handler keeps it, and so does a search cut short.
 func (b *tsProjectBackend) evaluateLayerBypass(ctx context.Context, model projectmodel.Model, bypassLayer projectmodel.BypassLayer, configDigest string) ([]codesignal.ProjectChange, []codesignal.Diagnostic, projectmodel.Coverage, projectmodel.Coverage) {
@@ -28,6 +29,9 @@ func (b *tsProjectBackend) evaluateLayerBypass(ctx context.Context, model projec
 	diagnostics := model.Coverage.Diagnostics
 	foldedBypassCoverage := bypassPhaseCoverage
 	if projectmodel.TypeScriptDynamicImportCallGapCount(diagnostics) > 0 {
+		bypassPhaseCoverage.Complete = false
+	}
+	if projectmodel.TypeScriptUnestablishedImportCount(diagnostics) > 0 {
 		bypassPhaseCoverage.Complete = false
 	}
 	if projectmodel.TypeScriptUnsearchedHandlerCount(diagnostics) > 0 {

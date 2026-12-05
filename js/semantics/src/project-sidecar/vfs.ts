@@ -1,5 +1,6 @@
 import type { FileSystem } from "typescript/unstable/fs";
 
+import { declaredDependencyNames } from "./established-packages.js";
 import type { ProjectFile } from "./protocol.js";
 
 type CreateVirtualFileSystem = typeof import("typescript/unstable/fs").createVirtualFileSystem;
@@ -32,6 +33,8 @@ export interface ProjectSnapshot {
   fs: FileSystem;
   nonMirrorVirtualPaths: ReadonlySet<string>;
   packagesByName: ReadonlyMap<string, PackageJsonInfo>;
+  /** The package names each package.json declares as dependencies of any kind, by the repo directory it sits in ("" for the root). */
+  declaredDependencies: ReadonlyMap<string, ReadonlySet<string>>;
   unmirror(virtualPath: string): string;
   /**
    * Rewrites a virtual path (mirror or original, any casing) to the
@@ -56,8 +59,22 @@ export function buildProjectSnapshot(
     fs: confinedFileSystem(record, createVirtualFileSystem),
     nonMirrorVirtualPaths: inventory.nonMirrorVirtualPaths,
     packagesByName: packages.packagesByName,
+    declaredDependencies: declaredDependenciesByDirectory(files, inventory.contentByPath),
     ...pathCanonicalizers(inventory.originalByLower, packages.mirrorToOriginal, packages.mirrorByLower),
   };
+}
+
+function declaredDependenciesByDirectory(
+  files: readonly ProjectFile[],
+  contentByPath: ReadonlyMap<string, string>,
+): Map<string, Set<string>> {
+  const byDirectory = new Map<string, Set<string>>();
+  for (const f of files) {
+    if (basename(f.path) !== "package.json" || f.path.split("/").includes("node_modules")) continue;
+    const parsed = tryParseJson(contentByPath.get(f.path) ?? "");
+    if (isRecord(parsed)) byDirectory.set(dirnameRepo(f.path), declaredDependencyNames(parsed));
+  }
+  return byDirectory;
 }
 
 /**

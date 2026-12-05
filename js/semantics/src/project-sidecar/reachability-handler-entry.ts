@@ -5,7 +5,7 @@ import { siteOf, type ReachabilityAccumulator } from "./reachability-accumulator
 import { containsDynamicImport } from "./reachability-dynamic.js";
 import type { AstCompiler } from "./reachability-types.js";
 import { GAP_DYNAMIC_IMPORT, GAP_UNRESOLVED_HANDLER } from "./reachability-registry.js";
-import { recordDynamicImportsInSearchedCode } from "./reachability-searched-imports.js";
+import { recordUnfollowedImportsInSearchedCode, UNESTABLISHED_ONLY } from "./reachability-searched-imports.js";
 import { walkSourceForReachability } from "./reachability-walk.js";
 import type { ProjectSnapshot } from "./vfs.js";
 
@@ -27,11 +27,12 @@ export function enterHandler(
     if (sourceId && acc.noteSource(sourceId)) {
       walkSourceForReachability(fn, sourceId, acc, snapshot, project, compiler);
     }
-    if (sourceId && recordDynamicImportsInSearchedCode([sf, fn.getSourceFile()], project, snapshot, acc, compiler)) {
+    if (sourceId && recordUnfollowedImportsInSearchedCode([sf, fn.getSourceFile()], project, snapshot, acc, compiler)) {
       acc.recordUncleanSource(sourceId);
     }
     return sourceId;
   }
+  recordUnfollowedImportsInSearchedCode([sf], project, snapshot, acc, compiler, UNESTABLISHED_ONLY);
   if (containsDynamicImport(handler, compiler.ast)) {
     acc.recordGap(
       GAP_DYNAMIC_IMPORT,
