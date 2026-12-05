@@ -1,0 +1,13 @@
+export class PrismaClient {
+  user = {
+    findMany(): Promise<unknown[]> {
+      return Promise.resolve([]);
+    },
+    findUnique(args: { where: { id: string } }): Promise<unknown> {
+      return Promise.resolve(args);
+    },
+    create(args: { data: { name: string; email: string } }): Promise<unknown> {
+      return Promise.resolve(args);
+    },
+  };
+}

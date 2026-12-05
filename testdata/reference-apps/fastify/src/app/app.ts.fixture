@@ -1,0 +1,28 @@
+import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
+import usersRoutes from "../routes/users.js";
+import prismaPlugin from "../data/prisma-plugin.js";
+
+export const app = Fastify({ logger: true });
+
+app.register(prismaPlugin);
+app.register(usersRoutes, { prefix: "/users" });
+
+app.get("/health", async () => ({ status: "ok" }));
+
+app.route({
+  method: "GET",
+  url: "/status",
+  handler: statusHandler,
+});
+
+app.route({
+  method: "GET",
+  url: "/version",
+  handler: async (_request, reply) => {
+    reply.send({ version: "1.0.0" });
+  },
+});
+
+async function statusHandler(_request: FastifyRequest, reply: FastifyReply): Promise<void> {
+  reply.send({ status: "ok" });
+}
