@@ -37,6 +37,7 @@ var projectCauses = map[string]projectCause{
 	"project_call_unresolved_synthetic_wrapper":      {ProjectCauseSearch, false},
 	domain.DiagLayerBypassBudgetExceeded:             {ProjectCauseSearch, true},
 	domain.DiagLayerBypassFunctionValueNotFollowed:   {ProjectCauseSearch, false},
+	domain.DiagLayerBypassNoSources:                  {ProjectCauseSearch, false},
 	domain.DiagLayerBypassSourceLoadFailed:           {ProjectCauseSearch, false},
 	domain.DiagReachabilityBudgetExceeded:            {ProjectCauseSearch, true},
 	domain.DiagReachabilitySourceLoadFailed:          {ProjectCauseSearch, false},

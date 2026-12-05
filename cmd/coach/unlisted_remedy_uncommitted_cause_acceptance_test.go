@@ -22,7 +22,7 @@ var _ = Describe("a rescan after an uncommitted tsconfig edit says the cause is 
 		Expect(causes).To(ContainSubstring("so an uncommitted tsconfig edit leaves this cause unchanged: commit the new or edited file before you rerun, or rerun with --worktree, which reads uncommitted edits."), "%s", causes)
 	})
 
-	It("says for a tsconfig that lists JavaScript that an uncommitted tsconfig edit leaves the cause unchanged, and that with allowJs off a TypeScript file importing the JavaScript can fail to compile", func() {
+	It("offers a tsconfig that lists JavaScript no tsconfig edit, so it carries no caveat about an uncommitted one or about allowJs", func() {
 		repo := newTempGitRepo()
 		commitFile(repo, "package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
 		commitFile(repo, "app/tsconfig.json", `{"compilerOptions":{"module":"esnext","moduleResolution":"bundler","allowJs":true,"noEmit":true},"include":["**/*"]}`+"\n")
@@ -33,8 +33,8 @@ var _ = Describe("a rescan after an uncommitted tsconfig edit says the cause is 
 
 		causes := strings.Join(decodeCoachReport(scanTypeScriptBaseline(repo)).IncompleteCauses, "\n")
 		Expect(causes).To(ContainSubstring("project_sources_listed_not_analysed"), "the fixture must list JavaScript: %s", causes)
-		Expect(causes).To(ContainSubstring("so an uncommitted tsconfig edit leaves this cause unchanged: commit the change and rerun, or rerun with --worktree, which reads uncommitted edits."), "%s", causes)
-		Expect(causes).To(ContainSubstring("with allowJs off, a TypeScript file that imports the JavaScript can fail to compile"), "%s", causes)
+		Expect(causes).NotTo(ContainSubstring("uncommitted tsconfig edit"), "the cause offers no tsconfig edit: %s", causes)
+		Expect(causes).NotTo(ContainSubstring("allowJs"), "%s", causes)
 	})
 
 	It("clears the listed-JavaScript cause on a plain rescan after the policy's roots are narrowed uncommitted, because the policy is read from disk", func() {
