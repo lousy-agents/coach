@@ -57,7 +57,7 @@ func (s *goReachabilitySourceSearch) collectRoot(ctx context.Context, loaded *lo
 			s.diagnostics = append(s.diagnostics, Diagnostic{Code: DiagReachabilityBudgetExceeded, Path: root.dir})
 			return true
 		}
-		if hasRouteHandlerSignature(fn.Signature, handlerSigs) {
+		if hasRouteHandlerSignature(fn.Signature, handlerSigs) && !declaredByRouteHandlerPackage(fn) {
 			s.seen[graphNodeID(fn)] = true
 		}
 	}

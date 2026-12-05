@@ -2,6 +2,7 @@ package projectmodel
 
 import (
 	"go/types"
+	"strings"
 
 	"golang.org/x/tools/go/packages"
 	"golang.org/x/tools/go/ssa"
@@ -39,6 +40,20 @@ func handlerFuncSignature(prog *ssa.Program, pkgs []*packages.Package, pkgPath s
 		return nil
 	}
 	return obj.Type().Underlying()
+}
+
+// declaredByRouteHandlerPackage reports a function that net/http, gin or echo declares itself, or a package under one of
+// them declares, such as gin's Logger literal or echo's middleware. With the framework's module under the roots, as a fork
+// wired in through replace, these are local functions with a handler's signature, but they are the framework's, not a route
+// the project serves; taking one as a source would withhold project_layer_bypass_no_sources for the whole project.
+func declaredByRouteHandlerPackage(fn *ssa.Function) bool {
+	path := writtenPackagePath(fn)
+	for _, handlerPackage := range routeHandlerPackages {
+		if path == handlerPackage || strings.HasPrefix(path, handlerPackage+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 func hasRouteHandlerSignature(sig *types.Signature, handlerSigs []types.Type) bool {
