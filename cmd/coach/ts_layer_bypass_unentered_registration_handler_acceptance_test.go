@@ -18,6 +18,9 @@ const handlerLikeClients = "declare const client: { get(url: string, options?: u
 	"declare const cache: { get(key: string, fallback: number): number };\ndeclare const loose: any;\ndeclare const emitter: { on(event: string, listener: () => void): void };\n" +
 	"const base: string = String(process.argv[2]);\ndeclare const url: string;\ndeclare const body: object;\n"
 
+const handlerLikeAuth = "function auth(req: unknown, res: unknown, next: () => void): void {\n  next();\n}\n" +
+	"const chain = [auth, h];\ndeclare const typedChain: Array<(req: unknown) => void>;\ndeclare const numbers: number[];\n"
+
 var _ = Describe("a call that hands the framework nothing to run is not an unread route handler (#1265 B1)", Label("ts-project-backend"), func() {
 	BeforeEach(func() {
 		skipWithoutRealTypeScriptCompiler()
@@ -82,7 +85,7 @@ var _ = Describe("a call that hands the framework nothing to run is not an unrea
 		func(registration string) {
 			read := scan(unenteredGapHead+"declare const server: any;\nconst base: string = String(process.argv[2]);\n"+
 				"function h(req: unknown, res: unknown): void {\n  console.log(req, res);\n}\nconst bound = (req: unknown, res: unknown): void => {\n  console.log(req, res);\n};\n"+
-				"function makeAuth(): (req: unknown, res: unknown) => void {\n  return h;\n}\n"+registration, nil)
+				"function makeAuth(): (req: unknown, res: unknown) => void {\n  return h;\n}\n"+handlerLikeAuth+registration, nil)
 
 			Expect(read.unresolvedHandlerGaps).To(Equal(1), "%+v", read.report.ProjectCoverage.Diagnostics)
 			Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
@@ -100,7 +103,56 @@ var _ = Describe("a call that hands the framework nothing to run is not an unrea
 		Entry("an object whose handler is a shorthand name bound to a function", "const handler = h;\nserver.get(\"/x\", { handler });\n"),
 		Entry("a computed path and a named function", "server.get(base + \"/x\", h);\n"),
 		Entry("a computed path and an object with a handler", "server.get(base + \"/x\", { handler: h });\n"),
+		Entry("an array holding a middleware and a handler", "server.get(\"/x\", [auth, h]);\n"),
+		Entry("a spread of a const array of functions", "server.get(\"/x\", ...chain);\n"),
+		Entry("a spread of a typed array whose elements are callable", "server.get(\"/x\", ...typedChain);\n"),
+		Entry("a spread of an array literal holding a handler", "server.get(\"/x\", ...[auth, h]);\n"),
+		Entry("an object whose handler is an array holding a handler", "server.get(\"/x\", { handler: [h] });\n"),
+		Entry("a handler asserted to any", "server.get(\"/x\", h as any);\n"),
+		Entry("a handler in parentheses", "server.get(\"/x\", (h));\n"),
+		Entry("a handler with a non-null assertion", "server.get(\"/x\", h!);\n"),
+		Entry("a handler under satisfies", "server.get(\"/x\", h satisfies (req: unknown, res: unknown) => void);\n"),
+		Entry("nested arrays holding a handler", "server.get(\"/x\", [[auth], [h]]);\n"),
+		Entry("an array holding a handler asserted to any", "server.get(\"/x\", [auth, h as any]);\n"),
+		Entry("an array on a computed path", "server.get(base + \"/x\", [auth, h]);\n"),
+		Entry("an array on an element-access method", "server[\"get\"](\"/x\", [auth, h]);\n"),
 	)
+
+	It("an array of handlers on an optional-chained receiver raises the gap", func() {
+		read := scan(unenteredGapHead+"declare const maybe: { get(path: string, ...handlers: unknown[]): void } | undefined;\n"+
+			"function h(req: unknown, res: unknown): void {\n  console.log(req, res);\n}\n"+handlerLikeAuth+"maybe?.get(\"/x\", [auth, h]);\n", nil)
+
+		Expect(read.unresolvedHandlerGaps).To(Equal(1), "%+v", read.report.ProjectCoverage.Diagnostics)
+		Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+		Expect(read.strictExit).To(Equal(0))
+		Expect(read.allClear).To(BeFalse())
+	})
+
+	DescribeTable("an array or spread that holds nothing callable hands the framework nothing to run",
+		func(call string) {
+			read := scan(handlerLikeHead+handlerLikeClients+"const headers = [1, 2];\n"+call, nil)
+
+			Expect(read.unresolvedHandlerGaps).To(Equal(0), "%+v", read.report.ProjectCoverage.Diagnostics)
+			Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"))
+			Expect(read.allClear).To(BeTrue(), "a computed URL with nothing callable after it is not counted")
+			Expect(read.strictExit).To(Equal(0))
+			Expect(read.strictExempt).To(BeFalse())
+		},
+		Entry("an array of numbers", "client.get(base + \"/u\", [1, 2]);\n"),
+		Entry("a spread of an array of numbers", "client.get(base + \"/u\", ...headers);\n"),
+		Entry("an empty array", "client.get(base + \"/u\", []);\n"),
+		Entry("nested arrays of numbers", "client.get(base + \"/u\", [[1], [2]]);\n"),
+		Entry("an array of objects with no handler", "client.get(base + \"/u\", [{ headers: {} }]);\n"),
+	)
+
+	It("an array that holds nothing callable on an untraced receiver raises no gap and an empty array does not count", func() {
+		for _, registration := range []string{"server.get(\"/x\", []);\n", "server.get(\"/x\", [1, 2]);\n", "server.get(\"/x\", ...numbers);\n", "server.get(\"/x\", [[], []]);\n"} {
+			read := scan(unenteredGapHead+"declare const server: any;\ndeclare const numbers: number[];\n"+registration, nil)
+
+			Expect(read.unresolvedHandlerGaps).To(Equal(0), "%s: %+v", registration, read.report.ProjectCoverage.Diagnostics)
+			Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"), registration)
+		}
+	})
 
 	It("a handler imported from another file raises the gap on an untraced receiver", func() {
 		read := scan(unenteredGapHead+"import { imported } from \"./imported\";\ndeclare const server: any;\nserver.get(\"/x\", imported);\n",
