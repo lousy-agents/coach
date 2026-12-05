@@ -289,11 +289,13 @@ var _ = Describe("coach codesignal --project-language typescript reads a handler
 		expectIncomplete(report, exitCode, 1)
 	})
 
-	DescribeTable("records one gap per import(), not one per handler that reaches it",
+	DescribeTable("records one gap per import(), not one per handler that reaches it, and counts neither handler's registration as searched",
 		func(files map[string]string) {
 			report, exitCode := scan(files)
 
 			expectIncomplete(report, exitCode, 1)
+			Expect(report.ProjectCoverage.Counts).To(HaveKeyWithValue("route_registrations", 2), "%+v", report.ProjectCoverage.Counts)
+			Expect(report.ProjectCoverage.Counts["route_registrations_searched"]).To(Equal(0), "%+v", report.ProjectCoverage.Counts)
 		},
 		Entry("a helper module with one import() imported by two registering files (G4)", map[string]string{
 			"pkg/util/users.ts":  coveredImportUsersModule,

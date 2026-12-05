@@ -47,6 +47,7 @@ function handleCallInSource(
   const gap = classifyCalleeGap(call, project, snapshot, compiler);
   if (gap) {
     const { code, message } = gapDiagnosticInfo(gap);
+    acc.recordUncleanSource(sourceId);
     const behind = gap === "dynamic_import" ? dynamicImportBehind(call, project, compiler.ast) : undefined;
     if (behind) acc.recordGap(code, DYNAMIC_IMPORT_IN_SEARCHED_CODE, behind, behind.getSourceFile(), snapshot);
     else acc.recordGap(code, message, call, sf, snapshot);

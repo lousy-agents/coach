@@ -6,14 +6,17 @@ export declare class ReachabilityAccumulator {
     readonly facts: ReachabilityFactWire[];
     readonly diagnostics: Diagnostic[];
     readonly seenSources: Set<string>;
+    registrations: number;
+    searchedRegistrations: number;
+    readonly uncleanSources: Set<string>;
     private readonly factKeys;
     private readonly seenGapSites;
-    private readonly searchedFiles;
-    constructor(seenSources: Set<string>, factKeys: Set<string>, seenGapSites: Set<string>);
+    constructor(seenSources: Set<string>, factKeys: Set<string>, seenGapSites: Set<string>, uncleanSources?: Set<string>);
     noteSource(sourceId: string): boolean;
-    /** Whether path is new to the files scanned for code searched on a handler's behalf, noting it if so. */
-    noteSearchedFile(path: string): boolean;
     recordFact(sourceId: string, sinkId: string): void;
+    recordUncleanSource(sourceId: string): void;
+    recordRegistration(): void;
+    recordSearchedRegistration(): void;
     /** Records a gap once per code, site and statement, so two different statements at one site, such as an unentered handler's
      * and a searched handler's dynamic import, are both kept. */
     recordGap(code: string, message: string, node: astns.Node, sf: astns.SourceFile, snapshot: ProjectSnapshot): void;

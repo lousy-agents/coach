@@ -7,7 +7,8 @@ export declare const DYNAMIC_IMPORT_IN_SEARCHED_CODE = "a dynamic import() in th
 /**
  * Records the dynamic-import gap at every import() in the first-party code searched for a handler: the file that registers it,
  * the file that declares it, and every first-party module those import statically, transitively. Where the imported value goes
- * is not tracked, so an import() whose result reaches the handler through any holder, cast or member is counted.
+ * is not tracked, so an import() whose result reaches the handler through any holder, cast or member is counted. It says whether
+ * that code holds any import(), so each handler that reaches one is known not to be clean, however many handlers share it.
  */
-export declare function recordDynamicImportsInSearchedCode(files: readonly astns.SourceFile[], project: Project, snapshot: ProjectSnapshot, acc: ReachabilityAccumulator, compiler: AstCompiler): void;
+export declare function recordDynamicImportsInSearchedCode(files: readonly astns.SourceFile[], project: Project, snapshot: ProjectSnapshot, acc: ReachabilityAccumulator, compiler: AstCompiler): boolean;
 //# sourceMappingURL=reachability-searched-imports.d.ts.map

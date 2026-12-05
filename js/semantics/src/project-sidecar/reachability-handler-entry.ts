@@ -9,7 +9,10 @@ import { recordDynamicImportsInSearchedCode } from "./reachability-searched-impo
 import { walkSourceForReachability } from "./reachability-walk.js";
 import type { ProjectSnapshot } from "./vfs.js";
 
-/** Enters one handler node a registration hands the search: walks the function it names, or records why it could not. */
+/**
+ * Enters one handler node a registration hands the search: walks the function it names, or records why it could not. It says
+ * the id of the source it entered, or undefined when it did not enter one.
+ */
 export function enterHandler(
   handler: astns.Node,
   sf: astns.SourceFile,
@@ -17,15 +20,17 @@ export function enterHandler(
   snapshot: ProjectSnapshot,
   acc: ReachabilityAccumulator,
   compiler: AstCompiler,
-): void {
+): string | undefined {
   const fn = resolveHandlerFunction(handler, project, compiler);
   if (fn) {
     const sourceId = functionSourceId(fn, snapshot);
     if (sourceId && acc.noteSource(sourceId)) {
       walkSourceForReachability(fn, sourceId, acc, snapshot, project, compiler);
     }
-    recordDynamicImportsInSearchedCode([sf, fn.getSourceFile()], project, snapshot, acc, compiler);
-    return;
+    if (sourceId && recordDynamicImportsInSearchedCode([sf, fn.getSourceFile()], project, snapshot, acc, compiler)) {
+      acc.recordUncleanSource(sourceId);
+    }
+    return sourceId;
   }
   if (containsDynamicImport(handler, compiler.ast)) {
     acc.recordGap(
@@ -35,7 +40,7 @@ export function enterHandler(
       sf,
       snapshot,
     );
-    return;
+    return undefined;
   }
   acc.recordGap(
     GAP_UNRESOLVED_HANDLER,
@@ -44,6 +49,7 @@ export function enterHandler(
     sf,
     snapshot,
   );
+  return undefined;
 }
 
 /**

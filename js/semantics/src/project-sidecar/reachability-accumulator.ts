@@ -18,12 +18,15 @@ export class ReachabilityAccumulator {
   readonly facts: ReachabilityFactWire[] = [];
   readonly diagnostics: Diagnostic[] = [];
   readonly seenSources: Set<string>;
+  registrations = 0;
+  searchedRegistrations = 0;
+  readonly uncleanSources: Set<string>;
   private readonly factKeys: Set<string>;
   private readonly seenGapSites: Set<string>;
-  private readonly searchedFiles = new Set<string>();
 
-  constructor(seenSources: Set<string>, factKeys: Set<string>, seenGapSites: Set<string>) {
+  constructor(seenSources: Set<string>, factKeys: Set<string>, seenGapSites: Set<string>, uncleanSources: Set<string> = new Set()) {
     this.seenSources = seenSources;
+    this.uncleanSources = uncleanSources;
     this.factKeys = factKeys;
     this.seenGapSites = seenGapSites;
   }
@@ -31,13 +34,6 @@ export class ReachabilityAccumulator {
   noteSource(sourceId: string): boolean {
     if (this.seenSources.has(sourceId)) return false;
     this.seenSources.add(sourceId);
-    return true;
-  }
-
-  /** Whether path is new to the files scanned for code searched on a handler's behalf, noting it if so. */
-  noteSearchedFile(path: string): boolean {
-    if (this.searchedFiles.has(path)) return false;
-    this.searchedFiles.add(path);
     return true;
   }
 
@@ -56,6 +52,18 @@ export class ReachabilityAccumulator {
       algorithm_version: REACHABILITY_ALGORITHM,
       backend: REACHABILITY_BACKEND,
     });
+  }
+
+  recordUncleanSource(sourceId: string): void {
+    this.uncleanSources.add(sourceId);
+  }
+
+  recordRegistration(): void {
+    this.registrations += 1;
+  }
+
+  recordSearchedRegistration(): void {
+    this.searchedRegistrations += 1;
   }
 
   /** Records a gap once per code, site and statement, so two different statements at one site, such as an unentered handler's

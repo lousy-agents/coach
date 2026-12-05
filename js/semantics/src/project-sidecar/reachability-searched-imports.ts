@@ -12,10 +12,19 @@ import { toVirtualPath, type ProjectSnapshot } from "./vfs.js";
 export const DYNAMIC_IMPORT_IN_SEARCHED_CODE =
   "a dynamic import() in the code searched for a route handler loads a module the search does not follow, so that handler's search is incomplete";
 
+/** What one file contributes to the code searched for a handler: the import() calls it holds and the files it imports statically. */
+interface SearchedFile {
+  dynamicImports: astns.CallExpression[];
+  imports: astns.SourceFile[];
+}
+
+const searchedFilesByRun = new WeakMap<ReachabilityAccumulator, Map<string, SearchedFile>>();
+
 /**
  * Records the dynamic-import gap at every import() in the first-party code searched for a handler: the file that registers it,
  * the file that declares it, and every first-party module those import statically, transitively. Where the imported value goes
- * is not tracked, so an import() whose result reaches the handler through any holder, cast or member is counted.
+ * is not tracked, so an import() whose result reaches the handler through any holder, cast or member is counted. It says whether
+ * that code holds any import(), so each handler that reaches one is known not to be clean, however many handlers share it.
  */
 export function recordDynamicImportsInSearchedCode(
   files: readonly astns.SourceFile[],
@@ -23,19 +32,34 @@ export function recordDynamicImportsInSearchedCode(
   snapshot: ProjectSnapshot,
   acc: ReachabilityAccumulator,
   compiler: AstCompiler,
-): void {
+): boolean {
+  const cache = searchedFilesByRun.get(acc) ?? new Map<string, SearchedFile>();
+  searchedFilesByRun.set(acc, cache);
+  const visited = new Set<string>();
   const pending = [...files];
+  let found = false;
   for (let sf = pending.pop(); sf !== undefined; sf = pending.pop()) {
-    if (!acc.noteSearchedFile(sf.path)) continue;
-    const file = sf;
-    const visit = (node: astns.Node): void => {
-      if (isDynamicImport(node, compiler.ast)) acc.recordGap(GAP_DYNAMIC_IMPORT, DYNAMIC_IMPORT_IN_SEARCHED_CODE, node, file, snapshot);
-      const imported = staticallyImportedFile(node, file, project, snapshot, compiler.ast);
-      if (imported) pending.push(imported);
-      node.forEachChild(visit);
-    };
-    visit(sf);
+    if (visited.has(sf.path)) continue;
+    visited.add(sf.path);
+    const searched = cache.get(sf.path) ?? readSearchedFile(sf, project, snapshot, compiler.ast);
+    cache.set(sf.path, searched);
+    for (const dynamicImport of searched.dynamicImports) acc.recordGap(GAP_DYNAMIC_IMPORT, DYNAMIC_IMPORT_IN_SEARCHED_CODE, dynamicImport, sf, snapshot);
+    found ||= searched.dynamicImports.length > 0;
+    pending.push(...searched.imports);
   }
+  return found;
+}
+
+function readSearchedFile(sf: astns.SourceFile, project: Project, snapshot: ProjectSnapshot, ast: typeof astns): SearchedFile {
+  const searched: SearchedFile = { dynamicImports: [], imports: [] };
+  const visit = (node: astns.Node): void => {
+    if (isDynamicImport(node, ast)) searched.dynamicImports.push(node);
+    const imported = staticallyImportedFile(node, sf, project, snapshot, ast);
+    if (imported) searched.imports.push(imported);
+    node.forEachChild(visit);
+  };
+  visit(sf);
+  return searched;
 }
 
 function staticallyImportedFile(
