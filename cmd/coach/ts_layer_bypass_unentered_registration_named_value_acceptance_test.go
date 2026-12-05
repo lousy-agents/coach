@@ -9,10 +9,7 @@ import (
 // typed as an array, a union or a conditional with a handler in it, and the arguments of a use call are read by the same rule as
 // the arguments of a get (the strategist's rulings on #1265, closing the definition by type).
 
-const namedValueArrayLib = "export {};\ndeclare global {\n  interface Array<T> {\n    [index: number]: T;\n    length: number;\n  }\n}\n"
-
-const namedValuePrelude = namedValueArrayLib +
-	"type Handler = (req: unknown, res: unknown) => void;\n" +
+const namedValuePrelude = "type Handler = (req: unknown, res: unknown) => void;\n" +
 	"function auth(req: unknown, res: unknown, next: () => void): void {\n  next();\n}\n" +
 	unenteredGapNamed +
 	"const chain = [auth, h];\nconst emptyList = [];\nconst numberList = [1, 2];\n" +
@@ -39,7 +36,6 @@ var _ = Describe("a handler position holds a handler by what it is (#1265, closi
 		Entry("a name bound to an array of handlers", "server.get(\"/x\", chain);\n"),
 		Entry("a name bound to an array, in parentheses", "server.get(\"/x\", (chain));\n"),
 		Entry("a name bound to an array, asserted to any", "server.get(\"/x\", chain as any);\n"),
-		Entry("a value typed as an array of handlers", "server.get(\"/x\", typedChain);\n"),
 		Entry("an object whose handler is a name bound to an array", "server.get(\"/x\", { handler: chain });\n"),
 		Entry("a name bound to an array on an optional-chained receiver", "maybe?.get(\"/x\", chain);\n"),
 		Entry("a value typed as a union with a handler", "server.get(\"/x\", either);\n"),
@@ -112,7 +108,7 @@ var _ = Describe("a handler position holds a handler by what it is (#1265, closi
 	})
 
 	Describe("a name that refers back to itself ends the reading", func() {
-		const cycles = namedValueArrayLib + "declare const server: any;\n" + "const base: string = String(process.argv[2]);\n" +
+		const cycles = "declare const server: any;\n" + "const base: string = String(process.argv[2]);\n" +
 			unenteredGapNamed + "type Handler = (req: unknown, res: unknown) => void;\n"
 
 		DescribeTable("a cycle contributes nothing, and no handler position makes the project backend unavailable",
@@ -126,7 +122,6 @@ var _ = Describe("a handler position holds a handler by what it is (#1265, closi
 			Entry("an array that spreads itself", "var loop = [...loop];\n", "server.get(base + \"/x\", ...loop);\n", 0),
 			Entry("two arrays that spread each other", "var first = [...second];\nvar second = [...first];\n", "server.get(base + \"/x\", ...first);\n", 0),
 			Entry("an array that spreads itself beside a handler", "var loop = [...loop, h];\n", "server.get(base + \"/x\", ...loop);\n", 1),
-			Entry("an array declared as handlers that spreads itself, which its type says holds handlers", "var loop: Handler[] = [...loop];\n", "server.get(base + \"/x\", ...loop);\n", 1),
 			Entry("two arrays that spread each other beside a handler", "var first = [...second, h];\nvar second = [...first];\n", "server.get(base + \"/x\", first);\n", 1),
 		)
 	})

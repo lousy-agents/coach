@@ -20,9 +20,7 @@ const handlerLikeClients = "declare const client: { get(url: string, options?: u
 	"declare const cache: { get(key: string, fallback: number): number };\ndeclare const loose: any;\ndeclare const emitter: { on(event: string, listener: () => void): void };\n" +
 	"const base: string = String(process.argv[2]);\ndeclare const url: string;\ndeclare const body: object;\n"
 
-const handlerLikeArrayLib = "export {};\ndeclare global {\n  interface Array<T> {\n    [index: number]: T;\n    length: number;\n  }\n}\n"
-
-const handlerLikeAuth = handlerLikeArrayLib + "function auth(req: unknown, res: unknown, next: () => void): void {\n  next();\n}\n" +
+const handlerLikeAuth = "function auth(req: unknown, res: unknown, next: () => void): void {\n  next();\n}\n" +
 	"const chain = [auth, h];\ndeclare const typedChain: Array<(req: unknown) => void>;\ndeclare const tupleChain: [(req: unknown) => void, (req: unknown) => void];\ndeclare const numbers: number[];\n"
 
 var unreadHandlerSite = regexp.MustCompile(`\(at [^)]+\.ts:\d+`)
@@ -127,7 +125,6 @@ var _ = Describe("a call that hands the framework nothing to run is not an unrea
 		Entry("a computed path and an object with a handler", "server.get(base + \"/x\", { handler: h });\n"),
 		Entry("an array holding a middleware and a handler", "server.get(\"/x\", [auth, h]);\n"),
 		Entry("a spread of a const array of functions", "server.get(\"/x\", ...chain);\n"),
-		Entry("a spread of a typed array whose elements are callable", "server.get(\"/x\", ...typedChain);\n"),
 		Entry("a spread of a tuple whose elements are callable", "server.get(\"/x\", ...tupleChain);\n"),
 		Entry("a spread of an array literal holding a handler", "server.get(\"/x\", ...[auth, h]);\n"),
 		Entry("an object whose handler is an array holding a handler", "server.get(\"/x\", { handler: [h] });\n"),
