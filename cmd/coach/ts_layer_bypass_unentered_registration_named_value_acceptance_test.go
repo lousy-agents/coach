@@ -36,6 +36,7 @@ var _ = Describe("a handler position holds a handler by what it is (#1265, closi
 		Entry("a name bound to an array of handlers", "server.get(\"/x\", chain);\n"),
 		Entry("a name bound to an array, in parentheses", "server.get(\"/x\", (chain));\n"),
 		Entry("a name bound to an array, asserted to any", "server.get(\"/x\", chain as any);\n"),
+		Entry("a value typed as an array of handlers", "server.get(\"/x\", typedChain);\n"),
 		Entry("an object whose handler is a name bound to an array", "server.get(\"/x\", { handler: chain });\n"),
 		Entry("a name bound to an array on an optional-chained receiver", "maybe?.get(\"/x\", chain);\n"),
 		Entry("a value typed as a union with a handler", "server.get(\"/x\", either);\n"),
@@ -122,6 +123,7 @@ var _ = Describe("a handler position holds a handler by what it is (#1265, closi
 			Entry("an array that spreads itself", "var loop = [...loop];\n", "server.get(base + \"/x\", ...loop);\n", 0),
 			Entry("two arrays that spread each other", "var first = [...second];\nvar second = [...first];\n", "server.get(base + \"/x\", ...first);\n", 0),
 			Entry("an array that spreads itself beside a handler", "var loop = [...loop, h];\n", "server.get(base + \"/x\", ...loop);\n", 1),
+			Entry("an array declared as handlers that spreads itself, which its type says holds handlers", "var loop: Handler[] = [...loop];\n", "server.get(base + \"/x\", ...loop);\n", 1),
 			Entry("two arrays that spread each other beside a handler", "var first = [...second, h];\nvar second = [...first];\n", "server.get(base + \"/x\", first);\n", 1),
 		)
 	})

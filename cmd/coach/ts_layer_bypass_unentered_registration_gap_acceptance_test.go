@@ -389,7 +389,11 @@ type unenteredGapReading struct {
 
 func unenteredGapScan(source string, extra map[string]string) unenteredGapReading {
 	GinkgoHelper()
-	repo := unenteredGapRepo(source, extra)
+	return unenteredGapReadRepo(unenteredGapRepo(source, extra))
+}
+
+func unenteredGapReadRepo(repo string) unenteredGapReading {
+	GinkgoHelper()
 	base := []string{"--project-config", "project.json", "--project-language", "typescript"}
 	text, _, defaultExit := runCoachCodesignalBaselineRaw(repo, append(base, "--format=text")...)
 	strictText, _, strictExit := runCoachCodesignalBaselineRaw(repo, append(base, "--format=text", "--fail-on-incomplete-coverage")...)
