@@ -24,7 +24,7 @@ export function enterHandler(
     if (sourceId && acc.noteSource(sourceId)) {
       walkSourceForReachability(fn, sourceId, acc, snapshot, project, compiler);
     }
-    recordDynamicImportsInSearchedCode(sf, project, snapshot, acc, compiler);
+    recordDynamicImportsInSearchedCode([sf, fn.getSourceFile()], project, snapshot, acc, compiler);
     return;
   }
   if (containsDynamicImport(handler, compiler.ast)) {

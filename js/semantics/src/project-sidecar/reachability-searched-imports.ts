@@ -9,23 +9,22 @@ import { GAP_DYNAMIC_IMPORT } from "./reachability-registry.js";
 import type { AstCompiler } from "./reachability-types.js";
 import { toVirtualPath, type ProjectSnapshot } from "./vfs.js";
 
-const DYNAMIC_IMPORT_IN_SEARCHED_CODE =
+export const DYNAMIC_IMPORT_IN_SEARCHED_CODE =
   "a dynamic import() in the code searched for a route handler loads a module the search does not follow, so that handler's search is incomplete";
 
 /**
- * Records the dynamic-import gap at every import() in the first-party code searched for a handler: the file that registers it
- * and every first-party module it imports statically, transitively, which includes the file that declares the handler. Where
- * the imported value goes is not tracked, so an import() whose result reaches the handler through any holder, cast or member
- * is counted.
+ * Records the dynamic-import gap at every import() in the first-party code searched for a handler: the file that registers it,
+ * the file that declares it, and every first-party module those import statically, transitively. Where the imported value goes
+ * is not tracked, so an import() whose result reaches the handler through any holder, cast or member is counted.
  */
 export function recordDynamicImportsInSearchedCode(
-  registrationFile: astns.SourceFile,
+  files: readonly astns.SourceFile[],
   project: Project,
   snapshot: ProjectSnapshot,
   acc: ReachabilityAccumulator,
   compiler: AstCompiler,
 ): void {
-  const pending = [registrationFile];
+  const pending = [...files];
   for (let sf = pending.pop(); sf !== undefined; sf = pending.pop()) {
     if (!acc.noteSearchedFile(sf.path)) continue;
     const file = sf;

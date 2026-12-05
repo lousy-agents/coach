@@ -1,6 +1,7 @@
 import { classifyCalleeGap, dynamicImportBehind, gapDiagnosticInfo } from "./reachability-gaps.js";
 import { isUnfollowedLocalCallee, sinkIdForDeclaration } from "./reachability-sink.js";
 import { GAP_LOCAL_CALL_NOT_FOLLOWED } from "./reachability-registry.js";
+import { DYNAMIC_IMPORT_IN_SEARCHED_CODE } from "./reachability-searched-imports.js";
 export function walkSourceForReachability(fn, sourceId, acc, snapshot, project, compiler) {
     if (!fn.body)
         return;
@@ -25,7 +26,10 @@ function handleCallInSource(call, sourceId, sf, project, snapshot, acc, compiler
     if (gap) {
         const { code, message } = gapDiagnosticInfo(gap);
         const behind = gap === "dynamic_import" ? dynamicImportBehind(call, project, compiler.ast) : undefined;
-        acc.recordGap(code, message, behind ?? call, behind?.getSourceFile() ?? sf, snapshot);
+        if (behind)
+            acc.recordGap(code, DYNAMIC_IMPORT_IN_SEARCHED_CODE, behind, behind.getSourceFile(), snapshot);
+        else
+            acc.recordGap(code, message, call, sf, snapshot);
         return;
     }
     if (declNode && isUnfollowedLocalCallee(declNode, snapshot, compiler.ast)) {
