@@ -32,7 +32,7 @@ func TestTheListedJavaScriptLimitOffersNoRouteAndNoCommand(t *testing.T) {
 			t.Errorf("the listed-JavaScript limit must offer no route and no command, but names %q: %q", offered, msg)
 		}
 	}
-	if !strings.Contains(msg, "converting it to TypeScript is the only change that covers it") {
+	if !strings.Contains(msg, "converting that JavaScript to TypeScript is the only change that covers it") {
 		t.Errorf("the listed-JavaScript limit must name converting the file to TypeScript as the only change that covers it: %q", msg)
 	}
 }

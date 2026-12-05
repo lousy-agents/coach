@@ -49,7 +49,7 @@ const DiagSourcesListedNotAnalysed = "project_sources_listed_not_analysed"
 // ListedJavaScriptLimit ends the message of DiagSourcesListedNotAnalysed. It states the limit and the one change that covers
 // the files, and offers no command and no configuration edit: a tsconfig.json change that takes a file out of what the
 // scan reports leaves the file in the program, or in the build, so it is not a way to cover it.
-const ListedJavaScriptLimit = "Coach does not analyse JavaScript, so coverage stays incomplete while JavaScript is part of the project, and converting it to TypeScript is the only change that covers it."
+const ListedJavaScriptLimit = "Coach does not analyse JavaScript, so coverage stays incomplete while JavaScript is part of the project, and converting that JavaScript to TypeScript is the only change that covers it."
 
 // DiagTestSourcesListedNotAnalysed is informational: under --scope production, JavaScript test files that a project
 // lists are outside the scan, and --scope all would count them as DiagSourcesListedNotAnalysed. It never changes

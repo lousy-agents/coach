@@ -713,7 +713,7 @@ directory with the same exclude (`cfg/.`) behaves differently: a first-party sou
 
 The message offers no command and no configuration edit. It names the first three
 files and says that Coach does not analyse JavaScript, so coverage stays incomplete
-while JavaScript is part of the project, and that converting it to TypeScript is the
+while JavaScript is part of the project, and that converting that JavaScript to TypeScript is the
 only change that covers it. A change to what a `tsconfig.json` lists, to `allowJs` or
 to the policy's `roots` changes what the scan reports, or what the build does, and
 does not cover the file: an `include` or an `exclude` leaves a file that an import
