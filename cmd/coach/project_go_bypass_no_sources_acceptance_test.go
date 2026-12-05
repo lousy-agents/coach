@@ -50,6 +50,7 @@ var _ = Describe("coach codesignal does not read a Go layer-bypass search that e
 
 		Expect(screen).To(ContainSubstring("project_layer_bypass_no_sources"), "stderr: %s\n%s", stderr, text)
 		Expect(screen).To(ContainSubstring("func(http.ResponseWriter, *http.Request)"), "%s", text)
+		Expect(screen).To(ContainSubstring("not evaluated: architecture.layer_bypass"), "the search entered nothing, so it read nothing part way: %s", text)
 		Expect(screen).NotTo(ContainSubstring("layer-bypass search: follows"), "no call was followed: %s", text)
 		Expect(screen).NotTo(ContainSubstring("project coverage: complete\n"), "%s", text)
 		Expect(screen).NotTo(ContainSubstring("no direct bypass found"))
