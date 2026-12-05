@@ -40,7 +40,7 @@ coach codesignal --baseline --project-config .lousy-agents/coach.json --project-
 
 `expected.json` records the comparable identity as the `semantic_key`: `architecture.layer_bypass:services:file:src/routes/users.ts#exportUsersHandler->(PrismaClient).findMany`. The anchors are zero-width, so the line fields are informative only.
 
-## Measured on main (10b78297)
+## Measured on main (9ea6c36d)
 
 Measured 2026-12-05 against the fixture as committed, materialized as above, with the `@prisma/client` file dependency in place.
 
@@ -56,6 +56,10 @@ Measured 2026-12-05 against the fixture as committed, materialized as above, wit
 ### Known miss
 
 The planted bypass is not reported. The project reports complete, and no diagnostic names the handler or the sink. A local `App` interface with the same route and sink shape is reported, so the miss depends on the Express receiver type, not on the sink.
+
+## Expected after #1192
+
+After #1192, Coach names the cause for this app: route handlers on Express apps are not read in this release, because the framework's types are not visible to the analysis. Coach reports the layer-bypass search incomplete and names the unread registrations. `--fail-on-incomplete-coverage` exits 0 for that cause and prints a line saying the flag did not fail on it. The planted bypass stays a known miss. `expected.json` holds the measured state on main and the target state after the next-release items, which is not yet measured.
 
 ## Caveats
 

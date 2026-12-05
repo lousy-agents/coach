@@ -2,9 +2,27 @@
   "id": "reference-express-app",
   "name": "Express reference application with one planted layer bypass",
   "status": "known_miss",
-  "expect_incomplete": false,
   "policy": ".lousy-agents/coach.json",
   "required_layer": "services",
+  "measured_on_main": {
+    "sha": "9ea6c36de5480a18867b1017d5c9c86efa136f0f",
+    "project_coverage_complete": true,
+    "route_registrations": 6,
+    "route_registrations_searched": 0,
+    "signals": 0,
+    "exit_default": 0,
+    "exit_fail_on_incomplete_coverage": 0,
+    "planted_bypass": "known miss: not reported"
+  },
+  "expected_after_1265": {
+    "measured_on_main": false,
+    "source": "worker-1's measurement; replace with measured values when #1262 or #1265 merges second",
+    "project_coverage_complete": false,
+    "route_registrations": 7,
+    "route_registrations_searched": 0,
+    "exit_fail_on_incomplete_coverage": 0,
+    "strict_exception_line_printed": true
+  },
   "expected_finding": {
     "rule_id": "architecture.layer_bypass",
     "source": {
@@ -25,7 +43,12 @@
     },
     "bypasses": "services",
     "semantic_key": "architecture.layer_bypass:services:file:src/routes/users.ts#exportUsersHandler->(PrismaClient).findMany",
+    "semantic_key_status": "next-release target; no binary measured in this PR reports it",
     "anchors": "zero-width: the line fields above are informative only; the semantic_key is the comparable identity"
+  },
+  "known_miss": {
+    "measured_on": "main 9ea6c36d (committed tree 1ede01eb materialized with npm ci --ignore-scripts)",
+    "reason": "The receivers app (from express()) and usersRouter (from express.Router()) are typed any on main, because the Express types are not in the snapshot the sidecar reads (it does not read node_modules). A registration on an any receiver is counted but never entered, so exportUsersHandler is never searched and the bypass is not reported. The mount app.use(\"/users\", usersRouter) is counted and never entered, because use is not a registration method."
   },
   "expected_clean": [
     "GET /users/ (listUsersHandler, through services)",
@@ -33,5 +56,5 @@
     "GET /users/:id (through services)",
     "GET /health (no data-layer call)"
   ],
-  "note": "The planted bypass is expected to be reported. On main 10b78297 it is not: the project reports complete, and no diagnostic names the handler or the sink. See README.md, 'Known miss'."
+  "note": "The planted bypass is expected to be reported. On main it is a known miss (see known_miss). measured_on_main is the state of main 9ea6c36d; expected_after_1265 is the target after the next-release items and is not yet measured. README.md, 'Expected after #1192', gives the state after #1192."
 }
