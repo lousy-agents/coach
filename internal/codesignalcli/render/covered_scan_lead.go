@@ -10,10 +10,10 @@ import (
 const defaultPolicyPath = ".lousy-agents/coach.json"
 
 // coveredAllClearApplies is whether the verdict is the covered all-clear: a project scan with next actions, no import that
-// did not resolve, and no path that was not analyzed.
+// did not resolve, no file that did not parse, and no path that was not analyzed.
 func coveredAllClearApplies(report *codesignal.Report) bool {
 	return len(report.ProjectNextActions) > 0 &&
-		len(unplacedImportClauses(report.Diagnostics)) == 0 &&
+		len(fileReadCauseClauses(report.Diagnostics)) == 0 &&
 		unanalyzedSourceCount(report) == 0
 }
 
