@@ -11,7 +11,7 @@ import (
 // files a layer rule was applied to and which none was, so neither the layer-membership line nor a reach clause is needed
 // beside it.
 func renderCoveredAllClear(b *strings.Builder, report *codesignal.Report) {
-	lead := coveredScanLead(report)
+	lead := withNotSourceNote(coveredScanLead(report), report)
 	bypass := bypassVerdictClause(report)
 	if cause := policyVerdictClause(report); cause != "" {
 		fmt.Fprintf(b, "%s, but %s.", lead, cause)
