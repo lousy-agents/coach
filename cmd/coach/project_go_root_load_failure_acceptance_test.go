@@ -81,6 +81,46 @@ var _ = Describe("A declared Go root that fails to load leaves project coverage 
 		Entry("a go.work that does not parse", false, map[string]string{"b/go.mod": "module example.com/b\n\ngo 1.25\n", "b/go.work": "garbage\n"}, "b/go.work"),
 	)
 
+	DescribeTable("reads as main does when the go.mod or go.work that does not parse lies outside every declared root, and lists it as a project diagnostic",
+		func(roots string, broken map[string]string, named string) {
+			repo := newTempGitRepo()
+			files := map[string]string{
+				"a/go.mod":        loadedRootGoMod,
+				"a/service/s.go":  loadedRootService,
+				"a/db/d.go":       loadedRootDB,
+				"a/handlers/h.go": loadedRootHandlers,
+				"project.json":    `{"schema_version":"1","roots":` + roots + `,"layers":[{"name":"handlers","prefixes":["a/handlers"]},{"name":"service","prefixes":["a/service"]},{"name":"db","prefixes":["a/db"]}],"forbidden_imports":[{"from":"handlers","to":"db"}]}`,
+			}
+			for path, contents := range broken {
+				files[path] = contents
+			}
+			commitFiles(repo, files)
+
+			text, report, strictExit := rootLoadScan(repo)
+
+			Expect(report.ProjectCoverage.Complete).To(BeTrue(), "the declared roots were read in full: %s", text)
+			Expect(strictExit).To(Equal(0), "%s", text)
+			Expect(firstScreen(text)).NotTo(ContainSubstring("cause: project_root_invalid"), "%s", text)
+			Expect(text).To(ContainSubstring("project diagnostic: project_root_invalid: "+named), "still listed, as on main: %s", text)
+		},
+		Entry("a sibling directory outside roots [a]", `["a"]`, map[string]string{"c/go.mod": "garbage\n", "c/c.go": "package c\n"}, "c/go.mod"),
+		Entry("a sibling module outside roots [a] that holds a route handler", `["a"]`, map[string]string{"b/go.mod": "garbage\n", "b/handlers/h.go": otherRootHandlers}, "b/go.mod"),
+		Entry("the repository root's go.mod, above roots [a]", `["a"]`, map[string]string{"go.mod": "garbage\n"}, "go.mod"),
+		Entry("the repository root's go.mod, above roots [a, b]", `["a","b"]`, map[string]string{"go.mod": "garbage\n", "b/go.mod": "module example.com/b\n\ngo 1.25\n", "b/b.go": "package b\n"}, "go.mod"),
+		// With no required_layer nothing loads packages, so no loader reads a go.work above the roots.
+		Entry("the repository root's go.work, above roots [a, b]", `["a","b"]`, map[string]string{"go.work": "garbage\n", "b/go.mod": "module example.com/b\n\ngo 1.25\n", "b/b.go": "package b\n"}, "go.work"),
+	)
+
+	It("reads incomplete through the call graph, as on main, when a required_layer's package load reads a go.work above the roots that does not parse", func() {
+		// The go tool reads the go.work above a root's module when it loads that root's packages, so the declared roots were
+		// not read: the cause is the load that failed, not the go.work as a root.
+		text, report, strictExit := rootLoadScan(twoRootRepo(loadedRootHandlers, true, map[string]string{"b/go.mod": "module example.com/b\n\ngo 1.25\n", "go.work": "garbage\n"}))
+
+		Expect(report.ProjectCoverage.Complete).To(BeFalse(), "%s", text)
+		Expect(projectCoverageCodes(report)).To(ContainElement("project_callgraph_build_failed"), "%s", text)
+		Expect(strictExit).To(Equal(3), "%s", text)
+	})
+
 	It("reads as it did when every declared root loads (the control)", func() {
 		text, report, strictExit := rootLoadScan(twoRootRepo(loadedRootHandlers, true, map[string]string{"b/go.mod": "module example.com/b\n\ngo 1.25\n"}))
 
