@@ -82,13 +82,13 @@ var _ = Describe("a registration-shaped call the search never enters withholds t
 		_, strictExit := scopedAllClearScan(unenteredFiles(shape.call), true)
 
 		Expect(strconv.Itoa(defaultExit)).To(Equal("0"), "the default exit code is unchanged")
-		Expect(strconv.Itoa(strictExit)).To(Equal("3"), "the shape hands a function the search does not enter, so it records the unresolved-handler gap (gate 1)")
+		Expect(strconv.Itoa(strictExit)).To(Equal("0"), "changed by the exclusion: the shape hands a function the search does not enter, so it records the unresolved-handler gap (gate 1), which reads incomplete and does not fail the strict flag in this release")
 	}
 	exitArgs := []any{exitBody}
 	for _, shape := range unenteredShapes() {
 		exitArgs = append(exitArgs, Entry(shape.name, shape))
 	}
-	DescribeTable("each shape leaves the default exit code where it was and exits 3 under --fail-on-incomplete-coverage", exitArgs...)
+	DescribeTable("each shape leaves the default exit code where it was and exits 0 under --fail-on-incomplete-coverage (changed by the exclusion)", exitArgs...)
 
 	reviewed := reviewedFixtures()
 	reviewedBody := func(fixture reviewedFixture) {

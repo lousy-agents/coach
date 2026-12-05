@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
 
@@ -25,6 +26,12 @@ const unenteredGapNamed = "async function h(req: unknown, res: unknown): Promise
 const unenteredGapRouter = "interface Router {\n  get(path: string, ...handlers: unknown[]): Router;\n  use(...handlers: unknown[]): Router;\n}\n"
 
 var unenteredGapAllClear = regexp.MustCompile("no direct (layer )?bypass found")
+
+// unenteredGapStrictLine is the one line the text report prints when the strict flag is set and unread route handlers are the only
+// incompleteness.
+const unenteredGapStrictLine = "the strict flag did not fail on unread route handlers in this release"
+
+const unenteredGapIncompleteHeadline = "project coverage: INCOMPLETE"
 
 type unenteredGapFixture struct {
 	name   string
@@ -83,19 +90,32 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 		allClear                bool
 		unresolvedHandlerGaps   int
 		text                    string
+		strictText              string
+		strictExempt            bool
 	}
 	scan := func(source string, extra map[string]string) reading {
 		GinkgoHelper()
 		repo := repoWith(source, extra)
 		base := []string{"--project-config", "project.json", "--project-language", "typescript"}
 		text, _, defaultExit := runCoachCodesignalBaselineRaw(repo, append(base, "--format=text")...)
-		_, _, strictExit := runCoachCodesignalBaselineRaw(repo, append(base, "--format=text", "--fail-on-incomplete-coverage")...)
+		strictText, _, strictExit := runCoachCodesignalBaselineRaw(repo, append(base, "--format=text", "--fail-on-incomplete-coverage")...)
 		stdout, stderr, _ := runCoachCodesignalBaselineRaw(repo, append(base, "--format=json")...)
 		Expect(stdout).NotTo(BeEmpty(), "stderr: %s", stderr)
 		report := decodeCoachReport(stdout)
 		Expect(report.ProjectCoverage).NotTo(BeNil())
+		var raw struct {
+			ProjectProvenance struct {
+				Head struct {
+					Coverage struct {
+						BypassStrictExempt bool `json:"bypass_strict_exempt"`
+					} `json:"coverage"`
+				} `json:"head"`
+			} `json:"project_provenance"`
+		}
+		Expect(json.Unmarshal(stdout, &raw)).To(Succeed())
 		return reading{report, defaultExit, strictExit, unenteredGapAllClear.Match(text),
-			countProjectModelDiagnosticCode(report.ProjectCoverage.Diagnostics, "ts_reachability_unresolved_handler_gap"), string(text)}
+			countProjectModelDiagnosticCode(report.ProjectCoverage.Diagnostics, "ts_reachability_unresolved_handler_gap"), string(text), string(strictText),
+			raw.ProjectProvenance.Head.Coverage.BypassStrictExempt}
 	}
 	bypassFinding := func(report *codesignal.Report) bool {
 		return projectChangeRuleIDs(report.ProjectChanges)["architecture.layer_bypass"]
@@ -108,22 +128,28 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 		Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
 		Expect(read.allClear).To(BeFalse())
 		Expect(read.defaultExit).To(Equal(0), "the default exit code is unchanged")
-		Expect(read.strictExit).To(Equal(3))
+		Expect(read.text).To(ContainSubstring(unenteredGapIncompleteHeadline), "the exclusion changes no phase: the headline still says incomplete")
+		Expect(read.strictExit).To(Equal(0), "changed by the strict exclusion: unread route handlers do not fail the strict flag in this release")
+		Expect(read.strictText).To(ContainSubstring(unenteredGapStrictLine))
+		Expect(read.strictText).To(ContainSubstring(unenteredGapIncompleteHeadline))
+		Expect(read.text).NotTo(ContainSubstring(unenteredGapStrictLine), "no line without the strict flag")
+		Expect(read.strictExempt).To(BeTrue())
 		Expect(bypassFinding(read.report)).To(BeFalse(), "this change adds no following: the handler stays unread")
 	}
 	flipArgs := []any{flipBody}
 	for _, fixture := range unenteredGapUnderGapped() {
 		flipArgs = append(flipArgs, Entry(fixture.name, fixture))
 	}
-	DescribeTable("reads incomplete, with the gap, and exits 3 under --fail-on-incomplete-coverage", flipArgs...)
+	DescribeTable("reads incomplete, with the gap and the line, and exits 0 under --fail-on-incomplete-coverage", flipArgs...)
 
 	Describe("leaves the readings main already gives as they are", func() {
-		It("an inline arrow function on a registration: the gap, incomplete, strict exit 3", func() {
+		It("an inline arrow function on a registration: the gap and incomplete; strict exit 0 with the line, changed by the exclusion", func() {
 			read := scan(unenteredGapHead+"interface App {\n  get(path: string, ...handlers: unknown[]): void;\n}\ndeclare const app: App;\napp.get(\"/u\", async (req: unknown, res: unknown) => {\n"+unenteredGapSink+"});\n", nil)
 
 			Expect(read.unresolvedHandlerGaps).To(Equal(1))
 			Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
-			Expect(read.strictExit).To(Equal(3))
+			Expect(read.strictExit).To(Equal(0))
+			Expect(read.strictText).To(ContainSubstring(unenteredGapStrictLine))
 		})
 
 		It("app.use(cors()) followed by app.get: complete, no gap, and the handler's finding is raised", func() {
@@ -143,7 +169,8 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 
 				Expect(read.unresolvedHandlerGaps).To(Equal(1))
 				Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
-				Expect(read.strictExit).To(Equal(3))
+				Expect(read.strictExit).To(Equal(0), "changed by the exclusion")
+				Expect(read.strictText).To(ContainSubstring(unenteredGapStrictLine))
 				Expect(bypassFinding(read.report)).To(BeTrue(), "the handler after the middleware is still read")
 			},
 			Entry("app.get(path, cors(), h)", "app.get(\"/x\", cors(), h);\n"),
@@ -151,7 +178,7 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 		)
 	})
 
-	Describe("route handlers the search does not read are named and never fail the strict flag in this release", func() {
+	Describe("route handlers the search does not read read incomplete everywhere and never fail the strict flag in this release", func() {
 		const expressShape = "import express from \"express\";\nimport cors from \"cors\";\nconst app = express();\nconst router = express.Router();\n" +
 			"async function exportUsers(req: unknown, res: unknown): Promise<void> {\n" + unenteredGapSink + "}\n" +
 			"app.use(express.json());\napp.use(cors());\napp.get(\"/health\", (req: unknown, res: { send(body: string): void }) => res.send(\"ok\"));\n" +
@@ -169,17 +196,23 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 
 				Expect(read.unresolvedHandlerGaps).To(Equal(gaps), "one gap for each registration the search left unread: %+v", read.report.ProjectCoverage.Diagnostics)
 				Expect(read.report.ProjectProvenance.Head.Coverage.Reachability).To(Equal("incomplete"))
+				Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+				Expect(read.report.ProjectCoverage.Complete).To(BeFalse())
+				Expect(read.text).To(ContainSubstring(unenteredGapIncompleteHeadline))
 				Expect(read.allClear).To(BeFalse())
 				Expect(read.text).To(MatchRegexp(`route handlers were not searched`))
 				Expect(read.defaultExit).To(Equal(0))
+				Expect(read.text).NotTo(ContainSubstring(unenteredGapStrictLine), "no line without the strict flag")
 				Expect(read.strictExit).To(Equal(0), "unread route handlers are the one documented exception to the strict flag in this release")
+				Expect(read.strictText).To(ContainSubstring(unenteredGapStrictLine))
+				Expect(read.strictExempt).To(BeTrue())
 				Expect(bypassFinding(read.report)).To(BeFalse())
 			},
 			Entry("an Express-shaped app with the framework's types not installed", expressShape, 4),
 			Entry("a Fastify-shaped app with the framework's types not installed", fastifyShape, 3),
 		)
 
-		It("another incompleteness cause, a dynamic import called inside an entered handler, still exits 3 under the strict flag", func() {
+		It("another incompleteness cause alone, a dynamic import called inside an entered handler, exits 3 under the strict flag and prints no line", func() {
 			read := scan(unenteredGapHead+"interface App {\n  get(path: string, ...handlers: unknown[]): void;\n}\ndeclare const app: App;\n"+
 				"async function h(req: unknown, res: unknown): Promise<void> {\n  const m = await import(\"./other\");\n  console.log(await m.other(), req, res);\n}\napp.get(\"/u\", h);\n",
 				map[string]string{"pkg/handlers/other.ts": "export async function other(): Promise<number> {\n  return 1;\n}\n"})
@@ -187,6 +220,42 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 			Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
 			Expect(read.defaultExit).To(Equal(0))
 			Expect(read.strictExit).To(Equal(3))
+			Expect(read.strictText).NotTo(ContainSubstring(unenteredGapStrictLine))
+			Expect(read.strictExempt).To(BeFalse())
+		})
+
+		It("unread route handlers beside another incompleteness cause exit 3 under the strict flag and print no line", func() {
+			read := scan(unenteredGapHead+"interface App {\n  get(path: string, ...handlers: unknown[]): void;\n}\ndeclare const app: App;\n"+
+				"async function h(req: unknown, res: unknown): Promise<void> {\n  const m = await import(\"./other\");\n  console.log(await m.other(), req, res);\n}\napp.get(\"/u\", h);\n"+
+				"app.get(\"/inline\", async (req: unknown, res: unknown) => {\n"+unenteredGapSink+"});\n",
+				map[string]string{"pkg/handlers/other.ts": "export async function other(): Promise<number> {\n  return 1;\n}\n"})
+
+			Expect(read.unresolvedHandlerGaps).To(Equal(1))
+			Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+			Expect(read.strictExit).To(Equal(3))
+			Expect(read.strictText).NotTo(ContainSubstring(unenteredGapStrictLine))
+			Expect(read.strictExempt).To(BeFalse())
+		})
+
+		It("a route handler resolved through a dynamic import is not the excluded cause: it exits 3 under the strict flag", func() {
+			read := scan(unenteredGapHead+"interface App {\n  get(path: string, ...handlers: unknown[]): void;\n}\ndeclare const app: App;\n"+
+				"app.get(\"/lazy\", async (req: unknown, res: unknown) => {\n  const users = await import(\"./other\");\n  console.log(users, req, res);\n});\n",
+				map[string]string{"pkg/handlers/other.ts": "export const other = 1;\n"})
+
+			Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+			Expect(read.strictExit).To(Equal(3))
+			Expect(read.strictText).NotTo(ContainSubstring(unenteredGapStrictLine))
+		})
+
+		It("unread route handlers beside an incomplete project model exit 3 under the strict flag and print no line", func() {
+			read := scan(unenteredGapHead+"interface App {\n  get(path: string, ...handlers: unknown[]): void;\n}\ndeclare const app: App;\n"+
+				"app.get(\"/inline\", async (req: unknown, res: unknown) => {\n"+unenteredGapSink+"});\n",
+				map[string]string{"pkg/handlers/legacy.js": "module.exports = {};\n", "tsconfig.json": `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10","allowJs":true},"include":["pkg/**/*"]}`})
+
+			Expect(read.report.ProjectProvenance.Head.Coverage.Model).To(Equal("incomplete"))
+			Expect(read.strictExit).To(Equal(3))
+			Expect(read.strictText).NotTo(ContainSubstring(unenteredGapStrictLine))
+			Expect(read.strictExempt).To(BeFalse())
 		})
 	})
 
@@ -220,7 +289,8 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 
 			Expect(read.unresolvedHandlerGaps).To(Equal(1), "%+v", read.report.ProjectCoverage.Diagnostics)
 			Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
-			Expect(read.strictExit).To(Equal(3))
+			Expect(read.strictExit).To(Equal(0), "changed by the exclusion")
+			Expect(read.strictText).To(ContainSubstring(unenteredGapStrictLine))
 			Expect(read.allClear).To(BeFalse())
 		}
 		controlBody := func(f form) {
@@ -229,6 +299,7 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 			Expect(read.unresolvedHandlerGaps).To(Equal(0), "%+v", read.report.ProjectCoverage.Diagnostics)
 			Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"))
 			Expect(read.strictExit).To(Equal(0))
+			Expect(read.strictText).NotTo(ContainSubstring(unenteredGapStrictLine), "a complete search prints no line")
 		}
 		flaggedArgs, controlArgs := []any{flaggedBody}, []any{controlBody}
 		for _, f := range flagged {
