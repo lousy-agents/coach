@@ -12,6 +12,25 @@ import (
 // a TypeScript file imports is compiled with the project and read by no rule, so the model that carries it is incomplete,
 // and a remedy that only changes what the tsconfig lists leaves it in the program. Paths only: the walk names the files the
 // program holds and reads none of them.
+// tscCommandPattern finds the compiler command as a word, so a cause that names a tsconfig is not read as naming the command.
+const tscCommandPattern = `\btsc\b`
+
+var _ = DescribeTable("the guard against a compiler command in the cause finds the command and not a tsconfig",
+	func(text string, names bool) {
+		if names {
+			Expect(text).To(MatchRegexp(tscCommandPattern))
+		} else {
+			Expect(text).NotTo(MatchRegexp(tscCommandPattern))
+		}
+	},
+	Entry("tsc", "Run tsc.", true),
+	Entry("tsc with a flag", "Run tsc --noEmit.", true),
+	Entry("npx tsc", "Run npx tsc.", true),
+	Entry("a quoted tsc", "Run `tsc`.", true),
+	Entry("a tsconfig", "listed by a tsconfig", false),
+	Entry("tsconfig.json", "edit tsconfig.json", false),
+)
+
 var _ = Describe("A first-party JavaScript file in the TypeScript program makes coverage incomplete, however it got there", Label("ts-project-backend"), func() {
 	const rootPolicy = `{"schema_version":"1","roots":["."]}` + "\n"
 	const allowJSInclude = `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10","allowJs":true},"include":["src/index.ts"]}` + "\n"
@@ -52,7 +71,7 @@ var _ = Describe("A first-party JavaScript file in the TypeScript program makes 
 		for _, offered := range []string{"narrow", "include", "allowJs", "checkJs"} {
 			Expect(message).NotTo(ContainSubstring(offered), "the cause offers no route that leaves the file in the program: %s", message)
 		}
-		Expect(message).NotTo(MatchRegexp(`\btsc\b`), "the cause names no compiler command, though it names a tsconfig: %s", message)
+		Expect(message).NotTo(MatchRegexp(tscCommandPattern), "the cause names no compiler command, though it names a tsconfig: %s", message)
 	})
 
 	It("counts a file by how it arrived: one listed and one imported are two counts of their own", func() {
