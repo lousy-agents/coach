@@ -73,6 +73,23 @@ describe("an unresolved import that is no established package, in the code searc
     assertNames(found, "src/users.ts", "pkg/util/g");
   });
 
+  test("red: a handler that is an unresolved import in the registering file is unentered, and that file's imports are still searched", async () => {
+    const found = await gaps([file("src/routes.ts", `import { h } from "@acme/handlers";\n${APP}app.get("/x", h);\n`)]);
+
+    assertNames(found, "src/routes.ts", "@acme/handlers");
+  });
+
+  test("guard: an import() beside an unentered handler is not recorded, so the dynamic-import counts of unentered handlers stay as they were", async () => {
+    const { response } = await runSidecar({
+      files: [TSCONFIG, file("src/routes.ts", `${APP}app.get("/x", (req: unknown, res: unknown) => {});\nexport const lazy = import("./other");\n`)],
+    });
+
+    assert.deepEqual(
+      (response.coverage.diagnostics ?? []).filter((d) => d.code === "ts_reachability_dynamic_import_gap"),
+      [],
+    );
+  });
+
   test("red: a package declared only by a package.json off the importing file's chain is not established", async () => {
     const found = await gaps([
       file("src/other/package.json", JSON.stringify({ dependencies: { "left-pad": "1.0.0" } })),

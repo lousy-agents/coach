@@ -78,6 +78,12 @@ func TypeScriptDynamicImportCallGapCount(diagnostics []Diagnostic) int {
 	return domain.CountDiagnostics(diagnostics, domain.IsDynamicImportCallGap)
 }
 
+// TypeScriptUnestablishedImportCount is how many static imports, in the code searched for a route handler, name no file in the
+// snapshot and no module the project establishes outside it. The search never read what each loads.
+func TypeScriptUnestablishedImportCount(diagnostics []Diagnostic) int {
+	return domain.CountDiagnostics(diagnostics, domain.IsUnestablishedImportGap)
+}
+
 // TypeScriptReachabilityHasLocalCallGap is whether the depth-1 walk left at least one call to a function declared in the
 // snapshot unfollowed, whatever else it left unverified. That alone makes "the search followed only the handler's own body"
 // true of the scan.

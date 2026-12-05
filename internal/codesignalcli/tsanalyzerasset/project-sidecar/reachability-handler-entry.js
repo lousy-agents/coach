@@ -1,7 +1,7 @@
 import { siteOf } from "./reachability-accumulator.js";
 import { containsDynamicImport } from "./reachability-dynamic.js";
 import { GAP_DYNAMIC_IMPORT, GAP_UNRESOLVED_HANDLER } from "./reachability-registry.js";
-import { recordDynamicImportsInSearchedCode } from "./reachability-searched-imports.js";
+import { recordUnfollowedImportsInSearchedCode, UNESTABLISHED_ONLY } from "./reachability-searched-imports.js";
 import { walkSourceForReachability } from "./reachability-walk.js";
 /**
  * Enters one handler node a registration hands the search: walks the function it names, or records why it could not. It says
@@ -14,11 +14,12 @@ export function enterHandler(handler, sf, project, snapshot, acc, compiler) {
         if (sourceId && acc.noteSource(sourceId)) {
             walkSourceForReachability(fn, sourceId, acc, snapshot, project, compiler);
         }
-        if (sourceId && recordDynamicImportsInSearchedCode([sf, fn.getSourceFile()], project, snapshot, acc, compiler)) {
+        if (sourceId && recordUnfollowedImportsInSearchedCode([sf, fn.getSourceFile()], project, snapshot, acc, compiler)) {
             acc.recordUncleanSource(sourceId);
         }
         return sourceId;
     }
+    recordUnfollowedImportsInSearchedCode([sf], project, snapshot, acc, compiler, UNESTABLISHED_ONLY);
     if (containsDynamicImport(handler, compiler.ast)) {
         acc.recordGap(GAP_DYNAMIC_IMPORT, `route handler is resolved through a dynamic import, so it cannot be statically added as a reachability source (at ${siteOf(handler, sf, snapshot)})`, handler, sf, snapshot);
         return undefined;
