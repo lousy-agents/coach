@@ -192,7 +192,7 @@ function runProjects(
       snapshot,
       visited,
       opts.files,
-      relativeJavaScriptImports(projects, snapshot, visited, opts.listingPaths ?? [], opts.compiler.ast),
+      () => relativeJavaScriptImports(projects, snapshot, visited, opts.listingPaths ?? [], opts.compiler.ast),
     ),
   };
 }

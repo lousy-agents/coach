@@ -12,9 +12,10 @@ export function computeRootScopes(
   snapshot: ProjectSnapshot,
   visited: ReadonlySet<string>,
   files: readonly ProjectFile[],
-  relativeJavaScript: ReadonlyMap<string, readonly string[]> = new Map(),
+  relativeJavaScriptImports: () => ReadonlyMap<string, readonly string[]> = () => new Map(),
 ): RootScopeFact[] | undefined {
   if (!roots || roots.length === 0) return undefined;
+  const relativeJavaScript = relativeJavaScriptImports();
   const normalizedRoots = [...new Set(roots.map(normalizeRoot))].sort();
   const dropRoot = testHookDropRoot !== undefined ? normalizeRoot(testHookDropRoot) : undefined;
   const listed = listedByAnyProject(projects, snapshot);

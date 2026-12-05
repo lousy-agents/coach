@@ -2,9 +2,10 @@ import { isWithinRoot, normalizeRoot } from "./discover.js";
 import { isTypeScriptSourcePath } from "./source-extensions.js";
 import { testHookDropRoot } from "./test-hook.js";
 import { fromVirtualPath, toVirtualPath } from "./vfs.js";
-export function computeRootScopes(roots, projects, snapshot, visited, files, relativeJavaScript = new Map()) {
+export function computeRootScopes(roots, projects, snapshot, visited, files, relativeJavaScriptImports = () => new Map()) {
     if (!roots || roots.length === 0)
         return undefined;
+    const relativeJavaScript = relativeJavaScriptImports();
     const normalizedRoots = [...new Set(roots.map(normalizeRoot))].sort();
     const dropRoot = testHookDropRoot !== undefined ? normalizeRoot(testHookDropRoot) : undefined;
     const listed = listedByAnyProject(projects, snapshot);
