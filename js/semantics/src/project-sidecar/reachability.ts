@@ -4,6 +4,7 @@ import type { Project } from "typescript/unstable/sync";
 import { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import { canonicalizeCallGraph, canonicalizeReachabilityFacts } from "./reachability-canonical.js";
 import { isRouteRegistrationCall, processRouteRegistration } from "./reachability-routes.js";
+import { isUnenteredRegistrationCall } from "./reachability-unentered-registrations.js";
 import type { AstCompiler, ReachabilityExtractionResult } from "./reachability-types.js";
 import { isTypeScriptSourcePath } from "./source-extensions.js";
 import type { ProjectSnapshot } from "./vfs.js";
@@ -28,9 +29,10 @@ export function extractReachabilityForProject(
   snapshot: ProjectSnapshot,
   alreadyVisited: ReadonlySet<string>,
   alreadyVisitedSources: ReadonlySet<string>,
+  alreadyUncleanSources: ReadonlySet<string>,
   compiler: AstCompiler,
 ): ReachabilityExtractionResult {
-  const acc = new ReachabilityAccumulator(new Set(alreadyVisitedSources), new Set(), new Set());
+  const acc = new ReachabilityAccumulator(new Set(alreadyVisitedSources), new Set(), new Set(), new Set(alreadyUncleanSources));
   const newlyVisitedPaths: string[] = [];
   const seen = new Set(alreadyVisited);
 
@@ -54,6 +56,9 @@ export function extractReachabilityForProject(
     diagnostics: acc.diagnostics,
     newlyVisitedPaths,
     visitedSources: [...acc.seenSources],
+    registrations: acc.registrations,
+    searchedRegistrations: acc.searchedRegistrations,
+    uncleanSources: [...acc.uncleanSources],
   };
 }
 
@@ -68,6 +73,8 @@ function collectRouteRegistrations(
   const visit = (node: astns.Node): void => {
     if (ast.isCallExpression(node) && isRouteRegistrationCall(node, project, compiler)) {
       processRouteRegistration(node, sf, project, snapshot, acc, compiler);
+    } else if (ast.isCallExpression(node) && isUnenteredRegistrationCall(node, project, compiler)) {
+      acc.recordRegistration();
     }
     node.forEachChild(visit);
   };
