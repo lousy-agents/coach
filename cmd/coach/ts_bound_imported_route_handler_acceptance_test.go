@@ -185,6 +185,7 @@ var _ = Describe("coach codesignal --project-language typescript enters a handle
 		Entry("a let reassigned by assignment", tsLayerBypassRequiredConfigJSON, reassignedLet("listUsers = async (req: unknown, res: unknown) => {};\n")),
 		Entry("a let reassigned through a destructuring assignment", tsLayerBypassRequiredConfigJSON, reassignedLet("[listUsers] = [async (req: unknown, res: unknown) => {}];\n")),
 		Entry("a let reassigned by a logical assignment", tsLayerBypassRequiredConfigJSON, reassignedLet("listUsers ||= async (req: unknown, res: unknown) => {};\n")),
+		Entry("a let reassigned through an object destructuring assignment", tsLayerBypassRequiredConfigJSON, reassignedLet("({ listUsers } = { listUsers: async (req: unknown, res: unknown) => {} });\n")),
 		Entry("a let reassigned through an array destructuring for-of target", tsLayerBypassRequiredConfigJSON, reassignedLet("for ([listUsers] of [[async (req: unknown, res: unknown) => {}]]) {}\n")),
 		Entry("a let reassigned through an object destructuring for-of target", tsLayerBypassRequiredConfigJSON, reassignedLet("for ({ listUsers } of [{ listUsers: async (req: unknown, res: unknown) => {} }]) {}\n")),
 		Entry("a member of a default-imported object", tsLayerBypassRequiredConfigJSON, map[string]string{
