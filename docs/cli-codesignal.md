@@ -695,7 +695,7 @@ one, and is not counted. The program is named by path and no file is read.
 
 A relative import counts whatever `allowJs` says. A relative import (`import`,
 `export ... from`, `import x = require()`, `require()` or `import()`) in a
-TypeScript file Coach analyses that resolves on disk, under the roots, to a `.js`,
+TypeScript file Coach analyses, which includes a test file the program holds, that resolves on disk, under the roots, to a `.js`,
 `.jsx`, `.mjs` or `.cjs` file names that file as imported, with `allowJs` off as
 well as on, because the build still loads it. Resolution is the extension and index
 probing a bundler or Node does for a relative path (`./helper`, `./helper.js`,
@@ -704,7 +704,17 @@ so `./foo.js` beside a `foo.ts` is the TypeScript file. A declaration file besid
 the JavaScript does not hide it. It is not followed through `baseUrl`, `paths`,
 package `exports` or `node_modules`, a type-only import does not count, and a
 JavaScript file nothing imports is still not counted. A JavaScript file under
-`node_modules` or a directory whose name starts with `.` is not counted. Under `--scope production` a JavaScript file named like a
+`node_modules` or a directory whose name starts with `.` is not counted. When a relative import reached
+a file, the cause names the TypeScript files that import it beside it, up to three, as
+`tailwind.config.js (imported by vite.config.ts)`; a file the program holds that no relative import reached
+names no importer. A configuration file the program holds is such a TypeScript file: `vite.config.ts` that
+imports `./tailwind.config.js` reads incomplete and exits `3`. Converting `tailwind.config.js` to
+`tailwind.config.ts` covers it only when a `tsconfig.json` lists the new file, because a TypeScript file no
+`tsconfig.json` lists reads incomplete as `project_root_sources_unlisted`. Leaving `vite.config.ts` out of the
+`include` does not cover it either: the JavaScript cause goes and `project_root_sources_unlisted` names
+`vite.config.ts`. Under `--scope production` a JavaScript file imported only by a test file still counts, with
+`allowJs` off or on, because the test file is in the program; counting imported JavaScript per scope is not
+implemented. Under `--scope production` a JavaScript file named like a
 test (`*.test.<ext>` or `*.spec.<ext>` for `.js`, `.jsx`, `.mjs` and `.cjs`, or
 any file under `__tests__` or `__mocks__`) is left out, as a TypeScript test
 file is: it is not a cause, `project_test_sources_listed_not_analysed` notes it,
