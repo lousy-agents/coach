@@ -304,6 +304,43 @@ describe("a registration whose handlers the search does not enter records the ha
     assert.equal(gaps.length, 1, JSON.stringify(gaps));
   });
 
+  test("a registration that hands the framework no handler is no gap, however its path is written (#1265 B1)", async () => {
+    const clients = "declare const client: { get(url: string, options?: unknown): void; post(url: string, body: unknown): void };\ndeclare const loose: any;\ndeclare const url: string;\ndeclare const body: object;\n";
+
+    for (const call of [
+      'client.get(routePath + "/x", { headers: {} });',
+      "client.get(url, { headers: {} });",
+      "client.post(url, body);",
+      'loose.get("/x", 1);',
+      'loose.get("/x", { headers: {} });',
+      'loose.get("/x", { handler: 1 });',
+    ]) {
+      assert.deepEqual(await handlerGaps(`${ROUTER}${clients}${call}\n`), [], call);
+    }
+  });
+
+  test("an argument typed any is not a handler on its own, a known limit", async () => {
+    assert.deepEqual(await handlerGaps(`declare const loose: any;\ndeclare const unresolved: any;\nloose.get("/x", unresolved);\n`), []);
+  });
+
+  test("each form of handler gaps on a receiver the compiler cannot trace (#1265 B1)", async () => {
+    const declarations = "declare const loose: any;\nfunction h(): void {}\nconst bound = (): void => undefined;\nfunction make(): () => void {\n  return h;\n}\nconst handler = h;\n";
+
+    for (const call of [
+      'loose.get("/x", () => undefined);',
+      'loose.get("/x", function () {});',
+      'loose.get("/x", h);',
+      'loose.get("/x", bound);',
+      'loose.get("/x", make());',
+      'loose.get("/x", { handler: h });',
+      'loose.get("/x", { handler: () => undefined });',
+      'loose.get("/x", { handler() {} });',
+      'loose.get("/x", { handler });',
+    ]) {
+      assert.equal((await handlerGaps(`${declarations}${call}\n`)).length, 1, call);
+    }
+  });
+
   test("a route call that takes an options object holding a handler is a gap, and one with no handler in it is not", async () => {
     const source = "declare const server: { route(options: { method: string; url: string; handler?: () => void }): void };\n";
 

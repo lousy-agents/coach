@@ -67,59 +67,7 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 		skipWithoutRealTypeScriptCompiler()
 	})
 
-	repoWith := func(source string, extra map[string]string) string {
-		GinkgoHelper()
-		repo := newTempGitRepo()
-		commitFile(repo, "package.json", fmt.Sprintf(`{"dependencies":{"cors":"^2.8.5","express":"^5.1.0","fastify":"^5.0.0","serve-static":"^1.15.0","@acme/auth":"workspace:*"},"devDependencies":{"typescript":%q}}`, realTypescriptVersion()))
-		commitFile(repo, "tsconfig.json", tsProjectTSConfigJSON)
-		commitFile(repo, "pkg/db/d.ts", tsRealDbFile)
-		commitFile(repo, "pkg/service/svc.ts", tsServiceNoopFile)
-		commitFile(repo, "vendor/prisma-client/package.json", tsPrismaClientPackageJSON)
-		commitFile(repo, "vendor/prisma-client/index.ts", tsPrismaClientIndexTS)
-		commitFile(repo, "pkg/handlers/r.ts", source)
-		for name, contents := range extra {
-			commitFile(repo, name, contents)
-		}
-		if _, overridden := extra["project.json"]; !overridden {
-			commitFile(repo, "project.json", tsLayerBypassRequiredConfigJSON)
-		}
-		installRealTypescriptCompiler(repo, true)
-		return repo
-	}
-
-	type reading struct {
-		report                  *codesignal.Report
-		defaultExit, strictExit int
-		allClear                bool
-		unresolvedHandlerGaps   int
-		text                    string
-		strictText              string
-		strictExempt            bool
-	}
-	scan := func(source string, extra map[string]string) reading {
-		GinkgoHelper()
-		repo := repoWith(source, extra)
-		base := []string{"--project-config", "project.json", "--project-language", "typescript"}
-		text, _, defaultExit := runCoachCodesignalBaselineRaw(repo, append(base, "--format=text")...)
-		strictText, _, strictExit := runCoachCodesignalBaselineRaw(repo, append(base, "--format=text", "--fail-on-incomplete-coverage")...)
-		stdout, stderr, _ := runCoachCodesignalBaselineRaw(repo, append(base, "--format=json")...)
-		Expect(stdout).NotTo(BeEmpty(), "stderr: %s", stderr)
-		report := decodeCoachReport(stdout)
-		Expect(report.ProjectCoverage).NotTo(BeNil())
-		var raw struct {
-			ProjectProvenance struct {
-				Head struct {
-					Coverage struct {
-						BypassStrictExempt bool `json:"bypass_strict_exempt"`
-					} `json:"coverage"`
-				} `json:"head"`
-			} `json:"project_provenance"`
-		}
-		Expect(json.Unmarshal(stdout, &raw)).To(Succeed())
-		return reading{report, defaultExit, strictExit, unenteredGapAllClear.Match(text),
-			countProjectModelDiagnosticCode(report.ProjectCoverage.Diagnostics, "ts_reachability_unresolved_handler_gap"), string(text), string(strictText),
-			raw.ProjectProvenance.Head.Coverage.BypassStrictExempt}
-	}
+	scan := unenteredGapScan
 	bypassFinding := func(report *codesignal.Report) bool {
 		return projectChangeRuleIDs(report.ProjectChanges)["architecture.layer_bypass"]
 	}
@@ -408,3 +356,58 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 		})
 	})
 })
+
+func unenteredGapRepo(source string, extra map[string]string) string {
+	GinkgoHelper()
+	repo := newTempGitRepo()
+	commitFile(repo, "package.json", fmt.Sprintf(`{"dependencies":{"cors":"^2.8.5","express":"^5.1.0","fastify":"^5.0.0","serve-static":"^1.15.0","@acme/auth":"workspace:*"},"devDependencies":{"typescript":%q}}`, realTypescriptVersion()))
+	commitFile(repo, "tsconfig.json", tsProjectTSConfigJSON)
+	commitFile(repo, "pkg/db/d.ts", tsRealDbFile)
+	commitFile(repo, "pkg/service/svc.ts", tsServiceNoopFile)
+	commitFile(repo, "vendor/prisma-client/package.json", tsPrismaClientPackageJSON)
+	commitFile(repo, "vendor/prisma-client/index.ts", tsPrismaClientIndexTS)
+	commitFile(repo, "pkg/handlers/r.ts", source)
+	for name, contents := range extra {
+		commitFile(repo, name, contents)
+	}
+	if _, overridden := extra["project.json"]; !overridden {
+		commitFile(repo, "project.json", tsLayerBypassRequiredConfigJSON)
+	}
+	installRealTypescriptCompiler(repo, true)
+	return repo
+}
+
+type unenteredGapReading struct {
+	report                  *codesignal.Report
+	defaultExit, strictExit int
+	allClear                bool
+	unresolvedHandlerGaps   int
+	text                    string
+	strictText              string
+	strictExempt            bool
+}
+
+func unenteredGapScan(source string, extra map[string]string) unenteredGapReading {
+	GinkgoHelper()
+	repo := unenteredGapRepo(source, extra)
+	base := []string{"--project-config", "project.json", "--project-language", "typescript"}
+	text, _, defaultExit := runCoachCodesignalBaselineRaw(repo, append(base, "--format=text")...)
+	strictText, _, strictExit := runCoachCodesignalBaselineRaw(repo, append(base, "--format=text", "--fail-on-incomplete-coverage")...)
+	stdout, stderr, _ := runCoachCodesignalBaselineRaw(repo, append(base, "--format=json")...)
+	Expect(stdout).NotTo(BeEmpty(), "stderr: %s", stderr)
+	report := decodeCoachReport(stdout)
+	Expect(report.ProjectCoverage).NotTo(BeNil())
+	var raw struct {
+		ProjectProvenance struct {
+			Head struct {
+				Coverage struct {
+					BypassStrictExempt bool `json:"bypass_strict_exempt"`
+				} `json:"coverage"`
+			} `json:"head"`
+		} `json:"project_provenance"`
+	}
+	Expect(json.Unmarshal(stdout, &raw)).To(Succeed())
+	return unenteredGapReading{report, defaultExit, strictExit, unenteredGapAllClear.Match(text),
+		countProjectModelDiagnosticCode(report.ProjectCoverage.Diagnostics, "ts_reachability_unresolved_handler_gap"), string(text), string(strictText),
+		raw.ProjectProvenance.Head.Coverage.BypassStrictExempt}
+}
