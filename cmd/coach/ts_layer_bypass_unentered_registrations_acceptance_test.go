@@ -1,6 +1,7 @@
 package main
 
 import (
+	"regexp"
 	"strconv"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -10,6 +11,11 @@ import (
 // A call shaped like a route registration that the search never enters (a use call with a path, an element-access call of a
 // registration method, a route chain) is counted among the registrations the all-clear must cover, so its presence beside a
 // followed registration withholds the all-clear. It raises no gap, no finding and no exit change (#1230).
+
+// scopedAllClearAnyPhrase matches both all-clears a clean search prints: the scoped sentence on the layer-bypass line, "no direct
+// bypass found in the N route registrations searched", and the verdict's "no direct layer bypass found (calls through helper
+// functions are not searched)". A phrase that names only one of them cannot see the other.
+var scopedAllClearAnyPhrase = regexp.MustCompile(`no direct (layer )?bypass found`)
 
 const scopedAllClearUnenteredApp = "interface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n" +
 	"  use(path: string, handler: (req: unknown, res: unknown) => void): void;\n" +
@@ -45,12 +51,24 @@ var _ = Describe("a registration-shaped call the search never enters withholds t
 		match := scopedAllClearCount.FindStringSubmatch(text)
 		Expect(match).NotTo(BeNil(), "%s", text)
 		Expect(match[1]).To(Equal("1"), "%s", text)
+		Expect(text).To(ContainSubstring("no direct layer bypass found"), "the verdict line prints beside the scoped sentence, so the pattern can match it: %s", text)
 	})
+
+	DescribeTable("a project with no route registration, or none the search followed, prints neither all-clear",
+		func(files map[string]string) {
+			text, _ := scopedAllClearScan(files, false)
+
+			Expect(text).NotTo(MatchRegexp(scopedAllClearAnyPhrase.String()), "%s", text)
+		},
+		Entry("no route registration at all (N = 0)", map[string]string{"pkg/handlers/routes.ts": scopedAllClearPrismaHead + scopedAllClearHandler}),
+		Entry("one optional-chained registration alone, which the search does not follow", map[string]string{
+			"pkg/handlers/routes.ts": scopedAllClearOk + scopedAllClearUnenteredApp + "const maybe: App | undefined = Math.random() > 2 ? app : undefined;\nmaybe?.get(\"/a\", ok);\n"}),
+	)
 
 	body := func(shape unenteredShape) {
 		text, _ := scopedAllClearScan(unenteredFiles(shape.call), false)
 
-		Expect(text).NotTo(ContainSubstring(scopedAllClearPhrase), "a registration-shaped call the search never enters is outside N, so no all-clear prints: %s", text)
+		Expect(text).NotTo(MatchRegexp(scopedAllClearAnyPhrase.String()), "a registration-shaped call the search never enters is outside N, so no all-clear prints: %s", text)
 	}
 	args := []any{body}
 	for _, shape := range unenteredShapes() {
@@ -75,7 +93,7 @@ var _ = Describe("a registration-shaped call the search never enters withholds t
 	reviewedBody := func(fixture reviewedFixture) {
 		text, _ := scopedAllClearScan(fixture.files, false)
 
-		Expect(text).NotTo(ContainSubstring(scopedAllClearPhrase), "a handler that reaches the sink and was never searched is no basis for an all-clear: %s", text)
+		Expect(text).NotTo(MatchRegexp(scopedAllClearAnyPhrase.String()), "a handler that reaches the sink and was never searched is no basis for an all-clear: %s", text)
 	}
 	reviewedArgs := []any{reviewedBody}
 	for _, fixture := range reviewed {

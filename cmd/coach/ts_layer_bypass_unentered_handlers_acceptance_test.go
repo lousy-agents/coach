@@ -51,7 +51,7 @@ var _ = Describe("a route handler the search never enters withholds the TypeScri
 	body := func(fixture unenteredHandler) {
 		text, _ := scopedAllClearScan(fixture.files, false)
 
-		Expect(text).NotTo(ContainSubstring(scopedAllClearPhrase), "a handler the search never entered is no basis for an all-clear: %s", text)
+		Expect(text).NotTo(MatchRegexp(scopedAllClearAnyPhrase.String()), "a handler the search never entered is no basis for an all-clear: %s", text)
 	}
 	args := []any{body}
 	for _, fixture := range unenteredHandlerFixtures() {

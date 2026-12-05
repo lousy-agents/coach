@@ -2,6 +2,7 @@ package render
 
 import (
 	"fmt"
+	"regexp"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -44,6 +45,9 @@ var _ = Describe("the TypeScript layer-bypass all-clear names the route registra
 		}
 	}
 	line := func(r *codesignal.Report) string { return bypassBoundLine(r) }
+	// everyAllClear is what a clean search says anywhere: the scoped sentence on the layer-bypass line and the verdict's own clause.
+	everyAllClear := func(r *codesignal.Report) string { return bypassBoundLine(r) + "\n" + bypassVerdictClause(r) }
+	anyAllClear := regexp.MustCompile(`no direct (layer )?bypass found`)
 
 	DescribeTable("says how many registrations it is about, in the singular or the plural",
 		func(searched int, want string) {
@@ -56,7 +60,7 @@ var _ = Describe("the TypeScript layer-bypass all-clear names the route registra
 
 	DescribeTable("says nothing of being clear when it cannot say what it searched",
 		func(r *codesignal.Report) {
-			Expect(line(r)).NotTo(ContainSubstring("no direct bypass found"))
+			Expect(everyAllClear(r)).NotTo(MatchRegexp(anyAllClear.String()))
 		},
 		Entry("no registration was entered", report("complete", 0, nil)),
 		Entry("a registration was met and none was searched", reportOf("complete", 1, 0, nil)),
@@ -75,14 +79,37 @@ var _ = Describe("the TypeScript layer-bypass all-clear names the route registra
 
 	DescribeTable("says nothing of being clear while a handler or a call was left unsearched, whatever the counts say",
 		func(mutate func(*codesignal.Report)) {
-			Expect(line(report("incomplete", 1, mutate))).NotTo(ContainSubstring("no direct bypass found"))
+			Expect(everyAllClear(report("incomplete", 1, mutate))).NotTo(MatchRegexp(anyAllClear.String()))
 		},
 		Entry("a handler that the search did not enter", incomplete(domain.TSGapUnresolvedHandler)),
 		Entry("a call through a dynamic import that was not followed", incomplete(domain.TSGapDynamicImport)),
 	)
 
+	It("says both all-clears when every registration was searched, so the pattern that finds neither elsewhere can find them", func() {
+		clear := everyAllClear(report("complete", 2, nil))
+
+		Expect(clear).To(ContainSubstring("no direct bypass found in the 2 route registrations searched"))
+		Expect(clear).To(ContainSubstring("no direct layer bypass found"))
+	})
+
 	It("still says what it searched when the depth bound is the only limit, as it is by design", func() {
 		Expect(line(report("bounded", 1, nil))).To(ContainSubstring("; no direct bypass found in the 1 route registration searched"))
+	})
+
+	DescribeTable("leaves the verdict without its all-clear whenever the scoped sentence is withheld for want of a searched registration",
+		func(r *codesignal.Report) {
+			Expect(bypassVerdictClause(r)).To(BeEmpty(), fmt.Sprintf("%+v", r.ProjectCoverage))
+		},
+		Entry("no registration was entered", report("complete", 0, nil)),
+		Entry("a registration was met and none was searched", reportOf("complete", 1, 0, nil)),
+		Entry("one registration of two was left unsearched", reportOf("complete", 2, 1, nil)),
+		Entry("the sidecar sent no total, so the count cannot be checked against it", reportOf("complete", 0, 3, nil)),
+		Entry("the project model was not built, so there are no counts to read", report("complete", 3, func(r *codesignal.Report) { r.ProjectCoverage = nil })),
+		Entry("the rule was left without its input although the provenance says the search completed", report("complete", 3, incomplete("project_layer_bypass_required_layer_unmatched"))),
+	)
+
+	It("leaves the verdict its all-clear when every registration was searched", func() {
+		Expect(bypassVerdictClause(report("complete", 2, nil))).To(Equal("no direct layer bypass found (calls through helper functions are not searched)"))
 	})
 
 	It("does not widen the verdict, which stays the unscoped claim and needs the search to have run to its end", func() {
