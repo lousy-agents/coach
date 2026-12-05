@@ -1,5 +1,6 @@
 import { busyWaitMs, ProjectScan } from "./analyze-ingest.js";
 import { computeRootScopes, countFilesListedByMultipleProjects } from "./analyze-roots.js";
+import { relativeJavaScriptImports } from "./relative-javascript-imports.js";
 import {
   SidecarBackendError,
   type AnalyzeOptions,
@@ -185,7 +186,14 @@ function runProjects(
       budgets: deadline !== undefined ? { timeout_ms: opts.timeoutMs ?? 0 } : undefined,
       diagnostics: diagnostics.length > 0 ? canonicalizeDiagnostics(diagnostics) : undefined,
     },
-    rootScopes: computeRootScopes(opts.roots, projects, snapshot, visited, opts.files),
+    rootScopes: computeRootScopes(
+      opts.roots,
+      projects,
+      snapshot,
+      visited,
+      opts.files,
+      relativeJavaScriptImports(projects, snapshot, visited, opts.listingPaths ?? [], opts.compiler.ast),
+    ),
   };
 }
 

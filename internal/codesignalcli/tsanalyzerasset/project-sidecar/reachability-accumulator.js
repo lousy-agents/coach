@@ -48,10 +48,12 @@ export class ReachabilityAccumulator {
     recordSearchedRegistration() {
         this.searchedRegistrations += 1;
     }
+    /** Records a gap once per code, site and statement, so two different statements at one site, such as an unentered handler's
+     * and a searched handler's dynamic import, are both kept. */
     recordGap(code, message, node, sf, snapshot) {
         const repoPath = snapshot.toRepoPath(sf.path);
         const site = siteOf(node, sf, snapshot);
-        const key = `${code}|${site}`;
+        const key = `${code}|${site}|${message}`;
         if (this.seenGapSites.has(key))
             return;
         this.seenGapSites.add(key);

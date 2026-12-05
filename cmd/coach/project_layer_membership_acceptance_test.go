@@ -190,15 +190,14 @@ var _ = Describe("coach codesignal reports how many Go project files under the c
 		})
 	})
 
-	When("a diff is incomplete because an unsupported file changed and a package sits outside every layer", func() {
+	When("a diff is incomplete because a supported file could not be analysed and a package sits outside every layer", func() {
 		It("keeps the causes whole and adds the reach as a separate sentence", func() {
 			repo := newTempGitRepo()
 			commitFile(repo, "go.mod", goModuleFile)
 			commitFile(repo, "pkg/db/db.go", dbPackageFile)
 			commitFile(repo, "pkg/other/other.go", otherImportingDB)
-			commitFile(repo, "notes.txt", "before\n")
 			baseSHA := commitFile(repo, "project.json", goLayerPolicyConfigJSON)
-			commitFile(repo, "notes.txt", "after\n")
+			commitFile(repo, "empty.ts", "")
 
 			stdout, stderr, exitCode := runCoachCodesignalRaw(repo, baseSHA, "--project-config", "project.json")
 
@@ -207,6 +206,25 @@ var _ = Describe("coach codesignal reports how many Go project files under the c
 			Expect(text).To(ContainSubstring("No active CodeSignal findings, but the analysis is incomplete: "))
 			Expect(text).To(ContainSubstring(". Separately, forbidden_imports was evaluated only between files counted inside declared layers.\n"))
 			Expect(strings.Index(text, "the analysis is incomplete")).To(BeNumerically("<", strings.Index(text, "Separately,")))
+		})
+	})
+
+	When("a diff changes only a file in a language Coach does not analyse and a package sits outside every layer", func() {
+		It("is an all-clear that names the file as not source and states the reach in the same verdict", func() {
+			repo := newTempGitRepo()
+			commitFile(repo, "go.mod", goModuleFile)
+			commitFile(repo, "pkg/db/db.go", dbPackageFile)
+			commitFile(repo, "pkg/other/other.go", otherImportingDB)
+			baseSHA := commitFile(repo, "project.json", goLayerPolicyConfigJSON)
+			commitFile(repo, "notes.txt", "after\n")
+
+			stdout, stderr, exitCode := runCoachCodesignalRaw(repo, baseSHA, "--project-config", "project.json")
+
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+			text := string(stdout)
+			Expect(text).To(ContainSubstring(
+				"No active CodeSignal findings; 1 changed path is not source Coach analyses; forbidden_imports was evaluated only between files counted inside declared layers.\n"))
+			Expect(text).NotTo(ContainSubstring("incomplete"))
 		})
 	})
 

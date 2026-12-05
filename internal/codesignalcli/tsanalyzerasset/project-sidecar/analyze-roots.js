@@ -2,7 +2,7 @@ import { isWithinRoot, normalizeRoot } from "./discover.js";
 import { isTypeScriptSourcePath } from "./source-extensions.js";
 import { testHookDropRoot } from "./test-hook.js";
 import { fromVirtualPath, toVirtualPath } from "./vfs.js";
-export function computeRootScopes(roots, projects, snapshot, visited, files) {
+export function computeRootScopes(roots, projects, snapshot, visited, files, relativeJavaScript = []) {
     if (!roots || roots.length === 0)
         return undefined;
     const normalizedRoots = [...new Set(roots.map(normalizeRoot))].sort();
@@ -11,7 +11,7 @@ export function computeRootScopes(roots, projects, snapshot, visited, files) {
     const unlisted = unlistedSources(listed, snapshot, files);
     const listedPaths = [...listed].map((path) => fromVirtualPath(path)).filter((path) => path !== undefined);
     const listedJavaScript = listedPaths.filter(isJavaScriptFamily).sort();
-    const importedJavaScript = importedJavaScriptInPrograms(projects, snapshot, listed);
+    const importedJavaScript = importedJavaScriptFiles(projects, snapshot, listed, relativeJavaScript);
     return normalizedRoots
         .filter((root) => root !== dropRoot)
         .map((root) => rootScopeFor(root, projects, snapshot, visited, unlisted, listedPaths, listedJavaScript, importedJavaScript));
@@ -61,6 +61,12 @@ function importedJavaScriptInPrograms(projects, snapshot, listed) {
         }
     }
     return [...imported].sort();
+}
+/** The program's JavaScript and the JavaScript a relative import reaches on disk, each file once, and never one a project lists. */
+function importedJavaScriptFiles(projects, snapshot, listed, relativeJavaScript) {
+    const listedRepoPaths = new Set([...listed].map((path) => fromVirtualPath(path)));
+    const reached = relativeJavaScript.filter((path) => !listedRepoPaths.has(path));
+    return [...new Set([...importedJavaScriptInPrograms(projects, snapshot, listed), ...reached])].sort();
 }
 function isUnderNodeModules(path) {
     return path.split("/").includes("node_modules");

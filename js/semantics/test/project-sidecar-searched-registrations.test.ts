@@ -18,6 +18,9 @@ const APP = [
 const OK = "export function ok(req: unknown, res: unknown): void {\n  console.log(req, res);\n}\n";
 const LAZY = "export async function lazy(req: unknown, res: unknown): Promise<void> {\n  const m = await import(\"./other\");\n  console.log(await m.other(), req, res);\n}\n";
 const OTHER = "export async function other(): Promise<number> {\n  return 1;\n}\n";
+/** A route file of its own with the clean handler, because an import() anywhere in a registering file, as LAZY holds, makes
+ * every handler registered there one whose search met a gap (#1255). */
+const CLEAN_ROUTES = (registrations: string): ReturnType<typeof file> => file("src/clean-routes.ts", APP + OK + registrations);
 const HELPER_CALLER = "export function viaHelper(req: unknown, res: unknown): void {\n  helper(req, res);\n}\nfunction helper(req: unknown, res: unknown): void {\n  console.log(req, res);\n}\n";
 
 async function routeCounts(source: string, extra: Array<ReturnType<typeof file>> = []): Promise<{ registrations?: number; searched?: number }> {
@@ -91,7 +94,7 @@ describe("route_registrations_searched (#1230)", () => {
   });
 
   test("leaves out every registration of a handler whose walk met such a gap, not only the first", async () => {
-    assert.equal(await searchedCount(APP + LAZY + OK + 'app.get("/a", lazy);\napp.get("/b", lazy);\napp.get("/c", ok);\n'), 1);
+    assert.equal(await searchedCount(APP + LAZY + 'app.get("/a", lazy);\napp.get("/b", lazy);\n', [CLEAN_ROUTES('app.get("/c", ok);\n')]), 1);
   });
 
   test("adds up the registrations of every project", async () => {
@@ -138,7 +141,7 @@ describe("route_registrations_searched (#1230)", () => {
   });
 
   test("route_registrations counts every registration met, searched or not, beside the ones searched", async () => {
-    assert.deepEqual(await routeCounts(APP + OK + LAZY + 'app.get("/a", ok);\napp.get("/b", lazy);\napp.get("/c", ok);\n'), { registrations: 3, searched: 2 });
+    assert.deepEqual(await routeCounts(APP + LAZY + 'app.get("/b", lazy);\n', [CLEAN_ROUTES('app.get("/a", ok);\napp.get("/c", ok);\n')]), { registrations: 3, searched: 2 });
   });
 
   test("route_registrations is absent when there is no registration", async () => {

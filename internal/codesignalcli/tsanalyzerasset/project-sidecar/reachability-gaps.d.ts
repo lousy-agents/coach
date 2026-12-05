@@ -8,6 +8,11 @@ export declare function gapDiagnosticInfo(gap: GapKind): {
     message: string;
 };
 export declare function classifyCalleeGap(call: astns.CallExpression, project: Project, snapshot: ProjectSnapshot, compiler: AstCompiler): GapKind | undefined;
+/**
+ * The import() a dynamic-import gap on call belongs to: the one in the initializer of the variable the callee is reached
+ * through. The gap is recorded there, so an import() and the calls through it are one gap.
+ */
+export declare function dynamicImportBehind(call: astns.CallExpression, project: Project, ast: typeof astns): astns.CallExpression | undefined;
 export declare function leftmostIdentifier(expr: astns.Expression, ast: typeof astns): astns.Identifier | undefined;
 export declare function enclosingImportDeclaration(node: astns.Node, ast: typeof astns): astns.ImportDeclaration | undefined;
 //# sourceMappingURL=reachability-gaps.d.ts.map
