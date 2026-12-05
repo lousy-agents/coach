@@ -107,14 +107,16 @@ var _ = Describe("coach codesignal --worktree exits 3 when part of the working t
 			return string(stdout), exitCode
 		}
 
-		It("exits 0 when the only qualification is an untracked file in a language the scan does not analyze", func() {
+		It("exits 0 and does not call the analysis incomplete for an untracked file in a language the scan does not analyze", func() {
 			repo := diffRepo()
 			writeUntrackedFile(repo, "README.md", "# notes\n")
 
-			text, exitCode := failOnIncomplete(repo)
+			stdout, stderr, exitCode := runCoachCodesignalRaw(repo, "HEAD", "--worktree", "--fail-on-incomplete-coverage")
 
-			Expect(text).To(ContainSubstring("README.md"))
-			Expect(exitCode).To(Equal(0))
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+			Expect(string(stdout)).To(ContainSubstring("README.md"))
+			Expect(string(stdout)).To(ContainSubstring("1 changed path is not source Coach analyses"))
+			Expect(string(stdout)).NotTo(ContainSubstring("incomplete"))
 		})
 
 		It("exits 0 when the only qualification is a staged rename whose continuity is undetermined", func() {
