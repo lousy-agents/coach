@@ -116,7 +116,7 @@ var _ = Describe("A first-party JavaScript file in the TypeScript program makes 
 		Expect(all.exitCode).To(Equal(3), "stderr: %s", all.stderr)
 	})
 
-	It("does not count a JavaScript import when allowJs is off, because the program holds no JavaScript", func() {
+	It("counts a JavaScript import when allowJs is off: the import reaches a first-party file on disk, whatever the tsconfig says (#1180(b))", func() {
 		repo := tsRepoWithPolicy(rootPolicy, map[string]string{
 			"tsconfig.json": `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["src/index.ts"]}` + "\n",
 			"src/index.ts":  "import { h } from \"./helper\";\nexport const I = h;\n",
@@ -125,7 +125,9 @@ var _ = Describe("A first-party JavaScript file in the TypeScript program makes 
 
 		outcome := scan(repo)
 
-		Expect(jsListedMessages(decodeCoachReport(outcome.stdout).ProjectCoverage.Diagnostics)).To(BeEmpty())
+		Expect(countsOf(outcome)).To(HaveKeyWithValue("imported_js_files", 1))
+		Expect(decodeCoachReport(outcome.stdout).ProjectCoverage.Complete).To(BeFalse())
+		Expect(outcome.exitCode).To(Equal(3), "stderr: %s", outcome.stderr)
 	})
 
 	It("counts an imported file once when nested roots both hold it", func() {
