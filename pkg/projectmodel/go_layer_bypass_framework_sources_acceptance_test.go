@@ -19,7 +19,9 @@ const (
 	localGinStub = "package gin\n\ntype Context struct{}\n\ntype HandlerFunc func(*Context)\n"
 
 	frameworkGoMod = "module example.com/fw\n\ngo 1.25\n\nrequire (\n\tgithub.com/gin-gonic/gin v1.10.0\n\tgithub.com/labstack/echo/v4 v4.13.0\n)\n\nreplace github.com/gin-gonic/gin => ./third_party/gin\n\nreplace github.com/labstack/echo/v4 => ./third_party/echo\n"
-	frameworkStore = "package repo\n\nimport \"database/sql\"\n\ntype Store struct{ DB *sql.DB }\n\nfunc (s Store) Find(id string) { s.DB.Query(\"SELECT 1\", id) }\n"
+	// frameworkStore imports net/http as a real gin or echo build does, so every row matches against net/http's signature
+	// and the framework's together.
+	frameworkStore = "package repo\n\nimport (\n\t\"database/sql\"\n\t_ \"net/http\"\n)\n\ntype Store struct{ DB *sql.DB }\n\nfunc (s Store) Find(id string) { s.DB.Query(\"SELECT 1\", id) }\n"
 )
 
 func searchFrameworkHandlers(handlers string) projectmodel.LayerBypassResult {
