@@ -1,12 +1,8 @@
 import type * as astns from "typescript/unstable/ast";
 import type { Project } from "typescript/unstable/sync";
 import type { AstCompiler } from "./reachability-types.js";
+import { type UnenteredRegistration } from "./reachability-use-call.js";
 import type { ProjectSnapshot } from "./vfs.js";
-/** A registration the search never enters: it counts among the registrations an all-clear must cover. */
-export interface UnenteredRegistration {
-    /** Whether a function the registration hands the framework is left unread, so that the search records the gap for it. */
-    readonly handlersLeftUnread: boolean;
-}
 /**
  * Whether the call is shaped like a route registration the search never enters, and whether it leaves a handler unread. Such a
  * call counts among the registrations an all-clear must cover, and raises the unresolved-handler gap when it hands the
