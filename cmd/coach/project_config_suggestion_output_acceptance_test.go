@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -53,12 +54,17 @@ var _ = Describe("coach codesignal --baseline --suggest-project-config", func() 
 			// *os.File: an *os.File stderr is also subject to the file-size
 			// limit and the run degrades to exit 1 with an empty envelope,
 			// which would be a false green for this branch.
+			master, terminal := openPTYPair()
+			defer master.Close()
 			command := exec.Command("sh", "-c", "ulimit -f 0; exec "+commandPath+" codesignal --baseline --suggest-project-config --output out.json")
 			command.Dir = repo
+			command.Stdin = terminal
+			command.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
 			var stderr bytes.Buffer
 			command.Stderr = &stderr
 
 			err := command.Run()
+			Expect(terminal.Close()).To(Succeed())
 			var exitErr *exec.ExitError
 			Expect(errors.As(err, &exitErr)).To(BeTrue(), "expected an ExitError, got: %s (stderr: %s)", err, stderr.String())
 			Expect(exitErr.ExitCode()).To(Equal(2))

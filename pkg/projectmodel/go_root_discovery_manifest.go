@@ -30,3 +30,16 @@ func (d *goProjectDiscovery) recordGoFile(p, base string, data []byte) {
 		d.Workspaces[dir] = wf
 	}
 }
+
+// hasInvalidRootUnder reports a go.mod or go.work that did not parse at or under a declared root, by the rule filterToRoots
+// reads modules with; with no roots declared, every one counts. Nothing under that root is analysed, so a model that read
+// every other root still did not read the project the policy declared (#1266). One outside the declared roots is not part
+// of that project and stays a diagnostic only.
+func (d *goProjectDiscovery) hasInvalidRootUnder(roots []string) bool {
+	for _, diagnostic := range d.Diagnostics {
+		if diagnostic.Code == DiagRootInvalid && (len(roots) == 0 || rootAllowsDir(roots, path.Dir(diagnostic.Path))) {
+			return true
+		}
+	}
+	return false
+}

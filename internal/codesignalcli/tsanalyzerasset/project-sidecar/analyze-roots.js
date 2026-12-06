@@ -1,19 +1,23 @@
 import { isWithinRoot, normalizeRoot } from "./discover.js";
+import { importersOf, importersUnderRoot } from "./javascript-importers.js";
 import { isTypeScriptSourcePath } from "./source-extensions.js";
 import { testHookDropRoot } from "./test-hook.js";
 import { fromVirtualPath, toVirtualPath } from "./vfs.js";
-export function computeRootScopes(roots, projects, snapshot, visited, files) {
+export function computeRootScopes(roots, projects, snapshot, visited, files, relativeJavaScriptImports = () => new Map()) {
     if (!roots || roots.length === 0)
         return undefined;
+    const relativeJavaScript = relativeJavaScriptImports();
     const normalizedRoots = [...new Set(roots.map(normalizeRoot))].sort();
     const dropRoot = testHookDropRoot !== undefined ? normalizeRoot(testHookDropRoot) : undefined;
     const listed = listedByAnyProject(projects, snapshot);
     const unlisted = unlistedSources(listed, snapshot, files);
     const listedPaths = [...listed].map((path) => fromVirtualPath(path)).filter((path) => path !== undefined);
     const listedJavaScript = listedPaths.filter(isJavaScriptFamily).sort();
+    const importedJavaScript = importedJavaScriptFiles(projects, snapshot, listed, [...relativeJavaScript.keys()]);
+    const importers = importersOf(importedJavaScript, relativeJavaScript);
     return normalizedRoots
         .filter((root) => root !== dropRoot)
-        .map((root) => rootScopeFor(root, projects, snapshot, visited, unlisted, listedPaths, listedJavaScript));
+        .map((root) => rootScopeFor(root, projects, snapshot, visited, unlisted, listedPaths, listedJavaScript, importedJavaScript, importers));
 }
 /** The files the opened projects list (rootFiles), wherever each project's tsconfig is, with how many projects list each. */
 function listingCounts(projects, snapshot) {
@@ -43,6 +47,33 @@ function unlistedSources(listed, snapshot, files) {
         .filter((path) => isDefaultIncluded(path) && !listed.has(snapshot.canonicalizeVirtualPath(toVirtualPath(path))))
         .sort();
 }
+/**
+ * The first-party JavaScript the opened programs hold that no project lists: files an import reached, with allowJs on. It names
+ * paths only and reads no file. A specifier such as ./foo.js that resolves to foo.ts never appears, because the program holds
+ * foo.ts, and a file the program holds from node_modules is left out.
+ */
+function importedJavaScriptInPrograms(projects, snapshot, listed) {
+    const imported = new Set();
+    for (const project of projects) {
+        for (const virtualPath of project.program.getSourceFileNames()) {
+            const canonical = snapshot.canonicalizeVirtualPath(virtualPath);
+            const repoPath = fromVirtualPath(canonical);
+            if (repoPath === undefined || !isJavaScriptFamily(repoPath) || isUnderNodeModules(repoPath) || listed.has(canonical))
+                continue;
+            imported.add(repoPath);
+        }
+    }
+    return [...imported].sort();
+}
+/** The program's JavaScript and the JavaScript a relative import reaches on disk, each file once, and never one a project lists. */
+function importedJavaScriptFiles(projects, snapshot, listed, relativeJavaScript) {
+    const listedRepoPaths = new Set([...listed].map((path) => fromVirtualPath(path)));
+    const reached = relativeJavaScript.filter((path) => !listedRepoPaths.has(path));
+    return [...new Set([...importedJavaScriptInPrograms(projects, snapshot, listed), ...reached])].sort();
+}
+function isUnderNodeModules(path) {
+    return path.split("/").includes("node_modules");
+}
 /** JavaScript sources are listed, never analysed: Coach analyses TypeScript only. */
 function isJavaScriptFamily(path) {
     return /\.(js|jsx|mjs|cjs)$/.test(path);
@@ -50,7 +81,7 @@ function isJavaScriptFamily(path) {
 function isDefaultIncluded(path) {
     return isTypeScriptSourcePath(path) && !path.split("/").some((segment) => segment.startsWith("."));
 }
-function rootScopeFor(root, projects, snapshot, visited, unlisted, listedPaths, listedJavaScript) {
+function rootScopeFor(root, projects, snapshot, visited, unlisted, listedPaths, listedJavaScript, importedJavaScript, importers) {
     const candidates = candidateFiles(root, projects, snapshot);
     const analyzedPaths = [];
     const unanalyzedPaths = [];
@@ -70,6 +101,8 @@ function rootScopeFor(root, projects, snapshot, visited, unlisted, listedPaths, 
         unlisted_paths: underRoot(unlisted, root),
         listed_files: listedFiles > 0 ? listedFiles : undefined,
         listed_javascript_paths: underRoot(listedJavaScript, root),
+        imported_javascript_paths: underRoot(importedJavaScript, root),
+        javascript_importers: importersUnderRoot(importers, root),
     };
 }
 /** The TypeScript files the projects whose tsconfig is under the root list. JavaScript is listed, never a candidate. */

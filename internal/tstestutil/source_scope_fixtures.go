@@ -409,5 +409,67 @@ func SourceScopeFixtures() []SourceScopeFixture {
 			},
 			Labels: map[string]string{"a/a.ts": "P", "b/b.ts": "P", "c/c.ts": "O"},
 		},
+		{
+			Name: "an extends of \".\" is the config the directory's package.json tsconfig field names, and it passes its include on (#1159)",
+			Tsconfig: map[string]string{
+				"pkg/package.json":       `{"tsconfig":"./tsconfig.base.json"}`,
+				"pkg/tsconfig.base.json": `{"include":["src"]}`,
+				"pkg/tsconfig.json":      `{"extends":"."}`,
+			},
+			Labels: map[string]string{"pkg/src/a.ts": "P", "pkg/other/b.ts": "O"},
+		},
+		{
+			Name: "an extends of \".\" falls back to the directory's tsconfig.json when the tsconfig field names no file (#1159)",
+			Tsconfig: map[string]string{
+				"pkg/package.json":      `{"tsconfig":"./not-there.json"}`,
+				"pkg/tsconfig.app.json": `{"extends":"."}`,
+				"pkg/tsconfig.json":     `{"include":["src"],"references":[{"path":"./tsconfig.app.json"}]}`,
+			},
+			Labels: map[string]string{"pkg/src/a.ts": "P", "pkg/other/b.ts": "O"},
+		},
+		{
+			Name: "an extends of \"..\" is the parent directory's tsconfig.json, and it passes its include on (#1159)",
+			Tsconfig: map[string]string{
+				"tsconfig.json":     `{"include":["pkg/lib"]}`,
+				"pkg/tsconfig.json": `{"extends":".."}`,
+			},
+			Labels: map[string]string{"pkg/lib/l.ts": "P", "pkg/other/o.ts": "O"},
+		},
+		{
+			Name: "an extends of \".\" through a package.json tsconfig field that names a config in another directory passes that config's include on, rebased to it (#1159)",
+			Tsconfig: map[string]string{
+				"base.json":         `{"include":["shared"]}`,
+				"app/package.json":  `{"tsconfig":"../base.json"}`,
+				"app/tsconfig.json": `{"extends":"."}`,
+			},
+			Labels: map[string]string{"shared/s.ts": "P", "app/src/x.ts": "O"},
+		},
+		{
+			Name: "an extends of \".\" through a package.json tsconfig field that names a directory reads that directory's tsconfig.json (#1159)",
+			Tsconfig: map[string]string{
+				"pkg/package.json":      `{"tsconfig":"./cfg"}`,
+				"pkg/tsconfig.json":     `{"extends":"."}`,
+				"pkg/cfg/tsconfig.json": `{"include":["lib"]}`,
+			},
+			Labels: map[string]string{"pkg/cfg/lib/x.ts": "P", "pkg/other/o.ts": "O"},
+		},
+		{
+			Name: "an extends of \".\" through a package.json tsconfig field that resolves to the repository root reads the root's tsconfig.json (#1159)",
+			Tsconfig: map[string]string{
+				"tsconfig.json":   `{"include":["lib"]}`,
+				"d/package.json":  `{"tsconfig":".."}`,
+				"d/tsconfig.json": `{"extends":"."}`,
+			},
+			Labels: map[string]string{"lib/x.ts": "P", "d/other/o.ts": "O"},
+		},
+		{
+			Name: "an extends of \".\" through a package.json tsconfig field that names foo.json reads foo.json.json when foo.json is not there (#1159)",
+			Tsconfig: map[string]string{
+				"pkg/package.json":  `{"tsconfig":"./foo.json"}`,
+				"pkg/tsconfig.json": `{"extends":"."}`,
+				"pkg/foo.json.json": `{"include":["lib"]}`,
+			},
+			Labels: map[string]string{"pkg/lib/x.ts": "P", "pkg/other/o.ts": "O"},
+		},
 	}
 }

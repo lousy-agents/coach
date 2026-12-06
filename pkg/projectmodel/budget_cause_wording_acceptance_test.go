@@ -3,6 +3,7 @@ package projectmodel_test
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"time"
 
@@ -13,6 +14,9 @@ import (
 	"github.com/lousy-agents/coach/pkg/projectmodel"
 )
 
+// coldCacheRemedy is the remedy for a Go scan whose deadline passed while packages loaded, as the strategist ruled it.
+const coldCacheRemedy = "In a Go project, warm the Go build cache first (`go build ./...` in each module the roots cover), which caches the standard library and dependencies; the project's own packages are recompiled on each scan. If it still exceeds the deadline, re-run on a quieter machine or narrow the roots."
+
 // budgetCodes are the three causes a Go scan reports when its deadline passes.
 var budgetCodes = []string{
 	projectmodel.DiagCallGraphBudgetExceeded,
@@ -22,14 +26,13 @@ var budgetCodes = []string{
 
 // expectTrueBudgetAdvice holds what #1016's ruling asks of the advice for a scan whose deadline passed: it does not
 // blame the machine's load, which Coach does not know; it says the deadline can pass while packages are loading; and
-// it names both remedies, warming the build cache and re-running when the machine is less loaded. The layer-bypass
+// it names the remedy, warming the build cache first, and the quieter machine or narrower roots when that is not enough. The layer-bypass
 // code is shared with TypeScript, so the advice says it is about a Go project.
 func expectTrueBudgetAdvice(message string) {
 	GinkgoHelper()
 	Expect(message).To(ContainSubstring("in a Go project the deadline can pass while Go packages are loading"), "what is known, and said of Go alone because the layer-bypass code is shared with TypeScript")
 	Expect(message).To(ContainSubstring("cold Go build cache"))
-	Expect(message).To(ContainSubstring("go build ./..."), "the remedy that warms the cache")
-	Expect(message).To(ContainSubstring("less loaded"), "the other remedy, named beside the first")
+	Expect(message).To(ContainSubstring(coldCacheRemedy), "the remedy, as ruled, warms the build cache and names the quieter machine or the narrower roots")
 	Expect(message).NotTo(MatchRegexp(`because the machine`), "load is a remedy here, not a cause Coach knows")
 }
 
@@ -84,11 +87,11 @@ var _ = Describe("the advice for a Go scan whose deadline passed is true about t
 
 	It("keeps what each message already says about the result and the policy's roots", func() {
 		Expect(budgetAdvice(domain.Coverage{Diagnostics: []domain.Diagnostic{{Code: projectmodel.DiagLayerBypassBudgetExceeded}}}, projectmodel.DiagLayerBypassBudgetExceeded)).
-			To(And(ContainSubstring("does not mean there is no bypass"), ContainSubstring("narrow the policy's roots")))
+			To(And(ContainSubstring("does not mean there is no bypass"), ContainSubstring("narrow the roots")))
 		Expect(budgetAdvice(domain.Coverage{Diagnostics: []domain.Diagnostic{{Code: projectmodel.DiagReachabilityBudgetExceeded}}}, projectmodel.DiagReachabilityBudgetExceeded)).
-			To(And(ContainSubstring("does not mean there is none"), ContainSubstring("narrow the policy's roots")))
+			To(And(ContainSubstring("does not mean there is none"), ContainSubstring("narrow the roots")))
 		Expect(budgetAdvice(domain.Coverage{Diagnostics: []domain.Diagnostic{{Code: projectmodel.DiagCallGraphBudgetExceeded}}}, projectmodel.DiagCallGraphBudgetExceeded)).
-			To(And(ContainSubstring("call facts are partial"), ContainSubstring("narrow the policy's roots")))
+			To(And(ContainSubstring("call facts are partial"), ContainSubstring("narrow the roots")))
 	})
 
 	It("gives the same true advice when a cold Go build cache used the deadline while packages were loading", func() {
@@ -115,5 +118,41 @@ var _ = Describe("the advice for a Go scan whose deadline passed is true about t
 
 		Expect(result.Coverage.Complete).To(BeFalse())
 		expectTrueBudgetAdvice(budgetAdvice(result.Coverage, projectmodel.DiagLayerBypassBudgetExceeded))
+	})
+
+	It("completes the same scan once the printed command has warmed a fresh build cache (characterization: the printed route works)", func() {
+		dir := writeBudgetLab()
+		warmed := GinkgoT().TempDir()
+		previous, had := os.LookupEnv("GOCACHE")
+		Expect(os.Setenv("GOCACHE", warmed)).To(Succeed())
+		DeferCleanup(func() {
+			if had {
+				Expect(os.Setenv("GOCACHE", previous)).To(Succeed())
+			} else {
+				Expect(os.Unsetenv("GOCACHE")).To(Succeed())
+			}
+		})
+
+		build := exec.Command("go", "build", "./...")
+		build.Dir = dir
+		output, err := build.CombinedOutput()
+		Expect(err).NotTo(HaveOccurred(), "the printed command: %s", output)
+
+		result := overrun(dir, 60*time.Second)
+		Expect(result.Coverage.Complete).To(BeTrue(), "after the printed command, the scan finishes inside the deadline")
+	})
+
+	It("says a node or edge budget is cleared by narrowing the roots", func() {
+		message := budgetAdvice(domain.Coverage{Diagnostics: []domain.Diagnostic{{Code: projectmodel.DiagCallGraphBudgetExceeded}}}, projectmodel.DiagCallGraphBudgetExceeded)
+
+		Expect(message).To(ContainSubstring("to clear a node or edge budget, narrow the roots"))
+	})
+
+	It("does not state Go cache advice as fact for the layer-bypass cause that a TypeScript scan also prints", func() {
+		message := defaultMessageOf(domain.DiagLayerBypassBudgetExceeded)
+
+		Expect(message).To(ContainSubstring("In a Go project, warm the Go build cache first"))
+		Expect(message).NotTo(MatchRegexp(`(^|[.;] )Warm the Go build cache`), "unscoped advice would be false on a TypeScript scan")
+		Expect(message).NotTo(MatchRegexp(`(^|[.;] )The project's own packages are compiled`), "unscoped advice would be false on a TypeScript scan")
 	})
 })

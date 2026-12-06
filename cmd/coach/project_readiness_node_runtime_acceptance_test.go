@@ -43,7 +43,7 @@ var _ = Describe("coach codesignal --baseline --check-project --project-language
 			Expect(action.RuntimeKind).To(Equal("node"))
 			Expect(action.Supported).To(Equal([]string{"24", "26"}))
 			Expect(action.FoundVersion).To(BeEmpty(), "node_missing has no probed version to report")
-			Expect(action.Detail).To(BeEmpty(), "install_supported_runtime carries no detail field")
+			Expect(action.Detail).To(HavePrefix("Coach runs on Node 24 or 26"), "install_supported_runtime carries the Node remedy (gate 6, #282)")
 
 			textStdout, textStderr, textExit := runCoachCheckProjectEnv(repo, path, "--baseline", "--check-project", "--project-language", "typescript", "--project-config", "project.json")
 			Expect(textExit).To(Equal(0), "stderr: %s", textStderr)
@@ -84,7 +84,7 @@ var _ = Describe("coach codesignal --baseline --check-project --project-language
 			Expect(action.RuntimeKind).To(Equal("node"))
 			Expect(action.Supported).To(Equal([]string{"24", "26"}))
 			Expect(action.FoundVersion).To(Equal("v22.10.0"), "node_unsupported carries the probed version that fell outside the supported set")
-			Expect(action.Detail).To(BeEmpty(), "install_supported_runtime carries no detail field")
+			Expect(action.Detail).To(HavePrefix("Coach runs on Node 24 or 26"), "install_supported_runtime carries the Node remedy (gate 6, #282)")
 		})
 	})
 

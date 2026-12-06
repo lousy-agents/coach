@@ -1,0 +1,15 @@
+import { prisma } from "../data/prisma.js";
+
+export type NewUser = { name: string; email: string };
+
+export function listUsers() {
+  return prisma.user.findMany();
+}
+
+export function findUser(id: string) {
+  return prisma.user.findUnique({ where: { id } });
+}
+
+export function createUser(input: NewUser) {
+  return prisma.user.create({ data: input });
+}

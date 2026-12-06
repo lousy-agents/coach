@@ -18,6 +18,7 @@ var _ = Describe("the text report collapses repeated project diagnostics (#935)"
 		commitFile(repo, "go.mod", goModuleFile)
 		commitFile(repo, "pkg/service/svc.go", repeatedUnresolvedCallsService)
 		commitFile(repo, "pkg/handlers/h.go", repeatedUnresolvedCallsHandler)
+		commitFile(repo, "pkg/handlers/route.go", "package handlers\n\nimport \"net/http\"\n\nfunc Route(w http.ResponseWriter, r *http.Request) {}\n")
 		commitFile(repo, "pkg/db/db.go", "package db\n\nfunc Q() {}\n")
 		commitFile(repo, "project.json", goLayerBypassPolicyConfigJSON)
 		return repo

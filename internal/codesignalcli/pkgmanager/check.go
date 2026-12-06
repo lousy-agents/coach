@@ -48,7 +48,7 @@ func Check(dir string, roots []string, policyPassed bool) projectreadiness.Check
 		return projectreadiness.Check{State: projectreadiness.NotChecked}
 	}
 	if detection.ambiguous {
-		return projectreadiness.Check{State: projectreadiness.Fail, Code: projectreadiness.GapPackageManagerAmbiguous}
+		return projectreadiness.Check{State: projectreadiness.Fail, Code: projectreadiness.GapPackageManagerAmbiguous, Detail: lockfilesFoundClause(tstoolchain.WorktreeRoot(dir), contexts)}
 	}
 	// Yarn has no matrix row and is withheld before hazard/version checks
 	// are consulted.

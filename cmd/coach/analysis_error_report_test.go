@@ -17,11 +17,9 @@ func TestAnalysisErrorReportForRuntimeUnresolvedError(t *testing.T) {
 	if got.exitCode != 2 {
 		t.Fatalf("analysisErrorReportFor(RuntimeUnresolvedError).exitCode = %d, want 2", got.exitCode)
 	}
-	if len(got.lines) != 1 {
-		t.Fatalf("analysisErrorReportFor(RuntimeUnresolvedError).lines = %q, want exactly the gap line", got.lines)
-	}
-	if got.lines[0] != err.RemediationLine() {
-		t.Fatalf("analysisErrorReportFor(RuntimeUnresolvedError).lines[0] = %q, want %q", got.lines[0], err.RemediationLine())
+	want := []string{err.RemediationLine(), "coach codesignal: " + tstoolchain.ScanNodeRuntimeRemedy(err.Policy)}
+	if len(got.lines) != len(want) || got.lines[0] != want[0] || got.lines[1] != want[1] {
+		t.Fatalf("analysisErrorReportFor(RuntimeUnresolvedError).lines = %q, want the gap line then the Node remedy %q", got.lines, want)
 	}
 }
 

@@ -7,7 +7,7 @@ import (
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
 )
 
-const a0Wording = "Coach analyses with TypeScript 7.0.2. This project declares ^5.4.0 (no TypeScript installed). To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\nThat is a global mise pin: a bare tsc outside projects with their own pin becomes 7.0.2."
+const a0Wording = "Coach analyses with TypeScript 7.0.2. This project declares ^5.4.0 (no TypeScript installed). To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\nThat is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes 7.0.2."
 
 func renderAction(detail string) string {
 	var b strings.Builder
@@ -21,7 +21,7 @@ func TestReadinessDetailShowsTheCommandAloneOnItsOwnLine(t *testing.T) {
 		"    detail:\n" +
 		"      Coach analyses with TypeScript 7.0.2. This project declares ^5.4.0 (no TypeScript installed). To scan it without changing the project, make 7.0.2 available through mise, with this command:\n" +
 		"        mise use -g npm:typescript@7.0.2\n" +
-		"      That is a global mise pin: a bare tsc outside projects with their own pin becomes 7.0.2.\n"
+		"      That is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes 7.0.2.\n"
 	if got != want {
 		t.Errorf("action with a multi-line detail:\ngot:\n%s\nwant:\n%s", got, want)
 	}

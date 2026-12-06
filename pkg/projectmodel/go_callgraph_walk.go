@@ -11,6 +11,8 @@ import (
 // coverage, and budget counters without a labeled break across four loops.
 type callGraphWalk struct {
 	facts          []CallFact
+	interfaceSinks map[string][]string
+	functionValues map[string][]string
 	diagnostics    []Diagnostic
 	counts         map[string]int
 	complete       bool
@@ -21,9 +23,11 @@ type callGraphWalk struct {
 
 func newCallGraphWalk(loaded *loadedGoSnapshot) callGraphWalk {
 	return callGraphWalk{
-		diagnostics: append([]Diagnostic{}, loaded.discovery.Diagnostics...),
-		complete:    loaded.discovery.Complete,
-		truncated:   loaded.loadStopped,
+		diagnostics:    append([]Diagnostic{}, loaded.discovery.Diagnostics...),
+		interfaceSinks: map[string][]string{},
+		functionValues: map[string][]string{},
+		complete:       loaded.discovery.Complete,
+		truncated:      loaded.loadStopped,
 		counts: map[string]int{
 			"roots_seen":                        len(loaded.moduleDirs),
 			"roots_built":                       0,
@@ -83,6 +87,7 @@ func (w *callGraphWalk) walkRoot(ctx context.Context, root loadedGoRoot, loaded 
 	cg := static.CallGraph(root.prog)
 	w.counts["callgraph_static_nodes"] += len(cg.Nodes)
 	httpHandlerIface := httpHandlerInterface(root.prog, root.pkgs)
+	callees := newCalleeResolver(root.prog)
 
 	for _, fn := range sortedLocalFunctions(root.prog, root.localPkgPaths) {
 		if ctx.Err() != nil {
@@ -95,7 +100,7 @@ func (w *callGraphWalk) walkRoot(ctx context.Context, root loadedGoRoot, loaded 
 		}
 		w.nodesProcessed++
 		w.counts["functions_seen"]++
-		if w.walkFunction(fn, root, loaded, opts, httpHandlerIface) {
+		if w.walkFunction(fn, root, loaded, opts, httpHandlerIface, callees) {
 			return true
 		}
 	}

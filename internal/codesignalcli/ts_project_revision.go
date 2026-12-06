@@ -99,21 +99,6 @@ func (b *tsProjectBackend) evaluateRevision(ctx context.Context, open SnapshotOp
 	}, nil
 }
 
-// evaluateLayerBypass folds bypassResult.Coverage into model.Coverage via
-// tsBypassCoverageForFold rather than verbatim: BuildTypeScriptLayerBypassFromModel
-// folds a routine, per-hop reachability gap into its own Coverage.Complete,
-// which is not itself a project-model or requested-bypass failure --
-// folding that in unchanged would wrongly degrade an otherwise complete
-// layer-violation finding to lifecycle "unknown" over the ordinary shape of
-// layered code. Its fourth return value is the pre-fold bypass coverage.
-func (b *tsProjectBackend) evaluateLayerBypass(ctx context.Context, model projectmodel.Model, bypassLayer projectmodel.BypassLayer, configDigest string) ([]codesignal.ProjectChange, []codesignal.Diagnostic, projectmodel.Coverage, projectmodel.Coverage) {
-	bypassResult := projectmodel.BuildTypeScriptLayerBypassFromModel(ctx, model, bypassLayer)
-	bypassChanges, bypassDiagnostics := codesignal.EvaluateTypeScriptLayerBypass(bypassResult, tsBypassRuleVersion, tsBypassBackendVersion, configDigest)
-	bypassPhaseCoverage := tsBypassCoverageForFold(model.Coverage, bypassResult.Coverage)
-	coverage := combineProjectCoverage(model.Coverage, bypassPhaseCoverage)
-	return bypassChanges, bypassDiagnostics, coverage, bypassPhaseCoverage
-}
-
 // tsPhaseCoverage groups the three independent per-phase Coverage
 // observations evaluateRevision derives from one analyzer response, carried
 // onto ProjectBackendResult's Head/Base*Coverage fields.

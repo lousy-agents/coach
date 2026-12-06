@@ -5,6 +5,8 @@ import (
 	"go/token"
 	"go/types"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"golang.org/x/tools/go/ssa"
 )
@@ -20,51 +22,67 @@ var callSiteDiagnosticCounts = map[string]string{
 }
 
 // callSiteClassification is the result of classifying one ssa.CallInstruction:
-// an optional resolved CallFact plus zero or more coverage diagnostics.
-// Interface dispatch, an unresolved function value, a reflection dispatch,
-// and a call into a local-targeted synthetic bound-method-value or
-// promoted-method thunk (not a generic instantiation -- see
-// DiagCallUnresolvedSyntheticWrapper) each contribute exactly one
-// diagnostic and no CallFact; a resolved direct call to a
+// the CallFacts it resolves to plus zero or more coverage diagnostics. A call
+// contributes one CallFact per declared function calleeResolver finds for
+// it. An interface call with no implementation, an unresolved function value,
+// and a reflection dispatch each contribute exactly one diagnostic and no
+// CallFact; a call reaching a wrapper whose target cannot be followed
+// contributes one diagnostic naming the wrappers; a resolved call to a
 // frameworkRegistrationCallees entry contributes its CallFact plus zero or
 // more diagnostics, one per handler-typed argument.
 type callSiteClassification struct {
-	Fact        *CallFact
-	Diagnostics []Diagnostic
+	Facts          []CallFact
+	Diagnostics    []Diagnostic
+	InterfaceSinks []interfaceSink
 }
 
 // classifyCallSite resolves site's callee within fn and reports the
-// resulting CallFact and/or diagnostics. It touches no shared call-graph
+// resulting CallFacts and/or diagnostics. It touches no shared call-graph
 // state -- BuildGoCallGraph merges the result into its own
-// callFacts/counts/diagnostics. localPkgPaths is root's local package set,
-// used only to decide whether a synthetic wrapper's real target was ever
-// reachable from sortedLocalFunctions.
-func classifyCallSite(fn *ssa.Function, site ssa.CallInstruction, tempDir string, httpHandlerIface *types.Interface, localPkgPaths map[string]bool) callSiteClassification {
+// callFacts/counts/diagnostics.
+func classifyCallSite(fn *ssa.Function, site ssa.CallInstruction, tempDir string, httpHandlerIface *types.Interface, callees *calleeResolver) callSiteClassification {
 	sitePath := relCallSitePath(tempDir, fn.Prog.Fset.Position(site.Pos()))
 	common := site.Common()
 
+	var resolved resolvedCallees
 	if common.IsInvoke() {
+		resolved = callees.interfaceCall(common)
+	} else {
+		// go/ssa gives a builtin such as len no static callee, yet it has no body to follow and reaches no sink.
+		if _, builtin := common.Value.(*ssa.Builtin); builtin {
+			return callSiteClassification{}
+		}
+		callee := common.StaticCallee()
+		if callee == nil {
+			return callSiteClassification{Diagnostics: []Diagnostic{{Code: DiagCallUnresolvedFunctionValue, Path: sitePath}}}
+		}
+		if isReflectDynamicCall(callee) {
+			return callSiteClassification{Diagnostics: []Diagnostic{{Code: DiagCallUnresolvedReflection, Path: sitePath}}}
+		}
+		resolved = callees.staticCall(callee)
+	}
+
+	return classifyResolved(graphNodeID(fn), resolved, sitePath, func(target *ssa.Function) []Diagnostic {
+		return frameworkRegistrationDiagnostics(target, common, sitePath, httpHandlerIface)
+	})
+}
+
+// classifyResolved turns what a call from the node from resolved to into CallFacts and diagnostics: a call that
+// reaches nothing, no wrapper and no bound is an interface call with no implementation, a bound adds nothing (the
+// report states it once), and the wrappers it could not follow are one diagnostic naming them all.
+func classifyResolved(from string, resolved resolvedCallees, sitePath string, registration func(target *ssa.Function) []Diagnostic) callSiteClassification {
+	if len(resolved.targets) == 0 && len(resolved.unresolved) == 0 && len(resolved.interfaceSinks) == 0 && !resolved.bounded {
 		return callSiteClassification{Diagnostics: []Diagnostic{{Code: DiagCallUnresolvedInterface, Path: sitePath}}}
 	}
-
-	callee := common.StaticCallee()
-	if callee == nil {
-		return callSiteClassification{Diagnostics: []Diagnostic{{Code: DiagCallUnresolvedFunctionValue, Path: sitePath}}}
+	result := callSiteClassification{Facts: interfaceSinkFacts(from, resolved.interfaceSinks), InterfaceSinks: resolved.interfaceSinks}
+	for _, target := range resolved.targets {
+		result.Facts = append(result.Facts, CallFact{From: from, To: graphNodeID(target)})
+		result.Diagnostics = append(result.Diagnostics, registration(target)...)
 	}
-
-	if isReflectDynamicCall(callee) {
-		return callSiteClassification{Diagnostics: []Diagnostic{{Code: DiagCallUnresolvedReflection, Path: sitePath}}}
+	if len(resolved.unresolved) > 0 {
+		result.Diagnostics = append(result.Diagnostics, unresolvedWrapperDiagnostic(resolved.unresolved, sitePath))
 	}
-
-	callee, lost := rewriteLocalSyntheticWrapper(callee, localPkgPaths)
-	if lost {
-		return callSiteClassification{Diagnostics: []Diagnostic{{Code: DiagCallUnresolvedSyntheticWrapper, Path: sitePath}}}
-	}
-
-	return callSiteClassification{
-		Fact:        &CallFact{From: fn.RelString(nil), To: callee.RelString(nil)},
-		Diagnostics: frameworkRegistrationDiagnostics(callee, common, sitePath, httpHandlerIface),
-	}
+	return result
 }
 
 // isReflectDynamicCall reports whether fn is reflect.Value.Call or
@@ -83,37 +101,13 @@ func isReflectDynamicCall(fn *ssa.Function) bool {
 	}
 }
 
-// rewriteLocalSyntheticWrapper rewrites a call into a synthetic wrapper
-// (fn.Pkg == nil) whose real target is local to the snapshot. Generic
-// instantiations (Origin() != nil) route to the origin function
-// sortedLocalFunctions already walks; bound-method-value and
-// promoted-method wrappers have no such origin and report lost=true so
-// the caller can emit DiagCallUnresolvedSyntheticWrapper instead of a
-// dead-end CallFact. External-target wrappers and non-wrappers are
-// returned unchanged with lost=false.
-func rewriteLocalSyntheticWrapper(callee *ssa.Function, localPkgPaths map[string]bool) (*ssa.Function, bool) {
-	if callee.Pkg != nil || !localPkgPaths[syntheticWrapperTargetPkgPath(callee)] {
-		return callee, false
+func unresolvedWrapperDiagnostic(wrappers []string, sitePath string) Diagnostic {
+	slices.Sort(wrappers)
+	return Diagnostic{
+		Code:    DiagCallUnresolvedSyntheticWrapper,
+		Path:    sitePath,
+		Message: fmt.Sprintf("a call reaches the compiler-generated wrapper %s, whose target method has no function to follow because its package is outside the program, so the route through it is not followed", strings.Join(wrappers, ", ")),
 	}
-	if origin := callee.Origin(); origin != nil {
-		return origin, false
-	}
-	return callee, true
-}
-
-// syntheticWrapperTargetPkgPath returns the package path of the function or
-// method a synthetic wrapper (fn.Pkg == nil) actually delegates to, or ""
-// if fn is not such a wrapper. Bound-method-value wrappers, promoted/
-// embedded-method thunks, and generic instantiations all set fn.Object() to
-// the *types.Func being wrapped/instantiated, even though fn.Pkg itself is
-// nil; go/ssa's wrappers.go/instantiate.go set this field, not any public
-// API, so this is the only way to recover the real target's package.
-func syntheticWrapperTargetPkgPath(fn *ssa.Function) string {
-	obj := fn.Object()
-	if obj == nil || obj.Pkg() == nil {
-		return ""
-	}
-	return obj.Pkg().Path()
 }
 
 func relCallSitePath(tempDir string, pos token.Position) string {

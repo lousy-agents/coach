@@ -74,7 +74,7 @@ func analysisErrorReportFor(err error, language string, policy policyref.Ref, ha
 	}
 	var runtimeErr *tstoolchain.RuntimeUnresolvedError
 	if errors.As(err, &runtimeErr) {
-		return classTwoReport(runtimeErr.RemediationLine(), nil, "")
+		return classTwoReport(runtimeErr.RemediationLine(), nil, "coach codesignal: "+tstoolchain.ScanNodeRuntimeRemedy(runtimeErr.Policy))
 	}
 	var configErrWithReadiness *tssetup.ProjectConfigErrorWithReadiness
 	if errors.As(err, &configErrWithReadiness) {

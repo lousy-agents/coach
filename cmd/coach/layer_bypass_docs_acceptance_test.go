@@ -16,7 +16,7 @@ import (
 var _ = Describe("the layer-bypass sources and sinks are documented from the registries (#959)", func() {
 	It("names each Go sink pattern the registry pins, and only those", func() {
 		patterns := goSinkPatterns()
-		Expect(patterns).To(HaveLen(4), "the Go sink registry is not where the spec expects it")
+		Expect(patterns).To(HaveLen(15), "the Go sink registry is not where the spec expects it")
 
 		doc := documentText("docs/cli-codesignal.md")
 		for _, pattern := range patterns {
@@ -51,9 +51,20 @@ var _ = Describe("the layer-bypass sources and sinks are documented from the reg
 	It("says what a Go source is, what a Go sink is, and that no other sink counts", func() {
 		doc := documentText("docs/cli-codesignal.md")
 
-		Expect(doc).To(ContainSubstring("a local function with the `net/http.HandlerFunc` signature"))
-		Expect(doc).To(ContainSubstring("or `(*database/sql.DB).QueryContext`, and nothing else"))
-		Expect(doc).To(ContainSubstring("no `sql.Tx`, ORM, or other driver"))
+		Expect(doc).To(ContainSubstring("net/http's `func(http.ResponseWriter, *http.Request)`, gin's `func(*gin.Context)` (`github.com/gin-gonic/gin`) or echo's `func(echo.Context) error` (`github.com/labstack/echo/v4`)"))
+		Expect(doc).To(ContainSubstring("matched by the import path of the package that declares it"))
+		Expect(doc).To(ContainSubstring("A function that net/http, gin or echo declares itself, or that a package under one of them declares, is not a source"))
+		Expect(doc).To(ContainSubstring("or `(*database/sql.Conn).QueryRowContext`. The sinks searched are exactly this list:"))
+		Expect(doc).To(ContainSubstring("`Prepare`, `PrepareContext` and the `*sql.Stmt` methods are not sinks"))
+		Expect(doc).To(ContainSubstring("no ORM or third-party driver, such as `pgx` or `sqlx`, is a sink"))
+	})
+
+	It("says a Go search that finds no route handler is a named cause, and names gin and echo", func() {
+		section := layerBypassSubsection()
+
+		Expect(section).To(ContainSubstring("`project_layer_bypass_no_sources`"))
+		Expect(section).To(ContainSubstring("gin"))
+		Expect(section).To(ContainSubstring("echo"))
 	})
 
 	It("says what a TypeScript source is, with the route verbs the TypeScript registry declares", func() {
@@ -62,10 +73,11 @@ var _ = Describe("the layer-bypass sources and sinks are documented from the reg
 		Expect(doc).To(ContainSubstring("a handler passed to a route-registration call, " + listedInProse(routeRegistrationVerbs()) + ","))
 	})
 
-	It("says a sink counts only when its class resolves through the module the TypeScript registry names", func() {
+	It("says a sink counts only when its class is declared under the mirror of the module the TypeScript registry names", func() {
 		section := layerBypassSubsection()
+		module := prismaModuleSpecifierValue()
 
-		Expect(section).To(ContainSubstring("only when the class resolves through `" + prismaModuleSpecifierValue() + "` in `node_modules`"))
+		Expect(section).To(ContainSubstring("only when the class is declared under the analysis's in-memory `node_modules/" + module + "/` mirror, which the analysis builds from a committed package named `" + module + "` outside `node_modules`"))
 	})
 
 	It("says the registry is fixed, with the one source_sink_pack value the validator accepts", func() {

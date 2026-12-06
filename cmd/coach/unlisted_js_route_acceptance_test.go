@@ -5,8 +5,8 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// The first route ListedJavaScriptRemedy names is narrowing the policy's roots to a directory whose tsconfig.json does
-// not list JavaScript. That route leaves the project's build alone and leaves the scan complete (#1150).
+// Narrowing the policy's roots to a directory whose tsconfig.json does not list JavaScript leaves the project's build alone
+// and leaves the scan complete (#1150). The cause no longer prints this route, and what it does is unchanged.
 var _ = Describe("the first route for JavaScript a tsconfig.json lists leaves the build alone and the scan complete (#1150)", Label("ts-project-backend"), func() {
 	BeforeEach(func() {
 		skipWithoutRealTypeScriptCompiler()
