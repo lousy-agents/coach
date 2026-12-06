@@ -7,6 +7,7 @@ export class ReachabilityAccumulator {
     seenSources;
     registrations = 0;
     searchedRegistrations = 0;
+    undecidedRegistrations = 0;
     uncleanSources;
     factKeys;
     seenGapSites;
@@ -41,6 +42,9 @@ export class ReachabilityAccumulator {
     }
     recordUncleanSource(sourceId) {
         this.uncleanSources.add(sourceId);
+    }
+    recordUndecidedRegistration() {
+        this.undecidedRegistrations += 1;
     }
     recordRegistration() {
         this.registrations += 1;

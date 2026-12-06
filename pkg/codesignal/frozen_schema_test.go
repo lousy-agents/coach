@@ -40,7 +40,7 @@ var frozenReportJSONFieldNames = map[string]struct{}{
 	"selected_roots": {}, "analyzer": {}, "runtime": {}, "package_manager": {}, "head": {},
 	"version": {}, "digest": {}, "protocol_version": {},
 	"origin": {}, "compiler_version": {}, "compiler_origin": {}, "declared_version": {},
-	"model": {}, "bypass": {}, "reachability": {},
+	"model": {}, "bypass": {}, "reachability": {}, "bypass_strict_exempt": {},
 	"inclusion_rule": {}, "pattern_set": {},
 	"roots": {}, "matched_layers": {}, "unmatched_layers": {},
 	"root": {}, "candidate_files": {}, "analyzed_files": {},

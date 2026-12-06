@@ -1,11 +1,12 @@
 import type * as astns from "typescript/unstable/ast";
-import type { SymbolFlags, TypeFlags } from "typescript/unstable/sync";
+import type { SignatureKind, SymbolFlags, TypeFlags } from "typescript/unstable/sync";
 
 import type { CallGraphEdgeFact, Diagnostic, ReachabilityFactWire } from "./protocol.js";
 
 export interface AstCompiler {
   ast: typeof astns;
   symbolFlags: typeof SymbolFlags;
+  signatureKind: typeof SignatureKind;
   typeFlags: typeof TypeFlags;
 }
 

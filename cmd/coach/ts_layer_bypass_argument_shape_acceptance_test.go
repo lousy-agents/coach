@@ -43,7 +43,7 @@ var _ = Describe("An options value the bypass search cannot read is counted as n
 	unread := func(file string) {
 		text, report, exitCode := scan(file, "--fail-on-incomplete-coverage")
 
-		Expect(exitCode).To(Equal(3), "strict flag, stdout: %.600s", text)
+		Expect(exitCode).To(Equal(0), "changed by the strict exclusion (unread route handlers do not fail the strict flag in this release): strict flag, stdout: %.600s", text)
 		Expect(containsProjectModelDiagnosticCode(report.ProjectCoverage.Diagnostics, argShapeUnentered)).To(BeTrue(), "%+v", report.ProjectCoverage.Diagnostics)
 		Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
 		Expect(string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)

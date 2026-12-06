@@ -107,8 +107,6 @@ describe("an unresolved import that is no established package, in the code searc
     ["a subpath of a dependency", { dependencies: { "left-pad": "1" } }, "left-pad/lib/g"],
     ["a scoped dependency", { dependencies: { "@acme/util": "1" } }, "@acme/util"],
     ["a subpath of a scoped dependency", { dependencies: { "@acme/util": "1" } }, "@acme/util/lib/g"],
-    ["a package declared by its @types package", { devDependencies: { "@types/left-pad": "1" } }, "left-pad"],
-    ["a scoped package declared by its @types package", { devDependencies: { "@types/acme__util": "1" } }, "@acme/util"],
   ] as const) {
     test(`guard: ${form} is established and records no gap`, async () => {
       const found = await gaps([

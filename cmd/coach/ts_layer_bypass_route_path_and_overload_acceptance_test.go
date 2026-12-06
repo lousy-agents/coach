@@ -53,7 +53,7 @@ var _ = Describe("A named route handler is searched through its body, whatever t
 	It("counts a handler declared only as an ambient function as not searched, and makes no all-clear claim", func() {
 		text, _, gap, exitCode := scan("declare function h(req: unknown, res: unknown): void;\napp.get(\"/users\", h);\n")
 
-		Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+		Expect(exitCode).To(Equal(0), "changed by the strict exclusion (unread route handlers do not fail the strict flag in this release): stdout: %.600s", text)
 		Expect(gap).To(BeTrue(), "%s", text)
 		expectNoAllClear(text)
 	})

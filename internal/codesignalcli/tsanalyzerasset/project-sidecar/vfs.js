@@ -1,6 +1,5 @@
-import { declaredDependencyNames } from "./established-packages.js";
-import { isRecord, mirrorInSnapshotPackages, tryParseJson } from "./vfs-package-mirror.js";
-import { basename, dirnameRepo, fromVirtualPath, toVirtualPath } from "./vfs-paths.js";
+import { isRecord, mirrorInSnapshotPackages } from "./vfs-package-mirror.js";
+import { fromVirtualPath, toVirtualPath } from "./vfs-paths.js";
 export { isRecord };
 export { fromVirtualPath, toVirtualPath, VIRTUAL_ROOT } from "./vfs-paths.js";
 export function buildProjectSnapshot(files, createVirtualFileSystem, listingPaths = []) {
@@ -11,20 +10,8 @@ export function buildProjectSnapshot(files, createVirtualFileSystem, listingPath
         fs: confinedFileSystem(record, createVirtualFileSystem),
         nonMirrorVirtualPaths: inventory.nonMirrorVirtualPaths,
         packagesByName: packages.packagesByName,
-        declaredDependencies: declaredDependenciesByDirectory(files, inventory.contentByPath),
         ...pathCanonicalizers(inventory.originalByLower, packages.mirrorToOriginal, packages.mirrorByLower),
     };
-}
-function declaredDependenciesByDirectory(files, contentByPath) {
-    const byDirectory = new Map();
-    for (const f of files) {
-        if (basename(f.path) !== "package.json" || f.path.split("/").includes("node_modules"))
-            continue;
-        const parsed = tryParseJson(contentByPath.get(f.path) ?? "");
-        if (isRecord(parsed))
-            byDirectory.set(dirnameRepo(f.path), declaredDependencyNames(parsed));
-    }
-    return byDirectory;
 }
 /**
  * An empty file for each path the request only names. It lets a tsconfig's include list the file, and nothing else: it

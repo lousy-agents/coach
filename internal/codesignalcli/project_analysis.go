@@ -128,6 +128,7 @@ type ProjectBackendResult struct {
 	HeadModelCoverage        *projectmodel.Coverage
 	BaseModelCoverage        *projectmodel.Coverage
 	HeadBypassCoverage       *projectmodel.Coverage
+	HeadBypassStrictExempt   bool
 	BaseBypassCoverage       *projectmodel.Coverage
 	HeadReachabilityCoverage *projectmodel.Coverage
 	BaseReachabilityCoverage *projectmodel.Coverage
@@ -223,6 +224,7 @@ func applyProjectBackend(ctx context.Context, input codesignal.Input, opts codes
 		HeadModelCoverage:        result.HeadModelCoverage,
 		BaseModelCoverage:        result.BaseModelCoverage,
 		HeadBypassCoverage:       result.HeadBypassCoverage,
+		HeadBypassStrictExempt:   result.HeadBypassStrictExempt,
 		BaseBypassCoverage:       result.BaseBypassCoverage,
 		BypassSearchBound:        result.BypassSearchBound,
 		HeadReachabilityCoverage: result.HeadReachabilityCoverage,

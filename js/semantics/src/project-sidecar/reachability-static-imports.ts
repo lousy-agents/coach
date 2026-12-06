@@ -2,10 +2,13 @@ import type * as astns from "typescript/unstable/ast";
 import type { Project } from "typescript/unstable/sync";
 
 import { resolveTarget, type SpecifierNode } from "./edges-resolve.js";
-import { isEstablishedPackage } from "./established-packages.js";
 import { RESOLUTION_SNAPSHOT } from "./protocol.js";
+import { isDependencySpecifier } from "./reachability-dependency.js";
 import { isTypeOnlyExportDeclaration, isTypeOnlyImportClause } from "./type-only.js";
 import { toVirtualPath, type ProjectSnapshot } from "./vfs.js";
+
+/** Bun's own modules, which #1265's dependency check does not cover (it knows Node built-ins only). */
+const BUN_PREFIX = "bun:";
 
 interface StaticImport {
   file?: astns.SourceFile;
@@ -25,8 +28,7 @@ export function staticImportOf(
   if (target.resolution === RESOLUTION_SNAPSHOT) {
     return { file: project.program.getSourceFile(toVirtualPath(target.to.slice("file:".length))) };
   }
-  const importerRepoPath = snapshot.toRepoPath(sf.path);
-  const established = importerRepoPath === undefined || isEstablishedPackage(specifier.text, importerRepoPath, snapshot.declaredDependencies);
+  const established = specifier.text.startsWith(BUN_PREFIX) || isDependencySpecifier(specifier.text, sf.path, snapshot);
   return established || carriesNoValue(node, ast) ? {} : { unestablished: specifier };
 }
 

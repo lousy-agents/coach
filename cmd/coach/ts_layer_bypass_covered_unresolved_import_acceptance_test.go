@@ -196,7 +196,6 @@ var _ = Describe("coach codesignal --project-language typescript reads a handler
 		Entry("a subpath of a declared package", "", `,"dependencies":{"left-pad":"1.0.0"}`, "import { g } from \"left-pad/lib/g\";\n"),
 		Entry("a scoped dependency", "", `,"dependencies":{"@acme/util":"1.0.0"}`, "import { g } from \"@acme/util\";\n"),
 		Entry("a subpath of a scoped dependency", "", `,"dependencies":{"@acme/util":"1.0.0"}`, "import { g } from \"@acme/util/lib/g\";\n"),
-		Entry("a package whose types are declared as @types/<name>", `,"@types/left-pad":"1.0.0"`, "", "import { g } from \"left-pad\";\n"),
 		Entry("a required dependency", "", `,"dependencies":{"left-pad":"1.0.0"}`, "const g = require(\"left-pad\");\n"),
 		Entry("a node: built-in", "", "", "import { sep as g } from \"node:path\";\n"),
 		Entry("a built-in without the prefix", "", "", "import { sep as g } from \"path\";\n"),

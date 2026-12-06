@@ -8,8 +8,6 @@ export interface ProjectSnapshot {
     fs: FileSystem;
     nonMirrorVirtualPaths: ReadonlySet<string>;
     packagesByName: ReadonlyMap<string, PackageJsonInfo>;
-    /** The package names each package.json declares as dependencies of any kind, by the repo directory it sits in ("" for the root). */
-    declaredDependencies: ReadonlyMap<string, ReadonlySet<string>>;
     unmirror(virtualPath: string): string;
     /**
      * Rewrites a virtual path (mirror or original, any casing) to the
