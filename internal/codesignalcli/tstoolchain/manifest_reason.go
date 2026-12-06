@@ -24,12 +24,19 @@ var (
 	manifestLeavesRepository    = manifestReason{kind: "refused-compiler"}
 )
 
+const (
+	couldNotReadLead     = "Coach could not read "
+	leavesRepositoryLead = "Coach does not follow a link out of the repository"
+	tooManyFilesLead     = "the compiler under "
+	exportsOutsideLead   = "Coach did not run the compiler, because "
+)
+
 func (r manifestReason) lead() string {
 	switch r.kind {
 	case manifestUnreadable.kind:
-		return "Coach could not read " + r.fileOr("this project's package.json")
+		return couldNotReadLead + r.fileOr("this project's package.json")
 	case manifestInstalledUnreadable.kind:
-		return "Coach could not read " + r.fileOr("node_modules/typescript/package.json")
+		return couldNotReadLead + r.fileOr("node_modules/typescript/package.json")
 	case manifestLeavesRepository.kind:
 		return r.refusalLead()
 	case manifestAbsent.kind:
@@ -44,13 +51,13 @@ func (r manifestReason) refusalLead() string {
 	file := r.fileOr("a root")
 	switch r.cause {
 	case projectreadiness.RefusalCauseTooManyFiles:
-		return "the compiler under " + file + " holds more files than Coach checks"
+		return tooManyFilesLead + file + " holds more files than Coach checks"
 	case projectreadiness.RefusalCauseUnreadable:
 		return "Coach could not read " + file + ", which it checks before it runs the compiler"
 	case projectreadiness.RefusalCauseExportsOutsidePackage:
-		return "Coach did not run the compiler, because " + file + " names a file outside its package"
+		return exportsOutsideLead + file + " names a file outside its package"
 	default:
-		return "Coach does not follow a link out of the repository, and " + file + " leads outside it"
+		return leavesRepositoryLead + ", and " + file + " leads outside it"
 	}
 }
 

@@ -49,7 +49,7 @@ func declaredTypescriptGuidance(declared, clause string) string {
 }
 
 func undeclaredTypescriptGuidance(reason manifestReason) string {
-	return "Coach analyses with TypeScript 7.0.2; " + reason.lead() + ". To scan it without changing package.json, the lockfile or node_modules, run this command:\n  mise use -g npm:typescript@7.0.2\nThen rerun this scan. " + unsupportedGlobalPin
+	return undeclaredGuidancePrefix + reason.lead() + undeclaredGuidanceRemedy + ", the lockfile or node_modules, run this command:\n  mise use -g npm:typescript@7.0.2\nThen rerun this scan. " + unsupportedGlobalPin
 }
 
 // DeclarationExcludesSupportedTypescript reports whether a declared range can never admit the supported compiler. A
@@ -84,6 +84,27 @@ func GuidanceOfResult(result *projectreadiness.Result) string {
 		return ""
 	}
 	return GuidanceOf(result.Checks.Compiler)
+}
+
+const (
+	undeclaredGuidancePrefix = "Coach analyses with TypeScript 7.0.2; "
+	undeclaredGuidanceRemedy = ". To scan it without changing package.json"
+)
+
+// UnreadableProjectLead is the sentence that names why the project's files could not be used, taken from the undeclared
+// wording a compiler check carries, or "" when the wording says only that no TypeScript is declared or the file is absent.
+func UnreadableProjectLead(detail string) string {
+	rest, ok := strings.CutPrefix(detail, undeclaredGuidancePrefix)
+	if !ok {
+		return ""
+	}
+	lead, _, _ := strings.Cut(rest, undeclaredGuidanceRemedy)
+	for _, prefix := range []string{couldNotReadLead, leavesRepositoryLead, tooManyFilesLead, exportsOutsideLead} {
+		if strings.HasPrefix(lead, prefix) {
+			return lead
+		}
+	}
+	return ""
 }
 
 // IsUnsupportedTypescriptGuidance is whether a detail is the wording, so a caller can carry it without carrying any other
