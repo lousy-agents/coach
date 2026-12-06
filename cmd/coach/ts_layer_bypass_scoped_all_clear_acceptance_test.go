@@ -82,20 +82,20 @@ func scopedAllClearAllFixtures() []scopedAllClearFixture {
 
 // Pins are the #1147 base head's default and strict exit codes; the trailing comment records main's.
 var scopedAllClearBaseExit = map[string][2]int{
-	"shape 1: two-argument options typed Partial with a hook":               {0, 3}, // main: 0 default, 0 strict
-	"shape 2a: hook-only options typed any":                                 {0, 3}, // main: 0 default, 0 strict
-	"shape 2b: hook-only options typed object":                              {0, 3}, // main: 0 default, 0 strict
-	"shape 2c: hook-only options typed {}":                                  {0, 3}, // main: 0 default, 0 strict
-	"shape 2d: hook-only options typed Record of handlers":                  {0, 3}, // main: 0 default, 0 strict
-	"shape 3a: lone spread into options typed as a handler index signature": {0, 3}, // main: 0 default, 0 strict
-	"shape 3b: lone spread into options typed object":                       {0, 3}, // main: 0 default, 0 strict
+	"shape 1: two-argument options typed Partial with a hook":               {0, 0}, // main: 0 default, 0 strict
+	"shape 2a: hook-only options typed any":                                 {0, 0}, // main: 0 default, 0 strict
+	"shape 2b: hook-only options typed object":                              {0, 0}, // main: 0 default, 0 strict
+	"shape 2c: hook-only options typed {}":                                  {0, 0}, // main: 0 default, 0 strict
+	"shape 2d: hook-only options typed Record of handlers":                  {0, 0}, // main: 0 default, 0 strict
+	"shape 3a: lone spread into options typed as a handler index signature": {0, 0}, // main: 0 default, 0 strict
+	"shape 3b: lone spread into options typed object":                       {0, 0}, // main: 0 default, 0 strict
 	"shape 4a: route path built from a template":                            {0, 0}, // main: 0 default, 0 strict
-	"shape 4b: optional-chained receiver":                                   {0, 0}, // main: 0 default, 0 strict
+	"shape 4b: optional-chained receiver":                                   {0, 0}, // main: 0 default, 0 strict; the unresolved-handler gap (gate 1) now reads incomplete, and the strict exclusion keeps it at 0
 	"zero registrations":                                                    {0, 0}, // main: 0 default, 0 strict
 	"1 followed registration(s)":                                            {0, 0}, // main: 0 default, 0 strict
 	"2 followed registration(s)":                                            {0, 0}, // main: 0 default, 0 strict
 	"3 followed registration(s)":                                            {0, 0}, // main: 0 default, 0 strict
-	"mixed: one followed, one unsearched":                                   {0, 3}, // main: 0 default, 0 strict
+	"mixed: one followed, one unsearched":                                   {0, 0}, // main: 0 default, 0 strict
 }
 
 func scopedAllClearShapes() []scopedAllClearFixture {
