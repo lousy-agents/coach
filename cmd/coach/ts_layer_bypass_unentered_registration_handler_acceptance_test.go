@@ -168,7 +168,7 @@ var _ = Describe("a call that hands the framework nothing to run is not an unrea
 
 	It("an array that holds nothing callable on an untraced receiver raises no gap and an empty array does not count", func() {
 		for _, registration := range []string{"server.get(\"/x\", []);\n", "server.get(\"/x\", [1, 2]);\n", "server.get(\"/x\", ...numbers);\n", "server.get(\"/x\", [[], []]);\n"} {
-			read := scan(unenteredGapHead+"declare const server: any;\ndeclare const numbers: number[];\n"+registration, nil)
+			read := scan(unenteredGapHead+unenteredGapArrayLib+"declare const server: any;\ndeclare const numbers: number[];\n"+registration, nil)
 
 			Expect(read.unresolvedHandlerGaps).To(Equal(0), "%s: %+v", registration, read.report.ProjectCoverage.Diagnostics)
 			Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"), registration)

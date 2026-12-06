@@ -19,6 +19,10 @@ import (
 
 const unenteredGapHead = "import { PrismaClient } from \"@prisma/client\";\nconst prisma = new PrismaClient();\n"
 
+// unenteredGapArrayLib stands in for the standard library's Array, which the fixture projects have none of: a value typed as an array
+// can only be judged to hold nothing callable once an Array exists to read its elements through.
+const unenteredGapArrayLib = "export {};\ndeclare global {\n  interface Array<T> {\n    [index: number]: T;\n    length: number;\n  }\n}\n"
+
 const unenteredGapSink = "  const users = await prisma.user.findMany();\n  console.log(users, req, res);\n"
 
 const unenteredGapNamed = "async function h(req: unknown, res: unknown): Promise<void> {\n" + unenteredGapSink + "}\n"
