@@ -4,6 +4,7 @@ import type { CompilerBundle } from "./analyze-types.js";
 import { extractEdgesForProject } from "./edges.js";
 import type { CallGraphEdgeFact, Diagnostic, ImportEdgeFact, ReachabilityFactWire } from "./protocol.js";
 import { extractReachabilityForProject } from "./reachability.js";
+import { GAP_STANDARD_LIBRARY } from "./reachability-registry.js";
 import { fromVirtualPath, VIRTUAL_ROOT, type ProjectSnapshot } from "./vfs.js";
 
 export class ProjectScan {
@@ -23,6 +24,11 @@ export class ProjectScan {
     readonly diagnostics: Diagnostic[],
     readonly seenConfigDiagnostics: Set<string>,
   ) {}
+
+  /** The standard-library cause is one cause for the run, whichever project raised it first. */
+  private hasRunLevelCause(diagnostic: Diagnostic): boolean {
+    return diagnostic.code === GAP_STANDARD_LIBRARY && this.diagnostics.some((d) => d.code === GAP_STANDARD_LIBRARY);
+  }
 
   timedOut(timeoutMs: number | undefined, projectCount: number): void {
     this.complete = false;
@@ -45,7 +51,7 @@ export class ProjectScan {
     );
     for (const key of ingested.configKeys) this.seenConfigDiagnostics.add(key);
     if (!ingested.configComplete) this.complete = false;
-    this.diagnostics.push(...ingested.diagnostics);
+    this.diagnostics.push(...ingested.diagnostics.filter((d) => !this.hasRunLevelCause(d)));
     for (const path of ingested.newlyVisited) this.visited.add(path);
     this.edges.push(...ingested.edges);
     for (const path of ingested.reachNewlyVisited) this.reachVisited.add(path);
@@ -126,6 +132,7 @@ function processProjectReachability(
   return extractReachabilityForProject(project, snapshot, reachVisited, reachSourcesVisited, reachUncleanSources, {
     ast: compiler.ast,
     symbolFlags: compiler.symbolFlags,
+    signatureKind: compiler.signatureKind,
     typeFlags: compiler.typeFlags,
   });
 }

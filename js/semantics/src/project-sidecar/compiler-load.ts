@@ -65,6 +65,7 @@ export async function loadCompiler(rootURL: URL): Promise<CompilerBundle> {
   return {
     api: requireExport(sync, "API") as CompilerBundle["api"],
     symbolFlags: requireExport(sync, "SymbolFlags") as CompilerBundle["symbolFlags"],
+    signatureKind: requireExport(sync, "SignatureKind") as CompilerBundle["signatureKind"],
     typeFlags: requireExport(sync, "TypeFlags") as CompilerBundle["typeFlags"],
     ast: ast as CompilerBundle["ast"],
     createVirtualFileSystem: requireExport(fsMod, "createVirtualFileSystem") as CompilerBundle["createVirtualFileSystem"],

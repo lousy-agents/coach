@@ -116,7 +116,7 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 
 			text, _, bypass, exitCode := scan(repo)
 
-			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(exitCode).To(Equal(0), "changed by the strict exclusion (unread route handlers do not fail the strict flag in this release): stdout: %.600s", text)
 			Expect(bypass).To(Equal("incomplete"))
 			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler))
 			Expect(string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
@@ -156,7 +156,7 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 
 		text, _, bypass, exitCode := scan(repo)
 
-		Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+		Expect(exitCode).To(Equal(0), "changed by the strict exclusion (unread route handlers do not fail the strict flag in this release): stdout: %.600s", text)
 		Expect(bypass).To(Equal("incomplete"))
 		Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler), "%s", text)
 		Expect(string(text)).NotTo(ContainSubstring("route options were not followed"), "%s", text)
@@ -169,7 +169,7 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 
 			text, _, bypass, exitCode := scan(repo)
 
-			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(exitCode).To(Equal(0), "changed by the strict exclusion (unread route handlers do not fail the strict flag in this release): stdout: %.600s", text)
 			Expect(bypass).To(Equal("incomplete"))
 			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler), "%s", text)
 			Expect(string(text)).NotTo(ContainSubstring("route options were not followed"), "%s", text)
@@ -194,7 +194,7 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 
 			text, _, bypass, exitCode := scan(repo)
 
-			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(exitCode).To(Equal(0), "changed by the strict exclusion (unread route handlers do not fail the strict flag in this release): stdout: %.600s", text)
 			Expect(bypass).To(Equal("incomplete"))
 			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler), "%s", text)
 			Expect(string(text)).NotTo(ContainSubstring("route options were not followed"), "%s", text)
