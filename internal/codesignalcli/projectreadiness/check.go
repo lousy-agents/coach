@@ -17,6 +17,10 @@ const (
 // no next action: Coach never edits manifests.
 const WarnCompilerDeclarationMismatch = "compiler_declaration_mismatch"
 
+// WarnProjectCompilerNotRun is the limit-class warning when a selected root's own compiler was refused and the scan used a compiler
+// of another origin. Root is the repository path of the link that was refused and Cause says why.
+const WarnProjectCompilerNotRun = "project_compiler_not_run"
+
 type RootFinding struct {
 	Root    string `json:"root"`
 	Version string `json:"version,omitempty"`
@@ -72,10 +76,29 @@ type Check struct {
 
 	DeclarationMismatches []DeclarationMismatch `json:"-"`
 
+	// RefusedProject is each project compiler that was refused, on a check that passes with a compiler of another origin.
+	RefusedProject []Refusal `json:"-"`
 	// MiseProvided is, for the runtime check, whether the Node on PATH is one mise installed: run through `mise exec`
 	// without activation, its npm is not on PATH for a bare install command.
 	MiseProvided bool `json:"-"`
 }
+
+// Refusal is a project compiler that was refused: the repository path of the link and why.
+type Refusal struct {
+	Path  string
+	Cause string
+}
+
+// RefusalSentence is a refusal in words, for a path that the caller has made safe to show.
+func RefusalSentence(path, cause string) string {
+	if cause == RefusalCauseLeavesRepository {
+		return path + " leads outside the repository, so Coach did not run it"
+	}
+	return path + " was refused, so Coach did not run it"
+}
+
+// RefusalCauseLeavesRepository is a link that leads outside the repository.
+const RefusalCauseLeavesRepository = "leaves_repository"
 
 type Checks struct {
 	ProjectShape   Check `json:"project_shape"`

@@ -670,6 +670,14 @@ The first line reads `This project does not declare TypeScript` for a project th
 
 The global-pin paragraph says that a bare `tsc` in any directory without its own mise pin, this project included, becomes 7.0.2, and how to undo it with `mise unuse -g npm:typescript`. The pin does not change the project's package.json, lockfile or node_modules.
 
+### Where the TypeScript compiler comes from
+
+Coach runs a TypeScript compiler from two places only: a mise install, or the project's own `node_modules/typescript`. It runs the project's own copy only when every file of the compiler and of its platform package, with every link followed, is inside the repository. Coach walks the directories those links lead to inside the repository as well, so a file that is reached through a link is judged by where it really is. A link that leads outside the repository is not followed, and Coach does not run that compiler. The files its `package.json` names for the analyzer must be under its package: each `exports` target for the subpaths the analyzer loads, and each `imports` target, starts with `./`, has no `..` segment (a character that a URL parser drops, such as a tab, is dropped first), names no other package, and resolves to a real path inside the package. A field spelled `Exports` or `IMPORTS` is refused, because JSON readers disagree about which spelling is the field. A policy root that does not exist yet is judged by the nearest directory above it that does, so a root under a link that leads out is refused too.
+
+When it declines a compiler of the project's own, the report says so and names the link nearest the repository root that leads out. Without a mise pin the compiler check fails and the text reads `Coach does not follow a link out of the repository, and <path> leads outside it`, in a scan and in `--check-project`. When the scan goes on with a compiler from mise, it carries `<path> leads outside the repository, so Coach did not run it` as a `project_compiler_not_run` diagnostic in the report, and `--check-project` carries it as a `project_compiler_not_run` warning in the readiness result, so that using mise's compiler is never silent.
+
+A version range or an installed version that a report echoes is shown in full up to 100 characters, then cut with an ellipsis, so a long value cannot fill a report.
+
 ### A TypeScript project does not analyse JavaScript
 
 Coach analyses TypeScript only. A `tsconfig.json` with `allowJs` can list

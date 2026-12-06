@@ -116,5 +116,5 @@ func IsUnsupportedTypescriptGuidance(detail string) bool {
 // it is. Any other is quoted as Go quotes it, so a newline, a carriage return or an escape shows as \n, \r or \x1b and
 // cannot start a line of its own or reach the terminal.
 func escapedValue(value string) string {
-	return shellword.Display(value)
+	return shellword.Display(shownValue(value))
 }

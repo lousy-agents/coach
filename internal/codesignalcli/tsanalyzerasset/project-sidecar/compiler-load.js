@@ -1,6 +1,10 @@
 import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { describeErrorWithoutPaths } from "./describe-error.js";
+import { CompilerLoadError } from "./compiler-load-error.js";
+import { requireInsidePackage, resolveExportURL } from "./compiler-exports.js";
+import { requirePackageImports } from "./compiler-imports.js";
+export { CompilerLoadError };
 /**
  * Every `ast.<name>` this sidecar calls, so version skew that drops one
  * surfaces as a CompilerLoadError rather than a mid-analysis TypeError.
@@ -27,12 +31,6 @@ const AST_REQUIRED_EXPORTS = [
     "isVariableDeclaration",
     "SyntaxKind",
 ];
-/** Thrown for a compiler module that failed to resolve/load/declare the
- * required unstable API surface, or for a missing/invalid --native-package
- * argument. Distinct from SidecarBackendError, which covers a loaded
- * compiler whose native backend then fails to spawn. */
-export class CompilerLoadError extends Error {
-}
 /**
  * Dynamically loads the three `typescript/unstable/*` subpaths this
  * sidecar needs directly from `rootURL`'s own package.json `exports` map,
@@ -45,9 +43,11 @@ export class CompilerLoadError extends Error {
  */
 export async function loadCompiler(rootURL) {
     const pkg = await readCompilerPackageJson(rootURL);
+    requirePackageImports(pkg);
     const syncURL = resolveExportURL(pkg, rootURL, "./unstable/sync");
     const astURL = resolveExportURL(pkg, rootURL, "./unstable/ast");
     const fsURL = resolveExportURL(pkg, rootURL, "./unstable/fs");
+    await requireInsidePackage(rootURL, [syncURL, astURL, fsURL]);
     const [sync, ast, fsMod] = await Promise.all([
         importCompilerModule(syncURL, "typescript/unstable/sync"),
         importCompilerModule(astURL, "typescript/unstable/ast"),
@@ -100,26 +100,6 @@ async function readBoundedRegularFile(url) {
     finally {
         await handle.close();
     }
-}
-function resolveExportURL(pkg, rootURL, subpath) {
-    const exportsField = pkg.exports;
-    const mapped = exportsField !== null && typeof exportsField === "object" ? exportsField[subpath] : undefined;
-    const relative = typeof mapped === "string" ? mapped : pickConditionalExport(mapped);
-    if (!relative) {
-        throw new CompilerLoadError(`resolved TypeScript compiler does not declare a "${subpath}" export (required unstable API)`);
-    }
-    return new URL(relative, rootURL);
-}
-function pickConditionalExport(mapped) {
-    if (mapped === null || typeof mapped !== "object")
-        return undefined;
-    const record = mapped;
-    for (const key of ["node", "import", "default"]) {
-        const value = record[key];
-        if (typeof value === "string")
-            return value;
-    }
-    return undefined;
 }
 async function importCompilerModule(url, subpath) {
     try {

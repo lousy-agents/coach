@@ -137,7 +137,7 @@ func (b *tsProjectBackend) Analyze(ctx context.Context, req ProjectBackendReques
 
 	result := &ProjectBackendResult{
 		HeadChanges:              head.changes,
-		HeadDiagnostics:          head.diagnostics,
+		HeadDiagnostics:          append(compilerNotRunDiagnostics(runtime.RefusedProject), head.diagnostics...),
 		Facts:                    head.facts,
 		HeadCoverage:             &head.coverage,
 		HeadProjectScope:         head.scope,
