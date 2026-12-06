@@ -17,6 +17,7 @@ type projectRootOutcome struct {
 	// installed TypeScript's node_modules/typescript/package.json. Both also set unreadable.
 	manifestUnreadable  bool
 	installedUnreadable bool
+	unreadableFile      string
 	ambiguous           bool
 }
 
@@ -30,6 +31,8 @@ type projectOriginContext struct {
 	unreadable          bool
 	manifestUnreadable  bool
 	installedUnreadable bool
+	manifestFile        string
+	installedFile       string
 	hasManifest         bool
 }
 
@@ -53,6 +56,8 @@ func evaluateProjectOrigin(worktreeRoot string, roots []string) (originEvaluatio
 	ctx.unreadable = summary.unreadable
 	ctx.manifestUnreadable = summary.manifestUnreadable
 	ctx.installedUnreadable = summary.installedUnreadable
+	ctx.manifestFile = summary.manifestFile
+	ctx.installedFile = summary.installedFile
 	ctx.hasManifest = summary.firstManifestDir != ""
 	return summary.evaluation(), ctx
 }

@@ -15,11 +15,12 @@ const modulePrefix = "github.com/lousy-agents/coach/internal/codesignalcli"
 // it, so a new edge has to be added here deliberately.
 var allowedSiblingImports = map[string][]string{
 	"":                    {"gitrepo", "pkgmanager", "policyref", "projectcheck", "projectconfig", "projectreadiness", "revisionfs", "tstoolchain", "worktreeoverlay"},
+	"boundedfs":           {},
 	"configauthoring":     {"gitrepo", "projectconfig", "prompt", "revisionfs", "shellword"},
 	"gitrepo":             {"shellword"},
 	"internal/gitfixture": {},
 	"invocation":          {"policyref", "shellword"},
-	"pkgmanager":          {"gitrepo", "projectreadiness", "subprocess", "tstoolchain"},
+	"pkgmanager":          {"boundedfs", "gitrepo", "projectreadiness", "subprocess", "tstoolchain"},
 	"policyref":           {},
 	"projectcheck":        {"gitrepo", "pkgmanager", "policyref", "projectconfig", "projectreadiness", "tstoolchain"},
 	"projectconfig":       {"gitrepo", "projectreadiness", "shellword"},
@@ -28,11 +29,11 @@ var allowedSiblingImports = map[string][]string{
 	"render":              {"projectreadiness", "shellword"},
 	"revisionfs":          {"gitrepo"},
 	"shellword":           {},
-	"sourcescope":         {"gitrepo"},
+	"sourcescope":         {"boundedfs", "gitrepo"},
 	"subprocess":          {},
 	"terminal":            {},
 	"tssetup":             {"gitrepo", "invocation", "pkgmanager", "policyref", "projectcheck", "projectconfig", "projectreadiness", "prompt", "shellword", "tstoolchain"},
-	"tstoolchain":         {"gitrepo", "invocation", "policyref", "projectreadiness", "shellword", "subprocess"},
+	"tstoolchain":         {"boundedfs", "gitrepo", "invocation", "policyref", "projectreadiness", "shellword", "subprocess"},
 	"worktreeoverlay":     {},
 }
 

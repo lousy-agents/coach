@@ -16,6 +16,8 @@ type projectRootSummary struct {
 	unreadable          bool
 	manifestUnreadable  bool
 	installedUnreadable bool
+	manifestFile        string
+	installedFile       string
 	installedDir        string
 	firstManifestDir    string
 }
@@ -78,6 +80,7 @@ func (s *projectRootSummary) absorb(outcome projectRootOutcome) {
 	s.unreadable = s.unreadable || outcome.unreadable
 	s.manifestUnreadable = s.manifestUnreadable || outcome.manifestUnreadable
 	s.installedUnreadable = s.installedUnreadable || outcome.installedUnreadable
+	s.absorbUnreadableFile(outcome)
 	s.absorbDisqualified(outcome)
 	s.absorbManifestDir(outcome)
 }

@@ -200,7 +200,7 @@ var _ = Describe("coach codesignal (real scan): guided policy authoring guard le
 
 			lines := stderrLines(stderr)
 			Expect(lines).To(HaveLen(6), "a compiler gap with no installable choice must never open the interactive compiler-setup prompt, but must say what to do instead; stderr: %s", stderr)
-			Expect(strings.Join(lines[1:], "\n")).To(Equal(undeclaredNumberedRoute), "a project with no package.json is told the numbered route, in place of the line that said nothing was executable: stderr: %s", stderr)
+			Expect(strings.Join(lines[1:], "\n")).To(Equal(noPackageJSONNumberedRoute), "a project with no package.json is told the numbered route, in place of the line that said nothing was executable: stderr: %s", stderr)
 			Expect(lines[0]).To(Equal("typescript_compiler_missing: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json"), "the existing remediation line must not change")
 		})
 	})

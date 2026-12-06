@@ -2,6 +2,7 @@ package tstoolchain
 
 import (
 	"context"
+	"github.com/lousy-agents/coach/internal/codesignalcli/boundedfs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -59,7 +60,7 @@ func MiseProbeEnv() []string {
 // evaluateMiseProjectOrigin already reports that distinctly (unconfigured or
 // unreadable); this just has nothing to scan.
 func readMiseProjectConfigFile(dir string) (string, bool) {
-	data, err := os.ReadFile(filepath.Join(dir, "mise.toml"))
+	data, err := boundedfs.ReadFile(dir, "mise.toml", boundedfs.MaxConfigBytes)
 	if err != nil {
 		return "", false
 	}
