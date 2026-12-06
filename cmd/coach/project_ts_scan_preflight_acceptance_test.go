@@ -473,5 +473,8 @@ const miseRouteSteps = "\n1) Install and activate mise: https://mise.jdx.dev/get
 // noMiseRouteTail is how the numbered route ends for a scan run with --project-config project.json --project-language typescript
 const noMiseRouteTail = "and mise is not installed." + miseRouteSteps + "coach codesignal --baseline --project-config project.json --project-language typescript"
 
-// undeclaredNumberedRoute is the line such a scan prints for a project that declares no TypeScript, or has no package.json.
+// undeclaredNumberedRoute is the line such a scan prints for a project whose package.json declares no TypeScript.
 const undeclaredNumberedRoute = "coach codesignal: the TypeScript project analysis did not run. This project does not declare TypeScript, " + noMiseRouteTail
+
+// noPackageJSONNumberedRoute is the same line for a project with no package.json, which does not declare TypeScript in any file.
+const noPackageJSONNumberedRoute = "coach codesignal: the TypeScript project analysis did not run. This project has no package.json, " + noMiseRouteTail

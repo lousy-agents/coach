@@ -687,8 +687,8 @@ JavaScript, such as `"include": ["src"]`, reads incomplete under
 `--fail-on-incomplete-coverage` and exits `3`, until Coach analyses JavaScript.
 The cause is `project_sources_listed_not_analysed`, one per root, reading
 `N JavaScript files are part of this project and Coach analyses TypeScript
-only, so rules did not read them`, and the same message ends with the remedy
-below, so the report says what to change. `project_coverage.counts` holds one
+only, so rules did not read them`, then names the first three files and says the
+limit below. `project_coverage.counts` holds one
 `listed_<extension>_files` count per extension (`listed_js_files`,
 `listed_jsx_files`, `listed_mjs_files`, `listed_cjs_files`) for the files a
 project lists, and one `imported_<extension>_files` count per extension for the
@@ -701,9 +701,30 @@ only what the tsconfig lists: the files its own `include` reaches, and, with
 `include` leaves out and nothing imports is not in the program, so
 `"include": ["**/*.ts"]` lists no JavaScript file. A specifier such as
 `./foo.js` that resolves to `foo.ts` is the TypeScript file, not a JavaScript
-one, and is not counted. With `allowJs` off the program holds no JavaScript.
-The program is named by path and no file is read. A JavaScript file under
-`node_modules` or a directory whose name starts with `.` is not counted. Under `--scope production` a JavaScript file named like a
+one, and is not counted. The program is named by path and no file is read.
+
+A relative import counts whatever `allowJs` says. A relative import (`import`,
+`export ... from`, `import x = require()`, `require()` or `import()`) in a
+TypeScript file Coach analyses, which includes a test file the program holds, that resolves on disk, under the roots, to a `.js`,
+`.jsx`, `.mjs` or `.cjs` file names that file as imported, with `allowJs` off as
+well as on, because the build still loads it. Resolution is the extension and index
+probing a bundler or Node does for a relative path (`./helper`, `./helper.js`,
+`./lib` for `lib/index.js`), and a TypeScript file the same specifier reaches wins,
+so `./foo.js` beside a `foo.ts` is the TypeScript file. A declaration file beside
+the JavaScript does not hide it. It is not followed through `baseUrl`, `paths`,
+package `exports` or `node_modules`, a type-only import does not count, and a
+JavaScript file nothing imports is still not counted. A JavaScript file under
+`node_modules` or a directory whose name starts with `.` is not counted. When a relative import reached
+a file, the cause names the TypeScript files that import it beside it, up to three, as
+`tailwind.config.js (imported by vite.config.ts)`; a file the program holds that no relative import reached
+names no importer. A configuration file the program holds is such a TypeScript file: `vite.config.ts` that
+imports `./tailwind.config.js` reads incomplete and exits `3`. Converting `tailwind.config.js` to
+`tailwind.config.ts` covers it only when a `tsconfig.json` lists the new file, because a TypeScript file no
+`tsconfig.json` lists reads incomplete as `project_root_sources_unlisted`. Leaving `vite.config.ts` out of the
+`include` does not cover it either: the JavaScript cause goes and `project_root_sources_unlisted` names
+`vite.config.ts`. Under `--scope production` a JavaScript file imported only by a test file still counts, with
+`allowJs` off or on, because the test file is in the program; counting imported JavaScript per scope is not
+implemented. Under `--scope production` a JavaScript file named like a
 test (`*.test.<ext>` or `*.spec.<ext>` for `.js`, `.jsx`, `.mjs` and `.cjs`, or
 any file under `__tests__` or `__mocks__`) is left out, as a TypeScript test
 file is: it is not a cause, `project_test_sources_listed_not_analysed` notes it,
@@ -721,24 +742,18 @@ reads complete (#1116). A `d.ts` sibling that a nested `files` list does not nam
 directory with the same exclude (`cfg/.`) behaves differently: a first-party source that no tsconfig lists reads incomplete
 (exit `3`), because a dot directory is never first-party. The difference is in the listing and the count, not a coverage gap.
 
-For a JavaScript file an import reached, the remedy is not an `include` or an
-`exclude`: those change what the `tsconfig.json` lists, and the file stays in the
-program. The message leads with the routes that cannot break your build: narrow
-the policy's `roots` to the directories you want covered, or convert the file to
-TypeScript. Narrowing clears the cause only where a `tsconfig.json` sits under the
-narrowed root; without one the scan reports `ts_no_project_config` instead.
-Narrowing is a statement of what Coach covers: files outside the roots
-are not analysed, and a layer rule cannot see a forbidden dependency that passes
-through a file outside the roots. Where a layer policy applies, an import that
-leaves the roots is reported as not evaluated (`project_import_unresolved`); with
-no layer policy nothing is reported. Turning `allowJs` off is presented as a change
-to the build, with its consequences. Turn `checkJs` off with it: `checkJs` with
-`allowJs` explicitly false is an error (TS5052), and `checkJs` with `allowJs` absent
-turns `allowJs` on, so the file stays in the program. The consequences: a
-TypeScript file that imports the JavaScript then fails to compile under
-`noImplicitAny` (TS7016) unless you add a declaration file for it, and `tsc` stops
-copying the JavaScript into `outDir`, so the build output loses it unless something
-else copies it. Check first whether that `tsconfig.json` drives your build.
+The message offers no command and no configuration edit. It names the first three
+files and says that Coach does not analyse JavaScript, so coverage stays incomplete
+while JavaScript is part of the project, and that converting that JavaScript to TypeScript, with the
+new file listed by a tsconfig, is the only change that covers it: a converted file that no tsconfig lists reads
+incomplete as `project_root_sources_unlisted` instead. A change to what a `tsconfig.json` lists, to `allowJs` or
+to the policy's `roots` changes what the scan reports, or what the build does, and
+does not cover the file: an `include` or an `exclude` leaves a file that an import
+reached in the program, narrowing the `roots` drops the file from what Coach claims
+to cover, and turning `allowJs` off is a change to the build. The cause belongs to a
+root, so narrowing the policy's `layers` does nothing. Without
+`--fail-on-incomplete-coverage` the report still says `project_coverage` is
+incomplete and names the cause, and the exit status is unchanged.
 
 Known gaps in what counts as in the program. A JavaScript file that only another
 JavaScript file imports is not counted, because Coach names JavaScript by path and
@@ -748,22 +763,6 @@ is not counted, because the sidecar's mirror of workspace packages does not carr
 JavaScript. In the symlink case a scan can read complete while `tsc` holds such a file in
 the program; in the JavaScript-only chain the scan is already incomplete, because the
 first JavaScript file in it counts.
-
-For a file the project lists, the remedy is in the `tsconfig.json`, not in the policy: stop it from listing
-the JavaScript files. An `include` of the TypeScript files (`"include":
-["src/**/*.ts"]`, or the TypeScript directory), an `exclude` of the JavaScript
-directory or of a stray configuration file such as `eslint.config.mjs`, or
-turning `allowJs` off when the JavaScript does not need checking, each reads
-complete; check first that the file does not also drive your build. Narrowing
-the policy's `roots` helps only where a `tsconfig.json` sits under the narrowed
-root and does not list the JavaScript: with the only `tsconfig.json` above the
-narrowed root, the scan reads `ts_no_project_config` instead. Narrowing the
-policy's `layers` does nothing, because the cause belongs to a root, not to a
-layer. A directory that mixes JavaScript and TypeScript, whose `tsconfig.json`
-must keep listing the JavaScript, has no complete-coverage route today: scan
-without `--fail-on-incomplete-coverage` until Coach analyses JavaScript. Without
-the flag the report still says `project_coverage` is incomplete and names the
-cause, and the exit status is unchanged.
 
 Leaving generated TypeScript out of a scan has three routes. A dot-directory reads clean, whether or not code imports it. A tsconfig `exclude` always reads incomplete (`project_root_sources_unlisted`). Narrowing the roots reads incomplete when the narrowed root has no tsconfig (`ts_no_project_config`). When the narrowed root has a tsconfig and a layered file imports the excluded code, project coverage stays complete and `--fail-on-incomplete-coverage` exits `0`; the import is reported as `project_import_unresolved`, and the no-findings verdict says the analysis is incomplete. Otherwise narrowing reads clean.
 
@@ -1746,7 +1745,7 @@ The framework types for the TypeScript sinks come from `node_modules`, which Coa
 
 `architecture.layer_bypass` reports a path from a source to a sink in the registries below, for a `required_layer` that is set. The registries are fixed in the released `coach`: `source_sink_pack` accepts only `builtin-v1`.
 
-**Go.** A source is a local function with the `net/http.HandlerFunc` signature, `func(http.ResponseWriter, *http.Request)`. A sink is `(*database/sql.DB).Exec`, `(*database/sql.DB).ExecContext`, `(*database/sql.DB).Query`, `(*database/sql.DB).QueryContext`, `(*database/sql.DB).QueryRow`, `(*database/sql.DB).QueryRowContext`, `(*database/sql.Tx).Exec`, `(*database/sql.Tx).ExecContext`, `(*database/sql.Tx).Query`, `(*database/sql.Tx).QueryContext`, `(*database/sql.Tx).QueryRow`, `(*database/sql.Tx).QueryRowContext`, `(*database/sql.Conn).ExecContext`, `(*database/sql.Conn).QueryContext`, or `(*database/sql.Conn).QueryRowContext`. The sinks searched are exactly this list: every `database/sql` type with a method of the name and signature of one of `*sql.DB`'s six, and nothing else. `Prepare`, `PrepareContext` and the `*sql.Stmt` methods are not sinks, and no ORM or third-party driver, such as `pgx` or `sqlx`, is a sink, so a handler that reaches the database only through one of those is not reported and a clean result says nothing about it. An interface method whose implementations in the loaded program are all sinks, such as a local `Query(string, ...any) (*sql.Rows, error)` interface that only `*sql.DB` and `*sql.Tx` implement, is a sink too: the finding's `sink` is the interface method, `machine_evidence.sink_implementations` lists the implementations as one comma-separated string, sorted, five at most followed by `and N more`, and the evidence says they are all pinned sinks rather than naming one as the callee.
+**Go.** A source is a local function, method or function literal whose signature is a route handler's: net/http's `func(http.ResponseWriter, *http.Request)`, gin's `func(*gin.Context)` (`github.com/gin-gonic/gin`) or echo's `func(echo.Context) error` (`github.com/labstack/echo/v4`). A context type is matched by the import path of the package that declares it, so a project's own type with the same name does not count. A function that net/http, gin or echo declares itself, or that a package under one of them declares, is not a source, even when a fork of the framework sits under the roots: gin's `Logger` and echo's middleware are not routes the project serves. A handler written for any other framework's request context is not a source, and router groups and middleware are not traced. When the policy sets `required_layer` and no function under the roots is a source, the search has nothing to start from: project coverage is incomplete with `project_layer_bypass_no_sources` (`no route handler found (a function with the net/http, gin or echo handler signature); layer bypass was not searched`), `architecture.layer_bypass` is not evaluated, and `--fail-on-incomplete-coverage` exits `3`. A source walk that was cut short, or a module that did not load (no `go.mod`, or one that does not parse), reports its own cause instead, because a handler may be there. A sink is `(*database/sql.DB).Exec`, `(*database/sql.DB).ExecContext`, `(*database/sql.DB).Query`, `(*database/sql.DB).QueryContext`, `(*database/sql.DB).QueryRow`, `(*database/sql.DB).QueryRowContext`, `(*database/sql.Tx).Exec`, `(*database/sql.Tx).ExecContext`, `(*database/sql.Tx).Query`, `(*database/sql.Tx).QueryContext`, `(*database/sql.Tx).QueryRow`, `(*database/sql.Tx).QueryRowContext`, `(*database/sql.Conn).ExecContext`, `(*database/sql.Conn).QueryContext`, or `(*database/sql.Conn).QueryRowContext`. The sinks searched are exactly this list: every `database/sql` type with a method of the name and signature of one of `*sql.DB`'s six, and nothing else. `Prepare`, `PrepareContext` and the `*sql.Stmt` methods are not sinks, and no ORM or third-party driver, such as `pgx` or `sqlx`, is a sink, so a handler that reaches the database only through one of those is not reported and a clean result says nothing about it. An interface method whose implementations in the loaded program are all sinks, such as a local `Query(string, ...any) (*sql.Rows, error)` interface that only `*sql.DB` and `*sql.Tx` implement, is a sink too: the finding's `sink` is the interface method, `machine_evidence.sink_implementations` lists the implementations as one comma-separated string, sorted, five at most followed by `and N more`, and the evidence says they are all pinned sinks rather than naming one as the callee.
 
 The Go search follows direct calls, calls through an embedded field, method values and method expressions, generic instantiations, `defer` and `go` statements, and interface calls with a single implementation among every type of the loaded program: the methods of every named type of every package, the standard library and dependencies included, and of every instantiation of a generic type that the program builds. A named type counts even when the program never converts it to an interface, but an instantiation of a generic type is built, and so counted, only where the program converts it or calls its methods; an instantiation used nowhere is not an implementation. Each instantiation of a generic function is followed on its own, so one caller's type argument does not lend its calls to another's. A bypass that is only reachable through an interface with several implementations is not reported: the search does not choose which implementation a value holds, so a decorator that wraps a store behind the same interface does not read as a bypass. The search takes the loaded program as the universe of types: a type created only through reflection or loaded as a plugin is not counted, and test files are not loaded, so a fake declared in a `_test.go` file is not an implementation. A call through a function value that analysed code makes is not followed by the layer bypass search, and neither are calls through reflection or from a framework that runs a registered handler. A function literal handed to code outside the roots (for example `errgroup.Go`, `sync.Once.Do`, or a transaction wrapper) is not followed unless the literal has a handler's signature, which makes it a source of its own; a literal that is not followed reads `project coverage: complete` with no bound. A named function or method value handed to code outside the roots is not followed unless it has a handler's signature, which makes it a source of its own; a value that is not followed reads `project coverage: complete` with no bound. A call through a function value that a handler reaches on the search graph (the call graph with the required layer's functions removed) is a stated bound rather than a silent miss (#1208): each one is a `project_layer_bypass_function_value_not_followed` diagnostic in `project_coverage`, whose `path` is the call's position and whose message names the function that makes the call and the first handler by name that reaches it, and the first screen reads `project coverage: bounded`. Coverage stays complete, so the exit status is unchanged. A call through a function value that no handler reaches, or that only a path through the required layer reaches, is not one.
 
@@ -1754,7 +1753,7 @@ The Go search follows direct calls, calls through an embedded field, method valu
 
 No finding means no path between these sources and sinks was found, not that the layer is respected.
 
-**Depth.** The TypeScript search follows the calls written in the handler's own body and no further: a handler that calls a helper function, in the same file or another, which then reaches the sink is not reported. Each such call is recorded as `ts_reachability_local_call_not_followed_gap`, the bypass provenance is `bounded`, and the first screen says so. This is a bound by design and not a failure to read, so it does not change the exit status; following calls across functions is not implemented. The Go search is whole-program: it follows the call graph across functions and files, and reports the bypass through a helper. The `project_layer_bypass_coverage_incomplete` diagnostic is not raised for this bound alone. It is raised when a search was cut short (a budget, an ambiguous layer, or a required layer that matches nothing), when a route handler was never entered, when a call through a dynamic import was not followed, and when any other unverified hop accompanies the bound.
+**Depth.** The TypeScript search follows the calls written in the handler's own body and no further: a handler that calls a helper function, in the same file or another, which then reaches the sink is not reported. Each such call is recorded as `ts_reachability_local_call_not_followed_gap`, the bypass provenance is `bounded`, and the first screen says so. This is a bound by design and not a failure to read, so it does not change the exit status; following calls across functions is not implemented. The Go search is whole-program: it follows the call graph across functions and files, and reports the bypass through a helper. The `project_layer_bypass_coverage_incomplete` diagnostic is not raised for this bound alone. It is raised when a search was cut short (a budget, an ambiguous layer, or a required layer that matches nothing), when a route handler was never entered, when the code searched for a handler holds a dynamic `import()`, and when any other unverified hop accompanies the bound. The code searched for a handler is the file that registers it, the file that declares it, and every first-party module those files import statically, transitively: through `import`, `export … from`, `import x = require("…")` or a `require("…")` call with one string literal. Each `import()` there records `ts_reachability_dynamic_import_gap` at the `import()`, however the imported value reaches a call: through a variable, a later assignment, an element access, a cast, a class member or another module. The first screen counts these under "calls through dynamic imports were not followed". The search does not follow the import, and an `import()` in a file outside that code, such as a client-side `lazy(() => import("./page"))`, is not counted. Calls through values Coach cannot type for other reasons are not followed either, and they are not reported as a gap: a container lookup, a non-literal `require`, a function in an untyped object. Known gap: a first-party import Coach cannot resolve, such as a bare specifier that only `baseUrl` makes work (`import { g } from "pkg/util/g"`), raises `ts_reachability_unresolved_type_gap` for a call through it, but the bypass coverage stays `complete`, and an `import()` in the module it names is not counted (#1260). A type-only import (`import type`) of a module that holds an `import()` is followed like any other, so that `import()` is counted.
 
 Known gap: in TypeScript, `architecture.layer_bypass` does not search route handlers registered as inline functions (`app.get("/users", async (req, res) => { ... })`). The report says so: the bypass provenance is `incomplete`, the first screen counts the handlers it did not enter and makes no "no direct bypass found" claim, and `--fail-on-incomplete-coverage` exits `3`. A handler registered by name is searched (see above), wherever its argument sits after the path: after middleware (`app.get("/users", auth, getUsers)`) or as an element of an array literal written at the call (`app.get("/users", [auth, getUsers])`). A name resolves to the function declaration that has a body, which for an overload set is the implementation; a name whose declarations have no body, such as `declare function h`, is a handler that was not searched. Every other argument after the path is read as it is on main, a route handler the search did not enter, whatever it holds and whatever type takes it: an inline function, a call result (`auth()`), a variable that holds an array (whether or not it is pushed to or reassigned), an array spread into the call (`...chain`), a value typed `any` or `unknown`, and an options or config object of any content or type, `{ handler: getUsers }` and `{ timeout: 5 }` alike. This holds for an ordinary client call as well (`api.patch(url, { onError: fn })`, `axios.post("/users", { ...body })`, `axios.post("/users", body, { timeout: 5 })`). No handler named inside such an argument is followed, so a bypass through it is not found, and the first screen says so instead of printing "no direct bypass found".
 A call is a route registration only when its first argument is a route path written as a string literal or a template literal, whatever its text says (`"users"`, `""` and `"/users/:id"` alike), and the receiver has that method. A path held in a constant (`const PATH = "/users"`) is a known gap, and the scan does not recognise that route, so its absence from the report does not mean it was searched; so is a call through an optional chain on a receiver that may be `undefined` (`maybe?.get("/users", handler)`), whose receiver type the scan does not resolve to a router. A cache's `get("key", fn)` is a registration too, so its callback is counted as a handler that was not searched. Every handler position the search does not enter counts as a route handler it did not search, so the first screen says so, the bypass provenance is `incomplete`, `--fail-on-incomplete-coverage` exits `3`, and "no direct bypass found" is not printed. Searching inline handlers is tracked in #1162.
@@ -1781,6 +1780,7 @@ When only search causes are present, `architecture.layer_violation` findings kee
 | `project_layer_bypass_ambiguous_layer` | model | `architecture.layer_bypass`, `architecture.layer_violation` |
 | `project_layer_bypass_budget_exceeded` | search | `architecture.layer_bypass` |
 | `project_layer_bypass_function_value_not_followed` | search | `architecture.layer_bypass`; a stated bound that never makes coverage incomplete, so it never fails `--fail-on-incomplete-coverage` |
+| `project_layer_bypass_no_sources` | search | `architecture.layer_bypass` |
 | `project_layer_bypass_required_layer_unmatched` | model | `architecture.layer_bypass`, `architecture.layer_violation` |
 | `project_layer_bypass_source_load_failed` | search | `architecture.layer_bypass` |
 | `project_layer_sources_unlisted` | model | `architecture.layer_bypass`, `architecture.layer_violation` |
@@ -1815,6 +1815,8 @@ When only search causes are present, `architecture.layer_violation` findings kee
 | `ts_reference_unresolved` | model | `architecture.layer_bypass`, `architecture.layer_violation` |
 | `ts_sidecar_timeout` | model | `architecture.layer_bypass`, `architecture.layer_violation` |
 | `ts_source_file_missing` | model | `architecture.layer_bypass`, `architecture.layer_violation` |
+
+A declared Go root whose `go.mod` or `go.work` does not parse is reported as `project_root_invalid`, and it leaves project coverage incomplete even when the other roots load, because nothing under it was analysed: the first screen names it, the verdict is qualified, and `--fail-on-incomplete-coverage` exits `3`. Findings from the roots that loaded are still reported, but their lifecycle (new/existing/resolved) reads unknown while another root fails to load, with `--base` and `--baseline` alike. A `go.mod` or `go.work` that does not parse outside every declared root, such as one above them, is not part of the declared project: it is listed as a project diagnostic and leaves coverage complete, unless a `required_layer`'s package load reads it and fails, which reads incomplete through `project_callgraph_build_failed`.
 
 
 ## Signed archive without mise

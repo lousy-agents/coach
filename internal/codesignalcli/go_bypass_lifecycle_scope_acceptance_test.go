@@ -24,6 +24,7 @@ const (
 	goScopedHandlersClean     = "package handlers\n\nimport (\n\t\"net/http\"\n\n\t\"example.com/app/pkg/service\"\n)\n\nfunc Handler(w http.ResponseWriter, r *http.Request) {\n\tservice.Load()\n\tformat()\n}\n\nfunc format() { pad() }\n\nfunc pad() {}\n"
 	goScopedHandlersImportDB  = "package handlers\n\nimport (\n\t\"net/http\"\n\n\t\"example.com/app/pkg/db\"\n\t\"example.com/app/pkg/service\"\n)\n\nfunc Handler(w http.ResponseWriter, r *http.Request) {\n\tservice.Load()\n\tformat()\n\t_ = db.Name\n}\n\nfunc format() { pad() }\n\nfunc pad() {}\n"
 	goScopedHandlersFuncValue = "package handlers\n\nimport (\n\t\"net/http\"\n\n\t\"example.com/app/pkg/db\"\n\t\"example.com/app/pkg/service\"\n)\n\nfunc Handler(w http.ResponseWriter, r *http.Request) {\n\trun(service.Load)\n\t_ = db.Name\n}\n\nfunc run(step func()) { step() }\n"
+	goScopedHandlersNoSource  = "package handlers\n\nimport (\n\t\"example.com/app/pkg/db\"\n\t\"example.com/app/pkg/service\"\n)\n\n// Context stands in for a web framework's request context; a handler written for it has no net/http signature.\ntype Context struct{}\n\nfunc Handler(c *Context) {\n\tservice.Load()\n\t_ = db.Name\n}\n"
 	goScopedServiceFile       = "package service\n\nfunc Load() { step() }\n\nfunc step() { last() }\n\nfunc last() {}\n"
 	goScopedDBFile            = "package db\n\nvar Name = \"db\"\n"
 	goScopedSyntaxErrorSource = "package broken\n\nfunc Broken( {\n"
@@ -179,5 +180,19 @@ var _ = Describe("A Go call through a function value that the layer-bypass searc
 		Expect(violations[0].Lifecycle).To(Equal(codesignal.Lifecycle("introduced")))
 		Expect(report.ProjectSummary.UnknownChanges).To(Equal(0), "%+v", report.ProjectSummary)
 		Expect(firstScreenText(report)).NotTo(ContainSubstring("architecture.layer_violation"))
+	})
+})
+
+var _ = Describe("A Go layer-bypass search that finds no route handler leaves the lifecycle of a layer violation alone (#1211)", func() {
+	It("keeps a forbidden import added beside it introduced, in a --base diff, and the first screen names only layer_bypass", func() {
+		report := analyzeGoScopedDiff(goScopedLifecycleRepo(false, true, map[string]string{"pkg/handlers/handlers.go": goScopedHandlersNoSource}))
+
+		Expect(hasProjectCoverageCode(report, projectmodel.DiagLayerBypassNoSources)).To(BeTrue(), "the search must find no route handler, got %+v", report.ProjectCoverage.Diagnostics)
+		violations := layerViolationChanges(report)
+		Expect(violations).To(HaveLen(1), "%+v", report.ProjectChanges)
+		Expect(violations[0].Lifecycle).To(Equal(codesignal.Lifecycle("introduced")), "the import graph was read completely")
+		screen := firstScreenText(report)
+		Expect(screen).To(ContainSubstring("architecture.layer_bypass"), "%s", screen)
+		Expect(screen).NotTo(ContainSubstring("architecture.layer_violation"), "the layer-violation evaluation completed: %s", screen)
 	})
 })

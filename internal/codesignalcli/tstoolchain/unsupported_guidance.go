@@ -48,8 +48,28 @@ func declaredTypescriptGuidance(declared, clause string) string {
 	return "Coach analyses with TypeScript 7.0.2. This project declares " + escapedValue(declared) + " " + clause + ". To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\n" + unsupportedGlobalPin
 }
 
+const (
+	undeclaredGuidanceHead = "Coach analyses with TypeScript 7.0.2; "
+	undeclaredGuidanceTail = ". To scan it without changing package.json, the lockfile or node_modules, run this command:\n  mise use -g npm:typescript@7.0.2\nThen rerun this scan. "
+)
+
 func undeclaredTypescriptGuidance(reason manifestReason) string {
-	return "Coach analyses with TypeScript 7.0.2; " + reason.lead() + ". To scan it without changing package.json, the lockfile or node_modules, run this command:\n  mise use -g npm:typescript@7.0.2\nThen rerun this scan. " + unsupportedGlobalPin
+	return undeclaredGuidanceHead + reason.lead() + undeclaredGuidanceTail + unsupportedGlobalPin
+}
+
+// ManifestFaultOf is the clause of the undeclared wording that says the project's package.json could not be read or is absent,
+// or "" when the guidance is any other wording or the file was read and declares no TypeScript. A surface that replaces the
+// wording with its own route uses it to keep that route as true as the wording.
+func ManifestFaultOf(guidance string) string {
+	rest, ok := strings.CutPrefix(guidance, undeclaredGuidanceHead)
+	end := strings.LastIndex(rest, undeclaredGuidanceTail)
+	if !ok || end < 0 {
+		return ""
+	}
+	if lead := rest[:end]; lead != manifestUndeclared.lead() {
+		return lead
+	}
+	return ""
 }
 
 // DeclarationExcludesSupportedTypescript reports whether a declared range can never admit the supported compiler. A

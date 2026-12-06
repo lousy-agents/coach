@@ -13,7 +13,7 @@ func keepUnqualifiedAllClear(report *codesignal.Report, incompleteProject bool) 
 	if len(report.Diagnostics) == 0 {
 		return true
 	}
-	return report.Summary.FilesUnanalyzed == 0 && onlyInformationalDiagnostics(report.Diagnostics)
+	return unanalyzedSourceCount(report) == 0 && onlyInformationalDiagnostics(report.Diagnostics)
 }
 
 // onlyInformationalDiagnostics is a closed list: a diagnostic kind it does not
@@ -30,6 +30,7 @@ func onlyInformationalDiagnostics(diagnostics []codesignal.Diagnostic) bool {
 	for _, d := range diagnostics {
 		switch {
 		case d.Kind == codesignal.DiagKindWorktreeNotClean, d.Kind == codesignal.DiagKindWorktreeReportReflectsCommittedHEAD:
+		case d.Kind == unsupportedLanguageKind:
 		case d.Kind == codesignal.DiagKindWorktreeScanIncomplete && !d.QualifiesVerdict():
 		case strings.TrimPrefix(d.Kind, "base_") == codesignal.DiagKindProjectExternalImportsNotEvaluated:
 		case d.Kind == codesignal.DiagKindProjectCompilerNotRun:

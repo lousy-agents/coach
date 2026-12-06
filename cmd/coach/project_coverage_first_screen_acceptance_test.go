@@ -17,7 +17,7 @@ const handlersRegisteringAFunction = "package handlers\n\nimport (\n\t\"net/http
 
 const (
 	firstScreenPolicy   = `{"schema_version":"1","roots":["."],"layers":[{"name":"handlers","prefixes":["pkg/handlers"]},{"name":"service","prefixes":["pkg/service"]},{"name":"db","prefixes":["pkg/db"]}],"forbidden_imports":[{"from":"handlers","to":"db"}],"required_layer":"service"}`
-	firstScreenHandlers = "package handlers\n\nimport \"example.com/app/pkg/db\"\n\nfunc Use() string {\n\treturn db.Name\n}\n"
+	firstScreenHandlers = "package handlers\n\nimport (\n\t\"net/http\"\n\n\t\"example.com/app/pkg/db\"\n)\n\nfunc Use() string {\n\treturn db.Name\n}\n\nfunc Handle(w http.ResponseWriter, r *http.Request) { _ = Use() }\n"
 	firstScreenService  = "package service\n\nfunc S() {}\n"
 )
 
