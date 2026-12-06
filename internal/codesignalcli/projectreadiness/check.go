@@ -78,6 +78,7 @@ type Check struct {
 
 	// RefusedProject is each project compiler that was refused, on a check that passes with a compiler of another origin.
 	RefusedProject []Refusal `json:"-"`
+
 	// MiseProvided is, for the runtime check, whether the Node on PATH is one mise installed: run through `mise exec`
 	// without activation, its npm is not on PATH for a bare install command.
 	MiseProvided bool `json:"-"`
@@ -89,16 +90,32 @@ type Refusal struct {
 	Cause string
 }
 
+// The causes of a refusal.
+const (
+	// RefusalCauseLeavesRepository is a link that leads outside the repository.
+	RefusalCauseLeavesRepository = "leaves_repository"
+	// RefusalCauseTooManyFiles is a compiler that holds more files than Coach checks.
+	RefusalCauseTooManyFiles = "too_many_files"
+	// RefusalCauseUnreadable is a part of the compiler that cannot be read.
+	RefusalCauseUnreadable = "unreadable"
+	// RefusalCauseExportsOutsidePackage is a package.json that names a file outside its package.
+	RefusalCauseExportsOutsidePackage = "exports_outside_package"
+)
+
+var refusalEndings = map[string]string{
+	RefusalCauseLeavesRepository:      " leads outside the repository, so Coach did not run it",
+	RefusalCauseTooManyFiles:          " holds more files than Coach checks, so Coach did not run it",
+	RefusalCauseUnreadable:            " could not be read, so Coach did not run it",
+	RefusalCauseExportsOutsidePackage: " names a file outside its package, so Coach did not run it",
+}
+
 // RefusalSentence is a refusal in words, for a path that the caller has made safe to show.
 func RefusalSentence(path, cause string) string {
-	if cause == RefusalCauseLeavesRepository {
-		return path + " leads outside the repository, so Coach did not run it"
+	if ending, ok := refusalEndings[cause]; ok {
+		return path + ending
 	}
 	return path + " was refused, so Coach did not run it"
 }
-
-// RefusalCauseLeavesRepository is a link that leads outside the repository.
-const RefusalCauseLeavesRepository = "leaves_repository"
 
 type Checks struct {
 	ProjectShape   Check `json:"project_shape"`

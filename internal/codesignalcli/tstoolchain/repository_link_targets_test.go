@@ -26,7 +26,7 @@ func TestADirectoryLinkInsideTheRepositoryHasItsTargetWalked(t *testing.T) {
 	mustSymlink(t, outside, filepath.Join(target, "out"))
 	mustSymlink(t, target, filepath.Join(root, "dist"))
 
-	got := linkLeavingRepository(repoReal, root)
+	got := linkLeavingPath(repoReal, root)
 
 	if got != filepath.Join(target, "out") {
 		t.Fatalf("linkLeavingRepository = %q, want the link out under the target, %q", got, filepath.Join(target, "out"))
@@ -41,7 +41,7 @@ func TestEachHopOfAChainOfDirectoryLinksInsideTheRepositoryIsWalked(t *testing.T
 	mustSymlink(t, outside, filepath.Join(second, "out"))
 	mustSymlink(t, first, filepath.Join(root, "dist"))
 
-	if got := linkLeavingRepository(repoReal, root); got != filepath.Join(second, "out") {
+	if got := linkLeavingPath(repoReal, root); got != filepath.Join(second, "out") {
 		t.Fatalf("linkLeavingRepository = %q, want the link out at the end of the chain, %q", got, filepath.Join(second, "out"))
 	}
 }
@@ -54,7 +54,7 @@ func TestDirectoryLinksInsideTheRepositoryThatLoopAreWalkedOnceAndAccepted(t *te
 	mustSymlink(t, first, filepath.Join(second, "back"))
 	mustSymlink(t, first, filepath.Join(root, "dist"))
 
-	if got := linkLeavingRepository(repoReal, root); got != "" {
+	if got := linkLeavingPath(repoReal, root); got != "" {
 		t.Fatalf("linkLeavingRepository = %q, want a loop inside the repository accepted", got)
 	}
 }
@@ -64,7 +64,7 @@ func TestALinkToAFileInsideTheRepositoryIsAccepted(t *testing.T) {
 	root := filepath.Join(repo, "compiler")
 	mustSymlink(t, filepath.Join(repo, "pkg", "a.js"), filepath.Join(root, "entry.js"))
 
-	if got := linkLeavingRepository(repoReal, root); got != "" {
+	if got := linkLeavingPath(repoReal, root); got != "" {
 		t.Fatalf("linkLeavingRepository = %q, want a link to a file inside the repository accepted", got)
 	}
 }
@@ -90,7 +90,7 @@ func TestTheEntryLimitCountsEveryDirectoryTheWalkEnters(t *testing.T) {
 		mustSymlink(t, dir, filepath.Join(root, name))
 	}
 
-	if got := linkLeavingRepository(repoReal, root); got == "" {
+	if got := linkLeavingPath(repoReal, root); got == "" {
 		t.Fatal("linkLeavingRepository = \"\", want the two directories together past the limit refused")
 	}
 }

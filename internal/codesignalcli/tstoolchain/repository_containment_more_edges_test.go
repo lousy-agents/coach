@@ -15,7 +15,7 @@ func TestADirectoryReachedThroughALinkedParentThatLeavesIsNamed(t *testing.T) {
 	}
 	through := filepath.Join(repo, "linked", "pkg")
 
-	if got := linkLeavingRepository(repoReal, through); got != through {
+	if got := linkLeavingPath(repoReal, through); got != through {
 		t.Errorf("a directory under a linked parent = %q, want %q", got, through)
 	}
 }
@@ -34,7 +34,7 @@ func TestADirectoryThatCannotBeReadIsRefusedNotTrusted(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
 
-	if got := linkLeavingRepository(repoReal, filepath.Join(repo, "pkg")); got == "" {
+	if got := linkLeavingPath(repoReal, filepath.Join(repo, "pkg")); got == "" {
 		t.Error("an unreadable directory under the compiler is trusted, want it refused")
 	}
 }
@@ -45,7 +45,7 @@ func TestARelativeLinkWithDotDotThatLeavesTheRepositoryIsNamed(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := linkLeavingRepository(repoReal, filepath.Join(repo, "pkg")); got != filepath.Join(repo, "pkg", "up") {
+	if got := linkLeavingPath(repoReal, filepath.Join(repo, "pkg")); got != filepath.Join(repo, "pkg", "up") {
 		t.Errorf("a .. link out = %q, want pkg/up", got)
 	}
 }

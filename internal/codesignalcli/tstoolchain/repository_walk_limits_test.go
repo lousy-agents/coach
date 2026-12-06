@@ -21,7 +21,7 @@ func TestADirectoryPastTheEntryLimitIsRefusedNotWalkedOn(t *testing.T) {
 		}
 	}
 
-	if got := linkLeavingRepository(repoReal, big); got == "" {
+	if got := linkLeavingPath(repoReal, big); got == "" {
 		t.Fatal("linkLeavingRepository = \"\", want a tree past the entry limit refused")
 	}
 }

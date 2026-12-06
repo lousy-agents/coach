@@ -19,7 +19,7 @@ func TestTheLinkNamedIsTheNearestOneToTheRootThatLeadsOut(t *testing.T) {
 	if got := firstLinkLeaving(repoReal, repo, entry); got != inner {
 		t.Fatalf("firstLinkLeaving = %q, want %q", got, inner)
 	}
-	if got := namedLink(repoReal, repo, entry); got != inner {
+	if got := namedPartOf(repoReal, repo, entry); got != inner {
 		t.Fatalf("namedLink = %q, want %q", got, inner)
 	}
 }
@@ -43,7 +43,7 @@ func TestALinkInsideTheRepositoryIsNotTheOneNamed(t *testing.T) {
 
 func TestAnOffenderOutsideTheRepositoryIsNamedAsItIs(t *testing.T) {
 	repoReal, repo, outside := containmentFixture(t)
-	if got := namedLink(repoReal, repo, outside); got != outside {
+	if got := namedPartOf(repoReal, repo, outside); got != outside {
 		t.Fatalf("namedLink = %q, want %q", got, outside)
 	}
 }
@@ -62,7 +62,7 @@ func TestACompilerDirectoryThatIsNotConfinedToTheRepositoryIsRefused(t *testing.
 		t.Fatal(err)
 	}
 
-	if got := linkLeavingRepository(repoReal, alias); got != filepath.Join(target, "escape") {
+	if got := linkLeavingPath(repoReal, alias); got != filepath.Join(target, "escape") {
 		t.Fatalf("linkLeavingRepository = %q, want the link inside the resolved target", got)
 	}
 }

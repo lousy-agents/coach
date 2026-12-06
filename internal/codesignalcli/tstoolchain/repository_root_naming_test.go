@@ -14,7 +14,7 @@ func TestARootThatLeavesTheRepositoryIsNamedByTheLinkThatLeads(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := rootLeavingRepository(repo, filepath.Join(repo, "app", "sub")); got != "app" {
+	if got := rootLeavingPath(repo, filepath.Join(repo, "app", "sub")); got != "app" {
 		t.Fatalf("rootLeavingRepository = %q, want the link, %q", got, "app")
 	}
 }
@@ -22,7 +22,7 @@ func TestARootThatLeavesTheRepositoryIsNamedByTheLinkThatLeads(t *testing.T) {
 func TestARootInsideTheRepositoryIsNotRefused(t *testing.T) {
 	_, repo, _ := containmentFixture(t)
 
-	if got := rootLeavingRepository(repo, filepath.Join(repo, "pkg", "new")); got != "" {
+	if got := rootLeavingPath(repo, filepath.Join(repo, "pkg", "new")); got != "" {
 		t.Fatalf("rootLeavingRepository = %q, want none", got)
 	}
 }

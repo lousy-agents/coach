@@ -29,10 +29,10 @@ func TestAProjectRootIsRefusedWhenItsRootOrItsCompilerLeavesTheRepository(t *tes
 	byRoot := resolveProjectRoot(repo, "app")
 	byCompiler := resolveProjectRoot(repo, ".")
 
-	if byRoot.leavesRepository != "app" || byRoot.declaration != "" || !byRoot.unreadable {
+	if byRoot.refusal.path != "app" || byRoot.declaration != "" || !byRoot.unreadable {
 		t.Errorf("a root that is a link out = %+v, want it refused as app with nothing read", byRoot)
 	}
-	if byCompiler.leavesRepository != "node_modules/typescript" || byCompiler.declaration != "" || !byCompiler.unreadable {
+	if byCompiler.refusal.path != "node_modules/typescript" || byCompiler.declaration != "" || !byCompiler.unreadable {
 		t.Errorf("a compiler that is a link out = %+v, want it refused as node_modules/typescript with nothing read", byCompiler)
 	}
 }

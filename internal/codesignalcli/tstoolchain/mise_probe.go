@@ -35,11 +35,18 @@ func runMiseProbe(ctx context.Context, args ...string) (out string, exitErr erro
 	}
 	defer func() { _ = os.RemoveAll(probeDir) }()
 
-	data, exitErr, probeErr := subprocess.ProbeAt(ctx, miseProbeTimeout, MaxMiseProbeOutput, probeDir, MiseProbeEnv(), "mise", args...)
+	data, exitErr, probeErr := subprocess.ProbeAt(ctx, miseProbeTimeout, MaxMiseProbeOutput, probeDir, MiseProbeEnvIn(probeDir), "mise", args...)
 	if probeErr != nil {
 		return "", nil, false
 	}
 	return strings.TrimSpace(string(data)), exitErr, true
+}
+
+// MiseProbeEnvIn is MiseProbeEnv for a probe that runs in probeDir: mise looks for configuration in the directories above its
+// working directory, and probeDir is made under the system's temporary directory, so the search is stopped at the directory it
+// is made in.
+func MiseProbeEnvIn(probeDir string) []string {
+	return append(MiseProbeEnv(), "MISE_CEILING_PATHS="+filepath.Dir(probeDir))
 }
 
 func MiseProbeEnv() []string {

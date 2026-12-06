@@ -3,16 +3,16 @@ package tstoolchain
 func resolveProjectRoot(worktreeRoot, root string) projectRootOutcome {
 	outcome := projectRootOutcome{root: root}
 	selected := SelectedRootAbs(worktreeRoot, root)
-	if link := rootLeavingRepository(worktreeRoot, selected); link != "" {
-		return outcome.refused(link)
+	if finding := rootLeavingRepository(worktreeRoot, selected); finding.found() {
+		return outcome.refused(finding)
 	}
 	manifestDir, ok := NearestPackageJSONDir(selected, worktreeRoot)
 	if !ok {
 		return outcome
 	}
 	outcome.manifestDir = manifestDir
-	if link := compilerLeavingRepository(worktreeRoot, manifestDir); link != "" {
-		return outcome.refused(link)
+	if finding := compilerLeavingRepository(worktreeRoot, manifestDir); finding.found() {
+		return outcome.refused(finding)
 	}
 	return readProjectRoot(outcome, worktreeRoot)
 }

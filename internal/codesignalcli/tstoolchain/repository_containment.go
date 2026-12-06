@@ -32,27 +32,28 @@ func realRepositoryRoot(repoRoot string) (string, bool) {
 	return real, err == nil
 }
 
-// rootLeavingRepository is the repository path of a selected root that, with every link followed, is not inside the repository,
-// or "" when it is. A repository that does not resolve is refused as its own root.
-func rootLeavingRepository(repoRoot, selected string) string {
+// rootLeavingRepository is a selected root that, with every link followed, is not inside the repository: the link that leads out,
+// named by its repository path. A repository that does not resolve is refused as its own root.
+func rootLeavingRepository(repoRoot, selected string) containmentFinding {
 	repoReal, resolvable := realRepositoryRoot(repoRoot)
 	if !resolvable {
-		return repositoryRelative(repoRoot, selected)
+		return unreadablePart.at(repositoryRelative(repoRoot, selected))
 	}
 	if !withinRealPath(repoReal, selected) {
-		return repositoryRelative(repoRoot, firstLinkLeaving(repoReal, repoRoot, selected))
+		return leavesRepository.at(repositoryRelative(repoRoot, firstLinkLeaving(repoReal, repoRoot, selected)))
 	}
-	return ""
+	return containmentFinding{}
 }
 
-// compilerLeavingRepository is the repository path of the link, under the compiler installed for a project or on the way to it,
-// that leads outside the repository, or "" when none does. Both packages are checked where they are used: the compiler
-// directory with its links followed, and the native package beside the link and beside what the link resolves to, the second
-// being where the analyzer looks when there is none beside the first.
-func compilerLeavingRepository(repoRoot, manifestDir string) string {
+// compilerLeavingRepository is the part of the compiler installed for a project, or on the way to it, that Coach does not run,
+// by its repository path: a link that leads outside the repository (the one nearest the root), a tree past the entry limit, a
+// part that cannot be read, or a package.json that names a file outside its package. Both packages are checked where they
+// are used: the compiler directory with its links followed, and the native package beside the link and beside what the link
+// resolves to, the second being where the analyzer looks when there is none beside the first.
+func compilerLeavingRepository(repoRoot, manifestDir string) containmentFinding {
 	repoReal, resolvable := realRepositoryRoot(repoRoot)
 	if !resolvable {
-		return repositoryRelative(repoRoot, manifestDir)
+		return unreadablePart.at(repositoryRelative(repoRoot, manifestDir))
 	}
 	compiler := filepath.Join(manifestDir, "node_modules", "typescript")
 	dirs := []string{compiler, nativePackageDirNextTo(compiler)}
@@ -60,12 +61,12 @@ func compilerLeavingRepository(repoRoot, manifestDir string) string {
 		dirs = append(dirs, nativePackageDirNextTo(resolved))
 	}
 	for _, dir := range dirs {
-		if leaving := linkLeavingRepository(repoReal, dir); leaving != "" {
-			return repositoryPathOf(repoRoot, repoReal, namedLink(repoReal, repoRoot, leaving))
+		if finding := linkLeavingRepository(repoReal, dir); finding.found() {
+			return finding.at(repositoryPathOf(repoRoot, repoReal, namedPart(repoReal, repoRoot, finding)))
 		}
 	}
 	if manifestLeavesPackage(compiler) {
-		return repositoryPathOf(repoRoot, repoReal, filepath.Join(compiler, "package.json"))
+		return exportsOutside.at(repositoryPathOf(repoRoot, repoReal, filepath.Join(compiler, "package.json")))
 	}
-	return ""
+	return containmentFinding{}
 }

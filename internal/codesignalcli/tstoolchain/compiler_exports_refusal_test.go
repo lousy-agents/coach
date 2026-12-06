@@ -26,7 +26,7 @@ func TestAnInstalledCompilerWhoseExportsLeaveItsPackageIsNamedByItsPackageJSON(t
 		t.Fatal(err)
 	}
 
-	if got := compilerLeavingRepository(repo, repo); got != "node_modules/typescript/package.json" {
+	if got := compilerLeavingPath(repo, repo); got != "node_modules/typescript/package.json" {
 		t.Fatalf("compilerLeavingRepository = %q, want the compiler's package.json", got)
 	}
 }

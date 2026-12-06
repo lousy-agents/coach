@@ -18,7 +18,7 @@ type projectRootSummary struct {
 	installedUnreadable bool
 	manifestFile        string
 	installedFile       string
-	leavesRepository    string
+	refusal             containmentFinding
 	refusals            []ProjectRefusal
 	installedDir        string
 	firstManifestDir    string

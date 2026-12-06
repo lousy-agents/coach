@@ -18,7 +18,7 @@ func TestASiblingDirectoryWhoseNameStartsWithTheRepositoryNameIsOutside(t *testi
 		t.Fatal(err)
 	}
 
-	if got := linkLeavingRepository(repoReal, filepath.Join(repo, "pkg")); got != filepath.Join(repo, "pkg", "sibling") {
+	if got := linkLeavingPath(repoReal, filepath.Join(repo, "pkg")); got != filepath.Join(repo, "pkg", "sibling") {
 		t.Errorf("a link to %s = %q, want it named as leaving", sibling, got)
 	}
 }
@@ -29,7 +29,7 @@ func TestALinkToTheRepositoryRootItselfStaysInside(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := linkLeavingRepository(repoReal, filepath.Join(repo, "pkg", "self")); got != "" {
-		t.Errorf("linkLeavingRepository(link to the root) = %q, want none", got)
+	if got := linkLeavingPath(repoReal, filepath.Join(repo, "pkg", "self")); got != "" {
+		t.Errorf("linkLeavingPath(link to the root) = %q, want none", got)
 	}
 }
