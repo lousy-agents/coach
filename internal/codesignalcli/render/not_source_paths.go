@@ -62,3 +62,12 @@ func notSourceSentence(report *codesignal.Report) string {
 	}
 	return ""
 }
+
+// unqualifiedAllClearLead is the lead of a verdict with no cause to qualify it. When every changed path is one Coach does not
+// analyse, "No active CodeSignal findings" would read as a clean bill for code nobody read, so the lead says what changed.
+func unqualifiedAllClearLead(report *codesignal.Report) string {
+	if report.Summary.FilesAnalyzed == 0 && notSourcePathCount(report) > 0 {
+		return "Nothing Coach analyses changed: " + notSourceClause(report)
+	}
+	return withNotSourceNote(noActiveFindingsLead(report), report)
+}
