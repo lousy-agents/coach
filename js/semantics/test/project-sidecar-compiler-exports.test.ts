@@ -19,6 +19,7 @@ const REAL_NATIVE_PACKAGE_DIR = join(PACKAGE_ROOT, "node_modules", ...NATIVE_PAC
 interface ExportRewrite {
   target: string;
   linkTo?: string;
+  importsDefault?: string | string[];
 }
 
 function stageCompilerWithSyncExport(rewrite: ExportRewrite): { root: string; args: string[] } {
@@ -30,6 +31,7 @@ function stageCompilerWithSyncExport(rewrite: ExportRewrite): { root: string; ar
   const manifestPath = join(packageDir, "package.json");
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { exports: Record<string, unknown> };
   manifest.exports["./unstable/sync"] = rewrite.target;
+  if (rewrite.importsDefault) (manifest as unknown as { imports: Record<string, unknown> }).imports["#enums/*"] = { types: "./dist/enums/*.enum.d.ts", default: rewrite.importsDefault };
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
   if (rewrite.linkTo) symlinkSync(rewrite.linkTo, join(packageDir, rewrite.target));
   return { root, args: [`--compiler-module=${packageDir}`, `--native-package=${nativeDir}`] };
@@ -66,6 +68,18 @@ describe("a compiler's exports name files under its package (#1199)", () => {
       assert.match(await refusalOf({ target }), /does not name a file inside its package/);
     });
   }
+
+  test("an imports target that names another package is refused before anything is loaded", async () => {
+    assert.match(await refusalOf({ target: "./dist/api/sync/api.js", importsDefault: "otherpkg/*.js" }), /imports do not name only files inside its package/);
+  });
+
+  test("an imports fallback that names another package is refused as a target is", async () => {
+    assert.match(await refusalOf({ target: "./dist/api/sync/api.js", importsDefault: ["./dist/enums/*.js", "otherpkg/*.js"] }), /imports do not name only files inside its package/);
+  });
+
+  test("an export target with a tab inside a parent segment is refused as a parent segment is", async () => {
+    assert.match(await refusalOf({ target: "./.\t./outside.js" }), /does not name a file inside its package/);
+  });
 
   test("a target under the package that is not there is reported by the load that fails on it", async () => {
     assert.match(await refusalOf({ target: "./missing.js" }), /failed to load .* from the resolved TypeScript compiler/);
