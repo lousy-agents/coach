@@ -85,10 +85,10 @@ func MiseRoute(checks projectreadiness.Checks, rerun string) string {
 }
 
 func declarationClause(compiler projectreadiness.Check) string {
-	if lead := tstoolchain.UnreadableProjectLead(compiler.Detail); lead != "" {
-		return lead
-	}
 	if compiler.DeclaredVersion == "" {
+		if fault := tstoolchain.ManifestFaultOf(compiler.Detail); fault != "" {
+			return strings.ToUpper(fault[:1]) + fault[1:]
+		}
 		return "This project does not declare TypeScript"
 	}
 	return "This project declares TypeScript " + shellword.Display(compiler.DeclaredVersion) + installedClause(compiler) + ", which cannot supply 7.0.2"

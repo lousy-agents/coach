@@ -31,4 +31,6 @@ export interface PathAliases {
  * claims every package, so its misses stay "external".
  */
 export declare function resolveSpecifier(fromVirtualPath: string, specifier: string, snapshot: ProjectSnapshot, aliases?: PathAliases): ResolvedSpecifier;
+export declare function isRelativeSpecifier(spec: string): boolean;
+export declare function normalizeVirtualPath(p: string): string;
 //# sourceMappingURL=resolve.d.ts.map

@@ -1,0 +1,12 @@
+import fp from "fastify-plugin";
+import { prisma } from "./prisma.js";
+
+declare module "fastify" {
+  interface FastifyInstance {
+    prisma: typeof prisma;
+  }
+}
+
+export default fp(async (fastify) => {
+  fastify.decorate("prisma", prisma);
+});

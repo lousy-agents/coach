@@ -1,6 +1,6 @@
 import { resolveTarget } from "./edges-resolve.js";
 import { RESOLUTION_SNAPSHOT } from "./protocol.js";
-import { containsDynamicImport } from "./reachability-dynamic.js";
+import { containsDynamicImport, firstDynamicImport } from "./reachability-dynamic.js";
 import { GAP_DYNAMIC_IMPORT, GAP_TYPE_ONLY, GAP_UNRESOLVED_TYPE, } from "./reachability-registry.js";
 export function gapDiagnosticInfo(gap) {
     switch (gap) {
@@ -47,6 +47,15 @@ export function classifyCalleeGap(call, project, snapshot, compiler) {
     const fromVirtualPath = importDecl.getSourceFile().path;
     const target = resolveTarget(project, importDecl.moduleSpecifier, importDecl.moduleSpecifier.text, snapshot, fromVirtualPath, true);
     return target.resolution === RESOLUTION_SNAPSHOT ? undefined : "unresolved_external";
+}
+/**
+ * The import() a dynamic-import gap on call belongs to: the one in the initializer of the variable the callee is reached
+ * through. The gap is recorded there, so an import() and the calls through it are one gap.
+ */
+export function dynamicImportBehind(call, project, ast) {
+    const baseIdent = leftmostIdentifier(call.expression, ast);
+    const declNode = baseIdent && project.checker.getSymbolAtLocation(baseIdent)?.declarations?.[0]?.resolve(project);
+    return declNode && ast.isVariableDeclaration(declNode) && declNode.initializer ? firstDynamicImport(declNode.initializer, ast) : undefined;
 }
 function leftmostIdentifier(expr, ast) {
     let cur = expr;
