@@ -5,6 +5,7 @@ import (
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
 	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
+	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
 
 // ScanInstallRoute is the line a scan prints when nothing can be set up for it and the user's own install is the way
@@ -84,6 +85,9 @@ func MiseRoute(checks projectreadiness.Checks, rerun string) string {
 }
 
 func declarationClause(compiler projectreadiness.Check) string {
+	if lead := tstoolchain.UnreadableProjectLead(compiler.Detail); lead != "" {
+		return lead
+	}
 	if compiler.DeclaredVersion == "" {
 		return "This project does not declare TypeScript"
 	}

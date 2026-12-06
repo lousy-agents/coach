@@ -18,14 +18,19 @@ var (
 	manifestLeavesRepository    = manifestReason{kind: "leaves-repository"}
 )
 
+const (
+	couldNotReadLead     = "Coach could not read "
+	leavesRepositoryLead = "Coach does not follow a link out of the repository"
+)
+
 func (r manifestReason) lead() string {
 	switch r.kind {
 	case manifestUnreadable.kind:
-		return "Coach could not read " + r.fileOr("this project's package.json")
+		return couldNotReadLead + r.fileOr("this project's package.json")
 	case manifestInstalledUnreadable.kind:
-		return "Coach could not read " + r.fileOr("node_modules/typescript/package.json")
+		return couldNotReadLead + r.fileOr("node_modules/typescript/package.json")
 	case manifestLeavesRepository.kind:
-		return "Coach does not follow a link out of the repository, and " + r.fileOr("a root") + " leads outside it"
+		return leavesRepositoryLead + ", and " + r.fileOr("a root") + " leads outside it"
 	case manifestAbsent.kind:
 		return "this project has no package.json"
 	default:
