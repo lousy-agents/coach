@@ -2,7 +2,7 @@ import type * as astns from "typescript/unstable/ast";
 import type { Project } from "typescript/unstable/sync";
 import type { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import type { AstCompiler } from "./reachability-types.js";
-import { type ProjectSnapshot } from "./vfs.js";
+import type { ProjectSnapshot } from "./vfs.js";
 export declare const DYNAMIC_IMPORT_IN_SEARCHED_CODE = "a dynamic import() in the code searched for a route handler loads a module the search does not follow, so that handler's search is incomplete";
 export declare const unestablishedImportMessage: (specifier: string) => string;
 /** Which of the two gaps a search records. A handler the walk never entered has no body whose import() calls matter, but the
