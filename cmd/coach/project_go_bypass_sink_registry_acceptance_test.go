@@ -38,7 +38,7 @@ var _ = Describe("coach codesignal reports a Go handler that reads one row witho
 			Expect(report.ProjectChanges).To(ConsistOf(And(
 				HaveField("RuleID", "architecture.layer_bypass"),
 				HaveField("MachineEvidence", HaveKeyWithValue("sink", sink)),
-				HaveField("AlgorithmVersion", "go-layer-bypass-registry@3"),
+				HaveField("AlgorithmVersion", "go-layer-bypass-registry@4"),
 			)), "the registry change moves the finding's algorithm_version, and so its id and fingerprint: %s", stdout)
 		},
 		Entry("db.Query, the control", `db.Query("SELECT 1")`, "(*database/sql.DB).Query"),

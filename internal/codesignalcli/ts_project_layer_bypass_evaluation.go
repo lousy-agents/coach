@@ -13,7 +13,7 @@ import (
 // release. Each still makes the bypass coverage incomplete everywhere it is reported; only the strict exit decision skips it,
 // and the report says so. Route handlers on Express and Fastify apps are not read yet, and a strict gate that failed on them
 // would fail every such app.
-var strictExemptBypassCauses = []string{domain.TSGapUnresolvedHandler}
+var strictExemptBypassCauses = []string{domain.TSGapUnresolvedHandler, domain.TSGapStandardLibrary}
 
 // bypassIncompleteOnlyForStrictExemptCauses is whether the bypass phase of a requested search reads incomplete for exempt causes
 // alone: the model is complete, the search ran to the end, and every unread-handler and dynamic-import cause on the model is

@@ -8,6 +8,7 @@ export declare class ReachabilityAccumulator {
     readonly seenSources: Set<string>;
     registrations: number;
     searchedRegistrations: number;
+    undecidedRegistrations: number;
     readonly uncleanSources: Set<string>;
     private readonly factKeys;
     private readonly seenGapSites;
@@ -15,6 +16,7 @@ export declare class ReachabilityAccumulator {
     noteSource(sourceId: string): boolean;
     recordFact(sourceId: string, sinkId: string): void;
     recordUncleanSource(sourceId: string): void;
+    recordUndecidedRegistration(): void;
     recordRegistration(): void;
     recordSearchedRegistration(): void;
     /** Records a gap once per code, site and statement, so two different statements at one site, such as an unentered handler's

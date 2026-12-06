@@ -1,7 +1,7 @@
 import type * as astns from "typescript/unstable/ast";
 import type { Project } from "typescript/unstable/sync";
 
-import { isHandlerLike } from "./reachability-handler-like.js";
+import { readHandlers } from "./reachability-handler-like.js";
 import { isRoutePath } from "./reachability-route-path.js";
 import { receiverHasMethod, routeShapedCallee } from "./reachability-routes.js";
 import type { AstCompiler } from "./reachability-types.js";
@@ -27,7 +27,7 @@ export function classifyUnenteredRegistration(call: astns.CallExpression, projec
   const handlers = elementAccessHandlers(call, ast) ?? routeChainHandlers(call, ast) ?? routeOptionsHandlers(call, ast) ?? namedPathHandlers(call, project, compiler);
   if (handlers === undefined) return undefined;
   const unread = unreadIfHandler(handlers.arguments, project, snapshot, compiler);
-  return handlers.countsWithoutHandler || unread.handlersLeftUnread ? unread : undefined;
+  return handlers.countsWithoutHandler || unread.handlersLeftUnread || unread.handlersUndecided ? unread : undefined;
 }
 
 /** The arguments of a registration-shaped call that could be handlers, and whether the call counts as a registration when none is. */
@@ -37,7 +37,8 @@ interface HandlerPosition {
 }
 
 function unreadIfHandler(handlers: readonly astns.Expression[], project: Project, snapshot: ProjectSnapshot, compiler: AstCompiler): UnenteredRegistration {
-  return { handlersLeftUnread: handlers.some((handler) => isHandlerLike(handler, project, snapshot, compiler)) };
+  const reading = readHandlers(handlers, project, snapshot, compiler);
+  return { handlersLeftUnread: reading.unread, handlersUndecided: reading.undecided };
 }
 
 /** The route call that takes an options object holding a handler, as in fastify.route({ method, url, handler }). */
