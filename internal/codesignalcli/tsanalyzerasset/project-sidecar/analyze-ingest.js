@@ -1,5 +1,6 @@
 import { extractEdgesForProject } from "./edges.js";
 import { extractReachabilityForProject } from "./reachability.js";
+import { GAP_STANDARD_LIBRARY } from "./reachability-registry.js";
 import { fromVirtualPath, VIRTUAL_ROOT } from "./vfs.js";
 export class ProjectScan {
     visited;
@@ -26,6 +27,10 @@ export class ProjectScan {
         this.diagnostics = diagnostics;
         this.seenConfigDiagnostics = seenConfigDiagnostics;
     }
+    /** The standard-library cause is one cause for the run, whichever project raised it first. */
+    hasRunLevelCause(diagnostic) {
+        return diagnostic.code === GAP_STANDARD_LIBRARY && this.diagnostics.some((d) => d.code === GAP_STANDARD_LIBRARY);
+    }
     timedOut(timeoutMs, projectCount) {
         this.complete = false;
         this.diagnostics.push({
@@ -39,7 +44,7 @@ export class ProjectScan {
             this.seenConfigDiagnostics.add(key);
         if (!ingested.configComplete)
             this.complete = false;
-        this.diagnostics.push(...ingested.diagnostics);
+        this.diagnostics.push(...ingested.diagnostics.filter((d) => !this.hasRunLevelCause(d)));
         for (const path of ingested.newlyVisited)
             this.visited.add(path);
         this.edges.push(...ingested.edges);
@@ -84,6 +89,7 @@ function processProjectReachability(project, snapshot, reachVisited, reachSource
     return extractReachabilityForProject(project, snapshot, reachVisited, reachSourcesVisited, reachUncleanSources, {
         ast: compiler.ast,
         symbolFlags: compiler.symbolFlags,
+        signatureKind: compiler.signatureKind,
         typeFlags: compiler.typeFlags,
     });
 }

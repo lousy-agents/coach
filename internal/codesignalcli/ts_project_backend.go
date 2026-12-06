@@ -144,6 +144,7 @@ func (b *tsProjectBackend) Analyze(ctx context.Context, req ProjectBackendReques
 		HeadLayerMembership:      layerMembershipOfScope(head.scope),
 		HeadModelCoverage:        &head.phases.model,
 		HeadBypassCoverage:       &head.phases.bypass,
+		HeadBypassStrictExempt:   head.phases.bypassStrictExempt,
 		HeadReachabilityCoverage: &head.phases.reachability,
 		RuntimeKind:              runtime.Kind,
 		RuntimeVersion:           runtime.Version,
