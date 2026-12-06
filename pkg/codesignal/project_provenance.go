@@ -58,6 +58,9 @@ type ProvenanceCoverage struct {
 	Model        string `json:"model"`
 	Bypass       string `json:"bypass"`
 	Reachability string `json:"reachability"`
+	// BypassStrictExempt is set on the head when the bypass phase reads incomplete only because of causes that do not fail
+	// --fail-on-incomplete-coverage in this release. The phase value itself is unchanged.
+	BypassStrictExempt bool `json:"bypass_strict_exempt,omitempty"`
 }
 
 func normalizeProvenance(p *ProjectProvenance) *ProjectProvenance {

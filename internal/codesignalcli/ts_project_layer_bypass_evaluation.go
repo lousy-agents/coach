@@ -2,10 +2,38 @@ package codesignalcli
 
 import (
 	"context"
+	"slices"
 
 	"github.com/lousy-agents/coach/pkg/codesignal"
+	"github.com/lousy-agents/coach/pkg/domain"
 	"github.com/lousy-agents/coach/pkg/projectmodel"
 )
+
+// strictExemptBypassCauses are the diagnostic codes whose incompleteness does not fail --fail-on-incomplete-coverage in this
+// release. Each still makes the bypass coverage incomplete everywhere it is reported; only the strict exit decision skips it,
+// and the report says so. Route handlers on Express and Fastify apps are not read yet, and a strict gate that failed on them
+// would fail every such app.
+var strictExemptBypassCauses = []string{domain.TSGapUnresolvedHandler, domain.TSGapStandardLibrary}
+
+// bypassIncompleteOnlyForStrictExemptCauses is whether the bypass phase of a requested search reads incomplete for exempt causes
+// alone: the model is complete, the search ran to the end, and every unread-handler and dynamic-import cause on the model is
+// in strictExemptBypassCauses, with at least one present. Anything else, or anything unknown, is false.
+func bypassIncompleteOnlyForStrictExemptCauses(model, bypassPhase projectmodel.Coverage) bool {
+	if !model.Complete || bypassSearchWasCutShort(bypassPhase.Diagnostics) {
+		return false
+	}
+	exempt := false
+	for _, d := range model.Diagnostics {
+		if !domain.IsUnenteredHandlerGap(d) && !domain.IsDynamicImportCallGap(d) {
+			continue
+		}
+		if !slices.Contains(strictExemptBypassCauses, d.Code) {
+			return false
+		}
+		exempt = true
+	}
+	return exempt
+}
 
 // buildTypeScriptLayerBypass is the BuildTypeScriptLayerBypassFromModel seam evaluateLayerBypass calls, so a test can stop
 // the real search on its deadline, as buildGoLayerBypass lets a Go test stop it on its budget.

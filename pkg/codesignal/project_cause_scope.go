@@ -42,6 +42,7 @@ var projectCauses = map[string]projectCause{
 	domain.DiagReachabilityBudgetExceeded:            {ProjectCauseSearch, true},
 	domain.DiagReachabilitySourceLoadFailed:          {ProjectCauseSearch, false},
 	domain.TSGapUnresolvedHandler:                    {ProjectCauseSearch, true},
+	domain.TSGapStandardLibrary:                      {ProjectCauseSearch, true},
 	domain.TSGapDynamicImport:                        {ProjectCauseSearch, true},
 	"ts_reachability_local_call_not_followed_gap":    {ProjectCauseSearch, false},
 	"ts_reachability_type_only_gap":                  {ProjectCauseSearch, false},

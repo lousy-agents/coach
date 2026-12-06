@@ -57,13 +57,13 @@ export function dynamicImportBehind(call, project, ast) {
     const declNode = baseIdent && project.checker.getSymbolAtLocation(baseIdent)?.declarations?.[0]?.resolve(project);
     return declNode && ast.isVariableDeclaration(declNode) && declNode.initializer ? firstDynamicImport(declNode.initializer, ast) : undefined;
 }
-function leftmostIdentifier(expr, ast) {
+export function leftmostIdentifier(expr, ast) {
     let cur = expr;
     while (ast.isPropertyAccessExpression(cur))
         cur = cur.expression;
     return ast.isIdentifier(cur) ? cur : undefined;
 }
-function enclosingImportDeclaration(node, ast) {
+export function enclosingImportDeclaration(node, ast) {
     let cur = node;
     while (cur && !ast.isSourceFile(cur)) {
         if (ast.isImportDeclaration(cur))
