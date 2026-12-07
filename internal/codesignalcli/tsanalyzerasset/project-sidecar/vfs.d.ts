@@ -18,5 +18,5 @@ export interface ProjectSnapshot {
     canonicalizeVirtualPath(virtualPath: string): string;
     toRepoPath(virtualPath: string): string | undefined;
 }
-export declare function buildProjectSnapshot(files: readonly ProjectFile[], createVirtualFileSystem: CreateVirtualFileSystem, listingPaths?: readonly string[]): ProjectSnapshot;
+export declare function buildProjectSnapshot(files: readonly ProjectFile[], createVirtualFileSystem: CreateVirtualFileSystem, listingPaths?: readonly string[], readStandardLibrary?: (fileName: string) => string | null): ProjectSnapshot;
 //# sourceMappingURL=vfs.d.ts.map
