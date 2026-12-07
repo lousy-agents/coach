@@ -8,6 +8,7 @@ import { discoverProjectConfigs } from "./discover.js";
 import { isTypeScriptSourcePath } from "./source-extensions.js";
 import { SIDECAR_PHASE, } from "./protocol.js";
 import { canonicalizeCallGraph, canonicalizeReachabilityFacts } from "./reachability.js";
+import { noRouteSourcesDiagnostics } from "./reachability-no-route-sources.js";
 import { buildProjectSnapshot, toVirtualPath } from "./vfs.js";
 export { SidecarBackendError };
 export function analyzeProject(opts) {
@@ -100,6 +101,7 @@ function runProjects(api, snapshot, discovery, opts, deadline, counts) {
         }
         scan.ingest(project, snapshot, opts.compiler);
     }
+    diagnostics.push(...noRouteSourcesDiagnostics(projects.length, reachSourcesVisited.size));
     return {
         edges: canonicalizeEdges(edges),
         callGraph: canonicalizeCallGraph(callGraph),
@@ -117,7 +119,7 @@ function runProjects(api, snapshot, discovery, opts, deadline, counts) {
             budgets: deadline !== undefined ? { timeout_ms: opts.timeoutMs ?? 0 } : undefined,
             diagnostics: diagnostics.length > 0 ? canonicalizeDiagnostics(diagnostics) : undefined,
         },
-        rootScopes: computeRootScopes(opts.roots, projects, snapshot, visited, opts.files, relativeJavaScriptImports(projects, snapshot, visited, opts.listingPaths ?? [], opts.compiler.ast)),
+        rootScopes: computeRootScopes(opts.roots, projects, snapshot, visited, opts.files, () => relativeJavaScriptImports(projects, snapshot, visited, opts.listingPaths ?? [], opts.compiler.ast)),
     };
 }
 /** How many route registrations the scan met and how many of them it searched to the end, each absent at zero so that a count of 0 never reads as an all-clear. */

@@ -62,9 +62,42 @@ export declare const GAP_UNRESOLVED_HANDLER = "ts_reachability_unresolved_handle
 export declare const GAP_LOCAL_CALL_NOT_FOLLOWED = "ts_reachability_local_call_not_followed_gap";
 export declare const GAP_TYPE_ONLY = "ts_reachability_type_only_gap";
 export declare const GAP_UNRESOLVED_TYPE = "ts_reachability_unresolved_type_gap";
+export declare const GAP_UNESTABLISHED_IMPORT = "ts_reachability_unestablished_import_gap";
 export declare const GAP_STANDARD_LIBRARY = "ts_reachability_standard_library_gap";
+export declare const GAP_UNTRACED_ROUTE_RECEIVER = "ts_reachability_untraced_route_receiver_gap";
+/** A route registration on a receiver the types trace, whose path is a string the scan cannot read, so it cannot tell the
+ * call from a cache read or an HTTP client's get with a callback. */
+export declare const GAP_UNREAD_ROUTE_PATH = "ts_reachability_unread_route_path_gap";
+/** A resolved call that names a registry sink method on a value of the sink class's type, whose declaration the registry
+ * does not match. Recognising such a sink by its origin would report it as a finding instead. */
+export declare const GAP_UNMATCHED_SINK_CALL = "ts_reachability_unmatched_sink_call_gap";
+/** Raised once per registry framework package (REACHABILITY_FRAMEWORK_PACKAGES) a program imports while that package's
+ * types did not resolve. pkg/projectmodel mirrors it as TSFrameworkTypesUnavailable; it is not a per-hop gap, so it is
+ * kept out of REACHABILITY_GAP_DIAGNOSTIC_CODES and the Go side decides which phase it degrades. */
+export declare const FRAMEWORK_TYPES_UNAVAILABLE = "ts_reachability_framework_types_unavailable";
+/** Raised once per run whose reachability walk entered no route handler, so a layer-bypass search over it searched
+ * nothing. pkg/projectmodel mirrors it as TSNoRouteSources; like FRAMEWORK_TYPES_UNAVAILABLE it is not a per-hop gap, and
+ * the Go side keeps it only when a bypass search was requested. */
+export declare const NO_ROUTE_SOURCES = "ts_reachability_no_route_sources";
+interface FrameworkPackage {
+    packageName: string;
+    /** "route" for a package whose app or router registers routes, "sink" for one whose client is a data-layer sink. */
+    role: "route" | "sink";
+    /** Exports the registry recognises the package through, which have to resolve to a declaration for its types to count
+     * as available: a package whose declarations re-export something absent, such as @prisma/client without its generated
+     * client, is not. */
+    requiredExports: readonly string[];
+    /** What the search could not do without the package's types, completing "types for <package> were not available to
+     * the scan; ...". */
+    unsearched: string;
+}
+/** Packages whose routes or sinks the reachability search recognises only through their types. */
+export declare const REACHABILITY_FRAMEWORK_PACKAGES: readonly FrameworkPackage[];
 /** Every REACHABILITY_GAP_DIAGNOSTIC_CODES member above, for the Go-side
  * parity test to enumerate (see the doc comment above). */
-export declare const REACHABILITY_GAP_DIAGNOSTIC_CODES: readonly ["ts_reachability_dynamic_import_gap", "ts_reachability_unresolved_handler_gap", "ts_reachability_local_call_not_followed_gap", "ts_reachability_type_only_gap", "ts_reachability_unresolved_type_gap", "ts_reachability_standard_library_gap"];
+export declare const REACHABILITY_GAP_DIAGNOSTIC_CODES: readonly ["ts_reachability_dynamic_import_gap", "ts_reachability_unresolved_handler_gap", "ts_reachability_local_call_not_followed_gap", "ts_reachability_type_only_gap", "ts_reachability_unresolved_type_gap", "ts_reachability_unestablished_import_gap", "ts_reachability_standard_library_gap", "ts_reachability_untraced_route_receiver_gap", "ts_reachability_unread_route_path_gap", "ts_reachability_unmatched_sink_call_gap"];
+/** Methods a call on a receiver the types do not trace is treated as registering a route with: the route registration methods,
+ * and use, which mounts middleware or a router at a path. */
+export declare const UNTRACED_ROUTE_METHODS: ReadonlySet<string>;
 export {};
 //# sourceMappingURL=reachability-registry.d.ts.map

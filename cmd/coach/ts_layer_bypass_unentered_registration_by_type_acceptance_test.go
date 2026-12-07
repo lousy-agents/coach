@@ -69,7 +69,7 @@ var _ = Describe("a handler position holds a handler by its type, wherever the v
 		},
 		Entry("a client config without a handler", "declare const cfg: { headers: object };\ndeclare const client: { get(url: string, options?: unknown): void };\n", "client.get(base + \"/u\", cfg);\n"),
 		Entry("a spread of a client config without a handler", "declare const cfg: { headers: object };\ndeclare const client: { get(url: string, options?: unknown): void };\n", "client.get(base + \"/u\", { ...cfg });\n"),
-		Entry("an array of numbers typed by a declaration", "let named: number[] = [];\n", "server.get(base + \"/x\", named);\n"),
+		Entry("an array of numbers typed by a declaration", unenteredGapArrayLib+"let named: number[] = [];\n", "server.get(base + \"/x\", named);\n"),
 		Entry("a function held under a key other than handler (known limit)", "declare const auth: Handler;\n", "server.get(base + \"/x\", { preHandler: auth });\n"),
 		Entry("a class reference (known limit)", "class Controller {}\n", "server.get(base + \"/x\", Controller);\n"),
 	)

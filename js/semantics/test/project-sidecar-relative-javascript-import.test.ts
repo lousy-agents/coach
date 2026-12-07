@@ -15,6 +15,7 @@ interface WireRootScope {
   root: string;
   listed_javascript_paths?: string[];
   imported_javascript_paths?: string[];
+  javascript_importers?: Record<string, string[]>;
 }
 
 function rootScopes(response: WireResponse): WireRootScope[] {
@@ -229,5 +230,59 @@ describe("what the relative-import rule leaves as it was (#1180(b))", () => {
     assert.deepEqual(named.response.import_edges, without.response.import_edges, JSON.stringify(named.response.import_edges));
     assert.deepEqual(named.response.coverage.counts, without.response.coverage.counts);
     assert.deepEqual(named.response.coverage.diagnostics, without.response.coverage.diagnostics);
+  });
+});
+
+describe("the analysed files that import JavaScript are named beside it (#1180(b) follow-up)", () => {
+  test("red: each JavaScript file is named with the file that imports it", async () => {
+    const scope = await importedWith(
+      allowJsOff,
+      `import { a } from "./a";\nimport { b } from "./b.js";\nexport const I = a + b;\n`,
+      ["src/a.js", "src/b.js"],
+    );
+
+    assert.deepEqual(scope?.javascript_importers, { "src/a.js": ["src/index.ts"], "src/b.js": ["src/index.ts"] }, JSON.stringify(scope));
+  });
+
+  test("red: every analysed file that imports a JavaScript file is named, in path order", async () => {
+    const scope = await importedWith(
+      allowJsOff,
+      `import { h } from "./helper";\nexport const I = h;\n`,
+      ["src/helper.js"],
+      [file("src/another.ts", `import { h } from "./helper.js";\nexport const J = h;\n`)],
+    );
+
+    assert.deepEqual(scope?.javascript_importers, { "src/helper.js": ["src/another.ts", "src/index.ts"] }, JSON.stringify(scope));
+  });
+
+  test("guard: a file whose import reaches TypeScript, not JavaScript, names no importer", async () => {
+    const scope = await importedWith(
+      allowJsOff,
+      `import { f } from "./foo.js";\nexport const I = f;\n`,
+      ["src/foo.js"],
+      [file("src/foo.ts", `export const f = 1;\n`)],
+    );
+
+    assert.equal(scope?.javascript_importers, undefined, JSON.stringify(scope));
+  });
+
+  test("guard: no importer is named when no JavaScript is imported", async () => {
+    const scope = await importedWith(allowJsOff, `export const I = 1;\n`, ["src/unused.js"]);
+
+    assert.equal(scope?.javascript_importers, undefined, JSON.stringify(scope));
+  });
+});
+
+describe("a re-export that carries types only is not an import of the file (G9)", () => {
+  test("guard: export type { H } from a JavaScript file does not count", async () => {
+    const scope = await importedWith(allowJsOff, `export type { H } from "./helper";\n`, ["src/helper.js"]);
+
+    assert.equal(scope?.imported_javascript_paths, undefined, JSON.stringify(scope));
+  });
+
+  test("guard: export type * from a JavaScript file does not count", async () => {
+    const scope = await importedWith(allowJsOff, `export type * from "./helper";\n`, ["src/helper.js"]);
+
+    assert.equal(scope?.imported_javascript_paths, undefined, JSON.stringify(scope));
   });
 });

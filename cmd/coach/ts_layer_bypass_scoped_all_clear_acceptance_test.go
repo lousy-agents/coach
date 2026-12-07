@@ -73,7 +73,7 @@ func scopedAllClearShape(code string) map[string]string {
 // scopedAllClearAllFixtures is every fixture the exit-code rows cover: the four shapes, the unscoped cases, and the mixed case.
 func scopedAllClearAllFixtures() []scopedAllClearFixture {
 	fixtures := scopedAllClearShapes()
-	fixtures = append(fixtures, scopedAllClearFixture{name: "zero registrations", files: map[string]string{"pkg/handlers/users.ts": scopedAllClearPrismaHead + scopedAllClearHandler}})
+	fixtures = append(fixtures, scopedAllClearFixture{name: "zero registrations", files: map[string]string{"pkg/handlers/users.ts": scopedAllClearPrismaHead + scopedAllClearHandler, "pkg/handlers/health.ts": tsEnteredHealthRouteFile}})
 	for _, count := range []int{1, 2, 3} {
 		fixtures = append(fixtures, scopedAllClearFixture{name: strconv.Itoa(count) + " followed registration(s)", files: scopedAllClearCleanRegistrations(count)})
 	}

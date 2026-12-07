@@ -39,7 +39,7 @@ func listedJavaScriptDiagnostics(scopes []RootScope) []Diagnostic {
 		}
 		diagnostics = append(diagnostics, Diagnostic{
 			Code:    DiagSourcesListedNotAnalysed,
-			Message: listedJavaScriptMessage(paths),
+			Message: listedJavaScriptMessage(paths, scope.JavaScriptImporters),
 			Path:    scope.Root,
 		})
 	}
@@ -50,7 +50,7 @@ const namedJavaScriptFiles = 3
 
 // listedJavaScriptMessage states the total of JavaScript files in the program under a root, names the first few, and says
 // the limit. The sentence that counts the files comes first and stands alone.
-func listedJavaScriptMessage(paths []string) string {
+func listedJavaScriptMessage(paths []string, importers map[string][]string) string {
 	sorted := append([]string{}, paths...)
 	sort.Strings(sorted)
 	count := len(sorted)
@@ -58,15 +58,19 @@ func listedJavaScriptMessage(paths []string) string {
 	if count == 1 {
 		headline = "1 JavaScript file is part of this project and Coach analyses TypeScript only, so rules did not read it."
 	}
-	return headline + " " + namedFilesSentence(sorted) + " " + domain.ListedJavaScriptLimit
+	return headline + " " + namedFilesSentence(sorted, importers) + " " + domain.ListedJavaScriptLimit
 }
 
-func namedFilesSentence(sorted []string) string {
+func namedFilesSentence(sorted []string, importers map[string][]string) string {
 	shown := sorted
 	if len(shown) > namedJavaScriptFiles {
 		shown = shown[:namedJavaScriptFiles]
 	}
-	sentence := "Files: " + strings.Join(shown, ", ")
+	named := make([]string, len(shown))
+	for i, path := range shown {
+		named[i] = path + importedBySuffix(importers[path])
+	}
+	sentence := "Files: " + strings.Join(named, ", ")
 	if more := len(sorted) - len(shown); more > 0 {
 		sentence += fmt.Sprintf(" and %d more", more)
 	}

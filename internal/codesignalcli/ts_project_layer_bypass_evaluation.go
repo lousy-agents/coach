@@ -3,6 +3,7 @@ package codesignalcli
 import (
 	"context"
 	"slices"
+	"strings"
 
 	"github.com/lousy-agents/coach/pkg/codesignal"
 	"github.com/lousy-agents/coach/pkg/domain"
@@ -15,19 +16,38 @@ import (
 // would fail every such app.
 var strictExemptBypassCauses = []string{domain.TSGapUnresolvedHandler, domain.TSGapStandardLibrary}
 
+// routeFrameworkPackages are the packages whose missing types leave route handlers unread, which the strict flag does not fail
+// on in this release. A missing data-layer package such as @prisma/client leaves the data layer unsearched and still fails it.
+var routeFrameworkPackages = []string{"express", "fastify"}
+
+func isStrictExemptCause(d domain.Diagnostic) bool {
+	if slices.Contains(strictExemptBypassCauses, d.Code) {
+		return true
+	}
+	return d.Code == domain.DiagTSFrameworkTypesUnavailable &&
+		slices.ContainsFunc(routeFrameworkPackages, func(pkg string) bool { return strings.HasPrefix(d.Message, "types for "+pkg+" were not available") })
+}
+
+// makesBypassIncomplete is whether d is one of the causes evaluateLayerBypass reads as an incomplete bypass phase.
+func makesBypassIncomplete(d domain.Diagnostic) bool {
+	return domain.IsUnenteredHandlerGap(d) || domain.IsDynamicImportCallGap(d) || domain.IsUnestablishedImportGap(d) || domain.IsUntracedRouteGap(d) ||
+		domain.IsUnreadRoutePathGap(d) || domain.IsUnmatchedSinkCallGap(d) || d.Code == domain.DiagTSFrameworkTypesUnavailable
+}
+
 // bypassIncompleteOnlyForStrictExemptCauses is whether the bypass phase of a requested search reads incomplete for exempt causes
-// alone: the model is complete, the search ran to the end, and every unread-handler and dynamic-import cause on the model is
-// in strictExemptBypassCauses, with at least one present. Anything else, or anything unknown, is false.
+// alone: the model is complete, the search ran to the end, and every cause that makes the bypass phase incomplete is in
+// strictExemptBypassCauses or is a route framework's missing types, with at least one present. Anything else, or anything
+// unknown, is false.
 func bypassIncompleteOnlyForStrictExemptCauses(model, bypassPhase projectmodel.Coverage) bool {
 	if !model.Complete || bypassSearchWasCutShort(bypassPhase.Diagnostics) {
 		return false
 	}
 	exempt := false
 	for _, d := range model.Diagnostics {
-		if !domain.IsUnenteredHandlerGap(d) && !domain.IsDynamicImportCallGap(d) {
+		if !makesBypassIncomplete(d) {
 			continue
 		}
-		if !slices.Contains(strictExemptBypassCauses, d.Code) {
+		if !isStrictExemptCause(d) {
 			return false
 		}
 		exempt = true
@@ -46,8 +66,11 @@ var buildTypeScriptLayerBypass = projectmodel.BuildTypeScriptLayerBypassFromMode
 // folding that in unchanged would wrongly degrade an otherwise complete
 // layer-violation finding to lifecycle "unknown" over the ordinary shape of
 // layered code. A route handler the walk never entered (an inline function, a handler it cannot name, or one resolved through a
-// dynamic import) is different, and so is a call through a dynamic import inside a handler it did enter: the search read none of
-// what that handler or call leads to, so the bypass phase is incomplete. Its fourth return value is the pre-fold bypass coverage, marked bounded when a call was
+// dynamic import) is different, and so is a call through a dynamic import inside a handler it did enter, and a static import in the
+// code searched for a handler that names no file and no established module: the search read none of what that handler, call or
+// import leads to, so the bypass phase is incomplete, and the same holds for a route-shaped call on a receiver
+// the search could not trace, and for a call that looks like a data-layer sink but was not matched as one. So is a framework whose types the search could not see,
+// since none of its routes or sinks could be recognised. Its fourth return value is the pre-fold bypass coverage, marked bounded when a call was
 // left unfollowed and the search ran to the end. The incomplete-coverage warning is withheld only when such calls are the only
 // gap: an unentered handler keeps it, and so does a search cut short.
 func (b *tsProjectBackend) evaluateLayerBypass(ctx context.Context, model projectmodel.Model, bypassLayer projectmodel.BypassLayer, configDigest string) ([]codesignal.ProjectChange, []codesignal.Diagnostic, projectmodel.Coverage, projectmodel.Coverage) {
@@ -55,10 +78,10 @@ func (b *tsProjectBackend) evaluateLayerBypass(ctx context.Context, model projec
 	bypassPhaseCoverage := tsBypassCoverageForFold(model.Coverage, bypassResult.Coverage)
 	diagnostics := model.Coverage.Diagnostics
 	foldedBypassCoverage := bypassPhaseCoverage
-	if projectmodel.TypeScriptDynamicImportCallGapCount(diagnostics) > 0 {
-		bypassPhaseCoverage.Complete = false
-	}
-	if projectmodel.TypeScriptUnsearchedHandlerCount(diagnostics) > 0 {
+	if projectmodel.TypeScriptUnsearchedHandlerCount(diagnostics)+projectmodel.TypeScriptDynamicImportCallGapCount(diagnostics)+
+		projectmodel.TypeScriptUntracedRouteCallCount(diagnostics)+projectmodel.TypeScriptUnreadRoutePathCount(diagnostics)+
+		projectmodel.TypeScriptUnmatchedSinkCallCount(diagnostics)+projectmodel.TypeScriptUnestablishedImportCount(diagnostics) > 0 ||
+		projectmodel.TypeScriptFrameworkTypesUnavailable(diagnostics) || projectmodel.TypeScriptNoRouteSources(diagnostics) {
 		bypassPhaseCoverage.Complete = false
 	}
 	bounded := bypassPhaseCoverage.Complete && projectmodel.TypeScriptReachabilityHasLocalCallGap(diagnostics)

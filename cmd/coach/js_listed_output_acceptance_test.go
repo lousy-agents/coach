@@ -39,7 +39,7 @@ var _ = Describe("The output of a scan of a TypeScript project that lists JavaSc
 		for _, emitted := range []string{messages[0], string(textOut)} {
 			Expect(emitted).To(ContainSubstring("2 JavaScript files are part of this project and Coach analyses TypeScript only, so rules did not read them"))
 			Expect(emitted).To(ContainSubstring("src/js/b.js"), "the cause names the files")
-			Expect(emitted).To(ContainSubstring("converting that JavaScript to TypeScript is the only change that covers it"), "the limit must reach the output")
+			Expect(emitted).To(ContainSubstring("converting that JavaScript to TypeScript, with the new file listed by a tsconfig, is the only change that covers it"), "the limit must reach the output")
 		}
 		for _, offered := range []string{"include", "exclude", "allowJs", "narrow", "layers"} {
 			Expect(messages[0]).NotTo(ContainSubstring(offered), "the cause offers no route that does not cover the files")

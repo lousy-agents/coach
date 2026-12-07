@@ -15,9 +15,9 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 	const twoHandlers = "at least 2 route handlers were not searched (the search does not enter them)"
 	const helperClause = "calls through helper functions were not searched"
 
-	const tsSecondInlineArrowHandlerFile = "import { PrismaClient } from \"@prisma/client\";\n\nconst prisma = new PrismaClient();\n\ninterface App {\n  post(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\n\napp.post(\"/orders\", async (req, res) => {\n  const orders = await prisma.order.findMany();\n  console.log(orders, req, res);\n});\n"
+	const tsSecondUnenteredHandlerFile = "import { PrismaClient } from \"@prisma/client\";\n\nconst prisma = new PrismaClient();\n\ninterface App {\n  post(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\n\nconst handlers = {\n  listOrders: async (req: unknown, res: unknown) => {\n    const orders = await prisma.order.findMany();\n    console.log(orders, req, res);\n  },\n};\n\napp.post(\"/orders\", handlers.listOrders);\n"
 
-	const tsDynamicImportHandlerFile = "interface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\n\napp.get(\"/lazy\", async (req, res) => {\n  const users = await import(\"../util/users\");\n  console.log(users, req, res);\n});\n"
+	const tsDynamicImportHandlerFile = "interface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\ndeclare function lazy(load: () => Promise<unknown>): (req: unknown, res: unknown) => void;\n\napp.get(\"/lazy\", lazy(() => import(\"../util/users\")));\n"
 
 	const tsMiddlewareHandlerFile = "interface App {\n  get(path: string, ...handlers: Array<(req: unknown, res: unknown) => void>): void;\n}\ndeclare const app: App;\ndeclare function auth(): (req: unknown, res: unknown) => void;\n\nexport function list(req: unknown, res: unknown): number {\n  return 1;\n}\napp.get(\"/u\", auth(), list);\n"
 
@@ -60,9 +60,9 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 		skipWithoutRealTypeScriptCompiler()
 	})
 
-	When("the only handler is an inline arrow function with a direct call to the data layer", func() {
+	When("the only handler is one the search cannot enter, a member access with a direct call to the data layer", func() {
 		It("is incomplete, names the handler it did not enter on the first screen, makes no all-clear claim, and exits 3 under the flag", func() {
-			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsInlineArrowHandlerFile})
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsUnenteredHandlerFile})
 
 			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
 
@@ -77,7 +77,7 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 		})
 
 		It("exits 0 without the flag, as for any incomplete project coverage, and still says so", func() {
-			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsInlineArrowHandlerFile})
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsUnenteredHandlerFile})
 
 			text, report, exitCode := scan(repo)
 
@@ -90,7 +90,7 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 	When("a handlers layer holds an HTTP client that makes calls through get and post with a path", func() {
 		It("reads each options and body object as a handler not searched, as on main, and exits 3 under the flag", func() {
 			client := "interface Http {\n  get(url: string, config: { headers: Record<string, string> }): Promise<unknown>;\n  post(url: string, body: { a: number }, config: { retry: number }): Promise<unknown>;\n}\ndeclare const http: Http;\n\nexport async function fetchUsers(): Promise<unknown> {\n  await http.post(\"/x\", { a: 1 }, { retry: 1 });\n  return http.get(\"/users\", { headers: {} });\n}\n"
-			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": client})
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": client, "pkg/handlers/health.ts": tsEnteredHealthRouteFile})
 
 			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
 
@@ -103,7 +103,7 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 
 	DescribeTable("a config argument that is not a function declaration, whatever it holds or is typed as, reads as an unsearched handler, as it does on main",
 		func(file string) {
-			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": file})
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": file, "pkg/handlers/health.ts": tsEnteredHealthRouteFile})
 
 			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
 
@@ -147,9 +147,9 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 		Entry("route options that carry the handler, into a parameter whose type has one", tsOptionsHandlerFile),
 	)
 
-	When("a cache's get is called with a key and an inline callback, beside real routes", func() {
+	When("a cache's get is called with a key and a callback the search cannot enter, beside real routes", func() {
 		It("is read as a registration, as on main, so the callback is a handler not searched", func() {
-			file := "interface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ninterface Cache {\n  get(key: string, done: (value: unknown) => void): void;\n}\ndeclare const app: App;\ndeclare const cache: Cache;\n\nexport function health(req: unknown, res: unknown): number {\n  return 1;\n}\napp.get(\"/health\", health);\ncache.get(\"session\", (value) => {\n  console.log(value);\n});\n"
+			file := "interface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ninterface Cache {\n  get(key: string, done: (value: unknown) => void): void;\n}\ndeclare const app: App;\ndeclare const cache: Cache;\n\nexport function health(req: unknown, res: unknown): number {\n  return 1;\n}\napp.get(\"/health\", health);\ndeclare const callbacks: { onValue: (value: unknown) => void };\ncache.get(\"session\", callbacks.onValue);\n"
 			repo := boundedBypassRepo(map[string]string{"pkg/handlers/cache.ts": file})
 
 			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
@@ -161,9 +161,9 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 		})
 	})
 
-	When("two inline arrow handlers are registered on one source line", func() {
+	When("two handlers the search cannot enter are registered on one source line", func() {
 		It("never says more than it knows: the count is a floor, because one diagnostic is raised per line", func() {
-			oneLine := "interface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n  post(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\n\napp.get(\"/a\", async (req, res) => { console.log(req, res); }); app.post(\"/b\", async (req, res) => { console.log(req, res); });\n"
+			oneLine := "interface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n  post(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\ndeclare const h: { a: (req: unknown, res: unknown) => void; b: (req: unknown, res: unknown) => void };\n\napp.get(\"/a\", h.a); app.post(\"/b\", h.b);\n"
 			repo := boundedBypassRepo(map[string]string{"pkg/handlers/one_line.ts": oneLine})
 
 			text, _, exitCode := scan(repo, "--fail-on-incomplete-coverage")
@@ -175,11 +175,11 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 		})
 	})
 
-	When("two handlers are inline arrow functions", func() {
+	When("two handlers are ones the search cannot enter", func() {
 		It("counts both", func() {
 			repo := boundedBypassRepo(map[string]string{
-				"pkg/handlers/users.ts":  tsInlineArrowHandlerFile,
-				"pkg/handlers/orders.ts": tsSecondInlineArrowHandlerFile,
+				"pkg/handlers/users.ts":  tsUnenteredHandlerFile,
+				"pkg/handlers/orders.ts": tsSecondUnenteredHandlerFile,
 			})
 
 			text, _, _ := scan(repo, "--fail-on-incomplete-coverage")
@@ -241,9 +241,9 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 	When("one handler is never entered and another that was entered calls through a dynamic import", func() {
 		It("says both, each counted once, and the two statements do not merge", func() {
 			repo := boundedBypassRepo(map[string]string{
-				"pkg/handlers/lazy.ts":   tsDynamicImportCallInBodyFile,
-				"pkg/handlers/inline.ts": tsDynamicImportHandlerFile,
-				"pkg/util/users.ts":      tsBoundedHelperFile,
+				"pkg/handlers/lazy.ts":      tsDynamicImportCallInBodyFile,
+				"pkg/handlers/unentered.ts": tsDynamicImportHandlerFile,
+				"pkg/util/users.ts":         tsBoundedHelperFile,
 			})
 
 			text, _, exitCode := scan(repo, "--fail-on-incomplete-coverage")
@@ -255,12 +255,12 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 		})
 	})
 
-	When("one handler calls a helper and another is an inline arrow function", func() {
+	When("one handler calls a helper and another is one the search cannot enter", func() {
 		It("is incomplete, and the first screen says both what the bound left unsearched and which handler was not entered", func() {
 			repo := boundedBypassRepo(map[string]string{
-				"pkg/handlers/users.ts":  tsBoundedHelperHandlerFile,
-				"pkg/util/users.ts":      tsBoundedHelperFile,
-				"pkg/handlers/inline.ts": tsInlineArrowHandlerFile,
+				"pkg/handlers/users.ts":     tsBoundedHelperHandlerFile,
+				"pkg/util/users.ts":         tsBoundedHelperFile,
+				"pkg/handlers/unentered.ts": tsUnenteredHandlerFile,
 			})
 
 			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")
@@ -292,11 +292,11 @@ var _ = Describe("A route handler the bypass search never entered makes the sear
 		})
 	})
 
-	When("a named handler with a direct call sits beside an inline arrow function", func() {
+	When("a named handler with a direct call sits beside a handler the search cannot enter", func() {
 		It("still reports the finding, and the search is incomplete", func() {
 			repo := boundedBypassRepo(map[string]string{
-				"pkg/handlers/bypass.ts": tsHandlersBypassFile,
-				"pkg/handlers/inline.ts": tsInlineArrowHandlerFile,
+				"pkg/handlers/bypass.ts":    tsHandlersBypassFile,
+				"pkg/handlers/unentered.ts": tsUnenteredHandlerFile,
 			})
 
 			text, report, exitCode := scan(repo, "--fail-on-incomplete-coverage")

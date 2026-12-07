@@ -11,8 +11,8 @@ import (
 func TestTheListedJavaScriptCauseStatesTheLimitAndOffersNoRoute(t *testing.T) {
 	message := DefaultDiagnosticMessage(DiagSourcesListedNotAnalysed)
 
-	if !strings.Contains(message, "converting that JavaScript to TypeScript is the only change that covers it") {
-		t.Errorf("the default message must name converting the file to TypeScript as the only change that covers it: %s", message)
+	if !strings.Contains(message, "converting that JavaScript to TypeScript, with the new file listed by a tsconfig, is the only change that covers it") {
+		t.Errorf("the default message must name converting the file to TypeScript, with the new file listed by a tsconfig, as the only change that covers it: %s", message)
 	}
 	for _, offered := range []string{"include", "exclude", "allowJs", "narrow", "layers", "--fail-on-incomplete-coverage"} {
 		if strings.Contains(message, offered) {

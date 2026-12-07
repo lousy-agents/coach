@@ -7,9 +7,10 @@ import (
 	"github.com/lousy-agents/coach/pkg/codesignal"
 )
 
-// tsInlineArrowHandlerFile registers its handler as an inline arrow function that calls the sink directly, the usual Express
-// shape. The walk does not take the arrow as a source, so the handler goes unsearched.
-const tsInlineArrowHandlerFile = "import { PrismaClient } from \"@prisma/client\";\n\nconst prisma = new PrismaClient();\n\ninterface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\n\napp.get(\"/users\", async (req, res) => {\n  const users = await prisma.user.findMany();\n  console.log(users, req, res);\n});\n"
+// tsUnenteredHandlerFile models a handler the search cannot enter, so a row about an unsearched handler finds it by this
+// name rather than by its shape. The handler is a member access (handlers.listUsers), which the search never enters, and its
+// body calls the data layer directly, so a bypass could be in it.
+const tsUnenteredHandlerFile = "import { PrismaClient } from \"@prisma/client\";\n\nconst prisma = new PrismaClient();\n\ninterface App {\n  get(path: string, handler: (req: unknown, res: unknown) => void): void;\n}\ndeclare const app: App;\n\nconst handlers = {\n  listUsers: async (req: unknown, res: unknown) => {\n    const users = await prisma.user.findMany();\n    console.log(users, req, res);\n  },\n};\n\napp.get(\"/users\", handlers.listUsers);\n"
 
 // A call left unfollowed makes the search bounded whatever else the walk left unverified (#1136, Key A's blockers on the second
 // head). The incomplete-coverage warning is withheld only when helper calls are the sole gap, and never for a search cut short.
