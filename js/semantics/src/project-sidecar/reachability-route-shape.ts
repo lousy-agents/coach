@@ -1,7 +1,8 @@
 import type * as astns from "typescript/unstable/ast";
 import type { Project } from "typescript/unstable/sync";
 
-import { arrayLikeHoldsCallable, arrayLiteralBehind } from "./reachability-callable-value.js";
+import { arrayLiteralBehind } from "./reachability-callable-value.js";
+import { arrayLikeHoldsCallable, hasHandlerType } from "./reachability-handler-type.js";
 import { UNTRACED_ROUTE_METHODS } from "./reachability-registry.js";
 import { routePathKind } from "./reachability-route-path.js";
 import { receiverHasMethod } from "./reachability-routes.js";
@@ -50,12 +51,10 @@ function holdsFunctions(spread: astns.Expression, project: Project, compiler: As
   return arrayLikeHoldsCallable(spread, project, compiler);
 }
 
-/** A function written in place, or a value whose type has a call signature. An untyped value is not counted, because a gap
- * raised on this shape fails --fail-on-incomplete-coverage. */
+/** A function written in place, or a value whose type a framework runs (see isHandlerType). A value typed any or unknown is not
+ * counted, because a gap raised on this shape fails --fail-on-incomplete-coverage. */
 function isFunctionValued(arg: astns.Expression, project: Project, compiler: AstCompiler): boolean {
   const { ast } = compiler;
   if (ast.isArrowFunction(arg) || ast.isFunctionExpression(arg)) return true;
-  const type = project.checker.getTypeAtLocation(arg);
-  if (!type || (type.flags & compiler.typeFlags.Any) !== 0) return false;
-  return project.checker.getSignaturesOfType(type, compiler.signatureKind.Call).length > 0;
+  return hasHandlerType(arg, project, compiler);
 }

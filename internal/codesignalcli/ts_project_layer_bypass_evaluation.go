@@ -14,7 +14,7 @@ import (
 // release. Each still makes the bypass coverage incomplete everywhere it is reported; only the strict exit decision skips it,
 // and the report says so. Route handlers on Express and Fastify apps are not read yet, and a strict gate that failed on them
 // would fail every such app.
-var strictExemptBypassCauses = []string{domain.TSGapUnresolvedHandler}
+var strictExemptBypassCauses = []string{domain.TSGapUnresolvedHandler, domain.TSGapStandardLibrary}
 
 // routeFrameworkPackages are the packages whose missing types leave route handlers unread, which the strict flag does not fail
 // on in this release. A missing data-layer package such as @prisma/client leaves the data layer unsearched and still fails it.
@@ -36,7 +36,8 @@ func makesBypassIncomplete(d domain.Diagnostic) bool {
 
 // bypassIncompleteOnlyForStrictExemptCauses is whether the bypass phase of a requested search reads incomplete for exempt causes
 // alone: the model is complete, the search ran to the end, and every cause that makes the bypass phase incomplete is in
-// strictExemptBypassCauses, with at least one present. Anything else, or anything unknown, is false.
+// strictExemptBypassCauses or is a route framework's missing types, with at least one present. Anything else, or anything
+// unknown, is false.
 func bypassIncompleteOnlyForStrictExemptCauses(model, bypassPhase projectmodel.Coverage) bool {
 	if !model.Complete || bypassSearchWasCutShort(bypassPhase.Diagnostics) {
 		return false

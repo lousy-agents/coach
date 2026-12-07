@@ -1,6 +1,7 @@
 import type { Project } from "typescript/unstable/sync";
 
 import { isWithinRoot, normalizeRoot } from "./discover.js";
+import { importersOf, importersUnderRoot } from "./javascript-importers.js";
 import type { ProjectFile, RootScopeFact } from "./protocol.js";
 import { isTypeScriptSourcePath } from "./source-extensions.js";
 import { testHookDropRoot } from "./test-hook.js";
@@ -12,19 +13,21 @@ export function computeRootScopes(
   snapshot: ProjectSnapshot,
   visited: ReadonlySet<string>,
   files: readonly ProjectFile[],
-  relativeJavaScript: readonly string[] = [],
+  relativeJavaScriptImports: () => ReadonlyMap<string, readonly string[]> = () => new Map(),
 ): RootScopeFact[] | undefined {
   if (!roots || roots.length === 0) return undefined;
+  const relativeJavaScript = relativeJavaScriptImports();
   const normalizedRoots = [...new Set(roots.map(normalizeRoot))].sort();
   const dropRoot = testHookDropRoot !== undefined ? normalizeRoot(testHookDropRoot) : undefined;
   const listed = listedByAnyProject(projects, snapshot);
   const unlisted = unlistedSources(listed, snapshot, files);
   const listedPaths = [...listed].map((path) => fromVirtualPath(path)).filter((path): path is string => path !== undefined);
   const listedJavaScript = listedPaths.filter(isJavaScriptFamily).sort();
-  const importedJavaScript = importedJavaScriptFiles(projects, snapshot, listed, relativeJavaScript);
+  const importedJavaScript = importedJavaScriptFiles(projects, snapshot, listed, [...relativeJavaScript.keys()]);
+  const importers = importersOf(importedJavaScript, relativeJavaScript);
   return normalizedRoots
     .filter((root) => root !== dropRoot)
-    .map((root) => rootScopeFor(root, projects, snapshot, visited, unlisted, listedPaths, listedJavaScript, importedJavaScript));
+    .map((root) => rootScopeFor(root, projects, snapshot, visited, unlisted, listedPaths, listedJavaScript, importedJavaScript, importers));
 }
 
 /** The files the opened projects list (rootFiles), wherever each project's tsconfig is, with how many projects list each. */
@@ -110,6 +113,7 @@ function rootScopeFor(
   listedPaths: readonly string[],
   listedJavaScript: readonly string[],
   importedJavaScript: readonly string[],
+  importers: ReadonlyMap<string, readonly string[]>,
 ): RootScopeFact {
   const candidates = candidateFiles(root, projects, snapshot);
   const analyzedPaths: string[] = [];
@@ -131,6 +135,7 @@ function rootScopeFor(
     listed_files: listedFiles > 0 ? listedFiles : undefined,
     listed_javascript_paths: underRoot(listedJavaScript, root),
     imported_javascript_paths: underRoot(importedJavaScript, root),
+    javascript_importers: importersUnderRoot(importers, root),
   };
 }
 

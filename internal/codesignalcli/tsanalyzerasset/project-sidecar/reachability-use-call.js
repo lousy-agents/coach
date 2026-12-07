@@ -1,10 +1,13 @@
-import { isCallToPackage } from "./reachability-package-call.js";
+import { readHandlers } from "./reachability-handler-like.js";
+import { arrayLikeHoldsCallable, hasHandlerType } from "./reachability-handler-type.js";
 import { isRoutePath } from "./reachability-route-path.js";
 /**
  * A use call is a registration when it has a route path and a handler, as before, or when it hands the framework a function. It
- * leaves a handler unread when it is given a function, or a call whose callee is not positively package code: unknown is not
- * package, so a first-party factory is unread code. A router held in a name and an object are not functions the search could
- * have entered, and a call to a dependency or a Node built-in is middleware it has no business entering.
+ * leaves a handler unread by the same definition as any registration (see isHandlerLike), with one difference in what a name is:
+ * here a name is a handler when it resolves to a function with a body in the code under analysis, not when its type is callable,
+ * because Express's router type is callable and a router held in a name is not a function the search could have entered. A call
+ * whose callee is not positively package code is unread, so a first-party factory is; a call to a dependency or a Node built-in
+ * is middleware it has no business entering.
  */
 export function classifyUseCall(call, project, snapshot, compiler) {
     const { ast } = compiler;
@@ -13,32 +16,37 @@ export function classifyUseCall(call, project, snapshot, compiler) {
         return undefined;
     const hasPath = call.arguments.length >= 1 && isRoutePath(call.arguments[0], ast);
     const handlers = hasPath ? call.arguments.slice(1) : call.arguments;
-    const leavesUnread = handlers.some((handler) => isFunctionHandler(handler, project, compiler) || isCallNotToPackage(handler, project, snapshot, compiler));
-    if (hasPath && call.arguments.length >= 2)
-        return { handlersLeftUnread: leavesUnread };
-    return leavesUnread ? { handlersLeftUnread: true } : undefined;
+    const reading = readHandlers(handlers, project, snapshot, compiler, (value) => isUseHandler(value, project, compiler));
+    const registration = { handlersLeftUnread: reading.unread, handlersUndecided: reading.undecided };
+    return (hasPath && call.arguments.length >= 2) || reading.unread || reading.undecided ? registration : undefined;
 }
-function isCallNotToPackage(handler, project, snapshot, compiler) {
-    return compiler.ast.isCallExpression(handler) && !isCallToPackage(handler, project, snapshot, compiler);
+/**
+ * A name is a handler here when it resolves to a function with a body, or is typed as an array or tuple that holds one; a
+ * property access when it resolves to a function or method with a body, or its type is one a framework runs and is not a router.
+ * An array or tuple is not a router, which is how a typed array name is told from a router held in a name.
+ */
+function isUseHandler(value, project, compiler) {
+    const { ast } = compiler;
+    if (ast.isPropertyAccessExpression(value))
+        return isFunctionHandler(value, project, compiler) || hasHandlerType(value, project, compiler, true);
+    return isFunctionHandler(value, project, compiler) || arrayLikeHoldsCallable(value, project, compiler, true);
 }
-/** An inline function, or a name that resolves to a function with a body in the code under analysis. */
+/** A name or property that resolves to a function with a body in the code under analysis. */
 function isFunctionHandler(handler, project, compiler) {
     const { ast, symbolFlags } = compiler;
-    if (ast.isArrowFunction(handler) || ast.isFunctionExpression(handler))
-        return true;
-    if (!ast.isIdentifier(handler))
-        return false;
-    const symbol = project.checker.getSymbolAtLocation(handler);
+    const symbol = ast.isPropertyAccessExpression(handler) ? project.checker.getSymbolAtLocation(handler.name) : ast.isIdentifier(handler) ? project.checker.getSymbolAtLocation(handler) : undefined;
     if (!symbol)
         return false;
     const resolved = (symbol.flags & symbolFlags.Alias) !== 0 ? project.checker.getAliasedSymbol(symbol) : symbol;
     return (resolved.declarations ?? []).some((declaration) => {
         const node = declaration.resolve(project);
-        if (node === undefined)
-            return false;
-        if (ast.isFunctionDeclaration(node))
-            return node.body !== undefined;
-        return ast.isVariableDeclaration(node) && node.initializer !== undefined && (ast.isArrowFunction(node.initializer) || ast.isFunctionExpression(node.initializer));
+        return node !== undefined && declaresFunctionWithBody(node, ast);
     });
+}
+function declaresFunctionWithBody(node, ast) {
+    if (ast.isFunctionDeclaration(node) || ast.isMethodDeclaration(node))
+        return node.body !== undefined;
+    const initializer = ast.isVariableDeclaration(node) || ast.isPropertyAssignment(node) ? node.initializer : undefined;
+    return initializer !== undefined && (ast.isArrowFunction(initializer) || ast.isFunctionExpression(initializer));
 }
 //# sourceMappingURL=reachability-use-call.js.map

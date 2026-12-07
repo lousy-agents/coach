@@ -57,7 +57,7 @@ func resolveExtendedTSConfig(snapshotRoot, dir, extends string) (config tsConfig
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return tsConfig{}, "", "", false
 	}
-	base, found, err := readTSConfigFile(resolvedTarget)
+	base, found, err := readTSConfigFile(resolvedRoot, resolvedTarget)
 	if err != nil || !found {
 		return tsConfig{}, "", "", false
 	}

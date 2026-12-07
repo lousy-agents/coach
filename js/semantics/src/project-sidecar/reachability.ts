@@ -5,7 +5,7 @@ import { ReachabilityAccumulator, siteOf } from "./reachability-accumulator.js";
 import { canonicalizeCallGraph, canonicalizeReachabilityFacts } from "./reachability-canonical.js";
 import { recordUnavailableFrameworkTypes } from "./reachability-framework-types.js";
 import { recordUnsearchedRouteCall, routeImportsOf, unsearchedRouteCallGap, type RouteImports } from "./reachability-untraced-route.js";
-import { GAP_UNRESOLVED_HANDLER } from "./reachability-registry.js";
+import { GAP_STANDARD_LIBRARY, GAP_UNRESOLVED_HANDLER } from "./reachability-registry.js";
 import { isRouteRegistrationCall, processRouteRegistration } from "./reachability-routes.js";
 import { classifyUnenteredRegistration } from "./reachability-unentered-registrations.js";
 import type { AstCompiler, ReachabilityExtractionResult } from "./reachability-types.js";
@@ -54,6 +54,8 @@ export function extractReachabilityForProject(
     collectRouteRegistrations(sf, project, snapshot, acc, compiler);
   }
 
+  if (acc.undecidedRegistrations > 0 && lacksStandardLibrary(project)) acc.diagnostics.push({ code: GAP_STANDARD_LIBRARY, message: STANDARD_LIBRARY_MESSAGE });
+
   return {
     callGraph: acc.callGraph,
     facts: acc.facts,
@@ -64,6 +66,15 @@ export function extractReachabilityForProject(
     searchedRegistrations: acc.searchedRegistrations,
     uncleanSources: [...acc.uncleanSources],
   };
+}
+
+const STANDARD_LIBRARY_MESSAGE = "standard library types were not available, so route handler forms that depend on them were not judged";
+
+/** The checker reports one global diagnostic, code 2318, for each global type it cannot find; Array is among them with no library. */
+const CANNOT_FIND_GLOBAL_TYPE = 2318;
+
+function lacksStandardLibrary(project: Project): boolean {
+  return project.program.getGlobalDiagnostics().some((diagnostic) => diagnostic.code === CANNOT_FIND_GLOBAL_TYPE);
 }
 
 function recordUnenteredRegistration(
@@ -84,9 +95,13 @@ function recordUnenteredRegistration(
   const unentered = classifyUnenteredRegistration(call, project, snapshot, compiler);
   if (unentered === undefined) return;
   acc.recordRegistration();
+  if (!unentered.handlersLeftUnread) {
+    if (unentered.handlersUndecided) acc.recordUndecidedRegistration();
+    return;
+  }
   // A file that imports express with its types unresolved is already named by the framework-types cause, which says its routes
   // were not searched, so the registration is counted and not reported a second time.
-  if (!unentered.handlersLeftUnread || (routeImports.imports && !routeImports.typesVisible)) return;
+  if (routeImports.imports && !routeImports.typesVisible) return;
   acc.recordGap(
     GAP_UNRESOLVED_HANDLER,
     `route registration whose handlers the search does not enter (a registration through an expression, a receiver or a form the search does not follow), so they are not searched (at ${siteOf(call, sf, snapshot)})`,

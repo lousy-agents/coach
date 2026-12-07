@@ -62,6 +62,7 @@ export declare const GAP_UNRESOLVED_HANDLER = "ts_reachability_unresolved_handle
 export declare const GAP_LOCAL_CALL_NOT_FOLLOWED = "ts_reachability_local_call_not_followed_gap";
 export declare const GAP_TYPE_ONLY = "ts_reachability_type_only_gap";
 export declare const GAP_UNRESOLVED_TYPE = "ts_reachability_unresolved_type_gap";
+export declare const GAP_STANDARD_LIBRARY = "ts_reachability_standard_library_gap";
 export declare const GAP_UNTRACED_ROUTE_RECEIVER = "ts_reachability_untraced_route_receiver_gap";
 /** A route registration on a receiver the types trace, whose path is a string the scan cannot read, so it cannot tell the
  * call from a cache read or an HTTP client's get with a callback. */
@@ -89,7 +90,7 @@ interface FrameworkPackage {
 export declare const REACHABILITY_FRAMEWORK_PACKAGES: readonly FrameworkPackage[];
 /** Every REACHABILITY_GAP_DIAGNOSTIC_CODES member above, for the Go-side
  * parity test to enumerate (see the doc comment above). */
-export declare const REACHABILITY_GAP_DIAGNOSTIC_CODES: readonly ["ts_reachability_dynamic_import_gap", "ts_reachability_unresolved_handler_gap", "ts_reachability_local_call_not_followed_gap", "ts_reachability_type_only_gap", "ts_reachability_unresolved_type_gap", "ts_reachability_untraced_route_receiver_gap", "ts_reachability_unread_route_path_gap", "ts_reachability_unmatched_sink_call_gap"];
+export declare const REACHABILITY_GAP_DIAGNOSTIC_CODES: readonly ["ts_reachability_dynamic_import_gap", "ts_reachability_unresolved_handler_gap", "ts_reachability_local_call_not_followed_gap", "ts_reachability_type_only_gap", "ts_reachability_unresolved_type_gap", "ts_reachability_standard_library_gap", "ts_reachability_untraced_route_receiver_gap", "ts_reachability_unread_route_path_gap", "ts_reachability_unmatched_sink_call_gap"];
 /** Methods a call on a receiver the types do not trace is treated as registering a route with: the route registration methods,
  * and use, which mounts middleware or a router at a path. */
 export declare const UNTRACED_ROUTE_METHODS: ReadonlySet<string>;

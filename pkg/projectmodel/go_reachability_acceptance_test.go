@@ -228,7 +228,7 @@ var _ = Describe("BuildGoReachability", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(firstFactsJSON).To(Equal(secondFactsJSON))
 
-			Expect(string(firstFactsJSON)).To(Equal(`[{"id":"reach:example.com/reachabilitypath.Handler-\u003e(*database/sql.DB).Query@go-source-sink-registry@3","kind":"possible_call_reachability","confidence":"resolved_direct","source":"example.com/reachabilitypath.Handler","sink":"(*database/sql.DB).Query","path":[{"node_id":"example.com/reachabilitypath.Handler"},{"node_id":"example.com/reachabilitypath.loadUser"},{"node_id":"example.com/reachabilitypath.queryDB"},{"node_id":"(*database/sql.DB).Query"}],"algorithm_version":"go-source-sink-registry@3"}]`))
+			Expect(string(firstFactsJSON)).To(Equal(`[{"id":"reach:example.com/reachabilitypath.Handler-\u003e(*database/sql.DB).Query@go-source-sink-registry@4","kind":"possible_call_reachability","confidence":"resolved_direct","source":"example.com/reachabilitypath.Handler","sink":"(*database/sql.DB).Query","path":[{"node_id":"example.com/reachabilitypath.Handler"},{"node_id":"example.com/reachabilitypath.loadUser"},{"node_id":"example.com/reachabilitypath.queryDB"},{"node_id":"(*database/sql.DB).Query"}],"algorithm_version":"go-source-sink-registry@4"}]`))
 
 			left := copyFixtureToTempDir("testdata/go_reachability_path")
 			right := copyFixtureToTempDir("testdata/go_reachability_path")

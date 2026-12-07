@@ -6,12 +6,15 @@ import "strings"
 // js/semantics/src/project-sidecar/reachability-routes.ts raises one when a route handler is itself resolved through a
 // dynamic import (the handler is never entered), and reachability-gaps.ts raises the other for a call inside a handler the
 // walk did enter. ts_reachability_unresolved_handler_gap is raised when a handler does not resolve to a named function.
-// DiagTSFrameworkTypesUnavailable is raised once per route or sink framework package the program imports without its types
-// resolving. It mirrors js/semantics/src/project-sidecar/reachability-registry.ts's FRAMEWORK_TYPES_UNAVAILABLE.
-const DiagTSFrameworkTypesUnavailable = "ts_reachability_framework_types_unavailable"
-
+// ts_reachability_standard_library_gap is raised once per run when the checker has no standard library and a registration's
+// handler could not be judged for want of it.
 const (
+	// DiagTSFrameworkTypesUnavailable is raised once per route or sink framework package the program imports without its
+	// types resolving. It mirrors js/semantics/src/project-sidecar/reachability-registry.ts's FRAMEWORK_TYPES_UNAVAILABLE.
+	DiagTSFrameworkTypesUnavailable = "ts_reachability_framework_types_unavailable"
+
 	TSGapUnresolvedHandler = "ts_reachability_unresolved_handler_gap"
+	TSGapStandardLibrary   = "ts_reachability_standard_library_gap"
 	TSGapDynamicImport     = "ts_reachability_dynamic_import_gap"
 	// TSGapUntracedRouteReceiver is raised for a call in a file importing express that has a route registration's shape (a
 	// route method or use, a route path or a string the scan cannot read, a function passed after it) on a receiver the
@@ -32,6 +35,7 @@ const (
 // IsUnenteredHandlerGap is whether d says a route handler's body was never entered by the depth-1 walk.
 func IsUnenteredHandlerGap(d Diagnostic) bool {
 	return d.Code == TSGapUnresolvedHandler ||
+		d.Code == TSGapStandardLibrary ||
 		(d.Code == TSGapDynamicImport && strings.HasPrefix(d.Message, tsHandlerDynamicImportMessagePrefix))
 }
 

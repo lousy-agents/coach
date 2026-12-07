@@ -23,7 +23,7 @@ const strictExemptionNote = "the strict flag did not fail on unread route handle
 var routeFrameworkTypesPrefixes = []string{"types for express were not available", "types for fastify were not available"}
 
 func isExemptBypassCause(d domain.Diagnostic) bool {
-	return d.Code == domain.TSGapUnresolvedHandler ||
+	return d.Code == domain.TSGapUnresolvedHandler || d.Code == domain.TSGapStandardLibrary ||
 		(d.Code == domain.DiagTSFrameworkTypesUnavailable && slices.ContainsFunc(routeFrameworkTypesPrefixes, func(prefix string) bool { return strings.HasPrefix(d.Message, prefix) }))
 }
 
