@@ -1,3 +1,4 @@
+import { expressReceiverOf } from "./reachability-express-origin.js";
 import { enterHandler } from "./reachability-handler-entry.js";
 import { isRoutePath, routePathKind } from "./reachability-route-path.js";
 import { ROUTE_REGISTRATION_METHODS } from "./reachability-registry.js";
@@ -15,17 +16,22 @@ export function receiverHasMethod(callee, project) {
     return receiverType !== undefined && project.checker.getPropertyOfType(receiverType, callee.name.text) !== undefined;
 }
 /**
- * Whether the call is a registration the search enters: a registration method on a receiver that has it, with a string or template
+ * Whether the call is a registration the search enters: a registration method on a receiver that has it, or that comes from an
+ * import of express whose types the snapshot does not hold (see expressReceiverOf), with a string or template
  * literal path, or, where the path is not written as a literal, a path the types show to be a route path (a const, a regular
  * expression, an array of them). A template that starts with a substitution is the exception: the scan cannot read where it points, so it
  * is left to the unread-path gap (see reachability-untraced-route.ts) instead of being entered as a route.
  */
-export function isRouteRegistrationCall(call, project, compiler) {
+export function isRouteRegistrationCall(call, project, snapshot, compiler) {
     const callee = routeShapedCallee(call, compiler.ast) ?? typedRoutePathCallee(call, project, compiler);
-    if (callee === undefined || !receiverHasMethod(callee, project))
+    if (callee === undefined || !receivesRegistrations(callee, project, snapshot, compiler))
         return false;
     const path = call.arguments[0];
     return !(compiler.ast.isTemplateExpression(path) && path.head.text === "");
+}
+/** Whether the receiver's type has the method, which is what decides wherever the types resolve, or else it comes from express. */
+export function receivesRegistrations(callee, project, snapshot, compiler) {
+    return receiverHasMethod(callee, project) || expressReceiverOf(callee.expression, { project, snapshot, compiler }) === "express";
 }
 function typedRoutePathCallee(call, project, compiler) {
     const { ast } = compiler;
@@ -45,7 +51,8 @@ function typedRoutePathCallee(call, project, compiler) {
 export function processRouteRegistration(call, sf, project, snapshot, acc, compiler) {
     acc.recordRegistration();
     const handlers = call.arguments.slice(1).flatMap((argument) => (compiler.ast.isArrayLiteralExpression(argument) ? [...argument.elements] : [argument]));
-    const sources = handlers.map((handler) => enterHandler(handler, call, sf, project, snapshot, acc, compiler));
+    const bySpecifier = !receiverHasMethod(call.expression, project);
+    const sources = handlers.map((handler) => enterHandler(handler, call, sf, project, snapshot, acc, compiler, bySpecifier));
     const searched = sources.length > 0 && sources.every((source) => source !== undefined && !acc.uncleanSources.has(source));
     if (searched)
         acc.recordSearchedRegistration();

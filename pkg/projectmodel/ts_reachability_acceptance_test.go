@@ -16,7 +16,7 @@ var _ = Describe("BuildTypeScriptReachability", func() {
 			result, err := projectmodel.BuildTypeScriptReachability(context.Background(), tsSidecarSnapshot(), testMeta(), sidecarOptsWithMode("reachability"))
 			Expect(err).NotTo(HaveOccurred())
 
-			Expect(result.Algorithm).To(Equal("ts-source-sink-registry@1"))
+			Expect(result.Algorithm).To(Equal("ts-source-sink-registry@2"))
 			Expect(result.Algorithm).NotTo(Equal(projectmodel.ReachabilityAlgorithm),
 				"expected the TS traversal's own algorithm identity, distinct from Go's go-source-sink-registry@4")
 
@@ -30,7 +30,7 @@ var _ = Describe("BuildTypeScriptReachability", func() {
 				{NodeID: "file:src/app.ts#getUsers"},
 				{NodeID: "(PrismaClient).findMany"},
 			}))
-			Expect(fact.AlgorithmVersion).To(Equal("ts-source-sink-registry@1"))
+			Expect(fact.AlgorithmVersion).To(Equal("ts-source-sink-registry@2"))
 
 			Expect(result.Sources).To(Equal([]string{"file:src/app.ts#getUsers"}),
 				"Sources on the TS path is derived from the resolved facts' own Source values, a narrower claim than Go's independently-identified handler set")
@@ -56,7 +56,7 @@ var _ = Describe("BuildTypeScriptReachability", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result.Facts).To(BeEmpty())
 			Expect(result.Sources).To(BeEmpty())
-			Expect(result.Algorithm).To(Equal("ts-source-sink-registry@1"))
+			Expect(result.Algorithm).To(Equal("ts-source-sink-registry@2"))
 			Expect(result.Coverage.Complete).To(BeTrue(),
 				"expected complete coverage so this case is distinguishable from the backend-unavailable case below, which also yields zero facts")
 		})
@@ -109,7 +109,7 @@ var _ = Describe("deriving a ReachabilityResult from an already-built Model (AC-
 			Expect(err).NotTo(HaveOccurred())
 
 			result := projectmodel.BuildTypeScriptReachabilityFromModel(model)
-			Expect(result.Algorithm).To(Equal("ts-source-sink-registry@1"))
+			Expect(result.Algorithm).To(Equal("ts-source-sink-registry@2"))
 			Expect(result.Facts).To(HaveLen(1))
 			Expect(result.Sources).To(Equal([]string{"file:src/app.ts#getUsers"}))
 			Expect(result.Coverage.Complete).To(BeTrue())

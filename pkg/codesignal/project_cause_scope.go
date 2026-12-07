@@ -50,6 +50,7 @@ var projectCauses = map[string]projectCause{
 	"ts_reachability_unmatched_sink_call_gap":        {ProjectCauseSearch, false},
 	"ts_reachability_unread_route_path_gap":          {ProjectCauseSearch, false},
 	"ts_reachability_untraced_route_receiver_gap":    {ProjectCauseSearch, false},
+	domain.TSGapSpecifierHopCap:                      {ProjectCauseSearch, false},
 	"ts_reachability_type_only_gap":                  {ProjectCauseSearch, false},
 	"ts_reachability_unresolved_type_gap":            {ProjectCauseSearch, false},
 	domain.TSGapUnestablishedImport:                  {ProjectCauseSearch, false},

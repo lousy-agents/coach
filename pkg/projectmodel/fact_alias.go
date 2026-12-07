@@ -61,6 +61,8 @@ type (
 
 const ReachabilityConfidenceResolvedDirect = domain.ReachabilityConfidenceResolvedDirect
 
+const ReachabilityConfidenceSpecifierMatched = domain.ReachabilityConfidenceSpecifierMatched
+
 const LayerBypassConfidenceHigh = domain.LayerBypassConfidenceHigh
 
 func canonicalCoverage(in Coverage) Coverage { return domain.CanonicalCoverage(in) }
