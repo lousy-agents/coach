@@ -29,7 +29,7 @@ export function resolveSpecifier(fromVirtualPath, specifier, snapshot, aliases) 
         return { kind: "snapshot", virtualPath: resolved };
     return viaAlias?.claimedBySpecificPattern ? { kind: "unresolved" } : { kind: "external" };
 }
-function isRelativeSpecifier(spec) {
+export function isRelativeSpecifier(spec) {
     return spec === "." || spec === ".." || spec.startsWith("./") || spec.startsWith("../");
 }
 function resolveRelative(fromVirtualPath, specifier, paths) {
@@ -110,7 +110,7 @@ function resolvePackageSpecifier(specifier, snapshot) {
     }
     return undefined;
 }
-function normalizeVirtualPath(p) {
+export function normalizeVirtualPath(p) {
     const parts = p.split("/");
     const out = [];
     for (const part of parts) {

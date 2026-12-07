@@ -2,6 +2,8 @@ import type { CallGraphEdgeFact, Coverage, ImportEdgeFact, ProjectFile, Reachabi
 export interface CompilerBundle {
     api: typeof import("typescript/unstable/sync").API;
     symbolFlags: typeof import("typescript/unstable/sync").SymbolFlags;
+    signatureKind: typeof import("typescript/unstable/sync").SignatureKind;
+    typeFlags: typeof import("typescript/unstable/sync").TypeFlags;
     ast: typeof import("typescript/unstable/ast");
     createVirtualFileSystem: typeof import("typescript/unstable/fs").createVirtualFileSystem;
 }

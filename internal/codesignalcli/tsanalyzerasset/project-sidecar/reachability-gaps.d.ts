@@ -15,4 +15,6 @@ export declare function classifyCalleeGap(call: astns.CallExpression, project: P
  * import() and one at a call through its result are then one gap, counted once.
  */
 export declare function dynamicImportBehind(call: astns.CallExpression, project: Project, ast: typeof astns): astns.CallExpression | undefined;
+export declare function leftmostIdentifier(expr: astns.Expression, ast: typeof astns): astns.Identifier | undefined;
+export declare function enclosingImportDeclaration(node: astns.Node, ast: typeof astns): astns.ImportDeclaration | undefined;
 //# sourceMappingURL=reachability-gaps.d.ts.map

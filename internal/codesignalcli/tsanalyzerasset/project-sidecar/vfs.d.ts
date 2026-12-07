@@ -1,20 +1,9 @@
 import type { FileSystem } from "typescript/unstable/fs";
 import type { ProjectFile } from "./protocol.js";
+import { isRecord, type PackageJsonInfo } from "./vfs-package-mirror.js";
+export { isRecord, type PackageJsonInfo };
+export { fromVirtualPath, toVirtualPath, VIRTUAL_ROOT } from "./vfs-paths.js";
 type CreateVirtualFileSystem = typeof import("typescript/unstable/fs").createVirtualFileSystem;
-/**
- * All virtual paths live under this synthetic absolute root, disjoint from
- * any real filesystem path, so tsgo's absolute-path-based module
- * resolution always operates purely inside the request's snapshot.
- */
-export declare const VIRTUAL_ROOT = "/coach-snapshot";
-export declare function toVirtualPath(repoRelativePath: string): string;
-export declare function fromVirtualPath(virtualPath: string): string | undefined;
-export interface PackageJsonInfo {
-    name: string;
-    dirVirtual: string;
-    exports?: unknown;
-    main?: string;
-}
 export interface ProjectSnapshot {
     fs: FileSystem;
     nonMirrorVirtualPaths: ReadonlySet<string>;
@@ -30,6 +19,4 @@ export interface ProjectSnapshot {
     toRepoPath(virtualPath: string): string | undefined;
 }
 export declare function buildProjectSnapshot(files: readonly ProjectFile[], createVirtualFileSystem: CreateVirtualFileSystem, listingPaths?: readonly string[]): ProjectSnapshot;
-export declare function isRecord(v: unknown): v is Record<string, unknown>;
-export {};
 //# sourceMappingURL=vfs.d.ts.map

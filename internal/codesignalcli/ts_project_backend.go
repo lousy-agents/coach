@@ -137,13 +137,14 @@ func (b *tsProjectBackend) Analyze(ctx context.Context, req ProjectBackendReques
 
 	result := &ProjectBackendResult{
 		HeadChanges:              head.changes,
-		HeadDiagnostics:          head.diagnostics,
+		HeadDiagnostics:          append(compilerNotRunDiagnostics(runtime.RefusedProject), head.diagnostics...),
 		Facts:                    head.facts,
 		HeadCoverage:             &head.coverage,
 		HeadProjectScope:         head.scope,
 		HeadLayerMembership:      layerMembershipOfScope(head.scope),
 		HeadModelCoverage:        &head.phases.model,
 		HeadBypassCoverage:       &head.phases.bypass,
+		HeadBypassStrictExempt:   head.phases.bypassStrictExempt,
 		HeadReachabilityCoverage: &head.phases.reachability,
 		RuntimeKind:              runtime.Kind,
 		RuntimeVersion:           runtime.Version,

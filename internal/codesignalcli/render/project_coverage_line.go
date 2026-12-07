@@ -29,7 +29,7 @@ func renderProjectCoverageLine(b *strings.Builder, report *codesignal.Report) {
 		writeTestSourcesNotes(b, report)
 	case !sides.head:
 		bounds := functionValueBounds(report.ProjectCoverage)
-		fmt.Fprintf(b, "project coverage: head %s; base %s INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings, exit status unaffected\n", headCoverageWord(report, bounds), shortRevision(report.Scope.Base))
+		b.WriteString(baseOnlyHeadline(report, bounds))
 		writeFunctionValueBound(b, bounds)
 		writeBaseCauses(b, report, "  ")
 		writeBypassSearchBound(b, report)
@@ -109,5 +109,22 @@ func writeBaseRemedy(b *strings.Builder, base string) {
 // diff's base side can be incomplete while the head side is complete.
 func projectCoverageIncomplete(report *codesignal.Report) bool {
 	return (report.ProjectCoverage != nil && !report.ProjectCoverage.Complete) ||
-		codesignal.HasProjectCoverageDiagnostic(report.Diagnostics)
+		codesignal.HasProjectCoverageDiagnostic(report.Diagnostics) || baseCoverageCarriedIncomplete(report)
+}
+
+// baseCoverageCarriedIncomplete is a base side the report carries as incomplete, which base_project_coverage states
+// whatever the report-wide diagnostics say.
+func baseCoverageCarriedIncomplete(report *codesignal.Report) bool {
+	return report.BaseProjectCoverage != nil && !report.BaseProjectCoverage.Complete
+}
+
+// baseOnlyHeadline is the first-screen line of a diff whose head is complete and whose base is not. When every cause of
+// the base's gap could change only layer-bypass findings, it names that rule, because the other findings keep their
+// lifecycle; the exit status follows the head either way.
+func baseOnlyHeadline(report *codesignal.Report, bounds []domain.Diagnostic) string {
+	head, base := headCoverageWord(report, bounds), shortRevision(report.Scope.Base)
+	if codesignal.OnlySearchCauses(incompleteCauseDiagnostics(report.BaseProjectCoverage)) {
+		return fmt.Sprintf("project coverage: head %s; base %s INCOMPLETE for %s, so the lifecycle (new/existing/resolved) of its findings is unknown and other findings keep theirs, exit status unaffected\n", head, base, codesignal.LayerBypassRuleID)
+	}
+	return fmt.Sprintf("project coverage: head %s; base %s INCOMPLETE, so lifecycle (new/existing/resolved) is unknown for project findings, exit status unaffected\n", head, base)
 }

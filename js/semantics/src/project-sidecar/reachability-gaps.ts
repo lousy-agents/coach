@@ -105,13 +105,13 @@ function enclosingVariableDeclaration(declNode: astns.Node, ast: typeof astns): 
   return ast.isVariableDeclaration(cur) ? cur : undefined;
 }
 
-function leftmostIdentifier(expr: astns.Expression, ast: typeof astns): astns.Identifier | undefined {
+export function leftmostIdentifier(expr: astns.Expression, ast: typeof astns): astns.Identifier | undefined {
   let cur: astns.Expression = expr;
   while (ast.isPropertyAccessExpression(cur)) cur = cur.expression;
   return ast.isIdentifier(cur) ? cur : undefined;
 }
 
-function enclosingImportDeclaration(node: astns.Node, ast: typeof astns): astns.ImportDeclaration | undefined {
+export function enclosingImportDeclaration(node: astns.Node, ast: typeof astns): astns.ImportDeclaration | undefined {
   let cur: astns.Node | undefined = node;
   while (cur && !ast.isSourceFile(cur)) {
     if (ast.isImportDeclaration(cur)) return cur;

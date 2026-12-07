@@ -1,0 +1,24 @@
+import type { FastifyInstance } from "fastify";
+import { createUser, findUser, listUsers } from "../services/users.js";
+import { prisma } from "../data/prisma.js";
+
+export default async function usersRoutes(fastify: FastifyInstance): Promise<void> {
+  fastify.get("/", async () => listUsers());
+
+  fastify.get("/:id", async (request) => {
+    const { id } = request.params as { id: string };
+    return findUser(id);
+  });
+
+  fastify.post("/", async (request, reply) => {
+    const body = request.body as { name: string; email: string };
+    const user = await createUser(body);
+    reply.code(201).send(user);
+  });
+
+  fastify.get("/export", exportUsersHandler);
+}
+
+async function exportUsersHandler(): Promise<unknown[]> {
+  return prisma.user.findMany();
+}

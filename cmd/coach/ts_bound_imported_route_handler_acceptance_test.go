@@ -214,42 +214,42 @@ var _ = Describe("coach codesignal --project-language typescript enters a handle
 		Expect(fmt.Sprintf("%+v", bypasses[0])).To(ContainSubstring("file:pkg/handlers/app.ts#list (2)"))
 	})
 
-	DescribeTable("does not enter a handler that could be another function at the call, or that is not the project's own code, and exits 3 under --fail-on-incomplete-coverage",
-		func(policy string, files map[string]string) {
+	DescribeTable("does not enter a handler that could be another function at the call, or that is not the project's own code, and reads the bypass search incomplete, exiting as --fail-on-incomplete-coverage says",
+		func(policy string, files map[string]string, expectedExit int) {
 			report, exitCode := scan(policy, files)
 
 			Expect(unresolvedHandlerGap(report)).To(BeTrue(), "%+v", report.ProjectCoverage)
 			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
-			Expect(exitCode).To(Equal(3))
+			Expect(exitCode).To(Equal(expectedExit))
 		},
-		Entry("a let reassigned by assignment", tsLayerBypassRequiredConfigJSON, reassignedLet("listUsers = async (req: unknown, res: unknown) => {};\n")),
-		Entry("a let reassigned through a destructuring assignment", tsLayerBypassRequiredConfigJSON, reassignedLet("[listUsers] = [async (req: unknown, res: unknown) => {}];\n")),
-		Entry("a let reassigned by a logical assignment", tsLayerBypassRequiredConfigJSON, reassignedLet("listUsers ||= async (req: unknown, res: unknown) => {};\n")),
-		Entry("a let reassigned through an object destructuring assignment", tsLayerBypassRequiredConfigJSON, reassignedLet("({ listUsers } = { listUsers: async (req: unknown, res: unknown) => {} });\n")),
-		Entry("a let reassigned through an array destructuring for-of target", tsLayerBypassRequiredConfigJSON, reassignedLet("for ([listUsers] of [[async (req: unknown, res: unknown) => {}]]) {}\n")),
-		Entry("a let reassigned through an object destructuring for-of target", tsLayerBypassRequiredConfigJSON, reassignedLet("for ({ listUsers } of [{ listUsers: async (req: unknown, res: unknown) => {} }]) {}\n")),
-		Entry("a let reassigned through parentheses", tsLayerBypassRequiredConfigJSON, reassignedLet("(listUsers) = async (req: unknown, res: unknown) => {};\n")),
-		Entry("a let reassigned through an as expression", tsLayerBypassRequiredConfigJSON, reassignedLet("(listUsers as unknown) = async (req: unknown, res: unknown) => {};\n")),
-		Entry("a let reassigned through a satisfies expression", tsLayerBypassRequiredConfigJSON, reassignedLet("(listUsers satisfies unknown) = async (req: unknown, res: unknown) => {};\n")),
-		Entry("a let reassigned through a type assertion", tsLayerBypassRequiredConfigJSON, reassignedLet("(<unknown>listUsers) = async (req: unknown, res: unknown) => {};\n")),
-		Entry("a let reassigned through a non-null assertion", tsLayerBypassRequiredConfigJSON, reassignedLet("listUsers! = async (req: unknown, res: unknown) => {};\n")),
-		Entry("a let reassigned through a renamed for-of destructuring target", tsLayerBypassRequiredConfigJSON, reassignedLet("for ({ k: listUsers } of [{ k: async (req: unknown, res: unknown) => {} }]) {}\n")),
-		Entry("a let reassigned as a for-in variable", tsLayerBypassRequiredConfigJSON, reassignedLet("for (listUsers in { a: 1 }) {}\n")),
-		Entry("a let reassigned through a default-valued shorthand destructuring assignment", tsLayerBypassRequiredConfigJSON, reassignedLet("({ listUsers = async (req: unknown, res: unknown) => {} } = {});\n")),
+		Entry("a let reassigned by assignment", tsLayerBypassRequiredConfigJSON, reassignedLet("listUsers = async (req: unknown, res: unknown) => {};\n"), 0),
+		Entry("a let reassigned through a destructuring assignment", tsLayerBypassRequiredConfigJSON, reassignedLet("[listUsers] = [async (req: unknown, res: unknown) => {}];\n"), 0),
+		Entry("a let reassigned by a logical assignment", tsLayerBypassRequiredConfigJSON, reassignedLet("listUsers ||= async (req: unknown, res: unknown) => {};\n"), 0),
+		Entry("a let reassigned through an object destructuring assignment", tsLayerBypassRequiredConfigJSON, reassignedLet("({ listUsers } = { listUsers: async (req: unknown, res: unknown) => {} });\n"), 0),
+		Entry("a let reassigned through an array destructuring for-of target", tsLayerBypassRequiredConfigJSON, reassignedLet("for ([listUsers] of [[async (req: unknown, res: unknown) => {}]]) {}\n"), 0),
+		Entry("a let reassigned through an object destructuring for-of target", tsLayerBypassRequiredConfigJSON, reassignedLet("for ({ listUsers } of [{ listUsers: async (req: unknown, res: unknown) => {} }]) {}\n"), 0),
+		Entry("a let reassigned through parentheses", tsLayerBypassRequiredConfigJSON, reassignedLet("(listUsers) = async (req: unknown, res: unknown) => {};\n"), 0),
+		Entry("a let reassigned through an as expression", tsLayerBypassRequiredConfigJSON, reassignedLet("(listUsers as unknown) = async (req: unknown, res: unknown) => {};\n"), 0),
+		Entry("a let reassigned through a satisfies expression", tsLayerBypassRequiredConfigJSON, reassignedLet("(listUsers satisfies unknown) = async (req: unknown, res: unknown) => {};\n"), 0),
+		Entry("a let reassigned through a type assertion", tsLayerBypassRequiredConfigJSON, reassignedLet("(<unknown>listUsers) = async (req: unknown, res: unknown) => {};\n"), 0),
+		Entry("a let reassigned through a non-null assertion", tsLayerBypassRequiredConfigJSON, reassignedLet("listUsers! = async (req: unknown, res: unknown) => {};\n"), 0),
+		Entry("a let reassigned through a renamed for-of destructuring target", tsLayerBypassRequiredConfigJSON, reassignedLet("for ({ k: listUsers } of [{ k: async (req: unknown, res: unknown) => {} }]) {}\n"), 0),
+		Entry("a let reassigned as a for-in variable", tsLayerBypassRequiredConfigJSON, reassignedLet("for (listUsers in { a: 1 }) {}\n"), 0),
+		Entry("a let reassigned through a default-valued shorthand destructuring assignment", tsLayerBypassRequiredConfigJSON, reassignedLet("({ listUsers = async (req: unknown, res: unknown) => {} } = {});\n"), 0),
 		Entry("a member of a default-imported object", tsLayerBypassRequiredConfigJSON, map[string]string{
 			"pkg/handlers/users.ts": boundHandlerPrisma + "export default {\n  listUsers: async (req: unknown, res: unknown) => " + boundHandlerBody(true) + ",\n};\n",
 			"pkg/handlers/app.ts":   "import handlers from \"./users\";\n" + boundHandlerAppHead + "\napp.get(\"/users\", handlers.listUsers);\n",
-		}),
+		}, 0),
 		Entry("a function imported from a package", tsLayerBypassRequiredConfigJSON, map[string]string{
 			"node_modules/handlers-pkg/package.json": `{"name":"handlers-pkg","types":"index.ts","main":"index.ts"}`,
 			"node_modules/handlers-pkg/index.ts":     "export async function listUsers(req: unknown, res: unknown) " + boundHandlerBody(false) + "\n",
 			"pkg/handlers/app.ts":                    appRegistering("import { listUsers } from \"handlers-pkg\";\n", "", false),
-		}),
+		}, 3),
 		Entry("a function imported from outside the policy's roots", strings.Replace(tsLayerBypassRequiredConfigJSON, `"roots":["."]`, `"roots":["pkg"]`, 1), map[string]string{
 			"pkg/tsconfig.json":   tsProjectTSConfigJSON,
 			"lib/users.ts":        boundHandlerPrisma + "export async function listUsers(req: unknown, res: unknown) " + boundHandlerBody(true) + "\n",
 			"pkg/handlers/app.ts": appRegistering("import { listUsers } from \"../../lib/users\";\n", "", false),
-		}),
+		}, 3),
 	)
 })
 

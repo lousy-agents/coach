@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, test } from "node:test";
 import { createVirtualFileSystem } from "typescript/unstable/fs";
@@ -192,6 +193,8 @@ describe("analyzeProject compiler constructor", () => {
       compiler: {
         api: FakeApi as unknown as typeof import("typescript/unstable/sync").API,
         symbolFlags: {} as typeof import("typescript/unstable/sync").SymbolFlags,
+        typeFlags: {} as typeof import("typescript/unstable/sync").TypeFlags,
+        signatureKind: {} as typeof import("typescript/unstable/sync").SignatureKind,
         ast: {} as typeof import("typescript/unstable/ast"),
         createVirtualFileSystem,
       },
@@ -312,6 +315,25 @@ describe("--compiler-module", () => {
         `native-startup error must not embed the executable path: ${response.error?.message}`,
       );
       assert.ok(!rawLine.includes(nativeDest), `serialized sidecar line must not embed the executable path: ${rawLine}`);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a resolved compiler whose package.json is a FIFO degrades to a structured error instead of blocking", { timeout: 30_000 }, async () => {
+    const { root, packageDir } = setupAlternateCompiler({ includeNativePackage: true });
+    try {
+      const pkgJsonPath = join(packageDir, "package.json");
+      rmSync(pkgJsonPath);
+      execFileSync("mkfifo", [pkgJsonPath]);
+      const { response, exitCode } = await runSidecar(
+        { files: aliasImportSnapshot() },
+        undefined,
+        analyzerArgs(packageDir, nativePackageDir(root)),
+      );
+      assert.equal(exitCode, 0, JSON.stringify(response));
+      assert.match(response.error?.message ?? "", /could not read the resolved TypeScript compiler's package\.json/, JSON.stringify(response));
+      assert.equal(response.coverage.complete, false, JSON.stringify(response.coverage));
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -2265,6 +2287,47 @@ describe("TS reachability", () => {
   });
 });
 
+describe("no route handler entered", () => {
+  const appWith = (registration: string) =>
+    file(
+      "src/app.ts",
+      [
+        `interface App {`,
+        `  get(path: string, handler: (req: unknown, res: unknown) => void): void;`,
+        `}`,
+        `declare const app: App;`,
+        `export function h(req: unknown, res: unknown): void {`,
+        `  console.log(req, res);`,
+        `}`,
+        registration,
+        ``,
+      ].join("\n"),
+    );
+  const noRouteSources = (response: WireResponse) =>
+    (response.coverage.diagnostics ?? []).filter((d) => d.code === "ts_reachability_no_route_sources");
+
+  test("a run that enters no route handler raises the run-wide cause once, listing the registrations it enters", async () => {
+    const { response, exitCode } = await runSidecar({ files: [reachabilityTsconfig(), appWith(`app.get("/users" + "", h);`)] });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+    assert.deepEqual(noRouteSources(response), [
+      {
+        code: "ts_reachability_no_route_sources",
+        message:
+          "the scan entered no route handler, so the layer-bypass search had nothing to search. " +
+          "It enters a handler registered by name with get, post, put, patch, delete or all, at a route path, on an app or router typed by express's declarations " +
+          `(for example app.get("/users", listUsers)); routes declared by files are not registrations it reads. ` +
+          "To clear this, run without --fail-on-incomplete-coverage, or remove required_layer, which turns the bypass search off.",
+      },
+    ]);
+  });
+
+  test("a run that enters one route handler raises no such cause", async () => {
+    const { response, exitCode } = await runSidecar({ files: [reachabilityTsconfig(), appWith(`app.get("/users", h);`)] });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+    assert.deepEqual(noRouteSources(response), []);
+  });
+});
+
 describe("diagnostics", () => {
   test("diagnostic messages never leak the synthetic virtual-root path", async () => {
     // A root-scoped monorepo tsconfig whose "include" matches nothing in the
@@ -2314,8 +2377,10 @@ function edgeTargetsFrom(response: WireResponse, from: string): string[] {
   return (response.import_edges ?? []).filter((edge) => edge.from === from).map((edge) => edge.to);
 }
 
+/** The config diagnostics these reference rows are about. A fixture with no route handler also gets the run-wide
+ * ts_reachability_no_route_sources cause, which speaks of the bypass search and has its own rows. */
 function codes(response: WireResponse): string[] {
-  return (response.coverage.diagnostics ?? []).map((d) => d.code);
+  return (response.coverage.diagnostics ?? []).map((d) => d.code).filter((code) => code !== "ts_reachability_no_route_sources");
 }
 
 const bundler = { module: "esnext", moduleResolution: "bundler", target: "es2023", noEmit: true };

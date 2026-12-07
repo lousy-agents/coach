@@ -23,7 +23,7 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 		stdout, stderr, exitCode := runCoachCodesignalRaw(repo, base, "--project-config", "project.json", "--project-language", "typescript", "--fail-on-incomplete-coverage", "--format=json")
 
 		report := decodeCoachReport(stdout)
-		Expect(exitCode).To(Equal(3), "the search left a handler unentered: stderr: %s", stderr)
+		Expect(exitCode).To(Equal(0), "changed by the strict exclusion (unread route handlers do not fail the strict flag in this release): the search left a handler unentered: stderr: %s", stderr)
 		violations := projectLayerViolations(report)
 		Expect(violations).To(HaveLen(1), "%+v", report.ProjectChanges)
 		Expect(violations[0].Lifecycle).To(Equal(codesignal.Lifecycle("introduced")), "the layer-violation evaluation completed")
@@ -34,8 +34,9 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 
 	It("keeps it baseline in a --baseline scan, and does not say layer_violation was not evaluated", func() {
 		repo := boundedBypassRepo(map[string]string{
-			"pkg/handlers/users.ts": tsUnenteredHandlerFile,
-			"pkg/handlers/bad.ts":   tsRealHandlersImportingDB,
+			"pkg/handlers/users.ts":  tsUnenteredHandlerFile,
+			"pkg/handlers/bad.ts":    tsRealHandlersImportingDB,
+			"pkg/handlers/health.ts": tsEnteredHealthRouteFile,
 		})
 
 		jsonOut, _, _ := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
@@ -64,8 +65,9 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 
 	It("keeps a layer violation resolved, when the base had the forbidden import and the head removes it beside a handler the search cannot enter", func() {
 		repo := boundedBypassRepo(map[string]string{
-			"pkg/handlers/users.ts": tsUnenteredHandlerFile,
-			"pkg/handlers/bad.ts":   tsRealHandlersImportingDB,
+			"pkg/handlers/users.ts":  tsUnenteredHandlerFile,
+			"pkg/handlers/bad.ts":    tsRealHandlersImportingDB,
+			"pkg/handlers/health.ts": tsEnteredHealthRouteFile,
 		})
 		base := runGitInRepo(repo, "rev-parse", "HEAD")
 		commitFile(repo, "pkg/handlers/bad.ts", tsRealHandlersWithoutImport)
@@ -73,7 +75,7 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 		stdout, stderr, exitCode := runCoachCodesignalRaw(repo, base, "--project-config", "project.json", "--project-language", "typescript", "--fail-on-incomplete-coverage", "--format=json")
 
 		report := decodeCoachReport(stdout)
-		Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
+		Expect(exitCode).To(Equal(0), "changed by the strict exclusion (unread route handlers do not fail the strict flag in this release): stderr: %s", stderr)
 		Expect(report.ProjectSummary.ResolvedChanges).To(Equal(1), "%+v", report.ProjectSummary)
 		Expect(report.ProjectSummary.UnknownChanges).To(Equal(0), "%+v", report.ProjectSummary)
 	})

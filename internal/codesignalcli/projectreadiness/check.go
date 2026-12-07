@@ -17,6 +17,10 @@ const (
 // no next action: Coach never edits manifests.
 const WarnCompilerDeclarationMismatch = "compiler_declaration_mismatch"
 
+// WarnProjectCompilerNotRun is the limit-class warning when a selected root's own compiler was refused and the scan used a compiler
+// of another origin. Root is the repository path of the link that was refused and Cause says why.
+const WarnProjectCompilerNotRun = "project_compiler_not_run"
+
 type RootFinding struct {
 	Root    string `json:"root"`
 	Version string `json:"version,omitempty"`
@@ -72,9 +76,45 @@ type Check struct {
 
 	DeclarationMismatches []DeclarationMismatch `json:"-"`
 
+	// RefusedProject is each project compiler that was refused, on a check that passes with a compiler of another origin.
+	RefusedProject []Refusal `json:"-"`
+
 	// MiseProvided is, for the runtime check, whether the Node on PATH is one mise installed: run through `mise exec`
 	// without activation, its npm is not on PATH for a bare install command.
 	MiseProvided bool `json:"-"`
+}
+
+// Refusal is a project compiler that was refused: the repository path of the link and why.
+type Refusal struct {
+	Path  string
+	Cause string
+}
+
+// The causes of a refusal.
+const (
+	// RefusalCauseLeavesRepository is a link that leads outside the repository.
+	RefusalCauseLeavesRepository = "leaves_repository"
+	// RefusalCauseTooManyFiles is a compiler that holds more files than Coach checks.
+	RefusalCauseTooManyFiles = "too_many_files"
+	// RefusalCauseUnreadable is a part of the compiler that cannot be read.
+	RefusalCauseUnreadable = "unreadable"
+	// RefusalCauseExportsOutsidePackage is a package.json that names a file outside its package.
+	RefusalCauseExportsOutsidePackage = "exports_outside_package"
+)
+
+var refusalEndings = map[string]string{
+	RefusalCauseLeavesRepository:      " leads outside the repository, so Coach did not run it",
+	RefusalCauseTooManyFiles:          " holds more files than Coach checks, so Coach did not run it",
+	RefusalCauseUnreadable:            " could not be read, so Coach did not run it",
+	RefusalCauseExportsOutsidePackage: " names a file outside its package, so Coach did not run it",
+}
+
+// RefusalSentence is a refusal in words, for a path that the caller has made safe to show.
+func RefusalSentence(path, cause string) string {
+	if ending, ok := refusalEndings[cause]; ok {
+		return path + ending
+	}
+	return path + " was refused, so Coach did not run it"
 }
 
 type Checks struct {

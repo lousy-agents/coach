@@ -1,0 +1,11 @@
+{
+  "schema_version": "1",
+  "roots": ["."],
+  "layers": [
+    {"name": "app", "prefixes": ["src/app"]},
+    {"name": "routes", "prefixes": ["src/routes"]},
+    {"name": "services", "prefixes": ["src/services"]},
+    {"name": "data", "prefixes": ["src/data"]}
+  ],
+  "required_layer": "services"
+}
