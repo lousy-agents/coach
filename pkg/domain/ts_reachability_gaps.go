@@ -9,10 +9,11 @@ import "strings"
 // ts_reachability_standard_library_gap is raised once per run when the checker has no standard library and a registration's
 // handler could not be judged for want of it.
 const (
-	TSGapUnresolvedHandler = "ts_reachability_unresolved_handler_gap"
-	TSGapStandardLibrary   = "ts_reachability_standard_library_gap"
-	TSGapDynamicImport     = "ts_reachability_dynamic_import_gap"
-	TSGapLocalCall         = "ts_reachability_local_call_not_followed_gap"
+	TSGapUnresolvedHandler   = "ts_reachability_unresolved_handler_gap"
+	TSGapStandardLibrary     = "ts_reachability_standard_library_gap"
+	TSGapDynamicImport       = "ts_reachability_dynamic_import_gap"
+	TSGapLocalCall           = "ts_reachability_local_call_not_followed_gap"
+	TSGapUnestablishedImport = "ts_reachability_unestablished_import_gap"
 
 	tsHandlerDynamicImportMessagePrefix = "route handler is resolved through a dynamic import"
 )
@@ -22,6 +23,12 @@ func IsUnenteredHandlerGap(d Diagnostic) bool {
 	return d.Code == TSGapUnresolvedHandler ||
 		d.Code == TSGapStandardLibrary ||
 		(d.Code == TSGapDynamicImport && strings.HasPrefix(d.Message, tsHandlerDynamicImportMessagePrefix))
+}
+
+// IsUnestablishedImportGap is whether d says a static import in the code searched for a route handler names no file in the
+// snapshot and no module the project establishes outside it, so the search never read what it loads.
+func IsUnestablishedImportGap(d Diagnostic) bool {
+	return d.Code == TSGapUnestablishedImport
 }
 
 // IsDynamicImportCallGap is whether d says a call inside a handler the walk entered goes through a dynamic import.

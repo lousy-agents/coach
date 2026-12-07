@@ -364,7 +364,7 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 func unenteredGapRepo(source string, extra map[string]string) string {
 	GinkgoHelper()
 	repo := newTempGitRepo()
-	commitFile(repo, "package.json", fmt.Sprintf(`{"dependencies":{"cors":"^2.8.5","express":"^5.1.0","fastify":"^5.0.0","serve-static":"^1.15.0","@acme/auth":"workspace:*"},"devDependencies":{"typescript":%q}}`, realTypescriptVersion()))
+	commitFile(repo, "package.json", fmt.Sprintf(`{"dependencies":{"cors":"^2.8.5","helmet":"^8.0.0","express":"^5.1.0","fastify":"^5.0.0","serve-static":"^1.15.0","@acme/auth":"workspace:*"},"devDependencies":{"typescript":%q}}`, realTypescriptVersion()))
 	commitFile(repo, "tsconfig.json", tsProjectTSConfigJSON)
 	commitFile(repo, "pkg/db/d.ts", tsRealDbFile)
 	commitFile(repo, "pkg/service/svc.ts", tsServiceNoopFile)
