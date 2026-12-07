@@ -165,15 +165,16 @@ var _ = Describe("coach codesignal --project-language typescript reads a route p
 		Entry("g6: a template path on an any-typed receiver", "server.get(`/users/${id}`, list);", "server.get(`/users/${id}`)"),
 	)
 
-	It("e1: counts a typed cache read with a string key as a route registration, as #1230 defines one, so its inline handler is named and the strict run still exits 0", func() {
+	It("e1: counts a typed cache read with a string key as a route registration, as #1230 defines one, so its callback the search cannot enter is named and the strict run still exits 0", func() {
 		report, _, exitCode := scan(typedRouterSource(
 			untracedSource(
 				`interface Cache {`,
 				`  get(key: string, load: () => unknown): unknown;`,
 				`}`,
 				`declare const cache: Cache;`,
+				`declare const callbacks: { load: () => unknown };`,
 				`export function load(): unknown {`,
-				`  return cache.get("k", () => 1);`,
+				`  return cache.get("k", callbacks.load);`,
 				`}`,
 			),
 			`router.get("/users", getUsers);`,

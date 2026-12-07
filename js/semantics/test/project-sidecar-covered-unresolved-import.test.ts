@@ -81,7 +81,7 @@ describe("an unresolved import that is no established package, in the code searc
 
   test("guard: an import() beside an unentered handler is not recorded, so the dynamic-import counts of unentered handlers stay as they were", async () => {
     const { response } = await runSidecar({
-      files: [TSCONFIG, file("src/routes.ts", `${APP}app.get("/x", (req: unknown, res: unknown) => {});\nexport const lazy = import("./other");\n`)],
+      files: [TSCONFIG, file("src/routes.ts", `${APP}declare const unentered: { run(req: unknown, res: unknown): void };\napp.get("/x", unentered.run);\nexport const lazy = import("./other");\n`)],
     });
 
     assert.deepEqual(

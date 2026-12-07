@@ -17,6 +17,7 @@ const APP = [
 ].join("\n");
 const OK = "export function ok(req: unknown, res: unknown): void {\n  console.log(req, res);\n}\n";
 const LAZY = "export async function lazy(req: unknown, res: unknown): Promise<void> {\n  const m = await import(\"./other\");\n  console.log(await m.other(), req, res);\n}\n";
+const UNENTERED = "declare const unentered: { run(req: unknown, res: unknown): void };\n";
 const OTHER = "export async function other(): Promise<number> {\n  return 1;\n}\n";
 /** A route file of its own with the clean handler, because an import() anywhere in a registering file, as LAZY holds, makes
  * every handler registered there one whose search met a gap (#1255). */
@@ -51,8 +52,12 @@ describe("route_registrations_searched (#1230)", () => {
     assert.equal(await searchedCount(OK), undefined);
   });
 
-  test("leaves out a registration whose handler is an inline function, and counts the one beside it", async () => {
-    assert.equal(await searchedCount(APP + OK + 'app.get("/a", ok);\napp.get("/b", (req, res) => { console.log(req, res); });\n'), 1);
+  test("counts a registration whose handler is an inline function, as it counts one beside it", async () => {
+    assert.equal(await searchedCount(APP + OK + 'app.get("/a", ok);\napp.get("/b", (req, res) => { console.log(req, res); });\n'), 2);
+  });
+
+  test("leaves out a registration whose handler is a member access, and counts the one beside it", async () => {
+    assert.equal(await searchedCount(APP + OK + UNENTERED + 'app.get("/a", ok);\napp.get("/b", unentered.run);\n'), 1);
   });
 
   for (const [form, handler, extra] of [
@@ -61,24 +66,24 @@ describe("route_registrations_searched (#1230)", () => {
     ["a function bound to a const", "boundArrow", "const boundArrow = (req: unknown, res: unknown): void => { console.log(req, res); };\n"],
     ["a function expression bound to a const", "boundExpr", "const boundExpr = function (req: unknown, res: unknown): void { console.log(req, res); };\n"],
   ] as const) {
-    test(`${form} as the handler is in the total and not in the searched, alone and beside a followed registration`, async () => {
+    test(`${form} as the handler is entered, so it is in the total and in the searched, alone and beside a followed registration`, async () => {
       const registration = `${extra}app.get("/a", ${handler});\n`;
 
-      assert.deepEqual(await routeCounts(APP + registration), { registrations: 1, searched: undefined });
-      assert.deepEqual(await routeCounts(APP + OK + 'app.get("/ok", ok);\n' + registration), { registrations: 2, searched: 1 });
+      assert.deepEqual(await routeCounts(APP + registration), { registrations: 1, searched: 1 });
+      assert.deepEqual(await routeCounts(APP + OK + 'app.get("/ok", ok);\n' + registration), { registrations: 2, searched: 2 });
     });
   }
 
-  test("a function bound to a const in another file and imported is in the total and not in the searched", async () => {
+  test("a function bound to a const in another file and imported is entered, so it is in the total and in the searched", async () => {
     const extra = [file("src/bound.ts", "export const imported = (req: unknown, res: unknown): void => { console.log(req, res); };\n")];
     const importLine = 'import { imported } from "./bound";\n';
 
-    assert.deepEqual(await routeCounts(importLine + APP + 'app.get("/a", imported);\n', extra), { registrations: 1, searched: undefined });
-    assert.deepEqual(await routeCounts(importLine + APP + OK + 'app.get("/ok", ok);\napp.get("/a", imported);\n', extra), { registrations: 2, searched: 1 });
+    assert.deepEqual(await routeCounts(importLine + APP + 'app.get("/a", imported);\n', extra), { registrations: 1, searched: 1 });
+    assert.deepEqual(await routeCounts(importLine + APP + OK + 'app.get("/ok", ok);\napp.get("/a", imported);\n', extra), { registrations: 2, searched: 2 });
   });
 
   test("leaves out a registration that names an entered handler and one that was not entered", async () => {
-    assert.equal(await searchedCount(APP + OK + 'app.get("/a", ok, (req, res) => { console.log(req, res); });\n'), undefined);
+    assert.equal(await searchedCount(APP + OK + UNENTERED + 'app.get("/a", ok, unentered.run);\n'), undefined);
   });
 
   test("counts each registration of a handler that more than one registration names", async () => {

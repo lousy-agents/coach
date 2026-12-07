@@ -36,15 +36,16 @@ function typedRoutePathCallee(call, project, compiler) {
     return routePathKind(call.arguments[0], project, compiler) === "route" ? call.expression : undefined;
 }
 /**
- * Enters every argument after the path: a name that resolves to a function declaration, or each element of an array literal of
- * them, is searched. Anything else (an inline function, an options or config object of any type, a call result) is one handler
- * the search does not enter, counted as not searched and never read as clean. The registration counts as searched when it
+ * Enters every argument after the path, and each element of an array literal of them: an inline function, or a name that
+ * resolves to a function declaration or to a const or unwritten let holding a function, is searched (resolveHandlerFunction).
+ * Anything else (an options or config object of any type, a call result, a member access) is one handler the search does not
+ * enter, counted as not searched and never read as clean. The registration counts as searched when it
  * entered every one of them and none of the walks met a gap.
  */
 export function processRouteRegistration(call, sf, project, snapshot, acc, compiler) {
     acc.recordRegistration();
     const handlers = call.arguments.slice(1).flatMap((argument) => (compiler.ast.isArrayLiteralExpression(argument) ? [...argument.elements] : [argument]));
-    const sources = handlers.map((handler) => enterHandler(handler, sf, project, snapshot, acc, compiler));
+    const sources = handlers.map((handler) => enterHandler(handler, call, sf, project, snapshot, acc, compiler));
     const searched = sources.length > 0 && sources.every((source) => source !== undefined && !acc.uncleanSources.has(source));
     if (searched)
         acc.recordSearchedRegistration();

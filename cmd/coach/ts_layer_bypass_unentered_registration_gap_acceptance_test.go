@@ -25,6 +25,9 @@ const unenteredGapArrayLib = "export {};\ndeclare global {\n  interface Array<T>
 
 const unenteredGapSink = "  const users = await prisma.user.findMany();\n  console.log(users, req, res);\n"
 
+// unenteredGapMemberHandler holds a handler in an object's member, which the search never enters.
+const unenteredGapMemberHandler = "const handlers = {\n  list: async (req: unknown, res: unknown) => {\n" + unenteredGapSink + "  },\n};\n"
+
 const unenteredGapNamed = "async function h(req: unknown, res: unknown): Promise<void> {\n" + unenteredGapSink + "}\n"
 
 // unenteredGapRouter is the shape of an Express router: it registers routes and mounts others.
@@ -98,8 +101,8 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 	DescribeTable("reads incomplete, with the gap and the line, and exits 0 under --fail-on-incomplete-coverage", flipArgs...)
 
 	Describe("leaves the readings main already gives as they are", func() {
-		It("an inline arrow function on a registration: the gap and incomplete; strict exit 0 with the line, changed by the exclusion", func() {
-			read := scan(unenteredGapHead+"interface App {\n  get(path: string, ...handlers: unknown[]): void;\n}\ndeclare const app: App;\napp.get(\"/u\", async (req: unknown, res: unknown) => {\n"+unenteredGapSink+"});\n", nil)
+		It("a member access on a registration: the gap and incomplete; strict exit 0 with the line, changed by the exclusion", func() {
+			read := scan(unenteredGapHead+"interface App {\n  get(path: string, ...handlers: unknown[]): void;\n}\ndeclare const app: App;\n"+unenteredGapMemberHandler+"app.get(\"/u\", handlers.list);\n", nil)
 
 			Expect(read.unresolvedHandlerGaps).To(Equal(1))
 			Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
@@ -183,7 +186,7 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 		It("unread route handlers beside another incompleteness cause exit 3 under the strict flag and print no line", func() {
 			read := scan(unenteredGapHead+"interface App {\n  get(path: string, ...handlers: unknown[]): void;\n}\ndeclare const app: App;\n"+
 				"async function h(req: unknown, res: unknown): Promise<void> {\n  const m = await import(\"./other\");\n  console.log(await m.other(), req, res);\n}\napp.get(\"/u\", h);\n"+
-				"app.get(\"/inline\", async (req: unknown, res: unknown) => {\n"+unenteredGapSink+"});\n",
+				unenteredGapMemberHandler+"app.get(\"/inline\", handlers.list);\n",
 				map[string]string{"pkg/handlers/other.ts": "export async function other(): Promise<number> {\n  return 1;\n}\n"})
 
 			Expect(read.unresolvedHandlerGaps).To(Equal(1))
@@ -205,7 +208,7 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 
 		It("an unread route handler beside a handler resolved through a dynamic import exits 3 under the strict flag and prints no line", func() {
 			read := scan(unenteredGapHead+"interface App {\n  get(path: string, ...handlers: unknown[]): void;\n}\ndeclare const app: App;\n"+
-				"app.get(\"/inline\", async (req: unknown, res: unknown) => {\n"+unenteredGapSink+"});\n"+
+				unenteredGapMemberHandler+"app.get(\"/inline\", handlers.list);\n"+
 				"app.get(\"/lazy\", async (req: unknown, res: unknown) => {\n  const users = await import(\"./other\");\n  console.log(users, req, res);\n});\n",
 				map[string]string{"pkg/handlers/other.ts": "export const other = 1;\n"})
 
@@ -218,7 +221,7 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 
 		It("unread route handlers beside a required layer that matches nothing exit 3 under the strict flag and print no line", func() {
 			read := scan(unenteredGapHead+"interface App {\n  get(path: string, ...handlers: unknown[]): void;\n}\ndeclare const app: App;\n"+
-				"app.get(\"/inline\", async (req: unknown, res: unknown) => {\n"+unenteredGapSink+"});\n",
+				unenteredGapMemberHandler+"app.get(\"/inline\", handlers.list);\n",
 				map[string]string{"project.json": strings.Replace(tsLayerBypassRequiredConfigJSON, `"prefixes":["pkg/service"]`, `"prefixes":["pkg/absent"]`, 1)})
 
 			Expect(read.report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
@@ -229,7 +232,7 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 
 		It("unread route handlers beside an incomplete project model exit 3 under the strict flag and print no line", func() {
 			read := scan(unenteredGapHead+"interface App {\n  get(path: string, ...handlers: unknown[]): void;\n}\ndeclare const app: App;\n"+
-				"app.get(\"/inline\", async (req: unknown, res: unknown) => {\n"+unenteredGapSink+"});\n",
+				unenteredGapMemberHandler+"app.get(\"/inline\", handlers.list);\n",
 				map[string]string{"pkg/handlers/legacy.js": "module.exports = {};\n", "tsconfig.json": `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10","allowJs":true},"include":["pkg/**/*"]}`})
 
 			Expect(read.report.ProjectProvenance.Head.Coverage.Model).To(Equal("incomplete"))
