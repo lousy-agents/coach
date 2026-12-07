@@ -64,6 +64,11 @@ type hookOutcome struct {
 // runDocsHook runs the documented hook against a coach that prints the report and exits 3, with PATH holding only the
 // tools the script uses, and jq only when withJQ.
 func runDocsHook(report string, withJQ bool, mode string) hookOutcome {
+	return runDocsHookWithExit(report, withJQ, mode, 3)
+}
+
+// runDocsHookWithExit runs the documented hook against a coach that prints the report and exits with exitCode.
+func runDocsHookWithExit(report string, withJQ bool, mode string, exitCode int) hookOutcome {
 	bin := GinkgoT().TempDir()
 	tools := []string{"sh", "cat", "tr", "sed", "head", "tail", "grep"}
 	if withJQ {
@@ -74,7 +79,7 @@ func runDocsHook(report string, withJQ bool, mode string) hookOutcome {
 		Expect(err).NotTo(HaveOccurred(), "the hook needs %s", tool)
 		Expect(os.Symlink(found, filepath.Join(bin, tool))).To(Succeed())
 	}
-	stub := "#!/bin/sh\ncat <<'REPORT'\n" + report + "\nREPORT\nexit " + strconv.Itoa(3) + "\n"
+	stub := "#!/bin/sh\ncat <<'REPORT'\n" + report + "\nREPORT\nexit " + strconv.Itoa(exitCode) + "\n"
 	Expect(os.WriteFile(filepath.Join(bin, "coach"), []byte(stub), 0o755)).To(Succeed())
 	script := filepath.Join(GinkgoT().TempDir(), "coach-self-review.sh")
 	Expect(os.WriteFile(script, []byte(docsHookScript()), 0o755)).To(Succeed())
@@ -194,6 +199,56 @@ var _ = Describe("the documented self-review hook names the cause when it blocks
 					Entry("the report has no incomplete_causes", nil),
 					Entry("the list is empty", []string{}),
 				)
+			})
+		}
+	}
+})
+
+const hookUnreadHandlerCause = "ts_reachability_unresolved_handler_gap: route handler did not resolve to a locally declared named function, so it cannot be statically added as a reachability source (at src/routes.ts:7)"
+
+// hookStrictExemptReport is what coach prints with --fail-on-incomplete-coverage, exiting 0, when the only incompleteness is a
+// cause the strict flag does not fail on in this release (#1265): the bypass phase is incomplete and marked exempt.
+func hookStrictExemptReport(exempt bool) string {
+	head := map[string]any{"model": "complete", "bypass": "complete", "reachability": "complete"}
+	report := map[string]any{
+		"scope":              map[string]any{"policy": nil},
+		"summary":            map[string]any{"files_analyzed": 1, "introduced_signals": 0},
+		"coverage":           map[string]any{"files_analyzed": 1, "excluded": []any{}},
+		"signals":            []any{},
+		"diagnostics":        []any{},
+		"project_provenance": map[string]any{"language": "typescript", "head": map[string]any{"coverage": head}},
+	}
+	if exempt {
+		head["bypass"] = "incomplete"
+		head["bypass_strict_exempt"] = true
+		report["incomplete_causes"] = []string{hookUnreadHandlerCause}
+	}
+	raw, err := json.MarshalIndent(report, "", "  ")
+	Expect(err).NotTo(HaveOccurred())
+	return string(raw)
+}
+
+// Exit 0 from --fail-on-incomplete-coverage no longer means every input was read: the strict flag lets unread route handlers
+// through in this release (#1265), and the report marks it with bypass_strict_exempt. The hook reads the mark and does not
+// call that review clean.
+var _ = Describe("the documented self-review hook does not call a review clean when the strict flag let an incomplete bypass search through", func() {
+	for modeName, withJQ := range map[string]bool{"with jq": true, "without jq": false} {
+		for _, mode := range []string{"exit2", "json"} {
+			Describe(modeName+", "+mode, func() {
+				It("names the cause and says the strict flag did not fail on it, though coach exited 0", func() {
+					got := hookReason(runDocsHookWithExit(hookStrictExemptReport(true), withJQ, mode, 0), mode)
+
+					Expect(got).To(Equal("coach self-review is not clean: the review is incomplete: " + hookUnreadHandlerCause +
+						" (exit 0: the strict flag did not fail on unread route handlers in this release). Tell the user."))
+				})
+
+				It("passes silently when coach exited 0 and nothing is marked exempt (the control)", func() {
+					outcome := runDocsHookWithExit(hookStrictExemptReport(false), withJQ, mode, 0)
+
+					Expect(outcome.exitCode).To(Equal(0), "stderr: %s", outcome.stderr)
+					Expect(outcome.stdout).To(BeEmpty())
+					Expect(outcome.stderr).To(BeEmpty())
+				})
 			})
 		}
 	}
