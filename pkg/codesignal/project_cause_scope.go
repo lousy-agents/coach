@@ -51,6 +51,7 @@ var projectCauses = map[string]projectCause{
 	"ts_reachability_untraced_route_receiver_gap":    {ProjectCauseSearch, false},
 	"ts_reachability_type_only_gap":                  {ProjectCauseSearch, false},
 	"ts_reachability_unresolved_type_gap":            {ProjectCauseSearch, false},
+	domain.TSGapUnestablishedImport:                  {ProjectCauseSearch, false},
 	domain.DiagLayerBypassAmbiguousLayer:             {ProjectCauseModel, false},
 	domain.DiagLayerBypassRequiredLayerUnmatched:     {ProjectCauseModel, false},
 	domain.DiagBackendUnavailable:                    {ProjectCauseModel, false},

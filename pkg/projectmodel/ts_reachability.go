@@ -61,6 +61,7 @@ var tsReachabilityGapDiagnosticCodes = map[string]bool{
 	domain.TSGapUntracedRouteReceiver:             true,
 	domain.TSGapUnreadRoutePath:                   true,
 	domain.TSGapUnmatchedSinkCall:                 true,
+	"ts_reachability_unestablished_import_gap":    true,
 }
 
 // TypeScriptReachabilityHasGap is whether diagnostics hold a hop the depth-1 reachability walk deliberately left
@@ -98,6 +99,12 @@ func TypeScriptUnmatchedSinkCallCount(diagnostics []Diagnostic) int {
 // were not followed.
 func TypeScriptDynamicImportCallGapCount(diagnostics []Diagnostic) int {
 	return domain.CountDiagnostics(diagnostics, domain.IsDynamicImportCallGap)
+}
+
+// TypeScriptUnestablishedImportCount is how many static imports, in the code searched for a route handler, name no file in the
+// snapshot and no module the project establishes outside it. The search never read what each loads.
+func TypeScriptUnestablishedImportCount(diagnostics []Diagnostic) int {
+	return domain.CountDiagnostics(diagnostics, domain.IsUnestablishedImportGap)
 }
 
 // TypeScriptReachabilityHasLocalCallGap is whether the depth-1 walk left at least one call to a function declared in the
