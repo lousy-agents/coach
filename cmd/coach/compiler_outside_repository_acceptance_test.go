@@ -1,0 +1,182 @@
+//go:build unix
+
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/lousy-agents/coach/internal/tstestutil"
+)
+
+// repositoryWithLinkedRoot commits a TypeScript policy whose root is a directory, then replaces that directory with a link to
+// target in the working tree.
+func repositoryWithLinkedRoot(target string) string {
+	GinkgoHelper()
+	repo := newTempGitRepo()
+	commitFiles(repo, map[string]string{
+		"package.json":             tsRealCompilerPackageJSON(realTypescriptVersion()),
+		"tsconfig.json":            `{"include":["app/src"]}`,
+		".lousy-agents/coach.json": `{"schema_version":"1","language":"typescript","roots":["app"],"layers":[{"name":"src","prefixes":["app/src"]}],"forbidden_imports":[]}` + "\n",
+		"app/placeholder":          "replaced by a link\n",
+	})
+	Expect(os.Remove(filepath.Join(repo, "app", "placeholder"))).To(Succeed())
+	Expect(os.Remove(filepath.Join(repo, "app"))).To(Succeed())
+	Expect(os.Symlink(target, filepath.Join(repo, "app"))).To(Succeed())
+	return repo
+}
+
+// Coach runs a TypeScript compiler only from a mise-managed install or from the project's own node_modules/typescript, and
+// only when that path, with every link on it followed, is inside the repository's real path. A link that leads out of the
+// repository is refused with a named cause and the compiler is not started (#1199).
+var _ = Describe("a compiler that a link leads outside the repository to is never run (#1199)", Label("ts-project-backend"), func() {
+	BeforeEach(skipWithoutRealTypeScriptCompiler)
+
+	nativeName := fmt.Sprintf("typescript-%s-%s", runtime.GOOS, tstestutil.NPMArch())
+
+	insideRepo := repositoryWithPolicyRoots
+
+	runAll := func(repo string, mode string) (output string, exitCode int) {
+		GinkgoHelper()
+		args := []string{"--" + mode, "--project-config", "project.json", "--project-language", "typescript", "--no-interactive", "--format=json"}
+		if mode == "check-project" {
+			args = []string{"--baseline", "--check-project", "--project-config", "project.json", "--project-language", "typescript", "--format=json"}
+		}
+		stdout, stderr, exitCode := newTSToolchain(false).run(repo, args...)
+		return string(stdout) + string(stderr), exitCode
+	}
+
+	refused := func(mode, named string, link func(repo, outside string)) {
+		GinkgoHelper()
+		outside, marker := outsideProject()
+		repo := insideRepo(".")
+		link(repo, outside)
+
+		output, exitCode := runAll(repo, mode)
+
+		Expect(marker).NotTo(BeAnExistingFile(), "the outside compiler ran: %.400s", output)
+		if mode == "check-project" {
+			Expect(output).NotTo(MatchRegexp(`"status":\s*"ready`), "the project is not ready on a compiler outside the repository: %.600s", output)
+		} else {
+			Expect(exitCode).NotTo(BeZero(), "a compiler outside the repository is an unavailable compiler: %.400s", output)
+		}
+		Expect(output).To(ContainSubstring("does not follow a link out of the repository"), "the refusal is named: %.600s", output)
+		if named != "" {
+			Expect(output).To(ContainSubstring("and "+named+" leads outside it"), "the link is named: %.600s", output)
+		}
+	}
+
+	nodeModulesLink := func(repo, outside string) {
+		GinkgoHelper()
+		Expect(os.Symlink(filepath.Join(outside, "node_modules"), filepath.Join(repo, "node_modules"))).To(Succeed())
+	}
+	typescriptLink := func(repo, outside string) {
+		GinkgoHelper()
+		Expect(os.MkdirAll(filepath.Join(repo, "node_modules"), 0o755)).To(Succeed())
+		Expect(os.Symlink(filepath.Join(outside, "node_modules", "typescript"), filepath.Join(repo, "node_modules", "typescript"))).To(Succeed())
+	}
+	entryLink := func(repo, outside string) {
+		GinkgoHelper()
+		installRealTypescriptCompiler(repo, true)
+		entry := filepath.Join(repo, "node_modules", "typescript", "dist", "api", "sync", "api.js")
+		Expect(os.Remove(entry)).To(Succeed())
+		Expect(os.Symlink(filepath.Join(outside, "node_modules", "typescript", "dist", "api", "sync", "api.js"), entry)).To(Succeed())
+	}
+	packageJSONLink := func(repo, outside string) {
+		GinkgoHelper()
+		installRealTypescriptCompiler(repo, true)
+		manifest := filepath.Join(repo, "node_modules", "typescript", "package.json")
+		Expect(os.Remove(manifest)).To(Succeed())
+		Expect(os.Symlink(filepath.Join(outside, "node_modules", "typescript", "package.json"), manifest)).To(Succeed())
+	}
+	relativeLink := func(repo, outside string) {
+		GinkgoHelper()
+		up, err := filepath.Rel(repo, outside)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(os.Symlink(filepath.Join(up, "node_modules"), filepath.Join(repo, "node_modules"))).To(Succeed())
+	}
+
+	// storeLink puts a copy of the compiler inside the repository, where node_modules/typescript links to it, and calls tamper on
+	// the store's directory, whose own entries are then what the compiler is made of.
+	storeLink := func(tamper func(storeRoot, outside string)) func(repo, outside string) {
+		return func(repo, outside string) {
+			GinkgoHelper()
+			store := filepath.Join(repo, "store")
+			installRealTypescriptCompiler(store, true)
+			Expect(os.MkdirAll(filepath.Join(repo, "node_modules"), 0o755)).To(Succeed())
+			Expect(os.Symlink(filepath.Join(store, "node_modules", "typescript"), filepath.Join(repo, "node_modules", "typescript"))).To(Succeed())
+			tamper(store, outside)
+		}
+	}
+	insideEntryLinksOut := storeLink(func(store, outside string) {
+		entry := filepath.Join(store, "node_modules", "typescript", "dist", "api", "sync", "api.js")
+		Expect(os.Remove(entry)).To(Succeed())
+		Expect(os.Symlink(filepath.Join(outside, "node_modules", "typescript", "dist", "api", "sync", "api.js"), entry)).To(Succeed())
+	})
+	insideNativeLinksOut := storeLink(func(store, outside string) {
+		native := filepath.Join(store, "node_modules", "@typescript", nativeName, "lib", "tsc")
+		Expect(os.Remove(native)).To(Succeed())
+		Expect(os.Symlink(filepath.Join(outside, "node_modules", "@typescript", nativeName, "lib", "tsc"), native)).To(Succeed())
+	})
+
+	DescribeTable("refused with a named cause, whichever mode asks for the compiler",
+		func(mode, named string, link func(repo, outside string)) { refused(mode, named, link) },
+		Entry("--baseline, layout 1", "baseline", "node_modules", nodeModulesLink),
+		Entry("--worktree, layout 1", "worktree", "node_modules", nodeModulesLink),
+		Entry("--check-project, layout 1", "check-project", "node_modules", nodeModulesLink),
+		Entry("--baseline, layout 2", "baseline", "node_modules/typescript", typescriptLink),
+		Entry("--worktree, layout 2", "worktree", "node_modules/typescript", typescriptLink),
+		Entry("--check-project, layout 2", "check-project", "node_modules/typescript", typescriptLink),
+		Entry("--baseline, layout 3", "baseline", "", entryLink),
+		Entry("--worktree, layout 3", "worktree", "", entryLink),
+		Entry("--check-project, layout 3", "check-project", "", entryLink),
+		Entry("--baseline, layout 6", "baseline", "", packageJSONLink),
+		Entry("--check-project, layout 6", "check-project", "", packageJSONLink),
+		Entry("--baseline, layout 7", "baseline", "node_modules", relativeLink),
+		Entry("--check-project, layout 7", "check-project", "node_modules", relativeLink),
+		Entry("--baseline, layout 4", "baseline", "", insideEntryLinksOut),
+		Entry("--worktree, layout 4", "worktree", "", insideEntryLinksOut),
+		Entry("--check-project, layout 4", "check-project", "", insideEntryLinksOut),
+		Entry("--baseline, layout 5", "baseline", "", insideNativeLinksOut),
+		Entry("--worktree, layout 5", "worktree", "", insideNativeLinksOut),
+		Entry("--check-project, layout 5", "check-project", "", insideNativeLinksOut),
+	)
+
+	DescribeTable("a root that is not confined to the repository is refused, and nothing under it is read",
+		func(mode string) {
+			outside, marker := outsideProject()
+			repo := insideRepo("app")
+			Expect(os.Symlink(outside, filepath.Join(repo, "app"))).To(Succeed())
+
+			output, exitCode := runAll(repo, mode)
+
+			if mode == "check-project" {
+				Expect(output).NotTo(MatchRegexp(`"status":\s*"ready`), "%.600s", output)
+			} else {
+				Expect(exitCode).NotTo(BeZero(), "%.400s", output)
+			}
+			Expect(output).To(ContainSubstring("does not follow a link out of the repository"), "the refusal is named: %.600s", output)
+			Expect(marker).NotTo(BeAnExistingFile(), "the outside compiler must not have run")
+		},
+		Entry("--baseline", "baseline"),
+		Entry("--worktree", "worktree"),
+		Entry("--check-project", "check-project"),
+	)
+
+	It("still uses a compiler whose node_modules/typescript is a link to a directory inside the repository", func() {
+		repo := insideRepo(".")
+		installRealTypescriptCompiler(repo, true)
+		Expect(os.Rename(filepath.Join(repo, "node_modules", "typescript"), filepath.Join(repo, "store-typescript"))).To(Succeed())
+		Expect(os.Symlink(filepath.Join(repo, "store-typescript"), filepath.Join(repo, "node_modules", "typescript"))).To(Succeed())
+
+		output, exitCode := runAll(repo, "worktree")
+
+		Expect(output).NotTo(ContainSubstring("does not follow a link out of the repository"))
+		Expect(exitCode).To(BeZero(), "%.400s", output)
+	})
+})

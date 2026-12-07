@@ -24,7 +24,7 @@ var _ = Describe("A list in route options that holds a function is never read as
 			text, _, _ := runCoachCodesignalBaselineRaw(repo, append(append([]string{}, args...), "--format=text")...)
 			report := decodeCoachReport(jsonOut)
 
-			Expect(exitCode).To(Equal(3), "stdout: %.600s", text)
+			Expect(exitCode).To(Equal(0), "changed by the strict exclusion (unread route handlers do not fail the strict flag in this release): stdout: %.600s", text)
 			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"), "%s", text)
 			Expect(hasProjectCoverageDiagnostic(report, "ts_reachability_unresolved_handler_gap")).To(BeTrue(), "%s", text)
 			Expect(firstScreenOf(string(text))).To(ContainSubstring(oneHandler), "%s", text)

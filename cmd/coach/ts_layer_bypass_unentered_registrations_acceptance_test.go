@@ -10,7 +10,8 @@ import (
 
 // A call shaped like a route registration that the search never enters (a use call with a path, an element-access call of a
 // registration method, a route chain) is counted among the registrations the all-clear must cover, so its presence beside a
-// followed registration withholds the all-clear. It raises no gap, no finding and no exit change (#1230).
+// followed registration withholds the all-clear (#1230). It raises no finding; the unresolved-handler gap it records is pinned in
+// ts_layer_bypass_unentered_registration_gap_acceptance_test.go.
 
 // scopedAllClearAnyPhrase matches both all-clears a clean search prints: the scoped sentence on the layer-bypass line, "no direct
 // bypass found in the N route registrations searched", and the verdict's "no direct layer bypass found (calls through helper
@@ -81,13 +82,13 @@ var _ = Describe("a registration-shaped call the search never enters withholds t
 		_, strictExit := scopedAllClearScan(unenteredFiles(shape.call), true)
 
 		Expect(strconv.Itoa(defaultExit)).To(Equal("0"), "the default exit code is unchanged")
-		Expect(strconv.Itoa(strictExit)).To(Equal("0"), "the strict exit code is unchanged: the shape raises no gap")
+		Expect(strconv.Itoa(strictExit)).To(Equal("0"), "changed by the exclusion: the shape hands a function the search does not enter, so it records the unresolved-handler gap (gate 1), which reads incomplete and does not fail the strict flag in this release")
 	}
 	exitArgs := []any{exitBody}
 	for _, shape := range unenteredShapes() {
 		exitArgs = append(exitArgs, Entry(shape.name, shape))
 	}
-	DescribeTable("each shape leaves the exit codes where they were", exitArgs...)
+	DescribeTable("each shape leaves the default exit code where it was and exits 0 under --fail-on-incomplete-coverage (changed by the exclusion)", exitArgs...)
 
 	reviewed := reviewedFixtures()
 	reviewedBody := func(fixture reviewedFixture) {

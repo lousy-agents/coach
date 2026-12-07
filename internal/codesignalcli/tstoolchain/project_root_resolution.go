@@ -1,29 +1,38 @@
 package tstoolchain
 
-import (
-	"os"
-	"path/filepath"
-	"strings"
-)
-
 func resolveProjectRoot(worktreeRoot, root string) projectRootOutcome {
 	outcome := projectRootOutcome{root: root}
-	manifestDir, ok := NearestPackageJSONDir(SelectedRootAbs(worktreeRoot, root), worktreeRoot)
+	selected := SelectedRootAbs(worktreeRoot, root)
+	if finding := rootLeavingRepository(worktreeRoot, selected); finding.found() {
+		return outcome.refused(finding)
+	}
+	manifestDir, ok := NearestPackageJSONDir(selected, worktreeRoot)
 	if !ok {
 		return outcome
 	}
 	outcome.manifestDir = manifestDir
+	if finding := compilerLeavingRepository(worktreeRoot, manifestDir); finding.found() {
+		return outcome.refused(finding)
+	}
+	return readProjectRoot(outcome, worktreeRoot)
+}
 
+// readProjectRoot reads the manifest and the installed compiler of the root's manifest directory, which are inside the
+// repository.
+func readProjectRoot(outcome projectRootOutcome, worktreeRoot string) projectRootOutcome {
+	manifestDir := outcome.manifestDir
 	manifestFields, manifestUnreadable := readPackageJSONTypescriptFields(manifestDir)
 	if manifestUnreadable {
 		outcome.unreadable = true
 		outcome.manifestUnreadable = true
+		outcome.unreadableFile = unreadableFileOf(worktreeRoot, manifestDir, "package.json")
 		return outcome
 	}
 	installedVersion, installedExists, installedUnreadable := readInstalledTypescriptVersion(manifestDir)
 	if installedUnreadable {
 		outcome.unreadable = true
 		outcome.installedUnreadable = true
+		outcome.unreadableFile = unreadableFileOf(worktreeRoot, manifestDir, "node_modules/typescript/package.json")
 		return outcome
 	}
 
@@ -44,36 +53,4 @@ func resolveProjectRoot(worktreeRoot, root string) projectRootOutcome {
 	}
 	outcome.disqualified = disqualifyingDeclaration(declaration)
 	return outcome
-}
-
-func SelectedRootAbs(worktreeRoot, root string) string {
-	if root == "" || root == "." {
-		return worktreeRoot
-	}
-	return filepath.Join(worktreeRoot, filepath.FromSlash(root))
-}
-
-func NearestPackageJSONDir(start, ceiling string) (string, bool) {
-	start = filepath.Clean(start)
-	ceiling = filepath.Clean(ceiling)
-	rel, err := filepath.Rel(ceiling, start)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
-		return "", false
-	}
-
-	current := start
-	for {
-		info, statErr := os.Stat(filepath.Join(current, "package.json"))
-		if statErr == nil && !info.IsDir() {
-			return current, true
-		}
-		if current == ceiling {
-			return "", false
-		}
-		parent := filepath.Dir(current)
-		if parent == current {
-			return "", false
-		}
-		current = parent
-	}
 }

@@ -17,6 +17,8 @@ export declare class ProjectScan {
     registrations: number;
     searchedRegistrations: number;
     constructor(visited: Set<string>, reachVisited: Set<string>, reachSourcesVisited: Set<string>, reachUncleanSources: Set<string>, edges: ImportEdgeFact[], callGraph: CallGraphEdgeFact[], reachabilityFacts: ReachabilityFactWire[], diagnostics: Diagnostic[], seenConfigDiagnostics: Set<string>);
+    /** The standard-library cause is one cause for the run, whichever project raised it first. */
+    private hasRunLevelCause;
     timedOut(timeoutMs: number | undefined, projectCount: number): void;
     ingest(project: Project, snapshot: ProjectSnapshot, compiler: CompilerBundle): void;
 }

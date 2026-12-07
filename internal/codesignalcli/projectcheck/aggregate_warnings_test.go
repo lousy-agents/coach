@@ -57,3 +57,35 @@ func checkAggregateReadinessOmitsWarningsNodeChecks(t *testing.T, tc struct {
 		t.Fatalf("warnings = %#v, want none", warnings)
 	}
 }
+
+func TestEveryRefusedProjectCompilerIsAWarningThatNamesItsPathAndCause(t *testing.T) {
+	checks := projectreadiness.Checks{
+		Compiler: projectreadiness.Check{
+			State: projectreadiness.Pass,
+			RefusedProject: []projectreadiness.Refusal{
+				{Path: "node_modules", Cause: projectreadiness.RefusalCauseLeavesRepository},
+				{Path: "packages/a/node_modules", Cause: projectreadiness.RefusalCauseLeavesRepository},
+			},
+		},
+	}
+
+	_, _, _, warnings := aggregateReadiness(checks, false, nil)
+
+	want := []projectreadiness.Warning{
+		{Code: projectreadiness.WarnProjectCompilerNotRun, Root: "node_modules", Cause: projectreadiness.RefusalCauseLeavesRepository},
+		{Code: projectreadiness.WarnProjectCompilerNotRun, Root: "packages/a/node_modules", Cause: projectreadiness.RefusalCauseLeavesRepository},
+	}
+	if len(warnings) != len(want) || warnings[0] != want[0] || warnings[1] != want[1] {
+		t.Fatalf("warnings = %#v, want %#v", warnings, want)
+	}
+}
+
+func TestACompilerThatNothingRefusedRaisesNoNotRunWarning(t *testing.T) {
+	_, _, _, warnings := aggregateReadiness(projectreadiness.Checks{Compiler: projectreadiness.Check{State: projectreadiness.Pass}}, false, nil)
+
+	for _, warning := range warnings {
+		if warning.Code == projectreadiness.WarnProjectCompilerNotRun {
+			t.Fatalf("warnings = %#v, want no not-run warning", warnings)
+		}
+	}
+}

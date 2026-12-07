@@ -133,7 +133,7 @@ var _ = Describe("Each coverage cause degrades only the rules whose findings it 
 		})
 
 		It("names layer_bypass in the base headline, carries the base coverage as incomplete, and reads the witness unknown", func() {
-			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsInlineArrowHandlerFile})
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsUnenteredHandlerFile})
 			base := runGitInRepo(repo, "rev-parse", "HEAD")
 			commitFile(repo, "pkg/handlers/users.ts", tsHandlersBypassFile)
 

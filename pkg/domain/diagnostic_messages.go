@@ -3,7 +3,9 @@ package domain
 // defaultDiagnosticMessages is what a coverage diagnostic says when the code that raised it gave no message of its
 // own: what was found and, where the user can act, what to do. A report must never show a diagnostic code alone.
 var defaultDiagnosticMessages = map[string]string{
+	DiagTSFrameworkTypesUnavailable:  "types for a route or data-layer framework the program imports were not available to the scan, so the layer-bypass search could not recognise its routes or calls",
 	DiagTSConfigSymlinkNotFollowed:   "a tsconfig reaches the configuration it extends through a symbolic link, which Coach does not follow, so that configuration was not read",
+	DiagTSNoRouteSources:             "the scan entered no route handler, so the layer-bypass search had nothing to search",
 	DiagBackendUnavailable:           "the project analysis backend could not be started, so no project findings were produced; install or repair the toolchain the project language needs, then re-run",
 	DiagRootScopeIncomplete:          "a TypeScript root's analysed files do not cover every candidate file, so findings for the files left out are missing; check the root's tsconfig include and exclude",
 	DiagRootSourcesUnlisted:          "a TypeScript root holds source files that no tsconfig.json read in this scan lists, so they were not analysed; add a separate tsconfig.json under the root, one your build does not use (for example in a tests or config directory; an include may use ../ to reach files outside it), whose include lists them. If it extends another tsconfig, give it its own exclude, because it otherwise inherits that config's exclude, which may be what leaves them out. Without --worktree, Coach reads tsconfig files from the committed HEAD, so an uncommitted tsconfig edit leaves this cause unchanged: commit the new or edited file before you rerun, or rerun with --worktree, which reads uncommitted edits.",

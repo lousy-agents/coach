@@ -8,6 +8,7 @@ import { discoverProjectConfigs } from "./discover.js";
 import { isTypeScriptSourcePath } from "./source-extensions.js";
 import { SIDECAR_PHASE, } from "./protocol.js";
 import { canonicalizeCallGraph, canonicalizeReachabilityFacts } from "./reachability.js";
+import { noRouteSourcesDiagnostics } from "./reachability-no-route-sources.js";
 import { buildProjectSnapshot, toVirtualPath } from "./vfs.js";
 export { SidecarBackendError };
 export function analyzeProject(opts) {
@@ -100,6 +101,7 @@ function runProjects(api, snapshot, discovery, opts, deadline, counts) {
         }
         scan.ingest(project, snapshot, opts.compiler);
     }
+    diagnostics.push(...noRouteSourcesDiagnostics(projects.length, reachSourcesVisited.size));
     return {
         edges: canonicalizeEdges(edges),
         callGraph: canonicalizeCallGraph(callGraph),

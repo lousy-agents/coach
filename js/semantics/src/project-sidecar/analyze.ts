@@ -22,6 +22,7 @@ import {
   type ReachabilityFactWire,
 } from "./protocol.js";
 import { canonicalizeCallGraph, canonicalizeReachabilityFacts } from "./reachability.js";
+import { noRouteSourcesDiagnostics } from "./reachability-no-route-sources.js";
 import type { Project } from "typescript/unstable/sync";
 import { buildProjectSnapshot, toVirtualPath, type ProjectSnapshot } from "./vfs.js";
 
@@ -168,6 +169,7 @@ function runProjects(
     }
     scan.ingest(project, snapshot, opts.compiler);
   }
+  diagnostics.push(...noRouteSourcesDiagnostics(projects.length, reachSourcesVisited.size));
 
   return {
     edges: canonicalizeEdges(edges),

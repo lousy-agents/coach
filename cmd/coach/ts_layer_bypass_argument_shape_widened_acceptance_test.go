@@ -18,7 +18,7 @@ var _ = Describe("A config member whose type can hold a function without naming 
 			text, _, _ := runCoachCodesignalBaselineRaw(repo, append(append([]string{}, args...), "--format=text")...)
 			report := decodeCoachReport(jsonOut)
 
-			Expect(exitCode).To(Equal(3), "strict flag, stdout: %.600s", text)
+			Expect(exitCode).To(Equal(0), "changed by the strict exclusion (unread route handlers do not fail the strict flag in this release): strict flag, stdout: %.600s", text)
 			Expect(containsProjectModelDiagnosticCode(report.ProjectCoverage.Diagnostics, argShapeUnentered)).To(BeTrue(), "%+v", report.ProjectCoverage.Diagnostics)
 			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
 			Expect(string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
