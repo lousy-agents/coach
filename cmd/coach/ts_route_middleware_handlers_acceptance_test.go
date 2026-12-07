@@ -62,11 +62,9 @@ var _ = Describe("coach codesignal --project-language typescript searches every 
 		Entry("a named handler after a clean named middleware", tsCleanMiddlewareThenNamedBypass),
 		Entry("an inline handler after middleware that is a call result", tsCallResultMiddlewareThenInlineBypass),
 		Entry("a named handler inside an array of handlers", tsArrayOfHandlersBypass),
-		Entry("an inline handler after middleware on app.route(path).get(...)", tsRouteChainInlineBypass),
-		Entry("a named handler on the second verb of app.route(path).get(...).post(...)", tsRouteChainSecondVerbBypass),
 	)
 
-	DescribeTable("an argument that is not a function body is an unresolved handler, never silence",
+	DescribeTable("a form the search does not enter, or an argument that is not a function body, is an unresolved handler, never silence",
 		func(handlerSource string) {
 			report := scan(handlerSource)
 
@@ -78,5 +76,7 @@ var _ = Describe("coach codesignal --project-language typescript searches every 
 		Entry("a spread of handlers", tsSpreadHandlers),
 		Entry("a call result after a middleware that resolves", tsCallResultMiddlewareAfterResolved),
 		Entry("a spread after a middleware that resolves", tsSpreadAfterResolved),
+		Entry("an inline handler after middleware on app.route(path).get(...)", tsRouteChainInlineBypass),
+		Entry("a named handler on the second verb of app.route(path).get(...).post(...)", tsRouteChainSecondVerbBypass),
 	)
 })

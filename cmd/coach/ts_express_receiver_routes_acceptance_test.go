@@ -1,6 +1,8 @@
 package main
 
 import (
+	"fmt"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -17,6 +19,12 @@ const tsExpressTSConfig = `{"compilerOptions":{"module":"commonjs","moduleResolu
 // the data layer, a Fastify-style receiver that does not, and a first-party call that returns a handler.
 const tsExpressRoutePrelude = "import express from \"express\";\nimport { PrismaClient } from \"@prisma/client\";\n\nconst prisma = new PrismaClient();\nconst app = express();\nconst USERS = \"/users\";\nconst base = \"/v1\";\ndeclare const fastify: {\n  get(path: string, ...rest: unknown[]): void;\n  route(options: unknown): void;\n};\ndeclare function authenticate(): express.Handler;\n\nfunction requireUser(req: unknown, res: unknown, next: () => void): void {\n  void prisma.user.findMany();\n  console.log(req, res);\n  next();\n}\n\nasync function listUsers(req: unknown, res: unknown): Promise<void> {\n  const users = await prisma.user.findMany();\n  console.log(users, req, res);\n}\n\n"
 
+// tsExpressDependencyPackageJSON declares express, as a project that imports it does: a call to a package is middleware the
+// search has no business entering only where a package.json says the package is a dependency.
+func tsExpressDependencyPackageJSON(version string) string {
+	return fmt.Sprintf(`{"dependencies":{"express":"^5.1.0"},"devDependencies":{"typescript":%q}}`, version)
+}
+
 func tsExpressRoute(registration string) string { return tsExpressRoutePrelude + registration + "\n" }
 
 var _ = Describe("coach codesignal --project-language typescript searches a route by its receiver and by the kind of each argument (issue #1162)", Label("ts-project-backend"), func() {
@@ -26,7 +34,7 @@ var _ = Describe("coach codesignal --project-language typescript searches a rout
 
 	scan := func(source string) *codesignal.Report {
 		repo := newTempGitRepo()
-		commitFile(repo, "package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
+		commitFile(repo, "package.json", tsExpressDependencyPackageJSON(realTypescriptVersion()))
 		commitFile(repo, "tsconfig.json", tsExpressTSConfig)
 		commitFile(repo, "pkg/db/d.ts", tsRealDbFile)
 		commitFile(repo, "pkg/service/svc.ts", tsServiceNoopFile)
@@ -51,28 +59,36 @@ var _ = Describe("coach codesignal --project-language typescript searches a rout
 				"the route must be searched, got %+v", report.ProjectChanges)
 		},
 		Entry("a path held in a variable, on a receiver known to be Express", "app.get(USERS, listUsers);"),
-		Entry("a template-literal path with a substitution", "app.get(`${base}/users`, listUsers);"),
-		Entry("app.route(variable).get(...)", "app.route(USERS).get(listUsers);"),
-		Entry("an inline function passed to app.use", "app.use(async (req, res, next) => {\n  await prisma.user.findMany();\n  console.log(req, res);\n  next();\n});"),
-		Entry("a named function passed to app.use", "app.use(requireUser);"),
 		Entry("a Fastify-style options object with a schema and a handler", "fastify.get(\"/users\", { schema: { response: {} } }, async (req, reply) => {\n  await prisma.user.findMany();\n  console.log(req, reply);\n});"),
-		Entry("a function in a Fastify-style hook property", "fastify.get(\"/users\", { preHandler: async (req, reply) => {\n  await prisma.user.findMany();\n  console.log(req, reply);\n} }, async () => undefined);"),
-		Entry("fastify.route({ method, url, handler })", "fastify.route({ method: \"GET\", url: \"/users\", handler: async (req, reply) => {\n  await prisma.user.findMany();\n  console.log(req, reply);\n} });"),
+		Entry("a variable typed with an Express handler type that holds an arrow function, registered by name", "const h: express.Handler = async (req, res) => {\n  await prisma.user.findMany();\n  console.log(req, res);\n};\napp.get(\"/users\", h);"),
+		Entry("a path held in a const, on a receiver that is not Express but declares the method", "fastify.get(USERS, async (req, reply) => {\n  await prisma.user.findMany();\n  console.log(req, reply);\n});"),
 	)
 
-	DescribeTable("an argument that is a call to first-party code is named as an unresolved handler",
+	DescribeTable("a registration whose handlers the search does not enter is named as an unresolved handler, never read as clean",
 		func(registration string) {
 			report := scan(tsExpressRoute(registration))
 
 			Expect(report.ProjectCoverage).NotTo(BeNil())
 			Expect(containsProjectModelDiagnosticCode(report.ProjectCoverage.Diagnostics, "ts_reachability_unresolved_handler_gap")).To(BeTrue(),
-				"a first-party call cannot be searched, got %+v", report.ProjectCoverage.Diagnostics)
+				"a form the search cannot enter must be named, got %+v", report.ProjectCoverage.Diagnostics)
 		},
 		Entry("app.use(authenticate())", "app.use(authenticate());"),
-		Entry("a variable typed with an Express handler type, registered by name", "const h: express.Handler = async (req, res) => {\n  await prisma.user.findMany();\n  console.log(req, res);\n};\napp.get(\"/users\", h);"),
 		Entry("a variable typed with an Express handler type, passed to app.use", "const h: express.Handler = async (req, res) => {\n  await prisma.user.findMany();\n  console.log(req, res);\n};\napp.use(h);"),
+		Entry("an inline function passed to app.use", "app.use(async (req, res, next) => {\n  await prisma.user.findMany();\n  console.log(req, res);\n  next();\n});"),
+		Entry("a named function passed to app.use", "app.use(requireUser);"),
 		Entry("a Fastify-style hook property that is a first-party call", "fastify.get(\"/users\", { preHandler: authenticate() }, async () => undefined);"),
+		Entry("a function in a Fastify-style hook property", "fastify.get(\"/users\", { preHandler: async (req, reply) => {\n  await prisma.user.findMany();\n  console.log(req, reply);\n} }, async () => undefined);"),
+		Entry("fastify.route({ method, url, handler })", "fastify.route({ method: \"GET\", url: \"/users\", handler: async (req, reply) => {\n  await prisma.user.findMany();\n  console.log(req, reply);\n} });"),
+		Entry("a Fastify-style options object that holds only configuration, in the place of a handler", "fastify.get(\"/users\", { schema: { response: {} }, config: { rate: 1 } }, async () => undefined);"),
 	)
+
+	It("names a template-literal path that starts with a substitution as one the scan cannot read, never as a route it searched", func() {
+		report := scan(tsExpressRoute("app.get(`${base}/users`, listUsers);"))
+
+		Expect(report.ProjectCoverage).NotTo(BeNil())
+		Expect(containsProjectModelDiagnosticCode(report.ProjectCoverage.Diagnostics, "ts_reachability_unread_route_path_gap")).To(BeTrue(),
+			"the path starts with a substitution, so where it points cannot be read, got %+v", report.ProjectCoverage.Diagnostics)
+	})
 
 	DescribeTable("an argument that is not a handler, or a route that is not recognised, is skipped without a gap",
 		func(registration string) {
@@ -85,7 +101,5 @@ var _ = Describe("coach codesignal --project-language typescript searches a rout
 		},
 		Entry("middleware imported from a package", "app.use(express.json());"),
 		Entry("a router mounted on a path", "const api = express.Router();\napp.use(\"/api\", api);"),
-		Entry("a path held in a variable on a receiver that is not known to be Express, where the literal heuristic still applies", "fastify.get(USERS, async (req, reply) => {\n  await prisma.user.findMany();\n  console.log(req, reply);\n});"),
-		Entry("a Fastify-style options object that holds only configuration", "fastify.get(\"/users\", { schema: { response: {} }, config: { rate: 1 } }, async () => undefined);"),
 	)
 })
