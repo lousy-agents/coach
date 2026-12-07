@@ -61,6 +61,9 @@ export declare const REACHABILITY_SINK_CLASSES: readonly SinkClassPattern[];
  * class/method pair the registry matches.
  */
 export declare function sinkNodeId(className: string, methodName: string, declaringVirtualPath: string): string | undefined;
+/** The sink node ID for a registry class and method, without asking where the class was declared: the caller read the class
+ * from the package that names it, by the origin of a binding. */
+export declare function registrySinkNodeId(className: string, methodName: string): string | undefined;
 export declare const GAP_DYNAMIC_IMPORT = "ts_reachability_dynamic_import_gap";
 export declare const GAP_UNRESOLVED_HANDLER = "ts_reachability_unresolved_handler_gap";
 export declare const GAP_LOCAL_CALL_NOT_FOLLOWED = "ts_reachability_local_call_not_followed_gap";

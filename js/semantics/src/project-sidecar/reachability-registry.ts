@@ -108,9 +108,15 @@ export const REACHABILITY_SINK_CLASSES: readonly SinkClassPattern[] = [
  */
 export function sinkNodeId(className: string, methodName: string, declaringVirtualPath: string): string | undefined {
   const pattern = REACHABILITY_SINK_CLASSES.find((p) => p.className === className);
-  if (!pattern || !pattern.methods.has(methodName)) return undefined;
-  if (!declaringVirtualPath.startsWith(`${VIRTUAL_ROOT}/node_modules/${pattern.moduleSpecifier}/`)) return undefined;
-  return `(${className}).${methodName}`;
+  if (!pattern || !declaringVirtualPath.startsWith(`${VIRTUAL_ROOT}/node_modules/${pattern.moduleSpecifier}/`)) return undefined;
+  return registrySinkNodeId(className, methodName);
+}
+
+/** The sink node ID for a registry class and method, without asking where the class was declared: the caller read the class
+ * from the package that names it, by the origin of a binding. */
+export function registrySinkNodeId(className: string, methodName: string): string | undefined {
+  const pattern = REACHABILITY_SINK_CLASSES.find((p) => p.className === className);
+  return pattern?.methods.has(methodName) ? `(${className}).${methodName}` : undefined;
 }
 
 // Every diagnostic code reachability.ts's recordGapDiagnostic call sites

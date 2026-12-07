@@ -91,11 +91,15 @@ export const REACHABILITY_SINK_CLASSES = [
  */
 export function sinkNodeId(className, methodName, declaringVirtualPath) {
     const pattern = REACHABILITY_SINK_CLASSES.find((p) => p.className === className);
-    if (!pattern || !pattern.methods.has(methodName))
+    if (!pattern || !declaringVirtualPath.startsWith(`${VIRTUAL_ROOT}/node_modules/${pattern.moduleSpecifier}/`))
         return undefined;
-    if (!declaringVirtualPath.startsWith(`${VIRTUAL_ROOT}/node_modules/${pattern.moduleSpecifier}/`))
-        return undefined;
-    return `(${className}).${methodName}`;
+    return registrySinkNodeId(className, methodName);
+}
+/** The sink node ID for a registry class and method, without asking where the class was declared: the caller read the class
+ * from the package that names it, by the origin of a binding. */
+export function registrySinkNodeId(className, methodName) {
+    const pattern = REACHABILITY_SINK_CLASSES.find((p) => p.className === className);
+    return pattern?.methods.has(methodName) ? `(${className}).${methodName}` : undefined;
 }
 // Every diagnostic code reachability.ts's recordGapDiagnostic call sites
 // can emit, each meaning "one hop's reachability was deliberately left

@@ -1,5 +1,7 @@
 import { isDependencySpecifier } from "./reachability-dependency.js";
 import { expressRoutesAreSearchable } from "./reachability-express-coverage.js";
+import { prismaCallsAreSearchable } from "./reachability-prisma-coverage.js";
+import { PRISMA_PACKAGE } from "./reachability-prisma-origin.js";
 import { importedModuleSpecifier } from "./reachability-import-specifiers.js";
 import { mayBindRequiredExport } from "./reachability-required-export-bindings.js";
 import { FRAMEWORK_TYPES_UNAVAILABLE, REACHABILITY_FRAMEWORK_PACKAGES } from "./reachability-registry.js";
@@ -25,13 +27,16 @@ export function recordUnavailableFrameworkTypes(sf, project, snapshot, acc, comp
 }
 /**
  * Whether the framework's types being unavailable leaves nothing unsearched in this file, because the search recognises what the
- * file binds from the package by where it comes from instead. Only an import of express itself that a package.json declares is
- * recognised that way, and only where the file's routes are all on applications the search can trace.
+ * file binds from the package by where it comes from instead. Only an import of express itself, or of @prisma/client itself,
+ * that a package.json declares is recognised that way, and only where everything the file does with it can be traced (see
+ * expressRoutesAreSearchable and prismaCallsAreSearchable).
  */
 function recognisedByOrigin(sf, specifier, framework, context) {
-    if (framework.packageName !== "express" || specifier.text !== framework.packageName)
+    if (specifier.text !== framework.packageName || !isDependencySpecifier(specifier.text, sf.path, context.snapshot))
         return false;
-    return isDependencySpecifier(specifier.text, sf.path, context.snapshot) && expressRoutesAreSearchable(sf, context);
+    if (framework.packageName === "express")
+        return expressRoutesAreSearchable(sf, context);
+    return framework.packageName === PRISMA_PACKAGE && prismaCallsAreSearchable(sf, context);
 }
 export function registryFrameworkOf(specifier) {
     return REACHABILITY_FRAMEWORK_PACKAGES.find((framework) => specifier === framework.packageName || specifier.startsWith(`${framework.packageName}/`));

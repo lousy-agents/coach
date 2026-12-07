@@ -1,4 +1,5 @@
 import { classifyCalleeGap, dynamicImportBehind, gapDiagnosticInfo } from "./reachability-gaps.js";
+import { recordSinkByOrigin } from "./reachability-origin-sink.js";
 import { isUnfollowedLocalCallee, sinkIdForDeclaration } from "./reachability-sink.js";
 import { recordUnmatchedSinkCall, unmatchedSinkClass } from "./reachability-unmatched-sink.js";
 import { GAP_LOCAL_CALL_NOT_FOLLOWED } from "./reachability-registry.js";
@@ -23,6 +24,8 @@ function handleCallInSource(call, sourceId, sf, project, snapshot, acc, compiler
         acc.recordFact(sourceId, sinkId);
         return;
     }
+    if (recordSinkByOrigin(call, sourceId, sf, project, snapshot, acc, compiler))
+        return;
     const gap = classifyCalleeGap(call, project, snapshot, compiler);
     if (gap) {
         const { code, message } = gapDiagnosticInfo(gap);
