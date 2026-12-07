@@ -227,11 +227,11 @@ describe("route_registrations_searched (#1230)", () => {
     });
   }
 
-  test("a registration method called with a constant path is in the total only", async () => {
+  test("a registration method called with a constant path is searched, because the path is read (#1192)", async () => {
     const source = `${APP}${OK}const routePath = "/x";\n`;
 
-    assert.deepEqual(await routeCounts(`${source}app.get(routePath, ok);\n`), { registrations: 1, searched: undefined });
-    assert.deepEqual(await routeCounts(`${source}app.get("/ok", ok);\napp.get(routePath, ok);\n`), { registrations: 2, searched: 1 });
+    assert.deepEqual(await routeCounts(`${source}app.get(routePath, ok);\n`), { registrations: 1, searched: 1 });
+    assert.deepEqual(await routeCounts(`${source}app.get("/ok", ok);\napp.get(routePath, ok);\n`), { registrations: 2, searched: 2 });
   });
 
   test("a registration method called with a path held in a string parameter is in the total", async () => {

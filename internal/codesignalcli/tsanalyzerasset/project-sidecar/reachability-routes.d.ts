@@ -6,6 +6,12 @@ import type { ProjectSnapshot } from "./vfs.js";
 /** The method call shaped like a route registration: a registration method and a route path, then at least one more argument. */
 export declare function routeShapedCallee(call: astns.CallExpression, ast: AstCompiler["ast"]): astns.PropertyAccessExpression | undefined;
 export declare function receiverHasMethod(callee: astns.PropertyAccessExpression, project: Project): boolean;
+/**
+ * Whether the call is a registration the search enters: a registration method on a receiver that has it, with a string or template
+ * literal path, or, where the path is not written as a literal, a path the types show to be a route path (a const, a regular
+ * expression, an array of them). A template that starts with a substitution is the exception: the scan cannot read where it points, so it
+ * is left to the unread-path gap (see reachability-untraced-route.ts) instead of being entered as a route.
+ */
 export declare function isRouteRegistrationCall(call: astns.CallExpression, project: Project, compiler: AstCompiler): boolean;
 /**
  * Enters every argument after the path: a name that resolves to a function declaration, or each element of an array literal of

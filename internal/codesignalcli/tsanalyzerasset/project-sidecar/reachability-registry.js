@@ -110,6 +110,28 @@ export const GAP_TYPE_ONLY = "ts_reachability_type_only_gap";
 export const GAP_UNRESOLVED_TYPE = "ts_reachability_unresolved_type_gap";
 export const GAP_UNESTABLISHED_IMPORT = "ts_reachability_unestablished_import_gap";
 export const GAP_STANDARD_LIBRARY = "ts_reachability_standard_library_gap";
+export const GAP_UNTRACED_ROUTE_RECEIVER = "ts_reachability_untraced_route_receiver_gap";
+/** A route registration on a receiver the types trace, whose path is a string the scan cannot read, so it cannot tell the
+ * call from a cache read or an HTTP client's get with a callback. */
+export const GAP_UNREAD_ROUTE_PATH = "ts_reachability_unread_route_path_gap";
+/** A resolved call that names a registry sink method on a value of the sink class's type, whose declaration the registry
+ * does not match. Recognising such a sink by its origin would report it as a finding instead. */
+export const GAP_UNMATCHED_SINK_CALL = "ts_reachability_unmatched_sink_call_gap";
+/** Raised once per registry framework package (REACHABILITY_FRAMEWORK_PACKAGES) a program imports while that package's
+ * types did not resolve. pkg/projectmodel mirrors it as TSFrameworkTypesUnavailable; it is not a per-hop gap, so it is
+ * kept out of REACHABILITY_GAP_DIAGNOSTIC_CODES and the Go side decides which phase it degrades. */
+export const FRAMEWORK_TYPES_UNAVAILABLE = "ts_reachability_framework_types_unavailable";
+/** Packages whose routes or sinks the reachability search recognises only through their types. */
+export const REACHABILITY_FRAMEWORK_PACKAGES = [
+    { packageName: "express", role: "route", requiredExports: [], unsearched: "routes registered on it were not searched" },
+    { packageName: "fastify", role: "route", requiredExports: [], unsearched: "routes registered on it were not searched" },
+    ...REACHABILITY_SINK_CLASSES.map((sink) => ({
+        packageName: sink.moduleSpecifier,
+        role: "sink",
+        requiredExports: [sink.className],
+        unsearched: "calls through it were not searched for the data layer",
+    })),
+];
 /** Every REACHABILITY_GAP_DIAGNOSTIC_CODES member above, for the Go-side
  * parity test to enumerate (see the doc comment above). */
 export const REACHABILITY_GAP_DIAGNOSTIC_CODES = [
@@ -120,5 +142,11 @@ export const REACHABILITY_GAP_DIAGNOSTIC_CODES = [
     GAP_UNRESOLVED_TYPE,
     GAP_UNESTABLISHED_IMPORT,
     GAP_STANDARD_LIBRARY,
+    GAP_UNTRACED_ROUTE_RECEIVER,
+    GAP_UNREAD_ROUTE_PATH,
+    GAP_UNMATCHED_SINK_CALL,
 ];
+/** Methods a call on a receiver the types do not trace is treated as registering a route with: the route registration methods,
+ * and use, which mounts middleware or a router at a path. */
+export const UNTRACED_ROUTE_METHODS = new Set([...ROUTE_REGISTRATION_METHODS, "use"]);
 //# sourceMappingURL=reachability-registry.js.map

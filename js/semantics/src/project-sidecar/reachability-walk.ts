@@ -5,6 +5,7 @@ import type { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import type { AstCompiler } from "./reachability-types.js";
 import { classifyCalleeGap, dynamicImportBehind, gapDiagnosticInfo } from "./reachability-gaps.js";
 import { isUnfollowedLocalCallee, sinkIdForDeclaration } from "./reachability-sink.js";
+import { recordUnmatchedSinkCall, unmatchedSinkClass } from "./reachability-unmatched-sink.js";
 import { GAP_LOCAL_CALL_NOT_FOLLOWED } from "./reachability-registry.js";
 import { DYNAMIC_IMPORT_IN_SEARCHED_CODE } from "./reachability-searched-imports.js";
 import type { ProjectSnapshot } from "./vfs.js";
@@ -61,6 +62,11 @@ function handleCallInSource(
       sf,
       snapshot,
     );
+    return;
+  }
+  const unmatchedSink = declNode ? unmatchedSinkClass(call, declNode, project, compiler) : undefined;
+  if (unmatchedSink) {
+    recordUnmatchedSinkCall(call, unmatchedSink, sf, snapshot, acc);
   }
 }
 

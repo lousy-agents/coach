@@ -58,6 +58,9 @@ var tsReachabilityGapDiagnosticCodes = map[string]bool{
 	"ts_reachability_local_call_not_followed_gap": true,
 	"ts_reachability_type_only_gap":               true,
 	"ts_reachability_unresolved_type_gap":         true,
+	domain.TSGapUntracedRouteReceiver:             true,
+	domain.TSGapUnreadRoutePath:                   true,
+	domain.TSGapUnmatchedSinkCall:                 true,
 	"ts_reachability_unestablished_import_gap":    true,
 }
 
@@ -72,6 +75,24 @@ func TypeScriptReachabilityHasGap(diagnostics []Diagnostic) bool {
 // diagnostic is raised per registration site, so the count is the number of such handlers.
 func TypeScriptUnsearchedHandlerCount(diagnostics []Diagnostic) int {
 	return domain.CountDiagnostics(diagnostics, domain.IsUnenteredHandlerGap)
+}
+
+// TypeScriptUntracedRouteCallCount is how many route-shaped calls, on a receiver neither its types nor its import trace, the
+// search could not enter. One diagnostic is raised per source line, so the count is a floor.
+func TypeScriptUntracedRouteCallCount(diagnostics []Diagnostic) int {
+	return domain.CountDiagnostics(diagnostics, domain.IsUntracedRouteGap)
+}
+
+// TypeScriptUnreadRoutePathCount is how many typed route registrations the search did not enter because their path was a
+// string it could not read, a floor for the same reason.
+func TypeScriptUnreadRoutePathCount(diagnostics []Diagnostic) int {
+	return domain.CountDiagnostics(diagnostics, domain.IsUnreadRoutePathGap)
+}
+
+// TypeScriptUnmatchedSinkCallCount is how many resolved calls named a registry sink method on a value of the sink class's
+// type without the registry matching their declaration, a floor for the same reason.
+func TypeScriptUnmatchedSinkCallCount(diagnostics []Diagnostic) int {
+	return domain.CountDiagnostics(diagnostics, domain.IsUnmatchedSinkCallGap)
 }
 
 // TypeScriptDynamicImportCallGapCount is how many calls, inside handlers the walk did enter, go through a dynamic import and

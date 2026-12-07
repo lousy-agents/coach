@@ -18,9 +18,25 @@ import (
 
 const strictExemptionNote = "the strict flag did not fail on unread route handlers in this release"
 
-// otherBypassIncompletenessCodes are the diagnostic codes that make the bypass phase incomplete besides the exempt cause.
+// routeFrameworkTypesPrefixes open the message of the framework-types cause for a route framework, the other exempt cause. The
+// same cause for a data-layer package such as @prisma/client is not exempt, so the oracle reads the package from the message.
+var routeFrameworkTypesPrefixes = []string{"types for express were not available", "types for fastify were not available"}
+
+func isExemptBypassCause(d domain.Diagnostic) bool {
+	return d.Code == domain.TSGapUnresolvedHandler || d.Code == domain.TSGapStandardLibrary ||
+		(d.Code == domain.DiagTSFrameworkTypesUnavailable && slices.ContainsFunc(routeFrameworkTypesPrefixes, func(prefix string) bool { return strings.HasPrefix(d.Message, prefix) }))
+}
+
+func isOtherBypassCause(d domain.Diagnostic) bool {
+	return slices.Contains(otherBypassIncompletenessCodes, d.Code) || (d.Code == domain.DiagTSFrameworkTypesUnavailable && !isExemptBypassCause(d))
+}
+
+// otherBypassIncompletenessCodes are the diagnostic codes that make the bypass phase incomplete besides the exempt causes.
 var otherBypassIncompletenessCodes = []string{
 	domain.TSGapDynamicImport,
+	domain.TSGapUntracedRouteReceiver,
+	domain.TSGapUnreadRoutePath,
+	domain.TSGapUnmatchedSinkCall,
 	domain.DiagLayerBypassBudgetExceeded,
 	domain.DiagLayerBypassAmbiguousLayer,
 	domain.DiagLayerBypassRequiredLayerUnmatched,
@@ -52,12 +68,8 @@ func checkStrictExemption(binary, workingDir string, env []string, args []string
 		return
 	}
 	head := report.ProjectProvenance.Head.Coverage
-	exemptCause := slices.ContainsFunc(report.ProjectCoverage.Diagnostics, func(d domain.Diagnostic) bool {
-		return d.Code == domain.TSGapUnresolvedHandler || d.Code == domain.TSGapStandardLibrary
-	})
-	otherCause := slices.ContainsFunc(report.ProjectCoverage.Diagnostics, func(d domain.Diagnostic) bool {
-		return slices.Contains(otherBypassIncompletenessCodes, d.Code)
-	})
+	exemptCause := slices.ContainsFunc(report.ProjectCoverage.Diagnostics, isExemptBypassCause)
+	otherCause := slices.ContainsFunc(report.ProjectCoverage.Diagnostics, isOtherBypassCause)
 	incomplete := head.Model == "incomplete" || head.Bypass == "incomplete"
 	example := fmt.Sprintf("%v in %s", args, workingDir)
 

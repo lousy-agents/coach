@@ -3,6 +3,7 @@ package domain
 // defaultDiagnosticMessages is what a coverage diagnostic says when the code that raised it gave no message of its
 // own: what was found and, where the user can act, what to do. A report must never show a diagnostic code alone.
 var defaultDiagnosticMessages = map[string]string{
+	DiagTSFrameworkTypesUnavailable:  "types for a route or data-layer framework the program imports were not available to the scan, so the layer-bypass search could not recognise its routes or calls",
 	DiagTSConfigSymlinkNotFollowed:   "a tsconfig reaches the configuration it extends through a symbolic link, which Coach does not follow, so that configuration was not read",
 	DiagBackendUnavailable:           "the project analysis backend could not be started, so no project findings were produced; install or repair the toolchain the project language needs, then re-run",
 	DiagRootScopeIncomplete:          "a TypeScript root's analysed files do not cover every candidate file, so findings for the files left out are missing; check the root's tsconfig include and exclude",
