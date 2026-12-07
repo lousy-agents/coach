@@ -62,15 +62,23 @@ func standardLibraryDirectory(repo string) string {
 	return matches[0]
 }
 
+// removeStandardLibrary leaves the compiler with no declarations to read. lib.d.ts stays, emptied, because the compiler
+// executable panics at start when that file is missing, which reads as an unavailable backend rather than a missing library.
 func removeStandardLibrary(repo string) {
 	GinkgoHelper()
 	directory := standardLibraryDirectory(repo)
 	entries, err := os.ReadDir(directory)
 	Expect(err).NotTo(HaveOccurred())
 	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), "lib.") && strings.HasSuffix(entry.Name(), ".d.ts") {
-			Expect(os.Remove(filepath.Join(directory, entry.Name()))).To(Succeed())
+		if !strings.HasPrefix(entry.Name(), "lib.") || !strings.HasSuffix(entry.Name(), ".d.ts") {
+			continue
 		}
+		path := filepath.Join(directory, entry.Name())
+		if entry.Name() == "lib.d.ts" {
+			Expect(os.WriteFile(path, nil, 0o644)).To(Succeed())
+			continue
+		}
+		Expect(os.Remove(path)).To(Succeed())
 	}
 }
 
@@ -108,12 +116,13 @@ var _ = Describe("a standard library declaration file the scan may not read leav
 		Entry("a file over the size bound", func(_, entry string) {
 			Expect(os.WriteFile(entry, []byte("/*"+strings.Repeat("x", 5*1024*1024)+"*/\n"), 0o644)).To(Succeed())
 		}),
-		Entry("a directory that is a link to another one", func(repo, _ string) {
-			directory := standardLibraryDirectory(repo)
-			moved := directory + "-moved"
-			Expect(os.Rename(directory, moved)).To(Succeed())
-			Expect(os.MkdirAll(directory, 0o755)).To(Succeed())
-			Expect(os.Symlink(filepath.Join(moved, "lib.es2025.full.d.ts"), filepath.Join(directory, "lib.es2025.full.d.ts"))).To(Succeed())
+		Entry("a link to a file reached through a directory that is a link", func(repo, entry string) {
+			real := filepath.Join(repo, "real-declarations")
+			Expect(os.MkdirAll(real, 0o755)).To(Succeed())
+			Expect(os.WriteFile(filepath.Join(real, "lib.es2025.full.d.ts"), []byte("interface Array<T> { [index: number]: T; length: number }\n"), 0o644)).To(Succeed())
+			Expect(os.Symlink(real, filepath.Join(repo, "linked-declarations"))).To(Succeed())
+			Expect(os.Remove(entry)).To(Succeed())
+			Expect(os.Symlink(filepath.Join(repo, "linked-declarations", "lib.es2025.full.d.ts"), entry)).To(Succeed())
 		}),
 	)
 
