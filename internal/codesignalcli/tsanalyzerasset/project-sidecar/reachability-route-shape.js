@@ -1,7 +1,7 @@
+import { arrayLiteralBehind } from "./reachability-callable-value.js";
+import { arrayLikeHoldsCallable, hasHandlerType } from "./reachability-handler-type.js";
 import { ROUTE_REGISTRATION_METHODS, UNTRACED_ROUTE_METHODS } from "./reachability-registry.js";
-import { isHandlerArgument, receiverHasMethod } from "./reachability-handler-like.js";
 import { routePathKind } from "./reachability-route-path.js";
-import { routeOptionHandlers } from "./reachability-route-options.js";
 /**
  * Whether call reads as an Express route registration from its syntax and its argument types alone: a route method or use, a
  * first argument that is a route path or a string the scan cannot read (see routePathKind), and a function passed after it.
@@ -20,31 +20,42 @@ export function looksLikeRouteRegistration(call, project, compiler) {
         return false;
     return rest.some((argument, offset) => holdsHandler(call, offset + 1, project, compiler));
 }
-/** Whether the argument at index holds a handler: a function, as for a single argument; handlers in an array literal or a
- * spread, decided as a route registration decides them (isHandlerArgument); or route options that name a handler or a hook.
- * An options object counts by its declared parameter on a receiver whose method resolved, and only by a handler or hook key
- * otherwise, so an HTTP client's config with a validateStatus function on an untyped client is not a registration. */
+/** Whether the argument at index holds a handler: a function, an array literal or a spread of them, or an options object the
+ * receiver's method declares a function property for. Any other object is never one, however its keys read. */
 function holdsHandler(call, index, project, compiler) {
     const { ast } = compiler;
     const argument = call.arguments[index];
-    if (ast.isArrayLiteralExpression(argument) || ast.isSpreadElement(argument))
-        return isHandlerArgument(call, index, project, compiler);
-    if (ast.isObjectLiteralExpression(argument)) {
-        const callee = call.expression;
-        return receiverHasMethod(callee, project) ? isHandlerArgument(call, index, project, compiler) : routeOptionHandlers(argument, compiler, { declares: () => true, declaresAnyHandlerOrHook: false }).length > 0;
-    }
+    if (ast.isArrayLiteralExpression(argument))
+        return argument.elements.some((element) => isFunctionValued(element, project, compiler));
+    if (ast.isSpreadElement(argument))
+        return holdsFunctions(argument.expression, project, compiler);
+    if (ast.isObjectLiteralExpression(argument))
+        return isDeclaredHandlerOptions(argument, project, compiler);
     return isFunctionValued(argument, project, compiler);
 }
-/** A function written in place, or a value whose type has a call signature. An untyped value is not counted, because a gap
- * raised on this shape fails --fail-on-incomplete-coverage. */
+/** Whether the receiver's method declares a parameter, at the position of this object literal, that carries a function in one
+ * of its properties. Only then is the object the handler's holder, so an HTTP client's config object is still not a registration. */
+function isDeclaredHandlerOptions(argument, project, compiler) {
+    const declared = project.checker.getContextualType(argument);
+    if (!declared || project.checker.getSignaturesOfType(declared, compiler.signatureKind.Call).length > 0)
+        return false;
+    const types = project.checker.getTypeOfSymbol(project.checker.getPropertiesOfType(declared));
+    return types.some((type) => type !== undefined && project.checker.getSignaturesOfType(type, compiler.signatureKind.Call).length > 0);
+}
+/** Whether a spread value is an array whose elements are functions. */
+function holdsFunctions(spread, project, compiler) {
+    const literal = arrayLiteralBehind(spread, project, compiler);
+    if (literal !== undefined)
+        return literal.elements.some((element) => isFunctionValued(element, project, compiler));
+    return arrayLikeHoldsCallable(spread, project, compiler);
+}
+/** A function written in place, or a value whose type a framework runs (see isHandlerType). A value typed any or unknown is not
+ * counted, because a gap raised on this shape fails --fail-on-incomplete-coverage. */
 function isFunctionValued(arg, project, compiler) {
     const { ast } = compiler;
     if (ast.isArrowFunction(arg) || ast.isFunctionExpression(arg))
         return true;
-    const type = project.checker.getTypeAtLocation(arg);
-    if (!type || (type.flags & compiler.typeFlags.Any) !== 0)
-        return false;
-    return project.checker.getSignaturesOfType(type, compiler.signatureKind.Call).length > 0;
+    return hasHandlerType(arg, project, compiler);
 }
 /** The registrations the search enters, in words, from the same method set and route-path rule isRouteRegistrationCall
  * applies, so a report that says why nothing was entered cannot drift from what is. */

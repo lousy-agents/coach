@@ -43,7 +43,7 @@ jobs:
       - name: Set up Go via mise
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          version: "2026.12.1"
+          version: "2026.12.5"
           install_args: go
           experimental: true
 
@@ -64,7 +64,7 @@ jobs:
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           distribution: goreleaser
-          version: "v2.20.3"
+          version: "v2.20.5"
           args: release --snapshot --clean --skip=publish --skip=sign
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -111,7 +111,7 @@ jobs:
       - name: Set up Go via mise
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          version: "2026.12.1"
+          version: "2026.12.5"
           install_args: go
           experimental: true
 
@@ -135,7 +135,7 @@ jobs:
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           distribution: goreleaser
-          version: "v2.20.3"
+          version: "v2.20.5"
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

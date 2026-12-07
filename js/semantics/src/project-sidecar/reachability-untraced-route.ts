@@ -4,7 +4,6 @@ import type { Project } from "typescript/unstable/sync";
 import type { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import { frameworkTypesResolved, registryFrameworkOf } from "./reachability-framework-types.js";
 import { importedModuleSpecifier } from "./reachability-import-specifiers.js";
-import { receiverHasMethod } from "./reachability-handler-like.js";
 import {
   GAP_UNREAD_ROUTE_PATH,
   GAP_UNTRACED_ROUTE_RECEIVER,
@@ -12,6 +11,7 @@ import {
   ROUTE_REGISTRATION_METHODS,
 } from "./reachability-registry.js";
 import { routePathKind } from "./reachability-route-path.js";
+import { receiverHasMethod } from "./reachability-routes.js";
 import { looksLikeRouteRegistration } from "./reachability-route-shape.js";
 import type { AstCompiler } from "./reachability-types.js";
 import { VIRTUAL_ROOT, type ProjectSnapshot } from "./vfs.js";
@@ -22,15 +22,18 @@ import { VIRTUAL_ROOT, type ProjectSnapshot } from "./vfs.js";
 export interface RouteImports {
   imports: boolean;
   typesVisible: boolean;
+  /** The route framework packages the file imports, in the order it imports them, each named once. */
+  packages: string[];
 }
 
 export function routeImportsOf(sf: astns.SourceFile, project: Project, compiler: AstCompiler): RouteImports {
-  const found: RouteImports = { imports: false, typesVisible: true };
+  const found: RouteImports = { imports: false, typesVisible: true, packages: [] };
   for (const statement of sf.statements) {
     const specifier = importedModuleSpecifier(statement, compiler.ast);
     const framework = specifier ? registryFrameworkOf(specifier.text) : undefined;
     if (!specifier || framework?.role !== "route") continue;
     found.imports = true;
+    if (!found.packages.includes(framework.packageName)) found.packages.push(framework.packageName);
     found.typesVisible &&= frameworkTypesResolved(specifier, framework, project, compiler);
   }
   return found;
@@ -54,11 +57,12 @@ export function unsearchedRouteCallGap(
   return fileSeesExpress || receiverTypeFromRoutePackage(callee, project) ? GAP_UNREAD_ROUTE_PATH : undefined;
 }
 
-const UNSEARCHED_ROUTE_REASONS: Record<string, string> = {
-  [GAP_UNTRACED_ROUTE_RECEIVER]: "registers handlers on a receiver that could not be traced to express, so they were not searched. To clear this,",
-  [GAP_UNREAD_ROUTE_PATH]:
-    "registers handlers at a path the scan could not read, so they were not searched. To clear this, write the path as a string literal or a const, or",
-};
+function unsearchedRouteReason(code: string, routeImports: RouteImports): string {
+  if (code === GAP_UNTRACED_ROUTE_RECEIVER) {
+    return `registers handlers on a receiver that could not be traced to ${routeImports.packages.join(" or ")}, so they were not searched. To clear this,`;
+  }
+  return "registers handlers at a path the scan could not read, so they were not searched. To clear this, write the path as a string literal or a const, or";
+}
 
 export function recordUnsearchedRouteCall(
   call: astns.CallExpression,
@@ -67,6 +71,7 @@ export function recordUnsearchedRouteCall(
   snapshot: ProjectSnapshot,
   acc: ReachabilityAccumulator,
   ast: typeof astns,
+  routeImports: RouteImports,
 ): void {
   const callee = call.expression as astns.PropertyAccessExpression;
   const path = call.arguments[0];
@@ -76,7 +81,7 @@ export function recordUnsearchedRouteCall(
   const file = snapshot.toRepoPath(sf.path) ?? sf.fileName;
   acc.recordGap(
     code,
-    `${file}: ${site} at line ${line} ${UNSEARCHED_ROUTE_REASONS[code]} run without --fail-on-incomplete-coverage, or remove required_layer, which turns the bypass search off.`,
+    `${file}: ${site} at line ${line} ${unsearchedRouteReason(code, routeImports)} run without --fail-on-incomplete-coverage, or remove required_layer, which turns the bypass search off.`,
     call,
     sf,
     snapshot,

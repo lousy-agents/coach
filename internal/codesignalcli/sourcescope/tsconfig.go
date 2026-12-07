@@ -18,6 +18,12 @@ type tsConfig struct {
 	Files *[]string `json:"files"`
 	// Only the config's own references, as written: they are never inherited through extends.
 	References []tsReference `json:"references"`
+
+	// fileSet is Files, normalised, once the config is read: a files entry is matched by an exact lookup.
+	fileSet map[string]struct{}
+	// refusedByLink is set when a base on the config's extends chain is one the project analysis refuses because of a
+	// symbolic link (extendsRefusedByLink): that analysis does not read the config, so it selects no file here.
+	refusedByLink bool
 }
 
 type tsReference struct {
@@ -43,7 +49,10 @@ func (c tsConfig) matchesExclude(path string) bool { return matchesAnyExcludeSpe
 // selects reports whether the program holds path. tsc applies exclude only to
 // what include (or its default) selects, never to a files entry.
 func (c tsConfig) selects(path string) bool {
-	if c.Files != nil && matchesAnyFileSpec(path, *c.Files) {
+	if c.refusedByLink {
+		return false
+	}
+	if c.namesFile(path) {
 		return true
 	}
 	return !c.matchesExclude(path) && c.matchesInclude(path)
@@ -52,7 +61,7 @@ func (c tsConfig) selects(path string) bool {
 // matchesInclude is the union of files and include (TS semantics). Match-all
 // only when both are absent; explicit empty files selects nothing.
 func (c tsConfig) matchesInclude(path string) bool {
-	if c.Files != nil && matchesAnyFileSpec(path, *c.Files) {
+	if c.namesFile(path) {
 		return true
 	}
 	if len(c.Include) > 0 {

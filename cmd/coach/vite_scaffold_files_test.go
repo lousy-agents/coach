@@ -20,6 +20,8 @@ type scaffoldManifest struct {
 	Command         string `json:"command"`
 	GeneratedOn     string `json:"generated_on"`
 	TypeScriptRange string `json:"typescript_range"`
+	Support         string `json:"support"`
+	Reason          string `json:"reason"`
 }
 
 func readScaffoldManifest(template string) (directory string, manifest scaffoldManifest) {
@@ -85,7 +87,7 @@ func expectedScaffoldDirectoryNames() []string {
 		ExpectWithOffset(1, manifest.GeneratedOn).To(MatchRegexp(`^\d{4}-\d{2}-\d{2}$`))
 		expected = append(expected, manifest.Version+"-"+scaffold.template)
 	}
-	for _, scaffold := range npmExtendsScaffolds {
+	for _, scaffold := range unsupportedViteScaffolds() {
 		_, manifest := readScaffoldManifest(scaffold.template)
 		expected = append(expected, manifest.Version+"-"+scaffold.template)
 	}

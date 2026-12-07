@@ -28,7 +28,7 @@ func expectWordingOnEverySurface(repo, want string) {
 	Expect(prepare).NotTo(BeNil(), "%+v", doc.NextActions)
 	Expect(prepare.Detail).To(Equal(want), "%+v", prepare)
 
-	_, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-language", "typescript")
+	_, stderr, exitCode := runCoachCodesignalBaselineEnv(repo, pathWithStubNodeBeforeHost("v24.9.9"), "--project-language", "typescript")
 	Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
 	Expect(string(stderr)).To(ContainSubstring(forUserWithMise(want, "coach codesignal --baseline --project-language typescript")), "scan stderr: %s", stderr)
 

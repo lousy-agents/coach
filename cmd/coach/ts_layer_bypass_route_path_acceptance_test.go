@@ -165,7 +165,7 @@ var _ = Describe("coach codesignal --project-language typescript reads a route p
 		Entry("g6: a template path on an any-typed receiver", "server.get(`/users/${id}`, list);", "server.get(`/users/${id}`)"),
 	)
 
-	It("e1: does not count a typed cache read with a non-path key as a route, so a real bypass keeps its finding and the strict run exits 0", func() {
+	It("e1: counts a typed cache read with a string key as a route registration, as #1230 defines one, so its inline handler is named and the strict run still exits 0", func() {
 		report, _, exitCode := scan(typedRouterSource(
 			untracedSource(
 				`interface Cache {`,
@@ -179,10 +179,10 @@ var _ = Describe("coach codesignal --project-language typescript reads a route p
 			`router.get("/users", getUsers);`,
 		))
 
-		Expect(projectDiagnosticMessages(report, "ts_reachability_unresolved_handler_gap")).To(BeEmpty())
+		Expect(projectDiagnosticMessages(report, "ts_reachability_unresolved_handler_gap")).To(HaveLen(1))
 		Expect(layerBypassChangeCount(report)).To(Equal(1))
-		Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("complete"))
-		Expect(exitCode).To(Equal(0))
+		Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
+		Expect(exitCode).To(Equal(0), "the unread-handler cause is exempt from the strict flag in this release")
 	})
 
 	It("e2: names a typed cache read whose key is a string variable in a file that imports express, a known residual false alarm", func() {

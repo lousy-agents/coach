@@ -5,18 +5,18 @@ import (
 	"testing"
 )
 
-// The default text of the cause that a project lists JavaScript is the remedy a reader acts on, so it must not name one
-// that does not work: narrowing a policy's layers plays no part, and narrowing its roots works only where a tsconfig.json
-// sits under the narrowed root (#1065).
-func TestTheListedJavaScriptCauseNamesTheRemediesThatWork(t *testing.T) {
+// The default text of the cause that a project lists JavaScript says the fact and the limit, and offers no route that does
+// not cover the files: an edit to what a tsconfig.json lists, or to its allowJs, leaves a file in the program or in the build
+// (#1180).
+func TestTheListedJavaScriptCauseStatesTheLimitAndOffersNoRoute(t *testing.T) {
 	message := DefaultDiagnosticMessage(DiagSourcesListedNotAnalysed)
 
-	for _, want := range []string{"include", "exclude", "allowJs", "with its own tsconfig.json that does not list them", "no other route", "--fail-on-incomplete-coverage"} {
-		if !strings.Contains(message, want) {
-			t.Errorf("the default message must mention %q: %s", want, message)
-		}
+	if !strings.Contains(message, "converting that JavaScript to TypeScript, with the new file listed by a tsconfig, is the only change that covers it") {
+		t.Errorf("the default message must name converting the file to TypeScript, with the new file listed by a tsconfig, as the only change that covers it: %s", message)
 	}
-	if strings.Contains(message, "layers") {
-		t.Errorf("narrowing layers does not clear the cause, so the message must not name it: %s", message)
+	for _, offered := range []string{"include", "exclude", "allowJs", "narrow", "layers", "--fail-on-incomplete-coverage"} {
+		if strings.Contains(message, offered) {
+			t.Errorf("the default message must not offer %q: %s", offered, message)
+		}
 	}
 }

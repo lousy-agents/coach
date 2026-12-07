@@ -8,7 +8,6 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
 	"github.com/lousy-agents/coach/internal/codesignalcli/subprocess"
@@ -18,11 +17,6 @@ var errNodeNotFound = errors.New("node executable not found on PATH")
 
 var errNodeVersionProbeTimedOut = errors.New("node --version timed out")
 
-const (
-	nodeVersionProbeTimeout   = 10 * time.Second
-	maxNodeVersionProbeOutput = 4 << 10
-)
-
 // Test seam: replaced in tests to exercise node_missing/node_unsupported/
 // node_unverifiable without depending on the host's actual Node install.
 var detectHostNodeMajor = func() (rawVersion string, major int, err error) {
@@ -30,7 +24,7 @@ var detectHostNodeMajor = func() (rawVersion string, major int, err error) {
 		return "", 0, errNodeNotFound
 	}
 
-	data, exitErr, probeErr := subprocess.Probe(context.Background(), nodeVersionProbeTimeout, maxNodeVersionProbeOutput, "node", "--version")
+	data, exitErr, probeErr := runNodeProbe(context.Background(), "node", "--version")
 	switch {
 	case errors.Is(probeErr, subprocess.ErrProbeTimedOut):
 		return "", 0, errNodeVersionProbeTimedOut
@@ -71,10 +65,10 @@ func CheckNode() projectreadiness.Check {
 	if !NodeMajorSupported(major) {
 		return projectreadiness.Check{State: projectreadiness.Fail, Code: projectreadiness.GapNodeUnsupported, Kind: NodeCheckKind, Origin: nodeCheckOrigin, Version: rawVersion}
 	}
-	return projectreadiness.Check{State: projectreadiness.Pass, Kind: NodeCheckKind, Origin: nodeCheckOrigin, Version: rawVersion}
+	return projectreadiness.Check{State: projectreadiness.Pass, Kind: NodeCheckKind, Origin: nodeCheckOrigin, Version: rawVersion, MiseProvided: nodeComesFromMise()}
 }
 
-// A separate, smaller bound: maxNodeVersionProbeOutput (4 KiB) sizes the
+// A separate, smaller bound: maxHostNodeVersionProbeOutput (4 KiB) sizes the
 // subprocess read, not the rendered diagnostic, and %q escaping can inflate
 // it further.
 const maxNodeUnverifiableDetailRawVersion = 200

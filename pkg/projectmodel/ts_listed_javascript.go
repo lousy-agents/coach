@@ -2,6 +2,8 @@ package projectmodel
 
 import (
 	"fmt"
+	"sort"
+	"strings"
 
 	"github.com/lousy-agents/coach/pkg/domain"
 )
@@ -27,33 +29,50 @@ func firstPartyListedJavaScript(scopes []RootScope, rules sourceScope) []RootSco
 }
 
 // listedJavaScriptDiagnostics is one cause per root that lists JavaScript, whatever the extensions. The message states
-// the total, and Coverage.Counts the split.
+// the total and names the files, and Coverage.Counts holds the split.
 func listedJavaScriptDiagnostics(scopes []RootScope) []Diagnostic {
 	var diagnostics []Diagnostic
 	for _, scope := range scopes {
-		total := len(scope.ListedJavaScriptPaths) + len(scope.ImportedJavaScriptPaths)
-		if total == 0 {
+		paths := append(append([]string{}, scope.ListedJavaScriptPaths...), scope.ImportedJavaScriptPaths...)
+		if len(paths) == 0 {
 			continue
 		}
 		diagnostics = append(diagnostics, Diagnostic{
 			Code:    DiagSourcesListedNotAnalysed,
-			Message: listedJavaScriptMessage(total, len(scope.ImportedJavaScriptPaths) > 0),
+			Message: listedJavaScriptMessage(paths, scope.JavaScriptImporters),
 			Path:    scope.Root,
 		})
 	}
 	return diagnostics
 }
 
-// listedJavaScriptMessage states the total of JavaScript files in the program under a root. A root that holds one that an import
-// reached gets the remedy that takes files out of the program, because an include or exclude changes what the tsconfig
-// lists and leaves an imported file in it.
-func listedJavaScriptMessage(count int, anyImported bool) string {
-	remedy := domain.ListedJavaScriptRemedy
-	if anyImported {
-		remedy = domain.ImportedJavaScriptRemedy
-	}
+const namedJavaScriptFiles = 3
+
+// listedJavaScriptMessage states the total of JavaScript files in the program under a root, names the first few, and says
+// the limit. The sentence that counts the files comes first and stands alone.
+func listedJavaScriptMessage(paths []string, importers map[string][]string) string {
+	sorted := append([]string{}, paths...)
+	sort.Strings(sorted)
+	count := len(sorted)
+	headline := fmt.Sprintf("%d JavaScript files are part of this project and Coach analyses TypeScript only, so rules did not read them.", count)
 	if count == 1 {
-		return "1 JavaScript file is part of this project and Coach analyses TypeScript only, so rules did not read it. " + remedy
+		headline = "1 JavaScript file is part of this project and Coach analyses TypeScript only, so rules did not read it."
 	}
-	return fmt.Sprintf("%d JavaScript files are part of this project and Coach analyses TypeScript only, so rules did not read them. %s", count, remedy)
+	return headline + " " + namedFilesSentence(sorted, importers) + " " + domain.ListedJavaScriptLimit
+}
+
+func namedFilesSentence(sorted []string, importers map[string][]string) string {
+	shown := sorted
+	if len(shown) > namedJavaScriptFiles {
+		shown = shown[:namedJavaScriptFiles]
+	}
+	named := make([]string, len(shown))
+	for i, path := range shown {
+		named[i] = path + importedBySuffix(importers[path])
+	}
+	sentence := "Files: " + strings.Join(named, ", ")
+	if more := len(sorted) - len(shown); more > 0 {
+		sentence += fmt.Sprintf(" and %d more", more)
+	}
+	return sentence + "."
 }

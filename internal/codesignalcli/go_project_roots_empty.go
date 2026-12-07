@@ -32,7 +32,7 @@ func goRootsEmptyMessage(roots []string, counts map[string]int, observed goEmpty
 	list := strings.Join(roots, ", ")
 	tail := fmt.Sprintf("roots_seen=%d, files_seen=%d; the Go project analysis saw nothing", counts["roots_seen"], counts["files_seen"])
 	if counts["roots_seen"] == 0 {
-		return fmt.Sprintf("the policy's roots [%s] hold no Go module: no go.mod sits at or under them%s; %s", list, modulesAboveClause(list, observed.modulesAbove), tail)
+		return fmt.Sprintf("the policy's roots [%s] hold no Go module: no go.mod sits at or under them%s%s; %s", list, modulesAboveClause(list, observed.modulesAbove), typeScriptClause(observed.typeScript), tail)
 	}
 	return fmt.Sprintf("the policy's roots [%s] %s: %s", list, goSourceUnreadClause(observed, unreadable), tail)
 }
@@ -87,4 +87,11 @@ func withRootsEmptyDiagnostic(coverage projectmodel.Coverage, message string) pr
 		Message: message,
 	})
 	return domain.CanonicalCoverage(judged)
+}
+
+func typeScriptClause(found string) string {
+	if found == "" {
+		return ""
+	}
+	return "; " + found + ", which the Go project analysis does not read: run with --project-language typescript, or set \"language\": \"typescript\" in the policy"
 }

@@ -1,59 +1,98 @@
-import { containsDynamicImport } from "./reachability-dynamic.js";
-import { acceptsFunction, declaredParameterType, fillsRestParameter, optionAcceptor, takesHandlerOption } from "./reachability-parameter-type.js";
-import { routeOptionHandlers } from "./reachability-route-options.js";
+import { HANDLER_DEPTH_BOUND, arrayLiteralBehind, withoutWrappers } from "./reachability-callable-value.js";
+import { couldNotBeJudged, hasHandlerType, holdsHandlerPropertyByType } from "./reachability-handler-type.js";
+import { isCallToPackage } from "./reachability-package-call.js";
 /**
- * Whether an argument can be a route handler: a function (an inline one, a named one, a value that is a function or undefined, or
- * the result of a call such as middleware), or an expression that resolves through a dynamic import. A value the compiler types
- * as any counts where the parameter it fills takes a function, where it is a rest parameter, or where no signature resolved: an
- * any-typed config for an HTTP client is no handler.
+ * Whether an argument handed to a registration-shaped call is a handler the search left unread: a function written in place, a
+ * call to anything that is not positively package code, an object literal whose handler property is one of those, an array
+ * literal or spread holding one, a conditional with one in a branch, a name bound to such an array, or any other value the leaf
+ * accepts, by default one whose type a framework runs (see isHandlerType). A name bound to an array literal is read through the
+ * literal and then by its declared type, so `let chain: Handler[] = []` is a handler. Parentheses, `as`, `satisfies`, `<T>` and `!` are
+ * looked through, so the operand is judged. A call whose arguments are none of these hands the framework nothing to run, which is
+ * what an HTTP client's get and a cache's get with a key look like.
+ *
+ * A value typed any, or whose type the compiler could not resolve, is not counted on its own: an unresolved import is not read
+ * here, so it is a known limit and not a guess. A name met again on the path being read contributes nothing, so a cycle ends,
+ * and a value read past the depth bound, or one that throws, is read as unread.
  */
-function isHandlerLike(argument, position, project, compiler) {
-    if (containsDynamicImport(argument, compiler.ast))
-        return true;
-    const type = project.checker.getTypeAtLocation(argument);
-    const resolved = position.declared !== undefined;
-    if (!type)
-        return !resolved;
-    if ((type.flags & (compiler.typeFlags.Any | compiler.typeFlags.Unknown)) !== 0)
-        return !resolved || position.atRest || acceptsFunction(position.declared, project, compiler);
-    if (acceptsFunction(type, project, compiler))
-        return true;
-    return project.checker.isArrayLikeType(type) && (!resolved || takesArrayOrFunction(position.declared, project, compiler));
+export function isHandlerLike(argument, project, snapshot, compiler, leaf = (expression) => hasHandlerType(expression, project, compiler)) {
+    return readHandlers([argument], project, snapshot, compiler, leaf).unread;
 }
-/** A rest parameter reaches the call as its array type, so an array argument fits a parameter that is an array or takes a function. */
-function takesArrayOrFunction(declared, project, compiler) {
-    return declared !== undefined && (project.checker.isArrayLikeType(declared) || acceptsFunction(declared, project, compiler));
+export function readHandlers(handlers, project, snapshot, compiler, leaf = (expression) => hasHandlerType(expression, project, compiler)) {
+    const readings = handlers.map((handler) => new HandlerReader(project, snapshot, compiler, leaf).read(handler));
+    const unread = readings.some((reading) => reading.unread);
+    return { unread, undecided: !unread && readings.some((reading) => reading.undecided) };
 }
-/**
- * Whether the argument at index, after the path, can hold a route handler: a handler itself, an array of them (Express
- * middleware, spread or not), or route options that carry a handler or a hook (a Fastify `{ handler }`, `{ preHandler }`). The
- * decision rests on the resolved signature, so a config object that merely has a function in it (an HTTP client's
- * `validateStatus`) is no registration. Where no signature resolved, an object with a function in it still counts.
- */
-export function isHandlerArgument(call, index, project, compiler) {
-    const { ast } = compiler;
-    const argument = call.arguments[index];
-    const position = { declared: declaredParameterType(call, index, project, compiler), atRest: fillsRestParameter(call, index, project) };
-    if (ast.isArrayLiteralExpression(argument))
-        return argument.elements.some((element) => isHandlerLike(element, position, project, compiler));
-    if (ast.isObjectLiteralExpression(argument))
-        return isHandlerOptions(argument, position.declared, project, compiler);
-    return isHandlerLike(argument, position, project, compiler);
-}
-function isHandlerOptions(options, declared, project, compiler) {
-    if (routeOptionHandlers(options, compiler, optionAcceptor(declared, project, compiler)).length > 0)
-        return true;
-    return declared === undefined ? options.properties.some((property) => isHandlerProperty(property, project, compiler)) : takesHandlerOption(declared, project, compiler);
-}
-function isHandlerProperty(property, project, compiler) {
-    const { ast } = compiler;
-    if (ast.isMethodDeclaration(property))
-        return true;
-    return ast.isPropertyAssignment(property) && isHandlerLike(property.initializer, { declared: undefined, atRest: false }, project, compiler);
-}
-/** Whether the receiver's type has the method the call names, as an Express app, a router and an HTTP client all do. */
-export function receiverHasMethod(callee, project) {
-    const receiverType = project.checker.getTypeAtLocation(callee.expression);
-    return receiverType !== undefined && project.checker.getPropertyOfType(receiverType, callee.name.text) !== undefined;
+class HandlerReader {
+    project;
+    snapshot;
+    compiler;
+    leaf;
+    undecided = false;
+    visiting = new Set();
+    constructor(project, snapshot, compiler, leaf) {
+        this.project = project;
+        this.snapshot = snapshot;
+        this.compiler = compiler;
+        this.leaf = leaf;
+    }
+    /** A value that throws while it is read is read as unread. */
+    read(argument) {
+        try {
+            const unread = this.judge(argument, 0);
+            return { unread, undecided: this.undecided };
+        }
+        catch {
+            return { unread: true, undecided: false };
+        }
+    }
+    judge(argument, depth) {
+        const { ast } = this.compiler;
+        if (depth > HANDLER_DEPTH_BOUND)
+            return true;
+        const operand = withoutWrappers(argument, this.compiler);
+        if (ast.isArrowFunction(operand) || ast.isFunctionExpression(operand))
+            return true;
+        if (ast.isSpreadElement(operand))
+            return this.judgeNamed(operand.expression, depth);
+        if (ast.isConditionalExpression(operand))
+            return this.judge(operand.whenTrue, depth + 1) || this.judge(operand.whenFalse, depth + 1);
+        if (ast.isObjectLiteralExpression(operand))
+            return this.holdsHandlerProperty(operand, depth);
+        if (ast.isCallExpression(operand))
+            return !isCallToPackage(operand, this.project, this.snapshot, this.compiler);
+        return this.judgeNamed(operand, depth);
+    }
+    judgeNamed(expression, depth) {
+        const operand = withoutWrappers(expression, this.compiler);
+        const literal = arrayLiteralBehind(operand, this.project, this.compiler);
+        const handler = (literal !== undefined && this.judgeArray(literal, depth)) || this.leaf(operand);
+        this.undecided = this.undecided || (!handler && couldNotBeJudged(operand, literal !== undefined, this.project, this.compiler));
+        return handler;
+    }
+    judgeArray(literal, depth) {
+        if (this.visiting.has(literal))
+            return false;
+        this.visiting.add(literal);
+        try {
+            return literal.elements.some((element) => this.judge(element, depth + 1));
+        }
+        finally {
+            this.visiting.delete(literal);
+        }
+    }
+    holdsHandlerProperty(options, depth) {
+        const { ast } = this.compiler;
+        return options.properties.some((property) => {
+            if (ast.isSpreadAssignment(property))
+                return holdsHandlerPropertyByType(property.expression, this.project, this.compiler);
+            if (property.name === undefined || !ast.isIdentifier(property.name) || property.name.text !== "handler")
+                return false;
+            if (ast.isMethodDeclaration(property))
+                return true;
+            if (ast.isPropertyAssignment(property))
+                return this.judge(property.initializer, depth + 1);
+            return ast.isShorthandPropertyAssignment(property) && this.judge(property.name, depth + 1);
+        });
+    }
 }
 //# sourceMappingURL=reachability-handler-like.js.map

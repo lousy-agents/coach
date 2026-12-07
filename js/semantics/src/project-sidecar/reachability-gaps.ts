@@ -4,7 +4,7 @@ import type { Project } from "typescript/unstable/sync";
 import { resolveTarget } from "./edges-resolve.js";
 import { RESOLUTION_SNAPSHOT } from "./protocol.js";
 import type { AstCompiler } from "./reachability-types.js";
-import { containsDynamicImport } from "./reachability-dynamic.js";
+import { containsDynamicImport, firstDynamicImport } from "./reachability-dynamic.js";
 import {
   GAP_DYNAMIC_IMPORT,
   GAP_TYPE_ONLY,
@@ -65,13 +65,23 @@ export function classifyCalleeGap(
   return target.resolution === RESOLUTION_SNAPSHOT ? undefined : "unresolved_external";
 }
 
-function leftmostIdentifier(expr: astns.Expression, ast: typeof astns): astns.Identifier | undefined {
+/**
+ * The import() a dynamic-import gap on call belongs to: the one in the initializer of the variable the callee is reached
+ * through. The gap is recorded there, so an import() and the calls through it are one gap.
+ */
+export function dynamicImportBehind(call: astns.CallExpression, project: Project, ast: typeof astns): astns.CallExpression | undefined {
+  const baseIdent = leftmostIdentifier(call.expression, ast);
+  const declNode = baseIdent && project.checker.getSymbolAtLocation(baseIdent)?.declarations?.[0]?.resolve(project);
+  return declNode && ast.isVariableDeclaration(declNode) && declNode.initializer ? firstDynamicImport(declNode.initializer, ast) : undefined;
+}
+
+export function leftmostIdentifier(expr: astns.Expression, ast: typeof astns): astns.Identifier | undefined {
   let cur: astns.Expression = expr;
   while (ast.isPropertyAccessExpression(cur)) cur = cur.expression;
   return ast.isIdentifier(cur) ? cur : undefined;
 }
 
-function enclosingImportDeclaration(node: astns.Node, ast: typeof astns): astns.ImportDeclaration | undefined {
+export function enclosingImportDeclaration(node: astns.Node, ast: typeof astns): astns.ImportDeclaration | undefined {
   let cur: astns.Node | undefined = node;
   while (cur && !ast.isSourceFile(cur)) {
     if (ast.isImportDeclaration(cur)) return cur;

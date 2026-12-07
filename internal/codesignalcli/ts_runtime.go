@@ -38,6 +38,8 @@ type tsRuntime struct {
 	NativePackagePath  string
 	CompilerVersion    string
 	CompilerOrigin     string
+	// RefusedProject is each project compiler that was refused.
+	RefusedProject []tstoolchain.ProjectRefusal
 }
 
 const (
@@ -120,5 +122,6 @@ func PrepareTSRuntime(ctx context.Context, dir string, roots []string) (*tsRunti
 		NativePackagePath:  compiler.NativePackagePath,
 		CompilerVersion:    compiler.Version,
 		CompilerOrigin:     compiler.Origin,
+		RefusedProject:     compiler.RefusedProject,
 	}, cleanup, nil
 }

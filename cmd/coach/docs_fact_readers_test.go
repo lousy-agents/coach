@@ -12,7 +12,7 @@ import (
 )
 
 var (
-	goSinkPatternLiteral     = regexp.MustCompile(`"\(\*database/sql\.DB\)\.[A-Za-z]+"`)
+	goSinkPatternLiteral     = regexp.MustCompile(`"\(\*database/sql\.[A-Z][A-Za-z]*\)\.[A-Za-z]+"`)
 	prismaMethodsBlock       = regexp.MustCompile(`(?s)className: "PrismaClient".*?new Set\(\[(.*?)\]\)`)
 	quotedNameLiteral        = regexp.MustCompile(`"([$A-Za-z]+)"`)
 	routeVerbsBlock          = regexp.MustCompile(`ROUTE_REGISTRATION_METHODS[^=]*= new Set\(\[([^\]]*)\]\)`)
@@ -23,7 +23,7 @@ var (
 	expectedVersionMention   = regexp.MustCompile(`expected_version=(\d+\.\d+\.\d+)`)
 	nodeMajorsMention        = regexp.MustCompile(`Node (\d+(?: or \d+)*)`)
 	readmeAnchorLink         = regexp.MustCompile(`\]\(\.\./README\.md#([^)\s]+)\)`)
-	goSinkNameInSection      = regexp.MustCompile(`\(\*database/sql\.DB\)\.[A-Za-z]+`)
+	goSinkNameInSection      = regexp.MustCompile(`\(\*database/sql\.[A-Z][A-Za-z]*\)\.[A-Za-z]+`)
 	backtickedNameLiteral    = regexp.MustCompile("`([$A-Za-z]+)`")
 )
 

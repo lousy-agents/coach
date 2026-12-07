@@ -28,6 +28,8 @@ const (
 	DiagLayerBypassSourceLoadFailed                   = domain.DiagLayerBypassSourceLoadFailed
 	DiagLayerBypassAmbiguousLayer                     = domain.DiagLayerBypassAmbiguousLayer
 	DiagLayerBypassRequiredLayerUnmatched             = domain.DiagLayerBypassRequiredLayerUnmatched
+	DiagLayerBypassFunctionValueNotFollowed           = domain.DiagLayerBypassFunctionValueNotFollowed
+	DiagLayerBypassNoSources                          = domain.DiagLayerBypassNoSources
 	InclusionRuleTSConfigIncludesNoTestClassification = domain.InclusionRuleTSConfigIncludesNoTestClassification
 )
 

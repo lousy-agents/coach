@@ -3,7 +3,6 @@ package main
 import (
 	"os"
 	"path/filepath"
-	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -13,6 +12,25 @@ import (
 // a TypeScript file imports is compiled with the project and read by no rule, so the model that carries it is incomplete,
 // and a remedy that only changes what the tsconfig lists leaves it in the program. Paths only: the walk names the files the
 // program holds and reads none of them.
+// tscCommandPattern finds the compiler command as a word, so a cause that names a tsconfig is not read as naming the command.
+const tscCommandPattern = `\btsc\b`
+
+var _ = DescribeTable("the guard against a compiler command in the cause finds the command and not a tsconfig",
+	func(text string, names bool) {
+		if names {
+			Expect(text).To(MatchRegexp(tscCommandPattern))
+		} else {
+			Expect(text).NotTo(MatchRegexp(tscCommandPattern))
+		}
+	},
+	Entry("tsc", "Run tsc.", true),
+	Entry("tsc with a flag", "Run tsc --noEmit.", true),
+	Entry("npx tsc", "Run npx tsc.", true),
+	Entry("a quoted tsc", "Run `tsc`.", true),
+	Entry("a tsconfig", "listed by a tsconfig", false),
+	Entry("tsconfig.json", "edit tsconfig.json", false),
+)
+
 var _ = Describe("A first-party JavaScript file in the TypeScript program makes coverage incomplete, however it got there", Label("ts-project-backend"), func() {
 	const rootPolicy = `{"schema_version":"1","roots":["."]}` + "\n"
 	const allowJSInclude = `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10","allowJs":true},"include":["src/index.ts"]}` + "\n"
@@ -48,13 +66,12 @@ var _ = Describe("A first-party JavaScript file in the TypeScript program makes 
 		Expect(countsOf(outcome)).To(HaveKeyWithValue("imported_js_files", 1))
 		Expect(countsOf(outcome)).NotTo(HaveKey("listed_js_files"), "nothing lists it: the count is of what was imported")
 		message := coverage.Diagnostics[0].Message
-		Expect(message).To(ContainSubstring("convert the file to TypeScript"), "%s", message)
-		Expect(message).To(ContainSubstring("narrowing does not make Coach check that code"), "the roots are the claim: %s", message)
-		Expect(message).NotTo(ContainSubstring("an include of the TypeScript files"), "an include leaves an imported file in the program: %s", message)
-		Expect(strings.Index(message, "narrow the policy's roots")).To(BeNumerically("<", strings.Index(message, "allowJs")), "the route that cannot break the build comes first: %s", message)
-		Expect(message).To(ContainSubstring("Turning allowJs off in the tsconfig.json that reaches the file"), "%s", message)
-		Expect(message).To(ContainSubstring("tsc stops copying the JavaScript into outDir"), "%s", message)
-		Expect(message).To(ContainSubstring("Check first whether that tsconfig.json drives your build"), "%s", message)
+		Expect(message).To(ContainSubstring("src/helper.js"), "the cause names the file: %s", message)
+		Expect(message).To(ContainSubstring("converting that JavaScript to TypeScript, with the new file listed by a tsconfig, is the only change that covers it"), "%s", message)
+		for _, offered := range []string{"narrow", "include", "allowJs", "checkJs"} {
+			Expect(message).NotTo(ContainSubstring(offered), "the cause offers no route that leaves the file in the program: %s", message)
+		}
+		Expect(message).NotTo(MatchRegexp(tscCommandPattern), "the cause names no compiler command, though it names a tsconfig: %s", message)
 	})
 
 	It("counts a file by how it arrived: one listed and one imported are two counts of their own", func() {
@@ -119,7 +136,7 @@ var _ = Describe("A first-party JavaScript file in the TypeScript program makes 
 		Expect(all.exitCode).To(Equal(3), "stderr: %s", all.stderr)
 	})
 
-	It("does not count a JavaScript import when allowJs is off, because the program holds no JavaScript", func() {
+	It("counts a JavaScript import when allowJs is off: the import reaches a first-party file on disk, whatever the tsconfig says (#1180(b))", func() {
 		repo := tsRepoWithPolicy(rootPolicy, map[string]string{
 			"tsconfig.json": `{"compilerOptions":{"module":"commonjs","moduleResolution":"node10"},"include":["src/index.ts"]}` + "\n",
 			"src/index.ts":  "import { h } from \"./helper\";\nexport const I = h;\n",
@@ -128,51 +145,9 @@ var _ = Describe("A first-party JavaScript file in the TypeScript program makes 
 
 		outcome := scan(repo)
 
-		Expect(jsListedMessages(decodeCoachReport(outcome.stdout).ProjectCoverage.Diagnostics)).To(BeEmpty())
-	})
-
-	It("states the consequences of turning allowJs off, and leads with the routes that cannot break the build, in the remedy for an imported file", func() {
-		repo := tsRepoWithPolicy(rootPolicy, map[string]string{
-			"tsconfig.json": allowJSInclude,
-			"src/index.ts":  "import { h } from \"./helper\";\nexport const I = h;\n",
-			"src/helper.js": "exports.h = 1;\n",
-		})
-
-		coverage := decodeCoachReport(scan(repo).stdout).ProjectCoverage
-
-		message := coverage.Diagnostics[0].Message
-		Expect(message).To(ContainSubstring("a TypeScript file that imports the JavaScript then fails to compile under noImplicitAny (TS7016) unless you add a declaration file for it"), "%s", message)
-	})
-
-	It("qualifies what narrowing the roots does in the remedy for an imported file: the unevaluated imports only where a layer policy applies, and a tsconfig.json must sit under the narrowed root", func() {
-		repo := tsRepoWithPolicy(rootPolicy, map[string]string{
-			"tsconfig.json": allowJSInclude,
-			"src/index.ts":  "import { h } from \"./helper\";\nexport const I = h;\n",
-			"src/helper.js": "exports.h = 1;\n",
-		})
-
-		coverage := decodeCoachReport(scan(repo).stdout).ProjectCoverage
-
-		message := coverage.Diagnostics[0].Message
-		Expect(message).To(ContainSubstring("where a layer policy applies, imports that leave the roots are reported as not evaluated"), "with no layer policy nothing is reported: %s", message)
-		Expect(message).NotTo(ContainSubstring("and imports that leave the roots are reported as not evaluated"), "%s", message)
-		Expect(message).To(ContainSubstring("clears this cause only where a tsconfig.json sits under the narrowed root"), "without one the scan reports ts_no_project_config instead: %s", message)
-		Expect(message).To(ContainSubstring("ts_no_project_config"), "%s", message)
-	})
-
-	It("says that checkJs goes with allowJs when the remedy for an imported file offers turning allowJs off", func() {
-		repo := tsRepoWithPolicy(rootPolicy, map[string]string{
-			"tsconfig.json": allowJSInclude,
-			"src/index.ts":  "import { h } from \"./helper\";\nexport const I = h;\n",
-			"src/helper.js": "exports.h = 1;\n",
-		})
-
-		coverage := decodeCoachReport(scan(repo).stdout).ProjectCoverage
-
-		message := coverage.Diagnostics[0].Message
-		Expect(message).To(ContainSubstring("checkJs with allowJs false is an error (TS5052)"), "%s", message)
-		Expect(message).To(ContainSubstring("checkJs with allowJs absent turns allowJs on, so the file stays in the program"), "deleting allowJs and leaving checkJs on keeps the file in: %s", message)
-		Expect(message).NotTo(ContainSubstring("checkJs without allowJs is an error"), "that holds only when allowJs is explicitly false: %s", message)
+		Expect(countsOf(outcome)).To(HaveKeyWithValue("imported_js_files", 1))
+		Expect(decodeCoachReport(outcome.stdout).ProjectCoverage.Complete).To(BeFalse())
+		Expect(outcome.exitCode).To(Equal(3), "stderr: %s", outcome.stderr)
 	})
 
 	It("counts an imported file once when nested roots both hold it", func() {

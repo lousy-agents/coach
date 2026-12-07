@@ -14,7 +14,7 @@ const defaultPolicyPath = ".lousy-agents/coach.json"
 func coveredAllClearApplies(report *codesignal.Report) bool {
 	return len(report.ProjectNextActions) > 0 &&
 		len(unplacedImportClauses(report.Diagnostics)) == 0 &&
-		report.Summary.FilesUnanalyzed == 0
+		unanalyzedSourceCount(report) == 0
 }
 
 // membershipLineIsInVerdict is whether the covered all-clear already says what the layer-membership line says, because the

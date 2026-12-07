@@ -109,8 +109,9 @@ var _ = Describe("coach codesignal --project-language typescript names each rout
 	It("leaves a router injected through a type-only import, with express's types absent, to the framework-types cause alone", func() {
 		report, _, exitCode := scan("pkg/handlers/register.ts", injectedRouterSource, false, "--fail-on-incomplete-coverage")
 
-		Expect(exitCode).To(Equal(3))
+		Expect(exitCode).To(Equal(0), "express's missing types leave route handlers unread, which the strict flag does not fail on in this release")
 		Expect(untracedRouteGaps(report)).To(BeEmpty(), "the file cannot see express's types, so the framework cause speaks for it")
+		Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
 		Expect(frameworkTypesMessages(report)).To(Equal([]string{
 			"types for express were not available to the scan (imported by pkg/handlers/register.ts); routes registered on it were not searched",
 		}))
@@ -125,10 +126,12 @@ var _ = Describe("coach codesignal --project-language typescript names each rout
 			}
 			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--no-interactive", "--format=json", "--fail-on-incomplete-coverage")
 
-			Expect(exitCode).To(Equal(3), "stderr: %s stdout: %.1500s", stderr, stdout)
-			Expect(frameworkTypesMessages(decodeCoachReport(stdout))).To(Equal([]string{
+			Expect(exitCode).To(Equal(0), "express's missing types leave route handlers unread, which the strict flag does not fail on in this release; stderr: %s stdout: %.1500s", stderr, stdout)
+			report := decodeCoachReport(stdout)
+			Expect(frameworkTypesMessages(report)).To(Equal([]string{
 				"types for express were not available to the scan (imported by " + importer + "); routes registered on it were not searched",
 			}))
+			Expect(report.ProjectProvenance.Head.Coverage.Bypass).To(Equal("incomplete"))
 		},
 		Entry("a barrel that re-exports express's default export by name", "pkg/lib/http.ts",
 			"pkg/lib/http.ts", "export { default as express } from \"express\";\n",

@@ -200,7 +200,7 @@ var _ = Describe("coach codesignal (real scan): guided policy authoring guard le
 
 			lines := stderrLines(stderr)
 			Expect(lines).To(HaveLen(6), "a compiler gap with no installable choice must never open the interactive compiler-setup prompt, but must say what to do instead; stderr: %s", stderr)
-			Expect(strings.Join(lines[1:], "\n")).To(Equal(undeclaredNumberedRoute), "a project with no package.json is told the numbered route, in place of the line that said nothing was executable: stderr: %s", stderr)
+			Expect(strings.Join(lines[1:], "\n")).To(Equal(noPackageJSONNumberedRoute), "a project with no package.json is told the numbered route, in place of the line that said nothing was executable: stderr: %s", stderr)
 			Expect(lines[0]).To(Equal("typescript_compiler_missing: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json"), "the existing remediation line must not change")
 		})
 	})
@@ -490,8 +490,8 @@ var _ = Describe("coach codesignal (real scan): the interactive compiler-setup o
 			Expect(string(stderr)).NotTo(ContainSubstring("TypeScript compiler setup:"), "a node_missing gap must never open the interactive compiler-setup menu, regardless of what checks.compiler independently offers")
 
 			lines := stderrLines(stderr)
-			Expect(lines).To(HaveLen(1), "stderr: %s", stderr)
 			Expect(lines[0]).To(Equal("node_missing: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json"))
+			Expect(strings.Join(lines[1:], "\n")).To(HavePrefix("coach codesignal: Coach runs on Node 24 or 26"), "only the Node remedy follows the gap line (gate 6, #282); stderr: %s", stderr)
 			Expect(miseInvocationsIncludeInstall(miseDir)).To(BeFalse(), "withholding the offer must never invoke `mise install`")
 		})
 	})
@@ -512,8 +512,8 @@ var _ = Describe("coach codesignal (real scan): the interactive compiler-setup o
 			Expect(string(stderr)).NotTo(ContainSubstring("TypeScript compiler setup:"), "a node_unsupported gap must never open the interactive compiler-setup menu either")
 
 			lines := stderrLines(stderr)
-			Expect(lines).To(HaveLen(1), "stderr: %s", stderr)
 			Expect(lines[0]).To(Equal("node_unsupported: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json"))
+			Expect(strings.Join(lines[1:], "\n")).To(HavePrefix("coach codesignal: Coach runs on Node 24 or 26"), "only the Node remedy follows the gap line (gate 6, #282); stderr: %s", stderr)
 			Expect(miseInvocationsIncludeInstall(miseDir)).To(BeFalse(), "withholding the offer must never invoke `mise install`")
 		})
 	})

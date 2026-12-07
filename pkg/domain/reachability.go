@@ -7,7 +7,7 @@ import (
 // ReachabilityAlgorithm identifies the pinned deterministic possible-call-
 // reachability traversal. It is distinct from the call-graph algorithm:
 // the two evolve independently.
-const ReachabilityAlgorithm = "go-source-sink-registry@1"
+const ReachabilityAlgorithm = "go-source-sink-registry@4"
 
 // TSReachabilityAlgorithm identifies the TypeScript sidecar's own
 // possible-call-reachability traversal, matching the exact string

@@ -1,8 +1,11 @@
 package tssetup
 
 import (
+	"strings"
+
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
 	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
+	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
 
 // ScanInstallRoute is the line a scan prints when nothing can be set up for it and the user's own install is the way
@@ -13,7 +16,29 @@ func ScanInstallRoute(menu Menu, checks projectreadiness.Checks, rerun string) (
 	if !ok {
 		return "", false
 	}
-	return "coach codesignal: " + install + ", then rerun: " + rerun, true
+	return "coach codesignal: " + install + ", then rerun: " + ScanRerun(checks.Runtime, rerun), true
+}
+
+// checkRerunSentence ends --check-project's install step: rerun the check, through `mise exec --` when Node comes from
+// mise, for the reason ScanRerun gives. It names no coach command, as the step cannot name the person's policy.
+func checkRerunSentence(runtime projectreadiness.Check) string {
+	if runtime.MiseProvided {
+		return ", then rerun this command (through `mise exec --` if you ran the install that way) to see which TypeScript version it installed."
+	}
+	return ", then rerun this command to see which TypeScript version it installed."
+}
+
+// ScanRerun is the scan rerun a route prints. When Node comes from mise, it runs through `mise exec --`: from a shell
+// without mise activated a bare rerun finds no Node again, and `mise exec --` works in an activated shell too. A rerun
+// withheld as a sentence (a policy name that cannot be printed) gets `mise exec --` as words, never as a command prefix.
+func ScanRerun(runtime projectreadiness.Check, rerun string) string {
+	switch {
+	case !runtime.MiseProvided:
+		return rerun
+	case !strings.HasPrefix(rerun, "coach "):
+		return rerun + ", with `mise exec --` in front of the coach command"
+	}
+	return "mise exec -- " + rerun
 }
 
 // installInstruction is the "run your package manager's install" instruction, without what follows it, or false when the
@@ -25,11 +50,21 @@ func installInstruction(menu Menu, checks projectreadiness.Checks) (string, bool
 	case withheldForManifestContext(menu) || !installCanChange(checks.Compiler):
 		return "", false
 	case packageManager.State == projectreadiness.Pass && packageManager.Kind != "":
-		return cannotInstall + "Run " + packageManager.Kind + " install", true
+		return cannotInstall + "Run " + packageManager.Kind + " install" + miseExecInstallClause(checks.Runtime, packageManager.Kind), true
 	case packageManager.State == projectreadiness.NotChecked:
-		return cannotInstall + "Run your package manager's install (npm, pnpm, or Bun)", true
+		return cannotInstall + "Run your package manager's install (npm, pnpm, or Bun)" + miseExecInstallClause(checks.Runtime, "npm"), true
 	}
 	return "", false
+}
+
+// miseExecInstallClause names the `mise exec` form of the install when the Node Coach found is one mise installed: a
+// person who runs Coach through `mise exec` has no npm on PATH for the bare install (gate 6, #282). It is empty for a
+// Node from anywhere else, so that route reads as it always has.
+func miseExecInstallClause(runtime projectreadiness.Check, manager string) string {
+	if !runtime.MiseProvided {
+		return ""
+	}
+	return "; if your Node comes from mise and mise is not activated, run the install through `mise exec --`, e.g. `mise exec -- " + manager + " install`"
 }
 
 // MiseNotInstalled is whether the setup menu ruled out both mise scopes because no mise could be run, as opposed to mise
@@ -51,6 +86,9 @@ func MiseRoute(checks projectreadiness.Checks, rerun string) string {
 
 func declarationClause(compiler projectreadiness.Check) string {
 	if compiler.DeclaredVersion == "" {
+		if fault := tstoolchain.ManifestFaultOf(compiler.Detail); fault != "" {
+			return strings.ToUpper(fault[:1]) + fault[1:]
+		}
 		return "This project does not declare TypeScript"
 	}
 	return "This project declares TypeScript " + shellword.Display(compiler.DeclaredVersion) + installedClause(compiler) + ", which cannot supply 7.0.2"

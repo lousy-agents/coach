@@ -1,11 +1,10 @@
-import type * as astns from "typescript/unstable/ast";
 import type { Project } from "typescript/unstable/sync";
 
 import { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import { canonicalizeCallGraph, canonicalizeReachabilityFacts } from "./reachability-canonical.js";
 import { recordUnavailableFrameworkTypes } from "./reachability-framework-types.js";
-import { isRouteRegistrationCall, processRouteRegistration } from "./reachability-routes.js";
-import { recordUnsearchedRouteCall, routeImportsOf, unsearchedRouteCallGap } from "./reachability-untraced-route.js";
+import { GAP_STANDARD_LIBRARY } from "./reachability-registry.js";
+import { collectRouteRegistrations } from "./reachability-route-collection.js";
 import type { AstCompiler, ReachabilityExtractionResult } from "./reachability-types.js";
 import { isTypeScriptSourcePath } from "./source-extensions.js";
 import type { ProjectSnapshot } from "./vfs.js";
@@ -30,9 +29,10 @@ export function extractReachabilityForProject(
   snapshot: ProjectSnapshot,
   alreadyVisited: ReadonlySet<string>,
   alreadyVisitedSources: ReadonlySet<string>,
+  alreadyUncleanSources: ReadonlySet<string>,
   compiler: AstCompiler,
 ): ReachabilityExtractionResult {
-  const acc = new ReachabilityAccumulator(new Set(alreadyVisitedSources), new Set(), new Set());
+  const acc = new ReachabilityAccumulator(new Set(alreadyVisitedSources), new Set(), new Set(), new Set(alreadyUncleanSources));
   const newlyVisitedPaths: string[] = [];
   const seen = new Set(alreadyVisited);
 
@@ -51,36 +51,25 @@ export function extractReachabilityForProject(
     collectRouteRegistrations(sf, project, snapshot, acc, compiler);
   }
 
+  if (acc.undecidedRegistrations > 0 && lacksStandardLibrary(project)) acc.diagnostics.push({ code: GAP_STANDARD_LIBRARY, message: STANDARD_LIBRARY_MESSAGE });
+
   return {
     callGraph: acc.callGraph,
     facts: acc.facts,
     diagnostics: acc.diagnostics,
     newlyVisitedPaths,
     visitedSources: [...acc.seenSources],
+    registrations: acc.registrations,
+    searchedRegistrations: acc.searchedRegistrations,
+    uncleanSources: [...acc.uncleanSources],
   };
 }
 
-function collectRouteRegistrations(
-  sf: astns.SourceFile,
-  project: Project,
-  snapshot: ProjectSnapshot,
-  acc: ReachabilityAccumulator,
-  compiler: AstCompiler,
-): void {
-  const { ast } = compiler;
-  // Where the file cannot see express's types, the framework-types cause already says its routes were not searched, so the
-  // untraced-receiver gap would only say it again.
-  const routeImports = routeImportsOf(sf, project, compiler);
-  const visit = (node: astns.Node): void => {
-    if (ast.isCallExpression(node)) {
-      if (isRouteRegistrationCall(node, project, compiler)) {
-        processRouteRegistration(node, sf, project, snapshot, acc, compiler);
-      } else {
-        const gap = unsearchedRouteCallGap(node, project, compiler, routeImports);
-        if (gap) recordUnsearchedRouteCall(node, gap, sf, snapshot, acc, ast);
-      }
-    }
-    node.forEachChild(visit);
-  };
-  visit(sf);
+const STANDARD_LIBRARY_MESSAGE = "standard library types were not available, so route handler forms that depend on them were not judged";
+
+/** The checker reports one global diagnostic, code 2318, for each global type it cannot find; Array is among them with no library. */
+const CANNOT_FIND_GLOBAL_TYPE = 2318;
+
+function lacksStandardLibrary(project: Project): boolean {
+  return project.program.getGlobalDiagnostics().some((diagnostic) => diagnostic.code === CANNOT_FIND_GLOBAL_TYPE);
 }
