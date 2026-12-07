@@ -2,7 +2,7 @@ import { isDynamicImport } from "./reachability-dynamic.js";
 import { GAP_DYNAMIC_IMPORT, GAP_UNESTABLISHED_IMPORT } from "./reachability-registry.js";
 import { staticImportOf } from "./reachability-static-imports.js";
 export const DYNAMIC_IMPORT_IN_SEARCHED_CODE = "a dynamic import() in the code searched for a route handler loads a module the search does not follow, so that handler's search is incomplete";
-export const unestablishedImportMessage = (specifier) => `a static import of "${specifier}" in the code searched for a route handler resolves to no first-party file and names no built-in module or declared dependency, so the search never reads it and that handler's search is incomplete`;
+export const unestablishedImportMessage = (specifier, file) => `a static import of "${specifier}" in ${file}, in the code searched for a route handler, resolves to no first-party file and names no built-in module or declared dependency, so route handlers reachable through that import were not searched and that handler's search is incomplete; repair or resolve the import, or include the file in the tsconfig`;
 const BOTH_KINDS = { dynamicImports: true };
 export const UNESTABLISHED_ONLY = { dynamicImports: false };
 const searchedFilesByRun = new WeakMap();
@@ -30,7 +30,7 @@ export function recordUnfollowedImportsInSearchedCode(files, project, snapshot, 
         for (const dynamicImport of dynamicImports)
             acc.recordGap(GAP_DYNAMIC_IMPORT, DYNAMIC_IMPORT_IN_SEARCHED_CODE, dynamicImport, sf, snapshot);
         for (const specifier of searched.unestablishedImports) {
-            acc.recordGap(GAP_UNESTABLISHED_IMPORT, unestablishedImportMessage(specifier.text), specifier, sf, snapshot);
+            acc.recordGap(GAP_UNESTABLISHED_IMPORT, unestablishedImportMessage(specifier.text, snapshot.toRepoPath(sf.path) ?? sf.fileName), specifier, sf, snapshot);
         }
         found ||= dynamicImports.length > 0 || searched.unestablishedImports.length > 0;
         pending.push(...searched.imports);

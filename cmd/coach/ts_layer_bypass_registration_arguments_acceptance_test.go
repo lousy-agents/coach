@@ -139,7 +139,6 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		Entry("an array reassigned after it is declared", tsChainReassignedFile),
 		Entry("an array spread into the call", tsChainSpreadFile),
 		Entry("an array a call returns", tsChainFromCallFile),
-		Entry("an array from an import that does not resolve", tsChainFromUnresolvedImportFile),
 		Entry("a handler cast to any", tsHandlerCastToAnyFile),
 		Entry("a handler declared any", tsHandlerDeclaredAnyFile),
 		Entry("a handler declared any, inside an array", tsHandlerAnyInArrayFile),
@@ -150,6 +149,19 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 		Entry("an array spread into a rest parameter written as an alias", tsSpreadIntoAliasedRestFile),
 		Entry("an unknown-typed handler into a rest parameter typed unknown", tsUnknownTypedHandlerIntoUnknownRestFile),
 	)
+
+	It("an array from an import that does not resolve is not searched and fails the strict flag, because the unestablished import is on the handler search path", func() {
+		repo := boundedBypassRepo(map[string]string{"pkg/handlers/users.ts": tsChainFromUnresolvedImportFile})
+
+		text, _, bypass, exitCode := scan(repo)
+
+		Expect(exitCode).To(Equal(3), "ts_reachability_unestablished_import_gap is an incompleteness cause the strict flag fails on (#1260): stdout: %.600s", text)
+		Expect(bypass).To(Equal("incomplete"))
+		Expect(string(text)).To(ContainSubstring("ts_reachability_unestablished_import_gap"))
+		Expect(string(text)).To(ContainSubstring(`a static import of "./not-there" in pkg/handlers/users.ts`), "%s", text)
+		Expect(string(text)).To(ContainSubstring("route handlers reachable through that import were not searched"))
+		Expect(string(text)).NotTo(ContainSubstring("no direct bypass found"), "%s", text)
+	})
 
 	It("reads a hook-named function in an HTTP client's options as an unsearched handler, as main does", func() {
 		repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": tsClientHookNamedOptionFile})

@@ -12,8 +12,8 @@ import type { ProjectSnapshot } from "./vfs.js";
 export const DYNAMIC_IMPORT_IN_SEARCHED_CODE =
   "a dynamic import() in the code searched for a route handler loads a module the search does not follow, so that handler's search is incomplete";
 
-export const unestablishedImportMessage = (specifier: string): string =>
-  `a static import of "${specifier}" in the code searched for a route handler resolves to no first-party file and names no built-in module or declared dependency, so the search never reads it and that handler's search is incomplete`;
+export const unestablishedImportMessage = (specifier: string, file: string): string =>
+  `a static import of "${specifier}" in ${file}, in the code searched for a route handler, resolves to no first-party file and names no built-in module or declared dependency, so route handlers reachable through that import were not searched and that handler's search is incomplete; repair or resolve the import, or include the file in the tsconfig`;
 
 /** What one file contributes to the code searched for a handler: the import() calls it holds, the files it imports statically,
  * and the value imports that name no file in the snapshot and no module the project establishes outside it. */
@@ -63,7 +63,7 @@ export function recordUnfollowedImportsInSearchedCode(
     const dynamicImports = kinds.dynamicImports ? searched.dynamicImports : [];
     for (const dynamicImport of dynamicImports) acc.recordGap(GAP_DYNAMIC_IMPORT, DYNAMIC_IMPORT_IN_SEARCHED_CODE, dynamicImport, sf, snapshot);
     for (const specifier of searched.unestablishedImports) {
-      acc.recordGap(GAP_UNESTABLISHED_IMPORT, unestablishedImportMessage(specifier.text), specifier, sf, snapshot);
+      acc.recordGap(GAP_UNESTABLISHED_IMPORT, unestablishedImportMessage(specifier.text, snapshot.toRepoPath(sf.path) ?? sf.fileName), specifier, sf, snapshot);
     }
     found ||= dynamicImports.length > 0 || searched.unestablishedImports.length > 0;
     pending.push(...searched.imports);
