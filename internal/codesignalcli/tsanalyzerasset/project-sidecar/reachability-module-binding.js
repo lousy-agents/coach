@@ -1,4 +1,5 @@
 import { enclosingImportDeclaration } from "./reachability-gaps.js";
+import { destructuredRequire, requiredWhole } from "./reachability-require-binding.js";
 /**
  * What a declaration binds from another module, or "local" for an `export { name }` of a binding in the same file, or undefined
  * when the declaration is not an import, a re-export or a `require` of a string literal. A type-only import binds no value, so
@@ -23,9 +24,6 @@ function bindingOf(declaration, ast) {
         return exportBinding(declaration, ast);
     const required = ast.isBindingElement(declaration) ? destructuredRequire(declaration, ast) : requiredWhole(declaration, ast);
     return required === undefined ? undefined : { binding: required, typeOnly: false };
-}
-function requiredWhole(declaration, ast) {
-    return ast.isVariableDeclaration(declaration) ? requireBinding(declaration.initializer, "=", ast) : undefined;
 }
 function exportedName(specifier) {
     return (specifier.propertyName ?? specifier.name).text;
@@ -52,19 +50,5 @@ function exportBinding(specifier, ast) {
     if (!ast.isStringLiteral(declaration.moduleSpecifier))
         return undefined;
     return { binding: { module: declaration.moduleSpecifier, exported: exportedName(specifier), reexport: true }, typeOnly: specifier.isTypeOnly || declaration.isTypeOnly };
-}
-function destructuredRequire(element, ast) {
-    const pattern = element.parent;
-    const declaration = pattern.parent;
-    if (!ast.isObjectBindingPattern(pattern) || !ast.isVariableDeclaration(declaration) || element.dotDotDotToken !== undefined)
-        return undefined;
-    const requested = element.propertyName ?? element.name;
-    return requested !== undefined && ast.isIdentifier(requested) ? requireBinding(declaration.initializer, requested.text, ast) : undefined;
-}
-function requireBinding(initializer, exported, ast) {
-    if (initializer === undefined || !ast.isCallExpression(initializer) || !ast.isIdentifier(initializer.expression) || initializer.expression.text !== "require")
-        return undefined;
-    const [module] = initializer.arguments;
-    return module !== undefined && initializer.arguments.length === 1 && ast.isStringLiteral(module) ? { module, exported, reexport: false } : undefined;
 }
 //# sourceMappingURL=reachability-module-binding.js.map
