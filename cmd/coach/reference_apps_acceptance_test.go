@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -16,45 +15,7 @@ import (
 // The reference applications under testdata/reference-apps are team-written Express and Fastify apps, each with one planted
 // layer bypass (#1262, gate 1). Each app's expected.json is the single record of what Coach reports for it; this spec reads it
 // and checks a scan against it, so a value lives in one place. Nothing is installed into the app: the only package beside it
-// is this repository's own TypeScript compiler, copied from js/semantics as every real-compiler spec does. The @prisma/client
-// the sink matcher needs is the app's committed vendor/prisma-client, which the sidecar serves from its own package.json.
-const referenceAppsRoot = "../../testdata/reference-apps"
-
-const referenceAppUnreadHandlerGap = "ts_reachability_unresolved_handler_gap"
-
-const referenceAppStrictExemptionLine = "the strict flag did not fail on unread route handlers in this release"
-
-type referenceAppExpectation struct {
-	MeasuredOnMain struct {
-		ProjectCoverageComplete       bool `json:"project_coverage_complete"`
-		RouteRegistrations            int  `json:"route_registrations"`
-		RouteRegistrationsSearched    int  `json:"route_registrations_searched"`
-		Signals                       int  `json:"signals"`
-		ExitDefault                   int  `json:"exit_default"`
-		ExitFailOnIncompleteCoverage  int  `json:"exit_fail_on_incomplete_coverage"`
-		StrictExceptionLinePrinted    bool `json:"strict_exception_line_printed"`
-		UnreadRegistrationsGapEntries int  `json:"unread_registration_gaps"`
-	} `json:"measured_on_main"`
-	ExpectedFinding struct {
-		SemanticKey string `json:"semantic_key"`
-		Source      struct {
-			Handler string `json:"handler"`
-		} `json:"source"`
-	} `json:"expected_finding"`
-	KnownMiss struct {
-		Reason string `json:"reason"`
-	} `json:"known_miss"`
-	Status string `json:"status"`
-}
-
-func readReferenceAppExpectation(app string) referenceAppExpectation {
-	GinkgoHelper()
-	data, err := os.ReadFile(filepath.Join(referenceAppsRoot, app, "expected.json"))
-	Expect(err).NotTo(HaveOccurred())
-	var expectation referenceAppExpectation
-	Expect(json.Unmarshal(data, &expectation)).To(Succeed())
-	return expectation
-}
+// is this repository's own TypeScript compiler, copied from js/semantics as every real-compiler spec does.
 
 // materializedReferenceApp commits the app with every .fixture suffix removed, as its README says, and copies in the
 // repository's TypeScript compiler. Like every ts-project-backend spec, it skips where that compiler is absent (the verify
@@ -85,13 +46,7 @@ func materializedReferenceApp(app string) string {
 	return repo
 }
 
-type referenceAppScan struct {
-	report                  *codesignal.Report
-	text, strictText        string
-	defaultExit, strictExit int
-}
-
-func scanReferenceApp(repo string) referenceAppScan {
+func observeReferenceApp(repo string) referenceAppObservation {
 	GinkgoHelper()
 	args := []string{"--project-config", ".lousy-agents/coach.json", "--project-language", "typescript", "--no-interactive"}
 	jsonOut, stderr, _ := runCoachCodesignalBaselineRaw(repo, append(args, "--format=json")...)
@@ -99,46 +54,59 @@ func scanReferenceApp(repo string) referenceAppScan {
 	strictText, _, strictExit := runCoachCodesignalBaselineRaw(repo, append(args, "--format=text", "--fail-on-incomplete-coverage")...)
 	report := decodeCoachReport(jsonOut)
 	Expect(report.ProjectCoverage).NotTo(BeNil(), "stderr: %s\n%.600s", stderr, jsonOut)
-	return referenceAppScan{report: report, text: string(text), strictText: string(strictText), defaultExit: defaultExit, strictExit: strictExit}
+	return referenceAppObservationFrom(report, string(text), string(strictText), defaultExit, strictExit)
 }
 
-var _ = Describe("The reference applications read as their expected.json records (#1262, gate 1)", Label("ts-project-backend"), func() {
-	DescribeTable("reads the coverage, the route registrations, the exits and the known miss that expected.json records",
+func referenceAppObservationFrom(report *codesignal.Report, text, strictText string, defaultExit, strictExit int) referenceAppObservation {
+	coverage := report.ProjectCoverage
+	var causeCodes, changeSources []string
+	for _, diagnostic := range coverage.Diagnostics {
+		causeCodes = append(causeCodes, string(diagnostic.Code))
+	}
+	for _, change := range report.ProjectChanges {
+		changeSources = append(changeSources, change.MachineEvidence["source"])
+	}
+	return referenceAppObservation{
+		ProjectCoverageComplete:    coverage.Complete,
+		RouteRegistrations:         coverage.Counts["route_registrations"],
+		RouteRegistrationsSearched: coverage.Counts["route_registrations_searched"],
+		Signals:                    len(report.Signals),
+		DefaultExit:                defaultExit,
+		StrictExit:                 strictExit,
+		CoverageCauses:             coverageCauseCounts(causeCodes),
+		Text:                       text,
+		StrictText:                 strictText,
+		ReportedChangeSources:      changeSources,
+	}
+}
+
+func referenceAppEntries() []TableEntry {
+	names, err := referenceAppNames()
+	if err != nil {
+		return nil
+	}
+	entries := make([]TableEntry, 0, len(names))
+	for _, name := range names {
+		entries = append(entries, Entry(name, name))
+	}
+	return entries
+}
+
+var _ = Describe("The reference applications read as their expected.json records (#1262, gate 1)", func() {
+	It("holds the Express and Fastify apps, and a table entry for each app directory", func() {
+		names, err := referenceAppNames()
+		Expect(err).NotTo(HaveOccurred())
+		Expect(names).To(ContainElements("express", "fastify"))
+	})
+
+	DescribeTable("a scan of the materialized app is held to measured_on_main, with the planted bypass listed as a known miss",
+		Label("ts-project-backend"),
 		func(app string) {
-			expected := readReferenceAppExpectation(app)
-			measured := expected.MeasuredOnMain
-			scan := scanReferenceApp(materializedReferenceApp(app))
-			coverage := scan.report.ProjectCoverage
-
-			Expect(coverage.Complete).To(Equal(measured.ProjectCoverageComplete), "%+v", coverage.Diagnostics)
-			Expect(coverage.Counts["route_registrations"]).To(Equal(measured.RouteRegistrations), "%+v", coverage.Counts)
-			Expect(coverage.Counts["route_registrations_searched"]).To(Equal(measured.RouteRegistrationsSearched), "%+v", coverage.Counts)
-			unread := 0
-			for _, diagnostic := range coverage.Diagnostics {
-				if string(diagnostic.Code) == referenceAppUnreadHandlerGap {
-					unread++
-				}
-			}
-			Expect(unread).To(Equal(measured.UnreadRegistrationsGapEntries), "every unread registration is named: %+v", coverage.Diagnostics)
-			Expect(scan.report.Signals).To(HaveLen(measured.Signals))
-			Expect(scan.defaultExit).To(Equal(measured.ExitDefault), "%s", scan.text)
-			Expect(scan.strictExit).To(Equal(measured.ExitFailOnIncompleteCoverage), "%s", scan.strictText)
-			if measured.StrictExceptionLinePrinted {
-				Expect(scan.strictText).To(ContainSubstring(referenceAppStrictExemptionLine))
-			} else {
-				Expect(scan.strictText).NotTo(ContainSubstring(referenceAppStrictExemptionLine))
-			}
-			if !measured.ProjectCoverageComplete {
-				Expect(scan.text).NotTo(MatchRegexp(`(?m)^No active CodeSignal findings\.$`), "no unqualified all-clear on incomplete coverage: %s", scan.text)
-			}
-
-			Expect(expected.Status).To(Equal("known_miss"))
-			Expect(expected.KnownMiss.Reason).NotTo(BeEmpty(), "the miss is listed with its reason")
-			for _, change := range scan.report.ProjectChanges {
-				Expect(change.MachineEvidence["source"]).NotTo(HaveSuffix(expected.ExpectedFinding.Source.Handler), "the planted bypass is a known miss: if it is reported, update expected.json: %+v", change)
-			}
+			expected, err := loadReferenceAppExpectation(filepath.Join(referenceAppsRoot, app))
+			Expect(err).NotTo(HaveOccurred())
+			observed := observeReferenceApp(materializedReferenceApp(app))
+			Expect(referenceAppDeviations(expected, observed)).To(BeEmpty())
 		},
-		Entry("Express", "express"),
-		Entry("Fastify", "fastify"),
+		referenceAppEntries(),
 	)
 })

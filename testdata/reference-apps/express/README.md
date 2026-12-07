@@ -22,11 +22,10 @@ Coach reads the repository's git history, so the copy must be a repository.
 
 ```sh
 find . -name '*.fixture' -exec sh -c 'mv "$1" "${1%.fixture}"' _ {} \;
-npm ci --ignore-scripts
 git init -q && git add -A && git -c user.name=fixture -c user.email=fixture@example.invalid commit -q -m baseline
 ```
 
-The measured state is `npm ci --ignore-scripts` from the committed `package-lock.json.fixture` (materialized as `package-lock.json`). The lockfile pins the `@prisma/client` file dependency and the framework packages, so the install is reproducible.
+The measured state needs no install of the app's dependencies. Coach skips every `node_modules` directory; the sidecar serves the committed `vendor/prisma-client` at a virtual `node_modules/@prisma/client` from its own `package.json`, so the sink resolves with or without an install, and the only installed package the measurement depends on is the TypeScript compiler. `package-lock.json.fixture` is kept so a reader can install the app and run `tsc` on it; the measurement does not depend on that install.
 
 ## Run
 
@@ -40,28 +39,30 @@ coach codesignal --baseline --project-config .lousy-agents/coach.json --project-
 
 `expected.json` records the comparable identity as the `semantic_key`: `architecture.layer_bypass:services:file:src/routes/users.ts#exportUsersHandler->(PrismaClient).findMany`. The anchors are zero-width, so the line fields are informative only.
 
-## Measured on main (9ea6c36d)
+## Measured on main (2960327e)
 
-Measured 2026-12-05 against the fixture as committed, materialized as above, with the `@prisma/client` file dependency in place.
+Measured 2026-12-07 against the fixture as committed, materialized as above, with this repository's TypeScript compiler as the only package beside it. `cmd/coach/reference_apps_acceptance_test.go` holds each scan to `expected.json`'s `measured_on_main`, and fails when a key there is missing.
 
 | Measure | Result |
 | --- | --- |
-| Project coverage | complete |
-| `route_registrations` | 6 |
+| Project coverage | incomplete |
+| Causes | `ts_reachability_framework_types_unavailable` (once, naming `src/app/app.ts`), `ts_reachability_no_route_sources` (once) |
+| `route_registrations` | 7 |
 | `route_registrations_searched` | absent (0) |
-| Entered / N | 0 / 6 |
 | `architecture.layer_bypass` findings | 0 |
-| Exit with `--fail-on-incomplete-coverage` | 0 |
+| Exit, default and with `--fail-on-incomplete-coverage` | 0 |
+| Strict-flag exemption line | printed |
+| Unqualified "No active CodeSignal findings." | not printed |
 
 ### Known miss
 
-The planted bypass is not reported. The project reports complete, and no diagnostic names the handler or the sink. A local `App` interface with the same route and sink shape is reported, so the miss depends on the Express receiver type, not on the sink.
+The planted bypass is not reported. Route handlers on Express apps are not read in this release, because the framework's types are not visible to the analysis, and Coach says so: it reports the layer-bypass search incomplete and prints no all-clear. `--fail-on-incomplete-coverage` exits 0 for that cause and prints a line saying the flag did not fail on it. Coach skips every `node_modules` directory; the sidecar serves the committed `vendor/prisma-client` at a virtual `node_modules/@prisma/client` from its own `package.json`, so the sink resolves with or without an install, and the only installed package the measurement depends on is the TypeScript compiler.
 
-## Expected after #1192
+### History: before #1192
 
-After #1192, Coach names the cause for this app: route handlers on Express apps are not read in this release, because the framework's types are not visible to the analysis. Coach reports the layer-bypass search incomplete and names the unread registrations. `--fail-on-incomplete-coverage` exits 0 for that cause and prints a line saying the flag did not fail on it. The planted bypass stays a known miss. `expected.json` holds the measured state on main and the target state after the next-release items, which is not yet measured.
+Before #1192, #1226 and #1265, main reported coverage complete with 6 route registrations and no cause, so the miss was silent. `expected.json` keeps those numbers in `measured_before_1192`; no spec reads that block.
 
 ## Caveats
 
 - `vendor/prisma-client/` stands in for `@prisma/client`, because the real client needs generated code. `package.json` declares it as `"@prisma/client": "file:./vendor/prisma-client"`. `npm install` links it at `node_modules/@prisma/client`, so `tsc -p tsconfig.json` resolves the import with no `paths` alias and exits 0. It sits outside every declared layer, so no layer rule applies to it. Coach's sidecar resolves the same package from the stand-in's own `package.json` (`name: "@prisma/client"`), which is what the sink matcher requires. A `paths` alias to `vendor/` also makes `tsc` pass, but it stops the sidecar from recognizing `PrismaClient` as the sink, so a local-receiver sanity variant is not reported.
-- The report counts 6 route registrations. Five are route calls: four on `usersRouter` (`get "/"`, `post "/"`, `get "/export"`, `get "/:id"`) and one on `app` (`get "/health"`). The sixth is the router mount `app.use("/users", usersRouter)`. Removing that line in a scratch copy drops N to 5. Removing `app.use(express.json())`, `app.use(cors())`, or `app.use(errorHandler)` leaves N at 6, so those are not counted. The sidecar counts a `use` call whose first argument is a route path (`js/semantics/src/project-sidecar/reachability-unentered-registrations.ts`). Do not read the 6 as the number of routes in the app: it mixes four route calls with one mount.
+- The report counts 7 route registrations. Five are route calls: four on `usersRouter` (`get "/"`, `post "/"`, `get "/export"`, `get "/:id"`) and one on `app` (`get "/health"`). The other two are `use` calls that hand over a route or a function: the router mount `app.use("/users", usersRouter)` and `app.use(errorHandler)`. Removing either line in a scratch copy drops N by one; `app.use(express.json())` and `app.use(cors())` are not counted, because each hands over the result of a call to package code. Do not read the 7 as the number of routes in the app.
