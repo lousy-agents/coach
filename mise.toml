@@ -1,4 +1,4 @@
-min_version = "2026.12.3"
+min_version = "2026.12.5"
 
 [settings]
 experimental = true
@@ -143,10 +143,29 @@ description = "Run the real TS sidecar integration specs (verify already ran the
 depends = ["project-sidecar-build"]
 run = "go test -race ./pkg/projectmodel/... -run Acceptance -ginkgo.label-filter=ts-sidecar-integration -ginkgo.fail-on-empty"
 
+# Split into shards because the labelled specs are ~1,400 CPU-bound specs that Ginkgo runs one after another in one
+# process, which took 17-21 minutes in CI. CI runs each shard on its own runner (the matrix in ci.yml); mise runs them
+# side by side locally, which on a 4-core machine is no faster than serial. The layer and project shards focus on
+# file-name prefixes and the rest shard skips exactly those, so each spec file runs in one shard; a validationtasks spec
+# checks that partition.
 [tasks.ts-project-backend-acceptance]
-description = "Run cmd/coach and internal/codesignalcli's TS-dependent acceptance specs (coach#326 Task 3's remaining CI gap) against this repo's own installed js/semantics TypeScript compiler"
+description = "Run cmd/coach and internal/codesignalcli's TS-dependent acceptance specs (coach#326 Task 3's remaining CI gap) against this repo's own installed js/semantics TypeScript compiler, as three parallel shards"
+depends = ["ts-project-backend-shard-layer", "ts-project-backend-shard-project", "ts-project-backend-shard-rest"]
+
+[tasks.ts-project-backend-shard-layer]
+description = "ts-project-backend-acceptance shard: cmd/coach's ts_layer_bypass_ spec files"
 depends = ["js-install"]
-run = "go test -race -timeout 25m ./cmd/coach/... ./internal/codesignalcli -run Acceptance -ginkgo.label-filter=ts-project-backend -ginkgo.fail-on-empty"
+run = "go test -race -timeout 35m ./cmd/coach/... -run Acceptance -ginkgo.label-filter=ts-project-backend -ginkgo.fail-on-empty -ginkgo.focus-file=ts_layer_bypass_"
+
+[tasks.ts-project-backend-shard-project]
+description = "ts-project-backend-acceptance shard: cmd/coach's project_ and unsupported_typescript_ spec files"
+depends = ["js-install"]
+run = "go test -race -timeout 35m ./cmd/coach/... -run Acceptance -ginkgo.label-filter=ts-project-backend -ginkgo.fail-on-empty -ginkgo.focus-file=/project_ -ginkgo.focus-file=/unsupported_typescript_"
+
+[tasks.ts-project-backend-shard-rest]
+description = "ts-project-backend-acceptance shard: every other cmd/coach spec file, and internal/codesignalcli"
+depends = ["js-install"]
+run = "go test -race -timeout 35m ./cmd/coach/... ./internal/codesignalcli -run Acceptance -ginkgo.label-filter=ts-project-backend -ginkgo.fail-on-empty -ginkgo.skip-file=ts_layer_bypass_ -ginkgo.skip-file=/project_ -ginkgo.skip-file=/unsupported_typescript_"
 
 [tasks.foreign-clone-snapshot-acceptance]
 description = "Run the GoReleaser snapshot foreign-repository TypeScript scan (AC-REL-1); not part of ts-project-backend"

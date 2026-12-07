@@ -17,7 +17,7 @@ var _ = Describe("The verdict for a diff whose unanalysed files are all in langu
 			stdout, stderr, exitCode := runCoachCodesignalRaw(repo, base)
 
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
-			Expect(string(stdout)).To(ContainSubstring("No active CodeSignal findings"), "%.600s", stdout)
+			Expect(string(stdout)).To(ContainSubstring("Nothing Coach analyses changed"), "%.600s", stdout)
 			Expect(string(stdout)).NotTo(ContainSubstring("incomplete"), "%.600s", stdout)
 		})
 	})

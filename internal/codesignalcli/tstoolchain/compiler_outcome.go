@@ -47,7 +47,7 @@ func compilerCheckFromAggregate(aggregate compilerAggregate) projectreadiness.Ch
 	case projectreadiness.GapTypescriptVersionMismatch:
 		unsupported, _ := aggregate.firstOfClass(ClassUnsupported)
 		check := mismatchCompilerCheck(unsupported.Version)
-		check.DeclaredVersion = aggregate.namedDeclaration()
+		check.DeclaredVersion = shownValue(aggregate.namedDeclaration())
 		check.Detail = UnsupportedTypescriptGuidance(check.DeclaredVersion, check.FoundVersion, manifestReasonOf(aggregate))
 		return check
 	default:
@@ -56,7 +56,7 @@ func compilerCheckFromAggregate(aggregate compilerAggregate) projectreadiness.Ch
 }
 
 func passingCompilerCheck(aggregate compilerAggregate) projectreadiness.Check {
-	check := projectreadiness.Check{State: projectreadiness.Pass, Version: aggregate.Winner.Version}
+	check := projectreadiness.Check{State: projectreadiness.Pass, Version: aggregate.Winner.Version, RefusedProject: refusalsOf(aggregate.project.refusals)}
 	if mismatches := aggregate.declarationMismatches(); len(mismatches) > 0 {
 		check.Code = projectreadiness.WarnCompilerDeclarationMismatch
 		check.DeclarationOrigin = DeclarationOriginManifest
@@ -70,7 +70,7 @@ func mismatchCompilerCheck(found string) projectreadiness.Check {
 		State:             projectreadiness.Fail,
 		Code:              projectreadiness.GapTypescriptVersionMismatch,
 		ExpectedVersion:   NewestSupportedTypescriptVersion(),
-		FoundVersion:      found,
+		FoundVersion:      shownValue(found),
 		SupportedVersions: SupportedTypescriptVersionsCopy(),
 	}
 }
@@ -102,10 +102,10 @@ func missingCompilerCheck(found, declared string) projectreadiness.Check {
 		State:           projectreadiness.Fail,
 		Code:            projectreadiness.GapTypescriptCompilerMissing,
 		ExpectedVersion: NewestSupportedTypescriptVersion(),
-		DeclaredVersion: declared,
+		DeclaredVersion: shownValue(declared),
 	}
 	if found != "" {
-		check.FoundVersion = found
+		check.FoundVersion = shownValue(found)
 	}
 	return check
 }

@@ -1,7 +1,8 @@
 import { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import { canonicalizeCallGraph, canonicalizeReachabilityFacts } from "./reachability-canonical.js";
-import { isRouteRegistrationCall, processRouteRegistration } from "./reachability-routes.js";
-import { isUnenteredRegistrationCall } from "./reachability-unentered-registrations.js";
+import { recordUnavailableFrameworkTypes } from "./reachability-framework-types.js";
+import { GAP_STANDARD_LIBRARY } from "./reachability-registry.js";
+import { collectRouteRegistrations } from "./reachability-route-collection.js";
 import { isTypeScriptSourcePath } from "./source-extensions.js";
 export { canonicalizeCallGraph, canonicalizeReachabilityFacts };
 /**
@@ -34,8 +35,11 @@ export function extractReachabilityForProject(project, snapshot, alreadyVisited,
         const sf = project.program.getSourceFile(virtualPath) ?? project.program.getSourceFile(canonicalVirtual);
         if (!sf)
             continue;
+        recordUnavailableFrameworkTypes(sf, project, snapshot, acc, compiler);
         collectRouteRegistrations(sf, project, snapshot, acc, compiler);
     }
+    if (acc.undecidedRegistrations > 0 && lacksStandardLibrary(project))
+        acc.diagnostics.push({ code: GAP_STANDARD_LIBRARY, message: STANDARD_LIBRARY_MESSAGE });
     return {
         callGraph: acc.callGraph,
         facts: acc.facts,
@@ -47,17 +51,10 @@ export function extractReachabilityForProject(project, snapshot, alreadyVisited,
         uncleanSources: [...acc.uncleanSources],
     };
 }
-function collectRouteRegistrations(sf, project, snapshot, acc, compiler) {
-    const { ast } = compiler;
-    const visit = (node) => {
-        if (ast.isCallExpression(node) && isRouteRegistrationCall(node, project, compiler)) {
-            processRouteRegistration(node, sf, project, snapshot, acc, compiler);
-        }
-        else if (ast.isCallExpression(node) && isUnenteredRegistrationCall(node, project, compiler)) {
-            acc.recordRegistration();
-        }
-        node.forEachChild(visit);
-    };
-    visit(sf);
+const STANDARD_LIBRARY_MESSAGE = "standard library types were not available, so route handler forms that depend on them were not judged";
+/** The checker reports one global diagnostic, code 2318, for each global type it cannot find; Array is among them with no library. */
+const CANNOT_FIND_GLOBAL_TYPE = 2318;
+function lacksStandardLibrary(project) {
+    return project.program.getGlobalDiagnostics().some((diagnostic) => diagnostic.code === CANNOT_FIND_GLOBAL_TYPE);
 }
 //# sourceMappingURL=reachability.js.map

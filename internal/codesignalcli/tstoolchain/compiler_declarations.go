@@ -22,7 +22,7 @@ func (a compilerAggregate) declarationMismatches() []projectreadiness.Declaratio
 		if projectWon && !IsExactVersion(declaration.declared) {
 			continue
 		}
-		mismatches = append(mismatches, projectreadiness.DeclarationMismatch{Root: declaration.root, Declared: declaration.declared})
+		mismatches = append(mismatches, projectreadiness.DeclarationMismatch{Root: declaration.root, Declared: shownValue(declaration.declared)})
 	}
 	return mismatches
 }

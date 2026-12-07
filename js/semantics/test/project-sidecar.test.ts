@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, test } from "node:test";
 import { createVirtualFileSystem } from "typescript/unstable/fs";
@@ -193,6 +194,7 @@ describe("analyzeProject compiler constructor", () => {
         api: FakeApi as unknown as typeof import("typescript/unstable/sync").API,
         symbolFlags: {} as typeof import("typescript/unstable/sync").SymbolFlags,
         typeFlags: {} as typeof import("typescript/unstable/sync").TypeFlags,
+        signatureKind: {} as typeof import("typescript/unstable/sync").SignatureKind,
         ast: {} as typeof import("typescript/unstable/ast"),
         createVirtualFileSystem,
       },
@@ -313,6 +315,25 @@ describe("--compiler-module", () => {
         `native-startup error must not embed the executable path: ${response.error?.message}`,
       );
       assert.ok(!rawLine.includes(nativeDest), `serialized sidecar line must not embed the executable path: ${rawLine}`);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a resolved compiler whose package.json is a FIFO degrades to a structured error instead of blocking", { timeout: 30_000 }, async () => {
+    const { root, packageDir } = setupAlternateCompiler({ includeNativePackage: true });
+    try {
+      const pkgJsonPath = join(packageDir, "package.json");
+      rmSync(pkgJsonPath);
+      execFileSync("mkfifo", [pkgJsonPath]);
+      const { response, exitCode } = await runSidecar(
+        { files: aliasImportSnapshot() },
+        undefined,
+        analyzerArgs(packageDir, nativePackageDir(root)),
+      );
+      assert.equal(exitCode, 0, JSON.stringify(response));
+      assert.match(response.error?.message ?? "", /could not read the resolved TypeScript compiler's package\.json/, JSON.stringify(response));
+      assert.equal(response.coverage.complete, false, JSON.stringify(response.coverage));
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -1600,31 +1621,263 @@ describe("TS reachability", () => {
     assert.equal(facts[0]?.sink, "(PrismaClient).findMany", JSON.stringify(facts));
   });
 
-  test("a non-identifier handler (inline arrow) is an explicit gap, not silence", async () => {
+  const inlineHandlerApp = (registrations: string[]): WireFile[] => [
+    reachabilityTsconfig(),
+    ...prismaPackageFiles(),
+    file(
+      "src/db.ts",
+      [`import { PrismaClient } from "@prisma/client";`, `export const prisma = new PrismaClient();`, ``].join("\n"),
+    ),
+    file(
+      "src/app.ts",
+      [
+        `import { prisma } from "./db";`,
+        `interface Handler {`,
+        `  (req: unknown, res: unknown): void | Promise<void>;`,
+        `}`,
+        `interface App {`,
+        `  get(path: string, handler: Handler): void;`,
+        `  post(path: string, handler: Handler): void;`,
+        `}`,
+        `declare const app: App;`,
+        `declare const controller: { list: Handler };`,
+        `function loadUsers(): Promise<unknown[]> {`,
+        `  return prisma.user.findMany();`,
+        `}`,
+        ...registrations,
+        ``,
+      ].join("\n"),
+    ),
+  ];
+
+  test("an inline arrow handler is searched like a named one, under a source id naming its registration", async () => {
+    const { response, exitCode } = await runSidecar({
+      files: inlineHandlerApp([
+        `app.get("/a", async (req, res) => {`,
+        `  await prisma.user.findMany();`,
+        `  console.log(req, res);`,
+        `});`,
+      ]),
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+    assert.equal(response.error, undefined, JSON.stringify(response));
+
+    const facts = response.reachability_facts ?? [];
+    assert.equal(facts.length, 1, JSON.stringify(response));
+    assert.equal(facts[0]?.source, "file:src/app.ts#get /a", JSON.stringify(facts));
+    assert.equal(facts[0]?.sink, "(PrismaClient).findMany", JSON.stringify(facts));
+    assert.ok(
+      !response.coverage.diagnostics?.some((d) => d.code === "ts_reachability_unresolved_handler_gap"),
+      JSON.stringify(response.coverage),
+    );
+  });
+
+  test("an inline handler is searched wherever a registration carries it, and a templated route is named by its leading text", async () => {
     const { response, exitCode } = await runSidecar({
       files: [
         reachabilityTsconfig(),
         ...prismaPackageFiles(),
-        file(
-          "src/db.ts",
-          [`import { PrismaClient } from "@prisma/client";`, `export const prisma = new PrismaClient();`, ``].join("\n"),
-        ),
+        file("src/db.ts", [`import { PrismaClient } from "@prisma/client";`, `export const prisma = new PrismaClient();`, ``].join("\n")),
         file(
           "src/app.ts",
           [
             `import { prisma } from "./db";`,
+            `type Handler = (req: unknown, res: unknown) => void | Promise<void>;`,
             `interface App {`,
-            `  get(path: string, handler: (req: unknown, res: unknown) => void): void;`,
+            `  get(path: string, ...handlers: Array<Handler | Handler[]>): void;`,
             `}`,
             `declare const app: App;`,
-            `app.get("/a", async (req, res) => {`,
-            `  await prisma.user.findMany();`,
-            `  console.log(req, res);`,
-            `});`,
+            `function auth(req: unknown, res: unknown): void {}`,
+            `declare const id: string;`,
+            `app.get("/array", [auth, async (req, res) => { await prisma.user.findMany(); }]);`,
+            `app.get("/middleware", auth, async (req, res) => { await prisma.user.findMany(); });`,
+            `app.get(\`/users/\${id}\`, async (req, res) => { await prisma.user.findMany(); });`,
             ``,
           ].join("\n"),
         ),
       ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    const sources = (response.reachability_facts ?? []).map((f) => f.source).sort();
+    assert.deepEqual(
+      sources,
+      ["file:src/app.ts#get /array", "file:src/app.ts#get /middleware", "file:src/app.ts#get /users/${…}"],
+      JSON.stringify(response.reachability_facts),
+    );
+    assert.ok(
+      !response.coverage.diagnostics?.some((d) => d.code === "ts_reachability_unresolved_handler_gap"),
+      JSON.stringify(response.coverage),
+    );
+  });
+
+  test("an inline function expression handler is searched, and an expression-bodied arrow is searched too", async () => {
+    const { response, exitCode } = await runSidecar({
+      files: inlineHandlerApp([
+        `app.post("/a", function (req, res) {`,
+        `  void prisma.user.findMany();`,
+        `  console.log(req, res);`,
+        `});`,
+        `app.get("/b", () => prisma.user.findMany().then(() => undefined));`,
+      ]),
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    const sources = (response.reachability_facts ?? []).map((f) => f.source).sort();
+    assert.deepEqual(sources, ["file:src/app.ts#get /b", "file:src/app.ts#post /a"], JSON.stringify(response.reachability_facts));
+  });
+
+  test("a named function expression is identified by its registration, so it cannot collide with a declaration of the same name", async () => {
+    const { response, exitCode } = await runSidecar({
+      files: inlineHandlerApp([
+        `function list(req: unknown, res: unknown): void {`,
+        `  console.log(req, res);`,
+        `}`,
+        `app.get("/a", function list(req, res) {`,
+        `  void prisma.user.findMany();`,
+        `  console.log(req, res);`,
+        `});`,
+        `app.get("/b", list);`,
+      ]),
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    const sources = (response.reachability_facts ?? []).map((f) => f.source);
+    assert.deepEqual(sources, ["file:src/app.ts#get /a"], JSON.stringify(response.reachability_facts));
+  });
+
+  test("an inline handler's id names no line, so lines added above it, or inside its registration, leave it unchanged", async () => {
+    const { response, exitCode } = await runSidecar({
+      files: inlineHandlerApp([
+        `// a comment above the registration`,
+        `app.get(`,
+        `  "/a",`,
+        ``,
+        `  (req, res) => {`,
+        `    void prisma.user.findMany();`,
+        `    console.log(req, res);`,
+        `  },`,
+        `);`,
+      ]),
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    const sources = (response.reachability_facts ?? []).map((f) => f.source);
+    assert.deepEqual(sources, ["file:src/app.ts#get /a"], JSON.stringify(response.reachability_facts));
+  });
+
+  test("two inline handlers registered for the same route in one file are both searched", async () => {
+    const { response, exitCode } = await runSidecar({
+      files: inlineHandlerApp([
+        `app.get("/a", (req, res) => {`,
+        `  void prisma.user.findMany();`,
+        `  console.log(req, res);`,
+        `});`,
+        `app.get("/a", (req, res) => {`,
+        `  void prisma.user.findMany();`,
+        `  console.log(req, res);`,
+        `});`,
+      ]),
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    const sources = (response.reachability_facts ?? []).map((f) => f.source).sort();
+    assert.deepEqual(sources, ["file:src/app.ts#get /a", "file:src/app.ts#get /a (2)"], JSON.stringify(response.reachability_facts));
+  });
+
+  test("the same inline route registered in two files is the first of its kind in each", async () => {
+    const { response, exitCode } = await runSidecar({
+      files: [
+        ...inlineHandlerApp([`app.get("/a", () => prisma.user.findMany().then(() => undefined));`]),
+        file(
+          "src/other.ts",
+          [
+            `import { prisma } from "./db";`,
+            `interface App {`,
+            `  get(path: string, handler: () => unknown): void;`,
+            `}`,
+            `declare const app: App;`,
+            `app.get("/a", () => prisma.user.findMany().then(() => undefined));`,
+            ``,
+          ].join("\n"),
+        ),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    const sources = (response.reachability_facts ?? []).map((f) => f.source).sort();
+    assert.deepEqual(sources, ["file:src/app.ts#get /a", "file:src/other.ts#get /a"], JSON.stringify(response.reachability_facts));
+  });
+
+  test("an inline handler inserted above another for the same route renumbers the one below it", async () => {
+    const original = [`app.get("/a", () => prisma.user.findMany().then(() => undefined));`];
+    const inserted = [`app.get("/a", () => undefined);`, ...original];
+    const sources = async (registrations: string[]) => {
+      const { response, exitCode } = await runSidecar({ files: inlineHandlerApp(registrations) });
+      assert.equal(exitCode, 0, JSON.stringify(response));
+      return (response.reachability_facts ?? []).map((f) => f.source);
+    };
+
+    assert.deepEqual(await sources(original), ["file:src/app.ts#get /a"]);
+    assert.deepEqual(await sources(inserted), ["file:src/app.ts#get /a (2)"]);
+  });
+
+  test("the receiver is not part of an inline handler's id, so two receivers registering one route share a counter", async () => {
+    const { response, exitCode } = await runSidecar({
+      files: inlineHandlerApp([
+        `declare const admin: App;`,
+        `app.get("/a", () => prisma.user.findMany().then(() => undefined));`,
+        `admin.get("/a", () => prisma.user.findMany().then(() => undefined));`,
+      ]),
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    const sources = (response.reachability_facts ?? []).map((f) => f.source).sort();
+    assert.deepEqual(sources, ["file:src/app.ts#get /a", "file:src/app.ts#get /a (2)"], JSON.stringify(response.reachability_facts));
+  });
+
+  test("a handler held in a const is searched under its name, and one returned by a call is an unresolved handler", async () => {
+    const { response, exitCode } = await runSidecar({
+      files: inlineHandlerApp([
+        `const bound: Handler = async (req, res) => {`,
+        `  await prisma.user.findMany();`,
+        `  console.log(req, res);`,
+        `};`,
+        `declare function wrap(handler: Handler): Handler;`,
+        `app.get("/a", bound);`,
+        `app.get("/b", wrap(async (req, res) => {`,
+        `  await prisma.user.findMany();`,
+        `  console.log(req, res);`,
+        `}));`,
+      ]),
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.deepEqual((response.reachability_facts ?? []).map((f) => f.source), ["file:src/app.ts#bound"], JSON.stringify(response.reachability_facts));
+    const gaps = (response.coverage.diagnostics ?? []).filter((d) => d.code === "ts_reachability_unresolved_handler_gap");
+    assert.equal(gaps.length, 1, JSON.stringify(response.coverage));
+  });
+
+  test("an inline handler that calls a local helper is bounded like a named handler, not an unresolved handler", async () => {
+    const { response, exitCode } = await runSidecar({
+      files: inlineHandlerApp([
+        `app.get("/a", async (req, res) => {`,
+        `  await loadUsers();`,
+        `  console.log(req, res);`,
+        `});`,
+      ]),
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+
+    assert.equal(response.reachability_facts, undefined, JSON.stringify(response.reachability_facts));
+    const codes = (response.coverage.diagnostics ?? []).map((d) => d.code);
+    assert.ok(codes.includes("ts_reachability_local_call_not_followed_gap"), JSON.stringify(response.coverage));
+    assert.ok(!codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(response.coverage));
+  });
+
+  test("a handler that is neither inline nor a named function (a member access) is an explicit gap, not silence", async () => {
+    const { response, exitCode } = await runSidecar({
+      files: inlineHandlerApp([`app.get("/a", controller.list);`]),
     });
     assert.equal(exitCode, 0, JSON.stringify(response));
     assert.equal(response.error, undefined, JSON.stringify(response));
@@ -1667,7 +1920,7 @@ describe("TS reachability", () => {
     );
   });
 
-  test("every handler a registration carries is searched or counted: a named one in an array resolves, an options object and an inline one in an array are each a gap", async () => {
+  test("every handler a registration carries is searched or counted: a named one in an array resolves, an options object and a member access in an array are each a gap", async () => {
     const { response } = await runSidecar({
       files: [
         reachabilityTsconfig(),
@@ -1686,7 +1939,8 @@ describe("TS reachability", () => {
             `}`,
             `app.get("/users", [auth], getUsers);`,
             `app.get("/orders", { schema: {} }, getUsers);`,
-            `app.get("/inline", [(req: unknown, res: unknown) => 1]);`,
+            `declare const handlers: { list: (req: unknown, res: unknown) => number };`,
+            `app.get("/member", [handlers.list]);`,
             ``,
           ].join("\n"),
         ),
@@ -1708,9 +1962,8 @@ describe("TS reachability", () => {
             `  get(key: string, done: (value: unknown) => void): void;`,
             `}`,
             `declare const cache: Cache;`,
-            `cache.get("session", (value) => {`,
-            `  console.log(value);`,
-            `});`,
+            `declare const h: { run: (value: unknown) => void };`,
+            `cache.get("session", h.run);`,
             ``,
           ].join("\n"),
         ),
@@ -1721,9 +1974,8 @@ describe("TS reachability", () => {
             `  get(key: string, done: (value: unknown) => void): void;`,
             `}`,
             `declare const router: Cache;`,
-            `router.get("*", (value) => {`,
-            `  console.log(value);`,
-            `});`,
+            `declare const h: { run: (value: unknown) => void };`,
+            `router.get("*", h.run);`,
             ``,
           ].join("\n"),
         ),
@@ -1835,6 +2087,27 @@ describe("TS reachability", () => {
     assert.equal(response.coverage.complete, true, JSON.stringify(response.coverage));
   });
 
+  test("a call through a dynamic import() binding inside an inline handler body is a gap, like one inside a named handler", async () => {
+    const { response, exitCode } = await runSidecar({
+      files: [
+        file("src/mod.ts", [`export async function doThing(): Promise<void> {}`, ``].join("\n")),
+        ...inlineHandlerApp([
+          `app.get("/a", async (req, res) => {`,
+          `  const m = await import("./mod");`,
+          `  await m.doThing();`,
+          `  console.log(req, res);`,
+          `});`,
+        ]),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+    assert.equal(response.error, undefined, JSON.stringify(response));
+
+    const codes = (response.coverage.diagnostics ?? []).map((d) => d.code);
+    assert.ok(codes.includes("ts_reachability_dynamic_import_gap"), JSON.stringify(response.coverage));
+    assert.ok(!codes.includes("ts_reachability_unresolved_handler_gap"), JSON.stringify(response.coverage));
+  });
+
   test("calling the same sink twice from one source yields exactly one fact", async () => {
     const { response, exitCode } = await runSidecar({
       files: [
@@ -1932,6 +2205,43 @@ describe("TS reachability", () => {
     assert.equal(callGraph.length, 1, JSON.stringify(callGraph));
   });
 
+  test("an inline handler in a file two tsconfig projects list is searched once, under one id, not once per project", async () => {
+    const projectConfig = JSON.stringify({
+      compilerOptions: { module: "commonjs", moduleResolution: "node10" },
+      include: ["../shared/**/*.ts"],
+    });
+    const { response, exitCode } = await runSidecar({
+      files: [
+        ...prismaPackageFiles(),
+        file("proj1/tsconfig.json", projectConfig),
+        file("proj2/tsconfig.json", projectConfig),
+        file(
+          "shared/routes.ts",
+          [
+            `import { PrismaClient } from "@prisma/client";`,
+            `const prisma = new PrismaClient();`,
+            `interface App {`,
+            `  get(path: string, handler: (req: unknown, res: unknown) => void): void;`,
+            `}`,
+            `declare const app: App;`,
+            `app.get("/users", async (req, res) => {`,
+            `  await prisma.user.findMany();`,
+            `  console.log(req, res);`,
+            `});`,
+            ``,
+          ].join("\n"),
+        ),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+    assert.equal(response.error, undefined, JSON.stringify(response));
+
+    const facts = response.reachability_facts ?? [];
+    assert.equal(facts.length, 1, `one inline function in one file is one source, however many projects list the file: ${JSON.stringify(facts)}`);
+    assert.equal(facts[0]?.source, "file:shared/routes.ts#get /users", JSON.stringify(facts));
+    assert.equal((response.call_graph ?? []).length, 1, JSON.stringify(response.call_graph));
+  });
+
   test("sink matching requires module provenance, not just a matching class name", async () => {
     const { response, exitCode } = await runSidecar({
       files: [
@@ -1974,6 +2284,47 @@ describe("TS reachability", () => {
       response.coverage.diagnostics?.some((d) => d.code === "ts_reachability_local_call_not_followed_gap"),
       `expected the call surfaced as an explicit truncation gap instead of silently dropped: ${JSON.stringify(response.coverage)}`,
     );
+  });
+});
+
+describe("no route handler entered", () => {
+  const appWith = (registration: string) =>
+    file(
+      "src/app.ts",
+      [
+        `interface App {`,
+        `  get(path: string, handler: (req: unknown, res: unknown) => void): void;`,
+        `}`,
+        `declare const app: App;`,
+        `export function h(req: unknown, res: unknown): void {`,
+        `  console.log(req, res);`,
+        `}`,
+        registration,
+        ``,
+      ].join("\n"),
+    );
+  const noRouteSources = (response: WireResponse) =>
+    (response.coverage.diagnostics ?? []).filter((d) => d.code === "ts_reachability_no_route_sources");
+
+  test("a run that enters no route handler raises the run-wide cause once, listing the registrations it enters", async () => {
+    const { response, exitCode } = await runSidecar({ files: [reachabilityTsconfig(), appWith(`app.get("/users" + "", h);`)] });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+    assert.deepEqual(noRouteSources(response), [
+      {
+        code: "ts_reachability_no_route_sources",
+        message:
+          "the scan entered no route handler, so the layer-bypass search had nothing to search. " +
+          "It enters a handler registered by name with get, post, put, patch, delete or all, at a route path, on an app or router typed by express's declarations " +
+          `(for example app.get("/users", listUsers)); routes declared by files are not registrations it reads. ` +
+          "To clear this, run without --fail-on-incomplete-coverage, or remove required_layer, which turns the bypass search off.",
+      },
+    ]);
+  });
+
+  test("a run that enters one route handler raises no such cause", async () => {
+    const { response, exitCode } = await runSidecar({ files: [reachabilityTsconfig(), appWith(`app.get("/users", h);`)] });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+    assert.deepEqual(noRouteSources(response), []);
   });
 });
 
@@ -2026,8 +2377,10 @@ function edgeTargetsFrom(response: WireResponse, from: string): string[] {
   return (response.import_edges ?? []).filter((edge) => edge.from === from).map((edge) => edge.to);
 }
 
+/** The config diagnostics these reference rows are about. A fixture with no route handler also gets the run-wide
+ * ts_reachability_no_route_sources cause, which speaks of the bypass search and has its own rows. */
 function codes(response: WireResponse): string[] {
-  return (response.coverage.diagnostics ?? []).map((d) => d.code);
+  return (response.coverage.diagnostics ?? []).map((d) => d.code).filter((code) => code !== "ts_reachability_no_route_sources");
 }
 
 const bundler = { module: "esnext", moduleResolution: "bundler", target: "es2023", noEmit: true };

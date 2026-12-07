@@ -30,17 +30,21 @@ var _ = Describe("ts-project-backend-acceptance wiring", func() {
 	})
 
 	When("the TS-dependent project-backend acceptance specs must run somewhere with real Node dependencies installed", func() {
-		It("has a mise task that installs js/semantics dependencies before running them", func() {
-			body := taskBody(toml, "ts-project-backend-acceptance")
-			Expect(body).NotTo(BeEmpty(),
+		It("has shard tasks that install js/semantics dependencies before running them", func() {
+			Expect(taskBody(toml, "ts-project-backend-acceptance")).NotTo(BeEmpty(),
 				"without this task, nothing in the repository installs Node deps and runs the ts-project-backend-labeled specs together")
-			Expect(body).To(ContainSubstring(`"js-install"`),
-				"the specs copy js/semantics/node_modules/typescript on disk; the task must depend on the task that installs it")
+			for _, shard := range tsProjectBackendShards {
+				Expect(taskBody(toml, shard)).To(ContainSubstring(`"js-install"`),
+					"the specs copy js/semantics/node_modules/typescript on disk; each shard must depend on the task that installs it: "+shard)
+			}
 		})
 
-		It("scopes the run to the labeled specs across both packages that need the real compiler", func() {
-			body := taskBody(toml, "ts-project-backend-acceptance")
-			Expect(body).NotTo(BeEmpty())
+		It("scopes the shards to the labeled specs across both packages that need the real compiler", func() {
+			var commands []string
+			for _, shard := range tsProjectBackendShards {
+				commands = append(commands, shardCommand(toml, shard))
+			}
+			body := strings.Join(commands, "\n")
 			Expect(body).To(ContainSubstring("./cmd/coach/..."))
 			Expect(body).To(ContainSubstring("./internal/codesignalcli -run"),
 				"only the root codesignalcli package carries ts-project-backend specs; its sub-packages hold none, so fail-on-empty would fail them")
@@ -54,7 +58,7 @@ var _ = Describe("ts-project-backend-acceptance wiring", func() {
 			jobYML := jobBody(yml, "ts-project-backend")
 			Expect(jobYML).NotTo(BeEmpty(),
 				"a task no job runs is a task that never executes in CI")
-			Expect(jobYML).To(ContainSubstring("mise run ts-project-backend-acceptance"))
+			Expect(jobYML).To(ContainSubstring("mise run ts-project-backend-shard-${{ matrix.shard }}"))
 			Expect(jobYML).NotTo(ContainSubstring("install_args: go"),
 				"this job needs Node for js-install too; install_args: go would leave npm absent")
 		})
@@ -88,7 +92,7 @@ var _ = Describe("ts-project-backend-acceptance wiring", func() {
 			jobYML := jobBody(yml, "ts-project-backend-node26")
 			Expect(jobYML).NotTo(BeEmpty(),
 				"a job absent from ci.yml is evidence for nothing")
-			Expect(jobYML).To(ContainSubstring("mise run ts-project-backend-acceptance"))
+			Expect(jobYML).To(ContainSubstring("mise run ts-project-backend-shard-${{ matrix.shard }}"))
 			Expect(jobYML).NotTo(ContainSubstring("install_args: go"),
 				"this job needs Node for js-install too; install_args: go would leave npm absent")
 		})
@@ -112,7 +116,7 @@ var _ = Describe("ts-project-backend-acceptance wiring", func() {
 				"the guard must fail closed when the resolved major is not the second supported major")
 
 			guardIdx := strings.Index(jobYML, `mise exec -- node -p`)
-			acceptanceIdx := strings.Index(jobYML, "mise run ts-project-backend-acceptance")
+			acceptanceIdx := strings.Index(jobYML, "mise run ts-project-backend-shard-")
 			Expect(guardIdx).To(BeNumerically(">", 0), "guard step must be present")
 			Expect(acceptanceIdx).To(BeNumerically(">", guardIdx),
 				"the guard must run before the acceptance step it is protecting, not after")

@@ -1,10 +1,6 @@
 import type { CompilerBundle } from "./analyze.js";
-/** Thrown for a compiler module that failed to resolve/load/declare the
- * required unstable API surface, or for a missing/invalid --native-package
- * argument. Distinct from SidecarBackendError, which covers a loaded
- * compiler whose native backend then fails to spawn. */
-export declare class CompilerLoadError extends Error {
-}
+import { CompilerLoadError } from "./compiler-load-error.js";
+export { CompilerLoadError };
 /**
  * Dynamically loads the three `typescript/unstable/*` subpaths this
  * sidecar needs directly from `rootURL`'s own package.json `exports` map,
