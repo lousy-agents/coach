@@ -2,6 +2,7 @@ import type * as astns from "typescript/unstable/ast";
 import type { Project } from "typescript/unstable/sync";
 
 import type { ReachabilityAccumulator } from "./reachability-accumulator.js";
+import { expressReceiverOf } from "./reachability-express-origin.js";
 import { enterHandler } from "./reachability-handler-entry.js";
 import { isRoutePath, routePathKind } from "./reachability-route-path.js";
 import type { AstCompiler } from "./reachability-types.js";
@@ -22,16 +23,22 @@ export function receiverHasMethod(callee: astns.PropertyAccessExpression, projec
 }
 
 /**
- * Whether the call is a registration the search enters: a registration method on a receiver that has it, with a string or template
+ * Whether the call is a registration the search enters: a registration method on a receiver that has it, or that comes from an
+ * import of express whose types the snapshot does not hold (see expressReceiverOf), with a string or template
  * literal path, or, where the path is not written as a literal, a path the types show to be a route path (a const, a regular
  * expression, an array of them). A template that starts with a substitution is the exception: the scan cannot read where it points, so it
  * is left to the unread-path gap (see reachability-untraced-route.ts) instead of being entered as a route.
  */
-export function isRouteRegistrationCall(call: astns.CallExpression, project: Project, compiler: AstCompiler): boolean {
+export function isRouteRegistrationCall(call: astns.CallExpression, project: Project, snapshot: ProjectSnapshot, compiler: AstCompiler): boolean {
   const callee = routeShapedCallee(call, compiler.ast) ?? typedRoutePathCallee(call, project, compiler);
-  if (callee === undefined || !receiverHasMethod(callee, project)) return false;
+  if (callee === undefined || !receivesRegistrations(callee, project, snapshot, compiler)) return false;
   const path = call.arguments[0];
   return !(compiler.ast.isTemplateExpression(path) && path.head.text === "");
+}
+
+/** Whether the receiver's type has the method, which is what decides wherever the types resolve, or else it comes from express. */
+export function receivesRegistrations(callee: astns.PropertyAccessExpression, project: Project, snapshot: ProjectSnapshot, compiler: AstCompiler): boolean {
+  return receiverHasMethod(callee, project) || expressReceiverOf(callee.expression, { project, snapshot, compiler }) === "express";
 }
 
 function typedRoutePathCallee(call: astns.CallExpression, project: Project, compiler: AstCompiler): astns.PropertyAccessExpression | undefined {
@@ -58,7 +65,8 @@ export function processRouteRegistration(
 ): void {
   acc.recordRegistration();
   const handlers = call.arguments.slice(1).flatMap((argument) => (compiler.ast.isArrayLiteralExpression(argument) ? [...argument.elements] : [argument]));
-  const sources = handlers.map((handler) => enterHandler(handler, call, sf, project, snapshot, acc, compiler));
+  const bySpecifier = !receiverHasMethod(call.expression as astns.PropertyAccessExpression, project);
+  const sources = handlers.map((handler) => enterHandler(handler, call, sf, project, snapshot, acc, compiler, bySpecifier));
   const searched = sources.length > 0 && sources.every((source) => source !== undefined && !acc.uncleanSources.has(source));
   if (searched) acc.recordSearchedRegistration();
 }

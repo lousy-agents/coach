@@ -2,7 +2,10 @@ import type * as astns from "typescript/unstable/ast";
 import type { Project } from "typescript/unstable/sync";
 
 import type { ReachabilityAccumulator } from "./reachability-accumulator.js";
+import { isDependencySpecifier } from "./reachability-dependency.js";
+import { expressRoutesAreSearchable } from "./reachability-express-coverage.js";
 import { importedModuleSpecifier } from "./reachability-import-specifiers.js";
+import type { OriginContext } from "./reachability-origin.js";
 import { mayBindRequiredExport } from "./reachability-required-export-bindings.js";
 import { FRAMEWORK_TYPES_UNAVAILABLE, REACHABILITY_FRAMEWORK_PACKAGES } from "./reachability-registry.js";
 import type { AstCompiler } from "./reachability-types.js";
@@ -26,6 +29,7 @@ export function recordUnavailableFrameworkTypes(
     const framework = registryFrameworkOf(specifier.text);
     if (!framework) continue;
     if (frameworkTypesResolved(specifier, framework, project, compiler)) continue;
+    if (recognisedByOrigin(sf, specifier, framework, { project, snapshot, compiler })) continue;
     acc.recordPackageGap(
       FRAMEWORK_TYPES_UNAVAILABLE,
       `types for ${framework.packageName} were not available to the scan (imported by ${snapshot.toRepoPath(sf.path) ?? sf.fileName}); ${framework.unsearched}`,
@@ -34,6 +38,16 @@ export function recordUnavailableFrameworkTypes(
       snapshot,
     );
   }
+}
+
+/**
+ * Whether the framework's types being unavailable leaves nothing unsearched in this file, because the search recognises what the
+ * file binds from the package by where it comes from instead. Only an import of express itself that a package.json declares is
+ * recognised that way, and only where the file's routes are all on applications the search can trace.
+ */
+function recognisedByOrigin(sf: astns.SourceFile, specifier: astns.StringLiteral, framework: (typeof REACHABILITY_FRAMEWORK_PACKAGES)[number], context: OriginContext): boolean {
+  if (framework.packageName !== "express" || specifier.text !== framework.packageName) return false;
+  return isDependencySpecifier(specifier.text, sf.path, context.snapshot) && expressRoutesAreSearchable(sf, context);
 }
 
 export function registryFrameworkOf(specifier: string): (typeof REACHABILITY_FRAMEWORK_PACKAGES)[number] | undefined {

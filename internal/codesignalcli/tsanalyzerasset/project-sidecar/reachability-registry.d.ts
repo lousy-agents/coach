@@ -2,7 +2,7 @@
  * possible-call-reachability extraction, distinct from Go's
  * "go-source-sink-registry@1" (pkg/projectmodel.ReachabilityAlgorithm)
  * since the two traversal implementations evolve independently. */
-export declare const REACHABILITY_ALGORITHM = "ts-source-sink-registry@1";
+export declare const REACHABILITY_ALGORITHM = "ts-source-sink-registry@2";
 /** ReachabilityFactWire.backend's fixed value for every fact this sidecar
  * emits, kept identical to Coverage.phase (SIDECAR_PHASE) so a consumer can
  * attribute a fact to "this TS sidecar" the same way it attributes
@@ -17,6 +17,10 @@ export declare const REACHABILITY_BACKEND = "ts_project_sidecar";
  * TypeScript's own overload-resolution "best guess", so a call through such
  * a receiver is reported the same as any other resolved_direct call. */
 export declare const CONFIDENCE_RESOLVED_DIRECT = "resolved_direct";
+/** ReachabilityFactWire.confidence for a fact whose route, or whose sink, was recognised by where a binding comes from (an
+ * import of express or of @prisma/client) because that package's types were not in the snapshot. The call path is as direct
+ * as a resolved one; what was inferred is what the registration or the client is. */
+export declare const CONFIDENCE_SPECIFIER_MATCHED = "specifier_matched";
 /**
  * Property names on a route-registration receiver this sidecar recognizes
  * as an HTTP-verb-shaped registration call, e.g. `app.get(path, handler)`.
@@ -68,6 +72,9 @@ export declare const GAP_UNTRACED_ROUTE_RECEIVER = "ts_reachability_untraced_rou
 /** A route registration on a receiver the types trace, whose path is a string the scan cannot read, so it cannot tell the
  * call from a cache read or an HTTP client's get with a callback. */
 export declare const GAP_UNREAD_ROUTE_PATH = "ts_reachability_unread_route_path_gap";
+/** A route registration on a receiver whose binding came through more first-party re-exports than the search follows
+ * (ORIGIN_HOP_CAP), so it could not be told from, or traced to, an Express application. */
+export declare const GAP_SPECIFIER_HOP_CAP = "ts_reachability_specifier_hop_cap_gap";
 /** A resolved call that names a registry sink method on a value of the sink class's type, whose declaration the registry
  * does not match. Recognising such a sink by its origin would report it as a finding instead. */
 export declare const GAP_UNMATCHED_SINK_CALL = "ts_reachability_unmatched_sink_call_gap";
@@ -95,7 +102,7 @@ interface FrameworkPackage {
 export declare const REACHABILITY_FRAMEWORK_PACKAGES: readonly FrameworkPackage[];
 /** Every REACHABILITY_GAP_DIAGNOSTIC_CODES member above, for the Go-side
  * parity test to enumerate (see the doc comment above). */
-export declare const REACHABILITY_GAP_DIAGNOSTIC_CODES: readonly ["ts_reachability_dynamic_import_gap", "ts_reachability_unresolved_handler_gap", "ts_reachability_local_call_not_followed_gap", "ts_reachability_type_only_gap", "ts_reachability_unresolved_type_gap", "ts_reachability_unestablished_import_gap", "ts_reachability_standard_library_gap", "ts_reachability_untraced_route_receiver_gap", "ts_reachability_unread_route_path_gap", "ts_reachability_unmatched_sink_call_gap"];
+export declare const REACHABILITY_GAP_DIAGNOSTIC_CODES: readonly ["ts_reachability_dynamic_import_gap", "ts_reachability_unresolved_handler_gap", "ts_reachability_local_call_not_followed_gap", "ts_reachability_type_only_gap", "ts_reachability_unresolved_type_gap", "ts_reachability_unestablished_import_gap", "ts_reachability_standard_library_gap", "ts_reachability_untraced_route_receiver_gap", "ts_reachability_unread_route_path_gap", "ts_reachability_unmatched_sink_call_gap", "ts_reachability_specifier_hop_cap_gap"];
 /** Methods a call on a receiver the types do not trace is treated as registering a route with: the route registration methods,
  * and use, which mounts middleware or a router at a path. */
 export declare const UNTRACED_ROUTE_METHODS: ReadonlySet<string>;

@@ -29,6 +29,9 @@ const (
 	// on a method express's declarations give, whose path is a value the scan cannot read, so it cannot tell the call from a
 	// cache read with a loader.
 	TSGapUnreadRoutePath = "ts_reachability_unread_route_path_gap"
+	// TSGapSpecifierHopCap is raised for a call with a route registration's shape on a receiver whose binding comes through more
+	// first-party re-exports than the search follows to find out whether it is an Express application.
+	TSGapSpecifierHopCap = "ts_reachability_specifier_hop_cap_gap"
 	// TSGapUnmatchedSinkCall is raised for a resolved call that names a registry sink method on a value of the sink class's
 	// type, whose declaration the registry does not match, as a generated Prisma client's delegate methods are not.
 	TSGapUnmatchedSinkCall   = "ts_reachability_unmatched_sink_call_gap"
@@ -67,9 +70,10 @@ func CountDiagnostics(diagnostics []Diagnostic, match func(Diagnostic) bool) int
 	return count
 }
 
-// IsUntracedRouteGap is whether d says a route-shaped call on a receiver the search could not trace went unsearched.
+// IsUntracedRouteGap is whether d says a route-shaped call on a receiver the search could not trace went unsearched, whether
+// its types and imports did not reach an Express application or its imports were followed past the hop cap.
 func IsUntracedRouteGap(d Diagnostic) bool {
-	return d.Code == TSGapUntracedRouteReceiver
+	return d.Code == TSGapUntracedRouteReceiver || d.Code == TSGapSpecifierHopCap
 }
 
 // IsUnreadRoutePathGap is whether d says a typed route registration went unsearched because its path could not be read.

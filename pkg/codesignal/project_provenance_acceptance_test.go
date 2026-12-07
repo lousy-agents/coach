@@ -179,7 +179,7 @@ var _ = Describe("Project provenance, scope, and next-actions frozen types (AC-E
 				SchemaVersion: "2",
 				ProjectScope: &codesignal.ProjectScopeReport{
 					InclusionRule: "tsconfig_includes_no_test_classification",
-					PatternSet:    "ts-source-sink-registry@1",
+					PatternSet:    "ts-source-sink-registry@2",
 					Head: codesignal.ProjectScopeRevisionReport{
 						Revision: "HEAD_SHA",
 						Roots: []domain.ProjectScopeRoot{
@@ -204,7 +204,7 @@ var _ = Describe("Project provenance, scope, and next-actions frozen types (AC-E
 			Expect(json.Unmarshal(scope["inclusion_rule"], &incRule)).To(Succeed())
 			Expect(json.Unmarshal(scope["pattern_set"], &patternSet)).To(Succeed())
 			Expect(incRule).To(Equal("tsconfig_includes_no_test_classification"))
-			Expect(patternSet).To(Equal("ts-source-sink-registry@1"))
+			Expect(patternSet).To(Equal("ts-source-sink-registry@2"))
 
 			var head map[string]json.RawMessage
 			Expect(json.Unmarshal(scope["head"], &head)).To(Succeed())
@@ -304,7 +304,7 @@ var _ = Describe("Project provenance, scope, and next-actions frozen types (AC-E
 				},
 				ProjectScope: &codesignal.ProjectScopeReport{
 					InclusionRule: "tsconfig_includes_no_test_classification",
-					PatternSet:    "ts-source-sink-registry@1",
+					PatternSet:    "ts-source-sink-registry@2",
 					Head: codesignal.ProjectScopeRevisionReport{
 						Revision:        "HEAD_SHA",
 						Roots:           []domain.ProjectScopeRoot{{Root: ".", CandidateFiles: 10, AnalyzedFiles: 10}},

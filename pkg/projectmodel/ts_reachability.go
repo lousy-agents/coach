@@ -59,6 +59,7 @@ var tsReachabilityGapDiagnosticCodes = map[string]bool{
 	"ts_reachability_type_only_gap":               true,
 	"ts_reachability_unresolved_type_gap":         true,
 	domain.TSGapUntracedRouteReceiver:             true,
+	domain.TSGapSpecifierHopCap:                   true,
 	domain.TSGapUnreadRoutePath:                   true,
 	domain.TSGapUnmatchedSinkCall:                 true,
 	"ts_reachability_unestablished_import_gap":    true,

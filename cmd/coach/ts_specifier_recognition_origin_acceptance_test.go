@@ -46,7 +46,7 @@ var _ = Describe("Express recognised by the origin of a binding, not by its name
 		}),
 		Entry("a first-party module that re-exports express under another name", map[string]string{
 			"pkg/app/lib.ts":        "export { default as web } from \"express\";\n",
-			"pkg/handlers/users.ts": "import web from \"../app/lib\";\n" + prismaImport + "\nconst app = web();\n" + route,
+			"pkg/handlers/users.ts": "import { web } from \"../app/lib\";\n" + prismaImport + "\nconst app = web();\n" + route,
 		}),
 	)
 
