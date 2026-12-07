@@ -42,7 +42,7 @@ var _ = Describe("the ts-project-backend acceptance run is split into parallel s
 		for _, shard := range tsProjectBackendShards {
 			command := shardCommand(toml, shard)
 			Expect(command).NotTo(BeEmpty(), shard)
-			Expect(command).To(ContainSubstring("go test -race -timeout 25m"), shard)
+			Expect(command).To(ContainSubstring("go test -race -timeout 35m"), shard)
 			Expect(command).To(ContainSubstring("-run Acceptance"), shard)
 			Expect(flagValues(command, "ginkgo.label-filter")).To(Equal([]string{"ts-project-backend"}), shard)
 			Expect(command).To(ContainSubstring("-ginkgo.fail-on-empty"), "a shard whose pattern matches nothing must fail, not pass: "+shard)

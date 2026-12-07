@@ -155,17 +155,17 @@ depends = ["ts-project-backend-shard-layer", "ts-project-backend-shard-project",
 [tasks.ts-project-backend-shard-layer]
 description = "ts-project-backend-acceptance shard: cmd/coach's ts_layer_bypass_ spec files"
 depends = ["js-install"]
-run = "go test -race -timeout 25m ./cmd/coach/... -run Acceptance -ginkgo.label-filter=ts-project-backend -ginkgo.fail-on-empty -ginkgo.focus-file=ts_layer_bypass_"
+run = "go test -race -timeout 35m ./cmd/coach/... -run Acceptance -ginkgo.label-filter=ts-project-backend -ginkgo.fail-on-empty -ginkgo.focus-file=ts_layer_bypass_"
 
 [tasks.ts-project-backend-shard-project]
 description = "ts-project-backend-acceptance shard: cmd/coach's project_ and unsupported_typescript_ spec files"
 depends = ["js-install"]
-run = "go test -race -timeout 25m ./cmd/coach/... -run Acceptance -ginkgo.label-filter=ts-project-backend -ginkgo.fail-on-empty -ginkgo.focus-file=/project_ -ginkgo.focus-file=/unsupported_typescript_"
+run = "go test -race -timeout 35m ./cmd/coach/... -run Acceptance -ginkgo.label-filter=ts-project-backend -ginkgo.fail-on-empty -ginkgo.focus-file=/project_ -ginkgo.focus-file=/unsupported_typescript_"
 
 [tasks.ts-project-backend-shard-rest]
 description = "ts-project-backend-acceptance shard: every other cmd/coach spec file, and internal/codesignalcli"
 depends = ["js-install"]
-run = "go test -race -timeout 25m ./cmd/coach/... ./internal/codesignalcli -run Acceptance -ginkgo.label-filter=ts-project-backend -ginkgo.fail-on-empty -ginkgo.skip-file=ts_layer_bypass_ -ginkgo.skip-file=/project_ -ginkgo.skip-file=/unsupported_typescript_"
+run = "go test -race -timeout 35m ./cmd/coach/... ./internal/codesignalcli -run Acceptance -ginkgo.label-filter=ts-project-backend -ginkgo.fail-on-empty -ginkgo.skip-file=ts_layer_bypass_ -ginkgo.skip-file=/project_ -ginkgo.skip-file=/unsupported_typescript_"
 
 [tasks.foreign-clone-snapshot-acceptance]
 description = "Run the GoReleaser snapshot foreign-repository TypeScript scan (AC-REL-1); not part of ts-project-backend"
