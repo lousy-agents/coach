@@ -33,6 +33,9 @@ type Report struct {
 	ProjectNextActions []ProjectNextAction `json:"project_next_actions,omitempty"`
 
 	LayerMembership *LayerMembershipReport `json:"layer_membership,omitempty"`
+
+	// BypassSearchBound is Input.BypassSearchBound, for the text report only.
+	BypassSearchBound string `json:"-"`
 }
 
 type reportWireV1 struct {

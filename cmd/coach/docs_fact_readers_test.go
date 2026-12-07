@@ -12,7 +12,7 @@ import (
 )
 
 var (
-	goSinkPatternLiteral     = regexp.MustCompile(`"\(\*database/sql\.DB\)\.[A-Za-z]+"`)
+	goSinkPatternLiteral     = regexp.MustCompile(`"\(\*database/sql\.[A-Z][A-Za-z]*\)\.[A-Za-z]+"`)
 	prismaMethodsBlock       = regexp.MustCompile(`(?s)className: "PrismaClient".*?new Set\(\[(.*?)\]\)`)
 	quotedNameLiteral        = regexp.MustCompile(`"([$A-Za-z]+)"`)
 	routeVerbsBlock          = regexp.MustCompile(`ROUTE_REGISTRATION_METHODS[^=]*= new Set\(\[([^\]]*)\]\)`)
@@ -23,7 +23,7 @@ var (
 	expectedVersionMention   = regexp.MustCompile(`expected_version=(\d+\.\d+\.\d+)`)
 	nodeMajorsMention        = regexp.MustCompile(`Node (\d+(?: or \d+)*)`)
 	readmeAnchorLink         = regexp.MustCompile(`\]\(\.\./README\.md#([^)\s]+)\)`)
-	goSinkNameInSection      = regexp.MustCompile(`\(\*database/sql\.DB\)\.[A-Za-z]+`)
+	goSinkNameInSection      = regexp.MustCompile(`\(\*database/sql\.[A-Z][A-Za-z]*\)\.[A-Za-z]+`)
 	backtickedNameLiteral    = regexp.MustCompile("`([$A-Za-z]+)`")
 )
 
@@ -115,7 +115,7 @@ func layerBypassSubsection() string {
 // tsSinkMethodsListed is the backticked method list after a sink sentence's colon, up to the end of its paragraph.
 func tsSinkMethodsListed(section string) []string {
 	GinkgoHelper()
-	_, list, found := strings.Cut(section, "in `node_modules`:")
+	_, list, found := strings.Cut(section, "outside `node_modules`:")
 	Expect(found).To(BeTrue(), "the TypeScript sink list is not where the spec expects it")
 	list, _, _ = strings.Cut(list, "\n\n")
 	var methods []string

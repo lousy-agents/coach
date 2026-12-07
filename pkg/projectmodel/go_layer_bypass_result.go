@@ -15,6 +15,12 @@ func assembleLayerBypassResult(loaded *loadedGoSnapshot, callGraph CallGraphResu
 		diagnostics = append(diagnostics, Diagnostic{Code: DiagLayerBypassBudgetExceeded})
 	}
 
+	diagnostics = append(diagnostics, search.functionValues.diagnostics()...)
+	noSources := searchedNoSource(sources, sourcesComplete, loaded.programsBuilt(), opts.RequiredLayer)
+	if noSources {
+		diagnostics = append(diagnostics, Diagnostic{Code: DiagLayerBypassNoSources})
+	}
+
 	sort.Slice(search.witnesses, func(i, j int) bool {
 		if search.witnesses[i].Source != search.witnesses[j].Source {
 			return search.witnesses[i].Source < search.witnesses[j].Source
@@ -28,7 +34,7 @@ func assembleLayerBypassResult(loaded *loadedGoSnapshot, callGraph CallGraphResu
 		Algorithm: LayerBypassAlgorithm,
 		Coverage: canonicalCoverage(Coverage{
 			Phase:    "go_layer_bypass",
-			Complete: callGraph.Coverage.Complete && sourcesComplete && dirsComplete && !search.truncatedSearch && !search.layerNotApplied,
+			Complete: callGraph.Coverage.Complete && sourcesComplete && dirsComplete && !search.truncatedSearch && !search.layerNotApplied && !noSources,
 			Counts: map[string]int{
 				"sources_identified":               len(sources),
 				"sinks_pinned":                     len(sinks),
@@ -48,6 +54,13 @@ func assembleLayerBypassResult(loaded *loadedGoSnapshot, callGraph CallGraphResu
 			Diagnostics: diagnostics,
 		}),
 	}
+}
+
+// searchedNoSource reports a search asked for by a required layer whose source walk read every root and found no
+// route handler. A walk cut short has its own cause, and so does a module that built no program: with nothing loaded,
+// a handler may be there, and the load failure is what the reader has to fix.
+func searchedNoSource(sources []string, sourcesComplete bool, programsBuilt int, layer BypassLayer) bool {
+	return len(layer.Prefixes) > 0 && sourcesComplete && programsBuilt > 0 && len(sources) == 0
 }
 
 // diagnosticsNotIn drops from diagnostics the entries seen already: the source walk and the position walk each report

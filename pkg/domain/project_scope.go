@@ -46,6 +46,12 @@ type RootScope struct {
 	// ListedJavaScriptPaths are the JavaScript-family files under the root that an opened project lists. Coach analyses
 	// TypeScript only, so each is a first-party source no rule read; they are not candidates.
 	ListedJavaScriptPaths []string `json:"listed_javascript_paths,omitempty"`
+	// ImportedJavaScriptPaths are the first-party JavaScript-family files under the root that the TypeScript program holds
+	// and no project lists, because a TypeScript file imports them (allowJs on). Each is in the program and read by no rule.
+	ImportedJavaScriptPaths []string `json:"imported_javascript_paths,omitempty"`
+	// JavaScriptImporters names, for an imported JavaScript file a relative import reached, the analysed files that import it,
+	// so the cause can say which file brought the JavaScript in.
+	JavaScriptImporters map[string][]string `json:"javascript_importers,omitempty"`
 }
 
 // canonicalRootScopes assumes Root is unique per Model. A duplicate Root is
@@ -60,9 +66,22 @@ func canonicalRootScopes(in []RootScope) []RootScope {
 		out[i].UnanalyzedPaths = sortedStrings(out[i].UnanalyzedPaths)
 		out[i].UnlistedPaths = sortedStrings(out[i].UnlistedPaths)
 		out[i].ListedJavaScriptPaths = sortedStrings(out[i].ListedJavaScriptPaths)
+		out[i].ImportedJavaScriptPaths = sortedStrings(out[i].ImportedJavaScriptPaths)
+		out[i].JavaScriptImporters = sortedImporters(out[i].JavaScriptImporters)
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		return out[i].Root < out[j].Root
 	})
+	return out
+}
+
+func sortedImporters(in map[string][]string) map[string][]string {
+	if len(in) == 0 {
+		return in
+	}
+	out := make(map[string][]string, len(in))
+	for path, importers := range in {
+		out[path] = sortedStrings(importers)
+	}
 	return out
 }

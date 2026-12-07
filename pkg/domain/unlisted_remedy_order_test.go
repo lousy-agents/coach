@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -13,6 +14,9 @@ func TestTheGoWorkDuplicateRemedyMarksGoWorkAsTheBuildsFile(t *testing.T) {
 	if !strings.Contains(msg, "go.work is the Go build's file, so this edit can change the build") || !strings.Contains(msg, "The policy's roots must be normalized paths") {
 		t.Errorf("project_root_duplicate: the remedy must mark go.work as the build's file and say why the policy cannot hold the duplicate: %q", msg)
 	}
+	if !strings.Contains(msg, "so an uncommitted edit leaves this diagnostic unchanged") {
+		t.Errorf("project_root_duplicate: the remedy must say an uncommitted go.work edit leaves the diagnostic unchanged, because a --baseline scan reads go.work from the committed HEAD: %q", msg)
+	}
 }
 
 func TestTheGoWorkAmbiguousFallbackKeepsTheFilesAnalysedAndNamesBothEdits(t *testing.T) {
@@ -22,12 +26,38 @@ func TestTheGoWorkAmbiguousFallbackKeepsTheFilesAnalysedAndNamesBothEdits(t *tes
 	}
 }
 
-func TestTheListedJavaScriptRemedyNarrowsRootsBeforeTheBuildEdit(t *testing.T) {
-	msg := ListedJavaScriptRemedy
-	narrow := strings.Index(msg, "narrow the policy's roots")
-	build := strings.Index(msg, "Otherwise, stop your build's tsconfig from listing them")
-	if narrow < 0 || build < 0 || narrow > build || strings.Contains(msg, "narrowing helps only where") || strings.Contains(msg, "belongs to the build") {
-		t.Errorf("the listed-JavaScript remedy must narrow the policy's roots before the build's tsconfig.json: %q", msg)
+// tscCommand finds the compiler command as a word, so a message that names a tsconfig is not read as naming the command.
+var tscCommand = regexp.MustCompile(`\btsc\b`)
+
+func TestTheTscGuardFindsTheCommandAndNotATsconfig(t *testing.T) {
+	for text, want := range map[string]bool{
+		"Run tsc.":                      true,
+		"Run tsc --noEmit.":             true,
+		"Run npx tsc.":                  true,
+		"Run `tsc`.":                    true,
+		"Check tsc's output.":           true,
+		"listed by a tsconfig":          false,
+		"edit tsconfig.json":            false,
+		"a tsconfig.base.json it names": false,
+	} {
+		if got := tscCommand.MatchString(text); got != want {
+			t.Errorf("the tsc guard on %q: got %v, want %v", text, got, want)
+		}
+	}
+}
+
+func TestTheListedJavaScriptLimitOffersNoRouteAndNoCommand(t *testing.T) {
+	msg := ListedJavaScriptLimit
+	for _, offered := range []string{"narrow", "include", "exclude", "allowJs", "mise", "npm", "npx", "--"} {
+		if strings.Contains(msg, offered) {
+			t.Errorf("the listed-JavaScript limit must offer no route and no command, but names %q: %q", offered, msg)
+		}
+	}
+	if tscCommand.MatchString(msg) {
+		t.Errorf("the listed-JavaScript limit must offer no command, but names tsc: %q", msg)
+	}
+	if !strings.Contains(msg, "converting that JavaScript to TypeScript, with the new file listed by a tsconfig, is the only change that covers it") {
+		t.Errorf("the listed-JavaScript limit must name converting the file to TypeScript, with the new file listed by a tsconfig, as the only change that covers it: %q", msg)
 	}
 }
 

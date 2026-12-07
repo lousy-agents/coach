@@ -17,7 +17,13 @@ type TextOptions struct {
 	// report. Empty means that, when something was withheld, the line says to
 	// re-run without the narrowing flags in effect instead of naming a command.
 	SeeAllCommand string
+	// StrictFlagSkippedUnreadHandlers is set when --fail-on-incomplete-coverage is on and unread route handlers are the
+	// only incompleteness, so the exit status stays 0. The report says so on its first screen.
+	StrictFlagSkippedUnreadHandlers bool
 }
+
+// StrictFlagSkippedUnreadHandlersLine is the one line printed in place of a non-zero exit for unread route handlers.
+const StrictFlagSkippedUnreadHandlersLine = "note: the strict flag did not fail on unread route handlers in this release\n"
 
 // ReportText renders report as deterministic, ANSI-free plain text.
 func ReportText(report *codesignal.Report) string {
@@ -31,9 +37,14 @@ func ReportTextWithOptions(report *codesignal.Report, opts TextOptions) string {
 	var b strings.Builder
 	renderReportSummary(&b, report)
 	renderProjectCoverageLine(&b, report)
+	if opts.StrictFlagSkippedUnreadHandlers {
+		b.WriteString(StrictFlagSkippedUnreadHandlersLine)
+	}
 	renderWithheldSignals(&b, report.SignalsWithheld, opts.SeeAllCommand)
 	renderProjectScopeSection(&b, report.ProjectScope)
-	renderLayerMembershipLine(&b, report.LayerMembership, report.Scope.Worktree != nil)
+	if !membershipLineIsInVerdict(report) {
+		renderLayerMembershipLine(&b, report.LayerMembership, report.Scope.Worktree != nil)
+	}
 	renderActiveFindings(&b, report)
 	renderProjectFacts(&b, report.ProjectFacts)
 	renderDiagnosticsSection(&b, report.Diagnostics)

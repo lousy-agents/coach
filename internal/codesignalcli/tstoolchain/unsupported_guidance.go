@@ -10,7 +10,16 @@ import (
 )
 
 // unsupportedGlobalPin is the closing paragraph of every unsupported-TypeScript wording: what the pin is, and how to undo it.
-const unsupportedGlobalPin = "That is a global mise pin: a bare tsc outside projects with their own pin becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed: https://mise.jdx.dev/getting-started.html"
+const unsupportedGlobalPin = "That is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes 7.0.2; undo with mise unuse -g npm:typescript." + miseInstallHint
+
+const miseInstallHint = " If mise is not installed, install and activate it first: https://mise.jdx.dev/getting-started.html"
+
+// ForUserWithMise is the wording for a user who has mise: without the sentence about installing it, and ending with the scan
+// to rerun, because the scan that printed it exited 2.
+func ForUserWithMise(guidance, rerun string) string {
+	guidance = strings.Replace(guidance, "Then rerun this scan. ", "", 1)
+	return strings.TrimSuffix(guidance, miseInstallHint) + "\nThen rerun: " + rerun
+}
 
 // UnsupportedTypescriptGuidance is what Coach tells a user whose installed TypeScript is outside the supported set and
 // who has no supported compiler to scan with. declared is the project's declared range, or "" when the project declares
@@ -39,8 +48,28 @@ func declaredTypescriptGuidance(declared, clause string) string {
 	return "Coach analyses with TypeScript 7.0.2. This project declares " + escapedValue(declared) + " " + clause + ". To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\n" + unsupportedGlobalPin
 }
 
+const (
+	undeclaredGuidanceHead = "Coach analyses with TypeScript 7.0.2; "
+	undeclaredGuidanceTail = ". To scan it without changing package.json, the lockfile or node_modules, run this command:\n  mise use -g npm:typescript@7.0.2\nThen rerun this scan. "
+)
+
 func undeclaredTypescriptGuidance(reason manifestReason) string {
-	return "Coach analyses with TypeScript 7.0.2; " + reason.lead() + ". To scan it without changing package.json, the lockfile or node_modules, run this command:\n  mise use -g npm:typescript@7.0.2\nThen rerun this scan. " + unsupportedGlobalPin
+	return undeclaredGuidanceHead + reason.lead() + undeclaredGuidanceTail + unsupportedGlobalPin
+}
+
+// ManifestFaultOf is the clause of the undeclared wording that says the project's package.json could not be read or is absent,
+// or "" when the guidance is any other wording or the file was read and declares no TypeScript. A surface that replaces the
+// wording with its own route uses it to keep that route as true as the wording.
+func ManifestFaultOf(guidance string) string {
+	rest, ok := strings.CutPrefix(guidance, undeclaredGuidanceHead)
+	end := strings.LastIndex(rest, undeclaredGuidanceTail)
+	if !ok || end < 0 {
+		return ""
+	}
+	if lead := rest[:end]; lead != manifestUndeclared.lead() {
+		return lead
+	}
+	return ""
 }
 
 // DeclarationExcludesSupportedTypescript reports whether a declared range can never admit the supported compiler. A
@@ -87,5 +116,5 @@ func IsUnsupportedTypescriptGuidance(detail string) bool {
 // it is. Any other is quoted as Go quotes it, so a newline, a carriage return or an escape shows as \n, \r or \x1b and
 // cannot start a line of its own or reach the terminal.
 func escapedValue(value string) string {
-	return shellword.Display(value)
+	return shellword.Display(shownValue(value))
 }

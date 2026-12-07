@@ -10,7 +10,7 @@ import (
 
 var _ = Describe("coach codesignal --baseline --check-project --project-language typescript (package-manager adapter detection)", func() {
 	When("the manager binary is probed for its version", func() {
-		It("runs it in a private directory with only PATH and HOME, so a committed config in the repository cannot steer what it reports", func() {
+		It("runs it in a private directory with only PATH, HOME and the directory mise searches no higher than, so a committed config in the repository cannot steer what it reports", func() {
 			repo := newTempGitRepo()
 			commitFile(repo, "package.json", `{"name":"example","version":"1.0.0"}`+"\n")
 			commitFile(repo, "package-lock.json", `{"name":"example","lockfileVersion":3}`+"\n")
@@ -34,8 +34,8 @@ var _ = Describe("coach codesignal --baseline --check-project --project-language
 			env := readStubPackageManagerEnv(managerDir)
 			Expect(env).NotTo(BeEmpty())
 			for _, name := range env {
-				Expect(name).To(BeElementOf("PATH", "HOME", "PWD", "SHLVL", "_"),
-					"only PATH and HOME may be forwarded; %q came from the parent environment (the rest are set by the shell running the stub itself)", name)
+				Expect(name).To(BeElementOf("PATH", "HOME", "MISE_CEILING_PATHS", "PWD", "SHLVL", "_"),
+					"only PATH, HOME and MISE_CEILING_PATHS may be forwarded; %q came from the parent environment (the rest are set by the shell running the stub itself)", name)
 			}
 		})
 	})

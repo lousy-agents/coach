@@ -12,7 +12,7 @@ const layerReachClause = "forbidden_imports was evaluated only between files cou
 
 func layerMembershipWith(outside int) *codesignal.LayerMembershipReport {
 	return &codesignal.LayerMembershipReport{
-		Head:                     codesignal.LayerMembershipRevisionReport{Revision: "head", AnalyzedFiles: 20, FilesOutsideLayers: outside},
+		Head:                     codesignal.LayerMembershipRevisionReport{Revision: "head", AnalyzedFiles: 20, FilesOutsideLayers: outside, OutsideFilesNamed: []string{"a.ts", "b.ts", "c.ts"}[:min(outside, 3)]},
 		ForbiddenImportsDeclared: true,
 	}
 }
@@ -36,7 +36,7 @@ var _ = Describe("RenderText verdict when files sit outside every declared layer
 				LayerMembership:    layerMembershipWith(3),
 				ProjectNextActions: []codesignal.ProjectNextAction{{Kind: "review_policy_coverage"}},
 			},
-			"Complete scan found no configured covered match; "+layerReachClause+".\n"),
+			"No layer findings. 17 of 20 project files are inside a declared layer; 3 files (a.ts, b.ts, c.ts) are outside every declared layer, so forbidden_imports was not checked for imports to or from them.\n"),
 		Entry("with an unanalyzed-paths tail the reach is a separate sentence, not part of the causes",
 			&codesignal.Report{
 				LayerMembership:    layerMembershipWith(3),
@@ -124,11 +124,44 @@ var _ = Describe("RenderText verdict when files sit outside every declared layer
 		Entry("a count that was not computed leaves the all-clear unchanged",
 			&codesignal.Report{},
 			"No active CodeSignal findings.\n"),
-		Entry("nothing outside every layer leaves the complete-scan verdict unchanged",
+	)
+
+	DescribeTable("a clean covered scan says which project files it checked and which no layer rule was applied to",
+		func(report *codesignal.Report, want string) {
+			Expect(ReportText(report)).To(ContainSubstring(want))
+		},
+		Entry("every file inside a layer",
+			&codesignal.Report{LayerMembership: layerMembershipWith(0), ProjectNextActions: coveredNextActions},
+			"No layer findings in the 20 project files; every one is inside a declared layer.\n"),
+		Entry("a single file inside a layer is counted in the singular",
+			&codesignal.Report{LayerMembership: ptr(membershipOf(1, 0, nil)), ProjectNextActions: coveredNextActions},
+			"No layer findings in the 1 project file; it is inside a declared layer.\n"),
+		Entry("one file outside, named",
+			&codesignal.Report{LayerMembership: ptr(membershipOf(3, 1, []string{"src/vite-env.d.ts"})), ProjectNextActions: coveredNextActions},
+			"No layer findings. 2 of 3 project files are inside a declared layer; 1 file (src/vite-env.d.ts) is outside every declared layer, so no layer rule was applied to it.\n"),
+		Entry("three files outside, the most that are named",
+			&codesignal.Report{LayerMembership: ptr(membershipOf(10, 3, []string{"a.ts", "b.ts", "c.ts"})), ProjectNextActions: coveredNextActions},
+			"No layer findings. 7 of 10 project files are inside a declared layer; 3 files (a.ts, b.ts, c.ts) are outside every declared layer, so no layer rule was applied to them.\n"),
+		Entry("four files outside, one more than are named, so only the count is said",
+			&codesignal.Report{LayerMembership: ptr(membershipOf(10, 4, []string{"a.ts", "b.ts", "c.ts"})), ProjectNextActions: coveredNextActions},
+			"No layer findings. 6 of 10 project files are inside a declared layer; 4 files (a.ts, b.ts, c.ts and 1 more) are outside every declared layer, so no layer rule was applied to them.\n"),
+		Entry("a Go project, whose layers are placed by package directory, never names a file",
+			&codesignal.Report{LayerMembership: ptr(goMembershipOf(5, 1, []string{"pkg/x"})), ProjectNextActions: coveredNextActions},
+			"No layer findings. 4 of 5 project files are inside a declared layer; 1 file is outside every declared layer, so no layer rule was applied to it.\n"),
+		Entry("every project file outside every layer says no layer rule had files to check",
+			&codesignal.Report{LayerMembership: ptr(membershipOf(3, 3, []string{"a.ts", "b.ts", "c.ts"})), ProjectNextActions: coveredNextActions},
+			"No project file is inside a declared layer, so no layer rule had files to check. Check that the layer paths in .lousy-agents/coach.json name directories under its roots, then rerun this scan.\n"),
+		Entry("every project file outside every layer, with forbidden_imports declared, says forbidden_imports had no files to check",
 			&codesignal.Report{
-				LayerMembership:    layerMembershipWith(0),
-				ProjectNextActions: []codesignal.ProjectNextAction{{Kind: "review_policy_coverage"}},
+				LayerMembership: &codesignal.LayerMembershipReport{
+					Head:                     codesignal.LayerMembershipRevisionReport{Revision: "head", AnalyzedFiles: 3, FilesOutsideLayers: 3, OutsideFilesNamed: []string{"a.ts", "b.ts", "c.ts"}},
+					ForbiddenImportsDeclared: true,
+				},
+				ProjectNextActions: coveredNextActions,
 			},
-			"Complete scan found no configured covered match.\n"),
+			"No project file is inside a declared layer, so forbidden_imports had no files to check. Check that the layer paths in .lousy-agents/coach.json name directories under its roots, then rerun this scan.\n"),
+		Entry("a scan with no layer-membership count says so without inventing a number",
+			&codesignal.Report{ProjectNextActions: coveredNextActions},
+			"No layer findings in files inside declared layers.\n"),
 	)
 })

@@ -1,0 +1,6 @@
+export type * from "./models";
+
+export default function Page() {
+  const broken = ;
+  return <a href="/">x</a>;
+}

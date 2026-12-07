@@ -7,7 +7,7 @@ import (
 	"github.com/lousy-agents/coach/pkg/codesignal"
 )
 
-const tsExpressPackageJSON = `{"name":"express","types":"index.d.ts","main":"index"}`
+const tsExpressReceiverPackageJSON = `{"name":"express","types":"index.d.ts","main":"index"}`
 
 const tsExpressTypes = "export = express;\ndeclare function express(): express.Express;\ndeclare namespace express {\n  interface Handler {\n    (req: unknown, res: unknown, next: () => void): void | Promise<void>;\n  }\n  interface IRoute {\n    get(...handlers: Array<Handler | Handler[]>): IRoute;\n    post(...handlers: Array<Handler | Handler[]>): IRoute;\n  }\n  interface Router {\n    get(path: unknown, ...handlers: Array<Handler | Handler[]>): this;\n    use(...args: unknown[]): this;\n    route(path: unknown): IRoute;\n  }\n  interface Express extends Router {}\n  function json(): Handler;\n  function Router(): Router;\n}\n"
 
@@ -32,7 +32,7 @@ var _ = Describe("coach codesignal --project-language typescript searches a rout
 		commitFile(repo, "pkg/service/svc.ts", tsServiceNoopFile)
 		commitFile(repo, "vendor/prisma-client/package.json", tsPrismaClientPackageJSON)
 		commitFile(repo, "vendor/prisma-client/index.ts", tsPrismaClientIndexTS)
-		commitFile(repo, "vendor/express/package.json", tsExpressPackageJSON)
+		commitFile(repo, "vendor/express/package.json", tsExpressReceiverPackageJSON)
 		commitFile(repo, "vendor/express/index.d.ts", tsExpressTypes)
 		commitFile(repo, "pkg/handlers/routes.ts", source)
 		commitFile(repo, "project.json", tsLayerBypassRequiredConfigJSON)

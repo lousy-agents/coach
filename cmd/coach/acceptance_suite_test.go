@@ -45,6 +45,11 @@ func maintenanceOffConfig(existingCount string) []string {
 }
 
 func init() {
+	// A runner's own CI (GitHub Actions sets CI=true) would make every coach child non-interactive, so Go
+	// --suggest-project-config would refuse in CI and write locally (#1171). A spec that means CI sets it itself.
+	if err := os.Unsetenv("CI"); err != nil {
+		panic(err)
+	}
 	for _, entry := range suiteGitConfig {
 		name, value, _ := strings.Cut(entry, "=")
 		if err := os.Setenv(name, value); err != nil {
@@ -75,6 +80,12 @@ var _ = BeforeSuite(func() {
 // being reported as an exit code the command never produced. A nil env
 // inherits this process's environment.
 func runCoachBinary(binary, workingDir string, env []string, args ...string) (stdout, stderr []byte, exitCode int) {
+	stdout, stderr, exitCode = runCoachBinaryUnchecked(binary, workingDir, env, args...)
+	checkStrictExemption(binary, workingDir, env, args, stdout, exitCode)
+	return stdout, stderr, exitCode
+}
+
+func runCoachBinaryUnchecked(binary, workingDir string, env []string, args ...string) (stdout, stderr []byte, exitCode int) {
 	command := exec.Command(binary, args...)
 	command.Dir = workingDir
 	command.Env = env

@@ -88,24 +88,25 @@ var _ = Describe("BuildGoReachability", func() {
 	})
 
 	When("a source's only call route to a pinned sink passes through a synthetic bound-method-value wrapper whose real target is local to the snapshot", func() {
-		It("reports no ReachabilityFact for the pair and marks Coverage.Complete false with the call graph's synthetic-wrapper diagnostic, instead of silently dead-ending", func() {
+		It("follows the wrapper to the method it binds and reports the path on a complete search", func() {
 			snapshot := os.DirFS("testdata/go_reachability_bound_method")
 			result, err := projectmodel.BuildGoReachability(context.Background(), snapshot, projectmodel.ReachabilityOptions{})
 			Expect(err).NotTo(HaveOccurred())
 
-			Expect(result.Facts).To(BeEmpty(),
-				"a call route that dead-ends at a local-targeted synthetic wrapper must not silently synthesize a path through it")
-			Expect(result.Coverage.Complete).To(BeFalse(),
-				"the underlying call graph's synthetic-wrapper dead end must propagate as reachability incompleteness, not report a silently 'complete' no-path result")
-			Expect(hasReachabilityDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagCallUnresolvedSyntheticWrapper)).To(BeTrue(),
-				"expected the call graph's project_call_unresolved_synthetic_wrapper diagnostic to surface on ReachabilityResult.Coverage, got %+v", result.Coverage.Diagnostics)
-			Expect(result.Coverage.Counts["source_sink_pairs_evaluated"]).To(Equal(0),
-				"a pair searched against an incompletely built call graph must not count as conclusively evaluated")
-			Expect(result.Coverage.Counts["source_sink_pairs_truncated"]).To(BeNumerically(">", 0))
-			Expect(result.Coverage.Counts["underlying_unresolved_call_sites"]).To(Equal(1),
-				"the call graph's unresolved_synthetic_wrapper count must propagate into ReachabilityResult's unresolved-ratio input, not be dropped to zero")
-			Expect(hasReachabilityDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagReachabilityBudgetExceeded)).To(BeFalse(),
-				"no budget was ever exceeded in this run (search_nodes and wall_time_ms are both unbounded); a call-graph dead end must not also report a false budget-exceeded diagnostic")
+			Expect(result.Facts).To(HaveLen(1), "got %+v, diagnostics %+v", result.Facts, result.Coverage.Diagnostics)
+			var path []string
+			for _, step := range result.Facts[0].Path {
+				path = append(path, step.NodeID)
+			}
+			Expect(path).To(Equal([]string{
+				"example.com/reachabilityboundmethod.Handler",
+				"(example.com/reachabilityboundmethod.Service).Load",
+				"example.com/reachabilityboundmethod.queryDB",
+				"(*database/sql.DB).Query",
+			}))
+			Expect(result.Coverage.Complete).To(BeTrue(), "got %+v", result.Coverage.Diagnostics)
+			Expect(hasReachabilityDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagCallUnresolvedSyntheticWrapper)).To(BeFalse())
+			Expect(result.Coverage.Counts["underlying_unresolved_call_sites"]).To(BeZero())
 		})
 	})
 
@@ -227,7 +228,7 @@ var _ = Describe("BuildGoReachability", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(firstFactsJSON).To(Equal(secondFactsJSON))
 
-			Expect(string(firstFactsJSON)).To(Equal(`[{"id":"reach:example.com/reachabilitypath.Handler-\u003e(*database/sql.DB).Query@go-source-sink-registry@1","kind":"possible_call_reachability","confidence":"resolved_direct","source":"example.com/reachabilitypath.Handler","sink":"(*database/sql.DB).Query","path":[{"node_id":"example.com/reachabilitypath.Handler"},{"node_id":"example.com/reachabilitypath.loadUser"},{"node_id":"example.com/reachabilitypath.queryDB"},{"node_id":"(*database/sql.DB).Query"}],"algorithm_version":"go-source-sink-registry@1"}]`))
+			Expect(string(firstFactsJSON)).To(Equal(`[{"id":"reach:example.com/reachabilitypath.Handler-\u003e(*database/sql.DB).Query@go-source-sink-registry@4","kind":"possible_call_reachability","confidence":"resolved_direct","source":"example.com/reachabilitypath.Handler","sink":"(*database/sql.DB).Query","path":[{"node_id":"example.com/reachabilitypath.Handler"},{"node_id":"example.com/reachabilitypath.loadUser"},{"node_id":"example.com/reachabilitypath.queryDB"},{"node_id":"(*database/sql.DB).Query"}],"algorithm_version":"go-source-sink-registry@4"}]`))
 
 			left := copyFixtureToTempDir("testdata/go_reachability_path")
 			right := copyFixtureToTempDir("testdata/go_reachability_path")

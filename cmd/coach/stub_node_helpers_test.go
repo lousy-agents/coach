@@ -42,6 +42,12 @@ func pathWithStubNode(version string) string {
 	return writeStubNodeScript(version) + string(os.PathListSeparator) + pathExcludingToolchain()
 }
 
+// pathWithStubNodeBeforeHost keeps the host's mise reachable but puts a Node outside mise's data dir first, so a spec on
+// it prints the rerun a Node on PATH gets even on a host, CI included, whose own Node comes from mise.
+func pathWithStubNodeBeforeHost(version string) string {
+	return writeStubNodeScript(version) + string(os.PathListSeparator) + os.Getenv("PATH")
+}
+
 // pathWithoutNode names pathExcludingToolchain from the perspective of the
 // node_missing specs: with no node reachable, checkNodeReadiness reports
 // node_missing regardless of the host's actual Node installation.

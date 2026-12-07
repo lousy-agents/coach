@@ -1,7 +1,7 @@
 package domain
 
 // LayerBypassAlgorithm identifies the Go layer-bypass traversal.
-const LayerBypassAlgorithm = "go-layer-bypass-registry@1"
+const LayerBypassAlgorithm = "go-layer-bypass-registry@4"
 
 // TSLayerBypassAlgorithm identifies the TypeScript layer-bypass traversal.
 const TSLayerBypassAlgorithm = "ts-layer-bypass-registry@1"
@@ -22,6 +22,17 @@ const (
 	// layer-bypass diagnostic for that cause. Its Message names the layer and
 	// says what to fix.
 	DiagLayerBypassRequiredLayerUnmatched = "project_layer_bypass_required_layer_unmatched"
+	// DiagLayerBypassFunctionValueNotFollowed names a call through a function
+	// value that a source reaches on the search graph. The search does not
+	// follow it, so a bypass through it is not ruled out; it is a stated bound
+	// and leaves Coverage.Complete as it was. Path is the call's position, and
+	// Message names the function that makes the call and the first source, by
+	// name, that reaches it.
+	DiagLayerBypassFunctionValueNotFollowed = "project_layer_bypass_function_value_not_followed"
+	// DiagLayerBypassNoSources marks a search whose source walk read every root
+	// and found no route handler, so no path was searched and Coverage.Complete
+	// is false: an empty result would otherwise read as a program with no bypass.
+	DiagLayerBypassNoSources = "project_layer_bypass_no_sources"
 )
 
 // LayerBypassConfidence classifies how a LayerBypassWitness's Path was
@@ -57,13 +68,16 @@ type BypassLayer struct {
 // under RequiredLayer. Absence of a witness means only that no bypass path
 // was found within this run's coverage.
 type LayerBypassWitness struct {
-	ID               string                `json:"id"`
-	Source           string                `json:"source"`
-	Sink             string                `json:"sink"`
-	RequiredLayer    string                `json:"required_layer"`
-	Path             []LayerBypassStep     `json:"path"`
-	Confidence       LayerBypassConfidence `json:"confidence"`
-	AlgorithmVersion string                `json:"algorithm_version"`
+	ID     string `json:"id"`
+	Source string `json:"source"`
+	Sink   string `json:"sink"`
+	// SinkImplementations names, sorted, the pinned sinks that implement Sink when Sink is an interface method
+	// whose implementations in the loaded program are all pinned sinks; it is empty when Sink is itself a pinned sink.
+	SinkImplementations []string              `json:"sink_implementations,omitempty"`
+	RequiredLayer       string                `json:"required_layer"`
+	Path                []LayerBypassStep     `json:"path"`
+	Confidence          LayerBypassConfidence `json:"confidence"`
+	AlgorithmVersion    string                `json:"algorithm_version"`
 }
 
 // LayerBypassResult is the bounded set of LayerBypassWitnesses for a

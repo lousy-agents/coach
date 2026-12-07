@@ -5,9 +5,7 @@
 package pkgmanager
 
 import (
-	"os"
-	"path/filepath"
-
+	"github.com/lousy-agents/coach/internal/codesignalcli/boundedfs"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
@@ -50,7 +48,7 @@ func Check(dir string, roots []string, policyPassed bool) projectreadiness.Check
 		return projectreadiness.Check{State: projectreadiness.NotChecked}
 	}
 	if detection.ambiguous {
-		return projectreadiness.Check{State: projectreadiness.Fail, Code: projectreadiness.GapPackageManagerAmbiguous}
+		return projectreadiness.Check{State: projectreadiness.Fail, Code: projectreadiness.GapPackageManagerAmbiguous, Detail: lockfilesFoundClause(tstoolchain.WorktreeRoot(dir), contexts)}
 	}
 	// Yarn has no matrix row and is withheld before hazard/version checks
 	// are consulted.
@@ -92,7 +90,7 @@ func requireReadableLockfile(root, kind string) string {
 		if k != kind {
 			continue
 		}
-		if _, err := os.ReadFile(filepath.Join(root, basename)); err == nil {
+		if err := boundedfs.CheckReadable(root, basename); err == nil {
 			return ""
 		}
 	}

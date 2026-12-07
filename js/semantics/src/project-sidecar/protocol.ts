@@ -98,6 +98,10 @@ export interface RootScopeFact {
   listed_files?: number;
   /** The JavaScript-family files under the root that an opened project lists. They are not candidates. */
   listed_javascript_paths?: string[];
+  /** First-party JavaScript-family files the program holds that no project lists: an import reached them. */
+  imported_javascript_paths?: string[];
+  /** For each file in imported_javascript_paths that a relative import reached, the analysed files that import it. */
+  javascript_importers?: Record<string, string[]>;
 }
 
 export const KIND_POSSIBLE_CALL_REACHABILITY = "possible_call_reachability";

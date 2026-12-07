@@ -1,0 +1,76 @@
+{
+  "id": 0,
+  "result": {
+    "path": "example/index.ts",
+    "language": "typescript",
+    "parse_status": "ok",
+    "imports": [
+      {
+        "path": "./a",
+        "location": {
+          "start_byte": 18,
+          "end_byte": 23,
+          "start_row": 0,
+          "start_col": 18,
+          "end_row": 0,
+          "end_col": 23
+        }
+      }
+    ],
+    "metrics": {
+      "ifs": 0,
+      "fors": 0,
+      "expr_switches": 0,
+      "type_switches": 0,
+      "selects": 0,
+      "functions": 1,
+      "methods": 0,
+      "max_nesting_depth": 1,
+      "max_cognitive_complexity": 0,
+      "sum_cognitive_complexity": 0
+    },
+    "findings": [
+      {
+        "kind": "mutates_input",
+        "name": "mutate:list",
+        "location": {
+          "start_byte": 150,
+          "end_byte": 159,
+          "start_row": 5,
+          "start_col": 2,
+          "end_row": 5,
+          "end_col": 11
+        },
+        "confidence": "medium",
+        "evidence": "writes through parameter list",
+        "recommendation": "Callers that read list after this call depend on it having run first, and nothing in the code says so. That is temporal coupling. Return the new value instead, unless filling list is the intended contract.",
+        "suggested_skill": "refactor-hidden-mutation",
+        "related_locations": [
+          {
+            "start_byte": 150,
+            "end_byte": 159,
+            "start_row": 5,
+            "start_col": 2,
+            "end_row": 5,
+            "end_col": 11
+          }
+        ]
+      }
+    ],
+    "cognitive_complexity": [
+      {
+        "name": "mutate",
+        "kind": "function",
+        "location": {
+          "start_byte": 114,
+          "end_byte": 165,
+          "start_row": 4,
+          "start_col": 7,
+          "end_row": 6,
+          "end_col": 1
+        },
+        "score": 0
+      }
+    ]
+  }
+}

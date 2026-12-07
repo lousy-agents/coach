@@ -36,7 +36,7 @@ jobs:
 
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          version: "2026.12.0"
+          version: "2026.12.5"
           install_args: go pnpm bun
           experimental: true
 
@@ -82,7 +82,7 @@ jobs:
 
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          version: "2026.12.0"
+          version: "2026.12.5"
           install_args: go pnpm bun
           experimental: true
 
@@ -108,7 +108,7 @@ jobs:
 
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          version: "2026.12.0"
+          version: "2026.12.5"
           experimental: true
 
       - name: js-ci
@@ -123,7 +123,7 @@ jobs:
 
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          version: "2026.12.0"
+          version: "2026.12.5"
           experimental: true
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -149,12 +149,16 @@ jobs:
   ts-project-backend:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [layer, project, rest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          version: "2026.12.0"
+          version: "2026.12.5"
           experimental: true
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -169,8 +173,8 @@ jobs:
       - name: install file-syscall tracer
         run: sudo apt-get update && sudo apt-get install -y strace
 
-      - name: ts-project-backend-acceptance
-        run: mise run ts-project-backend-acceptance
+      - name: ts-project-backend-acceptance (${{ matrix.shard }})
+        run: mise run ts-project-backend-shard-${{ matrix.shard }}
 
   # coach#355 Task 14 (AC-3): owner decision "both promised majors carry
   # execution evidence" -- ts-project-backend above already runs the real
@@ -186,6 +190,10 @@ jobs:
   ts-project-backend-node26:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [layer, project, rest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -194,7 +202,7 @@ jobs:
 
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          version: "2026.12.0"
+          version: "2026.12.5"
           experimental: true
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -218,8 +226,8 @@ jobs:
           major="$(mise exec -- node -p 'process.versions.node.split(".")[0]')"
           test "$major" = "26" || { echo "expected Node 26, got $major"; exit 1; }
 
-      - name: ts-project-backend-acceptance
-        run: mise run ts-project-backend-acceptance
+      - name: ts-project-backend-acceptance (${{ matrix.shard }})
+        run: mise run ts-project-backend-shard-${{ matrix.shard }}
 
   # Proves pkg/semantics compiles for GOOS=js GOARCH=wasm via the pure-Go
   # gotreesitter engine, with no TinyGo.
@@ -231,7 +239,7 @@ jobs:
 
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          version: "2026.12.0"
+          version: "2026.12.5"
           install_args: go
           experimental: true
 
@@ -249,7 +257,7 @@ jobs:
 
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          version: "2026.12.0"
+          version: "2026.12.5"
           install_args: go
           experimental: true
 
@@ -283,7 +291,7 @@ jobs:
 
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          version: "2026.12.0"
+          version: "2026.12.5"
           install_args: "go go:golang.org/x/vuln/cmd/govulncheck"
           experimental: true
 
@@ -327,7 +335,7 @@ jobs:
 
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          version: "2026.12.0"
+          version: "2026.12.5"
           install_args: go pnpm bun
           experimental: true
 
@@ -364,7 +372,7 @@ jobs:
 
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          version: "2026.12.0"
+          version: "2026.12.5"
           install_args: go pnpm bun
           experimental: true
 

@@ -18,12 +18,18 @@ export class ReachabilityAccumulator {
   readonly facts: ReachabilityFactWire[] = [];
   readonly diagnostics: Diagnostic[] = [];
   readonly seenSources: Set<string>;
+  registrations = 0;
+  searchedRegistrations = 0;
+  undecidedRegistrations = 0;
+  readonly uncleanSources: Set<string>;
   private readonly factKeys: Set<string>;
   private readonly seenGapSites: Set<string>;
   private readonly inlineHandlerCounts = new Map<string, number>();
+  private readonly issuedSourceIds = new Map<string, number>();
 
-  constructor(seenSources: Set<string>, factKeys: Set<string>, seenGapSites: Set<string>) {
+  constructor(seenSources: Set<string>, factKeys: Set<string>, seenGapSites: Set<string>, uncleanSources: Set<string> = new Set()) {
     this.seenSources = seenSources;
+    this.uncleanSources = uncleanSources;
     this.factKeys = factKeys;
     this.seenGapSites = seenGapSites;
   }
@@ -64,13 +70,58 @@ export class ReachabilityAccumulator {
     });
   }
 
+  /**
+   * The source id for the handler declared at position, unique among the ids this run has issued: the id itself the first
+   * time, and the id with " (k)" when another handler already holds it. A route is any string, so an inline handler's numbered
+   * label can equal another route's, and a handler is never skipped as one already seen because its id was taken.
+   */
+  uniqueSourceId(id: string, position: number): string {
+    for (let k = 1; ; k++) {
+      const candidate = k === 1 ? id : `${id} (${k})`;
+      const holder = this.issuedSourceIds.get(candidate);
+      if (holder === undefined) this.issuedSourceIds.set(candidate, position);
+      if (holder === undefined || holder === position) return candidate;
+    }
+  }
+
+  /** Records one diagnostic per (code, packageName) for this walk, located at the first file that raised it. */
+  recordPackageGap(code: string, message: string, packageName: string, sf: astns.SourceFile, snapshot: ProjectSnapshot): void {
+    const key = `${code}|package:${packageName}`;
+    if (this.seenGapSites.has(key)) return;
+    this.seenGapSites.add(key);
+    this.diagnostics.push({ code, message, path: snapshot.toRepoPath(sf.path) });
+  }
+
+  recordUncleanSource(sourceId: string): void {
+    this.uncleanSources.add(sourceId);
+  }
+
+  recordUndecidedRegistration(): void {
+    this.undecidedRegistrations += 1;
+  }
+
+  recordRegistration(): void {
+    this.registrations += 1;
+  }
+
+  recordSearchedRegistration(): void {
+    this.searchedRegistrations += 1;
+  }
+
+  /** Records a gap once per code, site and statement, so two different statements at one site, such as an unentered handler's
+   * and a searched handler's dynamic import, are both kept. */
   recordGap(code: string, message: string, node: astns.Node, sf: astns.SourceFile, snapshot: ProjectSnapshot): void {
     const repoPath = snapshot.toRepoPath(sf.path);
-    const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
-    const site = `${repoPath ?? sf.fileName}:${line + 1}`;
-    const key = `${code}|${site}`;
+    const site = siteOf(node, sf, snapshot);
+    const key = `${code}|${site}|${message}`;
     if (this.seenGapSites.has(key)) return;
     this.seenGapSites.add(key);
     this.diagnostics.push({ code, message, path: repoPath });
   }
+}
+
+/** The `file:line` where a node sits, in repository terms where the file belongs to the snapshot. */
+export function siteOf(node: astns.Node, sf: astns.SourceFile, snapshot: ProjectSnapshot): string {
+  const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+  return `${snapshot.toRepoPath(sf.path) ?? sf.fileName}:${line + 1}`;
 }

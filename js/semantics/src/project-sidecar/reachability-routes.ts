@@ -2,35 +2,52 @@ import type * as astns from "typescript/unstable/ast";
 import type { Project } from "typescript/unstable/sync";
 
 import type { ReachabilityAccumulator } from "./reachability-accumulator.js";
-import { containsDynamicImport } from "./reachability-dynamic.js";
+import { enterHandler } from "./reachability-handler-entry.js";
+import { isRoutePath, routePathKind } from "./reachability-route-path.js";
 import type { AstCompiler } from "./reachability-types.js";
-import { GAP_DYNAMIC_IMPORT, GAP_UNRESOLVED_HANDLER } from "./reachability-registry.js";
-import { isExpressRouter, isExpressTyped } from "./reachability-express.js";
-import { handlerCandidates, type HandlerCandidate } from "./reachability-handler-arguments.js";
-import { isCallToPackage } from "./reachability-package-call.js";
-import { registrationShape, type ReceiverJudge, type RegistrationShape } from "./reachability-registration.js";
-import { handlerSourceId, resolveHandlerFunction } from "./reachability-handler.js";
-import { walkSourceForReachability } from "./reachability-walk.js";
+import { ROUTE_REGISTRATION_METHODS } from "./reachability-registry.js";
 import type { ProjectSnapshot } from "./vfs.js";
 
-export function isRouteRegistrationCall(call: astns.CallExpression, project: Project, compiler: AstCompiler, sf: astns.SourceFile): boolean {
-  const shape = registrationShape(call, compiler.ast, sf, receiverJudge(project, compiler));
-  if (shape === undefined) return false;
-  const receiverType = project.checker.getTypeAtLocation(shape.callee.expression);
-  if (!receiverType) return false;
-  return project.checker.getPropertyOfType(receiverType, shape.callee.name.text) !== undefined;
+/** The method call shaped like a route registration: a registration method and a route path, then at least one more argument. */
+export function routeShapedCallee(call: astns.CallExpression, ast: AstCompiler["ast"]): astns.PropertyAccessExpression | undefined {
+  if (!ast.isPropertyAccessExpression(call.expression)) return undefined;
+  const callee = call.expression;
+  if (!ast.isIdentifier(callee.name) || !ROUTE_REGISTRATION_METHODS.has(callee.name.text)) return undefined;
+  return call.arguments.length >= 2 && isRoutePath(call.arguments[0], ast) ? callee : undefined;
 }
 
-function receiverJudge(project: Project, compiler: AstCompiler): ReceiverJudge {
-  return {
-    isExpress: (expression) => isExpressTyped(expression, project),
-    isStringTyped: (expression) => {
-      const type = project.checker.getTypeAtLocation(expression);
-      return type !== undefined && (type.isStringLiteralType() || project.checker.typeToString(type) === "string");
-    },
-  };
+export function receiverHasMethod(callee: astns.PropertyAccessExpression, project: Project): boolean {
+  const receiverType = project.checker.getTypeAtLocation(callee.expression);
+  return receiverType !== undefined && project.checker.getPropertyOfType(receiverType, callee.name.text) !== undefined;
 }
 
+/**
+ * Whether the call is a registration the search enters: a registration method on a receiver that has it, with a string or template
+ * literal path, or, where the path is not written as a literal, a path the types show to be a route path (a const, a regular
+ * expression, an array of them). A template that starts with a substitution is the exception: the scan cannot read where it points, so it
+ * is left to the unread-path gap (see reachability-untraced-route.ts) instead of being entered as a route.
+ */
+export function isRouteRegistrationCall(call: astns.CallExpression, project: Project, compiler: AstCompiler): boolean {
+  const callee = routeShapedCallee(call, compiler.ast) ?? typedRoutePathCallee(call, project, compiler);
+  if (callee === undefined || !receiverHasMethod(callee, project)) return false;
+  const path = call.arguments[0];
+  return !(compiler.ast.isTemplateExpression(path) && path.head.text === "");
+}
+
+function typedRoutePathCallee(call: astns.CallExpression, project: Project, compiler: AstCompiler): astns.PropertyAccessExpression | undefined {
+  const { ast } = compiler;
+  if (!ast.isPropertyAccessExpression(call.expression) || !ast.isIdentifier(call.expression.name)) return undefined;
+  if (!ROUTE_REGISTRATION_METHODS.has(call.expression.name.text) || call.arguments.length < 2) return undefined;
+  return routePathKind(call.arguments[0], project, compiler) === "route" ? call.expression : undefined;
+}
+
+/**
+ * Enters every argument after the path, and each element of an array literal of them: an inline function, or a name that
+ * resolves to a function declaration or to a const or unwritten let holding a function, is searched (resolveHandlerFunction).
+ * Anything else (an options or config object of any type, a call result, a member access) is one handler the search does not
+ * enter, counted as not searched and never read as clean. The registration counts as searched when it
+ * entered every one of them and none of the walks met a gap.
+ */
 export function processRouteRegistration(
   call: astns.CallExpression,
   sf: astns.SourceFile,
@@ -39,56 +56,9 @@ export function processRouteRegistration(
   acc: ReachabilityAccumulator,
   compiler: AstCompiler,
 ): void {
-  const shape = registrationShape(call, compiler.ast, sf, receiverJudge(project, compiler));
-  if (shape === undefined) return;
-  for (const candidate of handlerCandidates(call, shape, compiler.ast)) {
-    processHandlerCandidate(candidate, shape, sf, project, snapshot, acc, compiler);
-  }
-}
-
-function processHandlerCandidate(
-  candidate: HandlerCandidate,
-  shape: RegistrationShape,
-  sf: astns.SourceFile,
-  project: Project,
-  snapshot: ProjectSnapshot,
-  acc: ReachabilityAccumulator,
-  compiler: AstCompiler,
-): void {
-  const { node } = candidate;
-  const fn = resolveHandlerFunction(node, project, compiler);
-  if (fn) {
-    const sourceId = handlerSourceId(fn, shape, snapshot, acc, compiler.ast);
-    if (sourceId && acc.noteSource(sourceId)) {
-      walkSourceForReachability(fn, sourceId, acc, snapshot, project, compiler);
-    }
-    return;
-  }
-  if (!candidate.expected || isNotAHandler(node, project, snapshot, compiler)) return;
-  if (containsDynamicImport(node, compiler.ast)) {
-    acc.recordGap(
-      GAP_DYNAMIC_IMPORT,
-      "route handler is resolved through a dynamic import, so it cannot be statically added as a reachability source",
-      node,
-      sf,
-      snapshot,
-    );
-    return;
-  }
-  acc.recordGap(
-    GAP_UNRESOLVED_HANDLER,
-    "route handler is neither an inline function nor a locally declared named function (e.g. a handler bound through a member access, a call to a function of this project, a spread, or a variable), so it cannot be statically added as a reachability source",
-    node,
-    sf,
-    snapshot,
-  );
-}
-
-/**
- * A router mounted on a path registers its own routes where they are written, and middleware that a package supplies
- * is not code of this project, so neither is a handler to enter or a gap to report.
- */
-function isNotAHandler(node: astns.Node, project: Project, snapshot: ProjectSnapshot, compiler: AstCompiler): boolean {
-  if (compiler.ast.isCallExpression(node)) return isCallToPackage(node, project, snapshot, compiler);
-  return isExpressRouter(node as astns.Expression, project);
+  acc.recordRegistration();
+  const handlers = call.arguments.slice(1).flatMap((argument) => (compiler.ast.isArrayLiteralExpression(argument) ? [...argument.elements] : [argument]));
+  const sources = handlers.map((handler) => enterHandler(handler, call, sf, project, snapshot, acc, compiler));
+  const searched = sources.length > 0 && sources.every((source) => source !== undefined && !acc.uncleanSources.has(source));
+  if (searched) acc.recordSearchedRegistration();
 }

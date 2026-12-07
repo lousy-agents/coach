@@ -6,10 +6,11 @@ import (
 )
 
 // requiredSideComplete reports whether one analyzed side's required coverage
-// is complete: model must be "complete", and bypass must be "complete" or
-// "not_requested". Reachability is not part of required coverage.
+// is complete: model must be "complete", and bypass must be "complete", "bounded" or
+// "not_requested". A bounded search read everything and followed direct calls only, so it is no gap in what Coach was
+// asked to read; a search cut short is "incomplete". Reachability is not part of required coverage.
 func requiredSideComplete(model, bypass string) bool {
-	return model == "complete" && (bypass == "complete" || bypass == "not_requested")
+	return model == "complete" && (bypass == "complete" || bypass == ProvenanceBounded || bypass == "not_requested")
 }
 
 // RequiredCoverageIncomplete reports whether required project coverage is incomplete on the side the scan judges: the
@@ -75,7 +76,23 @@ func HasProjectCoverageDiagnostic(diags []Diagnostic) bool {
 }
 
 func requiredProvenanceComplete(prov *ProjectProvenance) bool {
-	return requiredSideComplete(prov.Head.Coverage.Model, prov.Head.Coverage.Bypass)
+	head := prov.Head.Coverage
+	return requiredSideComplete(head.Model, head.Bypass) || bypassIncompleteOnlyForExemptCauses(head)
+}
+
+// bypassIncompleteOnlyForExemptCauses is whether the head's one incompleteness is a cause that does not fail the strict flag in
+// this release: a complete model and a bypass phase that reads incomplete and is marked exempt.
+func bypassIncompleteOnlyForExemptCauses(head ProvenanceCoverage) bool {
+	return head.Model == "complete" && head.Bypass == "incomplete" && head.BypassStrictExempt
+}
+
+// StrictFlagSkippedUnreadHandlers is whether the report is incomplete only for causes the strict flag does not fail on in this
+// release, so the text report tells the reader that the flag let it through.
+func StrictFlagSkippedUnreadHandlers(report *Report) bool {
+	if report == nil || report.ProjectProvenance == nil {
+		return false
+	}
+	return bypassIncompleteOnlyForExemptCauses(report.ProjectProvenance.Head.Coverage) && !RequiredCoverageIncomplete(report)
 }
 
 func hasProjectBackendUnavailable(diags []Diagnostic) bool {

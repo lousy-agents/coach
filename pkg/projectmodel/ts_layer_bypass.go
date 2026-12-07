@@ -61,7 +61,7 @@ func BuildTypeScriptLayerBypassFromModel(budgetCtx context.Context, model Model,
 
 	diagnostics := tsLayerBypassDiagnostics(model.Coverage.Diagnostics, requiredLayer, layerUnmatched, search.unclassifiedNodeSeen, search.truncatedSearch)
 
-	complete := model.Coverage.Complete && !tsReachabilityHasGap(model.Coverage.Diagnostics) && !layerUnmatched && !search.truncatedSearch
+	complete := model.Coverage.Complete && !tsReachabilityHasGap(model.Coverage.Diagnostics) && !TypeScriptFrameworkTypesUnavailable(model.Coverage.Diagnostics) && !TypeScriptNoRouteSources(model.Coverage.Diagnostics) && !layerUnmatched && !search.truncatedSearch
 
 	sort.Slice(search.witnesses, func(i, j int) bool {
 		if search.witnesses[i].Source != search.witnesses[j].Source {
@@ -100,6 +100,10 @@ func tsLayerBypassSinks(facts []ReachabilityFact) []string {
 	return mapKeysSorted(seen)
 }
 
+// tsLayerBypassBudgetMessage is the advice for a TypeScript search cut short by its budget or deadline. The code is
+// shared with the Go searches, whose advice names the Go build cache, and a TypeScript scan does not compile Go packages.
+const tsLayerBypassBudgetMessage = "the layer-bypass search did not run to completion, because its budget or deadline was reached, so the absence of a witness does not mean there is no bypass; narrow the policy's roots, or re-run when the machine is less loaded"
+
 // tsLayerBypassDiagnostics adds the diagnostic for each cause that happened and
 // no other. A layer that matches no file is unmatched and never also ambiguous,
 // since no search ran to be ambiguous about; a matched layer is ambiguous only
@@ -114,7 +118,7 @@ func tsLayerBypassDiagnostics(base []Diagnostic, requiredLayer BypassLayer, laye
 		diagnostics = append(diagnostics, Diagnostic{Code: DiagLayerBypassAmbiguousLayer})
 	}
 	if truncatedSearch && !containsDiagnosticCode(diagnostics, DiagLayerBypassBudgetExceeded) {
-		diagnostics = append(diagnostics, Diagnostic{Code: DiagLayerBypassBudgetExceeded})
+		diagnostics = append(diagnostics, Diagnostic{Code: DiagLayerBypassBudgetExceeded, Message: tsLayerBypassBudgetMessage})
 	}
 	return diagnostics
 }

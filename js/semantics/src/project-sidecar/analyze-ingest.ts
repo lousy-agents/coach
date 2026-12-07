@@ -4,22 +4,31 @@ import type { CompilerBundle } from "./analyze-types.js";
 import { extractEdgesForProject } from "./edges.js";
 import type { CallGraphEdgeFact, Diagnostic, ImportEdgeFact, ReachabilityFactWire } from "./protocol.js";
 import { extractReachabilityForProject } from "./reachability.js";
+import { GAP_STANDARD_LIBRARY } from "./reachability-registry.js";
 import { fromVirtualPath, VIRTUAL_ROOT, type ProjectSnapshot } from "./vfs.js";
 
 export class ProjectScan {
   complete = true;
   projectsProcessed = 0;
+  registrations = 0;
+  searchedRegistrations = 0;
 
   constructor(
     readonly visited: Set<string>,
     readonly reachVisited: Set<string>,
     readonly reachSourcesVisited: Set<string>,
+    readonly reachUncleanSources: Set<string>,
     readonly edges: ImportEdgeFact[],
     readonly callGraph: CallGraphEdgeFact[],
     readonly reachabilityFacts: ReachabilityFactWire[],
     readonly diagnostics: Diagnostic[],
     readonly seenConfigDiagnostics: Set<string>,
   ) {}
+
+  /** The standard-library cause is one cause for the run, whichever project raised it first. */
+  private hasRunLevelCause(diagnostic: Diagnostic): boolean {
+    return diagnostic.code === GAP_STANDARD_LIBRARY && this.diagnostics.some((d) => d.code === GAP_STANDARD_LIBRARY);
+  }
 
   timedOut(timeoutMs: number | undefined, projectCount: number): void {
     this.complete = false;
@@ -36,18 +45,22 @@ export class ProjectScan {
       this.visited,
       this.reachVisited,
       this.reachSourcesVisited,
+      this.reachUncleanSources,
       this.seenConfigDiagnostics,
       compiler,
     );
     for (const key of ingested.configKeys) this.seenConfigDiagnostics.add(key);
     if (!ingested.configComplete) this.complete = false;
-    this.diagnostics.push(...ingested.diagnostics);
+    this.diagnostics.push(...ingested.diagnostics.filter((d) => !this.hasRunLevelCause(d)));
     for (const path of ingested.newlyVisited) this.visited.add(path);
     this.edges.push(...ingested.edges);
     for (const path of ingested.reachNewlyVisited) this.reachVisited.add(path);
     for (const sourceId of ingested.reachSources) this.reachSourcesVisited.add(sourceId);
+    for (const sourceId of ingested.reachUncleanSources) this.reachUncleanSources.add(sourceId);
     this.callGraph.push(...ingested.callGraph);
     this.reachabilityFacts.push(...ingested.reachabilityFacts);
+    this.registrations += ingested.registrations;
+    this.searchedRegistrations += ingested.searchedRegistrations;
     this.projectsProcessed += 1;
   }
 }
@@ -58,6 +71,7 @@ function ingestProject(
   visited: ReadonlySet<string>,
   reachVisited: ReadonlySet<string>,
   reachSourcesVisited: ReadonlySet<string>,
+  reachUncleanSources: ReadonlySet<string>,
   seenConfigDiagnostics: ReadonlySet<string>,
   compiler: CompilerBundle,
 ): {
@@ -68,8 +82,11 @@ function ingestProject(
   edges: ImportEdgeFact[];
   reachNewlyVisited: string[];
   reachSources: string[];
+  reachUncleanSources: string[];
   callGraph: CallGraphEdgeFact[];
   reachabilityFacts: ReachabilityFactWire[];
+  registrations: number;
+  searchedRegistrations: number;
 } {
   const configResult = collectConfigDiagnostics(project, seenConfigDiagnostics);
   const result = extractEdgesForProject(project, snapshot, visited, compiler.ast);
@@ -78,6 +95,7 @@ function ingestProject(
     snapshot,
     reachVisited,
     reachSourcesVisited,
+    reachUncleanSources,
     configResult.diagnostics.length > 0,
     compiler,
   );
@@ -89,8 +107,11 @@ function ingestProject(
     edges: result.edges,
     reachNewlyVisited: reachResult.newlyVisitedPaths,
     reachSources: reachResult.visitedSources,
+    reachUncleanSources: reachResult.uncleanSources,
     callGraph: reachResult.callGraph,
     reachabilityFacts: reachResult.facts,
+    registrations: reachResult.registrations,
+    searchedRegistrations: reachResult.searchedRegistrations,
   };
 }
 
@@ -101,15 +122,18 @@ function processProjectReachability(
   snapshot: ProjectSnapshot,
   reachVisited: ReadonlySet<string>,
   reachSourcesVisited: ReadonlySet<string>,
+  reachUncleanSources: ReadonlySet<string>,
   configDiagnosticsPresent: boolean,
   compiler: CompilerBundle,
-): { callGraph: CallGraphEdgeFact[]; facts: ReachabilityFactWire[]; diagnostics: Diagnostic[]; newlyVisitedPaths: string[]; visitedSources: string[] } {
+): { callGraph: CallGraphEdgeFact[]; facts: ReachabilityFactWire[]; diagnostics: Diagnostic[]; newlyVisitedPaths: string[]; visitedSources: string[]; registrations: number; searchedRegistrations: number; uncleanSources: string[] } {
   if (configDiagnosticsPresent) {
-    return { callGraph: [], facts: [], diagnostics: [], newlyVisitedPaths: [], visitedSources: [] };
+    return { callGraph: [], facts: [], diagnostics: [], newlyVisitedPaths: [], visitedSources: [], registrations: 0, searchedRegistrations: 0, uncleanSources: [] };
   }
-  return extractReachabilityForProject(project, snapshot, reachVisited, reachSourcesVisited, {
+  return extractReachabilityForProject(project, snapshot, reachVisited, reachSourcesVisited, reachUncleanSources, {
     ast: compiler.ast,
     symbolFlags: compiler.symbolFlags,
+    signatureKind: compiler.signatureKind,
+    typeFlags: compiler.typeFlags,
   });
 }
 
