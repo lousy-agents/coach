@@ -33,6 +33,7 @@ func onlyInformationalDiagnostics(diagnostics []codesignal.Diagnostic) bool {
 		case d.Kind == unsupportedLanguageKind:
 		case d.Kind == codesignal.DiagKindWorktreeScanIncomplete && !d.QualifiesVerdict():
 		case strings.TrimPrefix(d.Kind, "base_") == codesignal.DiagKindProjectExternalImportsNotEvaluated:
+		case d.Kind == codesignal.DiagKindProjectCompilerNotRun:
 		default:
 			return false
 		}

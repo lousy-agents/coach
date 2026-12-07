@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, test } from "node:test";
 import { createVirtualFileSystem } from "typescript/unstable/fs";
@@ -314,6 +315,25 @@ describe("--compiler-module", () => {
         `native-startup error must not embed the executable path: ${response.error?.message}`,
       );
       assert.ok(!rawLine.includes(nativeDest), `serialized sidecar line must not embed the executable path: ${rawLine}`);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a resolved compiler whose package.json is a FIFO degrades to a structured error instead of blocking", { timeout: 30_000 }, async () => {
+    const { root, packageDir } = setupAlternateCompiler({ includeNativePackage: true });
+    try {
+      const pkgJsonPath = join(packageDir, "package.json");
+      rmSync(pkgJsonPath);
+      execFileSync("mkfifo", [pkgJsonPath]);
+      const { response, exitCode } = await runSidecar(
+        { files: aliasImportSnapshot() },
+        undefined,
+        analyzerArgs(packageDir, nativePackageDir(root)),
+      );
+      assert.equal(exitCode, 0, JSON.stringify(response));
+      assert.match(response.error?.message ?? "", /could not read the resolved TypeScript compiler's package\.json/, JSON.stringify(response));
+      assert.equal(response.coverage.complete, false, JSON.stringify(response.coverage));
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
