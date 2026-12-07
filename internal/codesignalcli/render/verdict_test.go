@@ -138,17 +138,16 @@ func TestRenderTextNoActiveFindingsVerdict(t *testing.T) {
 			},
 		},
 		{
-			name: "does not call an analyzed diagnostic path unanalyzed when FilesUnanalyzed is zero",
+			name: "does not call an analyzed diagnostic path unanalyzed when FilesUnanalyzed is zero, and names the file that could not be parsed",
 			report: &codesignal.Report{
 				Diagnostics: []codesignal.Diagnostic{
 					{Path: "moved.go", Kind: "syntax_errors", Message: "m"},
 				},
 			},
 			wantContains: []string{
-				"No active CodeSignal findings, but the analysis is incomplete",
-				"additional diagnostics were recorded",
+				"No active CodeSignal findings, but the analysis is incomplete: 1 file could not be parsed and was analyzed only in part (moved.go).",
 			},
-			wantAbsent: []string{"not analyzed"},
+			wantAbsent: []string{"not analyzed", "additional diagnostics were recorded"},
 		},
 		{
 			name: "counts one affected path when four diagnostics share it",

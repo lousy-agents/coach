@@ -1302,6 +1302,18 @@ counts the files skipped before parsing. Under `--base`, and under
 repository, and a count it did not measure is not printed as `0`. In those flows
 `summary.files_analyzed` is the number of files the scan analysed.
 
+The text verdict names a changed file that could not be parsed. A file with a
+syntax error on the head side is analysed only in part, so a scan with no
+findings that holds one reads `No active CodeSignal findings, but the analysis
+is incomplete: 1 file could not be parsed and was analyzed only in part
+(b.go).` It names up to three files in path order and counts the rest (`and 2
+more`). The clause is separate from the count of paths that were not analyzed,
+and from a changed path in a language Coach does not analyse, which stays a
+sentence of its own. A syntax error that exists only at the base revision
+(`base_syntax_errors`) is not named. The JSON report and the exit code do not
+change: the file is still no `summary.files_unanalyzed`, and its
+`syntax_errors` diagnostic is as it was.
+
 Each signal includes `id`, `fingerprint`, `rule_id`, `rule_version`, `kind`,
 `category`, `severity`, `confidence`, `lifecycle`, `changed`, `path`,
 `location`, `why_it_matters`, `recommendation`, `provenance`. JSON
