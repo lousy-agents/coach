@@ -220,6 +220,7 @@ jobs:
 
       - name: DIAG slowest specs (temporary)
         run: |
+          mise run js-install
           mise exec -- go test -race -timeout 40m ./cmd/coach/ -run Acceptance -ginkgo.label-filter=ts-project-backend -ginkgo.json-report=/tmp/r.json -ginkgo.no-color > /tmp/out.txt 2>&1 || true
           tail -5 /tmp/out.txt
           jq -r '[.[].SpecReports[]|{t:(.RunTime/1e9),n:(.LeafNodeText|.[0:90]),f:.LeafNodeLocation.FileName}]|sort_by(-.t)|.[0:40][]|"\(.t|floor)s \(.f|split("/")|last) \(.n)"' /tmp/r.json
