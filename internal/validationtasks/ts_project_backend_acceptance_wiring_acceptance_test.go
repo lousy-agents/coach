@@ -58,7 +58,7 @@ var _ = Describe("ts-project-backend-acceptance wiring", func() {
 			jobYML := jobBody(yml, "ts-project-backend")
 			Expect(jobYML).NotTo(BeEmpty(),
 				"a task no job runs is a task that never executes in CI")
-			Expect(jobYML).To(ContainSubstring("mise run ts-project-backend-acceptance"))
+			Expect(jobYML).To(ContainSubstring("mise run ts-project-backend-shard-${{ matrix.shard }}"))
 			Expect(jobYML).NotTo(ContainSubstring("install_args: go"),
 				"this job needs Node for js-install too; install_args: go would leave npm absent")
 		})
@@ -92,7 +92,7 @@ var _ = Describe("ts-project-backend-acceptance wiring", func() {
 			jobYML := jobBody(yml, "ts-project-backend-node26")
 			Expect(jobYML).NotTo(BeEmpty(),
 				"a job absent from ci.yml is evidence for nothing")
-			Expect(jobYML).To(ContainSubstring("mise run ts-project-backend-acceptance"))
+			Expect(jobYML).To(ContainSubstring("mise run ts-project-backend-shard-${{ matrix.shard }}"))
 			Expect(jobYML).NotTo(ContainSubstring("install_args: go"),
 				"this job needs Node for js-install too; install_args: go would leave npm absent")
 		})
@@ -116,7 +116,7 @@ var _ = Describe("ts-project-backend-acceptance wiring", func() {
 				"the guard must fail closed when the resolved major is not the second supported major")
 
 			guardIdx := strings.Index(jobYML, `mise exec -- node -p`)
-			acceptanceIdx := strings.Index(jobYML, "mise run ts-project-backend-acceptance")
+			acceptanceIdx := strings.Index(jobYML, "mise run ts-project-backend-shard-")
 			Expect(guardIdx).To(BeNumerically(">", 0), "guard step must be present")
 			Expect(acceptanceIdx).To(BeNumerically(">", guardIdx),
 				"the guard must run before the acceptance step it is protecting, not after")

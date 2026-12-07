@@ -143,10 +143,11 @@ description = "Run the real TS sidecar integration specs (verify already ran the
 depends = ["project-sidecar-build"]
 run = "go test -race ./pkg/projectmodel/... -run Acceptance -ginkgo.label-filter=ts-sidecar-integration -ginkgo.fail-on-empty"
 
-# Split into shards that run in parallel (mise runs independent depends side by side): the labelled specs are ~1,400
-# short specs that Ginkgo runs one after another in one process, which took 17-21 minutes in CI. The layer and project
-# shards focus on file-name prefixes and the rest shard skips exactly those, so each spec file runs in one shard; a
-# validationtasks spec checks that partition.
+# Split into shards because the labelled specs are ~1,400 CPU-bound specs that Ginkgo runs one after another in one
+# process, which took 17-21 minutes in CI. CI runs each shard on its own runner (the matrix in ci.yml); mise runs them
+# side by side locally, which on a 4-core machine is no faster than serial. The layer and project shards focus on
+# file-name prefixes and the rest shard skips exactly those, so each spec file runs in one shard; a validationtasks spec
+# checks that partition.
 [tasks.ts-project-backend-acceptance]
 description = "Run cmd/coach and internal/codesignalcli's TS-dependent acceptance specs (coach#326 Task 3's remaining CI gap) against this repo's own installed js/semantics TypeScript compiler, as three parallel shards"
 depends = ["ts-project-backend-shard-layer", "ts-project-backend-shard-project", "ts-project-backend-shard-rest"]

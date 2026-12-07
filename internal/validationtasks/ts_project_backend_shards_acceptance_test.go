@@ -71,4 +71,20 @@ var _ = Describe("the ts-project-backend acceptance run is split into parallel s
 		Expect(packageArguments(shardCommand(toml, "ts-project-backend-shard-layer"))).NotTo(ContainElement("./internal/codesignalcli"))
 		Expect(packageArguments(shardCommand(toml, "ts-project-backend-shard-project"))).NotTo(ContainElement("./internal/codesignalcli"))
 	})
+
+	It("runs each shard on its own runner, in both Node legs, so the shards do not share the four cores that made in-job sharding no faster", func() {
+		yml := readRepoText(".github/workflows/ci.yml")
+		for _, job := range []string{"ts-project-backend", "ts-project-backend-node26"} {
+			body := jobBody(yml, job)
+			Expect(body).To(MatchRegexp(`(?m)^    strategy:`), job)
+			Expect(body).To(ContainSubstring("fail-fast: false"), "one red shard must not cancel the others and hide their results: "+job)
+			var listed []string
+			for _, shard := range tsProjectBackendShards {
+				listed = append(listed, strings.TrimPrefix(shard, "ts-project-backend-shard-"))
+			}
+			Expect(body).To(ContainSubstring("shard: ["+strings.Join(listed, ", ")+"]"),
+				"the matrix must name every shard task, or a shard never runs in CI: "+job)
+			Expect(body).To(ContainSubstring("mise run ts-project-backend-shard-${{ matrix.shard }}"), job)
+		}
+	})
 })

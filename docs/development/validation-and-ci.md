@@ -189,9 +189,10 @@ Eleven independent leaf jobs plus a `status` aggregator:
   repo's own installed `js/semantics` compiler. Installs `strace` first,
   because the specs assert that the analyzer subtree's file syscalls stay
   inside a frozen allowlist. The task is an aggregator over three shards
-  (`ts-project-backend-shard-layer`, `-project`, `-rest`) that mise runs in
-  parallel, so the job's wall time is its slowest shard rather than the sum of
-  about 1,400 serial specs. Allow 40 minutes.
+  (`ts-project-backend-shard-layer`, `-project`, `-rest`), which CI runs as a
+  three-entry matrix, one runner per shard: the specs are CPU-bound, and the
+  same shards run in parallel on one 4-core runner were no faster than serial.
+  Allow 40 minutes.
 - `ts-project-backend-node26` — the same `mise run ts-project-backend-acceptance` task, with a
   `mise.local.toml` written first to pin Node 26. It asserts the resolved major is 26 before
   running, because a mise regression that declined the override would otherwise re-run the
