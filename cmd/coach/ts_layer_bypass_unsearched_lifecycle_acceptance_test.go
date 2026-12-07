@@ -34,8 +34,9 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 
 	It("keeps it baseline in a --baseline scan, and does not say layer_violation was not evaluated", func() {
 		repo := boundedBypassRepo(map[string]string{
-			"pkg/handlers/users.ts": tsInlineArrowHandlerFile,
-			"pkg/handlers/bad.ts":   tsRealHandlersImportingDB,
+			"pkg/handlers/users.ts":  tsInlineArrowHandlerFile,
+			"pkg/handlers/bad.ts":    tsRealHandlersImportingDB,
+			"pkg/handlers/health.ts": tsEnteredHealthRouteFile,
 		})
 
 		jsonOut, _, _ := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
@@ -64,8 +65,9 @@ var _ = Describe("An unentered route handler does not degrade the lifecycle of a
 
 	It("keeps a layer violation resolved, when the base had the forbidden import and the head removes it beside an inline handler", func() {
 		repo := boundedBypassRepo(map[string]string{
-			"pkg/handlers/users.ts": tsInlineArrowHandlerFile,
-			"pkg/handlers/bad.ts":   tsRealHandlersImportingDB,
+			"pkg/handlers/users.ts":  tsInlineArrowHandlerFile,
+			"pkg/handlers/bad.ts":    tsRealHandlersImportingDB,
+			"pkg/handlers/health.ts": tsEnteredHealthRouteFile,
 		})
 		base := runGitInRepo(repo, "rev-parse", "HEAD")
 		commitFile(repo, "pkg/handlers/bad.ts", tsRealHandlersWithoutImport)

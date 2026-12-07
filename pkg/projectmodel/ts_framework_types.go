@@ -20,9 +20,14 @@ func TypeScriptFrameworkTypesUnavailable(diagnostics []Diagnostic) bool {
 	return false
 }
 
+// TypeScriptNoRouteSources is whether diagnostics say the reachability walk entered no route handler.
+func TypeScriptNoRouteSources(diagnostics []Diagnostic) bool {
+	return domain.CountDiagnostics(diagnostics, func(d Diagnostic) bool { return d.Code == domain.DiagTSNoRouteSources }) > 0
+}
+
 // TypeScriptFrameworkTypesCauses returns diagnostics with the DiagTSFrameworkTypesUnavailable causes kept once per
-// package when a layer-bypass search was requested, and dropped otherwise: the cause speaks only of that search, and the
-// sidecar raises it once per tsconfig project that imports the package.
+// package, and DiagTSNoRouteSources kept, when a layer-bypass search was requested, and both dropped otherwise: each speaks
+// only of that search. The sidecar raises the framework-types cause once per tsconfig project that imports the package.
 func TypeScriptFrameworkTypesCauses(diagnostics []Diagnostic, bypassRequested bool) []Diagnostic {
 	filter := frameworkTypesCauseFilter{bypassRequested: bypassRequested, seen: map[string]bool{}}
 	kept := make([]Diagnostic, 0, len(diagnostics))
@@ -40,6 +45,9 @@ type frameworkTypesCauseFilter struct {
 }
 
 func (f frameworkTypesCauseFilter) keep(d Diagnostic) bool {
+	if d.Code == domain.DiagTSNoRouteSources {
+		return f.bypassRequested
+	}
 	if d.Code != DiagTSFrameworkTypesUnavailable {
 		return true
 	}

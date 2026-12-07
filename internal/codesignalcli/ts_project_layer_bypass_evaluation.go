@@ -81,7 +81,7 @@ func (b *tsProjectBackend) evaluateLayerBypass(ctx context.Context, model projec
 	if projectmodel.TypeScriptUnsearchedHandlerCount(diagnostics)+projectmodel.TypeScriptDynamicImportCallGapCount(diagnostics)+
 		projectmodel.TypeScriptUntracedRouteCallCount(diagnostics)+projectmodel.TypeScriptUnreadRoutePathCount(diagnostics)+
 		projectmodel.TypeScriptUnmatchedSinkCallCount(diagnostics)+projectmodel.TypeScriptUnestablishedImportCount(diagnostics) > 0 ||
-		projectmodel.TypeScriptFrameworkTypesUnavailable(diagnostics) {
+		projectmodel.TypeScriptFrameworkTypesUnavailable(diagnostics) || projectmodel.TypeScriptNoRouteSources(diagnostics) {
 		bypassPhaseCoverage.Complete = false
 	}
 	bounded := bypassPhaseCoverage.Complete && projectmodel.TypeScriptReachabilityHasLocalCallGap(diagnostics)

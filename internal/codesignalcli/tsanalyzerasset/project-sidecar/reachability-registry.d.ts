@@ -75,6 +75,10 @@ export declare const GAP_UNMATCHED_SINK_CALL = "ts_reachability_unmatched_sink_c
  * types did not resolve. pkg/projectmodel mirrors it as TSFrameworkTypesUnavailable; it is not a per-hop gap, so it is
  * kept out of REACHABILITY_GAP_DIAGNOSTIC_CODES and the Go side decides which phase it degrades. */
 export declare const FRAMEWORK_TYPES_UNAVAILABLE = "ts_reachability_framework_types_unavailable";
+/** Raised once per run whose reachability walk entered no route handler, so a layer-bypass search over it searched
+ * nothing. pkg/projectmodel mirrors it as TSNoRouteSources; like FRAMEWORK_TYPES_UNAVAILABLE it is not a per-hop gap, and
+ * the Go side keeps it only when a bypass search was requested. */
+export declare const NO_ROUTE_SOURCES = "ts_reachability_no_route_sources";
 interface FrameworkPackage {
     packageName: string;
     /** "route" for a package whose app or router registers routes, "sink" for one whose client is a data-layer sink. */

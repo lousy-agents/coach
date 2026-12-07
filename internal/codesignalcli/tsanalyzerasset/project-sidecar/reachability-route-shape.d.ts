@@ -8,4 +8,7 @@ import type { AstCompiler } from "./reachability-types.js";
  * that shape. This is the one definition of the shape; a check that also asks the types about the receiver builds on it.
  */
 export declare function looksLikeRouteRegistration(call: astns.CallExpression, project: Project, compiler: AstCompiler): boolean;
+/** The registrations the search enters, in words, from the same method set and route-path rule isRouteRegistrationCall
+ * applies, so a report that says why nothing was entered cannot drift from what is. */
+export declare function describeEnteredRegistrations(): string;
 //# sourceMappingURL=reachability-route-shape.d.ts.map

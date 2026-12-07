@@ -37,3 +37,11 @@ func unreadRoutePathsClause(report *codesignal.Report) string {
 		return fmt.Sprintf("at least %d route-shaped calls whose path could not be read were not searched", count)
 	}
 }
+
+// noRouteHandlerClause says the search entered no route handler, so it searched nothing at all.
+func noRouteHandlerClause(report *codesignal.Report) string {
+	if report.ProjectCoverage == nil || domain.CountDiagnostics(report.ProjectCoverage.Diagnostics, func(d domain.Diagnostic) bool { return d.Code == domain.DiagTSNoRouteSources }) == 0 {
+		return ""
+	}
+	return "no route handler was entered"
+}

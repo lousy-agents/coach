@@ -8,6 +8,11 @@ import "strings"
 // walk did enter. ts_reachability_unresolved_handler_gap is raised when a handler does not resolve to a named function.
 // ts_reachability_standard_library_gap is raised once per run when the checker has no standard library and a registration's
 // handler could not be judged for want of it.
+
+// DiagTSNoRouteSources is raised once per run whose reachability walk entered no route handler, so a layer-bypass search
+// over it searched nothing. It mirrors js/semantics/src/project-sidecar/reachability-registry.ts's NO_ROUTE_SOURCES.
+const DiagTSNoRouteSources = "ts_reachability_no_route_sources"
+
 const (
 	// DiagTSFrameworkTypesUnavailable is raised once per route or sink framework package the program imports without its
 	// types resolving. It mirrors js/semantics/src/project-sidecar/reachability-registry.ts's FRAMEWORK_TYPES_UNAVAILABLE.

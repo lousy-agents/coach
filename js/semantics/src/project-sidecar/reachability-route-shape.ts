@@ -3,7 +3,7 @@ import type { Project } from "typescript/unstable/sync";
 
 import { arrayLiteralBehind } from "./reachability-callable-value.js";
 import { arrayLikeHoldsCallable, hasHandlerType } from "./reachability-handler-type.js";
-import { UNTRACED_ROUTE_METHODS } from "./reachability-registry.js";
+import { ROUTE_REGISTRATION_METHODS, UNTRACED_ROUTE_METHODS } from "./reachability-registry.js";
 import { routePathKind } from "./reachability-route-path.js";
 import { receiverHasMethod } from "./reachability-routes.js";
 import type { AstCompiler } from "./reachability-types.js";
@@ -57,4 +57,15 @@ function isFunctionValued(arg: astns.Expression, project: Project, compiler: Ast
   const { ast } = compiler;
   if (ast.isArrowFunction(arg) || ast.isFunctionExpression(arg)) return true;
   return hasHandlerType(arg, project, compiler);
+}
+
+/** The registrations the search enters, in words, from the same method set and route-path rule isRouteRegistrationCall
+ * applies, so a report that says why nothing was entered cannot drift from what is. */
+export function describeEnteredRegistrations(): string {
+  const methods = [...ROUTE_REGISTRATION_METHODS];
+  const listed = `${methods.slice(0, -1).join(", ")} or ${methods[methods.length - 1]}`;
+  return (
+    `a handler registered by name with ${listed}, at a route path, on an app or router typed by express's declarations ` +
+    `(for example app.get("/users", listUsers))`
+  );
 }

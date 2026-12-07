@@ -164,7 +164,7 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 	})
 
 	It("reads a hook-named function in an HTTP client's options as an unsearched handler, as main does", func() {
-		repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": tsClientHookNamedOptionFile})
+		repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": tsClientHookNamedOptionFile, "pkg/handlers/health.ts": tsEnteredHealthRouteFile})
 
 		text, _, bypass, exitCode := scan(repo)
 
@@ -177,7 +177,7 @@ var _ = Describe("The bypass search enters every handler a route registration ca
 
 	DescribeTable("an object at a route-shaped call reads as an unsearched handler, as on main, whatever it holds and whatever the parameter type that takes it",
 		func(file string) {
-			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": file})
+			repo := boundedBypassRepo(map[string]string{"pkg/handlers/client.ts": file, "pkg/handlers/health.ts": tsEnteredHealthRouteFile})
 
 			text, _, bypass, exitCode := scan(repo)
 

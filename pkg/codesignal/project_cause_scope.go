@@ -46,6 +46,7 @@ var projectCauses = map[string]projectCause{
 	domain.TSGapDynamicImport:                        {ProjectCauseSearch, true},
 	"ts_reachability_local_call_not_followed_gap":    {ProjectCauseSearch, false},
 	"ts_reachability_framework_types_unavailable":    {ProjectCauseSearch, false},
+	domain.DiagTSNoRouteSources:                      {ProjectCauseSearch, false},
 	"ts_reachability_unmatched_sink_call_gap":        {ProjectCauseSearch, false},
 	"ts_reachability_unread_route_path_gap":          {ProjectCauseSearch, false},
 	"ts_reachability_untraced_route_receiver_gap":    {ProjectCauseSearch, false},

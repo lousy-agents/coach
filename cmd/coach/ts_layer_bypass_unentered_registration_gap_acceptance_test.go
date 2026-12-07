@@ -372,6 +372,9 @@ func unenteredGapRepo(source string, extra map[string]string) string {
 	commitFile(repo, "vendor/prisma-client/package.json", tsPrismaClientPackageJSON)
 	commitFile(repo, "vendor/prisma-client/index.ts", tsPrismaClientIndexTS)
 	commitFile(repo, "pkg/handlers/r.ts", source)
+	if _, overridden := extra["pkg/handlers/health.ts"]; !overridden {
+		commitFile(repo, "pkg/handlers/health.ts", tsEnteredHealthRouteFile)
+	}
 	for name, contents := range extra {
 		commitFile(repo, name, contents)
 	}
