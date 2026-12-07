@@ -1813,6 +1813,7 @@ When only search causes are present, `architecture.layer_violation` findings kee
 | `ts_reachability_dynamic_import_gap` | search | `architecture.layer_bypass` |
 | `ts_reachability_framework_types_unavailable` | search | `architecture.layer_bypass` |
 | `ts_reachability_local_call_not_followed_gap` | search | `architecture.layer_bypass` |
+| `ts_reachability_no_route_sources` | search | `architecture.layer_bypass` |
 | `ts_reachability_type_only_gap` | search | `architecture.layer_bypass` |
 | `ts_reachability_unmatched_sink_call_gap` | search | `architecture.layer_bypass` |
 | `ts_reachability_unread_route_path_gap` | search | `architecture.layer_bypass` |
