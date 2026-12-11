@@ -20,10 +20,12 @@ permissions:
 jobs:
   # Decides whether the slow tier (the legs that repeat coverage another leaf
   # already gives a pull request: git 2.43, Node 26, the platform stack) runs
-  # now. It is off only on a pull request or main push, and only when the
-  # repository variable CI_MERGE_QUEUE is "true", because then the merge queue
-  # runs every leg on the exact commit that will merge. Without the variable
-  # every event runs everything, as before.
+  # now. It is off only on a pull request, and only when the repository
+  # variable CI_MERGE_QUEUE is "true", because then the merge queue runs every
+  # leg on the exact commit that will merge. A main push always runs
+  # everything, so setting the variable before the queue is enforced still
+  # leaves every leg running once per merge. Without the variable every event
+  # runs everything, as before.
   plan:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -36,7 +38,7 @@ jobs:
           MERGE_QUEUE: ${{ vars.CI_MERGE_QUEUE }}
         run: |
           slow=true
-          if [ "$MERGE_QUEUE" = "true" ] && { [ "$EVENT" = "pull_request" ] || [ "$EVENT" = "push" ]; }; then
+          if [ "$MERGE_QUEUE" = "true" ] && [ "$EVENT" = "pull_request" ]; then
             slow=false
           fi
           echo "slow=$slow" >> "$GITHUB_OUTPUT"

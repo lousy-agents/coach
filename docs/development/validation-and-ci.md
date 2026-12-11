@@ -220,8 +220,10 @@ Twelve independent leaf jobs plus a `status` aggregator:
 - `platform-smoke` — `platform-up` / `platform-smoke` / `platform-down` as three
   steps, so teardown still runs on failure.
 - `plan` — no checkout, about a minute. Sets `slow` to `false` only when the
-  repository variable `CI_MERGE_QUEUE` is `true` and the event is a pull request
-  or a push to main; every other case, and the variable unset, leaves it `true`.
+  repository variable `CI_MERGE_QUEUE` is `true` and the event is a pull request;
+  every other case, a push to main included, and the variable unset, leaves it
+  `true`. Keeping main's push full means a variable set before the queue is
+  enforced still runs every leg once per merge.
   `distro-git`, `distro-git-policy`, `ts-project-backend-node26` and
   `platform-smoke` need it and skip when it is `false`. They are the legs that
   repeat what another leaf already proves for a pull request: the same Go tests

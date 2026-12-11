@@ -45,6 +45,11 @@ var _ = Describe("CI load tiering", func() {
 				"only an enabled merge queue may switch the slow tier off")
 		})
 
+		It("never switches the slow tier off for a main push, so an unenforced queue still leaves one full run per merge", func() {
+			Expect(jobBody(ci, "plan")).NotTo(MatchRegexp(`slow=false`+"(?s).*"+`"push"|"push"(?s).*slow=false`),
+				"a push to main is the only run left if the variable is set before the queue is enforced")
+		})
+
 		It("gates exactly the redundant legs on that decision", func() {
 			for _, name := range slowTierJobs {
 				body := jobBody(ci, name)
