@@ -170,7 +170,7 @@ Twelve independent leaf jobs plus a `status` aggregator:
   `cmd/coach`'s real-execution sentinel-script proofs for the frozen adapter
   rows, and those fail rather than skip when their binary is absent; npm needs
   no entry because it ships with Node. Toolchain comes from `mise.toml`
-  (`go = "1.27.4"`), not `go.mod`'s language version.
+  (`go = "1.27.5"`), not `go.mod`'s language version.
 - `verify-policy` — `mise run test-policy`: the `cmd/coach` acceptance specs in
   files named `policy_`, 1,122 of its 2,976, about 43% of its spec time. It has
   `verify`'s runner, mise, cache and env, so the two halves run alike.
