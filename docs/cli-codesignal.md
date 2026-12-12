@@ -36,7 +36,7 @@ Release archives exist for `darwin_arm64`, `darwin_x86_64`, `linux_x86_64`, and 
 
 ### From source
 
-This path uses the repo's `mise.toml` to pin the **dev toolchain** (Go 1.27.4, Node 24). That is not the same as installing the published `coach` binary.
+This path uses the repo's `mise.toml` to pin the **dev toolchain** (Go 1.27.5, Node 24). That is not the same as installing the published `coach` binary.
 
 ```sh
 git clone https://github.com/lousy-agents/coach.git
