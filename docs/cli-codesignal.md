@@ -1311,7 +1311,7 @@ more`). The clause is separate from the count of paths that were not analyzed,
 and from a changed path in a language Coach does not analyse, which stays a
 sentence of its own. A syntax error that exists only at the base revision
 (`base_syntax_errors`) is not named. The JSON report and the exit code do not
-change: the file is still no `summary.files_unanalyzed`, and its
+change: the file is still not counted in `summary.files_unanalyzed`, and its
 `syntax_errors` diagnostic is as it was.
 
 Each signal includes `id`, `fingerprint`, `rule_id`, `rule_version`, `kind`,
