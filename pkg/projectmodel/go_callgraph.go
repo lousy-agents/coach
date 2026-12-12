@@ -18,7 +18,7 @@ import (
 // wrappers resolve to the method they wrap and interface calls to their
 // implementations (see calleeResolver). The version suffix is pinned to go.mod's golang.org/x/tools requirement; see
 // TestCallGraphAlgorithmVersionMatchesGoMod, which fails if they drift.
-const CallGraphAlgorithm = "go-callgraph-static@2+golang.org/x/tools@v0.53.0"
+const CallGraphAlgorithm = "go-callgraph-static@2+golang.org/x/tools@v0.54.0"
 
 // Stable call-site diagnostic codes for CallGraphResult.Coverage.Diagnostics[i].Code.
 const (
