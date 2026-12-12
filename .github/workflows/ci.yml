@@ -62,7 +62,7 @@ jobs:
 
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: "2026.12.6"
+          version: "2026.12.7"
           install_args: go pnpm bun
           experimental: true
 
@@ -108,7 +108,7 @@ jobs:
 
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: "2026.12.6"
+          version: "2026.12.7"
           install_args: go pnpm bun
           experimental: true
 
@@ -134,7 +134,7 @@ jobs:
 
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: "2026.12.6"
+          version: "2026.12.7"
           experimental: true
 
       - name: js-ci
@@ -149,7 +149,7 @@ jobs:
 
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: "2026.12.6"
+          version: "2026.12.7"
           experimental: true
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -184,7 +184,7 @@ jobs:
 
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: "2026.12.6"
+          version: "2026.12.7"
           experimental: true
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -230,7 +230,7 @@ jobs:
 
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: "2026.12.6"
+          version: "2026.12.7"
           experimental: true
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -267,7 +267,7 @@ jobs:
 
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: "2026.12.6"
+          version: "2026.12.7"
           install_args: go
           experimental: true
 
@@ -287,7 +287,7 @@ jobs:
 
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: "2026.12.6"
+          version: "2026.12.7"
           install_args: go
           experimental: true
 
@@ -321,7 +321,7 @@ jobs:
 
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: "2026.12.6"
+          version: "2026.12.7"
           install_args: "go go:golang.org/x/vuln/cmd/govulncheck"
           experimental: true
 
@@ -367,7 +367,7 @@ jobs:
 
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: "2026.12.6"
+          version: "2026.12.7"
           install_args: go pnpm bun
           experimental: true
 
@@ -406,7 +406,7 @@ jobs:
 
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: "2026.12.6"
+          version: "2026.12.7"
           install_args: go pnpm bun
           experimental: true
 
