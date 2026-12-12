@@ -31,7 +31,7 @@ x-pg-dsn: &pg-dsn "postgres://coach:coach@postgres:5432/coach?sslmode=disable"
 services:
   postgres:
     profiles: ["core", "llm"]
-    image: postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
+    image: postgres:19-alpine@sha256:5ff02674c0b20dbb699e58729e56619dec69c9f3f691f303b629c0326f552c89
     environment:
       POSTGRES_USER: coach
       POSTGRES_PASSWORD: coach
@@ -52,7 +52,7 @@ services:
 
   redis:
     profiles: ["core", "llm"]
-    image: redis:8-alpine@sha256:87c61606a75b9881ae72965b6c1e3a6d676294877cad108035812c34b06b7434
+    image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s
