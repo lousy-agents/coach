@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  merge_group:
   workflow_dispatch:
 
 concurrency:
@@ -17,6 +18,31 @@ permissions:
 # installs the latest mise release. The pin must equal mise.toml
 # min_version (enforced by the validationtasks acceptance spec).
 jobs:
+  # Decides whether the slow tier (the legs that repeat coverage another leaf
+  # already gives a pull request: git 2.43, Node 26, the platform stack) runs
+  # now. It is off only on a pull request, and only when the repository
+  # variable CI_MERGE_QUEUE is "true", because then the merge queue runs every
+  # leg on the exact commit that will merge. A main push always runs
+  # everything, so setting the variable before the queue is enforced still
+  # leaves every leg running once per merge. Without the variable every event
+  # runs everything, as before.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      slow: ${{ steps.tier.outputs.slow }}
+    steps:
+      - id: tier
+        env:
+          EVENT: ${{ github.event_name }}
+          MERGE_QUEUE: ${{ vars.CI_MERGE_QUEUE }}
+        run: |
+          slow=true
+          if [ "$MERGE_QUEUE" = "true" ] && [ "$EVENT" = "pull_request" ]; then
+            slow=false
+          fi
+          echo "slow=$slow" >> "$GITHUB_OUTPUT"
+
   # Atomic mise tasks matching `ci-go`. This job does not install Node via
   # mise; ubuntu-latest still has a runner Node, so the sidecar suite typically
   # skips because the sidecar build fails (no npm ci), not because node is
@@ -34,9 +60,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: "2026.12.5"
+          version: "2026.12.7"
           install_args: go pnpm bun
           experimental: true
 
@@ -80,9 +106,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: "2026.12.5"
+          version: "2026.12.7"
           install_args: go pnpm bun
           experimental: true
 
@@ -106,9 +132,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: "2026.12.5"
+          version: "2026.12.7"
           experimental: true
 
       - name: js-ci
@@ -121,9 +147,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: "2026.12.5"
+          version: "2026.12.7"
           experimental: true
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -156,9 +182,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: "2026.12.5"
+          version: "2026.12.7"
           experimental: true
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -188,6 +214,8 @@ jobs:
   # ts-project-backend and the other Node-needing jobs; none waits on
   # another.
   ts-project-backend-node26:
+    needs: plan
+    if: needs.plan.outputs.slow == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -200,9 +228,9 @@ jobs:
       - name: pin Node 26 for this job only
         run: printf '[tools]\nnode = "26"\n' > mise.local.toml
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: "2026.12.5"
+          version: "2026.12.7"
           experimental: true
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -237,9 +265,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: "2026.12.5"
+          version: "2026.12.7"
           install_args: go
           experimental: true
 
@@ -250,14 +278,16 @@ jobs:
   # (api + worker + postgres + redis + model stub). Distinct from thinproof.
   # Three steps so platform-down still runs when up or smoke fails.
   platform-smoke:
+    needs: plan
+    if: needs.plan.outputs.slow == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: "2026.12.5"
+          version: "2026.12.7"
           install_args: go
           experimental: true
 
@@ -289,9 +319,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: "2026.12.5"
+          version: "2026.12.7"
           install_args: "go go:golang.org/x/vuln/cmd/govulncheck"
           experimental: true
 
@@ -313,6 +343,8 @@ jobs:
   # pin makes it refuse any other git, so a newer git cannot turn this leg into a
   # copy of verify (#737).
   distro-git:
+    needs: plan
+    if: needs.plan.outputs.slow == 'true'
     runs-on: ubuntu-latest
     container: ubuntu:24.04
     timeout-minutes: 60
@@ -333,9 +365,9 @@ jobs:
       - name: mark the workspace safe for root's git
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: "2026.12.5"
+          version: "2026.12.7"
           install_args: go pnpm bun
           experimental: true
 
@@ -350,6 +382,8 @@ jobs:
   # halves. Same container, git pin and setup as distro-git, so the halves run
   # alike; it is its own job, and in status.needs, so a failing half fails status.
   distro-git-policy:
+    needs: plan
+    if: needs.plan.outputs.slow == 'true'
     runs-on: ubuntu-latest
     container: ubuntu:24.04
     timeout-minutes: 30
@@ -370,9 +404,9 @@ jobs:
       - name: mark the workspace safe for root's git
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: "2026.12.5"
+          version: "2026.12.7"
           install_args: go pnpm bun
           experimental: true
 
@@ -384,7 +418,7 @@ jobs:
   # failed leaf still produces a failed status rather than a missing check.
   status:
     if: always()
-    needs: [verify, verify-policy, js-verify, projectmodel-sidecar, ts-project-backend, ts-project-backend-node26, wasm-build, vulncheck, platform-smoke, distro-git, distro-git-policy]
+    needs: [plan, verify, verify-policy, js-verify, projectmodel-sidecar, ts-project-backend, ts-project-backend-node26, wasm-build, vulncheck, platform-smoke, distro-git, distro-git-policy]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -395,8 +429,13 @@ jobs:
           python3 - <<'PY'
           import json, os, sys
           needs = json.loads(os.environ["RESULTS"])
+          SLOW = {"distro-git", "distro-git-policy", "platform-smoke", "ts-project-backend-node26"}
+          slow_off = needs["plan"]["outputs"].get("slow") == "false"
           failed = sorted(
-              name for name, job in needs.items() if job.get("result") != "success"
+              name
+              for name, job in needs.items()
+              if job.get("result") != "success"
+              and not (slow_off and name in SLOW and job.get("result") == "skipped")
           )
           if failed:
               for name in failed:

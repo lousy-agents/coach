@@ -159,7 +159,7 @@ GHA is a parallel scheduler of atomic `mise run <task>` steps. The local
 `ci` / `ci-fast` / `ci-all` composites are serial bundles of the same tasks; the
 workflow does not invoke those composites.
 
-Eleven independent leaf jobs plus a `status` aggregator:
+Twelve independent leaf jobs plus a `status` aggregator:
 
 - `verify` — `ci-go`'s steps, with `test-rest` for `test`: gofmt / go-vet /
   tidy-check / acceptance-style-check / source-layout-check / test-rest /
@@ -170,7 +170,7 @@ Eleven independent leaf jobs plus a `status` aggregator:
   `cmd/coach`'s real-execution sentinel-script proofs for the frozen adapter
   rows, and those fail rather than skip when their binary is absent; npm needs
   no entry because it ships with Node. Toolchain comes from `mise.toml`
-  (`go = "1.27.4"`), not `go.mod`'s language version.
+  (`go = "1.27.5"`), not `go.mod`'s language version.
 - `verify-policy` — `mise run test-policy`: the `cmd/coach` acceptance specs in
   files named `policy_`, 1,122 of its 2,976, about 43% of its spec time. It has
   `verify`'s runner, mise, cache and env, so the two halves run alike.
@@ -219,8 +219,21 @@ Eleven independent leaf jobs plus a `status` aggregator:
 - `vulncheck` — `mise run vulncheck`. Symbol-level source scan, text output, so a reachable vulnerable symbol exits 3 and fails the job. `install_args` names Go and the pinned `govulncheck`; the Go module cache matches the other Go jobs. The vulnerability database is not cached. SARIF is not uploaded: that format exits 0 when findings exist, and an upload would need code-scanning write on a workflow whose grant is `contents: read`.
 - `platform-smoke` — `platform-up` / `platform-smoke` / `platform-down` as three
   steps, so teardown still runs on failure.
+- `plan` — no checkout, about a minute. Sets `slow` to `false` only when the
+  repository variable `CI_MERGE_QUEUE` is `true` and the event is a pull request;
+  every other case, a push to main included, and the variable unset, leaves it
+  `true`. Keeping main's push full means a variable set before the queue is
+  enforced still runs every leg once per merge.
+  `distro-git`, `distro-git-policy`, `ts-project-backend-node26` and
+  `platform-smoke` need it and skip when it is `false`. They are the legs that
+  repeat what another leaf already proves for a pull request: the same Go tests
+  under another git, the same TypeScript specs under another Node, the platform
+  stack. With the merge queue on, `merge_group` runs them on the exact commit
+  that merges, so nothing reaches main without them. In the week of 2026-12-01
+  to 2026-12-07 the repository ran 569 CI runs at about 65 billable minutes
+  each, 43% of it in those four legs.
 - `status` — `if: always()` plus `needs` on every leaf; inspects `toJSON(needs)`
-  and fails unless each result is `success`.
+  and fails unless each result is `success`, except that a `skipped` slow-tier leg passes when `plan` turned the tier off.
 
 `platform-smoke` has no local composite; run the three platform tasks directly.
 Adding a leaf means adding it to `status.needs`, or the new leaf can fail while
