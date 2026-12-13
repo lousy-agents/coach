@@ -39,24 +39,23 @@ coach codesignal --baseline --project-config .lousy-agents/coach.json --project-
 
 `expected.json` records the comparable identity as the `semantic_key`: `architecture.layer_bypass:services:file:src/routes/users.ts#exportUsersHandler->(PrismaClient).findMany`. The anchors are zero-width, so the line fields are informative only.
 
-## Measured on main (2960327e)
+## Measured on main (12bd0a65, with #1185)
 
-Measured 2026-12-07 against the fixture as committed, materialized as above, with this repository's TypeScript compiler as the only package beside it. `cmd/coach/reference_apps_acceptance_test.go` holds each scan to `expected.json`'s `measured_on_main`, and fails when a key there is missing.
+Measured 2026-12-13 against the fixture as committed, materialized as above, with this repository's TypeScript compiler as the only package beside it. `cmd/coach/reference_apps_acceptance_test.go` holds each scan to `expected.json`'s `measured_on_main`, and fails when a key there is missing.
 
 | Measure | Result |
 | --- | --- |
-| Project coverage | incomplete |
-| Causes | `ts_reachability_framework_types_unavailable` (once, naming `src/app/app.ts`), `ts_reachability_no_route_sources` (once) |
+| Project coverage | complete |
+| Causes | `ts_reachability_local_call_not_followed_gap` (3 times) |
 | `route_registrations` | 7 |
-| `route_registrations_searched` | absent (0) |
-| `architecture.layer_bypass` findings | 0 |
+| `route_registrations_searched` | 5 |
+| `architecture.layer_bypass` findings | 1 |
 | Exit, default and with `--fail-on-incomplete-coverage` | 0 |
-| Strict-flag exemption line | printed |
-| Unqualified "No active CodeSignal findings." | not printed |
+| Strict-flag exemption line | not printed |
 
-### Known miss
+### The planted bypass is reported
 
-The planted bypass is not reported. Route handlers on Express apps are not read in this release, because the framework's types are not visible to the analysis, and Coach says so: it reports the layer-bypass search incomplete and prints no all-clear. `--fail-on-incomplete-coverage` exits 0 for that cause and prints a line saying the flag did not fail on it. Coach skips every `node_modules` directory; the sidecar serves the committed `vendor/prisma-client` at a virtual `node_modules/@prisma/client` from its own `package.json`, so the sink resolves with or without an install, and the only installed package the measurement depends on is the TypeScript compiler.
+Since #1185, an Express application created by `express()` is recognised by the origin of its binding, so its route handlers are read even though the framework's types are not visible to the analysis, and the planted bypass is reported. `expected.json` has `status: "reported"`, and the spec fails if the scan stops reporting it. Before #1185 the bypass was a known miss, with the registrations counted (7) and never entered; `expected.json` keeps those numbers in `measured_before_1185`, and no spec reads that block.
 
 ### History: before #1192
 

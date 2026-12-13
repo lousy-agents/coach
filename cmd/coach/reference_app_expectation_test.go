@@ -114,8 +114,8 @@ func loadReferenceAppExpectation(appDirectory string) (referenceAppExpectation, 
 		rejected bool
 		reason   string
 	}{
-		{expectation.Status != "known_miss", `status must be "known_miss": a reported bypass belongs in expected_finding with a new spec`},
-		{expectation.KnownMiss.Reason == "", "known_miss.reason must say why the bypass is missed"},
+		{expectation.Status != "known_miss" && expectation.Status != "reported", `status must be "known_miss" or "reported"`},
+		{expectation.KnownMiss.Reason == "", "known_miss.reason must say why the bypass is missed, or why it was before it was reported"},
 		{expectation.ExpectedFinding.Source.Handler == "", "expected_finding.source.handler must name the planted handler"},
 	} {
 		if rejection.rejected {
@@ -160,8 +160,12 @@ func referenceAppDeviations(expected referenceAppExpectation, observed reference
 		deviations = append(deviations, "no_unqualified_all_clear: the text report says the scan is clear while coverage is incomplete")
 	}
 	handler := expected.ExpectedFinding.Source.Handler
-	if slices.ContainsFunc(observed.ReportedChangeSources, func(source string) bool { return strings.HasSuffix(source, handler) }) {
+	reported := slices.ContainsFunc(observed.ReportedChangeSources, func(source string) bool { return strings.HasSuffix(source, handler) })
+	switch {
+	case expected.Status == "known_miss" && reported:
 		deviations = append(deviations, "planted_bypass: the scan reports the planted handler, so it is no longer a known miss; update expected.json")
+	case expected.Status == "reported" && !reported:
+		deviations = append(deviations, "planted_bypass: expected.json says the scan reports the planted handler, and it does not")
 	}
 	return deviations
 }
