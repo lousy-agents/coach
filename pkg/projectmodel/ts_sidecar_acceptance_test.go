@@ -160,7 +160,7 @@ var _ = Describe("BuildTypeScriptModelViaSidecar", func() {
 			}))
 
 			Expect(model.ReachabilityFacts).To(ContainElement(projectmodel.ReachabilityFact{
-				ID:         "reach:file:src/app.ts#getUsers->(PrismaClient).findMany@ts-source-sink-registry@1",
+				ID:         "reach:file:src/app.ts#getUsers->(PrismaClient).findMany@ts-source-sink-registry@2",
 				Kind:       projectmodel.KindPossibleCallReachability,
 				Confidence: projectmodel.ReachabilityConfidenceResolvedDirect,
 				Source:     "file:src/app.ts#getUsers",
@@ -169,7 +169,7 @@ var _ = Describe("BuildTypeScriptModelViaSidecar", func() {
 					{NodeID: "file:src/app.ts#getUsers"},
 					{NodeID: "(PrismaClient).findMany"},
 				},
-				AlgorithmVersion: "ts-source-sink-registry@1",
+				AlgorithmVersion: "ts-source-sink-registry@2",
 			}), "expected the wire fact's ID/Kind/Confidence/Source/Sink/Path/AlgorithmVersion to translate unchanged, got %+v", model.ReachabilityFacts)
 		})
 	})

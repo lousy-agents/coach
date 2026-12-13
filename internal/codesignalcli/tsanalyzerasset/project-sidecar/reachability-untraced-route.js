@@ -1,6 +1,7 @@
 import { frameworkTypesResolved, registryFrameworkOf } from "./reachability-framework-types.js";
 import { importedModuleSpecifier } from "./reachability-import-specifiers.js";
-import { GAP_UNREAD_ROUTE_PATH, GAP_UNTRACED_ROUTE_RECEIVER, REACHABILITY_FRAMEWORK_PACKAGES, ROUTE_REGISTRATION_METHODS, } from "./reachability-registry.js";
+import { GAP_SPECIFIER_HOP_CAP, GAP_UNREAD_ROUTE_PATH, GAP_UNTRACED_ROUTE_RECEIVER, REACHABILITY_FRAMEWORK_PACKAGES, ROUTE_REGISTRATION_METHODS, } from "./reachability-registry.js";
+import { ORIGIN_HOP_CAP } from "./reachability-origin.js";
 import { routePathKind } from "./reachability-route-path.js";
 import { receiverHasMethod } from "./reachability-routes.js";
 import { looksLikeRouteRegistration } from "./reachability-route-shape.js";
@@ -37,6 +38,9 @@ export function unsearchedRouteCallGap(call, project, compiler, routeImports) {
 function unsearchedRouteReason(code, routeImports) {
     if (code === GAP_UNTRACED_ROUTE_RECEIVER) {
         return `registers handlers on a receiver that could not be traced to ${routeImports.packages.join(" or ")}, so they were not searched. To clear this,`;
+    }
+    if (code === GAP_SPECIFIER_HOP_CAP) {
+        return `registers handlers on a receiver whose import comes through more than ${ORIGIN_HOP_CAP} first-party re-exports, which the search does not follow to where it is created, so they were not searched. To clear this, import it from the module that creates it, or`;
     }
     return "registers handlers at a path the scan could not read, so they were not searched. To clear this, write the path as a string literal or a const, or";
 }

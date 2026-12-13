@@ -6,12 +6,15 @@ import { recordUnfollowedImportsInSearchedCode, UNESTABLISHED_ONLY } from "./rea
 import { walkSourceForReachability } from "./reachability-walk.js";
 /**
  * Enters one handler node a registration hands the search: walks the function it names, or records why it could not. It says
- * the id of the source it entered, or undefined when it did not enter one.
+ * the id of the source it entered, or undefined when it did not enter one. A registration recognised by the origin of its
+ * receiver makes every fact from its handlers specifier-matched.
  */
-export function enterHandler(handler, registration, sf, project, snapshot, acc, compiler) {
+export function enterHandler(handler, registration, sf, project, snapshot, acc, compiler, bySpecifier = false) {
     const resolved = resolveHandlerFunction(handler, project, compiler);
     if (resolved) {
         const sourceId = handlerSourceId(resolved, registration, snapshot, acc, compiler.ast);
+        if (sourceId && bySpecifier)
+            acc.noteSpecifierSource(sourceId);
         if (sourceId && acc.noteSource(sourceId)) {
             walkSourceForReachability(resolved.fn, sourceId, acc, snapshot, project, compiler);
         }

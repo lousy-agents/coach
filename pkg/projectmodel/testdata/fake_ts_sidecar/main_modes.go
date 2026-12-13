@@ -18,7 +18,7 @@ func reachabilityFixtureFact() projectbridge.ReachabilityFactWire {
 	const source = "file:src/app.ts#getUsers"
 	const sink = "(PrismaClient).findMany"
 	return projectbridge.ReachabilityFactWire{
-		ID:         fmt.Sprintf("reach:%s->%s@ts-source-sink-registry@1", source, sink),
+		ID:         fmt.Sprintf("reach:%s->%s@ts-source-sink-registry@2", source, sink),
 		Kind:       projectbridge.KindPossibleCallReachability,
 		Confidence: "resolved_direct",
 		Source:     source,
@@ -27,7 +27,7 @@ func reachabilityFixtureFact() projectbridge.ReachabilityFactWire {
 			{NodeID: source},
 			{NodeID: sink},
 		},
-		AlgorithmVersion: "ts-source-sink-registry@1",
+		AlgorithmVersion: "ts-source-sink-registry@2",
 		Backend:          "ts_project_sidecar",
 	}
 }
@@ -86,7 +86,7 @@ func modeReachabilityGap(req projectbridge.Request) {
 func modeReachabilityMulti(req projectbridge.Request) {
 	fact1 := reachabilityFixtureFact()
 	fact2 := projectbridge.ReachabilityFactWire{
-		ID:         fmt.Sprintf("reach:%s->%s@ts-source-sink-registry@1", fact1.Source, "(PrismaClient).update"),
+		ID:         fmt.Sprintf("reach:%s->%s@ts-source-sink-registry@2", fact1.Source, "(PrismaClient).update"),
 		Kind:       projectbridge.KindPossibleCallReachability,
 		Confidence: "resolved_direct",
 		Source:     fact1.Source,
@@ -95,13 +95,13 @@ func modeReachabilityMulti(req projectbridge.Request) {
 			{NodeID: fact1.Source},
 			{NodeID: "(PrismaClient).update"},
 		},
-		AlgorithmVersion: "ts-source-sink-registry@1",
+		AlgorithmVersion: "ts-source-sink-registry@2",
 		Backend:          "ts_project_sidecar",
 	}
 	const source3 = "file:src/app.ts#createUser"
 	const sink3 = "(PrismaClient).create"
 	fact3 := projectbridge.ReachabilityFactWire{
-		ID:         fmt.Sprintf("reach:%s->%s@ts-source-sink-registry@1", source3, sink3),
+		ID:         fmt.Sprintf("reach:%s->%s@ts-source-sink-registry@2", source3, sink3),
 		Kind:       projectbridge.KindPossibleCallReachability,
 		Confidence: "resolved_direct",
 		Source:     source3,
@@ -110,7 +110,7 @@ func modeReachabilityMulti(req projectbridge.Request) {
 			{NodeID: source3},
 			{NodeID: sink3},
 		},
-		AlgorithmVersion: "ts-source-sink-registry@1",
+		AlgorithmVersion: "ts-source-sink-registry@2",
 		Backend:          "ts_project_sidecar",
 	}
 	writeResponse(projectbridge.Response{
@@ -136,13 +136,13 @@ func modeReachabilityMulti(req projectbridge.Request) {
 // CallGraph fixture actually resolves to.
 func layerBypassFact(source, sink string) projectbridge.ReachabilityFactWire {
 	return projectbridge.ReachabilityFactWire{
-		ID:               fmt.Sprintf("reach:%s->%s@ts-source-sink-registry@1", source, sink),
+		ID:               fmt.Sprintf("reach:%s->%s@ts-source-sink-registry@2", source, sink),
 		Kind:             projectbridge.KindPossibleCallReachability,
 		Confidence:       "resolved_direct",
 		Source:           source,
 		Sink:             sink,
 		Path:             []projectbridge.ReachabilityStepFact{{NodeID: source}, {NodeID: sink}},
-		AlgorithmVersion: "ts-source-sink-registry@1",
+		AlgorithmVersion: "ts-source-sink-registry@2",
 		Backend:          "ts_project_sidecar",
 	}
 }
