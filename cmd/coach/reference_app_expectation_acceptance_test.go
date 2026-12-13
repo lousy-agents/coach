@@ -105,7 +105,7 @@ var _ = Describe("expected.json is held as the single record of a reference app 
 				_, err := loadReferenceAppExpectation(writeReferenceAppExpectation(referenceAppDocument(expectation)))
 				Expect(err).To(MatchError(ContainSubstring(want)))
 			},
-			Entry("a status other than known_miss", func(e *referenceAppExpectation) { e.Status = "reported" }, "status must be"),
+			Entry("a status that is neither known_miss nor reported", func(e *referenceAppExpectation) { e.Status = "fixed" }, "status must be"),
 			Entry("a known miss with no reason", func(e *referenceAppExpectation) { e.KnownMiss.Reason = "" }, "known_miss.reason"),
 			Entry("a planted handler with no name, which every source path ends with", func(e *referenceAppExpectation) { e.ExpectedFinding.Source.Handler = "" }, "source.handler"),
 		)
@@ -147,7 +147,18 @@ var _ = Describe("expected.json is held as the single record of a reference app 
 			Entry("the planted handler reported", func(_ *referenceAppExpectation, o *referenceAppObservation) {
 				o.ReportedChangeSources = []string{"src/routes/users.ts#exportUsersHandler"}
 			}, "planted_bypass"),
+			Entry("the planted handler missing from a scan whose file says it is reported", func(e *referenceAppExpectation, o *referenceAppObservation) {
+				e.Status = "reported"
+				o.ReportedChangeSources = nil
+			}, "planted_bypass"),
 		)
+
+		It("finds no deviation where a file that records the bypass as reported is scanned and the bypass is reported", func() {
+			expectation, observation := matchingReferenceAppExpectation(), matchingReferenceAppObservation()
+			expectation.Status = "reported"
+			observation.ReportedChangeSources = []string{"src/routes/users.ts#exportUsersHandler"}
+			Expect(referenceAppDeviations(expectation, observation)).To(BeEmpty())
+		})
 
 		It("allows the plain all-clear when the file records complete coverage", func() {
 			expectation, observation := matchingReferenceAppExpectation(), matchingReferenceAppObservation()

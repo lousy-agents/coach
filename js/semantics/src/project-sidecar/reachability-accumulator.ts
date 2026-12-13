@@ -8,6 +8,7 @@ import {
 } from "./protocol.js";
 import {
   CONFIDENCE_RESOLVED_DIRECT,
+  CONFIDENCE_SPECIFIER_MATCHED,
   REACHABILITY_ALGORITHM,
   REACHABILITY_BACKEND,
 } from "./reachability-registry.js";
@@ -26,6 +27,7 @@ export class ReachabilityAccumulator {
   private readonly seenGapSites: Set<string>;
   private readonly inlineHandlerCounts = new Map<string, number>();
   private readonly issuedSourceIds = new Map<string, number>();
+  private readonly specifierSources = new Set<string>();
 
   constructor(seenSources: Set<string>, factKeys: Set<string>, seenGapSites: Set<string>, uncleanSources: Set<string> = new Set()) {
     this.seenSources = seenSources;
@@ -53,7 +55,13 @@ export class ReachabilityAccumulator {
     return ordinal;
   }
 
-  recordFact(sourceId: string, sinkId: string): void {
+  /** Notes that the registration this source was entered from was recognised by the origin of its receiver, so every fact from it
+   * is specifier-matched whatever recognised its sink. */
+  noteSpecifierSource(sourceId: string): void {
+    this.specifierSources.add(sourceId);
+  }
+
+  recordFact(sourceId: string, sinkId: string, sinkBySpecifier = false): void {
     const factKey = `${sourceId}->${sinkId}`;
     if (this.factKeys.has(factKey)) return;
     this.factKeys.add(factKey);
@@ -61,7 +69,7 @@ export class ReachabilityAccumulator {
     this.facts.push({
       id: `reach:${factKey}@${REACHABILITY_ALGORITHM}`,
       kind: KIND_POSSIBLE_CALL_REACHABILITY,
-      confidence: CONFIDENCE_RESOLVED_DIRECT,
+      confidence: sinkBySpecifier || this.specifierSources.has(sourceId) ? CONFIDENCE_SPECIFIER_MATCHED : CONFIDENCE_RESOLVED_DIRECT,
       source: sourceId,
       sink: sinkId,
       path: [{ node_id: sourceId }, { node_id: sinkId }],

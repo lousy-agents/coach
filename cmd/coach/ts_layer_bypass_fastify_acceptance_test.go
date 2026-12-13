@@ -76,7 +76,7 @@ var _ = Describe("coach codesignal --project-language typescript reads fastify a
 			Expect(read.strictText).To(ContainSubstring(unenteredGapStrictLine))
 		},
 		Entry("fastify", "import fastify from \"fastify\";\nconst app = fastify();\napp.get(\"/health\", async () => ({ ok: true }));\n"),
-		Entry("express", "import express from \"express\";\nconst app = express();\napp.get(\"/health\", (req: unknown, res: unknown) => console.log(req, res));\n"),
+		Entry("express", "import express from \"express\";\nfunction register(app: ReturnType<typeof express>): void {\n  app.get(\"/health\", (req: unknown, res: unknown) => console.log(req, res));\n}\nregister(express());\n"),
 	)
 
 	It("still fails the strict flag when a data-layer package's types are missing beside a route framework's", func() {

@@ -14,6 +14,7 @@ export declare class ReachabilityAccumulator {
     private readonly seenGapSites;
     private readonly inlineHandlerCounts;
     private readonly issuedSourceIds;
+    private readonly specifierSources;
     constructor(seenSources: Set<string>, factKeys: Set<string>, seenGapSites: Set<string>, uncleanSources?: Set<string>);
     noteSource(sourceId: string): boolean;
     /**
@@ -23,7 +24,10 @@ export declare class ReachabilityAccumulator {
      * the finding's semantic key survives an edit elsewhere in the file.
      */
     nextInlineHandlerOrdinal(repoPath: string, label: string): number;
-    recordFact(sourceId: string, sinkId: string): void;
+    /** Notes that the registration this source was entered from was recognised by the origin of its receiver, so every fact from it
+     * is specifier-matched whatever recognised its sink. */
+    noteSpecifierSource(sourceId: string): void;
+    recordFact(sourceId: string, sinkId: string, sinkBySpecifier?: boolean): void;
     /**
      * The source id for the handler declared at position, unique among the ids this run has issued: the id itself the first
      * time, and the id with " (k)" when another handler already holds it. A route is any string, so an inline handler's numbered

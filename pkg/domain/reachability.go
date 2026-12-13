@@ -17,7 +17,7 @@ const ReachabilityAlgorithm = "go-source-sink-registry@4"
 // when describing the same wire-produced facts, not two independently
 // invented identifiers. It is distinct from ReachabilityAlgorithm: the
 // two traversal implementations evolve independently.
-const TSReachabilityAlgorithm = "ts-source-sink-registry@1"
+const TSReachabilityAlgorithm = "ts-source-sink-registry@2"
 
 // KindPossibleCallReachability is ReachabilityFact.Kind's fixed value.
 const KindPossibleCallReachability = "possible_call_reachability"
@@ -35,6 +35,11 @@ type ReachabilityConfidence string
 // ReachabilityConfidenceResolvedDirect is the value produced when every hop
 // in Path is a direct, statically resolved edge.
 const ReachabilityConfidenceResolvedDirect ReachabilityConfidence = "resolved_direct"
+
+// ReachabilityConfidenceSpecifierMatched is the value the TypeScript sidecar produces when a route or a sink was recognised by
+// where a binding comes from, an import of express or of @prisma/client, because the package's types were not in the snapshot.
+// Every hop is still a statically resolved call; what was inferred is what the registration's receiver or the client is.
+const ReachabilityConfidenceSpecifierMatched ReachabilityConfidence = "specifier_matched"
 
 // ReachabilityStep is one node in a ReachabilityFact's Path, ordered from
 // source to sink.

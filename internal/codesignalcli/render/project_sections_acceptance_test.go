@@ -24,7 +24,7 @@ var _ = Describe("RenderText project scope, provenance, and next-actions section
 				Summary: codesignal.Summary{FilesAnalyzed: 10},
 				ProjectScope: &codesignal.ProjectScopeReport{
 					InclusionRule: projectmodel.InclusionRuleTSConfigIncludesNoTestClassification,
-					PatternSet:    "ts-source-sink-registry@1",
+					PatternSet:    "ts-source-sink-registry@2",
 					Head: codesignal.ProjectScopeRevisionReport{
 						Revision:        headSHA,
 						Roots:           []projectmodel.ProjectScopeRoot{{Root: ".", CandidateFiles: 10, AnalyzedFiles: 10}},
@@ -195,7 +195,7 @@ var _ = Describe("RenderText project scope, provenance, and next-actions section
 				Summary: codesignal.Summary{FilesAnalyzed: 5},
 				ProjectScope: &codesignal.ProjectScopeReport{
 					InclusionRule: projectmodel.InclusionRuleTSConfigIncludesNoTestClassification,
-					PatternSet:    "ts-source-sink-registry@1",
+					PatternSet:    "ts-source-sink-registry@2",
 					Head: codesignal.ProjectScopeRevisionReport{
 						Revision:        headSHA,
 						Roots:           []projectmodel.ProjectScopeRoot{{Root: ".", CandidateFiles: 10, AnalyzedFiles: 10}},
@@ -249,7 +249,7 @@ func rendersProjectScopeBlockBEFOREAnyFindings(report *codesignal.Report) {
 	if noFindingsIdx >= 0 {
 		Expect(scopeIdx).To(BeNumerically("<", noFindingsIdx), "Project scope: must precede no-findings verdict")
 	}
-	Expect(text).To(ContainSubstring("pattern_set: ts-source-sink-registry@1"))
+	Expect(text).To(ContainSubstring("pattern_set: ts-source-sink-registry@2"))
 	Expect(text).To(ContainSubstring("matched_layers: handlers"))
 	Expect(text).To(ContainSubstring("unmatched_layers: db"))
 }

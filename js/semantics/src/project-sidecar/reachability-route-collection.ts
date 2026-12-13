@@ -2,8 +2,9 @@ import type * as astns from "typescript/unstable/ast";
 import type { Project } from "typescript/unstable/sync";
 
 import { siteOf, type ReachabilityAccumulator } from "./reachability-accumulator.js";
-import { GAP_UNRESOLVED_HANDLER } from "./reachability-registry.js";
+import { GAP_SPECIFIER_HOP_CAP, GAP_UNRESOLVED_HANDLER } from "./reachability-registry.js";
 import { isRouteRegistrationCall, processRouteRegistration } from "./reachability-routes.js";
+import { isHopCappedRouteCall } from "./reachability-specifier-hop-cap.js";
 import { classifyUnenteredRegistration } from "./reachability-unentered-registrations.js";
 import type { AstCompiler } from "./reachability-types.js";
 import { recordUnsearchedRouteCall, routeImportsOf, unsearchedRouteCallGap, type RouteImports } from "./reachability-untraced-route.js";
@@ -18,6 +19,11 @@ function recordUnenteredRegistration(
   compiler: AstCompiler,
   routeImports: RouteImports,
 ): void {
+  if (isHopCappedRouteCall(call, project, snapshot, compiler)) {
+    recordUnsearchedRouteCall(call, GAP_SPECIFIER_HOP_CAP, sf, snapshot, acc, compiler.ast, routeImports);
+    acc.recordRegistration();
+    return;
+  }
   const untracedGap = unsearchedRouteCallGap(call, project, compiler, routeImports);
   if (untracedGap !== undefined) {
     recordUnsearchedRouteCall(call, untracedGap, sf, snapshot, acc, compiler.ast, routeImports);
@@ -55,7 +61,7 @@ export function collectRouteRegistrations(
   // untraced-receiver gap would only say it again.
   const routeImports = routeImportsOf(sf, project, compiler);
   const visit = (node: astns.Node): void => {
-    if (ast.isCallExpression(node) && isRouteRegistrationCall(node, project, compiler)) {
+    if (ast.isCallExpression(node) && isRouteRegistrationCall(node, project, snapshot, compiler)) {
       processRouteRegistration(node, sf, project, snapshot, acc, compiler);
     } else if (ast.isCallExpression(node)) {
       recordUnenteredRegistration(node, sf, project, snapshot, acc, compiler, routeImports);

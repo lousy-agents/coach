@@ -790,7 +790,7 @@ var _ = Describe("Project-analysis report generation", func() {
 		It("maps a resolved TS possible-call-reachability fact with projectmodel/kind provenance and produces no active Signal/Change through the shared pipeline", func() {
 			result := domain.ReachabilityResult{
 				Facts: []domain.ReachabilityFact{{
-					ID:         "reach:file:src/app.ts#getUsers->(PrismaClient).findMany@ts-source-sink-registry@1",
+					ID:         "reach:file:src/app.ts#getUsers->(PrismaClient).findMany@ts-source-sink-registry@2",
 					Kind:       domain.KindPossibleCallReachability,
 					Confidence: domain.ReachabilityConfidenceResolvedDirect,
 					Source:     "file:src/app.ts#getUsers",
@@ -799,10 +799,10 @@ var _ = Describe("Project-analysis report generation", func() {
 						{NodeID: "file:src/app.ts#getUsers"},
 						{NodeID: "(PrismaClient).findMany"},
 					},
-					AlgorithmVersion: "ts-source-sink-registry@1",
+					AlgorithmVersion: "ts-source-sink-registry@2",
 				}},
 				Sources:   []string{"file:src/app.ts#getUsers"},
-				Algorithm: "ts-source-sink-registry@1",
+				Algorithm: "ts-source-sink-registry@2",
 				Coverage:  domain.Coverage{Phase: "ts_sidecar_build", Complete: true},
 			}
 
