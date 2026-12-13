@@ -1,4 +1,5 @@
 import { busyWaitMs, ProjectScan } from "./analyze-ingest.js";
+import { compilerLibDirectories, standardLibraryReader } from "./standard-library-reader.js";
 import { computeRootScopes, countFilesListedByMultipleProjects } from "./analyze-roots.js";
 import { relativeJavaScriptImports } from "./relative-javascript-imports.js";
 import { SidecarBackendError, } from "./analyze-types.js";
@@ -13,7 +14,7 @@ import { buildProjectSnapshot, toVirtualPath } from "./vfs.js";
 export { SidecarBackendError };
 export function analyzeProject(opts) {
     const deadline = opts.timeoutMs && opts.timeoutMs > 0 ? Date.now() + opts.timeoutMs : undefined;
-    const snapshot = buildProjectSnapshot(opts.files, opts.compiler.createVirtualFileSystem, opts.listingPaths);
+    const snapshot = buildProjectSnapshot(opts.files, opts.compiler.createVirtualFileSystem, opts.listingPaths, standardLibraryReader(compilerLibDirectories(opts.tsserverPath)));
     const discovery = discoverProjectConfigs(opts.files, opts.roots);
     const tsconfigPaths = discovery.paths;
     const counts = { files_seen: opts.files.length, tsconfig_count: tsconfigPaths.length };

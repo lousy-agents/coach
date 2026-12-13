@@ -125,6 +125,7 @@ var _ = Describe("a call that hands the framework nothing to run is not an unrea
 		Entry("a computed path and an object with a handler", "server.get(base + \"/x\", { handler: h });\n"),
 		Entry("an array holding a middleware and a handler", "server.get(\"/x\", [auth, h]);\n"),
 		Entry("a spread of a const array of functions", "server.get(\"/x\", ...chain);\n"),
+		Entry("a spread of a typed array whose elements are callable", "server.get(\"/x\", ...typedChain);\n"),
 		Entry("a spread of a tuple whose elements are callable", "server.get(\"/x\", ...tupleChain);\n"),
 		Entry("a spread of an array literal holding a handler", "server.get(\"/x\", ...[auth, h]);\n"),
 		Entry("an object whose handler is an array holding a handler", "server.get(\"/x\", { handler: [h] });\n"),

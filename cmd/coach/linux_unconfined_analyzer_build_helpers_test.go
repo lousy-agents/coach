@@ -53,7 +53,7 @@ func buildUnconfinedAnalyzerCoach() string {
 	Expect(err).NotTo(HaveOccurred())
 	patchedAnalyze := strings.Replace(string(analyze), "return new ApiCtor({ fs: snapshot.fs, tsserverPath });", "return new ApiCtor({ fs: snapshot.fs });", 1)
 	Expect(patchedAnalyze).NotTo(Equal(string(analyze)), "unconfined analyzer must omit tsserverPath")
-	snapshotLine := "    const snapshot = buildProjectSnapshot(opts.files, opts.compiler.createVirtualFileSystem, opts.listingPaths);\n"
+	snapshotLine := "    const snapshot = buildProjectSnapshot(opts.files, opts.compiler.createVirtualFileSystem, opts.listingPaths, standardLibraryReader(compilerLibDirectories(opts.tsserverPath)));\n"
 	typeRootsWalk := snapshotLine + `    for (const f of opts.files) {
         if (!f.path.endsWith("tsconfig.json")) continue;
         try {

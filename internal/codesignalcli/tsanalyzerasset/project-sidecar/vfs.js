@@ -2,12 +2,12 @@ import { isRecord, mirrorInSnapshotPackages } from "./vfs-package-mirror.js";
 import { fromVirtualPath, toVirtualPath } from "./vfs-paths.js";
 export { isRecord };
 export { fromVirtualPath, toVirtualPath, VIRTUAL_ROOT } from "./vfs-paths.js";
-export function buildProjectSnapshot(files, createVirtualFileSystem, listingPaths = []) {
+export function buildProjectSnapshot(files, createVirtualFileSystem, listingPaths = [], readStandardLibrary = () => null) {
     const inventory = indexSnapshotFiles(files);
     const packages = mirrorInSnapshotPackages(files, inventory.contentByPath);
     const record = { ...listingStubs(listingPaths), ...inventory.record, ...packages.mirrorRecord };
     return {
-        fs: confinedFileSystem(record, createVirtualFileSystem),
+        fs: confinedFileSystem(record, createVirtualFileSystem, readStandardLibrary),
         nonMirrorVirtualPaths: inventory.nonMirrorVirtualPaths,
         packagesByName: packages.packagesByName,
         ...pathCanonicalizers(inventory.originalByLower, packages.mirrorToOriginal, packages.mirrorByLower),
@@ -43,7 +43,12 @@ function indexSnapshotFiles(files) {
 // for paths outside the snapshot, and tsgo's native server still host-
 // stats for compiler-package lookups. Wrapping fileExists does not
 // demonstrate AC-RUN-3.
-function confinedFileSystem(record, createVirtualFileSystem) {
+//
+// The one read answered from outside the snapshot is a standard library
+// declaration file, by readStandardLibrary: the compiler asks the host for
+// them, and a checker refused them types Array, Promise and Function as
+// nothing.
+function confinedFileSystem(record, createVirtualFileSystem, readStandardLibrary) {
     const base = createVirtualFileSystem(record);
     return {
         ...base,
@@ -51,7 +56,7 @@ function confinedFileSystem(record, createVirtualFileSystem) {
             const result = base.readFile ? base.readFile(fileName) : undefined;
             // Explicit null (not undefined) on a miss — undefined falls through
             // to the real filesystem and breaks snapshot confinement.
-            return result === undefined ? null : result;
+            return result === undefined ? readStandardLibrary(fileName) : result;
         },
         getAccessibleEntries: (directoryName) => {
             const result = base.getAccessibleEntries ? base.getAccessibleEntries(directoryName) : undefined;
