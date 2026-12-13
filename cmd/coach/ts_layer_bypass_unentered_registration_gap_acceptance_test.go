@@ -137,11 +137,13 @@ var _ = Describe("a route registration whose handlers the search does not enter 
 	})
 
 	Describe("route handlers the search does not read read incomplete everywhere and never fail the strict flag in this release", func() {
-		const expressShape = "import express from \"express\";\nimport cors from \"cors\";\nconst app = express();\nconst router = express.Router();\n" +
+		const expressShape = "import express from \"express\";\nimport cors from \"cors\";\n" +
 			"async function exportUsers(req: unknown, res: unknown): Promise<void> {\n" + unenteredGapSink + "}\n" +
+			"function mount(app: ReturnType<typeof express>, router: ReturnType<typeof express.Router>): void {\n" +
 			"app.use(express.json());\napp.use(cors());\napp.get(\"/health\", (req: unknown, res: { send(body: string): void }) => res.send(\"ok\"));\n" +
 			"router.get(\"/\", async (req: unknown, res: unknown) => {\n" + unenteredGapSink + "});\nrouter.get(\"/export\", exportUsers);\n" +
-			"app.use(\"/users\", router);\napp.use((err: unknown, req: unknown, res: unknown, next: () => void) => next());\n"
+			"app.use(\"/users\", router);\napp.use((err: unknown, req: unknown, res: unknown, next: () => void) => next());\n}\n" +
+			"mount(express(), express.Router());\n"
 		const fastifyShape = "import fastify from \"fastify\";\nconst app = fastify();\n" +
 			"async function exportUsers(req: unknown, reply: unknown): Promise<void> {\n" + unenteredGapSink + "}\n" +
 			"app.get(\"/health\", async () => ({ ok: true }));\n" +
