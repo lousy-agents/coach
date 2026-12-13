@@ -27,6 +27,9 @@ func renderNoActiveFindingsVerdict(b *strings.Builder, report *codesignal.Report
 	if n := unanalyzedSourceCount(report); n > 0 {
 		causes = append(causes, pathCountClause(n))
 	}
+	if clause := parseFailureClause(report.Diagnostics); clause != "" {
+		causes = append(causes, clause)
+	}
 	if incompleteProject {
 		causes = append(causes, "project analysis did not complete")
 	}
@@ -40,8 +43,8 @@ func renderNoActiveFindingsVerdict(b *strings.Builder, report *codesignal.Report
 
 func renderCoveredNoMatchVerdict(b *strings.Builder, report *codesignal.Report) {
 	unanalyzed := unanalyzedSourceCount(report)
-	if unplaced := unplacedImportClauses(report.Diagnostics); len(unplaced) > 0 {
-		causes := unplaced
+	if unread := fileReadCauseClauses(report.Diagnostics); len(unread) > 0 {
+		causes := unread
 		if unanalyzed > 0 {
 			causes = append([]string{pathCountClause(unanalyzed)}, causes...)
 		}
