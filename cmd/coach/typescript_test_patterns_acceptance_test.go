@@ -11,8 +11,8 @@ import (
 	"github.com/lousy-agents/coach/pkg/codesignal"
 )
 
-// A TypeScript file is test_only when a test pattern names it: *.test.ts(x), *.spec.ts(x), or a path with a
-// __tests__ or __mocks__ directory, or a *.cy.ts(x) Cypress spec. The tsconfig does not decide that (#281). Every other file is analyzed: production
+// A TypeScript file is test_only when a test pattern names it: *.test.ts(x), *.spec.ts(x), *.cy.ts(x), or a path
+// with a __tests__ or __mocks__ directory. The tsconfig does not decide that (#281). Every other file is analyzed: production
 // when the tsconfig selects it, unknown otherwise.
 var (
 	tsPatternTestFiles = []string{
@@ -154,5 +154,25 @@ var _ = Describe("coach codesignal: TypeScript test patterns decide test_only, w
 			Expect(pathsWithScope(report, "unknown")).To(Equal(tsPatternNonTests()))
 			Expect(report.Coverage.Excluded).To(BeEmpty())
 		})
+	})
+})
+
+var _ = Describe("a Cypress spec outside the tsconfig's include is a test, not an unlisted source (#281)", Label("ts-project-backend"), func() {
+	BeforeEach(func() {
+		skipWithoutRealTypeScriptCompiler()
+	})
+
+	It("keeps project_coverage complete and exits 0 with --fail-on-incomplete-coverage", func() {
+		repo := newTempGitRepo()
+		commitFile(repo, "package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
+		commitFile(repo, "tsconfig.json", `{"compilerOptions":{"module":"esnext","moduleResolution":"bundler","noEmit":true},"include":["src"]}`+"\n")
+		commitFile(repo, "src/app.ts", "export const a = 1;\n")
+		commitFile(repo, "cypress/e2e/login.cy.ts", "export const login = 1;\n")
+		installRealTypescriptCompiler(repo, true)
+		commitFile(repo, "project.json", `{"schema_version":"1","roots":["."]}`+"\n")
+
+		report := decodeCoachReport(scanTypeScriptBaseline(repo, "--fail-on-incomplete-coverage"))
+
+		Expect(report.ProjectCoverage.Complete).To(BeTrue(), "causes: %v", report.IncompleteCauses)
 	})
 })
