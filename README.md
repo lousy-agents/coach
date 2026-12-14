@@ -119,7 +119,7 @@ A finding that your last commit does not have is `lifecycle: introduced`. A find
 coach codesignal --base main
 ```
 
-Each finding has a lifecycle. `introduced` means the branch added it. `existing` means the other branch already has it. `resolved` means the branch fixed it. `unknown` means Coach could not decide, so do not treat the branch as clean. The `active_signals` count includes `resolved` findings. To judge a branch, read `introduced_signals` and `unknown_signals` in the JSON report (`--format json`).
+Each finding has a lifecycle. `introduced` means the branch added it. `existing` means the other branch already has it. `resolved` means the branch fixed it. `unknown` means Coach could not decide, so do not treat the branch as clean. The `active_signals` count includes `resolved` findings. To judge a branch, read `introduced_signals` and `unknown_signals` in the JSON report (`--format json`). A branch that fixes findings and adds none has `introduced_signals: 0`, `unknown_signals: 0`, and `resolved_signals` above 0.
 
 ### Run the review when your coding agent finishes
 
@@ -133,9 +133,11 @@ The hook needs Coach v0.13.0 or later. Its TypeScript check needs Coach v0.15.0 
 	mkdir -p scripts && curl -fsSL https://raw.githubusercontent.com/lousy-agents/coach/<version>/docs/cli-codesignal.md | awk '/^### The check$/{f=1} f&&/^```sh$/{p=1;next} p&&/^```$/{exit} p' > scripts/coach-self-review.sh
 	```
 
+	Without network access, run the same `awk` program on a local copy of `docs/cli-codesignal.md`.
+
 2. Commit the script and your policy. While the policy on disk differs from the committed policy, the hook reports the review as not clean.
 3. Add the hook for your agent. The table names the file, and the snippets below give its content.
-4. Make sure the hook's shell finds `coach`. That shell reads no startup file such as `~/.bashrc`. With mise, start the hook command with `export PATH=\"$HOME/.local/share/mise/shims:$PATH\";`. Without mise, name each directory instead, for example `export PATH=\"/opt/coach/bin:/usr/local/go/bin:$PATH\";`. The quotes are escaped because the command sits inside a JSON string. Do not paste the value of your own `$PATH` into the file, because the file is committed.
+4. Make sure the hook's shell finds `coach`. That shell reads no startup file such as `~/.bashrc`. With mise, start the hook command with `export PATH=\"$HOME/.local/share/mise/shims:$PATH\";`. Without mise, name each directory instead, for example `export PATH=\"/opt/coach/bin:/usr/local/go/bin:$PATH\";`. To find a directory, run `dirname "$(command -v coach)"`. A directory written this way is specific to one machine, so tell your team to change it. The quotes are escaped because the command sits inside a JSON string. Do not paste the value of your own `$PATH` into the file, because the file is committed.
 5. For a Go policy that sets `required_layer`, make sure the hook's shell also finds `go`. When mise installs `go`, the shims directory covers it. Otherwise, add the directory that holds `go` to the same `export PATH=` line.
 6. Test the hook. [Test the hook by hand](./docs/cli-codesignal.md#test-the-hook-by-hand) shows a clean run and a run that blocks.
 
@@ -231,6 +233,7 @@ The hook reads only `.lousy-agents/coach.json`, and a policy names one language.
 
 ## Learn more
 
+- [Find what you need](./docs/cli-codesignal.md#find-what-you-need) maps each task to the section of the CLI contract that covers it.
 - [CLI contract](./docs/cli-codesignal.md) lists every flag, the report order and how to narrow a report, the exit codes, the JSON schema, diff mode (`--base`), and the rule IDs.
 - [For coding agents](./docs/cli-codesignal.md#for-coding-agents) lists the flags for an unattended run and the JSON fields that say whether a review is complete.
 - [Project policy](./docs/cli-codesignal.md#project-policy) explains how to declare layers and forbidden imports, and what Coach reports when a policy is missing or invalid.
