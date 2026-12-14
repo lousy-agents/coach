@@ -18,6 +18,16 @@ const (
 // FreshClone runs `coach-eval fresh-clone --coach <binary>`: it measures the
 // binary against Corpus in a temporary directory and prints the report.
 func FreshClone(args []string, stdout, stderr io.Writer) int {
+	return freshClone(args, stdout, stderr, measureWithBinary)
+}
+
+func measureWithBinary(ctx context.Context, coach, home, work string) Report {
+	return Measure(ctx, GitCloner{}, ExecRunner{Coach: coach, Home: home}, work, Corpus)
+}
+
+type measurer func(ctx context.Context, coach, home, work string) Report
+
+func freshClone(args []string, stdout, stderr io.Writer, measure measurer) int {
 	flags := flag.NewFlagSet("fresh-clone", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	coach := flags.String("coach", "", "path to the coach binary to measure")
@@ -36,7 +46,7 @@ func FreshClone(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "coach-eval fresh-clone: %v\n", err)
 		return FreshCloneInputBad
 	}
-	report := Measure(context.Background(), GitCloner{}, ExecRunner{Coach: *coach, Home: home}, work, Corpus)
+	report := measure(context.Background(), *coach, home, work)
 	report.Write(stdout)
 	if ended, total := report.Ratio(); ended < total {
 		return FreshCloneRunFailures

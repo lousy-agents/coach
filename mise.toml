@@ -523,19 +523,29 @@ go -C eval build -o "$bin_dir/coach-eval" ./cmd/coach-eval
 # Builds the release binary with a GoReleaser snapshot when goreleaser is installed, and otherwise with the
 # same CGO-free `go build` the release uses.
 [tasks.eval-fresh-clone]
-description = "Run coach against fresh clones of pinned external repos and print how many runs ended in a report or one clear next action; exit 0 all did, 2 input unusable, 3 a run failed"
+description = "Run coach against fresh clones of pinned external repos and print how many runs ended in a report, one clear next action or a single-remedy refusal; exit 0 all did, 2 input unusable, 3 a run failed"
 run = """
 set -eu
 bin_dir=$(mktemp -d)
 trap 'rm -rf "$bin_dir"' EXIT
-if command -v goreleaser >/dev/null 2>&1; then
-  build_id=coach-amd64
-  [ "$(go env GOOS)" = darwin ] && build_id=coach
-  goreleaser build --snapshot --clean --single-target --id "$build_id" --output "$bin_dir/coach"
+build_id=
+case "$(go env GOOS)/$(go env GOARCH)" in
+  darwin/amd64|darwin/arm64) build_id=coach ;;
+  linux/amd64|windows/amd64) build_id=coach-amd64 ;;
+esac
+if [ -n "$build_id" ] && command -v goreleaser >/dev/null 2>&1 && goreleaser --version 2>/dev/null | grep -Eq 'GitVersion:[[:space:]]+v?2[.]'; then
+  # goreleaser build has no --dist flag, and --clean would delete the repository's dist, so it gets a private copy of the config
+  { grep -v '^dist:' .goreleaser.yaml; echo; } > "$bin_dir/goreleaser.yaml"
+  printf 'dist: %s\n' "$bin_dir/dist" >> "$bin_dir/goreleaser.yaml"
+  goreleaser build --snapshot --single-target --config "$bin_dir/goreleaser.yaml" --id "$build_id" --output "$bin_dir/coach"
+  builder="goreleaser build (id $build_id)"
 else
-  echo "eval-fresh-clone: goreleaser not on PATH; measuring a go build of ./cmd/coach instead" >&2
+  echo "eval-fresh-clone: no usable goreleaser v2 build for $(go env GOOS)/$(go env GOARCH); measuring a go build of ./cmd/coach instead" >&2
   CGO_ENABLED=0 go build -trimpath -buildvcs=false -o "$bin_dir/coach" ./cmd/coach
+  builder="go build ./cmd/coach"
 fi
+echo "builder: $builder"
+echo "coach --version: $("$bin_dir/coach" --version)"
 go -C eval build -o "$bin_dir/coach-eval" ./cmd/coach-eval
 "$bin_dir/coach-eval" fresh-clone --coach "$bin_dir/coach" "$@"
 """

@@ -34,6 +34,7 @@ const (
 	OutcomeReport     Outcome = "report"
 	OutcomeNextAction Outcome = "one-clear-next-action"
 	OutcomeFailure    Outcome = "failure"
+	OutcomeRefusal    Outcome = "refusal"
 )
 
 // Result is what a Runner captured from one coach invocation.

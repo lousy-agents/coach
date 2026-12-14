@@ -5,7 +5,7 @@ import (
 	"io"
 )
 
-// Ratio counts the runs that ended in a report or one clear next action.
+// Ratio counts the runs that ended in a report, one clear next action or a refusal with one remedy.
 func (r Report) Ratio() (ended, total int) {
 	for _, run := range r.Runs {
 		if run.Verdict.Outcome != OutcomeFailure {
@@ -25,6 +25,11 @@ func (r Report) Write(w io.Writer) {
 			continue
 		}
 		fmt.Fprintf(w, "\nFAILURE %s %s: %s\n%s\n", run.Repo, run.Check, run.Verdict.Reason, run.Captured)
+	}
+	for _, run := range r.Runs {
+		if run.Verdict.Outcome == OutcomeRefusal {
+			fmt.Fprintf(w, "\nREFUSAL %s %s: %s\n", run.Repo, run.Check, run.Verdict.Reason)
+		}
 	}
 	ended, total := r.Ratio()
 	fmt.Fprintf(w, "\nratio: %d/%d runs ended in a report or one clear next action\n", ended, total)

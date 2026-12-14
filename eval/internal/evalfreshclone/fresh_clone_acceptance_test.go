@@ -5,7 +5,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -72,6 +75,20 @@ var _ = Describe("Classify", func() {
 			evalfreshclone.CheckProject, evalfreshclone.Result{Stdout: readiness("needs_prerequisite", 0)}, evalfreshclone.OutcomeFailure),
 		Entry("a project check that exits non-zero is a failure even with one next action",
 			evalfreshclone.CheckProject, evalfreshclone.Result{ExitCode: 2, Stdout: readiness("needs_prerequisite", 1)}, evalfreshclone.OutcomeFailure),
+		Entry("a baseline that exits 1 with no stdout and one stderr remedy line is a refusal",
+			evalfreshclone.Baseline, evalfreshclone.Result{ExitCode: 1, Stderr: "run inside a git repository\n"}, evalfreshclone.OutcomeRefusal),
+		Entry("a baseline that exits 2 with no stdout and one stderr remedy line is a refusal",
+			evalfreshclone.Baseline, evalfreshclone.Result{ExitCode: 2, Stderr: "pass --base or --baseline"}, evalfreshclone.OutcomeRefusal),
+		Entry("a refusal with two stderr lines is a failure",
+			evalfreshclone.Baseline, evalfreshclone.Result{ExitCode: 1, Stderr: "first\nsecond\n"}, evalfreshclone.OutcomeFailure),
+		Entry("a refusal with no stderr is a failure",
+			evalfreshclone.Baseline, evalfreshclone.Result{ExitCode: 1}, evalfreshclone.OutcomeFailure),
+		Entry("a non-zero exit other than 1 or 2 with one stderr line is a failure",
+			evalfreshclone.Baseline, evalfreshclone.Result{ExitCode: 3, Stderr: "run inside a git repository"}, evalfreshclone.OutcomeFailure),
+		Entry("a non-zero exit with stdout and one stderr line is a failure",
+			evalfreshclone.Baseline, evalfreshclone.Result{ExitCode: 1, Stdout: reportJSON, Stderr: "run inside a git repository"}, evalfreshclone.OutcomeFailure),
+		Entry("a start error with one stderr line is a failure",
+			evalfreshclone.Baseline, evalfreshclone.Result{StartErr: errors.New("no such file"), Stderr: "one line"}, evalfreshclone.OutcomeFailure),
 		Entry("a project check with unparseable output is a failure",
 			evalfreshclone.CheckProject, evalfreshclone.Result{Stdout: "{"}, evalfreshclone.OutcomeFailure),
 	)
@@ -135,5 +152,74 @@ var _ = Describe("Measure", func() {
 			Expect(out.String()).To(ContainSubstring("fetch: repository not found"))
 			Expect(runner.calls).NotTo(ContainElement(ContainSubstring("gorepo")))
 		})
+	})
+})
+
+var _ = Describe("a refusal", func() {
+	It("is printed apart from failures with its remedy and counts as ended", func() {
+		repo := evalfreshclone.Repo{Name: "gorepo", URL: "https://example.test/gorepo", SHA: "aaa", Language: evalfreshclone.Go}
+		runner := &fakeRunner{results: map[string]evalfreshclone.Result{
+			"gorepo": {ExitCode: 2, Stderr: "install Go 1.22 or newer\n"},
+		}}
+
+		report := evalfreshclone.Measure(context.Background(), &fakeCloner{}, runner, "/work", []evalfreshclone.Repo{repo})
+
+		var out bytes.Buffer
+		report.Write(&out)
+		Expect(out.String()).To(ContainSubstring("gorepo baseline refusal"))
+		Expect(out.String()).To(ContainSubstring("REFUSAL gorepo baseline: install Go 1.22 or newer"))
+		Expect(out.String()).NotTo(ContainSubstring("FAILURE"))
+		Expect(out.String()).To(ContainSubstring("ratio: 1/1"))
+	})
+})
+
+var _ = Describe("FreshClone", func() {
+	finished := func(_ context.Context, coach, home, work string) evalfreshclone.Report {
+		return evalfreshclone.Report{}
+	}
+
+	It("exits 2 with a usage line when --coach is missing", func() {
+		var out, errs bytes.Buffer
+
+		code := evalfreshclone.FreshCloneWith(nil, &out, &errs, finished)
+
+		Expect(code).To(Equal(evalfreshclone.FreshCloneInputBad))
+		Expect(errs.String()).To(ContainSubstring("usage: coach-eval fresh-clone --coach <binary>"))
+	})
+
+	It("exits 3 when a run did not end in a report, a next action or a refusal", func() {
+		var out, errs bytes.Buffer
+		failing := func(_ context.Context, coach, home, work string) evalfreshclone.Report {
+			return evalfreshclone.Report{Runs: []evalfreshclone.Run{{Repo: "r", Check: evalfreshclone.Baseline, Verdict: evalfreshclone.Verdict{Outcome: evalfreshclone.OutcomeFailure}}}}
+		}
+
+		code := evalfreshclone.FreshCloneWith([]string{"--coach", "/bin/coach"}, &out, &errs, failing)
+
+		Expect(code).To(Equal(evalfreshclone.FreshCloneRunFailures))
+		Expect(out.String()).To(ContainSubstring("ratio: 0/1"))
+	})
+
+	It("exits 0 when every run ended", func() {
+		var out, errs bytes.Buffer
+
+		code := evalfreshclone.FreshCloneWith([]string{"--coach", "/bin/coach"}, &out, &errs, finished)
+
+		Expect(code).To(Equal(evalfreshclone.FreshCloneComplete))
+	})
+})
+
+var _ = Describe("GitCloner", func() {
+	It("gives up on a server that never answers once its timeout passes", func() {
+		release := make(chan struct{})
+		server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-release }))
+		DeferCleanup(func() { close(release); server.Close() })
+		repo := evalfreshclone.Repo{Name: "hung", URL: server.URL + "/hung.git", SHA: strings.Repeat("a", 40)}
+		done := make(chan error, 1)
+
+		go func() {
+			done <- evalfreshclone.GitCloner{Timeout: 300 * time.Millisecond}.Clone(context.Background(), repo, GinkgoT().TempDir()+"/clone")
+		}()
+
+		Eventually(done, 10*time.Second).Should(Receive(HaveOccurred()))
 	})
 })

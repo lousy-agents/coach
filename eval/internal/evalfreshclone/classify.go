@@ -3,6 +3,7 @@ package evalfreshclone
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 )
 
 // Classify judges one coach result. A non-zero exit or a start error is a
@@ -13,12 +14,31 @@ func Classify(check Check, result Result) Verdict {
 		return failure("coach did not start: %v", result.StartErr)
 	}
 	if result.ExitCode != 0 {
+		if remedy, ok := refusalRemedy(result); ok {
+			return Verdict{Outcome: OutcomeRefusal, Reason: remedy}
+		}
 		return failure("coach exited %d", result.ExitCode)
 	}
 	if check == CheckProject {
 		return classifyProjectCheck(result.Stdout)
 	}
 	return classifyBaseline(result.Stdout)
+}
+
+// refusalRemedy recognises a coach that declined to run: exit 1 or 2, nothing on stdout, and a single stderr line
+// naming what to do. Any more output and the person has to work out which line matters.
+func refusalRemedy(result Result) (string, bool) {
+	if result.ExitCode != 1 && result.ExitCode != 2 {
+		return "", false
+	}
+	if strings.TrimSpace(result.Stdout) != "" {
+		return "", false
+	}
+	lines := strings.Split(strings.TrimSpace(result.Stderr), "\n")
+	if len(lines) != 1 || strings.TrimSpace(lines[0]) == "" {
+		return "", false
+	}
+	return strings.TrimSpace(lines[0]), true
 }
 
 func classifyBaseline(stdout string) Verdict {
