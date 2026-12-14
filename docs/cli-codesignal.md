@@ -505,7 +505,7 @@ A pattern that has no `/` matches the file name at any depth, so `*.e2e.ts` matc
 
 A pattern must be non-empty, at most 256 bytes, repository-relative, with `/` separators and no backslash, and with no empty, `.` or `..` segment and no leading `!`. A pattern list holds at most 256 unique entries. Any other value is a configuration error (exit `2`, `project_config_invalid`) that names the key, the position and the pattern. Coach versions before this key reject a policy that contains it (exit `2`).
 
-The scan reads the key from the policy it selects, so a scan with no policy selected, or a policy whose language has no backend, uses the fixed set.
+The scan reads the key from the policy it selects, so a scan with no policy selected uses the fixed set. A pattern may not hold `{`, `}`, `[` or `]`: brace and bracket expressions are not supported, and such a pattern is a configuration error.
 
 ### The `language` key
 

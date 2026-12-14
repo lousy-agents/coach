@@ -17,14 +17,14 @@ const (
 	projectConfigMigrationSkippedMessage = "project.json can be moved to .lousy-agents/coach.json. Next: top=\"$(git rev-parse --show-toplevel)\" && mkdir -p \"$top\"/.lousy-agents && git -C \"$top\" mv -- project.json .lousy-agents/coach.json"
 )
 
-func prepareScanProjectAnalysis(dir, revision string, f codesignalFlags, status *scanStatus, view *codesignalcli.WorktreeView, stdin, stderr *os.File, ports scanPorts) (*codesignalcli.ProjectAnalysis, []codesignal.Diagnostic, error) {
+func prepareScanProjectAnalysis(dir, revision string, f codesignalFlags, status *scanStatus, view *codesignalcli.WorktreeView, stdin, stderr *os.File, ports scanPorts) (*codesignalcli.ProjectAnalysis, []string, []codesignal.Diagnostic, error) {
 	if err := refusedOnDiskBeforeMigration(dir, revision, f, ports); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	migrationDiags := offerDeprecatedProjectConfigMigration(dir, revision, f, status, stdin, stderr, ports)
 	prepared, err := prepareProjectAnalysis(dir, revision, f.namedPolicy, f.languageFlag(), ports)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if f.languageUsed != nil {
 		*f.languageUsed = prepared.language
@@ -38,10 +38,10 @@ func prepareScanProjectAnalysis(dir, revision string, f codesignalFlags, status 
 		project.AbsentPolicyPath = absent.Path
 		project.Worktree = view
 		project.Status = status.get()
-		project.TestOnly = sourcescope.NewTestOnlyPath(typeScriptTestPatternsOf(project))
+		project.TestOnly = sourcescope.NewTestOnlyPath(prepared.typeScriptTestPatterns)
 		project.IncludesTests = f.scope == "all"
 	}
-	return project, append(prepared.diagnostics, migrationDiags...), nil
+	return project, prepared.typeScriptTestPatterns, append(prepared.diagnostics, migrationDiags...), nil
 }
 
 func offerDeprecatedProjectConfigMigration(dir, revision string, f codesignalFlags, status *scanStatus, stdin, stderr *os.File, ports scanPorts) []codesignal.Diagnostic {

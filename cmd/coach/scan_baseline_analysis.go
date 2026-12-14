@@ -19,11 +19,11 @@ func runBaselineAnalysis(dir string, f codesignalFlags, stdin, stderr *os.File, 
 	}
 	status := newScanStatus(dir, f)
 	view := worktreeViewFor(status, f)
-	project, diags, opErr := prepareScanProjectAnalysis(dir, revisionSHA, f, status, view, stdin, stderr, ports)
+	project, typeScriptTestPatterns, diags, opErr := prepareScanProjectAnalysis(dir, revisionSHA, f, status, view, stdin, stderr, ports)
 	if opErr != nil {
 		return nil, opErr
 	}
-	scoped, err := scopeBaselineSelection(dir, revisionSHA, f, view, discovered, coverage, typeScriptTestPatternsOf(project))
+	scoped, err := scopeBaselineSelection(dir, revisionSHA, f, view, discovered, coverage, typeScriptTestPatterns)
 	if err != nil {
 		return nil, err
 	}

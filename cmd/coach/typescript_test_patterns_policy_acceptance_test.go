@@ -1,11 +1,13 @@
 package main
 
 import (
+	"os"
 	"sort"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/lousy-agents/coach/internal/codesignalcli"
 	"github.com/lousy-agents/coach/pkg/codesignal"
 )
 
@@ -91,6 +93,60 @@ var _ = Describe("coach codesignal: a project policy may declare extra TypeScrip
 		})
 	})
 
+	When("the policy declares typescript_test_patterns and no project backend is available", func() {
+		It("still labels the files they name test_only, so the scope does not depend on the backend", func() {
+			repo := newTempGitRepo()
+			writeTSPolicyTree(repo, `{"schema_version":"1","language":"typescript","roots":["."],"typescript_test_patterns":`+declared+"}\n", tscOracleFindingSource)
+			commitEverything(repo, "tree")
+			ports := defaultScanPorts()
+			ports.resolveBackend = func(string) error {
+				return &codesignalcli.ProjectBackendUnavailableError{Message: "no backend for this language (project_backend_unavailable)"}
+			}
+			original, err := os.Getwd()
+			Expect(err).NotTo(HaveOccurred())
+			Expect(os.Chdir(repo)).To(Succeed())
+			defer func() { Expect(os.Chdir(original)).To(Succeed()) }()
+
+			stdout, stderr, exitCode := runInProcessWith(ports, "codesignal", "--baseline", "--scope", "all", "--format=json")
+
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+			report := decodeCoachReport(stdout)
+			Expect(diagnosticsOfKind(report.Diagnostics, "project_backend_unavailable")).NotTo(BeEmpty())
+			Expect(pathsWithScope(report, "test_only")).To(Equal(joinedSorted(tsPolicyDeclaredTests, tsPolicyDefaultTests)))
+		})
+	})
+
+	When("a policy with layers has a forbidden edge from a file a declared pattern names", func() {
+		const layered = `{"schema_version":"1","language":"typescript","roots":["."],"layers":[{"name":"e2e","prefixes":["e2e"]},{"name":"db","prefixes":["pkg/db"]}],"forbidden_imports":[{"from":"e2e","to":"db"}],"typescript_test_patterns":["e2e/**"]}` + "\n"
+
+		layeredRepo := func() string {
+			repo := tsRepoWithPolicy(layered, map[string]string{
+				"tsconfig.json": tsProjectTSConfigJSON,
+				"pkg/db/d.ts":   tsRealDbFile,
+				"e2e/flow.ts":   "import { Name } from \"../pkg/db/d\";\n\nexport const flow = Name;\n",
+			})
+			return repo
+		}
+
+		It("reports no layer finding at the default scope", func() {
+			skipWithoutRealTypeScriptCompiler()
+			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(layeredRepo(), "--format=json")
+
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+			Expect(projectChangesOf(stdout, layerViolationRule)).To(BeEmpty(), "%.600s", stdout)
+		})
+
+		It("reports it stamped test_only under --scope all", func() {
+			skipWithoutRealTypeScriptCompiler()
+			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(layeredRepo(), "--scope", "all", "--format=json")
+
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+			changes := projectChangesOf(stdout, layerViolationRule)
+			Expect(projectChangePaths(changes)).To(ConsistOf("e2e/flow.ts"), "%.600s", stdout)
+			Expect(changes[0].SourceScope).To(Equal("test_only"))
+		})
+	})
+
 	When("the policy declares no typescript_test_patterns", func() {
 		It("analyzes the files that only a declared pattern would hide, as before", func() {
 			repo := newTempGitRepo()
@@ -124,6 +180,8 @@ var _ = Describe("coach codesignal: a project policy may declare extra TypeScrip
 			Entry("a pattern that climbs out of the repository", `["../e2e/**"]`, `"../e2e/**"`),
 			Entry("a pattern with a backslash", `["e2e\\**"]`, "backslash"),
 			Entry("a pattern with an empty segment", `["e2e//a.ts"]`, `"e2e//a.ts"`),
+			Entry("a brace expression", `["e2e/{a,b}/**"]`, "brace and bracket expressions are not supported"),
+			Entry("a bracket expression", `["e2e/[ab].ts"]`, "brace and bracket expressions are not supported"),
 			Entry("a duplicate pattern", `["e2e/**","e2e/**"]`, "duplicate"),
 			Entry("a value that is not a list of strings", `"e2e/**"`, "cannot unmarshal"),
 		)

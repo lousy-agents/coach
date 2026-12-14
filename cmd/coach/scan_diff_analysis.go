@@ -20,11 +20,11 @@ func runDiffAnalysis(dir string, f codesignalFlags, stdin, stderr *os.File, port
 	}
 	status := newScanStatus(dir, f)
 	view := worktreeViewFor(status, f)
-	project, diags, opErr := prepareScanProjectAnalysis(dir, headSHA, f, status, view, stdin, stderr, ports)
+	project, typeScriptTestPatterns, diags, opErr := prepareScanProjectAnalysis(dir, headSHA, f, status, view, stdin, stderr, ports)
 	if opErr != nil {
 		return nil, opErr
 	}
-	scoped, err := scopeDiffSelection(dir, headSHA, f, view, scopedDiff{files: selected, diagnostics: diagnostics, continuity: continuity}, typeScriptTestPatternsOf(project))
+	scoped, err := scopeDiffSelection(dir, headSHA, f, view, scopedDiff{files: selected, diagnostics: diagnostics, continuity: continuity}, typeScriptTestPatterns)
 	if err != nil {
 		return nil, err
 	}

@@ -21,6 +21,8 @@ func TestParseTypeScriptTestPatterns(t *testing.T) {
 		{"dot segment", `["./a"]`, "."},
 		{"trailing slash", `["e2e/"]`, "empty segment"},
 		{"backslash", `["e2e\\a"]`, "backslash"},
+		{"brace", `["e2e/{a,b}"]`, "brace and bracket"},
+		{"bracket", `["e2e/[ab].ts"]`, "brace and bracket"},
 		{"negation", `["!e2e/**"]`, "negation"},
 		{"too long", `["` + strings.Repeat("a", MaxTypeScriptTestPatternBytes+1) + `"]`, "exceeds"},
 		{"duplicate", `["a","a"]`, "duplicate"},

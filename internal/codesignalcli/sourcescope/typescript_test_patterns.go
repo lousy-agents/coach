@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// isTypeScriptTest reports whether a TypeScript or TSX path is a test: the fixed convention above, or a pattern the policy
+// isTypeScriptTest reports whether a TypeScript or TSX path is a test: the fixed convention (isTypeScriptTestPath), or a pattern the policy
 // declares in addition (typescript_test_patterns). A pattern with no / matches the file name at any depth; one with a /
 // matches the whole repository-relative path, so e2e/** names a directory at the root and **/e2e/** one at any depth.
 func isTypeScriptTest(filePath string, extra []string) bool {

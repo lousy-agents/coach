@@ -34,6 +34,8 @@ func typeScriptTestPatternProblem(pattern string) string {
 		return "must be repository-relative, not absolute"
 	case strings.HasPrefix(pattern, "!"):
 		return "negation is not supported"
+	case strings.ContainsAny(pattern, "{}[]"):
+		return "brace and bracket expressions are not supported"
 	}
 	for _, segment := range strings.Split(pattern, "/") {
 		switch segment {
