@@ -13,6 +13,15 @@ builds:
     goarch:
       - amd64
       - arm64
+  - id: coach-linux-arm64
+    main: ./cmd/coach
+    binary: coach
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+    goarch:
+      - arm64
   - id: coach-amd64
     main: ./cmd/coach
     binary: coach
@@ -28,6 +37,7 @@ archives:
   - id: coach
     ids:
       - coach
+      - coach-linux-arm64
     formats:
       - tar.gz
     name_template: >-

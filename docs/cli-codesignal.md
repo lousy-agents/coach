@@ -32,7 +32,7 @@ mise use -g github:lousy-agents/coach@<tag>
 
 To run without changing a global toolchain, prefix the command with `mise exec`: `mise exec github:lousy-agents/coach -- coach codesignal --baseline`.
 
-Release archives exist for `darwin_arm64`, `darwin_x86_64`, `linux_x86_64`, and `windows_x86_64`. There is no `linux_arm64` build yet. The signed-archive procedure without mise is in [Signed archive without mise](#signed-archive-without-mise).
+Release archives exist for `darwin_arm64`, `darwin_x86_64`, `linux_arm64`, `linux_x86_64`, and `windows_x86_64`. The signed-archive procedure without mise is in [Signed archive without mise](#signed-archive-without-mise).
 
 ### From source
 
@@ -1897,7 +1897,7 @@ workflow; it is not a CI-proven customer install.
 From [Releases](https://github.com/lousy-agents/coach/releases) download, for
 your platform:
 
-- `coach_darwin_arm64.tar.gz` / `coach_darwin_x86_64.tar.gz` / `coach_linux_x86_64.tar.gz` / `coach_windows_x86_64.zip`
+- `coach_darwin_arm64.tar.gz` / `coach_darwin_x86_64.tar.gz` / `coach_linux_arm64.tar.gz` / `coach_linux_x86_64.tar.gz` / `coach_windows_x86_64.zip`
 - `checksums.txt`
 - `checksums.txt.bundle`
 
@@ -1912,8 +1912,8 @@ shasum -a 256 -c checksums.txt --ignore-missing   # GNU: sha256sum -c checksums.
 tar -xzf coach_darwin_arm64.tar.gz                # windows: unzip coach_windows_x86_64.zip
 ```
 
-Put the `coach` binary on `PATH`. Archives exist for those four platforms
-only; there is no `linux_arm64` build yet.
+Put the `coach` binary on `PATH`. Archives exist for those five platforms
+only.
 
 ## `pkg/semantics` quickstart
 

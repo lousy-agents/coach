@@ -100,7 +100,7 @@ If the run fails or the release lacks archives, stop and follow [./references/ta
 ### Phase 6 — Replace the changelog body
 
 1. If `NOTES_FILE` no longer exists (a long PR wait can outlive the temp directory), rewrite it from the notes the user confirmed.
-2. `gh release view NEXT_TAG --json assets --jq '[.assets[].name]'` lists `coach_darwin_arm64.tar.gz`, `coach_darwin_x86_64.tar.gz`, `coach_linux_x86_64.tar.gz`, `coach_windows_x86_64.zip`, `checksums.txt`, and `checksums.txt.bundle`.
+2. `gh release view NEXT_TAG --json assets --jq '[.assets[].name]'` lists `coach_darwin_arm64.tar.gz`, `coach_darwin_x86_64.tar.gz`, `coach_linux_arm64.tar.gz`, `coach_linux_x86_64.tar.gz`, `coach_windows_x86_64.zip`, `checksums.txt`, and `checksums.txt.bundle`.
 3. `gh release edit NEXT_TAG --title "NEXT_TAG — <headline>" --notes-file NOTES_FILE`
 4. `diff <(gh release view NEXT_TAG --json body --jq .body) NOTES_FILE` shows no content difference (a trailing-newline difference is fine).
 5. Delete `NOTES_FILE`.
