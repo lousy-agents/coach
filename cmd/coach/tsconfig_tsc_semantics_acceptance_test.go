@@ -122,6 +122,9 @@ var tscOracleRows = []tscOracleRow{
 	{name: "files src/?.ts, include lib (a ? in a files entry selects nothing)", tsconfig: `{"files":["src/?.ts"],"include":["lib"]}`, want: []string{"lib/l.ts"}},
 	{name: "files **/*.ts (a ** in a files entry selects nothing)", tsconfig: `{"files":["**/*.ts"]}`, want: []string{}},
 	{name: "files src/a.ts, src/*.ts, include lib (a glob entry beside a literal one)", tsconfig: `{"files":["src/a.ts","src/*.ts"],"include":["lib"]}`, want: []string{"lib/l.ts", "src/a.ts"}},
+	{name: "include ** (a last component of ** selects nothing, TS5010)", tsconfig: `{"include":["**"]}`, want: []string{}},
+	{name: "include src/** (a last component of ** selects nothing, TS5010)", tsconfig: `{"include":["src/**"]}`, want: []string{}},
+	{name: "include src/**.ts (a ** inside a component is a single star)", tsconfig: `{"include":["src/**.ts"]}`, want: []string{"src/a.ts", "src/b.ts"}},
 }
 
 const (

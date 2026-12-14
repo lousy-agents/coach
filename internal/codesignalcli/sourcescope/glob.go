@@ -43,7 +43,7 @@ func globExpression(key globKey) string {
 		notDot := key.skipsDotDirs && startsComponent
 		switch pattern[i] {
 		case '*':
-			i = writeGlobStar(&expression, pattern, i, notDot)
+			i = writeGlobStar(&expression, pattern, i, startsComponent, key.skipsDotDirs)
 		case '?':
 			if notDot {
 				expression.WriteString("[^./]")
@@ -58,25 +58,36 @@ func globExpression(key globKey) string {
 	return expression.String()
 }
 
-func writeGlobStar(expression *strings.Builder, pattern string, i int, notDot bool) int {
-	if i+1 < len(pattern) && pattern[i+1] == '*' {
-		i++
-		if i+1 < len(pattern) && pattern[i+1] == '/' {
-			i++
-			if notDot {
+// writeGlobStar writes the "*" at pattern[i] and returns the index of its last character. Only a component that is
+// exactly "**" is recursive; inside a longer component the stars are one wildcard, as in tsc's getSubPatternFromSpec. An
+// include spec whose last component is "**" selects nothing (TS5010).
+func writeGlobStar(expression *strings.Builder, pattern string, i int, startsComponent, skipsDotDirs bool) int {
+	if strings.HasPrefix(pattern[i:], "**") && startsComponent {
+		end := i + 2
+		switch {
+		case end < len(pattern) && pattern[end] == '/':
+			if skipsDotDirs {
 				expression.WriteString(`(?:[^./][^/]*/)*`)
 			} else {
 				expression.WriteString("(?:.*/)?")
 			}
-			return i
+			return end
+		case end == len(pattern):
+			if skipsDotDirs {
+				expression.WriteString(`\b\B`)
+			} else {
+				expression.WriteString(".*")
+			}
+			return end - 1
 		}
-		expression.WriteString(".*")
-		return i
 	}
-	if notDot {
+	for i+1 < len(pattern) && pattern[i+1] == '*' {
+		i++
+	}
+	if skipsDotDirs && startsComponent {
 		expression.WriteString(`(?:[^./][^/]*)?`)
-		return i
+	} else {
+		expression.WriteString("[^/]*")
 	}
-	expression.WriteString("[^/]*")
 	return i
 }
