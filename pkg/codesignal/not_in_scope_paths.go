@@ -52,8 +52,17 @@ func NotInScopePathCount(report *Report) int {
 // describes what the scan understood and does not say source went unread.
 var unreadFileKinds = map[string]bool{"empty_content": true, "file_too_large": true, "analysis_failed": true, "unsupported_change_type": true}
 
+// emptyIsValidModuleExtensions are the extensions where zero bytes is a valid module with nothing to analyse, which
+// the project model also accepts; an empty Go file has no package clause and stays unread.
+var emptyIsValidModuleExtensions = map[string]bool{
+	".ts": true, ".tsx": true, ".mts": true, ".cts": true, ".js": true, ".jsx": true, ".mjs": true, ".cjs": true,
+}
+
 func countsAsUnreadSource(d Diagnostic) bool {
 	if d.Path == "" {
+		return false
+	}
+	if d.Kind == "empty_content" && emptyIsValidModuleExtensions[strings.ToLower(path.Ext(d.Path))] {
 		return false
 	}
 	if d.Kind == diagKindUnsupportedLanguage {
