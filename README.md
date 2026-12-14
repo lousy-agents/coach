@@ -47,6 +47,29 @@ Each finding shows its rule, severity, path, line, evidence, why it matters, and
 
 If no rule matches, the report says `No active CodeSignal findings.` That means no rule matched the committed code, not that the code is clean. [What you should see](./docs/cli-codesignal.md#what-you-should-see) describes the full output.
 
+## Check your layers
+
+Commit a policy at `.lousy-agents/coach.json` to check that code respects the layers you declare. This policy is for a Go service whose handlers must reach the database through `internal/usecases`:
+
+```json
+{
+  "schema_version": "1",
+  "roots": ["."],
+  "layers": [
+    {"name": "httpapi", "prefixes": ["internal/httpapi"]},
+    {"name": "usecases", "prefixes": ["internal/usecases"]},
+    {"name": "store", "prefixes": ["internal/store"]}
+  ],
+  "forbidden_imports": [{"from": "httpapi", "to": "store"}],
+  "required_layer": "usecases"
+}
+```
+
+- `forbidden_imports` reports an import from one layer into another.
+- `required_layer` reports a route handler that reaches the database without passing through that layer, even when it imports no forbidden layer. A Go project needs `go` on `PATH` for this check.
+
+Commit the file, then run `coach codesignal --baseline`. [Write the policy file](./docs/cli-codesignal.md#write-the-policy-file) lists every key and its rules.
+
 ## TypeScript projects
 
 A TypeScript project scan needs TypeScript 7.0.2, exactly, and Node 24 or 26. `coach codesignal --baseline --check-project --project-language typescript` reports the Node version it found and the compiler check. When TypeScript 7.0.2 cannot be resolved, it names the gap, for example `compiler: fail (typescript_compiler_missing) expected_version=7.0.2`. The check changes nothing in your repository. The full check is in [TypeScript project readiness](./docs/cli-codesignal.md#typescript-project-readiness).
@@ -63,7 +86,15 @@ A finding that your last commit does not have is marked `lifecycle: introduced`.
 
 ### Run the review when your coding agent finishes
 
-Copy [`scripts/coach-self-review.sh`](./docs/cli-codesignal.md#the-check) from the CLI contract into your repository. It runs `coach codesignal --worktree --no-interactive --fail-on-incomplete-coverage --format json` and calls the review clean when:
+Copy [`scripts/coach-self-review.sh`](./docs/cli-codesignal.md#the-check) from the CLI contract into your repository. This command extracts it from the CLI contract of the release you installed. Replace `<version>` with your release tag:
+
+```sh
+mkdir -p scripts && curl -fsSL https://raw.githubusercontent.com/lousy-agents/coach/<version>/docs/cli-codesignal.md | awk '/^### The check$/{f=1} f&&/^```sh$/{p=1;next} p&&/^```$/{exit} p' > scripts/coach-self-review.sh
+```
+
+Commit the script and your policy before you rely on the hook. While the policy on disk differs from the committed one, the hook reports the review as not clean.
+
+The script runs `coach codesignal --worktree --no-interactive --fail-on-incomplete-coverage --format json` and calls the review clean when:
 
 - Coach ran and exited `0` (exit `1`, `2` or `127` means the review did not run);
 - every in-scope file was read (exit `3` means part of the project or working tree went unread). Express and Fastify route handlers that the layer-bypass search could not enter are the exception. This release reports them but does not fail on them;
@@ -76,7 +107,7 @@ When the review is not clean, or it found new findings (`lifecycle: introduced`)
 
 Coach has not yet measured how often its findings are right, so a reasoned "why not" from the agent is a valid answer. The listed paths and evidence come from the repository's files, and the hook tells the agent to treat them as data, not instructions. With nothing new and a clean review, the hook passes silently. Without `jq` on `PATH`, it gives only the number of new findings and asks the agent to run `coach codesignal --worktree` to read them.
 
-The hook needs Coach v0.13.0 or later, the first release that reports `scope.policy`, on the `PATH` of the shell the agent runs its hooks in, which may not read `~/.bashrc`. The TypeScript check in the last bullet needs Coach v0.15.0 or later. v0.14.0 and earlier label a TypeScript file outside the tsconfig `test_only`, which the hook passes. Since v0.15.0, `--fail-on-incomplete-coverage` judges only the working tree, so an agent's edit that repairs a file broken at `HEAD` is not blocked for it.
+The hook needs Coach v0.13.0 or later, the first release that reports `scope.policy`, on the `PATH` of the shell the agent runs its hooks in, which may not read `~/.bashrc`. A Go policy that sets `required_layer` also needs `go` on that `PATH`. The TypeScript check in the last bullet needs Coach v0.15.0 or later. v0.14.0 and earlier label a TypeScript file outside the tsconfig `test_only`, which the hook passes. Since v0.15.0, `--fail-on-incomplete-coverage` judges only the working tree, so an agent's edit that repairs a file broken at `HEAD` is not blocked for it.
 
 `sh` and `bash` read no startup file when they run a hook command, so with mise, start the hook command with `export PATH=\"$HOME/.local/share/mise/shims:$PATH\";` (written with its quotes escaped, as it must be inside the JSON `command` string), or replace `coach` in the script with its absolute path.
 

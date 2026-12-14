@@ -569,6 +569,50 @@ terminal is what opens the combined setup offer above.
 
 Opt into cross-file layer checks with a committed JSON config. Coach does not guess your architecture: you declare layers and forbidden import edges.
 
+### Write the policy file
+
+Write the policy to `.lousy-agents/coach.json` and commit it. `--suggest-project-config` writes only `roots`, and it needs a person at a terminal, so a coding agent writes the file by hand. This example is a Go service whose HTTP handlers must not import the store and must reach the database through `internal/usecases`:
+
+```json
+{
+  "schema_version": "1",
+  "roots": ["."],
+  "layers": [
+    {"name": "httpapi", "prefixes": ["internal/httpapi"]},
+    {"name": "usecases", "prefixes": ["internal/usecases"]},
+    {"name": "store", "prefixes": ["internal/store"]}
+  ],
+  "forbidden_imports": [{"from": "httpapi", "to": "store"}],
+  "required_layer": "usecases"
+}
+```
+
+| Key | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `schema_version` | string | yes | Always `"1"`. |
+| `language` | string | no | `"go"` or `"typescript"`. Without it, the project analysis is Go. See [The `language` key](#the-language-key). |
+| `roots` | array of strings | yes | The directories the project analysis reads. 1 to 256 unique entries. For Go, a `go.mod` must sit at or under each root. For TypeScript, a `tsconfig.json` must. |
+| `layers` | array of objects | no | Each object is `{"name": <string>, "prefixes": [<directory>, ...]}`. Names are unique and not empty. Each layer has at least one prefix. A Go package is in a layer when a prefix is its directory or an ancestor of it. A TypeScript file is in a layer when a prefix is an ancestor of its path. Prefixes of all layers together must not repeat or overlap, so no prefix may contain another. |
+| `forbidden_imports` | array of objects | no | Each object is `{"from": <layer name>, "to": <layer name>}`, and each pair is unique. Coach reports `architecture.layer_violation` when code in `from` imports code in `to`. |
+| `required_layer` | string | no | A layer name. It turns on `architecture.layer_bypass`: a route handler that reaches a data-layer call, such as `(*sql.DB).QueryRow`, without passing through a function in this layer. See [Layer-bypass sources and sinks](#layer-bypass-sources-and-sinks). |
+| `source_sink_pack` | string | no | Only `"builtin-v1"` is accepted. |
+| `exclude_type_only_edges` | boolean | no | TypeScript only. `true` leaves type-only imports out of `architecture.layer_violation`. See [Rule IDs](#rule-ids). |
+
+Every directory is relative to the repository root and normalized: `.`, `internal/httpapi`. Do not write `./internal`, a trailing `/`, `..`, an absolute path, or a backslash. Coach rejects a key the table does not list.
+
+An invalid policy exits `2` with `(project_config_invalid): not a valid project policy`. The message does not name the key that failed, so compare the file with the table above.
+
+Pick the rule for what you want to enforce:
+
+- "Package A must not import package B": use `forbidden_imports`.
+- "Handlers must go through the use-case layer to reach the database": use `required_layer`. An import rule cannot catch a handler that calls `database/sql` directly, because the handler imports no project layer to forbid.
+
+For a Go project, `required_layer` needs `go` on the `PATH` of the process that runs Coach, including the shell of an agent hook. Without `go`, project coverage is incomplete.
+
+After you commit the policy, run `coach codesignal --baseline`. The text report prints a `policy:` line, and a JSON report has `schema_version` `"2"`. Check that `project_coverage.complete` is `true` before you trust a clean result.
+
+### Policy files and commands
+
 ```sh
 # Go: discover module/workspace roots and write .lousy-agents/coach.json (roots only; review, add layers, commit)
 coach codesignal --baseline --suggest-project-config
@@ -741,6 +785,8 @@ guided-authoring session (a policy that is committed, or that the index holds, g
 With `--format json` this session's exit-2 output is
 a JSON object carrying `"schema_version": "1"` and `roots`, not a CodeSignal
 report. The absent `scope`, `signals`, or `coverage` keys distinguish it.
+
+The readiness check fails with `unsupported_repository_shape` when the analyzed revision has no `package.json` at the repository root, and none at or above any policy root. For a TypeScript project in a subdirectory, such as `web/`, set that directory as the policy root (`"roots": ["web"]`) in a policy with `"language": "typescript"`.
 
 Coach's supported Node majors are exactly `24` and `26`. Any other major is the
 `node_unsupported` readiness gap. `@lousy-agents/coach-semantics` declares this
