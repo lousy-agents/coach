@@ -1,0 +1,17 @@
+package handler
+
+import (
+	"database/sql"
+	"net/http"
+	"sync"
+
+	"example.com/warmup/internal/repository"
+)
+
+var once sync.Once
+
+// Warm refreshes the cache itself, past the service, inside a function that sync.Once runs.
+func Warm(w http.ResponseWriter, r *http.Request) {
+	var db *sql.DB
+	once.Do(func() { repository.Reload(db) })
+}

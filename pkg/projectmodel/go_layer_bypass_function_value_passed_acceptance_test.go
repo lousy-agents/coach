@@ -2,6 +2,7 @@ package projectmodel_test
 
 import (
 	"context"
+	"strings"
 	"testing/fstest"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -35,12 +36,20 @@ func Refresh() { repo.Store{}.Reload() }
 const passedValueBound = "project_layer_bypass_function_value_passed_not_followed"
 
 func searchPassedValues(handler string) projectmodel.LayerBypassResult {
-	result, err := projectmodel.BuildGoLayerBypass(context.Background(), fstest.MapFS{
-		"go.mod":             {Data: []byte("module example.com/pv\n\ngo 1.25\n")},
+	return searchPassedValuesWith(handler, "module example.com/pv\n\ngo 1.25\n", nil)
+}
+
+func searchPassedValuesWith(handler, goMod string, extra fstest.MapFS) projectmodel.LayerBypassResult {
+	files := fstest.MapFS{
+		"go.mod":             {Data: []byte(goMod)},
 		"handler.go":         {Data: []byte(handler)},
 		"repo/repo.go":       {Data: []byte(passedValueStore)},
 		"service/service.go": {Data: []byte(passedValueService)},
-	}, projectmodel.LayerBypassOptions{
+	}
+	for name, file := range extra {
+		files[name] = file
+	}
+	result, err := projectmodel.BuildGoLayerBypass(context.Background(), files, projectmodel.LayerBypassOptions{
 		RequiredLayer: projectmodel.BypassLayer{Name: "service", Prefixes: []string{"service"}},
 	})
 	Expect(err).NotTo(HaveOccurred())
@@ -97,6 +106,9 @@ var _ = Describe("a Go handler that hands a function value to code outside the r
 		Entry("a method value", "", "\tonce.Do(store.Reload)", "once.Do(store.Reload)"),
 		Entry("a method expression", "", "\tonce.Do(repo.Store{}.Reload)", "once.Do(repo.Store{}.Reload)"),
 		Entry("a literal that calls a helper reaching the sink", "func helper() { repo.Store{}.Reload() }\n", "\tonce.Do(func() { helper() })", "once.Do("),
+		Entry("a literal chosen between two in a local variable", "", "\tvar f func()\n\tif r.URL.Path == \"/a\" {\n\t\tf = func() { store.Reload() }\n\t} else {\n\t\tf = func() { store.Find(\"1\") }\n\t}\n\tonce.Do(f)", "once.Do(f)"),
+		Entry("a literal held in a local variable", "", "\tf := func() { store.Reload() }\n\tonce.Do(f)", "once.Do(f)"),
+		Entry("a literal that calls the database directly", "", "\tonce.Do(func() { store.DB.Exec(\"DELETE FROM t\") })", "once.Do("),
 	)
 
 	DescribeTable("names nothing new",
@@ -115,6 +127,10 @@ var _ = Describe("a Go handler that hands a function value to code outside the r
 		Entry("a named function that reaches the sink only through the required layer", "func setup() { service.Refresh() }\n", "\tonce.Do(setup)"),
 		Entry("a function in the required layer itself", "", "\tonce.Do(service.Refresh)"),
 		Entry("a value handed to a function in the roots", "func run(f func()) { _ = f }\n", "\trun(func() { store.Reload() })"),
+		Entry("a literal handed to a method of an interface", "type runner interface{ Run(func()) }\n", "\tvar rn runner\n\trn.Run(func() { store.Reload() })"),
+		Entry("a literal handed to a function value that is called", "var pick func(func())\n", "\tpick(func() { store.Reload() })"),
+		Entry("a literal handed to a method expression of an interface nothing implements", "type runner interface{ Run(func()) }\n", "\trunner.Run(nil, func() { store.Reload() })"),
+		Entry("a bound method value of an interface nothing implements", "type closer interface{ Close() }\n", "\tvar c closer\n\tonce.Do(c.Close)"),
 	)
 
 	It("names nothing for a call no handler reaches", func() {
@@ -130,5 +146,17 @@ var _ = Describe("a Go handler that hands a function value to code outside the r
 
 		Expect(passedValueBounds(result)).To(BeEmpty(), "got %+v", result.Coverage.Diagnostics)
 		Expect(result.Witnesses).To(HaveLen(1), "the literal is a source and reaches the sink itself, got %+v", result.Witnesses)
+	})
+
+	It("names a call to a third-party module's function that runs the value", func() {
+		handler := passedValueHandlerHead + "func Handler(w http.ResponseWriter, r *http.Request) {\n\tstore := repo.Store{}\n\tvar g ext.Group\n\tg.Go(func() { store.Reload() })\n\tservice.Unused()\n}\n"
+		handler = strings.Replace(handler, "\t\"sync\"\n", "\t\"sync\"\n\n\t\"example.com/ext\"\n", 1)
+		result := searchPassedValuesWith(handler, "module example.com/pv\n\ngo 1.25\n\nrequire example.com/ext v0.0.0\n\nreplace example.com/ext => ./ext\n", fstest.MapFS{
+			"ext/go.mod": {Data: []byte("module example.com/ext\n\ngo 1.25\n")},
+			"ext/ext.go": {Data: []byte("package ext\n\ntype Group struct{}\n\nfunc (g *Group) Go(f func()) { f() }\n")},
+		})
+
+		Expect(result.Witnesses).To(BeEmpty(), "got %+v", result.Witnesses)
+		Expect(passedValueBounds(result)).To(HaveLen(1), "got %+v", result.Coverage.Diagnostics)
 	})
 })

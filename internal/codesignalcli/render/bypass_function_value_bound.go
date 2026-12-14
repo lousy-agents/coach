@@ -3,6 +3,7 @@ package render
 import (
 	"cmp"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/lousy-agents/coach/pkg/domain"
@@ -49,8 +50,9 @@ func writeFunctionValueBound(b *strings.Builder, bounds []domain.Diagnostic) {
 	default:
 		fmt.Fprintf(b, "  layer bypass: %d calls that hand a function value to code outside the roots, where the function can reach a sink, were not followed, so a bypass through them is not ruled out\n", len(passed))
 	}
-	for _, bound := range bounds[:min(len(bounds), maxFirstScreenCauses)] {
-		fmt.Fprintf(b, "  not followed: %s, %s\n", cmp.Or(bound.Path, "a call with no source position"), boundDetail(bound.Message))
+	ordered := slices.Concat(called, passed)
+	for _, bound := range ordered[:min(len(ordered), maxFirstScreenCauses)] {
+		fmt.Fprintf(b, "  not followed: %s, %s\n", cmp.Or(bound.Path, "a call with no source position"), boundDetail(bound))
 	}
 	if more := len(bounds) - maxFirstScreenCauses; more > 0 {
 		fmt.Fprintf(b, "  and %d more, listed under Project coverage below\n", more)
@@ -69,8 +71,10 @@ func splitFunctionValueBounds(bounds []domain.Diagnostic) (called, passed []doma
 }
 
 // boundDetail is the part of a bound's message that names the function and the handler, after the words the summary
-// line already says.
-func boundDetail(message string) string {
-	message = strings.TrimPrefix(message, "a call through a function value ")
-	return strings.TrimPrefix(message, "a call that hands a function value to code outside the roots ")
+// line already says for that kind of bound.
+func boundDetail(bound domain.Diagnostic) string {
+	if bound.Code == domain.DiagLayerBypassFunctionValuePassedNotFollowed {
+		return strings.TrimPrefix(bound.Message, "a call that hands a function value to code outside the roots ")
+	}
+	return strings.TrimPrefix(bound.Message, "a call through a function value ")
 }
