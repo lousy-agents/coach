@@ -32,5 +32,5 @@ func (r Report) Write(w io.Writer) {
 		}
 	}
 	ended, total := r.Ratio()
-	fmt.Fprintf(w, "\nratio: %d/%d runs ended in a report or one clear next action\n", ended, total)
+	fmt.Fprintf(w, "\nratio: %d/%d runs ended in a report, one clear next action or a refusal\n", ended, total)
 }

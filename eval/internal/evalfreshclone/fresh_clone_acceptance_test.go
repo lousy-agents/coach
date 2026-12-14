@@ -169,7 +169,7 @@ var _ = Describe("a refusal", func() {
 		Expect(out.String()).To(ContainSubstring("gorepo baseline refusal"))
 		Expect(out.String()).To(ContainSubstring("REFUSAL gorepo baseline: install Go 1.22 or newer"))
 		Expect(out.String()).NotTo(ContainSubstring("FAILURE"))
-		Expect(out.String()).To(ContainSubstring("ratio: 1/1"))
+		Expect(out.String()).To(ContainSubstring("ratio: 1/1 runs ended in a report, one clear next action or a refusal"))
 	})
 })
 
