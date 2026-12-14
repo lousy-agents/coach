@@ -20,16 +20,15 @@ func runDiffAnalysis(dir string, f codesignalFlags, stdin, stderr *os.File, port
 	}
 	status := newScanStatus(dir, f)
 	view := worktreeViewFor(status, f)
-	scoped, err := scopeDiffSelection(dir, headSHA, f, view, scopedDiff{files: selected, diagnostics: diagnostics, continuity: continuity})
-	if err != nil {
-		return nil, err
-	}
-	diagnostics = append(scoped.diagnostics, committedWorkingTreeDisclosure(status, f)...)
-
 	project, diags, opErr := prepareScanProjectAnalysis(dir, headSHA, f, status, view, stdin, stderr, ports)
 	if opErr != nil {
 		return nil, opErr
 	}
+	scoped, err := scopeDiffSelection(dir, headSHA, f, view, scopedDiff{files: selected, diagnostics: diagnostics, continuity: continuity}, typeScriptTestPatternsOf(project))
+	if err != nil {
+		return nil, err
+	}
+	diagnostics = append(scoped.diagnostics, committedWorkingTreeDisclosure(status, f)...)
 	interrupt := newScanInterrupt()
 	defer interrupt.Release()
 	report, err := codesignalcli.AnalyzeChanges(interrupt.Context(), dir, headSHA, mergeBaseSHA, scoped.files, diagnostics, scoped.continuity, f.scope, scoped.excluded, project)

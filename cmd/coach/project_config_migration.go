@@ -38,7 +38,7 @@ func prepareScanProjectAnalysis(dir, revision string, f codesignalFlags, status 
 		project.AbsentPolicyPath = absent.Path
 		project.Worktree = view
 		project.Status = status.get()
-		project.TestOnly = sourcescope.IsTestOnlyPath
+		project.TestOnly = sourcescope.NewTestOnlyPath(typeScriptTestPatternsOf(project))
 		project.IncludesTests = f.scope == "all"
 	}
 	return project, append(prepared.diagnostics, migrationDiags...), nil
