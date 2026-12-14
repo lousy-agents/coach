@@ -39,6 +39,12 @@ func TestIsTypeScriptTestPath(t *testing.T) {
 		{"src/app.test.tsconfig.ts", false},
 		{"src/types.d.ts", false},
 		{"src/app.e2e.ts", false},
+		{"cypress/e2e/login.cy.ts", true},
+		{"cypress/component/Button.cy.tsx", true},
+		{"src/app.cy.mts", true},
+		{"src/cy.ts", false},
+		{"src/app.cypress.ts", false},
+		{"src/app.bench.ts", false},
 	}
 	for _, test := range tests {
 		if got := isTypeScriptTestPath(test.path); got != test.want {
