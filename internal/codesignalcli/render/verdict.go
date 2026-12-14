@@ -23,6 +23,11 @@ func renderNoActiveFindingsVerdict(b *strings.Builder, report *codesignal.Report
 		return
 	}
 
+	if isNothingAnalysedUnreadSource(report, incompleteProject) {
+		renderAllClear(b, report, nothingAnalysedLead(report))
+		return
+	}
+
 	var causes []string
 	if n := unanalyzedSourceCount(report); n > 0 {
 		causes = append(causes, pathCountClause(n))

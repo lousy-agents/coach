@@ -54,7 +54,7 @@ var _ = Describe("A changed path that is not source Coach reads, against source 
 		})
 
 		When("the only changed path is a Python file under "+mode.name, func() {
-			It("says the analysis is incomplete and exits 3 under --fail-on-incomplete-coverage, and not otherwise", func() {
+			It("leads with the scope, names the unread source, and exits 3 under --fail-on-incomplete-coverage, and not otherwise", func() {
 				repo := newTempGitRepo()
 				base := commitFile(repo, "a.go", "package a\n\nfunc A() {}\n")
 				mode.change(repo, "tool.py", "print('x')\n")
@@ -62,7 +62,8 @@ var _ = Describe("A changed path that is not source Coach reads, against source 
 
 				text, stderr, exitCode := runCoachCodesignalRaw(repo, base, args...)
 				Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
-				Expect(string(text)).To(ContainSubstring("the analysis is incomplete: 1 path was not analyzed"), "%.600s", text)
+				Expect(string(text)).To(ContainSubstring("Nothing Coach analyses changed: 1 changed path is not source Coach analyses. Source in a language Coach does not read was not analyzed: tool.py."), "%.600s", text)
+				Expect(string(text)).NotTo(ContainSubstring("No active CodeSignal findings"), "%.600s", text)
 
 				_, stderr, exitCode = runCoachCodesignalRaw(repo, base, append([]string{"--fail-on-incomplete-coverage"}, args...)...)
 				Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
