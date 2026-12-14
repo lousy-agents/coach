@@ -9,6 +9,7 @@ var _ = Describe("coach codesignal leaves vendored code out of production scope 
 	const body = "package fixture\n\nfunc Update(input *int) {\n\t*input = 1\n}\n"
 	const emptyBody = "package fixture\n\nfunc Update(input *int) {}\n"
 	vendoredPaths := []string{"vendor/dep/dep.go", "web/node_modules/pkg/index.ts"}
+	firstPartyPaths := []string{"src/vendor/widget.ts"}
 
 	newRepository := func() string {
 		repo := newTempGitRepo()
@@ -17,6 +18,7 @@ var _ = Describe("coach codesignal leaves vendored code out of production scope 
 		commitFile(repo, "web/tsconfig.json", `{"include":["src","node_modules"]}`)
 		commitFile(repo, "web/node_modules/pkg/index.ts", testdataTSSource)
 		commitFile(repo, "vendors/y.go", body)
+		commitFile(repo, "src/vendor/widget.ts", testdataTSSource)
 		return repo
 	}
 
@@ -31,6 +33,12 @@ var _ = Describe("coach codesignal leaves vendored code out of production scope 
 			}
 			Expect(excludedCount(report, "vendored", "go")).To(Equal(1))
 			Expect(excludedCount(report, "vendored", "typescript")).To(Equal(1))
+		})
+
+		It("analyses TypeScript under a vendor directory, which the TypeScript toolchain treats as first-party", func() {
+			report := decodedBaselineWith(newRepository())
+
+			Expect(signalsForPath(report, firstPartyPaths[0])).NotTo(BeEmpty())
 		})
 
 		It("discloses the withheld count and the flag that includes them in the text report", func() {
@@ -52,6 +60,21 @@ var _ = Describe("coach codesignal leaves vendored code out of production scope 
 			commitFile(repo, "pkg/a.go", body)
 			stdout, _, _ := runCoachCodesignalBaselineRaw(repo)
 			Expect(string(stdout)).NotTo(ContainSubstring("vendored"))
+		})
+	})
+
+	When("--worktree edits a vendored file at the default production scope", func() {
+		It("passes the strict coverage flag, names no unanalyzed change, and discloses the withheld file", func() {
+			repo := newTempGitRepo()
+			commitFile(repo, "pkg/a.go", body)
+			commitFile(repo, "vendor/dep/dep.go", emptyBody)
+			overwriteOnDisk(repo, "vendor/dep/dep.go", body)
+			expectDirtyPorcelain(repo, " M vendor/dep/dep.go")
+
+			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--worktree", "--fail-on-incomplete-coverage")
+			Expect(exitCode).To(Equal(0), "stderr: %s stdout: %s", stderr, stdout)
+			Expect(string(stdout)).NotTo(ContainSubstring("worktree_changes_not_analyzed"))
+			Expect(string(stdout)).To(ContainSubstring("vendored: 1 file withheld; --scope all includes them"))
 		})
 	})
 

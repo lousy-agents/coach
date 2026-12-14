@@ -7,9 +7,6 @@ import (
 	"github.com/lousy-agents/coach/pkg/codesignal"
 )
 
-// vendoredReason is sourcescope.Vendored; render does not import the adapter ring that owns it.
-const vendoredReason = "vendored"
-
 // renderVendoredDisclosure keeps a report whose only findings were vendored from reading as a clean result.
 func renderVendoredDisclosure(b *strings.Builder, coverage *codesignal.Coverage) {
 	if coverage == nil {
@@ -17,7 +14,7 @@ func renderVendoredDisclosure(b *strings.Builder, coverage *codesignal.Coverage)
 	}
 	var withheld int
 	for _, group := range coverage.Excluded {
-		if group.Reason == vendoredReason {
+		if group.Reason == codesignal.CoverageReasonVendored {
 			withheld += group.Count
 		}
 	}

@@ -14,7 +14,7 @@ const (
 	Production = "production"
 	TestOnly   = "test_only"
 	Excluded   = "excluded"
-	Vendored   = "vendored"
+	Vendored   = codesignal.CoverageReasonVendored
 	Unknown    = "unknown"
 )
 
