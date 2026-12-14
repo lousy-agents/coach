@@ -37,7 +37,7 @@ From the root of a Git repository, run:
 coach codesignal --baseline --top 10
 ```
 
-A coding agent that runs Coach adds `--no-interactive --format json`, and reads the JSON fields that [For coding agents](./docs/cli-codesignal.md#for-coding-agents) lists.
+A coding agent that runs a scan adds `--no-interactive --format json`, and reads the JSON fields that [For coding agents](./docs/cli-codesignal.md#for-coding-agents) lists.
 
 Coach scans the Go and TypeScript files at `HEAD` (`.go`, `.ts`, `.tsx`, `.mts`, and `.cts`) and prints the ten highest-ranked findings. Each finding shows its rule, severity, path, line, evidence, why it matters, and a recommendation. The header counts the files analyzed and the signals found. Files that are not Go or TypeScript, such as `go.mod` or `.json` files, count as `unsupported`. A line says how many signals `--top` withheld.
 

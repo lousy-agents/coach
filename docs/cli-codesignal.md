@@ -21,7 +21,7 @@ This page is the reference for the local `coach codesignal` CLI and its analyzer
 
 Run Coach unattended and read the JSON report. These facts hold for every scan:
 
-- Pass `--no-interactive --format json --fail-on-incomplete-coverage`. `--no-interactive` skips every prompt. A non-empty `CI` environment variable does the same. Run `--worktree` from the repository root.
+- Pass `--no-interactive --format json --fail-on-incomplete-coverage`. `--no-interactive` skips every prompt. A non-empty `CI` environment variable does the same. Pass these flags to a scan only. `--check-project` rejects `--no-interactive` and exits `2` with a usage error, and it never prompts, so run it with `--format json` alone. Run `--worktree` from the repository root.
 - Exit `0` means the scan completed, even when it found signals. Exit `1` is an operational failure, and exit `2` is a usage error or a policy or toolchain the scan cannot use. With `--fail-on-incomplete-coverage`, exit `3` means the review is not complete, and the report is still on stdout. Without the flag, incomplete coverage exits `0`. See [Exit codes](#exit-codes).
 - Exit `0` under `--fail-on-incomplete-coverage` does not prove complete coverage. Route handlers that the bypass search could not enter are reported but do not fail the flag in this release ([Exit 3 cases](#exit-3-cases)). Read `incomplete_causes` too.
 - `incomplete_causes` lists why the analysis is incomplete, in the order the text report gives them. It is `[]` when the scan is complete.
