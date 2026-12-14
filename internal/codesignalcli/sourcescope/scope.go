@@ -14,6 +14,7 @@ const (
 	Production = "production"
 	TestOnly   = "test_only"
 	Excluded   = "excluded"
+	Vendored   = "vendored"
 	Unknown    = "unknown"
 )
 
@@ -28,7 +29,7 @@ func tallyClassified(classified []gitrepo.SelectedFile) (kept []gitrepo.Selected
 
 	kept = make([]gitrepo.SelectedFile, 0, len(classified))
 	for _, file := range classified {
-		if file.SourceScope == TestOnly || file.SourceScope == Excluded {
+		if file.SourceScope == TestOnly || file.SourceScope == Excluded || file.SourceScope == Vendored {
 			counts[groupKey{reason: file.SourceScope, language: string(file.Language)}]++
 			continue
 		}

@@ -15,7 +15,7 @@ func TestNestedTSConfigsInNodeModulesSelectNothing(t *testing.T) {
 		"node_modules/pkg/tsconfig.json": `{"include":["."]}`,
 	}, "src/a.ts", "node_modules/pkg/p.ts")
 
-	want := map[string]string{"src/a.ts": Production, "node_modules/pkg/p.ts": Unknown}
+	want := map[string]string{"src/a.ts": Production, "node_modules/pkg/p.ts": ""}
 	for path, label := range want {
 		if labels[path] != label {
 			t.Errorf("%s = %q, want %q", path, labels[path], label)
