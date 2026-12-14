@@ -12,8 +12,19 @@ project_dir="${CLAUDE_PROJECT_DIR:-$PWD}"
 bin_dir="${XDG_STATE_HOME:-$HOME/.local/state}/coach/bin"
 mkdir -p "$bin_dir" || exit 1
 
+# This hook runs alongside setup-mise.sh, which may not have put the mise-pinned
+# Go on PATH yet, so find mise ourselves and fall back to whatever go is present.
+export PATH="$HOME/.local/bin:$PATH"
+build_coach() {
+  if command -v mise >/dev/null 2>&1 && mise exec -- go version >/dev/null 2>&1; then
+    mise exec -- go build -o "$bin_dir/coach" ./cmd/coach
+  else
+    go build -o "$bin_dir/coach" ./cmd/coach
+  fi
+}
+
 # SessionStart stdout is injected into the conversation, so build output goes to stderr.
-if ! (cd "$project_dir" && go build -o "$bin_dir/coach" ./cmd/coach >&2); then
+if ! (cd "$project_dir" && build_coach >&2); then
   echo "coach self-review: could not build coach from $project_dir; the Stop hook will report coach as missing." >&2
   exit 1
 fi

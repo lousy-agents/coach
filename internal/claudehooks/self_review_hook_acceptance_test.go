@@ -75,6 +75,39 @@ func (e selfReviewEnv) run(script string, optIn string, payload string) hookRun 
 	return run
 }
 
+// moveCoachToStateBin takes coach off the hook's PATH and installs it where
+// coach-path.sh builds it, so only the Stop hook's own lookup can find it.
+func (e selfReviewEnv) moveCoachToStateBin() {
+	GinkgoHelper()
+	stateBin := filepath.Join(e.home, ".local", "state", "coach", "bin")
+	Expect(os.MkdirAll(stateBin, 0755)).To(Succeed())
+	Expect(os.Rename(filepath.Join(e.bin, "coach"), filepath.Join(stateBin, "coach"))).To(Succeed())
+}
+
+func (e selfReviewEnv) runCoachPath(optIn string, envFile string) hookRun {
+	GinkgoHelper()
+	path, err := filepath.Abs(filepath.Join("..", "..", ".claude", "hooks", "coach-path.sh"))
+	Expect(err).NotTo(HaveOccurred())
+	cmd := exec.Command("bash", path)
+	cmd.Env = []string{"HOME=" + e.home, "CLAUDE_PROJECT_DIR=" + e.project, "PATH=" + e.bin + ":/usr/bin:/bin"}
+	if optIn != "" {
+		cmd.Env = append(cmd.Env, "COACH_SELF_REVIEW="+optIn)
+	}
+	if envFile != "" {
+		cmd.Env = append(cmd.Env, "CLAUDE_ENV_FILE="+envFile)
+	}
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	Expect(cmd.Run()).To(Succeed(), stderr.String())
+	return hookRun{stdout: stdout.String(), stderr: stderr.String()}
+}
+
+func (e selfReviewEnv) installFakeGo() {
+	GinkgoHelper()
+	script := "#!/bin/sh\nout=\"\"\nwhile [ $# -gt 0 ]; do [ \"$1\" = -o ] && out=$2; shift; done\n[ -n \"$out\" ] && printf '#!/bin/sh\\nexit 0\\n' > \"$out\" && chmod +x \"$out\"\n"
+	Expect(os.WriteFile(filepath.Join(e.bin, "go"), []byte(script), 0755)).To(Succeed())
+}
+
 func (e selfReviewEnv) logLines() []map[string]any {
 	GinkgoHelper()
 	raw, err := os.ReadFile(e.logPath())
@@ -111,6 +144,35 @@ var _ = Describe("opt-in coach self-review Stop hook", func() {
 			Expect(lines[0]).To(HaveKeyWithValue("blocked", false))
 			Expect(lines[0]).To(HaveKey("wall_ms"))
 		})
+
+		It("logs the session id from the payload and a null right", func() {
+			e := newSelfReviewEnv(true, cleanReport, 0)
+			e.run("self-review.sh", "1", `{"session_id":"abc-123","stop_hook_active":false}`)
+			line := e.logLines()[0]
+			Expect(line).To(HaveKeyWithValue("session_id", "abc-123"))
+			Expect(line).To(HaveKeyWithValue("right", BeNil()))
+			Expect(line).To(HaveKey("right"))
+		})
+	})
+
+	When("COACH_SELF_REVIEW=1 and the Stop hook is already active", func() {
+		It("exits 0 without blocking even though the review would be incomplete", func() {
+			e := newSelfReviewEnv(true, incompleteReport, 3)
+			run := e.run("self-review.sh", "1", `{"stop_hook_active":true}`)
+			Expect(run.exitCode).To(Equal(0))
+			Expect(e.logLines()[0]).To(HaveKeyWithValue("blocked", false))
+		})
+	})
+
+	When("coach is installed only in the state directory and the session PATH has no export", func() {
+		It("finds coach there and runs the review", func() {
+			e := newSelfReviewEnv(true, incompleteReport, 3)
+			e.moveCoachToStateBin()
+			run := e.run("self-review.sh", "1", payload)
+			Expect(run.exitCode).To(Equal(2))
+			Expect(run.stderr).To(ContainSubstring("coach self-review is not clean"))
+			Expect(run.stderr).NotTo(ContainSubstring("not found"))
+		})
 	})
 
 	When("COACH_SELF_REVIEW=1 and the review is incomplete", func() {
@@ -137,11 +199,31 @@ var _ = Describe("opt-in coach self-review Stop hook", func() {
 		It("does nothing unless COACH_SELF_REVIEW=1", func() {
 			e := newSelfReviewEnv(true, cleanReport, 0)
 			envFile := filepath.Join(GinkgoT().TempDir(), "env")
-			path, _ := filepath.Abs(filepath.Join("..", "..", ".claude", "hooks", "coach-path.sh"))
-			cmd := exec.Command("bash", path)
-			cmd.Env = []string{"HOME=" + e.home, "CLAUDE_PROJECT_DIR=" + e.project, "CLAUDE_ENV_FILE=" + envFile, "PATH=" + e.bin + ":/usr/bin:/bin"}
-			Expect(cmd.Run()).To(Succeed())
+			e.installFakeGo()
+			e.runCoachPath("", envFile)
 			Expect(envFile).NotTo(BeAnExistingFile())
+		})
+
+		It("builds coach and writes exactly one PATH line, however often it runs", func() {
+			e := newSelfReviewEnv(true, cleanReport, 0)
+			e.installFakeGo()
+			envFile := filepath.Join(GinkgoT().TempDir(), "env")
+			e.runCoachPath("1", envFile)
+			e.runCoachPath("1", envFile)
+			Expect(filepath.Join(e.home, ".local", "state", "coach", "bin", "coach")).To(BeAnExistingFile())
+			raw, err := os.ReadFile(envFile)
+			Expect(err).NotTo(HaveOccurred())
+			lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
+			Expect(lines).To(HaveLen(1))
+			Expect(lines[0]).To(HavePrefix("export PATH="))
+			Expect(lines[0]).To(ContainSubstring(filepath.Join(e.home, ".local", "state", "coach", "bin")))
+		})
+
+		It("does nothing when COACH_SELF_REVIEW=1 but CLAUDE_ENV_FILE is unset", func() {
+			e := newSelfReviewEnv(true, cleanReport, 0)
+			e.installFakeGo()
+			e.runCoachPath("1", "")
+			Expect(filepath.Join(e.home, ".local", "state", "coach", "bin", "coach")).NotTo(BeAnExistingFile())
 		})
 	})
 
@@ -149,7 +231,8 @@ var _ = Describe("opt-in coach self-review Stop hook", func() {
 		var hooks map[string][]struct {
 			Matcher string `json:"matcher"`
 			Hooks   []struct {
-				Args []string `json:"args"`
+				Args    []string `json:"args"`
+				Timeout int      `json:"timeout"`
 			} `json:"hooks"`
 		}
 
@@ -160,7 +243,8 @@ var _ = Describe("opt-in coach self-review Stop hook", func() {
 				Hooks map[string][]struct {
 					Matcher string `json:"matcher"`
 					Hooks   []struct {
-						Args []string `json:"args"`
+						Args    []string `json:"args"`
+						Timeout int      `json:"timeout"`
 					} `json:"hooks"`
 				} `json:"hooks"`
 			}
@@ -180,6 +264,10 @@ var _ = Describe("opt-in coach self-review Stop hook", func() {
 
 		It("runs self-review.sh on Stop", func() {
 			Expect(strings.Join(args("Stop"), "\n")).To(ContainSubstring(".claude/hooks/self-review.sh"))
+		})
+		It("bounds the Stop hook with a 300 second timeout", func() {
+			Expect(hooks["Stop"]).To(HaveLen(1))
+			Expect(hooks["Stop"][0].Hooks[0].Timeout).To(Equal(300))
 		})
 		It("puts coach on PATH from SessionStart", func() {
 			Expect(strings.Join(args("SessionStart"), "\n")).To(ContainSubstring(".claude/hooks/coach-path.sh"))
