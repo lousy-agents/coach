@@ -24,7 +24,8 @@ import (
 // database/sql implements reaches a sink whichever value is behind it.
 // *sql.Stmt's six execution methods take no query string, so they have a
 // shape of their own and are pinned on their own. Tx.Stmt and Tx.StmtContext
-// only wrap a statement already prepared and are not sinks.
+// run no query but can re-prepare a statement on the transaction's
+// connection; they are a known gap, not sinks.
 var ReachabilitySinkPatterns = []string{
 	"(*database/sql.Conn).ExecContext",
 	"(*database/sql.Conn).QueryContext",

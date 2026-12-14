@@ -136,7 +136,7 @@ var _ = Describe("The Go layer-bypass sink registry covers every database/sql ty
 		Entry("(*sql.Stmt).QueryRowContext", `var stmt *sql.Stmt; stmt.QueryRowContext(ctx, 1)`, "(*database/sql.Stmt).QueryRowContext"),
 	)
 
-	It("does not report Tx.Stmt, which wraps a statement already prepared and contacts no database", func() {
+	It("does not report Tx.Stmt, which runs no query and is a named known gap because it can re-prepare on the transaction's connection", func() {
 		result := searchSinkRegistry(`	var stmt *sql.Stmt; _ = tx.Stmt(stmt)`, nil)
 
 		Expect(result.Witnesses).To(BeEmpty(), "got %+v", result.Witnesses)

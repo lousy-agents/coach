@@ -11,6 +11,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
+	"github.com/lousy-agents/coach/pkg/projectmodel"
 )
 
 var _ = Describe("the layer-bypass sources and sinks are documented from the registries (#959)", func() {
@@ -41,6 +42,12 @@ var _ = Describe("the layer-bypass sources and sinks are documented from the reg
 		}
 	})
 
+	It("lists exactly the sinks projectmodel.ReachabilitySinkPatterns holds", func() {
+		listed := setOf(goSinkNameInSection.FindAllString(layerBypassSubsection(), -1))
+
+		Expect(listed).To(Equal(setOf(projectmodel.ReachabilitySinkPatterns)))
+	})
+
 	It("lists no PrismaClient method the registry does not pin, so the subsection names exactly the registry's methods", func() {
 		pinned := setOf(prismaClientMethods())
 		for _, named := range tsSinkMethodsListed(layerBypassSubsection()) {
@@ -55,7 +62,7 @@ var _ = Describe("the layer-bypass sources and sinks are documented from the reg
 		Expect(doc).To(ContainSubstring("matched by the import path of the package that declares it"))
 		Expect(doc).To(ContainSubstring("A function that net/http, gin or echo declares itself, or that a package under one of them declares, is not a source"))
 		Expect(doc).To(ContainSubstring("`(*database/sql.Stmt).QueryRowContext`. The sinks searched are exactly this list:"))
-		Expect(doc).To(ContainSubstring("`Tx.Stmt` and `Tx.StmtContext` are not sinks"))
+		Expect(doc).To(ContainSubstring("`Tx.Stmt` and `Tx.StmtContext` are not sinks: they run no query, but they can re-prepare a statement on the transaction's connection, so a handler that reaches the database only through one of them is not reported (a named known gap)"))
 		Expect(doc).To(ContainSubstring("No ORM or third-party driver, such as `pgx` or `sqlx`, is a sink"))
 	})
 
