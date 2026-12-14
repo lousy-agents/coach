@@ -518,6 +518,28 @@ go -C eval build -o "$bin_dir/coach-eval" ./cmd/coach-eval
 "$bin_dir/coach-eval" history --coach "$bin_dir/coach" --census-root eval/census --ledger eval/ledger/runs.jsonl "$@"
 """
 
+# Measures how often `coach codesignal` ends a fresh clone of each pinned external repository in a report or one
+# clear next action (epic #1307). Manual and networked: it clones from github.com, so no workflow invokes it.
+# Builds the release binary with a GoReleaser snapshot when goreleaser is installed, and otherwise with the
+# same CGO-free `go build` the release uses.
+[tasks.eval-fresh-clone]
+description = "Run coach against fresh clones of pinned external repos and print how many runs ended in a report or one clear next action; exit 0 all did, 2 input unusable, 3 a run failed"
+run = """
+set -eu
+bin_dir=$(mktemp -d)
+trap 'rm -rf "$bin_dir"' EXIT
+if command -v goreleaser >/dev/null 2>&1; then
+  build_id=coach-amd64
+  [ "$(go env GOOS)" = darwin ] && build_id=coach
+  goreleaser build --snapshot --clean --single-target --id "$build_id" --output "$bin_dir/coach"
+else
+  echo "eval-fresh-clone: goreleaser not on PATH; measuring a go build of ./cmd/coach instead" >&2
+  CGO_ENABLED=0 go build -trimpath -buildvcs=false -o "$bin_dir/coach" ./cmd/coach
+fi
+go -C eval build -o "$bin_dir/coach-eval" ./cmd/coach-eval
+"$bin_dir/coach-eval" fresh-clone --coach "$bin_dir/coach" "$@"
+"""
+
 # Extracts a pattern profile (derived statistics only) for each reference in eval/patterns/references.json, reading
 # each from the local clone named on the command line, and writes eval/patterns/profiles/<label>.profile.json.
 # Syntax only and offline: nothing is built from or run in the reference. Arguments after `--` reach the command.

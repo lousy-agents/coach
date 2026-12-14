@@ -636,7 +636,7 @@ Coach's version and configuration are printed with every result (c.5). `eval-det
   | `eval/internal/evalgen` | generation |
   | `eval/internal/evaldetect` (the layer-graph check for Go and TS; the gocognit adapter) | detection |
   | `eval/internal/evalgrade` | grading |
-  | `eval/internal/evalhistory`, `eval/internal/evalcensus`, `eval/internal/evalpatterns` | real-code |
+  | `eval/internal/evalhistory`, `eval/internal/evalcensus`, `eval/internal/evalfreshclone`, `eval/internal/evalpatterns` | real-code |
   | `eval/internal/evalmanifest` (the manifest row schema and its validation, #782) | schema |
 
 - **Import rules.**
