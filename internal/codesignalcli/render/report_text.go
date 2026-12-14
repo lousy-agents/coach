@@ -62,7 +62,7 @@ func renderActiveFindings(b *strings.Builder, report *codesignal.Report) {
 		return
 	}
 
-	renderedSignal := renderFileLocalSignals(b, report.Signals, projectChangeSignalIDs(report.ProjectChanges))
+	renderedSignal := renderFileLocalSignals(b, report.Signals, projectChangeSignalIDs(report.ProjectChanges), report.Scope.AppliedScope)
 	if len(report.ProjectChanges) > 0 {
 		if renderedSignal {
 			b.WriteString("\n")
