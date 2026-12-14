@@ -53,3 +53,13 @@ var _ = Describe("mise.toml min_version", func() {
 		})
 	})
 })
+
+var _ = DescribeTable("calverAtLeast",
+	func(a, b string, want bool) {
+		Expect(calverAtLeast(a, b)).To(Equal(want))
+	},
+	Entry("patch below the floor", "2026.9.4", "2026.9.5", false),
+	Entry("two-digit month above a one-digit month", "2026.10.0", "2026.9.5", true),
+	Entry("later year above an earlier year", "2027.1.0", "2026.12.7", true),
+	Entry("equal versions", "2026.9.5", "2026.9.5", true),
+)

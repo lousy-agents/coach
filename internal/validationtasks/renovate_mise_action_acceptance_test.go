@@ -47,6 +47,7 @@ var _ = Describe("Renovate jdx/mise workflow updates", func() {
 			Expect(workflowMatchers).NotTo(BeEmpty(), "renovate.json must track jdx/mise-action version pins in workflows")
 
 			matchedWorkflows := 0
+			distinctPins := make(map[string]bool)
 			for _, wf := range workflows {
 				expectedSteps := countMiseActionSteps(wf)
 				if expectedSteps == 0 {
@@ -61,10 +62,12 @@ var _ = Describe("Renovate jdx/mise workflow updates", func() {
 				Expect(extracted).To(HaveLen(expectedSteps),
 					"renovate.json must match all %d jdx/mise-action step(s) in %s", expectedSteps, relPath)
 				for _, got := range extracted {
+					distinctPins[got] = true
 					Expect(calverAtLeast(got, minVersion)).To(BeTrue(),
 						"workflow pin %s must not be below mise.toml min_version %s", got, minVersion)
 				}
 			}
+			Expect(distinctPins).To(HaveLen(1), "all workflows must pin the same jdx/mise-action version; found %v", distinctPins)
 			Expect(matchedWorkflows).To(BeNumerically(">=", 2), "expected both ci.yml and release.yml to use jdx/mise-action")
 			Expect(renovateGroupsPackage(config, "jdx/mise")).To(BeTrue(),
 				"renovate.json must group jdx/mise updates so every workflow pin bumps together")
