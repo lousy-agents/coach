@@ -40,10 +40,14 @@ func newPassedValueBounds(calls map[string][]PassedFunctionValue, adjacency map[
 
 func (p *passedValueBounds) reachedFrom(source string, parents map[string]string) {
 	for node := range parents {
-		for _, call := range p.calls[node] {
-			if p.reachesSink(call.Targets) {
-				p.note(functionValueCall{path: call.Path, caller: node}, source)
-			}
+		p.noteCallsAt(node, source)
+	}
+}
+
+func (p *passedValueBounds) noteCallsAt(node, source string) {
+	for _, call := range p.calls[node] {
+		if p.reachesSink(call.Targets) {
+			p.note(functionValueCall{path: call.Path, caller: node}, source)
 		}
 	}
 }

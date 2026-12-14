@@ -25,27 +25,36 @@ func (p *passedValueBounds) reach(target string) bool {
 
 // reachesAny is whether a breadth-first walk of adjacency from start meets a node in goals.
 func reachesAny(start string, adjacency map[string][]string, goals map[string]bool) bool {
-	seen := map[string]bool{start: true}
-	queue := []string{start}
-	for len(queue) > 0 {
-		node := queue[0]
-		queue = queue[1:]
+	walk := breadthFirstWalk{adjacency: adjacency, seen: map[string]bool{start: true}, queue: []string{start}}
+	for node, ok := walk.next(); ok; node, ok = walk.next() {
 		if goals[node] {
 			return true
 		}
-		queue = append(queue, unseenNeighbours(adjacency[node], seen)...)
+		walk.enqueueNeighbours(node)
 	}
 	return false
 }
 
-// unseenNeighbours returns the nodes not yet in seen, marking them seen.
-func unseenNeighbours(nodes []string, seen map[string]bool) []string {
-	var fresh []string
-	for _, next := range nodes {
-		if !seen[next] {
-			seen[next] = true
-			fresh = append(fresh, next)
+type breadthFirstWalk struct {
+	adjacency map[string][]string
+	seen      map[string]bool
+	queue     []string
+}
+
+func (w *breadthFirstWalk) next() (string, bool) {
+	if len(w.queue) == 0 {
+		return "", false
+	}
+	node := w.queue[0]
+	w.queue = w.queue[1:]
+	return node, true
+}
+
+func (w *breadthFirstWalk) enqueueNeighbours(node string) {
+	for _, neighbour := range w.adjacency[node] {
+		if !w.seen[neighbour] {
+			w.seen[neighbour] = true
+			w.queue = append(w.queue, neighbour)
 		}
 	}
-	return fresh
 }
