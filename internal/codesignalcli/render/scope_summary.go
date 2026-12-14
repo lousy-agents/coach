@@ -36,6 +36,7 @@ func renderDiffSummary(b *strings.Builder, report *codesignal.Report) {
 
 	fmt.Fprintf(b, "files analyzed: %d, active signals: %s, diagnostics: %d%s\n",
 		report.Summary.FilesAnalyzed, activeSignalsCount(report), len(report.Diagnostics), projectDiagnosticsClause(report))
+	renderProjectDiagnosticsLegend(b, report)
 }
 
 // renderComparisonLine names both ends of a --base comparison. The report carries the resolved merge base but not the
@@ -89,6 +90,7 @@ func renderBaselineSummary(b *strings.Builder, report *codesignal.Report) {
 
 	fmt.Fprintf(b, "%s: %d, analyzed: %d, unsupported: %d, excluded: %d, unanalyzable: %d, active signals: %s, diagnostics: %d%s\n",
 		discoveredLabel(report), tracked, analyzed, unsupported, excluded, unanalyzable, activeSignalsCount(report), len(report.Diagnostics), projectDiagnosticsClause(report))
+	renderProjectDiagnosticsLegend(b, report)
 	renderPolicyDisclosure(b, report)
 }
 
@@ -111,6 +113,12 @@ func projectDiagnosticsClause(report *codesignal.Report) string {
 		return ""
 	}
 	return fmt.Sprintf(", project diagnostics: %d", len(report.ProjectCoverage.Diagnostics))
+}
+
+func renderProjectDiagnosticsLegend(b *strings.Builder, report *codesignal.Report) {
+	if projectDiagnosticsClause(report) != "" {
+		b.WriteString("project diagnostics counts the project analysis's own diagnostics; they are itemised under Project coverage below\n")
+	}
 }
 
 // discoveredLabel names what the discovered count covers. A --worktree scan
