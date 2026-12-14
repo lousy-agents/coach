@@ -50,6 +50,39 @@ var _ = Describe("RenderText first screen states the introduced and existing tot
 		})
 	})
 
+	When("the project summary counts more introduced changes than the report introduced in total", func() {
+		It("clamps the project part to the introduced total", func() {
+			lines := firstLines(&codesignal.Report{
+				Scope:          codesignal.Scope{AppliedScope: "production"},
+				Summary:        codesignal.Summary{FilesAnalyzed: 1, ActiveSignals: 1, IntroducedSignals: 1},
+				ProjectSummary: &codesignal.ProjectSummary{IntroducedChanges: 3},
+			})
+
+			Expect(lines).To(ContainElement("introduced: 1 (0 file-local, 1 project), existing: 0"))
+		})
+	})
+
+	When("the lifecycle of some findings could not be determined", func() {
+		It("says so rather than reading as nothing introduced", func() {
+			lines := firstLines(&codesignal.Report{
+				Scope:          codesignal.Scope{AppliedScope: "production"},
+				Summary:        codesignal.Summary{FilesAnalyzed: 1, ActiveSignals: 2, UnknownSignals: 2},
+				ProjectSummary: &codesignal.ProjectSummary{ActiveChanges: 2, UnknownChanges: 2},
+			})
+
+			Expect(lines).To(ContainElement("introduced: 0 (0 file-local, 0 project), existing: 0, unknown: 2 (lifecycle could not be determined)"))
+		})
+
+		It("keeps the unknown count beside introduced and existing ones", func() {
+			lines := firstLines(&codesignal.Report{
+				Scope:   codesignal.Scope{AppliedScope: "production"},
+				Summary: codesignal.Summary{FilesAnalyzed: 1, ActiveSignals: 3, IntroducedSignals: 1, UnknownSignals: 2},
+			})
+
+			Expect(lines).To(ContainElement("introduced: 1 (1 file-local, 0 project), existing: 0, unknown: 2 (lifecycle could not be determined)"))
+		})
+	})
+
 	When("a report holds neither introduced nor existing findings", func() {
 		It("prints no such line", func() {
 			text := ReportText(&codesignal.Report{

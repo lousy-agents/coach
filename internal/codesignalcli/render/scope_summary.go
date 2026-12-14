@@ -2,6 +2,7 @@ package render
 
 import (
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -14,11 +15,12 @@ func renderReportSummary(b *strings.Builder, report *codesignal.Report) {
 		return
 	}
 	renderDiffSummary(b, report)
+	renderPolicyDisclosure(b, report)
+	renderWorktreeLine(b, report)
+	renderProjectDiagnosticsLegend(b, report)
 	renderComparisonLine(b, report.Scope)
 	renderFilteredExplanation(b, report)
 	renderLifecycleTotals(b, report)
-	renderPolicyDisclosure(b, report)
-	renderWorktreeLine(b, report)
 }
 
 func renderDiffSummary(b *strings.Builder, report *codesignal.Report) {
@@ -36,16 +38,19 @@ func renderDiffSummary(b *strings.Builder, report *codesignal.Report) {
 
 	fmt.Fprintf(b, "files analyzed: %d, active signals: %s, diagnostics: %d%s\n",
 		report.Summary.FilesAnalyzed, activeSignalsCount(report), len(report.Diagnostics), projectDiagnosticsClause(report))
-	renderProjectDiagnosticsLegend(b, report)
 }
 
-// renderComparisonLine names both ends of a --base comparison. The report carries the resolved merge base but not the
-// ref the user asked for, so the line says "merge base" rather than naming a ref it does not have.
+// renderComparisonLine names both ends of a --base comparison. A --worktree scan is left to the worktree line, which
+// already names the revision and the merge base.
 func renderComparisonLine(b *strings.Builder, scope codesignal.Scope) {
-	if scope.Base == "" || scope.Revision == "" {
+	if scope.Base == "" || scope.Revision == "" || scope.Worktree != nil {
 		return
 	}
-	fmt.Fprintf(b, "comparing %s (merge base) to %s\n", scope.Base, scope.Revision)
+	if scope.BaseRef == "" {
+		fmt.Fprintf(b, "comparing merge base %s with %s\n", scope.Base, scope.Revision)
+		return
+	}
+	fmt.Fprintf(b, "comparing merge base %s of %s with %s\n", scope.Base, scope.BaseRef, scope.Revision)
 }
 
 func renderFilteredExplanation(b *strings.Builder, report *codesignal.Report) {
@@ -60,15 +65,19 @@ func renderFilteredExplanation(b *strings.Builder, report *codesignal.Report) {
 // renderLifecycleTotals puts what the change added next to what it left, on the first screen. The Project summary line
 // counts project findings alone, so an introduced file-local signal would otherwise show nowhere above the findings.
 func renderLifecycleTotals(b *strings.Builder, report *codesignal.Report) {
-	introduced, existing := report.Summary.IntroducedSignals, report.Summary.ExistingSignals
-	if introduced == 0 && existing == 0 {
+	introduced, existing, unknown := report.Summary.IntroducedSignals, report.Summary.ExistingSignals, report.Summary.UnknownSignals
+	if introduced == 0 && existing == 0 && unknown == 0 {
 		return
 	}
 	project := 0
 	if report.ProjectSummary != nil {
 		project = min(report.ProjectSummary.IntroducedChanges, introduced)
 	}
-	fmt.Fprintf(b, "introduced: %d (%d file-local, %d project), existing: %d\n", introduced, introduced-project, project, existing)
+	fmt.Fprintf(b, "introduced: %d (%d file-local, %d project), existing: %d", introduced, introduced-project, project, existing)
+	if unknown > 0 {
+		fmt.Fprintf(b, ", unknown: %d (lifecycle could not be determined)", unknown)
+	}
+	b.WriteString("\n")
 }
 
 func renderBaselineSummary(b *strings.Builder, report *codesignal.Report) {
@@ -90,8 +99,8 @@ func renderBaselineSummary(b *strings.Builder, report *codesignal.Report) {
 
 	fmt.Fprintf(b, "%s: %d, analyzed: %d, unsupported: %d, excluded: %d, unanalyzable: %d, active signals: %s, diagnostics: %d%s\n",
 		discoveredLabel(report), tracked, analyzed, unsupported, excluded, unanalyzable, activeSignalsCount(report), len(report.Diagnostics), projectDiagnosticsClause(report))
-	renderProjectDiagnosticsLegend(b, report)
 	renderPolicyDisclosure(b, report)
+	renderProjectDiagnosticsLegend(b, report)
 }
 
 // activeSignalsCount is the header's total. The Project summary line counts project findings alone, so a report that
@@ -115,10 +124,31 @@ func projectDiagnosticsClause(report *codesignal.Report) string {
 	return fmt.Sprintf(", project diagnostics: %d", len(report.ProjectCoverage.Diagnostics))
 }
 
+const topDiagnosticCodes = 3
+
 func renderProjectDiagnosticsLegend(b *strings.Builder, report *codesignal.Report) {
-	if projectDiagnosticsClause(report) != "" {
-		b.WriteString("project diagnostics counts the project analysis's own diagnostics; they are itemised under Project coverage below\n")
+	if projectDiagnosticsClause(report) == "" {
+		return
 	}
+	b.WriteString("project diagnostics: notes the project model recorded while building (e.g. unresolved imports, skipped files, limits); grouped by code under Project coverage below")
+	counts := map[string]int{}
+	var codes []string
+	for _, d := range report.ProjectCoverage.Diagnostics {
+		if counts[d.Code] == 0 {
+			codes = append(codes, d.Code)
+		}
+		counts[d.Code]++
+	}
+	sort.SliceStable(codes, func(i, j int) bool { return counts[codes[i]] > counts[codes[j]] })
+	codes = codes[:min(topDiagnosticCodes, len(codes))]
+	for i, code := range codes {
+		sep := ", "
+		if i == 0 {
+			sep = ": "
+		}
+		fmt.Fprintf(b, "%s%s %d", sep, code, counts[code])
+	}
+	b.WriteString("\n")
 }
 
 // discoveredLabel names what the discovered count covers. A --worktree scan

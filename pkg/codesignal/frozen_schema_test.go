@@ -10,7 +10,7 @@ var frozenReportJSONFieldNames = map[string]struct{}{
 	"schema_version": {}, "scope": {}, "summary": {}, "signals": {},
 	"diagnostics": {}, "coverage": {}, "project_changes": {}, "project_facts": {},
 	"project_summary": {}, "project_coverage": {}, "incomplete_causes": {}, "base_project_coverage": {},
-	"repository": {}, "revision": {}, "base": {}, "applied_scope": {}, "baseline": {},
+	"repository": {}, "revision": {}, "base": {}, "base_ref": {}, "applied_scope": {}, "baseline": {},
 	"files_analyzed": {}, "files_with_diagnostics": {}, "files_unanalyzed": {}, "active_signals": {},
 	"introduced_signals": {}, "existing_signals": {}, "resolved_signals": {},
 	"baseline_signals": {}, "unknown_signals": {},
