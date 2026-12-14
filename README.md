@@ -5,7 +5,7 @@ Coach gives you, or your coding agent, a private and repeatable report on struct
 ## Why use it
 
 - **Local and private.** The default command calls no model, contacts no GitHub, writes nothing to your repository, and sends no telemetry. The same input gives the same report.
-- **Every finding can be acted on.** Each finding gives its rule, severity, file and line, the evidence, why it matters, and a suggested fix. Findings keep their identity when lines move or severity changes, so you can tell what is new.
+- **Every finding explains itself.** Each finding gives its rule, severity, file and line, the evidence, why it matters, and a recommendation. Within a release, findings keep their identity when lines move or severity changes, so you can tell what is new.
 - **It reports where code breaks the layers you define.** Commit a layer policy, and coach reports the file and line where a forbidden import breaks it.
 
 ## Who it's for
@@ -59,14 +59,14 @@ A TypeScript project scan needs TypeScript 7.0.2, exactly, and Node 24 or 26. `c
 coach codesignal --worktree
 ```
 
-Findings in the files you changed are marked `lifecycle: introduced`. Coach sends nothing anywhere and writes nothing to your repository. `--worktree` covers uncommitted work only; review committed changes in the pull request with `--base`.
+A finding that your last commit does not have is marked `lifecycle: introduced`. A finding already in that commit reads `existing`. Coach sends nothing anywhere and writes nothing to your repository. `--worktree` covers uncommitted work only; review committed changes in the pull request with `--base`.
 
 ### Run the review when your coding agent finishes
 
 Copy [`scripts/coach-self-review.sh`](./docs/cli-codesignal.md#the-check) from the CLI contract into your repository. It runs `coach codesignal --worktree --no-interactive --fail-on-incomplete-coverage --format json` and calls the review clean when:
 
 - Coach ran and exited `0` (exit `1`, `2` or `127` means the review did not run);
-- every in-scope file was read (exit `3` means part of the project or working tree went unread);
+- every in-scope file was read (exit `3` means part of the project or working tree went unread). Express and Fastify route handlers that the layer-bypass search could not enter are the exception. This release reports them but does not fail on them;
 - the project policy on disk is the committed one (`scope.policy.matches_head` is not `false`), so an agent cannot loosen `.lousy-agents/coach.json` and have its work reviewed against the loosened policy while the edit is uncommitted. With no policy, this check always passes.
 - Coach analyzed at least one changed file, or the changed TypeScript files it left out are test files (`test_only`). Otherwise the hook says that no changed TypeScript file was analyzed, names the reason, and points to `coach codesignal --worktree --scope all`.
 
