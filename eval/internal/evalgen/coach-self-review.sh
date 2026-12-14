@@ -1,6 +1,6 @@
 #!/bin/sh
 # coach-self-review.sh [exit2|json]: run when a coding agent finishes a turn; the harness's payload arrives on stdin.
-# Clean means the review ran, no in-scope file went unread, a change that excluded TypeScript for a reason other than test_only still analyzed some file, and the project policy on disk is the committed one.
+# Clean means the review ran, no in-scope file went unread, a change that excluded TypeScript for a reason other than test_only or vendored still analyzed some file, and the project policy on disk is the committed one.
 # New findings (lifecycle introduced) are passed to the agent as advice: at most 10, in whole lines of at most 4000 bytes.
 # exit2 (Claude Code, Codex): the reason goes to stderr with exit 2.
 # json (GitHub Copilot): the reason goes in {"decision":"block","reason":"..."} on stdout with exit 0.
@@ -22,11 +22,11 @@ if [ $have_jq = yes ]; then
     elif (.scope.policy | has("matches_head")) then (.scope.policy.matches_head | tostring)
     else "missing" end' 2>/dev/null) || policy=missing
   new=$(printf '%s' "$report" | jq '[.signals[]? | select(.lifecycle == "introduced")] | length' 2>/dev/null) || new=0
-  # unanalyzed: files changed in the working tree, none analyzed, and a TypeScript group excluded for a reason other than test_only.
+  # unanalyzed: files changed in the working tree, none analyzed, and a TypeScript group excluded for a reason other than test_only or vendored.
   unanalyzed=$(printf '%s' "$report" | jq -r '(((.scope.worktree // {}) | (.modified // 0) + (.added // 0) + (.deleted // 0) + (.untracked // 0)) > 0)
     and ((.summary.files_analyzed // 1) == 0)
-    and ([.coverage.excluded[]? | select(.language == "typescript" or .language == "tsx") | select((.reason // "") != "test_only")] | length > 0)' 2>/dev/null) || unanalyzed=false
-  unanalyzed_reason=$(printf '%s' "$report" | jq -r '[.coverage.excluded[]? | select(.language == "typescript" or .language == "tsx") | select((.reason // "") != "test_only") | (.reason // "no reason given")] | first // "no reason given" | gsub("[^A-Za-z0-9_. -]"; "")' 2>/dev/null) || unanalyzed_reason=""
+    and ([.coverage.excluded[]? | select(.language == "typescript" or .language == "tsx") | select((.reason // "") != "test_only" and (.reason // "") != "vendored")] | length > 0)' 2>/dev/null) || unanalyzed=false
+  unanalyzed_reason=$(printf '%s' "$report" | jq -r '[.coverage.excluded[]? | select(.language == "typescript" or .language == "tsx") | select((.reason // "") != "test_only" and (.reason // "") != "vendored") | (.reason // "no reason given")] | first // "no reason given" | gsub("[^A-Za-z0-9_. -]"; "")' 2>/dev/null) || unanalyzed_reason=""
   # cause: the first of incomplete_causes, the cause line of the text report, on one line and at most 300 characters.
   cause=$(printf '%s' "$report" | jq -r '(.incomplete_causes // []) | first // "" | tostring | gsub("[[:cntrl:]]"; " ") | gsub(" +"; " ") | gsub("^ | $"; "") | if length > 300 then .[0:300] + "..." else . end' 2>/dev/null) || cause=""
   others=$(printf '%s' "$report" | jq -r '(((.incomplete_causes // []) | length) - 1) | if . < 0 then 0 else . end' 2>/dev/null) || others=0
@@ -47,7 +47,7 @@ else
   case $worktree in
     *'"modified":'[1-9]*|*'"added":'[1-9]*|*'"deleted":'[1-9]*|*'"untracked":'[1-9]*)
       if [ "${analyzed:-1}" -eq 0 ]; then
-        groups=$(printf '%s' "$excluded" | tr '{' '\n' | grep -e '"language":"typescript"' -e '"language":"tsx"' | grep -v '"reason":"test_only"')
+        groups=$(printf '%s' "$excluded" | tr '{' '\n' | grep -e '"language":"typescript"' -e '"language":"tsx"' | grep -v -e '"reason":"test_only"' -e '"reason":"vendored"')
         if [ -n "$groups" ]; then
           unanalyzed=true
           unanalyzed_reason=$(printf '%s\n' "$groups" | head -n 1 | sed -n 's/.*"reason":"\([^"]*\)".*/\1/p' | tr -cd 'A-Za-z0-9_. -')
