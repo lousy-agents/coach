@@ -16,6 +16,7 @@ func renderReportSummary(b *strings.Builder, report *codesignal.Report) {
 	renderDiffSummary(b, report)
 	renderComparisonLine(b, report.Scope)
 	renderFilteredExplanation(b, report)
+	renderLifecycleTotals(b, report)
 	renderPolicyDisclosure(b, report)
 	renderWorktreeLine(b, report)
 }
@@ -53,6 +54,20 @@ func renderFilteredExplanation(b *strings.Builder, report *codesignal.Report) {
 	if filtered := sumCoverageGroups(report.Coverage.Excluded); filtered > 0 {
 		fmt.Fprintf(b, "filtered: %d files were excluded by scope and not analyzed; they are itemised under Coverage below\n", filtered)
 	}
+}
+
+// renderLifecycleTotals puts what the change added next to what it left, on the first screen. The Project summary line
+// counts project findings alone, so an introduced file-local signal would otherwise show nowhere above the findings.
+func renderLifecycleTotals(b *strings.Builder, report *codesignal.Report) {
+	introduced, existing := report.Summary.IntroducedSignals, report.Summary.ExistingSignals
+	if introduced == 0 && existing == 0 {
+		return
+	}
+	project := 0
+	if report.ProjectSummary != nil {
+		project = min(report.ProjectSummary.IntroducedChanges, introduced)
+	}
+	fmt.Fprintf(b, "introduced: %d (%d file-local, %d project), existing: %d\n", introduced, introduced-project, project, existing)
 }
 
 func renderBaselineSummary(b *strings.Builder, report *codesignal.Report) {
