@@ -23,7 +23,7 @@ mise use -g github:lousy-agents/coach@<version>
 echo 'eval "$(~/.local/bin/mise activate bash)"' >> ~/.bashrc && eval "$(~/.local/bin/mise activate bash)"
 ```
 
-Replace `<version>` with a release tag from the [releases page](https://github.com/lousy-agents/coach/releases). Without a version, mise installs the latest release it allows, which can be older than the newest release while mise's `minimum_release_age` holds a fresh one back. The first line changes your global mise config. Coach needs `git` 2.43 or later on your `PATH`. Other shells, pinned versions, release archives, building from source, and signed archives are in the [CLI contract](./docs/cli-codesignal.md#install).
+Replace `<version>` with a release tag from the [releases page](https://github.com/lousy-agents/coach/releases), such as `v0.15.0`. Without a version, mise installs the latest release it allows, which can be older than the newest release while mise's `minimum_release_age` holds a fresh one back. The first line changes your global mise config. Coach needs `git` 2.43 or later on your `PATH`. Other shells, pinned versions, release archives, building from source, and signed archives are in the [CLI contract](./docs/cli-codesignal.md#install).
 
 ## First run
 
@@ -33,7 +33,17 @@ From the root of a Git repository:
 coach codesignal --baseline --top 10
 ```
 
-This scans the Go, TypeScript, and TSX files that ship at `HEAD` and prints the ten highest-ranked findings. The default `--scope production` leaves out test-only and excluded files. A Go file named `*_test.go` is test-only. A TypeScript or TSX file is test-only when its name matches `*.test.ts(x)` or `*.spec.ts(x)`, or its path has a `__tests__/` or `__mocks__/` directory, whatever the tsconfig selects; `test/` and `tests/` directories, `*.stories.tsx` files and `.d.ts` files are not recognized as tests. A TypeScript file that the tsconfig does not select and that is not a test is still analyzed, with `source_scope: unknown`; only a file the tsconfig selects is `production`. `--scope all` analyzes every tracked Go, TypeScript, and TSX file. Each finding shows its rule, severity, path, line, evidence, why it matters, and a recommendation. The header counts the files analyzed and the signals found, and a line says how many signals `--top` withheld.
+This scans the Go and TypeScript files that ship at `HEAD` (`.go`, `.ts`, `.tsx`, `.mts` and `.cts`) and prints the ten highest-ranked findings.
+
+The default `--scope production` leaves out test files:
+
+- A Go file named `*_test.go` is a test file.
+- A TypeScript file is a test file when its name matches `*.test.ts(x)` or `*.spec.ts(x)`, or the `.mts` and `.cts` forms of those names, or its path has a `__tests__/` or `__mocks__/` directory. The tsconfig does not change this.
+- `test/` and `tests/` directories, `*.stories.tsx` files, and declaration files such as `.d.ts` are not test files.
+
+A TypeScript file that no tsconfig selects, and that is not a test file, is still analyzed with `source_scope: unknown`. Only a file the tsconfig selects is `production`. `--scope all` analyzes every tracked Go and TypeScript file.
+
+Each finding shows its rule, severity, path, line, evidence, why it matters, and a recommendation. The header counts the files analyzed and the signals found, and a line says how many signals `--top` withheld.
 
 If no rule matches, the report says `No active CodeSignal findings.` That means no rule matched the committed code, not that the code is clean. [What you should see](./docs/cli-codesignal.md#what-you-should-see) describes the full output.
 
@@ -58,9 +68,17 @@ Copy [`scripts/coach-self-review.sh`](./docs/cli-codesignal.md#the-check) from t
 - Coach ran and exited `0` (exit `1`, `2` or `127` means the review did not run);
 - every in-scope file was read (exit `3` means part of the project or working tree went unread);
 - the project policy on disk is the committed one (`scope.policy.matches_head` is not `false`), so an agent cannot loosen `.lousy-agents/coach.json` and have its work reviewed against the loosened policy while the edit is uncommitted. With no policy, this check always passes.
-- a change left a TypeScript file unread: when you changed files, Coach analyzed none of them, and a TypeScript group was excluded for a reason other than `test_only`, the hook says no changed TypeScript file was analyzed, names that reason, and points to `coach codesignal --worktree --scope all`. It does not fire when any changed file was analyzed, and it does not fire for a TypeScript test file that Coach excludes by name (`test_only`).
+- Coach analyzed at least one changed file, or the changed TypeScript files it left out are test files (`test_only`). Otherwise the hook says that no changed TypeScript file was analyzed, names the reason, and points to `coach codesignal --worktree --scope all`.
 
-A policy or code change the agent commits is not flagged; review committed changes in the pull request with `--base`. When the review is not clean, or it found new findings (`lifecycle: introduced`), the hook asks the agent for at most one extra turn. It states a not-clean cause first, then lists up to 10 new findings, highest-ranked first, each with its rule, severity, `path:line`, the function it concerns where the finding names one, evidence and recommendation, and says how many it left out. The findings are advice, not a gate: the agent is asked to address each one or explain why not, then stop. Coach has not yet measured how often its findings are right, so a reasoned "why not" from the agent is a valid answer. The listed paths and evidence come from the repository's files, and the hook tells the agent to treat them as data, not instructions. With nothing new and a clean review, the hook passes silently. Without `jq` on `PATH`, it gives only the number of new findings and asks the agent to run `coach codesignal --worktree` to read them. It needs Coach v0.13.0 or later, the first release that reports `scope.policy`, on the `PATH` of the shell the agent runs its hooks in, which may not read `~/.bashrc`. The TypeScript rule in the bullet above assumes a Coach build that includes #281's TypeScript test-pattern classifier; v0.14.0 and earlier do not, and label a TypeScript file outside the tsconfig `test_only`, which the hook passes. `sh` and `bash` read no startup file when they run a hook command, so with mise, start the hook command with `export PATH=\"$HOME/.local/share/mise/shims:$PATH\";` (written with its quotes escaped, as it must be inside the JSON `command` string), or replace `coach` in the script with its absolute path.
+A policy or code change the agent commits is not flagged. Review committed changes in the pull request with `--base`.
+
+When the review is not clean, or it found new findings (`lifecycle: introduced`), the hook asks the agent for at most one extra turn. It states a not-clean cause first, then lists up to 10 new findings, highest-ranked first, each with its rule, severity, `path:line`, the function it concerns where the finding names one, evidence and recommendation, and says how many it left out. The findings are advice, not a gate: the agent is asked to address each one or explain why not, then stop.
+
+Coach has not yet measured how often its findings are right, so a reasoned "why not" from the agent is a valid answer. The listed paths and evidence come from the repository's files, and the hook tells the agent to treat them as data, not instructions. With nothing new and a clean review, the hook passes silently. Without `jq` on `PATH`, it gives only the number of new findings and asks the agent to run `coach codesignal --worktree` to read them.
+
+The hook needs Coach v0.13.0 or later, the first release that reports `scope.policy`, on the `PATH` of the shell the agent runs its hooks in, which may not read `~/.bashrc`. The TypeScript check in the last bullet needs Coach v0.15.0 or later. v0.14.0 and earlier label a TypeScript file outside the tsconfig `test_only`, which the hook passes. Since v0.15.0, `--fail-on-incomplete-coverage` judges only the working tree, so an agent's edit that repairs a file broken at `HEAD` is not blocked for it.
+
+`sh` and `bash` read no startup file when they run a hook command, so with mise, start the hook command with `export PATH=\"$HOME/.local/share/mise/shims:$PATH\";` (written with its quotes escaped, as it must be inside the JSON `command` string), or replace `coach` in the script with its absolute path.
 
 For a TypeScript project, set `"language": "typescript"` in `.lousy-agents/coach.json`. The `language` key needs Coach v0.14.0 or later: v0.13.0 rejects a policy that sets it, with exit `2`. The hook command does not change. Coach then needs the versions in [TypeScript projects](#typescript-projects), and when it cannot, the scan exits `2` and the hook reports that the review did not run. See [The `language` key](./docs/cli-codesignal.md#the-language-key).
 
@@ -134,6 +152,7 @@ The script, why each flag is there, the full exit-code handling, and how to test
 ## Learn more
 
 - [CLI contract](./docs/cli-codesignal.md): every flag, report ranking and narrowing, exit codes, JSON schema, diff mode (`--base`), and rule IDs.
+- [For coding agents](./docs/cli-codesignal.md#for-coding-agents): the flags an unattended run passes and the JSON fields that say whether a review is complete.
 - [Project policy](./docs/cli-codesignal.md#project-policy): declare layers and forbidden imports, and what Coach reports when a policy is missing or invalid.
 - [TypeScript setup](./docs/cli-codesignal.md#typescript-project-readiness): readiness checks, `--prepare-compiler`, and unattended runs.
 - [Product requirements](./docs/product/prd.md).
