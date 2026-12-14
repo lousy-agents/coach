@@ -1239,6 +1239,7 @@ change is also a signal, so the withheld ones are already counted in
 Always present on a successful scan:
 
 - `schema_version`: `"1"` when no project policy is selected; `"2"` when discovery or an explicit `--project-config` selects a valid policy.
+- `scope.tool_version`: the `coach` version that produced the report (`dev` for a build without a release version, `unknown` if the build recorded none). It is distinct from `schema_version`, which versions the report shape. The text report opens with the same value as a `coach <version>` line.
 - `scope`, `summary`, `signals`, `diagnostics`, `coverage`, `incomplete_causes`.
 
 Present only when `--min-severity` or `--top` was supplied: `signals_withheld`

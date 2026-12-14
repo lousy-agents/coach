@@ -114,7 +114,7 @@ type Scope struct {
 	Base         string `json:"base,omitempty"`
 	AppliedScope string `json:"applied_scope,omitempty"`
 	Baseline     bool   `json:"baseline,omitempty"`
-	// ToolVersion is the coach build that produced the report; "dev" for a build without a release version.
+	// ToolVersion is the coach build that produced the report; empty when the caller did not set it.
 	ToolVersion string `json:"tool_version,omitempty"`
 	// Worktree is present only for a --worktree scan.
 	Worktree *WorktreeScope `json:"worktree,omitempty"`
