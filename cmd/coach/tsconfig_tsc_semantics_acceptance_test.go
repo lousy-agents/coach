@@ -19,7 +19,7 @@ import (
 // written to mutate its argument. A file a test pattern names is test_only whatever the tsconfig selects (#281), so a
 // row's production set is tsc's list without it.
 var tscOracleTree = []string{
-	"dist/out.ts", "lib/l.ts", "root.ts", "scripts/build.ts", "src/a.ts", "src/b.ts", "src/sub/s.ts", "src/x.tsx",
+	".config/c.ts", ".config/sub/d.ts", ".hid/h.ts", "dist/out.ts", "lib/l.ts", "root.ts", "scripts/build.ts", "src/a.ts", "src/b.ts", "src/sub/s.ts", "src/x.tsx",
 	"test/t.test.ts", "v1.2/d.ts", "v1.2/sub/e.ts",
 }
 
@@ -50,6 +50,17 @@ var tscOracleRows = []tscOracleRow{
 	{name: "exclude **/*.test.ts", tsconfig: `{"exclude":["**/*.test.ts"]}`, want: []string{"dist/out.ts", "lib/l.ts", "root.ts", "scripts/build.ts", "src/a.ts", "src/b.ts", "src/sub/s.ts", "src/x.tsx", "v1.2/d.ts", "v1.2/sub/e.ts"}},
 	{name: "files scripts/build.ts only", tsconfig: `{"files":["scripts/build.ts"]}`, want: []string{"scripts/build.ts"}},
 	{name: "include src/a.ts", tsconfig: `{"include":["src/a.ts"]}`, want: []string{"src/a.ts"}},
+	// dot-directory rows: a wildcard component never matches a name that starts with a dot, a literal one does
+	{name: "include **/*, .config/**/* (a literal dot directory beside a wildcard)", tsconfig: `{"include":["**/*",".config/**/*"]}`, want: []string{".config/c.ts", ".config/sub/d.ts", "dist/out.ts", "lib/l.ts", "root.ts", "scripts/build.ts", "src/a.ts", "src/b.ts", "src/sub/s.ts", "src/x.tsx", "test/t.test.ts", "v1.2/d.ts", "v1.2/sub/e.ts"}},
+	{name: "include .config/**/*", tsconfig: `{"include":[".config/**/*"]}`, want: []string{".config/c.ts", ".config/sub/d.ts"}},
+	{name: "include .config/* (a star under a literal dot directory)", tsconfig: `{"include":[".config/*"]}`, want: []string{".config/c.ts"}},
+	{name: "include .c*/* (a dot-leading wildcard component)", tsconfig: `{"include":[".c*/*"]}`, want: []string{".config/c.ts"}},
+	{name: "include **/.hid/* (a ** before a literal dot directory)", tsconfig: `{"include":["**/.hid/*"]}`, want: []string{".hid/h.ts"}},
+	{name: "include **/*, **/.*/**/* (a dot-leading wildcard after **)", tsconfig: `{"include":["**/*","**/.*/**/*"]}`, want: []string{".config/c.ts", ".config/sub/d.ts", ".hid/h.ts", "dist/out.ts", "lib/l.ts", "root.ts", "scripts/build.ts", "src/a.ts", "src/b.ts", "src/sub/s.ts", "src/x.tsx", "test/t.test.ts", "v1.2/d.ts", "v1.2/sub/e.ts"}},
+	{name: "include ?config/* (a ? never matches a leading dot)", tsconfig: `{"include":["?config/*"]}`, want: []string{}},
+	{name: "include */c.ts (a * never matches a leading dot)", tsconfig: `{"include":["*/c.ts"]}`, want: []string{}},
+	{name: "include **/sub/* (a ** never descends into a dot directory)", tsconfig: `{"include":["**/sub/*"]}`, want: []string{"src/sub/s.ts", "v1.2/sub/e.ts"}},
+	{name: "include **/*, exclude .config (a dot directory the wildcard already skips)", tsconfig: `{"include":["**/*"],"exclude":[".config"]}`, want: []string{"dist/out.ts", "lib/l.ts", "root.ts", "scripts/build.ts", "src/a.ts", "src/b.ts", "src/sub/s.ts", "src/x.tsx", "test/t.test.ts", "v1.2/d.ts", "v1.2/sub/e.ts"}},
 	// extra rows
 	{name: "include v1.2 (a dot in the last component)", tsconfig: `{"include":["v1.2"]}`, want: []string{}},
 	{name: "include v1.2/ (a dot, trailing slash)", tsconfig: `{"include":["v1.2/"]}`, want: []string{}},

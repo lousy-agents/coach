@@ -56,7 +56,7 @@ func matchesAnyFileSpec(filePath string, specs []string) bool {
 
 func matchesAnyIncludeSpec(filePath string, specs []string) bool {
 	for _, spec := range specs {
-		if slices.ContainsFunc(includeSpecGlobs(spec), func(glob string) bool { return globMatch(glob, filePath) }) {
+		if slices.ContainsFunc(includeSpecGlobs(spec), func(glob string) bool { return includeGlobMatch(glob, filePath) }) {
 			return true
 		}
 	}
