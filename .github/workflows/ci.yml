@@ -15,8 +15,9 @@ permissions:
   contents: read
 
 # Pin mise itself, not only the action digest. Unpinned jdx/mise-action
-# installs the latest mise release. The pin must equal mise.toml
-# min_version (enforced by the validationtasks acceptance spec).
+# installs the latest mise release. The pin must not fall below mise.toml
+# min_version (enforced by the validationtasks acceptance spec); min_version is
+# the oldest mise the tasks run on, not the CI version.
 jobs:
   # Decides whether the slow tier (the legs that repeat coverage another leaf
   # already gives a pull request: git 2.43, Node 26, the platform stack) runs

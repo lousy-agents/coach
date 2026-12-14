@@ -39,7 +39,7 @@ var _ = Describe("CI mise-action version pin", func() {
 				strings.Join(forbidden, "\n"))
 		})
 
-		It("fails if ci.yml lacks a mise step, any jdx/mise-action step omits with.version equal to mise.toml min_version, or workflows drift on the action digest", func() {
+		It("fails if ci.yml lacks a mise step, any jdx/mise-action step omits with.version at or above mise.toml min_version, or workflows drift on the action digest", func() {
 			expectAllWorkflowsMiseActionPinnedToMinVersion(workflows, toml)
 		})
 
@@ -52,7 +52,7 @@ var _ = Describe("CI mise-action version pin", func() {
 func expectAllWorkflowsMiseActionPinnedToMinVersion(workflows []workflowDocument, toml string) {
 	minVersion := miseTomlMinVersion(toml)
 	Expect(minVersion).NotTo(BeEmpty(),
-		"mise.toml must declare min_version so the CI pin has a source of truth")
+		"mise.toml must declare min_version so the CI pin has a floor to be checked against")
 
 	ciMiseSteps := 0
 	var unpinned []string
@@ -69,7 +69,7 @@ func expectAllWorkflowsMiseActionPinnedToMinVersion(workflows []workflowDocument
 				location := fmt.Sprintf("%s job %s step %d (%s)", wf.name, jobName, idx+1, step.Uses)
 				miseActionRefs[strings.TrimSpace(step.Uses)] = append(miseActionRefs[strings.TrimSpace(step.Uses)], location)
 				version, ok := stepWithString(step, "version")
-				if !ok || version != minVersion {
+				if !ok || !calverAtLeast(version, minVersion) {
 					unpinned = append(unpinned, location)
 				}
 			}
@@ -80,7 +80,7 @@ func expectAllWorkflowsMiseActionPinnedToMinVersion(workflows []workflowDocument
 		"ci.yml must contain jdx/mise-action steps or this spec cannot catch an unpinned install")
 
 	Expect(unpinned).To(BeEmpty(),
-		"%d jdx/mise-action step(s) omit a with.version input equal to mise.toml min_version %q:\n%s",
+		"%d jdx/mise-action step(s) omit a with.version input at or above mise.toml min_version %q:\n%s",
 		len(unpinned), minVersion, strings.Join(unpinned, "\n"))
 
 	Expect(miseActionRefs).To(HaveLen(1),

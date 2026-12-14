@@ -118,3 +118,21 @@ resume a session so the hook reconciles. Two limits on that reconciliation:
 - `mise` itself is only reinstalled when the version on PATH is **older** than
   `min_version`. Pinning `min_version` back down leaves a newer cached `mise` in
   place; remove `~/.local/bin/mise` if you need that rollback to take effect.
+
+## Upgrading mise by hand
+
+`min_version` in `mise.toml` is the oldest mise the repository's tasks run on
+(last verified against 2026.9.5), not the version CI uses; CI pins newer
+`jdx/mise-action` versions that Renovate bumps. Cloud containers ship mise
+2026.11.15 or newer, so they satisfy it. Raise `min_version` only when a task
+needs a newer feature, and keep it at or below the oldest cloud-container mise.
+
+If `mise run` reports `mise version X is required, but you are using Y`, upgrade
+with the same npm install the hook uses. `mise self-update` does not apply to an
+npm-installed mise, and `apt` needs root:
+
+```bash
+npm install --global --prefix ~/.local --no-audit --no-fund "mise@X"
+export PATH="$HOME/.local/bin:$PATH"
+mise --version
+```
