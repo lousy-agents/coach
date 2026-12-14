@@ -165,7 +165,7 @@ var _ = Describe("a TypeScript scan whose Node cannot be used says how to provid
 
 // miseInstallClause is what the install route adds when the Node Coach found is one mise installed: run through mise exec
 // and npm is not on PATH, so the bare install the route names fails (gate 6, F3).
-const miseInstallClause = "if your Node comes from mise and mise is not activated, run the install through `mise exec --`, e.g. `mise exec -- npm install`"
+const miseInstallClause = "if your Node comes from mise and mise is not activated, put `mise exec --` in front of that install command"
 
 // stubNodeUnderMiseData puts a stub Node 24 where mise installs one, under a mise data directory of the spec's own, and
 // returns the PATH and that directory.
@@ -195,7 +195,7 @@ const unprintablePolicy = "tab\tpolicy.json"
 // pasted behind it runs `mise exec -- rerun …`, which fails (#1243 review, B1).
 func expectEveryMiseExecIsACommand(text string) {
 	GinkgoHelper()
-	commands := strings.Count(text, "mise exec -- coach ") + strings.Count(text, "mise exec -- npm install")
+	commands := strings.Count(text, "mise exec -- coach ") + strings.Count(text, "mise exec -- npm install") + strings.Count(text, "mise exec -- pnpm install") + strings.Count(text, "mise exec -- bun install")
 	Expect(strings.Count(text, "mise exec -- ")).To(Equal(commands), "a mise exec line is followed by prose: %s", text)
 }
 
@@ -209,6 +209,7 @@ var _ = Describe("the TypeScript install route says how to run the install when 
 		_, stderr, exitCode := runCoachBinary(commandPath, repo, env, "codesignal", "--baseline", "--project-config", "project.json", "--project-language", "typescript")
 		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
 		Expect(string(stderr)).To(ContainSubstring("Run your package manager's install (npm, pnpm, or Bun); "+miseInstallClause+", then rerun: mise exec -- coach codesignal --baseline"), "a bare rerun from a shell without mise activated finds no Node again: %s", stderr)
+		Expect(string(stderr)).NotTo(ContainSubstring("npm install"), "with no lockfile the package manager is unknown, so the route does not pick npm for a pnpm or Bun project (#1244): %s", stderr)
 		Expect(string(stderr)).NotTo(MatchRegexp(`(^|[^-] )coach codesignal --baseline --project`), "every coach rerun printed on this path carries mise exec --: %s", stderr)
 
 		args := []string{"codesignal", "--baseline", "--check-project", "--project-language", "typescript", "--project-config", "project.json"}
@@ -247,6 +248,54 @@ var _ = Describe("the TypeScript install route says how to run the install when 
 		env := append(stubToolchainEnv(stubNodeAt(dataDir, "shims")), "MISE_DATA_DIR="+dataDir)
 
 		_, stderr, _ := runCoachBinary(commandPath, repo, env, "codesignal", "--baseline", "--project-config", "project.json", "--project-language", "typescript")
+		Expect(string(stderr)).To(ContainSubstring(miseInstallClause))
+	})
+
+	It("detects a Node under mise's data directory when MISE_DATA_DIR is a symlink to it (#1244)", func() {
+		repo := newTempGitRepo()
+		commitNativePackageGapFixture(repo)
+		_, realDataDir := stubNodeUnderMiseData()
+		linkParent, err := os.MkdirTemp("", "coach-mise-link-*")
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(os.RemoveAll, linkParent)
+		linkedDataDir := filepath.Join(linkParent, "mise")
+		Expect(os.Symlink(realDataDir, linkedDataDir)).To(Succeed())
+		path := filepath.Join(realDataDir, "installs", "node", "24.9.9", "bin") + string(os.PathListSeparator) + pathExcludingToolchain()
+		env := append(stubToolchainEnv(path), "MISE_DATA_DIR="+linkedDataDir)
+
+		_, stderr, _ := runCoachBinary(commandPath, repo, env, "codesignal", "--baseline", "--project-config", "project.json", "--project-language", "typescript")
+		Expect(string(stderr)).To(ContainSubstring(miseInstallClause))
+	})
+
+	It("detects a Node reached on PATH through a symlink into mise's data directory (#1244)", func() {
+		repo := newTempGitRepo()
+		commitNativePackageGapFixture(repo)
+		_, dataDir := stubNodeUnderMiseData()
+		linkParent, err := os.MkdirTemp("", "coach-node-link-*")
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(os.RemoveAll, linkParent)
+		linkedBin := filepath.Join(linkParent, "bin")
+		Expect(os.Symlink(filepath.Join(dataDir, "installs", "node", "24.9.9", "bin"), linkedBin)).To(Succeed())
+		env := append(stubToolchainEnv(linkedBin+string(os.PathListSeparator)+pathExcludingToolchain()), "MISE_DATA_DIR="+dataDir)
+
+		_, stderr, _ := runCoachBinary(commandPath, repo, env, "codesignal", "--baseline", "--project-config", "project.json", "--project-language", "typescript")
+		Expect(string(stderr)).To(ContainSubstring(miseInstallClause))
+	})
+
+	It("runs the Node probe with the data directory XDG_DATA_HOME names, so a mise shim finds its tools (#1244)", func() {
+		repo := newTempGitRepo()
+		commitNativePackageGapFixture(repo)
+		xdg, err := os.MkdirTemp("", "coach-xdg-data-*")
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(os.RemoveAll, xdg)
+		shims := filepath.Join(xdg, "mise", "shims")
+		Expect(os.MkdirAll(shims, 0o755)).To(Succeed())
+		shim := "#!/bin/sh\n[ \"$XDG_DATA_HOME\" = " + "\"" + xdg + "\"" + " ] || exit 1\nif [ \"$1\" = \"--version\" ]; then echo v24.9.9; exit 0; fi\nif [ \"$1\" = \"-p\" ]; then echo \"$0\"; exit 0; fi\necho v24.9.9\n"
+		Expect(os.WriteFile(filepath.Join(shims, "node"), []byte(shim), 0o755)).To(Succeed())
+		env := append(stubToolchainEnv(shims+string(os.PathListSeparator)+pathExcludingToolchain()), "XDG_DATA_HOME="+xdg)
+
+		_, stderr, _ := runCoachBinary(commandPath, repo, env, "codesignal", "--baseline", "--project-config", "project.json", "--project-language", "typescript")
+		Expect(string(stderr)).NotTo(ContainSubstring("node_unverifiable"), "the shim could not find its data directory: %s", stderr)
 		Expect(string(stderr)).To(ContainSubstring(miseInstallClause))
 	})
 
