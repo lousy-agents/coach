@@ -48,45 +48,6 @@ func (p *passedValueBounds) reachedFrom(source string, parents map[string]string
 	}
 }
 
-// reachesSink is whether any of targets reaches a sink without passing through the required layer. A source is not a
-// target of its own call: it is searched as a source, so what it reaches is reported there.
-func (p *passedValueBounds) reachesSink(targets []string) bool {
-	for _, target := range targets {
-		if p.exempt[target] {
-			continue
-		}
-		if p.reach(target) {
-			return true
-		}
-	}
-	return false
-}
-
-func (p *passedValueBounds) reach(target string) bool {
-	if known, ok := p.reaches[target]; ok {
-		return known
-	}
-	seen := map[string]bool{target: true}
-	queue := []string{target}
-	found := false
-	for len(queue) > 0 && !found {
-		node := queue[0]
-		queue = queue[1:]
-		if p.sinks[node] {
-			found = true
-			break
-		}
-		for _, next := range p.adjacency[node] {
-			if !seen[next] {
-				seen[next] = true
-				queue = append(queue, next)
-			}
-		}
-	}
-	p.reaches[target] = found
-	return found
-}
-
 func (p *passedValueBounds) note(call functionValueCall, source string) {
 	if p.reached == nil {
 		p.reached = map[functionValueCall]string{}
