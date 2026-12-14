@@ -24,6 +24,13 @@ var _ = Describe("a signal's text block names its subject and shows source_scope
 			Expect(got).To(ContainSubstring("\nsubject: Update\n"))
 		})
 
+		It("prints the subject after path and before line", func() {
+			got := ReportText(reportWith("production", codesignal.Signal{
+				Path: "a.go", SourceScope: "production", Subject: "Update",
+			}))
+			Expect(got).To(MatchRegexp(`path: a\.go\nsubject: Update\nline: `))
+		})
+
 		It("renders a subject with control characters safely", func() {
 			got := ReportText(reportWith("production", codesignal.Signal{
 				Path: "a.go", SourceScope: "production", Subject: "x\x1b]0;pwn\a",

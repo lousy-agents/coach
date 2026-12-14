@@ -79,6 +79,9 @@ func repositoryValueRows() []repositoryValueRow {
 		{"file-local signal path", false, func(b *strings.Builder, v string) {
 			renderSignal(b, codesignal.Signal{Path: v}, "")
 		}},
+		{"file-local signal subject", false, func(b *strings.Builder, v string) {
+			renderSignal(b, codesignal.Signal{Subject: v}, "")
+		}},
 		{"file-local signal evidence", true, func(b *strings.Builder, v string) {
 			renderSignal(b, codesignal.Signal{Evidence: v}, "")
 		}},
