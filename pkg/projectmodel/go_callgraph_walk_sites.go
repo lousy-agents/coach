@@ -29,6 +29,7 @@ func (w *callGraphWalk) walkBlock(fn *ssa.Function, blk *ssa.BasicBlock, root lo
 		w.counts["call_sites_seen"]++
 		classification := classifyCallSite(fn, site, loaded.tempDir, httpHandlerIface, callees)
 		w.noteFunctionValueCalls(graphNodeID(fn), classification.Diagnostics)
+		w.notePassedFunctionValues(fn, site, root, loaded.tempDir, callees)
 		w.applyClassification(classification)
 	}
 	return false
@@ -58,4 +59,20 @@ func (w *callGraphWalk) noteFunctionValueCalls(from string, diagnostics []Diagno
 			w.functionValues[from] = append(w.functionValues[from], d.Path)
 		}
 	}
+}
+
+func (w *callGraphWalk) notePassedFunctionValues(fn *ssa.Function, site ssa.CallInstruction, root loadedGoRoot, tempDir string, callees *calleeResolver) {
+	passed, ok := passedFunctionValues(site, root.localPkgPaths, callees)
+	if !ok {
+		return
+	}
+	targets := passedTargets(passed, callees)
+	if len(targets) == 0 {
+		return
+	}
+	from := graphNodeID(fn)
+	w.passedValues[from] = append(w.passedValues[from], PassedFunctionValue{
+		Path:    relCallSitePath(tempDir, fn.Prog.Fset.Position(site.Pos())),
+		Targets: targets,
+	})
 }
