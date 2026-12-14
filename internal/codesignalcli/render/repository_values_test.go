@@ -77,22 +77,22 @@ func repositoryValueRows() []repositoryValueRow {
 			}}})
 		}},
 		{"file-local signal path", false, func(b *strings.Builder, v string) {
-			renderSignal(b, codesignal.Signal{Path: v})
+			renderSignal(b, codesignal.Signal{Path: v}, "")
 		}},
 		{"file-local signal evidence", true, func(b *strings.Builder, v string) {
-			renderSignal(b, codesignal.Signal{Evidence: v})
+			renderSignal(b, codesignal.Signal{Evidence: v}, "")
 		}},
 		{"file-local signal why it matters", true, func(b *strings.Builder, v string) {
-			renderSignal(b, codesignal.Signal{WhyItMatters: v})
+			renderSignal(b, codesignal.Signal{WhyItMatters: v}, "")
 		}},
 		{"file-local signal recommendation", true, func(b *strings.Builder, v string) {
-			renderSignal(b, codesignal.Signal{Recommendation: v})
+			renderSignal(b, codesignal.Signal{Recommendation: v}, "")
 		}},
 		{"file-local signal machine evidence", false, func(b *strings.Builder, v string) {
-			renderSignal(b, codesignal.Signal{MachineEvidence: map[string]string{"name": v}})
+			renderSignal(b, codesignal.Signal{MachineEvidence: map[string]string{"name": v}}, "")
 		}},
 		{"file-local signal related location", false, func(b *strings.Builder, v string) {
-			renderSignal(b, codesignal.Signal{RelatedLocations: []codesignal.ProjectLocation{{Path: v}}})
+			renderSignal(b, codesignal.Signal{RelatedLocations: []codesignal.ProjectLocation{{Path: v}}}, "")
 		}},
 		{"diagnostic path", false, func(b *strings.Builder, v string) {
 			renderDiagnostic(b, codesignal.Diagnostic{Path: v, Kind: "k"}, false)

@@ -7,13 +7,18 @@ import (
 	"github.com/lousy-agents/coach/pkg/codesignal"
 )
 
-func renderSignal(b *strings.Builder, signal codesignal.Signal) {
+func renderSignal(b *strings.Builder, signal codesignal.Signal, appliedScope string) {
 	fmt.Fprintf(b, "rule_id: %s\n", signal.RuleID)
 	fmt.Fprintf(b, "severity: %s\n", signal.Severity)
+	if signal.Subject != "" {
+		fmt.Fprintf(b, "subject: %s\n", terminalText(signal.Subject))
+	}
 	fmt.Fprintf(b, "path: %s\n", terminalText(signal.Path))
 	fmt.Fprintf(b, "line: %d\n", signal.Location.StartRow+1)
 	fmt.Fprintf(b, "lifecycle: %s\n", signal.Lifecycle)
-	fmt.Fprintf(b, "source_scope: %s\n", signal.SourceScope)
+	if signal.SourceScope != "unknown" && signal.SourceScope != appliedScope {
+		fmt.Fprintf(b, "source_scope: %s\n", signal.SourceScope)
+	}
 	fmt.Fprintf(b, "changed: %t\n", signal.Changed)
 	fmt.Fprintf(b, "evidence: %s\n", terminalLines(signal.Evidence, "\n  "))
 	renderMachineEvidence(b, signal.MachineEvidence)
@@ -22,7 +27,7 @@ func renderSignal(b *strings.Builder, signal codesignal.Signal) {
 	renderRelatedLines(b, signal)
 }
 
-func renderFileLocalSignals(b *strings.Builder, signals []codesignal.Signal, projectSignalIDs map[string]struct{}) bool {
+func renderFileLocalSignals(b *strings.Builder, signals []codesignal.Signal, projectSignalIDs map[string]struct{}, appliedScope string) bool {
 	rendered := false
 	for _, signal := range signals {
 		if _, isProject := projectSignalIDs[signal.ID]; isProject {
@@ -31,7 +36,7 @@ func renderFileLocalSignals(b *strings.Builder, signals []codesignal.Signal, pro
 		if rendered {
 			b.WriteString("\n")
 		}
-		renderSignal(b, signal)
+		renderSignal(b, signal, appliedScope)
 		rendered = true
 	}
 	return rendered
