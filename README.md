@@ -66,13 +66,13 @@ Commit a policy at `.lousy-agents/coach.json` to check that code respects the la
 ```
 
 - `forbidden_imports` reports an import from one layer into another.
-- `required_layer` reports a route handler that reaches the database without passing through that layer, even when it imports no forbidden layer. A Go project needs `go` on `PATH` for this check.
+- `required_layer` reports a route handler that reaches the database without passing through that layer, even when it imports no forbidden layer. A Go project needs `go` on `PATH` for this check, and its packages must compile. A build error leaves the check unevaluated and names the cause.
 
 Write the file by hand. `--suggest-project-config` writes only `roots` and needs a person at a terminal. Commit the file, then run `coach codesignal --baseline`. [Write the policy file](./docs/cli-codesignal.md#write-the-policy-file) lists every key and its rules.
 
 ## TypeScript projects
 
-A TypeScript project scan needs TypeScript 7.0.2, exactly, and Node 24 or 26. `coach codesignal --baseline --check-project --project-language typescript` reports the Node version it found and the compiler check. When TypeScript 7.0.2 cannot be resolved, it names the gap, for example `compiler: fail (typescript_compiler_missing) expected_version=7.0.2`. The check changes nothing in your repository. When the TypeScript project is in a subdirectory, such as `web/`, run the check with a policy that sets `"language": "typescript"` and that directory as its root (`"roots": ["web"]`). Without one, the check reports `unsupported_repository_shape`. The full check is in [TypeScript project readiness](./docs/cli-codesignal.md#typescript-project-readiness).
+A TypeScript project scan needs TypeScript 7.0.2, exactly, and Node 24 or 26. `coach codesignal --baseline --check-project --project-language typescript` reports the Node version it found and the compiler check. When TypeScript 7.0.2 cannot be resolved, it names the gap, for example `compiler: fail (typescript_compiler_missing) expected_version=7.0.2`. The check changes nothing in your repository. A committed policy for another language, such as Go, turns off the scan's note that the TypeScript project was not analyzed, so run this check to see the TypeScript status. When the TypeScript project is in a subdirectory, such as `web/`, run the check with a policy that sets `"language": "typescript"` and that directory as its root (`"roots": ["web"]`). Without one, the check reports `unsupported_repository_shape`. The full check is in [TypeScript project readiness](./docs/cli-codesignal.md#typescript-project-readiness).
 
 ## Review work before you commit
 
@@ -86,7 +86,7 @@ A finding that your last commit does not have is marked `lifecycle: introduced`.
 
 ### Run the review when your coding agent finishes
 
-Copy [`scripts/coach-self-review.sh`](./docs/cli-codesignal.md#the-check) from the CLI contract into your repository. This command extracts it from the CLI contract of the release you installed. Replace `<version>` with your release tag:
+Copy [`scripts/coach-self-review.sh`](./docs/cli-codesignal.md#the-check) from the CLI contract into your repository. Save the `sh` block under [The check](./docs/cli-codesignal.md#the-check) as `scripts/coach-self-review.sh`, or run this command to extract it from the CLI contract of the release you installed. Replace `<version>` with your release tag, the tag you passed to `mise use`:
 
 ```sh
 mkdir -p scripts && curl -fsSL https://raw.githubusercontent.com/lousy-agents/coach/<version>/docs/cli-codesignal.md | awk '/^### The check$/{f=1} f&&/^```sh$/{p=1;next} p&&/^```$/{exit} p' > scripts/coach-self-review.sh
