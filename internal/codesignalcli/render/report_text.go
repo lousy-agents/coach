@@ -35,6 +35,7 @@ func ReportText(report *codesignal.Report) string {
 // terminal.
 func ReportTextWithOptions(report *codesignal.Report, opts TextOptions) string {
 	var b strings.Builder
+	renderToolVersionLine(&b, report)
 	renderReportSummary(&b, report)
 	renderProjectCoverageLine(&b, report)
 	if opts.StrictFlagSkippedUnreadHandlers {
