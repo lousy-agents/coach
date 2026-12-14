@@ -237,21 +237,32 @@ var _ = Describe("coach-eval detection-selftest: every override mutation turns H
 			Expect(outcome.stderr).To(ContainSubstring("no mutation could run: the baseline detection refused its input (exit 2)"))
 			Expect(outcome.stderr).To(ContainSubstring("no fixture"))
 		})
+	})
 
-		It("exits 2 when the only covered rules are outside the override surface", func() {
-			writeFixture(pack, "layer", layerExpect, variantFiles(reportOf(layerSignal), nil), variantFiles(reportOf(), nil))
+	When("a policy rule is covered", func() {
+		DescribeTable("it is mutated by disabling it, and its row going red kills the mutation (#1044)",
+			func(rule string) {
+				selftestFixture(pack, "policy", rule, rule, reportOf(), nil)
 
-			outcome := runSelftest(nil, selftestCoach(true), pack)
+				outcome := runSelftest(nil, selftestCoach(true), pack)
 
-			Expect(outcome.exitCode).To(Equal(2), outcome.stdout)
-			Expect(outcome.stderr).To(ContainSubstring("no covered rule has a mutation"))
-		})
+				Expect(outcome.exitCode).To(Equal(0), outcome.stderr)
+				report := decodeSelftest(outcome.stdout)
+				Expect(report.NoMutation).NotTo(ContainElement(HaveField("RuleID", rule)))
+				Expect(report.Mutations).To(ConsistOf(And(
+					HaveField("RuleID", rule),
+					HaveField("Name", "disable "+rule),
+					HaveField("Outcome", "killed"),
+				)))
+			},
+			Entry("architecture.layer_violation", "architecture.layer_violation"),
+			Entry("architecture.layer_bypass", "architecture.layer_bypass"),
+		)
 	})
 
 	When("a rule has no mutation", func() {
-		It("lists a covered rule outside the override surface and a rule with no fixture, each with its reason", func() {
+		It("lists a rule with no fixture with its reason", func() {
 			selftestFixture(pack, "hidden", selftestHiddenRule, selftestHiddenRule, reportOf(), nil)
-			writeFixture(pack, "layer", layerExpect, variantFiles(reportOf(layerSignal), nil), variantFiles(reportOf(), nil))
 
 			outcome := runSelftest(nil, selftestCoach(true), pack)
 
@@ -260,7 +271,6 @@ var _ = Describe("coach-eval detection-selftest: every override mutation turns H
 			for _, entry := range decodeSelftest(outcome.stdout).NoMutation {
 				reasons[entry.RuleID] = entry.Reason
 			}
-			Expect(reasons).To(HaveKeyWithValue("architecture.layer_violation", "not in the override surface"))
 			Expect(reasons).To(HaveKeyWithValue("security.toctou_check_then_act", "not covered"))
 			Expect(reasons).NotTo(HaveKey(selftestHiddenRule))
 		})
