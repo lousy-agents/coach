@@ -100,6 +100,13 @@ Text `line` is 1-based. JSON `location.start_row` is 0-based.
 
 Coach analyzes Go, TypeScript, and TSX. Other files get an `unsupported_language` diagnostic and are skipped.
 
+A changed path in a language Coach does not analyze is one of two things, and only one qualifies the verdict:
+
+- **Source Coach should have read** (a source extension such as `.py`, `.rb`, `.java`, `.rs`, `.c`, `.cpp`, `.cs`, `.php`, `.swift`, `.kt`): the headline says the analysis is incomplete and counts the path as not analyzed, and `--fail-on-incomplete-coverage` exits `3`.
+- **Not in scope** (documentation, configuration, assets, and any other extension): the headline stays unqualified, text names the count ("N changed paths are not source Coach analyses"), and JSON reports it as `summary.files_not_in_scope`. The path stays in `summary.files_unanalyzed` and keeps its `unsupported_language` diagnostic, and the flag exits `0`.
+
+`--fail-on-incomplete-coverage` exits `3` whenever the count of paths Coach should have read and did not (`files_unanalyzed` less `files_not_in_scope`) is above zero, in a committed diff and under `--worktree`. `--baseline` lists unsupported languages in `coverage.unsupported` as an inventory of the whole repository and does not qualify its verdict. JavaScript is not in the source list: a JavaScript file a `tsconfig.json` lists has its own diagnostic (`project_sources_listed_not_analysed`).
+
 Lifecycle values and the counters that add them up are in [Lifecycle and counters](#lifecycle-and-counters).
 
 ## Commands

@@ -28,6 +28,9 @@ func RequiredCoverageIncomplete(report *Report) bool {
 	if hasWorktreeScanIncomplete(report.Scope, report.Diagnostics) || hasPolicyAbsentWithNoneRead(report.Scope, report.Diagnostics) {
 		return true
 	}
+	if UnanalyzedSourceCount(report) > 0 {
+		return true
+	}
 	if report.ProjectProvenance != nil {
 		return !requiredProvenanceComplete(report.ProjectProvenance)
 	}
@@ -120,10 +123,11 @@ func hasPolicyAbsentWithNoneRead(scope Scope, diags []Diagnostic) bool {
 // scan-incomplete entry that says it hides no in-scope source does not count.
 //
 // Other diagnostics that qualify a --worktree verdict, such as
-// unsupported_language and continuity_not_determined, describe what the scan
-// understood rather than what it could not read. They keep their place in the
-// verdict text and leave the exit status alone, as they do in a committed scan;
-// counting them would fail every run over an edited README or a renamed file.
+// continuity_not_determined, describe what the scan understood rather than what
+// it could not read. They keep their place in the verdict text and leave the exit
+// status alone, as they do in a committed scan. An unsupported_language path is
+// source Coach should have read, and counts through UnanalyzedSourceCount, only
+// when it is not documentation or configuration.
 // Outside --worktree the same kinds describe a committed scan of a dirty tree
 // and leave the exit status alone as well.
 func hasWorktreeScanIncomplete(scope Scope, diags []Diagnostic) bool {

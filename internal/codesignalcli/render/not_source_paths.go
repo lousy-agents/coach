@@ -8,31 +8,10 @@ import (
 
 const unsupportedLanguageKind = "unsupported_language"
 
-// notSourcePathCount counts the changed paths whose only diagnostic is that their language is not one Coach analyses. Such a
-// path is not an incompleteness: nothing Coach should have analysed was skipped.
-func notSourcePathCount(report *codesignal.Report) int {
-	onlyUnsupported := map[string]bool{}
-	for _, d := range report.Diagnostics {
-		if d.Path == "" {
-			continue
-		}
-		if seen, ok := onlyUnsupported[d.Path]; ok && !seen {
-			continue
-		}
-		onlyUnsupported[d.Path] = d.Kind == unsupportedLanguageKind
-	}
-	count := 0
-	for _, only := range onlyUnsupported {
-		if only {
-			count++
-		}
-	}
-	return count
-}
+func notSourcePathCount(report *codesignal.Report) int { return codesignal.NotInScopePathCount(report) }
 
-// unanalyzedSourceCount is the paths Coach should have analysed and did not.
 func unanalyzedSourceCount(report *codesignal.Report) int {
-	return report.Summary.FilesUnanalyzed - notSourcePathCount(report)
+	return codesignal.UnanalyzedSourceCount(report)
 }
 
 func notSourceClause(report *codesignal.Report) string {
