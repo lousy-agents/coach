@@ -35,7 +35,7 @@ From the root of a Git repository, run:
 coach codesignal --baseline --top 10
 ```
 
-Coach scans the Go and TypeScript files at `HEAD` (`.go`, `.ts`, `.tsx`, `.mts`, and `.cts`) and prints the ten highest-ranked findings. Each finding shows its rule, severity, path, line, evidence, why it matters, and a recommendation. The header counts the files analyzed and the signals found. A line says how many signals `--top` withheld.
+Coach scans the Go and TypeScript files at `HEAD` (`.go`, `.ts`, `.tsx`, `.mts`, and `.cts`) and prints the ten highest-ranked findings. Each finding shows its rule, severity, path, line, evidence, why it matters, and a recommendation. The header counts the files analyzed and the signals found. Files that are not Go or TypeScript, such as `go.mod` or `.json` files, count as `unsupported`. A line says how many signals `--top` withheld.
 
 If no rule matches, the report says `No active CodeSignal findings.` That message means no rule matched the committed code. It does not mean the code is clean. [What you should see](./docs/cli-codesignal.md#what-you-should-see) describes the full output.
 
@@ -80,7 +80,7 @@ To add a policy:
 2. Commit the file. Until you commit it, a scan reads it from disk and warns that it is not committed.
 3. Run `coach codesignal --baseline`.
 
-[Write the policy file](./docs/cli-codesignal.md#write-the-policy-file) lists every key and its rules.
+[Write the policy file](./docs/cli-codesignal.md#write-the-policy-file) lists every key and its rules, and shows a policy for a Go workspace with several modules.
 
 ## TypeScript projects
 
@@ -101,6 +101,16 @@ coach codesignal --worktree
 ```
 
 A finding that your last commit does not have is `lifecycle: introduced`. A finding that the commit already has is `existing`. `--worktree` covers uncommitted work only. To review committed changes in a pull request, use `--base`.
+
+### Review a branch before you open a pull request
+
+`--base` compares your branch with another branch. Commit your work, then run it from the repository root:
+
+```sh
+coach codesignal --base main
+```
+
+Each finding has a lifecycle. `introduced` means the branch added it. `existing` means the other branch already has it. `resolved` means the branch fixed it. `unknown` means Coach could not decide, so do not treat the branch as clean. The `active_signals` count includes `resolved` findings. To judge a branch, read `introduced_signals` and `unknown_signals` in the JSON report (`--format json`).
 
 ### Run the review when your coding agent finishes
 

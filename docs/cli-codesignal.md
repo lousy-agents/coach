@@ -602,6 +602,24 @@ Write the policy to `.lousy-agents/coach.json` and commit it. `--suggest-project
 
 Every directory is relative to the repository root and normalized: `.`, `internal/httpapi`. Do not write `./internal`, a trailing `/`, `..`, an absolute path, or a backslash. Coach rejects a key the table does not list.
 
+For a Go workspace with several modules, write one policy at the repository root. Set `roots` to `["."]` when `go.work` is at the root, or list each module directory. Either form loads every module in the workspace. Write each prefix from the repository root. Layer names are unique, so one layer lists the matching directory of every module, and one `required_layer` covers all of them:
+
+```json
+{
+	"schema_version": "1",
+	"roots": ["."],
+	"layers": [
+		{"name": "api", "prefixes": ["services/orders/internal/api", "services/billing/internal/api"]},
+		{"name": "app", "prefixes": ["services/orders/internal/app", "services/billing/internal/app"]},
+		{"name": "repo", "prefixes": ["services/orders/internal/repo", "services/billing/internal/repo"]}
+	],
+	"forbidden_imports": [{"from": "api", "to": "repo"}],
+	"required_layer": "app"
+}
+```
+
+A package outside every layer, such as a shared module or a `cmd/` directory, is not checked against `forbidden_imports`.
+
 An invalid policy exits `2` with `(project_config_invalid): not a valid project policy`. The message does not name the key that failed, so compare the file with the table above.
 
 Pick the rule for what you want to enforce:
@@ -616,7 +634,7 @@ Until you commit the policy, a scan reads it from disk and warns that it is not 
 ### Policy files and commands
 
 ```sh
-# Go: discover module/workspace roots and write .lousy-agents/coach.json (roots only; review, add layers, commit)
+# Go, run by a person in a terminal (it exits 2 without one): write .lousy-agents/coach.json with roots only; review, add layers, commit
 coach codesignal --baseline --suggest-project-config
 
 # after the file is committed at the analyzed revision
@@ -1235,7 +1253,7 @@ echo '{"stop_hook_active":false}' | sh scripts/coach-self-review.sh exit2; echo 
 echo '{"stop_hook_active":false}' | sh scripts/coach-self-review.sh json; echo "exit $?"
 ```
 
-On a clean working tree with no new findings, both print `exit 0` and nothing else. With an uncommitted function that coach flags, the first prints the findings on stderr and `exit 2`, and the second prints them in the `block` object and `exit 0`. After an uncommitted edit to `.lousy-agents/coach.json`, the first prints the reason on stderr and `exit 2`, and the second prints the `block` object and `exit 0`. With `"stop_hook_active":true`, both exit `0` without running a review.
+On a clean working tree with no new findings, both print `exit 0` and nothing else. To see the hook block, make an uncommitted edit that adds a finding. With a Go policy that sets `required_layer`, add a handler method that calls `(*sql.DB).QueryRow` directly, then run the commands again. With an uncommitted function that coach flags, the first prints the findings on stderr and `exit 2`, and the second prints them in the `block` object and `exit 0`. After an uncommitted edit to `.lousy-agents/coach.json`, the first prints the reason on stderr and `exit 2`, and the second prints the `block` object and `exit 0`. With `"stop_hook_active":true`, both exit `0` without running a review.
 
 ## Git version
 
