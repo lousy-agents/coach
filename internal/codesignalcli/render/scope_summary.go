@@ -16,6 +16,10 @@ func renderReportSummary(b *strings.Builder, report *codesignal.Report) {
 	renderDiffSummary(b, report)
 	renderPolicyDisclosure(b, report)
 	renderWorktreeLine(b, report)
+	renderProjectDiagnosticsLegend(b, report)
+	renderComparisonLine(b, report.Scope)
+	renderFilteredExplanation(b, report)
+	renderLifecycleTotals(b, report)
 }
 
 func renderDiffSummary(b *strings.Builder, report *codesignal.Report) {
@@ -55,6 +59,7 @@ func renderBaselineSummary(b *strings.Builder, report *codesignal.Report) {
 	fmt.Fprintf(b, "%s: %d, analyzed: %d, unsupported: %d, excluded: %d, unanalyzable: %d, active signals: %s, diagnostics: %d%s\n",
 		discoveredLabel(report), tracked, analyzed, unsupported, excluded, unanalyzable, activeSignalsCount(report), len(report.Diagnostics), projectDiagnosticsClause(report))
 	renderPolicyDisclosure(b, report)
+	renderProjectDiagnosticsLegend(b, report)
 }
 
 // activeSignalsCount is the header's total. The Project summary line counts project findings alone, so a report that

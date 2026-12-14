@@ -54,7 +54,7 @@ func scopePolicyRepo(policies ...scopePolicyFile) (repo, base string) {
 func scopePolicyNormalized(text, head, base string) string {
 	const header = "coach dev\n"
 	ExpectWithOffset(1, text).To(HavePrefix(header))
-	replacer := strings.NewReplacer(head, "{head}", head[:12], "{head12}", base[:12], "{base12}")
+	replacer := strings.NewReplacer(head, "{head}", base, "{base}", head[:12], "{head12}", base[:12], "{base12}")
 	return replacer.Replace(strings.TrimPrefix(text, header))
 }
 
