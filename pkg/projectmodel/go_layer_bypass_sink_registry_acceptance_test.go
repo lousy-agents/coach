@@ -41,6 +41,14 @@ type ContextRowQuerier interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
+type Preparer interface {
+	Prepare(query string) (*sql.Stmt, error)
+}
+
+type StmtRowQuerier interface {
+	QueryRow(args ...any) *sql.Row
+}
+
 type memory struct{}
 
 func (memory) Query(query string, args ...any) (*sql.Rows, error) { return nil, nil }
@@ -115,7 +123,25 @@ var _ = Describe("The Go layer-bypass sink registry covers every database/sql ty
 		Entry("(*sql.Tx).QueryRow", `tx.QueryRow("SELECT 1")`, "(*database/sql.Tx).QueryRow"),
 		Entry("(*sql.Tx).QueryRowContext", `tx.QueryRowContext(ctx, "SELECT 1")`, "(*database/sql.Tx).QueryRowContext"),
 		Entry("(*sql.Conn).QueryRowContext", `conn.QueryRowContext(ctx, "SELECT 1")`, "(*database/sql.Conn).QueryRowContext"),
+		Entry("(*sql.DB).Prepare", `db.Prepare("SELECT 1")`, "(*database/sql.DB).Prepare"),
+		Entry("(*sql.DB).PrepareContext", `db.PrepareContext(ctx, "SELECT 1")`, "(*database/sql.DB).PrepareContext"),
+		Entry("(*sql.Tx).Prepare", `tx.Prepare("SELECT 1")`, "(*database/sql.Tx).Prepare"),
+		Entry("(*sql.Tx).PrepareContext", `tx.PrepareContext(ctx, "SELECT 1")`, "(*database/sql.Tx).PrepareContext"),
+		Entry("(*sql.Conn).PrepareContext", `conn.PrepareContext(ctx, "SELECT 1")`, "(*database/sql.Conn).PrepareContext"),
+		Entry("(*sql.Stmt).Exec", `var stmt *sql.Stmt; stmt.Exec(1)`, "(*database/sql.Stmt).Exec"),
+		Entry("(*sql.Stmt).ExecContext", `var stmt *sql.Stmt; stmt.ExecContext(ctx, 1)`, "(*database/sql.Stmt).ExecContext"),
+		Entry("(*sql.Stmt).Query", `var stmt *sql.Stmt; stmt.Query(1)`, "(*database/sql.Stmt).Query"),
+		Entry("(*sql.Stmt).QueryContext", `var stmt *sql.Stmt; stmt.QueryContext(ctx, 1)`, "(*database/sql.Stmt).QueryContext"),
+		Entry("(*sql.Stmt).QueryRow", `var stmt *sql.Stmt; stmt.QueryRow(1)`, "(*database/sql.Stmt).QueryRow"),
+		Entry("(*sql.Stmt).QueryRowContext", `var stmt *sql.Stmt; stmt.QueryRowContext(ctx, 1)`, "(*database/sql.Stmt).QueryRowContext"),
 	)
+
+	It("does not report Tx.Stmt, which wraps a statement already prepared and contacts no database", func() {
+		result := searchSinkRegistry(`	var stmt *sql.Stmt; _ = tx.Stmt(stmt)`, nil)
+
+		Expect(result.Witnesses).To(BeEmpty(), "got %+v", result.Witnesses)
+		Expect(result.Coverage.Complete).To(BeTrue(), "got %+v", result.Coverage.Diagnostics)
+	})
 
 	DescribeTable("an interface declaring the pinned method, implemented only by pinned sinks, is the sink, with every implementation named",
 		func(call, sink string, implementations []string) {
@@ -138,7 +164,15 @@ var _ = Describe("The Go layer-bypass sink registry covers every database/sql ty
 			[]string{"(*database/sql.DB).QueryRow", "(*database/sql.Tx).QueryRow"}),
 		Entry("QueryRowContext", `var q repo.ContextRowQuerier = db; q.QueryRowContext(ctx, "SELECT 1")`, "(example.com/registry/repo.ContextRowQuerier).QueryRowContext",
 			[]string{"(*database/sql.Conn).QueryRowContext", "(*database/sql.DB).QueryRowContext", "(*database/sql.Tx).QueryRowContext"}),
+		Entry("Prepare", `var p repo.Preparer = db; p.Prepare("SELECT 1")`, "(example.com/registry/repo.Preparer).Prepare",
+			[]string{"(*database/sql.DB).Prepare", "(*database/sql.Tx).Prepare"}),
 	)
+
+	It("follows an interface only *sql.Stmt implements to the Stmt method, which is a sink of its own", func() {
+		result := searchSinkRegistry(`	var s repo.StmtRowQuerier = &sql.Stmt{}; s.QueryRow(1)`, nil)
+
+		Expect(result.Witnesses).To(ConsistOf(HaveField("Sink", "(*database/sql.Stmt).QueryRow")), "got %+v", result.Witnesses)
+	})
 
 	It("does not report an interface that a first-party type in a non-test file also implements", func() {
 		result := searchSinkRegistry(`	var q repo.Querier = db; q.Query("SELECT 1")`, nil)

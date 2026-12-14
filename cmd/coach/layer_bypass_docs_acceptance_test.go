@@ -16,7 +16,7 @@ import (
 var _ = Describe("the layer-bypass sources and sinks are documented from the registries (#959)", func() {
 	It("names each Go sink pattern the registry pins, and only those", func() {
 		patterns := goSinkPatterns()
-		Expect(patterns).To(HaveLen(15), "the Go sink registry is not where the spec expects it")
+		Expect(patterns).To(HaveLen(26), "the Go sink registry is not where the spec expects it")
 
 		doc := documentText("docs/cli-codesignal.md")
 		for _, pattern := range patterns {
@@ -54,9 +54,9 @@ var _ = Describe("the layer-bypass sources and sinks are documented from the reg
 		Expect(doc).To(ContainSubstring("net/http's `func(http.ResponseWriter, *http.Request)`, gin's `func(*gin.Context)` (`github.com/gin-gonic/gin`) or echo's `func(echo.Context) error` (`github.com/labstack/echo/v4`)"))
 		Expect(doc).To(ContainSubstring("matched by the import path of the package that declares it"))
 		Expect(doc).To(ContainSubstring("A function that net/http, gin or echo declares itself, or that a package under one of them declares, is not a source"))
-		Expect(doc).To(ContainSubstring("or `(*database/sql.Conn).QueryRowContext`. The sinks searched are exactly this list:"))
-		Expect(doc).To(ContainSubstring("`Prepare`, `PrepareContext` and the `*sql.Stmt` methods are not sinks"))
-		Expect(doc).To(ContainSubstring("no ORM or third-party driver, such as `pgx` or `sqlx`, is a sink"))
+		Expect(doc).To(ContainSubstring("`(*database/sql.Stmt).QueryRowContext`. The sinks searched are exactly this list:"))
+		Expect(doc).To(ContainSubstring("`Tx.Stmt` and `Tx.StmtContext` are not sinks"))
+		Expect(doc).To(ContainSubstring("No ORM or third-party driver, such as `pgx` or `sqlx`, is a sink"))
 	})
 
 	It("says a Go search that finds no route handler is a named cause, and names gin and echo", func() {

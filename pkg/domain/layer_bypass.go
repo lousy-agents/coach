@@ -1,7 +1,7 @@
 package domain
 
 // LayerBypassAlgorithm identifies the Go layer-bypass traversal.
-const LayerBypassAlgorithm = "go-layer-bypass-registry@4"
+const LayerBypassAlgorithm = "go-layer-bypass-registry@5"
 
 // TSLayerBypassAlgorithm identifies the TypeScript layer-bypass traversal.
 const TSLayerBypassAlgorithm = "ts-layer-bypass-registry@1"

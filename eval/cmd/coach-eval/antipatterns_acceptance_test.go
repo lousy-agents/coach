@@ -355,6 +355,7 @@ var _ = Describe("coach-eval antipatterns (#871)", func() {
 		covered := coveredFixtureIDs(table)
 		Expect(covered).To(HaveKey("dependency-rule-breach"))
 		Expect(covered).To(HaveKey("skipped-layer"))
+		Expect(covered).To(HaveKey("sql-sink-shapes-bypass"))
 		Expect(covered).To(HaveKey("arrow-code"))
 		Expect(covered).To(HaveKey("spaghetti-conditional"))
 		Expect(covered).To(HaveKey("god-file"))
