@@ -9,7 +9,7 @@ import (
 
 // nodeComesFromMise reports whether the node on PATH lies under mise's data directory, as an installed tool or a shim.
 // Each path is also tried with its symlinks resolved, so a data directory or a PATH entry reached through a link is not
-// missed; the shim itself is not resolved, because a real shim is a link to the mise binary.
+// missed; the unresolved spelling is kept because a real shim resolves to the mise binary, outside the data directory.
 var nodeComesFromMise = func() bool {
 	node, err := exec.LookPath("node")
 	if err != nil {
