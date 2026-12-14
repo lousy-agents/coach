@@ -53,6 +53,24 @@ body:
         - Not sure
     validations:
       required: true
+  - type: input
+    id: node_version
+    attributes:
+      label: Node version
+      description: Output of `node --version`, if node is on PATH.
+    validations:
+      required: false
+  - type: dropdown
+    id: repo_language
+    attributes:
+      label: Language of the repository you analyzed
+      options:
+        - Go
+        - TypeScript
+        - Go and TypeScript
+        - Other
+    validations:
+      required: false
   - type: dropdown
     id: mise
     attributes:

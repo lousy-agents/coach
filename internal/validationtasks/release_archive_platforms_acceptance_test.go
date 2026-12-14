@@ -3,6 +3,7 @@ package validationtasks
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -10,10 +11,16 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
+type goreleaserIgnore struct {
+	Goos   string `yaml:"goos"`
+	Goarch string `yaml:"goarch"`
+}
+
 type goreleaserBuild struct {
-	ID     string   `yaml:"id"`
-	Goos   []string `yaml:"goos"`
-	Goarch []string `yaml:"goarch"`
+	ID     string             `yaml:"id"`
+	Goos   []string           `yaml:"goos"`
+	Goarch []string           `yaml:"goarch"`
+	Ignore []goreleaserIgnore `yaml:"ignore"`
 }
 
 type goreleaserArchive struct {
@@ -32,6 +39,12 @@ func archivedPlatforms() []string {
 
 	body, err := os.ReadFile(filepath.Join("..", "..", ".goreleaser.yaml"))
 	Expect(err).NotTo(HaveOccurred())
+	return archivedPlatformsIn(body)
+}
+
+func archivedPlatformsIn(body []byte) []string {
+	GinkgoHelper()
+
 	var config goreleaserConfig
 	Expect(yaml.Unmarshal(body, &config)).To(Succeed())
 
@@ -48,6 +61,9 @@ func archivedPlatforms() []string {
 		}
 		for _, goos := range build.Goos {
 			for _, goarch := range build.Goarch {
+				if slices.Contains(build.Ignore, goreleaserIgnore{Goos: goos, Goarch: goarch}) {
+					continue
+				}
 				platforms = append(platforms, goos+"/"+goarch)
 			}
 		}
@@ -64,6 +80,23 @@ var _ = Describe("release archive platforms", func() {
 				"linux/amd64", "linux/arm64",
 				"windows/amd64",
 			))
+		})
+	})
+
+	When("a build ignores an os/arch pair", func() {
+		It("does not count the ignored pair as archived", func() {
+			body := []byte(`
+builds:
+  - id: coach
+    goos: [linux, windows]
+    goarch: [amd64, arm64]
+    ignore:
+      - goos: windows
+        goarch: arm64
+archives:
+  - ids: [coach]
+`)
+			Expect(archivedPlatformsIn(body)).To(ConsistOf("linux/amd64", "linux/arm64", "windows/amd64"))
 		})
 	})
 })
