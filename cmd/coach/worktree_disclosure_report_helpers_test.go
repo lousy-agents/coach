@@ -61,16 +61,16 @@ func expectedCleanBaselineText(revision string, tracked, analyzed int) string {
 	return fmt.Sprintf("Repository Baseline for revision %s (not a diff comparison)\ntracked files discovered: %d, analyzed: %d, unsupported: 0, excluded: 0, unanalyzable: 0, active signals: 0, diagnostics: 0\nNo active CodeSignal findings.\n", revision, tracked, analyzed)
 }
 
-func expectedCleanDiffText(filesAnalyzed int) string {
-	return fmt.Sprintf("scope: production, filtered: 0, files analyzed: %d, active signals: 0, diagnostics: 0\nNo active CodeSignal findings.\n", filesAnalyzed)
+func expectedCleanDiffText(revision, base, ref string, filesAnalyzed int) string {
+	return fmt.Sprintf("scope: production, filtered: 0, files analyzed: %d, active signals: 0, diagnostics: 0\ncomparing merge base %s of %s with %s\nNo active CodeSignal findings.\n", filesAnalyzed, base, ref, revision)
 }
 
 func expectedCleanBaselineJSON(revision string) string {
 	return fmt.Sprintf("{\"schema_version\":\"1\",\"scope\":{\"revision\":%q,\"applied_scope\":\"production\",\"baseline\":true,\"policy\":null,\"project_language\":null},\"summary\":{\"files_analyzed\":1,\"files_with_diagnostics\":0,\"active_signals\":0,\"introduced_signals\":0,\"existing_signals\":0,\"resolved_signals\":0,\"baseline_signals\":0,\"unknown_signals\":0},\"signals\":[],\"diagnostics\":[],\"coverage\":{\"tracked_files_discovered\":1,\"files_analyzed\":1,\"files_unanalyzable\":0,\"unsupported\":[],\"excluded\":[]},\"incomplete_causes\":[]}\n", revision)
 }
 
-func expectedCleanBaseJSON(revision, base string) string {
-	return fmt.Sprintf("{\"schema_version\":\"1\",\"scope\":{\"revision\":%q,\"base\":%q,\"applied_scope\":\"production\",\"policy\":null,\"project_language\":null},\"summary\":{\"files_analyzed\":1,\"files_with_diagnostics\":0,\"active_signals\":0,\"introduced_signals\":0,\"existing_signals\":0,\"resolved_signals\":0,\"baseline_signals\":0,\"unknown_signals\":0},\"signals\":[],\"diagnostics\":[],\"coverage\":{\"unsupported\":[],\"excluded\":[]},\"incomplete_causes\":[]}\n", revision, base)
+func expectedCleanBaseJSON(revision, base, ref string) string {
+	return fmt.Sprintf("{\"schema_version\":\"1\",\"scope\":{\"revision\":%q,\"base\":%q,\"base_ref\":%q,\"applied_scope\":\"production\",\"policy\":null,\"project_language\":null},\"summary\":{\"files_analyzed\":1,\"files_with_diagnostics\":0,\"active_signals\":0,\"introduced_signals\":0,\"existing_signals\":0,\"resolved_signals\":0,\"baseline_signals\":0,\"unknown_signals\":0},\"signals\":[],\"diagnostics\":[],\"coverage\":{\"unsupported\":[],\"excluded\":[]},\"incomplete_causes\":[]}\n", revision, base, ref)
 }
 
 func hasWord(text, word string) bool {
