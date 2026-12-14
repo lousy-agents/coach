@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -41,6 +42,7 @@ var _ = Describe("A changed path that is not source Coach reads, against source 
 				text, stderr, exitCode := runCoachCodesignalRaw(repo, base, args...)
 				Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 				Expect(string(text)).NotTo(ContainSubstring("incomplete"), "%.600s", text)
+				Expect(string(text)).To(ContainSubstring("1 changed path is not source Coach analyses"), "%.600s", text)
 
 				jsonOut, stderr, exitCode := runCoachCodesignalRaw(repo, base, append(args, "--format=json")...)
 				Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
@@ -70,6 +72,8 @@ var _ = Describe("A changed path that is not source Coach reads, against source 
 				Expect(json.Unmarshal(jsonOut, &report)).To(Succeed())
 				Expect(report.Summary.FilesNotInScope).To(Equal(0))
 				Expect(report.Summary.FilesUnanalyzed).To(Equal(1))
+				Expect(report.IncompleteCauses).NotTo(BeEmpty(), "exit 3 must come with a cause")
+				Expect(strings.Join(report.IncompleteCauses, "\n")).To(ContainSubstring("tool.py"))
 			})
 		})
 	}
@@ -86,6 +90,57 @@ var _ = Describe("A changed path that is not source Coach reads, against source 
 
 			_, stderr, exitCode := runCoachCodesignalRaw(repo, base, "--fail-on-incomplete-coverage")
 			Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
+		})
+	})
+
+	When("a Go file is renamed with no content change", func() {
+		It("exits 0 under --fail-on-incomplete-coverage, because a continuity note is not unread source", func() {
+			repo := newTempGitRepo()
+			base := commitFile(repo, "old.go", "package a\n\nfunc A() {}\n")
+			renameFile(repo, "old.go", "new.go")
+
+			_, stderr, exitCode := runCoachCodesignalRaw(repo, base, "--fail-on-incomplete-coverage")
+
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		})
+	})
+
+	When("a Go file is deleted", func() {
+		It("exits 0 under --fail-on-incomplete-coverage", func() {
+			repo := newTempGitRepo()
+			commitFile(repo, "keep.go", "package a\n")
+			base := commitFile(repo, "gone.go", "package a\n\nfunc A() {}\n")
+			removeFile(repo, "gone.go")
+
+			_, stderr, exitCode := runCoachCodesignalRaw(repo, base, "--fail-on-incomplete-coverage")
+
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		})
+	})
+
+	When("a Go file is renamed in the working tree", func() {
+		It("exits 0 under --worktree --fail-on-incomplete-coverage", func() {
+			repo := newTempGitRepo()
+			base := commitFile(repo, "old.go", "package a\n\nfunc A() {}\n")
+			renameFile(repo, "old.go", "new.go")
+
+			_, stderr, exitCode := runCoachCodesignalRaw(repo, base, "--worktree", "--fail-on-incomplete-coverage")
+
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		})
+	})
+
+	When("--baseline sees a Python file and a Markdown file", func() {
+		It("leaves the verdict and exit status alone and lists them as unsupported inventory", func() {
+			repo := newTempGitRepo()
+			commitFile(repo, "a.go", "package a\n\nfunc A() {}\n")
+			commitFile(repo, "tool.py", "print('x')\n")
+			commitFile(repo, "README.md", "# Title\n")
+
+			text, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--fail-on-incomplete-coverage")
+
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+			Expect(string(text)).NotTo(ContainSubstring("the analysis is incomplete"), "%.600s", text)
 		})
 	})
 })
