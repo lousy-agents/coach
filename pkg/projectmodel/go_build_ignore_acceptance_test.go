@@ -53,4 +53,18 @@ var _ = Describe("A Go file that a build constraint excludes from every build", 
 			Expect(model.Coverage.Complete).To(BeFalse())
 		})
 	})
+
+	DescribeTable("a syntax-error file's coverage depends on whether its constraint is exactly the tag ignore",
+		func(source string, complete bool) {
+			Expect(build(source).Coverage.Complete).To(Equal(complete))
+		},
+		Entry("a license header precedes //go:build ignore", "// Copyright 2026 Example\n// Licensed under MIT.\n\n//go:build ignore\n\n"+"package main\n\nfunc main( {\n", true),
+		Entry("CRLF line endings", "//go:build ignore\r\n\r\n"+"package main\n\nfunc main( {\n", true),
+		Entry("a blank line precedes the constraint", "\n\n//go:build ignore\n\n"+"package main\n\nfunc main( {\n", true),
+		Entry("the constraint is negated: //go:build !ignore", "//go:build !ignore\n\n"+"package main\n\nfunc main( {\n", false),
+		Entry("the constraint is a conjunction: //go:build ignore && linux", "//go:build ignore && linux\n\n"+"package main\n\nfunc main( {\n", false),
+		Entry("a tag false on the CI host: //go:build windows", "//go:build windows\n\n"+"package main\n\nfunc main( {\n", false),
+		Entry("a custom tag: //go:build integration", "//go:build integration\n\n"+"package main\n\nfunc main( {\n", false),
+		Entry("//go:build linux with a stale // +build ignore, which the go command ignores", "//go:build linux\n// +build ignore\n\n"+"package main\n\nfunc main( {\n", false),
+	)
 })
