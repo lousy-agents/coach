@@ -12,6 +12,28 @@
             ],
             "timeout": 300,
             "statusMessage": "Preparing mise toolchain"
+          },
+          {
+            "type": "command",
+            "command": "bash",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/coach-path.sh"
+            ],
+            "timeout": 300,
+            "statusMessage": "Building coach for self-review (COACH_SELF_REVIEW=1 only)"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/self-review.sh"
+            ]
           }
         ]
       }
