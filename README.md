@@ -25,6 +25,8 @@ Coach needs `git` 2.43 or later on your `PATH`.
 	echo 'eval "$(~/.local/bin/mise activate bash)"' >> ~/.bashrc && eval "$(~/.local/bin/mise activate bash)"
 	```
 
+4. Check the install with `coach --version`. It prints the release tag.
+
 [Install](./docs/cli-codesignal.md#install) in the CLI contract covers other shells, release archives, signed archives, and building from source.
 
 ## First run
@@ -34,6 +36,8 @@ From the root of a Git repository, run:
 ```sh
 coach codesignal --baseline --top 10
 ```
+
+A coding agent that runs Coach adds `--no-interactive --format json`, and reads the JSON fields that [For coding agents](./docs/cli-codesignal.md#for-coding-agents) lists.
 
 Coach scans the Go and TypeScript files at `HEAD` (`.go`, `.ts`, `.tsx`, `.mts`, and `.cts`) and prints the ten highest-ranked findings. Each finding shows its rule, severity, path, line, evidence, why it matters, and a recommendation. The header counts the files analyzed and the signals found. Files that are not Go or TypeScript, such as `go.mod` or `.json` files, count as `unsupported`. A line says how many signals `--top` withheld.
 
@@ -73,6 +77,11 @@ The two rules catch different problems:
 - `required_layer` reports a route handler that reaches the database without a call through that layer. It catches a handler that calls `database/sql` directly, which imports no forbidden layer.
 
 For a Go project, the `required_layer` check needs `go` on `PATH`, and the packages under the roots must compile. After a build error, Coach does not evaluate the check and names the cause.
+
+The report can also print notes that do not make coverage incomplete:
+
+- A count of project files outside every layer, such as `cmd/` or a shared module. Coach does not check their imports against `forbidden_imports`.
+- A `project_call_unresolved_framework_registration` diagnostic for each `http.HandleFunc` or `http.Handle` call. Coach still searches those handlers, because it starts from every function with a handler signature.
 
 To add a policy:
 
@@ -126,8 +135,9 @@ The hook needs Coach v0.13.0 or later. Its TypeScript check needs Coach v0.15.0 
 
 2. Commit the script and your policy. While the policy on disk differs from the committed policy, the hook reports the review as not clean.
 3. Add the hook for your agent. The table names the file, and the snippets below give its content.
-4. Make sure the hook's shell finds `coach`. That shell reads no startup file such as `~/.bashrc`. With mise, start the hook command with `export PATH=\"$HOME/.local/share/mise/shims:$PATH\";`. The quotes are escaped because the command sits inside a JSON string. You can also replace `coach` in the script with its absolute path.
+4. Make sure the hook's shell finds `coach`. That shell reads no startup file such as `~/.bashrc`. With mise, start the hook command with `export PATH=\"$HOME/.local/share/mise/shims:$PATH\";`. Without mise, name each directory instead, for example `export PATH=\"/opt/coach/bin:/usr/local/go/bin:$PATH\";`. The quotes are escaped because the command sits inside a JSON string. Do not paste the value of your own `$PATH` into the file, because the file is committed.
 5. For a Go policy that sets `required_layer`, make sure the hook's shell also finds `go`. When mise installs `go`, the shims directory covers it. Otherwise, add the directory that holds `go` to the same `export PATH=` line.
+6. Test the hook. [Test the hook by hand](./docs/cli-codesignal.md#test-the-hook-by-hand) shows a clean run and a run that blocks.
 
 The script takes one argument that says how the agent reads the reason: `exit2` for Claude Code and Codex, and `json` for Copilot.
 

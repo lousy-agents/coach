@@ -593,7 +593,7 @@ Write the policy to `.lousy-agents/coach.json` and commit it. `--suggest-project
 | --- | --- | --- | --- |
 | `schema_version` | string | yes | Always `"1"`. |
 | `language` | string | no | `"go"` or `"typescript"`. Without it, the project analysis is Go. See [The `language` key](#the-language-key). |
-| `roots` | array of strings | yes | The directories the project analysis reads. 1 to 256 unique entries. For Go, a `go.mod` must sit at or under each root. For TypeScript, a `tsconfig.json` must. |
+| `roots` | array of strings | yes | The directories the project analysis reads. 1 to 256 unique entries. For Go, a `go.mod` or a `go.work` must sit at or under each root. For TypeScript, a `tsconfig.json` must. |
 | `layers` | array of objects | no | Each object is `{"name": <string>, "prefixes": [<directory>, ...]}`. Names are unique and not empty. Each layer has at least one prefix. A Go package is in a layer when a prefix is its directory or an ancestor of it. A TypeScript file is in a layer when a prefix is an ancestor of its path. Prefixes of all layers together must not repeat or overlap, so no prefix may contain another. |
 | `forbidden_imports` | array of objects | no | Each object is `{"from": <layer name>, "to": <layer name>}`, and each pair is unique. Coach reports `architecture.layer_violation` when code in `from` imports code in `to`. |
 | `required_layer` | string | no | A layer name. It turns on `architecture.layer_bypass`: a route handler that reaches a data-layer call, such as `(*sql.DB).QueryRow`, without passing through a function in this layer. See [Layer-bypass sources and sinks](#layer-bypass-sources-and-sinks). |
