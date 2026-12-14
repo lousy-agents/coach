@@ -240,7 +240,7 @@ var _ = Describe("coach-eval detection-selftest: every override mutation turns H
 	})
 
 	When("a policy rule is covered", func() {
-		DescribeTable("it is mutated by disabling it, and its row going red kills the mutation (#1044)",
+		DescribeTable("it is mutated by disabling it, and the mutation is reported killed when the stub coach turns its row red (#1044)",
 			func(rule string) {
 				selftestFixture(pack, "policy", rule, rule, reportOf(), nil)
 
