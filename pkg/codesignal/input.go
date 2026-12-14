@@ -117,6 +117,8 @@ type Scope struct {
 	BaseRef      string `json:"base_ref,omitempty"`
 	AppliedScope string `json:"applied_scope,omitempty"`
 	Baseline     bool   `json:"baseline,omitempty"`
+	// ToolVersion is the coach build that produced the report; empty when the caller did not set it.
+	ToolVersion string `json:"tool_version,omitempty"`
 	// Worktree is present only for a --worktree scan.
 	Worktree *WorktreeScope `json:"worktree,omitempty"`
 	// Policy is always serialized; null means no policy was used for the analysis. A policy that was

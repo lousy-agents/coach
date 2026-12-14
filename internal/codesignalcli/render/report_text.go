@@ -35,6 +35,7 @@ func ReportText(report *codesignal.Report) string {
 // terminal.
 func ReportTextWithOptions(report *codesignal.Report, opts TextOptions) string {
 	var b strings.Builder
+	renderToolVersionLine(&b, report)
 	renderReportSummary(&b, report)
 	renderProjectCoverageLine(&b, report)
 	if opts.StrictFlagSkippedUnreadHandlers {
@@ -62,7 +63,7 @@ func renderActiveFindings(b *strings.Builder, report *codesignal.Report) {
 		return
 	}
 
-	renderedSignal := renderFileLocalSignals(b, report.Signals, projectChangeSignalIDs(report.ProjectChanges))
+	renderedSignal := renderFileLocalSignals(b, report.Signals, projectChangeSignalIDs(report.ProjectChanges), report.Scope.AppliedScope)
 	if len(report.ProjectChanges) > 0 {
 		if renderedSignal {
 			b.WriteString("\n")

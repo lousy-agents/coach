@@ -75,9 +75,9 @@ Each signal carries `source_scope`, one of `production`, `test_only`, `unknown`,
 
 ## What you should see
 
-A short text report per signal (`rule_id`, `severity`, `path`, `line`,
-`lifecycle`, `source_scope`, `changed`, `evidence`, why it matters,
-recommendation), or a quiet report if nothing matched. `lifecycle` is `introduced`, `existing`, `resolved`, or `unknown`
+A short text report per signal (`rule_id`, `severity`, `path`, `subject` (the function or symbol, when the signal names one), `line`,
+`lifecycle`, `source_scope` (only when it differs from the applied `--scope`; omitted when unknown), `changed`, `evidence`, why it matters,
+recommendation), or a quiet report if nothing matched. The JSON report always carries `source_scope` on every signal. `lifecycle` is `introduced`, `existing`, `resolved`, or `unknown`
 (and `baseline` under `--baseline`). The text report also prints a `policy:` line when a project policy is selected. `--top` caps findings, not diagnostics: diagnostics still print after the findings. The text report prints each project coverage diagnostic once per code and message, adding `(N occurrences)` when an entry repeats, and the header's `diagnostics:` count is followed by `project diagnostics: N`, the number of project coverage diagnostics of every code, when project coverage carries any. `--format json` keeps one entry per diagnostic, each with its `path` where it has one. Use `--format json` for machine reads.
 
 Diff-mode limits (do not treat these as a clean PR):
@@ -1239,6 +1239,7 @@ change is also a signal, so the withheld ones are already counted in
 Always present on a successful scan:
 
 - `schema_version`: `"1"` when no project policy is selected; `"2"` when discovery or an explicit `--project-config` selects a valid policy.
+- `scope.tool_version`: the `coach` version that produced the report (`dev` for a build without a release version, `unknown` if the build recorded none). It is distinct from `schema_version`, which versions the report shape. The text report opens with the same value as a `coach <version>` line.
 - `scope`, `summary`, `signals`, `diagnostics`, `coverage`, `incomplete_causes`.
 
 Present only when `--min-severity` or `--top` was supplied: `signals_withheld`
