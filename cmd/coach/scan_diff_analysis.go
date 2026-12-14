@@ -22,6 +22,10 @@ func runDiffAnalysis(dir string, f codesignalFlags, stdin, stderr *os.File, port
 	view := worktreeViewFor(status, f)
 	project, typeScriptTestPatterns, diags, opErr := prepareScanProjectAnalysis(dir, headSHA, f, status, view, stdin, stderr, ports)
 	if opErr != nil {
+		// A source snapshot that cannot be read is reported ahead of the policy, as it was before the policy's patterns fed the scope.
+		if _, err := scopeDiffSelection(dir, headSHA, f, view, scopedDiff{files: selected, diagnostics: diagnostics, continuity: continuity}, nil); err != nil {
+			return nil, err
+		}
 		return nil, opErr
 	}
 	scoped, err := scopeDiffSelection(dir, headSHA, f, view, scopedDiff{files: selected, diagnostics: diagnostics, continuity: continuity}, typeScriptTestPatterns)

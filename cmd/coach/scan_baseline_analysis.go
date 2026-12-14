@@ -21,6 +21,10 @@ func runBaselineAnalysis(dir string, f codesignalFlags, stdin, stderr *os.File, 
 	view := worktreeViewFor(status, f)
 	project, typeScriptTestPatterns, diags, opErr := prepareScanProjectAnalysis(dir, revisionSHA, f, status, view, stdin, stderr, ports)
 	if opErr != nil {
+		// A source snapshot that cannot be read is reported ahead of the policy, as it was before the policy's patterns fed the scope.
+		if _, err := scopeBaselineSelection(dir, revisionSHA, f, view, discovered, coverage, nil); err != nil {
+			return nil, err
+		}
 		return nil, opErr
 	}
 	scoped, err := scopeBaselineSelection(dir, revisionSHA, f, view, discovered, coverage, typeScriptTestPatterns)
