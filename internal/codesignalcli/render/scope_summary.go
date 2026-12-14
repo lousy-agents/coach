@@ -14,6 +14,8 @@ func renderReportSummary(b *strings.Builder, report *codesignal.Report) {
 		return
 	}
 	renderDiffSummary(b, report)
+	renderComparisonLine(b, report.Scope)
+	renderFilteredExplanation(b, report)
 	renderPolicyDisclosure(b, report)
 	renderWorktreeLine(b, report)
 }
@@ -33,6 +35,24 @@ func renderDiffSummary(b *strings.Builder, report *codesignal.Report) {
 
 	fmt.Fprintf(b, "files analyzed: %d, active signals: %s, diagnostics: %d%s\n",
 		report.Summary.FilesAnalyzed, activeSignalsCount(report), len(report.Diagnostics), projectDiagnosticsClause(report))
+}
+
+// renderComparisonLine names both ends of a --base comparison. The report carries the resolved merge base but not the
+// ref the user asked for, so the line says "merge base" rather than naming a ref it does not have.
+func renderComparisonLine(b *strings.Builder, scope codesignal.Scope) {
+	if scope.Base == "" || scope.Revision == "" {
+		return
+	}
+	fmt.Fprintf(b, "comparing %s (merge base) to %s\n", scope.Base, scope.Revision)
+}
+
+func renderFilteredExplanation(b *strings.Builder, report *codesignal.Report) {
+	if report.Coverage == nil || report.Scope.AppliedScope == "all" {
+		return
+	}
+	if filtered := sumCoverageGroups(report.Coverage.Excluded); filtered > 0 {
+		fmt.Fprintf(b, "filtered: %d files were excluded by scope and not analyzed; they are itemised under Coverage below\n", filtered)
+	}
 }
 
 func renderBaselineSummary(b *strings.Builder, report *codesignal.Report) {
