@@ -45,8 +45,13 @@ func runCodesignalScan(dir string, f codesignalFlags, stdin, stdout, stderr *os.
 }
 
 func runOneScan(dir string, f codesignalFlags, stdin, stderr *os.File, ports scanPorts) (*codesignal.Report, error) {
+	analyze := runDiffAnalysis
 	if f.baseline {
-		return runBaselineAnalysis(dir, f, stdin, stderr, ports)
+		analyze = runBaselineAnalysis
 	}
-	return runDiffAnalysis(dir, f, stdin, stderr, ports)
+	report, err := analyze(dir, f, stdin, stderr, ports)
+	if report != nil {
+		report.Scope.ToolVersion = version
+	}
+	return report, err
 }
