@@ -52,7 +52,7 @@ func scopePolicyRepo(policies ...scopePolicyFile) (repo, base string) {
 
 // scopePolicyNormalized replaces the commit identifiers of a scan's text with the placeholders the golden files use.
 func scopePolicyNormalized(text, head, base string) string {
-	replacer := strings.NewReplacer(head, "{head}", head[:12], "{head12}", base[:12], "{base12}")
+	replacer := strings.NewReplacer(head, "{head}", base, "{base}", head[:12], "{head12}", base[:12], "{base12}")
 	return replacer.Replace(text)
 }
 
