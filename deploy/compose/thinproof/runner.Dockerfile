@@ -9,6 +9,6 @@ WORKDIR /src
 COPY . .
 RUN CGO_ENABLED=0 go build -mod=vendor -o /out/thinproof-runner ./cmd/thinproof-runner
 
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM alpine:3.25@sha256:5cae533270ab7301a6d13ec3c452b0c9e5b5072dd042cd66a03b3d870b7ee0f1
 COPY --from=build /out/thinproof-runner /usr/local/bin/thinproof-runner
 ENTRYPOINT ["/usr/local/bin/thinproof-runner"]
