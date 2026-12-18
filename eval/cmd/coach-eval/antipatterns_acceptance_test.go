@@ -355,6 +355,7 @@ var _ = Describe("coach-eval antipatterns (#871)", func() {
 		covered := coveredFixtureIDs(table)
 		Expect(covered).To(HaveKey("dependency-rule-breach"))
 		Expect(covered).To(HaveKey("skipped-layer"))
+		Expect(covered).To(HaveKey("sql-sink-shapes-bypass"))
 		Expect(covered).To(HaveKey("arrow-code"))
 		Expect(covered).To(HaveKey("spaghetti-conditional"))
 		Expect(covered).To(HaveKey("god-file"))
@@ -386,6 +387,16 @@ var _ = Describe("coach-eval antipatterns (#871)", func() {
 		Expect(expect.Note).To(ContainSubstring("--fail-on-incomplete-coverage"))
 	})
 
+	It("records the passed-function-value fixture as a known miss on a complete scan, with the bound named in its expect.json", func() {
+		content, err := os.ReadFile(filepath.Join(repositoryRoot(), "eval", "fixtures", "antipatterns", "passed-function-value-bypass", "expect.json"))
+		Expect(err).NotTo(HaveOccurred())
+		var expect struct {
+			Note string `json:"note"`
+		}
+		Expect(json.Unmarshal(content, &expect)).To(Succeed())
+		Expect(expect.Note).To(ContainSubstring("project_layer_bypass_function_value_passed_not_followed"))
+	})
+
 	It("lists the anti-patterns Coach has no rule for as not_covered, and counts none of them as a pass", func() {
 		root := filepath.Join(repositoryRoot(), "eval", "fixtures", "antipatterns")
 
@@ -393,7 +404,7 @@ var _ = Describe("coach-eval antipatterns (#871)", func() {
 
 		Expect(outcome.exitCode).To(Equal(0), outcome.stderr)
 		table := decodeTable(outcome.stdout)
-		Expect(table.Summary.NotCovered).To(ConsistOf("bypass-without-required-layer", "global-mutable-state", "god-struct", "structure-react-orchestration-density"))
+		Expect(table.Summary.NotCovered).To(ConsistOf("bypass-without-required-layer", "global-mutable-state", "god-struct", "passed-function-value-bypass", "structure-react-orchestration-density"))
 		expectKnownMissesSilent(table)
 		Expect(table.Summary.Pass).To(Equal(18), "eighteen covered fixtures pass; the known misses are not among them")
 	})

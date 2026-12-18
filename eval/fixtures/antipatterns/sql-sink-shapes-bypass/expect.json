@@ -1,0 +1,27 @@
+{
+  "id": "sql-sink-shapes-bypass",
+  "name": "Layer bypass through database/sql QueryRow, Prepare and *sql.Stmt (#1222)",
+  "source": "Layer bypass in a layered architecture, through database/sql call shapes that the sink registry once did not pin: a handler reads one row with QueryRow, prepares a statement, or runs a prepared statement, past the layer that owns the rules. Each shape was a silent miss: coverage stayed complete and no finding was reported. Third-party drivers (pgx, sqlx) remain a named known gap and have no row here",
+  "seed": "none (Coach's own policy does not set required_layer)",
+  "status": "covered",
+  "expect": {
+    "bad": [
+      {
+        "rule_id": "architecture.layer_bypass",
+        "path": "internal/handler/shapes.go",
+        "subject": "architecture.layer_bypass:service:example.com/shapes/internal/handler.Prepare->(*database/sql.DB).Prepare"
+      },
+      {
+        "rule_id": "architecture.layer_bypass",
+        "path": "internal/handler/shapes.go",
+        "subject": "architecture.layer_bypass:service:example.com/shapes/internal/handler.ReadOne->(*database/sql.DB).QueryRow"
+      },
+      {
+        "rule_id": "architecture.layer_bypass",
+        "path": "internal/handler/shapes.go",
+        "subject": "architecture.layer_bypass:service:example.com/shapes/internal/handler.RunPrepared->(*database/sql.Stmt).Exec"
+      }
+    ],
+    "good": "none"
+  }
+}

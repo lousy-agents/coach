@@ -74,7 +74,7 @@ As in PREV_TAG: local CLI preview, no hosted deployment, no web UI.
 ## Binaries
 
 GoReleaser publishes archives for macOS (darwin_arm64, darwin_x86_64), Linux
-(linux_x86_64), and Windows (windows_x86_64), plus checksums.txt and its cosign
+(linux_arm64, linux_x86_64), and Windows (windows_x86_64), plus checksums.txt and its cosign
 signature bundle (checksums.txt.bundle).
 
 ## Related

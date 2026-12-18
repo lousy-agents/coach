@@ -2,6 +2,7 @@ package render
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/lousy-agents/coach/pkg/codesignal"
 )
@@ -40,6 +41,9 @@ func IncompleteCauses(report *codesignal.Report) []string {
 		for _, cause := range baseCoverageCauses(report) {
 			causes = append(causes, fmt.Sprintf("base %s: %s", shortRevision(report.Scope.Base), cause))
 		}
+	}
+	if unread := codesignal.UnreadSourcePaths(report); len(unread) > 0 {
+		causes = append(causes, "source not analyzed: "+strings.Join(unread, ", "))
 	}
 	if len(causes) > 0 || !codesignal.RequiredCoverageIncomplete(report) {
 		return causes

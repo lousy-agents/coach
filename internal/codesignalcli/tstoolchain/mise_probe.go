@@ -54,7 +54,7 @@ func MiseProbeEnv() []string {
 		"PATH=" + os.Getenv("PATH"),
 		"HOME=" + os.Getenv("HOME"),
 	}
-	for _, key := range []string{"MISE_DATA_DIR", "MISE_CONFIG_DIR"} {
+	for _, key := range []string{"MISE_DATA_DIR", "MISE_CONFIG_DIR", "XDG_DATA_HOME", "XDG_CONFIG_HOME"} {
 		if value := os.Getenv(key); value != "" {
 			env = append(env, key+"="+value)
 		}
