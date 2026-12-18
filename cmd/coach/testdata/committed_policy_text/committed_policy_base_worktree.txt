@@ -1,6 +1,7 @@
 scope: production, filtered: 0, files analyzed: 1, active signals: 0, diagnostics: 2, project diagnostics: 1
 policy: .lousy-agents/coach.json (pcfg_24ee6328b822), same as HEAD.
 worktree: no uncommitted changes on revision {head12}, compared with merge-base {base12}.
+project diagnostics: notes the project model recorded while building (e.g. unresolved imports, skipped files, limits); grouped by code under Project coverage below: project_roots_empty 1
 project coverage: INCOMPLETE; the project results below may be partial
   not evaluated: architecture.layer_bypass, architecture.layer_violation
   cause: project_roots_empty: the policy's roots [.] hold no Go module: no go.mod sits at or under them; roots_seen=0, files_seen=0; the Go project analysis saw nothing

@@ -64,7 +64,7 @@ func (a *goSourceAnalysis) add(
 		return
 	}
 	if result.err != nil {
-		a.skipped = a.skipped || a.isFirstParty(f)
+		a.skipped = a.skipped || (a.isFirstParty(f) && !excludedByBuildIgnore(source.content))
 		code := DiagFileUnavailable
 		if errors.Is(result.err, semantics.ErrSyntax) {
 			code = DiagFileSyntaxError
