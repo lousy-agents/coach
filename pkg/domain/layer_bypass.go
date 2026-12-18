@@ -1,7 +1,7 @@
 package domain
 
 // LayerBypassAlgorithm identifies the Go layer-bypass traversal.
-const LayerBypassAlgorithm = "go-layer-bypass-registry@4"
+const LayerBypassAlgorithm = "go-layer-bypass-registry@5"
 
 // TSLayerBypassAlgorithm identifies the TypeScript layer-bypass traversal.
 const TSLayerBypassAlgorithm = "ts-layer-bypass-registry@1"
@@ -29,6 +29,15 @@ const (
 	// Message names the function that makes the call and the first source, by
 	// name, that reaches it.
 	DiagLayerBypassFunctionValueNotFollowed = "project_layer_bypass_function_value_not_followed"
+	// DiagLayerBypassFunctionValuePassedNotFollowed names a call that hands a
+	// function value to a callee outside the analysed packages (a literal, a
+	// named function or a method value), made by a function a source reaches on
+	// the search graph, where the handed function reaches a sink on that graph.
+	// The callee is not walked, so a bypass through it is not ruled out; it is
+	// a stated bound and leaves Coverage.Complete as it was. A call whose handed
+	// function reaches no sink raises nothing. Path and Message are as for
+	// DiagLayerBypassFunctionValueNotFollowed.
+	DiagLayerBypassFunctionValuePassedNotFollowed = "project_layer_bypass_function_value_passed_not_followed"
 	// DiagLayerBypassNoSources marks a search whose source walk read every root
 	// and found no route handler, so no path was searched and Coverage.Complete
 	// is false: an empty result would otherwise read as a program with no bypass.
