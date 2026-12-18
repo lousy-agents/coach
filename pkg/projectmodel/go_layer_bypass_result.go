@@ -16,6 +16,7 @@ func assembleLayerBypassResult(loaded *loadedGoSnapshot, callGraph CallGraphResu
 	}
 
 	diagnostics = append(diagnostics, search.functionValues.diagnostics()...)
+	diagnostics = append(diagnostics, search.passedValues.diagnostics()...)
 	noSources := searchedNoSource(sources, sourcesComplete, loaded.programsBuilt(), opts.RequiredLayer)
 	if noSources {
 		diagnostics = append(diagnostics, Diagnostic{Code: DiagLayerBypassNoSources})
