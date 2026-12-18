@@ -67,7 +67,7 @@ func (c tsConfig) matchesInclude(path string) bool {
 	if len(c.Include) > 0 {
 		return matchesAnyIncludeSpec(path, c.Include)
 	}
-	return c.Files == nil
+	return c.Files == nil && includeGlobMatch("**/*", path)
 }
 
 // UnmarshalJSON accepts an extends that is a string or an array of strings; any other shape leaves Extends empty
