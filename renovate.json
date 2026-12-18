@@ -48,7 +48,7 @@
             ]
         },
         {
-            "description": "Bump mise.toml min_version and every workflow jdx/mise-action version together",
+            "description": "Bump every workflow jdx/mise-action version together (mise.toml min_version is a hand-maintained floor, not tracked)",
             "matchPackageNames": ["jdx/mise"],
             "groupName": "jdx/mise"
         },
@@ -105,19 +105,7 @@
             "versioningTemplate": "node"
         },
         {
-            "description": "Track mise minimum version in mise.toml (custom manager because the native mise manager is disabled above)",
-            "customType": "regex",
-            "managerFilePatterns": [
-                "/(^|/)mise\\.toml$/"
-            ],
-            "matchStrings": [
-                "min_version\\s*=\\s*\"(?<currentValue>[^\"]+)\""
-            ],
-            "depNameTemplate": "jdx/mise",
-            "datasourceTemplate": "github-releases"
-        },
-        {
-            "description": "Track jdx/mise-action version pins across workflows so they bump with mise.toml min_version",
+            "description": "Track jdx/mise-action version pins across workflows (mise.toml min_version is a hand-maintained floor)",
             "customType": "regex",
             "managerFilePatterns": [
                 "/(^|/)\\.github/workflows/[^/]+\\.ya?ml$/"
