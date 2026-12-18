@@ -23,8 +23,8 @@ var _ = Describe("the CLI contract names each source_scope value and each covera
 		Expect(scopeSectionText()).To(ContainSubstring("Each signal carries `source_scope`, one of `production`, `test_only`, `unknown`, or `excluded`."))
 	})
 
-	It("says coverage.excluded groups the files left out by reason (test_only or excluded) and by language", func() {
-		Expect(scopeSectionText()).To(ContainSubstring("`coverage.excluded` counts the files left out of the analysis, grouped by `reason` (`test_only` or `excluded`) and by `language`."))
+	It("says coverage.excluded groups the files left out by reason (test_only, excluded or vendored) and by language", func() {
+		Expect(scopeSectionText()).To(ContainSubstring("`coverage.excluded` counts the files left out of the analysis, grouped by `reason` (`test_only`, `excluded` or `vendored`) and by `language`."))
 	})
 
 	It("says where excluded applies under --build-target, and what a Go file without one is", func() {
