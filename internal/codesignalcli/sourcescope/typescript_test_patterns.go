@@ -26,13 +26,16 @@ func isTypeScriptTest(filePath string, extra []string) bool {
 }
 
 // isTypeScriptTestPath reports whether a repository-relative TypeScript or TSX path names a test by convention:
-// a *.test.ts(x|mts|cts) or *.spec.ts(x|mts|cts) file, or any file under a __tests__ or __mocks__ directory. It holds whatever the
-// tsconfig selects, because a tsconfig is a compilation boundary and says nothing about which files are tests.
+// a *.test, *.spec or *.cy (Cypress) file with a ts, tsx, mts or cts extension, or any file under a __tests__ or __mocks__ directory.
+// A segment counts only when a runner selects it by default, so *.e2e.ts, *.stories.ts and *.bench.ts stay first-party source.
+// It holds whatever the tsconfig selects, because a tsconfig is a compilation boundary and says nothing about which files are tests.
 func isTypeScriptTestPath(filePath string) bool {
 	name := path.Base(filePath)
-	for _, suffix := range []string{".test.ts", ".test.tsx", ".test.mts", ".test.cts", ".spec.ts", ".spec.tsx", ".spec.mts", ".spec.cts"} {
-		if strings.HasSuffix(name, suffix) {
-			return true
+	for _, runner := range []string{"test", "spec", "cy"} {
+		for _, extension := range []string{"ts", "tsx", "mts", "cts"} {
+			if strings.HasSuffix(name, "."+runner+"."+extension) {
+				return true
+			}
 		}
 	}
 	directories := strings.Split(path.Dir(filePath), "/")
