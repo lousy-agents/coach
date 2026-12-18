@@ -6,6 +6,9 @@ import (
 )
 
 func classifySourceFile(file gitrepo.SelectedFile, goProduction map[string]bool, buildTarget string, configs tsConfigSet, hasTSConfig bool, typeScriptTestPatterns []string) string {
+	if isVendoredPath(file.Language, file.Path) {
+		return Vendored
+	}
 	switch file.Language {
 	case semantics.LanguageGo:
 		if goProduction[file.Path] {

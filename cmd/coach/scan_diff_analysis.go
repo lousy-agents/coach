@@ -40,5 +40,6 @@ func runDiffAnalysis(dir string, f codesignalFlags, stdin, stderr *os.File, port
 	if err != nil {
 		return nil, wrapScanAnalysisError(err, dir, headSHA, f.namedPolicy, stderr)
 	}
+	report.Scope.BaseRef = f.base
 	return withScopePolicy(withProjectDiagnostic(report, nil, diags...), project), nil
 }

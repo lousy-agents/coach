@@ -19,6 +19,10 @@ type Coverage struct {
 	Excluded               []CoverageGroup `json:"excluded"`
 }
 
+// CoverageReasonVendored is the Excluded group reason for a file under a dependency directory (Go under vendor,
+// TypeScript and TSX under node_modules) that --scope production leaves out.
+const CoverageReasonVendored = "vendored"
+
 // Counted is a measured count, for a Coverage field.
 func Counted(n int) *int { return &n }
 
