@@ -1,0 +1,89 @@
+name: First-run failure
+description: coach failed or surprised you the first time you ran it
+labels: ["first-run"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: coach version
+      description: Output of `coach --version`, or the release tag you installed.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: OS and architecture
+      description: For example macOS 15 arm64, Ubuntu 24.04 x86_64, Windows 11 x86_64.
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you installed coach
+      options:
+        - mise (github backend)
+        - Release archive
+        - Built from source
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command you ran
+      placeholder: coach codesignal --baseline
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Full output
+      description: Paste stdout, stderr, and the exit code.
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: node
+    attributes:
+      label: Node on PATH
+      description: Whether `node` resolves in the shell you ran coach from.
+      options:
+        - "Yes"
+        - "No"
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: node_version
+    attributes:
+      label: Node version
+      description: Output of `node --version`, if node is on PATH.
+    validations:
+      required: false
+  - type: dropdown
+    id: repo_language
+    attributes:
+      label: Language of the repository you analyzed
+      options:
+        - Go
+        - TypeScript
+        - Go and TypeScript
+        - Other
+    validations:
+      required: false
+  - type: dropdown
+    id: mise
+    attributes:
+      label: mise on PATH
+      options:
+        - "Yes"
+        - "No"
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: false

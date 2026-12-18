@@ -1,0 +1,32 @@
+name: Bug report
+description: coach behaved incorrectly after it was running
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: coach version
+      description: Output of `coach --version`, or the release tag you installed.
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command you ran
+      placeholder: coach codesignal --baseline
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: Paste stdout, stderr, and the exit code.
+      render: text
+    validations:
+      required: true
