@@ -166,7 +166,7 @@ var _ = Describe("coach codesignal names a file it could not parse in the text v
 			stdout, _, _ := runCoachCodesignalRaw(repo, base)
 
 			Expect(string(stdout)).NotTo(ContainSubstring("could not be parsed"), "%s", stdout)
-			Expect(string(stdout)).To(HavePrefix("scope: "), "%s", stdout)
+			Expect(string(stdout)).To(HavePrefix("coach dev\nscope: "), "%s", stdout)
 		})
 	})
 

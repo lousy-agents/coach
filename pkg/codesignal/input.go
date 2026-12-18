@@ -109,11 +109,16 @@ type Input struct {
 
 // Scope identifies the repository and revision range an Input covers.
 type Scope struct {
-	Repository   string `json:"repository,omitempty"`
-	Revision     string `json:"revision,omitempty"`
-	Base         string `json:"base,omitempty"`
+	Repository string `json:"repository,omitempty"`
+	Revision   string `json:"revision,omitempty"`
+	Base       string `json:"base,omitempty"`
+	// BaseRef is the ref --base named; Base is the merge base resolved from it, which differs when the ref is not an
+	// ancestor of the head.
+	BaseRef      string `json:"base_ref,omitempty"`
 	AppliedScope string `json:"applied_scope,omitempty"`
 	Baseline     bool   `json:"baseline,omitempty"`
+	// ToolVersion is the coach build that produced the report; empty when the caller did not set it.
+	ToolVersion string `json:"tool_version,omitempty"`
 	// Worktree is present only for a --worktree scan.
 	Worktree *WorktreeScope `json:"worktree,omitempty"`
 	// Policy is always serialized; null means no policy was used for the analysis. A policy that was

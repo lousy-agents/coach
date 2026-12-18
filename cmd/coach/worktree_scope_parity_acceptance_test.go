@@ -1,6 +1,7 @@
 package main
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 
@@ -88,7 +89,14 @@ func expectSameReportOutcome(committed, worktree parityScan) {
 	ExpectWithOffset(1, worktree.report.Summary).To(Equal(committed.report.Summary))
 	ExpectWithOffset(1, worktree.report.Diagnostics).To(Equal(committed.report.Diagnostics))
 	ExpectWithOffset(1, worktree.report.Coverage).To(Equal(committed.report.Coverage))
-	ExpectWithOffset(1, worktree.text).To(Equal(committed.text))
+	ExpectWithOffset(1, committed.text).To(MatchRegexp(`(?m)^comparing merge base \S+ .*with \S+$`))
+	ExpectWithOffset(1, worktree.text).To(Equal(withoutComparisonLine(committed.text)))
+}
+
+// withoutComparisonLine drops the committed scan's `comparing` line: a --worktree scan leaves that comparison to the
+// worktree line, so the two texts agree on everything else.
+func withoutComparisonLine(text string) string {
+	return regexp.MustCompile(`(?m)^comparing merge base .*\n`).ReplaceAllString(text, "")
 }
 
 const (

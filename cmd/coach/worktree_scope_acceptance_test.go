@@ -70,7 +70,7 @@ var _ = Describe("coach codesignal --worktree says what it read and on which rev
 		sha := strings.TrimSpace(runGitInRepo(repo, "rev-parse", "HEAD"))
 
 		stdout, _, exitCode := runCoachCodesignalBaselineRaw(repo, "--worktree")
-		lines := strings.Split(string(stdout), "\n")
+		lines := strings.Split(string(belowVersionHeader(stdout)), "\n")
 
 		Expect(exitCode).To(Equal(0))
 		Expect(lines[0]).To(Equal("Repository Baseline for revision " + sha + " with working-tree changes (not a diff comparison)"))
@@ -81,7 +81,7 @@ var _ = Describe("coach codesignal --worktree says what it read and on which rev
 		committed := newTempGitRepo()
 		commitFile(committed, "go.mod", goModuleFile)
 		commitFile(committed, "pkg/a.go", "package pkg\n")
-		headline := func(stdout []byte) string { return strings.SplitN(string(stdout), "\n", 2)[0] }
+		headline := func(stdout []byte) string { return strings.SplitN(string(belowVersionHeader(stdout)), "\n", 2)[0] }
 
 		worktreeStdout, _, _ := runCoachCodesignalBaselineRaw(changedRepo(), "--worktree")
 		committedStdout, _, _ := runCoachCodesignalBaselineRaw(committed)
@@ -98,7 +98,7 @@ var _ = Describe("coach codesignal --worktree says what it read and on which rev
 
 		stdout, _, _ := runCoachCodesignalBaselineRaw(repo, "--worktree")
 
-		Expect(strings.Split(string(stdout), "\n")[1]).To(Equal("worktree: no uncommitted changes on revision " + sha + "."))
+		Expect(strings.Split(string(belowVersionHeader(stdout)), "\n")[1]).To(Equal("worktree: no uncommitted changes on revision " + sha + "."))
 	})
 
 	It("names the merge base in a diff scan and puts the worktree line directly under the summary line", func() {
@@ -110,7 +110,7 @@ var _ = Describe("coach codesignal --worktree says what it read and on which rev
 		head := strings.TrimSpace(runGitInRepo(repo, "rev-parse", "HEAD"))
 
 		stdout, _, exitCode := runCoachCodesignalRaw(repo, base, "--worktree")
-		lines := strings.Split(string(stdout), "\n")
+		lines := strings.Split(string(belowVersionHeader(stdout)), "\n")
 
 		Expect(exitCode).To(Equal(0))
 		Expect(lines[1]).To(Equal("worktree: 1 modified, 0 added, 0 deleted, 0 untracked on revision " + head[:12] + ", compared with merge-base " + base[:12] + "."))
@@ -123,7 +123,7 @@ var _ = Describe("coach codesignal --worktree says what it read and on which rev
 		stdout, _, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--worktree")
 
 		Expect(exitCode).To(Equal(0))
-		Expect(strings.Split(string(stdout), "\n")[1]).To(MatchRegexp(`^worktree: 1 modified, 0 added, 0 deleted, 0 untracked on revision [0-9a-f]{12}; configuration read from disk: go\.mod\.$`))
+		Expect(strings.Split(string(belowVersionHeader(stdout)), "\n")[1]).To(MatchRegexp(`^worktree: 1 modified, 0 added, 0 deleted, 0 untracked on revision [0-9a-f]{12}; configuration read from disk: go\.mod\.$`))
 	})
 	When("the scan counts files it discovered", func() {
 		summaryLine := func(stdout []byte, prefix string) string {

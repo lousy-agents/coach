@@ -2,6 +2,7 @@ version: 2
 
 project_name: coach
 
+# The reported coach version relies on GoReleaser's default ldflags, which set -X main.version.
 builds:
   - id: coach
     main: ./cmd/coach
