@@ -65,7 +65,7 @@ Signals are ranked, with `severity` and `rule_id` printed on each: lifecycle gro
 
 Default `--scope` is `production`. `--build-target <pattern>` further limits Go production reachability. It is a no-op under `--scope all`.
 
-Under `--scope production`, a Go file named `*_test.go` is `test_only`. So is a TypeScript or TSX file (`.ts`, `.tsx`, `.mts` or `.cts`) whose name matches `*.test.<ext>` or `*.spec.<ext>` for one of those extensions, or whose path has a `__tests__/` or `__mocks__/` directory, whatever the tsconfig selects. Directories such as `test/` or `tests/`, `*.stories.tsx` files and declaration files (`.d.ts`, `.d.mts`, `.d.cts`) are not recognized as tests. Any other TypeScript or TSX file is analyzed: `production` when the root tsconfig selects it, and `unknown` when it does not, or when there is no tsconfig, so a tsconfig that selects nothing (for example `{"files": [], "references": [...]}`) no longer hides every file. `--scope all` analyzes every file. It labels a TypeScript file that matches a test pattern `test_only`, as a Go `_test.go` file is, and every other TypeScript file `unknown`.
+Under `--scope production`, a Go file named `*_test.go` is `test_only`. So is a TypeScript or TSX file (`.ts`, `.tsx`, `.mts` or `.cts`) whose name matches `*.test.<ext>` or `*.spec.<ext>` for one of those extensions, or whose path has a `__tests__/` or `__mocks__/` directory, whatever the tsconfig selects. Directories such as `test/` or `tests/`, `*.stories.tsx` files and declaration files (`.d.ts`, `.d.mts`, `.d.cts`) are not recognized as tests, unless the project policy declares them in [`typescript_test_patterns`](#the-typescript_test_patterns-key). Any other TypeScript or TSX file is analyzed: `production` when the root tsconfig selects it, and `unknown` when it does not, or when there is no tsconfig, so a tsconfig that selects nothing (for example `{"files": [], "references": [...]}`) no longer hides every file. `--scope all` analyzes every file. It labels a TypeScript file that matches a test pattern `test_only`, as a Go `_test.go` file is, and every other TypeScript file `unknown`.
 
 A `tsconfig.json` is evaluated for these labels when it is at most 32 MiB; lists at most 1,000 `include` and `exclude` entries together, and at most 100,000 literal `files` entries totalling at most 16 MiB; and none of its entries is longer than 1,024 bytes. The configs of one scan may list at most 10,000 `include` and `exclude` entries and 400,000 `files` entries together. A config past a limit is not evaluated, as one that cannot be read is not: the files it would select are still analysed and are labelled `unknown`.
 
@@ -495,6 +495,26 @@ copy. `--suggest-project-config` never invents `layers` or `forbidden_imports`.
 Go `--suggest-project-config` writes `.lousy-agents/coach.json` (or the `--output` path) without a prompt and prints it on stdout unless `--output` is given; later scans read the default path. It refuses under `--no-interactive`, a non-empty `CI`, or when stdin is not a terminal (exit `2`, nothing written). Run it in a terminal yourself; redirecting its stdout to a file is fine. TypeScript
 `--suggest-project-config --project-language typescript` is an **interactive
 TTY session** and writes nothing until you confirm. Do not run it unattended.
+
+### The `typescript_test_patterns` key
+
+A policy may name TypeScript and TSX test files that the fixed set misses, such as `e2e/`, `*.e2e.ts` or `*.stories.tsx`, with an optional top-level `typescript_test_patterns`, a list of glob strings:
+
+```json
+{
+  "schema_version": "1",
+  "roots": ["."],
+  "typescript_test_patterns": ["e2e/**", "*.e2e.ts", "**/*.stories.tsx"]
+}
+```
+
+The patterns add to the fixed set (`*.test.<ext>`, `*.spec.<ext>`, `__tests__/` and `__mocks__/`) and never replace it. Without the key, nothing changes. A `.ts`, `.tsx`, `.mts` or `.cts` file that a pattern names is `test_only` under every scope, as a fixed-set match is: `--scope production` leaves it out and counts it in `coverage.excluded`, and `--scope all` analyzes it and labels it `test_only`. The patterns do not apply to Go or JavaScript files.
+
+A pattern that has no `/` matches the file name at any depth, so `*.e2e.ts` matches `src/login.e2e.ts`. A pattern with a `/` matches the whole repository-relative path from the root, so `e2e/**` names the top-level `e2e/` directory and `**/e2e/**` names one at any depth. `*` and `?` stay inside one path segment, and `**` crosses segments.
+
+A pattern must be non-empty, at most 256 bytes, repository-relative, with `/` separators and no backslash, and with no empty, `.` or `..` segment and no leading `!`. A pattern list holds at most 256 unique entries. Any other value is a configuration error (exit `2`, `project_config_invalid`) that names the key, the position and the pattern. Coach versions before this key reject a policy that contains it (exit `2`).
+
+The scan reads the key from the policy it selects, so a scan with no policy selected uses the fixed set. A pattern may not hold `{`, `}`, `[` or `]`: brace and bracket expressions are not supported, and such a pattern is a configuration error.
 
 ### The `language` key
 
