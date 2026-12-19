@@ -142,9 +142,9 @@ Every location is a 0-based byte, row, and column span.
 | `constructor_func` | Go | A constructor-like function, such as `NewX`. |
 | `pointer_return` | Go | A function that returns a pointer. |
 
-`mutates_input` and `toctou_check_then_act` findings set `Evidence`, `Recommendation`, and `Confidence`. A Go `tight_coupling` finding sets `Evidence` and `Recommendation` but not `Confidence`. The TypeScript `tight_coupling`, `constructor_func`, and `pointer_return` findings leave all three empty.
+`mutates_input` and `toctou_check_then_act` findings set `Evidence`, `Recommendation`, and `Confidence`. A Go `tight_coupling` finding sets `Evidence` and `Recommendation` but not `Confidence`. The TypeScript `tight_coupling` finding and the Go `constructor_func` and `pointer_return` findings leave all three empty.
 
-`constructor_func` and `pointer_return` are facts, not problems. `coach codesignal` reports them only when one file has two or more findings of the same kind. A project policy can change that threshold.
+`constructor_func` and `pointer_return` are facts, not problems. `coach codesignal` does not report them one by one. When one file has two or more findings of the same kind, it reports one `low` signal for the file, `structure.constructor_density` or `structure.pointer_return_density`. The released CLI has no flag or policy key that changes this threshold.
 
 The detectors read one file's syntax. They do not track a value copied to another variable or passed through another call, so they miss some cases on purpose rather than guess. In Go, `toctou_check_then_act` also misses a renamed `os`, `errors`, or `fs` import. The Go `tight_coupling` detector does follow a renamed import, because it matches calls by import path. The [package doc](./doc.go) lists the forms that `mutates_input` and `toctou_check_then_act` do not catch.
 
@@ -154,7 +154,7 @@ The detectors read one file's syntax. They do not track a value copied to anothe
 
 | Error | Meaning | Is `Result` set? |
 | --- | --- | --- |
-| `ErrSyntax` | The file has syntax errors. Use `errors.As` with `*SyntaxError` to get the issues. | Yes. Partial: `parse_status` and `syntax_errors` only. |
+| `ErrSyntax` | The file has syntax errors. Use `errors.As` with `*SyntaxError` to get the issues. | Yes. Partial: `path`, `language`, `parse_status`, and `syntax_errors` only. |
 | `ErrEmptyContent` | `Content` is empty. | No |
 | `ErrUnsupportedLanguage` | The language is not Go, TypeScript, or TSX, or it is not in `AnalyzerOptions.Languages`. | No |
 | `ErrFileTooLarge` | `Content` is larger than `MaxFileBytes` (2 MiB by default). | No |
