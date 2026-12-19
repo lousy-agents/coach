@@ -40,18 +40,19 @@ var _ = Describe("ts-project-backend-acceptance wiring", func() {
 		})
 
 		It("scopes the shards to the labeled specs across both packages that need the real compiler", func() {
-			var commands []string
+			var packages []string
 			for _, shard := range tsProjectBackendShards {
-				commands = append(commands, shardCommand(toml, shard))
+				command := shardCommand(toml, shard)
+				packages = append(packages, packageArguments(command)...)
+				Expect(ginkgoFlagValues(command, "label-filter")).To(Equal([]string{"ts-project-backend"}),
+					"-test.run=Acceptance alone would also run the specs that already skip gracefully without Node -- fail-on-empty below is what proves this filter still matches something: "+shard)
+				cli, _, _ := ginkgoCommand(command)
+				Expect(cli).To(ContainElement("--fail-on-empty"), "a typo'd or removed Label would otherwise run zero specs and pass: "+shard)
 			}
-			body := strings.Join(commands, "\n")
-			Expect(body).To(ContainSubstring("./cmd/coach/..."))
-			Expect(body).To(ContainSubstring("./internal/codesignalcli -run"),
+			Expect(packages).To(ContainElement("./cmd/coach/..."))
+			Expect(packages).To(ContainElement("./internal/codesignalcli"))
+			Expect(packages).NotTo(ContainElement("./internal/codesignalcli/..."),
 				"only the root codesignalcli package carries ts-project-backend specs; its sub-packages hold none, so fail-on-empty would fail them")
-			Expect(body).To(ContainSubstring("ginkgo.label-filter=ts-project-backend"),
-				"-run Acceptance alone would also run the specs that already skip gracefully without Node -- fail-on-empty below is what proves this filter still matches something")
-			Expect(body).To(ContainSubstring("ginkgo.fail-on-empty"),
-				"a typo'd or removed Label would otherwise run zero specs and pass")
 		})
 
 		It("is reachable from a CI job that installs both Go and Node", func() {
