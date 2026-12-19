@@ -112,17 +112,167 @@ fi
 # — the one step this whole hook exists to perform.
 mise trust mise.toml >/dev/null 2>&1 || echo "mise trust failed; continuing without it" >&2
 
-# Install every tool in [tools]. If the full install fails (e.g. a future
+# Prints the [tools] pin for $1, but only when it is a plain version number:
+# the pin reaches npm, the Go toolchain switch and `mise link`, so anything
+# else is refused.
+tool_pin() {
+  local pin
+  pin="$(sed -n '/^\[tools\]/,/^\[/ s/^'"$1"'[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' mise.toml | head -n1)"
+  [[ "$pin" =~ ^[0-9]+(\.[0-9]+)*$ ]] || return 1
+  printf '%s' "$pin"
+}
+
+# Returns 0 when version $1 satisfies pin $2 the way mise reads a pin: equal,
+# or the pin followed by more dot-separated fields (1.26.50 does not satisfy
+# 1.26.5).
+version_satisfies() {
+  [[ "$1" == "$2" || "$1" == "$2".* ]]
+}
+
+# Prints the version that the tool under root $2 reports for itself. Go is
+# asked with GOROOT unset and GOTOOLCHAIN=local, so that neither an inherited
+# GOROOT nor a toolchain switch answers for a different tree.
+installed_version() {
+  local tool="$1" root="$2" version
+  if [[ "$tool" == go ]]; then
+    version="$(env -u GOROOT GOTOOLCHAIN=local "$root/bin/go" env GOVERSION 2>/dev/null)" || return 1
+    version="${version#go}"
+  else
+    version="$("$root/bin/$tool" --version 2>/dev/null)" || return 1
+  fi
+  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 1
+  printf '%s' "$version"
+}
+
+# Links root $3 into mise as $1@$2, only after the tool there reports a version
+# satisfying the pin, so that a session never runs a tool other than the
+# pinned one under the pinned name.
+link_verified() {
+  local tool="$1" pin="$2" root="$3" version
+  if ! version="$(installed_version "$tool" "$root")" || ! version_satisfies "$version" "$pin"; then
+    echo "$tool at $root does not report a version matching the pin $pin; not linking it." >&2
+    return 0
+  fi
+  if mise link -f "$tool@$pin" "$root" >/dev/null 2>&1; then
+    echo "linked $tool $version from $root for the pin $pin." >&2
+  else
+    echo "mise link of $tool@$pin at $root failed." >&2
+  fi
+}
+
+# Cloud sessions refuse dl.google.com, where mise downloads Go. GOTOOLCHAIN
+# resolves the exact release instead: from the image when the image's Go is that
+# release, otherwise from proxy.golang.org, checked against sum.golang.org
+# unless the environment turns that check off (GOSUMDB=off, GONOSUMDB).
+link_go() {
+  local pin="$1" system_go goroot
+  if ! system_go="$(command -v go 2>/dev/null)"; then
+    echo "no go on PATH to resolve go$pin with; Go stays missing." >&2
+    return 0
+  fi
+  if ! goroot="$(env -u GOROOT GOTOOLCHAIN="go$pin" "$system_go" env GOROOT)" || [[ -z "$goroot" ]]; then
+    echo "could not resolve go$pin through the Go toolchain proxy; Go stays missing, and $system_go is not the pinned Go." >&2
+    return 0
+  fi
+  link_verified go "$pin" "$goroot"
+}
+
+# Prints the newest version of npm package $1 that satisfies pin $2.
+npm_resolve() {
+  local listed
+  # From $HOME, so that a project .npmrc cannot point the lookup at a registry
+  # other than the one the global install uses.
+  listed="$(cd "$HOME" && npm view "$1@$2" version --json 2>/dev/null)" || return 1
+  printf '%s\n' "$listed" | grep -oE '"[0-9]+\.[0-9]+\.[0-9]+"' | tr -d '"' | sort -V | tail -n1 | grep .
+}
+
+# Cloud sessions refuse the GitHub release API that mise resolves pnpm and bun
+# through. npm publishes both, and npm checks each tarball against the
+# registry's integrity hash. Install scripts never run: pnpm needs none, and bun
+# comes from its platform package, which ships the binary, rather than the
+# `bun` package, whose install script would fetch it. Each version gets its own
+# folder, so a pin change never reuses another version's files, and a version
+# already installed and working is not installed again.
+link_npm_tool() {
+  local tool="$1" pin="$2" version package prefix root arch
+  if ! version="$(npm_resolve "$tool" "$pin")" || ! version_satisfies "$version" "$pin"; then
+    echo "could not resolve $tool@$pin from the npm registry; $tool stays missing." >&2
+    return 0
+  fi
+  prefix="$HOME/.local/share/mise-npm-fallback/$tool/$version"
+  case "$tool" in
+    pnpm)
+      package="pnpm@$version"
+      root="$prefix"
+      ;;
+    bun)
+      case "$(uname -m)" in
+        x86_64 | amd64) arch=x64 ;;
+        aarch64 | arm64) arch=aarch64 ;;
+        *)
+          echo "no npm build of bun for $(uname -m); bun stays missing." >&2
+          return 0
+          ;;
+      esac
+      package="@oven/bun-linux-$arch@$version"
+      root="$prefix/lib/node_modules/@oven/bun-linux-$arch"
+      ;;
+    *) return 0 ;;
+  esac
+  if ! installed_version "$tool" "$root" >/dev/null; then
+    npm install --global --prefix "$prefix" --ignore-scripts --no-audit --no-fund "$package" >&2 || {
+      echo "npm install of $package failed; $tool stays missing." >&2
+      return 0
+    }
+  fi
+  link_verified "$tool" "$pin" "$root"
+}
+
+# Gives mise each of the tools whose usual download host the cloud network
+# refuses. With "missing" it fills tools mise does not have; with "stale" it
+# only replaces a link that now answers with a version outside its pin.
+link_unreachable_tools() {
+  local mode="$1" tool pin root version
+  for tool in go pnpm bun; do
+    pin="$(tool_pin "$tool")" || continue
+    root="$(mise where "$tool@$pin" 2>/dev/null)" || root=""
+    if [[ -n "$root" ]]; then
+      # A tool mise installed itself is mise's to manage, and its layout is
+      # mise's (aqua puts pnpm at the install root), so only a link is
+      # checked: a link keeps its name when what it points at changes.
+      [[ -L "$root" ]] || continue
+      version="$(installed_version "$tool" "$root")" && version_satisfies "$version" "$pin" && continue
+    elif [[ "$mode" == stale ]]; then
+      continue
+    fi
+    if [[ "$tool" == go ]]; then
+      link_go "$pin"
+    else
+      link_npm_tool "$tool" "$pin"
+    fi
+  done
+}
+
+install_log="${XDG_STATE_HOME:-$HOME/.local/state}/coach/setup-mise-install.log"
+{ mkdir -p "$(dirname "$install_log")" && : >>"$install_log"; } 2>/dev/null || install_log=/dev/null
+
+# Install every tool in [tools]. When that fails, first give mise the tools a
+# blocked network kept out, then retry; if that still fails (e.g. a future
 # optional tool), fall back to the tools every coach session needs so one bad
 # pin cannot leave the session with no Go or Node at all.
-if ! mise install >/dev/null 2>&1; then
-  echo "mise install did not complete for every tool; installing go and node." >&2
-  # Best-effort for the same reason as `mise trust` above: an unguarded failure
-  # here aborts before the PATH export below, which would leave the session with
-  # no PATH entry at all — strictly worse than the partial toolchain this
-  # fallback exists to salvage.
-  mise install go node >/dev/null 2>&1 ||
-    echo "mise install go node failed; the session toolchain may be incomplete." >&2
+if mise install >"$install_log" 2>&1; then
+  link_unreachable_tools stale
+else
+  link_unreachable_tools missing
+  if ! mise install >>"$install_log" 2>&1; then
+    echo "mise install did not complete for every tool (output in $install_log); installing go and node." >&2
+    # Best-effort for the same reason as `mise trust` above: an unguarded failure
+    # here aborts before the PATH export below, which would leave the session
+    # with no PATH entry at all — strictly worse than the partial toolchain this
+    # fallback exists to salvage.
+    mise install go node >>"$install_log" 2>&1 ||
+      echo "mise install go node failed; the session toolchain may be incomplete." >&2
+  fi
 fi
 
 if [[ -n "${CLAUDE_ENV_FILE:-}" ]]; then
