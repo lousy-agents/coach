@@ -143,11 +143,14 @@ description = "Run the real TS sidecar integration specs (verify already ran the
 depends = ["project-sidecar-build"]
 run = "go test -race ./pkg/projectmodel/... -run Acceptance -ginkgo.label-filter=ts-sidecar-integration -ginkgo.fail-on-empty"
 
-# Split into shards because the labelled specs are ~1,400 CPU-bound specs that Ginkgo runs one after another in one
-# process, which took 17-21 minutes in CI. CI runs each shard on its own runner (the matrix in ci.yml); mise runs them
-# side by side locally, which on a 4-core machine is no faster than serial. The layer and project shards focus on
-# file-name prefixes and the rest shard skips exactly those, so each spec file runs in one shard; a validationtasks spec
-# checks that partition.
+# Split into shards because the labelled specs are ~1,400 specs that each spawn coach, git and node, which took 17-29
+# minutes in one serial process. CI runs each shard on its own runner (the matrix in ci.yml). Each shard runs its specs
+# under the ginkgo CLI with -p, one process per core GOMAXPROCS reports: in one process a spec keeps about one core busy,
+# and on 4 cores 4 processes ran a 52-spec layer file in 53 s against 124 s serially. The CLI starts each test binary with
+# --test.timeout=0, so --timeout is the limit; -test.run=Acceptance after `--` keeps the plain Test functions out, as
+# go test's -run did; --keep-going lets internal/codesignalcli run after a cmd/coach failure. The layer and project
+# shards focus on file-name prefixes and the rest shard skips exactly those, so each spec file runs in one shard; a
+# validationtasks spec checks that partition.
 [tasks.ts-project-backend-acceptance]
 description = "Run cmd/coach and internal/codesignalcli's TS-dependent acceptance specs (coach#326 Task 3's remaining CI gap) against this repo's own installed js/semantics TypeScript compiler, as three parallel shards"
 depends = ["ts-project-backend-shard-layer", "ts-project-backend-shard-project", "ts-project-backend-shard-rest"]
@@ -155,17 +158,17 @@ depends = ["ts-project-backend-shard-layer", "ts-project-backend-shard-project",
 [tasks.ts-project-backend-shard-layer]
 description = "ts-project-backend-acceptance shard: cmd/coach's ts_layer_bypass_ spec files"
 depends = ["js-install"]
-run = "go test -race -timeout 35m ./cmd/coach/... -run Acceptance -ginkgo.label-filter=ts-project-backend -ginkgo.fail-on-empty -ginkgo.focus-file=ts_layer_bypass_"
+run = "go tool ginkgo --race -p --keep-going --timeout=35m --fail-on-empty --label-filter=ts-project-backend --focus-file=ts_layer_bypass_ ./cmd/coach/... -- -test.run=Acceptance"
 
 [tasks.ts-project-backend-shard-project]
 description = "ts-project-backend-acceptance shard: cmd/coach's project_ and unsupported_typescript_ spec files"
 depends = ["js-install"]
-run = "go test -race -timeout 35m ./cmd/coach/... -run Acceptance -ginkgo.label-filter=ts-project-backend -ginkgo.fail-on-empty -ginkgo.focus-file=/project_ -ginkgo.focus-file=/unsupported_typescript_"
+run = "go tool ginkgo --race -p --keep-going --timeout=35m --fail-on-empty --label-filter=ts-project-backend --focus-file=/project_ --focus-file=/unsupported_typescript_ ./cmd/coach/... -- -test.run=Acceptance"
 
 [tasks.ts-project-backend-shard-rest]
 description = "ts-project-backend-acceptance shard: every other cmd/coach spec file, and internal/codesignalcli"
 depends = ["js-install"]
-run = "go test -race -timeout 35m ./cmd/coach/... ./internal/codesignalcli -run Acceptance -ginkgo.label-filter=ts-project-backend -ginkgo.fail-on-empty -ginkgo.skip-file=ts_layer_bypass_ -ginkgo.skip-file=/project_ -ginkgo.skip-file=/unsupported_typescript_"
+run = "go tool ginkgo --race -p --keep-going --timeout=35m --fail-on-empty --label-filter=ts-project-backend --skip-file=ts_layer_bypass_ --skip-file=/project_ --skip-file=/unsupported_typescript_ ./cmd/coach/... ./internal/codesignalcli -- -test.run=Acceptance"
 
 [tasks.foreign-clone-snapshot-acceptance]
 description = "Run the GoReleaser snapshot foreign-repository TypeScript scan (AC-REL-1); not part of ts-project-backend"

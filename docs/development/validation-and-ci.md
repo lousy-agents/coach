@@ -195,9 +195,18 @@ Twelve independent leaf jobs plus a `status` aggregator:
   because the specs assert that the analyzer subtree's file syscalls stay
   inside a frozen allowlist. The task is an aggregator over three shards
   (`ts-project-backend-shard-layer`, `-project`, `-rest`), which CI runs as a
-  three-entry matrix, one runner per shard: the specs are CPU-bound, and the
-  same shards run in parallel on one 4-core runner were no faster than serial.
-  Allow 40 minutes.
+  three-entry matrix, one runner per shard. Each shard runs its specs under
+  the ginkgo CLI that `go.mod` pins as a tool (`go tool ginkgo`), with `-p`:
+  one process per core that `GOMAXPROCS` reports, which follows the runner's
+  CPUs and any cgroup limit. In a single process each spec, which starts
+  `coach`, git and node, keeps about one core busy; on a 4-core machine one
+  52-spec layer file took 124 s serially and 53 s on 4 processes. The CLI
+  starts every test binary with `--test.timeout=0`, so its own `--timeout=35m`
+  bounds each suite; `-- -test.run=Acceptance` keeps the plain `Test`
+  functions out, as `go test -run` did; and `--keep-going` runs
+  `internal/codesignalcli` after a `cmd/coach` failure. The `cmd/coach` suite
+  gives each process a `TMPDIR` of its own, because some specs write fixed
+  names into `$TMPDIR`. Allow 40 minutes.
 - `ts-project-backend-node26` — the same `mise run ts-project-backend-acceptance` task, with a
   `mise.local.toml` written first to pin Node 26. It asserts the resolved major is 26 before
   running, because a mise regression that declined the override would otherwise re-run the
