@@ -23,7 +23,7 @@ var _ = Describe("the CI jobs that run the split test tasks (#920, S5, S6)", fun
 		Expect(verify).To(ContainElement("mise run test-rest-packages"))
 		Expect(jobRunCommands(yml, "verify-coach")).To(Equal([]string{"mise run test-rest-coach"}))
 		Expect(jobRunCommands(yml, "verify-policy")).To(Equal([]string{"mise run test-policy"}))
-		for _, job := range []string{"verify", "verify-coach", "verify-policy"} {
+		for _, job := range leafJobs(yml) {
 			Expect(jobRunCommands(yml, job)).NotTo(ContainElement("mise run test"), job)
 			Expect(jobRunCommands(yml, job)).NotTo(ContainElement("mise run test-rest"), job)
 		}
@@ -70,6 +70,25 @@ var _ = Describe("the CI jobs that run the split test tasks (#920, S5, S6)", fun
 		Entry("verify-policy", "verify-policy", "test-policy"),
 	)
 
+	DescribeTable("runs each part's tests unconditionally, with nothing at the job level that can narrow or skip them, so a green job means its tests ran",
+		func(job, task string) {
+			body := workflowJob(yml, job)
+			Expect(body).NotTo(BeNil())
+			Expect(body).NotTo(HaveKey("if"), "a job-level if can skip the job, and a skipped part is not in status's slow-tier exemption only by luck")
+			Expect(body).NotTo(HaveKey("env"), "a job-level env such as GOFLAGS reaches go test without appearing in the task's command")
+			step := jobStepRunning(body, "mise run "+task)
+			Expect(step).NotTo(BeNil(), "%s has no step running %s", job, task)
+			Expect(step).NotTo(HaveKey("if"), "a skipped step leaves the job green with no test run")
+		},
+		Entry("verify", "verify", "test-rest-packages"),
+		Entry("verify-coach", "verify-coach", "test-rest-coach"),
+		Entry("verify-policy", "verify-policy", "test-policy"),
+	)
+
+	It("runs cmd/coach's non-policy part with no flags beyond the race detector, the timeout and the policy skip, so no filter can narrow it", func() {
+		Expect(restCommands(toml)[1]).To(Equal("go test -race -timeout 25m ./cmd/coach -ginkgo.skip-file=policy_"))
+	})
+
 	DescribeTable("lists each half in status.needs, as every leaf must be (S6)",
 		func(job string) {
 			Expect(needsList(jobBody(yml, "status"))).To(ContainElement(job))
@@ -82,7 +101,8 @@ var _ = Describe("the CI jobs that run the split test tasks (#920, S5, S6)", fun
 var dependsLine = regexp.MustCompile(`(?m)^depends\s*=\s*\[([^\]]*)\]\s*$`)
 
 // dependsList returns the task names of a task body's one-line `depends` array, decoded as TOML basic strings, or
-// nil when the body has no such line: wait_for and depends_post name tasks but do not run them.
+// nil when the body has no such line. Only depends runs its tasks before the aggregator: wait_for runs nothing, and
+// depends_post runs after it.
 func dependsList(body string) []string {
 	match := dependsLine.FindStringSubmatch(body)
 	if match == nil {
@@ -95,4 +115,14 @@ func dependsList(body string) []string {
 		}
 	}
 	return names
+}
+
+// jobStepRunning returns the step of job whose run is run, or nil.
+func jobStepRunning(job map[string]any, run string) map[string]any {
+	for _, step := range jobSteps(job) {
+		if strings.TrimSpace(stringify(step["run"])) == run {
+			return step
+		}
+	}
+	return nil
 }

@@ -182,11 +182,11 @@ Thirteen independent leaf jobs plus a `status` aggregator:
   `verify`'s runner, mise, cache and env. `test-rest` aggregates
   `test-rest-packages` and `test-rest-coach` for a local run. The two ran one
   after the other in `verify` until it was the longest job of a PR run (792–1056 s);
-  in the merge-queue run of 2026-12-19, the other packages took about 280 s of
+  in merge-queue run 50542904415 (2026-12-19), the other packages took about 280 s of
   `test-rest`'s 698 s and `cmd/coach` about 418 s.
 - `verify-policy` — `mise run test-policy`: the `cmd/coach` acceptance specs in
   files named `policy_`, 1,122 of its 2,976, about 43% of its spec time. It has
-  `verify`'s runner, mise, cache and env, so the halves run alike.
+  `verify`'s runner, mise, cache and env, so the parts run alike.
   `test-rest-coach` runs the plain `Test` functions of
   `cmd/coach` and the rest of its specs, with the same pattern as
   `-ginkgo.skip-file`, so each spec runs in exactly one of the two jobs (each

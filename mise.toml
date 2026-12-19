@@ -47,10 +47,10 @@ run = "go test -race -timeout 25m ./..."
 # other package. The two cmd/coach parts share one -ginkgo.focus-file / -ginkgo.skip-file pattern, so each Ginkgo spec
 # runs in exactly one of them, and the policy part names the suite entry point with -run, so the plain Test functions
 # of cmd/coach run once, in test-rest-coach. test-rest runs its two halves side by side for a local run, so it starts two
-# race-enabled go test processes at once. The packages are named, not listed with `go list`, because the timeout specs
+# race-enabled go test processes at once, and mise stops the other half when one fails. The packages are named, not listed with `go list`, because the timeout specs
 # read only commands without shell metacharacters; a validationtasks spec checks the names against `go list ./...`.
 [tasks.test-rest]
-description = "Every package's tests but cmd/coach's policy-named acceptance specs: both halves of the verify jobs"
+description = "Every package's tests but cmd/coach's policy-named acceptance specs: the verify and verify-coach jobs' tasks"
 depends = ["test-rest-packages", "test-rest-coach"]
 
 [tasks.test-rest-packages]
