@@ -34,8 +34,9 @@ func MeasuresFromReport(report []byte) *ReportMeasures {
 			measures.NamingSubject++
 		}
 	}
-	measures.OutsideVendorShare = share(measures.OutsideVendor, measures.Findings)
-	measures.NamingSubjectShare = share(measures.NamingSubject, measures.Findings)
+	if measures.Findings > 0 {
+		measures.setShares()
+	}
 	return measures
 }
 
@@ -48,10 +49,8 @@ func inVendoredTree(path string) bool {
 	return false
 }
 
-func share(part, whole int) *float64 {
-	if whole == 0 {
-		return nil
-	}
-	value := float64(part) / float64(whole)
-	return &value
+func (m *ReportMeasures) setShares() {
+	outside := float64(m.OutsideVendor) / float64(m.Findings)
+	naming := float64(m.NamingSubject) / float64(m.Findings)
+	m.OutsideVendorShare, m.NamingSubjectShare = &outside, &naming
 }
