@@ -139,4 +139,4 @@ The script, why each flag is there, the full exit-code handling, and how to test
 - [Product requirements](./docs/product/prd.md).
 - [Local quickstart](./docs/pilot-local-quickstart.md): the end-user steps for the local CLI.
 - [Local platform lab](./docs/development/local-platform.md): an optional Docker stack that adds agent judgments. It is not the default install.
-- Libraries: [`pkg/semantics`](./docs/cli-codesignal.md#pkgsemantics-quickstart) and `@lousy-agents/coach-semantics`. You do not need them to run `coach`.
+- Libraries: [Go packages](./pkg/README.md), starting with [`pkg/semantics`](./pkg/semantics/README.md), and the Node.js bindings [`@lousy-agents/coach-semantics`](./js/semantics/README.md). You do not need them to run `coach`.
