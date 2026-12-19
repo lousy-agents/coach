@@ -38,6 +38,7 @@ func scanRepository(corpus Corpus, repo Repository, coach, dir string) Repositor
 	run := RunCoach(repo, coach, dir)
 	if run.Failure == "" {
 		result.Statuses = StatusesFromReport(corpus, repo, run.Report)
+		result.Measures = MeasuresFromReport(run.Report)
 		return result
 	}
 	result.CoachExit = run.Exit

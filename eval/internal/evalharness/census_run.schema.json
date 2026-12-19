@@ -35,6 +35,18 @@
               "seed": {"type": "integer"}
             }
           },
+          "measures": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["findings", "outside_vendor", "naming_subject"],
+            "properties": {
+              "findings": {"type": "integer", "minimum": 0},
+              "outside_vendor": {"type": "integer", "minimum": 0},
+              "naming_subject": {"type": "integer", "minimum": 0},
+              "outside_vendor_share": {"type": "number", "minimum": 0, "maximum": 1},
+              "naming_subject_share": {"type": "number", "minimum": 0, "maximum": 1}
+            }
+          },
           "statuses": {
             "type": "array",
             "items": {
