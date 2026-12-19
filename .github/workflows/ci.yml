@@ -92,15 +92,43 @@ jobs:
         run: mise run source-layout-check
 
       - name: test
-        run: mise run test-rest
+        run: mise run test-rest-packages
         env:
           COACH_REQUIRE_REAL_MISE: "1"
 
       - name: test-examples
         run: mise run test-examples
 
-  # The other half of `mise run test` (#920): cmd/coach's acceptance specs in files named policy_*, which `verify`'s
-  # test-rest skips by the same pattern. Same runner, mise, cache and env as `verify`, so the halves run alike.
+  # The cmd/coach half of test-rest: its plain Test functions and every spec outside the policy_ files, in a job of its
+  # own so it runs beside `verify`'s other packages, not after them. Same runner, mise, cache and env as `verify`.
+  verify-coach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: "2026.12.13"
+          install_args: go pnpm bun
+          experimental: true
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
+      - name: test
+        run: mise run test-rest-coach
+        env:
+          COACH_REQUIRE_REAL_MISE: "1"
+
+  # The other half of `mise run test` (#920): cmd/coach's acceptance specs in files named policy_*, which
+  # `verify-coach`'s test-rest-coach skips by the same pattern. Same runner, mise, cache and env as `verify`, so the halves run alike.
   verify-policy:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -419,7 +447,7 @@ jobs:
   # failed leaf still produces a failed status rather than a missing check.
   status:
     if: always()
-    needs: [plan, verify, verify-policy, js-verify, projectmodel-sidecar, ts-project-backend, ts-project-backend-node26, wasm-build, vulncheck, platform-smoke, distro-git, distro-git-policy]
+    needs: [plan, verify, verify-coach, verify-policy, js-verify, projectmodel-sidecar, ts-project-backend, ts-project-backend-node26, wasm-build, vulncheck, platform-smoke, distro-git, distro-git-policy]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
