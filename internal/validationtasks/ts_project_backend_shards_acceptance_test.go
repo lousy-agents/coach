@@ -118,6 +118,8 @@ var _ = Describe("the ts-project-backend acceptance run is split into parallel s
 			"the remainder is the complement of the focused shards only if it skips exactly their patterns")
 		Expect(ginkgoFlagValues(shardCommand(toml, "ts-project-backend-shard-layer"), "skip-file")).To(BeEmpty())
 		Expect(ginkgoFlagValues(shardCommand(toml, "ts-project-backend-shard-project"), "skip-file")).To(BeEmpty())
+		Expect(ginkgoFlagValues(shardCommand(toml, "ts-project-backend-shard-rest"), "focus-file")).To(BeEmpty(),
+			"a focus on the remainder would drop every file the focused shards do not name")
 	})
 
 	It("runs internal/codesignalcli in the remainder shard only, and cmd/coach in all three", func() {
