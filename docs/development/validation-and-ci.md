@@ -108,9 +108,10 @@ COACH_CI_GIT_VERSION=2.43.0 mise exec -- go run ./cmd/acceptance-ci-env -timeout
 ```
 
 The `ts-project-backend` specs need `js/semantics/node_modules`, which CI's job
-installs with `mise run js-install` before it runs them. To run them as that
-job does, install first, then pass the job's own arguments (from the
-`ts-project-backend-acceptance` task in `mise.toml`):
+installs with `mise run js-install` before it runs them. To run the same
+specs under the pinned git, install first, then pass the job's label filter.
+This runs them serially through `go test`, not as the job's three
+`go tool ginkgo -p` shards, so it selects the same specs but takes longer:
 
 ```sh
 mise run js-install
@@ -195,9 +196,19 @@ Twelve independent leaf jobs plus a `status` aggregator:
   because the specs assert that the analyzer subtree's file syscalls stay
   inside a frozen allowlist. The task is an aggregator over three shards
   (`ts-project-backend-shard-layer`, `-project`, `-rest`), which CI runs as a
-  three-entry matrix, one runner per shard: the specs are CPU-bound, and the
-  same shards run in parallel on one 4-core runner were no faster than serial.
-  Allow 40 minutes.
+  three-entry matrix, one runner per shard. Each shard runs its specs under
+  the ginkgo CLI that `go.mod` pins as a tool (`go tool ginkgo`), with `-p`,
+  which takes its process count from `GOMAXPROCS` (all of it up to 4, one
+  fewer above), so it follows the runner's CPUs and any cgroup limit. In a single process each spec, which starts
+  `coach`, git and node, keeps about one core busy; on a 4-core machine one
+  52-spec layer file took 124 s serially and 53 s on 4 processes. The CLI
+  starts every test binary with `--test.timeout=0`, so its own `--timeout=35m`
+  is the limit: one deadline for the whole shard, compiling and every suite
+  included, and a suite that has not finished by then fails; `-- -test.run=Acceptance` keeps the plain `Test`
+  functions out, as `go test -run` did; and `--keep-going` runs
+  `internal/codesignalcli` after a `cmd/coach` failure. The `cmd/coach` suite
+  gives each process a `TMPDIR` of its own, because some specs write fixed
+  names into `$TMPDIR`. Allow 40 minutes.
 - `ts-project-backend-node26` — the same `mise run ts-project-backend-acceptance` task, with a
   `mise.local.toml` written first to pin Node 26. It asserts the resolved major is 26 before
   running, because a mise regression that declined the override would otherwise re-run the
