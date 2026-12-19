@@ -70,23 +70,28 @@ var _ = Describe("the CI jobs that run the split test tasks (#920, S5, S6)", fun
 		Entry("verify-policy", "verify-policy", "test-policy"),
 	)
 
-	DescribeTable("runs each part's tests unconditionally, with nothing at the job level that can narrow or skip them, so a green job means its tests ran",
+	DescribeTable("runs each part's tests unconditionally, with nothing in the job, its test step or the task that can narrow, skip or repeat them, so a green job means its tests ran once",
 		func(job, task string) {
 			body := workflowJob(yml, job)
 			Expect(body).NotTo(BeNil())
-			Expect(body).NotTo(HaveKey("if"), "a job-level if can skip the job, and a skipped part is not in status's slow-tier exemption only by luck")
-			Expect(body).NotTo(HaveKey("env"), "a job-level env such as GOFLAGS reaches go test without appearing in the task's command")
+			Expect(mapKeys(body)).To(ConsistOf("runs-on", "timeout-minutes", "steps"),
+				"if can skip the job, env (GOFLAGS) can narrow go test, strategy can run it twice, continue-on-error can hide it")
 			step := jobStepRunning(body, "mise run "+task)
 			Expect(step).NotTo(BeNil(), "%s has no step running %s", job, task)
-			Expect(step).NotTo(HaveKey("if"), "a skipped step leaves the job green with no test run")
+			Expect(mapKeys(step)).To(ConsistOf("name", "run", "env"), "if can skip the step, continue-on-error can hide it")
+			Expect(step["env"]).To(Equal(map[string]any{"COACH_REQUIRE_REAL_MISE": "1"}), "any other variable, such as GOFLAGS, reaches go test unseen")
+			Expect(taskKeys(toml, task)).To(ConsistOf("description", "run"),
+				"depends runs another part in this job, and env or dir changes what go test runs without appearing in its command")
 		},
 		Entry("verify", "verify", "test-rest-packages"),
 		Entry("verify-coach", "verify-coach", "test-rest-coach"),
 		Entry("verify-policy", "verify-policy", "test-policy"),
 	)
 
-	It("runs cmd/coach's non-policy part with no flags beyond the race detector, the timeout and the policy skip, so no filter can narrow it", func() {
-		Expect(restCommands(toml)[1]).To(Equal("go test -race -timeout 25m ./cmd/coach -ginkgo.skip-file=policy_"))
+	It("runs both parts of test-rest with no flags beyond the race detector, the timeout and the policy skip, so no filter can narrow them", func() {
+		packagesPart, coachPart := restCommands(toml)[0], restCommands(toml)[1]
+		Expect(nonPackageFields(packagesPart)).To(Equal([]string{"go", "test", "-race", "-timeout", "25m"}))
+		Expect(coachPart).To(Equal("go test -race -timeout 25m ./cmd/coach -ginkgo.skip-file=policy_"))
 	})
 
 	DescribeTable("lists each half in status.needs, as every leaf must be (S6)",
@@ -125,4 +130,35 @@ func jobStepRunning(job map[string]any, run string) map[string]any {
 		}
 	}
 	return nil
+}
+
+var tomlKey = regexp.MustCompile(`(?m)^([A-Za-z0-9_-]+)\s*=`)
+
+// taskKeys returns the keys of a mise task's table, comments left out. Continuation lines of a multi-line run array
+// start with a quote, so they are not read as keys.
+func taskKeys(toml, task string) []string {
+	var keys []string
+	for _, match := range tomlKey.FindAllStringSubmatch(taskSteps(toml, task), -1) {
+		keys = append(keys, match[1])
+	}
+	return keys
+}
+
+func mapKeys(value map[string]any) []string {
+	keys := make([]string, 0, len(value))
+	for key := range value {
+		keys = append(keys, key)
+	}
+	return keys
+}
+
+// nonPackageFields returns the fields of command that do not name a package.
+func nonPackageFields(command string) []string {
+	var fields []string
+	for _, field := range strings.Fields(command) {
+		if !strings.HasPrefix(field, "./") {
+			fields = append(fields, field)
+		}
+	}
+	return fields
 }
