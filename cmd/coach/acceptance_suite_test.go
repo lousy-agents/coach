@@ -67,7 +67,8 @@ func TestCoachAcceptance(t *testing.T) {
 
 // Each process gets a TMPDIR of its own, under the one it inherited, because some specs write fixed names into
 // $TMPDIR (a decoy node_modules, a package.json) and remove them after, and under `ginkgo -p` a spec in another process
-// would otherwise scan with those files present. coach and its children inherit it, so their temp files move with it.
+// would otherwise scan with those files present. A coach run started with a nil env inherits it; one started from an
+// environment captured at package init, such as commitEnv, keeps the inherited TMPDIR.
 var _ = BeforeSuite(func() {
 	processTemp, err := os.MkdirTemp("", fmt.Sprintf("coach-acceptance-p%d-*", GinkgoParallelProcess()))
 	Expect(err).NotTo(HaveOccurred())

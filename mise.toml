@@ -145,10 +145,11 @@ run = "go test -race ./pkg/projectmodel/... -run Acceptance -ginkgo.label-filter
 
 # Split into shards because the labelled specs are ~1,400 specs that each spawn coach, git and node, which took 17-29
 # minutes in one serial process. CI runs each shard on its own runner (the matrix in ci.yml). Each shard runs its specs
-# under the ginkgo CLI with -p, one process per core GOMAXPROCS reports: in one process a spec keeps about one core busy,
-# and on 4 cores 4 processes ran a 52-spec layer file in 53 s against 124 s serially. The CLI starts each test binary with
-# --test.timeout=0, so --timeout is the limit; -test.run=Acceptance after `--` keeps the plain Test functions out, as
-# go test's -run did; --keep-going lets internal/codesignalcli run after a cmd/coach failure. The layer and project
+# under the ginkgo CLI with -p, which takes its process count from GOMAXPROCS (all of it up to 4, one fewer above): in one
+# process a spec keeps about one core busy, and on 4 cores 4 processes ran a 52-spec layer file in 53 s against 124 s
+# serially. The CLI starts each test binary with --test.timeout=0, so --timeout is the limit, one deadline for the whole
+# shard, compiling and every suite included; -test.run=Acceptance after `--` keeps the plain Test functions out, as go
+# test's -run did; --keep-going lets internal/codesignalcli run after a cmd/coach failure. The layer and project
 # shards focus on file-name prefixes and the rest shard skips exactly those, so each spec file runs in one shard; a
 # validationtasks spec checks that partition.
 [tasks.ts-project-backend-acceptance]

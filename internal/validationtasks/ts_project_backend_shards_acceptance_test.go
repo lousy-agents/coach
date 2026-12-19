@@ -1,6 +1,7 @@
 package validationtasks
 
 import (
+	"slices"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -50,6 +51,20 @@ var _ = Describe("the ts-project-backend acceptance run is split into parallel s
 			Expect(ginkgoFlagValues(command, "label-filter")).To(Equal([]string{"ts-project-backend"}), shard)
 			Expect(cli).To(ContainElement("--fail-on-empty"), "a shard whose pattern matches nothing must fail, not pass: "+shard)
 			Expect(taskBody(toml, shard)).To(ContainSubstring(`"js-install"`), "each shard copies the installed compiler, so it needs the install first: "+shard)
+		}
+	})
+
+	It("passes the ginkgo CLI nothing but the flags these specs check and package paths, so a --dry-run, a second filter or an --x=false cannot slip in beside them", func() {
+		allowed := []string{"--race", "-p", "--keep-going", "--fail-on-empty"}
+		allowedPrefixes := []string{"--timeout=", "--label-filter=", "--focus-file=", "--skip-file=", "./"}
+		for _, shard := range tsProjectBackendShards {
+			command := shardCommand(toml, shard)
+			Expect(strings.HasPrefix(command, "go tool ginkgo ")).To(BeTrue(), "nothing may run before the CLI, such as an environment assignment: "+shard)
+			cli, _, _ := ginkgoCommand(command)
+			for _, arg := range cli {
+				known := slices.Contains(allowed, arg) || slices.ContainsFunc(allowedPrefixes, func(prefix string) bool { return strings.HasPrefix(arg, prefix) })
+				Expect(known).To(BeTrue(), "an argument these specs do not check: %q in %s", arg, shard)
+			}
 		}
 	})
 

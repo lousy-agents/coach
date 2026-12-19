@@ -196,13 +196,14 @@ Twelve independent leaf jobs plus a `status` aggregator:
   inside a frozen allowlist. The task is an aggregator over three shards
   (`ts-project-backend-shard-layer`, `-project`, `-rest`), which CI runs as a
   three-entry matrix, one runner per shard. Each shard runs its specs under
-  the ginkgo CLI that `go.mod` pins as a tool (`go tool ginkgo`), with `-p`:
-  one process per core that `GOMAXPROCS` reports, which follows the runner's
-  CPUs and any cgroup limit. In a single process each spec, which starts
+  the ginkgo CLI that `go.mod` pins as a tool (`go tool ginkgo`), with `-p`,
+  which takes its process count from `GOMAXPROCS` (all of it up to 4, one
+  fewer above), so it follows the runner's CPUs and any cgroup limit. In a single process each spec, which starts
   `coach`, git and node, keeps about one core busy; on a 4-core machine one
   52-spec layer file took 124 s serially and 53 s on 4 processes. The CLI
   starts every test binary with `--test.timeout=0`, so its own `--timeout=35m`
-  bounds each suite; `-- -test.run=Acceptance` keeps the plain `Test`
+  is the limit: one deadline for the whole shard, compiling and every suite
+  included, and a suite that has not finished by then fails; `-- -test.run=Acceptance` keeps the plain `Test`
   functions out, as `go test -run` did; and `--keep-going` runs
   `internal/codesignalcli` after a `cmd/coach` failure. The `cmd/coach` suite
   gives each process a `TMPDIR` of its own, because some specs write fixed
