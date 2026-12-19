@@ -108,9 +108,10 @@ COACH_CI_GIT_VERSION=2.43.0 mise exec -- go run ./cmd/acceptance-ci-env -timeout
 ```
 
 The `ts-project-backend` specs need `js/semantics/node_modules`, which CI's job
-installs with `mise run js-install` before it runs them. To run them as that
-job does, install first, then pass the job's own arguments (from the
-`ts-project-backend-acceptance` task in `mise.toml`):
+installs with `mise run js-install` before it runs them. To run the same
+specs under the pinned git, install first, then pass the job's label filter.
+This runs them serially through `go test`, not as the job's three
+`go tool ginkgo -p` shards, so it selects the same specs but takes longer:
 
 ```sh
 mise run js-install
