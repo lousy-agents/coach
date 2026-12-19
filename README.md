@@ -133,6 +133,7 @@ The script, why each flag is there, the full exit-code handling, and how to test
 
 ## Learn more
 
+- [Documentation index](./docs/README.md): every guide, reference, and design document, grouped by what you want to do.
 - [CLI contract](./docs/cli-codesignal.md): every flag, report ranking and narrowing, exit codes, JSON schema, diff mode (`--base`), and rule IDs.
 - [Project policy](./docs/cli-codesignal.md#project-policy): declare layers and forbidden imports, and what Coach reports when a policy is missing or invalid.
 - [TypeScript setup](./docs/cli-codesignal.md#typescript-project-readiness): readiness checks, `--prepare-compiler`, and unattended runs.
