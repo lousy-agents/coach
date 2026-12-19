@@ -88,7 +88,7 @@ settings.ts: 2 functions, max nesting 2
   line 10  toctou_check_then_act  path
 ```
 
-`applyDefaults` changes the object its caller passed in. `loadSettings` checks that the file exists and then reads it, and another process can remove the file between the two calls. Each finding also has `evidence`, `recommendation`, and `confidence` fields.
+`applyDefaults` changes the object its caller passed in. `loadSettings` checks that the file exists and then reads it, and another process can remove the file between the two calls. Both of these findings also have `evidence`, `recommendation`, and `confidence` fields. Some other kinds leave those fields out. The [finding table](../../pkg/semantics/README.md#findings) says which.
 
 ## What you get back
 
@@ -101,7 +101,8 @@ The [`pkg/semantics` README](../../pkg/semantics/README.md#what-a-result-holds) 
 | Export | What it does |
 | --- | --- |
 | `createAnalyzer(options?)` | Starts an analyzer. `options.languages` limits it to `"go"`, `"typescript"`, or `"tsx"`. `options.maxFileBytes` caps input size, which is 2 MiB by default. Invalid options reject at once. |
-| `analyzer.analyzeBytes({ path, language, content })` | Analyzes one file. `content` is a `string` or `Uint8Array`. `path` is a label: it is copied into the result and never opened. |
+| `analyzer.analyzeBytes({ path, language, content, timeoutMs })` | Analyzes one file. `content` is a `string` or `Uint8Array`. `path` is optional. It is copied into the result and never opened. `timeoutMs` is optional and limits how long the analysis can run. When the time runs out, the call fails with `kind: "canceled"`. |
+| `createAnalyzerWithBackend(backend, options?)` | Starts an analyzer on a `Backend` that you supply, such as a fake in a test. Most callers use `createAnalyzer`. |
 | `analyzer.dispose()` | Releases the analyzer. Call it when you are done, or the backend process keeps Node running. |
 | `languageForExtension(ext)` | Maps `.go`, `.ts`, `.mts`, `.cts`, or `.tsx` to a language. Returns `undefined` for other extensions. |
 | `SemanticsError` | The error that `analyzeBytes` and `createAnalyzer` throw. Read its `kind`. |

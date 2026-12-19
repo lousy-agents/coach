@@ -104,7 +104,7 @@ testdata/cache.go: 2 functions, max nesting 2
   line 13  toctou_check_then_act  path
 ```
 
-`Touch` changes its caller's value through a pointer, and nothing in its signature says so. `Load` checks that the file exists and then reads it, and another process can remove the file between those two steps. Each finding also carries `Evidence`, a `Recommendation`, and a `Confidence`:
+`Touch` changes its caller's value through a pointer, and nothing in its signature says so. `Load` checks that the file exists and then reads it, and another process can remove the file between those two steps. Both of these findings also carry `Evidence`, a `Recommendation`, and a `Confidence`:
 
 ```json
 {
@@ -142,9 +142,11 @@ Every location is a 0-based byte, row, and column span.
 | `constructor_func` | Go | A constructor-like function, such as `NewX`. |
 | `pointer_return` | Go | A function that returns a pointer. |
 
-`constructor_func` and `pointer_return` are facts, not problems. Coach uses them only when there are many of them in one file.
+`mutates_input` and `toctou_check_then_act` findings set `Evidence`, `Recommendation`, and `Confidence`. A Go `tight_coupling` finding sets `Evidence` and `Recommendation` but not `Confidence`. The TypeScript `tight_coupling`, `constructor_func`, and `pointer_return` findings leave all three empty.
 
-The detectors read one file's syntax. They do not follow aliases or values passed through other calls, so they miss some cases on purpose rather than guess. In Go, `toctou_check_then_act` also misses a renamed `os`, `errors`, or `fs` import. The Go `tight_coupling` detector does follow a renamed import, because it matches calls by import path. The [package doc](./doc.go) lists the forms that `mutates_input` and `toctou_check_then_act` do not catch.
+`constructor_func` and `pointer_return` are facts, not problems. `coach codesignal` reports them only when one file has two or more findings of the same kind. A project policy can change that threshold.
+
+The detectors read one file's syntax. They do not track a value copied to another variable or passed through another call, so they miss some cases on purpose rather than guess. In Go, `toctou_check_then_act` also misses a renamed `os`, `errors`, or `fs` import. The Go `tight_coupling` detector does follow a renamed import, because it matches calls by import path. The [package doc](./doc.go) lists the forms that `mutates_input` and `toctou_check_then_act` do not catch.
 
 ## Errors
 

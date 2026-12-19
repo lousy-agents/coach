@@ -26,7 +26,7 @@ New to Coach? Start with the [project README](../README.md). It explains what Co
 | [System overview](./architecture/system-overview.md) | The long-term design for a GitHub-native Coach platform. Most of it is not built. The local CLI is the part that ships today. |
 | [ADR-007: Layered ports and adapters](./architecture/ADR-007-layered-ports-and-adapters.md) | How the Go code is layered. Read this one first if you plan to read the source. |
 | [ADR-001](./architecture/ADR-001-coach-api-authentication.md) to [ADR-006](./architecture/ADR-006-watermill-queue-abstraction.md) | Decisions for the platform API: authentication, identity, repository authorization, job isolation, agent loop, and queues. |
-| [ADR-008](./architecture/ADR-008-explicit-policy-disk-and-revision.md) and [ADR-009](./architecture/ADR-009-policy-content-read-from-disk.md) | The CLI reads the project policy from disk in every scan and reports whether it matches the policy committed at `HEAD`. ADR-009 supersedes most of ADR-008. |
+| [ADR-008](./architecture/ADR-008-explicit-policy-disk-and-revision.md) and [ADR-009](./architecture/ADR-009-policy-content-read-from-disk.md) | The CLI reads the project policy from disk in every scan and reports whether it matches the policy committed at `HEAD`. ADR-009 replaces part of ADR-008, and ADR-008's first decision still applies. |
 | [Acceptance harness](./architecture/acceptance-harness.md) | How the tests are layered, and the rules for offline and golden-fixture tests. |
 
 ## Optional platform lab
