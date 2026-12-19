@@ -172,8 +172,8 @@ Thirteen independent leaf jobs plus a `status` aggregator:
   test-examples. `test-rest-packages` runs every package's tests but `cmd/coach`'s. `install_args` names Go, pnpm,
   and bun; the first `mise run` step then installs whatever else `mise.toml` declares, Node
   included, so the sidecar suite skips because the sidecar is not built, not
-  because `node` is missing. pnpm and bun are named because `test-rest-coach` carries
-  `cmd/coach`'s real-execution sentinel-script proofs for the frozen adapter
+  because `node` is missing. pnpm and bun are named, here and in `verify-coach`,
+  because `test-rest-coach` carries `cmd/coach`'s real-execution sentinel-script proofs for the frozen adapter
   rows, and those fail rather than skip when their binary is absent; npm needs
   no entry because it ships with Node. Toolchain comes from `mise.toml`
   (`go = "1.27.5"`), not `go.mod`'s language version.

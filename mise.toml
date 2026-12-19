@@ -42,12 +42,13 @@ run = [
 description = "Run all unit tests with race detection"
 run = "go test -race -timeout 25m ./..."
 
-# `test` split in two for CI (#920): verify-policy runs cmd/coach's specs whose file names contain `policy_`, and verify
-# runs everything else. The two share one -ginkgo.focus-file / -ginkgo.skip-file pattern, so each Ginkgo spec runs in
-# exactly one of them, and the policy half names the suite entry point with -run, so the plain Test functions of
-# cmd/coach run once, in test-rest-coach. test-rest is itself split, every other package and then cmd/coach, so CI runs
-# each half as its own job (verify, verify-coach) instead of one after the other in one job. The packages are named, not listed with `go list`, because the timeout specs read
-# only commands without shell metacharacters; a validationtasks spec checks the names against `go list ./...`.
+# `test` split in three for CI (#920): test-policy (the verify-policy job) runs cmd/coach's specs whose file names
+# contain `policy_`, test-rest-coach (verify-coach) runs the rest of cmd/coach, and test-rest-packages (verify) runs every
+# other package. The two cmd/coach parts share one -ginkgo.focus-file / -ginkgo.skip-file pattern, so each Ginkgo spec
+# runs in exactly one of them, and the policy part names the suite entry point with -run, so the plain Test functions
+# of cmd/coach run once, in test-rest-coach. test-rest runs its two halves side by side for a local run, so it starts two
+# race-enabled go test processes at once. The packages are named, not listed with `go list`, because the timeout specs
+# read only commands without shell metacharacters; a validationtasks spec checks the names against `go list ./...`.
 [tasks.test-rest]
 description = "Every package's tests but cmd/coach's policy-named acceptance specs: both halves of the verify jobs"
 depends = ["test-rest-packages", "test-rest-coach"]

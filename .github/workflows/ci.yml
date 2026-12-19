@@ -49,10 +49,10 @@ jobs:
   # skips because the sidecar build fails (no npm ci), not because node is
   # absent. The real suite lives in projectmodel-sidecar.
   #
-  # pnpm and bun are named here because `mise run test` carries cmd/coach's
-  # real-execution sentinel-script proofs for the frozen adapter rows, and
-  # those proofs fail rather than skip when their binary is absent
-  # (requireRealPackageManager). npm needs no entry: the first `mise run` step
+  # pnpm and bun are named because cmd/coach's real-execution sentinel-script
+  # proofs for the frozen adapter rows, which verify-coach runs, fail rather
+  # than skip when their binary is absent (requireRealPackageManager). verify
+  # keeps the same setup so the halves of `mise run test` run alike. npm needs no entry: the first `mise run` step
   # installs every remaining tool mise.toml declares, Node among them, and npm
   # ships with it.
   verify:
@@ -127,8 +127,8 @@ jobs:
         env:
           COACH_REQUIRE_REAL_MISE: "1"
 
-  # The other half of `mise run test` (#920): cmd/coach's acceptance specs in files named policy_*, which
-  # `verify-coach`'s test-rest-coach skips by the same pattern. Same runner, mise, cache and env as `verify`, so the halves run alike.
+  # The third part of `mise run test` (#920): cmd/coach's acceptance specs in files named policy_*, which
+  # verify-coach's test-rest-coach skips by the same pattern. Same runner, mise, cache and env as `verify`, so the halves run alike.
   verify-policy:
     runs-on: ubuntu-latest
     timeout-minutes: 30
