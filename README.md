@@ -138,6 +138,6 @@ The script, why each flag is there, the full exit-code handling, and how to test
 - [Project policy](./docs/cli-codesignal.md#project-policy): declare layers and forbidden imports, and what Coach reports when a policy is missing or invalid.
 - [TypeScript setup](./docs/cli-codesignal.md#typescript-project-readiness): readiness checks, `--prepare-compiler`, and unattended runs.
 - [Product requirements](./docs/product/prd.md).
-- [Local quickstart](./docs/pilot-local-quickstart.md): the end-user steps for the local CLI.
+- [Local quickstart](./docs/pilot-local-quickstart.md): run the optional Docker lab end to end.
 - [Local platform lab](./docs/development/local-platform.md): an optional Docker stack that adds agent judgments. It is not the default install.
 - Libraries: [Go packages](./pkg/README.md), starting with [`pkg/semantics`](./pkg/semantics/README.md), and the Node.js bindings [`@lousy-agents/coach-semantics`](./js/semantics/README.md). You do not need them to run `coach`.

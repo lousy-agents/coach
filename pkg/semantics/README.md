@@ -9,15 +9,23 @@
 
 ## Install
 
-Go 1.26.7 or later:
+You need Go 1.26.7 or later. In your Go module, run:
 
 ```sh
 go get github.com/lousy-agents/coach/pkg/semantics@latest
 ```
 
+To start from an empty folder, create a module first:
+
+```sh
+mkdir try-semantics && cd try-semantics
+go mod init example.com/try-semantics
+go get github.com/lousy-agents/coach/pkg/semantics@latest
+```
+
 ## Try it
 
-Save this as `main.go`. It analyzes the file you name on the command line:
+In that module, save this as `main.go`. It analyzes the file you name on the command line:
 
 ```go
 package main
@@ -68,7 +76,7 @@ func main() {
 }
 ```
 
-Give it a file with two common problems, `cache.go`:
+Give it a file with two common problems. Save this as `testdata/cache.go`. The `testdata` folder keeps it out of your `main` package, because Go does not build two packages from one folder:
 
 ```go
 package cache
@@ -90,8 +98,8 @@ func Load(path string) ([]byte, error) {
 ```
 
 ```console
-$ go run . cache.go
-cache.go: 2 functions, max nesting 2
+$ go run . testdata/cache.go
+testdata/cache.go: 2 functions, max nesting 2
   line 8  mutates_input  Touch:e
   line 13  toctou_check_then_act  path
 ```
@@ -136,7 +144,7 @@ Every location is a 0-based byte, row, and column span.
 
 `constructor_func` and `pointer_return` are facts, not problems. Coach uses them only when there are many of them in one file.
 
-The detectors read one file's syntax. They do not follow aliases, values passed through other calls, or renamed imports, so they miss some cases on purpose rather than guess. The [package doc](./doc.go) lists the forms each detector does not catch.
+The detectors read one file's syntax. They do not follow aliases or values passed through other calls, so they miss some cases on purpose rather than guess. In Go, `toctou_check_then_act` also misses a renamed `os`, `errors`, or `fs` import. The Go `tight_coupling` detector does follow a renamed import, because it matches calls by import path. The [package doc](./doc.go) lists the forms that `mutates_input` and `toctou_check_then_act` do not catch.
 
 ## Errors
 

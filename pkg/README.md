@@ -30,7 +30,7 @@ GitHub repository ──► githubingest ──► bytes   (optional, separate)
 
 ## Install
 
-All packages are in one module, `github.com/lousy-agents/coach`. It needs Go 1.26.7 or later.
+All packages are in one module, `github.com/lousy-agents/coach`. It needs Go 1.26.7 or later. In your Go module (run `go mod init` first if you do not have one), add the package you want:
 
 ```sh
 go get github.com/lousy-agents/coach/pkg/semantics@latest
