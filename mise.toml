@@ -5,15 +5,16 @@ experimental = true
 
 [tools]
 go = "1.27.5"
-node = "24"
+node = "24.24.0"
 # pnpm and bun are test toolchain, not build toolchain: cmd/coach's frozen
 # adapter rows are only proven to suppress a dependency's lifecycle scripts by
 # running the real binary against a sentinel fixture
 # (project_ts_setup_execute_acceptance_test.go), and those proofs now fail
 # rather than skip when the binary is absent. The majors match the frozen
-# support matrix (SA-280-012).
-pnpm = "10"
-bun = "1"
+# support matrix (SA-280-012). Every tool is pinned to an exact version, so a
+# laptop, CI and a cloud session install the same version; Renovate moves them.
+pnpm = "10.34.10"
+bun = "1.5.0"
 # v1.9.0 requires Go 1.26+, so mise builds it with the go pin above.
 # aqua-registry's recipe is type go_install, which the aqua backend refuses,
 # and golang/vuln publishes no GitHub release assets for a github-backend or

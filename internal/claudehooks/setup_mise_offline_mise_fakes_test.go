@@ -18,9 +18,10 @@ type offlineHook struct {
 	miseLog, npmLog, links, installs, toolchains string
 }
 
-// miseBehavior sets how the fake mise answers. bareInstall is "ok", "fail" or
-// "until-linked" (fails until a link has been made). failLinks names the
-// tool@pin links that fail.
+// miseBehavior sets how the fake mise answers. bareInstall is "ok", "fail",
+// "until-filled" (fails until a link exists) or "needs-alias" (fails unless
+// the pnpm backend alias exists in mise's default config folder).
+// failLinks names the tool@pin links that fail.
 type miseBehavior struct {
 	bareInstall string
 	failLinks   []string
@@ -30,8 +31,8 @@ const offlinePinsToml = `min_version = "2026.7.7"
 [tools]
 go = "1.26.5"
 node = "24"
-pnpm = "10"
-bun = "1"
+pnpm = "10.34.10"
+bun = "1.5.0"
 `
 
 func newOfflineHook(miseToml string) offlineHook {
@@ -80,7 +81,8 @@ case "$1" in
     [ "$#" -gt 1 ] && exit 0
     case "`+b.bareInstall+`" in
       ok) exit 0 ;;
-      until-linked) [ -s `+o.links+` ] && exit 0; exit 1 ;;
+      until-filled) [ -s `+o.links+` ] && exit 0; exit 1 ;;
+      needs-alias) [ -f `+o.pnpmAliasFile()+` ] && exit 0; exit 1 ;;
       *) exit 1 ;;
     esac ;;
   bin-paths) echo "`+o.localBin+`"; exit 0 ;;
@@ -116,6 +118,22 @@ func (o offlineHook) forgetLinks() {
 	Expect(os.WriteFile(o.links, nil, 0644)).To(Succeed())
 	Expect(os.RemoveAll(o.installs)).To(Succeed())
 	Expect(os.MkdirAll(o.installs, 0755)).To(Succeed())
+}
+
+// pnpmAliasFile is where the hook points mise's pnpm at the npm backend when
+// neither MISE_CONFIG_DIR nor XDG_CONFIG_HOME is set.
+func (o offlineHook) pnpmAliasFile() string {
+	return filepath.Join(o.home, ".config", "mise", "conf.d", "coach-cloud-pnpm.toml")
+}
+
+func (o offlineHook) bareInstalls() int {
+	count := 0
+	for _, line := range nonEmptyLines(readLog(o.miseLog)) {
+		if line == "install" {
+			count++
+		}
+	}
+	return count
 }
 
 func (o offlineHook) linkLines() []string {

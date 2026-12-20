@@ -62,6 +62,8 @@ It handles:
   through npm (`npm install --global --prefix ~/.local mise@…`) when the
   version on PATH is missing or too old;
 - best-effort `mise trust` (a trust failure does not abort bootstrap);
+- when `mise.toml` pins pnpm, pointing mise's pnpm at its npm backend (see
+  below);
 - `mise install`; when it does not complete, linking the tools whose usual
   download hosts a restricted network refuses (see below), retrying, and then
   falling back to `mise install go node`;
@@ -83,8 +85,8 @@ SessionStart stdout is otherwise injected into the conversation context.
 
 Some cloud sessions refuse the hosts mise downloads from: `dl.google.com` for
 Go, the GitHub release API for `pnpm` and `bun`, and `mise-versions.jdx.dev`.
-When `mise install` fails, the hook gives mise those tools another way and
-retries. If the retry still fails, it falls back to `mise install go node`; the
+Before `mise install`, the hook points pnpm at mise's npm backend. When
+`mise install` fails, it gives mise Go and bun another way and retries. If the retry still fails, it falls back to `mise install go node`; the
 output of the latest start's `mise install` runs is in
 `~/.local/state/coach/setup-mise-install.log`.
 
@@ -98,20 +100,33 @@ output of the latest start's `mise install` runs is in
   `1.27`, which names no release), the hook links nothing and says on stderr
   that the Go on `PATH` is not the pinned one, so a session that goes on to use
   it does so knowingly.
-- **pnpm, bun:** the hook asks the npm registry for the newest version within
-  the pin and installs exactly that version into
-  `~/.local/share/mise-npm-fallback/<tool>/<version>`, with `--ignore-scripts`.
-  bun comes from its platform package (`@oven/bun-linux-x64` or
-  `@oven/bun-linux-aarch64`), which ships the binary, so no install script runs.
-  The tool is linked only after it reports a version within the pin. A version
-  already in its folder is linked again without reinstalling.
+- **pnpm:** whenever `mise.toml` pins pnpm, the hook writes
+  `[tool_alias] pnpm = "npm:pnpm"` to `coach-cloud-pnpm.toml` in mise's global
+  `conf.d` (under `MISE_CONFIG_DIR`, else `$XDG_CONFIG_HOME/mise` or
+  `~/.config/mise`) on every start, before `mise install`. mise then installs
+  the pinned pnpm itself, through its npm backend, which skips install
+  scripts. Writing it on every start keeps pnpm on `PATH` when mise's installs
+  outlive its config folder. The alias is global, so every project that uses
+  that mise config folder gets pnpm from npm too; deleting the file stops
+  that. Links to `pnpm@10` and `bun@1` that an earlier version of the hook
+  made stay in mise's installs folder unused.
+- **bun:** mise has no bun backend that avoids GitHub, and its npm backend skips
+  the `bun` package's install script, which leaves a placeholder that cannot
+  run. So the hook installs exactly the pinned version of bun's platform
+  package (`@oven/bun-linux-x64` or `@oven/bun-linux-aarch64`), which ships the
+  binary, into `~/.local/share/mise-npm-fallback/bun/<version>` with
+  `--ignore-scripts`, and links it with `mise link` once it reports the pinned
+  version. A version already in its folder is linked again without
+  reinstalling.
 
-On every start, a link that now reports a version outside its pin is replaced.
-A tool that mise installed itself is left to mise, whatever its layout. A pin that is not a plain version number is never passed to npm or
-to the toolchain switch. These tools are trusted on different terms from mise's
-own installs: npm checks each tarball against the registry's integrity hash,
-but not against the release checksums mise would use, so the fallback trusts
-the npm publisher accounts for pnpm and bun.
+Every tool in `[tools]` is pinned to an exact version, so the fallback installs
+the same version a laptop or CI does. On every start, a link that now reports a
+version outside its pin is replaced. A tool that mise installed itself is left
+to mise, whatever its layout. A pin that is not a plain version number is never
+passed to npm or to the toolchain switch. pnpm and bun from npm are trusted on
+different terms from mise's usual installs: npm checks each tarball against the
+registry's integrity hash, but not against the release checksums mise would
+use, so the fallback trusts the npm publisher accounts for them.
 
 ### Sessions that start above the repository
 
