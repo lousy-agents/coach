@@ -44,17 +44,17 @@ jobs:
           fi
           echo "slow=$slow" >> "$GITHUB_OUTPUT"
 
-  # Atomic mise tasks matching `ci-go`. This job does not install Node via
-  # mise; ubuntu-latest still has a runner Node, so the sidecar suite typically
-  # skips because the sidecar build fails (no npm ci), not because node is
-  # absent. The real suite lives in projectmodel-sidecar.
+  # Atomic mise tasks: ci-go's checks plus the test-rest-packages part of its
+  # tests. The sidecar suite here skips because the sidecar build fails (no npm
+  # ci), not because node is absent. The real suite lives in
+  # projectmodel-sidecar.
   #
-  # pnpm and bun are named here because `mise run test` carries cmd/coach's
-  # real-execution sentinel-script proofs for the frozen adapter rows, and
-  # those proofs fail rather than skip when their binary is absent
-  # (requireRealPackageManager). npm needs no entry: the first `mise run` step
-  # installs every remaining tool mise.toml declares, Node among them, and npm
-  # ships with it.
+  # pnpm and bun are named because cmd/coach's real-execution sentinel-script
+  # proofs for the frozen adapter rows, which verify-coach runs, fail rather
+  # than skip when their binary is absent (requireRealPackageManager). verify
+  # keeps the same setup so the three parts of `mise run test` run alike. npm
+  # needs no entry: the first `mise run` step installs every remaining tool
+  # mise.toml declares, Node among them, and npm ships with it.
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -101,15 +101,44 @@ jobs:
           COACH_DOCTOR_SPEC_BASE_REF: ${{ github.base_ref || 'main' }}
 
       - name: test
-        run: mise run test-rest
+        run: mise run test-rest-packages
         env:
           COACH_REQUIRE_REAL_MISE: "1"
 
       - name: test-examples
         run: mise run test-examples
 
-  # The other half of `mise run test` (#920): cmd/coach's acceptance specs in files named policy_*, which `verify`'s
-  # test-rest skips by the same pattern. Same runner, mise, cache and env as `verify`, so the halves run alike.
+  # The cmd/coach half of test-rest: its plain Test functions and every spec outside the policy_ files, in a job of its
+  # own so cmd/coach, the longest package, does not add its time to `verify`'s. Same runner, mise, cache and env as
+  # `verify`.
+  verify-coach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: "2026.12.14"
+          install_args: go pnpm bun
+          experimental: true
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
+      - name: test
+        run: mise run test-rest-coach
+        env:
+          COACH_REQUIRE_REAL_MISE: "1"
+
+  # The third part of `mise run test` (#920): cmd/coach's acceptance specs in files named policy_*, which
+  # verify-coach's test-rest-coach skips by the same pattern. Same runner, mise, cache and env as `verify`, so the parts run alike.
   verify-policy:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -388,8 +417,8 @@ jobs:
         run: mise exec -- go run ./cmd/acceptance-ci-env -timeout 25m ./cmd/coach -ginkgo.skip-file=policy_
 
   # The other half of distro-git (#925): cmd/coach's acceptance specs in files
-  # named policy_*, which distro-git skips by the same pattern as `verify`'s
-  # halves. Same container, git pin and setup as distro-git, so the halves run
+  # named policy_*, which distro-git skips by the same pattern as
+  # verify-coach. Same container, git pin and setup as distro-git, so the halves run
   # alike; it is its own job, and in status.needs, so a failing half fails status.
   distro-git-policy:
     needs: plan
@@ -428,7 +457,7 @@ jobs:
   # failed leaf still produces a failed status rather than a missing check.
   status:
     if: always()
-    needs: [plan, verify, verify-policy, js-verify, projectmodel-sidecar, ts-project-backend, ts-project-backend-node26, wasm-build, vulncheck, platform-smoke, distro-git, distro-git-policy]
+    needs: [plan, verify, verify-coach, verify-policy, js-verify, projectmodel-sidecar, ts-project-backend, ts-project-backend-node26, wasm-build, vulncheck, platform-smoke, distro-git, distro-git-policy]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

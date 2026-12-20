@@ -47,7 +47,7 @@ func leafJobs(yml string) []string {
 }
 
 func needsList(body string) []string {
-	m := regexp.MustCompile(`needs:\s*\[([^\]]+)\]`).FindStringSubmatch(body)
+	m := regexp.MustCompile(`(?m)^[ \t]*needs:\s*\[([^\]]+)\]`).FindStringSubmatch(body)
 	if m == nil {
 		return nil
 	}

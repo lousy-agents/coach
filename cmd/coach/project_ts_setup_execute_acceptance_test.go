@@ -392,7 +392,8 @@ var _ = Describe("codesignalcli.ExecuteSetup", func() {
 // scripts, and a stand-in binary cannot produce it -- so a missing manager
 // makes the proof unavailable, which is a broken toolchain to repair rather
 // than a result to report as green. mise.toml pins pnpm and bun alongside go
-// and node for exactly this reason, and CI installs them for the verify job.
+// and node for exactly this reason, and CI installs them for the verify-coach job,
+// which runs these proofs.
 func requireRealPackageManager(name string) {
 	_, err := exec.LookPath(name)
 	Expect(err).NotTo(HaveOccurred(), fmt.Sprintf("%s is not on PATH, so the real-execution sentinel-script proof for %s cannot run; install it (mise.toml pins it) rather than letting this proof vanish", name, name))

@@ -165,11 +165,12 @@ GHA is a parallel scheduler of atomic `mise run <task>` steps. The local
 `ci` / `ci-fast` / `ci-all` composites are serial bundles of the same tasks; the
 workflow does not invoke those composites.
 
-Twelve independent leaf jobs plus a `status` aggregator:
+Thirteen independent leaf jobs plus a `status` aggregator:
 
-- `verify` — `ci-go`'s steps, with `test-rest` for `test`: gofmt / go-vet /
+- `verify` — `ci-go`'s steps, with `test-rest-packages` for `test`: gofmt / go-vet /
   tidy-check / acceptance-style-check / source-layout-check /
-  doctor-windows-vet / doctor-spec-history / test-rest / test-examples.
+  doctor-windows-vet / doctor-spec-history / test-rest-packages / test-examples.
+  `test-rest-packages` runs every package's tests but `cmd/coach`'s.
   `doctor-windows-vet` compiles and vets `pkg/doctor` and its tests for
   Windows, where `osfs` translates link text; no job runs them on Windows yet.
   `doctor-spec-history` is
@@ -177,16 +178,23 @@ Twelve independent leaf jobs plus a `status` aggregator:
   it fails when a change edits a released `pkg/doctor/spec-digests.json` entry. `install_args` names Go, pnpm,
   and bun; the first `mise run` step then installs whatever else `mise.toml` declares, Node
   included, so the sidecar suite skips because the sidecar is not built, not
-  because `node` is missing. pnpm and bun are named because `test-rest` carries
-  `cmd/coach`'s real-execution sentinel-script proofs for the frozen adapter
+  because `node` is missing. pnpm and bun are named, here and in every job that runs `cmd/coach`,
+  because `test-rest-coach` carries `cmd/coach`'s real-execution sentinel-script proofs for the frozen adapter
   rows, and those fail rather than skip when their binary is absent; npm needs
   no entry because it ships with Node. Toolchain comes from `mise.toml`
   (`go = "1.27.5"`), not `go.mod`'s language version.
+- `verify-coach` — `mise run test-rest-coach`: the plain `Test` functions of
+  `cmd/coach` and every one of its specs outside the `policy_` files. It has
+  `verify`'s runner, mise, cache and env. `test-rest` aggregates
+  `test-rest-packages` and `test-rest-coach` for a local run. The two ran one
+  after the other in `verify` until it was the longest job of a PR run (792–1056 s);
+  in merge-queue run 50542904415 (2026-12-19), the other packages took about 280 s of
+  `test-rest`'s 698 s and `cmd/coach` about 418 s.
 - `verify-policy` — `mise run test-policy`: the `cmd/coach` acceptance specs in
   files named `policy_`, 1,122 of its 2,976, about 43% of its spec time. It has
-  `verify`'s runner, mise, cache and env, so the two halves run alike.
-  `test-rest` runs every other package, the plain `Test` functions of
-  `cmd/coach`, and the rest of its specs, with the same pattern as
+  `verify`'s runner, mise, cache and env, so the parts run alike.
+  `test-rest-coach` runs the plain `Test` functions of
+  `cmd/coach` and the rest of its specs, with the same pattern as
   `-ginkgo.skip-file`, so each spec runs in exactly one of the two jobs (each
   half also builds `coach` once, in the suite's setup). `mise run test`
   remains the whole run for a local machine. The split exists because
@@ -220,12 +228,12 @@ Twelve independent leaf jobs plus a `status` aggregator:
   Node 24 leg and stay green, leaving the supported {24,26} set half-proven.
 - `wasm-build` — `mise run wasm-build`.
 - `distro-git` — the Go tests of every package but `cmd/coach`, then `cmd/coach`
-  with `-ginkgo.skip-file=policy_` (the same pattern `test-rest` skips by), each
+  with `-ginkgo.skip-file=policy_` (the same pattern `test-rest-coach` skips by), each
   through `cmd/acceptance-ci-env`, in an
   `ubuntu:24.04` container with that release's own git 2.43, the oldest git
   `docs/cli-codesignal.md` names. The specs that need git 2.44 or later skip
   there, and so do the `ts-project-backend` specs, because the job does not
-  install `js/semantics/node_modules`; `verify` and the `ts-project-backend`
+  install `js/semantics/node_modules`; `verify`, `verify-coach` and the `ts-project-backend`
   and `ts-project-backend-node26` legs run them, under the runner image's git.
   The job sets `COACH_CI_GIT_VERSION=2.43.0`, so the program refuses any other
   git, and, run as root in the container, runs the tests as `nobody` with an

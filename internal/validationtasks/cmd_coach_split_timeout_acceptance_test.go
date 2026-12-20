@@ -23,7 +23,7 @@ var _ = Describe("the timeouts of the split test tasks and their jobs (#920, S4)
 		yml = readRepoText(".github/workflows/ci.yml")
 	})
 
-	DescribeTable("gives every go test command of the three test tasks the race detector and a 25 minute timeout",
+	DescribeTable("gives every go test command of the test tasks the race detector and a 25 minute timeout",
 		func(task string) {
 			commands := taskRunCommands(toml, task)
 			Expect(commands).NotTo(BeEmpty())
@@ -32,7 +32,8 @@ var _ = Describe("the timeouts of the split test tasks and their jobs (#920, S4)
 			}
 		},
 		Entry("test, the whole run", "test"),
-		Entry("test-rest", "test-rest"),
+		Entry("test-rest-packages", "test-rest-packages"),
+		Entry("test-rest-coach", "test-rest-coach"),
 		Entry("test-policy", "test-policy"),
 	)
 
@@ -45,7 +46,8 @@ var _ = Describe("the timeouts of the split test tasks and their jobs (#920, S4)
 
 			Expect(limit).To(BeNumerically(">=", timeout+5))
 		},
-		Entry("verify", "verify", "test-rest"),
+		Entry("verify", "verify", "test-rest-packages"),
+		Entry("verify-coach", "verify-coach", "test-rest-coach"),
 		Entry("verify-policy", "verify-policy", "test-policy"),
 	)
 })

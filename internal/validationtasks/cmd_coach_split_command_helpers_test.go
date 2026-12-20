@@ -51,9 +51,17 @@ func policyCommand(miseToml string) string {
 	return commands[0]
 }
 
+// restHalves are the tasks test-rest depends on, in the order restCommands returns their commands: every package
+// but cmd/coach, then cmd/coach's specs outside the policy files.
+var restHalves = []string{"test-rest-packages", "test-rest-coach"}
+
 func restCommands(miseToml string) []string {
 	GinkgoHelper()
-	commands := taskRunCommands(miseToml, "test-rest")
-	Expect(commands).To(HaveLen(2), "test-rest is the other packages, then cmd/coach's remaining specs")
+	var commands []string
+	for _, half := range restHalves {
+		run := taskRunCommands(miseToml, half)
+		Expect(run).To(HaveLen(1), "%s is one go test command", half)
+		commands = append(commands, run[0])
+	}
 	return commands
 }

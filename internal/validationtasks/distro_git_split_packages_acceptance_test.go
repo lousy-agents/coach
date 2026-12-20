@@ -13,7 +13,7 @@ var _ = Describe("the packages the distro-git legs run (#925, #920)", func() {
 		yml = readRepoText(".github/workflows/ci.yml")
 	})
 
-	It("names, in distro-git's first command, the packages test-rest names, so the two lists cannot drift apart (D5)", func() {
+	It("names, in distro-git's first command, the packages test-rest-packages names, so the two lists cannot drift apart (D5)", func() {
 		commands := distroCommands(yml, "distro-git")
 		Expect(commands).NotTo(BeEmpty())
 

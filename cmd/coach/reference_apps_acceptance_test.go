@@ -18,7 +18,7 @@ import (
 // is this repository's own TypeScript compiler, copied from js/semantics as every real-compiler spec does.
 
 // materializedReferenceApp commits the app with every .fixture suffix removed, as its README says, and copies in the
-// repository's TypeScript compiler. Like every ts-project-backend spec, it skips where that compiler is absent (the verify
+// repository's TypeScript compiler. Like every ts-project-backend spec, it skips where that compiler is absent (the verify-coach
 // leaf); the ts-project-backend leaf installs it and runs with -ginkgo.fail-on-empty, so it cannot skip silently there.
 func materializedReferenceApp(app string) string {
 	GinkgoHelper()
