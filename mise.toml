@@ -5,15 +5,16 @@ experimental = true
 
 [tools]
 go = "1.27.5"
-node = "24"
+node = "24.24.0"
 # pnpm and bun are test toolchain, not build toolchain: cmd/coach's frozen
 # adapter rows are only proven to suppress a dependency's lifecycle scripts by
 # running the real binary against a sentinel fixture
 # (project_ts_setup_execute_acceptance_test.go), and those proofs now fail
 # rather than skip when the binary is absent. The majors match the frozen
-# support matrix (SA-280-012).
-pnpm = "10"
-bun = "1"
+# support matrix (SA-280-012). Every tool is pinned to an exact version, so a
+# laptop, CI and a cloud session install the same version; Renovate moves them.
+pnpm = "10.34.10"
+bun = "1.5.0"
 # v1.9.0 requires Go 1.26+, so mise builds it with the go pin above.
 # aqua-registry's recipe is type go_install, which the aqua backend refuses,
 # and golang/vuln publishes no GitHub release assets for a github-backend or
@@ -69,9 +70,27 @@ run = "go test -race -timeout 25m -run TestCoachAcceptance ./cmd/coach -ginkgo.f
 description = "Run Go example tests"
 run = "go test -run Example ./..."
 
+# The conformance suite's expected reports are written or reviewed by the maintainer and never by tooling (#1366).
+# This task only proposes: it writes each case's current report to an empty scratch folder outside the cases, a fresh
+# mktemp folder unless DOCTOR_CONFORMANCE_PROPOSE_DIR names one, for a reviewer to compare with expected.json.
+[tasks.doctor-conformance-propose]
+description = "Write pkg/doctor's current report for each conformance case to a new, empty scratch folder (or the empty folder DOCTOR_CONFORMANCE_PROPOSE_DIR names) for review; never writes expected.json"
+run = 'dir="${DOCTOR_CONFORMANCE_PROPOSE_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/doctor-conformance-proposed.XXXXXX")}" && go test ./pkg/doctor/conformance -run "^TestProposeReports$" -count=1 -v -args -propose-dir="$dir"'
+
 [tasks.acceptance-style-check]
 description = "Fail if any *_acceptance_test.go lacks a ginkgo/v2 import (except the explicit allowlist)"
 run = "go run ./cmd/acceptance-style-guard"
+
+[tasks.doctor-spec-history]
+description = "Fail if pkg/doctor/spec-digests.json changes or drops an entry the base commit records (AC-8.6); the base is COACH_DOCTOR_SPEC_BASE_SHA, else the branch COACH_DOCTOR_SPEC_BASE_REF or main, fetched from origin into a throwaway repository"
+run = """
+set -eu
+base_record="$(mktemp)"
+trap 'rm -f "$base_record"' EXIT
+.github/scripts/fetch-doctor-spec-base-record.sh . "$base_record"
+COACH_DOCTOR_SPEC_DIGESTS_BASE="$base_record" go test -count=1 -run '^TestDoctorAcceptance$' ./pkg/doctor \
+  -ginkgo.label-filter=spec-history-base -ginkgo.fail-on-empty
+"""
 
 [tasks.source-layout-check]
 description = "Fail if any Go file or identifier is named by position or hash (main_part2.go, body_*, *_sigfix1_test.go) instead of responsibility (ADR-007)"

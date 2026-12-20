@@ -53,7 +53,7 @@ The direction is enforced at two grains.
 
 | Ring (`.lousy-agents/coach.json`) | Trees |
 | --- | --- |
-| entities | `pkg/domain`, `pkg/semantics`, `internal/gitpath` |
+| entities | `pkg/domain`, `pkg/semantics`, `pkg/doctor`, `internal/gitpath` |
 | usecases | `pkg/usecases`, `pkg/codesignal`, `internal/agentloop` |
 | adapters | `internal/adapters`, `pkg/githubingest`, `pkg/projectmodel`, `internal/codesignalcli`, `internal/coachapi`, `internal/jsbridge`, `internal/projectbridge`, `internal/authn`, `internal/authz`, `internal/modelgateway`, `internal/rubrics`, `js/semantics` |
 | app | `cmd/coach`, `cmd/coach-api`, `cmd/coach-worker`, `cmd/semantics-json`, `cmd/codesignal-report` |
@@ -63,6 +63,8 @@ The direction is enforced at two grains.
 | grading | `eval/internal/evalgrade` |
 | real-code | `eval/internal/evalhistory`, `eval/internal/evalcensus`, `eval/internal/evalfreshclone`, `eval/internal/evalpatterns` |
 | schema | `eval/internal/evalmanifest` |
+
+`pkg/doctor` sits in entities by prefix, and that prefix also covers its disk adapter `pkg/doctor/osfs`, because layer prefixes may not overlap. The library must never import `osfs`; the import guard test in `pkg/doctor` (`import_guard_acceptance_test.go`) fails CI on that edge, which the ring policy cannot see. The guard covers imports from `pkg/doctor` only: another entities package that imported `osfs` would pass the ring scan unreported.
 
 The evaluation rings fence each other: generation and detection may not import each other, neither may import grading, grading may import only detection among them, and real-code may not import generation or grading, nor be imported by them. These fences keep a grader from sharing code with the generator whose output it checks (`docs/evaluation/agentic-eval-design.md` §9). The schema ring exists so that the operators, the runner and the graders can state expectations in one row vocabulary without importing one another; it holds types and their validation only, with no logic beyond validation and no I/O, so that it cannot become a package every ring imports for convenience.
 

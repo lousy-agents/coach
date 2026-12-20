@@ -34,8 +34,11 @@ func newHookEnv(miseToml string) hookEnv {
 	if miseToml != "" {
 		Expect(os.WriteFile(filepath.Join(e.project, "mise.toml"), []byte(miseToml), 0644)).To(Succeed())
 	}
-	// A no-op npm keeps the "needs install" path from reaching the network.
+	// A no-op npm keeps the "needs install" path from reaching the network,
+	// and a failing go keeps the Go fallback from resolving a real toolchain
+	// through whatever go the host has on /usr/bin.
 	e.writeBin("npm", "#!/bin/sh\nexit 0\n")
+	e.writeBin("go", noGoScript)
 	return e
 }
 
@@ -45,7 +48,7 @@ func (e hookEnv) writeBin(name, script string) {
 
 // run executes the real hook with only the sandbox on PATH. projectDir is what
 // CLAUDE_PROJECT_DIR is set to; pass "" to leave it unset.
-func (e hookEnv) run(projectDir string) (stdout, stderr string, err error) {
+func (e hookEnv) run(projectDir string, extraEnv ...string) (stdout, stderr string, err error) {
 	scriptPath, absErr := filepath.Abs(filepath.Join("..", "..", ".claude", "hooks", "setup-mise.sh"))
 	Expect(absErr).NotTo(HaveOccurred())
 
@@ -60,6 +63,7 @@ func (e hookEnv) run(projectDir string) (stdout, stderr string, err error) {
 	if projectDir != "" {
 		cmd.Env = append(cmd.Env, "CLAUDE_PROJECT_DIR="+projectDir)
 	}
+	cmd.Env = append(cmd.Env, extraEnv...)
 	var outBuf, errBuf strings.Builder
 	cmd.Stdout = &outBuf
 	cmd.Stderr = &errBuf
@@ -72,6 +76,8 @@ func (e hookEnv) envFileContents() string {
 	Expect(err).NotTo(HaveOccurred(), "expected CLAUDE_ENV_FILE to be written")
 	return string(data)
 }
+
+const noGoScript = "#!/bin/sh\necho 'go: not on this image' >&2\nexit 1\n"
 
 const pinnedMiseToml = `min_version = "2026.7.7"
 [tools]
