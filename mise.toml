@@ -1,25 +1,26 @@
-min_version = "2026.12.7"
+min_version = "2026.9.5"
 
 [settings]
 experimental = true
 
 [tools]
 go = "1.27.5"
-node = "24"
+node = "24.24.0"
 # pnpm and bun are test toolchain, not build toolchain: cmd/coach's frozen
 # adapter rows are only proven to suppress a dependency's lifecycle scripts by
 # running the real binary against a sentinel fixture
 # (project_ts_setup_execute_acceptance_test.go), and those proofs now fail
 # rather than skip when the binary is absent. The majors match the frozen
-# support matrix (SA-280-012).
-pnpm = "10"
-bun = "1"
+# support matrix (SA-280-012). Every tool is pinned to an exact version, so a
+# laptop, CI and a cloud session install the same version; Renovate moves them.
+pnpm = "10.34.10"
+bun = "1.5.0"
 # v1.9.0 requires Go 1.26+, so mise builds it with the go pin above.
 # aqua-registry's recipe is type go_install, which the aqua backend refuses,
 # and golang/vuln publishes no GitHub release assets for a github-backend or
 # ubi install (ubi itself is deprecated). An exact module version, not
 # "latest", so a laptop and CI cannot install different builds.
-"go:golang.org/x/vuln/cmd/govulncheck" = "v1.9.0"
+"go:golang.org/x/vuln/cmd/govulncheck" = "v1.11.0"
 
 [tasks.gofmt]
 description = "Fail if any Go file needs formatting"
@@ -62,9 +63,27 @@ run = "go test -race -timeout 25m -run TestCoachAcceptance ./cmd/coach -ginkgo.f
 description = "Run Go example tests"
 run = "go test -run Example ./..."
 
+# The conformance suite's expected reports are written or reviewed by the maintainer and never by tooling (#1366).
+# This task only proposes: it writes each case's current report to an empty scratch folder outside the cases, a fresh
+# mktemp folder unless DOCTOR_CONFORMANCE_PROPOSE_DIR names one, for a reviewer to compare with expected.json.
+[tasks.doctor-conformance-propose]
+description = "Write pkg/doctor's current report for each conformance case to a new, empty scratch folder (or the empty folder DOCTOR_CONFORMANCE_PROPOSE_DIR names) for review; never writes expected.json"
+run = 'dir="${DOCTOR_CONFORMANCE_PROPOSE_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/doctor-conformance-proposed.XXXXXX")}" && go test ./pkg/doctor/conformance -run "^TestProposeReports$" -count=1 -v -args -propose-dir="$dir"'
+
 [tasks.acceptance-style-check]
 description = "Fail if any *_acceptance_test.go lacks a ginkgo/v2 import (except the explicit allowlist)"
 run = "go run ./cmd/acceptance-style-guard"
+
+[tasks.doctor-spec-history]
+description = "Fail if pkg/doctor/spec-digests.json changes or drops an entry the base commit records (AC-8.6); the base is COACH_DOCTOR_SPEC_BASE_SHA, else the branch COACH_DOCTOR_SPEC_BASE_REF or main, fetched from origin into a throwaway repository"
+run = """
+set -eu
+base_record="$(mktemp)"
+trap 'rm -f "$base_record"' EXIT
+.github/scripts/fetch-doctor-spec-base-record.sh . "$base_record"
+COACH_DOCTOR_SPEC_DIGESTS_BASE="$base_record" go test -count=1 -run '^TestDoctorAcceptance$' ./pkg/doctor \
+  -ginkgo.label-filter=spec-history-base -ginkgo.fail-on-empty
+"""
 
 [tasks.source-layout-check]
 description = "Fail if any Go file or identifier is named by position or hash (main_part2.go, body_*, *_sigfix1_test.go) instead of responsibility (ADR-007)"
@@ -143,11 +162,15 @@ description = "Run the real TS sidecar integration specs (verify already ran the
 depends = ["project-sidecar-build"]
 run = "go test -race ./pkg/projectmodel/... -run Acceptance -ginkgo.label-filter=ts-sidecar-integration -ginkgo.fail-on-empty"
 
-# Split into shards because the labelled specs are ~1,400 CPU-bound specs that Ginkgo runs one after another in one
-# process, which took 17-21 minutes in CI. CI runs each shard on its own runner (the matrix in ci.yml); mise runs them
-# side by side locally, which on a 4-core machine is no faster than serial. The layer and project shards focus on
-# file-name prefixes and the rest shard skips exactly those, so each spec file runs in one shard; a validationtasks spec
-# checks that partition.
+# Split into shards because the labelled specs are ~1,400 specs that each spawn coach, git and node, which took 17-29
+# minutes in one serial process. CI runs each shard on its own runner (the matrix in ci.yml). Each shard runs its specs
+# under the ginkgo CLI with -p, which takes its process count from GOMAXPROCS (all of it up to 4, one fewer above): in one
+# process a spec keeps about one core busy, and on 4 cores 4 processes ran a 52-spec layer file in 53 s against 124 s
+# serially. The CLI starts each test binary with --test.timeout=0, so --timeout is the limit, one deadline for the whole
+# shard, compiling and every suite included; -test.run=Acceptance after `--` keeps the plain Test functions out, as go
+# test's -run did; --keep-going lets internal/codesignalcli run after a cmd/coach failure. The layer and project
+# shards focus on file-name prefixes and the rest shard skips exactly those, so each spec file runs in one shard; a
+# validationtasks spec checks that partition.
 [tasks.ts-project-backend-acceptance]
 description = "Run cmd/coach and internal/codesignalcli's TS-dependent acceptance specs (coach#326 Task 3's remaining CI gap) against this repo's own installed js/semantics TypeScript compiler, as three parallel shards"
 depends = ["ts-project-backend-shard-layer", "ts-project-backend-shard-project", "ts-project-backend-shard-rest"]
@@ -155,17 +178,17 @@ depends = ["ts-project-backend-shard-layer", "ts-project-backend-shard-project",
 [tasks.ts-project-backend-shard-layer]
 description = "ts-project-backend-acceptance shard: cmd/coach's ts_layer_bypass_ spec files"
 depends = ["js-install"]
-run = "go test -race -timeout 35m ./cmd/coach/... -run Acceptance -ginkgo.label-filter=ts-project-backend -ginkgo.fail-on-empty -ginkgo.focus-file=ts_layer_bypass_"
+run = "go tool ginkgo --race -p --keep-going --timeout=35m --fail-on-empty --label-filter=ts-project-backend --focus-file=ts_layer_bypass_ ./cmd/coach/... -- -test.run=Acceptance"
 
 [tasks.ts-project-backend-shard-project]
 description = "ts-project-backend-acceptance shard: cmd/coach's project_ and unsupported_typescript_ spec files"
 depends = ["js-install"]
-run = "go test -race -timeout 35m ./cmd/coach/... -run Acceptance -ginkgo.label-filter=ts-project-backend -ginkgo.fail-on-empty -ginkgo.focus-file=/project_ -ginkgo.focus-file=/unsupported_typescript_"
+run = "go tool ginkgo --race -p --keep-going --timeout=35m --fail-on-empty --label-filter=ts-project-backend --focus-file=/project_ --focus-file=/unsupported_typescript_ ./cmd/coach/... -- -test.run=Acceptance"
 
 [tasks.ts-project-backend-shard-rest]
 description = "ts-project-backend-acceptance shard: every other cmd/coach spec file, and internal/codesignalcli"
 depends = ["js-install"]
-run = "go test -race -timeout 35m ./cmd/coach/... ./internal/codesignalcli -run Acceptance -ginkgo.label-filter=ts-project-backend -ginkgo.fail-on-empty -ginkgo.skip-file=ts_layer_bypass_ -ginkgo.skip-file=/project_ -ginkgo.skip-file=/unsupported_typescript_"
+run = "go tool ginkgo --race -p --keep-going --timeout=35m --fail-on-empty --label-filter=ts-project-backend --skip-file=ts_layer_bypass_ --skip-file=/project_ --skip-file=/unsupported_typescript_ ./cmd/coach/... ./internal/codesignalcli -- -test.run=Acceptance"
 
 [tasks.foreign-clone-snapshot-acceptance]
 description = "Run the GoReleaser snapshot foreign-repository TypeScript scan (AC-REL-1); not part of ts-project-backend"
@@ -516,6 +539,38 @@ trap 'rm -rf "$bin_dir"' EXIT
 go build -trimpath -buildvcs=false -o "$bin_dir/coach" ./cmd/coach
 go -C eval build -o "$bin_dir/coach-eval" ./cmd/coach-eval
 "$bin_dir/coach-eval" history --coach "$bin_dir/coach" --census-root eval/census --ledger eval/ledger/runs.jsonl "$@"
+"""
+
+# Measures how often `coach codesignal` ends a fresh clone of each pinned external repository in a report or one
+# clear next action (epic #1307). Manual and networked: it clones from github.com, so no workflow invokes it.
+# Builds the release binary with a GoReleaser snapshot when goreleaser is installed, and otherwise with the
+# same CGO-free `go build` the release uses.
+[tasks.eval-fresh-clone]
+description = "Run coach against fresh clones of pinned external repos and print how many runs ended in a report, one clear next action or a single-remedy refusal; exit 0 all did, 2 input unusable, 3 a run failed"
+run = """
+set -eu
+bin_dir=$(mktemp -d)
+trap 'rm -rf "$bin_dir"' EXIT
+build_id=
+case "$(go env GOOS)/$(go env GOARCH)" in
+  darwin/amd64|darwin/arm64) build_id=coach ;;
+  linux/amd64|windows/amd64) build_id=coach-amd64 ;;
+esac
+if [ -n "$build_id" ] && command -v goreleaser >/dev/null 2>&1 && goreleaser --version 2>/dev/null | grep -Eq 'GitVersion:[[:space:]]+v?2[.]'; then
+  # goreleaser build has no --dist flag, and --clean would delete the repository's dist, so it gets a private copy of the config
+  { grep -v '^dist:' .goreleaser.yaml; echo; } > "$bin_dir/goreleaser.yaml"
+  printf 'dist: %s\n' "$bin_dir/dist" >> "$bin_dir/goreleaser.yaml"
+  goreleaser build --snapshot --single-target --config "$bin_dir/goreleaser.yaml" --id "$build_id" --output "$bin_dir/coach"
+  builder="goreleaser build (id $build_id)"
+else
+  echo "eval-fresh-clone: no usable goreleaser v2 build for $(go env GOOS)/$(go env GOARCH); measuring a go build of ./cmd/coach instead" >&2
+  CGO_ENABLED=0 go build -trimpath -buildvcs=false -o "$bin_dir/coach" ./cmd/coach
+  builder="go build ./cmd/coach"
+fi
+echo "builder: $builder"
+echo "coach --version: $("$bin_dir/coach" --version)"
+go -C eval build -o "$bin_dir/coach-eval" ./cmd/coach-eval
+"$bin_dir/coach-eval" fresh-clone --coach "$bin_dir/coach" "$@"
 """
 
 # Extracts a pattern profile (derived statistics only) for each reference in eval/patterns/references.json, reading

@@ -108,9 +108,10 @@ COACH_CI_GIT_VERSION=2.43.0 mise exec -- go run ./cmd/acceptance-ci-env -timeout
 ```
 
 The `ts-project-backend` specs need `js/semantics/node_modules`, which CI's job
-installs with `mise run js-install` before it runs them. To run them as that
-job does, install first, then pass the job's own arguments (from the
-`ts-project-backend-acceptance` task in `mise.toml`):
+installs with `mise run js-install` before it runs them. To run the same
+specs under the pinned git, install first, then pass the job's label filter.
+This runs them serially through `go test`, not as the job's three
+`go tool ginkgo -p` shards, so it selects the same specs but takes longer:
 
 ```sh
 mise run js-install
@@ -146,12 +147,17 @@ preflight refusal is the documented, expected result, not a gate failure —
 `pkg/codesignal` holds a test-only override of rule thresholds and detectors,
 selected by the build tag `coach_eval_override` and driven by the
 `COACH_EVAL_OVERRIDE` environment variable (coach#809). The untagged files carry
-two functions that return their input, so a release build holds none of it: an
+three functions that return their input, so a release build holds none of it: an
 acceptance spec builds `./cmd/coach` the way `.goreleaser.yaml` does and checks
 the binary for the override's banner and variable name, and a guard spec fails
 if `.goreleaser.yaml` names the tag or declares `tags`, `flags` or `ldflags`.
 A default `go vet ./...` skips the tagged files, so `mise run go-vet` also vets
 `./pkg/codesignal/...` and `./cmd/coach/...` with the tag.
+
+Disabling a rule drops its signals and project changes only. Diagnostics the
+rule's evaluator returns, such as `project_layer_bypass_coverage_incomplete`,
+stay in the report: they describe the analysis, not a finding, so a mutation run
+still shows that the rule's coverage was incomplete.
 
 ## GitHub Actions shape
 
@@ -162,8 +168,10 @@ workflow does not invoke those composites.
 Twelve independent leaf jobs plus a `status` aggregator:
 
 - `verify` — `ci-go`'s steps, with `test-rest` for `test`: gofmt / go-vet /
-  tidy-check / acceptance-style-check / source-layout-check / test-rest /
-  test-examples. `install_args` names Go, pnpm,
+  tidy-check / acceptance-style-check / source-layout-check /
+  doctor-spec-history / test-rest / test-examples. `doctor-spec-history` is
+  not in a local composite because it fetches the base commit from `origin`;
+  it fails when a change edits a released `pkg/doctor/spec-digests.json` entry. `install_args` names Go, pnpm,
   and bun; the first `mise run` step then installs whatever else `mise.toml` declares, Node
   included, so the sidecar suite skips because the sidecar is not built, not
   because `node` is missing. pnpm and bun are named because `test-rest` carries
@@ -190,9 +198,19 @@ Twelve independent leaf jobs plus a `status` aggregator:
   because the specs assert that the analyzer subtree's file syscalls stay
   inside a frozen allowlist. The task is an aggregator over three shards
   (`ts-project-backend-shard-layer`, `-project`, `-rest`), which CI runs as a
-  three-entry matrix, one runner per shard: the specs are CPU-bound, and the
-  same shards run in parallel on one 4-core runner were no faster than serial.
-  Allow 40 minutes.
+  three-entry matrix, one runner per shard. Each shard runs its specs under
+  the ginkgo CLI that `go.mod` pins as a tool (`go tool ginkgo`), with `-p`,
+  which takes its process count from `GOMAXPROCS` (all of it up to 4, one
+  fewer above), so it follows the runner's CPUs and any cgroup limit. In a single process each spec, which starts
+  `coach`, git and node, keeps about one core busy; on a 4-core machine one
+  52-spec layer file took 124 s serially and 53 s on 4 processes. The CLI
+  starts every test binary with `--test.timeout=0`, so its own `--timeout=35m`
+  is the limit: one deadline for the whole shard, compiling and every suite
+  included, and a suite that has not finished by then fails; `-- -test.run=Acceptance` keeps the plain `Test`
+  functions out, as `go test -run` did; and `--keep-going` runs
+  `internal/codesignalcli` after a `cmd/coach` failure. The `cmd/coach` suite
+  gives each process a `TMPDIR` of its own, because some specs write fixed
+  names into `$TMPDIR`. Allow 40 minutes.
 - `ts-project-backend-node26` — the same `mise run ts-project-backend-acceptance` task, with a
   `mise.local.toml` written first to pin Node 26. It asserts the resolved major is 26 before
   running, because a mise regression that declined the override would otherwise re-run the

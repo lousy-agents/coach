@@ -10,7 +10,7 @@ allowed-tools: Read, Grep, Glob, Bash(git remote get-url*), Bash(git status*), B
 
 Cut one `lousy-agents/coach` release. Pushing an annotated `vX.Y.Z` tag starts the `release` job in `.github/workflows/release.yml`; GoReleaser creates the GitHub Release, attaches the archives, and fills the body with a commit changelog. This skill replaces that body with customer notes the user confirmed.
 
-The run is human-in-the-loop at two points: the user confirms the version, notes, and any README change (Phase 3), and the user approves the tag push (Phase 5). Everything before Phase 4 is read-only apart from writing the notes file.
+The run is human-in-the-loop at two points: the user confirms the version, notes, and any README change (Phase 3), and the user approves the tag push (Phase 5). Before Phase 4, keep the checkout and remote read-only. Write the notes and any disposable trial builds or fixtures outside the checkout.
 
 `PREV_TAG`, `NEXT_TAG`, `TARGET_SHA`, and `NOTES_FILE` are placeholders: write their values into every command, because shell variables do not survive between commands or turns.
 
@@ -64,13 +64,15 @@ If a check fails, stop and report it using [./references/preflight.md](./referen
 
 ### Phase 3 — Draft notes and confirm
 
-The notes are the product surface of this skill: a news update for people who download the binary, not a commit inventory.
+When revising the notes guidance, use [the evaluation cases](./evals/release-notes.md) to check prospective readers’ decisions.
+
+Help a prospective Go or TypeScript user decide whether to try Coach. Give their coding agent a concrete review task and show the evidence a person can check.
 
 1. Read [./references/semver-and-notes.md](./references/semver-and-notes.md) for the voice, required sections, and quality gate.
-2. Read `gh release view PREV_TAG --json body --jq .body`. Match its voice if it follows the required sections; if it starts with `## Changelog`, use `v0.7.0` as the voice reference instead.
-3. Set `NOTES_FILE` to the absolute path printed by `printf '%s\n' "${TMPDIR:-/tmp}/coach-release-notes-NEXT_TAG.md"`, write the notes there, and apply the quality gate until it passes.
-4. Check `README.md` for the line `latest published tag is` and the `mise use -g github:lousy-agents/coach@vX.Y.Z` example. If either names a tag other than `NEXT_TAG`, propose updating both — `README.md` ships inside the archives, so the change lands before the tag.
-5. Show `PREV_TAG`, `NEXT_TAG`, `TARGET_SHA`, the bump reason, `NOTES_FILE`, the full notes, and any proposed README change. Ask: "Do this version, these notes, and the README change look right?"
+2. Read `gh release view PREV_TAG --json body --jq .body` for context. Use v0.16.0 as the format reference. Verify the headline example against the candidate or its passing acceptance evidence. Record the source of the example for the user.
+3. Set `NOTES_FILE` to the absolute path printed by `printf '%s\n' "${TMPDIR:-/tmp}/coach-release-notes-NEXT_TAG.md"`. Write the body there. Check the title and body against the quality gate.
+4. Inspect the README that will ship with `TARGET_SHA`. Propose updating stale literal latest-release claims or install pins. Leave placeholders such as `@<version>` and historical compatibility examples alone.
+5. Show `PREV_TAG`, `NEXT_TAG`, `TARGET_SHA`, the bump reason, `NOTES_FILE`, the title, full notes, example evidence and any proposed README change. Ask the user to confirm the version, copy and any README change.
 6. End the turn. Continue only after the user says yes; apply any edits they request and re-confirm.
 
 ### Phase 4 — README prep PR, only if confirmed
@@ -100,14 +102,14 @@ If the run fails or the release lacks archives, stop and follow [./references/ta
 ### Phase 6 — Replace the changelog body
 
 1. If `NOTES_FILE` no longer exists (a long PR wait can outlive the temp directory), rewrite it from the notes the user confirmed.
-2. `gh release view NEXT_TAG --json assets --jq '[.assets[].name]'` lists `coach_darwin_arm64.tar.gz`, `coach_darwin_x86_64.tar.gz`, `coach_linux_x86_64.tar.gz`, `coach_windows_x86_64.zip`, `checksums.txt`, and `checksums.txt.bundle`.
+2. `gh release view NEXT_TAG --json assets --jq '[.assets[].name]'` lists `coach_darwin_arm64.tar.gz`, `coach_darwin_x86_64.tar.gz`, `coach_linux_arm64.tar.gz`, `coach_linux_x86_64.tar.gz`, `coach_windows_x86_64.zip`, `checksums.txt`, and `checksums.txt.bundle`.
 3. `gh release edit NEXT_TAG --title "NEXT_TAG — <headline>" --notes-file NOTES_FILE`
-4. `diff <(gh release view NEXT_TAG --json body --jq .body) NOTES_FILE` shows no content difference (a trailing-newline difference is fine).
-5. Delete `NOTES_FILE`.
+4. Compare `gh release view NEXT_TAG --json name,body` with the approved title and `NOTES_FILE`. Allow only a trailing newline difference in the body. Keep the draft if verification fails.
+5. Delete `NOTES_FILE` after the copy matches. Try the pinned command in a disposable repository with the prerequisites described in the notes. Report any installation or output discrepancy separately from publication. Get approval before changing published copy.
 
 ## Done when
 
 - An annotated tag `NEXT_TAG` on the confirmed `TARGET_SHA` exists on `origin`.
-- The `release` job succeeded and the GitHub Release has all six assets from Phase 6.
-- The published body matches the confirmed notes.
+- The `release` job succeeded and the GitHub Release has every asset listed in Phase 6.
+- The published title and body match the approved copy.
 - The final message leads with the release URL, then lists anything skipped or left for the user (for example, an earlier release whose body is still a GoReleaser changelog).

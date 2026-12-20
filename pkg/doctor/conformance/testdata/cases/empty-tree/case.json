@@ -1,0 +1,5 @@
+{
+  "description": "An empty tree. There is nothing to check, so the run is complete and reports nothing. The case has no repo/ folder because git keeps no empty folder.",
+  "min_spec_version": "0.1.0",
+  "empty_tree": true
+}

@@ -89,6 +89,10 @@ type CallGraphResult struct {
 	// FunctionValueCalls maps each node to the positions of the calls it makes through a function value, which have no
 	// statically known callee and contribute no CallFact.
 	FunctionValueCalls map[string][]string
+	// PassedFunctionValues maps each node to the calls it makes that hand function values to a callee outside the
+	// analysed packages, with the nodes of the declared functions each call hands over. The callee has no body to
+	// read, so no CallFact leads from the call to them.
+	PassedFunctionValues map[string][]PassedFunctionValue
 	// Algorithm is CallGraphAlgorithm, echoed onto the result so callers do
 	// not need to import projectmodel's const block to read it back.
 	Algorithm string
@@ -144,10 +148,11 @@ func buildGoCallGraphFromLoaded(ctx context.Context, loaded *loadedGoSnapshot, o
 
 	buildResult := func(facts []CallFact, complete bool) CallGraphResult {
 		return CallGraphResult{
-			CallFacts:          canonicalCallFacts(facts),
-			InterfaceSinks:     walk.interfaceSinks,
-			FunctionValueCalls: walk.functionValues,
-			Algorithm:          CallGraphAlgorithm,
+			CallFacts:            canonicalCallFacts(facts),
+			InterfaceSinks:       walk.interfaceSinks,
+			FunctionValueCalls:   walk.functionValues,
+			PassedFunctionValues: walk.passedValues,
+			Algorithm:            CallGraphAlgorithm,
 			Coverage: canonicalCoverage(Coverage{
 				Phase:       "go_call_graph",
 				Complete:    complete,

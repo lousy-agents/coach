@@ -20,10 +20,10 @@ type scopedDiff struct {
 // scopeDiffSelection applies the scope filter to a diff scan's committed
 // selection. Under --worktree the view does it in one step with the working-tree
 // files, so it learns what the filter dropped without the caller telling it.
-func scopeDiffSelection(dir, headSHA string, f codesignalFlags, view *codesignalcli.WorktreeView, selection scopedDiff) (scopedDiff, error) {
+func scopeDiffSelection(dir, headSHA string, f codesignalFlags, view *codesignalcli.WorktreeView, selection scopedDiff, typeScriptTestPatterns []string) (scopedDiff, error) {
 	var excluded []codesignal.CoverageGroup
 	scope := func(files []gitrepo.SelectedFile) ([]gitrepo.SelectedFile, error) {
-		kept, groups, err := sourcescope.Apply(dir, headSHA, f.buildTarget, f.scope, files)
+		kept, groups, err := sourcescope.ApplyWithTestPatterns(dir, headSHA, f.buildTarget, f.scope, files, typeScriptTestPatterns)
 		excluded = groups
 		return kept, err
 	}
@@ -48,10 +48,10 @@ type scopedBaseline struct {
 
 // scopeBaselineSelection applies the scope filter to a baseline scan's
 // discovered files, through the view under --worktree for the reason above.
-func scopeBaselineSelection(dir, revisionSHA string, f codesignalFlags, view *codesignalcli.WorktreeView, discovered []gitrepo.SelectedFile, coverage codesignal.Coverage) (scopedBaseline, error) {
+func scopeBaselineSelection(dir, revisionSHA string, f codesignalFlags, view *codesignalcli.WorktreeView, discovered []gitrepo.SelectedFile, coverage codesignal.Coverage, typeScriptTestPatterns []string) (scopedBaseline, error) {
 	var excluded []codesignal.CoverageGroup
 	scope := func(files []gitrepo.SelectedFile) ([]gitrepo.SelectedFile, error) {
-		kept, groups, err := sourcescope.ApplyBaseline(dir, revisionSHA, f.buildTarget, f.scope, files)
+		kept, groups, err := sourcescope.ApplyBaselineWithTestPatterns(dir, revisionSHA, f.buildTarget, f.scope, files, typeScriptTestPatterns)
 		excluded = groups
 		return kept, err
 	}

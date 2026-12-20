@@ -58,9 +58,11 @@ func prepareAnalysis(choice policyChoice, source policyref.Ref, flag projectLang
 	}
 	if backend == nil {
 		kept := withoutOutdatedDeprecation(diags, choice.scope.Path)
-		return preparedProject{diagnostics: appendDiagnostic(kept, backendUnavailableDiagnostic(choice.scope.Path, unavailable)), language: language.scope.Language}, nil
+		return preparedProject{diagnostics: appendDiagnostic(kept, backendUnavailableDiagnostic(choice.scope.Path, unavailable)), language: language.scope.Language, typeScriptTestPatterns: config.TypeScriptTestPatterns}, nil
 	}
-	return analysisOf(choice, source, language, backend, diags), nil
+	prepared := analysisOf(choice, source, language, backend, diags)
+	prepared.typeScriptTestPatterns = config.TypeScriptTestPatterns
+	return prepared, nil
 }
 
 func analysisOf(choice policyChoice, source policyref.Ref, language chosenProjectLanguage, backend codesignalcli.ProjectBackend, diags []codesignal.Diagnostic) preparedProject {

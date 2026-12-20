@@ -16,7 +16,8 @@ const authoringRevision = "HEAD"
 
 // readAuthoringSources is the source reader of guided authoring. It lists the paths tracked at HEAD and reads the
 // TypeScript compiler's readiness there, which is how the preview knows whether the scan's sources can be determined. A
-// test-only path is left out, as the default scope leaves it out of the project rules, so the preview lists what the scan reads.
+// test-only path by the fixed patterns is left out, as the default scope leaves it out of the project rules. Patterns a policy declares
+// (typescript_test_patterns) are not applied, so the preview can list a file the scan then leaves out.
 func readAuthoringSources(dir string) (configauthoring.SourceReport, error) {
 	files, _, err := gitrepo.DiscoverTrackedFiles(dir, authoringRevision)
 	if err != nil {

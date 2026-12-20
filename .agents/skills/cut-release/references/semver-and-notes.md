@@ -10,77 +10,50 @@
 | Only excluded types | See Phase 2 step 5 |
 | Only `fix(deps)` bumps | PATCH, and only if the user wants a cut for them |
 
-## Reader and posture
+## Reader and evidence
 
-The reader already runs `coach codesignal`, or is about to try it. Write for that person, who cannot see git history.
+Write for someone deciding whether to try Coach on a Go or TypeScript change and for the agent they may ask to review it. Use [v0.16.0](https://github.com/lousy-agents/coach/releases/tag/v0.16.0) as the format reference. Verify each claim against the release candidate because capabilities and defaults change.
 
-State these facts in the prose of the opening frame and limits section:
+Pick a decision the release helps the reader make. Show the input, a verified result and the next action. Use a small disposable repository outside the checkout or a passing acceptance scenario at `TARGET_SHA`. Keep the command, fixture and observed output with the approval evidence. Identify illustrative scenarios as examples. Omit unsupported claims about speed, adoption or accuracy.
 
-- Coach is experimental and stays on 0.x.
-- What ships is the local CLI — not a 1.0 product, a hosted API, or a merge gate.
+For a Go diff, the repository's release smoke fixture gives a repeatable starting point. From a clean source tree at the target revision, substitute an absolute, fresh temporary directory for `TRIAL`.
 
-## Required sections, in order
+    .github/scripts/build-smoke-fixture.sh testdata/release-smoke TRIAL/repo
+    mise exec -- go build -o TRIAL/coach ./cmd/coach
+    (cd TRIAL/repo && ../coach codesignal --base HEAD~1)
 
-1. **Opening frame** — two to four sentences. First: `Feature release` or `Patch release` on the v0.x local-pilot line. Second: `Headline:` plus one customer-visible change. Then what did not change (for example, default behavior when the new flag is omitted).
-2. **`## What’s new`** — one `###` per story, headline first; group related commits so there are usually one to three. Say what the user can do now, how to invoke it, and what the output means. Name the flags, JSON keys, and signal IDs they will see, and state each feature's limits beside it.
-3. **`## Try it`** — copy-paste commands that pin `NEXT_TAG` and exercise the headline (use the new flag itself, not only a generic `--baseline`). For a dependency-only patch, run `coach --version` and the standard `--baseline` scan.
-4. **`## Limits and trust notes`** — what the analysis does not prove, what a clean report does not mean, what stays out of scope.
-5. **`## Binaries`** — the GoReleaser archives and the signed `checksums.txt`.
-6. **`## Related`** — a table of issues, epics, and the previous release.
+A local build identifies itself as a development build. Verify the pinned installation separately after publication. For a TypeScript scope change, compare the same operation in production and test files under the default scope and `--scope all`. Check project prerequisites before promising project results.
 
-## Voice references
+## Release structure
 
-- Good: [v0.7.0](https://github.com/lousy-agents/coach/releases/tag/v0.7.0) is the primary voice reference. [v0.4.0](https://github.com/lousy-agents/coach/releases/tag/v0.4.0) teaches `--project-config` as a capability — what it reads, which signal it emits, what happens without it — names honest limits beside the feature, gives commands using the new flag, and links issues. [v0.3.0](https://github.com/lousy-agents/coach/releases/tag/v0.3.0) and [v0.6.0](https://github.com/lousy-agents/coach/releases/tag/v0.6.0) follow the same pattern.
-- Bad: [v0.5.0](https://github.com/lousy-agents/coach/releases/tag/v0.5.0) and [v0.8.0](https://github.com/lousy-agents/coach/releases/tag/v0.8.0) as published are GoReleaser's commit log — a `## Changelog` heading and merge SHAs, from which a customer cannot tell the headline story. This is the state Phase 6 exists to replace.
+Use the GitHub title `NEXT_TAG — <benefit>`. Open the body with a concrete review question or decision and what the release helps the reader do. Skip internal release labels. Use these sections in order.
+
+1. **`## What’s new`**. Group related changes by benefit. Give each affected language a relevant example when the evidence supports it. Explain the output in plain language and put prerequisites, boundaries, changed defaults and migration steps beside that example. A single-language release needs only that language. For a dependency patch, describe the verified effect or scope of maintenance without inventing a feature.
+2. **`## Try it`**. Give one copyable, pinned trial, its prerequisites, what to look for and what to try after a quiet result. Prefer a one-off run that preserves global tool settings. Exercise the headline capability. For a dependency-only patch, check the version and run a baseline.
+3. **`## What you can trust`**. Explain what a developer can inspect and what an agent should check before reporting success. State the experimental 0.x local CLI scope and the advisory meaning of findings. Distinguish local analysis from what a hosted agent may transmit. Explain what remains uncertain in terms of the decision at hand.
+4. **`## Binaries`**. Check platform names against the release configuration. Include `checksums.txt` and the cosign bundle `checksums.txt.bundle`.
+5. **`## Related`**. Link relevant issues, the previous release and any setup guide a new user needs. Pin repository links to the release tag.
+
+### Example trial and handoff
+
+For a diff release, start in a Git repository with mise and at least two commits.
+
+    mise exec github:lousy-agents/coach@NEXT_TAG -- coach codesignal --base HEAD~1
+
+Explain the introduced count. If the last commit changed only documentation, suggest replacing `--base HEAD~1` with `--baseline --top 10`. Adapt the trial to the release.
+
+For a review workflow, include a reusable instruction under What’s new. For example, with Coach installed and uncommitted changes present, offer this prompt.
+
+> Run `coach codesignal --worktree --format json --fail-on-incomplete-coverage --no-interactive`. Report `scope.tool_version`, new findings with locations and any unknown classifications. Check findings even on exit 0. On exit 3, show `incomplete_causes` and name what still needs review. Report other failures. Suggest the next step and wait before editing.
 
 ## Quality gate
 
-The draft passes when all of these hold; rewrite until they do:
+Read the proposed title and body without the commit log. Revise until the answers are clear.
 
-- The first line starts with `Feature release` or `Patch release` and a `Headline:` sentence follows.
-- Every heading is one of the six required sections or a `###` story under `## What’s new`.
-- No line contains a commit SHA, `Merge pull request`, or a conventional-commit subject such as `feat(codesignal): …`.
-- The headline names a user-visible change; for a dependency-only patch, it names the user-visible effect (for example, a parser fix) rather than the package bump.
-- `## Try it` pins `NEXT_TAG` and runs the headline feature, or `coach --version` plus a `--baseline` scan for a dependency-only patch.
-- `## Related` links issues or releases with no SHA column.
+- Can a new reader tell which review decision this release helps with and whether it applies to their language?
+- Can they run the pinned trial, recognize a meaningful result and choose what to do next? Does each excerpt match its evidence?
+- Can an agent follow the handoff without silently changing code or policy? Does it distinguish findings, gaps and failed runs?
+- Does `## What you can trust` explain what readers can verify? Are important caveats near the relevant claims?
+- Are the sections in order, commands and links pinned, and internal commit subjects, merge messages and SHAs absent?
 
-## Example shape
-
-```markdown
-Feature release on the v0.x local-pilot line. Headline: <one user-facing change>.
-Default behavior is unchanged if you omit the new flag. Coach remains experimental
-and stays on the 0.x line. This is a local CLI preview, not a 1.0 product, hosted
-API, or merge gate.
-
-## What’s new
-
-### <user-facing name, usually a flag or signal ID>
-
-<what the user can do now, how to invoke it, what the report means>
-<what the feature does not do>
-
-## Try it
-
-    mise use -g github:lousy-agents/coach@NEXT_TAG
-    coach codesignal --baseline <headline flags>
-
-## Limits and trust notes
-
-Advisory static analysis only. A clean report is not proof of absence.
-<feature-specific limits>
-
-As in PREV_TAG: local CLI preview, no hosted deployment, no web UI.
-
-## Binaries
-
-GoReleaser publishes archives for macOS (darwin_arm64, darwin_x86_64), Linux
-(linux_x86_64), and Windows (windows_x86_64), plus checksums.txt and its cosign
-signature bundle (checksums.txt.bundle).
-
-## Related
-
-| Area | Issue / release |
-| --- | --- |
-| <headline story> | #<issue> |
-| Previous release | PREV_TAG |
-```
+Use the evaluation cases linked from SKILL.md when changing this guidance.

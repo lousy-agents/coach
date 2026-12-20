@@ -39,17 +39,20 @@ coach codesignal --baseline --top 10
 
 A coding agent that runs a scan adds `--no-interactive --format json`, and reads the JSON fields that [For coding agents](./docs/cli-codesignal.md#for-coding-agents) lists.
 
-Coach scans the Go and TypeScript files at `HEAD` (`.go`, `.ts`, `.tsx`, `.mts`, and `.cts`) and prints the ten highest-ranked findings. Each finding shows its rule, severity, path, line, evidence, why it matters, and a recommendation. The header counts the files analyzed and the signals found. Files that are not Go or TypeScript, such as `go.mod` or `.json` files, count as `unsupported`. A line says how many signals `--top` withheld.
+Coach scans the Go and TypeScript files at `HEAD` (`.go`, `.ts`, `.tsx`, `.mts`, and `.cts`) and prints the ten highest-ranked findings. Each finding shows its rule, severity, path, subject (the function or symbol, when there is one), line, evidence, why it matters, and a recommendation. The header counts the files analyzed and the signals found. Files that are not Go or TypeScript, such as `go.mod` or `.json` files, count as `unsupported`. A line says how many signals `--top` withheld.
 
 If no rule matches, the report says `No active CodeSignal findings.` That message means no rule matched the committed code. It does not mean the code is clean. [What you should see](./docs/cli-codesignal.md#what-you-should-see) describes the full output.
 
 The default `--scope production` leaves out test files. These files are test files:
 
 - A Go file named `*_test.go`.
-- A TypeScript file named `*.test.ts`, `*.test.tsx`, `*.spec.ts`, or `*.spec.tsx`, or the `.mts` and `.cts` forms of those names.
+- A TypeScript file named `*.test.ts`, `*.test.tsx`, `*.spec.ts`, `*.spec.tsx`, `*.cy.ts`, or `*.cy.tsx` (Cypress), or the `.mts` and `.cts` forms of those names.
 - A TypeScript file under a `__tests__/` or `__mocks__/` directory.
+- A TypeScript file that a pattern in the policy's [`typescript_test_patterns`](./docs/cli-codesignal.md#the-typescript_test_patterns-key) names.
 
-The tsconfig does not change which files are test files. A `test/` or `tests/` directory, a `*.stories.tsx` file, and a declaration file such as `.d.ts` are not test files.
+The tsconfig does not change which files are test files. Without a matching policy pattern, a `test/`, `tests/` or `e2e/` directory, a `*.e2e.ts` or `*.stories.tsx` file, and a declaration file such as `.d.ts` are not test files.
+
+The default scope also leaves out vendored files: a Go file under a `vendor/` directory, and a TypeScript file under a `node_modules/` directory.
 
 Coach still analyzes a TypeScript file that no tsconfig selects, and labels it `source_scope: unknown`. Only a file that a tsconfig selects is `production`. To analyze every tracked Go and TypeScript file, add `--scope all`.
 
@@ -233,12 +236,13 @@ The hook reads only `.lousy-agents/coach.json`, and a policy names one language.
 
 ## Learn more
 
-- [Find what you need](./docs/cli-codesignal.md#find-what-you-need) maps each task to the section of the CLI contract that covers it.
-- [CLI contract](./docs/cli-codesignal.md) lists every flag, the report order and how to narrow a report, the exit codes, the JSON schema, diff mode (`--base`), and the rule IDs.
-- [For coding agents](./docs/cli-codesignal.md#for-coding-agents) lists the flags for an unattended run and the JSON fields that say whether a review is complete.
-- [Project policy](./docs/cli-codesignal.md#project-policy) explains how to declare layers and forbidden imports, and what Coach reports when a policy is missing or invalid.
-- [TypeScript project readiness](./docs/cli-codesignal.md#typescript-project-readiness) covers readiness checks, `--prepare-compiler`, and unattended runs.
-- [Product requirements](./docs/product/prd.md) describe what Coach is for.
-- [Local quickstart](./docs/pilot-local-quickstart.md) gives the end-user steps for the local CLI.
-- [Local platform lab](./docs/development/local-platform.md) describes an optional Docker stack that adds agent judgments. It is not the default install.
-- [`pkg/semantics`](./docs/cli-codesignal.md#pkgsemantics-quickstart) and `@lousy-agents/coach-semantics` are the analyzer libraries. You do not need them to run `coach`.
+- [Documentation index](./docs/README.md): every guide, reference, and design document, grouped by what you want to do.
+- [Find what you need](./docs/cli-codesignal.md#find-what-you-need): each task, mapped to the section of the CLI contract that covers it.
+- [CLI contract](./docs/cli-codesignal.md): every flag, report ranking and narrowing, exit codes, JSON schema, diff mode (`--base`), and rule IDs.
+- [For coding agents](./docs/cli-codesignal.md#for-coding-agents): the flags for an unattended run and the JSON fields that say whether a review is complete.
+- [Project policy](./docs/cli-codesignal.md#project-policy): declare layers and forbidden imports, and what Coach reports when a policy is missing or invalid.
+- [TypeScript setup](./docs/cli-codesignal.md#typescript-project-readiness): readiness checks, `--prepare-compiler`, and unattended runs.
+- [Product requirements](./docs/product/prd.md).
+- [Local quickstart](./docs/pilot-local-quickstart.md): run the optional Docker lab end to end.
+- [Local platform lab](./docs/development/local-platform.md): an optional Docker stack that adds agent judgments. It is not the default install.
+- Libraries: [Go packages](./pkg/README.md), starting with [`pkg/semantics`](./pkg/semantics/README.md), and the Node.js bindings [`@lousy-agents/coach-semantics`](./js/semantics/README.md). You do not need them to run `coach`.

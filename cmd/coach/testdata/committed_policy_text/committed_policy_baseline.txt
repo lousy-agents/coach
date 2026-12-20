@@ -1,6 +1,7 @@
 Repository Baseline for revision {head} (not a diff comparison)
 tracked files discovered: 3, analyzed: 2, unsupported: 1, excluded: 0, unanalyzable: 0, active signals: 0, diagnostics: 2, project diagnostics: 1
 policy: .lousy-agents/coach.json (pcfg_24ee6328b822), same as HEAD.
+project diagnostics: notes the project model recorded while building (e.g. unresolved imports, skipped files, limits); grouped by code under Project coverage below: project_roots_empty 1
 project coverage: INCOMPLETE; the project results below may be partial
   not evaluated: architecture.layer_bypass, architecture.layer_violation
   cause: project_roots_empty: the policy's roots [.] hold no Go module: no go.mod sits at or under them; roots_seen=0, files_seen=0; the Go project analysis saw nothing

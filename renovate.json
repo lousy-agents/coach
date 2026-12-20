@@ -48,7 +48,7 @@
             ]
         },
         {
-            "description": "Bump mise.toml min_version and every workflow jdx/mise-action version together",
+            "description": "Bump every workflow jdx/mise-action version together (mise.toml min_version is a hand-maintained floor, not tracked)",
             "matchPackageNames": ["jdx/mise"],
             "groupName": "jdx/mise"
         },
@@ -58,6 +58,30 @@
             "matchUpdateTypes": ["major"],
             "dependencyDashboardApproval": true,
             "automerge": false
+        },
+        {
+            "description": "Keep pnpm inside the major coach's package-manager support matrix accepts (internal/codesignalcli/pkgmanager/version_support.go); widening that matrix is a code change that moves this limit",
+            "matchPackageNames": ["pnpm"],
+            "allowedVersions": "<11"
+        },
+        {
+            "description": "Keep bun inside the major coach's package-manager support matrix accepts (internal/codesignalcli/pkgmanager/version_support.go); widening that matrix is a code change that moves this limit",
+            "matchPackageNames": ["bun"],
+            "allowedVersions": "<2"
+        },
+        {
+            "description": "Wait three days before proposing a toolchain release, so a bad or hijacked publish is not automerged the day it appears",
+            "matchManagers": ["custom.regex"],
+            "matchPackageNames": ["golang/go", "nodejs/node", "pnpm", "bun", "golang.org/x/vuln"],
+            "minimumReleaseAge": "3 days"
+        },
+        {
+            "description": "Update the Node 26 CI leg's pin on its own branch, held to Node 26 because the job asserts that major; without the prefix it shares mise.toml's nodejs/node branch and its held major",
+            "matchManagers": ["custom.regex"],
+            "matchFileNames": [".github/workflows/ci.yml"],
+            "matchPackageNames": ["nodejs/node"],
+            "additionalBranchPrefix": "ci-node26-",
+            "allowedVersions": "<27"
         },
         {
             "description": "Never update the committed generator scaffolds: each is a generator's pinned output that scaffolds-check compares byte for byte (#1227). Kept last, because Renovate applies package rules in order",
@@ -105,19 +129,56 @@
             "versioningTemplate": "node"
         },
         {
-            "description": "Track mise minimum version in mise.toml (custom manager because the native mise manager is disabled above)",
+            "description": "Track the exact Node 26 pin that the ts-project-backend-node26 job writes into mise.local.toml",
+            "customType": "regex",
+            "managerFilePatterns": [
+                "/(^|/)\\.github/workflows/ci\\.yml$/"
+            ],
+            "matchStrings": [
+                "\\\\nnode = \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+            ],
+            "depNameTemplate": "nodejs/node",
+            "datasourceTemplate": "github-tags",
+            "versioningTemplate": "node"
+        },
+        {
+            "description": "Track the pnpm pin in mise.toml (custom manager because the native mise manager is disabled above)",
             "customType": "regex",
             "managerFilePatterns": [
                 "/(^|/)mise\\.toml$/"
             ],
             "matchStrings": [
-                "min_version\\s*=\\s*\"(?<currentValue>[^\"]+)\""
+                "(?:^|\\n)pnpm\\s*=\\s*\"(?<currentValue>[^\"]+)\""
             ],
-            "depNameTemplate": "jdx/mise",
-            "datasourceTemplate": "github-releases"
+            "depNameTemplate": "pnpm",
+            "datasourceTemplate": "npm"
         },
         {
-            "description": "Track jdx/mise-action version pins across workflows so they bump with mise.toml min_version",
+            "description": "Track the bun pin in mise.toml (custom manager because the native mise manager is disabled above)",
+            "customType": "regex",
+            "managerFilePatterns": [
+                "/(^|/)mise\\.toml$/"
+            ],
+            "matchStrings": [
+                "(?:^|\\n)bun\\s*=\\s*\"(?<currentValue>[^\"]+)\""
+            ],
+            "depNameTemplate": "bun",
+            "datasourceTemplate": "npm"
+        },
+        {
+            "description": "Track the govulncheck pin in mise.toml (custom manager because the native mise manager is disabled above)",
+            "customType": "regex",
+            "managerFilePatterns": [
+                "/(^|/)mise\\.toml$/"
+            ],
+            "matchStrings": [
+                "(?:^|\\n)\"go:golang\\.org/x/vuln/cmd/govulncheck\"\\s*=\\s*\"(?<currentValue>[^\"]+)\""
+            ],
+            "depNameTemplate": "golang.org/x/vuln",
+            "datasourceTemplate": "go"
+        },
+        {
+            "description": "Track jdx/mise-action version pins across workflows (mise.toml min_version is a hand-maintained floor)",
             "customType": "regex",
             "managerFilePatterns": [
                 "/(^|/)\\.github/workflows/[^/]+\\.ya?ml$/"

@@ -29,6 +29,7 @@ func (w *callGraphWalk) walkBlock(fn *ssa.Function, blk *ssa.BasicBlock, root lo
 		w.counts["call_sites_seen"]++
 		classification := classifyCallSite(fn, site, loaded.tempDir, httpHandlerIface, callees)
 		w.noteFunctionValueCalls(graphNodeID(fn), classification.Diagnostics)
+		w.notePassedFunctionValues(fn, site, root, loaded.tempDir, callees)
 		w.applyClassification(classification)
 	}
 	return false

@@ -9,6 +9,7 @@
       "prefixes": [
         "pkg/domain",
         "pkg/semantics",
+        "pkg/doctor",
         "internal/gitpath"
       ]
     },
@@ -98,6 +99,7 @@
       "prefixes": [
         "eval/internal/evalhistory",
         "eval/internal/evalcensus",
+        "eval/internal/evalfreshclone",
         "eval/internal/evalpatterns"
       ]
     },

@@ -5,7 +5,7 @@ import (
 	"os"
 )
 
-// version is overridden via -ldflags at release; a local build reports "dev".
+// version is set by GoReleaser's default ldflags (-X main.version) for release binaries; any other build reports "dev".
 var version = "dev"
 
 func main() {

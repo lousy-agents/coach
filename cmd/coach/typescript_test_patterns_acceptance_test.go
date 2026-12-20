@@ -11,23 +11,23 @@ import (
 	"github.com/lousy-agents/coach/pkg/codesignal"
 )
 
-// A TypeScript file is test_only when a test pattern names it: *.test.ts(x), *.spec.ts(x), or a path with a
-// __tests__ or __mocks__ directory. The tsconfig does not decide that (#281). Every other file is analyzed: production
+// A TypeScript file is test_only when a test pattern names it: *.test.ts(x), *.spec.ts(x), *.cy.ts(x), or a path
+// with a __tests__ or __mocks__ directory. The tsconfig does not decide that (#281). Every other file is analyzed: production
 // when the tsconfig selects it, unknown otherwise.
 var (
 	tsPatternTestFiles = []string{
-		"lib/deep/__tests__/x/y.ts", "src/__mocks__/m.ts", "src/__tests__/legacy.ts", "src/app.spec.ts",
-		"src/app.spec.tsx", "src/app.test.ts", "src/app.test.tsx",
+		"cypress/component/Button.cy.tsx", "cypress/e2e/login.cy.ts", "lib/deep/__tests__/x/y.ts", "src/__mocks__/m.ts",
+		"src/__tests__/legacy.ts", "src/app.spec.ts", "src/app.spec.tsx", "src/app.test.ts", "src/app.test.tsx",
 	}
 	// Files that look like tests to a careless matcher and are not: they stay analyzed.
 	tsPatternDecoys = []string{
-		"scripts/build.ts", "src/Button.stories.tsx", "src/__tests__x/a.ts", "src/app.test.tsconfig.ts", "src/contest.ts", "src/latest.ts",
+		"scripts/build.ts", "src/Button.stories.tsx", "src/__tests__x/a.ts", "src/api.e2e.ts", "src/app.test.tsconfig.ts", "src/contest.ts", "src/cy.ts", "src/latest.ts",
 		"src/mytests/helper.ts", "src/protest.tsx", "src/spec.ts", "src/test.ts", "src/tests__/a.ts", "test/helper.ts",
 	}
 	tsPatternProduction = []string{"src/app.ts"}
 	tsPatternExcluded   = []codesignal.CoverageGroup{
-		{Reason: "test_only", Language: "tsx", Count: 2},
-		{Reason: "test_only", Language: "typescript", Count: 5},
+		{Reason: "test_only", Language: "tsx", Count: 3},
+		{Reason: "test_only", Language: "typescript", Count: 6},
 	}
 )
 
@@ -59,7 +59,7 @@ func tsPatternNonTests() []string {
 }
 
 func tsPatternRows() []TableEntry {
-	underSrc := []string{"src/Button.stories.tsx", "src/__tests__x/a.ts", "src/app.test.tsconfig.ts", "src/app.ts", "src/contest.ts", "src/latest.ts", "src/mytests/helper.ts", "src/protest.tsx", "src/spec.ts", "src/test.ts", "src/tests__/a.ts"}
+	underSrc := []string{"src/Button.stories.tsx", "src/__tests__x/a.ts", "src/app.test.tsconfig.ts", "src/app.ts", "src/api.e2e.ts", "src/contest.ts", "src/cy.ts", "src/latest.ts", "src/mytests/helper.ts", "src/protest.tsx", "src/spec.ts", "src/test.ts", "src/tests__/a.ts"}
 	rows := []tsPatternRow{
 		{name: "no tsconfig", selected: []string{}},
 		{name: "a tsconfig that selects everything", tsconfig: `{}`, selected: tsPatternNonTests()},
@@ -154,5 +154,25 @@ var _ = Describe("coach codesignal: TypeScript test patterns decide test_only, w
 			Expect(pathsWithScope(report, "unknown")).To(Equal(tsPatternNonTests()))
 			Expect(report.Coverage.Excluded).To(BeEmpty())
 		})
+	})
+})
+
+var _ = Describe("a Cypress spec outside the tsconfig's include is a test, not an unlisted source (#281)", Label("ts-project-backend"), func() {
+	BeforeEach(func() {
+		skipWithoutRealTypeScriptCompiler()
+	})
+
+	It("keeps project_coverage complete and exits 0 with --fail-on-incomplete-coverage", func() {
+		repo := newTempGitRepo()
+		commitFile(repo, "package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
+		commitFile(repo, "tsconfig.json", `{"compilerOptions":{"module":"esnext","moduleResolution":"bundler","noEmit":true},"include":["src"]}`+"\n")
+		commitFile(repo, "src/app.ts", "export const a = 1;\n")
+		commitFile(repo, "cypress/e2e/login.cy.ts", "export const login = 1;\n")
+		installRealTypescriptCompiler(repo, true)
+		commitFile(repo, "project.json", `{"schema_version":"1","roots":["."]}`+"\n")
+
+		report := decodeCoachReport(scanTypeScriptBaseline(repo, "--fail-on-incomplete-coverage"))
+
+		Expect(report.ProjectCoverage.Complete).To(BeTrue(), "causes: %v", report.IncompleteCauses)
 	})
 })

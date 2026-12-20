@@ -34,6 +34,8 @@ var disableableRuleIDs = []string{
 	"state.hidden_input_mutation",
 	"coupling.tight_constructor_init",
 	"security.toctou_check_then_act",
+	ruleLayerViolationID,
+	ruleLayerBypassID,
 }
 
 func validatedThresholds(raw map[string]json.RawMessage) (map[string]int, error) {
