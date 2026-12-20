@@ -1,0 +1,74 @@
+{
+  "spec_version": "0.3.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": false,
+  "incomplete_causes": [
+    {
+      "code": "check-failed",
+      "count": 3
+    }
+  ],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [],
+  "notices": [
+    {
+      "code": "check-failed",
+      "path": ".claude/rules/x.md",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    },
+    {
+      "code": "check-failed",
+      "path": ".claude/settings.json",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    },
+    {
+      "code": "check-failed",
+      "path": "packages/a/.claude/rules/x.md",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    }
+  ],
+  "facts": {
+    "agent_files": [
+      ".claude/rules/x.md",
+      ".claude/settings.json",
+      "packages/a/.claude/rules/x.md"
+    ],
+    "file_count": 6,
+    "files": [
+      ".claude/rules/x.md",
+      ".claude/settings.json",
+      "packages/a/.claude/rules/x.md",
+      "packages/a/.claude/settings.json",
+      "packages/a/README.md",
+      "shared-rules/x.md"
+    ]
+  },
+  "inputs": {
+    "ignore_sources": [],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}

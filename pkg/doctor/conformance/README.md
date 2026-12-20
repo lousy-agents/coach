@@ -15,20 +15,24 @@ Each case is a folder named with lower-case letters, digits and hyphens. It hold
 
 Anything else in a case folder, such as a proposed report left beside `expected.json`, makes the case fail.
 
-`case.json` is decoded strictly, so an unknown field fails the case. It must be valid UTF-8, and a `\u` escape that is half of a surrogate pair fails the case too, because `encoding/json` would quietly turn either into U+FFFD. `content_base64` is the only way to declare bytes that are not UTF-8; a name that is not UTF-8 cannot be declared yet.
+`case.json` is decoded strictly, so an unknown field fails the case. It must be valid UTF-8, and a `\u` escape that is half of a surrogate pair fails the case too, because `encoding/json` would quietly turn either into U+FFFD. `content_base64` is the only way to declare content that is not UTF-8, and `path_base64` the only way to declare such a name.
 
 | Field | Meaning |
 | --- | --- |
 | `description` | What the case shows, for the reviewer. Required. |
 | `min_spec_version` | The oldest `spec_version` the case applies to, as `MAJOR.MINOR.PATCH`. Required. A library that reports an older version fails the case, because here the cases and the library change in the same commit. |
-| `requires` | Capabilities the platform must provide. The only one today is `"symlinks"`, which a case lists exactly when it declares links. |
+| `requires` | Capabilities the platform must provide: `"symlinks"`, which a case lists exactly when it declares links, `"non_utf8_names"`, which it lists exactly when it declares a name that is not UTF-8, and `"posix_names"`, which it lists exactly when a declared name or link text holds `\` or `:`. |
 | `empty_tree` | `true` for an empty tree. The case then has no `repo/`, because git keeps no empty folder. |
 | `outside_root` | `true` when a link leads into `outside/`. |
 | `input.limits` | `doctor.Limits`, with the same JSON field names as the report's `inputs.limits`. |
-| `files` | Files declared by name, as `{"path": "...", "content": "..."}`, or with `content_base64` for bytes that are not UTF-8. Use it for names git or a Go module zip cannot carry (below). |
-| `links` | Symbolic links, as `{"path": "...", "target": "..."}` with `path` relative to `repo/` and `target` as the link's text. |
+| `input.list_files` | `true` sets `doctor.Input.ListFiles`, so the report lists every admitted file in `facts.files`. Cases set it, so each one shows which files the walk admitted. |
+| `hide_link_facts` | `true` hands every stage an FS without `fs.ReadLinkFS`, as a file system without symbolic links is (AC-3.4). Declared links are still created and checked first, so the walk meets them as links it cannot read. |
+| `files` | Files declared by name, as `{"path": "...", "content": "..."}`, or with `content_base64` for bytes that are not UTF-8. Use it for names git or a Go module zip cannot carry (below). A name that is not UTF-8 goes in `path_base64` instead of `path`; a name that is UTF-8 may not, so a reviewer can always read it. |
+| `links` | Symbolic links, as `{"path": "...", "target": "..."}` with `path` relative to `repo/` and `target` as the link's text. A link's name that is not UTF-8 goes in `path_base64`, as for a file; `fs.FS` cannot open such a name, so each stage confirms that it is listed as a link rather than reading its target back. |
 
 Ignore inputs, `Paths` and overlays join `input` with the tasks that make `Run` accept them.
+
+A case cannot yet make a path unreadable (AC-3.1): the `fstest.MapFS` stage cannot refuse a read, and a mode the `osfs` stage sets is ignored for a root user, so the two stages would disagree. The Go specs in `pkg/doctor/walk_acceptance_test.go` cover `unreadable-directory` and `unreadable-file` until the runner gains a permissions capability that runs as a non-root user.
 
 ## Files that must be declared
 
@@ -36,13 +40,13 @@ A spec checks every path under `testdata/` with `golang.org/x/mod/zip`, the code
 
 `testdata/.gitignore` turns off the repository's own ignore rules below `testdata/`, except for those secret and clutter names, and `testdata/.gitattributes` turns off line-ending conversion, so a checkout never changes the bytes a case compares.
 
-Within a case, no two paths, committed, declared or linked, may differ only in case or Unicode form, and no link target may name a path by another case or form: on macOS and Windows they are one name, so the `osfs` stage would differ from Linux. Declared files may not share a path with a committed file, folder or link, nor sit below a file or a link.
+Within a case, no two paths, committed, declared or linked, may differ only in case or Unicode form (a name that is not UTF-8 is compared by its bytes, because only Linux, which folds no name, holds one), and no link target may name a path by another case or form: on macOS and Windows they are one name, so the `osfs` stage would differ from Linux. Declared files may not share a path with a committed file, folder or link, nor sit below a file or a link.
 
 ## Links are declared, not committed
 
 Go module zips and `npm pack` drop symbolic links, so a committed link fails the case. Declare it in `links` instead, and the runner creates it while staging. The runner checks each declared link from its text alone, so a case is valid or invalid the same way on every platform:
 
-- A target is never absolute, never holds a backslash or starts with a volume name, and has no empty segment.
+- A target is never absolute and has no empty segment. It is split on `/` only: `\` and `:` are name characters, as the library reads them (consensus panel Q17), so `docs\shared.md` names one file at the link's folder. A case that uses them requires `posix_names`, and a name holding them must be declared in `files`, because a Go module zip cannot carry it.
 - The target is resolved one segment at a time from the link's folder, as the kernel resolves it. A `..` may never rise above `repo/`, except straight into `outside/` in an outside-root case, and never above `outside/` after that, so `../repo/CLAUDE.md` is refused. A `..` may only leave a folder the case has, because the two stages disagree about leaving one that does not exist.
 - A target never steps through another declared link, because where it lands would then depend on that link.
 - A link's path is a valid repo-relative path that no file, folder or other link already has, and nothing above it is a file or a link, so staging never writes through a link.
@@ -53,7 +57,11 @@ The tree is also read without following links, and an empty folder fails the cas
 
 Every case runs with its tree in an `fstest.MapFS`. A case with links also runs on a real folder: the runner writes `repo/` (and `outside/` beside it) to a temporary folder, creates the links and opens `repo/` with `osfs`. Each stage first confirms that every declared link is there with its target, so a link case fails if staging drops a link, and then its report must equal `expected.json`.
 
-A platform that cannot create symbolic links still runs the `fstest.MapFS` stage, skips the `osfs` stage of each case with links, and fails the run as not conformant. macOS and Linux are expected to run every stage.
+A case whose names or link texts hold `\` or `:` also runs on a real folder, except on Windows, whose file systems refuse both: there the runner reports that case's `osfs` stage as unsupported and the run stays conformant.
+
+A case that declares a name that is not UTF-8 also runs on a real folder, but only on Linux, whose file systems hold any bytes but `/` and NUL. APFS and NTFS refuse such a name, so on macOS and Windows the runner reports that case's `osfs` stage as unsupported and the run stays conformant: `osfs` there can never meet such a name.
+
+A platform that cannot create symbolic links still runs the `fstest.MapFS` stage, skips the `osfs` stage of each case with links, and fails the run as not conformant. macOS and Linux are expected to run every stage they support.
 
 ## Comparison
 

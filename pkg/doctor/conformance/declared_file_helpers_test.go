@@ -2,7 +2,6 @@ package conformance
 
 import (
 	"fmt"
-	"io/fs"
 	"path"
 )
 
@@ -36,7 +35,7 @@ func addDeclaredFiles(spec caseSpec, repo caseTree) error {
 }
 
 func checkDeclaredFile(file declaredFile, repo caseTree, declared, links map[string]bool) ([]byte, error) {
-	if file.Path == "." || !fs.ValidPath(file.Path) {
+	if !validRepoPath(file.Path) {
 		return nil, fmt.Errorf("file path %q is not a valid repo-relative path", file.Path)
 	}
 	if repo.has(file.Path) || links[file.Path] {

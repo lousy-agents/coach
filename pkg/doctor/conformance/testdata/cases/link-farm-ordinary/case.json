@@ -1,0 +1,14 @@
+{
+  "description": "Three folders, each holding a.md and a link to each other one, outside any agent location. Each link copies its target's a.md to the link's path; a link inside a linked folder is not followed again, because no file below it would be an agent file there, and gets no notice. The run is complete. Decided by the consensus panel, Q15 (2026-12-20).",
+  "min_spec_version": "0.3.0",
+  "requires": ["symlinks"],
+  "input": {"list_files": true},
+  "links": [
+    {"path": "d0/to1", "target": "../d1"},
+    {"path": "d0/to2", "target": "../d2"},
+    {"path": "d1/to0", "target": "../d0"},
+    {"path": "d1/to2", "target": "../d2"},
+    {"path": "d2/to0", "target": "../d0"},
+    {"path": "d2/to1", "target": "../d1"}
+  ]
+}

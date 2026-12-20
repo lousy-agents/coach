@@ -1,7 +1,8 @@
 {
-  "description": "A tree holding CLAUDE.md and an AGENTS.md symbolic link to it. This library version has no check that reads a tree yet, so the run is incomplete with one check-failed notice at the root, in both fstest.MapFS and osfs.",
-  "min_spec_version": "0.1.0",
+  "description": "A tree holding CLAUDE.md and an AGENTS.md symbolic link to it. The link's target is inside the tree, so the walk admits the file under both names. Both are agent files that no check in this version reads yet, so each gets a check-failed notice and the run is incomplete, in both fstest.MapFS and osfs.",
+  "min_spec_version": "0.3.0",
   "requires": ["symlinks"],
+  "input": {"list_files": true},
   "links": [
     {"path": "AGENTS.md", "target": "CLAUDE.md"}
   ]

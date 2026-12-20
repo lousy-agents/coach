@@ -1,0 +1,8 @@
+{
+  "description": "A file whose name is in Unicode NFD: 'Cafe' followed by U+0301 COMBINING ACUTE ACCENT. The report names it with exactly those bytes and never normalizes it to NFC (AC-5.1, DR-5). The file is declared because a Go module zip refuses an NFD path.",
+  "min_spec_version": "0.3.0",
+  "input": {"list_files": true},
+  "files": [
+    {"path": "docs/Café.md", "content": "# Café\n"}
+  ]
+}

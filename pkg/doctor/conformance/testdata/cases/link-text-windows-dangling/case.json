@@ -1,0 +1,10 @@
+{
+  "description": "docs/old.md links to D:gone.md and notes links to ..\\x, text Windows would read as a drive path and a step up. Read literally, each names a file that does not exist beside the link, not a place outside the tree, so each gets symlink-dangling (not_exist), and the run stays complete because no check applies at either path. Decided by the consensus panel, Q17 (2026-12-20).",
+  "min_spec_version": "0.3.0",
+  "requires": ["symlinks", "posix_names"],
+  "input": {"list_files": true},
+  "links": [
+    {"path": "docs/old.md", "target": "D:gone.md"},
+    {"path": "notes", "target": "..\\x"}
+  ]
+}

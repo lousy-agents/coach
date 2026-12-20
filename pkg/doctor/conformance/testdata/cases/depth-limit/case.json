@@ -1,0 +1,5 @@
+{
+  "description": "max_depth 1: the walk enters a/ but none of its subdirectories. Each directory left out gets its own limit-reached notice naming max_depth, its value and the directory, and the run is incomplete (AC-3.2).",
+  "min_spec_version": "0.3.0",
+  "input": {"limits": {"max_depth": 1}, "list_files": true}
+}

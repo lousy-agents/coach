@@ -1,5 +1,6 @@
 {
   "versions": [
-    {"spec_version": "0.2.0", "sha256": "6505ff20fc1711ccf51eb818c1a14eee2f89be5c4e5bb365eb62762470adee63"}
+    {"spec_version": "0.2.0", "sha256": "6505ff20fc1711ccf51eb818c1a14eee2f89be5c4e5bb365eb62762470adee63"},
+    {"spec_version": "0.3.0", "sha256": "0249688fff87be9bad61cf1f8e00f0eb7fd9182905183d3b25d70ebb207da431"}
   ]
 }

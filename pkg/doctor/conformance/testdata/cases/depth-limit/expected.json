@@ -1,0 +1,60 @@
+{
+  "spec_version": "0.3.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": false,
+  "incomplete_causes": [
+    {
+      "code": "limit-reached",
+      "count": 2
+    }
+  ],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [],
+  "notices": [
+    {
+      "code": "limit-reached",
+      "path": "a/b",
+      "incomplete": true,
+      "detail": {
+        "limit": "max_depth",
+        "value": 1
+      }
+    },
+    {
+      "code": "limit-reached",
+      "path": "a/c",
+      "incomplete": true,
+      "detail": {
+        "limit": "max_depth",
+        "value": 1
+      }
+    }
+  ],
+  "facts": {
+    "agent_files": [],
+    "file_count": 2,
+    "files": [
+      "a/x.md",
+      "top.md"
+    ]
+  },
+  "inputs": {
+    "ignore_sources": [],
+    "limits": {
+      "max_depth": 1,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}

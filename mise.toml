@@ -73,6 +73,10 @@ run = 'dir="${DOCTOR_CONFORMANCE_PROPOSE_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/docto
 description = "Fail if any *_acceptance_test.go lacks a ginkgo/v2 import (except the explicit allowlist)"
 run = "go run ./cmd/acceptance-style-guard"
 
+[tasks.doctor-windows-vet]
+description = "Compile and vet pkg/doctor and its tests for Windows, where osfs translates link text (consensus panel Q17); the Windows real-symlink run waits for a Windows runner"
+run = "GOOS=windows go vet ./pkg/doctor/..."
+
 [tasks.doctor-spec-history]
 description = "Fail if pkg/doctor/spec-digests.json changes or drops an entry the base commit records (AC-8.6); the base is COACH_DOCTOR_SPEC_BASE_SHA, else the branch COACH_DOCTOR_SPEC_BASE_REF or main, fetched from origin into a throwaway repository"
 run = """

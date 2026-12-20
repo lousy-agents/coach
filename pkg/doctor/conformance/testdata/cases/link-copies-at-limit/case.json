@@ -1,0 +1,9 @@
+{
+  "description": ".claude/skills links to .agents/skills, whose skill folder s holds a.md and b.md. A copy through the link reaches three things, the folder s and its two files, which is exactly max_link_copies 3, so all are copied and no limit is reached; only the check-failed placeholders keep the run from complete. Together with link-copies-over-limit, the boundary of the limit decided by the consensus panel, Q16 (2026-12-20).",
+  "min_spec_version": "0.3.0",
+  "requires": ["symlinks"],
+  "input": {"limits": {"max_link_copies": 3}, "list_files": true},
+  "links": [
+    {"path": ".claude/skills", "target": "../.agents/skills"}
+  ]
+}

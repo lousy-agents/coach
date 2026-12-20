@@ -2,6 +2,7 @@ package doctor_test
 
 import (
 	"go/ast"
+	"path"
 	"strconv"
 )
 
@@ -11,7 +12,9 @@ import (
 func scanLibraryCode(root string) []string {
 	walk := walkSources(root, false)
 	violations := walk.foreign
+	sentinels := packageSentinels(walk.sources)
 	for _, source := range walk.sources {
+		source.sentinels = sentinels[path.Dir(source.rel)]
 		violations = append(violations, sourceViolations(source)...)
 	}
 	return violations
@@ -29,6 +32,8 @@ func sourceViolations(source goSource) []string {
 	violations = append(violations, useViolations(source, localNames, inOSFS)...)
 	if inOSFS {
 		violations = append(violations, openRootViolations(source, localNames)...)
+	} else {
+		violations = append(violations, hostDataViolations(source, localNames)...)
 	}
 	return violations
 }

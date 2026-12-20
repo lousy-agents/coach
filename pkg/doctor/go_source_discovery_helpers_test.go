@@ -16,6 +16,9 @@ import (
 type goSource struct {
 	rel  string
 	file *ast.File
+	// sentinels are its package's error sentinels: package variables named Err that errors.New makes and nothing
+	// assigns again (packageSentinels).
+	sentinels map[string]bool
 }
 
 // nonGoSourceExtensions are the files the go tool compiles or links into a package besides .go files. The guard

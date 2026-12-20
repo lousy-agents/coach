@@ -1,0 +1,129 @@
+{
+  "spec_version": "0.3.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": false,
+  "incomplete_causes": [
+    {
+      "code": "check-failed",
+      "count": 6
+    },
+    {
+      "code": "limit-reached",
+      "count": 1
+    }
+  ],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [],
+  "notices": [
+    {
+      "code": "limit-reached",
+      "path": ".claude/skills/d0/to2",
+      "incomplete": true,
+      "detail": {
+        "limit": "max_link_copies",
+        "value": 8
+      }
+    },
+    {
+      "code": "symlink-cycle",
+      "path": ".claude/skills/d0/to1/to0",
+      "incomplete": false
+    },
+    {
+      "code": "symlink-cycle",
+      "path": ".claude/skills/d0/to1/to2/to0",
+      "incomplete": false
+    },
+    {
+      "code": "symlink-cycle",
+      "path": ".claude/skills/d0/to1/to2/to1",
+      "incomplete": false
+    },
+    {
+      "code": "check-failed",
+      "path": ".claude/skills/d0/SKILL.md",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    },
+    {
+      "code": "check-failed",
+      "path": ".claude/skills/d0/to1/SKILL.md",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    },
+    {
+      "code": "check-failed",
+      "path": ".claude/skills/d0/to1/to2/SKILL.md",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    },
+    {
+      "code": "check-failed",
+      "path": ".claude/skills/d0/to2/SKILL.md",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    },
+    {
+      "code": "check-failed",
+      "path": ".claude/skills/d1/SKILL.md",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    },
+    {
+      "code": "check-failed",
+      "path": ".claude/skills/d2/SKILL.md",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    }
+  ],
+  "facts": {
+    "agent_files": [
+      ".claude/skills/d0/SKILL.md",
+      ".claude/skills/d0/to1/SKILL.md",
+      ".claude/skills/d0/to1/to2/SKILL.md",
+      ".claude/skills/d0/to2/SKILL.md",
+      ".claude/skills/d1/SKILL.md",
+      ".claude/skills/d2/SKILL.md"
+    ],
+    "file_count": 6,
+    "files": [
+      ".claude/skills/d0/SKILL.md",
+      ".claude/skills/d0/to1/SKILL.md",
+      ".claude/skills/d0/to1/to2/SKILL.md",
+      ".claude/skills/d0/to2/SKILL.md",
+      ".claude/skills/d1/SKILL.md",
+      ".claude/skills/d2/SKILL.md"
+    ]
+  },
+  "inputs": {
+    "ignore_sources": [],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 8,
+      "max_file_bytes": 1048576,
+      "max_edges": 256
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}
