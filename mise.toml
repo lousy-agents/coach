@@ -73,6 +73,17 @@ run = 'dir="${DOCTOR_CONFORMANCE_PROPOSE_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/docto
 description = "Fail if any *_acceptance_test.go lacks a ginkgo/v2 import (except the explicit allowlist)"
 run = "go run ./cmd/acceptance-style-guard"
 
+[tasks.doctor-spec-history]
+description = "Fail if pkg/doctor/spec-digests.json changes or drops an entry the base commit records (AC-8.6); the base is COACH_DOCTOR_SPEC_BASE_SHA, else the branch COACH_DOCTOR_SPEC_BASE_REF or main, fetched from origin into a throwaway repository"
+run = """
+set -eu
+base_record="$(mktemp)"
+trap 'rm -f "$base_record"' EXIT
+.github/scripts/fetch-doctor-spec-base-record.sh . "$base_record"
+COACH_DOCTOR_SPEC_DIGESTS_BASE="$base_record" go test -count=1 -run '^TestDoctorAcceptance$' ./pkg/doctor \
+  -ginkgo.label-filter=spec-history-base -ginkgo.fail-on-empty
+"""
+
 [tasks.source-layout-check]
 description = "Fail if any Go file or identifier is named by position or hash (main_part2.go, body_*, *_sigfix1_test.go) instead of responsibility (ADR-007)"
 run = "go run ./cmd/source-layout-guard"

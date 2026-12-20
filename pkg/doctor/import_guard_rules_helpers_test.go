@@ -12,9 +12,10 @@ const (
 
 // libraryAllowlist is every standard-library package the library may import. A package that reaches the machine
 // (os, net, syscall, time, runtime, mime, hash/maphash, reflect, unsafe, cgo) is left off, so a new import is
-// refused until someone decides it keeps the library pure (DR-1, DR-3).
+// refused until someone decides it keeps the library pure (DR-1, DR-3). embed is allowed because it reads only bytes
+// compiled into the binary, never the disk the program runs on.
 var libraryAllowlist = map[string]bool{
-	"bufio": true, "bytes": true, "cmp": true, "context": true, "crypto/sha256": true, "encoding/hex": true,
+	"bufio": true, "bytes": true, "cmp": true, "context": true, "crypto/sha256": true, "embed": true, "encoding/hex": true,
 	"encoding/json": true, "errors": true, "fmt": true, "hash": true, "io": true, "io/fs": true, "iter": true,
 	"maps": true, "math": true, "math/bits": true, "net/url": true, "path": true, "regexp": true, "slices": true,
 	"sort": true, "strconv": true, "strings": true, "sync": true, "unicode": true, "unicode/utf16": true,

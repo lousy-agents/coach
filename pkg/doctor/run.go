@@ -21,6 +21,9 @@ var ErrInvalidInput = errors.New("doctor: invalid input")
 // This version has no check that reads the tree. It reports an empty tree complete and any other tree incomplete,
 // with a check-failed notice, and it refuses Rules, Paths and any ignore setting or non-empty ignore content with
 // ErrInvalidInput.
+//
+// Run panics only if the library's own embedded spec data is invalid, a defect its tests prevent; never because of
+// Input or the tree.
 func Run(ctx context.Context, in Input) (Report, error) {
 	var a analyzer
 	return a.run(ctx, in)

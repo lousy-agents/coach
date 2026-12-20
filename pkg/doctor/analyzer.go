@@ -6,7 +6,6 @@ import (
 )
 
 const (
-	specVersion = "0.1.0"
 	toolName    = "doctor"
 	toolVersion = "0.1.0"
 )
@@ -19,7 +18,7 @@ func (a *analyzer) run(ctx context.Context, in Input) (Report, error) {
 	if err := validateInput(in); err != nil {
 		return Report{}, err
 	}
-	report := newReport(in)
+	report := newReport(in, mustBuiltinSpec())
 	if err := ctx.Err(); err != nil {
 		return withNotice(report, cancelledNotice(err)), err
 	}
@@ -38,10 +37,10 @@ func (a *analyzer) run(ctx context.Context, in Input) (Report, error) {
 
 // newReport returns the report of a run that has found nothing yet. Every list is empty rather than nil, so its
 // JSON reads [] and two equal runs marshal to the same bytes.
-func newReport(in Input) Report {
+func newReport(in Input, spec specData) Report {
 	_, linkFacts := in.FS.(fs.ReadLinkFS)
 	return Report{
-		SpecVersion:      specVersion,
+		SpecVersion:      spec.Version,
 		Tool:             Tool{Name: toolName, Version: toolVersion},
 		Complete:         true,
 		IncompleteCauses: []IncompleteCause{},
@@ -51,7 +50,7 @@ func newReport(in Input) Report {
 		Facts:            Facts{Files: []string{}},
 		Inputs: Inputs{
 			IgnoreSources: []string{},
-			Limits:        appliedLimits(in.Limits),
+			Limits:        appliedLimits(in.Limits, spec.Limits.Defaults),
 			LinkFacts:     linkFacts,
 		},
 	}

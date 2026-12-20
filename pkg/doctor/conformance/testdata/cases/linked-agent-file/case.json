@@ -1,5 +1,5 @@
 {
-  "description": "A tree holding CLAUDE.md and an AGENTS.md symbolic link to it. Spec 0.1.0 has no check that reads a tree yet, so the run is incomplete with one check-failed notice at the root, in both fstest.MapFS and osfs.",
+  "description": "A tree holding CLAUDE.md and an AGENTS.md symbolic link to it. This library version has no check that reads a tree yet, so the run is incomplete with one check-failed notice at the root, in both fstest.MapFS and osfs.",
   "min_spec_version": "0.1.0",
   "requires": ["symlinks"],
   "links": [

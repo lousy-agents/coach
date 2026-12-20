@@ -1,0 +1,125 @@
+{
+  "criteria": [
+    {
+      "id": "doctor/malformed-claude-import",
+      "rule_version": 1,
+      "applies_to_harness": "claude",
+      "severity": "high",
+      "blocking": true,
+      "description": "A Claude @import in a Claude instruction file points to a file inside the repository that does not exist.",
+      "check_method": "inventory.edgePresent",
+      "check_args": {
+        "from_harness": "claude",
+        "edge_type": "hard-import",
+        "malformed_reasons": [
+          "missing-target"
+        ]
+      },
+      "source": {
+        "url": "https://code.claude.com/docs/en/memory",
+        "checked": "2026-12-20"
+      }
+    },
+    {
+      "id": "doctor/unread-claude-import",
+      "rule_version": 1,
+      "applies_to_harness": "claude",
+      "severity": "medium",
+      "blocking": false,
+      "description": "A Claude @import in a Claude instruction file points to a file inside the repository that doctor does not read: a directory, a file over the file size limit, or a file the file system would not open. Claude Code may still load it, but nothing here checks its content.",
+      "check_method": "inventory.edgePresent",
+      "check_args": {
+        "from_harness": "claude",
+        "edge_type": "hard-import",
+        "malformed_reasons": [
+          "not-regular",
+          "too-large",
+          "unreadable"
+        ]
+      },
+      "source": {
+        "url": "https://code.claude.com/docs/en/memory",
+        "checked": "2026-12-20"
+      }
+    },
+    {
+      "id": "doctor/external-claude-import",
+      "rule_version": 1,
+      "applies_to_harness": "claude",
+      "severity": "medium",
+      "blocking": false,
+      "description": "A Claude @import resolves outside the repository: a ~/ path, an absolute path, a ../ path that leaves the repository, or a symbolic link whose target is outside it. Claude Code loads it only after a one-time approval in an interactive session. Each such import is its own finding.",
+      "check_method": "inventory.externalImport",
+      "check_args": {
+        "from_harness": "claude"
+      },
+      "source": {
+        "url": "https://code.claude.com/docs/en/memory",
+        "checked": "2026-12-20"
+      }
+    },
+    {
+      "id": "doctor/missing-copilot-instructions",
+      "rule_version": 1,
+      "applies_to_harness": "copilot",
+      "severity": "medium",
+      "blocking": false,
+      "description": "GitHub Copilot is configured in the repository, but .github/copilot-instructions.md, its repository-wide instructions file, is missing. Copilot Chat on GitHub.com reads only that file from the repository; the cloud agent, code review and Copilot CLI also read path-specific instructions and AGENTS.md, so the gap is partial.",
+      "check_method": "inventory.fileExists",
+      "check_args": {
+        "harness": "copilot",
+        "paths": [
+          ".github/copilot-instructions.md"
+        ]
+      },
+      "source": {
+        "url": "https://docs.github.com/en/copilot/reference/custom-instructions-support",
+        "checked": "2026-10-12"
+      }
+    },
+    {
+      "id": "doctor/missing-claude-md",
+      "rule_version": 1,
+      "applies_to_harness": "claude",
+      "severity": "high",
+      "blocking": false,
+      "description": "Claude Code is configured in the repository, but it has no project instructions to load: no CLAUDE.md or CLAUDE.local.md at the root or in a subdirectory, no .claude/CLAUDE.md, no rules under .claude/rules/, and no AGENTS.md, which Claude Code reads when there is no CLAUDE.md.",
+      "check_method": "inventory.fileExists",
+      "check_args": {
+        "harness": "claude",
+        "paths": [
+          "CLAUDE.md",
+          "CLAUDE.local.md",
+          ".claude/CLAUDE.md",
+          ".claude/rules/",
+          "AGENTS.md"
+        ],
+        "match_basename": true
+      },
+      "source": {
+        "url": "https://code.claude.com/docs/en/memory",
+        "checked": "2026-12-20"
+      }
+    },
+    {
+      "id": "doctor/missing-agents-md",
+      "rule_version": 1,
+      "applies_to_harness": "codex",
+      "severity": "high",
+      "blocking": false,
+      "description": "OpenAI Codex is configured in the repository, but there is no AGENTS.md or AGENTS.override.md at the repository root to load project instructions from.",
+      "check_method": "inventory.fileExists",
+      "check_args": {
+        "harness": "codex",
+        "paths": [
+          "AGENTS.md",
+          "AGENTS.override.md"
+        ]
+      },
+      "source": {
+        "url": "https://learn.chatgpt.com/docs/agent-configuration/agents-md",
+        "checked": "2026-12-20"
+      }
+    }
+  ]
+}

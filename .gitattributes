@@ -1,0 +1,7 @@
+# The doctor spec files are hashed byte for byte (pkg/doctor/spec-digests.json), so no checkout may rewrite their line
+# endings.
+pkg/doctor/spec/** -text
+# The doctor docs are read line by line by tests that split on LF.
+docs/doctor/*.md text eol=lf
+# Shell scripts run under sh, which reads a CR as part of a word, so no checkout may give them CRLF endings.
+*.sh text eol=lf

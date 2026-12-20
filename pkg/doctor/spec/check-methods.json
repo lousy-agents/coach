@@ -1,0 +1,16 @@
+{
+  "check_methods": [
+    {
+      "name": "inventory.edgePresent",
+      "description": "Finds each malformed edge of check_args.edge_type in a file of check_args.from_harness whose reason is one of check_args.malformed_reasons, wherever the edge points. An edge with no reason counts as missing-target."
+    },
+    {
+      "name": "inventory.externalImport",
+      "description": "Finds each Claude @import in a file of check_args.from_harness whose target is outside the tree: an absolute path, a ~/ path, a ../ path that leaves the tree, or a symbolic link whose target is outside it."
+    },
+    {
+      "name": "inventory.fileExists",
+      "description": "Finds nothing when a file in the tree is one of check_args.paths or lies below one, and otherwise reports check_args.harness once. A path ending in / names a directory. With check_args.match_basename, a path with no / also matches a file of that name at any depth."
+    }
+  ]
+}
