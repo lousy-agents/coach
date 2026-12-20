@@ -52,9 +52,9 @@ jobs:
   # pnpm and bun are named because cmd/coach's real-execution sentinel-script
   # proofs for the frozen adapter rows, which verify-coach runs, fail rather
   # than skip when their binary is absent (requireRealPackageManager). verify
-  # keeps the same setup so the three parts of `mise run test` run alike. npm needs no entry: the first `mise run` step
-  # installs every remaining tool mise.toml declares, Node among them, and npm
-  # ships with it.
+  # keeps the same setup so the three parts of `mise run test` run alike. npm
+  # needs no entry: the first `mise run` step installs every remaining tool
+  # mise.toml declares, Node among them, and npm ships with it.
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 30
