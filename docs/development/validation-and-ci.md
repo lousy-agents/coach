@@ -168,8 +168,10 @@ workflow does not invoke those composites.
 Twelve independent leaf jobs plus a `status` aggregator:
 
 - `verify` — `ci-go`'s steps, with `test-rest` for `test`: gofmt / go-vet /
-  tidy-check / acceptance-style-check / source-layout-check / test-rest /
-  test-examples. `install_args` names Go, pnpm,
+  tidy-check / acceptance-style-check / source-layout-check /
+  doctor-spec-history / test-rest / test-examples. `doctor-spec-history` is
+  not in a local composite because it fetches the base commit from `origin`;
+  it fails when a change edits a released `pkg/doctor/spec-digests.json` entry. `install_args` names Go, pnpm,
   and bun; the first `mise run` step then installs whatever else `mise.toml` declares, Node
   included, so the sidecar suite skips because the sidecar is not built, not
   because `node` is missing. pnpm and bun are named because `test-rest` carries

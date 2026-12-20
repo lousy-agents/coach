@@ -14,7 +14,7 @@ import (
 )
 
 const emptyTreeReportJSON = `{
-	"spec_version": "0.1.0",
+	"spec_version": "0.2.0",
 	"tool": {"name": "doctor", "version": "0.1.0"},
 	"complete": true,
 	"incomplete_causes": [],
@@ -31,7 +31,7 @@ const emptyTreeReportJSON = `{
 }`
 
 const nonEmptyTreeReportJSON = `{
-	"spec_version": "0.1.0",
+	"spec_version": "0.2.0",
 	"tool": {"name": "doctor", "version": "0.1.0"},
 	"complete": false,
 	"incomplete_causes": [{"code": "check-failed", "count": 1}],
@@ -48,7 +48,7 @@ const nonEmptyTreeReportJSON = `{
 }`
 
 const cancelledEmptyTreeReportJSON = `{
-	"spec_version": "0.1.0",
+	"spec_version": "0.2.0",
 	"tool": {"name": "doctor", "version": "0.1.0"},
 	"complete": false,
 	"incomplete_causes": [{"code": "cancelled", "count": 1}],
@@ -328,7 +328,7 @@ var _ = Describe("doctor.Run", func() {
 				report, err := doctor.Run(ctx, doctor.Input{FS: fstest.MapFS{nonEmptyTree: {}}})
 
 				Expect(err).To(MatchError(wantErr))
-				Expect(report.SpecVersion).To(Equal("0.1.0"))
+				Expect(report.SpecVersion).To(Equal("0.2.0"))
 				Expect(report.Complete).To(BeFalse())
 				Expect(report.Notices).To(Equal([]doctor.Notice{{
 					Code:       doctor.NoticeCancelled,

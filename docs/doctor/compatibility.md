@@ -26,6 +26,8 @@ Five surfaces carry a stability promise once the package reaches 1.0, and this d
 
 While `spec_version` is 0.x, a minor bump acts as the major: a caller pinned to `0.x` should treat a change of `x` as breaking.
 
+[`spec.md`](spec.md) describes the spec data `spec_version` covers and how a change records its bump.
+
 A caller that decides failure from `blocking` and `complete` and compares runs by fingerprint can therefore check the report's `spec_version` major and not be surprised by a minor or patch release. A Go caller fixes the `spec_version` it gets by pinning the module version in its `go.mod`; each release's notes name the `spec_version` it carries. `tool.version` is the library's own version and carries no promise of its own.
 
 `Run` refuses, with `ErrInvalidInput` and no report, an FS that panics while listing its root (the error carries the panic value) or answers `fs.ErrInvalid` for `.`. Any other error listing the root is a report with an `unreadable-directory` notice.

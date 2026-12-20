@@ -91,6 +91,12 @@ jobs:
       - name: source-layout-check
         run: mise run source-layout-check
 
+      - name: doctor-spec-history
+        run: mise run doctor-spec-history
+        env:
+          COACH_DOCTOR_SPEC_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          COACH_DOCTOR_SPEC_BASE_REF: ${{ github.base_ref || 'main' }}
+
       - name: test
         run: mise run test-rest
         env:

@@ -44,7 +44,7 @@ const emptyTreeCaseJSON = `{
 // uncheckedTreeReport is the report, as the runner encodes it, of a tree with entries that this version of the
 // library cannot check yet.
 const uncheckedTreeReport = `{
-  "spec_version": "0.1.0",
+  "spec_version": "0.2.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -91,7 +91,7 @@ const uncheckedTreeReport = `{
 
 // emptyTreeReport is the report, as the runner encodes it, of an empty tree.
 const emptyTreeReport = `{
-  "spec_version": "0.1.0",
+  "spec_version": "0.2.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"

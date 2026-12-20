@@ -36,7 +36,8 @@ type IgnoreMatcher interface {
 	Ignored(path string, isDir bool) bool
 }
 
-// Limits bounds a run. A zero field takes its default, shown after each field; the report states the limits applied.
+// Limits bounds a run. A zero field takes its default from the spec data (pkg/doctor/spec/limits.json), shown after
+// each field as it stands today; the report's inputs.limits states the limits applied.
 type Limits struct {
 	// MaxDepth is how many directories deep the walk descends (10).
 	MaxDepth int `json:"max_depth"`
