@@ -7,7 +7,7 @@ import (
 
 // testModules are the modules outside the standard library that coach's main module already requires and that
 // the library's tests may use (AC-9.5, D-7).
-var testModules = []string{"github.com/onsi/ginkgo/v2", "github.com/onsi/gomega", libraryImportPath}
+var testModules = []string{"github.com/onsi/ginkgo/v2", "github.com/onsi/gomega", "golang.org/x/mod", "golang.org/x/text", libraryImportPath}
 
 // scanTestImports returns one line per test-file import outside the standard library that is not a module coach
 // already requires (AC-9.5).
