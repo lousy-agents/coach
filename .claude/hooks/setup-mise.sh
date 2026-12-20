@@ -186,84 +186,97 @@ npm_resolve() {
   printf '%s\n' "$listed" | grep -oE '"[0-9]+\.[0-9]+\.[0-9]+"' | tr -d '"' | sort -V | tail -n1 | grep .
 }
 
-# Cloud sessions refuse the GitHub release API that mise resolves pnpm and bun
-# through. npm publishes both, and npm checks each tarball against the
-# registry's integrity hash. Install scripts never run: pnpm needs none, and bun
-# comes from its platform package, which ships the binary, rather than the
-# `bun` package, whose install script would fetch it. Each version gets its own
-# folder, so a pin change never reuses another version's files, and a version
-# already installed and working is not installed again.
-link_npm_tool() {
-  local tool="$1" pin="$2" version package prefix root arch
-  if ! version="$(npm_resolve "$tool" "$pin")" || ! version_satisfies "$version" "$pin"; then
-    echo "could not resolve $tool@$pin from the npm registry; $tool stays missing." >&2
+# Cloud sessions refuse the GitHub API that mise resolves pnpm through, but
+# mise's npm backend installs the same pinned pnpm from the npm registry, with
+# install scripts off. A cloud-only alias in mise's global conf.d points pnpm at
+# that backend. It is written on every start, before mise installs anything,
+# because a pnpm that mise installed through the npm backend can outlive the
+# config folder, and mise then reads it under its usual layout and finds no
+# pnpm. The alias reaches every project that uses this mise config folder.
+use_npm_backend_for_pnpm() {
+  local conf_d="${MISE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/mise}/conf.d"
+  local alias_file="$conf_d/coach-cloud-pnpm.toml"
+  if ! {
+    [[ ! -d "$alias_file" ]] &&
+      mkdir -p "$conf_d" &&
+      printf '[tool_alias]\npnpm = "npm:pnpm"\n' >"$alias_file.tmp.$$" &&
+      mv -f "$alias_file.tmp.$$" "$alias_file"
+  } 2>/dev/null; then
+    rm -f -- "$alias_file.tmp.$$" 2>/dev/null || true
+    echo "could not point mise's pnpm at the npm backend in $conf_d; pnpm may stay missing." >&2
+    return 1
+  fi
+}
+
+# mise has no backend for bun that avoids GitHub, and its npm backend skips the
+# `bun` package's install script, which leaves a placeholder that cannot run.
+# So bun comes from its platform package, which ships the binary and needs no
+# script, at exactly the pinned version, and is linked into mise. npm checks the
+# tarball against the registry's integrity hash. Each version gets its own
+# folder, and a version already installed and working is not installed again.
+link_bun() {
+  local pin="$1" version prefix root arch
+  if ! version="$(npm_resolve bun "$pin")" || [[ "$version" != "$pin" ]]; then
+    echo "could not resolve bun@$pin from the npm registry; bun stays missing." >&2
     return 0
   fi
-  prefix="$HOME/.local/share/mise-npm-fallback/$tool/$version"
-  case "$tool" in
-    pnpm)
-      package="pnpm@$version"
-      root="$prefix"
+  case "$(uname -m)" in
+    x86_64 | amd64) arch=x64 ;;
+    aarch64 | arm64) arch=aarch64 ;;
+    *)
+      echo "no npm build of bun for $(uname -m); bun stays missing." >&2
+      return 0
       ;;
-    bun)
-      case "$(uname -m)" in
-        x86_64 | amd64) arch=x64 ;;
-        aarch64 | arm64) arch=aarch64 ;;
-        *)
-          echo "no npm build of bun for $(uname -m); bun stays missing." >&2
-          return 0
-          ;;
-      esac
-      package="@oven/bun-linux-$arch@$version"
-      root="$prefix/lib/node_modules/@oven/bun-linux-$arch"
-      ;;
-    *) return 0 ;;
   esac
-  if ! installed_version "$tool" "$root" >/dev/null; then
-    npm install --global --prefix "$prefix" --ignore-scripts --no-audit --no-fund "$package" >&2 || {
-      echo "npm install of $package failed; $tool stays missing." >&2
+  prefix="$HOME/.local/share/mise-npm-fallback/bun/$version"
+  root="$prefix/lib/node_modules/@oven/bun-linux-$arch"
+  if ! installed_version bun "$root" >/dev/null; then
+    npm install --global --prefix "$prefix" --ignore-scripts --no-audit --no-fund "@oven/bun-linux-$arch@$version" >&2 || {
+      echo "npm install of @oven/bun-linux-$arch@$version failed; bun stays missing." >&2
       return 0
     }
   fi
-  link_verified "$tool" "$pin" "$root"
+  link_verified bun "$pin" "$root"
 }
 
 # Gives mise each of the tools whose usual download host the cloud network
-# refuses. With "missing" it fills tools mise does not have; with "stale" it
-# only replaces a link that now answers with a version outside its pin.
-link_unreachable_tools() {
+# refuses and that this hook links. With "missing" it fills tools mise does
+# not have; with "stale" it only replaces a link that now answers with a
+# version outside its pin.
+fill_unreachable_tools() {
   local mode="$1" tool pin root version
-  for tool in go pnpm bun; do
+  for tool in go bun; do
     pin="$(tool_pin "$tool")" || continue
     root="$(mise where "$tool@$pin" 2>/dev/null)" || root=""
     if [[ -n "$root" ]]; then
-      # A tool mise installed itself is mise's to manage, and its layout is
-      # mise's (aqua puts pnpm at the install root), so only a link is
+      # A tool mise installed itself is mise's to manage, so only a link is
       # checked: a link keeps its name when what it points at changes.
       [[ -L "$root" ]] || continue
       version="$(installed_version "$tool" "$root")" && version_satisfies "$version" "$pin" && continue
     elif [[ "$mode" == stale ]]; then
       continue
     fi
-    if [[ "$tool" == go ]]; then
-      link_go "$pin"
-    else
-      link_npm_tool "$tool" "$pin"
-    fi
+    case "$tool" in
+      go) link_go "$pin" ;;
+      bun) link_bun "$pin" ;;
+    esac
   done
+  return 0
 }
 
 install_log="${XDG_STATE_HOME:-$HOME/.local/state}/coach/setup-mise-install.log"
 { mkdir -p "$(dirname "$install_log")" && : >>"$install_log"; } 2>/dev/null || install_log=/dev/null
+
+if tool_pin pnpm >/dev/null; then use_npm_backend_for_pnpm || true; fi
 
 # Install every tool in [tools]. When that fails, first give mise the tools a
 # blocked network kept out, then retry; if that still fails (e.g. a future
 # optional tool), fall back to the tools every coach session needs so one bad
 # pin cannot leave the session with no Go or Node at all.
 if mise install >"$install_log" 2>&1; then
-  link_unreachable_tools stale
+  fill_unreachable_tools stale
 else
-  link_unreachable_tools missing
+  fill_unreachable_tools missing
   if ! mise install >>"$install_log" 2>&1; then
     echo "mise install did not complete for every tool (output in $install_log); installing go and node." >&2
     # Best-effort for the same reason as `mise trust` above: an unguarded failure

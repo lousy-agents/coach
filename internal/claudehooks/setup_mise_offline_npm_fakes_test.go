@@ -6,15 +6,14 @@ import "strings"
 // installs a package by writing the binary a real install would leave. mode is
 // "" (normal), "fail" (install exits 1), "no-binary" (install exits 0 and
 // writes nothing), "wrong-version" (the binary reports 0.0.1) or "off-pin-view"
-// (the registry answers pnpm@10 with 9.15.0).
+// (the registry answers bun@1.5.0 with 1.4.5).
 func (o offlineHook) fakeNpm(mode string) string {
 	return `#!/bin/sh
 echo "$*" >> ` + o.npmLog + `
 case "$1" in
   view)
     case "$2" in
-      pnpm@10) [ "` + mode + `" = "off-pin-view" ] && echo '"9.15.0"' || echo '"10.34.10"' ;;
-      bun@1) printf '[\n  "1.4.5",\n  "1.5.0"\n]\n' ;;
+      bun@1.5.0) [ "` + mode + `" = "off-pin-view" ] && echo '"1.4.5"' || echo '"1.5.0"' ;;
       *) exit 1 ;;
     esac
     exit 0 ;;

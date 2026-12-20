@@ -208,10 +208,10 @@ jobs:
   # analyzer under Node 24 via mise.toml's shared [tools].node pin. This job
   # runs the identical task under Node 26 specifically, without changing that
   # pin (and without changing any other job's Node major): a git-ignored
-  # mise.local.toml written into this job's own checkout overrides node to
-  # "26" for this job only. mise.local.toml has higher precedence than
-  # mise.toml and is never committed, so mise.toml's pin keeps meaning "24"
-  # for every other job (gofmt/vet/test/js-ci/wasm-build/etc.). Parallel with
+  # mise.local.toml written into this job's own checkout overrides node with an
+  # exact Node 26 release for this job only (Renovate moves it on its own
+  # branch). mise.local.toml has higher precedence than mise.toml and is never
+  # committed, so mise.toml's Node 24 pin holds for every other job (gofmt/vet/test/js-ci/wasm-build/etc.). Parallel with
   # ts-project-backend and the other Node-needing jobs; none waits on
   # another.
   ts-project-backend-node26:
@@ -227,7 +227,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: pin Node 26 for this job only
-        run: printf '[tools]\nnode = "26"\n' > mise.local.toml
+        run: printf '[tools]\nnode = "26.15.1"\n' > mise.local.toml
 
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:

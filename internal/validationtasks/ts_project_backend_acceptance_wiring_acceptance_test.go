@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -84,8 +85,9 @@ var _ = Describe("ts-project-backend-acceptance wiring", func() {
 		})
 
 		It("pins mise.toml's shared Node major to the first supported major, which ts-project-backend already exercises", func() {
-			first := fmt.Sprintf(`node = "%d"`, tstoolchain.SupportedNodeMajors[0])
-			Expect(toml).To(ContainSubstring(first),
+			pin := regexp.MustCompile(`(?m)^node = "(\d+)(?:\.\d+)*"$`).FindStringSubmatch(toml)
+			Expect(pin).NotTo(BeNil(), "mise.toml shall pin node to a major or an exact version")
+			Expect(pin[1]).To(Equal(fmt.Sprintf("%d", tstoolchain.SupportedNodeMajors[0])),
 				"ts-project-backend runs under mise.toml's shared pin with no override, so that pin is the first major's only execution evidence")
 		})
 
@@ -101,8 +103,9 @@ var _ = Describe("ts-project-backend-acceptance wiring", func() {
 		It("overrides the Node major to the second supported major via a git-ignored mise.local.toml", func() {
 			jobYML := jobBody(yml, "ts-project-backend-node26")
 			Expect(jobYML).NotTo(BeEmpty())
-			second := fmt.Sprintf(`node = "%d"`, tstoolchain.SupportedNodeMajors[len(tstoolchain.SupportedNodeMajors)-1])
-			Expect(jobYML).To(ContainSubstring(second),
+			pin := regexp.MustCompile(`node = "(\d+)\.\d+\.\d+"`).FindStringSubmatch(jobYML)
+			Expect(pin).NotTo(BeNil(), "the job shall pin Node to an exact release, not a range")
+			Expect(pin[1]).To(Equal(fmt.Sprintf("%d", tstoolchain.SupportedNodeMajors[len(tstoolchain.SupportedNodeMajors)-1])),
 				"without this override the job would just re-run mise.toml's pinned major, and AC-7's two-major evidence would collapse to one")
 			Expect(jobYML).To(ContainSubstring("mise.local.toml"))
 		})

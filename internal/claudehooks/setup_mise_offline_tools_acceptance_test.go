@@ -9,7 +9,9 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-type toolPin struct{ tool, pin, version string }
+func bunFallbackRoot(o offlineHook) string {
+	return filepath.Join(o.fallbackRoot("bun", "1.5.0"), "lib", "node_modules", bunPlatformPackage())
+}
 
 func bunPlatformPackage() string {
 	if runtime.GOARCH == "arm64" {
@@ -32,9 +34,9 @@ var _ = Describe("setup-mise.sh on a network that blocks mise's own downloads", 
 	}
 
 	Describe("filling the gaps and retrying", func() {
-		When("mise install fails until the missing tools are linked", func() {
-			It("links them and then retries mise install, without the go-and-node fallback", func() {
-				o.setMise(miseBehavior{bareInstall: "until-linked"})
+		When("mise install fails until the missing tools are filled", func() {
+			It("fills them and then retries mise install, without the go-and-node fallback", func() {
+				o.setMise(miseBehavior{bareInstall: "until-filled"})
 				o.imageGo("1.26.5")
 
 				stdout, stderr, err := o.run(o.project)
@@ -49,8 +51,8 @@ var _ = Describe("setup-mise.sh on a network that blocks mise's own downloads", 
 			It("leaves alone a pnpm that mise installed itself, with its binary at the install root", func() {
 				o.setMise(miseBehavior{bareInstall: "ok"})
 				o.preinstall("go", "1.26.5", "1.26.5")
-				o.preinstall("pnpm", "10", "10.34.10")
-				o.preinstall("bun", "1", "1.5.0")
+				o.preinstall("pnpm", "10.34.10", "10.34.10")
+				o.preinstall("bun", "1.5.0", "1.5.0")
 
 				stdout, stderr, err := o.run(o.project)
 
@@ -62,8 +64,8 @@ var _ = Describe("setup-mise.sh on a network that blocks mise's own downloads", 
 			It("leaves alone a link that still reports a version within its pin", func() {
 				o.setMise(miseBehavior{bareInstall: "ok"})
 				o.prelink("go", "1.26.5", "1.26.5")
-				o.prelink("pnpm", "10", "10.34.10")
-				o.prelink("bun", "1", "1.5.0")
+				o.preinstall("pnpm", "10.34.10", "10.34.10")
+				o.prelink("bun", "1.5.0", "1.5.0")
 
 				stdout, stderr, err := o.run(o.project)
 
@@ -76,8 +78,8 @@ var _ = Describe("setup-mise.sh on a network that blocks mise's own downloads", 
 				o.setMise(miseBehavior{bareInstall: "ok"})
 				o.imageGo("1.26.5")
 				o.prelink("go", "1.26.5", "1.26.4")
-				o.preinstall("pnpm", "10", "10.34.10")
-				o.preinstall("bun", "1", "1.5.0")
+				o.preinstall("pnpm", "10.34.10", "10.34.10")
+				o.preinstall("bun", "1.5.0", "1.5.0")
 
 				stdout, stderr, err := o.run(o.project)
 
@@ -97,49 +99,30 @@ var _ = Describe("setup-mise.sh on a network that blocks mise's own downloads", 
 			})
 		})
 
-		DescribeTable("replacing a pnpm or bun link that now answers with a version outside its pin",
-			func(stale, current toolPin, expectedRoot func() string) {
+		When("a bun link now answers with a version outside its pin", func() {
+			It("replaces it from the npm fallback", func() {
 				o.setMise(miseBehavior{bareInstall: "ok"})
 				o.preinstall("go", "1.26.5", "1.26.5")
-				o.preinstall(current.tool, current.pin, current.version)
-				o.prelink(stale.tool, stale.pin, stale.version)
+				o.preinstall("pnpm", "10.34.10", "10.34.10")
+				o.prelink("bun", "1.5.0", "1.4.5")
 
 				stdout, stderr, err := o.run(o.project)
 
 				expectSessionKeepsPATH(stdout, stderr, err)
-				Expect(o.linkLines()).To(Equal([]string{stale.tool + "@" + stale.pin + " " + expectedRoot()}))
-			},
-			Entry("pnpm 9 under the pin 10", toolPin{"pnpm", "10", "9.15.0"}, toolPin{"bun", "1", "1.5.0"}, func() string {
-				return o.fallbackRoot("pnpm", "10.34.10")
-			}),
-			Entry("bun 0.8 under the pin 1", toolPin{"bun", "1", "0.8.1"}, toolPin{"pnpm", "10", "10.34.10"}, func() string {
-				return filepath.Join(o.fallbackRoot("bun", "1.5.0"), "lib", "node_modules", bunPlatformPackage())
-			}),
-		)
+				Expect(o.linkLines()).To(Equal([]string{"bun@1.5.0 " + bunFallbackRoot(o)}))
+			})
+		})
 
 		When("mise install fails for bun while mise installed pnpm itself", func() {
 			It("installs bun and leaves mise's pnpm alone", func() {
 				o.preinstall("go", "1.26.5", "1.26.5")
-				o.preinstall("pnpm", "10", "10.34.10")
+				o.preinstall("pnpm", "10.34.10", "10.34.10")
 
 				stdout, stderr, err := o.run(o.project)
 
 				expectSessionKeepsPATH(stdout, stderr, err)
 				Expect(o.npmInstalls()).To(ConsistOf(HaveSuffix(" " + bunPlatformPackage() + "@1.5.0")))
-				Expect(o.linkLines()).To(ConsistOf(HavePrefix("bun@1 ")))
-			})
-		})
-
-		When("only pnpm is missing", func() {
-			It("installs pnpm and leaves a valid Go link before it and mise's bun after it alone", func() {
-				o.imageGo("1.26.5")
-				o.prelink("go", "1.26.5", "1.26.5")
-				o.preinstall("bun", "1", "1.5.0")
-
-				stdout, stderr, err := o.run(o.project)
-
-				expectSessionKeepsPATH(stdout, stderr, err)
-				Expect(o.linkLines()).To(Equal([]string{"pnpm@10 " + o.fallbackRoot("pnpm", "10.34.10")}))
+				Expect(o.linkLines()).To(ConsistOf(HavePrefix("bun@1.5.0 ")))
 			})
 		})
 	})
@@ -257,21 +240,16 @@ var _ = Describe("setup-mise.sh on a network that blocks mise's own downloads", 
 		})
 	})
 
-	Describe("pnpm and bun from the npm registry", func() {
-		When("both are missing", func() {
-			It("installs the newest version within each pin, without install scripts, into a folder for that version", func() {
+	Describe("bun from the npm registry", func() {
+		When("bun is missing", func() {
+			It("installs the pinned version from its platform package, without install scripts, into a folder for that version", func() {
 				stdout, stderr, err := o.run(o.project)
 
 				expectSessionKeepsPATH(stdout, stderr, err)
 				installs := o.npmInstalls()
-				Expect(installs).To(HaveLen(2))
-				Expect(installs[0]).To(HaveSuffix(" pnpm@10.34.10"))
-				Expect(installs[1]).To(HaveSuffix(" " + bunPlatformPackage() + "@1.5.0"))
+				Expect(installs).To(ConsistOf(HaveSuffix(" " + bunPlatformPackage() + "@1.5.0")))
 				Expect(installs).To(HaveEach(ContainSubstring(" --ignore-scripts ")))
-				Expect(o.linkLines()).To(ConsistOf(
-					"pnpm@10 "+o.fallbackRoot("pnpm", "10.34.10"),
-					"bun@1 "+filepath.Join(o.fallbackRoot("bun", "1.5.0"), "lib", "node_modules", bunPlatformPackage()),
-				))
+				Expect(o.linkLines()).To(ConsistOf("bun@1.5.0 " + bunFallbackRoot(o)))
 			})
 		})
 
@@ -279,25 +257,25 @@ var _ = Describe("setup-mise.sh on a network that blocks mise's own downloads", 
 			It("links it again without installing it again", func() {
 				_, _, err := o.run(o.project)
 				Expect(err).NotTo(HaveOccurred())
-				Expect(o.npmInstalls()).To(HaveLen(2))
+				Expect(o.npmInstalls()).To(HaveLen(1))
 				o.forgetLinks()
 
 				_, stderr, err := o.run(o.project)
 
 				Expect(err).NotTo(HaveOccurred(), "stderr: %s", stderr)
-				Expect(o.npmInstalls()).To(HaveLen(2), "a later session start must not run npm install again")
-				Expect(o.linkLines()).To(ContainElement("pnpm@10 " + o.fallbackRoot("pnpm", "10.34.10")))
+				Expect(o.npmInstalls()).To(HaveLen(1), "a later session start must not run npm install again")
+				Expect(o.linkLines()).To(ContainElement("bun@1.5.0 " + bunFallbackRoot(o)))
 			})
 		})
 
-		When("the registry answers with a version outside the pin", func() {
+		When("the registry answers with a version other than the pin", func() {
 			It("installs nothing", func() {
 				o.writeBin("npm", o.fakeNpm("off-pin-view"))
 
 				stdout, stderr, err := o.run(o.project)
 
 				expectSessionKeepsPATH(stdout, stderr, err)
-				Expect(o.npmInstalls()).NotTo(ContainElement(ContainSubstring("pnpm@")))
+				Expect(o.npmInstalls()).To(BeEmpty())
 			})
 		})
 
@@ -312,32 +290,32 @@ var _ = Describe("setup-mise.sh on a network that blocks mise's own downloads", 
 			},
 			Entry("npm install exits 1", "fail"),
 			Entry("npm install exits 0 and leaves no binary", "no-binary"),
-			Entry("the installed binary reports a version outside the pin", "wrong-version"),
+			Entry("the installed binary reports a version other than the pin", "wrong-version"),
 		)
 
-		When("linking pnpm fails", func() {
+		When("linking bun fails", func() {
 			It("still writes the session PATH", func() {
-				o.setMise(miseBehavior{bareInstall: "fail", failLinks: []string{"pnpm@10"}})
+				o.setMise(miseBehavior{bareInstall: "fail", failLinks: []string{"bun@1.5.0"}})
 
 				stdout, stderr, err := o.run(o.project)
 
 				expectSessionKeepsPATH(stdout, stderr, err)
-				Expect(stderr).To(ContainSubstring("mise link of pnpm@10"))
+				Expect(stderr).To(ContainSubstring("mise link of bun@1.5.0"))
 			})
 		})
 
 		DescribeTable("never passing a pin that is not a plain version number to npm",
 			func(pin string) {
-				o = newOfflineHook("min_version = \"2026.7.7\"\n[tools]\npnpm = \"" + pin + "\"\n")
+				o = newOfflineHook("min_version = \"2026.7.7\"\n[tools]\nbun = \"" + pin + "\"\n")
 
 				stdout, stderr, err := o.run(o.project)
 
 				expectSessionKeepsPATH(stdout, stderr, err)
 				Expect(o.npmCalls()).To(BeEmpty())
 			},
-			Entry("a shell command after a version", "10; touch pwned"),
-			Entry("a leading v", "v10"),
-			Entry("a wildcard", "10.x"),
+			Entry("a shell command after a version", "1.5.0; touch pwned"),
+			Entry("a leading v", "v1.5.0"),
+			Entry("a wildcard", "1.x"),
 			Entry("a word", "latest"),
 		)
 	})
