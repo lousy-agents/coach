@@ -46,7 +46,8 @@ var _ = Describe("the CI jobs that run the split test tasks (#920, S5, S6)", fun
 	It("keeps verify's checks other than the tests in verify, so splitting the tests drops none of them", func() {
 		Expect(jobRunCommands(yml, "verify")).To(ContainElements(
 			"mise run gofmt", "mise run go-vet", "mise run tidy-check",
-			"mise run acceptance-style-check", "mise run source-layout-check", "mise run test-examples",
+			"mise run acceptance-style-check", "mise run source-layout-check", "mise run doctor-spec-history",
+			"mise run test-examples",
 		))
 	})
 

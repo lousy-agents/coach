@@ -44,10 +44,10 @@ jobs:
           fi
           echo "slow=$slow" >> "$GITHUB_OUTPUT"
 
-  # Atomic mise tasks matching `ci-go`. This job does not install Node via
-  # mise; ubuntu-latest still has a runner Node, so the sidecar suite typically
-  # skips because the sidecar build fails (no npm ci), not because node is
-  # absent. The real suite lives in projectmodel-sidecar.
+  # Atomic mise tasks: ci-go's checks plus the test-rest-packages part of its
+  # tests. The sidecar suite here skips because the sidecar build fails (no npm
+  # ci), not because node is absent. The real suite lives in
+  # projectmodel-sidecar.
   #
   # pnpm and bun are named because cmd/coach's real-execution sentinel-script
   # proofs for the frozen adapter rows, which verify-coach runs, fail rather

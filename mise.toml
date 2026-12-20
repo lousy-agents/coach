@@ -52,7 +52,7 @@ run = "go test -race -timeout 25m ./..."
 # listed with `go list`, because the timeout specs read only commands without shell metacharacters; a validationtasks
 # spec checks the names against `go list ./...`.
 [tasks.test-rest]
-description = "Every package's tests but cmd/coach's policy-named acceptance specs: the verify and verify-coach jobs' tasks"
+description = "Every package's tests but cmd/coach's policy-named acceptance specs; aggregates the tasks the verify and verify-coach jobs run"
 depends = ["test-rest-packages", "test-rest-coach"]
 
 [tasks.test-rest-packages]

@@ -175,7 +175,7 @@ Thirteen independent leaf jobs plus a `status` aggregator:
   it fails when a change edits a released `pkg/doctor/spec-digests.json` entry. `install_args` names Go, pnpm,
   and bun; the first `mise run` step then installs whatever else `mise.toml` declares, Node
   included, so the sidecar suite skips because the sidecar is not built, not
-  because `node` is missing. pnpm and bun are named, here and in `verify-coach`,
+  because `node` is missing. pnpm and bun are named, here and in every job that runs `cmd/coach`,
   because `test-rest-coach` carries `cmd/coach`'s real-execution sentinel-script proofs for the frozen adapter
   rows, and those fail rather than skip when their binary is absent; npm needs
   no entry because it ships with Node. Toolchain comes from `mise.toml`
