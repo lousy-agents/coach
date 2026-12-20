@@ -1,0 +1,77 @@
+package doctor_test
+
+import (
+	"go/ast"
+	"go/token"
+
+	"github.com/lousy-agents/coach/pkg/doctor"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+// wireStrings maps every exported string constant to the exact text an agent reads in a report. The policy makes
+// these a spec_version-major surface, so a changed spelling has to change this table too.
+var wireStrings = map[string][2]string{
+	"NoticeCancelled":            {string(doctor.NoticeCancelled), "cancelled"},
+	"NoticeUnreadableDirectory":  {string(doctor.NoticeUnreadableDirectory), "unreadable-directory"},
+	"NoticeCheckFailed":          {string(doctor.NoticeCheckFailed), "check-failed"},
+	"ReasonCanceled":             {string(doctor.ReasonCanceled), "canceled"},
+	"ReasonDeadlineExceeded":     {string(doctor.ReasonDeadlineExceeded), "deadline_exceeded"},
+	"ReasonPermission":           {string(doctor.ReasonPermission), "permission"},
+	"ReasonNotExist":             {string(doctor.ReasonNotExist), "not_exist"},
+	"ReasonInvalid":              {string(doctor.ReasonInvalid), "invalid"},
+	"ReasonChecksNotImplemented": {string(doctor.ReasonChecksNotImplemented), "checks_not_implemented"},
+	"ReasonClosed":               {string(doctor.ReasonClosed), "closed"},
+	"ReasonOther":                {string(doctor.ReasonOther), "other"},
+	"SeverityCritical":           {string(doctor.SeverityCritical), "critical"},
+	"SeverityHigh":               {string(doctor.SeverityHigh), "high"},
+	"SeverityMedium":             {string(doctor.SeverityMedium), "medium"},
+	"SeverityLow":                {string(doctor.SeverityLow), "low"},
+	"SeverityInfo":               {string(doctor.SeverityInfo), "info"},
+	"ConfidenceHigh":             {string(doctor.ConfidenceHigh), "high"},
+	"ConfidenceMedium":           {string(doctor.ConfidenceMedium), "medium"},
+	"ConfidenceLow":              {string(doctor.ConfidenceLow), "low"},
+	"BasisDeterministic":         {string(doctor.BasisDeterministic), "deterministic"},
+	"BasisHeuristic":             {string(doctor.BasisHeuristic), "heuristic"},
+	"ScopeFull":                  {string(doctor.ScopeFull), "full"},
+}
+
+// exportedConstants returns the exported constant names declared in the package files directly under root.
+func exportedConstants(root string) []string {
+	var names []string
+	for _, source := range goSources(root, false) {
+		if packageDir(source) == "." {
+			names = append(names, exportedConstantsIn(source.file)...)
+		}
+	}
+	return names
+}
+
+func exportedConstantsIn(file *ast.File) []string {
+	var names []string
+	for _, decl := range file.Decls {
+		if gen, ok := decl.(*ast.GenDecl); ok && gen.Tok == token.CONST {
+			names = append(names, exportedNamesIn(&ast.File{Decls: []ast.Decl{gen}})...)
+		}
+	}
+	return names
+}
+
+var _ = Describe("the report's wire strings", func() {
+	It("spell every exported string constant exactly as the report contract does (D-4, AC-8.5)", func() {
+		for name, pair := range wireStrings {
+			Expect(pair[0]).To(Equal(pair[1]), name)
+		}
+	})
+
+	It("cover every exported constant, so a new code or enum value is pinned when it is added", func() {
+		var unpinned []string
+		for _, name := range exportedConstants(libraryRoot) {
+			if _, pinned := wireStrings[name]; !pinned {
+				unpinned = append(unpinned, name)
+			}
+		}
+
+		Expect(unpinned).To(BeEmpty())
+	})
+})
