@@ -77,7 +77,7 @@ All tasks are defined in `mise.toml`; run them with `mise run <task>`, and list 
 | `ci` | `ci-go` + `js-ci`. No `wasm-build`, and it builds the sidecar only after `test` has already run |
 | `ci-all` | sidecar-first Go slice + `js-ci` + `wasm-build` + `vulncheck`; not `platform-smoke` |
 | `test` | `go test -race -timeout 25m ./...` |
-| `test-rest`, `test-policy` | `test` in two halves: `cmd/coach`'s acceptance specs in `policy_`-named files (`verify-policy`), and everything else. `test-rest` aggregates `test-rest-packages` (`verify`) and `test-rest-coach` (`verify-coach`), so CI runs `test` as three parallel jobs |
+| `test-rest`, `test-policy` | `test` split by `cmd/coach`'s acceptance specs in `policy_`-named files (`verify-policy`), and everything else. `test-rest` aggregates `test-rest-packages` (`verify`) and `test-rest-coach` (`verify-coach`), so CI runs `test` as three parallel jobs |
 | `test-acceptance-fast` | the fast in-process Ginkgo/Gomega suites (offline, no real credentials) |
 
 Single test, Go side:

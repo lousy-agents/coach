@@ -115,8 +115,13 @@ func dependsList(body string) []string {
 	}
 	var names []string
 	for _, entry := range strings.Split(match[1], ",") {
-		if name, err := strconv.Unquote(strings.TrimSpace(entry)); err == nil {
+		entry = strings.TrimSpace(entry)
+		if literal, found := strings.CutPrefix(entry, "'"); found && strings.HasSuffix(literal, "'") {
+			names = append(names, strings.TrimSuffix(literal, "'"))
+		} else if name, err := strconv.Unquote(entry); err == nil {
 			names = append(names, name)
+		} else if entry != "" {
+			names = append(names, entry)
 		}
 	}
 	return names

@@ -7,23 +7,41 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"go.yaml.in/yaml/v4"
 )
 
-// resolvedTask is the part of `mise tasks info --json` that decides what a task runs: mise reads dotted keys,
-// [tasks.X.env] sub-tables and file tasks that the text of mise.toml does not show in the task's own table.
-type resolvedTask struct {
-	Source      string         `json:"source"`
-	Dir         string         `json:"dir"`
-	Run         []string       `json:"run"`
-	Env         []string       `json:"env"`
-	Depends     []any          `json:"depends"`
-	DependsPost []any          `json:"depends_post"`
-	WaitFor     []any          `json:"wait_for"`
-	Tools       map[string]any `json:"tools"`
+// resolvedTaskShape lists the fields of `mise tasks info --json` a part may set: mise also reads dotted keys,
+// [tasks.X.env] sub-tables, quoted keys and file tasks that the text of mise.toml does not show in the task's own
+// table, and any other field (shell, sources, outputs, env, depends, tools, ...) can change or skip what runs.
+var resolvedTaskShape = []string{"name", "description", "source", "config_sources", "dir", "run", "usage_spec"}
+
+// zeroJSON reports whether a decoded JSON value is null, false, zero, empty, or an object of such values.
+func zeroJSON(value any) bool {
+	switch typed := value.(type) {
+	case nil:
+		return true
+	case bool:
+		return !typed
+	case float64:
+		return typed == 0
+	case string:
+		return typed == ""
+	case []any:
+		return len(typed) == 0
+	case map[string]any:
+		for _, field := range typed {
+			if !zeroJSON(field) {
+				return false
+			}
+		}
+		return true
+	}
+	return false
 }
 
 func requireMise() {
@@ -68,17 +86,17 @@ var _ = Describe("each part of the test task as mise and Actions resolve it, not
 	DescribeTable("resolves the part from mise.toml's own table, running only its command, with no env, dependency, tool or directory of its own",
 		func(task string) {
 			requireMise()
-			var resolved resolvedTask
+			var resolved map[string]any
 			miseJSON(&resolved, "tasks", "info", task, "--json")
 
-			Expect(resolved.Source).To(Equal(filepath.Join(root, "mise.toml")), "a file task of the same name replaces the mise.toml task")
-			Expect(resolved.Run).To(Equal(taskRunCommands(toml, task)), "mise runs something other than the command these specs read")
-			Expect(resolved.Env).To(BeEmpty(), "an env, written as a dotted key or a sub-table, reaches go test unseen")
-			Expect(resolved.Depends).To(BeEmpty(), "a dependency runs another part in this job")
-			Expect(resolved.DependsPost).To(BeEmpty(), "a dependency runs another part in this job")
-			Expect(resolved.WaitFor).To(BeEmpty())
-			Expect(resolved.Tools).To(BeEmpty(), "a task-level tool can replace the pinned go")
-			Expect(resolved.Dir).To(Equal(root), "another directory changes which packages ./... names")
+			Expect(resolved["source"]).To(Equal(filepath.Join(root, "mise.toml")), "a file task of the same name replaces the mise.toml task")
+			Expect(resolved["run"]).To(Equal(anySlice(taskRunCommands(toml, task))), "mise runs something other than the command these specs read")
+			Expect(resolved["dir"]).To(Equal(root), "another directory changes which packages ./... names")
+			for field, value := range resolved {
+				if !slices.Contains(resolvedTaskShape, field) {
+					Expect(zeroJSON(value)).To(BeTrue(), "%s sets %s = %v, which can change or skip what it runs", task, field, value)
+				}
+			}
 		},
 		Entry("test-rest-packages", "test-rest-packages"),
 		Entry("test-rest-coach", "test-rest-coach"),
@@ -97,9 +115,31 @@ var _ = Describe("each part of the test task as mise and Actions resolve it, not
 		Expect(workflowTopLevel(yml)).NotTo(HaveKey("defaults"))
 	})
 
+	It("sets up verify, and so the other parts, with exactly checkout, mise and the Go cache, and mise from its pinned inputs alone, so no setup step can export an env to the test step", func() {
+		var uses []string
+		for _, step := range jobSteps(workflowJob(yml, "verify")) {
+			if action, ok := step["uses"].(string); ok {
+				uses = append(uses, strings.SplitN(action, "@", 2)[0])
+				if strings.HasPrefix(action, "jdx/mise-action@") {
+					with, _ := step["with"].(map[string]any)
+					Expect(mapKeys(with)).To(ConsistOf("version", "install_args", "experimental"), "mise_toml and other inputs add config the repository's mise.toml does not show")
+				}
+			}
+		}
+		Expect(uses).To(Equal([]string{"actions/checkout", "jdx/mise-action", "actions/cache"}))
+	})
+
 	It("runs nothing in verify but mise tasks, so no step before the test step can write GITHUB_ENV or change the shell", func() {
 		for _, run := range jobRunCommands(yml, "verify") {
 			Expect(run).To(MatchRegexp(miseRunStep.String()), "verify step %q", run)
 		}
 	})
 })
+
+func anySlice(values []string) []any {
+	converted := make([]any, len(values))
+	for i, value := range values {
+		converted[i] = value
+	}
+	return converted
+}
