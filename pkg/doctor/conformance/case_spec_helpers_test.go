@@ -10,12 +10,6 @@ import (
 	"github.com/lousy-agents/coach/pkg/doctor"
 )
 
-// capabilitySymlinks marks a case that needs real symbolic links, which only some platforms can create.
-const capabilitySymlinks = "symlinks"
-
-// knownCapabilities is closed: a case that needs anything else fails until the runner learns to provide it.
-var knownCapabilities = map[string]bool{capabilitySymlinks: true}
-
 // caseSpec is a case's case.json.
 type caseSpec struct {
 	// Description says what the case shows, for the maintainer reviewing expected.json.
@@ -33,6 +27,9 @@ type caseSpec struct {
 	// Files are files declared by name and content, for names git or a Go module zip cannot carry, such as an NFD
 	// name or a file under vendor/.
 	Files []declaredFile `json:"files"`
+	// HideLinkFacts hands every stage an FS without fs.ReadLinkFS, as a file system without symbolic links is
+	// (AC-3.4). Declared links are still created and checked before the stage hides them.
+	HideLinkFacts bool `json:"hide_link_facts"`
 	// Links are the case's symbolic links. They are declared, not committed, because Go module zips and npm pack
 	// drop symbolic links.
 	Links []declaredLink `json:"links"`
@@ -41,21 +38,26 @@ type caseSpec struct {
 // caseInput holds the Input options a case may set. Ignore inputs, Paths and overlays join it with the tasks that
 // make Run accept them.
 type caseInput struct {
-	Limits doctor.Limits `json:"limits"`
+	Limits    doctor.Limits `json:"limits"`
+	ListFiles bool          `json:"list_files"`
 }
 
 // declaredFile is a file at a repo-relative Path, with Content as text or ContentBase64 as any bytes; exactly one is
-// set.
+// set. After decoding, Path holds the name's bytes whichever way it was declared.
 type declaredFile struct {
-	Path          string  `json:"path"`
+	Path string `json:"path"`
+	// PathBase64 declares, instead of Path, a name that is not UTF-8, which JSON text cannot hold.
+	PathBase64    *string `json:"path_base64"`
 	Content       *string `json:"content"`
 	ContentBase64 *string `json:"content_base64"`
 }
 
-// declaredLink is a symbolic link at a repo-relative Path whose link text is Target.
+// declaredLink is a symbolic link at a repo-relative Path whose link text is Target. After decoding, Path holds the
+// name's bytes whichever way it was declared.
 type declaredLink struct {
-	Path   string `json:"path"`
-	Target string `json:"target"`
+	Path       string  `json:"path"`
+	PathBase64 *string `json:"path_base64"`
+	Target     string  `json:"target"`
 }
 
 // decodeCaseSpec decodes case.json strictly: an unknown field anywhere, or more than one JSON value, is an error,
@@ -73,7 +75,11 @@ func decodeCaseSpec(raw []byte) (caseSpec, error) {
 	if err := checkCaseSpecText(raw); err != nil {
 		return caseSpec{}, err
 	}
-	return spec, validateCaseSpec(spec)
+	resolved, err := resolveDeclaredNames(spec)
+	if err != nil {
+		return caseSpec{}, err
+	}
+	return resolved, validateCaseSpec(resolved)
 }
 
 func validateCaseSpec(spec caseSpec) error {
@@ -84,28 +90,4 @@ func validateCaseSpec(spec caseSpec) error {
 		return fmt.Errorf("case.json's min_spec_version %q is not a version: %w", spec.MinSpecVersion, err)
 	}
 	return validateCapabilities(spec)
-}
-
-func validateCapabilities(spec caseSpec) error {
-	seen := map[string]bool{}
-	for _, capability := range spec.Requires {
-		if !knownCapabilities[capability] {
-			return fmt.Errorf("case.json requires unknown capability %q", capability)
-		}
-		if seen[capability] {
-			return fmt.Errorf("case.json requires %q twice", capability)
-		}
-		seen[capability] = true
-	}
-	switch {
-	case len(spec.Links) > 0 && !seen[capabilitySymlinks]:
-		return fmt.Errorf("case.json declares links but does not require %q", capabilitySymlinks)
-	case len(spec.Links) == 0 && seen[capabilitySymlinks]:
-		return fmt.Errorf("case.json requires %q but declares no links", capabilitySymlinks)
-	}
-	return nil
-}
-
-func (spec caseSpec) needsSymlinks() bool {
-	return len(spec.Links) > 0
 }

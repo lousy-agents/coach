@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/lousy-agents/coach/pkg/doctor"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -180,7 +181,7 @@ var _ = Describe("the conformance runner", func() {
 				"repo/CLAUDE.md": "# Rules\n", "expected.json": uncheckedTreeReport,
 			})
 
-			expectCaseRejected(caseDir, `case "future" needs spec_version 0.10.0 or later, and the library reports 0.2.0`)
+			expectCaseRejected(caseDir, `case "future" needs spec_version 0.10.0 or later, and the library reports 0.3.0`)
 		})
 	})
 
@@ -204,6 +205,47 @@ var _ = Describe("the conformance runner", func() {
 			})
 
 			expectCasePasses(caseDir, stageNameMapFS)
+		})
+	})
+
+	When("a case asks for the list of files", func() {
+		It("passes list_files to the run, so the report lists every admitted file", func() {
+			caseDir := plantCase(casesRoot, "listed", map[string]string{
+				"case.json":      `{"description": "x", "min_spec_version": "0.3.0", "input": {"list_files": true}}`,
+				"repo/CLAUDE.md": "# Rules\n",
+				"expected.json": strings.Replace(uncheckedTreeReport, `"file_count": 1`, `"file_count": 1,
+    "files": [
+      "CLAUDE.md"
+    ]`, 1),
+			})
+
+			expectCasePasses(caseDir, stageNameMapFS)
+		})
+	})
+
+	When("a case hides link facts", func() {
+		It("hands each stage an FS without fs.ReadLinkFS, as a file system without symbolic links is (AC-3.4)", func() {
+			caseDir := plantCase(casesRoot, "linkless", map[string]string{
+				"case.json":      `{"description": "x", "min_spec_version": "0.3.0", "hide_link_facts": true}`,
+				"repo/CLAUDE.md": "# Rules\n",
+				"expected.json":  strings.Replace(uncheckedTreeReport, `"link_facts": true`, `"link_facts": false`, 1),
+			})
+
+			expectCasePasses(caseDir, stageNameMapFS)
+		})
+
+		It("still checks every declared link in a stage before hiding its link facts", func() {
+			caseDir := plantCase(casesRoot, "linkless-links", map[string]string{
+				"case.json": `{"description": "x", "min_spec_version": "0.3.0", "hide_link_facts": true,
+  "requires": ["symlinks"], "links": [{"path": "AGENTS.md", "target": "CLAUDE.md"}]}`,
+				"repo/CLAUDE.md": "# Rules\n",
+				"expected.json": strings.Replace(walkedTreeReport([]string{"CLAUDE.md"}, doctor.Notice{
+					Code: doctor.NoticeSymlinkUnresolved, Path: "AGENTS.md", Incomplete: true,
+					Detail: doctor.NoticeDetail{Reason: doctor.ReasonNoLinkFacts},
+				}, uncheckedAt("CLAUDE.md")), `"link_facts": true`, `"link_facts": false`, 1),
+			})
+
+			expectCasePasses(caseDir, stageNameMapFS, stageNameOSFS)
 		})
 	})
 
@@ -256,7 +298,7 @@ var _ = Describe("the conformance runner", func() {
 		It("runs it in both stages, fstest.MapFS and a real folder opened with osfs", func() {
 			caseDir := plantCase(casesRoot, "linked", map[string]string{
 				"case.json":      linkCaseJSON(`[{"path": "AGENTS.md", "target": "CLAUDE.md"}]`),
-				"repo/CLAUDE.md": "# Rules\n", "expected.json": uncheckedTreeReport,
+				"repo/CLAUDE.md": "# Rules\n", "expected.json": linkedTreeReport,
 			})
 
 			expectCasePasses(caseDir, stageNameMapFS, stageNameOSFS)
@@ -289,26 +331,31 @@ var _ = Describe("the conformance runner", func() {
 			Entry("a target that steps back out of a folder the case does not have", `[{"path": "A.md", "target": "x/../CLAUDE.md"}]`, `link "A.md" steps back out of "x", which is not a folder in the case`),
 			Entry("a target that steps back out of a file", `[{"path": "A.md", "target": "CLAUDE.md/../docs/a.md"}]`, `link "A.md" steps back out of "CLAUDE.md", which is not a folder in the case`),
 			Entry("a target with an empty segment", `[{"path": "A.md", "target": "docs//a.md"}]`, `link "A.md" has an empty segment in its target`),
-			Entry("a target with a backslash", `[{"path": "A.md", "target": "docs\\a.md"}]`, `link "A.md" has a backslash in its target, which platforms read differently`),
-			Entry("a target that starts with a volume name", `[{"path": "A.md", "target": "C:/x"}]`, `link "A.md" starts its target with a volume name`),
 			Entry("a path declared twice", `[{"path": "A.md", "target": "CLAUDE.md"}, {"path": "A.md", "target": "docs/a.md"}]`, `link "A.md" is declared twice`),
 		)
 	})
 
 	When("a declared link's target stays inside repo/", func() {
 		DescribeTable("accepts it and runs the case in both stages",
-			func(links string) {
+			func(links, expected string) {
 				caseDir := plantCase(casesRoot, "good-link", map[string]string{
 					"case.json": linkCaseJSON(links), "repo/CLAUDE.md": "# Rules\n", "repo/docs/a.md": "a\n",
-					"expected.json": uncheckedTreeReport,
+					"expected.json": expected,
 				})
 
 				expectCasePasses(caseDir, stageNameMapFS, stageNameOSFS)
 			},
-			Entry("one that steps out of a folder the case has", `[{"path": "A.md", "target": "docs/../CLAUDE.md"}]`),
-			Entry("one from a folder only the link's own path makes", `[{"path": "new/A.md", "target": "../CLAUDE.md"}]`),
-			Entry("one that names a folder", `[{"path": "A", "target": "docs"}]`),
-			Entry("one to a missing file, which a case may test", `[{"path": "A.md", "target": "missing.md"}]`),
+			Entry("one that steps out of a folder the case has", `[{"path": "A.md", "target": "docs/../CLAUDE.md"}]`,
+				walkedTreeReport([]string{"A.md", "CLAUDE.md", "docs/a.md"}, uncheckedAt("CLAUDE.md"))),
+			Entry("one from a folder only the link's own path makes", `[{"path": "new/A.md", "target": "../CLAUDE.md"}]`,
+				walkedTreeReport([]string{"CLAUDE.md", "docs/a.md", "new/A.md"}, uncheckedAt("CLAUDE.md"))),
+			Entry("one that names a folder", `[{"path": "A", "target": "docs"}]`,
+				walkedTreeReport([]string{"A/a.md", "CLAUDE.md", "docs/a.md"}, uncheckedAt("CLAUDE.md"))),
+			Entry("one to a missing file, which a case may test", `[{"path": "A.md", "target": "missing.md"}]`,
+				walkedTreeReport([]string{"CLAUDE.md", "docs/a.md"}, doctor.Notice{
+					Code: doctor.NoticeSymlinkDangling, Path: "A.md",
+					Detail: doctor.NoticeDetail{Reason: doctor.ReasonNotExist},
+				}, uncheckedAt("CLAUDE.md"))),
 		)
 	})
 
@@ -318,7 +365,7 @@ var _ = Describe("the conformance runner", func() {
 				"case.json":         outsideRootCaseJSON(`[{"path": "shared.md", "target": "../outside/shared.md"}]`),
 				"repo/CLAUDE.md":    "# Rules\n",
 				"outside/shared.md": "shared\n",
-				"expected.json":     uncheckedTreeReport,
+				"expected.json":     walkedTreeReport([]string{"CLAUDE.md"}, outsideAt("shared.md"), uncheckedAt("CLAUDE.md")),
 			})
 
 			expectCasePasses(caseDir, stageNameMapFS, stageNameOSFS)
@@ -357,7 +404,7 @@ var _ = Describe("the conformance runner", func() {
 				"case.json":         outsideRootCaseJSON(`[{"path": "x.md", "target": "../outside/claude.md"}]`),
 				"repo/CLAUDE.md":    "# Rules\n",
 				"outside/claude.md": "shared\n",
-				"expected.json":     uncheckedTreeReport,
+				"expected.json":     walkedTreeReport([]string{"CLAUDE.md"}, outsideAt("x.md"), uncheckedAt("CLAUDE.md")),
 			})
 
 			expectCasePasses(caseDir, stageNameMapFS, stageNameOSFS)
@@ -402,7 +449,7 @@ var _ = Describe("the conformance runner", func() {
 		BeforeEach(func() {
 			caseDir = plantCase(casesRoot, "linked", map[string]string{
 				"case.json":      linkCaseJSON(`[{"path": "AGENTS.md", "target": "CLAUDE.md"}]`),
-				"repo/CLAUDE.md": "# Rules\n", "expected.json": uncheckedTreeReport,
+				"repo/CLAUDE.md": "# Rules\n", "expected.json": linkedTreeReport,
 			})
 		})
 
@@ -435,7 +482,7 @@ var _ = Describe("the conformance runner", func() {
 			func(stage string) {
 				caseDir := plantCase(casesRoot, "linked", map[string]string{
 					"case.json":      linkCaseJSON(`[{"path": "AGENTS.md", "target": "CLAUDE.md"}]`),
-					"repo/CLAUDE.md": "# Rules\n", "expected.json": uncheckedTreeReport,
+					"repo/CLAUDE.md": "# Rules\n", "expected.json": linkedTreeReport,
 				})
 				options := plantedOptions()
 				options.stageOpeners = map[string]stageOpener{stage: openWithoutLinks}
@@ -453,7 +500,7 @@ var _ = Describe("the conformance runner", func() {
 		It("still runs the fstest.MapFS stage, skips the osfs stage and names the case as not conformant", func() {
 			caseDir := plantCase(casesRoot, "linked", map[string]string{
 				"case.json":      linkCaseJSON(`[{"path": "AGENTS.md", "target": "CLAUDE.md"}]`),
-				"repo/CLAUDE.md": "# Rules\n", "expected.json": uncheckedTreeReport,
+				"repo/CLAUDE.md": "# Rules\n", "expected.json": linkedTreeReport,
 			})
 			options := runnerOptions{linksSupported: false, tempDir: GinkgoT().TempDir}
 
@@ -470,7 +517,7 @@ var _ = Describe("the conformance runner", func() {
 		It("names nothing as not conformant when the platform can create links", func() {
 			plantCase(casesRoot, "linked", map[string]string{
 				"case.json":      linkCaseJSON(`[{"path": "AGENTS.md", "target": "CLAUDE.md"}]`),
-				"repo/CLAUDE.md": "# Rules\n", "expected.json": uncheckedTreeReport,
+				"repo/CLAUDE.md": "# Rules\n", "expected.json": linkedTreeReport,
 			})
 
 			Expect(nonConformance(casesRoot, true)).To(BeEmpty())

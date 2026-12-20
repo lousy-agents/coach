@@ -91,6 +91,9 @@ jobs:
       - name: source-layout-check
         run: mise run source-layout-check
 
+      - name: doctor-windows-vet
+        run: mise run doctor-windows-vet
+
       - name: doctor-spec-history
         run: mise run doctor-spec-history
         env:

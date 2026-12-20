@@ -1,0 +1,5 @@
+{
+  "description": "max_entries 3 over four files: the walk examines a.md, b.md and c.md in name order and stops, with one limit-reached notice naming max_entries, its value and the directory whose listing it cut (AC-3.2). That the survivors do not depend on the order an FS lists them (AC-3.3) is shown by the Go spec that reverses every listing, in pkg/doctor/walk_limits_acceptance_test.go: fstest.MapFS already lists in order.",
+  "min_spec_version": "0.3.0",
+  "input": {"limits": {"max_entries": 3}, "list_files": true}
+}

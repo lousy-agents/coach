@@ -1,0 +1,5 @@
+{
+  "description": "max_entries 3 with the cut inside a subdirectory: the walk examines a.md, then b/ and b/x.md, and stops before b/y.md, with one limit-reached notice at b, the directory whose listing it cut. c.md is never reached (AC-3.2).",
+  "min_spec_version": "0.3.0",
+  "input": {"limits": {"max_entries": 3}, "list_files": true}
+}

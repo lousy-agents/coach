@@ -17,7 +17,7 @@ func TestProposeReports(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	options := runnerOptions{linksSupported: linksSupported, tempDir: t.TempDir}
+	options := runnerOptions{linksSupported: linksSupported, nonUTF8Names: nonUTF8NamesHere(), posixNames: posixNamesHere(), tempDir: t.TempDir}
 	if err := proposeReports(casesRoot, *proposeDir, options); err != nil {
 		t.Fatal(err)
 	}

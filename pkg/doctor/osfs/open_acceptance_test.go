@@ -164,7 +164,15 @@ var _ = Describe("osfs.Open", func() {
 
 	When("a caller asks about a symbolic link itself", func() {
 		It("returns the link's target text without following it, as fs.ReadLinkFS (DR-2)", func() {
-			Expect(fs.ReadLink(fsys, "absolute-escape.md")).To(Equal(filepath.Join(outside, "secret.md")))
+			Expect(fs.ReadLink(fsys, "relative-escape.md")).To(Equal("../outside/secret.md"))
+		})
+
+		It("returns '/' for text that names the host path, which the library reads as absolute (review round 2, R2-M7)", func() {
+			text, err := fs.ReadLink(fsys, "absolute-escape.md")
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(text).To(Equal("/"))
+			Expect(text).NotTo(ContainSubstring(outside))
 		})
 
 		It("reports the link, not its target, from Lstat (DR-2)", func() {

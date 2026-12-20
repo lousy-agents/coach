@@ -47,7 +47,7 @@ func proposeCase(caseDir string, root *os.Root, options runnerOptions) error {
 	}
 	reports := map[string][]byte{}
 	for _, stage := range stagesFor(loaded) {
-		if stage.needsLinks && !options.linksSupported {
+		if availability(loaded, stage, options) != stageAvailable {
 			continue
 		}
 		if reports[stage.name], err = stageReport(loaded, stage, options); err != nil {

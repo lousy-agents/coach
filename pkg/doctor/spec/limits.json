@@ -2,6 +2,7 @@
   "defaults": {
     "max_depth": 10,
     "max_entries": 200000,
+    "max_link_copies": 5000,
     "max_file_bytes": 1048576,
     "max_edges": 256
   },

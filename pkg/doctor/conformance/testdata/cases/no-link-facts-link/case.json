@@ -1,0 +1,10 @@
+{
+  "description": "The runner hands the library an FS without fs.ReadLinkFS, and the tree holds a link, docs/alias.md. The walk cannot tell where it leads, so it emits symlink-unresolved with reason no_link_facts, which marks the run incomplete (AC-3.4).",
+  "min_spec_version": "0.3.0",
+  "requires": ["symlinks"],
+  "hide_link_facts": true,
+  "input": {"list_files": true},
+  "links": [
+    {"path": "docs/alias.md", "target": "../README.md"}
+  ]
+}

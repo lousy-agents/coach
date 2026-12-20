@@ -15,24 +15,47 @@ const (
 type analyzer struct{}
 
 func (a *analyzer) run(ctx context.Context, in Input) (Report, error) {
+	report, _, err := a.runCounting(ctx, in)
+	return report, err
+}
+
+// runCounting is run that also returns the walk's count of work beyond its FS calls (walker.work).
+func (a *analyzer) runCounting(ctx context.Context, in Input) (Report, int, error) {
+	return a.runHearing(ctx, in, nil)
+}
+
+// runHearing is runCounting that passes each link a copy judges quiet to onQuiet (walker.onQuiet).
+func (a *analyzer) runHearing(ctx context.Context, in Input, onQuiet func(path, target string)) (Report, int, error) {
 	if err := validateInput(in); err != nil {
-		return Report{}, err
+		return Report{}, 0, err
 	}
-	report := newReport(in, mustBuiltinSpec())
+	spec := mustBuiltinSpec()
+	report := newReport(in, spec)
 	if err := ctx.Err(); err != nil {
-		return withNotice(report, cancelledNotice(err)), err
+		return withNotice(report, cancelledNotice(err)), 0, err
 	}
-	notice, found, err := rootNotice(in.FS)
-	if err != nil {
-		return Report{}, err
+	w := newWalker(ctx, in.FS, report.Inputs.Limits, spec)
+	w.onQuiet = onQuiet
+	w.walkTree()
+	if w.err == nil {
+		w.checkAgentFiles()
 	}
-	if found {
-		report = withNotice(report, notice)
+	report, err := finishReport(report, w, in.ListFiles)
+	return report, w.work, publicError(err, w.contextEnded)
+}
+
+// finishReport fills the report from the walk. A run the caller's FS broke has no report; a cancelled one keeps what
+// it found, with a cancelled notice last.
+func finishReport(report Report, w *walker, listFiles bool) (Report, error) {
+	if isInvalidInput(w.err) {
+		return Report{}, w.err
 	}
-	if err := ctx.Err(); err != nil {
-		return withNotice(report, cancelledNotice(err)), err
+	report.Facts = w.facts(listFiles)
+	report.Notices = append(report.Notices, w.notices...)
+	if w.err != nil {
+		report.Notices = append(report.Notices, cancelledNotice(w.err))
 	}
-	return report, nil
+	return withCompleteness(report), w.err
 }
 
 // newReport returns the report of a run that has found nothing yet. Every list is empty rather than nil, so its
@@ -47,7 +70,7 @@ func newReport(in Input, spec specData) Report {
 		Scope:            Scope{Mode: ScopeFull, Paths: []string{}, RulesSkipped: []string{}},
 		Findings:         []Finding{},
 		Notices:          []Notice{},
-		Facts:            Facts{Files: []string{}},
+		Facts:            Facts{AgentFiles: []string{}},
 		Inputs: Inputs{
 			IgnoreSources: []string{},
 			Limits:        appliedLimits(in.Limits, spec.Limits.Defaults),

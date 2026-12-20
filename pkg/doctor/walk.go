@@ -1,0 +1,96 @@
+package doctor
+
+import (
+	"context"
+	"io/fs"
+)
+
+// walker walks one tree. It reads only through the caller's FS and keeps its state on the value, so no walk can leak
+// into another.
+type walker struct {
+	ctx    context.Context
+	fsys   fs.FS
+	links  fs.ReadLinkFS // nil when the FS cannot read symbolic links
+	limits Limits
+	spec   specData
+	// files are in the order the walk admitted them; the report sorts them.
+	files   []walkedFile
+	notices []Notice
+	// entries counts every directory entry examined, and every directory, link and file a copy through a link
+	// reaches, against limits.MaxEntries.
+	entries int
+	stopped bool
+	// err ends the run: ctx.Err() when the context ended, which contextEnded marks, or ErrInvalidInput when the FS
+	// panicked.
+	err          error
+	contextEnded bool
+	// dirs holds every directory the run listed, by real path, so none is listed twice.
+	dirs map[string]*realDir
+	// known holds what the walk learned about a real path, from a listing or an Lstat, so none is asked twice.
+	known map[string]pathFact
+	// linkTexts holds each link's text the walk read, and resolved where each link the run met leads.
+	linkTexts map[string]string
+	resolved  map[string]linkTarget
+	// dirParts holds where the folder part of a link's own text leads from the folder the link sits in (dirPart).
+	dirParts map[dirPartKey]dirPart
+	// dirLinks are the links to directories the walk met at their own path.
+	dirLinks []dirLink
+	copies   copyState
+	// work counts the steps the run takes beyond its FS calls: link segments resolved, edges a search follows and
+	// entries a copy goes through, so a spec can check its cost grows with the tree, whatever the machine's speed.
+	work int
+	// onQuiet, when a spec sets it, hears each link a copy judges quiet, at the first path the copy asks, so the
+	// differential spec can check the judgement against a brute-force walk below the link's target.
+	onQuiet  func(path, target string)
+	paths    pathNodes
+	contexts agentContexts
+}
+
+// walkedFile is a file the walk admitted. A harness loads it at path, and it is read at real, the same file with every
+// symbolic link resolved.
+type walkedFile struct {
+	path string
+	real string
+}
+
+// walkDir is a directory the walk lists or copies: where a harness sees it, where it is read, how deep it is below
+// the root, and, in a copy through a link, the agent context of its path.
+type walkDir struct {
+	path  string
+	real  string
+	depth int
+	ctx   string
+}
+
+func newWalker(ctx context.Context, fsys fs.FS, limits Limits, spec specData) *walker {
+	links, _ := fsys.(fs.ReadLinkFS)
+	return &walker{
+		ctx: ctx, fsys: fsys, links: links, limits: limits, spec: spec,
+		dirs: map[string]*realDir{}, known: map[string]pathFact{}, linkTexts: map[string]string{},
+		resolved: map[string]linkTarget{}, dirParts: map[dirPartKey]dirPart{}, copies: newCopyState(), paths: newPathNodes(),
+		contexts: newAgentContexts(spec),
+	}
+}
+
+// walkTree walks the tree in name order, depth first, listing each real directory once, then copies the files below
+// each link to a directory to the link's path, and reports each link cycle once.
+func (w *walker) walkTree() {
+	w.walkDirectory(walkDir{path: ".", real: "."})
+	w.followDirectoryLinks()
+	w.reportCycles()
+}
+
+func (w *walker) admit(path, real string) {
+	w.files = append(w.files, walkedFile{path: path, real: real})
+}
+
+func (w *walker) notice(code NoticeCode, path string, detail NoticeDetail) {
+	w.notices = append(w.notices, newNotice(code, path, detail))
+}
+
+func joinRepoPath(dir, name string) string {
+	if dir == "." {
+		return name
+	}
+	return dir + "/" + name
+}

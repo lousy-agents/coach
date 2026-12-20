@@ -104,7 +104,7 @@ var _ = Describe("the conformance runner's edges", func() {
 		It("fails the case, naming the stage", func() {
 			caseDir := plantCase(casesRoot, "linked", map[string]string{
 				"case.json":      linkCaseJSON(`[{"path": "AGENTS.md", "target": "CLAUDE.md"}]`),
-				"repo/CLAUDE.md": "# Rules\n", "expected.json": uncheckedTreeReport,
+				"repo/CLAUDE.md": "# Rules\n", "expected.json": linkedTreeReport,
 			})
 			notAFolder := filepath.Join(GinkgoT().TempDir(), "file")
 			Expect(os.WriteFile(notAFolder, nil, 0o644)).To(Succeed())

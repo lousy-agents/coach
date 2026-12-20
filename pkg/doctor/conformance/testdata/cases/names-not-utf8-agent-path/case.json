@@ -1,0 +1,10 @@
+{
+  "description": "A file whose name is not UTF-8 sits at a rule's path, .claude/rules/<0xFF>.md, beside docs/ok.md. A harness could load it as a rule, and the walk cannot name it, so the walk refuses it with an unreadable-directory notice on .claude/rules, reason non_utf8_name, which marks the run incomplete. Decided by the consensus panel, Q14 (2026-12-20). The name is declared with path_base64, because JSON text cannot hold it, and the osfs stage runs only on Linux.",
+  "min_spec_version": "0.3.0",
+  "requires": ["non_utf8_names"],
+  "input": {"list_files": true},
+  "files": [
+    {"path_base64": "LmNsYXVkZS9ydWxlcy//Lm1k", "content": "# rule\n"},
+    {"path": "docs/ok.md", "content": "# ok\n"}
+  ]
+}

@@ -3,6 +3,7 @@ package conformance
 import (
 	"fmt"
 	"io/fs"
+	"runtime"
 	"slices"
 	"strings"
 )
@@ -17,6 +18,12 @@ type runnerOptions struct {
 	// linksSupported says whether this platform can create symbolic links; without it, stages that need them are
 	// skipped and the run is not conformant.
 	linksSupported bool
+	// nonUTF8Names says whether this platform's file system holds a name that is not UTF-8, as Linux does and macOS
+	// and Windows do not; without it, stages that need one are reported as unsupported.
+	nonUTF8Names bool
+	// posixNames says whether this platform's file system holds a name with "\" or ":", as Linux and macOS do and
+	// Windows does not; without it, stages that need one are reported as unsupported.
+	posixNames bool
 	// tempDir returns a new, empty folder that is removed after the test.
 	tempDir func() string
 	// stageOpeners replaces how a named stage builds its tree; tests use it to make one stage differ.
@@ -32,6 +39,8 @@ type caseResult struct {
 	failures      []string
 	stagesRun     []string
 	stagesSkipped []string
+	// stagesUnsupported are stages no harness on this platform could meet, so they leave the run conformant.
+	stagesUnsupported []string
 }
 
 // opener returns how this run builds a stage's tree: the stage's own way unless stageOpeners replaces it.
@@ -55,8 +64,12 @@ func runCase(dir string, options runnerOptions) caseResult {
 	}
 	var result caseResult
 	for _, stage := range stagesFor(loaded) {
-		if stage.needsLinks && !options.linksSupported {
+		switch availability(loaded, stage, options) {
+		case stageSkipped:
 			result.stagesSkipped = append(result.stagesSkipped, stage.name)
+			continue
+		case stageUnsupported:
+			result.stagesUnsupported = append(result.stagesUnsupported, stage.name)
 			continue
 		}
 		result.stagesRun = append(result.stagesRun, stage.name)
@@ -81,4 +94,15 @@ func stageFailure(c loadedCase, stage caseStage, options runnerOptions) string {
 		return ""
 	}
 	return fmt.Sprintf("case %q (%s): the report differs from expected.json\n  %s", c.name, stage.name, strings.Join(differences, "\n  "))
+}
+
+// nonUTF8NamesHere says whether this platform's file system holds a name that is not UTF-8. Linux file systems hold
+// any bytes but "/" and NUL; APFS and NTFS refuse such a name, so osfs there never meets one.
+func nonUTF8NamesHere() bool {
+	return runtime.GOOS == "linux"
+}
+
+// posixNamesHere says whether this platform's file system holds a name with "\" or ":". NTFS refuses both.
+func posixNamesHere() bool {
+	return runtime.GOOS != "windows"
 }

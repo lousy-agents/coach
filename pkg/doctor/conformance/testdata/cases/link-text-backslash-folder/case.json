@@ -1,0 +1,13 @@
+{
+  "description": "alias links to a\\b. A folder named a\\b holds x.md and a folder a holds b/y.md. The library reads the link text as one name, so the link leads to the folder a\\b and only alias/x.md is admitted through it; a reading that split on the backslash would admit alias/y.md instead. The names are declared because a Go module zip cannot carry them. Decided by the consensus panel, Q17 (2026-12-20).",
+  "min_spec_version": "0.3.0",
+  "requires": ["symlinks", "posix_names"],
+  "input": {"list_files": true},
+  "files": [
+    {"path": "a\\b/x.md", "content": "x\n"},
+    {"path": "a/b/y.md", "content": "y\n"}
+  ],
+  "links": [
+    {"path": "alias", "target": "a\\b"}
+  ]
+}
