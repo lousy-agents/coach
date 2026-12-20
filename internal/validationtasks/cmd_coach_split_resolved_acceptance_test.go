@@ -20,7 +20,6 @@ import (
 // table, and any other field (shell, sources, outputs, env, depends, tools, ...) can change or skip what runs.
 var resolvedTaskShape = []string{"name", "description", "source", "config_sources", "dir", "run", "usage_spec"}
 
-// zeroJSON reports whether a decoded JSON value is null, false, zero, empty, or an object of such values.
 func zeroJSON(value any) bool {
 	switch typed := value.(type) {
 	case nil:
@@ -78,9 +77,7 @@ var _ = Describe("each part of the test task as mise and Actions resolve it, not
 	BeforeEach(func() {
 		toml = readRepoText("mise.toml")
 		yml = readRepoText(".github/workflows/ci.yml")
-		var err error
-		root, err = filepath.Abs(filepath.Join("..", ".."))
-		Expect(err).NotTo(HaveOccurred())
+		root = realPath(filepath.Join("..", ".."))
 	})
 
 	DescribeTable("resolves the part from mise.toml's own table, running only its command, with no env, dependency, tool or directory of its own",
@@ -89,9 +86,11 @@ var _ = Describe("each part of the test task as mise and Actions resolve it, not
 			var resolved map[string]any
 			miseJSON(&resolved, "tasks", "info", task, "--json")
 
-			Expect(resolved["source"]).To(Equal(filepath.Join(root, "mise.toml")), "a file task of the same name replaces the mise.toml task")
+			source, _ := resolved["source"].(string)
+			Expect(realPath(source)).To(Equal(filepath.Join(root, "mise.toml")), "a file task of the same name replaces the mise.toml task")
 			Expect(resolved["run"]).To(Equal(anySlice(taskRunCommands(toml, task))), "mise runs something other than the command these specs read")
-			Expect(resolved["dir"]).To(Equal(root), "another directory changes which packages ./... names")
+			dir, _ := resolved["dir"].(string)
+			Expect(realPath(dir)).To(Equal(root), "another directory changes which packages ./... names")
 			for field, value := range resolved {
 				if !slices.Contains(resolvedTaskShape, field) {
 					Expect(zeroJSON(value)).To(BeTrue(), "%s sets %s = %v, which can change or skip what it runs", task, field, value)
@@ -103,11 +102,14 @@ var _ = Describe("each part of the test task as mise and Actions resolve it, not
 		Entry("test-policy", "test-policy"),
 	)
 
-	It("sets no GOFLAGS in mise's environment, which every task's go test would read", func() {
+	It("sets no GOFLAGS, GOENV or GOTOOLCHAIN in mise's environment and no mise hooks, which reach every task's go test", func() {
 		requireMise()
 		var env map[string]string
 		miseJSON(&env, "env", "--json")
 		Expect(env).NotTo(HaveKey("GOFLAGS"))
+		Expect(env).NotTo(HaveKey("GOENV"), "a GOENV file can set GOFLAGS")
+		Expect(env).NotTo(HaveKey("GOTOOLCHAIN"), "it can replace the pinned go")
+		Expect(toml).NotTo(MatchRegexp(`(?m)^\s*\[hooks`), "mise-action's install runs hooks, which can write GITHUB_ENV")
 	})
 
 	It("gives the workflow no top-level env or defaults, which reach every step of every job", func() {
@@ -142,4 +144,15 @@ func anySlice(values []string) []any {
 		converted[i] = value
 	}
 	return converted
+}
+
+// realPath resolves symlinks, because mise reports the real path of a checkout reached through one (macOS /tmp is
+// /private/tmp).
+func realPath(path string) string {
+	GinkgoHelper()
+	absolute, err := filepath.Abs(path)
+	Expect(err).NotTo(HaveOccurred())
+	resolved, err := filepath.EvalSymlinks(absolute)
+	Expect(err).NotTo(HaveOccurred(), path)
+	return resolved
 }

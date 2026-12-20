@@ -357,7 +357,7 @@ echo "Linux fallback: model container on the compose network; set AIGW_OPENAI_BA
 description = "Fail if a vulnerable symbol is reachable in the module (govulncheck source mode, symbol level, text output)"
 run = "govulncheck -mode source -scan symbol -show verbose ./..."
 
-# Atomic Go slice matching the verify job's steps. The sidecar suite still
+# Atomic Go slice of the verify, verify-coach and verify-policy jobs' steps, with `test` for their three parts. The sidecar suite still
 # skips inside `test` unless Node and the sidecar binary are already present
 # (verify installs only Go; local `ci-all` / `ci-fast` build the sidecar first).
 # vulncheck is its own leaf, like wasm-build, so it is not a verify step and
@@ -606,7 +606,7 @@ go -C eval build -o "$bin_dir/coach-eval" ./cmd/coach-eval
 # coverage, since `test` is `go test -race -timeout 25m ./...` unfiltered, a superset of
 # -run Acceptance. Excludes platform-smoke: needs Docker and live services.
 # Includes vulncheck because that leaf is required in CI and is not part of
-# ci-go (ci-go stays the verify job's step list).
+# ci-go (ci-go stays the verify jobs' step list).
 [tasks.ci-all]
 description = "Broadest local run: sidecar-first Go slice + js-ci + wasm-build + vulncheck. Not everything CI proves -- no platform-smoke, and no -ginkgo.fail-on-empty, so the sidecar and ts-project-backend specs can skip silently and still leave this green"
 run = [

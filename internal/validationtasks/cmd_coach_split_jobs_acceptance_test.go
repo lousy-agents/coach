@@ -127,7 +127,6 @@ func dependsList(body string) []string {
 	return names
 }
 
-// jobStepRunning returns the step of job whose run is run, or nil.
 func jobStepRunning(job map[string]any, run string) map[string]any {
 	for _, step := range jobSteps(job) {
 		if strings.TrimSpace(stringify(step["run"])) == run {
@@ -157,7 +156,6 @@ func mapKeys(value map[string]any) []string {
 	return keys
 }
 
-// nonPackageFields returns the fields of command that do not name a package.
 func nonPackageFields(command string) []string {
 	var fields []string
 	for _, field := range strings.Fields(command) {
