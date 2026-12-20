@@ -43,6 +43,7 @@ type parsedWorkflowJob struct {
 	RunsOn          string               `yaml:"runs-on"`
 	TimeoutMinutes  int                  `yaml:"timeout-minutes"`
 	Permissions     map[string]string    `yaml:"permissions"`
+	Outputs         map[string]string    `yaml:"outputs"`
 	Environment     any                  `yaml:"environment"`
 	Strategy        parsedWorkflowMatrix `yaml:"strategy"`
 	With            map[string]string    `yaml:"with"`
@@ -56,12 +57,14 @@ type parsedWorkflowMatrix struct {
 }
 
 type parsedWorkflowStep struct {
-	Name            string         `yaml:"name"`
-	Uses            string         `yaml:"uses"`
-	Run             string         `yaml:"run"`
-	If              string         `yaml:"if"`
-	ContinueOnError any            `yaml:"continue-on-error"`
-	With            map[string]any `yaml:"with"`
+	ID              string            `yaml:"id"`
+	Name            string            `yaml:"name"`
+	Env             map[string]string `yaml:"env"`
+	Uses            string            `yaml:"uses"`
+	Run             string            `yaml:"run"`
+	If              string            `yaml:"if"`
+	ContinueOnError any               `yaml:"continue-on-error"`
+	With            map[string]any    `yaml:"with"`
 }
 
 type workflowDocument struct {

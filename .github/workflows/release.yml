@@ -7,6 +7,7 @@ on:
       - .github/scripts/smoke-release-archive.sh
       - .github/scripts/build-smoke-fixture.sh
       - .github/scripts/verify-go-version.sh
+      - .github/scripts/verify-release-commit.sh
       - .github/workflows/release.yml
       - .github/workflows/release-smoke.yml
       - LICENSE
@@ -98,7 +99,31 @@ jobs:
       archive: ${{ matrix.archive }}
       runner: ${{ matrix.runner }}
 
+  # A tag on any commit would otherwise publish it (#1397): the release job
+  # waits for proof that the tagged commit is on main and passed ci.yml.
+  verify-release-commit:
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.verify.outputs.sha }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Verify the tagged commit is on main and passed CI
+        id: verify
+        run: .github/scripts/verify-release-commit.sh "$GITHUB_REF"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   release:
+    needs: verify-release-commit
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     environment: release
@@ -106,11 +131,20 @@ jobs:
       contents: write
       id-token: write
       attestations: write
+      actions: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+
+      # The tag can be moved after the gate job ran, so the commit GoReleaser
+      # builds is checked again against the one the gate verified.
+      - name: Re-verify the checkout is the commit the gate verified
+        run: .github/scripts/verify-release-commit.sh "$GITHUB_REF"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFIED_SHA: ${{ needs.verify-release-commit.outputs.sha }}
 
       - name: Set up Go via mise
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
