@@ -835,7 +835,7 @@ With `--format json` this session's exit-2 output is
 a JSON object carrying `"schema_version": "1"` and `roots`, not a CodeSignal
 report. The absent `scope`, `signals`, or `coverage` keys distinguish it.
 
-The readiness check fails with `unsupported_repository_shape` when the analyzed revision has no `package.json` at the repository root, and none at or above any policy root. For a TypeScript project in a subdirectory, such as `web/`, set that directory as the policy root (`"roots": ["web"]`) in a policy with `"language": "typescript"`.
+The readiness check fails with `unsupported_repository_shape` when a policy passes and the analyzed revision has no `package.json` at the repository root, and none at or above any policy root. Without a passing policy, it reports `project_shape: not_checked` beside the policy gap, such as `policy_missing`. For a TypeScript project in a subdirectory, such as `web/`, set that directory as the policy root (`"roots": ["web"]`) in a policy with `"language": "typescript"`.
 
 Coach's supported Node majors are exactly `24` and `26`. Any other major is the
 `node_unsupported` readiness gap. `@lousy-agents/coach-semantics` declares this
@@ -1248,7 +1248,7 @@ The hook needs `coach` on `PATH` (see [Install](#install)) in the environment wh
         "hooks": [
           {
             "type": "command",
-            "command": "export PATH=\"$HOME/.local/share/mise/shims:$PATH\"; f=\"${CLAUDE_PROJECT_DIR}/scripts/coach-self-review.sh\"; if [ -f \"$f\" ]; then sh \"$f\" exit2; else echo \"coach self-review: $f not found\" >&2; exit 1; fi"
+            "command": "export PATH=\"$HOME/.local/share/mise/shims:$PATH\"; f=\"${CLAUDE_PROJECT_DIR}/scripts/coach-self-review.sh\"; if [ -s \"$f\" ]; then sh \"$f\" exit2; else echo \"coach self-review: $f not found\" >&2; exit 1; fi"
           }
         ]
       }

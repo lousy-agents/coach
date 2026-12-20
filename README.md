@@ -37,7 +37,7 @@ From the root of a Git repository, run:
 coach codesignal --baseline --top 10
 ```
 
-A coding agent that runs a scan adds `--no-interactive --format json`, and reads the JSON fields that [For coding agents](./docs/cli-codesignal.md#for-coding-agents) lists.
+A coding agent that runs a scan adds `--no-interactive --format json --fail-on-incomplete-coverage`, and reads the JSON fields that [For coding agents](./docs/cli-codesignal.md#for-coding-agents) lists.
 
 Coach scans the Go and TypeScript files at `HEAD` (`.go`, `.ts`, `.tsx`, `.mts`, and `.cts`) and prints the ten highest-ranked findings. Each finding shows its rule, severity, path, subject (the function or symbol, when there is one), line, evidence, why it matters, and a recommendation. The header counts the files analyzed and the signals found. Files that are not Go or TypeScript, such as `go.mod` or `.json` files, count as `unsupported`. A line says how many signals `--top` withheld.
 
@@ -100,7 +100,7 @@ A TypeScript project scan needs TypeScript 7.0.2 exactly, and Node 24 or 26. To 
 
 The check reports the Node version it found and the compiler check, and it changes nothing in your repository. When it cannot resolve TypeScript 7.0.2, it names the gap, for example `compiler: fail (typescript_compiler_missing) expected_version=7.0.2`.
 
-If the TypeScript project is in a subdirectory such as `web/`, run the check with a policy that sets `"language": "typescript"` and `"roots": ["web"]`. Without that policy, the check reports `unsupported_repository_shape`.
+If the TypeScript project is in a subdirectory such as `web/`, run the check with a policy that sets `"language": "typescript"` and `"roots": ["web"]`. Without a policy, the check reports `policy: fail (policy_missing)` and leaves `project_shape` as `not_checked`.
 
 A committed policy for another language, such as Go, turns off the scan's note that the TypeScript project was not analyzed. Run the check to see the TypeScript status. [TypeScript project readiness](./docs/cli-codesignal.md#typescript-project-readiness) describes every result.
 
@@ -128,13 +128,15 @@ Each finding has a lifecycle. `introduced` means the branch added it. `existing`
 
 A hook script runs the review each time your coding agent finishes a turn. When the review is not clean, or it finds new findings, the hook asks the agent for one more turn. The agent then addresses each finding or explains why not. The findings are advice, not a gate. Coach has not yet measured how often its findings are right, so a reasoned "why not" is a valid answer.
 
-The hook needs Coach v0.13.0 or later. Its TypeScript check needs Coach v0.15.0 or later.
+The hook needs Coach v0.15.0 or later. Earlier releases have no `### The check` section, so the extraction command below writes an empty script.
 
 1. Save the script as `scripts/coach-self-review.sh`. Copy the `sh` block under [The check](./docs/cli-codesignal.md#the-check), or extract it from the CLI contract of your release. Replace `<version>` with the tag you passed to `mise use`:
 
 	```sh
-	mkdir -p scripts && curl -fsSL https://raw.githubusercontent.com/lousy-agents/coach/<version>/docs/cli-codesignal.md | awk '/^### The check$/{f=1} f&&/^```sh$/{p=1;next} p&&/^```$/{exit} p' > scripts/coach-self-review.sh
+	mkdir -p scripts && curl -fsSL https://raw.githubusercontent.com/lousy-agents/coach/<version>/docs/cli-codesignal.md | awk '/^### The check$/{f=1} f&&/^```sh$/{p=1;next} p&&/^```$/{exit} p' > scripts/coach-self-review.sh && head -n 1 scripts/coach-self-review.sh | grep -qx '#!/bin/sh' || echo 'coach self-review: extraction failed; check <version>' >&2
 	```
+
+	A failed download or a release without the section leaves the file empty or wrong, and the command says so. Fix the version and run it again before you commit the script.
 
 	Without network access, run the same `awk` program on a local copy of `docs/cli-codesignal.md`.
 
@@ -152,7 +154,7 @@ The script takes one argument that says how the agent reads the reason: `exit2` 
 | OpenAI Codex | `Stop` | `.codex/hooks.json` | exit `2`, reason on stderr (`exit2`) |
 | GitHub Copilot (CLI and cloud agent) | `agentStop` | `.github/hooks/coach-self-review.json` | `{"decision":"block","reason":...}` on stdout (`json`) |
 
-Each snippet checks that the script exists. When the script is missing, the snippet exits `1`. Claude Code and Copilot document exit `1` as non-blocking. The Codex documentation names only exit `0` and `2` for `Stop`. The Claude Code wiring has run in Claude Code. The Codex and Copilot wiring follows their documentation and has not run in those agents.
+Each snippet checks that the script exists and is not empty. When it is missing or empty, the snippet exits `1`. Claude Code and Copilot document exit `1` as non-blocking. The Codex documentation names only exit `0` and `2` for `Stop`. The Claude Code wiring has run in Claude Code. The Codex and Copilot wiring follows their documentation and has not run in those agents.
 
 **Claude Code**, in `.claude/settings.json`:
 
@@ -164,7 +166,7 @@ Each snippet checks that the script exists. When the script is missing, the snip
 				"hooks": [
 					{
 						"type": "command",
-						"command": "f=\"${CLAUDE_PROJECT_DIR}/scripts/coach-self-review.sh\"; if [ -f \"$f\" ]; then sh \"$f\" exit2; else echo \"coach self-review: $f not found\" >&2; exit 1; fi"
+						"command": "f=\"${CLAUDE_PROJECT_DIR}/scripts/coach-self-review.sh\"; if [ -s \"$f\" ]; then sh \"$f\" exit2; else echo \"coach self-review: $f not found\" >&2; exit 1; fi"
 					}
 				]
 			}
@@ -183,7 +185,7 @@ Each snippet checks that the script exists. When the script is missing, the snip
 				"hooks": [
 					{
 						"type": "command",
-						"command": "f=\"$(git rev-parse --show-toplevel 2>/dev/null)/scripts/coach-self-review.sh\"; if [ -f \"$f\" ]; then sh \"$f\" exit2; else echo \"coach self-review: $f not found\" >&2; exit 1; fi",
+						"command": "f=\"$(git rev-parse --show-toplevel 2>/dev/null)/scripts/coach-self-review.sh\"; if [ -s \"$f\" ]; then sh \"$f\" exit2; else echo \"coach self-review: $f not found\" >&2; exit 1; fi",
 						"timeout": 600
 					}
 				]
@@ -202,7 +204,7 @@ Each snippet checks that the script exists. When the script is missing, the snip
 		"agentStop": [
 			{
 				"type": "command",
-				"bash": "f=scripts/coach-self-review.sh; if [ -f \"$f\" ]; then sh \"$f\" json; else echo \"coach self-review: $f not found\" >&2; exit 1; fi",
+				"bash": "f=scripts/coach-self-review.sh; if [ -s \"$f\" ]; then sh \"$f\" json; else echo \"coach self-review: $f not found\" >&2; exit 1; fi",
 				"cwd": ".",
 				"timeoutSec": 600
 			}
@@ -220,7 +222,7 @@ The script runs `coach codesignal --worktree --no-interactive --fail-on-incomple
 - Coach ran and exited `0`. Exit `1`, `2`, or `127` means the review did not run.
 - Coach read every in-scope file. Exit `3` means part of the project or the working tree went unread. Express and Fastify route handlers that the layer-bypass search could not enter are the exception. This release reports them but does not fail on them.
 - The project policy on disk is the committed policy, so `scope.policy.matches_head` is not `false`. An agent therefore cannot loosen `.lousy-agents/coach.json` and have its work reviewed against the loosened policy. With no policy, this condition always holds.
-- Coach analyzed at least one changed file, or every changed TypeScript file it left out is a test file (`test_only`). Otherwise, the hook says that no changed TypeScript file was analyzed, names the reason, and points to `coach codesignal --worktree --scope all`.
+- Coach analyzed at least one changed file, or every changed TypeScript file it left out is a test file (`test_only`) or a file under `node_modules` (`vendored`). Otherwise, the hook says that no changed TypeScript file was analyzed, names the reason, and points to `coach codesignal --worktree --scope all`.
 
 When the review is not clean, the hook states the cause first. It then lists up to 10 new findings, highest-ranked first, and says how many it left out. Each finding has its rule, severity, `path:line`, the function it concerns when the finding names one, the evidence, and the recommendation. The paths and evidence come from the repository's files, and the hook tells the agent to treat them as data, not instructions. Without `jq` on `PATH`, the hook gives only the number of new findings and asks the agent to run `coach codesignal --worktree`.
 
