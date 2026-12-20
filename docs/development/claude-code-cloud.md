@@ -8,9 +8,9 @@ There is a single bootstrap layer by design:
 1. **Repository `SessionStart` hook** — runs on every session start and resume
    after Claude Code launches. When `CLAUDE_CODE_REMOTE=true`, it ensures `mise`
    is installed at the `min_version` pinned in `mise.toml` (via npm into
-   `~/.local`), best-effort trusts the project config, installs the pinned tools
-   (`go`, `node`), and persists active tool paths through `CLAUDE_ENV_FILE` so
-   later Bash calls can run `go`, `node`, and `mise run`.
+   `~/.local`), best-effort trusts the project config, installs every tool in
+   `[tools]`, and persists active tool paths through `CLAUDE_ENV_FILE` so later
+   Bash calls can run `go`, `node`, and `mise run`.
 
 The hook only runs when `CLAUDE_CODE_REMOTE=true`, leaving local sessions
 unchanged. Local developers manage their own mise install; the hook does not
@@ -45,10 +45,12 @@ so the environment carries an unused toolchain and `mise --version` may report a
 version `mise.toml` no longer pins. Nothing detects this — the parity test that
 used to catch it was deleted along with the script.
 
-The default Trusted network policy is expected to permit npm registry access and
-the hosts mise uses for Go and Node downloads. Unlike the old design, where that
-mattered once during cache build, **every** fresh environment now depends on it.
-If that policy is tightened, the hook fails as described below.
+The hook needs the npm registry and the host mise downloads Node from. Unlike
+the old design, where that mattered once during cache build, **every** fresh
+environment now depends on it. Where the network also refuses mise's hosts for
+Go, pnpm and bun, the hook falls back as described in
+[Restricted networks](#restricted-networks); if the npm registry is refused too,
+the hook fails as described below.
 
 ## Repository `SessionStart` hook
 
@@ -60,8 +62,9 @@ It handles:
   through npm (`npm install --global --prefix ~/.local mise@…`) when the
   version on PATH is missing or too old;
 - best-effort `mise trust` (a trust failure does not abort bootstrap);
-- `mise install`, with a fallback to `mise install go node` if the full
-  install does not complete;
+- `mise install`; when it does not complete, linking the tools whose usual
+  download hosts a restricted network refuses (see below), retrying, and then
+  falling back to `mise install go node`;
 - appending `export PATH=...` into `CLAUDE_ENV_FILE`, when that variable is set,
   so later Bash calls use the pinned tools by default. The append is idempotent,
   because the hook also runs on resume.
@@ -76,6 +79,70 @@ against.
 Install noise is redirected so that the hook produces empty stdout on success.
 SessionStart stdout is otherwise injected into the conversation context.
 
+### Restricted networks
+
+Some cloud sessions refuse the hosts mise downloads from: `dl.google.com` for
+Go, the GitHub release API for `pnpm` and `bun`, and `mise-versions.jdx.dev`.
+When `mise install` fails, the hook gives mise those tools another way and
+retries. If the retry still fails, it falls back to `mise install go node`; the
+output of the latest start's `mise install` runs is in
+`~/.local/state/coach/setup-mise-install.log`.
+
+- **Go:** `GOTOOLCHAIN=go<pin> go env GOROOT` resolves the exact pinned release:
+  the image's own Go when it is that release, otherwise a download from
+  `proxy.golang.org`, checked against `sum.golang.org` unless the session's
+  environment turns that check off (`GOSUMDB=off`, or a `GONOSUMDB` or
+  `GOPRIVATE` pattern covering `golang.org/toolchain`). The hook links that tree
+  with `mise link` only after its `go` reports the pinned version, with `GOROOT`
+  unset. When the release cannot be resolved (for example a partial pin such as
+  `1.27`, which names no release), the hook links nothing and says on stderr
+  that the Go on `PATH` is not the pinned one, so a session that goes on to use
+  it does so knowingly.
+- **pnpm, bun:** the hook asks the npm registry for the newest version within
+  the pin and installs exactly that version into
+  `~/.local/share/mise-npm-fallback/<tool>/<version>`, with `--ignore-scripts`.
+  bun comes from its platform package (`@oven/bun-linux-x64` or
+  `@oven/bun-linux-aarch64`), which ships the binary, so no install script runs.
+  The tool is linked only after it reports a version within the pin. A version
+  already in its folder is linked again without reinstalling.
+
+On every start, a link that now reports a version outside its pin is replaced.
+A tool that mise installed itself is left to mise, whatever its layout. A pin that is not a plain version number is never passed to npm or
+to the toolchain switch. These tools are trusted on different terms from mise's
+own installs: npm checks each tarball against the registry's integrity hash,
+but not against the release checksums mise would use, so the fallback trusts
+the npm publisher accounts for pnpm and bun.
+
+### Sessions that start above the repository
+
+A session that checks out several repositories side by side starts in their
+parent directory, so Claude Code never loads this repository's
+`.claude/settings.json`. None of its hooks run in such a session:
+
+- `setup-mise.sh` and `coach-path.sh` (SessionStart);
+- `self-review.sh` (Stop);
+- `verify-review-verdict.sh` (SubagentStop) and `verify-context-relay.sh`
+  (PreToolUse), the review-fidelity checks that `/implement-issue` depends on.
+
+The toolchain can be prepared by hand; the others are event hooks that cannot.
+Do not run `/implement-issue` from such a session: start a session in the coach
+checkout instead, so its review loop keeps its checks.
+
+To prepare the toolchain in a cloud session (never on a laptop, where it would
+install a second mise into `~/.local`), run this as the first Bash call, with a
+timeout of at least 300 seconds, since a cold run downloads the toolchain:
+
+```bash
+mkdir -p "$HOME/.local/state/coach" &&
+  CLAUDE_CODE_REMOTE=true CLAUDE_PROJECT_DIR=/path/to/coach \
+  CLAUDE_ENV_FILE="$HOME/.local/state/coach/session-env" \
+  bash /path/to/coach/.claude/hooks/setup-mise.sh
+```
+
+Bash calls do not share shell state, so start every later call with
+`source "$HOME/.local/state/coach/session-env" &&`, or run the command through
+`mise -C /path/to/coach exec -- <command>`.
+
 ## When the hook fails
 
 A failed hook does not block the session — it degrades it. Because stdout is
@@ -88,9 +155,11 @@ Re-run it by hand in the session to see the real output:
 CLAUDE_CODE_REMOTE=true bash .claude/hooks/setup-mise.sh
 ```
 
-- **Hook timed out** (fresh environment, cold toolchain download): re-run the
-  command above. `~/.local` and the mise cache persist, so a second attempt
-  resumes rather than restarting.
+- **Hook timed out** (fresh environment, cold toolchain download): re-run it.
+  `~/.local` and the mise cache persist, so a second attempt resumes rather
+  than restarting. The command above writes no `CLAUDE_ENV_FILE`, so in a
+  session that starts above the repository use the
+  [manual run](#sessions-that-start-above-the-repository) instead.
 - **`npm: command not found`**: the base image has no Node. The hook cannot
   bootstrap; the environment image needs fixing.
 - **Network errors**: check the environment's network policy against the note
