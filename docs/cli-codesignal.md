@@ -1248,7 +1248,7 @@ The hook needs `coach` on `PATH` (see [Install](#install)) in the environment wh
         "hooks": [
           {
             "type": "command",
-            "command": "export PATH=\"$HOME/.local/share/mise/shims:$PATH\"; f=\"${CLAUDE_PROJECT_DIR}/scripts/coach-self-review.sh\"; if [ -s \"$f\" ]; then sh \"$f\" exit2; else echo \"coach self-review: $f not found\" >&2; exit 1; fi"
+            "command": "export PATH=\"$HOME/.local/share/mise/shims:$PATH\"; f=\"${CLAUDE_PROJECT_DIR}/scripts/coach-self-review.sh\"; if [ -s \"$f\" ]; then sh \"$f\" exit2; else echo \"coach self-review: $f not found or empty\" >&2; exit 1; fi"
           }
         ]
       }
@@ -1267,7 +1267,7 @@ Each agent below puts `stop_hook_active` in the payload of its end-of-turn event
 
 The configuration for each agent is in the [README](../README.md#run-the-review-when-your-coding-agent-finishes). What each agent does with it, from its own documentation. The Claude Code wiring has been run in Claude Code; the Codex and Copilot wiring is written from their documentation and has not been run in those agents.
 
-Each snippet checks that the script exists before it runs it. A missing script, or a Codex hook run where `git rev-parse` finds no repository, makes the snippet print "coach self-review: … not found" and exit `1`. Claude Code and Copilot document exit `1` as non-blocking: Claude Code treats it as a non-blocking error, and Copilot logs it and continues. The Codex documentation names only exit `0` and exit `2` for `Stop`. Without the check, `sh` would exit `2` with "cannot open", which Claude Code and Codex read as a block, before the script's loop guard could run.
+Each snippet checks that the script exists and is not empty before it runs it. A missing or empty script, or a Codex hook run where `git rev-parse` finds no repository, makes the snippet print "coach self-review: … not found or empty" and exit `1`. Claude Code and Copilot document exit `1` as non-blocking: Claude Code treats it as a non-blocking error, and Copilot logs it and continues. The Codex documentation names only exit `0` and exit `2` for `Stop`. Without the check, `sh` would exit `2` with "cannot open", which Claude Code and Codex read as a block, before the script's loop guard could run.
 
 - **Claude Code** ([hooks reference](https://code.claude.com/docs/en/hooks)). The `Stop` hook in `.claude/settings.json` runs when Claude finishes responding. It uses the shell form, with `${CLAUDE_PROJECT_DIR}` in double quotes as the reference asks of a placeholder in shell form, so a missing script fails visibly. Exit `2` sends Claude back to keep working, with stderr as the reason; Claude does not see stderr from a hook that exits `0`. The default timeout is 600 seconds.
 - **OpenAI Codex** ([hooks](https://learn.chatgpt.com/docs/hooks)). The `Stop` hook in a trusted project's `.codex/hooks.json` runs when a turn stops. Hooks are on by default, and Codex runs a non-managed hook only after you review and trust it (`/hooks`). Exit `2` with the reason on stderr makes Codex continue the turn; exit `0` with no output lets it stop. A `Stop` hook that prints to stdout on exit `0` must print JSON, so the script prints nothing when the review is clean.
