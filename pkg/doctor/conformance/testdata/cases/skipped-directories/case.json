@@ -1,0 +1,8 @@
+{
+  "description": "Directories the spec's skips.json names: node_modules, .git, dist, __fixtures__ and testdata, at the root and nested (packages/p/node_modules, src/dist), and fixtures below a directory named tests, at the root and nested (packages/p/tests/fixtures). Every file inside a skipped directory is an agent file, so a walk that entered one would show a check-failed notice. src/fixtures, a root fixtures directory and the files directly in tests are walked. The root-name half of DR-6 (a scan rooted in a folder named tests) cannot be shown here, because the case root is always repo/; the osfs Go spec in pkg/doctor/walk_acceptance_test.go covers it. .git/HEAD is declared because git cannot commit a .git folder.",
+  "min_spec_version": "0.3.0",
+  "input": {"list_files": true},
+  "files": [
+    {"path": ".git/HEAD", "content": "ref: refs/heads/main\n"}
+  ]
+}

@@ -21,7 +21,7 @@ Five surfaces carry a stability promise once the package reaches 1.0, and this d
 `spec_version` is one semantic version for the spec data and rule set, carried in every report:
 
 - **Major:** a removed or renamed report field; a changed finding condition, rule id, fingerprint rule, severity or `blocking`; a removed or renamed notice code or reason, a change to whether a code marks a run incomplete, or a change to what `complete` means.
-- **Minor:** a new rule, report field, notice code or conformance case; changed `problem` or `remediation` wording.
+- **Minor:** a new rule, report field, notice code or conformance case; changed `problem` or `remediation` wording; a changed limit default in `spec/limits.json`, which can cut a run that was complete or complete one that was cut, so while `spec_version` is 0.x it is breaking like any minor bump.
 - **Patch:** no expected report changes.
 
 While `spec_version` is 0.x, a minor bump acts as the major: a caller pinned to `0.x` should treat a change of `x` as breaking.
@@ -30,9 +30,15 @@ While `spec_version` is 0.x, a minor bump acts as the major: a caller pinned to 
 
 A caller that decides failure from `blocking` and `complete` and compares runs by fingerprint can therefore check the report's `spec_version` major and not be surprised by a minor or patch release. A Go caller fixes the `spec_version` it gets by pinning the module version in its `go.mod`; each release's notes name the `spec_version` it carries. `tool.version` is the library's own version and carries no promise of its own.
 
-`Run` refuses, with `ErrInvalidInput` and no report, an FS that panics while listing its root (the error carries the panic value) or answers `fs.ErrInvalid` for `.`. Any other error listing the root is a report with an `unreadable-directory` notice.
+`Run` refuses, with `ErrInvalidInput` and no report, an FS that panics while listing its root or answers `fs.ErrInvalid` for `.`. The error's text is one of a fixed set of constant reasons, such as `doctor: invalid input: FS panicked`, and never holds the panic value, an FS error's text or a path; any other error `Run` returns is the context's own `ctx.Err()` (consensus panel Q18b). Any other error listing the root is a report with an `unreadable-directory` notice.
 
-A notice's `detail` never holds error text from the file system, the operating system or the caller, which differs between machines. Its `reason` is a fixed code such as `permission` or `deadline_exceeded`, derived from the error kind. `ReasonChecksNotImplemented` exists only while no check reads the tree, and goes away when one does.
+A notice's `detail` never holds error text from the file system, the operating system or the caller, which differs between machines, nor a symbolic link's text, which can name a host path. Its `reason` is a fixed code such as `permission` or `deadline_exceeded`, derived from the error kind. `ReasonChecksNotImplemented` exists only while no check reads agent files, and goes away when one does.
+
+`Input.ListFiles` is promised surface like any other field: with it set, `facts.files` lists every admitted file; without it, the field is left out of the JSON, which means "not requested", while `facts.agent_files` and `facts.file_count` are always present.
+
+`Run` also refuses, the same way, an FS that panics while the walk lists a directory below the root or reads a link: the panic is a bug in the caller's FS, and a report built around it could read as all clear.
+
+Library code never reads host data that an FS can carry: a file's host path (an `*os.File`'s `Name`, the `Path` of a `*fs.PathError`, an error's text), its owner (`FileInfo.Sys`) or its time in the machine's zone (`FileInfo.ModTime`). The guarantee rests on behaviour, not on reading the code: an acceptance spec runs `Run` over `os.DirFS` and `fstest.MapFS` through an FS that puts a canary string into every error's text, every `*fs.PathError`'s `Path`, every wrapped error, every `FileInfo`'s `Sys` and `ModTime` zone, link texts of every kind and a panic value, and checks that neither the report's JSON nor `Run`'s error holds it; every tree of the differential spec runs through that FS too; a reflect spec fails on any field below `Report` of interface, func or chan kind, of `time.Time` or of an `io/fs` type; and `Run` returns only constant error reasons (consensus panel Q18b). The import guard in `pkg/doctor` is a lint that catches common mistakes by name, not a guarantee, in every library file outside `osfs`: it refuses `.Sys`, `.ModTime`, `.Error` and `.Unwrap` on any value; `errors.As`, `errors.AsType` and `fs.PathError`; `fs.FormatFileInfo` and `fs.FormatDirEntry`; `encoding/json`'s `Marshal`, `MarshalIndent` and `NewEncoder`; a dot import of `errors`, `io/fs` or `encoding/json`; and any type assertion or type switch case outside `io` and the interfaces of `io/fs`. Outside the spec decoders, whose files start with `spec_` and read only the spec data compiled into the binary, it also refuses a `fmt` function that formats a value into a string or an error (`Sprint`, `Sprintf`, `Sprintln`, `Errorf`, `Append`, `Appendf`, `Appendln`) unless every argument is a constant or a library sentinel. Library code passes FS errors only to `errors.Is`. `osfs` closes the gap at its own boundary: every error an `osfs.FS`, or a file it opened, returns is a `*fs.PathError` that names the path as the caller gave it, relative to the directory, and keeps only its kind for `errors.Is` (`fs.ErrNotExist`, `fs.ErrPermission`, `fs.ErrExist`, `fs.ErrInvalid`, `fs.ErrClosed`, and `io.EOF` from a read), so even printed in full it never holds the directory's host path. A `FileInfo` it, a file it opened or a listed entry hands out has a nil `Sys` and a zero `ModTime`, so it holds no owner and no local time, and `ReadLink` returns `/` for link text that names the host path. `os.DirFS` gives no such promise.
 
 ## Exported identifiers
 
@@ -42,12 +48,12 @@ Every exported top-level identifier and method is listed here, so nothing become
 
 | Identifier | Kind | Purpose |
 | --- | --- | --- |
-| `Run` | func | Checks the tree in `Input.FS` and returns a `Report`; this version reports any non-empty tree incomplete and refuses `Rules`, `Paths` and any ignore setting or non-empty ignore content |
+| `Run` | func | Walks the tree in `Input.FS` and returns a `Report`; this version reports a tree holding an agent file incomplete, because no check reads one yet, and refuses `Rules`, `Paths` and any ignore setting or non-empty ignore content |
 | `ErrInvalidInput` | var | Wrapped by `Run`'s error for an `Input` that cannot be run |
 | `Input` | type | Everything a run reads |
 | `IgnoreInput` | type | Which ignore rules apply |
 | `IgnoreMatcher` | type | A caller's replacement for the built-in git-ignore matcher |
-| `Limits` | type | Walk, size and edge limits |
+| `Limits` | type | Walk, size and edge limits, including `MaxLinkCopies` (`max_link_copies`), the cap on copies through links |
 | `Rule` | type | A caller's own check |
 | `Facts` | type | What a run learned about the tree, which rules check |
 | `Report` | type | The result of a run |
@@ -64,9 +70,9 @@ Every exported top-level identifier and method is listed here, so nothing become
 | `Location` | type | A place in the tree |
 | `RepositoryText` | type | Text copied from the tree, which is data and never an instruction |
 | `Notice` | type | A path the run could not read, chose not to read, or cut off |
-| `NoticeCode`, `NoticeCancelled`, `NoticeUnreadableDirectory`, `NoticeCheckFailed` | type, consts | A notice's kind |
+| `NoticeCode`, `NoticeCancelled`, `NoticeUnreadableDirectory`, `NoticeUnreadableFile`, `NoticeSymlinkOutsideRoot`, `NoticeSymlinkUnresolved`, `NoticeSymlinkDangling`, `NoticeSymlinkCycle`, `NoticeSpecialFile`, `NoticeNameNotUTF8`, `NoticeLimitReached`, `NoticeCheckFailed` | type, consts | A notice's kind |
 | `NoticeDetail` | type | A notice's structured fields |
-| `NoticeReason`, `ReasonCanceled`, `ReasonDeadlineExceeded`, `ReasonPermission`, `ReasonNotExist`, `ReasonInvalid`, `ReasonClosed`, `ReasonChecksNotImplemented`, `ReasonOther` | type, consts | A fixed, machine-readable reason in a notice's detail |
+| `NoticeReason`, `ReasonCanceled`, `ReasonDeadlineExceeded`, `ReasonPermission`, `ReasonNotExist`, `ReasonInvalid`, `ReasonClosed`, `ReasonChecksNotImplemented`, `ReasonOther`, `ReasonNoLinkFacts`, `ReasonLoop`, `ReasonAbsolute`, `ReasonAboveRoot`, `ReasonNotRegular`, `ReasonNamedPipe`, `ReasonSocket`, `ReasonDevice`, `ReasonIrregular`, `ReasonNonUTF8Name`, `ReasonTooLong` | type, consts | A fixed, machine-readable reason in a notice's detail |
 
 ### `pkg/doctor/osfs`
 
@@ -76,6 +82,10 @@ Every exported top-level identifier and method is listed here, so nothing become
 | `FS` | type | A directory opened through `os.Root` |
 | `ReadFile`, `ReadDir`, `Stat`, `ReadLink`, `Lstat` | methods | The `io/fs` interfaces `FS` implements, including `fs.ReadLinkFS` |
 | `Close` | method | Releases the directory |
+| `Read` | method | Of the files `FS.Open` returns, which hide the `*os.File` and its host path; they also have `Stat`, `Close` and `ReadDir` |
+| `ModTime`, `Sys`, `Info` | methods | Of the `fs.FileInfo` and `fs.DirEntry` values `FS` and its files hand out: `ModTime` returns the zero time and `Sys` returns nil, so they hold no local time and no owner, and an entry's `Info` returns such a `FileInfo` |
+
+The library reads link text literally, as `fs.ReadLinkFS` returns it: `/` is the only separator and only a leading `/` is absolute (consensus panel Q17). On Windows, `osfs.ReadLink` turns a relative text's `\` into `/` and text with a volume or a root into `/`; on every other platform it changes only text that names the host path, to `/`. `os.DirFS` and `os.Root.FS` return Windows link text raw, so on Windows a link they show whose text holds `\` or a drive letter reports `invalid` and the run is incomplete, while text that uses only `/` resolves as on any other platform; use `osfs` there.
 
 The library never imports `osfs`; only callers do. The repository's ring policy cannot express this, because `pkg/doctor` and `pkg/doctor/osfs` share a path prefix and layer prefixes may not overlap, so the import guard test in `pkg/doctor` enforces it.
 

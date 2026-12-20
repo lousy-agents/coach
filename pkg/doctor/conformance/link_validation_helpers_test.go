@@ -2,7 +2,6 @@ package conformance
 
 import (
 	"fmt"
-	"io/fs"
 	"path"
 )
 
@@ -37,7 +36,7 @@ func validateLinks(spec caseSpec, repo, outside caseTree) (bool, error) {
 }
 
 func validateLinkPath(linkPath string, declared map[string]bool, repo caseTree) error {
-	if linkPath == "." || !fs.ValidPath(linkPath) {
+	if !validRepoPath(linkPath) {
 		return fmt.Errorf("link path %q is not a valid repo-relative path", linkPath)
 	}
 	if repo.has(linkPath) {

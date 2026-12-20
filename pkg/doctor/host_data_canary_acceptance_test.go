@@ -1,0 +1,66 @@
+package doctor_test
+
+import (
+	"context"
+	"encoding/json"
+	"io/fs"
+	"testing/fstest"
+
+	"github.com/lousy-agents/coach/pkg/doctor"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+// expectNoCanaryIn runs fsys and checks that neither the report's JSON nor the text of Run's error holds the canary.
+func expectNoCanaryIn(fsys fs.FS, limits doctor.Limits) {
+	report, err := doctor.Run(context.Background(), doctor.Input{FS: fsys, ListFiles: true, Limits: limits})
+
+	body, marshalErr := json.Marshal(report)
+	Expect(marshalErr).NotTo(HaveOccurred())
+	Expect(string(body)).NotTo(ContainSubstring(canary))
+	if err != nil {
+		Expect(err.Error()).NotTo(ContainSubstring(canary))
+	}
+}
+
+// expectNoCanary runs tree through the canary FS, failing the listing of the folders failing names, and checks that
+// nothing the FS handed out reaches the report or Run's error.
+func expectNoCanary(tree fstest.MapFS, failing map[string]bool, limits doctor.Limits) {
+	expectNoCanaryIn(canaryFS{base: tree, failing: failing}, limits)
+}
+
+var _ = Describe("No host data an FS hands out reaches a report or Run's error (consensus panel Q18b)", func() {
+	DescribeTable("over a tree whose errors, file information and link texts all hold a canary",
+		func(base func() fs.ReadLinkFS) {
+			fsys := canaryFS{base: base(), failing: canaryFailing}
+
+			report, err := doctor.Run(context.Background(), doctor.Input{FS: fsys, ListFiles: true})
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(report.Facts.AgentFiles).To(ContainElement("CLAUDE.md"))
+			expectNoCanaryIn(fsys, doctor.Limits{})
+		},
+		Entry("a MapFS", func() fs.ReadLinkFS { return canaryTree() }),
+		Entry("an os.DirFS", func() fs.ReadLinkFS { return canaryOnDisk(canaryTree()) }),
+	)
+
+	When("a listing entry later answers a name that holds the canary (review round 7, R7-M1)", func() {
+		It("keeps the name it checked", func() {
+			fsys := flippingNameFS{
+				ReadLinkFS: canaryFS{base: canaryTree(), failing: canaryFailing},
+				at:         "target.md", later: "../../home/" + canary + "/AGENTS.md",
+			}
+
+			expectNoCanaryIn(fsys, doctor.Limits{})
+		})
+	})
+
+	When("the FS panics with a value that holds the canary", func() {
+		It("returns ErrInvalidInput with a constant reason and no panic value", func() {
+			_, err := doctor.Run(context.Background(), doctor.Input{FS: panickingCanaryFS{ReadLinkFS: canaryTree()}})
+
+			Expect(err).To(MatchError(doctor.ErrInvalidInput))
+			Expect(err.Error()).To(Equal("doctor: invalid input: FS panicked"))
+		})
+	})
+})

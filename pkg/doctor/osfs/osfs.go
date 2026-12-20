@@ -12,7 +12,9 @@ import (
 )
 
 // FS is a directory opened through os.Root. It implements fs.ReadLinkFS, fs.ReadFileFS, fs.ReadDirFS and
-// fs.StatFS. Call Close to release the directory. Only a value Open returned can read; any other refuses every
+// fs.StatFS. A FileInfo it hands out has no Sys and a zero ModTime, so it holds no owner and no local time. Every error it, or a file it opened, returns is a *fs.PathError naming the path as the caller gave it,
+// relative to the directory, so no error carries the directory's host path; errors.Is still finds fs.ErrNotExist,
+// fs.ErrPermission, fs.ErrExist, fs.ErrInvalid and fs.ErrClosed in it, and a file's Read returns io.EOF as is. Call Close to release the directory. Only a value Open returned can read; any other refuses every
 // access with fs.ErrInvalid, and so does a name fs.ValidPath rejects.
 type FS struct {
 	root *os.Root
@@ -42,7 +44,11 @@ func (f *FS) Open(name string) (fs.File, error) {
 	if err := f.opened("open", name); err != nil {
 		return nil, err
 	}
-	return f.fsys.Open(name)
+	opened, err := f.fsys.Open(name)
+	if err != nil {
+		return nil, pathError("open", name, err)
+	}
+	return wrapFile(opened, name), nil
 }
 
 // ReadFile implements fs.ReadFileFS.
@@ -50,7 +56,8 @@ func (f *FS) ReadFile(name string) ([]byte, error) {
 	if err := f.opened("readfile", name); err != nil {
 		return nil, err
 	}
-	return fs.ReadFile(f.fsys, name)
+	data, err := fs.ReadFile(f.fsys, name)
+	return data, pathError("readfile", name, err)
 }
 
 // ReadDir implements fs.ReadDirFS.
@@ -58,7 +65,8 @@ func (f *FS) ReadDir(name string) ([]fs.DirEntry, error) {
 	if err := f.opened("readdir", name); err != nil {
 		return nil, err
 	}
-	return fs.ReadDir(f.fsys, name)
+	entries, err := fs.ReadDir(f.fsys, name)
+	return wrapEntries(entries), pathError("readdir", name, err)
 }
 
 // Stat implements fs.StatFS.
@@ -66,15 +74,22 @@ func (f *FS) Stat(name string) (fs.FileInfo, error) {
 	if err := f.opened("stat", name); err != nil {
 		return nil, err
 	}
-	return fs.Stat(f.fsys, name)
+	info, err := fs.Stat(f.fsys, name)
+	return wrapInfo(info), pathError("stat", name, err)
 }
 
-// ReadLink implements fs.ReadLinkFS: it returns a link's target text without following it.
+// ReadLink implements fs.ReadLinkFS: it returns a link's target text without following it, in the form doctor reads
+// literally. Text that names a place by its host path, such as /home/me/x or, on Windows, C:\x, is returned as "/",
+// so no host path leaves osfs; on Windows a relative text's "\" becomes "/".
 func (f *FS) ReadLink(name string) (string, error) {
 	if err := f.opened("readlink", name); err != nil {
 		return "", err
 	}
-	return fs.ReadLink(f.fsys, name)
+	target, err := fs.ReadLink(f.fsys, name)
+	if err != nil {
+		return "", pathError("readlink", name, err)
+	}
+	return hostLinkText(target), nil
 }
 
 // Lstat implements fs.ReadLinkFS: it describes a link itself, not its target.
@@ -82,7 +97,8 @@ func (f *FS) Lstat(name string) (fs.FileInfo, error) {
 	if err := f.opened("lstat", name); err != nil {
 		return nil, err
 	}
-	return fs.Lstat(f.fsys, name)
+	info, err := fs.Lstat(f.fsys, name)
+	return wrapInfo(info), pathError("lstat", name, err)
 }
 
 // Close releases the directory. Opening or reading a path after Close fails; a file opened before Close keeps

@@ -169,8 +169,11 @@ Thirteen independent leaf jobs plus a `status` aggregator:
 
 - `verify` — `ci-go`'s steps, with `test-rest-packages` for `test`: gofmt / go-vet /
   tidy-check / acceptance-style-check / source-layout-check /
-  doctor-spec-history / test-rest-packages / test-examples. `test-rest-packages`
-  runs every package's tests but `cmd/coach`'s. `doctor-spec-history` is
+  doctor-windows-vet / doctor-spec-history / test-rest-packages / test-examples.
+  `test-rest-packages` runs every package's tests but `cmd/coach`'s.
+  `doctor-windows-vet` compiles and vets `pkg/doctor` and its tests for
+  Windows, where `osfs` translates link text; no job runs them on Windows yet.
+  `doctor-spec-history` is
   not in a local composite because it fetches the base commit from `origin`;
   it fails when a change edits a released `pkg/doctor/spec-digests.json` entry. `install_args` names Go, pnpm,
   and bun; the first `mise run` step then installs whatever else `mise.toml` declares, Node

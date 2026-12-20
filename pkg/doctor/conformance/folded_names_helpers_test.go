@@ -5,13 +5,19 @@ import (
 	"maps"
 	"path"
 	"slices"
+	"unicode/utf8"
 
 	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
 )
 
-// foldName is the name macOS and Windows file systems treat a path as: case-folded and in one Unicode form.
+// foldName is the name macOS and Windows file systems treat a path as: case-folded and in one Unicode form. A name
+// that is not UTF-8 is kept as it is: only Linux holds one, and Linux folds no name, while folding would turn its bytes
+// into U+FFFD and join two names that differ.
 func foldName(name string) string {
+	if !utf8.ValidString(name) {
+		return name
+	}
 	return cases.Fold().String(norm.NFC.String(name))
 }
 

@@ -14,51 +14,51 @@ import (
 )
 
 const emptyTreeReportJSON = `{
-	"spec_version": "0.2.0",
+	"spec_version": "0.3.0",
 	"tool": {"name": "doctor", "version": "0.1.0"},
 	"complete": true,
 	"incomplete_causes": [],
 	"scope": {"mode": "full", "paths": [], "rules_skipped": []},
 	"findings": [],
 	"notices": [],
-	"facts": {"files": []},
+	"facts": {"agent_files": [], "file_count": 0},
 	"inputs": {
 		"ignore_sources": [],
-		"limits": {"max_depth": 10, "max_entries": 200000, "max_file_bytes": 1048576, "max_edges": 256},
+		"limits": {"max_depth": 10, "max_entries": 200000, "max_link_copies": 5000, "max_file_bytes": 1048576, "max_edges": 256},
 		"link_facts": true,
 		"overlay": false
 	}
 }`
 
 const nonEmptyTreeReportJSON = `{
-	"spec_version": "0.2.0",
+	"spec_version": "0.3.0",
 	"tool": {"name": "doctor", "version": "0.1.0"},
 	"complete": false,
 	"incomplete_causes": [{"code": "check-failed", "count": 1}],
 	"scope": {"mode": "full", "paths": [], "rules_skipped": []},
 	"findings": [],
-	"notices": [{"code": "check-failed", "path": ".", "incomplete": true, "detail": {"reason": "checks_not_implemented"}}],
-	"facts": {"files": []},
+	"notices": [{"code": "check-failed", "path": "CLAUDE.md", "incomplete": true, "detail": {"reason": "checks_not_implemented"}}],
+	"facts": {"agent_files": ["CLAUDE.md"], "file_count": 1},
 	"inputs": {
 		"ignore_sources": [],
-		"limits": {"max_depth": 10, "max_entries": 200000, "max_file_bytes": 1048576, "max_edges": 256},
+		"limits": {"max_depth": 10, "max_entries": 200000, "max_link_copies": 5000, "max_file_bytes": 1048576, "max_edges": 256},
 		"link_facts": true,
 		"overlay": false
 	}
 }`
 
 const cancelledEmptyTreeReportJSON = `{
-	"spec_version": "0.2.0",
+	"spec_version": "0.3.0",
 	"tool": {"name": "doctor", "version": "0.1.0"},
 	"complete": false,
 	"incomplete_causes": [{"code": "cancelled", "count": 1}],
 	"scope": {"mode": "full", "paths": [], "rules_skipped": []},
 	"findings": [],
 	"notices": [{"code": "cancelled", "path": ".", "incomplete": true, "detail": {"reason": "canceled"}}],
-	"facts": {"files": []},
+	"facts": {"agent_files": [], "file_count": 0},
 	"inputs": {
 		"ignore_sources": [],
-		"limits": {"max_depth": 10, "max_entries": 200000, "max_file_bytes": 1048576, "max_edges": 256},
+		"limits": {"max_depth": 10, "max_entries": 200000, "max_link_copies": 5000, "max_file_bytes": 1048576, "max_edges": 256},
 		"link_facts": true,
 		"overlay": false
 	}
@@ -180,15 +180,15 @@ var _ = Describe("doctor.Run", func() {
 		})
 	})
 
-	When("a caller passes a tree with entries, which this version cannot check yet", func() {
-		It("marks the report incomplete with a check-failed notice, so it never reads as all clear (DR-8)", func() {
+	When("a caller passes a tree holding an agent file, which this version cannot check yet", func() {
+		It("marks the report incomplete with a check-failed notice at that file, so it never reads as all clear (DR-8)", func() {
 			report := runOnce(doctor.Input{FS: fstest.MapFS{nonEmptyTree: {Data: []byte("@missing.md\n")}}})
 
 			Expect(reportJSON(report)).To(MatchJSON(nonEmptyTreeReportJSON))
 			Expect(report.Complete).To(BeFalse())
 			Expect(report.Notices).To(Equal([]doctor.Notice{{
 				Code:       doctor.NoticeCheckFailed,
-				Path:       ".",
+				Path:       nonEmptyTree,
 				Incomplete: true,
 				Detail:     doctor.NoticeDetail{Reason: doctor.ReasonChecksNotImplemented},
 			}}))
@@ -240,11 +240,11 @@ var _ = Describe("doctor.Run", func() {
 		It("reports the limits the run applied: the caller's values, and the defaults for the rest (DR-3)", func() {
 			report := runOnce(doctor.Input{FS: fstest.MapFS{}, Limits: doctor.Limits{MaxDepth: 3, MaxEdges: 9}})
 
-			Expect(report.Inputs.Limits).To(Equal(doctor.Limits{MaxDepth: 3, MaxEntries: 200000, MaxFileBytes: 1048576, MaxEdges: 9}))
+			Expect(report.Inputs.Limits).To(Equal(doctor.Limits{MaxDepth: 3, MaxEntries: 200000, MaxLinkCopies: 5000, MaxFileBytes: 1048576, MaxEdges: 9}))
 		})
 
 		It("keeps every limit the caller set", func() {
-			limits := doctor.Limits{MaxDepth: 1, MaxEntries: 2, MaxFileBytes: 3, MaxEdges: 4}
+			limits := doctor.Limits{MaxDepth: 1, MaxEntries: 2, MaxLinkCopies: 5, MaxFileBytes: 3, MaxEdges: 4}
 
 			report := runOnce(doctor.Input{FS: fstest.MapFS{}, Limits: limits})
 
@@ -328,7 +328,7 @@ var _ = Describe("doctor.Run", func() {
 				report, err := doctor.Run(ctx, doctor.Input{FS: fstest.MapFS{nonEmptyTree: {}}})
 
 				Expect(err).To(MatchError(wantErr))
-				Expect(report.SpecVersion).To(Equal("0.2.0"))
+				Expect(report.SpecVersion).To(Equal("0.3.0"))
 				Expect(report.Complete).To(BeFalse())
 				Expect(report.Notices).To(Equal([]doctor.Notice{{
 					Code:       doctor.NoticeCancelled,
@@ -360,10 +360,7 @@ var _ = Describe("doctor.Run", func() {
 				})))
 			},
 			Entry("an empty tree, which found nothing before the cancel", fstest.MapFS{}, []doctor.Notice{}),
-			Entry("a tree with entries, keeping the notice found before the cancel", fstest.MapFS{nonEmptyTree: {}}, []doctor.Notice{{
-				Code: doctor.NoticeCheckFailed, Path: ".", Incomplete: true,
-				Detail: doctor.NoticeDetail{Reason: doctor.ReasonChecksNotImplemented},
-			}}),
+			Entry("a tree with an agent file, which the run never reaches checking", fstest.MapFS{nonEmptyTree: {}}, []doctor.Notice{}),
 		)
 	})
 

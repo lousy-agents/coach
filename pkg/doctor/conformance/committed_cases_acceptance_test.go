@@ -25,10 +25,14 @@ var _ = Describe("pkg/doctor against its conformance cases", func() {
 	})
 	for _, name := range names {
 		It("passes case "+name, func() {
-			result := runCase(casePath(casesRoot, name), runnerOptions{linksSupported: linksSupported, tempDir: GinkgoT().TempDir})
+			options := runnerOptions{linksSupported: linksSupported, nonUTF8Names: nonUTF8NamesHere(), posixNames: posixNamesHere(), tempDir: GinkgoT().TempDir}
+			result := runCase(casePath(casesRoot, name), options)
 
 			if len(result.failures) > 0 {
 				Fail(strings.Join(result.failures, "\n\n"))
+			}
+			if len(result.stagesUnsupported) > 0 {
+				Skip("unsupported on this platform, whose file system cannot hold a name the case declares: " + result.stagesUnsupported[0])
 			}
 			if len(result.stagesSkipped) > 0 {
 				Skip("skipped stages: " + result.stagesSkipped[0])

@@ -3,10 +3,14 @@ package conformance
 import (
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	"testing/fstest"
 
+	"github.com/lousy-agents/coach/pkg/doctor"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -25,7 +29,7 @@ func plantCase(casesRoot, name string, files map[string]string) string {
 }
 
 func plantedOptions() runnerOptions {
-	return runnerOptions{linksSupported: true, tempDir: GinkgoT().TempDir}
+	return runnerOptions{linksSupported: true, nonUTF8Names: nonUTF8NamesHere(), posixNames: posixNamesHere(), tempDir: GinkgoT().TempDir}
 }
 
 const oneFileCaseJSON = `{
@@ -41,10 +45,10 @@ const emptyTreeCaseJSON = `{
 }
 `
 
-// uncheckedTreeReport is the report, as the runner encodes it, of a tree with entries that this version of the
-// library cannot check yet.
+// uncheckedTreeReport is the report, as the runner encodes it, of a tree holding only CLAUDE.md, an agent file that
+// this version of the library cannot check yet.
 const uncheckedTreeReport = `{
-  "spec_version": "0.2.0",
+  "spec_version": "0.3.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -65,7 +69,7 @@ const uncheckedTreeReport = `{
   "notices": [
     {
       "code": "check-failed",
-      "path": ".",
+      "path": "CLAUDE.md",
       "incomplete": true,
       "detail": {
         "reason": "checks_not_implemented"
@@ -73,13 +77,17 @@ const uncheckedTreeReport = `{
     }
   ],
   "facts": {
-    "files": []
+    "agent_files": [
+      "CLAUDE.md"
+    ],
+    "file_count": 1
   },
   "inputs": {
     "ignore_sources": [],
     "limits": {
       "max_depth": 10,
       "max_entries": 200000,
+      "max_link_copies": 5000,
       "max_file_bytes": 1048576,
       "max_edges": 256
     },
@@ -91,7 +99,7 @@ const uncheckedTreeReport = `{
 
 // emptyTreeReport is the report, as the runner encodes it, of an empty tree.
 const emptyTreeReport = `{
-  "spec_version": "0.2.0",
+  "spec_version": "0.3.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -106,13 +114,15 @@ const emptyTreeReport = `{
   "findings": [],
   "notices": [],
   "facts": {
-    "files": []
+    "agent_files": [],
+    "file_count": 0
   },
   "inputs": {
     "ignore_sources": [],
     "limits": {
       "max_depth": 10,
       "max_entries": 200000,
+      "max_link_copies": 5000,
       "max_file_bytes": 1048576,
       "max_edges": 256
     },
@@ -121,6 +131,69 @@ const emptyTreeReport = `{
   }
 }
 `
+
+// walkedTreeReport is the report, as the runner encodes it, of a tree whose walk admitted files and met notices, in
+// that order, under the default limits, without the list of files. The planted trees' only agent files are named
+// CLAUDE.md or AGENTS.md. Specs build it while Ginkgo builds its tree, before any assertion may run,
+// so an encoding error panics.
+func walkedTreeReport(files []string, notices ...doctor.Notice) string {
+	causes := incompleteCauses(notices)
+	report := doctor.Report{
+		SpecVersion: "0.3.0", Tool: doctor.Tool{Name: "doctor", Version: "0.1.0"},
+		Complete: len(causes) == 0, IncompleteCauses: causes,
+		Scope:    doctor.Scope{Mode: doctor.ScopeFull, Paths: []string{}, RulesSkipped: []string{}},
+		Findings: []doctor.Finding{}, Notices: append([]doctor.Notice{}, notices...), Facts: doctor.Facts{AgentFiles: plantedAgentFiles(files), FileCount: len(files)},
+		Inputs: doctor.Inputs{
+			IgnoreSources: []string{},
+			Limits:        doctor.Limits{MaxDepth: 10, MaxEntries: 200000, MaxLinkCopies: 5000, MaxFileBytes: 1048576, MaxEdges: 256},
+			LinkFacts:     true,
+		},
+	}
+	body, err := encodeReport(report)
+	if err != nil {
+		panic(err)
+	}
+	return string(body)
+}
+
+func plantedAgentFiles(files []string) []string {
+	agentFiles := []string{}
+	for _, file := range files {
+		if name := path.Base(file); name == "CLAUDE.md" || name == "AGENTS.md" {
+			agentFiles = append(agentFiles, file)
+		}
+	}
+	return agentFiles
+}
+
+// incompleteCauses counts the notices that mark a run incomplete, per code, sorted by code.
+func incompleteCauses(notices []doctor.Notice) []doctor.IncompleteCause {
+	counts := map[doctor.NoticeCode]int{}
+	for _, notice := range notices {
+		if notice.Incomplete {
+			counts[notice.Code]++
+		}
+	}
+	causes := []doctor.IncompleteCause{}
+	for _, code := range slices.Sorted(maps.Keys(counts)) {
+		causes = append(causes, doctor.IncompleteCause{Code: code, Count: counts[code]})
+	}
+	return causes
+}
+
+func uncheckedAt(file string) doctor.Notice {
+	return doctor.Notice{Code: doctor.NoticeCheckFailed, Path: file, Incomplete: true,
+		Detail: doctor.NoticeDetail{Reason: doctor.ReasonChecksNotImplemented}}
+}
+
+func outsideAt(link string) doctor.Notice {
+	return doctor.Notice{Code: doctor.NoticeSymlinkOutsideRoot, Path: link,
+		Detail: doctor.NoticeDetail{Reason: doctor.ReasonAboveRoot}}
+}
+
+// linkedTreeReport is the report of CLAUDE.md with an AGENTS.md link to it: the walk admits both, and each is an agent
+// file no check reads yet.
+var linkedTreeReport = walkedTreeReport([]string{"AGENTS.md", "CLAUDE.md"}, uncheckedAt("AGENTS.md"), uncheckedAt("CLAUDE.md"))
 
 func linkCaseJSON(links string) string {
 	return `{

@@ -1,0 +1,16 @@
+{
+  "description": "CLAUDE.md, AGENTS.md and GEMINI.md link to files whose names hold a backslash, a colon after a drive letter, or a leading backslash. The library reads link text literally, as the kernel on Linux and macOS does, so each link names the file of that exact name and is admitted; none is absolute. Only the check-failed placeholders keep the run from complete. The names are declared because a Go module zip cannot carry them. Decided by the consensus panel, Q17 (2026-12-20).",
+  "min_spec_version": "0.3.0",
+  "requires": ["symlinks", "posix_names"],
+  "input": {"list_files": true},
+  "files": [
+    {"path": "docs\\shared.md", "content": "# shared\n"},
+    {"path": "C:x.md", "content": "# drive-relative\n"},
+    {"path": "\\x.md", "content": "# leading backslash\n"}
+  ],
+  "links": [
+    {"path": "CLAUDE.md", "target": "docs\\shared.md"},
+    {"path": "AGENTS.md", "target": "C:x.md"},
+    {"path": "GEMINI.md", "target": "\\x.md"}
+  ]
+}

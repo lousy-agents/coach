@@ -1,0 +1,11 @@
+{
+  "description": "docs holds two files whose names are not UTF-8 and differ only in those bytes (0xFF and 0xFE), beside docs/ok.md. The walk admits neither and reports them in one name-not-utf8 notice on docs with detail.count 2, never with their bytes, so the report stays valid UTF-8 with no U+FFFD. No check applies to them, so the run is complete. Decided by the consensus panel, Q14 (2026-12-20). The names are declared with path_base64, because JSON text cannot hold them, and the osfs stage runs only on Linux, whose file systems hold them.",
+  "min_spec_version": "0.3.0",
+  "requires": ["non_utf8_names"],
+  "input": {"list_files": true},
+  "files": [
+    {"path_base64": "ZG9jcy9h/y5tZA==", "content": "# not UTF-8 (0xFF)\n"},
+    {"path_base64": "ZG9jcy9h/i5tZA==", "content": "# not UTF-8 (0xFE)\n"},
+    {"path": "docs/ok.md", "content": "# ok\n"}
+  ]
+}

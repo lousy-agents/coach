@@ -7,7 +7,7 @@ import (
 )
 
 func cancelledNotice(cause error) Notice {
-	return Notice{Code: NoticeCancelled, Path: ".", Incomplete: true, Detail: NoticeDetail{Reason: contextErrorReason(cause)}}
+	return newNotice(NoticeCancelled, ".", reasonDetail(contextErrorReason(cause)))
 }
 
 func contextErrorReason(err error) NoticeReason {

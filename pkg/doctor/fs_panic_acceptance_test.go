@@ -30,27 +30,29 @@ func setGODEBUG(value string) {
 	DeferCleanup(restoreVariable, "GODEBUG", previous, had)
 }
 
-func expectPanicRefused(in doctor.Input, wantInError string) {
+// expectPanicRefused checks that Run refuses the FS with the constant reason "FS panicked" and no report: the panic
+// value is the caller's own data and may name a host path, so it never reaches the error (consensus panel Q18b).
+func expectPanicRefused(in doctor.Input) {
 	report, err := doctor.Run(context.Background(), in)
 
 	Expect(err).To(MatchError(doctor.ErrInvalidInput))
-	Expect(err.Error()).To(ContainSubstring(wantInError))
+	Expect(err.Error()).To(Equal("doctor: invalid input: FS panicked"))
 	Expect(report).To(Equal(doctor.Report{}))
 }
 
 var _ = Describe("doctor.Run over an FS that panics while listing its root", Serial, func() {
-	DescribeTable("returns an invalid-input error carrying the panic value, and no report, never an all-clear (AC-1.4, DR-8)",
+	DescribeTable("returns an invalid-input error with a constant reason, and no report, never an all-clear (AC-1.4, DR-8)",
 		expectPanicRefused,
-		Entry("an ordinary panic in Open", doctor.Input{FS: panickingFS{value: "index out of range [3] with length 3"}}, "index out of range [3] with length 3"),
-		Entry("a panic in ReadDir", doctor.Input{FS: panickingReadDirFS{fstest.MapFS{}}}, "index out of range [3] with length 3"),
-		Entry("panic(nil)", doctor.Input{FS: panickingFS{value: nil}}, "panicked"),
+		Entry("an ordinary panic in Open", doctor.Input{FS: panickingFS{value: "index out of range [3] with length 3"}}),
+		Entry("a panic in ReadDir", doctor.Input{FS: panickingReadDirFS{fstest.MapFS{}}}),
+		Entry("panic(nil)", doctor.Input{FS: panickingFS{value: nil}}),
 	)
 
 	When("the process sets GODEBUG=panicnil=1, so recover() returns nil for panic(nil)", func() {
 		It("still refuses the FS instead of reading an empty root (DR-1, DR-8)", func() {
 			setGODEBUG("panicnil=1")
 
-			expectPanicRefused(doctor.Input{FS: panickingFS{value: nil}}, "panicked")
+			expectPanicRefused(doctor.Input{FS: panickingFS{value: nil}})
 		})
 	})
 })

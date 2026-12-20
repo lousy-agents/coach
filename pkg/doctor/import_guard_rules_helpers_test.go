@@ -22,8 +22,11 @@ var libraryAllowlist = map[string]bool{
 	"unicode/utf8": true,
 }
 
-// osfsAllowlist is narrower: osfs exists to wrap os.Root and needs nothing else.
-var osfsAllowlist = map[string]bool{"errors": true, "io": true, "io/fs": true, "os": true, "path": true, "strings": true}
+// osfsAllowlist is narrower: osfs exists to wrap os.Root and needs nothing else. time is there only to name the zero
+// time.Time a FileInfo's ModTime returns in place of the host's.
+var osfsAllowlist = map[string]bool{
+	"errors": true, "io": true, "io/fs": true, "os": true, "path": true, "strings": true, "time": true,
+}
 
 // bannedSelectors are uses no package may make: printing (AC-1.6), a clock of the library's own (DR-13), and the
 // process's standard streams.
@@ -38,23 +41,31 @@ var bannedSelectors = map[string]map[string]bool{
 
 var outputBuiltins = map[string]bool{"print": true, "println": true}
 
-// osfsPackageSelectors are the only names osfs may select on each package it imports: opening a root and naming its
-// type on os, and the io/fs types and read helpers it applies to the root's FS. os.ReadFile, os.Open and the like
+// osfsPackageSelectors are the only names osfs may select on each package it imports: opening a root, naming its
+// type and reading the host's path separator on os, the string tests that put link text in the library's form, the
+// zero time a FileInfo's ModTime returns, the io/fs types and read helpers it applies to the root's FS, and the error kinds it keeps when it replaces
+// an error that holds the host path. os.ReadFile, os.Open and the like
 // would read the host disk outside the root, so the list is keyed by package, not by name alone (AC-5.7, DR-22).
 var osfsPackageSelectors = map[string]map[string]bool{
-	"os": {"OpenRoot": true, "Root": true},
+	"os":      {"OpenRoot": true, "Root": true, "PathSeparator": true},
+	"strings": {"HasPrefix": true, "ReplaceAll": true},
+	"time":    {"Time": true},
+	"errors":  {"New": true, "Is": true},
+	"io":      {"EOF": true},
 	"io/fs": {
-		"FS": true, "File": true, "FileInfo": true, "DirEntry": true, "PathError": true, "ErrInvalid": true,
+		"FS": true, "File": true, "FileInfo": true, "DirEntry": true, "ReadDirFile": true, "PathError": true,
+		"ErrInvalid": true, "ErrNotExist": true, "ErrPermission": true, "ErrExist": true, "ErrClosed": true,
 		"ValidPath": true, "ReadFile": true, "ReadDir": true, "Stat": true, "ReadLink": true, "Lstat": true,
 	},
 }
 
-// osfsValueSelectors are the only names osfs may select on a value: the root's FS and Close, the fs.FS read methods,
-// and its own fields and methods. Any other name could write, change the disk or expose a host path (an os.Root's
+// osfsValueSelectors are the only names osfs may select on a value: the root's FS and Close, the fs.FS and fs.File
+// read methods, a listed entry's Info, and its own fields and methods. Any other name could write, change the disk or expose a host path (an os.Root's
 // Name, a file's Fd).
 var osfsValueSelectors = map[string]bool{
 	"FS": true, "Close": true, "Open": true, "ReadFile": true, "ReadDir": true, "Stat": true, "ReadLink": true,
-	"Lstat": true, "root": true, "fsys": true, "opened": true,
+	"Lstat": true, "Read": true, "root": true, "fsys": true, "opened": true, "f": true, "name": true, "lister": true,
+	"Info": true, "DirEntry": true,
 }
 
 func osfsMaySelect(pkg, name string) bool {
