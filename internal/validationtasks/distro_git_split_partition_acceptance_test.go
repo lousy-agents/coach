@@ -16,8 +16,8 @@ var _ = Describe("the partition of cmd/coach's acceptance specs across the distr
 	})
 
 	coachRest := func() string {
-		commands := commandsNaming(distroCommands(yml, "distro-git"), "./cmd/coach")
-		Expect(commands).To(HaveLen(1), "distro-git runs cmd/coach once, with the skip")
+		commands := commandsNaming(distroCommands(yml, "distro-git-coach"), "./cmd/coach")
+		Expect(commands).To(HaveLen(1), "distro-git-coach runs cmd/coach once, with the skip")
 		return commands[0]
 	}
 	coachPolicy := func() string {
@@ -36,10 +36,12 @@ var _ = Describe("the partition of cmd/coach's acceptance specs across the distr
 		Expect(skip).To(Equal(verifyFocus))
 	})
 
-	It("names the suite entry point with -run in the policy leg and in no command of the rest leg, so the plain Test functions of cmd/coach run once, in distro-git (D2)", func() {
+	It("names the suite entry point with -run in the policy leg and in no command of the rest leg, so the plain Test functions of cmd/coach run once, in distro-git-coach (D2)", func() {
 		Expect(strings.Fields(coachPolicy())).To(ContainElements("-run", "TestCoachAcceptance"))
-		for _, command := range distroCommands(yml, "distro-git") {
-			Expect(strings.Fields(command)).NotTo(ContainElement("-run"), command)
+		for _, job := range []string{"distro-git", "distro-git-coach"} {
+			for _, command := range distroCommands(yml, job) {
+				Expect(strings.Fields(command)).NotTo(ContainElement("-run"), command)
+			}
 		}
 	})
 
@@ -47,8 +49,9 @@ var _ = Describe("the partition of cmd/coach's acceptance specs across the distr
 		Expect(strings.Fields(coachPolicy())).To(ContainElement("-ginkgo.fail-on-empty"))
 	})
 
-	It("runs two acceptance-ci-env commands in distro-git, the other packages and then cmd/coach, and one in distro-git-policy (D4)", func() {
-		Expect(distroCommands(yml, "distro-git")).To(HaveLen(2))
+	It("runs one acceptance-ci-env command in each distro leg: the other packages in distro-git, cmd/coach in distro-git-coach and distro-git-policy (D4)", func() {
+		Expect(distroCommands(yml, "distro-git")).To(HaveLen(1))
+		Expect(distroCommands(yml, "distro-git-coach")).To(HaveLen(1))
 		Expect(distroCommands(yml, "distro-git-policy")).To(HaveLen(1))
 	})
 })

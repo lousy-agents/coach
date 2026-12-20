@@ -165,7 +165,7 @@ GHA is a parallel scheduler of atomic `mise run <task>` steps. The local
 `ci` / `ci-fast` / `ci-all` composites are serial bundles of the same tasks; the
 workflow does not invoke those composites.
 
-Thirteen independent leaf jobs plus a `status` aggregator:
+Fourteen independent leaf jobs plus a `status` aggregator:
 
 - `verify` — `ci-go`'s steps, with `test-rest-packages` for `test`: gofmt / go-vet /
   tidy-check / acceptance-style-check / source-layout-check /
@@ -227,9 +227,8 @@ Thirteen independent leaf jobs plus a `status` aggregator:
   running, because a mise regression that declined the override would otherwise re-run the
   Node 24 leg and stay green, leaving the supported {24,26} set half-proven.
 - `wasm-build` — `mise run wasm-build`.
-- `distro-git` — the Go tests of every package but `cmd/coach`, then `cmd/coach`
-  with `-ginkgo.skip-file=policy_` (the same pattern `test-rest-coach` skips by), each
-  through `cmd/acceptance-ci-env`, in an
+- `distro-git` — the Go tests of every package but `cmd/coach` (the packages
+  `test-rest-packages` names), through `cmd/acceptance-ci-env`, in an
   `ubuntu:24.04` container with that release's own git 2.43, the oldest git
   `docs/cli-codesignal.md` names. The specs that need git 2.44 or later skip
   there, and so do the `ts-project-backend` specs, because the job does not
@@ -238,12 +237,18 @@ Thirteen independent leaf jobs plus a `status` aggregator:
   The job sets `COACH_CI_GIT_VERSION=2.43.0`, so the program refuses any other
   git, and, run as root in the container, runs the tests as `nobody` with an
   empty HOME. Every other leaf runs the runner
-  image's git, which floats. Allow 60 minutes.
-- `distro-git-policy` — the other half of `distro-git`: `cmd/coach`'s specs in
+  image's git, which floats. Allow 30 minutes.
+- `distro-git-coach` — `cmd/coach` with `-ginkgo.skip-file=policy_` (the same
+  pattern `test-rest-coach` skips by), through `cmd/acceptance-ci-env`, in the
+  same container, under the same git pin and setup. In merge-queue run
+  50692479356 (2026-12-20) `distro-git` ran the packages in 249 s and then this
+  half in 530 s, 851 s in all; as its own job the half runs beside them.
+  Allow 30 minutes.
+- `distro-git-policy` — the third part of `distro-git`: `cmd/coach`'s specs in
   `policy_`-named files, through `cmd/acceptance-ci-env` with `-run
   TestCoachAcceptance`, `-ginkgo.focus-file=policy_` and `-ginkgo.fail-on-empty`,
   in the same container, under the same git pin and setup. It is its own job, not
-  a matrix of `distro-git`, so a failing half is a failing leaf in `status.needs`.
+  a matrix of `distro-git`, so a failing part is a failing leaf in `status.needs`.
   Allow 30 minutes.
 - `vulncheck` — `mise run vulncheck`. Symbol-level source scan, text output, so a reachable vulnerable symbol exits 3 and fails the job. `install_args` names Go and the pinned `govulncheck`; the Go module cache matches the other Go jobs. The vulnerability database is not cached. SARIF is not uploaded: that format exits 0 when findings exist, and an upload would need code-scanning write on a workflow whose grant is `contents: read`.
 - `platform-smoke` — `platform-up` / `platform-smoke` / `platform-down` as three
@@ -253,14 +258,14 @@ Thirteen independent leaf jobs plus a `status` aggregator:
   every other case, a push to main included, and the variable unset, leaves it
   `true`. Keeping main's push full means a variable set before the queue is
   enforced still runs every leg once per merge.
-  `distro-git`, `distro-git-policy`, `ts-project-backend-node26` and
+  `distro-git`, `distro-git-coach`, `distro-git-policy`, `ts-project-backend-node26` and
   `platform-smoke` need it and skip when it is `false`. They are the legs that
   repeat what another leaf already proves for a pull request: the same Go tests
   under another git, the same TypeScript specs under another Node, the platform
   stack. With the merge queue on, `merge_group` runs them on the exact commit
   that merges, so nothing reaches main without them. In the week of 2026-12-01
   to 2026-12-07 the repository ran 569 CI runs at about 65 billable minutes
-  each, 43% of it in those four legs.
+  each, 43% of it in the slow tier as it stood then.
 - `status` — `if: always()` plus `needs` on every leaf; inspects `toJSON(needs)`
   and fails unless each result is `success`, except that a `skipped` slow-tier leg passes when `plan` turned the tier off.
 
