@@ -62,6 +62,13 @@ run = "go test -race -timeout 25m -run TestCoachAcceptance ./cmd/coach -ginkgo.f
 description = "Run Go example tests"
 run = "go test -run Example ./..."
 
+# The conformance suite's expected reports are written or reviewed by the maintainer and never by tooling (#1366).
+# This task only proposes: it writes each case's current report to an empty scratch folder outside the cases, a fresh
+# mktemp folder unless DOCTOR_CONFORMANCE_PROPOSE_DIR names one, for a reviewer to compare with expected.json.
+[tasks.doctor-conformance-propose]
+description = "Write pkg/doctor's current report for each conformance case to a new, empty scratch folder (or the empty folder DOCTOR_CONFORMANCE_PROPOSE_DIR names) for review; never writes expected.json"
+run = 'dir="${DOCTOR_CONFORMANCE_PROPOSE_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/doctor-conformance-proposed.XXXXXX")}" && go test ./pkg/doctor/conformance -run "^TestProposeReports$" -count=1 -v -args -propose-dir="$dir"'
+
 [tasks.acceptance-style-check]
 description = "Fail if any *_acceptance_test.go lacks a ginkgo/v2 import (except the explicit allowlist)"
 run = "go run ./cmd/acceptance-style-guard"

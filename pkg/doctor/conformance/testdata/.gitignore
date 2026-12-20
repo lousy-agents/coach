@@ -1,0 +1,11 @@
+# Case trees are data: none of the repository's own ignore rules apply below this folder, so a case file named like
+# vendor/ or *.out is committed like any other.
+!*
+!*/
+# Except names for secrets and system clutter, which never belong here. A case that needs a file with such a name
+# declares a stand-in in its case.json's files; a spec refuses these names under testdata/.
+.env
+.DS_Store
+Thumbs.db
+*.swp
+*~
