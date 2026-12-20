@@ -20,7 +20,7 @@ bun = "1.5.0"
 # and golang/vuln publishes no GitHub release assets for a github-backend or
 # ubi install (ubi itself is deprecated). An exact module version, not
 # "latest", so a laptop and CI cannot install different builds.
-"go:golang.org/x/vuln/cmd/govulncheck" = "v1.9.0"
+"go:golang.org/x/vuln/cmd/govulncheck" = "v1.11.0"
 
 [tasks.gofmt]
 description = "Fail if any Go file needs formatting"
