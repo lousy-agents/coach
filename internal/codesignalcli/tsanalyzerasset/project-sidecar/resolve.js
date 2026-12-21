@@ -69,9 +69,9 @@ function matchPathAlias(specifier, aliases, paths) {
     }
     return { claimedBySpecificPattern: pattern !== "*" };
 }
-// tsc substitutes only the first "*" of a paths target (and rejects any other
-// with TS5062), and the capture is inserted literally, never as a replacement
-// pattern.
+// TypeScript 7 substitutes only the first "*" of a paths target (and rejects
+// any other with TS5062), and inserts the capture literally, never as a
+// replacement pattern.
 function substituteFirstStar(target, capture) {
     const targetStar = target.indexOf("*");
     if (targetStar < 0)

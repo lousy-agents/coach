@@ -159,6 +159,7 @@ var _ = Describe("fake GitHub OAuth flow", func() {
 			records := server.Recorder().Records()
 			Expect(records).NotTo(BeEmpty())
 			Expect(records[len(records)-1].AuthMode).To(Equal(acceptanceharness.AuthModeRejected))
+			Expect(records[len(records)-1].Scenario).To(BeEmpty())
 		},
 			Entry("unparseable", "https://coach.example.com/%zz"),
 			Entry("no scheme", "//coach.example.com/callback"),

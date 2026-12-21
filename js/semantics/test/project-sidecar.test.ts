@@ -872,10 +872,12 @@ describe("imports", () => {
           aliasConfig({ "@app/*": ["./src/*/*"] }),
           file("src/a.ts", 'export const db = require("@app/x");'),
           file("src/x/x.ts", "export const conn = 1;"),
+          file("src/x/*.ts", "export const conn = 2;"),
         ],
       });
       assert.equal(exitCode, 0, JSON.stringify(response));
       assert.equal(response.error, undefined);
+      assert.equal(edgesTo(response, "file:src/x/*.ts").length, 1, JSON.stringify(response));
       assert.equal(edgesTo(response, "file:src/x/x.ts").length, 0, JSON.stringify(response));
     });
 
