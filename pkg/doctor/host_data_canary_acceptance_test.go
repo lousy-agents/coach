@@ -70,7 +70,7 @@ var _ = Describe("No host data an FS hands out reaches a report or Run's error (
 			Expect(err).NotTo(HaveOccurred())
 			Expect(report.Findings).To(ContainElements(
 				HaveField("RuleID", "doctor/external-claude-import"), HaveField("RuleID", "doctor/malformed-claude-import"),
-				HaveField("RuleID", "doctor/unread-claude-import")))
+				HaveField("RuleID", "doctor/unread-claude-import"), HaveField("RuleID", "doctor/too-deep-claude-import")))
 			expectNoCanaryIn(fsys, doctor.Limits{MaxFileBytes: 256})
 		},
 		Entry("a MapFS", func() fs.ReadLinkFS { return canaryImportTree() }),

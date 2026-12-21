@@ -29,8 +29,9 @@ func (w *walker) finishImportEdges() {
 	}
 }
 
+// noticeImportTarget gives notice at real once, unless the walk, or the agent check of an agent file there, gives it.
 func (w *walker) noticeImportTarget(real string, notice Notice) {
-	if w.imports.noticed[real] || w.agentReals[real] {
+	if w.imports.noticed[real] || w.agentReals[real] || slices.Contains(w.notices, notice) {
 		return
 	}
 	w.imports.noticed[real] = true

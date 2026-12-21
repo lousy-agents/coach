@@ -4,8 +4,13 @@
     "name": "doctor",
     "version": "0.1.0"
   },
-  "complete": true,
-  "incomplete_causes": [],
+  "complete": false,
+  "incomplete_causes": [
+    {
+      "code": "check-failed",
+      "count": 1
+    }
+  ],
   "scope": {
     "mode": "full",
     "paths": [],
@@ -40,7 +45,16 @@
       "remediation": "Create the file, or change the import to name an existing file; a relative path is read from the folder of the file that holds the import."
     }
   ],
-  "notices": [],
+  "notices": [
+    {
+      "code": "check-failed",
+      "path": ".claude/settings.json",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    }
+  ],
   "facts": {
     "agent_files": [
       ".claude/settings.json",

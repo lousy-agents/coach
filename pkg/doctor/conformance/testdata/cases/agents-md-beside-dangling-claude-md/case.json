@@ -1,0 +1,26 @@
+{
+  "description": "A root CLAUDE.md that is a dangling symbolic link. The run cannot tell what Claude Code would read, so the root AGENTS.md beside it, with a broken import, is not a root and gives no finding; the dangling link at an agent path gets symlink-unresolved, and AGENTS.md keeps check-failed, so the run is incomplete (consensus panel round 13, Q26).",
+  "min_spec_version": "0.6.0",
+  "requires": [
+    "symlinks"
+  ],
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "content": "@gone.md\n"
+    },
+    {
+      "path": ".claude/settings.json",
+      "content": "{}\n"
+    }
+  ],
+  "links": [
+    {
+      "path": "CLAUDE.md",
+      "target": "gone-memory.md"
+    }
+  ]
+}

@@ -54,10 +54,17 @@ func canaryTextTree() fstest.MapFS {
 
 // canaryImportTree holds a CLAUDE.md whose imports reach a link out of the root, a dangling link, a file the canary FS
 // fails to open, a folder it fails to look at, a file larger than the run's 256-byte max_file_bytes, and, through a
-// link whose text holds the canary on the way, a file that imports a missing one.
+// link whose text holds the canary on the way, a file that imports a missing one. A chain four hops deep ends in an
+// import past the fourth hop, which is resolved, never read, through a link whose text holds the canary too.
 func canaryImportTree() fstest.MapFS {
 	return fstest.MapFS{
-		"CLAUDE.md":                        {Data: []byte("@out.md\n@dangling.md\n@locked.md\n@deep/x.md\n@big.md\n@via.md\n")},
+		"CLAUDE.md":                        {Data: []byte("@out.md\n@dangling.md\n@locked.md\n@deep/x.md\n@big.md\n@via.md\n@hop1.md\n")},
+		"hop1.md":                          {Data: []byte("@hop2.md\n")},
+		"hop2.md":                          {Data: []byte("@hop3.md\n")},
+		"hop3.md":                          {Data: []byte("@hop4.md\n")},
+		"hop4.md":                          {Data: []byte("@too-deep.md\n")},
+		"too-deep.md":                      link("node_modules/" + canary + "/../../unreached.md"),
+		"unreached.md":                     {},
 		"out.md":                           link("../" + canary + "/x.md"),
 		"dangling.md":                      link(canary + "-missing"),
 		"locked.md":                        {Data: []byte("@gone.md\n")},

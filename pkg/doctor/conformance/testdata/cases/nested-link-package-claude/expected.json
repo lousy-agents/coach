@@ -4,15 +4,29 @@
     "name": "doctor",
     "version": "0.1.0"
   },
-  "complete": true,
-  "incomplete_causes": [],
+  "complete": false,
+  "incomplete_causes": [
+    {
+      "code": "check-failed",
+      "count": 1
+    }
+  ],
   "scope": {
     "mode": "full",
     "paths": [],
     "rules_skipped": []
   },
   "findings": [],
-  "notices": [],
+  "notices": [
+    {
+      "code": "check-failed",
+      "path": ".claude/settings.json",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    }
+  ],
   "facts": {
     "agent_files": [
       ".claude/rules/x.md",

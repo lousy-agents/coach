@@ -178,3 +178,6 @@ func LongestUncountedCompile(line string) int {
 // HarnessOf is the library's own answer to which harness a file belongs to, which the specs pin to the reference
 // model of the spec's rule.
 func HarnessOf(file string) string { return mustBuiltinSpec().harnessOf(file) }
+
+// CompareFindings is the report's order of findings: negative when a comes before b (AC-2.6, OQ-19).
+func CompareFindings(a, b Finding) int { return compareFindings(a, b) }

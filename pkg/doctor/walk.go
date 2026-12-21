@@ -77,6 +77,8 @@ type walker struct {
 	// walkIncomplete is set when the walk ended early or one of its own notices marked the run incomplete, so part of
 	// the tree may be unread.
 	walkIncomplete bool
+	// classified holds the admitted files sorted and classified once the walk is done (walker.classification).
+	classified *fileClasses
 }
 
 // walkedFile is a file the walk admitted. A harness loads it at path, and it is read at real, the same file with every

@@ -1,0 +1,13 @@
+{
+  "description": "Fences indented by one to three spaces, as in a list item, hide the imports inside them, and a closer may be indented too, as CommonMark has it; four spaces and backticks open no fence, so the import below them is a finding (review round 1, M4; consensus panel round 12, Q25).",
+  "min_spec_version": "0.6.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": "CLAUDE.md",
+      "content": "- item\n\n  ```\n  @hidden-a.md\n  ```\n\n   ~~~\n@hidden-b.md\n   ~~~\n\n```\n@hidden-c.md\n   ```\n\n    ```\n@shown.md\n    ```\n"
+    }
+  ]
+}

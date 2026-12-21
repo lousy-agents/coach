@@ -41,6 +41,15 @@ var _ = Describe("Claude @import tokens follow Claude Code's grammar (DR-17, AC-
 		Entry("an indented import inside a fence", "```\n  @x.md\n```\n", []string{}),
 		Entry("an import after a BOM, at the start of the first line", "\uFEFF@x.md\n", []string{"x.md"}),
 		Entry("imports on CRLF lines", "@a.md\r\n@b.md\r\n", []string{"a.md", "b.md"}),
+		Entry("an import inside a fence indented two spaces, as in a list item (review round 1, M4)", "- item\n\n  ```\n  @x.md\n  ```\n", []string{}),
+		Entry("an import inside a fence indented three spaces (M4)", "   ~~~\n@x.md\n   ~~~\n", []string{}),
+		Entry("an import below four spaces and backticks, which are no fence (M4)", "    ```\n@x.md\n    ```\n", []string{"x.md"}),
+		Entry("an import inside a fence whose closer is indented (M4)", "```\n@x.md\n   ```\n", []string{}),
+		Entry("an import inside a code span, where the span alone hides it (review round 1, M8)", "Use `x @./x.md y` here\n", []string{}),
+		Entry("a doubled @, which starts no path (M9)", "@@x.md\n", []string{}),
+		Entry("an import inside a fence closed by a shorter run (M9)", "`````\n@x.md\n```\n", []string{}),
+		Entry("an import below a fence whose only closer has text after it, which closes nothing (M9)", "```\n@x.md\n``` x\n", []string{"x.md"}),
+		Entry("an import inside a fence that follows a code span (M9)", "` @./a.md y`\n```\n@x.md\n```\n", []string{}),
 	)
 
 	When("an import's target exists", func() {
@@ -63,6 +72,28 @@ var _ = Describe("Claude @import tokens follow Claude Code's grammar (DR-17, AC-
 
 			Expect(edgeStatuses(report)).To(ContainElement([2]string{"AGENTS.md", string(doctor.EdgeOK)}))
 			Expect(subjectsOf(report, malformedImport)).To(Equal([]string{"gone.md"}))
+		})
+	})
+
+	When("only one rule keeps a token from being an import (review round 1, M8, M9)", func() {
+		It("drops a quoted path, though a file has that name", func() {
+			report := runOnce(doctor.Input{FS: claudeTree("@'notes.md\n@\"memo.md\n", fstest.MapFS{"'notes.md": file(""), "\"memo.md": file("")})})
+
+			Expect(report.Facts.Edges).To(BeEmpty())
+		})
+
+		It("leaves a mid-line token that starts with / alone as prose", func() {
+			report := runOnce(doctor.Input{FS: claudeTree("Use the @/components alias\n", nil)})
+
+			expectNoFindings(report)
+			Expect(report.Facts.Edges).To(BeEmpty())
+		})
+
+		It("leaves a mid-line token that names a directory alone as prose", func() {
+			report := runOnce(doctor.Input{FS: claudeTree("Then see @docs for more\n", fstest.MapFS{"docs/a.txt": file("")})})
+
+			expectNoFindings(report)
+			Expect(report.Facts.Edges).To(BeEmpty())
 		})
 	})
 
@@ -118,6 +149,22 @@ var _ = Describe("Claude @import tokens follow Claude Code's grammar (DR-17, AC-
 			Expect(edgeStatuses(report)).To(ContainElement([2]string{"a.md", string(doctor.EdgeTooDeep)}))
 		})
 
+		It("records no too-deep edge for a token past the fourth hop that is not clearly a path (M9)", func() {
+			report := runOnce(doctor.Input{FS: chain(5, "reviewer")})
+
+			expectNoFindings(report)
+			Expect(edgeStatuses(report)).NotTo(ContainElement([2]string{"reviewer", string(doctor.EdgeTooDeep)}))
+		})
+
+		It("names the file a too-deep import resolves to, so an agent can tell why it got no finding (review round 1, L8)", func() {
+			tree := chain(5, "a.md")
+
+			report := runOnce(doctor.Input{FS: tree})
+
+			deep := report.Facts.Edges[len(report.Facts.Edges)-1]
+			Expect([]any{deep.Status, deep.To}).To(Equal([]any{doctor.EdgeTooDeep, "a.md"}))
+		})
+
 		It("stops at a cycle and reports nothing for it", func() {
 			report := runOnce(doctor.Input{FS: fstest.MapFS{"CLAUDE.md": file("@a.md\n"), "a.md": file("@CLAUDE.md\n")}})
 
@@ -134,5 +181,17 @@ var _ = Describe("Claude @import tokens follow Claude Code's grammar (DR-17, AC-
 		}
 
 		Expect(cost(8000)).To(BeNumerically("<", 3*cost(4000)))
+	})
+
+	It("searches for the closers of unclosed fences in work linear in the number of openers (review round 1, M10)", func() {
+		cost := func(openers int) int {
+			content := strings.Repeat("```````` x\n", openers)
+			_, work, err := doctor.RunCountingWork(context.Background(), doctor.Input{FS: claudeTree(content, nil)})
+			Expect(err).NotTo(HaveOccurred())
+			return work
+		}
+
+		Expect(cost(8000)).To(BeNumerically("<", 3*cost(4000)))
+		Expect(cost(4000)).To(BeNumerically(">", cost(10)+4000))
 	})
 })

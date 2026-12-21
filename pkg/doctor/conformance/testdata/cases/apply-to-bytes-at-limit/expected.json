@@ -21,7 +21,7 @@
       "rule_id": "doctor/missing-copilot-instructions",
       "rule_version": 1,
       "id": "doctor/missing-copilot-instructions:.github/copilot-instructions.md",
-      "fingerprint": "4f5d3cf91dd8e17160c2caaf0e0e6d6a",
+      "fingerprint": "898b1ee1fe6c0a05263a43a640302d28",
       "severity": "medium",
       "blocking": false,
       "confidence": "high",

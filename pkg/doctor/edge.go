@@ -11,7 +11,8 @@ type Edge struct {
 	// Target is the import's path as written, with each escaped space read as a space.
 	Target RepositoryText `json:"target"`
 	// To is the repo-relative path, with no symbolic link in it, of what the import names inside the tree, when that
-	// exists; it is empty otherwise.
+	// exists; it is empty otherwise. A too-deep import has one when it names a regular file, whether or not another
+	// route reaches that file.
 	To string `json:"to,omitempty"`
 	// Hop is how many imports Claude Code follows to reach this one: 1 for an import in a file it loads itself.
 	Hop int `json:"hop"`
@@ -35,12 +36,14 @@ const (
 	EdgeUnreadable EdgeStatus = "unreadable"
 	// EdgeHome is an import of a ~/ path, in the home folder.
 	EdgeHome EdgeStatus = "home"
-	// EdgeAbsolute is an import of an absolute path.
+	// EdgeAbsolute is an import of an absolute path, a Windows drive path such as C:/notes.md among them.
 	EdgeAbsolute EdgeStatus = "absolute"
 	// EdgePathTraversal is an import whose .. segments rise above the root.
 	EdgePathTraversal EdgeStatus = "path-traversal"
 	// EdgeSymlinkOutside is an import that leads outside the tree through a symbolic link.
 	EdgeSymlinkOutside EdgeStatus = "symlink-outside"
-	// EdgeTooDeep is an import past the hop limit, which Claude Code does not expand; the run does not resolve it.
+	// EdgeTooDeep is an import past the hop limit, which Claude Code does not expand. The run never reads its target:
+	// it looks a path that is clearly one up only to tell whether another route reaches the file within the hop limit,
+	// and sets To when the import names a regular file.
 	EdgeTooDeep EdgeStatus = "too-deep"
 )

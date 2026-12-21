@@ -4,8 +4,13 @@
     "name": "doctor",
     "version": "0.1.0"
   },
-  "complete": true,
-  "incomplete_causes": [],
+  "complete": false,
+  "incomplete_causes": [
+    {
+      "code": "check-failed",
+      "count": 2
+    }
+  ],
   "scope": {
     "mode": "full",
     "paths": [],
@@ -16,7 +21,7 @@
       "rule_id": "doctor/missing-claude-md",
       "rule_version": 1,
       "id": "doctor/missing-claude-md:CLAUDE.md",
-      "fingerprint": "c23a658aff493d1bce5f940d37867be1",
+      "fingerprint": "ba5fc43b7683a0d2f5aea54dbc2cf89a",
       "severity": "high",
       "blocking": false,
       "confidence": "high",
@@ -39,6 +44,22 @@
       "code": "symlink-cycle",
       "path": ".claude/skills/a/up",
       "incomplete": false
+    },
+    {
+      "code": "check-failed",
+      "path": ".claude/settings.json",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    },
+    {
+      "code": "check-failed",
+      "path": ".claude/skills/a/SKILL.md",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
     }
   ],
   "facts": {

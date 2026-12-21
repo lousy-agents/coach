@@ -79,11 +79,26 @@ type linkResolution struct {
 	answer  linkTarget
 	done    bool
 	stopped bool
+	// failed is the path at which a lookup or a link's text failed, and failedCode the notice a check that needs what
+	// is there gives at it (review round 1, M1).
+	failed     string
+	failedCode NoticeCode
 }
 
 // finish ends the resolution with target.
 func (r *linkResolution) finish(target linkTarget) {
 	r.answer, r.done = target, true
+}
+
+// fail ends the resolution with reason, which a lookup of path met.
+func (r *linkResolution) fail(reason NoticeReason, path string, code NoticeCode) {
+	r.finish(linkTarget{reason: reason})
+	r.failed, r.failedCode = path, code
+}
+
+// atEnd reports whether every segment has been read.
+func (r *linkResolution) atEnd() bool {
+	return r.text.read > len(r.text.text) && len(r.rest) == 0
 }
 
 // stop ends the resolution because the walk must stop.

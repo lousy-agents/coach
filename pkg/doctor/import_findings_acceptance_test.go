@@ -261,44 +261,17 @@ var _ = Describe("Presence rules (inventory.fileExists)", func() {
 		expectNoFindings(report)
 	})
 
+	It("keeps a presence finding's fingerprint when an unrelated file of the harness is added (review round 1, M7)", func() {
+		before := runOnce(doctor.Input{FS: treeOf(".claude/settings.json")})
+		after := runOnce(doctor.Input{FS: treeOf(".claude/settings.json", ".claude/agents/reviewer.md")})
+
+		Expect(after.Findings[0].Fingerprint).To(Equal(before.Findings[0].Fingerprint))
+	})
+
 	It("withholds presence findings when the walk left part of the tree unread", func() {
 		report := runOnce(doctor.Input{FS: treeOf(".claude/settings.json", "z/CLAUDE.md"), Limits: doctor.Limits{MaxEntries: 3}})
 
 		Expect(report.Complete).To(BeFalse())
 		expectNoFindings(report)
-	})
-})
-
-var _ = Describe("AGENTS.md as a file Claude Code loads (consensus panel round 12, Q24)", func() {
-	DescribeTable("a broken import in AGENTS.md is a finding only where Claude reads AGENTS.md by default",
-		func(tree fstest.MapFS, found bool) {
-			report := runOnce(doctor.Input{FS: tree})
-
-			subjects := subjectsOf(report, malformedImport)
-			if found {
-				Expect(subjects).To(Equal([]string{"gone.md"}))
-			} else {
-				Expect(subjects).To(BeEmpty())
-			}
-		},
-		Entry("root AGENTS.md, Claude in use, no CLAUDE.md", fstest.MapFS{"AGENTS.md": file("@gone.md\n"), ".claude/settings.json": file("{}")}, true),
-		Entry("root AGENTS.md beside a root CLAUDE.md", fstest.MapFS{"AGENTS.md": file("@gone.md\n"), "CLAUDE.md": file(""), ".claude/settings.json": file("{}")}, false),
-		Entry("root AGENTS.md beside .claude/CLAUDE.md", fstest.MapFS{"AGENTS.md": file("@gone.md\n"), ".claude/CLAUDE.md": file("")}, false),
-		Entry("root AGENTS.md beside CLAUDE.local.md", fstest.MapFS{"AGENTS.md": file("@gone.md\n"), "CLAUDE.local.md": file(""), ".claude/settings.json": file("{}")}, false),
-		Entry("root AGENTS.md with Claude not in use", fstest.MapFS{"AGENTS.md": file("@gone.md\n")}, false),
-		Entry("a nested AGENTS.md whose folder has no CLAUDE.md", fstest.MapFS{"pkg/AGENTS.md": file("@gone.md\n"), "CLAUDE.md": file("")}, true),
-		Entry("a nested AGENTS.md beside its folder's CLAUDE.md", fstest.MapFS{"pkg/AGENTS.md": file("@gone.md\n"), "pkg/CLAUDE.md": file("")}, false),
-		Entry(".claude/AGENTS.md with no CLAUDE.md", fstest.MapFS{".claude/AGENTS.md": file("@gone.md\n")}, true),
-		Entry(".claude/AGENTS.md beside a root CLAUDE.md", fstest.MapFS{".claude/AGENTS.md": file("@gone.md\n"), "CLAUDE.md": file("")}, false),
-		Entry("an AGENTS.md under .agents/, which Claude never reads", fstest.MapFS{".agents/AGENTS.md": file("@gone.md\n"), ".claude/settings.json": file("{}")}, false),
-		Entry("AGENTS.override.md, which Claude never reads", fstest.MapFS{"AGENTS.override.md": file("@gone.md\n"), ".claude/settings.json": file("{}")}, false),
-	)
-
-	It("drops the check-failed notice of an AGENTS.md it reads as a root, and keeps it for one it does not", func() {
-		read := runOnce(doctor.Input{FS: fstest.MapFS{"AGENTS.md": file(""), ".claude/settings.json": file("{}")}})
-		unread := runOnce(doctor.Input{FS: fstest.MapFS{"AGENTS.md": file(""), "CLAUDE.md": file("")}})
-
-		Expect(read.Notices).To(BeEmpty())
-		Expect(unread.Notices).To(Equal([]doctor.Notice{checkFailed("AGENTS.md")}))
 	})
 })

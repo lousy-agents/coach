@@ -8,7 +8,7 @@
   "incomplete_causes": [
     {
       "code": "check-failed",
-      "count": 1
+      "count": 2
     }
   ],
   "scope": {
@@ -18,6 +18,14 @@
   },
   "findings": [],
   "notices": [
+    {
+      "code": "check-failed",
+      "path": ".claude/settings.json",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    },
     {
       "code": "check-failed",
       "path": "AGENTS.md",

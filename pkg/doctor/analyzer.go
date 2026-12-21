@@ -72,9 +72,9 @@ func finishReport(report Report, w *walker, listFiles bool) (Report, error) {
 		return Report{}, w.err
 	}
 	report.Facts = w.facts(listFiles)
+	report.Findings = w.findings()
 	report.Notices = append(report.Notices, w.notices...)
 	report.Notices = append(report.Notices, w.imports.notices...)
-	report.Findings = w.findings()
 	if w.err != nil {
 		report.Notices = append(report.Notices, cancelledNotice(w.err))
 	}

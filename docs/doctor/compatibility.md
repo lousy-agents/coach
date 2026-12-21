@@ -48,7 +48,7 @@ Every exported top-level identifier and method is listed here, so nothing become
 
 | Identifier | Kind | Purpose |
 | --- | --- | --- |
-| `Run` | func | Walks the tree in `Input.FS`, leaving out what git-ignore rules ignore, and returns a `Report`; this version follows the Claude @imports of the files Claude Code loads, runs the import and presence rules, reads each agent file for the text and frontmatter rules, reports a tree holding an agent file no check reads yet incomplete, and refuses `Rules`, `Paths` and ignore settings that contradict each other |
+| `Run` | func | Walks the tree in `Input.FS`, leaving out what git-ignore rules ignore, and returns a `Report`; this version follows the Claude @imports of Claude Code's memory files and the `AGENTS.md` files it reads by default, runs the import and presence rules, reads each agent file for the text and frontmatter rules, reports a tree holding an agent file no check reads yet incomplete, and refuses `Rules`, `Paths` and ignore settings that contradict each other |
 | `ErrInvalidInput` | var | Wrapped by `Run`'s error for an `Input` that cannot be run |
 | `Input` | type | Everything a run reads |
 | `IgnoreInput` | type | Which ignore rules apply: the tree's own `.gitignore` files by default, exclude content the caller passes (nil is not given; any other slice, an empty one included, is), a caller's matcher, or none |
@@ -56,7 +56,7 @@ Every exported top-level identifier and method is listed here, so nothing become
 | `Limits` | type | Walk, size and edge limits, including `MaxLinkCopies` (`max_link_copies`), the cap on copies through links, and `MaxApplyToBytes` (`max_apply_to_bytes`), the cap on `facts.apply_to` |
 | `Rule` | type | A caller's own check |
 | `Facts` | type | What a run learned about the tree, which rules check |
-| `Edge` | type | One Claude @import the run followed: where it is, its target as repository data, how many hops below a file Claude Code loads, and what it leads to |
+| `Edge` | type | One Claude @import the run followed: where it is, its target as repository data, how many hops below an import root, and what it leads to |
 | `EdgeStatus`, `EdgeOK`, `EdgeMissingTarget`, `EdgeNotRegular`, `EdgeTooLarge`, `EdgeUnreadable`, `EdgeHome`, `EdgeAbsolute`, `EdgePathTraversal`, `EdgeSymlinkOutside`, `EdgeTooDeep` | type, consts | What an import's target is |
 | `ApplyToFact` | type | One agent path's `applyTo` frontmatter values, copied as repository data, cut to documented lengths and bounded across the run by `Limits.MaxApplyToBytes` |
 | `Report` | type | The result of a run |
@@ -90,7 +90,7 @@ Every exported top-level identifier and method is listed here, so nothing become
 
 The library reads link text literally, as `fs.ReadLinkFS` returns it: `/` is the only separator and only a leading `/` is absolute (consensus panel Q17). On Windows, `osfs.ReadLink` turns a relative text's `\` into `/` and text with a volume or a root into `/`; on every other platform it changes only text that names the host path, to `/`. `os.DirFS` and `os.Root.FS` return Windows link text raw, so on Windows a link they show whose text holds `\` or a drive letter reports `invalid` and the run is incomplete, while text that uses only `/` resolves as on any other platform; use `osfs` there.
 
-The import rules read an `AGENTS.md` as a file Claude Code loads only where Claude Code's default precedence reads it, and only under that exact spelling, as bytes (DR-5): `AGENTS.MD` and `agents.md` are not. A caller whose Claude Code setting is `claude-md-and-agents-md` cannot say so yet.
+The import rules start from Claude Code's memory files and from an `AGENTS.md` only where Claude Code's default precedence reads it, decided at the root and in the `AGENTS.md`'s own folder by the names the walk's listings saw, and only under that exact spelling, as bytes (DR-5): `AGENTS.MD` and `agents.md` are not. A caller whose Claude Code setting is `claude-md-and-agents-md` cannot say so yet. Commands, subagents and skills are not import roots, unlike the TypeScript doctor, which parses edges in every file a harness owns, so in a Claude-heavy repository they keep `check-failed` and the run reports incomplete. A Windows drive path, `@C:/...`, is absolute on every OS.
 
 The library never imports `osfs`; only callers do. The repository's ring policy cannot express this, because `pkg/doctor` and `pkg/doctor/osfs` share a path prefix and layer prefixes may not overlap, so the import guard test in `pkg/doctor` enforces it.
 

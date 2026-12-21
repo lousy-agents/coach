@@ -8,7 +8,7 @@
   "incomplete_causes": [
     {
       "code": "check-failed",
-      "count": 1
+      "count": 2
     }
   ],
   "scope": {
@@ -16,39 +16,19 @@
     "paths": [],
     "rules_skipped": []
   },
-  "findings": [
-    {
-      "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 1,
-      "id": "doctor/malformed-claude-import:pkg/AGENTS.md:1:1",
-      "fingerprint": "39b2116093a2122706801c1db9529b29",
-      "severity": "high",
-      "blocking": true,
-      "confidence": "high",
-      "basis": "deterministic",
-      "path": "pkg/AGENTS.md",
-      "range": {
-        "start_line": 1,
-        "end_line": 1,
-        "start_column": 1,
-        "end_column": 9
-      },
-      "subject": {
-        "text": "gone.md",
-        "truncated": false
-      },
-      "evidence": {
-        "text": "@gone.md",
-        "truncated": false
-      },
-      "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
-      "remediation": "Create the file, or change the import to name an existing file; a relative path is read from the folder of the file that holds the import."
-    }
-  ],
+  "findings": [],
   "notices": [
     {
       "code": "check-failed",
       "path": "lib/AGENTS.md",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    },
+    {
+      "code": "check-failed",
+      "path": "pkg/AGENTS.md",
       "incomplete": true,
       "detail": {
         "reason": "checks_not_implemented"
@@ -70,24 +50,7 @@
       "pkg/AGENTS.md"
     ],
     "apply_to": [],
-    "edges": [
-      {
-        "from": "pkg/AGENTS.md",
-        "range": {
-          "start_line": 1,
-          "end_line": 1,
-          "start_column": 1,
-          "end_column": 9
-        },
-        "type": "hard-import",
-        "target": {
-          "text": "gone.md",
-          "truncated": false
-        },
-        "hop": 1,
-        "status": "missing-target"
-      }
-    ]
+    "edges": []
   },
   "inputs": {
     "ignore_sources": [

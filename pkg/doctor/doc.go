@@ -2,8 +2,9 @@
 // .github/copilot-instructions.md, and the imports and links between them) and returns a report another program or
 // agent can act on.
 //
-// This version checks the Claude @imports of the files Claude Code loads and whether each harness in use has its
-// instruction files. An agent file no check reads yet, such as AGENTS.md, comes back with a check-failed notice, so
+// This version checks the Claude @imports of Claude Code's memory files and of the AGENTS.md files it reads by
+// default, and whether each harness in use has its instruction files. An agent file no check reads yet, such as a
+// Claude skill or an AGENTS.md Claude Code does not read, comes back with a check-failed notice, so
 // its tree is incomplete. Read Report.Complete before trusting an empty list of findings, in this version and every
 // later one.
 //

@@ -8,7 +8,7 @@
   "incomplete_causes": [
     {
       "code": "check-failed",
-      "count": 1
+      "count": 3
     }
   ],
   "scope": {
@@ -21,7 +21,7 @@
       "rule_id": "doctor/missing-claude-md",
       "rule_version": 1,
       "id": "doctor/missing-claude-md:CLAUDE.md",
-      "fingerprint": "c23a658aff493d1bce5f940d37867be1",
+      "fingerprint": "ba5fc43b7683a0d2f5aea54dbc2cf89a",
       "severity": "high",
       "blocking": false,
       "confidence": "high",
@@ -43,6 +43,22 @@
     {
       "code": "check-failed",
       "path": ".agents/skills/review/SKILL.md",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    },
+    {
+      "code": "check-failed",
+      "path": ".claude/settings.json",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    },
+    {
+      "code": "check-failed",
+      "path": ".claude/skills/review/SKILL.md",
       "incomplete": true,
       "detail": {
         "reason": "checks_not_implemented"

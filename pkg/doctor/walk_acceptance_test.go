@@ -75,7 +75,7 @@ var _ = Describe("doctor.Run's walk", func() {
 			func(path string, agentFile bool) {
 				report := runListing(doctor.Input{FS: treeOf(path)})
 
-				Expect(report.Complete).To(Equal(!agentFile || claudeOwned(path)), "the import checks read a file Claude owns")
+				Expect(report.Complete).To(Equal(!agentFile || claudeMemoryFile(path)), "the import checks read a Claude memory file")
 				Expect(report.Facts.Files).To(Equal([]string{path}))
 			},
 			Entry("a root CLAUDE.md", "CLAUDE.md", true),

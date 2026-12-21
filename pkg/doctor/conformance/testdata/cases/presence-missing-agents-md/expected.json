@@ -21,7 +21,7 @@
       "rule_id": "doctor/missing-agents-md",
       "rule_version": 1,
       "id": "doctor/missing-agents-md:AGENTS.md",
-      "fingerprint": "f833aa468a5c8dfae72f0ab3447b9be9",
+      "fingerprint": "385021bc23dd35985ecfb1b3d99f9b78",
       "severity": "high",
       "blocking": false,
       "confidence": "high",

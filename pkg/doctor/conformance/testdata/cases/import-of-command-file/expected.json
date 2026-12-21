@@ -1,0 +1,121 @@
+{
+  "spec_version": "0.6.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": false,
+  "incomplete_causes": [
+    {
+      "code": "check-failed",
+      "count": 1
+    }
+  ],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [
+    {
+      "rule_id": "doctor/malformed-claude-import",
+      "rule_version": 1,
+      "id": "doctor/malformed-claude-import:.claude/commands/x.md:1:1",
+      "fingerprint": "5098efb6df5dcbef3fc31de55f16ef52",
+      "severity": "high",
+      "blocking": true,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": ".claude/commands/x.md",
+      "range": {
+        "start_line": 1,
+        "end_line": 1,
+        "start_column": 1,
+        "end_column": 9
+      },
+      "subject": {
+        "text": "gone.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@gone.md",
+        "truncated": false
+      },
+      "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
+      "remediation": "Create the file, or change the import to name an existing file; a relative path is read from the folder of the file that holds the import."
+    }
+  ],
+  "notices": [
+    {
+      "code": "check-failed",
+      "path": ".claude/commands/x.md",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    }
+  ],
+  "facts": {
+    "agent_files": [
+      ".claude/commands/x.md",
+      "CLAUDE.md"
+    ],
+    "file_count": 2,
+    "files": [
+      ".claude/commands/x.md",
+      "CLAUDE.md"
+    ],
+    "apply_to": [],
+    "edges": [
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 1,
+          "end_column": 23
+        },
+        "type": "hard-import",
+        "target": {
+          "text": ".claude/commands/x.md",
+          "truncated": false
+        },
+        "to": ".claude/commands/x.md",
+        "hop": 1,
+        "status": "ok"
+      },
+      {
+        "from": ".claude/commands/x.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 1,
+          "end_column": 9
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "gone.md",
+          "truncated": false
+        },
+        "hop": 2,
+        "status": "missing-target"
+      }
+    ]
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304,
+      "max_apply_to_bytes": 1048576
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}

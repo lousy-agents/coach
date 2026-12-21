@@ -10,7 +10,7 @@ func (w *walker) presenceFindings(c criterion, args fileExistsArgs) []Finding {
 		return nil
 	}
 	evidence := ""
-	for _, file := range w.sortedFiles() {
+	for _, file := range w.classification().sorted {
 		if presenceMatches(args, file.path) {
 			return nil
 		}
@@ -46,12 +46,4 @@ func presenceMatches(args fileExistsArgs, file string) bool {
 
 // harnessesInUse returns the harnesses that own at least one file the walk admitted; shared and no harness put none
 // in use (docs/doctor/spec.md, "When a harness is in use").
-func (w *walker) harnessesInUse() map[string]bool {
-	inUse := map[string]bool{}
-	for _, file := range w.files {
-		if owner := w.spec.harnessOf(file.path); owner != "" && owner != sharedHarness {
-			inUse[owner] = true
-		}
-	}
-	return inUse
-}
+func (w *walker) harnessesInUse() map[string]bool { return w.classification().inUse }

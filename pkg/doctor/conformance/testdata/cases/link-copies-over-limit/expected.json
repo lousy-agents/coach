@@ -8,7 +8,7 @@
   "incomplete_causes": [
     {
       "code": "check-failed",
-      "count": 3
+      "count": 5
     },
     {
       "code": "limit-reached",
@@ -50,6 +50,22 @@
     {
       "code": "check-failed",
       "path": ".agents/skills/s/c.md",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    },
+    {
+      "code": "check-failed",
+      "path": ".claude/skills/s/a.md",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    },
+    {
+      "code": "check-failed",
+      "path": ".claude/skills/s/b.md",
       "incomplete": true,
       "detail": {
         "reason": "checks_not_implemented"

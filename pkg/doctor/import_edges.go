@@ -34,21 +34,21 @@ type importEdge struct {
 	loadedElsewhere bool
 }
 
-// importReach is a real file the import checks read at path, hop imports below the files Claude Code loads itself.
+// importReach is a real file the import checks read at path, hop imports below an import root.
 type importReach struct {
 	path, real string
 	hop        int
 }
 
-// checkImports follows the Claude @imports of the files Claude Code loads itself, the Claude-owned agent files, one
-// hop at a time up to max_import_hops, reading each real file once (docs/doctor/spec.md, "Imports"). files are the
-// admitted files in path order.
-func (w *walker) checkImports(files []walkedFile) {
+// checkImports follows the Claude @imports of the import roots, Claude Code's memory files and the AGENTS.md files it
+// reads by default, one hop at a time up to max_import_hops, reading each real file once (docs/doctor/spec.md,
+// "Imports"). agents are the admitted agent files in path order.
+func (w *walker) checkImports(agents []walkedFile) {
 	w.imports = importState{
 		reached: map[string]bool{}, loadedAt: map[string][]string{}, loadedPaths: map[string]bool{}, noticed: map[string]bool{},
 	}
 	defer w.finishImportEdges()
-	for level := w.loadedFiles(files); len(level) > 0; level = w.imports.next {
+	for level := w.loadedFiles(agents); len(level) > 0; level = w.imports.next {
 		if !w.importHop(level) {
 			return
 		}

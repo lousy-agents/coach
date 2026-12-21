@@ -14,7 +14,7 @@ func (r *linkResolution) lookAt(segment string) {
 	node, named := r.w.paths.lastChild(r.at, segment)
 	if !named {
 		if !utf8.ValidString(segment) {
-			r.finish(linkTarget{reason: ReasonNonUTF8Name})
+			r.fail(ReasonNonUTF8Name, r.w.paths.nodes[r.at].path, NoticeUnreadableDirectory)
 			return
 		}
 		node = r.w.paths.child(r.at, segment)
@@ -24,11 +24,15 @@ func (r *linkResolution) lookAt(segment string) {
 	case !ok:
 		r.stop()
 	case fact.reason != "":
-		r.finish(linkTarget{reason: fact.reason})
+		code := NoticeUnreadableDirectory
+		if r.atEnd() {
+			code = NoticeUnreadableFile
+		}
+		r.fail(fact.reason, r.w.paths.nodes[node].path, code)
 	case fact.mode&fs.ModeSymlink != 0:
 		r.follow(r.w.paths.nodes[node].path)
 	case fact.mode.IsDir() && r.w.paths.nodes[node].depth > maxLinkTargetDepth:
-		r.finish(linkTarget{reason: ReasonTooLong})
+		r.fail(ReasonTooLong, r.w.paths.nodes[node].path, NoticeUnreadableDirectory)
 	default:
 		r.at, r.mode = node, fact.mode.Type()
 	}
@@ -78,9 +82,9 @@ func (r *linkResolution) follow(real string) {
 	case !ok:
 		r.stop()
 	case reason != "":
-		r.finish(linkTarget{reason: reason})
+		r.fail(reason, real, NoticeSymlinkUnresolved)
 	case r.budget < 0:
-		r.finish(linkTarget{reason: ReasonTooLong})
+		r.fail(ReasonTooLong, real, NoticeSymlinkUnresolved)
 	case strings.HasPrefix(text, "/"):
 		r.finish(linkTarget{outside: ReasonAbsolute})
 	default:

@@ -24,8 +24,8 @@ type Facts struct {
 	// documented lengths, and the whole list is bounded by Limits.MaxApplyToBytes (docs/doctor/spec.md,
 	// "Frontmatter").
 	ApplyTo []ApplyToFact `json:"apply_to"`
-	// Edges lists the Claude @imports the run followed, in the order it followed them: the files Claude Code loads
-	// itself in path order, then each hop's imported files. It holds at most Limits.MaxEdges entries
+	// Edges lists the Claude @imports the run followed, in the order it followed them: the import roots, Claude
+	// Code's memory files and the AGENTS.md files it reads by default, in path order, then each hop's imported files. It holds at most Limits.MaxEdges entries
 	// (docs/doctor/spec.md, "Imports").
 	Edges []Edge `json:"edges"`
 }
