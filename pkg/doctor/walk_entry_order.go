@@ -30,6 +30,8 @@ type orderedEntry struct {
 	mode   fs.FileMode
 	target linkTarget
 	key    string
+	// link marks an entry that is a link, whatever it resolves to.
+	link bool
 }
 
 // orderedEntries returns d's entries with every link resolved, in copy order, building them once per directory. It
@@ -70,6 +72,7 @@ func (w *walker) orderedEntry(real string, entry listedEntry) (orderedEntry, boo
 
 // orderedLink resolves a link for a copy. A link the spec skips by its name alone is never resolved, as in the walk.
 func (w *walker) orderedLink(real string, e orderedEntry) (orderedEntry, bool) {
+	e.link = true
 	switch {
 	case slices.Contains(w.spec.Skips.DirectoryNames, e.name):
 		e.kind = entrySkippedLink

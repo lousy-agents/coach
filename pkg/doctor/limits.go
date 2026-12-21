@@ -1,7 +1,8 @@
 package doctor
 
 func validateLimits(limits Limits) error {
-	if limits.MaxDepth < 0 || limits.MaxEntries < 0 || limits.MaxLinkCopies < 0 || limits.MaxFileBytes < 0 || limits.MaxEdges < 0 {
+	if limits.MaxDepth < 0 || limits.MaxEntries < 0 || limits.MaxLinkCopies < 0 || limits.MaxFileBytes < 0 || limits.MaxEdges < 0 ||
+		limits.MaxIgnoreBytes < 0 {
 		return errNegativeLimit
 	}
 	return nil
@@ -11,11 +12,12 @@ func validateLimits(limits Limits) error {
 // left a field zero or spelled the default out (DR-3).
 func appliedLimits(limits, defaults Limits) Limits {
 	return Limits{
-		MaxDepth:      orDefault(limits.MaxDepth, defaults.MaxDepth),
-		MaxEntries:    orDefault(limits.MaxEntries, defaults.MaxEntries),
-		MaxLinkCopies: orDefault(limits.MaxLinkCopies, defaults.MaxLinkCopies),
-		MaxFileBytes:  orDefault(limits.MaxFileBytes, defaults.MaxFileBytes),
-		MaxEdges:      orDefault(limits.MaxEdges, defaults.MaxEdges),
+		MaxDepth:       orDefault(limits.MaxDepth, defaults.MaxDepth),
+		MaxEntries:     orDefault(limits.MaxEntries, defaults.MaxEntries),
+		MaxLinkCopies:  orDefault(limits.MaxLinkCopies, defaults.MaxLinkCopies),
+		MaxFileBytes:   orDefault(limits.MaxFileBytes, defaults.MaxFileBytes),
+		MaxEdges:       orDefault(limits.MaxEdges, defaults.MaxEdges),
+		MaxIgnoreBytes: orDefault(limits.MaxIgnoreBytes, defaults.MaxIgnoreBytes),
 	}
 }
 

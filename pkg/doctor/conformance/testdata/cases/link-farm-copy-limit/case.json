@@ -1,6 +1,6 @@
 {
   "description": "Three skill folders in .claude/skills, each holding SKILL.md and a link to each other one, as in link-farm-agent-limit, but cut by max_link_copies 8 instead of max_entries; each link a copy records as a cycle counts against max_link_copies too (consensus panel Q18, 2026-12-20), so the cut comes after six admitted paths. Every real SKILL.md is still admitted; the copies stop with one limit-reached notice at the link being copied, detail.limit max_link_copies, the same under any listing order. Decided by the consensus panel, Q16 (2026-12-20).",
-  "min_spec_version": "0.3.0",
+  "min_spec_version": "0.4.0",
   "requires": [
     "symlinks"
   ],

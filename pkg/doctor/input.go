@@ -12,8 +12,8 @@ type Input struct {
 	// text into this form; os.DirFS and os.Root.FS on Windows do not, so there a link whose text holds "\" or a drive
 	// letter reports invalid, while text that uses only "/" resolves.
 	FS fs.FS
-	// Ignore controls git-ignore filtering. The zero value is meant to apply the tree's own .gitignore files; this
-	// version applies none and refuses any other value.
+	// Ignore controls git-ignore filtering. The zero value applies every .gitignore in the tree, as
+	// git check-ignore --no-index does, and nothing from outside it.
 	Ignore IgnoreInput
 	// Limits bounds the walk. A zero field takes its default; a negative field is invalid.
 	Limits Limits
@@ -27,19 +27,29 @@ type Input struct {
 	ListFiles bool
 }
 
-// IgnoreInput controls which ignore rules apply. Nothing outside the tree counts unless the caller passes its bytes.
+// IgnoreInput controls which ignore rules apply. Nothing outside the tree counts unless the caller passes its bytes:
+// nil content is not given, and any other slice, an empty one included, is. Disable with anything else, or a Matcher
+// with exclude content, which only the built-in matcher reads, is refused with ErrInvalidInput. Ignored agent files,
+// including local-only ones such as CLAUDE.local.md and .claude/settings.local.json, are reported with an
+// ignored-agent-file notice and not checked; to have them checked, pass Disable, or a Matcher that admits them.
 type IgnoreInput struct {
-	// Disable turns git-ignore filtering off.
+	// Disable turns git-ignore filtering off: no .gitignore is read and every file is admitted.
 	Disable bool
-	// Matcher replaces the built-in git-ignore matcher.
+	// Matcher replaces the built-in git-ignore matcher, which then reads no .gitignore.
 	Matcher IgnoreMatcher
-	// InfoExclude is the content of .git/info/exclude, when the caller wants it applied.
+	// InfoExclude is the content of .git/info/exclude, when the caller wants it applied. It ranks below every
+	// .gitignore in the tree and above GlobalExcludes, as in git.
 	InfoExclude []byte
-	// GlobalExcludes is the content of the file core.excludesFile names, when the caller wants it applied.
+	// GlobalExcludes is the content of the file core.excludesFile names, when the caller wants it applied. It ranks
+	// below everything else.
 	GlobalExcludes []byte
 }
 
-// IgnoreMatcher decides whether a repo-relative, "/"-separated path is ignored.
+// IgnoreMatcher decides whether a repo-relative, "/"-separated path is ignored. The walk asks it about every entry
+// it examines, by the path a harness sees, which for a file reached through a link to a folder is a path through the
+// link. It passes isDir true for a folder and false for anything else, a symbolic link to a folder included, as git
+// does. Ignored must be pure: equal inputs give equal answers (DR-3). A Matcher that panics ends the run with
+// ErrInvalidInput.
 type IgnoreMatcher interface {
 	Ignored(path string, isDir bool) bool
 }
@@ -56,8 +66,18 @@ type Limits struct {
 	// A link to a folder of F files reached at L paths counts L×F. Hooks and other callers on a tight budget may lower
 	// this and MaxEntries.
 	MaxLinkCopies int `json:"max_link_copies"`
-	// MaxFileBytes is the largest file, in bytes, the run reads (1,048,576). No check reads a file yet.
+	// MaxFileBytes is the largest file, in bytes, the run reads (1,048,576). Today that is each .gitignore, and one
+	// over the limit applies nothing and gets a limit-reached notice that marks the run incomplete. Reading and compiling
+	// one file includes passes over the whole of it between which the run does not look at its context, about 5 ms for
+	// each MiB, so raising this lets a run return that much later past its deadline.
 	MaxFileBytes int64 `json:"max_file_bytes"`
 	// MaxEdges is how many imports and links the run follows (256). No check follows one yet.
 	MaxEdges int `json:"max_edges"`
+	// MaxIgnoreBytes is how many bytes of .gitignore files, in total, the built-in matcher compiles in one run
+	// (4,194,304). Each real .gitignore counts once, however many paths links give it; one that applies nothing, and
+	// InfoExclude and GlobalExcludes, count nothing, and so does every file when Disable or a Matcher is set. A
+	// .gitignore's compiled rules are held for the whole run, at about 24 bytes of memory for each of its bytes, so
+	// hooks on a tight budget may lower this. The .gitignore that would take the total past it is not applied, and the
+	// walk stops there, as at MaxEntries, with a limit-reached notice that marks the run incomplete.
+	MaxIgnoreBytes int64 `json:"max_ignore_bytes"`
 }

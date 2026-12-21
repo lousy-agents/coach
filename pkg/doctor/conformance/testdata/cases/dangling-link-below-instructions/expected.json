@@ -1,0 +1,74 @@
+{
+  "spec_version": "0.4.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": false,
+  "incomplete_causes": [
+    {
+      "code": "check-failed",
+      "count": 1
+    },
+    {
+      "code": "symlink-unresolved",
+      "count": 1
+    }
+  ],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [],
+  "notices": [
+    {
+      "code": "symlink-unresolved",
+      "path": ".github/instructions/local",
+      "incomplete": true,
+      "detail": {
+        "reason": "not_exist"
+      }
+    },
+    {
+      "code": "symlink-dangling",
+      "path": "notes",
+      "incomplete": false,
+      "detail": {
+        "reason": "not_exist"
+      }
+    },
+    {
+      "code": "check-failed",
+      "path": ".github/instructions/a.instructions.md",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    }
+  ],
+  "facts": {
+    "agent_files": [
+      ".github/instructions/a.instructions.md"
+    ],
+    "file_count": 1,
+    "files": [
+      ".github/instructions/a.instructions.md"
+    ]
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}

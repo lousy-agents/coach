@@ -9,22 +9,24 @@ import (
 // checkAgentFiles opens each agent file the walk admitted, in path order. No check in this version reads one, so an
 // agent file that opens gets a check-failed notice: an empty list of findings must never read as all clear (DR-8).
 // One that cannot be opened gets an unreadable-file notice instead. Each real file is opened once, however many paths
-// links give it, and the result is reused at every path (consensus panel Q16); the checks that read files keep that
-// rule.
+// links give it, and the result is reused at every path, a .gitignore the matcher read included (consensus panel
+// Q16); the checks that read files keep that rule. A path whose .gitignore already got its unreadable-file notice
+// gets no second one.
 func (w *walker) checkAgentFiles() {
-	opened := map[string]error{}
 	for _, file := range w.sortedFiles() {
 		if !w.spec.isAgentFile(file.path) {
 			continue
 		}
-		err, found := opened[file.real]
+		err, found := w.opened[file.real]
 		if !found && !w.fsCall(func() { err = openAndClose(w.fsys, file.real) }) {
 			return
 		}
-		opened[file.real] = err
-		if err != nil {
+		w.opened[file.real] = err
+		switch {
+		case err != nil && w.fileNoticed[file.path]:
+		case err != nil:
 			w.notice(NoticeUnreadableFile, file.path, reasonDetail(fileErrorReason(err)))
-		} else {
+		default:
 			w.notice(NoticeCheckFailed, file.path, reasonDetail(ReasonChecksNotImplemented))
 		}
 	}

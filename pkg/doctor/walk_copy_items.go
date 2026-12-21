@@ -13,14 +13,14 @@ func (w *walker) copyItems(dir walkDir, cut string, chain []string, plan *dirPla
 		if w.stopped {
 			return
 		}
-		notices = w.noticesBefore(dir, notices, plan.items[i].key)
+		notices = w.noticesBefore(dir, plan, notices, plan.items[i].key)
 		w.copyEntry(dir, cut, chain, planItem{plan: plan, index: i, entry: plan.items[i]})
 	}
 	if w.stopped {
 		return
 	}
-	w.reportNotices(dir, notices)
-	w.copies.plansNoticed[plan] = true
+	w.reportNotices(dir, plan, notices)
+	w.copies.plansNoticed[plan] = !w.copies.ignoredNotices[plan]
 	if answers.kept == nil {
 		answers.settle(plan.items)
 	}

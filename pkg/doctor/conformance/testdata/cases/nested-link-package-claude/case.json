@@ -1,6 +1,6 @@
 {
   "description": "A package's .claude links to the root's .claude, whose rules folder links to shared-rules. The walk follows the second link by copying, because x.md would be a nested rule at packages/a/.claude/rules/x.md, so both .claude/rules/x.md and packages/a/.claude/rules/x.md are admitted, with the root's settings.json at both paths too. Only the check-failed placeholders keep the run from complete. Decided by the consensus panel, Q15 (2026-12-20).",
-  "min_spec_version": "0.3.0",
+  "min_spec_version": "0.4.0",
   "requires": ["symlinks"],
   "input": {"list_files": true},
   "links": [

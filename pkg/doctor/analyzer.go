@@ -26,6 +26,20 @@ func (a *analyzer) runCounting(ctx context.Context, in Input) (Report, int, erro
 
 // runHearing is runCounting that passes each link a copy judges quiet to onQuiet (walker.onQuiet).
 func (a *analyzer) runHearing(ctx context.Context, in Input, onQuiet func(path, target string)) (Report, int, error) {
+	return a.runListening(ctx, in, hearing{onQuiet: onQuiet})
+}
+
+// hearing holds what a spec listens to during a run.
+type hearing struct {
+	onQuiet   func(path, target string)
+	onVerdict func(path string, isDir, ignored bool)
+	// onWalked runs once the walk has finished, while the walker still holds what it built, so a spec can measure the
+	// memory the run keeps.
+	onWalked func()
+}
+
+// runListening is runCounting that passes what the walk decides to the spec's hearing.
+func (a *analyzer) runListening(ctx context.Context, in Input, hear hearing) (Report, int, error) {
 	if err := validateInput(in); err != nil {
 		return Report{}, 0, err
 	}
@@ -35,10 +49,15 @@ func (a *analyzer) runHearing(ctx context.Context, in Input, onQuiet func(path, 
 		return withNotice(report, cancelledNotice(err)), 0, err
 	}
 	w := newWalker(ctx, in.FS, report.Inputs.Limits, spec)
-	w.onQuiet = onQuiet
+	w.onQuiet = hear.onQuiet
+	w.ignore = newIgnoreState(in.Ignore, w.step)
+	w.ignore.onVerdict = hear.onVerdict
 	w.walkTree()
 	if w.err == nil {
 		w.checkAgentFiles()
+	}
+	if hear.onWalked != nil {
+		hear.onWalked()
 	}
 	report, err := finishReport(report, w, in.ListFiles)
 	return report, w.work, publicError(err, w.contextEnded)
@@ -72,7 +91,7 @@ func newReport(in Input, spec specData) Report {
 		Notices:          []Notice{},
 		Facts:            Facts{AgentFiles: []string{}},
 		Inputs: Inputs{
-			IgnoreSources: []string{},
+			IgnoreSources: ignoreSources(in.Ignore),
 			Limits:        appliedLimits(in.Limits, spec.Limits.Defaults),
 			LinkFacts:     linkFacts,
 		},

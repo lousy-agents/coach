@@ -1,5 +1,5 @@
 {
   "description": "A tree with no agent file, no unreadable path and no limit reached. No check applies to any of its files, so the run is complete, and facts.files lists every file in UTF-8 byte order. This case runs only in fstest.MapFS; the same tree through os.DirFS and os.Root.FS is the Go spec table for AC-3.7 in pkg/doctor/walk_acceptance_test.go.",
-  "min_spec_version": "0.3.0",
+  "min_spec_version": "0.4.0",
   "input": {"list_files": true}
 }

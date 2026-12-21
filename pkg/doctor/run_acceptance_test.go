@@ -14,7 +14,7 @@ import (
 )
 
 const emptyTreeReportJSON = `{
-	"spec_version": "0.3.0",
+	"spec_version": "0.4.0",
 	"tool": {"name": "doctor", "version": "0.1.0"},
 	"complete": true,
 	"incomplete_causes": [],
@@ -23,15 +23,15 @@ const emptyTreeReportJSON = `{
 	"notices": [],
 	"facts": {"agent_files": [], "file_count": 0},
 	"inputs": {
-		"ignore_sources": [],
-		"limits": {"max_depth": 10, "max_entries": 200000, "max_link_copies": 5000, "max_file_bytes": 1048576, "max_edges": 256},
+		"ignore_sources": ["gitignore_files"],
+		"limits": {"max_depth": 10, "max_entries": 200000, "max_link_copies": 5000, "max_file_bytes": 1048576, "max_edges": 256, "max_ignore_bytes": 4194304},
 		"link_facts": true,
 		"overlay": false
 	}
 }`
 
 const nonEmptyTreeReportJSON = `{
-	"spec_version": "0.3.0",
+	"spec_version": "0.4.0",
 	"tool": {"name": "doctor", "version": "0.1.0"},
 	"complete": false,
 	"incomplete_causes": [{"code": "check-failed", "count": 1}],
@@ -40,15 +40,15 @@ const nonEmptyTreeReportJSON = `{
 	"notices": [{"code": "check-failed", "path": "CLAUDE.md", "incomplete": true, "detail": {"reason": "checks_not_implemented"}}],
 	"facts": {"agent_files": ["CLAUDE.md"], "file_count": 1},
 	"inputs": {
-		"ignore_sources": [],
-		"limits": {"max_depth": 10, "max_entries": 200000, "max_link_copies": 5000, "max_file_bytes": 1048576, "max_edges": 256},
+		"ignore_sources": ["gitignore_files"],
+		"limits": {"max_depth": 10, "max_entries": 200000, "max_link_copies": 5000, "max_file_bytes": 1048576, "max_edges": 256, "max_ignore_bytes": 4194304},
 		"link_facts": true,
 		"overlay": false
 	}
 }`
 
 const cancelledEmptyTreeReportJSON = `{
-	"spec_version": "0.3.0",
+	"spec_version": "0.4.0",
 	"tool": {"name": "doctor", "version": "0.1.0"},
 	"complete": false,
 	"incomplete_causes": [{"code": "cancelled", "count": 1}],
@@ -57,8 +57,8 @@ const cancelledEmptyTreeReportJSON = `{
 	"notices": [{"code": "cancelled", "path": ".", "incomplete": true, "detail": {"reason": "canceled"}}],
 	"facts": {"agent_files": [], "file_count": 0},
 	"inputs": {
-		"ignore_sources": [],
-		"limits": {"max_depth": 10, "max_entries": 200000, "max_link_copies": 5000, "max_file_bytes": 1048576, "max_edges": 256},
+		"ignore_sources": ["gitignore_files"],
+		"limits": {"max_depth": 10, "max_entries": 200000, "max_link_copies": 5000, "max_file_bytes": 1048576, "max_edges": 256, "max_ignore_bytes": 4194304},
 		"link_facts": true,
 		"overlay": false
 	}
@@ -120,10 +120,6 @@ type namedRule string
 func (r namedRule) ID() string { return string(r) }
 
 func (r namedRule) Check(context.Context, doctor.Facts) ([]doctor.Finding, error) { return nil, nil }
-
-type ignoreEverything struct{}
-
-func (ignoreEverything) Ignored(string, bool) bool { return true }
 
 func reportJSON(report doctor.Report) []byte {
 	body, err := json.Marshal(report)
@@ -240,11 +236,11 @@ var _ = Describe("doctor.Run", func() {
 		It("reports the limits the run applied: the caller's values, and the defaults for the rest (DR-3)", func() {
 			report := runOnce(doctor.Input{FS: fstest.MapFS{}, Limits: doctor.Limits{MaxDepth: 3, MaxEdges: 9}})
 
-			Expect(report.Inputs.Limits).To(Equal(doctor.Limits{MaxDepth: 3, MaxEntries: 200000, MaxLinkCopies: 5000, MaxFileBytes: 1048576, MaxEdges: 9}))
+			Expect(report.Inputs.Limits).To(Equal(doctor.Limits{MaxDepth: 3, MaxEntries: 200000, MaxLinkCopies: 5000, MaxFileBytes: 1048576, MaxEdges: 9, MaxIgnoreBytes: 4194304}))
 		})
 
 		It("keeps every limit the caller set", func() {
-			limits := doctor.Limits{MaxDepth: 1, MaxEntries: 2, MaxLinkCopies: 5, MaxFileBytes: 3, MaxEdges: 4}
+			limits := doctor.Limits{MaxDepth: 1, MaxEntries: 2, MaxLinkCopies: 5, MaxFileBytes: 3, MaxEdges: 4, MaxIgnoreBytes: 6}
 
 			report := runOnce(doctor.Input{FS: fstest.MapFS{}, Limits: limits})
 
@@ -283,10 +279,11 @@ var _ = Describe("doctor.Run", func() {
 	})
 
 	When("the caller passes empty ignore content, as an empty .git/info/exclude file has", func() {
-		It("runs, because there is nothing to apply", func() {
+		It("runs, applies nothing from it, and names it as given, because nil alone means not given (consensus panel round 8, Q19 point 4)", func() {
 			report := runOnce(doctor.Input{FS: fstest.MapFS{}, Ignore: doctor.IgnoreInput{InfoExclude: []byte{}, GlobalExcludes: []byte{}}})
 
 			Expect(report.Complete).To(BeTrue())
+			Expect(report.Inputs.IgnoreSources).To(Equal([]string{"gitignore_files", "info_exclude", "global_excludes"}))
 		})
 	})
 
@@ -296,6 +293,7 @@ var _ = Describe("doctor.Run", func() {
 			Entry("max_entries", doctor.Input{FS: fstest.MapFS{}, Limits: doctor.Limits{MaxEntries: -1}}),
 			Entry("max_file_bytes", doctor.Input{FS: fstest.MapFS{}, Limits: doctor.Limits{MaxFileBytes: -1}}),
 			Entry("max_edges", doctor.Input{FS: fstest.MapFS{}, Limits: doctor.Limits{MaxEdges: -1}}),
+			Entry("max_ignore_bytes", doctor.Input{FS: fstest.MapFS{}, Limits: doctor.Limits{MaxIgnoreBytes: -1}}),
 		)
 	})
 
@@ -304,10 +302,6 @@ var _ = Describe("doctor.Run", func() {
 			expectInvalidInput,
 			Entry("custom rules", doctor.Input{FS: fstest.MapFS{}, Rules: []doctor.Rule{namedRule("acme/check")}}),
 			Entry("scoped paths", doctor.Input{FS: fstest.MapFS{}, Paths: []string{"AGENTS.md"}}),
-			Entry("ignore filtering disabled", doctor.Input{FS: fstest.MapFS{}, Ignore: doctor.IgnoreInput{Disable: true}}),
-			Entry("a custom ignore matcher", doctor.Input{FS: fstest.MapFS{}, Ignore: doctor.IgnoreInput{Matcher: ignoreEverything{}}}),
-			Entry(".git/info/exclude content", doctor.Input{FS: fstest.MapFS{}, Ignore: doctor.IgnoreInput{InfoExclude: []byte("*.md\n")}}),
-			Entry("global excludes content", doctor.Input{FS: fstest.MapFS{}, Ignore: doctor.IgnoreInput{GlobalExcludes: []byte("*.md\n")}}),
 		)
 	})
 
@@ -328,7 +322,7 @@ var _ = Describe("doctor.Run", func() {
 				report, err := doctor.Run(ctx, doctor.Input{FS: fstest.MapFS{nonEmptyTree: {}}})
 
 				Expect(err).To(MatchError(wantErr))
-				Expect(report.SpecVersion).To(Equal("0.3.0"))
+				Expect(report.SpecVersion).To(Equal("0.4.0"))
 				Expect(report.Complete).To(BeFalse())
 				Expect(report.Notices).To(Equal([]doctor.Notice{{
 					Code:       doctor.NoticeCancelled,

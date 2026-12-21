@@ -6,7 +6,7 @@ import (
 )
 
 func posixCaseJSON(requires, files, links string) string {
-	return `{"description": "A tree with names that hold a backslash or a colon.", "min_spec_version": "0.3.0",
+	return `{"description": "A tree with names that hold a backslash or a colon.", "min_spec_version": "0.4.0",
   "requires": ` + requires + `, "files": ` + files + `, "links": ` + links + `}`
 }
 

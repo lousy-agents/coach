@@ -1,6 +1,6 @@
 {
   "description": "CLAUDE.md is a symbolic link to a shared file outside the scan root, which Claude Code documents as supported. The walk never reads the target and emits a symlink-outside-root notice with reason above_root, which does not mark the run incomplete, so the run is complete (AC-5.5, DR-8). CLAUDE.md is not in facts: read notices with facts. The reason is a panel decision, round 4 (2026-12-20).",
-  "min_spec_version": "0.3.0",
+  "min_spec_version": "0.4.0",
   "requires": ["symlinks"],
   "outside_root": true,
   "input": {"list_files": true},

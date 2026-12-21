@@ -64,7 +64,8 @@ const stepsBetweenChecks = 1024
 // has ended.
 func (w *walker) step() bool {
 	w.work++
-	if w.work%stepsBetweenChecks == 0 {
+	if w.work >= w.nextCheck {
+		w.nextCheck = w.work + stepsBetweenChecks
 		if err := w.ctx.Err(); err != nil {
 			w.endByContext(err)
 		}

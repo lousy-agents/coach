@@ -1,6 +1,6 @@
 {
   "description": "The runner hands the library an FS without fs.ReadLinkFS, as a file system without symbolic links is. The tree holds no link, so the run is complete, with link_facts false (AC-3.4).",
-  "min_spec_version": "0.3.0",
+  "min_spec_version": "0.4.0",
   "hide_link_facts": true,
   "input": {"list_files": true}
 }

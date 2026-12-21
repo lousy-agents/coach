@@ -39,11 +39,26 @@ type walker struct {
 	// work counts the steps the run takes beyond its FS calls: link segments resolved, edges a search follows and
 	// entries a copy goes through, so a spec can check its cost grows with the tree, whatever the machine's speed.
 	work int
+	// nextCheck is the work count at which step next looks at the context. A threshold, not a multiple of
+	// stepsBetweenChecks, because other code adds to work in larger amounts and could step over every multiple
+	// (review round 2, R2-H1a).
+	nextCheck int
 	// onQuiet, when a spec sets it, hears each link a copy judges quiet, at the first path the copy asks, so the
 	// differential spec can check the judgement against a brute-force walk below the link's target.
 	onQuiet  func(path, target string)
 	paths    pathNodes
 	contexts agentContexts
+	ignore   ignoreState
+	// ignoreFiles holds each real .gitignore the run read, by real path, so none is read twice (consensus panel Q16).
+	ignoreFiles map[string]ignoreFile
+	// ignoreBytes is how many bytes of .gitignore files the run has compiled, against max_ignore_bytes.
+	ignoreBytes int64
+	// ignoreNoticed holds each real .gitignore whose notice was reported.
+	ignoreNoticed map[string]bool
+	// opened holds the result of each real file the run opened, so a check that opens the same file reuses it.
+	opened map[string]error
+	// fileNoticed holds each path that already has an unreadable-file notice.
+	fileNoticed map[string]bool
 }
 
 // walkedFile is a file the walk admitted. A harness loads it at path, and it is read at real, the same file with every
@@ -60,6 +75,9 @@ type walkDir struct {
 	real  string
 	depth int
 	ctx   string
+	// ignore holds the ignore frames of the folders above, or, once the directory is listed, those that apply to its
+	// entries.
+	ignore ignoreFrames
 }
 
 func newWalker(ctx context.Context, fsys fs.FS, limits Limits, spec specData) *walker {
@@ -68,7 +86,8 @@ func newWalker(ctx context.Context, fsys fs.FS, limits Limits, spec specData) *w
 		ctx: ctx, fsys: fsys, links: links, limits: limits, spec: spec,
 		dirs: map[string]*realDir{}, known: map[string]pathFact{}, linkTexts: map[string]string{},
 		resolved: map[string]linkTarget{}, dirParts: map[dirPartKey]dirPart{}, copies: newCopyState(), paths: newPathNodes(),
-		contexts: newAgentContexts(spec),
+		contexts: newAgentContexts(spec), ignoreFiles: map[string]ignoreFile{}, opened: map[string]error{},
+		fileNoticed: map[string]bool{}, ignoreNoticed: map[string]bool{}, nextCheck: stepsBetweenChecks,
 	}
 }
 

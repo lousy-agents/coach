@@ -181,7 +181,7 @@ var _ = Describe("the conformance runner", func() {
 				"repo/CLAUDE.md": "# Rules\n", "expected.json": uncheckedTreeReport,
 			})
 
-			expectCaseRejected(caseDir, `case "future" needs spec_version 0.10.0 or later, and the library reports 0.3.0`)
+			expectCaseRejected(caseDir, `case "future" needs spec_version 0.10.0 or later, and the library reports 0.4.0`)
 		})
 	})
 
@@ -211,7 +211,7 @@ var _ = Describe("the conformance runner", func() {
 	When("a case asks for the list of files", func() {
 		It("passes list_files to the run, so the report lists every admitted file", func() {
 			caseDir := plantCase(casesRoot, "listed", map[string]string{
-				"case.json":      `{"description": "x", "min_spec_version": "0.3.0", "input": {"list_files": true}}`,
+				"case.json":      `{"description": "x", "min_spec_version": "0.4.0", "input": {"list_files": true}}`,
 				"repo/CLAUDE.md": "# Rules\n",
 				"expected.json": strings.Replace(uncheckedTreeReport, `"file_count": 1`, `"file_count": 1,
     "files": [
@@ -226,7 +226,7 @@ var _ = Describe("the conformance runner", func() {
 	When("a case hides link facts", func() {
 		It("hands each stage an FS without fs.ReadLinkFS, as a file system without symbolic links is (AC-3.4)", func() {
 			caseDir := plantCase(casesRoot, "linkless", map[string]string{
-				"case.json":      `{"description": "x", "min_spec_version": "0.3.0", "hide_link_facts": true}`,
+				"case.json":      `{"description": "x", "min_spec_version": "0.4.0", "hide_link_facts": true}`,
 				"repo/CLAUDE.md": "# Rules\n",
 				"expected.json":  strings.Replace(uncheckedTreeReport, `"link_facts": true`, `"link_facts": false`, 1),
 			})
@@ -236,7 +236,7 @@ var _ = Describe("the conformance runner", func() {
 
 		It("still checks every declared link in a stage before hiding its link facts", func() {
 			caseDir := plantCase(casesRoot, "linkless-links", map[string]string{
-				"case.json": `{"description": "x", "min_spec_version": "0.3.0", "hide_link_facts": true,
+				"case.json": `{"description": "x", "min_spec_version": "0.4.0", "hide_link_facts": true,
   "requires": ["symlinks"], "links": [{"path": "AGENTS.md", "target": "CLAUDE.md"}]}`,
 				"repo/CLAUDE.md": "# Rules\n",
 				"expected.json": strings.Replace(walkedTreeReport([]string{"CLAUDE.md"}, doctor.Notice{

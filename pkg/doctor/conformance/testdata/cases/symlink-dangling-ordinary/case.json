@@ -1,6 +1,6 @@
 {
   "description": "docs/old.md, a path no check applies to, is a symbolic link to gone.md, which does not exist. The walk names it in a symlink-dangling notice with reason not_exist, which does not mark the run incomplete. Decided by the consensus panel, round 4 (2026-12-20).",
-  "min_spec_version": "0.3.0",
+  "min_spec_version": "0.4.0",
   "requires": ["symlinks"],
   "input": {"list_files": true},
   "links": [

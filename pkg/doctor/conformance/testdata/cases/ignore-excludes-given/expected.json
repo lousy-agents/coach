@@ -1,0 +1,42 @@
+{
+  "spec_version": "0.4.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": true,
+  "incomplete_causes": [],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [],
+  "notices": [],
+  "facts": {
+    "agent_files": [],
+    "file_count": 3,
+    "files": [
+      ".gitignore",
+      "a.txt",
+      "b.txt"
+    ]
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files",
+      "info_exclude",
+      "global_excludes"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "description": "A .gitignore larger than max_file_bytes, which this case sets to 8, applies nothing and gets its own limit-reached notice, and counts nothing against max_ignore_bytes, which this case sets to 3: sub/.gitignore, of 3 bytes, still fits and applies (consensus panel round 10, Q21).",
+  "min_spec_version": "0.4.0",
+  "input": {"list_files": true, "limits": {"max_file_bytes": 8, "max_ignore_bytes": 3}},
+  "files": [
+    {"path": ".gitignore", "content": "too-long-a-file\n"},
+    {"path": "sub/.gitignore", "content": "bb\n"},
+    {"path": "sub/bb", "content": ""}
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "description": "As link-copies-at-limit, with a third file c.md in s: the copy would reach four things, one more than max_link_copies 3. The walk at real paths finishes first, so every real file is admitted; the copy stops at the fourth, with one limit-reached notice at the link being copied, .claude/skills, detail.limit max_link_copies, which marks the run incomplete. Decided by the consensus panel, Q16 (2026-12-20).",
-  "min_spec_version": "0.3.0",
+  "min_spec_version": "0.4.0",
   "requires": ["symlinks"],
   "input": {"limits": {"max_link_copies": 3}, "list_files": true},
   "links": [

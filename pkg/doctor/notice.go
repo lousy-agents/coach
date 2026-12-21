@@ -62,6 +62,13 @@ const (
 	// to. The walk admits none of them, and the notice gives their count, never their bytes. It does not mark the run
 	// incomplete.
 	NoticeNameNotUTF8 NoticeCode = "name-not-utf8"
+	// NoticeIgnoredAgentFile marks an agent file, or a folder at or above an agent location, that an ignore rule
+	// skips. The run does not read it, on purpose, so the notice does not mark the run incomplete.
+	NoticeIgnoredAgentFile NoticeCode = "ignored-agent-file"
+	// NoticeIgnoreFileNotApplied marks a .gitignore the built-in matcher applies nothing from, as git does: reason
+	// symlink for a symbolic link named .gitignore, which git 2.32 and later refuse to follow. Every clone of the
+	// repository applies nothing from it too, so the notice does not mark the run incomplete.
+	NoticeIgnoreFileNotApplied NoticeCode = "ignore-file-not-applied"
 	// NoticeLimitReached marks where a limit cut the run off. Its detail names the limit and its value.
 	NoticeLimitReached NoticeCode = "limit-reached"
 	// NoticeCheckFailed marks a check that could not decide its result. Reason checks_not_implemented: the path is
@@ -98,6 +105,8 @@ const (
 	ReasonIrregular  NoticeReason = "irregular"
 	// ReasonNonUTF8Name: the directory lists a directory, or a name at an agent file's path, that is not valid UTF-8.
 	ReasonNonUTF8Name NoticeReason = "non_utf8_name"
+	// ReasonSymlink: the .gitignore is a symbolic link, which git does not follow.
+	ReasonSymlink NoticeReason = "symlink"
 	// ReasonTooLong: following the link would read more than 4096 bytes of link text, as Linux's PATH_MAX bounds.
 	ReasonTooLong NoticeReason = "too_long"
 )
@@ -106,17 +115,19 @@ const (
 // leave a path some check applies to undecided does. A path no check applies to, or one deliberately not read,
 // gets a code of its own that does not.
 var noticeMarksIncomplete = map[NoticeCode]bool{
-	NoticeCancelled:           true,
-	NoticeUnreadableDirectory: true,
-	NoticeUnreadableFile:      true,
-	NoticeSymlinkOutsideRoot:  false,
-	NoticeSymlinkUnresolved:   true,
-	NoticeSymlinkDangling:     false,
-	NoticeSymlinkCycle:        false,
-	NoticeSpecialFile:         false,
-	NoticeNameNotUTF8:         false,
-	NoticeLimitReached:        true,
-	NoticeCheckFailed:         true,
+	NoticeCancelled:            true,
+	NoticeUnreadableDirectory:  true,
+	NoticeUnreadableFile:       true,
+	NoticeSymlinkOutsideRoot:   false,
+	NoticeSymlinkUnresolved:    true,
+	NoticeSymlinkDangling:      false,
+	NoticeSymlinkCycle:         false,
+	NoticeSpecialFile:          false,
+	NoticeNameNotUTF8:          false,
+	NoticeIgnoredAgentFile:     false,
+	NoticeIgnoreFileNotApplied: false,
+	NoticeLimitReached:         true,
+	NoticeCheckFailed:          true,
 }
 
 func newNotice(code NoticeCode, path string, detail NoticeDetail) Notice {

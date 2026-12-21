@@ -7,6 +7,8 @@ type dirLink struct {
 	real   string
 	depth  int
 	target string
+	// ignore holds the ignore frames of the folder the link sits in.
+	ignore ignoreFrames
 }
 
 // walkLink follows a symbolic link the walk met at path. A link whose name the spec skips is skipped before it is
@@ -47,7 +49,7 @@ func (w *walker) linkToDirectory(dir walkDir, path, real, target string) {
 		return
 	}
 	if !w.tooDeep(dir, path) {
-		w.dirLinks = append(w.dirLinks, dirLink{path: path, real: real, depth: dir.depth + 1, target: target})
+		w.dirLinks = append(w.dirLinks, dirLink{path: path, real: real, depth: dir.depth + 1, target: target, ignore: dir.ignore})
 	}
 }
 
@@ -57,7 +59,7 @@ func (w *walker) linkToDirectory(dir walkDir, path, real, target string) {
 // link text the FS could not read, leaves the walk unsure what is there, wherever it is.
 func (w *walker) unresolvedLink(path string, reason NoticeReason) {
 	dangling := reason == ReasonNotExist || reason == ReasonLoop
-	if !dangling || w.spec.isAgentPathOrAbove(path) {
+	if !dangling || w.spec.mayHoldAgentFiles(path, shapeLink) {
 		w.notice(NoticeSymlinkUnresolved, path, reasonDetail(reason))
 		return
 	}

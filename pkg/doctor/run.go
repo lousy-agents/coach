@@ -18,9 +18,10 @@ var ErrInvalidInput = errors.New(invalidInputText)
 // it returns. Input is validated before the context is checked, and the context before the root is listed, so a
 // cancelled run over an FS that cannot list its root returns a cancelled report, not an invalid-input error.
 //
-// Run walks the tree as docs/doctor/spec.md ("Walk") describes. This version has no check that reads a file yet: it
-// gives each agent file it admits a check-failed notice, so such a tree is incomplete, and it refuses Rules, Paths
-// and any ignore setting or non-empty ignore content with ErrInvalidInput.
+// Run walks the tree as docs/doctor/spec.md ("Walk" and "Git-ignore") describes, leaving out what the ignore rules
+// in in.Ignore ignore. This version has no check that reads a file yet: it gives each agent file it admits a
+// check-failed notice, so such a tree is incomplete, and it refuses Rules, Paths and ignore settings that contradict
+// each other with ErrInvalidInput.
 //
 // Run panics only if the library's own embedded spec data is invalid, a defect its tests prevent; never because of
 // Input or the tree.

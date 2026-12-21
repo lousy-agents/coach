@@ -2,6 +2,8 @@ package doctor
 
 import (
 	"context"
+	"io/fs"
+	"runtime"
 	"slices"
 )
 
@@ -75,11 +77,20 @@ func RunHearingQuiet(ctx context.Context, in Input) (Report, []QuietLink, error)
 	return report, quiet, err
 }
 
-// IsAgentFile and IsAgentPathOrAbove are the spec's agent-file tests for one path, which the reference walker of the
+// IsAgentFile and MayHoldAgentFiles are the spec's agent-file tests for one path, which the reference walker of the
 // differential spec uses with full paths, never with the walk's agent contexts.
 func IsAgentFile(path string) bool { return mustBuiltinSpec().isAgentFile(path) }
 
-func IsAgentPathOrAbove(path string) bool { return mustBuiltinSpec().isAgentPathOrAbove(path) }
+// MayHoldAgentFiles is the spec's test for an entry not read that could be or hold an agent file: an ignored one gets an
+// ignored-agent-file notice, and a dangling link that is one leaves the run incomplete. file is false for a folder or a
+// link (review rounds 1 and 2).
+func MayHoldAgentFiles(path string, file bool) bool {
+	shape := shapeLink
+	if file {
+		shape = shapeFile
+	}
+	return mustBuiltinSpec().mayHoldAgentFiles(path, shape)
+}
 
 // SkipsName reports whether the spec skips a folder named name inside a folder named parent.
 func SkipsName(parent, name string) bool {
@@ -90,4 +101,56 @@ func SkipsName(parent, name string) bool {
 	return slices.ContainsFunc(skips.ParentChildDirectories, func(pair parentChildDirectory) bool {
 		return pair.Parent == parent && pair.Child == name
 	})
+}
+
+// AncestorIgnored reports whether path is ignored, reading only the .gitignore files in the folders above it, as a
+// scoped run does (DR-21).
+func AncestorIgnored(fsys fs.FS, ignore IgnoreInput, path string, isDir bool) bool {
+	return ancestorIgnored(context.Background(), fsys, ignore, Limits{}, path, isDir).ignored
+}
+
+// AncestorVerdict is ancestor-only loading's whole answer for path under limits: the verdict, whether a run could
+// stand on it, and the notices the walk would have given on the way (review round 1, M3).
+func AncestorVerdict(fsys fs.FS, ignore IgnoreInput, limits Limits, path string, isDir bool) (ignored, known bool, notices []Notice) {
+	v := ancestorIgnored(context.Background(), fsys, ignore, limits, path, isDir)
+	return v.ignored, v.known, v.notices
+}
+
+// IgnoreVerdict is what the walk or a copy decided about one path's ignore rules.
+type IgnoreVerdict struct {
+	Path           string
+	IsDir, Ignored bool
+}
+
+// RunHearingIgnore runs in and returns, with the report, every ignore verdict the walk and the copies reached, so a
+// spec can compare each with ancestor-only loading (consensus panel round 8, Q19 point 6).
+func RunHearingIgnore(ctx context.Context, in Input) (Report, []IgnoreVerdict, error) {
+	var a analyzer
+	var verdicts []IgnoreVerdict
+	report, _, err := a.runListening(ctx, in, hearing{onVerdict: func(path string, isDir, ignored bool) {
+		verdicts = append(verdicts, IgnoreVerdict{Path: path, IsDir: isDir, Ignored: ignored})
+	}})
+	return report, verdicts, err
+}
+
+// IgnoredByOwnFile reports whether a folder's own .gitignore, holding content, ignores its entry name, as the search
+// behind links decides it (consensus panel round 8, Q19 point 5).
+func IgnoredByOwnFile(content []byte, name string, isDir bool) bool {
+	own := ignoreList{ignoreRules: parseIgnoreFile(content, nil)}
+	p, found := own.lastMatch(name, isDir, func() bool { return true })
+	return found && !p.negative
+}
+
+// RunMeasuringHeld runs in and returns, with the report, the heap still in use, after a collection, once the walk has
+// finished and while the run still holds every .gitignore's compiled rules (review round 5, R5-M1).
+func RunMeasuringHeld(ctx context.Context, in Input) (Report, uint64, error) {
+	var a analyzer
+	var held uint64
+	report, _, err := a.runListening(ctx, in, hearing{onWalked: func() {
+		var stats runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&stats)
+		held = stats.HeapAlloc
+	}})
+	return report, held, err
 }

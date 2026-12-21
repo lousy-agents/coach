@@ -15,15 +15,17 @@ var (
 	errNilFS          = fmt.Errorf("%w: FS is nil", ErrInvalidInput)
 	errCustomRules    = fmt.Errorf("%w: custom rules are not supported yet", ErrInvalidInput)
 	errScopedRun      = fmt.Errorf("%w: scoped runs (Paths) are not supported yet", ErrInvalidInput)
-	errIgnoreSettings = fmt.Errorf("%w: ignore settings are not supported yet", ErrInvalidInput)
+	errIgnoreSettings = fmt.Errorf("%w: invalid ignore settings", ErrInvalidInput)
 	errNegativeLimit  = fmt.Errorf("%w: a limit is negative", ErrInvalidInput)
 	errRootInvalid    = fmt.Errorf("%w: FS calls its root invalid", ErrInvalidInput)
 	errFSPanicked     = fmt.Errorf("%w: FS panicked", ErrInvalidInput)
+	errMatcherPanic   = fmt.Errorf("%w: ignore matcher panicked", ErrInvalidInput)
 )
 
 // invalidInputReasons are the only reasons Run gives with ErrInvalidInput.
 var invalidInputReasons = []error{
 	errNilFS, errCustomRules, errScopedRun, errIgnoreSettings, errNegativeLimit, errRootInvalid, errFSPanicked,
+	errMatcherPanic,
 }
 
 // publicError is the error Run returns for err, which fromContext marks as the context's own: nil, the context's

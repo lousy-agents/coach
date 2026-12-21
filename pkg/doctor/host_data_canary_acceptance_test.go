@@ -55,6 +55,15 @@ var _ = Describe("No host data an FS hands out reaches a report or Run's error (
 		})
 	})
 
+	When("the caller's ignore matcher panics with a value that holds the canary", func() {
+		It("returns ErrInvalidInput with a constant reason and no panic value", func() {
+			_, err := doctor.Run(context.Background(), doctor.Input{FS: canaryTree(), Ignore: doctor.IgnoreInput{Matcher: panickingMatcher{}}})
+
+			Expect(err).To(MatchError(doctor.ErrInvalidInput))
+			Expect(err.Error()).NotTo(ContainSubstring(canary))
+		})
+	})
+
 	When("the FS panics with a value that holds the canary", func() {
 		It("returns ErrInvalidInput with a constant reason and no panic value", func() {
 			_, err := doctor.Run(context.Background(), doctor.Input{FS: panickingCanaryFS{ReadLinkFS: canaryTree()}})
