@@ -29,7 +29,7 @@ func (c *patternCompiler) nextToken(i int) (wildToken, int) {
 }
 
 func (c *patternCompiler) bracket(i int) (wildToken, int) {
-	set, end, ok := compileBracket(c.text, i+1, c.read)
+	set, end, ok := compileBracket(c.text, i+1, c.read, c.chargeTo)
 	if !ok {
 		return wildToken{kind: wildBroken}, end
 	}

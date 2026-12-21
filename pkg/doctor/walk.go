@@ -57,8 +57,16 @@ type walker struct {
 	ignoreNoticed map[string]bool
 	// opened holds the result of each real file the run opened, so a check that opens the same file reuses it.
 	opened map[string]error
-	// fileNoticed holds each path that already has an unreadable-file notice.
+	// fileNoticed holds each path whose .gitignore already got an unreadable-file notice or a max_file_bytes
+	// limit-reached notice, so the agent-file check gives it no second one.
 	fileNoticed map[string]bool
+	// texts holds what the run read from each real agent file, so none is read or parsed twice (consensus panel Q16).
+	texts map[string]agentText
+	// applyTo gathers facts.apply_to, in path order; applyToBytes counts its bytes against max_apply_to_bytes, and
+	// applyToCut is set once an entry was left out.
+	applyTo      []ApplyToFact
+	applyToBytes int64
+	applyToCut   bool
 }
 
 // walkedFile is a file the walk admitted. A harness loads it at path, and it is read at real, the same file with every
@@ -87,7 +95,7 @@ func newWalker(ctx context.Context, fsys fs.FS, limits Limits, spec specData) *w
 		dirs: map[string]*realDir{}, known: map[string]pathFact{}, linkTexts: map[string]string{},
 		resolved: map[string]linkTarget{}, dirParts: map[dirPartKey]dirPart{}, copies: newCopyState(), paths: newPathNodes(),
 		contexts: newAgentContexts(spec), ignoreFiles: map[string]ignoreFile{}, opened: map[string]error{},
-		fileNoticed: map[string]bool{}, ignoreNoticed: map[string]bool{}, nextCheck: stepsBetweenChecks,
+		texts: map[string]agentText{}, fileNoticed: map[string]bool{}, ignoreNoticed: map[string]bool{}, nextCheck: stepsBetweenChecks,
 	}
 }
 

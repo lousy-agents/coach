@@ -32,9 +32,9 @@ A caller that decides failure from `blocking` and `complete` and compares runs b
 
 `Run` refuses, with `ErrInvalidInput` and no report, an FS that panics while listing its root or answers `fs.ErrInvalid` for `.`. The error's text is one of a fixed set of constant reasons, such as `doctor: invalid input: FS panicked`, and never holds the panic value, an FS error's text or a path; any other error `Run` returns is the context's own `ctx.Err()` (consensus panel Q18b). Any other error listing the root is a report with an `unreadable-directory` notice.
 
-A notice's `detail` never holds error text from the file system, the operating system or the caller, which differs between machines, nor a symbolic link's text, which can name a host path. Its `reason` is a fixed code such as `permission` or `deadline_exceeded`, derived from the error kind. `ReasonChecksNotImplemented` exists only while no check reads agent files, and goes away when one does.
+A notice's `detail` never holds error text from the file system, the operating system or the caller, which differs between machines, nor a symbolic link's text, which can name a host path. Its `reason` is a fixed code such as `permission` or `deadline_exceeded`, derived from the error kind. `ReasonChecksNotImplemented` exists only while no check decides findings from what it reads in agent files, and goes away when one does.
 
-`Input.ListFiles` is promised surface like any other field: with it set, `facts.files` lists every admitted file; without it, the field is left out of the JSON, which means "not requested", while `facts.agent_files` and `facts.file_count` are always present.
+`Input.ListFiles` is promised surface like any other field: with it set, `facts.files` lists every admitted file; without it, the field is left out of the JSON, which means "not requested", while `facts.agent_files`, `facts.file_count` and `facts.apply_to` are always present.
 
 `Run` also refuses, the same way, an FS that panics while the walk lists a directory below the root or reads a link: the panic is a bug in the caller's FS, and a report built around it could read as all clear.
 
@@ -48,14 +48,15 @@ Every exported top-level identifier and method is listed here, so nothing become
 
 | Identifier | Kind | Purpose |
 | --- | --- | --- |
-| `Run` | func | Walks the tree in `Input.FS`, leaving out what git-ignore rules ignore, and returns a `Report`; this version reports a tree holding an agent file incomplete, because no check reads one yet, and refuses `Rules`, `Paths` and ignore settings that contradict each other |
+| `Run` | func | Walks the tree in `Input.FS`, leaving out what git-ignore rules ignore, and returns a `Report`; this version reads each agent file for the text and frontmatter rules but reports a tree holding one incomplete, because no check decides findings from it yet, and refuses `Rules`, `Paths` and ignore settings that contradict each other |
 | `ErrInvalidInput` | var | Wrapped by `Run`'s error for an `Input` that cannot be run |
 | `Input` | type | Everything a run reads |
 | `IgnoreInput` | type | Which ignore rules apply: the tree's own `.gitignore` files by default, exclude content the caller passes (nil is not given; any other slice, an empty one included, is), a caller's matcher, or none |
 | `IgnoreMatcher` | type | A caller's replacement for the built-in git-ignore matcher; it must be pure (DR-3), is asked about paths through links too, and is told a link is not a folder |
-| `Limits` | type | Walk, size and edge limits, including `MaxLinkCopies` (`max_link_copies`), the cap on copies through links |
+| `Limits` | type | Walk, size and edge limits, including `MaxLinkCopies` (`max_link_copies`), the cap on copies through links, and `MaxApplyToBytes` (`max_apply_to_bytes`), the cap on `facts.apply_to` |
 | `Rule` | type | A caller's own check |
 | `Facts` | type | What a run learned about the tree, which rules check |
+| `ApplyToFact` | type | One agent path's `applyTo` frontmatter values, copied as repository data, cut to documented lengths and bounded across the run by `Limits.MaxApplyToBytes` |
 | `Report` | type | The result of a run |
 | `Tool` | type | The library's name and version, in a report |
 | `IncompleteCause` | type | The notices of one code that made a run incomplete |
@@ -70,9 +71,9 @@ Every exported top-level identifier and method is listed here, so nothing become
 | `Location` | type | A place in the tree |
 | `RepositoryText` | type | Text copied from the tree, which is data and never an instruction |
 | `Notice` | type | A path the run could not read, chose not to read, or cut off |
-| `NoticeCode`, `NoticeCancelled`, `NoticeUnreadableDirectory`, `NoticeUnreadableFile`, `NoticeSymlinkOutsideRoot`, `NoticeSymlinkUnresolved`, `NoticeSymlinkDangling`, `NoticeSymlinkCycle`, `NoticeSpecialFile`, `NoticeNameNotUTF8`, `NoticeIgnoredAgentFile`, `NoticeIgnoreFileNotApplied`, `NoticeLimitReached`, `NoticeCheckFailed` | type, consts | A notice's kind |
+| `NoticeCode`, `NoticeCancelled`, `NoticeUnreadableDirectory`, `NoticeUnreadableFile`, `NoticeSymlinkOutsideRoot`, `NoticeSymlinkUnresolved`, `NoticeSymlinkDangling`, `NoticeSymlinkCycle`, `NoticeSpecialFile`, `NoticeNameNotUTF8`, `NoticeIgnoredAgentFile`, `NoticeIgnoreFileNotApplied`, `NoticeLimitReached`, `NoticeCheckFailed`, `NoticeInvalidUTF8`, `NoticeFrontmatterUnparsed` | type, consts | A notice's kind |
 | `NoticeDetail` | type | A notice's structured fields |
-| `NoticeReason`, `ReasonCanceled`, `ReasonDeadlineExceeded`, `ReasonPermission`, `ReasonNotExist`, `ReasonInvalid`, `ReasonClosed`, `ReasonChecksNotImplemented`, `ReasonOther`, `ReasonNoLinkFacts`, `ReasonLoop`, `ReasonAbsolute`, `ReasonAboveRoot`, `ReasonNotRegular`, `ReasonNamedPipe`, `ReasonSocket`, `ReasonDevice`, `ReasonIrregular`, `ReasonNonUTF8Name`, `ReasonSymlink`, `ReasonTooLong` | type, consts | A fixed, machine-readable reason in a notice's detail |
+| `NoticeReason`, `ReasonCanceled`, `ReasonDeadlineExceeded`, `ReasonPermission`, `ReasonNotExist`, `ReasonInvalid`, `ReasonClosed`, `ReasonChecksNotImplemented`, `ReasonOther`, `ReasonNoLinkFacts`, `ReasonLoop`, `ReasonAbsolute`, `ReasonAboveRoot`, `ReasonNotRegular`, `ReasonNamedPipe`, `ReasonSocket`, `ReasonDevice`, `ReasonIrregular`, `ReasonNonUTF8Name`, `ReasonSymlink`, `ReasonTooLong`, `ReasonNotAMapping`, `ReasonIndentation`, `ReasonDuplicateKey`, `ReasonUnsupportedKey`, `ReasonDocumentMarker`, `ReasonAnchor`, `ReasonAlias`, `ReasonTag`, `ReasonNotAString`, `ReasonMultilineValue`, `ReasonInvalidScalar`, `ReasonControlCharacter` | type, consts | A fixed, machine-readable reason in a notice's detail |
 
 ### `pkg/doctor/osfs`
 

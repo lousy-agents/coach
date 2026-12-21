@@ -1,0 +1,13 @@
+{
+  "description": "Frontmatter that is a list, not a mapping: frontmatter-unparsed, reason not_a_mapping, at line 2, column 1. The TypeScript doctor reads it as a frontmatter with no keys and says nothing.",
+  "min_spec_version": "0.5.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".github/instructions/ts.instructions.md",
+      "content": "---\n- src/**\n---\n"
+    }
+  ]
+}

@@ -154,3 +154,23 @@ func RunMeasuringHeld(ctx context.Context, in Input) (Report, uint64, error) {
 	}})
 	return report, held, err
 }
+
+// ApplyToEntryBytes is how many bytes the run charges an apply_to entry against max_apply_to_bytes.
+var ApplyToEntryBytes = applyToEntryBytes
+
+// LongestUncountedCompile compiles line as one .gitignore pattern and returns the most bytes the compiler read past
+// what it had counted as work when a step of that work was taken, or when it finished: how far a long token runs
+// before the run can look at its context (review round 6, R6-M1).
+func LongestUncountedCompile(line string) int {
+	var compiler *patternCompiler
+	counted, longest := 0, 0
+	read := readCounter{step: func() bool {
+		longest = max(longest, compiler.counted-counted)
+		counted = compiler.counted
+		return true
+	}}
+	rules := ignoreRules{content: line}
+	compiler = &patternCompiler{rules: &rules, sets: map[byteSet]int32{}, read: &read}
+	compiler.pattern(line, 0)
+	return max(longest, compiler.counted-counted)
+}

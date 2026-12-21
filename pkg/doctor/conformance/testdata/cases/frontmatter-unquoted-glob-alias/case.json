@@ -1,0 +1,13 @@
+{
+  "description": "An unquoted applyTo glob, applyTo: **/*.ts. In YAML a plain value starting with * is an alias, which the dialect does not support: frontmatter-unparsed, reason alias, at line 2, column 10, and the run is incomplete. The TypeScript doctor's YAML parser throws on it too and drops the frontmatter without saying so. Quoting the glob fixes it.",
+  "min_spec_version": "0.5.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".github/instructions/ts.instructions.md",
+      "content": "---\napplyTo: **/*.ts\n---\n"
+    }
+  ]
+}

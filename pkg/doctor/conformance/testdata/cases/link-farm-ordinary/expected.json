@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.4.0",
+  "spec_version": "0.5.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -26,7 +26,8 @@
       "d2/a.md",
       "d2/to0/a.md",
       "d2/to1/a.md"
-    ]
+    ],
+    "apply_to": []
   },
   "inputs": {
     "ignore_sources": [
@@ -38,7 +39,8 @@
       "max_link_copies": 5000,
       "max_file_bytes": 1048576,
       "max_edges": 256,
-      "max_ignore_bytes": 4194304
+      "max_ignore_bytes": 4194304,
+      "max_apply_to_bytes": 1048576
     },
     "link_facts": true,
     "overlay": false

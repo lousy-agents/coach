@@ -66,8 +66,8 @@ type Limits struct {
 	// A link to a folder of F files reached at L paths counts L×F. Hooks and other callers on a tight budget may lower
 	// this and MaxEntries.
 	MaxLinkCopies int `json:"max_link_copies"`
-	// MaxFileBytes is the largest file, in bytes, the run reads (1,048,576). Today that is each .gitignore, and one
-	// over the limit applies nothing and gets a limit-reached notice that marks the run incomplete. Reading and compiling
+	// MaxFileBytes is the largest file, in bytes, the run reads (1,048,576): each .gitignore and each agent file. One
+	// over the limit is not used and gets a limit-reached notice that marks the run incomplete. Reading and compiling
 	// one file includes passes over the whole of it between which the run does not look at its context, about 5 ms for
 	// each MiB, so raising this lets a run return that much later past its deadline.
 	MaxFileBytes int64 `json:"max_file_bytes"`
@@ -80,4 +80,10 @@ type Limits struct {
 	// hooks on a tight budget may lower this. The .gitignore that would take the total past it is not applied, and the
 	// walk stops there, as at MaxEntries, with a limit-reached notice that marks the run incomplete.
 	MaxIgnoreBytes int64 `json:"max_ignore_bytes"`
+	// MaxApplyToBytes is how many bytes facts.apply_to may hold (1,048,576), counted as encoding/json writes each
+	// entry, compactly, in path order. Each entry costs about its path and values again in the report, links to one file
+	// included, so hooks on a tight budget may lower this. The entry that would pass it and every one after it are
+	// written with no values and left_out set, with one limit-reached notice that marks the run incomplete; the walk
+	// and the checks go on (consensus panel round 11, Q22).
+	MaxApplyToBytes int64 `json:"max_apply_to_bytes"`
 }

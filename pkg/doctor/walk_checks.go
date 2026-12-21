@@ -1,43 +1,32 @@
 package doctor
 
 import (
-	"io/fs"
 	"slices"
 	"strings"
 )
 
-// checkAgentFiles opens each agent file the walk admitted, in path order. No check in this version reads one, so an
-// agent file that opens gets a check-failed notice: an empty list of findings must never read as all clear (DR-8).
-// One that cannot be opened gets an unreadable-file notice instead. Each real file is opened once, however many paths
-// links give it, and the result is reused at every path, a .gitignore the matcher read included (consensus panel
-// Q16); the checks that read files keep that rule. A path whose .gitignore already got its unreadable-file notice
-// gets no second one.
+// checkAgentFiles reads each agent file the walk admitted, in path order, and applies the text and frontmatter rules
+// (DR-10, docs/doctor/spec.md, "Text" and "Frontmatter"). No check in this version decides findings from what it
+// reads, so an agent file it read gets a check-failed notice: an empty list of findings must never read as all clear
+// (DR-8). One that cannot be read gets an unreadable-file notice instead, and one larger than max_file_bytes a
+// limit-reached notice. Each real file is read once, however many paths links give it, and the result is reused at
+// every path, a .gitignore the matcher read included (consensus panel Q16). A path whose .gitignore already got its
+// unreadable-file or max_file_bytes notice gets no second one. Each agent path counts as a step, a path whose file
+// was read already included, so a deadline lands inside a fan of links too (review round 2, R2-H1).
 func (w *walker) checkAgentFiles() {
 	for _, file := range w.sortedFiles() {
 		if !w.spec.isAgentFile(file.path) {
 			continue
 		}
-		err, found := w.opened[file.real]
-		if !found && !w.fsCall(func() { err = openAndClose(w.fsys, file.real) }) {
+		if !w.tick() {
 			return
 		}
-		w.opened[file.real] = err
-		switch {
-		case err != nil && w.fileNoticed[file.path]:
-		case err != nil:
-			w.notice(NoticeUnreadableFile, file.path, reasonDetail(fileErrorReason(err)))
-		default:
-			w.notice(NoticeCheckFailed, file.path, reasonDetail(ReasonChecksNotImplemented))
+		text, ok := w.agentText(file.real)
+		if !ok {
+			return
 		}
+		w.checkAgentText(file.path, text)
 	}
-}
-
-func openAndClose(fsys fs.FS, name string) error {
-	file, err := fsys.Open(name)
-	if err != nil {
-		return err
-	}
-	return file.Close()
 }
 
 // sortedFiles returns the admitted files in UTF-8 byte order of their paths, which is not the order a depth-first
@@ -51,7 +40,10 @@ func (w *walker) sortedFiles() []walkedFile {
 // facts lists the agent files the walk admitted and counts every admitted file; it lists them all only when the
 // caller asked.
 func (w *walker) facts(listFiles bool) Facts {
-	facts := Facts{AgentFiles: []string{}, FileCount: len(w.files)}
+	facts := Facts{AgentFiles: []string{}, FileCount: len(w.files), ApplyTo: w.applyTo}
+	if facts.ApplyTo == nil {
+		facts.ApplyTo = []ApplyToFact{}
+	}
 	if listFiles {
 		facts.Files = make([]string, 0, len(w.files))
 	}

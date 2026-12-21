@@ -1,0 +1,13 @@
+{
+  "description": "A key that starts with @, which YAML reserves, above applyTo: frontmatter-unparsed, reason unsupported_key, at line 2, column 1, so nothing below it is read. The TypeScript doctor's parser throws on it and drops the whole frontmatter without saying so.",
+  "min_spec_version": "0.5.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".github/instructions/ts.instructions.md",
+      "content": "---\n@owner: team\napplyTo: src/**\n---\n"
+    }
+  ]
+}

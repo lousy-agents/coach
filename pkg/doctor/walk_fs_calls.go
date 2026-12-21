@@ -22,6 +22,12 @@ func (w *walker) fsCall(call func()) bool {
 	return true
 }
 
+// contextLive reports whether the run's context is still live, for a long FS call to ask between its parts; fsCall
+// ends the run once the call returns.
+func (w *walker) contextLive() bool {
+	return w.ctx.Err() == nil
+}
+
 func (w *walker) callReturned(call func()) (returned bool) {
 	defer func() {
 		if !returned {

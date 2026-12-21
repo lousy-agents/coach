@@ -6,8 +6,10 @@ import "strings"
 // one: "!" or "^" negates it, a "]" right after the opening is literal, "a-z" is a byte range, "\" escapes, and
 // "[:name:]" is a character class. It returns the token and where the pattern goes on after the closing "]". A
 // bracket that never closes, or names a class git does not know, reports false, and compiles to wildBroken, which ends
-// a match.
-func compileBracket(text string, p int, read *readCounter) (byteSet, int, bool) {
+// a match. It passes progress the end of each element it has read, so a bracket as long as the file counts its bytes
+// as work as it goes, not only once it closes; it stops, as at a bracket that never closes, when progress reports
+// false (review round 3; CI on PR 1408 saw a half-million "[:" bracket go 117 ms without a look at the context).
+func compileBracket(text string, p int, read *readCounter, progress func(int) bool) (byteSet, int, bool) {
 	b := bracketCompiler{text: text, failedClassAt: -1, read: read}
 	pch := byteAt(text, p)
 	negated := pch == '!' || pch == '^'
@@ -16,7 +18,7 @@ func compileBracket(text string, p int, read *readCounter) (byteSet, int, bool) 
 	}
 	for {
 		var ok bool
-		if p, ok = b.element(p); !ok {
+		if p, ok = b.element(p); !ok || !progress(p) {
 			return byteSet{}, len(text), false
 		}
 		p++

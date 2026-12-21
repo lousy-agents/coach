@@ -23,6 +23,13 @@ type NoticeDetail struct {
 	Value int64 `json:"value,omitempty"`
 	// Count is how many entries a name-not-utf8 notice stands for.
 	Count int `json:"count,omitempty"`
+	// Line and Column place an invalid-utf8 or frontmatter-unparsed notice in its file: the 1-based line, and the
+	// 1-based byte column within it, counted after a leading UTF-8 BOM is dropped (docs/doctor/spec.md, "Text").
+	Line   int `json:"line,omitempty"`
+	Column int `json:"column,omitempty"`
+	// Fix says, in fixed words, how to fix the file, where one fix fits every case of the reason, as quoting does for
+	// a frontmatter-unparsed notice with reason alias.
+	Fix string `json:"fix,omitempty"`
 }
 
 // NoticeCode names the kind of a notice. docs/doctor/spec.md lists each code with its fixed Incomplete value.
@@ -72,8 +79,18 @@ const (
 	// NoticeLimitReached marks where a limit cut the run off. Its detail names the limit and its value.
 	NoticeLimitReached NoticeCode = "limit-reached"
 	// NoticeCheckFailed marks a check that could not decide its result. Reason checks_not_implemented: the path is
-	// an agent file and this version of the library has no check that reads it.
+	// an agent file and this version of the library has no check that decides findings from its content.
 	NoticeCheckFailed NoticeCode = "check-failed"
+	// NoticeInvalidUTF8 marks an agent file whose content is not valid UTF-8. The run still reads it, and replaces
+	// each invalid byte with U+FFFD only in the strings it copies into the report, so the notice does not mark the run
+	// incomplete. Its detail places the first invalid byte.
+	NoticeInvalidUTF8 NoticeCode = "invalid-utf8"
+	// NoticeFrontmatterUnparsed marks an agent file whose frontmatter does not parse under the library's dialect
+	// (docs/doctor/spec.md, "Frontmatter"). The run reads none of its keys, so the notice marks the run incomplete. Its
+	// detail places the first point that does not parse and gives a reason: not_a_mapping, indentation,
+	// duplicate_key, unsupported_key, document_marker, anchor, alias, tag, not_a_string, multiline_value,
+	// invalid_scalar or control_character.
+	NoticeFrontmatterUnparsed NoticeCode = "frontmatter-unparsed"
 )
 
 // NoticeReason is a fixed, machine-readable reason, derived with errors.Is and never copied from an error's text.
@@ -109,6 +126,34 @@ const (
 	ReasonSymlink NoticeReason = "symlink"
 	// ReasonTooLong: following the link would read more than 4096 bytes of link text, as Linux's PATH_MAX bounds.
 	ReasonTooLong NoticeReason = "too_long"
+	// ReasonNotAMapping: a line at the frontmatter's left margin is not a key and its colon, or the frontmatter starts
+	// with something other than a key.
+	ReasonNotAMapping NoticeReason = "not_a_mapping"
+	// ReasonIndentation: a key line is indented, or a tab indents a value the library reads.
+	ReasonIndentation NoticeReason = "indentation"
+	// ReasonDuplicateKey: a key appears twice at the top of the frontmatter.
+	ReasonDuplicateKey NoticeReason = "duplicate_key"
+	// ReasonUnsupportedKey: a key is quoted, complex (?), the merge key <<, or starts with a character YAML reserves or
+	// does not let a plain key start with.
+	ReasonUnsupportedKey NoticeReason = "unsupported_key"
+	// ReasonDocumentMarker: a ... or % line, or a closing --- line with text after it.
+	ReasonDocumentMarker NoticeReason = "document_marker"
+	// ReasonAnchor, ReasonAlias and ReasonTag: a value the library reads carries an anchor (&), is an alias (*), or
+	// carries a tag (!). An unquoted applyTo: **/*.ts is an alias in YAML, so quote it.
+	ReasonAnchor NoticeReason = "anchor"
+	ReasonAlias  NoticeReason = "alias"
+	ReasonTag    NoticeReason = "tag"
+	// ReasonNotAString: a value the library reads is a mapping, a nested list, a list item that is empty or null, or a
+	// boolean or number.
+	ReasonNotAString NoticeReason = "not_a_string"
+	// ReasonMultilineValue: a value the library reads spans lines, as a block scalar, a folded plain or quoted scalar,
+	// or a flow list left open, does.
+	ReasonMultilineValue NoticeReason = "multiline_value"
+	// ReasonInvalidScalar: a value the library reads is malformed: an unknown escape, text after a closing quote, a
+	// reserved first character, or an empty item in a flow list.
+	ReasonInvalidScalar NoticeReason = "invalid_scalar"
+	// ReasonControlCharacter: a line the library reads holds a control character other than a tab, such as a lone CR.
+	ReasonControlCharacter NoticeReason = "control_character"
 )
 
 // noticeMarksIncomplete fixes, per code, whether a notice marks the run incomplete (DR-8): only a notice that can
@@ -128,6 +173,8 @@ var noticeMarksIncomplete = map[NoticeCode]bool{
 	NoticeIgnoreFileNotApplied: false,
 	NoticeLimitReached:         true,
 	NoticeCheckFailed:          true,
+	NoticeInvalidUTF8:          false,
+	NoticeFrontmatterUnparsed:  true,
 }
 
 func newNotice(code NoticeCode, path string, detail NoticeDetail) Notice {

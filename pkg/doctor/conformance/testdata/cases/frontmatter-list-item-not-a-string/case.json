@@ -1,0 +1,13 @@
+{
+  "description": "A block list whose second item is a number: frontmatter-unparsed, reason not_a_string, at line 4, column 3. The TypeScript doctor keeps the strings and drops the number without saying so.",
+  "min_spec_version": "0.5.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".github/instructions/ts.instructions.md",
+      "content": "---\napplyTo:\n- src\n- 1\n---\n"
+    }
+  ]
+}
