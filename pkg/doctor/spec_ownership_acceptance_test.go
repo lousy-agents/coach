@@ -18,6 +18,7 @@ var _ = Describe("which harness a file belongs to, as the spec documents it (AC-
 	DescribeTable("a file's harness",
 		func(file, owner string) {
 			Expect(specOwner(spec, file)).To(Equal(owner))
+			Expect(doctor.HarnessOf(file)).To(Equal(owner), "the library decides as the spec documents")
 		},
 		Entry("a root CLAUDE.md belongs to claude", "CLAUDE.md", "claude"),
 		Entry("a Claude memory file inside a Copilot skill belongs to claude",

@@ -5,16 +5,23 @@ import (
 	"strings"
 )
 
-// checkAgentFiles reads each agent file the walk admitted, in path order, and applies the text and frontmatter rules
-// (DR-10, docs/doctor/spec.md, "Text" and "Frontmatter"). No check in this version decides findings from what it
-// reads, so an agent file it read gets a check-failed notice: an empty list of findings must never read as all clear
-// (DR-8). One that cannot be read gets an unreadable-file notice instead, and one larger than max_file_bytes a
-// limit-reached notice. Each real file is read once, however many paths links give it, and the result is reused at
-// every path, a .gitignore the matcher read included (consensus panel Q16). A path whose .gitignore already got its
-// unreadable-file or max_file_bytes notice gets no second one. Each agent path counts as a step, a path whose file
-// was read already included, so a deadline lands inside a fan of links too (review round 2, R2-H1).
+// checkAgentFiles runs the import checks, then reads each agent file the walk admitted, in path order, and applies
+// the text and frontmatter rules (DR-10, docs/doctor/spec.md, "Text", "Frontmatter" and "Imports"). The import checks
+// read the files Claude Code loads and the files they import; an agent file no check reads gets a check-failed
+// notice: an empty list of findings must never read as all clear (DR-8). One that cannot be read gets an
+// unreadable-file notice instead, and one larger than max_file_bytes a limit-reached notice. Each real file is read
+// once, however many paths links give it, and the result is reused at every path, a .gitignore the matcher read
+// included (consensus panel Q16). A path whose .gitignore already got its unreadable-file or max_file_bytes notice gets
+// no second one. Each agent path counts as a step, a path whose file was read already included, so a deadline lands
+// inside a fan of links too (review round 2, R2-H1).
 func (w *walker) checkAgentFiles() {
-	for _, file := range w.sortedFiles() {
+	files := w.sortedFiles()
+	w.noteAgentReals(files)
+	w.checkImports(files)
+	if w.err != nil {
+		return
+	}
+	for _, file := range files {
 		if !w.spec.isAgentFile(file.path) {
 			continue
 		}
@@ -40,7 +47,7 @@ func (w *walker) sortedFiles() []walkedFile {
 // facts lists the agent files the walk admitted and counts every admitted file; it lists them all only when the
 // caller asked.
 func (w *walker) facts(listFiles bool) Facts {
-	facts := Facts{AgentFiles: []string{}, FileCount: len(w.files), ApplyTo: w.applyTo}
+	facts := Facts{AgentFiles: []string{}, FileCount: len(w.files), ApplyTo: w.applyTo, Edges: w.importFacts()}
 	if facts.ApplyTo == nil {
 		facts.ApplyTo = []ApplyToFact{}
 	}

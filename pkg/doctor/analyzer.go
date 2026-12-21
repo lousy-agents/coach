@@ -3,6 +3,7 @@ package doctor
 import (
 	"context"
 	"io/fs"
+	"slices"
 )
 
 const (
@@ -53,6 +54,7 @@ func (a *analyzer) runListening(ctx context.Context, in Input, hear hearing) (Re
 	w.ignore = newIgnoreState(in.Ignore, w.step)
 	w.ignore.onVerdict = hear.onVerdict
 	w.walkTree()
+	w.walkIncomplete = w.err != nil || slices.ContainsFunc(w.notices, func(notice Notice) bool { return notice.Incomplete })
 	if w.err == nil {
 		w.checkAgentFiles()
 	}
@@ -71,6 +73,8 @@ func finishReport(report Report, w *walker, listFiles bool) (Report, error) {
 	}
 	report.Facts = w.facts(listFiles)
 	report.Notices = append(report.Notices, w.notices...)
+	report.Notices = append(report.Notices, w.imports.notices...)
+	report.Findings = w.findings()
 	if w.err != nil {
 		report.Notices = append(report.Notices, cancelledNotice(w.err))
 	}
@@ -89,7 +93,7 @@ func newReport(in Input, spec specData) Report {
 		Scope:            Scope{Mode: ScopeFull, Paths: []string{}, RulesSkipped: []string{}},
 		Findings:         []Finding{},
 		Notices:          []Notice{},
-		Facts:            Facts{AgentFiles: []string{}, ApplyTo: []ApplyToFact{}},
+		Facts:            Facts{AgentFiles: []string{}, ApplyTo: []ApplyToFact{}, Edges: []Edge{}},
 		Inputs: Inputs{
 			IgnoreSources: ignoreSources(in.Ignore),
 			Limits:        appliedLimits(in.Limits, spec.Limits.Defaults),

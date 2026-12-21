@@ -174,3 +174,7 @@ func LongestUncountedCompile(line string) int {
 	compiler.pattern(line, 0)
 	return max(longest, compiler.counted-counted)
 }
+
+// HarnessOf is the library's own answer to which harness a file belongs to, which the specs pin to the reference
+// model of the spec's rule.
+func HarnessOf(file string) string { return mustBuiltinSpec().harnessOf(file) }

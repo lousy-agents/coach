@@ -16,6 +16,8 @@ type agentText struct {
 	problem     textPosition
 	// applyToBytes is applyToValuesBytes for frontmatter.applyTo, counted once for the file (review round 2, R2-H1).
 	applyToBytes int64
+	// imports holds the file's @import tokens when the import checks read it, until they record its edges.
+	imports importTokens
 }
 
 // textPosition is a 1-based line and byte column, counted after a leading BOM (OQ-13). A line of 0 places nothing.
@@ -23,9 +25,10 @@ type textPosition struct {
 	line, column int
 }
 
-// newAgentText reads an agent file's content, which a read of at most limit+1 bytes returned with err. It calls tick
-// as it parses, and stops when tick returns false.
-func newAgentText(content []byte, err error, limit int64, tick func() bool) agentText {
+// newAgentText reads an agent file's content, which a read of at most limit+1 bytes returned with err, and, when
+// maxTokens is not negative, its first maxTokens @import tokens. It calls tick as it parses, and stops when tick
+// returns false.
+func newAgentText(content []byte, err error, limit int64, maxTokens int, tick func() bool) agentText {
 	switch {
 	case err != nil:
 		return agentText{err: err}
@@ -42,6 +45,9 @@ func newAgentText(content []byte, err error, limit int64, tick func() bool) agen
 		result.problem = positionOf(text, problem.offset)
 	}
 	result.applyToBytes = applyToValuesBytes(result.frontmatter.applyTo.values, result.frontmatter.applyTo.leftOut, false)
+	if maxTokens >= 0 {
+		result.imports = findImportTokens(text, maxTokens, tick)
+	}
 	return result
 }
 
@@ -59,12 +65,9 @@ func isMarkdownPath(path string) bool {
 // agent-file check does not open it again (consensus panel Q16).
 func (w *walker) keepAgentText(real string, content []byte, err error) {
 	if w.spec.isAgentFile(real) {
-		w.texts[real] = newAgentText(content, err, w.limits.MaxFileBytes, w.tick)
+		w.texts[real] = newAgentText(content, err, w.limits.MaxFileBytes, w.maxImportTokens(), w.tick)
 	}
 }
-
-// readBytesPerCharge is how many bytes of an agent file count as one step of the run's work.
-const readBytesPerCharge = 256
 
 // agentText returns what the run read from the real agent file real, reading it the first time a path leads to it,
 // and reports false when the run ended.
@@ -85,7 +88,7 @@ func (w *walker) agentText(real string) (agentText, bool) {
 	if !w.chargeRead(len(content)) {
 		return agentText{}, false
 	}
-	w.texts[real] = newAgentText(content, err, w.limits.MaxFileBytes, w.tick)
+	w.texts[real] = newAgentText(content, err, w.limits.MaxFileBytes, w.agentTokenLimit(), w.tick)
 	return w.texts[real], w.err == nil
 }
 

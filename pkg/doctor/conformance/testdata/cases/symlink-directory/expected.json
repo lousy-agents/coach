@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.5.0",
+  "spec_version": "0.6.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -8,7 +8,7 @@
   "incomplete_causes": [
     {
       "code": "check-failed",
-      "count": 3
+      "count": 1
     }
   ],
   "scope": {
@@ -16,27 +16,33 @@
     "paths": [],
     "rules_skipped": []
   },
-  "findings": [],
+  "findings": [
+    {
+      "rule_id": "doctor/missing-claude-md",
+      "rule_version": 1,
+      "id": "doctor/missing-claude-md:CLAUDE.md",
+      "fingerprint": "c23a658aff493d1bce5f940d37867be1",
+      "severity": "high",
+      "blocking": false,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "CLAUDE.md",
+      "subject": {
+        "text": "CLAUDE.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": ".claude/settings.json",
+        "truncated": false
+      },
+      "problem": "Claude Code is in use in this repository, but it has no project instructions to load.",
+      "remediation": "Add a CLAUDE.md at the repository's root, or an AGENTS.md, which Claude Code reads when there is no CLAUDE.md."
+    }
+  ],
   "notices": [
     {
       "code": "check-failed",
       "path": ".agents/skills/review/SKILL.md",
-      "incomplete": true,
-      "detail": {
-        "reason": "checks_not_implemented"
-      }
-    },
-    {
-      "code": "check-failed",
-      "path": ".claude/settings.json",
-      "incomplete": true,
-      "detail": {
-        "reason": "checks_not_implemented"
-      }
-    },
-    {
-      "code": "check-failed",
-      "path": ".claude/skills/review/SKILL.md",
       "incomplete": true,
       "detail": {
         "reason": "checks_not_implemented"
@@ -55,7 +61,8 @@
       ".claude/settings.json",
       ".claude/skills/review/SKILL.md"
     ],
-    "apply_to": []
+    "apply_to": [],
+    "edges": []
   },
   "inputs": {
     "ignore_sources": [

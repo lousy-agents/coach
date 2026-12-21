@@ -50,7 +50,7 @@ var _ = Describe("the conformance runner", func() {
 
 	When("a case's expected.json is deliberately wrong", func() {
 		It("fails, naming the case and each differing location as an RFC 6901 pointer", func() {
-			wrong := strings.Replace(uncheckedTreeReport, `"reason": "checks_not_implemented"`, `"reason": "permission"`, 1)
+			wrong := strings.Replace(uncheckedTreeReport, `"complete": true`, `"complete": false`, 1)
 			wrong = strings.Replace(wrong, `"max_depth": 10`, `"max_depth": 11`, 1)
 			caseDir := plantCase(casesRoot, "wrong-expected", map[string]string{
 				"case.json": oneFileCaseJSON, "repo/CLAUDE.md": "# Rules\n", "expected.json": wrong,
@@ -61,7 +61,7 @@ var _ = Describe("the conformance runner", func() {
 			Expect(result.failures).To(HaveLen(1))
 			Expect(result.failures[0]).To(HavePrefix(`case "wrong-expected" (fstest.MapFS): the report differs from expected.json`))
 			Expect(result.failures[0]).To(ContainSubstring(`at "/inputs/limits/max_depth": expected 11, got 10`))
-			Expect(result.failures[0]).To(ContainSubstring(`at "/notices/0/detail/reason": expected "permission", got "checks_not_implemented"`))
+			Expect(result.failures[0]).To(ContainSubstring(`at "/complete": expected false, got true`))
 		})
 
 		It("names a member expected.json has and the report lacks, and one the report has and expected.json lacks", func() {
@@ -181,7 +181,7 @@ var _ = Describe("the conformance runner", func() {
 				"repo/CLAUDE.md": "# Rules\n", "expected.json": uncheckedTreeReport,
 			})
 
-			expectCaseRejected(caseDir, `case "future" needs spec_version 0.10.0 or later, and the library reports 0.5.0`)
+			expectCaseRejected(caseDir, `case "future" needs spec_version 0.10.0 or later, and the library reports 0.6.0`)
 		})
 	})
 

@@ -1,0 +1,96 @@
+{
+  "spec_version": "0.6.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": false,
+  "incomplete_causes": [
+    {
+      "code": "limit-reached",
+      "count": 1
+    }
+  ],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [],
+  "notices": [
+    {
+      "code": "limit-reached",
+      "path": "CLAUDE.md",
+      "incomplete": true,
+      "detail": {
+        "limit": "max_edges",
+        "value": 2
+      }
+    }
+  ],
+  "facts": {
+    "agent_files": [
+      "CLAUDE.md"
+    ],
+    "file_count": 4,
+    "files": [
+      "CLAUDE.md",
+      "a.md",
+      "b.md",
+      "c.md"
+    ],
+    "apply_to": [],
+    "edges": [
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 1,
+          "end_column": 6
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "a.md",
+          "truncated": false
+        },
+        "to": "a.md",
+        "hop": 1,
+        "status": "ok"
+      },
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 2,
+          "end_line": 2,
+          "start_column": 1,
+          "end_column": 6
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "b.md",
+          "truncated": false
+        },
+        "to": "b.md",
+        "hop": 1,
+        "status": "ok"
+      }
+    ]
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 2,
+      "max_ignore_bytes": 4194304,
+      "max_apply_to_bytes": 1048576
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}

@@ -34,11 +34,15 @@ func (r *linkResolution) lookAt(segment string) {
 	}
 }
 
-// lookUp returns what the walk knows about a real path, asking the FS with Lstat only the first time. A FileInfo the
+// lookUp returns what the walk knows about a real path, asking the FS with Lstat only the first time, or, over an FS
+// that cannot read symbolic links, the listing of its folder. A FileInfo the
 // FS returns with no error and no value is invalid.
 func (w *walker) lookUp(real string) (pathFact, bool) {
 	if fact, found := w.known[real]; found {
 		return fact, true
+	}
+	if w.links == nil {
+		return w.listedFact(real)
 	}
 	var fact pathFact
 	if !w.fsCall(func() { fact = lstatFact(w.links, real) }) {
@@ -82,24 +86,4 @@ func (r *linkResolution) follow(real string) {
 	default:
 		r.rest, r.text = append(r.rest, r.text), textCursor{text: text}
 	}
-}
-
-// readLinkText returns a link's text, reading it from the FS only the first time. Empty text is invalid.
-func (w *walker) readLinkText(real string) (string, NoticeReason, bool) {
-	if text, found := w.linkTexts[real]; found {
-		return text, "", true
-	}
-	var text string
-	var err error
-	if !w.fsCall(func() { text, err = w.links.ReadLink(real) }) {
-		return "", "", false
-	}
-	switch {
-	case err != nil:
-		return "", fileErrorReason(err), true
-	case text == "":
-		return "", ReasonInvalid, true
-	}
-	w.linkTexts[real] = text
-	return text, "", true
 }

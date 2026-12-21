@@ -52,6 +52,23 @@ func canaryTextTree() fstest.MapFS {
 	}
 }
 
+// canaryImportTree holds a CLAUDE.md whose imports reach a link out of the root, a dangling link, a file the canary FS
+// fails to open, a folder it fails to look at, a file larger than the run's 256-byte max_file_bytes, and, through a
+// link whose text holds the canary on the way, a file that imports a missing one.
+func canaryImportTree() fstest.MapFS {
+	return fstest.MapFS{
+		"CLAUDE.md":                        {Data: []byte("@out.md\n@dangling.md\n@locked.md\n@deep/x.md\n@big.md\n@via.md\n")},
+		"out.md":                           link("../" + canary + "/x.md"),
+		"dangling.md":                      link(canary + "-missing"),
+		"locked.md":                        {Data: []byte("@gone.md\n")},
+		"deep/x.md":                        {},
+		"big.md":                           {Data: []byte(strings.Repeat("x", 300))},
+		"node_modules/" + canary + "/keep": {},
+		"via.md":                           link("node_modules/" + canary + "/../../target.md"),
+		"target.md":                        {Data: []byte("@gone.md\n")},
+	}
+}
+
 // canaryFailing fails the listing of locked, reading one link's text, one Lstat, opening, statting, reading and closing
 // agent files, and opening a .gitignore, each with an error that holds the canary.
 var canaryFailing = map[string]bool{

@@ -48,7 +48,7 @@ Every exported top-level identifier and method is listed here, so nothing become
 
 | Identifier | Kind | Purpose |
 | --- | --- | --- |
-| `Run` | func | Walks the tree in `Input.FS`, leaving out what git-ignore rules ignore, and returns a `Report`; this version reads each agent file for the text and frontmatter rules but reports a tree holding one incomplete, because no check decides findings from it yet, and refuses `Rules`, `Paths` and ignore settings that contradict each other |
+| `Run` | func | Walks the tree in `Input.FS`, leaving out what git-ignore rules ignore, and returns a `Report`; this version follows the Claude @imports of the files Claude Code loads, runs the import and presence rules, reads each agent file for the text and frontmatter rules, reports a tree holding an agent file no check reads yet incomplete, and refuses `Rules`, `Paths` and ignore settings that contradict each other |
 | `ErrInvalidInput` | var | Wrapped by `Run`'s error for an `Input` that cannot be run |
 | `Input` | type | Everything a run reads |
 | `IgnoreInput` | type | Which ignore rules apply: the tree's own `.gitignore` files by default, exclude content the caller passes (nil is not given; any other slice, an empty one included, is), a caller's matcher, or none |
@@ -56,6 +56,8 @@ Every exported top-level identifier and method is listed here, so nothing become
 | `Limits` | type | Walk, size and edge limits, including `MaxLinkCopies` (`max_link_copies`), the cap on copies through links, and `MaxApplyToBytes` (`max_apply_to_bytes`), the cap on `facts.apply_to` |
 | `Rule` | type | A caller's own check |
 | `Facts` | type | What a run learned about the tree, which rules check |
+| `Edge` | type | One Claude @import the run followed: where it is, its target as repository data, how many hops below a file Claude Code loads, and what it leads to |
+| `EdgeStatus`, `EdgeOK`, `EdgeMissingTarget`, `EdgeNotRegular`, `EdgeTooLarge`, `EdgeUnreadable`, `EdgeHome`, `EdgeAbsolute`, `EdgePathTraversal`, `EdgeSymlinkOutside`, `EdgeTooDeep` | type, consts | What an import's target is |
 | `ApplyToFact` | type | One agent path's `applyTo` frontmatter values, copied as repository data, cut to documented lengths and bounded across the run by `Limits.MaxApplyToBytes` |
 | `Report` | type | The result of a run |
 | `Tool` | type | The library's name and version, in a report |
@@ -67,7 +69,7 @@ Every exported top-level identifier and method is listed here, so nothing become
 | `Severity`, `SeverityCritical`, `SeverityHigh`, `SeverityMedium`, `SeverityLow`, `SeverityInfo` | type, consts | A finding's severity |
 | `Confidence`, `ConfidenceHigh`, `ConfidenceMedium`, `ConfidenceLow` | type, consts | How sure a rule is |
 | `Basis`, `BasisDeterministic`, `BasisHeuristic` | type, consts | How a rule reached its finding |
-| `Range` | type | A 1-based span of lines |
+| `Range` | type | A 1-based span of lines, with 1-based byte columns when it places text within them |
 | `Location` | type | A place in the tree |
 | `RepositoryText` | type | Text copied from the tree, which is data and never an instruction |
 | `Notice` | type | A path the run could not read, chose not to read, or cut off |

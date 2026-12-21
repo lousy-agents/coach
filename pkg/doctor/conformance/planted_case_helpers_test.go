@@ -45,66 +45,13 @@ const emptyTreeCaseJSON = `{
 }
 `
 
-// uncheckedTreeReport is the report, as the runner encodes it, of a tree holding only CLAUDE.md, an agent file that
-// this version of the library cannot check yet.
-const uncheckedTreeReport = `{
-  "spec_version": "0.5.0",
-  "tool": {
-    "name": "doctor",
-    "version": "0.1.0"
-  },
-  "complete": false,
-  "incomplete_causes": [
-    {
-      "code": "check-failed",
-      "count": 1
-    }
-  ],
-  "scope": {
-    "mode": "full",
-    "paths": [],
-    "rules_skipped": []
-  },
-  "findings": [],
-  "notices": [
-    {
-      "code": "check-failed",
-      "path": "CLAUDE.md",
-      "incomplete": true,
-      "detail": {
-        "reason": "checks_not_implemented"
-      }
-    }
-  ],
-  "facts": {
-    "agent_files": [
-      "CLAUDE.md"
-    ],
-    "file_count": 1,
-    "apply_to": []
-  },
-  "inputs": {
-    "ignore_sources": [
-      "gitignore_files"
-    ],
-    "limits": {
-      "max_depth": 10,
-      "max_entries": 200000,
-      "max_link_copies": 5000,
-      "max_file_bytes": 1048576,
-      "max_edges": 256,
-      "max_ignore_bytes": 4194304,
-      "max_apply_to_bytes": 1048576
-    },
-    "link_facts": true,
-    "overlay": false
-  }
-}
-`
+// uncheckedTreeReport is the report, as the runner encodes it, of a tree holding only CLAUDE.md, an agent file the
+// import checks read and find nothing in.
+var uncheckedTreeReport = walkedTreeReport([]string{"CLAUDE.md"})
 
 // emptyTreeReport is the report, as the runner encodes it, of an empty tree.
 const emptyTreeReport = `{
-  "spec_version": "0.5.0",
+  "spec_version": "0.6.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -121,7 +68,8 @@ const emptyTreeReport = `{
   "facts": {
     "agent_files": [],
     "file_count": 0,
-    "apply_to": []
+    "apply_to": [],
+    "edges": []
   },
   "inputs": {
     "ignore_sources": [
@@ -144,15 +92,16 @@ const emptyTreeReport = `{
 
 // walkedTreeReport is the report, as the runner encodes it, of a tree whose walk admitted files and met notices, in
 // that order, under the default limits, without the list of files. The planted trees' only agent files are named
-// CLAUDE.md or AGENTS.md. Specs build it while Ginkgo builds its tree, before any assertion may run,
+// CLAUDE.md or AGENTS.md; a check-failed notice listed at a CLAUDE.md is left out, since the import checks read it. Specs build it while Ginkgo builds its tree, before any assertion may run,
 // so an encoding error panics.
 func walkedTreeReport(files []string, notices ...doctor.Notice) string {
+	notices = withoutClaudePlaceholders(notices)
 	causes := incompleteCauses(notices)
 	report := doctor.Report{
-		SpecVersion: "0.5.0", Tool: doctor.Tool{Name: "doctor", Version: "0.1.0"},
+		SpecVersion: "0.6.0", Tool: doctor.Tool{Name: "doctor", Version: "0.1.0"},
 		Complete: len(causes) == 0, IncompleteCauses: causes,
 		Scope:    doctor.Scope{Mode: doctor.ScopeFull, Paths: []string{}, RulesSkipped: []string{}},
-		Findings: []doctor.Finding{}, Notices: append([]doctor.Notice{}, notices...), Facts: doctor.Facts{AgentFiles: plantedAgentFiles(files), FileCount: len(files), ApplyTo: []doctor.ApplyToFact{}},
+		Findings: []doctor.Finding{}, Notices: append([]doctor.Notice{}, notices...), Facts: doctor.Facts{AgentFiles: plantedAgentFiles(files), FileCount: len(files), ApplyTo: []doctor.ApplyToFact{}, Edges: []doctor.Edge{}},
 		Inputs: doctor.Inputs{
 			IgnoreSources: []string{"gitignore_files"},
 			Limits:        doctor.Limits{MaxDepth: 10, MaxEntries: 200000, MaxLinkCopies: 5000, MaxFileBytes: 1048576, MaxEdges: 256, MaxIgnoreBytes: 4194304, MaxApplyToBytes: 1048576},
@@ -164,6 +113,17 @@ func walkedTreeReport(files []string, notices ...doctor.Notice) string {
 		panic(err)
 	}
 	return string(body)
+}
+
+func withoutClaudePlaceholders(notices []doctor.Notice) []doctor.Notice {
+	kept := []doctor.Notice{}
+	for _, notice := range notices {
+		if notice.Code == doctor.NoticeCheckFailed && path.Base(notice.Path) == "CLAUDE.md" {
+			continue
+		}
+		kept = append(kept, notice)
+	}
+	return kept
 }
 
 func plantedAgentFiles(files []string) []string {

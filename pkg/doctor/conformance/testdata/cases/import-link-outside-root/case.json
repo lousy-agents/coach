@@ -1,0 +1,17 @@
+{
+  "description": "An import of shared.md, a symbolic link to a file outside the scan root: the run never follows the link out of the tree, and the import is a doctor/external-claude-import finding with status symlink-outside. The link itself gets the walk's symlink-outside-root notice, which does not mark the run incomplete.",
+  "min_spec_version": "0.6.0",
+  "input": {
+    "list_files": true
+  },
+  "requires": [
+    "symlinks"
+  ],
+  "outside_root": true,
+  "links": [
+    {
+      "path": "shared.md",
+      "target": "../outside/shared.md"
+    }
+  ]
+}

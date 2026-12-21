@@ -55,9 +55,9 @@ func (f *failingReadFile) Read(p []byte) (int, error) {
 var _ = Describe("Text rules for agent files (DR-10)", func() {
 	DescribeTable("emits one invalid-utf8 notice placing the first invalid byte, which does not mark the run incomplete (AC-6.3)",
 		func(content string, line, column int) {
-			report := runListing(doctor.Input{FS: fstest.MapFS{"CLAUDE.md": {Data: []byte(content)}}})
+			report := runListing(doctor.Input{FS: fstest.MapFS{"AGENTS.md": {Data: []byte(content)}}})
 
-			expectNotices(report, invalidUTF8At("CLAUDE.md", line, column), checkFailed("CLAUDE.md"))
+			expectNotices(report, invalidUTF8At("AGENTS.md", line, column), checkFailed("AGENTS.md"))
 			Expect(report.IncompleteCauses).To(Equal([]doctor.IncompleteCause{{Code: doctor.NoticeCheckFailed, Count: 1}}))
 		},
 		Entry("on the first line", "\xff", 1, 1),

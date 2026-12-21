@@ -1,0 +1,7 @@
+{
+  "description": "An import chain of five hops: as import-chain-four-hops, with docs/four.md one hop further down importing missing.md. That fifth hop is past max_import_hops, which Claude Code does not expand, so it is recorded in facts.edges with status too-deep, not resolved, and gives no finding; the run is complete (DR-17, AC-6.8).",
+  "min_spec_version": "0.6.0",
+  "input": {
+    "list_files": true
+  }
+}

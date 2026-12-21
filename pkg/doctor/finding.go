@@ -59,10 +59,14 @@ const (
 	BasisHeuristic     Basis = "heuristic"
 )
 
-// Range is a span of lines in a file, 1-based, with EndLine inclusive.
+// Range is a span of lines in a file, 1-based, with EndLine inclusive. Its columns, when present, are 1-based byte
+// offsets within their lines (OQ-13), with EndColumn just past the span's last byte; a range with no columns covers
+// whole lines.
 type Range struct {
-	StartLine int `json:"start_line"`
-	EndLine   int `json:"end_line"`
+	StartLine   int `json:"start_line"`
+	EndLine     int `json:"end_line"`
+	StartColumn int `json:"start_column,omitempty"`
+	EndColumn   int `json:"end_column,omitempty"`
 }
 
 // Location is a place in the tree.

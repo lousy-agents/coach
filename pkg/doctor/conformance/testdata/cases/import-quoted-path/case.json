@@ -1,0 +1,7 @@
+{
+  "description": "A token whose path starts with a quote is not an import, so @\"notes.md\" and @'notes.md' name nothing, though notes.md is missing, and the run has no finding and no edge (DR-17, AC-6.8).",
+  "min_spec_version": "0.6.0",
+  "input": {
+    "list_files": true
+  }
+}

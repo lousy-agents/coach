@@ -1,0 +1,10 @@
+{
+  "description": "max_edges 2 and three imports: the first two are recorded in facts.edges, and the third would pass the limit, so the import checks stop with one limit-reached notice at CLAUDE.md, detail.limit max_edges, which marks the run incomplete.",
+  "min_spec_version": "0.6.0",
+  "input": {
+    "list_files": true,
+    "limits": {
+      "max_edges": 2
+    }
+  }
+}

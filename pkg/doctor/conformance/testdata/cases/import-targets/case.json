@@ -1,0 +1,7 @@
+{
+  "description": "One Claude import of each kind of target: a missing file (doctor/malformed-claude-import, blocking), a directory (doctor/unread-claude-import), and a home path, an absolute path and a path that rises above the root (doctor/external-claude-import, each its own finding). The home and absolute targets are never looked at (AC-5.3). Findings come blocking first, then by severity, path and range (AC-2.6, OQ-19).",
+  "min_spec_version": "0.6.0",
+  "input": {
+    "list_files": true
+  }
+}

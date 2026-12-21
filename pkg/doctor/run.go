@@ -19,10 +19,10 @@ var ErrInvalidInput = errors.New(invalidInputText)
 // cancelled run over an FS that cannot list its root returns a cancelled report, not an invalid-input error.
 //
 // Run walks the tree as docs/doctor/spec.md ("Walk" and "Git-ignore") describes, leaving out what the ignore rules
-// in in.Ignore ignore, and reads each agent file it admits under the text and frontmatter rules ("Text" and
-// "Frontmatter"). This version has no check that decides findings from what it reads yet: it gives each agent file it
-// read a check-failed notice, so such a tree is incomplete, and it refuses Rules, Paths and ignore settings that
-// contradict each other with ErrInvalidInput.
+// in in.Ignore ignore, follows the Claude @imports of the files Claude Code loads ("Imports"), reads each agent file it
+// admits under the text and frontmatter rules ("Text" and "Frontmatter"), and reports what the built-in rules find
+// ("Findings"). An agent file no check in this version reads gets a check-failed notice, so such a tree is
+// incomplete, and Run refuses Rules, Paths and ignore settings that contradict each other with ErrInvalidInput.
 //
 // Run panics only if the library's own embedded spec data is invalid, a defect its tests prevent; never because of
 // Input or the tree.

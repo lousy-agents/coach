@@ -1,0 +1,79 @@
+{
+  "spec_version": "0.6.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": false,
+  "incomplete_causes": [
+    {
+      "code": "check-failed",
+      "count": 1
+    }
+  ],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [
+    {
+      "rule_id": "doctor/missing-agents-md",
+      "rule_version": 1,
+      "id": "doctor/missing-agents-md:AGENTS.md",
+      "fingerprint": "f833aa468a5c8dfae72f0ab3447b9be9",
+      "severity": "high",
+      "blocking": false,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "AGENTS.md",
+      "subject": {
+        "text": "AGENTS.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": ".codex/config.toml",
+        "truncated": false
+      },
+      "problem": "OpenAI Codex is in use in this repository, but there is no AGENTS.md or AGENTS.override.md at the root for it to load.",
+      "remediation": "Add an AGENTS.md at the repository's root."
+    }
+  ],
+  "notices": [
+    {
+      "code": "check-failed",
+      "path": ".codex/config.toml",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    }
+  ],
+  "facts": {
+    "agent_files": [
+      ".codex/config.toml"
+    ],
+    "file_count": 1,
+    "files": [
+      ".codex/config.toml"
+    ],
+    "apply_to": [],
+    "edges": []
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304,
+      "max_apply_to_bytes": 1048576
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}

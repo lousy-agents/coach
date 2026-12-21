@@ -1,0 +1,7 @@
+{
+  "description": "In the middle of a line only a path prefix marks a token as a path: See @./guide.md is an import of a missing file, while ping @reviewer and read @notes.md, which name nothing, are prose and give nothing, as Claude Code leaves them alone (DR-17, AC-6.8).",
+  "min_spec_version": "0.6.0",
+  "input": {
+    "list_files": true
+  }
+}

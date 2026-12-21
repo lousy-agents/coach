@@ -1,15 +1,11 @@
 {
-  "spec_version": "0.5.0",
+  "spec_version": "0.6.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
   },
   "complete": false,
   "incomplete_causes": [
-    {
-      "code": "check-failed",
-      "count": 6
-    },
     {
       "code": "limit-reached",
       "count": 1
@@ -45,54 +41,6 @@
       "code": "symlink-cycle",
       "path": ".claude/skills/d0/to1/to2/to1",
       "incomplete": false
-    },
-    {
-      "code": "check-failed",
-      "path": ".claude/skills/d0/SKILL.md",
-      "incomplete": true,
-      "detail": {
-        "reason": "checks_not_implemented"
-      }
-    },
-    {
-      "code": "check-failed",
-      "path": ".claude/skills/d0/to1/SKILL.md",
-      "incomplete": true,
-      "detail": {
-        "reason": "checks_not_implemented"
-      }
-    },
-    {
-      "code": "check-failed",
-      "path": ".claude/skills/d0/to1/to2/SKILL.md",
-      "incomplete": true,
-      "detail": {
-        "reason": "checks_not_implemented"
-      }
-    },
-    {
-      "code": "check-failed",
-      "path": ".claude/skills/d0/to2/SKILL.md",
-      "incomplete": true,
-      "detail": {
-        "reason": "checks_not_implemented"
-      }
-    },
-    {
-      "code": "check-failed",
-      "path": ".claude/skills/d1/SKILL.md",
-      "incomplete": true,
-      "detail": {
-        "reason": "checks_not_implemented"
-      }
-    },
-    {
-      "code": "check-failed",
-      "path": ".claude/skills/d2/SKILL.md",
-      "incomplete": true,
-      "detail": {
-        "reason": "checks_not_implemented"
-      }
     }
   ],
   "facts": {
@@ -113,7 +61,8 @@
       ".claude/skills/d1/SKILL.md",
       ".claude/skills/d2/SKILL.md"
     ],
-    "apply_to": []
+    "apply_to": [],
+    "edges": []
   },
   "inputs": {
     "ignore_sources": [

@@ -21,8 +21,8 @@ type criterion struct {
 	CheckMethod string          `json:"check_method"`
 	CheckArgs   json.RawMessage `json:"check_args"`
 	Source      *ruleSource     `json:"source"`
-	// Args is CheckArgs decoded for CheckMethod.
-	Args any `json:"-"`
+	// args is CheckArgs decoded for CheckMethod.
+	args checkArgs
 }
 
 type criteriaFile struct {
@@ -65,7 +65,7 @@ func decodeCriterion(c criterion, data specData) (criterion, error) {
 		func() error { return validateCriterionScope(c, data) },
 	)
 	if err == nil {
-		c.Args, err = decodeCriterionArgs(c, data)
+		c.args, err = decodeCriterionArgs(c, data)
 	}
 	if err != nil {
 		return c, fmt.Errorf("criterion %q: %w", c.ID, err)
@@ -102,10 +102,10 @@ func validateCriterionScope(c criterion, data specData) error {
 
 // decodeCriterionArgs decodes check_args for the criterion's method. Absent check_args decode as empty input and fail
 // here, naming the field.
-func decodeCriterionArgs(c criterion, data specData) (any, error) {
+func decodeCriterionArgs(c criterion, data specData) (checkArgs, error) {
 	args, err := checkArgDecoders[c.CheckMethod](c.CheckArgs, data)
 	if err != nil {
-		return nil, fmt.Errorf("check_args: %w", err)
+		return checkArgs{}, fmt.Errorf("check_args: %w", err)
 	}
 	return args, nil
 }

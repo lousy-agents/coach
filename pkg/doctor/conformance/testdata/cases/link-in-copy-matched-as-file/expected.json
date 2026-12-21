@@ -1,48 +1,18 @@
 {
-  "spec_version": "0.5.0",
+  "spec_version": "0.6.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
   },
-  "complete": false,
-  "incomplete_causes": [
-    {
-      "code": "check-failed",
-      "count": 3
-    }
-  ],
+  "complete": true,
+  "incomplete_causes": [],
   "scope": {
     "mode": "full",
     "paths": [],
     "rules_skipped": []
   },
   "findings": [],
-  "notices": [
-    {
-      "code": "check-failed",
-      "path": "docs/lib/CLAUDE.md",
-      "incomplete": true,
-      "detail": {
-        "reason": "checks_not_implemented"
-      }
-    },
-    {
-      "code": "check-failed",
-      "path": "real/CLAUDE.md",
-      "incomplete": true,
-      "detail": {
-        "reason": "checks_not_implemented"
-      }
-    },
-    {
-      "code": "check-failed",
-      "path": "shared/lib/CLAUDE.md",
-      "incomplete": true,
-      "detail": {
-        "reason": "checks_not_implemented"
-      }
-    }
-  ],
+  "notices": [],
   "facts": {
     "agent_files": [
       "docs/lib/CLAUDE.md",
@@ -57,7 +27,8 @@
       "shared/.gitignore",
       "shared/lib/CLAUDE.md"
     ],
-    "apply_to": []
+    "apply_to": [],
+    "edges": []
   },
   "inputs": {
     "ignore_sources": [

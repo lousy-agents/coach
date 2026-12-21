@@ -137,11 +137,44 @@ func limitReached(path, limit string, value int64) doctor.Notice {
 }
 
 func expectNotices(report doctor.Report, want ...doctor.Notice) {
-	if want == nil {
-		want = []doctor.Notice{}
-	}
+	want = withoutClaudePlaceholders(want)
 	Expect(report.Notices).To(Equal(want))
-	Expect(report.Findings).To(BeEmpty(), "notices are never findings (AC-3.6)")
+	for _, finding := range report.Findings {
+		Expect(finding.RuleID).NotTo(BeElementOf(noticeRuleIDs(want)), "notices are never findings (AC-3.6)")
+	}
+}
+
+// withoutClaudePlaceholders drops the check-failed notices want lists at paths Claude owns, which the import checks
+// read, so they get none (docs/doctor/spec.md, "Agent files and completeness"); specs that list each agent path's
+// placeholder keep doing so for the paths no check reads.
+func withoutClaudePlaceholders(want []doctor.Notice) []doctor.Notice {
+	spec, err := doctor.BuiltinSpec()
+	Expect(err).NotTo(HaveOccurred())
+	kept := []doctor.Notice{}
+	for _, notice := range want {
+		if notice.Code == doctor.NoticeCheckFailed && notice.Detail.Reason == doctor.ReasonChecksNotImplemented &&
+			specOwner(*spec, notice.Path) == "claude" {
+			continue
+		}
+		kept = append(kept, notice)
+	}
+	return kept
+}
+
+// claudeOwned reports a path Claude owns, whose agent file the import checks read.
+func claudeOwned(path string) bool {
+	spec, err := doctor.BuiltinSpec()
+	Expect(err).NotTo(HaveOccurred())
+	return specOwner(*spec, path) == "claude"
+}
+
+// noticeRuleIDs names each notice's code as a built-in rule id would, which no finding may carry.
+func noticeRuleIDs(notices []doctor.Notice) []string {
+	ids := []string{"doctor/"}
+	for _, notice := range notices {
+		ids = append(ids, "doctor/"+string(notice.Code))
+	}
+	return ids
 }
 
 // extraEntriesFS adds entries to one folder's listing, the root's unless at names another, that no well-behaved FS

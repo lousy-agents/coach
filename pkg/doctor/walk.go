@@ -67,6 +67,16 @@ type walker struct {
 	applyTo      []ApplyToFact
 	applyToBytes int64
 	applyToCut   bool
+	// imports is what the import checks build; withImports marks a read they make, which keeps the file's tokens, and
+	// agentReals holds the real file behind every agent path. importListings holds, for an FS that cannot read
+	// symbolic links, each folder the checks listed to look at a path, with the reason its listing failed, if it did.
+	imports        importState
+	withImports    bool
+	agentReals     map[string]bool
+	importListings map[string]NoticeReason
+	// walkIncomplete is set when the walk ended early or one of its own notices marked the run incomplete, so part of
+	// the tree may be unread.
+	walkIncomplete bool
 }
 
 // walkedFile is a file the walk admitted. A harness loads it at path, and it is read at real, the same file with every
@@ -95,7 +105,7 @@ func newWalker(ctx context.Context, fsys fs.FS, limits Limits, spec specData) *w
 		dirs: map[string]*realDir{}, known: map[string]pathFact{}, linkTexts: map[string]string{},
 		resolved: map[string]linkTarget{}, dirParts: map[dirPartKey]dirPart{}, copies: newCopyState(), paths: newPathNodes(),
 		contexts: newAgentContexts(spec), ignoreFiles: map[string]ignoreFile{}, opened: map[string]error{},
-		texts: map[string]agentText{}, fileNoticed: map[string]bool{}, ignoreNoticed: map[string]bool{}, nextCheck: stepsBetweenChecks,
+		texts: map[string]agentText{}, fileNoticed: map[string]bool{}, agentReals: map[string]bool{}, importListings: map[string]NoticeReason{}, ignoreNoticed: map[string]bool{}, nextCheck: stepsBetweenChecks,
 	}
 }
 

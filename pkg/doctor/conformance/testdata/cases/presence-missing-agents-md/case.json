@@ -1,0 +1,7 @@
+{
+  "description": "OpenAI Codex is in use through .codex/config.toml, but the tree has no AGENTS.md or AGENTS.override.md at its root, so doctor/missing-agents-md reports it once, non-blocking (AC-8.9). No check reads .codex/config.toml yet, so it gets a check-failed notice and the run is incomplete.",
+  "min_spec_version": "0.6.0",
+  "input": {
+    "list_files": true
+  }
+}
