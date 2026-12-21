@@ -1,20 +1,26 @@
 package doctor
 
+import "slices"
+
 // loadPathsOf returns the first limit paths besides from at which Claude Code loads the real file real, in path order,
 // and how many more there are. They are ways one file is reached, one thing to fix, so the rest are only counted,
-// and a finding's memory stays bounded by limit however many links reach the file (consensus panel round 14, Q28;
-// review round 2, R2-M3).
+// from the list's length, so a finding costs time and memory bounded by limit however many links reach the file
+// (consensus panel round 14, Q28; review rounds 2 and 3, R2-M3, R3-L5). The list is in UTF-8 byte order of its paths,
+// so from is found in it by binary search.
 func (w *walker) loadPathsOf(real, from string, limit int) ([]string, int) {
-	paths := []string{}
-	leftOut := 0
-	for _, path := range w.imports.loadedAt[real] {
-		switch {
-		case path == from:
-		case len(paths) < limit:
+	all := w.imports.loadedAt[real]
+	others := len(all)
+	if _, found := slices.BinarySearch(all, from); found {
+		others--
+	}
+	paths := make([]string, 0, min(limit, others))
+	for _, path := range all {
+		if len(paths) == limit {
+			break
+		}
+		if path != from {
 			paths = append(paths, path)
-		default:
-			leftOut++
 		}
 	}
-	return paths, leftOut
+	return paths, others - len(paths)
 }

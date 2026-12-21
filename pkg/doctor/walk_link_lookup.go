@@ -93,12 +93,12 @@ func (r *linkResolution) follow(real string) {
 	}
 }
 
-// refuseName ends a resolution at a segment that is not valid UTF-8, which fs.FS cannot open. In a folder the walk
-// listed whole with no such name, nothing by it is there, so it is missing; anywhere else the run cannot tell, so it
-// fails at the folder (review round 2, R2-L4).
+// refuseName ends a resolution at a segment that is not valid UTF-8, which fs.FS cannot open. For an import check, in a
+// folder the walk listed whole with no such name, nothing by it is there, so it is missing; anywhere else, and always
+// for the walk's own resolutions, the run cannot tell, so it fails at the folder (review rounds 2 and 3, R2-L4, R3-M2).
 func (r *linkResolution) refuseName() {
 	dir := r.w.paths.nodes[r.at].path
-	if listing, found := r.w.dirs[dir]; found && listing.err == nil && !listing.malformed &&
+	if listing, found := r.w.dirs[dir]; r.forImport && found && listing.err == nil && !listing.malformed &&
 		!slices.ContainsFunc(listing.entries, func(entry listedEntry) bool { return !utf8.ValidString(entry.name) }) {
 		r.finish(linkTarget{reason: ReasonNotExist})
 		return

@@ -145,6 +145,14 @@ var _ = Describe("Looking up an import's target", func() {
 		Expect(report.Complete).To(BeFalse())
 	})
 
+	It("keeps a name that is not UTF-8 unreadable in a folder whose listing named an entry twice (review round 3, R3-L4)", func() {
+		tree := extraEntriesFS{MapFS: claudeTree("@./caf\xe9.md\n", fstest.MapFS{"z.txt": file("")}), extra: []fs.DirEntry{namedEntry("z.txt")}}
+
+		report := runOnce(doctor.Input{FS: tree})
+
+		Expect(report.Facts.Edges[0].Status).To(Equal(doctor.EdgeUnreadable))
+	})
+
 	It("gives no second notice at a link whose failure the walk already reported (review round 2, R2-L9)", func() {
 		fsys := failingLookupFS{MapFS: claudeTree("@lnk/x.md\n", fstest.MapFS{"lnk": link("real"), "real/x.md": file("")}), readLink: map[string]bool{"lnk": true}}
 

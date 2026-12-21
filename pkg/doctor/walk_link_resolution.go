@@ -83,6 +83,10 @@ type linkResolution struct {
 	// is there gives at it (review round 1, M1).
 	failed     string
 	failedCode NoticeCode
+	// forImport marks an import check's lookup, which may decide a name that is not UTF-8 from a listing the walk
+	// already made. The walk's own resolutions never do, so their answer does not depend on the order links are met
+	// in (review round 3, R3-M2; review round 2, R2-M6; consensus panel Q14).
+	forImport bool
 }
 
 // finish ends the resolution with target.

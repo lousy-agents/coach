@@ -31,7 +31,7 @@ func (w *walker) resolveImportTarget(dir, target string) (importTarget, bool) {
 	case strings.IndexByte(target, 0) >= 0:
 		return importTarget{status: EdgeMissingTarget}, true
 	}
-	r := linkResolution{w: w, at: w.paths.folder(dir), mode: fs.ModeDir, text: textCursor{text: target}, budget: maxLinkTextBytes}
+	r := linkResolution{w: w, at: w.paths.folder(dir), mode: fs.ModeDir, text: textCursor{text: target}, budget: maxLinkTextBytes, forImport: true}
 	for !r.done {
 		segment, more := r.next()
 		if !more {

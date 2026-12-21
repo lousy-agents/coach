@@ -1,6 +1,7 @@
 package doctor_test
 
 import (
+	"io/fs"
 	"testing/fstest"
 
 	"github.com/lousy-agents/coach/pkg/doctor"
@@ -74,10 +75,32 @@ var _ = Describe("Which files are Claude @import roots", func() {
 		Entry("at the root, stopped by max_ignore_bytes in a folder that sorts before CLAUDE.md",
 			withClaude(fstest.MapFS{"AGENTS.md": file("@gone.md\n"), "Build/.gitignore": file("*.log\n*.tmp\n"), "CLAUDE.md": file("")}),
 			doctor.Limits{MaxIgnoreBytes: 4}, "AGENTS.md"),
+		Entry("in a folder a copy through a link stopped in, by max_link_copies (review round 3, R3-M1)",
+			withClaude(fstest.MapFS{"pkg": link("real"), "real/sub/AGENTS.md": file("@gone.md\n"), "real/sub/CLAUDE.md": file("")}),
+			doctor.Limits{MaxLinkCopies: 2}, "pkg/sub/AGENTS.md"),
 		Entry("one level down, stopped by max_ignore_bytes",
 			withClaude(fstest.MapFS{"pkg/AGENTS.md": file("@gone.md\n"), "pkg/Build/.gitignore": file("*.log\n*.tmp\n"), "pkg/CLAUDE.md": file("")}),
 			doctor.Limits{MaxIgnoreBytes: 4}, "pkg/AGENTS.md"),
 	)
+
+	It("roots no AGENTS.md in a folder whose listing named an entry twice, which the walk refuses (review round 3, R3-L4)", func() {
+		tree := extraEntriesFS{
+			MapFS: withClaude(fstest.MapFS{"pkg/AGENTS.md": file("@gone.md\n"), "pkg/z.txt": file("")}),
+			extra: []fs.DirEntry{namedEntry("z.txt")}, at: "pkg",
+		}
+
+		report := runOnce(doctor.Input{FS: tree})
+
+		Expect(subjectsOf(report, malformedImport)).To(BeEmpty())
+		Expect(report.Notices).To(ContainElement(checkFailed("pkg/AGENTS.md")))
+	})
+
+	It("keeps a root AGENTS.md rooted when max_depth leaves out a folder, which is no stop of the walk (review round 3, R3-L6)", func() {
+		report := runOnce(doctor.Input{FS: withClaude(fstest.MapFS{"AGENTS.md": file("@gone.md\n"), "a/b/c/x.txt": file("")}), Limits: doctor.Limits{MaxDepth: 1}})
+
+		Expect(report.Complete).To(BeFalse())
+		Expect(subjectsOf(report, malformedImport)).To(Equal([]string{"gone.md"}))
+	})
 
 	It("keeps check-failed for an AGENTS.md beside a git-ignored CLAUDE.local.md, which it reports and never opens", func() {
 		fsys := newImportRecordingFS(withClaude(fstest.MapFS{

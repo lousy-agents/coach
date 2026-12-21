@@ -61,6 +61,14 @@ var _ = Describe("doctor.Run's links at the edges the review found (review round
 			expectNotices(report, unresolved("0.md", doctor.ReasonNonUTF8Name), nonUTF8Folder("a"), unresolved("z.md", doctor.ReasonNonUTF8Name))
 			Expect(runListing(doctor.Input{FS: reversedListingFS{tree}})).To(Equal(report))
 		})
+
+		It("refuses it the same way through a folder that holds no such name, whichever link is met first (review round 3, R3-M2)", func() {
+			tree := fstest.MapFS{"0.md": link(`a/` + "\xff" + `/../b.md`), "z.md": link(`a/` + "\xff" + `/../b.md`), "a/b.md": {}}
+
+			report := runListing(doctor.Input{FS: tree})
+
+			expectNotices(report, unresolved("0.md", doctor.ReasonNonUTF8Name), unresolved("z.md", doctor.ReasonNonUTF8Name))
+		})
 	})
 
 	When("a copy reaches a folder the walk never listed, holding what the walk reports (R2-M11)", func() {
