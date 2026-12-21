@@ -1,13 +1,15 @@
 package doctor
 
-// loadedFiles returns the first hop's files, the real files behind the Claude-owned agent paths, in path order, and
-// notes every path Claude Code loads each one at.
+// loadedFiles returns the first hop's files, the real files behind the agent paths Claude Code loads itself, in path
+// order, and notes every path it loads each one at.
 func (w *walker) loadedFiles(files []walkedFile) []importReach {
 	level := []importReach{}
+	loads := newClaudeLoads(files, w.harnessesInUse()["claude"])
 	for _, file := range files {
-		if !w.spec.isAgentFile(file.path) || w.spec.harnessOf(file.path) != "claude" {
+		if !w.spec.isAgentFile(file.path) || !loads.loads(file.path, w.spec.harnessOf(file.path)) {
 			continue
 		}
+		w.imports.loadedPaths[file.path] = true
 		if !w.imports.reached[file.real] {
 			w.imports.reached[file.real] = true
 			level = append(level, importReach{path: file.path, real: file.real})

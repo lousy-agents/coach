@@ -25,7 +25,7 @@ func (w *walker) checkReadText(path string, text agentText) {
 	if isMarkdownPath(path) {
 		w.recordFrontmatter(path, text)
 	}
-	if w.spec.harnessOf(path) != "claude" {
+	if !w.imports.loadedPaths[path] {
 		w.notice(NoticeCheckFailed, path, reasonDetail(ReasonChecksNotImplemented))
 	}
 }

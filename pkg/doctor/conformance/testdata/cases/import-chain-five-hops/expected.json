@@ -11,7 +11,35 @@
     "paths": [],
     "rules_skipped": []
   },
-  "findings": [],
+  "findings": [
+    {
+      "rule_id": "doctor/too-deep-claude-import",
+      "rule_version": 1,
+      "id": "doctor/too-deep-claude-import:docs/four.md:1:1",
+      "fingerprint": "52632c66c2ac9ea3c9a90e76b3eabeb2",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "docs/four.md",
+      "range": {
+        "start_line": 1,
+        "end_line": 1,
+        "start_column": 1,
+        "end_column": 12
+      },
+      "subject": {
+        "text": "missing.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@missing.md",
+        "truncated": false
+      },
+      "problem": "Claude Code expands imports only four hops deep, so it does not load this file.",
+      "remediation": "Import it from a file fewer hops from CLAUDE.md, or inline it."
+    }
+  ],
   "notices": [],
   "facts": {
     "agent_files": [

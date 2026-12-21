@@ -1,0 +1,7 @@
+{
+  "description": "A five-hop chain whose last import names docs/two.md, which CLAUDE.md also imports directly at hop 1. The fifth-hop import is recorded in facts.edges as too-deep, but its file is reached within four hops by the other route, so Claude Code loads its content and there is no doctor/too-deep-claude-import finding (consensus panel round 12, Q23).",
+  "min_spec_version": "0.6.0",
+  "input": {
+    "list_files": true
+  }
+}

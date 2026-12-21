@@ -19,8 +19,7 @@ func (w *walker) importEdgeOf(reach importReach, token importToken) (importEdge,
 	}
 	switch {
 	case reach.hop+1 > w.spec.Limits.MaxImportHops:
-		edge.fact.Status = EdgeTooDeep
-		return edge, token.looksLikePath, true
+		return w.tooDeepEdge(edge, folderOf(reach.real), string(target), token)
 	case token.tooLong:
 		edge.fact.Status = EdgeMissingTarget
 		return edge, token.looksLikePath, true
@@ -46,4 +45,20 @@ func isProse(token importToken, status EdgeStatus) bool {
 		return token.midLine
 	}
 	return false
+}
+
+// tooDeepEdge records an import past max_import_hops, which Claude Code does not expand. It is resolved only to tell
+// whether the file it names is one another route reaches within the hop limit, whose content Claude Code loads after
+// all, so it gets no finding (consensus panel round 12, Q23); the run never reads it.
+func (w *walker) tooDeepEdge(edge importEdge, dir, target string, token importToken) (importEdge, bool, bool) {
+	edge.fact.Status = EdgeTooDeep
+	if !token.looksLikePath || token.tooLong {
+		return edge, token.looksLikePath, true
+	}
+	resolved, ok := w.resolveImportTarget(dir, target)
+	if !ok {
+		return importEdge{}, false, false
+	}
+	edge.loadedElsewhere = resolved.status == EdgeOK && w.imports.reached[resolved.real]
+	return edge, true, true
 }

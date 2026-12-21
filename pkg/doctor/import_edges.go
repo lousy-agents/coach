@@ -13,8 +13,10 @@ const edgeTypeHardImport = "hard-import"
 type importState struct {
 	edges   []importEdge
 	reached map[string]bool
-	// loadedAt lists, for each real file Claude Code loads itself, the Claude paths it loads it at, in path order.
-	loadedAt map[string][]string
+	// loadedAt lists, for each real file Claude Code loads itself, the paths it loads it at, in path order, and
+	// loadedPaths holds every such path.
+	loadedAt    map[string][]string
+	loadedPaths map[string]bool
 	// next gathers the files the hop being followed names, for the hop after it.
 	next    []importReach
 	cut     bool
@@ -28,6 +30,8 @@ type importEdge struct {
 	fromReal      string
 	evidence      RepositoryText
 	looksLikePath bool
+	// loadedElsewhere marks a too-deep import of a file another route reaches within max_import_hops.
+	loadedElsewhere bool
 }
 
 // importReach is a real file the import checks read at path, hop imports below the files Claude Code loads itself.
@@ -40,7 +44,9 @@ type importReach struct {
 // hop at a time up to max_import_hops, reading each real file once (docs/doctor/spec.md, "Imports"). files are the
 // admitted files in path order.
 func (w *walker) checkImports(files []walkedFile) {
-	w.imports = importState{reached: map[string]bool{}, loadedAt: map[string][]string{}, noticed: map[string]bool{}}
+	w.imports = importState{
+		reached: map[string]bool{}, loadedAt: map[string][]string{}, loadedPaths: map[string]bool{}, noticed: map[string]bool{},
+	}
 	defer w.finishImportEdges()
 	for level := w.loadedFiles(files); len(level) > 0; level = w.imports.next {
 		if !w.importHop(level) {

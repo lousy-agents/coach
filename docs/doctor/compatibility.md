@@ -90,6 +90,8 @@ Every exported top-level identifier and method is listed here, so nothing become
 
 The library reads link text literally, as `fs.ReadLinkFS` returns it: `/` is the only separator and only a leading `/` is absolute (consensus panel Q17). On Windows, `osfs.ReadLink` turns a relative text's `\` into `/` and text with a volume or a root into `/`; on every other platform it changes only text that names the host path, to `/`. `os.DirFS` and `os.Root.FS` return Windows link text raw, so on Windows a link they show whose text holds `\` or a drive letter reports `invalid` and the run is incomplete, while text that uses only `/` resolves as on any other platform; use `osfs` there.
 
+The import rules read an `AGENTS.md` as a file Claude Code loads only where Claude Code's default precedence reads it, and only under that exact spelling, as bytes (DR-5): `AGENTS.MD` and `agents.md` are not. A caller whose Claude Code setting is `claude-md-and-agents-md` cannot say so yet.
+
 The library never imports `osfs`; only callers do. The repository's ring policy cannot express this, because `pkg/doctor` and `pkg/doctor/osfs` share a path prefix and layer prefixes may not overlap, so the import guard test in `pkg/doctor` enforces it.
 
 ## Supported Go versions

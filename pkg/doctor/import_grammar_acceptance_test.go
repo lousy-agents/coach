@@ -32,8 +32,13 @@ var _ = Describe("Claude @import tokens follow Claude Code's grammar (DR-17, AC-
 		Entry("a mid-line token with no path prefix, which may be prose", "Ask @x.md or ping @reviewer\n", []string{}),
 		Entry("an @ that follows a character other than whitespace", "a@x.md (@y.md)\n", []string{}),
 		Entry("a line-start token that has no extension or prefix, which may be prose", "@reviewer\n", []string{}),
-		Entry("an indented token with no path prefix, which is mid-line and may be prose", "\t@x.md\n", []string{}),
+		Entry("a token after three spaces, which still starts its line (consensus panel round 12, Q25)", "   @x.md\n", []string{"x.md"}),
+		Entry("a token after one space on a list continuation line (Q25)", "- a\n @x.md\n", []string{"x.md"}),
+		Entry("a token after four spaces, which is mid-line and may be prose (Q25)", "    @x.md\n", []string{}),
+		Entry("a token after a tab, which is mid-line and may be prose (Q25)", "\t@x.md\n", []string{}),
+		Entry("a token after text and three spaces, which is mid-line", "a   @x.md\n", []string{}),
 		Entry("an indented import with a path prefix", "\t@./x.md\n", []string{"./x.md"}),
+		Entry("an indented import inside a fence", "```\n  @x.md\n```\n", []string{}),
 		Entry("an import after a BOM, at the start of the first line", "\uFEFF@x.md\n", []string{"x.md"}),
 		Entry("imports on CRLF lines", "@a.md\r\n@b.md\r\n", []string{"a.md", "b.md"}),
 	)
@@ -43,6 +48,14 @@ var _ = Describe("Claude @import tokens follow Claude Code's grammar (DR-17, AC-
 			report := runOnce(doctor.Input{FS: claudeTree(`@Design\ Docs/x.md`, fstest.MapFS{"Design Docs/x.md": file("")})})
 
 			expectNoFindings(report)
+		})
+
+		It("gives an indented import of a missing file a finding of high confidence, as at a line start (Q25)", func() {
+			report := runOnce(doctor.Input{FS: claudeTree("- item\n  @gone.md\n", nil)})
+
+			Expect(report.Findings).To(HaveLen(1))
+			Expect(report.Findings[0].Confidence).To(Equal(doctor.ConfidenceHigh))
+			Expect(report.Findings[0].Range).To(Equal(&doctor.Range{StartLine: 2, EndLine: 2, StartColumn: 3, EndColumn: 11}))
 		})
 
 		It("reports no finding for a mid-line token with no prefix that names a file, which it follows", func() {
@@ -85,12 +98,24 @@ var _ = Describe("Claude @import tokens follow Claude Code's grammar (DR-17, AC-
 			Expect(findingsOf(report, malformedImport)[0].Path).To(Equal("c.md"))
 		})
 
-		It("does not follow the fifth hop of a chain of 5, which Claude Code does not load", func() {
+		It("does not follow the fifth hop of a chain of 5, which Claude Code does not load, and reports it as too deep (consensus panel round 12, Q23)", func() {
 			report := runOnce(doctor.Input{FS: chain(5, "missing.md")})
 
-			Expect(report.Findings).To(BeEmpty())
+			Expect(report.Findings).To(HaveLen(1))
+			finding := report.Findings[0]
+			Expect([]any{finding.RuleID, finding.Path, finding.Subject.Text, finding.Blocking, finding.Severity}).To(Equal(
+				[]any{"doctor/too-deep-claude-import", "d.md", "missing.md", false, doctor.SeverityMedium}))
 			Expect(edgeStatuses(report)).To(ContainElement([2]string{"missing.md", string(doctor.EdgeTooDeep)}))
 			Expect(report.Complete).To(BeTrue())
+		})
+
+		It("gives no too-deep finding for a file another route reaches within four hops (Q23)", func() {
+			tree := chain(5, "a.md")
+
+			report := runOnce(doctor.Input{FS: tree})
+
+			Expect(report.Findings).To(BeEmpty())
+			Expect(edgeStatuses(report)).To(ContainElement([2]string{"a.md", string(doctor.EdgeTooDeep)}))
 		})
 
 		It("stops at a cycle and reports nothing for it", func() {

@@ -60,3 +60,17 @@ func isImportSpace(r rune) bool {
 	}
 	return r >= 0x2000 && r <= 0x200A
 }
+
+// maxLineStartIndent is how many spaces may come before a token that still starts its line: fewer than CommonMark's
+// four, which can make an indented code block (consensus panel round 12, Q25).
+const maxLineStartIndent = 3
+
+// startsLine reports whether the @ at start opens its line, after at most maxLineStartIndent spaces. A tab, or any
+// other character before it, makes it mid-line.
+func startsLine(text []byte, start int) bool {
+	at := start
+	for at > 0 && text[at-1] == ' ' && start-at <= maxLineStartIndent {
+		at--
+	}
+	return start-at <= maxLineStartIndent && (at == 0 || text[at-1] == '\n')
+}

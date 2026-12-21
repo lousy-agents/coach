@@ -111,7 +111,7 @@ func (s *tokenScan) tokenAt(start int) (importToken, int, bool) {
 		return importToken{}, end, false
 	}
 	line, column := s.positionOf(start)
-	atLineStart := start == 0 || s.text[start-1] == '\n'
+	atLineStart := startsLine(s.text, start)
 	tooLong := len(path)-bytes.Count(path, []byte(`\ `)) > maxImportTargetBytes
 	kept := path
 	if tooLong {

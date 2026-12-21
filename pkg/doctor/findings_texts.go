@@ -23,6 +23,10 @@ var edgeTexts = map[EdgeStatus]findingText{
 		problem:     "This @import names a path doctor could not look at or read, so nothing checks what Claude Code loads from it.",
 		remediation: "Make the file readable, or check the run's notices for why it could not be read.",
 	},
+	EdgeTooDeep: {
+		problem:     "Claude Code expands imports only four hops deep, so it does not load this file.",
+		remediation: "Import it from a file fewer hops from CLAUDE.md, or inline it.",
+	},
 	EdgeHome: {
 		problem:     "This @import names a file in the home folder, outside the repository: Claude Code loads it only after a one-time approval in an interactive session, and another clone may not have it.",
 		remediation: "Move the file into the repository and import it by a relative path, or keep the import if every user is meant to supply their own copy.",

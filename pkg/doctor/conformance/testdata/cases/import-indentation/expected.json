@@ -1,0 +1,106 @@
+{
+  "spec_version": "0.6.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": true,
+  "incomplete_causes": [],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [
+    {
+      "rule_id": "doctor/malformed-claude-import",
+      "rule_version": 1,
+      "id": "doctor/malformed-claude-import:CLAUDE.md:2:4",
+      "fingerprint": "3e805110706eea6eee3394a28ee38825",
+      "severity": "high",
+      "blocking": true,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 2,
+        "end_line": 2,
+        "start_column": 4,
+        "end_column": 11
+      },
+      "subject": {
+        "text": "one.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@one.md",
+        "truncated": false
+      },
+      "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
+      "remediation": "Create the file, or change the import to name an existing file; a relative path is read from the folder of the file that holds the import."
+    }
+  ],
+  "notices": [],
+  "facts": {
+    "agent_files": [
+      "CLAUDE.md"
+    ],
+    "file_count": 2,
+    "files": [
+      "CLAUDE.md",
+      "guide.md"
+    ],
+    "apply_to": [],
+    "edges": [
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 2,
+          "end_line": 2,
+          "start_column": 4,
+          "end_column": 11
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "one.md",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "missing-target"
+      },
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 5,
+          "end_line": 5,
+          "start_column": 3,
+          "end_column": 12
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "guide.md",
+          "truncated": false
+        },
+        "to": "guide.md",
+        "hop": 1,
+        "status": "ok"
+      }
+    ]
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304,
+      "max_apply_to_bytes": 1048576
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}

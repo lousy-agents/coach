@@ -63,7 +63,7 @@ func (w *walker) edgeFindings(c criterion, fromHarness string, matches func(Edge
 	}
 	found := []Finding{}
 	for _, edge := range w.imports.edges {
-		if matches(edge.fact.Status) {
+		if matches(edge.fact.Status) && !edge.loadedElsewhere {
 			found = append(found, w.edgeFinding(c, edge))
 		}
 	}
