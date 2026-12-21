@@ -7,9 +7,10 @@ import (
 	"unicode/utf8"
 )
 
-// lookAt resolves one named segment below the resolved ones. A name that is not valid UTF-8 is refused before any
-// cache or FS is asked, so its answer never depends on the order links are met in or on the FS (consensus panel Q14,
-// review round 2, R2-M6). A resolution stops, as too_long, at a folder more than maxLinkTargetDepth below the root, so
+// lookAt resolves one named segment below the resolved ones. In the walk's own resolutions, a name that is not valid
+// UTF-8 is refused before any cache or FS is asked, so its answer never depends on the order links are met in or on
+// the FS (consensus panel Q14, review round 2, R2-M6); an import lookup may decide it from a listing the walk already
+// made (refuseName). A resolution stops, as too_long, at a folder more than maxLinkTargetDepth below the root, so
 // no path it asks an FS about is longer than that (review rounds 3 and 4, R3-H2, R4-M1).
 func (r *linkResolution) lookAt(segment string) {
 	node, named := r.w.paths.lastChild(r.at, segment)

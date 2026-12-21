@@ -62,7 +62,7 @@ var _ = Describe("doctor.Run's links at the edges the review found (review round
 			Expect(runListing(doctor.Input{FS: reversedListingFS{tree}})).To(Equal(report))
 		})
 
-		It("refuses it the same way through a folder that holds no such name, whichever link is met first (review round 3, R3-M2)", func() {
+		It("refuses both links the same way through a folder that holds no such name, after the walk listed that folder (review round 3, R3-M2)", func() {
 			tree := fstest.MapFS{"0.md": link(`a/` + "\xff" + `/../b.md`), "z.md": link(`a/` + "\xff" + `/../b.md`), "a/b.md": {}}
 
 			report := runListing(doctor.Input{FS: tree})
