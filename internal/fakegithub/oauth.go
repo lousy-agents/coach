@@ -12,8 +12,9 @@ import (
 
 // oauthAuthorizeHandler answers GET /login/oauth/authorize. There is no
 // browser consent step; the fake-only query param scenario_code selects which
-// fixture OAuthCodeEntry key is issued. The client ID and callback must match
-// the fixture before the server redirects with the code and state.
+// fixture OAuthCodeEntry key is issued. The client ID and redirect_uri must
+// equal the fixture's exactly before the server redirects with the code and
+// state.
 func oauthAuthorizeHandler(fx *Fixture, rec *acceptanceharness.Recorder) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()

@@ -42,7 +42,10 @@ type OAuthTokenEntry struct {
 
 // OAuthFixture is the OAuth slice of a [Fixture].
 type OAuthFixture struct {
-	RedirectURI  string // Registered callback for this client.
+	// RedirectURI is the client's registered callback. Authorize requires
+	// redirect_uri to equal it exactly and builds the redirect from it, so a
+	// fixture that leaves it empty rejects every authorize request.
+	RedirectURI  string
 	ClientID     string
 	ClientSecret string
 	Identities   map[string]Identity // login -> Identity

@@ -93,11 +93,20 @@ function matchPathAlias(specifier: string, aliases: PathAliases, paths: Readonly
   const star = pattern.indexOf("*");
   const capture = star < 0 ? "" : specifier.slice(star, specifier.length - (pattern.length - star - 1));
   for (const target of aliases.paths[pattern] ?? []) {
-    const substituted = star < 0 ? target : target.replaceAll("*", () => capture);
+    const substituted = star < 0 ? target : substituteFirstStar(target, capture);
     const hit = probeCandidates(normalizeVirtualPath(`${aliases.baseDirVirtual}/${substituted}`), paths);
     if (hit) return { virtualPath: hit, claimedBySpecificPattern: true };
   }
   return { claimedBySpecificPattern: pattern !== "*" };
+}
+
+// tsc substitutes only the first "*" of a paths target (and rejects any other
+// with TS5062), and the capture is inserted literally, never as a replacement
+// pattern.
+function substituteFirstStar(target: string, capture: string): string {
+  const targetStar = target.indexOf("*");
+  if (targetStar < 0) return target;
+  return target.slice(0, targetStar) + capture + target.slice(targetStar + 1);
 }
 
 /**

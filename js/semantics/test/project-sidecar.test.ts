@@ -866,6 +866,19 @@ describe("imports", () => {
       assert.equal(edgesTo(response, "file:src/app/$$.ts").length, 1, JSON.stringify(response));
     });
 
+    test("wildcard aliases substitute only the first target star, as tsc does", async () => {
+      const { response, exitCode } = await runSidecar({
+        files: [
+          aliasConfig({ "@app/*": ["./src/*/*"] }),
+          file("src/a.ts", 'export const db = require("@app/x");'),
+          file("src/x/x.ts", "export const conn = 1;"),
+        ],
+      });
+      assert.equal(exitCode, 0, JSON.stringify(response));
+      assert.equal(response.error, undefined);
+      assert.equal(edgesTo(response, "file:src/x/x.ts").length, 0, JSON.stringify(response));
+    });
+
     test("an exact alias without a wildcard resolves to its single target", async () => {
       const { response, exitCode } = await runSidecar({
         files: [

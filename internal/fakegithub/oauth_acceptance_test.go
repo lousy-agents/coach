@@ -130,10 +130,39 @@ var _ = Describe("fake GitHub OAuth flow", func() {
 
 			Expect(resp.StatusCode).To(Equal(http.StatusBadRequest))
 			Expect(resp.Header.Get("Location")).To(BeEmpty())
+
+			records := server.Recorder().Records()
+			Expect(records).NotTo(BeEmpty())
+			Expect(records[len(records)-1].AuthMode).To(Equal(acceptanceharness.AuthModeRejected))
+			Expect(records[len(records)-1].Scenario).To(BeEmpty())
 		},
 			Entry("different origin", "https://other.example.com/callback"),
 			Entry("different path", "https://coach.example.com/other"),
 			Entry("extra query", "https://coach.example.com/callback?extra=1"),
+		)
+
+		DescribeTable("rejects a registered callback that is not an absolute URL, even when the request matches it", func(registered string) {
+			fx.OAuth.RedirectURI = registered
+			authorizeURL := server.URL() + "/login/oauth/authorize?" + url.Values{
+				"client_id":     {"test-client-id"},
+				"redirect_uri":  {registered},
+				"scenario_code": {"code-ok"},
+			}.Encode()
+
+			resp, err := noRedirectClient().Get(authorizeURL)
+			Expect(err).NotTo(HaveOccurred())
+			defer resp.Body.Close()
+
+			Expect(resp.StatusCode).To(Equal(http.StatusBadRequest))
+			Expect(resp.Header.Get("Location")).To(BeEmpty())
+
+			records := server.Recorder().Records()
+			Expect(records).NotTo(BeEmpty())
+			Expect(records[len(records)-1].AuthMode).To(Equal(acceptanceharness.AuthModeRejected))
+		},
+			Entry("unparseable", "https://coach.example.com/%zz"),
+			Entry("no scheme", "//coach.example.com/callback"),
+			Entry("no host", "https:callback"),
 		)
 
 		It("rejects an empty redirect_uri without issuing a Location header", func() {
