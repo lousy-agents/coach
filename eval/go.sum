@@ -21,8 +21,8 @@ github.com/gkampitakis/ciinfo v0.3.5 h1:DBDxDsyaU4NPX5cP9xb0GtrexgeVHprzN3GnJnES
 github.com/gkampitakis/ciinfo v0.3.5/go.mod h1:1NIwaOcFChN4fa/B0hEBdAb6npDlFL8Bwx4dfRLRqAo=
 github.com/gkampitakis/go-snaps v0.5.26 h1:VfkeOaXuasUbZlG9iS+e5yzFeVpmtLmAJnaDYTPq0wI=
 github.com/gkampitakis/go-snaps v0.5.26/go.mod h1:uy3lVzCCRRsAwYqSocyw5fY8xRLCYEfqoOJNxr8HonM=
-github.com/go-gremlins/gremlins v0.9.2 h1:XScCzgOQeUOO6xMf/q41AlBoYkdD/0rjPlF/Klk/JPs=
-github.com/go-gremlins/gremlins v0.9.2/go.mod h1:ND03kVjEcM0/aEBMjXzYLCUq+BXQkWgWHyG8tGu1C3Q=
+github.com/go-gremlins/gremlins v0.10.0 h1:SL8DsfrRsPh1/tGwSuRBG5QJenRE0oflOshxpL8H/bo=
+github.com/go-gremlins/gremlins v0.10.0/go.mod h1:ND03kVjEcM0/aEBMjXzYLCUq+BXQkWgWHyG8tGu1C3Q=
 github.com/go-logr/logr v1.4.4 h1:tG4xh9yMsRCAiodLVTxyrkzSZ9+o0L1Kg/+cPVcbP/8=
 github.com/go-logr/logr v1.4.4/go.mod h1:9T104GzyrTigFIr8wt5mBrctHMim0Nb2HLGrmQ40KvY=
 github.com/go-task/slim-sprig/v3 v3.0.0 h1:sUs3vkvUymDpBKi3qH1YSqBQk9+9D/8M2mN1vB6EwHI=
