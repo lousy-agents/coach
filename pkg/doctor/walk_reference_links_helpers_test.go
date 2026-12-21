@@ -26,7 +26,7 @@ func (r *referenceRun) unreachable(at string, target referenceTarget) {
 	switch {
 	case target.outside != "":
 		r.notice(doctor.NoticeSymlinkOutsideRoot, at, doctor.NoticeDetail{Reason: target.outside})
-	case target.dangling() && !doctor.IsAgentPathOrAbove(at):
+	case target.dangling() && !doctor.MayHoldAgentFiles(at, false):
 		r.notice(doctor.NoticeSymlinkDangling, at, doctor.NoticeDetail{Reason: target.unresolved})
 	default:
 		r.notice(doctor.NoticeSymlinkUnresolved, at, doctor.NoticeDetail{Reason: target.unresolved})

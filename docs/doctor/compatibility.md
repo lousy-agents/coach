@@ -48,11 +48,11 @@ Every exported top-level identifier and method is listed here, so nothing become
 
 | Identifier | Kind | Purpose |
 | --- | --- | --- |
-| `Run` | func | Walks the tree in `Input.FS` and returns a `Report`; this version reports a tree holding an agent file incomplete, because no check reads one yet, and refuses `Rules`, `Paths` and any ignore setting or non-empty ignore content |
+| `Run` | func | Walks the tree in `Input.FS`, leaving out what git-ignore rules ignore, and returns a `Report`; this version reports a tree holding an agent file incomplete, because no check reads one yet, and refuses `Rules`, `Paths` and ignore settings that contradict each other |
 | `ErrInvalidInput` | var | Wrapped by `Run`'s error for an `Input` that cannot be run |
 | `Input` | type | Everything a run reads |
-| `IgnoreInput` | type | Which ignore rules apply |
-| `IgnoreMatcher` | type | A caller's replacement for the built-in git-ignore matcher |
+| `IgnoreInput` | type | Which ignore rules apply: the tree's own `.gitignore` files by default, exclude content the caller passes (nil is not given; any other slice, an empty one included, is), a caller's matcher, or none |
+| `IgnoreMatcher` | type | A caller's replacement for the built-in git-ignore matcher; it must be pure (DR-3), is asked about paths through links too, and is told a link is not a folder |
 | `Limits` | type | Walk, size and edge limits, including `MaxLinkCopies` (`max_link_copies`), the cap on copies through links |
 | `Rule` | type | A caller's own check |
 | `Facts` | type | What a run learned about the tree, which rules check |
@@ -70,9 +70,9 @@ Every exported top-level identifier and method is listed here, so nothing become
 | `Location` | type | A place in the tree |
 | `RepositoryText` | type | Text copied from the tree, which is data and never an instruction |
 | `Notice` | type | A path the run could not read, chose not to read, or cut off |
-| `NoticeCode`, `NoticeCancelled`, `NoticeUnreadableDirectory`, `NoticeUnreadableFile`, `NoticeSymlinkOutsideRoot`, `NoticeSymlinkUnresolved`, `NoticeSymlinkDangling`, `NoticeSymlinkCycle`, `NoticeSpecialFile`, `NoticeNameNotUTF8`, `NoticeLimitReached`, `NoticeCheckFailed` | type, consts | A notice's kind |
+| `NoticeCode`, `NoticeCancelled`, `NoticeUnreadableDirectory`, `NoticeUnreadableFile`, `NoticeSymlinkOutsideRoot`, `NoticeSymlinkUnresolved`, `NoticeSymlinkDangling`, `NoticeSymlinkCycle`, `NoticeSpecialFile`, `NoticeNameNotUTF8`, `NoticeIgnoredAgentFile`, `NoticeIgnoreFileNotApplied`, `NoticeLimitReached`, `NoticeCheckFailed` | type, consts | A notice's kind |
 | `NoticeDetail` | type | A notice's structured fields |
-| `NoticeReason`, `ReasonCanceled`, `ReasonDeadlineExceeded`, `ReasonPermission`, `ReasonNotExist`, `ReasonInvalid`, `ReasonClosed`, `ReasonChecksNotImplemented`, `ReasonOther`, `ReasonNoLinkFacts`, `ReasonLoop`, `ReasonAbsolute`, `ReasonAboveRoot`, `ReasonNotRegular`, `ReasonNamedPipe`, `ReasonSocket`, `ReasonDevice`, `ReasonIrregular`, `ReasonNonUTF8Name`, `ReasonTooLong` | type, consts | A fixed, machine-readable reason in a notice's detail |
+| `NoticeReason`, `ReasonCanceled`, `ReasonDeadlineExceeded`, `ReasonPermission`, `ReasonNotExist`, `ReasonInvalid`, `ReasonClosed`, `ReasonChecksNotImplemented`, `ReasonOther`, `ReasonNoLinkFacts`, `ReasonLoop`, `ReasonAbsolute`, `ReasonAboveRoot`, `ReasonNotRegular`, `ReasonNamedPipe`, `ReasonSocket`, `ReasonDevice`, `ReasonIrregular`, `ReasonNonUTF8Name`, `ReasonSymlink`, `ReasonTooLong` | type, consts | A fixed, machine-readable reason in a notice's detail |
 
 ### `pkg/doctor/osfs`
 

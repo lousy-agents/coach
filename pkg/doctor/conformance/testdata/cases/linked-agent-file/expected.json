@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.3.0",
+  "spec_version": "0.4.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -47,13 +47,16 @@
     ]
   },
   "inputs": {
-    "ignore_sources": [],
+    "ignore_sources": [
+      "gitignore_files"
+    ],
     "limits": {
       "max_depth": 10,
       "max_entries": 200000,
       "max_link_copies": 5000,
       "max_file_bytes": 1048576,
-      "max_edges": 256
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304
     },
     "link_facts": true,
     "overlay": false

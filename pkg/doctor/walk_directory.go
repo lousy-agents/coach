@@ -17,6 +17,9 @@ func (w *walker) walkDirectory(dir walkDir) {
 	if !ok {
 		return
 	}
+	if dir.ignore, ok = w.framesInside(dir, w.dirs[dir.real]); !ok {
+		return
+	}
 	names := nameTally{}
 	defer w.reportNames(dir, &names)
 	for _, entry := range entries {
@@ -25,6 +28,9 @@ func (w *walker) walkDirectory(dir walkDir) {
 		}
 		if !utf8.ValidString(entry.name) {
 			names.entries = append(names.entries, entry)
+			continue
+		}
+		if w.skipIgnored(dir.ignore, joinRepoPath(dir.path, entry.name), shapeOfMode(entry.mode)) {
 			continue
 		}
 		w.walkEntry(dir, entry)
@@ -66,5 +72,5 @@ func (w *walker) enterDirectory(parent walkDir, name, path, real string) {
 	case w.tooDeep(parent, path):
 		return
 	}
-	w.walkDirectory(walkDir{path: path, real: real, depth: parent.depth + 1})
+	w.walkDirectory(walkDir{path: path, real: real, depth: parent.depth + 1, ignore: parent.ignore})
 }

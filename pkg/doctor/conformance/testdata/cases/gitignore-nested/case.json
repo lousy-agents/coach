@@ -1,0 +1,20 @@
+{
+  "description": "The tree's own .gitignore files apply as git check-ignore --no-index applies them: the root's rules everywhere, a nested folder's rules below it and over the root's, a later negation re-including a file, a trailing slash ignoring only folders, and a folder excluded by its parent that no deeper rule can re-include. Ignored files are left out of facts. inputs.ignore_sources names the tree's .gitignore files as the source applied.",
+  "min_spec_version": "0.4.0",
+  "input": {"list_files": true},
+  "files": [
+    {"path": ".gitignore", "content": "*.log\n!keep.log\nbuild/\nout/\n"},
+    {"path": "app.log", "content": ""},
+    {"path": "keep.log", "content": ""},
+    {"path": "README.md", "content": "# Repo\n"},
+    {"path": "build/out.js", "content": ""},
+    {"path": "src/build", "content": "a file named build, which a trailing-slash pattern does not ignore\n"},
+    {"path": "out/.gitignore", "content": "!*\n"},
+    {"path": "out/kept.txt", "content": ""},
+    {"path": "pkg/.gitignore", "content": "!debug.log\n/gen/\n"},
+    {"path": "pkg/debug.log", "content": ""},
+    {"path": "pkg/other.log", "content": ""},
+    {"path": "pkg/gen/x.go", "content": ""},
+    {"path": "pkg/sub/gen/y.go", "content": ""}
+  ]
+}

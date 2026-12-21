@@ -1,0 +1,18 @@
+{
+  "description": "Ignore rules through symbolic links (consensus panel round 8, Q19 point 1). A link is matched as a file, as git's lstat has it: out/ does not ignore the link build -> out, so build is copied, and the root's out/ rule, which sits above the target's real folder, does not apply at build/. The target's own .gitignore applies at the link's path, so build/x.tmp is left out. A pattern without a slash, dist-link, ignores the link itself, which is then not followed, and .claude, a link at an agent location that a rule ignores, gets an ignored-agent-file notice.",
+  "min_spec_version": "0.4.0",
+  "requires": ["symlinks"],
+  "input": {"list_files": true},
+  "files": [
+    {"path": ".gitignore", "content": "out/\ndist-link\n.claude\n"},
+    {"path": "out/.gitignore", "content": "*.tmp\n"},
+    {"path": "out/x.md", "content": ""},
+    {"path": "out/x.tmp", "content": ""},
+    {"path": "shared/rules/team.md", "content": "# Team\n"}
+  ],
+  "links": [
+    {"path": "build", "target": "out"},
+    {"path": "dist-link", "target": "out"},
+    {"path": ".claude", "target": "shared"}
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "description": "Three file names whose UTF-8 byte order differs from UTF-16 order: z.md (U+007A), U+FF41 FULLWIDTH LATIN SMALL LETTER A, and U+1F600 GRINNING FACE, which lies outside the Basic Multilingual Plane. facts.files is in UTF-8 byte order (z, U+FF41, U+1F600), where UTF-16 order would put U+1F600 before U+FF41 (DR-3; plan section 11.1 asks for this case). The files are declared because a Go module zip refuses most emoji.",
-  "min_spec_version": "0.3.0",
+  "min_spec_version": "0.4.0",
   "input": {"list_files": true},
   "files": [
     {"path": "z.md", "content": "z\n"},

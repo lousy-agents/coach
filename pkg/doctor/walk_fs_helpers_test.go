@@ -41,6 +41,7 @@ type recordingFS struct {
 	mu       sync.Mutex
 	accessed []string
 	opens    []string
+	lists    []string
 }
 
 func (r *recordingFS) record(name string) {
@@ -65,7 +66,17 @@ func (r *recordingFS) opened() []string {
 
 func (r *recordingFS) ReadDir(name string) ([]fs.DirEntry, error) {
 	r.record(name)
+	r.mu.Lock()
+	r.lists = append(r.lists, name)
+	r.mu.Unlock()
 	return r.tree.ReadDir(name)
+}
+
+// listed returns the folders the run listed, in order.
+func (r *recordingFS) listed() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.lists)
 }
 
 func (r *recordingFS) ReadLink(name string) (string, error) {

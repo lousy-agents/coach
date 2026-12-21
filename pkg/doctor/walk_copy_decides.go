@@ -32,7 +32,7 @@ func (w *walker) decidesCopy(view folderView, walked bool, e orderedEntry) bool 
 	case entryFile, entrySpecial:
 		return w.spec.isAgentFile(path)
 	case entryUnresolved:
-		return isDangling(e.target.reason) && w.spec.isAgentPathOrAbove(path) || !isDangling(e.target.reason) && !walked
+		return isDangling(e.target.reason) && w.spec.mayHoldAgentFiles(path, shapeLink) || !isDangling(e.target.reason) && !walked
 	case entryBadName:
 		return w.spec.isAgentFile(path) || mayHoldFiles(e.mode) && !walked
 	}

@@ -1,6 +1,6 @@
 {
   "description": ".claude/skills links to s, and s/a/up links to .., which is s. The link closes a cycle at s/a/up and, through .claude/skills, at .claude/skills/a/up. It gets one symlink-cycle notice, at the first of its paths in byte order, which does not mark the run incomplete; the skill is admitted at both paths. Decided by the consensus panel, Q15 (2026-12-20).",
-  "min_spec_version": "0.3.0",
+  "min_spec_version": "0.4.0",
   "requires": ["symlinks"],
   "input": {"list_files": true},
   "links": [

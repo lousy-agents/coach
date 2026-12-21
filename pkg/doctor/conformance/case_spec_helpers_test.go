@@ -35,11 +35,31 @@ type caseSpec struct {
 	Links []declaredLink `json:"links"`
 }
 
-// caseInput holds the Input options a case may set. Ignore inputs, Paths and overlays join it with the tasks that
-// make Run accept them.
+// caseInput holds the Input options a case may set. Paths and overlays join it with the tasks that make Run accept
+// them. A caller's ignore matcher is Go code, which a case cannot hold, so Go specs cover it.
 type caseInput struct {
 	Limits    doctor.Limits `json:"limits"`
 	ListFiles bool          `json:"list_files"`
+	Ignore    caseIgnore    `json:"ignore"`
+}
+
+// caseIgnore holds the ignore options a case may set. An absent exclude field passes nil, which is not given; an
+// empty string passes an empty, non-nil slice, which is.
+type caseIgnore struct {
+	Disable        bool    `json:"disable"`
+	InfoExclude    *string `json:"info_exclude"`
+	GlobalExcludes *string `json:"global_excludes"`
+}
+
+func (c caseIgnore) input() doctor.IgnoreInput {
+	return doctor.IgnoreInput{Disable: c.Disable, InfoExclude: givenBytes(c.InfoExclude), GlobalExcludes: givenBytes(c.GlobalExcludes)}
+}
+
+func givenBytes(text *string) []byte {
+	if text == nil {
+		return nil
+	}
+	return []byte(*text)
 }
 
 // declaredFile is a file at a repo-relative Path, with Content as text or ContentBase64 as any bytes; exactly one is

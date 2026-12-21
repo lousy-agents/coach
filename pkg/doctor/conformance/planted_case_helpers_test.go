@@ -48,7 +48,7 @@ const emptyTreeCaseJSON = `{
 // uncheckedTreeReport is the report, as the runner encodes it, of a tree holding only CLAUDE.md, an agent file that
 // this version of the library cannot check yet.
 const uncheckedTreeReport = `{
-  "spec_version": "0.3.0",
+  "spec_version": "0.4.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -83,13 +83,16 @@ const uncheckedTreeReport = `{
     "file_count": 1
   },
   "inputs": {
-    "ignore_sources": [],
+    "ignore_sources": [
+      "gitignore_files"
+    ],
     "limits": {
       "max_depth": 10,
       "max_entries": 200000,
       "max_link_copies": 5000,
       "max_file_bytes": 1048576,
-      "max_edges": 256
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304
     },
     "link_facts": true,
     "overlay": false
@@ -99,7 +102,7 @@ const uncheckedTreeReport = `{
 
 // emptyTreeReport is the report, as the runner encodes it, of an empty tree.
 const emptyTreeReport = `{
-  "spec_version": "0.3.0",
+  "spec_version": "0.4.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -118,13 +121,16 @@ const emptyTreeReport = `{
     "file_count": 0
   },
   "inputs": {
-    "ignore_sources": [],
+    "ignore_sources": [
+      "gitignore_files"
+    ],
     "limits": {
       "max_depth": 10,
       "max_entries": 200000,
       "max_link_copies": 5000,
       "max_file_bytes": 1048576,
-      "max_edges": 256
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304
     },
     "link_facts": true,
     "overlay": false
@@ -139,13 +145,13 @@ const emptyTreeReport = `{
 func walkedTreeReport(files []string, notices ...doctor.Notice) string {
 	causes := incompleteCauses(notices)
 	report := doctor.Report{
-		SpecVersion: "0.3.0", Tool: doctor.Tool{Name: "doctor", Version: "0.1.0"},
+		SpecVersion: "0.4.0", Tool: doctor.Tool{Name: "doctor", Version: "0.1.0"},
 		Complete: len(causes) == 0, IncompleteCauses: causes,
 		Scope:    doctor.Scope{Mode: doctor.ScopeFull, Paths: []string{}, RulesSkipped: []string{}},
 		Findings: []doctor.Finding{}, Notices: append([]doctor.Notice{}, notices...), Facts: doctor.Facts{AgentFiles: plantedAgentFiles(files), FileCount: len(files)},
 		Inputs: doctor.Inputs{
-			IgnoreSources: []string{},
-			Limits:        doctor.Limits{MaxDepth: 10, MaxEntries: 200000, MaxLinkCopies: 5000, MaxFileBytes: 1048576, MaxEdges: 256},
+			IgnoreSources: []string{"gitignore_files"},
+			Limits:        doctor.Limits{MaxDepth: 10, MaxEntries: 200000, MaxLinkCopies: 5000, MaxFileBytes: 1048576, MaxEdges: 256, MaxIgnoreBytes: 4194304},
 			LinkFacts:     true,
 		},
 	}

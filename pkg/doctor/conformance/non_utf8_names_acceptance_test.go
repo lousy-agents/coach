@@ -9,7 +9,7 @@ import (
 )
 
 func nonUTF8CaseJSON(requires, files, links string) string {
-	return `{"description": "A tree with names that are not UTF-8.", "min_spec_version": "0.3.0",
+	return `{"description": "A tree with names that are not UTF-8.", "min_spec_version": "0.4.0",
   "requires": ` + requires + `, "files": ` + files + `, "links": ` + links + `}`
 }
 

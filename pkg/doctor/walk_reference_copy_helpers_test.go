@@ -102,7 +102,7 @@ func (r *referenceRun) copyLink(c referenceCopy, name, rp string) {
 // agent file undecided, at the first such path in byte order, and in a folder the walk never listed, what the walk
 // would have reported there, at the first path a copy reaches it.
 func (r *referenceRun) copiedUnreachable(c referenceCopy, at, rp string, target referenceTarget) {
-	atAgentPath := target.dangling() && doctor.IsAgentPathOrAbove(at)
+	atAgentPath := target.dangling() && doctor.MayHoldAgentFiles(at, false)
 	walkWouldReport := !r.walked[c.real] && r.firstNotice("walk:"+rp)
 	switch {
 	case atAgentPath && r.firstNotice(rp):

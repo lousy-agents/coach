@@ -1,7 +1,8 @@
 package doctor
 
-// validateInput refuses an Input the run cannot honor, because a report that silently left out a custom rule,
-// ignored Paths or skipped the caller's ignore settings would read as a clean result for work that never ran.
+// validateInput refuses an Input the run cannot honor, because a report that silently left out a custom rule or
+// ignored Paths would read as a clean result for work that never ran, and ignore settings that contradict each other
+// leave no way to tell which the caller meant.
 func validateInput(in Input) error {
 	switch {
 	case in.FS == nil:
@@ -10,12 +11,8 @@ func validateInput(in Input) error {
 		return errCustomRules
 	case len(in.Paths) > 0:
 		return errScopedRun
-	case ignoreRequested(in.Ignore):
+	case ignoreSettingsConflict(in.Ignore):
 		return errIgnoreSettings
 	}
 	return validateLimits(in.Limits)
-}
-
-func ignoreRequested(ignore IgnoreInput) bool {
-	return ignore.Disable || ignore.Matcher != nil || len(ignore.InfoExclude) > 0 || len(ignore.GlobalExcludes) > 0
 }

@@ -12,7 +12,8 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// canaryTree holds agent files, a folder and files the canary FS fails, and links whose text holds the canary:
+// canaryTree holds agent files, a folder and files the canary FS fails, .gitignore files whose patterns, link text or
+// read error hold the canary, a file named for the canary that one of them ignores, and links whose text holds the canary:
 // absolute, above the root, dangling at an agent file's path and elsewhere, and one that reaches a file inside the
 // root through a folder named for the canary, inside a skipped folder the walk never lists.
 func canaryTree() fstest.MapFS {
@@ -26,15 +27,20 @@ func canaryTree() fstest.MapFS {
 		"CLAUDE.md":                        link("node_modules/" + canary + "/../../target.md"),
 		"docs/unreadable.md":               link("../target.md"),
 		"docs/lstat.md":                    link("../target.md"),
+		".gitignore":                       {Data: []byte("/" + canary + "-ignored.md\n")},
+		canary + "-ignored.md":             {},
+		"docs/.gitignore":                  {Data: []byte("*.tmp\n")},
+		"src/.gitignore":                   link(canary + "-rules"),
+		"src/main.go":                      {},
 	}
 }
 
 // canaryFailing fails the listing of locked, reading one link's text, one Lstat, opening, statting, reading and closing
-// agent files, each with an error that holds the canary.
+// agent files, and opening a .gitignore, each with an error that holds the canary.
 var canaryFailing = map[string]bool{
 	"readdir:locked": true, "readlink:docs/unreadable.md": true, "lstat:docs/lstat.md": true,
 	"open:AGENTS.md": true, "stat:AGENTS.md": true, "open:.claude/rules/x.md": true,
-	"read:GEMINI.md": true, "close:GEMINI.md": true, "close:.claude/rules/y.md": true,
+	"read:GEMINI.md": true, "close:GEMINI.md": true, "close:.claude/rules/y.md": true, "open:docs/.gitignore": true,
 }
 
 // canaryOnDisk writes tree below a new temporary folder and returns an os.DirFS of it.

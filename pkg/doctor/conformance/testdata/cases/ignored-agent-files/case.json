@@ -1,0 +1,14 @@
+{
+  "description": "Ignore rules skip a CLAUDE.local.md, the usual way to keep personal instructions out of git, a folder inside .claude/rules, and a folder inside .github/instructions, whose own name lacks the .instructions.md suffix but which can hold instruction files at any depth (review round 1, M1). Each gets an ignored-agent-file notice, which leaves the run complete, because the run chose not to read it (AC-4.4, consensus panel round 8, Q19 point 2). An agent file inside an ignored folder that is not an agent location, build/CLAUDE.md, is not looked for and gets no notice. An ignored file that is no agent file gets none either.",
+  "min_spec_version": "0.4.0",
+  "input": {"list_files": true},
+  "files": [
+    {"path": ".gitignore", "content": "CLAUDE.local.md\nbuild/\nnotes.txt\n.claude/rules/local/\n.github/instructions/local/\n"},
+    {"path": "CLAUDE.local.md", "content": "# Mine\n"},
+    {"path": "notes.txt", "content": ""},
+    {"path": "README.md", "content": "# Repo\n"},
+    {"path": "build/CLAUDE.md", "content": "# Generated\n"},
+    {"path": ".claude/rules/local/mine.md", "content": "# Mine\n"},
+    {"path": ".github/instructions/local/mine.instructions.md", "content": "# Mine\n"}
+  ]
+}

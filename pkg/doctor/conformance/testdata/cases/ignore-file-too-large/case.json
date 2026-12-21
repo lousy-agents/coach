@@ -1,0 +1,9 @@
+{
+  "description": "A .gitignore larger than max_file_bytes, which this case sets to 8, applies nothing and gets a limit-reached notice at its path, which marks the run incomplete: a rule in it could include a file the run would leave out, and git itself applies a .gitignore of any size (consensus panel round 8, Q19 point 3).",
+  "min_spec_version": "0.4.0",
+  "input": {"list_files": true, "limits": {"max_file_bytes": 8}},
+  "files": [
+    {"path": ".gitignore", "content": "a.log\nb.log\n"},
+    {"path": "a.log", "content": ""}
+  ]
+}

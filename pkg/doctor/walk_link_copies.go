@@ -19,7 +19,7 @@ func (w *walker) followDirectoryLinks() {
 			return
 		}
 		chain := []string{path.Dir(link.real), link.target}
-		dir := walkDir{path: link.path, real: link.target, depth: link.depth, ctx: w.contexts.of(link.path)}
+		dir := walkDir{path: link.path, real: link.target, depth: link.depth, ctx: w.contexts.of(link.path), ignore: link.ignore}
 		w.copyDir(dir, link.path, chain)
 	}
 }
@@ -41,39 +41,13 @@ func (w *walker) copyDir(dir walkDir, cut string, chain []string) {
 	if !ok {
 		return
 	}
+	if dir.ignore, ok = w.framesInside(dir, d); !ok {
+		return
+	}
 	plan := w.copyPlan(dir, entries, d.walked)
 	if first {
 		w.firstCopyNotices(dir.path, d, entries, plan)
 	}
 	w.undecidedNamesAt(dir, plan)
 	w.copyItems(dir, cut, chain, plan)
-}
-
-// copyEntry copies one entry of dir. A link to a folder is decided when the copy reaches it, in byte order of paths,
-// so the search's entries count in that order (review round 3, R3-M2). A link to the root is a cycle whatever it holds,
-// so it is never searched; any other link to a folder the copy is already inside is a cycle only where following it
-// would matter, as a link the copy does not follow gets no notice (consensus panel Q15).
-func (w *walker) copyEntry(dir walkDir, cut string, chain []string, item planItem) {
-	if !w.step() {
-		return
-	}
-	e := item.entry
-	alias := dir.path + "/" + e.name
-	if e.kind == entryDirLink && !w.followedLink(dir, cut, chain, item) {
-		return
-	}
-	switch {
-	case w.copyLimitReached(cut):
-		return
-	case e.kind == entryFile:
-		w.admit(alias, e.target.real)
-		return
-	case w.copyTooDeep(dir, alias, joinRepoPath(dir.real, e.name)):
-		return
-	}
-	child := walkDir{path: alias, real: joinRepoPath(dir.real, e.name), depth: dir.depth + 1, ctx: w.contexts.child(dir.ctx, e.name)}
-	if e.kind == entryDirLink {
-		child.real, cut = e.target.real, alias
-	}
-	w.copyDir(child, cut, append(slices.Clip(chain), child.real))
 }

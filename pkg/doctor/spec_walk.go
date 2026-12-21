@@ -67,6 +67,7 @@ func decodeLimitsFile(name string, body []byte, data specData) (specData, error)
 		require(limits.Defaults.MaxLinkCopies > 0, "defaults.max_link_copies must be 1 or more"),
 		require(limits.Defaults.MaxFileBytes > 0, "defaults.max_file_bytes must be 1 or more"),
 		require(limits.Defaults.MaxEdges > 0, "defaults.max_edges must be 1 or more"),
+		require(limits.Defaults.MaxIgnoreBytes > 0, "defaults.max_ignore_bytes must be 1 or more"),
 		require(limits.MaxImportHops > 0, "max_import_hops must be 1 or more"),
 	)
 	if err != nil {

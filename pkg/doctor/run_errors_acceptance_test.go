@@ -30,7 +30,8 @@ var _ = Describe("doctor.Run's errors hold only constant reasons (consensus pane
 		Entry("a nil FS", doctor.Input{}, "doctor: invalid input: FS is nil"),
 		Entry("custom rules", doctor.Input{FS: fstest.MapFS{}, Rules: []doctor.Rule{namedRule("acme/check")}}, "doctor: invalid input: custom rules are not supported yet"),
 		Entry("a scoped run", doctor.Input{FS: fstest.MapFS{}, Paths: []string{"a"}}, "doctor: invalid input: scoped runs (Paths) are not supported yet"),
-		Entry("an ignore setting", doctor.Input{FS: fstest.MapFS{}, Ignore: doctor.IgnoreInput{Disable: true}}, "doctor: invalid input: ignore settings are not supported yet"),
+		Entry("ignore settings that contradict each other", doctor.Input{FS: fstest.MapFS{}, Ignore: doctor.IgnoreInput{Disable: true, InfoExclude: []byte{}}}, "doctor: invalid input: invalid ignore settings"),
+		Entry("an ignore matcher that panics", doctor.Input{FS: fstest.MapFS{"a": {}}, Ignore: doctor.IgnoreInput{Matcher: panickingMatcher{}}}, "doctor: invalid input: ignore matcher panicked"),
 		Entry("a negative limit", doctor.Input{FS: fstest.MapFS{}, Limits: doctor.Limits{MaxDepth: -1}}, "doctor: invalid input: a limit is negative"),
 		Entry("an FS that calls its root invalid", doctor.Input{FS: invalidRootFS{}}, "doctor: invalid input: FS calls its root invalid"),
 	)

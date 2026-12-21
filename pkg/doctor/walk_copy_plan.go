@@ -29,12 +29,16 @@ type copyState struct {
 	// special file or a dangling link, its real path and "/" for a folder's names, and "max_depth:" and its real path
 	// for a cut at max_depth.
 	noticed map[string]bool
+	// ignoredNotices holds each plan one of whose notices an ignore rule skipped at some path, so every later copy
+	// looks at its notices again.
+	ignoredNotices map[*dirPlan]bool
 }
 
 func newCopyState() copyState {
 	return copyState{
 		summaries: map[folderView]folderSummary{}, quietness: map[folderView]quietness{}, counted: map[string]bool{}, plans: map[string]*dirPlan{}, cycles: map[string]string{},
 		noticed: map[string]bool{}, plansNoticed: map[*dirPlan]bool{}, ordered: map[string][]orderedEntry{},
+		ignoredNotices: map[*dirPlan]bool{},
 	}
 }
 
@@ -131,7 +135,7 @@ func (w *walker) planRole(ctx, pair string, e orderedEntry) planRole {
 	case entrySpecial:
 		return roleIf(w.spec.isAgentFile(path), roleAgentNotice)
 	case entryUnresolved:
-		return roleIf(isDangling(e.target.reason) && w.spec.isAgentPathOrAbove(path), roleAgentNotice)
+		return roleIf(isDangling(e.target.reason) && w.spec.mayHoldAgentFiles(path, shapeLink), roleAgentNotice)
 	case entryBadName:
 		return roleIf(mayHoldFiles(e.mode) || w.spec.isAgentFile(path), roleUndecidedNames)
 	}

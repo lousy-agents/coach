@@ -1,6 +1,6 @@
 {
   "description": "Three skill folders in .claude/skills, each holding SKILL.md and a link to each other one. Every skill would be an agent file at every path through the links, so the walk follows them by copying until a chain would come back to a folder on it. Every followed link and copied file counts against max_entries, in byte order of the paths the copies reach, and so does every entry the walk examines to decide whether a link it meets inside a copy leads to an agent file (review round 2, R2-M1; review round 3, R3-M2). The whole report takes 32 entries. At max_entries 31 every copy but the last is admitted and the copy is cut at the nested link d2/to1/to0, before its SKILL.md, with one limit-reached notice there, the same under any listing order: at 30 the cut moves to d2/to1, and at 32 nothing is cut. Decided by the consensus panel, Q15 (2026-12-20).",
-  "min_spec_version": "0.3.0",
+  "min_spec_version": "0.4.0",
   "requires": ["symlinks"],
   "input": {"list_files": true, "limits": {"max_entries": 31}},
   "links": [

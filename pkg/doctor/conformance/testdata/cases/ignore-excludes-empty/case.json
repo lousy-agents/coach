@@ -1,0 +1,8 @@
+{
+  "description": "Empty exclude content, as an empty .git/info/exclude file reads, counts as given: only nil (an absent field here) is not given (consensus panel round 8, Q19 point 4, a 2-1 decision the maintainer may flip). It applies nothing, and inputs.ignore_sources names it.",
+  "min_spec_version": "0.4.0",
+  "input": {"list_files": true, "ignore": {"info_exclude": ""}},
+  "files": [
+    {"path": "a.txt", "content": ""}
+  ]
+}

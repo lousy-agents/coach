@@ -26,11 +26,12 @@ Anything else in a case folder, such as a proposed report left beside `expected.
 | `outside_root` | `true` when a link leads into `outside/`. |
 | `input.limits` | `doctor.Limits`, with the same JSON field names as the report's `inputs.limits`. |
 | `input.list_files` | `true` sets `doctor.Input.ListFiles`, so the report lists every admitted file in `facts.files`. Cases set it, so each one shows which files the walk admitted. |
+| `input.ignore` | `doctor.IgnoreInput` without `Matcher`: `disable`, and `info_exclude` and `global_excludes` as text. An absent exclude field passes nil, which is not given; `""` passes an empty slice, which is. A caller's matcher is Go code, which a case cannot hold, so Go specs in `pkg/doctor` cover it. |
 | `hide_link_facts` | `true` hands every stage an FS without `fs.ReadLinkFS`, as a file system without symbolic links is (AC-3.4). Declared links are still created and checked first, so the walk meets them as links it cannot read. |
 | `files` | Files declared by name, as `{"path": "...", "content": "..."}`, or with `content_base64` for bytes that are not UTF-8. Use it for names git or a Go module zip cannot carry (below). A name that is not UTF-8 goes in `path_base64` instead of `path`; a name that is UTF-8 may not, so a reviewer can always read it. |
 | `links` | Symbolic links, as `{"path": "...", "target": "..."}` with `path` relative to `repo/` and `target` as the link's text. A link's name that is not UTF-8 goes in `path_base64`, as for a file; `fs.FS` cannot open such a name, so each stage confirms that it is listed as a link rather than reading its target back. |
 
-Ignore inputs, `Paths` and overlays join `input` with the tasks that make `Run` accept them.
+A case's `.gitignore` files are declared in `files`, never committed, because a committed one would apply to coach itself (below). `Paths` and overlays join `input` with the tasks that make `Run` accept them.
 
 A case cannot yet make a path unreadable (AC-3.1): the `fstest.MapFS` stage cannot refuse a read, and a mode the `osfs` stage sets is ignored for a root user, so the two stages would disagree. The Go specs in `pkg/doctor/walk_acceptance_test.go` cover `unreadable-directory` and `unreadable-file` until the runner gains a permissions capability that runs as a non-root user.
 

@@ -1,6 +1,6 @@
 {
   "description": "a/b/up is a symbolic link to .., which is a, a directory above it but below the root. The walk does not enter the cycle and names the link in a symlink-cycle notice, which does not mark the run incomplete: every file behind the link is walked at its own path. symlink-cycle covers a link back to the root.",
-  "min_spec_version": "0.3.0",
+  "min_spec_version": "0.4.0",
   "requires": ["symlinks"],
   "input": {"list_files": true},
   "links": [

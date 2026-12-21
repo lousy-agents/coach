@@ -1,0 +1,16 @@
+{
+  "description": "A link inside an ignored folder is never met, because the walk does not enter the folder, so a virtual environment's .venv/lib64 -> lib costs nothing however large lib is (#1401). Without the ignore rule the copy of lib at .venv/lib64 would pass max_link_copies, which this case sets to 2, and mark the run incomplete.",
+  "min_spec_version": "0.4.0",
+  "requires": ["symlinks"],
+  "input": {"list_files": true, "limits": {"max_link_copies": 2}},
+  "files": [
+    {"path": ".gitignore", "content": ".venv/\n"},
+    {"path": ".venv/lib/a.py", "content": ""},
+    {"path": ".venv/lib/b.py", "content": ""},
+    {"path": ".venv/lib/c.py", "content": ""},
+    {"path": "main.py", "content": ""}
+  ],
+  "links": [
+    {"path": ".venv/lib64", "target": "lib"}
+  ]
+}

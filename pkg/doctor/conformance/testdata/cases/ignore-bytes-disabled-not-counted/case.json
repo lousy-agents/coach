@@ -1,0 +1,9 @@
+{
+  "description": "With ignore filtering turned off, no .gitignore is read, so nothing counts against max_ignore_bytes, which this case sets to 1, and the run is complete (consensus panel round 10, Q21).",
+  "min_spec_version": "0.4.0",
+  "input": {"list_files": true, "ignore": {"disable": true}, "limits": {"max_ignore_bytes": 1}},
+  "files": [
+    {"path": ".gitignore", "content": "a\n"},
+    {"path": "a", "content": ""}
+  ]
+}

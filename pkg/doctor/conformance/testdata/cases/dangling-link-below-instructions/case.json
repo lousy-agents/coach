@@ -1,0 +1,13 @@
+{
+  "description": "A dangling link below a directory-prefix location, here .github/instructions/local -> missing, could have led to instruction files at any depth, so it gets symlink-unresolved and leaves the run incomplete, as a dangling link at .claude/rules/local does (consensus panel Q9; review round 2). A dangling link elsewhere, notes -> gone, gets symlink-dangling and leaves the run complete.",
+  "min_spec_version": "0.4.0",
+  "requires": ["symlinks"],
+  "input": {"list_files": true},
+  "files": [
+    {"path": ".github/instructions/a.instructions.md", "content": "# A\n"}
+  ],
+  "links": [
+    {"path": ".github/instructions/local", "target": "missing"},
+    {"path": "notes", "target": "gone"}
+  ]
+}

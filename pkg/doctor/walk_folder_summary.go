@@ -26,9 +26,17 @@ func (w *walker) summarize(view folderView, cut string) (folderSummary, bool) {
 	if !ok {
 		return folderSummary{}, false
 	}
+	own, ok := w.searchIgnoreFile(view.real, d)
+	if !ok {
+		return folderSummary{}, false
+	}
 	w.work += len(entries)
 	summary := folderSummary{decides: d.malformed && !d.walked}
 	for _, e := range entries {
+		if pruned, agent := w.searchPrunes(own, view, e); pruned {
+			summary.decides = summary.decides || agent
+			continue
+		}
 		summary = w.withEntry(summary, view, d.walked, e)
 	}
 	return summary, true
