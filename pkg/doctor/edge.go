@@ -42,8 +42,8 @@ const (
 	EdgePathTraversal EdgeStatus = "path-traversal"
 	// EdgeSymlinkOutside is an import that leads outside the tree through a symbolic link.
 	EdgeSymlinkOutside EdgeStatus = "symlink-outside"
-	// EdgeTooDeep is an import past the hop limit, which Claude Code does not expand. The run never reads its target:
-	// it looks a path that is clearly one up only to tell whether another route reaches the file within the hop limit,
-	// and sets To when the import names a regular file.
+	// EdgeTooDeep is an import past the hop limit, which Claude Code does not expand. The run never reads its target.
+	// When the path is clearly one, the run looks it up to tell whether another route reaches the file within the hop
+	// limit, and sets To when it names a regular file.
 	EdgeTooDeep EdgeStatus = "too-deep"
 )

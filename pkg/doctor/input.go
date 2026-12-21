@@ -86,4 +86,9 @@ type Limits struct {
 	// written with no values and left_out set, with one limit-reached notice that marks the run incomplete; the walk
 	// and the checks go on (consensus panel round 11, Q22).
 	MaxApplyToBytes int64 `json:"max_apply_to_bytes"`
+	// MaxRelatedLocations is how many other paths at which Claude Code loads the same file one finding lists in
+	// related_locations (16). They are ways that one file is reached, not other things to fix, so the rest are counted
+	// in the finding's related_locations_left_out and the run stays complete. The report grows linearly with it
+	// (consensus panel round 14, Q28).
+	MaxRelatedLocations int `json:"max_related_locations"`
 }

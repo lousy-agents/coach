@@ -57,6 +57,28 @@ var _ = Describe("Which files are Claude @import roots", func() {
 		Entry("root AGENTS.md beside a folder named CLAUDE.md", withClaude(fstest.MapFS{"AGENTS.md": file("@gone.md\n"), "CLAUDE.md/notes.txt": file("")}), true),
 	)
 
+	DescribeTable("roots no AGENTS.md whose gate a walk that stopped early cannot know is open (review round 2, R2-M1)",
+		func(tree fstest.MapFS, limits doctor.Limits, agents string) {
+			report := runOnce(doctor.Input{FS: tree, Limits: limits})
+
+			Expect(report.Complete).To(BeFalse())
+			Expect(subjectsOf(report, malformedImport)).To(BeEmpty())
+			Expect(report.Notices).To(ContainElement(checkFailed(agents)))
+		},
+		Entry("at the root, cut by max_entries in a folder that sorts before CLAUDE.md",
+			withClaude(fstest.MapFS{"AGENTS.md": file("@gone.md\n"), "Build/a.txt": file(""), "Build/b.txt": file(""), "Build/c.txt": file(""), "CLAUDE.md": file("")}),
+			doctor.Limits{MaxEntries: 5}, "AGENTS.md"),
+		Entry("one level down, cut by max_entries",
+			withClaude(fstest.MapFS{"pkg/AGENTS.md": file("@gone.md\n"), "pkg/Build/a.txt": file(""), "pkg/Build/b.txt": file(""), "pkg/Build/c.txt": file(""), "pkg/CLAUDE.md": file("")}),
+			doctor.Limits{MaxEntries: 6}, "pkg/AGENTS.md"),
+		Entry("at the root, stopped by max_ignore_bytes in a folder that sorts before CLAUDE.md",
+			withClaude(fstest.MapFS{"AGENTS.md": file("@gone.md\n"), "Build/.gitignore": file("*.log\n*.tmp\n"), "CLAUDE.md": file("")}),
+			doctor.Limits{MaxIgnoreBytes: 4}, "AGENTS.md"),
+		Entry("one level down, stopped by max_ignore_bytes",
+			withClaude(fstest.MapFS{"pkg/AGENTS.md": file("@gone.md\n"), "pkg/Build/.gitignore": file("*.log\n*.tmp\n"), "pkg/CLAUDE.md": file("")}),
+			doctor.Limits{MaxIgnoreBytes: 4}, "pkg/AGENTS.md"),
+	)
+
 	It("keeps check-failed for an AGENTS.md beside a git-ignored CLAUDE.local.md, which it reports and never opens", func() {
 		fsys := newImportRecordingFS(withClaude(fstest.MapFS{
 			"AGENTS.md": file("@gone.md\n"), "CLAUDE.local.md": file(""), ".gitignore": file("CLAUDE.local.md\n"),

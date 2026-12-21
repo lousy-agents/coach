@@ -82,7 +82,8 @@ const emptyTreeReport = `{
       "max_file_bytes": 1048576,
       "max_edges": 256,
       "max_ignore_bytes": 4194304,
-      "max_apply_to_bytes": 1048576
+      "max_apply_to_bytes": 1048576,
+      "max_related_locations": 16
     },
     "link_facts": true,
     "overlay": false
@@ -104,7 +105,7 @@ func walkedTreeReport(files []string, notices ...doctor.Notice) string {
 		Findings: []doctor.Finding{}, Notices: append([]doctor.Notice{}, notices...), Facts: doctor.Facts{AgentFiles: plantedAgentFiles(files), FileCount: len(files), ApplyTo: []doctor.ApplyToFact{}, Edges: []doctor.Edge{}},
 		Inputs: doctor.Inputs{
 			IgnoreSources: []string{"gitignore_files"},
-			Limits:        doctor.Limits{MaxDepth: 10, MaxEntries: 200000, MaxLinkCopies: 5000, MaxFileBytes: 1048576, MaxEdges: 256, MaxIgnoreBytes: 4194304, MaxApplyToBytes: 1048576},
+			Limits:        doctor.Limits{MaxDepth: 10, MaxEntries: 200000, MaxLinkCopies: 5000, MaxFileBytes: 1048576, MaxEdges: 256, MaxIgnoreBytes: 4194304, MaxApplyToBytes: 1048576, MaxRelatedLocations: 16},
 			LinkFacts:     true,
 		},
 	}

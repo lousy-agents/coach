@@ -23,7 +23,8 @@ const fullFindingJSON = `{
 	"evidence": {"text": "[a](docs/a.md)", "truncated": true},
 	"problem": "The link names a file that does not exist.",
 	"remediation": "Point the link at an existing file.",
-	"related_locations": [{"path": "AGENTS.md", "range": {"start_line": 7, "end_line": 7}}]
+	"related_locations": [{"path": "AGENTS.md", "range": {"start_line": 7, "end_line": 7}}],
+	"related_locations_left_out": 2
 }`
 
 var fullFinding = doctor.Finding{
@@ -42,6 +43,8 @@ var fullFinding = doctor.Finding{
 	Problem:          "The link names a file that does not exist.",
 	Remediation:      "Point the link at an existing file.",
 	RelatedLocations: []doctor.Location{{Path: "AGENTS.md", Range: &doctor.Range{StartLine: 7, EndLine: 7}}},
+
+	RelatedLocationsLeftOut: 2,
 }
 
 var _ = Describe("a finding's JSON", func() {
@@ -58,5 +61,6 @@ var _ = Describe("a finding's JSON", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(string(body)).NotTo(ContainSubstring(`"range"`))
 		Expect(string(body)).NotTo(ContainSubstring(`"related_locations"`))
+		Expect(string(body)).To(ContainSubstring(`"related_locations_left_out":0`))
 	})
 })

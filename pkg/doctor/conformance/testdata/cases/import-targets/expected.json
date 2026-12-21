@@ -37,7 +37,8 @@
         "truncated": false
       },
       "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
-      "remediation": "Create the file, or change the import to name an existing file; a relative path is read from the folder of the file that holds the import."
+      "remediation": "Create the file, or change the import to name an existing file; a relative path is read from the folder of the file that holds the import.",
+      "related_locations_left_out": 0
     },
     {
       "rule_id": "doctor/external-claude-import",
@@ -64,7 +65,8 @@
         "truncated": false
       },
       "problem": "This @import names a file in the home folder, outside the repository: Claude Code loads it only after a one-time approval in an interactive session, and another clone may not have it.",
-      "remediation": "Move the file into the repository and import it by a relative path, or keep the import if every user is meant to supply their own copy."
+      "remediation": "Move the file into the repository and import it by a relative path, or keep the import if every user is meant to supply their own copy.",
+      "related_locations_left_out": 0
     },
     {
       "rule_id": "doctor/external-claude-import",
@@ -91,7 +93,8 @@
         "truncated": false
       },
       "problem": "This @import names an absolute path, outside the repository: Claude Code loads it only after a one-time approval in an interactive session, and another clone or machine may not have it.",
-      "remediation": "Move the file into the repository and import it by a relative path."
+      "remediation": "Move the file into the repository and import it by a relative path.",
+      "related_locations_left_out": 0
     },
     {
       "rule_id": "doctor/external-claude-import",
@@ -118,7 +121,8 @@
         "truncated": false
       },
       "problem": "This @import's .. segments rise above the repository's root: Claude Code loads the file only after a one-time approval in an interactive session, and another clone may not have it.",
-      "remediation": "Move the file into the repository and import it by a path that stays inside it."
+      "remediation": "Move the file into the repository and import it by a path that stays inside it.",
+      "related_locations_left_out": 0
     },
     {
       "rule_id": "doctor/unread-claude-import",
@@ -145,7 +149,8 @@
         "truncated": false
       },
       "problem": "This @import names a directory or a special file, which Claude Code does not load as instructions.",
-      "remediation": "Import a file instead, such as one inside the directory."
+      "remediation": "Import a file instead, such as one inside the directory.",
+      "related_locations_left_out": 0
     }
   ],
   "notices": [],
@@ -254,7 +259,8 @@
       "max_file_bytes": 1048576,
       "max_edges": 256,
       "max_ignore_bytes": 4194304,
-      "max_apply_to_bytes": 1048576
+      "max_apply_to_bytes": 1048576,
+      "max_related_locations": 16
     },
     "link_facts": true,
     "overlay": false

@@ -77,7 +77,7 @@ var _ = Describe("Claude @import tokens follow Claude Code's grammar (DR-17, AC-
 
 	When("only one rule keeps a token from being an import (review round 1, M8, M9)", func() {
 		It("drops a quoted path, though a file has that name", func() {
-			report := runOnce(doctor.Input{FS: claudeTree("@'notes.md\n@\"memo.md\n", fstest.MapFS{"'notes.md": file(""), "\"memo.md": file("")})})
+			report := runOnce(doctor.Input{FS: claudeTree("@'notes.md\n@\"memo.md\n@`todo.md\n", fstest.MapFS{"'notes.md": file(""), "\"memo.md": file(""), "`todo.md": file("")})})
 
 			Expect(report.Facts.Edges).To(BeEmpty())
 		})

@@ -1,9 +1,6 @@
 package doctor
 
-import (
-	"slices"
-	"strings"
-)
+import "strings"
 
 // edgeTypeHardImport is the edge type of a Claude @import.
 const edgeTypeHardImport = "hard-import"
@@ -97,11 +94,6 @@ func (w *walker) importFacts() []Edge {
 		facts = append(facts, edge.fact)
 	}
 	return facts
-}
-
-// loadPathsOf returns the paths besides from at which Claude Code loads the real file real, in path order.
-func (w *walker) loadPathsOf(real, from string) []string {
-	return slices.DeleteFunc(slices.Clone(w.imports.loadedAt[real]), func(path string) bool { return path == from })
 }
 
 func folderOf(real string) string {

@@ -1,8 +1,11 @@
 package doctor_test
 
 import (
+	"context"
 	"errors"
 	"io/fs"
+	"runtime"
+	"strings"
 	"testing/fstest"
 
 	"github.com/lousy-agents/coach/pkg/doctor"
@@ -30,6 +33,19 @@ func (f failingLookupFS) ReadLink(name string) (string, error) {
 		return "", &fs.PathError{Op: "readlink", Path: name, Err: errPermission}
 	}
 	return f.MapFS.ReadLink(name)
+}
+
+// listingFailsLinkFS fails the listing of one folder and can read links.
+type listingFailsLinkFS struct {
+	fstest.MapFS
+	failing string
+}
+
+func (f listingFailsLinkFS) ReadDir(name string) ([]fs.DirEntry, error) {
+	if name == f.failing {
+		return nil, &fs.PathError{Op: "readdir", Path: name, Err: errPermission}
+	}
+	return f.MapFS.ReadDir(name)
 }
 
 // listingOnlyFS hides Lstat and ReadLink, so the run cannot tell links apart and looks paths up by listing folders.
@@ -83,6 +99,77 @@ var _ = Describe("Looking up an import's target", func() {
 			notice(doctor.NoticeUnreadableFile, "vendor/x.md", true, reason(doctor.ReasonOther))),
 	)
 
+	DescribeTable("each other way a lookup can stop leaves the run incomplete, with a notice where it stopped (review round 2, R2-L5)",
+		func(fsys fs.FS, want doctor.Notice) {
+			report := runOnce(doctor.Input{FS: fsys})
+
+			Expect(report.Facts.Edges).To(HaveLen(1))
+			Expect(report.Facts.Edges[0].Status).To(Equal(doctor.EdgeUnreadable))
+			Expect(report.Notices).To(ContainElement(want))
+			Expect(report.Complete).To(BeFalse())
+		},
+		Entry("a link over an FS that cannot read links",
+			listingOnlyFS{ignoredVendor("@vendor/lnk/x.md\n", fstest.MapFS{"vendor/lnk": link("real"), "vendor/real/x.md": file("")})},
+			notice(doctor.NoticeSymlinkUnresolved, "vendor/lnk", true, reason(doctor.ReasonNoLinkFacts))),
+		Entry("a name that is not UTF-8 in a folder the walk did not list",
+			ignoredVendor("@vendor/caf\xe9.md\n", fstest.MapFS{"vendor/x.md": file("")}),
+			notice(doctor.NoticeUnreadableDirectory, "vendor", true, reason(doctor.ReasonNonUTF8Name))),
+		Entry("a folder more than 256 below the root",
+			ignoredVendor("@vendor/"+strings.Repeat("d/", 257)+"x.md\n", fstest.MapFS{"vendor/" + strings.Repeat("d/", 257) + "x.md": file("")}),
+			notice(doctor.NoticeUnreadableDirectory, "vendor/"+strings.TrimSuffix(strings.Repeat("d/", 256), "/"), true, reason(doctor.ReasonTooLong))),
+		Entry("a link whose text takes the lookup past 4096 bytes of link text",
+			ignoredVendor("@vendor/lnk/x.md\n", fstest.MapFS{"vendor/lnk": link(strings.Repeat("./", 2100) + "real"), "vendor/real/x.md": file("")}),
+			notice(doctor.NoticeSymlinkUnresolved, "vendor/lnk", true, reason(doctor.ReasonTooLong))),
+	)
+
+	It("finds a name that is not UTF-8 missing in a folder the walk listed whole, which held no such name (review round 2, R2-L4)", func() {
+		report := runOnce(doctor.Input{FS: claudeTree("@./caf\xe9.md\n", nil)})
+
+		Expect(edgeStatuses(report)).To(Equal([][2]string{{"./caf\uFFFD.md", string(doctor.EdgeMissingTarget)}}))
+		Expect(report.Complete).To(BeTrue())
+	})
+
+	It("keeps the notice for a name that is not UTF-8 in a folder whose listing held such a name, which may be it", func() {
+		report := runOnce(doctor.Input{FS: claudeTree("@./caf\xe9.md\n", fstest.MapFS{"caf\xe9.md": file("")})})
+
+		Expect(report.Notices).To(ContainElement(notice(doctor.NoticeUnreadableDirectory, ".", true, reason(doctor.ReasonNonUTF8Name))))
+		Expect(report.Facts.Edges[0].Status).To(Equal(doctor.EdgeUnreadable))
+	})
+
+	It("keeps a name that is not UTF-8 unreadable in a folder whose listing failed", func() {
+		fsys := listingFailsLinkFS{MapFS: claudeTree("@sub/caf\xe9.md\n", fstest.MapFS{"sub/x.md": file("")}), failing: "sub"}
+
+		report := runOnce(doctor.Input{FS: fsys})
+
+		Expect(report.Facts.Edges[0].Status).To(Equal(doctor.EdgeUnreadable))
+		Expect(report.Complete).To(BeFalse())
+	})
+
+	It("gives no second notice at a link whose failure the walk already reported (review round 2, R2-L9)", func() {
+		fsys := failingLookupFS{MapFS: claudeTree("@lnk/x.md\n", fstest.MapFS{"lnk": link("real"), "real/x.md": file("")}), readLink: map[string]bool{"lnk": true}}
+
+		report := runOnce(doctor.Input{FS: fsys})
+
+		Expect(report.Notices).To(Equal([]doctor.Notice{notice(doctor.NoticeSymlinkUnresolved, "lnk", true, reason(doctor.ReasonPermission))}))
+	})
+
+	It("gives one notice at a failing link that two imports pass through (review round 2, R2-L9)", func() {
+		fsys := failingLookupFS{
+			MapFS:    ignoredVendor("@vendor/lnk/x.md\n@vendor/lnk/y.md\n", fstest.MapFS{"vendor/lnk": link("real"), "vendor/real/x.md": file(""), "vendor/real/y.md": file("")}),
+			readLink: map[string]bool{"vendor/lnk": true},
+		}
+
+		report := runOnce(doctor.Input{FS: fsys})
+
+		unresolved := 0
+		for _, n := range report.Notices {
+			if n.Code == doctor.NoticeSymlinkUnresolved {
+				unresolved++
+			}
+		}
+		Expect(unresolved).To(Equal(1))
+	})
+
 	It("finds a name that holds a NUL byte missing without asking the FS, which would refuse it, since no file can have it", func() {
 		fsys := failingLookupFS{MapFS: claudeTree("@./gone\x00.md\n", nil), lstat: map[string]bool{"gone\x00.md": true}}
 
@@ -124,34 +211,88 @@ var _ = Describe("Looking up an import's target", func() {
 	})
 })
 
-var _ = Describe("Related locations (review round 1, H1)", func() {
-	// linkedRules is a tree with links rules, each a .claude rule linked to one shared file with a missing import.
-	linkedRules := func(links int) fstest.MapFS {
-		tree := fstest.MapFS{"shared.md": file("@gone.md\n")}
+var _ = Describe("Related locations (review rounds 1 and 2, H1, R2-M2, R2-M3; consensus panel round 14, Q28)", func() {
+	// packageLinks is a tree whose root CLAUDE.md holds imports missing imports and links package CLAUDE.md files to
+	// it, so Claude Code loads the one file at links+1 paths.
+	packageLinks := func(links, imports int) fstest.MapFS {
+		content := ""
+		for i := range imports {
+			content += "@gone" + twoDigits(i%100) + "-" + twoDigits(i/100) + ".md\n"
+		}
+		tree := fstest.MapFS{"CLAUDE.md": file(content)}
 		for i := range links {
-			tree[".claude/rules/r"+twoDigits(i)+".md"] = link("../../shared.md")
+			tree["packages/p"+twoDigits(i%100)+twoDigits(i/100%100)+"/CLAUDE.md"] = link("../../CLAUDE.md")
 		}
 		return tree
 	}
 
-	It("lists every other path at which Claude loads the file, up to max_related_locations", func() {
-		report := runOnce(doctor.Input{FS: linkedRules(17)})
+	It("lists every other path at which Claude loads the file, up to max_related_locations, with none left out", func() {
+		report := runOnce(doctor.Input{FS: packageLinks(16, 1)})
 
 		Expect(report.Findings).To(HaveLen(1))
 		Expect(report.Findings[0].RelatedLocations).To(HaveLen(16))
+		Expect(report.Findings[0].RelatedLocationsLeftOut).To(BeZero())
 		Expect(report.Complete).To(BeTrue())
 	})
 
-	It("lists the first max_related_locations of them in path order, with a limit-reached notice, when there are more", func() {
-		report := runOnce(doctor.Input{FS: linkedRules(18)})
+	It("lists the first max_related_locations in path order and counts the rest, with no notice, and the run stays complete", func() {
+		report := runOnce(doctor.Input{FS: packageLinks(20, 1)})
 
 		Expect(report.Findings).To(HaveLen(1))
-		related := report.Findings[0].RelatedLocations
-		Expect(related).To(HaveLen(16))
-		Expect(related[0].Path).To(Equal(".claude/rules/r01.md"))
-		Expect(related[15].Path).To(Equal(".claude/rules/r16.md"))
-		Expect(report.Notices).To(ContainElement(limitReached(".claude/rules/r00.md", "max_related_locations", 16)))
-		Expect(report.Complete).To(BeFalse())
+		finding := report.Findings[0]
+		Expect(finding.Path).To(Equal("CLAUDE.md"))
+		Expect(finding.RelatedLocations).To(HaveLen(16))
+		Expect(finding.RelatedLocations[0].Path).To(Equal("packages/p0000/CLAUDE.md"))
+		Expect(finding.RelatedLocations[15].Path).To(Equal("packages/p1500/CLAUDE.md"))
+		Expect(finding.RelatedLocationsLeftOut).To(Equal(4))
+		Expect(report.Notices).To(BeEmpty())
+		Expect(report.Complete).To(BeTrue())
+	})
+
+	It("takes the cap from Limits.MaxRelatedLocations, and states it in inputs.limits", func() {
+		report := runOnce(doctor.Input{FS: packageLinks(20, 1), Limits: doctor.Limits{MaxRelatedLocations: 2}})
+
+		Expect(report.Findings[0].RelatedLocations).To(HaveLen(2))
+		Expect(report.Findings[0].RelatedLocationsLeftOut).To(Equal(18))
+		Expect(report.Inputs.Limits.MaxRelatedLocations).To(Equal(2))
+	})
+
+	It("states the default of 16 in inputs.limits", func() {
+		report := runOnce(doctor.Input{FS: claudeTree("", nil)})
+
+		Expect(report.Inputs.Limits.MaxRelatedLocations).To(Equal(16))
+	})
+
+	It("refuses a negative max_related_locations", func() {
+		_, err := doctor.Run(context.Background(), doctor.Input{FS: claudeTree("", nil), Limits: doctor.Limits{MaxRelatedLocations: -1}})
+
+		Expect(err).To(MatchError(doctor.ErrInvalidInput))
+	})
+
+	It("never caps a finding in another real file, which is a separate thing to fix", func() {
+		tree := packageLinks(20, 1)
+		tree["docs/CLAUDE.md"] = file("@gone.md\n")
+
+		report := runOnce(doctor.Input{FS: tree, Limits: doctor.Limits{MaxRelatedLocations: 1}})
+
+		Expect(report.Findings).To(HaveLen(2))
+		paths := []string{report.Findings[0].Path, report.Findings[1].Path}
+		Expect(paths).To(ConsistOf("CLAUDE.md", "docs/CLAUDE.md"))
+	})
+
+	It("keeps the memory for related locations flat as links times imports grow (R2-M3)", func() {
+		allocated := func(imports int) uint64 {
+			tree := packageLinks(4000, imports)
+			var before, after runtime.MemStats
+			runtime.ReadMemStats(&before)
+			runOnce(doctor.Input{FS: tree})
+			runtime.ReadMemStats(&after)
+			return after.TotalAlloc - before.TotalAlloc
+		}
+
+		few, many := allocated(1), allocated(200)
+
+		Expect(many-few).To(BeNumerically("<", 4<<20), "200 findings over 4,000 load paths each must not copy every path")
 	})
 })
 

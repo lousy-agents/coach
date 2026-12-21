@@ -79,7 +79,8 @@ const (
 	// NoticeLimitReached marks where a limit cut the run off. Its detail names the limit and its value.
 	NoticeLimitReached NoticeCode = "limit-reached"
 	// NoticeCheckFailed marks a check that could not decide its result. Reason checks_not_implemented: the path is
-	// an agent file and this version of the library has no check that decides findings from its content.
+	// an agent file that no check in this version reads as itself, though one may still give a finding there when an
+	// import from another file leads to it.
 	NoticeCheckFailed NoticeCode = "check-failed"
 	// NoticeInvalidUTF8 marks an agent file whose content is not valid UTF-8. The run still reads it, and replaces
 	// each invalid byte with U+FFFD only in the strings it copies into the report, so the notice does not mark the run

@@ -36,7 +36,8 @@
         "truncated": false
       },
       "problem": "GitHub Copilot is in use in this repository, but .github/copilot-instructions.md, its repository-wide instructions file, is missing.",
-      "remediation": "Add .github/copilot-instructions.md, which can point to AGENTS.md for shared instructions."
+      "remediation": "Add .github/copilot-instructions.md, which can point to AGENTS.md for shared instructions.",
+      "related_locations_left_out": 0
     }
   ],
   "notices": [
@@ -479,7 +480,8 @@
       "max_file_bytes": 1048576,
       "max_edges": 256,
       "max_ignore_bytes": 4194304,
-      "max_apply_to_bytes": 1048576
+      "max_apply_to_bytes": 1048576,
+      "max_related_locations": 16
     },
     "link_facts": true,
     "overlay": false

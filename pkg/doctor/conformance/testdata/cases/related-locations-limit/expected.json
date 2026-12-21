@@ -4,13 +4,8 @@
     "name": "doctor",
     "version": "0.1.0"
   },
-  "complete": false,
-  "incomplete_causes": [
-    {
-      "code": "limit-reached",
-      "count": 1
-    }
-  ],
+  "complete": true,
+  "incomplete_causes": [],
   "scope": {
     "mode": "full",
     "paths": [],
@@ -188,20 +183,11 @@
             "end_column": 9
           }
         }
-      ]
+      ],
+      "related_locations_left_out": 1
     }
   ],
-  "notices": [
-    {
-      "code": "limit-reached",
-      "path": ".claude/rules/r00.md",
-      "incomplete": true,
-      "detail": {
-        "limit": "max_related_locations",
-        "value": 16
-      }
-    }
-  ],
+  "notices": [],
   "facts": {
     "agent_files": [
       ".claude/rules/r00.md",
@@ -276,7 +262,8 @@
       "max_file_bytes": 1048576,
       "max_edges": 256,
       "max_ignore_bytes": 4194304,
-      "max_apply_to_bytes": 1048576
+      "max_apply_to_bytes": 1048576,
+      "max_related_locations": 16
     },
     "link_facts": true,
     "overlay": false

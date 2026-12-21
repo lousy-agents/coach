@@ -1,0 +1,36 @@
+{
+  "description": "Claude is in use through .claude/settings.json, AGENTS.md holds a broken import, and the walk's max_entries of 5 runs out inside Build/, a folder that sorts between AGENTS.md and CLAUDE.md. The walk stopped before it saw whether the root holds a CLAUDE.md, so the gate is not known to be open: AGENTS.md is not a root, gives no finding and keeps check-failed, beside the limit-reached notice (review round 2, R2-M1; consensus panel round 13, Q26).",
+  "min_spec_version": "0.6.0",
+  "input": {
+    "list_files": true,
+    "limits": {
+      "max_entries": 5
+    }
+  },
+  "files": [
+    {
+      "path": ".claude/settings.json",
+      "content": "{}\n"
+    },
+    {
+      "path": "AGENTS.md",
+      "content": "@gone.md\n"
+    },
+    {
+      "path": "Build/a.txt",
+      "content": ""
+    },
+    {
+      "path": "Build/b.txt",
+      "content": ""
+    },
+    {
+      "path": "Build/c.txt",
+      "content": ""
+    },
+    {
+      "path": "CLAUDE.md",
+      "content": "# Repo\n"
+    }
+  ]
+}

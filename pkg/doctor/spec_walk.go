@@ -20,12 +20,10 @@ type parentChildDirectory struct {
 	Child  string `json:"child"`
 }
 
-// specLimits holds the defaults a zero Limits field takes, the import depth Claude Code documents (DR-17), and how
-// many other paths one finding lists in related_locations (review round 1, H1).
+// specLimits holds the defaults a zero Limits field takes, and the import depth Claude Code documents (DR-17).
 type specLimits struct {
-	Defaults            Limits `json:"defaults"`
-	MaxImportHops       int    `json:"max_import_hops"`
-	MaxRelatedLocations int    `json:"max_related_locations"`
+	Defaults      Limits `json:"defaults"`
+	MaxImportHops int    `json:"max_import_hops"`
 }
 
 func decodeSkipsFile(name string, body []byte, data specData) (specData, error) {
@@ -72,7 +70,7 @@ func decodeLimitsFile(name string, body []byte, data specData) (specData, error)
 		require(limits.Defaults.MaxIgnoreBytes > 0, "defaults.max_ignore_bytes must be 1 or more"),
 		require(limits.Defaults.MaxApplyToBytes > 0, "defaults.max_apply_to_bytes must be 1 or more"),
 		require(limits.MaxImportHops > 0, "max_import_hops must be 1 or more"),
-		require(limits.MaxRelatedLocations > 0, "max_related_locations must be 1 or more"),
+		require(limits.Defaults.MaxRelatedLocations > 0, "defaults.max_related_locations must be 1 or more"),
 	)
 	if err != nil {
 		return data, fmt.Errorf("%s: %w", name, err)

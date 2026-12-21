@@ -2,6 +2,7 @@ package doctor
 
 import (
 	"io/fs"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -14,7 +15,7 @@ func (r *linkResolution) lookAt(segment string) {
 	node, named := r.w.paths.lastChild(r.at, segment)
 	if !named {
 		if !utf8.ValidString(segment) {
-			r.fail(ReasonNonUTF8Name, r.w.paths.nodes[r.at].path, NoticeUnreadableDirectory)
+			r.refuseName()
 			return
 		}
 		node = r.w.paths.child(r.at, segment)
@@ -90,4 +91,17 @@ func (r *linkResolution) follow(real string) {
 	default:
 		r.rest, r.text = append(r.rest, r.text), textCursor{text: text}
 	}
+}
+
+// refuseName ends a resolution at a segment that is not valid UTF-8, which fs.FS cannot open. In a folder the walk
+// listed whole with no such name, nothing by it is there, so it is missing; anywhere else the run cannot tell, so it
+// fails at the folder (review round 2, R2-L4).
+func (r *linkResolution) refuseName() {
+	dir := r.w.paths.nodes[r.at].path
+	if listing, found := r.w.dirs[dir]; found && listing.err == nil && !listing.malformed &&
+		!slices.ContainsFunc(listing.entries, func(entry listedEntry) bool { return !utf8.ValidString(entry.name) }) {
+		r.finish(linkTarget{reason: ReasonNotExist})
+		return
+	}
+	r.fail(ReasonNonUTF8Name, dir, NoticeUnreadableDirectory)
 }

@@ -1,7 +1,5 @@
 package doctor
 
-import "strings"
-
 // agentsName is the one spelling of AGENTS.md that Claude Code reads (DR-5).
 const agentsName = "AGENTS.md"
 
@@ -17,7 +15,8 @@ type claudeLoads struct {
 	// named holds every path at which the walk saw an entry that is not a folder: each admitted file, and each path
 	// a notice names, such as an ignored, dangling or unreadable entry, so a CLAUDE.local.md that git ignores counts.
 	named map[string]bool
-	// cut holds the folders whose listing the walk could not read whole, where a name may be missing from named.
+	// cut holds the folders whose listing the walk could not read whole, where a name may be missing from named: one it
+	// could not list or cut short, and, where the walk stopped, every folder above too.
 	cut   map[string]bool
 	inUse bool
 }
@@ -29,7 +28,10 @@ func newClaudeLoads(files []walkedFile, notices []Notice, claudeInUse bool) clau
 	}
 	for _, notice := range notices {
 		loads.named[notice.Path] = true
-		if notice.Code == NoticeLimitReached || notice.Code == NoticeUnreadableDirectory {
+		switch {
+		case stopsWalk(notice):
+			loads.cutUpward(notice.Path)
+		case notice.Code == NoticeLimitReached || notice.Code == NoticeUnreadableDirectory:
 			loads.cut[notice.Path] = true
 		}
 	}
@@ -53,16 +55,6 @@ func (c claudeLoads) loads(path, harness string) bool {
 	}
 }
 
-// isClaudeMemoryFile reports a CLAUDE.md, .claude/CLAUDE.md or CLAUDE.local.md at any depth, or a Markdown rule
-// below a .claude/rules folder.
-func isClaudeMemoryFile(path string) bool {
-	switch baseName(path) {
-	case "CLAUDE.md", "CLAUDE.local.md":
-		return true
-	}
-	return strings.HasSuffix(path, ".md") && (strings.HasPrefix(path, ".claude/rules/") || strings.Contains(path, "/.claude/rules/"))
-}
-
 // mayHoldClaudeMemory reports whether dir holds, or may hold, one of claudeMemoryNames: the walk saw an entry by that
 // name that is not a folder, saw .claude only as an entry it could not list, or could not list dir whole. An unclear
 // folder counts as holding one, so the AGENTS.md it governs keeps check-failed and the run is never falsely complete.
@@ -76,9 +68,4 @@ func (c claudeLoads) mayHoldClaudeMemory(dir string) bool {
 		}
 	}
 	return false
-}
-
-// underAgentsFolder reports a path below a .agents folder, which Claude Code never reads.
-func underAgentsFolder(path string) bool {
-	return path == ".agents" || strings.HasPrefix(path, ".agents/") || strings.Contains(path, "/.agents/")
 }

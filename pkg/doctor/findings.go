@@ -81,28 +81,13 @@ func (w *walker) edgeFinding(c criterion, edge importEdge) Finding {
 		finding.Confidence, finding.Basis = ConfidenceMedium, BasisHeuristic
 		finding.Remediation = proseRemediation + text.remediation
 	}
-	for _, path := range w.relatedPaths(edge) {
+	paths, leftOut := w.loadPathsOf(edge.fromReal, edge.fact.From, w.limits.MaxRelatedLocations)
+	for _, path := range paths {
 		related := at
 		finding.RelatedLocations = append(finding.RelatedLocations, Location{Path: path, Range: &related})
 	}
+	finding.RelatedLocationsLeftOut = leftOut
 	return finding
-}
-
-// relatedPaths returns the other paths at which Claude Code loads the file that holds edge, in path order, at most
-// max_related_locations of them, so a file linked from many paths cannot make the report grow with links times edges.
-// A finding that lists fewer than there are gets one limit-reached notice at its path, and the run is incomplete, as
-// for apply_to (review round 1, H1; consensus panel round 11, Q22).
-func (w *walker) relatedPaths(edge importEdge) []string {
-	paths := w.loadPathsOf(edge.fromReal, edge.fact.From)
-	limit := w.spec.Limits.MaxRelatedLocations
-	if len(paths) <= limit {
-		return paths
-	}
-	notice := newNotice(NoticeLimitReached, edge.fact.From, NoticeDetail{Limit: "max_related_locations", Value: int64(limit)})
-	if !slices.Contains(w.imports.notices, notice) {
-		w.imports.notices = append(w.imports.notices, notice)
-	}
-	return paths[:limit]
 }
 
 func newFinding(c criterion, path string) Finding {

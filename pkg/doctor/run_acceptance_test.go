@@ -24,7 +24,7 @@ const emptyTreeReportJSON = `{
 	"facts": {"agent_files": [], "file_count": 0, "apply_to": [], "edges": []},
 	"inputs": {
 		"ignore_sources": ["gitignore_files"],
-		"limits": {"max_depth": 10, "max_entries": 200000, "max_link_copies": 5000, "max_file_bytes": 1048576, "max_edges": 256, "max_ignore_bytes": 4194304, "max_apply_to_bytes": 1048576},
+		"limits": {"max_depth": 10, "max_entries": 200000, "max_link_copies": 5000, "max_file_bytes": 1048576, "max_edges": 256, "max_ignore_bytes": 4194304, "max_apply_to_bytes": 1048576, "max_related_locations": 16},
 		"link_facts": true,
 		"overlay": false
 	}
@@ -41,7 +41,7 @@ const nonEmptyTreeReportJSON = `{
 	"facts": {"agent_files": ["AGENTS.md"], "file_count": 1, "apply_to": [], "edges": []},
 	"inputs": {
 		"ignore_sources": ["gitignore_files"],
-		"limits": {"max_depth": 10, "max_entries": 200000, "max_link_copies": 5000, "max_file_bytes": 1048576, "max_edges": 256, "max_ignore_bytes": 4194304, "max_apply_to_bytes": 1048576},
+		"limits": {"max_depth": 10, "max_entries": 200000, "max_link_copies": 5000, "max_file_bytes": 1048576, "max_edges": 256, "max_ignore_bytes": 4194304, "max_apply_to_bytes": 1048576, "max_related_locations": 16},
 		"link_facts": true,
 		"overlay": false
 	}
@@ -58,7 +58,7 @@ const cancelledEmptyTreeReportJSON = `{
 	"facts": {"agent_files": [], "file_count": 0, "apply_to": [], "edges": []},
 	"inputs": {
 		"ignore_sources": ["gitignore_files"],
-		"limits": {"max_depth": 10, "max_entries": 200000, "max_link_copies": 5000, "max_file_bytes": 1048576, "max_edges": 256, "max_ignore_bytes": 4194304, "max_apply_to_bytes": 1048576},
+		"limits": {"max_depth": 10, "max_entries": 200000, "max_link_copies": 5000, "max_file_bytes": 1048576, "max_edges": 256, "max_ignore_bytes": 4194304, "max_apply_to_bytes": 1048576, "max_related_locations": 16},
 		"link_facts": true,
 		"overlay": false
 	}
@@ -236,11 +236,11 @@ var _ = Describe("doctor.Run", func() {
 		It("reports the limits the run applied: the caller's values, and the defaults for the rest (DR-3)", func() {
 			report := runOnce(doctor.Input{FS: fstest.MapFS{}, Limits: doctor.Limits{MaxDepth: 3, MaxEdges: 9}})
 
-			Expect(report.Inputs.Limits).To(Equal(doctor.Limits{MaxDepth: 3, MaxEntries: 200000, MaxLinkCopies: 5000, MaxFileBytes: 1048576, MaxEdges: 9, MaxIgnoreBytes: 4194304, MaxApplyToBytes: 1048576}))
+			Expect(report.Inputs.Limits).To(Equal(doctor.Limits{MaxDepth: 3, MaxEntries: 200000, MaxLinkCopies: 5000, MaxFileBytes: 1048576, MaxEdges: 9, MaxIgnoreBytes: 4194304, MaxApplyToBytes: 1048576, MaxRelatedLocations: 16}))
 		})
 
 		It("keeps every limit the caller set", func() {
-			limits := doctor.Limits{MaxDepth: 1, MaxEntries: 2, MaxLinkCopies: 5, MaxFileBytes: 3, MaxEdges: 4, MaxIgnoreBytes: 6, MaxApplyToBytes: 7}
+			limits := doctor.Limits{MaxDepth: 1, MaxEntries: 2, MaxLinkCopies: 5, MaxFileBytes: 3, MaxEdges: 4, MaxIgnoreBytes: 6, MaxApplyToBytes: 7, MaxRelatedLocations: 8}
 
 			report := runOnce(doctor.Input{FS: fstest.MapFS{}, Limits: limits})
 
