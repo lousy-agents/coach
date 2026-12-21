@@ -117,6 +117,25 @@ var _ = Describe("fake GitHub OAuth flow", func() {
 			Expect(last.Method).To(Equal(http.MethodGet))
 		})
 
+		DescribeTable("rejects an unregistered callback for a valid client and code", func(uri string) {
+			authorizeURL := server.URL() + "/login/oauth/authorize?" + url.Values{
+				"client_id":     {"test-client-id"},
+				"redirect_uri":  {uri},
+				"scenario_code": {"code-ok"},
+			}.Encode()
+
+			resp, err := noRedirectClient().Get(authorizeURL)
+			Expect(err).NotTo(HaveOccurred())
+			defer resp.Body.Close()
+
+			Expect(resp.StatusCode).To(Equal(http.StatusBadRequest))
+			Expect(resp.Header.Get("Location")).To(BeEmpty())
+		},
+			Entry("different origin", "https://other.example.com/callback"),
+			Entry("different path", "https://coach.example.com/other"),
+			Entry("extra query", "https://coach.example.com/callback?extra=1"),
+		)
+
 		It("rejects an empty redirect_uri without issuing a Location header", func() {
 			authorizeURL := server.URL() + "/login/oauth/authorize?" + url.Values{
 				"client_id":     {"test-client-id"},

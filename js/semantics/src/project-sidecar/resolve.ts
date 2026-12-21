@@ -93,7 +93,7 @@ function matchPathAlias(specifier: string, aliases: PathAliases, paths: Readonly
   const star = pattern.indexOf("*");
   const capture = star < 0 ? "" : specifier.slice(star, specifier.length - (pattern.length - star - 1));
   for (const target of aliases.paths[pattern] ?? []) {
-    const substituted = star < 0 ? target : target.replace("*", capture);
+    const substituted = star < 0 ? target : target.replaceAll("*", () => capture);
     const hit = probeCandidates(normalizeVirtualPath(`${aliases.baseDirVirtual}/${substituted}`), paths);
     if (hit) return { virtualPath: hit, claimedBySpecificPattern: true };
   }

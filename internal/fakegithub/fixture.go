@@ -42,6 +42,7 @@ type OAuthTokenEntry struct {
 
 // OAuthFixture is the OAuth slice of a [Fixture].
 type OAuthFixture struct {
+	RedirectURI  string // Registered callback for this client.
 	ClientID     string
 	ClientSecret string
 	Identities   map[string]Identity // login -> Identity

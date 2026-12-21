@@ -33,7 +33,7 @@ function resolveWildcardExport(exp: Record<string, unknown>, subpath: string): s
     const match = tryWildcard(pattern, subpath);
     if (match === undefined) continue;
     const resolved = resolveConditions(value);
-    if (resolved !== undefined) return resolved.replace("*", match);
+    if (resolved !== undefined) return resolved.replaceAll("*", () => match);
   }
   return undefined;
 }

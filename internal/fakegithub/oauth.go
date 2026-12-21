@@ -12,8 +12,8 @@ import (
 
 // oauthAuthorizeHandler answers GET /login/oauth/authorize. There is no
 // browser consent step; the fake-only query param scenario_code selects which
-// fixture OAuthCodeEntry key is issued. On a matching client_id it redirects
-// to redirect_uri with that code and state.
+// fixture OAuthCodeEntry key is issued. The client ID and callback must match
+// the fixture before the server redirects with the code and state.
 func oauthAuthorizeHandler(fx *Fixture, rec *acceptanceharness.Recorder) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
@@ -28,8 +28,8 @@ func oauthAuthorizeHandler(fx *Fixture, rec *acceptanceharness.Recorder) http.Ha
 			return
 		}
 
-		loc, err := url.Parse(redirectURI)
-		if err != nil || redirectURI == "" || loc.Scheme == "" || loc.Host == "" {
+		loc, err := url.Parse(fx.OAuth.RedirectURI)
+		if err != nil || redirectURI != fx.OAuth.RedirectURI || loc.Scheme == "" || loc.Host == "" {
 			rec.Record(acceptanceharness.NewRequestRecord(fx.Header.FixtureID, "", r.Method, r.URL.Path, acceptanceharness.AuthModeRejected))
 			http.Error(w, "fakegithub: invalid redirect_uri", http.StatusBadRequest)
 			return

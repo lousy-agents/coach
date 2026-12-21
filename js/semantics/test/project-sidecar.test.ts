@@ -483,6 +483,20 @@ describe("imports", () => {
     );
   });
 
+  test("wildcard exports substitute the literal capture at every target star", async () => {
+    const { response, exitCode } = await runSidecar({
+      files: [
+        file("tsconfig.json", JSON.stringify({ compilerOptions: { module: "nodenext", moduleResolution: "nodenext" } })),
+        file("src/a.ts", 'export const w = require("@acme/lib/$$");'),
+        file("packages/lib/package.json", JSON.stringify({ name: "@acme/lib", exports: { "./*": "./src/*/*.ts" } })),
+        file("packages/lib/src/$$/$$.ts", "export const w = 7;"),
+      ],
+    });
+    assert.equal(exitCode, 0, JSON.stringify(response));
+    assert.equal(response.error, undefined);
+    assert.equal(edgesTo(response, "file:packages/lib/src/$$/$$.ts").length, 1, JSON.stringify(response));
+  });
+
   test("a package.json exports map and barrel re-exports both resolve", async () => {
     const { response, exitCode } = await runSidecar({
       files: [
@@ -836,6 +850,20 @@ describe("imports", () => {
       assert.equal(edges[0]?.from, "file:src/a.ts");
       assert.equal(edges[0]?.kind, "commonjs_require");
       assert.equal(edges[0]?.resolution, "snapshot");
+    });
+
+    test("wildcard aliases preserve literal dollar signs in the captured path", async () => {
+      const { response, exitCode } = await runSidecar({
+        files: [
+          aliasConfig({ "@app/*": ["./src/app/*"] }),
+          file("src/a.ts", 'export const db = require("@app/$$");'),
+          file("src/app/$$.ts", "export const conn = 1;"),
+          file("src/app/$.ts", "export const conn = 2;"),
+        ],
+      });
+      assert.equal(exitCode, 0, JSON.stringify(response));
+      assert.equal(response.error, undefined);
+      assert.equal(edgesTo(response, "file:src/app/$$.ts").length, 1, JSON.stringify(response));
     });
 
     test("an exact alias without a wildcard resolves to its single target", async () => {
