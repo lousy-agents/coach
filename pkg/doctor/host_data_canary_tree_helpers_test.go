@@ -6,6 +6,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"slices"
+	"strings"
 	"testing/fstest"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -32,6 +33,22 @@ func canaryTree() fstest.MapFS {
 		"docs/.gitignore":                  {Data: []byte("*.tmp\n")},
 		"src/.gitignore":                   link(canary + "-rules"),
 		"src/main.go":                      {},
+	}
+}
+
+// canaryTextTree holds agent files for the text and frontmatter checks: a BOM and invalid UTF-8, frontmatter that
+// parses, frontmatter that does not, one larger than the run's 256-byte max_file_bytes, one the canary FS fails to
+// read, and a link to a parsed file whose text holds the canary on the way.
+func canaryTextTree() fstest.MapFS {
+	return fstest.MapFS{
+		"CLAUDE.md": {Data: []byte("\uFEFF# Claude \xff\n")},
+		".github/instructions/ts.instructions.md":  {Data: []byte("---\napplyTo: \"src/**\"\n---\n")},
+		".github/instructions/bad.instructions.md": {Data: []byte("---\napplyTo: **/*.ts\n---\n")},
+		".claude/rules/big.md":                     {Data: []byte(strings.Repeat("x", 300))},
+		"GEMINI.md":                                {Data: []byte("---\nsee: [a.md]\n---\n")},
+		"AGENTS.override.md":                       {Data: []byte("# override")},
+		"node_modules/" + canary + "/keep":         {},
+		"AGENTS.md":                                link("node_modules/" + canary + "/../../.github/instructions/ts.instructions.md"),
 	}
 }
 

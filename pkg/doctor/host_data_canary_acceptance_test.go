@@ -44,6 +44,23 @@ var _ = Describe("No host data an FS hands out reaches a report or Run's error (
 		Entry("an os.DirFS", func() fs.ReadLinkFS { return canaryOnDisk(canaryTree()) }),
 	)
 
+	DescribeTable("over agent files that exercise the text and frontmatter checks, with read errors that hold the canary (Task 6)",
+		func(base func() fs.ReadLinkFS) {
+			fsys := canaryFS{base: base(), failing: map[string]bool{"read:GEMINI.md": true}}
+
+			report, err := doctor.Run(context.Background(), doctor.Input{FS: fsys, ListFiles: true, Limits: doctor.Limits{MaxFileBytes: 256}})
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(report.Facts.ApplyTo).To(HaveLen(2))
+			Expect(report.Notices).To(ContainElements(
+				HaveField("Code", doctor.NoticeInvalidUTF8), HaveField("Code", doctor.NoticeFrontmatterUnparsed),
+				HaveField("Code", doctor.NoticeUnreadableFile), HaveField("Code", doctor.NoticeLimitReached)))
+			expectNoCanaryIn(fsys, doctor.Limits{MaxFileBytes: 256})
+		},
+		Entry("a MapFS", func() fs.ReadLinkFS { return canaryTextTree() }),
+		Entry("an os.DirFS", func() fs.ReadLinkFS { return canaryOnDisk(canaryTextTree()) }),
+	)
+
 	When("a listing entry later answers a name that holds the canary (review round 7, R7-M1)", func() {
 		It("keeps the name it checked", func() {
 			fsys := flippingNameFS{

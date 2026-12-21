@@ -1,0 +1,13 @@
+{
+  "description": "A flow list of 102 applyTo values. The report keeps the first 100 and counts the other 2 in values_left_out (DR-15, review round 1, M4).",
+  "min_spec_version": "0.5.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".github/instructions/ts.instructions.md",
+      "content": "---\napplyTo: [x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x]\n---\n"
+    }
+  ]
+}

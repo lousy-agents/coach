@@ -1,0 +1,24 @@
+{
+  "description": "Three instruction files, each with one applyTo glob, and max_apply_to_bytes set to exactly the 399 bytes their three entries take as compact JSON. A total exactly at the limit is within it, so every entry is kept and nothing is left out (consensus panel round 11, Q22).",
+  "min_spec_version": "0.5.0",
+  "input": {
+    "list_files": true,
+    "limits": {
+      "max_apply_to_bytes": 399
+    }
+  },
+  "files": [
+    {
+      "path": ".github/instructions/a.instructions.md",
+      "content": "---\napplyTo: \"src/**\"\n---\n"
+    },
+    {
+      "path": ".github/instructions/b.instructions.md",
+      "content": "---\napplyTo: \"src/**\"\n---\n"
+    },
+    {
+      "path": ".github/instructions/c.instructions.md",
+      "content": "---\napplyTo: \"src/**\"\n---\n"
+    }
+  ]
+}

@@ -78,7 +78,7 @@ func (w *walker) reportIgnoreFile(path string, f ignoreFile) {
 	}
 	w.ignoreNoticed[f.real] = true
 	w.notice(f.problem.Code, path, f.problem.Detail)
-	if f.problem.Code == NoticeUnreadableFile {
+	if f.problem.Code == NoticeUnreadableFile || f.problem.Detail.Limit == "max_file_bytes" {
 		w.fileNoticed[path] = true
 	}
 }

@@ -2,6 +2,7 @@ package doctor_test
 
 import (
 	"context"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -11,7 +12,9 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// gapContext records the longest time between two looks at the run's context, from the run's start.
+// gapContext records the longest time between two looks at the run's context, from the run's start; a spec reads it
+// with longestUntilNow once the run returns. A spec builds its input first and makes the context last, so the clock
+// starts with the run.
 type gapContext struct {
 	context.Context
 	mu      *sync.Mutex
@@ -19,7 +22,10 @@ type gapContext struct {
 	longest *time.Duration
 }
 
+// newGapContext collects garbage first, so a mark phase the spec's own setup started is not timed as the run's
+// (#1409), then starts the clock.
 func newGapContext() gapContext {
+	runtime.GC()
 	now := time.Now()
 	return gapContext{Context: context.Background(), mu: &sync.Mutex{}, last: &now, longest: new(time.Duration)}
 }
@@ -33,20 +39,24 @@ func (g gapContext) Err() error {
 	return nil
 }
 
-// longestCheckGap is the most time a run may spend between two looks at its context: generous for a loaded CI
-// machine under the race detector, and far below the hundreds of milliseconds an uncounted compile cost (review round
-// 4, R4-M1; review round 5, R5-L3).
-const longestCheckGap = 100 * time.Millisecond
+// longestUntilNow is the longest gap, the one from the last look until now included, so a run that stops looking and
+// then works on until it returns is caught too (review round 2, R2-M1).
+func (g gapContext) longestUntilNow() time.Duration {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return max(*g.longest, time.Since(*g.last))
+}
 
 var _ = Describe("How often a run over a large hostile .gitignore looks at its context (review rounds 4 and 5)", func() {
 	DescribeTable("never goes longer than longestCheckGap between two looks",
 		func(line string) {
+			tree := flatIgnoreTree(line, 100)
 			ctx := newGapContext()
 
-			_, err := doctor.Run(ctx, doctor.Input{FS: flatIgnoreTree(line, 100)})
+			_, err := doctor.Run(ctx, doctor.Input{FS: tree})
 
 			Expect(err).NotTo(HaveOccurred())
-			Expect(*ctx.longest).To(BeNumerically("<", longestCheckGap))
+			Expect(ctx.longestUntilNow()).To(BeNumerically("<", longestCheckGap))
 		},
 		Entry("one long line of plain bytes", strings.Repeat("a", 1<<20-1)),
 		Entry("one long line of ?", strings.Repeat("?", 1<<20-1)),
@@ -56,4 +66,17 @@ var _ = Describe("How often a run over a large hostile .gitignore looks at its c
 		Entry("short lines of ?", strings.Repeat("?\n", 1<<19-1)),
 		Entry("short lines of *a/", strings.Repeat("*a/\n", 1<<18-1)),
 	)
+})
+
+var _ = Describe("How often a run looks at its context while one long bracket compiles (review round 3; CI on PR 1408)", func() {
+	It("looks at least every longestCheckGap inside a bracket of two million [:, not only once it closes", Serial, func() {
+		tree := flatIgnoreTree("x["+strings.Repeat("[:", 1<<21-8)+"x]", 100)
+		limits := doctor.Limits{MaxFileBytes: 4 << 20, MaxIgnoreBytes: 8 << 20}
+		ctx := newGapContext()
+
+		_, err := doctor.Run(ctx, doctor.Input{FS: tree, Limits: limits})
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ctx.longestUntilNow()).To(BeNumerically("<", longestCheckGap))
+	})
 })

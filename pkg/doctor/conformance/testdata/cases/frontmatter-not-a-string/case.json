@@ -1,0 +1,13 @@
+{
+  "description": "applyTo: true, which YAML 1.2's core schema reads as a boolean: frontmatter-unparsed, reason not_a_string, at line 2, column 10. The TypeScript doctor skips the value without saying so.",
+  "min_spec_version": "0.5.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".github/instructions/ts.instructions.md",
+      "content": "---\napplyTo: true\n---\n"
+    }
+  ]
+}

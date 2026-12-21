@@ -1,0 +1,70 @@
+{
+  "spec_version": "0.5.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": false,
+  "incomplete_causes": [
+    {
+      "code": "check-failed",
+      "count": 1
+    },
+    {
+      "code": "frontmatter-unparsed",
+      "count": 1
+    }
+  ],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [],
+  "notices": [
+    {
+      "code": "frontmatter-unparsed",
+      "path": ".github/instructions/ts.instructions.md",
+      "incomplete": true,
+      "detail": {
+        "reason": "unsupported_key",
+        "line": 2,
+        "column": 1
+      }
+    },
+    {
+      "code": "check-failed",
+      "path": ".github/instructions/ts.instructions.md",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    }
+  ],
+  "facts": {
+    "agent_files": [
+      ".github/instructions/ts.instructions.md"
+    ],
+    "file_count": 1,
+    "files": [
+      ".github/instructions/ts.instructions.md"
+    ],
+    "apply_to": []
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304,
+      "max_apply_to_bytes": 1048576
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}

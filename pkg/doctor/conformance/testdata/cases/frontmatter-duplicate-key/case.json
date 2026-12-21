@@ -1,0 +1,13 @@
+{
+  "description": "applyTo given twice. YAML 1.2 requires unique keys: frontmatter-unparsed, reason duplicate_key, at the second key, line 3, column 1. The TypeScript doctor's parser throws and drops the frontmatter without saying so.",
+  "min_spec_version": "0.5.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".github/instructions/ts.instructions.md",
+      "content": "---\napplyTo: src\napplyTo: lib\n---\n"
+    }
+  ]
+}

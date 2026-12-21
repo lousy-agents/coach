@@ -89,7 +89,7 @@ func newReport(in Input, spec specData) Report {
 		Scope:            Scope{Mode: ScopeFull, Paths: []string{}, RulesSkipped: []string{}},
 		Findings:         []Finding{},
 		Notices:          []Notice{},
-		Facts:            Facts{AgentFiles: []string{}},
+		Facts:            Facts{AgentFiles: []string{}, ApplyTo: []ApplyToFact{}},
 		Inputs: Inputs{
 			IgnoreSources: ignoreSources(in.Ignore),
 			Limits:        appliedLimits(in.Limits, spec.Limits.Defaults),

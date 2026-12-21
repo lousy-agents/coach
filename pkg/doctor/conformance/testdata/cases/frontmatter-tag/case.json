@@ -1,0 +1,13 @@
+{
+  "description": "A tagged applyTo value, !!str. The dialect has no tags: frontmatter-unparsed, reason tag, at line 2, column 10. The TypeScript doctor reads the value as a string.",
+  "min_spec_version": "0.5.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".github/instructions/ts.instructions.md",
+      "content": "---\napplyTo: !!str src\n---\n"
+    }
+  ]
+}

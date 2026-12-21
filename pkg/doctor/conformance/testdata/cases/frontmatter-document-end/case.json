@@ -1,0 +1,13 @@
+{
+  "description": "A ... line inside frontmatter, which ends a YAML document. The dialect does not support it: frontmatter-unparsed, reason document_marker, at line 3, column 1. The TypeScript doctor's YAML parser throws on the second document that follows and drops the whole frontmatter without saying so.",
+  "min_spec_version": "0.5.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".github/instructions/ts.instructions.md",
+      "content": "---\napplyTo: src\n...\nsee: x.md\n---\n"
+    }
+  ]
+}

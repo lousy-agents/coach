@@ -1,0 +1,13 @@
+{
+  "description": "The merge key << at the top of frontmatter. YAML 1.1 parsers merge it and YAML 1.2 does not, so the dialect refuses it: frontmatter-unparsed, reason unsupported_key, at line 2, column 1. The TypeScript doctor reads << as an ordinary key.",
+  "min_spec_version": "0.5.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".github/instructions/ts.instructions.md",
+      "content": "---\n<<: {applyTo: src}\n---\n"
+    }
+  ]
+}
