@@ -78,7 +78,7 @@ var _ = Describe("the go test timeout of the other full-module runs (#909)", fun
 		},
 		Entry("a comment line in the job that mentions the flag, with the flag gone from the run line", func(yml string) string {
 			yml = mutated(yml, distroRun, "run: mise exec -- go run ./cmd/acceptance-ci-env ./deploy/...")
-			return mutated(yml, "      - name: Go tests under git 2.43", "      # acceptance-ci-env passes -timeout 25m through to go test (#909)\n      - name: Go tests under git 2.43")
+			return mutated(yml, "      - name: every package but cmd/coach, under git 2.43", "      # acceptance-ci-env passes -timeout 25m through to go test (#909)\n      - name: every package but cmd/coach, under git 2.43")
 		}),
 		Entry("a trailing shell comment on the run line", func(yml string) string {
 			return mutated(yml, distroRun, "run: mise exec -- go run ./cmd/acceptance-ci-env ./deploy/... # -timeout 25m")
@@ -126,10 +126,12 @@ var _ = Describe("the go test timeout of the other full-module runs (#909)", fun
 	)
 
 	It("reads the distro-git job limit from the key, not from a comment that mentions it", func() {
-		yml = mutated(yml, "    timeout-minutes: 60\n    env:\n      COACH_CI_GIT_VERSION: \"2.43.0\"", "    # timeout-minutes: 60\n    timeout-minutes: 28\n    env:\n      COACH_CI_GIT_VERSION: \"2.43.0\"")
+		want, named := distroGitJobLimit(yml)
+		Expect(named).To(BeTrue())
+		yml = mutated(yml, "  distro-git:\n", "  distro-git:\n    # timeout-minutes: 5\n")
 		limit, _ := distroGitJobLimit(yml)
 
-		Expect(limit).To(Equal(28))
+		Expect(limit).To(Equal(want))
 	})
 
 	It("keeps the sandbox recipe in validation-and-ci.md on the whole-module run under CI's conditions, with the go test timeout the distro-git legs use", func() {

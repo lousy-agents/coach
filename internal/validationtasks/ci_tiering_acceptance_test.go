@@ -11,7 +11,7 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-var slowTierJobs = []string{"distro-git", "distro-git-policy", "platform-smoke", "ts-project-backend-node26"}
+var slowTierJobs = []string{"distro-git", "distro-git-coach", "distro-git-policy", "platform-smoke", "ts-project-backend-node26"}
 
 func readWorkflowText(name string) string {
 	GinkgoHelper()

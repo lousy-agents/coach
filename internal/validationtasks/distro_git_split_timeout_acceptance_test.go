@@ -28,6 +28,7 @@ var _ = Describe("the timeouts of the distro-git legs (#925, #909)", func() {
 			}
 		},
 		Entry("distro-git", "distro-git"),
+		Entry("distro-git-coach", "distro-git-coach"),
 		Entry("distro-git-policy", "distro-git-policy"),
 	)
 
@@ -39,6 +40,7 @@ var _ = Describe("the timeouts of the distro-git legs (#925, #909)", func() {
 			Expect(limit).To(BeNumerically(">=", 25+5))
 		},
 		Entry("distro-git", "distro-git"),
+		Entry("distro-git-coach", "distro-git-coach"),
 		Entry("distro-git-policy", "distro-git-policy"),
 	)
 })

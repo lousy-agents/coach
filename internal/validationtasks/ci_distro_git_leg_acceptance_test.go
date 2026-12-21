@@ -25,7 +25,7 @@ var _ = Describe("the CI leg on Ubuntu 24.04's own git (#737)", func() {
 		Expect(body).To(ContainSubstring("./cmd/acceptance-ci-env"), "the tests run as a non-root user with an empty HOME")
 		Expect(body).NotTo(ContainSubstring("COACH_CI_GIT_ALLOW_MISMATCH"), "the job exists to cover the git-version leg")
 		Expect(body).To(MatchRegexp(`safe\.directory`), "the container runs as root over a workspace the runner's user owns, which git refuses without it")
-		Expect(body).To(MatchRegexp(`install_args:\s*"?go pnpm bun"?`), "./... carries the real-execution proofs that fail without pnpm and bun, as in verify")
+		Expect(body).To(MatchRegexp(`install_args:\s*"?go pnpm bun"?`), "cmd/coach carries the real-execution proofs that fail without pnpm and bun, and every distro leg has distro-git's setup")
 	})
 
 	It("#737: states git 2.43 as the version to use, and documents the leg", func() {
@@ -38,7 +38,7 @@ var _ = Describe("the CI leg on Ubuntu 24.04's own git (#737)", func() {
 
 	It("#920: counts the leaf jobs in AGENTS.md and in the CI document as the workflow has them", func() {
 		leaves := len(leafJobs(readRepoText(".github/workflows/ci.yml")))
-		words := map[int]string{9: "Nine", 10: "Ten", 11: "Eleven", 12: "Twelve", 13: "Thirteen"}
+		words := map[int]string{9: "Nine", 10: "Ten", 11: "Eleven", 12: "Twelve", 13: "Thirteen", 14: "Fourteen"}
 		Expect(words).To(HaveKey(leaves), "name the count of %d leaf jobs in this table, and in the two documents", leaves)
 
 		Expect(readRepoText("AGENTS.md")).To(ContainSubstring(words[leaves] + " independent leaf jobs"))
