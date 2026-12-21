@@ -381,7 +381,6 @@ jobs:
   # does not have, as its git floats with the image. acceptance-ci-env runs them
   # as a non-root user with an empty HOME, and the pin makes it refuse any other
   # git, so a newer git cannot turn these legs into a copy of verify (#737).
-  # distro-git runs every package but cmd/coach.
   distro-git:
     needs: plan
     if: needs.plan.outputs.slow == 'true'
@@ -414,8 +413,7 @@ jobs:
       - name: every package but cmd/coach, under git 2.43, as a non-root user
         run: mise exec -- go run ./cmd/acceptance-ci-env -timeout 25m ./deploy/... ./internal/... ./pkg/... ./cmd/acceptance-ci-env ./cmd/acceptance-guard-preflight ./cmd/acceptance-style-guard ./cmd/coach-api ./cmd/coach-worker ./cmd/codesignal-report ./cmd/fakegithub-server ./cmd/model-stub ./cmd/platform-smoke ./cmd/semantics-json ./cmd/semantics-wasm-smoke ./cmd/source-layout-guard ./cmd/thinproof-preflight ./cmd/thinproof-runner
 
-  # cmd/coach outside the policy_ files, by the pattern verify-coach uses. Same
-  # container, git pin and setup as distro-git; its own job, and in
+  # Same container, git pin and setup as distro-git; its own job, and in
   # status.needs, so the parts run side by side and a failing part fails status.
   distro-git-coach:
     needs: plan

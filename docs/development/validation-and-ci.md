@@ -58,7 +58,7 @@ A spec can pass in an agent sandbox and fail in CI because the two differ (#733)
 | --- | --- | --- |
 | User | `runner`, not root | root |
 | HOME and user-level git config | a fresh HOME with no git identity | the user's global config, with an identity and commit signing |
-| git | floats with the runner image: 2.55.0, then 2.56.0, then 2.56.1; the `distro-git` leg runs Ubuntu 24.04's own 2.43.0 | 2.43.0 |
+| git | floats with the runner image: 2.55.0, then 2.56.0, then 2.56.1; the three `distro-git` legs run Ubuntu 24.04's own 2.43.0 | 2.43.0 |
 
 `mise run acceptance-ci-env` runs Go tests under CI's conditions. Pass packages
 after `--`; the default is `./...`:

@@ -11,8 +11,8 @@ import (
 
 type leafResults map[string]string
 
-// runStatus runs the status job's check step as Actions runs it, under bash -e, with RESULTS built as
-// toJSON(needs) would be: every job status needs, its result, and plan's slow output.
+// runStatus runs the status job's check step with the shell flags Actions gives a bash run step, and with RESULTS
+// built as toJSON(needs) would be: every job status needs, its result, and plan's slow output.
 func runStatus(yml string, slow string, results leafResults) error {
 	GinkgoHelper()
 	_, err := exec.LookPath("python3")
@@ -20,6 +20,9 @@ func runStatus(yml string, slow string, results leafResults) error {
 
 	steps := jobSteps(workflowJob(yml, "status"))
 	Expect(steps).To(HaveLen(1))
+	Expect(mapKeys(steps[0])).To(ConsistOf("name", "env", "run"), "a shell key changes how the script runs")
+	Expect(steps[0]["env"]).To(Equal(map[string]any{"RESULTS": "${{ toJSON(needs) }}"}),
+		"the script judges whatever RESULTS holds, so it must hold every needed job's result")
 	script := stringify(steps[0]["run"])
 	Expect(script).NotTo(BeEmpty())
 
@@ -38,7 +41,7 @@ func runStatus(yml string, slow string, results leafResults) error {
 	encoded, err := json.Marshal(needs)
 	Expect(err).NotTo(HaveOccurred())
 
-	command := exec.Command("bash", "-e", "-c", script)
+	command := exec.Command("bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script)
 	command.Env = append(os.Environ(), "RESULTS="+string(encoded))
 	return command.Run()
 }
