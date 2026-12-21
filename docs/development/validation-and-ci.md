@@ -231,9 +231,10 @@ Fourteen independent leaf jobs plus a `status` aggregator:
   `test-rest-packages` names), through `cmd/acceptance-ci-env`, in an
   `ubuntu:24.04` container with that release's own git 2.43, the oldest git
   `docs/cli-codesignal.md` names. The specs that need git 2.44 or later skip
-  there, and so do the `ts-project-backend` specs, because the job does not
-  install `js/semantics/node_modules`; `verify`, `verify-coach` and the `ts-project-backend`
-  and `ts-project-backend-node26` legs run them, under the runner image's git.
+  in the three distro legs, and so do the `ts-project-backend` specs in
+  `cmd/coach`, because no distro leg installs `js/semantics/node_modules`;
+  `verify`, `verify-coach`, `verify-policy` and the `ts-project-backend` and
+  `ts-project-backend-node26` legs run them, under the runner image's git.
   The job sets `COACH_CI_GIT_VERSION=2.43.0`, so the program refuses any other
   git, and, run as root in the container, runs the tests as `nobody` with an
   empty HOME. Every other leaf runs the runner
@@ -242,7 +243,7 @@ Fourteen independent leaf jobs plus a `status` aggregator:
   pattern `test-rest-coach` skips by), through `cmd/acceptance-ci-env`, in the
   same container, under the same git pin and setup. In merge-queue run
   50692479356 (2026-12-20) `distro-git` ran the packages in 249 s and then this
-  half in 530 s, 851 s in all; as its own job the half runs beside them.
+  half in 530 s, 851 s in all; as its own job the half runs beside the packages.
   Allow 30 minutes.
 - `distro-git-policy` — the third part of `distro-git`: `cmd/coach`'s specs in
   `policy_`-named files, through `cmd/acceptance-ci-env` with `-run

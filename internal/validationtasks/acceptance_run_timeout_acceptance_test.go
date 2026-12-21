@@ -126,11 +126,12 @@ var _ = Describe("the go test timeout of the other full-module runs (#909)", fun
 	)
 
 	It("reads the distro-git job limit from the key, not from a comment that mentions it", func() {
-		const header = "  distro-git:\n    needs: plan\n    if: needs.plan.outputs.slow == 'true'\n    runs-on: ubuntu-latest\n    container: ubuntu:24.04\n"
-		yml = mutated(yml, header+"    timeout-minutes: 30\n", header+"    # timeout-minutes: 30\n    timeout-minutes: 28\n")
+		want, named := distroGitJobLimit(yml)
+		Expect(named).To(BeTrue())
+		yml = mutated(yml, "  distro-git:\n", "  distro-git:\n    # timeout-minutes: 5\n")
 		limit, _ := distroGitJobLimit(yml)
 
-		Expect(limit).To(Equal(28))
+		Expect(limit).To(Equal(want))
 	})
 
 	It("keeps the sandbox recipe in validation-and-ci.md on the whole-module run under CI's conditions, with the go test timeout the distro-git legs use", func() {

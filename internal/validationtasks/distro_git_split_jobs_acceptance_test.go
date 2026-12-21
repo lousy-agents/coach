@@ -21,7 +21,7 @@ var _ = Describe("the distro-git-policy leaf (#925)", func() {
 		Expect(workflowJob(yml, "distro-git-coach")).NotTo(HaveKey("strategy"))
 	})
 
-	It("runs in distro-git's container, under distro-git's git pin and env, and with distro-git's setup steps, so the two halves run alike (D7)", func() {
+	It("runs in distro-git's container, under distro-git's git pin and env, and with distro-git's setup steps, so the parts run alike (D7)", func() {
 		distro, policy := workflowJob(yml, "distro-git"), workflowJob(yml, "distro-git-policy")
 		Expect(policy).NotTo(BeNil())
 

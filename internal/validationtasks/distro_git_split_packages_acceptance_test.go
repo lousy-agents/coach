@@ -13,14 +13,14 @@ var _ = Describe("the packages the distro-git legs run (#925, #920)", func() {
 		yml = readRepoText(".github/workflows/ci.yml")
 	})
 
-	It("names, in distro-git's first command, the packages test-rest-packages names, so the two lists cannot drift apart (D5)", func() {
+	It("names, in distro-git's command, the packages test-rest-packages names, so the two lists cannot drift apart (D5)", func() {
 		commands := distroCommands(yml, "distro-git")
 		Expect(commands).NotTo(BeEmpty())
 
 		Expect(distroPackages(commands[0])).To(Equal(packageArguments(restCommands(toml)[0])))
 	})
 
-	It("names every package of the module but cmd/coach, each exactly once, in distro-git's first command (D5)", func() {
+	It("names every package of the module but cmd/coach, each exactly once, in distro-git's command (D5)", func() {
 		commands := distroCommands(yml, "distro-git")
 		Expect(commands).NotTo(BeEmpty())
 		listed := importPathsNamedBy(distroPackages(commands[0]))

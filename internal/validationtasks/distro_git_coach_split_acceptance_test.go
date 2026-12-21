@@ -70,6 +70,8 @@ var _ = Describe("the distro-git legs, split in three like the verify jobs", fun
 					if action == "jdx/mise-action" {
 						with, _ := step["with"].(map[string]any)
 						Expect(mapKeys(with)).To(ConsistOf("version", "install_args", "experimental"))
+					} else {
+						Expect(mapKeys(step)).To(ConsistOf("uses"), "a checkout input such as sparse-checkout changes the tree the tests build")
 					}
 					continue
 				}
