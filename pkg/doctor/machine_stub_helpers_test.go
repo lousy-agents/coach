@@ -1,0 +1,90 @@
+package doctor_test
+
+import (
+	"maps"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing/fstest"
+
+	"github.com/lousy-agents/coach/pkg/doctor"
+)
+
+// The stubs below are deliberately machine-dependent: each is the library with one machine dependency of the
+// TypeScript doctor added back, numbered as in the audit that epic #1363's §11.2 cites. A machine-independence spec
+// that passes against the library and fails against its stub tests the dependency it names, not only today's output.
+
+// readsGlobalExcludes applies the machine user's global git excludes, as git check-ignore with --exclude-standard
+// does (audit item 1).
+func readsGlobalExcludes(dir string) string {
+	in := doctor.Input{FS: osfsAt(dir), ListFiles: true}
+	if excludes, err := os.ReadFile(filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "git", "ignore")); err == nil {
+		in.Ignore.GlobalExcludes = excludes
+	}
+	return marshalled(runOnce(in))
+}
+
+// namesSourcesByHostPath names each ignore source by its absolute path on the machine, as the TypeScript report
+// named its intent file (audit item 3).
+func namesSourcesByHostPath(dir string) string {
+	report := runListing(doctor.Input{FS: osfsAt(dir)})
+	for i, source := range report.Inputs.IgnoreSources {
+		report.Inputs.IgnoreSources[i] = filepath.Join(dir, filepath.FromSlash(source))
+	}
+	return marshalled(report)
+}
+
+// skipsFixturesInTests leaves out a top-level fixtures folder when the checkout's own folder is named tests (audit
+// item 2).
+func skipsFixturesInTests(dir string) string {
+	tree := copyCheckout(dir, refuseUnlisted)
+	if filepath.Base(dir) == "tests" {
+		maps.DeleteFunc(tree, func(name string, _ *fstest.MapFile) bool {
+			return name == "fixtures" || strings.HasPrefix(name, "fixtures/")
+		})
+	}
+	return marshalled(runListing(doctor.Input{FS: tree}))
+}
+
+// readsAbsoluteImportsInsideCheckout reads an absolute @import that names a path inside the checkout as the file it
+// names there (audit item 4).
+func readsAbsoluteImportsInsideCheckout(dir string) string {
+	return checkRewritten(dir, func(data string) string { return strings.ReplaceAll(data, "@"+dir+"/", "@./") })
+}
+
+// emptiesRefusedDirectories turns a directory it cannot list into an empty one, as the TypeScript walk did (audit
+// item 5).
+func emptiesRefusedDirectories(dir string) string {
+	return marshalled(runListing(doctor.Input{FS: copyCheckout(dir, func(string, error) error { return nil })}))
+}
+
+// windowsSeparator matches a backslash that does not escape a space.
+var windowsSeparator = regexp.MustCompile(`\\([^ ])`)
+
+// readsBackslashAsSeparator reads a backslash in an import as a path separator, as Windows path rules do (audit item 9).
+func readsBackslashAsSeparator(dir string) string {
+	return checkRewritten(dir, func(data string) string { return windowsSeparator.ReplaceAllString(data, "/$1") })
+}
+
+// keepsCarriageReturns ends a line only at LF and keeps its CR as text, shown to the library as DEL (audit item 11).
+func keepsCarriageReturns(dir string) string {
+	return checkRewritten(dir, func(data string) string { return strings.ReplaceAll(data, "\r\n", "\x7f\n") })
+}
+
+// keepsBOM keeps a leading BOM as text, shown to the library as a zero-width space, which is not whitespace to it.
+func keepsBOM(dir string) string {
+	return checkRewritten(dir, func(data string) string { return strings.Replace(data, "\ufeff", "\u200b", 1) })
+}
+
+// checkRewritten runs the library over a copy of the checkout whose markdown files rewrite changed.
+func checkRewritten(dir string, rewrite func(string) string) string {
+	tree := copyCheckout(dir, refuseUnlisted)
+	for name, file := range tree {
+		if path.Ext(name) == ".md" && file.Mode.IsRegular() {
+			file.Data = []byte(rewrite(string(file.Data)))
+		}
+	}
+	return marshalled(runListing(doctor.Input{FS: tree}))
+}

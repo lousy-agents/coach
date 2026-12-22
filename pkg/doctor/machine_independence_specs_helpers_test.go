@@ -1,0 +1,129 @@
+package doctor_test
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing/fstest"
+
+	"github.com/lousy-agents/coach/pkg/doctor"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+// equivalenceSpec checks tree through osfs and fstest.MapFS, at two checkout paths, with HOME and XDG_CONFIG_HOME
+// empty and then a developer's (audit items 1, 3 and 7).
+func equivalenceSpec(tree func() fstest.MapFS) machineSpec {
+	return func() func(checker) {
+		isolateHome()
+		repo := newScriptedRepo().commit(tree())
+		first := repo.checkout(false, "first", "repo")
+		second := repo.checkout(false, "second", "elsewhere", "repo")
+		home, config := developersHome()
+		return func(check checker) {
+			want := check(first)
+
+			Expect(check(second)).To(Equal(want), "a second checkout path gives another report")
+			useHome(home, config)
+			Expect(check(second)).To(Equal(want), "a developer's HOME and XDG_CONFIG_HOME give another report than empty ones")
+			Expect(checkThroughMapFS(first)).To(Equal(want), "an fstest.MapFS copy of the first checkout gives another report")
+			Expect(checkThroughMapFS(second)).To(Equal(want), "an fstest.MapFS copy of the second checkout gives another report")
+		}
+	}
+}
+
+// rootNameSpec checks the same tree in checkout folders named proj and tests (audit item 2).
+func rootNameSpec() func(checker) {
+	isolateHome()
+	repo := newScriptedRepo().commit(rootNameTree())
+	proj := repo.checkout(false, "first", "proj")
+	tests := repo.checkout(false, "second", "tests")
+	return func(check checker) {
+		want := check(proj)
+
+		Expect(reportOf(want).Facts.AgentFiles).To(ContainElement("fixtures/CLAUDE.md"), "a top-level fixtures folder is skipped")
+		Expect(reportOf(want).Facts.AgentFiles).NotTo(ContainElement("tests/fixtures/CLAUDE.md"), "tests/fixtures inside the tree is not skipped")
+		Expect(check(tests)).To(Equal(want), "a checkout folder named tests gives another report than one named proj")
+	}
+}
+
+// absoluteImportSpec checks an import of the first checkout's absolute path there and in a second checkout (audit
+// item 4).
+func absoluteImportSpec() func(checker) {
+	isolateHome()
+	repo := newScriptedRepo()
+	first := repo.checkoutPath("first", "repo")
+	repo.commit(absoluteImportTree(first)).checkout(false, "first", "repo")
+	second := repo.checkout(false, "second", "elsewhere", "repo")
+	return func(check checker) {
+		want := check(first)
+
+		Expect(reportOf(want).edgeTo(first+"/docs/a.md")).To(Equal([2]string{"absolute", ""}), "an absolute import naming the first checkout is not external there")
+		Expect(check(second)).To(Equal(want), "an absolute import gives another report in a second checkout")
+	}
+}
+
+// unreadableDirectorySpec checks a checkout whose .claude/agents a non-root user cannot list against the same refusal
+// made by an fs.FS (audit item 5).
+func unreadableDirectorySpec() func(checker) {
+	if os.Geteuid() == 0 {
+		Skip("root lists a mode 000 directory, so the refusal cannot be made; `mise run acceptance-ci-env` runs it as non-root")
+	}
+	isolateHome()
+	dir := newScriptedRepo().commit(unreadableTree()).checkout(false, "first", "repo")
+	refused := refusedListingFS{MapFS: copyCheckout(dir, refuseUnlisted), dir: ".claude/agents"}
+	agents := filepath.Join(dir, ".claude", "agents")
+	Expect(os.Chmod(agents, 0)).To(Succeed())
+	DeferCleanup(os.Chmod, agents, os.FileMode(0o755))
+	return func(check checker) {
+		got := check(dir)
+
+		Expect(reportOf(got).noticeAt(string(doctor.NoticeUnreadableDirectory), ".claude/agents")).To(BeTrue(), "a directory the user cannot list is not reported")
+		Expect(reportOf(got).Complete).To(BeFalse(), "a run that could not list a directory is called complete")
+		Expect(got).To(Equal(marshalled(runListing(doctor.Input{FS: refused}))), "the refusal on disk gives another report than the same refusal from an fs.FS")
+	}
+}
+
+// backslashSpec checks that a backslash in an import is part of the name, and a backslash before a space is a space
+// (audit item 9).
+func backslashSpec() func(checker) {
+	isolateHome()
+	plain := newScriptedRepo().commit(backslashTree(false)).checkout(false, "first", "repo")
+	literal := newScriptedRepo().commit(backslashTree(true)).checkout(false, "first", "repo")
+	return func(check checker) {
+		report := reportOf(check(plain))
+
+		Expect(report.edgeTo(`docs\a.md`)).To(Equal([2]string{"missing-target", ""}), "a backslash in an import is read as a separator")
+		Expect(report.edgeTo("Design Docs/x.md")).To(Equal([2]string{"ok", "Design Docs/x.md"}), "an escaped space in an import is not read as a space")
+		Expect(reportOf(check(literal)).edgeTo(`docs\a.md`)).To(Equal([2]string{"ok", `docs\a.md`}), "an import of a file named with a backslash does not find it")
+	}
+}
+
+// lineEndingsSpec checks one tree checked out with LF and, by core.autocrlf, with CRLF, with and without a BOM at the
+// start of each file (audit item 11).
+func lineEndingsSpec() func(checker) {
+	isolateHome()
+	lf, bom := newScriptedRepo().commit(lineEndingTree(false)), newScriptedRepo().commit(lineEndingTree(true))
+	plain, crlf := lf.checkout(false, "lf", "repo"), lf.checkout(true, "crlf", "repo")
+	bomLF, bomCRLF := bom.checkout(false, "lf", "repo"), bom.checkout(true, "crlf", "repo")
+	expectCRLFCheckout(crlf)
+	expectCRLFCheckout(bomCRLF)
+	return func(check checker) {
+		want := check(plain)
+
+		Expect(reportOf(want).edgeTo("docs/missing.md")).To(Equal([2]string{"missing-target", ""}), "the LF checkout gives the comparison no finding to place")
+		Expect(check(crlf)).To(Equal(want), "a checkout with CRLF line endings gives another report than one with LF")
+		Expect(check(bomLF)).To(Equal(want), "files that start with a BOM give another report than files without one")
+		Expect(check(bomCRLF)).To(Equal(want), "files with a BOM and CRLF line endings give another report than LF files without one")
+	}
+}
+
+// expectCRLFCheckout fails unless git wrote every text file in the checkout with CRLF line endings, so the line-ending
+// spec cannot pass by comparing two LF checkouts.
+func expectCRLFCheckout(dir string) {
+	for name, file := range copyCheckout(dir, refuseUnlisted) {
+		if file.Mode.IsRegular() && !strings.HasPrefix(name, ".git/") && strings.Contains(string(file.Data), "\n") {
+			Expect(hasCRLF(file.Data)).To(BeTrue(), "git wrote %s without CRLF line endings", name)
+		}
+	}
+}
