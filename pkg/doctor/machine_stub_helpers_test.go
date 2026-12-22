@@ -36,6 +36,24 @@ func namesSourcesByHostPath(dir string) string {
 	return marshalled(report)
 }
 
+// readsTildeFromHome reads a path that starts with a folder named ~ from the user's home instead, and leaves it out
+// when the home has no such file, as fs-safe did (audit item 7).
+func readsTildeFromHome(dir string) string {
+	tree := copyCheckout(dir, refuseUnlisted)
+	for name, file := range tree {
+		if !strings.HasPrefix(name, "~/") || !file.Mode.IsRegular() {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(os.Getenv("HOME"), filepath.FromSlash(strings.TrimPrefix(name, "~/"))))
+		if err != nil {
+			delete(tree, name)
+			continue
+		}
+		file.Data = data
+	}
+	return marshalled(runListing(doctor.Input{FS: tree}))
+}
+
 // skipsFixturesInTests leaves out a top-level fixtures folder when the checkout's own folder is named tests (audit
 // item 2).
 func skipsFixturesInTests(dir string) string {
@@ -51,7 +69,7 @@ func skipsFixturesInTests(dir string) string {
 // readsAbsoluteImportsInsideCheckout reads an absolute @import that names a path inside the checkout as the file it
 // names there (audit item 4).
 func readsAbsoluteImportsInsideCheckout(dir string) string {
-	return checkRewritten(dir, func(data string) string { return strings.ReplaceAll(data, "@"+dir+"/", "@./") })
+	return checkRewritten(dir, func(data string) string { return strings.ReplaceAll(data, "@"+escapedImportPath(dir)+"/", "@./") })
 }
 
 // emptiesRefusedDirectories turns a directory it cannot list into an empty one, as the TypeScript walk did (audit

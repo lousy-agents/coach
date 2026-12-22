@@ -10,6 +10,7 @@ var _ = Describe("a report on a checkout git wrote to this machine (AC-1.3, plan
 		func(spec machineSpec) { spec()(checkThroughOSFS) },
 		Entry("for a Claude, Codex and Copilot setup with imports, links, an ignored file and Unicode names", equivalenceSpec(claudeSetupTree)),
 		Entry("for a repository with no agent file", equivalenceSpec(readmeTree)),
+		Entry("for one name in NFC and NFD, kept as two files", equivalenceSpec(unicodeNamesTree, nfcName, nfdName)),
 	)
 
 	It("is the same in a checkout folder named proj and one named tests, which skips no top-level fixtures folder", func() {
@@ -27,6 +28,8 @@ var _ = Describe("a report on a checkout git wrote to this machine (AC-1.3, plan
 	It("reads @docs\\a.md as the file named docs\\a.md, and @Design\\ Docs/x.md as Design Docs/x.md", func() {
 		backslashSpec()(checkThroughOSFS)
 	})
+
+	PIt("reads [x](docs\\a.md) as a link to the file named docs\\a.md, once a rule reads links (#1432, after Task 10 #1373)", func() {})
 
 	It("is the same for LF and CRLF checkouts, with and without a BOM", func() {
 		lineEndingsSpec()(checkThroughOSFS)
@@ -46,6 +49,8 @@ var _ = Describe("each machine-independence spec (#1371)", func() {
 			equivalenceSpec(claudeSetupTree), checker(readsGlobalExcludes), "a developer's HOME"),
 		Entry("equivalence, against a stub that names ignore sources by host path (audit 3)",
 			equivalenceSpec(claudeSetupTree), checker(namesSourcesByHostPath), "a second checkout path"),
+		Entry("equivalence, against a stub that reads a folder named ~ from the user's home (audit 7)",
+			equivalenceSpec(claudeSetupTree), checker(readsTildeFromHome), "a developer's HOME"),
 		Entry("root name, against a stub that skips fixtures in a checkout named tests (audit 2)",
 			machineSpec(rootNameSpec), checker(skipsFixturesInTests), "named tests"),
 		Entry("absolute import, against a stub that reads one inside the checkout (audit 4)",
@@ -55,8 +60,28 @@ var _ = Describe("each machine-independence spec (#1371)", func() {
 		Entry("backslash, against a stub that reads a backslash as a separator (audit 9)",
 			machineSpec(backslashSpec), checker(readsBackslashAsSeparator), "read as a separator"),
 		Entry("line endings, against a stub that keeps each CR (audit 11)",
-			machineSpec(lineEndingsSpec), checker(keepsCarriageReturns), "CRLF line endings"),
+			machineSpec(lineEndingsSpec), checker(keepsCarriageReturns), "gives another report than one with LF"),
 		Entry("line endings, against a stub that keeps the BOM (audit 11)",
 			machineSpec(lineEndingsSpec), checker(keepsBOM), "start with a BOM"),
+		Entry("line endings, against a stub that counts the BOM in line 1's columns (audit 11)",
+			machineSpec(lineEndingsSpec), checker(shiftsColumnsAfterBOM), "start with a BOM"),
 	)
+})
+
+var _ = Describe("the line-ending spec's checks on what git wrote", func() {
+	It("fail on an LF checkout that a gitattributes file made CRLF, so two CRLF checkouts cannot pass as LF and CRLF", func() {
+		dir := newScriptedRepo().commit(crlfAttributesTree()).checkout(false, "first", "repo")
+
+		err := InterceptGomegaFailure(func() { expectLFCheckout(dir) })
+
+		Expect(err).To(MatchError(ContainSubstring("with a CR")))
+	})
+
+	It("fail on a CRLF checkout that git wrote with LF", func() {
+		dir := newScriptedRepo().commit(lineEndingTree(false)).checkout(false, "first", "repo")
+
+		err := InterceptGomegaFailure(func() { expectCRLFCheckout(dir) })
+
+		Expect(err).To(MatchError(ContainSubstring("without CRLF")))
+	})
 })

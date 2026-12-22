@@ -13,17 +13,22 @@ import (
 // scriptedRepo is a git repository the test builds from a tree and commits, so each checkout a spec runs on is what
 // git itself puts on disk for that commit, at a path and with settings the spec chooses (plan §11.2).
 type scriptedRepo struct {
-	base   string
-	origin string
-	home   string
+	base      string
+	origin    string
+	home      string
+	templates string
 }
 
 // newScriptedRepo makes the folder a repository and its checkouts live in, so a spec can name a checkout's path before
 // it writes the tree.
 func newScriptedRepo() scriptedRepo {
 	base := GinkgoT().TempDir()
-	repo := scriptedRepo{base: base, origin: filepath.Join(base, "origin"), home: filepath.Join(base, "git-home")}
+	repo := scriptedRepo{
+		base: base, origin: filepath.Join(base, "origin"), home: filepath.Join(base, "git-home"),
+		templates: filepath.Join(base, "git-templates"),
+	}
 	Expect(os.MkdirAll(repo.home, 0o755)).To(Succeed())
+	Expect(os.MkdirAll(repo.templates, 0o755)).To(Succeed())
 	return repo
 }
 
@@ -56,13 +61,15 @@ func (r scriptedRepo) checkout(crlf bool, at ...string) string {
 	return dir
 }
 
-// git runs git with no system or global config and an empty HOME and XDG_CONFIG_HOME of its own, so nothing of the
-// machine's user shapes the repository or its checkouts.
+// git runs git with no system or global config, no system gitattributes, no template directory (so no hook the
+// machine installs runs) and an empty HOME and XDG_CONFIG_HOME of its own, so nothing of the machine or its user shapes
+// the repository or its checkouts. A system gitattributes file such as `* text eol=crlf` would otherwise make the LF
+// checkouts CRLF.
 func (r scriptedRepo) git(args ...string) {
 	cmd := exec.Command("git", append([]string{"-c", "init.defaultBranch=main"}, args...)...)
 	cmd.Env = []string{
 		"PATH=" + os.Getenv("PATH"), "HOME=" + r.home, "XDG_CONFIG_HOME=" + r.home, "LC_ALL=C",
-		"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null",
+		"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_ATTR_NOSYSTEM=1", "GIT_TEMPLATE_DIR=" + r.templates,
 	}
 	out, err := cmd.CombinedOutput()
 	Expect(err).NotTo(HaveOccurred(), string(out))
