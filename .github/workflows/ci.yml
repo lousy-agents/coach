@@ -235,11 +235,14 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-go-
 
-      # strace is an Ubuntu package, so only Ubuntu's archive is read: a refresh of every source fails when
-      # one of the image's third-party sources does, as packages.microsoft.com did in run 50730736906.
+      # strace is an Ubuntu package, so apt reads only Ubuntu's archive: a
+      # refresh of every source fails when one of the image's third-party
+      # sources does, as packages.microsoft.com did in run 50730736906.
+      # SourceParts names no directory, and List-Cleanup=0 keeps the other
+      # sources' lists the image already has.
       - name: install file-syscall tracer
         env:
-          UBUNTU_ARCHIVE_ONLY: -o Dir::Etc::SourceList=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::SourceParts=-
+          UBUNTU_ARCHIVE_ONLY: -o Dir::Etc::SourceList=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::SourceParts=- -o APT::Get::List-Cleanup=0
         run: sudo apt-get update $UBUNTU_ARCHIVE_ONLY && sudo apt-get install -y $UBUNTU_ARCHIVE_ONLY strace
 
       - name: ts-project-backend-acceptance (${{ matrix.shard }})
@@ -285,11 +288,14 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-go-
 
-      # strace is an Ubuntu package, so only Ubuntu's archive is read: a refresh of every source fails when
-      # one of the image's third-party sources does, as packages.microsoft.com did in run 50730736906.
+      # strace is an Ubuntu package, so apt reads only Ubuntu's archive: a
+      # refresh of every source fails when one of the image's third-party
+      # sources does, as packages.microsoft.com did in run 50730736906.
+      # SourceParts names no directory, and List-Cleanup=0 keeps the other
+      # sources' lists the image already has.
       - name: install file-syscall tracer
         env:
-          UBUNTU_ARCHIVE_ONLY: -o Dir::Etc::SourceList=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::SourceParts=-
+          UBUNTU_ARCHIVE_ONLY: -o Dir::Etc::SourceList=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::SourceParts=- -o APT::Get::List-Cleanup=0
         run: sudo apt-get update $UBUNTU_ARCHIVE_ONLY && sudo apt-get install -y $UBUNTU_ARCHIVE_ONLY strace
 
       # Guards against mise silently declining the mise.local.toml override

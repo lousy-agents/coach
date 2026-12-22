@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -12,7 +13,8 @@ import (
 const straceInstallStep = "install file-syscall tracer"
 
 // fakeAptGet stands in for the runner image's apt-get. It reads its sources the way apt does, from
-// Dir::Etc::SourceList and every file under Dir::Etc::SourceParts ("-" reads none), over the image's layout:
+// Dir::Etc::SourceList and every file under Dir::Etc::SourceParts (a path that names no directory, such as "-", reads
+// none), over the layout actions/runner-images gives its 24.04 and 26.04 images:
 // Ubuntu's archive in sources.list.d/ubuntu.sources, and a packages.microsoft.com list beside it whose refresh fails
 // as it did in queue run 50730736906 ("403 Forbidden", "is no longer signed"). strace installs only from a refreshed
 // Ubuntu list.
@@ -51,8 +53,7 @@ print("fake apt-get: unexpected arguments %r" % sys.argv[1:], file=sys.stderr)
 sys.exit(2)
 `
 
-// runAgainstTheImageSources runs script with the shell flags Actions gives a bash run step, with sudo and apt-get
-// replaced by the stand-ins, and reports whether strace ended up installed.
+// runAgainstTheImageSources runs script with the shell flags Actions gives a bash run step.
 func runAgainstTheImageSources(script string, env map[string]any) (installed bool, output string, err error) {
 	GinkgoHelper()
 	_, lookErr := exec.LookPath("python3")
@@ -73,15 +74,21 @@ func runAgainstTheImageSources(script string, env map[string]any) (installed boo
 	return statErr == nil, string(combined), err
 }
 
+// straceStep is the one step of job that runs apt, which is the one the stand-in judges: a second step that refreshed
+// every source would fail the job whatever this one does.
 func straceStep(yml, job string) map[string]any {
 	GinkgoHelper()
-	for _, step := range jobSteps(workflowJob(yml, job)) {
-		if step["name"] == straceInstallStep {
-			return step
+	definition := workflowJob(yml, job)
+	Expect(definition).NotTo(HaveKey("defaults"), "job defaults change the shell or directory every step runs in")
+	var apt []map[string]any
+	for _, step := range jobSteps(definition) {
+		if strings.Contains(stringify(step["run"]), "apt") {
+			apt = append(apt, step)
 		}
 	}
-	Fail(job + " has no step named " + straceInstallStep)
-	return nil
+	Expect(apt).To(HaveLen(1), "%s runs apt in one step", job)
+	Expect(apt[0]["name"]).To(Equal(straceInstallStep))
+	return apt[0]
 }
 
 var _ = Describe("the strace install of the ts-project-backend jobs, run against the runner image's apt sources", func() {
