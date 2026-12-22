@@ -35,6 +35,7 @@ var _ = Describe("mise run acceptance-ci-env runs Go tests under CI's conditions
 		Expect(run.probe).NotTo(BeNil(), "the probe test must have run; output:\n%s", run.output())
 		Expect(run.probe.ConfigFromEnv).To(BeEmpty(), "git config carried in the environment must not reach the tests: CI sets none")
 		Expect(run.probe.UID).NotTo(Equal(0), "the tests must not run as root")
+		Expect(run.probe.RequireNonRoot).To(Equal("1"), "COACH_REQUIRE_NONROOT=1 must tell a spec that cannot build its state as root to fail rather than skip")
 		Expect(expectOwnDirectory("HOME", run.probe.Home, run.probe.HomeEntries, run.probe.HomeReadError)).To(BeEmpty(), "HOME must start empty")
 		expectOwnDirectory("TMPDIR", run.probe.TmpDir, run.probe.TmpDirEntries, run.probe.TmpDirReadError)
 		Expect(run.probe.GlobalConfig).To(BeEmpty(), "no user-level git config may reach the tests: %+v", run.probe)

@@ -62,6 +62,7 @@ func TestRecordTheConditions(t *testing.T) {
 		"config_scopes":       scopes,
 		"scrubbed_set":        set,
 		"js_installed":        readInstalledJS(),
+		"require_nonroot":     os.Getenv("COACH_REQUIRE_NONROOT"),
 	}
 	data, err := json.Marshal(record)
 	if err != nil {

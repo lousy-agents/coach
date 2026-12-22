@@ -20,9 +20,11 @@ type scriptedRepo struct {
 }
 
 // newScriptedRepo makes the folder a repository and its checkouts live in, so a spec can name a checkout's path before
-// it writes the tree.
+// it writes the tree. The folder is absolute even under a relative TMPDIR, since a spec writes a checkout's path into
+// an absolute @import.
 func newScriptedRepo() scriptedRepo {
-	base := GinkgoT().TempDir()
+	base, err := filepath.Abs(GinkgoT().TempDir())
+	Expect(err).NotTo(HaveOccurred(), "the temporary folder TMPDIR names cannot be made absolute")
 	repo := scriptedRepo{
 		base: base, origin: filepath.Join(base, "origin"), home: filepath.Join(base, "git-home"),
 		templates: filepath.Join(base, "git-templates"),

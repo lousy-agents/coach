@@ -5,6 +5,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing/fstest"
 
@@ -38,7 +39,9 @@ func equivalenceSpec(tree func() fstest.MapFS, names ...string) machineSpec {
 }
 
 // skipUnlessStoredApart skips the spec when the checkout at dir does not list each of names as its own entry, as a
-// normalization-insensitive file system lists NFC and NFD forms of one name as one file.
+// normalization-insensitive file system lists NFC and NFD forms of one name as one file. It skips in CI too: every CI
+// leg today runs on Linux, whose file systems keep both forms, so a leg added on a file system that merges them, such
+// as macOS's APFS, skips this entry and runs the rest.
 func skipUnlessStoredApart(dir string, names []string) {
 	listed := map[string]bool{}
 	for _, name := range names {
@@ -50,7 +53,7 @@ func skipUnlessStoredApart(dir string, names []string) {
 	}
 	for _, name := range names {
 		if !listed[name] {
-			Skip(fmt.Sprintf("this file system does not store %q as a name of its own, so the checkout cannot hold it", name))
+			Skip(fmt.Sprintf("this file system does not store %q as a name of its own, so the checkout cannot hold it; a CI leg that must run this entry needs a file system that keeps NFC and NFD names apart", name))
 		}
 	}
 }
@@ -108,12 +111,12 @@ func unreadableDirectorySpec() func(checker) {
 	}
 }
 
-// skipOrFailListable stops a spec whose mode 000 directory the process can still list, as root can. In CI, where every
-// leg that runs these specs runs them as a user who cannot, that is a failure rather than a skip, so a leg that ran
-// as root by mistake cannot pass without running the spec.
+// skipOrFailListable stops a spec whose mode 000 directory the process can still list, as root can. Under
+// COACH_REQUIRE_NONROOT=1, which `mise run acceptance-ci-env` and CI's distro-git legs set because they must run the
+// spec, that is a failure rather than a skip, so a run that lost its non-root user cannot pass without the spec.
 func skipOrFailListable() {
-	if os.Getenv("CI") != "" {
-		Fail("this process can list a mode 000 directory, so the unreadable-directory spec cannot run; CI must run it as a non-root user, as `mise run acceptance-ci-env` does")
+	if required, _ := strconv.ParseBool(os.Getenv("COACH_REQUIRE_NONROOT")); required {
+		Fail("this process can list a mode 000 directory, so the unreadable-directory spec cannot run; with COACH_REQUIRE_NONROOT set it must run as a user that cannot, as `mise run acceptance-ci-env` does")
 	}
 	Skip("this process lists a mode 000 directory, as root does, so the refusal cannot be made; `mise run acceptance-ci-env` runs it as non-root")
 }

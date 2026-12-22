@@ -8,7 +8,7 @@ import (
 var _ = Describe("a report on a checkout git wrote to this machine (AC-1.3, plan §11.2)", func() {
 	DescribeTable("is the same through osfs and fstest.MapFS, at two checkout paths, with HOME and XDG_CONFIG_HOME empty or a developer's",
 		func(spec machineSpec) { spec()(checkThroughOSFS) },
-		Entry("for a Claude, Codex and Copilot setup with imports, links, an ignored file and Unicode names", equivalenceSpec(claudeSetupTree)),
+		Entry("for a Claude, Codex and Copilot setup with imports, links, an ignored file and a name outside the BMP", equivalenceSpec(claudeSetupTree)),
 		Entry("for a repository with no agent file", equivalenceSpec(readmeTree)),
 		Entry("for one name in NFC and NFD, kept as two files", equivalenceSpec(unicodeNamesTree, nfcName, nfdName)),
 	)
@@ -51,6 +51,8 @@ var _ = Describe("each machine-independence spec (#1371)", func() {
 			equivalenceSpec(claudeSetupTree), checker(namesSourcesByHostPath), "a second checkout path"),
 		Entry("equivalence, against a stub that reads a folder named ~ from the user's home (audit 7)",
 			equivalenceSpec(claudeSetupTree), checker(readsTildeFromHome), "a developer's HOME"),
+		Entry("equivalence, against a stub that reports each name in NFC (audit 8)",
+			equivalenceSpec(unicodeNamesTree, nfcName, nfdName), checker(normalizesNames), "a name the checkout holds is missing"),
 		Entry("root name, against a stub that skips fixtures in a checkout named tests (audit 2)",
 			machineSpec(rootNameSpec), checker(skipsFixturesInTests), "named tests"),
 		Entry("absolute import, against a stub that reads one inside the checkout (audit 4)",

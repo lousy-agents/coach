@@ -6,10 +6,12 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing/fstest"
 
 	"github.com/lousy-agents/coach/pkg/doctor"
+	"golang.org/x/text/unicode/norm"
 )
 
 // The stubs below are deliberately machine-dependent: each is the library with one machine dependency of the
@@ -52,6 +54,18 @@ func readsTildeFromHome(dir string) string {
 		file.Data = data
 	}
 	return marshalled(runListing(doctor.Input{FS: tree}))
+}
+
+// normalizesNames reports each file under its NFC name, as a doctor that normalized names would, so the NFD form of a
+// name that also exists in NFC merges into it (audit item 8, DR-5).
+func normalizesNames(dir string) string {
+	report := runListing(doctor.Input{FS: osfsAt(dir)})
+	for i, name := range report.Facts.Files {
+		report.Facts.Files[i] = norm.NFC.String(name)
+	}
+	slices.Sort(report.Facts.Files)
+	report.Facts.Files = slices.Compact(report.Facts.Files)
+	return marshalled(report)
 }
 
 // skipsFixturesInTests leaves out a top-level fixtures folder when the checkout's own folder is named tests (audit

@@ -35,6 +35,7 @@ type probeRecord struct {
 	ConfigScopes      []string          `json:"config_scopes"`
 	ScrubbedSet       []string          `json:"scrubbed_set"`
 	JSInstalled       map[string]string `json:"js_installed"`
+	RequireNonRoot    string            `json:"require_nonroot"`
 }
 
 type taskRun struct {
