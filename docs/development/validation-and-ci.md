@@ -124,7 +124,11 @@ selects `ts-project-backend` is refused, naming `mise run js-install`; any
 other run says that those specs will skip.
 
 A spec that cannot build its state as root, such as a mode 000 file, skips
-under root and says that `mise run acceptance-ci-env` runs it as non-root. A test
+under root and says that `mise run acceptance-ci-env` runs it as non-root. The
+task sets `COACH_REQUIRE_NONROOT=1` for the tests it runs, and a spec that
+reads it, such as `pkg/doctor`'s unreadable-directory spec, fails there
+instead of skipping, so a run that lost its non-root user cannot pass without
+the spec. A test
 that needs a newer git than the one running skips, naming the version it
 needs.
 
