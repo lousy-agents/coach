@@ -42,7 +42,7 @@ func (f *revisionFS) ReadFile(name string) ([]byte, error) {
 // object, and a failure is worded by the git that failed, as it was before the batch.
 func (f *revisionFS) readFile(clean string) ([]byte, error) {
 	if !f.notBlob[clean] {
-		if data, handled, err := f.blobs.read(clean); handled {
+		if data, handled, err := f.blobs.read(clean, f.sizes[clean]); handled {
 			return data, f.readFailure(clean, err)
 		}
 	}
