@@ -1,0 +1,7 @@
+{
+  "description": ".claude/AGENTS.md beside a root CLAUDE.md: Claude Code reads the root CLAUDE.md by default, so .claude/AGENTS.md is not a file it loads, its broken import gives no finding, and it keeps a check-failed notice (consensus panel round 12, Q24).",
+  "min_spec_version": "0.6.0",
+  "input": {
+    "list_files": true
+  }
+}

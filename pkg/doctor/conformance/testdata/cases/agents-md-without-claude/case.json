@@ -1,0 +1,7 @@
+{
+  "description": "AGENTS.md alone, with no Claude indicator: AGENTS.md never puts Claude in use, so the import checks read nothing, facts.edges is empty, and the broken import gives no finding; AGENTS.md keeps its check-failed notice (consensus panel round 12, Q24).",
+  "min_spec_version": "0.6.0",
+  "input": {
+    "list_files": true
+  }
+}

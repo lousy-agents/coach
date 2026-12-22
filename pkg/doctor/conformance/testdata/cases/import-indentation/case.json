@@ -1,0 +1,7 @@
+{
+  "description": "A token after up to three spaces still starts its line, so @one.md after three spaces is an import of a missing file; four spaces or a tab make a token mid-line, where @four.md and @tab.md, which have no path prefix, are prose and give nothing; @guide.md indented by two spaces names a file that exists; and @fenced.md indented inside a fence is no import (consensus panel round 12, Q25).",
+  "min_spec_version": "0.6.0",
+  "input": {
+    "list_files": true
+  }
+}

@@ -16,7 +16,8 @@ func (w *walker) checkAgentText(path string, text agentText) {
 }
 
 // checkReadText reports what the text rules found in a file the run read: invalid UTF-8, then frontmatter that does
-// not parse or the applyTo bound, then the check-failed notice, because no check decides findings from it yet.
+// not parse or the applyTo bound, then, for a file the import checks do not read, the check-failed notice, because no
+// check decides findings from it yet.
 func (w *walker) checkReadText(path string, text agentText) {
 	if text.invalid.line > 0 {
 		w.notice(NoticeInvalidUTF8, path, NoticeDetail{Line: text.invalid.line, Column: text.invalid.column})
@@ -24,7 +25,9 @@ func (w *walker) checkReadText(path string, text agentText) {
 	if isMarkdownPath(path) {
 		w.recordFrontmatter(path, text)
 	}
-	w.notice(NoticeCheckFailed, path, reasonDetail(ReasonChecksNotImplemented))
+	if !w.imports.loadedPaths[path] {
+		w.notice(NoticeCheckFailed, path, reasonDetail(ReasonChecksNotImplemented))
+	}
 }
 
 // frontmatterFixes gives the fixed words of a fix that suits every case of a reason (review round 1, L7).

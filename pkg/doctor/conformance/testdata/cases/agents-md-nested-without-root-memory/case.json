@@ -1,0 +1,29 @@
+{
+  "description": "Claude Code is in use through .claude/settings.json, and the root has no CLAUDE.md, .claude/CLAUDE.md or CLAUDE.local.md, so Claude Code reads AGENTS.md files below it where their own folder has none of the three. pkg/AGENTS.md and lib/sub/AGENTS.md are roots, and their broken imports are findings: lib/CLAUDE.md is not lib/sub's own, and folders between the root and an AGENTS.md do not matter. lib/AGENTS.md sits beside lib/CLAUDE.md, so it is not a root, gives no finding and keeps its check-failed notice (consensus panel round 13, Q26).",
+  "min_spec_version": "0.6.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/settings.json",
+      "content": "{}\n"
+    },
+    {
+      "path": "pkg/AGENTS.md",
+      "content": "@gone.md\n"
+    },
+    {
+      "path": "lib/CLAUDE.md",
+      "content": "# Lib\n"
+    },
+    {
+      "path": "lib/AGENTS.md",
+      "content": "@gone.md\n"
+    },
+    {
+      "path": "lib/sub/AGENTS.md",
+      "content": "@gone.md\n"
+    }
+  ]
+}

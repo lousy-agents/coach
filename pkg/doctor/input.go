@@ -71,7 +71,7 @@ type Limits struct {
 	// one file includes passes over the whole of it between which the run does not look at its context, about 5 ms for
 	// each MiB, so raising this lets a run return that much later past its deadline.
 	MaxFileBytes int64 `json:"max_file_bytes"`
-	// MaxEdges is how many imports and links the run follows (256). No check follows one yet.
+	// MaxEdges is how many imports the run records in facts.edges (256).
 	MaxEdges int `json:"max_edges"`
 	// MaxIgnoreBytes is how many bytes of .gitignore files, in total, the built-in matcher compiles in one run
 	// (4,194,304). Each real .gitignore counts once, however many paths links give it; one that applies nothing, and
@@ -86,4 +86,9 @@ type Limits struct {
 	// written with no values and left_out set, with one limit-reached notice that marks the run incomplete; the walk
 	// and the checks go on (consensus panel round 11, Q22).
 	MaxApplyToBytes int64 `json:"max_apply_to_bytes"`
+	// MaxRelatedLocations is how many other paths at which Claude Code loads the same file one finding lists in
+	// related_locations (16). They are ways that one file is reached, not other things to fix, so the rest are counted
+	// in the finding's related_locations_left_out and the run stays complete. The report grows linearly with it
+	// (consensus panel round 14, Q28).
+	MaxRelatedLocations int `json:"max_related_locations"`
 }

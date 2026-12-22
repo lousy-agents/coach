@@ -1,0 +1,268 @@
+{
+  "spec_version": "0.6.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": true,
+  "incomplete_causes": [],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [
+    {
+      "rule_id": "doctor/malformed-claude-import",
+      "rule_version": 1,
+      "id": "doctor/malformed-claude-import:CLAUDE.md:5:1",
+      "fingerprint": "5147f55b31738e3384a8f7a59155b93a",
+      "severity": "high",
+      "blocking": true,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 5,
+        "end_line": 5,
+        "start_column": 1,
+        "end_column": 9
+      },
+      "subject": {
+        "text": "gone.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@gone.md",
+        "truncated": false
+      },
+      "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
+      "remediation": "Create the file, or change the import to name an existing file; a relative path is read from the folder of the file that holds the import.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/external-claude-import",
+      "rule_version": 1,
+      "id": "doctor/external-claude-import:CLAUDE.md:1:1",
+      "fingerprint": "98d33dce83776acf4e3d441e50218f78",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 1,
+        "end_line": 1,
+        "start_column": 1,
+        "end_column": 12
+      },
+      "subject": {
+        "text": "~/notes.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@~/notes.md",
+        "truncated": false
+      },
+      "problem": "This @import names a file in the home folder, outside the repository: Claude Code loads it only after a one-time approval in an interactive session, and another clone may not have it.",
+      "remediation": "Move the file into the repository and import it by a relative path, or keep the import if every user is meant to supply their own copy.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/external-claude-import",
+      "rule_version": 1,
+      "id": "doctor/external-claude-import:CLAUDE.md:2:1",
+      "fingerprint": "52031d045595ce2214d130518474fb8c",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 2,
+        "end_line": 2,
+        "start_column": 1,
+        "end_column": 15
+      },
+      "subject": {
+        "text": "/etc/notes.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@/etc/notes.md",
+        "truncated": false
+      },
+      "problem": "This @import names an absolute path, outside the repository: Claude Code loads it only after a one-time approval in an interactive session, and another clone or machine may not have it.",
+      "remediation": "Move the file into the repository and import it by a relative path.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/external-claude-import",
+      "rule_version": 1,
+      "id": "doctor/external-claude-import:CLAUDE.md:3:1",
+      "fingerprint": "beabca11a4c95bce97d2d7860f1f470c",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 3,
+        "end_line": 3,
+        "start_column": 1,
+        "end_column": 13
+      },
+      "subject": {
+        "text": "../notes.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@../notes.md",
+        "truncated": false
+      },
+      "problem": "This @import's .. segments rise above the repository's root: Claude Code loads the file only after a one-time approval in an interactive session, and another clone may not have it.",
+      "remediation": "Move the file into the repository and import it by a path that stays inside it.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/unread-claude-import",
+      "rule_version": 1,
+      "id": "doctor/unread-claude-import:CLAUDE.md:4:1",
+      "fingerprint": "a8b84ca63c65ff52fe1d5ad7fbe17424",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 4,
+        "end_line": 4,
+        "start_column": 1,
+        "end_column": 8
+      },
+      "subject": {
+        "text": "./docs",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@./docs",
+        "truncated": false
+      },
+      "problem": "This @import names a directory or a special file, which Claude Code does not load as instructions.",
+      "remediation": "Import a file instead, such as one inside the directory.",
+      "related_locations_left_out": 0
+    }
+  ],
+  "notices": [],
+  "facts": {
+    "agent_files": [
+      "CLAUDE.md"
+    ],
+    "file_count": 2,
+    "files": [
+      "CLAUDE.md",
+      "docs/guide.md"
+    ],
+    "apply_to": [],
+    "edges": [
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 1,
+          "end_column": 12
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "~/notes.md",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "home"
+      },
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 2,
+          "end_line": 2,
+          "start_column": 1,
+          "end_column": 15
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "/etc/notes.md",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "absolute"
+      },
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 3,
+          "end_line": 3,
+          "start_column": 1,
+          "end_column": 13
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "../notes.md",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "path-traversal"
+      },
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 4,
+          "end_line": 4,
+          "start_column": 1,
+          "end_column": 8
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "./docs",
+          "truncated": false
+        },
+        "to": "docs",
+        "hop": 1,
+        "status": "not-regular"
+      },
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 5,
+          "end_line": 5,
+          "start_column": 1,
+          "end_column": 9
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "gone.md",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "missing-target"
+      }
+    ]
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304,
+      "max_apply_to_bytes": 1048576,
+      "max_related_locations": 16
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}

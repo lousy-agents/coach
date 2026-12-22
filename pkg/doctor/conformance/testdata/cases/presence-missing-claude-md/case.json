@@ -1,0 +1,7 @@
+{
+  "description": "Claude Code is in use through .claude/settings.json, but the tree has no CLAUDE.md, CLAUDE.local.md, .claude/CLAUDE.md, rule under .claude/rules/ or AGENTS.md, so doctor/missing-claude-md reports it once, non-blocking, at CLAUDE.md with no range (AC-8.9).",
+  "min_spec_version": "0.6.0",
+  "input": {
+    "list_files": true
+  }
+}

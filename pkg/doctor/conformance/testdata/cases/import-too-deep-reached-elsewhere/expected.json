@@ -1,0 +1,169 @@
+{
+  "spec_version": "0.6.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": true,
+  "incomplete_causes": [],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [],
+  "notices": [],
+  "facts": {
+    "agent_files": [
+      "CLAUDE.md"
+    ],
+    "file_count": 6,
+    "files": [
+      "CLAUDE.md",
+      "docs/five.md",
+      "docs/four.md",
+      "docs/one.md",
+      "docs/three.md",
+      "docs/two.md"
+    ],
+    "apply_to": [],
+    "edges": [
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 1,
+          "end_column": 13
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "docs/one.md",
+          "truncated": false
+        },
+        "to": "docs/one.md",
+        "hop": 1,
+        "status": "ok"
+      },
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 2,
+          "end_line": 2,
+          "start_column": 1,
+          "end_column": 13
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "docs/two.md",
+          "truncated": false
+        },
+        "to": "docs/two.md",
+        "hop": 1,
+        "status": "ok"
+      },
+      {
+        "from": "docs/one.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 1,
+          "end_column": 8
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "two.md",
+          "truncated": false
+        },
+        "to": "docs/two.md",
+        "hop": 2,
+        "status": "ok"
+      },
+      {
+        "from": "docs/two.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 1,
+          "end_column": 10
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "three.md",
+          "truncated": false
+        },
+        "to": "docs/three.md",
+        "hop": 2,
+        "status": "ok"
+      },
+      {
+        "from": "docs/three.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 1,
+          "end_column": 9
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "four.md",
+          "truncated": false
+        },
+        "to": "docs/four.md",
+        "hop": 3,
+        "status": "ok"
+      },
+      {
+        "from": "docs/four.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 1,
+          "end_column": 9
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "five.md",
+          "truncated": false
+        },
+        "to": "docs/five.md",
+        "hop": 4,
+        "status": "ok"
+      },
+      {
+        "from": "docs/five.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 1,
+          "end_column": 8
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "two.md",
+          "truncated": false
+        },
+        "to": "docs/two.md",
+        "hop": 5,
+        "status": "too-deep"
+      }
+    ]
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304,
+      "max_apply_to_bytes": 1048576,
+      "max_related_locations": 16
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}

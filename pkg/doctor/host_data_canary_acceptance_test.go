@@ -61,6 +61,22 @@ var _ = Describe("No host data an FS hands out reaches a report or Run's error (
 		Entry("an os.DirFS", func() fs.ReadLinkFS { return canaryOnDisk(canaryTextTree()) }),
 	)
 
+	DescribeTable("over Claude imports whose targets fail, dangle or leave the root through link texts and errors that hold the canary (Task 7)",
+		func(base func() fs.ReadLinkFS) {
+			fsys := canaryFS{base: base(), failing: map[string]bool{"open:locked.md": true, "lstat:deep": true}}
+
+			report, err := doctor.Run(context.Background(), doctor.Input{FS: fsys, ListFiles: true, Limits: doctor.Limits{MaxFileBytes: 256}})
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(report.Findings).To(ContainElements(
+				HaveField("RuleID", "doctor/external-claude-import"), HaveField("RuleID", "doctor/malformed-claude-import"),
+				HaveField("RuleID", "doctor/unread-claude-import"), HaveField("RuleID", "doctor/too-deep-claude-import")))
+			expectNoCanaryIn(fsys, doctor.Limits{MaxFileBytes: 256})
+		},
+		Entry("a MapFS", func() fs.ReadLinkFS { return canaryImportTree() }),
+		Entry("an os.DirFS", func() fs.ReadLinkFS { return canaryOnDisk(canaryImportTree()) }),
+	)
+
 	When("a listing entry later answers a name that holds the canary (review round 7, R7-M1)", func() {
 		It("keeps the name it checked", func() {
 			fsys := flippingNameFS{

@@ -5,6 +5,7 @@ import (
 	"context"
 	"io/fs"
 	"slices"
+	"strings"
 	"sync"
 	"testing/fstest"
 
@@ -137,11 +138,55 @@ func limitReached(path, limit string, value int64) doctor.Notice {
 }
 
 func expectNotices(report doctor.Report, want ...doctor.Notice) {
-	if want == nil {
-		want = []doctor.Notice{}
-	}
+	want = withoutClaudePlaceholders(want)
 	Expect(report.Notices).To(Equal(want))
-	Expect(report.Findings).To(BeEmpty(), "notices are never findings (AC-3.6)")
+	for _, finding := range report.Findings {
+		Expect(finding.RuleID).NotTo(BeElementOf(noticeRuleIDs(want)), "notices are never findings (AC-3.6)")
+	}
+}
+
+// withoutClaudePlaceholders drops the check-failed notices want lists at Claude's memory files, which the import checks
+// read, so they get none (docs/doctor/spec.md, "Agent files and completeness"); specs that list each agent path's
+// placeholder keep doing so for the paths no check reads.
+func withoutClaudePlaceholders(want []doctor.Notice) []doctor.Notice {
+	spec, err := doctor.BuiltinSpec()
+	Expect(err).NotTo(HaveOccurred())
+	kept := []doctor.Notice{}
+	for _, notice := range want {
+		if notice.Code == doctor.NoticeCheckFailed && notice.Detail.Reason == doctor.ReasonChecksNotImplemented &&
+			isClaudeMemoryPath(*spec, notice.Path) {
+			continue
+		}
+		kept = append(kept, notice)
+	}
+	return kept
+}
+
+// claudeMemoryFile reports a path that is one of Claude's memory files, whose agent file the import checks read.
+func claudeMemoryFile(path string) bool {
+	spec, err := doctor.BuiltinSpec()
+	Expect(err).NotTo(HaveOccurred())
+	return isClaudeMemoryPath(*spec, path)
+}
+
+// isClaudeMemoryPath models the import checks' roots other than AGENTS.md: a CLAUDE.md or CLAUDE.local.md that Claude
+// owns, at any depth, or a Markdown rule below a .claude/rules folder (consensus panel round 13, Q27).
+func isClaudeMemoryPath(spec doctor.SpecData, path string) bool {
+	if specOwner(spec, path) != "claude" {
+		return false
+	}
+	name := path[strings.LastIndex(path, "/")+1:]
+	return name == "CLAUDE.md" || name == "CLAUDE.local.md" ||
+		strings.HasSuffix(path, ".md") && (strings.HasPrefix(path, ".claude/rules/") || strings.Contains(path, "/.claude/rules/"))
+}
+
+// noticeRuleIDs names each notice's code as a built-in rule id would, which no finding may carry.
+func noticeRuleIDs(notices []doctor.Notice) []string {
+	ids := []string{"doctor/"}
+	for _, notice := range notices {
+		ids = append(ids, "doctor/"+string(notice.Code))
+	}
+	return ids
 }
 
 // extraEntriesFS adds entries to one folder's listing, the root's unless at names another, that no well-behaved FS

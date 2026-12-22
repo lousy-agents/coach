@@ -79,11 +79,30 @@ type linkResolution struct {
 	answer  linkTarget
 	done    bool
 	stopped bool
+	// failed is the path at which a lookup or a link's text failed, and failedCode the notice a check that needs what
+	// is there gives at it (review round 1, M1).
+	failed     string
+	failedCode NoticeCode
+	// forImport marks an import check's lookup, which may decide a name that is not UTF-8 from a listing the walk
+	// already made. The walk's own resolutions never do, so their answer does not depend on the order links are met
+	// in (review round 3, R3-M2; review round 2, R2-M6; consensus panel Q14).
+	forImport bool
 }
 
 // finish ends the resolution with target.
 func (r *linkResolution) finish(target linkTarget) {
 	r.answer, r.done = target, true
+}
+
+// fail ends the resolution with reason, which a lookup of path met.
+func (r *linkResolution) fail(reason NoticeReason, path string, code NoticeCode) {
+	r.finish(linkTarget{reason: reason})
+	r.failed, r.failedCode = path, code
+}
+
+// atEnd reports whether every segment has been read.
+func (r *linkResolution) atEnd() bool {
+	return r.text.read > len(r.text.text) && len(r.rest) == 0
 }
 
 // stop ends the resolution because the walk must stop.

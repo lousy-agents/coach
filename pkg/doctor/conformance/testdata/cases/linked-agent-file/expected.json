@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.5.0",
+  "spec_version": "0.6.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -8,7 +8,7 @@
   "incomplete_causes": [
     {
       "code": "check-failed",
-      "count": 2
+      "count": 1
     }
   ],
   "scope": {
@@ -25,14 +25,6 @@
       "detail": {
         "reason": "checks_not_implemented"
       }
-    },
-    {
-      "code": "check-failed",
-      "path": "CLAUDE.md",
-      "incomplete": true,
-      "detail": {
-        "reason": "checks_not_implemented"
-      }
     }
   ],
   "facts": {
@@ -45,7 +37,8 @@
       "AGENTS.md",
       "CLAUDE.md"
     ],
-    "apply_to": []
+    "apply_to": [],
+    "edges": []
   },
   "inputs": {
     "ignore_sources": [
@@ -58,7 +51,8 @@
       "max_file_bytes": 1048576,
       "max_edges": 256,
       "max_ignore_bytes": 4194304,
-      "max_apply_to_bytes": 1048576
+      "max_apply_to_bytes": 1048576,
+      "max_related_locations": 16
     },
     "link_facts": true,
     "overlay": false

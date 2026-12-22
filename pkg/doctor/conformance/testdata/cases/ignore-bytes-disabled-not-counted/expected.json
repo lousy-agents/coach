@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.5.0",
+  "spec_version": "0.6.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -20,7 +20,8 @@
       ".gitignore",
       "a"
     ],
-    "apply_to": []
+    "apply_to": [],
+    "edges": []
   },
   "inputs": {
     "ignore_sources": [],
@@ -31,7 +32,8 @@
       "max_file_bytes": 1048576,
       "max_edges": 256,
       "max_ignore_bytes": 1,
-      "max_apply_to_bytes": 1048576
+      "max_apply_to_bytes": 1048576,
+      "max_related_locations": 16
     },
     "link_facts": true,
     "overlay": false

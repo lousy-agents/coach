@@ -64,10 +64,10 @@ var _ = Describe("doctor.Run's walk", func() {
 
 	When("the walk admits an agent file, which no check in this version reads yet", func() {
 		It("marks that file with a check-failed notice, so the report never reads as all clear (DR-8)", func() {
-			report := runListing(doctor.Input{FS: treeOf("CLAUDE.md", "docs/README.md")})
+			report := runListing(doctor.Input{FS: treeOf("AGENTS.md", "docs/README.md")})
 
 			Expect(report.Complete).To(BeFalse())
-			expectNotices(report, notChecked("CLAUDE.md"))
+			expectNotices(report, notChecked("AGENTS.md"))
 			Expect(report.IncompleteCauses).To(Equal([]doctor.IncompleteCause{{Code: doctor.NoticeCheckFailed, Count: 1}}))
 		})
 
@@ -75,7 +75,7 @@ var _ = Describe("doctor.Run's walk", func() {
 			func(path string, agentFile bool) {
 				report := runListing(doctor.Input{FS: treeOf(path)})
 
-				Expect(report.Complete).To(Equal(!agentFile))
+				Expect(report.Complete).To(Equal(!agentFile || claudeMemoryFile(path)), "the import checks read a Claude memory file")
 				Expect(report.Facts.Files).To(Equal([]string{path}))
 			},
 			Entry("a root CLAUDE.md", "CLAUDE.md", true),
@@ -247,7 +247,7 @@ var _ = Describe("doctor.Run's walk", func() {
 		It("keeps the notices of the files it checked before, and adds the cancelled notice (AC-1.5, DR-13)", func() {
 			ctx, cancel := context.WithCancel(context.Background())
 			DeferCleanup(cancel)
-			tree := cancellingOpenFS{MapFS: treeOf("AGENTS.md", "CLAUDE.md", "GEMINI.md"), at: "CLAUDE.md", cancel: cancel}
+			tree := cancellingOpenFS{MapFS: treeOf("AGENTS.md", "CLAUDE.md", "GEMINI.md"), at: "GEMINI.md", cancel: cancel}
 
 			report, err := doctor.Run(ctx, doctor.Input{FS: tree, ListFiles: true})
 

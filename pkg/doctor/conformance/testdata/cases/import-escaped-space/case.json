@@ -1,0 +1,7 @@
+{
+  "description": "Inside an @ token's path, a backslash and a space stand for a space, so @Design\\ Docs/guide.md names Design Docs/guide.md, which exists, and @Missing\\ Notes/x.md names Missing Notes/x.md, which does not, giving one doctor/malformed-claude-import finding whose subject holds the space and whose evidence keeps the token as written (DR-17, AC-6.8).",
+  "min_spec_version": "0.6.0",
+  "input": {
+    "list_files": true
+  }
+}

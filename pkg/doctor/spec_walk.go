@@ -70,6 +70,7 @@ func decodeLimitsFile(name string, body []byte, data specData) (specData, error)
 		require(limits.Defaults.MaxIgnoreBytes > 0, "defaults.max_ignore_bytes must be 1 or more"),
 		require(limits.Defaults.MaxApplyToBytes > 0, "defaults.max_apply_to_bytes must be 1 or more"),
 		require(limits.MaxImportHops > 0, "max_import_hops must be 1 or more"),
+		require(limits.Defaults.MaxRelatedLocations > 0, "defaults.max_related_locations must be 1 or more"),
 	)
 	if err != nil {
 		return data, fmt.Errorf("%s: %w", name, err)

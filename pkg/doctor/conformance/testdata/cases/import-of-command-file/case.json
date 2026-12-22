@@ -1,0 +1,17 @@
+{
+  "description": "CLAUDE.md imports .claude/commands/x.md, which imports gone.md. A command file is not an import root, but one an import names is expanded like any imported file, from its own folder, so its broken import is a finding at hop 2; it keeps its check-failed notice as a command (consensus panel round 13, Q27).",
+  "min_spec_version": "0.6.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": "CLAUDE.md",
+      "content": "@.claude/commands/x.md\n"
+    },
+    {
+      "path": ".claude/commands/x.md",
+      "content": "@gone.md\n"
+    }
+  ]
+}

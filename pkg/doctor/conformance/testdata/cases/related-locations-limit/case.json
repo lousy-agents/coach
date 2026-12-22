@@ -1,0 +1,90 @@
+{
+  "description": "Eighteen .claude rules are symbolic links to one shared.md, which imports a missing file. The finding is given once, at the first path, and lists the first 16 other paths Claude Code loads the file at in related_locations, the default max_related_locations, in path order; related_locations_left_out counts the one left out. Those paths are ways one file is reached, so there is no notice and the run is complete, and the report cannot grow with links times imports (review rounds 1 and 2, H1, R2-M2; consensus panel round 14, Q28).",
+  "min_spec_version": "0.6.0",
+  "requires": [
+    "symlinks"
+  ],
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": "shared.md",
+      "content": "@gone.md\n"
+    }
+  ],
+  "links": [
+    {
+      "path": ".claude/rules/r00.md",
+      "target": "../../shared.md"
+    },
+    {
+      "path": ".claude/rules/r01.md",
+      "target": "../../shared.md"
+    },
+    {
+      "path": ".claude/rules/r02.md",
+      "target": "../../shared.md"
+    },
+    {
+      "path": ".claude/rules/r03.md",
+      "target": "../../shared.md"
+    },
+    {
+      "path": ".claude/rules/r04.md",
+      "target": "../../shared.md"
+    },
+    {
+      "path": ".claude/rules/r05.md",
+      "target": "../../shared.md"
+    },
+    {
+      "path": ".claude/rules/r06.md",
+      "target": "../../shared.md"
+    },
+    {
+      "path": ".claude/rules/r07.md",
+      "target": "../../shared.md"
+    },
+    {
+      "path": ".claude/rules/r08.md",
+      "target": "../../shared.md"
+    },
+    {
+      "path": ".claude/rules/r09.md",
+      "target": "../../shared.md"
+    },
+    {
+      "path": ".claude/rules/r10.md",
+      "target": "../../shared.md"
+    },
+    {
+      "path": ".claude/rules/r11.md",
+      "target": "../../shared.md"
+    },
+    {
+      "path": ".claude/rules/r12.md",
+      "target": "../../shared.md"
+    },
+    {
+      "path": ".claude/rules/r13.md",
+      "target": "../../shared.md"
+    },
+    {
+      "path": ".claude/rules/r14.md",
+      "target": "../../shared.md"
+    },
+    {
+      "path": ".claude/rules/r15.md",
+      "target": "../../shared.md"
+    },
+    {
+      "path": ".claude/rules/r16.md",
+      "target": "../../shared.md"
+    },
+    {
+      "path": ".claude/rules/r17.md",
+      "target": "../../shared.md"
+    }
+  ]
+}

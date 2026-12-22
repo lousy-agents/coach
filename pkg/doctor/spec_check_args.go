@@ -5,8 +5,15 @@ import (
 	"slices"
 )
 
+// checkArgs is a criterion's check_args, decoded for its method: the one field its method uses is set.
+type checkArgs struct {
+	fileExists     *fileExistsArgs
+	edgePresent    *edgePresentArgs
+	externalImport *externalImportArgs
+}
+
 // checkArgDecoders decodes and checks the check_args of each check method this version of the library runs.
-var checkArgDecoders = map[string]func(json.RawMessage, specData) (any, error){
+var checkArgDecoders = map[string]func(json.RawMessage, specData) (checkArgs, error){
 	"inventory.fileExists":     decodeFileExistsArgs,
 	"inventory.edgePresent":    decodeEdgePresentArgs,
 	"inventory.externalImport": decodeExternalImportArgs,
@@ -34,7 +41,7 @@ type externalImportArgs struct {
 }
 
 // decodeArgs decodes raw strictly into T, then checks it with validate.
-func decodeArgs[T any](raw json.RawMessage, validate func(T) error) (any, error) {
+func decodeArgs[T any](raw json.RawMessage, validate func(T) error) (*T, error) {
 	var args T
 	if err := decodeStrictValue(raw, &args); err != nil {
 		return nil, err
@@ -42,11 +49,11 @@ func decodeArgs[T any](raw json.RawMessage, validate func(T) error) (any, error)
 	if err := validate(args); err != nil {
 		return nil, err
 	}
-	return args, nil
+	return &args, nil
 }
 
-func decodeFileExistsArgs(raw json.RawMessage, data specData) (any, error) {
-	return decodeArgs(raw, func(args fileExistsArgs) error {
+func decodeFileExistsArgs(raw json.RawMessage, data specData) (checkArgs, error) {
+	args, err := decodeArgs(raw, func(args fileExistsArgs) error {
 		return firstUnmet(
 			requireHarness("harness", args.Harness, data),
 			require(len(args.Paths) > 0, "paths is required"),
@@ -54,10 +61,11 @@ func decodeFileExistsArgs(raw json.RawMessage, data specData) (any, error) {
 				"paths holds a value that is not a repo path"),
 		)
 	})
+	return checkArgs{fileExists: args}, err
 }
 
-func decodeEdgePresentArgs(raw json.RawMessage, data specData) (any, error) {
-	return decodeArgs(raw, func(args edgePresentArgs) error {
+func decodeEdgePresentArgs(raw json.RawMessage, data specData) (checkArgs, error) {
+	args, err := decodeArgs(raw, func(args edgePresentArgs) error {
 		return firstUnmet(
 			requireHarness("from_harness", args.FromHarness, data),
 			require(edgeTypeValues[args.EdgeType],
@@ -67,12 +75,14 @@ func decodeEdgePresentArgs(raw json.RawMessage, data specData) (any, error) {
 				"malformed_reasons holds a reason this version of the library does not report"),
 		)
 	})
+	return checkArgs{edgePresent: args}, err
 }
 
-func decodeExternalImportArgs(raw json.RawMessage, data specData) (any, error) {
-	return decodeArgs(raw, func(args externalImportArgs) error {
+func decodeExternalImportArgs(raw json.RawMessage, data specData) (checkArgs, error) {
+	args, err := decodeArgs(raw, func(args externalImportArgs) error {
 		return firstUnmet(requireHarness("from_harness", args.FromHarness, data))
 	})
+	return checkArgs{externalImport: args}, err
 }
 
 func isNotMalformedReason(reason string) bool { return !malformedReasonValues[reason] }

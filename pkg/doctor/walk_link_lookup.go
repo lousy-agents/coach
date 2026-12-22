@@ -2,19 +2,21 @@ package doctor
 
 import (
 	"io/fs"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
 
-// lookAt resolves one named segment below the resolved ones. A name that is not valid UTF-8 is refused before any
-// cache or FS is asked, so its answer never depends on the order links are met in or on the FS (consensus panel Q14,
-// review round 2, R2-M6). A resolution stops, as too_long, at a folder more than maxLinkTargetDepth below the root, so
+// lookAt resolves one named segment below the resolved ones. In the walk's own resolutions, a name that is not valid
+// UTF-8 is refused before any cache or FS is asked, so its answer never depends on the order links are met in or on
+// the FS (consensus panel Q14, review round 2, R2-M6); an import lookup may decide it from a listing the walk already
+// made (refuseName). A resolution stops, as too_long, at a folder more than maxLinkTargetDepth below the root, so
 // no path it asks an FS about is longer than that (review rounds 3 and 4, R3-H2, R4-M1).
 func (r *linkResolution) lookAt(segment string) {
 	node, named := r.w.paths.lastChild(r.at, segment)
 	if !named {
 		if !utf8.ValidString(segment) {
-			r.finish(linkTarget{reason: ReasonNonUTF8Name})
+			r.refuseName()
 			return
 		}
 		node = r.w.paths.child(r.at, segment)
@@ -24,21 +26,29 @@ func (r *linkResolution) lookAt(segment string) {
 	case !ok:
 		r.stop()
 	case fact.reason != "":
-		r.finish(linkTarget{reason: fact.reason})
+		code := NoticeUnreadableDirectory
+		if r.atEnd() {
+			code = NoticeUnreadableFile
+		}
+		r.fail(fact.reason, r.w.paths.nodes[node].path, code)
 	case fact.mode&fs.ModeSymlink != 0:
 		r.follow(r.w.paths.nodes[node].path)
 	case fact.mode.IsDir() && r.w.paths.nodes[node].depth > maxLinkTargetDepth:
-		r.finish(linkTarget{reason: ReasonTooLong})
+		r.fail(ReasonTooLong, r.w.paths.nodes[node].path, NoticeUnreadableDirectory)
 	default:
 		r.at, r.mode = node, fact.mode.Type()
 	}
 }
 
-// lookUp returns what the walk knows about a real path, asking the FS with Lstat only the first time. A FileInfo the
+// lookUp returns what the walk knows about a real path, asking the FS with Lstat only the first time, or, over an FS
+// that cannot read symbolic links, the listing of its folder. A FileInfo the
 // FS returns with no error and no value is invalid.
 func (w *walker) lookUp(real string) (pathFact, bool) {
 	if fact, found := w.known[real]; found {
 		return fact, true
+	}
+	if w.links == nil {
+		return w.listedFact(real)
 	}
 	var fact pathFact
 	if !w.fsCall(func() { fact = lstatFact(w.links, real) }) {
@@ -74,9 +84,9 @@ func (r *linkResolution) follow(real string) {
 	case !ok:
 		r.stop()
 	case reason != "":
-		r.finish(linkTarget{reason: reason})
+		r.fail(reason, real, NoticeSymlinkUnresolved)
 	case r.budget < 0:
-		r.finish(linkTarget{reason: ReasonTooLong})
+		r.fail(ReasonTooLong, real, NoticeSymlinkUnresolved)
 	case strings.HasPrefix(text, "/"):
 		r.finish(linkTarget{outside: ReasonAbsolute})
 	default:
@@ -84,22 +94,15 @@ func (r *linkResolution) follow(real string) {
 	}
 }
 
-// readLinkText returns a link's text, reading it from the FS only the first time. Empty text is invalid.
-func (w *walker) readLinkText(real string) (string, NoticeReason, bool) {
-	if text, found := w.linkTexts[real]; found {
-		return text, "", true
+// refuseName ends a resolution at a segment that is not valid UTF-8, which fs.FS cannot open. For an import check, in a
+// folder the walk listed whole with no such name, nothing by it is there, so it is missing; anywhere else, and always
+// for the walk's own resolutions, the run cannot tell, so it fails at the folder (review rounds 2 and 3, R2-L4, R3-M2).
+func (r *linkResolution) refuseName() {
+	dir := r.w.paths.nodes[r.at].path
+	if listing, found := r.w.dirs[dir]; r.forImport && found && listing.err == nil && !listing.malformed &&
+		!slices.ContainsFunc(listing.entries, func(entry listedEntry) bool { return !utf8.ValidString(entry.name) }) {
+		r.finish(linkTarget{reason: ReasonNotExist})
+		return
 	}
-	var text string
-	var err error
-	if !w.fsCall(func() { text, err = w.links.ReadLink(real) }) {
-		return "", "", false
-	}
-	switch {
-	case err != nil:
-		return "", fileErrorReason(err), true
-	case text == "":
-		return "", ReasonInvalid, true
-	}
-	w.linkTexts[real] = text
-	return text, "", true
+	r.fail(ReasonNonUTF8Name, dir, NoticeUnreadableDirectory)
 }

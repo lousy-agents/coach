@@ -1,0 +1,81 @@
+{
+  "spec_version": "0.6.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": false,
+  "incomplete_causes": [
+    {
+      "code": "check-failed",
+      "count": 1
+    }
+  ],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [
+    {
+      "rule_id": "doctor/missing-claude-md",
+      "rule_version": 1,
+      "id": "doctor/missing-claude-md:CLAUDE.md",
+      "fingerprint": "ba5fc43b7683a0d2f5aea54dbc2cf89a",
+      "severity": "high",
+      "blocking": false,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "CLAUDE.md",
+      "subject": {
+        "text": "CLAUDE.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": ".claude/settings.json",
+        "truncated": false
+      },
+      "problem": "Claude Code is in use in this repository, but it has no project instructions to load.",
+      "remediation": "Add a CLAUDE.md at the repository's root, or an AGENTS.md, which Claude Code reads when there is no CLAUDE.md.",
+      "related_locations_left_out": 0
+    }
+  ],
+  "notices": [
+    {
+      "code": "check-failed",
+      "path": ".claude/settings.json",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    }
+  ],
+  "facts": {
+    "agent_files": [
+      ".claude/settings.json"
+    ],
+    "file_count": 1,
+    "files": [
+      ".claude/settings.json"
+    ],
+    "apply_to": [],
+    "edges": []
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304,
+      "max_apply_to_bytes": 1048576,
+      "max_related_locations": 16
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "description": "An import chain of four hops: CLAUDE.md imports docs/one.md, which imports two.md, which imports three.md, whose import of missing.md is the fourth hop, which Claude Code still expands, so it is a doctor/malformed-claude-import finding in docs/three.md. Relative paths are read from the importing file's folder (DR-17, AC-6.8).",
+  "min_spec_version": "0.6.0",
+  "input": {
+    "list_files": true
+  }
+}

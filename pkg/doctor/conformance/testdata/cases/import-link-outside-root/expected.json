@@ -1,0 +1,99 @@
+{
+  "spec_version": "0.6.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": true,
+  "incomplete_causes": [],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [
+    {
+      "rule_id": "doctor/external-claude-import",
+      "rule_version": 1,
+      "id": "doctor/external-claude-import:CLAUDE.md:1:1",
+      "fingerprint": "97a8d130c7f02baf89c8d2d1beb79559",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 1,
+        "end_line": 1,
+        "start_column": 1,
+        "end_column": 11
+      },
+      "subject": {
+        "text": "shared.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@shared.md",
+        "truncated": false
+      },
+      "problem": "This @import reaches a file outside the repository through a symbolic link: Claude Code loads it only after a one-time approval in an interactive session, and another clone may not have it.",
+      "remediation": "Copy the file into the repository, or keep the link if the shared file outside it is intended.",
+      "related_locations_left_out": 0
+    }
+  ],
+  "notices": [
+    {
+      "code": "symlink-outside-root",
+      "path": "shared.md",
+      "incomplete": false,
+      "detail": {
+        "reason": "above_root"
+      }
+    }
+  ],
+  "facts": {
+    "agent_files": [
+      "CLAUDE.md"
+    ],
+    "file_count": 1,
+    "files": [
+      "CLAUDE.md"
+    ],
+    "apply_to": [],
+    "edges": [
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 1,
+          "end_column": 11
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "shared.md",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "symlink-outside"
+      }
+    ]
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304,
+      "max_apply_to_bytes": 1048576,
+      "max_related_locations": 16
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}

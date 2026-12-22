@@ -6,7 +6,7 @@
       "applies_to_harness": "claude",
       "severity": "high",
       "blocking": true,
-      "description": "A Claude @import in a Claude instruction file points to a file inside the repository that does not exist.",
+      "description": "A Claude @import in a Claude Code memory file, an AGENTS.md Claude Code reads by default, or a file they import, points to a file inside the repository that does not exist.",
       "check_method": "inventory.edgePresent",
       "check_args": {
         "from_harness": "claude",
@@ -56,6 +56,26 @@
       "source": {
         "url": "https://code.claude.com/docs/en/memory",
         "checked": "2026-12-20"
+      }
+    },
+    {
+      "id": "doctor/too-deep-claude-import",
+      "rule_version": 1,
+      "applies_to_harness": "claude",
+      "severity": "medium",
+      "blocking": false,
+      "description": "A Claude @import more than four hops below the Claude Code memory files and the AGENTS.md files Claude Code reads by default, which Claude Code does not expand, so the file it names is not loaded, unless another route reaches that file within four hops.",
+      "check_method": "inventory.edgePresent",
+      "check_args": {
+        "from_harness": "claude",
+        "edge_type": "hard-import",
+        "malformed_reasons": [
+          "too-deep"
+        ]
+      },
+      "source": {
+        "url": "https://code.claude.com/docs/en/memory",
+        "checked": "2026-12-21"
       }
     },
     {

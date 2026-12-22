@@ -1,0 +1,25 @@
+{
+  "description": "A root AGENTS.md with a broken import beside a .claude folder that .gitignore lists, with pkg/CLAUDE.md putting Claude in use. The walk never lists .claude, so it cannot tell that no .claude/CLAUDE.md is there, and an unclear root keeps AGENTS.md from being a root: no finding, and AGENTS.md keeps check-failed, so the run is never falsely complete (consensus panel round 13, Q26).",
+  "min_spec_version": "0.6.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".gitignore",
+      "content": ".claude/\n"
+    },
+    {
+      "path": ".claude/CLAUDE.md",
+      "content": "# Mine\n"
+    },
+    {
+      "path": "AGENTS.md",
+      "content": "@gone.md\n"
+    },
+    {
+      "path": "pkg/CLAUDE.md",
+      "content": "# Pkg\n"
+    }
+  ]
+}

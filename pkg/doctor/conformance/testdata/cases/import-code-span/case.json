@@ -1,0 +1,7 @@
+{
+  "description": "Nothing inside a code span is an import: `@notes.md` in single backticks and ``@./notes.md`` in double ones name nothing, though notes.md is missing; the @./after.md after the spans on the same line is an import of a missing file. On the next line @./inside.md, which follows a space and is clearly a path, is hidden by its code span alone (DR-17, AC-6.8; review round 1, M8).",
+  "min_spec_version": "0.6.0",
+  "input": {
+    "list_files": true
+  }
+}
