@@ -93,3 +93,11 @@ for (const parityCase of manifest) {
     }
   });
 }
+
+test("the Go embed ships the same wildcard resolvers as the JS sidecar", async () => {
+  for (const name of ["resolve.js", "resolve-exports.js"]) {
+    const built = new URL(`../dist/project-sidecar/${name}`, import.meta.url);
+    const embedded = new URL(`../../../internal/codesignalcli/tsanalyzerasset/project-sidecar/${name}`, import.meta.url);
+    assert.deepEqual(await readFile(embedded), await readFile(built), name);
+  }
+});

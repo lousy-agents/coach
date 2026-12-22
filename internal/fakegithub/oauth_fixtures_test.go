@@ -6,6 +6,7 @@ import (
 
 func newOAuthFixture() *fakegithub.Fixture {
 	fx := fakegithub.NewFixture("oauth-fixture")
+	fx.OAuth.RedirectURI = "https://coach.example.com/callback"
 	fx.OAuth.ClientID = "test-client-id"
 	fx.OAuth.ClientSecret = "test-client-secret"
 	fx.OAuth.Identities["octocat"] = fakegithub.Identity{ID: 1, Login: "octocat"}
