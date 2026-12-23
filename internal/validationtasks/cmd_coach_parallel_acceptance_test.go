@@ -124,7 +124,9 @@ var _ = Describe("specs", func() {
 }
 
 // probeCommand is the leg's own ginkgo flags and test binary arguments over the probe package, under four processes,
-// with every timeout of the leg shortened to the given duration when it is not empty.
+// with the test binaries' timeout shortened to the given duration when it is not empty. The CLI's own --timeout is left
+// as the leg sets it, because it counts from the start of the compile, which under -race in a container can outlast a
+// short one.
 func probeCommand(leg ginkgoRun, timeout string, env ...string) (command *exec.Cmd, marks string) {
 	GinkgoHelper()
 	module, marks := probeModule()
@@ -133,9 +135,6 @@ func probeCommand(leg ginkgoRun, timeout string, env ...string) (command *exec.C
 		name, _, _ := strings.Cut(strings.TrimLeft(flag, "-"), "=")
 		if name == "focus-file" || name == "skip-file" {
 			continue
-		}
-		if timeout != "" {
-			flag = strings.ReplaceAll(flag, "25m", timeout)
 		}
 		flags = append(flags, flag)
 	}
@@ -221,7 +220,7 @@ var _ = Describe("cmd/coach's specs in parallel processes, in every leg that run
 		Entry("distro-git-coach", "distro-git-coach"),
 	)
 
-	DescribeTable("stops a hung plain Test function with go test's timeout panic and its goroutine dump, under a rest leg's own flags with the timeouts shortened",
+	DescribeTable("stops a hung plain Test function with go test's timeout panic and its goroutine dump, under a rest leg's own flags with the test binaries' timeout shortened",
 		func(name string) {
 			run, isGinkgo := parseGinkgoRun(coachLegs(toml, yml)[name])
 			Expect(isGinkgo).To(BeTrue(), name)
