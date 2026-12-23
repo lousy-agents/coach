@@ -40,17 +40,26 @@ func ginkgoCommand(command string) (cli, passthrough []string, ok bool) {
 // --test.timeout=0 (ginkgo/internal/run.go), so go test's -timeout does not
 // bound the run, and only the CLI's --timeout does. A flag after `--` reaches
 // the binary after that default and can replace either limit, so a command
-// that passes one names no timeout, and so does a command that spells the CLI
-// flag more than once.
+// that passes -ginkgo.timeout names no timeout. A -test.timeout passed once,
+// with the CLI's own value, bounds what runs outside the suite, the plain Test
+// functions, as go test did; any other -test.timeout names none. So does a
+// command that spells the CLI flag more than once.
 func ginkgoTimeoutMinutes(command string) (int, bool) {
 	cli, passthrough, ok := ginkgoCommand(command)
 	if !ok {
 		return 0, false
 	}
-	for _, arg := range passthrough {
-		name, _, _ := strings.Cut(strings.TrimLeft(arg, "-"), "=")
-		if name == "test.timeout" || name == "ginkgo.timeout" {
+	var testTimeouts []string
+	for i, arg := range passthrough {
+		name, value, hasValue := strings.Cut(strings.TrimLeft(arg, "-"), "=")
+		switch name {
+		case "ginkgo.timeout":
 			return 0, false
+		case "test.timeout":
+			if !hasValue && i+1 < len(passthrough) {
+				value = passthrough[i+1]
+			}
+			testTimeouts = append(testTimeouts, value)
 		}
 	}
 	var values []string
@@ -64,7 +73,7 @@ func ginkgoTimeoutMinutes(command string) (int, bool) {
 		}
 		values = append(values, value)
 	}
-	if len(values) != 1 {
+	if len(values) != 1 || len(testTimeouts) > 1 || (len(testTimeouts) == 1 && testTimeouts[0] != values[0]) {
 		return 0, false
 	}
 	match := minutesWord.FindStringSubmatch(values[0])

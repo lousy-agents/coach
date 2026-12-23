@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -95,7 +96,12 @@ func mark(name string) {
 	}
 }
 
-func TestPlain(t *testing.T) { mark("plain") }
+func TestPlain(t *testing.T) {
+	mark("plain")
+	if os.Getenv("PROBE_HANG") != "" {
+		select {}
+	}
+}
 
 func TestProbeAcceptance(t *testing.T) { RunSpecs(t, "probe") }
 
@@ -109,9 +115,9 @@ var _ = Describe("specs", func() {
 	return module, marks
 }
 
-// runLegOnProbe runs the leg's own ginkgo flags and test binary arguments over the probe package, under four
-// processes, and returns how many times each mark was written.
-func runLegOnProbe(leg ginkgoRun) map[string]int {
+// probeCommand is the leg's own ginkgo flags and test binary arguments over the probe package, under four processes,
+// with every timeout of the leg shortened to the given duration when it is not empty.
+func probeCommand(leg ginkgoRun, timeout string, env ...string) (command *exec.Cmd, marks string) {
 	GinkgoHelper()
 	module, marks := probeModule()
 	var flags []string
@@ -120,20 +126,34 @@ func runLegOnProbe(leg ginkgoRun) map[string]int {
 		if name == "focus-file" || name == "skip-file" {
 			continue
 		}
+		if timeout != "" {
+			flag = strings.ReplaceAll(flag, "25m", timeout)
+		}
 		flags = append(flags, flag)
 	}
 	arguments := append(append([]string{"tool", "ginkgo", "--no-color"}, flags...), "./...")
 	if len(leg.binaryArgs) > 0 {
 		arguments = append(arguments, "--")
 		for _, argument := range leg.binaryArgs {
-			arguments = append(arguments, strings.ReplaceAll(argument, "TestCoachAcceptance", "TestProbeAcceptance"))
+			argument = strings.ReplaceAll(argument, "TestCoachAcceptance", "TestProbeAcceptance")
+			if timeout != "" {
+				argument = strings.ReplaceAll(argument, "25m", timeout)
+			}
+			arguments = append(arguments, argument)
 		}
 	}
-	command := exec.Command("go", arguments...)
+	command = exec.Command("go", arguments...)
 	command.Dir = module
-	command.Env = append(os.Environ(), "PROBE_MARKS="+marks, "GOMAXPROCS=4", "GOFLAGS=-mod=mod", "GOPROXY=off")
+	command.Env = append(append(os.Environ(), "PROBE_MARKS="+marks, "GOMAXPROCS=4", "GOFLAGS=-mod=mod"), env...)
+	return command, marks
+}
+
+// runLegOnProbe runs probeCommand to the end and returns how many times each mark was written.
+func runLegOnProbe(leg ginkgoRun) map[string]int {
+	GinkgoHelper()
+	command, marks := probeCommand(leg, "")
 	output, err := command.CombinedOutput()
-	Expect(err).NotTo(HaveOccurred(), "go %v: %s", arguments, output)
+	Expect(err).NotTo(HaveOccurred(), "%v: %s", command.Args, output)
 	Expect(string(output)).To(ContainSubstring("Running in parallel across 4 processes"), "the leg's flags ran the probe in parallel")
 
 	counts := map[string]int{}
@@ -168,13 +188,40 @@ var _ = Describe("cmd/coach's specs in parallel processes, in every leg that run
 		}
 	})
 
-	It("hands the test binaries of the rest legs no arguments, so the CLI runs the plain Test functions on process 1 alone", func() {
+	It("hands the test binaries of the rest legs only go test's timeout, set to the CLI's own, so the plain Test functions, which run outside the suite and its timeout, are bounded as go test bounded them, and the CLI still runs them on process 1 alone", func() {
 		for _, name := range restLegs {
 			run, isGinkgo := parseGinkgoRun(coachLegs(toml, yml)[name])
 			Expect(isGinkgo).To(BeTrue(), name)
-			Expect(run.binaryArgs).To(BeEmpty(), name)
+			suiteTimeout, _ := run.flagNamed("timeout")
+			Expect(suiteTimeout).To(HaveLen(1), name)
+			Expect(run.binaryArgs).To(Equal([]string{"-test.timeout=" + suiteTimeout[0]}), name)
 		}
 	})
+
+	DescribeTable("stops a hung plain Test function with go test's timeout panic and its goroutine dump, under a rest leg's own flags with the timeouts shortened",
+		func(name string) {
+			run, isGinkgo := parseGinkgoRun(coachLegs(toml, yml)[name])
+			Expect(isGinkgo).To(BeTrue(), name)
+			command, _ := probeCommand(run, "20s", "PROBE_HANG=1")
+			command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+			var output strings.Builder
+			command.Stdout, command.Stderr = &output, &output
+			Expect(command.Start()).To(Succeed())
+			DeferCleanup(func() { _ = syscall.Kill(-command.Process.Pid, syscall.SIGKILL) })
+			done := make(chan struct{})
+			go func() {
+				_ = command.Wait()
+				close(done)
+			}()
+
+			Eventually(done, "3m").Should(BeClosed(), "the run outlived its timeout")
+			Expect(output.String()).To(ContainSubstring("panic: test timed out after 20s"), name)
+			Expect(output.String()).To(MatchRegexp(`running tests:\s+TestPlain \(`), name)
+			Expect(output.String()).To(ContainSubstring("goroutine "), name)
+		},
+		Entry("test-rest-coach", "test-rest-coach"),
+		Entry("distro-git-coach", "distro-git-coach"),
+	)
 
 	It("hands the test binaries of the policy legs only the suite's entry point, so they run no plain Test function, and fails them when the pattern selects no spec", func() {
 		for _, name := range []string{"test-policy", "distro-git-policy"} {

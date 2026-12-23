@@ -208,11 +208,16 @@ Fourteen independent leaf jobs plus a `status` aggregator:
   `cmd/coach` and the rest of its specs, with the same pattern as
   `--skip-file`, so each spec runs in exactly one of the two jobs (each
   half also builds `coach` once, in the suite's setup). Both run under
-  `go tool ginkgo -p`, which starts one process per core up to four and runs
-  the plain `Test` functions on the first process alone; `test-policy` hands its
-  test binaries `-test.run=TestCoachAcceptance` after `--`, so it runs none of
-  them. The CLI starts each binary with no `go test` timeout, so its
-  `--timeout=25m` bounds the run, compile included. `mise run test`
+  `go tool ginkgo -p`, which starts as many processes as `GOMAXPROCS` up to
+  four, one fewer above that (four on a GitHub runner), and runs the plain
+  `Test` functions on the first process alone; `test-policy` hands its test
+  binaries `-test.run=TestCoachAcceptance` after `--`, so it runs none of them.
+  The CLI's `--timeout=25m` bounds the specs, counted from the start of its
+  compile, and ends a hung spec with a progress report. The CLI starts each
+  binary with no `go test` timeout, and the plain `Test` functions run outside
+  the suite, so `test-rest-coach` and `distro-git-coach` hand the binaries
+  `-test.timeout=25m`, which ends a hung plain test with `go test`'s goroutine
+  dump. `mise run test`
   remains the whole run for a local machine. The split exists because
   `cmd/coach` ran serially in one process and set the wall time of `verify`
   (339–569 s of its 11–14 minutes); see #605 and #920 for the measurement.
@@ -256,6 +261,7 @@ Fourteen independent leaf jobs plus a `status` aggregator:
   empty HOME. Every other leaf runs the runner
   image's git, which floats. Allow 30 minutes.
 - `distro-git-coach` — `cmd/coach` under `ginkgo -p` with `--skip-file=policy_`
+  and `-- -test.timeout=25m`
   (the same pattern `test-rest-coach` skips by), through `cmd/acceptance-ci-env`,
   whose leading `ginkgo` word runs `go tool ginkgo` in place of `go test`, in the
   same container, under the same git pin and setup. In merge-queue run
