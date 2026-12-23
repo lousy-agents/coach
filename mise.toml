@@ -51,10 +51,11 @@ run = "go test -race -timeout 25m ./..."
 # test binaries -test.run with the suite entry point, so the plain Test functions of cmd/coach run once, in
 # test-rest-coach. --timeout bounds the specs, from the start of the CLI's compile; the CLI starts its test binaries
 # with no go test timeout, so test-rest-coach hands them -test.timeout=25m, which bounds the plain Test functions,
-# outside the suite, with go test's goroutine dump. test-rest runs its two halves side by side for a local run, so it
-# starts two race-enabled test runs at once, and mise stops the other half when one fails. The packages are
-# named, not listed with `go list`, because the timeout specs read only commands without shell metacharacters; a
-# validationtasks spec checks the names against `go list ./...`.
+# outside the suite, with go test's goroutine dump, and -test.paniconexit0, which go test passes itself, so a plain Test
+# function that calls os.Exit(0) fails the run. test-rest runs its two halves side by side for a local run, so it starts
+# two race-enabled test runs at once, and mise stops the other half when one fails. The packages are named, not listed
+# with `go list`, because the timeout specs read only commands without shell metacharacters; a validationtasks spec
+# checks the names against `go list ./...`.
 [tasks.test-rest]
 description = "Every package's tests but cmd/coach's policy-named acceptance specs; aggregates the tasks the verify and verify-coach jobs run"
 depends = ["test-rest-packages", "test-rest-coach"]
@@ -65,7 +66,7 @@ run = "go test -race -timeout 25m ./deploy/... ./internal/... ./pkg/... ./cmd/ac
 
 [tasks.test-rest-coach]
 description = "cmd/coach's tests but its policy-named acceptance specs (the verify-coach job)"
-run = "go tool ginkgo --race -p --timeout=25m --skip-file=policy_ ./cmd/coach -- -test.timeout=25m"
+run = "go tool ginkgo --race -p --timeout=25m --skip-file=policy_ ./cmd/coach -- -test.timeout=25m -test.paniconexit0"
 
 [tasks.test-policy]
 description = "cmd/coach's policy-named acceptance specs (the verify-policy job)"

@@ -8,8 +8,7 @@ import (
 
 // ginkgoCommand splits a single `go tool ginkgo` command line into the ginkgo
 // CLI's own arguments and the arguments it passes to every test binary after
-// `--`. acceptance-ci-env runs `go tool ginkgo` with the words after a leading
-// `ginkgo`, so `./cmd/acceptance-ci-env ginkgo` is read the same way. A command
+// `--`, and reads `./cmd/acceptance-ci-env ginkgo` the same way. A command
 // that carries a shell metacharacter is not one command line, so it is not
 // read as one.
 func ginkgoCommand(command string) (cli, passthrough []string, ok bool) {

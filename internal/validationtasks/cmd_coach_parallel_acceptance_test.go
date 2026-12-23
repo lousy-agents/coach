@@ -1,3 +1,5 @@
+//go:build unix
+
 package validationtasks
 
 import (
@@ -105,6 +107,12 @@ func TestPlain(t *testing.T) {
 
 func TestProbeAcceptance(t *testing.T) { RunSpecs(t, "probe") }
 
+func TestZExitsAfterTheSuite(t *testing.T) {
+	if os.Getenv("PROBE_EXIT0") != "" {
+		os.Exit(0)
+	}
+}
+
 var _ = Describe("specs", func() {
 	for _, name := range []string{"a", "b", "c", "d", "e", "f", "g", "h"} {
 		It(name, func() { mark("spec-" + name) })
@@ -188,15 +196,30 @@ var _ = Describe("cmd/coach's specs in parallel processes, in every leg that run
 		}
 	})
 
-	It("hands the test binaries of the rest legs only go test's timeout, set to the CLI's own, so the plain Test functions, which run outside the suite and its timeout, are bounded as go test bounded them, and the CLI still runs them on process 1 alone", func() {
+	It("hands the test binaries of the rest legs only go test's timeout, set to the CLI's own, and -test.paniconexit0, which go test passed itself, so the plain Test functions, which run outside the suite and its timeout, are bounded as go test bounded them, and the CLI still runs them on process 1 alone", func() {
 		for _, name := range restLegs {
 			run, isGinkgo := parseGinkgoRun(coachLegs(toml, yml)[name])
 			Expect(isGinkgo).To(BeTrue(), name)
 			suiteTimeout, _ := run.flagNamed("timeout")
 			Expect(suiteTimeout).To(HaveLen(1), name)
-			Expect(run.binaryArgs).To(Equal([]string{"-test.timeout=" + suiteTimeout[0]}), name)
+			Expect(run.binaryArgs).To(Equal([]string{"-test.timeout=" + suiteTimeout[0], "-test.paniconexit0"}), name)
 		}
 	})
+
+	DescribeTable("fails a rest leg whose plain Test function calls os.Exit(0) after the suite, as go test's -test.paniconexit0 failed it, instead of ending process 1 green with the later plain Test functions unrun",
+		func(name string) {
+			run, isGinkgo := parseGinkgoRun(coachLegs(toml, yml)[name])
+			Expect(isGinkgo).To(BeTrue(), name)
+			command, _ := probeCommand(run, "", "PROBE_EXIT0=1")
+
+			output, err := command.CombinedOutput()
+
+			Expect(err).To(HaveOccurred(), "%s: %s", name, output)
+			Expect(string(output)).To(ContainSubstring("unexpected call to os.Exit(0) during test"), name)
+		},
+		Entry("test-rest-coach", "test-rest-coach"),
+		Entry("distro-git-coach", "distro-git-coach"),
+	)
 
 	DescribeTable("stops a hung plain Test function with go test's timeout panic and its goroutine dump, under a rest leg's own flags with the timeouts shortened",
 		func(name string) {

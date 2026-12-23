@@ -71,7 +71,7 @@ A leading `ginkgo` runs `go tool ginkgo` with the arguments after it in place of
 `go test`, as the `distro-git-coach` and `distro-git-policy` legs do:
 
 ```sh
-mise run acceptance-ci-env -- ginkgo -p --timeout=25m --skip-file=policy_ ./cmd/coach
+mise run acceptance-ci-env -- ginkgo -p --timeout=25m --skip-file=policy_ ./cmd/coach -- -test.timeout=25m -test.paniconexit0
 ```
 
 It runs the tests as a non-root user. Run as root, it runs them as `nobody`, over
@@ -217,7 +217,10 @@ Fourteen independent leaf jobs plus a `status` aggregator:
   binary with no `go test` timeout, and the plain `Test` functions run outside
   the suite, so `test-rest-coach` and `distro-git-coach` hand the binaries
   `-test.timeout=25m`, which ends a hung plain test with `go test`'s goroutine
-  dump. `mise run test`
+  dump, and `-test.paniconexit0`, which `go test` passes itself, so a plain test
+  that calls `os.Exit(0)` fails the run. When a spec fails as well, the CLI
+  does not print the first process's output, so a failing plain test is shown
+  only once the specs pass; the job is red either way. `mise run test`
   remains the whole run for a local machine. The split exists because
   `cmd/coach` ran serially in one process and set the wall time of `verify`
   (339–569 s of its 11–14 minutes); see #605 and #920 for the measurement.
@@ -261,7 +264,7 @@ Fourteen independent leaf jobs plus a `status` aggregator:
   empty HOME. Every other leaf runs the runner
   image's git, which floats. Allow 30 minutes.
 - `distro-git-coach` — `cmd/coach` under `ginkgo -p` with `--skip-file=policy_`
-  and `-- -test.timeout=25m`
+  and `-- -test.timeout=25m -test.paniconexit0`
   (the same pattern `test-rest-coach` skips by), through `cmd/acceptance-ci-env`,
   whose leading `ginkgo` word runs `go tool ginkgo` in place of `go test`, in the
   same container, under the same git pin and setup. In merge-queue run
