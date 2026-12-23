@@ -8,21 +8,29 @@ import (
 
 // ginkgoCommand splits a single `go tool ginkgo` command line into the ginkgo
 // CLI's own arguments and the arguments it passes to every test binary after
-// `--`. A command that carries a shell metacharacter is not one command line,
-// so it is not read as one.
+// `--`. acceptance-ci-env runs `go tool ginkgo` with the words after a leading
+// `ginkgo`, so `./cmd/acceptance-ci-env ginkgo` is read the same way. A command
+// that carries a shell metacharacter is not one command line, so it is not
+// read as one.
 func ginkgoCommand(command string) (cli, passthrough []string, ok bool) {
 	if strings.ContainsAny(command, shellMeta) {
 		return nil, nil, false
 	}
 	words := strings.Fields(command)
-	for i := 0; i+2 < len(words); i++ {
-		if words[i] == "go" && words[i+1] == "tool" && words[i+2] == "ginkgo" {
-			rest := words[i+3:]
-			if end := slices.Index(rest, "--"); end >= 0 {
-				return rest[:end], rest[end+1:], true
-			}
-			return rest, nil, true
+	for i := 0; i+1 < len(words); i++ {
+		var rest []string
+		switch {
+		case i+2 < len(words) && words[i] == "go" && words[i+1] == "tool" && words[i+2] == "ginkgo":
+			rest = words[i+3:]
+		case words[i] == distroCommandWord && words[i+1] == "ginkgo":
+			rest = words[i+2:]
+		default:
+			continue
 		}
+		if end := slices.Index(rest, "--"); end >= 0 {
+			return rest[:end], rest[end+1:], true
+		}
+		return rest, nil, true
 	}
 	return nil, nil, false
 }

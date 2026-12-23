@@ -21,7 +21,13 @@ var minutesWord = regexp.MustCompile(`^(\d+)m$`)
 // neither names a timeout. Go takes the last of repeated timeout flags and
 // accepts -test.timeout and two dashes, so a command that spells the flag more
 // than once, in any form, names none.
+//
+// A ginkgo command, run directly or through acceptance-ci-env, is bounded by
+// the CLI's --timeout instead, which ginkgoTimeoutMinutes reads.
 func goTestTimeoutMinutes(command string) (int, bool) {
+	if _, _, isGinkgo := ginkgoCommand(command); isGinkgo {
+		return ginkgoTimeoutMinutes(command)
+	}
 	words := strings.Fields(command)
 	if strings.ContainsAny(command, shellMeta) || slices.Contains(words, "-args") {
 		return 0, false

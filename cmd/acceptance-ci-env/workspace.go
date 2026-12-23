@@ -90,8 +90,20 @@ func callersRun(gitPath string, withJS bool) (preparedRun, error) {
 	return run, nil
 }
 
-func (w workspace) goTest(args []string, stdout, stderr io.Writer) int {
-	argv := append(append(append([]string{}, w.wrap...), "go", "test"), args...)
+// testCommand is what the run starts: `go tool ginkgo` with the words after a leading `ginkgo`, so that a run can take
+// the ginkgo CLI's parallel processes, and otherwise `go test` with every word, ./... when there is none.
+func testCommand(args []string) []string {
+	if len(args) > 0 && args[0] == "ginkgo" {
+		return append([]string{"go", "tool", "ginkgo"}, args[1:]...)
+	}
+	if len(args) == 0 {
+		args = []string{"./..."}
+	}
+	return append([]string{"go", "test"}, args...)
+}
+
+func (w workspace) run(testCommand []string, stdout, stderr io.Writer) int {
+	argv := append(append([]string{}, w.wrap...), testCommand...)
 	command := exec.Command(argv[0], argv[1:]...)
 	command.Dir = w.repo
 	command.Env = w.env

@@ -12,6 +12,10 @@ func expectRaceAndTwentyFiveMinutes(command string) {
 	minutes, named := goTestTimeoutMinutes(command)
 	Expect(named).To(BeTrue(), command)
 	Expect(minutes).To(Equal(25), command)
+	if cli, _, isGinkgo := ginkgoCommand(command); isGinkgo {
+		Expect(cli).To(ContainElement("--race"), command)
+		return
+	}
 	Expect(strings.Fields(command)).To(ContainElement("-race"), command)
 }
 

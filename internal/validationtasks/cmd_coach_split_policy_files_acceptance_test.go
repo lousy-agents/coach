@@ -65,7 +65,7 @@ var _ = Describe("the policy half's selection of cmd/coach's spec files (#920)",
 		Expect(specFilesMatching(dir, "policy_")).To(Equal([]string{"policy_entry_test.go", "policy_it_test.go"}))
 	})
 
-	It("fails the policy half when it selects no spec, with -ginkgo.fail-on-empty", func() {
-		Expect(strings.Fields(policyCommand(toml))).To(ContainElement("-ginkgo.fail-on-empty"))
+	It("fails the policy half when it selects no spec, with fail-on-empty", func() {
+		Expect(failsOnEmpty(policyCommand(toml))).To(BeTrue())
 	})
 })

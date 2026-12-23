@@ -1,6 +1,7 @@
 // Command acceptance-ci-env runs Go tests under the conditions CI runs them
 // in: a non-root user, an empty HOME, no user-level git configuration, CI's
-// PATH, and CI's pinned git. It is `mise run acceptance-ci-env`. See
+// PATH, and CI's pinned git. Its arguments go to `go test`, or, after a
+// leading `ginkgo`, to `go tool ginkgo`. It is `mise run acceptance-ci-env`. See
 // docs/development/validation-and-ci.md.
 package main
 
@@ -43,9 +44,7 @@ func run(goTestArgs []string, stdout, stderr io.Writer) int {
 	if space.jsNote != "" {
 		fmt.Fprintln(stdout, prefix+space.jsNote)
 	}
-	if len(goTestArgs) == 0 {
-		goTestArgs = []string{"./..."}
-	}
-	fmt.Fprintf(stdout, "%srunning go test %v as uid %d, with an empty HOME (%s) and no user-level git config\n", prefix, goTestArgs, space.uid, space.home)
-	return space.goTest(goTestArgs, stdout, stderr)
+	command := testCommand(goTestArgs)
+	fmt.Fprintf(stdout, "%srunning %v as uid %d, with an empty HOME (%s) and no user-level git config\n", prefix, command, space.uid, space.home)
+	return space.run(command, stdout, stderr)
 }
