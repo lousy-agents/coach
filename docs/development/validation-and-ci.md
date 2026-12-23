@@ -239,7 +239,8 @@ Fourteen independent leaf jobs plus a `status` aggregator:
   files are split by first letter (`a`–`r`, `s`–`z`) over the two layer
   shards: about 770 specs that each run `coach` about four times took 620–1000 s
   on one runner. A validationtasks spec dry-runs every shard's filters with
-  ginkgo and checks that each labelled `cmd/coach` spec runs in exactly one. Each shard runs its specs under
+  ginkgo and checks that each labelled `cmd/coach` spec runs in exactly one.
+  Each shard runs its specs under
   the ginkgo CLI that `go.mod` pins as a tool (`go tool ginkgo`), with `-p`,
   which takes its process count from `GOMAXPROCS` (all of it up to 4, one
   fewer above), so it follows the runner's CPUs and any cgroup limit. In a single process each spec, which starts
