@@ -17,8 +17,21 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// hungAnalyzerPIDs are the processes started with the argv test hook that makes the TypeScript analyzer hang.
-func hungAnalyzerPIDs() []int {
+// hungAnalyzerPIDsOf are the processes started with the argv test hook that makes the TypeScript analyzer hang and
+// handed the compiler under the given package directory. Parallel processes run other scans with the same hook, so
+// the compiler, which each scan installs in its own repository, is what tells this scan's analyzer from theirs, and it
+// stays in the argv of an analyzer that outlives its scan.
+func hungAnalyzerPIDsOf(compiler string) []int {
+	dirs := []string{compiler}
+	if resolved, err := filepath.EvalSymlinks(compiler); err == nil && resolved != compiler {
+		dirs = append(dirs, resolved)
+	}
+	handedTheCompiler := func(arg string) bool {
+		module, found := strings.CutPrefix(arg, "--compiler-module=")
+		return found && slices.ContainsFunc(dirs, func(dir string) bool {
+			return module == dir || strings.HasPrefix(module, dir+string(filepath.Separator))
+		})
+	}
 	entries, err := os.ReadDir("/proc")
 	if err != nil {
 		return nil
@@ -33,12 +46,43 @@ func hungAnalyzerPIDs() []int {
 		if err != nil {
 			continue
 		}
-		if slices.Contains(strings.Split(string(cmdline), "\x00"), analyzerTestHookFlagPrefix+analyzerTestHookHang) {
+		args := strings.Split(string(cmdline), "\x00")
+		if slices.Contains(args, analyzerTestHookFlagPrefix+analyzerTestHookHang) && slices.ContainsFunc(args, handedTheCompiler) {
 			pids = append(pids, pid)
 		}
 	}
 	return pids
 }
+
+// startDecoyAnalyzer starts a process whose argv carries what the analyzer's does: the hang hook and the compiler it
+// was handed, so the search for a scan's analyzer can be tried without node.
+func startDecoyAnalyzer(compiler string) int {
+	GinkgoHelper()
+	decoy := exec.Command("sh", "-c", "sleep 600; exit 0", "--compiler-module="+compiler, analyzerTestHookFlagPrefix+analyzerTestHookHang)
+	Expect(decoy.Start()).To(Succeed())
+	DeferCleanup(func() {
+		_ = decoy.Process.Kill()
+		_, _ = decoy.Process.Wait()
+	})
+	return decoy.Process.Pid
+}
+
+var _ = Describe("finding the analyzer one interrupted scan started, when parallel processes run others", func() {
+	BeforeEach(func() {
+		if _, err := os.Stat("/proc/self/cmdline"); err != nil {
+			Skip("the analyzer is found through /proc")
+		}
+	})
+
+	It("counts the hung analyzer handed this scan's compiler and no hung analyzer another scan started", func() {
+		compiler := filepath.Join(GinkgoT().TempDir(), "node_modules", "typescript")
+		mine := startDecoyAnalyzer(compiler)
+		theirs := startDecoyAnalyzer(filepath.Join(GinkgoT().TempDir(), "node_modules", "typescript"))
+
+		Eventually(func() []int { return hungAnalyzerPIDsOf(compiler) }).Should(ContainElement(mine))
+		Expect(hungAnalyzerPIDsOf(compiler)).NotTo(ContainElement(theirs))
+	})
+})
 
 var _ = Describe("a terminal interrupt during a TypeScript project scan stops the analyzer too (#1109)", Label("ts-project-backend"), func() {
 	BeforeEach(func() {
@@ -62,8 +106,9 @@ func scanCommonArguments(mode ...string) []string {
 func expectInterruptedScanStopsTheAnalyzer(scanArguments func(repo string) []string, interrupt syscall.Signal) {
 	repo := newTempGitRepo()
 	commitRealTSLayerFixture(repo, realTypescriptVersion())
-	installRealTypescriptCompiler(repo, true)
+	compiler := installRealTypescriptCompiler(repo, true)
 	coach := buildTestHookCoach(analyzerTestHookHang, false)
+	analyzers := func() []int { return hungAnalyzerPIDsOf(compiler) }
 	arguments := scanArguments(repo)
 
 	var stdout, stderr bytes.Buffer
@@ -73,11 +118,11 @@ func expectInterruptedScanStopsTheAnalyzer(scanArguments func(repo string) []str
 	command.Stderr = &stderr
 	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	ExpectWithOffset(1, command.Start()).To(Succeed())
-	DeferCleanup(killScanAndAnalyzers, command)
+	DeferCleanup(killScanAndAnalyzers, command, compiler)
 	finished := make(chan error, 1)
 	go func() { finished <- command.Wait() }()
 
-	EventuallyWithOffset(1, hungAnalyzerPIDs, 60*time.Second, 100*time.Millisecond).ShouldNot(BeEmpty(), "the hung analyzer is running before the interrupt")
+	EventuallyWithOffset(1, analyzers, 60*time.Second, 100*time.Millisecond).ShouldNot(BeEmpty(), "the hung analyzer is running before the interrupt")
 	ExpectWithOffset(1, syscall.Kill(-command.Process.Pid, interrupt)).To(Succeed())
 
 	EventuallyWithOffset(1, finished, 15*time.Second).Should(Receive(), func() string { return "coach ends after the interrupt; stderr: " + stderr.String() })
@@ -85,7 +130,7 @@ func expectInterruptedScanStopsTheAnalyzer(scanArguments func(repo string) []str
 	ExpectWithOffset(1, ok).To(BeTrue())
 	ExpectWithOffset(1, status.Signaled()).To(BeTrue(), "coach ends by the signal, as it does when nothing handles it; stderr: %s", stderr.String())
 	ExpectWithOffset(1, status.Signal()).To(Equal(interrupt))
-	EventuallyWithOffset(1, hungAnalyzerPIDs, 5*time.Second, 100*time.Millisecond).Should(BeEmpty(), "the analyzer outlived the interrupted scan")
+	EventuallyWithOffset(1, analyzers, 5*time.Second, 100*time.Millisecond).Should(BeEmpty(), "the analyzer outlived the interrupted scan")
 }
 
 func baselineScanArguments(string) []string { return scanCommonArguments("--baseline") }
@@ -95,9 +140,9 @@ func diffScanArguments(repo string) []string {
 	return scanCommonArguments("--base", "HEAD~1")
 }
 
-func killScanAndAnalyzers(command *exec.Cmd) {
+func killScanAndAnalyzers(command *exec.Cmd, compiler string) {
 	_ = syscall.Kill(-command.Process.Pid, syscall.SIGKILL)
-	for _, pid := range hungAnalyzerPIDs() {
+	for _, pid := range hungAnalyzerPIDsOf(compiler) {
 		_ = syscall.Kill(pid, syscall.SIGKILL)
 	}
 }
