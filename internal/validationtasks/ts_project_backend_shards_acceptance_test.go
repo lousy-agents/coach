@@ -9,9 +9,17 @@ import (
 )
 
 var tsProjectBackendShards = []string{
-	"ts-project-backend-shard-layer",
+	"ts-project-backend-shard-layer-a",
+	"ts-project-backend-shard-layer-b",
 	"ts-project-backend-shard-project",
-	"ts-project-backend-shard-rest",
+	tsProjectBackendRestShard,
+}
+
+// tsProjectBackendRestShard is the remainder: it skips what every other shard focuses on.
+const tsProjectBackendRestShard = "ts-project-backend-shard-rest"
+
+func focusedTSProjectBackendShards() []string {
+	return slices.DeleteFunc(slices.Clone(tsProjectBackendShards), func(shard string) bool { return shard == tsProjectBackendRestShard })
 }
 
 // shardCommand returns the `run` line of a shard task.
@@ -107,28 +115,29 @@ var _ = Describe("the ts-project-backend acceptance run is split into parallel s
 		}
 	})
 
-	It("selects each cmd/coach spec file in exactly one shard: two focused shards, and a remainder that skips what they focus", func() {
-		layer := ginkgoFlagValues(shardCommand(toml, "ts-project-backend-shard-layer"), "focus-file")
-		project := ginkgoFlagValues(shardCommand(toml, "ts-project-backend-shard-project"), "focus-file")
-		restSkip := ginkgoFlagValues(shardCommand(toml, "ts-project-backend-shard-rest"), "skip-file")
-
-		Expect(layer).NotTo(BeEmpty())
-		Expect(project).NotTo(BeEmpty())
-		Expect(restSkip).To(ConsistOf(append(append([]string{}, layer...), project...)),
+	It("selects each cmd/coach spec file in exactly one shard: focused shards, and a remainder that skips what they focus", func() {
+		var focused []string
+		for _, shard := range focusedTSProjectBackendShards() {
+			patterns := ginkgoFlagValues(shardCommand(toml, shard), "focus-file")
+			Expect(patterns).NotTo(BeEmpty(), shard)
+			Expect(ginkgoFlagValues(shardCommand(toml, shard), "skip-file")).To(BeEmpty(), shard)
+			focused = append(focused, patterns...)
+		}
+		rest := shardCommand(toml, tsProjectBackendRestShard)
+		Expect(ginkgoFlagValues(rest, "skip-file")).To(ConsistOf(focused),
 			"the remainder is the complement of the focused shards only if it skips exactly their patterns")
-		Expect(ginkgoFlagValues(shardCommand(toml, "ts-project-backend-shard-layer"), "skip-file")).To(BeEmpty())
-		Expect(ginkgoFlagValues(shardCommand(toml, "ts-project-backend-shard-project"), "skip-file")).To(BeEmpty())
-		Expect(ginkgoFlagValues(shardCommand(toml, "ts-project-backend-shard-rest"), "focus-file")).To(BeEmpty(),
+		Expect(ginkgoFlagValues(rest, "focus-file")).To(BeEmpty(),
 			"a focus on the remainder would drop every file the focused shards do not name")
 	})
 
-	It("runs internal/codesignalcli in the remainder shard only, and cmd/coach in all three", func() {
+	It("runs internal/codesignalcli in the remainder shard only, and cmd/coach in every shard", func() {
 		for _, shard := range tsProjectBackendShards {
 			Expect(packageArguments(shardCommand(toml, shard))).To(ContainElement("./cmd/coach/..."), shard)
 		}
 		Expect(packageArguments(shardCommand(toml, "ts-project-backend-shard-rest"))).To(ContainElement("./internal/codesignalcli"))
-		Expect(packageArguments(shardCommand(toml, "ts-project-backend-shard-layer"))).NotTo(ContainElement("./internal/codesignalcli"))
-		Expect(packageArguments(shardCommand(toml, "ts-project-backend-shard-project"))).NotTo(ContainElement("./internal/codesignalcli"))
+		for _, shard := range focusedTSProjectBackendShards() {
+			Expect(packageArguments(shardCommand(toml, shard))).NotTo(ContainElement("./internal/codesignalcli"), shard)
+		}
 	})
 
 	It("runs each shard on its own runner, in both Node legs, so each shard has a runner's cores to itself", func() {
