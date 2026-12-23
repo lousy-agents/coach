@@ -8,21 +8,28 @@ import (
 
 // ginkgoCommand splits a single `go tool ginkgo` command line into the ginkgo
 // CLI's own arguments and the arguments it passes to every test binary after
-// `--`. A command that carries a shell metacharacter is not one command line,
-// so it is not read as one.
+// `--`, and reads `./cmd/acceptance-ci-env ginkgo` the same way. A command
+// that carries a shell metacharacter is not one command line, so it is not
+// read as one.
 func ginkgoCommand(command string) (cli, passthrough []string, ok bool) {
 	if strings.ContainsAny(command, shellMeta) {
 		return nil, nil, false
 	}
 	words := strings.Fields(command)
-	for i := 0; i+2 < len(words); i++ {
-		if words[i] == "go" && words[i+1] == "tool" && words[i+2] == "ginkgo" {
-			rest := words[i+3:]
-			if end := slices.Index(rest, "--"); end >= 0 {
-				return rest[:end], rest[end+1:], true
-			}
-			return rest, nil, true
+	for i := 0; i+1 < len(words); i++ {
+		var rest []string
+		switch {
+		case i+2 < len(words) && words[i] == "go" && words[i+1] == "tool" && words[i+2] == "ginkgo":
+			rest = words[i+3:]
+		case words[i] == distroCommandWord && words[i+1] == "ginkgo":
+			rest = words[i+2:]
+		default:
+			continue
 		}
+		if end := slices.Index(rest, "--"); end >= 0 {
+			return rest[:end], rest[end+1:], true
+		}
+		return rest, nil, true
 	}
 	return nil, nil, false
 }
@@ -32,17 +39,26 @@ func ginkgoCommand(command string) (cli, passthrough []string, ok bool) {
 // --test.timeout=0 (ginkgo/internal/run.go), so go test's -timeout does not
 // bound the run, and only the CLI's --timeout does. A flag after `--` reaches
 // the binary after that default and can replace either limit, so a command
-// that passes one names no timeout, and so does a command that spells the CLI
-// flag more than once.
+// that passes -ginkgo.timeout names no timeout. A -test.timeout passed once,
+// with the CLI's own value, bounds what runs outside the suite, the plain Test
+// functions, as go test did; any other -test.timeout names none. So does a
+// command that spells the CLI flag more than once.
 func ginkgoTimeoutMinutes(command string) (int, bool) {
 	cli, passthrough, ok := ginkgoCommand(command)
 	if !ok {
 		return 0, false
 	}
-	for _, arg := range passthrough {
-		name, _, _ := strings.Cut(strings.TrimLeft(arg, "-"), "=")
-		if name == "test.timeout" || name == "ginkgo.timeout" {
+	var testTimeouts []string
+	for i, arg := range passthrough {
+		name, value, hasValue := strings.Cut(strings.TrimLeft(arg, "-"), "=")
+		switch name {
+		case "ginkgo.timeout":
 			return 0, false
+		case "test.timeout":
+			if !hasValue && i+1 < len(passthrough) {
+				value = passthrough[i+1]
+			}
+			testTimeouts = append(testTimeouts, value)
 		}
 	}
 	var values []string
@@ -56,7 +72,7 @@ func ginkgoTimeoutMinutes(command string) (int, bool) {
 		}
 		values = append(values, value)
 	}
-	if len(values) != 1 {
+	if len(values) != 1 || len(testTimeouts) > 1 || (len(testTimeouts) == 1 && testTimeouts[0] != values[0]) {
 		return 0, false
 	}
 	match := minutesWord.FindStringSubmatch(values[0])

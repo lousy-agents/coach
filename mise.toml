@@ -44,13 +44,18 @@ description = "Run all unit tests with race detection"
 run = "go test -race -timeout 25m ./..."
 
 # `test` split in three for CI (#920): test-policy (the verify-policy job) runs cmd/coach's specs whose file names
-# contain `policy_`, test-rest-coach (verify-coach) runs the rest of cmd/coach, and test-rest-packages (verify) runs every
-# other package. The two cmd/coach parts share one -ginkgo.focus-file / -ginkgo.skip-file pattern, so each Ginkgo spec
-# runs in exactly one of them, and the policy part names the suite entry point with -run, so the plain Test functions
-# of cmd/coach run once, in test-rest-coach. test-rest runs its two halves side by side for a local run, so it starts two
-# race-enabled go test processes at once, and mise stops the other half when one fails. The packages are named, not
-# listed with `go list`, because the timeout specs read only commands without shell metacharacters; a validationtasks
-# spec checks the names against `go list ./...`.
+# contain `policy_`, test-rest-coach (verify-coach) runs the rest of cmd/coach, and test-rest-packages (verify) runs
+# every other package. The two cmd/coach parts run under the ginkgo CLI with -p, which starts as many processes as
+# GOMAXPROCS up to four and one fewer above that, and share one --focus-file / --skip-file pattern, so each Ginkgo spec
+# runs in exactly one of them. The CLI runs the plain Test functions on process 1 alone, and the policy part hands its
+# test binaries -test.run with the suite entry point, so the plain Test functions of cmd/coach run once, in
+# test-rest-coach. --timeout bounds the specs, from the start of the CLI's compile; the CLI starts its test binaries
+# with no go test timeout, so test-rest-coach hands them -test.timeout=25m, which bounds the plain Test functions,
+# outside the suite, with go test's goroutine dump, and -test.paniconexit0, which go test passes itself, so a plain Test
+# function that calls os.Exit(0) fails the run. test-rest runs its two halves side by side for a local run, so it starts
+# two race-enabled test runs at once, and mise stops the other half when one fails. The packages are named, not listed
+# with `go list`, because the timeout specs read only commands without shell metacharacters; a validationtasks spec
+# checks the names against `go list ./...`.
 [tasks.test-rest]
 description = "Every package's tests but cmd/coach's policy-named acceptance specs; aggregates the tasks the verify and verify-coach jobs run"
 depends = ["test-rest-packages", "test-rest-coach"]
@@ -61,11 +66,11 @@ run = "go test -race -timeout 25m ./deploy/... ./internal/... ./pkg/... ./cmd/ac
 
 [tasks.test-rest-coach]
 description = "cmd/coach's tests but its policy-named acceptance specs (the verify-coach job)"
-run = "go test -race -timeout 25m ./cmd/coach -ginkgo.skip-file=policy_"
+run = "go tool ginkgo --race -p --timeout=25m --skip-file=policy_ ./cmd/coach -- -test.timeout=25m -test.paniconexit0"
 
 [tasks.test-policy]
 description = "cmd/coach's policy-named acceptance specs (the verify-policy job)"
-run = "go test -race -timeout 25m -run TestCoachAcceptance ./cmd/coach -ginkgo.focus-file=policy_ -ginkgo.fail-on-empty"
+run = "go tool ginkgo --race -p --timeout=25m --fail-on-empty --focus-file=policy_ ./cmd/coach -- -test.run=TestCoachAcceptance"
 
 [tasks.test-examples]
 description = "Run Go example tests"

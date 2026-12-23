@@ -459,7 +459,7 @@ jobs:
           experimental: true
 
       - name: cmd/coach outside the policy half, under git 2.43, as a non-root user
-        run: mise exec -- go run ./cmd/acceptance-ci-env -timeout 25m ./cmd/coach -ginkgo.skip-file=policy_
+        run: mise exec -- go run ./cmd/acceptance-ci-env ginkgo -p --timeout=25m --skip-file=policy_ ./cmd/coach -- -test.timeout=25m -test.paniconexit0
 
   # The third part of distro-git (#925): cmd/coach's acceptance specs in files
   # named policy_*, which distro-git-coach skips by the same pattern as
@@ -495,7 +495,7 @@ jobs:
           experimental: true
 
       - name: cmd/coach's policy half under git 2.43, as a non-root user
-        run: mise exec -- go run ./cmd/acceptance-ci-env -timeout 25m -run TestCoachAcceptance ./cmd/coach -ginkgo.focus-file=policy_ -ginkgo.fail-on-empty
+        run: mise exec -- go run ./cmd/acceptance-ci-env ginkgo -p --timeout=25m --fail-on-empty --focus-file=policy_ ./cmd/coach -- -test.run=TestCoachAcceptance
 
   # Single required check for branch protection. Leaf jobs stay parallel;
   # this job fails if any required leaf is not success. if: always() so a

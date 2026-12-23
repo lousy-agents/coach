@@ -1,8 +1,6 @@
 package validationtasks
 
 import (
-	"strings"
-
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -37,16 +35,16 @@ var _ = Describe("the partition of cmd/coach's acceptance specs across the distr
 	})
 
 	It("names the suite entry point with -run in the policy leg and in no command of the rest leg, so the plain Test functions of cmd/coach run once, in distro-git-coach (D2)", func() {
-		Expect(strings.Fields(coachPolicy())).To(ContainElements("-run", "TestCoachAcceptance"))
+		Expect(runPatterns(coachPolicy())).To(Equal([]string{"TestCoachAcceptance"}))
 		for _, job := range []string{"distro-git", "distro-git-coach"} {
 			for _, command := range distroCommands(yml, job) {
-				Expect(strings.Fields(command)).NotTo(ContainElement("-run"), command)
+				Expect(runPatterns(command)).To(BeEmpty(), command)
 			}
 		}
 	})
 
-	It("fails the policy leg when its pattern selects no spec, with -ginkgo.fail-on-empty (D3)", func() {
-		Expect(strings.Fields(coachPolicy())).To(ContainElement("-ginkgo.fail-on-empty"))
+	It("fails the policy leg when its pattern selects no spec, with fail-on-empty (D3)", func() {
+		Expect(failsOnEmpty(coachPolicy())).To(BeTrue())
 	})
 
 	It("runs one acceptance-ci-env command in each distro leg: the other packages in distro-git, cmd/coach in distro-git-coach and distro-git-policy (D4)", func() {

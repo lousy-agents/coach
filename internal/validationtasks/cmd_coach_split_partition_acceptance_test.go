@@ -2,7 +2,6 @@ package validationtasks
 
 import (
 	"path/filepath"
-	"slices"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -28,24 +27,36 @@ var _ = Describe("the partition of cmd/coach's acceptance specs across the two v
 	})
 
 	It("sees a pattern that differs between the halves (S1)", func() {
-		mutant := strings.Replace(toml, "-ginkgo.skip-file=policy_", "-ginkgo.skip-file=policy", 1)
+		mutant := strings.Replace(toml, "--skip-file=policy_", "--skip-file=policy", 1)
 		Expect(mutant).NotTo(Equal(toml))
 
 		Expect(flagValues(restCommands(mutant)[1], "ginkgo.skip-file")).NotTo(Equal(flagValues(policyCommand(mutant), "ginkgo.focus-file")))
 	})
 
 	It("runs the plain Test functions of cmd/coach in the rest half only: the policy half names the suite entry point with -run and the rest half names no -run (S2)", func() {
-		Expect(strings.Fields(policyCommand(toml))).To(ContainElements("-run", "TestCoachAcceptance"))
-		Expect(strings.Fields(restCommands(toml)[1])).NotTo(ContainElement("-run"))
-		Expect(strings.Fields(restCommands(toml)[0])).NotTo(ContainElement("-run"))
+		Expect(runPatterns(policyCommand(toml))).To(Equal([]string{"TestCoachAcceptance"}))
+		Expect(runPatterns(restCommands(toml)[1])).To(BeEmpty())
+		Expect(runPatterns(restCommands(toml)[0])).To(BeEmpty())
 	})
+
+	DescribeTable("reads the test name pattern a command hands the test binary, in each runner's spelling (S2)",
+		func(command string, want []string) {
+			Expect(runPatterns(command)).To(Equal(want))
+		},
+		Entry("go test's -run and its value", "go test -run TestA ./x", []string{"TestA"}),
+		Entry("go test's -run=value", "go test -run=TestA ./x", []string{"TestA"}),
+		Entry("go test's -test.run", "go test -test.run TestA ./x", []string{"TestA"}),
+		Entry("ginkgo's -test.run after --", "go tool ginkgo -p ./x -- -test.run=TestA", []string{"TestA"}),
+		Entry("acceptance-ci-env's ginkgo, -test.run after --", "go run ./cmd/acceptance-ci-env ginkgo -p ./x -- -test.run TestA", []string{"TestA"}),
+		Entry("ginkgo with no arguments after --", "go tool ginkgo -p ./x", nil),
+		Entry("a ginkgo CLI flag that is not a test name pattern", "go tool ginkgo --focus-file=run ./x", nil),
+	)
 
 	It("has one suite entry point in cmd/coach, and it is the one the policy half's -run names, so no Ginkgo spec of the package is outside the policy half's reach (S7)", func() {
 		entryPoints := runSpecsEntryPoints(filepath.Join("..", "..", "cmd", "coach"))
 
 		Expect(entryPoints).To(Equal([]string{"TestCoachAcceptance"}))
-		fields := strings.Fields(policyCommand(toml))
-		Expect(fields[slices.Index(fields, "-run")+1]).To(Equal(entryPoints[0]))
+		Expect(runPatterns(policyCommand(toml))).To(Equal(entryPoints))
 	})
 
 	It("counts a second suite entry point, wherever it is written (S7)", func() {

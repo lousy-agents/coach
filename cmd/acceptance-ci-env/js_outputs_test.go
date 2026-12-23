@@ -27,3 +27,9 @@ func expectWants(t *testing.T, args []string, want bool) {
 		t.Errorf("wantsTSProjectBackend(%q) = %v, want %v", args, got, want)
 	}
 }
+
+func TestWantsTSProjectBackendReadsTheGinkgoCLIsLabelFilter(t *testing.T) {
+	expectWants(t, []string{"ginkgo", "-p", "--label-filter=ts-project-backend", "./cmd/coach"}, true)
+	expectWants(t, []string{"ginkgo", "--label-filter", "ts-project-backend", "./cmd/coach"}, true)
+	expectWants(t, []string{"ginkgo", "--label-filter=!ts-project-backend", "./cmd/coach"}, false)
+}

@@ -92,7 +92,9 @@ var _ = Describe("the CI jobs that run the split test tasks (#920, S5, S6)", fun
 	It("runs both parts of test-rest with no flags beyond the race detector, the timeout and the policy skip, so no filter can narrow them", func() {
 		packagesPart, coachPart := restCommands(toml)[0], restCommands(toml)[1]
 		Expect(nonPackageFields(packagesPart)).To(Equal([]string{"go", "test", "-race", "-timeout", "25m"}))
-		Expect(coachPart).To(Equal("go test -race -timeout 25m ./cmd/coach -ginkgo.skip-file=policy_"))
+		Expect(coachPart).To(Equal("go tool ginkgo --race -p --timeout=25m --skip-file=policy_ ./cmd/coach -- -test.timeout=25m -test.paniconexit0"))
+		Expect(policyCommand(toml)).To(Equal("go tool ginkgo --race -p --timeout=25m --fail-on-empty --focus-file=policy_ ./cmd/coach -- -test.run=TestCoachAcceptance"),
+			"the policy half takes no flag beyond the race detector, the timeout, fail-on-empty, the policy focus and the entry point")
 	})
 
 	DescribeTable("lists each half in status.needs, as every leaf must be (S6)",

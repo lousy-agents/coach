@@ -18,13 +18,14 @@ const jsInstalled = "js/semantics/node_modules"
 // not one it negates with `!`.
 var positiveTSProjectBackend = regexp.MustCompile(`(^|[^!\w-])ts-project-backend\b`)
 
-// labelFilters returns the values of every -ginkgo.label-filter flag, in
-// either the `=value` or the two-argument form.
+// labelFilters returns the values of every label filter flag, go test's
+// -ginkgo.label-filter or the ginkgo CLI's --label-filter, in either the
+// `=value` or the two-argument form.
 func labelFilters(args []string) []string {
 	var values []string
 	for i, arg := range args {
 		name, value, hasValue := strings.Cut(strings.TrimLeft(arg, "-"), "=")
-		if name != "ginkgo.label-filter" {
+		if name != "ginkgo.label-filter" && name != "label-filter" {
 			continue
 		}
 		if !hasValue && i+1 < len(args) {

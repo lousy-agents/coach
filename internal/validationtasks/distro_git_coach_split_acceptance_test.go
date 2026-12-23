@@ -9,7 +9,10 @@ import (
 
 var distroLegs = []string{"distro-git", "distro-git-coach", "distro-git-policy"}
 
-const distroTestPrefix = "mise exec -- go run ./cmd/acceptance-ci-env -timeout 25m "
+const (
+	distroTestPrefix   = "mise exec -- go run ./cmd/acceptance-ci-env -timeout 25m "
+	distroGinkgoPrefix = "mise exec -- go run ./cmd/acceptance-ci-env ginkgo -p --timeout=25m "
+)
 
 var _ = Describe("the distro-git legs, split in three like the verify jobs", func() {
 	var toml, yml string
@@ -25,8 +28,8 @@ var _ = Describe("the distro-git legs, split in three like the verify jobs", fun
 		Expect(packages[0]).To(Equal(distroTestPrefix+strings.Join(packageArguments(restCommands(toml)[0]), " ")),
 			"the packages command names test-rest-packages' packages and takes no flag but the timeout")
 
-		Expect(distroCommands(yml, "distro-git-coach")).To(Equal([]string{distroTestPrefix + "./cmd/coach -ginkgo.skip-file=policy_"}))
-		Expect(distroCommands(yml, "distro-git-policy")).To(Equal([]string{distroTestPrefix + "-run TestCoachAcceptance ./cmd/coach -ginkgo.focus-file=policy_ -ginkgo.fail-on-empty"}))
+		Expect(distroCommands(yml, "distro-git-coach")).To(Equal([]string{distroGinkgoPrefix + "--skip-file=policy_ ./cmd/coach -- -test.timeout=25m -test.paniconexit0"}))
+		Expect(distroCommands(yml, "distro-git-policy")).To(Equal([]string{distroGinkgoPrefix + "--fail-on-empty --focus-file=policy_ ./cmd/coach -- -test.run=TestCoachAcceptance"}))
 	})
 
 	DescribeTable("runs each leg's tests unconditionally, with nothing in the job or its test step that can skip, narrow or repeat them",
