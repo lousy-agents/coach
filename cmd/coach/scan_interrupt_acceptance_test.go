@@ -59,9 +59,10 @@ func hungAnalyzerPIDsOf(compiler string) []int {
 func startDecoyAnalyzer(compiler string) int {
 	GinkgoHelper()
 	decoy := exec.Command("sh", "-c", "sleep 600; exit 0", "--compiler-module="+compiler, analyzerTestHookFlagPrefix+analyzerTestHookHang)
+	decoy.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	Expect(decoy.Start()).To(Succeed())
 	DeferCleanup(func() {
-		_ = decoy.Process.Kill()
+		_ = syscall.Kill(-decoy.Process.Pid, syscall.SIGKILL)
 		_, _ = decoy.Process.Wait()
 	})
 	return decoy.Process.Pid
