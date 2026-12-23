@@ -245,6 +245,9 @@ jobs:
           UBUNTU_ARCHIVE_ONLY: -o Dir::Etc::SourceList=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::SourceParts=- -o APT::Get::List-Cleanup=0
         run: sudo apt-get update $UBUNTU_ARCHIVE_ONLY && sudo apt-get install -y $UBUNTU_ARCHIVE_ONLY strace
 
+      - name: runner CPU
+        run: lscpu | grep -E '^(Model name|CPU\(s\)):'
+
       - name: ts-project-backend-acceptance (${{ matrix.shard }})
         run: mise run ts-project-backend-shard-${{ matrix.shard }}
 
@@ -306,6 +309,9 @@ jobs:
         run: |
           major="$(mise exec -- node -p 'process.versions.node.split(".")[0]')"
           test "$major" = "26" || { echo "expected Node 26, got $major"; exit 1; }
+
+      - name: runner CPU
+        run: lscpu | grep -E '^(Model name|CPU\(s\)):'
 
       - name: ts-project-backend-acceptance (${{ matrix.shard }})
         run: mise run ts-project-backend-shard-${{ matrix.shard }}
