@@ -3,8 +3,8 @@ module github.com/lousy-agents/coach/eval
 go 1.27.0
 
 require (
-	github.com/onsi/ginkgo/v2 v2.40.1
-	github.com/onsi/gomega v1.47.3
+	github.com/onsi/ginkgo/v2 v2.40.2
+	github.com/onsi/gomega v1.47.4
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	github.com/uudashr/gocognit v1.3.0
 )
