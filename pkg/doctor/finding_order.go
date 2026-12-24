@@ -25,6 +25,11 @@ func compareFindings(a, b Finding) int {
 	)
 }
 
+// compareLocations orders findings by path, then range, no range first, as built-in checks meet them in a walk.
+func compareLocations(a, b Finding) int {
+	return cmp.Or(strings.Compare(a.Path, b.Path), compareRanges(a.Range, b.Range))
+}
+
 func compareBlocking(a, b bool) int {
 	switch {
 	case a == b:

@@ -233,7 +233,7 @@ var _ = Describe("Presence rules (inventory.fileExists)", func() {
 			Expect(finding.Path).To(Equal(path))
 			Expect(finding.Blocking).To(BeFalse())
 			Expect(finding.Range).To(BeNil())
-			Expect(finding.ID).To(Equal(rule + ":" + path))
+			Expect(finding.ID).To(Equal(rule + ":" + path + ":0:0"))
 		},
 		Entry("Claude, through its settings", treeOf(".claude/settings.json"), "doctor/missing-claude-md", "CLAUDE.md"),
 		Entry("Copilot, through a skill", treeOf(".github/skills/x/SKILL.md"), "doctor/missing-copilot-instructions", ".github/copilot-instructions.md"),

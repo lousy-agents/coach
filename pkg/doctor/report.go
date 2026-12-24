@@ -9,7 +9,10 @@ type Report struct {
 	Complete         bool              `json:"complete"`
 	IncompleteCauses []IncompleteCause `json:"incomplete_causes"`
 	Scope            Scope             `json:"scope"`
-	// Findings are the things to fix.
+	// Findings are the things to fix, in the report's order: blocking first, then by severity from critical to info and
+	// confidence from high to low, then by path, range (a finding with none first, then by start line, start column, end line
+	// and end column), rule id and id, comparing strings as UTF-8 bytes. Findings that tie on every key keep the order they were found in, a custom rule's the order
+	// its Check returned them.
 	Findings []Finding `json:"findings"`
 	// Notices are the paths the run could not read, chose not to read, or cut off, in the order it met them.
 	Notices []Notice `json:"notices"`

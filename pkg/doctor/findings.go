@@ -16,8 +16,9 @@ func cutRepositoryText(text []byte) RepositoryText {
 	return RepositoryText{Text: strings.Clone(cut), Truncated: truncated}
 }
 
-// findings runs the built-in rules over what the walk and the checks found, and returns their findings with stable
-// identities, in the documented order (AC-2.6).
+// findings runs the built-in rules over what the walk and the checks found, and returns their findings and the custom
+// rules', which keepRuleFindings has already identified, with stable identities, in the documented order (AC-2.6,
+// AC-7.1).
 func (w *walker) findings() []Finding {
 	inUse := w.harnessesInUse()
 	found := []Finding{}
@@ -28,6 +29,7 @@ func (w *walker) findings() []Finding {
 		found = append(found, w.criterionFindings(c)...)
 	}
 	identify(found)
+	found = append(found, w.rules.findings...)
 	slices.SortStableFunc(found, compareFindings)
 	return found
 }

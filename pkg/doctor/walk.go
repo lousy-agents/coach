@@ -79,6 +79,8 @@ type walker struct {
 	walkIncomplete bool
 	// classified holds the admitted files sorted and classified once the walk is done (walker.classification).
 	classified *fileClasses
+	// rules holds what the custom rules gave.
+	rules ruleResults
 }
 
 // walkedFile is a file the walk admitted. A harness loads it at path, and it is read at real, the same file with every

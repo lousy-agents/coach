@@ -12,7 +12,8 @@ type Edge struct {
 	Target RepositoryText `json:"target"`
 	// To is the repo-relative path, with no symbolic link in it, of what the import names inside the tree, when that
 	// exists; it is empty otherwise. A too-deep import has one when it names a regular file, whether or not another
-	// route reaches that file.
+	// route reaches that file. To can name a file the walk did not admit, such as a git-ignored file, which a custom
+	// rule's Reader refuses: judge an import by its Status, not by whether Reader can read To.
 	To string `json:"to,omitempty"`
 	// Hop is how many imports Claude Code follows to reach this one: 1 for an import in a file it loads itself.
 	Hop int `json:"hop"`
@@ -24,7 +25,8 @@ type Edge struct {
 type EdgeStatus string
 
 const (
-	// EdgeOK is an import of a regular file inside the tree that the run read.
+	// EdgeOK is an import of a regular file inside the tree that the run read. The file may be one the walk did not
+	// admit, such as a git-ignored one, which a custom rule's FileReader does not read.
 	EdgeOK EdgeStatus = "ok"
 	// EdgeMissingTarget is an import of a path inside the tree where nothing is, or of a link that leads nowhere.
 	EdgeMissingTarget EdgeStatus = "missing-target"

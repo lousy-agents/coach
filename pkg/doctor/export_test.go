@@ -181,3 +181,13 @@ func HarnessOf(file string) string { return mustBuiltinSpec().harnessOf(file) }
 
 // CompareFindings is the report's order of findings: negative when a comes before b (AC-2.6, OQ-19).
 func CompareFindings(a, b Finding) int { return compareFindings(a, b) }
+
+// RulesSkippedInScope validates rules as Run does, then lists the ids of those a scoped run would skip, which Task 12
+// puts in scope.rules_skipped.
+func RulesSkippedInScope(rules []Rule) ([]string, error) {
+	validated, err := validateRules(rules)
+	if err != nil {
+		return nil, err
+	}
+	return rulesSkippedInScope(validated)
+}

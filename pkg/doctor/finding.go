@@ -1,21 +1,32 @@
 package doctor
 
-// Finding is one thing to fix, in one place.
+// Finding is one thing to fix, in one place. A custom rule's findings follow the contract on Rule.Check, which says
+// which fields the rule sets and which the library fills.
 type Finding struct {
 	// RuleID is "doctor/<name>" for a built-in rule or the custom rule's own namespaced id.
 	RuleID string `json:"rule_id"`
-	// RuleVersion is bumped when the rule's condition changes.
+	// RuleVersion is bumped when the rule's condition changes. It is 1 or more.
 	RuleVersion int `json:"rule_version"`
-	// ID is stable for this occurrence and may include its position.
+	// ID is stable for this occurrence: the rule id, the path, and the Range's start line and column, joined by ":".
+	// The line and column are 0 and 0 when there is no Range, and the column is 0 for a Range with no columns, so
+	// every id has four parts. No rule id, built-in or custom, holds ":", so an id splits into its parts at its first
+	// ":" and its last two, and a path that holds ":" cannot make two ids collide: a whole-file finding at "x:1:2"
+	// gets "acme/check:x:1:2:0:0", a finding at "x" on line 1, column 2 "acme/check:x:1:2". It is a location key, not
+	// a unique one: two custom findings of one rule at the same path and position share it. Fingerprint tells them
+	// apart.
 	ID string `json:"id"`
-	// Fingerprint ignores line, severity and wording, so it survives edits that move or reword the finding.
+	// Fingerprint ignores line, severity and wording, so it survives edits that move or reword the finding. It counts
+	// the findings before it in the file that share its rule, path, subject and evidence, so it is unique in a report;
+	// for a custom rule they are counted by location, then in the order its Check returned them (see Rule.Check). It
+	// leaves RuleVersion out on purpose, so a wording-only change keeps baselines: a rule whose condition changes and
+	// should reset baselines changes its id.
 	Fingerprint string   `json:"fingerprint"`
 	Severity    Severity `json:"severity"`
 	// Blocking is true when a caller that fails on findings should fail on this one. It is published as data.
 	Blocking   bool       `json:"blocking"`
 	Confidence Confidence `json:"confidence"`
 	Basis      Basis      `json:"basis"`
-	// Path is the repo-relative file the problem is in.
+	// Path is the repo-relative file the problem is in, or "." for a problem with the whole tree.
 	Path string `json:"path"`
 	// Range is nil for a finding about a whole file.
 	Range *Range `json:"range,omitempty"`
@@ -23,9 +34,11 @@ type Finding struct {
 	Subject RepositoryText `json:"subject"`
 	// Evidence is the matched text.
 	Evidence RepositoryText `json:"evidence"`
-	// Problem says what is wrong with this occurrence.
+	// Problem says what is wrong with this occurrence. A custom rule's Problem is the rule's own text, cut to 4,096
+	// bytes and then ending in "…" when it was longer.
 	Problem string `json:"problem"`
-	// Remediation says what to do about this occurrence, or that the fix cannot be determined.
+	// Remediation says what to do about this occurrence, or that the fix cannot be determined. A custom rule's is cut
+	// as its Problem is.
 	Remediation string `json:"remediation"`
 	// RelatedLocations lists every other location when a finding aggregates several. For a Claude import rule they
 	// are the other paths at which Claude Code loads the same file, one thing to fix, in path order, at most

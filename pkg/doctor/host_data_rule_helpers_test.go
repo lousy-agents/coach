@@ -19,21 +19,6 @@ var hostPackageSelectors = map[string]map[string]bool{
 	"encoding/json": {"Marshal": true, "MarshalIndent": true, "NewEncoder": true},
 }
 
-// fsInterfaces are the io/fs interface types a library file may type-assert to. Anything else, such as an interface
-// with a Name method, could reach an *os.File's host path through os.DirFS.
-var fsInterfaces = map[string]bool{
-	"FS": true, "File": true, "DirEntry": true, "FileInfo": true, "ReadDirFile": true, "ReadDirFS": true,
-	"ReadFileFS": true, "ReadLinkFS": true, "StatFS": true, "SubFS": true, "GlobFS": true,
-}
-
-// predeclaredTypes are the predeclared types a type assertion may name; none of them has a method that reaches the
-// host.
-var predeclaredTypes = map[string]bool{
-	"any": true, "bool": true, "byte": true, "complex64": true, "complex128": true, "error": true, "float32": true,
-	"float64": true, "int": true, "int8": true, "int16": true, "int32": true, "int64": true, "rune": true,
-	"string": true, "uint": true, "uint8": true, "uint16": true, "uint32": true, "uint64": true, "uintptr": true,
-}
-
 const hostDataSuffix = ", which could reach host data"
 
 // hostDataViolations reports, in a library file outside osfs, each use that could carry a host path, owner or local
@@ -66,8 +51,6 @@ func hostDataUses(n ast.Node, localNames map[string]string) []string {
 	return nil
 }
 
-const assertionUse = "type-asserts to a type outside io and io/fs's interfaces"
-
 func hostSelectorUse(selector *ast.SelectorExpr, localNames map[string]string) []string {
 	pkg, name := selectorPackage(selector, localNames), selector.Sel.Name
 	switch {
@@ -77,43 +60,6 @@ func hostSelectorUse(selector *ast.SelectorExpr, localNames map[string]string) [
 		return []string{"uses " + pkg + "." + name}
 	}
 	return nil
-}
-
-// typeSwitchUses checks the types each case of a type switch names.
-func typeSwitchUses(typeSwitch *ast.TypeSwitchStmt, localNames map[string]string) []string {
-	var uses []string
-	for _, stmt := range typeSwitch.Body.List {
-		clause, _ := stmt.(*ast.CaseClause)
-		uses = append(uses, caseTypeUses(clause, localNames)...)
-	}
-	return uses
-}
-
-// caseTypeUses checks one case's types; "case nil" names none.
-func caseTypeUses(clause *ast.CaseClause, localNames map[string]string) []string {
-	var uses []string
-	for _, expr := range clause.List {
-		if !isNilIdent(expr) && !assertableType(expr, localNames) {
-			uses = append(uses, assertionUse)
-		}
-	}
-	return uses
-}
-
-func isNilIdent(expr ast.Expr) bool {
-	ident, ok := expr.(*ast.Ident)
-	return ok && ident.Name == "nil"
-}
-
-func assertableType(expr ast.Expr, localNames map[string]string) bool {
-	switch typ := expr.(type) {
-	case *ast.Ident:
-		return predeclaredTypes[typ.Name]
-	case *ast.SelectorExpr:
-		pkg := selectorPackage(typ, localNames)
-		return pkg == "io" || (pkg == "io/fs" && fsInterfaces[typ.Sel.Name])
-	}
-	return false
 }
 
 // hostDotImports reports a dot import of a package with a selector above: a bare As or FormatFileInfo would hide from
