@@ -1,6 +1,10 @@
 package doctor
 
-// Notice reports a path the run could not read, chose not to read, or cut off. It is never a finding.
+import "slices"
+
+// Notice reports a path the run could not read, chose not to read, or cut off. It is never a finding. Its Detail holds
+// a slice, so == cannot compare two notices: compare them with reflect.DeepEqual or slices.ContainsFunc, and do not use
+// one as a map key.
 type Notice struct {
 	// Code names what happened. Each code has one fixed Incomplete value.
 	Code NoticeCode `json:"code"`
@@ -21,12 +25,21 @@ type NoticeDetail struct {
 	Limit string `json:"limit,omitempty"`
 	// Value is that limit's value.
 	Value int64 `json:"value,omitempty"`
-	// Count is how many entries a name-not-utf8 notice stands for.
+	// Count is how many entries a name-not-utf8 notice stands for, or how many of a custom rule's findings were left
+	// out, on its check-failed notice with reason invalid_finding or its max_findings_per_rule limit-reached notice.
 	Count int `json:"count,omitempty"`
 	// Line and Column place an invalid-utf8 or frontmatter-unparsed notice in its file: the 1-based line, and the
 	// 1-based byte column within it, counted after a leading UTF-8 BOM is dropped (docs/doctor/spec.md, "Text").
 	Line   int `json:"line,omitempty"`
 	Column int `json:"column,omitempty"`
+	// RuleID names the custom rule a check-failed or max_findings_per_rule limit-reached notice is about, under the key
+	// a finding uses, rule_id, so a caller can join the two.
+	RuleID string `json:"rule_id,omitempty"`
+	// Fields names, in byte order, the finding fields whose clause of the custom-finding contract a custom rule's
+	// left-out findings broke, on a check-failed notice with reason invalid_finding: basis, confidence, path,
+	// problem, range, related_locations, related_locations_left_out, remediation, rule_id, rule_version or severity.
+	// The slice makes Notice a type == cannot compare.
+	Fields []string `json:"fields,omitempty"`
 	// Fix says, in fixed words, how to fix the file, where one fix fits every case of the reason, as quoting does for
 	// a frontmatter-unparsed notice with reason alias.
 	Fix string `json:"fix,omitempty"`
@@ -76,11 +89,14 @@ const (
 	// symlink for a symbolic link named .gitignore, which git 2.32 and later refuse to follow. Every clone of the
 	// repository applies nothing from it too, so the notice does not mark the run incomplete.
 	NoticeIgnoreFileNotApplied NoticeCode = "ignore-file-not-applied"
-	// NoticeLimitReached marks where a limit cut the run off. Its detail names the limit and its value.
+	// NoticeLimitReached marks where a limit cut the run off. Its detail names the limit and its value; for
+	// max_findings_per_rule, at ".", it also names the custom rule and counts the findings left out.
 	NoticeLimitReached NoticeCode = "limit-reached"
 	// NoticeCheckFailed marks a check that could not decide its result. Reason checks_not_implemented: the path is
 	// an agent file that no check in this version reads as itself, though one may still give a finding there when an
-	// import from another file leads to it.
+	// import from another file leads to it. Reasons rule_error, rule_panicked and invalid_finding: the path is ".", and
+	// detail.rule_id names the custom rule whose Check returned an error, panicked, or returned findings that break the
+	// finding contract, which detail.count counts and detail.fields names and the report leaves out.
 	NoticeCheckFailed NoticeCode = "check-failed"
 	// NoticeInvalidUTF8 marks an agent file whose content is not valid UTF-8. The run still reads it, and replaces
 	// each invalid byte with U+FFFD only in the strings it copies into the report, so the notice does not mark the run
@@ -104,8 +120,16 @@ const (
 	ReasonNotExist             NoticeReason = "not_exist"
 	ReasonInvalid              NoticeReason = "invalid"
 	ReasonChecksNotImplemented NoticeReason = "checks_not_implemented"
-	ReasonClosed               NoticeReason = "closed"
-	ReasonOther                NoticeReason = "other"
+	// ReasonRuleError: a custom rule's Check returned an error, so the report has none of its findings.
+	ReasonRuleError NoticeReason = "rule_error"
+	// ReasonInvalidFinding: a custom rule returned findings that break the finding contract (docs/doctor/spec.md,
+	// "Custom rules"); the report leaves those out and keeps the rule's other findings.
+	ReasonInvalidFinding NoticeReason = "invalid_finding"
+	// ReasonRulePanicked: a custom rule's Check panicked, so the report has none of its findings; the panic's value
+	// is never copied.
+	ReasonRulePanicked NoticeReason = "rule_panicked"
+	ReasonClosed       NoticeReason = "closed"
+	ReasonOther        NoticeReason = "other"
 	// ReasonNoLinkFacts: the FS does not implement fs.ReadLinkFS, so the run cannot tell where a link leads.
 	ReasonNoLinkFacts NoticeReason = "no_link_facts"
 	// ReasonLoop: following the link took more than 40 links, as a loop of links does.
@@ -180,6 +204,17 @@ var noticeMarksIncomplete = map[NoticeCode]bool{
 
 func newNotice(code NoticeCode, path string, detail NoticeDetail) Notice {
 	return Notice{Code: code, Path: path, Incomplete: noticeMarksIncomplete[code], Detail: detail}
+}
+
+// equal reports whether other is the same notice. Notice holds a slice, detail.fields, so == cannot compare it.
+func (n Notice) equal(other Notice) bool {
+	return n.Code == other.Code && n.Path == other.Path && n.Incomplete == other.Incomplete && n.Detail.equal(other.Detail)
+}
+
+func (d NoticeDetail) equal(other NoticeDetail) bool {
+	return d.Reason == other.Reason && d.Limit == other.Limit && d.Value == other.Value && d.Count == other.Count &&
+		d.Line == other.Line && d.Column == other.Column && d.RuleID == other.RuleID && d.Fix == other.Fix &&
+		slices.Equal(d.Fields, other.Fields)
 }
 
 func reasonDetail(reason NoticeReason) NoticeDetail { return NoticeDetail{Reason: reason} }

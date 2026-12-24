@@ -17,7 +17,8 @@ type Input struct {
 	Ignore IgnoreInput
 	// Limits bounds the walk. A zero field takes its default; a negative field is invalid.
 	Limits Limits
-	// Rules are the caller's own checks. Their ids are namespaced outside "doctor/". This version refuses them.
+	// Rules are the caller's own checks, run after the built-in ones in this order; their findings join the built-in
+	// findings in the report's order. Their ids are namespaced outside "doctor/" (see Rule).
 	Rules []Rule
 	// Paths, when set, restricts the run to those repo-relative paths. This version refuses them.
 	Paths []string
@@ -89,6 +90,12 @@ type Limits struct {
 	// MaxRelatedLocations is how many other paths at which Claude Code loads the same file one finding lists in
 	// related_locations (16). They are ways that one file is reached, not other things to fix, so the rest are counted
 	// in the finding's related_locations_left_out and the run stays complete. The report grows linearly with it
-	// (consensus panel round 14, Q28).
+	// (consensus panel round 14, Q28). It caps a custom finding's related_locations the same way.
 	MaxRelatedLocations int `json:"max_related_locations"`
+	// MaxFindingsPerRule is how many findings one custom rule may add to the report (1,000). The rule's findings that
+	// meet the contract are kept in the report's order up to it, and the rest are left out with one limit-reached
+	// notice that names the rule and counts them, which marks the run incomplete. A
+	// custom finding's RelatedLocations are also cut to MaxRelatedLocations, the rest counted in its
+	// RelatedLocationsLeftOut.
+	MaxFindingsPerRule int `json:"max_findings_per_rule"`
 }

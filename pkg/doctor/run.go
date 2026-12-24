@@ -13,7 +13,8 @@ var ErrInvalidInput = errors.New(invalidInputText)
 // It returns an error only for an Input it cannot run (wrapping ErrInvalidInput, with a zero Report; an FS that
 // panics during the walk is one) and for cancellation: when ctx ends during the run, Run returns the report built so
 // far, with Complete false and a cancelled notice, together with ctx.Err(). An ErrInvalidInput error's text is one
-// of a fixed set of constant reasons, such as "FS panicked", and never holds a panic value, an FS error or a path.
+// of a fixed set of reasons, such as "FS panicked", which name a custom rule only by its index in Input.Rules, and
+// never holds a panic value, an FS error or a path.
 // Everything about the tree itself, including what could not be read, is in the report. Run notices cancellation between calls to the FS, so an FS call that blocks keeps Run waiting until
 // it returns. Input is validated before the context is checked, and the context before the root is listed, so a
 // cancelled run over an FS that cannot list its root returns a cancelled report, not an invalid-input error.
@@ -21,11 +22,13 @@ var ErrInvalidInput = errors.New(invalidInputText)
 // Run walks the tree as docs/doctor/spec.md ("Walk" and "Git-ignore") describes, leaving out what the ignore rules
 // in in.Ignore ignore, follows the Claude @imports of Claude Code's memory files and the AGENTS.md files it reads by default ("Imports"), reads each agent file it
 // admits under the text and frontmatter rules ("Text" and "Frontmatter"), and reports what the built-in rules find
-// ("Findings"). An agent file no check in this version reads gets a check-failed notice, so such a tree is
-// incomplete, and Run refuses Rules, Paths and ignore settings that contradict each other with ErrInvalidInput.
+// ("Findings"), then runs the custom rules in in.Rules ("Custom rules"). An agent file no check in this version reads
+// gets a check-failed notice, so such a tree is incomplete, and Run refuses, with ErrInvalidInput, custom rules it
+// cannot run (see Rule), Paths, and ignore settings that contradict each other.
 //
 // Run panics only if the library's own embedded spec data is invalid, a defect its tests prevent; never because of
-// Input or the tree.
+// Input or the tree. A custom rule that panics in ID ends the run with ErrInvalidInput, naming the rule by its index
+// in Input.Rules; one that panics in Check gets a check-failed notice instead (see Rule).
 func Run(ctx context.Context, in Input) (Report, error) {
 	var a analyzer
 	return a.run(ctx, in)

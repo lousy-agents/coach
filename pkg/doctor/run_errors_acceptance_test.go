@@ -18,7 +18,7 @@ func (invalidRootFS) ReadDir(string) ([]fs.DirEntry, error) {
 	return nil, &fs.PathError{Op: "readdir", Path: "/home/" + canary, Err: fs.ErrInvalid}
 }
 
-var _ = Describe("doctor.Run's errors hold only constant reasons (consensus panel Q18b)", func() {
+var _ = Describe("doctor.Run's errors hold only fixed reasons, with no host data (consensus panel Q18b)", func() {
 	DescribeTable("returns ErrInvalidInput with one fixed reason for an Input it cannot run",
 		func(in doctor.Input, want string) {
 			report, err := doctor.Run(context.Background(), in)
@@ -28,7 +28,11 @@ var _ = Describe("doctor.Run's errors hold only constant reasons (consensus pane
 			Expect(report).To(Equal(doctor.Report{}))
 		},
 		Entry("a nil FS", doctor.Input{}, "doctor: invalid input: FS is nil"),
-		Entry("custom rules", doctor.Input{FS: fstest.MapFS{}, Rules: []doctor.Rule{namedRule("acme/check")}}, "doctor: invalid input: custom rules are not supported yet"),
+		Entry("a nil custom rule", doctor.Input{FS: fstest.MapFS{}, Rules: []doctor.Rule{nil}}, "doctor: invalid input: Input.Rules[0] is nil"),
+		Entry("a custom rule id that is not namespace/name", doctor.Input{FS: fstest.MapFS{}, Rules: []doctor.Rule{namedRule("check")}}, "doctor: invalid input: Input.Rules[0]: its id is not namespace/name"),
+		Entry("a custom rule id in the doctor namespace", doctor.Input{FS: fstest.MapFS{}, Rules: []doctor.Rule{namedRule("doctor/check")}}, "doctor: invalid input: Input.Rules[0]: its id is in the doctor namespace"),
+		Entry("two custom rules with one id", doctor.Input{FS: fstest.MapFS{}, Rules: []doctor.Rule{namedRule("acme/check"), namedRule("acme/check")}}, "doctor: invalid input: Input.Rules[0] and Input.Rules[1] have one id"),
+		Entry("a custom rule that panics", doctor.Input{FS: fstest.MapFS{}, Rules: []doctor.Rule{panickingIDRule{}}}, "doctor: invalid input: Input.Rules[0] panicked in ID"),
 		Entry("a scoped run", doctor.Input{FS: fstest.MapFS{}, Paths: []string{"a"}}, "doctor: invalid input: scoped runs (Paths) are not supported yet"),
 		Entry("ignore settings that contradict each other", doctor.Input{FS: fstest.MapFS{}, Ignore: doctor.IgnoreInput{Disable: true, InfoExclude: []byte{}}}, "doctor: invalid input: invalid ignore settings"),
 		Entry("an ignore matcher that panics", doctor.Input{FS: fstest.MapFS{"a": {}}, Ignore: doctor.IgnoreInput{Matcher: panickingMatcher{}}}, "doctor: invalid input: ignore matcher panicked"),

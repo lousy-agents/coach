@@ -14,7 +14,7 @@ import (
 )
 
 const emptyTreeReportJSON = `{
-	"spec_version": "0.6.0",
+	"spec_version": "0.7.0",
 	"tool": {"name": "doctor", "version": "0.1.0"},
 	"complete": true,
 	"incomplete_causes": [],
@@ -24,14 +24,14 @@ const emptyTreeReportJSON = `{
 	"facts": {"agent_files": [], "file_count": 0, "apply_to": [], "edges": []},
 	"inputs": {
 		"ignore_sources": ["gitignore_files"],
-		"limits": {"max_depth": 10, "max_entries": 200000, "max_link_copies": 5000, "max_file_bytes": 1048576, "max_edges": 256, "max_ignore_bytes": 4194304, "max_apply_to_bytes": 1048576, "max_related_locations": 16},
+		"limits": {"max_depth": 10, "max_entries": 200000, "max_link_copies": 5000, "max_file_bytes": 1048576, "max_edges": 256, "max_ignore_bytes": 4194304, "max_apply_to_bytes": 1048576, "max_related_locations": 16, "max_findings_per_rule": 1000},
 		"link_facts": true,
 		"overlay": false
 	}
 }`
 
 const nonEmptyTreeReportJSON = `{
-	"spec_version": "0.6.0",
+	"spec_version": "0.7.0",
 	"tool": {"name": "doctor", "version": "0.1.0"},
 	"complete": false,
 	"incomplete_causes": [{"code": "check-failed", "count": 1}],
@@ -41,14 +41,14 @@ const nonEmptyTreeReportJSON = `{
 	"facts": {"agent_files": ["AGENTS.md"], "file_count": 1, "apply_to": [], "edges": []},
 	"inputs": {
 		"ignore_sources": ["gitignore_files"],
-		"limits": {"max_depth": 10, "max_entries": 200000, "max_link_copies": 5000, "max_file_bytes": 1048576, "max_edges": 256, "max_ignore_bytes": 4194304, "max_apply_to_bytes": 1048576, "max_related_locations": 16},
+		"limits": {"max_depth": 10, "max_entries": 200000, "max_link_copies": 5000, "max_file_bytes": 1048576, "max_edges": 256, "max_ignore_bytes": 4194304, "max_apply_to_bytes": 1048576, "max_related_locations": 16, "max_findings_per_rule": 1000},
 		"link_facts": true,
 		"overlay": false
 	}
 }`
 
 const cancelledEmptyTreeReportJSON = `{
-	"spec_version": "0.6.0",
+	"spec_version": "0.7.0",
 	"tool": {"name": "doctor", "version": "0.1.0"},
 	"complete": false,
 	"incomplete_causes": [{"code": "cancelled", "count": 1}],
@@ -58,7 +58,7 @@ const cancelledEmptyTreeReportJSON = `{
 	"facts": {"agent_files": [], "file_count": 0, "apply_to": [], "edges": []},
 	"inputs": {
 		"ignore_sources": ["gitignore_files"],
-		"limits": {"max_depth": 10, "max_entries": 200000, "max_link_copies": 5000, "max_file_bytes": 1048576, "max_edges": 256, "max_ignore_bytes": 4194304, "max_apply_to_bytes": 1048576, "max_related_locations": 16},
+		"limits": {"max_depth": 10, "max_entries": 200000, "max_link_copies": 5000, "max_file_bytes": 1048576, "max_edges": 256, "max_ignore_bytes": 4194304, "max_apply_to_bytes": 1048576, "max_related_locations": 16, "max_findings_per_rule": 1000},
 		"link_facts": true,
 		"overlay": false
 	}
@@ -119,7 +119,9 @@ type namedRule string
 
 func (r namedRule) ID() string { return string(r) }
 
-func (r namedRule) Check(context.Context, doctor.Facts) ([]doctor.Finding, error) { return nil, nil }
+func (r namedRule) Check(context.Context, doctor.RuleInput) ([]doctor.Finding, error) {
+	return nil, nil
+}
 
 func reportJSON(report doctor.Report) []byte {
 	body, err := json.Marshal(report)
@@ -236,11 +238,11 @@ var _ = Describe("doctor.Run", func() {
 		It("reports the limits the run applied: the caller's values, and the defaults for the rest (DR-3)", func() {
 			report := runOnce(doctor.Input{FS: fstest.MapFS{}, Limits: doctor.Limits{MaxDepth: 3, MaxEdges: 9}})
 
-			Expect(report.Inputs.Limits).To(Equal(doctor.Limits{MaxDepth: 3, MaxEntries: 200000, MaxLinkCopies: 5000, MaxFileBytes: 1048576, MaxEdges: 9, MaxIgnoreBytes: 4194304, MaxApplyToBytes: 1048576, MaxRelatedLocations: 16}))
+			Expect(report.Inputs.Limits).To(Equal(doctor.Limits{MaxDepth: 3, MaxEntries: 200000, MaxLinkCopies: 5000, MaxFileBytes: 1048576, MaxEdges: 9, MaxIgnoreBytes: 4194304, MaxApplyToBytes: 1048576, MaxRelatedLocations: 16, MaxFindingsPerRule: 1000}))
 		})
 
 		It("keeps every limit the caller set", func() {
-			limits := doctor.Limits{MaxDepth: 1, MaxEntries: 2, MaxLinkCopies: 5, MaxFileBytes: 3, MaxEdges: 4, MaxIgnoreBytes: 6, MaxApplyToBytes: 7, MaxRelatedLocations: 8}
+			limits := doctor.Limits{MaxDepth: 1, MaxEntries: 2, MaxLinkCopies: 5, MaxFileBytes: 3, MaxEdges: 4, MaxIgnoreBytes: 6, MaxApplyToBytes: 7, MaxRelatedLocations: 8, MaxFindingsPerRule: 9}
 
 			report := runOnce(doctor.Input{FS: fstest.MapFS{}, Limits: limits})
 
@@ -300,7 +302,6 @@ var _ = Describe("doctor.Run", func() {
 	When("Input asks for something this version cannot honor", func() {
 		DescribeTable("returns an invalid-input error and no report, rather than a report that omits what was asked",
 			expectInvalidInput,
-			Entry("custom rules", doctor.Input{FS: fstest.MapFS{}, Rules: []doctor.Rule{namedRule("acme/check")}}),
 			Entry("scoped paths", doctor.Input{FS: fstest.MapFS{}, Paths: []string{"AGENTS.md"}}),
 		)
 	})
@@ -322,7 +323,7 @@ var _ = Describe("doctor.Run", func() {
 				report, err := doctor.Run(ctx, doctor.Input{FS: fstest.MapFS{nonEmptyTree: {}}})
 
 				Expect(err).To(MatchError(wantErr))
-				Expect(report.SpecVersion).To(Equal("0.6.0"))
+				Expect(report.SpecVersion).To(Equal("0.7.0"))
 				Expect(report.Complete).To(BeFalse())
 				Expect(report.Notices).To(Equal([]doctor.Notice{{
 					Code:       doctor.NoticeCancelled,

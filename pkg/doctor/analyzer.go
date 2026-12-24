@@ -41,7 +41,8 @@ type hearing struct {
 
 // runListening is runCounting that passes what the walk decides to the spec's hearing.
 func (a *analyzer) runListening(ctx context.Context, in Input, hear hearing) (Report, int, error) {
-	if err := validateInput(in); err != nil {
+	rules, err := validateInput(in)
+	if err != nil {
 		return Report{}, 0, err
 	}
 	spec := mustBuiltinSpec()
@@ -61,7 +62,10 @@ func (a *analyzer) runListening(ctx context.Context, in Input, hear hearing) (Re
 	if hear.onWalked != nil {
 		hear.onWalked()
 	}
-	report, err := finishReport(report, w, in.ListFiles)
+	if w.err == nil {
+		w.runRules(rules)
+	}
+	report, err = finishReport(report, w, in.ListFiles)
 	return report, w.work, publicError(err, w.contextEnded)
 }
 
@@ -75,6 +79,7 @@ func finishReport(report Report, w *walker, listFiles bool) (Report, error) {
 	report.Findings = w.findings()
 	report.Notices = append(report.Notices, w.notices...)
 	report.Notices = append(report.Notices, w.imports.notices...)
+	report.Notices = append(report.Notices, w.rules.notices...)
 	if w.err != nil {
 		report.Notices = append(report.Notices, cancelledNotice(w.err))
 	}
