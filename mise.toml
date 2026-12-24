@@ -185,17 +185,24 @@ run = "go test -race ./pkg/projectmodel/... -run Acceptance -ginkgo.label-filter
 # process a spec keeps about one core busy, and on 4 cores 4 processes ran a 52-spec layer file in 53 s against 124 s
 # serially. The CLI starts each test binary with --test.timeout=0, so --timeout is the limit, one deadline for the whole
 # shard, compiling and every suite included; -test.run=Acceptance after `--` keeps the plain Test functions out, as go
-# test's -run did; --keep-going lets internal/codesignalcli run after a cmd/coach failure. The layer and project
-# shards focus on file-name prefixes and the rest shard skips exactly those, so each spec file runs in one shard; a
-# validationtasks spec checks that partition.
+# test's -run did; --keep-going lets internal/codesignalcli run after a cmd/coach failure. The ts_layer_bypass_ files
+# are split by first letter into two shards because, at ~770 specs that each run coach about four times, they took
+# 620-1000 s on one runner, the longest leg. The focused shards match patterns anchored at the "/" before the file name,
+# so that project_ts_layer_bypass_ files run only in the project shard, and the rest shard skips exactly those
+# patterns. A validationtasks spec dry-runs every shard and checks that each labelled spec runs in exactly one.
 [tasks.ts-project-backend-acceptance]
-description = "Run cmd/coach and internal/codesignalcli's TS-dependent acceptance specs (coach#326 Task 3's remaining CI gap) against this repo's own installed js/semantics TypeScript compiler, as three parallel shards"
-depends = ["ts-project-backend-shard-layer", "ts-project-backend-shard-project", "ts-project-backend-shard-rest"]
+description = "Run cmd/coach and internal/codesignalcli's TS-dependent acceptance specs (coach#326 Task 3's remaining CI gap) against this repo's own installed js/semantics TypeScript compiler, as four parallel shards"
+depends = ["ts-project-backend-shard-layer-a", "ts-project-backend-shard-layer-b", "ts-project-backend-shard-project", "ts-project-backend-shard-rest"]
 
-[tasks.ts-project-backend-shard-layer]
-description = "ts-project-backend-acceptance shard: cmd/coach's ts_layer_bypass_ spec files"
+[tasks.ts-project-backend-shard-layer-a]
+description = "ts-project-backend-acceptance shard: cmd/coach's ts_layer_bypass_ spec files from a to r"
 depends = ["js-install"]
-run = "go tool ginkgo --race -p --keep-going --timeout=35m --fail-on-empty --label-filter=ts-project-backend --focus-file=ts_layer_bypass_ ./cmd/coach/... -- -test.run=Acceptance"
+run = "go tool ginkgo --race -p --keep-going --timeout=35m --fail-on-empty --label-filter=ts-project-backend --focus-file=/ts_layer_bypass_[a-r] ./cmd/coach/... -- -test.run=Acceptance"
+
+[tasks.ts-project-backend-shard-layer-b]
+description = "ts-project-backend-acceptance shard: cmd/coach's ts_layer_bypass_ spec files from s to z"
+depends = ["js-install"]
+run = "go tool ginkgo --race -p --keep-going --timeout=35m --fail-on-empty --label-filter=ts-project-backend --focus-file=/ts_layer_bypass_[s-z] ./cmd/coach/... -- -test.run=Acceptance"
 
 [tasks.ts-project-backend-shard-project]
 description = "ts-project-backend-acceptance shard: cmd/coach's project_ and unsupported_typescript_ spec files"
@@ -205,7 +212,7 @@ run = "go tool ginkgo --race -p --keep-going --timeout=35m --fail-on-empty --lab
 [tasks.ts-project-backend-shard-rest]
 description = "ts-project-backend-acceptance shard: every other cmd/coach spec file, and internal/codesignalcli"
 depends = ["js-install"]
-run = "go tool ginkgo --race -p --keep-going --timeout=35m --fail-on-empty --label-filter=ts-project-backend --skip-file=ts_layer_bypass_ --skip-file=/project_ --skip-file=/unsupported_typescript_ ./cmd/coach/... ./internal/codesignalcli -- -test.run=Acceptance"
+run = "go tool ginkgo --race -p --keep-going --timeout=35m --fail-on-empty --label-filter=ts-project-backend --skip-file=/ts_layer_bypass_[a-r] --skip-file=/ts_layer_bypass_[s-z] --skip-file=/project_ --skip-file=/unsupported_typescript_ ./cmd/coach/... ./internal/codesignalcli -- -test.run=Acceptance"
 
 [tasks.foreign-clone-snapshot-acceptance]
 description = "Run the GoReleaser snapshot foreign-repository TypeScript scan (AC-REL-1); not part of ts-project-backend"

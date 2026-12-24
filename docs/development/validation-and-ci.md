@@ -231,9 +231,16 @@ Fourteen independent leaf jobs plus a `status` aggregator:
   TS-dependent `cmd/coach` and `internal/codesignalcli` specs run against this
   repo's own installed `js/semantics` compiler. Installs `strace` first,
   because the specs assert that the analyzer subtree's file syscalls stay
-  inside a frozen allowlist. The task is an aggregator over three shards
-  (`ts-project-backend-shard-layer`, `-project`, `-rest`), which CI runs as a
-  three-entry matrix, one runner per shard. Each shard runs its specs under
+  inside a frozen allowlist. Prints the runner's CPU model first, because the
+  same shard takes about 1.5 times as long on some of the CPU models GitHub
+  assigns as on others. The task is an aggregator over four shards
+  (`ts-project-backend-shard-layer-a`, `-layer-b`, `-project`, `-rest`), which
+  CI runs as a four-entry matrix, one runner per shard. The `ts_layer_bypass_`
+  files are split by first letter (`a`–`r`, `s`–`z`) over the two layer
+  shards: about 770 specs that each run `coach` about four times took 620–1000 s
+  on one runner. A validationtasks spec dry-runs every shard's filters with
+  ginkgo and checks that each labelled `cmd/coach` spec runs in exactly one.
+  Each shard runs its specs under
   the ginkgo CLI that `go.mod` pins as a tool (`go tool ginkgo`), with `-p`,
   which takes its process count from `GOMAXPROCS` (all of it up to 4, one
   fewer above), so it follows the runner's CPUs and any cgroup limit. In a single process each spec, which starts
