@@ -232,3 +232,29 @@ func keptMissing(w *walker) KeptMissing {
 	}
 	return kept
 }
+
+// MarksIncomplete reports whether a notice of code marks the run incomplete, and whether code is one the library gives.
+func MarksIncomplete(code NoticeCode) (incomplete, known bool) {
+	incomplete, known = noticeMarksIncomplete[code]
+	return incomplete, known
+}
+
+// The bounds on a finding's strings, which the report's JSON Schema repeats.
+const (
+	MaxRuleTextBytes       = maxRuleTextBytes
+	MaxRepositoryTextBytes = maxRepositoryTextBytes
+	MaxRuleIDBytes         = maxRuleIDBytes
+	EdgeTypeHardImport     = edgeTypeHardImport
+)
+
+var (
+	WellFormedRuleID = wellFormedRuleID
+	ValidFindingPath = validFindingPath
+	// ContractBreaks names the report fields of a custom rule's finding that break the finding contract.
+	ContractBreaks = contractBreaks
+)
+
+// IgnoreSourceNames are the values inputs.ignore_sources can hold.
+func IgnoreSourceNames() []string {
+	return []string{ignoreSourceGitignoreFiles, ignoreSourceInfoExclude, ignoreSourceGlobalExcludes, ignoreSourceCallerMatcher}
+}

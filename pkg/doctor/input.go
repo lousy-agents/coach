@@ -32,7 +32,8 @@ type Input struct {
 // nil content is not given, and any other slice, an empty one included, is. Disable with anything else, or a Matcher
 // with exclude content, which only the built-in matcher reads, is refused with ErrInvalidInput. Ignored agent files,
 // including local-only ones such as CLAUDE.local.md and .claude/settings.local.json, are reported with an
-// ignored-agent-file notice and not checked; to have them checked, pass Disable, or a Matcher that admits them.
+// ignored-agent-file notice and not checked; to have them checked, pass Disable, or a Matcher that admits them. Before
+// the first release, a file that an agent loads by name will be checked by default (issue 1462).
 type IgnoreInput struct {
 	// Disable turns git-ignore filtering off: no .gitignore is read and every file is admitted.
 	Disable bool
@@ -62,7 +63,7 @@ type IgnoreInput struct {
 // max_references counts, so keep Ignored cheap.
 //
 // A path is never ".", empty, absolute or above the root, never ends in "/", and is always valid UTF-8 with no NUL
-// byte. Ignored must be pure: equal inputs give equal answers (DR-3). A Matcher that panics ends the run with
+// byte. Ignored must be pure: equal inputs give equal answers. A Matcher that panics ends the run with
 // ErrInvalidInput.
 type IgnoreMatcher interface {
 	Ignored(path string, isDir bool) bool
@@ -99,12 +100,12 @@ type Limits struct {
 	// entry, compactly, in path order. Each entry costs about its path and values again in the report, links to one file
 	// included, so hooks on a tight budget may lower this. The entry that would pass it and every one after it are
 	// written with no values and left_out set, with one limit-reached notice that marks the run incomplete; the walk
-	// and the checks go on (consensus panel round 11, Q22).
+	// and the checks go on.
 	MaxApplyToBytes int64 `json:"max_apply_to_bytes"`
 	// MaxRelatedLocations is how many other paths at which Claude Code loads the same file one finding lists in
 	// related_locations (16). They are ways that one file is reached, not other things to fix, so the rest are counted
-	// in the finding's related_locations_left_out and the run stays complete. The report grows linearly with it
-	// (consensus panel round 14, Q28). It caps a custom finding's related_locations the same way.
+	// in the finding's related_locations_left_out and the run stays complete. The report grows linearly with it. It caps
+	// a custom finding's related_locations the same way.
 	MaxRelatedLocations int `json:"max_related_locations"`
 	// MaxFindingsPerRule is how many findings one custom rule, or doctor/broken-reference, may add to the report
 	// (1,000). The rule's findings that meet the contract are kept in the report's order up to it, and the rest are

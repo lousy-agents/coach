@@ -6,11 +6,12 @@ import "slices"
 // a slice, so == cannot compare two notices: compare them with reflect.DeepEqual or slices.ContainsFunc, and do not use
 // one as a map key.
 type Notice struct {
-	// Code names what happened. Each code has one fixed Incomplete value.
+	// Code names what happened. In this version each code has one Incomplete value. Read Incomplete
+	// rather than infer it from the code, because a later version can decide it case by case.
 	Code NoticeCode `json:"code"`
 	// Path is repo-relative, or the folder where the run stopped.
 	Path string `json:"path"`
-	// Incomplete is fixed per code: whether a notice of this code marks the run incomplete.
+	// Incomplete is whether this notice marks the run incomplete.
 	Incomplete bool `json:"incomplete"`
 	// Detail holds structured fields for the code. It never holds error text from the file system, the operating
 	// system or the caller, which differs between machines, and never a symbolic link's text, which can name a host
@@ -45,7 +46,7 @@ type NoticeDetail struct {
 	Fix string `json:"fix,omitempty"`
 }
 
-// NoticeCode names the kind of a notice. docs/doctor/spec.md lists each code with its fixed Incomplete value.
+// NoticeCode names the kind of a notice. docs/doctor/spec.md lists each code with its Incomplete value in this version.
 type NoticeCode string
 
 const (
@@ -60,7 +61,8 @@ const (
 	// Reasons: permission, not_exist, invalid, closed, other, not_regular.
 	NoticeUnreadableFile NoticeCode = "unreadable-file"
 	// NoticeSymlinkOutsideRoot marks a symbolic link whose target is outside the tree. The run never reads the
-	// target, and the notice does not mark the run incomplete. Reasons: absolute, above_root.
+	// target, and the notice does not mark the run incomplete. Reasons: absolute, above_root. Before the first release,
+	// a link at a file that an agent loads will mark it incomplete (issue 1462).
 	NoticeSymlinkOutsideRoot NoticeCode = "symlink-outside-root"
 	// NoticeSymlinkUnresolved marks a symbolic link the run could not follow where that leaves a check undecided: at
 	// an agent file's path, at or above a catalog path or a harness's directory indicator, or at a subdirectory's own
@@ -83,7 +85,8 @@ const (
 	// incomplete.
 	NoticeNameNotUTF8 NoticeCode = "name-not-utf8"
 	// NoticeIgnoredAgentFile marks an agent file, or a folder at or above an agent location, that an ignore rule
-	// skips. The run does not read it, on purpose, so the notice does not mark the run incomplete.
+	// skips. The run does not read it, on purpose, so the notice does not mark the run incomplete. Before the first
+	// release, a file that an agent loads by name will be read all the same (issue 1462).
 	NoticeIgnoredAgentFile NoticeCode = "ignored-agent-file"
 	// NoticeIgnoreFileNotApplied marks a .gitignore, or a .gitmodules a missing target made the run read, that applies
 	// nothing, as in git: reason symlink for a symbolic link of that name, which git 2.32 and later refuse to follow. Every clone of the

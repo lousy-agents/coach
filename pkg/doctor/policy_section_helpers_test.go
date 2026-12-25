@@ -43,3 +43,16 @@ func firstTableCell(line string) string {
 	}
 	return cells[1]
 }
+
+// policyPromises maps each surface in the policy's table of promises to what it is stable across.
+func policyPromises(policy string) map[string]string {
+	_, section, _ := strings.Cut(policy, "\n## What stays stable\n")
+	section, _, _ = strings.Cut(section, "\n## ")
+	promises := map[string]string{}
+	for _, line := range strings.Split(section, "\n") {
+		if cells := strings.Split(line, "|"); len(cells) == 5 {
+			promises[strings.TrimSpace(cells[1])] = strings.TrimSpace(cells[2])
+		}
+	}
+	return promises
+}

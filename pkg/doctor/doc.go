@@ -1,14 +1,143 @@
-// Package doctor checks a repository's AI coding agent setup (CLAUDE.md, AGENTS.md,
-// .github/copilot-instructions.md, and the imports and links between them) and returns a report another program or
-// agent can act on.
+// Package doctor checks a repository's AI coding agent setup (CLAUDE.md, AGENTS.md, .github/copilot-instructions.md,
+// and the imports and links between them) and returns a report another program or agent can act on.
 //
-// This version checks the Claude @imports of Claude Code's memory files and of the AGENTS.md files it reads by
-// default, the relative links in every instruction file, and whether each harness in use has its instruction files. An
-// agent file the import checks do not read, such as a Claude skill or an AGENTS.md Claude Code does not read, comes
-// back with a check-failed notice, so its tree is incomplete. Read Report.Complete before trusting an empty list of findings, in this version and every
-// later one.
+// Claude Code, GitHub Copilot, OpenAI Codex and other coding agents load these files as instructions. When one of them
+// imports a file that is not there, or links to one that moved, the agent works without that part and nothing says so.
+// Run finds such problems, and says where each one is and how to fix it.
 //
-// It reads only the file system the caller passes in [Input]: no environment variable, home folder, git config,
-// clock, randomness, network, process or real disk. To check a directory on disk, open it with the osfs subpackage,
-// which confines every read to that directory.
+// # Quick start
+//
+// Open the repository with the osfs subpackage and pass it to [Run]:
+//
+//	repository, err := osfs.Open(".")
+//	if err != nil {
+//		return err
+//	}
+//	defer repository.Close()
+//	report, err := doctor.Run(ctx, doctor.Input{FS: repository})
+//
+// Run needs no configuration, no git binary and no network. It reads only the file system you pass: no environment
+// variable, home folder, git config or clock. So the same files give the same report on every machine. osfs keeps every
+// read inside the folder you open, even when the repository holds symbolic links that lead out of it. Use it for a
+// checkout you do not trust; [os.DirFS] follows such links.
+//
+// # What it checks
+//
+// Each rule has a reference entry that says what it checks, why it matters and how to fix what it finds. One rule is
+// blocking, which means that it is meant to fail a build or stop an agent:
+//
+//   - [doctor/malformed-claude-import]: a Claude Code @import of a file that does not exist, when the text is clearly a
+//     path. In a list item or a sentence, that takes ./ or ../ in front. Blocking.
+//   - [doctor/unread-claude-import]: an @import of a folder, a file that is too large, or one that cannot be read.
+//   - [doctor/external-claude-import]: an @import of a file outside the repository.
+//   - [doctor/too-deep-claude-import]: an @import past the four levels that Claude Code follows.
+//   - [doctor/missing-claude-md]: the repository uses Claude Code and gives it no instructions.
+//   - [doctor/missing-copilot-instructions]: the repository uses GitHub Copilot and has no
+//     .github/copilot-instructions.md.
+//   - [doctor/missing-agents-md]: the repository uses OpenAI Codex and has no AGENTS.md at its root.
+//   - [doctor/broken-reference]: a relative link in an instruction file that leads nowhere.
+//
+// To add a check of your own, implement [Rule] and pass it in Input.Rules.
+//
+// # Reading the report
+//
+// Report.Findings lists what to fix, the most important first. A program that fails on findings should fail on those
+// with Blocking set. Finding.Subject and Finding.Evidence hold text copied from the repository, and every path is the
+// repository's own too. If you pass them to an agent, quote them and say that they are data, as the steering example
+// does, because anyone who can change the repository can write instructions there.
+//
+// An empty list of findings means all clear only when Report.Complete is true. Report.Notices says which files were not
+// checked, and why. Some things are left out by design and get no notice: folders such as node_modules, links nested more
+// than 32 levels deep, and text that may not be an import, as the entry on [doctor/malformed-claude-import] explains.
+//
+// In this version, Complete is false for most repositories whose agent setup is more than CLAUDE.md files and Claude
+// Code rules. The import rules do not read Claude Code's settings, hooks, skills, commands and subagents, the files of
+// other harnesses, or an AGENTS.md that Claude Code does not load by itself: one beside a CLAUDE.md, or in a repository
+// where nothing else belongs to Claude Code. When a file that Claude Code loads imports one of these, the rules do read
+// it there. But each still gets a notice with code check-failed and reason checks_not_implemented, which makes the report
+// incomplete. That reason will go away before the first release.
+//
+// A report encodes to JSON with [encoding/json]. Its JSON Schema is the file schemas/<spec_version>/report.schema.json,
+// beside this package's source, in the folder for the report's own spec version.
+//
+// # What it cannot do yet
+//
+// Every run checks the whole repository. Run refuses Input.Paths, which will limit a run to some files, and there is no
+// way yet to check an edit before it is written to disk. The hook example shows what a Claude Code hook can do today.
+//
+// The tests run on Linux. The handling of Windows file names is tested against a simulation, not on Windows.
+//
+// # What will change before the first release
+//
+// Doctor is meant to read instruction files as the coding agents do. In this version it does not in these places, and
+// the [compatibility policy] says for each what will change, with a link to its issue:
+//
+//   - An @import of a missing file in a list item or a sentence, or after four spaces, is reported only with ./ or ../ in
+//     front, and so is one with a comma or full stop after it.
+//   - An @import in an HTML comment or in other HTML is read as if it were plain text.
+//   - An @import with ./ or ../ in front that ends in a #section is reported as missing, and blocks, although Claude Code
+//     loads the file.
+//   - An @import of a file outside the repository leaves Report.Complete true.
+//   - The imports of an AGENTS.md are not checked when nothing else in the repository belongs to Claude Code.
+//   - A file that .gitignore leaves out is not checked, even when an agent loads it, as Claude Code does CLAUDE.local.md.
+//   - An instruction file that is a link to a place outside the repository is not read, and Report.Complete can still be
+//     true.
+//   - The claudeMdExcludes setting of Claude Code is not applied.
+//   - An import past the four levels does not block.
+//   - Valid YAML frontmatter that this version cannot read makes a report incomplete.
+//
+// # Glossary
+//
+//   - admitted file: a file the run looked at. Files that .gitignore leaves out, and files in folders such as
+//     node_modules, are not admitted.
+//   - agent file: a file that some coding agent uses, such as CLAUDE.md, .claude/settings.json or a skill.
+//   - applyTo: the frontmatter key that says which files a GitHub Copilot instruction file is for. Facts.ApplyTo lists the
+//     values.
+//   - basis: how a rule reached a finding. A deterministic one follows from exact syntax and the files that are there; a
+//     heuristic one is a judgment that can be wrong, so read the place before you change it.
+//   - blocking: the finding is meant to fail a build or stop an agent. It is a recommendation; your program decides.
+//   - complete: every check could decide its result. When a report is not complete, IncompleteCauses counts the reasons.
+//   - confidence: how sure a rule is that a finding is right.
+//   - edge: one Claude Code @import, from the file that holds it to the file it names. Facts.Edges lists them.
+//   - evidence: the text in the repository that a rule matched.
+//   - external import: an @import that leads outside the repository, such as @~/notes.md. The run never reads its target.
+//   - facts: what the run learned about the repository, whether or not something is wrong.
+//   - finding: one thing to fix, in one place.
+//   - fingerprint: a name for a finding that stays the same when the lines around it move. Compare fingerprints to tell
+//     new findings from old ones.
+//   - hard import: the type of every edge in this version: Claude Code's @path syntax, which loads the whole file.
+//   - harness: a coding agent program that loads such files, such as Claude Code, GitHub Copilot or OpenAI Codex.
+//   - hop: one step from a file to a file it imports. Claude Code follows four.
+//   - in use: a harness is in use when the repository holds a file that belongs to it alone. AGENTS.md, which many
+//     harnesses read, puts none in use.
+//   - instruction file: an agent file written as instructions, such as CLAUDE.md, AGENTS.md or
+//     .github/copilot-instructions.md.
+//   - link facts: what the file system says about where symbolic links lead. Inputs.LinkFacts is false when it cannot
+//     say, and links are then left unchecked.
+//   - memory file: Claude Code's name for the instruction files it loads itself: CLAUDE.md, CLAUDE.local.md and the rules
+//     in .claude/rules.
+//   - notice: something the run could not read, chose not to read, or cut off. It is not a problem to fix by itself.
+//   - overlay: edits that are not on disk yet, shown to a run as if they were. Inputs.Overlay is always false in this
+//     version.
+//   - scope: the part of the repository a run covered. In this version it is always all of it.
+//   - scoped run: a run limited to some files. This version has none.
+//   - spec version: the version of the rules and of the report's shape, in Report.SpecVersion.
+//   - subject: the thing at fault, such as the path that an import names.
+//
+// # Compatibility
+//
+// The package is pre-1.0, so a release may change anything here; its release notes say what changed. The
+// [compatibility policy] says what stays stable after that, and the [specification] gives the exact rules behind every
+// finding and notice.
+//
+// [doctor/malformed-claude-import]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/malformed-claude-import.md
+// [doctor/unread-claude-import]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/unread-claude-import.md
+// [doctor/external-claude-import]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/external-claude-import.md
+// [doctor/too-deep-claude-import]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/too-deep-claude-import.md
+// [doctor/missing-claude-md]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/missing-claude-md.md
+// [doctor/missing-copilot-instructions]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/missing-copilot-instructions.md
+// [doctor/missing-agents-md]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/missing-agents-md.md
+// [doctor/broken-reference]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/broken-reference.md
+// [compatibility policy]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/compatibility.md
+// [specification]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/spec.md
 package doctor
