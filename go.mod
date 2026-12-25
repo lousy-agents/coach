@@ -15,7 +15,7 @@ require (
 	github.com/jackc/pgx/v5 v5.14.0
 	github.com/odvcencio/gotreesitter v0.59.0
 	github.com/onsi/ginkgo/v2 v2.40.2
-	github.com/onsi/gomega v1.47.4
+	github.com/onsi/gomega v1.47.5
 	github.com/redis/go-redis/v9 v9.24.1
 	go.yaml.in/yaml/v4 v4.0.0
 	golang.org/x/mod v0.44.0
