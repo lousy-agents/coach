@@ -1,0 +1,7 @@
+{
+  "description": "Each source doctor/broken-reference reads (AC-10.1), one target that exists and one that does not: a Markdown link, an image, and the frontmatter keys see, references and requires, as a string, a flow list and a block list. Five findings, medium and non-blocking, in line order; the run is complete.",
+  "min_spec_version": "0.8.0",
+  "input": {
+    "list_files": true
+  }
+}

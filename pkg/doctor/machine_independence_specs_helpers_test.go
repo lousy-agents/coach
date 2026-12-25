@@ -121,8 +121,8 @@ func skipOrFailListable() {
 	Skip("this process lists a mode 000 directory, as root does, so the refusal cannot be made; `mise run acceptance-ci-env` runs it as non-root")
 }
 
-// backslashSpec checks that a backslash in an import is part of the name, and a backslash before a space is a space
-// (audit item 9).
+// backslashSpec checks that a backslash in an import or a Markdown link is part of the name, and that a backslash before
+// a space in an import is a space (audit item 9, #1432).
 func backslashSpec() func(checker) {
 	isolateHome()
 	plain := newScriptedRepo().commit(backslashTree(false)).checkout(false, "first", "repo")
@@ -132,7 +132,10 @@ func backslashSpec() func(checker) {
 
 		Expect(report.edgeTo(`docs\a.md`)).To(Equal([2]string{"missing-target", ""}), "a backslash in an import is read as a separator")
 		Expect(report.edgeTo("Design Docs/x.md")).To(Equal([2]string{"ok", "Design Docs/x.md"}), "an escaped space in an import is not read as a space")
-		Expect(reportOf(check(literal)).edgeTo(`docs\a.md`)).To(Equal([2]string{"ok", `docs\a.md`}), "an import of a file named with a backslash does not find it")
+		Expect(report.brokenReferences()).To(Equal([]placedReference{{path: "CLAUDE.md", line: 3, target: `docs\a.md`}}), "a backslash in a link is read as a separator")
+		found := reportOf(check(literal))
+		Expect(found.edgeTo(`docs\a.md`)).To(Equal([2]string{"ok", `docs\a.md`}), "an import of a file named with a backslash does not find it")
+		Expect(found.brokenReferences()).To(BeEmpty(), "a link to a file named with a backslash does not find it")
 	}
 }
 
@@ -151,6 +154,7 @@ func lineEndingsSpec() func(checker) {
 		want := check(plain)
 
 		Expect(reportOf(want).edgeTo("docs/missing.md")).To(Equal([2]string{"missing-target", ""}), "the LF checkout gives the comparison no finding to place")
+		Expect(reportOf(want).brokenReferences()).To(HaveLen(3), "the LF checkout gives the comparison no broken reference to place")
 		Expect(check(crlf)).To(Equal(want), "a checkout with CRLF line endings gives another report than one with LF")
 		Expect(check(bomLF)).To(Equal(want), "files that start with a BOM give another report than files without one")
 		Expect(check(bomCRLF)).To(Equal(want), "files with a BOM and CRLF line endings give another report than LF files without one")

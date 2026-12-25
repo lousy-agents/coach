@@ -16,7 +16,7 @@ var fmtFormatters = map[string]bool{
 var specDecoderFiles = map[string]bool{
 	"spec_catalog.go": true, "spec_catalog_location.go": true, "spec_check_methods.go": true, "spec_criteria.go": true,
 	"spec_files.go": true, "spec_harnesses.go": true, "spec_requirements.go": true, "spec_strict_json.go": true,
-	"spec_version.go": true, "spec_walk.go": true, "spec_check_args.go": true, "spec_json_keys.go": true,
+	"spec_version.go": true, "spec_walk.go": true, "spec_check_args.go": true, "spec_reference_args.go": true, "spec_json_keys.go": true,
 	"spec_source.go": true,
 }
 

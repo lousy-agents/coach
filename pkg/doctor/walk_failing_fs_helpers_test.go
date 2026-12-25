@@ -2,12 +2,17 @@ package doctor_test
 
 import (
 	"io/fs"
-	"testing/fstest"
 )
+
+// linkReadingFS is what a run asks of a caller's FS that can read links: fstest.MapFS, osfs and the wrappers of either.
+type linkReadingFS interface {
+	fs.ReadDirFS
+	fs.ReadLinkFS
+}
 
 // failingPathsFS fails every access to a named path with its error, and reads every other path from the tree.
 type failingPathsFS struct {
-	tree    fstest.MapFS
+	tree    linkReadingFS
 	failing map[string]error
 }
 

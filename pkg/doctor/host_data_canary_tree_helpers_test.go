@@ -76,6 +76,25 @@ func canaryImportTree() fstest.MapFS {
 	}
 }
 
+// canaryReferenceTree holds an AGENTS.md that links to a missing file, a dangling link, a link out of the root, a file the
+// canary FS fails to look at, a missing file beside a .gitignore it fails to open, and, through a link whose text holds
+// the canary on the way, a file that is there; a .gitmodules whose comment holds the canary; and a CLAUDE.md that is a
+// link through the canary to a file with a broken link of its own.
+func canaryReferenceTree() fstest.MapFS {
+	return fstest.MapFS{
+		"AGENTS.md":                        {Data: []byte("---\nsee: gone.md\n---\n[a](dangling.md) [b](out/x.md) [c](docs/locked.md) [d](other/x.md) [e](via/a.md)\n")},
+		"dangling.md":                      link(canary + "-missing"),
+		"out":                              link("../" + canary),
+		"via":                              link("node_modules/" + canary + "/../../docs"),
+		"docs/a.md":                        {},
+		"docs/memory.md":                   {Data: []byte("[a](lost.md)\n")},
+		"CLAUDE.md":                        link("node_modules/" + canary + "/../../docs/memory.md"),
+		"other/.gitignore":                 {Data: []byte("*.log\n")},
+		"node_modules/" + canary + "/keep": {},
+		".gitmodules":                      {Data: []byte("# " + canary + "\n[submodule \"a\"]\n\tpath = vendor/a\n")},
+	}
+}
+
 // canaryFailing fails the listing of locked, reading one link's text, one Lstat, opening, statting, reading and closing
 // agent files, and opening a .gitignore, each with an error that holds the canary.
 var canaryFailing = map[string]bool{

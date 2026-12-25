@@ -1,0 +1,10 @@
+{
+  "description": "Three files with two references each and max_references 3. The count goes file by file in path order, AGENTS.md first though Claude Code's import checks read CLAUDE.md before it, so AGENTS.md's two and CLAUDE.md's first are checked, one limit-reached notice is at CLAUDE.md, and nothing of docs/CLAUDE.md is. A web address counts. AGENTS.md keeps its check-failed notice (#1427).",
+  "min_spec_version": "0.8.0",
+  "input": {
+    "limits": {
+      "max_references": 3
+    },
+    "list_files": true
+  }
+}

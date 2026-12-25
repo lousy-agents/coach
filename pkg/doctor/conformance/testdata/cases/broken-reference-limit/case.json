@@ -1,0 +1,10 @@
+{
+  "description": "Three broken links with max_findings_per_rule 2: the first two by location are kept, and one limit-reached notice at . names the rule and counts the one left out, so the run is incomplete.",
+  "min_spec_version": "0.8.0",
+  "input": {
+    "limits": {
+      "max_findings_per_rule": 2
+    },
+    "list_files": true
+  }
+}

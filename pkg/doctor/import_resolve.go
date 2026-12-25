@@ -14,6 +14,11 @@ type importTarget struct {
 	// failure is the notice an unreadable target gets where its lookup failed, so the run is incomplete: what is
 	// there, and its own imports, went unchecked (review round 1, M1).
 	failure Notice
+	// missing is where a missing target would be: the real path of the last folder along it, and the names below that. It
+	// is empty when a name along the way is no file name, or lies below a file.
+	missing string
+	// nameTooLong marks an unreadable target that an FS refused because of a name's length; missing is set for it too.
+	nameTooLong bool
 }
 
 // resolveImportTarget resolves target, an import's unescaped path, from dir, the real folder of the file that holds
@@ -43,8 +48,15 @@ func (w *walker) resolveImportTarget(dir, target string) (importTarget, bool) {
 		return importTarget{}, false
 	}
 	found := importTargetOf(r.answer, r.hops > 0)
-	if found.status == EdgeUnreadable && r.failed != "" {
+	switch {
+	case r.failed == "":
+	case found.status == EdgeUnreadable:
 		found.failure = newNotice(r.failedCode, r.failed, reasonDetail(r.answer.reason))
+		if r.nameTooLong {
+			found.nameTooLong, found.missing = true, r.missingPath()
+		}
+	case r.answer.reason == ReasonNotExist:
+		found.missing = r.missingPath()
 	}
 	return found, true
 }

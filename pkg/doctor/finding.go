@@ -41,8 +41,8 @@ type Finding struct {
 	// as its Problem is.
 	Remediation string `json:"remediation"`
 	// RelatedLocations lists every other location when a finding aggregates several. For a Claude import rule they
-	// are the other paths at which Claude Code loads the same file, one thing to fix, in path order, at most
-	// Limits.MaxRelatedLocations of them.
+	// are the other paths at which Claude Code loads the same file, and for doctor/broken-reference the other
+	// instruction paths that lead to it: one thing to fix, in path order, at most Limits.MaxRelatedLocations of them.
 	RelatedLocations []Location `json:"related_locations,omitempty"`
 	// RelatedLocationsLeftOut counts the other load paths of the same file past Limits.MaxRelatedLocations, which
 	// RelatedLocations leaves out; 0 when it lists them all. The run stays complete (consensus panel round 14, Q28).

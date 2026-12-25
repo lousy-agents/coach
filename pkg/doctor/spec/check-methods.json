@@ -1,6 +1,10 @@
 {
   "check_methods": [
     {
+      "name": "inventory.brokenReference",
+      "description": "Finds each inline Markdown link, and each frontmatter see, references or requires value, whose relative target names nothing in the tree, in the Markdown instruction files whose format is one of check_args.instruction_formats. A value counts when it reads as a path: it holds a / or ends in an extension with a letter, holds no glob character, comma or whitespace, and does not start with @. A target in a code span, a fenced or indented block, a pre, script, style or textarea block or an HTML comment, one that is only a fragment or query, one with a scheme, an absolute or ~/ path, one outside the tree, one with a ${...} or {{...}} placeholder, one an ignore rule matches or a folder whose whole content one matches, one in a folder the walk skips by name and one in a submodule are not findings."
+    },
+    {
       "name": "inventory.edgePresent",
       "description": "Finds each malformed edge of check_args.edge_type in a file of check_args.from_harness whose reason is one of check_args.malformed_reasons, wherever the edge points. An edge with no reason counts as missing-target."
     },

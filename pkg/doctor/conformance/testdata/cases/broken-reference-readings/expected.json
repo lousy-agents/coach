@@ -1,0 +1,189 @@
+{
+  "spec_version": "0.8.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": true,
+  "incomplete_causes": [],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [
+    {
+      "rule_id": "doctor/broken-reference",
+      "rule_version": 1,
+      "id": "doctor/broken-reference:CLAUDE.md:2:31",
+      "fingerprint": "27c0da71438e96ed144c818f811acf7a",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "medium",
+      "basis": "heuristic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 2,
+        "end_line": 2,
+        "start_column": 31,
+        "end_column": 43
+      },
+      "subject": {
+        "text": "docs/gone.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "docs/gone.md",
+        "truncated": false
+      },
+      "problem": "This frontmatter value names a path that does not exist in the repository, so an agent that follows it finds nothing.",
+      "remediation": "Doctor cannot tell whether the target moved, was never added or is only an example. If it moved, correct the path, which is read from the folder of the file that holds the value; if it was never added, create it; if it is gone or only an example, remove the value.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/broken-reference",
+      "rule_version": 1,
+      "id": "doctor/broken-reference:CLAUDE.md:6:5",
+      "fingerprint": "152da38712bb75f72bb00ba7f5bab672",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "medium",
+      "basis": "heuristic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 6,
+        "end_line": 6,
+        "start_column": 5,
+        "end_column": 17
+      },
+      "subject": {
+        "text": "docs/b.md:12",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "[7](docs/b.md:12)",
+        "truncated": false
+      },
+      "problem": "This link names a path that does not exist in the repository, so an agent that follows it finds nothing.",
+      "remediation": "Doctor cannot tell whether the target moved, was never added or is only an example. If it moved, correct the path, which is read from the folder of the file that holds the link; if it was never added, create it; if it is gone, remove the link; if it is an example, put it in a code span.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/broken-reference",
+      "rule_version": 1,
+      "id": "doctor/broken-reference:CLAUDE.md:7:5",
+      "fingerprint": "6d4116681d105db288243eefdfe80ff6",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "medium",
+      "basis": "heuristic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 7,
+        "end_line": 7,
+        "start_column": 5,
+        "end_column": 22
+      },
+      "subject": {
+        "text": "nope/../docs/b.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "[8](nope/../docs/b.md)",
+        "truncated": false
+      },
+      "problem": "This link names a path that does not exist in the repository, so an agent that follows it finds nothing.",
+      "remediation": "Doctor cannot tell whether the target moved, was never added or is only an example. If it moved, correct the path, which is read from the folder of the file that holds the link; if it was never added, create it; if it is gone, remove the link; if it is an example, put it in a code span.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/broken-reference",
+      "rule_version": 1,
+      "id": "doctor/broken-reference:CLAUDE.md:8:5",
+      "fingerprint": "bf0b64e5453162928eeb01dadb044c20",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "medium",
+      "basis": "heuristic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 8,
+        "end_line": 8,
+        "start_column": 5,
+        "end_column": 20
+      },
+      "subject": {
+        "text": "docs/Q&amp;A.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "[9](docs/Q&amp;A.md)",
+        "truncated": false
+      },
+      "problem": "This link names a path that does not exist in the repository, so an agent that follows it finds nothing.",
+      "remediation": "Doctor cannot tell whether the target moved, was never added or is only an example. If it moved, correct the path, which is read from the folder of the file that holds the link; if it was never added, create it; if it is gone, remove the link; if it is an example, put it in a code span.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/broken-reference",
+      "rule_version": 1,
+      "id": "doctor/broken-reference:CLAUDE.md:9:6",
+      "fingerprint": "ff94c54b8622cabc98361d2a072d5c6b",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "medium",
+      "basis": "heuristic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 9,
+        "end_line": 9,
+        "start_column": 6,
+        "end_column": 16
+      },
+      "subject": {
+        "text": "docs\\/b.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "[10](docs\\/b.md)",
+        "truncated": false
+      },
+      "problem": "This link names a path that does not exist in the repository, so an agent that follows it finds nothing.",
+      "remediation": "Doctor cannot tell whether the target moved, was never added or is only an example. If it moved, correct the path, which is read from the folder of the file that holds the link; if it was never added, create it; if it is gone, remove the link; if it is an example, put it in a code span.",
+      "related_locations_left_out": 0
+    }
+  ],
+  "notices": [],
+  "facts": {
+    "agent_files": [
+      "CLAUDE.md"
+    ],
+    "file_count": 3,
+    "files": [
+      "CLAUDE.md",
+      "docs/R&D.md",
+      "docs/a.md"
+    ],
+    "apply_to": [],
+    "edges": []
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304,
+      "max_apply_to_bytes": 1048576,
+      "max_related_locations": 16,
+      "max_findings_per_rule": 1000,
+      "max_references": 100000
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}

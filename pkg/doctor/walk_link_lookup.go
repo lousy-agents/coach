@@ -13,24 +13,16 @@ import (
 // made (refuseName). A resolution stops, as too_long, at a folder more than maxLinkTargetDepth below the root, so
 // no path it asks an FS about is longer than that (review rounds 3 and 4, R3-H2, R4-M1).
 func (r *linkResolution) lookAt(segment string) {
-	node, named := r.w.paths.lastChild(r.at, segment)
-	if !named {
-		if !utf8.ValidString(segment) {
-			r.refuseName()
-			return
-		}
-		node = r.w.paths.child(r.at, segment)
+	node, numbered := r.numbered(segment)
+	if !numbered {
+		return
 	}
 	fact, ok := r.w.nodeFact(node)
 	switch {
 	case !ok:
 		r.stop()
 	case fact.reason != "":
-		code := NoticeUnreadableDirectory
-		if r.atEnd() {
-			code = NoticeUnreadableFile
-		}
-		r.fail(fact.reason, r.w.paths.nodes[node].path, code)
+		r.failLookup(fact, r.w.paths.nodes[node].path, segment)
 	case fact.mode&fs.ModeSymlink != 0:
 		r.follow(r.w.paths.nodes[node].path)
 	case fact.mode.IsDir() && r.w.paths.nodes[node].depth > maxLinkTargetDepth:
@@ -40,9 +32,19 @@ func (r *linkResolution) lookAt(segment string) {
 	}
 }
 
+// failLookup ends the resolution at path, whose last name is segment and which could not be looked at, as fact says.
+func (r *linkResolution) failLookup(fact pathFact, path, segment string) {
+	code := NoticeUnreadableDirectory
+	if r.atEnd() {
+		code = NoticeUnreadableFile
+	}
+	r.fail(fact.reason, path, code)
+	r.nameTooLong = fact.refusedAsTooLong(segment)
+}
+
 // lookUp returns what the walk knows about a real path, asking the FS with Lstat only the first time, or, over an FS
-// that cannot read symbolic links, the listing of its folder. A FileInfo the
-// FS returns with no error and no value is invalid.
+// that cannot read symbolic links, the listing of its folder. It remembers a bounded number of paths with nothing there
+// (missingMemory). A FileInfo the FS returns with no error and no value is invalid.
 func (w *walker) lookUp(real string) (pathFact, bool) {
 	if fact, found := w.known[real]; found {
 		return fact, true
@@ -54,7 +56,7 @@ func (w *walker) lookUp(real string) (pathFact, bool) {
 	if !w.fsCall(func() { fact = lstatFact(w.links, real) }) {
 		return pathFact{}, false
 	}
-	w.known[real] = fact
+	w.noteFact(real, fact)
 	return fact, true
 }
 

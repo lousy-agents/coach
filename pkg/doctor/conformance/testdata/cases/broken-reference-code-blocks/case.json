@@ -1,0 +1,7 @@
+{
+  "description": "Links in code and comments, however they are written, give nothing: a fence under a numbered step, one on a bullet's own line and closed by a longer one, one in a block quote, an indented block, a <pre> block, a code span in two backticks, one over two lines, a comment that holds a backtick, a line indented by four spaces after the text that follows a comment, and a line in 33 block quotes. Beside them four links are text and broken: a step's second paragraph, which four spaces do not make code, text after a comment, the text after a <div>, and a line in 32 block quotes.",
+  "min_spec_version": "0.8.0",
+  "input": {
+    "list_files": true
+  }
+}

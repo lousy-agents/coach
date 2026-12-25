@@ -1,8 +1,6 @@
 package doctor
 
-import (
-	"bytes"
-)
+import "bytes"
 
 // importToken is one Claude @import in a file's text, with the BOM dropped: text[start:end] runs from its @ to the end
 // of its path, which path holds as written, escaped spaces included, copied so the token never keeps the file's bytes.
@@ -36,7 +34,7 @@ const maxImportTargetBytes = 4096
 // whitespace that is not an escaped space, outside fenced blocks and code spans, and not quoted. It keeps at most
 // maxTokens tokens. It calls tick as it scans, and stops, with finished false, when tick returns false.
 func findImportTokens(text []byte, maxTokens int, tick func() bool) importTokens {
-	scan := tokenScan{text: text, tick: tick}
+	scan := tokenScan{lineCursor: newLineCursor(text), workMeter: workMeter{tick: tick}}
 	code, ok := findCodeRegions(text, scan.charge)
 	if !ok {
 		return importTokens{}
@@ -48,33 +46,14 @@ func findImportTokens(text []byte, maxTokens int, tick func() bool) importTokens
 // tokenScan finds tokens in increasing order, so the code regions and the line count each move forward only and the
 // whole scan reads each byte a fixed number of times.
 type tokenScan struct {
-	text      []byte
-	tick      func() bool
-	charged   int
-	code      []codeRegion
-	region    int
-	line      int
-	lineStart int
-	countedTo int
-	stopped   bool
-}
-
-// charge counts n bytes of scanning, one step for each readBytesPerCharge, and reports whether the scan may go on.
-func (s *tokenScan) charge(n int) bool {
-	s.charged += n
-	for s.charged >= readBytesPerCharge {
-		s.charged -= readBytesPerCharge
-		if !s.tick() {
-			s.stopped = true
-			return false
-		}
-	}
-	return !s.stopped
+	lineCursor
+	workMeter
+	code   []codeRegion
+	region int
 }
 
 func (s *tokenScan) tokens(maxTokens int) importTokens {
 	found := importTokens{tokens: []importToken{}}
-	s.line = 1
 	for from := 0; from < len(s.text); {
 		at := bytes.IndexByte(s.text[from:], '@')
 		if at < 0 {

@@ -36,15 +36,34 @@ func newBuiltinIgnore(in IgnoreInput, step func() bool) builtinIgnore {
 // folders above path, which the walk never enters once one is ignored. tried counts each pattern tried and reports
 // whether the walk may go on.
 func (b builtinIgnore) ignored(frames ignoreFrames, path string, isDir bool, tried func() bool) bool {
+	p, found := b.lastMatch(frames, path, isDir, tried)
+	return found && !p.negative
+}
+
+// decidingPattern is the pattern that decides a path, and the rank of its file, which is higher for one that git reads
+// before another.
+type decidingPattern struct {
+	ignorePattern
+	rank int
+}
+
+// outranks reports a pattern that git goes by where other matches too: one of a file that ranks higher, or a later one
+// of the same file.
+func (p decidingPattern) outranks(other decidingPattern) bool {
+	return p.rank > other.rank || p.rank == other.rank && p.off > other.off
+}
+
+// lastMatch returns the pattern that decides path, and false when none matches it.
+func (b builtinIgnore) lastMatch(frames ignoreFrames, path string, isDir bool, tried func() bool) (decidingPattern, bool) {
 	for i := len(frames) - 1; i >= 0; i-- {
 		if p, found := frames[i].lastMatch(path, isDir, tried); found {
-			return !p.negative
+			return decidingPattern{ignorePattern: p, rank: i}, true
 		}
 	}
-	for _, list := range b.excludes {
+	for i, list := range b.excludes {
 		if p, found := list.lastMatch(path, isDir, tried); found {
-			return !p.negative
+			return decidingPattern{ignorePattern: p, rank: -1 - i}, true
 		}
 	}
-	return false
+	return decidingPattern{}, false
 }

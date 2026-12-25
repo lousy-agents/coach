@@ -12,13 +12,18 @@ import (
 )
 
 // FS is a directory opened through os.Root. It implements fs.ReadLinkFS, fs.ReadFileFS, fs.ReadDirFS and
-// fs.StatFS. A FileInfo it hands out has no Sys and a zero ModTime, so it holds no owner and no local time. Every error it, or a file it opened, returns is a *fs.PathError naming the path as the caller gave it,
-// relative to the directory, so no error carries the directory's host path; errors.Is still finds fs.ErrNotExist,
-// fs.ErrPermission, fs.ErrExist, fs.ErrInvalid and fs.ErrClosed in it, and a file's Read returns io.EOF as is. Call Close to release the directory. Only a value Open returned can read; any other refuses every
-// access with fs.ErrInvalid, and so does a name fs.ValidPath rejects.
+// fs.StatFS. A FileInfo it hands out has no Sys and a zero ModTime, so it holds no owner and no local time. Every error
+// it, or a file it opened, returns is a *fs.PathError naming the path as the caller gave it, relative to the directory,
+// so no error carries the directory's host path; errors.Is still finds fs.ErrNotExist, fs.ErrPermission, fs.ErrExist,
+// fs.ErrInvalid and fs.ErrClosed in it, and a file's Read returns io.EOF as is. Call Close to release the directory.
+// Only a value Open returned can read; any other refuses every access with fs.ErrInvalid, and so does a name
+// fs.ValidPath rejects. On Windows, a name Windows programs cannot normally create, such as one that holds a \ or ends
+// in a dot, gives fs.ErrNotExist.
 type FS struct {
 	root *os.Root
 	fsys fs.FS
+	// windows says that names are those a Windows file system holds.
+	windows bool
 }
 
 // Open opens dir. Every later read is confined to dir: a path or link that would leave it fails.
@@ -27,16 +32,7 @@ func Open(dir string) (*FS, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &FS{root: root, fsys: root.FS()}, nil
-}
-
-// opened refuses an access before it reaches the root: through a value Open did not return, or with a name that is
-// not a valid fs.FS name, such as an absolute path.
-func (f *FS) opened(op, name string) error {
-	if f == nil || f.root == nil || !fs.ValidPath(name) {
-		return &fs.PathError{Op: op, Path: name, Err: fs.ErrInvalid}
-	}
-	return nil
+	return &FS{root: root, fsys: root.FS(), windows: os.PathSeparator == '\\'}, nil
 }
 
 // Open implements fs.FS.

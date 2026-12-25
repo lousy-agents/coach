@@ -60,12 +60,12 @@ func edgeStatuses(report doctor.Report) [][2]string {
 
 // importRecordingFS records the name of every call a run makes to the FS it wraps.
 type importRecordingFS struct {
-	fsys  fstest.MapFS
+	fsys  linkReadingFS
 	mu    *sync.Mutex
 	names *[]string
 }
 
-func newImportRecordingFS(tree fstest.MapFS) importRecordingFS {
+func newImportRecordingFS(tree linkReadingFS) importRecordingFS {
 	return importRecordingFS{fsys: tree, mu: &sync.Mutex{}, names: &[]string{}}
 }
 

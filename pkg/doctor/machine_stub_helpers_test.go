@@ -100,6 +100,17 @@ func readsBackslashAsSeparator(dir string) string {
 	return checkRewritten(dir, func(data string) string { return windowsSeparator.ReplaceAllString(data, "/$1") })
 }
 
+// linkTarget matches a Markdown link from the ] that ends its text.
+var linkTarget = regexp.MustCompile(`\]\([^)]*\)`)
+
+// readsLinkBackslashAsSeparator reads a backslash in a Markdown link's target as a path separator, and one in an
+// import as part of the name, as a rule with a link resolver of its own could (#1432).
+func readsLinkBackslashAsSeparator(dir string) string {
+	return checkRewritten(dir, func(data string) string {
+		return linkTarget.ReplaceAllStringFunc(data, func(target string) string { return strings.ReplaceAll(target, `\`, "/") })
+	})
+}
+
 // keepsCarriageReturns ends a line only at LF and keeps its CR as text, shown to the library as DEL (audit item 11).
 func keepsCarriageReturns(dir string) string {
 	return checkRewritten(dir, func(data string) string { return strings.ReplaceAll(data, "\r\n", "\x7f\n") })

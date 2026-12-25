@@ -7,9 +7,10 @@ import (
 
 // checkArgs is a criterion's check_args, decoded for its method: the one field its method uses is set.
 type checkArgs struct {
-	fileExists     *fileExistsArgs
-	edgePresent    *edgePresentArgs
-	externalImport *externalImportArgs
+	fileExists      *fileExistsArgs
+	edgePresent     *edgePresentArgs
+	externalImport  *externalImportArgs
+	brokenReference *brokenReferenceArgs
 }
 
 // checkArgDecoders decodes and checks the check_args of each check method this version of the library runs.
@@ -17,6 +18,7 @@ var checkArgDecoders = map[string]func(json.RawMessage, specData) (checkArgs, er
 	"inventory.fileExists":     decodeFileExistsArgs,
 	"inventory.edgePresent":    decodeEdgePresentArgs,
 	"inventory.externalImport": decodeExternalImportArgs,
+	brokenReferenceMethod:      decodeBrokenReferenceArgs,
 }
 
 // fileExistsArgs: the rule finds nothing when a file in the tree is one of Paths or lies below one.

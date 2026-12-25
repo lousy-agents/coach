@@ -13,7 +13,7 @@ func textFile(content string) *fstest.MapFile { return &fstest.MapFile{Data: []b
 // named ~, and a name outside the Basic Multilingual Plane.
 func claudeSetupTree() fstest.MapFS {
 	return fstest.MapFS{
-		"CLAUDE.md":                               textFile("# Project\n\nSee @docs/guide.md first.\n@docs/missing.md\n@~/notes.md\n@AGENTS.md\n"),
+		"CLAUDE.md":                               textFile("# Project\n\nSee @docs/guide.md first.\n@docs/missing.md\n@~/notes.md\n@AGENTS.md\n[old](docs/old.md) and [built](build/out.md)\n"),
 		"AGENTS.md":                               textFile("Read @docs/guide.md first.\n"),
 		"CLAUDE.local.md":                         textFile("Personal notes, see @docs/local.md\n"),
 		".gitignore":                              textFile("CLAUDE.local.md\nbuild/\n"),
@@ -82,11 +82,11 @@ func unreadableTree() fstest.MapFS {
 	}
 }
 
-// backslashTree imports docs\a.md and Design\ Docs/x.md beside a docs/a.md and a Design Docs/x.md. With literal, it
+// backslashTree imports docs\a.md and Design\ Docs/x.md, and links to docs\a.md, beside a docs/a.md and a Design Docs/x.md. With literal, it
 // also holds a file whose name is docs\a.md.
 func backslashTree(literal bool) fstest.MapFS {
 	tree := fstest.MapFS{
-		"CLAUDE.md":        textFile("@docs\\a.md\nAnd @Design\\ Docs/x.md\n"),
+		"CLAUDE.md":        textFile("@docs\\a.md\nAnd @Design\\ Docs/x.md\nSee [x](docs\\a.md)\n"),
 		"docs/a.md":        textFile("A\n"),
 		"Design Docs/x.md": textFile("X\n"),
 	}
@@ -97,17 +97,17 @@ func backslashTree(literal bool) fstest.MapFS {
 }
 
 // lineEndingTree is a repository whose text files are written with LF, and with bom, each starts with a UTF-8 BOM. It
-// has frontmatter, applyTo values, imports that resolve and miss, one on line 1 where a kept BOM would shift its
+// has frontmatter, applyTo values, broken references in frontmatter and in a link over several lines, imports that resolve and miss, one on line 1 where a kept BOM would shift its
 // columns, an escaped space, an import hidden in a code fence and a .gitignore whose first line is a pattern, so every
 // rule that reads text sees the line endings and the BOM git writes.
 func lineEndingTree(bom bool) fstest.MapFS {
 	tree := fstest.MapFS{
-		"CLAUDE.md": textFile("---\ndescription: Project memory\n---\n# Project\n\nSee @docs/guide.md\n@docs/missing.md\n" +
-			"@Design\\ Docs/x.md\n\n```\n@docs/in-fence.md\n```\n\nTrailing @docs/guide.md"),
+		"CLAUDE.md": textFile("---\ndescription: Project memory\nsee: docs/missing.md\n---\n# Project\n\nSee @docs/guide.md\n@docs/missing.md\n" +
+			"@Design\\ Docs/x.md\n\n```\n@docs/in-fence.md\n```\n\n[over\nlines](\ndocs/lost.md\n)\n\nTrailing @docs/guide.md"),
 		".claude/agents/reviewer.md":              textFile("---\nname: reviewer\ndescription: Reviews code\ntools: [Read, Grep]\n---\nBody\n"),
 		".github/instructions/go.instructions.md": textFile("---\napplyTo:\n  - \"**/*.go\"\n  - \"go.mod\"\n---\nRun go vet.\n"),
 		".gitignore":             textFile("CLAUDE.local.md\n# local files\n"),
-		"packages/app/CLAUDE.md": textFile("@gone.md on line 1\nmore\n"),
+		"packages/app/CLAUDE.md": textFile("@gone.md and [a](gone.md) on line 1\nmore\n"),
 		"CLAUDE.local.md":        textFile("@docs/missing.md\n"),
 		"docs/guide.md":          textFile("Guide\n"),
 		"Design Docs/x.md":       textFile("X\n"),

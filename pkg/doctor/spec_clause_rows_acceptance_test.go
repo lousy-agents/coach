@@ -1,6 +1,7 @@
 package doctor_test
 
 import (
+	"maps"
 	"strings"
 	"testing/fstest"
 
@@ -21,6 +22,15 @@ func setCriterionArg(method, field string, value any) specEdit {
 
 func deleteCriterionArg(method, field string) specEdit {
 	return func(doc map[string]any) { delete(criterionUsing(doc, method)["check_args"].(map[string]any), field) }
+}
+
+// repeatCriterion adds a copy of the first criterion that uses method, under id.
+func repeatCriterion(method, id string) specEdit {
+	return func(doc map[string]any) {
+		again := maps.Clone(criterionUsing(doc, method))
+		again["id"] = id
+		doc["criteria"] = append(doc["criteria"].([]any), again)
+	}
 }
 
 func setChecked(date string) specEdit {
@@ -63,6 +73,9 @@ var _ = Describe("each validation clause of the spec (guard-clause rule)", func(
 		Entry("an edge rule with no malformed_reasons, which would read as every reason", "criteria.json", deleteCriterionArg(edgeMethod, "malformed_reasons"), "malformed_reasons is required"),
 		Entry("an edge rule with empty malformed_reasons", "criteria.json", setCriterionArg(edgeMethod, "malformed_reasons", []any{}), "malformed_reasons is required"),
 		Entry("an edge rule with to_harness, which the TypeScript doctor never read", "criteria.json", setCriterionArg(edgeMethod, "to_harness", "claude"), `"to_harness"`),
+		Entry("a reference rule with no instruction_formats, which would read no file", "criteria.json", deleteCriterionArg(referenceMethod, "instruction_formats"), "instruction_formats is required"),
+		Entry("a reference rule with an unknown instruction format", "criteria.json", setCriterionArg(referenceMethod, "instruction_formats", []any{"agents-md", "rst"}), "instruction_formats holds a value that is not a known format"),
+		Entry("a second reference rule, which one read of each file could not serve", "criteria.json", repeatCriterion(referenceMethod, "doctor/broken-reference-again"), "only one rule may use inventory.brokenReference"),
 		Entry("day 00", "criteria.json", setChecked("2026-01-00"), "source.checked"),
 		Entry("29 February in a century year not divisible by 400", "criteria.json", setChecked("1900-02-29"), "source.checked"),
 		Entry("31 September", "criteria.json", setChecked("2026-09-31"), "source.checked"),

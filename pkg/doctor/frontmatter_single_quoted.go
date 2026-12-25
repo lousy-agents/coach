@@ -6,7 +6,7 @@ func parseSingleQuoted(text []byte, start, end int, tick func() bool) (frontmatt
 	ticker := newScanTicker(start, tick)
 	for i := start + 1; i < end; i++ {
 		if !ticker.at(i) {
-			return kept.value(start), end, frontmatterProblem{}
+			return kept.value(start, end), end, frontmatterProblem{}
 		}
 		if text[i] != '\'' {
 			kept.add(text[i])
@@ -17,7 +17,7 @@ func parseSingleQuoted(text []byte, start, end int, tick func() bool) (frontmatt
 			i++
 			continue
 		}
-		return kept.value(start), i + 1, frontmatterProblem{}
+		return kept.value(start, i+1), i + 1, frontmatterProblem{}
 	}
 	return frontmatterString{}, 0, frontmatterProblem{offset: start, reason: ReasonMultilineValue}
 }

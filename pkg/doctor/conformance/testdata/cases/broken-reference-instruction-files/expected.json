@@ -1,0 +1,182 @@
+{
+  "spec_version": "0.8.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": false,
+  "incomplete_causes": [
+    {
+      "code": "check-failed",
+      "count": 3
+    }
+  ],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [
+    {
+      "rule_id": "doctor/broken-reference",
+      "rule_version": 1,
+      "id": "doctor/broken-reference:.github/copilot-instructions.md:1:50",
+      "fingerprint": "e6565201521b4a36af3e382c137a605a",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "medium",
+      "basis": "heuristic",
+      "path": ".github/copilot-instructions.md",
+      "range": {
+        "start_line": 1,
+        "end_line": 1,
+        "start_column": 50,
+        "end_column": 65
+      },
+      "subject": {
+        "text": "CONTRIBUTING.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "[contributing](CONTRIBUTING.md)",
+        "truncated": false
+      },
+      "problem": "This link names a path that does not exist in the repository, so an agent that follows it finds nothing.",
+      "remediation": "Doctor cannot tell whether the target moved, was never added or is only an example. If it moved, correct the path, which is read from the folder of the file that holds the link; if it was never added, create it; if it is gone, remove the link; if it is an example, put it in a code span.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/broken-reference",
+      "rule_version": 1,
+      "id": "doctor/broken-reference:.github/instructions/go.instructions.md:4:9",
+      "fingerprint": "3709b8e0a7a7f7ed67ef18f77c93d5b8",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "medium",
+      "basis": "heuristic",
+      "path": ".github/instructions/go.instructions.md",
+      "range": {
+        "start_line": 4,
+        "end_line": 4,
+        "start_column": 9,
+        "end_column": 17
+      },
+      "subject": {
+        "text": "style.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "[style](style.md)",
+        "truncated": false
+      },
+      "problem": "This link names a path that does not exist in the repository, so an agent that follows it finds nothing.",
+      "remediation": "Doctor cannot tell whether the target moved, was never added or is only an example. If it moved, correct the path, which is read from the folder of the file that holds the link; if it was never added, create it; if it is gone, remove the link; if it is an example, put it in a code span.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/broken-reference",
+      "rule_version": 1,
+      "id": "doctor/broken-reference:services/api/AGENTS.md:1:40",
+      "fingerprint": "fa499fd6e2290dfd4f94faea99bd0dca",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "medium",
+      "basis": "heuristic",
+      "path": "services/api/AGENTS.md",
+      "range": {
+        "start_line": 1,
+        "end_line": 1,
+        "start_column": 40,
+        "end_column": 55
+      },
+      "subject": {
+        "text": "docs/testing.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "[testing](docs/testing.md)",
+        "truncated": false
+      },
+      "problem": "This link names a path that does not exist in the repository, so an agent that follows it finds nothing.",
+      "remediation": "Doctor cannot tell whether the target moved, was never added or is only an example. If it moved, correct the path, which is read from the folder of the file that holds the link; if it was never added, create it; if it is gone, remove the link; if it is an example, put it in a code span.",
+      "related_locations_left_out": 0
+    }
+  ],
+  "notices": [
+    {
+      "code": "check-failed",
+      "path": ".claude/skills/release/SKILL.md",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    },
+    {
+      "code": "check-failed",
+      "path": ".github/copilot-instructions.md",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    },
+    {
+      "code": "check-failed",
+      "path": ".github/instructions/go.instructions.md",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    }
+  ],
+  "facts": {
+    "agent_files": [
+      ".claude/skills/release/SKILL.md",
+      ".github/copilot-instructions.md",
+      ".github/instructions/go.instructions.md",
+      "services/api/AGENTS.md"
+    ],
+    "file_count": 7,
+    "files": [
+      ".claude/skills/release/SKILL.md",
+      ".github/copilot-instructions.md",
+      ".github/instructions/go.instructions.md",
+      "README.md",
+      "docs/testing.md",
+      "services/api/AGENTS.md",
+      "services/api/openapi.yaml"
+    ],
+    "apply_to": [
+      {
+        "path": ".github/instructions/go.instructions.md",
+        "values": [
+          {
+            "text": "**/*.go",
+            "truncated": false
+          }
+        ],
+        "values_left_out": 0,
+        "left_out": false
+      }
+    ],
+    "edges": []
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304,
+      "max_apply_to_bytes": 1048576,
+      "max_related_locations": 16,
+      "max_findings_per_rule": 1000,
+      "max_references": 100000
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}
