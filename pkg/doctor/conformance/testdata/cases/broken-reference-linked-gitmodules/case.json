@@ -1,0 +1,16 @@
+{
+  "description": "A .gitmodules that is a symbolic link applies nothing, as git refuses to follow it, so the link into the submodule it names is broken, and an ignore-file-not-applied notice with reason symlink says why. The notice does not mark the run incomplete, as every clone applies nothing from it either.",
+  "min_spec_version": "0.8.0",
+  "requires": [
+    "symlinks"
+  ],
+  "input": {
+    "list_files": true
+  },
+  "links": [
+    {
+      "path": ".gitmodules",
+      "target": "modules"
+    }
+  ]
+}

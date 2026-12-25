@@ -46,10 +46,23 @@ type IgnoreInput struct {
 	GlobalExcludes []byte
 }
 
-// IgnoreMatcher decides whether a repo-relative, "/"-separated path is ignored. The walk asks it about every entry
-// it examines, by the path a harness sees, which for a file reached through a link to a folder is a path through the
-// link. It passes isDir true for a folder and false for anything else, a symbolic link to a folder included, as git
-// does. Ignored must be pure: equal inputs give equal answers (DR-3). A Matcher that panics ends the run with
+// IgnoreMatcher decides whether a repo-relative, "/"-separated path is ignored. The walk asks it about every entry it
+// examines, by the path a harness sees, which for a file reached through a link to a folder is a path through the link.
+// It passes isDir true for a folder and false for anything else, a symbolic link to a folder included, as git does.
+//
+// doctor/broken-reference also asks it about paths that need not exist, and nothing in the call says whether one does:
+// the path a missing link target or frontmatter reference names, without its fragment, query and line number, once with
+// isDir false and once with true, and each folder above it, with isDir true. When that path runs through a link to a
+// folder, it asks the same about the real path. A yes to any of these questions excuses the reference, so a yes for a
+// folder excuses everything below it. Only the built-in rules excuse a folder because a pattern such as logs/* matches
+// all it holds: a matcher that wants a link to a missing folder excused says yes to the folder itself.
+//
+// So answer from the path's text and the matcher's patterns, not from the disk, and do not fail on a path that is not
+// there. A path n folders deep takes up to n+2 questions, for each folder its reference is looked for from, which
+// max_references counts, so keep Ignored cheap.
+//
+// A path is never ".", empty, absolute or above the root, never ends in "/", and is always valid UTF-8 with no NUL
+// byte. Ignored must be pure: equal inputs give equal answers (DR-3). A Matcher that panics ends the run with
 // ErrInvalidInput.
 type IgnoreMatcher interface {
 	Ignored(path string, isDir bool) bool
@@ -67,10 +80,11 @@ type Limits struct {
 	// A link to a folder of F files reached at L paths counts L×F. Hooks and other callers on a tight budget may lower
 	// this and MaxEntries.
 	MaxLinkCopies int `json:"max_link_copies"`
-	// MaxFileBytes is the largest file, in bytes, the run reads (1,048,576): each .gitignore and each agent file. One
-	// over the limit is not used and gets a limit-reached notice that marks the run incomplete. Reading and compiling
-	// one file includes passes over the whole of it between which the run does not look at its context, about 5 ms for
-	// each MiB, so raising this lets a run return that much later past its deadline.
+	// MaxFileBytes is the largest file, in bytes, the run reads (1,048,576): each .gitignore, each agent file, each
+	// file a Claude import names and .gitmodules. One over the limit is not used and gets a limit-reached notice that
+	// marks the run incomplete. Reading and compiling one file includes passes over the whole of it between which the
+	// run does not look at its context, about 5 ms for each MiB, so raising this lets a run return that much later
+	// past its deadline.
 	MaxFileBytes int64 `json:"max_file_bytes"`
 	// MaxEdges is how many imports the run records in facts.edges (256).
 	MaxEdges int `json:"max_edges"`
@@ -92,10 +106,16 @@ type Limits struct {
 	// in the finding's related_locations_left_out and the run stays complete. The report grows linearly with it
 	// (consensus panel round 14, Q28). It caps a custom finding's related_locations the same way.
 	MaxRelatedLocations int `json:"max_related_locations"`
-	// MaxFindingsPerRule is how many findings one custom rule may add to the report (1,000). The rule's findings that
-	// meet the contract are kept in the report's order up to it, and the rest are left out with one limit-reached
-	// notice that names the rule and counts them, which marks the run incomplete. A
+	// MaxFindingsPerRule is how many findings one custom rule, or doctor/broken-reference, may add to the report
+	// (1,000). The rule's findings that meet the contract are kept in the report's order up to it, and the rest are
+	// left out with one limit-reached notice that names the rule and counts them, which marks the run incomplete. A
 	// custom finding's RelatedLocations are also cut to MaxRelatedLocations, the rest counted in its
 	// RelatedLocationsLeftOut.
 	MaxFindingsPerRule int `json:"max_findings_per_rule"`
+	// MaxReferences is how many reference lookups doctor/broken-reference makes in one run (100,000): each link or
+	// frontmatter reference, web addresses included, counts once for each folder it is looked for from, which is once
+	// for most, counted file by file in path order. A reference that would take the count past the limit is not
+	// decided and stops the rule, with one limit-reached notice at its file, which marks the run incomplete; the other
+	// checks go on.
+	MaxReferences int `json:"max_references"`
 }

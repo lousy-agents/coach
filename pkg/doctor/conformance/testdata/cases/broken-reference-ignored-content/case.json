@@ -1,0 +1,17 @@
+{
+  "description": "Folders whose whole content an ignore rule matches, none of them there: logs/*, coverage/** and tmp/*, the last with a file kept by a ! rule, linked with and without a slash, give nothing. old/*.log and gen/*/ leave room for other files, so old and gen are broken. out is kept by a ! rule and then has its whole content matched by a later rule, which decides, so it gives nothing. In docs an ignore file lists what it keeps, * and then !*.md: docs/gone.md is broken with a fragment, a query or a line number after it, and docs/gone.txt#x is ignored.",
+  "min_spec_version": "0.8.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".gitignore",
+      "content": "logs/*\ncoverage/**\ntmp/*\n!tmp/keep.md\nold/*.log\ngen/*/\nout\n!out\nout/*\n"
+    },
+    {
+      "path": "docs/.gitignore",
+      "content": "*\n!*.md\n"
+    }
+  ]
+}

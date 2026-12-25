@@ -8,7 +8,8 @@
     "max_ignore_bytes": 4194304,
     "max_apply_to_bytes": 1048576,
     "max_related_locations": 16,
-    "max_findings_per_rule": 1000
+    "max_findings_per_rule": 1000,
+    "max_references": 100000
   },
   "max_import_hops": 4
 }

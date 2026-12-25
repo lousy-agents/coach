@@ -1,0 +1,20 @@
+{
+  "description": "A Copilot agent, .github/agents/r.md, that a Claude subagent and a nested CLAUDE.md are links to. The finding is at the first path the rule reads, .github/agents/r.md, not at .claude/agents/r.md, which comes before it in path order and is no instruction file. [a](helper.md) is broken though .claude/agents/helper.md is there, and [b](notes.md) finds web/notes.md, beside the nested CLAUDE.md. The agent files outside Claude's memory files keep their check-failed notices (#1427), so the run is incomplete.",
+  "min_spec_version": "0.8.0",
+  "requires": [
+    "symlinks"
+  ],
+  "input": {
+    "list_files": true
+  },
+  "links": [
+    {
+      "path": ".claude/agents/r.md",
+      "target": "../../.github/agents/r.md"
+    },
+    {
+      "path": "web/CLAUDE.md",
+      "target": "../.github/agents/r.md"
+    }
+  ]
+}

@@ -17,7 +17,7 @@ func (w *walker) checkAgentText(path string, text agentText) {
 
 // checkReadText reports what the text rules found in a file the run read: invalid UTF-8, then frontmatter that does
 // not parse or the applyTo bound, then, for a file the import checks do not read, the check-failed notice, because no
-// check decides findings from it yet.
+// check decides yet whether Claude Code expands imports in it (#1427).
 func (w *walker) checkReadText(path string, text agentText) {
 	if text.invalid.line > 0 {
 		w.notice(NoticeInvalidUTF8, path, NoticeDetail{Line: text.invalid.line, Column: text.invalid.column})

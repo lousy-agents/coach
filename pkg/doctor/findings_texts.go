@@ -63,3 +63,23 @@ var presenceTexts = map[string]findingText{
 		remediation: "Add an AGENTS.md at the repository's root.",
 	},
 }
+
+// These end a broken reference's remediation where they apply: a target that holds a backslash, and a file that a link
+// makes a harness load, whose real path the report never names (consensus panel round 11).
+const (
+	backslashRemediation  = " A backslash in a target is part of a name, not a separator: write / between folders."
+	linkedFileRemediation = " This instruction file is reached through a symbolic link, so a relative path in it is read from the folder of the file the link leads to."
+)
+
+// linkText and frontmatterValueText are what a broken reference's finding says. The rule cannot tell which fix
+// applies, so each says so (AC-2.5).
+var (
+	linkText = findingText{
+		problem:     "This link names a path that does not exist in the repository, so an agent that follows it finds nothing.",
+		remediation: "Doctor cannot tell whether the target moved, was never added or is only an example. If it moved, correct the path, which is read from the folder of the file that holds the link; if it was never added, create it; if it is gone, remove the link; if it is an example, put it in a code span.",
+	}
+	frontmatterValueText = findingText{
+		problem:     "This frontmatter value names a path that does not exist in the repository, so an agent that follows it finds nothing.",
+		remediation: "Doctor cannot tell whether the target moved, was never added or is only an example. If it moved, correct the path, which is read from the folder of the file that holds the value; if it was never added, create it; if it is gone or only an example, remove the value.",
+	}
+)

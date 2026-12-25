@@ -77,6 +77,23 @@ var _ = Describe("No host data an FS hands out reaches a report or Run's error (
 		Entry("an os.DirFS", func() fs.ReadLinkFS { return canaryOnDisk(canaryImportTree()) }),
 	)
 
+	DescribeTable("over links whose targets, .gitmodules and .gitignore files fail through link texts and errors that hold the canary (Task 10)",
+		func(base func() fs.ReadLinkFS) {
+			fsys := canaryFS{base: base(), failing: map[string]bool{"lstat:docs/locked.md": true, "open:other/.gitignore": true}}
+
+			report, err := doctor.Run(context.Background(), doctor.Input{FS: fsys, ListFiles: true})
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(subjectsOf(report, brokenReference)).To(Equal([]string{"gone.md", "dangling.md", "lost.md"}))
+			Expect(report.Notices).To(ContainElements(HaveField("Path", "docs/locked.md"), HaveField("Path", "other/.gitignore")))
+			expectNoCanaryIn(fsys, doctor.Limits{})
+			fsys.failing["open:.gitmodules"] = true
+			expectNoCanaryIn(fsys, doctor.Limits{})
+		},
+		Entry("a MapFS", func() fs.ReadLinkFS { return canaryReferenceTree() }),
+		Entry("an os.DirFS", func() fs.ReadLinkFS { return canaryOnDisk(canaryReferenceTree()) }),
+	)
+
 	When("a listing entry later answers a name that holds the canary (review round 7, R7-M1)", func() {
 		It("keeps the name it checked", func() {
 			fsys := flippingNameFS{

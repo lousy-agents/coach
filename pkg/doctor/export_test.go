@@ -191,3 +191,44 @@ func RulesSkippedInScope(rules []Rule) ([]string, error) {
 	}
 	return rulesSkippedInScope(validated)
 }
+
+// RunHoldingReferences runs in and returns, with the report, the most references doctor/broken-reference held at once
+// for files read before their turn.
+func RunHoldingReferences(in Input) (Report, int) {
+	var a analyzer
+	most := 0
+	report, _, err := a.runListening(context.Background(), in, hearing{onHold: func(count int) { most = max(most, count) }})
+	if err != nil {
+		panic(err)
+	}
+	return report, most
+}
+
+// KeptMissing is what the run still remembers of paths with nothing there when its checks end: how many it holds, and
+// the bytes of those in each of its two maps, why a path is missing and that it is.
+type KeptMissing struct{ Paths, FateBytes, KnownBytes int }
+
+// RunKeepingMissing runs in and returns, with the report, what it remembers of paths with nothing there.
+func RunKeepingMissing(in Input) (Report, KeptMissing) {
+	var a analyzer
+	kept := KeptMissing{}
+	report, _, err := a.runListening(context.Background(), in, hearing{onChecked: func(w *walker) { kept = keptMissing(w) }})
+	if err != nil {
+		panic(err)
+	}
+	return report, kept
+}
+
+func keptMissing(w *walker) KeptMissing {
+	kept := KeptMissing{Paths: len(w.references.fates)}
+	for path := range w.references.fates {
+		kept.FateBytes += len(path)
+	}
+	for path, fact := range w.known {
+		if fact.reason == ReasonNotExist {
+			kept.Paths++
+			kept.KnownBytes += len(path)
+		}
+	}
+	return kept
+}

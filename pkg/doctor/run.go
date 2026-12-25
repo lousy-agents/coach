@@ -21,9 +21,9 @@ var ErrInvalidInput = errors.New(invalidInputText)
 //
 // Run walks the tree as docs/doctor/spec.md ("Walk" and "Git-ignore") describes, leaving out what the ignore rules
 // in in.Ignore ignore, follows the Claude @imports of Claude Code's memory files and the AGENTS.md files it reads by default ("Imports"), reads each agent file it
-// admits under the text and frontmatter rules ("Text" and "Frontmatter"), and reports what the built-in rules find
-// ("Findings"), then runs the custom rules in in.Rules ("Custom rules"). An agent file no check in this version reads
-// gets a check-failed notice, so such a tree is incomplete, and Run refuses, with ErrInvalidInput, custom rules it
+// admits under the text and frontmatter rules ("Text" and "Frontmatter"), checks the links in each instruction file
+// ("References"), and reports what the built-in rules find ("Findings"), then runs the custom rules in in.Rules
+// ("Custom rules"). An agent file the import checks do not read gets a check-failed notice, so such a tree is incomplete, and Run refuses, with ErrInvalidInput, custom rules it
 // cannot run (see Rule), Paths, and ignore settings that contradict each other.
 //
 // Run panics only if the library's own embedded spec data is invalid, a defect its tests prevent; never because of

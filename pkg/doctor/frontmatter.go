@@ -7,22 +7,26 @@ import "slices"
 var frontmatterKeys = []string{"applyTo", "see", "references", "requires"}
 
 // frontmatter is what the library keeps from a file's frontmatter: only what the report copies, so a long list costs
-// no more than the values the report holds (review round 1, M3). see, references and requires are checked, but no
-// check follows them yet, so nothing of them is kept.
+// no more than the values the report holds (review round 1, M3). references is dropped once the file's references are
+// checked.
 type frontmatter struct {
 	// applyTo holds applyTo's values as the report copies them, when hasApplyTo is true: the key gave a string or a
 	// list, possibly empty.
 	applyTo    applyToValues
 	hasApplyTo bool
-	// problem is the first point that does not parse; when it is found, nothing else is kept.
+	// references holds the values of see, references and requires, in the order the file gives them.
+	references []frontmatterString
+	// end is where the line after the one that closes it starts.
+	end int
+	// problem is the first point that does not parse; when it is found, only end is kept beside it.
 	problem frontmatterProblem
 }
 
-// frontmatterString is one string a key gives: its decoded bytes, and the offset of its first byte in the text. A
-// quoted string's text holds at most its first quotedKeepBytes bytes, enough to cut its copy.
+// frontmatterString is one string a key gives: its decoded bytes, and where it starts and ends in the text, quotes
+// included. A quoted string's text holds at most its first quotedKeepBytes bytes.
 type frontmatterString struct {
-	text   []byte
-	offset int
+	text        []byte
+	offset, end int
 }
 
 // frontmatterProblem is where frontmatter stops parsing, as an offset in the text, and why. The zero value is no
@@ -58,7 +62,9 @@ func parseFrontmatter(text []byte, tick func() bool) (frontmatter, bool) {
 	if p.going() && !isDelimiterLine(text[closing.start:closing.end]) {
 		p.fail(closing.start+len("---"), ReasonDocumentMarker)
 	}
-	return p.result(), true
+	read := p.result()
+	read.end = closing.next
+	return read, true
 }
 
 // findClosingLine returns the first line from start on that starts with ---, even with other text after it, as the

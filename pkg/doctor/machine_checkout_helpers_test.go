@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing/fstest"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -35,12 +36,16 @@ func newScriptedRepo() scriptedRepo {
 }
 
 // commit writes tree as the repository's only commit. Ignored files are added too, so every checkout holds the whole
-// tree, as a developer's machine holds its local, ignored files.
-func (r scriptedRepo) commit(tree fstest.MapFS) scriptedRepo {
+// tree, as a developer's machine holds its local, ignored files. Each of submodules is committed as git commits a
+// submodule, a pinned commit at that path with no content, so a checkout holds an empty folder there.
+func (r scriptedRepo) commit(tree fstest.MapFS, submodules ...string) scriptedRepo {
 	Expect(os.MkdirAll(r.origin, 0o755)).To(Succeed())
 	writeMapTree(r.origin, tree)
 	r.git("-C", r.origin, "init", "-q")
 	r.git("-C", r.origin, "add", "-A", "-f")
+	for _, at := range submodules {
+		r.git("-C", r.origin, "update-index", "--add", "--cacheinfo", "160000,"+strings.Repeat("1", 40)+","+at)
+	}
 	r.git("-C", r.origin, "-c", "user.name=doctor", "-c", "user.email=doctor@example.invalid", "commit", "-q", "-m", "tree")
 	return r
 }

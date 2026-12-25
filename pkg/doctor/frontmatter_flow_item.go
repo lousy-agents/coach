@@ -18,7 +18,7 @@ func parseFlowItem(text []byte, start, end int, tick func() bool) (frontmatterSt
 	case looksLikeMapping(value) || isCoreNull(value) || isCoreNonString(value):
 		return frontmatterString{}, 0, frontmatterProblem{offset: start, reason: ReasonNotAString}
 	}
-	return frontmatterString{text: value, offset: start}, stop, frontmatterProblem{}
+	return frontmatterString{text: value, offset: start, end: start + len(value)}, stop, frontmatterProblem{}
 }
 
 // flowPlainEnd returns where a plain item of a flow list ends: at a comma, a closing bracket, a # after a space or a

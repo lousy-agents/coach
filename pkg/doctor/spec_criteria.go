@@ -51,7 +51,10 @@ func decodeCriteria(raw []criterion, data specData) ([]criterion, error) {
 		}
 		criteria[i] = decoded
 	}
-	return criteria, requireUnique("rule id", criteria, criterionID)
+	return criteria, firstError(
+		func() error { return requireUnique("rule id", criteria, criterionID) },
+		func() error { return requireOneReferenceRule(criteria) },
+	)
 }
 
 func criterionID(c criterion) string { return c.ID }

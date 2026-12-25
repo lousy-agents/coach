@@ -3,7 +3,7 @@ package doctor
 func validateLimits(limits Limits) error {
 	if limits.MaxDepth < 0 || limits.MaxEntries < 0 || limits.MaxLinkCopies < 0 || limits.MaxFileBytes < 0 || limits.MaxEdges < 0 ||
 		limits.MaxIgnoreBytes < 0 || limits.MaxApplyToBytes < 0 || limits.MaxRelatedLocations < 0 ||
-		limits.MaxFindingsPerRule < 0 {
+		limits.MaxFindingsPerRule < 0 || limits.MaxReferences < 0 {
 		return errNegativeLimit
 	}
 	return nil
@@ -22,6 +22,7 @@ func appliedLimits(limits, defaults Limits) Limits {
 		MaxApplyToBytes:     orDefault(limits.MaxApplyToBytes, defaults.MaxApplyToBytes),
 		MaxRelatedLocations: orDefault(limits.MaxRelatedLocations, defaults.MaxRelatedLocations),
 		MaxFindingsPerRule:  orDefault(limits.MaxFindingsPerRule, defaults.MaxFindingsPerRule),
+		MaxReferences:       orDefault(limits.MaxReferences, defaults.MaxReferences),
 	}
 }
 

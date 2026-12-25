@@ -1,0 +1,7 @@
+{
+  "description": "The rule reads every Markdown instruction file, whichever harness loads it, and resolves a target from the file's own folder: a nested AGENTS.md, Copilot's repository instructions and a path-specific one, each with one broken link. A skill, a README and a document an instruction file links to are not instruction files, so their broken links give nothing. The files the import checks do not read keep their check-failed notice (#1427), so the run is incomplete.",
+  "min_spec_version": "0.8.0",
+  "input": {
+    "list_files": true
+  }
+}

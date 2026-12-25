@@ -44,6 +44,8 @@ func (w *walker) criterionFindings(c criterion) []Finding {
 		return w.edgeFindings(c, args.externalImport.FromHarness, isExternalStatus)
 	case args.fileExists != nil:
 		return w.presenceFindings(c, *args.fileExists)
+	case args.brokenReference != nil:
+		return w.references.found
 	}
 	return nil
 }

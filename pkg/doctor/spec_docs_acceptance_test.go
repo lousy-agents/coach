@@ -2,7 +2,9 @@ package doctor_test
 
 import (
 	"os"
+	"slices"
 
+	"github.com/lousy-agents/coach/pkg/doctor"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -43,6 +45,21 @@ var _ = Describe("the spec documentation", func() {
 	It("describes every spec file", func() {
 		for _, name := range specFileNames {
 			Expect(doc).To(ContainSubstring("`" + name + "`"))
+		}
+	})
+
+	It("gives doctor/broken-reference a reference entry with the fixed headings, its source and the date it was checked (AC-8.3, AC-10.3)", func() {
+		body, err := os.ReadFile("../../docs/doctor/rules/broken-reference.md")
+		Expect(err).NotTo(HaveOccurred())
+		spec, err := doctor.BuiltinSpec()
+		Expect(err).NotTo(HaveOccurred())
+		at := slices.IndexFunc(spec.Criteria, func(c doctor.SpecCriterion) bool { return c.ID == brokenReference })
+		Expect(at).To(BeNumerically(">=", 0))
+		source := spec.Criteria[at].Source
+
+		for _, term := range []string{"# `doctor/broken-reference`", "## What it checks", "## Why it matters", "## How to fix",
+			"## Source and date checked", "## What the fixture shows", source.URL, source.Checked} {
+			Expect(string(body)).To(ContainSubstring(term))
 		}
 	})
 })

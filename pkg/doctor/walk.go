@@ -28,6 +28,11 @@ type walker struct {
 	dirs map[string]*realDir
 	// known holds what the walk learned about a real path, from a listing or an Lstat, so none is asked twice.
 	known map[string]pathFact
+	// knownMissing counts the paths in known with nothing there.
+	knownMissing missingMemory
+	// noticed holds the walk's notices by path, those of notices it has seen.
+	noticed      map[string][]Notice
+	noticedUntil int
 	// linkTexts holds each link's text the walk read, and resolved where each link the run met leads.
 	linkTexts map[string]string
 	resolved  map[string]linkTarget
@@ -79,6 +84,8 @@ type walker struct {
 	walkIncomplete bool
 	// classified holds the admitted files sorted and classified once the walk is done (walker.classification).
 	classified *fileClasses
+	// references is what the broken-reference rule builds.
+	references referenceState
 	// rules holds what the custom rules gave.
 	rules ruleResults
 }

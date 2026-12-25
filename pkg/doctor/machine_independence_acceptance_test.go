@@ -25,11 +25,9 @@ var _ = Describe("a report on a checkout git wrote to this machine (AC-1.3, plan
 		unreadableDirectorySpec()(checkThroughOSFS)
 	})
 
-	It("reads @docs\\a.md as the file named docs\\a.md, and @Design\\ Docs/x.md as Design Docs/x.md", func() {
+	It("reads @docs\\a.md and [x](docs\\a.md) as the file named docs\\a.md, and @Design\\ Docs/x.md as Design Docs/x.md", func() {
 		backslashSpec()(checkThroughOSFS)
 	})
-
-	PIt("reads [x](docs\\a.md) as a link to the file named docs\\a.md, once a rule reads links (#1432, after Task 10 #1373)", func() {})
 
 	It("is the same for LF and CRLF checkouts, with and without a BOM", func() {
 		lineEndingsSpec()(checkThroughOSFS)
@@ -60,7 +58,9 @@ var _ = Describe("each machine-independence spec (#1371)", func() {
 		Entry("unreadable directory, against a stub that empties a directory it cannot list (audit 5)",
 			machineSpec(unreadableDirectorySpec), checker(emptiesRefusedDirectories), "is not reported"),
 		Entry("backslash, against a stub that reads a backslash as a separator (audit 9)",
-			machineSpec(backslashSpec), checker(readsBackslashAsSeparator), "read as a separator"),
+			machineSpec(backslashSpec), checker(readsBackslashAsSeparator), "a backslash in an import is read as a separator"),
+		Entry("backslash, against a stub that reads a backslash in a Markdown link as a separator (#1432)",
+			machineSpec(backslashSpec), checker(readsLinkBackslashAsSeparator), "a backslash in a link is read as a separator"),
 		Entry("line endings, against a stub that keeps each CR (audit 11)",
 			machineSpec(lineEndingsSpec), checker(keepsCarriageReturns), "gives another report than one with LF"),
 		Entry("line endings, against a stub that keeps the BOM (audit 11)",

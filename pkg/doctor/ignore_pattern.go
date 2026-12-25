@@ -34,6 +34,8 @@ type ignoreRules struct {
 	patterns []ignorePattern
 	tokens   []wildToken
 	sets     []byteSet
+	// hasOpenEnd says that some pattern ends in a *, as one that matches the whole content of a folder does.
+	hasOpenEnd bool
 }
 
 // ignoreList is one file's rules and the folder its patterns are relative to: "" for the root, info/exclude and
@@ -69,7 +71,9 @@ func parseIgnoreFile(content []byte, step func() bool) ignoreRules {
 		}
 		line := text[start : start+end]
 		if len(line) > 0 && line[0] != '#' {
-			rules.patterns = append(rules.patterns, compiler.pattern(ignoreLineText(line), start))
+			p := compiler.pattern(ignoreLineText(line), start)
+			rules.patterns = append(rules.patterns, p)
+			rules.hasOpenEnd = rules.hasOpenEnd || strings.HasSuffix(rules.text(p), "*")
 		}
 		start += end + 1
 	}

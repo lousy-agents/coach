@@ -30,6 +30,14 @@ type pathFact struct {
 	reason NoticeReason
 }
 
+// refusedAsTooLong reports a lookup of name that failed because no name can be that long: name has more than the 255
+// bytes a Linux file system holds, and the FS gives none of the errors package fs names. It goes by the length because
+// this package may not import the one that names the error, ENAMETOOLONG, nor read an error's text, which can hold a
+// host path (consensus panel round 19, Q5).
+func (f pathFact) refusedAsTooLong(name string) bool {
+	return f.reason == ReasonOther && len(name) > maxNameCharacters
+}
+
 // resolve returns where the link at real leads, resolving it only the first time the run meets it.
 func (w *walker) resolve(real string) (linkTarget, bool) {
 	if target, found := w.resolved[real]; found {
@@ -87,6 +95,8 @@ type linkResolution struct {
 	// already made. The walk's own resolutions never do, so their answer does not depend on the order links are met
 	// in (review round 3, R3-M2; review round 2, R2-M6; consensus panel Q14).
 	forImport bool
+	// nameTooLong is set when a check's lookup ended at a name the FS refused because of its length.
+	nameTooLong bool
 }
 
 // finish ends the resolution with target.

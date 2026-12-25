@@ -10,6 +10,7 @@ import (
 const (
 	presenceMethod  = "inventory.fileExists"
 	edgeMethod      = "inventory.edgePresent"
+	referenceMethod = "inventory.brokenReference"
 	specFileCatalog = "catalog.json"
 )
 

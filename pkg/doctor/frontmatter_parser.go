@@ -48,6 +48,8 @@ func (p *frontmatterParser) emit(s frontmatterString) bool {
 	if p.current == "applyTo" {
 		p.kept.hasApplyTo = true
 		p.kept.applyTo.add(s)
+	} else {
+		p.kept.references = append(p.kept.references, s)
 	}
 	return p.going()
 }

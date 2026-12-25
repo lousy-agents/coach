@@ -56,7 +56,7 @@ const (
 	// applies. Reasons: permission, not_exist, invalid, closed, other, non_utf8_name. An FS whose root listing fails
 	// with fs.ErrInvalid is refused instead, but a malformed root listing gives invalid at ".".
 	NoticeUnreadableDirectory NoticeCode = "unreadable-directory"
-	// NoticeUnreadableFile marks an agent file that could not be opened, or whose path holds no regular file.
+	// NoticeUnreadableFile marks a file a check needs, such as an agent file, that could not be opened, or whose path holds no regular file.
 	// Reasons: permission, not_exist, invalid, closed, other, not_regular.
 	NoticeUnreadableFile NoticeCode = "unreadable-file"
 	// NoticeSymlinkOutsideRoot marks a symbolic link whose target is outside the tree. The run never reads the
@@ -85,16 +85,16 @@ const (
 	// NoticeIgnoredAgentFile marks an agent file, or a folder at or above an agent location, that an ignore rule
 	// skips. The run does not read it, on purpose, so the notice does not mark the run incomplete.
 	NoticeIgnoredAgentFile NoticeCode = "ignored-agent-file"
-	// NoticeIgnoreFileNotApplied marks a .gitignore the built-in matcher applies nothing from, as git does: reason
-	// symlink for a symbolic link named .gitignore, which git 2.32 and later refuse to follow. Every clone of the
+	// NoticeIgnoreFileNotApplied marks a .gitignore, or a .gitmodules a missing target made the run read, that applies
+	// nothing, as in git: reason symlink for a symbolic link of that name, which git 2.32 and later refuse to follow. Every clone of the
 	// repository applies nothing from it too, so the notice does not mark the run incomplete.
 	NoticeIgnoreFileNotApplied NoticeCode = "ignore-file-not-applied"
 	// NoticeLimitReached marks where a limit cut the run off. Its detail names the limit and its value; for
-	// max_findings_per_rule, at ".", it also names the custom rule and counts the findings left out.
+	// max_findings_per_rule, at ".", it also names the rule and counts the findings left out.
 	NoticeLimitReached NoticeCode = "limit-reached"
 	// NoticeCheckFailed marks a check that could not decide its result. Reason checks_not_implemented: the path is
-	// an agent file that no check in this version reads as itself, though one may still give a finding there when an
-	// import from another file leads to it. Reasons rule_error, rule_panicked and invalid_finding: the path is ".", and
+	// an agent file that the import checks do not read as itself, though they may still give a finding there when an
+	// import from another file leads to it, and doctor/broken-reference may when it is an instruction file. Reasons rule_error, rule_panicked and invalid_finding: the path is ".", and
 	// detail.rule_id names the custom rule whose Check returned an error, panicked, or returned findings that break the
 	// finding contract, which detail.count counts and detail.fields names and the report leaves out.
 	NoticeCheckFailed NoticeCode = "check-failed"
@@ -147,7 +147,7 @@ const (
 	ReasonIrregular  NoticeReason = "irregular"
 	// ReasonNonUTF8Name: the directory lists a directory, or a name at an agent file's path, that is not valid UTF-8.
 	ReasonNonUTF8Name NoticeReason = "non_utf8_name"
-	// ReasonSymlink: the .gitignore is a symbolic link, which git does not follow.
+	// ReasonSymlink: the .gitignore or .gitmodules is a symbolic link, which git does not follow.
 	ReasonSymlink NoticeReason = "symlink"
 	// ReasonTooLong: following the link would read more than 4096 bytes of link text, as Linux's PATH_MAX bounds.
 	ReasonTooLong NoticeReason = "too_long"

@@ -14,7 +14,7 @@ func parsePlainValue(text []byte, start, end int, tick func() bool, emit func(fr
 	case isCoreNonString(value):
 		return false, frontmatterProblem{offset: start, reason: ReasonNotAString}
 	}
-	emit(frontmatterString{text: value, offset: start})
+	emit(frontmatterString{text: value, offset: start, end: start + len(value)})
 	return false, frontmatterProblem{}
 }
 

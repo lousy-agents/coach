@@ -34,6 +34,9 @@ func (a *analyzer) runHearing(ctx context.Context, in Input, onQuiet func(path, 
 type hearing struct {
 	onQuiet   func(path, target string)
 	onVerdict func(path string, isDir, ignored bool)
+	onHold    func(count int)
+	// onChecked hears the walker once the built-in checks have run.
+	onChecked func(w *walker)
 	// onWalked runs once the walk has finished, while the walker still holds what it built, so a spec can measure the
 	// memory the run keeps.
 	onWalked func()
@@ -54,10 +57,14 @@ func (a *analyzer) runListening(ctx context.Context, in Input, hear hearing) (Re
 	w.onQuiet = hear.onQuiet
 	w.ignore = newIgnoreState(in.Ignore, w.step)
 	w.ignore.onVerdict = hear.onVerdict
+	w.references.held.onHold = hear.onHold
 	w.walkTree()
 	w.walkIncomplete = w.err != nil || slices.ContainsFunc(w.notices, func(notice Notice) bool { return notice.Incomplete })
 	if w.err == nil {
 		w.checkAgentFiles()
+	}
+	if hear.onChecked != nil {
+		hear.onChecked(w)
 	}
 	if hear.onWalked != nil {
 		hear.onWalked()
@@ -79,6 +86,7 @@ func finishReport(report Report, w *walker, listFiles bool) (Report, error) {
 	report.Findings = w.findings()
 	report.Notices = append(report.Notices, w.notices...)
 	report.Notices = append(report.Notices, w.imports.notices...)
+	report.Notices = append(report.Notices, w.references.notices...)
 	report.Notices = append(report.Notices, w.rules.notices...)
 	if w.err != nil {
 		report.Notices = append(report.Notices, cancelledNotice(w.err))

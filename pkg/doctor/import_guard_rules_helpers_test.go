@@ -16,7 +16,7 @@ const (
 // compiled into the binary, never the disk the program runs on.
 var libraryAllowlist = map[string]bool{
 	"bufio": true, "bytes": true, "cmp": true, "context": true, "crypto/sha256": true, "embed": true, "encoding/hex": true,
-	"encoding/json": true, "errors": true, "fmt": true, "hash": true, "io": true, "io/fs": true, "iter": true,
+	"encoding/json": true, "errors": true, "fmt": true, "hash": true, "html": true, "io": true, "io/fs": true, "iter": true,
 	"maps": true, "math": true, "math/bits": true, "net/url": true, "path": true, "regexp": true, "slices": true,
 	"sort": true, "strconv": true, "strings": true, "sync": true, "unicode": true, "unicode/utf16": true,
 	"unicode/utf8": true,
@@ -64,7 +64,7 @@ var osfsPackageSelectors = map[string]map[string]bool{
 // Name, a file's Fd).
 var osfsValueSelectors = map[string]bool{
 	"FS": true, "Close": true, "Open": true, "ReadFile": true, "ReadDir": true, "Stat": true, "ReadLink": true,
-	"Lstat": true, "Read": true, "root": true, "fsys": true, "opened": true, "f": true, "name": true, "lister": true,
+	"Lstat": true, "Read": true, "root": true, "fsys": true, "windows": true, "opened": true, "f": true, "name": true, "lister": true,
 	"Info": true, "DirEntry": true,
 }
 

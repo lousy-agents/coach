@@ -140,6 +140,28 @@
         "url": "https://learn.chatgpt.com/docs/agent-configuration/agents-md",
         "checked": "2026-12-20"
       }
+    },
+    {
+      "id": "doctor/broken-reference",
+      "rule_version": 1,
+      "applies_to_harness": "all",
+      "severity": "medium",
+      "blocking": false,
+      "description": "A Markdown link, or a frontmatter see, references or requires value, in an instruction file names a relative path that does not exist in the repository. The rule cannot tell a mistake from an example, so its confidence is medium.",
+      "check_method": "inventory.brokenReference",
+      "check_args": {
+        "instruction_formats": [
+          "claude-md",
+          "agents-md",
+          "copilot-instructions",
+          "copilot-scoped",
+          "copilot-agent"
+        ]
+      },
+      "source": {
+        "url": "https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax",
+        "checked": "2026-12-21"
+      }
     }
   ]
 }

@@ -8,7 +8,12 @@ import "slices"
 // (consensus panel round 14, Q28; review rounds 2 and 3, R2-M3, R3-L5). The list is in UTF-8 byte order of its paths,
 // so from is found in it by binary search.
 func (w *walker) loadPathsOf(real, from string, limit int) ([]string, int) {
-	all := w.imports.loadedAt[real]
+	return otherPaths(w.imports.loadedAt[real], from, limit)
+}
+
+// otherPaths returns the first limit paths of all, which is in UTF-8 byte order, besides from, and how many more there
+// are.
+func otherPaths(all []string, from string, limit int) ([]string, int) {
 	others := len(all)
 	if _, found := slices.BinarySearch(all, from); found {
 		others--

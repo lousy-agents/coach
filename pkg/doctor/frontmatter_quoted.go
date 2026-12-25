@@ -1,8 +1,8 @@
 package doctor
 
-// quotedKeepBytes is how many decoded bytes of a quoted string the parser keeps: enough to make the report's cut copy
-// and to know it was cut (copyRepositoryText).
-const quotedKeepBytes = maxApplyToValueBytes + 1
+// quotedKeepBytes is how many decoded bytes of a quoted string the parser keeps: enough to resolve one that names a
+// file and to know that a longer one names none, which is also enough for the report's cut copy.
+const quotedKeepBytes = maxImportTargetBytes + 1
 
 // parseQuoted reads a single- or double-quoted string that starts at start and closes on its own line, and returns
 // where it ends. One left open at the end of the line spans lines, which the dialect does not read. Where tick ends
@@ -32,6 +32,6 @@ func (k *keptBytes) addString(s string) {
 	}
 }
 
-func (k *keptBytes) value(offset int) frontmatterString {
-	return frontmatterString{text: k.bytes, offset: offset}
+func (k *keptBytes) value(offset, end int) frontmatterString {
+	return frontmatterString{text: k.bytes, offset: offset, end: end}
 }
