@@ -48,7 +48,7 @@ jobs:
       - name: Set up Go via mise
         uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
-          version: "2026.12.17"
+          version: "2026.12.18"
           install_args: go
           experimental: true
 
@@ -149,7 +149,7 @@ jobs:
       - name: Set up Go via mise
         uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
-          version: "2026.12.17"
+          version: "2026.12.18"
           install_args: go
           experimental: true
 
