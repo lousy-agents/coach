@@ -84,3 +84,14 @@ mise run doctor-conformance-propose
 ```
 
 This writes each case's current report to `<folder>/<case>/report.json`, where the folder is a new one made with `mktemp -d` and named in the output, or the folder `DOCTOR_CONFORMANCE_PROPOSE_DIR` names. That folder must be absolute, empty and outside `testdata/cases/`, and the task writes only new files in it, through it as an `os.Root`, so no link already there can redirect a write. When a case's `osfs` stage reports differently, its report is written beside it as `report-osfs.json`. It never writes a file named `expected.json`. Compare the proposal with what the case should report, and copy it into `expected.json` by hand only once it is right.
+
+## The report's JSON Schema
+
+`pkg/doctor/schemas/<spec_version>/report.schema.json` describes the reports of one `spec_version` for programs that read them as JSON. Two checks keep the newest one right, one in CI and one that you run by hand:
+
+- **In CI:** specs in `pkg/doctor` compare it with the Go types, constants and limits that every report is made from. They cover each field, its type, whether it is required, every fixed value, every bound and pattern, and the conditions that tie fields together. They also check that the folder, the `$id` and the schema's own `spec_version` name the version that the library reports.
+- **By hand:** a spec in the `eval` module validates each case's `expected.json` with it. That module already requires a JSON Schema validator, and the main module takes no new dependency for one. No workflow may run the `eval` module, so run this after a change to the schema or to an expected report:
+
+```sh
+go -C eval test ./internal/evalharness -run TestEvalHarnessAcceptance -ginkgo.focus "report schema"
+```

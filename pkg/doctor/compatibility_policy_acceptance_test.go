@@ -23,7 +23,7 @@ var _ = Describe("the compatibility policy", func() {
 		policy = string(body)
 	})
 
-	It("names every exported identifier of pkg/doctor and pkg/doctor/osfs under its own package, so nothing is public by accident (AC-9.4 draft, DR-19)", func() {
+	It("names every exported identifier of pkg/doctor and pkg/doctor/osfs under its own package, so nothing is public by accident (AC-9.4, DR-19)", func() {
 		Expect(unlistedExports(libraryRoot, policy)).To(BeEmpty())
 	})
 
@@ -56,13 +56,30 @@ var _ = Describe("the compatibility policy", func() {
 		})
 	})
 
-	It("states that the package is pre-1.0 until the maintainer declares otherwise (AC-9.4 draft)", func() {
-		Expect(policy).To(ContainSubstring("pre-1.0"))
+	It("is final text, not a draft, and says the package is pre-1.0 until the maintainer declares otherwise (AC-9.4)", func() {
+		Expect(strings.ToLower(policy)).NotTo(ContainSubstring("draft"))
+		Expect(policy).To(ContainSubstring("pre-1.0 until the maintainer declares otherwise"))
 	})
 
-	It("names each surface it promises to keep stable (AC-9.4 draft)", func() {
-		for _, surface := range []string{"Go API", "report fields", "rule ids", "fingerprints", "`blocking`", "`spec_version`"} {
-			Expect(strings.ToLower(policy)).To(ContainSubstring(strings.ToLower(surface)))
-		}
+	It("holds no label of this project's own records, and links each issue it names", func() {
+		Expect(policy).NotTo(MatchRegexp(internalLabel))
+		Expect(policy).NotTo(MatchRegexp(`(^|[^\[])#[0-9]+`))
 	})
+
+	It("tells a reader which version the rule pages describe, and which schema a report needs", func() {
+		Expect(policy).To(ContainSubstring(newestRulesLine[:strings.Index(newestRulesLine, "open this page")]))
+		Expect(policy).To(ContainSubstring("Validate a report with the schema for its own `spec_version`; an older schema refuses newer reports by design."))
+	})
+
+	DescribeTable("says, for each surface, which versions it is stable across (AC-9.4)", func(surface, version string) {
+		Expect(policyPromises(policy)).To(HaveKeyWithValue(surface, HavePrefix(version)))
+	},
+		Entry(nil, "Go API", "The module's major version"),
+		Entry(nil, "Report fields", "`spec_version` major"),
+		Entry(nil, "Notice codes, reasons and `complete`", "`spec_version` major"),
+		Entry(nil, "Rule ids", "`spec_version` major"),
+		Entry(nil, "Fingerprints and ids of findings", "`spec_version` major"),
+		Entry(nil, "`severity` and `blocking`", "`spec_version` major"),
+		Entry(nil, "The report's JSON Schema", "One `spec_version`"),
+	)
 })

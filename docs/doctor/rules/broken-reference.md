@@ -1,5 +1,7 @@
 # `doctor/broken-reference`
 
+These pages describe the newest rules on `main`. A report's `spec_version` names the rules it was made with; for those, open this page at that release's tag.
+
 A link in an instruction file names a path that does not exist in the repository.
 
 | | |
@@ -7,7 +9,7 @@ A link in an instruction file names a path that does not exist in the repository
 | Severity | `medium` |
 | Blocking | no |
 | Confidence | `medium`, with basis `heuristic` |
-| Runs for | every harness |
+| Runs when | always |
 
 ## What it checks
 
