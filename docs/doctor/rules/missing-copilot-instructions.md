@@ -15,7 +15,7 @@ The repository uses GitHub Copilot and has no `.github/copilot-instructions.md`.
 
 Copilot is in use when the repository holds a file that belongs to it: an instruction file under `.github/instructions/`, or a file under `.github/agents/`, `.github/skills/` or `.github/hooks/`. A shared file, such as `AGENTS.md` or a skill under `.agents/skills/`, does not count, and doctor cannot see whether people use Copilot without such files.
 
-The rule then reports one finding when `.github/copilot-instructions.md` is not there. It does so even when the repository has an `AGENTS.md`. A file that `.gitignore` leaves out does not count as there. When some folder could not be read, the rule gives no finding.
+The rule then reports one finding when `.github/copilot-instructions.md` is not there. It does so even when the repository has an `AGENTS.md`. A file that `.gitignore` leaves out does not count, because no other clone has it. When such a file is there, the finding says so, and to ask the person whose file it is before anyone changes it or adds it to git. When the file, or the `.github` folder, is a link out of the repository or could not be read, the rule gives no finding.
 
 ## Why it matters
 

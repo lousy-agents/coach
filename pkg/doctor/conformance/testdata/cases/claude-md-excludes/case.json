@@ -1,6 +1,6 @@
 {
-  "description": "claudeMdExcludes in the repository's own .claude/settings.json keeps Claude Code from loading packages/old/CLAUDE.md. So its broken import gives no finding, and it gets an excluded-agent-file notice, which does not mark the run incomplete. docs/old.md is left out too, though CLAUDE.md imports it: the edge has status excluded, and its own broken import is not followed. No check reads the rest of .claude/settings.json yet, so it keeps check-failed (consensus panel round 22, Q3; #1462).",
-  "min_spec_version": "0.10.0",
+  "description": "claudeMdExcludes in the repository's own .claude/settings.json keeps Claude Code from loading packages/old/CLAUDE.md. So its broken import gives no finding, and it gets an excluded-agent-file notice, which does not mark the run incomplete. docs/old.md is left out too, though CLAUDE.md imports it: the edge has status excluded, and its own broken import is not followed. Claude Code drops a settings file whole for some mistakes in another key, and both broken imports would then block, so a harness-behavior-unverified notice marks the run incomplete. A second one says that in a folder named old the pattern would leave out more files, which changes nothing that blocks (consensus panel rounds 22, Q3, and 25, Q2; #1427).",
+  "min_spec_version": "0.12.0",
   "input": {
     "list_files": true
   },

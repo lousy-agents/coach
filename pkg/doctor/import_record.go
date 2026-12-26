@@ -8,7 +8,6 @@ func (w *walker) recordImport(reach importReach, token importToken) (more, ok bo
 		return false, false
 	}
 	edge, isEdge, ok := w.importEdgeOf(reach, token)
-	hop := reach.hop + 1
 	if !ok || !isEdge {
 		return true, ok
 	}
@@ -17,8 +16,13 @@ func (w *walker) recordImport(reach importReach, token importToken) (more, ok bo
 		return false, true
 	}
 	w.imports.edges = append(w.imports.edges, edge)
-	if edge.fact.Status == EdgeOK && hop <= w.spec.Limits.MaxImportHops {
-		w.imports.reach(edge.fact.To, edge.fact.To, hop)
-	}
+	w.imports.follow(edge, reach.way, w.spec.Limits.MaxImportHops)
 	return true, true
+}
+
+// follow queues the file that edge leads to, from a file that way imports lead to.
+func (s *importState) follow(edge importEdge, way, maxHops int) {
+	if edge.fact.Status == EdgeOK && way < maxHops {
+		s.reach(edge.fact.To, edge.fact.To, way+1)
+	}
 }

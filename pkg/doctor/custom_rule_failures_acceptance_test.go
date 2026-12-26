@@ -43,10 +43,10 @@ var _ = Describe("A custom rule that fails (AC-7.4)", func() {
 				fakeRule{id: "acme/a", err: errors.New("a")},
 			}
 
-			report := runOnce(doctor.Input{FS: fstest.MapFS{".claude/commands/x.md": file("")}, Rules: rules})
+			report := runOnce(doctor.Input{FS: fstest.MapFS{".claude/commands/x.md": file("@./gone.md\n")}, Rules: rules})
 
 			Expect(report.Notices).To(Equal([]doctor.Notice{
-				checkFailed(".claude/commands/x.md"),
+				undecidedMention(".claude/commands/x.md", 1, 1),
 				customCheckFailed("acme/z", doctor.ReasonRuleError, 0),
 				customCheckFailed("acme/a", doctor.ReasonRuleError, 0),
 			}))

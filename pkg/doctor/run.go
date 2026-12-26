@@ -23,9 +23,8 @@ var ErrInvalidInput = errors.New(invalidInputText)
 // in in.Ignore ignore, follows the Claude @imports of the files Claude Code loads by itself ("Imports"), reads each agent
 // file it admits, and each ignored one that an agent loads by name, under the text and frontmatter rules ("Text" and
 // "Frontmatter"), checks the links in each instruction file ("References"), and reports what the built-in rules find
-// ("Findings"), then runs the custom rules in in.Rules ("Custom rules"). An agent file the import checks do not read gets
-// a check-failed notice, so such a tree is incomplete, and Run refuses, with ErrInvalidInput, custom rules it cannot run
-// (see Rule), Paths, and ignore settings that contradict each other.
+// ("Findings"), then runs the custom rules in in.Rules ("Custom rules"). Run refuses, with ErrInvalidInput, custom rules
+// it cannot run (see Rule), Paths, and ignore settings that contradict each other.
 //
 // Run panics only if the library's own embedded spec data is invalid, a defect its tests prevent; never because of
 // Input or the tree. A custom rule that panics in ID ends the run with ErrInvalidInput, naming the rule by its index

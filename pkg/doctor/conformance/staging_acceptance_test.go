@@ -29,7 +29,7 @@ var _ = Describe("staging a case", func() {
 			"repo/CLAUDE.md":    "# Rules\n",
 			"repo/docs/a.md":    "a\n",
 			"outside/shared.md": "shared\n",
-			"expected.json":     uncheckedTreeReport,
+			"expected.json":     memoryTreeReport,
 		})
 	})
 

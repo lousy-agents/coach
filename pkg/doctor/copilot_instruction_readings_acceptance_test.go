@@ -23,7 +23,7 @@ var _ = Describe("what applyTo says, as VS Code 1.151.0 reads it (consensus pane
 			} else {
 				Expect(report.Facts.ApplyTo).To(Equal(patterns(instructionPath, *row.ApplyTo)))
 			}
-			expectNotices(report, checkFailed(instructionPath))
+			expectNotices(report)
 		})
 	}
 

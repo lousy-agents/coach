@@ -11,24 +11,46 @@ func (w *walker) placeImports() {
 	order := w.orderImports()
 	placed := w.imports.edges[:0]
 	for _, edge := range w.imports.edges {
-		hops := order.hops[w.imports.reached[edge.fromReal]]
-		if hops < 0 || edge.hidden && hops == order.maxHops {
-			continue
+		switch hops := order.hops[w.imports.reached[edge.fromReal]]; {
+		case hops < 0:
+			w.noticeFailure(edge)
+		case !edge.hidden || hops < order.maxHops:
+			placed = append(placed, w.placed(edge, order, hops))
 		}
-		edge.fact.Hop = hops + 1
-		if hops == order.maxHops && edge.wouldLoadNearer() {
-			to, reached := w.imports.reached[edge.fact.To]
-			edge.loadedElsewhere = reached && order.hops[to] >= 0
-			edge.tooDeep, edge.fact.Status = edge.fact.Status, EdgeTooDeep
-		}
-		placed = append(placed, edge)
 	}
 	slices.SortStableFunc(placed, func(a, b importEdge) int { return cmp.Compare(a.fact.Hop, b.fact.Hop) })
 	w.imports.edges = placed
 	for _, edge := range placed {
-		if edge.failure.Code != "" && edge.tooDeep == "" {
-			w.noticeImportTarget(edge.failure.Path, edge.failure)
+		w.noticeFailure(edge)
+	}
+	w.imports.order = order
+	for _, root := range w.imports.roots {
+		if order.hops[w.imports.reached[root.real]] < 0 {
+			delete(w.imports.loadedAt, root.real)
 		}
+	}
+}
+
+// placed returns edge with its hop, in a file that Claude Code reads hops from where it starts, and with the status that
+// this gives it.
+func (w *walker) placed(edge importEdge, order importOrder, hops int) importEdge {
+	edge.fact.Hop = hops + 1
+	to, reached := w.imports.reached[edge.fact.To]
+	isLoaded := reached && order.hops[to] >= 0
+	switch {
+	case hops == order.maxHops && edge.wouldLoadNearer():
+		edge.loadedElsewhere = isLoaded
+		edge.tooDeep, edge.fact.Status = edge.fact.Status, EdgeTooDeep
+	case edge.fact.Status == EdgeOK && !isLoaded:
+		edge.fact.Status = EdgeAlreadyRead
+	}
+	return edge
+}
+
+// noticeFailure says that the run could not look at what edge names, unless Claude Code does not come that far.
+func (w *walker) noticeFailure(edge importEdge) {
+	if edge.failure.Code != "" && edge.tooDeep == "" {
+		w.noticeImportTarget(edge.failure.Path, edge.failure)
 	}
 }
 

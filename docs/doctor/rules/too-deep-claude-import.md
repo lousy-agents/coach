@@ -23,7 +23,7 @@ Claude Code reads imports depth first, in the order they appear, and expands eac
 | `@a4.md`, then `@a1.md` | Loaded, and nothing is reported |
 | `@a1.md`, then `@a5.md` | Loaded, and nothing is reported: a file that Claude Code stopped at does not count as met |
 
-The same goes across the files that Claude Code loads by itself, which it takes in this order: `CLAUDE.md`, `.claude/CLAUDE.md`, the rules, `CLAUDE.local.md`. So with `@a1.md` in `CLAUDE.md` and `@a4.md` in `CLAUDE.local.md`, `a5.md` is not loaded either. The `AGENTS.md` files, and the files that load when Claude works in a folder below the root, each [start afresh](../claude-code-load-set.md#each-file-once). The rules of one folder load in an order that doctor cannot know, so where that order decides, it reports nothing.
+The same goes across the files that Claude Code loads by itself, which it takes in this order: `CLAUDE.md`, `.claude/CLAUDE.md`, the rules, `CLAUDE.local.md`. So with `@a1.md` in `CLAUDE.md` and `@a4.md` in `CLAUDE.local.md`, `a5.md` is not loaded either. The `AGENTS.md` files, and the files that load when Claude works in a folder below the root, each [start afresh](../claude-code-load-set.md#each-file-once). The rules of one folder load in an order that doctor cannot know, so where that order decides, it gives no finding. The report then has a [`harness-behavior-unverified`](../spec.md#what-a-run-takes-for-granted) notice at the folder, and is not complete when some order leaves a file out.
 
 An import at the fifth level that leads outside the repository, to a folder, or to a file that Claude Code does not load as text gets the finding it would get at any level, which does not block. So does a missing name that may be a package or code.
 

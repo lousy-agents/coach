@@ -56,6 +56,10 @@ type walker struct {
 	ignore       ignoreState
 	ignoredLoads ignoredLoads
 	excludes     claudeExcludes
+	// folder is the path that excludes takes the repository to lie at.
+	folder string
+	// asked holds what the run found out about each path it asked excludes about.
+	asked map[string]bool
 	// ignoreFiles holds each real .gitignore the run read, by real path, so none is read twice (consensus panel Q16).
 	ignoreFiles map[string]ignoreFile
 	// ignoreBytes is how many bytes of .gitignore files the run has compiled, against max_ignore_bytes.
@@ -75,16 +79,19 @@ type walker struct {
 	// needs, and keyProblems gathers what those readers do not read.
 	frontmatterReaders map[string]frontmatterReaders
 	keyProblems        keyProblems
+	// mentions holds the real files behind Claude Code's commands and skills.
+	mentions map[string]bool
 	// imports is what the import checks build; withImports marks a read they make, which keeps the file's tokens, and
 	// agentReals holds the real file behind every agent path. importListings holds, for an FS that cannot read
 	// symbolic links, each folder the checks listed to look at a path, with the reason its listing failed, if it did.
-	imports        importState
-	withImports    bool
+	imports     importState
+	withImports bool
+	// rereading marks a second reading of the import checks, which reports nothing.
+	rereading      bool
 	agentReals     map[string]bool
 	importListings map[string]NoticeReason
-	// walkIncomplete is set when the walk ended early or one of its own notices marked the run incomplete, so part of
-	// the tree may be unread.
-	walkIncomplete bool
+	// walkEnded is set when the walk ended early for an ended context or a broken FS.
+	walkEnded bool
 	// walkNotices is how many of notices the walk itself gave, and excludedLinks the links out of the tree that
 	// excuseExcludedLinks found.
 	walkNotices   int
@@ -126,7 +133,7 @@ func newWalker(ctx context.Context, fsys fs.FS, limits Limits, spec specData) *w
 		texts: map[string]agentText{}, fileNoticed: map[string]bool{}, agentReals: map[string]bool{}, importListings: map[string]NoticeReason{},
 		applyTo:       patternFacts{limitName: "max_apply_to_bytes", limit: limits.MaxApplyToBytes},
 		rulePaths:     patternFacts{limitName: "max_rule_paths_bytes", limit: limits.MaxRulePathsBytes},
-		ignoreNoticed: map[string]bool{}, nextCheck: stepsBetweenChecks,
+		ignoreNoticed: map[string]bool{}, nextCheck: stepsBetweenChecks, folder: unknownFolder,
 	}
 }
 

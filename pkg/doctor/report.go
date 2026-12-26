@@ -57,4 +57,22 @@ type Inputs struct {
 	LinkFacts bool `json:"link_facts"`
 	// Overlay is true when the FS showed pending edits over the repository.
 	Overlay bool `json:"overlay"`
+	// HarnessAssumptions says what the run takes for granted about the coding agents. It is the same for every run of one
+	// spec version, in the order of its ids.
+	HarnessAssumptions []HarnessAssumption `json:"harness_assumptions"`
+}
+
+// HarnessAssumption is one thing the library takes for granted about a coding agent.
+type HarnessAssumption struct {
+	// ID names the assumption. A harness-behavior-unverified notice gives it in its detail's assumption.
+	ID string `json:"id"`
+	// Harness is the coding agent, by the name the rules use.
+	Harness string `json:"harness"`
+	// Text says what is assumed.
+	Text string `json:"text"`
+	// Version is the version of the coding agent it was checked against, Checked the day, as YYYY-MM-DD, and Source the
+	// page that says how.
+	Version string `json:"version"`
+	Checked string `json:"checked"`
+	Source  string `json:"source"`
 }

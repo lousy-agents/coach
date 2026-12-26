@@ -29,7 +29,7 @@ func hidesText(notice Notice) bool {
 	switch notice.Code {
 	case NoticeSymlinkUnresolved:
 		return !isDangling(notice.Detail.Reason)
-	case NoticeSymlinkOutsideRoot, NoticeUnreadableFile, NoticeSymlinkCycle:
+	case NoticeSymlinkOutsideRoot, NoticeUnreadableFile:
 		return true
 	}
 	return false

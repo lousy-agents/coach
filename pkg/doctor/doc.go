@@ -29,8 +29,8 @@
 //   - [doctor/malformed-claude-import]: a Claude Code @import that loads nothing: the file does not exist, or a backslash
 //     or punctuation after the path keeps Claude Code from finding it. A name that may be a package, a path alias or
 //     code gets a finding of low severity that does not block. Blocking.
-//   - [doctor/unread-claude-import]: an @import of a folder, of a file that Claude Code does not load as text, or of one
-//     that is too large or cannot be read.
+//   - [doctor/unread-claude-import]: an @import of a folder, of a file that Claude Code does not load as text, of one
+//     that is too large or cannot be read, or of one that Claude Code takes for loaded although it is not.
 //   - [doctor/external-claude-import]: an @import of a file outside the repository.
 //   - [doctor/too-deep-claude-import]: an @import past the four levels that Claude Code follows. Blocking.
 //   - [doctor/missing-claude-md]: the repository uses Claude Code and gives it no instructions.
@@ -57,12 +57,11 @@
 // checked, and why. Some things are left out by design and get no notice: folders such as node_modules, links nested more
 // than 32 levels deep, and text that may not be an import, as the entry on [doctor/malformed-claude-import] explains.
 //
-// In this version, Complete is false for most repositories whose agent setup is more than CLAUDE.md files and Claude
-// Code rules. The import rules do not read Claude Code's settings, hooks, skills, commands and subagents, the files of
-// other harnesses, or an AGENTS.md that Claude Code does not load by itself, such as one beside a CLAUDE.md. When a file
-// that Claude Code loads imports one of these, the rules do read it there. But each still gets a notice with code
-// check-failed and reason checks_not_implemented, which makes the report incomplete. That reason will go away before the
-// first release.
+// Complete is true when Run returned no error, the walk finished, and no notice is marked incomplete. Doctor has no rule
+// for some files, such as Claude Code's hooks, and those leave a report complete. Report.Inputs.HarnessAssumptions lists what every
+// run takes for granted about the coding agents. Where one of these could be wrong for this repository, a notice
+// with code harness-behavior-unverified says so, and it marks the report incomplete when the blocking findings would
+// then differ.
 //
 // A report encodes to JSON with [encoding/json]. Its JSON Schema is the file schemas/<spec_version>/report.schema.json,
 // beside this package's source, in the folder for the report's own spec version.

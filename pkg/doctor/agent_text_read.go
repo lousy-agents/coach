@@ -35,6 +35,10 @@ func (w *walker) agentText(real string) (agentText, bool) {
 	text := newAgentText(content, err, w.limits.MaxFileBytes, needs, w.tick)
 	w.references.noteRead(real, text.references, w.limits.MaxReferences)
 	text.references = nil
+	if w.mentions[real] && text.err == nil && !text.tooLarge && w.err == nil {
+		body := withoutBOM(content)
+		text.undecided = w.undecidedMention(findMentions(body, text.frontmatter.body, w.maxImportTokens(), w.tick))
+	}
 	w.texts[real] = text
 	return text, w.err == nil
 }

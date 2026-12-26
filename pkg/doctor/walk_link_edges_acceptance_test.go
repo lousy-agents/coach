@@ -116,7 +116,7 @@ var _ = Describe("doctor.Run's links at the edges the review found (review round
 			report := runListing(doctor.Input{FS: tree})
 
 			Expect(report.Facts.AgentFiles).To(Equal([]string{".claude/skills/a/n/SKILL.md"}))
-			expectNotices(report, cycle(".claude/skills/a/n/back"), notChecked(".claude/skills/a/n/SKILL.md"))
+			expectNotices(report, cycle(".claude/skills/a/n/back"))
 		})
 	})
 	When("a nested link leads above the folder a copy is inside, into a folder the walk skips (R2-L2)", func() {

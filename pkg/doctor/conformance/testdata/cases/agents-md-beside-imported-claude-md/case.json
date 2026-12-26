@@ -1,0 +1,21 @@
+{
+  "description": "pkg/CLAUDE.md imports pkg/api/CLAUDE.md, so Claude Code has read that file by the time it comes to pkg/api, and it no longer stands in for pkg/api/AGENTS.md. Claude Code loads that AGENTS.md, and its broken import is a finding (Claude Code 2.1.358; #1427).",
+  "min_spec_version": "0.12.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": "pkg/CLAUDE.md",
+      "content": "@api/CLAUDE.md\n"
+    },
+    {
+      "path": "pkg/api/AGENTS.md",
+      "content": "@gone.md\n"
+    },
+    {
+      "path": "pkg/api/CLAUDE.md",
+      "content": "Read this.\n"
+    }
+  ]
+}

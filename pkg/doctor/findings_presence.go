@@ -6,11 +6,11 @@ import (
 )
 
 // presenceFindings gives a presence rule's finding: one, when its harness is in use and no file the walk admitted is
-// one of the rule's paths or lies below one. A walk that left part of the tree unread cannot tell that no such file
-// is there, so it gives none; the run is incomplete already. It gives none either where such a file is a link out of the
-// repository that claudeMdExcludes names, since it is there.
+// one of the rule's paths or lies below one. It gives none where the walk could not see a place that may hold such a file;
+// the run is incomplete already. It gives none either where such a file is a link out of the repository that
+// claudeMdExcludes names, since it is there.
 func (w *walker) presenceFindings(c criterion, args fileExistsArgs) []Finding {
-	if w.walkIncomplete || slices.ContainsFunc(w.excludedLinks, func(path string) bool { return presenceMatches(args, path) }) {
+	if w.mayHide(args) || slices.ContainsFunc(w.excludedLinks, func(path string) bool { return presenceMatches(args, path) }) {
 		return nil
 	}
 	evidence := ""
@@ -45,7 +45,7 @@ func (w *walker) ignoresOneOf(args fileExistsArgs) bool {
 			return true
 		}
 	}
-	return false
+	return slices.ContainsFunc(args.Paths, func(path string) bool { return w.hasNotice(NoticeIgnoredAgentFile, path) })
 }
 
 // presenceMatches reports a file that is one of the rule's paths or lies below one that names a directory, or, with

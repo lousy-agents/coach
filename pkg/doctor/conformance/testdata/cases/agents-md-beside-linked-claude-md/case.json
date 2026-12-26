@@ -1,5 +1,5 @@
 {
-  "description": "A root CLAUDE.md that is a symbolic link to docs/memory.md counts as a CLAUDE.md, so the root AGENTS.md beside it, with a broken import, is not a root, gives no finding and keeps check-failed (consensus panel round 13, Q26).",
+  "description": "A root CLAUDE.md that is a symbolic link to docs/memory.md counts as a CLAUDE.md, so the root AGENTS.md beside it, with a broken import, is not a root and gives no finding (consensus panel round 13, Q26).",
   "min_spec_version": "0.6.0",
   "requires": [
     "symlinks"

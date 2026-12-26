@@ -34,7 +34,7 @@ func expectApplyToFinding(content, rule, problem string, at doctor.Range, eviden
 	Expect(found[0].Subject.Text).To(Equal("applyTo"))
 	Expect(found[0].Evidence.Text).To(Equal(evidence))
 	Expect(found[0].Problem).To(ContainSubstring(problem))
-	expectNotices(report, checkFailed(instructionPath))
+	expectNotices(report)
 	return found[0]
 }
 

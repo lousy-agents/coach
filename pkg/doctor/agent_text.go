@@ -16,6 +16,8 @@ type agentText struct {
 	blank bool
 	// imports holds the file's @import tokens when the import checks read it, until they record its edges.
 	imports importTokens
+	// undecided is where a command or skill first mentions a file that the run cannot decide about.
+	undecided textPosition
 	// references holds the file's links and frontmatter references when the broken-reference rule reads it, until the
 	// rule takes them, which happens before the text is kept.
 	references []reference

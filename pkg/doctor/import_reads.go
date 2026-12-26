@@ -1,25 +1,40 @@
 package doctor
 
-import "math"
+import (
+	"math"
+	"slices"
+)
 
 // reachLoadedFiles queues the real files behind the paths Claude Code loads by itself, in path order, and notes every path
 // it loads each one at. candidates are the files an agent may load, in path order.
-func (w *walker) reachLoadedFiles(candidates []walkedFile) {
+func (w *walker) reachLoadedFiles(candidates []walkedFile) claudeLoads {
 	loads := w.newClaudeLoads(candidates)
 	for _, file := range candidates {
-		if !loads.loads(file.path) || w.err != nil {
-			continue
+		if loads.loads(file.path) && w.err == nil {
+			w.loadByItself(file)
 		}
-		w.imports.loadedPaths[file.path] = true
-		if w.isExcludedMemory(file) {
-			w.imports.excludedPaths[file.path] = true
-			w.noticeExcluded(file.path)
-			continue
-		}
-		w.imports.roots = append(w.imports.roots, file)
-		w.imports.reach(file.path, file.real, 0)
-		w.imports.loadedAt[file.real] = append(w.imports.loadedAt[file.real], file.path)
 	}
+	for _, file := range loads.throughCycles {
+		if len(w.imports.loadedAt[file.real]) == 0 && w.err == nil {
+			w.loadByItself(file)
+		}
+	}
+	return loads
+}
+
+// loadByItself queues file, which Claude Code loads by itself, unless claudeMdExcludes names it.
+func (w *walker) loadByItself(file walkedFile) {
+	w.imports.loadedPaths[file.path] = true
+	if w.isExcludedMemory(file) {
+		w.imports.excludedPaths[file.path] = true
+		w.noticeExcluded(file.path)
+		return
+	}
+	w.imports.roots = append(w.imports.roots, file)
+	w.imports.reach(file.path, file.real, 0)
+	at := w.imports.loadedAt[file.real]
+	place, _ := slices.BinarySearch(at, file.path)
+	w.imports.loadedAt[file.real] = slices.Insert(at, place, file.path)
 }
 
 // cutImports stops the import checks at max_edges, with one limit-reached notice at the file whose import would pass
@@ -37,8 +52,15 @@ func (w *walker) importText(real string) (agentText, bool) {
 	return w.agentText(real)
 }
 
-// dropImportTokens frees a file's tokens once its edges are recorded.
+// dropImportTokens frees a file's tokens once its edges are recorded, unless a second reading may go through them again.
 func (w *walker) dropImportTokens(real string) {
+	if w.rereading || len(w.excludes.patterns) > 0 {
+		return
+	}
+	w.forgetImportTokens(real)
+}
+
+func (w *walker) forgetImportTokens(real string) {
 	if text, found := w.texts[real]; found {
 		text.imports = importTokens{}
 		w.texts[real] = text

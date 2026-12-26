@@ -5,26 +5,6 @@ import "strings"
 // edgeTypeHardImport is the edge type of a Claude @import.
 const edgeTypeHardImport = "hard-import"
 
-// importState is what the import checks build: the edges in the order they were followed, the real files reached, and
-// the notices the checks gave.
-type importState struct {
-	edges []importEdge
-	// files are the real files reached, in the order they are read, and reached is where each stands in it.
-	files   []importReach
-	reached map[string]int
-	// loadedAt lists, for each real file Claude Code loads itself, the paths it loads it at, in path order, and
-	// loadedPaths holds every such path.
-	loadedAt    map[string][]string
-	loadedPaths map[string]bool
-	// excludedPaths holds those of them that claudeMdExcludes keeps Claude Code from loading, and roots the files it
-	// does load by itself, in path order.
-	excludedPaths map[string]bool
-	roots         []walkedFile
-	cut           bool
-	notices       []Notice
-	noticed       map[string]bool
-}
-
 // importEdge is one edge with what its finding needs beyond the fact.
 type importEdge struct {
 	fact     Edge
@@ -45,40 +25,6 @@ type importEdge struct {
 	loadedElsewhere bool
 }
 
-// importReach is a real file the import checks read at path, hop imports below an import root by the shortest way.
-type importReach struct {
-	path, real string
-	hop        int
-}
-
-// checkImports follows the Claude @imports of the files Claude Code loads by itself (claudeLoads), up to
-// max_import_hops, reading each real file once, the nearest first, so that max_edges leaves out the farthest
-// (docs/doctor/spec.md, "Imports"). Claude Code goes another way through them, which placeImports then follows.
-// candidates are the files an agent may load, in path order; it returns those of them the run reads.
-func (w *walker) checkImports(candidates []walkedFile) []walkedFile {
-	w.imports = importState{
-		reached: map[string]int{}, loadedAt: map[string][]string{}, noticed: map[string]bool{},
-		loadedPaths: map[string]bool{}, excludedPaths: map[string]bool{}, notices: w.imports.notices,
-	}
-	w.reachLoadedFiles(candidates)
-	agents := w.readFiles(candidates)
-	for i := 0; i < len(w.imports.files) && w.importFile(w.imports.files[i]); i++ {
-	}
-	w.placeImports()
-	w.markAliases()
-	w.noticeImportsOutside()
-	w.finishImportEdges()
-	return agents
-}
-
-// reach queues real, unless it is reached already, to be read at path.
-func (s *importState) reach(path, real string, hop int) {
-	if _, reached := s.reached[real]; !reached {
-		s.reached[real] = len(s.files)
-		s.files = append(s.files, importReach{path: path, real: real, hop: hop})
-	}
-}
-
 // importFile reads the file reach names and records an edge for each of its imports. It reports false when the run
 // must stop.
 func (w *walker) importFile(reach importReach) bool {
@@ -90,6 +36,9 @@ func (w *walker) importFile(reach importReach) bool {
 	if text.err != nil || text.tooLarge || w.imports.cut {
 		return true
 	}
+	file := &w.imports.files[w.imports.reached[reach.real]]
+	file.firstEdge = len(w.imports.edges)
+	defer func() { w.imports.files[w.imports.reached[reach.real]].endEdge = len(w.imports.edges) }()
 	for _, token := range text.imports.tokens {
 		more, ok := w.recordImport(reach, token)
 		if !ok || !more {

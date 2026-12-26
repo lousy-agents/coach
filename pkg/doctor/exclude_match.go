@@ -1,18 +1,35 @@
 package doctor
 
-// match reports whether the steps match path from its start to its end. It counts a step of work for each step it takes,
-// and reports false once tick does.
-func (m matchSteps) match(path string, tick func() bool) bool {
+// match reports whether the steps match a / and then path, to its end, from any of the steps in from on. It counts a step
+// of work for each step it takes, and reports false once tick does.
+func (m matchSteps) match(from []int, path string, tick func() bool) bool {
 	now, then := newStepSet(len(m.steps)), newStepSet(len(m.steps))
-	m.enter(now, m.start)
+	for _, step := range from {
+		now.add(step)
+	}
+	if !m.take('/', now, then, tick) {
+		return false
+	}
 	for _, char := range path {
+		now, then = then, now
+		then.clear()
 		if !m.take(char, now, then, tick) {
 			return false
 		}
+	}
+	return then.has[0]
+}
+
+// after returns the steps that text leads to from the start.
+func (m matchSteps) after(text string, tick func() bool) []int {
+	now, then := newStepSet(len(m.steps)), newStepSet(len(m.steps))
+	m.enter(now, m.start)
+	for _, char := range text {
+		m.take(char, now, then, tick)
 		now, then = then, now
 		then.clear()
 	}
-	return now.has[0]
+	return now.list
 }
 
 // take adds to then the steps that those in now go on at when the next character is char, and reports whether there are

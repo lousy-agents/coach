@@ -37,6 +37,8 @@ type edgePresentArgs struct {
 	FromHarness      string   `json:"from_harness"`
 	EdgeType         string   `json:"edge_type"`
 	MalformedReasons []string `json:"malformed_reasons"`
+	// UndecidedFiles are files whose edges the rule cannot always tell, which get a check-failed notice there.
+	UndecidedFiles []undecidedFiles `json:"undecided_files,omitempty"`
 }
 
 // externalImportArgs: the rule finds each Claude @import in a file of FromHarness that resolves outside the tree.
@@ -77,6 +79,9 @@ func decodeEdgePresentArgs(raw json.RawMessage, data specData) (checkArgs, error
 			require(len(args.MalformedReasons) > 0, "malformed_reasons is required"),
 			require(!slices.ContainsFunc(args.MalformedReasons, isNotMalformedReason),
 				"malformed_reasons holds a reason this version of the library does not report"),
+			require(!slices.ContainsFunc(args.UndecidedFiles, func(files undecidedFiles) bool {
+				return !isRepoPath(files.Below) || files.Suffix == ""
+			}), "undecided_files holds an entry without a folder's repo path and a suffix"),
 		)
 	})
 	return checkArgs{edgePresent: args}, err

@@ -20,6 +20,8 @@ type claudeLoads struct {
 	// cut holds the folders whose listing the walk could not read whole, where such a name may be missing: one it could
 	// not list or cut short, and, where the walk stopped, every folder above too.
 	cut map[string]bool
+	// throughCycles are the memory files that Claude Code finds below a link to a folder that the link lies in.
+	throughCycles []walkedFile
 	// open holds each folder decided so far, and whether nothing in it stands in for an AGENTS.md.
 	open map[string]bool
 }
@@ -40,6 +42,8 @@ func (w *walker) newClaudeLoads(candidates []walkedFile) claudeLoads {
 			loads.cut[notice.Path] = true
 		case hidesText(notice):
 			loads.unread[notice.Path] = true
+		case notice.Code == NoticeSymlinkCycle:
+			loads.addThroughCycle(notice.Path)
 		}
 	}
 	return loads
@@ -50,12 +54,6 @@ func (c claudeLoads) loads(path string) bool {
 	if isClaudeMemoryFile(path) {
 		return true
 	}
-	if baseName(path) != agentsName {
-		return false
-	}
-	dir := folderOf(path)
-	if baseName(dir) == ".claude" {
-		dir = folderOf(dir)
-	}
-	return c.isOpen(".") && c.isOpen(dir)
+	dir, isAgents := agentsFolder(path)
+	return isAgents && c.isOpen(".") && c.isOpen(dir)
 }

@@ -35,16 +35,6 @@ var naiveFalseAlarms = []string{
 // storefrontSubmodule is the folder the fixture repository's .gitmodules names, which a plain clone leaves empty.
 const storefrontSubmodule = "vendor/ui-kit"
 
-// storefrontUnread are the notices the fixture repository gives for the agent files that Claude Code's import checks do
-// not read, though the rule reads all but the skill (#1427's placeholder).
-var storefrontUnread = []checkedNotice{
-	{Code: "check-failed", Path: "AGENTS.md", Incomplete: true},
-	{Code: "check-failed", Path: ".claude/skills/release/SKILL.md", Incomplete: true},
-	{Code: "check-failed", Path: ".github/copilot-instructions.md", Incomplete: true},
-	{Code: "check-failed", Path: ".github/instructions/web.instructions.md", Incomplete: true},
-	{Code: "check-failed", Path: "services/api/AGENTS.md", Incomplete: true},
-}
-
 // The fixture repository has two folders that the user who runs doctor may not read: storefrontSecrets, which is
 // git-ignored, so a link into it is fine whatever is there, and storefrontPrivate, which is not, so doctor cannot tell.
 const (

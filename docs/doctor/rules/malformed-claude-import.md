@@ -41,9 +41,11 @@ It does not report an `@path` that Claude Code does not import:
 - in a code span, or in a code block made by a fence or by indenting;
 - in an HTML comment, in a tag, or in an HTML block such as the lines right after `<details>` or a tag of your own such as `<rules>`, up to the next blank line. In `<pre>`, `<script>`, `<style>` and `<textarea>`, a blank line does not end the block;
 - in frontmatter, in quotes, or right after another character, as in `(@docs/style.md)`;
-- in a command, subagent or skill, because Claude Code's documentation does not say how it reads one there.
+- in a subagent, an output style, or a file of a skill other than its `SKILL.md`, where it is plain text.
 
-There is one exception. In a list item, Claude Code imports an existing file even from a code span or a comment, when a space comes before the `@`, as in ``- run ` @docs/style.md ` ``. Doctor then follows and checks that file too. It never reports a missing file from such a place.
+A command in `.claude/commands/` and a skill's `SKILL.md` go by [rules of their own](../claude-code-load-set.md#mentions-in-commands-and-skills), which Claude Code's documentation does not give. When such an `@path` is not there from the root, doctor gives no finding but a notice, and the report is not complete.
+
+There is one exception to the list. In a list item, Claude Code imports an existing file even from a code span or a comment, when a space comes before the `@`, as in ``- run ` @docs/style.md ` ``. Doctor then follows and checks that file too. It never reports a missing file from such a place.
 
 The rule runs in every repository, also where nothing but an `AGENTS.md` belongs to an agent, because Claude Code reads that file by itself. It reads these files even when `.gitignore` leaves them out, as Claude Code does, so a finding can be in your own `CLAUDE.local.md`. It leaves out what `claudeMdExcludes` in the repository's `.claude/settings.json` names. It cannot read an instruction file that is a link out of the repository, and the report is not complete then.
 

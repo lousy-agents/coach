@@ -1,5 +1,5 @@
 {
-  "description": "A package's .claude links to the root's .claude, whose rules folder links to shared-rules. The walk follows the second link by copying, because x.md would be a nested rule at packages/a/.claude/rules/x.md, so both .claude/rules/x.md and packages/a/.claude/rules/x.md are admitted, with the root's settings.json at both paths too. The import checks read both rule paths, which are Claude memory files; .claude/settings.json is not an import root, so it keeps its check-failed notice and the run is incomplete (consensus panel round 13, Q27). Decided by the consensus panel, Q15 (2026-12-20).",
+  "description": "A package's .claude links to the root's .claude, whose rules folder links to shared-rules. The walk follows the second link by copying, because x.md would be a nested rule at packages/a/.claude/rules/x.md, so both .claude/rules/x.md and packages/a/.claude/rules/x.md are admitted, with the root's settings.json at both paths too. The import checks read both rule paths, which are Claude memory files, and the run is complete. Decided by the consensus panel, Q15 (2026-12-20).",
   "min_spec_version": "0.4.0",
   "requires": ["symlinks"],
   "input": {"list_files": true},

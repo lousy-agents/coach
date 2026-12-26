@@ -1,0 +1,25 @@
+{
+  "description": "pkg/CLAUDE.md stands in for pkg/AGENTS.md, but Claude Code goes through that AGENTS.md before it leaves it out, and takes docs/style.md, which it imports, for loaded. pkg/sub/AGENTS.md, which it does load, imports the same file, and Claude Code never loads it: the edge has status already-read, and doctor/unread-claude-import says so. The broken import in docs/style.md gives no finding (Claude Code 2.1.358; #1427).",
+  "min_spec_version": "0.12.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": "docs/style.md",
+      "content": "@gone.md\n"
+    },
+    {
+      "path": "pkg/AGENTS.md",
+      "content": "@../docs/style.md\n"
+    },
+    {
+      "path": "pkg/CLAUDE.md",
+      "content": "Read this.\n"
+    },
+    {
+      "path": "pkg/sub/AGENTS.md",
+      "content": "@../../docs/style.md\n"
+    }
+  ]
+}

@@ -312,7 +312,7 @@ var _ = Describe("What doctor says of an import Claude Code does not load (conse
 			Expect(report.Findings).To(HaveLen(1))
 			finding := report.Findings[0]
 			Expect([]any{finding.RuleID, finding.RuleVersion, finding.Blocking, finding.Severity, finding.Path}).To(Equal(
-				[]any{tooDeepImport, 4, true, doctor.SeverityHigh, "4.md"}))
+				[]any{tooDeepImport, 5, true, doctor.SeverityHigh, "4.md"}))
 		})
 
 		It("counts a file whose name is no clear path, since it is an import", func() {

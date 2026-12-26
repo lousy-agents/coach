@@ -25,6 +25,7 @@ type specData struct {
 	Skips        walkSkips
 	Limits       specLimits
 	CheckMethods []checkMethod
+	Assumptions  []HarnessAssumption
 	Criteria     []criterion
 }
 
@@ -36,10 +37,11 @@ type specFile struct {
 }
 
 // specFileOrder lists every spec file in decoding order: criteria refer to harnesses and check methods, and the
-// catalog to harnesses.
+// catalog and the assumptions to harnesses.
 var specFileOrder = []specFile{
 	{"version.json", decodeVersionFile},
 	{"harnesses.json", decodeHarnessesFile},
+	{"assumptions.json", decodeAssumptionsFile},
 	{"catalog.json", decodeCatalogFile},
 	{"skips.json", decodeSkipsFile},
 	{"limits.json", decodeLimitsFile},

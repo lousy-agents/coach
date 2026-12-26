@@ -64,11 +64,22 @@ var _ = Describe("The folders in which doctor looks for ignored files that an ag
 		},
 		Entry("the root, from a folder reached through a link", "pkg/.claude/rules/root",
 			fstest.MapFS{"pkg/.claude": link("../tools/claude"), "tools/claude/rules/root": link("../../.."), "tools/claude/rules/r.md": file(gone)}),
-		Entry("a folder above the package it is in", "a/b/.claude/rules/up",
-			fstest.MapFS{"a/b/.claude/rules/up": link("../../.."), "a/b/.claude/rules/r.md": file(gone), "a/team.md": file(gone)}),
 		Entry("the folder that holds it, reached through a link", "pkg/.claude/rules/again",
 			fstest.MapFS{"pkg/.claude": link("../tools/claude"), "tools/claude/rules/again": link("."), "tools/claude/rules/r.md": file(gone)}),
 	)
+
+	It("does not walk through a link to a folder above, but checks the files there that Claude Code loads as rules through it (Claude Code 2.1.358)", func() {
+		report := runOnce(doctor.Input{FS: ignoring(".claude\n", fstest.MapFS{
+			"a/b/.claude/rules/up": link("../../.."), "a/b/.claude/rules/r.md": file(gone), "a/team.md": file(gone), "a/notes.txt": file(gone), "other.md": file(gone),
+		})})
+
+		found := []string{}
+		for _, finding := range findingsOf(report, malformedImport) {
+			found = append(found, finding.Path)
+		}
+		Expect(found).To(Equal([]string{"a/b/.claude/rules/r.md", "a/b/.claude/rules/up/team.md"}))
+		Expect(report.Notices).To(ContainElement(cycle("a/b/.claude/rules/up")))
+	})
 
 	It("follows a link from a folder it reached through a link to one above that, which is a new way for the agent too", func() {
 		report := runOnce(doctor.Input{FS: ignoring(".claude\n", fstest.MapFS{
@@ -99,7 +110,7 @@ var _ = Describe("The folders in which doctor looks for ignored files that an ag
 			report := runOnce(doctor.Input{FS: ignoring("CLAUDE.local.md\n", excluding(fstest.MapFS{"CLAUDE.local.md": file("[a](gone.md)\n")}))})
 
 			expectNoFindings(withoutPresence(report))
-			Expect(report.Notices).To(ConsistOf(ignoredUnread("CLAUDE.local.md"), checkFailed(".claude/settings.json"), excluded("CLAUDE.local.md")))
+			Expect(report.Notices).To(ConsistOf(ignoredUnread("CLAUDE.local.md"), excluded("CLAUDE.local.md"), unverified(settingsAccepted, ".claude/settings.json", false)))
 		})
 
 		It("reads an AGENTS.md that is left out, for its links, because Codex loads it all the same", func() {

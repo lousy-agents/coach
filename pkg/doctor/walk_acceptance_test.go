@@ -62,20 +62,17 @@ var _ = Describe("doctor.Run's walk", func() {
 		)
 	})
 
-	When("the walk admits an agent file, which no check in this version reads yet", func() {
-		It("marks that file with a check-failed notice, so the report never reads as all clear (DR-8)", func() {
-			report := runListing(doctor.Input{FS: treeOf("GEMINI.md", "docs/README.md")})
-
-			Expect(report.Complete).To(BeFalse())
-			expectNotices(report, notChecked("GEMINI.md"))
-			Expect(report.IncompleteCauses).To(Equal([]doctor.IncompleteCause{{Code: doctor.NoticeCheckFailed, Count: 1}}))
-		})
-
+	When("the walk admits an agent file", func() {
 		DescribeTable("treats a file as an agent file exactly when the spec's catalog or harnesses claim it",
 			func(path string, agentFile bool) {
 				report := runListing(doctor.Input{FS: treeOf(path)})
 
-				Expect(report.Complete).To(Equal(!agentFile || claudeMemoryFile(path) || path == "packages/a/AGENTS.md"), "the import checks read what Claude Code loads")
+				want := []string{}
+				if agentFile {
+					want = append(want, path)
+				}
+				Expect(report.Facts.AgentFiles).To(Equal(want))
+				Expect(report.Complete).To(BeTrue())
 				Expect(report.Facts.Files).To(Equal([]string{path}))
 			},
 			Entry("a root CLAUDE.md", "CLAUDE.md", true),
@@ -247,13 +244,15 @@ var _ = Describe("doctor.Run's walk", func() {
 		It("keeps the notices of the files it checked before, and adds the cancelled notice (AC-1.5, DR-13)", func() {
 			ctx, cancel := context.WithCancel(context.Background())
 			DeferCleanup(cancel)
-			tree := cancellingOpenFS{MapFS: treeOf(".claude/commands/x.md", "CLAUDE.md", "GEMINI.md"), at: "GEMINI.md", cancel: cancel}
+			tree := cancellingOpenFS{MapFS: fstest.MapFS{
+				".claude/commands/x.md": file("@./gone.md\n"), "CLAUDE.md": file(""), "GEMINI.md": file(""),
+			}, at: "GEMINI.md", cancel: cancel}
 
 			report, err := doctor.Run(ctx, doctor.Input{FS: tree, ListFiles: true})
 
 			Expect(err).To(MatchError(context.Canceled))
 			Expect(report.Facts.Files).To(Equal([]string{".claude/commands/x.md", "CLAUDE.md", "GEMINI.md"}))
-			expectNotices(report, notChecked(".claude/commands/x.md"), notice(doctor.NoticeCancelled, ".", true, reason(doctor.ReasonCanceled)))
+			expectNotices(report, undecidedMention(".claude/commands/x.md", 1, 1), notice(doctor.NoticeCancelled, ".", true, reason(doctor.ReasonCanceled)))
 		})
 	})
 

@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	doctorReportSchema  = "../../../pkg/doctor/schemas/0.11.0/report.schema.json"
+	doctorReportSchema  = "../../../pkg/doctor/schemas/0.12.0/report.schema.json"
 	doctorExpectedFiles = "../../../pkg/doctor/conformance/testdata/cases/*/expected.json"
 )
 
@@ -42,7 +42,7 @@ var _ = Describe("pkg/doctor's report schema (pkg/doctor AC-8.7)", func() {
 	})
 
 	DescribeTable("accepts what the library lets a custom rule write", func(field string, value any) {
-		report := readReport("../../../pkg/doctor/conformance/testdata/cases/agents-md-claude-in-use/expected.json")
+		report := readReport("../../../pkg/doctor/conformance/testdata/cases/import-of-command-file/expected.json")
 
 		first(report, "findings")[field] = value
 
@@ -53,7 +53,7 @@ var _ = Describe("pkg/doctor's report schema (pkg/doctor AC-8.7)", func() {
 	)
 
 	DescribeTable("refuses a report that breaks the contract", func(breakReport func(report map[string]any)) {
-		report := readReport("../../../pkg/doctor/conformance/testdata/cases/agents-md-claude-in-use/expected.json")
+		report := readReport("../../../pkg/doctor/conformance/testdata/cases/import-of-command-file/expected.json")
 		Expect(schema.Validate(report)).To(Succeed())
 
 		breakReport(report)
@@ -69,6 +69,9 @@ var _ = Describe("pkg/doctor's report schema (pkg/doctor AC-8.7)", func() {
 		Entry("incomplete with no cause", func(report map[string]any) { report["incomplete_causes"] = []any{} }),
 		Entry("a notice whose code and incomplete disagree", func(report map[string]any) { first(report, "notices")["incomplete"] = false }),
 		Entry("a notice code the library never gives", func(report map[string]any) { first(report, "notices")["code"] = "broken" }),
+		Entry("a harness assumption with no version", func(report map[string]any) {
+			delete(first(report["inputs"].(map[string]any), "harness_assumptions"), "version")
+		}),
 		Entry("a finding with no remediation", func(report map[string]any) { delete(first(report, "findings"), "remediation") }),
 		Entry("a rule id with no namespace", func(report map[string]any) { first(report, "findings")["rule_id"] = "import" }),
 		Entry("a fingerprint of another length", func(report map[string]any) { first(report, "findings")["fingerprint"] = "c47d" }),

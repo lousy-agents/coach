@@ -1,5 +1,5 @@
 {
-  "description": "A tree holding CLAUDE.md and an AGENTS.md symbolic link to it. The link's target is inside the tree, so the walk admits the file under both names. Both are agent files. The import checks read CLAUDE.md and find no import; AGENTS.md belongs to no harness the checks read, so it gets a check-failed notice and the run is incomplete, in both fstest.MapFS and osfs.",
+  "description": "A tree holding CLAUDE.md and an AGENTS.md symbolic link to it. The link's target is inside the tree, so the walk admits the file under both names. Both are agent files, and the run is complete, in both fstest.MapFS and osfs.",
   "min_spec_version": "0.4.0",
   "requires": ["symlinks"],
   "input": {"list_files": true},

@@ -1,6 +1,7 @@
 package doctor
 
 import (
+	"cmp"
 	"context"
 	"io/fs"
 	"slices"
@@ -35,6 +36,8 @@ type hearing struct {
 	onQuiet   func(path, target string)
 	onVerdict func(path string, isDir, ignored bool)
 	onHold    func(count int)
+	// folder is where the spec has the repository lie, for claudeMdExcludes; "" is a folder that no pattern names.
+	folder string
 	// onChecked hears the walker once the built-in checks have run.
 	onChecked func(w *walker)
 	// onWalked runs once the walk has finished, while the walker still holds what it built, so a spec can measure the
@@ -55,12 +58,13 @@ func (a *analyzer) runListening(ctx context.Context, in Input, hear hearing) (Re
 	}
 	w := newWalker(ctx, in.FS, report.Inputs.Limits, spec)
 	w.onQuiet = hear.onQuiet
+	w.folder = cmp.Or(hear.folder, unknownFolder)
 	w.ignore = newIgnoreState(in.Ignore, w.step)
 	w.ignore.onVerdict = hear.onVerdict
 	w.references.held.onHold = hear.onHold
 	w.walkTree()
 	w.walkNotices = len(w.notices)
-	w.walkIncomplete = w.err != nil || slices.ContainsFunc(w.notices, func(notice Notice) bool { return notice.Incomplete })
+	w.walkEnded = w.err != nil
 	if w.err == nil {
 		w.checkAgentFiles()
 	}
@@ -110,9 +114,10 @@ func newReport(in Input, spec specData) Report {
 		Notices:          []Notice{},
 		Facts:            Facts{AgentFiles: []string{}, ApplyTo: []PathPatterns{}, RulePaths: []PathPatterns{}, Edges: []Edge{}},
 		Inputs: Inputs{
-			IgnoreSources: ignoreSources(in.Ignore),
-			Limits:        appliedLimits(in.Limits, spec.Limits.Defaults),
-			LinkFacts:     linkFacts,
+			IgnoreSources:      ignoreSources(in.Ignore),
+			Limits:             appliedLimits(in.Limits, spec.Limits.Defaults),
+			LinkFacts:          linkFacts,
+			HarnessAssumptions: slices.Clone(spec.Assumptions),
 		},
 	}
 }

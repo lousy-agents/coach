@@ -22,12 +22,19 @@ type loadPlaces map[string]*folderLoads
 // .claude/AGENTS.md. It loads the rules in the order the file system lists them, which the run does not know.
 type folderLoads struct {
 	first, second, third, rules []int
+	// keptOut marks AGENTS.md files that a session reads and does not load.
+	keptOut bool
 }
 
 func (w *walker) newImportSessions() importSessions {
 	sessions := importSessions{memory: loadPlaces{}, agents: loadPlaces{}}
 	for _, root := range w.imports.roots {
 		sessions.add(root.path, w.imports.reached[root.real])
+	}
+	for _, file := range w.imports.keptOut {
+		sessions.add(file.path, w.imports.reached[file.real])
+		dir, _ := agentsFolder(file.path)
+		sessions.agents.at(dir).keptOut = true
 	}
 	return sessions
 }

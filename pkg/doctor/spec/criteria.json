@@ -2,17 +2,27 @@
   "criteria": [
     {
       "id": "doctor/malformed-claude-import",
-      "rule_version": 4,
+      "rule_version": 5,
       "applies_to_harness": "all",
       "severity": "high",
       "blocking": true,
-      "description": "A Claude @import in a file Claude Code loads by itself, a memory file or an AGENTS.md that no memory file stands in for, or in a file they import, names a file, wherever it stands in the text, and Claude Code loads nothing for it: the repository has no file by that name, a backslash ends the path, or punctuation after it became part of the name. A name that may be a package, a path alias or code rather than a file gives a finding of low severity that does not block.",
+      "description": "A Claude @import in a file Claude Code loads by itself, a memory file or an AGENTS.md that no memory file stands in for, or in a file they import, names a file, wherever it stands in the text, and Claude Code loads nothing for it: the repository has no file by that name, a backslash ends the path, or punctuation after it became part of the name. A name that may be a package, a path alias or code rather than a file gives a finding of low severity that does not block. In a command or a SKILL.md, whose @ mentions Claude Code reads from a folder that no documentation names, one that leads to nothing from the root gives a check-failed notice instead.",
       "check_method": "inventory.edgePresent",
       "check_args": {
         "from_harness": "claude",
         "edge_type": "hard-import",
         "malformed_reasons": [
           "missing-target"
+        ],
+        "undecided_files": [
+          {
+            "below": ".claude/commands",
+            "suffix": ".md"
+          },
+          {
+            "below": ".claude/skills",
+            "suffix": "/SKILL.md"
+          }
         ]
       },
       "source": {
@@ -22,11 +32,11 @@
     },
     {
       "id": "doctor/unread-claude-import",
-      "rule_version": 4,
+      "rule_version": 5,
       "applies_to_harness": "all",
       "severity": "medium",
       "blocking": false,
-      "description": "A Claude @import in a file Claude Code loads points to a directory or a file inside the repository that doctor does not read: a directory or a file whose extension Claude Code does not load as text, which load nothing whether or not the file is there, a file over the file size limit, or a file the file system would not open. Claude Code may still load the last two, but nothing here checks their content.",
+      "description": "A Claude @import in a file Claude Code loads points to a directory or a file inside the repository that doctor does not read: a directory or a file whose extension Claude Code does not load as text, which load nothing whether or not the file is there, a file over the file size limit, or a file the file system would not open. Claude Code may still load the last two, but nothing here checks their content. It also finds an import of a file that Claude Code never loads, because it took it for loaded when it went through an AGENTS.md of a folder above that a CLAUDE.md stands in for.",
       "check_method": "inventory.edgePresent",
       "check_args": {
         "from_harness": "claude",
@@ -35,7 +45,8 @@
           "not-regular",
           "not-text",
           "too-large",
-          "unreadable"
+          "unreadable",
+          "already-read"
         ]
       },
       "source": {
@@ -45,7 +56,7 @@
     },
     {
       "id": "doctor/external-claude-import",
-      "rule_version": 4,
+      "rule_version": 5,
       "applies_to_harness": "all",
       "severity": "medium",
       "blocking": false,
@@ -61,11 +72,11 @@
     },
     {
       "id": "doctor/too-deep-claude-import",
-      "rule_version": 4,
+      "rule_version": 5,
       "applies_to_harness": "all",
       "severity": "high",
       "blocking": true,
-      "description": "A Claude @import more than four hops below the files Claude Code loads by itself, which Claude Code does not expand, so the file it names is not loaded. Claude Code goes through those files in one order, reads their imports depth first, in the order they appear, and expands each file once, where it first meets it. It reads the rules of one folder in the order the file system lists them, which doctor cannot know, so where that order decides, the import gets no finding.",
+      "description": "A Claude @import more than four hops below the files Claude Code loads by itself, which Claude Code does not expand, so the file it names is not loaded. Claude Code goes through those files in one order, reads their imports depth first, in the order they appear, and expands each file once, where it first meets it. It reads the rules of one folder in the order the file system lists them, which doctor cannot know, so where that order decides, the import gets no finding, and a harness-behavior-unverified notice says so.",
       "check_method": "inventory.edgePresent",
       "check_args": {
         "from_harness": "claude",
@@ -81,7 +92,7 @@
     },
     {
       "id": "doctor/missing-copilot-instructions",
-      "rule_version": 1,
+      "rule_version": 2,
       "applies_to_harness": "copilot",
       "severity": "medium",
       "blocking": false,
@@ -100,7 +111,7 @@
     },
     {
       "id": "doctor/missing-claude-md",
-      "rule_version": 1,
+      "rule_version": 2,
       "applies_to_harness": "claude",
       "severity": "high",
       "blocking": false,
@@ -124,7 +135,7 @@
     },
     {
       "id": "doctor/missing-agents-md",
-      "rule_version": 1,
+      "rule_version": 2,
       "applies_to_harness": "codex",
       "severity": "high",
       "blocking": false,

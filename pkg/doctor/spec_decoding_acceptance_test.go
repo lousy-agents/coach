@@ -15,6 +15,7 @@ const (
 )
 
 var specFileNames = []string{
+	"assumptions.json",
 	"catalog.json", "check-methods.json", "criteria.json", "harnesses.json", "limits.json", "skips.json", "version.json",
 }
 
