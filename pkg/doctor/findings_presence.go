@@ -1,12 +1,16 @@
 package doctor
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // presenceFindings gives a presence rule's finding: one, when its harness is in use and no file the walk admitted is
 // one of the rule's paths or lies below one. A walk that left part of the tree unread cannot tell that no such file
-// is there, so it gives none; the run is incomplete already.
+// is there, so it gives none; the run is incomplete already. It gives none either where such a file is a link out of the
+// repository that claudeMdExcludes names, since it is there.
 func (w *walker) presenceFindings(c criterion, args fileExistsArgs) []Finding {
-	if w.walkIncomplete {
+	if w.walkIncomplete || slices.ContainsFunc(w.excludedLinks, func(path string) bool { return presenceMatches(args, path) }) {
 		return nil
 	}
 	evidence := ""
@@ -23,11 +27,25 @@ func (w *walker) presenceFindings(c criterion, args fileExistsArgs) []Finding {
 		text = findingText{problem: "A harness in use in this repository has none of the files it loads instructions from.",
 			remediation: "Add one of the files the rule names."}
 	}
+	if w.ignoresOneOf(args) {
+		text.problem += ignoredDoesNotCount
+		text.remediation += keepIgnoredRemediation
+	}
 	finding := newFinding(c, args.Paths[0])
 	finding.Subject = RepositoryText{Text: args.Paths[0]}
 	finding.Evidence = cutRepositoryText([]byte(evidence))
 	finding.Problem, finding.Remediation = text.problem, text.remediation
 	return []Finding{finding}
+}
+
+// ignoresOneOf reports whether git ignores a file that would otherwise be one the rule looks for.
+func (w *walker) ignoresOneOf(args fileExistsArgs) bool {
+	for path := range w.ignoredLoads.paths {
+		if presenceMatches(args, path) {
+			return true
+		}
+	}
+	return false
 }
 
 // presenceMatches reports a file that is one of the rule's paths or lies below one that names a directory, or, with

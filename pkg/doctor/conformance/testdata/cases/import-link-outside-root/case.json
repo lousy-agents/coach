@@ -1,6 +1,6 @@
 {
-  "description": "An import of shared.md, a symbolic link to a file outside the scan root: the run never follows the link out of the tree, and the import is a doctor/external-claude-import finding with status symlink-outside. The link itself gets the walk's symlink-outside-root notice, which does not mark the run incomplete.",
-  "min_spec_version": "0.6.0",
+  "description": "An import of shared.md, a symbolic link to a file outside the scan root: the run never follows the link out of the tree, and the import is a doctor/external-claude-import finding with status symlink-outside. The link itself gets the walk's symlink-outside-root notice, which does not mark the run incomplete, since no agent loads shared.md by itself. The import's own import-outside-root notice does, because nothing checks what Claude Code loads once it is approved (consensus panel round 22, Q3; #1462).",
+  "min_spec_version": "0.10.0",
   "input": {
     "list_files": true
   },

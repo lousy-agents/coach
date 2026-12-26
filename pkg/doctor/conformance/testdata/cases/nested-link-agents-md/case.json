@@ -1,6 +1,6 @@
 {
-  "description": "docs links to lib, where x links to vendor/x, which holds AGENTS.md. The walk follows the second link by copying, because AGENTS.md is a nested instruction at docs/x/AGENTS.md, so the file is admitted at docs/x, lib/x and vendor/x. Only the check-failed placeholders keep the run from complete. vendor/x/AGENTS.md is declared because a Go module zip leaves out vendor folders. Decided by the consensus panel, Q15 (2026-12-20).",
-  "min_spec_version": "0.4.0",
+  "description": "docs links to lib, where x links to vendor/x, which holds AGENTS.md. The walk follows the second link by copying, because AGENTS.md is a nested instruction at docs/x/AGENTS.md, so the file is admitted at docs/x, lib/x and vendor/x. Claude Code loads each of them, so the import checks read them and the run is complete. vendor/x/AGENTS.md is declared because a Go module zip leaves out vendor folders. Decided by the consensus panel, Q15 (2026-12-20).",
+  "min_spec_version": "0.10.0",
   "requires": ["symlinks"],
   "input": {"list_files": true},
   "files": [

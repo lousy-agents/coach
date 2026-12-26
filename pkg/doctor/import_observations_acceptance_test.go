@@ -42,21 +42,10 @@ var _ = Describe("which files an instruction file imports, as Claude Code 2.1.35
 		})
 	}
 
-	// Claude Code reads the memory files in one order, and each file once in all, where doctor starts again for each.
-	treesThatDiffer := map[string]string{
-		"the chain in CLAUDE.md, and the short route in a rules file": "#1462",
-		"chain in CLAUDE.md, short route in CLAUDE.local.md":          "#1462",
-		"CLAUDE.md imports a rules file which has chain":              "#1462",
-	}
-
 	for _, row := range observed.Trees {
 		It(row.About, func() {
 			got := row.imported(importedFiles(runOnce(doctor.Input{FS: row.tree()})))
 
-			if reason, found := treesThatDiffer[row.About]; found {
-				Expect(got).NotTo(Equal(row.imported(row.Loaded)), "this row agrees now: take it off the list for "+reason)
-				return
-			}
 			Expect(got).To(Equal(row.imported(row.Loaded)))
 		})
 	}

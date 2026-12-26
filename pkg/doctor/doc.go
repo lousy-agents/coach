@@ -36,7 +36,7 @@
 //   - [doctor/missing-claude-md]: the repository uses Claude Code and gives it no instructions.
 //   - [doctor/missing-copilot-instructions]: the repository uses GitHub Copilot and has no
 //     .github/copilot-instructions.md.
-//   - [doctor/missing-agents-md]: the repository uses OpenAI Codex and has no AGENTS.md at its root.
+//   - [doctor/missing-agents-md]: the repository uses OpenAI Codex, which finds no AGENTS.md when started at its root.
 //   - [doctor/broken-reference]: a relative link in an instruction file that leads nowhere.
 //
 // To add a check of your own, implement [Rule] and pass it in Input.Rules.
@@ -54,10 +54,10 @@
 //
 // In this version, Complete is false for most repositories whose agent setup is more than CLAUDE.md files and Claude
 // Code rules. The import rules do not read Claude Code's settings, hooks, skills, commands and subagents, the files of
-// other harnesses, or an AGENTS.md that Claude Code does not load by itself: one beside a CLAUDE.md, or in a repository
-// where nothing else belongs to Claude Code. When a file that Claude Code loads imports one of these, the rules do read
-// it there. But each still gets a notice with code check-failed and reason checks_not_implemented, which makes the report
-// incomplete. That reason will go away before the first release.
+// other harnesses, or an AGENTS.md that Claude Code does not load by itself, such as one beside a CLAUDE.md. When a file
+// that Claude Code loads imports one of these, the rules do read it there. But each still gets a notice with code
+// check-failed and reason checks_not_implemented, which makes the report incomplete. That reason will go away before the
+// first release.
 //
 // A report encodes to JSON with [encoding/json]. Its JSON Schema is the file schemas/<spec_version>/report.schema.json,
 // beside this package's source, in the folder for the report's own spec version.
@@ -74,15 +74,6 @@
 // Doctor is meant to read instruction files as the coding agents do. In this version it does not in these places, and
 // the [compatibility policy] says for each what will change, with a link to its issue:
 //
-//   - An @import of a file outside the repository leaves Report.Complete true.
-//   - The imports of an AGENTS.md are not checked when nothing else in the repository belongs to Claude Code.
-//   - A file that .gitignore leaves out is not checked, even when an agent loads it, as Claude Code does CLAUDE.local.md.
-//   - An instruction file that is a link to a place outside the repository is not read, and Report.Complete can still be
-//     true.
-//   - The claudeMdExcludes setting of Claude Code is not applied.
-//   - The order in which Claude Code reads several CLAUDE.md files and rules is not followed, so an @import too deep for
-//     it to load can go unreported, and one in a file it never reads can be reported.
-//   - A path alias such as @/components/ui/button.tsx is reported as an absolute path outside the repository.
 //   - Some imports that Claude Code skips although their files are there, such as one right below a <rules> tag, are not
 //     reported.
 //   - Valid YAML frontmatter that this version cannot read makes a report incomplete.
@@ -90,7 +81,8 @@
 // # Glossary
 //
 //   - admitted file: a file the run looked at. Files that .gitignore leaves out, and files in folders such as
-//     node_modules, are not admitted.
+//     node_modules, are not admitted. An ignored file that an agent loads by its name, such as CLAUDE.local.md, is
+//     checked all the same, and a notice says so.
 //   - agent file: a file that some coding agent uses, such as CLAUDE.md, .claude/settings.json or a skill.
 //   - applyTo: the frontmatter key that says which files a GitHub Copilot instruction file is for. Facts.ApplyTo lists the
 //     values.

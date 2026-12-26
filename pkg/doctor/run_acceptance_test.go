@@ -14,7 +14,7 @@ import (
 )
 
 const emptyTreeReportJSON = `{
-	"spec_version": "0.9.0",
+	"spec_version": "0.10.0",
 	"tool": {"name": "doctor", "version": "0.1.0"},
 	"complete": true,
 	"incomplete_causes": [],
@@ -31,14 +31,14 @@ const emptyTreeReportJSON = `{
 }`
 
 const nonEmptyTreeReportJSON = `{
-	"spec_version": "0.9.0",
+	"spec_version": "0.10.0",
 	"tool": {"name": "doctor", "version": "0.1.0"},
 	"complete": false,
 	"incomplete_causes": [{"code": "check-failed", "count": 1}],
 	"scope": {"mode": "full", "paths": [], "rules_skipped": []},
 	"findings": [],
-	"notices": [{"code": "check-failed", "path": "AGENTS.md", "incomplete": true, "detail": {"reason": "checks_not_implemented"}}],
-	"facts": {"agent_files": ["AGENTS.md"], "file_count": 1, "apply_to": [], "edges": []},
+	"notices": [{"code": "check-failed", "path": "GEMINI.md", "incomplete": true, "detail": {"reason": "checks_not_implemented"}}],
+	"facts": {"agent_files": ["GEMINI.md"], "file_count": 1, "apply_to": [], "edges": []},
 	"inputs": {
 		"ignore_sources": ["gitignore_files"],
 		"limits": {"max_depth": 10, "max_entries": 200000, "max_link_copies": 5000, "max_file_bytes": 1048576, "max_edges": 256, "max_ignore_bytes": 4194304, "max_apply_to_bytes": 1048576, "max_related_locations": 16, "max_findings_per_rule": 1000, "max_references": 100000},
@@ -48,7 +48,7 @@ const nonEmptyTreeReportJSON = `{
 }`
 
 const cancelledEmptyTreeReportJSON = `{
-	"spec_version": "0.9.0",
+	"spec_version": "0.10.0",
 	"tool": {"name": "doctor", "version": "0.1.0"},
 	"complete": false,
 	"incomplete_causes": [{"code": "cancelled", "count": 1}],
@@ -64,7 +64,7 @@ const cancelledEmptyTreeReportJSON = `{
 	}
 }`
 
-const nonEmptyTree = "AGENTS.md"
+const nonEmptyTree = "GEMINI.md"
 
 // linklessFS hides every interface but fs.FS, so the library cannot read symbolic links through it.
 type linklessFS struct{ fsys fs.FS }
@@ -323,7 +323,7 @@ var _ = Describe("doctor.Run", func() {
 				report, err := doctor.Run(ctx, doctor.Input{FS: fstest.MapFS{nonEmptyTree: {}}})
 
 				Expect(err).To(MatchError(wantErr))
-				Expect(report.SpecVersion).To(Equal("0.9.0"))
+				Expect(report.SpecVersion).To(Equal("0.10.0"))
 				Expect(report.Complete).To(BeFalse())
 				Expect(report.Notices).To(Equal([]doctor.Notice{{
 					Code:       doctor.NoticeCancelled,

@@ -19,7 +19,7 @@ Claude Code is in use when the repository holds a file that belongs to it, such 
 - `.claude/CLAUDE.md`;
 - a file under `.claude/rules/`.
 
-Today, a file that `.gitignore` leaves out does not count, and neither does one that is a link out of the repository. How doctor treats such files is due to change before the first release ([#1462](https://github.com/lousy-agents/coach/issues/1462)). When some folder could not be read, the rule gives no finding, because the file may be there.
+A file that `.gitignore` leaves out does not count, although Claude Code reads it, because no other clone has it. When such a file is there, the finding says so, and not to overwrite it. When one of these is a link out of the repository, whether or not `claudeMdExcludes` names it, or some folder could not be read, the rule gives no finding, because the instructions may be there.
 
 ## Why it matters
 

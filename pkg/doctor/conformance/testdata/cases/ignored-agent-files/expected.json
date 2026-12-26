@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.9.0",
+  "spec_version": "0.10.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -26,7 +26,18 @@
     {
       "code": "ignored-agent-file",
       "path": "CLAUDE.local.md",
-      "incomplete": false
+      "incomplete": false,
+      "detail": {
+        "harness_loads": true
+      }
+    },
+    {
+      "code": "ignored-agent-file",
+      "path": ".claude/rules/local/mine.md",
+      "incomplete": false,
+      "detail": {
+        "harness_loads": true
+      }
     }
   ],
   "facts": {

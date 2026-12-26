@@ -23,3 +23,25 @@ func (m *workMeter) charge(n int) bool {
 	}
 	return !m.stopped
 }
+
+// longRead counts a read of one long text as work while it goes on, a piece at a time, so that a run looks at its context
+// in the middle of it too.
+type longRead struct {
+	charge  func(int) bool
+	counted int
+}
+
+// upTo says that the read has come to at. It reports false when it must stop.
+func (r *longRead) upTo(at int) bool {
+	return at-r.counted < bytesPerPiece || r.end(at)
+}
+
+// end is upTo for the end of the text, where what is left counts however little it is.
+func (r *longRead) end(at int) bool {
+	read := at - r.counted
+	r.counted = at
+	return r.charge(read)
+}
+
+// bytesPerPiece is how much of a long text is read before it is counted.
+const bytesPerPiece = 4 << 10

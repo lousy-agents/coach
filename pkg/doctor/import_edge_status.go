@@ -32,6 +32,11 @@ func (w *walker) finishImportEdges() {
 // walkNoticed reports whether the walk gave notice. It looks among the notices at notice's path alone, since the walk can
 // give one for each link, and a check one for each target (review round 3).
 func (w *walker) walkNoticed(notice Notice) bool {
+	return slices.ContainsFunc(w.noticesAt(notice.Path), notice.equal)
+}
+
+// noticesAt returns the notices the walk gave for path.
+func (w *walker) noticesAt(path string) []Notice {
 	if w.noticed == nil {
 		w.noticed = map[string][]Notice{}
 	}
@@ -39,7 +44,7 @@ func (w *walker) walkNoticed(notice Notice) bool {
 		given := w.notices[w.noticedUntil]
 		w.noticed[given.Path] = append(w.noticed[given.Path], given)
 	}
-	return slices.ContainsFunc(w.noticed[notice.Path], notice.equal)
+	return w.noticed[path]
 }
 
 // noticeImportTarget gives notice at real once, unless the walk, or the agent check of an agent file there, gives it.

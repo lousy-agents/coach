@@ -90,7 +90,7 @@ var _ = Describe("Broken references: a target under a directory .gitmodules name
 		report := runOnce(doctor.Input{FS: tree})
 
 		Expect(subjectsOf(report, brokenReference)).To(Equal([]string{"vendor/lib/x.md"}))
-		Expect(report.Notices).To(ConsistOf(checkFailed("AGENTS.md"), notice(doctor.NoticeIgnoreFileNotApplied, ".gitmodules", false, reason(doctor.ReasonSymlink))))
+		Expect(report.Notices).To(ConsistOf(notice(doctor.NoticeIgnoreFileNotApplied, ".gitmodules", false, reason(doctor.ReasonSymlink))))
 	})
 
 	It("reads a .gitmodules of exactly max_file_bytes", func() {
@@ -130,7 +130,7 @@ var _ = Describe("Broken references: a target missing below a folder the walk sk
 			report := runOnce(doctor.Input{FS: agentsTree("[a]("+target+")\n", more)})
 
 			expectNoFindings(report)
-			Expect(report.Notices).To(Equal([]doctor.Notice{checkFailed("AGENTS.md")}))
+			Expect(report.Notices).To(BeEmpty())
 		},
 		Entry("a folder that is not there", "node_modules/x/README.md", nil),
 		Entry("the folder itself", "node_modules", nil),

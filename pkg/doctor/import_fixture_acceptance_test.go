@@ -23,7 +23,7 @@ var _ = Describe("Claude Code imports in a repository where most @ signs are som
 		checkout = newScriptedRepo().commit(tree).checkout(false, "first", "harborside")
 	})
 
-	DescribeTable("blocks on exactly the imports labelled broken, and gives a complete report with no notice",
+	DescribeTable("blocks on exactly the imports labelled broken, and gives a notice for each one that may load a file outside the repository alone",
 		func(crlf bool, run func(dir string) doctor.Report) {
 			tree, _ := treeLabelledFor(harborside, importLinePattern)
 			checkout = newScriptedRepo().commit(tree).checkout(crlf, "second", "harborside")
@@ -35,8 +35,8 @@ var _ = Describe("Claude Code imports in a repository where most @ signs are som
 			Expect(quietImports(report)).To(ConsistOf(harborsideMaybe))
 			Expect(report.Findings).To(HaveLen(len(said.broken) + len(harborsideOutside) + len(harborsideMaybe)))
 			Expect(loadedImports(report)).To(ContainElements(said.fine[fineLoaded]))
-			Expect(report.Notices).To(BeEmpty())
-			Expect(report.Complete).To(BeTrue())
+			Expect(report.Notices).To(HaveLen(len(harborsideOutside)))
+			Expect(report.IncompleteCauses).To(Equal([]doctor.IncompleteCause{{Code: doctor.NoticeImportOutsideRoot, Count: len(harborsideOutside)}}))
 		},
 		Entry("through osfs", false, func(dir string) doctor.Report { return runOnce(doctor.Input{FS: osfsAt(dir)}) }),
 		Entry("through fstest.MapFS", false, func(dir string) doctor.Report { return runOnce(doctor.Input{FS: copyCheckout(dir, refuseUnlisted)}) }),

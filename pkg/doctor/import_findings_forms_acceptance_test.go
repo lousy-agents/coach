@@ -20,6 +20,15 @@ func onlyFinding(content string, more fstest.MapFS) doctor.Finding {
 	return report.Findings[0]
 }
 
+// onlyOutsideFinding is onlyFinding for an import of a file outside the repository, which leaves the run incomplete.
+func onlyOutsideFinding(content string) doctor.Finding {
+	GinkgoHelper()
+	report := runOnce(doctor.Input{FS: claudeTree(content, nil)})
+	Expect(report.Findings).To(HaveLen(1))
+	Expect(report.IncompleteCauses).To(Equal([]doctor.IncompleteCause{{Code: doctor.NoticeImportOutsideRoot, Count: 1}}))
+	return report.Findings[0]
+}
+
 var _ = Describe("What doctor says of an import Claude Code does not load (consensus panel round 22; Claude Code 2.1.358)", func() {
 	Describe("a missing file blocks when its path is clearly one, wherever the import stands", func() {
 		DescribeTable("it is reported", func(content, subject string) {
@@ -51,7 +60,7 @@ var _ = Describe("What doctor says of an import Claude Code does not load (conse
 		})
 
 		It("leaves a path that rises above the root to the external rule", func() {
-			finding := onlyFinding("Read @../gone.md first\n", nil)
+			finding := onlyOutsideFinding("Read @../gone.md first\n")
 
 			Expect([]any{finding.RuleID, finding.Blocking}).To(Equal([]any{externalImport, false}))
 		})
@@ -156,7 +165,7 @@ var _ = Describe("What doctor says of an import Claude Code does not load (conse
 		})
 
 		It("leaves a path outside the repository to the external rule", func() {
-			Expect(onlyFinding(`@~/notes\a.md`, nil).RuleID).To(Equal(externalImport))
+			Expect(onlyOutsideFinding(`@~/notes\a.md`).RuleID).To(Equal(externalImport))
 		})
 
 		DescribeTable("says nothing of", func(content string) {
@@ -303,7 +312,7 @@ var _ = Describe("What doctor says of an import Claude Code does not load (conse
 			Expect(report.Findings).To(HaveLen(1))
 			finding := report.Findings[0]
 			Expect([]any{finding.RuleID, finding.RuleVersion, finding.Blocking, finding.Severity, finding.Path}).To(Equal(
-				[]any{tooDeepImport, 2, true, doctor.SeverityHigh, "4.md"}))
+				[]any{tooDeepImport, 3, true, doctor.SeverityHigh, "4.md"}))
 		})
 
 		It("counts a file whose name is no clear path, since it is an import", func() {

@@ -30,13 +30,6 @@ var _ = Describe("what the docs say of behavior that differs from the agents'", 
 
 		Expect(section).To(MatchRegexp(`(?m)^\| ` + behavior + ` \|.*` + issuePage + issue + `\)`))
 	},
-		Entry(nil, "Imports of a file outside the repository", "1462"),
-		Entry(nil, "An `AGENTS.md` with nothing else for Claude Code", "1462"),
-		Entry(nil, "Files that git ignores", "1462"),
-		Entry(nil, "An instruction file that is a link out of the repository", "1462"),
-		Entry(nil, "`claudeMdExcludes`", "1462"),
-		Entry(nil, "The order Claude Code reads memory files in", "1462"),
-		Entry(nil, "A path alias such as `@/components/ui/button.tsx`", "1462"),
 		Entry(nil, "Imports that Claude Code skips although the file is there, .*", "1468"),
 		Entry(nil, "Frontmatter", "1463"),
 	)
@@ -49,11 +42,6 @@ var _ = Describe("what the docs say of behavior that differs from the agents'", 
 
 		Expect(found).To(BeTrue())
 	},
-		Entry(nil, "rules/malformed-claude-import.md", "1462"),
-		Entry(nil, "rules/external-claude-import.md", "1462"),
-		Entry(nil, "rules/missing-agents-md.md", "1462"),
-		Entry(nil, "rules/missing-claude-md.md", "1462"),
-		Entry(nil, "spec.md", "1462"),
 		Entry(nil, "spec.md", "1463"),
 	)
 
@@ -62,8 +50,7 @@ var _ = Describe("what the docs say of behavior that differs from the agents'", 
 		_, section, _ := strings.Cut(pkg.Doc, "\n# What will change before the first release\n")
 		section, _, _ = strings.Cut(section, "\n# ")
 
-		for _, behavior := range []string{"AGENTS.md", ".gitignore", "link to a place outside", "import of a file outside",
-			"claudeMdExcludes", "frontmatter", "[compatibility policy]"} {
+		for _, behavior := range []string{"imports that Claude Code skips", "frontmatter", "[compatibility policy]"} {
 			Expect(section).To(ContainSubstring(behavior))
 		}
 	})

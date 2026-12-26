@@ -67,7 +67,7 @@ var _ = Describe("max_references counts a reference once for each folder it is l
 		report := runOnce(doctor.Input{FS: fsys, Limits: doctor.Limits{MaxReferences: 2}})
 
 		expectNoFindings(report)
-		Expect(report.Notices).To(ConsistOf(checkFailed("a/AGENTS.md"), checkFailed("b/AGENTS.md"), limitReached("a/AGENTS.md", "max_references", 2)))
+		Expect(report.Notices).To(ConsistOf(limitReached("a/AGENTS.md", "max_references", 2)))
 	})
 
 	It("stops a file of long links that hundreds of links lead to, and remembers a bounded number of bytes of what is missing (review round 3, R3-M2)", func() {

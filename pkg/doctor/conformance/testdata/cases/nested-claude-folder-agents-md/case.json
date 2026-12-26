@@ -1,6 +1,6 @@
 {
-  "description": "pkg/.claude/AGENTS.md is never a root: Claude Code reads .claude/AGENTS.md only in the working directory and the folders above it. Its broken import gives no finding and it keeps check-failed, though the root has no CLAUDE.md and Claude is in use through .claude/settings.json (consensus panel round 13, Q26).",
-  "min_spec_version": "0.6.0",
+  "description": "Claude Code loads pkg/.claude/AGENTS.md when it reads a file in pkg, because neither the root nor pkg holds a CLAUDE.md, .claude/CLAUDE.md or CLAUDE.local.md. So its broken import is a finding. Its documentation names .claude/AGENTS.md only for the working directory and the folders above it, and until spec 0.10.0 doctor followed that (Claude Code 2.1.358; #1462).",
+  "min_spec_version": "0.10.0",
   "input": {
     "list_files": true
   },

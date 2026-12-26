@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.9.0",
+  "spec_version": "0.10.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -16,12 +16,44 @@
     "paths": [],
     "rules_skipped": []
   },
-  "findings": [],
+  "findings": [
+    {
+      "rule_id": "doctor/malformed-claude-import",
+      "rule_version": 3,
+      "id": "doctor/malformed-claude-import:CLAUDE.local.md:1:1",
+      "fingerprint": "733413bf669bceae2af0dba42ed8e436",
+      "severity": "high",
+      "blocking": true,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "CLAUDE.local.md",
+      "range": {
+        "start_line": 1,
+        "end_line": 1,
+        "start_column": 1,
+        "end_column": 9
+      },
+      "subject": {
+        "text": "gone.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@gone.md",
+        "truncated": false
+      },
+      "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
+      "remediation": "If it is meant to load instructions, change it to name the file that holds them; a relative path is read from the folder of the file that holds the import. Do not create a file only to clear this finding. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
+      "related_locations_left_out": 0
+    }
+  ],
   "notices": [
     {
       "code": "ignored-agent-file",
       "path": "CLAUDE.local.md",
-      "incomplete": false
+      "incomplete": false,
+      "detail": {
+        "harness_loads": true
+      }
     },
     {
       "code": "check-failed",
@@ -52,7 +84,24 @@
       "AGENTS.md"
     ],
     "apply_to": [],
-    "edges": []
+    "edges": [
+      {
+        "from": "CLAUDE.local.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 1,
+          "end_column": 9
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "gone.md",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "missing-target"
+      }
+    ]
   },
   "inputs": {
     "ignore_sources": [

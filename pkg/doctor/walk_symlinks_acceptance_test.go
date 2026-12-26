@@ -60,14 +60,14 @@ var _ = Describe("doctor.Run's walk over symbolic links", func() {
 	})
 
 	When("a link leads outside the tree", func() {
-		DescribeTable("never reads its target, and emits a symlink-outside-root notice saying how it leaves, which leaves the run complete (AC-5.5)",
+		DescribeTable("never reads its target, and emits a symlink-outside-root notice saying how it leaves, which marks the run incomplete because an agent loads what is there (AC-5.5; consensus panel round 22, Q1.9)",
 			func(linkPath, target string, how doctor.NoticeReason) {
 				recorded := &recordingFS{tree: fstest.MapFS{linkPath: link(target), "README.md": &fstest.MapFile{}}}
 
 				report := runListing(doctor.Input{FS: recorded})
 
-				expectNotices(report, outsideRoot(linkPath, how))
-				Expect(report.Complete).To(BeTrue())
+				expectNotices(report, outsideLoaded(linkPath, how))
+				Expect(report.Complete).To(BeFalse())
 				Expect(report.Facts.Files).To(Equal([]string{"README.md"}))
 				Expect(recorded.accessed).NotTo(ContainElement(Not(BeElementOf(".", "docs", linkPath, "README.md"))))
 			},

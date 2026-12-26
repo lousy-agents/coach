@@ -20,7 +20,7 @@ func (r *referenceRun) decides(real, at, name string) bool {
 	switch {
 	case target.real != "":
 		return !target.isDir && doctor.IsAgentFile(p)
-	case target.dangling():
+	case target.dangling(), target.outside != "":
 		return doctor.MayHoldAgentFiles(p, false)
 	}
 	return target.unresolved != "" && !r.walked[real]

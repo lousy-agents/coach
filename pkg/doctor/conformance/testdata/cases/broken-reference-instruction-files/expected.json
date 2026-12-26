@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.9.0",
+  "spec_version": "0.10.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -19,7 +19,7 @@
   "findings": [
     {
       "rule_id": "doctor/broken-reference",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/broken-reference:.github/copilot-instructions.md:1:50",
       "fingerprint": "e6565201521b4a36af3e382c137a605a",
       "severity": "medium",
@@ -47,7 +47,7 @@
     },
     {
       "rule_id": "doctor/broken-reference",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/broken-reference:.github/instructions/go.instructions.md:4:9",
       "fingerprint": "3709b8e0a7a7f7ed67ef18f77c93d5b8",
       "severity": "medium",
@@ -75,7 +75,7 @@
     },
     {
       "rule_id": "doctor/broken-reference",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/broken-reference:services/api/AGENTS.md:1:40",
       "fingerprint": "fa499fd6e2290dfd4f94faea99bd0dca",
       "severity": "medium",

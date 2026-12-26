@@ -7,12 +7,14 @@ import (
 
 // withoutEscapes decodes what CommonMark decodes in a link's target: a backslash before ASCII punctuation is dropped,
 // and an entity such as &amp; or &#38; becomes its character. An escaped / is a /, but no \ becomes one (AC-5.2).
-func withoutEscapes(target string) string {
+// It counts what it reads with charge, and stops once that returns false.
+func withoutEscapes(target string, charge func(int) bool) string {
 	if strings.IndexByte(target, '\\') < 0 && strings.IndexByte(target, '&') < 0 {
 		return target
 	}
 	var plain strings.Builder
-	for at := 0; at < len(target); {
+	read := longRead{charge: charge}
+	for at := 0; at < len(target) && read.upTo(at); {
 		text, length := target[at:at+1], 1
 		switch c := target[at]; {
 		case c == '\\' && at+1 < len(target) && isASCIIPunctuation(target[at+1]):
@@ -25,6 +27,7 @@ func withoutEscapes(target string) string {
 		plain.WriteString(text)
 		at += length
 	}
+	read.end(len(target))
 	return plain.String()
 }
 
@@ -46,17 +49,20 @@ func entityAt(text string) (string, int) {
 	return decoded, len(entity)
 }
 
-// percentDecoded decodes each percent sign and two hex digits; any other percent sign stays.
-func percentDecoded(address string) string {
+// percentDecoded decodes each percent sign and two hex digits; any other percent sign stays. It counts
+// what it reads as withoutEscapes does.
+func percentDecoded(address string, charge func(int) bool) string {
 	if strings.IndexByte(address, '%') < 0 {
 		return address
 	}
 	var decoded strings.Builder
-	for len(address) > 0 {
-		c, length := firstDecoded(address)
+	read := longRead{charge: charge}
+	for at := 0; at < len(address) && read.upTo(at); {
+		c, length := firstDecoded(address[at:])
 		decoded.WriteByte(c)
-		address = address[length:]
+		at += length
 	}
+	read.end(len(address))
 	return decoded.String()
 }
 

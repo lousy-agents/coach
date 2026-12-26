@@ -55,8 +55,8 @@ var _ = Describe("Broken references: which files are read", func() {
 		Expect(brokenIn(tree)).To(BeEmpty())
 	})
 
-	It("leaves a git-ignored instruction file alone", func() {
-		tree := fstest.MapFS{"CLAUDE.local.md": file("[b](gone.md)\n"), ".gitignore": file("CLAUDE.local.md\n")}
+	It("leaves a git-ignored instruction file alone, unless an agent loads it by its name", func() {
+		tree := fstest.MapFS{".github/copilot-instructions.md": file("[b](gone.md)\n"), ".gitignore": file("copilot-instructions.md\n")}
 
 		Expect(brokenIn(tree)).To(BeEmpty())
 	})

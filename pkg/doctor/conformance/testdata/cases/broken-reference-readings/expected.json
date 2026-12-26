@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.9.0",
+  "spec_version": "0.10.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -14,7 +14,7 @@
   "findings": [
     {
       "rule_id": "doctor/broken-reference",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/broken-reference:CLAUDE.md:2:31",
       "fingerprint": "27c0da71438e96ed144c818f811acf7a",
       "severity": "medium",
@@ -42,7 +42,7 @@
     },
     {
       "rule_id": "doctor/broken-reference",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/broken-reference:CLAUDE.md:6:5",
       "fingerprint": "152da38712bb75f72bb00ba7f5bab672",
       "severity": "medium",
@@ -70,7 +70,7 @@
     },
     {
       "rule_id": "doctor/broken-reference",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/broken-reference:CLAUDE.md:7:5",
       "fingerprint": "6d4116681d105db288243eefdfe80ff6",
       "severity": "medium",
@@ -98,7 +98,7 @@
     },
     {
       "rule_id": "doctor/broken-reference",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/broken-reference:CLAUDE.md:8:5",
       "fingerprint": "bf0b64e5453162928eeb01dadb044c20",
       "severity": "medium",
@@ -126,7 +126,7 @@
     },
     {
       "rule_id": "doctor/broken-reference",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/broken-reference:CLAUDE.md:9:6",
       "fingerprint": "ff94c54b8622cabc98361d2a072d5c6b",
       "severity": "medium",

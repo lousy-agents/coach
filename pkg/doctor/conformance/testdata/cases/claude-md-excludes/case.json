@@ -1,0 +1,13 @@
+{
+  "description": "claudeMdExcludes in the repository's own .claude/settings.json keeps Claude Code from loading packages/old/CLAUDE.md. So its broken import gives no finding, and it gets an excluded-agent-file notice, which does not mark the run incomplete. docs/old.md is left out too, though CLAUDE.md imports it: the edge has status excluded, and its own broken import is not followed. No check reads the rest of .claude/settings.json yet, so it keeps check-failed (consensus panel round 22, Q3; #1462).",
+  "min_spec_version": "0.10.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/settings.json",
+      "content": "{\"claudeMdExcludes\": [\"**/old/**\", \"**/docs/old.md\"]}\n"
+    }
+  ]
+}

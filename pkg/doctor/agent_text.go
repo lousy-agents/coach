@@ -16,6 +16,8 @@ type agentText struct {
 	problem     textPosition
 	// applyToBytes is applyToValuesBytes for frontmatter.applyTo, counted once for the file (review round 2, R2-H1).
 	applyToBytes int64
+	// blank marks a file that gives Claude Code nothing to load: no text besides frontmatter and comments.
+	blank bool
 	// imports holds the file's @import tokens when the import checks read it, until they record its edges.
 	imports importTokens
 	// references holds the file's links and frontmatter references when the broken-reference rule reads it, until the
@@ -55,6 +57,7 @@ func newAgentText(content []byte, err error, limit int64, needs textNeeds, tick 
 		result.problem = positionOf(text, problem.offset)
 	}
 	result.applyToBytes = applyToValuesBytes(result.frontmatter.applyTo.values, result.frontmatter.applyTo.leftOut, false)
+	result.blank = isBlankMemory(text[result.frontmatter.end:], tick)
 	if needs.maxTokens >= 0 {
 		body := result.frontmatter.end
 		if body > 0 {

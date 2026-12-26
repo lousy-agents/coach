@@ -35,11 +35,15 @@ func findReferences(text []byte, front frontmatter, limit int, tick func() bool)
 	return found
 }
 
+// valueWork is how many bytes a frontmatter value counts as on top of its own, since looking at each takes many times as
+// long as reading past a letter.
+const valueWork = 32
+
 func valueReferences(text []byte, values []frontmatterString, charge func(int) bool) []reference {
 	found := make([]reference, 0, len(values))
 	place := newLineCursor(text)
 	for _, value := range values {
-		if !charge(value.end - value.offset) {
+		if !charge(value.end - value.offset + valueWork) {
 			break
 		}
 		if readsAsPath(value.text) {

@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.9.0",
+  "spec_version": "0.10.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -14,7 +14,7 @@
   "findings": [
     {
       "rule_id": "doctor/too-deep-claude-import",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/too-deep-claude-import:four.md:1:36",
       "fingerprint": "1400d1987ca566471d2c144ce541232b",
       "severity": "high",
@@ -42,7 +42,7 @@
     },
     {
       "rule_id": "doctor/external-claude-import",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/external-claude-import:four.md:1:1",
       "fingerprint": "93fabd8d6fafc2193b2df320fa47fd56",
       "severity": "medium",
@@ -70,7 +70,7 @@
     },
     {
       "rule_id": "doctor/external-claude-import",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/external-claude-import:four.md:1:13",
       "fingerprint": "148d2ee03daa1edb4f28354d904d35ac",
       "severity": "medium",
@@ -98,7 +98,7 @@
     },
     {
       "rule_id": "doctor/unread-claude-import",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/unread-claude-import:four.md:1:28",
       "fingerprint": "d653e20c92b2d6b709852df2f19858c2",
       "severity": "medium",

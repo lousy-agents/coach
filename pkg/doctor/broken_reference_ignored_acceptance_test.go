@@ -95,7 +95,7 @@ var _ = Describe("Broken references: a target an ignore rule matches", func() {
 		report := runOnce(doctor.Input{FS: fsys})
 
 		Expect(subjectsOf(report, brokenReference)).To(Equal([]string{"notes/x.md", "latest/x.md"}))
-		Expect(report.Notices).To(Equal([]doctor.Notice{checkFailed("AGENTS.md")}))
+		Expect(report.Notices).To(BeEmpty())
 	})
 
 	It("asks for no .gitignore when Disable applies no rule", func() {
@@ -104,7 +104,7 @@ var _ = Describe("Broken references: a target an ignore rule matches", func() {
 		report := runOnce(doctor.Input{FS: fsys, Ignore: doctor.IgnoreInput{Disable: true}})
 
 		Expect(subjectsOf(report, brokenReference)).To(Equal([]string{"docs/gone.md"}))
-		Expect(report.Notices).To(Equal([]doctor.Notice{checkFailed("AGENTS.md")}))
+		Expect(report.Notices).To(BeEmpty())
 	})
 
 	It("applies nothing from a .gitignore that is a symbolic link, as git does not", func() {

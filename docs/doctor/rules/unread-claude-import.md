@@ -9,7 +9,7 @@ A Claude Code `@import` names something in the repository that doctor did not re
 | Severity | `medium` |
 | Blocking | no |
 | Confidence | `high`, with basis `deterministic`; `medium`, with basis `heuristic`, when the import is not clearly a path |
-| Runs when | `claude` is in use |
+| Runs when | always |
 
 ## What it checks
 
@@ -36,4 +36,4 @@ Importing a folder, or a file such as an image, gives Claude no instructions. Cl
 
 ## Source and date checked
 
-Claude Code's [memory page](https://code.claude.com/docs/en/memory), "Import additional files", which describes importing files and says nothing of folders or of extensions. The size limit is doctor's own. Checked on the live page on 2026-12-25. Which extensions Claude Code loads was [observed](../claude-code-imports.md) in Claude Code 2.1.358 on the same day.
+Claude Code's [memory page](https://code.claude.com/docs/en/memory), "Import additional files", which describes importing files and says nothing of folders or of extensions. The size limit is doctor's own. Checked on the live page on 2026-12-26. Which extensions Claude Code loads was [observed](../claude-code-imports.md) in Claude Code 2.1.358 on 2026-12-25.

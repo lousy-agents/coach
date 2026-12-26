@@ -1,0 +1,88 @@
+{
+  "spec_version": "0.10.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": false,
+  "incomplete_causes": [
+    {
+      "code": "check-failed",
+      "count": 1
+    }
+  ],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [],
+  "notices": [
+    {
+      "code": "check-failed",
+      "path": ".claude/settings.json",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    },
+    {
+      "code": "excluded-agent-file",
+      "path": "packages/old/CLAUDE.md",
+      "incomplete": false
+    }
+  ],
+  "facts": {
+    "agent_files": [
+      ".claude/settings.json",
+      "CLAUDE.md",
+      "packages/old/CLAUDE.md"
+    ],
+    "file_count": 4,
+    "files": [
+      ".claude/settings.json",
+      "CLAUDE.md",
+      "docs/old.md",
+      "packages/old/CLAUDE.md"
+    ],
+    "apply_to": [],
+    "edges": [
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 1,
+          "end_column": 13
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "docs/old.md",
+          "truncated": false
+        },
+        "to": "docs/old.md",
+        "hop": 1,
+        "status": "excluded"
+      }
+    ]
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304,
+      "max_apply_to_bytes": 1048576,
+      "max_related_locations": 16,
+      "max_findings_per_rule": 1000,
+      "max_references": 100000
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}

@@ -41,10 +41,20 @@ func (w *walker) noteReferenceFiles(agents []walkedFile) {
 		if !w.tick() {
 			return
 		}
-		if slices.Contains(rule.args.brokenReference.InstructionFormats, w.spec.instructionFormatOf(file.path)) {
-			w.references.paths[file.real] = append(w.references.paths[file.real], file.path)
+		if !w.awaitsRoots(file) {
+			w.noteReferenceFile(file)
 		}
 	}
+}
+
+// noteReferenceFile notes file when the rule reads it. The import checks may add one after the others.
+func (w *walker) noteReferenceFile(file walkedFile) {
+	if !slices.Contains(w.references.rule.args.brokenReference.InstructionFormats, w.spec.instructionFormatOf(file.path)) {
+		return
+	}
+	paths := w.references.paths[file.real]
+	at, _ := slices.BinarySearch(paths, file.path)
+	w.references.paths[file.real] = slices.Insert(paths, at, file.path)
 }
 
 // awaits reports a real file whose references the rule reads and has not read yet.

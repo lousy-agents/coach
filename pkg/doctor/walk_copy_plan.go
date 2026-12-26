@@ -57,7 +57,8 @@ type dirPlan struct {
 }
 
 // planNotice is an entry a copy reports. agent marks one that leaves a check undecided at an agent file's path in this
-// context, a special file (unreadable-file) or a dangling link (symlink-unresolved), reported at its first such path;
+// context, a special file (unreadable-file), a link out of the tree (symlink-outside-root) or a dangling one
+// (symlink-unresolved), reported at its first such path;
 // otherwise it is what the walk would have reported in a folder it never listed, reported at the entry's first path.
 type planNotice struct {
 	entry orderedEntry
@@ -134,6 +135,8 @@ func (w *walker) planRole(ctx, pair string, e orderedEntry) planRole {
 		return roleIf(!w.skippedName(pair, e.name), roleCopy)
 	case entrySpecial:
 		return roleIf(w.spec.isAgentFile(path), roleAgentNotice)
+	case entryOutside:
+		return roleIf(w.spec.mayHoldAgentFiles(path, shapeLink), roleAgentNotice)
 	case entryUnresolved:
 		return roleIf(isDangling(e.target.reason) && w.spec.mayHoldAgentFiles(path, shapeLink), roleAgentNotice)
 	case entryBadName:

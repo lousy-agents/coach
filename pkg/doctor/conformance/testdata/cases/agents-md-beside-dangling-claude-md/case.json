@@ -1,6 +1,6 @@
 {
-  "description": "A root CLAUDE.md that is a dangling symbolic link. The run cannot tell what Claude Code would read, so the root AGENTS.md beside it, with a broken import, is not a root and gives no finding; the dangling link at an agent path gets symlink-unresolved, and AGENTS.md keeps check-failed, so the run is incomplete (consensus panel round 13, Q26).",
-  "min_spec_version": "0.6.0",
+  "description": "A root CLAUDE.md that is a symbolic link to nothing gives Claude Code no text to load, so it does not stand in for the root AGENTS.md beside it, whose broken import is a finding. The dangling link at an agent path still gets symlink-unresolved, so the run is incomplete. Until spec 0.10.0 the AGENTS.md was no root (Claude Code 2.1.358; #1462).",
+  "min_spec_version": "0.10.0",
   "requires": [
     "symlinks"
   ],

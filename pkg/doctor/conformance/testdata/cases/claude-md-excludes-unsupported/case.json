@@ -1,0 +1,13 @@
+{
+  "description": "A pattern in claudeMdExcludes with glob syntax that doctor does not read, !(…). What Claude Code leaves out is then not known, so one check-failed notice with reason unsupported_pattern and the number of such patterns marks the run incomplete, and every file is checked. The other pattern still applies (consensus panel round 22, Q3; #1462).",
+  "min_spec_version": "0.10.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/settings.json",
+      "content": "{\"claudeMdExcludes\": [\"**/!(CLAUDE).md\", \"**/old/**\"]}\n"
+    }
+  ]
+}

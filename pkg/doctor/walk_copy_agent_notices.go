@@ -44,7 +44,7 @@ func (w *walker) reportNotices(dir walkDir, plan *dirPlan, notices []planNotice)
 func (w *walker) copyNotice(dir walkDir, plan *dirPlan, n planNotice) {
 	real := joinRepoPath(dir.real, n.entry.name)
 	path := dir.path + "/" + n.entry.name
-	if w.skipIgnored(dir.ignore, path, shapeOfEntry(n.entry)) {
+	if w.skipIgnored(dir, n.entry.name, shapeOfEntry(n.entry)) {
 		w.copies.ignoredNotices[plan] = true
 		return
 	}
@@ -61,11 +61,14 @@ func (w *walker) copyNotice(dir walkDir, plan *dirPlan, n planNotice) {
 const ordinaryNoticeKey = "ordinary:"
 
 func (w *walker) agentNotice(path string, e orderedEntry) {
-	if e.kind == entrySpecial {
+	switch e.kind {
+	case entrySpecial:
 		w.notice(NoticeUnreadableFile, path, reasonDetail(ReasonNotRegular))
-		return
+	case entryOutside:
+		w.outsideLink(path, e.target.outside)
+	default:
+		w.notice(NoticeSymlinkUnresolved, path, reasonDetail(e.target.reason))
 	}
-	w.notice(NoticeSymlinkUnresolved, path, reasonDetail(e.target.reason))
 }
 
 func (w *walker) firstNotice(key string) bool {

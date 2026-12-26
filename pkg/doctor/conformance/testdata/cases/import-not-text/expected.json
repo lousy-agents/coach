@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.9.0",
+  "spec_version": "0.10.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -14,7 +14,7 @@
   "findings": [
     {
       "rule_id": "doctor/unread-claude-import",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/unread-claude-import:CLAUDE.md:3:5",
       "fingerprint": "a8b84ca63c65ff52fe1d5ad7fbe17424",
       "severity": "medium",
@@ -42,7 +42,7 @@
     },
     {
       "rule_id": "doctor/unread-claude-import",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/unread-claude-import:CLAUDE.md:1:13",
       "fingerprint": "f8a3607266f5c4f306008da65d32af7a",
       "severity": "medium",

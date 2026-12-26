@@ -82,10 +82,9 @@ func (w *walker) edgeFinding(c criterion, edge importEdge) Finding {
 	finding.Subject, finding.Evidence = edge.fact.Target, edge.evidence
 	finding.Problem, finding.Remediation = text.problem, text.remediation
 	switch {
-	case edge.tooDeep != "", edge.sureness == sureImport:
-	case edge.sureness == likelyImport:
+	case edge.isAlias, edge.tooDeep == "" && edge.sureness == likelyImport:
 		finding.Confidence, finding.Basis = ConfidenceMedium, BasisHeuristic
-	default:
+	case edge.tooDeep == "" && edge.sureness == maybeImport:
 		finding.Severity, finding.Blocking, finding.Confidence, finding.Basis = SeverityLow, false, ConfidenceLow, BasisHeuristic
 	}
 	paths, leftOut := w.loadPathsOf(edge.fromReal, edge.fact.From, w.limits.MaxRelatedLocations)

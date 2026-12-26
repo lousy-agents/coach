@@ -61,10 +61,15 @@ var _ = Describe("What a finding says is wrong with an @import, and what to do a
 		Entry("backslashes", `@docs\a.md`, backslashProblem, backslashAdvice+notAnImport),
 		Entry("an escaped _", `@docs/my\_file.md`, backslashProblem, backslashAdvice+notAnImport),
 		Entry("a folder", "The rules are in @docs/ here\n", folderProblem, folderAdvice+notAnImport),
-		Entry("an absolute path", "@/components/ui/button.tsx\n", absoluteProblem, absoluteAdvice),
 		Entry("a mark after an absolute path", "See @/etc/notes.txt, now\n", outsideMarkProblem, absoluteAdvice+missingMarkAdvice),
 		Entry("a mark after a path in the home folder", "See @~/notes.txt, now\n", outsideMarkProblem, homeAdvice+missingMarkAdvice),
 	)
+
+	It("says of an absolute path how to load the file, and what to do with a path alias", func() {
+		finding := onlyOutsideFinding("@/components/ui/button.tsx\n")
+
+		Expect([]string{finding.Problem, finding.Remediation}).To(Equal([]string{absoluteProblem, absoluteAdvice}))
+	})
 
 	DescribeTable("says of an import past the fourth level what else keeps it from loading, so one fix is enough",
 		func(last string, more fstest.MapFS, problem, remediation string) {

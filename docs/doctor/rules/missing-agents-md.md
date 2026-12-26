@@ -2,7 +2,7 @@
 
 These pages describe the newest rules on `main`. A report's `spec_version` names the rules it was made with; for those, open this page at that release's tag.
 
-The repository uses OpenAI Codex and has no `AGENTS.md` in its root.
+The repository uses OpenAI Codex, and Codex started in the root finds no `AGENTS.md`.
 
 | | |
 | --- | --- |
@@ -15,11 +15,9 @@ The repository uses OpenAI Codex and has no `AGENTS.md` in its root.
 
 Codex is in use when the repository holds a file that belongs to it: a file under `.codex/` or `.codex-plugin/`, or an `AGENTS.override.md` in any folder. A skill under `.agents/skills/`, which other agents read too, does not count.
 
-The rule then reports one finding when the root has neither `AGENTS.md` nor `AGENTS.override.md`, in exactly this spelling. It does so even when a folder below the root has an `AGENTS.md`. Today, a file that `.gitignore` leaves out does not count. When some folder could not be read, the rule gives no finding.
+The rule then reports one finding when the root has neither `AGENTS.md` nor `AGENTS.override.md`, in exactly this spelling. It does so even when a folder below the root has an `AGENTS.md`, because Codex reads that one only when it is started in that folder or below it. A file that `.gitignore` leaves out does not count, although Codex reads it, because no other clone has it. When such a file is there, the finding says so, and not to overwrite it. When some folder could not be read, the rule gives no finding.
 
 Codex can be set to read other file names as well (`project_doc_fallback_filenames`). Doctor does not read that setting.
-
-How doctor treats ignored files is due to change before the first release, and so is the wording of this finding ([#1462](https://github.com/lousy-agents/coach/issues/1462)). It will say that Codex started in the root finds no `AGENTS.md`, because Codex also reads one in the folder it is started in.
 
 ## Why it matters
 

@@ -50,7 +50,7 @@ var _ = Describe("the rule reference (AC-8.3)", func() {
 	},
 		Entry(nil, "malformed-claude-import", docsTree("@gone.md"), docsTree("@org/chart.js")),
 		Entry(nil, "unread-claude-import", docsTree("@./docs"), claudeTree("@logo.png", fstest.MapFS{"logo.png": file("")})),
-		Entry(nil, "external-claude-import", docsTree("@~/x.md")),
+		Entry(nil, "external-claude-import", docsTree("@~/x.md"), claudeTree("@/a/b.ts", fstest.MapFS{"src/a/b.ts": file("")})),
 		Entry(nil, "too-deep-claude-import", fstest.MapFS{"CLAUDE.md": file("@1.md"), "1.md": file("@2.md"), "2.md": file("@3.md"),
 			"3.md": file("@4.md"), "4.md": file("@5.md")}),
 		Entry(nil, "missing-claude-md", fstest.MapFS{".claude/settings.json": file("{}")}),
@@ -88,7 +88,7 @@ var _ = Describe("the rule reference (AC-8.3)", func() {
 			Entry("a heading with nothing under it", "## How to fix\n\nText.", "## How to fix", "How to fix is empty"),
 			Entry("another severity", "| Severity | `"+string(rule.Severity)+"` |", "| Severity | `info` |", "Severity"),
 			Entry("another answer on blocking", "| Blocking | yes |", "| Blocking | no |", "Blocking"),
-			Entry("another harness", "| Runs when | `"+rule.AppliesToHarness+"` is in use |", "| Runs when | always |", "Runs when"),
+			Entry("another harness", "| Runs when | always |", "| Runs when | `claude` is in use |", "Runs when"),
 			Entry("no source address", rule.Source.URL, "https://example.com", "source"),
 			Entry("no date checked", rule.Source.Checked, "2020-01-01", "date"),
 		)

@@ -3,69 +3,59 @@ package doctor
 // agentsName is the one spelling of AGENTS.md that Claude Code reads (DR-5).
 const agentsName = "AGENTS.md"
 
-// claudeMemoryNames are the files whose presence makes Claude Code read them instead of AGENTS.md, by its default
-// precedence.
+// claudeMemoryNames are the files that Claude Code reads instead of the AGENTS.md of the same folder, or of any folder
+// when they are the root's, once one of them gives it text to load.
 var claudeMemoryNames = []string{"CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md"}
 
-// claudeLoads decides which agent paths are roots of the Claude import checks: Claude Code's memory files, which the
-// memory page gives import semantics, and an AGENTS.md where Claude reads it by default (docs/doctor/spec.md,
-// "Imports"; consensus panel rounds 12 and 13, Q24, Q26, Q27). Commands, subagents and skills are not roots. The
-// run's root stands for the working directory, and the library reads no user setting that changes the precedence.
+// claudeLoads decides which files Claude Code loads by themselves, the roots of the import checks: its memory files, and
+// an AGENTS.md or .claude/AGENTS.md where no memory file stands in for it (docs/doctor/spec.md, "Imports"; Claude Code
+// 2.1.358; consensus panel round 22, Q1.3, Q1.4). Commands, subagents and skills are not roots. The tree's root stands
+// for the folder Claude Code starts in.
 type claudeLoads struct {
-	// named holds every path at which the walk saw an entry that is not a folder: each admitted file, and each path
-	// a notice names, such as an ignored, dangling or unreadable entry, so a CLAUDE.local.md that git ignores counts.
-	named map[string]bool
-	// cut holds the folders whose listing the walk could not read whole, where a name may be missing from named: one it
-	// could not list or cut short, and, where the walk stopped, every folder above too.
-	cut   map[string]bool
-	inUse bool
+	w *walker
+	// memory holds the memory files the run can read by the paths Claude Code looks for.
+	memory map[string]walkedFile
+	// unread holds each such path, or .claude folder, where the run saw something it cannot read.
+	unread map[string]bool
+	// cut holds the folders whose listing the walk could not read whole, where such a name may be missing: one it could
+	// not list or cut short, and, where the walk stopped, every folder above too.
+	cut map[string]bool
+	// open holds each folder decided so far, and whether nothing in it stands in for an AGENTS.md.
+	open map[string]bool
 }
 
-func newClaudeLoads(files []walkedFile, notices []Notice, claudeInUse bool) claudeLoads {
-	loads := claudeLoads{named: make(map[string]bool, len(files)), cut: map[string]bool{}, inUse: claudeInUse}
-	for _, file := range files {
-		loads.named[file.path] = true
+// newClaudeLoads notes what the walk saw at the names that decide. candidates are the files that an agent may load.
+func (w *walker) newClaudeLoads(candidates []walkedFile) claudeLoads {
+	loads := claudeLoads{w: w, memory: map[string]walkedFile{}, unread: map[string]bool{}, cut: map[string]bool{}, open: map[string]bool{}}
+	for _, file := range candidates {
+		if name := baseName(file.path); name == "CLAUDE.md" || name == "CLAUDE.local.md" {
+			loads.memory[file.path] = file
+		}
 	}
-	for _, notice := range notices {
-		loads.named[notice.Path] = true
+	for _, notice := range w.notices {
 		switch {
 		case stopsWalk(notice):
 			loads.cutUpward(notice.Path)
 		case notice.Code == NoticeLimitReached || notice.Code == NoticeUnreadableDirectory:
 			loads.cut[notice.Path] = true
+		case hidesText(notice):
+			loads.unread[notice.Path] = true
 		}
 	}
 	return loads
 }
 
-func (c claudeLoads) loads(path, harness string) bool {
+// loads reports whether Claude Code loads the file at path by itself, whatever claudeMdExcludes says of it.
+func (c claudeLoads) loads(path string) bool {
+	if isClaudeMemoryFile(path) {
+		return true
+	}
 	if baseName(path) != agentsName {
-		return harness == "claude" && isClaudeMemoryFile(path)
-	}
-	if !c.inUse || underAgentsFolder(path) || c.mayHoldClaudeMemory(".") {
 		return false
 	}
-	switch dir := folderOf(path); {
-	case dir == "." || dir == ".claude":
-		return true
-	case baseName(dir) == ".claude":
-		return false
-	default:
-		return !c.mayHoldClaudeMemory(dir)
+	dir := folderOf(path)
+	if baseName(dir) == ".claude" {
+		dir = folderOf(dir)
 	}
-}
-
-// mayHoldClaudeMemory reports whether dir holds, or may hold, one of claudeMemoryNames: the walk saw an entry by that
-// name that is not a folder, saw .claude only as an entry it could not list, or could not list dir whole. An unclear
-// folder counts as holding one, so the AGENTS.md it governs keeps check-failed and the run is never falsely complete.
-func (c claudeLoads) mayHoldClaudeMemory(dir string) bool {
-	if c.cut[dir] || c.named[joinRepoPath(dir, ".claude")] {
-		return true
-	}
-	for _, name := range claudeMemoryNames {
-		if c.named[joinRepoPath(dir, name)] {
-			return true
-		}
-	}
-	return false
+	return c.isOpen(".") && c.isOpen(dir)
 }

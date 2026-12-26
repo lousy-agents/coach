@@ -47,7 +47,7 @@ var _ = Describe("max_references, the references one run checks (panel round 18,
 		report := runOnce(doctor.Input{FS: tree, Limits: doctor.Limits{MaxReferences: 1}})
 
 		Expect(subjectsOf(report, brokenReference)).To(Equal([]string{"a.md"}))
-		Expect(report.Notices).To(Equal([]doctor.Notice{checkFailed("a/AGENTS.md"), checkFailed("b/AGENTS.md"), checkFailed("c/AGENTS.md"), cutAt("a/AGENTS.md", 1)}))
+		Expect(report.Notices).To(Equal([]doctor.Notice{cutAt("a/AGENTS.md", 1)}))
 	})
 
 	It("holds one reference of a file past the limit and no more", func() {

@@ -115,7 +115,7 @@ var _ = Describe("Broken references: a file that several paths lead to (panel ro
 		report := runOnce(doctor.Input{FS: fsys})
 
 		expectNoFindings(report)
-		Expect(report.Notices).To(ConsistOf(checkFailed("a/AGENTS.md"), notice(doctor.NoticeUnreadableFile, "shared/b.md", true, reason(doctor.ReasonPermission))))
+		Expect(report.Notices).To(ConsistOf(notice(doctor.NoticeUnreadableFile, "shared/b.md", true, reason(doctor.ReasonPermission))))
 	})
 
 	It("asks the FS about no path through a link when a folder that is a link leads to the file", func() {

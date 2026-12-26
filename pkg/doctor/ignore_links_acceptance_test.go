@@ -37,7 +37,7 @@ var _ = Describe("Git-ignore rules through links and in the search behind them (
 			report := runListing(doctor.Input{FS: tree})
 
 			Expect(report.Facts.Files).To(Equal([]string{".gitignore", "out/x.md", "shared/rules/a.md"}))
-			expectNotices(report, ignoredAgentFile(".claude"))
+			expectNotices(report, ignoredAgentFile(".claude"), readThoughIgnored(".claude/rules/a.md"))
 		})
 
 		It("applies a .gitignore above the target's real folder only at real paths, never at the link's", func() {

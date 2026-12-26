@@ -11,6 +11,8 @@ type importTarget struct {
 	status EdgeStatus
 	real   string
 	mode   fs.FileMode
+	// outside says how a target outside the tree leaves it.
+	outside NoticeReason
 	// failure is the notice an unreadable target gets where its lookup failed, so the run is incomplete: what is
 	// there, and its own imports, went unchecked (review round 1, M1).
 	failure Notice
@@ -66,9 +68,9 @@ func (w *walker) resolveImportTarget(dir, target string) (importTarget, bool) {
 func importTargetOf(answer linkTarget, followedLink bool) importTarget {
 	switch {
 	case answer.outside != "" && followedLink:
-		return importTarget{status: EdgeSymlinkOutside}
+		return importTarget{status: EdgeSymlinkOutside, outside: answer.outside}
 	case answer.outside != "":
-		return importTarget{status: EdgePathTraversal}
+		return importTarget{status: EdgePathTraversal, outside: answer.outside}
 	case answer.reason == ReasonNotExist || answer.reason == ReasonLoop:
 		return importTarget{status: EdgeMissingTarget}
 	}

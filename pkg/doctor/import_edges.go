@@ -16,9 +16,13 @@ type importState struct {
 	// loadedPaths holds every such path.
 	loadedAt    map[string][]string
 	loadedPaths map[string]bool
-	cut         bool
-	notices     []Notice
-	noticed     map[string]bool
+	// excludedPaths holds those of them that claudeMdExcludes keeps Claude Code from loading, and roots the files it
+	// does load by itself, in path order.
+	excludedPaths map[string]bool
+	roots         []walkedFile
+	cut           bool
+	notices       []Notice
+	noticed       map[string]bool
 }
 
 // importEdge is one edge with what its finding needs beyond the fact.
@@ -28,6 +32,9 @@ type importEdge struct {
 	evidence RepositoryText
 	sureness importSureness
 	hidden   bool
+	// name is the path the import names, without punctuation after it, and isAlias marks one that is likely a path alias.
+	name    string
+	isAlias bool
 	// cause says why an import whose status is missing-target loads nothing, when its file is not what is missing.
 	cause importCause
 	// failure is the notice a target gets that the run could not look at.
@@ -44,19 +51,24 @@ type importReach struct {
 	hop        int
 }
 
-// checkImports follows the Claude @imports of the import roots, Claude Code's memory files and the AGENTS.md files it
-// reads by default, up to max_import_hops, reading each real file once, the nearest first, so that max_edges leaves out
-// the farthest (docs/doctor/spec.md, "Imports"). Claude Code goes another way through them, which placeImports then
-// follows. agents are the admitted agent files in path order.
-func (w *walker) checkImports(agents []walkedFile) {
+// checkImports follows the Claude @imports of the files Claude Code loads by itself (claudeLoads), up to
+// max_import_hops, reading each real file once, the nearest first, so that max_edges leaves out the farthest
+// (docs/doctor/spec.md, "Imports"). Claude Code goes another way through them, which placeImports then follows.
+// candidates are the files an agent may load, in path order; it returns those of them the run reads.
+func (w *walker) checkImports(candidates []walkedFile) []walkedFile {
 	w.imports = importState{
-		reached: map[string]int{}, loadedAt: map[string][]string{}, loadedPaths: map[string]bool{}, noticed: map[string]bool{},
+		reached: map[string]int{}, loadedAt: map[string][]string{}, noticed: map[string]bool{},
+		loadedPaths: map[string]bool{}, excludedPaths: map[string]bool{}, notices: w.imports.notices,
 	}
-	w.reachLoadedFiles(agents)
+	w.reachLoadedFiles(candidates)
+	agents := w.readFiles(candidates)
 	for i := 0; i < len(w.imports.files) && w.importFile(w.imports.files[i]); i++ {
 	}
 	w.placeImports()
+	w.markAliases()
+	w.noticeImportsOutside()
 	w.finishImportEdges()
+	return agents
 }
 
 // reach queues real, unless it is reached already, to be read at path.

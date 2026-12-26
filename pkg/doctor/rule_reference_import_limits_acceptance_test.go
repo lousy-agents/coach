@@ -71,15 +71,17 @@ var _ = Describe("what the import rules' reference entries say about how an impo
 		Expect(subjectsOf(runOnce(doctor.Input{FS: tree}), externalImport)).To(ConsistOf("docs/shared.md"))
 	})
 
-	It("an import of a file outside the repository leaves the report complete", func() {
-		Expect(runOnce(doctor.Input{FS: docsTree("@~/x.md\n")}).Complete).To(BeTrue())
+	It("an import of a file outside the repository leaves the report incomplete", func() {
+		Expect(runOnce(doctor.Input{FS: docsTree("@~/x.md\n")}).Complete).To(BeFalse())
 	})
 
-	It("a CLAUDE.md that is a link out of the repository counts as missing", func() {
-		tree := fstest.MapFS{".claude/settings.json": file("{}"),
-			"CLAUDE.md": &fstest.MapFile{Mode: fs.ModeSymlink, Data: []byte("../CLAUDE.md")}}
+	It("a CLAUDE.md that is a link out of the repository leaves it undecided whether one is missing", func() {
+		tree := fstest.MapFS{".claude/settings.json": file("{}"), "CLAUDE.md": link("../CLAUDE.md")}
 
-		Expect(subjectsOf(runOnce(doctor.Input{FS: tree}), "doctor/missing-claude-md")).To(HaveLen(1))
+		report := runOnce(doctor.Input{FS: tree})
+
+		Expect(subjectsOf(report, "doctor/missing-claude-md")).To(BeEmpty())
+		Expect(report.Complete).To(BeFalse())
 	})
 
 	It("a folder reads as prose without ./, and a file that is too large does not", func() {
@@ -95,6 +97,6 @@ var _ = Describe("what the import rules' reference entries say about how an impo
 
 		tree["CLAUDE.local.md"] = file("@~/x.md\n")
 		tree[".gitignore"] = file("CLAUDE.local.md\n")
-		Expect(runOnce(doctor.Input{FS: tree}).Findings).To(BeEmpty())
+		Expect(subjectsOf(runOnce(doctor.Input{FS: tree}), malformedImport)).To(BeEmpty())
 	})
 })

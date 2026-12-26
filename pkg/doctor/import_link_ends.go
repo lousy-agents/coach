@@ -4,9 +4,9 @@ package doctor
 func (s *inlineScan) linkEnd(opener inlineBracket, at int) int {
 	after := at + 1
 	if after < len(s.text) && s.text[after] == '(' {
-		tail := linkTail{text: s.text, spans: &s.spans, at: after + 1}
+		tail := newLinkTail(s.text, &s.spans, after+1)
 		read := tail.parse()
-		s.charge(tail.at - at)
+		tail.countRest()
 		if read {
 			return tail.at
 		}

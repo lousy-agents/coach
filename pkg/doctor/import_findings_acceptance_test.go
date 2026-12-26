@@ -2,6 +2,7 @@ package doctor_test
 
 import (
 	"context"
+	"maps"
 	"math"
 	"regexp"
 	"strings"
@@ -24,7 +25,7 @@ var _ = Describe("Findings for Claude @imports (Task 7)", func() {
 			Expect(finding.Fingerprint).To(MatchRegexp(fingerprintPattern.String()))
 			finding.Fingerprint = ""
 			Expect(finding).To(Equal(doctor.Finding{
-				RuleID: malformedImport, RuleVersion: 2, ID: malformedImport + ":CLAUDE.md:2:3",
+				RuleID: malformedImport, RuleVersion: 3, ID: malformedImport + ":CLAUDE.md:2:3",
 				Severity: doctor.SeverityHigh, Blocking: true, Confidence: doctor.ConfidenceHigh,
 				Basis: doctor.BasisDeterministic, Path: "CLAUDE.md",
 				Range:       &doctor.Range{StartLine: 2, EndLine: 2, StartColumn: 3, EndColumn: 16},
@@ -44,9 +45,9 @@ var _ = Describe("Findings for Claude @imports (Task 7)", func() {
 		})
 
 		It("still gives an agent file no check reads a check-failed notice", func() {
-			report := runOnce(doctor.Input{FS: fstest.MapFS{"AGENTS.md": file("@x.md\n")}})
+			report := runOnce(doctor.Input{FS: fstest.MapFS{".claude/commands/x.md": file("@x.md\n")}})
 
-			Expect(report.Notices).To(Equal([]doctor.Notice{checkFailed("AGENTS.md")}))
+			Expect(report.Notices).To(Equal([]doctor.Notice{checkFailed(".claude/commands/x.md")}))
 		})
 
 		It("records each import as an edge in facts", func() {
@@ -85,7 +86,7 @@ var _ = Describe("Findings for Claude @imports (Task 7)", func() {
 
 		report := runOnce(doctor.Input{FS: fsys})
 
-		Expect(subjectsOf(report, externalImport)).To(Equal([]string{"/etc/notes.md", "~/x.md"}))
+		Expect(subjectsOf(report, externalImport)).To(ConsistOf("/etc/notes.md", "~/x.md"))
 		Expect(fsys.calls("open:etc/notes.md") + fsys.calls("lstat:etc/notes.md") + fsys.calls("open:~/x.md")).To(BeZero())
 	})
 
@@ -233,7 +234,7 @@ var _ = Describe("Findings for Claude @imports (Task 7)", func() {
 		report := runOnce(doctor.Input{FS: claudeTree("@gone.md\n", nil)})
 
 		Expect(report.SpecVersion).To(MatchRegexp(`^\d+\.\d+\.\d+$`))
-		Expect(report.Findings[0].RuleVersion).To(Equal(2))
+		Expect(report.Findings[0].RuleVersion).To(Equal(3))
 	})
 })
 
@@ -254,6 +255,28 @@ var _ = Describe("Presence rules (inventory.fileExists)", func() {
 		Entry("Copilot, through a skill", treeOf(".github/skills/x/SKILL.md"), "doctor/missing-copilot-instructions", ".github/copilot-instructions.md"),
 		Entry("Codex, through its folder", treeOf(".codex/config.toml"), "doctor/missing-agents-md", "AGENTS.md"),
 	)
+
+	DescribeTable("says that a file that git ignores does not count, and not to overwrite one, since it is one person's own",
+		func(name string, inUse fstest.MapFS) {
+			tree := ignoring(name+"\n", fstest.MapFS{name: file("Text.\n")})
+			maps.Copy(tree, inUse)
+
+			report := runOnce(doctor.Input{FS: tree})
+
+			Expect(report.Findings).To(HaveLen(1))
+			Expect(report.Findings[0].Problem).To(ContainSubstring("A file that git ignores does not count"))
+			Expect(report.Findings[0].Remediation).To(ContainSubstring("do not overwrite it"))
+		},
+		Entry("AGENTS.md, for Codex", "AGENTS.md", treeOf(".codex/config.toml")),
+		Entry("CLAUDE.md, for Claude Code", "CLAUDE.md", treeOf(".claude/settings.json")),
+	)
+
+	It("says nothing of an ignored file that the rule does not look for", func() {
+		report := runOnce(doctor.Input{FS: ignoring("CLAUDE.local.md\n", fstest.MapFS{"CLAUDE.local.md": file("Text.\n"), ".codex/config.toml": file("")})})
+
+		Expect(report.Findings).To(HaveLen(1))
+		Expect(report.Findings[0].Problem).NotTo(ContainSubstring("git ignores"))
+	})
 
 	DescribeTable("a harness with an instruction file, or no harness in use, has no presence finding",
 		func(tree fstest.MapFS) {

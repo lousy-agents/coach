@@ -32,7 +32,7 @@ var _ = Describe("Broken references: a target the run cannot look at", func() {
 			failing: map[string]error{"lstat:docs/x.md": fs.ErrPermission, "lstat:docs/x.md#one": fs.ErrPermission}}
 
 		Expect(runOnce(doctor.Input{FS: fsys}).Notices).To(
-			ConsistOf(checkFailed("AGENTS.md"), notice(doctor.NoticeUnreadableFile, "docs/x.md", true, reason(doctor.ReasonPermission))))
+			ConsistOf(notice(doctor.NoticeUnreadableFile, "docs/x.md", true, reason(doctor.ReasonPermission))))
 	})
 
 	It("gives a link on the way whose text cannot be read a notice where the walk, which does not go that deep, gives none", func() {

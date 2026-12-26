@@ -45,6 +45,9 @@ func (t *linkTail) endTitle(closing byte) bool {
 				return false
 			}
 		}
+		if !t.count() {
+			return false
+		}
 	}
 	return false
 }

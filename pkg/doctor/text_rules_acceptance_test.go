@@ -57,8 +57,9 @@ var _ = Describe("Text rules for agent files (DR-10)", func() {
 		func(content string, line, column int) {
 			report := runListing(doctor.Input{FS: fstest.MapFS{"AGENTS.md": {Data: []byte(content)}}})
 
-			expectNotices(report, invalidUTF8At("AGENTS.md", line, column), checkFailed("AGENTS.md"))
-			Expect(report.IncompleteCauses).To(Equal([]doctor.IncompleteCause{{Code: doctor.NoticeCheckFailed, Count: 1}}))
+			expectNotices(report, invalidUTF8At("AGENTS.md", line, column))
+			Expect(report.IncompleteCauses).To(BeEmpty())
+			Expect(report.Complete).To(BeTrue())
 		},
 		Entry("on the first line", "\xff", 1, 1),
 		Entry("after LF line endings", "a\nbc\n d\xfe\xff\n", 3, 3),

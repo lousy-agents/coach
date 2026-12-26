@@ -1,11 +1,16 @@
 {
-  "spec_version": "0.9.0",
+  "spec_version": "0.10.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
   },
-  "complete": true,
-  "incomplete_causes": [],
+  "complete": false,
+  "incomplete_causes": [
+    {
+      "code": "import-outside-root",
+      "count": 1
+    }
+  ],
   "scope": {
     "mode": "full",
     "paths": [],
@@ -14,7 +19,7 @@
   "findings": [
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/malformed-claude-import:CLAUDE.md:2:1",
       "fingerprint": "064bc65126dc48d6ed11f7870348ba3a",
       "severity": "high",
@@ -42,7 +47,7 @@
     },
     {
       "rule_id": "doctor/external-claude-import",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/external-claude-import:CLAUDE.md:1:1",
       "fingerprint": "6630a0b29e1f0228de5998626362ef52",
       "severity": "medium",
@@ -69,7 +74,19 @@
       "related_locations_left_out": 0
     }
   ],
-  "notices": [],
+  "notices": [
+    {
+      "code": "import-outside-root",
+      "path": "CLAUDE.md",
+      "incomplete": true,
+      "detail": {
+        "reason": "absolute",
+        "line": 1,
+        "column": 1,
+        "needs_approval": true
+      }
+    }
+  ],
   "facts": {
     "agent_files": [
       "CLAUDE.md"

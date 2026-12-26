@@ -1,6 +1,6 @@
 {
-  "description": "Ignore rules skip a CLAUDE.local.md, the usual way to keep personal instructions out of git, a folder inside .claude/rules, and a folder inside .github/instructions, whose own name lacks the .instructions.md suffix but which can hold instruction files at any depth (review round 1, M1). Each gets an ignored-agent-file notice, which leaves the run complete, because the run chose not to read it (AC-4.4, consensus panel round 8, Q19 point 2). An agent file inside an ignored folder that is not an agent location, build/CLAUDE.md, is not looked for and gets no notice. An ignored file that is no agent file gets none either.",
-  "min_spec_version": "0.4.0",
+  "description": "Ignore rules skip a CLAUDE.local.md, the usual way to keep personal instructions out of git, a folder inside .claude/rules, and a folder inside .github/instructions, whose own name lacks the .instructions.md suffix but which can hold instruction files at any depth (review round 1, M1). Each gets an ignored-agent-file notice, which leaves the run complete. Claude Code loads CLAUDE.local.md and the rule in the ignored folder without asking git, so the run reads both and says so with harness_loads (consensus panel round 22, Q1.8); it does not read the Copilot file (AC-4.4, round 8, Q19 point 2). An agent file inside an ignored folder that is not an agent location, build/CLAUDE.md, is not looked for and gets no notice. An ignored file that is no agent file gets none either.",
+  "min_spec_version": "0.10.0",
   "input": {"list_files": true},
   "files": [
     {"path": ".gitignore", "content": "CLAUDE.local.md\nbuild/\nnotes.txt\n.claude/rules/local/\n.github/instructions/local/\n"},

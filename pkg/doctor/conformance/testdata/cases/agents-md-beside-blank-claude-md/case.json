@@ -1,0 +1,7 @@
+{
+  "description": "CLAUDE.md holds only an HTML comment, so it gives Claude Code no text to load and does not stand in for the AGENTS.md beside it, whose broken import is a finding (Claude Code 2.1.358; #1462).",
+  "min_spec_version": "0.10.0",
+  "input": {
+    "list_files": true
+  }
+}
