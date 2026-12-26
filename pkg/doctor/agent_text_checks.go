@@ -15,7 +15,7 @@ func (w *walker) checkAgentText(file walkedFile, text agentText) {
 }
 
 // checkReadText reports what the text rules found in a file the run read: invalid UTF-8, then what its frontmatter gives
-// or keeps the run from reading, then an @ mention that they cannot decide.
+// or keeps the run from reading, and notes what it mentions.
 func (w *walker) checkReadText(file walkedFile, text agentText) {
 	path := file.path
 	if text.invalid.line > 0 {
@@ -24,8 +24,8 @@ func (w *walker) checkReadText(file walkedFile, text agentText) {
 	if isMarkdownPath(path) {
 		w.recordFrontmatter(file, text)
 	}
-	if text.undecided.line > 0 && w.spec.isMentionFile(path) {
-		w.notice(NoticeCheckFailed, path, NoticeDetail{Reason: ReasonImportBaseUndocumented, Line: text.undecided.line, Column: text.undecided.column})
+	if w.spec.isMentionFile(path) {
+		w.mentions.note(file, text.mentions)
 	}
 }
 

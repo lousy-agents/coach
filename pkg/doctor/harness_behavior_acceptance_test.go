@@ -29,8 +29,8 @@ var _ = Describe("What doctor takes for granted about a coding agent (consensus 
 				Expect([]string{each.Harness, each.Version, each.Checked}).NotTo(ContainElement(""), each.ID)
 			}
 			Expect(ids).To(Equal(sorted(ids)))
-			Expect(ids).To(ContainElements(settingsAccepted, excludesPlace, ruleOrder, "at_slash_is_path_alias", "claude_command_file_base",
-				"claude_frontmatter_reader", "claude_import_grammar", "claude_project_instructions_default", "codex_instruction_files",
+			Expect(ids).To(ContainElements(settingsAccepted, excludesPlace, ruleOrder, "at_slash_is_path_alias", "claude_frontmatter_reader",
+				"claude_import_grammar", "claude_mentions_from_session_folder", "claude_project_instructions_default", "codex_instruction_files",
 				"nothing_outside_repository", "session_starts_at_root", "vs_code_frontmatter_reader"))
 		})
 
@@ -53,31 +53,73 @@ var _ = Describe("What doctor takes for granted about a coding agent (consensus 
 			report := runOnce(doctor.Input{FS: tree})
 
 			Expect(subjectsOf(report, malformedImport)).To(Equal(blocked))
-			Expect(unverifiedIn(report)).To(ContainElement(unverified(settingsAccepted, sharedSettings, incomplete)))
+			Expect(unverifiedIn(report)).To(ContainElement(SatisfyAll(HaveField("Detail.Assumption", settingsAccepted), HaveField("Path", sharedSettings), HaveField("Incomplete", incomplete))))
 			Expect(report.Complete).To(Equal(!incomplete))
 		},
 		Entry("the file it leaves out is sound", fstest.MapFS{
-			sharedSettings: excludingSettings("**/old/CLAUDE.md"), "old/CLAUDE.md": file("Text.\n")}, []string{}, false),
+			sharedSettings: settingsWithMore("**/old/CLAUDE.md"), "old/CLAUDE.md": file("Text.\n")}, []string{}, false),
 		Entry("the file it leaves out has a missing import", fstest.MapFS{
-			sharedSettings: excludingSettings("**/old/CLAUDE.md"), "old/CLAUDE.md": file("@./gone.md\n")}, []string{}, true),
+			sharedSettings: settingsWithMore("**/old/CLAUDE.md"), "old/CLAUDE.md": file("@./gone.md\n")}, []string{}, true),
 		Entry("the same missing import in a file that git ignores", ignoring("old/CLAUDE.md\n", fstest.MapFS{
-			sharedSettings: excludingSettings("**/old/CLAUDE.md"), "old/CLAUDE.md": file("@./gone.md\n")}), []string{}, true),
+			sharedSettings: settingsWithMore("**/old/CLAUDE.md"), "old/CLAUDE.md": file("@./gone.md\n")}), []string{}, true),
 		Entry("the file it leaves out has a missing import that may be prose, which does not block", fstest.MapFS{
-			sharedSettings: excludingSettings("**/old/CLAUDE.md"), "old/CLAUDE.md": file("See @chart.js\n")}, []string{}, false),
+			sharedSettings: settingsWithMore("**/old/CLAUDE.md"), "old/CLAUDE.md": file("See @chart.js\n")}, []string{}, false),
 		Entry("the file it leaves out imports a picture, which does not block", fstest.MapFS{
-			sharedSettings: excludingSettings("**/old/CLAUDE.md"), "old/CLAUDE.md": file("@./logo.png\n"), "old/logo.png": file("")}, []string{}, false),
+			sharedSettings: settingsWithMore("**/old/CLAUDE.md"), "old/CLAUDE.md": file("@./logo.png\n"), "old/logo.png": file("")}, []string{}, false),
 		Entry("the file it leaves out is ignored and too large to read", ignoring("CLAUDE.local.md\n", fstest.MapFS{
-			sharedSettings: excludingSettings("**/CLAUDE.local.md"), "CLAUDE.local.md": file(strings.Repeat("a\n", 1<<19) + "a\n")}), []string{}, true),
+			sharedSettings: settingsWithMore("**/CLAUDE.local.md"), "CLAUDE.local.md": file(strings.Repeat("a\n", 1<<19) + "a\n")}), []string{}, true),
 		Entry("the import it leaves out has a missing import", fstest.MapFS{
-			sharedSettings: excludingSettings("**/docs/a.md"), "CLAUDE.md": file("@docs/a.md\n"), "docs/a.md": file("@./gone.md\n")}, []string{}, true),
+			sharedSettings: settingsWithMore("**/docs/a.md"), "CLAUDE.md": file("@docs/a.md\n"), "docs/a.md": file("@./gone.md\n")}, []string{}, true),
 		Entry("the AGENTS.md that it opens has a missing import, which then would not be loaded", fstest.MapFS{
-			sharedSettings: excludingSettings("**/old/CLAUDE.md"), "old/CLAUDE.md": file("Text.\n"), "old/AGENTS.md": file("@./gone.md\n")}, []string{"./gone.md"}, true),
+			sharedSettings: settingsWithMore("**/old/CLAUDE.md"), "old/CLAUDE.md": file("Text.\n"), "old/AGENTS.md": file("@./gone.md\n")}, []string{"./gone.md"}, true),
 		Entry("the file it leaves out makes another import too deep", chainWith(map[string]*fstest.MapFile{
-			sharedSettings: excludingSettings("**/.claude/CLAUDE.md"), ".claude/CLAUDE.md": file("@../a1.md\n"), ".claude/rules/r.md": file("@../../a4.md\n")}), []string{}, true),
+			sharedSettings: settingsWithMore("**/.claude/CLAUDE.md"), ".claude/CLAUDE.md": file("@../a1.md\n"), ".claude/rules/r.md": file("@../../a4.md\n")}), []string{}, true),
 		Entry("the file it leaves out imports one outside the repository, so nobody knows what it holds", fstest.MapFS{
-			sharedSettings: excludingSettings("**/old/CLAUDE.md"), "old/CLAUDE.md": file("@~/notes.md\n")}, []string{}, true),
+			sharedSettings: settingsWithMore("**/old/CLAUDE.md"), "old/CLAUDE.md": file("@~/notes.md\n")}, []string{}, true),
 		Entry("the file it leaves out is a link out of the repository", fstest.MapFS{
-			sharedSettings: excludingSettings("**/old/CLAUDE.md"), "old/CLAUDE.md": link("../../team.md")}, []string{}, true),
+			sharedSettings: settingsWithMore("**/old/CLAUDE.md"), "old/CLAUDE.md": link("../../team.md")}, []string{}, true),
+	)
+
+	DescribeTable("a settings file that holds nothing Claude Code could refuse it for is one it accepts, so there is no other reading (consensus panel round 26, Q4)",
+		func(settings string, isSure bool) {
+			report := runOnce(doctor.Input{FS: fstest.MapFS{sharedSettings: file(settings), "old/CLAUDE.md": file("@./gone.md\n")}})
+
+			Expect(report.Notices).To(ContainElement(excluded("old/CLAUDE.md")))
+			Expect(unverifiedIn(report)).To(HaveLen(map[bool]int{false: 1}[isSure]))
+			Expect(report.Complete).To(Equal(isSure))
+		},
+		Entry("claudeMdExcludes alone", `{"claudeMdExcludes":["**/old/CLAUDE.md"]}`, true),
+		Entry("with a $schema that is text", `{"$schema":"https://json.schemastore.org/claude-code-settings.json","claudeMdExcludes":["**/old/CLAUDE.md"]}`, true),
+		Entry("with a $schema that is no text", `{"$schema":3,"claudeMdExcludes":["**/old/CLAUDE.md"]}`, false),
+		Entry("with a $schema that is a list", `{"$schema":["x"],"claudeMdExcludes":["**/old/CLAUDE.md"]}`, false),
+		Entry("with a $schema given twice, the last as text", `{"$schema":3,"$schema":"x","claudeMdExcludes":["**/old/CLAUDE.md"]}`, true),
+		Entry("with a $schema given twice, the last as none", `{"$schema":"x","$schema":3,"claudeMdExcludes":["**/old/CLAUDE.md"]}`, false),
+		Entry("with claudeMdExcludes given twice, the last as a list", `{"claudeMdExcludes":3,"claudeMdExcludes":["**/old/CLAUDE.md"]}`, true),
+		Entry("with any other key before it", `{"model":"x","claudeMdExcludes":["**/old/CLAUDE.md"]}`, false),
+		Entry("with any other key after it", `{"claudeMdExcludes":["**/old/CLAUDE.md"],"env":{}}`, false),
+	)
+
+	It("says what to do about an excluded link out of the repository where that is what it cannot tell", func() {
+		tree := fstest.MapFS{sharedSettings: settingsWithMore("**/old/CLAUDE.md"), "old/CLAUDE.md": link("../../team.md")}
+
+		Expect(unverifiedIn(runOnce(doctor.Input{FS: tree}))[0].Detail.Fix).To(Equal("move the file that the link leads to into the repository, or remove the link"))
+		tree["old/CLAUDE.md"] = file("@./gone.md\n")
+		Expect(unverifiedIn(runOnce(doctor.Input{FS: tree}))[0].Detail.Fix).To(BeEmpty())
+	})
+
+	DescribeTable("compares the imports of files that Claude Code takes for loaded too, which block (consensus panel round 26, Q2)",
+		func(settings *fstest.MapFile, shadowed int, incomplete bool) {
+			report := runOnce(doctor.Input{FS: fstest.MapFS{
+				sharedSettings: settings, "pk/CLAUDE.md": file("Text.\n"), "pk/AGENTS.md": file("@../docs/x.md\n"), "pk/sub/AGENTS.md": file("@../../docs/x.md\n"), "docs/x.md": file("Text.\n"),
+			}})
+
+			Expect(findingsOf(report, shadowedImport)).To(HaveLen(shadowed))
+			Expect(report.Complete).To(Equal(!incomplete))
+		},
+		Entry("the pattern takes away the CLAUDE.md that hides them", settingsWithMore("**/pk/CLAUDE.md"), 0, true),
+		Entry("the pattern does so for sure", excludingSettings("**/pk/CLAUDE.md"), 0, false),
+		Entry("the pattern does so in one folder", excludingSettings("**/app/pk/CLAUDE.md"), 1, true),
+		Entry("the pattern is about another file", settingsWithMore("**/other/CLAUDE.md"), 1, false),
 	)
 
 	It("says nothing of settings that leave no file out", func() {
@@ -175,7 +217,7 @@ var _ = Describe("What doctor takes for granted about a coding agent (consensus 
 	})
 
 	It("marks a run complete that has only such notices, and lists none among the causes of an incomplete one", func() {
-		report := runOnce(doctor.Input{FS: fstest.MapFS{sharedSettings: excludingSettings("**/old/CLAUDE.md"), "old/CLAUDE.md": file("Text.\n")}})
+		report := runOnce(doctor.Input{FS: fstest.MapFS{sharedSettings: settingsWithMore("**/old/CLAUDE.md"), "old/CLAUDE.md": file("Text.\n")}})
 
 		Expect(unverifiedIn(report)).To(HaveLen(1))
 		Expect(report.IncompleteCauses).To(BeEmpty())
@@ -183,7 +225,7 @@ var _ = Describe("What doctor takes for granted about a coding agent (consensus 
 
 	It("gives them after the notices of the import checks, and works a second reading out without opening a file twice", func() {
 		fsys := newImportRecordingFS(fstest.MapFS{
-			sharedSettings: excludingSettings("**/app/old/CLAUDE.md", "**/old/CLAUDE.md"), "old/CLAUDE.md": file("@../docs/a.md\n"), "docs/a.md": file("@./gone.md\n"), "AGENTS.md": file("@docs/a.md\n"),
+			sharedSettings: settingsWithMore("**/app/old/CLAUDE.md", "**/old/CLAUDE.md"), "old/CLAUDE.md": file("@../docs/a.md\n"), "docs/a.md": file("@./gone.md\n"), "AGENTS.md": file("@docs/a.md\n"),
 		})
 
 		report := runOnce(doctor.Input{FS: fsys})

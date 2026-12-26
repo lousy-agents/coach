@@ -13,12 +13,13 @@ const (
 )
 
 // noticeUnverified says, among the import checks' notices, that at path the run goes by the assumption with id. The run is
-// incomplete when changes: a wrong assumption would change a blocking finding, or the run cannot tell that it would not.
-func (w *walker) noticeUnverified(id, path string, changes bool) {
+// incomplete when changes: a wrong assumption would change a blocking finding, or the run cannot tell that it would not. fix
+// says what to do about the latter, where something can be done.
+func (w *walker) noticeUnverified(id, path string, changes bool, fix string) {
 	at := slices.IndexFunc(w.spec.Assumptions, func(each HarnessAssumption) bool { return each.ID == id })
 	assumption := w.spec.Assumptions[at]
 	given := newNotice(NoticeHarnessBehaviorUnverified, path, NoticeDetail{
-		Assumption: id, Harness: assumption.Harness, HarnessVersion: assumption.Version,
+		Assumption: id, Harness: assumption.Harness, HarnessVersion: assumption.Version, Fix: fix,
 	})
 	given.Incomplete = changes
 	w.imports.notices = append(w.imports.notices, given)

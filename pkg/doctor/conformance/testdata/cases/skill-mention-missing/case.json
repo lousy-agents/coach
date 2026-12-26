@@ -1,5 +1,5 @@
 {
-  "description": "A skill mentions docs/a.md, which is there from the root, where Claude Code 2.1.358 looks, and gone.md in a fenced block, which it reads too. No documentation says from which folder a skill's mentions are read, so the one that is not there gives no finding but a check-failed notice with reason import_base_undocumented, which marks the run incomplete (consensus panel rounds 14, Q29, and 25, Q7; #1427).",
+  "description": "A skill mentions docs/a.md, which is there from the root, where Claude Code looks, and docs/gone.md, which is not: a finding that blocks, once for each time. The one in a fenced block gives none, since it is likely an example (consensus panel round 26, Q1; Claude Code 2.1.358; #1427).",
   "min_spec_version": "0.12.0",
   "input": {
     "list_files": true
@@ -7,7 +7,7 @@
   "files": [
     {
       "path": ".claude/skills/pdf/SKILL.md",
-      "content": "---\nname: pdf\ndescription: Reads PDF files\n---\nSee @docs/a.md first.\n\n```\n@./gone.md\n```\n"
+      "content": "---\nname: pdf\ndescription: Reads PDF files\n---\nSee @docs/a.md first.\n@docs/gone.md\n\n```\n@docs/gone.md\n```\n\n@docs/gone.md\n"
     },
     {
       "path": "CLAUDE.md",

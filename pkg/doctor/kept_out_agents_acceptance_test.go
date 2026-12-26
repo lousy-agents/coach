@@ -26,10 +26,11 @@ var _ = Describe("What Claude Code reads before it decides about an AGENTS.md (C
 		Expect(subjectsOf(report, malformedImport)).To(BeEmpty())
 		Expect(edgeStatuses(report)).To(Equal([][2]string{{"../../docs/x.md", string(doctor.EdgeAlreadyRead)}}))
 		Expect(report.Facts.Edges[0].To).To(Equal("docs/x.md"))
-		found := findingsOf(report, unreadImport)
+		found := findingsOf(report, shadowedImport)
 		Expect(found).To(HaveLen(1))
-		Expect([]any{found[0].Path, found[0].Range.StartLine, found[0].Severity, found[0].Blocking}).To(Equal([]any{"pk/sub/AGENTS.md", 2, doctor.SeverityMedium, false}))
-		Expect(found[0].Problem).To(ContainSubstring("AGENTS.md of a folder above"))
+		Expect([]any{found[0].Path, found[0].Range.StartLine, found[0].Severity, found[0].Blocking}).To(Equal([]any{"pk/sub/AGENTS.md", 2, doctor.SeverityHigh, true}))
+		Expect([]any{found[0].Confidence, found[0].Basis}).To(Equal([]any{doctor.ConfidenceHigh, doctor.BasisDeterministic}))
+		Expect(findingsOf(report, unreadImport)).To(BeEmpty())
 		Expect(report.Complete).To(BeTrue())
 	})
 
@@ -38,7 +39,7 @@ var _ = Describe("What Claude Code reads before it decides about an AGENTS.md (C
 			report := runOnce(doctor.Input{FS: keptOut(more)})
 
 			Expect(subjectsOf(report, malformedImport)).To(Equal([]string{"./gone.md"}))
-			Expect(findingsOf(report, unreadImport)).To(BeEmpty())
+			Expect(findingsOf(report, shadowedImport)).To(BeEmpty())
 			Expect(report.Complete).To(BeTrue())
 		},
 		Entry("another folder's AGENTS.md imports it", fstest.MapFS{"q/AGENTS.md": file("@../docs/x.md\n")}),
@@ -140,10 +141,26 @@ var _ = Describe("What Claude Code reads before it decides about an AGENTS.md (C
 	})
 
 	It("says what the import that loads nothing needs", func() {
-		found := findingsOf(runOnce(doctor.Input{FS: keptOut(nil)}), unreadImport)
+		found := findingsOf(runOnce(doctor.Input{FS: keptOut(nil)}), shadowedImport)
 
 		Expect(found).To(HaveLen(1))
 		Expect(found[0].Problem).To(HavePrefix("This @import names a file that Claude Code never loads, although it is there"))
+		Expect(found[0].Problem).To(ContainSubstring("Claude Code 2.1.358"))
 		Expect(found[0].Remediation).To(ContainSubstring("CLAUDE.md"))
+	})
+
+	It("is as sure of an import whose name has no extension, since the file is there", func() {
+		found := findingsOf(runOnce(doctor.Input{FS: keptOut(fstest.MapFS{"docs/x.md": file("Text.\n"), "pk/AGENTS.md": file("@sub/notes\n"), "pk/sub/AGENTS.md": file("See @notes\n"), "pk/sub/notes": file("Text.\n")})}), shadowedImport)
+
+		Expect(found).To(HaveLen(1))
+		Expect([]any{found[0].Blocking, found[0].Confidence, found[0].Basis}).To(Equal([]any{true, doctor.ConfidenceHigh, doctor.BasisDeterministic}))
+		Expect(found[0].Remediation).NotTo(ContainSubstring("cannot tell"))
+	})
+
+	It("says nothing of such a path in a code span of a list item, which nobody meant as an import", func() {
+		report := runOnce(doctor.Input{FS: keptOut(fstest.MapFS{"docs/x.md": file("Text.\n"), "pk/sub/AGENTS.md": file("- run ` @../../docs/x.md `\n")})})
+
+		Expect(report.Findings).To(BeEmpty())
+		Expect(report.Facts.Edges).To(BeEmpty())
 	})
 })

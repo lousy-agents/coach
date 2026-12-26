@@ -21,16 +21,14 @@ func rulesReading(spec doctor.SpecData, path string) []string {
 	return sorted(names)
 }
 
-type undecided struct {
-	Below  string `json:"below"`
-	Suffix string `json:"suffix"`
-}
-
 func readsFile(spec doctor.SpecData, criterion doctor.SpecCriterion, path string) bool {
 	var args struct {
-		InstructionFormats []string    `json:"instruction_formats"`
-		Key                string      `json:"key"`
-		UndecidedFiles     []undecided `json:"undecided_files"`
+		InstructionFormats []string `json:"instruction_formats"`
+		Key                string   `json:"key"`
+		Files              []struct {
+			Below  string `json:"below"`
+			Suffix string `json:"suffix"`
+		} `json:"files"`
 	}
 	Expect(json.Unmarshal(criterion.CheckArgs, &args)).To(Succeed())
 	isRule := strings.Contains("/"+path, "/.claude/rules/")
@@ -41,9 +39,13 @@ func readsFile(spec doctor.SpecData, criterion doctor.SpecCriterion, path string
 		return isRule && args.Key == "paths" || doctor.InstructionFormatOf(path) == "copilot-scoped" && args.Key == "applyTo"
 	case "inventory.edgePresent", "inventory.externalImport":
 		name := path[strings.LastIndex(path, "/")+1:]
-		return isRule || slices.Contains([]string{"CLAUDE.md", "CLAUDE.local.md", "AGENTS.md"}, name) || slices.ContainsFunc(args.UndecidedFiles, func(files undecided) bool {
-			return strings.HasPrefix(path, files.Below+"/") && strings.HasSuffix(path, files.Suffix)
-		})
+		return isRule || slices.Contains([]string{"CLAUDE.md", "CLAUDE.local.md", "AGENTS.md"}, name)
+	case "inventory.brokenMention":
+		for _, files := range args.Files {
+			if strings.HasPrefix(path, files.Below+"/") && strings.HasSuffix(path, files.Suffix) {
+				return true
+			}
+		}
 	}
 	return false
 }

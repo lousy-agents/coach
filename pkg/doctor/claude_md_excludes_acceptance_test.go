@@ -37,7 +37,7 @@ var _ = Describe("claudeMdExcludes in the repository's own .claude/settings.json
 		}})
 
 		Expect(subjectsOf(report, malformedImport)).To(Equal([]string{"./gone.md"}))
-		expectNotices(report, excluded("vendor/CLAUDE.md"), unverified(settingsAccepted, settings, true), unverified(excludesPlace, settings, true))
+		expectNotices(report, excluded("vendor/CLAUDE.md"), unverified(excludesPlace, settings, true))
 	})
 
 	It("records an import of a file it names as excluded, and follows nothing in it", func() {
@@ -109,7 +109,7 @@ var _ = Describe("claudeMdExcludes in the repository's own .claude/settings.json
 		report := runOnce(doctor.Input{FS: ignoring(".claude/\n", fstest.MapFS{settings: excludingSettings("**/CLAUDE.md"), "CLAUDE.md": file("@./gone.md\n")})})
 
 		expectNoFindings(report)
-		Expect(report.Notices).To(ConsistOf(ignoredUnread(".claude"), readThoughIgnored(settings), excluded("CLAUDE.md"), unverified(settingsAccepted, settings, true)))
+		Expect(report.Notices).To(ConsistOf(ignoredUnread(".claude"), readThoughIgnored(settings), excluded("CLAUDE.md")))
 	})
 
 	DescribeTable("makes the run incomplete when doctor cannot tell what it excludes",
@@ -162,12 +162,12 @@ var _ = Describe("claudeMdExcludes in the repository's own .claude/settings.json
 		Expect(subjectsOf(report, malformedImport)).To(Equal([]string{"./gone.md"}))
 	})
 
-	DescribeTable("takes a link out of the repository that it keeps every agent from loading for one that hides nothing, unless Claude Code refuses the settings",
+	DescribeTable("takes a link out of the repository that it keeps every agent from loading for one that hides nothing",
 		func(path, pattern string) {
 			report := runOnce(doctor.Input{FS: ignoring(settings+"\n", fstest.MapFS{settings: excludingSettings(pattern), path: link("../../../../o.md")})})
 
-			Expect(report.Notices).To(ConsistOf(readThoughIgnored(settings), excluded(path), outsideUnloaded(path), unverified(settingsAccepted, settings, true)))
-			Expect(report.IncompleteCauses).To(Equal([]doctor.IncompleteCause{{Code: doctor.NoticeHarnessBehaviorUnverified, Count: 1}}))
+			Expect(report.Notices).To(ConsistOf(readThoughIgnored(settings), excluded(path), outsideUnloaded(path)))
+			Expect(report.Complete).To(BeTrue())
 		},
 		Entry("CLAUDE.md", "CLAUDE.md", "**/CLAUDE.md"),
 		Entry("a package's CLAUDE.local.md", "pkg/CLAUDE.local.md", "**/pkg/**"),
@@ -178,7 +178,7 @@ var _ = Describe("claudeMdExcludes in the repository's own .claude/settings.json
 		report := runOnce(doctor.Input{FS: ignoring(settings+"\nCLAUDE.local.md\n", fstest.MapFS{settings: excludingSettings("**/CLAUDE.local.md"), "CLAUDE.local.md": link("../o.md")})})
 
 		Expect(report.Notices).To(ContainElements(excluded("CLAUDE.local.md"), outsideUnloaded("CLAUDE.local.md")))
-		Expect(report.IncompleteCauses).To(Equal([]doctor.IncompleteCause{{Code: doctor.NoticeHarnessBehaviorUnverified, Count: 1}}))
+		Expect(report.Complete).To(BeTrue())
 	})
 
 	DescribeTable("leaves the run incomplete for a link out of the repository that some agent may load all the same",

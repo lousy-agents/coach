@@ -138,7 +138,7 @@ var _ = Describe("what the hook Example tells Claude", func() {
 
 	It("says so when the run was incomplete, and only then", func() {
 		broken := "@docs/gone.md\n"
-		_, incomplete := run(map[string]string{"CLAUDE.md": broken, ".claude/commands/x.md": broken})
+		_, incomplete := run(map[string]string{"CLAUDE.md": broken, ".claude/commands/x.md": "@~/notes.md\n"})
 		_, complete := run(map[string]string{"CLAUDE.md": broken})
 
 		Expect(incomplete).To(ContainSubstring("not fully checked"))

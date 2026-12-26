@@ -245,14 +245,14 @@ var _ = Describe("doctor.Run's walk", func() {
 			ctx, cancel := context.WithCancel(context.Background())
 			DeferCleanup(cancel)
 			tree := cancellingOpenFS{MapFS: fstest.MapFS{
-				".claude/commands/x.md": file("@./gone.md\n"), "CLAUDE.md": file(""), "GEMINI.md": file(""),
+				".claude/commands/x.md": file("\xff\n"), "CLAUDE.md": file(""), "GEMINI.md": file(""),
 			}, at: "GEMINI.md", cancel: cancel}
 
 			report, err := doctor.Run(ctx, doctor.Input{FS: tree, ListFiles: true})
 
 			Expect(err).To(MatchError(context.Canceled))
 			Expect(report.Facts.Files).To(Equal([]string{".claude/commands/x.md", "CLAUDE.md", "GEMINI.md"}))
-			expectNotices(report, undecidedMention(".claude/commands/x.md", 1, 1), notice(doctor.NoticeCancelled, ".", true, reason(doctor.ReasonCanceled)))
+			expectNotices(report, notice(doctor.NoticeInvalidUTF8, ".claude/commands/x.md", false, doctor.NoticeDetail{Line: 1, Column: 1}), notice(doctor.NoticeCancelled, ".", true, reason(doctor.ReasonCanceled)))
 		})
 	})
 

@@ -31,7 +31,9 @@ var _ = Describe("What doctor says of claudeMdExcludes in many small repositorie
 			tree := someFiles(random, names, texts)
 			listed := []string{patterns[random.IntN(len(patterns))], patterns[random.IntN(len(patterns))]}
 			unset := runOnce(doctor.Input{FS: tree})
-			tree[".claude/settings.json"] = excludingSettings(listed...)
+			settings := []func(...string) *fstest.MapFile{settingsWithMore, excludingSettings}[random.IntN(2)]
+			tree[sharedSettings] = settings(listed...)
+			mayBeRefused := string(tree[sharedSettings].Data) != string(excludingSettings(listed...).Data)
 
 			report := runOnce(doctor.Input{FS: tree})
 
@@ -41,7 +43,7 @@ var _ = Describe("What doctor says of claudeMdExcludes in many small repositorie
 			}
 			complete++
 			about := fmt.Sprintf("%q %v", listed, tree)
-			Expect(blockingIDs(unset)).To(Equal(blockingIDs(report)), about)
+			Expect(!mayBeRefused || slices.Equal(blockingIDs(unset), blockingIDs(report))).To(BeTrue(), about)
 			expectSameInEachFolder(tree, blockingIDs(report), about)
 		}
 		fmt.Fprintf(GinkgoWriter, "complete %d, incomplete %d\n", complete, incomplete)

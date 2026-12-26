@@ -24,8 +24,8 @@ var edgeTexts = map[EdgeStatus]findingText{
 		remediation: "Split the file into smaller files and import those, or raise Limits.MaxFileBytes for the run.",
 	},
 	EdgeAlreadyRead: {
-		problem:     "This @import names a file that Claude Code never loads, although it is there. It took the file for loaded when it went through an AGENTS.md of a folder above, and then left that AGENTS.md out, since that folder has a CLAUDE.md.",
-		remediation: "Import the file from that CLAUDE.md too, or take the import out of the AGENTS.md above.",
+		problem:     "This @import names a file that Claude Code never loads, although it is there. Claude Code 2.1.358 goes through an AGENTS.md of a folder above that imports the file, takes the file for loaded, and then leaves that AGENTS.md out, since a CLAUDE.md stands in for it.",
+		remediation: "Import the file from the CLAUDE.md that stands in for the AGENTS.md above, or take the import out of that AGENTS.md.",
 	},
 	EdgeUnreadable: {
 		problem:     "This @import names a path doctor could not look at or read, so nothing checks what Claude Code loads from it.",

@@ -62,8 +62,10 @@ var _ = Describe("which files Claude Code 2.1.358 loaded from a whole repository
 			case `{"claudeMdExcludes": ["**/!(CLAUDE).md"]}`, `{"claudeMdExcludes": ["**/CLAUDE.m{a..e}"]}`:
 				Expect(notLoaded(tree, loaded)).To(BeEmpty(), "doctor does not read !(…) or {a..e}")
 				Expect(report.Notices).To(ContainElement(excludesNotRead(doctor.ReasonUnsupportedPattern, 1)))
-			case `{"permissions":3,"claudeMdExcludes":["**/CLAUDE.md"]}`:
+			case `{"permissions":3,"claudeMdExcludes":["**/CLAUDE.md"]}`, `{"$schema":3,"claudeMdExcludes":["**/CLAUDE.md"]}`,
+				`{"$schema":null,"claudeMdExcludes":["**/CLAUDE.md"]}`, `{"cleanupPeriodDays":"30","claudeMdExcludes":["**/CLAUDE.md"]}`:
 				Expect(notLoaded(tree, loaded)).NotTo(BeEmpty(), "doctor does not check the rest of the settings, which make Claude Code skip the file")
+				Expect(unverifiedIn(report)).To(ContainElement(HaveField("Detail.Assumption", settingsAccepted)))
 			default:
 				Expect(notLoaded(tree, loaded)).To(Equal(sorted(row.Excluded)))
 			}

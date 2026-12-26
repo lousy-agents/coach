@@ -1,5 +1,5 @@
 {
-  "description": "A pattern in claudeMdExcludes with glob syntax that doctor does not read, !(…). What Claude Code leaves out is then not known, so one check-failed notice with reason unsupported_pattern and the number of such patterns marks the run incomplete, and every file is checked. The other pattern still applies, and two harness-behavior-unverified notices say that the findings would differ if Claude Code refused the settings file, or if the repository lay in a folder named old (consensus panel rounds 22, Q3, and 25, Q2; #1427).",
+  "description": "A pattern in claudeMdExcludes with glob syntax that doctor does not read, !(…). What Claude Code leaves out is then not known, so one check-failed notice with reason unsupported_pattern and the number of such patterns marks the run incomplete, and every file is checked. The other pattern still applies, and a harness-behavior-unverified notice says that the findings would differ if the repository lay in a folder named old (consensus panel rounds 22, Q3, 25, Q2, and 26, Q4; #1427).",
   "min_spec_version": "0.12.0",
   "input": {
     "list_files": true

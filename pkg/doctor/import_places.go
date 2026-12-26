@@ -14,7 +14,7 @@ func (w *walker) placeImports() {
 		switch hops := order.hops[w.imports.reached[edge.fromReal]]; {
 		case hops < 0:
 			w.noticeFailure(edge)
-		case !edge.hidden || hops < order.maxHops:
+		case !edge.hidden || hops < order.maxHops && w.isLoaded(edge, order):
 			placed = append(placed, w.placed(edge, order, hops))
 		}
 	}
@@ -35,16 +35,21 @@ func (w *walker) placeImports() {
 // this gives it.
 func (w *walker) placed(edge importEdge, order importOrder, hops int) importEdge {
 	edge.fact.Hop = hops + 1
-	to, reached := w.imports.reached[edge.fact.To]
-	isLoaded := reached && order.hops[to] >= 0
+	isLoaded := w.isLoaded(edge, order)
 	switch {
 	case hops == order.maxHops && edge.wouldLoadNearer():
 		edge.loadedElsewhere = isLoaded
 		edge.tooDeep, edge.fact.Status = edge.fact.Status, EdgeTooDeep
 	case edge.fact.Status == EdgeOK && !isLoaded:
-		edge.fact.Status = EdgeAlreadyRead
+		edge.fact.Status, edge.sureness = EdgeAlreadyRead, sureImport
 	}
 	return edge
+}
+
+// isLoaded reports whether Claude Code loads the file that edge names, by this import or another.
+func (w *walker) isLoaded(edge importEdge, order importOrder) bool {
+	to, reached := w.imports.reached[edge.fact.To]
+	return reached && order.hops[to] >= 0
 }
 
 // noticeFailure says that the run could not look at what edge names, unless Claude Code does not come that far.

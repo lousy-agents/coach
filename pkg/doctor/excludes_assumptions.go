@@ -13,9 +13,9 @@ const (
 // wrong, where the repository has a file that it decides about, and says so (consensus panel round 25, Q2; the
 // maintainer, 2026-12-26). main is the reading the report is made from.
 func (w *walker) checkExcludesAssumptions(main importReading) {
-	if main.excludesAny() {
+	if main.excludesAny() && !w.settingsSure {
 		if other := w.readWith(claudeExcludes{}); w.err == nil {
-			w.noticeUnverified(assumeSettingsAccepted, claudeSettingsPath, other.changes(main))
+			w.noticeUnverified(assumeSettingsAccepted, claudeSettingsPath, other.changes(main), other.fix())
 		}
 	}
 	if len(w.excludes.patterns) > 0 && w.err == nil {
@@ -37,12 +37,12 @@ func (w *walker) checkFolderAssumption(main importReading) {
 			return
 		}
 		if !known || changes || len(questions) == 0 {
-			w.noticeUnverified(assumeExcludesFolder, claudeSettingsPath, !known || changes)
+			w.noticeUnverified(assumeExcludesFolder, claudeSettingsPath, !known || changes, "")
 			return
 		}
 		asked = append(asked, questions...)
 	}
-	w.noticeUnverified(assumeExcludesFolder, claudeSettingsPath, true)
+	w.noticeUnverified(assumeExcludesFolder, claudeSettingsPath, true, "")
 }
 
 // compareReadings returns the paths that readings ask about and asked does not hold, and whether one of them would change

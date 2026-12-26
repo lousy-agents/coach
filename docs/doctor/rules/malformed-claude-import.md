@@ -43,7 +43,7 @@ It does not report an `@path` that Claude Code does not import:
 - in frontmatter, in quotes, or right after another character, as in `(@docs/style.md)`;
 - in a subagent, an output style, or a file of a skill other than its `SKILL.md`, where it is plain text.
 
-A command in `.claude/commands/` and a skill's `SKILL.md` go by [rules of their own](../claude-code-load-set.md#mentions-in-commands-and-skills), which Claude Code's documentation does not give. When such an `@path` is not there from the root, doctor gives no finding but a notice, and the report is not complete.
+A command in `.claude/commands/` and a skill's `SKILL.md` go by [rules of their own](../claude-code-load-set.md#mentions-in-commands-and-skills), and [`doctor/broken-claude-mention`](broken-claude-mention.md) checks them.
 
 There is one exception to the list. In a list item, Claude Code imports an existing file even from a code span or a comment, when a space comes before the `@`, as in ``- run ` @docs/style.md ` ``. Doctor then follows and checks that file too. It never reports a missing file from such a place.
 

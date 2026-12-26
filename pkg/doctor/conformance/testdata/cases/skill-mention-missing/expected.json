@@ -4,31 +4,72 @@
     "name": "doctor",
     "version": "0.1.0"
   },
-  "complete": false,
-  "incomplete_causes": [
-    {
-      "code": "check-failed",
-      "count": 1
-    }
-  ],
+  "complete": true,
+  "incomplete_causes": [],
   "scope": {
     "mode": "full",
     "paths": [],
     "rules_skipped": []
   },
-  "findings": [],
-  "notices": [
+  "findings": [
     {
-      "code": "check-failed",
+      "rule_id": "doctor/broken-claude-mention",
+      "rule_version": 1,
+      "id": "doctor/broken-claude-mention:.claude/skills/pdf/SKILL.md:6:1",
+      "fingerprint": "d9234feb8c431af2b89a495c83c694cb",
+      "severity": "high",
+      "blocking": true,
+      "confidence": "high",
+      "basis": "deterministic",
       "path": ".claude/skills/pdf/SKILL.md",
-      "incomplete": true,
-      "detail": {
-        "reason": "import_base_undocumented",
-        "line": 8,
-        "column": 1
-      }
+      "range": {
+        "start_line": 6,
+        "end_line": 6,
+        "start_column": 1,
+        "end_column": 14
+      },
+      "subject": {
+        "text": "docs/gone.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@docs/gone.md",
+        "truncated": false
+      },
+      "problem": "This @ mention names a file that does not exist in the repository, so Claude Code loads nothing for it when this command or skill is used.",
+      "remediation": "Change it to name the file that is meant, with its path from the repository's root: Claude Code reads the path from the folder the session starts in. Do not create a file only to clear this finding. If this is not meant as a file, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; doctor then takes it for an example.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/broken-claude-mention",
+      "rule_version": 1,
+      "id": "doctor/broken-claude-mention:.claude/skills/pdf/SKILL.md:12:1",
+      "fingerprint": "d372dd1e786abf52d2300818676c7a73",
+      "severity": "high",
+      "blocking": true,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": ".claude/skills/pdf/SKILL.md",
+      "range": {
+        "start_line": 12,
+        "end_line": 12,
+        "start_column": 1,
+        "end_column": 14
+      },
+      "subject": {
+        "text": "docs/gone.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@docs/gone.md",
+        "truncated": false
+      },
+      "problem": "This @ mention names a file that does not exist in the repository, so Claude Code loads nothing for it when this command or skill is used.",
+      "remediation": "Change it to name the file that is meant, with its path from the repository's root: Claude Code reads the path from the folder the session starts in. Do not create a file only to clear this finding. If this is not meant as a file, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; doctor then takes it for an example.",
+      "related_locations_left_out": 0
     }
   ],
+  "notices": [],
   "facts": {
     "agent_files": [
       ".claude/skills/pdf/SKILL.md",
@@ -73,14 +114,6 @@
         "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/claude-code-imports.md"
       },
       {
-        "id": "claude_command_file_base",
-        "harness": "claude",
-        "text": "Claude Code reads the @ mentions in a command or a SKILL.md from the folder the session starts in, and none in a subagent, an output style or any other file of a skill.",
-        "version": "2.1.358",
-        "checked": "2026-12-26",
-        "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/claude-code-load-set.md"
-      },
-      {
         "id": "claude_excludes_repository_folder",
         "harness": "claude",
         "text": "No pattern of claudeMdExcludes names the folder the repository lies in, or one above it, or counts the folders from the root of the disk.",
@@ -103,6 +136,14 @@
         "version": "2.1.358",
         "checked": "2026-12-25",
         "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/claude-code-imports.md"
+      },
+      {
+        "id": "claude_mentions_from_session_folder",
+        "harness": "claude",
+        "text": "Claude Code reads the @ mentions in a command or a SKILL.md from the folder the session starts in, and none in a subagent, an output style or any other file of a skill.",
+        "version": "2.1.358",
+        "checked": "2026-12-26",
+        "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/claude-code-load-set.md"
       },
       {
         "id": "claude_project_instructions_default",

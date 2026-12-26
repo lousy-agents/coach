@@ -2,9 +2,17 @@ package doctor
 
 import "encoding/json"
 
-// strings reads one value to its end, and gives errNotStrings for one that is not a list of strings.
-func (r settingsReader) strings() ([]string, error) {
+// settingsValue is what the run reads of one value: its strings when it is a list of nothing else, and whether it is a
+// string itself.
+type settingsValue struct {
+	texts  []string
+	isText bool
+}
+
+// value reads the next value, whatever it is.
+func (r settingsReader) value() (settingsValue, error) {
 	first, err := r.next()
+	_, isText := first.(string)
 	texts, isList := []string{}, first == json.Delim('[')
 	for depth := opens(first); err == nil && depth > 0; {
 		var token json.Token
@@ -16,10 +24,10 @@ func (r settingsReader) strings() ([]string, error) {
 			isList = false
 		}
 	}
-	if err == nil && !isList {
-		return nil, errNotStrings
+	if !isList {
+		texts = nil
 	}
-	return texts, err
+	return settingsValue{texts: texts, isText: isText}, err
 }
 
 // opens is how much deeper what follows token lies than what precedes it.

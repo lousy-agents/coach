@@ -13,12 +13,12 @@
   },
   "findings": [
     {
-      "rule_id": "doctor/unread-claude-import",
-      "rule_version": 5,
-      "id": "doctor/unread-claude-import:pkg/sub/AGENTS.md:1:1",
-      "fingerprint": "6d750c6346ea0bb1bdcaaa9900510639",
-      "severity": "medium",
-      "blocking": false,
+      "rule_id": "doctor/shadowed-claude-import",
+      "rule_version": 1,
+      "id": "doctor/shadowed-claude-import:pkg/sub/AGENTS.md:1:1",
+      "fingerprint": "309472a1f98b5a3996a2b56a812f9b4d",
+      "severity": "high",
+      "blocking": true,
       "confidence": "high",
       "basis": "deterministic",
       "path": "pkg/sub/AGENTS.md",
@@ -36,8 +36,8 @@
         "text": "@../../docs/style.md",
         "truncated": false
       },
-      "problem": "This @import names a file that Claude Code never loads, although it is there. It took the file for loaded when it went through an AGENTS.md of a folder above, and then left that AGENTS.md out, since that folder has a CLAUDE.md.",
-      "remediation": "Import the file from that CLAUDE.md too, or take the import out of the AGENTS.md above.",
+      "problem": "This @import names a file that Claude Code never loads, although it is there. Claude Code 2.1.358 goes through an AGENTS.md of a folder above that imports the file, takes the file for loaded, and then leaves that AGENTS.md out, since a CLAUDE.md stands in for it.",
+      "remediation": "Import the file from the CLAUDE.md that stands in for the AGENTS.md above, or take the import out of that AGENTS.md.",
       "related_locations_left_out": 0
     }
   ],
@@ -106,14 +106,6 @@
         "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/claude-code-imports.md"
       },
       {
-        "id": "claude_command_file_base",
-        "harness": "claude",
-        "text": "Claude Code reads the @ mentions in a command or a SKILL.md from the folder the session starts in, and none in a subagent, an output style or any other file of a skill.",
-        "version": "2.1.358",
-        "checked": "2026-12-26",
-        "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/claude-code-load-set.md"
-      },
-      {
         "id": "claude_excludes_repository_folder",
         "harness": "claude",
         "text": "No pattern of claudeMdExcludes names the folder the repository lies in, or one above it, or counts the folders from the root of the disk.",
@@ -136,6 +128,14 @@
         "version": "2.1.358",
         "checked": "2026-12-25",
         "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/claude-code-imports.md"
+      },
+      {
+        "id": "claude_mentions_from_session_folder",
+        "harness": "claude",
+        "text": "Claude Code reads the @ mentions in a command or a SKILL.md from the folder the session starts in, and none in a subagent, an output style or any other file of a skill.",
+        "version": "2.1.358",
+        "checked": "2026-12-26",
+        "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/claude-code-load-set.md"
       },
       {
         "id": "claude_project_instructions_default",

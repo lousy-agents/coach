@@ -60,6 +60,8 @@ type walker struct {
 	folder string
 	// asked holds what the run found out about each path it asked excludes about.
 	asked map[string]bool
+	// settingsSure marks a settings file that Claude Code has nothing to refuse for.
+	settingsSure bool
 	// ignoreFiles holds each real .gitignore the run read, by real path, so none is read twice (consensus panel Q16).
 	ignoreFiles map[string]ignoreFile
 	// ignoreBytes is how many bytes of .gitignore files the run has compiled, against max_ignore_bytes.
@@ -79,8 +81,8 @@ type walker struct {
 	// needs, and keyProblems gathers what those readers do not read.
 	frontmatterReaders map[string]frontmatterReaders
 	keyProblems        keyProblems
-	// mentions holds the real files behind Claude Code's commands and skills.
-	mentions map[string]bool
+	// mentions is what the rule about @ mentions in Claude Code's commands and skills builds.
+	mentions mentionState
 	// imports is what the import checks build; withImports marks a read they make, which keeps the file's tokens, and
 	// agentReals holds the real file behind every agent path. importListings holds, for an FS that cannot read
 	// symbolic links, each folder the checks listed to look at a path, with the reason its listing failed, if it did.

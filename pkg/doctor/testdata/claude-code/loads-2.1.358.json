@@ -315,6 +315,15 @@
     {"settings": "{\"claudeMdExcludes\": [\"**/CLAUDE[.-]md\"]}", "excluded": ["CLAUDE.md", ".claude/CLAUDE.md", "pkg/CLAUDE.md", "pkg/x.md"]},
     {"settings": "{\"claudeMdExcludes\": [\"./!**/CLAUDE.md\"]}", "excluded": [".claude/rules/r.md", ".claude/rules/s/t.md", "CLAUDE.local.md", "pkg/x.md", "pkg/.claude/rules/q.md"]},
     {"settings": "{\"claudeMdExcludes\": [\"././**/CLAUDE.md\"]}", "excluded": ["CLAUDE.md", ".claude/CLAUDE.md", "pkg/CLAUDE.md", "pkg/x.md"]},
-    {"settings": "{\"claudeMdExcludes\": [\"!././**/CLAUDE.md\"]}", "excluded": [".claude/rules/r.md", ".claude/rules/s/t.md", "CLAUDE.local.md", "pkg/x.md", "pkg/.claude/rules/q.md"]}
+    {"settings": "{\"claudeMdExcludes\": [\"!././**/CLAUDE.md\"]}", "excluded": [".claude/rules/r.md", ".claude/rules/s/t.md", "CLAUDE.local.md", "pkg/x.md", "pkg/.claude/rules/q.md"]},
+    {"settings": "{\"$schema\":\"https://json.schemastore.org/claude-code-settings.json\",\"claudeMdExcludes\":[\"**/CLAUDE.md\"]}", "excluded": ["CLAUDE.md", ".claude/CLAUDE.md", "pkg/CLAUDE.md", "pkg/x.md"]},
+    {"settings": "{\"$schema\":\"\",\"claudeMdExcludes\":[\"**/CLAUDE.md\"]}", "excluded": ["CLAUDE.md", ".claude/CLAUDE.md", "pkg/CLAUDE.md", "pkg/x.md"]},
+    {"settings": "{\"$schema\":3,\"claudeMdExcludes\":[\"**/CLAUDE.md\"]}", "excluded": []},
+    {"settings": "{\"$schema\":null,\"claudeMdExcludes\":[\"**/CLAUDE.md\"]}", "excluded": []},
+    {"settings": "{\"notAKeyOfClaudeCode\":3,\"claudeMdExcludes\":[\"**/CLAUDE.md\"]}", "excluded": ["CLAUDE.md", ".claude/CLAUDE.md", "pkg/CLAUDE.md", "pkg/x.md"]},
+    {"settings": "{\"cleanupPeriodDays\":\"30\",\"claudeMdExcludes\":[\"**/CLAUDE.md\"]}", "excluded": []},
+    {"settings": "{\"claudeMdExcludes\":3,\"claudeMdExcludes\":[\"**/CLAUDE.md\"]}", "excluded": ["CLAUDE.md", ".claude/CLAUDE.md", "pkg/CLAUDE.md", "pkg/x.md"]},
+    {"settings": "{\"claudeMdExcludes\":[\"**/CLAUDE.md\"]}", "excluded": ["CLAUDE.md", ".claude/CLAUDE.md", "pkg/CLAUDE.md", "pkg/x.md"]},
+    {"settings": "{\"$schema\":3,\"$schema\":\"x\",\"claudeMdExcludes\":[\"**/CLAUDE.md\"]}", "excluded": ["CLAUDE.md", ".claude/CLAUDE.md", "pkg/CLAUDE.md", "pkg/x.md"]}
   ]
 }

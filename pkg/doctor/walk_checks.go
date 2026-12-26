@@ -33,6 +33,7 @@ func (w *walker) checkAgentFiles() {
 		w.checkAgentText(file, text)
 		w.checkReferences(file)
 	}
+	w.finishMentions()
 }
 
 // facts lists the agent files the walk admitted and counts every admitted file; it lists them all only when the

@@ -14,6 +14,8 @@ type importReading struct {
 	blocking []blockedImport
 	// undecided is set when the reading would leave the run incomplete for more than the report's own does.
 	undecided bool
+	// loadsOutside is set when it would load a link out of the repository that the report's own leaves out.
+	loadsOutside bool
 }
 
 // blockedImport is an import, by the real file it is in, and the rule whose finding there blocks.
@@ -42,7 +44,19 @@ func (w *walker) readWith(excludes claudeExcludes) importReading {
 	candidates, _ := w.candidates()
 	w.followImports(w.reachLoadedFiles(candidates), candidates)
 	w.finishImports()
-	return importReading{asked: w.asked, blocking: w.blockingImports(), undecided: w.leavesMoreUndecided(main)}
+	return importReading{asked: w.asked, blocking: w.blockingImports(), undecided: w.leavesMoreUndecided(main), loadsOutside: w.loadsExcludedLink()}
+}
+
+// fix says what makes the run able to tell what r would load.
+func (r importReading) fix() string {
+	if r.loadsOutside {
+		return "move the file that the link leads to into the repository, or remove the link"
+	}
+	return ""
+}
+
+func (w *walker) loadsExcludedLink() bool {
+	return slices.ContainsFunc(w.excludedLinks, func(path string) bool { return !w.isExcluded(path) })
 }
 
 // leavesMoreUndecided reports whether the reading in w.imports leaves something undecided that main, the report's own,
@@ -50,8 +64,7 @@ func (w *walker) readWith(excludes claudeExcludes) importReading {
 func (w *walker) leavesMoreUndecided(main importState) bool {
 	return slices.ContainsFunc(w.imports.notices, func(given Notice) bool {
 		return given.Incomplete && !slices.ContainsFunc(main.notices, given.equal)
-	}) ||
-		slices.ContainsFunc(w.excludedLinks, func(path string) bool { return !w.isExcluded(path) })
+	}) || w.loadsExcludedLink()
 }
 
 // blockingImports returns the imports that a built-in rule's finding blocks on, sorted.

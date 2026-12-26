@@ -11,6 +11,7 @@ type checkArgs struct {
 	edgePresent     *edgePresentArgs
 	externalImport  *externalImportArgs
 	brokenReference *brokenReferenceArgs
+	brokenMention   *brokenMentionArgs
 	frontmatterKey  *frontmatterKeyArgs
 }
 
@@ -20,6 +21,7 @@ var checkArgDecoders = map[string]func(json.RawMessage, specData) (checkArgs, er
 	"inventory.edgePresent":    decodeEdgePresentArgs,
 	"inventory.externalImport": decodeExternalImportArgs,
 	brokenReferenceMethod:      decodeBrokenReferenceArgs,
+	"inventory.brokenMention":  decodeBrokenMentionArgs,
 	frontmatterKeyMethod:       decodeFrontmatterKeyArgs,
 }
 
@@ -37,8 +39,6 @@ type edgePresentArgs struct {
 	FromHarness      string   `json:"from_harness"`
 	EdgeType         string   `json:"edge_type"`
 	MalformedReasons []string `json:"malformed_reasons"`
-	// UndecidedFiles are files whose edges the rule cannot always tell, which get a check-failed notice there.
-	UndecidedFiles []undecidedFiles `json:"undecided_files,omitempty"`
 }
 
 // externalImportArgs: the rule finds each Claude @import in a file of FromHarness that resolves outside the tree.
@@ -79,9 +79,6 @@ func decodeEdgePresentArgs(raw json.RawMessage, data specData) (checkArgs, error
 			require(len(args.MalformedReasons) > 0, "malformed_reasons is required"),
 			require(!slices.ContainsFunc(args.MalformedReasons, isNotMalformedReason),
 				"malformed_reasons holds a reason this version of the library does not report"),
-			require(!slices.ContainsFunc(args.UndecidedFiles, func(files undecidedFiles) bool {
-				return !isRepoPath(files.Below) || files.Suffix == ""
-			}), "undecided_files holds an entry without a folder's repo path and a suffix"),
 		)
 	})
 	return checkArgs{edgePresent: args}, err
@@ -92,6 +89,25 @@ func decodeExternalImportArgs(raw json.RawMessage, data specData) (checkArgs, er
 		return firstUnmet(requireHarness("from_harness", args.FromHarness, data))
 	})
 	return checkArgs{externalImport: args}, err
+}
+
+// brokenMentionArgs: the rule finds each @ mention in Files, a harness's own commands and skills, that leads to nothing.
+type brokenMentionArgs struct {
+	Harness string         `json:"harness"`
+	Files   []mentionFiles `json:"files"`
+}
+
+func decodeBrokenMentionArgs(raw json.RawMessage, data specData) (checkArgs, error) {
+	args, err := decodeArgs(raw, func(args brokenMentionArgs) error {
+		return firstUnmet(
+			requireHarness("harness", args.Harness, data),
+			require(len(args.Files) > 0, "files is required"),
+			require(!slices.ContainsFunc(args.Files, func(files mentionFiles) bool {
+				return !isRepoPath(files.Below) || files.Suffix == ""
+			}), "files holds an entry without a folder's repo path and a suffix"),
+		)
+	})
+	return checkArgs{brokenMention: args}, err
 }
 
 func isNotMalformedReason(reason string) bool { return !malformedReasonValues[reason] }

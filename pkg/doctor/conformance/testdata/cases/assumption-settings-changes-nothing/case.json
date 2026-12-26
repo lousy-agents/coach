@@ -1,5 +1,5 @@
 {
-  "description": "claudeMdExcludes keeps Claude Code from loading old/CLAUDE.md, in which nothing is wrong. If Claude Code refused the settings file for a mistake in another key, it would load that file too, and nothing more would block. So the harness-behavior-unverified notice does not mark the run incomplete (consensus panel round 25, Q2; the maintainer, 2026-12-26; #1427).",
+  "description": "claudeMdExcludes keeps Claude Code from loading old/CLAUDE.md, in which nothing is wrong. If Claude Code refused the settings file for a mistake in the other key, it would load that file too, and nothing more would block. So the harness-behavior-unverified notice does not mark the run incomplete (consensus panel round 25, Q2; the maintainer, 2026-12-26; #1427).",
   "min_spec_version": "0.12.0",
   "input": {
     "list_files": true
@@ -7,7 +7,7 @@
   "files": [
     {
       "path": ".claude/settings.json",
-      "content": "{\"claudeMdExcludes\": [\"**/old/CLAUDE.md\"]}\n"
+      "content": "{\"claudeMdExcludes\": [\"**/old/CLAUDE.md\"], \"permissions\": {}}\n"
     },
     {
       "path": "CLAUDE.md",

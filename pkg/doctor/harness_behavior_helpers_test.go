@@ -2,6 +2,7 @@ package doctor_test
 
 import (
 	"slices"
+	"testing/fstest"
 
 	"github.com/lousy-agents/coach/pkg/doctor"
 )
@@ -28,9 +29,13 @@ func unverifiedIn(report doctor.Report) []doctor.Notice {
 	})
 }
 
-// undecidedMention is the notice of a command or skill at path that mentions a file which is not there.
-func undecidedMention(path string, line, column int) doctor.Notice {
-	return notice(doctor.NoticeCheckFailed, path, true, doctor.NoticeDetail{
-		Reason: doctor.ReasonImportBaseUndocumented, Line: line, Column: column,
-	})
+// settingsWithMore are settings with claudeMdExcludes and another key, for which Claude Code may refuse the file.
+func settingsWithMore(patterns ...string) *fstest.MapFile {
+	more := excludingSettings(patterns...)
+	return file(`{"cleanupPeriodDays":30,` + string(more.Data[1:]))
+}
+
+// outsideMention is the notice of a command or skill at path that mentions a file in the home folder.
+func outsideMention(path string, line, column int) doctor.Notice {
+	return notice(doctor.NoticeImportOutsideRoot, path, true, doctor.NoticeDetail{Reason: doctor.ReasonHome, Line: line, Column: column})
 }

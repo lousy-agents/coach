@@ -23,16 +23,20 @@
 //
 // # What it checks
 //
-// Each rule has a reference entry that says what it checks, why it matters and how to fix what it finds. Two rules are
+// Each rule has a reference entry that says what it checks, why it matters and how to fix what it finds. Four rules are
 // blocking, which means that they are meant to fail a build or stop an agent:
 //
 //   - [doctor/malformed-claude-import]: a Claude Code @import that loads nothing: the file does not exist, or a backslash
 //     or punctuation after the path keeps Claude Code from finding it. A name that may be a package, a path alias or
 //     code gets a finding of low severity that does not block. Blocking.
-//   - [doctor/unread-claude-import]: an @import of a folder, of a file that Claude Code does not load as text, of one
-//     that is too large or cannot be read, or of one that Claude Code takes for loaded although it is not.
+//   - [doctor/unread-claude-import]: an @import of a folder, of a file that Claude Code does not load as text, or of one
+//     that is too large or cannot be read.
 //   - [doctor/external-claude-import]: an @import of a file outside the repository.
 //   - [doctor/too-deep-claude-import]: an @import past the four levels that Claude Code follows. Blocking.
+//   - [doctor/shadowed-claude-import]: an @import of a file that is there, but that Claude Code takes for loaded already
+//     although it is not. Blocking.
+//   - [doctor/broken-claude-mention]: an @ mention in a Claude Code command or skill that loads nothing. One of a name that
+//     may be a package, a path alias or code gets a finding of low severity that does not block. Blocking.
 //   - [doctor/missing-claude-md]: the repository uses Claude Code and gives it no instructions.
 //   - [doctor/missing-copilot-instructions]: the repository uses GitHub Copilot and has no
 //     .github/copilot-instructions.md.
@@ -130,6 +134,8 @@
 // [doctor/unread-claude-import]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/unread-claude-import.md
 // [doctor/external-claude-import]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/external-claude-import.md
 // [doctor/too-deep-claude-import]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/too-deep-claude-import.md
+// [doctor/shadowed-claude-import]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/shadowed-claude-import.md
+// [doctor/broken-claude-mention]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/broken-claude-mention.md
 // [doctor/missing-claude-md]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/missing-claude-md.md
 // [doctor/missing-copilot-instructions]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/missing-copilot-instructions.md
 // [doctor/missing-agents-md]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/missing-agents-md.md

@@ -18,7 +18,7 @@ func (w *walker) noticeRuleOrder() {
 		if w.err != nil || len(open) == 0 {
 			continue
 		}
-		w.noticeUnverified(assumeRuleOrder, joinRepoPath(folder, ".claude/rules"), w.dependsOn(open))
+		w.noticeUnverified(assumeRuleOrder, joinRepoPath(folder, ".claude/rules"), w.dependsOn(open), "")
 	}
 }
 

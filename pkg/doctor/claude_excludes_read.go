@@ -9,7 +9,9 @@ const maxExcludePatternBytes = 16 << 10
 // reads, leaves it unknown what Claude Code loads, so the run is incomplete.
 func (w *walker) readExcludes() {
 	w.asked = map[string]bool{}
-	texts := w.excludeTexts()
+	read := w.excludeTexts()
+	texts := read.patterns
+	w.settingsSure = read.isSure
 	size, unknown := 0, 0
 	for _, text := range texts {
 		if size += len(text) + 1; size > maxExcludePatternBytes {

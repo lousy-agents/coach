@@ -6,23 +6,13 @@
       "applies_to_harness": "all",
       "severity": "high",
       "blocking": true,
-      "description": "A Claude @import in a file Claude Code loads by itself, a memory file or an AGENTS.md that no memory file stands in for, or in a file they import, names a file, wherever it stands in the text, and Claude Code loads nothing for it: the repository has no file by that name, a backslash ends the path, or punctuation after it became part of the name. A name that may be a package, a path alias or code rather than a file gives a finding of low severity that does not block. In a command or a SKILL.md, whose @ mentions Claude Code reads from a folder that no documentation names, one that leads to nothing from the root gives a check-failed notice instead.",
+      "description": "A Claude @import in a file Claude Code loads by itself, a memory file or an AGENTS.md that no memory file stands in for, or in a file they import, names a file, wherever it stands in the text, and Claude Code loads nothing for it: the repository has no file by that name, a backslash ends the path, or punctuation after it became part of the name. A name that may be a package, a path alias or code rather than a file gives a finding of low severity that does not block.",
       "check_method": "inventory.edgePresent",
       "check_args": {
         "from_harness": "claude",
         "edge_type": "hard-import",
         "malformed_reasons": [
           "missing-target"
-        ],
-        "undecided_files": [
-          {
-            "below": ".claude/commands",
-            "suffix": ".md"
-          },
-          {
-            "below": ".claude/skills",
-            "suffix": "/SKILL.md"
-          }
         ]
       },
       "source": {
@@ -36,7 +26,7 @@
       "applies_to_harness": "all",
       "severity": "medium",
       "blocking": false,
-      "description": "A Claude @import in a file Claude Code loads points to a directory or a file inside the repository that doctor does not read: a directory or a file whose extension Claude Code does not load as text, which load nothing whether or not the file is there, a file over the file size limit, or a file the file system would not open. Claude Code may still load the last two, but nothing here checks their content. It also finds an import of a file that Claude Code never loads, because it took it for loaded when it went through an AGENTS.md of a folder above that a CLAUDE.md stands in for.",
+      "description": "A Claude @import in a file Claude Code loads points to a directory or a file inside the repository that doctor does not read: a directory or a file whose extension Claude Code does not load as text, which load nothing whether or not the file is there, a file over the file size limit, or a file the file system would not open. Claude Code may still load the last two, but nothing here checks their content.",
       "check_method": "inventory.edgePresent",
       "check_args": {
         "from_harness": "claude",
@@ -45,8 +35,7 @@
           "not-regular",
           "not-text",
           "too-large",
-          "unreadable",
-          "already-read"
+          "unreadable"
         ]
       },
       "source": {
@@ -83,6 +72,52 @@
         "edge_type": "hard-import",
         "malformed_reasons": [
           "too-deep"
+        ]
+      },
+      "source": {
+        "url": "https://code.claude.com/docs/en/memory",
+        "checked": "2026-12-26"
+      }
+    },
+    {
+      "id": "doctor/shadowed-claude-import",
+      "rule_version": 1,
+      "applies_to_harness": "all",
+      "severity": "high",
+      "blocking": true,
+      "description": "A Claude @import in an AGENTS.md, or in a file it imports, names a file that is there and that Claude Code never loads. Claude Code goes through an AGENTS.md, and what it imports up to four hops, before it leaves it out for a CLAUDE.md that stands in for it, and takes those files for loaded. So an AGENTS.md in a folder below, which it does load, no longer brings them in. It gives no finding when another import loads the file.",
+      "check_method": "inventory.edgePresent",
+      "check_args": {
+        "from_harness": "claude",
+        "edge_type": "hard-import",
+        "malformed_reasons": [
+          "already-read"
+        ]
+      },
+      "source": {
+        "url": "https://code.claude.com/docs/en/memory",
+        "checked": "2026-12-26"
+      }
+    },
+    {
+      "id": "doctor/broken-claude-mention",
+      "rule_version": 1,
+      "applies_to_harness": "claude",
+      "severity": "high",
+      "blocking": true,
+      "description": "An @ mention in a Claude Code command or a skill's SKILL.md names a file, and Claude Code loads nothing for it: no file has the path from the repository's root, where the session is taken to start, though one may from the folder of the command or skill, or a backslash stands in the path. A name that may be a package, a path alias or code rather than a file gives a finding of low severity that does not block. A mention in code or a comment gives none, and neither does a path with a $, which Claude Code fills in.",
+      "check_method": "inventory.brokenMention",
+      "check_args": {
+        "harness": "claude",
+        "files": [
+          {
+            "below": ".claude/commands",
+            "suffix": ".md"
+          },
+          {
+            "below": ".claude/skills",
+            "suffix": "/SKILL.md"
+          }
         ]
       },
       "source": {

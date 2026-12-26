@@ -1,6 +1,10 @@
 {
   "check_methods": [
     {
+      "name": "inventory.brokenMention",
+      "description": "Finds each @ mention in the files that check_args.files names, commands and skills of check_args.harness, that names no file from the root of the tree or holds a backslash. Each of check_args.files is a folder, below, and a suffix that the path ends in. A mention is read by the same grammar as a Claude @import, and one that would read as prose there is none. A mention in a code span, a fenced or indented block, a pre, script, style or textarea block or an HTML comment, one in the frontmatter and one whose path holds a $ are not findings."
+    },
+    {
       "name": "inventory.brokenReference",
       "description": "Finds each inline Markdown link, and each frontmatter see, references or requires value, whose relative target names nothing in the tree, in the Markdown instruction files whose format is one of check_args.instruction_formats. A value counts when it reads as a path: it holds a / or ends in an extension with a letter, holds no glob character, comma or whitespace, and does not start with @. A target in a code span, a fenced or indented block, a pre, script, style or textarea block or an HTML comment, one that is only a fragment or query, one with a scheme, an absolute or ~/ path, one outside the tree, one with a ${...} or {{...}} placeholder, one an ignore rule matches or a folder whose whole content one matches, one in a folder the walk skips by name and one in a submodule are not findings."
     },

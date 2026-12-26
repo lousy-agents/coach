@@ -29,7 +29,7 @@ type NoticeDetail struct {
 	// Count is how many entries a name-not-utf8 notice stands for, or how many of a rule's findings were left out, on a
 	// custom rule's check-failed notice with reason invalid_finding or any rule's max_findings_per_rule limit-reached notice.
 	Count int `json:"count,omitempty"`
-	// Line and Column place an invalid-utf8, frontmatter-unparsed, import-outside-root or check-failed notice in its file:
+	// Line and Column place an invalid-utf8, frontmatter-unparsed or import-outside-root notice in its file:
 	// the 1-based line, and the 1-based byte column within it, counted after a leading UTF-8 BOM is dropped
 	// (docs/doctor/spec.md, "Text").
 	Line   int `json:"line,omitempty"`
@@ -43,7 +43,8 @@ type NoticeDetail struct {
 	// problem, range, related_locations, related_locations_left_out, remediation, rule_id, rule_version or severity.
 	// The slice makes Notice a type == cannot compare.
 	Fields []string `json:"fields,omitempty"`
-	// Fix says, in fixed words, how to fix the file, on a frontmatter-unparsed notice.
+	// Fix says, in fixed words, how to fix the file, on a frontmatter-unparsed notice, or what makes the run able to tell, on
+	// a harness-behavior-unverified one.
 	Fix string `json:"fix,omitempty"`
 	// HarnessLoads marks a notice about a file that a coding agent loads all the same. On a symlink-outside-root notice
 	// it makes the run incomplete, since the run cannot read what the agent does. On an ignored-agent-file notice the
@@ -117,9 +118,7 @@ const (
 	// NoticeLimitReached marks where a limit cut the run off. Its detail names the limit and its value; for
 	// max_findings_per_rule, at ".", it also names the rule and counts the findings left out.
 	NoticeLimitReached NoticeCode = "limit-reached"
-	// NoticeCheckFailed marks a check that could not decide its result. Reason import_base_undocumented: the path is a Claude
-	// Code command or skill, and the detail places its first @ mention of a file that is not there from the repository's root.
-	// Reasons unsupported_pattern and too_long: the path is .claude/settings.json, whose claudeMdExcludes the run could not
+	// NoticeCheckFailed marks a check that could not decide its result. Reasons unsupported_pattern and too_long: the path is .claude/settings.json, whose claudeMdExcludes the run could not
 	// apply, in part or at all, and detail.count is how many patterns it does not know, or how many there are. Reasons
 	// rule_error, rule_panicked and invalid_finding: the path is ".", and detail.rule_id names the custom rule whose Check
 	// returned an error, panicked, or returned findings that break the finding contract, which detail.count counts and
@@ -151,9 +150,6 @@ const (
 	ReasonPermission       NoticeReason = "permission"
 	ReasonNotExist         NoticeReason = "not_exist"
 	ReasonInvalid          NoticeReason = "invalid"
-	// ReasonImportBaseUndocumented: a Claude Code command or skill mentions a file with @, and no such file is there from the
-	// repository's root. No documentation says which folder Claude Code reads the path from.
-	ReasonImportBaseUndocumented NoticeReason = "import_base_undocumented"
 	// ReasonRuleError: a custom rule's Check returned an error, so the report has none of its findings.
 	ReasonRuleError NoticeReason = "rule_error"
 	// ReasonInvalidFinding: a custom rule returned findings that break the finding contract (docs/doctor/spec.md,

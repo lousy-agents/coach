@@ -1,5 +1,5 @@
 {
-  "description": "CLAUDE.md imports .claude/commands/x.md, which imports gone.md. A command file is not an import root, but one an import names is expanded like any imported file, from its own folder, so its broken import is a finding at hop 2; used as a command, it mentions a file that is not there from the root, and no documentation says which folder Claude Code reads the mention from, so a check-failed notice with reason import_base_undocumented marks the run incomplete (consensus panel round 13, Q27; #1427).",
+  "description": "CLAUDE.md imports .claude/commands/x.md, which imports gone.md. A command file is not an import root, but one an import names is expanded like any imported file, from its own folder, so its broken import is a finding at hop 2. Used as a command, it mentions a file that is not there from the root, where Claude Code looks, so doctor/broken-claude-mention reports the same place (consensus panel rounds 13, Q27, and 26, Q1; #1427).",
   "min_spec_version": "0.12.0",
   "input": {
     "list_files": true

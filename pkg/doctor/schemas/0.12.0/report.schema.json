@@ -161,7 +161,7 @@
         "column": {"type": "integer", "minimum": 1, "description": "The byte within that line."},
         "rule_id": {"type": "string", "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)+$", "description": "The rule the notice is about."},
         "fields": {"type": "array", "items": {"type": "string", "enum": ["basis", "confidence", "path", "problem", "range", "related_locations", "related_locations_left_out", "remediation", "rule_id", "rule_version", "severity"]}, "description": "The finding fields that a custom rule filled in wrongly."},
-        "fix": {"type": "string", "description": "How to fix the file."},
+        "fix": {"type": "string", "description": "How to fix the file, or what makes the run able to tell."},
         "harness_loads": {"type": "boolean", "description": "True when a coding agent loads the file all the same: with symlink-outside-root, one the run cannot read; with ignored-agent-file, one the run read although git ignores it."},
         "needs_approval": {"type": "boolean", "description": "True when Claude Code loads it only once someone has approved the repository's external imports."},
         "assumption": {"type": "string", "description": "The id, in inputs.harness_assumptions, of what the run took for granted there."},
@@ -172,7 +172,7 @@
     "NoticeReason": {
       "description": "Why a notice was given. docs/doctor/spec.md, Notices, says which code gives which reason.",
       "type": "string",
-      "enum": ["canceled", "deadline_exceeded", "permission", "not_exist", "invalid", "import_base_undocumented", "rule_error", "invalid_finding", "rule_panicked", "closed", "other", "no_link_facts", "loop", "absolute", "above_root", "home", "not_regular", "named_pipe", "socket", "device", "irregular", "non_utf8_name", "symlink", "too_long", "not_a_mapping", "invalid_yaml", "too_many_aliases", "too_deep", "leading_comma", "unsupported_yaml", "unsupported_pattern"]
+      "enum": ["canceled", "deadline_exceeded", "permission", "not_exist", "invalid", "rule_error", "invalid_finding", "rule_panicked", "closed", "other", "no_link_facts", "loop", "absolute", "above_root", "home", "not_regular", "named_pipe", "socket", "device", "irregular", "non_utf8_name", "symlink", "too_long", "not_a_mapping", "invalid_yaml", "too_many_aliases", "too_deep", "leading_comma", "unsupported_yaml", "unsupported_pattern"]
     },
     "Facts": {
       "description": "What a run learned about the repository.",

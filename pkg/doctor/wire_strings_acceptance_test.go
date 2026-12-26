@@ -35,7 +35,6 @@ var wireStrings = map[string][2]string{
 	"ReasonPermission":                {string(doctor.ReasonPermission), "permission"},
 	"ReasonNotExist":                  {string(doctor.ReasonNotExist), "not_exist"},
 	"ReasonInvalid":                   {string(doctor.ReasonInvalid), "invalid"},
-	"ReasonImportBaseUndocumented":    {string(doctor.ReasonImportBaseUndocumented), "import_base_undocumented"},
 	"ReasonRuleError":                 {string(doctor.ReasonRuleError), "rule_error"},
 	"ReasonInvalidFinding":            {string(doctor.ReasonInvalidFinding), "invalid_finding"},
 	"ReasonRulePanicked":              {string(doctor.ReasonRulePanicked), "rule_panicked"},

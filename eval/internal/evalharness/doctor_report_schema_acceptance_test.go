@@ -42,7 +42,7 @@ var _ = Describe("pkg/doctor's report schema (pkg/doctor AC-8.7)", func() {
 	})
 
 	DescribeTable("accepts what the library lets a custom rule write", func(field string, value any) {
-		report := readReport("../../../pkg/doctor/conformance/testdata/cases/import-of-command-file/expected.json")
+		report := readReport("../../../pkg/doctor/conformance/testdata/cases/claude-md-excludes-unsupported/expected.json")
 
 		first(report, "findings")[field] = value
 
@@ -53,7 +53,7 @@ var _ = Describe("pkg/doctor's report schema (pkg/doctor AC-8.7)", func() {
 	)
 
 	DescribeTable("refuses a report that breaks the contract", func(breakReport func(report map[string]any)) {
-		report := readReport("../../../pkg/doctor/conformance/testdata/cases/import-of-command-file/expected.json")
+		report := readReport("../../../pkg/doctor/conformance/testdata/cases/claude-md-excludes-unsupported/expected.json")
 		Expect(schema.Validate(report)).To(Succeed())
 
 		breakReport(report)

@@ -110,7 +110,7 @@ var _ = Describe("The folders in which doctor looks for ignored files that an ag
 			report := runOnce(doctor.Input{FS: ignoring("CLAUDE.local.md\n", excluding(fstest.MapFS{"CLAUDE.local.md": file("[a](gone.md)\n")}))})
 
 			expectNoFindings(withoutPresence(report))
-			Expect(report.Notices).To(ConsistOf(ignoredUnread("CLAUDE.local.md"), excluded("CLAUDE.local.md"), unverified(settingsAccepted, ".claude/settings.json", false)))
+			Expect(report.Notices).To(ConsistOf(ignoredUnread("CLAUDE.local.md"), excluded("CLAUDE.local.md")))
 		})
 
 		It("reads an AGENTS.md that is left out, for its links, because Codex loads it all the same", func() {

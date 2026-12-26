@@ -91,6 +91,7 @@ func finishReport(report Report, w *walker, listFiles bool) (Report, error) {
 	report.Findings = w.findings()
 	report.Notices = append(report.Notices, w.notices...)
 	report.Notices = append(report.Notices, w.imports.notices...)
+	report.Notices = append(report.Notices, w.mentions.notices...)
 	report.Notices = append(report.Notices, w.references.notices...)
 	report.Notices = append(report.Notices, w.keyProblems.notices...)
 	report.Notices = append(report.Notices, w.rules.notices...)
