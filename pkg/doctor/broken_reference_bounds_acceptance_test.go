@@ -133,6 +133,43 @@ var _ = Describe("What doctor/broken-reference costs and how much it reports", f
 		Entry("each 256 bytes of a file with no link", strings.Repeat("a", 256_000), "", nil, 3_000),
 	)
 
+	DescribeTable("counts one long link while it reads it, and not only at its end (#1466)", func(link string) {
+		Expect(doctor.LongestLinkRead(link)).To(BeNumerically("<=", 8<<10))
+	},
+		Entry("its target", "[a]("+strings.Repeat("a/", 100_000)+")"),
+		Entry("its target in angle brackets", "[a](<"+strings.Repeat("a/", 100_000)+">)"),
+		Entry("its title", "[a](b '"+strings.Repeat("a ", 100_000)+"')"),
+		Entry("the spaces before its target", "[a]("+strings.Repeat(" ", 200_000)+"b)"),
+	)
+
+	DescribeTable("counts a long target while it decodes it (#1466)", func(unit string) {
+		target := strings.Repeat(unit, 200_000/len(unit))
+
+		longest, counted := doctor.LongestTargetDecoding(target)
+
+		Expect(longest).To(BeNumerically("<=", 8<<10))
+		Expect(counted).To(BeNumerically(">=", len(target)))
+	},
+		Entry("percent-encoded", "%61/"),
+		Entry("entities", "&amp;/"),
+		Entry("backslash escapes", `\!/`),
+	)
+
+	It("counts each frontmatter value as more than its bytes, since each is looked at on its own (#1466)", func() {
+		work := func(values int) int {
+			_, steps, err := doctor.RunCountingWork(context.Background(), doctor.Input{FS: agentsTree("---\nsee: ["+strings.Repeat("a,", values)+"a]\n---\n", nil)})
+			Expect(err).NotTo(HaveOccurred())
+			return steps
+		}
+		unread := func(values int) int {
+			_, steps, err := doctor.RunCountingWork(context.Background(), doctor.Input{FS: agentsTree("---\napplyTo: ["+strings.Repeat("a,", values)+"a]\n---\n", nil)})
+			Expect(err).NotTo(HaveOccurred())
+			return steps
+		}
+
+		Expect(work(100_000) - unread(100_000)).To(BeNumerically(">=", 100_000/16))
+	})
+
 	It("counts the scan of a target, so a deadline lands inside a file of them", func() {
 		_, plain, err := doctor.RunCountingWork(context.Background(), doctor.Input{FS: agentsTree(strings.Repeat("a", 256_000), nil)})
 		Expect(err).NotTo(HaveOccurred())

@@ -2,15 +2,21 @@ package doctor
 
 import "math"
 
-// reachLoadedFiles queues the real files behind the agent paths that are import roots, in path order, and notes every
-// path it loads each one at. agents are the admitted agent files in path order.
-func (w *walker) reachLoadedFiles(agents []walkedFile) {
-	loads := newClaudeLoads(w.files, w.notices, w.harnessesInUse()["claude"])
-	for _, file := range agents {
-		if !loads.loads(file.path, w.spec.harnessOf(file.path)) {
+// reachLoadedFiles queues the real files behind the paths Claude Code loads by itself, in path order, and notes every path
+// it loads each one at. candidates are the files an agent may load, in path order.
+func (w *walker) reachLoadedFiles(candidates []walkedFile) {
+	loads := w.newClaudeLoads(candidates)
+	for _, file := range candidates {
+		if !loads.loads(file.path) || w.err != nil {
 			continue
 		}
 		w.imports.loadedPaths[file.path] = true
+		if w.isExcludedMemory(file) {
+			w.imports.excludedPaths[file.path] = true
+			w.noticeExcluded(file.path)
+			continue
+		}
+		w.imports.roots = append(w.imports.roots, file)
 		w.imports.reach(file.path, file.real, 0)
 		w.imports.loadedAt[file.real] = append(w.imports.loadedAt[file.real], file.path)
 	}
@@ -54,10 +60,3 @@ func (w *walker) agentTokenLimit() int {
 
 // readBytesPerCharge is how many bytes of an agent file count as one step of the run's work.
 const readBytesPerCharge = 256
-
-// noteAgentReals notes the real file behind every agent path, whose own check reports a failure to read it.
-func (w *walker) noteAgentReals(agents []walkedFile) {
-	for _, file := range agents {
-		w.agentReals[file.real] = true
-	}
-}

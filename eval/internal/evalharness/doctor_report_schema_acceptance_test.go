@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	doctorReportSchema  = "../../../pkg/doctor/schemas/0.9.0/report.schema.json"
+	doctorReportSchema  = "../../../pkg/doctor/schemas/0.10.0/report.schema.json"
 	doctorExpectedFiles = "../../../pkg/doctor/conformance/testdata/cases/*/expected.json"
 )
 

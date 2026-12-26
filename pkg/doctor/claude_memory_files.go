@@ -9,10 +9,5 @@ func isClaudeMemoryFile(path string) bool {
 	case "CLAUDE.md", "CLAUDE.local.md":
 		return true
 	}
-	return strings.HasSuffix(path, ".md") && (strings.HasPrefix(path, ".claude/rules/") || strings.Contains(path, "/.claude/rules/"))
-}
-
-// underAgentsFolder reports a path below a .agents folder, which Claude Code never reads.
-func underAgentsFolder(path string) bool {
-	return path == ".agents" || strings.HasPrefix(path, ".agents/") || strings.Contains(path, "/.agents/")
+	return strings.HasSuffix(path, ".md") && holdsClaudeRules(path)
 }

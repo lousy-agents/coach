@@ -9,11 +9,11 @@ A Claude Code `@import` is clearly meant to load a file, and loads nothing.
 | Severity | `high`; `low` when the name may be a package, a path alias or code |
 | Blocking | yes; no when the name may be a package, a path alias or code |
 | Confidence | `high`, with basis `deterministic`; `low`, with basis `heuristic`, when the name may be a package, a path alias or code |
-| Runs when | `claude` is in use |
+| Runs when | always |
 
 ## What it checks
 
-Claude Code replaces an import such as `@docs/style.md` with the content of that file. The rule reads the imports in the files Claude Code loads as instructions: `CLAUDE.md`, `CLAUDE.local.md` and `.claude/CLAUDE.md`, the rules under `.claude/rules/`, an `AGENTS.md` where Claude Code reads one, and every file those import, up to four levels deep. It reports an import of a relative path that loads nothing, for one of three reasons:
+Claude Code replaces an import such as `@docs/style.md` with the content of that file. The rule reads the imports in the files Claude Code loads as instructions: `CLAUDE.md`, `CLAUDE.local.md` and `.claude/CLAUDE.md`, the rules under `.claude/rules/`, an `AGENTS.md` where Claude Code reads one, and every file those import, up to four levels deep. [Which files Claude Code loads by itself](../claude-code-load-set.md) has the details. It reports an import of a relative path that loads nothing, for one of three reasons:
 
 - **There is no such file:** the repository has nothing by that name, or has only a symbolic link that leads nowhere.
 - **Punctuation after the path:** in `See @package.json, then`, Claude Code looks for a file whose name ends in the comma, and loads nothing even though `package.json` is there. The finding says so when the file is there, and blocks or not by the name without the comma, as in the table below. After a name that ends in `.md`, Claude Code leaves such punctuation out, so `See @docs/style.md, then` works.
@@ -45,7 +45,7 @@ It does not report an `@path` that Claude Code does not import:
 
 There is one exception. In a list item, Claude Code imports an existing file even from a code span or a comment, when a space comes before the `@`, as in ``- run ` @docs/style.md ` ``. Doctor then follows and checks that file too. It never reports a missing file from such a place.
 
-Which files the rule reads is due to change before the first release ([#1462](https://github.com/lousy-agents/coach/issues/1462)). Today, it reads an `AGENTS.md` only when the repository also holds a file that belongs to Claude Code, and it reads no file that `.gitignore` leaves out, such as an ignored `CLAUDE.local.md`. It cannot read an instruction file that is a link out of the repository, and the report can still be complete then.
+The rule runs in every repository, also where nothing but an `AGENTS.md` belongs to an agent, because Claude Code reads that file by itself. It reads these files even when `.gitignore` leaves them out, as Claude Code does, so a finding can be in your own `CLAUDE.local.md`. It leaves out what `claudeMdExcludes` in the repository's `.claude/settings.json` names. It cannot read an instruction file that is a link out of the repository, and the report is not complete then.
 
 If your Claude Code setting for project instructions is `claude-md-and-agents-md`, Claude Code reads an `AGENTS.md` beside a `CLAUDE.md` too. There is no way yet to tell doctor so, and it does not check the imports in that `AGENTS.md` ([#1421](https://github.com/lousy-agents/coach/issues/1421)).
 
@@ -68,4 +68,4 @@ Claude Code loads nothing for the import, so Claude works without instructions y
 
 ## Source and date checked
 
-Claude Code's [memory page](https://code.claude.com/docs/en/memory), "Import additional files", which gives the syntax, says that a path is relative to the file that holds the import, and says that code spans and fenced code blocks are skipped. "AGENTS.md" on the same page says when Claude Code reads an `AGENTS.md` and that it expands the imports there. Checked on the live page on 2026-12-25. What the page leaves open, and the exception for list items, was observed in Claude Code 2.1.358 on the same day; [How Claude Code reads imports](../claude-code-imports.md) has the results.
+Claude Code's [memory page](https://code.claude.com/docs/en/memory), "Import additional files", which gives the syntax, says that a path is relative to the file that holds the import, and says that code spans and fenced code blocks are skipped. "AGENTS.md" on the same page says when Claude Code reads an `AGENTS.md` and that it expands the imports there. Checked on the live page on 2026-12-26. What the page leaves open, and the exception for list items, was observed in Claude Code 2.1.358 on that day and the one before; [How Claude Code reads imports](../claude-code-imports.md) and [Which files Claude Code loads by itself](../claude-code-load-set.md) have the results.

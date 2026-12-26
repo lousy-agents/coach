@@ -13,7 +13,7 @@ func (w *walker) referenceFinding(file walkedFile, ref reference) Finding {
 		text = frontmatterValueText
 	}
 	finding.Problem, finding.Remediation = text.problem, text.remediation
-	if strings.IndexByte(ref.address(), '\\') >= 0 {
+	if strings.IndexByte(ref.address(w.chargeRead), '\\') >= 0 {
 		finding.Remediation += backslashRemediation
 	}
 	if file.path != file.real {

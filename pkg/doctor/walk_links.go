@@ -28,7 +28,7 @@ func (w *walker) walkLink(dir walkDir, name, path, real string) {
 	case !ok:
 		return
 	case target.outside != "":
-		w.notice(NoticeSymlinkOutsideRoot, path, reasonDetail(target.outside))
+		w.outsideLink(path, target.outside)
 	case target.reason != "":
 		w.unresolvedLink(path, target.reason)
 	case target.mode.IsDir():

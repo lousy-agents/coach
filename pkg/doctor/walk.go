@@ -50,10 +50,12 @@ type walker struct {
 	nextCheck int
 	// onQuiet, when a spec sets it, hears each link a copy judges quiet, at the first path the copy asks, so the
 	// differential spec can check the judgement against a brute-force walk below the link's target.
-	onQuiet  func(path, target string)
-	paths    pathNodes
-	contexts agentContexts
-	ignore   ignoreState
+	onQuiet      func(path, target string)
+	paths        pathNodes
+	contexts     agentContexts
+	ignore       ignoreState
+	ignoredLoads ignoredLoads
+	excludes     claudeExcludes
 	// ignoreFiles holds each real .gitignore the run read, by real path, so none is read twice (consensus panel Q16).
 	ignoreFiles map[string]ignoreFile
 	// ignoreBytes is how many bytes of .gitignore files the run has compiled, against max_ignore_bytes.
@@ -82,6 +84,10 @@ type walker struct {
 	// walkIncomplete is set when the walk ended early or one of its own notices marked the run incomplete, so part of
 	// the tree may be unread.
 	walkIncomplete bool
+	// walkNotices is how many of notices the walk itself gave, and excludedLinks the links out of the tree that
+	// excuseExcludedLinks found.
+	walkNotices   int
+	excludedLinks []string
 	// classified holds the admitted files sorted and classified once the walk is done (walker.classification).
 	classified *fileClasses
 	// references is what the broken-reference rule builds.
@@ -121,10 +127,12 @@ func newWalker(ctx context.Context, fsys fs.FS, limits Limits, spec specData) *w
 }
 
 // walkTree walks the tree in name order, depth first, listing each real directory once, then copies the files below
-// each link to a directory to the link's path, and reports each link cycle once.
+// each link to a directory to the link's path, looks for the ignored files that an agent loads all the same, and
+// reports each link cycle once.
 func (w *walker) walkTree() {
 	w.walkDirectory(walkDir{path: ".", real: "."})
 	w.followDirectoryLinks()
+	w.lookAtIgnored()
 	w.reportCycles()
 }
 

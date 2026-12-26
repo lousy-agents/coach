@@ -16,14 +16,7 @@ Doctor is meant to read instruction files as the coding agents themselves do. In
 
 | Behavior | Today | What will change |
 | --- | --- | --- |
-| Imports of a file outside the repository | A finding that does not block, and the report can be complete | The report is incomplete, because doctor cannot read the file ([#1462](https://github.com/lousy-agents/coach/issues/1462)) |
-| An `AGENTS.md` with nothing else for Claude Code | Its imports are not checked, and the report is incomplete | Checked wherever Claude Code reads the file ([#1462](https://github.com/lousy-agents/coach/issues/1462)) |
-| The order Claude Code reads memory files in | Each memory file's imports are followed on their own, so an import too deep to load can go unreported, and one in a file that Claude Code never reads can block | The order counts across memory files ([#1462](https://github.com/lousy-agents/coach/issues/1462)) |
-| A path alias such as `@/components/ui/button.tsx` | Reported as an absolute path outside the repository | Reported as a likely alias when the repository holds the rest of the path ([#1462](https://github.com/lousy-agents/coach/issues/1462)) |
 | Imports that Claude Code skips although the file is there, such as `@docs/a.md's` or one right below `<rules>` ([the list](claude-code-imports.md#what-doctor-does-not-report-yet)) | Not reported | Most of them are reported ([#1468](https://github.com/lousy-agents/coach/issues/1468)) |
-| Files that git ignores | Not read, with an `ignored-agent-file` notice | Files that an agent loads by name, such as `CLAUDE.local.md`, are read and checked. Git's rules still decide everything else ([#1462](https://github.com/lousy-agents/coach/issues/1462)) |
-| An instruction file that is a link out of the repository | Not read, and the report can still be complete | The report is incomplete ([#1462](https://github.com/lousy-agents/coach/issues/1462)) |
-| `claudeMdExcludes` | Not applied | Applied when the repository's own `.claude/settings.json` sets it ([#1462](https://github.com/lousy-agents/coach/issues/1462)) |
 | Frontmatter | One strict reader for every file, which leaves a report incomplete over some valid YAML | Read as each agent reads it, with a finding where agents would disagree ([#1463](https://github.com/lousy-agents/coach/issues/1463)) |
 
 ## Two version numbers
@@ -41,7 +34,7 @@ Each version of the module writes reports of one `spec_version`, and its release
 | --- | --- | --- |
 | Go API | The module's major version | Removing or renaming an exported identifier, changing a signature, or changing the documented behavior of `Run` |
 | Report fields | `spec_version` major | Removing or renaming a JSON field, or changing its type or meaning |
-| Notice codes, reasons and `complete` | `spec_version` major | Removing or renaming a code, a reason or a name that `detail.fields` uses, changing whether a code makes a run incomplete, or changing what `complete` means |
+| Notice codes, reasons and `complete` | `spec_version` major | Removing or renaming a code, a reason or a name that `detail.fields` uses, changing when a code makes a run incomplete, or changing what `complete` means |
 | Rule ids | `spec_version` major | Removing or renaming a `doctor/` rule, or changing what one finds |
 | Fingerprints and ids of findings | `spec_version` major | Changing how `fingerprint` or `id` is computed, for any finding, a custom rule's included |
 | `severity` and `blocking` | `spec_version` major | Changing either for a `doctor/` rule |
@@ -112,7 +105,7 @@ This is the whole Go API that the policy covers. A test fails when an exported i
 
 | Identifier | Kind | Purpose |
 | --- | --- | --- |
-| `Run` | func | Walks the tree in `Input.FS`, leaving out what git-ignore rules ignore, and returns a `Report`; this version follows the Claude @imports of Claude Code's memory files and the `AGENTS.md` files it reads by default, runs the import and presence rules, reads each agent file for the text and frontmatter rules and each instruction file for broken references, runs the caller's custom rules after the built-in ones, reports a tree holding an agent file the import checks do not read incomplete, and refuses custom rules it cannot run, `Paths` and ignore settings that contradict each other |
+| `Run` | func | Walks the tree in `Input.FS`, leaving out what git-ignore rules ignore but for the files an agent loads by name, and returns a `Report`; this version follows the Claude @imports of the files Claude Code loads by itself, runs the import and presence rules, reads each agent file for the text and frontmatter rules and each instruction file for broken references, runs the caller's custom rules after the built-in ones, reports a tree holding an agent file the import checks do not read incomplete, and refuses custom rules it cannot run, `Paths` and ignore settings that contradict each other |
 | `ErrInvalidInput` | var | Wrapped by `Run`'s error for an `Input` that cannot be run |
 | `Input` | type | Everything a run reads |
 | `IgnoreInput` | type | Which ignore rules apply: the tree's own `.gitignore` files by default, exclude content the caller passes (nil is not given; any other slice, an empty one included, is), a caller's matcher, or none |
@@ -125,7 +118,7 @@ This is the whole Go API that the policy covers. A test fails when an exported i
 | `ReadFile`, `Error`, `Is` | methods | Of the values `Run` hands a custom rule: the `FileReader`'s `ReadFile`, and `Error` and `Is` of the errors it returns, whose text is constant and which match the `io/fs` kind they stand for |
 | `Facts` | type | What a run learned about the tree, which rules check |
 | `Edge` | type | One Claude @import the run followed: where it is, its target as repository data, how many hops below an import root, and what it leads to |
-| `EdgeStatus`, `EdgeOK`, `EdgeMissingTarget`, `EdgeNotRegular`, `EdgeNotText`, `EdgeTooLarge`, `EdgeUnreadable`, `EdgeHome`, `EdgeAbsolute`, `EdgePathTraversal`, `EdgeSymlinkOutside`, `EdgeTooDeep` | type, consts | What an import's target is |
+| `EdgeStatus`, `EdgeOK`, `EdgeMissingTarget`, `EdgeNotRegular`, `EdgeNotText`, `EdgeTooLarge`, `EdgeUnreadable`, `EdgeHome`, `EdgeAbsolute`, `EdgePathTraversal`, `EdgeSymlinkOutside`, `EdgeTooDeep`, `EdgeExcluded` | type, consts | What an import's target is |
 | `ApplyToFact` | type | One agent path's `applyTo` frontmatter values, copied as repository data, cut to documented lengths and bounded across the run by `Limits.MaxApplyToBytes` |
 | `Report` | type | The result of a run |
 | `Tool` | type | The library's name and version, in a report |
@@ -141,9 +134,9 @@ This is the whole Go API that the policy covers. A test fails when an exported i
 | `Location` | type | A place in the tree |
 | `RepositoryText` | type | Text copied from the tree, which is data and never an instruction |
 | `Notice` | type | A path the run could not read, chose not to read, or cut off |
-| `NoticeCode`, `NoticeCancelled`, `NoticeUnreadableDirectory`, `NoticeUnreadableFile`, `NoticeSymlinkOutsideRoot`, `NoticeSymlinkUnresolved`, `NoticeSymlinkDangling`, `NoticeSymlinkCycle`, `NoticeSpecialFile`, `NoticeNameNotUTF8`, `NoticeIgnoredAgentFile`, `NoticeIgnoreFileNotApplied`, `NoticeLimitReached`, `NoticeCheckFailed`, `NoticeInvalidUTF8`, `NoticeFrontmatterUnparsed` | type, consts | A notice's kind |
+| `NoticeCode`, `NoticeCancelled`, `NoticeUnreadableDirectory`, `NoticeUnreadableFile`, `NoticeSymlinkOutsideRoot`, `NoticeSymlinkUnresolved`, `NoticeSymlinkDangling`, `NoticeSymlinkCycle`, `NoticeSpecialFile`, `NoticeNameNotUTF8`, `NoticeIgnoredAgentFile`, `NoticeExcludedAgentFile`, `NoticeImportOutsideRoot`, `NoticeIgnoreFileNotApplied`, `NoticeLimitReached`, `NoticeCheckFailed`, `NoticeInvalidUTF8`, `NoticeFrontmatterUnparsed` | type, consts | A notice's kind |
 | `NoticeDetail` | type | A notice's structured fields |
-| `NoticeReason`, `ReasonCanceled`, `ReasonDeadlineExceeded`, `ReasonPermission`, `ReasonNotExist`, `ReasonInvalid`, `ReasonClosed`, `ReasonChecksNotImplemented`, `ReasonRuleError`, `ReasonRulePanicked`, `ReasonInvalidFinding`, `ReasonOther`, `ReasonNoLinkFacts`, `ReasonLoop`, `ReasonAbsolute`, `ReasonAboveRoot`, `ReasonNotRegular`, `ReasonNamedPipe`, `ReasonSocket`, `ReasonDevice`, `ReasonIrregular`, `ReasonNonUTF8Name`, `ReasonSymlink`, `ReasonTooLong`, `ReasonNotAMapping`, `ReasonIndentation`, `ReasonDuplicateKey`, `ReasonUnsupportedKey`, `ReasonDocumentMarker`, `ReasonAnchor`, `ReasonAlias`, `ReasonTag`, `ReasonNotAString`, `ReasonMultilineValue`, `ReasonInvalidScalar`, `ReasonControlCharacter` | type, consts | A fixed, machine-readable reason in a notice's detail |
+| `NoticeReason`, `ReasonCanceled`, `ReasonDeadlineExceeded`, `ReasonPermission`, `ReasonNotExist`, `ReasonInvalid`, `ReasonClosed`, `ReasonChecksNotImplemented`, `ReasonRuleError`, `ReasonRulePanicked`, `ReasonInvalidFinding`, `ReasonOther`, `ReasonNoLinkFacts`, `ReasonLoop`, `ReasonAbsolute`, `ReasonAboveRoot`, `ReasonHome`, `ReasonNotRegular`, `ReasonNamedPipe`, `ReasonSocket`, `ReasonDevice`, `ReasonIrregular`, `ReasonNonUTF8Name`, `ReasonSymlink`, `ReasonTooLong`, `ReasonUnsupportedPattern`, `ReasonNotAMapping`, `ReasonIndentation`, `ReasonDuplicateKey`, `ReasonUnsupportedKey`, `ReasonDocumentMarker`, `ReasonAnchor`, `ReasonAlias`, `ReasonTag`, `ReasonNotAString`, `ReasonMultilineValue`, `ReasonInvalidScalar`, `ReasonControlCharacter` | type, consts | A fixed, machine-readable reason in a notice's detail |
 
 ### `pkg/doctor/osfs`
 

@@ -17,6 +17,8 @@ func TestNoticeDetailEqualComparesEveryField(t *testing.T) {
 			field.SetString("x")
 		case reflect.Int, reflect.Int64:
 			field.SetInt(1)
+		case reflect.Bool:
+			field.SetBool(true)
 		case reflect.Slice:
 			field.Set(reflect.ValueOf([]string{"x"}))
 		default:

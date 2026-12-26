@@ -13,7 +13,7 @@ A link in an instruction file names a path that does not exist in the repository
 
 ## What it checks
 
-The rule reads every [instruction file doctor knows](../spec.md#which-files-are-instructions), such as `AGENTS.md`, `CLAUDE.md`, the rules under `.claude/rules/`, `.github/copilot-instructions.md`, `.github/instructions/**/*.instructions.md` and Copilot's agents, `.github/agents/*.md`. In each, it looks at:
+The rule reads every [instruction file doctor knows](../spec.md#which-files-are-instructions), such as `AGENTS.md`, `CLAUDE.md`, the rules under `.claude/rules/`, `.github/copilot-instructions.md`, `.github/instructions/**/*.instructions.md` and Copilot's agents, `.github/agents/*.md`. It reads a `CLAUDE.md`, an `AGENTS.md`, an `AGENTS.override.md` or a Claude Code rule even when `.gitignore` leaves it out, because the agents do. In each file, it looks at:
 
 - Markdown links and images: `[text](target)` and `![text](target)`;
 - the values of the frontmatter keys `see`, `references` and `requires` that read as a path: they hold a `/` or end in a file extension with a letter, hold no `*`, `?`, `[`, `{`, comma or space, and do not start with `@`. So `python3.11` and `@acme/skill` are left alone, while `chart.js` and `github.com/acme/tool` are read as paths.

@@ -27,7 +27,9 @@ type linkScan struct {
 	inactiveBelow int
 	// commentsEnd is false once a comment opener had no closer after it, so no later one has either.
 	commentsEnd bool
-	found       []markdownLink
+	// counted is how many bytes of the step under way are counted as work already.
+	counted int
+	found   []markdownLink
 }
 
 // findMarkdownLinks returns the inline links and images in text, a paragraph's, in the order their targets appear. It
@@ -35,8 +37,9 @@ type linkScan struct {
 func findMarkdownLinks(text []byte, charge func(int) bool) []markdownLink {
 	scan := linkScan{text: text, charge: charge, spans: codeSpans{text: text, charge: charge}, commentsEnd: true}
 	for at := 0; at < len(text); {
+		scan.counted = 0
 		next := scan.step(at)
-		if !charge(next - at) {
+		if !charge(next - at - scan.counted) {
 			break
 		}
 		at = next
@@ -93,12 +96,13 @@ func (s *linkScan) close(at int) int {
 	if !active || at+1 >= len(s.text) || s.text[at+1] != '(' {
 		return at + 1
 	}
-	tail := linkTail{text: s.text, spans: &s.spans, at: at + 2}
+	tail := newLinkTail(s.text, &s.spans, at+2)
 	read := tail.parse()
-	s.charge(tail.at - at)
+	tail.countRest()
 	if !read {
 		return at + 1
 	}
+	s.counted = tail.at - tail.start
 	s.found = append(s.found, markdownLink{start: opener.at, end: tail.at, targetStart: tail.targetStart, targetEnd: tail.targetEnd})
 	if !opener.image {
 		s.inactiveBelow = last

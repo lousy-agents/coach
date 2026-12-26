@@ -53,19 +53,21 @@ func (frames ignoreFrames) withFile(path string, f ignoreFile) ignoreFrames {
 	return frames.withList(ignoreList{base: base, ignoreRules: f.rules})
 }
 
-// skipIgnored reports whether the entry at path is ignored, in which case the walk or a copy leaves it out. Where it
-// is an agent file, or a folder or link at or above an agent location, it gets an ignored-agent-file notice, which
-// leaves the run complete: the run chose not to read it (consensus panel round 8, Q19 point 2). So does a folder or
-// link below a directory-prefix location (review round 1, M1). Agent files inside any other ignored folder are not
-// looked for. Once the run has stopped, every entry is skipped, so one whose
-// decision the stop cut short is never admitted (review round 1, L1).
-func (w *walker) skipIgnored(frames ignoreFrames, path string, shape entryShape) bool {
-	if !w.ignored(frames, path, shape == shapeFolder) {
+// skipIgnored reports whether the entry of dir by that name is ignored, in which case the walk or a copy leaves it out.
+// Where it is an agent file, or a folder or link at or above an agent location, it gets an ignored-agent-file notice,
+// which leaves the run complete (consensus panel round 8, Q19 point 2); one that an agent loads by its name is read later
+// all the same (lookAtIgnored). So does a folder or link below a directory-prefix location (review round 1, M1). Agent
+// files inside any other ignored folder are not looked for. Once the run has stopped, every entry is skipped, so one
+// whose decision the stop cut short is never admitted (review round 1, L1).
+func (w *walker) skipIgnored(dir walkDir, name string, shape entryShape) bool {
+	path := joinRepoPath(dir.path, name)
+	if !w.ignored(dir.ignore, path, shape == shapeFolder) {
 		return w.stopped
 	}
 	if w.spec.mayHoldAgentFiles(path, shape) {
 		w.notice(NoticeIgnoredAgentFile, path, NoticeDetail{})
 	}
+	w.noteIgnored(dir, name, shape)
 	return true
 }
 

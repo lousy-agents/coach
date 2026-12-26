@@ -1,0 +1,17 @@
+{
+  "description": "Two rules lead to four.md, one by a chain that meets it at the fourth level and one directly. Claude Code loads the rules of a folder in the order the file system lists them, which differs from machine to machine, so whether five.md loads is not known, and there is no finding (Claude Code 2.1.358; #1462).",
+  "min_spec_version": "0.10.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/rules/a.md",
+      "content": "@../../one.md\n"
+    },
+    {
+      "path": ".claude/rules/b.md",
+      "content": "@../../four.md\n"
+    }
+  ]
+}

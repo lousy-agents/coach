@@ -13,12 +13,12 @@ type reference struct {
 }
 
 // address returns the target as the address a renderer reads: for a link, with CommonMark's escapes and entities
-// decoded.
-func (r reference) address() string {
+// decoded. charge counts the bytes that decoding reads.
+func (r reference) address(charge func(int) bool) string {
 	if r.inFrontmatter {
 		return r.target
 	}
-	return withoutEscapes(r.target)
+	return withoutEscapes(r.target, charge)
 }
 
 // referenceReading is one path a target may mean. plain marks the target as an address without its line number, which is
@@ -32,10 +32,10 @@ type referenceReading struct {
 // its percent-encodings decoded, and the target as written, each then without the line number it may end in. A target
 // that is only a fragment or a query, or is empty, reads as the empty path, which is the folder of the file that holds
 // it. No reading makes a backslash a separator (AC-5.2).
-func (r reference) readings() []referenceReading {
-	address, _, _ := strings.Cut(r.address(), "#")
+func (r reference) readings(charge func(int) bool) []referenceReading {
+	address, _, _ := strings.Cut(r.address(charge), "#")
 	address, _, _ = strings.Cut(address, "?")
-	address = percentDecoded(address)
+	address = percentDecoded(address, charge)
 	readings := withLineNumber(make([]referenceReading, 0, 4), address)
 	readings[len(readings)-1].plain = true
 	if r.target != address {
@@ -45,9 +45,9 @@ func (r reference) readings() []referenceReading {
 }
 
 // targets returns the readings with what the run needs to know of each before it looks for it.
-func (r reference) targets() []referenceTarget {
+func (r reference) targets(charge func(int) bool) []referenceTarget {
 	targets := make([]referenceTarget, 0, 4)
-	for _, reading := range r.readings() {
+	for _, reading := range r.readings(charge) {
 		targets = append(targets, newReferenceTarget(reading))
 	}
 	return targets

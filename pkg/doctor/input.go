@@ -30,10 +30,10 @@ type Input struct {
 
 // IgnoreInput controls which ignore rules apply. Nothing outside the tree counts unless the caller passes its bytes:
 // nil content is not given, and any other slice, an empty one included, is. Disable with anything else, or a Matcher
-// with exclude content, which only the built-in matcher reads, is refused with ErrInvalidInput. Ignored agent files,
-// including local-only ones such as CLAUDE.local.md and .claude/settings.local.json, are reported with an
-// ignored-agent-file notice and not checked; to have them checked, pass Disable, or a Matcher that admits them. Before
-// the first release, a file that an agent loads by name will be checked by default (issue 1462).
+// with exclude content, which only the built-in matcher reads, is refused with ErrInvalidInput. Whatever applies, the run
+// reads the files that Claude Code and Codex load by their names without asking git, such as CLAUDE.local.md, and says so
+// with an ignored-agent-file notice. Any other ignored agent file, such as .claude/settings.local.json, gets that notice
+// and is not checked; to have it checked, pass Disable, or a Matcher that admits it.
 type IgnoreInput struct {
 	// Disable turns git-ignore filtering off: no .gitignore is read and every file is admitted.
 	Disable bool

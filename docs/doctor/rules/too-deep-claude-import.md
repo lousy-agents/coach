@@ -9,13 +9,13 @@ A Claude Code `@import` is too many levels down for Claude Code to load it.
 | Severity | `high` |
 | Blocking | yes |
 | Confidence | `high`, with basis `deterministic` |
-| Runs when | `claude` is in use |
+| Runs when | always |
 
 ## What it checks
 
 An imported file can import others, and Claude Code follows such a chain for four levels. An import in `CLAUDE.md` is the first level, and an import in the file it names is the second. The rule reports an import at the fifth level. It does not look further. A missing file at the fifth level is reported here too, when its name is one that [would block at any level](malformed-claude-import.md#what-it-checks), and the finding then says both. So is one with a mark after its path or a backslash in it that would block at any level.
 
-Claude Code reads imports depth first, in the order they appear, and expands each file once, where it first meets it. Doctor follows this within each memory file's imports. So the order of two lines can matter. Say `a1.md` imports `a2.md`, and so on to `a5.md`:
+Claude Code reads imports depth first, in the order they appear, and expands each file once, where it first meets it. So the order of two lines can matter. Say `a1.md` imports `a2.md`, and so on to `a5.md`:
 
 | `CLAUDE.md` | `a5.md` |
 | --- | --- |
@@ -23,7 +23,7 @@ Claude Code reads imports depth first, in the order they appear, and expands eac
 | `@a4.md`, then `@a1.md` | Loaded, and nothing is reported |
 | `@a1.md`, then `@a5.md` | Loaded, and nothing is reported: a file that Claude Code stopped at does not count as met |
 
-When two memory files reach the same file, doctor does not yet follow their order, so it can miss a file that Claude Code stops at the fourth hop ([#1462](https://github.com/lousy-agents/coach/issues/1462)).
+The same goes across the files that Claude Code loads by itself, which it takes in this order: `CLAUDE.md`, `.claude/CLAUDE.md`, the rules, `CLAUDE.local.md`. So with `@a1.md` in `CLAUDE.md` and `@a4.md` in `CLAUDE.local.md`, `a5.md` is not loaded either. The `AGENTS.md` files, and the files that load when Claude works in a folder below the root, each [start afresh](../claude-code-load-set.md#each-file-once). The rules of one folder load in an order that doctor cannot know, so where that order decides, it reports nothing.
 
 An import at the fifth level that leads outside the repository, to a folder, or to a file that Claude Code does not load as text gets the finding it would get at any level, which does not block. So does a missing name that may be a package or code.
 
@@ -33,9 +33,9 @@ Claude Code leaves out the file and everything it imports, and nothing tells you
 
 ## How to fix
 
-- Import the file from one nearer to the `CLAUDE.md` that loads it, or from that `CLAUDE.md` itself. When a shorter way to it is there already, move that line above the one that leads there the long way.
+- Import the file from one nearer to the `CLAUDE.md` that loads it, or from that `CLAUDE.md` itself. When a shorter way to it is there already, move that line above the one that leads there the long way, or into a file that Claude Code loads earlier.
 - Or move its text into the file that imports it.
 
 ## Source and date checked
 
-Claude Code's [memory page](https://code.claude.com/docs/en/memory), "Import additional files", which gives a maximum depth of four hops. Checked on the live page on 2026-12-25, and [observed](../claude-code-imports.md) in Claude Code 2.1.358 on the same day. The number is Claude Code's own and may change.
+Claude Code's [memory page](https://code.claude.com/docs/en/memory), "Import additional files", which gives a maximum depth of four hops. Checked on the live page on 2026-12-26, and [observed](../claude-code-load-set.md) in Claude Code 2.1.358 on the same day. The number is Claude Code's own and may change.

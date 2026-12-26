@@ -54,6 +54,7 @@ func (w *walker) importEdgeOf(reach importReach, token importToken) (edge import
 		evidence: cutRepositoryText(token.written),
 		cause:    cause,
 		hidden:   token.hidden,
+		name:     cleanedImport(token.name()),
 		failure:  resolved.failure,
 	}
 	if token.uncut != "" && !token.hidden && loadsNothing(token.target, resolved.status) {
@@ -73,26 +74,13 @@ func (w *walker) importEdgeOf(reach importReach, token importToken) (edge import
 	default:
 		isEdge = true
 	}
+	if resolved.status == EdgeOK && w.isExcluded(path.Join(dir, cleanedImport(token.name()))) {
+		edge.fact.Status = EdgeExcluded
+	}
 	if token.hidden || !token.looksLikePath && !token.namesFolder {
 		edge.sureness = likelyImport
 	}
 	return edge, isEdge, true
-}
-
-// missingEdge returns the edge of token, whose path from dir no file has.
-func (w *walker) missingEdge(dir string, token importToken, edge importEdge) (_ importEdge, isEdge, ok bool) {
-	if token.hidden || token.meaning == meansNothing {
-		return importEdge{}, false, true
-	}
-	if token.meaning == meansNoText {
-		edge.fact.Status, edge.cause = EdgeNotText, causeMissingAndNoText
-		return edge, true, true
-	}
-	meant, ok := w.isMeantAsFile(dir, token)
-	if !meant {
-		edge.sureness = maybeImport
-	}
-	return edge, true, ok
 }
 
 // importTokenTarget resolves the path token names from dir, and says why Claude Code loads nothing for it when that is
@@ -141,5 +129,5 @@ func loadsNothing(target string, status EdgeStatus) bool {
 // neverLoads reports a target Claude Code would not load at any depth, or that lies outside the tree, where the run
 // cannot know.
 func neverLoads(status EdgeStatus) bool {
-	return isExternalStatus(status) || status == EdgeNotRegular || status == EdgeNotText
+	return isExternalStatus(status) || status == EdgeNotRegular || status == EdgeNotText || status == EdgeExcluded
 }

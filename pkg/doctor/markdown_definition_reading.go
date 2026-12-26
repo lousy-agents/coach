@@ -12,7 +12,7 @@ func definitionLinesIn(text []byte) definitionLines {
 		return definitionLines{state: beforeTarget}
 	}
 	spans := codeSpans{text: text, charge: func(int) bool { return true }}
-	return afterDefinitionColon(linkTail{text: text, spans: &spans, at: label + 1})
+	return afterDefinitionColon(newLinkTail(text, &spans, label+1))
 }
 
 // afterDefinitionColon reads what follows a definition's colon, as definitionEnd does.

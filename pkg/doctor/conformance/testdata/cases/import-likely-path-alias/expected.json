@@ -1,0 +1,93 @@
+{
+  "spec_version": "0.10.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": true,
+  "incomplete_causes": [],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [
+    {
+      "rule_id": "doctor/external-claude-import",
+      "rule_version": 3,
+      "id": "doctor/external-claude-import:CLAUDE.md:1:18",
+      "fingerprint": "8ef47d4af30fa85977993b7ac0459cc4",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "medium",
+      "basis": "heuristic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 1,
+        "end_line": 1,
+        "start_column": 18,
+        "end_column": 44
+      },
+      "subject": {
+        "text": "/components/ui/button.tsx",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@/components/ui/button.tsx",
+        "truncated": false
+      },
+      "problem": "This is likely a path alias, such as @/ in a web project, since the repository holds the rest of its path, but Claude Code reads it as an @import of an absolute path outside the repository, so it does not load the file.",
+      "remediation": "If it is a path alias or an example, put it in a code span whose backticks touch it; Claude Code reads no import there. To load the file, import it by a relative path.",
+      "related_locations_left_out": 0
+    }
+  ],
+  "notices": [],
+  "facts": {
+    "agent_files": [
+      "CLAUDE.md"
+    ],
+    "file_count": 2,
+    "files": [
+      "CLAUDE.md",
+      "src/components/ui/button.tsx"
+    ],
+    "apply_to": [],
+    "edges": [
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 18,
+          "end_column": 44
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "/components/ui/button.tsx",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "absolute"
+      }
+    ]
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304,
+      "max_apply_to_bytes": 1048576,
+      "max_related_locations": 16,
+      "max_findings_per_rule": 1000,
+      "max_references": 100000
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}

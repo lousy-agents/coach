@@ -76,7 +76,7 @@ func schemaBounds(specVersion string) map[string]map[string]any {
 func noticeCondition(incomplete bool) map[string]any {
 	var codes []string
 	for _, code := range wireConstants()["NoticeCode"] {
-		if marks, _ := doctor.MarksIncomplete(doctor.NoticeCode(code)); marks == incomplete {
+		if doctor.MayMarkIncomplete(doctor.NoticeCode(code), incomplete) {
 			codes = append(codes, code)
 		}
 	}

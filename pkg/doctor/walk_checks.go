@@ -1,21 +1,23 @@
 package doctor
 
-// checkAgentFiles runs the import checks, then reads each agent file the walk admitted, in path order, and applies
-// the text and frontmatter rules (DR-10, docs/doctor/spec.md, "Text", "Frontmatter" and "Imports"). The import checks
-// read the import roots and the files they import; an agent file they do not read gets a check-failed
-// notice: an empty list of findings must never read as all clear (DR-8). The references of each instruction file are
-// checked at the first path the rule reads it at ("References"). One that cannot be read gets an
+// checkAgentFiles runs the import checks, then reads each agent file the walk admitted, and each that an ignore rule left
+// out though an agent loads it by name, in path order, and applies the text and frontmatter rules (DR-10,
+// docs/doctor/spec.md, "Text", "Frontmatter" and "Imports"). The import checks read the import roots and the files they
+// import; an agent file they do not read gets a check-failed notice: an empty list of findings must never read as all
+// clear (DR-8). The references of each instruction file are checked at the first path the rule reads it at
+// ("References"). One that cannot be read gets an
 // unreadable-file notice instead, and one larger than max_file_bytes a limit-reached notice. Each real file is read
 // once, however many paths links give it, and the result is reused at every path, a .gitignore the matcher read
 // included (consensus panel Q16). A path whose .gitignore already got its unreadable-file or max_file_bytes notice gets
 // no second one. Each agent path counts as a step, a path whose file was read already included, so a deadline lands
 // inside a fan of links too (review round 2, R2-H1).
 func (w *walker) checkAgentFiles() {
-	agents := w.classification().agents
-	w.noteAgentReals(agents)
-	w.noteReferenceFiles(agents)
+	w.readExcludes()
+	candidates := w.loadableFiles()
+	w.excuseExcludedLinks()
+	w.noteReferenceFiles(candidates)
 	defer w.finishReferences()
-	w.checkImports(agents)
+	agents := w.checkImports(candidates)
 	if w.err != nil {
 		return
 	}

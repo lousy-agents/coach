@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.9.0",
+  "spec_version": "0.10.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -14,7 +14,7 @@
   "findings": [
     {
       "rule_id": "doctor/broken-reference",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/broken-reference:CLAUDE.md:1:5",
       "fingerprint": "7957ca257e9d2a69040ce1b1211732bc",
       "severity": "medium",

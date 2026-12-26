@@ -10,7 +10,7 @@ func (l linkLabels) takeDefinitions(text []byte, charge func(int) bool) int {
 		if label == 0 || at+label >= len(text) || text[at+label] != ':' {
 			break
 		}
-		end := definitionEnd(linkTail{text: text, spans: &spans, at: at + label + 1})
+		end := definitionEnd(newLinkTail(text, &spans, at+label+1))
 		if end < 0 || !charge(end-at) {
 			break
 		}

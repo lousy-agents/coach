@@ -1,6 +1,7 @@
 package doctor_test
 
 import (
+	"context"
 	"fmt"
 	"testing/fstest"
 
@@ -91,16 +92,88 @@ var _ = Describe("The order Claude Code reads imports in: depth first, each file
 		Expect([]any{last.From, last.Hop}).To(Equal([]any{"a3.md", 4}))
 	})
 
-	DescribeTable("across memory files, whose order doctor does not follow yet, a file that one of them loads within four hops is not too deep (#1462)",
-		func(roots map[string]string) {
+	DescribeTable("goes through the memory files a session starts with in one order, reading each file once in all, so a short way comes too late after a long one (#1462)",
+		func(roots map[string]string, stopped ...string) {
 			report := runOnce(doctor.Input{FS: chainFrom(roots)})
 
-			expectNoFindings(report)
+			if len(stopped) == 0 {
+				expectNoFindings(report)
+			} else {
+				Expect(deep(report)).To(Equal(stopped))
+			}
 			Expect(report.Complete).To(BeTrue())
 		},
-		Entry("the short way in a rules file", map[string]string{"CLAUDE.md": "@a1.md\n", ".claude/rules/r.md": "@../../a4.md\n"}),
+		Entry("the short way in a rules file, after the long one in CLAUDE.md", map[string]string{"CLAUDE.md": "@a1.md\n", ".claude/rules/r.md": "@../../a4.md\n"}, "a5.md"),
+		Entry("the short way in CLAUDE.local.md, after the long one in CLAUDE.md", map[string]string{"CLAUDE.md": "@a1.md\n", "CLAUDE.local.md": "@a4.md\n"}, "a5.md"),
+		Entry("the short way in CLAUDE.local.md, after the long one in a rules file", map[string]string{".claude/rules/r.md": "@../../a1.md\n", "CLAUDE.local.md": "@a4.md\n"}, "a5.md"),
 		Entry("the short way in CLAUDE.md", map[string]string{"CLAUDE.md": "@a4.md\n", ".claude/rules/r.md": "@../../a1.md\n"}),
+		Entry("the short way in CLAUDE.md, before CLAUDE.local.md", map[string]string{"CLAUDE.md": "@a4.md\n", "CLAUDE.local.md": "@a1.md\n"}),
+		Entry("the short way in .claude/AGENTS.md, after AGENTS.md", map[string]string{"AGENTS.md": "@a1.md\n", ".claude/AGENTS.md": "@../a4.md\n"}, "a5.md"),
+		Entry("a package's short way, below another package's long one, with a folder between them by name", map[string]string{"a/CLAUDE.md": "@../a1.md\n", "a-b/CLAUDE.md": "Text.\n", "a/b/CLAUDE.md": "@../../a4.md\n"}, "a5.md"),
+		Entry("a package's short way, after another package with a long one and a folder of its own", map[string]string{"a/CLAUDE.md": "@../a1.md\n", "a/b/CLAUDE.md": "Text.\n", "c/CLAUDE.md": "@../a4.md\n"}),
+		Entry("the short way in a rules file, after the long one in .claude/CLAUDE.md", map[string]string{".claude/CLAUDE.md": "@../a1.md\n", ".claude/rules/r.md": "@../../a4.md\n"}, "a5.md"),
+		Entry("a rule that holds both ways, beside one that shares only a file with no imports", map[string]string{
+			".claude/rules/a.md": "@../../a1.md\n@../../a4.md\n@../../leaf.md\n", ".claude/rules/b.md": "@../../leaf.md\n", "leaf.md": "Text.\n"}, "a5.md"),
+		Entry("the short way in one of two rules that share a file, after the long one in CLAUDE.md", map[string]string{
+			"CLAUDE.md": "@a1.md\n", ".claude/rules/a.md": "@../../a4.md\n@../../hub.md\n", ".claude/rules/b.md": "@../../hub.md\n", "hub.md": "@leaf.md\n", "leaf.md": "Text.\n"}, "a5.md"),
+		Entry("both ways in a package beside one whose rules share the start of the long one", map[string]string{
+			"p/.claude/rules/a.md": "@../../../a1.md\n", "p/.claude/rules/b.md": "@../../../a1.md\n", "q/CLAUDE.md": "@../a1.md\n@../a4.md\n"}, "a5.md"),
+		Entry("a rule met deep on the way, whose own imports then stop there", map[string]string{"CLAUDE.md": "@b1.md\n", "b1.md": "@b2.md\n", "b2.md": "@b3.md\n", "b3.md": "@.claude/rules/r.md\n", ".claude/rules/r.md": "@../../a6.md\n"}, "../../a6.md"),
 	)
+
+	DescribeTable("starts again where Claude Code does, so a file loaded there is not too deep",
+		func(roots map[string]string) { expectNoFindings(runOnce(doctor.Input{FS: chainFrom(roots)})) },
+		Entry("AGENTS.md, which it reads after rules, as if it had read none of them", map[string]string{".claude/rules/r.md": "@../../a1.md\n", "AGENTS.md": "@a4.md\n"}),
+		Entry("a package's CLAUDE.md, which it reads with the package", map[string]string{"CLAUDE.md": "@a1.md\n", "pkg/CLAUDE.md": "@../a4.md\n"}),
+		Entry(".claude/CLAUDE.md, which it reads again with the files in .claude", map[string]string{"CLAUDE.md": "@a1.md\n", ".claude/CLAUDE.md": "@../a4.md\n"}),
+		Entry("each package, in whichever it reads first", map[string]string{"p/CLAUDE.md": "@../a1.md\n", "q/CLAUDE.md": "@../a4.md\n"}),
+	)
+
+	It("goes through a package's folders in one order, from the one below the root down", func() {
+		tree := chainFrom(map[string]string{"pkg/CLAUDE.md": "@../a1.md\n", "pkg/.claude/CLAUDE.md": "@../../a4.md\n"})
+		Expect(deep(runOnce(doctor.Input{FS: tree}))).To(Equal([]string{"a5.md"}))
+
+		tree = chainFrom(map[string]string{"pkg/CLAUDE.local.md": "@../a4.md\n", "pkg/.claude/rules/r.md": "@../../../a1.md\n"})
+		expectNoFindings(runOnce(doctor.Input{FS: tree}))
+	})
+
+	DescribeTable("never says that an import is too deep because of the order of two rules, which Claude Code reads in the order the file system lists them",
+		func(roots map[string]string) {
+			expectNoFindings(runOnce(doctor.Input{FS: chainFrom(roots)}))
+		},
+		Entry("the long way in the first by name", map[string]string{".claude/rules/a.md": "@../../a1.md\n", ".claude/rules/b.md": "@../../a4.md\n"}),
+		Entry("the long way in the last by name", map[string]string{".claude/rules/b.md": "@../../a1.md\n", ".claude/rules/a.md": "@../../a4.md\n"}),
+		Entry("in folders of rules", map[string]string{".claude/rules/x/a.md": "@../../../a1.md\n", ".claude/rules/y/b.md": "@../../../a4.md\n"}),
+		Entry("and CLAUDE.local.md after them, whose long way they may have read a part of", map[string]string{
+			".claude/rules/a.md": "@../../s1.md\n", ".claude/rules/b.md": "@../../s2.md\n", "s1.md": "@a1.md\n", "s2.md": "@a1.md\n", "CLAUDE.local.md": "@a1.md\n@a4.md\n"}),
+		Entry("and CLAUDE.local.md after them", map[string]string{".claude/rules/a.md": "@../../a1.md\n", ".claude/rules/b.md": "@../../a2.md\n", "CLAUDE.local.md": "@a4.md\n"}),
+	)
+
+	It("costs work in proportion to the tree, however many rules share what they import", func() {
+		rules := func(n int) int {
+			tree := fstest.MapFS{"hub.md": file("@leaf.md\n@leaf2.md\n"), "leaf.md": file("@leaf2.md\n"), "leaf2.md": file("")}
+			for i := range n {
+				tree[fmt.Sprintf(".claude/rules/r%d.md", i)] = file("@../../hub.md\n")
+			}
+			return workOf(doctor.Input{FS: tree})
+		}
+
+		Expect(rules(1_600)).To(BeNumerically("<", 5*rules(400)))
+	})
+
+	It("costs work in proportion to the tree, however deep the packages with imports lie in each other", func() {
+		nested := func(n int) int {
+			tree, dir := fstest.MapFS{"x.md": file("")}, ""
+			for i := range n {
+				dir += fmt.Sprintf("d%d/", i)
+				tree[dir+"CLAUDE.md"] = file("@/../x.md\n@y.md\n")
+				tree[dir+"y.md"] = file("")
+			}
+			return workOf(doctor.Input{FS: tree, Limits: doctor.Limits{MaxDepth: 1_000}})
+		}
+
+		Expect(nested(120)).To(BeNumerically("<", 10*nested(30)))
+	})
 
 	It("reports a file that no memory file's imports load, once", func() {
 		tree := chainFrom(map[string]string{"CLAUDE.md": "@a1.md\n@a4.md\n", ".claude/rules/r.md": "@../../a1.md\n@../../a4.md\n"})
@@ -146,13 +219,12 @@ var _ = Describe("The order Claude Code reads imports in: depth first, each file
 		Expect(report.Facts.Edges).To(HaveLen(7))
 		Expect(report.Complete).To(BeFalse())
 	})
-
-	It("starts again for each memory file, so what one reads first hides nothing in another", func() {
-		tree := chainFrom(map[string]string{"CLAUDE.md": "@a1.md\n@a4.md\n", ".claude/rules/r.md": "@../../a4.md\n"})
-
-		report := runOnce(doctor.Input{FS: tree})
-
-		expectNoFindings(report)
-		Expect(importedFiles(report)).To(HaveLen(6))
-	})
 })
+
+// workOf returns how many steps a run of in counts.
+func workOf(in doctor.Input) int {
+	GinkgoHelper()
+	_, work, err := doctor.RunCountingWork(context.Background(), in)
+	Expect(err).NotTo(HaveOccurred())
+	return work
+}

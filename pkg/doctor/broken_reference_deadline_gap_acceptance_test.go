@@ -68,6 +68,7 @@ var _ = Describe("How often a run looks at its context while doctor/broken-refer
 		Entry("folders and the way back out of them", "a/../"),
 		Entry("folders written with a . between them", "a/./"),
 		Entry("percent-encoded", "%61/"),
+		Entry("entities", "&amp;/"),
 	)
 
 	It("while it looks for the longest targets there can be from many folders", func() {

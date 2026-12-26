@@ -22,3 +22,15 @@ func (c claudeLoads) cutUpward(path string) {
 		}
 	}
 }
+
+// hidesText reports a notice of something the run cannot read, so that it may hold text an agent loads. A link that leads
+// nowhere holds none.
+func hidesText(notice Notice) bool {
+	switch notice.Code {
+	case NoticeSymlinkUnresolved:
+		return !isDangling(notice.Detail.Reason)
+	case NoticeSymlinkOutsideRoot, NoticeUnreadableFile, NoticeSymlinkCycle:
+		return true
+	}
+	return false
+}

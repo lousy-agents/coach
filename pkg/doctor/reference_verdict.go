@@ -10,10 +10,10 @@ import "slices"
 // neither time nor memory grows with links times folders past that limit. A reference it cuts is not decided (consensus
 // panel round 20, Q1).
 func (w *walker) isBroken(path string, folders []referenceFolder, ref reference) bool {
-	if hasScheme(ref.address()) || hasPlaceholder(ref.target) {
+	if hasScheme(ref.address(w.chargeRead)) || hasPlaceholder(ref.target) {
 		return false
 	}
-	targets := ref.targets()
+	targets := ref.targets(w.chargeRead)
 	if slices.ContainsFunc(targets, func(target referenceTarget) bool { return target.elsewhere }) {
 		return false
 	}

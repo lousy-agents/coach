@@ -1,6 +1,6 @@
 {
-  "description": "A root AGENTS.md with a broken import, Claude in use through .claude/settings.json, and a CLAUDE.local.md that .gitignore lists, its usual state. Claude Code reads CLAUDE.local.md whatever git ignores, so it does not read AGENTS.md: the walk decides precedence by the names its listings saw, not by the files it admitted, so AGENTS.md is not a root, gives no finding and keeps check-failed. CLAUDE.local.md gets ignored-agent-file and is never opened (consensus panel rounds 9 and 13, Q26; review round 1, M3).",
-  "min_spec_version": "0.6.0",
+  "description": "A root AGENTS.md with a broken import beside a CLAUDE.local.md that .gitignore lists, its usual state. Claude Code loads CLAUDE.local.md whatever git ignores, and it stands in for AGENTS.md, which gives no finding and keeps check-failed. So the run reads CLAUDE.local.md, reports the broken import in it, and says with harness_loads on its ignored-agent-file notice that it did. Until spec 0.10.0 it never opened the file (consensus panel round 22, Q1.8; #1462).",
+  "min_spec_version": "0.10.0",
   "input": {
     "list_files": true
   },

@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.9.0",
+  "spec_version": "0.10.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -35,8 +35,8 @@
         "text": ".codex/config.toml",
         "truncated": false
       },
-      "problem": "OpenAI Codex is in use in this repository, but there is no AGENTS.md or AGENTS.override.md at the root for it to load.",
-      "remediation": "Add an AGENTS.md at the repository's root.",
+      "problem": "OpenAI Codex is in use in this repository, but the root, where Codex looks first, has no AGENTS.md or AGENTS.override.md. It reads one in a folder below only when it is started in that folder or below it.",
+      "remediation": "Add an AGENTS.md at the repository's root, with what an agent needs to know wherever it starts.",
       "related_locations_left_out": 0
     }
   ],

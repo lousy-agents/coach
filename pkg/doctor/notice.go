@@ -6,8 +6,8 @@ import "slices"
 // a slice, so == cannot compare two notices: compare them with reflect.DeepEqual or slices.ContainsFunc, and do not use
 // one as a map key.
 type Notice struct {
-	// Code names what happened. In this version each code has one Incomplete value. Read Incomplete
-	// rather than infer it from the code, because a later version can decide it case by case.
+	// Code names what happened. Read Incomplete rather than infer it from the code: symlink-outside-root has both
+	// values, and a later version can decide another code case by case too.
 	Code NoticeCode `json:"code"`
 	// Path is repo-relative, or the folder where the run stopped.
 	Path string `json:"path"`
@@ -44,6 +44,13 @@ type NoticeDetail struct {
 	// Fix says, in fixed words, how to fix the file, where one fix fits every case of the reason, as quoting does for
 	// a frontmatter-unparsed notice with reason alias.
 	Fix string `json:"fix,omitempty"`
+	// HarnessLoads marks a notice about a file that a coding agent loads all the same. On a symlink-outside-root notice
+	// it makes the run incomplete, since the run cannot read what the agent does. On an ignored-agent-file notice the
+	// run read and checked the file too.
+	HarnessLoads bool `json:"harness_loads,omitempty"`
+	// NeedsApproval marks what Claude Code loads from outside the repository only once someone has approved the
+	// project's external imports: a rule that is a link out of it, and an import that leads there.
+	NeedsApproval bool `json:"needs_approval,omitempty"`
 }
 
 // NoticeCode names the kind of a notice. docs/doctor/spec.md lists each code with its Incomplete value in this version.
@@ -61,8 +68,10 @@ const (
 	// Reasons: permission, not_exist, invalid, closed, other, not_regular.
 	NoticeUnreadableFile NoticeCode = "unreadable-file"
 	// NoticeSymlinkOutsideRoot marks a symbolic link whose target is outside the tree. The run never reads the
-	// target, and the notice does not mark the run incomplete. Reasons: absolute, above_root. Before the first release,
-	// a link at a file that an agent loads will mark it incomplete (issue 1462).
+	// target. Where a coding agent loads what is there, at an agent file's path or at or above an agent location, the
+	// detail's harness_loads is true and the notice marks the run incomplete; anywhere else, or where claudeMdExcludes
+	// keeps the file from loading, it does not. Reasons:
+	// absolute, above_root.
 	NoticeSymlinkOutsideRoot NoticeCode = "symlink-outside-root"
 	// NoticeSymlinkUnresolved marks a symbolic link the run could not follow where that leaves a check undecided: at
 	// an agent file's path, at or above a catalog path or a harness's directory indicator, or at a subdirectory's own
@@ -85,9 +94,17 @@ const (
 	// incomplete.
 	NoticeNameNotUTF8 NoticeCode = "name-not-utf8"
 	// NoticeIgnoredAgentFile marks an agent file, or a folder at or above an agent location, that an ignore rule
-	// skips. The run does not read it, on purpose, so the notice does not mark the run incomplete. Before the first
-	// release, a file that an agent loads by name will be read all the same (issue 1462).
+	// skips. A file that an agent loads by its name is read and checked all the same, and the detail's harness_loads is
+	// true; anything else is left out on purpose. The notice does not mark the run incomplete.
 	NoticeIgnoredAgentFile NoticeCode = "ignored-agent-file"
+	// NoticeExcludedAgentFile marks a file that Claude Code would load, but for claudeMdExcludes in the repository's own
+	// .claude/settings.json. The run follows no import in it, as Claude Code does not, so the notice does not mark the run
+	// incomplete.
+	NoticeExcludedAgentFile NoticeCode = "excluded-agent-file"
+	// NoticeImportOutsideRoot marks a Claude @import that Claude Code may load from outside the tree, where the run never
+	// looks, so nothing checks what it says or imports. Its detail places the import. Reasons: home, absolute, above_root,
+	// symlink.
+	NoticeImportOutsideRoot NoticeCode = "import-outside-root"
 	// NoticeIgnoreFileNotApplied marks a .gitignore, or a .gitmodules a missing target made the run read, that applies
 	// nothing, as in git: reason symlink for a symbolic link of that name, which git 2.32 and later refuse to follow. Every clone of the
 	// repository applies nothing from it too, so the notice does not mark the run incomplete.
@@ -97,8 +114,10 @@ const (
 	NoticeLimitReached NoticeCode = "limit-reached"
 	// NoticeCheckFailed marks a check that could not decide its result. Reason checks_not_implemented: the path is
 	// an agent file that the import checks do not read as itself, though they may still give a finding there when an
-	// import from another file leads to it, and doctor/broken-reference may when it is an instruction file. Reasons rule_error, rule_panicked and invalid_finding: the path is ".", and
-	// detail.rule_id names the custom rule whose Check returned an error, panicked, or returned findings that break the
+	// import from another file leads to it, and doctor/broken-reference may when it is an instruction file. Reasons
+	// unsupported_pattern and too_long: the path is .claude/settings.json, whose claudeMdExcludes the run could not apply,
+	// in part or at all, and detail.count is how many patterns it does not know, or how many there are. Reasons rule_error,
+	// rule_panicked and invalid_finding: the path is ".", and detail.rule_id names the custom rule whose Check returned an error, panicked, or returned findings that break the
 	// finding contract, which detail.count counts and detail.fields names and the report leaves out.
 	NoticeCheckFailed NoticeCode = "check-failed"
 	// NoticeInvalidUTF8 marks an agent file whose content is not valid UTF-8. The run still reads it, and replaces
@@ -142,6 +161,11 @@ const (
 	ReasonAbsolute NoticeReason = "absolute"
 	// ReasonAboveRoot: the link's text climbs above the root.
 	ReasonAboveRoot NoticeReason = "above_root"
+	// ReasonHome: the import's path starts with ~/, the home folder.
+	ReasonHome NoticeReason = "home"
+	// ReasonUnsupportedPattern: a pattern in claudeMdExcludes uses glob syntax the library does not read, such as !(a|b),
+	// so it cannot tell which files the pattern excludes.
+	ReasonUnsupportedPattern NoticeReason = "unsupported_pattern"
 	// ReasonNotRegular: an agent file's path holds a named pipe, socket, device or other irregular file.
 	ReasonNotRegular NoticeReason = "not_regular"
 	ReasonNamedPipe  NoticeReason = "named_pipe"
@@ -150,9 +174,11 @@ const (
 	ReasonIrregular  NoticeReason = "irregular"
 	// ReasonNonUTF8Name: the directory lists a directory, or a name at an agent file's path, that is not valid UTF-8.
 	ReasonNonUTF8Name NoticeReason = "non_utf8_name"
-	// ReasonSymlink: the .gitignore or .gitmodules is a symbolic link, which git does not follow.
+	// ReasonSymlink: the .gitignore or .gitmodules is a symbolic link, which git does not follow, or an import leads out of
+	// the tree through one.
 	ReasonSymlink NoticeReason = "symlink"
-	// ReasonTooLong: following the link would read more than 4096 bytes of link text, as Linux's PATH_MAX bounds.
+	// ReasonTooLong: following the link would read more than 4096 bytes of link text, as Linux's PATH_MAX bounds, or, on a
+	// check-failed notice, claudeMdExcludes holds more patterns than the run applies.
 	ReasonTooLong NoticeReason = "too_long"
 	// ReasonNotAMapping: a line at the frontmatter's left margin is not a key and its colon, or the frontmatter starts
 	// with something other than a key.
@@ -184,9 +210,10 @@ const (
 	ReasonControlCharacter NoticeReason = "control_character"
 )
 
-// noticeMarksIncomplete fixes, per code, whether a notice marks the run incomplete (DR-8): only a notice that can
+// noticeMarksIncomplete gives, per code, whether a notice marks the run incomplete (DR-8): only a notice that can
 // leave a path some check applies to undecided does. A path no check applies to, or one deliberately not read,
-// gets a code of its own that does not.
+// gets a code of its own that does not. A symlink-outside-root notice does where a coding agent loads what the link
+// leads to, which its harness_loads says.
 var noticeMarksIncomplete = map[NoticeCode]bool{
 	NoticeCancelled:            true,
 	NoticeUnreadableDirectory:  true,
@@ -198,6 +225,8 @@ var noticeMarksIncomplete = map[NoticeCode]bool{
 	NoticeSpecialFile:          false,
 	NoticeNameNotUTF8:          false,
 	NoticeIgnoredAgentFile:     false,
+	NoticeExcludedAgentFile:    false,
+	NoticeImportOutsideRoot:    true,
 	NoticeIgnoreFileNotApplied: false,
 	NoticeLimitReached:         true,
 	NoticeCheckFailed:          true,
@@ -206,7 +235,8 @@ var noticeMarksIncomplete = map[NoticeCode]bool{
 }
 
 func newNotice(code NoticeCode, path string, detail NoticeDetail) Notice {
-	return Notice{Code: code, Path: path, Incomplete: noticeMarksIncomplete[code], Detail: detail}
+	incomplete := noticeMarksIncomplete[code] || code == NoticeSymlinkOutsideRoot && detail.HarnessLoads
+	return Notice{Code: code, Path: path, Incomplete: incomplete, Detail: detail}
 }
 
 // equal reports whether other is the same notice. Notice holds a slice, detail.fields, so == cannot compare it.
@@ -217,7 +247,7 @@ func (n Notice) equal(other Notice) bool {
 func (d NoticeDetail) equal(other NoticeDetail) bool {
 	return d.Reason == other.Reason && d.Limit == other.Limit && d.Value == other.Value && d.Count == other.Count &&
 		d.Line == other.Line && d.Column == other.Column && d.RuleID == other.RuleID && d.Fix == other.Fix &&
-		slices.Equal(d.Fields, other.Fields)
+		d.HarnessLoads == other.HarnessLoads && d.NeedsApproval == other.NeedsApproval && slices.Equal(d.Fields, other.Fields)
 }
 
 func reasonDetail(reason NoticeReason) NoticeDetail { return NoticeDetail{Reason: reason} }

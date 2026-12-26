@@ -74,9 +74,18 @@ var causeTexts = map[importCause]findingText{
 	},
 }
 
+// aliasText is what a finding says of an import that starts with @/ and is likely a path alias.
+var aliasText = findingText{
+	problem:     "This is likely a path alias, such as @/ in a web project, since the repository holds the rest of its path, but Claude Code reads it as an @import of an absolute path outside the repository, so it does not load the file.",
+	remediation: "If it is a path alias or an example, put it in a code span whose backticks touch it; Claude Code reads no import there. To load the file, import it by a relative path.",
+}
+
 // edgeText returns what edge's finding says. An import past the last hop that something else would stop nearer says both,
 // so that one fix is enough, and so does one outside the repository with punctuation after it.
 func edgeText(edge importEdge) findingText {
+	if edge.isAlias {
+		return aliasText
+	}
 	text := edgeTexts[edge.fact.Status]
 	other, found := causeTexts[edge.cause]
 	if !found {
@@ -114,6 +123,13 @@ const (
 	notAnImportRemediation = " If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there."
 )
 
+// These end a presence rule's texts where a file it looks for is there but git ignores it, so that no agent writes over what
+// is one person's own.
+const (
+	ignoredDoesNotCount    = " A file that git ignores does not count, since no other clone has it."
+	keepIgnoredRemediation = " Such a file is there already, and git ignores it: do not overwrite it."
+)
+
 var presenceTexts = map[string]findingText{
 	"claude": {
 		problem:     "Claude Code is in use in this repository, but it has no project instructions to load.",
@@ -124,8 +140,8 @@ var presenceTexts = map[string]findingText{
 		remediation: "Add .github/copilot-instructions.md, which can point to AGENTS.md for shared instructions.",
 	},
 	"codex": {
-		problem:     "OpenAI Codex is in use in this repository, but there is no AGENTS.md or AGENTS.override.md at the root for it to load.",
-		remediation: "Add an AGENTS.md at the repository's root.",
+		problem:     "OpenAI Codex is in use in this repository, but the root, where Codex looks first, has no AGENTS.md or AGENTS.override.md. It reads one in a folder below only when it is started in that folder or below it.",
+		remediation: "Add an AGENTS.md at the repository's root, with what an agent needs to know wherever it starts.",
 	},
 }
 

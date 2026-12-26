@@ -82,6 +82,12 @@ var _ = Describe("Claude @import tokens follow Claude Code's grammar (DR-17, AC-
 	)
 
 	When("an import's target exists", func() {
+		It("finds an import after a link definition's title that goes on for thousands of letters", func() {
+			report := runOnce(doctor.Input{FS: claudeTree("[a]: b \"c\n"+strings.Repeat("d", 9_000)+"\n@gone.md\n", nil)})
+
+			Expect(subjectsOf(report, malformedImport)).To(Equal([]string{"gone.md"}))
+		})
+
 		It("reports no finding for an escaped space that names the file", func() {
 			report := runOnce(doctor.Input{FS: claudeTree(`@Design\ Docs/x.md`, fstest.MapFS{"Design Docs/x.md": file("")})})
 

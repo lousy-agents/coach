@@ -30,7 +30,7 @@ func (w *walker) walkDirectory(dir walkDir) {
 			names.entries = append(names.entries, entry)
 			continue
 		}
-		if w.skipIgnored(dir.ignore, joinRepoPath(dir.path, entry.name), shapeOfMode(entry.mode)) {
+		if w.skipIgnored(dir, entry.name, shapeOfMode(entry.mode)) {
 			continue
 		}
 		w.walkEntry(dir, entry)

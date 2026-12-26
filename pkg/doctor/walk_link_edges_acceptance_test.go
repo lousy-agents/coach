@@ -126,7 +126,7 @@ var _ = Describe("doctor.Run's links at the edges the review found (review round
 			report := runListing(doctor.Input{FS: tree})
 
 			Expect(report.Facts.AgentFiles).To(Equal([]string{"x/up/other/AGENTS.md"}))
-			expectNotices(report, cycle("x/up/p/up"), notChecked("x/up/other/AGENTS.md"))
+			expectNotices(report, cycle("x/up/p/up"))
 		})
 	})
 })

@@ -134,19 +134,19 @@ var _ = Describe("doctor.Run's git-ignore filtering", func() {
 
 			report := runListing(doctor.Input{FS: tree})
 
-			expectNotices(report, ignoredAgentFile("CLAUDE.local.md"))
+			expectNotices(report, readThoughIgnored("CLAUDE.local.md"))
 			Expect(report.Complete).To(BeTrue())
 			Expect(report.Facts.AgentFiles).To(BeEmpty())
 			Expect(report.Facts.Files).To(Equal([]string{".gitignore", "README.md"}))
 		})
 
-		It("gives an ignored folder at an agent location one notice, at the folder, without listing it", func() {
-			recorded := &recordingFS{tree: ignoreTree(map[string]string{".gitignore": ".claude/\n"}, ".claude/rules/a.md", "README.md")}
+		It("gives an ignored folder at an agent location one notice, at the folder, without listing it, where no agent loads a file by its name", func() {
+			recorded := &recordingFS{tree: ignoreTree(map[string]string{".gitignore": ".github/\n"}, ".github/instructions/a.instructions.md", "README.md")}
 
 			report := runListing(doctor.Input{FS: recorded})
 
-			expectNotices(report, ignoredAgentFile(".claude"))
-			Expect(recorded.accessed).NotTo(ContainElement(".claude"))
+			expectNotices(report, ignoredAgentFile(".github"))
+			Expect(recorded.accessed).NotTo(ContainElement(".github"))
 		})
 
 		It("gives an ignored folder below a directory-prefix location a notice, though its name lacks the suffix (review round 1, M1)", func() {

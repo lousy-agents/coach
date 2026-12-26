@@ -75,9 +75,9 @@ var _ = Describe("doctor.Run's walk through links between linked folders (consen
 			Entry("a package's .claude linked to the root's, whose rules are linked from elsewhere",
 				fstest.MapFS{"packages/a/.claude": link("../../.claude"), ".claude/rules": link("../shared-rules"), "shared-rules/x.md": {}},
 				[]string{".claude/rules/x.md", "packages/a/.claude/rules/x.md"}),
-			Entry("docs linked to lib, where a folder holding AGENTS.md is linked from vendor",
-				fstest.MapFS{"docs": link("lib"), "lib/x": link("../vendor/x"), "vendor/x/AGENTS.md": {}},
-				[]string{"docs/x/AGENTS.md", "lib/x/AGENTS.md", "vendor/x/AGENTS.md"}),
+			Entry("docs linked to lib, where a folder holding AGENTS.override.md is linked from vendor",
+				fstest.MapFS{"docs": link("lib"), "lib/x": link("../vendor/x"), "vendor/x/AGENTS.override.md": {}},
+				[]string{"docs/x/AGENTS.override.md", "lib/x/AGENTS.override.md", "vendor/x/AGENTS.override.md"}),
 		)
 	})
 

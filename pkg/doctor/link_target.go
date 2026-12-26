@@ -22,7 +22,7 @@ func (t *linkTail) target() bool {
 		case ')':
 			depth--
 		}
-		if depth > maxTargetParentheses || !t.targetByte() {
+		if depth > maxTargetParentheses || !t.targetByte() || !t.count() {
 			return false
 		}
 	}
@@ -42,7 +42,7 @@ func (t *linkTail) bracketedTarget() bool {
 		case '<', '\n':
 			return false
 		}
-		if !t.targetByte() {
+		if !t.targetByte() || !t.count() {
 			return false
 		}
 	}

@@ -39,6 +39,9 @@ const (
 	// EdgeNotText is an import of a name whose extension Claude Code does not load, such as an image's. The run never reads
 	// such a file, and To is empty when there is none.
 	EdgeNotText EdgeStatus = "not-text"
+	// EdgeExcluded is an import of a file that claudeMdExcludes, in the repository's own .claude/settings.json, keeps
+	// Claude Code from loading. The run does not follow it either.
+	EdgeExcluded EdgeStatus = "excluded"
 	// EdgeTooLarge is an import of a file larger than max_file_bytes, which the run did not read.
 	EdgeTooLarge EdgeStatus = "too-large"
 	// EdgeUnreadable is an import of a path the run could not look at or read.

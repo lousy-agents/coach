@@ -1,6 +1,6 @@
 {
-  "description": "Ignore rules through symbolic links (consensus panel round 8, Q19 point 1). A link is matched as a file, as git's lstat has it: out/ does not ignore the link build -> out, so build is copied, and the root's out/ rule, which sits above the target's real folder, does not apply at build/. The target's own .gitignore applies at the link's path, so build/x.tmp is left out. A pattern without a slash, dist-link, ignores the link itself, which is then not followed, and .claude, a link at an agent location that a rule ignores, gets an ignored-agent-file notice.",
-  "min_spec_version": "0.4.0",
+  "description": "Ignore rules through symbolic links (consensus panel round 8, Q19 point 1). A link is matched as a file, as git's lstat has it: out/ does not ignore the link build -> out, so build is copied, and the root's out/ rule, which sits above the target's real folder, does not apply at build/. The target's own .gitignore applies at the link's path, so build/x.tmp is left out. A pattern without a slash, dist-link, ignores the link itself, which is then not followed, and .claude, a link at an agent location that a rule ignores, gets an ignored-agent-file notice. Claude Code follows that link and loads the rule behind it, so the run reads .claude/rules/team.md and says so (consensus panel round 22, Q1.8).",
+  "min_spec_version": "0.10.0",
   "requires": ["symlinks"],
   "input": {"list_files": true},
   "files": [

@@ -12,7 +12,7 @@ func (w *walker) copyEntry(dir walkDir, cut string, chain []string, item planIte
 	}
 	e := item.entry
 	alias := dir.path + "/" + e.name
-	if w.skipIgnored(dir.ignore, alias, shapeOfEntry(e)) {
+	if w.skipIgnored(dir, e.name, shapeOfEntry(e)) {
 		return
 	}
 	if e.kind == entryDirLink && !w.followedLink(dir, cut, chain, item) {

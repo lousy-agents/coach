@@ -18,7 +18,7 @@ var _ = Describe("Broken references: the finding (AC-10.1)", func() {
 		Expect(finding.Fingerprint).To(MatchRegexp(fingerprintPattern.String()))
 		finding.Fingerprint = ""
 		Expect(finding).To(Equal(doctor.Finding{
-			RuleID: brokenReference, RuleVersion: 1, ID: brokenReference + ":AGENTS.md:3:18",
+			RuleID: brokenReference, RuleVersion: 2, ID: brokenReference + ":AGENTS.md:3:18",
 			Severity: doctor.SeverityMedium, Blocking: false, Confidence: doctor.ConfidenceMedium,
 			Basis: doctor.BasisHeuristic, Path: "AGENTS.md",
 			Range:       &doctor.Range{StartLine: 3, EndLine: 3, StartColumn: 18, EndColumn: 36},
@@ -168,7 +168,7 @@ var _ = Describe("Broken references: the finding (AC-10.1)", func() {
 			report := runOnce(doctor.Input{FS: agentsTree(content, more)})
 
 			expectNoFindings(report)
-			Expect(report.Notices).To(Equal([]doctor.Notice{checkFailed("AGENTS.md")}))
+			Expect(report.Notices).To(BeEmpty())
 		},
 		Entry("a file", "[a](docs/a.md)", fstest.MapFS{"docs/a.md": file("")}),
 		Entry("a folder", "[a](docs)", fstest.MapFS{"docs/a.md": file("")}),

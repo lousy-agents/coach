@@ -59,6 +59,7 @@ func (a *analyzer) runListening(ctx context.Context, in Input, hear hearing) (Re
 	w.ignore.onVerdict = hear.onVerdict
 	w.references.held.onHold = hear.onHold
 	w.walkTree()
+	w.walkNotices = len(w.notices)
 	w.walkIncomplete = w.err != nil || slices.ContainsFunc(w.notices, func(notice Notice) bool { return notice.Incomplete })
 	if w.err == nil {
 		w.checkAgentFiles()

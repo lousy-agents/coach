@@ -25,7 +25,7 @@ func (w *walker) ordinaryNotice(path string, e orderedEntry) {
 	case entrySpecial:
 		w.notice(NoticeSpecialFile, path, reasonDetail(specialFileKind(e.mode)))
 	case entryOutside:
-		w.notice(NoticeSymlinkOutsideRoot, path, reasonDetail(e.target.outside))
+		w.outsideLink(path, e.target.outside)
 	case entryUnresolved:
 		w.unresolvedLink(path, e.target.reason)
 	}

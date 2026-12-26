@@ -233,10 +233,9 @@ func keptMissing(w *walker) KeptMissing {
 	return kept
 }
 
-// MarksIncomplete reports whether a notice of code marks the run incomplete, and whether code is one the library gives.
-func MarksIncomplete(code NoticeCode) (incomplete, known bool) {
-	incomplete, known = noticeMarksIncomplete[code]
-	return incomplete, known
+// MayMarkIncomplete reports whether some notice of code has incomplete as its value.
+func MayMarkIncomplete(code NoticeCode, incomplete bool) bool {
+	return newNotice(code, ".", NoticeDetail{}).Incomplete == incomplete || newNotice(code, ".", NoticeDetail{HarnessLoads: true}).Incomplete == incomplete
 }
 
 // The bounds on a finding's strings, which the report's JSON Schema repeats.

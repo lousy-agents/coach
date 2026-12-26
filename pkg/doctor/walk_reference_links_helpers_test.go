@@ -25,7 +25,10 @@ func (r *referenceRun) walkLink(dir, p string, depth int) {
 func (r *referenceRun) unreachable(at string, target referenceTarget) {
 	switch {
 	case target.outside != "":
-		r.notice(doctor.NoticeSymlinkOutsideRoot, at, doctor.NoticeDetail{Reason: target.outside})
+		loads := doctor.MayHoldAgentFiles(at, false)
+		r.notice(doctor.NoticeSymlinkOutsideRoot, at, doctor.NoticeDetail{
+			Reason: target.outside, HarnessLoads: loads, NeedsApproval: loads && strings.Contains(at+"/", ".claude/rules/"),
+		})
 	case target.dangling() && !doctor.MayHoldAgentFiles(at, false):
 		r.notice(doctor.NoticeSymlinkDangling, at, doctor.NoticeDetail{Reason: target.unresolved})
 	default:
