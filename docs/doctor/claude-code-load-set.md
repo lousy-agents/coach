@@ -15,7 +15,7 @@ Claude Code loads these from the folder it starts in, which doctor takes to be t
 3. every `.md` file at any depth in `.claude/rules/`, in the order the file system lists them, which is not always by name
 4. `CLAUDE.local.md`
 
-A rule whose frontmatter has `paths` waits until Claude works on a matching file. But what it imports is loaded at the start, like the imports of any other rule.
+A rule whose frontmatter has [`paths`](frontmatter-readers.md) waits until Claude works on a matching file. But what it imports is loaded at the start, like the imports of any other rule.
 
 Then come `AGENTS.md` and `.claude/AGENTS.md`, [when nothing stands in for them](#when-agentsmd-is-loaded).
 

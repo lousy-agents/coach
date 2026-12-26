@@ -1,6 +1,6 @@
 {
-  "description": "An anchored applyTo value. The dialect has no anchors: frontmatter-unparsed, reason anchor, at line 2, column 10. The TypeScript doctor reads the value.",
-  "min_spec_version": "0.5.0",
+  "description": "An anchored applyTo. VS Code has no anchors and reads the & and the name as part of the pattern, and YAML leaves them out: doctor/ambiguous-copilot-apply-to, and facts.apply_to has what VS Code reads (consensus panel round 22, Q1.7; #1463).",
+  "min_spec_version": "0.11.0",
   "input": {
     "list_files": true
   },

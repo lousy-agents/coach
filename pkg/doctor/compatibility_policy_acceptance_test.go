@@ -42,6 +42,15 @@ var _ = Describe("the compatibility policy", func() {
 		)
 	})
 
+	When("a package that no other module can import exports a name", func() {
+		It("asks for no listing", func() {
+			dir := GinkgoT().TempDir()
+			plantFile(dir, "internal/planted/planted.go", "package planted\nfunc Run() {}\n")
+
+			Expect(unlistedExports(dir, plantedPolicy)).To(BeEmpty())
+		})
+	})
+
 	It("lists no name that its package does not export (DR-19)", func() {
 		Expect(staleListings(libraryRoot, policy)).To(BeEmpty())
 	})

@@ -1,6 +1,6 @@
 {
-  "description": "applyTo given an empty quoted string. The dialect records it as one empty value. The TypeScript doctor treats an empty string as declaring nothing.",
-  "min_spec_version": "0.5.0",
+  "description": "applyTo given an empty quoted string, which is how some write that a file is for attaching by hand. It names no file, so nothing is recorded and there is no finding (consensus panel round 22, Q1.7; #1463).",
+  "min_spec_version": "0.11.0",
   "input": {
     "list_files": true
   },

@@ -1,0 +1,20 @@
+{
+  "description": "Two rules, each with one pattern, and max_rule_paths_bytes one byte short of both (229 bytes). The second entry is written with no values and left_out true, with one limit-reached notice there, and the run is incomplete (consensus panel round 11, Q22; #1463).",
+  "min_spec_version": "0.11.0",
+  "input": {
+    "list_files": true,
+    "limits": {
+      "max_rule_paths_bytes": 229
+    }
+  },
+  "files": [
+    {
+      "path": ".claude/rules/a.md",
+      "content": "---\npaths: src/*.ts\n---\n"
+    },
+    {
+      "path": ".claude/rules/b.md",
+      "content": "---\npaths: src/*.ts\n---\n"
+    }
+  ]
+}

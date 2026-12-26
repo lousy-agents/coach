@@ -90,11 +90,15 @@ func cloneFacts(facts Facts) Facts {
 	facts.AgentFiles = slices.Clone(facts.AgentFiles)
 	facts.Files = slices.Clone(facts.Files)
 	facts.Edges = slices.Clone(facts.Edges)
-	applyTo := make([]ApplyToFact, len(facts.ApplyTo))
-	for i, fact := range facts.ApplyTo {
-		fact.Values = slices.Clone(fact.Values)
-		applyTo[i] = fact
-	}
-	facts.ApplyTo = applyTo
+	facts.ApplyTo, facts.RulePaths = clonePatterns(facts.ApplyTo), clonePatterns(facts.RulePaths)
 	return facts
+}
+
+func clonePatterns(facts []PathPatterns) []PathPatterns {
+	cloned := make([]PathPatterns, len(facts))
+	for i, fact := range facts {
+		fact.Values = slices.Clone(fact.Values)
+		cloned[i] = fact
+	}
+	return cloned
 }

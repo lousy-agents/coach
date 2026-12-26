@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.10.0",
+  "spec_version": "0.11.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -14,7 +14,7 @@
   "findings": [
     {
       "rule_id": "doctor/broken-reference",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/broken-reference:CLAUDE.md:2:6",
       "fingerprint": "49b6696a3baebed43f597af9fdd1abd0",
       "severity": "medium",
@@ -42,7 +42,7 @@
     },
     {
       "rule_id": "doctor/broken-reference",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/broken-reference:CLAUDE.md:3:25",
       "fingerprint": "77f6696a965a5d3baa2572179b80526e",
       "severity": "medium",
@@ -70,7 +70,7 @@
     },
     {
       "rule_id": "doctor/broken-reference",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/broken-reference:CLAUDE.md:6:5",
       "fingerprint": "34053e36cebf1a40f7cbef8241794b60",
       "severity": "medium",
@@ -98,7 +98,7 @@
     },
     {
       "rule_id": "doctor/broken-reference",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/broken-reference:CLAUDE.md:8:49",
       "fingerprint": "15c8c649b4759853142074ef10f61278",
       "severity": "medium",
@@ -126,7 +126,7 @@
     },
     {
       "rule_id": "doctor/broken-reference",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/broken-reference:CLAUDE.md:10:13",
       "fingerprint": "e9710e34da9b5060e15d60cf8b0c8344",
       "severity": "medium",
@@ -164,6 +164,7 @@
       "docs/a.md"
     ],
     "apply_to": [],
+    "rule_paths": [],
     "edges": []
   },
   "inputs": {
@@ -178,6 +179,7 @@
       "max_edges": 256,
       "max_ignore_bytes": 4194304,
       "max_apply_to_bytes": 1048576,
+      "max_rule_paths_bytes": 1048576,
       "max_related_locations": 16,
       "max_findings_per_rule": 1000,
       "max_references": 100000

@@ -1,0 +1,25 @@
+{
+  "description": "Rules that are meant for every file: no paths, paths with no value, an empty list, and ** alone. None is a finding, and facts.rule_paths lists none (consensus panel round 22, Q1.7; Claude Code 2.1.358; #1463).",
+  "min_spec_version": "0.11.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/rules/empty.md",
+      "content": "---\npaths:\n---\n"
+    },
+    {
+      "path": ".claude/rules/none.md",
+      "content": "# Style\n"
+    },
+    {
+      "path": ".claude/rules/no-items.md",
+      "content": "---\npaths: []\n---\n"
+    },
+    {
+      "path": ".claude/rules/stars.md",
+      "content": "---\npaths: \"**\"\n---\n"
+    }
+  ]
+}

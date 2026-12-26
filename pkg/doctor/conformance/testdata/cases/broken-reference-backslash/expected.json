@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.10.0",
+  "spec_version": "0.11.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -14,7 +14,7 @@
   "findings": [
     {
       "rule_id": "doctor/broken-reference",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/broken-reference:CLAUDE.md:1:5",
       "fingerprint": "7957ca257e9d2a69040ce1b1211732bc",
       "severity": "medium",
@@ -53,6 +53,7 @@
       "docs\\b.md"
     ],
     "apply_to": [],
+    "rule_paths": [],
     "edges": []
   },
   "inputs": {
@@ -67,6 +68,7 @@
       "max_edges": 256,
       "max_ignore_bytes": 4194304,
       "max_apply_to_bytes": 1048576,
+      "max_rule_paths_bytes": 1048576,
       "max_related_locations": 16,
       "max_findings_per_rule": 1000,
       "max_references": 100000

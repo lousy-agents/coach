@@ -1,14 +1,20 @@
 package doctor_test
 
-import "go/ast"
+import (
+	"go/ast"
+	"strings"
+)
 
 // unlistedExports returns "<package> <name>" for every exported top-level identifier or method in the package files
-// under root that its own package's section of policy does not name. A section starts at a "### `<import path>`"
+// under root that its own package's section of policy does not name. No other module can import what an internal folder
+// holds, so nothing there is public. A section starts at a "### `<import path>`"
 // heading (DR-19).
 func unlistedExports(root, policy string) []string {
 	var unlisted []string
 	for _, source := range goSources(root, false) {
-		unlisted = append(unlisted, unlistedIn(source, policy)...)
+		if !strings.HasPrefix(source.rel, "internal/") {
+			unlisted = append(unlisted, unlistedIn(source, policy)...)
+		}
 	}
 	return unlisted
 }

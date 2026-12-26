@@ -162,12 +162,12 @@ var _ = Describe("What doctor/broken-reference costs and how much it reports", f
 			return steps
 		}
 		unread := func(values int) int {
-			_, steps, err := doctor.RunCountingWork(context.Background(), doctor.Input{FS: agentsTree("---\napplyTo: ["+strings.Repeat("a,", values)+"a]\n---\n", nil)})
+			_, steps, err := doctor.RunCountingWork(context.Background(), doctor.Input{FS: agentsTree("---\nsay: ["+strings.Repeat("a,", values)+"a]\n---\n", nil)})
 			Expect(err).NotTo(HaveOccurred())
 			return steps
 		}
 
-		Expect(work(100_000) - unread(100_000)).To(BeNumerically(">=", 100_000/16))
+		Expect(work(30_000) - unread(30_000)).To(BeNumerically(">=", 30_000/16))
 	})
 
 	It("counts the scan of a target, so a deadline lands inside a file of them", func() {

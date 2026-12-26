@@ -1,6 +1,6 @@
 {
-  "description": "applyTo with its plain value on the next, indented line. The dialect reads a value on the key's own line or a block list below it: frontmatter-unparsed, reason multiline_value, at line 3, column 3. The TypeScript doctor reads the value.",
-  "min_spec_version": "0.5.0",
+  "description": "applyTo with its plain value on the next, indented line, which VS Code and YAML both read (consensus panel round 22, Q1.7; #1463).",
+  "min_spec_version": "0.11.0",
   "input": {
     "list_files": true
   },

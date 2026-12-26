@@ -45,8 +45,8 @@ func canaryTextTree() fstest.MapFS {
 		".github/instructions/ts.instructions.md":  {Data: []byte("---\napplyTo: \"src/**\"\n---\n")},
 		".github/instructions/bad.instructions.md": {Data: []byte("---\napplyTo: **/*.ts\n---\n")},
 		".claude/rules/big.md":                     {Data: []byte(strings.Repeat("x", 300))},
-		"GEMINI.md":                                {Data: []byte("---\nsee: [a.md]\n---\n")},
-		"AGENTS.override.md":                       {Data: []byte("# override")},
+		"GEMINI.md":                                {Data: []byte("---\nsee: \"a.md\n---\n")},
+		"AGENTS.override.md":                       {Data: []byte("---\nsee: \"a.md\n---\n")},
 		"node_modules/" + canary + "/keep":         {},
 		"AGENTS.md":                                link("node_modules/" + canary + "/../../.github/instructions/ts.instructions.md"),
 	}

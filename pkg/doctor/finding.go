@@ -40,9 +40,9 @@ type Finding struct {
 	// Remediation says what to do about this occurrence, or that the fix cannot be determined. A custom rule's is cut
 	// as its Problem is.
 	Remediation string `json:"remediation"`
-	// RelatedLocations lists every other location when a finding aggregates several. For a Claude import rule they
-	// are the other paths at which Claude Code loads the same file, and for doctor/broken-reference the other
-	// instruction paths that lead to it: one thing to fix, in path order, at most Limits.MaxRelatedLocations of them.
+	// RelatedLocations lists every other location when a finding aggregates several. For a Claude import rule, or one
+	// about frontmatter, they are the other paths at which the agent loads the same file, and for doctor/broken-reference
+	// the other instruction paths that lead to it: one thing to fix, in path order, at most Limits.MaxRelatedLocations of them.
 	RelatedLocations []Location `json:"related_locations,omitempty"`
 	// RelatedLocationsLeftOut counts the other load paths of the same file past Limits.MaxRelatedLocations, which
 	// RelatedLocations leaves out; 0 when it lists them all. The run stays complete.

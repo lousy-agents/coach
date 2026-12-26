@@ -1,6 +1,6 @@
 {
-  "description": "A lone CR inside an applyTo value. A lone CR does not end a line (OQ-15), so it is a control character in the value: frontmatter-unparsed, reason control_character, at line 2, column 13. The TypeScript doctor reads the value with the CR in it.",
-  "min_spec_version": "0.5.0",
+  "description": "A lone CR inside an applyTo. VS Code and YAML both end the line there; VS Code then leaves out the text after it, and YAML cannot parse it: doctor/ambiguous-copilot-apply-to (consensus panel round 22, Q1.7; #1463).",
+  "min_spec_version": "0.11.0",
   "input": {
     "list_files": true
   },

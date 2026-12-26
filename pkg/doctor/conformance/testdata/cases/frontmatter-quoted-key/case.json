@@ -1,6 +1,6 @@
 {
-  "description": "A quoted key, \"applyTo\". The dialect supports plain keys only: frontmatter-unparsed, reason unsupported_key, at line 2, column 1. The TypeScript doctor reads it as applyTo.",
-  "min_spec_version": "0.5.0",
+  "description": "A quoted key, \"applyTo\", which VS Code and YAML both read (consensus panel round 22, Q1.7; #1463).",
+  "min_spec_version": "0.11.0",
   "input": {
     "list_files": true
   },

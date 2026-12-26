@@ -120,12 +120,12 @@ var _ = Describe("How often a run looks at its context while doctor/broken-refer
 
 	It("counts the frontmatter values it reads", func() {
 		work := func(key string) int {
-			_, steps, err := doctor.RunCountingWork(context.Background(), doctor.Input{FS: agentsTree("---\n"+key+": "+strings.Repeat("a", 256_000)+"\n---\n", nil)})
+			_, steps, err := doctor.RunCountingWork(context.Background(), doctor.Input{FS: agentsTree("---\n"+key+": "+strings.Repeat("a", 60_000)+"\n---\n", nil)})
 			Expect(err).NotTo(HaveOccurred())
 			return steps
 		}
 
-		Expect(work("see")-work("say")).To(BeNumerically(">=", 3*1_000), "parsing the value takes two reads of it, and the rule one more")
+		Expect(work("see")-work("say")).To(BeNumerically(">=", 2*230), "parsing the value takes one read of it, and the rule one more")
 	})
 
 	It("counts a step for each folder a reference is tried from, so a deadline lands in a file that many links share", func() {

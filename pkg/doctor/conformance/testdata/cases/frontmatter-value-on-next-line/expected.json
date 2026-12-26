@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.10.0",
+  "spec_version": "0.11.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -8,10 +8,6 @@
   "incomplete_causes": [
     {
       "code": "check-failed",
-      "count": 1
-    },
-    {
-      "code": "frontmatter-unparsed",
       "count": 1
     }
   ],
@@ -46,16 +42,6 @@
   ],
   "notices": [
     {
-      "code": "frontmatter-unparsed",
-      "path": ".github/instructions/ts.instructions.md",
-      "incomplete": true,
-      "detail": {
-        "reason": "multiline_value",
-        "line": 3,
-        "column": 3
-      }
-    },
-    {
       "code": "check-failed",
       "path": ".github/instructions/ts.instructions.md",
       "incomplete": true,
@@ -72,7 +58,20 @@
     "files": [
       ".github/instructions/ts.instructions.md"
     ],
-    "apply_to": [],
+    "apply_to": [
+      {
+        "path": ".github/instructions/ts.instructions.md",
+        "values": [
+          {
+            "text": "src/**",
+            "truncated": false
+          }
+        ],
+        "values_left_out": 0,
+        "left_out": false
+      }
+    ],
+    "rule_paths": [],
     "edges": []
   },
   "inputs": {
@@ -87,6 +86,7 @@
       "max_edges": 256,
       "max_ignore_bytes": 4194304,
       "max_apply_to_bytes": 1048576,
+      "max_rule_paths_bytes": 1048576,
       "max_related_locations": 16,
       "max_findings_per_rule": 1000,
       "max_references": 100000

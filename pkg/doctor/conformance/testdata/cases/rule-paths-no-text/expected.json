@@ -1,0 +1,77 @@
+{
+  "spec_version": "0.11.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": true,
+  "incomplete_causes": [],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [
+    {
+      "rule_id": "doctor/unread-claude-rule-paths",
+      "rule_version": 1,
+      "id": "doctor/unread-claude-rule-paths:.claude/rules/ts.md:2:1",
+      "fingerprint": "f6b5a4ecf89e7ff0798e9b50abee73fb",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": ".claude/rules/ts.md",
+      "range": {
+        "start_line": 2,
+        "end_line": 2,
+        "start_column": 1,
+        "end_column": 7
+      },
+      "subject": {
+        "text": "paths",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "paths:",
+        "truncated": false
+      },
+      "problem": "The paths key of this rule holds no text, only empty items or what YAML reads as a number, true or false, or keys, and Claude Code takes only text as a pattern, so it ignores paths and loads the rule for every file.",
+      "remediation": "Give paths one or more patterns in double quotes, as in paths: \"src/**/*.ts\". If the rule is meant for every file, remove paths.",
+      "related_locations_left_out": 0
+    }
+  ],
+  "notices": [],
+  "facts": {
+    "agent_files": [
+      ".claude/rules/ts.md"
+    ],
+    "file_count": 1,
+    "files": [
+      ".claude/rules/ts.md"
+    ],
+    "apply_to": [],
+    "rule_paths": [],
+    "edges": []
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304,
+      "max_apply_to_bytes": 1048576,
+      "max_rule_paths_bytes": 1048576,
+      "max_related_locations": 16,
+      "max_findings_per_rule": 1000,
+      "max_references": 100000
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}

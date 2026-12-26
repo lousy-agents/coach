@@ -26,7 +26,7 @@ var _ = Describe("The bytes an apply_to entry is charged (consensus panel round 
 	It("equals what encoding/json writes for it, compactly, over random entries", func() {
 		random := rand.New(rand.NewPCG(11, 22))
 		for range 2000 {
-			fact := doctor.ApplyToFact{Path: randomEntryText(random), Values: []doctor.RepositoryText{},
+			fact := doctor.PathPatterns{Path: randomEntryText(random), Values: []doctor.RepositoryText{},
 				ValuesLeftOut: random.IntN(1000), LeftOut: random.IntN(2) == 0}
 			for range random.IntN(5) {
 				fact.Values = append(fact.Values, doctor.RepositoryText{Text: randomEntryText(random), Truncated: random.IntN(2) == 0})

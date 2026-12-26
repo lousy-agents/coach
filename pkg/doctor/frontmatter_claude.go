@@ -1,0 +1,68 @@
+package doctor
+
+import (
+	"github.com/lousy-agents/coach/pkg/doctor/internal/claudefront"
+	"github.com/lousy-agents/coach/pkg/doctor/internal/yamlblock"
+)
+
+const rulePathsKey = "paths"
+
+// claudeReading is what Claude Code reads from a file's frontmatter: the paths of a rule, and the values of the reference keys
+// of any file. No agent documents how it reads those in other files, so doctor reads them the same way.
+type claudeReading struct {
+	keys       keyReading
+	references []frontmatterString
+}
+
+func readClaudeFrontmatter(text []byte, block claudefront.Block, isRule, withReferences bool, tick func() bool) claudeReading {
+	names := []string{}
+	if isRule {
+		names = append(names, rulePathsKey)
+	}
+	if withReferences {
+		names = append(names, referenceKeys...)
+	}
+	body := text[block.Start:block.End]
+	if !mayGiveKey(body, names) {
+		return claudeReading{}
+	}
+	keys, err := claudefront.Read(body, tick)
+	if err != nil {
+		return claudeReading{keys: unreadKeys(keyFinder{text: text, start: block.Start, end: block.End, tick: tick}, names, isRule, err)}
+	}
+	read := claudeReading{}
+	if isRule {
+		read.keys = readRulePaths(text, block, keys, tick)
+	}
+	if withReferences {
+		read.references = claudeReferences(keys, block.Start, tick)
+	}
+	return read
+}
+
+// claudeReferences returns what the reference keys give, placed in the text that the block starts at start of.
+func claudeReferences(keys claudefront.Keys, start int, tick func() bool) []frontmatterString {
+	var found []frontmatterString
+	for _, name := range referenceKeys {
+		keys.Strings(name, func(value string, at yamlblock.Span) bool {
+			found = append(found, frontmatterString{text: []byte(value), offset: start + at.Start, end: start + at.End})
+			return tick()
+		})
+	}
+	return found
+}
+
+func readRulePaths(text []byte, block claudefront.Block, keys claudefront.Keys, tick func() bool) keyReading {
+	read := keyReading{}
+	keys.Patterns(tick, read.patterns.add)
+	value, found := keys.Value(rulePathsKey)
+	if found && !value.IsNull() && (!value.IsList() || value.HasItems()) {
+		hasText := false
+		keys.Strings(rulePathsKey, func(string, yamlblock.Span) bool { hasText = true; return false })
+		if !hasText && tick() {
+			read.problem = keyFinder{text: text, start: block.Start, end: block.End, tick: tick}.problem(rulePathsKey, keyHasNoText)
+		}
+	}
+	read.patterns.count()
+	return read
+}

@@ -80,6 +80,22 @@ func isStandardLibrary(importPath string) bool {
 	return !strings.Contains(first, ".")
 }
 
+// yamlParserPackage is the one library package that may import a module outside the standard library, and that module
+// (issue #1463).
+const yamlParserPackage, yamlParserModule = "internal/yamlblock", "go.yaml.in/yaml/v4"
+
+// yamlParserSelectors are the only names the library may use of the parser: reading a source with the caller's plugin, and
+// what a node is. Its other options can name a file to read or let a value come from the environment (yaml.OptsYAML).
+var yamlParserSelectors = map[string]bool{
+	"NewLoader": true, "WithPlugin": true, "DepthContext": true, "DepthKindFlow": true, "Node": true, "AliasNode": true, "MappingNode": true, "ScalarNode": true, "SequenceNode": true,
+	"DoubleQuotedStyle": true, "FlowStyle": true, "FoldedStyle": true, "LiteralStyle": true, "SingleQuotedStyle": true, "TaggedStyle": true,
+}
+
+// mayImportModule reports whether the library file rel may import the module path importPath.
+func mayImportModule(rel, importPath string) bool {
+	return path.Dir(rel) == yamlParserPackage && importPath == yamlParserModule
+}
+
 func isOSFSPackage(importPath string) bool {
 	return importPath == osfsImportPath || strings.HasPrefix(importPath, osfsImportPath+"/")
 }

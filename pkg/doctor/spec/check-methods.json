@@ -15,6 +15,10 @@
     {
       "name": "inventory.fileExists",
       "description": "Finds nothing when a file in the tree is one of check_args.paths or lies below one, and otherwise reports check_args.harness once. A path ending in / names a directory. With check_args.match_basename, a path with no / also matches a file of that name at any depth."
+    },
+    {
+      "name": "inventory.frontmatterKey",
+      "description": "Finds each file whose frontmatter writes the key check_args.key, which says which files the file is for, with one of check_args.problems, as check_args.harness reads it: Claude Code the paths of a rule, VS Code the applyTo of a Copilot instruction file. A paths is unparsed, too-long or not-a-mapping when Claude Code reads no key of the file, and no-text when it gives no string. An applyTo is list, mapping or not-read when VS Code reads no string from it, and not-yaml, reads-differ or not-closed when VS Code reads it and a YAML parser would not read the same."
     }
   ]
 }

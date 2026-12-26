@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.10.0",
+  "spec_version": "0.11.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -14,7 +14,7 @@
   "findings": [
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 3,
+      "rule_version": 4,
       "id": "doctor/malformed-claude-import:CLAUDE.md:3:9",
       "fingerprint": "2ec19c12ab9994be4951fe30e1b9bce1",
       "severity": "high",
@@ -42,7 +42,7 @@
     },
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 3,
+      "rule_version": 4,
       "id": "doctor/malformed-claude-import:CLAUDE.md:3:28",
       "fingerprint": "0887839be4e1f435255244628923ca6c",
       "severity": "high",
@@ -70,7 +70,7 @@
     },
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 3,
+      "rule_version": 4,
       "id": "doctor/malformed-claude-import:CLAUDE.md:3:50",
       "fingerprint": "903bc201a704826b7ec3721dca5066cf",
       "severity": "high",
@@ -98,7 +98,7 @@
     },
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 3,
+      "rule_version": 4,
       "id": "doctor/malformed-claude-import:CLAUDE.md:3:69",
       "fingerprint": "84cf69fe1fbe80e34eb96db92c717403",
       "severity": "high",
@@ -126,7 +126,7 @@
     },
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 3,
+      "rule_version": 4,
       "id": "doctor/malformed-claude-import:CLAUDE.md:1:21",
       "fingerprint": "e9db1bbf831cdb32e1d9ed416b602fa2",
       "severity": "low",
@@ -154,7 +154,7 @@
     },
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 3,
+      "rule_version": 4,
       "id": "doctor/malformed-claude-import:CLAUDE.md:1:59",
       "fingerprint": "5024eba1b624315203a489192d546b41",
       "severity": "low",
@@ -182,7 +182,7 @@
     },
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 3,
+      "rule_version": 4,
       "id": "doctor/malformed-claude-import:CLAUDE.md:1:79",
       "fingerprint": "9794a0ad956d718839f8bbf30f401f7c",
       "severity": "low",
@@ -220,6 +220,7 @@
       "src/a.txt"
     ],
     "apply_to": [],
+    "rule_paths": [],
     "edges": [
       {
         "from": "CLAUDE.md",
@@ -347,6 +348,7 @@
       "max_edges": 256,
       "max_ignore_bytes": 4194304,
       "max_apply_to_bytes": 1048576,
+      "max_rule_paths_bytes": 1048576,
       "max_related_locations": 16,
       "max_findings_per_rule": 1000,
       "max_references": 100000

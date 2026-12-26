@@ -83,7 +83,7 @@ var _ = Describe("Text rules for agent files (DR-10)", func() {
 
 			report := runListing(doctor.Input{FS: instructionTree(content)})
 
-			Expect(report.Facts.ApplyTo).To(Equal(applyTo(instructionPath, "a\uFFFDb\uFFFD\uFFFDc")))
+			Expect(report.Facts.ApplyTo).To(Equal(patterns(instructionPath, "a\uFFFDb\uFFFD\uFFFDc")))
 			expectNotices(report, invalidUTF8At(instructionPath, 2, 12), checkFailed(instructionPath))
 			body, err := json.Marshal(report)
 			Expect(err).NotTo(HaveOccurred())
@@ -175,14 +175,14 @@ var _ = Describe("Text rules for agent files (DR-10)", func() {
 	When("an agent file has more than one notice", func() {
 		It("lists invalid-utf8, then frontmatter-unparsed, then check-failed, with agent files in path order", func() {
 			tree := fstest.MapFS{
-				"CLAUDE.md": {Data: []byte("---\nsee: *x\n---\n\xff")},
+				"CLAUDE.md": {Data: []byte("---\nsee: \"x\n---\n\xff")},
 				"AGENTS.md": {Data: []byte("fine")},
 			}
 
 			report := runListing(doctor.Input{FS: tree})
 
 			expectNotices(report, checkFailed("AGENTS.md"), invalidUTF8At("CLAUDE.md", 4, 1),
-				unparsedAt("CLAUDE.md", 2, 6, doctor.ReasonAlias), checkFailed("CLAUDE.md"))
+				unparsedAt("CLAUDE.md", 2, 1, doctor.ReasonInvalidYAML), checkFailed("CLAUDE.md"))
 		})
 	})
 

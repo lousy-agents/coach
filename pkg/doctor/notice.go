@@ -26,14 +26,15 @@ type NoticeDetail struct {
 	Limit string `json:"limit,omitempty"`
 	// Value is that limit's value.
 	Value int64 `json:"value,omitempty"`
-	// Count is how many entries a name-not-utf8 notice stands for, or how many of a custom rule's findings were left
-	// out, on its check-failed notice with reason invalid_finding or its max_findings_per_rule limit-reached notice.
+	// Count is how many entries a name-not-utf8 notice stands for, or how many of a rule's findings were left out, on a
+	// custom rule's check-failed notice with reason invalid_finding or any rule's max_findings_per_rule limit-reached notice.
 	Count int `json:"count,omitempty"`
 	// Line and Column place an invalid-utf8 or frontmatter-unparsed notice in its file: the 1-based line, and the
 	// 1-based byte column within it, counted after a leading UTF-8 BOM is dropped (docs/doctor/spec.md, "Text").
 	Line   int `json:"line,omitempty"`
 	Column int `json:"column,omitempty"`
-	// RuleID names the custom rule a check-failed or max_findings_per_rule limit-reached notice is about, under the key
+	// RuleID names the custom rule a check-failed notice is about, or the rule a max_findings_per_rule limit-reached one
+	// is, under the key
 	// a finding uses, rule_id, so a caller can join the two.
 	RuleID string `json:"rule_id,omitempty"`
 	// Fields names, in byte order, the finding fields whose clause of the custom-finding contract a custom rule's
@@ -41,8 +42,7 @@ type NoticeDetail struct {
 	// problem, range, related_locations, related_locations_left_out, remediation, rule_id, rule_version or severity.
 	// The slice makes Notice a type == cannot compare.
 	Fields []string `json:"fields,omitempty"`
-	// Fix says, in fixed words, how to fix the file, where one fix fits every case of the reason, as quoting does for
-	// a frontmatter-unparsed notice with reason alias.
+	// Fix says, in fixed words, how to fix the file, on a frontmatter-unparsed notice.
 	Fix string `json:"fix,omitempty"`
 	// HarnessLoads marks a notice about a file that a coding agent loads all the same. On a symlink-outside-root notice
 	// it makes the run incomplete, since the run cannot read what the agent does. On an ignored-agent-file notice the
@@ -124,11 +124,12 @@ const (
 	// each invalid byte with U+FFFD only in the strings it copies into the report, so the notice does not mark the run
 	// incomplete. Its detail places the first invalid byte.
 	NoticeInvalidUTF8 NoticeCode = "invalid-utf8"
-	// NoticeFrontmatterUnparsed marks an agent file whose frontmatter does not parse under the library's dialect
-	// (docs/doctor/spec.md, "Frontmatter"). The run reads none of its keys, so the notice marks the run incomplete. Its
-	// detail places the first point that does not parse and gives a reason: not_a_mapping, indentation,
-	// duplicate_key, unsupported_key, document_marker, anchor, alias, tag, not_a_string, multiline_value,
-	// invalid_scalar or control_character.
+	// NoticeFrontmatterUnparsed marks an agent file whose frontmatter holds a key that the run looks for, and from which it
+	// could not read any (docs/doctor/spec.md, "Frontmatter"), so the notice marks the run incomplete. Its detail places the
+	// first such key and says how to fix the file. Reasons: invalid_yaml, not_a_mapping, too_long, too_many_aliases,
+	// too_deep, leading_comma, unsupported_yaml. Where the agent is known to read no key either, a rule or a Copilot
+	// instruction file gets a
+	// finding instead.
 	NoticeFrontmatterUnparsed NoticeCode = "frontmatter-unparsed"
 )
 
@@ -178,36 +179,25 @@ const (
 	// the tree through one.
 	ReasonSymlink NoticeReason = "symlink"
 	// ReasonTooLong: following the link would read more than 4096 bytes of link text, as Linux's PATH_MAX bounds, or, on a
-	// check-failed notice, claudeMdExcludes holds more patterns than the run applies.
+	// check-failed notice, claudeMdExcludes holds more patterns than the run applies, or, on a frontmatter-unparsed one, the
+	// frontmatter is longer than Claude Code reads.
 	ReasonTooLong NoticeReason = "too_long"
-	// ReasonNotAMapping: a line at the frontmatter's left margin is not a key and its colon, or the frontmatter starts
-	// with something other than a key.
+	// ReasonNotAMapping: the frontmatter is valid YAML but not one mapping: a list, text, or several documents.
 	ReasonNotAMapping NoticeReason = "not_a_mapping"
-	// ReasonIndentation: a key line is indented, or a tab indents a value the library reads.
-	ReasonIndentation NoticeReason = "indentation"
-	// ReasonDuplicateKey: a key appears twice at the top of the frontmatter.
-	ReasonDuplicateKey NoticeReason = "duplicate_key"
-	// ReasonUnsupportedKey: a key is quoted, complex (?), the merge key <<, or starts with a character YAML reserves or
-	// does not let a plain key start with.
-	ReasonUnsupportedKey NoticeReason = "unsupported_key"
-	// ReasonDocumentMarker: a ... or % line, or a closing --- line with text after it.
-	ReasonDocumentMarker NoticeReason = "document_marker"
-	// ReasonAnchor, ReasonAlias and ReasonTag: a value the library reads carries an anchor (&), is an alias (*), or
-	// carries a tag (!). An unquoted applyTo: **/*.ts is an alias in YAML, so quote it.
-	ReasonAnchor NoticeReason = "anchor"
-	ReasonAlias  NoticeReason = "alias"
-	ReasonTag    NoticeReason = "tag"
-	// ReasonNotAString: a value the library reads is a mapping, a nested list, a list item that is empty or null, or a
-	// boolean or number.
-	ReasonNotAString NoticeReason = "not_a_string"
-	// ReasonMultilineValue: a value the library reads spans lines, as a block scalar, a folded plain or quoted scalar,
-	// or a flow list left open, does.
-	ReasonMultilineValue NoticeReason = "multiline_value"
-	// ReasonInvalidScalar: a value the library reads is malformed: an unknown escape, text after a closing quote, a
-	// reserved first character, or an empty item in a flow list.
-	ReasonInvalidScalar NoticeReason = "invalid_scalar"
-	// ReasonControlCharacter: a line the library reads holds a control character other than a tab, such as a lone CR.
-	ReasonControlCharacter NoticeReason = "control_character"
+	// ReasonInvalidYAML: the frontmatter is not valid YAML, nor is it with quotes put around the values that need them.
+	ReasonInvalidYAML NoticeReason = "invalid_yaml"
+	// ReasonTooManyAliases: the frontmatter holds more YAML aliases, or aliases in longer text, than Claude Code is known
+	// to read.
+	ReasonTooManyAliases NoticeReason = "too_many_aliases"
+	// ReasonTooDeep: the frontmatter nests lists or mappings more than 1,000 deep, or, in what the YAML parser reads, more than
+	// 16 deep where the innermost is in brackets or braces.
+	ReasonTooDeep NoticeReason = "too_deep"
+	// ReasonLeadingComma: a value in the frontmatter starts with a comma, which Claude Code takes for text and YAML for a
+	// mistake.
+	ReasonLeadingComma NoticeReason = "leading_comma"
+	// ReasonUnsupportedYAML: the frontmatter holds something that the library cannot read, such as a character from U+10F700
+	// to U+10F804, which it needs for its own ends.
+	ReasonUnsupportedYAML NoticeReason = "unsupported_yaml"
 )
 
 // noticeMarksIncomplete gives, per code, whether a notice marks the run incomplete (DR-8): only a notice that can

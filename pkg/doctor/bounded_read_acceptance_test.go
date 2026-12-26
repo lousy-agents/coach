@@ -128,7 +128,7 @@ var _ = Describe("A file whose Stat gets its size wrong (review round 5, R5-M1)"
 		report, err := doctor.Run(context.Background(), doctor.Input{FS: tree})
 
 		Expect(err).NotTo(HaveOccurred())
-		Expect(report.Facts.ApplyTo).To(Equal(applyTo(instructionPath, "src")))
+		Expect(report.Facts.ApplyTo).To(Equal(patterns(instructionPath, "src")))
 	})
 
 	It("allocates for what small files hold, not for the 1 MiB each Stat claims", Serial, func() {

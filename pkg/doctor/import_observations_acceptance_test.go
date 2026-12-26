@@ -14,14 +14,10 @@ import (
 var _ = Describe("which files an instruction file imports, as Claude Code 2.1.358 loaded them (consensus panel round 22)", func() {
 	observed := readObservedImports()
 
-	// Doctor finds where frontmatter ends by its own reader, which #1463 will replace, and Claude Code by a pattern
-	// that ends it at the first ---, even inside a line, and drops the white space after it. And to doctor only a line
-	// feed ends a line (DR-10), where Claude Code ends one at a carriage return alone too.
+	// To doctor only a line feed ends a line (DR-10), where Claude Code ends one at a carriage return alone too.
 	differs := map[string]string{
-		"---\na: b\n---\n    @x.md\n":       "#1463",
-		"---\na: b --- @x.md\n---\n@y.md\n": "#1463",
-		"a\r\r    @x.md\r":                  "DR-10",
-		"```\na\r```\r\n@x.md\n":            "DR-10",
+		"a\r\r    @x.md\r":       "DR-10",
+		"```\na\r```\r\n@x.md\n": "DR-10",
 		// Far from anything people write, and listed in docs/doctor/claude-code-imports.md.
 		"a < b **c *@x.md* > d** e\n":            "emphasis in bold that a > ends",
 		"1.   - a\n    ```\n@x.md\n":             "a fence four columns in, below two items on one line",

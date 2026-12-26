@@ -1,0 +1,13 @@
+{
+  "description": "applyTo as a list with an item to a line. VS Code takes only text there, so it reads no pattern: doctor/unread-copilot-apply-to at the key (consensus panel round 22, Q1.7; #1463).",
+  "min_spec_version": "0.11.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".github/instructions/ts.instructions.md",
+      "content": "---\napplyTo:\n- src\n- lib\n---\n"
+    }
+  ]
+}

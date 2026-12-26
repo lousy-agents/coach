@@ -104,13 +104,17 @@ type Limits struct {
 	// written with no values and left_out set, with one limit-reached notice that marks the run incomplete; the walk
 	// and the checks go on.
 	MaxApplyToBytes int64 `json:"max_apply_to_bytes"`
-	// MaxRelatedLocations is how many other paths at which Claude Code loads the same file one finding lists in
+	// MaxRulePathsBytes is how many bytes facts.rule_paths may hold (1,048,576), counted and cut as MaxApplyToBytes counts
+	// and cuts facts.apply_to.
+	MaxRulePathsBytes int64 `json:"max_rule_paths_bytes"`
+	// MaxRelatedLocations is how many other paths at which an agent loads the same file one finding lists in
 	// related_locations (16). They are ways that one file is reached, not other things to fix, so the rest are counted
 	// in the finding's related_locations_left_out and the run stays complete. The report grows linearly with it. It caps
 	// a custom finding's related_locations the same way.
 	MaxRelatedLocations int `json:"max_related_locations"`
-	// MaxFindingsPerRule is how many findings one custom rule, or doctor/broken-reference, may add to the report
-	// (1,000). The rule's findings that meet the contract are kept in the report's order up to it, and the rest are
+	// MaxFindingsPerRule is how many findings one custom rule, doctor/broken-reference, or a rule about the frontmatter of
+	// rules and Copilot instruction files may add to the report (1,000). The rule's findings that meet the contract are kept
+	// in the report's order up to it, and the rest are
 	// left out with one limit-reached notice that names the rule and counts them, which marks the run incomplete. A
 	// custom finding's RelatedLocations are also cut to MaxRelatedLocations, the rest counted in its
 	// RelatedLocationsLeftOut.

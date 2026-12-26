@@ -53,7 +53,7 @@ func (w *walker) settingsExcludes(real string, ignored bool) []string {
 	w.texts[real] = text
 	if text.err != nil || text.tooLarge {
 		if ignored {
-			w.checkAgentText(claudeSettingsPath, text)
+			w.checkAgentText(walkedFile{path: claudeSettingsPath, real: real}, text)
 		}
 		return nil
 	}

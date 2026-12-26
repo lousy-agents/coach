@@ -9,13 +9,16 @@ import (
 var (
 	severityValues          = setOf(SeverityCritical, SeverityHigh, SeverityMedium, SeverityLow, SeverityInfo)
 	constructValues         = setOf("instruction", "skill", "agent", "subagent", "mcp-server", "plugin", "hook")
-	instructionFormatValues = setOf("claude-md", "agents-md", "copilot-instructions", "copilot-scoped", "copilot-agent")
+	instructionFormatValues = setOf("claude-md", "agents-md", "copilot-instructions", copilotScopedFormat, "copilot-agent")
 	matchKindValues         = setOf(matchExact, matchDirectoryPrefix)
 	edgeTypeValues          = setOf("hard-import", "soft-reference", "glob-binding")
 	// malformedReasonValues leaves out the TypeScript doctor's hard-link, since Phase 1 does not detect hard links.
 	malformedReasonValues = setOf("missing-target", "path-traversal", "home", "absolute", "symlink-outside",
 		"not-regular", "not-text", "too-large", "unreadable", "too-deep")
 )
+
+// copilotScopedFormat is the format of the instruction files that Copilot applies to the files applyTo names.
+const copilotScopedFormat = "copilot-scoped"
 
 const (
 	matchExact           = "exact"

@@ -8,10 +8,7 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-const (
-	dueToChange = "due to change before the first release"
-	issuePage   = "https://github.com/lousy-agents/coach/issues/"
-)
+const issuePage = "https://github.com/lousy-agents/coach/issues/"
 
 // Doctor does not read every instruction file as the agents do yet. Each issue below changes a behavior, so until it is
 // done no page may read as if that behavior were promised.
@@ -31,18 +28,6 @@ var _ = Describe("what the docs say of behavior that differs from the agents'", 
 		Expect(section).To(MatchRegexp(`(?m)^\| ` + behavior + ` \|.*` + issuePage + issue + `\)`))
 	},
 		Entry(nil, "Imports that Claude Code skips although the file is there, .*", "1468"),
-		Entry(nil, "Frontmatter", "1463"),
-	)
-
-	DescribeTable("the page about it says so too, with the issue", func(page, issue string) {
-		found := false
-		for _, paragraph := range strings.Split(read(page), "\n") {
-			found = found || strings.Contains(paragraph, dueToChange) && strings.Contains(paragraph, issuePage+issue)
-		}
-
-		Expect(found).To(BeTrue())
-	},
-		Entry(nil, "spec.md", "1463"),
 	)
 
 	It("the package doc names each and leads to the policy", func() {
@@ -50,7 +35,7 @@ var _ = Describe("what the docs say of behavior that differs from the agents'", 
 		_, section, _ := strings.Cut(pkg.Doc, "\n# What will change before the first release\n")
 		section, _, _ = strings.Cut(section, "\n# ")
 
-		for _, behavior := range []string{"imports that Claude Code skips", "frontmatter", "[compatibility policy]"} {
+		for _, behavior := range []string{"imports that Claude Code skips", "[compatibility policy]"} {
 			Expect(section).To(ContainSubstring(behavior))
 		}
 	})

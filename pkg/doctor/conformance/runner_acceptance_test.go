@@ -177,11 +177,11 @@ var _ = Describe("the conformance runner", func() {
 	When("the library's spec_version is older than the case's min_spec_version", func() {
 		It("fails, naming both versions, rather than reporting a diff", func() {
 			caseDir := plantCase(casesRoot, "future", map[string]string{
-				"case.json":      `{"description": "x", "min_spec_version": "0.11.0"}`,
+				"case.json":      `{"description": "x", "min_spec_version": "0.12.0"}`,
 				"repo/CLAUDE.md": "# Rules\n", "expected.json": uncheckedTreeReport,
 			})
 
-			expectCaseRejected(caseDir, `case "future" needs spec_version 0.11.0 or later, and the library reports 0.10.0`)
+			expectCaseRejected(caseDir, `case "future" needs spec_version 0.12.0 or later, and the library reports 0.11.0`)
 		})
 	})
 

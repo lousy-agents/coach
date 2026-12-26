@@ -91,28 +91,32 @@ type Facts struct {
 	// otherwise; the copy a custom rule gets in RuleInput always lists them. It is empty, not nil, when the caller
 	// asked and the walk admitted none, so its JSON reads [] then and is left out only when it was not asked for.
 	Files []string `json:"files,omitzero"`
-	// ApplyTo records, in path order, one entry for each agent path whose frontmatter gives applyTo a string or a list
-	// of strings, with its values decoded. No rule evaluates them yet. The values are repository data, cut to
-	// documented lengths, and the whole list is bounded by Limits.MaxApplyToBytes (docs/doctor/spec.md,
+	// ApplyTo records, in path order, what VS Code reads as the applyTo of each GitHub Copilot instruction file that
+	// gives one it can read: the text that says which files the instructions are for. The values are repository data,
+	// cut to documented lengths, and the whole list is bounded by Limits.MaxApplyToBytes (docs/doctor/spec.md,
 	// "Frontmatter").
-	ApplyTo []ApplyToFact `json:"apply_to"`
+	ApplyTo []PathPatterns `json:"apply_to"`
+	// RulePaths records, in path order, the patterns that the paths of each .claude/rules file gives, as Claude Code reads
+	// them: split at commas, with braces written out. A rule with no entry here is loaded for every file, or is not
+	// loaded. It is bounded by Limits.MaxRulePathsBytes, as ApplyTo is by its limit.
+	RulePaths []PathPatterns `json:"rule_paths"`
 	// Edges lists the Claude @imports the run followed, in the order it followed them: the import roots, Claude
 	// Code's memory files and the AGENTS.md files it reads by default, in path order, then each hop's imported files. It holds at most Limits.MaxEdges entries
 	// (docs/doctor/spec.md, "Imports").
 	Edges []Edge `json:"edges"`
 }
 
-// ApplyToFact is the applyTo value of the agent file at Path. A link that leads to the same file gives it an entry of
-// its own.
-type ApplyToFact struct {
+// PathPatterns is what the frontmatter of the agent file at Path gives to say which files it is for. A link that leads to
+// the same file gives it an entry of its own.
+type PathPatterns struct {
 	Path string `json:"path"`
-	// Values holds the strings in order, one for a string value and one per item for a list, each decoded, with each
-	// invalid UTF-8 byte replaced with U+FFFD, and cut to 1,024 bytes, which its Truncated marks.
+	// Values holds the strings in order: the one that applyTo gives, or each pattern of a rule's paths. Each invalid
+	// UTF-8 byte is replaced with U+FFFD, and each is cut to 1,024 bytes, which its Truncated marks.
 	Values []RepositoryText `json:"values"`
 	// ValuesLeftOut counts the values after the 100th, which the report leaves out.
 	ValuesLeftOut int `json:"values_left_out"`
-	// LeftOut is true when the entry would take apply_to past Limits.MaxApplyToBytes: Values is then empty, and the
-	// run is incomplete.
+	// LeftOut is true when the entry would take its list past its limit, Limits.MaxApplyToBytes or
+	// Limits.MaxRulePathsBytes: Values is then empty, and the run is incomplete.
 	LeftOut bool `json:"left_out"`
 }
 

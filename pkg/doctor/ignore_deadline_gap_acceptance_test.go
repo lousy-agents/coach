@@ -3,6 +3,7 @@ package doctor_test
 import (
 	"context"
 	"runtime"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -22,9 +23,10 @@ type gapContext struct {
 	longest *time.Duration
 }
 
-// newGapContext collects garbage first, so a mark phase the spec's own setup started is not timed as the run's
-// (#1409), then starts the clock.
+// newGapContext collects garbage and then keeps the collector off until the spec ends, so that no mark phase, which stops
+// the run for as long as a slow machine takes for it, is timed as the run's own (#1409). Then it starts the clock.
 func newGapContext() gapContext {
+	DeferCleanup(debug.SetGCPercent, debug.SetGCPercent(-1))
 	runtime.GC()
 	now := time.Now()
 	return gapContext{Context: context.Background(), mu: &sync.Mutex{}, last: &now, longest: new(time.Duration)}

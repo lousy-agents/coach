@@ -22,6 +22,12 @@ func offAllowlist(rel, path string) string {
 	return rel + ` imports "` + path + `", which is not on its package's standard-library allowlist`
 }
 
+const yamlParser = yamlParserModule
+
+func notInStandardLibrary(rel, path string) string {
+	return rel + ` imports "` + path + `", which is not in the standard library`
+}
+
 func expectGuardReports(rel, source, want string) {
 	dir := GinkgoT().TempDir()
 	plantFile(dir, rel, source)
@@ -271,6 +277,41 @@ var _ = Describe("the library's import guard", func() {
 			Entry("a package under a dot directory", "planted.go", importing("doctor", libraryImportPath+"/rules/.cache"), `planted.go imports "`+libraryImportPath+`/rules/.cache", whose directory the guard does not scan`),
 			Entry("a package under osfs", "planted.go", importing("doctor", osfsImportPath+"/disk"), `planted.go imports "`+osfsImportPath+`/disk", which only callers may import`),
 		)
+	})
+
+	When("a file imports the YAML parser, or a part of it (issue #1463)", func() {
+		DescribeTable("reports it anywhere but in the package that wraps it", expectGuardReports,
+			Entry("the library itself", "planted.go", importing("doctor", yamlParser), notInStandardLibrary("planted.go", yamlParser)),
+			Entry("a part of the parser", "planted.go", importing("doctor", yamlParser+"/plugin/loaderlimits"), notInStandardLibrary("planted.go", yamlParser+"/plugin/loaderlimits")),
+			Entry("another internal package", "internal/planted/planted.go", importing("planted", yamlParser), notInStandardLibrary("internal/planted/planted.go", yamlParser)),
+			Entry("a package below the one that wraps it", "internal/yamlblock/more/planted.go", importing("more", yamlParser), notInStandardLibrary("internal/yamlblock/more/planted.go", yamlParser)),
+			Entry("osfs", "osfs/planted.go", importing("osfs", yamlParser), notInStandardLibrary("osfs/planted.go", yamlParser)),
+		)
+
+		It("lets the package that wraps it import the parser", func() {
+			expectGuardSilent("internal/yamlblock/planted.go", importing("yamlblock", yamlParser))
+		})
+
+		DescribeTable("reports a use of the parser that is not on the list, such as options that can read a file or the environment",
+			func(imported, use, name string) {
+				expectGuardReports("internal/yamlblock/planted.go", "package yamlblock\nimport "+imported+"\nvar _ = "+use+"\n", "internal/yamlblock/planted.go "+name)
+			},
+			Entry("OptsYAML", `"`+yamlParser+`"`, "yaml.OptsYAML", "uses "+yamlParser+".OptsYAML, which the library may not use"),
+			Entry("OptsYAML, under another name", `y "`+yamlParser+`"`, "y.OptsYAML", "uses "+yamlParser+".OptsYAML, which the library may not use"),
+			Entry("Unmarshal", `"`+yamlParser+`"`, "yaml.Unmarshal", "uses "+yamlParser+".Unmarshal, which the library may not use"),
+			Entry("a dot import, which hides what is used", `. "`+yamlParser+`"`, "OptsYAML", `dot-imports "`+yamlParser+`", which would hide a banned use`),
+		)
+
+		DescribeTable("reports any other module, or any other part of the parser, there too", func(module string) {
+			expectGuardReports("internal/yamlblock/planted.go", importing("yamlblock", module), notInStandardLibrary("internal/yamlblock/planted.go", module))
+		},
+			Entry(nil, "go.yaml.in/yaml/v3"), Entry(nil, "gopkg.in/yaml.v3"), Entry(nil, yamlParser+"/plugin/loaderlimits"), Entry(nil, yamlParser+"x"),
+			Entry(nil, "github.com/onsi/gomega"),
+		)
+
+		It("holds the package that wraps it to the library's other rules", func() {
+			expectGuardReports("internal/yamlblock/planted.go", importing("yamlblock", "os"), offAllowlist("internal/yamlblock/planted.go", "os"))
+		})
 	})
 
 	When("osfs breaks a rule that holds for it too", func() {

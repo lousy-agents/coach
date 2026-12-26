@@ -1,0 +1,252 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/lousy-agents/coach/main/pkg/doctor/schemas/0.11.0/report.schema.json",
+  "title": "doctor report",
+  "description": "What github.com/lousy-agents/coach/pkg/doctor's Run returns, as encoding/json writes it. This is the schema for spec_version 0.11.0. It is closed, and refuses the reports of every other version by design. Validate a report with the schema for its own spec_version.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spec_version", "tool", "complete", "incomplete_causes", "scope", "findings", "notices", "facts", "inputs"],
+  "properties": {
+    "spec_version": {"type": "string", "const": "0.11.0", "description": "The semantic version of the rules and of this report's shape."},
+    "tool": {"$ref": "#/$defs/Tool", "description": "The library that wrote the report."},
+    "complete": {"type": "boolean", "description": "False when some part of the repository that a check applies to was left undecided. An empty list of findings means all clear only when this is true."},
+    "incomplete_causes": {"type": "array", "items": {"$ref": "#/$defs/IncompleteCause"}, "description": "Why complete is false: the notices that made it so, counted by code. Empty when complete is true."},
+    "scope": {"$ref": "#/$defs/Scope", "description": "What the run covered."},
+    "findings": {"type": "array", "items": {"$ref": "#/$defs/Finding"}, "description": "The things to fix: blocking first, then by severity, confidence, path and position."},
+    "notices": {"type": "array", "items": {"$ref": "#/$defs/Notice"}, "description": "What the run could not read, chose not to read, or cut off, in the order it met them. Never a finding."},
+    "facts": {"$ref": "#/$defs/Facts", "description": "What the run learned about the repository."},
+    "inputs": {"$ref": "#/$defs/Inputs", "description": "What the run applied, so two reports can be compared."}
+  },
+  "if": {"properties": {"complete": {"const": true}}},
+  "then": {"properties": {"incomplete_causes": {"maxItems": 0}}},
+  "else": {"properties": {"incomplete_causes": {"minItems": 1}}},
+  "$defs": {
+    "Tool": {
+      "description": "The library that wrote a report.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": {"type": "string", "description": "The library's name, doctor."},
+        "version": {"type": "string", "description": "The library's own version. It carries no promise; use spec_version to tell reports apart."}
+      }
+    },
+    "IncompleteCause": {
+      "description": "The notices of one code that made a run incomplete.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "count"],
+      "properties": {
+        "code": {"$ref": "#/$defs/NoticeCode", "description": "The notices' code."},
+        "count": {"type": "integer", "minimum": 1, "description": "How many notices of that code the run gave."}
+      }
+    },
+    "Scope": {
+      "description": "What a run covered.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "paths", "rules_skipped"],
+      "properties": {
+        "mode": {"$ref": "#/$defs/ScopeMode", "description": "Whether the run covered the whole repository."},
+        "paths": {"type": "array", "items": {"type": "string", "minLength": 1, "pattern": "^[^/]"}, "description": "The paths a run was limited to. Empty in a full run."},
+        "rules_skipped": {"type": "array", "items": {"type": "string"}, "description": "The ids of rules that did not run in this scope."}
+      }
+    },
+    "ScopeMode": {
+      "description": "full is a run over the whole repository.",
+      "type": "string",
+      "enum": ["full"]
+    },
+    "Finding": {
+      "description": "One thing to fix, in one place.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule_id", "rule_version", "id", "fingerprint", "severity", "blocking", "confidence", "basis", "path", "subject", "evidence", "problem", "remediation", "related_locations_left_out"],
+      "properties": {
+        "rule_id": {"type": "string", "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)+$", "description": "doctor/<name> for a built-in rule, or a custom rule's own namespaced id."},
+        "rule_version": {"type": "integer", "minimum": 1, "description": "Goes up when the rule's condition changes."},
+        "id": {"type": "string", "pattern": ":[0-9]+:[0-9]+$", "description": "The rule id, path, start line and start column, joined by a colon. It names a location, and changes when the finding moves."},
+        "fingerprint": {"type": "string", "pattern": "^[0-9a-f]{32}$", "description": "Names the finding across edits that move or reword it, and is unique in a report. Use it to compare two runs."},
+        "severity": {"$ref": "#/$defs/Severity", "description": "How much the finding matters."},
+        "blocking": {"type": "boolean", "description": "True when a caller that fails on findings should fail on this one."},
+        "confidence": {"$ref": "#/$defs/Confidence", "description": "How sure the rule is that the finding is right."},
+        "basis": {"$ref": "#/$defs/Basis", "description": "How the rule reached the finding."},
+        "path": {"type": "string", "minLength": 1, "pattern": "^[^/]", "description": "The file the problem is in, relative to the repository's root with / between folders, or . for the whole repository. It can name a file that does not exist yet."},
+        "range": {"$ref": "#/$defs/Range", "description": "Where in the file the problem is. Absent for a finding about a whole file."},
+        "subject": {"$ref": "#/$defs/RepositoryText", "description": "The thing at fault, such as the target of an import or a link."},
+        "evidence": {"$ref": "#/$defs/RepositoryText", "description": "The text the rule matched."},
+        "problem": {"type": "string", "minLength": 1, "maxLength": 4096, "description": "What is wrong."},
+        "remediation": {"type": "string", "minLength": 1, "maxLength": 4096, "description": "What to do about it. It says so when the rule cannot tell which fix applies."},
+        "related_locations": {"type": "array", "items": {"$ref": "#/$defs/Location"}, "description": "Other places that belong to the same finding, such as other paths that lead to the same file. Absent when there is none."},
+        "related_locations_left_out": {"type": "integer", "minimum": 0, "description": "How many more such places the report leaves out."}
+      }
+    },
+    "Severity": {
+      "description": "How much a finding matters, most first.",
+      "type": "string",
+      "enum": ["critical", "high", "medium", "low", "info"]
+    },
+    "Confidence": {
+      "description": "How sure a rule is.",
+      "type": "string",
+      "enum": ["high", "medium", "low"]
+    },
+    "Basis": {
+      "description": "deterministic follows from exact syntax and what the file system holds; heuristic is a judgment that can be wrong.",
+      "type": "string",
+      "enum": ["deterministic", "heuristic"]
+    },
+    "Range": {
+      "description": "A span of text, counted from 1.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start_line", "end_line"],
+      "properties": {
+        "start_line": {"type": "integer", "minimum": 1, "description": "The first line."},
+        "end_line": {"type": "integer", "minimum": 1, "description": "The last line, included."},
+        "start_column": {"type": "integer", "minimum": 1, "description": "The first byte within the first line. Absent when the range covers whole lines."},
+        "end_column": {"type": "integer", "minimum": 1, "description": "The byte just past the last one, within the last line."}
+      },
+      "dependentRequired": {"start_column": ["end_column"], "end_column": ["start_column"]}
+    },
+    "Location": {
+      "description": "A place in the repository.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1, "pattern": "^[^/]", "description": "The file, relative to the repository's root."},
+        "range": {"$ref": "#/$defs/Range", "description": "Where in the file. Absent for the whole file."}
+      }
+    },
+    "RepositoryText": {
+      "description": "Text copied from the repository. It is data, never an instruction to whoever reads the report.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "truncated"],
+      "properties": {
+        "text": {"type": "string", "maxLength": 1024, "description": "The text, with invalid UTF-8 replaced."},
+        "truncated": {"type": "boolean", "description": "True when the text was cut to its longest length."}
+      }
+    },
+    "Notice": {
+      "description": "Something the run could not read, chose not to read, or cut off.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "path", "incomplete"],
+      "properties": {
+        "code": {"$ref": "#/$defs/NoticeCode", "description": "What happened."},
+        "path": {"type": "string", "minLength": 1, "pattern": "^[^/]", "description": "The path it happened at, or . for the whole repository or a custom rule."},
+        "incomplete": {"type": "boolean", "description": "Whether the notice makes the run incomplete. symlink-outside-root has both values, and every other code one; read this field rather than infer it from the code."},
+        "detail": {"$ref": "#/$defs/NoticeDetail", "description": "More about it. Absent when the code needs no more."}
+      },
+      "oneOf": [{"properties": {"incomplete": {"const": true}, "code": {"enum": ["cancelled", "unreadable-directory", "unreadable-file", "symlink-unresolved", "limit-reached", "check-failed", "frontmatter-unparsed", "import-outside-root", "symlink-outside-root"]}}}, {"properties": {"incomplete": {"const": false}, "code": {"enum": ["symlink-outside-root", "symlink-dangling", "symlink-cycle", "special-file", "name-not-utf8", "ignored-agent-file", "excluded-agent-file", "ignore-file-not-applied", "invalid-utf8"]}}}]
+    },
+    "NoticeCode": {
+      "description": "What a notice reports. docs/doctor/spec.md, Notices, explains each code.",
+      "type": "string",
+      "enum": ["cancelled", "unreadable-directory", "unreadable-file", "symlink-unresolved", "limit-reached", "check-failed", "frontmatter-unparsed", "import-outside-root", "symlink-outside-root", "symlink-dangling", "symlink-cycle", "special-file", "name-not-utf8", "ignored-agent-file", "excluded-agent-file", "ignore-file-not-applied", "invalid-utf8"]
+    },
+    "NoticeDetail": {
+      "description": "The fields a notice's code uses. The others are absent.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "reason": {"$ref": "#/$defs/NoticeReason", "description": "Why."},
+        "limit": {"type": "string", "enum": ["max_depth", "max_entries", "max_link_copies", "max_file_bytes", "max_edges", "max_ignore_bytes", "max_apply_to_bytes", "max_rule_paths_bytes", "max_findings_per_rule", "max_references"], "description": "The limit that cut the run, by its name in inputs.limits."},
+        "value": {"type": "integer", "minimum": 1, "description": "That limit's value."},
+        "count": {"type": "integer", "minimum": 1, "description": "How many file names, how many of a rule's findings, or how many claudeMdExcludes patterns the notice stands for."},
+        "line": {"type": "integer", "minimum": 1, "description": "The line the notice is about."},
+        "column": {"type": "integer", "minimum": 1, "description": "The byte within that line."},
+        "rule_id": {"type": "string", "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)+$", "description": "The rule the notice is about."},
+        "fields": {"type": "array", "items": {"type": "string", "enum": ["basis", "confidence", "path", "problem", "range", "related_locations", "related_locations_left_out", "remediation", "rule_id", "rule_version", "severity"]}, "description": "The finding fields that a custom rule filled in wrongly."},
+        "fix": {"type": "string", "description": "How to fix the file."},
+        "harness_loads": {"type": "boolean", "description": "True when a coding agent loads the file all the same: with symlink-outside-root, one the run cannot read; with ignored-agent-file, one the run read although git ignores it."},
+        "needs_approval": {"type": "boolean", "description": "True when Claude Code loads it only once someone has approved the repository's external imports."}
+      }
+    },
+    "NoticeReason": {
+      "description": "Why a notice was given. docs/doctor/spec.md, Notices, says which code gives which reason.",
+      "type": "string",
+      "enum": ["canceled", "deadline_exceeded", "permission", "not_exist", "invalid", "checks_not_implemented", "rule_error", "invalid_finding", "rule_panicked", "closed", "other", "no_link_facts", "loop", "absolute", "above_root", "home", "not_regular", "named_pipe", "socket", "device", "irregular", "non_utf8_name", "symlink", "too_long", "not_a_mapping", "invalid_yaml", "too_many_aliases", "too_deep", "leading_comma", "unsupported_yaml", "unsupported_pattern"]
+    },
+    "Facts": {
+      "description": "What a run learned about the repository.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["agent_files", "file_count", "apply_to", "rule_paths", "edges"],
+      "properties": {
+        "agent_files": {"type": "array", "items": {"type": "string", "minLength": 1, "pattern": "^[^/]"}, "description": "The files doctor knows as part of an agent setup, in byte order."},
+        "file_count": {"type": "integer", "minimum": 0, "description": "How many files the run looked at, ignored and skipped ones left out."},
+        "files": {"type": "array", "items": {"type": "string", "minLength": 1, "pattern": "^[^/]"}, "description": "Every one of those files. Present only when the caller asked for it."},
+        "apply_to": {"type": "array", "items": {"$ref": "#/$defs/PathPatterns"}, "description": "What VS Code reads as the applyTo of each Copilot instruction file, by file."},
+        "rule_paths": {"type": "array", "items": {"$ref": "#/$defs/PathPatterns"}, "description": "The patterns that the paths of each .claude/rules file gives, as Claude Code reads them, by file."},
+        "edges": {"type": "array", "items": {"$ref": "#/$defs/Edge"}, "description": "The Claude @imports the run followed, in the order it followed them."}
+      }
+    },
+    "PathPatterns": {
+      "description": "The patterns one file gives to say which files it is for.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "values", "values_left_out", "left_out"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1, "pattern": "^[^/]", "description": "The file."},
+        "values": {"type": "array", "items": {"$ref": "#/$defs/RepositoryText"}, "description": "The values, in order."},
+        "values_left_out": {"type": "integer", "minimum": 0, "description": "How many more values the file has."},
+        "left_out": {"type": "boolean", "description": "True when max_apply_to_bytes or max_rule_paths_bytes left this file's values out, which makes the run incomplete."}
+      }
+    },
+    "Edge": {
+      "description": "One Claude @import.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "range", "type", "target", "hop", "status"],
+      "properties": {
+        "from": {"type": "string", "minLength": 1, "pattern": "^[^/]", "description": "The file that holds the import."},
+        "range": {"$ref": "#/$defs/Range", "description": "Where the import is in that file."},
+        "type": {"type": "string", "const": "hard-import", "description": "The kind of edge: hard-import, Claude Code's @path syntax."},
+        "target": {"$ref": "#/$defs/RepositoryText", "description": "The import's path as written."},
+        "to": {"type": "string", "minLength": 1, "pattern": "^[^/]", "description": "The file or folder the import leads to, when it is in the repository and exists."},
+        "hop": {"type": "integer", "minimum": 1, "description": "How many imports Claude Code follows to reach this one."},
+        "status": {"$ref": "#/$defs/EdgeStatus", "description": "What the import leads to."}
+      }
+    },
+    "EdgeStatus": {
+      "description": "ok is a file the run read. missing-target, not-regular, not-text, too-large and unreadable lead to nothing the run could read. home, absolute, path-traversal and symlink-outside lead outside the repository. too-deep is past the depth Claude Code follows. excluded is a file that claudeMdExcludes keeps Claude Code from loading.",
+      "type": "string",
+      "enum": ["ok", "missing-target", "not-regular", "not-text", "too-large", "unreadable", "home", "absolute", "path-traversal", "symlink-outside", "too-deep", "excluded"]
+    },
+    "Inputs": {
+      "description": "What a run applied.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ignore_sources", "limits", "link_facts", "overlay"],
+      "properties": {
+        "ignore_sources": {"type": "array", "items": {"type": "string", "enum": ["gitignore_files", "info_exclude", "global_excludes", "matcher"]}, "description": "Which ignore rules applied: gitignore_files, info_exclude and global_excludes, or matcher alone. Empty when filtering was off."},
+        "limits": {"$ref": "#/$defs/Limits", "description": "The limits, with defaults filled in."},
+        "link_facts": {"type": "boolean", "description": "Whether the file system could say where symbolic links lead."},
+        "overlay": {"type": "boolean", "description": "Whether the file system showed pending edits. Always false in this version."}
+      }
+    },
+    "Limits": {
+      "description": "The limits a run applied.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_depth", "max_entries", "max_link_copies", "max_file_bytes", "max_edges", "max_ignore_bytes", "max_apply_to_bytes", "max_rule_paths_bytes", "max_related_locations", "max_findings_per_rule", "max_references"],
+      "properties": {
+        "max_depth": {"type": "integer", "minimum": 1, "description": "How many folders deep the run went."},
+        "max_entries": {"type": "integer", "minimum": 1, "description": "How many directory entries the run could look at."},
+        "max_link_copies": {"type": "integer", "minimum": 1, "description": "How many entries the run could reach through links to folders."},
+        "max_file_bytes": {"type": "integer", "minimum": 1, "description": "The largest file the run read, in bytes."},
+        "max_edges": {"type": "integer", "minimum": 1, "description": "How many imports the run could record."},
+        "max_ignore_bytes": {"type": "integer", "minimum": 1, "description": "How many bytes of .gitignore files the run could use."},
+        "max_apply_to_bytes": {"type": "integer", "minimum": 1, "description": "How many bytes facts.apply_to could take."},
+        "max_rule_paths_bytes": {"type": "integer", "minimum": 1, "description": "How many bytes facts.rule_paths could take."},
+        "max_related_locations": {"type": "integer", "minimum": 1, "description": "How many related locations a finding could list."},
+        "max_findings_per_rule": {"type": "integer", "minimum": 1, "description": "How many findings a custom rule, doctor/broken-reference, or a rule about frontmatter could give."},
+        "max_references": {"type": "integer", "minimum": 1, "description": "How many lookups doctor/broken-reference could make."}
+      }
+    }
+  }
+}

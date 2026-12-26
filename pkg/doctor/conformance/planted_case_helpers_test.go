@@ -51,7 +51,7 @@ var uncheckedTreeReport = walkedTreeReport([]string{"CLAUDE.md"})
 
 // emptyTreeReport is the report, as the runner encodes it, of an empty tree.
 const emptyTreeReport = `{
-  "spec_version": "0.10.0",
+  "spec_version": "0.11.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -69,6 +69,7 @@ const emptyTreeReport = `{
     "agent_files": [],
     "file_count": 0,
     "apply_to": [],
+    "rule_paths": [],
     "edges": []
   },
   "inputs": {
@@ -83,6 +84,7 @@ const emptyTreeReport = `{
       "max_edges": 256,
       "max_ignore_bytes": 4194304,
       "max_apply_to_bytes": 1048576,
+      "max_rule_paths_bytes": 1048576,
       "max_related_locations": 16,
       "max_findings_per_rule": 1000,
       "max_references": 100000
@@ -101,13 +103,13 @@ func walkedTreeReport(files []string, notices ...doctor.Notice) string {
 	notices = withoutClaudePlaceholders(notices)
 	causes := incompleteCauses(notices)
 	report := doctor.Report{
-		SpecVersion: "0.10.0", Tool: doctor.Tool{Name: "doctor", Version: "0.1.0"},
+		SpecVersion: "0.11.0", Tool: doctor.Tool{Name: "doctor", Version: "0.1.0"},
 		Complete: len(causes) == 0, IncompleteCauses: causes,
 		Scope:    doctor.Scope{Mode: doctor.ScopeFull, Paths: []string{}, RulesSkipped: []string{}},
-		Findings: []doctor.Finding{}, Notices: append([]doctor.Notice{}, notices...), Facts: doctor.Facts{AgentFiles: plantedAgentFiles(files), FileCount: len(files), ApplyTo: []doctor.ApplyToFact{}, Edges: []doctor.Edge{}},
+		Findings: []doctor.Finding{}, Notices: append([]doctor.Notice{}, notices...), Facts: doctor.Facts{AgentFiles: plantedAgentFiles(files), FileCount: len(files), ApplyTo: []doctor.PathPatterns{}, RulePaths: []doctor.PathPatterns{}, Edges: []doctor.Edge{}},
 		Inputs: doctor.Inputs{
 			IgnoreSources: []string{"gitignore_files"},
-			Limits:        doctor.Limits{MaxDepth: 10, MaxEntries: 200000, MaxLinkCopies: 5000, MaxFileBytes: 1048576, MaxEdges: 256, MaxIgnoreBytes: 4194304, MaxApplyToBytes: 1048576, MaxRelatedLocations: 16, MaxFindingsPerRule: 1000, MaxReferences: 100_000},
+			Limits:        doctor.Limits{MaxDepth: 10, MaxEntries: 200000, MaxLinkCopies: 5000, MaxFileBytes: 1048576, MaxEdges: 256, MaxIgnoreBytes: 4194304, MaxApplyToBytes: 1048576, MaxRulePathsBytes: 1048576, MaxRelatedLocations: 16, MaxFindingsPerRule: 1000, MaxReferences: 100_000},
 			LinkFacts:     true,
 		},
 	}
