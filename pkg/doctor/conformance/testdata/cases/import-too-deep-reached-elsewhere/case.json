@@ -1,6 +1,6 @@
 {
-  "description": "A five-hop chain whose last import names docs/two.md, which CLAUDE.md also imports directly at hop 1. The fifth-hop import is recorded in facts.edges as too-deep, but its file is reached within four hops by the other route, so Claude Code loads its content and there is no doctor/too-deep-claude-import finding (consensus panel round 12, Q23). The too-deep edge names docs/two.md in to, so an agent can see which file another route reaches (review round 1, L8).",
-  "min_spec_version": "0.6.0",
+  "description": "CLAUDE.md imports docs/one.md, the start of a chain, and then docs/two.md, the second file in it. Claude Code goes down the chain first and reads each file once, so docs/two.md, met at the second level, is not read again from CLAUDE.md, and docs/five.md, at the fifth level, is never loaded: it blocks. Until spec 0.9.0 the shorter way counted and there was no finding (consensus panel round 23, Q4, which corrects round 12, Q23; Claude Code 2.1.358).",
+  "min_spec_version": "0.9.0",
   "input": {
     "list_files": true
   }

@@ -30,18 +30,14 @@ var _ = Describe("what the docs say of behavior that differs from the agents'", 
 
 		Expect(section).To(MatchRegexp(`(?m)^\| ` + behavior + ` \|.*` + issuePage + issue + `\)`))
 	},
-		Entry(nil, "Imports in list items and sentences", "1422"),
-		Entry(nil, "Imports after four spaces or a tab", "1460"),
-		Entry(nil, "Imports in HTML comments", "1460"),
-		Entry(nil, "Imports in other HTML", "1460"),
-		Entry(nil, "Imports with a `#section`", "1422"),
-		Entry(nil, "Imports with a comma or full stop after them", "1422"),
 		Entry(nil, "Imports of a file outside the repository", "1462"),
 		Entry(nil, "An `AGENTS.md` with nothing else for Claude Code", "1462"),
 		Entry(nil, "Files that git ignores", "1462"),
 		Entry(nil, "An instruction file that is a link out of the repository", "1462"),
 		Entry(nil, "`claudeMdExcludes`", "1462"),
-		Entry(nil, "Imports past the fourth level", "1422"),
+		Entry(nil, "The order Claude Code reads memory files in", "1462"),
+		Entry(nil, "A path alias such as `@/components/ui/button.tsx`", "1462"),
+		Entry(nil, "Imports that Claude Code skips although the file is there, .*", "1468"),
 		Entry(nil, "Frontmatter", "1463"),
 	)
 
@@ -53,17 +49,10 @@ var _ = Describe("what the docs say of behavior that differs from the agents'", 
 
 		Expect(found).To(BeTrue())
 	},
-		Entry(nil, "rules/malformed-claude-import.md", "1422"),
-		Entry(nil, "rules/malformed-claude-import.md", "1460"),
 		Entry(nil, "rules/malformed-claude-import.md", "1462"),
-		Entry(nil, "rules/external-claude-import.md", "1422"),
 		Entry(nil, "rules/external-claude-import.md", "1462"),
-		Entry(nil, "rules/too-deep-claude-import.md", "1422"),
-		Entry(nil, "rules/unread-claude-import.md", "1422"),
 		Entry(nil, "rules/missing-agents-md.md", "1462"),
 		Entry(nil, "rules/missing-claude-md.md", "1462"),
-		Entry(nil, "spec.md", "1422"),
-		Entry(nil, "spec.md", "1460"),
 		Entry(nil, "spec.md", "1462"),
 		Entry(nil, "spec.md", "1463"),
 	)
@@ -73,9 +62,8 @@ var _ = Describe("what the docs say of behavior that differs from the agents'", 
 		_, section, _ := strings.Cut(pkg.Doc, "\n# What will change before the first release\n")
 		section, _, _ = strings.Cut(section, "\n# ")
 
-		for _, behavior := range []string{"list item", "comment", "other HTML", "four spaces", "#section", "comma", "AGENTS.md",
-			".gitignore", "link to a place outside", "import of a file outside", "claudeMdExcludes", "four levels", "frontmatter",
-			"[compatibility policy]"} {
+		for _, behavior := range []string{"AGENTS.md", ".gitignore", "link to a place outside", "import of a file outside",
+			"claudeMdExcludes", "frontmatter", "[compatibility policy]"} {
 			Expect(section).To(ContainSubstring(behavior))
 		}
 	})

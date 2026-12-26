@@ -47,13 +47,18 @@ var confidenceAndBasis = regexp.MustCompile("`([a-z]+)`, with basis `([a-z]+)`")
 
 // entryConfidences are the pairs of confidence and basis in an entry's Confidence row.
 func entryConfidences(entry string) []string {
-	_, row, _ := strings.Cut(entry, "\n| Confidence | ")
-	row, _, _ = strings.Cut(row, "\n")
 	var pairs []string
-	for _, match := range confidenceAndBasis.FindAllStringSubmatch(row, -1) {
+	for _, match := range confidenceAndBasis.FindAllStringSubmatch(entryRow(entry, "Confidence"), -1) {
 		pairs = append(pairs, match[1]+" "+match[2])
 	}
 	return pairs
+}
+
+// entryRow is what an entry's table says of name.
+func entryRow(entry, name string) string {
+	_, row, _ := strings.Cut(entry, "\n| "+name+" | ")
+	row, _, _ = strings.Cut(row, "\n")
+	return row
 }
 
 func confidencesOf(report doctor.Report, id string) []string {

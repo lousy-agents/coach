@@ -1,0 +1,216 @@
+{
+  "spec_version": "0.9.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": true,
+  "incomplete_causes": [],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [
+    {
+      "rule_id": "doctor/malformed-claude-import",
+      "rule_version": 2,
+      "id": "doctor/malformed-claude-import:CLAUDE.md:1:45",
+      "fingerprint": "62dc66a5c92f4f15e21893fb8a282f90",
+      "severity": "high",
+      "blocking": true,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 1,
+        "end_line": 1,
+        "start_column": 45,
+        "end_column": 59
+      },
+      "subject": {
+        "text": "docs/gone.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@docs/gone.md.",
+        "truncated": false
+      },
+      "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
+      "remediation": "If it is meant to load instructions, change it to name the file that holds them; a relative path is read from the folder of the file that holds the import. Do not create a file only to clear this finding. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/malformed-claude-import",
+      "rule_version": 2,
+      "id": "doctor/malformed-claude-import:CLAUDE.md:2:16",
+      "fingerprint": "a5eee46cd77c2007b002e12ca4375e15",
+      "severity": "high",
+      "blocking": true,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 2,
+        "end_line": 2,
+        "start_column": 16,
+        "end_column": 30
+      },
+      "subject": {
+        "text": "package.json,",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@package.json,",
+        "truncated": false
+      },
+      "problem": "The file is there, but Claude Code reads the punctuation right after this @import as part of the file's name, so it loads nothing. Claude Code drops trailing punctuation only after a name that ends in .md, and letters such as 's and marks such as 。 break the name even then.",
+      "remediation": "To load it, put the import on its own line, or put a space right after the path. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/malformed-claude-import",
+      "rule_version": 2,
+      "id": "doctor/malformed-claude-import:CLAUDE.md:2:46",
+      "fingerprint": "b214712cd4be72e9d2b1c66700e6e893",
+      "severity": "high",
+      "blocking": true,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 2,
+        "end_line": 2,
+        "start_column": 46,
+        "end_column": 57
+      },
+      "subject": {
+        "text": "data.json;",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@data.json;",
+        "truncated": false
+      },
+      "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
+      "remediation": "If it is meant to load instructions, change it to name the file that holds them; a relative path is read from the folder of the file that holds the import. Do not create a file only to clear this finding. Put a space right after the path too, before any mark. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
+      "related_locations_left_out": 0
+    }
+  ],
+  "notices": [],
+  "facts": {
+    "agent_files": [
+      "CLAUDE.md"
+    ],
+    "file_count": 3,
+    "files": [
+      "CLAUDE.md",
+      "docs/a.md",
+      "package.json"
+    ],
+    "apply_to": [],
+    "edges": [
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 6,
+          "end_column": 17
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "docs/a.md",
+          "truncated": false
+        },
+        "to": "docs/a.md",
+        "hop": 1,
+        "status": "ok"
+      },
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 28,
+          "end_column": 40
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "docs/a.md",
+          "truncated": false
+        },
+        "to": "docs/a.md",
+        "hop": 1,
+        "status": "ok"
+      },
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 45,
+          "end_column": 59
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "docs/gone.md",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "missing-target"
+      },
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 2,
+          "end_line": 2,
+          "start_column": 16,
+          "end_column": 30
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "package.json,",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "missing-target"
+      },
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 2,
+          "end_line": 2,
+          "start_column": 46,
+          "end_column": 57
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "data.json;",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "missing-target"
+      }
+    ]
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304,
+      "max_apply_to_bytes": 1048576,
+      "max_related_locations": 16,
+      "max_findings_per_rule": 1000,
+      "max_references": 100000
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}

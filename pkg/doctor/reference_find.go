@@ -13,11 +13,11 @@ func findReferences(text []byte, front frontmatter, limit int, tick func() bool)
 		charge(len(text))
 		return found
 	}
-	blocks := markdownBlocks{text: text, body: front.end, prose: func(lines []proseLines) {
+	blocks := markdownBlocks{text: text, body: front.end, prose: func(lines []proseLines, _ proseKind) {
 		if !mayHoldLink(text[lines[0].start:lines[len(lines)-1].end]) {
 			return
 		}
-		prose := newMarkdownProse(text, lines)
+		prose := newMarkdownProse(text, lines, "\n")
 		links := findMarkdownLinks(prose.text, charge)
 		quotes := linkQuotes(prose.text, links)
 		for i, link := range links {

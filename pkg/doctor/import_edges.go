@@ -5,63 +5,66 @@ import "strings"
 // edgeTypeHardImport is the edge type of a Claude @import.
 const edgeTypeHardImport = "hard-import"
 
-// importState is what the import checks build: the edges in the order they were followed, the real files already
-// reached, the paths Claude Code loads each real file at, and the notices the checks gave.
+// importState is what the import checks build: the edges in the order they were followed, the real files reached, and
+// the notices the checks gave.
 type importState struct {
-	edges   []importEdge
-	reached map[string]bool
+	edges []importEdge
+	// files are the real files reached, in the order they are read, and reached is where each stands in it.
+	files   []importReach
+	reached map[string]int
 	// loadedAt lists, for each real file Claude Code loads itself, the paths it loads it at, in path order, and
 	// loadedPaths holds every such path.
 	loadedAt    map[string][]string
 	loadedPaths map[string]bool
-	// next gathers the files the hop being followed names, for the hop after it.
-	next    []importReach
-	cut     bool
-	notices []Notice
-	noticed map[string]bool
+	cut         bool
+	notices     []Notice
+	noticed     map[string]bool
 }
 
 // importEdge is one edge with what its finding needs beyond the fact.
 type importEdge struct {
-	fact          Edge
-	fromReal      string
-	evidence      RepositoryText
-	looksLikePath bool
-	// loadedElsewhere marks a too-deep import of a file another route reaches within max_import_hops.
+	fact     Edge
+	fromReal string
+	evidence RepositoryText
+	sureness importSureness
+	hidden   bool
+	// cause says why an import whose status is missing-target loads nothing, when its file is not what is missing.
+	cause importCause
+	// failure is the notice a target gets that the run could not look at.
+	failure Notice
+	// tooDeep is the status an import past max_import_hops would have nearer, and loadedElsewhere marks one of a file that
+	// Claude Code loads all the same.
+	tooDeep         EdgeStatus
 	loadedElsewhere bool
 }
 
-// importReach is a real file the import checks read at path, hop imports below an import root.
+// importReach is a real file the import checks read at path, hop imports below an import root by the shortest way.
 type importReach struct {
 	path, real string
 	hop        int
 }
 
 // checkImports follows the Claude @imports of the import roots, Claude Code's memory files and the AGENTS.md files it
-// reads by default, one hop at a time up to max_import_hops, reading each real file once (docs/doctor/spec.md,
-// "Imports"). agents are the admitted agent files in path order.
+// reads by default, up to max_import_hops, reading each real file once, the nearest first, so that max_edges leaves out
+// the farthest (docs/doctor/spec.md, "Imports"). Claude Code goes another way through them, which placeImports then
+// follows. agents are the admitted agent files in path order.
 func (w *walker) checkImports(agents []walkedFile) {
 	w.imports = importState{
-		reached: map[string]bool{}, loadedAt: map[string][]string{}, loadedPaths: map[string]bool{}, noticed: map[string]bool{},
+		reached: map[string]int{}, loadedAt: map[string][]string{}, loadedPaths: map[string]bool{}, noticed: map[string]bool{},
 	}
-	defer w.finishImportEdges()
-	for level := w.loadedFiles(agents); len(level) > 0; level = w.imports.next {
-		if !w.importHop(level) {
-			return
-		}
+	w.reachLoadedFiles(agents)
+	for i := 0; i < len(w.imports.files) && w.importFile(w.imports.files[i]); i++ {
 	}
+	w.placeImports()
+	w.finishImportEdges()
 }
 
-// importHop follows the imports of the files one hop reached, gathering the next hop's files. It reports false when
-// the run must stop.
-func (w *walker) importHop(level []importReach) bool {
-	w.imports.next = []importReach{}
-	for _, reach := range level {
-		if !w.importFile(reach) {
-			return false
-		}
+// reach queues real, unless it is reached already, to be read at path.
+func (s *importState) reach(path, real string, hop int) {
+	if _, reached := s.reached[real]; !reached {
+		s.reached[real] = len(s.files)
+		s.files = append(s.files, importReach{path: path, real: real, hop: hop})
 	}
-	return true
 }
 
 // importFile reads the file reach names and records an edge for each of its imports. It reports false when the run

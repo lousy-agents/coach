@@ -1,6 +1,6 @@
 {
-  "description": "An import chain of five hops: as import-chain-four-hops, with docs/four.md one hop further down importing missing.md. That fifth hop is past max_import_hops, which Claude Code does not expand, so it is recorded in facts.edges with status too-deep and gives a non-blocking doctor/too-deep-claude-import finding in docs/four.md (consensus panel round 12, Q23); the run never reads missing.md and is complete (DR-17, AC-6.8).",
-  "min_spec_version": "0.6.0",
+  "description": "An import chain of five hops: as import-chain-four-hops, with docs/four.md one hop further down importing missing.md. That fifth hop is past max_import_hops, which Claude Code does not expand, so it is recorded in facts.edges with status too-deep and gives a doctor/too-deep-claude-import finding in docs/four.md, which blocks since spec 0.9.0 (consensus panel round 22); the run never reads missing.md and is complete (DR-17, AC-6.8).",
+  "min_spec_version": "0.9.0",
   "input": {
     "list_files": true
   }

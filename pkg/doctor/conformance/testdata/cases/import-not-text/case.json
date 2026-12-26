@@ -1,0 +1,7 @@
+{
+  "description": "Claude Code loads a file through an import only when its name has no extension or one of those it reads as text. docs/logo.png is there and is not one, so the import gives a non-blocking doctor/unread-claude-import with status not-text; LICENSE, with no extension, loads. A folder is reported when the path is clearly one, as ./docs is.",
+  "min_spec_version": "0.9.0",
+  "input": {
+    "list_files": true
+  }
+}

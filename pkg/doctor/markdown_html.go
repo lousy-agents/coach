@@ -1,6 +1,9 @@
 package doctor
 
-import "bytes"
+import (
+	"bytes"
+	"strings"
+)
 
 // verbatimTags are the HTML tags whose block CommonMark ends only at an end tag, whatever is in it, blank lines
 // included, and never reads as Markdown.
@@ -17,6 +20,20 @@ func opensVerbatimHTML(text []byte) bool {
 	}
 	after := text[1+tag:]
 	return len(after) == 0 || isSpaceOrTab(after[0]) || after[0] == '>'
+}
+
+// verbatimClosing returns the end tag of the start tag of one of verbatimTags that text starts with, in lower case.
+func verbatimClosing(text []byte) []byte {
+	return []byte("</" + strings.ToLower(string(text[1:1+verbatimTagAt(text[1:])])) + ">")
+}
+
+// closesVerbatim reports a line that ends the open block of one of verbatimTags. To Claude Code only its own end tag
+// does.
+func (b *markdownBlocks) closesVerbatim(text []byte) bool {
+	if b.asClaude {
+		return bytes.Contains(bytes.ToLower(text), b.html.closing)
+	}
+	return closesVerbatimHTML(text)
 }
 
 // closesVerbatimHTML reports a line that holds the end tag of any of verbatimTags, which need not be the one that

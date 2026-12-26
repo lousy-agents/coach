@@ -6,26 +6,36 @@ A Claude Code `@import` is too many levels down for Claude Code to load it.
 
 | | |
 | --- | --- |
-| Severity | `medium` |
-| Blocking | no |
+| Severity | `high` |
+| Blocking | yes |
 | Confidence | `high`, with basis `deterministic` |
 | Runs when | `claude` is in use |
 
 ## What it checks
 
-An imported file can import others, and Claude Code follows such a chain for four levels. An import in `CLAUDE.md` is the first level, and an import in the file it names is the second. The rule reports an import at the fifth level. It does not look further, and it does not check whether the file exists. It misses an import that is not clearly a path, such as one in a list item without `./` in front, as [`doctor/malformed-claude-import`](malformed-claude-import.md#what-it-checks) explains.
+An imported file can import others, and Claude Code follows such a chain for four levels. An import in `CLAUDE.md` is the first level, and an import in the file it names is the second. The rule reports an import at the fifth level. It does not look further. A missing file at the fifth level is reported here too, when its name is one that [would block at any level](malformed-claude-import.md#what-it-checks), and the finding then says both. So is one with a mark after its path or a backslash in it that would block at any level.
 
-It reports nothing when Claude Code loads the same file by a shorter way, for example because `CLAUDE.md` imports it too.
+Claude Code reads imports depth first, in the order they appear, and expands each file once, where it first meets it. Doctor follows this within each memory file's imports. So the order of two lines can matter. Say `a1.md` imports `a2.md`, and so on to `a5.md`:
+
+| `CLAUDE.md` | `a5.md` |
+| --- | --- |
+| `@a1.md`, then `@a4.md` | Not loaded: Claude Code first meets `a4.md` at the fourth level, and does not read it again. The rule reports the import in `a4.md`. |
+| `@a4.md`, then `@a1.md` | Loaded, and nothing is reported |
+| `@a1.md`, then `@a5.md` | Loaded, and nothing is reported: a file that Claude Code stopped at does not count as met |
+
+When two memory files reach the same file, doctor does not yet follow their order, so it can miss a file that Claude Code stops at the fourth hop ([#1462](https://github.com/lousy-agents/coach/issues/1462)).
+
+An import at the fifth level that leads outside the repository, to a folder, or to a file that Claude Code does not load as text gets the finding it would get at any level, which does not block. So does a missing name that may be a package or code.
 
 ## Why it matters
 
-Claude Code leaves out the file and everything it imports, and nothing tells you. The severity is due to change before the first release ([#1422](https://github.com/lousy-agents/coach/issues/1422)): the finding will block, because such a file is never loaded, just like a missing one.
+Claude Code leaves out the file and everything it imports, and nothing tells you. The rule is blocking for the same reason as [`doctor/malformed-claude-import`](malformed-claude-import.md): the file is never loaded, just like a missing one.
 
 ## How to fix
 
-- Import the file from one nearer to `CLAUDE.md`, or from `CLAUDE.md` itself.
+- Import the file from one nearer to the `CLAUDE.md` that loads it, or from that `CLAUDE.md` itself. When a shorter way to it is there already, move that line above the one that leads there the long way.
 - Or move its text into the file that imports it.
 
 ## Source and date checked
 
-Claude Code's [memory page](https://code.claude.com/docs/en/memory), "Import additional files", which gives a maximum depth of four hops. Checked on the live page on 2026-12-21. The number is Claude Code's own and may change.
+Claude Code's [memory page](https://code.claude.com/docs/en/memory), "Import additional files", which gives a maximum depth of four hops. Checked on the live page on 2026-12-25, and [observed](../claude-code-imports.md) in Claude Code 2.1.358 on the same day. The number is Claude Code's own and may change.

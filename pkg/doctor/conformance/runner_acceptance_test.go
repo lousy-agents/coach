@@ -181,7 +181,7 @@ var _ = Describe("the conformance runner", func() {
 				"repo/CLAUDE.md": "# Rules\n", "expected.json": uncheckedTreeReport,
 			})
 
-			expectCaseRejected(caseDir, `case "future" needs spec_version 0.10.0 or later, and the library reports 0.8.0`)
+			expectCaseRejected(caseDir, `case "future" needs spec_version 0.10.0 or later, and the library reports 0.9.0`)
 		})
 	})
 

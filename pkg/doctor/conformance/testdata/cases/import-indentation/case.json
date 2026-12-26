@@ -1,6 +1,6 @@
 {
-  "description": "A token after up to three spaces still starts its line, so @one.md after three spaces is an import of a missing file; four spaces or a tab make a token mid-line, where @four.md and @tab.md, which have no path prefix, are prose and give nothing; @guide.md indented by two spaces names a file that exists; and @fenced.md indented inside a fence is no import (consensus panel round 12, Q25).",
-  "min_spec_version": "0.6.0",
+  "description": "Every line here goes on the list item's one paragraph, however far it is indented, so @one.md after three spaces, @four.md after four and @tab.md after a tab are all imports of missing files, and block; @guide.md names a file that exists; and @fenced.md indented inside a fence is no import. Until spec 0.9.0 four spaces or a tab made a token prose (consensus panel round 22, Q1, which replaces round 12, Q25).",
+  "min_spec_version": "0.9.0",
   "input": {
     "list_files": true
   }

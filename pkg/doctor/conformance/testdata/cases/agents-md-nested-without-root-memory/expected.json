@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.8.0",
+  "spec_version": "0.9.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -19,7 +19,7 @@
   "findings": [
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/malformed-claude-import:lib/sub/AGENTS.md:1:1",
       "fingerprint": "71e55fcb985141a9c1bb67cb52930f5c",
       "severity": "high",
@@ -42,12 +42,12 @@
         "truncated": false
       },
       "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
-      "remediation": "Create the file, or change the import to name an existing file; a relative path is read from the folder of the file that holds the import.",
+      "remediation": "If it is meant to load instructions, change it to name the file that holds them; a relative path is read from the folder of the file that holds the import. Do not create a file only to clear this finding. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
       "related_locations_left_out": 0
     },
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/malformed-claude-import:pkg/AGENTS.md:1:1",
       "fingerprint": "39b2116093a2122706801c1db9529b29",
       "severity": "high",
@@ -70,7 +70,7 @@
         "truncated": false
       },
       "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
-      "remediation": "Create the file, or change the import to name an existing file; a relative path is read from the folder of the file that holds the import.",
+      "remediation": "If it is meant to load instructions, change it to name the file that holds them; a relative path is read from the folder of the file that holds the import. Do not create a file only to clear this finding. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
       "related_locations_left_out": 0
     }
   ],

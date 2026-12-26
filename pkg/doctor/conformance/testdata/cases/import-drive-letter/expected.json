@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.8.0",
+  "spec_version": "0.9.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -14,7 +14,7 @@
   "findings": [
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/malformed-claude-import:CLAUDE.md:2:1",
       "fingerprint": "064bc65126dc48d6ed11f7870348ba3a",
       "severity": "high",
@@ -36,13 +36,13 @@
         "text": "@C:\\notes.md",
         "truncated": false
       },
-      "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
-      "remediation": "Create the file, or change the import to name an existing file; a relative path is read from the folder of the file that holds the import.",
+      "problem": "Claude Code ends an @import's path at a backslash, so it loads nothing for this one.",
+      "remediation": "Write / between folders, on Windows too; a backslash belongs only before a space in a name. If the file's own name holds a backslash, rename it. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
       "related_locations_left_out": 0
     },
     {
       "rule_id": "doctor/external-claude-import",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/external-claude-import:CLAUDE.md:1:1",
       "fingerprint": "6630a0b29e1f0228de5998626362ef52",
       "severity": "medium",
@@ -65,7 +65,7 @@
         "truncated": false
       },
       "problem": "This @import names an absolute path, outside the repository: Claude Code loads it only after a one-time approval in an interactive session, and another clone or machine may not have it.",
-      "remediation": "Move the file into the repository and import it by a relative path.",
+      "remediation": "Move the file into the repository and import it by a relative path. If this is a path alias, such as @/ in a web project, or not an import, put it in a code span whose backticks touch it. To load a repository file, use a relative path.",
       "related_locations_left_out": 0
     }
   ],

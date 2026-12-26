@@ -24,7 +24,7 @@ func entryProblems(entry string, rule doctor.SpecCriterion) []string {
 	}
 	problems = append(problems, headingProblems(entry)...)
 	for _, row := range ruleFactRows(rule) {
-		if !strings.Contains(entry, row+"\n") {
+		if !strings.Contains(entry, row+" |\n") && !strings.Contains(entry, row+"; ") {
 			problems = append(problems, "the table has no row "+row)
 		}
 	}
@@ -38,7 +38,8 @@ func entryProblems(entry string, rule doctor.SpecCriterion) []string {
 	return problems
 }
 
-// ruleFactRows are the rows of an entry's table that repeat the rule's spec data.
+// ruleFactRows are the rows of an entry's table that repeat the rule's spec data, without their end: a ; and when a
+// finding has another value can follow.
 func ruleFactRows(rule doctor.SpecCriterion) []string {
 	blocking, runs := "no", "always"
 	if *rule.Blocking {
@@ -47,12 +48,12 @@ func ruleFactRows(rule doctor.SpecCriterion) []string {
 	if rule.AppliesToHarness != "all" {
 		runs = "`" + rule.AppliesToHarness + "` is in use"
 	}
-	return []string{"| Severity | `" + string(rule.Severity) + "` |", "| Blocking | " + blocking + " |", "| Runs when | " + runs + " |"}
+	return []string{"| Severity | `" + string(rule.Severity) + "`", "| Blocking | " + blocking, "| Runs when | " + runs}
 }
 
 // plantedEntry is a minimal entry with nothing wrong for rule.
 func plantedEntry(rule doctor.SpecCriterion) string {
-	entry := "# `" + rule.ID + "`\n\n" + newestRulesLine + "\n\nOne line.\n\n| | |\n| --- | --- |\n" + strings.Join(ruleFactRows(rule), "\n") + "\n\n"
+	entry := "# `" + rule.ID + "`\n\n" + newestRulesLine + "\n\nOne line.\n\n| | |\n| --- | --- |\n" + strings.Join(ruleFactRows(rule), " |\n") + " |\n\n"
 	for _, heading := range entryHeadings[:3] {
 		entry += "## " + heading + "\n\nText.\n\n"
 	}

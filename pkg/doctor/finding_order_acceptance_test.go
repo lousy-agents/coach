@@ -91,7 +91,7 @@ var _ = Describe("The order of findings (AC-2.6, OQ-19)", func() {
 			fstest.MapFS{".claude/CLAUDE.md": file("@../docs\n"), "docs/a.txt": file(""), ".codex/config.toml": file("")},
 			[]string{"doctor/missing-agents-md:AGENTS.md:0:0", unreadImport + ":.claude/CLAUDE.md:1:1"}),
 		Entry("a high-confidence finding before a lower-confidence one at an earlier path",
-			fstest.MapFS{".claude/CLAUDE.md": file("@docs\n"), ".claude/docs/a.txt": file(""), "CLAUDE.md": file("@./docs\n"), "docs/a.txt": file("")},
+			fstest.MapFS{".claude/CLAUDE.md": file("@logo.png\n"), ".claude/logo.png": file(""), "CLAUDE.md": file("@./docs\n"), "docs/a.txt": file("")},
 			[]string{unreadImport + ":CLAUDE.md:1:1", unreadImport + ":.claude/CLAUDE.md:1:1"}),
 		Entry("an earlier path before a later one with an earlier line",
 			fstest.MapFS{"a/CLAUDE.md": file("\n@gone.md\n"), "b/CLAUDE.md": file("@gone.md\n")},

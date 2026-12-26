@@ -1,0 +1,184 @@
+{
+  "spec_version": "0.9.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": true,
+  "incomplete_causes": [],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [
+    {
+      "rule_id": "doctor/malformed-claude-import",
+      "rule_version": 2,
+      "id": "doctor/malformed-claude-import:CLAUDE.md:1:19",
+      "fingerprint": "a5eee46cd77c2007b002e12ca4375e15",
+      "severity": "high",
+      "blocking": true,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 1,
+        "end_line": 1,
+        "start_column": 19,
+        "end_column": 33
+      },
+      "subject": {
+        "text": "package.json,",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@package.json,",
+        "truncated": false
+      },
+      "problem": "The file is there, but Claude Code reads the punctuation right after this @import as part of the file's name, so it loads nothing. Claude Code drops trailing punctuation only after a name that ends in .md, and letters such as 's and marks such as 。 break the name even then.",
+      "remediation": "To load it, put the import on its own line, or put a space right after the path. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/malformed-claude-import",
+      "rule_version": 2,
+      "id": "doctor/malformed-claude-import:CLAUDE.md:1:38",
+      "fingerprint": "bfe40a9e37eb9c65498b34ad5907b5d5",
+      "severity": "high",
+      "blocking": true,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 1,
+        "end_line": 1,
+        "start_column": 38,
+        "end_column": 51
+      },
+      "subject": {
+        "text": "lib/util.ts,",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@lib/util.ts,",
+        "truncated": false
+      },
+      "problem": "The file is there, but Claude Code reads the punctuation right after this @import as part of the file's name, so it loads nothing. Claude Code drops trailing punctuation only after a name that ends in .md, and letters such as 's and marks such as 。 break the name even then.",
+      "remediation": "To load it, put the import on its own line, or put a space right after the path. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/malformed-claude-import",
+      "rule_version": 2,
+      "id": "doctor/malformed-claude-import:CLAUDE.md:1:5",
+      "fingerprint": "9baa9962c0aae13414a9807365f724d4",
+      "severity": "low",
+      "blocking": false,
+      "confidence": "low",
+      "basis": "heuristic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 1,
+        "end_line": 1,
+        "start_column": 5,
+        "end_column": 14
+      },
+      "subject": {
+        "text": "main.ts,",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@main.ts,",
+        "truncated": false
+      },
+      "problem": "The file is there, but Claude Code reads the punctuation right after this @import as part of the file's name, so it loads nothing. Claude Code drops trailing punctuation only after a name that ends in .md, and letters such as 's and marks such as 。 break the name even then.",
+      "remediation": "Doctor cannot tell whether this is an import or prose that starts with @. To load it, put the import on its own line, or put a space right after the path. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
+      "related_locations_left_out": 0
+    }
+  ],
+  "notices": [],
+  "facts": {
+    "agent_files": [
+      "CLAUDE.md"
+    ],
+    "file_count": 5,
+    "files": [
+      "CLAUDE.md",
+      "lib/util.ts",
+      "main.ts",
+      "mock.patch",
+      "package.json"
+    ],
+    "apply_to": [],
+    "edges": [
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 5,
+          "end_column": 14
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "main.ts,",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "missing-target"
+      },
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 19,
+          "end_column": 33
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "package.json,",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "missing-target"
+      },
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 38,
+          "end_column": 51
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "lib/util.ts,",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "missing-target"
+      }
+    ]
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304,
+      "max_apply_to_bytes": 1048576,
+      "max_related_locations": 16,
+      "max_findings_per_rule": 1000,
+      "max_references": 100000
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}

@@ -61,6 +61,7 @@ var wireStrings = map[string][2]string{
 	"EdgeOK":                     {string(doctor.EdgeOK), "ok"},
 	"EdgeMissingTarget":          {string(doctor.EdgeMissingTarget), "missing-target"},
 	"EdgeNotRegular":             {string(doctor.EdgeNotRegular), "not-regular"},
+	"EdgeNotText":                {string(doctor.EdgeNotText), "not-text"},
 	"EdgeTooLarge":               {string(doctor.EdgeTooLarge), "too-large"},
 	"EdgeUnreadable":             {string(doctor.EdgeUnreadable), "unreadable"},
 	"EdgeHome":                   {string(doctor.EdgeHome), "home"},

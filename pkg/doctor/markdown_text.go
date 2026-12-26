@@ -11,3 +11,7 @@ func escapedLength(text []byte, at int) int {
 func isASCIIPunctuation(c byte) bool {
 	return c > ' ' && c < 0x7F && !isASCIIAlphanumeric(c)
 }
+
+func isASCIIAlphanumeric(b byte) bool {
+	return b >= '0' && b <= '9' || b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z'
+}

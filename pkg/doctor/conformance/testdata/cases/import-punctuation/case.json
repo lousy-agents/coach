@@ -1,0 +1,7 @@
+{
+  "description": "Punctuation right after an import. Claude Code 2.1.358 leaves it out after a name that ends in .md, so @docs/a.md, and @docs/a.md). import docs/a.md, and a missing @docs/gone.md. is reported by its own name. After any other name it is part of the name, so @package.json, loads nothing although package.json is there: that blocks, and says that the file is there and what stops it. @data.json; is missing and has the mark too, so its remediation names both (consensus panel round 22, Q2).",
+  "min_spec_version": "0.9.0",
+  "input": {
+    "list_files": true
+  }
+}

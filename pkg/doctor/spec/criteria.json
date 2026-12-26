@@ -2,11 +2,11 @@
   "criteria": [
     {
       "id": "doctor/malformed-claude-import",
-      "rule_version": 1,
+      "rule_version": 2,
       "applies_to_harness": "claude",
       "severity": "high",
       "blocking": true,
-      "description": "A Claude @import in a Claude Code memory file, an AGENTS.md Claude Code reads by default, or a file they import, points to a file inside the repository that does not exist.",
+      "description": "A Claude @import in a Claude Code memory file, an AGENTS.md Claude Code reads by default, or a file they import, names a file, wherever it stands in the text, and Claude Code loads nothing for it: the repository has no file by that name, a backslash ends the path, or punctuation after it became part of the name. A name that may be a package, a path alias or code rather than a file gives a finding of low severity that does not block.",
       "check_method": "inventory.edgePresent",
       "check_args": {
         "from_harness": "claude",
@@ -17,34 +17,35 @@
       },
       "source": {
         "url": "https://code.claude.com/docs/en/memory",
-        "checked": "2026-12-20"
+        "checked": "2026-12-25"
       }
     },
     {
       "id": "doctor/unread-claude-import",
-      "rule_version": 1,
+      "rule_version": 2,
       "applies_to_harness": "claude",
       "severity": "medium",
       "blocking": false,
-      "description": "A Claude @import in a Claude instruction file points to a file inside the repository that doctor does not read: a directory, a file over the file size limit, or a file the file system would not open. Claude Code may still load it, but nothing here checks its content.",
+      "description": "A Claude @import in a Claude instruction file points to a directory or a file inside the repository that doctor does not read: a directory or a file whose extension Claude Code does not load as text, which load nothing whether or not the file is there, a file over the file size limit, or a file the file system would not open. Claude Code may still load the last two, but nothing here checks their content.",
       "check_method": "inventory.edgePresent",
       "check_args": {
         "from_harness": "claude",
         "edge_type": "hard-import",
         "malformed_reasons": [
           "not-regular",
+          "not-text",
           "too-large",
           "unreadable"
         ]
       },
       "source": {
         "url": "https://code.claude.com/docs/en/memory",
-        "checked": "2026-12-20"
+        "checked": "2026-12-25"
       }
     },
     {
       "id": "doctor/external-claude-import",
-      "rule_version": 1,
+      "rule_version": 2,
       "applies_to_harness": "claude",
       "severity": "medium",
       "blocking": false,
@@ -55,16 +56,16 @@
       },
       "source": {
         "url": "https://code.claude.com/docs/en/memory",
-        "checked": "2026-12-20"
+        "checked": "2026-12-25"
       }
     },
     {
       "id": "doctor/too-deep-claude-import",
-      "rule_version": 1,
+      "rule_version": 2,
       "applies_to_harness": "claude",
-      "severity": "medium",
-      "blocking": false,
-      "description": "A Claude @import more than four hops below the Claude Code memory files and the AGENTS.md files Claude Code reads by default, which Claude Code does not expand, so the file it names is not loaded, unless another route reaches that file within four hops.",
+      "severity": "high",
+      "blocking": true,
+      "description": "A Claude @import more than four hops below the Claude Code memory files and the AGENTS.md files Claude Code reads by default, which Claude Code does not expand, so the file it names is not loaded. Claude Code reads imports depth first, in the order they appear, and expands each file once, where it first meets it. Doctor follows this within each memory file's imports. When two memory files reach the same file, doctor does not yet follow their order, so it can miss a file that Claude Code stops at the fourth hop (#1462).",
       "check_method": "inventory.edgePresent",
       "check_args": {
         "from_harness": "claude",
@@ -75,7 +76,7 @@
       },
       "source": {
         "url": "https://code.claude.com/docs/en/memory",
-        "checked": "2026-12-21"
+        "checked": "2026-12-25"
       }
     },
     {

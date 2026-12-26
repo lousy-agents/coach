@@ -9,11 +9,15 @@ type findingText struct {
 var edgeTexts = map[EdgeStatus]findingText{
 	EdgeMissingTarget: {
 		problem:     "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
-		remediation: "Create the file, or change the import to name an existing file; a relative path is read from the folder of the file that holds the import.",
+		remediation: "If it is meant to load instructions, change it to name the file that holds them; a relative path is read from the folder of the file that holds the import. Do not create a file only to clear this finding.",
 	},
 	EdgeNotRegular: {
 		problem:     "This @import names a directory or a special file, which Claude Code does not load as instructions.",
 		remediation: "Import a file instead, such as one inside the directory.",
+	},
+	EdgeNotText: {
+		problem:     "This @import names a file whose extension Claude Code does not load as text, so it loads nothing for it.",
+		remediation: "Import a text file instead, such as a Markdown file that says what the agent needs to know about this one.",
 	},
 	EdgeTooLarge: {
 		problem:     "This @import names a file larger than max_file_bytes, which doctor does not read, so nothing checks what Claude Code loads from it.",
@@ -25,7 +29,7 @@ var edgeTexts = map[EdgeStatus]findingText{
 	},
 	EdgeTooDeep: {
 		problem:     "Claude Code expands imports only four hops deep, so it does not load this file.",
-		remediation: "Import it from a file fewer hops from CLAUDE.md, or inline it.",
+		remediation: "Import it from a file fewer hops from the CLAUDE.md that loads it, or move its text into the file that imports it.",
 	},
 	EdgeHome: {
 		problem:     "This @import names a file in the home folder, outside the repository: Claude Code loads it only after a one-time approval in an interactive session, and another clone may not have it.",
@@ -33,7 +37,7 @@ var edgeTexts = map[EdgeStatus]findingText{
 	},
 	EdgeAbsolute: {
 		problem:     "This @import names an absolute path, outside the repository: Claude Code loads it only after a one-time approval in an interactive session, and another clone or machine may not have it.",
-		remediation: "Move the file into the repository and import it by a relative path.",
+		remediation: "Move the file into the repository and import it by a relative path. If this is a path alias, such as @/ in a web project, or not an import, put it in a code span whose backticks touch it. To load a repository file, use a relative path.",
 	},
 	EdgePathTraversal: {
 		problem:     "This @import's .. segments rise above the repository's root: Claude Code loads the file only after a one-time approval in an interactive session, and another clone may not have it.",
@@ -45,9 +49,70 @@ var edgeTexts = map[EdgeStatus]findingText{
 	},
 }
 
-// proseRemediation opens the remediation of a token that is not clearly a path, since the rule cannot tell whether
-// it is an import or prose (AC-2.5).
-const proseRemediation = "Doctor cannot tell whether this is an import or prose that starts with @. If it is prose, write it so the @ does not start the line or follow a space, or put it in a code span. If it is an import: "
+// These say why an import whose file is missing, or that names one Claude Code cannot load, loads nothing when the way it
+// is written is what stops it (consensus panel rounds 22 to 24): the problem says why, and the remediation only what to do.
+var causeTexts = map[importCause]findingText{
+	causeMarks: {
+		problem:     "The file is there, but Claude Code reads the punctuation right after this @import as part of the file's name, so it loads nothing. Claude Code drops trailing punctuation only after a name that ends in .md, and letters such as 's and marks such as 。 break the name even then.",
+		remediation: "To load it, put the import on its own line, or put a space right after the path.",
+	},
+	causeMissingAndMarks: {
+		problem:     edgeTexts[EdgeMissingTarget].problem,
+		remediation: edgeTexts[EdgeMissingTarget].remediation + " Put a space right after the path too, before any mark.",
+	},
+	causeOutsideAndMarks: {
+		problem:     "This @import names a file outside the repository, and Claude Code reads the punctuation right after it as part of the file's name, so it loads nothing.",
+		remediation: "Put a space right after the path too, before any mark.",
+	},
+	causeBackslash: {
+		problem:     "Claude Code ends an @import's path at a backslash, so it loads nothing for this one.",
+		remediation: "Write / between folders, on Windows too; a backslash belongs only before a space in a name. If the file's own name holds a backslash, rename it.",
+	},
+	causeMissingAndNoText: {
+		problem:     "This @import names a file whose extension Claude Code does not load as text, and no file has that name, so it loads nothing for it.",
+		remediation: "If it is meant to load instructions, change it to name a text file that holds them, such as a Markdown file. Do not create a file only to clear this finding.",
+	},
+}
+
+// edgeText returns what edge's finding says. An import past the last hop that something else would stop nearer says both,
+// so that one fix is enough, and so does one outside the repository with punctuation after it.
+func edgeText(edge importEdge) findingText {
+	text := edgeTexts[edge.fact.Status]
+	other, found := causeTexts[edge.cause]
+	if !found {
+		other, found = edgeTexts[EdgeMissingTarget], edge.tooDeep == EdgeMissingTarget
+	}
+	switch {
+	case found && edge.tooDeep != "":
+		text = findingText{problem: text.problem + " " + other.problem, remediation: text.remediation + " " + other.remediation}
+	case edge.cause == causeOutsideAndMarks:
+		text = findingText{problem: other.problem, remediation: text.remediation + " " + other.remediation}
+	case found:
+		text = other
+	}
+	if edge.tooDeep == "" && edge.sureness != sureImport {
+		text.remediation = cannotTellRemediation + text.remediation
+	}
+	if edge.sureness != sureImport || edge.mayBeNoImport() {
+		text.remediation += notAnImportRemediation
+	}
+	return text
+}
+
+// mayBeNoImport reports an edge whose finding also says what to do when it is not meant as an import, though it looks
+// like one: Claude Code loads nothing for it.
+func (e importEdge) mayBeNoImport() bool {
+	return e.tooDeep != "" || e.cause == causeMissingAndNoText || e.fact.Status == EdgeMissingTarget || e.fact.Status == EdgeNotRegular
+}
+
+const (
+	// cannotTellRemediation opens the remediation of a token that is not clearly a path, since the rule cannot tell
+	// whether it is an import or prose (AC-2.5).
+	cannotTellRemediation = "Doctor cannot tell whether this is an import or prose that starts with @. "
+	// notAnImportRemediation ends the remediation of one that Claude Code loads nothing for, since an agent that is only
+	// told how to make it load may add a junk file (consensus panel round 23, Q7).
+	notAnImportRemediation = " If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there."
+)
 
 var presenceTexts = map[string]findingText{
 	"claude": {

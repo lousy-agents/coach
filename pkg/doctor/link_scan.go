@@ -33,7 +33,7 @@ type linkScan struct {
 // findMarkdownLinks returns the inline links and images in text, a paragraph's, in the order their targets appear. It
 // calls charge with the bytes it reads, and stops, returning what it has, when charge returns false.
 func findMarkdownLinks(text []byte, charge func(int) bool) []markdownLink {
-	scan := linkScan{text: text, charge: charge, spans: codeSpans{text: text}, commentsEnd: true}
+	scan := linkScan{text: text, charge: charge, spans: codeSpans{text: text, charge: charge}, commentsEnd: true}
 	for at := 0; at < len(text); {
 		next := scan.step(at)
 		if !charge(next - at) {

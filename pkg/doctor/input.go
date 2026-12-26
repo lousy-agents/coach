@@ -87,7 +87,9 @@ type Limits struct {
 	// run does not look at its context, about 5 ms for each MiB, so raising this lets a run return that much later
 	// past its deadline.
 	MaxFileBytes int64 `json:"max_file_bytes"`
-	// MaxEdges is how many imports the run records in facts.edges (256).
+	// MaxEdges is how many imports the run records in facts.edges (256). A run takes longer the more it records, about a
+	// second for 100,000 missing ones. It does not bound how many paths in a list item's code spans the run looks up,
+	// since one that names no file is not recorded: 1 MiB of them takes about half a second.
 	MaxEdges int `json:"max_edges"`
 	// MaxIgnoreBytes is how many bytes of .gitignore files, in total, the built-in matcher compiles in one run
 	// (4,194,304). Each real .gitignore counts once, however many paths links give it; one that applies nothing, and

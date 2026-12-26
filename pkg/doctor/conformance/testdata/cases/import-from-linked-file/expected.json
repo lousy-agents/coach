@@ -1,0 +1,84 @@
+{
+  "spec_version": "0.9.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": true,
+  "incomplete_causes": [],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [],
+  "notices": [],
+  "facts": {
+    "agent_files": [
+      "CLAUDE.md"
+    ],
+    "file_count": 4,
+    "files": [
+      "CLAUDE.md",
+      "docs/link.md",
+      "shared/beside.md",
+      "shared/real.md"
+    ],
+    "apply_to": [],
+    "edges": [
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 1,
+          "end_column": 14
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "docs/link.md",
+          "truncated": false
+        },
+        "to": "shared/real.md",
+        "hop": 1,
+        "status": "ok"
+      },
+      {
+        "from": "shared/real.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 1,
+          "end_column": 11
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "beside.md",
+          "truncated": false
+        },
+        "to": "shared/beside.md",
+        "hop": 2,
+        "status": "ok"
+      }
+    ]
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304,
+      "max_apply_to_bytes": 1048576,
+      "max_related_locations": 16,
+      "max_findings_per_rule": 1000,
+      "max_references": 100000
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}

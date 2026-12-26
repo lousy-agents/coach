@@ -1,0 +1,7 @@
+{
+  "description": "Four names that no file has, at the fifth level. @gone.md would block anywhere, so it is too deep, and the finding says that the file is missing too, so that one fix is enough. @org/chart.js may be a package and @./logo.png is no text, so each keeps the finding it gets at any level, which does not block; @mock.patch gives nothing (consensus panel round 23, Q1, with the coordinator's notes).",
+  "min_spec_version": "0.9.0",
+  "input": {
+    "list_files": true
+  }
+}

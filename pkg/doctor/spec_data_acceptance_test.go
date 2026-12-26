@@ -66,7 +66,7 @@ var _ = Describe("the embedded spec data", func() {
 		Expect(spec.Limits.MaxImportHops).To(Equal(4))
 	})
 
-	It("makes a missing Claude import target the one blocking rule", func() {
+	It("makes the two rules for an import Claude Code never loads the blocking ones", func() {
 		var blocking []string
 		for _, criterion := range spec.Criteria {
 			if *criterion.Blocking {
@@ -74,7 +74,7 @@ var _ = Describe("the embedded spec data", func() {
 			}
 		}
 
-		Expect(blocking).To(ConsistOf("doctor/malformed-claude-import"))
+		Expect(blocking).To(ConsistOf("doctor/malformed-claude-import", "doctor/too-deep-claude-import"))
 	})
 
 	It("carries one semantic spec_version (AC-8.5)", func() {

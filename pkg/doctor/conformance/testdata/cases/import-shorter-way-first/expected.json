@@ -1,0 +1,172 @@
+{
+  "spec_version": "0.9.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": true,
+  "incomplete_causes": [],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [],
+  "notices": [],
+  "facts": {
+    "agent_files": [
+      "CLAUDE.md"
+    ],
+    "file_count": 7,
+    "files": [
+      "CLAUDE.md",
+      "a1.md",
+      "a2.md",
+      "a3.md",
+      "a4.md",
+      "a5.md",
+      "a6.md"
+    ],
+    "apply_to": [],
+    "edges": [
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 1,
+          "end_column": 7
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "a4.md",
+          "truncated": false
+        },
+        "to": "a4.md",
+        "hop": 1,
+        "status": "ok"
+      },
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 2,
+          "end_line": 2,
+          "start_column": 1,
+          "end_column": 7
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "a1.md",
+          "truncated": false
+        },
+        "to": "a1.md",
+        "hop": 1,
+        "status": "ok"
+      },
+      {
+        "from": "a4.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 1,
+          "end_column": 7
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "a5.md",
+          "truncated": false
+        },
+        "to": "a5.md",
+        "hop": 2,
+        "status": "ok"
+      },
+      {
+        "from": "a1.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 1,
+          "end_column": 7
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "a2.md",
+          "truncated": false
+        },
+        "to": "a2.md",
+        "hop": 2,
+        "status": "ok"
+      },
+      {
+        "from": "a5.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 1,
+          "end_column": 7
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "a6.md",
+          "truncated": false
+        },
+        "to": "a6.md",
+        "hop": 3,
+        "status": "ok"
+      },
+      {
+        "from": "a2.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 1,
+          "end_column": 7
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "a3.md",
+          "truncated": false
+        },
+        "to": "a3.md",
+        "hop": 3,
+        "status": "ok"
+      },
+      {
+        "from": "a3.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 1,
+          "end_column": 7
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "a4.md",
+          "truncated": false
+        },
+        "to": "a4.md",
+        "hop": 4,
+        "status": "ok"
+      }
+    ]
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304,
+      "max_apply_to_bytes": 1048576,
+      "max_related_locations": 16,
+      "max_findings_per_rule": 1000,
+      "max_references": 100000
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}

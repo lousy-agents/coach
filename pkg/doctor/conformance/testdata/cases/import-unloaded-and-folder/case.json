@@ -1,0 +1,7 @@
+{
+  "description": "@./logo.png is missing, and Claude Code would not load it if it were there, so the finding does not block and says so. A slash at the end of @docs/ names a folder that is there, which gives the finding for a folder; @types/ has none, and @docs without the slash reads as prose (consensus panel round 23, Q1 and Q5).",
+  "min_spec_version": "0.9.0",
+  "input": {
+    "list_files": true
+  }
+}

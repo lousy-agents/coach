@@ -51,7 +51,7 @@ var uncheckedTreeReport = walkedTreeReport([]string{"CLAUDE.md"})
 
 // emptyTreeReport is the report, as the runner encodes it, of an empty tree.
 const emptyTreeReport = `{
-  "spec_version": "0.8.0",
+  "spec_version": "0.9.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -101,7 +101,7 @@ func walkedTreeReport(files []string, notices ...doctor.Notice) string {
 	notices = withoutClaudePlaceholders(notices)
 	causes := incompleteCauses(notices)
 	report := doctor.Report{
-		SpecVersion: "0.8.0", Tool: doctor.Tool{Name: "doctor", Version: "0.1.0"},
+		SpecVersion: "0.9.0", Tool: doctor.Tool{Name: "doctor", Version: "0.1.0"},
 		Complete: len(causes) == 0, IncompleteCauses: causes,
 		Scope:    doctor.Scope{Mode: doctor.ScopeFull, Paths: []string{}, RulesSkipped: []string{}},
 		Findings: []doctor.Finding{}, Notices: append([]doctor.Notice{}, notices...), Facts: doctor.Facts{AgentFiles: plantedAgentFiles(files), FileCount: len(files), ApplyTo: []doctor.ApplyToFact{}, Edges: []doctor.Edge{}},

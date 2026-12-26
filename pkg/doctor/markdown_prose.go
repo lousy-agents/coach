@@ -32,16 +32,16 @@ type prosePlace struct {
 	at, inFile int
 }
 
-// newMarkdownProse returns the prose lines hold in text. It copies them only when something in the file stands between
+// newMarkdownProse returns the prose lines hold in text, with between where one ends and the next starts. It copies them only when something in the file stands between
 // them, so what it makes is never larger than the file.
-func newMarkdownProse(text []byte, lines []proseLines) markdownProse {
+func newMarkdownProse(text []byte, lines []proseLines, between string) markdownProse {
 	if len(lines) == 1 {
 		return markdownProse{text: text[lines[0].start:lines[0].end], places: []prosePlace{{inFile: lines[0].start}}}
 	}
 	prose := markdownProse{places: make([]prosePlace, 0, len(lines))}
 	for _, line := range lines {
 		if len(prose.places) > 0 {
-			prose.text = append(prose.text, '\n')
+			prose.text = append(prose.text, between...)
 		}
 		prose.places = append(prose.places, prosePlace{at: len(prose.text), inFile: line.start})
 		prose.text = append(prose.text, text[line.start:line.end]...)

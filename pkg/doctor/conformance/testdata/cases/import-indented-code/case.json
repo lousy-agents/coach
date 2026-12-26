@@ -1,0 +1,7 @@
+{
+  "description": "Whether an indented line holds an import follows Markdown's blocks. Four spaces or a tab after a blank line make a code block, and so do six in a list item whose text starts at two: no import, with ./ too. A line that goes on a paragraph, however far in, and a list item's own second paragraph do hold one (#1460).",
+  "min_spec_version": "0.9.0",
+  "input": {
+    "list_files": true
+  }
+}

@@ -34,11 +34,16 @@ var (
 
 // labelledTree takes the labels out of files and returns the tree git commits with what the labels said.
 func labelledTree(files map[string]string) (fstest.MapFS, labels) {
+	return treeLabelledFor(files, referenceLinePattern)
+}
+
+// treeLabelledFor is labelledTree for a fixture that needs a label on each line needsLabel matches.
+func treeLabelledFor(files map[string]string, needsLabel *regexp.Regexp) (fstest.MapFS, labels) {
 	tree, said := fstest.MapFS{}, labels{fine: map[string][]placedReference{}}
 	for name, content := range files {
 		lines := strings.Split(strings.NewReplacer("'''", "```", "''", "`", "%%", "``").Replace(content), "\n")
 		for i, line := range lines {
-			said.read(name, i+1, line)
+			said.read(name, i+1, line, needsLabel)
 			lines[i] = labelPattern.ReplaceAllString(line, "")
 		}
 		tree[name] = textFile(strings.Join(lines, "\n"))
@@ -46,9 +51,9 @@ func labelledTree(files map[string]string) (fstest.MapFS, labels) {
 	return tree, said
 }
 
-func (l *labels) read(name string, line int, text string) {
+func (l *labels) read(name string, line int, text string, needsLabel *regexp.Regexp) {
 	found := labelPattern.FindAllStringSubmatch(text, -1)
-	if len(found) == 0 && referenceLinePattern.MatchString(text) {
+	if len(found) == 0 && needsLabel.MatchString(text) {
 		l.unlabelled = append(l.unlabelled, placedReference{path: name, line: line, target: text})
 	}
 	for _, label := range found {

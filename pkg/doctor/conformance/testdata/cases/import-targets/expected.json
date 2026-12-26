@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.8.0",
+  "spec_version": "0.9.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -14,7 +14,7 @@
   "findings": [
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/malformed-claude-import:CLAUDE.md:5:1",
       "fingerprint": "5147f55b31738e3384a8f7a59155b93a",
       "severity": "high",
@@ -37,12 +37,12 @@
         "truncated": false
       },
       "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
-      "remediation": "Create the file, or change the import to name an existing file; a relative path is read from the folder of the file that holds the import.",
+      "remediation": "If it is meant to load instructions, change it to name the file that holds them; a relative path is read from the folder of the file that holds the import. Do not create a file only to clear this finding. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
       "related_locations_left_out": 0
     },
     {
       "rule_id": "doctor/external-claude-import",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/external-claude-import:CLAUDE.md:1:1",
       "fingerprint": "98d33dce83776acf4e3d441e50218f78",
       "severity": "medium",
@@ -70,7 +70,7 @@
     },
     {
       "rule_id": "doctor/external-claude-import",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/external-claude-import:CLAUDE.md:2:1",
       "fingerprint": "52031d045595ce2214d130518474fb8c",
       "severity": "medium",
@@ -93,12 +93,12 @@
         "truncated": false
       },
       "problem": "This @import names an absolute path, outside the repository: Claude Code loads it only after a one-time approval in an interactive session, and another clone or machine may not have it.",
-      "remediation": "Move the file into the repository and import it by a relative path.",
+      "remediation": "Move the file into the repository and import it by a relative path. If this is a path alias, such as @/ in a web project, or not an import, put it in a code span whose backticks touch it. To load a repository file, use a relative path.",
       "related_locations_left_out": 0
     },
     {
       "rule_id": "doctor/external-claude-import",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/external-claude-import:CLAUDE.md:3:1",
       "fingerprint": "beabca11a4c95bce97d2d7860f1f470c",
       "severity": "medium",
@@ -126,7 +126,7 @@
     },
     {
       "rule_id": "doctor/unread-claude-import",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/unread-claude-import:CLAUDE.md:4:1",
       "fingerprint": "a8b84ca63c65ff52fe1d5ad7fbe17424",
       "severity": "medium",
@@ -149,7 +149,7 @@
         "truncated": false
       },
       "problem": "This @import names a directory or a special file, which Claude Code does not load as instructions.",
-      "remediation": "Import a file instead, such as one inside the directory.",
+      "remediation": "Import a file instead, such as one inside the directory. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
       "related_locations_left_out": 0
     }
   ],

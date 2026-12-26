@@ -1,0 +1,7 @@
+{
+  "description": "A comma after a path outside the repository. Claude Code reads it as part of the file's name, so it loads nothing even once a user approves the import, and the finding says so (review round 2 of PR 1467).",
+  "min_spec_version": "0.9.0",
+  "input": {
+    "list_files": true
+  }
+}
