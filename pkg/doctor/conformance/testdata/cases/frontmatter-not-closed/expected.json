@@ -1,0 +1,125 @@
+{
+  "spec_version": "0.11.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": false,
+  "incomplete_causes": [
+    {
+      "code": "check-failed",
+      "count": 1
+    }
+  ],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [
+    {
+      "rule_id": "doctor/missing-copilot-instructions",
+      "rule_version": 1,
+      "id": "doctor/missing-copilot-instructions:.github/copilot-instructions.md:0:0",
+      "fingerprint": "898b1ee1fe6c0a05263a43a640302d28",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": ".github/copilot-instructions.md",
+      "subject": {
+        "text": ".github/copilot-instructions.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": ".github/instructions/ts.instructions.md",
+        "truncated": false
+      },
+      "problem": "GitHub Copilot is in use in this repository, but .github/copilot-instructions.md, its repository-wide instructions file, is missing.",
+      "remediation": "Add .github/copilot-instructions.md, which can point to AGENTS.md for shared instructions.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/ambiguous-copilot-apply-to",
+      "rule_version": 1,
+      "id": "doctor/ambiguous-copilot-apply-to:.github/instructions/ts.instructions.md:2:1",
+      "fingerprint": "d6bcf6dbd14c4513b68fb973b9c23f49",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "medium",
+      "basis": "heuristic",
+      "path": ".github/instructions/ts.instructions.md",
+      "range": {
+        "start_line": 2,
+        "end_line": 2,
+        "start_column": 1,
+        "end_column": 13
+      },
+      "subject": {
+        "text": "applyTo",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "applyTo: src",
+        "truncated": false
+      },
+      "problem": "This file's frontmatter has no closing --- line. VS Code reads its applyTo all the same, but another tool that reads the file, such as Copilot on GitHub.com, may take it for text.",
+      "remediation": "Add a line of --- after the last key.",
+      "related_locations_left_out": 0
+    }
+  ],
+  "notices": [
+    {
+      "code": "check-failed",
+      "path": ".github/instructions/ts.instructions.md",
+      "incomplete": true,
+      "detail": {
+        "reason": "checks_not_implemented"
+      }
+    }
+  ],
+  "facts": {
+    "agent_files": [
+      ".github/instructions/ts.instructions.md"
+    ],
+    "file_count": 1,
+    "files": [
+      ".github/instructions/ts.instructions.md"
+    ],
+    "apply_to": [
+      {
+        "path": ".github/instructions/ts.instructions.md",
+        "values": [
+          {
+            "text": "src",
+            "truncated": false
+          }
+        ],
+        "values_left_out": 0,
+        "left_out": false
+      }
+    ],
+    "rule_paths": [],
+    "edges": []
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304,
+      "max_apply_to_bytes": 1048576,
+      "max_rule_paths_bytes": 1048576,
+      "max_related_locations": 16,
+      "max_findings_per_rule": 1000,
+      "max_references": 100000
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}

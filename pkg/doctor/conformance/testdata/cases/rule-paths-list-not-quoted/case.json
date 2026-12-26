@@ -1,0 +1,13 @@
+{
+  "description": "A pattern that starts with * in a list, with no quotes. Claude Code puts quotes around such a value only beside its key, so the YAML does not parse and the rule loads for every file: doctor/unread-claude-rule-paths at paths. The run stays complete, because what happens is known (consensus panel round 22, Q1.7; Claude Code 2.1.358; #1463).",
+  "min_spec_version": "0.11.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/rules/ts.md",
+      "content": "---\ndescription: TypeScript\npaths:\n  - **/*.ts\n---\n"
+    }
+  ]
+}

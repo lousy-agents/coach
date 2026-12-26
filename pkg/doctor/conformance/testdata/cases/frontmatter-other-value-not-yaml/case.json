@@ -1,0 +1,13 @@
+{
+  "description": "A description that holds a colon and a space without quotes, above a quoted applyTo. VS Code reads both, and a YAML parser fails over the first, so applyTo is lost with it: doctor/ambiguous-copilot-apply-to at applyTo (consensus panel round 22, Q1.7; #1463).",
+  "min_spec_version": "0.11.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".github/instructions/ts.instructions.md",
+      "content": "---\ndescription: Use when: editing TypeScript\napplyTo: \"**/*.ts\"\n---\n"
+    }
+  ]
+}

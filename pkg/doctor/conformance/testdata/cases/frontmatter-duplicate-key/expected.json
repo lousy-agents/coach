@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.10.0",
+  "spec_version": "0.11.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -8,10 +8,6 @@
   "incomplete_causes": [
     {
       "code": "check-failed",
-      "count": 1
-    },
-    {
-      "code": "frontmatter-unparsed",
       "count": 1
     }
   ],
@@ -42,19 +38,37 @@
       "problem": "GitHub Copilot is in use in this repository, but .github/copilot-instructions.md, its repository-wide instructions file, is missing.",
       "remediation": "Add .github/copilot-instructions.md, which can point to AGENTS.md for shared instructions.",
       "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/ambiguous-copilot-apply-to",
+      "rule_version": 1,
+      "id": "doctor/ambiguous-copilot-apply-to:.github/instructions/ts.instructions.md:2:1",
+      "fingerprint": "d6bcf6dbd14c4513b68fb973b9c23f49",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "medium",
+      "basis": "heuristic",
+      "path": ".github/instructions/ts.instructions.md",
+      "range": {
+        "start_line": 2,
+        "end_line": 2,
+        "start_column": 1,
+        "end_column": 13
+      },
+      "subject": {
+        "text": "applyTo",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "applyTo: src",
+        "truncated": false
+      },
+      "problem": "VS Code reads this applyTo, but the frontmatter is not valid YAML, so another tool that reads the file, such as Copilot on GitHub.com, may read no applyTo or another one.",
+      "remediation": "Put double quotes around the value, as in applyTo: \"**/*.ts\", give each key once, and quote any other value that holds a colon and a space or starts with a special character. If this line is right already, the mistake is in another line: a backslash in double quotes is written twice.",
+      "related_locations_left_out": 0
     }
   ],
   "notices": [
-    {
-      "code": "frontmatter-unparsed",
-      "path": ".github/instructions/ts.instructions.md",
-      "incomplete": true,
-      "detail": {
-        "reason": "duplicate_key",
-        "line": 3,
-        "column": 1
-      }
-    },
     {
       "code": "check-failed",
       "path": ".github/instructions/ts.instructions.md",
@@ -72,7 +86,20 @@
     "files": [
       ".github/instructions/ts.instructions.md"
     ],
-    "apply_to": [],
+    "apply_to": [
+      {
+        "path": ".github/instructions/ts.instructions.md",
+        "values": [
+          {
+            "text": "src",
+            "truncated": false
+          }
+        ],
+        "values_left_out": 0,
+        "left_out": false
+      }
+    ],
+    "rule_paths": [],
     "edges": []
   },
   "inputs": {
@@ -87,6 +114,7 @@
       "max_edges": 256,
       "max_ignore_bytes": 4194304,
       "max_apply_to_bytes": 1048576,
+      "max_rule_paths_bytes": 1048576,
       "max_related_locations": 16,
       "max_findings_per_rule": 1000,
       "max_references": 100000

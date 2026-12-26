@@ -1,0 +1,13 @@
+{
+  "description": "A frontmatter whose last line is ---x, which closes nothing to VS Code. It reads applyTo from there to the end of the file all the same, but another tool may take the lines for text: doctor/ambiguous-copilot-apply-to (consensus panel round 22, Q1.7; #1463).",
+  "min_spec_version": "0.11.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".github/instructions/ts.instructions.md",
+      "content": "---\napplyTo: src\n---x\n"
+    }
+  ]
+}

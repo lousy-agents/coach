@@ -38,6 +38,11 @@
 //     .github/copilot-instructions.md.
 //   - [doctor/missing-agents-md]: the repository uses OpenAI Codex, which finds no AGENTS.md when started at its root.
 //   - [doctor/broken-reference]: a relative link in an instruction file that leads nowhere.
+//   - [doctor/unread-claude-rule-paths]: a Claude Code rule for some files that loads for every file, because Claude Code
+//     cannot read its paths.
+//   - [doctor/unread-copilot-apply-to]: a Copilot instruction file that no file brings in, because VS Code does not read
+//     its applyTo.
+//   - [doctor/ambiguous-copilot-apply-to]: an applyTo that VS Code reads in one way and a YAML parser in another.
 //
 // To add a check of your own, implement [Rule] and pass it in Input.Rules.
 //
@@ -71,12 +76,9 @@
 //
 // # What will change before the first release
 //
-// Doctor is meant to read instruction files as the coding agents do. In this version it does not in these places, and
-// the [compatibility policy] says for each what will change, with a link to its issue:
-//
-//   - Some imports that Claude Code skips although their files are there, such as one right below a <rules> tag, are not
-//     reported.
-//   - Valid YAML frontmatter that this version cannot read makes a report incomplete.
+// Doctor is meant to read instruction files as the coding agents do. In this version it does not in one place: some
+// imports that Claude Code skips although their files are there, such as one right below a <rules> tag, are not reported.
+// The [compatibility policy] says what will change, with a link to its issue.
 //
 // # Glossary
 //
@@ -84,8 +86,8 @@
 //     node_modules, are not admitted. An ignored file that an agent loads by its name, such as CLAUDE.local.md, is
 //     checked all the same, and a notice says so.
 //   - agent file: a file that some coding agent uses, such as CLAUDE.md, .claude/settings.json or a skill.
-//   - applyTo: the frontmatter key that says which files a GitHub Copilot instruction file is for. Facts.ApplyTo lists the
-//     values.
+//   - applyTo: the frontmatter key that says which files a GitHub Copilot instruction file is for. Facts.ApplyTo lists
+//     what VS Code reads from it.
 //   - basis: how a rule reached a finding. A deterministic one follows from exact syntax and the files that are there; a
 //     heuristic one is a judgment that can be wrong, so read the place before you change it.
 //   - blocking: the finding is meant to fail a build or stop an agent. It is a recommendation; your program decides.
@@ -112,6 +114,8 @@
 //   - notice: something the run could not read, chose not to read, or cut off. It is not a problem to fix by itself.
 //   - overlay: edits that are not on disk yet, shown to a run as if they were. Inputs.Overlay is always false in this
 //     version.
+//   - paths: the frontmatter key that says which files a Claude Code rule is for. Facts.RulePaths lists its patterns, as
+//     Claude Code uses them.
 //   - scope: the part of the repository a run covered. In this version it is always all of it.
 //   - scoped run: a run limited to some files. This version has none.
 //   - spec version: the version of the rules and of the report's shape, in Report.SpecVersion.
@@ -131,6 +135,9 @@
 // [doctor/missing-copilot-instructions]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/missing-copilot-instructions.md
 // [doctor/missing-agents-md]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/missing-agents-md.md
 // [doctor/broken-reference]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/broken-reference.md
+// [doctor/unread-claude-rule-paths]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/unread-claude-rule-paths.md
+// [doctor/unread-copilot-apply-to]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/unread-copilot-apply-to.md
+// [doctor/ambiguous-copilot-apply-to]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/ambiguous-copilot-apply-to.md
 // [compatibility policy]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/compatibility.md
 // [specification]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/spec.md
 package doctor

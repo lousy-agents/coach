@@ -14,7 +14,7 @@ import (
 )
 
 // entryBytes is how many bytes fact costs in facts.apply_to: its compact JSON, as encoding/json writes it.
-func entryBytes(fact doctor.ApplyToFact) int64 {
+func entryBytes(fact doctor.PathPatterns) int64 {
 	body, err := json.Marshal(fact)
 	Expect(err).NotTo(HaveOccurred())
 	return int64(len(body))
@@ -29,12 +29,12 @@ func threeInstructionFiles() fstest.MapFS {
 	return tree
 }
 
-func fullFact(name string) doctor.ApplyToFact {
-	return doctor.ApplyToFact{Path: ".github/instructions/" + name + ".instructions.md", Values: texts("<src>/**")}
+func fullFact(name string) doctor.PathPatterns {
+	return doctor.PathPatterns{Path: ".github/instructions/" + name + ".instructions.md", Values: texts("<src>/**")}
 }
 
-func leftOutFact(name string) doctor.ApplyToFact {
-	return doctor.ApplyToFact{Path: ".github/instructions/" + name + ".instructions.md", Values: []doctor.RepositoryText{}, LeftOut: true}
+func leftOutFact(name string) doctor.PathPatterns {
+	return doctor.PathPatterns{Path: ".github/instructions/" + name + ".instructions.md", Values: []doctor.RepositoryText{}, LeftOut: true}
 }
 
 func applyToCut(path string, limit int64) doctor.Notice {
@@ -57,7 +57,7 @@ var _ = Describe("The run-wide bound on facts.apply_to (consensus panel round 11
 
 		report := runListing(doctor.Input{FS: threeInstructionFiles(), Limits: doctor.Limits{MaxApplyToBytes: limit}})
 
-		Expect(report.Facts.ApplyTo).To(Equal([]doctor.ApplyToFact{fullFact("a"), fullFact("b"), fullFact("c")}))
+		Expect(report.Facts.ApplyTo).To(Equal([]doctor.PathPatterns{fullFact("a"), fullFact("b"), fullFact("c")}))
 		Expect(report.IncompleteCauses).NotTo(ContainElement(HaveField("Code", doctor.NoticeLimitReached)))
 	})
 
@@ -66,7 +66,7 @@ var _ = Describe("The run-wide bound on facts.apply_to (consensus panel round 11
 
 		report := runListing(doctor.Input{FS: threeInstructionFiles(), Limits: doctor.Limits{MaxApplyToBytes: limit}})
 
-		Expect(report.Facts.ApplyTo).To(Equal([]doctor.ApplyToFact{fullFact("a"), leftOutFact("b"), leftOutFact("c")}))
+		Expect(report.Facts.ApplyTo).To(Equal([]doctor.PathPatterns{fullFact("a"), leftOutFact("b"), leftOutFact("c")}))
 		expectNotices(report,
 			checkFailed(".github/instructions/a.instructions.md"),
 			applyToCut(".github/instructions/b.instructions.md", limit), checkFailed(".github/instructions/b.instructions.md"),
@@ -79,11 +79,11 @@ var _ = Describe("The run-wide bound on facts.apply_to (consensus panel round 11
 		for _, name := range []string{"a-c", "a/b"} {
 			tree[".github/instructions/"+name+".instructions.md"] = &fstest.MapFile{Data: []byte("---\napplyTo: src\n---\n")}
 		}
-		first := doctor.ApplyToFact{Path: ".github/instructions/a-c.instructions.md", Values: texts("src")}
+		first := doctor.PathPatterns{Path: ".github/instructions/a-c.instructions.md", Values: texts("src")}
 
 		report := runListing(doctor.Input{FS: tree, Limits: doctor.Limits{MaxApplyToBytes: entryBytes(first)}})
 
-		Expect(report.Facts.ApplyTo).To(Equal([]doctor.ApplyToFact{first,
+		Expect(report.Facts.ApplyTo).To(Equal([]doctor.PathPatterns{first,
 			{Path: ".github/instructions/a/b.instructions.md", Values: []doctor.RepositoryText{}, LeftOut: true}}))
 	})
 
@@ -94,37 +94,42 @@ var _ = Describe("The run-wide bound on facts.apply_to (consensus panel round 11
 
 		report := runListing(doctor.Input{FS: tree, Limits: doctor.Limits{MaxApplyToBytes: limit}})
 
-		Expect(report.Facts.ApplyTo).To(Equal([]doctor.ApplyToFact{fullFact("a"), leftOutFact("b"), leftOutFact("c")}))
+		Expect(report.Facts.ApplyTo).To(Equal([]doctor.PathPatterns{fullFact("a"), leftOutFact("b"), leftOutFact("c")}))
 	})
 
 	It("counts no values left out in an entry it leaves out, however many the file gave past the 100th (R2-L1)", func() {
-		content := "---\napplyTo: [" + strings.Repeat("x, ", 101) + "x]\n---\n"
+		content := "---\npaths: [" + strings.Repeat("x, ", 101) + "x]\n---\n"
 
-		report := runListing(doctor.Input{FS: instructionTree(content), Limits: doctor.Limits{MaxApplyToBytes: 1}})
+		report := runListing(doctor.Input{FS: ruleTree(content), Limits: doctor.Limits{MaxRulePathsBytes: 1}})
 
-		Expect(report.Facts.ApplyTo).To(Equal([]doctor.ApplyToFact{{Path: instructionPath, Values: []doctor.RepositoryText{}, LeftOut: true}}))
+		Expect(report.Facts.RulePaths).To(Equal([]doctor.PathPatterns{{Path: rulePath, Values: []doctor.RepositoryText{}, LeftOut: true}}))
 	})
 
-	It("charges a flood of empty values by the bytes their JSON takes", func() {
-		content := "---\napplyTo: [" + strings.Repeat("'', ", 99) + "'']\n---\n"
-		fact := doctor.ApplyToFact{Path: instructionPath, Values: texts(slices.Repeat([]string{""}, 100)...)}
-		tree := instructionTree(content)
+	It("bounds facts.rule_paths by max_rule_paths_bytes in the same way, apart from facts.apply_to", func() {
+		tree := ruleTree("---\npaths: [" + strings.Repeat("x, ", 99) + "x]\n---\n")
+		tree[".claude/rules/s.md"], tree[instructionPath] = file("---\npaths: y\n---\n"), file("---\napplyTo: src\n---\n")
+		fact := doctor.PathPatterns{Path: rulePath, Values: texts(slices.Repeat([]string{"x"}, 100)...)}
 
-		atLimit := runListing(doctor.Input{FS: tree, Limits: doctor.Limits{MaxApplyToBytes: entryBytes(fact)}})
-		overLimit := runListing(doctor.Input{FS: tree, Limits: doctor.Limits{MaxApplyToBytes: entryBytes(fact) - 1}})
+		atLimit := runListing(doctor.Input{FS: tree, Limits: doctor.Limits{MaxRulePathsBytes: entryBytes(fact)}})
+		overLimit := runListing(doctor.Input{FS: tree, Limits: doctor.Limits{MaxRulePathsBytes: entryBytes(fact) - 1}})
 
-		Expect(atLimit.Facts.ApplyTo).To(Equal([]doctor.ApplyToFact{fact}))
-		Expect(overLimit.Facts.ApplyTo).To(Equal([]doctor.ApplyToFact{{Path: instructionPath, Values: []doctor.RepositoryText{}, LeftOut: true}}))
+		Expect(atLimit.Facts.RulePaths[0]).To(Equal(fact))
+		Expect(atLimit.Facts.RulePaths[1].LeftOut).To(BeTrue())
+		Expect(overLimit.Facts.RulePaths[0]).To(Equal(doctor.PathPatterns{Path: rulePath, Values: []doctor.RepositoryText{}, LeftOut: true}))
+		Expect(overLimit.Notices).To(ContainElement(notice(doctor.NoticeLimitReached, rulePath, true, doctor.NoticeDetail{Limit: "max_rule_paths_bytes", Value: entryBytes(fact) - 1})))
+		Expect(overLimit.Facts.ApplyTo).To(Equal(patterns(instructionPath, "src")))
+		Expect(runOnce(doctor.Input{FS: tree}).Inputs.Limits.MaxRulePathsBytes).To(Equal(int64(1 << 20)))
+		expectInvalidInput(doctor.Input{FS: tree, Limits: doctor.Limits{MaxRulePathsBytes: -1}})
 	})
 
 	It("counts characters encoding/json escapes, such as <, & and a tab, at their escaped length", func() {
 		tree := instructionTree("---\napplyTo: \"<a&b>\\t\\u2028\"\n---\n")
-		fact := doctor.ApplyToFact{Path: instructionPath, Values: texts("<a&b>\t\u2028")}
+		fact := doctor.PathPatterns{Path: instructionPath, Values: texts("<a&b>\t\u2028")}
 
 		atLimit := runListing(doctor.Input{FS: tree, Limits: doctor.Limits{MaxApplyToBytes: entryBytes(fact)}})
 		overLimit := runListing(doctor.Input{FS: tree, Limits: doctor.Limits{MaxApplyToBytes: entryBytes(fact) - 1}})
 
-		Expect(atLimit.Facts.ApplyTo).To(Equal([]doctor.ApplyToFact{fact}))
+		Expect(atLimit.Facts.ApplyTo).To(Equal([]doctor.PathPatterns{fact}))
 		Expect(overLimit.Facts.ApplyTo[0].LeftOut).To(BeTrue())
 	})
 
@@ -135,7 +140,7 @@ var _ = Describe("The run-wide bound on facts.apply_to (consensus panel round 11
 				tree[fmt.Sprintf(".github/instructions/l%04d.instructions.md", i)] = link("../../shared/x.instructions.md")
 			}
 			recorded := &recordingFS{tree: tree}
-			one := entryBytes(doctor.ApplyToFact{Path: ".github/instructions/l0000.instructions.md", Values: texts("src")})
+			one := entryBytes(doctor.PathPatterns{Path: ".github/instructions/l0000.instructions.md", Values: texts("src")})
 
 			report := runOnce(doctor.Input{FS: recorded, Limits: doctor.Limits{MaxApplyToBytes: 1000 * one}})
 
@@ -170,7 +175,7 @@ var _ = Describe("The memory and time frontmatter costs (review round 1, H1, M3,
 		Expect(used).To(BeNumerically("<", 32<<20))
 	})
 
-	It("keeps nothing of a long flow list beyond the values the report copies (M3)", func() {
+	It("keeps nothing of a long flow list that VS Code does not read (M3)", func() {
 		tree := fstest.MapFS{}
 		list := "---\napplyTo: [" + strings.Repeat("a,", 1<<19-16) + "a]\n---\n"
 		for i := range 20 {

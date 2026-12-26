@@ -1,6 +1,6 @@
 {
-  "description": "A ... line inside frontmatter, which ends a YAML document. The dialect does not support it: frontmatter-unparsed, reason document_marker, at line 3, column 1. The TypeScript doctor's YAML parser throws on the second document that follows and drops the whole frontmatter without saying so.",
-  "min_spec_version": "0.5.0",
+  "description": "A ... line inside frontmatter, which ends a YAML document and starts another. VS Code reads the applyTo above it, and a YAML parser finds two documents: doctor/ambiguous-copilot-apply-to. The see below the line is not read (consensus panel round 22, Q1.7; #1463).",
+  "min_spec_version": "0.11.0",
   "input": {
     "list_files": true
   },

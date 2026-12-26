@@ -25,7 +25,7 @@ var _ = Describe("Findings for Claude @imports (Task 7)", func() {
 			Expect(finding.Fingerprint).To(MatchRegexp(fingerprintPattern.String()))
 			finding.Fingerprint = ""
 			Expect(finding).To(Equal(doctor.Finding{
-				RuleID: malformedImport, RuleVersion: 3, ID: malformedImport + ":CLAUDE.md:2:3",
+				RuleID: malformedImport, RuleVersion: 4, ID: malformedImport + ":CLAUDE.md:2:3",
 				Severity: doctor.SeverityHigh, Blocking: true, Confidence: doctor.ConfidenceHigh,
 				Basis: doctor.BasisDeterministic, Path: "CLAUDE.md",
 				Range:       &doctor.Range{StartLine: 2, EndLine: 2, StartColumn: 3, EndColumn: 16},
@@ -234,7 +234,7 @@ var _ = Describe("Findings for Claude @imports (Task 7)", func() {
 		report := runOnce(doctor.Input{FS: claudeTree("@gone.md\n", nil)})
 
 		Expect(report.SpecVersion).To(MatchRegexp(`^\d+\.\d+\.\d+$`))
-		Expect(report.Findings[0].RuleVersion).To(Equal(3))
+		Expect(report.Findings[0].RuleVersion).To(Equal(4))
 	})
 })
 

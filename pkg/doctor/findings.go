@@ -46,6 +46,8 @@ func (w *walker) criterionFindings(c criterion) []Finding {
 		return w.presenceFindings(c, *args.fileExists)
 	case args.brokenReference != nil:
 		return w.references.found
+	case args.frontmatterKey != nil:
+		return w.keyProblems.findings(c, *args.frontmatterKey, w.limits)
 	}
 	return nil
 }

@@ -1,0 +1,17 @@
+{
+  "description": "What doctor cannot decide: a rule with more YAML aliases than Claude Code is known to read, and one whose pattern starts with a comma. Each gets a frontmatter-unparsed notice at paths with a fix, and the run is incomplete (consensus panel round 22, Q1.7; Claude Code 2.1.358; #1463).",
+  "min_spec_version": "0.11.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/rules/aliases.md",
+      "content": "---\nx: &a \"src/**\"\npaths: [*a, *a, *a, *a, *a, *a, *a, *a, *a, *a, *a]\n---\n"
+    },
+    {
+      "path": ".claude/rules/comma.md",
+      "content": "---\npaths: ,src/**\n---\n"
+    }
+  ]
+}

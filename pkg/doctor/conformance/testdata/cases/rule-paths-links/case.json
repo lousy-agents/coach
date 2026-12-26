@@ -1,0 +1,26 @@
+{
+  "description": "One rule file behind two links in .claude/rules. It is one thing to fix, so it gives one finding at the first path with the other beside it (consensus panel round 22, Q1.7; Claude Code 2.1.358; #1463).",
+  "min_spec_version": "0.11.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": "shared/ts.md",
+      "content": "---\npaths: 5\n---\n"
+    }
+  ],
+  "links": [
+    {
+      "path": ".claude/rules/a.md",
+      "target": "../../shared/ts.md"
+    },
+    {
+      "path": ".claude/rules/b.md",
+      "target": "../../shared/ts.md"
+    }
+  ],
+  "requires": [
+    "symlinks"
+  ]
+}

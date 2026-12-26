@@ -88,6 +88,7 @@ func finishReport(report Report, w *walker, listFiles bool) (Report, error) {
 	report.Notices = append(report.Notices, w.notices...)
 	report.Notices = append(report.Notices, w.imports.notices...)
 	report.Notices = append(report.Notices, w.references.notices...)
+	report.Notices = append(report.Notices, w.keyProblems.notices...)
 	report.Notices = append(report.Notices, w.rules.notices...)
 	if w.err != nil {
 		report.Notices = append(report.Notices, cancelledNotice(w.err))
@@ -107,7 +108,7 @@ func newReport(in Input, spec specData) Report {
 		Scope:            Scope{Mode: ScopeFull, Paths: []string{}, RulesSkipped: []string{}},
 		Findings:         []Finding{},
 		Notices:          []Notice{},
-		Facts:            Facts{AgentFiles: []string{}, ApplyTo: []ApplyToFact{}, Edges: []Edge{}},
+		Facts:            Facts{AgentFiles: []string{}, ApplyTo: []PathPatterns{}, RulePaths: []PathPatterns{}, Edges: []Edge{}},
 		Inputs: Inputs{
 			IgnoreSources: ignoreSources(in.Ignore),
 			Limits:        appliedLimits(in.Limits, spec.Limits.Defaults),

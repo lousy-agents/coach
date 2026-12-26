@@ -4,7 +4,7 @@ package doctor
 // agent-file check does not open it again (consensus panel Q16).
 func (w *walker) keepAgentText(real string, content []byte, err error) {
 	if w.spec.isAgentFile(real) {
-		w.texts[real] = newAgentText(content, err, w.limits.MaxFileBytes, textNeeds{maxTokens: w.maxImportTokens(), maxReferences: -1}, w.tick)
+		w.texts[real] = newAgentText(content, err, w.limits.MaxFileBytes, textNeeds{readers: everyReader, maxTokens: w.maxImportTokens(), maxReferences: -1}, w.tick)
 	}
 }
 
@@ -28,7 +28,7 @@ func (w *walker) agentText(real string) (agentText, bool) {
 	if !w.chargeRead(len(content)) {
 		return agentText{}, false
 	}
-	needs := textNeeds{maxTokens: w.agentTokenLimit(), maxReferences: -1}
+	needs := textNeeds{readers: w.frontmatterReaders[real], maxTokens: w.agentTokenLimit(), maxReferences: -1}
 	if w.references.awaits(real) {
 		needs.maxReferences = w.limits.MaxReferences
 	}
@@ -54,4 +54,23 @@ func (w *walker) chargeRead(n int) bool {
 func (w *walker) tick() bool {
 	w.step()
 	return w.err == nil
+}
+
+// everyReader is for a file read before the run knows which paths lead to it.
+var everyReader = frontmatterReaders{copilot: true, rule: true, other: true}
+
+// noteFrontmatterReaders notes, for the real file behind each of files, the readers its paths give it.
+func (w *walker) noteFrontmatterReaders(files []walkedFile) {
+	w.frontmatterReaders = map[string]frontmatterReaders{}
+	for _, file := range files {
+		if !isMarkdownPath(file.path) {
+			continue
+		}
+		readers := w.frontmatterReaders[file.real]
+		isCopilot := w.spec.instructionFormatOf(file.path) == copilotScopedFormat
+		readers.copilot = readers.copilot || isCopilot
+		readers.other = readers.other || !isCopilot
+		readers.rule = readers.rule || isClaudeRule(file.path)
+		w.frontmatterReaders[file.real] = readers
+	}
 }

@@ -1,6 +1,6 @@
 {
-  "description": "Frontmatter that is a plain scalar, not a mapping: frontmatter-unparsed, reason not_a_mapping, at line 2, column 1. The TypeScript doctor treats a scalar as no frontmatter at all.",
-  "min_spec_version": "0.5.0",
+  "description": "Frontmatter that is plain text. It writes no key that doctor looks for, so there is no notice and no finding (consensus panel round 22, Q1.7; #1463).",
+  "min_spec_version": "0.11.0",
   "input": {
     "list_files": true
   },

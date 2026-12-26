@@ -9,5 +9,8 @@ func isClaudeMemoryFile(path string) bool {
 	case "CLAUDE.md", "CLAUDE.local.md":
 		return true
 	}
-	return strings.HasSuffix(path, ".md") && holdsClaudeRules(path)
+	return isClaudeRule(path)
 }
+
+// isClaudeRule reports a Markdown file below a .claude/rules folder, whatever its name.
+func isClaudeRule(path string) bool { return strings.HasSuffix(path, ".md") && holdsClaudeRules(path) }

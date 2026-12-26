@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.10.0",
+  "spec_version": "0.11.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -14,7 +14,7 @@
   "findings": [
     {
       "rule_id": "doctor/too-deep-claude-import",
-      "rule_version": 3,
+      "rule_version": 4,
       "id": "doctor/too-deep-claude-import:four.md:1:5",
       "fingerprint": "79955b59fdc5c14e3b22c67a4ca18efc",
       "severity": "high",
@@ -42,7 +42,7 @@
     },
     {
       "rule_id": "doctor/unread-claude-import",
-      "rule_version": 3,
+      "rule_version": 4,
       "id": "doctor/unread-claude-import:four.md:1:36",
       "fingerprint": "c558ec31d45069fe83f34ab81933ffe6",
       "severity": "medium",
@@ -70,7 +70,7 @@
     },
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 3,
+      "rule_version": 4,
       "id": "doctor/malformed-claude-import:four.md:1:18",
       "fingerprint": "7fd45418e7656b99e458d555f4cef1f0",
       "severity": "low",
@@ -111,6 +111,7 @@
       "two.md"
     ],
     "apply_to": [],
+    "rule_paths": [],
     "edges": [
       {
         "from": "CLAUDE.md",
@@ -242,6 +243,7 @@
       "max_edges": 256,
       "max_ignore_bytes": 4194304,
       "max_apply_to_bytes": 1048576,
+      "max_rule_paths_bytes": 1048576,
       "max_related_locations": 16,
       "max_findings_per_rule": 1000,
       "max_references": 100000

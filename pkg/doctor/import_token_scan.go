@@ -2,6 +2,7 @@ package doctor
 
 import (
 	"bytes"
+	"github.com/lousy-agents/coach/pkg/doctor/internal/jstext"
 	"unicode/utf8"
 )
 
@@ -96,5 +97,5 @@ func (p *passageTokens) take(start, to int) int {
 // startsToken reports whether an @ right after before starts a token.
 func startsToken(before []byte) bool {
 	last, size := utf8.DecodeLastRune(before)
-	return size == 0 || isImportSpace(last)
+	return size == 0 || jstext.IsSpace(last)
 }

@@ -1,0 +1,13 @@
+{
+  "description": "applyTo as a list in brackets, the form that a Claude rule's paths takes. VS Code takes only text there: doctor/unread-copilot-apply-to (consensus panel round 22, Q1.7; #1463).",
+  "min_spec_version": "0.11.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".github/instructions/ts.instructions.md",
+      "content": "---\napplyTo: [\"src/**\", \"lib/**\"]\n---\n"
+    }
+  ]
+}

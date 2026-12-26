@@ -1,0 +1,78 @@
+{
+  "spec_version": "0.11.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": false,
+  "incomplete_causes": [
+    {
+      "code": "frontmatter-unparsed",
+      "count": 2
+    }
+  ],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [],
+  "notices": [
+    {
+      "code": "frontmatter-unparsed",
+      "path": ".claude/rules/aliases.md",
+      "incomplete": true,
+      "detail": {
+        "reason": "too_many_aliases",
+        "line": 3,
+        "column": 1,
+        "fix": "write each value out where it is used, with no YAML alias"
+      }
+    },
+    {
+      "code": "frontmatter-unparsed",
+      "path": ".claude/rules/comma.md",
+      "incomplete": true,
+      "detail": {
+        "reason": "leading_comma",
+        "line": 2,
+        "column": 1,
+        "fix": "put quotes around the value that starts with a comma, or remove the comma"
+      }
+    }
+  ],
+  "facts": {
+    "agent_files": [
+      ".claude/rules/aliases.md",
+      ".claude/rules/comma.md"
+    ],
+    "file_count": 2,
+    "files": [
+      ".claude/rules/aliases.md",
+      ".claude/rules/comma.md"
+    ],
+    "apply_to": [],
+    "rule_paths": [],
+    "edges": []
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304,
+      "max_apply_to_bytes": 1048576,
+      "max_rule_paths_bytes": 1048576,
+      "max_related_locations": 16,
+      "max_findings_per_rule": 1000,
+      "max_references": 100000
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}

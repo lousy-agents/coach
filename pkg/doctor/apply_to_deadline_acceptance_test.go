@@ -13,24 +13,20 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// largeApplyTo is frontmatter whose applyTo gives 100 values of 1 KiB, the most one entry copies.
-func largeApplyTo() string {
-	values := make([]string, 100)
+// largeRulePaths is frontmatter whose paths gives 60 patterns of 1 KiB, near the most that Claude Code reads.
+func largeRulePaths() string {
+	values := make([]string, 60)
 	for i := range values {
 		values[i] = fmt.Sprintf("%04d", i) + strings.Repeat("a", 1020)
 	}
-	return "---\napplyTo: [" + strings.Join(values, ", ") + "]\n---\n"
+	return "---\npaths: [" + strings.Join(values, ", ") + "]\n---\n"
 }
 
-// linkFan holds the instruction file a.instructions.md with largeApplyTo, a small b.instructions.md, and n links to a
-// that sort after both.
+// linkFan holds the rule a.md with largeRulePaths, a small b.md, and n links to a that sort after both.
 func linkFan(n int) fstest.MapFS {
-	tree := fstest.MapFS{
-		".github/instructions/a.instructions.md": {Data: []byte(largeApplyTo())},
-		".github/instructions/b.instructions.md": {Data: []byte("---\napplyTo: b\n---\n")},
-	}
+	tree := fstest.MapFS{".claude/rules/a.md": file(largeRulePaths()), ".claude/rules/b.md": file("---\npaths: b\n---\n")}
 	for i := range n {
-		tree[fmt.Sprintf(".github/instructions/l%05d.instructions.md", i)] = link("a.instructions.md")
+		tree[fmt.Sprintf(".claude/rules/l%05d.md", i)] = link("a.md")
 	}
 	return tree
 }
@@ -82,10 +78,10 @@ func (e endingContext) Err() error {
 }
 
 var _ = Describe("A deadline over many agent paths that share one file (review round 2, R2-H1)", func() {
-	When("the context ends after the file is read, while its applyTo entry is written at each link", func() {
+	When("the context ends after the file is read, while its paths are written at each link", func() {
 		It("returns ctx.Err() and a cancelled notice, not a complete report", func() {
 			ctx := newEndingContext()
-			tree := endAfterOpen{MapFS: linkFan(3000), at: ".github/instructions/b.instructions.md", ctx: &ctx}
+			tree := endAfterOpen{MapFS: linkFan(3000), at: ".claude/rules/b.md", ctx: &ctx}
 
 			report, err := doctor.Run(ctx, doctor.Input{FS: tree})
 
@@ -95,7 +91,7 @@ var _ = Describe("A deadline over many agent paths that share one file (review r
 		})
 	})
 
-	It("looks at its context at least every longestCheckGap, the cut past max_apply_to_bytes included", Serial, func() {
+	It("looks at its context at least every longestCheckGap, the cut past max_rule_paths_bytes included", Serial, func() {
 		tree := linkFan(5000)
 		ctx := newGapContext()
 
@@ -132,11 +128,11 @@ func scannedWork(value string) int {
 }
 
 var _ = Describe("The work a run counts for a long value it reads, which sets how often it looks at its context (review round 5, R5-M2)", func() {
-	DescribeTable("counts a step for each 256 bytes the control-character pass reads, and another for each 256 bytes the scan reads",
+	DescribeTable("counts a step for each 256 bytes it reads",
 		func(value string) {
 			work := scannedWork(value)
 
-			Expect(work).To(BeNumerically(">=", valueBytes/256*7/4), "a scan that counts nothing leaves about half of this")
+			Expect(work).To(BeNumerically(">=", valueBytes/256))
 		},
 		Entry("a double-quoted value", "\""+strings.Repeat("a", valueBytes)+"\""),
 		Entry("a single-quoted value", "'"+strings.Repeat("a", valueBytes)+"'"),

@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.10.0",
+  "spec_version": "0.11.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -19,7 +19,7 @@
   "findings": [
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 3,
+      "rule_version": 4,
       "id": "doctor/malformed-claude-import:lib/sub/AGENTS.md:1:1",
       "fingerprint": "71e55fcb985141a9c1bb67cb52930f5c",
       "severity": "high",
@@ -47,7 +47,7 @@
     },
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 3,
+      "rule_version": 4,
       "id": "doctor/malformed-claude-import:pkg/AGENTS.md:1:1",
       "fingerprint": "39b2116093a2122706801c1db9529b29",
       "severity": "high",
@@ -109,6 +109,7 @@
       "pkg/AGENTS.md"
     ],
     "apply_to": [],
+    "rule_paths": [],
     "edges": [
       {
         "from": "lib/sub/AGENTS.md",
@@ -156,6 +157,7 @@
       "max_edges": 256,
       "max_ignore_bytes": 4194304,
       "max_apply_to_bytes": 1048576,
+      "max_rule_paths_bytes": 1048576,
       "max_related_locations": 16,
       "max_findings_per_rule": 1000,
       "max_references": 100000

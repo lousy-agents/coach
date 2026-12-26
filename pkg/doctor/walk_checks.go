@@ -15,6 +15,7 @@ func (w *walker) checkAgentFiles() {
 	w.readExcludes()
 	candidates := w.loadableFiles()
 	w.excuseExcludedLinks()
+	w.noteFrontmatterReaders(candidates)
 	w.noteReferenceFiles(candidates)
 	defer w.finishReferences()
 	agents := w.checkImports(candidates)
@@ -29,7 +30,7 @@ func (w *walker) checkAgentFiles() {
 		if !ok {
 			return
 		}
-		w.checkAgentText(file.path, text)
+		w.checkAgentText(file, text)
 		w.checkReferences(file)
 	}
 }
@@ -37,10 +38,7 @@ func (w *walker) checkAgentFiles() {
 // facts lists the agent files the walk admitted and counts every admitted file; it lists them all only when the
 // caller asked.
 func (w *walker) facts(listFiles bool) Facts {
-	facts := Facts{AgentFiles: []string{}, FileCount: len(w.files), ApplyTo: w.applyTo, Edges: w.importFacts()}
-	if facts.ApplyTo == nil {
-		facts.ApplyTo = []ApplyToFact{}
-	}
+	facts := Facts{AgentFiles: []string{}, FileCount: len(w.files), ApplyTo: w.applyTo.facts(), RulePaths: w.rulePaths.facts(), Edges: w.importFacts()}
 	if listFiles {
 		facts.Files = make([]string, 0, len(w.files))
 	}

@@ -69,11 +69,12 @@ type walker struct {
 	fileNoticed map[string]bool
 	// texts holds what the run read from each real agent file, so none is read or parsed twice (consensus panel Q16).
 	texts map[string]agentText
-	// applyTo gathers facts.apply_to, in path order; applyToBytes counts its bytes against max_apply_to_bytes, and
-	// applyToCut is set once an entry was left out.
-	applyTo      []ApplyToFact
-	applyToBytes int64
-	applyToCut   bool
+	// applyTo gathers facts.apply_to, and rulePaths facts.rule_paths.
+	applyTo, rulePaths patternFacts
+	// frontmatterReaders says, for the real file behind each Markdown agent path, whose reading of its frontmatter the run
+	// needs, and keyProblems gathers what those readers do not read.
+	frontmatterReaders map[string]frontmatterReaders
+	keyProblems        keyProblems
 	// imports is what the import checks build; withImports marks a read they make, which keeps the file's tokens, and
 	// agentReals holds the real file behind every agent path. importListings holds, for an FS that cannot read
 	// symbolic links, each folder the checks listed to look at a path, with the reason its listing failed, if it did.
@@ -122,7 +123,10 @@ func newWalker(ctx context.Context, fsys fs.FS, limits Limits, spec specData) *w
 		dirs: map[string]*realDir{}, known: map[string]pathFact{}, linkTexts: map[string]string{},
 		resolved: map[string]linkTarget{}, dirParts: map[dirPartKey]dirPart{}, copies: newCopyState(), paths: newPathNodes(),
 		contexts: newAgentContexts(spec), ignoreFiles: map[string]ignoreFile{}, opened: map[string]error{},
-		texts: map[string]agentText{}, fileNoticed: map[string]bool{}, agentReals: map[string]bool{}, importListings: map[string]NoticeReason{}, ignoreNoticed: map[string]bool{}, nextCheck: stepsBetweenChecks,
+		texts: map[string]agentText{}, fileNoticed: map[string]bool{}, agentReals: map[string]bool{}, importListings: map[string]NoticeReason{},
+		applyTo:       patternFacts{limitName: "max_apply_to_bytes", limit: limits.MaxApplyToBytes},
+		rulePaths:     patternFacts{limitName: "max_rule_paths_bytes", limit: limits.MaxRulePathsBytes},
+		ignoreNoticed: map[string]bool{}, nextCheck: stepsBetweenChecks,
 	}
 }
 

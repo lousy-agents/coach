@@ -1,0 +1,98 @@
+{
+  "spec_version": "0.11.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": true,
+  "incomplete_causes": [],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [],
+  "notices": [],
+  "facts": {
+    "agent_files": [
+      ".claude/rules/braces.md",
+      ".claude/rules/list.md",
+      ".claude/rules/unquoted.md"
+    ],
+    "file_count": 3,
+    "files": [
+      ".claude/rules/braces.md",
+      ".claude/rules/list.md",
+      ".claude/rules/unquoted.md"
+    ],
+    "apply_to": [],
+    "rule_paths": [
+      {
+        "path": ".claude/rules/braces.md",
+        "values": [
+          {
+            "text": "src/*.ts",
+            "truncated": false
+          },
+          {
+            "text": "src/*.tsx",
+            "truncated": false
+          },
+          {
+            "text": "lib",
+            "truncated": false
+          }
+        ],
+        "values_left_out": 0,
+        "left_out": false
+      },
+      {
+        "path": ".claude/rules/list.md",
+        "values": [
+          {
+            "text": "**/*.ts",
+            "truncated": false
+          },
+          {
+            "text": "test/**/*.js",
+            "truncated": false
+          }
+        ],
+        "values_left_out": 0,
+        "left_out": false
+      },
+      {
+        "path": ".claude/rules/unquoted.md",
+        "values": [
+          {
+            "text": "**/*.go",
+            "truncated": false
+          }
+        ],
+        "values_left_out": 0,
+        "left_out": false
+      }
+    ],
+    "edges": []
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304,
+      "max_apply_to_bytes": 1048576,
+      "max_rule_paths_bytes": 1048576,
+      "max_related_locations": 16,
+      "max_findings_per_rule": 1000,
+      "max_references": 100000
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}

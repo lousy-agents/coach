@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -86,11 +87,18 @@ func importPath(spec *ast.ImportSpec) string {
 	return p
 }
 
+// majorVersion is the last part of the import path of a module's second or later major version, which is not in its name.
+var majorVersion = regexp.MustCompile(`^v[0-9]+$`)
+
+// importLocalName is the name that a file uses an import by.
 func importLocalName(spec *ast.ImportSpec, importPath string) string {
 	if spec.Name != nil {
 		return spec.Name.Name
 	}
-	return path.Base(importPath)
+	if name := path.Base(importPath); !majorVersion.MatchString(name) {
+		return name
+	}
+	return path.Base(path.Dir(importPath))
 }
 
 // packageDir is the repo-relative directory of a source, "." for the package at root.

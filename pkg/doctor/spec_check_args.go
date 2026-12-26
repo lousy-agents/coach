@@ -11,6 +11,7 @@ type checkArgs struct {
 	edgePresent     *edgePresentArgs
 	externalImport  *externalImportArgs
 	brokenReference *brokenReferenceArgs
+	frontmatterKey  *frontmatterKeyArgs
 }
 
 // checkArgDecoders decodes and checks the check_args of each check method this version of the library runs.
@@ -19,6 +20,7 @@ var checkArgDecoders = map[string]func(json.RawMessage, specData) (checkArgs, er
 	"inventory.edgePresent":    decodeEdgePresentArgs,
 	"inventory.externalImport": decodeExternalImportArgs,
 	brokenReferenceMethod:      decodeBrokenReferenceArgs,
+	frontmatterKeyMethod:       decodeFrontmatterKeyArgs,
 }
 
 // fileExistsArgs: the rule finds nothing when a file in the tree is one of Paths or lies below one.

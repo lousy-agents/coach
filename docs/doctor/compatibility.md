@@ -12,12 +12,11 @@ The package is part of coach's main Go module today. Before 1.0 it moves to a mo
 
 ## Due to change before the first release
 
-Doctor is meant to read instruction files as the coding agents themselves do. In these places it does not yet. Each one is due to change before the first release that includes this package, and `spec_version` goes up with it. So nothing on this page promises what doctor does here today.
+Doctor is meant to read instruction files as the coding agents themselves do. In this place it does not yet. It is due to change before the first release that includes this package, and `spec_version` goes up with it. So nothing on this page promises what doctor does here today.
 
 | Behavior | Today | What will change |
 | --- | --- | --- |
 | Imports that Claude Code skips although the file is there, such as `@docs/a.md's` or one right below `<rules>` ([the list](claude-code-imports.md#what-doctor-does-not-report-yet)) | Not reported | Most of them are reported ([#1468](https://github.com/lousy-agents/coach/issues/1468)) |
-| Frontmatter | One strict reader for every file, which leaves a report incomplete over some valid YAML | Read as each agent reads it, with a finding where agents would disagree ([#1463](https://github.com/lousy-agents/coach/issues/1463)) |
 
 ## Two version numbers
 
@@ -91,7 +90,7 @@ The version that coach's `go.mod` declares, and later ones. The library has no b
 
 ## Dependencies
 
-The library imports only the standard library today. Before the first release, its frontmatter reader will also import `go.yaml.in/yaml/v4`, which coach's main module already requires, and nothing else in the library will ([#1463](https://github.com/lousy-agents/coach/issues/1463)). The library's tests use only modules that coach's main module already requires.
+The library imports the standard library and one module, `go.yaml.in/yaml/v4`, which coach's main module already requires and which requires no other module. Only the package that reads YAML frontmatter imports it. A test fails when any other package of the library does, or when the library imports another module. Files reach that package at most 65,536 characters at a time, whatever they hold. The library's tests use only modules that coach's main module already requires.
 
 ## License
 
@@ -105,12 +104,12 @@ This is the whole Go API that the policy covers. A test fails when an exported i
 
 | Identifier | Kind | Purpose |
 | --- | --- | --- |
-| `Run` | func | Walks the tree in `Input.FS`, leaving out what git-ignore rules ignore but for the files an agent loads by name, and returns a `Report`; this version follows the Claude @imports of the files Claude Code loads by itself, runs the import and presence rules, reads each agent file for the text and frontmatter rules and each instruction file for broken references, runs the caller's custom rules after the built-in ones, reports a tree holding an agent file the import checks do not read incomplete, and refuses custom rules it cannot run, `Paths` and ignore settings that contradict each other |
+| `Run` | func | Walks the tree in `Input.FS`, leaving out what git-ignore rules ignore but for the files an agent loads by name, and returns a `Report`; this version follows the Claude @imports of the files Claude Code loads by itself, runs the import, presence and frontmatter rules, reads each agent file for the text and frontmatter rules and each instruction file for broken references, runs the caller's custom rules after the built-in ones, reports a tree holding an agent file the import checks do not read incomplete, and refuses custom rules it cannot run, `Paths` and ignore settings that contradict each other |
 | `ErrInvalidInput` | var | Wrapped by `Run`'s error for an `Input` that cannot be run |
 | `Input` | type | Everything a run reads |
 | `IgnoreInput` | type | Which ignore rules apply: the tree's own `.gitignore` files by default, exclude content the caller passes (nil is not given; any other slice, an empty one included, is), a caller's matcher, or none |
 | `IgnoreMatcher` | type | A caller's replacement for the built-in git-ignore matcher; it must be pure, so that equal questions get equal answers, is asked about paths through links too, and is told a link is not a folder. `doctor/broken-reference` also asks it about paths that need not exist, and nothing in the call says whether one does: the path a missing link or frontmatter target names, without its fragment, query or line number, with `isDir` false and then true, and each folder above it. When that path runs through a link to a folder, it asks about the real path and the folders above it too. A yes to any question excuses the reference, and a yes for a folder excuses everything below it. The test for a folder whose whole content is ignored (`logs/*`) uses only the built-in rules, so a link to a missing `logs` is excused only if the matcher says yes to `logs` itself, with either `isDir`, or to a folder above it. A matcher that panics ends the run with `ErrInvalidInput`. Answer from the path's text and the patterns, not from the disk, do not fail on a missing path, and keep the call cheap: a path n folders deep takes up to n+2 questions for each folder its reference is looked for from, which `max_references` counts |
-| `Limits` | type | Walk, size and edge limits, including `MaxLinkCopies` (`max_link_copies`), the cap on copies through links, `MaxApplyToBytes` (`max_apply_to_bytes`), the cap on `facts.apply_to`, `MaxRelatedLocations` (`max_related_locations`), the cap on a finding's `related_locations`, and `MaxFindingsPerRule` (`max_findings_per_rule`), the cap on one custom rule's findings, and on those of `doctor/broken-reference`, and `MaxReferences` (`max_references`), the cap on that rule's reference lookups, one for each folder a reference is looked for from |
+| `Limits` | type | Walk, size and edge limits, including `MaxLinkCopies` (`max_link_copies`), the cap on copies through links, `MaxApplyToBytes` (`max_apply_to_bytes`), the cap on `facts.apply_to`, `MaxRulePathsBytes` (`max_rule_paths_bytes`), the cap on `facts.rule_paths`, `MaxRelatedLocations` (`max_related_locations`), the cap on a finding's `related_locations`, and `MaxFindingsPerRule` (`max_findings_per_rule`), the cap on one custom rule's findings, and on those of `doctor/broken-reference` and of each rule about `paths` or `applyTo`, and `MaxReferences` (`max_references`), the cap on that rule's reference lookups, one for each folder a reference is looked for from |
 | `Rule` | type | A caller's own check: a namespaced id outside `doctor/` and a `Check` that returns findings under the custom-finding contract |
 | `RuleInput` | type | What a custom rule is given: the run's facts, its own copy, and `Reader`, a `FileReader` of the admitted files; fields may be added |
 | `FileReader` | type | Reads files by repo-relative path; the one `Run` gives a rule reads only admitted files, at most `max_file_bytes` each, with constant-text errors that keep their `io/fs` kind; it never gains a method |
@@ -119,7 +118,7 @@ This is the whole Go API that the policy covers. A test fails when an exported i
 | `Facts` | type | What a run learned about the tree, which rules check |
 | `Edge` | type | One Claude @import the run followed: where it is, its target as repository data, how many hops below an import root, and what it leads to |
 | `EdgeStatus`, `EdgeOK`, `EdgeMissingTarget`, `EdgeNotRegular`, `EdgeNotText`, `EdgeTooLarge`, `EdgeUnreadable`, `EdgeHome`, `EdgeAbsolute`, `EdgePathTraversal`, `EdgeSymlinkOutside`, `EdgeTooDeep`, `EdgeExcluded` | type, consts | What an import's target is |
-| `ApplyToFact` | type | One agent path's `applyTo` frontmatter values, copied as repository data, cut to documented lengths and bounded across the run by `Limits.MaxApplyToBytes` |
+| `PathPatterns` | type | The patterns that one path's file gives to say which files it is for: the `applyTo` of a Copilot instruction file, or the `paths` of a Claude rule. They are copied as repository data, cut to documented lengths and bounded across the run by `Limits.MaxApplyToBytes` and `Limits.MaxRulePathsBytes` |
 | `Report` | type | The result of a run |
 | `Tool` | type | The library's name and version, in a report |
 | `IncompleteCause` | type | The notices of one code that made a run incomplete |
@@ -136,7 +135,7 @@ This is the whole Go API that the policy covers. A test fails when an exported i
 | `Notice` | type | A path the run could not read, chose not to read, or cut off |
 | `NoticeCode`, `NoticeCancelled`, `NoticeUnreadableDirectory`, `NoticeUnreadableFile`, `NoticeSymlinkOutsideRoot`, `NoticeSymlinkUnresolved`, `NoticeSymlinkDangling`, `NoticeSymlinkCycle`, `NoticeSpecialFile`, `NoticeNameNotUTF8`, `NoticeIgnoredAgentFile`, `NoticeExcludedAgentFile`, `NoticeImportOutsideRoot`, `NoticeIgnoreFileNotApplied`, `NoticeLimitReached`, `NoticeCheckFailed`, `NoticeInvalidUTF8`, `NoticeFrontmatterUnparsed` | type, consts | A notice's kind |
 | `NoticeDetail` | type | A notice's structured fields |
-| `NoticeReason`, `ReasonCanceled`, `ReasonDeadlineExceeded`, `ReasonPermission`, `ReasonNotExist`, `ReasonInvalid`, `ReasonClosed`, `ReasonChecksNotImplemented`, `ReasonRuleError`, `ReasonRulePanicked`, `ReasonInvalidFinding`, `ReasonOther`, `ReasonNoLinkFacts`, `ReasonLoop`, `ReasonAbsolute`, `ReasonAboveRoot`, `ReasonHome`, `ReasonNotRegular`, `ReasonNamedPipe`, `ReasonSocket`, `ReasonDevice`, `ReasonIrregular`, `ReasonNonUTF8Name`, `ReasonSymlink`, `ReasonTooLong`, `ReasonUnsupportedPattern`, `ReasonNotAMapping`, `ReasonIndentation`, `ReasonDuplicateKey`, `ReasonUnsupportedKey`, `ReasonDocumentMarker`, `ReasonAnchor`, `ReasonAlias`, `ReasonTag`, `ReasonNotAString`, `ReasonMultilineValue`, `ReasonInvalidScalar`, `ReasonControlCharacter` | type, consts | A fixed, machine-readable reason in a notice's detail |
+| `NoticeReason`, `ReasonCanceled`, `ReasonDeadlineExceeded`, `ReasonPermission`, `ReasonNotExist`, `ReasonInvalid`, `ReasonClosed`, `ReasonChecksNotImplemented`, `ReasonRuleError`, `ReasonRulePanicked`, `ReasonInvalidFinding`, `ReasonOther`, `ReasonNoLinkFacts`, `ReasonLoop`, `ReasonAbsolute`, `ReasonAboveRoot`, `ReasonHome`, `ReasonNotRegular`, `ReasonNamedPipe`, `ReasonSocket`, `ReasonDevice`, `ReasonIrregular`, `ReasonNonUTF8Name`, `ReasonSymlink`, `ReasonTooLong`, `ReasonUnsupportedPattern`, `ReasonNotAMapping`, `ReasonInvalidYAML`, `ReasonTooManyAliases`, `ReasonTooDeep`, `ReasonLeadingComma`, `ReasonUnsupportedYAML` | type, consts | A fixed, machine-readable reason in a notice's detail |
 
 ### `pkg/doctor/osfs`
 

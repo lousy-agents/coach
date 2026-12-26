@@ -10,12 +10,8 @@ type agentText struct {
 	tooLarge bool
 	// invalid places the first byte that is not valid UTF-8; its line is 0 when there is none.
 	invalid textPosition
-	// frontmatter is the file's frontmatter, read whatever the file's name; only a markdown path uses it. problem
-	// places frontmatter.problem when it is found.
+	// frontmatter is what each agent that loads the file reads from its frontmatter; only a markdown path uses it.
 	frontmatter frontmatter
-	problem     textPosition
-	// applyToBytes is applyToValuesBytes for frontmatter.applyTo, counted once for the file (review round 2, R2-H1).
-	applyToBytes int64
 	// blank marks a file that gives Claude Code nothing to load: no text besides frontmatter and comments.
 	blank bool
 	// imports holds the file's @import tokens when the import checks read it, until they record its edges.
@@ -25,10 +21,11 @@ type agentText struct {
 	references []reference
 }
 
-// textNeeds says what a read of a file keeps beyond its frontmatter: at most maxTokens of its @import tokens, or none
-// when maxTokens is negative, and at most maxReferences of its references and one more, or none when maxReferences is
-// negative.
+// textNeeds says what a read of a file keeps: what each of readers reads from its frontmatter, at most maxTokens of its
+// @import tokens, or none when maxTokens is negative, and at most maxReferences of its references and one more, or none when
+// maxReferences is negative.
 type textNeeds struct {
+	readers       frontmatterReaders
 	maxTokens     int
 	maxReferences int
 }
@@ -52,14 +49,10 @@ func newAgentText(content []byte, err error, limit int64, needs textNeeds, tick 
 	if offset := firstInvalidUTF8(text, tick); offset >= 0 {
 		result.invalid = positionOf(text, offset)
 	}
-	result.frontmatter, _ = parseFrontmatter(text, tick)
-	if problem := result.frontmatter.problem; problem.found() {
-		result.problem = positionOf(text, problem.offset)
-	}
-	result.applyToBytes = applyToValuesBytes(result.frontmatter.applyTo.values, result.frontmatter.applyTo.leftOut, false)
-	result.blank = isBlankMemory(text[result.frontmatter.end:], tick)
+	result.frontmatter = readFrontmatter(text, needs.readers, needs.maxReferences >= 0, tick)
+	result.blank = isBlankMemory(text[result.frontmatter.body:], tick)
 	if needs.maxTokens >= 0 {
-		body := result.frontmatter.end
+		body := result.frontmatter.body
 		if body > 0 {
 			body += len(content) - len(text)
 		}

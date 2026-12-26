@@ -53,13 +53,14 @@ var _ = Describe("the package doc a developer reads on pkg.go.dev (Story 9)", fu
 	})
 
 	It("has no glossary entry the table below does not hold", func() {
-		Expect(glossaryTerms(text)).To(HaveLen(26))
+		Expect(glossaryTerms(text)).To(HaveLen(27))
 	})
 
 	DescribeTable("explains, in the glossary, a report term that is not plain English (AC-9.3)", func(term string) {
 		Expect(glossaryTerms(text)).To(HaveKeyWithValue(term, Not(BeEmpty())))
 	},
 		Entry(nil, "applyTo"),
+		Entry(nil, "paths"),
 		Entry(nil, "confidence"),
 		Entry(nil, "hard import"),
 		Entry(nil, "in use"),

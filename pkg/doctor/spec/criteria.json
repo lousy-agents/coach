@@ -2,7 +2,7 @@
   "criteria": [
     {
       "id": "doctor/malformed-claude-import",
-      "rule_version": 3,
+      "rule_version": 4,
       "applies_to_harness": "all",
       "severity": "high",
       "blocking": true,
@@ -22,7 +22,7 @@
     },
     {
       "id": "doctor/unread-claude-import",
-      "rule_version": 3,
+      "rule_version": 4,
       "applies_to_harness": "all",
       "severity": "medium",
       "blocking": false,
@@ -45,7 +45,7 @@
     },
     {
       "id": "doctor/external-claude-import",
-      "rule_version": 3,
+      "rule_version": 4,
       "applies_to_harness": "all",
       "severity": "medium",
       "blocking": false,
@@ -61,7 +61,7 @@
     },
     {
       "id": "doctor/too-deep-claude-import",
-      "rule_version": 3,
+      "rule_version": 4,
       "applies_to_harness": "all",
       "severity": "high",
       "blocking": true,
@@ -144,7 +144,7 @@
     },
     {
       "id": "doctor/broken-reference",
-      "rule_version": 2,
+      "rule_version": 3,
       "applies_to_harness": "all",
       "severity": "medium",
       "blocking": false,
@@ -162,6 +162,74 @@
       "source": {
         "url": "https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax",
         "checked": "2026-12-21"
+      }
+    },
+    {
+      "id": "doctor/unread-claude-rule-paths",
+      "rule_version": 1,
+      "applies_to_harness": "all",
+      "severity": "medium",
+      "blocking": false,
+      "description": "A .claude/rules file writes paths, which says which files the rule is for, and Claude Code does not use it, so it loads the rule for every file: the frontmatter does not parse as YAML even with quotes put around the values that need them, is longer than 65,536 characters or is not one mapping, or paths holds no text.",
+      "check_method": "inventory.frontmatterKey",
+      "check_args": {
+        "harness": "claude",
+        "key": "paths",
+        "problems": [
+          "unparsed",
+          "too-long",
+          "not-a-mapping",
+          "no-text"
+        ]
+      },
+      "source": {
+        "url": "https://code.claude.com/docs/en/memory",
+        "checked": "2026-12-26"
+      }
+    },
+    {
+      "id": "doctor/unread-copilot-apply-to",
+      "rule_version": 1,
+      "applies_to_harness": "all",
+      "severity": "medium",
+      "blocking": false,
+      "description": "A GitHub Copilot instruction file writes applyTo, which says which files the instructions are for, and VS Code reads no text from it, so no file that someone works on there brings the instructions in: applyTo is a list or a mapping, or is written where VS Code does not see it, such as below quotes left open or with no space after its colon.",
+      "check_method": "inventory.frontmatterKey",
+      "check_args": {
+        "harness": "copilot",
+        "key": "applyTo",
+        "problems": [
+          "list",
+          "mapping",
+          "not-read"
+        ]
+      },
+      "source": {
+        "url": "https://code.visualstudio.com/docs/agent-customization/custom-instructions",
+        "checked": "2026-12-26"
+      }
+    },
+    {
+      "id": "doctor/ambiguous-copilot-apply-to",
+      "rule_version": 1,
+      "applies_to_harness": "all",
+      "severity": "medium",
+      "blocking": false,
+      "description": "VS Code reads the applyTo of a GitHub Copilot instruction file, and a YAML parser would not read the same from it, so Copilot may apply the file to different files in different places: the frontmatter is not valid YAML, as when a pattern that starts with * has no quotes or more text follows the closing quote, applyTo uses an anchor, an alias, a tag or a value YAML does not read as text, or no line closes the frontmatter.",
+      "check_method": "inventory.frontmatterKey",
+      "check_args": {
+        "harness": "copilot",
+        "key": "applyTo",
+        "problems": [
+          "not-yaml",
+          "text-after-quotes",
+          "reads-differ",
+          "not-closed"
+        ]
+      },
+      "source": {
+        "url": "https://code.visualstudio.com/docs/agent-customization/custom-instructions",
+        "checked": "2026-12-26"
       }
     }
   ]

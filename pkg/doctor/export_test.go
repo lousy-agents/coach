@@ -155,8 +155,8 @@ func RunMeasuringHeld(ctx context.Context, in Input) (Report, uint64, error) {
 	return report, held, err
 }
 
-// ApplyToEntryBytes is how many bytes the run charges an apply_to entry against max_apply_to_bytes.
-var ApplyToEntryBytes = applyToEntryBytes
+// ApplyToEntryBytes is how many bytes the run charges an entry of facts.apply_to or facts.rule_paths against its limit.
+var ApplyToEntryBytes = patternsEntryBytes
 
 // LongestUncountedCompile compiles line as one .gitignore pattern and returns the most bytes the compiler read past
 // what it had counted as work when a step of that work was taken, or when it finished: how far a long token runs

@@ -1,0 +1,13 @@
+{
+  "description": "A see key in an AGENTS.md whose YAML does not parse. Doctor looks for the files that see names and cannot read them, so it says so, at the key, with a fix, and the run is incomplete (AC-6.4; #1463).",
+  "min_spec_version": "0.11.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "content": "---\nsee: \"docs/a.md\n---\n# Team\n"
+    }
+  ]
+}

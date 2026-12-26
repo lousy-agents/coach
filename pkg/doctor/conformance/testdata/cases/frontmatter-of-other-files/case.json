@@ -1,0 +1,17 @@
+{
+  "description": "Frontmatter that YAML cannot parse, in files where no agent looks for paths or applyTo, and with none of doctor's own keys. Nothing is lost, so there is no notice, no finding and no fact (#1463).",
+  "min_spec_version": "0.11.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "content": "---\ndescription: \"Team\n---\n# Team\n"
+    },
+    {
+      "path": "CLAUDE.md",
+      "content": "---\napplyTo: **/*.ts\npaths: [\n---\n# App\n"
+    }
+  ]
+}

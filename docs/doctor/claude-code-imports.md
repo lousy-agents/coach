@@ -32,7 +32,7 @@ To check a newer version, repeat these steps for the recorded rows, save the ans
 | In `<pre>`, `<script>`, `<style>` or `<textarea>`, blank lines or not | no |
 | In a tag's attribute, an `<https://…>` address, an image's text, a link's address or title, or a link definition | no, but see the next section |
 | On the line right below a link definition, `[docs]: https://…` | yes |
-| In frontmatter | no |
+| In [frontmatter](frontmatter-readers.md#where-the-frontmatter-is), which ends at the first `---` after it opens, even inside a line | no |
 | Right after a letter, `(`, `"` or another character that is not white space, as in `me@x.md` or `(@x.md)` | no |
 | Right after a mark of Markdown, such as the `**` of bold text or the end of a code span | yes |
 | After a backslash, `\@x.md` | no |
@@ -139,7 +139,6 @@ A relative path is read from the folder of the file that holds it. When that fil
 
 ## Where doctor and Claude Code still differ
 
-- **Frontmatter's end.** Claude Code ends it at the first `---` after it opens, even inside a line, and drops the white space after it. Doctor uses its own reader, which is due to change ([#1463](https://github.com/lousy-agents/coach/issues/1463)).
 - **A carriage return alone** ends a line for Claude Code, and not for doctor, whose reports count lines by line feeds.
 - **Broken HTML and rare nesting.** Claude Code uses a Markdown reader that departs from CommonMark in odd corners. Doctor follows Claude Code where people's files plausibly go, and CommonMark in the rest. Such a difference can go either way: doctor can miss an import, or block on one that Claude Code never reads. The next table says how often the two differ, and [#1469](https://github.com/lousy-agents/coach/issues/1469) lists the shapes known, among them:
   - A tag with no `>`, such as `<div` alone on a line. Claude Code reads what follows as HTML even after a blank line, and doctor reads its imports.
