@@ -74,7 +74,7 @@ var _ = Describe("Text rules for agent files (DR-10)", func() {
 	It("reports no invalid-utf8 notice for valid UTF-8, a BOM or astral-plane characters", func() {
 		report := runListing(doctor.Input{FS: fstest.MapFS{"CLAUDE.md": {Data: []byte("\uFEFF# ok 😀 é\r\n")}}})
 
-		expectNotices(report, checkFailed("CLAUDE.md"))
+		expectNotices(report)
 	})
 
 	When("a copied string holds invalid UTF-8", func() {
@@ -84,7 +84,7 @@ var _ = Describe("Text rules for agent files (DR-10)", func() {
 			report := runListing(doctor.Input{FS: instructionTree(content)})
 
 			Expect(report.Facts.ApplyTo).To(Equal(patterns(instructionPath, "a\uFFFDb\uFFFD\uFFFDc")))
-			expectNotices(report, invalidUTF8At(instructionPath, 2, 12), checkFailed(instructionPath))
+			expectNotices(report, invalidUTF8At(instructionPath, 2, 12))
 			body, err := json.Marshal(report)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(json.Valid(body)).To(BeTrue())
@@ -98,7 +98,7 @@ var _ = Describe("Text rules for agent files (DR-10)", func() {
 			report := runListing(doctor.Input{FS: tree, Limits: doctor.Limits{MaxFileBytes: 5}})
 
 			limit := doctor.NoticeDetail{Limit: "max_file_bytes", Value: 5}
-			expectNotices(report, checkFailed("AGENTS.md"), notice(doctor.NoticeLimitReached, "CLAUDE.md", true, limit))
+			expectNotices(report, notice(doctor.NoticeLimitReached, "CLAUDE.md", true, limit))
 		})
 	})
 
@@ -134,7 +134,7 @@ var _ = Describe("Text rules for agent files (DR-10)", func() {
 			report := runListing(doctor.Input{FS: tree, Limits: doctor.Limits{MaxFileBytes: 5}})
 
 			limit := doctor.NoticeDetail{Limit: "max_file_bytes", Value: 5}
-			expectNotices(report, notice(doctor.NoticeLimitReached, ".claude/.gitignore", true, limit), checkFailed(".claude/settings.json"))
+			expectNotices(report, notice(doctor.NoticeLimitReached, ".claude/.gitignore", true, limit))
 		})
 
 		It("gives one unreadable-file notice when it cannot be opened", func() {
@@ -142,8 +142,7 @@ var _ = Describe("Text rules for agent files (DR-10)", func() {
 
 			report := runListing(doctor.Input{FS: failingPathsFS{tree: tree, failing: map[string]error{"open:.claude/.gitignore": fs.ErrPermission}}})
 
-			expectNotices(report, notice(doctor.NoticeUnreadableFile, ".claude/.gitignore", true, reason(doctor.ReasonPermission)),
-				checkFailed(".claude/settings.json"))
+			expectNotices(report, notice(doctor.NoticeUnreadableFile, ".claude/.gitignore", true, reason(doctor.ReasonPermission)))
 		})
 	})
 
@@ -167,7 +166,7 @@ var _ = Describe("Text rules for agent files (DR-10)", func() {
 
 			report := runListing(doctor.Input{FS: recorded})
 
-			expectNotices(report, checkFailed("CLAUDE.md"))
+			expectNotices(report)
 			Expect(recorded.opened()).To(Equal([]string{".gitignore", ".gitignore"}))
 		})
 	})
@@ -181,8 +180,8 @@ var _ = Describe("Text rules for agent files (DR-10)", func() {
 
 			report := runListing(doctor.Input{FS: tree})
 
-			expectNotices(report, checkFailed("AGENTS.md"), invalidUTF8At("CLAUDE.md", 4, 1),
-				unparsedAt("CLAUDE.md", 2, 1, doctor.ReasonInvalidYAML), checkFailed("CLAUDE.md"))
+			expectNotices(report, invalidUTF8At("CLAUDE.md", 4, 1),
+				unparsedAt("CLAUDE.md", 2, 1, doctor.ReasonInvalidYAML))
 		})
 	})
 

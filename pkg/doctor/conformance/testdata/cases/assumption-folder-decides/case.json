@@ -1,0 +1,21 @@
+{
+  "description": "A pattern of claudeMdExcludes is matched with the whole path from the root of the disk, which doctor is not told. In a folder named app, **/app/CLAUDE.md leaves out the root's CLAUDE.md, and Claude Code reads AGENTS.md in its place, whose broken import would block. So a harness-behavior-unverified notice marks the run incomplete, though there is no finding (consensus panel round 25, Q2; the maintainer, 2026-12-26; #1427).",
+  "min_spec_version": "0.12.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/settings.json",
+      "content": "{\"claudeMdExcludes\": [\"**/app/CLAUDE.md\"]}\n"
+    },
+    {
+      "path": "AGENTS.md",
+      "content": "@docs/gone.md\n"
+    },
+    {
+      "path": "CLAUDE.md",
+      "content": "Read this.\n"
+    }
+  ]
+}

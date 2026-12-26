@@ -32,7 +32,7 @@ var _ = Describe("max_references, the references one run checks (panel round 18,
 			report := runOnce(doctor.Input{FS: tree, Limits: doctor.Limits{MaxReferences: limit}})
 
 			Expect(subjectsOf(report, brokenReference)).To(Equal(want))
-			Expect(report.Notices).To(Equal(append([]doctor.Notice{checkFailed("AGENTS.md")}, notices...)))
+			Expect(report.Notices).To(Equal(append([]doctor.Notice{}, notices...)))
 		},
 		Entry("at the count of them all", 6, []string{"a1.md", "a2.md", "c1.md", "z1.md", "z2.md"}),
 		Entry("one fewer", 5, []string{"a1.md", "a2.md", "c1.md", "z1.md"}, cutAt("z/CLAUDE.md", 5)),

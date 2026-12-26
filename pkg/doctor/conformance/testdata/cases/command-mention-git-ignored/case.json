@@ -1,0 +1,21 @@
+{
+  "description": "A command mentions a missing file that git ignores, such as one a tool makes. No clone holds it, so it gives nothing, and the run is complete (consensus panel round 27; Claude Code 2.1.358; #1427).",
+  "min_spec_version": "0.12.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".gitignore",
+      "content": ".planning/\n"
+    },
+    {
+      "path": ".claude/commands/review.md",
+      "content": "Read @.planning/STATE.md if it is there.\n"
+    },
+    {
+      "path": "CLAUDE.md",
+      "content": "Read this.\n"
+    }
+  ]
+}

@@ -23,16 +23,21 @@
 //
 // # What it checks
 //
-// Each rule has a reference entry that says what it checks, why it matters and how to fix what it finds. Two rules are
+// Each rule has a reference entry that says what it checks, why it matters and how to fix what it finds. Four rules are
 // blocking, which means that they are meant to fail a build or stop an agent:
 //
 //   - [doctor/malformed-claude-import]: a Claude Code @import that loads nothing: the file does not exist, or a backslash
-//     or punctuation after the path keeps Claude Code from finding it. A name that may be a package, a path alias or
-//     code gets a finding of low severity that does not block. Blocking.
+//     or punctuation after the path keeps Claude Code from finding it. Blocking, except for a name that may be a package,
+//     a path alias or code.
 //   - [doctor/unread-claude-import]: an @import of a folder, of a file that Claude Code does not load as text, or of one
 //     that is too large or cannot be read.
 //   - [doctor/external-claude-import]: an @import of a file outside the repository.
 //   - [doctor/too-deep-claude-import]: an @import past the four levels that Claude Code follows. Blocking.
+//   - [doctor/shadowed-claude-import]: an @import of a file that is there, but that Claude Code takes for loaded already
+//     although it is not. Blocking.
+//   - [doctor/broken-claude-mention]: an @ mention in a Claude Code command or skill that loads nothing: no file
+//     has the path, or the way it is written keeps Claude Code from finding the file. Blocking, except for a file that is
+//     nowhere, since the text may mean to create it, and for text around the mention that keeps Claude Code from it.
 //   - [doctor/missing-claude-md]: the repository uses Claude Code and gives it no instructions.
 //   - [doctor/missing-copilot-instructions]: the repository uses GitHub Copilot and has no
 //     .github/copilot-instructions.md.
@@ -57,12 +62,11 @@
 // checked, and why. Some things are left out by design and get no notice: folders such as node_modules, links nested more
 // than 32 levels deep, and text that may not be an import, as the entry on [doctor/malformed-claude-import] explains.
 //
-// In this version, Complete is false for most repositories whose agent setup is more than CLAUDE.md files and Claude
-// Code rules. The import rules do not read Claude Code's settings, hooks, skills, commands and subagents, the files of
-// other harnesses, or an AGENTS.md that Claude Code does not load by itself, such as one beside a CLAUDE.md. When a file
-// that Claude Code loads imports one of these, the rules do read it there. But each still gets a notice with code
-// check-failed and reason checks_not_implemented, which makes the report incomplete. That reason will go away before the
-// first release.
+// Complete is true when Run returned no error, the walk finished, and no notice is marked incomplete. Doctor has no rule
+// for some files, such as Claude Code's hooks, and those leave a report complete. Report.Inputs.HarnessAssumptions lists what every
+// run takes for granted about the coding agents. Where one of these could be wrong for this repository, a notice
+// with code harness-behavior-unverified says so, and it marks the report incomplete when the blocking findings would
+// then differ.
 //
 // A report encodes to JSON with [encoding/json]. Its JSON Schema is the file schemas/<spec_version>/report.schema.json,
 // beside this package's source, in the folder for the report's own spec version.
@@ -131,6 +135,8 @@
 // [doctor/unread-claude-import]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/unread-claude-import.md
 // [doctor/external-claude-import]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/external-claude-import.md
 // [doctor/too-deep-claude-import]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/too-deep-claude-import.md
+// [doctor/shadowed-claude-import]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/shadowed-claude-import.md
+// [doctor/broken-claude-mention]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/broken-claude-mention.md
 // [doctor/missing-claude-md]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/missing-claude-md.md
 // [doctor/missing-copilot-instructions]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/missing-copilot-instructions.md
 // [doctor/missing-agents-md]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/missing-agents-md.md

@@ -1,6 +1,6 @@
 {
-  "description": "claudeMdExcludes in the repository's own .claude/settings.json names packages/old/CLAUDE.md, a symbolic link to a file outside the scan root. Claude Code does not load it, so nothing goes unchecked: its symlink-outside-root notice has no harness_loads and does not mark the run incomplete, and an excluded-agent-file notice says why. Only the settings file's own check-failed notice does (consensus panel round 22, Q1.9 and Q3; review round 1 of #1472).",
-  "min_spec_version": "0.10.0",
+  "description": "claudeMdExcludes in the repository's own .claude/settings.json names packages/old/CLAUDE.md, a symbolic link to a file outside the scan root. Claude Code does not load it, so its symlink-outside-root notice has no harness_loads and does not mark the run incomplete, and an excluded-agent-file notice says why. The settings hold no other key, so Claude Code has nothing to refuse the file for, and the run is complete. A harness-behavior-unverified notice says that in a folder named old the pattern leaves out more files, which changes nothing that blocks (consensus panel rounds 22, Q1.9 and Q3, 25, Q2, and 26, Q4; #1427).",
+  "min_spec_version": "0.12.0",
   "requires": [
     "symlinks"
   ],

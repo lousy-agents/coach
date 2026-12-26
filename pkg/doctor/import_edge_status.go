@@ -5,7 +5,8 @@ import "slices"
 // finishImportEdges sets the status of each edge to a regular file from what reading the file found, and gives the
 // notices a target nothing else reports needs: one too large to read, or one that could not be read, leaves its own
 // imports unchecked, so the run is incomplete. An agent file's own check reports those at its paths. When the run
-// ended before such a file was read, its edge is left out, since nothing decided it.
+// ended before such a file was read, its edge is left out, since nothing decided it. Any other
+// file that Claude Code goes through needs those notices too.
 func (w *walker) finishImportEdges() {
 	w.imports.edges = slices.DeleteFunc(w.imports.edges, func(edge importEdge) bool {
 		_, read := w.texts[edge.fact.To]
@@ -13,20 +14,29 @@ func (w *walker) finishImportEdges() {
 	})
 	for i := range w.imports.edges {
 		edge := &w.imports.edges[i].fact
-		if edge.Status != EdgeOK {
-			continue
-		}
-		text := w.texts[edge.To]
-		switch {
-		case text.err != nil:
-			edge.Status = EdgeUnreadable
-			w.noticeImportTarget(edge.To, newNotice(NoticeUnreadableFile, edge.To, reasonDetail(fileErrorReason(text.err))))
-		case text.tooLarge:
-			edge.Status = EdgeTooLarge
-			w.noticeImportTarget(edge.To, newNotice(NoticeLimitReached, edge.To,
-				NoticeDetail{Limit: "max_file_bytes", Value: w.limits.MaxFileBytes}))
+		if edge.Status == EdgeOK {
+			edge.Status = w.readStatus(edge.To)
 		}
 	}
+	for i, file := range w.imports.files {
+		if file.hop < 0 || w.imports.order.hops[i] >= 0 {
+			w.readStatus(file.real)
+		}
+	}
+}
+
+// readStatus returns the status of an import of the regular file real by what reading it gave, with the notice it needs.
+func (w *walker) readStatus(real string) EdgeStatus {
+	text := w.texts[real]
+	switch {
+	case text.err != nil:
+		w.noticeImportTarget(real, newNotice(NoticeUnreadableFile, real, reasonDetail(fileErrorReason(text.err))))
+		return EdgeUnreadable
+	case text.tooLarge:
+		w.noticeImportTarget(real, newNotice(NoticeLimitReached, real, NoticeDetail{Limit: "max_file_bytes", Value: w.limits.MaxFileBytes}))
+		return EdgeTooLarge
+	}
+	return EdgeOK
 }
 
 // walkNoticed reports whether the walk gave notice. It looks among the notices at notice's path alone, since the walk can

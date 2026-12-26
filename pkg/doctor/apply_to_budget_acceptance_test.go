@@ -68,9 +68,7 @@ var _ = Describe("The run-wide bound on facts.apply_to (consensus panel round 11
 
 		Expect(report.Facts.ApplyTo).To(Equal([]doctor.PathPatterns{fullFact("a"), leftOutFact("b"), leftOutFact("c")}))
 		expectNotices(report,
-			checkFailed(".github/instructions/a.instructions.md"),
-			applyToCut(".github/instructions/b.instructions.md", limit), checkFailed(".github/instructions/b.instructions.md"),
-			checkFailed(".github/instructions/c.instructions.md"))
+			applyToCut(".github/instructions/b.instructions.md", limit))
 		Expect(report.Complete).To(BeFalse())
 	})
 

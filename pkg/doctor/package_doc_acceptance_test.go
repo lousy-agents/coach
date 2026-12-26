@@ -2,6 +2,7 @@ package doctor_test
 
 import (
 	"go/doc"
+	"regexp"
 	"strings"
 	"testing/fstest"
 
@@ -31,9 +32,10 @@ var _ = Describe("the package doc a developer reads on pkg.go.dev (Story 9)", fu
 		Expect(ruleIDsIn(text)).To(ConsistOf(builtinRuleIDs()))
 	})
 
-	It("says of exactly the rules that block that they are blocking", func() {
+	It("says of exactly the rules that block that they are blocking, and where one is not", func() {
+		blockingSentence := regexp.MustCompile(`\. Blocking(?:, except for [^.]+)?\.$`)
 		for _, rule := range builtinRules() {
-			Expect(strings.HasSuffix(ruleItem(text, rule.ID), "Blocking.")).To(Equal(*rule.Blocking), rule.ID)
+			Expect(blockingSentence.MatchString(ruleItem(text, rule.ID))).To(Equal(*rule.Blocking), rule.ID)
 		}
 	})
 

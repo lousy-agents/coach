@@ -31,7 +31,7 @@ var _ = Describe("the conformance runner's edges", func() {
 	When("a case folder entry has the right name but the wrong kind", func() {
 		It("rejects repo as a file", func() {
 			caseDir := plantCase(casesRoot, "repo-file", map[string]string{
-				"case.json": oneFileCaseJSON, "repo": "not a folder\n", "expected.json": uncheckedTreeReport,
+				"case.json": oneFileCaseJSON, "repo": "not a folder\n", "expected.json": memoryTreeReport,
 			})
 
 			expectCaseRejected(caseDir, `case "repo-file" holds repo, which is not part of a case`)
@@ -39,7 +39,7 @@ var _ = Describe("the conformance runner's edges", func() {
 
 		It("rejects case.json as a symbolic link, which git would store as a link", func() {
 			caseDir := plantCase(casesRoot, "spec-link", map[string]string{
-				"repo/CLAUDE.md": "# Rules\n", "expected.json": uncheckedTreeReport,
+				"repo/CLAUDE.md": "# Rules\n", "expected.json": memoryTreeReport,
 			})
 			elsewhere := filepath.Join(GinkgoT().TempDir(), "case.json")
 			Expect(os.WriteFile(elsewhere, []byte(oneFileCaseJSON), 0o644)).To(Succeed())
@@ -50,7 +50,7 @@ var _ = Describe("the conformance runner's edges", func() {
 
 		It("rejects a case with no case.json", func() {
 			caseDir := plantCase(casesRoot, "no-spec", map[string]string{
-				"repo/CLAUDE.md": "# Rules\n", "expected.json": uncheckedTreeReport,
+				"repo/CLAUDE.md": "# Rules\n", "expected.json": memoryTreeReport,
 			})
 
 			expectCaseRejected(caseDir, `case "no-spec" has no case.json`)
@@ -60,7 +60,7 @@ var _ = Describe("the conformance runner's edges", func() {
 	When("a case's tree is not what git would hold", func() {
 		It("rejects an empty repo/, naming empty_tree as the way to write an empty tree", func() {
 			caseDir := plantCase(casesRoot, "empty-repo", map[string]string{
-				"case.json": oneFileCaseJSON, "expected.json": uncheckedTreeReport,
+				"case.json": oneFileCaseJSON, "expected.json": memoryTreeReport,
 			})
 			Expect(os.Mkdir(filepath.Join(caseDir, "repo"), 0o755)).To(Succeed())
 

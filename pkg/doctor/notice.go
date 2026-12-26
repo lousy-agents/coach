@@ -6,8 +6,8 @@ import "slices"
 // a slice, so == cannot compare two notices: compare them with reflect.DeepEqual or slices.ContainsFunc, and do not use
 // one as a map key.
 type Notice struct {
-	// Code names what happened. Read Incomplete rather than infer it from the code: symlink-outside-root has both
-	// values, and a later version can decide another code case by case too.
+	// Code names what happened. Read Incomplete rather than infer it from the code: symlink-outside-root and
+	// harness-behavior-unverified have both values, and a later version can decide another code case by case too.
 	Code NoticeCode `json:"code"`
 	// Path is repo-relative, or the folder where the run stopped.
 	Path string `json:"path"`
@@ -29,20 +29,21 @@ type NoticeDetail struct {
 	// Count is how many entries a name-not-utf8 notice stands for, or how many of a rule's findings were left out, on a
 	// custom rule's check-failed notice with reason invalid_finding or any rule's max_findings_per_rule limit-reached notice.
 	Count int `json:"count,omitempty"`
-	// Line and Column place an invalid-utf8 or frontmatter-unparsed notice in its file: the 1-based line, and the
-	// 1-based byte column within it, counted after a leading UTF-8 BOM is dropped (docs/doctor/spec.md, "Text").
+	// Line and Column place an invalid-utf8, frontmatter-unparsed or import-outside-root notice in its file:
+	// the 1-based line, and the 1-based byte column within it, counted after a leading UTF-8 BOM is dropped
+	// (docs/doctor/spec.md, "Text").
 	Line   int `json:"line,omitempty"`
 	Column int `json:"column,omitempty"`
 	// RuleID names the custom rule a check-failed notice is about, or the rule a max_findings_per_rule limit-reached one
-	// is, under the key
-	// a finding uses, rule_id, so a caller can join the two.
+	// is, under the key a finding uses, rule_id, so a caller can join the two.
 	RuleID string `json:"rule_id,omitempty"`
 	// Fields names, in byte order, the finding fields whose clause of the custom-finding contract a custom rule's
 	// left-out findings broke, on a check-failed notice with reason invalid_finding: basis, confidence, path,
 	// problem, range, related_locations, related_locations_left_out, remediation, rule_id, rule_version or severity.
 	// The slice makes Notice a type == cannot compare.
 	Fields []string `json:"fields,omitempty"`
-	// Fix says, in fixed words, how to fix the file, on a frontmatter-unparsed notice.
+	// Fix says, in fixed words, how to fix the file, on a frontmatter-unparsed notice, or what makes the run able to tell, on
+	// a harness-behavior-unverified one.
 	Fix string `json:"fix,omitempty"`
 	// HarnessLoads marks a notice about a file that a coding agent loads all the same. On a symlink-outside-root notice
 	// it makes the run incomplete, since the run cannot read what the agent does. On an ignored-agent-file notice the
@@ -51,6 +52,11 @@ type NoticeDetail struct {
 	// NeedsApproval marks what Claude Code loads from outside the repository only once someone has approved the
 	// project's external imports: a rule that is a link out of it, and an import that leads there.
 	NeedsApproval bool `json:"needs_approval,omitempty"`
+	// Assumption names, on a harness-behavior-unverified notice, the entry of inputs.harness_assumptions that says what the
+	// run takes for granted. Harness is the coding agent it is about, and HarnessVersion the version it was checked against.
+	Assumption     string `json:"assumption,omitempty"`
+	Harness        string `json:"harness,omitempty"`
+	HarnessVersion string `json:"harness_version,omitempty"`
 }
 
 // NoticeCode names the kind of a notice. docs/doctor/spec.md lists each code with its Incomplete value in this version.
@@ -70,8 +76,7 @@ const (
 	// NoticeSymlinkOutsideRoot marks a symbolic link whose target is outside the tree. The run never reads the
 	// target. Where a coding agent loads what is there, at an agent file's path or at or above an agent location, the
 	// detail's harness_loads is true and the notice marks the run incomplete; anywhere else, or where claudeMdExcludes
-	// keeps the file from loading, it does not. Reasons:
-	// absolute, above_root.
+	// keeps the file from loading, it does not. Reasons: absolute, above_root.
 	NoticeSymlinkOutsideRoot NoticeCode = "symlink-outside-root"
 	// NoticeSymlinkUnresolved marks a symbolic link the run could not follow where that leaves a check undecided: at
 	// an agent file's path, at or above a catalog path or a harness's directory indicator, or at a subdirectory's own
@@ -83,7 +88,7 @@ const (
 	NoticeSymlinkDangling NoticeCode = "symlink-dangling"
 	// NoticeSymlinkCycle marks a symbolic link to a directory that holds it or to the root, or, inside a copy through
 	// a link, to a folder the copy is already inside. The walk does not enter it; what a harness would load behind it
-	// it also loads by a shorter path, so it does not mark the run incomplete.
+	// it also loads by a shorter path, or the import checks follow it there, so it does not mark the run incomplete.
 	NoticeSymlinkCycle NoticeCode = "symlink-cycle"
 	// NoticeSpecialFile marks a named pipe, socket, device or other irregular file, or a link to one, at a path no
 	// check applies to. The run never opens it, and the notice does not mark the run incomplete. Reasons:
@@ -112,37 +117,38 @@ const (
 	// NoticeLimitReached marks where a limit cut the run off. Its detail names the limit and its value; for
 	// max_findings_per_rule, at ".", it also names the rule and counts the findings left out.
 	NoticeLimitReached NoticeCode = "limit-reached"
-	// NoticeCheckFailed marks a check that could not decide its result. Reason checks_not_implemented: the path is
-	// an agent file that the import checks do not read as itself, though they may still give a finding there when an
-	// import from another file leads to it, and doctor/broken-reference may when it is an instruction file. Reasons
-	// unsupported_pattern and too_long: the path is .claude/settings.json, whose claudeMdExcludes the run could not apply,
-	// in part or at all, and detail.count is how many patterns it does not know, or how many there are. Reasons rule_error,
-	// rule_panicked and invalid_finding: the path is ".", and detail.rule_id names the custom rule whose Check returned an error, panicked, or returned findings that break the
-	// finding contract, which detail.count counts and detail.fields names and the report leaves out.
+	// NoticeCheckFailed marks a check that could not decide its result. Reasons unsupported_pattern and too_long: the
+	// path is .claude/settings.json, whose claudeMdExcludes the run could not apply, in part or at all, and detail.count
+	// is how many patterns it does not know, or how many there are. Reasons rule_error, rule_panicked and
+	// invalid_finding: the path is ".", and detail.rule_id names the custom rule whose Check returned an error, panicked,
+	// or returned findings that break the finding contract, which detail.count counts and detail.fields names and the
+	// report leaves out.
 	NoticeCheckFailed NoticeCode = "check-failed"
 	// NoticeInvalidUTF8 marks an agent file whose content is not valid UTF-8. The run still reads it, and replaces
 	// each invalid byte with U+FFFD only in the strings it copies into the report, so the notice does not mark the run
 	// incomplete. Its detail places the first invalid byte.
 	NoticeInvalidUTF8 NoticeCode = "invalid-utf8"
-	// NoticeFrontmatterUnparsed marks an agent file whose frontmatter holds a key that the run looks for, and from which it
-	// could not read any (docs/doctor/spec.md, "Frontmatter"), so the notice marks the run incomplete. Its detail places the
-	// first such key and says how to fix the file. Reasons: invalid_yaml, not_a_mapping, too_long, too_many_aliases,
-	// too_deep, leading_comma, unsupported_yaml. Where the agent is known to read no key either, a rule or a Copilot
-	// instruction file gets a
-	// finding instead.
+	// NoticeFrontmatterUnparsed marks an agent file whose frontmatter holds a key that the run looks for, and from which
+	// it could not read any (docs/doctor/spec.md, "Frontmatter"), so the notice marks the run incomplete. Its detail
+	// places the first such key and says how to fix the file. Reasons: invalid_yaml, not_a_mapping, too_long,
+	// too_many_aliases, too_deep, leading_comma, unsupported_yaml. Where the agent is known to read no key either, a rule
+	// or a Copilot instruction file gets a finding instead.
 	NoticeFrontmatterUnparsed NoticeCode = "frontmatter-unparsed"
+	// NoticeHarnessBehaviorUnverified marks a place in this repository where what a coding agent does is not known, and the
+	// run goes by an assumption, which the detail names. The run also works out what follows if the assumption is wrong, and
+	// the notice marks it incomplete only when that would change a blocking finding, or when it cannot tell.
+	NoticeHarnessBehaviorUnverified NoticeCode = "harness-behavior-unverified"
 )
 
 // NoticeReason is a fixed, machine-readable reason, derived with errors.Is and never copied from an error's text.
 type NoticeReason string
 
 const (
-	ReasonCanceled             NoticeReason = "canceled"
-	ReasonDeadlineExceeded     NoticeReason = "deadline_exceeded"
-	ReasonPermission           NoticeReason = "permission"
-	ReasonNotExist             NoticeReason = "not_exist"
-	ReasonInvalid              NoticeReason = "invalid"
-	ReasonChecksNotImplemented NoticeReason = "checks_not_implemented"
+	ReasonCanceled         NoticeReason = "canceled"
+	ReasonDeadlineExceeded NoticeReason = "deadline_exceeded"
+	ReasonPermission       NoticeReason = "permission"
+	ReasonNotExist         NoticeReason = "not_exist"
+	ReasonInvalid          NoticeReason = "invalid"
 	// ReasonRuleError: a custom rule's Check returned an error, so the report has none of its findings.
 	ReasonRuleError NoticeReason = "rule_error"
 	// ReasonInvalidFinding: a custom rule returned findings that break the finding contract (docs/doctor/spec.md,
@@ -222,6 +228,8 @@ var noticeMarksIncomplete = map[NoticeCode]bool{
 	NoticeCheckFailed:          true,
 	NoticeInvalidUTF8:          false,
 	NoticeFrontmatterUnparsed:  true,
+	// The run decides this one case by case (noticeUnverified).
+	NoticeHarnessBehaviorUnverified: false,
 }
 
 func newNotice(code NoticeCode, path string, detail NoticeDetail) Notice {
@@ -237,7 +245,8 @@ func (n Notice) equal(other Notice) bool {
 func (d NoticeDetail) equal(other NoticeDetail) bool {
 	return d.Reason == other.Reason && d.Limit == other.Limit && d.Value == other.Value && d.Count == other.Count &&
 		d.Line == other.Line && d.Column == other.Column && d.RuleID == other.RuleID && d.Fix == other.Fix &&
-		d.HarnessLoads == other.HarnessLoads && d.NeedsApproval == other.NeedsApproval && slices.Equal(d.Fields, other.Fields)
+		d.HarnessLoads == other.HarnessLoads && d.NeedsApproval == other.NeedsApproval && d.Assumption == other.Assumption &&
+		d.Harness == other.Harness && d.HarnessVersion == other.HarnessVersion && slices.Equal(d.Fields, other.Fields)
 }
 
 func reasonDetail(reason NoticeReason) NoticeDetail { return NoticeDetail{Reason: reason} }

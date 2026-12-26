@@ -9,6 +9,7 @@
     {"spec_version": "0.8.0", "sha256": "41c3f11502bbf904909b3ff8ffdf7228f6b7715174f5b0f4aebd0ed75c211b5a"},
     {"spec_version": "0.9.0", "sha256": "44ad49fcf9632b716926be6b0341e685ce4480cfe8c8ea5af64fde4cee42cc8a"},
     {"spec_version": "0.10.0", "sha256": "4e64ab22cf82b4eb3d739b09ebe73b726d678fef00453596641e3936f02f5f71"},
-    {"spec_version": "0.11.0", "sha256": "d88d05d5dc4e49051a36eb821563223e3e6d2ad33ec762ca2bcffe233e380ed9"}
+    {"spec_version": "0.11.0", "sha256": "d88d05d5dc4e49051a36eb821563223e3e6d2ad33ec762ca2bcffe233e380ed9"},
+    {"spec_version": "0.12.0", "sha256": "39f57b25b2989cab07e35737719c904ed707b0e0b2904801c22e89807c87a799"}
   ]
 }

@@ -1,5 +1,5 @@
 {
-  "description": "AGENTS.md alone, with nothing else for Claude Code. Claude Code reads it all the same, and expands its imports, so its broken import is a finding and the run is complete. Until spec 0.10.0 the import rules ran only while something else put Claude Code in use, and AGENTS.md got a check-failed notice (consensus panel round 22, Q1.3; #1462).",
+  "description": "AGENTS.md alone, with nothing else for Claude Code. Claude Code reads it all the same, and expands its imports, so its broken import is a finding and the run is complete. Until spec 0.10.0 the import rules ran only while something else put Claude Code in use (consensus panel round 22, Q1.3; #1462).",
   "min_spec_version": "0.10.0",
   "input": {
     "list_files": true

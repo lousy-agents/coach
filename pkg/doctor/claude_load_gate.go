@@ -1,7 +1,7 @@
 package doctor
 
-// isOpen reports whether no memory file in dir gives Claude Code text to load. Where the run cannot tell, one does, so
-// the AGENTS.md it governs keeps check-failed and the run is never falsely complete.
+// isOpen reports whether no memory file in dir gives Claude Code text to load. Where the run cannot tell, one does: the
+// notice of what hides the answer leaves the run incomplete.
 func (c claudeLoads) isOpen(dir string) bool {
 	open, decided := c.open[dir]
 	if !decided {
@@ -12,8 +12,7 @@ func (c claudeLoads) isOpen(dir string) bool {
 }
 
 func (c claudeLoads) holdsMemory(dir string) bool {
-	claude := joinRepoPath(dir, ".claude")
-	if c.cut[dir] || c.cut[claude] || c.unread[claude] {
+	if c.cannotList(dir) {
 		return true
 	}
 	for _, name := range claudeMemoryNames {
@@ -22,6 +21,12 @@ func (c claudeLoads) holdsMemory(dir string) bool {
 		}
 	}
 	return false
+}
+
+// cannotList reports a folder where a memory file may be that the walk did not see.
+func (c claudeLoads) cannotList(dir string) bool {
+	claude := joinRepoPath(dir, ".claude")
+	return c.cut[dir] || c.cut[claude] || c.unread[claude]
 }
 
 // givesText reports whether the memory file at path gives, or may give, Claude Code text to load.

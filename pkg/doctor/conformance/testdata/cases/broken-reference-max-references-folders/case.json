@@ -1,5 +1,5 @@
 {
-  "description": "CLAUDE.md is a symbolic link to docs/AGENTS.md, so its links are looked for from docs/ and then from the root, and max_references is 4. Each folder counts: [c](c.md), in neither, takes two and is broken, [a](a.md) is found in docs/ and takes one, and the second look for [d](d.md) is one too many. So [d] is not decided and gives nothing, though docs/d.md is not there, and one limit-reached notice is at CLAUDE.md. docs/AGENTS.md keeps its check-failed notice (#1427).",
+  "description": "CLAUDE.md is a symbolic link to docs/AGENTS.md, so its links are looked for from docs/ and then from the root, and max_references is 4. Each folder counts: [c](c.md), in neither, takes two and is broken, [a](a.md) is found in docs/ and takes one, and the second look for [d](d.md) is one too many. So [d] is not decided and gives nothing, though docs/d.md is not there, and one limit-reached notice is at CLAUDE.md.",
   "min_spec_version": "0.8.0",
   "requires": [
     "symlinks"

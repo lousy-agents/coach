@@ -112,12 +112,12 @@ type Limits struct {
 	// in the finding's related_locations_left_out and the run stays complete. The report grows linearly with it. It caps
 	// a custom finding's related_locations the same way.
 	MaxRelatedLocations int `json:"max_related_locations"`
-	// MaxFindingsPerRule is how many findings one custom rule, doctor/broken-reference, or a rule about the frontmatter of
-	// rules and Copilot instruction files may add to the report (1,000). The rule's findings that meet the contract are kept
-	// in the report's order up to it, and the rest are
-	// left out with one limit-reached notice that names the rule and counts them, which marks the run incomplete. A
-	// custom finding's RelatedLocations are also cut to MaxRelatedLocations, the rest counted in its
-	// RelatedLocationsLeftOut.
+	// MaxFindingsPerRule is how many findings one custom rule, doctor/broken-reference, doctor/broken-claude-mention, or
+	// a rule about the frontmatter of rules and Copilot instruction files may add to the report (1,000). The rule's
+	// findings that meet the contract are kept in the report's order up to it, and the rest are left out with one
+	// limit-reached notice that names the rule and counts them, which marks the run incomplete. A custom finding's
+	// RelatedLocations are also cut to MaxRelatedLocations, the rest counted in its RelatedLocationsLeftOut. For
+	// doctor/broken-claude-mention it also bounds the notices of mentions that lead outside the repository.
 	MaxFindingsPerRule int `json:"max_findings_per_rule"`
 	// MaxReferences is how many reference lookups doctor/broken-reference makes in one run (100,000): each link or
 	// frontmatter reference, web addresses included, counts once for each folder it is looked for from, which is once

@@ -19,7 +19,7 @@ Claude Code is in use when the repository holds a file that belongs to it, such 
 - `.claude/CLAUDE.md`;
 - a file under `.claude/rules/`.
 
-A file that `.gitignore` leaves out does not count, although Claude Code reads it, because no other clone has it. When such a file is there, the finding says so, and not to overwrite it. When one of these is a link out of the repository, whether or not `claudeMdExcludes` names it, or some folder could not be read, the rule gives no finding, because the instructions may be there.
+A file that `.gitignore` leaves out does not count, although Claude Code reads it, because no other clone has it. When such a file is there, the finding says so, and to ask the person whose file it is before anyone changes it or adds it to git. When one of these, or a folder that could hold one, is a link out of the repository or could not be read, the rule gives no finding, because the instructions may be there. That goes for a link that `claudeMdExcludes` names, too. A link elsewhere, such as at `.codex/config.toml`, makes no difference.
 
 ## Why it matters
 

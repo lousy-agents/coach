@@ -1,0 +1,17 @@
+{
+  "description": "A command mentions @acme/chart.js, which may be a package, and @reviewer, which reads as a person. The first gives a finding of low severity that does not block, and the second none (consensus panel round 27; Claude Code 2.1.358; #1427).",
+  "min_spec_version": "0.12.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/commands/review.md",
+      "content": "@acme/chart.js\nAsk @reviewer to look.\n"
+    },
+    {
+      "path": "CLAUDE.md",
+      "content": "Read this.\n"
+    }
+  ]
+}

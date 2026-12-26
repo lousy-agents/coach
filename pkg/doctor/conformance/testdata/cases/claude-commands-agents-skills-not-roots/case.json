@@ -1,5 +1,5 @@
 {
-  "description": "A command, a subagent and a skill each hold @src/app.ts, and src/app.ts is there. The memory page gives @path imports to memory files only, so none of the three is an import root: there are no edges and no findings, and each keeps its check-failed notice, so the run is incomplete (consensus panel round 13, Q27).",
+  "description": "A command, a subagent and a skill each hold @src/app.ts, and src/app.ts is there. The memory page gives @path imports to memory files only, so none of the three is an import root: there are no edges and no findings. Claude Code 2.1.358 reads the command's and the skill's mention from the root, where the file is, and none in the subagent, so the run is complete (consensus panel round 13, Q27; #1427).",
   "min_spec_version": "0.6.0",
   "input": {
     "list_files": true

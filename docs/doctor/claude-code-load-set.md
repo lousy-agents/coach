@@ -2,7 +2,7 @@
 
 Doctor checks the instruction files that Claude Code loads without being told to: `CLAUDE.md`, the rules in `.claude/rules/`, sometimes `AGENTS.md`, and others. Claude Code's [memory page](https://code.claude.com/docs/en/memory) says which, but leaves cases open and in some places differs from what the program does. So doctor follows the program: Claude Code 2.1.358, observed on 2026-12-26. This page says what it does and where doctor still differs. [How Claude Code reads imports](claude-code-imports.md) is the page about `@path` in those files, and [`spec.md`](spec.md#imports) has doctor's own rules.
 
-The rows are recorded in [`pkg/doctor/testdata/claude-code/loads-2.1.358.json`](../../pkg/doctor/testdata/claude-code/loads-2.1.358.json): 172 small repositories and 60 settings files, each with what Claude Code loaded. A test holds doctor to every row and names those where it differs. No test, and no CI job, runs Claude Code or needs it installed.
+The rows are recorded in [`pkg/doctor/testdata/claude-code/loads-2.1.358.json`](../../pkg/doctor/testdata/claude-code/loads-2.1.358.json): 233 small repositories and 87 settings files, each with what Claude Code loaded. A test holds doctor to every row and names those where it differs. No test, and no CI job, runs Claude Code or needs it installed.
 
 They were observed [in the same way as the imports](claude-code-imports.md#how-it-was-observed), from the request that Claude Code sends to a server on the same machine, with one addition: for files that load later in a session, the server first answers with a call to read a file, and the next request shows what that brought in. To check a newer version, record the same rows with it, point the test at them, and see which fail.
 
@@ -37,6 +37,11 @@ A file stands in for `AGENTS.md` only when it gives Claude Code some text to loa
 | Is empty, or has only white space, frontmatter or HTML comments | yes |
 | Is a link that leads nowhere, or a folder | yes |
 | Is kept out by [`claudeMdExcludes`](#claudemdexcludes) | yes |
+| Was loaded already for a folder above, whose `CLAUDE.md` or `CLAUDE.local.md` imports it or is a link to it | yes |
+
+The last row is about folders below the root. A `CLAUDE.md` that only a rule or an `AGENTS.md` above imports still stands in.
+
+Claude Code reads an `AGENTS.md`, and what it imports, before it decides to leave it out. It then takes those files for loaded, although they are not. Say `pkg/CLAUDE.md` stands in for `pkg/AGENTS.md`, and both `pkg/AGENTS.md` and `pkg/api/AGENTS.md` import `docs/style.md`. When Claude works in `pkg/api`, Claude Code loads `pkg/api/AGENTS.md` without `docs/style.md`. Doctor gives a [`doctor/shadowed-claude-import`](rules/shadowed-claude-import.md) finding for that import.
 
 Rules in `.claude/rules/` do not stand in for `AGENTS.md`. Only the exact name counts, so `agents.md` is never loaded, and neither is `AGENTS.override.md`, which is for Codex.
 
@@ -57,7 +62,63 @@ Claude Code does not ask git. It loads an ignored `CLAUDE.local.md`, an ignored 
 | `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` or `.claude/AGENTS.md`, or the `.claude` folder, in any folder | yes, without asking |
 | A rule, the `rules` folder or a folder in it | only after someone has approved the project's external imports |
 
-Doctor never looks outside the repository, so such a link leaves the report incomplete. A `CLAUDE.md`, `CLAUDE.local.md` or rule that [`claudeMdExcludes`](#claudemdexcludes) keeps out does not, since nothing loads it. A linked folder still does, because doctor cannot see which names it holds.
+Doctor never looks outside the repository, so such a link leaves the report incomplete. A `CLAUDE.md`, `CLAUDE.local.md` or rule that [`claudeMdExcludes`](#claudemdexcludes) keeps out does not, since nothing loads it, unless the settings hold another key, for which Claude Code may [refuse the whole file](#where-doctor-and-claude-code-still-differ). A linked folder still does, because doctor cannot see which names it holds.
+
+## Links to a folder above
+
+Claude Code follows a link in `.claude` that leads back to a folder it lies in, one time round:
+
+- With `.claude -> ..`, the folder's `CLAUDE.md` is `.claude/CLAUDE.md` too. It counts by that path, so it is loaded even when `claudeMdExcludes` names the first path. The folder's `rules/` are rules.
+- With `.claude/rules -> ..`, every `.md` file in the repository is a rule.
+- With `.claude/skills/pdf -> ../..`, the `SKILL.md` in the repository's root is the skill `pdf`. With `.claude/commands -> .`, every `.md` file in `.claude` is a command.
+
+Doctor finds the same files, but none that git ignores.
+
+## Commands and skills
+
+| File | What it is to Claude Code |
+| --- | --- |
+| `.claude/commands/a/b/x.md` | the command `/a:b:x` |
+| `.claude/commands/x/SKILL.md` | the command `/x`. The other files in its folder are no commands; those in folders below are |
+| `.claude/skills/pdf/SKILL.md` | the skill `pdf` |
+| `pkg/.claude/skills/pdf/SKILL.md` | the skill `pdf`, once Claude works on a file in `pkg` |
+| `.claude/skills/SKILL.md`, `.claude/skills/pdf.md`, `.claude/skills/office/pdf/SKILL.md`, `.claude/skills/pdf/skill.md` | nothing |
+| `pkg/.claude/commands/x.md` | nothing, for a session that starts in the repository's root |
+
+Unlike a `CLAUDE.md` or a rule, a command or skill that git ignores is not looked for by doctor. When git ignores the `.claude` folder, a notice says that the folder is left out, and nothing is said about the commands and skills in it.
+
+## Mentions in commands and skills
+
+A command and the `SKILL.md` of a skill may name files with `@`. Claude Code loads those files when the command or skill is used. The rules differ from those for imports:
+
+- The path is read from the folder the session starts in, not from the folder of the command or skill.
+- A path in a code span, a code block or a comment counts too. One in the frontmatter does not.
+- What a loaded file imports in turn is not loaded.
+- `claudeMdExcludes` does not apply.
+- A file of any kind is loaded, with any extension or none. A folder, as in `@docs/`, is not.
+- A file outside the repository is loaded without asking.
+
+This is how a path is read:
+
+| In the text | What Claude Code loads |
+| --- | --- |
+| `Read @docs/x.md.` and `**Read @docs/x.md**` | `docs/x.md`. What follows the last letter, digit or `_` from A to Z is left out, whatever it is |
+| `@docs/x.md#L10-20` and `@docs/x.md#setup` | `docs/x.md`. With lines past the file's end, nothing, which doctor does not notice |
+| `(@docs/x.md)`, `**@docs/x.md**`, `"@docs/x.md"`, `<ctx>@docs/x.md</ctx>` | nothing: the `@` must stand at the start of a line or after white space |
+| `@docs/x.md's`, `@docs/x.md:12`, `@docs/x.md，参考x` | nothing: the path runs up to the next white space |
+| `@"docs/my notes.md"` | `docs/my notes.md`. Another mention inside the quotes is not read |
+| `@docs/my\ notes.md`, `@docs\x.md` | nothing, on macOS and Linux, unless the file's own name holds the backslash |
+| `@${CLAUDE_PROJECT_DIR}/docs/x.md` | `docs/x.md` |
+| `@${CLAUDE_SKILL_DIR}/forms.md` | `forms.md` beside the `SKILL.md`; nothing in a command that is no `SKILL.md` |
+| `@docs/$ARGUMENTS.md`, `@docs/$0.md`, and `@docs/$name.md` with `arguments: name` in the frontmatter | the file with what the person typed in that place |
+| `@app/posts.$id.tsx` | `app/posts.$id.tsx`, when the frontmatter names no argument `id` |
+| `` !`cat @docs/x.md` `` | nothing: Claude Code runs the command and puts its output there |
+
+In a subagent, an output style and the other files of a skill, `@` is plain text.
+
+No documentation says most of this. The rows that were observed are in [`mentions-2.1.358.json`](../../pkg/doctor/testdata/claude-code/mentions-2.1.358.json) (46) and [`mention-forms-2.1.358.json`](../../pkg/doctor/testdata/claude-code/mention-forms-2.1.358.json) (109). To find what these leave out, whole texts were made up and given to both: 36,000 lines of ordinary prose, in which doctor and Claude Code took the same 13,890 files, and 47,760 lines of random marks, in which they differed on 127 of 14,192. The ones looked at stand after a double quote or a bracket that follows an `@` and has no end. A part of the texts is in [`mention-texts-2.1.358.json`](../../pkg/doctor/testdata/claude-code/mention-texts-2.1.358.json).
+
+Doctor takes the root for the folder the session starts in, and gives a [`doctor/broken-claude-mention`](rules/broken-claude-mention.md) finding for a path that leads to nothing there. It says nothing of a path that holds an argument.
 
 ## `claudeMdExcludes`
 
@@ -72,10 +133,10 @@ Doctor reads the patterns with code of its own, which was compared with the libr
 
 ## Where doctor and Claude Code still differ
 
-- **Order of rules.** Doctor cannot know in which order a file system lists the rules of a folder. Where that order decides whether an import is too deep, doctor says nothing.
+- **Order of rules.** Doctor cannot know in which order a file system lists the rules of a folder. Where that order decides whether an import is too deep, doctor gives no finding but a [`harness-behavior-unverified`](spec.md#what-a-run-takes-for-granted) notice at the rules folder. The report is incomplete when one of the orders would give a blocking finding.
 - **Folders that git ignores.** Doctor does not look for a `CLAUDE.md` or an `AGENTS.md` in an ignored folder such as `build/`, though Claude Code loads one when Claude reads a file there. In an ignored `.claude` folder it looks only for `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, the rules and `settings.json`. A `CLAUDE.md` in another folder there, such as `.claude/skills/review/`, is not read.
 - **Folders that doctor skips by name**, such as `node_modules` and `dist`, in `.claude/rules/` too.
 - **Settings that are not in the repository's `.claude/settings.json`.** Claude Code also takes `claudeMdExcludes` from the person's own settings and from `.claude/settings.local.json`. Those are one person's, so doctor does not read them.
-- **Patterns that name a place on one machine**, such as `/home/me/app/CLAUDE.md` or `**/app/CLAUDE.md` where `app` is the repository's own folder. Doctor does not know where the repository lies, so it takes such a pattern to match nothing, and checks the file. With a `!` in front, such a pattern then leaves out every file, each with an `excluded-agent-file` notice.
-- **Settings that Claude Code refuses for another reason.** When another key in `.claude/settings.json` has a value of the wrong kind, Claude Code drops the whole file. Doctor looks at `claudeMdExcludes` alone and still applies it.
+- **Patterns that name a place on one machine**, such as `/home/me/app/CLAUDE.md` or `**/app/CLAUDE.md` where `app` is the repository's own folder. Doctor does not know where the repository lies, so it takes such a pattern to match nothing, and checks the file. With a `!` in front, such a pattern then leaves out every file, each with an `excluded-agent-file` notice. Doctor also works out which files the patterns would leave out in other folders. When that differs, it gives a `harness-behavior-unverified` notice, and the report is incomplete when a blocking finding would come or go. That holds for the common pattern `**/old/CLAUDE.md` too: in a folder named `old`, it names the root's own `CLAUDE.md`.
+- **Settings that Claude Code refuses for another reason.** When another key in `.claude/settings.json` has a value of the wrong kind, Claude Code drops the whole file. Doctor looks at `claudeMdExcludes` alone and still applies it. It says so with a `harness-behavior-unverified` notice when a file is left out and the settings hold another key, and the report is incomplete when the files left out would give other blocking findings. `$schema` does not count when it is text, since Claude Code then accepts it.
 - **The setting for project instructions.** With `claude-md-and-agents-md`, Claude Code reads an `AGENTS.md` beside a `CLAUDE.md` too. Doctor goes by the default ([#1421](https://github.com/lousy-agents/coach/issues/1421)).

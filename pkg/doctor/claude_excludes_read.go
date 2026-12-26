@@ -8,11 +8,14 @@ const maxExcludePatternBytes = 16 << 10
 // readExcludes reads the patterns of claudeMdExcludes. One in syntax doctor does not know, or more of them than it
 // reads, leaves it unknown what Claude Code loads, so the run is incomplete.
 func (w *walker) readExcludes() {
-	texts := w.excludeTexts()
+	w.asked = map[string]bool{}
+	read := w.excludeTexts()
+	texts := read.patterns
+	w.settingsSure = read.isSure
 	size, unknown := 0, 0
 	for _, text := range texts {
 		if size += len(text) + 1; size > maxExcludePatternBytes {
-			w.excludes = nil
+			w.excludes = claudeExcludes{}
 			w.notice(NoticeCheckFailed, claudeSettingsPath, NoticeDetail{Reason: ReasonTooLong, Count: len(texts)})
 			return
 		}
@@ -21,7 +24,7 @@ func (w *walker) readExcludes() {
 			unknown++
 			continue
 		}
-		w.excludes = append(w.excludes, pattern)
+		w.excludes.add(pattern, w.folder, w.tick)
 	}
 	if unknown > 0 && w.err == nil {
 		w.notice(NoticeCheckFailed, claudeSettingsPath, NoticeDetail{Reason: ReasonUnsupportedPattern, Count: unknown})

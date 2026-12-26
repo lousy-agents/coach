@@ -1,6 +1,6 @@
 {
-  "description": "A dangling link below a directory-prefix location, here .github/instructions/local -> missing, could have led to instruction files at any depth, so it gets symlink-unresolved and leaves the run incomplete, as a dangling link at .claude/rules/local does (consensus panel Q9; review round 2). A dangling link elsewhere, notes -> gone, gets symlink-dangling and leaves the run complete.",
-  "min_spec_version": "0.4.0",
+  "description": "A dangling link below a directory-prefix location, here .github/instructions/local -> missing, could have led to instruction files at any depth, so it gets symlink-unresolved and leaves the run incomplete, as a dangling link at .claude/rules/local does (consensus panel Q9; review round 2). None of them could be .github/copilot-instructions.md, so doctor/missing-copilot-instructions still reports that it is missing (consensus panel round 25, Q1). A dangling link elsewhere, notes -> gone, gets symlink-dangling and leaves the run complete.",
+  "min_spec_version": "0.12.0",
   "requires": ["symlinks"],
   "input": {"list_files": true},
   "files": [

@@ -57,4 +57,7 @@ const (
 	// EdgeTooDeep is an import past the hop limit, which Claude Code does not expand. To is set when it names a file that
 	// Claude Code would load from nearer.
 	EdgeTooDeep EdgeStatus = "too-deep"
+	// EdgeAlreadyRead is an import of a file that Claude Code never loads, because it took the file for read when it went
+	// through an AGENTS.md of a folder above, which it then left out for that folder's CLAUDE.md.
+	EdgeAlreadyRead EdgeStatus = "already-read"
 )

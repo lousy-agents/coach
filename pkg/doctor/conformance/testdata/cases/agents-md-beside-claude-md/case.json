@@ -1,5 +1,5 @@
 {
-  "description": "As agents-md-claude-in-use, with a root CLAUDE.md: Claude Code reads CLAUDE.md instead of AGENTS.md by default, so the broken import in AGENTS.md gives no finding, and AGENTS.md, which no check reads, keeps its check-failed notice (consensus panel round 12, Q24).",
+  "description": "As agents-md-claude-in-use, with a root CLAUDE.md: Claude Code reads CLAUDE.md instead of AGENTS.md by default, so the broken import in AGENTS.md gives no finding, and the run is complete (consensus panel round 12, Q24).",
   "min_spec_version": "0.6.0",
   "input": {
     "list_files": true

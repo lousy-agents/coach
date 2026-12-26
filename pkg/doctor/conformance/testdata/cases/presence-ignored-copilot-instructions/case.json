@@ -1,0 +1,21 @@
+{
+  "description": ".github/copilot-instructions.md is there, but .gitignore leaves it out, so no other clone has it and doctor/missing-copilot-instructions reports it. The remediation says that the file is there and whose word to ask for, so that no agent writes over it or adds it to git (#1427).",
+  "min_spec_version": "0.12.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".gitignore",
+      "content": "copilot-instructions.md\n"
+    },
+    {
+      "path": ".github/copilot-instructions.md",
+      "content": "Mine.\n"
+    },
+    {
+      "path": ".github/agents/a.md",
+      "content": "Text.\n"
+    }
+  ]
+}

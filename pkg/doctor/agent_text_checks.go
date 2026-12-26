@@ -15,8 +15,7 @@ func (w *walker) checkAgentText(file walkedFile, text agentText) {
 }
 
 // checkReadText reports what the text rules found in a file the run read: invalid UTF-8, then what its frontmatter gives
-// or keeps the run from reading, then, for a file the import checks do not read, the check-failed notice, because no
-// check decides yet whether Claude Code expands imports in it (#1427).
+// or keeps the run from reading, and notes what it mentions.
 func (w *walker) checkReadText(file walkedFile, text agentText) {
 	path := file.path
 	if text.invalid.line > 0 {
@@ -25,8 +24,8 @@ func (w *walker) checkReadText(file walkedFile, text agentText) {
 	if isMarkdownPath(path) {
 		w.recordFrontmatter(file, text)
 	}
-	if !w.imports.loadedPaths[path] && !w.ignoredLoads.paths[path] {
-		w.notice(NoticeCheckFailed, path, reasonDetail(ReasonChecksNotImplemented))
+	if w.mentions.paths[path] {
+		w.mentions.note(file, text.mentions)
 	}
 }
 
