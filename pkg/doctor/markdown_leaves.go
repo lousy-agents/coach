@@ -53,20 +53,3 @@ func isHeadingLine(text []byte) bool {
 func isUnderline(text []byte) bool {
 	return len(text) > 0 && (text[0] == '=' || text[0] == '-') && isBlankText(text[runLength(text):])
 }
-
-// isRuleLine reports a thematic break: three or more of one of *, - and _, with spaces and tabs between them.
-func isRuleLine(text []byte) bool {
-	if len(text) == 0 || bytes.IndexByte([]byte("*-_"), text[0]) < 0 {
-		return false
-	}
-	marks := 0
-	for _, c := range text {
-		switch {
-		case c == text[0]:
-			marks++
-		case !isSpaceOrTab(c):
-			return false
-		}
-	}
-	return marks >= 3
-}

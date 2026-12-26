@@ -1,0 +1,7 @@
+{
+  "description": "Nothing in HTML is an import: a comment on one line, over several and inside a sentence, a <details> and a <pre> block, and a tag's attribute. Text after a comment on its line is read, and so is text between two tags in a sentence, and what follows a blank line in a <details> block, which is Markdown again (consensus panel round 22; Claude Code 2.1.358).",
+  "min_spec_version": "0.9.0",
+  "input": {
+    "list_files": true
+  }
+}

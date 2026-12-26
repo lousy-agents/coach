@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.8.0",
+  "spec_version": "0.9.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -14,7 +14,7 @@
   "findings": [
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/malformed-claude-import:CLAUDE.md:2:4",
       "fingerprint": "3e805110706eea6eee3394a28ee38825",
       "severity": "high",
@@ -37,7 +37,63 @@
         "truncated": false
       },
       "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
-      "remediation": "Create the file, or change the import to name an existing file; a relative path is read from the folder of the file that holds the import.",
+      "remediation": "If it is meant to load instructions, change it to name the file that holds them; a relative path is read from the folder of the file that holds the import. Do not create a file only to clear this finding. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/malformed-claude-import",
+      "rule_version": 2,
+      "id": "doctor/malformed-claude-import:CLAUDE.md:3:5",
+      "fingerprint": "956b8c3ad9fa57dc6d0f25939392868d",
+      "severity": "high",
+      "blocking": true,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 3,
+        "end_line": 3,
+        "start_column": 5,
+        "end_column": 13
+      },
+      "subject": {
+        "text": "four.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@four.md",
+        "truncated": false
+      },
+      "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
+      "remediation": "If it is meant to load instructions, change it to name the file that holds them; a relative path is read from the folder of the file that holds the import. Do not create a file only to clear this finding. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/malformed-claude-import",
+      "rule_version": 2,
+      "id": "doctor/malformed-claude-import:CLAUDE.md:4:2",
+      "fingerprint": "97156b950e0fa247c337a3fb842abde5",
+      "severity": "high",
+      "blocking": true,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 4,
+        "end_line": 4,
+        "start_column": 2,
+        "end_column": 9
+      },
+      "subject": {
+        "text": "tab.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@tab.md",
+        "truncated": false
+      },
+      "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
+      "remediation": "If it is meant to load instructions, change it to name the file that holds them; a relative path is read from the folder of the file that holds the import. Do not create a file only to clear this finding. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
       "related_locations_left_out": 0
     }
   ],
@@ -64,6 +120,38 @@
         "type": "hard-import",
         "target": {
           "text": "one.md",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "missing-target"
+      },
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 3,
+          "end_line": 3,
+          "start_column": 5,
+          "end_column": 13
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "four.md",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "missing-target"
+      },
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 4,
+          "end_line": 4,
+          "start_column": 2,
+          "end_column": 9
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "tab.md",
           "truncated": false
         },
         "hop": 1,

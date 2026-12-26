@@ -91,3 +91,11 @@ func isDrivePath(target string) bool {
 	return len(target) >= 3 && target[1] == ':' && target[2] == '/' &&
 		('a' <= target[0] && target[0] <= 'z' || 'A' <= target[0] && target[0] <= 'Z')
 }
+
+// withoutDrive returns path without the drive letter and colon that a Windows path with backslashes starts with.
+func withoutDrive(path []byte) []byte {
+	if len(path) >= 3 && isASCIILetter(path[0]) && path[1] == ':' && path[2] == '\\' {
+		return path[2:]
+	}
+	return path
+}

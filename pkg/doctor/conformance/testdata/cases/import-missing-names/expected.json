@@ -1,0 +1,489 @@
+{
+  "spec_version": "0.9.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": true,
+  "incomplete_causes": [],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [
+    {
+      "rule_id": "doctor/malformed-claude-import",
+      "rule_version": 2,
+      "id": "doctor/malformed-claude-import:CLAUDE.md:1:9",
+      "fingerprint": "b16a8ddf5cf12537e5c0d910a88b2479",
+      "severity": "high",
+      "blocking": true,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 1,
+        "end_line": 1,
+        "start_column": 9,
+        "end_column": 22
+      },
+      "subject": {
+        "text": "package.json",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@package.json",
+        "truncated": false
+      },
+      "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
+      "remediation": "If it is meant to load instructions, change it to name the file that holds them; a relative path is read from the folder of the file that holds the import. Do not create a file only to clear this finding. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/malformed-claude-import",
+      "rule_version": 2,
+      "id": "doctor/malformed-claude-import:CLAUDE.md:1:27",
+      "fingerprint": "55625aaadd2a68c2074da95621d87213",
+      "severity": "high",
+      "blocking": true,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 1,
+        "end_line": 1,
+        "start_column": 27,
+        "end_column": 41
+      },
+      "subject": {
+        "text": "none/setup.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@none/setup.md",
+        "truncated": false
+      },
+      "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
+      "remediation": "If it is meant to load instructions, change it to name the file that holds them; a relative path is read from the folder of the file that holds the import. Do not create a file only to clear this finding. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/malformed-claude-import",
+      "rule_version": 2,
+      "id": "doctor/malformed-claude-import:CLAUDE.md:1:46",
+      "fingerprint": "1de1aed04e9646110e611da10b48aee7",
+      "severity": "high",
+      "blocking": true,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 1,
+        "end_line": 1,
+        "start_column": 46,
+        "end_column": 56
+      },
+      "subject": {
+        "text": "./gone.ts",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@./gone.ts",
+        "truncated": false
+      },
+      "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
+      "remediation": "If it is meant to load instructions, change it to name the file that holds them; a relative path is read from the folder of the file that holds the import. Do not create a file only to clear this finding. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/malformed-claude-import",
+      "rule_version": 2,
+      "id": "doctor/malformed-claude-import:CLAUDE.md:1:61",
+      "fingerprint": "315276e7720c674835ce1c97c8558f4b",
+      "severity": "high",
+      "blocking": true,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 1,
+        "end_line": 1,
+        "start_column": 61,
+        "end_column": 72
+      },
+      "subject": {
+        "text": "./Makefile",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@./Makefile",
+        "truncated": false
+      },
+      "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
+      "remediation": "If it is meant to load instructions, change it to name the file that holds them; a relative path is read from the folder of the file that holds the import. Do not create a file only to clear this finding. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/malformed-claude-import",
+      "rule_version": 2,
+      "id": "doctor/malformed-claude-import:CLAUDE.md:1:77",
+      "fingerprint": "01a18ecfdc39d9a118da4e09c0009548",
+      "severity": "high",
+      "blocking": true,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 1,
+        "end_line": 1,
+        "start_column": 77,
+        "end_column": 89
+      },
+      "subject": {
+        "text": "src/gone.ts",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@src/gone.ts",
+        "truncated": false
+      },
+      "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
+      "remediation": "If it is meant to load instructions, change it to name the file that holds them; a relative path is read from the folder of the file that holds the import. Do not create a file only to clear this finding. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/malformed-claude-import",
+      "rule_version": 2,
+      "id": "doctor/malformed-claude-import:CLAUDE.md:3:37",
+      "fingerprint": "0730aca1dfc9af3e7eb4a20103e4594a",
+      "severity": "low",
+      "blocking": false,
+      "confidence": "low",
+      "basis": "heuristic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 3,
+        "end_line": 3,
+        "start_column": 37,
+        "end_column": 50
+      },
+      "subject": {
+        "text": "org/chart.js",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@org/chart.js",
+        "truncated": false
+      },
+      "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
+      "remediation": "Doctor cannot tell whether this is an import or prose that starts with @. If it is meant to load instructions, change it to name the file that holds them; a relative path is read from the folder of the file that holds the import. Do not create a file only to clear this finding. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/malformed-claude-import",
+      "rule_version": 2,
+      "id": "doctor/malformed-claude-import:CLAUDE.md:3:55",
+      "fingerprint": "9b0cd641a25962289d458b32c048d028",
+      "severity": "low",
+      "blocking": false,
+      "confidence": "low",
+      "basis": "heuristic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 3,
+        "end_line": 3,
+        "start_column": 55,
+        "end_column": 68
+      },
+      "subject": {
+        "text": "app/utils.ts",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@app/utils.ts",
+        "truncated": false
+      },
+      "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
+      "remediation": "Doctor cannot tell whether this is an import or prose that starts with @. If it is meant to load instructions, change it to name the file that holds them; a relative path is read from the folder of the file that holds the import. Do not create a file only to clear this finding. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/malformed-claude-import",
+      "rule_version": 2,
+      "id": "doctor/malformed-claude-import:CLAUDE.md:3:73",
+      "fingerprint": "904d9c2913ff6ad3b0c7d8ff123a8228",
+      "severity": "low",
+      "blocking": false,
+      "confidence": "low",
+      "basis": "heuristic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 3,
+        "end_line": 3,
+        "start_column": 73,
+        "end_column": 81
+      },
+      "subject": {
+        "text": "main.py",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@main.py",
+        "truncated": false
+      },
+      "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
+      "remediation": "Doctor cannot tell whether this is an import or prose that starts with @. If it is meant to load instructions, change it to name the file that holds them; a relative path is read from the folder of the file that holds the import. Do not create a file only to clear this finding. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/malformed-claude-import",
+      "rule_version": 2,
+      "id": "doctor/malformed-claude-import:CLAUDE.md:3:86",
+      "fingerprint": "7032beefbffdf2017c9d2dc06137500d",
+      "severity": "low",
+      "blocking": false,
+      "confidence": "low",
+      "basis": "heuristic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 3,
+        "end_line": 3,
+        "start_column": 86,
+        "end_column": 98
+      },
+      "subject": {
+        "text": "notes/x.org",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@notes/x.org",
+        "truncated": false
+      },
+      "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
+      "remediation": "Doctor cannot tell whether this is an import or prose that starts with @. If it is meant to load instructions, change it to name the file that holds them; a relative path is read from the folder of the file that holds the import. Do not create a file only to clear this finding. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/malformed-claude-import",
+      "rule_version": 2,
+      "id": "doctor/malformed-claude-import:CLAUDE.md:3:103",
+      "fingerprint": "7ef57ff3dcbb1be085756c7e73fa3463",
+      "severity": "low",
+      "blocking": false,
+      "confidence": "low",
+      "basis": "heuristic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 3,
+        "end_line": 3,
+        "start_column": 103,
+        "end_column": 119
+      },
+      "subject": {
+        "text": "none/setup.toml",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@none/setup.toml",
+        "truncated": false
+      },
+      "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
+      "remediation": "Doctor cannot tell whether this is an import or prose that starts with @. If it is meant to load instructions, change it to name the file that holds them; a relative path is read from the folder of the file that holds the import. Do not create a file only to clear this finding. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
+      "related_locations_left_out": 0
+    }
+  ],
+  "notices": [],
+  "facts": {
+    "agent_files": [
+      "CLAUDE.md"
+    ],
+    "file_count": 2,
+    "files": [
+      "CLAUDE.md",
+      "src/a.txt"
+    ],
+    "apply_to": [],
+    "edges": [
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 9,
+          "end_column": 22
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "package.json",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "missing-target"
+      },
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 27,
+          "end_column": 41
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "none/setup.md",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "missing-target"
+      },
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 46,
+          "end_column": 56
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "./gone.ts",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "missing-target"
+      },
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 61,
+          "end_column": 72
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "./Makefile",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "missing-target"
+      },
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 77,
+          "end_column": 89
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "src/gone.ts",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "missing-target"
+      },
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 3,
+          "end_line": 3,
+          "start_column": 37,
+          "end_column": 50
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "org/chart.js",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "missing-target"
+      },
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 3,
+          "end_line": 3,
+          "start_column": 55,
+          "end_column": 68
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "app/utils.ts",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "missing-target"
+      },
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 3,
+          "end_line": 3,
+          "start_column": 73,
+          "end_column": 81
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "main.py",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "missing-target"
+      },
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 3,
+          "end_line": 3,
+          "start_column": 86,
+          "end_column": 98
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "notes/x.org",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "missing-target"
+      },
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 3,
+          "end_line": 3,
+          "start_column": 103,
+          "end_column": 119
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "none/setup.toml",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "missing-target"
+      }
+    ]
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304,
+      "max_apply_to_bytes": 1048576,
+      "max_related_locations": 16,
+      "max_findings_per_rule": 1000,
+      "max_references": 100000
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}

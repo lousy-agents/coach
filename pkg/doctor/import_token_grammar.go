@@ -2,75 +2,102 @@ package doctor
 
 import (
 	"bytes"
-	"unicode/utf8"
+	"strings"
 )
 
-// followsWhitespace reports whether the @ at start opens the text or follows a whitespace character.
-func (s *tokenScan) followsWhitespace(start int) bool {
-	if start == 0 {
-		return true
-	}
-	r, _ := utf8.DecodeLastRune(s.text[:start])
-	return isImportSpace(r)
-}
-
-// startsPath reports whether a path starts at at: a character that is neither whitespace nor another @.
-func startsPath(text []byte, at int) bool {
-	if at >= len(text) {
+// startsPath reports whether path starts as Claude Code needs: with an ASCII letter or digit, ., _ or -, with ~/, or with
+// / and something after it.
+func startsPath(path []byte) bool {
+	path, _, _ = bytes.Cut(path, []byte{'#'})
+	switch {
+	case len(path) == 0:
 		return false
+	case path[0] == '/':
+		return len(path) > 1
+	case path[0] == '~':
+		return len(path) > 1 && path[1] == '/'
 	}
-	r, _ := utf8.DecodeRune(text[at:])
-	return r != '@' && !isImportSpace(r)
+	return isASCIIAlphanumeric(path[0]) || path[0] == '.' || path[0] == '_' || path[0] == '-'
 }
 
-// pathEnd returns where the path that starts at from ends: at the first whitespace that is not a backslash's escaped
-// space. A byte that is not valid UTF-8 is part of the path.
-func pathEnd(text []byte, from int) int {
-	end := from
-	for end < len(text) {
-		if text[end] == '\\' && end+1 < len(text) && text[end+1] == ' ' {
-			end += 2
-			continue
+// add reads the token at span and keeps it.
+func (s *importScan) add(prose markdownProse, span tokenSpan) {
+	token := importToken{hidden: span.hidden, readIn: span.readIn}
+	token.readTarget(prose.text[span.start+1 : span.end])
+	end := span.end
+	if !span.hidden && span.toEnd > span.end && span.toEnd-span.start <= maxImportTargetBytes {
+		s.charge(span.toEnd - span.start)
+		if whole := withoutMarks(importPath(prose.text[span.start+1 : span.toEnd])); goesOnPastBackslash(whole, token.target) {
+			end, token.uncut = span.toEnd, keptPath(whole)
 		}
-		r, size := utf8.DecodeRune(text[end:])
-		if isImportSpace(r) {
-			break
-		}
-		end += size
 	}
-	return end
+	start := prose.inFile(span.start)
+	written := s.text[start : prose.inFile(end-1)+1]
+	token.length, token.written = len(written), bytes.Clone(written[:quotedLength(len(written))])
+	token.line, token.column = s.positionOf(start)
+	if token.line == 1 {
+		token.column -= len(s.text) - len(withoutBOM(s.text))
+	}
+	s.keep(token)
 }
 
-func isQuotedPath(path []byte) bool {
-	return path[0] == '"' || path[0] == '\'' || path[0] == '`'
+// goesOnPastBackslash reports whether whole, a token's path as it would be if a backslash did not end it, clearly is one
+// and has more than backslashes after target, where Claude Code ends it.
+func goesOnPastBackslash(whole []byte, target string) bool {
+	return len(bytes.TrimRight(whole, `\`)) > len(target) && looksLikePath(whole) && !holdsOtherSign(withoutDrive(whole))
 }
 
-// unescapeSpaces returns path with each backslash and space read as a space; any other backslash stays (DR-4).
-func unescapeSpaces(path []byte) []byte {
+// keep keeps token, in place of the last one when that is the same import, found in the whole text of a list item.
+func (s *importScan) keep(token importToken) {
+	if !token.hidden {
+		s.mentions++
+	}
+	if last := len(s.found.tokens) - 1; last >= 0 && s.found.tokens[last].isAlso(token) {
+		s.found.tokens[last] = token
+		return
+	}
+	s.found.tokens = append(s.found.tokens, token)
+}
+
+func (t importToken) isAlso(other importToken) bool {
+	return t.line == other.line && t.column == other.column && t.target == other.target
+}
+
+// readTarget sets the fields of token that say what path, a token's text after its @, names.
+func (t *importToken) readTarget(path []byte) {
+	target := withoutMDMarks(importPath(path))
+	name := target
+	if unmarked := withoutMarks(target); !endsInMD(target) && len(unmarked) < len(target) {
+		name = bytes.TrimRight(unmarked, " ")
+		t.unmarked = keptPath(name)
+	}
+	target, name = bytes.TrimRight(target, " "), bytes.TrimRight(name, " ")
+	t.looksLikePath, t.namesFolder = looksLikePath(target) || hasTextExtension(name), namesFolder(name)
+	t.meaning = meaningOfMissing(name)
+	t.tooLong = len(target) > maxImportTargetBytes
+	t.target = keptPath(target)
+}
+
+// withoutMDMarks returns path without the punctuation after a name that ends in .md, which Claude Code leaves out.
+func withoutMDMarks(path []byte) []byte {
+	if unmarked := withoutMarks(path); endsInMD(unmarked) {
+		return unmarked
+	}
+	return path
+}
+
+// importPath returns the path a token's text names: without a #fragment, and with each backslash and space read as a
+// space.
+func importPath(written []byte) []byte {
+	path, _, _ := bytes.Cut(written, []byte{'#'})
 	return bytes.ReplaceAll(path, []byte(`\ `), []byte(" "))
 }
 
-// isImportSpace reports a character JavaScript's \s matches, which Claude Code's grammar reads as whitespace: the
-// ASCII spaces, tab, line feed, vertical tab, form feed and carriage return, no-break space, the Unicode space
-// separators, the line and paragraph separators and the byte-order mark.
-func isImportSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
-		return true
+// keptPath copies as much of path as the run needs: all of one it can look up, and what a report can quote of a longer
+// one.
+func keptPath(path []byte) string {
+	if len(path) > maxImportTargetBytes {
+		path = path[:quotedLength(len(path))]
 	}
-	return r >= 0x2000 && r <= 0x200A
-}
-
-// maxLineStartIndent is how many spaces may come before a token that still starts its line: fewer than CommonMark's
-// four, which can make an indented code block (consensus panel round 12, Q25).
-const maxLineStartIndent = 3
-
-// startsLine reports whether the @ at start opens its line, after at most maxLineStartIndent spaces. A tab, or any
-// other character before it, makes it mid-line.
-func startsLine(text []byte, start int) bool {
-	at := start
-	for at > 0 && text[at-1] == ' ' && start-at <= maxLineStartIndent {
-		at--
-	}
-	return start-at <= maxLineStartIndent && (at == 0 || text[at-1] == '\n')
+	return strings.Clone(string(path))
 }

@@ -16,18 +16,14 @@ Doctor is meant to read instruction files as the coding agents themselves do. In
 
 | Behavior | Today | What will change |
 | --- | --- | --- |
-| Imports in list items and sentences | A missing file is reported only when the path starts with `./` or `../` | It is reported, and blocks, wherever the import stands, when its path ends in a file extension or starts with `./` or `../` ([#1422](https://github.com/lousy-agents/coach/issues/1422)) |
-| Imports after four spaces or a tab | Read like an import in the middle of a line | Read by Markdown's rules: an import when the line continues a list item or a paragraph, and none in an indented code block ([#1460](https://github.com/lousy-agents/coach/issues/1460)) |
-| Imports in HTML comments | Read like any other import | Not read ([#1460](https://github.com/lousy-agents/coach/issues/1460)) |
-| Imports in other HTML | Read like any other import, for example in a `<details>` or `<pre>` block, so a missing file there can block | Not read ([#1460](https://github.com/lousy-agents/coach/issues/1460)) |
-| Imports with a `#section` | `@./docs/a.md#setup` is read as a file of that whole name, so an import that works gets a blocking finding | The `#section` is left out, as Claude Code does ([#1422](https://github.com/lousy-agents/coach/issues/1422)) |
-| Imports with a comma or full stop after them | `@docs/a.md,` loads nothing in Claude Code, and is reported only when the path starts with `./` or `../` | It is reported, and blocks, wherever it is clearly a path ([#1422](https://github.com/lousy-agents/coach/issues/1422)) |
 | Imports of a file outside the repository | A finding that does not block, and the report can be complete | The report is incomplete, because doctor cannot read the file ([#1462](https://github.com/lousy-agents/coach/issues/1462)) |
 | An `AGENTS.md` with nothing else for Claude Code | Its imports are not checked, and the report is incomplete | Checked wherever Claude Code reads the file ([#1462](https://github.com/lousy-agents/coach/issues/1462)) |
+| The order Claude Code reads memory files in | Each memory file's imports are followed on their own, so an import too deep to load can go unreported, and one in a file that Claude Code never reads can block | The order counts across memory files ([#1462](https://github.com/lousy-agents/coach/issues/1462)) |
+| A path alias such as `@/components/ui/button.tsx` | Reported as an absolute path outside the repository | Reported as a likely alias when the repository holds the rest of the path ([#1462](https://github.com/lousy-agents/coach/issues/1462)) |
+| Imports that Claude Code skips although the file is there, such as `@docs/a.md's` or one right below `<rules>` ([the list](claude-code-imports.md#what-doctor-does-not-report-yet)) | Not reported | Most of them are reported ([#1468](https://github.com/lousy-agents/coach/issues/1468)) |
 | Files that git ignores | Not read, with an `ignored-agent-file` notice | Files that an agent loads by name, such as `CLAUDE.local.md`, are read and checked. Git's rules still decide everything else ([#1462](https://github.com/lousy-agents/coach/issues/1462)) |
 | An instruction file that is a link out of the repository | Not read, and the report can still be complete | The report is incomplete ([#1462](https://github.com/lousy-agents/coach/issues/1462)) |
 | `claudeMdExcludes` | Not applied | Applied when the repository's own `.claude/settings.json` sets it ([#1462](https://github.com/lousy-agents/coach/issues/1462)) |
-| Imports past the fourth level | A finding that does not block | The finding blocks ([#1422](https://github.com/lousy-agents/coach/issues/1422)) |
 | Frontmatter | One strict reader for every file, which leaves a report incomplete over some valid YAML | Read as each agent reads it, with a finding where agents would disagree ([#1463](https://github.com/lousy-agents/coach/issues/1463)) |
 
 ## Two version numbers
@@ -129,7 +125,7 @@ This is the whole Go API that the policy covers. A test fails when an exported i
 | `ReadFile`, `Error`, `Is` | methods | Of the values `Run` hands a custom rule: the `FileReader`'s `ReadFile`, and `Error` and `Is` of the errors it returns, whose text is constant and which match the `io/fs` kind they stand for |
 | `Facts` | type | What a run learned about the tree, which rules check |
 | `Edge` | type | One Claude @import the run followed: where it is, its target as repository data, how many hops below an import root, and what it leads to |
-| `EdgeStatus`, `EdgeOK`, `EdgeMissingTarget`, `EdgeNotRegular`, `EdgeTooLarge`, `EdgeUnreadable`, `EdgeHome`, `EdgeAbsolute`, `EdgePathTraversal`, `EdgeSymlinkOutside`, `EdgeTooDeep` | type, consts | What an import's target is |
+| `EdgeStatus`, `EdgeOK`, `EdgeMissingTarget`, `EdgeNotRegular`, `EdgeNotText`, `EdgeTooLarge`, `EdgeUnreadable`, `EdgeHome`, `EdgeAbsolute`, `EdgePathTraversal`, `EdgeSymlinkOutside`, `EdgeTooDeep` | type, consts | What an import's target is |
 | `ApplyToFact` | type | One agent path's `applyTo` frontmatter values, copied as repository data, cut to documented lengths and bounded across the run by `Limits.MaxApplyToBytes` |
 | `Report` | type | The result of a run |
 | `Tool` | type | The library's name and version, in a report |

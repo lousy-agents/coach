@@ -1,0 +1,7 @@
+{
+  "description": "A comma after a file that is there keeps Claude Code from loading it, and how much that matters goes by the name without the comma: a configuration file and code in a folder that is there block, code with no folder may only be mentioned, and @mock.patch, reads as a decorator and gives nothing (consensus panel round 23, Q2).",
+  "min_spec_version": "0.9.0",
+  "input": {
+    "list_files": true
+  }
+}

@@ -1,6 +1,6 @@
 {
-  "description": "Fences indented by one to three spaces, as in a list item, hide the imports inside them, and a closer may be indented too, as CommonMark has it; four spaces and backticks open no fence, so the import below them is a finding (review round 1, M4; consensus panel round 12, Q25).",
-  "min_spec_version": "0.6.0",
+  "description": "Fences by Markdown's blocks. The fence indented by two spaces is in the list item, and hides @hidden-a.md. The ~~~ after three spaces opens in the list item too, so the item, and the fence with it, ends at the next line, which is not indented: @hidden-b.md is an import of a missing file. The ~~~ below it opens a fence that never closes, so everything after it is code. Claude Code 2.1.358 loads hidden-b.md alone, too. Until spec 0.9.0 the second fence hid it, and @shown.md was read (consensus panel round 22, Q1).",
+  "min_spec_version": "0.9.0",
   "input": {
     "list_files": true
   },

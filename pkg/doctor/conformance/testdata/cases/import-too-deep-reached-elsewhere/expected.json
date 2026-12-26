@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.8.0",
+  "spec_version": "0.9.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -11,7 +11,36 @@
     "paths": [],
     "rules_skipped": []
   },
-  "findings": [],
+  "findings": [
+    {
+      "rule_id": "doctor/too-deep-claude-import",
+      "rule_version": 2,
+      "id": "doctor/too-deep-claude-import:docs/four.md:1:1",
+      "fingerprint": "600d259422a71d6c8b75a1f1041ec8f7",
+      "severity": "high",
+      "blocking": true,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "docs/four.md",
+      "range": {
+        "start_line": 1,
+        "end_line": 1,
+        "start_column": 1,
+        "end_column": 9
+      },
+      "subject": {
+        "text": "five.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@five.md",
+        "truncated": false
+      },
+      "problem": "Claude Code expands imports only four hops deep, so it does not load this file.",
+      "remediation": "Import it from a file fewer hops from the CLAUDE.md that loads it, or move its text into the file that imports it. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
+      "related_locations_left_out": 0
+    }
+  ],
   "notices": [],
   "facts": {
     "agent_files": [
@@ -93,7 +122,7 @@
           "truncated": false
         },
         "to": "docs/three.md",
-        "hop": 2,
+        "hop": 3,
         "status": "ok"
       },
       {
@@ -110,7 +139,7 @@
           "truncated": false
         },
         "to": "docs/four.md",
-        "hop": 3,
+        "hop": 4,
         "status": "ok"
       },
       {
@@ -127,23 +156,6 @@
           "truncated": false
         },
         "to": "docs/five.md",
-        "hop": 4,
-        "status": "ok"
-      },
-      {
-        "from": "docs/five.md",
-        "range": {
-          "start_line": 1,
-          "end_line": 1,
-          "start_column": 1,
-          "end_column": 8
-        },
-        "type": "hard-import",
-        "target": {
-          "text": "two.md",
-          "truncated": false
-        },
-        "to": "docs/two.md",
         "hop": 5,
         "status": "too-deep"
       }

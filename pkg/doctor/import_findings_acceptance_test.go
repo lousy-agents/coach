@@ -2,6 +2,7 @@ package doctor_test
 
 import (
 	"context"
+	"math"
 	"regexp"
 	"strings"
 	"testing/fstest"
@@ -23,14 +24,14 @@ var _ = Describe("Findings for Claude @imports (Task 7)", func() {
 			Expect(finding.Fingerprint).To(MatchRegexp(fingerprintPattern.String()))
 			finding.Fingerprint = ""
 			Expect(finding).To(Equal(doctor.Finding{
-				RuleID: malformedImport, RuleVersion: 1, ID: malformedImport + ":CLAUDE.md:2:3",
+				RuleID: malformedImport, RuleVersion: 2, ID: malformedImport + ":CLAUDE.md:2:3",
 				Severity: doctor.SeverityHigh, Blocking: true, Confidence: doctor.ConfidenceHigh,
 				Basis: doctor.BasisDeterministic, Path: "CLAUDE.md",
 				Range:       &doctor.Range{StartLine: 2, EndLine: 2, StartColumn: 3, EndColumn: 16},
 				Subject:     doctor.RepositoryText{Text: "./missing.md"},
 				Evidence:    doctor.RepositoryText{Text: "@./missing.md"},
 				Problem:     "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
-				Remediation: "Create the file, or change the import to name an existing file; a relative path is read from the folder of the file that holds the import.",
+				Remediation: missingAdvice + notAnImport,
 			}))
 		})
 
@@ -71,6 +72,7 @@ var _ = Describe("Findings for Claude @imports (Task 7)", func() {
 		Entry("a missing file", "@gone.md", nil, malformedImport, "missing-target"),
 		Entry("a dangling link", "@gone.md", fstest.MapFS{"gone.md": link("nowhere.md")}, malformedImport, "missing-target"),
 		Entry("a directory", "@./docs", fstest.MapFS{"docs/a.txt": file("")}, unreadImport, "not-regular"),
+		Entry("a file that is not text", "@./logo.png", fstest.MapFS{"logo.png": file("")}, unreadImport, "not-text"),
 		Entry("a file over max_file_bytes", "@big.md", fstest.MapFS{"big.md": file(strings.Repeat("x", 65))}, unreadImport, "too-large"),
 		Entry("a home path (AC-5.3)", "@~/notes.md", nil, externalImport, "home"),
 		Entry("an absolute path (AC-5.3)", "@/etc/notes.md", nil, externalImport, "absolute"),
@@ -189,8 +191,8 @@ var _ = Describe("Findings for Claude @imports (Task 7)", func() {
 		})
 	})
 
-	It("gives a token that may be prose, but names a directory at a line start, a finding of lower confidence (AC-2.5)", func() {
-		report := runOnce(doctor.Input{FS: claudeTree("@docs\n", fstest.MapFS{"docs/a.txt": file("")})})
+	It("gives a token that may be prose, but names a file that is not text, a finding of lower confidence (AC-2.5)", func() {
+		report := runOnce(doctor.Input{FS: claudeTree("@logo.png\n", fstest.MapFS{"logo.png": file("")})})
 
 		Expect(report.Findings).To(HaveLen(1))
 		Expect(report.Findings[0].Confidence).To(Equal(doctor.ConfidenceMedium))
@@ -207,6 +209,19 @@ var _ = Describe("Findings for Claude @imports (Task 7)", func() {
 			Expect(report.Complete).To(BeFalse())
 		})
 
+		It("is not complete when words that are no imports fill max_edges before one in the same paragraph", func() {
+			report := runOnce(doctor.Input{FS: claudeTree(strings.Repeat("@name ", 3)+"@gone.md\n", nil), Limits: doctor.Limits{MaxEdges: 2}})
+
+			Expect(report.Complete).To(BeFalse())
+		})
+
+		It("takes the largest limit there is", func() {
+			report := runOnce(doctor.Input{FS: claudeTree("@gone.md and @a.md\n", nil), Limits: doctor.Limits{MaxEdges: math.MaxInt}})
+
+			Expect(subjectsOf(report, malformedImport)).To(Equal([]string{"gone.md", "a.md"}))
+			Expect(report.Complete).To(BeTrue())
+		})
+
 		It("is complete with exactly max_edges imports", func() {
 			report := runOnce(doctor.Input{FS: claudeTree("@a.md\n@b.md\n", nil), Limits: doctor.Limits{MaxEdges: 2}})
 
@@ -218,7 +233,7 @@ var _ = Describe("Findings for Claude @imports (Task 7)", func() {
 		report := runOnce(doctor.Input{FS: claudeTree("@gone.md\n", nil)})
 
 		Expect(report.SpecVersion).To(MatchRegexp(`^\d+\.\d+\.\d+$`))
-		Expect(report.Findings[0].RuleVersion).To(Equal(1))
+		Expect(report.Findings[0].RuleVersion).To(Equal(2))
 	})
 })
 

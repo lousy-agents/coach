@@ -71,3 +71,13 @@ func hasTooLongName(target string) bool {
 	}
 	return false
 }
+
+// hasExtension reports a name that ends with a dot and one or more ASCII letters or digits.
+func hasExtension(name []byte) bool {
+	end := len(name)
+	start := end
+	for start > 0 && isASCIIAlphanumeric(name[start-1]) {
+		start--
+	}
+	return start < end && start > 0 && name[start-1] == '.'
+}

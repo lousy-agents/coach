@@ -25,7 +25,7 @@ var _ = Describe("a report on a checkout git wrote to this machine (AC-1.3, plan
 		unreadableDirectorySpec()(checkThroughOSFS)
 	})
 
-	It("reads @docs\\a.md and [x](docs\\a.md) as the file named docs\\a.md, and @Design\\ Docs/x.md as Design Docs/x.md", func() {
+	It("reads @docs\\a.md and [x](docs\\a.md) with no separator in either, and @Design\\ Docs/x.md as Design Docs/x.md", func() {
 		backslashSpec()(checkThroughOSFS)
 	})
 

@@ -1,0 +1,7 @@
+{
+  "description": "Past the fourth level a home path, an absolute path and a folder keep the finding they get anywhere else, which does not block: Claude Code would load nothing for the folder at any level, and doctor cannot know whether the other two exist. Only @five.md, which is there and which Claude Code would load from nearer, is too deep, and that blocks.",
+  "min_spec_version": "0.9.0",
+  "input": {
+    "list_files": true
+  }
+}

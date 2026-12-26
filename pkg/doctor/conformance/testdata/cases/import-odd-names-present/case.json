@@ -1,0 +1,7 @@
+{
+  "description": "Whatever a name looks like, Claude Code loads a file that has it, so doctor follows it: each of these three files holds an import of a missing one, which blocks (consensus panel round 23, Q1; Claude Code 2.1.358).",
+  "min_spec_version": "0.9.0",
+  "input": {
+    "list_files": true
+  }
+}

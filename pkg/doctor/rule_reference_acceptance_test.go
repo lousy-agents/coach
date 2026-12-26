@@ -41,9 +41,15 @@ var _ = Describe("the rule reference (AC-8.3)", func() {
 
 		Expect(want).NotTo(BeEmpty())
 		Expect(entryConfidences(readRuleEntry(id))).To(ConsistOf(want))
+		for _, tree := range trees {
+			for _, finding := range findingsOf(runOnce(doctor.Input{FS: tree}), id) {
+				Expect(entryRow(readRuleEntry(id), "Severity")).To(ContainSubstring("`" + string(finding.Severity) + "`"))
+				Expect(entryRow(readRuleEntry(id), "Blocking")).To(MatchRegexp(map[bool]string{true: `\byes\b`, false: `\bno\b`}[finding.Blocking]))
+			}
+		}
 	},
-		Entry(nil, "malformed-claude-import", docsTree("@gone.md")),
-		Entry(nil, "unread-claude-import", docsTree("@./docs"), docsTree("@docs")),
+		Entry(nil, "malformed-claude-import", docsTree("@gone.md"), docsTree("@org/chart.js")),
+		Entry(nil, "unread-claude-import", docsTree("@./docs"), claudeTree("@logo.png", fstest.MapFS{"logo.png": file("")})),
 		Entry(nil, "external-claude-import", docsTree("@~/x.md")),
 		Entry(nil, "too-deep-claude-import", fstest.MapFS{"CLAUDE.md": file("@1.md"), "1.md": file("@2.md"), "2.md": file("@3.md"),
 			"3.md": file("@4.md"), "4.md": file("@5.md")}),

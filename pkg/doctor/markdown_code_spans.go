@@ -4,7 +4,8 @@ import "slices"
 
 // codeSpans finds the code spans of one paragraph: text between two runs of backticks of the same length.
 type codeSpans struct {
-	text []byte
+	text   []byte
+	charge func(int) bool
 	// runs holds where each run of backticks starts, by its length, in order; it is built when the first backtick is
 	// met.
 	runs map[int][]int
@@ -32,6 +33,9 @@ func (s *codeSpans) findRuns() {
 		if s.text[at] == '`' {
 			length = runLength(s.text[at:])
 			s.runs[length] = append(s.runs[length], at)
+		}
+		if !s.charge(length) || s.text[at] == '`' && !s.charge(markWork) {
+			return
 		}
 		at += length
 	}

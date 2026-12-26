@@ -1,0 +1,7 @@
+{
+  "description": "What people write with an @ that is no import: a person, a team, packages with and without a version, a decorator, a CSS at-rule, a path alias, a name with a dot, an email address, a path in quotes or brackets, an @ with a backslash before it, and a call whose closing bracket opened inside it. None is clearly a path and none names a file, so there is no edge and no finding. @docs names a folder, and gives nothing either.",
+  "min_spec_version": "0.9.0",
+  "input": {
+    "list_files": true
+  }
+}

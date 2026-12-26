@@ -1,0 +1,138 @@
+{
+  "spec_version": "0.9.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": true,
+  "incomplete_causes": [],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [
+    {
+      "rule_id": "doctor/unread-claude-import",
+      "rule_version": 2,
+      "id": "doctor/unread-claude-import:CLAUDE.md:1:13",
+      "fingerprint": "0ba59dd7414a7f979b66bb5c45fca8a3",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 1,
+        "end_line": 1,
+        "start_column": 13,
+        "end_column": 24
+      },
+      "subject": {
+        "text": "./logo.png",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@./logo.png",
+        "truncated": false
+      },
+      "problem": "This @import names a file whose extension Claude Code does not load as text, and no file has that name, so it loads nothing for it.",
+      "remediation": "If it is meant to load instructions, change it to name a text file that holds them, such as a Markdown file. Do not create a file only to clear this finding. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/unread-claude-import",
+      "rule_version": 2,
+      "id": "doctor/unread-claude-import:CLAUDE.md:3:18",
+      "fingerprint": "bbeaefa014b5c2069463610a2c7df5be",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 3,
+        "end_line": 3,
+        "start_column": 18,
+        "end_column": 24
+      },
+      "subject": {
+        "text": "docs/",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@docs/",
+        "truncated": false
+      },
+      "problem": "This @import names a directory or a special file, which Claude Code does not load as instructions.",
+      "remediation": "Import a file instead, such as one inside the directory. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
+      "related_locations_left_out": 0
+    }
+  ],
+  "notices": [],
+  "facts": {
+    "agent_files": [
+      "CLAUDE.md"
+    ],
+    "file_count": 2,
+    "files": [
+      "CLAUDE.md",
+      "docs/a.md"
+    ],
+    "apply_to": [],
+    "edges": [
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 13,
+          "end_column": 24
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "./logo.png",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "not-text"
+      },
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 3,
+          "end_line": 3,
+          "start_column": 18,
+          "end_column": 24
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "docs/",
+          "truncated": false
+        },
+        "to": "docs",
+        "hop": 1,
+        "status": "not-regular"
+      }
+    ]
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304,
+      "max_apply_to_bytes": 1048576,
+      "max_related_locations": 16,
+      "max_findings_per_rule": 1000,
+      "max_references": 100000
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}

@@ -2,61 +2,70 @@
 
 These pages describe the newest rules on `main`. A report's `spec_version` names the rules it was made with; for those, open this page at that release's tag.
 
-A Claude Code `@import` names a file that does not exist in the repository.
+A Claude Code `@import` is clearly meant to load a file, and loads nothing.
 
 | | |
 | --- | --- |
-| Severity | `high` |
-| Blocking | yes |
-| Confidence | `high`, with basis `deterministic` |
+| Severity | `high`; `low` when the name may be a package, a path alias or code |
+| Blocking | yes; no when the name may be a package, a path alias or code |
+| Confidence | `high`, with basis `deterministic`; `low`, with basis `heuristic`, when the name may be a package, a path alias or code |
 | Runs when | `claude` is in use |
 
 ## What it checks
 
-Claude Code replaces a line such as `@docs/style.md` with the content of that file. The rule reads the imports in the files Claude Code loads as instructions: `CLAUDE.md`, `CLAUDE.local.md` and `.claude/CLAUDE.md`, the rules under `.claude/rules/`, an `AGENTS.md` where Claude Code reads one, and every file those import, up to four levels deep. It reports an import of a relative path where the repository has nothing, or has only a symbolic link that leads nowhere.
+Claude Code replaces an import such as `@docs/style.md` with the content of that file. The rule reads the imports in the files Claude Code loads as instructions: `CLAUDE.md`, `CLAUDE.local.md` and `.claude/CLAUDE.md`, the rules under `.claude/rules/`, an `AGENTS.md` where Claude Code reads one, and every file those import, up to four levels deep. It reports an import of a relative path that loads nothing, for one of three reasons:
 
-A path is read from the folder of the file that holds the import. A space in it is written `\ `, as in `@Design\ Docs/guide.md`.
+- **There is no such file:** the repository has nothing by that name, or has only a symbolic link that leads nowhere.
+- **Punctuation after the path:** in `See @package.json, then`, Claude Code looks for a file whose name ends in the comma, and loads nothing even though `package.json` is there. The finding says so when the file is there, and blocks or not by the name without the comma, as in the table below. After a name that ends in `.md`, Claude Code leaves such punctuation out, so `See @docs/style.md, then` works.
+- **A backslash in the path:** Claude Code ends the path of `@docs\style.md` at the backslash. One at the very end of a line is a line break in Markdown and does no harm.
 
-An `@path` whose file is missing can also be ordinary text, such as `@reviewer`. The rule therefore reports a missing file only when the text is clearly a path:
+A path is read from the folder of the file that holds the import. A space in it is written `\ `, as in `@Design\ Docs/guide.md`. A `#section` at the end is left out, so `@docs/style.md#tests` loads `docs/style.md`.
 
-- **At the start of a line,** after three spaces at most, when the path ends in a file extension or starts with `./` or `../`.
-- **Anywhere else,** only when the path starts with `./` or `../`. A list marker, a quote mark or a fourth space before the `@` counts as other text.
+It does not matter where in the text the import stands: a list item, a sentence, a heading, a quote and bold text count the same as a line of their own. One exception is bold text [between a `<` and the next `>`](../claude-code-imports.md#bold-text-between--and-), as in `if < 5, read **@docs/style.md** -> then go on`: Claude Code reads no import there, and doctor says nothing. But an `@path` can also be ordinary text, such as `@reviewer` or `@types/node`. So what the rule says of a name that no file has depends on how the name looks:
 
-So the rule misses a broken import such as `- git workflow @docs/git-instructions.md`, although Claude Code reads imports in list items and sentences too. The report says nothing about it and is still complete ([#1422](https://github.com/lousy-agents/coach/issues/1422)). Write such an import with `./` in front, as in `- git workflow @./docs/git-instructions.md`, and the rule checks it. This is due to change before the first release: a broken import will be reported, and will block, wherever it stands in the text.
+| The name | Examples | Finding |
+| --- | --- | --- |
+| Starts with `./` or `../` | `@./Makefile`, `@../rules.ts` | blocks |
+| Ends as a document does: `.md`, `.txt`, `.rst`, `.adoc`, `.asciidoc` | `@docs/style.md` | blocks |
+| Ends as a configuration file does, with no folder: `.json`, `.yaml`, `.yml`, `.toml` | `@package.json` | blocks |
+| Ends in any extension Claude Code loads, and its first folder is there | `@src/app.ts` and `@src/app.json` where `src/` exists | blocks |
+| Ends in `.org`, `.patch`, `.text`, `.pl`, `.bash`, `.log`, `.for`, `.make`, `.diff`, `.lock` or `.config`, with no folder | `@acme.org`, `@mock.patch` | none |
+| Ends in an extension Claude Code loads, in any other case | `@acme/chart.js`, `@app/utils.ts`, `@main.py`, `@tsconfig/strictest/tsconfig.json` | severity `low`, does not block |
+| Holds a second `@`, a `:`, or a `(` that nothing closes | `@me@example.org`, `@notes.md:12`, `@CsvSource(a.csv, b.csv)` | none |
+| Anything else | `@reviewer`, `@types/node`, `@Makefile` | none |
 
-It does not report either:
+The first row that fits decides, except that the row on `@`, `:` and `(` goes before all others. Packages hold configuration files too, so a missing `@acme/tsconfig.json` blocks only where there is a folder `acme`. A name that starts with `./` or `../` and has an extension Claude Code does not load, such as `@./logo.png`, gets [`doctor/unread-claude-import`](unread-claude-import.md) instead. When a file has the name, none of this matters: Claude Code loads it, and doctor follows it.
 
-- an `@path` in a code span or a fenced code block, or one in quotes, which Claude Code does not import;
-- an import in a command, subagent or skill, because Claude Code's documentation does not say how it reads one there.
+It does not report an `@path` that Claude Code does not import:
 
-In an HTML comment, in other HTML such as a `<details>` or `<pre>` block, or in a code block made by indenting, an `@path` is read as anywhere else, so it is reported when it is clearly a path. The documentation names only code spans and fenced blocks as places where Claude Code skips imports. But it also says that Claude Code removes block comments before Claude sees the text, so a finding about an import in a comment may be about one that Claude Code never loads. All of these are due to change before the first release ([#1460](https://github.com/lousy-agents/coach/issues/1460)): imports in comments, in other HTML and in real code blocks will not be read, and an indented line that continues a list item or a paragraph will be.
+- in a code span, or in a code block made by a fence or by indenting;
+- in an HTML comment, in a tag, or in an HTML block such as the lines right after `<details>` or a tag of your own such as `<rules>`, up to the next blank line. In `<pre>`, `<script>`, `<style>` and `<textarea>`, a blank line does not end the block;
+- in frontmatter, in quotes, or right after another character, as in `(@docs/style.md)`;
+- in a command, subagent or skill, because Claude Code's documentation does not say how it reads one there.
 
-Which files the rule reads is also due to change before the first release ([#1462](https://github.com/lousy-agents/coach/issues/1462)). Today, it reads an `AGENTS.md` only when the repository also holds a file that belongs to Claude Code, and it reads no file that `.gitignore` leaves out, such as an ignored `CLAUDE.local.md`. It cannot read an instruction file that is a link out of the repository, and the report can still be complete then.
+There is one exception. In a list item, Claude Code imports an existing file even from a code span or a comment, when a space comes before the `@`, as in ``- run ` @docs/style.md ` ``. Doctor then follows and checks that file too. It never reports a missing file from such a place.
+
+Which files the rule reads is due to change before the first release ([#1462](https://github.com/lousy-agents/coach/issues/1462)). Today, it reads an `AGENTS.md` only when the repository also holds a file that belongs to Claude Code, and it reads no file that `.gitignore` leaves out, such as an ignored `CLAUDE.local.md`. It cannot read an instruction file that is a link out of the repository, and the report can still be complete then.
 
 If your Claude Code setting for project instructions is `claude-md-and-agents-md`, Claude Code reads an `AGENTS.md` beside a `CLAUDE.md` too. There is no way yet to tell doctor so, and it does not check the imports in that `AGENTS.md` ([#1421](https://github.com/lousy-agents/coach/issues/1421)).
 
-Two more ways to write an import are due to change before the first release ([#1422](https://github.com/lousy-agents/coach/issues/1422)):
-
-- **With a section, such as `@./docs/a.md#setup`:** Claude Code leaves out the `#setup` and loads the file. Doctor looks for a file with that whole name, so it reports a working import, and the finding blocks. Do not create such a file. Leave out the `#setup`, which changes nothing for Claude Code.
-- **With a comma or full stop after it, such as `@docs/a.md,`:** Claude Code looks for a file whose name ends in the comma, and loads nothing. Doctor does not report that today, unless the path starts with `./` or `../`. It will, and the finding will block.
-
-[`spec.md`](../spec.md#imports) has the exact rules.
+[`spec.md`](../spec.md#imports) has the exact rules, and [How Claude Code reads imports](../claude-code-imports.md) what they rest on.
 
 ## Why it matters
 
-Claude Code loads nothing for the import, so Claude works without instructions you meant it to have. This is the one built-in rule that is blocking, because the missing file is a fact and not a judgment.
+Claude Code loads nothing for the import, so Claude works without instructions you meant it to have. The rule is blocking because that is a fact and not a judgment. Where the name may be no file at all, it is a judgment, and the finding does not block.
 
 ## How to fix
 
 - **The file moved or was renamed:** correct the path. In `services/api/CLAUDE.md`, the root's `docs/style.md` is `@../../docs/style.md`.
-- **The file was never added:** create it.
+- **The file was never added:** write the instructions it was to hold. Do not add an empty file only to clear the finding: Claude Code would load it, and Claude would still lack the instructions.
 - **The file is gone:** remove the import.
-- **A full stop or comma follows the path:** put a space before it. The path runs to the next space, so `@./docs/style.md,` names a file whose name ends in a comma. Without the `./`, such an import is broken too, but the rule does not notice it.
-- **The path has a space in it:** write `\ ` for the space. The rule notices a space without the `\` only when the path starts with `./` or `../`, or when the part before the space ends in a file extension.
-- **The path is written with `\` between folders:** use `/`. Claude Code's documentation says that it does not load a path written with backslashes, on Windows too.
-- **The path ends in a `#section`:** leave that part out.
-- **The text is no import, or the import is in a comment or other HTML:** put it in a code span, or remove it.
+- **Punctuation follows the path:** put a space right after the path, or put the import on a line of its own.
+- **The path has a space in it:** write `\ ` for the space. Without the `\`, the path ends at the space, and the rule notices that only when the part before the space is clearly a path.
+- **The path is written with `\` between folders:** use `/`, on Windows too. If the `\` only escapes a character, as in `my\_file.md`, take it out.
+- **The path is a pattern, such as `@docs/*.md`:** import each file, because Claude Code expands no pattern.
+- **The text is no import, but a package, a decorator, a path alias or an example:** put it in a code span whose backticks touch it, as in `` `@scope/name.js` ``.
 
 ## Source and date checked
 
-Claude Code's [memory page](https://code.claude.com/docs/en/memory), "Import additional files", which gives the syntax, says that a path is relative to the file that holds the import, and says that code spans and fenced code blocks are skipped. "AGENTS.md" on the same page says when Claude Code reads an `AGENTS.md` and that it expands the imports there. Checked on the live page on 2026-12-20.
+Claude Code's [memory page](https://code.claude.com/docs/en/memory), "Import additional files", which gives the syntax, says that a path is relative to the file that holds the import, and says that code spans and fenced code blocks are skipped. "AGENTS.md" on the same page says when Claude Code reads an `AGENTS.md` and that it expands the imports there. Checked on the live page on 2026-12-25. What the page leaves open, and the exception for list items, was observed in Claude Code 2.1.358 on the same day; [How Claude Code reads imports](../claude-code-imports.md) has the results.

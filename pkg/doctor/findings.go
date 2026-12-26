@@ -75,15 +75,18 @@ func (w *walker) edgeFindings(c criterion, fromHarness string, matches func(Edge
 }
 
 func (w *walker) edgeFinding(c criterion, edge importEdge) Finding {
-	text := edgeTexts[edge.fact.Status]
+	text := edgeText(edge)
 	finding := newFinding(c, edge.fact.From)
 	at := edge.fact.Range
 	finding.Range = &at
 	finding.Subject, finding.Evidence = edge.fact.Target, edge.evidence
 	finding.Problem, finding.Remediation = text.problem, text.remediation
-	if !edge.looksLikePath {
+	switch {
+	case edge.tooDeep != "", edge.sureness == sureImport:
+	case edge.sureness == likelyImport:
 		finding.Confidence, finding.Basis = ConfidenceMedium, BasisHeuristic
-		finding.Remediation = proseRemediation + text.remediation
+	default:
+		finding.Severity, finding.Blocking, finding.Confidence, finding.Basis = SeverityLow, false, ConfidenceLow, BasisHeuristic
 	}
 	paths, leftOut := w.loadPathsOf(edge.fromReal, edge.fact.From, w.limits.MaxRelatedLocations)
 	for _, path := range paths {

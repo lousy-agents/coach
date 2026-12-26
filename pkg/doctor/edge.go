@@ -4,18 +4,22 @@ package doctor
 type Edge struct {
 	// From is the repo-relative path of the file that holds the import.
 	From string `json:"from"`
-	// Range places the import's token, from its @ to the end of its path.
+	// Range places the import's token, from its @ to the end of its path, a #section and punctuation right after it
+	// included.
 	Range Range `json:"range"`
 	// Type is "hard-import", Claude Code's @path syntax.
 	Type string `json:"type"`
-	// Target is the import's path as written, with each escaped space read as a space.
+	// Target is the import's path as Claude Code reads it: with each escaped space read as a space, and without a #section
+	// or, after a .md file's name, the punctuation that follows it. A path written with backslashes is whole here, though
+	// Claude Code stops at the first.
 	Target RepositoryText `json:"target"`
 	// To is the repo-relative path, with no symbolic link in it, of what the import names inside the tree, when that
 	// exists; it is empty otherwise. A too-deep import has one when it names a regular file, whether or not another
 	// route reaches that file. To can name a file the walk did not admit, such as a git-ignored file, which a custom
 	// rule's Reader refuses: judge an import by its Status, not by whether Reader can read To.
 	To string `json:"to,omitempty"`
-	// Hop is how many imports Claude Code follows to reach this one: 1 for an import in a file it loads itself.
+	// Hop is how many imports Claude Code follows to reach this one, in the order it reads them: 1 for an import in a file
+	// it loads itself.
 	Hop int `json:"hop"`
 	// Status says what the import's target is.
 	Status EdgeStatus `json:"status"`
@@ -32,6 +36,9 @@ const (
 	EdgeMissingTarget EdgeStatus = "missing-target"
 	// EdgeNotRegular is an import of a directory or a special file, which Claude Code does not load.
 	EdgeNotRegular EdgeStatus = "not-regular"
+	// EdgeNotText is an import of a name whose extension Claude Code does not load, such as an image's. The run never reads
+	// such a file, and To is empty when there is none.
+	EdgeNotText EdgeStatus = "not-text"
 	// EdgeTooLarge is an import of a file larger than max_file_bytes, which the run did not read.
 	EdgeTooLarge EdgeStatus = "too-large"
 	// EdgeUnreadable is an import of a path the run could not look at or read.
@@ -44,8 +51,7 @@ const (
 	EdgePathTraversal EdgeStatus = "path-traversal"
 	// EdgeSymlinkOutside is an import that leads outside the tree through a symbolic link.
 	EdgeSymlinkOutside EdgeStatus = "symlink-outside"
-	// EdgeTooDeep is an import past the hop limit, which Claude Code does not expand. The run never reads its target.
-	// When the path is clearly one, the run looks it up to tell whether another route reaches the file within the hop
-	// limit, and sets To when it names a regular file.
+	// EdgeTooDeep is an import past the hop limit, which Claude Code does not expand. To is set when it names a file that
+	// Claude Code would load from nearer.
 	EdgeTooDeep EdgeStatus = "too-deep"
 )

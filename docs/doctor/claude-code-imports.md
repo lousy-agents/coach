@@ -1,0 +1,175 @@
+# How Claude Code reads imports
+
+Doctor finds the `@path` imports in an instruction file where Claude Code finds them. Claude Code's [memory page](https://code.claude.com/docs/en/memory) describes the syntax in a few paragraphs, which leaves many cases open and, in one place, differs from what the program does. So doctor follows the program: Claude Code 2.1.358, observed on 2026-12-25. This page says how it was observed, what it does, and how to repeat that for a newer version. [`spec.md`](spec.md#imports) has doctor's own rules, which follow from it.
+
+The rows are recorded in [`pkg/doctor/testdata/claude-code/imports-2.1.358.json`](../../pkg/doctor/testdata/claude-code/imports-2.1.358.json): 1,054 short instruction files, 26 whole trees and 269 file extensions, each with the files Claude Code loaded. A test holds doctor to every row. No test, and no CI job, runs Claude Code or needs it installed. Rows added on 2026-12-26 come from the same version.
+
+## How it was observed
+
+Claude Code puts the content of the instruction files it loads into its first request to the model. So that request shows which files it loaded, and no model has to answer.
+
+1. Start a small HTTP server on `127.0.0.1` that keeps the body of each POST it gets and answers with status 400 and an API error.
+2. Build a project folder for the rows. Give each row a folder of its own with its text in `c.md` and the files it names beside it, each holding a marker that names the row and the file. Import every `c.md` from the project's `CLAUDE.md`, each on a line of its own with a blank line after it. A row about a whole tree gets a project of its own.
+3. Run `claude -p hi` in the project folder with an empty environment, but for `PATH`, `HOME` set to a new empty folder, `ANTHROPIC_BASE_URL` set to the server, `ANTHROPIC_API_KEY` set to a made-up key, and `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`. So no setting, account or memory of your own plays a part, and nothing leaves the machine.
+4. Look for the markers in the request the server kept. A row's file is loaded when its marker is there.
+
+To check a newer version, repeat these steps for the recorded rows, save the answers in a new file with that version's number, and point the test at it. Each row that fails is a change in Claude Code.
+
+## Where an `@path` is an import
+
+| Text | Loads `x.md` |
+| --- | --- |
+| At the start of a line, in a sentence, a list item, a heading, a block quote or a table cell with a space before the `@` | yes |
+| In `**bold**` or `*italic*` text, and in a link's text, `[see @x.md](u)` | yes, except [between `<` and `>`](#bold-text-between--and-) |
+| Between two HTML tags in a paragraph, `a <b>@x.md</b>` | yes |
+| In a line indented by four spaces that continues a paragraph or belongs to a list item | yes |
+| In an indented code block | no |
+| In a fenced code block, one that never closes included | no |
+| In a code span | no, but see [the next section](#in-list-items-and-after-comments) |
+| In an HTML comment | no, but see the next section |
+| In an HTML block, such as the lines after `<details>`, up to the next blank line | no; [Tags](#tags) says what opens one |
+| After the blank line that ends such a block | yes |
+| In `<pre>`, `<script>`, `<style>` or `<textarea>`, blank lines or not | no |
+| In a tag's attribute, an `<https://…>` address, an image's text, a link's address or title, or a link definition | no, but see the next section |
+| On the line right below a link definition, `[docs]: https://…` | yes |
+| In frontmatter | no |
+| Right after a letter, `(`, `"` or another character that is not white space, as in `me@x.md` or `(@x.md)` | no |
+| Right after a mark of Markdown, such as the `**` of bold text or the end of a code span | yes |
+| After a backslash, `\@x.md` | no |
+
+In terms of [CommonMark](https://spec.commonmark.org/0.31.2/), Claude Code reads the blocks of the file, then the plain text inside each paragraph, heading and table cell. The `@` must be the first character of such a stretch of text, or follow white space in it. GitHub's additions change nothing here: neither a `|` nor `~~` before the `@` starts a stretch.
+
+## Bold text between `<` and `>`
+
+Marks of emphasis that stand between a `<` and the next `>` in the same paragraph close nothing, even where the two are only a comparison or an arrow. The marks are then ordinary text, right before the `@` or part of the name, so nothing is loaded.
+
+| Text | Loads `x.md` |
+| --- | --- |
+| `If the diff is < 200 lines, read **@x.md** -> then review` | no |
+| `If a <= b, read *@x.md* => go` | no |
+| `If the diff is < 200 lines, read @x.md -> then review` | yes |
+| `If the diff is < 200 lines, read **@x.md** first`, with no `>` after it | yes |
+| `Use **@x.md** when a < b and c > d` | yes |
+| `<b>Note</b>: read **@x.md** when c > d` | yes, because each `<` has a `>` of its own before the bold text |
+| `` If `a < b`, read **@x.md** when c > d `` | yes, because the `<` is in code |
+
+Two single backticks and `[text](address)` hide marks in the same way, even when what stands there is no code or link to Markdown, as in `see [1](page 3, **@x.md** there)`.
+
+## Link definitions
+
+To Claude Code a link definition is a block of its own, where CommonMark reads it as part of the paragraph it starts. So the line below one can start a block that no line below text can:
+
+| Text | Loads `x.md` |
+| --- | --- |
+| `[docs]: https://e.co`, then `@x.md` | yes |
+| `[docs]: https://e.co`, then `<rules>` alone on the next line, then `@x.md` | no |
+| `[docs]: https://e.co`, then `@x.md` indented by four spaces | no |
+
+## Tags
+
+Prompts often hold tags of their own, such as `<rules>`, so it matters which ones hide the text below them. A tag's name can hold letters, digits, `-` and `_`.
+
+| Text | Loads `x.md` |
+| --- | --- |
+| `<rules>` or `<code_style>` alone on a line, then `@x.md` | no |
+| The same with a blank line after the tag | yes |
+| Text, then `<rules>` alone on the next line, then `@x.md` | yes, because such a tag starts no block right below text |
+| The same in a list item | no, because there it does |
+| Text, then `<div>` or another of HTML's 62 block tags, then `@x.md` | no, unless the tag is indented |
+| `<preferences>`, `<prerequisites>`, `<style-guide>`, `<scripts>` or another tag whose name starts with `pre`, `script`, `style` or `textarea`, then `@x.md` | yes, because such a tag starts no block |
+| A list item, then `</rules>` with no indentation, then `@x.md` | no, because the end tag still belongs to the item |
+| `See <file_path>@x.md</file_path>` | yes |
+
+## Lists
+
+A list item's text starts where its first line's text does, and a line indented by four spaces more than that, after a blank line, is code. Claude Code departs from CommonMark in what it counts:
+
+- **A tab right after the marker** adds nothing to the item's indentation: below `-<tab>text` and a blank line, `@x.md` with four spaces before it is an import, and with six it is code. On every line of an item after its first, a tab counts as four spaces.
+- **Four spaces or more after the marker** end the item at the next line with less indentation than its text, so in `-    text` and then `@x.md` with four spaces before it, the second line is code. After one to three spaces, such a line goes on the text.
+- **A marker with one space after it and nothing else** is text, unless it follows an item of the same list.
+- **A marker with a tab after it** starts no list right below a paragraph.
+- **A tag below a quote.** With `> text`, then `<div>` indented by up to three spaces, then `@x.md`, nothing is loaded.
+
+## In list items and after comments
+
+Claude Code also reads the whole text of a paragraph that is directly in a list item, as written. So there an `@path` counts even in a code span, a comment in the middle of the text, a tag's attribute or a link's title, when white space comes before the `@`:
+
+| Text | Loads `x.md` |
+| --- | --- |
+| ``- use ` @x.md ` `` | yes |
+| `- a <!-- @x.md --> b` | yes |
+| `- [a](u "see @x.md now")` | yes |
+| ``- `@x.md` `` | no, because the backtick is right before the `@` |
+| ``- run `npm i @x.md` `` | no, because the name then ends in a backtick |
+| ``- # ` @x.md ` ``, a heading in a list item | no |
+| ``- > ` @x.md ` ``, a quote in a list item | no |
+
+This differs from the memory page, which says that import parsing skips code spans, without an exception. Doctor follows the program for a file that is there: Claude loads it, so doctor checks it too. But it never reports a missing file that only such a place names, because whoever put the path in code or in a comment did not mean it as an import.
+
+What follows a comment on the line where the comment ends, when the comment started its line, is read as written too, and only so. `<!-- note --> @x.md` is an import, and `<!-- note --> **@x.md**` is not, because there the `**` comes right before the `@`. A second comment on that line is left out, and the text on its two sides is joined, so `<!-- a --> @x<!-- b -->.md` loads `x.md`.
+
+## Which path it names
+
+| Text | What Claude Code looks for |
+| --- | --- |
+| `@docs/a.md#setup` | `docs/a.md` |
+| `@my\ notes.md` | `my notes.md` |
+| `@docs\a.md` | `docs`: a backslash that is not before a space ends the path |
+| `@docs\a.json,` | `docs`, too |
+| `@x.md\` at the end of a line, where the backslash breaks the line | `x.md` |
+| `@x.md,` and `@x.md.` and `@x.md)` | `x.md` |
+| `@x.md,@y.json` | nothing, because this is one name |
+| `@Makefile,` and `@package.json.` | nothing, whether or not there is a file by either name |
+| `@nope/../x.md` | `x.md`, whether or not there is a folder `nope` |
+| `@d//x.md` and `@x.md/` | `d/x.md` and `x.md` |
+
+A path starts with an ASCII letter or digit, `.`, `_`, `-`, `/` or `~/`. So `@@x`, `@"x.md"`, `@(x.md` and `@é.md` are no imports, and `@./é.md` is one.
+
+The marks that Claude Code leaves out at the end of a path are `.` `,` `;` `:` `!` `?`, and each `)`, `]` or `}` with no opening bracket in the path. It leaves them out only when the rest then ends in `.md`, in any case. For any other path that ends in such a mark it loads nothing, not even a file whose name ends in that mark.
+
+A relative path is read from the folder of the file that holds it. When that file was reached through a symbolic link, this is the folder of the real file.
+
+## Which files it loads
+
+- **By name.** It loads a file whose name, as the import writes it, has no extension, such as `Makefile` or `.gitignore`, or one of the 106 extensions in `loaded_extensions`. Those are common text formats, such as `.md`, `.txt`, `.json`, `.yaml`, `.py` and `.ts`. It loads nothing for any other, such as `.png`, `.pdf`, `.mdx`, `.mdc` or `.ipynb`.
+- **Not a folder.**
+- **Four levels.** In a chain of imports the fourth file is loaded and the fifth is not.
+- **Each file once, in order.** Claude Code reads imports depth first, in the order they appear, and expands each file once, where it first meets it. Doctor follows this within each memory file's imports. When two memory files reach the same file, doctor does not yet follow their order, so it can miss a file that Claude Code stops at the fourth hop ([#1462](https://github.com/lousy-agents/coach/issues/1462)). So when `CLAUDE.md` imports `@a1.md`, the start of a long chain, and then `@a4.md`, the fourth file in it, `a5.md` is never loaded; with the two lines the other way round it is. A file that Claude Code stops at does not count as met. In a list item's paragraph, it reads the paths it finds in the whole text, as above, before those that only the plain text holds.
+- **Every loaded file** is read for imports by the same rules, whatever its extension.
+
+## Where doctor and Claude Code still differ
+
+- **Frontmatter's end.** Claude Code ends it at the first `---` after it opens, even inside a line, and drops the white space after it. Doctor uses its own reader, which is due to change ([#1463](https://github.com/lousy-agents/coach/issues/1463)).
+- **A carriage return alone** ends a line for Claude Code, and not for doctor, whose reports count lines by line feeds.
+- **The order of memory files**, as [above](#which-files-it-loads) ([#1462](https://github.com/lousy-agents/coach/issues/1462)).
+- **Broken HTML and rare nesting.** Claude Code uses a Markdown reader that departs from CommonMark in odd corners. Doctor follows Claude Code where people's files plausibly go, and CommonMark in the rest. Such a difference can go either way: doctor can miss an import, or block on one that Claude Code never reads. The next table says how often the two differ, and [#1469](https://github.com/lousy-agents/coach/issues/1469) lists the shapes known, among them:
+  - A tag with no `>`, such as `<div` alone on a line. Claude Code reads what follows as HTML even after a blank line, and doctor reads its imports.
+  - A code fence two or three columns deeper than its list item's text, with the code in it indented less than that text, or one four columns in below two list items on one line, such as `1.   - a`. Claude Code imports nothing from the code, and doctor reads its imports.
+  - An empty `*` or `+` bullet right below a list item's text, then a line at the margin. Claude Code reads that line as a paragraph of its own, and doctor as part of the item, so doctor follows an import in its code.
+  - `*emphasis*` inside bold text that starts between a `<` and a `>` and ends after it. Doctor misses an import in it.
+- **More than 32 lists and quotes, one inside another.** Doctor reads what is deeper as code.
+
+All but the last have rows in the recorded file, and the test names them.
+
+| Generated files, each with several imports | Files | Read otherwise |
+| --- | --- | --- |
+| Built the way people write prompts, with tags around and inside lists | 3,981 | 0 |
+| Tags, lists, quotes and code at random indentation | 2,690 | 5 |
+| Comparisons, bold text, link definitions, tags, and lists with tabs and wide markers, mixed at random | 3,817 | 12 |
+| Random texts of Markdown's pieces | 3,000 | 8 |
+
+Before the last fixes, a review by other people's texts measured the same on files closer to real ones: 21 of 11,000 real Markdown files with imports and tags added (0.2%), 49 of 10,439 composed files (0.5%) and 119 of 7,896 full of tags (1.5%) were read otherwise.
+
+## What doctor does not report yet
+
+In these places Claude Code loads nothing for a file that is there, and doctor says nothing about it. A follow-up is due before the first release of coach that includes doctor ([#1468](https://github.com/lousy-agents/coach/issues/1468)).
+
+| Text, with the file present | What doctor is to do |
+| --- | --- |
+| `@docs/a.md's` and `@docs/a.md。`: letters and marks other than those above become part of the name | Report it as it does `@package.json,` |
+| `@Makefile,` and `@Cargo.lock,`: a mark after a name with no extension, or with one that is also a word | To be decided |
+| `@docs/a.md,@package.json`: two imports with no space between them are one name | To be decided |
+| `@src/app.ts:12`: so does a line number | Report it, without blocking |
+| `<rules>`, then `@docs/style.md` on the next line | Report it, without blocking, and say to put a blank line after the opening tag and before the closing one |
+
+It will never report an import in a comment, which is the way to switch one off.

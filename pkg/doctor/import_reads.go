@@ -1,22 +1,19 @@
 package doctor
 
-// loadedFiles returns the first hop's files, the real files behind the agent paths that are import roots, in path
-// order, and notes every path it loads each one at. agents are the admitted agent files in path order.
-func (w *walker) loadedFiles(agents []walkedFile) []importReach {
-	level := []importReach{}
+import "math"
+
+// reachLoadedFiles queues the real files behind the agent paths that are import roots, in path order, and notes every
+// path it loads each one at. agents are the admitted agent files in path order.
+func (w *walker) reachLoadedFiles(agents []walkedFile) {
 	loads := newClaudeLoads(w.files, w.notices, w.harnessesInUse()["claude"])
 	for _, file := range agents {
 		if !loads.loads(file.path, w.spec.harnessOf(file.path)) {
 			continue
 		}
 		w.imports.loadedPaths[file.path] = true
-		if !w.imports.reached[file.real] {
-			w.imports.reached[file.real] = true
-			level = append(level, importReach{path: file.path, real: file.real})
-		}
+		w.imports.reach(file.path, file.real, 0)
 		w.imports.loadedAt[file.real] = append(w.imports.loadedAt[file.real], file.path)
 	}
-	return level
 }
 
 // cutImports stops the import checks at max_edges, with one limit-reached notice at the file whose import would pass
@@ -43,9 +40,9 @@ func (w *walker) dropImportTokens(real string) {
 }
 
 // maxImportTokens is how many tokens a file the import checks read keeps: one more than max_edges, so a file that
-// holds more is known to. A .gitignore the matcher reads is read during the walk, before the checks know whether
-// Claude Code loads it, so its tokens are kept too; few files are both.
-func (w *walker) maxImportTokens() int { return w.limits.MaxEdges + 1 }
+// holds more is known to, and at most one fewer than fit in an int. A .gitignore the matcher reads is read during the
+// walk, before the checks know whether Claude Code loads it, so its tokens are kept too; few files are both.
+func (w *walker) maxImportTokens() int { return min(w.limits.MaxEdges, math.MaxInt-2) + 1 }
 
 // agentTokenLimit is maxImportTokens for a read the import checks make, and -1, which keeps no tokens, for any other.
 func (w *walker) agentTokenLimit() int {

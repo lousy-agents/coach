@@ -14,7 +14,7 @@ var (
 	edgeTypeValues          = setOf("hard-import", "soft-reference", "glob-binding")
 	// malformedReasonValues leaves out the TypeScript doctor's hard-link, since Phase 1 does not detect hard links.
 	malformedReasonValues = setOf("missing-target", "path-traversal", "home", "absolute", "symlink-outside",
-		"not-regular", "too-large", "unreadable", "too-deep")
+		"not-regular", "not-text", "too-large", "unreadable", "too-deep")
 )
 
 const (

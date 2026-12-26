@@ -1,0 +1,7 @@
+{
+  "description": "A missing import blocks wherever it stands in ordinary text: in a list item, right after a list marker, in a sentence, a heading, a quote, emphasis, a link's text and a table's row. Until spec 0.9.0 a line that did not start with the @ gave nothing without ./ or ../ (consensus panel round 22, Q2; Claude Code 2.1.358).",
+  "min_spec_version": "0.9.0",
+  "input": {
+    "list_files": true
+  }
+}

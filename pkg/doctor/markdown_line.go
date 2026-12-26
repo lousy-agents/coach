@@ -9,6 +9,11 @@ type markdownLine struct {
 	at, column, end int
 	// ink is the first byte from at on that is no space or tab, or end, and inkColumn its column.
 	ink, inkColumn int
+	// wideTabs makes each tab four columns wide wherever it stands, as Claude Code reads the lines of a list item below
+	// its first.
+	wideTabs bool
+	// noRuleBefore is where the line first holds something no thematic break that starts before it can.
+	noRuleBefore int
 }
 
 const tabStop = 4
@@ -22,17 +27,20 @@ func newMarkdownLine(text []byte, line textLine) markdownLine {
 func (l *markdownLine) findInk() {
 	l.ink, l.inkColumn = l.at, l.column
 	for l.ink < l.end && isSpaceOrTab(l.text[l.ink]) {
-		l.inkColumn += columnsOf(l.text[l.ink], l.inkColumn)
+		l.inkColumn += l.columnsOf(l.text[l.ink], l.inkColumn)
 		l.ink++
 	}
 }
 
 // columnsOf returns how many columns the space or tab c takes at column.
-func columnsOf(c byte, column int) int {
-	if c == '\t' {
-		return tabStop - column%tabStop
+func (l *markdownLine) columnsOf(c byte, column int) int {
+	switch {
+	case c != '\t':
+		return 1
+	case l.wideTabs:
+		return tabStop
 	}
-	return 1
+	return tabStop - column%tabStop
 }
 
 func (l *markdownLine) indent() int { return l.inkColumn - l.column }
@@ -45,7 +53,7 @@ func (l *markdownLine) rest() []byte { return l.text[l.ink:l.end] }
 // takeIndent takes columns off the line's indentation, or all of it when it is less.
 func (l *markdownLine) takeIndent(columns int) {
 	for columns > 0 && l.at < l.ink {
-		width := columnsOf(l.text[l.at], l.column)
+		width := l.columnsOf(l.text[l.at], l.column)
 		if width > columns {
 			l.column += columns
 			return

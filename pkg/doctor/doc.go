@@ -23,14 +23,16 @@
 //
 // # What it checks
 //
-// Each rule has a reference entry that says what it checks, why it matters and how to fix what it finds. One rule is
-// blocking, which means that it is meant to fail a build or stop an agent:
+// Each rule has a reference entry that says what it checks, why it matters and how to fix what it finds. Two rules are
+// blocking, which means that they are meant to fail a build or stop an agent:
 //
-//   - [doctor/malformed-claude-import]: a Claude Code @import of a file that does not exist, when the text is clearly a
-//     path. In a list item or a sentence, that takes ./ or ../ in front. Blocking.
-//   - [doctor/unread-claude-import]: an @import of a folder, a file that is too large, or one that cannot be read.
+//   - [doctor/malformed-claude-import]: a Claude Code @import that loads nothing: the file does not exist, or a backslash
+//     or punctuation after the path keeps Claude Code from finding it. A name that may be a package, a path alias or
+//     code gets a finding of low severity that does not block. Blocking.
+//   - [doctor/unread-claude-import]: an @import of a folder, of a file that Claude Code does not load as text, or of one
+//     that is too large or cannot be read.
 //   - [doctor/external-claude-import]: an @import of a file outside the repository.
-//   - [doctor/too-deep-claude-import]: an @import past the four levels that Claude Code follows.
+//   - [doctor/too-deep-claude-import]: an @import past the four levels that Claude Code follows. Blocking.
 //   - [doctor/missing-claude-md]: the repository uses Claude Code and gives it no instructions.
 //   - [doctor/missing-copilot-instructions]: the repository uses GitHub Copilot and has no
 //     .github/copilot-instructions.md.
@@ -72,18 +74,17 @@
 // Doctor is meant to read instruction files as the coding agents do. In this version it does not in these places, and
 // the [compatibility policy] says for each what will change, with a link to its issue:
 //
-//   - An @import of a missing file in a list item or a sentence, or after four spaces, is reported only with ./ or ../ in
-//     front, and so is one with a comma or full stop after it.
-//   - An @import in an HTML comment or in other HTML is read as if it were plain text.
-//   - An @import with ./ or ../ in front that ends in a #section is reported as missing, and blocks, although Claude Code
-//     loads the file.
 //   - An @import of a file outside the repository leaves Report.Complete true.
 //   - The imports of an AGENTS.md are not checked when nothing else in the repository belongs to Claude Code.
 //   - A file that .gitignore leaves out is not checked, even when an agent loads it, as Claude Code does CLAUDE.local.md.
 //   - An instruction file that is a link to a place outside the repository is not read, and Report.Complete can still be
 //     true.
 //   - The claudeMdExcludes setting of Claude Code is not applied.
-//   - An import past the four levels does not block.
+//   - The order in which Claude Code reads several CLAUDE.md files and rules is not followed, so an @import too deep for
+//     it to load can go unreported, and one in a file it never reads can be reported.
+//   - A path alias such as @/components/ui/button.tsx is reported as an absolute path outside the repository.
+//   - Some imports that Claude Code skips although their files are there, such as one right below a <rules> tag, are not
+//     reported.
 //   - Valid YAML frontmatter that this version cannot read makes a report incomplete.
 //
 // # Glossary

@@ -7,6 +7,10 @@ type workMeter struct {
 	stopped bool
 }
 
+// markWork is how many bytes a mark of Markdown counts as on top of its own, since each is kept and matched, which takes
+// many times as long as reading past a letter.
+const markWork = 16
+
 // charge counts n bytes of scanning, one step for each readBytesPerCharge, and reports whether the scan may go on.
 func (m *workMeter) charge(n int) bool {
 	m.charged += n

@@ -1,0 +1,252 @@
+{
+  "spec_version": "0.9.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": true,
+  "incomplete_causes": [],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [
+    {
+      "rule_id": "doctor/too-deep-claude-import",
+      "rule_version": 2,
+      "id": "doctor/too-deep-claude-import:four.md:1:5",
+      "fingerprint": "79955b59fdc5c14e3b22c67a4ca18efc",
+      "severity": "high",
+      "blocking": true,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "four.md",
+      "range": {
+        "start_line": 1,
+        "end_line": 1,
+        "start_column": 5,
+        "end_column": 13
+      },
+      "subject": {
+        "text": "gone.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@gone.md",
+        "truncated": false
+      },
+      "problem": "Claude Code expands imports only four hops deep, so it does not load this file. This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
+      "remediation": "Import it from a file fewer hops from the CLAUDE.md that loads it, or move its text into the file that imports it. If it is meant to load instructions, change it to name the file that holds them; a relative path is read from the folder of the file that holds the import. Do not create a file only to clear this finding. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/unread-claude-import",
+      "rule_version": 2,
+      "id": "doctor/unread-claude-import:four.md:1:36",
+      "fingerprint": "c558ec31d45069fe83f34ab81933ffe6",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "four.md",
+      "range": {
+        "start_line": 1,
+        "end_line": 1,
+        "start_column": 36,
+        "end_column": 47
+      },
+      "subject": {
+        "text": "./logo.png",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@./logo.png",
+        "truncated": false
+      },
+      "problem": "This @import names a file whose extension Claude Code does not load as text, and no file has that name, so it loads nothing for it.",
+      "remediation": "If it is meant to load instructions, change it to name a text file that holds them, such as a Markdown file. Do not create a file only to clear this finding. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/malformed-claude-import",
+      "rule_version": 2,
+      "id": "doctor/malformed-claude-import:four.md:1:18",
+      "fingerprint": "7fd45418e7656b99e458d555f4cef1f0",
+      "severity": "low",
+      "blocking": false,
+      "confidence": "low",
+      "basis": "heuristic",
+      "path": "four.md",
+      "range": {
+        "start_line": 1,
+        "end_line": 1,
+        "start_column": 18,
+        "end_column": 31
+      },
+      "subject": {
+        "text": "org/chart.js",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@org/chart.js",
+        "truncated": false
+      },
+      "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
+      "remediation": "Doctor cannot tell whether this is an import or prose that starts with @. If it is meant to load instructions, change it to name the file that holds them; a relative path is read from the folder of the file that holds the import. Do not create a file only to clear this finding. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
+      "related_locations_left_out": 0
+    }
+  ],
+  "notices": [],
+  "facts": {
+    "agent_files": [
+      "CLAUDE.md"
+    ],
+    "file_count": 5,
+    "files": [
+      "CLAUDE.md",
+      "four.md",
+      "one.md",
+      "three.md",
+      "two.md"
+    ],
+    "apply_to": [],
+    "edges": [
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 1,
+          "end_column": 8
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "one.md",
+          "truncated": false
+        },
+        "to": "one.md",
+        "hop": 1,
+        "status": "ok"
+      },
+      {
+        "from": "one.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 1,
+          "end_column": 8
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "two.md",
+          "truncated": false
+        },
+        "to": "two.md",
+        "hop": 2,
+        "status": "ok"
+      },
+      {
+        "from": "two.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 1,
+          "end_column": 10
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "three.md",
+          "truncated": false
+        },
+        "to": "three.md",
+        "hop": 3,
+        "status": "ok"
+      },
+      {
+        "from": "three.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 1,
+          "end_column": 9
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "four.md",
+          "truncated": false
+        },
+        "to": "four.md",
+        "hop": 4,
+        "status": "ok"
+      },
+      {
+        "from": "four.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 5,
+          "end_column": 13
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "gone.md",
+          "truncated": false
+        },
+        "hop": 5,
+        "status": "too-deep"
+      },
+      {
+        "from": "four.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 18,
+          "end_column": 31
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "org/chart.js",
+          "truncated": false
+        },
+        "hop": 5,
+        "status": "missing-target"
+      },
+      {
+        "from": "four.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 36,
+          "end_column": 47
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "./logo.png",
+          "truncated": false
+        },
+        "hop": 5,
+        "status": "not-text"
+      }
+    ]
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304,
+      "max_apply_to_bytes": 1048576,
+      "max_related_locations": 16,
+      "max_findings_per_rule": 1000,
+      "max_references": 100000
+    },
+    "link_facts": true,
+    "overlay": false
+  }
+}

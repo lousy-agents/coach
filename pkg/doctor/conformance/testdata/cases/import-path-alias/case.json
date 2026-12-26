@@ -1,0 +1,7 @@
+{
+  "description": "@/ is how many web projects write their own source folder. With an extension Claude Code loads it reads as an absolute path, whose finding does not block and names the alias as a likely cause; without one it gives nothing (consensus panel round 23, Q6 and Q7).",
+  "min_spec_version": "0.9.0",
+  "input": {
+    "list_files": true
+  }
+}

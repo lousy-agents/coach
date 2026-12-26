@@ -1,7 +1,5 @@
 package doctor
 
-import "bytes"
-
 // opensContainer takes the marker of a block quote or a list item off the line and opens it below the first inside
 // containers, and reports whether there was one. A line indented by four columns or more holds none, nor does one that
 // is already nested deeper than maxMarkdownContainers.
@@ -14,16 +12,31 @@ func (b *markdownBlocks) opensContainer(line *markdownLine, inside int) bool {
 		b.containers = append(b.containers, markdownContainer{quote: true})
 		return true
 	}
-	if isRuleLine(line.rest()) {
+	if line.isRule() {
 		return false
 	}
-	item, found := line.takeListMarker(b.goesOnParagraph(inside))
+	item, found := b.takeListMarker(line, inside)
 	if !found {
 		return false
 	}
 	b.endBlocks(inside)
 	b.containers = append(b.containers, item)
 	return true
+}
+
+func (b *markdownBlocks) takeListMarker(line *markdownLine, inside int) (markdownContainer, bool) {
+	interrupts := b.goesOnParagraph(inside)
+	if !b.asClaude {
+		return line.takeListMarker(interrupts)
+	}
+	if !b.startsItemAsClaude(line, inside) {
+		return markdownContainer{}, false
+	}
+	item, wide, found := line.takeListMarkerAsClaude(interrupts)
+	if found {
+		b.itemEnded = wide
+	}
+	return item, found
 }
 
 // goesOnParagraph reports whether a line inside the first inside containers is right below an open paragraph's.
@@ -38,27 +51,25 @@ func (b *markdownBlocks) opensLeaf(line *markdownLine, inside int) bool {
 	fence, isFence := fenceOpening(text)
 	switch {
 	case line.indent() >= tabStop:
-		if b.leaf == leafParagraph {
+		if b.leaf == leafParagraph && !b.endsItem(inside) {
 			return false
 		}
 		b.endBlocks(inside)
 		b.leaf = leafIndentedCode
 	case isHeadingLine(text):
 		b.endBlocks(inside)
-		b.prose(withLine(nil, *line))
+		b.prose(withLine(nil, *line), heading)
+		b.itemEnded = true
 	case isFence:
 		b.endBlocks(inside)
-		b.leaf, b.fence = leafFence, fence
-	case opensVerbatimHTML(text):
+		b.leaf, b.fence, b.itemEnded = leafFence, fence, true
+	case b.startsHTML(line, inside) && b.opensHTML(line, inside):
+	case b.goesOnParagraph(inside) && isUnderline(text):
+		b.underlined = true
 		b.endBlocks(inside)
-		if !closesVerbatimHTML(text) {
-			b.leaf = leafVerbatimHTML
-		}
-	case bytes.HasPrefix(text, commentOpening):
+	case line.isRule():
 		b.endBlocks(inside)
-		b.readAfterComment(*line)
-	case isRuleLine(text), b.goesOnParagraph(inside) && isUnderline(text):
-		b.endBlocks(inside)
+		b.itemEnded = true
 	default:
 		return false
 	}

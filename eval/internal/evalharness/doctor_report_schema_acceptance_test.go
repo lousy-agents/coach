@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	doctorReportSchema  = "../../../pkg/doctor/schemas/0.8.0/report.schema.json"
+	doctorReportSchema  = "../../../pkg/doctor/schemas/0.9.0/report.schema.json"
 	doctorExpectedFiles = "../../../pkg/doctor/conformance/testdata/cases/*/expected.json"
 )
 
@@ -62,7 +62,7 @@ var _ = Describe("pkg/doctor's report schema (pkg/doctor AC-8.7)", func() {
 	},
 		Entry("no spec_version", func(report map[string]any) { delete(report, "spec_version") }),
 		Entry("a spec_version that is no version", func(report map[string]any) { report["spec_version"] = "next" }),
-		Entry("another spec_version", func(report map[string]any) { report["spec_version"] = "0.9.0" }),
+		Entry("another spec_version", func(report map[string]any) { report["spec_version"] = "0.0.0" }),
 		Entry("a field the report does not have", func(report map[string]any) { report["extra"] = true }),
 		Entry("null for an empty list", func(report map[string]any) { report["findings"] = nil }),
 		Entry("complete beside a cause of incompleteness", func(report map[string]any) { report["complete"] = true }),

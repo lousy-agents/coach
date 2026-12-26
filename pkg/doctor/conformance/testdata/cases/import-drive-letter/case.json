@@ -1,6 +1,6 @@
 {
-  "description": "Claude Code's memory page writes a Windows import as @C:/Users/me/docs/api-conventions.md. A drive letter, a colon and a forward slash make an absolute path on every OS, so the import is external and never looked at; C:\\notes.md, with a backslash, is a relative name, which Claude Code does not load (review round 1, M5; DR-3, DR-4, DR-7).",
-  "min_spec_version": "0.6.0",
+  "description": "Claude Code's memory page writes a Windows import as @C:/Users/me/docs/api-conventions.md. A drive letter, a colon and a forward slash make an absolute path on every OS, so the import is external and never looked at; C:\\notes.md, with a backslash, is not one, since Claude Code ends the path at the backslash and loads nothing, which the finding says (review round 1, M5; DR-3, DR-4, DR-7).",
+  "min_spec_version": "0.9.0",
   "input": {
     "list_files": true
   },

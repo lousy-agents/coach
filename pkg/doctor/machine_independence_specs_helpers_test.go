@@ -121,8 +121,8 @@ func skipOrFailListable() {
 	Skip("this process lists a mode 000 directory, as root does, so the refusal cannot be made; `mise run acceptance-ci-env` runs it as non-root")
 }
 
-// backslashSpec checks that a backslash in an import or a Markdown link is part of the name, and that a backslash before
-// a space in an import is a space (audit item 9, #1432).
+// backslashSpec checks that a backslash is no separator: one in a Markdown link is part of the name, and one in an import
+// ends the path there, though before a space it is a space (audit item 9, #1432; consensus panel round 22).
 func backslashSpec() func(checker) {
 	isolateHome()
 	plain := newScriptedRepo().commit(backslashTree(false)).checkout(false, "first", "repo")
@@ -134,7 +134,7 @@ func backslashSpec() func(checker) {
 		Expect(report.edgeTo("Design Docs/x.md")).To(Equal([2]string{"ok", "Design Docs/x.md"}), "an escaped space in an import is not read as a space")
 		Expect(report.brokenReferences()).To(Equal([]placedReference{{path: "CLAUDE.md", line: 3, target: `docs\a.md`}}), "a backslash in a link is read as a separator")
 		found := reportOf(check(literal))
-		Expect(found.edgeTo(`docs\a.md`)).To(Equal([2]string{"ok", `docs\a.md`}), "an import of a file named with a backslash does not find it")
+		Expect(found.edgeTo(`docs\a.md`)).To(Equal([2]string{"missing-target", ""}), "an import whose path Claude Code ends at the backslash finds the file named with one")
 		Expect(found.brokenReferences()).To(BeEmpty(), "a link to a file named with a backslash does not find it")
 	}
 }

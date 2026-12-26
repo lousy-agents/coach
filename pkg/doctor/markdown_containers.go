@@ -13,6 +13,10 @@ type markdownContainer struct {
 	indent int
 	// empty marks a list item whose marker had nothing after it and that has no text yet: a blank line ends it.
 	empty bool
+	// blank marks a list item with a blank line in it.
+	blank bool
+	// mark is what a list item's marker ends in, which is the same for all the items of a list.
+	mark byte
 }
 
 // continuesOn takes what the container needs off the line and reports whether the line goes on inside it.
@@ -51,7 +55,7 @@ func (l *markdownLine) takeListMarker(interrupts bool) (markdownContainer, bool)
 	}
 	after := *l
 	after.takeMarker(length)
-	item := markdownContainer{indent: l.indent() + length + 1, empty: after.isBlank()}
+	item := markdownContainer{indent: l.indent() + length + 1, empty: after.isBlank(), mark: l.rest()[length-1]}
 	if interrupts && (item.empty || length > 1 && string(l.rest()[:length-1]) != "1") {
 		return markdownContainer{}, false
 	}

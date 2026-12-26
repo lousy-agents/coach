@@ -56,7 +56,11 @@ func newAgentText(content []byte, err error, limit int64, needs textNeeds, tick 
 	}
 	result.applyToBytes = applyToValuesBytes(result.frontmatter.applyTo.values, result.frontmatter.applyTo.leftOut, false)
 	if needs.maxTokens >= 0 {
-		result.imports = findImportTokens(text, needs.maxTokens, tick)
+		body := result.frontmatter.end
+		if body > 0 {
+			body += len(content) - len(text)
+		}
+		result.imports = findImportTokens(content, body, needs.maxTokens, tick)
 	}
 	if needs.maxReferences >= 0 {
 		result.references = findReferences(text, result.frontmatter, needs.maxReferences, tick)
