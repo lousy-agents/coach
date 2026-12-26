@@ -1,9 +1,21 @@
 package doctor
 
+// stepMatcher matches many paths with the same steps, in the same memory.
+type stepMatcher struct {
+	matchSteps
+	now, then *stepSet
+}
+
+func newStepMatcher(steps matchSteps) stepMatcher {
+	return stepMatcher{matchSteps: steps, now: newStepSet(len(steps.steps)), then: newStepSet(len(steps.steps))}
+}
+
 // match reports whether the steps match a / and then path, to its end, from any of the steps in from on. It counts a step
 // of work for each step it takes, and reports false once tick does.
-func (m matchSteps) match(from []int, path string, tick func() bool) bool {
-	now, then := newStepSet(len(m.steps)), newStepSet(len(m.steps))
+func (m stepMatcher) match(from []int, path string, tick func() bool) bool {
+	now, then := m.now, m.then
+	now.clear()
+	then.clear()
 	for _, step := range from {
 		now.add(step)
 	}

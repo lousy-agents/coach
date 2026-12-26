@@ -22,6 +22,7 @@ type claudeLoads struct {
 	cut map[string]bool
 	// throughCycles are the memory files that Claude Code finds below a link to a folder that the link lies in.
 	throughCycles []walkedFile
+	rulesInCycles []rulesInCycle
 	// open holds each folder decided so far, and whether nothing in it stands in for an AGENTS.md.
 	open map[string]bool
 }

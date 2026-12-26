@@ -54,7 +54,7 @@ var _ = Describe("the rule reference (AC-8.3)", func() {
 		Entry(nil, "too-deep-claude-import", fstest.MapFS{"CLAUDE.md": file("@1.md"), "1.md": file("@2.md"), "2.md": file("@3.md"),
 			"3.md": file("@4.md"), "4.md": file("@5.md")}),
 		Entry(nil, "shadowed-claude-import", fstest.MapFS{"p/CLAUDE.md": file("x"), "p/AGENTS.md": file("@a.md"), "p/a.md": file("x"), "p/q/AGENTS.md": file("@../a.md")}),
-		Entry(nil, "broken-claude-mention", fstest.MapFS{".claude/commands/x.md": file("@gone.md")}, fstest.MapFS{".claude/commands/x.md": file("@org/chart.js")}),
+		Entry(nil, "broken-claude-mention", fstest.MapFS{".claude/commands/x.md": file("@y.md"), ".claude/commands/y.md": file("")}, fstest.MapFS{".claude/commands/x.md": file("@gone.md @org/chart.js")}),
 		Entry(nil, "missing-claude-md", fstest.MapFS{".claude/settings.json": file("{}")}),
 		Entry(nil, "missing-copilot-instructions", fstest.MapFS{".github/agents/a.md": file("x")}),
 		Entry(nil, "missing-agents-md", fstest.MapFS{".codex/config.toml": file("")}),

@@ -1,5 +1,5 @@
 {
-  "description": "A command mentions docs\\a.md, and docs/a.md is there. Claude Code loads nothing for a path with a backslash, on any system, so the finding blocks and says to write / (consensus panel round 26, Q1; Claude Code 2.1.358; #1427).",
+  "description": "A command mentions docs\\a.md, and docs/a.md is there. Claude Code on macOS and Linux loads nothing for it, so the finding blocks and says to write /. No file has the path docs\\gone.md with a / either, so that finding does not block (consensus panel round 27; Claude Code 2.1.358; #1427).",
   "min_spec_version": "0.12.0",
   "input": {
     "list_files": true
@@ -7,7 +7,7 @@
   "files": [
     {
       "path": ".claude/commands/review.md",
-      "content": "@docs\\a.md\n"
+      "content": "@docs\\a.md\n@docs\\gone.md\n"
     },
     {
       "path": "CLAUDE.md",

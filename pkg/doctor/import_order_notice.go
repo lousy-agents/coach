@@ -30,6 +30,9 @@ func (w *walker) dependsOn(open []int) bool {
 		isOpen.mark(file)
 	}
 	return slices.ContainsFunc(w.imports.edges, func(edge importEdge) bool {
+		if !w.tick() {
+			return true
+		}
 		to, reached := w.imports.reached[edge.fact.To]
 		return isOpen.has[w.imports.reached[edge.fromReal]] && edge.wouldLoadNearer() && (!reached || order.sure[to] < 0)
 	})

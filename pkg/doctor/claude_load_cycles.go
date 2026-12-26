@@ -1,6 +1,10 @@
 package doctor
 
-import "strings"
+// rulesInCycle is a folder of rules that is, or lies below, a link that the walk did not follow, and the real folder it
+// leads to.
+type rulesInCycle struct {
+	path, real string
+}
 
 // addThroughCycle notes the memory files that Claude Code finds below link, a .claude folder or a folder of rules that
 // leads to a folder it lies in, which the walk therefore did not enter. The files have another path, where the walk saw
@@ -22,29 +26,14 @@ func (c *claudeLoads) addMemoryAt(path string) {
 	}
 }
 
-// addRulesAt notes every Markdown file below the folder that rules leads to.
+// addRulesAt notes the folder that rules leads to.
 func (c *claudeLoads) addRulesAt(rules string) {
-	folder, ok := c.w.resolveImportTarget(".", rules)
-	if !ok || !folder.mode.IsDir() {
-		return
-	}
-	for _, file := range c.w.classification().sorted {
-		if !c.w.tick() {
-			return
-		}
-		name := file.path
-		if folder.real != "." {
-			name = strings.TrimPrefix(name, folder.real+"/")
-		}
-		if strings.HasSuffix(name, ".md") && (folder.real == "." || len(name) < len(file.path)) {
-			c.addFound(walkedFile{path: joinRepoPath(rules, name), real: file.real})
-		}
+	if folder, ok := c.w.resolveImportTarget(".", rules); ok && folder.mode.IsDir() {
+		c.rulesInCycles = append(c.rulesInCycles, rulesInCycle{path: rules, real: folder.real})
 	}
 }
 
 func (c *claudeLoads) addFound(file walkedFile) {
 	c.throughCycles = append(c.throughCycles, file)
-	if name := baseName(file.path); name == "CLAUDE.md" || name == "CLAUDE.local.md" {
-		c.memory[file.path] = file
-	}
+	c.memory[file.path] = file
 }

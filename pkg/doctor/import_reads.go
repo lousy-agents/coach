@@ -19,6 +19,7 @@ func (w *walker) reachLoadedFiles(candidates []walkedFile) claudeLoads {
 			w.loadByItself(file)
 		}
 	}
+	w.loadRulesInCycles(loads.rulesInCycles)
 	return loads
 }
 

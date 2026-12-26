@@ -102,23 +102,15 @@
     {
       "id": "doctor/broken-claude-mention",
       "rule_version": 1,
-      "applies_to_harness": "claude",
+      "applies_to_harness": "all",
       "severity": "high",
       "blocking": true,
-      "description": "An @ mention in a Claude Code command or a skill's SKILL.md names a file, and Claude Code loads nothing for it: no file has the path from the repository's root, where the session is taken to start, though one may from the folder of the command or skill, or a backslash stands in the path. A name that may be a package, a path alias or code rather than a file gives a finding of low severity that does not block. A mention in code or a comment gives none, and neither does a path with a $, which Claude Code fills in.",
+      "description": "An @ mention in a Claude Code command or a skill's SKILL.md loads nothing. It blocks where a file is there and the way the path is written keeps Claude Code from finding it: the path is written from the folder of the command or skill and not from the repository's root, where the session is taken to start, or with a backslash. A mention of a file that is in neither place, which the text may mean to create, one that Claude Code does not read since the @ stands right after another character, and one with text right after its path give a finding of medium severity that does not block, and a name that may be a package, a path alias or code one of low severity. A missing file in code or a comment gives none, and neither does one that git ignores, a path with a placeholder such as <name>, or one with an argument that is filled in when the file is used.",
       "check_method": "inventory.brokenMention",
       "check_args": {
         "harness": "claude",
-        "files": [
-          {
-            "below": ".claude/commands",
-            "suffix": ".md"
-          },
-          {
-            "below": ".claude/skills",
-            "suffix": "/SKILL.md"
-          }
-        ]
+        "commands": ".claude/commands",
+        "skills": ".claude/skills"
       },
       "source": {
         "url": "https://code.claude.com/docs/en/memory",

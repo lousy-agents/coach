@@ -1,0 +1,21 @@
+{
+  "description": "Claude Code reads a mention only at the start of a line or after white space, so it loads nothing for docs/a.md in bold or brackets, though the file is there: findings that do not block. An @ in an address gives none (review of coach pull request 1481, M4; Claude Code 2.1.358; #1427).",
+  "min_spec_version": "0.12.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/commands/review.md",
+      "content": "**@docs/a.md**\nSee (@docs/a.md).\nWrite to me@docs/a.md\n"
+    },
+    {
+      "path": "CLAUDE.md",
+      "content": "Read this.\n"
+    },
+    {
+      "path": "docs/a.md",
+      "content": "Text.\n"
+    }
+  ]
+}

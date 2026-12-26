@@ -9,7 +9,7 @@ import (
 // outside the catalog's own locations, or a harness owns it (docs/doctor/spec.md, "Catalog matching"). A file a
 // harness's suffix-restricted directory holds but does not load, such as .github/instructions/README.md, is not one.
 func (s specData) isAgentFile(file string) bool {
-	if s.inLocation(file) || s.isNestedInstruction(file) || isNestedClaudeRule(file) {
+	if s.inLocation(file) || s.isNestedInstruction(file) || isNestedClaudeRule(file) || s.isNestedClaudeSkill(file) {
 		return true
 	}
 	return s.claimedByIndicator(file) && !s.belowSuffixRestrictedDirectory(file)
@@ -48,6 +48,13 @@ func isNestedClaudeRule(file string) bool {
 	return false
 }
 
+// isNestedClaudeSkill reports the SKILL.md of a skill in a subdirectory's own .claude/skills/, which Claude Code offers once
+// it works there (Claude Code 2.1.358).
+func (s specData) isNestedClaudeSkill(file string) bool {
+	folders, found := s.mentionFolders()
+	return found && folders.isSkill(file)
+}
+
 func (s specData) claimedByIndicator(file string) bool {
 	return slices.ContainsFunc(s.Harnesses, func(harness harnessFootprint) bool {
 		return slices.ContainsFunc(harness.PrimaryIndicators, func(indicator string) bool {
@@ -68,7 +75,7 @@ func (s specData) belowSuffixRestrictedDirectory(file string) bool {
 // its .claude/rules: a link there that leads nowhere hides whatever a harness would load below it (consensus panel
 // Q9). It matches as the catalog does, case-sensitively.
 func (s specData) isAgentPathOrAbove(p string) bool {
-	if s.isAgentFile(p) || holdsNestedClaudeRules(p) {
+	if s.isAgentFile(p) || holdsNestedClaudeRules(p) || s.holdsNestedClaudeSkills(p) {
 		return true
 	}
 	above := func(path string) bool { return isBelow(path, p) }
@@ -92,6 +99,12 @@ func holdsNestedClaudeRules(dir string) bool {
 		}
 	}
 	return false
+}
+
+// holdsNestedClaudeSkills reports a subdirectory's .claude/skills or a folder right in it.
+func (s specData) holdsNestedClaudeSkills(dir string) bool {
+	folders, found := s.mentionFolders()
+	return found && (folders.isSkillsFolder(dir) || folders.isSkillsFolder(folderOf(dir)))
 }
 
 // isBelow reports whether path lies below the folder dir, without building dir+"/", which the copies through links ask

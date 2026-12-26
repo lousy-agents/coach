@@ -22,7 +22,7 @@ When a folder has both a `CLAUDE.md` and an `AGENTS.md`, Claude Code leaves the 
 | `pkg/api/AGENTS.md` | `@../../docs/style.md` | yes, when Claude works in `pkg/api` |
 | `docs/style.md` | Text | no |
 
-The rule reports the import in `pkg/api/AGENTS.md`. It reports none when another import that Claude Code follows loads the file, such as one in `pkg/CLAUDE.md`. `.claude/CLAUDE.md` and `CLAUDE.local.md` stand in for an `AGENTS.md` too.
+The rule reports the import in `pkg/api/AGENTS.md`. It would also report `@../AGENTS.md` there, since Claude Code takes that file for loaded too. It reports none when another import that Claude Code follows loads the file, such as one in `pkg/CLAUDE.md`. `.claude/CLAUDE.md` and `CLAUDE.local.md` stand in for an `AGENTS.md` too.
 
 ## Why it matters
 
@@ -31,7 +31,7 @@ The import looks right and the file is there, so nobody notices that Claude work
 ## How to fix
 
 - Import the file from the `CLAUDE.md` that stands in for the `AGENTS.md` above, here `pkg/CLAUDE.md`.
-- Or take the import out of that `AGENTS.md`, if no other agent needs it there.
+- Or, for a file that the `AGENTS.md` imports, take the import out of it, if no other agent needs it there.
 
 ## Source and date checked
 

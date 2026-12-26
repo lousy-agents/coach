@@ -91,20 +91,19 @@ func decodeExternalImportArgs(raw json.RawMessage, data specData) (checkArgs, er
 	return checkArgs{externalImport: args}, err
 }
 
-// brokenMentionArgs: the rule finds each @ mention in Files, a harness's own commands and skills, that leads to nothing.
+// brokenMentionArgs: the rule finds each @ mention in a harness's own commands and skills that leads to nothing.
 type brokenMentionArgs struct {
-	Harness string         `json:"harness"`
-	Files   []mentionFiles `json:"files"`
+	Harness string `json:"harness"`
+	mentionFolders
 }
 
 func decodeBrokenMentionArgs(raw json.RawMessage, data specData) (checkArgs, error) {
 	args, err := decodeArgs(raw, func(args brokenMentionArgs) error {
 		return firstUnmet(
 			requireHarness("harness", args.Harness, data),
-			require(len(args.Files) > 0, "files is required"),
-			require(!slices.ContainsFunc(args.Files, func(files mentionFiles) bool {
-				return !isRepoPath(files.Below) || files.Suffix == ""
-			}), "files holds an entry without a folder's repo path and a suffix"),
+			require(isRepoPath(args.Commands), "commands must be a folder's repo path"),
+			require(isRepoPath(args.Skills), "skills must be a folder's repo path"),
+			require(folderOf(args.Commands) == folderOf(args.Skills), "commands and skills must lie in one folder"),
 		)
 	})
 	return checkArgs{brokenMention: args}, err

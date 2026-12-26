@@ -36,8 +36,8 @@
         "text": "@../../docs/style.md",
         "truncated": false
       },
-      "problem": "This @import names a file that Claude Code never loads, although it is there. Claude Code 2.1.358 goes through an AGENTS.md of a folder above that imports the file, takes the file for loaded, and then leaves that AGENTS.md out, since a CLAUDE.md stands in for it.",
-      "remediation": "Import the file from the CLAUDE.md that stands in for the AGENTS.md above, or take the import out of that AGENTS.md.",
+      "problem": "This @import names a file that Claude Code never loads, although it is there. Claude Code 2.1.358 goes through an AGENTS.md of a folder above and the files it imports, takes them all for loaded, and then leaves that AGENTS.md out, since a CLAUDE.md stands in for it. This file is one of them.",
+      "remediation": "Import the file from the CLAUDE.md that stands in for the AGENTS.md above. If it is a file that the AGENTS.md imports, you can take that import out instead.",
       "related_locations_left_out": 0
     }
   ],

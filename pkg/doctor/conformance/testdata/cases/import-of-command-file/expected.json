@@ -13,34 +13,6 @@
   },
   "findings": [
     {
-      "rule_id": "doctor/broken-claude-mention",
-      "rule_version": 1,
-      "id": "doctor/broken-claude-mention:.claude/commands/x.md:1:1",
-      "fingerprint": "9d6e0bebbfcc78755a85111a638d5a2d",
-      "severity": "high",
-      "blocking": true,
-      "confidence": "high",
-      "basis": "deterministic",
-      "path": ".claude/commands/x.md",
-      "range": {
-        "start_line": 1,
-        "end_line": 1,
-        "start_column": 1,
-        "end_column": 9
-      },
-      "subject": {
-        "text": "gone.md",
-        "truncated": false
-      },
-      "evidence": {
-        "text": "@gone.md",
-        "truncated": false
-      },
-      "problem": "This @ mention names a file that does not exist in the repository, so Claude Code loads nothing for it when this command or skill is used.",
-      "remediation": "Change it to name the file that is meant, with its path from the repository's root: Claude Code reads the path from the folder the session starts in. Do not create a file only to clear this finding. If this is not meant as a file, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; doctor then takes it for an example.",
-      "related_locations_left_out": 0
-    },
-    {
       "rule_id": "doctor/malformed-claude-import",
       "rule_version": 5,
       "id": "doctor/malformed-claude-import:.claude/commands/x.md:1:1",
@@ -66,6 +38,34 @@
       },
       "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
       "remediation": "If it is meant to load instructions, change it to name the file that holds them; a relative path is read from the folder of the file that holds the import. Do not create a file only to clear this finding. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/broken-claude-mention",
+      "rule_version": 1,
+      "id": "doctor/broken-claude-mention:.claude/commands/x.md:1:1",
+      "fingerprint": "9d6e0bebbfcc78755a85111a638d5a2d",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "medium",
+      "basis": "heuristic",
+      "path": ".claude/commands/x.md",
+      "range": {
+        "start_line": 1,
+        "end_line": 1,
+        "start_column": 1,
+        "end_column": 9
+      },
+      "subject": {
+        "text": "gone.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@gone.md",
+        "truncated": false
+      },
+      "problem": "This @ mention names a file that is not in the repository, so Claude Code loads nothing for it when this command or skill is used, and runs the rest of the prompt. Doctor cannot tell a file meant to be loaded from one the prompt means to create.",
+      "remediation": "If the path is wrong, fix it, written from the repository's root: Claude Code reads it from the folder the session starts in. If a step creates the file or it is optional, the mention can stay: Claude Code loads it on any run where the file exists when the command or skill is used. If the name is only an example, write it without the @, or as a placeholder such as @src/<file>.ts. Do not create a file only to clear this finding. If this is not meant as a file, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; doctor then takes it for an example.",
       "related_locations_left_out": 0
     }
   ],

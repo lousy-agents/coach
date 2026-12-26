@@ -79,7 +79,7 @@ func (e importEdge) isFoundBy(matches func(EdgeStatus) bool) bool {
 
 // isSoft reports an edge that may well be no import at all, whose finding never blocks.
 func (e importEdge) isSoft() bool {
-	return !e.isAlias && e.tooDeep == "" && e.sureness == maybeImport
+	return e.tooDeep == "" && e.sureness == maybeImport
 }
 
 // edgeFindings gives one finding for each edge the rule finds. A file Claude Code loads at several paths gets one finding

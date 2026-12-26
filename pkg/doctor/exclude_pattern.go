@@ -27,5 +27,5 @@ func newExcludePattern(text string, tick func() bool) (excludePattern, bool) {
 // excludes reports whether the pattern takes in the file at path in the repository, when the path of the folder the
 // repository lies in leads to the steps in above.
 func (p excludePattern) excludes(above []int, path string, tick func() bool) bool {
-	return p.negated != p.steps.match(above, path, tick)
+	return p.negated != newStepMatcher(p.steps).match(above, path, tick)
 }

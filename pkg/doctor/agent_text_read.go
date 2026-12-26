@@ -36,8 +36,7 @@ func (w *walker) agentText(real string) (agentText, bool) {
 	w.references.noteRead(real, text.references, w.limits.MaxReferences)
 	text.references = nil
 	if path := w.mentions.firstPaths[real]; path != "" && text.err == nil && !text.tooLarge && w.err == nil {
-		body := withoutBOM(content)
-		text.mentions = w.readMentions(path, findMentions(body, text.frontmatter.body, w.maxImportTokens()-1, w.tick))
+		text.mentions = w.readMentions(path, withoutBOM(content), text.frontmatter.body)
 	}
 	w.texts[real] = text
 	return text, w.err == nil

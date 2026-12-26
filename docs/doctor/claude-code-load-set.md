@@ -70,25 +70,55 @@ Claude Code follows a link in `.claude` that leads back to a folder it lies in, 
 
 - With `.claude -> ..`, the folder's `CLAUDE.md` is `.claude/CLAUDE.md` too. It counts by that path, so it is loaded even when `claudeMdExcludes` names the first path. The folder's `rules/` are rules.
 - With `.claude/rules -> ..`, every `.md` file in the repository is a rule.
+- With `.claude/skills/pdf -> ../..`, the `SKILL.md` in the repository's root is the skill `pdf`. With `.claude/commands -> .`, every `.md` file in `.claude` is a command.
 
-Doctor finds the same files, but no rule that git ignores.
+Doctor finds the same files, but none that git ignores.
+
+## Commands and skills
+
+| File | What it is to Claude Code |
+| --- | --- |
+| `.claude/commands/a/b/x.md` | the command `/a:b:x` |
+| `.claude/commands/x/SKILL.md` | the command `/x`. The other files in its folder are no commands; those in folders below are |
+| `.claude/skills/pdf/SKILL.md` | the skill `pdf` |
+| `pkg/.claude/skills/pdf/SKILL.md` | the skill `pdf`, once Claude works on a file in `pkg` |
+| `.claude/skills/SKILL.md`, `.claude/skills/pdf.md`, `.claude/skills/office/pdf/SKILL.md`, `.claude/skills/pdf/skill.md` | nothing |
+| `pkg/.claude/commands/x.md` | nothing, for a session that starts in the repository's root |
+
+Unlike a `CLAUDE.md` or a rule, a command or skill that git ignores is not looked for by doctor. When git ignores the `.claude` folder, a notice says that the folder is left out, and nothing is said about the commands and skills in it.
 
 ## Mentions in commands and skills
 
-A command in `.claude/commands/` and the `SKILL.md` of a skill may name files with `@`. Claude Code loads those files when the command or skill is used. The rules differ from those for imports:
+A command and the `SKILL.md` of a skill may name files with `@`. Claude Code loads those files when the command or skill is used. The rules differ from those for imports:
 
 - The path is read from the folder the session starts in, not from the folder of the command or skill.
 - A path in a code span, a code block or a comment counts too. One in the frontmatter does not.
 - What a loaded file imports in turn is not loaded.
 - `claudeMdExcludes` does not apply.
-- Punctuation after a path is left out, whatever the extension.
-- A path in double quotes, as in `@"docs/my notes.md"`, may hold a space. One with a backslash loads nothing, not even as `\ `.
-- `$ARGUMENTS`, `$0`, named arguments, `${CLAUDE_SKILL_DIR}` and `${CLAUDE_PROJECT_DIR}` are filled in first, also inside a path.
+- A file of any kind is loaded, with any extension or none. A folder, as in `@docs/`, is not.
 - A file outside the repository is loaded without asking.
 
-In a subagent, an output style and the other files of a skill, `@` is plain text. The 46 rows for this are in [`mentions-2.1.358.json`](../../pkg/doctor/testdata/claude-code/mentions-2.1.358.json).
+This is how a path is read:
 
-No documentation says from which folder these paths are read. Doctor goes by what was observed, with the root as the folder the session starts in, and gives a [`doctor/broken-claude-mention`](rules/broken-claude-mention.md) finding for a path that leads to nothing there. It does not yet read a path in double quotes, or one that holds a `$`.
+| In the text | What Claude Code loads |
+| --- | --- |
+| `Read @docs/x.md.` and `**Read @docs/x.md**` | `docs/x.md`. What follows the last letter, digit or `_` from A to Z is left out, whatever it is |
+| `@docs/x.md#L10-20` and `@docs/x.md#setup` | `docs/x.md`. With lines past the file's end, nothing, which doctor does not notice |
+| `(@docs/x.md)`, `**@docs/x.md**`, `"@docs/x.md"`, `<ctx>@docs/x.md</ctx>` | nothing: the `@` must stand at the start of a line or after white space |
+| `@docs/x.md's`, `@docs/x.md:12`, `@docs/x.md，参考x` | nothing: the path runs up to the next white space |
+| `@"docs/my notes.md"` | `docs/my notes.md`. Another mention inside the quotes is not read |
+| `@docs/my\ notes.md`, `@docs\x.md` | nothing, on macOS and Linux, unless the file's own name holds the backslash |
+| `@${CLAUDE_PROJECT_DIR}/docs/x.md` | `docs/x.md` |
+| `@${CLAUDE_SKILL_DIR}/forms.md` | `forms.md` beside the `SKILL.md`; nothing in a command that is no `SKILL.md` |
+| `@docs/$ARGUMENTS.md`, `@docs/$0.md`, and `@docs/$name.md` with `arguments: name` in the frontmatter | the file with what the person typed in that place |
+| `@app/posts.$id.tsx` | `app/posts.$id.tsx`, when the frontmatter names no argument `id` |
+| `` !`cat @docs/x.md` `` | nothing: Claude Code runs the command and puts its output there |
+
+In a subagent, an output style and the other files of a skill, `@` is plain text.
+
+No documentation says most of this. The rows that were observed are in [`mentions-2.1.358.json`](../../pkg/doctor/testdata/claude-code/mentions-2.1.358.json) (46) and [`mention-forms-2.1.358.json`](../../pkg/doctor/testdata/claude-code/mention-forms-2.1.358.json) (109). To find what these leave out, whole texts were made up and given to both: 36,000 lines of ordinary prose, in which doctor and Claude Code took the same 13,890 files, and 47,760 lines of random marks, in which they differed on 127 of 14,192. The ones looked at stand after a double quote or a bracket that follows an `@` and has no end. A part of the texts is in [`mention-texts-2.1.358.json`](../../pkg/doctor/testdata/claude-code/mention-texts-2.1.358.json).
+
+Doctor takes the root for the folder the session starts in, and gives a [`doctor/broken-claude-mention`](rules/broken-claude-mention.md) finding for a path that leads to nothing there. It says nothing of a path that holds an argument.
 
 ## `claudeMdExcludes`
 

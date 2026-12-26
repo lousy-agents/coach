@@ -1,6 +1,9 @@
 package doctor
 
-import "slices"
+import (
+	"maps"
+	"slices"
+)
 
 const claudeSettingsPath = ".claude/settings.json"
 
@@ -70,12 +73,9 @@ func (r importReading) excludesAny() bool {
 
 // newQuestions returns, sorted, the paths that r asked about and asked does not hold.
 func (r importReading) newQuestions(asked []string) []string {
-	paths := []string{}
-	for path := range r.asked {
-		if !slices.Contains(asked, path) {
-			paths = append(paths, path)
-		}
+	fresh := maps.Clone(r.asked)
+	for _, path := range asked {
+		delete(fresh, path)
 	}
-	slices.Sort(paths)
-	return paths
+	return slices.Sorted(maps.Keys(fresh))
 }

@@ -14,6 +14,12 @@ type aliasSearch struct {
 func (w *walker) aliasesAmong(names []string) map[string]bool {
 	search := aliasSearch{wanted: map[string]bool{}, found: map[string]bool{}}
 	for _, name := range names {
+		if !w.tick() {
+			return nil
+		}
+		if search.found[name] || search.wanted[name] {
+			continue
+		}
 		target, ok := w.resolveImportTarget(".", name)
 		switch {
 		case !ok:

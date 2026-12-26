@@ -1,5 +1,5 @@
 {
-  "description": "A skill mentions docs/a.md, which is there from the root, where Claude Code looks, and docs/gone.md, which is not: a finding that blocks, once for each time. The one in a fenced block gives none, since it is likely an example (consensus panel round 26, Q1; Claude Code 2.1.358; #1427).",
+  "description": "A skill mentions docs/a.md, which is there from the root, where Claude Code looks, and docs/gone.md, which is not: a finding of medium severity that does not block, once for each time, since the text may mean to create the file. The one in a fenced block gives none, since it is likely an example (consensus panel round 27; Claude Code 2.1.358; #1427).",
   "min_spec_version": "0.12.0",
   "input": {
     "list_files": true

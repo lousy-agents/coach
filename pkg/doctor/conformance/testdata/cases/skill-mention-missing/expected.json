@@ -17,10 +17,10 @@
       "rule_version": 1,
       "id": "doctor/broken-claude-mention:.claude/skills/pdf/SKILL.md:6:1",
       "fingerprint": "d9234feb8c431af2b89a495c83c694cb",
-      "severity": "high",
-      "blocking": true,
-      "confidence": "high",
-      "basis": "deterministic",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "medium",
+      "basis": "heuristic",
       "path": ".claude/skills/pdf/SKILL.md",
       "range": {
         "start_line": 6,
@@ -36,8 +36,8 @@
         "text": "@docs/gone.md",
         "truncated": false
       },
-      "problem": "This @ mention names a file that does not exist in the repository, so Claude Code loads nothing for it when this command or skill is used.",
-      "remediation": "Change it to name the file that is meant, with its path from the repository's root: Claude Code reads the path from the folder the session starts in. Do not create a file only to clear this finding. If this is not meant as a file, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; doctor then takes it for an example.",
+      "problem": "This @ mention names a file that is not in the repository, so Claude Code loads nothing for it when this command or skill is used, and runs the rest of the prompt. Doctor cannot tell a file meant to be loaded from one the prompt means to create.",
+      "remediation": "If the path is wrong, fix it, written from the repository's root: Claude Code reads it from the folder the session starts in. If a step creates the file or it is optional, the mention can stay: Claude Code loads it on any run where the file exists when the command or skill is used. If the name is only an example, write it without the @, or as a placeholder such as @src/<file>.ts. Do not create a file only to clear this finding. If this is not meant as a file, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; doctor then takes it for an example.",
       "related_locations_left_out": 0
     },
     {
@@ -45,10 +45,10 @@
       "rule_version": 1,
       "id": "doctor/broken-claude-mention:.claude/skills/pdf/SKILL.md:12:1",
       "fingerprint": "d372dd1e786abf52d2300818676c7a73",
-      "severity": "high",
-      "blocking": true,
-      "confidence": "high",
-      "basis": "deterministic",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "medium",
+      "basis": "heuristic",
       "path": ".claude/skills/pdf/SKILL.md",
       "range": {
         "start_line": 12,
@@ -64,8 +64,8 @@
         "text": "@docs/gone.md",
         "truncated": false
       },
-      "problem": "This @ mention names a file that does not exist in the repository, so Claude Code loads nothing for it when this command or skill is used.",
-      "remediation": "Change it to name the file that is meant, with its path from the repository's root: Claude Code reads the path from the folder the session starts in. Do not create a file only to clear this finding. If this is not meant as a file, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; doctor then takes it for an example.",
+      "problem": "This @ mention names a file that is not in the repository, so Claude Code loads nothing for it when this command or skill is used, and runs the rest of the prompt. Doctor cannot tell a file meant to be loaded from one the prompt means to create.",
+      "remediation": "If the path is wrong, fix it, written from the repository's root: Claude Code reads it from the folder the session starts in. If a step creates the file or it is optional, the mention can stay: Claude Code loads it on any run where the file exists when the command or skill is used. If the name is only an example, write it without the @, or as a placeholder such as @src/<file>.ts. Do not create a file only to clear this finding. If this is not meant as a file, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; doctor then takes it for an example.",
       "related_locations_left_out": 0
     }
   ],

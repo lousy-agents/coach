@@ -21,16 +21,17 @@ var _ = Describe("A file that a Claude Code command or skill mentions with @, an
 	mentioning := func(path, content string) fstest.MapFS {
 		return fstest.MapFS{path: file(content), "CLAUDE.md": file("Text.\n"), "docs/a.md": file("@gone.md\n"), "src/a.ts": file(""), "logo.png": file("")}
 	}
-	// brokenIn returns each finding of the rule as line:column, subject and whether it blocks.
+	// brokenIn returns each finding of the rule as line:column, subject and severity. Only a high one blocks.
 	brokenIn := func(report doctor.Report) []string {
 		found := []string{}
 		for _, each := range findingsOf(report, brokenMention) {
-			found = append(found, fmt.Sprintf("%d:%d %s %t", each.Range.StartLine, each.Range.StartColumn, each.Subject.Text, each.Blocking))
+			found = append(found, fmt.Sprintf("%d:%d %s %s", each.Range.StartLine, each.Range.StartColumn, each.Subject.Text, each.Severity))
+			Expect(each.Blocking).To(Equal(each.Severity == doctor.SeverityHigh))
 		}
 		return found
 	}
 
-	DescribeTable("is a finding at the mention, which blocks where a missing import would, and the run is complete",
+	DescribeTable("is a finding at the mention, which does not block, since the text may mean to make the file, and the run is complete (consensus panel round 27)",
 		func(path, content string, want ...string) {
 			report := runOnce(doctor.Input{FS: mentioning(path, content)})
 
@@ -40,23 +41,27 @@ var _ = Describe("A file that a Claude Code command or skill mentions with @, an
 			Expect(report.Facts.Edges).To(BeEmpty())
 		},
 		Entry("each file is there", reviewCommand, "Read @docs/a.md, then @src/a.ts, and @docs/.\n"),
-		Entry("in a command", reviewCommand, "Read @docs/a.md\nand @docs/gone.md now\n", "2:5 docs/gone.md true"),
-		Entry("each of several", reviewCommand, "@docs/gone.md\n@docs/gone-too.md\n", "1:1 docs/gone.md true", "2:1 docs/gone-too.md true"),
-		Entry("in a command in a folder", ".claude/commands/git/x.md", "@docs/gone.md\n", "1:1 docs/gone.md true"),
-		Entry("in a skill", ".claude/skills/pdf/SKILL.md", "---\nname: pdf\n---\n@docs/gone.md\n", "4:1 docs/gone.md true"),
-		Entry("with punctuation after it, which Claude Code leaves out", reviewCommand, "Read @docs/gone.md, then @src/a.ts, or @src/gone.ts.\n", "1:6 docs/gone.md true", "1:40 src/gone.ts true"),
-		Entry("in a tag of its own", reviewCommand, "<rules>\n@docs/gone.md\n</rules>\n", "2:1 docs/gone.md true"),
-		Entry("a picture written as a path", reviewCommand, "@./gone.png\n", "1:1 ./gone.png true"),
-		Entry("a configuration file", reviewCommand, "@package.json\n", "1:1 package.json true"),
-		Entry("a name that may be a package or code", reviewCommand, "Use @acme/chart.js and @main.py\n", "1:5 acme/chart.js false", "1:24 main.py false"),
+		Entry("in a command", reviewCommand, "Read @docs/a.md\nand @docs/gone.md now\n", "2:5 docs/gone.md medium"),
+		Entry("each of several", reviewCommand, "@docs/gone.md\n@docs/gone-too.md\n", "1:1 docs/gone.md medium", "2:1 docs/gone-too.md medium"),
+		Entry("in a command in a folder", ".claude/commands/git/x.md", "@docs/gone.md\n", "1:1 docs/gone.md medium"),
+		Entry("in a skill", ".claude/skills/pdf/SKILL.md", "---\nname: pdf\n---\n@docs/gone.md\n", "4:1 docs/gone.md medium"),
+		Entry("with punctuation after it, which Claude Code leaves out", reviewCommand, "Read @docs/gone.md, then @src/a.ts, or @src/gone.ts.\n", "1:6 docs/gone.md medium", "1:40 src/gone.ts medium"),
+		Entry("in a tag of its own", reviewCommand, "<rules>\n@docs/gone.md\n</rules>\n", "2:1 docs/gone.md medium"),
+		Entry("a picture written as a path", reviewCommand, "@./gone.png\n", "1:1 ./gone.png medium"),
+		Entry("a configuration file", reviewCommand, "@package.json\n", "1:1 package.json medium"),
+		Entry("a name that may be a package or code", reviewCommand, "Use @acme/chart.js and @main.py\n", "1:5 acme/chart.js low", "1:24 main.py low"),
 		Entry("a name that reads as prose", reviewCommand, "Ask @reviewer about @types/node and @media queries, or @me@example.org\n"),
 		Entry("an email address", reviewCommand, "Write to a@docs/gone.md\n"),
-		Entry("a path with a backslash", reviewCommand, "Read @docs\\a.md\n", `1:6 docs\a.md true`),
-		Entry("a path with an escaped space, though the file is there", ".claude/commands/my notes.md", "Read @.claude/commands/my\\ notes.md\n", "1:6 .claude/commands/my notes.md true"),
+		Entry("a path with a backslash", reviewCommand, "Read @docs\\a.md\n", `1:6 docs\a.md high`),
+		Entry("a path with an escaped space, though the file is there", ".claude/commands/my notes.md", "Read @.claude/commands/my\\ notes.md\n", "1:6 .claude/commands/my notes.md high"),
 		Entry("in the frontmatter, which Claude Code does not read", reviewCommand, "---\ndescription: see @docs/gone.md\n---\nGo.\n"),
-		Entry("a path that Claude Code fills in", reviewCommand, "@docs/$ARGUMENTS.md @docs/$1.md @./${1}/x.md @docs/$name.md @docs\\$ARGUMENTS.md\n"),
-		Entry("a backslash after a path that is there, which nobody has tried in Claude Code", reviewCommand, "Read @docs/a.md\\b.md\n"),
-		Entry("a missing file with an escaped space in its name", reviewCommand, "@docs/gone\\ x.md\n", "1:1 docs/gone x.md true"),
+		Entry("a path that Claude Code fills in", reviewCommand, "@docs/$ARGUMENTS.md @docs/$1.md @docs/$0/x.md @docs\\$ARGUMENTS.md @${CLAUDE_SESSION_ID}/x.md\n"),
+		Entry("a $ that Claude Code leaves as it is, as in the name of a route", reviewCommand, "@src/posts.$id.tsx @src/${name}.md\n", "1:1 src/posts.$id.tsx medium"),
+		Entry("an argument that the frontmatter names", reviewCommand, "---\narguments: id slug\n---\n@src/$id.md @src/$slug-x.md @src/$idx.md\n", "4:29 src/$idx.md medium"),
+		Entry("arguments that the frontmatter lists", reviewCommand, "---\narguments: [id, slug]\n---\n@src/$id.md @src/$slug.md @src/$other.md\n", "4:27 src/$other.md medium"),
+		Entry("an argument list that is no YAML, from which Claude Code takes no name", reviewCommand, "---\narguments: [id\n---\n@src/$id.md\n", "4:1 src/$id.md medium"),
+		Entry("a backslash after a path that is there, which nobody has tried in Claude Code", reviewCommand, "Read @docs/a.md\\b.md\n", `1:6 docs/a.md\b.md medium`),
+		Entry("a missing file with an escaped space in its name", reviewCommand, "@docs/gone\\ x.md\n", "1:1 docs/gone x.md medium"),
 		Entry("a picture that is there", reviewCommand, "@./logo.png\n"),
 	)
 
@@ -83,15 +88,15 @@ var _ = Describe("A file that a Claude Code command or skill mentions with @, an
 		func(content, want string) {
 			Expect(brokenIn(runOnce(doctor.Input{FS: mentioning(reviewCommand, content)}))).To(Equal([]string{want}))
 		},
-		Entry("before a code span and a comment", "Run @docs/gone.md with `x` <!-- y -->\n", "1:5 docs/gone.md true"),
-		Entry("after a code span", "Run `x` @docs/gone.md\n", "1:9 docs/gone.md true"),
-		Entry("after a backtick that closes nothing", "Run `x @docs/gone.md\n", "1:8 docs/gone.md true"),
-		Entry("after a backtick with a backslash", "Run \\`x @docs/gone.md `\n", "1:9 docs/gone.md true"),
-		Entry("after a comment", "See <!-- x --> @docs/gone.md\n", "1:16 docs/gone.md true"),
-		Entry("after a comment that does not end", "See <!-- x @docs/gone.md\n", "1:12 docs/gone.md true"),
-		Entry("after a fenced block", "```\nx\n```\n@docs/gone.md\n", "4:1 docs/gone.md true"),
-		Entry("in a second line of a paragraph", "a\nb @docs/gone.md\n", "2:3 docs/gone.md true"),
-		Entry("in a quote", "> a\n> @docs/gone.md\n", "2:3 docs/gone.md true"),
+		Entry("before a code span and a comment", "Run @docs/gone.md with `x` <!-- y -->\n", "1:5 docs/gone.md medium"),
+		Entry("after a code span", "Run `x` @docs/gone.md\n", "1:9 docs/gone.md medium"),
+		Entry("after a backtick that closes nothing", "Run `x @docs/gone.md\n", "1:8 docs/gone.md medium"),
+		Entry("after a backtick with a backslash", "Run \\`x @docs/gone.md `\n", "1:9 docs/gone.md medium"),
+		Entry("after a comment", "See <!-- x --> @docs/gone.md\n", "1:16 docs/gone.md medium"),
+		Entry("after a comment that does not end", "See <!-- x @docs/gone.md\n", "1:12 docs/gone.md medium"),
+		Entry("after a fenced block", "```\nx\n```\n@docs/gone.md\n", "4:1 docs/gone.md medium"),
+		Entry("in a second line of a paragraph", "a\nb @docs/gone.md\n", "2:3 docs/gone.md medium"),
+		Entry("in a quote", "> a\n> @docs/gone.md\n", "2:3 docs/gone.md medium"),
 	)
 
 	DescribeTable("names a file that is beside the command or skill, where Claude Code does not look, and says where to write the path from",
@@ -104,21 +109,22 @@ var _ = Describe("A file that a Claude Code command or skill mentions with @, an
 			Expect(brokenIn(report)).To(Equal([]string{want}))
 			Expect(findingsOf(report, brokenMention)[0].Remediation).To(Equal("Claude Code reads this path from the folder the session starts in; write it from the repository's root."))
 		},
-		Entry("a skill's own file", ".claude/skills/pdf/SKILL.md", ".claude/skills/pdf/forms.md", "Read @forms.md\n", "1:6 forms.md true"),
-		Entry("a script, which would pass for a package elsewhere", ".claude/skills/pdf/SKILL.md", ".claude/skills/pdf/scripts/fill.py", "Run @scripts/fill.py\n", "1:5 scripts/fill.py true"),
-		Entry("a name with no extension", ".claude/skills/pdf/SKILL.md", ".claude/skills/pdf/LICENSE", "See @LICENSE\n", "1:5 LICENSE true"),
-		Entry("a path up from a command's folder", ".claude/commands/git/x.md", "docs/b.md", "@../../../docs/b.md\n", "1:1 ../../../docs/b.md true"),
+		Entry("a skill's own file", ".claude/skills/pdf/SKILL.md", ".claude/skills/pdf/forms.md", "Read @forms.md\n", "1:6 forms.md high"),
+		Entry("a script, which would pass for a package elsewhere", ".claude/skills/pdf/SKILL.md", ".claude/skills/pdf/scripts/fill.py", "Run @scripts/fill.py\n", "1:5 scripts/fill.py high"),
+		Entry("a name with no extension", ".claude/skills/pdf/SKILL.md", ".claude/skills/pdf/LICENSE", "See @LICENSE\n", "1:5 LICENSE high"),
+		Entry("a path up from a command's folder", ".claude/commands/git/x.md", "docs/b.md", "@../../../docs/b.md\n", "1:1 ../../../docs/b.md high"),
 	)
 
 	It("says what is wrong, how to fix it, and that a name may be no file", func() {
 		found := findingsOf(runOnce(doctor.Input{FS: mentioning(reviewCommand, "See @docs/gone.md, @docs\\a.md, @acme/chart.js\n")}), brokenMention)
 
 		Expect(found).To(HaveLen(3))
-		missing, backslash, soft := found[0], found[1], found[2]
-		Expect([]any{missing.Path, missing.Severity, missing.Confidence, missing.Basis, missing.Evidence.Text}).To(Equal([]any{reviewCommand, doctor.SeverityHigh, doctor.ConfidenceHigh, doctor.BasisDeterministic, "@docs/gone.md,"}))
-		Expect(missing.Problem).To(HavePrefix("This @ mention names a file that does not exist in the repository"))
+		backslash, missing, soft := found[0], found[1], found[2]
+		Expect([]any{missing.Path, missing.Severity, missing.Confidence, missing.Basis, missing.Evidence.Text}).To(Equal([]any{reviewCommand, doctor.SeverityMedium, doctor.ConfidenceMedium, doctor.BasisHeuristic, "@docs/gone.md"}))
+		Expect(missing.Problem).To(HavePrefix("This @ mention names a file that is not in the repository"))
 		Expect(missing.Remediation).To(ContainSubstring("from the repository's root"))
 		Expect(backslash.Problem).To(ContainSubstring("backslash"))
+		Expect([]any{backslash.Severity, backslash.Confidence, backslash.Basis}).To(Equal([]any{doctor.SeverityHigh, doctor.ConfidenceHigh, doctor.BasisDeterministic}))
 		Expect([]any{soft.Severity, soft.Confidence, soft.Basis}).To(Equal([]any{doctor.SeverityLow, doctor.ConfidenceLow, doctor.BasisHeuristic}))
 		Expect(soft.Remediation).To(HavePrefix("Doctor cannot tell"))
 	})
@@ -133,8 +139,8 @@ var _ = Describe("A file that a Claude Code command or skill mentions with @, an
 			Expect(brokenIn(report)).To(Equal(append([]string{}, want...)))
 			Expect(report.Complete).To(BeTrue())
 		},
-		Entry("whose file is there from the root", "Read @/docs/a.md\n", "1:6 /docs/a.md false"),
-		Entry("whose file is there from another folder", "Read @/ui/b.tsx\n", "1:6 /ui/b.tsx false"),
+		Entry("whose file is there from the root", "Read @/docs/a.md\n", "1:6 /docs/a.md low"),
+		Entry("whose file is there from another folder", "Read @/ui/b.tsx\n", "1:6 /ui/b.tsx low"),
 		Entry("in code", "Read ` @/docs/a.md `\n"),
 		Entry("with no extension", "Import from @/components or @/lib\n"),
 	)
@@ -196,7 +202,7 @@ var _ = Describe("A file that a Claude Code command or skill mentions with @, an
 		found := findingsOf(runOnce(doctor.Input{FS: mentioning(reviewCommand, "@docs/gone\\ x.md\n")}), brokenMention)
 
 		Expect(found).To(HaveLen(1))
-		Expect(found[0].Problem).To(HavePrefix("This @ mention names a file that does not exist"))
+		Expect(found[0].Problem).To(HavePrefix("This @ mention names a file that is not in the repository"))
 	})
 
 	It("reads a command that a memory file imports both ways: its imports from its folder, its mentions from the root", func() {
@@ -212,14 +218,14 @@ var _ = Describe("A file that a Claude Code command or skill mentions with @, an
 
 		report := runOnce(doctor.Input{FS: tree, Limits: doctor.Limits{MaxEdges: 2}})
 
-		Expect(brokenIn(report)).To(Equal([]string{"1:1 gone.md true"}))
+		Expect(brokenIn(report)).To(Equal([]string{"1:1 gone.md medium"}))
 		expectNotices(report, limitReached(reviewCommand, "max_edges", 2))
 	})
 
 	It("keeps the first in the file up to max_findings_per_rule, a path alias among them", func() {
 		report := runOnce(doctor.Input{FS: mentioning(reviewCommand, "@/docs/a.md @docs/gone.md\n"), Limits: doctor.Limits{MaxFindingsPerRule: 1}})
 
-		Expect(brokenIn(report)).To(Equal([]string{"1:1 /docs/a.md false"}))
+		Expect(brokenIn(report)).To(Equal([]string{"1:1 /docs/a.md low"}))
 	})
 
 	It("keeps the first findings up to max_findings_per_rule, and counts the rest", func() {
@@ -227,7 +233,7 @@ var _ = Describe("A file that a Claude Code command or skill mentions with @, an
 
 		report := runOnce(doctor.Input{FS: tree, Limits: doctor.Limits{MaxFindingsPerRule: 1}})
 
-		Expect(brokenIn(report)).To(Equal([]string{"1:1 gone.md true"}))
+		Expect(brokenIn(report)).To(Equal([]string{"1:1 gone.md medium"}))
 		Expect(report.Notices).To(Equal([]doctor.Notice{notice(doctor.NoticeLimitReached, ".", true, doctor.NoticeDetail{Limit: "max_findings_per_rule", Value: 1, RuleID: brokenMention, Count: 2})}))
 	})
 
@@ -247,7 +253,7 @@ var _ = Describe("A file that a Claude Code command or skill mentions with @, an
 
 		report := runOnce(doctor.Input{FS: tree})
 
-		Expect(brokenIn(report)).To(Equal([]string{"1:12 docs/gone.md true"}))
+		Expect(brokenIn(report)).To(Equal([]string{"1:12 docs/gone.md medium"}))
 		Expect(report.Notices).To(BeEmpty())
 	})
 

@@ -25,10 +25,8 @@ func readsFile(spec doctor.SpecData, criterion doctor.SpecCriterion, path string
 	var args struct {
 		InstructionFormats []string `json:"instruction_formats"`
 		Key                string   `json:"key"`
-		Files              []struct {
-			Below  string `json:"below"`
-			Suffix string `json:"suffix"`
-		} `json:"files"`
+		Commands           string   `json:"commands"`
+		Skills             string   `json:"skills"`
 	}
 	Expect(json.Unmarshal(criterion.CheckArgs, &args)).To(Succeed())
 	isRule := strings.Contains("/"+path, "/.claude/rules/")
@@ -41,11 +39,8 @@ func readsFile(spec doctor.SpecData, criterion doctor.SpecCriterion, path string
 		name := path[strings.LastIndex(path, "/")+1:]
 		return isRule || slices.Contains([]string{"CLAUDE.md", "CLAUDE.local.md", "AGENTS.md"}, name)
 	case "inventory.brokenMention":
-		for _, files := range args.Files {
-			if strings.HasPrefix(path, files.Below+"/") && strings.HasSuffix(path, files.Suffix) {
-				return true
-			}
-		}
+		_, skill, isInSkills := strings.Cut("/"+path, "/"+args.Skills+"/")
+		return strings.HasPrefix(path, args.Commands+"/") || isInSkills && strings.HasSuffix(skill, "/SKILL.md") && strings.Count(skill, "/") == 1
 	}
 	return false
 }

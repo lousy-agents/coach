@@ -223,6 +223,14 @@ var _ = Describe("What doctor takes for granted about a coding agent (consensus 
 		Expect(report.IncompleteCauses).To(BeEmpty())
 	})
 
+	It("keeps such a notice from marking a run incomplete that is so for a reason of its own", func() {
+		report := runOnce(doctor.Input{FS: fstest.MapFS{
+			sharedSettings: settingsWithMore("**/old/CLAUDE.md"), "old/CLAUDE.md": file("Text.\n"), "CLAUDE.md": file("@~/notes.md\n")}})
+
+		Expect(unverifiedIn(report)).To(HaveEach(HaveField("Incomplete", false)))
+		Expect(report.IncompleteCauses).To(ConsistOf(HaveField("Code", doctor.NoticeImportOutsideRoot)))
+	})
+
 	It("gives them after the notices of the import checks, and works a second reading out without opening a file twice", func() {
 		fsys := newImportRecordingFS(fstest.MapFS{
 			sharedSettings: settingsWithMore("**/app/old/CLAUDE.md", "**/old/CLAUDE.md"), "old/CLAUDE.md": file("@../docs/a.md\n"), "docs/a.md": file("@./gone.md\n"), "AGENTS.md": file("@docs/a.md\n"),

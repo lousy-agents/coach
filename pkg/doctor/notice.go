@@ -35,8 +35,7 @@ type NoticeDetail struct {
 	Line   int `json:"line,omitempty"`
 	Column int `json:"column,omitempty"`
 	// RuleID names the custom rule a check-failed notice is about, or the rule a max_findings_per_rule limit-reached one
-	// is, under the key
-	// a finding uses, rule_id, so a caller can join the two.
+	// is, under the key a finding uses, rule_id, so a caller can join the two.
 	RuleID string `json:"rule_id,omitempty"`
 	// Fields names, in byte order, the finding fields whose clause of the custom-finding contract a custom rule's
 	// left-out findings broke, on a check-failed notice with reason invalid_finding: basis, confidence, path,
@@ -118,22 +117,22 @@ const (
 	// NoticeLimitReached marks where a limit cut the run off. Its detail names the limit and its value; for
 	// max_findings_per_rule, at ".", it also names the rule and counts the findings left out.
 	NoticeLimitReached NoticeCode = "limit-reached"
-	// NoticeCheckFailed marks a check that could not decide its result. Reasons unsupported_pattern and too_long: the path is .claude/settings.json, whose claudeMdExcludes the run could not
-	// apply, in part or at all, and detail.count is how many patterns it does not know, or how many there are. Reasons
-	// rule_error, rule_panicked and invalid_finding: the path is ".", and detail.rule_id names the custom rule whose Check
-	// returned an error, panicked, or returned findings that break the finding contract, which detail.count counts and
-	// detail.fields names and the report leaves out.
+	// NoticeCheckFailed marks a check that could not decide its result. Reasons unsupported_pattern and too_long: the
+	// path is .claude/settings.json, whose claudeMdExcludes the run could not apply, in part or at all, and detail.count
+	// is how many patterns it does not know, or how many there are. Reasons rule_error, rule_panicked and
+	// invalid_finding: the path is ".", and detail.rule_id names the custom rule whose Check returned an error, panicked,
+	// or returned findings that break the finding contract, which detail.count counts and detail.fields names and the
+	// report leaves out.
 	NoticeCheckFailed NoticeCode = "check-failed"
 	// NoticeInvalidUTF8 marks an agent file whose content is not valid UTF-8. The run still reads it, and replaces
 	// each invalid byte with U+FFFD only in the strings it copies into the report, so the notice does not mark the run
 	// incomplete. Its detail places the first invalid byte.
 	NoticeInvalidUTF8 NoticeCode = "invalid-utf8"
-	// NoticeFrontmatterUnparsed marks an agent file whose frontmatter holds a key that the run looks for, and from which it
-	// could not read any (docs/doctor/spec.md, "Frontmatter"), so the notice marks the run incomplete. Its detail places the
-	// first such key and says how to fix the file. Reasons: invalid_yaml, not_a_mapping, too_long, too_many_aliases,
-	// too_deep, leading_comma, unsupported_yaml. Where the agent is known to read no key either, a rule or a Copilot
-	// instruction file gets a
-	// finding instead.
+	// NoticeFrontmatterUnparsed marks an agent file whose frontmatter holds a key that the run looks for, and from which
+	// it could not read any (docs/doctor/spec.md, "Frontmatter"), so the notice marks the run incomplete. Its detail
+	// places the first such key and says how to fix the file. Reasons: invalid_yaml, not_a_mapping, too_long,
+	// too_many_aliases, too_deep, leading_comma, unsupported_yaml. Where the agent is known to read no key either, a rule
+	// or a Copilot instruction file gets a finding instead.
 	NoticeFrontmatterUnparsed NoticeCode = "frontmatter-unparsed"
 	// NoticeHarnessBehaviorUnverified marks a place in this repository where what a coding agent does is not known, and the
 	// run goes by an assumption, which the detail names. The run also works out what follows if the assumption is wrong, and

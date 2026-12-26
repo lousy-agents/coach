@@ -7,7 +7,9 @@ import "slices"
 type folderSearch struct {
 	steps matchSteps
 	tick  func() bool
-	seen  map[string]bool
+	// now and then are the sets each step of the search works in.
+	now, then *stepSet
+	seen      map[string]bool
 	// queue holds the sets still to go on from, each reached inside a name or at the / before one.
 	queue []folderSteps
 	found [][]int
@@ -18,13 +20,16 @@ type folderSteps struct {
 	inName bool
 }
 
-// folders returns the sets, in the order the search finds them. It stops when tick reports false.
-func (m matchSteps) folders(tick func() bool) [][]int {
-	search := folderSearch{steps: m, tick: tick, seen: map[string]bool{}}
+// folders returns the sets, in the order the search finds them. ok is false when tick ended the search.
+func (m matchSteps) folders(tick func() bool) (found [][]int, ok bool) {
+	search := folderSearch{steps: m, tick: tick, now: newStepSet(len(m.steps)), then: newStepSet(len(m.steps)), seen: map[string]bool{}}
 	start := newStepSet(len(m.steps))
 	m.enter(start, m.start)
 	search.goOn('/', start.list)
-	for len(search.queue) > 0 && tick() {
+	for len(search.queue) > 0 {
+		if !tick() {
+			return nil, false
+		}
 		next := search.queue[0]
 		search.queue = search.queue[1:]
 		if next.inName {
@@ -34,17 +39,17 @@ func (m matchSteps) folders(tick func() bool) [][]int {
 			search.goOn(char, next.at)
 		}
 	}
-	return search.found
+	return search.found, tick()
 }
 
 // goOn takes char from the steps in at, and keeps where that leads when it is new. A set reached inside a name is also
 // one the folder's path may end at.
 func (s *folderSearch) goOn(char rune, at []int) {
-	now, then := newStepSet(len(s.steps.steps)), newStepSet(len(s.steps.steps))
-	now.list = at
-	s.steps.take(char, now, then, s.tick)
-	slices.Sort(then.list)
-	next := folderSteps{at: then.list, inName: char != '/'}
+	s.now.list = append(s.now.list[:0], at...)
+	s.then.clear()
+	s.steps.take(char, s.now, s.then, s.tick)
+	slices.Sort(s.then.list)
+	next := folderSteps{at: slices.Clone(s.then.list), inName: char != '/'}
 	key := []byte{0}
 	if next.inName {
 		key[0] = 1
@@ -62,23 +67,4 @@ func (s *folderSearch) goOn(char rune, at []int) {
 	if len(next.at) > 0 || !next.inName {
 		s.queue = append(s.queue, next)
 	}
-}
-
-// nameCharacters returns one character of a name for each different way the steps in at can go on: those they name, and the
-// first in and the first after each range. The NUL stands for those that none names, since no name in a pattern holds one.
-func (m matchSteps) nameCharacters(at []int) []rune {
-	characters := []rune{0}
-	for _, step := range at {
-		switch part := m.steps[step].part; {
-		case m.steps[step].kind != stepMatch:
-		case part.kind == partRune:
-			characters = append(characters, part.char)
-		case part.kind == partClass:
-			for _, each := range part.class.ranges {
-				characters = append(characters, each[0], each[1]+1)
-			}
-		}
-	}
-	slices.Sort(characters)
-	return slices.DeleteFunc(slices.Compact(characters), func(char rune) bool { return char == '/' })
 }

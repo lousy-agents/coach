@@ -55,6 +55,8 @@ var _ = Describe("which files Claude Code 2.1.358 loaded for the @ mentions in a
 		"command missing: both places": {"docs/gone.md"}, "skill missing: both places": {"docs/gone.md"},
 		"command: only beside it": {"docs/x.md", "x.md"}, "skill: only beside it": {"docs/x.md", "x.md"},
 		"backslash between folders": {`docs\x.md`}, "escaped space": {"docs/s p.md"},
+		"parenthesis": {"docs/x.md", "r.md"}, "bold": {"r.md"}, "letters after the path": {"r.md's"}, "lines": {"src/a.ts:1-2"},
+		"a $ that is no argument": {"docs/$x.md"},
 	}
 	// differs are the rows whose mentions doctor does not decide, or decides for another session, each with the reason.
 	differs := map[string]string{
@@ -63,9 +65,6 @@ var _ = Describe("which files Claude Code 2.1.358 loaded for the @ mentions in a
 		"$ARGUMENTS in the path":             "Claude Code fills in what the person types",
 		"$0 in the path":                     "Claude Code fills in what the person types",
 		"a named argument in the path":       "Claude Code fills in what the person types",
-		"${CLAUDE_SKILL_DIR}":                "doctor does not fill in the skill's folder",
-		"${CLAUDE_PROJECT_DIR}":              "doctor does not fill in the project's folder",
-		"path in double quotes":              "doctor does not read a path in double quotes",
 	}
 	// inCode are the rows whose mention stands in code or a comment, where doctor takes a missing file for an example.
 	inCode := []string{"command code: both places", "skill code: both places", "fence", "indented code", "html comment"}

@@ -50,9 +50,16 @@ func codeAndComments(text []byte, charge func(int) bool) []byteRange {
 	return found
 }
 
-func (p plainText) holds(at int) bool { return holdsByte(p.lines, at) && !holdsByte(p.skips, at) }
+func (p plainText) holds(at int) bool {
+	_, isLine := rangeAt(p.lines, at)
+	_, isSkip := rangeAt(p.skips, at)
+	return isLine && !isSkip
+}
 
-func holdsByte(ranges []byteRange, at int) bool {
+func rangeAt(ranges []byteRange, at int) (byteRange, bool) {
 	next, _ := slices.BinarySearchFunc(ranges, at, func(each byteRange, at int) int { return cmp.Compare(each.end, at+1) })
-	return next < len(ranges) && ranges[next].start <= at
+	if next == len(ranges) || ranges[next].start > at {
+		return byteRange{}, false
+	}
+	return ranges[next], true
 }

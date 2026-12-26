@@ -1,0 +1,21 @@
+{
+  "description": "A path in double quotes may hold spaces. The first is there, and the second is not (review of coach pull request 1481, M4; Claude Code 2.1.358; #1427).",
+  "min_spec_version": "0.12.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/commands/review.md",
+      "content": "@\"docs/my notes.md\"\n@\"docs/no notes.md\"\n"
+    },
+    {
+      "path": "CLAUDE.md",
+      "content": "Read this.\n"
+    },
+    {
+      "path": "docs/my notes.md",
+      "content": "Text.\n"
+    }
+  ]
+}

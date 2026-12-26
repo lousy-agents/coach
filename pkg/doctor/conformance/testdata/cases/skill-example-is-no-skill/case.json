@@ -1,0 +1,25 @@
+{
+  "description": "Only .claude/skills/<name>/SKILL.md, with exactly one folder between, is a skill. Claude Code knows neither of these, so their mentions give nothing (review of coach pull request 1481, M3; Claude Code 2.1.358; #1427).",
+  "min_spec_version": "0.12.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/skills/writer/examples/pdf/SKILL.md",
+      "content": "@docs/gone.md\n"
+    },
+    {
+      "path": ".claude/skills/writer/SKILL.md",
+      "content": "Write skills.\n"
+    },
+    {
+      "path": ".claude/skills/office/xlsx/SKILL.md",
+      "content": "@docs/gone.md\n"
+    },
+    {
+      "path": "CLAUDE.md",
+      "content": "Read this.\n"
+    }
+  ]
+}

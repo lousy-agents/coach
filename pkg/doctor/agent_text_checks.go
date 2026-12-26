@@ -24,7 +24,7 @@ func (w *walker) checkReadText(file walkedFile, text agentText) {
 	if isMarkdownPath(path) {
 		w.recordFrontmatter(file, text)
 	}
-	if w.spec.isMentionFile(path) {
+	if w.mentions.paths[path] {
 		w.mentions.note(file, text.mentions)
 	}
 }

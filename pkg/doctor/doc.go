@@ -27,16 +27,17 @@
 // blocking, which means that they are meant to fail a build or stop an agent:
 //
 //   - [doctor/malformed-claude-import]: a Claude Code @import that loads nothing: the file does not exist, or a backslash
-//     or punctuation after the path keeps Claude Code from finding it. A name that may be a package, a path alias or
-//     code gets a finding of low severity that does not block. Blocking.
+//     or punctuation after the path keeps Claude Code from finding it. Blocking, except for a name that may be a package,
+//     a path alias or code.
 //   - [doctor/unread-claude-import]: an @import of a folder, of a file that Claude Code does not load as text, or of one
 //     that is too large or cannot be read.
 //   - [doctor/external-claude-import]: an @import of a file outside the repository.
 //   - [doctor/too-deep-claude-import]: an @import past the four levels that Claude Code follows. Blocking.
 //   - [doctor/shadowed-claude-import]: an @import of a file that is there, but that Claude Code takes for loaded already
 //     although it is not. Blocking.
-//   - [doctor/broken-claude-mention]: an @ mention in a Claude Code command or skill that loads nothing. One of a name that
-//     may be a package, a path alias or code gets a finding of low severity that does not block. Blocking.
+//   - [doctor/broken-claude-mention]: an @ mention in a Claude Code command or skill that loads nothing: no file
+//     has the path, or the way it is written keeps Claude Code from finding the file. Blocking, except for a file that is
+//     nowhere, since the text may mean to create it, and for text around the mention that keeps Claude Code from it.
 //   - [doctor/missing-claude-md]: the repository uses Claude Code and gives it no instructions.
 //   - [doctor/missing-copilot-instructions]: the repository uses GitHub Copilot and has no
 //     .github/copilot-instructions.md.

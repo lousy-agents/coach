@@ -37,8 +37,7 @@ func (w *walker) noticeIgnoredSettings(target importTarget) {
 }
 
 // settingsExcludes reads the settings file at real, and keeps what it read for the file's own check and for an import of
-// it. That check reports
-// one it cannot read, unless the walk left the file out.
+// it. That check reports one it cannot read, unless the walk left the file out.
 func (w *walker) settingsExcludes(real string, ignored bool) settingsExcludes {
 	var content []byte
 	var err error

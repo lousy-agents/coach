@@ -10,7 +10,7 @@ import (
 // fileKinds are the kinds of agent file the spec data knows, by name, each with the path of a file of that kind: every
 // catalog location, every nested instruction file, a package's own rule, and what only a harness's indicator claims.
 func fileKinds(spec doctor.SpecData) map[string]string {
-	kinds := map[string]string{"rule-nested-claude": "pkg/.claude/rules/team.md", "output-style-claude": ".claude/output-styles/terse.md"}
+	kinds := map[string]string{"rule-nested-claude": "pkg/.claude/rules/team.md", "skill-nested-claude": "pkg/.claude/skills/pdf/SKILL.md", "output-style-claude": ".claude/output-styles/terse.md"}
 	for _, location := range spec.Catalog.Locations {
 		kinds[location.ID] = fileAt(location)
 	}
