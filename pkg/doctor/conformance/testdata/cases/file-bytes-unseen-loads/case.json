@@ -1,0 +1,68 @@
+{
+  "description": "The tree of entry-limit-all-loads-seen, with max_file_bytes set to 48, which only zz/CLAUDE.md is over. The run does not read it, and it may load docs/5.md, docs/shared.md and docs/style.md, as it does here. So the import past the last hop, the one in pkg/api/AGENTS.md of a file that Claude Code took for loaded, and the one with text after it only warn, and each finding says that doctor did not see everything. The walk saw every command, so the command's mention blocks (scored council round 40; review of coach PR 1514).",
+  "min_spec_version": "0.18.0",
+  "input": {
+    "list_files": true,
+    "limits": {
+      "max_file_bytes": 48
+    }
+  },
+  "files": [
+    {
+      "path": "docs/CLAUDE.md",
+      "content": "@1.md\nSee @style.md's rules.\n"
+    },
+    {
+      "path": "docs/1.md",
+      "content": "@2.md\n"
+    },
+    {
+      "path": "docs/2.md",
+      "content": "@3.md\n"
+    },
+    {
+      "path": "docs/3.md",
+      "content": "@4.md\n"
+    },
+    {
+      "path": "docs/4.md",
+      "content": "@5.md\n"
+    },
+    {
+      "path": "docs/5.md",
+      "content": "Five hops below docs/CLAUDE.md.\n"
+    },
+    {
+      "path": "docs/shared.md",
+      "content": "Shared.\n"
+    },
+    {
+      "path": "docs/style.md",
+      "content": "Style.\n"
+    },
+    {
+      "path": ".claude/commands/plan.md",
+      "content": "Read @notes.txt first.\n"
+    },
+    {
+      "path": ".claude/commands/notes.txt",
+      "content": "Notes.\n"
+    },
+    {
+      "path": "pkg/CLAUDE.md",
+      "content": "It stands in for the AGENTS.md beside it.\n"
+    },
+    {
+      "path": "pkg/AGENTS.md",
+      "content": "@../docs/shared.md\n"
+    },
+    {
+      "path": "pkg/api/AGENTS.md",
+      "content": "@../../docs/shared.md\n"
+    },
+    {
+      "path": "zz/CLAUDE.md",
+      "content": "@../docs/4.md\n@../docs/shared.md\n@../docs/style.md\n"
+    }
+  ]
+}

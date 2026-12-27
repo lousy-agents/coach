@@ -22,9 +22,9 @@ var _ = Describe("The heap a run holds for an @ after another character (third l
 
 		report := runOnce(doctor.Input{FS: tree})
 
-		Expect(report.Facts.Edges).To(HaveLen(256))
+		Expect(report.Facts.Edges).To(HaveLen(1_000))
 		Expect(tree.inUse).To(BeNumerically(">", 0))
-		Expect(tree.inUse - min(tree.inUse, before)).To(BeNumerically("<", 8<<20))
+		Expect(tree.inUse - min(tree.inUse, before)).To(BeNumerically("<", 16<<20))
 	},
 		Entry("in a plain tree", "\"@../../d/b%02d.md\"\n", nil),
 		Entry("in HTML blocks (#1468)", "<b>\n@../../d/b%02d.md\n\n", nil),

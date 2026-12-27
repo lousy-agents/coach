@@ -177,11 +177,11 @@ var _ = Describe("the conformance runner", func() {
 	When("the library's spec_version is older than the case's min_spec_version", func() {
 		It("fails, naming both versions, rather than reporting a diff", func() {
 			caseDir := plantCase(casesRoot, "future", map[string]string{
-				"case.json":      `{"description": "x", "min_spec_version": "0.18.0"}`,
+				"case.json":      `{"description": "x", "min_spec_version": "0.19.0"}`,
 				"repo/CLAUDE.md": "# Rules\n", "expected.json": memoryTreeReport,
 			})
 
-			expectCaseRejected(caseDir, `case "future" needs spec_version 0.18.0 or later, and the library reports 0.17.0`)
+			expectCaseRejected(caseDir, `case "future" needs spec_version 0.19.0 or later, and the library reports 0.18.0`)
 		})
 	})
 
@@ -215,7 +215,7 @@ var _ = Describe("the conformance runner", func() {
 			caseDir := plantCase(casesRoot, "limits", map[string]string{
 				"case.json":      `{"description": "x", "min_spec_version": "0.1.0", "input": {"limits": {"max_edges": 3}}}`,
 				"repo/CLAUDE.md": "# Rules\n",
-				"expected.json":  strings.Replace(memoryTreeReport, `"max_edges": 256`, `"max_edges": 3`, 1),
+				"expected.json":  strings.Replace(memoryTreeReport, `"max_edges": 1000`, `"max_edges": 3`, 1),
 			})
 
 			expectCasePasses(caseDir, stageNameMapFS)

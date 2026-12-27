@@ -25,5 +25,5 @@ func (w *walker) readIgnoreFile(real string) (ignoreFile, bool) {
 		return ignoreFile{real: real, problem: Notice{Code: NoticeLimitReached, Detail: detail}, overBudget: true}, true
 	}
 	w.ignoreBytes += int64(len(content))
-	return ignoreFile{real: real, rules: parseIgnoreFile(content, w.step)}, true
+	return ignoreFile{real: real, rules: parseIgnoreFile(real, content, w.step)}, true
 }

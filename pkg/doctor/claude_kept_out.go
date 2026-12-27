@@ -14,13 +14,30 @@ func (w *walker) goThroughKeptOut(loads claudeLoads, candidates []walkedFile) {
 		}
 	}
 	closed := loads.closedFolders(candidates)
+	w.imports.mayKeepOut = loads.foldersThatMayKeepOut(above)
 	w.imports.pastKeptOut = true
 	for _, file := range candidates {
 		dir, isAgents := agentsFolder(file.path)
-		if !isAgents || !closed[dir] || !above[dir] || w.isExcludedMemory(file) {
+		if !isAgents || !above[dir] || w.isExcludedMemory(file) {
+			continue
+		}
+		w.imports.mayKeepOut[dir] = w.imports.mayKeepOut[dir] || loads.holdsMemory(dir)
+		if !closed[dir] {
 			continue
 		}
 		w.imports.keptOut = append(w.imports.keptOut, file)
 		w.imports.reach(file.path, file.real, 0)
 	}
+}
+
+// foldersThatMayKeepOut returns those of folders that may hold an AGENTS.md which Claude Code goes through and leaves out,
+// though the walk saw none there.
+func (c claudeLoads) foldersThatMayKeepOut(folders map[string]bool) map[string]bool {
+	may := map[string]bool{}
+	for dir := range folders {
+		if c.cannotList(dir) {
+			may[dir] = true
+		}
+	}
+	return may
 }

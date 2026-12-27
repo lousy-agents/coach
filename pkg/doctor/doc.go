@@ -14,10 +14,14 @@
 //		return err
 //	}
 //	defer repository.Close()
+//	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+//	defer cancel()
 //	report, err := doctor.Run(ctx, doctor.Input{FS: repository})
 //
 // Run needs no configuration, no git binary and no network. It reads only the file system you pass: no environment
-// variable, home folder, git config or clock. So the same files give the same report on every machine. osfs keeps every
+// variable, home folder, git config or clock. So the same files give the same report on every machine. Having no clock, it
+// can't stop itself after a time either, so always pass a context with a deadline. Without one, only the counts in [Limits]
+// end a run, and how long those take depends on the machine. osfs keeps every
 // read inside the folder you open, even when the repository holds symbolic links that lead out of it. Use it for a
 // checkout you do not trust; [os.DirFS] follows such links.
 //
@@ -32,9 +36,10 @@
 //   - [doctor/unread-claude-import]: an @import of a folder, of a file that Claude Code does not load as text, or of one
 //     that is too large or cannot be read.
 //   - [doctor/external-claude-import]: an @import of a file outside the repository.
-//   - [doctor/too-deep-claude-import]: an @import past the four levels that Claude Code follows. Blocking.
+//   - [doctor/too-deep-claude-import]: an @import past the four levels that Claude Code follows. Blocking, except for
+//     one that a file which the run could not read may lead to by a shorter way.
 //   - [doctor/shadowed-claude-import]: an @import of a file that is there, but that Claude Code takes for loaded already
-//     although it is not. Blocking.
+//     although it is not. Blocking, except for one that such a file may import.
 //   - [doctor/broken-claude-mention]: an @ mention in a Claude Code command or skill that loads nothing: no file
 //     has the path, or the way it is written keeps Claude Code from finding the file. Blocking, except for a file that is
 //     nowhere, since the text may mean to create it, and for text around the mention that keeps Claude Code from it.

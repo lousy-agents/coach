@@ -33,7 +33,11 @@ func (w *walker) summarize(view folderView, cut string) (folderSummary, bool) {
 	w.work += len(entries)
 	summary := folderSummary{decides: d.malformed && !d.walked}
 	for _, e := range entries {
-		if pruned, agent := w.searchPrunes(own, view, e); pruned {
+		pruned, agent := w.searchPrunes(own, view, e, cut)
+		if w.stopped {
+			return folderSummary{}, false
+		}
+		if pruned {
 			summary.decides = summary.decides || agent
 			continue
 		}

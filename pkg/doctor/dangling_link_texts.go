@@ -17,6 +17,10 @@ var danglingTexts = map[danglingCause]findingText{
 		problem:     " Git ignores what the link leads to, so a clone has it only where someone puts it there.",
 		remediation: "Create the ignored file or folder, or point the link at one that git tracks.",
 	},
+	causeOfLinkUndecided: {
+		problem:     " Doctor could not tell whether git ignores the link or what it leads to, and a notice in this report says why.",
+		remediation: "Check with `git check-ignore`. If git ignores what the link leads to, create it, or point the link at a file or folder that git tracks. Otherwise make the link lead to what it was meant for. If that is gone for good, remove the link.",
+	},
 	causeLeadsIntoSubmodule: {
 		problem:     " The link leads into a git submodule that is not checked out: its folder is empty or not there.",
 		remediation: checkOutRemediation + "make the link lead to a file outside it.",

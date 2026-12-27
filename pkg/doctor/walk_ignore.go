@@ -19,14 +19,14 @@ type ignoreState struct {
 	onVerdict func(path string, isDir, ignored bool)
 }
 
-func newIgnoreState(in IgnoreInput, step func() bool) ignoreState {
+func newIgnoreState(in IgnoreInput, step func() bool, spend func(*ignoreSource, int) bool) ignoreState {
 	switch {
 	case in.Disable:
 		return ignoreState{mode: ignoreOff}
 	case in.Matcher != nil:
 		return ignoreState{mode: ignoreCaller, caller: in.Matcher}
 	}
-	return ignoreState{builtin: newBuiltinIgnore(in, step)}
+	return ignoreState{builtin: newBuiltinIgnore(in, step, spend)}
 }
 
 // framesInside returns the ignore frames that apply to the entries of dir: those of the folders above it and, with the
@@ -81,7 +81,8 @@ func (w *walker) ignored(frames ignoreFrames, path string, isDir bool) bool {
 	case ignoreCaller:
 		verdict = w.callerIgnored(path, isDir)
 	default:
-		verdict = w.ignore.builtin.ignored(frames, path, isDir, w.step)
+		verdict = w.ignore.builtin.ignored(frames, path, isDir)
+		w.noteIgnoreSpent(folderOf(path))
 	}
 	if w.ignore.onVerdict != nil && !w.stopped {
 		w.ignore.onVerdict(path, isDir, verdict)

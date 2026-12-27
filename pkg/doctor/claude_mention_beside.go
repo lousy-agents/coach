@@ -11,6 +11,8 @@ const (
 	// besideCommand is a command or skill, which the text likely names for its own sake, or by the name of a file that it
 	// makes, as in "Write the plan to @plan.md" in plan.md.
 	besideCommand
+	// besideUndecided is a file that may be one, where a limit stopped the run before it saw every command and skill.
+	besideUndecided
 )
 
 func (r *mentionReader) beside(name string) (besideKind, bool) {
@@ -22,6 +24,9 @@ func (r *mentionReader) beside(name string) (besideKind, bool) {
 	if _, isCommand := r.mentions.firstPaths[target.real]; isCommand || r.isUnnamedCommand(at, target.real) {
 		return besideCommand, true
 	}
+	if r.stopped {
+		return besideUndecided, true
+	}
 	return besideFile, true
 }
 
@@ -32,9 +37,14 @@ func (r *mentionReader) readBeside(token mentionToken, name string) (found, ok b
 		return false, true
 	}
 	beside, ok := r.beside(name)
-	if !ok || beside != besideFile {
-		return false, ok
+	return ok && r.noteBeside(beside, token), ok
+}
+
+// noteBeside notes a mention of what lies beside the command or skill, when it is a file that the text likely means to read.
+func (r *mentionReader) noteBeside(beside besideKind, token mentionToken) bool {
+	fault, isFile := map[besideKind]mentionFault{besideFile: mentionBeside, besideUndecided: mentionBesideUndecided}[beside]
+	if isFile {
+		r.note(fault, token, token.path)
 	}
-	r.note(mentionBeside, token, name)
-	return true, true
+	return isFile
 }

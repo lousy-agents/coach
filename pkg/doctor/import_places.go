@@ -9,7 +9,7 @@ import (
 // in a file no way meets, which Claude Code never reads.
 func (w *walker) placeImports() {
 	order := w.orderImports()
-	placed := w.imports.edges[:0]
+	placed, doubt := w.imports.edges[:0], w.newLoadDoubt(order)
 	for _, edge := range w.imports.edges {
 		edge = w.withoutLoaded(edge, order)
 		switch hops := order.hops[w.imports.reached[edge.fromReal]]; {
@@ -17,7 +17,7 @@ func (w *walker) placeImports() {
 			w.noticeFailure(edge)
 		case edge.aside != "" && w.isLoaded(edge.aside, order):
 		case !edge.hidden || hops < order.maxHops && w.isLoaded(edge.fact.To, order):
-			placed = append(placed, w.placed(edge, order, hops))
+			placed = append(placed, w.placed(edge, order, hops).withDoubt(doubt))
 		}
 	}
 	placed = w.cutAsides(placed)

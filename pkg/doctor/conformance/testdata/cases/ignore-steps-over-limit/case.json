@@ -1,0 +1,29 @@
+{
+  "description": "The same tree with max_ignore_steps set to 10. The walk still takes in every file, and the steps run out in the checks, so the limit-reached notice is at . and marks the run incomplete, with detail.ignore_source naming the .gitignore. From there on doctor can't tell whether git ignores what is missing, so the import and the link only warn and say so (scored council rounds 39 and 40; #1510).",
+  "min_spec_version": "0.18.0",
+  "requires": [
+    "symlinks"
+  ],
+  "input": {
+    "list_files": true,
+    "limits": {
+      "max_ignore_steps": 10
+    }
+  },
+  "files": [
+    {
+      "path": ".gitignore",
+      "content": "mine.md\n"
+    },
+    {
+      "path": "CLAUDE.md",
+      "content": "@gone.md\n"
+    }
+  ],
+  "links": [
+    {
+      "path": ".claude/skills/s",
+      "target": "../../s"
+    }
+  ]
+}

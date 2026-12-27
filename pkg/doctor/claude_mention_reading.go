@@ -11,6 +11,8 @@ const (
 	mentionMissingBackslash
 	// mentionBeside: no file has it from the root, but one does from the folder of the command or skill.
 	mentionBeside
+	// mentionBesideUndecided is mentionBeside where the run cannot tell whether that file is a command or skill itself.
+	mentionBesideUndecided
 	// mentionBackslash: the path holds a backslash, and a file has it with a / there.
 	mentionBackslash
 	// mentionEscapedSpace: a backslash stands before a space in the path of a file.

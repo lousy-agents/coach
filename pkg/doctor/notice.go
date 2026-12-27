@@ -26,6 +26,9 @@ type NoticeDetail struct {
 	Limit string `json:"limit,omitempty"`
 	// Value is that limit's value.
 	Value int64 `json:"value,omitempty"`
+	// IgnoreSource names, on a limit-reached notice for max_ignore_steps, the ignore file whose patterns took the most steps:
+	// the path of a .gitignore, or info_exclude or global_excludes for content that the caller passed.
+	IgnoreSource string `json:"ignore_source,omitempty"`
 	// Count is how many entries a name-not-utf8 notice stands for, or how many of a rule's findings were left out, on a
 	// custom rule's check-failed notice with reason invalid_finding or any rule's max_findings_per_rule limit-reached notice.
 	Count int `json:"count,omitempty"`
@@ -270,7 +273,7 @@ func (n Notice) equal(other Notice) bool {
 }
 
 func (d NoticeDetail) equal(other NoticeDetail) bool {
-	return d.Reason == other.Reason && d.Limit == other.Limit && d.Value == other.Value && d.Count == other.Count &&
+	return d.Reason == other.Reason && d.Limit == other.Limit && d.Value == other.Value && d.IgnoreSource == other.IgnoreSource && d.Count == other.Count &&
 		d.Line == other.Line && d.Column == other.Column && d.RuleID == other.RuleID && d.Fix == other.Fix &&
 		d.HarnessLoads == other.HarnessLoads && d.NeedsApproval == other.NeedsApproval && d.Assumption == other.Assumption &&
 		d.Harness == other.Harness && d.HarnessVersion == other.HarnessVersion && slices.Equal(d.Fields, other.Fields) && slices.Equal(d.RuleIDs, other.RuleIDs)

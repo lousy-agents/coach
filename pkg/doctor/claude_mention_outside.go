@@ -10,8 +10,7 @@ func (r *mentionReader) readOutside(token mentionToken, name string, status Edge
 		switch beside, ok := r.beside(name); {
 		case !ok:
 			return false
-		case beside == besideFile:
-			r.note(mentionBeside, token, token.path)
+		case r.noteBeside(beside, token):
 			return true
 		case beside == besideCommand:
 			return r.readUnnamed(token, name, token.path)

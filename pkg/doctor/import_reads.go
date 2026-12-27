@@ -9,6 +9,7 @@ import (
 // it loads each one at. candidates are the files an agent may load, in path order.
 func (w *walker) reachLoadedFiles(candidates []walkedFile) claudeLoads {
 	loads := w.newClaudeLoads(candidates)
+	w.imports.hidesWays = loads.hidesWays
 	for _, file := range candidates {
 		if loads.loads(file.path) && w.err == nil {
 			w.loadByItself(file)

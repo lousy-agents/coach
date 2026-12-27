@@ -6,9 +6,9 @@ A Claude Code `@import` is too many levels down for Claude Code to load it.
 
 | | |
 | --- | --- |
-| Severity | `high` |
-| Blocking | yes |
-| Confidence | `high`, with basis `deterministic` |
+| Severity | `high`; `medium` when doctor did not see everything that Claude Code loads |
+| Blocking | yes; no when the severity is `medium` |
+| Confidence | `high`, with basis `deterministic`; `medium`, with basis `heuristic`, when the severity is `medium` |
 | Runs when | always |
 
 ## What it checks
@@ -27,12 +27,15 @@ The same goes across the files that Claude Code loads by itself, which it takes 
 
 An import at the fifth level that leads outside the repository, to a folder, or to a file that Claude Code does not load as text gets the finding it would get at any level, which does not block. So does a missing name that may be a package or code.
 
+When doctor did not see everything that Claude Code loads, a shorter way to the file may be there. That is so when a limit stopped it, or when it could not read a folder, or a file whose imports count. The finding then has `medium` severity, says so, and does not block, and a notice in the report names what doctor did not see.
+
 ## Why it matters
 
 Claude Code leaves out the file and everything it imports, and nothing tells you. The rule is blocking for the same reason as [`doctor/malformed-claude-import`](malformed-claude-import.md): the file is never loaded, just like a missing one.
 
 ## How to fix
 
+- **Doctor did not see everything:** first deal with what the notice names, such as a file that cannot be read, and run doctor again. Where the notice gives a limit, such as `max_depth` at a deep folder, nothing is wrong at that place: whoever runs doctor has to raise the limit.
 - Import the file from one nearer to the `CLAUDE.md` that loads it, or from that `CLAUDE.md` itself. When a shorter way to it is there already, move that line above the one that leads there the long way, or into a file that Claude Code loads earlier.
 - Or move its text into the file that imports it.
 

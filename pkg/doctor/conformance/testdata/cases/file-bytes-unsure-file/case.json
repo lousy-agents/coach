@@ -1,0 +1,36 @@
+{
+  "description": "The run can't read a1.md, over max_file_bytes. As far as it knows, Claude Code meets a4.md one hop below CLAUDE.md, and so loads a5.md, whose import of gone.md loads nothing. In truth Claude Code meets a4.md at the fourth hop first, through a1.md, and never comes to a5.md. A whole run reports nothing, since only code in a list item names a5.md. So the finding only warns, and says that Claude Code may not load the file (review of coach PR 1514, round 5).",
+  "min_spec_version": "0.18.0",
+  "input": {
+    "list_files": true,
+    "limits": {
+      "max_file_bytes": 40
+    }
+  },
+  "files": [
+    {
+      "path": "CLAUDE.md",
+      "content": "@a1.md\n@a4.md\n"
+    },
+    {
+      "path": "a1.md",
+      "content": "This file is over max_file_bytes, forty.\n@a2.md\n"
+    },
+    {
+      "path": "a2.md",
+      "content": "@a3.md\n"
+    },
+    {
+      "path": "a3.md",
+      "content": "@a4.md\n"
+    },
+    {
+      "path": "a4.md",
+      "content": "- run ` @a5.md `\n"
+    },
+    {
+      "path": "a5.md",
+      "content": "@gone.md\n"
+    }
+  ]
+}

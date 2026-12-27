@@ -1,6 +1,7 @@
 package doctor_test
 
 import (
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -52,12 +53,14 @@ var _ = Describe("the rule reference (AC-8.3)", func() {
 		}
 	},
 		Entry(nil, "malformed-claude-import", docsTree("@gone.md"), docsTree("@org/chart.js"),
-			fstest.MapFS{"CLAUDE.md": file(`"@a.md"`), "a.md": file("x")}),
+			fstest.MapFS{"CLAUDE.md": file(`"@a.md"`), "a.md": file("x")}, fstest.MapFS{"CLAUDE.md": file("@a.md's"), "a.md": file("x"), "z/CLAUDE.md": {Mode: fs.ModeNamedPipe}}),
 		Entry(nil, "unread-claude-import", docsTree("@./docs"), claudeTree("@logo.png", fstest.MapFS{"logo.png": file("")})),
 		Entry(nil, "external-claude-import", docsTree("@~/x.md"), claudeTree("@/a/b.ts", fstest.MapFS{"src/a/b.ts": file("")})),
 		Entry(nil, "too-deep-claude-import", fstest.MapFS{"CLAUDE.md": file("@1.md"), "1.md": file("@2.md"), "2.md": file("@3.md"),
-			"3.md": file("@4.md"), "4.md": file("@5.md")}),
-		Entry(nil, "shadowed-claude-import", fstest.MapFS{"p/CLAUDE.md": file("x"), "p/AGENTS.md": file("@a.md"), "p/a.md": file("x"), "p/q/AGENTS.md": file("@../a.md")}),
+			"3.md": file("@4.md"), "4.md": file("@5.md")}, fstest.MapFS{"CLAUDE.md": file("@1.md"), "1.md": file("@2.md"), "2.md": file("@3.md"),
+			"3.md": file("@4.md"), "4.md": file("@5.md"), "a/CLAUDE.md": {Mode: fs.ModeNamedPipe}}),
+		Entry(nil, "shadowed-claude-import", fstest.MapFS{"p/CLAUDE.md": file("x"), "p/AGENTS.md": file("@a.md"), "p/a.md": file("x"), "p/q/AGENTS.md": file("@../a.md")},
+			fstest.MapFS{"p/CLAUDE.md": file("x"), "p/AGENTS.md": file("@a.md"), "p/a.md": file("x"), "p/q/AGENTS.md": file("@../a.md"), "a/CLAUDE.md": {Mode: fs.ModeNamedPipe}}),
 		Entry(nil, "broken-claude-mention", fstest.MapFS{".claude/commands/x.md": file("@y.txt"), ".claude/commands/y.txt": file("")}, fstest.MapFS{".claude/commands/x.md": file("@gone.md @org/chart.js")}),
 		Entry(nil, "dangling-agent-link", fstest.MapFS{"CLAUDE.md": link("gone.md")}, fstest.MapFS{".claude/rules/shared": link("gone")}),
 		Entry(nil, "missing-claude-md", fstest.MapFS{".claude/settings.json": file("{}")}),

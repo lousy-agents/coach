@@ -15,6 +15,8 @@ var ErrInvalidInput = errors.New(invalidInputText)
 // far, with Complete false and a cancelled notice, together with ctx.Err(). An ErrInvalidInput error's text is one
 // of a fixed set of reasons, such as "FS panicked", which name a custom rule only by its index in Input.Rules, and
 // never holds a panic value or an FS error, nor any path but one that the caller gave, in Input.Paths or to Overlay.
+// Always give ctx a deadline: Run uses no clock of its own, and without one a run ends only when it is done or at one of
+// Input.Limits, which count work and not time.
 // Everything about the tree itself, including what could not be read, is in the report. Run notices cancellation between
 // calls to the FS, so an FS call that blocks keeps Run waiting until it returns. Input is validated before the context is checked, and the context before the root is listed, so a
 // cancelled run over an FS that cannot list its root returns a cancelled report, not an invalid-input error.

@@ -6,9 +6,9 @@ A Claude Code `@import` is clearly meant to load a file, and loads nothing.
 
 | | |
 | --- | --- |
-| Severity | `high`; `medium` when git ignores the missing file, when it is in a git submodule that is not checked out, when the `@` stands right after another character or in an HTML block, when a line number follows the path, or when something else loads the file that the text names; `low` when the name may be a package, a path alias or code |
+| Severity | `high`; `medium` when git ignores the missing file or doctor cannot tell whether it does, when it is in a git submodule that is not checked out, when the `@` stands right after another character or in an HTML block, when a line number follows the path, when something else loads the file that the text names, or may load it, or when Claude Code may not load the file that holds the import; `low` when the name may be a package, a path alias or code |
 | Blocking | yes; no when the severity is not `high` |
-| Confidence | `high`, with basis `deterministic`; `medium`, with basis `heuristic`, when the `@` stands right after another character or in an HTML block, or when a line number follows the path; `low`, with basis `heuristic`, when the name may be a package, a path alias or code |
+| Confidence | `high`, with basis `deterministic`; `medium`, with basis `heuristic`, when the `@` stands right after another character or in an HTML block, when a line number follows the path, when something that doctor did not see may load the file, or when Claude Code may not load the file that holds the import; `low`, with basis `heuristic`, when the name may be a package, a path alias or code |
 | Runs when | always |
 
 ## What it checks
@@ -22,7 +22,7 @@ Claude Code replaces an import such as `@docs/style.md` with the content of that
 - **A path written from the repository's root**, in a file of a folder below it: `@services/openapi.yaml` in `.claude/rules/api.md` is `.claude/rules/services/openapi.yaml` to Claude Code. When nothing is there and the root has the file, the finding says so, and blocks whatever the name looks like, also with punctuation after it. With other text after a name of the kind above, such as `@Makefile's` or `Use @test's`, it has severity `low`.
 - **A backslash in the path:** Claude Code ends the path of `@docs\style.md` at the backslash. One at the very end of a line is a line break in Markdown and does no harm.
 
-When text after a path makes an import load nothing, but something else loads the file, such as `@docs/style.md` in another sentence, the finding has severity `medium` and does not block. It says so, and its first related location is the import that loads the file. Of two paths that touch, it then names only the one that nothing loads.
+When text after a path makes an import load nothing, but something else loads the file, such as `@docs/style.md` in another sentence, the finding has severity `medium` and does not block. It says so, and its first related location is the import that loads the file. Of two paths that touch, it then names only the one that nothing loads. When a limit stopped doctor, or it could not read a folder or a file whose imports count, something that it did not see may load the file. Then the finding has severity `medium` too, says so, and does not block. The same goes for any import in a file that Claude Code may then not load after all: one that only code or a comment in a list item names, or an `AGENTS.md` that depends on what other files import.
 
 It also reports an `@path` that Claude Code does not read as an import, because the `@` stands right after another character, as in `详见@docs/style.md`, `"@docs/style.md"` or `(@docs/style.md)`. It does so only when the file is there and nothing else loads it, and that finding does not block, since the text may only name the file. It reports two more in the same way:
 
@@ -44,7 +44,7 @@ It also reports an `@path` that Claude Code does not read as an import, because 
 
 - **A path with a line number or a name after a colon,** such as `@src/app.ts:12` or `@src/app.ts:run`. It is usually a reference to code, which Claude reads as text. After a name with no extension, as in `@Makefile:12`, the finding has severity `low`.
 
-When git ignores the missing file, the finding does not block either. Such a file is often one person's own: it is there on the machine of whoever wrote the import, and in no other clone, such as the one your CI makes. A build should not pass for its author and fail for everyone else. The same goes for a missing file in a git submodule that is not checked out, whose folder is empty or not there. In a submodule that is checked out, a missing file blocks as any other.
+When git ignores the missing file, the finding does not block either. Such a file is often one person's own: it is there on the machine of whoever wrote the import, and in no other clone, such as the one your CI makes. A build should not pass for its author and fail for everyone else. The same goes for a missing file in a git submodule that is not checked out, whose folder is empty or not there. In a submodule that is checked out, a missing file blocks as any other. Where doctor could not find out whether git ignores the file, the finding says so and does not block, and a notice in the report says why.
 
 A path is read from the folder of the file that holds the import. A space in it is written `\ `, as in `@Design\ Docs/guide.md`. A `#section` at the end is left out, so `@docs/style.md#tests` loads `docs/style.md`.
 
@@ -93,6 +93,8 @@ Claude Code loads nothing for the import, so Claude works without instructions y
 - **The file is gone:** remove the import.
 - **The file is in a git submodule:** check it out, with `git submodule update --init --recursive` or, for `actions/checkout`, with `submodules: recursive`. Or import a file outside it.
 - **Git ignores the file:** if everyone needs the instructions, keep them in a file that git tracks. If each person is meant to have their own, leave the import.
+- **Doctor could not tell** whether git ignores the file: check with `git check-ignore`, then do as for an ignored file or a missing one.
+- **Doctor could not tell** whether Claude Code loads the file that holds the import: first deal with what the notice in the report names, and run doctor again. Where the notice gives a limit, whoever runs doctor has to raise it. The import is broken all the same, so you can also fix it at once.
 - **The path is written from the root:** write it from the folder of the file that holds the import, with one `../` for each folder between that file and the root.
 - **The `@` stands right after another character:** put a space before it and after the path. If the text only names the file, leave out the `@`, or put the path in a code span.
 - **Punctuation or other text follows the path:** put a space right after the path, or put the import on a line of its own. For two paths, each needs a space before its `@` and one after it: `@a.md + @b.md`. Leave out one whose file is not there.

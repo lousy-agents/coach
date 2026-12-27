@@ -125,6 +125,11 @@ var causeTexts = map[importCause]findingText{
 		problem:     ignoredText.problem,
 		remediation: ignoredText.remediation + spaceAfterRemediation,
 	},
+	causeUndecided: undecidedText,
+	causeUndecidedAndMarks: {
+		problem:     undecidedText.problem,
+		remediation: undecidedText.remediation + spaceAfterRemediation,
+	},
 	causeInSubmodule: submoduleText,
 	causeInSubmoduleAndMarks: {
 		problem:     submoduleText.problem,
@@ -169,6 +174,13 @@ var ignoredText = findingText{
 	remediation: "If everyone needs these instructions, keep them in a file that git tracks, and import that. If each person is meant to supply their own, the import can stay. Do not create a file only to clear this finding.",
 }
 
+// undecidedText is what a finding says of an import of a missing file where the run could not find out whether git ignores
+// it, which leaves the run incomplete.
+var undecidedText = findingText{
+	problem:     "This @import names a file that is not there, so Claude Code loads nothing for it here. Doctor could not tell whether git ignores the file, and a notice in this report says why.",
+	remediation: "Check with `git check-ignore`. If git ignores the file and each person is meant to supply their own, the import can stay. Otherwise change it to name the file that holds the instructions. Do not create a file only to clear this finding.",
+}
+
 // submoduleText is what a finding says of an import of a missing file in a git submodule that is not checked out (consensus
 // panel rounds 29, Q4, and 32, Q1).
 var submoduleText = findingText{
@@ -196,7 +208,7 @@ func edgeText(edge importEdge) findingText {
 	case edge.anyway.is && edge.tooDeep == "":
 		return edge.loadedAnywayText()
 	}
-	text := edgeTexts[edge.fact.Status]
+	text := edge.statusText()
 	pastHops, isOutside := pastHopsTexts[edge.fact.Status]
 	if isOutside = isOutside && edge.isPastHops; isOutside {
 		text = pastHops
@@ -215,7 +227,7 @@ func edgeText(edge importEdge) findingText {
 	case edge.cause == causeOutsideAndMarks:
 		text = findingText{problem: other.problem, remediation: text.remediation + " " + other.remediation}
 	case found:
-		text = other
+		text = edge.withUnseenLoad(other)
 	}
 	if edge.readsLinkedFolder() {
 		text.remediation += linkedFileRemediation
@@ -262,9 +274,9 @@ func (e importEdge) isFromRoot() bool {
 // ignored one can stay: past the last hop, it loads in no clone.
 func (e importEdge) tooDeepRemediation(remediation string) string {
 	switch e.cause {
-	case causeIgnored:
+	case causeIgnored, causeUndecided:
 		return edgeTexts[EdgeMissingTarget].remediation
-	case causeIgnoredAndMarks:
+	case causeIgnoredAndMarks, causeUndecidedAndMarks:
 		return causeTexts[causeMissingAndMarks].remediation
 	}
 	return remediation

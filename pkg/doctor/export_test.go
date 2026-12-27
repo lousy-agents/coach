@@ -115,7 +115,7 @@ func AncestorIgnored(fsys fs.FS, ignore IgnoreInput, path string, isDir bool) bo
 func AncestorVerdict(fsys fs.FS, ignore IgnoreInput, limits Limits, path string, isDir bool) (ignored, known bool, notices []Notice) {
 	spec := mustBuiltinSpec()
 	w := newWalker(context.Background(), fsys, appliedLimits(limits, spec.Limits.Defaults), withoutSkips(spec))
-	w.ignore = newIgnoreState(ignore, w.step)
+	w.ignore = newIgnoreState(ignore, w.step, w.spendOnIgnore)
 	w.scope = newRunScope([]string{path})
 	folder := w.folderFor(folderOf(path))
 	switch {
@@ -155,8 +155,8 @@ func RunHearingIgnore(ctx context.Context, in Input) (Report, []IgnoreVerdict, e
 // IgnoredByOwnFile reports whether a folder's own .gitignore, holding content, ignores its entry name, as the search
 // behind links decides it (consensus panel round 8, Q19 point 5).
 func IgnoredByOwnFile(content []byte, name string, isDir bool) bool {
-	own := ignoreList{ignoreRules: parseIgnoreFile(content, nil)}
-	p, found := own.lastMatch(name, isDir, func() bool { return true })
+	own := ignoreList{ignoreRules: parseIgnoreFile(".gitignore", content, nil)}
+	p, found := own.lastMatch(name, isDir, &ignoreMatching{})
 	return found && !p.negative
 }
 
@@ -266,4 +266,13 @@ var (
 // IgnoreSourceNames are the values inputs.ignore_sources can hold.
 func IgnoreSourceNames() []string {
 	return []string{ignoreSourceGitignoreFiles, ignoreSourceInfoExclude, ignoreSourceGlobalExcludes, ignoreSourceCallerMatcher}
+}
+
+// RunCountingIgnoreSteps runs in and returns, with the report, how many steps the built-in checks and the walk before them
+// spent on matching ignore patterns, which max_ignore_steps bounds.
+func RunCountingIgnoreSteps(ctx context.Context, in Input) (Report, int, error) {
+	var a analyzer
+	steps := 0
+	report, _, err := a.runListening(ctx, in, hearing{onChecked: func(w *walker) { steps = w.ignoreWork.steps }})
+	return report, steps, err
 }

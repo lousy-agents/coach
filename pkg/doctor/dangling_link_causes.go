@@ -12,6 +12,8 @@ const (
 	causeLinkIgnored
 	// causeLeadsToIgnored is one that leads to a missing path that git ignores.
 	causeLeadsToIgnored
+	// causeOfLinkUndecided is one where the run cannot tell whether git ignores the link or what it leads to.
+	causeOfLinkUndecided
 	// causeLeadsIntoSubmodule is one that leads into a submodule that is not checked out.
 	causeLeadsIntoSubmodule
 )
@@ -19,20 +21,36 @@ const (
 // causeOfDangling returns why the link at real, which leads where target says, leads to nothing (consensus panel round 32,
 // Q1).
 func (w *walker) causeOfDangling(real string, target importTarget, place linkPlace) danglingCause {
-	past := target.links[slices.Index(target.links, real)+1:]
+	link, led := w.ignoreAnswerFor(real), w.ignoresBehind(real, target, place)
 	switch {
-	case w.ignoresFile(real):
+	case link == gitIgnores:
 		return causeLinkIgnored
-	case slices.ContainsFunc(past, w.ignoresFile), target.missing != "" && w.ignoresAt(target.missing, place):
+	case led == gitIgnores:
 		return causeLeadsToIgnored
 	case target.missing != "" && w.inAbsentSubmodule(target.missing):
 		return causeLeadsIntoSubmodule
+	case link == ignoreUnknown, led == ignoreUnknown:
+		return causeOfLinkUndecided
 	}
 	return causeOfLink
 }
 
-// ignoresAt reports whether git ignores the missing path that a link at place leads to: as a file, where the agent loads a
-// file there, and otherwise also as a folder.
-func (w *walker) ignoresAt(missing string, place linkPlace) bool {
-	return w.ignoresFile(missing) || !place.isFile() && w.fateOf(missingPath{at: missing, plain: true}) == missingIgnored
+// ignoresBehind returns whether git ignores a link past the one at real, or the missing path that they lead to: as a file,
+// where the agent loads a file at place, and otherwise also as a folder.
+func (w *walker) ignoresBehind(real string, target importTarget, place linkPlace) ignoreAnswer {
+	past := target.links[slices.Index(target.links, real)+1:]
+	if target.missing == "" {
+		return w.ignoreAnswerFor(past...)
+	}
+	answer := w.ignoreAnswerFor(append(slices.Clone(past), target.missing)...)
+	if answer == gitIgnores || place.isFile() {
+		return answer
+	}
+	switch w.fateOf(missingPath{at: target.missing, plain: true}) {
+	case missingIgnored:
+		return gitIgnores
+	case missingUndecided:
+		return ignoreUnknown
+	}
+	return answer
 }

@@ -1,0 +1,65 @@
+{
+  "description": "The run sees the whole tree. zz/CLAUDE.md, the last file that the walk comes to, imports docs/4.md, docs/shared.md and docs/style.md. So nothing is reported for the import of docs/5.md, which is five hops below docs/CLAUDE.md, or for the one in pkg/api/AGENTS.md, though Claude Code took its file for loaded when it went through pkg/AGENTS.md. The text right after @style.md only warns. The command's mention of the file beside it blocks. Compare entry-limit-unseen-loads (scored council round 40; review of coach PR 1514).",
+  "min_spec_version": "0.18.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": "docs/CLAUDE.md",
+      "content": "@1.md\nSee @style.md's rules.\n"
+    },
+    {
+      "path": "docs/1.md",
+      "content": "@2.md\n"
+    },
+    {
+      "path": "docs/2.md",
+      "content": "@3.md\n"
+    },
+    {
+      "path": "docs/3.md",
+      "content": "@4.md\n"
+    },
+    {
+      "path": "docs/4.md",
+      "content": "@5.md\n"
+    },
+    {
+      "path": "docs/5.md",
+      "content": "Five hops below docs/CLAUDE.md.\n"
+    },
+    {
+      "path": "docs/shared.md",
+      "content": "Shared.\n"
+    },
+    {
+      "path": "docs/style.md",
+      "content": "Style.\n"
+    },
+    {
+      "path": ".claude/commands/plan.md",
+      "content": "Read @notes.txt first.\n"
+    },
+    {
+      "path": ".claude/commands/notes.txt",
+      "content": "Notes.\n"
+    },
+    {
+      "path": "pkg/CLAUDE.md",
+      "content": "It stands in for the AGENTS.md beside it.\n"
+    },
+    {
+      "path": "pkg/AGENTS.md",
+      "content": "@../docs/shared.md\n"
+    },
+    {
+      "path": "pkg/api/AGENTS.md",
+      "content": "@../../docs/shared.md\n"
+    },
+    {
+      "path": "zz/CLAUDE.md",
+      "content": "@../docs/4.md\n@../docs/shared.md\n@../docs/style.md\n"
+    }
+  ]
+}

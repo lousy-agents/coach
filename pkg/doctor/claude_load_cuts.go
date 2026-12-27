@@ -7,7 +7,7 @@ func stopsWalk(notice Notice) bool {
 		return false
 	}
 	switch notice.Detail.Limit {
-	case "max_entries", "max_ignore_bytes", "max_link_copies":
+	case "max_entries", "max_ignore_bytes", "max_ignore_steps", "max_link_copies":
 		return true
 	}
 	return false

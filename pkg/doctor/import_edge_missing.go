@@ -1,7 +1,5 @@
 package doctor
 
-import "slices"
-
 // missingEdge returns the edge of token, whose path from dir no file has; resolved is where that path leads. The path may
 // be a file's without the text after it, or from the root.
 func (w *walker) missingEdge(dir string, token importToken, edge importEdge, resolved importTarget) (_ importEdge, isEdge, ok bool) {
@@ -45,16 +43,28 @@ func (w *walker) missingEdge(dir string, token importToken, edge importEdge, res
 
 // causeOfAbsence returns why nothing is where target leads, when git says so: an ignore rule matches the path, or a link on
 // the way to it, so that a clone may not have it though the one the import was written in does (the maintainer, 2026-12-27), or it lies in a
-// submodule that is not checked out. Otherwise it returns cause.
+// submodule that is not checked out. Where the run cannot tell whether git ignores it, that is the cause. Otherwise it
+// returns cause.
 func (w *walker) causeOfAbsence(target importTarget, cause importCause) importCause {
 	hasMarks := cause == causeMissingAndMarks
+	answer := w.ignoreAnswerFor(target.absentPaths()...)
 	switch {
-	case target.missing != "" && w.ignoresFile(target.missing), slices.ContainsFunc(target.links, w.ignoresFile):
+	case answer == gitIgnores:
 		return either(hasMarks, causeIgnoredAndMarks, causeIgnored)
 	case target.missing != "" && w.inAbsentSubmodule(target.missing):
 		return either(hasMarks, causeInSubmoduleAndMarks, causeInSubmodule)
+	case answer == ignoreUnknown:
+		return either(hasMarks, causeUndecidedAndMarks, causeUndecided)
 	}
 	return cause
+}
+
+// absentPaths returns where nothing is, when the run knows, and each link on the way there.
+func (t importTarget) absentPaths() []string {
+	if t.missing == "" {
+		return t.links
+	}
+	return append([]string{t.missing}, t.links...)
 }
 
 func either[T any](first bool, a, b T) T {

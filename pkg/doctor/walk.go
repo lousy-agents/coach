@@ -66,6 +66,8 @@ type walker struct {
 	ignoreFiles map[string]ignoreFile
 	// ignoreBytes is how many bytes of .gitignore files the run has compiled, against max_ignore_bytes.
 	ignoreBytes int64
+	// ignoreWork is what the run spent on matching ignore patterns, against max_ignore_steps.
+	ignoreWork ignoreWork
 	// ignoreNoticed holds each real .gitignore whose notice was reported.
 	ignoreNoticed map[string]bool
 	// opened holds the result of each real file the run opened, so a check that opens the same file reuses it.

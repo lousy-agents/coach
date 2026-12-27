@@ -1,0 +1,29 @@
+{
+  "description": "Matching this tree's paths against its one ignore pattern takes exactly max_ignore_steps, which this case sets to 12. A run at the limit is within it, so it is complete, and the import of gone.md and the skill's folder that is a link to nothing both block, since git ignores neither (scored council round 39; #1510).",
+  "min_spec_version": "0.18.0",
+  "requires": [
+    "symlinks"
+  ],
+  "input": {
+    "list_files": true,
+    "limits": {
+      "max_ignore_steps": 12
+    }
+  },
+  "files": [
+    {
+      "path": ".gitignore",
+      "content": "mine.md\n"
+    },
+    {
+      "path": "CLAUDE.md",
+      "content": "@gone.md\n"
+    }
+  ],
+  "links": [
+    {
+      "path": ".claude/skills/s",
+      "target": "../../s"
+    }
+  ]
+}

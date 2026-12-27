@@ -18,25 +18,25 @@ func (frames ignoreFrames) withList(list ignoreList) ignoreFrames {
 // excludes, which rank below every .gitignore, in that order (git's EXC_FILE group, read last to first).
 type builtinIgnore struct {
 	excludes []ignoreList
+	matching *ignoreMatching
 }
 
-func newBuiltinIgnore(in IgnoreInput, step func() bool) builtinIgnore {
-	b := builtinIgnore{}
+func newBuiltinIgnore(in IgnoreInput, step func() bool, spend func(*ignoreSource, int) bool) builtinIgnore {
+	b := builtinIgnore{matching: &ignoreMatching{spend: spend}}
 	if excludeGiven(in.InfoExclude) {
-		b.excludes = append(b.excludes, ignoreList{ignoreRules: parseIgnoreFile(in.InfoExclude, step)})
+		b.excludes = append(b.excludes, ignoreList{ignoreRules: parseIgnoreFile(ignoreSourceInfoExclude, in.InfoExclude, step)})
 	}
 	if excludeGiven(in.GlobalExcludes) {
-		b.excludes = append(b.excludes, ignoreList{ignoreRules: parseIgnoreFile(in.GlobalExcludes, step)})
+		b.excludes = append(b.excludes, ignoreList{ignoreRules: parseIgnoreFile(ignoreSourceGlobalExcludes, in.GlobalExcludes, step)})
 	}
 	return b
 }
 
 // ignored decides path against the frames of the folder it sits in, deepest first, then the excludes: the first list
 // whose last matching pattern decides it wins, and a negated pattern means not ignored. It does not look at the
-// folders above path, which the walk never enters once one is ignored. tried counts each pattern tried and reports
-// whether the walk may go on.
-func (b builtinIgnore) ignored(frames ignoreFrames, path string, isDir bool, tried func() bool) bool {
-	p, found := b.lastMatch(frames, path, isDir, tried)
+// folders above path, which the walk never enters once one is ignored.
+func (b builtinIgnore) ignored(frames ignoreFrames, path string, isDir bool) bool {
+	p, found := b.lastMatch(frames, path, isDir)
 	return found && !p.negative
 }
 
@@ -54,14 +54,14 @@ func (p decidingPattern) outranks(other decidingPattern) bool {
 }
 
 // lastMatch returns the pattern that decides path, and false when none matches it.
-func (b builtinIgnore) lastMatch(frames ignoreFrames, path string, isDir bool, tried func() bool) (decidingPattern, bool) {
+func (b builtinIgnore) lastMatch(frames ignoreFrames, path string, isDir bool) (decidingPattern, bool) {
 	for i := len(frames) - 1; i >= 0; i-- {
-		if p, found := frames[i].lastMatch(path, isDir, tried); found {
+		if p, found := frames[i].lastMatch(path, isDir, b.matching); found {
 			return decidingPattern{ignorePattern: p, rank: i}, true
 		}
 	}
 	for i, list := range b.excludes {
-		if p, found := list.lastMatch(path, isDir, tried); found {
+		if p, found := list.lastMatch(path, isDir, b.matching); found {
 			return decidingPattern{ignorePattern: p, rank: -1 - i}, true
 		}
 	}
