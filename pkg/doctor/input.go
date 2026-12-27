@@ -94,7 +94,7 @@ type Limits struct {
 	// and compiling one file includes passes over the whole of it between which the run does not look at its context,
 	// about 5 ms for each MiB, so raising this lets a run return that much later past its deadline.
 	MaxFileBytes int64 `json:"max_file_bytes"`
-	// MaxEdges is how many imports the run records in facts.edges (256). A run takes longer the more it records, about a
+	// MaxEdges is how many imports the run records in facts.edges (1,000). A run takes longer the more it records, about a
 	// second for 100,000 missing ones. It does not bound how many paths in a list item's code spans the run looks up,
 	// since one that names no file is not recorded: 1 MiB of them takes about half a second, and so does 1 MiB in an HTML
 	// block. The edges that are no import, those of status glued and in-html and those with a line number after the path, are
@@ -108,6 +108,15 @@ type Limits struct {
 	// hooks on a tight budget may lower this. The .gitignore that would take the total past it is not applied, and the
 	// walk stops there, as at MaxEntries, with a limit-reached notice that marks the run incomplete.
 	MaxIgnoreBytes int64 `json:"max_ignore_bytes"`
+	// MaxIgnoreSteps is how many steps of matching ignore patterns one run takes (200,000,000): one for each pattern tried
+	// against a path, InfoExclude and GlobalExcludes included, and more where a pattern with wildcards has to be compared
+	// further. 900 patterns in one .gitignore over 200,000 entries stay below it. A step took 5 to 30 nanoseconds where it was
+	// measured, and up to about 120 with patterns and paths made to be slow, so a run that uses them all takes from about a
+	// second to more than 20; set a deadline to end one sooner. At the step
+	// past it the walk stops, as at MaxEntries, with a limit-reached notice that names the ignore file that took the most and
+	// marks the run incomplete. From then on no finding blocks because a file is missing, since the run cannot tell whether
+	// git ignores it; an import that is surely past the last hop still blocks, missing or not. The count depends only on the tree and the patterns, and a Matcher counts nothing.
+	MaxIgnoreSteps int `json:"max_ignore_steps"`
 	// MaxApplyToBytes is how many bytes facts.apply_to may hold (1,048,576), counted as encoding/json writes each
 	// entry, compactly, in path order. Each entry costs about its path and values again in the report, links to one file
 	// included, so hooks on a tight budget may lower this. The entry that would pass it and every one after it are
@@ -129,7 +138,7 @@ type Limits struct {
 	// RelatedLocations are also cut to MaxRelatedLocations, the rest counted in its RelatedLocationsLeftOut. For
 	// doctor/broken-claude-mention it also bounds the notices of mentions that lead outside the repository.
 	MaxFindingsPerRule int `json:"max_findings_per_rule"`
-	// MaxReferences is how many reference lookups doctor/broken-reference makes in one run (100,000): each link or
+	// MaxReferences is how many reference lookups doctor/broken-reference makes in one run (20,000): each link or
 	// frontmatter reference, web addresses included, counts once for each folder it is looked for from, which is once
 	// for most, counted file by file in path order. A reference that would take the count past the limit is not
 	// decided and stops the rule, with one limit-reached notice at its file, which marks the run incomplete; the other

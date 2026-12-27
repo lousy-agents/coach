@@ -68,8 +68,11 @@ const stepsBetweenChecks = 1024
 
 // step counts one step of work beyond an FS call and reports whether the walk may go on, ending it when the context
 // has ended.
-func (w *walker) step() bool {
-	w.work++
+func (w *walker) step() bool { return w.workSteps(1) }
+
+// workSteps is step for n steps counted together.
+func (w *walker) workSteps(n int) bool {
+	w.work += n
 	if w.work >= w.nextCheck {
 		w.nextCheck = w.work + stepsBetweenChecks
 		if err := w.ctx.Err(); err != nil {

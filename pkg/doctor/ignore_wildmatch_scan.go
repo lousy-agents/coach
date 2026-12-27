@@ -1,5 +1,7 @@
 package doctor
 
+import "strings"
+
 // starScan tries each place in the text from t0 where the tokens from rest could start, as git's dowild does, giving
 // up on the whole match, or back to an outer "**", as soon as no later place can match.
 func (r *wildRun) starScan(rest, t0 int, matchSlash bool) int {
@@ -25,15 +27,11 @@ func (r *wildRun) nextStart(first wildToken, t int, matchSlash bool) int {
 	if first.kind != wildLiteral || first.escaped {
 		return t
 	}
-	for ; t < len(r.text); t++ {
-		switch {
-		case r.text[t] == r.pattern[first.off]:
-			return t
-		case !matchSlash && r.text[t] == '/':
-			return -1
-		}
+	at := strings.IndexByte(r.text[t:], r.pattern[first.off])
+	if at < 0 || !matchSlash && strings.Contains(r.text[t:t+at], "/") {
+		return -1
 	}
-	return -1
+	return t + at
 }
 
 func wildAbortFor(matchSlash bool) int {

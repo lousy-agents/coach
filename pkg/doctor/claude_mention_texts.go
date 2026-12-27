@@ -31,6 +31,10 @@ var mentionTexts = map[mentionFault]mentionText{
 		problem:     "This @ mention names a file from the folder of this command or skill, but Claude Code finds no file by that path, so it loads nothing for it.",
 		remediation: "Claude Code reads this path from the folder the session starts in; write it from the repository's root.",
 	}},
+	mentionBesideUndecided: {findingText{
+		problem:     "This @ mention names a file from the folder of this command or skill, but Claude Code finds no file by that path, so it loads nothing for it. Doctor did not see every command and skill, and a notice in this report says why, so it could not tell whether that file is one itself, which the text may only name.",
+		remediation: "If the text reads that file, write it from the repository's root: Claude Code reads this path from the folder the session starts in. If the text only names a command or skill, or a file to make, the mention can stay.",
+	}, SeverityMedium, ConfidenceMedium},
 	mentionBackslash: {findingText: findingText{
 		problem:     "This @ mention has a backslash where the path of a file in the repository has a /, and Claude Code loads nothing for it on macOS and Linux.",
 		remediation: "Write / between folders, on Windows too.",

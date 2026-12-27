@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.17.0",
+  "spec_version": "0.18.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -15,7 +15,7 @@
   "findings": [
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.github/agents/team/go/y.md:0:0",
       "fingerprint": "a21e49beb6c0f0b5a89e5c9846704e84",
       "severity": "high",
@@ -37,7 +37,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.github/agents/x.agent.md:0:0",
       "fingerprint": "589c1a910c7738cba5b9639709215296",
       "severity": "high",
@@ -59,7 +59,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.github/hooks/team/guard.json:0:0",
       "fingerprint": "3ef5bee3b1241172eae5f64376058e36",
       "severity": "high",
@@ -81,7 +81,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.github/agents/.old/x.md:0:0",
       "fingerprint": "e811671910e221a5a6c9765a46bea0d6",
       "severity": "medium",
@@ -103,7 +103,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.github/hooks/.draft.json:0:0",
       "fingerprint": "07db5e7de31ca934c1410c1c037349d2",
       "severity": "medium",
@@ -125,7 +125,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.github/hooks/guard.sh:0:0",
       "fingerprint": "8c8441f2cd3f02ce167d224b717d33bb",
       "severity": "medium",
@@ -215,13 +215,14 @@
       "max_entries": 200000,
       "max_link_copies": 5000,
       "max_file_bytes": 1048576,
-      "max_edges": 256,
+      "max_edges": 1000,
       "max_ignore_bytes": 4194304,
+      "max_ignore_steps": 200000000,
       "max_apply_to_bytes": 1048576,
       "max_rule_paths_bytes": 1048576,
       "max_related_locations": 16,
       "max_findings_per_rule": 1000,
-      "max_references": 100000
+      "max_references": 20000
     },
     "link_facts": true,
     "overlay": false,

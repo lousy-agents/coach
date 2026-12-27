@@ -15,7 +15,7 @@ func (r *mentionReader) readUnnamed(token mentionToken, name, shown string) bool
 	if meaning == meansNothing {
 		return true
 	}
-	if fate := r.fateOf(missingPath{at: path.Clean(name), plain: true}); fate == missingExcused || fate == missingIgnored || r.err != nil {
+	if fate := r.fateOf(missingPath{at: path.Clean(name), plain: true}); fate == missingExcused || fate.mayBeIgnored() || r.err != nil {
 		return r.err == nil
 	}
 	fault := mentionMissing

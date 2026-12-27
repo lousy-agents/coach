@@ -55,7 +55,7 @@ var emptyTreeReport = strings.Replace(emptyTreeReportBeforeAssumptions, `"overla
     "harness_assumptions": `+indentedAssumptions(), 1)
 
 const emptyTreeReportBeforeAssumptions = `{
-  "spec_version": "0.17.0",
+  "spec_version": "0.18.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -86,13 +86,14 @@ const emptyTreeReportBeforeAssumptions = `{
       "max_entries": 200000,
       "max_link_copies": 5000,
       "max_file_bytes": 1048576,
-      "max_edges": 256,
+      "max_edges": 1000,
       "max_ignore_bytes": 4194304,
+      "max_ignore_steps": 200000000,
       "max_apply_to_bytes": 1048576,
       "max_rule_paths_bytes": 1048576,
       "max_related_locations": 16,
       "max_findings_per_rule": 1000,
-      "max_references": 100000
+      "max_references": 20000
     },
     "link_facts": true,
     "overlay": false
@@ -107,13 +108,13 @@ const emptyTreeReportBeforeAssumptions = `{
 func walkedTreeReport(files []string, notices ...doctor.Notice) string {
 	causes := incompleteCauses(notices)
 	report := doctor.Report{
-		SpecVersion: "0.17.0", Tool: doctor.Tool{Name: "doctor", Version: "0.1.0"},
+		SpecVersion: "0.18.0", Tool: doctor.Tool{Name: "doctor", Version: "0.1.0"},
 		Complete: len(causes) == 0, IncompleteCauses: causes,
 		Scope:    doctor.Scope{Mode: doctor.ScopeFull, Paths: []string{}, RulesSkipped: []string{}},
 		Findings: []doctor.Finding{}, Notices: append([]doctor.Notice{}, notices...), Facts: doctor.Facts{AgentFiles: plantedAgentFiles(files), FileCount: len(files), ApplyTo: []doctor.PathPatterns{}, RulePaths: []doctor.PathPatterns{}, Edges: []doctor.Edge{}},
 		Inputs: doctor.Inputs{
 			IgnoreSources: []string{"gitignore_files"},
-			Limits:        doctor.Limits{MaxDepth: 10, MaxEntries: 200000, MaxLinkCopies: 5000, MaxFileBytes: 1048576, MaxEdges: 256, MaxIgnoreBytes: 4194304, MaxApplyToBytes: 1048576, MaxRulePathsBytes: 1048576, MaxRelatedLocations: 16, MaxFindingsPerRule: 1000, MaxReferences: 100_000},
+			Limits:        doctor.Limits{MaxDepth: 10, MaxEntries: 200000, MaxLinkCopies: 5000, MaxFileBytes: 1048576, MaxEdges: 1000, MaxIgnoreBytes: 4194304, MaxIgnoreSteps: 200_000_000, MaxApplyToBytes: 1048576, MaxRulePathsBytes: 1048576, MaxRelatedLocations: 16, MaxFindingsPerRule: 1000, MaxReferences: 20_000},
 			LinkFacts:     true, HarnessAssumptions: specAssumptions(),
 		},
 	}

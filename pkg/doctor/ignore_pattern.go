@@ -23,6 +23,11 @@ type ignorePattern struct {
 	endsWith bool
 	// remember marks a pattern with two or more runs of stars, whose match keeps each call's result.
 	remember bool
+	// literalEnd marks a pattern whose last token is a literal, so that what it matches ends in that.
+	literalEnd bool
+	// inner is the token, counted from first, of the longest literal between the first token and the last, or noInner. What
+	// the pattern matches holds it.
+	inner uint16
 	// minBytes is the fewest bytes of a path the pattern's tokens can match.
 	minBytes int32
 }
@@ -36,6 +41,8 @@ type ignoreRules struct {
 	sets     []byteSet
 	// hasOpenEnd says that some pattern ends in a *, as one that matches the whole content of a folder does.
 	hasOpenEnd bool
+	// source names the file in a max_ignore_steps notice, and counts the steps its patterns take.
+	source *ignoreSource
 }
 
 // ignoreList is one file's rules and the folder its patterns are relative to: "" for the root, info/exclude and
@@ -53,11 +60,11 @@ var utf8BOM = []byte("\xef\xbb\xbf")
 // pattern, which matches nothing, as in git. Every byte read, and every byte compiled, counts toward the run's work,
 // one step for each readBytesPerStep, so the run's deadline is checked while a large file is read (review rounds 3 and
 // 4); once step reports false, it stops and returns what it has.
-func parseIgnoreFile(content []byte, step func() bool) ignoreRules {
+func parseIgnoreFile(name string, content []byte, step func() bool) ignoreRules {
 	text := string(bytes.TrimPrefix(content, utf8BOM))
 	lines := strings.Count(text, "\n") + 1
 	rules := ignoreRules{
-		content: text, patterns: make([]ignorePattern, 0, lines), tokens: make([]wildToken, 0, tokenBound(text, lines)),
+		source: &ignoreSource{name: name}, content: text, patterns: make([]ignorePattern, 0, lines), tokens: make([]wildToken, 0, tokenBound(text, lines)),
 	}
 	read := readCounter{step: step}
 	compiler := patternCompiler{rules: &rules, sets: map[byteSet]int32{}, read: &read}
@@ -73,7 +80,7 @@ func parseIgnoreFile(content []byte, step func() bool) ignoreRules {
 		if len(line) > 0 && line[0] != '#' {
 			p := compiler.pattern(ignoreLineText(line), start)
 			rules.patterns = append(rules.patterns, p)
-			rules.hasOpenEnd = rules.hasOpenEnd || strings.HasSuffix(rules.text(p), "*")
+			rules.hasOpenEnd = rules.hasOpenEnd || strings.HasSuffix(rules.text(&p), "*")
 		}
 		start += end + 1
 	}
@@ -122,7 +129,7 @@ func (c *patternCompiler) pattern(line string, start int) ignorePattern {
 		p.mustBeDir, text = true, text[:len(text)-1]
 	}
 	p.off, p.size = int32(start), int32(len(text))
-	p.first, p.count, p.remember, p.minBytes = c.compile(strings.TrimPrefix(text, "/"))
+	c.compile(&p, strings.TrimPrefix(text, "/"))
 	p.noDir = !strings.Contains(text, "/")
 	p.prefix = int32(min(literalPrefixLength(line), len(text)))
 	p.endsWith = strings.HasPrefix(line, "*") && literalPrefixLength(line[1:]) == len(line)-1
@@ -138,6 +145,6 @@ func literalPrefixLength(s string) int {
 }
 
 // text returns p's text.
-func (rules *ignoreRules) text(p ignorePattern) string {
+func (rules *ignoreRules) text(p *ignorePattern) string {
 	return rules.content[p.off : p.off+p.size]
 }

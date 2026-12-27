@@ -79,7 +79,7 @@ var _ = Describe("max_references counts a reference once for each folder it is l
 		report, kept := doctor.RunKeepingMissing(doctor.Input{FS: tree})
 
 		Expect(report.Complete).To(BeFalse())
-		Expect(report.Notices).To(ContainElement(limitReached("f0/AGENTS.md", "max_references", 100_000)))
+		Expect(report.Notices).To(ContainElement(limitReached("f0/AGENTS.md", "max_references", 20_000)))
 		Expect(kept.FateBytes).To(And(BeNumerically(">", 0), BeNumerically("<=", 16<<20)))
 	})
 

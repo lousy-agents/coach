@@ -18,12 +18,17 @@ type importState struct {
 	loadedPaths map[string]bool
 	// excludedPaths holds those of them that claudeMdExcludes keeps Claude Code from loading, and roots the files it
 	// does load by itself, in path order, then those it turned out to load once their folder's memory files were followed.
+	// The first sureRoots of roots are those that load whatever is imported.
 	excludedPaths map[string]bool
 	roots         []walkedFile
+	sureRoots     int
 	// keptOut are the AGENTS.md files that Claude Code goes through and does not load, and takes what they import for read
 	// all the same (goThroughKeptOut).
 	keptOut []walkedFile
-	cut     bool
+	// mayKeepOut holds the folders with, or that may have, an AGENTS.md that is kept out, or may be, above one that loads.
+	mayKeepOut map[string]bool
+	// cut is set once max_edges left out an import, and hidesWays when the walk may have missed a file that has some.
+	cut, hidesWays bool
 	// asides holds the edges recorded that have an aside.
 	asides map[asideNamed]bool
 	// soft holds what the edges recorded name that text keeps from loading and that may be no file: one for each says enough.

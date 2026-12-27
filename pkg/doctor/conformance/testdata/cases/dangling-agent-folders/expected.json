@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.17.0",
+  "spec_version": "0.18.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -15,7 +15,7 @@
   "findings": [
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.agents:0:0",
       "fingerprint": "b9a8fb9d862c9f95bf0b605f993ba180",
       "severity": "high",
@@ -37,7 +37,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.codex:0:0",
       "fingerprint": "d0e83ad403e62bcb0902672138e82dd5",
       "severity": "high",
@@ -59,7 +59,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.gemini:0:0",
       "fingerprint": "1b938135a124cd7b7d179e9fffadd606",
       "severity": "high",
@@ -81,7 +81,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.github/agents:0:0",
       "fingerprint": "eb51690458b58d1e94db98ad0f06499c",
       "severity": "high",
@@ -103,7 +103,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.github/hooks:0:0",
       "fingerprint": "c1026a61d35d2f13f10673f7504d2465",
       "severity": "high",
@@ -125,7 +125,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.pi:0:0",
       "fingerprint": "84e7ed8f603205e098fc4db1ed07dbf9",
       "severity": "high",
@@ -147,7 +147,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.codex-plugin:0:0",
       "fingerprint": "39086bddc8c2932ed84460416eb5d404",
       "severity": "medium",
@@ -245,13 +245,14 @@
       "max_entries": 200000,
       "max_link_copies": 5000,
       "max_file_bytes": 1048576,
-      "max_edges": 256,
+      "max_edges": 1000,
       "max_ignore_bytes": 4194304,
+      "max_ignore_steps": 200000000,
       "max_apply_to_bytes": 1048576,
       "max_rule_paths_bytes": 1048576,
       "max_related_locations": 16,
       "max_findings_per_rule": 1000,
-      "max_references": 100000
+      "max_references": 20000
     },
     "link_facts": true,
     "overlay": false,

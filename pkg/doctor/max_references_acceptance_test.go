@@ -12,8 +12,8 @@ import (
 var _ = Describe("max_references, the references one run checks (panel round 18, Q5)", func() {
 	cutAt := func(path string, limit int64) doctor.Notice { return limitReached(path, "max_references", limit) }
 
-	It("is 100,000 by default and stated in the report's limits", func() {
-		Expect(runOnce(doctor.Input{FS: fstest.MapFS{}}).Inputs.Limits.MaxReferences).To(Equal(100_000))
+	It("is 20,000 by default and stated in the report's limits", func() {
+		Expect(runOnce(doctor.Input{FS: fstest.MapFS{}}).Inputs.Limits.MaxReferences).To(Equal(20_000))
 	})
 
 	It("refuses a negative limit", func() {

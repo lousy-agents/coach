@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.17.0",
+  "spec_version": "0.18.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -15,7 +15,7 @@
   "findings": [
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.claude/rules/style.md:0:0",
       "fingerprint": "4432f9ebcef882332ff464e7f5e41ce9",
       "severity": "high",
@@ -37,7 +37,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.claude/skills/pdf/SKILL.md:0:0",
       "fingerprint": "2f19053612bca6a7bf0d5950f13a09c9",
       "severity": "high",
@@ -59,7 +59,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.claude/skills/pdf/parts/SKILL.md:0:0",
       "fingerprint": "27989a08a372a678ea998478d17fe41d",
       "severity": "high",
@@ -81,7 +81,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:AGENTS.md:0:0",
       "fingerprint": "385aba3d0a25e3689d9b657c2cac6e03",
       "severity": "high",
@@ -103,7 +103,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.claude/rules/team:0:0",
       "fingerprint": "4d0dd3842bb3cf49e25b30cbabc6a255",
       "severity": "medium",
@@ -185,13 +185,14 @@
       "max_entries": 200000,
       "max_link_copies": 5000,
       "max_file_bytes": 1048576,
-      "max_edges": 256,
+      "max_edges": 1000,
       "max_ignore_bytes": 4194304,
+      "max_ignore_steps": 200000000,
       "max_apply_to_bytes": 1048576,
       "max_rule_paths_bytes": 1048576,
       "max_related_locations": 16,
       "max_findings_per_rule": 1000,
-      "max_references": 100000
+      "max_references": 20000
     },
     "link_facts": true,
     "overlay": false,

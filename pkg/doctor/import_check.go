@@ -41,6 +41,7 @@ func (w *walker) followImports(loads claudeLoads, candidates []walkedFile) {
 	if !w.readQueued() {
 		return
 	}
+	w.imports.sureRoots = len(w.imports.roots)
 	for _, file := range w.openedByReading(loads, candidates) {
 		w.loadByItself(file)
 	}

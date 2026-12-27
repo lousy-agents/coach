@@ -6,50 +6,14 @@ import (
 	"unicode/utf8"
 )
 
-// ignoreFateOf reports whether an ignore rule matches target, a path in the tree where nothing is, or a folder
-// above it, with the rules the walk applies: the .gitignore of each folder above it, the exclude content the caller
-// gave, or the caller's matcher. A folder that is not there is matched as a folder, and target itself as a file and as
-// a folder, since nothing says which it would be. It also reports it when a .gitignore on the way cannot be used, which
-// its notice says, since a rule in it could match. A verdict the run's end cut short counts for nothing.
-//
-// A limit that stopped the walk does not stop this check, as it does not stop the others, so it runs as if the walk had
-// not stopped.
-func (w *walker) ignoreFateOf(target string) missingFate {
-	stopped := w.stopped
-	w.stopped = false
-	defer func() { w.stopped = stopped || w.err != nil }()
-	above := w.folderAbove(target)
-	switch {
-	case above.excused:
-		return missingIgnored
-	case above.unasked, !w.mayAskAbout(target):
-		return missingUnexplained
-	case w.ignore.mode == ignoreBuiltin:
-		return w.ignore.builtin.fateOf(above.ignore, target, w.step)
-	case w.ignored(above.ignore, target, false), w.ignored(above.ignore, target, true):
-		return missingIgnored
-	}
-	return missingUnexplained
-}
-
-// ignoresFile reports whether git ignores the real path real, matched as a file, as git matches a link, whether or not
-// something is there. A folder above it is matched as a folder. Like ignoreFateOf, it answers also when the walk stopped early.
-func (w *walker) ignoresFile(real string) bool {
-	stopped := w.stopped
-	w.stopped = false
-	defer func() { w.stopped = stopped || w.err != nil }()
-	above := w.folderAbove(real)
-	return above.excused || !above.unasked && w.mayAskAbout(real) && w.ignored(above.ignore, real, false)
-}
-
 // missingFolder is a folder above a missing path: where it is as written and, when it is there, where it is read, with
 // the ignore frames that apply inside it.
 type missingFolder struct {
 	walkDir
 	there bool
 	// excused marks a folder below which every missing path is expected: an ignore rule matches it or one above it, or
-	// one of their .gitignore files cannot be used.
-	excused bool
+	// one of their .gitignore files cannot be used, which undecided marks too.
+	excused, undecided bool
 	// unasked marks a folder with a name the caller's matcher is never asked about.
 	unasked bool
 }
@@ -80,7 +44,7 @@ func (w *walker) readFolderAbove(path string) missingFolder {
 	}
 	if !folder.excused {
 		frames, usable := w.framesOf(folder.walkDir, folder.there)
-		folder.ignore, folder.excused = frames, !usable
+		folder.ignore, folder.excused, folder.undecided = frames, !usable, !usable
 	}
 	return folder
 }

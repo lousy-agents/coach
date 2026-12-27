@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"testing/fstest"
+	"time"
 
 	"github.com/lousy-agents/coach/pkg/doctor"
 	. "github.com/onsi/ginkgo/v2"
@@ -88,6 +90,8 @@ var _ = Describe("the text the steering Example gives an agent", func() {
 })
 
 var _ = Describe("what the hook Example tells Claude", func() {
+	const cutShort = "doctor's check of the project was cut short, so it can't say whether this edit left a problem. " +
+		"Run `" + checkAll + "` before you finish.\n"
 	var stderr *strings.Builder
 	run := func(files map[string]string) (int, string) {
 		stderr = &strings.Builder{}
@@ -150,6 +154,33 @@ var _ = Describe("what the hook Example tells Claude", func() {
 
 		Expect(code).To(BeZero())
 		Expect(text).To(BeEmpty())
+	})
+
+	It("tells Claude when its own deadline cut the check short, with the full check to run and no finding (#1510)", func() {
+		DeferCleanup(func(limit time.Duration) { hookLimit = limit }, hookLimit)
+		hookLimit = time.Nanosecond
+
+		code, text := run(map[string]string{"CLAUDE.md": "@docs/gone.md\n"})
+
+		Expect(code).To(Equal(2))
+		Expect(text).To(Equal(cutShort))
+	})
+
+	It("tells Claude the same, and no finding, when max_ignore_steps cut the check short, though none blocks (review of PR 1514, M5)", func() {
+		tree := fstest.MapFS{".gitignore": gitignore("one\n"), "CLAUDE.md": file("@docs/gone.md\n"), "a/CLAUDE.md": file("@a\\b.md\n"), "a/a/b.md": {}}
+		answer := func(limits doctor.Limits) (int, string) {
+			stderr := &strings.Builder{}
+			return tellClaude(stderr, runOnce(doctor.Input{FS: tree, Limits: limits}), nil), stderr.String()
+		}
+
+		for _, limit := range []int{1, 7} { // 7 is for the walk alone, so a/CLAUDE.md is read.
+			code, text := answer(doctor.Limits{MaxIgnoreSteps: limit})
+			Expect(code).To(Equal(2))
+			Expect(text).To(Equal(cutShort))
+		}
+		code, text := answer(doctor.Limits{MaxEdges: 1})
+		Expect(code).To(Equal(2))
+		Expect(text).To(And(ContainSubstring("doctor/malformed-claude-import"), ContainSubstring("Some files were not fully checked")))
 	})
 
 	It("exits 1, which stops nothing, when it cannot open the project or finish the run", func() {

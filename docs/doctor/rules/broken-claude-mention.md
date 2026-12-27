@@ -22,6 +22,7 @@ These block, since the file is there and Claude Code does not find it:
 
 These do not block:
 
+- **A file beside the command or skill, when a limit stopped doctor** before it saw every command and skill. That file may then be one itself, so the finding only warns, and says so.
 - **There is no such file** from the root. The command may be there to create it, as in `Write the plan to @docs/plan.md`, or load it only once it exists, so doctor cannot tell a wrong path from a right one. A name that may be a package, a path alias or code, such as `@acme/chart.js`, gives a finding of low severity, and one that reads as prose, such as `@reviewer`, gives none.
 - **Another character right before the `@`**, as in `(@docs/style.md)`, `**@docs/style.md**` or `"@docs/style.md"`, when the file is there. After a letter, a digit, `:`, `-`, `+` or `=`, or a `_` that goes on a name, as in `npm:@scope/name` and `name_@x`, it says nothing. Claude Code reads a mention only at the start of a line or after white space. That differs from an import in a `CLAUDE.md`, where `**@docs/style.md**` works.
 - **Text right after the path**, as in `@src/a.ts:12` or `@docs/style.md's`, when the file is there.

@@ -51,12 +51,12 @@ func (c *patternCompiler) chargeTo(i int) bool {
 	return !c.stopped
 }
 
-// compile appends text's tokens to the file's rules and returns where they start, how many there are, whether the
-// pattern has two or more runs of stars, whose match keeps each call's result, and the fewest bytes of a path it can
-// match. It reads text in one pass. A run of
+// compile appends text's tokens to the file's rules and notes in p where they start, how many there are, whether the
+// pattern has two or more runs of stars, whose match keeps each call's result, and what each path it matches must hold
+// (requirements). It reads text in one pass. A run of
 // three or more stars acts as "**", and a "**/" that starts the pattern or follows "/" and is followed straight away by
 // another such "**/" matches what that one does, any number of folders, so it is dropped (review round 2, R2-H1b).
-func (c *patternCompiler) compile(text string) (first, count int32, remember bool, minBytes int32) {
+func (c *patternCompiler) compile(p *ignorePattern, text string) {
 	c.text, c.start, c.counted = text, len(c.rules.tokens), 0
 	for i := 0; i < len(text) && !c.stopped; {
 		var token wildToken
@@ -69,25 +69,8 @@ func (c *patternCompiler) compile(text string) (first, count int32, remember boo
 	}
 	runs := c.markAlone()
 	tokens := c.rules.tokens[c.start:]
-	return int32(c.start), int32(len(tokens)), runs > 1, c.minPathBytes(tokens)
-}
-
-// minPathBytes is the fewest bytes of a path tokens can match: a match fails at once on a shorter path, so a pattern
-// far longer than any path costs one step to reject, whatever its length (review round 4, R4-H1). A run of stars takes
-// none, and neither does the "/" after a run that is alone, since "**/" matches zero folders.
-func (c *patternCompiler) minPathBytes(tokens []wildToken) int32 {
-	var n int32
-	for i, t := range tokens {
-		switch {
-		case t.kind == wildLiteral && i > 0 && tokens[i-1].kind == wildStars && tokens[i-1].alone && c.slash(t):
-			n += t.n - 1
-		case t.kind == wildLiteral || t.kind == wildAny:
-			n += t.n
-		case t.kind == wildSet:
-			n++
-		}
-	}
-	return n
+	p.first, p.count, p.remember = int32(c.start), int32(len(tokens)), runs > 1
+	c.noteRequirements(p, tokens)
 }
 
 // markAlone sets the alone mark of each run of stars in the pattern being compiled and returns how many runs there are.

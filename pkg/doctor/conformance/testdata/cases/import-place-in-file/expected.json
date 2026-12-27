@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.17.0",
+  "spec_version": "0.18.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -15,7 +15,7 @@
   "findings": [
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 8,
+      "rule_version": 9,
       "id": "doctor/malformed-claude-import:CLAUDE.md:1:20",
       "fingerprint": "127b4547ca2c45520ebb89c133529698",
       "severity": "medium",
@@ -43,7 +43,7 @@
     },
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 8,
+      "rule_version": 9,
       "id": "doctor/malformed-claude-import:CLAUDE.md:2:5",
       "fingerprint": "05b3dac024a3579900a0dbbd25de6a84",
       "severity": "medium",
@@ -71,7 +71,7 @@
     },
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 8,
+      "rule_version": 9,
       "id": "doctor/malformed-claude-import:CLAUDE.md:3:5",
       "fingerprint": "948d471536fddaa01f8fc6b5612d896a",
       "severity": "medium",
@@ -99,7 +99,7 @@
     },
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 8,
+      "rule_version": 9,
       "id": "doctor/malformed-claude-import:CLAUDE.md:4:1",
       "fingerprint": "f21b32a93894550666ebc09394e787e2",
       "severity": "low",
@@ -235,13 +235,14 @@
       "max_entries": 200000,
       "max_link_copies": 5000,
       "max_file_bytes": 1048576,
-      "max_edges": 256,
+      "max_edges": 1000,
       "max_ignore_bytes": 4194304,
+      "max_ignore_steps": 200000000,
       "max_apply_to_bytes": 1048576,
       "max_rule_paths_bytes": 1048576,
       "max_related_locations": 16,
       "max_findings_per_rule": 1000,
-      "max_references": 100000
+      "max_references": 20000
     },
     "link_facts": true,
     "overlay": false,

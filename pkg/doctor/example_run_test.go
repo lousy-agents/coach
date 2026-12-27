@@ -4,13 +4,14 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"time"
 
 	"github.com/lousy-agents/coach/pkg/doctor"
 	"github.com/lousy-agents/coach/pkg/doctor/osfs"
 )
 
 // Check a repository on disk. The one here has a CLAUDE.md that imports docs/style.md and links to docs/deploy.md, and
-// neither file exists.
+// neither file exists. Always set a deadline: doctor has no clock of its own, so only the context stops a run after a time.
 func ExampleRun() {
 	repository, err := osfs.Open("testdata/webshop")
 	if err != nil {
@@ -18,7 +19,9 @@ func ExampleRun() {
 	}
 	defer repository.Close()
 
-	report, err := doctor.Run(context.Background(), doctor.Input{FS: repository})
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	report, err := doctor.Run(ctx, doctor.Input{FS: repository})
 	if err != nil {
 		log.Fatal(err)
 	}

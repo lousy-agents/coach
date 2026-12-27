@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.17.0",
+  "spec_version": "0.18.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -15,7 +15,7 @@
   "findings": [
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.claude/settings.json:0:0",
       "fingerprint": "c99d983a32d860821b4a25da98f91f87",
       "severity": "high",
@@ -37,7 +37,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.claude/settings.local.json:0:0",
       "fingerprint": "4ebe7bb2e38aa8cefe3d487bc22c76f1",
       "severity": "high",
@@ -59,7 +59,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.codex/config.toml:0:0",
       "fingerprint": "e642f1d97ca9993359d544b1cbc666ea",
       "severity": "high",
@@ -81,7 +81,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.gemini/settings.json:0:0",
       "fingerprint": "d1e34f3ebc7febe7de7dcc322bb5c115",
       "severity": "high",
@@ -103,7 +103,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.pi/settings.json:0:0",
       "fingerprint": "47e972090392bb6e4ce132b7b3164f30",
       "severity": "high",
@@ -125,7 +125,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.codex-plugin/plugin.json:0:0",
       "fingerprint": "ef89c6d8076e642d988fcc6b2143f885",
       "severity": "medium",
@@ -147,7 +147,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.codex/notes.txt:0:0",
       "fingerprint": "841bdfe0a85d253c23689856584d02a5",
       "severity": "medium",
@@ -169,7 +169,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.crush.json:0:0",
       "fingerprint": "47d14521c0789363fa432e3c6a3d0f5b",
       "severity": "medium",
@@ -191,7 +191,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.hermes.md:0:0",
       "fingerprint": "21b5ae3671057360451e5752cdabe96a",
       "severity": "medium",
@@ -305,13 +305,14 @@
       "max_entries": 200000,
       "max_link_copies": 5000,
       "max_file_bytes": 1048576,
-      "max_edges": 256,
+      "max_edges": 1000,
       "max_ignore_bytes": 4194304,
+      "max_ignore_steps": 200000000,
       "max_apply_to_bytes": 1048576,
       "max_rule_paths_bytes": 1048576,
       "max_related_locations": 16,
       "max_findings_per_rule": 1000,
-      "max_references": 100000
+      "max_references": 20000
     },
     "link_facts": true,
     "overlay": false,

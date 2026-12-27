@@ -18,13 +18,16 @@ type claudeLoads struct {
 	// unread holds each such path, or .claude folder, where the run saw something it cannot read.
 	unread map[string]bool
 	// cut holds the folders whose listing the walk could not read whole, where such a name may be missing: one it could
-	// not list or cut short, and, where the walk stopped, every folder above too.
+	// not list or cut short, and, where the walk stopped, every folder above too. A scoped run looks for such names as it
+	// needs them, so once max_ignore_steps is used up it may have missed one.
 	cut map[string]bool
 	// throughCycles are the memory files that Claude Code finds below a link to a folder that the link lies in.
 	throughCycles []walkedFile
 	rulesInCycles []rulesInCycle
 	// open holds each folder decided so far, and whether nothing in it stands in for an AGENTS.md.
 	open map[string]bool
+	// hidesWays is set when the walk did not see everything that may hold such a file.
+	hidesWays bool
 }
 
 // newClaudeLoads notes what the walk saw at the names that decide. candidates are the files that an agent may load.
@@ -35,7 +38,11 @@ func (w *walker) newClaudeLoads(candidates []walkedFile) claudeLoads {
 			loads.memory[file.path] = file
 		}
 	}
+	if w.scope != nil && w.ignoreWork.spent {
+		loads.cut["."] = true
+	}
 	for _, notice := range w.notices {
+		loads.hidesWays = loads.hidesWays || hidesWays(notice)
 		switch {
 		case stopsWalk(notice):
 			loads.cutUpward(notice.Path)

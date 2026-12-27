@@ -10,9 +10,11 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/lousy-agents/coach/pkg/doctor"
 	"github.com/lousy-agents/coach/pkg/doctor/osfs"
@@ -20,6 +22,10 @@ import (
 
 // fullCheck is the command that runs doctor on the whole project. Put yours here: doctor is a library and has none.
 const fullCheck = "make check-agent-files"
+
+// editLimit stops a check that takes too long, counted from when the hook has the tool call. Raise it for a repository of
+// more than about 50,000 files. Always give Run a context with a deadline: doctor has no clock of its own.
+var editLimit = time.Second
 
 // edit is what the hook reads of a call of Claude Code's Edit or Write tool.
 type edit struct {
@@ -65,6 +71,8 @@ func beforeEdit(ctx context.Context, project string, stdin io.Reader, stdout, st
 		fmt.Fprintln(stderr, "cannot read the tool call:", err)
 		return 1
 	}
+	ctx, cancel := context.WithTimeout(ctx, editLimit)
+	defer cancel()
 	repository, err := osfs.Open(project)
 	if err != nil {
 		fmt.Fprintln(stderr, "cannot open the folder that CLAUDE_PROJECT_DIR names:", err)
@@ -76,46 +84,83 @@ func beforeEdit(ctx context.Context, project string, stdin io.Reader, stdout, st
 		return 0 // The file is outside the project.
 	}
 
-	added, report, err := addedBy(ctx, repository, call, filepath.ToSlash(local))
+	added, doubt, err := addedBy(ctx, repository, call, filepath.ToSlash(local))
 	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return advise(stdout, "Doctor could not check this edit in time.")
 	case err != nil:
 		fmt.Fprintln(stderr, err)
 		return 1
 	case len(added) > 0:
 		explain(stderr, added)
 		return 2
+	case doubt != "":
+		return advise(stdout, doubt)
 	}
-	return advise(stdout, report)
+	return 0
 }
 
-// addedBy returns the blocking findings that the edit adds, and the report on the file as the edit leaves it. A finding
-// keeps its fingerprint when the lines around it move, so one that was there before does not stop an edit that repairs
-// something else.
-func addedBy(ctx context.Context, repository fs.FS, call edit, name string) ([]doctor.Finding, doctor.Report, error) {
+// notInFull is what the hook says of a check that did not read or decide everything.
+const notInFull = "Doctor could not check this edit in full."
+
+// addedBy returns the blocking findings that the edit adds, and what the check could not tell. A finding keeps its
+// fingerprint when the lines around it move, so one that was there before does not stop an edit that repairs something else.
+// The file as it is gets a check only when the edit leaves a blocking problem, since most edits leave none.
+func addedBy(ctx context.Context, repository fs.FS, call edit, name string) (added []doctor.Finding, doubt string, err error) {
 	content, err := call.content(repository, name)
 	if err != nil {
-		return nil, doctor.Report{}, err
+		return nil, "", err
 	}
 	pending, err := doctor.Overlay(repository, map[string][]byte{name: content}, nil)
 	if err != nil {
-		return nil, doctor.Report{}, err
+		return nil, "", err
+	}
+	after, err := doctor.Run(ctx, doctor.Input{FS: pending, Paths: []string{name}})
+	left := slices.DeleteFunc(after.Findings, func(f doctor.Finding) bool { return !f.Blocking })
+	if err != nil || len(left) == 0 {
+		return nil, doubtsOf(after), err
 	}
 	before, err := doctor.Run(ctx, doctor.Input{FS: repository, Paths: []string{name}})
 	if err != nil {
-		return nil, doctor.Report{}, err
+		return nil, "", err
 	}
-	after, err := doctor.Run(ctx, doctor.Input{FS: pending, Paths: []string{name}})
-	if err != nil {
-		return nil, doctor.Report{}, err
+	if isCut(before, after) || isCut(after, before) { // One may lack problems, so nothing tells which the edit adds.
+		return nil, doubtsOf(before, after), nil
 	}
 	known := map[string]bool{}
 	for _, f := range before.Findings {
 		known[f.Fingerprint] = f.Blocking
 	}
-	added := slices.DeleteFunc(slices.Clone(after.Findings), func(f doctor.Finding) bool {
-		return !f.Blocking || known[f.Fingerprint]
+	return slices.DeleteFunc(left, func(f doctor.Finding) bool { return known[f.Fingerprint] }), doubtsOf(after), nil
+}
+
+// isCut reports a check that a limit cut short. Other is the check of the same file before or after the edit.
+func isCut(report, other doctor.Report) bool {
+	return slices.ContainsFunc(report.Notices, func(n doctor.Notice) bool {
+		return n.Code == doctor.NoticeLimitReached && n.Incomplete && !isLasting(n, report, other)
 	})
-	return added, after, nil
+}
+
+// isLasting reports a notice of a settings file of git or Claude Code over max_file_bytes that both checks give. It stays that
+// large whatever the edit is, so a hook that heeded it would never stop an edit again. One of a settings file that the
+// edited file imports is no such notice.
+func isLasting(n doctor.Notice, report, other doctor.Report) bool {
+	isSettings := slices.Contains([]string{".gitignore", ".gitmodules", "settings.json"}, path.Base(n.Path))
+	isImported := slices.ContainsFunc(report.Facts.Edges, func(e doctor.Edge) bool { return e.To == n.Path })
+	return n.Detail.Limit == "max_file_bytes" && isSettings && !isImported &&
+		slices.ContainsFunc(other.Notices, func(o doctor.Notice) bool { return o.Path == n.Path })
+}
+
+// doubtsOf says what the checks could not tell. That is no reason to stop an edit: often the edit has no part in it.
+func doubtsOf(reports ...doctor.Report) string {
+	var doubts []string
+	if slices.ContainsFunc(reports, func(r doctor.Report) bool { return !r.Complete }) {
+		doubts = append(doubts, notInFull)
+	}
+	if slices.ContainsFunc(reports, func(r doctor.Report) bool { return r.Scope.FullScanAdvised }) {
+		doubts = append(doubts, "Only a check of the whole project can tell whether this edit causes a problem.")
+	}
+	return strings.Join(doubts, " ")
 }
 
 // explain tells Claude what to change in its edit.
@@ -130,20 +175,10 @@ func explain(stderr io.Writer, added []doctor.Finding) {
 	}
 }
 
-// advise tells Claude what the check could not tell. That is no reason to stop an edit: often the edit has no part in it.
-func advise(stdout io.Writer, report doctor.Report) int {
-	var words []string
-	if !report.Complete {
-		words = append(words, "Doctor could not check this edit in full.")
-	}
-	if report.Scope.FullScanAdvised {
-		words = append(words, "Only a check of the whole project can tell whether this edit causes a problem. Run `"+fullCheck+"` once before you finish.")
-	}
-	if len(words) == 0 {
-		return 0
-	}
+// advise tells Claude what the check could not tell, with the command that can, and lets the edit go on.
+func advise(stdout io.Writer, doubt string) int {
 	answer := map[string]any{"hookSpecificOutput": map[string]string{
-		"hookEventName": "PreToolUse", "additionalContext": strings.Join(words, " "),
+		"hookEventName": "PreToolUse", "additionalContext": doubt + " Run `" + fullCheck + "` once before you finish.",
 	}}
 	if err := json.NewEncoder(stdout).Encode(answer); err != nil {
 		return 1

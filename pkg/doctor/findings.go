@@ -83,7 +83,7 @@ func (w *walker) edgeFindings(c criterion) []Finding {
 }
 
 func (w *walker) edgeFinding(c criterion, edge importEdge) Finding {
-	text := edgeText(edge)
+	text, isUnsure := edge.textFor(c)
 	finding := newFinding(c, edge.fact.From)
 	at := edge.fact.Range
 	finding.Range = &at
@@ -94,7 +94,7 @@ func (w *walker) edgeFinding(c criterion, edge importEdge) Finding {
 		finding.Severity, finding.Blocking, finding.Confidence, finding.Basis = SeverityLow, false, ConfidenceLow, BasisHeuristic
 	case edge.onlyWarns():
 		finding.Severity, finding.Blocking = SeverityMedium, false
-		if edge.aside != "" {
+		if isUnsure {
 			finding.Confidence, finding.Basis = ConfidenceMedium, BasisHeuristic
 		}
 	case edge.isAlias, edge.tooDeep == "" && edge.sureness == likelyImport:

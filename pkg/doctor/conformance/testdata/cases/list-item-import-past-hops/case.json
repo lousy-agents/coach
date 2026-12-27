@@ -1,0 +1,33 @@
+{
+  "description": "The tree of file-bytes-unsure-file, seen whole. Claude Code meets a4.md at the fourth hop first, through a1.md, a2.md and a3.md, and does not follow its import, though CLAUDE.md names a4.md too. So it never comes to a5.md, and the broken import there gives no finding (consensus panel round 23, Q4; review of coach PR 1514, round 5).",
+  "min_spec_version": "0.18.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": "CLAUDE.md",
+      "content": "@a1.md\n@a4.md\n"
+    },
+    {
+      "path": "a1.md",
+      "content": "This file is over max_file_bytes, forty.\n@a2.md\n"
+    },
+    {
+      "path": "a2.md",
+      "content": "@a3.md\n"
+    },
+    {
+      "path": "a3.md",
+      "content": "@a4.md\n"
+    },
+    {
+      "path": "a4.md",
+      "content": "- run ` @a5.md `\n"
+    },
+    {
+      "path": "a5.md",
+      "content": "@gone.md\n"
+    }
+  ]
+}

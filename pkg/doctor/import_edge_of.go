@@ -31,6 +31,10 @@ const (
 	// causeIgnored is a missing file that git ignores, and causeIgnoredAndMarks one with punctuation after the path.
 	causeIgnored
 	causeIgnoredAndMarks
+	// causeUndecided is a missing file of which the run cannot tell whether git ignores it, and causeUndecidedAndMarks one
+	// with punctuation after the path.
+	causeUndecided
+	causeUndecidedAndMarks
 	// causeInSubmodule is a missing file in a git submodule that is not checked out, and causeInSubmoduleAndMarks one with punctuation after the path.
 	causeInSubmodule
 	causeInSubmoduleAndMarks

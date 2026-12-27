@@ -15,12 +15,14 @@ func (w *walker) searchIgnoreFile(dir string, d *realDir) (ignoreList, bool) {
 // such an entry sits at or above an agent location at the path a copy would give it, which makes the folder loud so
 // the copy still reports it. A folder's own .gitignore outranks every source above it, so whatever it ignores a copy
 // ignores too, whatever path the copy reaches it by: the search can only keep more than a copy does, never less
-// (consensus panel round 8, Q19 point 5). A link is matched as a file, as the copy matches it.
-func (w *walker) searchPrunes(own ignoreList, view folderView, e orderedEntry) (pruned, agent bool) {
+// (consensus panel round 8, Q19 point 5). A link is matched as a file, as the copy matches it. cut is the link being
+// copied, where the run says that it stopped when max_ignore_steps is used up here.
+func (w *walker) searchPrunes(own ignoreList, view folderView, e orderedEntry, cut string) (pruned, agent bool) {
 	if len(own.patterns) == 0 || e.kind == entryBadName {
 		return false, false
 	}
-	p, found := own.lastMatch(e.name, e.kind == entrySubdir, w.step)
+	p, found := own.lastMatch(e.name, e.kind == entrySubdir, w.ignore.builtin.matching)
+	w.noteIgnoreSpent(cut)
 	if !found || p.negative {
 		return false, false
 	}

@@ -39,6 +39,7 @@ These only warn, since the link may lead to something in another checkout of the
 
 - **Git ignores the link itself**, such as a personal `CLAUDE.local.md`. This is so for what Claude Code or Codex loads by its name whatever git says: a `CLAUDE.md`, a `CLAUDE.local.md`, an `AGENTS.md`, a rule and `.claude` itself. Any other link that git ignores, such as `.claude/skills/pdf`, gets no finding, only an `ignored-agent-file` notice.
 - **Git ignores what the link leads to**, such as a file that each person supplies or a build step makes.
+- **Doctor could not tell** whether git ignores either. A notice in the report says why.
 - **The link leads into a git submodule that is not checked out**, or into one inside another submodule, whose folder is empty or not there. In one that is checked out, a missing file blocks.
 
 These only warn too, because the loss depends on more than the link:
@@ -69,6 +70,7 @@ The agent loads nothing from the link and does not say so. Only GitHub Copilot r
 - **It was never added to git:** add it.
 - **Git ignores what the link leads to:** create the file or folder, or make the link lead to one that git tracks.
 - **Git ignores the link itself:** point it at something that exists, or remove it.
+- **Doctor could not tell** whether git ignores either: check with `git check-ignore`, then do as the line that fits says.
 - **It is in a git submodule:** check the submodule out, with `git submodule update --init --recursive` or, for `actions/checkout`, with `submodules: recursive`. Or make the link lead to a file outside it.
 - **The instructions are gone for good:** remove the link.
 - **A hook uses the link:** put the script back. If it is gone for good, remove the hook as well as the link. With the link alone gone, the finding is gone too, and the hook still stops nothing.

@@ -64,7 +64,7 @@ func (a *analyzer) runListening(ctx context.Context, in Input, hear hearing) (Re
 	}
 	w.onQuiet = hear.onQuiet
 	w.folder = cmp.Or(hear.folder, unknownFolder)
-	w.ignore = newIgnoreState(in.Ignore, w.step)
+	w.ignore = newIgnoreState(in.Ignore, w.step, w.spendOnIgnore)
 	w.ignore.onVerdict = hear.onVerdict
 	w.references.held.onHold = hear.onHold
 	if err := w.makeOverlay(); err != nil {
@@ -104,6 +104,7 @@ func finishReport(report Report, w *walker, listFiles bool) (Report, error) {
 	report.Facts = w.facts(listFiles)
 	report.Findings = w.findings()
 	report.Notices = append(report.Notices, w.notices...)
+	report.Notices = append(report.Notices, w.ignoreWork.notices...)
 	report.Notices = append(report.Notices, w.imports.notices...)
 	report.Notices = append(report.Notices, w.mentions.notices...)
 	report.Notices = append(report.Notices, w.scope.undecided()...)

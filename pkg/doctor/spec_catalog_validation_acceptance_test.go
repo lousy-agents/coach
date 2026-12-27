@@ -80,7 +80,7 @@ var _ = Describe("validating the decoded catalog, harnesses, skips, limits and v
 
 		Expect(loadSpecError(tree)).To(MatchError(ContainSubstring(field)))
 	},
-		Entry(nil, "max_depth"), Entry(nil, "max_entries"), Entry(nil, "max_file_bytes"), Entry(nil, "max_edges"),
+		Entry(nil, "max_depth"), Entry(nil, "max_entries"), Entry(nil, "max_file_bytes"), Entry(nil, "max_edges"), Entry(nil, "max_ignore_steps"),
 	)
 
 	It("refuses an import hop limit that is not positive", func() {

@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.17.0",
+  "spec_version": "0.18.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -15,7 +15,7 @@
   "findings": [
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.agents/skills/office/pdf:0:0",
       "fingerprint": "9097c18fbb3809f72537b478dfec0918",
       "severity": "high",
@@ -37,7 +37,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.agents/skills/pdf:0:0",
       "fingerprint": "1f07def5b248fb010ca9d523d735d45c",
       "severity": "high",
@@ -59,7 +59,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.claude/skills/SKILL.md:0:0",
       "fingerprint": "38b78c5f8ddeddc9560be67dcc7635fa",
       "severity": "high",
@@ -81,7 +81,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.claude/skills/office/pdf:0:0",
       "fingerprint": "992a007ea27bb58e77f1a2db2b674df6",
       "severity": "high",
@@ -103,7 +103,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.claude/skills/office/xls/SKILL.md:0:0",
       "fingerprint": "4d658eef45218c54d5561d0cb32e0fae",
       "severity": "high",
@@ -125,7 +125,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.claude/skills/pdf:0:0",
       "fingerprint": "22addd8267ec2a812940a25858b5b862",
       "severity": "high",
@@ -147,7 +147,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.github/skills/office/pdf/SKILL.md:0:0",
       "fingerprint": "133f35d820c29366a78ce82e9be87dcb",
       "severity": "high",
@@ -169,7 +169,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.pi/skills/notes.md:0:0",
       "fingerprint": "2a897975c5beee0f21824722d1619a5a",
       "severity": "high",
@@ -191,7 +191,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.claude/skills/live/forms.md:0:0",
       "fingerprint": "d3d4cd0bb25b89d3c672123ff1ced661",
       "severity": "medium",
@@ -213,7 +213,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.claude/skills/live/more/SKILL.md:0:0",
       "fingerprint": "9b9e519777799324404387920b302add",
       "severity": "medium",
@@ -235,7 +235,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.claude/skills/notes.md:0:0",
       "fingerprint": "2458b93dddabb668c8008c1f599d9981",
       "severity": "medium",
@@ -257,7 +257,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/dangling-agent-link:.github/skills/.old/pdf:0:0",
       "fingerprint": "3a8145879ea39cef3507a01f63229012",
       "severity": "medium",
@@ -399,13 +399,14 @@
       "max_entries": 200000,
       "max_link_copies": 5000,
       "max_file_bytes": 1048576,
-      "max_edges": 256,
+      "max_edges": 1000,
       "max_ignore_bytes": 4194304,
+      "max_ignore_steps": 200000000,
       "max_apply_to_bytes": 1048576,
       "max_rule_paths_bytes": 1048576,
       "max_related_locations": 16,
       "max_findings_per_rule": 1000,
-      "max_references": 100000
+      "max_references": 20000
     },
     "link_facts": true,
     "overlay": false,

@@ -29,7 +29,7 @@ var _ = Describe("The cost of matching one .gitignore line (review round 1, H1)"
 	It("counts each step of a wildcard match as the run's work, so the run's deadline is checked inside a match", func() {
 		literal := patternWork("zzz")
 
-		chained := patternWork(strings.Repeat("**/a/", 9) + "zzz")
+		chained := patternWork(strings.Repeat("**/a/", 9) + "[z]")
 
 		Expect(chained).To(BeNumerically(">=", literal+50))
 	})
@@ -45,7 +45,7 @@ var _ = Describe("The cost of matching one .gitignore line (review round 1, H1)"
 	})
 
 	It("does work that grows with the chain no faster than the chain times the path", func() {
-		work := func(n int) int { return patternWork(strings.Repeat("**/a/", n) + "zzz") }
+		work := func(n int) int { return patternWork(strings.Repeat("**/a/", n) + "[z]") }
 
 		Expect(work(18)).To(BeNumerically("<=", 2*work(9)+len(deepIgnoredFile)))
 		Expect(work(36)).To(BeNumerically("<=", work(18)+len(deepIgnoredFile)))
@@ -90,7 +90,7 @@ var _ = Describe("The cost of matching one .gitignore line (review round 1, H1)"
 
 	It("keeps the memo that bounds a chain of **/ against a deep path (review round 4, R4-M2)", func() {
 		work := func(n int) int {
-			tree := ignoreTree(map[string]string{".gitignore": strings.Repeat("**/a/", n) + "zzz\n"}, strings.Repeat("a/", 60)+"f.md")
+			tree := ignoreTree(map[string]string{".gitignore": strings.Repeat("**/a/", n) + "[z]\n"}, strings.Repeat("a/", 60)+"f.md")
 			_, steps, err := doctor.RunCountingWork(context.Background(), doctor.Input{FS: tree, Limits: doctor.Limits{MaxDepth: 64}})
 			Expect(err).NotTo(HaveOccurred())
 			return steps

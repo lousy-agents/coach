@@ -2,11 +2,11 @@
   "criteria": [
     {
       "id": "doctor/malformed-claude-import",
-      "rule_version": 8,
+      "rule_version": 9,
       "applies_to_harness": "all",
       "severity": "high",
       "blocking": true,
-      "description": "A Claude @import in a file Claude Code loads by itself, a memory file or an AGENTS.md that no memory file stands in for, or in a file they import, names a file, wherever it stands in the text, and Claude Code loads nothing for it: the repository has no file by that name, a backslash ends the path, or text right after it became part of the name. An @ right after another character or in an HTML block, which Claude Code does not read as an import, and a path with a line number or a name after a colon give a finding of medium severity that does not block when the file is there and nothing else loads it. Text right after a path gives one too when something else loads the file. A name that may be a package, a path alias or code rather than a file, or that has no extension and a mark after it, gives a finding of low severity that does not block, and a missing file that git ignores, or that is in a git submodule that is not checked out, one of medium severity that does not block.",
+      "description": "A Claude @import in a file Claude Code loads by itself, a memory file or an AGENTS.md that no memory file stands in for, or in a file they import, names a file, wherever it stands in the text, and Claude Code loads nothing for it: the repository has no file by that name, a backslash ends the path, or text right after it became part of the name. An @ right after another character or in an HTML block, which Claude Code does not read as an import, and a path with a line number or a name after a colon give a finding of medium severity that does not block when the file is there and nothing else loads it. Text right after a path gives one too when something else loads the file. A name that may be a package, a path alias or code rather than a file, or that has no extension and a mark after it, gives a finding of low severity that does not block, and a missing file that git ignores, or that is in a git submodule that is not checked out, one of medium severity that does not block. So does a missing file where doctor could not tell whether git ignores it, and, where doctor did not see everything that Claude Code loads, text right after a path, and an import in a file that Claude Code may then not load.",
       "check_method": "inventory.edgePresent",
       "check_args": {
         "from_harness": "claude",
@@ -63,11 +63,11 @@
     },
     {
       "id": "doctor/too-deep-claude-import",
-      "rule_version": 8,
+      "rule_version": 9,
       "applies_to_harness": "all",
       "severity": "high",
       "blocking": true,
-      "description": "A Claude @import more than four hops below the files Claude Code loads by itself, which Claude Code does not expand, so the file it names is not loaded. Claude Code goes through those files in one order, reads their imports depth first, in the order they appear, and expands each file once, where it first meets it. It reads the rules of one folder in the order the file system lists them, which doctor cannot know, so where that order decides, the import gets no finding, and a harness-behavior-unverified notice says so.",
+      "description": "A Claude @import more than four hops below the files Claude Code loads by itself, which Claude Code does not expand, so the file it names is not loaded. Claude Code goes through those files in one order, reads their imports depth first, in the order they appear, and expands each file once, where it first meets it. It reads the rules of one folder in the order the file system lists them, which doctor cannot know, so where that order decides, the import gets no finding, and a harness-behavior-unverified notice says so. Where doctor did not see everything that Claude Code loads, a shorter way may be there, and the finding has medium severity and does not block.",
       "check_method": "inventory.edgePresent",
       "check_args": {
         "from_harness": "claude",
@@ -83,11 +83,11 @@
     },
     {
       "id": "doctor/shadowed-claude-import",
-      "rule_version": 3,
+      "rule_version": 4,
       "applies_to_harness": "all",
       "severity": "high",
       "blocking": true,
-      "description": "A Claude @import in an AGENTS.md, or in a file it imports, names a file that is there and that Claude Code never loads. Claude Code goes through an AGENTS.md, and what it imports up to four hops, before it leaves it out for a CLAUDE.md that stands in for it, and takes those files for loaded. So an AGENTS.md in a folder below, which it does load, no longer brings them in. It gives no finding when another import loads the file.",
+      "description": "A Claude @import in an AGENTS.md, or in a file it imports, names a file that is there and that Claude Code never loads. Claude Code goes through an AGENTS.md, and what it imports up to four hops, before it leaves it out for a CLAUDE.md that stands in for it, and takes those files for loaded. So an AGENTS.md in a folder below, which it does load, no longer brings them in. It gives no finding when another import loads the file. Where doctor did not see everything that Claude Code loads, another import may load the file, and the finding has medium severity and does not block.",
       "check_method": "inventory.edgePresent",
       "check_args": {
         "from_harness": "claude",
@@ -103,11 +103,11 @@
     },
     {
       "id": "doctor/broken-claude-mention",
-      "rule_version": 3,
+      "rule_version": 4,
       "applies_to_harness": "all",
       "severity": "high",
       "blocking": true,
-      "description": "An @ mention in a Claude Code command or a skill's SKILL.md loads nothing. It blocks where a file is there and the way the path is written keeps Claude Code from finding it: the path is written from the folder of the command or skill and not from the repository's root, where the session is taken to start, or with a backslash. A mention of a file that is in neither place, which the text may mean to create, one that Claude Code does not read since the @ stands right after another character, and one with text right after its path give a finding of medium severity that does not block, and a name that may be a package, a path alias or code one of low severity. A missing file in code or a comment gives none, and neither does one that git ignores, a path with a placeholder such as <name>, or one with an argument that is filled in when the file is used.",
+      "description": "An @ mention in a Claude Code command or a skill's SKILL.md loads nothing. It blocks where a file is there and the way the path is written keeps Claude Code from finding it: the path is written from the folder of the command or skill and not from the repository's root, where the session is taken to start, or with a backslash. A mention of a file beside the command or skill, where a limit stopped doctor before it saw every command and skill, since that file may be one itself, a mention of a file that is in neither place, which the text may mean to create, one that Claude Code does not read since the @ stands right after another character, and one with text right after its path give a finding of medium severity that does not block, and a name that may be a package, a path alias or code one of low severity. A missing file in code or a comment gives none, and neither does one that git ignores, a path with a placeholder such as <name>, or one with an argument that is filled in when the file is used.",
       "check_method": "inventory.brokenMention",
       "check_args": {
         "harness": "claude",
@@ -121,11 +121,11 @@
     },
     {
       "id": "doctor/dangling-agent-link",
-      "rule_version": 2,
+      "rule_version": 3,
       "applies_to_harness": "all",
       "severity": "high",
       "blocking": true,
-      "description": "A file or folder that a coding agent loads by its name is a symbolic link that leads to nothing or in a circle, so the agent loads nothing from it and says nothing: an instruction file, a rule, a skill, a command, a subagent, a hook or a settings file, or a folder of them. A CLAUDE.md, a CLAUDE.local.md or a rule that claudeMdExcludes names gives no finding. A finding of medium severity that does not block is given where another checkout of the same commit may have what is missing, because git ignores the link or what it leads to, or the link leads into a git submodule that is not checked out, and at a place where the loss depends on more than the link.",
+      "description": "A file or folder that a coding agent loads by its name is a symbolic link that leads to nothing or in a circle, so the agent loads nothing from it and says nothing: an instruction file, a rule, a skill, a command, a subagent, a hook or a settings file, or a folder of them. A CLAUDE.md, a CLAUDE.local.md or a rule that claudeMdExcludes names gives no finding. A finding of medium severity that does not block is given where another checkout of the same commit may have what is missing, because git ignores the link or what it leads to, or doctor could not tell whether it does, or the link leads into a git submodule that is not checked out, and at a place where the loss depends on more than the link.",
       "check_method": "inventory.danglingLink",
       "check_args": {
         "places": [

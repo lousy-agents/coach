@@ -13,9 +13,9 @@ func (w *walker) isExcused(missing []missingPath) bool {
 	ignored, kept := false, false
 	for _, path := range missing {
 		switch fate := w.fateOf(path); {
-		case fate == missingExcused, fate == missingIgnored && path.plain:
+		case fate == missingExcused, fate.mayBeIgnored() && path.plain:
 			return true
-		case fate == missingIgnored:
+		case fate.mayBeIgnored():
 			ignored = true
 		case fate == missingKept && path.plain:
 			kept = true
