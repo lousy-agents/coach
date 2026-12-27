@@ -12,6 +12,9 @@ import (
 	. "github.com/onsi/gomega"
 )
 
+// emptyFolder is a folder with nothing in it.
+var emptyFolder = &fstest.MapFile{Mode: fs.ModeDir}
+
 // link is a MapFS entry for a symbolic link whose text is target.
 func link(target string) *fstest.MapFile {
 	return &fstest.MapFile{Data: []byte(target), Mode: fs.ModeSymlink}

@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.13.0",
+  "spec_version": "0.14.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -37,7 +37,7 @@
         "truncated": false
       },
       "problem": "This @import names a file outside the repository, and Claude Code reads the punctuation right after it as part of the file's name, so it loads nothing.",
-      "remediation": "Move the file into the repository and import it by a relative path, or keep the import if every user is meant to supply their own copy. Put a space right after the path too, before any mark.",
+      "remediation": "Move the file into the repository and import it by a relative path, or keep the import if every user is meant to supply their own copy. Put a space right after the path too, before any mark or other text.",
       "related_locations_left_out": 0
     },
     {
@@ -65,7 +65,7 @@
         "truncated": false
       },
       "problem": "This @import names a file outside the repository, and Claude Code reads the punctuation right after it as part of the file's name, so it loads nothing.",
-      "remediation": "Move the file into the repository and import it by a relative path. If this is a path alias, such as @/ in a web project, or not an import, put it in a code span whose backticks touch it. To load a repository file, use a relative path. Put a space right after the path too, before any mark.",
+      "remediation": "Move the file into the repository and import it by a relative path. If this is a path alias, such as @/ in a web project, or not an import, put it in a code span whose backticks touch it. To load a repository file, use a relative path. Put a space right after the path too, before any mark or other text.",
       "related_locations_left_out": 0
     }
   ],

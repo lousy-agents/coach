@@ -45,7 +45,7 @@ var harborsideOutside = []string{"~/.harborside/notes.md", "/etc/harborside/rule
 
 // harborsideMaybe are the names in the fixture that no file has and that may be a file's or a package's. Each gets a
 // finding of low severity, which never blocks.
-var harborsideMaybe = []string{"harborside/chart.js", "app/prices.ts", "seed.py", "tsconfig/strictest/tsconfig.json", "services/openapi.yaml"}
+var harborsideMaybe = []string{"harborside/chart.js", "app/prices.ts", "seed.py", "tsconfig/strictest/tsconfig.json"}
 
 // harborside is a small booking service's repository, whose Claude Code files hold imports among everything else people
 // write with an @. Each is labelled where it stands, as storefront's references are.
@@ -159,7 +159,7 @@ paths: "services/**"
 ---
 The contract is @../../services/openapi.yaml «fine loads»
 The error codes are in @../../services/errors.yaml «broken ../../services/errors.yaml»
-A path is read from this file's folder, so @services/openapi.yaml is not there. «fine maybe a package or code, with a finding that does not block»
+A path is read from this file's folder, so @services/openapi.yaml is not there. «broken services/openapi.yaml»
 `,
 	"docs/architecture.md": `# Architecture
 

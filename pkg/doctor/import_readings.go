@@ -18,7 +18,8 @@ type importReading struct {
 	loadsOutside bool
 }
 
-// blockedImport is an import, by the real file it is in, and the rule whose finding there blocks.
+// blockedImport is an import, by the real file it is in, or a link that leads to nothing, by its real path, and the rule
+// whose finding there blocks.
 type blockedImport struct {
 	rule, real   string
 	line, column int
@@ -55,6 +56,7 @@ func (r importReading) fix() string {
 	return ""
 }
 
+// loadsExcludedLink reports whether Claude Code would load a link out of the repository that the report leaves out.
 func (w *walker) loadsExcludedLink() bool {
 	return slices.ContainsFunc(w.excludedLinks, func(path string) bool { return !w.isExcluded(path) })
 }
@@ -67,7 +69,8 @@ func (w *walker) leavesMoreUndecided(main importState) bool {
 	}) || w.loadsExcludedLink()
 }
 
-// blockingImports returns the imports that a built-in rule's finding blocks on, sorted.
+// blockingImports returns the imports that a built-in rule's finding blocks on, and the links that lead to nothing at a file
+// that Claude Code would load, sorted.
 func (w *walker) blockingImports() []blockedImport {
 	blocking := []blockedImport{}
 	for _, c := range w.spec.Criteria {
@@ -75,14 +78,15 @@ func (w *walker) blockingImports() []blockedImport {
 			blocking = append(blocking, w.blockedBy(c.ID, matches)...)
 		}
 	}
+	blocking = append(blocking, w.blockingLinks()...)
 	slices.SortFunc(blocking, blockedImport.compare)
-	return blocking
+	return slices.Compact(blocking)
 }
 
 func (w *walker) blockedBy(rule string, matches func(EdgeStatus) bool) []blockedImport {
 	blocked := []blockedImport{}
 	for _, edge := range w.imports.edges {
-		if edge.isFoundBy(matches) && !edge.isSoft() {
+		if edge.isFoundBy(matches) && !edge.isSoft() && !edge.onlyWarns() {
 			at := edge.fact.Range
 			blocked = append(blocked, blockedImport{rule: rule, real: edge.fromReal, line: at.StartLine, column: at.StartColumn})
 		}

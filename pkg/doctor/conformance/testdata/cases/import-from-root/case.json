@@ -1,0 +1,7 @@
+{
+  "description": "services/api/CLAUDE.md writes an import from the root of the repository. Claude Code reads it from the folder of the file, where there is no docs/style.md, so it loads nothing. That blocks, and says that the file is there from the root and how to write its path (consensus panel round 25, Q3; #1470).",
+  "min_spec_version": "0.14.0",
+  "input": {
+    "list_files": true
+  }
+}

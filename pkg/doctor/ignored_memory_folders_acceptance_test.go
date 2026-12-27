@@ -33,7 +33,7 @@ var _ = Describe("The folders in which doctor looks for ignored files that an ag
 		report := runOnce(doctor.Input{FS: ignoring("CLAUDE.md\n", fstest.MapFS{"a/CLAUDE.md": link("gone"), "a-b/CLAUDE.md": link("gone")})})
 
 		expectNotices(report, ignoredUnread("a/CLAUDE.md"), ignoredUnread("a-b/CLAUDE.md"),
-			unresolved("a-b/CLAUDE.md", doctor.ReasonNotExist), unresolved("a/CLAUDE.md", doctor.ReasonNotExist))
+			dangling("a-b/CLAUDE.md", doctor.ReasonNotExist), dangling("a/CLAUDE.md", doctor.ReasonNotExist))
 	})
 
 	DescribeTable("says what keeps it from reading one, and is incomplete",
@@ -77,7 +77,7 @@ var _ = Describe("The folders in which doctor looks for ignored files that an ag
 		for _, finding := range findingsOf(report, malformedImport) {
 			found = append(found, finding.Path)
 		}
-		Expect(found).To(Equal([]string{"a/b/.claude/rules/r.md", "a/b/.claude/rules/up/team.md"}))
+		Expect(found).To(ConsistOf("a/b/.claude/rules/r.md", "a/b/.claude/rules/up/team.md"))
 		Expect(report.Notices).To(ContainElement(cycle("a/b/.claude/rules/up")))
 	})
 

@@ -1,5 +1,7 @@
 package doctor
 
+import "strings"
+
 // findingText is what a finding says is wrong and what to do about it, in fixed words: repository text goes only in
 // subject and evidence, where it is marked as data (DR-15).
 type findingText struct {
@@ -34,6 +36,10 @@ var edgeTexts = map[EdgeStatus]findingText{
 	EdgeTooDeep: {
 		problem:     "Claude Code expands imports only four hops deep, so it does not load this file.",
 		remediation: "Import it from a file fewer hops from the CLAUDE.md that loads it, or move its text into the file that imports it.",
+	},
+	EdgeGlued: {
+		problem:     "This @ stands right after another character, such as a quote, a bracket or a letter of a script without spaces. The path is that of a file in the repository, but Claude Code reads an @import only at the start of a line, after white space or after a mark of Markdown, so it loads nothing for it.",
+		remediation: "If the file is meant to be loaded, put a space before the @ and one after the path. If it is only named, leave out the @, or put the path in a code span.",
 	},
 	EdgeHome: {
 		problem:     "This @import names a file in the home folder, outside the repository: Claude Code loads it only after a one-time approval in an interactive session, and another clone may not have it.",
@@ -85,13 +91,32 @@ var causeTexts = map[importCause]findingText{
 		problem:     "The file is there, but Claude Code reads the punctuation right after this @import as part of the file's name, so it loads nothing. Claude Code drops trailing punctuation only after a name that ends in .md, and letters such as 's and marks such as 。 break the name even then.",
 		remediation: "To load it, put the import on its own line, or put a space right after the path.",
 	},
+	causeTextAfter: {
+		problem:     "The file is there, but Claude Code reads the text right after this @import as part of the file's name, so it loads nothing. A path ends only at white space, and marks such as 。 or a quote, and letters of any script, do not end it.",
+		remediation: "To load it, put the import on its own line, or put a space right after the path.",
+	},
 	causeMissingAndMarks: {
 		problem:     edgeTexts[EdgeMissingTarget].problem,
-		remediation: edgeTexts[EdgeMissingTarget].remediation + " Put a space right after the path too, before any mark.",
+		remediation: edgeTexts[EdgeMissingTarget].remediation + spaceAfterRemediation,
+	},
+	causeFromRoot: fromRootText,
+	causeFromRootAndMarks: {
+		problem:     fromRootText.problem,
+		remediation: fromRootText.remediation + spaceAfterRemediation,
+	},
+	causeIgnored: ignoredText,
+	causeIgnoredAndMarks: {
+		problem:     ignoredText.problem,
+		remediation: ignoredText.remediation + spaceAfterRemediation,
+	},
+	causeInSubmodule: submoduleText,
+	causeInSubmoduleAndMarks: {
+		problem:     submoduleText.problem,
+		remediation: submoduleText.remediation + spaceAfterRemediation,
 	},
 	causeOutsideAndMarks: {
 		problem:     "This @import names a file outside the repository, and Claude Code reads the punctuation right after it as part of the file's name, so it loads nothing.",
-		remediation: "Put a space right after the path too, before any mark.",
+		remediation: strings.TrimSpace(spaceAfterRemediation),
 	},
 	causeBackslash: {
 		problem:     "Claude Code ends an @import's path at a backslash, so it loads nothing for this one.",
@@ -102,6 +127,35 @@ var causeTexts = map[importCause]findingText{
 		remediation: "If it is meant to load instructions, change it to name a text file that holds them, such as a Markdown file. Do not create a file only to clear this finding.",
 	},
 }
+
+// spaceAfterRemediation goes on the remediation of an import whose path has a mark after it that is not all that is wrong.
+const spaceAfterRemediation = " Put a space right after the path too, before any mark or other text."
+
+// fromRootText is what a finding says of an import written from the root in a file of a folder below it (consensus panel
+// round 25, Q3). It names no path that would work, since a finding's words copy nothing from the tree.
+var fromRootText = findingText{
+	problem:     "Claude Code reads this @import's path from this file's folder, where it names nothing, so it loads nothing; the file exists from the repository's root.",
+	remediation: "Write the path from this file's folder, with one `../` for each folder between this file and the root.",
+}
+
+// gluedFromRootRemediation goes on the remediation of an @ right after another character whose path is written from the root.
+const gluedFromRootRemediation = " To load it, write the path from this file's folder too, with one `../` for each folder between this file and the root."
+
+// ignoredText is what a finding says of an import of a missing file that git ignores (the maintainer, 2026-12-27).
+var ignoredText = findingText{
+	problem:     "This @import names a file that is not there and that git ignores, so Claude Code loads nothing for it here, and no other clone has the file unless someone adds it there.",
+	remediation: "If everyone needs these instructions, keep them in a file that git tracks, and import that. If each person is meant to supply their own, the import can stay. Do not create a file only to clear this finding.",
+}
+
+// submoduleText is what a finding says of an import of a missing file in a git submodule that is not checked out (consensus
+// panel rounds 29, Q4, and 32, Q1).
+var submoduleText = findingText{
+	problem:     "This @import names a file in a git submodule that is not checked out: its folder is empty or not there, so Claude Code loads nothing for the import here.",
+	remediation: checkOutRemediation + "import a file outside it. Do not create a file only to clear this finding.",
+}
+
+// checkOutRemediation opens the remediation of what is missing from a submodule that is not checked out.
+const checkOutRemediation = "Check out the submodule, with `git submodule update --init --recursive` or with `submodules: recursive` for actions/checkout, or "
 
 // aliasText is what a finding says of an import that starts with @/ and is likely a path alias.
 var aliasText = findingText{
@@ -126,7 +180,10 @@ func edgeText(edge importEdge) findingText {
 	}
 	switch {
 	case found && edge.tooDeep != "":
+		other.remediation = edge.tooDeepRemediation(other.remediation)
 		text = findingText{problem: text.problem + " " + other.problem, remediation: text.remediation + " " + other.remediation}
+	case edge.fact.Status == EdgeGlued && found:
+		text.remediation += gluedFromRootRemediation
 	case edge.cause == causeOutsideAndMarks && isOutside:
 		text.problem += " It also reads the punctuation right after the path as part of the file's name."
 		text.remediation += " " + other.remediation
@@ -135,6 +192,9 @@ func edgeText(edge importEdge) findingText {
 	case found:
 		text = other
 	}
+	if edge.readsLinkedFolder() {
+		text.remediation += linkedFileRemediation
+	}
 	if edge.tooDeep == "" && edge.sureness != sureImport {
 		text.remediation = cannotTellRemediation + text.remediation
 	}
@@ -142,6 +202,24 @@ func edgeText(edge importEdge) findingText {
 		text.remediation += notAnImportRemediation
 	}
 	return text
+}
+
+// tooDeepRemediation returns remediation, or what an import of any missing file gets where it would say that the import of an
+// ignored one can stay: past the last hop, it loads in no clone.
+func (e importEdge) tooDeepRemediation(remediation string) string {
+	switch e.cause {
+	case causeIgnored:
+		return edgeTexts[EdgeMissingTarget].remediation
+	case causeIgnoredAndMarks:
+		return causeTexts[causeMissingAndMarks].remediation
+	}
+	return remediation
+}
+
+// readsLinkedFolder reports an import written from the root in a file that a link leads to, whose folder is then not the
+// one the import seems to stand in.
+func (e importEdge) readsLinkedFolder() bool {
+	return (e.cause == causeFromRoot || e.cause == causeFromRootAndMarks) && e.fact.From != e.fromReal
 }
 
 // mayBeNoImport reports an edge whose finding also says what to do when it is not meant as an import, though it looks

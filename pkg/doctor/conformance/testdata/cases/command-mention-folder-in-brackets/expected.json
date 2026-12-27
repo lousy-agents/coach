@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.13.0",
+  "spec_version": "0.14.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -14,7 +14,7 @@
   "findings": [
     {
       "rule_id": "doctor/broken-claude-mention",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/broken-claude-mention:.claude/commands/review.md:1:6",
       "fingerprint": "ca1ce5c9fad7cdcbd7cccb49c2162a77",
       "severity": "medium",
@@ -42,7 +42,7 @@
     },
     {
       "rule_id": "doctor/broken-claude-mention",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/broken-claude-mention:.claude/commands/review.md:2:5",
       "fingerprint": "9e46dded850159de086a04e0ae544543",
       "severity": "medium",
@@ -70,7 +70,7 @@
     },
     {
       "rule_id": "doctor/broken-claude-mention",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/broken-claude-mention:.claude/commands/review.md:3:6",
       "fingerprint": "1faf289be52cb070dd6c4944e7bcb271",
       "severity": "medium",
@@ -98,7 +98,7 @@
     },
     {
       "rule_id": "doctor/broken-claude-mention",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/broken-claude-mention:.claude/commands/review.md:4:6",
       "fingerprint": "b04cd081ad969562c93521dd067f8c53",
       "severity": "medium",

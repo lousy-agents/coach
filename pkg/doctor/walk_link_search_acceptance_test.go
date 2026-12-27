@@ -68,9 +68,9 @@ var _ = Describe("doctor.Run's search below a link it meets inside a copy (revie
 				expectNotices(report, want...)
 				Expect(report.Complete).To(BeFalse())
 			},
-			Entry("a dangling link at an agent file's path",
-				fstest.MapFS{".claude/skills": link("../kit"), "kit/b": link("../other"), "other/SKILL.md": link("missing.md")},
-				[]doctor.Notice{dangling("other/SKILL.md", doctor.ReasonNotExist), unresolved(".claude/skills/b/SKILL.md", doctor.ReasonNotExist)}),
+			Entry("a dangling link beside a skill",
+				fstest.MapFS{".claude/skills": link("../kit"), "kit/b": link("../other"), "other/forms.md": link("missing.md")},
+				[]doctor.Notice{dangling("other/forms.md", doctor.ReasonNotExist), unresolved(".claude/skills/b/forms.md", doctor.ReasonNotExist)}),
 			Entry("a named pipe at an agent file's path",
 				fstest.MapFS{".claude/skills": link("../kit"), "kit/b": link("../other"), "other/SKILL.md": {Mode: fs.ModeNamedPipe}},
 				[]doctor.Notice{

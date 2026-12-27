@@ -23,8 +23,8 @@ type referenceState struct {
 	found   []Finding
 	leftOut int
 	notices []Notice
-	// submodules is what .gitmodules names, once a missing target made the run read it.
-	submodules *submodulePaths
+	// submodules is what the .gitmodules files name that a missing target made the run read.
+	submodules submodulePaths
 }
 
 // awaits reports a real file whose references the rule reads and has not read yet.

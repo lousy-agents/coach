@@ -12,6 +12,7 @@ type tokenSpan struct {
 	start, end, toEnd int
 	hidden            bool
 	readIn            itemReading
+	isGlued           bool
 }
 
 // itemReading is which of the two readings of a list item's text a token is found in.
@@ -28,7 +29,8 @@ func (s tokenSpan) inPlainTextOnly() tokenSpan {
 }
 
 // passageTokens finds the tokens in a passage's text, at most limit of them. cuts, in the order they start in, are the
-// parts of it that are no plain text.
+// parts of it that are no plain text. glued, which limit does not count, holds what would be tokens but for the character
+// right before the @, when withGlued asks for them.
 type passageTokens struct {
 	text   []byte
 	charge func(int) bool
@@ -36,6 +38,9 @@ type passageTokens struct {
 	words  importWords
 	limit  int
 	found  []tokenSpan
+
+	withGlued bool
+	glued     []tokenSpan
 }
 
 func newPassageTokens(text []byte, cuts []inlineCut, limit int, charge func(int) bool) passageTokens {
@@ -63,19 +68,22 @@ func (p *passageTokens) find(from int) []tokenSpan {
 // path, which runs to the next white space or backslash, though a backslash and a space are part of it. It returns false
 // when the search is to stop.
 func (p *passageTokens) findIn(from, to int) bool {
+	taken := from
 	for at := from; at < to; {
 		start := bytes.IndexByte(p.text[at:to], '@') + at
 		if start < at {
 			return p.charge(to - at + markWork)
 		}
-		next := start + 1
-		if startsToken(p.text[from:start]) {
-			next = p.take(start, to)
+		switch before := p.text[from:start]; {
+		case start >= taken && startsToken(before):
+			taken = p.take(start, to)
+		case p.withGlued && mayGlueImport(before, start < taken):
+			p.takeGlued(start, to)
 		}
-		if len(p.found) == p.limit || !p.charge(next-at) {
+		if len(p.found) == p.limit || !p.charge(start+1-at) {
 			return false
 		}
-		at = next
+		at = start + 1
 	}
 	return p.charge(markWork)
 }

@@ -42,8 +42,14 @@ func (w *walker) loadByItself(file walkedFile) {
 // it. Files already queued are still read, so every recorded edge's target is classified.
 func (w *walker) cutImports(path string) {
 	w.imports.cut = true
-	w.imports.notices = append(w.imports.notices,
-		newNotice(NoticeLimitReached, path, NoticeDetail{Limit: "max_edges", Value: int64(w.limits.MaxEdges)}))
+	w.noticeEdgeLimit(path)
+}
+
+func (w *walker) noticeEdgeLimit(path string) {
+	given := newNotice(NoticeLimitReached, path, NoticeDetail{Limit: "max_edges", Value: int64(w.limits.MaxEdges)})
+	if !slices.ContainsFunc(w.imports.notices, given.equal) {
+		w.imports.notices = append(w.imports.notices, given)
+	}
 }
 
 // importText returns what the run read from the real file real, reading it, with its imports, the first time.
@@ -53,12 +59,23 @@ func (w *walker) importText(real string) (agentText, bool) {
 	return w.agentText(real)
 }
 
-// dropImportTokens frees a file's tokens once its edges are recorded, unless a second reading may go through them again.
+// dropImportTokens frees a file's tokens once its edges are recorded, unless a second reading may go through them again. That
+// needs no glued ones, since none of them blocks.
 func (w *walker) dropImportTokens(real string) {
 	if w.rereading || len(w.excludes.patterns) > 0 {
+		w.forgetGluedTokens(real)
 		return
 	}
 	w.forgetImportTokens(real)
+}
+
+func (w *walker) forgetGluedTokens(real string) {
+	text, found := w.texts[real]
+	if !found || !slices.ContainsFunc(text.imports.tokens, func(token importToken) bool { return token.isGlued }) {
+		return
+	}
+	text.imports.tokens = slices.Clone(slices.DeleteFunc(text.imports.tokens, func(token importToken) bool { return token.isGlued }))
+	w.texts[real] = text
 }
 
 func (w *walker) forgetImportTokens(real string) {

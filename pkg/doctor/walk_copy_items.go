@@ -20,7 +20,7 @@ func (w *walker) copyItems(dir walkDir, cut string, chain []string, plan *dirPla
 		return
 	}
 	w.reportNotices(dir, plan, notices)
-	w.copies.plansNoticed[plan] = !w.copies.ignoredNotices[plan]
+	w.copies.plansNoticed[plan] = !w.copies.ignoredNotices[plan] && (!plan.hasDead || w.deadIsFull())
 	if answers.kept == nil {
 		answers.settle(plan.items)
 	}

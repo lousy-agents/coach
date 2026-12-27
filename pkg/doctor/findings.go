@@ -40,6 +40,8 @@ func (w *walker) criterionFindings(c criterion) []Finding {
 		return w.edgeFindings(c)
 	case args.fileExists != nil:
 		return w.presenceFindings(c, *args.fileExists)
+	case args.danglingLink != nil:
+		return w.danglingLinkFindings(c)
 	case args.brokenReference != nil:
 		return w.references.found
 	case args.brokenMention != nil:
@@ -82,6 +84,15 @@ func (e importEdge) isSoft() bool {
 	return e.tooDeep == "" && e.sureness == maybeImport
 }
 
+// causesOfOneCheckout are why a file may be missing in this checkout and be there in another of the same commit.
+var causesOfOneCheckout = []importCause{causeIgnored, causeIgnoredAndMarks, causeInSubmodule, causeInSubmoduleAndMarks}
+
+// onlyWarns reports an edge that is likely a mistake, and whose finding still does not block: the @ may only name its file,
+// or the file may be there in the clone it was written in (the maintainer, 2026-12-27, and consensus panel round 32, Q1).
+func (e importEdge) onlyWarns() bool {
+	return e.fact.Status == EdgeGlued || e.tooDeep == "" && slices.Contains(causesOfOneCheckout, e.cause)
+}
+
 // edgeFindings gives one finding for each edge the rule finds. A file Claude Code loads at several paths gets one finding
 // at the first, listing the others.
 func (w *walker) edgeFindings(c criterion) []Finding {
@@ -106,6 +117,11 @@ func (w *walker) edgeFinding(c criterion, edge importEdge) Finding {
 	finding.Subject, finding.Evidence = edge.fact.Target, edge.evidence
 	finding.Problem, finding.Remediation = text.problem, text.remediation
 	switch {
+	case edge.onlyWarns():
+		finding.Severity, finding.Blocking = SeverityMedium, false
+		if edge.fact.Status == EdgeGlued {
+			finding.Confidence, finding.Basis = ConfidenceMedium, BasisHeuristic
+		}
 	case edge.isAlias, edge.tooDeep == "" && edge.sureness == likelyImport:
 		finding.Confidence, finding.Basis = ConfidenceMedium, BasisHeuristic
 	case edge.isSoft():

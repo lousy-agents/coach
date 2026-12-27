@@ -18,7 +18,7 @@ const (
 	marksProblem = "The file is there, but Claude Code reads the punctuation right after this @import as part of the file's name, so it loads nothing. Claude Code drops trailing punctuation only after a name that ends in .md, and letters such as 's and marks such as 。 break the name even then."
 	marksAdvice  = "To load it, put the import on its own line, or put a space right after the path."
 
-	missingMarkAdvice = " Put a space right after the path too, before any mark."
+	missingMarkAdvice = " Put a space right after the path too, before any mark or other text."
 
 	backslashProblem = "Claude Code ends an @import's path at a backslash, so it loads nothing for this one."
 	backslashAdvice  = "Write / between folders, on Windows too; a backslash belongs only before a space in a name. If the file's own name holds a backslash, rename it."

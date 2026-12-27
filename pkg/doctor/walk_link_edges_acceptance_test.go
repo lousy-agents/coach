@@ -20,9 +20,7 @@ var _ = Describe("doctor.Run's links at the edges the review found (review round
 			},
 			Entry("Codex's .codex", fstest.MapFS{".codex": link("gone")}, ".codex"),
 			Entry("Gemini's .gemini", fstest.MapFS{".gemini": link("gone")}, ".gemini"),
-			Entry("a package's .claude", fstest.MapFS{"pkg/.claude": link("../gone")}, "pkg/.claude"),
-			Entry("a package's .claude/rules", fstest.MapFS{"pkg/.claude/rules": link("../../gone")}, "pkg/.claude/rules"),
-			Entry("a folder in a package's .claude/rules", fstest.MapFS{"pkg/.claude/rules/team": link("../../../gone")}, "pkg/.claude/rules/team"),
+			Entry("a skill's folder in a package", fstest.MapFS{"pkg/.claude/skills/a": link("../../../gone")}, "pkg/.claude/skills/a"),
 		)
 
 		It("still calls the same link symlink-dangling where nothing below it would be an agent file", func() {

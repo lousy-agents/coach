@@ -99,3 +99,12 @@ type RepositoryText struct {
 	// Truncated is true when Text was cut to its documented maximum length.
 	Truncated bool `json:"truncated"`
 }
+
+// relate adds one more place that the finding is about, up to limit of them.
+func (f *Finding) relate(at Location, limit int) {
+	if len(f.RelatedLocations) == limit {
+		f.RelatedLocationsLeftOut++
+		return
+	}
+	f.RelatedLocations = append(f.RelatedLocations, at)
+}

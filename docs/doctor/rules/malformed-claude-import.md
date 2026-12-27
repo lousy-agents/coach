@@ -6,18 +6,24 @@ A Claude Code `@import` is clearly meant to load a file, and loads nothing.
 
 | | |
 | --- | --- |
-| Severity | `high`; `low` when the name may be a package, a path alias or code |
-| Blocking | yes; no when the name may be a package, a path alias or code |
-| Confidence | `high`, with basis `deterministic`; `low`, with basis `heuristic`, when the name may be a package, a path alias or code |
+| Severity | `high`; `medium` when git ignores the missing file, when it is in a git submodule that is not checked out, or when the `@` stands right after another character; `low` when the name may be a package, a path alias or code |
+| Blocking | yes; no when the severity is not `high` |
+| Confidence | `high`, with basis `deterministic`; `medium`, with basis `heuristic`, when the `@` stands right after another character; `low`, with basis `heuristic`, when the name may be a package, a path alias or code |
 | Runs when | always |
 
 ## What it checks
 
-Claude Code replaces an import such as `@docs/style.md` with the content of that file. The rule reads the imports in the files Claude Code loads as instructions: `CLAUDE.md`, `CLAUDE.local.md` and `.claude/CLAUDE.md`, the rules under `.claude/rules/`, an `AGENTS.md` where Claude Code reads one, and every file those import, up to four levels deep. [Which files Claude Code loads by itself](../claude-code-load-set.md) has the details. It reports an import of a relative path that loads nothing, for one of three reasons:
+Claude Code replaces an import such as `@docs/style.md` with the content of that file. The rule reads the imports in the files Claude Code loads as instructions: `CLAUDE.md`, `CLAUDE.local.md` and `.claude/CLAUDE.md`, the rules under `.claude/rules/`, an `AGENTS.md` where Claude Code reads one, and every file those import, up to four levels deep. [Which files Claude Code loads by itself](../claude-code-load-set.md) has the details. It reports an import of a relative path that loads nothing, for one of these reasons:
 
 - **There is no such file:** the repository has nothing by that name, or has only a symbolic link that leads nowhere.
 - **Punctuation after the path:** in `See @package.json, then`, Claude Code looks for a file whose name ends in the comma, and loads nothing even though `package.json` is there. The finding says so when the file is there, and blocks or not by the name without the comma, as in the table below. After a name that ends in `.md`, Claude Code leaves such punctuation out, so `See @docs/style.md, then` works.
+- **Other text right after the path:** in `详见 @docs/style.md。` and `see "the @docs/style.md"`, the `。` and the quote become part of the name, also after `.md`. Only white space ends a path. When the file is there, the finding says so, and blocks or not by the name without that text. When it is not, the same goes by the name without that text, as for `@docs/gone.md。` and `@docs/gone.mdを参照`.
+- **A path written from the repository's root**, in a file of a folder below it: `@services/openapi.yaml` in `.claude/rules/api.md` is `.claude/rules/services/openapi.yaml` to Claude Code. When nothing is there and the root has the file, the finding says so, and blocks whatever the name looks like.
 - **A backslash in the path:** Claude Code ends the path of `@docs\style.md` at the backslash. One at the very end of a line is a line break in Markdown and does no harm.
+
+It also reports an `@path` that Claude Code does not read as an import, because the `@` stands right after another character, as in `详见@docs/style.md`, `"@docs/style.md"` or `(@docs/style.md)`. It does so only when the file is there and nothing else loads it, and that finding does not block, since the text may only name the file.
+
+When git ignores the missing file, the finding does not block either. Such a file is often one person's own: it is there on the machine of whoever wrote the import, and in no other clone, such as the one your CI makes. A build should not pass for its author and fail for everyone else. The same goes for a missing file in a git submodule that is not checked out, whose folder is empty or not there. In a submodule that is checked out, a missing file blocks as any other.
 
 A path is read from the folder of the file that holds the import. A space in it is written `\ `, as in `@Design\ Docs/guide.md`. A `#section` at the end is left out, so `@docs/style.md#tests` loads `docs/style.md`.
 
@@ -40,7 +46,8 @@ It does not report an `@path` that Claude Code does not import:
 
 - in a code span, or in a code block made by a fence or by indenting;
 - in an HTML comment, in a tag, or in an HTML block such as the lines right after `<details>` or a tag of your own such as `<rules>`, up to the next blank line. In `<pre>`, `<script>`, `<style>` and `<textarea>`, a blank line does not end the block;
-- in frontmatter, in quotes, or right after another character, as in `(@docs/style.md)`;
+- in frontmatter;
+- right after an ASCII letter or digit, `:`, `-`, `+` or `=`, or a `_` that goes on a name, as in an email address, `npm:@scope/name` or `name_@x`, or right after another character when the file is missing;
 - in a subagent, an output style, or a file of a skill other than its `SKILL.md`, where it is plain text.
 
 A command in `.claude/commands/` and a skill's `SKILL.md` go by [rules of their own](../claude-code-load-set.md#mentions-in-commands-and-skills), and [`doctor/broken-claude-mention`](broken-claude-mention.md) checks them.
@@ -62,7 +69,11 @@ Claude Code loads nothing for the import, so Claude works without instructions y
 - **The file moved or was renamed:** correct the path. In `services/api/CLAUDE.md`, the root's `docs/style.md` is `@../../docs/style.md`.
 - **The file was never added:** write the instructions it was to hold. Do not add an empty file only to clear the finding: Claude Code would load it, and Claude would still lack the instructions.
 - **The file is gone:** remove the import.
-- **Punctuation follows the path:** put a space right after the path, or put the import on a line of its own.
+- **The file is in a git submodule:** check it out, with `git submodule update --init --recursive` or, for `actions/checkout`, with `submodules: recursive`. Or import a file outside it.
+- **Git ignores the file:** if everyone needs the instructions, keep them in a file that git tracks. If each person is meant to have their own, leave the import.
+- **The path is written from the root:** write it from the folder of the file that holds the import, with one `../` for each folder between that file and the root.
+- **The `@` stands right after another character:** put a space before it and after the path. If the text only names the file, leave out the `@`, or put the path in a code span.
+- **Punctuation or other text follows the path:** put a space right after the path, or put the import on a line of its own.
 - **The path has a space in it:** write `\ ` for the space. Without the `\`, the path ends at the space, and the rule notices that only when the part before the space is clearly a path.
 - **The path is written with `\` between folders:** use `/`, on Windows too. If the `\` only escapes a character, as in `my\_file.md`, take it out.
 - **The path is a pattern, such as `@docs/*.md`:** import each file, because Claude Code expands no pattern.

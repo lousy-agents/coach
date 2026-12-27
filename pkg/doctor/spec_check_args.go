@@ -13,6 +13,7 @@ type checkArgs struct {
 	brokenReference *brokenReferenceArgs
 	brokenMention   *brokenMentionArgs
 	frontmatterKey  *frontmatterKeyArgs
+	danglingLink    *danglingLinkArgs
 }
 
 // checkArgDecoders decodes and checks the check_args of each check method this version of the library runs.
@@ -23,6 +24,7 @@ var checkArgDecoders = map[string]func(json.RawMessage, specData) (checkArgs, er
 	brokenReferenceMethod:      decodeBrokenReferenceArgs,
 	"inventory.brokenMention":  decodeBrokenMentionArgs,
 	frontmatterKeyMethod:       decodeFrontmatterKeyArgs,
+	danglingLinkMethod:         decodeDanglingLinkArgs,
 }
 
 // fileExistsArgs: the rule finds nothing when a file in the tree is one of Paths or lies below one.

@@ -101,8 +101,8 @@ type Facts struct {
 	// loaded. It is bounded by Limits.MaxRulePathsBytes, as ApplyTo is by its limit.
 	RulePaths []PathPatterns `json:"rule_paths"`
 	// Edges lists the Claude @imports the run followed, in the order it followed them: the import roots, Claude
-	// Code's memory files and the AGENTS.md files it reads by default, in path order, then each hop's imported files. It holds at most Limits.MaxEdges entries
-	// (docs/doctor/spec.md, "Imports").
+	// Code's memory files and the AGENTS.md files it reads by default, in path order, then each hop's imported files. It holds at most
+	// Limits.MaxEdges entries, and as many again of status glued (docs/doctor/spec.md, "Imports").
 	Edges []Edge `json:"edges"`
 }
 

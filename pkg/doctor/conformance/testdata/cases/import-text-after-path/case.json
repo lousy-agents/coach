@@ -1,0 +1,7 @@
+{
+  "description": "The path of an import ends only at white space, so a Chinese full stop or Japanese letters right after it become part of the name, and Claude Code loads nothing. That blocks, with the file there and with it missing (consensus panel rounds 29, Q2, and 31, Q2; #1487).",
+  "min_spec_version": "0.14.0",
+  "input": {
+    "list_files": true
+  }
+}

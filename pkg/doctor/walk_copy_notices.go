@@ -20,14 +20,14 @@ func (w *walker) firstCopyNotices(path string, d *realDir, entries []orderedEntr
 	}
 }
 
-func (w *walker) ordinaryNotice(path string, e orderedEntry) {
+func (w *walker) ordinaryNotice(path, real string, e orderedEntry) {
 	switch e.kind {
 	case entrySpecial:
 		w.notice(NoticeSpecialFile, path, reasonDetail(specialFileKind(e.mode)))
 	case entryOutside:
 		w.outsideLink(path, e.target.outside)
 	case entryUnresolved:
-		w.unresolvedLink(path, e.target.reason)
+		w.unresolvedLink(path, real, e.target.reason)
 	}
 }
 

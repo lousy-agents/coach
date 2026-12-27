@@ -72,6 +72,7 @@ var wireStrings = map[string][2]string{
 	"EdgePathTraversal":               {string(doctor.EdgePathTraversal), "path-traversal"},
 	"EdgeExcluded":                    {string(doctor.EdgeExcluded), "excluded"},
 	"EdgeAlreadyRead":                 {string(doctor.EdgeAlreadyRead), "already-read"},
+	"EdgeGlued":                       {string(doctor.EdgeGlued), "glued"},
 	"NoticeHarnessBehaviorUnverified": {string(doctor.NoticeHarnessBehaviorUnverified), "harness-behavior-unverified"},
 	"EdgeSymlinkOutside":              {string(doctor.EdgeSymlinkOutside), "symlink-outside"},
 	"EdgeTooDeep":                     {string(doctor.EdgeTooDeep), "too-deep"},

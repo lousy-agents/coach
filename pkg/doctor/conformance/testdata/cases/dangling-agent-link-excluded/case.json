@@ -1,0 +1,22 @@
+{
+  "description": "claudeMdExcludes names every CLAUDE.md, so Claude Code would load none of them, and a CLAUDE.md that links to nothing costs nothing: it gives no finding, and an excluded-agent-file notice says why (consensus panel rounds 22, Q3, and 29, Q3; #1392).",
+  "min_spec_version": "0.14.0",
+  "requires": [
+    "symlinks"
+  ],
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/settings.json",
+      "content": "{\"claudeMdExcludes\": [\"**/CLAUDE.md\"]}\n"
+    }
+  ],
+  "links": [
+    {
+      "path": "CLAUDE.md",
+      "target": "gone.md"
+    }
+  ]
+}

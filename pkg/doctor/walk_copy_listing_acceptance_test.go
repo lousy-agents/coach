@@ -34,8 +34,8 @@ var _ = Describe("Notices inside copies land on the first path in byte order (re
 
 			report := runListing(doctor.Input{FS: tree})
 
-			Expect(report.Notices).To(ContainElement(unresolved("z/.x/b/AGENTS.md", doctor.ReasonNotExist)))
-			Expect(report.Notices).NotTo(ContainElement(unresolved("z/AGENTS.md", doctor.ReasonNotExist)))
+			Expect(report.Notices).To(ContainElement(dangling("z/.x/b/AGENTS.md", doctor.ReasonNotExist)))
+			Expect(report.Notices).NotTo(ContainElement(dangling("z/AGENTS.md", doctor.ReasonNotExist)))
 		})
 	})
 

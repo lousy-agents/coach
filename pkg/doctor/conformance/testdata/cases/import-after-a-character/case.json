@@ -1,0 +1,7 @@
+{
+  "description": "An @ right after another character is no import to Claude Code. Where the file is there and nothing else loads it, each of docs/a.md after a Chinese character, docs/b.md after a quote and docs/c.md after a | gives a finding that does not block, since the text may only name the file. docs/d.md, which an import loads, gives none, and neither does docs/gone.md, which is not there (consensus panel round 29, Q1; #1487).",
+  "min_spec_version": "0.14.0",
+  "input": {
+    "list_files": true
+  }
+}

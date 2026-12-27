@@ -11,6 +11,7 @@ func (w *walker) undecidedNamesAt(dir walkDir, plan *dirPlan) {
 // unnoticed returns plan's notices, or none once a copy has reported them all.
 func (w *walker) unnoticed(plan *dirPlan) []planNotice {
 	if w.copies.plansNoticed[plan] {
+		w.dead.skip(plan)
 		return nil
 	}
 	return plan.notices
@@ -25,7 +26,7 @@ func (w *walker) unnoticed(plan *dirPlan) []planNotice {
 // what the walk would have reported there, at the first path a copy reaches it; an agent notice at that first path
 // stands in for the other (consensus panel Q15).
 func (w *walker) noticesBefore(dir walkDir, plan *dirPlan, notices []planNotice, key string) []planNotice {
-	for len(notices) > 0 && notices[0].entry.key < key {
+	for len(notices) > 0 && notices[0].entry.key < key && w.step() {
 		w.copyNotice(dir, plan, notices[0])
 		notices = notices[1:]
 	}
@@ -34,6 +35,9 @@ func (w *walker) noticesBefore(dir walkDir, plan *dirPlan, notices []planNotice,
 
 func (w *walker) reportNotices(dir walkDir, plan *dirPlan, notices []planNotice) {
 	for _, n := range notices {
+		if !w.step() {
+			return
+		}
 		w.copyNotice(dir, plan, n)
 	}
 }
@@ -48,12 +52,16 @@ func (w *walker) copyNotice(dir walkDir, plan *dirPlan, n planNotice) {
 		w.copies.ignoredNotices[plan] = true
 		return
 	}
+	if n.isDangling() {
+		w.noteDead(real, path)
+	}
 	ordinary := w.firstNotice(ordinaryNoticeKey + real)
 	switch {
 	case n.agent && w.firstNotice(real):
+		w.dead.noticedAt[real] = path
 		w.agentNotice(path, n.entry)
 	case !n.agent && ordinary:
-		w.ordinaryNotice(path, n.entry)
+		w.ordinaryNotice(path, real, n.entry)
 	}
 }
 
