@@ -399,6 +399,54 @@ jobs:
       - name: vulncheck
         run: mise run vulncheck
 
+  # Times doctor's calls (#1376), against their budgets and then beside the
+  # commit before, which is the checked-out commit's first parent. Its own job,
+  # so no other test shares the processors with it, and without the race
+  # detector, which verify runs. It shows on each run that a slowed build fails,
+  # so it cannot turn into a check that passes everything.
+  doctor-latency:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
+        with:
+          version: "2026.12.20"
+          install_args: go
+          experimental: true
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
+      - name: runner CPU
+        run: lscpu | grep -E '^(Model name|CPU\(s\)):'
+
+      - name: doctor-latency
+        run: mise run doctor-latency
+        env:
+          DOCTOR_LATENCY_PROFILES: ${{ runner.temp }}/doctor-latency-profiles
+
+      - name: doctor-latency-compare
+        if: ${{ !cancelled() }}
+        run: mise run doctor-latency-compare
+        env:
+          DOCTOR_LATENCY_PROFILES: ${{ runner.temp }}/doctor-latency-profiles
+
+      - name: keep the CPU profiles of the calls that are too slow
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: doctor-latency-profiles
+          path: ${{ runner.temp }}/doctor-latency-profiles
+          if-no-files-found: ignore
+
   # distro-git, distro-git-coach and distro-git-policy run the Go tests under the
   # oldest git Coach documents: Ubuntu 24.04's own 2.43, which the runner image
   # does not have, as its git floats with the image. acceptance-ci-env runs them
@@ -511,7 +559,7 @@ jobs:
   # failed leaf still produces a failed status rather than a missing check.
   status:
     if: always()
-    needs: [plan, verify, verify-coach, verify-policy, js-verify, projectmodel-sidecar, ts-project-backend, ts-project-backend-node26, wasm-build, vulncheck, platform-smoke, distro-git, distro-git-coach, distro-git-policy]
+    needs: [plan, verify, verify-coach, verify-policy, js-verify, projectmodel-sidecar, ts-project-backend, ts-project-backend-node26, wasm-build, vulncheck, doctor-latency, platform-smoke, distro-git, distro-git-coach, distro-git-policy]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

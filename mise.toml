@@ -106,6 +106,23 @@ COACH_DOCTOR_SPEC_DIGESTS_BASE="$base_record" go test -count=1 -run '^TestDoctor
 description = "Fail if HEAD edits, moves or removes a pkg/doctor report schema that a release holds (#1464); reads the release tags from origin into a throwaway repository"
 run = ".github/scripts/check-doctor-released-schemas.sh ."
 
+# Times doctor's calls against their budgets (#1376), alone on the machine: the specs skip in every other task, where the
+# race detector and other packages' tests would be timed too. DOCTOR_LATENCY_PROFILES names the folder for
+# a CPU profile of each call that is too slow; without it they go to a new folder that the failure names.
+[tasks.doctor-latency]
+description = "Fail if a check of one file or a full scan of up to 5,000 entries takes over 1.5 times its p95 budget, if a scan of 50,000 takes over 850 ms (#1509), or if a slowed build of pkg/doctor would pass"
+run = 'dir="${DOCTOR_LATENCY_PROFILES:-$(mktemp -u "${TMPDIR:-/tmp}/doctor-latency.XXXXXX")}" && case "$dir" in /*) ;; *) dir="$PWD/$dir" ;; esac && go test -count=1 -timeout 6m -v ./pkg/doctor/latency -args -ginkgo.v -ginkgo.label-filter=wall-time -ginkgo.fail-on-empty -wall-time -profiles="$dir"'
+
+# Compares the same calls with the commit before, on this machine and in turns, which shows a slowdown that stays within
+# the budget. COACH_DOCTOR_LATENCY_BASE names another commit.
+[tasks.doctor-latency-compare]
+description = "Fail if a call of pkg/doctor takes over 1.5 times as long as on the commit before (main in a pull request), unless the change accepts it in pkg/doctor/latency/accepted-slowdowns.json"
+run = '''work="$(mktemp -d "${TMPDIR:-/tmp}/doctor-latency-base.XXXXXX")" && trap 'rm -rf "$work"' EXIT && base="$work/base" && dir="${DOCTOR_LATENCY_PROFILES:-$(mktemp -u "${TMPDIR:-/tmp}/doctor-latency.XXXXXX")}" && case "$dir" in /*) ;; *) dir="$PWD/$dir" ;; esac && .github/scripts/fetch-doctor-latency-base.sh . "$base" && go test -count=1 -timeout 6m -v ./pkg/doctor/latency -args -ginkgo.v -ginkgo.label-filter=base-comparison -ginkgo.fail-on-empty -base="$base" -profiles="$dir"'''
+
+[tasks.doctor-bench]
+description = "Benchmark pkg/doctor's budgeted calls ten times each, as text that benchstat compares"
+run = 'go test -run "^$" -bench . -benchmem -count=10 -timeout 60m ./pkg/doctor/latency'
+
 [tasks.source-layout-check]
 description = "Fail if any Go file or identifier is named by position or hash (main_part2.go, body_*, *_sigfix1_test.go) instead of responsibility (ADR-007)"
 run = "go run ./cmd/source-layout-guard"
