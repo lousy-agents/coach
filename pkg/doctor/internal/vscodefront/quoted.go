@@ -7,11 +7,9 @@ func (s *scanner) quoted(quote byte) token {
 	s.pos++
 	kept := keptText{}
 	spaces := 0
-	for steps := 1; s.pos < len(s.text); steps++ {
+	for s.pos < len(s.text) && s.mayGoOn() {
 		c := s.text[s.pos]
 		switch {
-		case steps%workPerTick == 0 && !s.tick():
-			s.pos = len(s.text)
 		case c == quote && quote == '\'' && s.at(s.pos+1) == quote:
 			kept.add(quote)
 			s.pos, spaces = s.pos+2, 0
@@ -41,13 +39,10 @@ func (s *scanner) quoted(quote byte) token {
 func (s *scanner) foldLines(kept *keptText) {
 	s.skipLineEnd()
 	blank := 0
-	for s.skipSpaces(); newlineLength(s.text[s.pos:]) > 0; s.skipSpaces() {
+	for s.skipSpaces(); newlineLength(s.text[s.pos:]) > 0 && s.mayGoOn(); s.skipSpaces() {
 		s.skipLineEnd()
 		kept.add('\n')
 		blank++
-		if blank%workPerTick == 0 && !s.tick() {
-			s.pos = len(s.text)
-		}
 	}
 	if blank == 0 {
 		kept.add(' ')

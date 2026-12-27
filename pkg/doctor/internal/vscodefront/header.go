@@ -25,14 +25,27 @@ func Find(text []byte, tick func() bool) (Header, bool) {
 	if !isDashes(text[:first]) {
 		return Header{}, false
 	}
-	for from := start; from < len(text) && tick(); {
+	for from := start; from < len(text); {
 		end, next := cutLine(text, from)
+		if !tickLine(tick, end-from) {
+			break
+		}
 		if isDashes(text[from:end]) {
 			return Header{Start: start, End: from, Body: next, IsClosed: true}, true
 		}
 		from = next
 	}
 	return Header{Start: start, End: len(text), Body: len(text)}, true
+}
+
+// tickLine calls tick for a line and for each workPerTick bytes of it, and returns false once tick does.
+func tickLine(tick func() bool, length int) bool {
+	for range 1 + length/workPerTick {
+		if !tick() {
+			return false
+		}
+	}
+	return true
 }
 
 func isDashes(line []byte) bool {
