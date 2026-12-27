@@ -1,7 +1,6 @@
 package validationtasks
 
 import (
-	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -75,15 +74,5 @@ func (r releasedSchemaRepos) checkIn(dir string, env ...string) releasedSchemasR
 	GinkgoHelper()
 	command := exec.Command(repositoryPath(doctorReleasedSchemasScript), dir)
 	command.Env = isolatedGitEnv(r.home, env...)
-	output, err := command.CombinedOutput()
-	run := releasedSchemasRun{output: string(output)}
-	var exitErr *exec.ExitError
-	switch {
-	case err == nil:
-	case errors.As(err, &exitErr):
-		run.exitCode = exitErr.ExitCode()
-	default:
-		Fail("the released-schemas script could not be started: " + err.Error())
-	}
-	return run
+	return runForExitCode(command)
 }

@@ -78,7 +78,9 @@
 // then differ.
 //
 // A report encodes to JSON with [encoding/json]. Its JSON Schema is the file schemas/<spec_version>/report.schema.json,
-// beside this package's source, in the folder for the report's own spec version.
+// beside this package's source, in the folder for the report's own spec version. A version lower
+// than the newest folder there, and without one, was never released: take its schema from the source of the build that
+// wrote the report, or move to a release. For a higher version, look in a newer copy of the package.
 //
 // # Checking one edit
 //

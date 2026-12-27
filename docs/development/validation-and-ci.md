@@ -262,7 +262,8 @@ Fifteen independent leaf jobs plus a `status` aggregator:
   not in a local composite because it fetches the base commit from `origin`;
   it fails when a change edits a released `pkg/doctor/spec-digests.json` entry.
   `doctor-released-schemas` is not in one either, because it fetches the release tags from
-  `origin`; it fails when a change edits, moves or removes a released report schema
+  `origin`; it fails when a change edits, moves or removes a released report schema,
+  or keeps an unreleased one beside a newer one
   ([what counts as released](../doctor/spec.md#versioning)). `install_args` names Go, pnpm,
   and bun; the first `mise run` step then installs whatever else `mise.toml` declares, Node
   included, so the sidecar suite skips because the sidecar is not built, not

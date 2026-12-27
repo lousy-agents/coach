@@ -37,7 +37,14 @@ Each version of the module writes reports of one `spec_version`, and its release
 
 Each rule has [a page of its own](rules/). These pages describe the newest rules on `main`. A report's `spec_version` names the rules it was made with; for those, open the page at that release's tag. The release notes say which `spec_version` a release has.
 
-Each `spec_version` has a JSON Schema of its own, in `pkg/doctor/schemas/<spec_version>/report.schema.json`. Validate a report with the schema for its own `spec_version`; an older schema refuses newer reports by design. A schema refuses fields and values that it does not know, and names the one `spec_version` that it accepts. A schema is never edited after a release that includes it.
+Each `spec_version` that a release writes has a JSON Schema of its own, in `pkg/doctor/schemas/<spec_version>/report.schema.json`. Validate a report with the schema for its own `spec_version`; an older schema refuses newer reports by design. A schema refuses fields and values that it does not know, and names the one `spec_version` that it accepts. A schema is never edited or removed after a release that includes it.
+
+If you find no folder for your report's `spec_version`, compare it with the newest folder where you looked:
+
+- **Your report's version is higher:** your copy is older than the report. Look on `main`, or at the newest release.
+- **It is lower:** no release writes that version, and the report came from an unreleased build of doctor. Move to a release, or take the schema from the commit that this build uses, where it lies beside the package's source. Versions before 0.8.0 never had one.
+
+The newest folder on `main` can be for a version that is not released yet, and it may still change or go.
 
 ## When `spec_version` changes
 
