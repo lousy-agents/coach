@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.12.0",
+  "spec_version": "0.13.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -64,8 +64,8 @@
         "text": "@~/notes.md",
         "truncated": false
       },
-      "problem": "This @import names a file in the home folder, outside the repository: Claude Code loads it only after a one-time approval in an interactive session, and another clone may not have it.",
-      "remediation": "Move the file into the repository and import it by a relative path, or keep the import if every user is meant to supply their own copy.",
+      "problem": "This @import names a file in the home folder, outside the repository. Claude Code expands imports only four hops deep, so it loads nothing for this one, approved or not.",
+      "remediation": "Move the file into the repository and import it by a relative path, from a file fewer hops from the CLAUDE.md that loads it. If every user is meant to supply their own copy, keep the path and only import it from such a file.",
       "related_locations_left_out": 0
     },
     {
@@ -92,8 +92,8 @@
         "text": "@/etc/notes.md",
         "truncated": false
       },
-      "problem": "This @import names an absolute path, outside the repository: Claude Code loads it only after a one-time approval in an interactive session, and another clone or machine may not have it.",
-      "remediation": "Move the file into the repository and import it by a relative path. If this is a path alias, such as @/ in a web project, or not an import, put it in a code span whose backticks touch it. To load a repository file, use a relative path.",
+      "problem": "This @import names an absolute path, outside the repository. Claude Code expands imports only four hops deep, so it loads nothing for this one, approved or not.",
+      "remediation": "Move the file into the repository and import it by a relative path, from a file fewer hops from the CLAUDE.md that loads it. If this is a path alias, such as @/ in a web project, or not an import, put it in a code span whose backticks touch it.",
       "related_locations_left_out": 0
     },
     {

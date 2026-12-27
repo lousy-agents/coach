@@ -1,0 +1,21 @@
+{
+  "description": "Claude Code compares patterns with paths that have no ./ in front, so ./src/** matches nothing. b.md has a second pattern that works, and in c.md the second only leaves a file out, so that rule never loads (consensus panel round 25, Q4; Claude Code 2.1.358; #1476).",
+  "min_spec_version": "0.13.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/rules/a.md",
+      "content": "---\npaths: ./src/**\n---\nText.\n"
+    },
+    {
+      "path": ".claude/rules/b.md",
+      "content": "---\npaths: [\"./src/**\", \"lib/**\"]\n---\nText.\n"
+    },
+    {
+      "path": ".claude/rules/c.md",
+      "content": "---\npaths: \"./src/**, !src/a.ts\"\n---\nText.\n"
+    }
+  ]
+}

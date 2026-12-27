@@ -26,7 +26,7 @@ var _ = Describe("A rule whose paths Claude Code does not use, so that it loads 
 			Expect(report.Findings).To(HaveLen(1))
 			finding := report.Findings[0]
 			Expect(finding.RuleID).To(Equal(unreadRulePaths))
-			Expect(finding.RuleVersion).To(Equal(1))
+			Expect(finding.RuleVersion).To(Equal(2))
 			Expect(finding.Severity).To(Equal(doctor.SeverityMedium))
 			Expect(finding.Blocking).To(BeFalse())
 			Expect(finding.Confidence).To(Equal(doctor.ConfidenceHigh))

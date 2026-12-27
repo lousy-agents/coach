@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.12.0",
+  "spec_version": "0.13.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -36,7 +36,7 @@
     },
     {
       "rule_id": "doctor/ambiguous-copilot-apply-to",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/ambiguous-copilot-apply-to:.github/instructions/ts.instructions.md:2:1",
       "fingerprint": "02b8d798361a42a1c6b5c44ab5595ef8",
       "severity": "medium",

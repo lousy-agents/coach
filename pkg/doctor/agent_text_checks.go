@@ -47,10 +47,12 @@ func (w *walker) recordFrontmatter(file walkedFile, text agentText) {
 	case w.spec.instructionFormatOf(file.path) == copilotScopedFormat:
 		read = text.frontmatter.applyTo
 		w.applyTo.record(w, file.path, read.patterns)
-		w.keyProblems.note(file, read.problem)
+		w.keyProblems.note(file, applyToKey, read, w.limits.MaxFindingsPerRule)
 	case isLoadedRule:
 		w.rulePaths.record(w, file.path, read.patterns)
-		w.keyProblems.note(file, read.problem)
+		w.keyProblems.note(file, rulePathsKey, read, w.limits.MaxFindingsPerRule)
+		text.frontmatter.ruleKeys.unmatchable = patternProblems{}
+		w.texts[file.real] = text // what is noted is noted for each path to the file, and the findings keep only some of it
 	case isClaudeRule(file.path):
 		read.at = read.referencesAt
 	}

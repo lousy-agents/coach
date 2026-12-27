@@ -7,8 +7,8 @@ import (
 )
 
 // layoutCheck goes through a document for what this parser takes and Bun's does not: a line inside quotes, or between
-// brackets or braces, that is indented no deeper than the mapping or list that holds it. It also counts the aliases, and
-// finds one inside what it stands for.
+// brackets or braces, that is indented no deeper than the mapping or list that holds it, and a tag that starts with a mark.
+// It also counts the aliases, and finds one inside what it stands for.
 type layoutCheck struct {
 	source  *source
 	places  *places
@@ -31,6 +31,7 @@ func (c *layoutCheck) node(n *yaml.Node, indent int, inFlow bool) {
 		c.line = n.Line
 		c.broken = c.places.startsLine(n.Line, n.Column) && c.places.indentOf(n.Line) <= indent
 	}
+	c.broken = c.broken || hasRefusedTag(n)
 	switch n.Kind {
 	case yaml.AliasNode:
 		c.aliases++
@@ -81,4 +82,15 @@ func (c *layoutCheck) scalar(n *yaml.Node, indent int, inFlow bool) {
 		c.broken = !isBlank && spaces <= indent
 		rest = after
 	}
+}
+
+// hasRefusedTag reports a tag whose name starts with no letter, digit or dash, as in !**/*.ts, which Bun's parser takes for a
+// mistake.
+func hasRefusedTag(n *yaml.Node) bool {
+	if n.Style&yaml.TaggedStyle == 0 || len(n.Tag) < 2 || n.Tag[0] != '!' {
+		return false
+	}
+	first := n.Tag[1]
+	isLetter := first|0x20 >= 'a' && first|0x20 <= 'z'
+	return !isLetter && (first < '0' || first > '9') && first != '-' && first != '!' && first != '%'
 }

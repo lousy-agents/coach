@@ -9,7 +9,7 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// The rows are what Claude Code 2.1.358 did, observed on 2026-12-26 (docs/doctor/frontmatter-readers.md). To check a newer
+// The rows are what Claude Code 2.1.358 did, observed on 2026-12-26 and 27 (docs/doctor/frontmatter-readers.md). To check a newer
 // version, record its rows and see which of these fail.
 var _ = Describe("which files a rule is for, as Claude Code 2.1.358 loaded it (consensus panel round 22, Q1.7)", func() {
 	observed := readObservations[observedRules]("testdata/claude-code/rules-2.1.358.json")
@@ -18,19 +18,14 @@ var _ = Describe("which files a rule is for, as Claude Code 2.1.358 loaded it (c
 		It(fmt.Sprintf("%d %s: %q", i, row.About, row.Text), func() {
 			report := runOnce(doctor.Input{FS: ruleTree(row.Text)})
 
-			if row.Always {
-				Expect(report.Facts.RulePaths).To(BeEmpty())
-				return
-			}
-			if !report.Complete {
-				Expect(report.IncompleteCauses).To(ContainElement(HaveField("Code", doctor.NoticeFrontmatterUnparsed)), "doctor says that it cannot tell")
-				Expect(report.Facts.RulePaths).To(BeEmpty())
-				return
-			}
-			Expect(report.Facts.RulePaths).To(HaveLen(1))
-			Expect(matchedBy(report.Facts.RulePaths[0].Values, row.Files)).To(Equal(row.Matched))
+			expectNoFindingIsWrong(report, row)
+			expectRulePathsAsObserved(report, row)
 		})
 	}
+
+	It("holds rows for each problem with paths that doctor finds in a rule (consensus panel round 25, Q4 and Q5)", func() {
+		Expect(problemsOf(observed.Rules)).To(HaveLen(3+4+8), "three ways not to read paths, four to lose them, and eight patterns")
+	})
 
 	It("cannot tell for only a few of them, all with YAML aliases, a comma that starts a value or many brackets in brackets", func() {
 		unsure := []string{}

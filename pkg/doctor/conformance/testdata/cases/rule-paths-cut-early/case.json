@@ -1,0 +1,17 @@
+{
+  "description": "Claude Code ends frontmatter at the first --- after the opening one, also inside a line. In a.md that is in the description, so paths below it is text and the rule loads for every file. In b.md the paths stand above it and are read (consensus panel round 25, Q5; Claude Code 2.1.358; #1477).",
+  "min_spec_version": "0.13.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/rules/a.md",
+      "content": "---\ndescription: Style --- for TypeScript\npaths: src/**\n---\nText.\n"
+    },
+    {
+      "path": ".claude/rules/b.md",
+      "content": "---\npaths: src/**\ndescription: Style --- for TypeScript\n---\nText.\n"
+    }
+  ]
+}

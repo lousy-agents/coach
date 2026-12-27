@@ -1,5 +1,5 @@
 {
-  "description": "An unquoted applyTo glob, the most common of all. VS Code reads the pattern as written, and in YAML a value that starts with * is an alias, so a parser fails: doctor/ambiguous-copilot-apply-to, which says to quote it (consensus panel round 22, Q1.7; #1463).",
+  "description": "An unquoted applyTo glob, the most common of all. VS Code reads the pattern as written, and in YAML a value that starts with * is an alias, so a parser fails: doctor/ambiguous-copilot-apply-to, which says to quote it. It is low, since Copilot CLI 1.0.63 reads the pattern too (consensus panel rounds 22, Q1.7, and 25, Q6; #1463, #1476).",
   "min_spec_version": "0.11.0",
   "input": {
     "list_files": true

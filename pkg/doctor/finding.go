@@ -12,8 +12,8 @@ type Finding struct {
 	// every id has four parts. No rule id, built-in or custom, holds ":", so an id splits into its parts at its first
 	// ":" and its last two, and a path that holds ":" cannot make two ids collide: a whole-file finding at "x:1:2"
 	// gets "acme/check:x:1:2:0:0", a finding at "x" on line 1, column 2 "acme/check:x:1:2". It is a location key, not
-	// a unique one: two custom findings of one rule at the same path and position share it. Fingerprint tells them
-	// apart.
+	// a unique one: two findings share it when one rule makes both at the same path and position, as a custom rule may,
+	// and as two patterns do in a text that is not written as it reads. Fingerprint tells them apart.
 	ID string `json:"id"`
 	// Fingerprint ignores line, severity and wording, so it survives edits that move or reword the finding. It counts
 	// the findings before it in the file that share its rule, path, subject and evidence, so it is unique in a report;

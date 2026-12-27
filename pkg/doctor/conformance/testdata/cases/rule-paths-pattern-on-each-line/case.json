@@ -1,0 +1,17 @@
+{
+  "description": "A block with a pattern on each line is one text to YAML, so Claude Code takes the lines for one pattern in a.md. In b.md a comma ends the first line, and Claude Code splits there (consensus panel round 25, Q4; Claude Code 2.1.358; #1476).",
+  "min_spec_version": "0.13.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/rules/a.md",
+      "content": "---\npaths: |\n  **/*.ts\n  **/*.tsx\n---\nText.\n"
+    },
+    {
+      "path": ".claude/rules/b.md",
+      "content": "---\npaths: |\n  **/*.ts,\n  **/*.tsx\n---\nText.\n"
+    }
+  ]
+}

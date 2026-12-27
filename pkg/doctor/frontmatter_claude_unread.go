@@ -21,16 +21,17 @@ func claudeProblem(err error) (keyStatus, NoticeReason) {
 	return "", ""
 }
 
-// unreadKeys says what follows from a block that gives none of the keys names. For a rule that writes paths it is a problem
-// of the rule. A key that only doctor reads leaves the run incomplete, and so does anything doctor cannot decide.
-func unreadKeys(keys keyFinder, names []string, isRule bool, err error) keyReading {
-	references := names
-	if isRule {
-		references = names[1:]
-	}
+// unreadKeys says what follows from a block that gives none of its keys: paths, which only a rule has, and references. For a
+// rule that writes paths it is a problem of the rule. A key that only doctor reads leaves the run incomplete, and so does a
+// paths that doctor cannot decide. Another tool's key does not, since a rule without paths loads for every file.
+func unreadKeys(keys keyFinder, isRule bool, references []string, err error) keyReading {
 	read := keyReading{referencesAt: keys.positionOfFirst(references)}
 	status, reason := claudeProblem(err)
 	if status == "" {
+		names := references
+		if isRule {
+			names = append([]string{rulePathsKey}, references...)
+		}
 		read.undecided, read.at = undecidedReason(err), keys.positionOfFirst(names)
 		return read
 	}

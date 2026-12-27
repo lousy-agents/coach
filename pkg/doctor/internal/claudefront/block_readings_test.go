@@ -44,7 +44,7 @@ func TestReadReadsWhatClaudeCodeReads(t *testing.T) {
 			continue
 		}
 		var patterns []string
-		keys.Patterns(always, func(pattern string) { patterns = append(patterns, pattern) })
+		keys.Patterns(always, func(pattern claudefront.Pattern) { patterns = append(patterns, pattern.Text) })
 		if !slices.Equal(patterns, row.Patterns) {
 			t.Errorf("row %d, %q: got %q, want %q", i, row.Text, patterns, row.Patterns)
 		}

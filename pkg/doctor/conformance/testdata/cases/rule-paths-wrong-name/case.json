@@ -1,0 +1,17 @@
+{
+  "description": "The key is path or Paths. Claude Code reads neither, so each rule loads for every file (consensus panel round 25, Q5; Claude Code 2.1.358; #1477).",
+  "min_spec_version": "0.13.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/rules/a.md",
+      "content": "---\npath: src/**\n---\nText.\n"
+    },
+    {
+      "path": ".claude/rules/b.md",
+      "content": "---\nPaths:\n  - \"**/*.ts\"\n---\nText.\n"
+    }
+  ]
+}

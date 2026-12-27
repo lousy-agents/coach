@@ -1,0 +1,17 @@
+{
+  "description": "The bracket that opens a list with no quotes makes a class with what follows it, up to the first star. In a.md that still matches the folder src, so only the last pattern is a finding and the rule loads for src. In b.md it matches names made of the letters of tests, such as tests/test.py, so the rule loads for few files if for any (review of PR 1491; Claude Code 2.1.358; #1476).",
+  "min_spec_version": "0.13.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/rules/a.md",
+      "content": "---\npaths: [src/*, **/*.md]\n---\nText.\n"
+    },
+    {
+      "path": ".claude/rules/b.md",
+      "content": "---\npaths: [tests/*.py, **/conftest.py]\n---\nText.\n"
+    }
+  ]
+}

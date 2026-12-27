@@ -22,7 +22,7 @@
     },
     {
       "name": "inventory.frontmatterKey",
-      "description": "Finds each file whose frontmatter writes the key check_args.key, which says which files the file is for, with one of check_args.problems, as check_args.harness reads it: Claude Code the paths of a rule, VS Code the applyTo of a Copilot instruction file. A paths is unparsed, too-long or not-a-mapping when Claude Code reads no key of the file, and no-text when it gives no string. An applyTo is list, mapping or not-read when VS Code reads no string from it, and not-yaml, reads-differ or not-closed when VS Code reads it and a YAML parser would not read the same."
+      "description": "Finds each file whose frontmatter writes the key check_args.key, which says which files the file is for, with one of check_args.problems, as check_args.harness reads it: Claude Code the paths of a rule, VS Code the applyTo of a Copilot instruction file. A paths is unparsed, too-long or not-a-mapping when Claude Code reads no key of the file, no-text when it gives no string, cut-early or never-closed when it stands outside what Claude Code takes for the frontmatter, and wrong-name or other-tool when another key stands in its place. One of its patterns is list-bracket, curly-quote, inner-quote, several-lines, taken-comment, leading-dot, parent-folder or several-spaced when that keeps it from matching the files it is meant for. An applyTo is list, mapping or not-read when VS Code reads no string from it, and not-yaml, unquoted-star, text-after-quotes, reads-differ or not-closed when VS Code reads it and a YAML parser would not read the same."
     }
   ]
 }

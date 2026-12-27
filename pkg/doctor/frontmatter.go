@@ -33,6 +33,10 @@ type keyReading struct {
 	patterns patternList
 	// problem says why the reader does not use the key, or why another may not read it the same way.
 	problem keyProblem
+	// unmatchable holds the patterns that match none of the files they are meant for.
+	unmatchable patternProblems
+	// givesPaths says that the reader of a rule read paths that are not empty.
+	givesPaths bool
 	// undecided says why the run cannot tell what the reader reads. at places the first key whose value that leaves open,
 	// and referencesAt the first of those that is a reference key.
 	undecided        NoticeReason
@@ -56,6 +60,9 @@ func readFrontmatter(text []byte, readers frontmatterReaders, withReferences boo
 	if found && readers.other {
 		read := readClaudeFrontmatter(text, block, readers.rule, withReferences, tick)
 		front.ruleKeys, front.references = read.keys, read.references
+	}
+	if readers.rule && !front.ruleKeys.givesPaths {
+		front.ruleKeys.noteLost(lostPaths(text, block, found, tick))
 	}
 	if readers.copilot {
 		read := readCopilotFrontmatter(text, tick)

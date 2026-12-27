@@ -53,6 +53,31 @@ var edgeTexts = map[EdgeStatus]findingText{
 	},
 }
 
+const (
+	pastHopsProblem     = " Claude Code expands imports only four hops deep, so it loads nothing for this one, approved or not."
+	pastHopsRemediation = "Move the file into the repository and import it by a relative path, from a file fewer hops from the CLAUDE.md that loads it."
+)
+
+// pastHopsTexts say of an import past the last hop that leads outside the repository, which nobody is asked to approve.
+var pastHopsTexts = map[EdgeStatus]findingText{
+	EdgeHome: {
+		problem:     "This @import names a file in the home folder, outside the repository." + pastHopsProblem,
+		remediation: pastHopsRemediation + " If every user is meant to supply their own copy, keep the path and only import it from such a file.",
+	},
+	EdgeAbsolute: {
+		problem:     "This @import names an absolute path, outside the repository." + pastHopsProblem,
+		remediation: pastHopsRemediation + " If this is a path alias, such as @/ in a web project, or not an import, put it in a code span whose backticks touch it.",
+	},
+	EdgePathTraversal: {
+		problem:     "This @import's .. segments rise above the repository's root." + pastHopsProblem,
+		remediation: pastHopsRemediation,
+	},
+	EdgeSymlinkOutside: {
+		problem:     "This @import reaches a file outside the repository through a symbolic link." + pastHopsProblem,
+		remediation: pastHopsRemediation + " If the shared file outside it is intended, keep the link and only import it from such a file.",
+	},
+}
+
 // These say why an import whose file is missing, or that names one Claude Code cannot load, loads nothing when the way it
 // is written is what stops it (consensus panel rounds 22 to 24): the problem says why, and the remediation only what to do.
 var causeTexts = map[importCause]findingText{
@@ -91,6 +116,10 @@ func edgeText(edge importEdge) findingText {
 		return aliasText
 	}
 	text := edgeTexts[edge.fact.Status]
+	pastHops, isOutside := pastHopsTexts[edge.fact.Status]
+	if isOutside = isOutside && edge.isPastHops; isOutside {
+		text = pastHops
+	}
 	other, found := causeTexts[edge.cause]
 	if !found {
 		other, found = edgeTexts[EdgeMissingTarget], edge.tooDeep == EdgeMissingTarget
@@ -98,6 +127,9 @@ func edgeText(edge importEdge) findingText {
 	switch {
 	case found && edge.tooDeep != "":
 		text = findingText{problem: text.problem + " " + other.problem, remediation: text.remediation + " " + other.remediation}
+	case edge.cause == causeOutsideAndMarks && isOutside:
+		text.problem += " It also reads the punctuation right after the path as part of the file's name."
+		text.remediation += " " + other.remediation
 	case edge.cause == causeOutsideAndMarks:
 		text = findingText{problem: other.problem, remediation: text.remediation + " " + other.remediation}
 	case found:

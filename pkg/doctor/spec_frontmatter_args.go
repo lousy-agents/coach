@@ -14,6 +14,11 @@ type frontmatterKeyArgs struct {
 	Problems []string `json:"problems"`
 }
 
+// areAboutPatterns reports whether the rule looks at single patterns, of which one file can have many.
+func (a frontmatterKeyArgs) areAboutPatterns() bool {
+	return slices.ContainsFunc(a.Problems, func(problem string) bool { return isPatternStatus[keyStatus(problem)] })
+}
+
 // frontmatterKeyHarnesses names the harness that reads each key.
 var frontmatterKeyHarnesses = map[string]string{rulePathsKey: "claude", applyToKey: "copilot"}
 

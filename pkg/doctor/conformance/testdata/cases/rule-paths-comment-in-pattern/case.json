@@ -1,0 +1,21 @@
+{
+  "description": "A comment after a pattern with no quotes becomes part of the pattern once Claude Code puts the quotes there, which it does for a.md because of the star and for b.md because of the description. In c.md the pattern has its own quotes, so the comment is one, and nothing is wrong (consensus panel round 25, Q4; Claude Code 2.1.358; #1476).",
+  "min_spec_version": "0.13.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/rules/a.md",
+      "content": "---\npaths: **/*.ts # TypeScript\n---\nText.\n"
+    },
+    {
+      "path": ".claude/rules/b.md",
+      "content": "---\ndescription: Use when: editing\npaths: src/** # all of it\n---\nText.\n"
+    },
+    {
+      "path": ".claude/rules/c.md",
+      "content": "---\npaths: \"**/*.ts\" # TypeScript\n---\nText.\n"
+    }
+  ]
+}

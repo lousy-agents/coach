@@ -17,7 +17,7 @@ const (
 
 // keyFindings returns the findings about a key that says which files a file is for.
 func keyFindings(report doctor.Report) []doctor.Finding {
-	return slices.Concat(findingsOf(report, unreadRulePaths), findingsOf(report, unreadApplyTo), findingsOf(report, ambiguousApplyTo))
+	return slices.Concat(findingsOf(report, unreadRulePaths), findingsOf(report, unmatchableRulePaths), findingsOf(report, unreadApplyTo), findingsOf(report, ambiguousApplyTo))
 }
 
 func expectApplyToFinding(content, rule, problem string, at doctor.Range, evidence string) doctor.Finding {
@@ -97,7 +97,12 @@ var _ = Describe("An applyTo that VS Code reads and other tools may not read the
 			Expect(finding.Remediation).NotTo(BeEmpty())
 			Expect(runOnce(doctor.Input{FS: instructionTree(content)}).Facts.ApplyTo).To(Equal(patterns(instructionPath, value)))
 		},
-		Entry("a star first, with no quotes", "---\napplyTo: **/*.ts\n---\n", "but the frontmatter is not valid YAML", onLine(2, 1, 17), "applyTo: **/*.ts", "**/*.ts"),
+		Entry("a star first, and a colon and a space in another value", "---\ndescription: Use when: x\napplyTo: **/*.ts\n---\n", "but the frontmatter is not valid YAML", onLine(3, 1, 17), "applyTo: **/*.ts", "**/*.ts"),
+		Entry("a star first, and another key twice", "---\nname: a\nname: b\napplyTo: *.ts\n---\n", "but the frontmatter is not valid YAML", onLine(4, 1, 14), "applyTo: *.ts", "*.ts"),
+		Entry("a star first, away from the margin", "---\n  applyTo: **/*.ts\n---\n", "but the frontmatter is not valid YAML", onLine(2, 3, 19), "applyTo: **/*.ts", "**/*.ts"),
+		Entry("a star first, in a value over two lines", "---\napplyTo: **/*.ts,\n  **/*.js\n---\n", "but the frontmatter is not valid YAML", onLine(2, 1, 18), "applyTo: **/*.ts,", "**/*.ts, **/*.js"),
+		Entry("a star first, on the line below the key", "---\napplyTo:\n  **/*.ts\n---\n", "but the frontmatter is not valid YAML", onLine(2, 1, 9), "applyTo:", "**/*.ts"),
+		Entry("an @ first", "---\napplyTo: @app/**\n---\n", "but the frontmatter is not valid YAML", onLine(2, 1, 17), "applyTo: @app/**", "@app/**"),
 		Entry("a colon and a space in another value", "---\ndescription: Use when: x\napplyTo: \"a\"\n---\n", "but the frontmatter is not valid YAML", onLine(3, 1, 13), `applyTo: "a"`, "a"),
 		Entry("applyTo twice", "---\napplyTo: \"a\"\napplyTo: \"b\"\n---\n", "but the frontmatter is not valid YAML", onLine(2, 1, 13), `applyTo: "a"`, "a"),
 		Entry("another key twice", "---\nname: a\nname: b\napplyTo: \"c\"\n---\n", "but the frontmatter is not valid YAML", onLine(4, 1, 13), `applyTo: "c"`, "c"),
@@ -118,6 +123,32 @@ var _ = Describe("An applyTo that VS Code reads and other tools may not read the
 		Entry("an escape VS Code does not know", "---\napplyTo: \"a\\Nb\"\n---\n", "a different value", onLine(2, 1, 16), `applyTo: "a\Nb"`, `a\Nb`),
 		Entry("no closing line", "---\napplyTo: \"a\"\n\n# Body\n", "no closing", onLine(2, 1, 13), `applyTo: "a"`, "a"),
 		Entry("no closing line, and no end of its own line", "---\napplyTo: \"a\"", "no closing", onLine(2, 1, 13), `applyTo: "a"`, "a"),
+	)
+
+	DescribeTable("gets one of low severity when nothing but a pattern that starts with a star and has no quotes is wrong (consensus panel round 25, Q6)",
+		func(content string, at doctor.Range, evidence, value string) {
+			report := runOnce(doctor.Input{FS: instructionTree(content)})
+
+			found := findingsOf(report, ambiguousApplyTo)
+			Expect(keyFindings(report)).To(HaveLen(1))
+			Expect(found).To(HaveLen(1))
+			Expect(found[0].RuleVersion).To(Equal(2))
+			Expect(found[0].Severity).To(Equal(doctor.SeverityLow))
+			Expect(found[0].Blocking).To(BeFalse())
+			Expect(found[0].Confidence).To(Equal(doctor.ConfidenceMedium))
+			Expect(found[0].Basis).To(Equal(doctor.BasisHeuristic))
+			Expect(found[0].Range).To(HaveValue(Equal(at)))
+			Expect(found[0].Evidence.Text).To(Equal(evidence))
+			Expect(found[0].Problem).To(ContainSubstring("VS Code and Copilot CLI 1.0.63 read it; GitHub.com's reader is not known."))
+			Expect(found[0].Remediation).To(ContainSubstring(`applyTo: "**/*.ts"`))
+			Expect(report.Facts.ApplyTo).To(Equal(patterns(instructionPath, value)))
+			Expect(report.Complete).To(BeTrue())
+		},
+		Entry("one pattern", "---\napplyTo: **/*.ts\n---\n", onLine(2, 1, 17), "applyTo: **/*.ts", "**/*.ts"),
+		Entry("two patterns, below another key", "---\ndescription: x\napplyTo: **/*.ts, **/*.tsx\n---\n", onLine(3, 1, 27), "applyTo: **/*.ts, **/*.tsx", "**/*.ts, **/*.tsx"),
+		Entry("every file, CRLF line ends", "---\r\napplyTo: **\r\n---\r\n", onLine(2, 1, 12), "applyTo: **", "**"),
+		Entry("a comment after it", "---\napplyTo: *.ts # all\n---\n", onLine(2, 1, 20), "applyTo: *.ts # all", "*.ts"),
+		Entry("a quote and a backslash in it", "---\napplyTo: *\"\\d\n---\n", onLine(2, 1, 14), "applyTo: *\"\\d", "*\"\\d"),
 	)
 
 	DescribeTable("says what else may be wrong when its own line is right (review of PR 1474, M4)", func(above string) {

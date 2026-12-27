@@ -79,7 +79,7 @@ func matchedBy(patterns []doctor.RepositoryText, files []string) []string {
 	}
 	matched := []string{}
 	for _, name := range files {
-		if !kept[strings.ToLower(name)] {
+		if !kept[strings.ToLower(name)] && !strings.HasPrefix(name, "..") { // Claude Code takes such a path for one outside
 			matched = append(matched, name)
 		}
 	}

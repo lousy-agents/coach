@@ -15,7 +15,7 @@ func patternsOf(t *testing.T, block string) []string {
 		t.Fatalf("%.80q: got error %v", block, err)
 	}
 	var patterns []string
-	keys.Patterns(always, func(pattern string) { patterns = append(patterns, pattern) })
+	keys.Patterns(always, func(pattern claudefront.Pattern) { patterns = append(patterns, pattern.Text) })
 	return patterns
 }
 
@@ -64,7 +64,7 @@ func TestPatternsCostsLittleForManyThatPassTheLimit(t *testing.T) {
 	}
 	ticks := 0
 
-	keys.Patterns(func() bool { ticks++; return true }, func(string) {})
+	keys.Patterns(func() bool { ticks++; return true }, func(claudefront.Pattern) {})
 
 	if ticks > 4*900+10 {
 		t.Errorf("got %d ticks for 900 patterns", ticks)
@@ -77,7 +77,7 @@ func TestPatternsStopsWhenAskedTo(t *testing.T) {
 		t.Fatal(err)
 	}
 	count := 0
-	keys.Patterns(func() bool { return false }, func(string) { count++ })
+	keys.Patterns(func() bool { return false }, func(claudefront.Pattern) { count++ })
 	if count > 1 {
 		t.Errorf("got %d patterns after tick said stop", count)
 	}

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing/fstest"
 
@@ -38,6 +39,8 @@ var _ = Describe("the rule reference (AC-8.3)", func() {
 		for _, tree := range trees {
 			want = append(want, confidencesOf(runOnce(doctor.Input{FS: tree}), id)...)
 		}
+		slices.Sort(want)
+		want = slices.Compact(want)
 
 		Expect(want).NotTo(BeEmpty())
 		Expect(entryConfidences(readRuleEntry(id))).To(ConsistOf(want))
@@ -59,9 +62,10 @@ var _ = Describe("the rule reference (AC-8.3)", func() {
 		Entry(nil, "missing-copilot-instructions", fstest.MapFS{".github/agents/a.md": file("x")}),
 		Entry(nil, "missing-agents-md", fstest.MapFS{".codex/config.toml": file("")}),
 		Entry(nil, "broken-reference", agentsTree("[a](gone.md)", nil)),
-		Entry(nil, "unread-claude-rule-paths", ruleTree("---\npaths: 5\n---\n")),
+		Entry(nil, "unread-claude-rule-paths", ruleTree("---\npaths: 5\n---\n"), ruleTree("---\nglobs: src/**\n---\n")),
+		Entry(nil, "unmatchable-claude-rule-paths", ruleTree("---\npaths: ./src/**\n---\n"), ruleTree("---\npaths: \"**/*.ts **/*.js\"\n---\n")),
 		Entry(nil, "unread-copilot-apply-to", instructionTree("---\napplyTo: [a]\n---\n")),
-		Entry(nil, "ambiguous-copilot-apply-to", instructionTree("---\napplyTo: **\n---\n")),
+		Entry(nil, "ambiguous-copilot-apply-to", instructionTree("---\napplyTo: 5\n---\n"), instructionTree("---\napplyTo: **\n---\n")),
 	)
 
 	It("says what the fixture repository proves about doctor/broken-reference, and that it is no measured rate (AC-10.3)", func() {
