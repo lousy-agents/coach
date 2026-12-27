@@ -2,7 +2,6 @@ package doctor
 
 import (
 	"slices"
-	"strings"
 )
 
 // loadableFiles returns the agent files the walk admitted and those that lookAtIgnored found, in path order, without an
@@ -12,14 +11,18 @@ func (w *walker) loadableFiles() []walkedFile {
 	for _, file := range excluded {
 		w.noticeExcluded(file.path)
 	}
-	w.ignoredLoads.paths = make(map[string]bool, len(w.ignoredLoads.files))
-	for _, file := range w.ignoredLoads.files {
-		w.ignoredLoads.paths[file.path] = true
-	}
+	w.noteIgnoredPaths()
 	for _, file := range excluded {
 		delete(w.ignoredLoads.paths, file.path)
 	}
 	return files
+}
+
+func (w *walker) noteIgnoredPaths() {
+	w.ignoredLoads.paths = make(map[string]bool, len(w.ignoredLoads.files))
+	for _, file := range w.ignoredLoads.files {
+		w.ignoredLoads.paths[file.path] = true
+	}
 }
 
 // candidates returns those files, and the ignored ones it left out for claudeMdExcludes.
@@ -37,7 +40,7 @@ func (w *walker) candidates() (files, excluded []walkedFile) {
 		return admitted, excluded
 	}
 	files = slices.Concat(admitted, ignored)
-	slices.SortFunc(files, func(a, b walkedFile) int { return strings.Compare(a.path, b.path) })
+	slices.SortFunc(files, compareWalked)
 	return files, excluded
 }
 
@@ -54,6 +57,7 @@ func (w *walker) readFiles(candidates []walkedFile) []walkedFile {
 	if len(w.ignoredLoads.paths) > 0 {
 		files = slices.DeleteFunc(slices.Clone(candidates), w.dropUnloaded)
 	}
+	files = w.scope.among(files)
 	for _, file := range files {
 		w.agentReals[file.real] = true
 		if w.ignoredLoads.paths[file.path] {

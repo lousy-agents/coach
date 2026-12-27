@@ -55,7 +55,7 @@ var _ = Describe("the report's JSON Schema (AC-8.7)", func() {
 			Entry("a narrower rule id", `^[A-Za-z0-9][A-Za-z0-9._-]*(`, `^[a-z0-9][a-z0-9.-]*(`, "Finding.rule_id: the bounds"),
 			Entry("a higher minimum", `"minimum": 0`, `"minimum": 1`, "the bounds"),
 			Entry("no condition on an incomplete run", `"else": {`, `"$comment": {`, "Report: the bounds"),
-			Entry("a notice code on the wrong side", `"invalid-utf8"]}}`, `"cancelled"]}}`, "Notice: the bounds"),
+			Entry("a notice code on the wrong side", `"scope-undecided"]}}`, `"cancelled"]}}`, "Notice: the bounds"),
 			Entry("a bound the library does not have", `"overlay": {"type": "boolean"`, `"overlay": {"type": "boolean", "const": false`, "Inputs.overlay: the bounds"),
 			Entry("an enum of another type", `"type": "string",
       "enum": ["critical"`, `"type": "integer",

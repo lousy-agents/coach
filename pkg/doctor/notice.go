@@ -6,8 +6,8 @@ import "slices"
 // a slice, so == cannot compare two notices: compare them with reflect.DeepEqual or slices.ContainsFunc, and do not use
 // one as a map key.
 type Notice struct {
-	// Code names what happened. Read Incomplete rather than infer it from the code: symlink-outside-root and
-	// harness-behavior-unverified have both values, and a later version can decide another code case by case too.
+	// Code names what happened. Read Incomplete rather than infer it from the code: symlink-outside-root,
+	// harness-behavior-unverified and path-not-checked have both values, and a later version can decide another code case by case too.
 	Code NoticeCode `json:"code"`
 	// Path is repo-relative, or the folder where the run stopped.
 	Path string `json:"path"`
@@ -29,7 +29,7 @@ type NoticeDetail struct {
 	// Count is how many entries a name-not-utf8 notice stands for, or how many of a rule's findings were left out, on a
 	// custom rule's check-failed notice with reason invalid_finding or any rule's max_findings_per_rule limit-reached notice.
 	Count int `json:"count,omitempty"`
-	// Line and Column place an invalid-utf8, frontmatter-unparsed or import-outside-root notice in its file:
+	// Line and Column place an invalid-utf8, frontmatter-unparsed, import-outside-root or scope-undecided notice in its file:
 	// the 1-based line, and the 1-based byte column within it, counted after a leading UTF-8 BOM is dropped
 	// (docs/doctor/spec.md, "Text").
 	Line   int `json:"line,omitempty"`
@@ -37,13 +37,15 @@ type NoticeDetail struct {
 	// RuleID names the custom rule a check-failed notice is about, or the rule a max_findings_per_rule limit-reached one
 	// is, under the key a finding uses, rule_id, so a caller can join the two.
 	RuleID string `json:"rule_id,omitempty"`
+	// RuleIDs names, in byte order, the rules that a scope-undecided notice is about.
+	RuleIDs []string `json:"rule_ids,omitempty"`
 	// Fields names, in byte order, the finding fields whose clause of the custom-finding contract a custom rule's
 	// left-out findings broke, on a check-failed notice with reason invalid_finding: basis, confidence, path,
 	// problem, range, related_locations, related_locations_left_out, remediation, rule_id, rule_version or severity.
 	// The slice makes Notice a type == cannot compare.
 	Fields []string `json:"fields,omitempty"`
 	// Fix says, in fixed words, how to fix the file, on a frontmatter-unparsed notice, or what makes the run able to tell, on
-	// a harness-behavior-unverified one.
+	// a harness-behavior-unverified or scope-undecided one.
 	Fix string `json:"fix,omitempty"`
 	// HarnessLoads marks a notice about a file that a coding agent loads all the same. On a symlink-outside-root notice
 	// it makes the run incomplete, since the run cannot read what the agent does. On an ignored-agent-file notice the
@@ -139,6 +141,16 @@ const (
 	// run goes by an assumption, which the detail names. The run also works out what follows if the assumption is wrong, and
 	// the notice marks it incomplete only when that would change a blocking finding, or when it cannot tell.
 	NoticeHarnessBehaviorUnverified NoticeCode = "harness-behavior-unverified"
+	// NoticePathNotChecked marks one of Input.Paths that a scoped run has nothing to check at: no file is there, it lies in
+	// a folder that the walk skips by name, or it is a folder, whose files the run does not look for. Only the last marks the
+	// run incomplete, since the caller likely meant what is in it. Reasons: not_exist, skipped, not_regular.
+	NoticePathNotChecked NoticeCode = "path-not-checked"
+	// NoticeScopeUndecided marks a file of a scoped run where the rules in detail.rule_ids would need more of the tree than
+	// the run reads, or "." for a custom rule. It gives no finding of theirs there, but for path_alias on an import, where a
+	// full run may only word the finding in another way, and detail.fix says what decides the rules, or what to do there. It never
+	// marks the run incomplete, and Scope.FullScanAdvised is true beside it. Reasons: load_status, with the line and column of
+	// the first @ right after another character where one is why; path_alias, with those of the first such path; and out_of_scope, for a custom rule that returned ErrOutOfScope.
+	NoticeScopeUndecided NoticeCode = "scope-undecided"
 )
 
 // NoticeReason is a fixed, machine-readable reason, derived with errors.Is and never copied from an error's text.
@@ -205,6 +217,15 @@ const (
 	// ReasonUnsupportedYAML: the frontmatter holds something that the library cannot read, such as a character from U+10F700
 	// to U+10F804, which it needs for its own ends.
 	ReasonUnsupportedYAML NoticeReason = "unsupported_yaml"
+	// ReasonSkipped: the path lies in a folder that the walk skips by name, such as node_modules.
+	ReasonSkipped NoticeReason = "skipped"
+	// ReasonLoadStatus: whether Claude Code loads the file, or how many imports lead to it, depends on files that a scoped
+	// run does not read.
+	ReasonLoadStatus NoticeReason = "load_status"
+	// ReasonPathAlias: an @ path that starts with / may be a path alias of a web project, which only the whole tree tells.
+	ReasonPathAlias NoticeReason = "path_alias"
+	// ReasonOutOfScope: a custom rule needs a file that a scoped run was not given.
+	ReasonOutOfScope NoticeReason = "out_of_scope"
 )
 
 // noticeMarksIncomplete gives, per code, whether a notice marks the run incomplete (DR-8): only a notice that can
@@ -231,10 +252,14 @@ var noticeMarksIncomplete = map[NoticeCode]bool{
 	NoticeFrontmatterUnparsed:  true,
 	// The run decides this one case by case (noticeUnverified).
 	NoticeHarnessBehaviorUnverified: false,
+	// A scoped run decides these two case by case (notChecked, openRules.notices).
+	NoticePathNotChecked: false,
+	NoticeScopeUndecided: false,
 }
 
 func newNotice(code NoticeCode, path string, detail NoticeDetail) Notice {
-	incomplete := noticeMarksIncomplete[code] || code == NoticeSymlinkOutsideRoot && detail.HarnessLoads
+	incomplete := noticeMarksIncomplete[code] || code == NoticeSymlinkOutsideRoot && detail.HarnessLoads ||
+		code == NoticePathNotChecked && detail.Reason == ReasonNotRegular
 	return Notice{Code: code, Path: path, Incomplete: incomplete, Detail: detail}
 }
 
@@ -247,7 +272,7 @@ func (d NoticeDetail) equal(other NoticeDetail) bool {
 	return d.Reason == other.Reason && d.Limit == other.Limit && d.Value == other.Value && d.Count == other.Count &&
 		d.Line == other.Line && d.Column == other.Column && d.RuleID == other.RuleID && d.Fix == other.Fix &&
 		d.HarnessLoads == other.HarnessLoads && d.NeedsApproval == other.NeedsApproval && d.Assumption == other.Assumption &&
-		d.Harness == other.Harness && d.HarnessVersion == other.HarnessVersion && slices.Equal(d.Fields, other.Fields)
+		d.Harness == other.Harness && d.HarnessVersion == other.HarnessVersion && slices.Equal(d.Fields, other.Fields) && slices.Equal(d.RuleIDs, other.RuleIDs)
 }
 
 func reasonDetail(reason NoticeReason) NoticeDetail { return NoticeDetail{Reason: reason} }

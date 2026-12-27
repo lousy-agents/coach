@@ -3,6 +3,8 @@ package doctor_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io/fs"
 	"strings"
 	"testing/fstest"
 	"time"
@@ -318,27 +320,144 @@ var _ = Describe("A custom rule that fails (AC-7.4)", func() {
 	})
 })
 
-var _ = Describe("Which custom rules a scoped run skips (AC-11.8, rule side; scoped runs ship in Task 12)", func() {
-	It("names each custom rule that is not file-local, in byte order, and leaves out those whose FileLocal returns true", func() {
-		rules := []doctor.Rule{
-			fakeRule{id: "acme/plain"},
-			fileLocalRule{fakeRule: fakeRule{id: "acme/local"}, local: true},
-			fileLocalRule{fakeRule: fakeRule{id: "acme/declined"}, local: false},
+var _ = Describe("The custom rules of a scoped run (AC-11.8)", func() {
+	scoped := func(rules ...doctor.Rule) doctor.Report {
+		return runOnce(doctor.Input{FS: fstest.MapFS{"a.md": file("a"), "b.md": file("b")}, Paths: []string{"a.md"}, Rules: rules})
+	}
+
+	It("runs only those whose FileLocal returns true, and names the others in byte order", func() {
+		found := func(context.Context, doctor.RuleInput) ([]doctor.Finding, error) {
+			return []doctor.Finding{customFinding("a.md")}, nil
 		}
+		report := scoped(
+			fakeRule{id: "acme/plain", check: found},
+			fileLocalRule{fakeRule: fakeRule{id: "acme/local", check: found}, local: true},
+			fileLocalRule{fakeRule: fakeRule{id: "acme/declined", check: found}, local: false},
+		)
 
-		skipped, err := doctor.RulesSkippedInScope(rules)
-
-		Expect(err).NotTo(HaveOccurred())
-		Expect(skipped).To(Equal([]string{"acme/declined", "acme/plain"}))
+		Expect(report.Scope.RulesSkipped).To(Equal([]string{"acme/declined", "acme/plain", "doctor/missing-agents-md", "doctor/missing-claude-md", "doctor/missing-copilot-instructions"}))
+		Expect(report.Findings).To(HaveLen(1))
+		Expect(report.Findings[0].RuleID).To(Equal("acme/local"))
+		Expect(report.Complete).To(BeTrue())
 	})
 
-	It("refuses a rule whose FileLocal panics, until Task 12 lists it in rules_skipped with a rule_panicked notice (consensus panel round 16, Q4)", func() {
-		_, err := doctor.RulesSkippedInScope([]doctor.Rule{fakeRule{id: "acme/plain"}, panickingFileLocalRule{fakeRule: fakeRule{id: "acme/x"}}})
+	It("does not run one whose FileLocal panics, names it, and is incomplete (consensus panel round 16, Q4)", func() {
+		ran := false
+		report := scoped(panickingFileLocalRule{fakeRule: fakeRule{id: "acme/x", check: func(context.Context, doctor.RuleInput) ([]doctor.Finding, error) {
+			ran = true
+			return nil, nil
+		}}})
 
-		Expect(err).To(MatchError(doctor.ErrInvalidInput))
-		Expect(err.Error()).To(Equal("doctor: invalid input: Input.Rules[1] panicked in FileLocal"))
+		Expect(ran).To(BeFalse())
+		Expect(report.Scope.RulesSkipped).To(ContainElement("acme/x"))
+		expectNotices(report, notice(doctor.NoticeCheckFailed, ".", true, doctor.NoticeDetail{Reason: doctor.ReasonRulePanicked, RuleID: "acme/x"}))
+	})
+
+	It("never asks one in a full run", func() {
+		report := runOnce(doctor.Input{FS: fstest.MapFS{"a.md": file("a")}, Rules: []doctor.Rule{panickingFileLocalRule{fakeRule: fakeRule{id: "acme/x"}}}})
+
+		Expect(report.Complete).To(BeTrue())
+		Expect(report.Scope).To(Equal(doctor.Scope{Mode: doctor.ScopeFull, Paths: []string{}, RulesSkipped: []string{}}))
+	})
+
+	It("gives one the named files alone, to list and to read", func() {
+		var facts doctor.Facts
+		var other error
+		scoped(fileLocalRule{fakeRule: fakeRule{id: "acme/local", check: func(_ context.Context, in doctor.RuleInput) ([]doctor.Finding, error) {
+			facts = in.Facts
+			_, other = in.Reader.ReadFile("b.md")
+			return nil, nil
+		}}, local: true})
+
+		Expect(facts.Files).To(Equal([]string{"a.md"}))
+		Expect(other).To(MatchError(fs.ErrNotExist))
+		Expect(other).To(MatchError(doctor.ErrOutOfScope))
+	})
+
+	It("gives one no file that the run reads only to decide its own rules", func() {
+		var facts doctor.Facts
+		refused := map[string]error{}
+		runOnce(doctor.Input{
+			FS:    fstest.MapFS{"docs/a.md": file("@b.md\n"), "docs/b.md": file("b"), "CLAUDE.md": file("@docs/a.md\n"), ".claude/settings.json": file("{}")},
+			Paths: []string{"docs/a.md"},
+			Rules: []doctor.Rule{fileLocalRule{fakeRule: fakeRule{id: "acme/local", check: func(_ context.Context, in doctor.RuleInput) ([]doctor.Finding, error) {
+				facts = in.Facts
+				for _, name := range []string{"docs/b.md", "CLAUDE.md", ".claude/settings.json"} {
+					_, refused[name] = in.Reader.ReadFile(name)
+				}
+				return nil, nil
+			}}, local: true}},
+		})
+
+		Expect(facts.Files).To(Equal([]string{"docs/a.md"}))
+		Expect(refused).To(HaveLen(3))
+		Expect(refused).To(HaveEach(MatchError(doctor.ErrOutOfScope)))
+	})
+
+	DescribeTable("says of a named file that it did not admit what a full run says", func(tree fstest.MapFS, path string) {
+		var refused error
+		runOnce(doctor.Input{FS: tree, Paths: []string{path}, Rules: []doctor.Rule{fileLocalRule{fakeRule: fakeRule{id: "acme/local", check: func(_ context.Context, in doctor.RuleInput) ([]doctor.Finding, error) {
+			_, refused = in.Reader.ReadFile(path)
+			return nil, nil
+		}}, local: true}}})
+
+		Expect(refused).To(MatchError(fs.ErrNotExist))
+		Expect(refused).NotTo(MatchError(doctor.ErrOutOfScope))
+	},
+		Entry("one that git ignores", fstest.MapFS{".gitignore": gitignore("CLAUDE.local.md\n"), "CLAUDE.local.md": file("x")}, "CLAUDE.local.md"),
+		Entry("one that is gone", fstest.MapFS{"a.md": file("x")}, "gone.md"),
+	)
+
+	reading := func(name string, wrap func(error) error) doctor.Rule {
+		return fileLocalRule{fakeRule: fakeRule{id: "acme/local", check: func(_ context.Context, in doctor.RuleInput) ([]doctor.Finding, error) {
+			_, err := in.Reader.ReadFile(name)
+			return []doctor.Finding{customFinding("a.md")}, wrap(err)
+		}}, local: true}
+	}
+	asIs := func(err error) error { return err }
+
+	DescribeTable("leaves one open that needs a file which was not named, and keeps none of its findings (consensus round 33, Q2)", func(wrap func(error) error) {
+		report := scoped(reading("b.md", wrap))
+
+		expectNotices(report, notice(doctor.NoticeScopeUndecided, ".", false, doctor.NoticeDetail{
+			Reason: doctor.ReasonOutOfScope, RuleIDs: []string{"acme/local"}, Fix: fullRunFix,
+		}))
+		Expect(report.Findings).To(BeEmpty())
+		Expect(report.Complete).To(BeTrue())
+		Expect(report.Scope.FullScanAdvised).To(BeTrue())
+	},
+		Entry("with the error as it is", asIs),
+		Entry("with the error wrapped", func(err error) error { return fmt.Errorf("reading: %w", err) }),
+	)
+
+	DescribeTable("is incomplete for one that fails otherwise", func(tree fstest.MapFS, paths []string, rule doctor.Rule) {
+		report := runOnce(doctor.Input{FS: tree, Paths: paths, Rules: []doctor.Rule{rule}})
+
+		expectNotices(report, notice(doctor.NoticeCheckFailed, ".", true, doctor.NoticeDetail{Reason: doctor.ReasonRuleError, RuleID: "acme/local"}))
+	},
+		Entry("with an error of its own", fstest.MapFS{"a.md": file("a")}, []string{"a.md"}, reading("b.md", func(error) error { return errors.New("x") })),
+		Entry("with an error that panics when asked", fstest.MapFS{"a.md": file("a")}, []string{"a.md"}, reading("b.md", func(error) error { return panickingError{} })),
+		Entry("with this error in a full run, which has no scope", fstest.MapFS{"a.md": file("a")}, nil, reading("b.md", func(error) error { return doctor.ErrOutOfScope })),
+	)
+
+	It("does not say that a file is out of scope in a full run", func() {
+		var err error
+		runOnce(doctor.Input{FS: fstest.MapFS{"a.md": file("a")}, Rules: []doctor.Rule{fakeRule{id: "acme/x", check: func(_ context.Context, in doctor.RuleInput) ([]doctor.Finding, error) {
+			_, err = in.Reader.ReadFile("b.md")
+			return nil, nil
+		}}}})
+
+		Expect(err).To(MatchError(fs.ErrNotExist))
+		Expect(err).NotTo(MatchError(doctor.ErrOutOfScope))
 	})
 })
+
+// panickingError is an error of a rule that cannot be compared.
+type panickingError struct{}
+
+func (panickingError) Error() string { return "x" }
+
+func (panickingError) Is(error) bool { panic("x") }
 
 // cancelKey keys the cancel func of a context a spec runs, so a rule can end the run's context itself.
 type cancelKey struct{}

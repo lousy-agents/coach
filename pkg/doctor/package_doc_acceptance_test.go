@@ -4,7 +4,6 @@ import (
 	"go/doc"
 	"regexp"
 	"strings"
-	"testing/fstest"
 
 	"github.com/lousy-agents/coach/pkg/doctor"
 	. "github.com/onsi/ginkgo/v2"
@@ -90,10 +89,10 @@ var _ = Describe("the package doc a developer reads on pkg.go.dev (Story 9)", fu
 		Entry(nil, "subject"),
 	)
 
-	It("says that a run cannot yet be limited to some paths, as Run's refusal of Input.Paths does (Task 12)", func() {
-		_, err := doctor.Run(GinkgoT().Context(), doctor.Input{FS: fstest.MapFS{}, Paths: []string{"CLAUDE.md"}})
-
-		Expect(err).To(MatchError(doctor.ErrInvalidInput))
-		Expect(strings.Join(strings.Fields(text), " ")).To(ContainSubstring("Run refuses Input.Paths"))
+	It("says how to check some files, and an edit before it is written (Task 12)", func() {
+		Expect(strings.Join(strings.Fields(text), " ")).To(And(
+			ContainSubstring("Input.Paths limits a run to some files"),
+			ContainSubstring("Overlay returns the repository as it will be once an edit is written"),
+		))
 	})
 })

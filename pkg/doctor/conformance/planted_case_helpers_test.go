@@ -55,7 +55,7 @@ var emptyTreeReport = strings.Replace(emptyTreeReportBeforeAssumptions, `"overla
     "harness_assumptions": `+indentedAssumptions(), 1)
 
 const emptyTreeReportBeforeAssumptions = `{
-  "spec_version": "0.14.0",
+  "spec_version": "0.15.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -65,7 +65,8 @@ const emptyTreeReportBeforeAssumptions = `{
   "scope": {
     "mode": "full",
     "paths": [],
-    "rules_skipped": []
+    "rules_skipped": [],
+    "full_scan_advised": false
   },
   "findings": [],
   "notices": [],
@@ -106,7 +107,7 @@ const emptyTreeReportBeforeAssumptions = `{
 func walkedTreeReport(files []string, notices ...doctor.Notice) string {
 	causes := incompleteCauses(notices)
 	report := doctor.Report{
-		SpecVersion: "0.14.0", Tool: doctor.Tool{Name: "doctor", Version: "0.1.0"},
+		SpecVersion: "0.15.0", Tool: doctor.Tool{Name: "doctor", Version: "0.1.0"},
 		Complete: len(causes) == 0, IncompleteCauses: causes,
 		Scope:    doctor.Scope{Mode: doctor.ScopeFull, Paths: []string{}, RulesSkipped: []string{}},
 		Findings: []doctor.Finding{}, Notices: append([]doctor.Notice{}, notices...), Facts: doctor.Facts{AgentFiles: plantedAgentFiles(files), FileCount: len(files), ApplyTo: []doctor.PathPatterns{}, RulePaths: []doctor.PathPatterns{}, Edges: []doctor.Edge{}},

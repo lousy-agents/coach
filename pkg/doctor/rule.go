@@ -10,8 +10,8 @@ import "context"
 //
 // A rule is the caller's own code, run in the caller's process: the library hands it only RuleInput, but
 // does not stop it reading anything else, os.ReadFile included. A rule that panics in Check gets a check-failed notice
-// with reason rule_panicked, its findings are left out, and every other finding stays; so will one that panics in
-// FileLocal once scoped runs ship. A panic in ID, which Run asks before the walk, ends the run with ErrInvalidInput. A
+// with reason rule_panicked, its findings are left out, and every other finding stays; so does one that panics in
+// FileLocal, which a scoped run asks. A panic in ID, which Run asks before the walk, ends the run with ErrInvalidInput. A
 // nil Rule in Input.Rules is refused with ErrInvalidInput. A nil value of a rule type whose
 // Check dereferences it reports rule_panicked; one whose ID dereferences it ends the run with ErrInvalidInput, as any
 // panic in ID does. A panic in a goroutine the rule starts cannot be recovered and ends the caller's process, as in any
@@ -29,8 +29,8 @@ type Rule interface {
 	//	doctor: invalid input: Input.Rules[1] and Input.Rules[3] have one id
 	//	doctor: invalid input: Input.Rules[3] panicked in ID
 	ID() string
-	// Check returns the rule's findings. An error makes the run incomplete, with a check-failed notice with reason
-	// rule_error that names the rule, and the findings returned with it are left out, as go/analysis leaves out an
+	// Check returns the rule's findings. An error other than ErrOutOfScope makes the run incomplete, with a check-failed
+	// notice with reason rule_error that names the rule, and the findings returned with it are left out, as go/analysis leaves out an
 	// analyzer's diagnostics when it fails. Once the caller's context has ended, what a rule returned without an
 	// error is kept; one that returns an error then gets no notice, its findings are left out, and the run's
 	// cancelled notice says why, while one that panics then keeps its rule_panicked notice beside cancelled. The
@@ -164,9 +164,12 @@ type FileReader interface {
 	ReadFile(name string) ([]byte, error)
 }
 
-// FileLocal is an optional method of a Rule. A rule whose FileLocal returns true looks only at the files a run names
-// and the files they name, so it also runs in a scoped run (Input.Paths); any other rule does not, and a scoped run
-// lists it in scope.rules_skipped. This version runs no scoped run, so it asks no rule.
+// FileLocal is an optional method of a Rule. A rule whose FileLocal returns true needs only the files that a run names, so
+// it also runs in a scoped run (Input.Paths); any other rule does not, and a scoped run lists it in scope.rules_skipped.
+// In a scoped run, RuleInput.Facts.Files holds the files that were named, and the path of a link to one where a full run
+// reports it there. RuleInput.Reader reads those, and no others, not even one that a named file links to: for a file that
+// was not named it returns ErrOutOfScope. A rule that needs such a file returns
+// that error, and must not report the file as missing.
 type FileLocal interface {
 	FileLocal() bool
 }

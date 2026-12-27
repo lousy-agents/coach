@@ -77,7 +77,10 @@ func (w *walker) readQueued() bool {
 // finishImports works out what the edges come to: each one's hop by the way Claude Code takes, and what its target holds.
 func (w *walker) finishImports() {
 	w.placeImports()
+	w.keepScopedEdges()
 	w.markAliases()
+	w.leaveAliasesOpen()
+	w.leaveGluedOpen()
 	w.noticeImportsOutside()
 	w.finishImportEdges()
 	w.noticeRuleOrder()

@@ -13,6 +13,15 @@ func (e *readError) Error() string { return e.text }
 
 func (e *readError) Is(target error) bool { return e.kind != nil && target == e.kind }
 
+// ErrOutOfScope is what a FileReader returns in a scoped run (Input.Paths) for a file that Input.Paths does not name. It is an
+// fs.ErrNotExist for errors.Is, but says nothing about whether the file is there. A FileLocal rule that needs the file
+// should return it, wrapped or not: the run then says with a scope-undecided notice that only a full run can decide the
+// rule, and stays complete. As with any other error, none of the findings that Check returns beside it is kept. Return it
+// alone: joined with another error, by errors.Join say, it hides that one, and the run is complete all the same. A rule that
+// gets it and returns no error leaves no trace of it in the report. For a file that the run was given and did not admit, such
+// as one that git ignores, the reader returns the same error as in a full run.
+var ErrOutOfScope error = &readError{text: "doctor: a scoped run reads only the files that Input.Paths names", kind: fs.ErrNotExist}
+
 var (
 	errNotAdmitted  = &readError{text: "doctor: the walk admitted no file at that path", kind: fs.ErrNotExist}
 	errReaderClosed = &readError{text: "doctor: the rule's check has returned, so its reader is closed", kind: fs.ErrClosed}

@@ -14,7 +14,7 @@ const invalidInputText = "doctor: invalid input"
 // value or FS error text can reach the error Run returns (consensus panel Q18b).
 var (
 	errNilFS          = fmt.Errorf("%w: FS is nil", ErrInvalidInput)
-	errScopedRun      = fmt.Errorf("%w: scoped runs (Paths) are not supported yet", ErrInvalidInput)
+	errNoPaths        = fmt.Errorf("%w: Paths is empty but not nil; leave it nil to check the whole tree", ErrInvalidInput)
 	errIgnoreSettings = fmt.Errorf("%w: invalid ignore settings", ErrInvalidInput)
 	errNegativeLimit  = fmt.Errorf("%w: a limit is negative", ErrInvalidInput)
 	errRootInvalid    = fmt.Errorf("%w: FS calls its root invalid", ErrInvalidInput)
@@ -24,7 +24,33 @@ var (
 
 // invalidInputReasons are the only reasons Run gives with ErrInvalidInput.
 var invalidInputReasons = []error{
-	errNilFS, errScopedRun, errIgnoreSettings, errNegativeLimit, errRootInvalid, errFSPanicked, errMatcherPanic,
+	errNilFS, errNoPaths, errIgnoreSettings, errNegativeLimit, errRootInvalid, errFSPanicked, errMatcherPanic,
+}
+
+// pathRefusal is ErrInvalidInput for a path that the caller gave and that no file in a tree has. It names the path, which
+// is the caller's own text and never one that the library learned from the FS.
+type pathRefusal struct{ reason string }
+
+func (e *pathRefusal) Error() string { return invalidInputText + ": " + e.reason }
+
+func (e *pathRefusal) Is(target error) bool { return target == ErrInvalidInput }
+
+const wantedPathForm = " is not a path from the root in the form fs.ValidPath asks for, such as docs/a.md"
+
+func errPath(index int, path string) error {
+	return &pathRefusal{"Input.Paths[" + strconv.Itoa(index) + "] " + strconv.Quote(path) + wantedPathForm}
+}
+
+func errOverlayPath(path string) error {
+	return &pathRefusal{"the Overlay's " + strconv.Quote(path) + wantedPathForm}
+}
+
+func errOverlayBelowFile(path string) error {
+	return &pathRefusal{"the Overlay's " + strconv.Quote(path) + " is below another path with content"}
+}
+
+func errOverlayConflict(path string) error {
+	return &pathRefusal{"the Overlay's edit at " + strconv.Quote(path) + " cannot be made: a folder is there, or a file is above it, or another edit gives the same file other content"}
 }
 
 // ruleRefusal is ErrInvalidInput for a custom rule Run cannot run, naming the rule by its index in Input.Rules, which is

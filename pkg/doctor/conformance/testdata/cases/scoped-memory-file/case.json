@@ -1,0 +1,20 @@
+{
+  "description": "A run limited to the root CLAUDE.md finds its broken import and says nothing of the one in another folder. The missing-* rules need the whole repository, so rules_skipped names them (DR-21, AC-11.3).",
+  "min_spec_version": "0.15.0",
+  "input": {
+    "list_files": true,
+    "paths": [
+      "CLAUDE.md"
+    ]
+  },
+  "files": [
+    {
+      "path": "CLAUDE.md",
+      "content": "@gone.md\n"
+    },
+    {
+      "path": "pkg/CLAUDE.md",
+      "content": "@gone.md\n"
+    }
+  ]
+}

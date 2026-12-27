@@ -1,5 +1,7 @@
 package doctor
 
+import "cmp"
+
 // keepAgentText keeps what the matcher read from the .gitignore at real when that is an agent file too, so the
 // agent-file check does not open it again (consensus panel Q16).
 func (w *walker) keepAgentText(real string, content []byte, err error) {
@@ -35,7 +37,7 @@ func (w *walker) agentText(real string) (agentText, bool) {
 	text := newAgentText(content, err, w.limits.MaxFileBytes, needs, w.tick)
 	w.references.noteRead(real, text.references, w.limits.MaxReferences)
 	text.references = nil
-	if path := w.mentions.firstPaths[real]; path != "" && text.err == nil && !text.tooLarge && w.err == nil {
+	if path := cmp.Or(w.mentions.firstPaths[real], w.mentions.maybe[real]); path != "" && text.err == nil && !text.tooLarge && w.err == nil {
 		text.mentions = w.readMentions(path, withoutBOM(content), text.frontmatter.body)
 	}
 	w.texts[real] = text

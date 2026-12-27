@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.14.0",
+  "spec_version": "0.15.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -14,7 +14,8 @@
   "scope": {
     "mode": "full",
     "paths": [],
-    "rules_skipped": []
+    "rules_skipped": [],
+    "full_scan_advised": false
   },
   "findings": [
     {

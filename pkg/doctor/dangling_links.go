@@ -34,7 +34,9 @@ func (w *walker) settleDanglingLinks() {
 		if !ok {
 			return
 		}
-		w.danglingLinks = append(w.danglingLinks, link)
+		if w.scope.coversLink(link) {
+			w.danglingLinks = append(w.danglingLinks, link)
+		}
 		if w.isDecided(link) {
 			decided = append(append(decided, w.dead.at[real]...), w.dead.noticedAt[real])
 		}

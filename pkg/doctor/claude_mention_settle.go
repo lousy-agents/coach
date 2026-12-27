@@ -13,6 +13,7 @@ func (w *walker) settleMentions() {
 			return
 		}
 		file := &s.found[s.settled]
+		file.outside = w.withoutOpenAliases(file.path, file.outside, aliases)
 		for _, failure := range file.failures {
 			w.noticeImportTarget(failure.Path, failure)
 		}

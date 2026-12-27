@@ -1,6 +1,9 @@
 package doctor
 
-import "slices"
+import (
+	"errors"
+	"slices"
+)
 
 // ruleResults holds what the custom rules gave: their findings, which the report orders with the built-in ones, and
 // their check-failed notices, in the order of Input.Rules.
@@ -33,7 +36,7 @@ func (w *walker) runRules(rules []customRule) {
 
 // runRule runs one rule and records what it gave, and reports whether the run may go on.
 func (w *walker) runRule(rule customRule, facts Facts, files admittedFiles) bool {
-	reader := newRuleReader(w.ctx, w.fsys, files, w.limits.MaxFileBytes)
+	reader := w.newRuleReader(files)
 	var found []Finding
 	var err error
 	returned := callRule(func() { found, err = rule.rule.Check(w.ctx, RuleInput{Facts: facts, Reader: reader}) })
@@ -48,12 +51,21 @@ func (w *walker) runRule(rule customRule, facts Facts, files admittedFiles) bool
 	case err != nil && w.ctx.Err() != nil:
 		w.endByContext(w.ctx.Err())
 		return false
+	case err != nil && w.scope != nil && isOutOfScope(err):
+		w.leaveOpen(openPlace{path: ".", reason: ReasonOutOfScope}, rule.id, Range{})
+		return true
 	case err != nil:
 		w.rules.notices = append(w.rules.notices, ruleFailed(rule.id, ReasonRuleError, 0))
 		return true
 	}
 	w.keepRuleFindings(rule.id, found)
 	return w.continueAfterRule()
+}
+
+// isOutOfScope asks an error of a rule, which may have methods of its own, whether it is ErrOutOfScope.
+func isOutOfScope(err error) (is bool) {
+	callRule(func() { is = errors.Is(err, ErrOutOfScope) })
+	return is
 }
 
 // continueAfterRule ends the run as cancelled once the caller's context has ended during a rule, the last one included,

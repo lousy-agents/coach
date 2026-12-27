@@ -14,11 +14,12 @@ const (
 )
 
 func (r *mentionReader) beside(name string) (besideKind, bool) {
-	target, ok := r.find("./"+path.Join(folderOf(r.path), name), len(name) > maxImportTargetBytes)
+	at := path.Join(folderOf(r.path), name)
+	target, ok := r.find("./"+at, len(name) > maxImportTargetBytes)
 	if !ok || name == "" || target.status != EdgeOK {
 		return besideNothing, ok
 	}
-	if _, isCommand := r.mentions.firstPaths[target.real]; isCommand {
+	if _, isCommand := r.mentions.firstPaths[target.real]; isCommand || r.isUnnamedCommand(at, target.real) {
 		return besideCommand, true
 	}
 	return besideFile, true

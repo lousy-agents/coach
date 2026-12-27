@@ -47,7 +47,7 @@ func importViolations(rel string, spec *ast.ImportSpec, inOSFS bool) []string {
 		return []string{rel + " imports " + strconv.Quote(p) + ", whose directory the guard does not scan"}
 	case isLibraryPackage(p):
 		return nil
-	case mayImportModule(rel, p):
+	case mayImportModule(rel, p), mayNameTime(rel, p):
 		return hiddenUses(rel, spec, p)
 	case !isStandardLibrary(p):
 		return []string{rel + " imports " + strconv.Quote(p) + ", which is not in the standard library"}
@@ -100,7 +100,7 @@ func bannedSelector(selector *ast.SelectorExpr, localNames map[string]string, in
 	if bannedSelectors[pkg][name] {
 		return pkg + "." + name, true
 	}
-	if pkg == yamlParserModule && !yamlParserSelectors[name] {
+	if allowed := onlySelectors[pkg]; !inOSFS && allowed != nil && !allowed[name] {
 		return pkg + "." + name + ", which the library may not use", true
 	}
 	if inOSFS && !osfsMaySelect(pkg, name) {

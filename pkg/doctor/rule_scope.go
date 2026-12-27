@@ -1,26 +1,24 @@
 package doctor
 
-import "slices"
-
-// rulesSkippedInScope lists, in byte order, the ids of the custom rules a scoped run does not run: each whose
-// FileLocal is missing or returns false (AC-11.8). It takes the rules validateInput returned, so a run asks each rule
-// its id once (review round 1, L2). Task 12 puts them in scope.rules_skipped, and there treats a rule whose FileLocal
-// panics as not run: listed in rules_skipped, with a rule_panicked check-failed notice (consensus panel round 16, Q4).
-// Until then a panic refuses the rules (review round 2, L6). The rules are in Input.Rules order, so each one's index is
-// its index there.
-func rulesSkippedInScope(rules []customRule) ([]string, error) {
+// rulesInScope returns the custom rules that the run runs, and what the report says of its scope. A scoped run asks each rule
+// whether it is file-local. One that panics there is not run, and a notice says why (consensus panel round 16, Q4).
+func (w *walker) rulesInScope(rules []customRule) (run []customRule, scope Scope) {
+	if w.scope == nil {
+		return rules, w.scope.report(w.spec, nil)
+	}
 	skipped := []string{}
-	for index, rule := range rules {
+	for _, rule := range rules {
 		local, returned := isFileLocal(rule.rule)
 		if !returned {
-			return nil, errRulePanicked(index, "FileLocal")
+			w.rules.notices = append(w.rules.notices, ruleFailed(rule.id, ReasonRulePanicked, 0))
 		}
-		if !local {
+		if local {
+			run = append(run, rule)
+		} else {
 			skipped = append(skipped, rule.id)
 		}
 	}
-	slices.Sort(skipped)
-	return skipped, nil
+	return run, w.scope.report(w.spec, skipped)
 }
 
 // isFileLocal asks a rule whether it is file-local, and reports whether the call returned. The assertion names the

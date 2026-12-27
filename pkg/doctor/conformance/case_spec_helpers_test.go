@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 
 	"github.com/lousy-agents/coach/pkg/doctor"
 )
@@ -35,12 +36,34 @@ type caseSpec struct {
 	Links []declaredLink `json:"links"`
 }
 
-// caseInput holds the Input options a case may set. Paths and overlays join it with the tasks that make Run accept
-// them. A caller's ignore matcher is Go code, which a case cannot hold, so Go specs cover it.
+// caseInput holds the Input options a case may set. A caller's ignore matcher is Go code, which a case cannot hold, so Go
+// specs cover it.
 type caseInput struct {
 	Limits    doctor.Limits `json:"limits"`
 	ListFiles bool          `json:"list_files"`
 	Ignore    caseIgnore    `json:"ignore"`
+	// Paths limits the run to some files. An absent field is a run over the whole tree.
+	Paths []string `json:"paths"`
+	// Overlay lays edits over the staged tree that no stage writes to it.
+	Overlay *caseOverlay `json:"overlay"`
+}
+
+// caseOverlay holds what doctor.Overlay gets: the new text of files by path, and the paths to delete.
+type caseOverlay struct {
+	Contents map[string]string `json:"contents"`
+	Deleted  []string          `json:"deleted"`
+}
+
+// over returns fsys with the edits laid over it, or fsys itself where the case has none.
+func (o *caseOverlay) over(fsys fs.FS) (fs.FS, error) {
+	if o == nil {
+		return fsys, nil
+	}
+	contents := make(map[string][]byte, len(o.Contents))
+	for path, text := range o.Contents {
+		contents[path] = []byte(text)
+	}
+	return doctor.Overlay(fsys, contents, o.Deleted)
 }
 
 // caseIgnore holds the ignore options a case may set. An absent exclude field passes nil, which is not given; an

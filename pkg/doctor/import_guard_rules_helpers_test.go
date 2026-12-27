@@ -96,6 +96,17 @@ func mayImportModule(rel, importPath string) bool {
 	return path.Dir(rel) == yamlParserPackage && importPath == yamlParserModule
 }
 
+// onlySelectors are the only names that a file outside osfs may select on a package it may import for them alone.
+var onlySelectors = map[string]map[string]bool{yamlParserModule: yamlParserSelectors, "time": {"Time": true}}
+
+// overlayPackage makes files of its own, for edits that are not written yet. It imports time to name the zero time.Time that
+// their ModTime returns, and makes a *fs.PathError for a path they do not hold, but reads neither from the caller's FS.
+const overlayPackage = "internal/overlay"
+
+func mayNameTime(rel, importPath string) bool {
+	return path.Dir(rel) == overlayPackage && importPath == "time"
+}
+
 func isOSFSPackage(importPath string) bool {
 	return importPath == osfsImportPath || strings.HasPrefix(importPath, osfsImportPath+"/")
 }

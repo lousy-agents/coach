@@ -33,7 +33,7 @@ var _ = Describe("doctor.Run's errors hold only fixed reasons, with no host data
 		Entry("a custom rule id in the doctor namespace", doctor.Input{FS: fstest.MapFS{}, Rules: []doctor.Rule{namedRule("doctor/check")}}, "doctor: invalid input: Input.Rules[0]: its id is in the doctor namespace"),
 		Entry("two custom rules with one id", doctor.Input{FS: fstest.MapFS{}, Rules: []doctor.Rule{namedRule("acme/check"), namedRule("acme/check")}}, "doctor: invalid input: Input.Rules[0] and Input.Rules[1] have one id"),
 		Entry("a custom rule that panics", doctor.Input{FS: fstest.MapFS{}, Rules: []doctor.Rule{panickingIDRule{}}}, "doctor: invalid input: Input.Rules[0] panicked in ID"),
-		Entry("a scoped run", doctor.Input{FS: fstest.MapFS{}, Paths: []string{"a"}}, "doctor: invalid input: scoped runs (Paths) are not supported yet"),
+		Entry("a scoped run of nothing", doctor.Input{FS: fstest.MapFS{}, Paths: []string{}}, "doctor: invalid input: Paths is empty but not nil; leave it nil to check the whole tree"),
 		Entry("ignore settings that contradict each other", doctor.Input{FS: fstest.MapFS{}, Ignore: doctor.IgnoreInput{Disable: true, InfoExclude: []byte{}}}, "doctor: invalid input: invalid ignore settings"),
 		Entry("an ignore matcher that panics", doctor.Input{FS: fstest.MapFS{"a": {}}, Ignore: doctor.IgnoreInput{Matcher: panickingMatcher{}}}, "doctor: invalid input: ignore matcher panicked"),
 		Entry("a negative limit", doctor.Input{FS: fstest.MapFS{}, Limits: doctor.Limits{MaxDepth: -1}}, "doctor: invalid input: a limit is negative"),

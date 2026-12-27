@@ -54,9 +54,9 @@ func hook(ctx context.Context, project string, stderr io.Writer) int {
 //
 //	{"hooks": {"PostToolUse": [{"matcher": "Edit|Write", "hooks": [{"type": "command", "command": "/path/to/hook"}]}]}}
 //
-// Each call checks the whole project, because a run cannot be limited to the edited file yet. So the hook repeats
-// blocking problems that were there before the edit, until they are fixed. It cuts a path or a subject after 200
-// characters. When Claude moves into a git worktree during a session, CLAUDE_PROJECT_DIR stays the folder where the
+// Each call checks the whole project. So the hook repeats blocking problems that were there before the edit, until they are
+// fixed. The example of Overlay shows how to check only the edited file, and before the edit is made. The hook cuts a path or
+// a subject after 200 characters. When Claude moves into a git worktree during a session, CLAUDE_PROJECT_DIR stays the folder where the
 // session started, so the hook still checks that one.
 //
 // Silence is not an all clear. When no finding blocks, the hook says nothing about findings that do not block, nor that

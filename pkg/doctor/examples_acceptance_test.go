@@ -20,6 +20,7 @@ var _ = Describe("the package's runnable Examples (AC-9.2)", func() {
 		Entry("ExampleRule, a caller's own check", "Rule", ""),
 		Entry("ExampleReport_steering, a report turned into text for an agent", "Report", "steering"),
 		Entry("ExampleRun_hook, a Claude Code hook", "Run", "hook"),
+		Entry("ExampleOverlay, a Claude Code hook that checks an edit before it is made", "Overlay", ""),
 	)
 
 	It("keeps the hook under 30 lines", func() {

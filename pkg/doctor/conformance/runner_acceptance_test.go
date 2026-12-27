@@ -177,13 +177,27 @@ var _ = Describe("the conformance runner", func() {
 	When("the library's spec_version is older than the case's min_spec_version", func() {
 		It("fails, naming both versions, rather than reporting a diff", func() {
 			caseDir := plantCase(casesRoot, "future", map[string]string{
-				"case.json":      `{"description": "x", "min_spec_version": "0.15.0"}`,
+				"case.json":      `{"description": "x", "min_spec_version": "0.16.0"}`,
 				"repo/CLAUDE.md": "# Rules\n", "expected.json": memoryTreeReport,
 			})
 
-			expectCaseRejected(caseDir, `case "future" needs spec_version 0.15.0 or later, and the library reports 0.14.0`)
+			expectCaseRejected(caseDir, `case "future" needs spec_version 0.16.0 or later, and the library reports 0.15.0`)
 		})
 	})
+
+	DescribeTable("fails a case whose paths or edits the library refuses, rather than run it without them",
+		func(input, reason string) {
+			caseDir := plantCase(casesRoot, "refused", map[string]string{
+				"case.json":      `{"description": "x", "min_spec_version": "0.1.0", "input": ` + input + `}`,
+				"repo/CLAUDE.md": "# Rules\n", "expected.json": memoryTreeReport,
+			})
+
+			expectCaseRejected(caseDir, reason)
+		},
+		Entry("no path at all", `{"paths": []}`, "doctor.Run failed: doctor: invalid input"),
+		Entry("an edit outside the tree", `{"overlay": {"deleted": ["../x"]}}`, "doctor.Overlay failed: doctor: invalid input"),
+		Entry("a misspelt edit", `{"overlay": {"delete": ["x"]}}`, `unknown field "delete"`),
+	)
 
 	When("the library refuses the case's input", func() {
 		It("fails, naming the stage and the error", func() {

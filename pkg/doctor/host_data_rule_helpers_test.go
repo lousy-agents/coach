@@ -2,6 +2,7 @@ package doctor_test
 
 import (
 	"go/ast"
+	"path"
 	"strconv"
 )
 
@@ -25,7 +26,11 @@ const hostDataSuffix = ", which could reach host data"
 // time from the caller's FS into a report (DR-3, DR-4).
 func hostDataViolations(source goSource, localNames map[string]string) []string {
 	violations := hostDotImports(source)
+	made := madeTypes(source)
 	ast.Inspect(source.file, func(n ast.Node) bool {
+		if made[n] {
+			return false
+		}
 		for _, use := range hostDataUses(n, localNames) {
 			violations = append(violations, source.rel+" "+use+hostDataSuffix)
 		}
@@ -35,6 +40,25 @@ func hostDataViolations(source goSource, localNames map[string]string) []string 
 		violations = append(violations, source.rel+" "+use+hostDataSuffix)
 	}
 	return violations
+}
+
+// madeTypes returns the fs.PathError of each value that a file of the overlay package makes.
+func madeTypes(source goSource) map[ast.Node]bool {
+	made := map[ast.Node]bool{}
+	if path.Dir(source.rel) != overlayPackage {
+		return made
+	}
+	ast.Inspect(source.file, func(n ast.Node) bool {
+		literal, isLiteral := n.(*ast.CompositeLit)
+		if !isLiteral {
+			return true
+		}
+		if typ, isSelector := literal.Type.(*ast.SelectorExpr); isSelector && typ.Sel.Name == "PathError" {
+			made[typ] = true
+		}
+		return true
+	})
+	return made
 }
 
 func hostDataUses(n ast.Node, localNames map[string]string) []string {

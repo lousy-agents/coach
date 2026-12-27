@@ -1,0 +1,30 @@
+{
+  "description": "A pending edit of a linked CLAUDE.md goes to the file that the link leads to, as an editor's does, on a real folder too.",
+  "min_spec_version": "0.15.0",
+  "requires": [
+    "symlinks"
+  ],
+  "input": {
+    "list_files": true,
+    "paths": [
+      "CLAUDE.md"
+    ],
+    "overlay": {
+      "contents": {
+        "CLAUDE.md": "@gone.md\n"
+      }
+    }
+  },
+  "files": [
+    {
+      "path": "docs/shared.md",
+      "content": "Be brief.\n"
+    }
+  ],
+  "links": [
+    {
+      "path": "CLAUDE.md",
+      "target": "docs/shared.md"
+    }
+  ]
+}

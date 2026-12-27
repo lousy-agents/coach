@@ -11,9 +11,20 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// expectNoCanaryIn runs fsys and checks that neither the report's JSON nor the text of Run's error holds the canary.
+// expectNoCanaryIn runs fsys whole, limited to its files, and below pending edits, and checks that neither a report's JSON
+// nor the text of Run's error holds the canary.
 func expectNoCanaryIn(fsys fs.FS, limits doctor.Limits) {
-	report, err := doctor.Run(context.Background(), doctor.Input{FS: fsys, ListFiles: true, Limits: limits})
+	GinkgoHelper()
+	files := append([]string{"CLAUDE.md", "deep/gone.md"}, runForCanary(doctor.Input{FS: fsys, ListFiles: true, Limits: limits}).Facts.Files...)
+	runForCanary(doctor.Input{FS: fsys, ListFiles: true, Limits: limits, Paths: files})
+	pending := overlay(fsys, map[string][]byte{"deep/new.md": []byte("@../CLAUDE.md\n")}, []string{"AGENTS.md"})
+	runForCanary(doctor.Input{FS: pending, ListFiles: true, Limits: limits})
+	runForCanary(doctor.Input{FS: pending, ListFiles: true, Limits: limits, Paths: files})
+}
+
+func runForCanary(in doctor.Input) doctor.Report {
+	GinkgoHelper()
+	report, err := doctor.Run(context.Background(), in)
 
 	body, marshalErr := json.Marshal(report)
 	Expect(marshalErr).NotTo(HaveOccurred())
@@ -21,6 +32,7 @@ func expectNoCanaryIn(fsys fs.FS, limits doctor.Limits) {
 	if err != nil {
 		Expect(err.Error()).NotTo(ContainSubstring(canary))
 	}
+	return report
 }
 
 // expectNoCanary runs tree through the canary FS, failing the listing of the folders failing names, and checks that

@@ -52,6 +52,9 @@ func (w *walker) isExcluded(path string) bool {
 // noticeExcluded says, among the import checks' notices, that claudeMdExcludes keeps Claude Code from loading the file at
 // path.
 func (w *walker) noticeExcluded(path string) {
+	if !w.scope.covers(path) {
+		return
+	}
 	w.imports.notices = append(w.imports.notices, newNotice(NoticeExcludedAgentFile, path, NoticeDetail{}))
 }
 

@@ -18,6 +18,9 @@ type fileClasses struct {
 	inUse map[string]bool
 }
 
+// compareWalked orders files by path, in UTF-8 byte order.
+func compareWalked(a, b walkedFile) int { return strings.Compare(a.path, b.path) }
+
 // classification returns the admitted files' classes, building them the first time. The walk admits no file after
 // it ends, so they never change.
 func (w *walker) classification() *fileClasses {
@@ -25,7 +28,7 @@ func (w *walker) classification() *fileClasses {
 		return w.classified
 	}
 	classes := &fileClasses{sorted: slices.Clone(w.files), inUse: map[string]bool{}}
-	slices.SortFunc(classes.sorted, func(a, b walkedFile) int { return strings.Compare(a.path, b.path) })
+	slices.SortFunc(classes.sorted, compareWalked)
 	for _, file := range classes.sorted {
 		if w.spec.isAgentFile(file.path) {
 			classes.agents = append(classes.agents, file)
