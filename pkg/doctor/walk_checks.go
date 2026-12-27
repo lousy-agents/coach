@@ -16,6 +16,7 @@ func (w *walker) checkAgentFiles() {
 		w.readScope()
 	}
 	candidates := w.loadableFiles()
+	w.noteLinksInCycles()
 	w.excuseExcludedLinks()
 	w.settleDanglingLinks()
 	if w.scope == nil {

@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.16.0",
+  "spec_version": "0.17.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -15,7 +15,7 @@
   "findings": [
     {
       "rule_id": "doctor/shadowed-claude-import",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/shadowed-claude-import:pkg/sub/AGENTS.md:1:1",
       "fingerprint": "309472a1f98b5a3996a2b56a812f9b4d",
       "severity": "high",

@@ -111,7 +111,7 @@ var _ = Describe("doctor.Run's walk through links between linked folders (consen
 
 			report := runListing(doctor.Input{FS: tree})
 
-			expectNotices(report, dangling("f/x.md", doctor.ReasonNotExist), unresolved(".claude/skills/a/x.md", doctor.ReasonNotExist))
+			expectNotices(report, dangling("f/x.md", doctor.ReasonNotExist), dangling(".claude/skills/a/x.md", doctor.ReasonNotExist))
 		})
 	})
 

@@ -1,0 +1,26 @@
+{
+  "description": "An agents.md in the root that is a link to nothing blocks, since Copilot CLI reads it on every system when no AGENTS.md is there. Below the root it only warns (Copilot CLI 1.0.129; council round 40, Q5; #1496).",
+  "min_spec_version": "0.17.0",
+  "requires": [
+    "symlinks"
+  ],
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": "README.md",
+      "content": "# Demo\n"
+    }
+  ],
+  "links": [
+    {
+      "path": "agents.md",
+      "target": "gone"
+    },
+    {
+      "path": "pkg/agents.md",
+      "target": "gone"
+    }
+  ]
+}

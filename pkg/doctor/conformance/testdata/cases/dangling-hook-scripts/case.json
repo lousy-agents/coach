@@ -1,0 +1,42 @@
+{
+  "description": "A hook in .claude/settings.json uses two files of .claude that are links to nothing. Claude Code goes on without them, so what they were to stop is not stopped, and each blocks. The others only warn: no hook uses unused.sh, own.sh is one in the person's own folder, and Claude Code leaves out the hook that runs late.sh, since its timeout is a text (council round 31, Q1; Claude Code 2.1.358; #1496).",
+  "min_spec_version": "0.17.0",
+  "requires": [
+    "symlinks"
+  ],
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/settings.json",
+      "content": "{\"hooks\": {\"PreToolUse\": [{\"matcher\": \"Bash\", \"hooks\": [{\"type\": \"command\", \"command\": \"\\\"$CLAUDE_PROJECT_DIR\\\"/.claude/hooks/guard.sh\"}, {\"type\": \"command\", \"command\": \"node .claude/scripts/check.js; ~/.claude/hooks/own.sh\"}]}, {\"matcher\": \"Edit\", \"hooks\": [{\"type\": \"command\", \"timeout\": \"30\", \"command\": \".claude/hooks/late.sh\"}]}]}}\n"
+    },
+    {
+      "path": "CLAUDE.md",
+      "content": "Be brief.\n"
+    }
+  ],
+  "links": [
+    {
+      "path": ".claude/hooks/guard.sh",
+      "target": "gone"
+    },
+    {
+      "path": ".claude/hooks/late.sh",
+      "target": "gone"
+    },
+    {
+      "path": ".claude/hooks/own.sh",
+      "target": "gone"
+    },
+    {
+      "path": ".claude/hooks/unused.sh",
+      "target": "gone"
+    },
+    {
+      "path": ".claude/scripts/check.js",
+      "target": "gone"
+    }
+  ]
+}

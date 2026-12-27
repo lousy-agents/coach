@@ -36,12 +36,17 @@ func (w *walker) lookAtNamed(path string) {
 		w.nameBehind(path, "")
 		w.nameThroughCycle(path)
 	case lookedNoticed:
-		w.nameDeadLink(path)
+		w.nameLostLink(path)
 	}
 }
 
 // lookAtIgnoredName does it for a path that git ignores, itself or by a folder above it.
 func (w *walker) lookAtIgnoredName(path string) {
+	w.noticeIgnoredName(path)
+	w.nameUnwalked(path)
+}
+
+func (w *walker) noticeIgnoredName(path string) {
 	target, ok := w.lookBehind(path)
 	switch {
 	case !ok:
@@ -52,7 +57,6 @@ func (w *walker) lookAtIgnoredName(path string) {
 	case w.spec.mayHoldAgentFiles(path, shapeFile):
 		w.notice(NoticeIgnoredAgentFile, path, NoticeDetail{})
 	}
-	w.nameUnwalked(path)
 }
 
 // nameUnwalked notes the file at path, where no walk goes but an import may lead.
@@ -69,6 +73,7 @@ func (w *walker) nameUnwalked(path string) {
 func (w *walker) nameThroughCycle(path string) {
 	target, ok := w.lookBehind(path)
 	if !ok || target.status != EdgeOK {
+		w.nameLostThroughCycle(path)
 		return
 	}
 	w.scope.reals[target.real] = true

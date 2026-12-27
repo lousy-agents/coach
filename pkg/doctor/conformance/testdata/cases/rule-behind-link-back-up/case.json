@@ -1,0 +1,22 @@
+{
+  "description": "A link named .claude among the rules leads to the root, so Claude Code loads each Markdown file of the repository as a rule, docs/x.md too, and the import in it that names no file blocks (Claude Code 2.1.358; #1486).",
+  "min_spec_version": "0.17.0",
+  "requires": [
+    "symlinks"
+  ],
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": "docs/x.md",
+      "content": "@lost/gone.md\n"
+    }
+  ],
+  "links": [
+    {
+      "path": ".claude/rules/.claude",
+      "target": "../.."
+    }
+  ]
+}

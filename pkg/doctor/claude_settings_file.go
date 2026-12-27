@@ -56,5 +56,6 @@ func (w *walker) settingsExcludes(real string, ignored bool) settingsExcludes {
 		}
 		return settingsExcludes{}
 	}
+	w.hooks.noteSettings(content)
 	return claudeMdExcludesIn(withoutBOM(content), w.tick)
 }

@@ -78,24 +78,25 @@ var _ = Describe("doctor.Run's walk over symbolic links", func() {
 		)
 	})
 
-	When("a link at an agent file's path, or at a directory above a catalog path, cannot be resolved", func() {
-		DescribeTable("emits a symlink-unresolved notice, which marks the run incomplete, because a harness would load nothing there",
+	When("a link at an agent file's path, or at a directory above a catalog path, leads to nothing", func() {
+		DescribeTable("emits a symlink-dangling notice and a finding, which leave the run complete (#1392, #1496)",
 			func(tree fstest.MapFS, want ...doctor.Notice) {
 				report := runListing(doctor.Input{FS: tree})
 
 				expectNotices(report, want...)
-				Expect(report.Complete).To(BeFalse())
+				Expect(subjectsOf(report, danglingAgentLink)).To(HaveLen(len(want)))
+				Expect(report.Complete).To(BeTrue())
 			},
 			Entry("a link to missing settings", fstest.MapFS{".claude/settings.local.json": link("missing.json")},
-				unresolved(".claude/settings.local.json", doctor.ReasonNotExist)),
+				dangling(".claude/settings.local.json", doctor.ReasonNotExist)),
 			Entry("a .codex link to a missing directory", fstest.MapFS{".codex": link("shared/codex")},
-				unresolved(".codex", doctor.ReasonNotExist)),
+				dangling(".codex", doctor.ReasonNotExist)),
 			Entry("a link to a missing folder of a skill", fstest.MapFS{".claude/skills/x": link("missing")},
-				unresolved(".claude/skills/x", doctor.ReasonNotExist)),
+				dangling(".claude/skills/x", doctor.ReasonNotExist)),
 			Entry("a link inside a skill directory", fstest.MapFS{".claude/skills/x/forms.md": link("gone.md")},
-				unresolved(".claude/skills/x/forms.md", doctor.ReasonNotExist)),
+				dangling(".claude/skills/x/forms.md", doctor.ReasonNotExist)),
 			Entry("agent files linked to each other in a loop", fstest.MapFS{".claude/hooks/a.sh": link("b.sh"), ".claude/hooks/b.sh": link("a.sh")},
-				unresolved(".claude/hooks/a.sh", doctor.ReasonLoop), unresolved(".claude/hooks/b.sh", doctor.ReasonLoop)),
+				dangling(".claude/hooks/a.sh", doctor.ReasonLoop), dangling(".claude/hooks/b.sh", doctor.ReasonLoop)),
 		)
 	})
 
@@ -246,13 +247,13 @@ var _ = Describe("doctor.Run's walk over symbolic links", func() {
 			Expect(report.Facts.Files).To(Equal([]string{`a/b/y.md`, `a\b/x.md`, "alias/x.md"}))
 		})
 
-		It("reports a backslash name that matches only a path through folders as unresolved at an agent file's path", func() {
+		It("reports a backslash name that matches only a path through folders as one that leads to nothing", func() {
 			tree := fstest.MapFS{".claude/hooks/a.sh": link(`docs\none.md`), "docs/none.md": {}}
 
 			report := runListing(doctor.Input{FS: tree})
 
-			expectNotices(report, unresolved(".claude/hooks/a.sh", doctor.ReasonNotExist))
-			Expect(report.Complete).To(BeFalse())
+			expectNotices(report, dangling(".claude/hooks/a.sh", doctor.ReasonNotExist))
+			Expect(subjectsOf(report, danglingAgentLink)).To(Equal([]string{".claude/hooks/a.sh"}))
 		})
 	})
 

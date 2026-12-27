@@ -102,6 +102,10 @@ type walker struct {
 	// make of each.
 	dead          deadLinks
 	danglingLinks []danglingLink
+	// hooks holds the scripts that the hooks in Claude Code's settings run, and inSkill whether a folder is that of a skill or
+	// lies below one, for those a check asked about.
+	hooks   hookScripts
+	inSkill map[string]bool
 	// classified holds the admitted files sorted and classified once the walk is done (walker.classification).
 	classified *fileClasses
 	// references is what the broken-reference rule builds.
@@ -140,6 +144,7 @@ func newWalker(ctx context.Context, fsys fs.FS, limits Limits, spec specData) *w
 		contexts: newAgentContexts(spec), imports: newImportState(nil), ignoreFiles: map[string]ignoreFile{}, opened: map[string]error{},
 		texts: map[string]agentText{}, fileNoticed: map[string]bool{}, agentReals: map[string]bool{}, importListings: map[string]NoticeReason{},
 		dead:          newDeadLinks(),
+		inSkill:       map[string]bool{},
 		references:    referenceState{fates: map[string]missingFate{}, folders: map[string]missingFolder{}, submodules: newSubmodulePaths()},
 		applyTo:       patternFacts{limitName: "max_apply_to_bytes", limit: limits.MaxApplyToBytes},
 		rulePaths:     patternFacts{limitName: "max_rule_paths_bytes", limit: limits.MaxRulePathsBytes},

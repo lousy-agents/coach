@@ -1,16 +1,11 @@
 {
-  "spec_version": "0.16.0",
+  "spec_version": "0.17.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
   },
-  "complete": false,
-  "incomplete_causes": [
-    {
-      "code": "symlink-unresolved",
-      "count": 1
-    }
-  ],
+  "complete": true,
+  "incomplete_causes": [],
   "scope": {
     "mode": "full",
     "paths": [],
@@ -20,7 +15,7 @@
   "findings": [
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/dangling-agent-link:.claude/rules/style.md:0:0",
       "fingerprint": "4432f9ebcef882332ff464e7f5e41ce9",
       "severity": "high",
@@ -42,7 +37,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/dangling-agent-link:.claude/skills/pdf/SKILL.md:0:0",
       "fingerprint": "2f19053612bca6a7bf0d5950f13a09c9",
       "severity": "high",
@@ -64,7 +59,29 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 1,
+      "rule_version": 2,
+      "id": "doctor/dangling-agent-link:.claude/skills/pdf/parts/SKILL.md:0:0",
+      "fingerprint": "27989a08a372a678ea998478d17fe41d",
+      "severity": "high",
+      "blocking": true,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": ".claude/skills/pdf/parts/SKILL.md",
+      "subject": {
+        "text": ".claude/skills/pdf/parts/SKILL.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "",
+        "truncated": false
+      },
+      "problem": "This is a symbolic link that leads to nothing, so a coding agent that looks anywhere in .claude/skills, such as GitHub Copilot CLI, loads no skill from it and says nothing.",
+      "remediation": "Make the link lead to what it was meant for, or put that in the link's place. If it is gone for good, remove the link. Do not create an empty file only to clear this finding.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/dangling-agent-link",
+      "rule_version": 2,
       "id": "doctor/dangling-agent-link:AGENTS.md:0:0",
       "fingerprint": "385aba3d0a25e3689d9b657c2cac6e03",
       "severity": "high",
@@ -86,7 +103,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/dangling-agent-link:.claude/rules/team:0:0",
       "fingerprint": "4d0dd3842bb3cf49e25b30cbabc6a255",
       "severity": "medium",
@@ -133,9 +150,9 @@
       }
     },
     {
-      "code": "symlink-unresolved",
+      "code": "symlink-dangling",
       "path": ".claude/skills/pdf/parts/SKILL.md",
-      "incomplete": true,
+      "incomplete": false,
       "detail": {
         "reason": "not_exist"
       }

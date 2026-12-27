@@ -1,16 +1,11 @@
 {
-  "spec_version": "0.16.0",
+  "spec_version": "0.17.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
   },
-  "complete": false,
-  "incomplete_causes": [
-    {
-      "code": "symlink-unresolved",
-      "count": 1
-    }
-  ],
+  "complete": true,
+  "incomplete_causes": [],
   "scope": {
     "mode": "full",
     "paths": [],
@@ -39,13 +34,35 @@
       "problem": "GitHub Copilot is in use in this repository, but .github/copilot-instructions.md, its repository-wide instructions file, is missing.",
       "remediation": "Add .github/copilot-instructions.md, which can point to AGENTS.md for shared instructions.",
       "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/dangling-agent-link",
+      "rule_version": 2,
+      "id": "doctor/dangling-agent-link:.github/instructions/local:0:0",
+      "fingerprint": "7c61d989915a4489d345025edc46e4b0",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "medium",
+      "basis": "heuristic",
+      "path": ".github/instructions/local",
+      "subject": {
+        "text": ".github/instructions/local",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "",
+        "truncated": false
+      },
+      "problem": "This is a symbolic link that leads to nothing, so GitHub Copilot loads no instructions from it and says nothing. That is so only if the link was to lead to a folder of instructions, since its name is not one that Copilot loads.",
+      "remediation": "Make the link lead to what it was meant for, or put that in the link's place. If it is gone for good, remove the link. Do not create an empty file only to clear this finding.",
+      "related_locations_left_out": 0
     }
   ],
   "notices": [
     {
-      "code": "symlink-unresolved",
+      "code": "symlink-dangling",
       "path": ".github/instructions/local",
-      "incomplete": true,
+      "incomplete": false,
       "detail": {
         "reason": "not_exist"
       }

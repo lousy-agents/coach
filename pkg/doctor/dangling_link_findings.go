@@ -48,7 +48,7 @@ func (p danglingPath) finding(c criterion) Finding {
 	finding := newFinding(c, p.path)
 	finding.Subject = cutRepositoryText([]byte(p.path))
 	text := danglingTexts[p.cause]
-	finding.Problem, finding.Remediation = p.place.danglingProblem()+text.problem, text.remediation+noEmptyFileRemediation
+	finding.Problem, finding.Remediation = p.place.danglingProblem()+text.problem, p.place.withoutHook(text.remediation)+noEmptyFileRemediation
 	if p.onlyWarns() {
 		finding.Severity, finding.Blocking = SeverityMedium, false
 	}

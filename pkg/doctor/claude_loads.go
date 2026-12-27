@@ -43,9 +43,10 @@ func (w *walker) newClaudeLoads(candidates []walkedFile) claudeLoads {
 			loads.cut[notice.Path] = true
 		case hidesText(notice):
 			loads.unread[notice.Path] = true
-		case notice.Code == NoticeSymlinkCycle:
-			loads.addThroughCycle(notice.Path)
 		}
+	}
+	for _, link := range w.agentCycles() {
+		loads.addThroughCycle(link.path)
 	}
 	return loads
 }

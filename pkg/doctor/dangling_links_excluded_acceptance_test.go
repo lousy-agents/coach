@@ -91,17 +91,6 @@ var _ = Describe("Links to nothing that claudeMdExcludes names, or that several 
 		Expect(report.Complete).To(BeTrue())
 	})
 
-	DescribeTable("leaves the run incomplete at a SKILL.md where Claude Code looks for none (M1)", func(at string) {
-		report := runOnce(doctor.Input{FS: fstest.MapFS{at: link("gone.md"), "CLAUDE.md": file("Text.\n"), ".claude/skills/pdf/SKILL.md": file("---\nname: pdf\n---\n")}})
-
-		expectNoFindings(report)
-		Expect(report.Notices).To(Equal([]doctor.Notice{unresolved(at, doctor.ReasonNotExist)}))
-	},
-		Entry("among a skill's helper files", ".claude/skills/pdf/templates/SKILL.md"),
-		Entry("in a folder of skills", ".claude/skills/office/pdf/SKILL.md"),
-		Entry("right in the folder of skills", ".claude/skills/SKILL.md"),
-	)
-
 	It("does not call a link dead that it could not read, since one deleted during the run looks so (L5)", func() {
 		tree := vanishingLinkFS{fstest.MapFS{"CLAUDE.md": link("docs/a.md"), "docs/a.md": file("Text.\n")}}
 

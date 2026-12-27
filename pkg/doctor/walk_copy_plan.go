@@ -22,6 +22,10 @@ type copyState struct {
 	counted map[string]bool
 	// cycles holds, for each link that closes a cycle, the first of its paths in byte order.
 	cycles map[string]string
+	// agentCycles holds every path of such a link at which an agent may look for files, and once cyclesFollowed is set the
+	// links behind them too.
+	agentCycles    []agentCycle
+	cyclesFollowed bool
 	// plansNoticed holds each plan whose notices were all reported already, so a later path skips them without
 	// looking.
 	plansNoticed map[*dirPlan]bool

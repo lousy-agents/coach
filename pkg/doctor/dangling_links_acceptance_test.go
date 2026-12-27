@@ -15,7 +15,7 @@ const (
 
 	danglingAdvice = "Make the link lead to what it was meant for, or put that in the link's place. If it is gone for good, remove the link. Do not create an empty file only to clear this finding."
 
-	ignoresCase = "That is so only where the file system ignores case, as on macOS and Windows, because the file's name there is AGENTS.md."
+	ignoresCase = "That is so for GitHub Copilot, which reads it by this name too when no AGENTS.md is beside it, and for the others only where the file system ignores case, as on macOS and Windows."
 
 	noEmptyFile = " Do not create an empty file only to clear this finding."
 
@@ -77,12 +77,10 @@ var _ = Describe("A link to nothing where an agent would load instructions (the 
 		Entry(nil, ".github/copilot-instructions.md", "GitHub Copilot", "instructions"),
 		Entry(nil, ".github/instructions/go/a.instructions.md", "GitHub Copilot", "instructions"),
 		Entry(nil, ".claude/settings.json", "Claude Code", "permissions, hooks or other settings"),
-		Entry(nil, ".github/hooks/guard.json", "GitHub Copilot", "hooks"),
-		Entry(nil, ".github/hooks/agent-shell/hooks.json", "GitHub Copilot", "hooks"),
 		Entry(nil, ".claude/skills/a/SKILL.md", "Claude Code", "skill"),
 		Entry(nil, "pkg/.claude/skills/a/SKILL.md", "Claude Code", "skill"),
 		Entry(nil, ".github/skills/a/SKILL.md", "GitHub Copilot", "skill"),
-		Entry(nil, ".agents/skills/a/SKILL.md", "a coding agent that reads .agents, such as OpenAI Codex or GitHub Copilot,", "skill"),
+		Entry(nil, ".agents/skills/a/SKILL.md", readsLinkedSkills, "skill"),
 		Entry(nil, ".pi/skills/a/SKILL.md", "Pi", "skill"),
 		Entry(nil, ".pi/prompts/a.md", "Pi", "prompt"),
 		Entry(nil, ".claude/agents/team/a.md", "Claude Code", "subagent"),
@@ -107,7 +105,6 @@ var _ = Describe("A link to nothing where an agent would load instructions (the 
 		Entry(nil, ".pi", "Pi", "skills or prompts"),
 		Entry(nil, ".pi/skills", "Pi", "skills"),
 		Entry(nil, ".pi/prompts", "Pi", "prompts"),
-		Entry(nil, ".codex-plugin", "OpenAI Codex", "plugin"),
 	)
 
 	DescribeTable("says what else the reader should know", func(at, more string) {
@@ -130,7 +127,7 @@ var _ = Describe("A link to nothing where an agent would load instructions (the 
 		Expect(finding.Remediation).To(Equal(danglingAdvice))
 		Expect(report.Complete).To(BeTrue())
 	},
-		Entry(nil, "AGENTS.MD", readsAgentsMD, "instructions", ignoresCase),
+		Entry(nil, "pkg/AGENTS.MD", readsAgentsMD, "instructions", ignoresCase),
 		Entry(nil, "pkg/agents.md", readsAgentsMD, "instructions", ignoresCase),
 		Entry(nil, ".claude/rules/shared", "Claude Code", "rules", "That is so only if the link was to lead to a folder of rules, since its name is not one that a rule has."),
 	)
@@ -224,7 +221,7 @@ var _ = Describe("A link to nothing where an agent would load instructions (the 
 	})
 
 	It("stays unsure at a place where the loss depends on more, and says why the link leads to nothing", func() {
-		tree := fstest.MapFS{"agents.md": link("mine.md"), ".gitignore": file("mine.md\n")}
+		tree := fstest.MapFS{"pkg/agents.md": link("mine.md"), ".gitignore": file("mine.md\n")}
 
 		report := runOnce(doctor.Input{FS: tree})
 
@@ -299,15 +296,4 @@ var _ = Describe("A link to nothing where an agent would load instructions (the 
 		expectNoFindings(report)
 		Expect(report.Complete).To(BeTrue())
 	})
-
-	DescribeTable("leaves the run incomplete at other agent paths, as before", func(at string) {
-		report := runOnce(doctor.Input{FS: fstest.MapFS{at: link("gone"), "README.md": file("")}})
-
-		expectNoFindings(report)
-		Expect(report.Notices).To(Equal([]doctor.Notice{unresolved(at, doctor.ReasonNotExist)}))
-	},
-		Entry(nil, ".claude/settings.local.json"), Entry(nil, ".claude/hooks/guard.sh"), Entry(nil, ".claude/skills/a"),
-		Entry(nil, ".claude/skills/a/forms.md"), Entry(nil, ".github/hooks/guard.sh"), Entry(nil, ".github/hooks/agent-shell"),
-		Entry(nil, ".codex-plugin/plugin.json"), Entry(nil, ".codex"), Entry(nil, ".gemini"),
-	)
 })

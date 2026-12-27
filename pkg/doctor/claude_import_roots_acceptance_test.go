@@ -212,4 +212,16 @@ var _ = Describe("Which files are Claude @import roots", func() {
 			Expect(findingsOf(report, malformedImport)[0].Path).To(Equal(".claude/commands/x.md"))
 		})
 	})
+
+	It("takes for rules what lies behind a link called .claude among the rules that leads back up (Claude Code 2.1.358)", func() {
+		tree := fstest.MapFS{".claude/rules/.claude": link("../.."), "docs/x.md": file("@lost/gone.md\n")}
+
+		Expect(subjectsOf(runOnce(doctor.Input{FS: tree}), malformedImport)).To(Equal([]string{"lost/gone.md"}))
+	})
+
+	It("takes for none what lies behind one elsewhere, such as an AGENTS.md that a CLAUDE.md stands in for (Claude Code 2.1.358)", func() {
+		tree := fstest.MapFS{".claude": link("."), "CLAUDE.md": file("Text.\n"), "docs/AGENTS.md": file("@lost/gone.md\n")}
+
+		Expect(subjectsOf(runOnce(doctor.Input{FS: tree}), malformedImport)).To(BeEmpty())
+	})
 })

@@ -1,6 +1,6 @@
 {
-  "description": "Links to nothing where Claude Code loads by name block, one finding each: the AGENTS.md, a rule and the SKILL.md of a skill. A link among the rules whose name does not end in .md may be no rule, so it warns. The SKILL.md in a folder below the skill is one that Claude Code does not look for: it gives no finding, and the run is incomplete (consensus panel rounds 29, Q3, and 31, Q1, and the review of #1492; #1392).",
-  "min_spec_version": "0.14.0",
+  "description": "Links to nothing where Claude Code loads by name block, one finding each: the AGENTS.md, a rule and the SKILL.md of a skill. A link among the rules whose name does not end in .md may be no rule, so it warns. The SKILL.md in the folder below is one that Claude Code does not look for, but Copilot CLI does, since the folder above holds no skill that works, so it blocks too (consensus panel rounds 29, Q3, and 31, Q1, council round 36 and the review of #1492; #1392; #1496).",
+  "min_spec_version": "0.17.0",
   "requires": [
     "symlinks"
   ],

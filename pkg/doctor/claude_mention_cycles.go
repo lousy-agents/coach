@@ -1,5 +1,7 @@
 package doctor
 
+import "strings"
+
 // mentionsInCycles looks for commands and skills below the links that the walk did not follow, because each leads to a
 // folder that it lies in. Claude Code follows them (Claude Code 2.1.358).
 type mentionsInCycles struct {
@@ -7,22 +9,29 @@ type mentionsInCycles struct {
 	folders mentionFolders
 	// done holds the real folders gone through, which hold the same files however many links lead there.
 	done map[mentionFolder]bool
+	// asked holds the folders that the links gone through lead to, by what Claude Code looks for right there.
+	asked map[mentionFolder]bool
 }
 
 // noteMentionFilesInCycles notes the commands and skills below such links. Each has another path, where the walk saw it, and
 // is noted once.
 func (w *walker) noteMentionFilesInCycles(folders mentionFolders) {
-	look := mentionsInCycles{walker: w, folders: folders, done: map[mentionFolder]bool{}}
-	for _, notice := range w.notices {
-		if notice.Code == NoticeSymlinkCycle && !look.noteBelow(notice.Path) {
+	look := mentionsInCycles{walker: w, folders: folders, done: map[mentionFolder]bool{}, asked: map[mentionFolder]bool{}}
+	for _, link := range w.agentCycles() {
+		if !look.noteBelow(link) {
 			return
 		}
 	}
 }
 
 // noteBelow returns false when the run must stop.
-func (m mentionsInCycles) noteBelow(link string) bool {
-	for _, place := range m.folders.at(link) {
+func (m mentionsInCycles) noteBelow(link agentCycle) bool {
+	for _, place := range m.folders.at(link.path) {
+		asked := mentionFolder{path: link.target + strings.TrimPrefix(place.path, link.path), kind: place.kind}
+		if m.asked[asked] {
+			continue
+		}
+		m.asked[asked] = true
 		if !m.noteIn(place) {
 			return false
 		}
@@ -45,31 +54,4 @@ func (m mentionsInCycles) noteIn(place mentionFolder) bool {
 		}
 	}
 	return m.err == nil
-}
-
-// filesThrough returns the files below the folder real by the paths that they have through link, which leads to it.
-func (w *walker) filesThrough(link, real string) []walkedFile {
-	files := []walkedFile{}
-	for _, file := range w.filesBelow(real) {
-		if !w.tick() {
-			break
-		}
-		files = append(files, walkedFile{path: joinRepoPath(link, below(file.path, real)), real: file.real})
-	}
-	return files
-}
-
-// readMentionsInCycles reads the files that only such a link makes a command or skill.
-func (w *walker) readMentionsInCycles() {
-	for _, file := range w.mentions.inCycles {
-		text, ok := w.agentText(file.real)
-		switch {
-		case !ok || !w.tick():
-			return
-		case text.err != nil || text.tooLarge:
-			w.checkAgentText(file, text)
-		default:
-			w.noteMentions(file, text.mentions)
-		}
-	}
 }

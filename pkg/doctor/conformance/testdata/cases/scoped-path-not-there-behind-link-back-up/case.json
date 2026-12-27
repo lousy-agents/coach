@@ -1,0 +1,25 @@
+{
+  "description": "A check of one path behind a link back up, where nothing is there: a notice says so and the run advises a full scan, as for any other path that is gone (council round 33; #1486).",
+  "min_spec_version": "0.17.0",
+  "requires": [
+    "symlinks"
+  ],
+  "input": {
+    "list_files": true,
+    "paths": [
+      ".claude/skills/up/SKILL.md"
+    ]
+  },
+  "files": [
+    {
+      "path": "README.md",
+      "content": "# Demo\n"
+    }
+  ],
+  "links": [
+    {
+      "path": ".claude/skills/up",
+      "target": "../.."
+    }
+  ]
+}

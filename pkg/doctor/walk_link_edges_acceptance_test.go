@@ -10,22 +10,24 @@ import (
 )
 
 var _ = Describe("doctor.Run's links at the edges the review found (review round 2)", func() {
-	When("a link that leads nowhere sits where a harness would load agent files below it (R2-M2, R2-M3, Q9)", func() {
-		DescribeTable("names it in a symlink-unresolved notice, which marks the run incomplete",
+	When("a link that leads nowhere sits where a harness would load agent files below it (R2-M2, R2-M3, Q9; #1496)", func() {
+		DescribeTable("gives it a finding, which leaves the run complete",
 			func(tree fstest.MapFS, path string) {
 				report := runListing(doctor.Input{FS: tree})
 
-				expectNotices(report, unresolved(path, doctor.ReasonNotExist))
-				Expect(report.Complete).To(BeFalse())
+				expectNotices(report, dangling(path, doctor.ReasonNotExist))
+				Expect(subjectsOf(report, danglingAgentLink)).To(Equal([]string{path}))
+				Expect(report.Complete).To(BeTrue())
 			},
 			Entry("Codex's .codex", fstest.MapFS{".codex": link("gone")}, ".codex"),
 			Entry("Gemini's .gemini", fstest.MapFS{".gemini": link("gone")}, ".gemini"),
 			Entry("a skill's folder in a package", fstest.MapFS{"pkg/.claude/skills/a": link("../../../gone")}, "pkg/.claude/skills/a"),
 		)
 
-		It("still calls the same link symlink-dangling where nothing below it would be an agent file", func() {
+		It("gives it none where nothing below it would be an agent file", func() {
 			report := runListing(doctor.Input{FS: fstest.MapFS{"pkg/.claudex": link("../gone")}})
 
+			Expect(subjectsOf(report, danglingAgentLink)).To(BeEmpty())
 			expectNotices(report, dangling("pkg/.claudex", doctor.ReasonNotExist))
 		})
 	})

@@ -6,7 +6,7 @@ import "slices"
 // files that tell whether, and how, Claude Code loads those (consensus panel round 28, Q1). A full run has them all.
 func (w *walker) readScope() {
 	files := w.scopedFiles()
-	if w.scope.asked[claudeSettingsPath] || w.scope.namedDead || slices.ContainsFunc(files, func(file walkedFile) bool { return isLoadedByClaude(file.path) }) {
+	if w.scope.asked[claudeSettingsPath] || w.scope.namedLost || slices.ContainsFunc(files, func(file walkedFile) bool { return isLoadedByClaude(file.path) }) {
 		w.readScopeSettings()
 	}
 	w.noteScope(files)

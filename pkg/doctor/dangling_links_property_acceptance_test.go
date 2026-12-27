@@ -1,7 +1,6 @@
 package doctor_test
 
 import (
-	"fmt"
 	"math/rand/v2"
 
 	"github.com/lousy-agents/coach/pkg/doctor"
@@ -20,7 +19,7 @@ var _ = Describe("Links to nothing in many small repositories whose agents share
 			report := runOnce(doctor.Input{FS: tree})
 
 			got := blockedDeadLinks(report, everyDeadPath(tree))
-			Expect(got).To(Equal(want), fmt.Sprintf("%v", tree))
+			Expect(got).To(Equal(want), (&roundTree{MapFS: tree}).String())
 			blocked += len(got)
 		}
 		Expect(blocked).To(BeNumerically(">", 3000))

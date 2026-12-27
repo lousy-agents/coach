@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.16.0",
+  "spec_version": "0.17.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -20,7 +20,7 @@
   "findings": [
     {
       "rule_id": "doctor/external-claude-import",
-      "rule_version": 6,
+      "rule_version": 7,
       "id": "doctor/external-claude-import:CLAUDE.md:1:5",
       "fingerprint": "8ef47d4af30fa85977993b7ac0459cc4",
       "severity": "medium",
