@@ -27,7 +27,7 @@ var _ = Describe("proposing reports for review", func() {
 
 			Expect(proposeReports(proposeCasesRoot, scratch, plantedOptions())).To(Succeed())
 
-			Expect(os.ReadFile(filepath.Join(scratch, "reviewed", "report.json"))).To(Equal([]byte(uncheckedTreeReport)))
+			Expect(os.ReadFile(filepath.Join(scratch, "reviewed", "report.json"))).To(Equal([]byte(memoryTreeReport)))
 			Expect(os.ReadFile(filepath.Join(scratch, "new-case", "report.json"))).To(Equal([]byte(emptyTreeReport)))
 		})
 

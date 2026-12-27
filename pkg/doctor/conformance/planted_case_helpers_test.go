@@ -8,6 +8,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing/fstest"
 
 	"github.com/lousy-agents/coach/pkg/doctor"
@@ -45,13 +46,16 @@ const emptyTreeCaseJSON = `{
 }
 `
 
-// uncheckedTreeReport is the report, as the runner encodes it, of a tree holding only CLAUDE.md, an agent file the
+// memoryTreeReport is the report, as the runner encodes it, of a tree holding only CLAUDE.md, an agent file the
 // import checks read and find nothing in.
-var uncheckedTreeReport = walkedTreeReport([]string{"CLAUDE.md"})
+var memoryTreeReport = walkedTreeReport([]string{"CLAUDE.md"})
 
 // emptyTreeReport is the report, as the runner encodes it, of an empty tree.
-const emptyTreeReport = `{
-  "spec_version": "0.11.0",
+var emptyTreeReport = strings.Replace(emptyTreeReportBeforeAssumptions, `"overlay": false`, `"overlay": false,
+    "harness_assumptions": `+indentedAssumptions(), 1)
+
+const emptyTreeReportBeforeAssumptions = `{
+  "spec_version": "0.12.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -97,20 +101,19 @@ const emptyTreeReport = `{
 
 // walkedTreeReport is the report, as the runner encodes it, of a tree whose walk admitted files and met notices, in
 // that order, under the default limits, without the list of files. The planted trees' only agent files are named
-// CLAUDE.md or AGENTS.md; a check-failed notice listed at a CLAUDE.md is left out, since the import checks read it. Specs build it while Ginkgo builds its tree, before any assertion may run,
+// CLAUDE.md or AGENTS.md. Specs build it while Ginkgo builds its tree, before any assertion may run,
 // so an encoding error panics.
 func walkedTreeReport(files []string, notices ...doctor.Notice) string {
-	notices = withoutClaudePlaceholders(notices)
 	causes := incompleteCauses(notices)
 	report := doctor.Report{
-		SpecVersion: "0.11.0", Tool: doctor.Tool{Name: "doctor", Version: "0.1.0"},
+		SpecVersion: "0.12.0", Tool: doctor.Tool{Name: "doctor", Version: "0.1.0"},
 		Complete: len(causes) == 0, IncompleteCauses: causes,
 		Scope:    doctor.Scope{Mode: doctor.ScopeFull, Paths: []string{}, RulesSkipped: []string{}},
 		Findings: []doctor.Finding{}, Notices: append([]doctor.Notice{}, notices...), Facts: doctor.Facts{AgentFiles: plantedAgentFiles(files), FileCount: len(files), ApplyTo: []doctor.PathPatterns{}, RulePaths: []doctor.PathPatterns{}, Edges: []doctor.Edge{}},
 		Inputs: doctor.Inputs{
 			IgnoreSources: []string{"gitignore_files"},
 			Limits:        doctor.Limits{MaxDepth: 10, MaxEntries: 200000, MaxLinkCopies: 5000, MaxFileBytes: 1048576, MaxEdges: 256, MaxIgnoreBytes: 4194304, MaxApplyToBytes: 1048576, MaxRulePathsBytes: 1048576, MaxRelatedLocations: 16, MaxFindingsPerRule: 1000, MaxReferences: 100_000},
-			LinkFacts:     true,
+			LinkFacts:     true, HarnessAssumptions: specAssumptions(),
 		},
 	}
 	body, err := encodeReport(report)
@@ -118,17 +121,6 @@ func walkedTreeReport(files []string, notices ...doctor.Notice) string {
 		panic(err)
 	}
 	return string(body)
-}
-
-func withoutClaudePlaceholders(notices []doctor.Notice) []doctor.Notice {
-	kept := []doctor.Notice{}
-	for _, notice := range notices {
-		if notice.Code == doctor.NoticeCheckFailed && path.Base(notice.Path) == "CLAUDE.md" {
-			continue
-		}
-		kept = append(kept, notice)
-	}
-	return kept
 }
 
 func plantedAgentFiles(files []string) []string {
@@ -156,19 +148,13 @@ func incompleteCauses(notices []doctor.Notice) []doctor.IncompleteCause {
 	return causes
 }
 
-func uncheckedAt(file string) doctor.Notice {
-	return doctor.Notice{Code: doctor.NoticeCheckFailed, Path: file, Incomplete: true,
-		Detail: doctor.NoticeDetail{Reason: doctor.ReasonChecksNotImplemented}}
-}
-
 func outsideAt(link string) doctor.Notice {
 	return doctor.Notice{Code: doctor.NoticeSymlinkOutsideRoot, Path: link,
 		Detail: doctor.NoticeDetail{Reason: doctor.ReasonAboveRoot}}
 }
 
-// linkedTreeReport is the report of CLAUDE.md with an AGENTS.md link to it: the walk admits both, and each is an agent
-// file no check reads yet.
-var linkedTreeReport = walkedTreeReport([]string{"AGENTS.md", "CLAUDE.md"}, uncheckedAt("AGENTS.md"), uncheckedAt("CLAUDE.md"))
+// linkedTreeReport is the report of CLAUDE.md with an AGENTS.md link to it: the walk admits both.
+var linkedTreeReport = walkedTreeReport([]string{"AGENTS.md", "CLAUDE.md"})
 
 func linkCaseJSON(links string) string {
 	return `{

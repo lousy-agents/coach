@@ -1,0 +1,21 @@
+{
+  "description": "A path with <name>, {name} or a * names no file until someone fills it in, so it gives nothing. Brackets are no placeholder, since files are named [id]: a missing one gives a finding (consensus panel round 27; Claude Code 2.1.358; #1427).",
+  "min_spec_version": "0.12.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/commands/review.md",
+      "content": "Create @specs/<feature>/spec.md, @docs/{feature}.md and @src/**/*.test.ts\n@app/[id]/page.tsx\n"
+    },
+    {
+      "path": "CLAUDE.md",
+      "content": "Read this.\n"
+    },
+    {
+      "path": "src/a.ts",
+      "content": "let a\n"
+    }
+  ]
+}

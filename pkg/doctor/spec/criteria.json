@@ -2,7 +2,7 @@
   "criteria": [
     {
       "id": "doctor/malformed-claude-import",
-      "rule_version": 4,
+      "rule_version": 5,
       "applies_to_harness": "all",
       "severity": "high",
       "blocking": true,
@@ -22,7 +22,7 @@
     },
     {
       "id": "doctor/unread-claude-import",
-      "rule_version": 4,
+      "rule_version": 5,
       "applies_to_harness": "all",
       "severity": "medium",
       "blocking": false,
@@ -45,7 +45,7 @@
     },
     {
       "id": "doctor/external-claude-import",
-      "rule_version": 4,
+      "rule_version": 5,
       "applies_to_harness": "all",
       "severity": "medium",
       "blocking": false,
@@ -61,11 +61,11 @@
     },
     {
       "id": "doctor/too-deep-claude-import",
-      "rule_version": 4,
+      "rule_version": 5,
       "applies_to_harness": "all",
       "severity": "high",
       "blocking": true,
-      "description": "A Claude @import more than four hops below the files Claude Code loads by itself, which Claude Code does not expand, so the file it names is not loaded. Claude Code goes through those files in one order, reads their imports depth first, in the order they appear, and expands each file once, where it first meets it. It reads the rules of one folder in the order the file system lists them, which doctor cannot know, so where that order decides, the import gets no finding.",
+      "description": "A Claude @import more than four hops below the files Claude Code loads by itself, which Claude Code does not expand, so the file it names is not loaded. Claude Code goes through those files in one order, reads their imports depth first, in the order they appear, and expands each file once, where it first meets it. It reads the rules of one folder in the order the file system lists them, which doctor cannot know, so where that order decides, the import gets no finding, and a harness-behavior-unverified notice says so.",
       "check_method": "inventory.edgePresent",
       "check_args": {
         "from_harness": "claude",
@@ -80,8 +80,46 @@
       }
     },
     {
-      "id": "doctor/missing-copilot-instructions",
+      "id": "doctor/shadowed-claude-import",
       "rule_version": 1,
+      "applies_to_harness": "all",
+      "severity": "high",
+      "blocking": true,
+      "description": "A Claude @import in an AGENTS.md, or in a file it imports, names a file that is there and that Claude Code never loads. Claude Code goes through an AGENTS.md, and what it imports up to four hops, before it leaves it out for a CLAUDE.md that stands in for it, and takes those files for loaded. So an AGENTS.md in a folder below, which it does load, no longer brings them in. It gives no finding when another import loads the file.",
+      "check_method": "inventory.edgePresent",
+      "check_args": {
+        "from_harness": "claude",
+        "edge_type": "hard-import",
+        "malformed_reasons": [
+          "already-read"
+        ]
+      },
+      "source": {
+        "url": "https://code.claude.com/docs/en/memory",
+        "checked": "2026-12-26"
+      }
+    },
+    {
+      "id": "doctor/broken-claude-mention",
+      "rule_version": 1,
+      "applies_to_harness": "all",
+      "severity": "high",
+      "blocking": true,
+      "description": "An @ mention in a Claude Code command or a skill's SKILL.md loads nothing. It blocks where a file is there and the way the path is written keeps Claude Code from finding it: the path is written from the folder of the command or skill and not from the repository's root, where the session is taken to start, or with a backslash. A mention of a file that is in neither place, which the text may mean to create, one that Claude Code does not read since the @ stands right after another character, and one with text right after its path give a finding of medium severity that does not block, and a name that may be a package, a path alias or code one of low severity. A missing file in code or a comment gives none, and neither does one that git ignores, a path with a placeholder such as <name>, or one with an argument that is filled in when the file is used.",
+      "check_method": "inventory.brokenMention",
+      "check_args": {
+        "harness": "claude",
+        "commands": ".claude/commands",
+        "skills": ".claude/skills"
+      },
+      "source": {
+        "url": "https://code.claude.com/docs/en/memory",
+        "checked": "2026-12-26"
+      }
+    },
+    {
+      "id": "doctor/missing-copilot-instructions",
+      "rule_version": 2,
       "applies_to_harness": "copilot",
       "severity": "medium",
       "blocking": false,
@@ -100,7 +138,7 @@
     },
     {
       "id": "doctor/missing-claude-md",
-      "rule_version": 1,
+      "rule_version": 2,
       "applies_to_harness": "claude",
       "severity": "high",
       "blocking": false,
@@ -124,7 +162,7 @@
     },
     {
       "id": "doctor/missing-agents-md",
-      "rule_version": 1,
+      "rule_version": 2,
       "applies_to_harness": "codex",
       "severity": "high",
       "blocking": false,

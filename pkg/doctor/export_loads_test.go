@@ -29,3 +29,6 @@ func loadedReals(w *walker) []string {
 	slices.Sort(loaded)
 	return append([]string{}, slices.Compact(loaded)...)
 }
+
+// InstructionFormatOf returns the instruction format of the file at path, or "" for one that is no instruction file.
+func InstructionFormatOf(path string) string { return mustBuiltinSpec().instructionFormatOf(path) }

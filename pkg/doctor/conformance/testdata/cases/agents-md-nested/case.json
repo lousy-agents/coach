@@ -1,5 +1,5 @@
 {
-  "description": "A root CLAUDE.md puts Claude in use and, by Claude Code's default precedence, stops it reading any AGENTS.md in the working directory or below. pkg/AGENTS.md has no CLAUDE.md of its own, but its broken import still gives no finding; lib/AGENTS.md sits beside lib/CLAUDE.md and gives none either. Both keep their check-failed notices, so the run is incomplete (consensus panel round 13, Q26, which corrects round 12's Q24).",
+  "description": "A root CLAUDE.md puts Claude in use and, by Claude Code's default precedence, stops it reading any AGENTS.md in the working directory or below. pkg/AGENTS.md has no CLAUDE.md of its own, but its broken import still gives no finding; lib/AGENTS.md sits beside lib/CLAUDE.md and gives none either. The run is complete (consensus panel round 13, Q26, which corrects round 12's Q24).",
   "min_spec_version": "0.6.0",
   "input": {
     "list_files": true

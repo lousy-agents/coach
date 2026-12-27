@@ -1,0 +1,21 @@
+{
+  "description": "The frontmatter names the argument id, so Claude Code fills in $id, and doctor says nothing of that path. It leaves $slug as it is, as in the name of a route file, so the file that has the name loads, and the one that is not there gives a finding (review of coach pull request 1481, M4; Claude Code 2.1.358; #1427).",
+  "min_spec_version": "0.12.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/commands/review.md",
+      "content": "---\narguments: id\n---\n@app/posts.$id.tsx\n@app/posts.$slug.tsx\n@app/users.$slug.tsx\n"
+    },
+    {
+      "path": "CLAUDE.md",
+      "content": "Read this.\n"
+    },
+    {
+      "path": "app/posts.$slug.tsx",
+      "content": "let a\n"
+    }
+  ]
+}

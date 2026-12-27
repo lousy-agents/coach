@@ -33,7 +33,7 @@ var _ = Describe("the conformance runner", func() {
 	When("a case's expected.json matches the report byte for byte", func() {
 		It("passes the case in the fstest.MapFS stage", func() {
 			caseDir := plantCase(casesRoot, "one-file", map[string]string{
-				"case.json": oneFileCaseJSON, "repo/CLAUDE.md": "# Rules\n", "expected.json": uncheckedTreeReport,
+				"case.json": oneFileCaseJSON, "repo/CLAUDE.md": "# Rules\n", "expected.json": memoryTreeReport,
 			})
 
 			expectCasePasses(caseDir, stageNameMapFS)
@@ -50,7 +50,7 @@ var _ = Describe("the conformance runner", func() {
 
 	When("a case's expected.json is deliberately wrong", func() {
 		It("fails, naming the case and each differing location as an RFC 6901 pointer", func() {
-			wrong := strings.Replace(uncheckedTreeReport, `"complete": true`, `"complete": false`, 1)
+			wrong := strings.Replace(memoryTreeReport, `"complete": true`, `"complete": false`, 1)
 			wrong = strings.Replace(wrong, `"max_depth": 10`, `"max_depth": 11`, 1)
 			caseDir := plantCase(casesRoot, "wrong-expected", map[string]string{
 				"case.json": oneFileCaseJSON, "repo/CLAUDE.md": "# Rules\n", "expected.json": wrong,
@@ -65,7 +65,7 @@ var _ = Describe("the conformance runner", func() {
 		})
 
 		It("names a member expected.json has and the report lacks, and one the report has and expected.json lacks", func() {
-			wrong := strings.Replace(uncheckedTreeReport, `"overlay": false`, `"overlay": false,
+			wrong := strings.Replace(memoryTreeReport, `"overlay": false`, `"overlay": false,
     "extra/field~x": 1`, 1)
 			wrong = strings.Replace(wrong, `"findings": [],`, ``, 1)
 			caseDir := plantCase(casesRoot, "member-diff", map[string]string{
@@ -80,7 +80,7 @@ var _ = Describe("the conformance runner", func() {
 		})
 
 		It("names an array element one side has and the other lacks", func() {
-			wrong := strings.Replace(uncheckedTreeReport, `"findings": [],`, `"findings": [
+			wrong := strings.Replace(memoryTreeReport, `"findings": [],`, `"findings": [
     null
   ],`, 1)
 			caseDir := plantCase(casesRoot, "array-diff", map[string]string{
@@ -95,7 +95,7 @@ var _ = Describe("the conformance runner", func() {
 		It("fails when only the bytes differ, because nothing is normalized", func() {
 			caseDir := plantCase(casesRoot, "formatting", map[string]string{
 				"case.json": oneFileCaseJSON, "repo/CLAUDE.md": "# Rules\n",
-				"expected.json": strings.TrimSuffix(uncheckedTreeReport, "\n"),
+				"expected.json": strings.TrimSuffix(memoryTreeReport, "\n"),
 			})
 
 			result := runCase(caseDir, plantedOptions())
@@ -126,7 +126,7 @@ var _ = Describe("the conformance runner", func() {
 		DescribeTable("rejects the case, naming what is wrong",
 			func(caseJSON, reason string) {
 				caseDir := plantCase(casesRoot, "bad-case", map[string]string{
-					"case.json": caseJSON, "repo/CLAUDE.md": "# Rules\n", "expected.json": uncheckedTreeReport,
+					"case.json": caseJSON, "repo/CLAUDE.md": "# Rules\n", "expected.json": memoryTreeReport,
 				})
 
 				expectCaseRejected(caseDir, reason)
@@ -156,7 +156,7 @@ var _ = Describe("the conformance runner", func() {
 		It("accepts a surrogate pair and an escaped backslash before text that reads like an escape", func() {
 			caseDir := plantCase(casesRoot, "escapes", map[string]string{
 				"case.json":      `{"description": "\ud83d\ude00 and \\udc80", "min_spec_version": "0.1.0"}`,
-				"repo/CLAUDE.md": "# Rules\n", "expected.json": uncheckedTreeReport,
+				"repo/CLAUDE.md": "# Rules\n", "expected.json": memoryTreeReport,
 			})
 
 			expectCasePasses(caseDir, stageNameMapFS)
@@ -167,7 +167,7 @@ var _ = Describe("the conformance runner", func() {
 		It("accepts it, because the author wrote that character", func() {
 			caseDir := plantCase(casesRoot, "replacement", map[string]string{
 				"case.json":      `{"description": "x \ufffd and ` + "\uFFFD" + `", "min_spec_version": "0.1.0"}`,
-				"repo/CLAUDE.md": "# Rules\n", "expected.json": uncheckedTreeReport,
+				"repo/CLAUDE.md": "# Rules\n", "expected.json": memoryTreeReport,
 			})
 
 			expectCasePasses(caseDir, stageNameMapFS)
@@ -177,11 +177,11 @@ var _ = Describe("the conformance runner", func() {
 	When("the library's spec_version is older than the case's min_spec_version", func() {
 		It("fails, naming both versions, rather than reporting a diff", func() {
 			caseDir := plantCase(casesRoot, "future", map[string]string{
-				"case.json":      `{"description": "x", "min_spec_version": "0.12.0"}`,
-				"repo/CLAUDE.md": "# Rules\n", "expected.json": uncheckedTreeReport,
+				"case.json":      `{"description": "x", "min_spec_version": "0.13.0"}`,
+				"repo/CLAUDE.md": "# Rules\n", "expected.json": memoryTreeReport,
 			})
 
-			expectCaseRejected(caseDir, `case "future" needs spec_version 0.12.0 or later, and the library reports 0.11.0`)
+			expectCaseRejected(caseDir, `case "future" needs spec_version 0.13.0 or later, and the library reports 0.12.0`)
 		})
 	})
 
@@ -189,7 +189,7 @@ var _ = Describe("the conformance runner", func() {
 		It("fails, naming the stage and the error", func() {
 			caseDir := plantCase(casesRoot, "negative-limit", map[string]string{
 				"case.json":      `{"description": "x", "min_spec_version": "0.1.0", "input": {"limits": {"max_depth": -1}}}`,
-				"repo/CLAUDE.md": "# Rules\n", "expected.json": uncheckedTreeReport,
+				"repo/CLAUDE.md": "# Rules\n", "expected.json": memoryTreeReport,
 			})
 
 			expectCaseRejected(caseDir, `case "negative-limit" (fstest.MapFS): doctor.Run failed: doctor: invalid input: a limit is negative`)
@@ -201,7 +201,7 @@ var _ = Describe("the conformance runner", func() {
 			caseDir := plantCase(casesRoot, "limits", map[string]string{
 				"case.json":      `{"description": "x", "min_spec_version": "0.1.0", "input": {"limits": {"max_edges": 3}}}`,
 				"repo/CLAUDE.md": "# Rules\n",
-				"expected.json":  strings.Replace(uncheckedTreeReport, `"max_edges": 256`, `"max_edges": 3`, 1),
+				"expected.json":  strings.Replace(memoryTreeReport, `"max_edges": 256`, `"max_edges": 3`, 1),
 			})
 
 			expectCasePasses(caseDir, stageNameMapFS)
@@ -213,7 +213,7 @@ var _ = Describe("the conformance runner", func() {
 			caseDir := plantCase(casesRoot, "listed", map[string]string{
 				"case.json":      `{"description": "x", "min_spec_version": "0.4.0", "input": {"list_files": true}}`,
 				"repo/CLAUDE.md": "# Rules\n",
-				"expected.json": strings.Replace(uncheckedTreeReport, `"file_count": 1`, `"file_count": 1,
+				"expected.json": strings.Replace(memoryTreeReport, `"file_count": 1`, `"file_count": 1,
     "files": [
       "CLAUDE.md"
     ]`, 1),
@@ -228,7 +228,7 @@ var _ = Describe("the conformance runner", func() {
 			caseDir := plantCase(casesRoot, "linkless", map[string]string{
 				"case.json":      `{"description": "x", "min_spec_version": "0.4.0", "hide_link_facts": true}`,
 				"repo/CLAUDE.md": "# Rules\n",
-				"expected.json":  strings.Replace(uncheckedTreeReport, `"link_facts": true`, `"link_facts": false`, 1),
+				"expected.json":  strings.Replace(memoryTreeReport, `"link_facts": true`, `"link_facts": false`, 1),
 			})
 
 			expectCasePasses(caseDir, stageNameMapFS)
@@ -242,7 +242,7 @@ var _ = Describe("the conformance runner", func() {
 				"expected.json": strings.Replace(walkedTreeReport([]string{"CLAUDE.md"}, doctor.Notice{
 					Code: doctor.NoticeSymlinkUnresolved, Path: "AGENTS.md", Incomplete: true,
 					Detail: doctor.NoticeDetail{Reason: doctor.ReasonNoLinkFacts},
-				}, uncheckedAt("CLAUDE.md")), `"link_facts": true`, `"link_facts": false`, 1),
+				}), `"link_facts": true`, `"link_facts": false`, 1),
 			})
 
 			expectCasePasses(caseDir, stageNameMapFS, stageNameOSFS)
@@ -252,7 +252,7 @@ var _ = Describe("the conformance runner", func() {
 	When("a case's folder or tree is not what the layout allows", func() {
 		It("rejects a case folder name outside lower-case letters, digits and hyphens", func() {
 			caseDir := plantCase(casesRoot, "Bad_Name", map[string]string{
-				"case.json": oneFileCaseJSON, "repo/CLAUDE.md": "# Rules\n", "expected.json": uncheckedTreeReport,
+				"case.json": oneFileCaseJSON, "repo/CLAUDE.md": "# Rules\n", "expected.json": memoryTreeReport,
 			})
 
 			expectCaseRejected(caseDir, `case folder "Bad_Name" must be named with lower-case letters, digits and hyphens`)
@@ -260,8 +260,8 @@ var _ = Describe("the conformance runner", func() {
 
 		It("rejects a stray file in the case folder, so a proposed report can never sit beside expected.json", func() {
 			caseDir := plantCase(casesRoot, "stray", map[string]string{
-				"case.json": oneFileCaseJSON, "repo/CLAUDE.md": "# Rules\n", "expected.json": uncheckedTreeReport,
-				"report.json": uncheckedTreeReport,
+				"case.json": oneFileCaseJSON, "repo/CLAUDE.md": "# Rules\n", "expected.json": memoryTreeReport,
+				"report.json": memoryTreeReport,
 			})
 
 			expectCaseRejected(caseDir, `case "stray" holds report.json, which is not part of a case`)
@@ -269,7 +269,7 @@ var _ = Describe("the conformance runner", func() {
 
 		It("rejects a case with neither repo/ nor empty_tree", func() {
 			caseDir := plantCase(casesRoot, "no-repo", map[string]string{
-				"case.json": oneFileCaseJSON, "expected.json": uncheckedTreeReport,
+				"case.json": oneFileCaseJSON, "expected.json": memoryTreeReport,
 			})
 
 			expectCaseRejected(caseDir, `case "no-repo" has no repo/ folder; set empty_tree for an empty tree`)
@@ -277,7 +277,7 @@ var _ = Describe("the conformance runner", func() {
 
 		It("rejects a committed symbolic link, which Go module zips and npm pack drop", func() {
 			caseDir := plantCase(casesRoot, "committed-link", map[string]string{
-				"case.json": oneFileCaseJSON, "repo/CLAUDE.md": "# Rules\n", "expected.json": uncheckedTreeReport,
+				"case.json": oneFileCaseJSON, "repo/CLAUDE.md": "# Rules\n", "expected.json": memoryTreeReport,
 			})
 			Expect(os.Symlink("CLAUDE.md", filepath.Join(caseDir, "repo", "AGENTS.md"))).To(Succeed())
 
@@ -286,7 +286,7 @@ var _ = Describe("the conformance runner", func() {
 
 		It("rejects an empty folder, which git would not keep", func() {
 			caseDir := plantCase(casesRoot, "empty-folder", map[string]string{
-				"case.json": oneFileCaseJSON, "repo/CLAUDE.md": "# Rules\n", "expected.json": uncheckedTreeReport,
+				"case.json": oneFileCaseJSON, "repo/CLAUDE.md": "# Rules\n", "expected.json": memoryTreeReport,
 			})
 			Expect(os.Mkdir(filepath.Join(caseDir, "repo", "docs"), 0o755)).To(Succeed())
 
@@ -308,7 +308,7 @@ var _ = Describe("the conformance runner", func() {
 			func(links, reason string) {
 				caseDir := plantCase(casesRoot, "bad-link", map[string]string{
 					"case.json": linkCaseJSON(links), "repo/CLAUDE.md": "# Rules\n", "repo/docs/a.md": "a\n",
-					"expected.json": uncheckedTreeReport,
+					"expected.json": memoryTreeReport,
 				})
 
 				expectCaseRejected(caseDir, reason)
@@ -346,16 +346,16 @@ var _ = Describe("the conformance runner", func() {
 				expectCasePasses(caseDir, stageNameMapFS, stageNameOSFS)
 			},
 			Entry("one that steps out of a folder the case has", `[{"path": "A.md", "target": "docs/../CLAUDE.md"}]`,
-				walkedTreeReport([]string{"A.md", "CLAUDE.md", "docs/a.md"}, uncheckedAt("CLAUDE.md"))),
+				walkedTreeReport([]string{"A.md", "CLAUDE.md", "docs/a.md"})),
 			Entry("one from a folder only the link's own path makes", `[{"path": "new/A.md", "target": "../CLAUDE.md"}]`,
-				walkedTreeReport([]string{"CLAUDE.md", "docs/a.md", "new/A.md"}, uncheckedAt("CLAUDE.md"))),
+				walkedTreeReport([]string{"CLAUDE.md", "docs/a.md", "new/A.md"})),
 			Entry("one that names a folder", `[{"path": "A", "target": "docs"}]`,
-				walkedTreeReport([]string{"A/a.md", "CLAUDE.md", "docs/a.md"}, uncheckedAt("CLAUDE.md"))),
+				walkedTreeReport([]string{"A/a.md", "CLAUDE.md", "docs/a.md"})),
 			Entry("one to a missing file, which a case may test", `[{"path": "A.md", "target": "missing.md"}]`,
 				walkedTreeReport([]string{"CLAUDE.md", "docs/a.md"}, doctor.Notice{
 					Code: doctor.NoticeSymlinkDangling, Path: "A.md",
 					Detail: doctor.NoticeDetail{Reason: doctor.ReasonNotExist},
-				}, uncheckedAt("CLAUDE.md"))),
+				})),
 		)
 	})
 
@@ -365,7 +365,7 @@ var _ = Describe("the conformance runner", func() {
 				"case.json":         outsideRootCaseJSON(`[{"path": "shared.md", "target": "../outside/shared.md"}]`),
 				"repo/CLAUDE.md":    "# Rules\n",
 				"outside/shared.md": "shared\n",
-				"expected.json":     walkedTreeReport([]string{"CLAUDE.md"}, outsideAt("shared.md"), uncheckedAt("CLAUDE.md")),
+				"expected.json":     walkedTreeReport([]string{"CLAUDE.md"}, outsideAt("shared.md")),
 			})
 
 			expectCasePasses(caseDir, stageNameMapFS, stageNameOSFS)
@@ -376,7 +376,7 @@ var _ = Describe("the conformance runner", func() {
 				"case.json":         outsideRootCaseJSON(`[{"path": "shared.md", "target": "../elsewhere.md"}]`),
 				"repo/CLAUDE.md":    "# Rules\n",
 				"outside/shared.md": "shared\n",
-				"expected.json":     uncheckedTreeReport,
+				"expected.json":     memoryTreeReport,
 			})
 
 			expectCaseRejected(caseDir, `link "shared.md" leads to "../elsewhere.md", outside repo/ and outside/`)
@@ -388,7 +388,7 @@ var _ = Describe("the conformance runner", func() {
 					"case.json":         outsideRootCaseJSON(`[{"path": "shared.md", "target": "../outside/shared.md"}, {"path": "B.md", "target": "` + target + `"}]`),
 					"repo/CLAUDE.md":    "# Rules\n",
 					"outside/shared.md": "shared\n",
-					"expected.json":     uncheckedTreeReport,
+					"expected.json":     memoryTreeReport,
 				})
 
 				expectCaseRejected(caseDir, `link "B.md" leads to "`+target+`", outside repo/ and outside/`)
@@ -404,7 +404,7 @@ var _ = Describe("the conformance runner", func() {
 				"case.json":         outsideRootCaseJSON(`[{"path": "x.md", "target": "../outside/claude.md"}]`),
 				"repo/CLAUDE.md":    "# Rules\n",
 				"outside/claude.md": "shared\n",
-				"expected.json":     walkedTreeReport([]string{"CLAUDE.md"}, outsideAt("x.md"), uncheckedAt("CLAUDE.md")),
+				"expected.json":     walkedTreeReport([]string{"CLAUDE.md"}, outsideAt("x.md")),
 			})
 
 			expectCasePasses(caseDir, stageNameMapFS, stageNameOSFS)
@@ -414,7 +414,7 @@ var _ = Describe("the conformance runner", func() {
 			caseDir := plantCase(casesRoot, "outside-missing", map[string]string{
 				"case.json":      outsideRootCaseJSON(`[{"path": "shared.md", "target": "../outside/shared.md"}]`),
 				"repo/CLAUDE.md": "# Rules\n",
-				"expected.json":  uncheckedTreeReport,
+				"expected.json":  memoryTreeReport,
 			})
 
 			expectCaseRejected(caseDir, `case "outside-missing" sets outside_root but has no outside/ folder`)
@@ -425,7 +425,7 @@ var _ = Describe("the conformance runner", func() {
 				"case.json":         outsideRootCaseJSON(`[{"path": "A.md", "target": "CLAUDE.md"}]`),
 				"repo/CLAUDE.md":    "# Rules\n",
 				"outside/shared.md": "shared\n",
-				"expected.json":     uncheckedTreeReport,
+				"expected.json":     memoryTreeReport,
 			})
 
 			expectCaseRejected(caseDir, `case "outside-unused" sets outside_root but no link leads into outside/`)
@@ -436,7 +436,7 @@ var _ = Describe("the conformance runner", func() {
 				"case.json":         oneFileCaseJSON,
 				"repo/CLAUDE.md":    "# Rules\n",
 				"outside/shared.md": "shared\n",
-				"expected.json":     uncheckedTreeReport,
+				"expected.json":     memoryTreeReport,
 			})
 
 			expectCaseRejected(caseDir, `case "outside-unflagged" has an outside/ folder but does not set outside_root`)
@@ -461,7 +461,7 @@ var _ = Describe("the conformance runner", func() {
 
 			Expect(result.failures).To(HaveLen(1))
 			Expect(result.failures[0]).To(HavePrefix(`case "linked" (osfs): the report differs from expected.json`))
-			Expect(result.failures[0]).To(ContainSubstring(`at "/notices/0/code": expected "check-failed", got "unreadable-directory"`))
+			Expect(result.failures[0]).To(ContainSubstring(`at "/complete": expected true, got false`))
 		})
 
 		It("reports both stages' failures when each fails its own way", func() {

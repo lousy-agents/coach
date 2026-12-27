@@ -13,15 +13,6 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// notCheckedAll lists the check-failed placeholder each agent file gets until a check reads it.
-func notCheckedAll(paths ...string) []doctor.Notice {
-	notices := make([]doctor.Notice, 0, len(paths))
-	for _, p := range paths {
-		notices = append(notices, notChecked(p))
-	}
-	return notices
-}
-
 // kLinkFarm puts k links in .claude/skills to one folder that holds k links to a second folder, which holds file, or
 // nothing when file is "": the worst case the consensus panel measured for links between linked folders (Q15).
 func kLinkFarm(k int, file string) fstest.MapFS {
@@ -62,12 +53,12 @@ func limitNotices(report doctor.Report) []doctor.Notice {
 
 var _ = Describe("doctor.Run's walk through links between linked folders (consensus panel Q15)", func() {
 	When("a linked folder holds a link to another folder where a harness loads agent files", func() {
-		DescribeTable("follows the chain by copying and admits each agent file at every path a harness sees it, with no notice but the placeholders",
+		DescribeTable("follows the chain by copying and admits each agent file at every path a harness sees it, with no notice",
 			func(tree fstest.MapFS, agentFiles []string) {
 				report := runListing(doctor.Input{FS: tree})
 
 				Expect(report.Facts.AgentFiles).To(Equal(agentFiles))
-				expectNotices(report, notCheckedAll(agentFiles...)...)
+				expectNotices(report)
 			},
 			Entry("a skill linked into .agents/skills, which .claude/skills links to",
 				fstest.MapFS{".claude/skills": link("../.agents/skills"), ".agents/skills/shared": link("../../tools/skills/shared"), "tools/skills/shared/SKILL.md": {}},
@@ -130,8 +121,7 @@ var _ = Describe("doctor.Run's walk through links between linked folders (consen
 
 			report := runListing(doctor.Input{FS: tree})
 
-			expectNotices(report, notice(doctor.NoticeSymlinkCycle, ".claude/skills/a/up", false, doctor.NoticeDetail{}),
-				notChecked(".claude/skills/a/SKILL.md"))
+			expectNotices(report, notice(doctor.NoticeSymlinkCycle, ".claude/skills/a/up", false, doctor.NoticeDetail{}))
 		})
 	})
 

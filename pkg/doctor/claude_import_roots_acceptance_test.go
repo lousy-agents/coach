@@ -54,8 +54,8 @@ var _ = Describe("Which files are Claude @import roots", func() {
 		Entry("root AGENTS.md beside a .claude that leads out of the repository, where there may be a CLAUDE.md", fstest.MapFS{"AGENTS.md": file("@gone.md\n"), ".claude": link("../../claude")}, false),
 		Entry("root AGENTS.md beside a .claude that is a named pipe", fstest.MapFS{"AGENTS.md": file("@gone.md\n"), ".claude": {Mode: fs.ModeNamedPipe}}, true),
 		Entry("root AGENTS.md beside a CLAUDE.md that is a named pipe", fstest.MapFS{"AGENTS.md": file("@gone.md\n"), "CLAUDE.md": {Mode: fs.ModeNamedPipe}}, false),
-		Entry("a nested AGENTS.md whose .claude is a link to the folder above, which has a CLAUDE.md",
-			fstest.MapFS{"a/b/AGENTS.md": file("@gone.md\n"), "a/b/.claude": link("../../a"), "a/CLAUDE.md": file("Text.\n")}, false),
+		Entry("a nested AGENTS.md whose .claude is a link to the folder above, whose CLAUDE.md the session has read by then",
+			fstest.MapFS{"a/b/AGENTS.md": file("@gone.md\n"), "a/b/.claude": link("../../a"), "a/CLAUDE.md": file("Text.\n")}, true),
 		Entry("a nested AGENTS.md below a root CLAUDE.md", fstest.MapFS{"pkg/AGENTS.md": file("@gone.md\n"), "CLAUDE.md": file("Text.\n")}, false),
 		Entry("a nested AGENTS.md with no CLAUDE.md at the root or in its folder", fstest.MapFS{"pkg/AGENTS.md": file("@gone.md\n")}, true),
 		Entry("a nested AGENTS.md beside its folder's CLAUDE.md", fstest.MapFS{"pkg/AGENTS.md": file("@gone.md\n"), "pkg/CLAUDE.md": file("Text.\n")}, false),
@@ -96,7 +96,7 @@ var _ = Describe("Which files are Claude @import roots", func() {
 		report := runOnce(doctor.Input{FS: fstest.MapFS{"AGENTS.md": file("@gone.md\n"), "CLAUDE.md": file("0123456789\n@gone.md\n")}, Limits: doctor.Limits{MaxFileBytes: 12}})
 
 		Expect(report.Findings).To(BeEmpty())
-		Expect(report.Notices).To(ContainElements(checkFailed("AGENTS.md"), limitReached("CLAUDE.md", "max_file_bytes", 12)))
+		Expect(report.Notices).To(Equal([]doctor.Notice{limitReached("CLAUDE.md", "max_file_bytes", 12)}))
 	})
 
 	It("leaves an AGENTS.md undecided when the .claude folder that may decide cannot be listed", func() {
@@ -105,35 +105,34 @@ var _ = Describe("Which files are Claude @import roots", func() {
 		report := runOnce(doctor.Input{FS: failingPathsFS{tree, map[string]error{"readdir:.claude": fs.ErrPermission}}})
 
 		Expect(report.Findings).To(BeEmpty())
-		Expect(report.Notices).To(ContainElement(checkFailed("AGENTS.md")))
+		Expect(report.Notices).To(Equal([]doctor.Notice{notice(doctor.NoticeUnreadableDirectory, ".claude", true, reason(doctor.ReasonPermission))}))
 	})
 
 	DescribeTable("roots no AGENTS.md whose gate a walk that stopped early cannot know is open (review round 2, R2-M1)",
-		func(tree fstest.MapFS, limits doctor.Limits, agents string) {
+		func(tree fstest.MapFS, limits doctor.Limits) {
 			report := runOnce(doctor.Input{FS: tree, Limits: limits})
 
 			Expect(report.Complete).To(BeFalse())
 			Expect(subjectsOf(report, malformedImport)).To(BeEmpty())
-			Expect(report.Notices).To(ContainElement(checkFailed(agents)))
 		},
 		Entry("at the root, cut by max_entries in a folder that sorts before CLAUDE.md",
 			withClaude(fstest.MapFS{"AGENTS.md": file("@gone.md\n"), "Build/a.txt": file(""), "Build/b.txt": file(""), "Build/c.txt": file(""), "CLAUDE.md": file("")}),
-			doctor.Limits{MaxEntries: 5}, "AGENTS.md"),
+			doctor.Limits{MaxEntries: 5}),
 		Entry("one level down, cut by max_entries",
 			withClaude(fstest.MapFS{"pkg/AGENTS.md": file("@gone.md\n"), "pkg/Build/a.txt": file(""), "pkg/Build/b.txt": file(""), "pkg/Build/c.txt": file(""), "pkg/CLAUDE.md": file("")}),
-			doctor.Limits{MaxEntries: 6}, "pkg/AGENTS.md"),
+			doctor.Limits{MaxEntries: 6}),
 		Entry("at the root, stopped by max_ignore_bytes in a folder that sorts before CLAUDE.md",
 			withClaude(fstest.MapFS{"AGENTS.md": file("@gone.md\n"), "Build/.gitignore": file("*.log\n*.tmp\n"), "CLAUDE.md": file("")}),
-			doctor.Limits{MaxIgnoreBytes: 4}, "AGENTS.md"),
+			doctor.Limits{MaxIgnoreBytes: 4}),
 		Entry("in a folder a copy through a link stopped in, by max_link_copies (review round 3, R3-M1)",
 			withClaude(fstest.MapFS{"pkg": link("real"), "real/sub/AGENTS.md": file("@gone.md\n"), "real/sub/CLAUDE.md": file("")}),
-			doctor.Limits{MaxLinkCopies: 2}, "pkg/sub/AGENTS.md"),
+			doctor.Limits{MaxLinkCopies: 2}),
 		Entry("beside a .claude folder that max_depth leaves out",
 			fstest.MapFS{"p/AGENTS.md": file("@gone.md\n"), "p/.claude/CLAUDE.md": file("Text.\n")},
-			doctor.Limits{MaxDepth: 1}, "p/AGENTS.md"),
+			doctor.Limits{MaxDepth: 1}),
 		Entry("one level down, stopped by max_ignore_bytes",
 			withClaude(fstest.MapFS{"pkg/AGENTS.md": file("@gone.md\n"), "pkg/Build/.gitignore": file("*.log\n*.tmp\n"), "pkg/CLAUDE.md": file("")}),
-			doctor.Limits{MaxIgnoreBytes: 4}, "pkg/AGENTS.md"),
+			doctor.Limits{MaxIgnoreBytes: 4}),
 	)
 
 	It("roots no AGENTS.md beside a CLAUDE.md that is a link the file system cannot read", func() {
@@ -142,7 +141,7 @@ var _ = Describe("Which files are Claude @import roots", func() {
 		report := runOnce(doctor.Input{FS: allButLinksFS{tree}})
 
 		Expect(subjectsOf(report, malformedImport)).To(BeEmpty())
-		Expect(report.Notices).To(ContainElement(checkFailed("AGENTS.md")))
+		Expect(report.Notices).To(Equal([]doctor.Notice{unresolved("CLAUDE.md", doctor.ReasonNoLinkFacts)}))
 	})
 
 	It("roots no AGENTS.md in a folder whose listing named an entry twice, which the walk refuses (review round 3, R3-L4)", func() {
@@ -154,7 +153,7 @@ var _ = Describe("Which files are Claude @import roots", func() {
 		report := runOnce(doctor.Input{FS: tree})
 
 		Expect(subjectsOf(report, malformedImport)).To(BeEmpty())
-		Expect(report.Notices).To(ContainElement(checkFailed("pkg/AGENTS.md")))
+		Expect(report.Notices).To(Equal([]doctor.Notice{notice(doctor.NoticeUnreadableDirectory, "pkg", true, reason(doctor.ReasonInvalid))}))
 	})
 
 	It("keeps a root AGENTS.md rooted when max_depth leaves out a folder, which is no stop of the walk (review round 3, R3-L6)", func() {
@@ -164,30 +163,22 @@ var _ = Describe("Which files are Claude @import roots", func() {
 		Expect(subjectsOf(report, malformedImport)).To(Equal([]string{"gone.md"}))
 	})
 
-	It("keeps check-failed for an AGENTS.md that a git-ignored CLAUDE.local.md stands in for", func() {
+	It("leaves the run complete when a git-ignored CLAUDE.local.md stands in for an AGENTS.md, as when any other file does", func() {
 		report := runOnce(doctor.Input{FS: ignoring("CLAUDE.local.md\n", fstest.MapFS{"AGENTS.md": file("@gone.md\n"), "CLAUDE.local.md": file("Text.\n")})})
 
-		expectNotices(report, readThoughIgnored("CLAUDE.local.md"), checkFailed("AGENTS.md"))
-		Expect(report.Complete).To(BeFalse())
-	})
-
-	It("drops the check-failed notice of an AGENTS.md it reads as a root, and keeps it for one it does not", func() {
-		read := runOnce(doctor.Input{FS: withClaude(fstest.MapFS{"AGENTS.md": file("")})})
-		unread := runOnce(doctor.Input{FS: fstest.MapFS{"AGENTS.md": file(""), "CLAUDE.md": file("Text.\n")}})
-
-		Expect(read.Notices).To(Equal([]doctor.Notice{checkFailed(".claude/settings.json")}))
-		Expect(unread.Notices).To(Equal([]doctor.Notice{checkFailed("AGENTS.md")}))
+		expectNotices(report, readThoughIgnored("CLAUDE.local.md"))
+		Expect(report.Complete).To(BeTrue())
 	})
 
 	Describe("only memory files are roots (consensus panel round 13, Q27)", func() {
-		DescribeTable("a Claude file that is not a memory file keeps check-failed and gets no import finding",
+		DescribeTable("a Claude file that is not a memory file gets no import finding",
 			func(path string) {
 				report := runOnce(doctor.Input{FS: fstest.MapFS{"CLAUDE.md": file(""), path: file("@src/app.ts\n"), "src/app.ts": file("")}})
 
 				expectNoFindings(report)
 				Expect(report.Facts.Edges).To(BeEmpty())
-				Expect(report.Notices).To(ContainElement(checkFailed(path)))
-				Expect(report.Complete).To(BeFalse())
+				Expect(report.Notices).To(BeEmpty())
+				Expect(report.Complete).To(BeTrue())
 			},
 			Entry("a command", ".claude/commands/review.md"),
 			Entry("a subagent", ".claude/agents/reviewer.md"),

@@ -35,6 +35,9 @@ func (w *walker) agentText(real string) (agentText, bool) {
 	text := newAgentText(content, err, w.limits.MaxFileBytes, needs, w.tick)
 	w.references.noteRead(real, text.references, w.limits.MaxReferences)
 	text.references = nil
+	if path := w.mentions.firstPaths[real]; path != "" && text.err == nil && !text.tooLarge && w.err == nil {
+		text.mentions = w.readMentions(path, withoutBOM(content), text.frontmatter.body)
+	}
 	w.texts[real] = text
 	return text, w.err == nil
 }

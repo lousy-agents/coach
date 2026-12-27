@@ -1,0 +1,149 @@
+{
+  "spec_version": "0.12.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": true,
+  "incomplete_causes": [],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": []
+  },
+  "findings": [],
+  "notices": [],
+  "facts": {
+    "agent_files": [
+      ".claude/commands/review.md",
+      "CLAUDE.md"
+    ],
+    "file_count": 3,
+    "files": [
+      ".claude/commands/review.md",
+      ".gitignore",
+      "CLAUDE.md"
+    ],
+    "apply_to": [],
+    "rule_paths": [],
+    "edges": []
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304,
+      "max_apply_to_bytes": 1048576,
+      "max_rule_paths_bytes": 1048576,
+      "max_related_locations": 16,
+      "max_findings_per_rule": 1000,
+      "max_references": 100000
+    },
+    "link_facts": true,
+    "overlay": false,
+    "harness_assumptions": [
+      {
+        "id": "at_slash_is_path_alias",
+        "harness": "claude",
+        "text": "An import that starts with @/ and whose rest is a file in the repository is a path alias, not a file at the root of the disk.",
+        "version": "2.1.358",
+        "checked": "2026-12-25",
+        "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/claude-code-imports.md"
+      },
+      {
+        "id": "claude_excludes_repository_folder",
+        "harness": "claude",
+        "text": "No pattern of claudeMdExcludes names the folder the repository lies in, or one above it, or counts the folders from the root of the disk.",
+        "version": "2.1.358",
+        "checked": "2026-12-26",
+        "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/claude-code-load-set.md"
+      },
+      {
+        "id": "claude_frontmatter_reader",
+        "harness": "claude",
+        "text": "Claude Code reads the frontmatter of a rule as version 2.1.358 was seen to.",
+        "version": "2.1.358",
+        "checked": "2026-12-26",
+        "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/frontmatter-readers.md"
+      },
+      {
+        "id": "claude_import_grammar",
+        "harness": "claude",
+        "text": "Claude Code finds and follows imports as version 2.1.358 was seen to.",
+        "version": "2.1.358",
+        "checked": "2026-12-25",
+        "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/claude-code-imports.md"
+      },
+      {
+        "id": "claude_mentions_from_session_folder",
+        "harness": "claude",
+        "text": "Claude Code reads the @ mentions in a command or a SKILL.md from the folder the session starts in, and none in a subagent, an output style or any other file of a skill.",
+        "version": "2.1.358",
+        "checked": "2026-12-26",
+        "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/claude-code-load-set.md"
+      },
+      {
+        "id": "claude_project_instructions_default",
+        "harness": "claude",
+        "text": "Claude Code's setting for project instructions has its default, claude-md-or-agents-md, with which a CLAUDE.md stands in for an AGENTS.md.",
+        "version": "2.1.358",
+        "checked": "2026-12-26",
+        "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/claude-code-load-set.md"
+      },
+      {
+        "id": "claude_rule_order",
+        "harness": "claude",
+        "text": "Claude Code may load the rules of one folder in any order, and an import is too deep only where every order makes it so.",
+        "version": "2.1.358",
+        "checked": "2026-12-26",
+        "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/claude-code-load-set.md"
+      },
+      {
+        "id": "claude_settings_file_accepted",
+        "harness": "claude",
+        "text": "Claude Code accepts the repository's .claude/settings.json as a whole, so that its claudeMdExcludes applies.",
+        "version": "2.1.358",
+        "checked": "2026-12-26",
+        "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/claude-code-load-set.md"
+      },
+      {
+        "id": "codex_instruction_files",
+        "harness": "codex",
+        "text": "In each folder from the repository's root down to the one it starts in, Codex loads AGENTS.override.md or else AGENTS.md, as plain text without imports.",
+        "version": "main",
+        "checked": "2026-12-25",
+        "source": "https://github.com/openai/codex/blob/main/codex-rs/core/src/agents_md.rs"
+      },
+      {
+        "id": "nothing_outside_repository",
+        "harness": "claude",
+        "text": "No personal, local or managed setting, and no instruction file above the repository or in the home folder, changes what Claude Code loads.",
+        "version": "2.1.358",
+        "checked": "2026-12-26",
+        "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/claude-code-load-set.md"
+      },
+      {
+        "id": "session_starts_at_root",
+        "harness": "claude",
+        "text": "A session starts in the repository's root, and may read a file in any folder.",
+        "version": "2.1.358",
+        "checked": "2026-12-26",
+        "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/claude-code-load-set.md"
+      },
+      {
+        "id": "vs_code_frontmatter_reader",
+        "harness": "copilot",
+        "text": "GitHub Copilot reads the frontmatter of an instruction file as VS Code 1.151.0 does.",
+        "version": "1.151.0",
+        "checked": "2026-12-26",
+        "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/frontmatter-readers.md"
+      }
+    ]
+  }
+}

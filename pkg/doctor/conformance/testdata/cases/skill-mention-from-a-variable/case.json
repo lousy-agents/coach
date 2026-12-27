@@ -1,0 +1,25 @@
+{
+  "description": "Claude Code fills in ${CLAUDE_SKILL_DIR} with the skill's folder and ${CLAUDE_PROJECT_DIR} with the project's, so each of the two files that are there loads, and each that is not gives a finding (review of coach pull request 1481, M4; Claude Code 2.1.358; #1427).",
+  "min_spec_version": "0.12.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/skills/pdf/SKILL.md",
+      "content": "@${CLAUDE_SKILL_DIR}/forms.md\n@${CLAUDE_SKILL_DIR}/gone.md\n@${CLAUDE_PROJECT_DIR}/docs/a.md\n@${CLAUDE_PROJECT_DIR}/docs/gone.md\n"
+    },
+    {
+      "path": ".claude/skills/pdf/forms.md",
+      "content": "Text.\n"
+    },
+    {
+      "path": "CLAUDE.md",
+      "content": "Read this.\n"
+    },
+    {
+      "path": "docs/a.md",
+      "content": "Text.\n"
+    }
+  ]
+}

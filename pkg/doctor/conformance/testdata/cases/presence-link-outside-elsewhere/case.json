@@ -1,0 +1,31 @@
+{
+  "description": ".codex/config.toml is a symbolic link out of the scan root, so the run is incomplete. No file that the presence rules look for could be there, so all three still report what is missing. Until spec 0.12.0 any link out of the root where an agent loads files kept them silent (consensus panel round 25, Q1; #1427).",
+  "min_spec_version": "0.12.0",
+  "requires": [
+    "symlinks"
+  ],
+  "outside_root": true,
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/settings.json",
+      "content": "{}\n"
+    },
+    {
+      "path": ".codex/hooks.json",
+      "content": "{}\n"
+    },
+    {
+      "path": ".github/agents/a.md",
+      "content": "Text.\n"
+    }
+  ],
+  "links": [
+    {
+      "path": ".codex/config.toml",
+      "target": "../../outside/config.toml"
+    }
+  ]
+}

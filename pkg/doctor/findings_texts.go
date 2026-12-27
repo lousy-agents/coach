@@ -23,6 +23,10 @@ var edgeTexts = map[EdgeStatus]findingText{
 		problem:     "This @import names a file larger than max_file_bytes, which doctor does not read, so nothing checks what Claude Code loads from it.",
 		remediation: "Split the file into smaller files and import those, or raise Limits.MaxFileBytes for the run.",
 	},
+	EdgeAlreadyRead: {
+		problem:     "This @import names a file that Claude Code never loads, although it is there. Claude Code 2.1.358 goes through an AGENTS.md of a folder above and the files it imports, takes them all for loaded, and then leaves that AGENTS.md out, since a CLAUDE.md stands in for it. This file is one of them.",
+		remediation: "Import the file from the CLAUDE.md that stands in for the AGENTS.md above. If it is a file that the AGENTS.md imports, you can take that import out instead.",
+	},
 	EdgeUnreadable: {
 		problem:     "This @import names a path doctor could not look at or read, so nothing checks what Claude Code loads from it.",
 		remediation: "Make the file readable, or check the run's notices for why it could not be read.",
@@ -127,7 +131,7 @@ const (
 // is one person's own.
 const (
 	ignoredDoesNotCount    = " A file that git ignores does not count, since no other clone has it."
-	keepIgnoredRemediation = " Such a file is there already, and git ignores it: do not overwrite it."
+	keepIgnoredRemediation = " Such a file is there already, and git ignores it: do not overwrite it, and ask the person whose file it is before you change it or add it to git."
 )
 
 var presenceTexts = map[string]findingText{

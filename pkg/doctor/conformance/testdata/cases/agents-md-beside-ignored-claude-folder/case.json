@@ -1,5 +1,5 @@
 {
-  "description": "A root AGENTS.md with a broken import beside a .claude folder that .gitignore lists. Claude Code never asks git, so it loads .claude/CLAUDE.md, which then stands in for AGENTS.md: the run reads the ignored file and says so with an ignored-agent-file notice that has harness_loads, and AGENTS.md gives no finding and keeps check-failed (consensus panel round 22, Q1.8; #1462).",
+  "description": "A root AGENTS.md with a broken import beside a .claude folder that .gitignore lists. Claude Code never asks git, so it loads .claude/CLAUDE.md, which then stands in for AGENTS.md: the run reads the ignored file and says so with an ignored-agent-file notice that has harness_loads, and AGENTS.md gives no finding (consensus panel round 22, Q1.8; #1462).",
   "min_spec_version": "0.10.0",
   "input": {
     "list_files": true
