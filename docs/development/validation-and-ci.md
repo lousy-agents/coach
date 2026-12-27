@@ -21,6 +21,7 @@ Gaps `mise run ci` alone does not close, which is why `ci-all` exists:
 
 - `wasm-build` is in no task's closure except `ci-all`, so a `GOOS=js GOARCH=wasm` break passes `ci`.
 - `vulncheck` is the same shape: a required leaf, present in `ci-all`, absent from `ci`, `ci-go`, `ci-fast`, and `ci-gate`. It calls the vulnerability database and loads the whole module, which is the wrong cost for the smoke check and the edit loop.
+- `doctor-latency` is a required leaf in no composite at all, `ci-all` included: a laptop that builds or tests something else at the same time would fail it. Run it by hand on a quiet machine.
 - `ci` runs `test` before anything builds the sidecar, so `pkg/projectmodel`'s
   TypeScript sidecar acceptance suite skips silently unless Node and the binary
   are already present. A green `ci` does not mean that suite ran.
@@ -49,6 +50,78 @@ measured ~239s, of which roughly 180s is deliberate blocking on
 `snapshotGitTimeout` (30s, `internal/codesignalcli/revisionfs/git_reads.go`), each
 paid twice across the project-backend and no-findings-verdict acceptance specs.
 Read `ci-fast` as "narrower than CI", not as "quick".
+
+## Doctor's latency budgets
+
+`pkg/doctor` runs in hooks on every edit, so its calls have budgets (#1363, section 6). Three checks hold them, all in
+`pkg/doctor/latency`:
+
+- **Allocations**, in every test job. A count hardly differs from run to run or from machine to machine, so it shows a
+  rise of 2 in 100, or of 20 allocations in a small call, where that is up to 8 in 100. When a
+  change needs more, set the pin to the new count in that change and say why.
+- **Wall time**, in the CI job `doctor-latency` alone. It shows a call that is over its budget, and not a small slowdown:
+  a runner can be twice as fast as the next.
+- **The commit before**, in the same job. Both commits' calls are timed in turns on one runner, and a call whose median is
+  over 1.5 times the median on the commit before fails, even within its budget.
+
+| Call | Budget p50 / p95 | The job fails when the p95 is above |
+| --- | --- | --- |
+| Check one file, before or after an edit | 2 / 5 ms | 7.5 ms, in two sets of 20 runs |
+| The same as a hook in its own process, before a small edit of the root `CLAUDE.md` | p95 5 ms more than the check | 10 ms, in two sets of 20 runs |
+| Full scan of up to 5,000 entries | 50 / 100 ms | 150 ms |
+| Full scan of 50,000 entries | 200 / 300 ms | 850 ms, a known miss: 450 ms once #1509 makes it faster |
+
+A second set of 20 runs is made only when the first is over the limit, and then decides alone. A runner that stalls for a
+few milliseconds can spoil one set of so short a call, and a call that is really too slow spoils both.
+
+The job prints each median beside its p50 budget and never fails on it. On many of GitHub's runners these miss theirs: a
+check before an edit of a package's `CLAUDE.md` or `AGENTS.md` or of a skill, a full scan of 5,000 entries, more so with many
+links, and a full scan of 50,000. The job also prints how long the hook takes for each kind of file, with no limit
+yet: a package's `AGENTS.md` and a linked skill take over 10 ms on slower runners (#1516).
+
+The job also builds doctor with a wait in `Run` and requires every one of those limits to fail, so that it cannot turn
+into a check that passes everything. The comparison also times each call of this commit three times over, and requires
+every one to be seen as slower. That shows that the timing and the verdict work. `mise run doctor-bench` benchmarks the same calls as text for benchstat.
+
+When a budget fails:
+
+1. Run `mise run doctor-latency` on your machine, for your change and for the commit before. If both fail, your change is
+   not the cause: main is too slow, or the machine is.
+2. Read the CPU profile of the call with `go tool pprof -top FILE`. The failure names the file. In CI, download it from
+   the run's `doctor-latency-profiles` artifact.
+3. Make the call faster. An accepted slowdown does not raise a budget; only the maintainer does.
+
+### The comparison with the commit before
+
+`mise run doctor-latency-compare` runs it. The commit before is:
+
+| Where | Compared with |
+| --- | --- |
+| A pull request | main, as the first parent of the merge commit that CI checks out |
+| The merge queue | the commit ahead in the queue, or main |
+| A push to main, or a run by hand on a branch | the commit before it, so only the last commit of a branch |
+| A developer's machine | the commit where the branch left `origin/main` |
+
+`COACH_DOCTOR_LATENCY_BASE` names another commit by its full SHA. The timing code is this commit's own on both sides, so
+the commit before needs none. Only where it does not build against that commit's `pkg/doctor` does that commit's own code
+time its side. A call that the commit before cannot make is skipped, and the output says so. Both sides are built with
+this commit's Go, so the comparison shows nothing about a change of Go version, and the hook program is only held to its
+budget.
+
+When a change needs the time, accept the slowdown in that change: add an entry to
+`pkg/doctor/latency/accepted-slowdowns.json`. The failure prints the entry to add. This is the one way.
+
+```json
+[{"call": "a full scan of 5,000 entries", "times": 2.2, "reason": "#<issue>: <what the time buys>"}]
+```
+
+`times` is how many times as slow the call may be, and the call's budget still holds. An entry counts only in the change
+that adds it: once the commit before has it with the same `times`, the usual 1.5 applies again, even if its reason was
+corrected. A call has one entry, so a later one replaces it. A change that takes back a speed-up is a slowdown too, and
+needs an entry.
+
+If the commit before does not build with either commit's timing code, the step fails with the compiler's message. Fix
+main first. On your machine, `COACH_DOCTOR_LATENCY_BASE` can name an older commit that builds.
 
 ## Running tests under CI's conditions
 
@@ -176,7 +249,7 @@ GHA is a parallel scheduler of atomic `mise run <task>` steps. The local
 `ci` / `ci-fast` / `ci-all` composites are serial bundles of the same tasks; the
 workflow does not invoke those composites.
 
-Fourteen independent leaf jobs plus a `status` aggregator:
+Fifteen independent leaf jobs plus a `status` aggregator:
 
 - `verify` — `ci-go`'s steps, with `test-rest-packages` for `test`: gofmt / go-vet /
   tidy-check / acceptance-style-check / source-layout-check /
@@ -289,6 +362,7 @@ Fourteen independent leaf jobs plus a `status` aggregator:
   a matrix of `distro-git`, so a failing part is a failing leaf in `status.needs`.
   Allow 30 minutes.
 - `vulncheck` — `mise run vulncheck`. Symbol-level source scan, text output, so a reachable vulnerable symbol exits 3 and fails the job. `install_args` names Go and the pinned `govulncheck`; the Go module cache matches the other Go jobs. The vulnerability database is not cached. SARIF is not uploaded: that format exits 0 when findings exist, and an upload would need code-scanning write on a workflow whose grant is `contents: read`.
+- `doctor-latency` — `mise run doctor-latency`. Times `pkg/doctor`'s calls against their budgets, 20 runs each, and fails when a p95 is above its limit. Then `mise run doctor-latency-compare` times them beside the commit before, and fails when a median is over one and a half times as long; see [Doctor's latency budgets](#doctors-latency-budgets). `install_args` names Go only. On failure it uploads a CPU profile of each call that was too slow, as `doctor-latency-profiles`.
 - `platform-smoke` — `platform-up` / `platform-smoke` / `platform-down` as three
   steps, so teardown still runs on failure.
 - `plan` — no checkout, about a minute. Sets `slow` to `false` only when the

@@ -1,0 +1,112 @@
+package latency_test
+
+import (
+	"path/filepath"
+	"slices"
+	"strings"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+// timedCall is a use of doctor that has a budget, under the name by which the checks and accepted-slowdowns.json know it.
+type timedCall struct {
+	name    string
+	allowed budget
+	on      func(repositories) func() error
+}
+
+// repositories is a folder that holds each made repository in a folder of its own.
+type repositories string
+
+const (
+	smallFolder  = "300-entries"
+	mediumFolder = "5000-entries"
+	linkedFolder = "5000-entries-linked"
+	largeFolder  = "50000-entries"
+)
+
+func (r repositories) folder(name string) string { return filepath.Join(string(r), name) }
+
+func newRepositories() repositories {
+	GinkgoHelper()
+	all := repositories(GinkgoT().TempDir())
+	Expect(madeRepository(smallRepository).writeTo(all.folder(smallFolder))).To(Succeed())
+	Expect(madeRepository(mediumRepository).writeTo(all.folder(mediumFolder))).To(Succeed())
+	Expect(linkedRepository().writeTo(all.folder(linkedFolder))).To(Succeed())
+	Expect(madeRepository(largeRepository).writeTo(all.folder(largeFolder))).To(Succeed())
+	return all
+}
+
+// pendingEditOn is the file's edit of the repository in dir. In a CLAUDE.md it has to find the broken import that it adds.
+func (e editedFile) pendingEditOn(dir string) call {
+	GinkgoHelper()
+	edit := pendingEdit(e.path, e.contentOnDisk(dir)).checking(e.path)
+	if strings.HasSuffix(e.path, "CLAUDE.md") {
+		return edit.finding(goneFile)
+	}
+	return edit
+}
+
+func pendingEdits() []timedCall {
+	var calls []timedCall
+	for _, file := range editedFiles {
+		calls = append(calls, timedCall{"a pending edit of " + file.kind, editBudget, func(all repositories) func() error {
+			dir := all.folder(mediumFolder)
+			return file.pendingEditOn(dir).timedOnDisk(dir)
+		}})
+	}
+	return calls
+}
+
+func changedFiles() []timedCall {
+	var calls []timedCall
+	for _, file := range editedFiles {
+		calls = append(calls, timedCall{"a changed file, " + file.kind, editBudget, func(all repositories) func() error {
+			return changedFile(file.path).checking(file.path).timedOnDisk(all.folder(mediumFolder))
+		}})
+	}
+	return calls
+}
+
+func fullScans() []timedCall {
+	onDisk := func(folder string, entries int) func(repositories) func() error {
+		return func(all repositories) func() error {
+			return call(fullScan).scanning(entries).timedOnDisk(all.folder(folder))
+		}
+	}
+	return []timedCall{
+		{"a full scan of 300 entries", fullScanBudget, onDisk(smallFolder, 300)},
+		{"a full scan of 5,000 entries", fullScanBudget, onDisk(mediumFolder, 5_000)},
+		{"a full scan of 5,000 entries with 300 CLAUDE.md files", fullScanBudget, onDisk(linkedFolder, 5_000)},
+		{"a full scan of 5,000 entries in memory", fullScanBudget, func(repositories) func() error {
+			memory, err := madeRepository(mediumRepository).inMemory()
+			Expect(err).NotTo(HaveOccurred())
+			return call(fullScan).scanning(5_000).timedOn(memory)
+		}},
+	}
+}
+
+func largeFullScan() timedCall {
+	return timedCall{"a full scan of 50,000 entries", largeFullScanBudget, func(all repositories) func() error {
+		return call(fullScan).scanning(50_000).timedOnDisk(all.folder(largeFolder))
+	}}
+}
+
+func budgetedCalls() []timedCall {
+	return slices.Concat(pendingEdits(), changedFiles(), fullScans(), []timedCall{largeFullScan()})
+}
+
+const (
+	hookOfExample = "the hook of ExampleOverlay"
+	theHook       = hookOfExample + " for a small edit of the root CLAUDE.md"
+)
+
+// notTimed names what has a budget and is not in timed.
+func notTimed(calls []timedCall, timed map[string]bool) []string {
+	names := []string{theHook}
+	for _, c := range calls {
+		names = append(names, c.name)
+	}
+	return slices.DeleteFunc(names, func(name string) bool { return timed[name] })
+}

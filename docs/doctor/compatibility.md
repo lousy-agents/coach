@@ -71,7 +71,7 @@ A `Rule` or a `FileReader` that you write keeps compiling: neither interface gai
 ## What has no promise
 
 - What the unexported parts do, and every package below `pkg/doctor` other than `osfs`.
-- How long a run takes, and how much memory it needs. Budgets come with the latency checks ([#1376](https://github.com/lousy-agents/coach/issues/1376)).
+- How long a run takes, and how much memory it needs. The project holds itself to [budgets](../development/validation-and-ci.md#doctors-latency-budgets), which may change.
 - `inputs.harness_assumptions` holds what doctor takes for granted about each agent. Entries may be added, dropped or reworded with any minor `spec_version`.
 - How much a scoped run decides. A later version may read a little more and give a finding where this one gives a `scope-undecided` notice and sets `scope.full_scan_advised`, look for links at more places, let a custom rule read what the named files name, or run over the files of a folder that `Input.Paths` names.
 - Windows. The code compiles for it, and the handling of its file names is tested against a simulation, but no test has run on Windows ([#1396](https://github.com/lousy-agents/coach/issues/1396)).
