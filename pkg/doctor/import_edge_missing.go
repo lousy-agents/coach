@@ -9,8 +9,8 @@ func (w *walker) missingEdge(dir string, token importToken, edge importEdge, res
 		return importEdge{}, false, true
 	}
 	if edge.cause != causeMarks {
-		if elsewhere, found, ok := w.elsewhereEdge(dir, token, edge); found || !ok {
-			return elsewhere, found, ok
+		if other, found, ok := w.otherEdge(dir, token, edge); found || !ok {
+			return other, found, ok
 		}
 	}
 	if bare, ok := token.withoutGluedText(); ok {
@@ -24,7 +24,9 @@ func (w *walker) missingEdge(dir string, token importToken, edge importEdge, res
 	}
 	switch token.meaning {
 	case meansNothing:
-		return importEdge{}, false, true
+		// The file is there when only marks stop the import, so the name may well be meant as its path (round 34, Q1).
+		edge.sureness = maybeImport
+		return edge, edge.cause == causeMarks, true
 	case meansNoText:
 		edge.fact.Status, edge.cause = EdgeNotText, causeMissingAndNoText
 		return edge, true, true
@@ -55,7 +57,7 @@ func (w *walker) causeOfAbsence(target importTarget, cause importCause) importCa
 	return cause
 }
 
-func either(first bool, a, b importCause) importCause {
+func either[T any](first bool, a, b T) T {
 	if first {
 		return a
 	}

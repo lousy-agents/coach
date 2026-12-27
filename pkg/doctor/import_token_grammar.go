@@ -81,7 +81,8 @@ func (t *importToken) readTarget(path []byte) {
 	t.meaning = meaningOfMissing(name)
 	t.tooLong = len(target) > maxImportTargetBytes
 	t.target = keptPath(target)
-	t.starts = pathStarts(path, false)
+	t.starts = append(pathStarts(path, false), bareStart(path, false)...)
+	t.beforeColon = startBeforeColon(path)
 }
 
 // withoutMDMarks returns path without the punctuation after a name that ends in .md, which Claude Code leaves out.

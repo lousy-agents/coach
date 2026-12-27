@@ -96,7 +96,8 @@ type Limits struct {
 	MaxFileBytes int64 `json:"max_file_bytes"`
 	// MaxEdges is how many imports the run records in facts.edges (256). A run takes longer the more it records, about a
 	// second for 100,000 missing ones. It does not bound how many paths in a list item's code spans the run looks up,
-	// since one that names no file is not recorded: 1 MiB of them takes about half a second. The edges of status glued are
+	// since one that names no file is not recorded: 1 MiB of them takes about half a second, and so does 1 MiB in an HTML
+	// block. The edges that are no import, those of status glued and in-html and those with a line number after the path, are
 	// counted apart, up to as many again, so that they never leave out an import. Which of those count is known only at
 	// the end, so a run looks at no more once it holds 16 times as many.
 	MaxEdges int `json:"max_edges"`

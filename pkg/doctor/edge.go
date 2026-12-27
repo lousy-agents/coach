@@ -33,7 +33,8 @@ const (
 	// admit, such as a git-ignored one, which a custom rule's FileReader does not read.
 	EdgeOK EdgeStatus = "ok"
 	// EdgeMissingTarget is an import of a path inside the tree where nothing is, or of a link that leads nowhere. So is one
-	// with text right after its path, which Claude Code reads as part of the name, though a file has the path without it.
+	// with text or a line number right after its path, which Claude Code reads as part of the name, though a file has the path
+	// without it: Target then holds the text too, and To is empty.
 	EdgeMissingTarget EdgeStatus = "missing-target"
 	// EdgeNotRegular is an import of a directory or a special file, which Claude Code does not load.
 	EdgeNotRegular EdgeStatus = "not-regular"
@@ -58,6 +59,9 @@ const (
 	// EdgeGlued is no import to Claude Code, since the @ stands right after another character, such as a quote or a bracket.
 	// The run lists it because To, the file it names, is there and nothing else loads that file.
 	EdgeGlued EdgeStatus = "glued"
+	// EdgeInHTML is no import to Claude Code, since the @ stands in an HTML block, which starts at a line with a tag and ends at
+	// a blank line. The run lists it because To, the file it names, is there and nothing else loads that file.
+	EdgeInHTML EdgeStatus = "in-html"
 	// EdgeTooDeep is an import past the hop limit, which Claude Code does not expand. To is set when it names a file that
 	// Claude Code would load from nearer.
 	EdgeTooDeep EdgeStatus = "too-deep"

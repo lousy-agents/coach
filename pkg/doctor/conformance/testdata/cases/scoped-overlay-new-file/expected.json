@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.15.0",
+  "spec_version": "0.16.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -21,7 +21,7 @@
   "findings": [
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 6,
+      "rule_version": 7,
       "id": "doctor/malformed-claude-import:.claude/rules/api.md:2:1",
       "fingerprint": "67ea0e660ee4961e0859413554362f72",
       "severity": "high",

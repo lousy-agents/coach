@@ -1,0 +1,33 @@
+{
+  "description": "A line number or a name after a colon becomes part of the name, so Claude Code loads nothing. Where the file is there and nothing else loads it, the text most likely points at a place in the file, so the finding has medium severity and does not block, or low after a name with no extension. docs/d.md, which an import loads, gives nothing. docs/gone.md:3 gives nothing either, since no such file is there and the text loads nothing whether or not it is (consensus panel round 29, Q1; #1468).",
+  "min_spec_version": "0.16.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": "CLAUDE.md",
+      "content": "The entry point is @src/app.ts:12-20.\nRun @tests/test_app.py::test_run first.\nSee @docs/a.md:3 and @docs/d.md:3.\n@Makefile:7 builds it.\nSee @docs/gone.md:3 too.\n\n@docs/d.md\n"
+    },
+    {
+      "path": "src/app.ts",
+      "content": ""
+    },
+    {
+      "path": "tests/test_app.py",
+      "content": ""
+    },
+    {
+      "path": "docs/a.md",
+      "content": "# A\n"
+    },
+    {
+      "path": "docs/d.md",
+      "content": "# A\n"
+    },
+    {
+      "path": "Makefile",
+      "content": ""
+    }
+  ]
+}

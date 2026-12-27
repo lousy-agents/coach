@@ -15,6 +15,9 @@ type markdownContainer struct {
 	empty bool
 	// blank marks a list item with a blank line in it.
 	blank bool
+	// pastList marks a list item in which another list has ended. To Claude Code, the paragraphs after it read as they do outside
+	// any list.
+	pastList bool
 	// mark is what a list item's marker ends in, which is the same for all the items of a list.
 	mark byte
 }
@@ -31,17 +34,6 @@ func (c *markdownContainer) continuesOn(line *markdownLine) bool {
 	}
 	c.empty = false
 	line.takeIndent(c.indent)
-	return true
-}
-
-// takeQuoteMark takes a block quote's mark, a > after at most three spaces with one space after it, and reports whether
-// there is one.
-func (l *markdownLine) takeQuoteMark() bool {
-	if l.indent() >= tabStop || l.isBlank() || l.text[l.ink] != '>' {
-		return false
-	}
-	l.takeMarker(1)
-	l.takeIndent(1)
 	return true
 }
 

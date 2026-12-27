@@ -25,3 +25,22 @@ func (e importEdge) mayLoadOutside(maxHops int) bool {
 	return isExternalStatus(e.fact.Status) && !e.isAlias && !e.mayBeAlias && e.cause == causeNone && e.fact.Hop <= maxHops &&
 		isLoadedByName(e.name) && path.Base(e.name) != ".."
 }
+
+func isExternalStatus(status EdgeStatus) bool {
+	switch status {
+	case EdgeHome, EdgeAbsolute, EdgePathTraversal, EdgeSymlinkOutside:
+		return true
+	}
+	return false
+}
+
+// outsideEdge returns the edge of token, whose path leads outside the repository unless it is several paths in one.
+func (w *walker) outsideEdge(token importToken, edge importEdge) (_ importEdge, isEdge, ok bool) {
+	if token.hidden {
+		return importEdge{}, false, true
+	}
+	if joined, found, ok := w.joinedEdge(token, edge); found || !ok {
+		return joined, found, ok
+	}
+	return edge, token.looksLikePath, true
+}

@@ -2,18 +2,19 @@
   "criteria": [
     {
       "id": "doctor/malformed-claude-import",
-      "rule_version": 6,
+      "rule_version": 7,
       "applies_to_harness": "all",
       "severity": "high",
       "blocking": true,
-      "description": "A Claude @import in a file Claude Code loads by itself, a memory file or an AGENTS.md that no memory file stands in for, or in a file they import, names a file, wherever it stands in the text, and Claude Code loads nothing for it: the repository has no file by that name, a backslash ends the path, or text right after it became part of the name. An @ right after another character, which Claude Code does not read as an import, gives a finding of medium severity that does not block when the file is there and nothing else loads it. A name that may be a package, a path alias or code rather than a file gives a finding of low severity that does not block, and a missing file that git ignores, or that is in a git submodule that is not checked out, one of medium severity that does not block.",
+      "description": "A Claude @import in a file Claude Code loads by itself, a memory file or an AGENTS.md that no memory file stands in for, or in a file they import, names a file, wherever it stands in the text, and Claude Code loads nothing for it: the repository has no file by that name, a backslash ends the path, or text right after it became part of the name. An @ right after another character or in an HTML block, which Claude Code does not read as an import, and a path with a line number or a name after a colon give a finding of medium severity that does not block when the file is there and nothing else loads it. Text right after a path gives one too when something else loads the file. A name that may be a package, a path alias or code rather than a file, or that has no extension and a mark after it, gives a finding of low severity that does not block, and a missing file that git ignores, or that is in a git submodule that is not checked out, one of medium severity that does not block.",
       "check_method": "inventory.edgePresent",
       "check_args": {
         "from_harness": "claude",
         "edge_type": "hard-import",
         "malformed_reasons": [
           "missing-target",
-          "glued"
+          "glued",
+          "in-html"
         ]
       },
       "source": {
@@ -23,7 +24,7 @@
     },
     {
       "id": "doctor/unread-claude-import",
-      "rule_version": 6,
+      "rule_version": 7,
       "applies_to_harness": "all",
       "severity": "medium",
       "blocking": false,
@@ -46,7 +47,7 @@
     },
     {
       "id": "doctor/external-claude-import",
-      "rule_version": 5,
+      "rule_version": 6,
       "applies_to_harness": "all",
       "severity": "medium",
       "blocking": false,
@@ -62,7 +63,7 @@
     },
     {
       "id": "doctor/too-deep-claude-import",
-      "rule_version": 6,
+      "rule_version": 7,
       "applies_to_harness": "all",
       "severity": "high",
       "blocking": true,
@@ -82,7 +83,7 @@
     },
     {
       "id": "doctor/shadowed-claude-import",
-      "rule_version": 1,
+      "rule_version": 2,
       "applies_to_harness": "all",
       "severity": "high",
       "blocking": true,

@@ -64,7 +64,7 @@ func (b *markdownBlocks) opensLeaf(line *markdownLine, inside int) bool {
 		b.endBlocks(inside)
 		b.leaf, b.fence, b.itemEnded = leafFence, fence, true
 	case b.startsHTML(line, inside) && b.opensHTML(line, inside):
-	case b.goesOnParagraph(inside) && isUnderline(text):
+	case b.goesOnParagraph(inside) && !b.startsOther && isUnderline(text):
 		b.underlined = true
 		b.endBlocks(inside)
 	case line.isRule():

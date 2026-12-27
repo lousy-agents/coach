@@ -1,7 +1,5 @@
 package doctor
 
-import "bytes"
-
 // openDefinition says how far the lines of an open paragraph have come as one link definition.
 type openDefinition int8
 
@@ -31,9 +29,25 @@ type definitionLines struct {
 func (d *definitionLines) endsBefore(line markdownLine) bool {
 	switch d.state {
 	case beforeTitle:
-		return line.isBlank() || bytes.IndexByte([]byte(`"'(`), line.rest()[0]) < 0
+		return line.isBlank() || titleClosing(line.rest()[0]) == 0
 	case wholeDefinition:
 		return true
+	}
+	return false
+}
+
+// takes reports a line that makes the paragraph a whole definition, whatever block it would start elsewhere.
+func (d *definitionLines) takes(line markdownLine) bool {
+	text := line.definitionText()
+	switch {
+	case line.isBlank():
+		return false
+	case d.state == beforeTarget:
+		end, _ := readDefinition(text, 0)
+		return end == len(text)
+	case d.state == inTitle:
+		length, closed := titleLength(text, d.closing)
+		return closed && nextLineAt(text, afterSpaces(text, length)) == len(text)
 	}
 	return false
 }
@@ -48,10 +62,22 @@ func (d *definitionLines) add(line []byte, prose func() []byte) {
 			return
 		}
 	case inTitle:
-		title := linkTail{text: line}
-		if !title.endTitle(d.closing) && title.at == len(line) {
+		if length, closed := titleLength(line, d.closing); !closed && length == len(line) {
 			return
 		}
 	}
 	*d = definitionLinesIn(prose())
+}
+
+// definitionLinesIn reads the whole text of a paragraph as far as it has come.
+func definitionLinesIn(text []byte) definitionLines {
+	label := linkLabelLength(text)
+	switch {
+	case label == 0 && len(text) > 0 && text[0] == '[' && !holdsBracket(text[1:]):
+		return definitionLines{state: inLabel}
+	case label == 0 || label == len(text) || text[label] != ':':
+		return definitionLines{}
+	}
+	_, soFar := readDefinition(text, label+1)
+	return soFar
 }

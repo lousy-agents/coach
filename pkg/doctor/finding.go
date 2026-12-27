@@ -43,9 +43,10 @@ type Finding struct {
 	// RelatedLocations lists every other location when a finding aggregates several. For a Claude import rule, or one
 	// about frontmatter, they are the other paths at which the agent loads the same file, and for doctor/broken-reference
 	// the other instruction paths that lead to it: one thing to fix, in path order, at most Limits.MaxRelatedLocations of them.
+	// Before them stand the imports that load the files an import names in vain, when something else loads them all.
 	RelatedLocations []Location `json:"related_locations,omitempty"`
-	// RelatedLocationsLeftOut counts the other load paths of the same file past Limits.MaxRelatedLocations, which
-	// RelatedLocations leaves out; 0 when it lists them all. The run stays complete.
+	// RelatedLocationsLeftOut counts the other places past Limits.MaxRelatedLocations, which RelatedLocations leaves
+	// out; 0 when it lists them all. The run stays complete.
 	RelatedLocationsLeftOut int `json:"related_locations_left_out"`
 }
 

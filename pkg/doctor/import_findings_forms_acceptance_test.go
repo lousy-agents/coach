@@ -14,7 +14,12 @@ const statusNotText = "not-text"
 // onlyFinding returns the one finding content gives beside more, and fails when there is not exactly one.
 func onlyFinding(content string, more fstest.MapFS) doctor.Finding {
 	GinkgoHelper()
-	report := runOnce(doctor.Input{FS: claudeTree(content, more)})
+	return onlyFindingIn(claudeTree(content, more))
+}
+
+func onlyFindingIn(tree fstest.MapFS) doctor.Finding {
+	GinkgoHelper()
+	report := runOnce(doctor.Input{FS: tree})
 	Expect(report.Findings).To(HaveLen(1))
 	Expect(report.Complete).To(BeTrue())
 	return report.Findings[0]
@@ -312,7 +317,7 @@ var _ = Describe("What doctor says of an import Claude Code does not load (conse
 			Expect(report.Findings).To(HaveLen(1))
 			finding := report.Findings[0]
 			Expect([]any{finding.RuleID, finding.RuleVersion, finding.Blocking, finding.Severity, finding.Path}).To(Equal(
-				[]any{tooDeepImport, 6, true, doctor.SeverityHigh, "4.md"}))
+				[]any{tooDeepImport, 7, true, doctor.SeverityHigh, "4.md"}))
 		})
 
 		It("counts a file whose name is no clear path, since it is an import", func() {

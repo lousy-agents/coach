@@ -19,6 +19,14 @@ type importEdge struct {
 	mayBeAlias bool
 	// cause says why an import whose status is missing-target loads nothing, when its file is not what is missing.
 	cause importCause
+	// names are the files that the text names though it loads none of them, since other text touches the path, and parts the
+	// edges that the paths would have one by one when several touch. anyway says that something else loads the files.
+	names  []string
+	parts  []importEdge
+	anyway loadedAnyway
+	// aside is the file that the text of an edge names which is no import to Claude Code, or not meant as one: one with a
+	// status such as glued, or one with a line number after its path. It is empty for any other.
+	aside string
 	// failure is the notice a target gets that the run could not look at.
 	failure Notice
 	// tooDeep is the status an import past max_import_hops would have nearer, and loadedElsewhere marks one of a file that

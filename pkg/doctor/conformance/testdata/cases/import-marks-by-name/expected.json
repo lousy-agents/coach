@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.15.0",
+  "spec_version": "0.16.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -15,7 +15,7 @@
   "findings": [
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 6,
+      "rule_version": 7,
       "id": "doctor/malformed-claude-import:CLAUDE.md:1:19",
       "fingerprint": "a5eee46cd77c2007b002e12ca4375e15",
       "severity": "high",
@@ -43,7 +43,7 @@
     },
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 6,
+      "rule_version": 7,
       "id": "doctor/malformed-claude-import:CLAUDE.md:1:38",
       "fingerprint": "bfe40a9e37eb9c65498b34ad5907b5d5",
       "severity": "high",
@@ -71,7 +71,7 @@
     },
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 6,
+      "rule_version": 7,
       "id": "doctor/malformed-claude-import:CLAUDE.md:1:5",
       "fingerprint": "9baa9962c0aae13414a9807365f724d4",
       "severity": "low",
@@ -91,6 +91,34 @@
       },
       "evidence": {
         "text": "@main.ts,",
+        "truncated": false
+      },
+      "problem": "The file is there, but Claude Code reads the punctuation right after this @import as part of the file's name, so it loads nothing. Claude Code drops trailing punctuation only after a name that ends in .md, and letters such as 's and marks such as 。 break the name even then.",
+      "remediation": "Doctor cannot tell whether this is an import or prose that starts with @. To load it, put the import on its own line, or put a space right after the path. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/malformed-claude-import",
+      "rule_version": 7,
+      "id": "doctor/malformed-claude-import:CLAUDE.md:1:56",
+      "fingerprint": "55efa1ef561956908e7ec2e4e258ffff",
+      "severity": "low",
+      "blocking": false,
+      "confidence": "low",
+      "basis": "heuristic",
+      "path": "CLAUDE.md",
+      "range": {
+        "start_line": 1,
+        "end_line": 1,
+        "start_column": 56,
+        "end_column": 68
+      },
+      "subject": {
+        "text": "mock.patch,",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "@mock.patch,",
         "truncated": false
       },
       "problem": "The file is there, but Claude Code reads the punctuation right after this @import as part of the file's name, so it loads nothing. Claude Code drops trailing punctuation only after a name that ends in .md, and letters such as 's and marks such as 。 break the name even then.",
@@ -157,6 +185,22 @@
         "type": "hard-import",
         "target": {
           "text": "lib/util.ts,",
+          "truncated": false
+        },
+        "hop": 1,
+        "status": "missing-target"
+      },
+      {
+        "from": "CLAUDE.md",
+        "range": {
+          "start_line": 1,
+          "end_line": 1,
+          "start_column": 56,
+          "end_column": 68
+        },
+        "type": "hard-import",
+        "target": {
+          "text": "mock.patch,",
           "truncated": false
         },
         "hop": 1,

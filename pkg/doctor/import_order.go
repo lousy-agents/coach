@@ -39,7 +39,7 @@ func (w *walker) newImportOrder() importOrder {
 		sure: slices.Repeat([]int{-1}, count), late: map[string]map[int]bool{}, alone: newTrail(count)}
 	for _, edge := range w.imports.edges {
 		from := w.imports.reached[edge.fromReal]
-		order.imports[from] = true
+		order.imports[from] = order.imports[from] || edge.aside == ""
 		if to, reached := w.imports.reached[edge.fact.To]; reached && edge.fact.Status == EdgeOK {
 			order.targets[from] = append(order.targets[from], to)
 		}

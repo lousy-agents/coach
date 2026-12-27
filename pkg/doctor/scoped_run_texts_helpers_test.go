@@ -18,7 +18,8 @@ func randomInstructions(random *rand.Rand, folder string, paths []string) string
 	for range random.IntN(4) {
 		fromRoot := pickOne(random, append(paths, "gone.md", "docs/gone.md", "p", "/abs.md", "m/x.md"))
 		target := relativeTo(folder, fromRoot)
-		text += pickOne(random, []string{"@%\n", "@%\n", "@./%\n", "see @% now\n", "[a](%)\n", "`@%`\n", "@/%\n", "@~/%\n", "@../%\n", "@/&\n", "(@%)\n", "\"@%\"\n", "@%。\n", "@&\n"})
+		text += pickOne(random, []string{"@%\n", "@%\n", "@./%\n", "see @% now\n", "[a](%)\n", "`@%`\n", "@/%\n", "@~/%\n", "@../%\n", "@/&\n", "(@%)\n", "\"@%\"\n", "@%。\n", "@&\n",
+			"\n<rules>\n@%\n</rules>\n\n", "@%:12\n", "see @&:12\n", "@%'s\n", "see @&'s\n", "@%,@docs/x.md\n", "@x.md,@%\n", "@y.md,@gone.md,@%\n"})
 		text = strings.NewReplacer("%", target, "&", strings.TrimPrefix(fromRoot, "/")).Replace(text)
 	}
 	return text

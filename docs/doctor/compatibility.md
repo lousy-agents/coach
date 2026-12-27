@@ -10,14 +10,6 @@ The package is pre-1.0 until the maintainer declares otherwise. On this page, 1.
 
 The package is part of coach's main Go module today. Before 1.0 it moves to a module of its own, with its own version tags, which changes the module that your `go.mod` names. The import path in your code is meant to stay the same.
 
-## Due to change before the first release
-
-Doctor is meant to read instruction files as the coding agents themselves do. In this place it does not yet. It is due to change before the first release that includes this package, and `spec_version` goes up with it. So nothing on this page promises what doctor does here today.
-
-| Behavior | Today | What will change |
-| --- | --- | --- |
-| Imports that Claude Code skips although the file is there, such as `@docs/a.md's` or one right below `<rules>` ([the list](claude-code-imports.md#what-doctor-does-not-report-yet)) | Not reported | Most of them are reported ([#1468](https://github.com/lousy-agents/coach/issues/1468)) |
-
 ## Two version numbers
 
 - **The module's version** is what your `go.mod` pins. It covers the Go API.
@@ -119,7 +111,7 @@ This is the whole Go API that the policy covers. A test fails when an exported i
 | `ReadFile`, `Error`, `Is` | methods | Of the values `Run` hands a custom rule: the `FileReader`'s `ReadFile`, and `Error` and `Is` of the errors it returns, whose text is constant and which match the `io/fs` kind they stand for |
 | `Facts` | type | What a run learned about the tree, which rules check |
 | `Edge` | type | One Claude @import the run followed: where it is, its target as repository data, how many hops below an import root, and what it leads to |
-| `EdgeStatus`, `EdgeOK`, `EdgeMissingTarget`, `EdgeNotRegular`, `EdgeNotText`, `EdgeTooLarge`, `EdgeUnreadable`, `EdgeHome`, `EdgeAbsolute`, `EdgePathTraversal`, `EdgeSymlinkOutside`, `EdgeTooDeep`, `EdgeExcluded`, `EdgeAlreadyRead`, `EdgeGlued` | type, consts | What an import's target is |
+| `EdgeStatus`, `EdgeOK`, `EdgeMissingTarget`, `EdgeNotRegular`, `EdgeNotText`, `EdgeTooLarge`, `EdgeUnreadable`, `EdgeHome`, `EdgeAbsolute`, `EdgePathTraversal`, `EdgeSymlinkOutside`, `EdgeTooDeep`, `EdgeExcluded`, `EdgeAlreadyRead`, `EdgeGlued`, `EdgeInHTML` | type, consts | What an import's target is |
 | `PathPatterns` | type | The patterns that one path's file gives to say which files it is for: the `applyTo` of a Copilot instruction file, or the `paths` of a Claude rule. They are copied as repository data, cut to documented lengths and bounded across the run by `Limits.MaxApplyToBytes` and `Limits.MaxRulePathsBytes` |
 | `Report` | type | The result of a run |
 | `Tool` | type | The library's name and version, in a report |

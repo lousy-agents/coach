@@ -27,13 +27,19 @@ type importToken struct {
 	// unmarked is target without the punctuation after it, when there is any, and Claude Code then loads nothing for
 	// target, whatever it names. It leaves such punctuation out only after .md, and target then has none.
 	unmarked string
-	// starts are the shorter paths that the text may mean when no file has target. isGlued marks an @ right after a character
-	// that keeps Claude Code from reading an import there; then only starts say which path the text means.
-	starts  []pathStart
-	isGlued bool
+	// starts are the shorter paths that the text may mean when no file has target, and beforeColon is the one before
+	// a line number or a name, or empty.
+	starts      []pathStart
+	beforeColon pathStart
+	// aside is EdgeGlued for an @ right after a character that keeps Claude Code from reading an import there, EdgeInHTML for
+	// one in an HTML block, and empty for any that is an import when it names a file. When it is not empty, only starts say
+	// which path the text means.
+	aside EdgeStatus
 	// uncut is the path as it would be if the backslash that ends target did not end it, when that clearly is a path.
 	uncut string
 }
+
+func (t importToken) hasAside() bool { return t.aside != "" }
 
 // name is the path without the punctuation after it.
 func (t importToken) name() string { return cmp.Or(t.unmarked, t.target) }
@@ -43,7 +49,7 @@ func (t importToken) rangeOf(length int) Range {
 	return Range{StartLine: t.line, EndLine: t.line, StartColumn: t.column, EndColumn: t.column + length}
 }
 
-// importTokens is what one file holds: its tokens, at most maxTokens of them besides hidden and glued ones, and whether it held
+// importTokens is what one file holds: its tokens, at most maxTokens of them besides hidden ones and those with an aside, and whether it held
 // more.
 type importTokens struct {
 	tokens  []importToken
@@ -61,7 +67,7 @@ const maxImportTargetBytes = 4096
 func findImportTokens(text []byte, body int, maxTokens int, tick func() bool) importTokens {
 	scan := importScan{
 		lineCursor: newLineCursor(text), workMeter: workMeter{tick: tick}, labels: linkLabels{}, maxTokens: maxTokens,
-		glued: map[string]bool{},
+		asides: map[asideNames]bool{},
 	}
 	if !mayHoldImport(text[body:]) {
 		scan.charge(len(text) - body)
@@ -91,9 +97,9 @@ type importScan struct {
 	// mentions counts the tokens found that are not hidden. Hidden ones are not counted toward maxTokens, since most name
 	// packages in a command and few are imports.
 	mentions int
-	// glued holds the paths of the glued tokens kept, one for each.
-	glued map[string]bool
-	found importTokens
+	// asides holds what the tokens with an aside that are kept name, one for each.
+	asides map[asideNames]bool
+	found  importTokens
 }
 
 // importPassage is a paragraph or heading that may hold an import. Its text starts at from, past any link definitions.
@@ -115,7 +121,7 @@ func (s *importScan) readBlocks(body int) {
 	blocks := markdownBlocks{text: s.text, from: body, asClaude: true, prose: func(lines []proseLines, kind proseKind) {
 		passage := importPassage{kind: kind}
 		if (kind == plainParagraph || kind == itemParagraph) && bytes.HasPrefix(s.text[lines[0].start:], []byte("[")) {
-			passage.from = s.labels.takeDefinitions(newMarkdownProse(s.text, lines, "\n").text, s.charge)
+			passage.from = s.labels.takeDefinitions(definitionText(s.text, lines), s.charge)
 		}
 		if mayHoldImport(s.text[lines[0].start:lines[len(lines)-1].end]) {
 			passage.lines = append(passage.lines, lines...)

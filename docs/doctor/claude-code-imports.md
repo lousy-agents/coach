@@ -2,7 +2,7 @@
 
 Doctor finds the `@path` imports in an instruction file where Claude Code finds them. Claude Code's [memory page](https://code.claude.com/docs/en/memory) describes the syntax in a few paragraphs, which leaves many cases open and, in one place, differs from what the program does. So doctor follows the program: Claude Code 2.1.358, observed on 2026-12-25. This page says how it was observed, what it does, and how to repeat that for a newer version. [Which files Claude Code loads by itself](claude-code-load-set.md) is the page about where these imports start, and [`spec.md`](spec.md#imports) has doctor's own rules, which follow from both.
 
-The rows are recorded in [`pkg/doctor/testdata/claude-code/imports-2.1.358.json`](../../pkg/doctor/testdata/claude-code/imports-2.1.358.json): 1,145 short instruction files, 26 whole trees and 269 file extensions, each with the files Claude Code loaded. A test holds doctor to every row. No test, and no CI job, runs Claude Code or needs it installed. Rows added on 2026-12-26 and 2026-12-27 come from the same version.
+The rows are recorded in [`pkg/doctor/testdata/claude-code/imports-2.1.358.json`](../../pkg/doctor/testdata/claude-code/imports-2.1.358.json): 1,898 short instruction files, 26 whole trees and 269 file extensions, each with the files Claude Code loaded. A test holds doctor to every row. No test, and no CI job, runs Claude Code or needs it installed. Rows added on 2026-12-26 and 2026-12-27 come from the same version.
 
 ## How it was observed
 
@@ -65,6 +65,16 @@ To Claude Code a link definition is a block of its own, where CommonMark reads i
 | `[docs]: https://e.co`, then `<rules>` alone on the next line, then `@x.md` | no |
 | `[docs]: https://e.co`, then `@x.md` indented by four spaces | no |
 
+What stands after the colon decides whether it is a definition, and so whether a footnote's mark breaks an import. Claude Code takes any text with no space in it for an address, code and brackets included, and all from a `<` to a `>` at the end of the line. A title in quotes or brackets may follow, over several lines, and past a blank line too unless the quotes are single. After the colon and the address it takes spaces. A tab there, or one after the address or the title that ends the line, makes the text no definition, unless Claude Code reads the tab as spaces, as it does on every line of a list item below its first, or leaves it out, as it does with white space at the very end of a list.
+
+| The note below `Follow @x.md[^1] now.` | Loads `x.md` |
+| --- | --- |
+| `[^1]: A note.` or ``[^1]: Uses `mise`.`` | no, since this is no definition and `[^1]` is part of the name |
+| `[^1]: https://e.co`, ``[^1]: `mise` ``, `[^1]: note)` or `[^1]: <sub>Only for v2.</sub>` | yes, since `[^1]` is a link then |
+| `[^1]: https://e.co` with a tab after it or before the address | no |
+| The same in a list item, on a line below the item's first | yes |
+| The same on the item's first line, with a tab after it | yes in a list's last item, and no in any other |
+
 ## Tags
 
 Prompts often hold tags of their own, such as `<rules>`, so it matters which ones hide the text below them. A tag's name can hold letters, digits, `-` and `_`.
@@ -75,8 +85,11 @@ Prompts often hold tags of their own, such as `<rules>`, so it matters which one
 | The same with a blank line after the tag | yes |
 | Text, then `<rules>` alone on the next line, then `@x.md` | yes, because such a tag starts no block right below text |
 | The same in a list item | no, because there it does |
+| The same in a list item, below a list inside that item | yes, as outside a list |
 | Text, then `<div>` or another of HTML's 62 block tags, then `@x.md` | no, unless the tag is indented |
 | `<preferences>`, `<prerequisites>`, `<style-guide>`, `<scripts>` or another tag whose name starts with `pre`, `script`, `style` or `textarea`, then `@x.md` | yes, because such a tag starts no block |
+| Text, then a line with a tab and nothing else, then `<rules>`, then `@x.md` | yes, because only an empty line, or one of spaces, ends a paragraph |
+| `</rules>` or `<br>` alone on a line, then `@x.md` | no |
 | A list item, then `</rules>` with no indentation, then `@x.md` | no, because the end tag still belongs to the item |
 | `See <file_path>@x.md</file_path>` | yes |
 
@@ -88,6 +101,7 @@ A list item's text starts where its first line's text does, and a line indented 
 - **Four spaces or more after the marker** end the item at the next line with less indentation than its text, so in `-    text` and then `@x.md` with four spaces before it, the second line is code. After one to three spaces, such a line goes on the text.
 - **A marker with one space after it and nothing else** is text, unless it follows an item of the same list.
 - **A marker with a tab after it** starts no list right below a paragraph.
+- **A tab right after a quote's `>`** belongs to the mark, and what follows it is read as a line of its own. So `>`, a tab and `@x.md` is an import, and with a space before the tab it is code.
 - **A tag below a quote.** With `> text`, then `<div>` indented by up to three spaces, then `@x.md`, nothing is loaded.
 
 ## In list items and after comments
@@ -101,6 +115,7 @@ Claude Code also reads the whole text of a paragraph that is directly in a list 
 | `- [a](u "see @x.md now")` | yes |
 | ``- `@x.md` `` | no, because the backtick is right before the `@` |
 | ``- run `npm i @x.md` `` | no, because the name then ends in a backtick |
+| ``- a``, a list inside the item, then text in the item with `` ` @x.md ` `` | no |
 | ``- # ` @x.md ` ``, a heading in a list item | no |
 | ``- > ` @x.md ` ``, a quote in a list item | no |
 
@@ -118,7 +133,8 @@ What follows a comment on the line where the comment ends, when the comment star
 | `@docs\a.json,` | `docs`, too |
 | `@x.md\` at the end of a line, where the backslash breaks the line | `x.md` |
 | `@x.md,` and `@x.md.` and `@x.md)` | `x.md` |
-| `@x.md,@y.json` | nothing, because this is one name |
+| `@x.md,@y.json` and `@x.md+@y.json` | nothing, because this is one name |
+| `@x.md's`, `@x.md:12` and `@x.md[^1]` | nothing, although `@x.md:` loads `x.md` |
 | `@x.md。` and `@x.md"` and `@x.mdを読む` | nothing, because only white space ends a name |
 | `@Makefile,` and `@package.json.` | nothing, whether or not there is a file by either name |
 | `@nope/../x.md` | `x.md`, whether or not there is a folder `nope` |
@@ -146,6 +162,7 @@ A relative path is read from the folder of the file that holds it. When that fil
   - A code fence two or three columns deeper than its list item's text, with the code in it indented less than that text, or one four columns in below two list items on one line, such as `1.   - a`. Claude Code imports nothing from the code, and doctor reads its imports.
   - An empty `*` or `+` bullet right below a list item's text, then a line at the margin. Claude Code reads that line as a paragraph of its own, and doctor as part of the item, so doctor follows an import in its code.
   - `*emphasis*` inside bold text that starts between a `<` and a `>` and ends after it. Doctor misses an import in it.
+  - More marks before an import than after it, as in `**@x.md*`. Claude Code loads nothing, and doctor follows the import.
 - **More than 32 lists and quotes, one inside another.** Doctor reads what is deeper as code.
 
 All but the last have rows in the recorded file, and the test names them.
@@ -153,25 +170,30 @@ All but the last have rows in the recorded file, and the test names them.
 | Generated files, each with several imports | Files | Read otherwise |
 | --- | --- | --- |
 | Built the way people write prompts, with tags around and inside lists | 3,981 | 0 |
-| Tags, lists, quotes and code at random indentation | 2,690 | 5 |
-| Comparisons, bold text, link definitions, tags, and lists with tabs and wide markers, mixed at random | 3,817 | 12 |
-| Random texts of Markdown's pieces | 3,000 | 8 |
+| Tags, lists, quotes and code at random indentation | 3,592 | 5 |
+| Comparisons, bold text, link definitions, tags, and lists with tabs and wide markers, mixed at random | 3,817 | 5 |
+| Random texts of Markdown's pieces | 3,000 | 4 |
+| Footnotes, link definitions, tags and underlines, mixed at random | 3,600 | 14 |
+| Link definitions with tabs, CRLF and odd white space, in lists and quotes at random | 15,000 | 34 |
 | Chinese, Japanese and Korean sentences and quoted phrases, with paths that touch the text | 4,000 | 6 |
+| Real Markdown files with imports, tags and marks after a path put in at random | 8,000 | 14 |
 
-Before the last fixes, a review by other people's texts measured the same on files closer to real ones: 21 of 11,000 real Markdown files with imports and tags added (0.2%), 49 of 10,439 composed files (0.5%) and 119 of 7,896 full of tags (1.5%) were read otherwise.
+In all of these, a file that Claude Code loads got a finding in 18 of the 15,000 files of tabs and odd white space, in six of the other randomly mixed files, and in no other. An earlier review by other people's texts measured the same, before later fixes, on files closer to real ones: 21 of 11,000 real Markdown files with imports and tags added (0.2%), 49 of 10,439 composed files (0.5%) and 119 of 7,896 full of tags (1.5%) were read otherwise.
 
-## What doctor does not report yet
+## What doctor says of a file that is there and does not load
 
-In these places Claude Code loads nothing for a file that is there, and doctor says nothing about it. A follow-up is due before the first release of coach that includes doctor ([#1468](https://github.com/lousy-agents/coach/issues/1468)).
+Where a file is there and the way the text is written keeps Claude Code from loading it, doctor says so for these forms:
 
-| Text, with the file present | What doctor is to do |
+| Text, with the file present | Finding |
 | --- | --- |
-| `@docs/a.md's`: letters after an apostrophe become part of the name | Report it as it does `@package.json,` |
-| `@Makefile,`, `@Makefile。` and `@Cargo.lock,`: a mark after a name with no extension, or with one that is also a word | To be decided |
-| `@docs/a.md,@package.json`: two imports with no space between them are one name | To be decided |
-| `@src/app.ts:12`: so does a line number | Report it, without blocking |
-| `<rules>`, then `@docs/style.md` on the next line | Report it, without blocking, and say to put a blank line after the opening tag and before the closing one |
+| `@docs/a.md's`, `@docs/a.md。`, `see "the @docs/a.md"`, `@docs/a.md[^1]` | As for a missing file of that name: it blocks |
+| `@docs/a.md,@package.json`, `@docs/a.md+@docs/b.md`, `@docs/a.md[^1],@docs/b.md`: two paths with no space between them are one name, whatever marks stand there | The same, and it says how to load both |
+| Any of these where something else loads the file, such as `@docs/a.md` in another sentence | `medium`, does not block, and it says what loads the file |
+| `@Makefile,`, `@Makefile's`, `@Cargo.lock,`: a name with no extension, or with one that is also a word | `low`, does not block |
+| `@src/app.ts:12`, `@src/app.ts:run`: usually a reference to code | `medium`, or `low` for `@Makefile:12`, does not block |
+| `(@docs/a.md)`, `详见@docs/a.md`: another character right before the `@` | `medium`, does not block |
+| `<rules>`, then `@docs/style.md` on the next line, or `</rules>` and then the import | `medium`, does not block, and it says to put a blank line above the import and one below it |
 
-It reports text of other scripts and quotes that touch a path, as in `详见 @docs/a.md。`, `see "the @docs/a.md"` and `(@docs/a.md)`, when the file is there, and `@docs/gone.md。` and `@docs/gone.mdを参照` when it is not ([#1487](https://github.com/lousy-agents/coach/issues/1487)).
+A missing file gets the finding of its name after text that is surely none of it: `@docs/gone.md's`, `@docs/gone.md。` and `@docs/gone.mdを参照` ([#1487](https://github.com/lousy-agents/coach/issues/1487), [#1468](https://github.com/lousy-agents/coach/issues/1468)).
 
-It will never report an import in a comment, which is the way to switch one off.
+Doctor says nothing of text that can go on a file's name, as in `@docs/a.md-old`, of a full stop before a footnote's mark, as in `@docs/a.md.[^1]`, of another mark in square brackets, as in `@docs/a.md[1]`, of two paths with nothing but marks between them when neither file is there, nor of `(@Makefile)` ([#1500](https://github.com/lousy-agents/coach/issues/1500)) and `@说明.md` ([#1499](https://github.com/lousy-agents/coach/issues/1499)). It will never report an import in a comment, which is the way to switch one off.

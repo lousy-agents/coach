@@ -21,7 +21,7 @@ func (w *walker) readScope() {
 		for _, path := range holder.paths {
 			w.addLoadContext(path)
 		}
-		w.addGluedContext(holder)
+		w.addNamedContext(holder)
 	}
 	w.leaveLinkableMentionsOpen()
 	for _, file := range files {

@@ -9,6 +9,10 @@ import (
 // a list item before those only the plain text holds.
 func (s *importScan) readPassage(passage importPassage) {
 	prose := passage.prose(s.text)
+	if passage.kind == htmlText {
+		s.readHTMLBlock(prose)
+		return
+	}
 	cuts, ok := findInlineCuts(prose.text, passage.from, s.labels, s.charge)
 	if !ok {
 		return
@@ -21,7 +25,7 @@ func (s *importScan) readPassage(passage importPassage) {
 			return
 		}
 		if span.isGlued {
-			s.addGlued(prose, span)
+			s.addAside(EdgeGlued, prose, span)
 			continue
 		}
 		if !span.hidden && s.mentions == s.maxTokens {

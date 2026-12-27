@@ -1,7 +1,7 @@
 package doctor
 
 func (b *markdownBlocks) startParagraph(line markdownLine) {
-	b.leaf, b.indented, b.paragraph = leafParagraph, false, b.paragraph[:0]
+	b.leaf, b.indented, b.startsOther, b.paragraph = leafParagraph, false, false, b.paragraph[:0]
 	b.definition = definitionLines{state: beforeLabel}
 	b.goOnParagraph(line)
 }
@@ -9,8 +9,9 @@ func (b *markdownBlocks) startParagraph(line markdownLine) {
 func (b *markdownBlocks) goOnParagraph(line markdownLine) {
 	b.paragraph = withLine(b.paragraph, line)
 	if b.asClaude {
-		b.definition.add(line.rest(), func() []byte {
-			text := newMarkdownProse(b.text, b.paragraph, "\n").text
+		b.startsOther = b.startsOther || line.startsOther()
+		b.definition.add(line.definitionText(), func() []byte {
+			text := definitionText(b.text, b.paragraph)
 			b.charge(len(text))
 			return text
 		})
@@ -28,10 +29,12 @@ const (
 	itemParagraph
 	afterComment
 	heading
+	// htmlText is an HTML block that a blank line ends, in which Claude Code reads no import.
+	htmlText
 )
 
 func (b *markdownBlocks) paragraphKind() proseKind {
-	if b.inListItem() && !b.underlined {
+	if b.inItemText() && !b.underlined {
 		return itemParagraph
 	}
 	return plainParagraph

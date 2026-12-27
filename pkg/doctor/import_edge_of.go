@@ -19,10 +19,15 @@ const (
 	causeOutsideAndMarks
 	// causeTextAfter is text, such as a mark of Chinese or a quote, right after the path of a file that is there.
 	causeTextAfter
+	// causeJoined is a second path right after the path of a file that is there.
+	causeJoined
 	// causeFromRoot is a path that is a file's from the root and not from the folder Claude Code reads it from, and
 	// causeFromRootAndMarks one with punctuation or text after it.
 	causeFromRoot
 	causeFromRootAndMarks
+	// causeFromRootAndJoined is causeFromRoot, and causeMissingAndJoined a missing file, with another path that touches the text.
+	causeFromRootAndJoined
+	causeMissingAndJoined
 	// causeIgnored is a missing file that git ignores, and causeIgnoredAndMarks one with punctuation after the path.
 	causeIgnored
 	causeIgnoredAndMarks
@@ -48,8 +53,8 @@ const (
 // isEdge when the token is not an import after all: one that names nothing Claude Code would load, and that is hidden or
 // reads as something else.
 func (w *walker) importEdgeOf(reach importReach, token importToken) (edge importEdge, isEdge, ok bool) {
-	if token.isGlued {
-		return w.gluedEdge(reach, token)
+	if token.hasAside() {
+		return w.asideEdge(reach, token)
 	}
 	dir := folderOf(reach.real)
 	resolved, cause, ok := w.importTokenTarget(dir, token)
@@ -72,6 +77,9 @@ func (w *walker) importEdgeOf(reach importReach, token importToken) (edge import
 		name:     cleanedImport(token.name()),
 		failure:  resolved.failure,
 	}
+	if cause == causeMarks {
+		edge.names, edge.fact.To = []string{resolved.real}, ""
+	}
 	if token.uncut != "" && !token.hidden && loadsNothing(token.target, resolved.status) {
 		edge.fact.Target, edge.fact.To, edge.fact.Status = cutRepositoryText([]byte(token.uncut)), "", EdgeMissingTarget
 		edge.cause = causeBackslash
@@ -85,7 +93,7 @@ func (w *walker) importEdgeOf(reach importReach, token importToken) (edge import
 	case EdgeNotRegular:
 		isEdge = !token.hidden && (token.looksLikePath || token.namesFolder)
 	case EdgeHome, EdgeAbsolute, EdgePathTraversal, EdgeSymlinkOutside:
-		isEdge = !token.hidden && token.looksLikePath
+		return w.outsideEdge(token, edge)
 	default:
 		isEdge = true
 	}
@@ -111,7 +119,7 @@ func (w *walker) importTokenTarget(dir string, token importToken) (importTarget,
 		resolved.status = EdgeNotText
 	case token.unmarked == "":
 	case resolved.status == EdgeOK:
-		return importTarget{status: EdgeMissingTarget}, causeMarks, ok
+		return importTarget{status: EdgeMissingTarget, real: resolved.real}, causeMarks, ok
 	case resolved.status == EdgeMissingTarget:
 		return resolved, causeMissingAndMarks, ok
 	case isExternalStatus(resolved.status):
@@ -144,5 +152,5 @@ func loadsNothing(target string, status EdgeStatus) bool {
 // neverLoads reports a target Claude Code would not load at any depth, or that lies outside the tree, where the run
 // cannot know.
 func neverLoads(status EdgeStatus) bool {
-	return isExternalStatus(status) || status == EdgeNotRegular || status == EdgeNotText || status == EdgeExcluded || status == EdgeGlued
+	return isExternalStatus(status) || status == EdgeNotRegular || status == EdgeNotText || status == EdgeExcluded
 }

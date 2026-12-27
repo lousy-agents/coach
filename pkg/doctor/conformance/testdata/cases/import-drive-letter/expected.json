@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.15.0",
+  "spec_version": "0.16.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -20,7 +20,7 @@
   "findings": [
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 6,
+      "rule_version": 7,
       "id": "doctor/malformed-claude-import:CLAUDE.md:2:1",
       "fingerprint": "064bc65126dc48d6ed11f7870348ba3a",
       "severity": "high",
@@ -48,7 +48,7 @@
     },
     {
       "rule_id": "doctor/external-claude-import",
-      "rule_version": 5,
+      "rule_version": 6,
       "id": "doctor/external-claude-import:CLAUDE.md:1:1",
       "fingerprint": "6630a0b29e1f0228de5998626362ef52",
       "severity": "medium",

@@ -11,9 +11,11 @@ const maxLinkLabelBytes = 999
 // linkLabels holds the labels of a file's link definitions, as labelKey writes them.
 type linkLabels map[string]bool
 
-// labelKey returns a label as CommonMark compares labels: its case folded and its white space joined.
+// labelKey returns a label as Claude Code compares labels: in lower case, with each stretch of white space as one space. It keeps
+// the space at either end, which CommonMark does not.
 func labelKey(label []byte) string {
-	return strings.ToLower(strings.ToUpper(strings.Join(strings.Fields(string(label)), " ")))
+	key := strings.ToLower(strings.Join(strings.Fields("|"+string(label)+"|"), " "))
+	return key[1 : len(key)-1]
 }
 
 // linkLabelLength returns the length of the link label text starts with, brackets included, or 0. A label holds something

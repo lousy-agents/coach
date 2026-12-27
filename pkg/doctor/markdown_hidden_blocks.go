@@ -17,7 +17,7 @@ func (b *markdownBlocks) goesOn(line *markdownLine) bool {
 		return true
 	case leafHTML:
 		if b.html.untilBlank {
-			return !line.isBlank()
+			return b.goesOnHTML(*line)
 		}
 		if b.html.endsOn(line.rest()) {
 			b.leaf = leafNone

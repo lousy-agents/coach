@@ -1,0 +1,25 @@
+{
+  "description": "The mark of a footnote right after a path becomes part of the name, so Claude Code does not load docs/a.md, and that blocks. It knows no footnotes: a note of one word, such as that of the second mark, is the address of a link to it, and then docs/b.md is loaded. So is docs/c.md: a tab after the colon keeps a note from being such an address, but not in a list item, where Claude Code reads a tab as spaces (Claude Code 2.1.358; #1468; review of PR 1504, H1 and M9).",
+  "min_spec_version": "0.16.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": "CLAUDE.md",
+      "content": "Follow @docs/a.md[^1] first.\nThen follow @docs/b.md[^2] too.\nLast comes @docs/c.md[^3] here.\n\n[^1]: The team agreed on it.\n\n[^2]: `make`\n\n- Notes\n\n  [^3]:\thttps://example.org/c\n"
+    },
+    {
+      "path": "docs/a.md",
+      "content": "# A\n"
+    },
+    {
+      "path": "docs/b.md",
+      "content": "# A\n"
+    },
+    {
+      "path": "docs/c.md",
+      "content": "# A\n"
+    }
+  ]
+}
