@@ -78,18 +78,21 @@ type Limits struct {
 	// included.
 	MaxEntries int `json:"max_entries"`
 	// MaxLinkCopies is how many folders, followed links and files the copies through links to folders reach (5,000).
-	// A link to a folder of F files reached at L paths counts L×F. Hooks and other callers on a tight budget may lower
+	// A link to a folder of F files reached at L paths counts L×F. It also bounds, apart, how many paths past the first of
+	// each the run lists for the links that lead to nothing. Hooks and other callers on a tight budget may lower
 	// this and MaxEntries.
 	MaxLinkCopies int `json:"max_link_copies"`
 	// MaxFileBytes is the largest file, in bytes, the run reads (1,048,576): each .gitignore, each agent file, each
 	// file a Claude import names and .gitmodules. One over the limit is not used and gets a limit-reached notice that
-	// marks the run incomplete. Reading and compiling one file includes passes over the whole of it between which the
-	// run does not look at its context, about 5 ms for each MiB, so raising this lets a run return that much later
-	// past its deadline.
+	// marks the run incomplete. The paths that the .gitmodules of submodules name may take up to as much together. Reading
+	// and compiling one file includes passes over the whole of it between which the run does not look at its context,
+	// about 5 ms for each MiB, so raising this lets a run return that much later past its deadline.
 	MaxFileBytes int64 `json:"max_file_bytes"`
 	// MaxEdges is how many imports the run records in facts.edges (256). A run takes longer the more it records, about a
 	// second for 100,000 missing ones. It does not bound how many paths in a list item's code spans the run looks up,
-	// since one that names no file is not recorded: 1 MiB of them takes about half a second.
+	// since one that names no file is not recorded: 1 MiB of them takes about half a second. The edges of status glued are
+	// counted apart, up to as many again, so that they never leave out an import. Which of those count is known only at
+	// the end, so a run looks at no more once it holds 16 times as many.
 	MaxEdges int `json:"max_edges"`
 	// MaxIgnoreBytes is how many bytes of .gitignore files, in total, the built-in matcher compiles in one run
 	// (4,194,304). Each real .gitignore counts once, however many paths links give it; one that applies nothing, and

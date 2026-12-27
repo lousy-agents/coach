@@ -62,6 +62,9 @@ func (w *walker) noticeImportTarget(real string, notice Notice) {
 	if w.imports.noticed[real] || w.agentReals[real] || w.walkNoticed(notice) {
 		return
 	}
+	if w.imports.noticed == nil {
+		w.imports.noticed = map[string]bool{}
+	}
 	w.imports.noticed[real] = true
 	w.imports.notices = append(w.imports.notices, notice)
 }

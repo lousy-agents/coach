@@ -95,6 +95,8 @@ type linkResolution struct {
 	// already made. The walk's own resolutions never do, so their answer does not depend on the order links are met
 	// in (review round 3, R3-M2; review round 2, R2-M6; consensus panel Q14).
 	forImport bool
+	// followed lists the links a check's lookup followed.
+	followed []string
 	// nameTooLong is set when a check's lookup ended at a name the FS refused because of its length.
 	nameTooLong bool
 }

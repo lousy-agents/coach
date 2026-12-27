@@ -24,6 +24,10 @@ type importState struct {
 	// all the same (goThroughKeptOut).
 	keptOut []walkedFile
 	cut     bool
+	// glued holds the edges recorded for an @ right after another character.
+	glued map[gluedPair]bool
+	// gluedLeftOutAt is the file whose edge would have been one more than the run keeps of those, once there is one.
+	gluedLeftOutAt string
 	// order is how Claude Code goes through the files, once placeImports has found it.
 	order   importOrder
 	notices []Notice
@@ -41,7 +45,7 @@ type importReach struct {
 
 func newImportState(notices []Notice) importState {
 	return importState{
-		reached: map[string]int{}, loadedAt: map[string][]string{}, noticed: map[string]bool{},
+		reached: map[string]int{}, glued: map[gluedPair]bool{}, loadedAt: map[string][]string{}, noticed: map[string]bool{},
 		loadedPaths: map[string]bool{}, excludedPaths: map[string]bool{}, notices: notices,
 	}
 }

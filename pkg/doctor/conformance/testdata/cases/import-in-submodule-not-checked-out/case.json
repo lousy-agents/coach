@@ -1,0 +1,17 @@
+{
+  "description": ".gitmodules puts a submodule at vendor/rules, and its folder is not there, as in a clone made without --recurse-submodules. An import of a file in it does not block, and says how to check the submodule out. vendor/gone.md is in no submodule, so it blocks (consensus panel rounds 29, Q4, and 32, Q1; #1488).",
+  "min_spec_version": "0.14.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".gitmodules",
+      "content": "[submodule \"rules\"]\n\tpath = vendor/rules\n\turl = https://example.com/rules.git\n"
+    },
+    {
+      "path": "CLAUDE.md",
+      "content": "@vendor/rules/style.md\n@vendor/gone.md\n"
+    }
+  ]
+}

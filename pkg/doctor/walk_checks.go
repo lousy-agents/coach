@@ -13,6 +13,7 @@ func (w *walker) checkAgentFiles() {
 	w.readExcludes()
 	candidates := w.loadableFiles()
 	w.excuseExcludedLinks()
+	w.settleDanglingLinks()
 	w.noteFrontmatterReaders(candidates)
 	w.noteReferenceFiles(candidates)
 	w.noteMentionFiles(candidates)

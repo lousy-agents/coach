@@ -1,16 +1,11 @@
 {
-  "spec_version": "0.13.0",
+  "spec_version": "0.14.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
   },
-  "complete": false,
-  "incomplete_causes": [
-    {
-      "code": "symlink-unresolved",
-      "count": 1
-    }
-  ],
+  "complete": true,
+  "incomplete_causes": [],
   "scope": {
     "mode": "full",
     "paths": [],
@@ -19,7 +14,7 @@
   "findings": [
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 5,
+      "rule_version": 6,
       "id": "doctor/malformed-claude-import:AGENTS.md:1:1",
       "fingerprint": "c47d0378e4ab2f18caea785b1d5c31d5",
       "severity": "high",
@@ -44,13 +39,35 @@
       "problem": "This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.",
       "remediation": "If it is meant to load instructions, change it to name the file that holds them; a relative path is read from the folder of the file that holds the import. Do not create a file only to clear this finding. If this is not meant as an import, such as a package, decorator, path alias, email address or example, put it in a code span whose backticks touch it, as in `@scope/name.js`; Claude Code reads no import there.",
       "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/dangling-agent-link",
+      "rule_version": 1,
+      "id": "doctor/dangling-agent-link:CLAUDE.md:0:0",
+      "fingerprint": "50098966b3fd3d7f0afa347cede51ba4",
+      "severity": "high",
+      "blocking": true,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": "CLAUDE.md",
+      "subject": {
+        "text": "CLAUDE.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "",
+        "truncated": false
+      },
+      "problem": "This is a symbolic link that leads to nothing, so Claude Code loads no instructions from it and says nothing.",
+      "remediation": "Make the link lead to what it was meant for, or put that in the link's place. If it is gone for good, remove the link. Do not create an empty file only to clear this finding.",
+      "related_locations_left_out": 0
     }
   ],
   "notices": [
     {
-      "code": "symlink-unresolved",
+      "code": "symlink-dangling",
       "path": "CLAUDE.md",
-      "incomplete": true,
+      "incomplete": false,
       "detail": {
         "reason": "not_exist"
       }

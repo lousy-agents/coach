@@ -1,11 +1,15 @@
 package doctor
 
+import "maps"
+
 // checkImports follows the Claude @imports of the files Claude Code loads by itself (claudeLoads), up to
 // max_import_hops, reading each real file once, the nearest first, so that max_edges leaves out the farthest
 // (docs/doctor/spec.md, "Imports"). Then it works out whether what it takes for granted about Claude Code decides a
 // blocking finding. candidates are the files an agent may load, in path order; it returns those of them the run reads.
 func (w *walker) checkImports(candidates []walkedFile) []walkedFile {
+	noticed := w.imports.noticed
 	w.imports = newImportState(w.imports.notices)
+	maps.Copy(w.imports.noticed, noticed)
 	loads := w.reachLoadedFiles(candidates)
 	w.awaitReferences(loads, candidates)
 	w.followImports(loads, candidates)

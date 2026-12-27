@@ -59,25 +59,16 @@ func bracketedLength(text []byte, end byte) int {
 	return bytes.IndexByte(text[:min(len(text), maxBracketedName)], end) + 1
 }
 
-// maxShorterPaths bounds the shorter paths that a run looks for at one mention.
-const maxShorterPaths = 8
-
-// shorterPaths returns the starts of path, a leading path, that may be the path that the text means, the longest first:
-// those before a letter or a bracket that a sentence may go on with, as in docs/x.md(see) or in a script without spaces.
-// The shortest is always among them.
+// shorterPaths returns the starts of path, a leading path, that may be the path that the text means, as pathEnds takes
+// them: those before a letter or a bracket that a sentence may go on with, as in docs/x.md(see) or in a script without
+// spaces.
 func shorterPaths(path string) []string {
-	ends := []int{}
-	for at, r := range path {
-		if at > 0 && (r == '(' || r == '[' || r >= utf8.RuneSelf) && isASCIIAlphanumeric(path[at-1]) {
-			ends = append(ends, at)
-		}
-	}
-	if left := len(ends) - maxShorterPaths; left > 0 {
-		ends = append(ends[:1], ends[left+1:]...)
-	}
+	ends := pathEnds(len(path)-1, func(at int) bool {
+		return (path[at] == '(' || path[at] == '[' || path[at] >= utf8.RuneSelf) && isASCIIAlphanumeric(path[at-1])
+	})
 	shorter := make([]string, 0, len(ends))
-	for i := len(ends) - 1; i >= 0; i-- {
-		shorter = append(shorter, path[:ends[i]])
+	for _, end := range ends {
+		shorter = append(shorter, path[:end])
 	}
 	return shorter
 }

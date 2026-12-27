@@ -30,7 +30,7 @@ func (w *walker) walkLink(dir walkDir, name, path, real string) {
 	case target.outside != "":
 		w.outsideLink(path, target.outside)
 	case target.reason != "":
-		w.unresolvedLink(path, target.reason)
+		w.unresolvedLink(path, real, target.reason)
 	case target.mode.IsDir():
 		w.linkToDirectory(dir, path, real, target.real)
 	case target.mode.IsRegular():
@@ -57,9 +57,12 @@ func (w *walker) linkToDirectory(dir walkDir, path, real, target string) {
 // where a harness would load something: at an agent file's path, or a directory above a catalog path, such as a
 // dangling .claude link. Anywhere else no check applies, so the link is only reported. Any other reason, such as a
 // link text the FS could not read, leaves the walk unsure what is there, wherever it is.
-func (w *walker) unresolvedLink(path string, reason NoticeReason) {
+func (w *walker) unresolvedLink(path, real string, reason NoticeReason) {
 	dangling := reason == ReasonNotExist || reason == ReasonLoop
 	if !dangling || w.spec.mayHoldAgentFiles(path, shapeLink) {
+		if dangling {
+			w.noteDead(real, path)
+		}
 		w.notice(NoticeSymlinkUnresolved, path, reasonDetail(reason))
 		return
 	}

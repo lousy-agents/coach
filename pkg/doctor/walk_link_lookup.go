@@ -80,6 +80,9 @@ func (r *linkResolution) follow(real string) {
 		r.finish(linkTarget{reason: ReasonLoop})
 		return
 	}
+	if r.forImport {
+		r.followed = append(r.followed, real)
+	}
 	text, reason, ok := r.w.readLinkText(real)
 	r.budget -= len(text)
 	switch {

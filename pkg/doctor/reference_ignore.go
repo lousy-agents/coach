@@ -32,6 +32,16 @@ func (w *walker) ignoreFateOf(target string) missingFate {
 	return missingUnexplained
 }
 
+// ignoresFile reports whether git ignores the real path real, matched as a file, as git matches a link, whether or not
+// something is there. A folder above it is matched as a folder. Like ignoreFateOf, it answers also when the walk stopped early.
+func (w *walker) ignoresFile(real string) bool {
+	stopped := w.stopped
+	w.stopped = false
+	defer func() { w.stopped = stopped || w.err != nil }()
+	above := w.folderAbove(real)
+	return above.excused || !above.unasked && w.mayAskAbout(real) && w.ignored(above.ignore, real, false)
+}
+
 // missingFolder is a folder above a missing path: where it is as written and, when it is there, where it is read, with
 // the ignore frames that apply inside it.
 type missingFolder struct {

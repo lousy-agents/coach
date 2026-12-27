@@ -62,7 +62,7 @@ While `spec_version` starts with `0.`, a minor change can break you like a major
 - **Decide with data.** Fail on findings where `blocking` is true, and check `complete` before you say that all is well. Both keep their meaning within a `spec_version` major.
 - **Compare runs by `fingerprint`.** It stays the same when a finding moves to another line or its wording changes. `id` holds the line, so it changes when the finding moves.
 - **Do not parse `problem` or `remediation`.** Show them to a person or an agent. Their words may change in a minor version.
-- **Expect new values.** A minor version can add a rule, a notice code or a reason, so give a `switch` over them a default. `incomplete` on each notice tells you what an unknown code means for the run.
+- **Expect new values.** A minor version can add a rule, a notice code, a reason or an edge's `status`, so give a `switch` over them a default. `incomplete` on each notice tells you what an unknown code means for the run. A custom rule should name the statuses it looks for, and not take every one but `ok` for a broken import: `glued`, for one, is no import at all.
 - **Name the fields** when you build an `Input`, a `Limits`, a `RuleInput` or a `Finding`. A minor version can add fields.
 - **Compare notices with `reflect.DeepEqual`** or go-cmp. `==` does not compile for `Notice`, `Finding` or `Report`, and none of them can be a map key.
 
@@ -117,7 +117,7 @@ This is the whole Go API that the policy covers. A test fails when an exported i
 | `ReadFile`, `Error`, `Is` | methods | Of the values `Run` hands a custom rule: the `FileReader`'s `ReadFile`, and `Error` and `Is` of the errors it returns, whose text is constant and which match the `io/fs` kind they stand for |
 | `Facts` | type | What a run learned about the tree, which rules check |
 | `Edge` | type | One Claude @import the run followed: where it is, its target as repository data, how many hops below an import root, and what it leads to |
-| `EdgeStatus`, `EdgeOK`, `EdgeMissingTarget`, `EdgeNotRegular`, `EdgeNotText`, `EdgeTooLarge`, `EdgeUnreadable`, `EdgeHome`, `EdgeAbsolute`, `EdgePathTraversal`, `EdgeSymlinkOutside`, `EdgeTooDeep`, `EdgeExcluded`, `EdgeAlreadyRead` | type, consts | What an import's target is |
+| `EdgeStatus`, `EdgeOK`, `EdgeMissingTarget`, `EdgeNotRegular`, `EdgeNotText`, `EdgeTooLarge`, `EdgeUnreadable`, `EdgeHome`, `EdgeAbsolute`, `EdgePathTraversal`, `EdgeSymlinkOutside`, `EdgeTooDeep`, `EdgeExcluded`, `EdgeAlreadyRead`, `EdgeGlued` | type, consts | What an import's target is |
 | `PathPatterns` | type | The patterns that one path's file gives to say which files it is for: the `applyTo` of a Copilot instruction file, or the `paths` of a Claude rule. They are copied as repository data, cut to documented lengths and bounded across the run by `Limits.MaxApplyToBytes` and `Limits.MaxRulePathsBytes` |
 | `Report` | type | The result of a run |
 | `Tool` | type | The library's name and version, in a report |

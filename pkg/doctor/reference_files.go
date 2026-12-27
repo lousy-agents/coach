@@ -11,7 +11,6 @@ func (w *walker) noteReferenceFiles(agents []walkedFile) {
 	}
 	w.references.rule = rule
 	w.references.paths, w.references.done = map[string][]string{}, map[string]bool{}
-	w.references.fates, w.references.folders = map[string]missingFate{}, map[string]missingFolder{}
 	for _, file := range agents {
 		if !w.tick() {
 			return

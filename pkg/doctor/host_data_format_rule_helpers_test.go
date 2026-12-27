@@ -17,7 +17,7 @@ var specDecoderFiles = map[string]bool{
 	"spec_catalog.go": true, "spec_catalog_location.go": true, "spec_check_methods.go": true, "spec_criteria.go": true,
 	"spec_files.go": true, "spec_harnesses.go": true, "spec_requirements.go": true, "spec_strict_json.go": true,
 	"spec_version.go": true, "spec_assumptions.go": true, "spec_walk.go": true, "spec_check_args.go": true, "spec_reference_args.go": true, "spec_frontmatter_args.go": true, "spec_json_keys.go": true,
-	"spec_source.go": true,
+	"spec_source.go": true, "spec_link_args.go": true,
 }
 
 // formatterUses reports, outside the spec decoders, each fmt formatter given a value the library did not make, and

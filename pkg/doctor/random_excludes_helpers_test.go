@@ -56,13 +56,16 @@ func belowEach(folders, names []string) []string {
 	return below
 }
 
+// linkToNothing stands among the texts of someFiles for a link that leads to nothing.
+const linkToNothing = "-> gone.md"
+
 // someFiles returns a repository with about half of names, each with one of texts, whose docs/a.md may lack a file it
 // imports.
 func someFiles(random *rand.Rand, names, texts []string) fstest.MapFS {
 	tree := fstest.MapFS{"docs/a.md": file(texts[random.IntN(3)]), "docs/b.md": file("@./a.md\n")}
 	for _, name := range names {
 		if random.IntN(2) == 0 {
-			tree[name] = file(texts[random.IntN(len(texts))])
+			tree[name] = fileOrLink(texts[random.IntN(len(texts))])
 		}
 	}
 	return tree

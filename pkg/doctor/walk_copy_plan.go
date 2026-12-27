@@ -46,12 +46,16 @@ func newCopyState() copyState {
 // the notices that only that context makes undecided. Working it out once per folder and context keeps a folder that
 // many links reach from costing its whole listing at every one of them (consensus panel Q15).
 type dirPlan struct {
-	items []orderedEntry
+	// real is the folder, and ctx the context.
+	real, ctx string
+	items     []orderedEntry
 	// notices are the entries a copy reports a notice for, in copy order, so each lands on the first of its paths in
 	// byte order (review round 6, R6-L1).
 	notices []planNotice
 	// badNamesUndecided marks a name that is not UTF-8 where an agent file could be (unreadable-directory).
 	badNamesUndecided bool
+	// hasDead marks a plan whose notices hold a link to nothing at an agent file's path, which each copy leads to once more.
+	hasDead bool
 	// follows holds whether the copy follows each link among items (planFollows).
 	follows linkAnswers
 }
@@ -89,7 +93,7 @@ func (w *walker) copyPlan(dir walkDir, entries []orderedEntry, walked bool) *dir
 	if plan, found := w.copies.plans[key]; found {
 		return plan
 	}
-	plan := &dirPlan{}
+	plan := &dirPlan{real: dir.real, ctx: dir.ctx}
 	for _, e := range entries {
 		*plan = plan.with(e, w.planRole(dir.ctx, pair, e), walked)
 	}
@@ -114,6 +118,7 @@ func (p dirPlan) with(e orderedEntry, role planRole, walked bool) dirPlan {
 		p.items = append(p.items, e)
 	case role == roleAgentNotice:
 		p.notices = append(p.notices, planNotice{entry: e, agent: true})
+		p.hasDead = p.hasDead || p.notices[len(p.notices)-1].isDangling()
 	case role == roleUndecidedNames:
 		p.badNamesUndecided = true
 	case !walked && hasOrdinaryNotice(e.kind):

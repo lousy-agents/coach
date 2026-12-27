@@ -80,11 +80,12 @@ const (
 	NoticeSymlinkOutsideRoot NoticeCode = "symlink-outside-root"
 	// NoticeSymlinkUnresolved marks a symbolic link the run could not follow where that leaves a check undecided: at
 	// an agent file's path, at or above a catalog path or a harness's directory indicator, or at a subdirectory's own
-	// .claude or .claude/rules, or anywhere for reasons other than not_exist and loop. Reasons: no_link_facts,
+	// .claude or .claude/rules, or anywhere for reasons other than not_exist and loop. One that leads to nothing where
+	// doctor/dangling-agent-link reports it is not among them. Reasons: no_link_facts,
 	// not_exist, loop, permission, invalid, closed, other, too_long, non_utf8_name.
 	NoticeSymlinkUnresolved NoticeCode = "symlink-unresolved"
 	// NoticeSymlinkDangling marks a symbolic link at any other path whose target is missing or loops. No check
-	// applies there, so it does not mark the run incomplete. Reasons: not_exist, loop.
+	// applies there, or doctor/dangling-agent-link decides it, so it does not mark the run incomplete. Reasons: not_exist, loop.
 	NoticeSymlinkDangling NoticeCode = "symlink-dangling"
 	// NoticeSymlinkCycle marks a symbolic link to a directory that holds it or to the root, or, inside a copy through
 	// a link, to a folder the copy is already inside. The walk does not enter it; what a harness would load behind it

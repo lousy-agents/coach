@@ -17,6 +17,18 @@ const (
 	causeBackslash
 	// causeOutsideAndMarks is punctuation after the path of a file outside the repository, where doctor does not look.
 	causeOutsideAndMarks
+	// causeTextAfter is text, such as a mark of Chinese or a quote, right after the path of a file that is there.
+	causeTextAfter
+	// causeFromRoot is a path that is a file's from the root and not from the folder Claude Code reads it from, and
+	// causeFromRootAndMarks one with punctuation or text after it.
+	causeFromRoot
+	causeFromRootAndMarks
+	// causeIgnored is a missing file that git ignores, and causeIgnoredAndMarks one with punctuation after the path.
+	causeIgnored
+	causeIgnoredAndMarks
+	// causeInSubmodule is a missing file in a git submodule that is not checked out, and causeInSubmoduleAndMarks one with punctuation after the path.
+	causeInSubmodule
+	causeInSubmoduleAndMarks
 	// causeMissingAndNoText is an extension that would keep Claude Code from loading the file, which is not there either.
 	causeMissingAndNoText
 )
@@ -36,6 +48,9 @@ const (
 // isEdge when the token is not an import after all: one that names nothing Claude Code would load, and that is hidden or
 // reads as something else.
 func (w *walker) importEdgeOf(reach importReach, token importToken) (edge importEdge, isEdge, ok bool) {
+	if token.isGlued {
+		return w.gluedEdge(reach, token)
+	}
 	dir := folderOf(reach.real)
 	resolved, cause, ok := w.importTokenTarget(dir, token)
 	if !ok {
@@ -44,7 +59,7 @@ func (w *walker) importEdgeOf(reach importReach, token importToken) (edge import
 	edge = importEdge{
 		fact: Edge{
 			From:   reach.path,
-			Range:  Range{StartLine: token.line, EndLine: token.line, StartColumn: token.column, EndColumn: token.column + token.length},
+			Range:  token.rangeOf(token.length),
 			Type:   edgeTypeHardImport,
 			Target: cutRepositoryText([]byte(token.target)),
 			To:     resolved.real,
@@ -64,7 +79,7 @@ func (w *walker) importEdgeOf(reach importReach, token importToken) (edge import
 	}
 	switch resolved.status {
 	case EdgeMissingTarget:
-		return w.missingEdge(dir, token, edge)
+		return w.missingEdge(dir, token, edge, resolved)
 	case EdgeNotText:
 		isEdge = !token.hidden
 	case EdgeNotRegular:
@@ -129,5 +144,5 @@ func loadsNothing(target string, status EdgeStatus) bool {
 // neverLoads reports a target Claude Code would not load at any depth, or that lies outside the tree, where the run
 // cannot know.
 func neverLoads(status EdgeStatus) bool {
-	return isExternalStatus(status) || status == EdgeNotRegular || status == EdgeNotText || status == EdgeExcluded
+	return isExternalStatus(status) || status == EdgeNotRegular || status == EdgeNotText || status == EdgeExcluded || status == EdgeGlued
 }

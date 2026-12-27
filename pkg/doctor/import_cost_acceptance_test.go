@@ -42,6 +42,8 @@ var hostileImports = map[string]func(n int) string{
 	"labels":                                                 func(n int) string { return "[a]: b\n\n@a " + strings.Repeat("[a][", n) },
 	"tokens":                                                 func(n int) string { return strings.Repeat("@a ", n) },
 	"tokens with a backslash":                                func(n int) string { return strings.Repeat(`@a\`, n) },
+	"paths right after a character, in one word":             func(n int) string { return strings.Repeat("。@a.md", n) },
+	"@s right after a character":                             func(n int) string { return strings.Repeat("。@", n) },
 	"tokens in a list item":                                  func(n int) string { return "- " + strings.Repeat("`@a` ", n) },
 	"one long token of backslashes":                          func(n int) string { return "@a" + strings.Repeat(`\a`, n) },
 	"one long token of punctuation":                          func(n int) string { return "@a" + strings.Repeat(`.`, n) },

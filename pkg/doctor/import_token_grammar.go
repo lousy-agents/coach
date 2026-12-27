@@ -31,14 +31,19 @@ func (s *importScan) add(prose markdownProse, span tokenSpan) {
 			end, token.uncut = span.toEnd, keptPath(whole)
 		}
 	}
-	start := prose.inFile(span.start)
+	s.keep(s.placed(token, prose, span.start, end))
+}
+
+// placed returns token, which is prose.text[from:end], with where it stands in the file and what is written there.
+func (s *importScan) placed(token importToken, prose markdownProse, from, end int) importToken {
+	start := prose.inFile(from)
 	written := s.text[start : prose.inFile(end-1)+1]
 	token.length, token.written = len(written), bytes.Clone(written[:quotedLength(len(written))])
 	token.line, token.column = s.positionOf(start)
 	if token.line == 1 {
 		token.column -= len(s.text) - len(withoutBOM(s.text))
 	}
-	s.keep(token)
+	return token
 }
 
 // goesOnPastBackslash reports whether whole, a token's path as it would be if a backslash did not end it, clearly is one
@@ -76,6 +81,7 @@ func (t *importToken) readTarget(path []byte) {
 	t.meaning = meaningOfMissing(name)
 	t.tooLong = len(target) > maxImportTargetBytes
 	t.target = keptPath(target)
+	t.starts = pathStarts(path, false)
 }
 
 // withoutMDMarks returns path without the punctuation after a name that ends in .md, which Claude Code leaves out.

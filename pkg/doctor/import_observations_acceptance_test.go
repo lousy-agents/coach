@@ -38,6 +38,33 @@ var _ = Describe("which files an instruction file imports, as Claude Code 2.1.35
 		})
 	}
 
+	// What the report does not say yet, or never will, of a file that is there and that Claude Code does not load.
+	unsaid := map[string]string{
+		"ビルドは @Makefile。\n":                "a mark after a name with no extension (#1468)",
+		"@docs/x.md's rules\n":             "letters after an apostrophe (#1468)",
+		"详见 `@docs/x.md`。\n":               "code",
+		"\"`@docs/x.md`\"\n":               "code",
+		"- 详见 ` @docs/x.md。`\n":            "code",
+		"详见 [规则](@docs/x.md)。\n":           "a link's address",
+		"&quot;@docs/x.md&quot;\n":         "a quote written as &quot;",
+		"see &quot;the @docs/x.md&quot;\n": "a quote written as &quot;",
+	}
+
+	for _, row := range observed.Texts {
+		if row.About != "text that touches a path" || len(row.Loaded) > 0 {
+			continue
+		}
+		It(fmt.Sprintf("says so where text that touches a path keeps it from loading (#1487): %q", row.Text), func() {
+			said := subjectsOf(runOnce(doctor.Input{FS: row.tree()}), malformedImport)
+
+			if unsaid[row.Text] != "" {
+				Expect(said).To(BeEmpty(), "this row has a finding now: take it off the list for "+unsaid[row.Text])
+				return
+			}
+			Expect(said).NotTo(BeEmpty())
+		})
+	}
+
 	for _, row := range observed.Trees {
 		It(row.About, func() {
 			got := row.imported(importedFiles(runOnce(doctor.Input{FS: row.tree()})))

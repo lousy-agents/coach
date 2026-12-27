@@ -2,7 +2,7 @@
 
 Doctor finds the `@path` imports in an instruction file where Claude Code finds them. Claude Code's [memory page](https://code.claude.com/docs/en/memory) describes the syntax in a few paragraphs, which leaves many cases open and, in one place, differs from what the program does. So doctor follows the program: Claude Code 2.1.358, observed on 2026-12-25. This page says how it was observed, what it does, and how to repeat that for a newer version. [Which files Claude Code loads by itself](claude-code-load-set.md) is the page about where these imports start, and [`spec.md`](spec.md#imports) has doctor's own rules, which follow from both.
 
-The rows are recorded in [`pkg/doctor/testdata/claude-code/imports-2.1.358.json`](../../pkg/doctor/testdata/claude-code/imports-2.1.358.json): 1,054 short instruction files, 26 whole trees and 269 file extensions, each with the files Claude Code loaded. A test holds doctor to every row. No test, and no CI job, runs Claude Code or needs it installed. Rows added on 2026-12-26 come from the same version.
+The rows are recorded in [`pkg/doctor/testdata/claude-code/imports-2.1.358.json`](../../pkg/doctor/testdata/claude-code/imports-2.1.358.json): 1,145 short instruction files, 26 whole trees and 269 file extensions, each with the files Claude Code loaded. A test holds doctor to every row. No test, and no CI job, runs Claude Code or needs it installed. Rows added on 2026-12-26 and 2026-12-27 come from the same version.
 
 ## How it was observed
 
@@ -33,7 +33,7 @@ To check a newer version, repeat these steps for the recorded rows, save the ans
 | In a tag's attribute, an `<https://…>` address, an image's text, a link's address or title, or a link definition | no, but see the next section |
 | On the line right below a link definition, `[docs]: https://…` | yes |
 | In [frontmatter](frontmatter-readers.md#where-the-frontmatter-is), which ends at the first `---` after it opens, even inside a line | no |
-| Right after a letter, `(`, `"` or another character that is not white space, as in `me@x.md` or `(@x.md)` | no |
+| Right after a letter, `(`, `"` or another character that is not white space, as in `me@x.md`, `(@x.md)` or `详见@x.md` | no |
 | Right after a mark of Markdown, such as the `**` of bold text or the end of a code span | yes |
 | After a backslash, `\@x.md` | no |
 
@@ -119,6 +119,7 @@ What follows a comment on the line where the comment ends, when the comment star
 | `@x.md\` at the end of a line, where the backslash breaks the line | `x.md` |
 | `@x.md,` and `@x.md.` and `@x.md)` | `x.md` |
 | `@x.md,@y.json` | nothing, because this is one name |
+| `@x.md。` and `@x.md"` and `@x.mdを読む` | nothing, because only white space ends a name |
 | `@Makefile,` and `@package.json.` | nothing, whether or not there is a file by either name |
 | `@nope/../x.md` | `x.md`, whether or not there is a folder `nope` |
 | `@d//x.md` and `@x.md/` | `d/x.md` and `x.md` |
@@ -155,6 +156,7 @@ All but the last have rows in the recorded file, and the test names them.
 | Tags, lists, quotes and code at random indentation | 2,690 | 5 |
 | Comparisons, bold text, link definitions, tags, and lists with tabs and wide markers, mixed at random | 3,817 | 12 |
 | Random texts of Markdown's pieces | 3,000 | 8 |
+| Chinese, Japanese and Korean sentences and quoted phrases, with paths that touch the text | 4,000 | 6 |
 
 Before the last fixes, a review by other people's texts measured the same on files closer to real ones: 21 of 11,000 real Markdown files with imports and tags added (0.2%), 49 of 10,439 composed files (0.5%) and 119 of 7,896 full of tags (1.5%) were read otherwise.
 
@@ -164,10 +166,12 @@ In these places Claude Code loads nothing for a file that is there, and doctor s
 
 | Text, with the file present | What doctor is to do |
 | --- | --- |
-| `@docs/a.md's` and `@docs/a.md。`: letters and marks other than those above become part of the name | Report it as it does `@package.json,` |
-| `@Makefile,` and `@Cargo.lock,`: a mark after a name with no extension, or with one that is also a word | To be decided |
+| `@docs/a.md's`: letters after an apostrophe become part of the name | Report it as it does `@package.json,` |
+| `@Makefile,`, `@Makefile。` and `@Cargo.lock,`: a mark after a name with no extension, or with one that is also a word | To be decided |
 | `@docs/a.md,@package.json`: two imports with no space between them are one name | To be decided |
 | `@src/app.ts:12`: so does a line number | Report it, without blocking |
 | `<rules>`, then `@docs/style.md` on the next line | Report it, without blocking, and say to put a blank line after the opening tag and before the closing one |
+
+It reports text of other scripts and quotes that touch a path, as in `详见 @docs/a.md。`, `see "the @docs/a.md"` and `(@docs/a.md)`, when the file is there, and `@docs/gone.md。` and `@docs/gone.mdを参照` when it is not ([#1487](https://github.com/lousy-agents/coach/issues/1487)).
 
 It will never report an import in a comment, which is the way to switch one off.

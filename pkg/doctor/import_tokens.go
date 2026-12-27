@@ -27,6 +27,10 @@ type importToken struct {
 	// unmarked is target without the punctuation after it, when there is any, and Claude Code then loads nothing for
 	// target, whatever it names. It leaves such punctuation out only after .md, and target then has none.
 	unmarked string
+	// starts are the shorter paths that the text may mean when no file has target. isGlued marks an @ right after a character
+	// that keeps Claude Code from reading an import there; then only starts say which path the text means.
+	starts  []pathStart
+	isGlued bool
 	// uncut is the path as it would be if the backslash that ends target did not end it, when that clearly is a path.
 	uncut string
 }
@@ -34,7 +38,12 @@ type importToken struct {
 // name is the path without the punctuation after it.
 func (t importToken) name() string { return cmp.Or(t.unmarked, t.target) }
 
-// importTokens is what one file holds: its tokens, at most maxTokens of them besides hidden ones, and whether it held
+// rangeOf places the first length bytes of the token.
+func (t importToken) rangeOf(length int) Range {
+	return Range{StartLine: t.line, EndLine: t.line, StartColumn: t.column, EndColumn: t.column + length}
+}
+
+// importTokens is what one file holds: its tokens, at most maxTokens of them besides hidden and glued ones, and whether it held
 // more.
 type importTokens struct {
 	tokens  []importToken
@@ -52,6 +61,7 @@ const maxImportTargetBytes = 4096
 func findImportTokens(text []byte, body int, maxTokens int, tick func() bool) importTokens {
 	scan := importScan{
 		lineCursor: newLineCursor(text), workMeter: workMeter{tick: tick}, labels: linkLabels{}, maxTokens: maxTokens,
+		glued: map[string]bool{},
 	}
 	if !mayHoldImport(text[body:]) {
 		scan.charge(len(text) - body)
@@ -81,7 +91,9 @@ type importScan struct {
 	// mentions counts the tokens found that are not hidden. Hidden ones are not counted toward maxTokens, since most name
 	// packages in a command and few are imports.
 	mentions int
-	found    importTokens
+	// glued holds the paths of the glued tokens kept, one for each.
+	glued map[string]bool
+	found importTokens
 }
 
 // importPassage is a paragraph or heading that may hold an import. Its text starts at from, past any link definitions.

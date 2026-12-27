@@ -14,10 +14,12 @@ func (w *walker) placeImports() {
 		switch hops := order.hops[w.imports.reached[edge.fromReal]]; {
 		case hops < 0:
 			w.noticeFailure(edge)
+		case edge.fact.Status == EdgeGlued && w.isLoaded(edge, order):
 		case !edge.hidden || hops < order.maxHops && w.isLoaded(edge, order):
 			placed = append(placed, w.placed(edge, order, hops))
 		}
 	}
+	placed = w.cutGlued(placed)
 	slices.SortStableFunc(placed, func(a, b importEdge) int { return cmp.Compare(a.fact.Hop, b.fact.Hop) })
 	w.imports.edges = placed
 	for _, edge := range placed {

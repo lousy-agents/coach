@@ -95,9 +95,13 @@ type walker struct {
 	// walkEnded is set when the walk ended early for an ended context or a broken FS.
 	walkEnded bool
 	// walkNotices is how many of notices the walk itself gave, and excludedLinks the links out of the tree that
-	// excuseExcludedLinks found.
+	// claudeMdExcludes names.
 	walkNotices   int
 	excludedLinks []string
+	// dead is where the walk and the copies met a link to nothing at an agent file's path, and danglingLinks what the checks
+	// make of each.
+	dead          deadLinks
+	danglingLinks []danglingLink
 	// classified holds the admitted files sorted and classified once the walk is done (walker.classification).
 	classified *fileClasses
 	// references is what the broken-reference rule builds.
@@ -133,6 +137,8 @@ func newWalker(ctx context.Context, fsys fs.FS, limits Limits, spec specData) *w
 		resolved: map[string]linkTarget{}, dirParts: map[dirPartKey]dirPart{}, copies: newCopyState(), paths: newPathNodes(),
 		contexts: newAgentContexts(spec), ignoreFiles: map[string]ignoreFile{}, opened: map[string]error{},
 		texts: map[string]agentText{}, fileNoticed: map[string]bool{}, agentReals: map[string]bool{}, importListings: map[string]NoticeReason{},
+		dead:          newDeadLinks(),
+		references:    referenceState{fates: map[string]missingFate{}, folders: map[string]missingFolder{}, submodules: newSubmodulePaths()},
 		applyTo:       patternFacts{limitName: "max_apply_to_bytes", limit: limits.MaxApplyToBytes},
 		rulePaths:     patternFacts{limitName: "max_rule_paths_bytes", limit: limits.MaxRulePathsBytes},
 		ignoreNoticed: map[string]bool{}, nextCheck: stepsBetweenChecks, folder: unknownFolder,

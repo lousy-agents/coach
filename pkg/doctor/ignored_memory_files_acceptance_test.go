@@ -139,7 +139,6 @@ var _ = Describe("Files that an agent loads by name and that git ignores (consen
 		},
 		Entry("a link out of the repository", fstest.MapFS{"CLAUDE.local.md": link("/home/me/notes.md")},
 			notice(doctor.NoticeSymlinkOutsideRoot, "CLAUDE.local.md", true, doctor.NoticeDetail{Reason: doctor.ReasonAbsolute, HarnessLoads: true})),
-		Entry("a link that leads nowhere", fstest.MapFS{".claude/rules": link("../gone")}, unresolved(".claude/rules", doctor.ReasonNotExist)),
 		Entry("a file whose name is not UTF-8 among the rules", fstest.MapFS{".claude/rules/\xff.md": file("")}, nonUTF8Folder(".claude/rules")),
 	)
 

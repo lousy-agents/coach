@@ -28,7 +28,7 @@ var _ = Describe("What doctor says of claudeMdExcludes in many small repositorie
 		random := rand.New(rand.NewPCG(1427, 26))
 		complete, incomplete := 0, 0
 		for range 1500 {
-			tree := someFiles(random, names, texts)
+			tree := someFiles(random, names, append([]string{"Text.\n", "", "@./gone.md\n", linkToNothing}, texts...))
 			listed := []string{patterns[random.IntN(len(patterns))], patterns[random.IntN(len(patterns))]}
 			unset := runOnce(doctor.Input{FS: tree})
 			settings := []func(...string) *fstest.MapFile{settingsWithMore, excludingSettings}[random.IntN(2)]

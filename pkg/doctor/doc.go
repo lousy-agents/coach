@@ -23,12 +23,12 @@
 //
 // # What it checks
 //
-// Each rule has a reference entry that says what it checks, why it matters and how to fix what it finds. Four rules are
+// Each rule has a reference entry that says what it checks, why it matters and how to fix what it finds. Five rules are
 // blocking, which means that they are meant to fail a build or stop an agent:
 //
-//   - [doctor/malformed-claude-import]: a Claude Code @import that loads nothing: the file does not exist, or a backslash
-//     or punctuation after the path keeps Claude Code from finding it. Blocking, except for a name that may be a package,
-//     a path alias or code.
+//   - [doctor/malformed-claude-import]: a Claude Code @import that loads nothing: the file does not exist, or the way
+//     its path is written, or the text around it, keeps Claude Code from finding it. Blocking, except for a name that may
+//     be a package, a path alias or code, a missing file that git ignores, and an @ right after another character.
 //   - [doctor/unread-claude-import]: an @import of a folder, of a file that Claude Code does not load as text, or of one
 //     that is too large or cannot be read.
 //   - [doctor/external-claude-import]: an @import of a file outside the repository.
@@ -38,6 +38,8 @@
 //   - [doctor/broken-claude-mention]: an @ mention in a Claude Code command or skill that loads nothing: no file
 //     has the path, or the way it is written keeps Claude Code from finding the file. Blocking, except for a file that is
 //     nowhere, since the text may mean to create it, and for text around the mention that keeps Claude Code from it.
+//   - [doctor/dangling-agent-link]: an instruction file, a skill, a settings file or another file or folder that an agent
+//     loads by its name is a symbolic link to nothing. Blocking, except for one whose loss depends on more than the link.
 //   - [doctor/missing-claude-md]: the repository uses Claude Code and gives it no instructions.
 //   - [doctor/missing-copilot-instructions]: the repository uses GitHub Copilot and has no
 //     .github/copilot-instructions.md.
@@ -139,6 +141,7 @@
 // [doctor/too-deep-claude-import]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/too-deep-claude-import.md
 // [doctor/shadowed-claude-import]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/shadowed-claude-import.md
 // [doctor/broken-claude-mention]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/broken-claude-mention.md
+// [doctor/dangling-agent-link]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/dangling-agent-link.md
 // [doctor/missing-claude-md]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/missing-claude-md.md
 // [doctor/missing-copilot-instructions]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/missing-copilot-instructions.md
 // [doctor/missing-agents-md]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/missing-agents-md.md

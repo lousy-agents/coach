@@ -3,6 +3,8 @@ package doctor_test
 import (
 	"fmt"
 	"io/fs"
+	"maps"
+	"path"
 	"testing/fstest"
 
 	"github.com/lousy-agents/coach/pkg/doctor"
@@ -122,7 +124,7 @@ var _ = Describe("doctor.Run makes no cut a copy that knows its chain would not,
 		},
 		Entry("random large tree 914", randomLinkedTree(914, largeRandomTree), randomLimits(914)),
 		Entry("random large tree 2724", withoutLinksOutside(randomLinkedTree(2724, largeRandomTree)), randomLimits(2724)),
-		Entry("random large tree 4124, a false max_depth cut on 6679964", withoutLinksOutside(randomLinkedTree(4124, largeRandomTree)), randomLimits(4124)),
+		Entry("random large tree 4124, a false max_depth cut on 6679964", withoutSkillFiles(withoutLinksOutside(randomLinkedTree(4124, largeRandomTree))), randomLimits(4124)),
 	)
 })
 
@@ -137,5 +139,13 @@ func withoutLinksOutside(tree fstest.MapFS) fstest.MapFS {
 			kept[name] = f
 		}
 	}
+	return kept
+}
+
+// withoutSkillFiles returns tree without its SKILL.md files. One that is a nested skill only at a path that goes through a
+// folder twice makes a copy follow links that the reference does not, for the same reason.
+func withoutSkillFiles(tree fstest.MapFS) fstest.MapFS {
+	kept := maps.Clone(tree)
+	maps.DeleteFunc(kept, func(name string, _ *fstest.MapFile) bool { return path.Base(name) == "SKILL.md" })
 	return kept
 }

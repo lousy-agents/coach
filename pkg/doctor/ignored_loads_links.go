@@ -11,7 +11,7 @@ func (w *walker) lookAtIgnoredLink(entry ignoredEntry) {
 	case target.outside != "":
 		w.outsideLink(entry.path, target.outside)
 	case target.reason != "":
-		w.unresolvedLink(entry.path, target.reason)
+		w.unresolvedLink(entry.path, entry.real, target.reason)
 	case target.mode.IsDir():
 		w.followIgnoredLink(entry, target.real)
 	default:

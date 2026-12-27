@@ -11,10 +11,11 @@ var _ = Describe("the agent context a copy through a link asks about once per fo
 		"docs", "docs/x", "a/b/c", ".claude", ".claude/skills", ".claude/skills/s", ".claude/skills/s/deep",
 		".claude/rules", ".claude/rules/sub", ".github", ".github/instructions", ".github/instructions/x", ".agents",
 		".agents/skills/x", "pkg/.claude", "pkg/.claude/rules", "pkg/.claude/rules/sub", "pkg/.claude/other",
+		"pkg/.claude/skills", "pkg/.claude/skills/pdf", "pkg/.claude/skills/pdf/parts", "pkg/.claude/skills/.claude", "pkg/.claude/skills/.claude/rules", ".claude/skills/s/.claude/skills",
 		".codex", ".codex/x", ".pi/skills", "packages/a", "tests", "x/.claude/rules/y",
 	}
 	names := []string{
-		"AGENTS.md", "CLAUDE.md", "SKILL.md", "notes.txt", "x.md", "a.instructions.md", "README.md", "rules",
+		"AGENTS.md", "CLAUDE.md", "SKILL.md", "notes.txt", "skills", "pdf", "x.md", "a.instructions.md", "README.md", "rules",
 		".claude", "settings.json", "GEMINI.md", "AGENTS.override.md", "copilot-instructions.md",
 	}
 

@@ -21,6 +21,8 @@ type importTarget struct {
 	missing string
 	// nameTooLong marks an unreadable target that an FS refused because of a name's length; missing is set for it too.
 	nameTooLong bool
+	// links are the real paths of the symbolic links along the way, in the order they were followed.
+	links []string
 }
 
 // resolveImportTarget resolves target, an import's unescaped path, from dir, the real folder of the file that holds
@@ -50,6 +52,7 @@ func (w *walker) resolveImportTarget(dir, target string) (importTarget, bool) {
 		return importTarget{}, false
 	}
 	found := importTargetOf(r.answer, r.hops > 0)
+	found.links = r.followed
 	switch {
 	case r.failed == "":
 	case found.status == EdgeUnreadable:

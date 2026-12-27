@@ -1,0 +1,34 @@
+{
+  "description": "Three links that lead to nothing here and may lead to something in another checkout of the same commit do not block: git ignores what CLAUDE.md leads to, git ignores the rule mine.md itself, and AGENTS.md leads into a submodule that is not checked out (consensus panel round 32, Q1; #1392).",
+  "min_spec_version": "0.14.0",
+  "requires": [
+    "symlinks"
+  ],
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".gitignore",
+      "content": "/local.md\n.claude/rules/mine.md\n"
+    },
+    {
+      "path": ".gitmodules",
+      "content": "[submodule \"rules\"]\n\tpath = vendor/rules\n\turl = https://example.com/rules.git\n"
+    }
+  ],
+  "links": [
+    {
+      "path": "CLAUDE.md",
+      "target": "local.md"
+    },
+    {
+      "path": ".claude/rules/mine.md",
+      "target": "gone.md"
+    },
+    {
+      "path": "AGENTS.md",
+      "target": "vendor/rules/AGENTS.md"
+    }
+  ]
+}

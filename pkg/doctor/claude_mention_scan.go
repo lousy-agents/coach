@@ -58,16 +58,10 @@ func (s *mentionScan) tokenAt(at, body int) (mentionToken, bool) {
 	case s.quotes.isInPath():
 	case starts:
 		return s.plain(at)
-	case mayGlue(before):
+	case mayGlue(s.text[body:at]):
 		return s.glued(at)
 	}
 	return mentionToken{}, false
-}
-
-// mayGlue reports a character that people put right before a mention, such as a bracket, a quote or emphasis, or a letter
-// of a script that has no spaces between words.
-func mayGlue(before rune) bool {
-	return before >= utf8.RuneSelf || bytes.IndexByte([]byte("([{<>\"'*_~|,;:"), byte(before)) >= 0
 }
 
 // quoted reads a path in double quotes, which may hold spaces and lines.
