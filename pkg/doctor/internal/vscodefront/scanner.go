@@ -7,6 +7,8 @@ type scanner struct {
 	text []byte
 	tick func() bool
 	pos  int
+	// ticked is the place up to which mayGoOn has counted the text.
+	ticked int
 	// lineStart is where the line at hand starts; inLine is false until something of it was read.
 	lineStart int
 	inLine    bool
@@ -65,8 +67,22 @@ func (s *scanner) isBlankAt(offset int) bool {
 	return bytes.IndexByte([]byte(" \t\r\n"), s.text[offset]) >= 0
 }
 
+// mayGoOn calls tick once workPerTick bytes have been read since it last did, however few characters or lines they are,
+// and goes to the end of the text when tick returns false.
+func (s *scanner) mayGoOn() bool {
+	if s.pos-s.ticked < workPerTick {
+		return true
+	}
+	s.ticked = s.pos
+	if s.tick() {
+		return true
+	}
+	s.pos = len(s.text)
+	return false
+}
+
 func (s *scanner) skipSpaces() {
-	for s.pos < len(s.text) && (s.text[s.pos] == ' ' || s.text[s.pos] == '\t') {
+	for s.pos < len(s.text) && (s.text[s.pos] == ' ' || s.text[s.pos] == '\t') && s.mayGoOn() {
 		s.pos++
 	}
 }
