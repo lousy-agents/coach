@@ -62,3 +62,12 @@ func onChain(chain []string, target string) bool {
 func onCopyChain(chain []string, target string) bool {
 	return slices.Contains(chain, target)
 }
+
+// noteCopiesCut says that what lies behind the link at path was left out by max_link_copies, unless the run said of another
+// link that the copies end there.
+func (w *walker) noteCopiesCut(path string) {
+	isSaid := slices.ContainsFunc(w.notices, func(given Notice) bool { return given.Detail.Limit == "max_link_copies" })
+	if !isSaid {
+		w.notice(NoticeLimitReached, path, NoticeDetail{Limit: "max_link_copies", Value: int64(w.limits.MaxLinkCopies)})
+	}
+}

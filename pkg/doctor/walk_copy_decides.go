@@ -25,10 +25,13 @@ func (w *walker) copiedChild(view folderView, e orderedEntry) (folderView, bool)
 // decidesCopy reports an entry that by itself makes a copy of view's folder worth making: an agent file at the copy's
 // path, or what a copy would report there as leaving a check undecided.
 // What leaves a check undecided wherever the folder is, such as a link whose text cannot be read, counts only in a
-// folder the walk never listed, because the walk reported it at its own path (review round 3, R3-M1).
+// folder the walk never listed, because the walk reported it at its own path (review round 3, R3-M1). A link to the root
+// counts, although no copy enters it, since agents look behind it.
 func (w *walker) decidesCopy(view folderView, walked bool, e orderedEntry) bool {
 	path := view.ctx + "/" + e.name
 	switch e.kind {
+	case entryDirLink:
+		return e.target.real == "." && w.spec.mayHoldAgentFiles(path, shapeLink)
 	case entryFile, entrySpecial:
 		return w.spec.isAgentFile(path)
 	case entryOutside:

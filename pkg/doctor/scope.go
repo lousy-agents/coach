@@ -26,10 +26,18 @@ type runScope struct {
 	open             openRules
 	// missing is set when nothing is at one of paths.
 	missing bool
-	// dead holds where each link that leads to nothing is read, by the path that the run met it at, and namedDead is set when
-	// one of them is at one of paths or above it.
-	dead      map[string]string
-	namedDead bool
+	// lost holds each link that leads to no file of the repository, by the path that the run met it at, and namedLost is set
+	// when one is at one of paths or above it. lostBehind holds, by where each is read, those that lead to nothing and end the
+	// way to one of paths behind a link back up, and passed the links to folders on such a way.
+	lost               map[string]lostLink
+	namedLost          bool
+	lostBehind, passed map[string]bool
+}
+
+// lostLink is a link read at real that leads to nothing, out of the repository or, unread, nobody knows where.
+type lostLink struct {
+	real   string
+	isDead bool
 }
 
 func newRunScope(paths []string) *runScope {
@@ -44,7 +52,7 @@ func newRunScope(paths []string) *runScope {
 	return &runScope{
 		paths: append([]string{}, sorted...), asked: asked, named: map[string]bool{}, reals: map[string]bool{},
 		folders: map[string]scopeFolder{}, looked: map[string]bool{}, holderAt: map[string]int{},
-		listed: map[string]bool{}, commands: map[string]bool{}, skillCommands: map[string][]walkedFile{}, dead: map[string]string{},
+		listed: map[string]bool{}, commands: map[string]bool{}, skillCommands: map[string][]walkedFile{}, lost: map[string]lostLink{}, lostBehind: map[string]bool{}, passed: map[string]bool{},
 	}
 }
 

@@ -17,27 +17,28 @@ var _ = Describe("A link to nothing in a folder that agents share through links 
 		finding := report.Findings[0]
 		Expect(verdictOf(finding)).To(Equal(blocksLink))
 		Expect([]string{finding.Path, finding.Subject.Text}).To(Equal([]string{".github/hooks/x.json", ".github/hooks/x.json"}))
-		Expect(finding.Problem).To(Equal(linkLoses("GitHub Copilot", "hooks")))
+		Expect(finding.Problem).To(Equal(copilotHooksLost))
 		Expect(finding.RelatedLocations).To(Equal([]doctor.Location{{Path: ".claude/rules/hooks/x.json"}}))
 		Expect(report.Complete).To(BeTrue())
 	})
 
-	It("blocks at a later path where the first is one that Claude Code does not look at (M8)", func() {
-		report := runOnce(doctor.Input{FS: withInstructions(fstest.MapFS{"skills/office/pdf/SKILL.md": link("../../../gone.md"), ".claude/skills": link("../skills"), ".github/skills": link("../skills")})})
+	It("blocks at a later path where the first is one below another skill, at which no agent looks (M8)", func() {
+		report := runOnce(doctor.Input{FS: withInstructions(fstest.MapFS{"skills/office/pdf/SKILL.md": link("../../../gone.md"), ".github/skills": link("../skills"), ".agents/skills/a": link("../../skills/office"), ".agents/skills/SKILL.md": file("Text.\n")})})
 
 		Expect(report.Findings).To(HaveLen(1))
 		Expect(verdictOf(report.Findings[0])).To(Equal(blocksLink))
 		Expect(report.Findings[0].Path).To(Equal(".github/skills/office/pdf/SKILL.md"))
 		Expect(report.Complete).To(BeTrue())
-		Expect(report.Findings[0].RelatedLocations).To(BeEmpty())
+		Expect(report.Findings[0].RelatedLocations).To(Equal([]doctor.Location{{Path: ".agents/skills/a/pdf/SKILL.md"}}))
 	})
 
-	It("stays incomplete where it only warns at one path and the rule does not know another", func() {
-		report := runOnce(doctor.Input{FS: withInstructions(fstest.MapFS{"shared/notes": link("gone"), ".claude/rules/hooks": link("../../shared"), ".claude/skills/office": link("../../shared")})})
+	It("only warns, once, where it warns at each of its paths", func() {
+		report := runOnce(doctor.Input{FS: withInstructions(fstest.MapFS{"shared/notes.txt": link("gone"), ".claude/rules/hooks": link("../../shared"), ".claude/skills/office": link("../../shared")})})
 
 		Expect(report.Findings).To(HaveLen(1))
 		Expect(report.Findings[0].Blocking).To(BeFalse())
-		Expect(report.Complete).To(BeFalse())
+		Expect(report.Findings[0].RelatedLocations).To(HaveLen(1))
+		Expect(report.Complete).To(BeTrue())
 	})
 
 	DescribeTable("looks at it by each path also where something else in the folder gets a notice after it", func(after *fstest.MapFile) {
@@ -76,11 +77,11 @@ var _ = Describe("A link to nothing in a folder that agents share through links 
 		Expect(report.Findings[0].Path).To(Equal("packages/web/.claude/skills/pdf/SKILL.md"))
 	})
 
-	It("leaves the run incomplete at a skill's folder that leads to nothing there, as it does with no link above it (M9)", func() {
+	It("blocks at a skill's folder that leads to nothing there, as it does with no link above it (M9; #1496)", func() {
 		report := runOnce(doctor.Input{FS: withInstructions(fstest.MapFS{"skills/pdf": link("../gone"), "packages/web/.claude/skills": link("../../../skills")})})
 
-		expectNoFindings(report)
-		Expect(report.Notices).To(ContainElement(unresolved("packages/web/.claude/skills/pdf", doctor.ReasonNotExist)))
-		Expect(report.Complete).To(BeFalse())
+		Expect(subjectsOf(report, danglingAgentLink)).To(Equal([]string{"packages/web/.claude/skills/pdf"}))
+		Expect(verdictOf(report.Findings[0])).To(Equal(blocksLink))
+		Expect(report.Complete).To(BeTrue())
 	})
 })

@@ -71,6 +71,8 @@ Claude Code follows a link in `.claude` that leads back to a folder it lies in, 
 - With `.claude -> ..`, the folder's `CLAUDE.md` is `.claude/CLAUDE.md` too. It counts by that path, so it is loaded even when `claudeMdExcludes` names the first path. The folder's `rules/` are rules.
 - With `.claude/rules -> ..`, every `.md` file in the repository is a rule.
 - With `.claude/skills/pdf -> ../..`, the `SKILL.md` in the repository's root is the skill `pdf`. With `.claude/commands -> .`, every `.md` file in `.claude` is a command.
+- It goes on through the links it finds there. With `.claude/commands/up -> ../..` and `docs -> guides`, `guides/x.md` is the command `/up:docs:x`.
+- A link there that leads out of the repository is followed without asking, for a command, a skill or a subagent. For a rule Claude Code asks first.
 
 Doctor finds the same files, but none that git ignores.
 
@@ -81,11 +83,24 @@ Doctor finds the same files, but none that git ignores.
 | `.claude/commands/a/b/x.md` | the command `/a:b:x` |
 | `.claude/commands/x/SKILL.md` | the command `/x`. The other files in its folder are no commands; those in folders below are |
 | `.claude/skills/pdf/SKILL.md` | the skill `pdf` |
+| `.claude/skills/pdf`, `.claude/skills/pdf.md` or `.claude/skills/.pdf`, a link to a folder that has a `SKILL.md` | the skill of that name |
+| `.claude/skills/team`, a link to a folder that holds folders of skills | nothing |
 | `pkg/.claude/skills/pdf/SKILL.md` | the skill `pdf`, once Claude works on a file in `pkg` |
 | `.claude/skills/SKILL.md`, `.claude/skills/pdf.md`, `.claude/skills/office/pdf/SKILL.md`, `.claude/skills/pdf/skill.md` | nothing |
-| `pkg/.claude/commands/x.md` | nothing, for a session that starts in the repository's root |
+| `pkg/.claude/commands/x.md`, `pkg/.claude/agents/x.md` | nothing, for a session that starts in the repository's root |
 
 Unlike a `CLAUDE.md` or a rule, a command or skill that git ignores is not looked for by doctor. When git ignores the `.claude` folder, a notice says that the folder is left out, and nothing is said about the commands and skills in it.
+
+## Hooks
+
+Claude Code runs the command of a hook in `.claude/settings.json` as it stands. When that names a script that is not there, or one that is a link to nothing, the hook stops nothing: a `PreToolUse` hook that was to block a tool lets it run, and nothing is said. Doctor takes the paths in `.claude` that such a command names for files that the hook uses, also after `$CLAUDE_PROJECT_DIR/` or `${CLAUDE_PROJECT_DIR:-$(pwd)}/`, in quotes or in `args`. A path in another folder does not count, such as `~/.claude/x`, `${CLAUDE_PLUGIN_ROOT}/.claude/x` or `/home/$USER/.claude/x`.
+
+It does not follow the command any further. So it takes a file that the command only names, as `echo` or `chmod` does, for used. That includes one that the command writes to, makes or looks for, since a link to nothing can stop the rest: a shell does not run `guard.sh > .claude/log` when it cannot open the log. Doctor does not see a file that the command reaches by `cd .claude/hooks && ./guard.sh`, by a variable that holds a part of the path, by a default such as `${GUARD:-.claude/hooks/guard.sh}`, by a pattern such as `.claude/hooks/*.sh` or `.claude/hooks/{a,b}.sh`, or by a path outside `.claude`. It does not read the hooks in `.claude/settings.local.json` or in the frontmatter of a skill either.
+
+Claude Code leaves out an entry in `hooks` that is not in a form it knows, and runs the others (observed on 2026-12-27):
+
+- **Left out alone:** an event, a group or a hook of another form, such as a hook in place of a group or a `$comment`; a group whose `matcher` is no text; and a hook with no `command`, or with a field in another form, such as `"timeout": "30"`.
+- **No hook in the file runs:** `disableAllHooks` with any value but `false`; `hooks` that is no object; a file that is not one JSON object; and a value of another kind in some other settings, such as `"permissions": "x"`. Doctor knows all of these but the last.
 
 ## Mentions in commands and skills
 

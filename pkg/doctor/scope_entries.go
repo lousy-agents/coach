@@ -67,11 +67,12 @@ func (w *walker) behindScopeLink(folder scopeFolder, path string, entry scopeEnt
 	}
 	target, ok := w.resolve(entry.real)
 	switch {
-	case !ok:
+	case !ok || w.scope.lost[path].real != "":
 	case target.outside != "":
+		w.scope.lost[path] = lostLink{real: entry.real}
 		w.outsideLink(path, target.outside)
 	case target.reason != "":
-		w.noteScopeDead(path, entry.real, target.reason)
+		w.scope.lost[path] = lostLink{real: entry.real, isDead: isDangling(target.reason)}
 		w.unresolvedLink(path, entry.real, target.reason)
 	case target.mode.IsDir() && leadsBack(folder, target.real):
 		w.recordCycle(entry.real, path)

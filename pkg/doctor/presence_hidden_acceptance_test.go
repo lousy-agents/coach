@@ -75,6 +75,13 @@ var _ = Describe("What doctor could not look at silences only a presence rule wh
 		Expect(given(runOnce(doctor.Input{FS: tree}))).To(Equal([]string{missingAgents}), "a .github folder may hold a CLAUDE.md as well")
 	})
 
+	It("silences no rule for a link that leads nowhere at Codex's settings, which hides no file", func() {
+		report := runOnce(doctor.Input{FS: allInUse(fstest.MapFS{".codex/config.toml": link("gone.toml")})})
+
+		Expect(given(report)).To(Equal([]string{danglingAgentLink, missingAgents, missingClaude, missingCopilot}))
+		Expect(report.Complete).To(BeTrue())
+	})
+
 	DescribeTable("anything else that hides a file",
 		func(fsys fs.FS, limits doctor.Limits, want ...string) {
 			report := runOnce(doctor.Input{FS: fsys, Limits: limits})
@@ -91,7 +98,6 @@ var _ = Describe("What doctor could not look at silences only a presence rule wh
 		Entry("the root, whose listing holds a name that is no name", extraEntriesFS{MapFS: allInUse(nil), extra: []fs.DirEntry{namedEntry("a/b")}}, doctor.Limits{}),
 		Entry("a .gitignore that cannot be read, which may bring back a file below it", failingPathsFS{tree: allInUse(fstest.MapFS{"pkg/.gitignore": file("")}), failing: denied("open:pkg/.gitignore")}, doctor.Limits{}, missingAgents, missingCopilot),
 		Entry("a CLAUDE.md that is a named pipe", allInUse(fstest.MapFS{"CLAUDE.md": {Mode: fs.ModeNamedPipe}}), doctor.Limits{}, missingAgents, missingCopilot),
-		Entry("a link that leads nowhere at Codex's settings", allInUse(fstest.MapFS{".codex/config.toml": link("gone.toml")}), doctor.Limits{}, missingAgents, missingClaude, missingCopilot),
 	)
 
 	It("silences every rule once the run is cancelled during the walk, which may have come to the file next", func() {

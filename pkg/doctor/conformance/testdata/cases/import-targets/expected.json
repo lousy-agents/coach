@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.16.0",
+  "spec_version": "0.17.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -20,7 +20,7 @@
   "findings": [
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 7,
+      "rule_version": 8,
       "id": "doctor/malformed-claude-import:CLAUDE.md:5:1",
       "fingerprint": "5147f55b31738e3384a8f7a59155b93a",
       "severity": "high",
@@ -48,7 +48,7 @@
     },
     {
       "rule_id": "doctor/external-claude-import",
-      "rule_version": 6,
+      "rule_version": 7,
       "id": "doctor/external-claude-import:CLAUDE.md:1:1",
       "fingerprint": "98d33dce83776acf4e3d441e50218f78",
       "severity": "medium",
@@ -76,7 +76,7 @@
     },
     {
       "rule_id": "doctor/external-claude-import",
-      "rule_version": 6,
+      "rule_version": 7,
       "id": "doctor/external-claude-import:CLAUDE.md:2:1",
       "fingerprint": "52031d045595ce2214d130518474fb8c",
       "severity": "medium",
@@ -104,7 +104,7 @@
     },
     {
       "rule_id": "doctor/external-claude-import",
-      "rule_version": 6,
+      "rule_version": 7,
       "id": "doctor/external-claude-import:CLAUDE.md:3:1",
       "fingerprint": "beabca11a4c95bce97d2d7860f1f470c",
       "severity": "medium",
@@ -132,7 +132,7 @@
     },
     {
       "rule_id": "doctor/unread-claude-import",
-      "rule_version": 7,
+      "rule_version": 8,
       "id": "doctor/unread-claude-import:CLAUDE.md:4:1",
       "fingerprint": "a8b84ca63c65ff52fe1d5ad7fbe17424",
       "severity": "medium",

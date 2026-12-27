@@ -1,0 +1,417 @@
+{
+  "spec_version": "0.17.0",
+  "tool": {
+    "name": "doctor",
+    "version": "0.1.0"
+  },
+  "complete": true,
+  "incomplete_causes": [],
+  "scope": {
+    "mode": "full",
+    "paths": [],
+    "rules_skipped": [],
+    "full_scan_advised": false
+  },
+  "findings": [
+    {
+      "rule_id": "doctor/dangling-agent-link",
+      "rule_version": 2,
+      "id": "doctor/dangling-agent-link:.claude/settings.json:0:0",
+      "fingerprint": "c99d983a32d860821b4a25da98f91f87",
+      "severity": "high",
+      "blocking": true,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": ".claude/settings.json",
+      "subject": {
+        "text": ".claude/settings.json",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "",
+        "truncated": false
+      },
+      "problem": "This is a symbolic link that leads to nothing, so Claude Code loads no permissions, hooks or other settings from it and says nothing. What its deny rules and hooks were to stop is then not stopped.",
+      "remediation": "Make the link lead to what it was meant for, or put that in the link's place. If it is gone for good, remove the link. Do not create an empty file only to clear this finding.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/dangling-agent-link",
+      "rule_version": 2,
+      "id": "doctor/dangling-agent-link:.claude/settings.local.json:0:0",
+      "fingerprint": "4ebe7bb2e38aa8cefe3d487bc22c76f1",
+      "severity": "high",
+      "blocking": true,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": ".claude/settings.local.json",
+      "subject": {
+        "text": ".claude/settings.local.json",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "",
+        "truncated": false
+      },
+      "problem": "This is a symbolic link that leads to nothing, so Claude Code loads no permissions, hooks or other settings from it and says nothing. What its deny rules and hooks were to stop is then not stopped.",
+      "remediation": "Make the link lead to what it was meant for, or put that in the link's place. If it is gone for good, remove the link. Do not create an empty file only to clear this finding.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/dangling-agent-link",
+      "rule_version": 2,
+      "id": "doctor/dangling-agent-link:.codex/config.toml:0:0",
+      "fingerprint": "e642f1d97ca9993359d544b1cbc666ea",
+      "severity": "high",
+      "blocking": true,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": ".codex/config.toml",
+      "subject": {
+        "text": ".codex/config.toml",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "",
+        "truncated": false
+      },
+      "problem": "This is a symbolic link that leads to nothing, so OpenAI Codex loads no settings from it and says nothing.",
+      "remediation": "Make the link lead to what it was meant for, or put that in the link's place. If it is gone for good, remove the link. Do not create an empty file only to clear this finding.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/dangling-agent-link",
+      "rule_version": 2,
+      "id": "doctor/dangling-agent-link:.gemini/settings.json:0:0",
+      "fingerprint": "d1e34f3ebc7febe7de7dcc322bb5c115",
+      "severity": "high",
+      "blocking": true,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": ".gemini/settings.json",
+      "subject": {
+        "text": ".gemini/settings.json",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "",
+        "truncated": false
+      },
+      "problem": "This is a symbolic link that leads to nothing, so Gemini CLI loads no settings from it and says nothing.",
+      "remediation": "Make the link lead to what it was meant for, or put that in the link's place. If it is gone for good, remove the link. Do not create an empty file only to clear this finding.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/dangling-agent-link",
+      "rule_version": 2,
+      "id": "doctor/dangling-agent-link:.pi/settings.json:0:0",
+      "fingerprint": "47e972090392bb6e4ce132b7b3164f30",
+      "severity": "high",
+      "blocking": true,
+      "confidence": "high",
+      "basis": "deterministic",
+      "path": ".pi/settings.json",
+      "subject": {
+        "text": ".pi/settings.json",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "",
+        "truncated": false
+      },
+      "problem": "This is a symbolic link that leads to nothing, so Pi loads no settings from it and says nothing.",
+      "remediation": "Make the link lead to what it was meant for, or put that in the link's place. If it is gone for good, remove the link. Do not create an empty file only to clear this finding.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/dangling-agent-link",
+      "rule_version": 2,
+      "id": "doctor/dangling-agent-link:.codex-plugin/plugin.json:0:0",
+      "fingerprint": "ef89c6d8076e642d988fcc6b2143f885",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "medium",
+      "basis": "heuristic",
+      "path": ".codex-plugin/plugin.json",
+      "subject": {
+        "text": ".codex-plugin/plugin.json",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "",
+        "truncated": false
+      },
+      "problem": "This is a symbolic link that leads to nothing, so OpenAI Codex loads no plugin from it and says nothing. That matters only to someone who installs this repository as a plugin.",
+      "remediation": "Make the link lead to what it was meant for, or put that in the link's place. If it is gone for good, remove the link. Do not create an empty file only to clear this finding.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/dangling-agent-link",
+      "rule_version": 2,
+      "id": "doctor/dangling-agent-link:.codex/notes.txt:0:0",
+      "fingerprint": "841bdfe0a85d253c23689856584d02a5",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "medium",
+      "basis": "heuristic",
+      "path": ".codex/notes.txt",
+      "subject": {
+        "text": ".codex/notes.txt",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "",
+        "truncated": false
+      },
+      "problem": "This is a symbolic link that leads to nothing, so OpenAI Codex finds nothing here when a setting needs it.",
+      "remediation": "Make the link lead to what it was meant for, or put that in the link's place. If it is gone for good, remove the link. Do not create an empty file only to clear this finding.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/dangling-agent-link",
+      "rule_version": 2,
+      "id": "doctor/dangling-agent-link:.crush.json:0:0",
+      "fingerprint": "47d14521c0789363fa432e3c6a3d0f5b",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "medium",
+      "basis": "heuristic",
+      "path": ".crush.json",
+      "subject": {
+        "text": ".crush.json",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "",
+        "truncated": false
+      },
+      "problem": "This is a symbolic link that leads to nothing, so Crush loads no settings from it and says nothing. That is what its documentation says. Crush also runs with no settings from the repository.",
+      "remediation": "Make the link lead to what it was meant for, or put that in the link's place. If it is gone for good, remove the link. Do not create an empty file only to clear this finding.",
+      "related_locations_left_out": 0
+    },
+    {
+      "rule_id": "doctor/dangling-agent-link",
+      "rule_version": 2,
+      "id": "doctor/dangling-agent-link:.hermes.md:0:0",
+      "fingerprint": "21b5ae3671057360451e5752cdabe96a",
+      "severity": "medium",
+      "blocking": false,
+      "confidence": "medium",
+      "basis": "heuristic",
+      "path": ".hermes.md",
+      "subject": {
+        "text": ".hermes.md",
+        "truncated": false
+      },
+      "evidence": {
+        "text": "",
+        "truncated": false
+      },
+      "problem": "This is a symbolic link that leads to nothing, so Hermes Agent loads no instructions from it and says nothing. That is what its documentation says. Hermes may read an AGENTS.md or a CLAUDE.md in its place.",
+      "remediation": "Make the link lead to what it was meant for, or put that in the link's place. If it is gone for good, remove the link. Do not create an empty file only to clear this finding.",
+      "related_locations_left_out": 0
+    }
+  ],
+  "notices": [
+    {
+      "code": "symlink-dangling",
+      "path": ".claude/settings.json",
+      "incomplete": false,
+      "detail": {
+        "reason": "not_exist"
+      }
+    },
+    {
+      "code": "symlink-dangling",
+      "path": ".claude/settings.local.json",
+      "incomplete": false,
+      "detail": {
+        "reason": "not_exist"
+      }
+    },
+    {
+      "code": "symlink-dangling",
+      "path": ".codex/config.toml",
+      "incomplete": false,
+      "detail": {
+        "reason": "not_exist"
+      }
+    },
+    {
+      "code": "symlink-dangling",
+      "path": ".codex/notes.txt",
+      "incomplete": false,
+      "detail": {
+        "reason": "not_exist"
+      }
+    },
+    {
+      "code": "symlink-dangling",
+      "path": ".codex-plugin/plugin.json",
+      "incomplete": false,
+      "detail": {
+        "reason": "not_exist"
+      }
+    },
+    {
+      "code": "symlink-dangling",
+      "path": ".crush.json",
+      "incomplete": false,
+      "detail": {
+        "reason": "not_exist"
+      }
+    },
+    {
+      "code": "symlink-dangling",
+      "path": ".gemini/settings.json",
+      "incomplete": false,
+      "detail": {
+        "reason": "not_exist"
+      }
+    },
+    {
+      "code": "symlink-dangling",
+      "path": ".hermes.md",
+      "incomplete": false,
+      "detail": {
+        "reason": "not_exist"
+      }
+    },
+    {
+      "code": "symlink-dangling",
+      "path": ".pi/settings.json",
+      "incomplete": false,
+      "detail": {
+        "reason": "not_exist"
+      }
+    }
+  ],
+  "facts": {
+    "agent_files": [],
+    "file_count": 1,
+    "files": [
+      "README.md"
+    ],
+    "apply_to": [],
+    "rule_paths": [],
+    "edges": []
+  },
+  "inputs": {
+    "ignore_sources": [
+      "gitignore_files"
+    ],
+    "limits": {
+      "max_depth": 10,
+      "max_entries": 200000,
+      "max_link_copies": 5000,
+      "max_file_bytes": 1048576,
+      "max_edges": 256,
+      "max_ignore_bytes": 4194304,
+      "max_apply_to_bytes": 1048576,
+      "max_rule_paths_bytes": 1048576,
+      "max_related_locations": 16,
+      "max_findings_per_rule": 1000,
+      "max_references": 100000
+    },
+    "link_facts": true,
+    "overlay": false,
+    "harness_assumptions": [
+      {
+        "id": "at_slash_is_path_alias",
+        "harness": "claude",
+        "text": "An import that starts with @/ and whose rest is a file in the repository is a path alias, not a file at the root of the disk.",
+        "version": "2.1.358",
+        "checked": "2026-12-25",
+        "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/claude-code-imports.md"
+      },
+      {
+        "id": "claude_excludes_repository_folder",
+        "harness": "claude",
+        "text": "No pattern of claudeMdExcludes names the folder the repository lies in, or one above it, or counts the folders from the root of the disk.",
+        "version": "2.1.358",
+        "checked": "2026-12-26",
+        "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/claude-code-load-set.md"
+      },
+      {
+        "id": "claude_frontmatter_reader",
+        "harness": "claude",
+        "text": "Claude Code reads the frontmatter of a rule as version 2.1.358 was seen to.",
+        "version": "2.1.358",
+        "checked": "2026-12-26",
+        "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/frontmatter-readers.md"
+      },
+      {
+        "id": "claude_import_grammar",
+        "harness": "claude",
+        "text": "Claude Code finds and follows imports as version 2.1.358 was seen to.",
+        "version": "2.1.358",
+        "checked": "2026-12-25",
+        "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/claude-code-imports.md"
+      },
+      {
+        "id": "claude_mentions_from_session_folder",
+        "harness": "claude",
+        "text": "Claude Code reads the @ mentions in a command or a SKILL.md from the folder the session starts in, and none in a subagent, an output style or any other file of a skill.",
+        "version": "2.1.358",
+        "checked": "2026-12-26",
+        "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/claude-code-load-set.md"
+      },
+      {
+        "id": "claude_project_instructions_default",
+        "harness": "claude",
+        "text": "Claude Code's setting for project instructions has its default, claude-md-or-agents-md, with which a CLAUDE.md stands in for an AGENTS.md.",
+        "version": "2.1.358",
+        "checked": "2026-12-26",
+        "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/claude-code-load-set.md"
+      },
+      {
+        "id": "claude_rule_order",
+        "harness": "claude",
+        "text": "Claude Code may load the rules of one folder in any order, and an import is too deep only where every order makes it so.",
+        "version": "2.1.358",
+        "checked": "2026-12-26",
+        "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/claude-code-load-set.md"
+      },
+      {
+        "id": "claude_settings_file_accepted",
+        "harness": "claude",
+        "text": "Claude Code accepts the repository's .claude/settings.json as a whole, so that its claudeMdExcludes applies.",
+        "version": "2.1.358",
+        "checked": "2026-12-26",
+        "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/claude-code-load-set.md"
+      },
+      {
+        "id": "codex_instruction_files",
+        "harness": "codex",
+        "text": "In each folder from the repository's root down to the one it starts in, Codex loads AGENTS.override.md or else AGENTS.md, as plain text without imports.",
+        "version": "main",
+        "checked": "2026-12-25",
+        "source": "https://github.com/openai/codex/blob/main/codex-rs/core/src/agents_md.rs"
+      },
+      {
+        "id": "nothing_outside_repository",
+        "harness": "claude",
+        "text": "No personal, local or managed setting, and no instruction file above the repository or in the home folder, changes what Claude Code loads.",
+        "version": "2.1.358",
+        "checked": "2026-12-26",
+        "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/claude-code-load-set.md"
+      },
+      {
+        "id": "session_starts_at_root",
+        "harness": "claude",
+        "text": "A session starts in the repository's root, and may read a file in any folder.",
+        "version": "2.1.358",
+        "checked": "2026-12-26",
+        "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/claude-code-load-set.md"
+      },
+      {
+        "id": "vs_code_frontmatter_reader",
+        "harness": "copilot",
+        "text": "GitHub Copilot reads the frontmatter of an instruction file as VS Code 1.151.0 does.",
+        "version": "1.151.0",
+        "checked": "2026-12-26",
+        "source": "https://github.com/lousy-agents/coach/blob/main/docs/doctor/frontmatter-readers.md"
+      }
+    ]
+  }
+}

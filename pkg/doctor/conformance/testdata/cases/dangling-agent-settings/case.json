@@ -1,0 +1,54 @@
+{
+  "description": "Links to nothing at the settings of the agents. Those that an agent was seen to load, or that its documentation says it loads, block. Those of Codex plugins, of Hermes Agent and of Crush only warn, and so does a file that no agent loads by its name (council round 36; #1496).",
+  "min_spec_version": "0.17.0",
+  "requires": [
+    "symlinks"
+  ],
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": "README.md",
+      "content": "# Demo\n"
+    }
+  ],
+  "links": [
+    {
+      "path": ".claude/settings.json",
+      "target": "gone"
+    },
+    {
+      "path": ".claude/settings.local.json",
+      "target": "gone"
+    },
+    {
+      "path": ".codex-plugin/plugin.json",
+      "target": "gone"
+    },
+    {
+      "path": ".codex/config.toml",
+      "target": "gone"
+    },
+    {
+      "path": ".codex/notes.txt",
+      "target": "gone"
+    },
+    {
+      "path": ".crush.json",
+      "target": "gone"
+    },
+    {
+      "path": ".gemini/settings.json",
+      "target": "gone"
+    },
+    {
+      "path": ".hermes.md",
+      "target": "gone"
+    },
+    {
+      "path": ".pi/settings.json",
+      "target": "gone"
+    }
+  ]
+}

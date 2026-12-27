@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.16.0",
+  "spec_version": "0.17.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -15,7 +15,7 @@
   "findings": [
     {
       "rule_id": "doctor/broken-claude-mention",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/broken-claude-mention:.claude/commands/review.md:1:1",
       "fingerprint": "ba31ed8327e13814eb9a979a782de027",
       "severity": "high",
@@ -43,7 +43,7 @@
     },
     {
       "rule_id": "doctor/broken-claude-mention",
-      "rule_version": 2,
+      "rule_version": 3,
       "id": "doctor/broken-claude-mention:.claude/commands/review.md:2:1",
       "fingerprint": "f10cef7636c46f0e5b93a0f1f2d218ac",
       "severity": "medium",

@@ -14,6 +14,9 @@ func (c *claudeLoads) addThroughCycle(link string) {
 	if baseName(link) == ".claude" {
 		rules = joinRepoPath(link, "rules")
 		c.addMemoryAt(joinRepoPath(link, "CLAUDE.md"))
+		if holdsClaudeRules(link) {
+			c.addRulesAt(link)
+		}
 	}
 	if holdsClaudeRules(rules) {
 		c.addRulesAt(rules)

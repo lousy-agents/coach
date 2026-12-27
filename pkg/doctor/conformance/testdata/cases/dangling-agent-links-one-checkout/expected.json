@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.16.0",
+  "spec_version": "0.17.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -15,7 +15,7 @@
   "findings": [
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/dangling-agent-link:.claude/rules/mine.md:0:0",
       "fingerprint": "7e5d96e8201e055761fc4127fc88b544",
       "severity": "medium",
@@ -37,7 +37,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/dangling-agent-link:AGENTS.md:0:0",
       "fingerprint": "385aba3d0a25e3689d9b657c2cac6e03",
       "severity": "medium",
@@ -59,7 +59,7 @@
     },
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/dangling-agent-link:CLAUDE.md:0:0",
       "fingerprint": "50098966b3fd3d7f0afa347cede51ba4",
       "severity": "medium",

@@ -22,18 +22,19 @@ var _ = Describe("doctor.Run's walk through a link to a directory", func() {
 			},
 			Entry("a named pipe at a rule's path", fstest.MapFS{"shared/rules/x.md": {Mode: fs.ModeNamedPipe}},
 				notice(doctor.NoticeUnreadableFile, ".claude/rules/x.md", true, reason(doctor.ReasonNotRegular))),
-			Entry("a dangling link at the path of a file beside a skill", fstest.MapFS{"shared/skills/a/forms.md": link("missing.md")},
-				unresolved(".claude/skills/a/forms.md", doctor.ReasonNotExist)),
 			Entry("a name that is not UTF-8 among the rules", fstest.MapFS{"shared/rules/\xff.md": {}},
 				notice(doctor.NoticeUnreadableDirectory, ".claude/rules", true, reason(doctor.ReasonNonUTF8Name))),
 		)
 
-		It("gives a dangling link at a rule's path its finding there, once", func() {
-			report := runListing(doctor.Input{FS: fstest.MapFS{".claude": link("shared"), "shared/rules/x.md": link("missing.md")}})
+		DescribeTable("gives a dangling link at an agent's path its finding there, once", func(at string) {
+			report := runListing(doctor.Input{FS: fstest.MapFS{".claude": link("shared"), "shared/" + at: link("missing.md")}})
 
-			Expect(subjectsOf(report, danglingAgentLink)).To(Equal([]string{".claude/rules/x.md"}))
+			Expect(subjectsOf(report, danglingAgentLink)).To(Equal([]string{".claude/" + at}))
 			Expect(report.Complete).To(BeTrue())
-		})
+		},
+			Entry("a rule's", "rules/x.md"),
+			Entry("a file's beside a skill", "skills/a/forms.md"),
+		)
 
 		It("reports them below a nested .claude link too, where a subdirectory's own rules live", func() {
 			tree := fstest.MapFS{"shared/rules/x.md": {Mode: fs.ModeNamedPipe}, "pkg/.claude": link("../shared")}

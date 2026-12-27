@@ -1,0 +1,22 @@
+{
+  "description": "A link among the commands leads to the root, so docs/y.md is the command up:docs:y to Claude Code. The file that its mention names is not there, which only warns, since the prompt may mean to create it (Claude Code 2.1.358; #1486).",
+  "min_spec_version": "0.17.0",
+  "requires": [
+    "symlinks"
+  ],
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": "docs/y.md",
+      "content": "Read @docs/lost.md first.\n"
+    }
+  ],
+  "links": [
+    {
+      "path": ".claude/commands/up",
+      "target": "../.."
+    }
+  ]
+}

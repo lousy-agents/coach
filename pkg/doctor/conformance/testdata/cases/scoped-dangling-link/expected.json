@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.16.0",
+  "spec_version": "0.17.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -21,7 +21,7 @@
   "findings": [
     {
       "rule_id": "doctor/dangling-agent-link",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/dangling-agent-link:CLAUDE.md:0:0",
       "fingerprint": "50098966b3fd3d7f0afa347cede51ba4",
       "severity": "high",

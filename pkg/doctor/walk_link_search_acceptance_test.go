@@ -61,6 +61,12 @@ var _ = Describe("doctor.Run's search below a link it meets inside a copy (revie
 	})
 
 	When("a nested link's target holds no agent file but leaves a check undecided where the link puts it (R2-H3)", func() {
+		It("follows it to a dangling link beside a skill, and gives that its finding at the link's path", func() {
+			report := runListing(doctor.Input{FS: fstest.MapFS{".claude/skills": link("../kit"), "kit/b": link("../other"), "other/forms.md": link("missing.md")}})
+
+			Expect(subjectsOf(report, danglingAgentLink)).To(Equal([]string{".claude/skills/b/forms.md"}))
+		})
+
 		DescribeTable("follows it and reports what is undecided at the link's path, as a link the walk met itself would, so the run is incomplete",
 			func(tree fs.FS, want []doctor.Notice) {
 				report := runListing(doctor.Input{FS: tree})
@@ -68,9 +74,6 @@ var _ = Describe("doctor.Run's search below a link it meets inside a copy (revie
 				expectNotices(report, want...)
 				Expect(report.Complete).To(BeFalse())
 			},
-			Entry("a dangling link beside a skill",
-				fstest.MapFS{".claude/skills": link("../kit"), "kit/b": link("../other"), "other/forms.md": link("missing.md")},
-				[]doctor.Notice{dangling("other/forms.md", doctor.ReasonNotExist), unresolved(".claude/skills/b/forms.md", doctor.ReasonNotExist)}),
 			Entry("a named pipe at an agent file's path",
 				fstest.MapFS{".claude/skills": link("../kit"), "kit/b": link("../other"), "other/SKILL.md": {Mode: fs.ModeNamedPipe}},
 				[]doctor.Notice{

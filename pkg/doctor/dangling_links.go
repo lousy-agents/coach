@@ -5,11 +5,9 @@ import "slices"
 // danglingLink is a link that leads to nothing, by the real path it is read at, with the paths where a rule reports it. Its
 // text is not kept, since the caller's FS hands it out (docs/doctor/spec.md, "Host data").
 type danglingLink struct {
-	real  string
-	paths []danglingPath
-	// hasUnknown marks one that is also at a path where an agent may load it and no rule says so.
-	hasUnknown bool
-	leftOut    leftOutPaths
+	real    string
+	paths   []danglingPath
+	leftOut leftOutPaths
 }
 
 // danglingPath is one path at which an agent would load what a link that leads to nothing was to lead to: the place that the
@@ -44,9 +42,9 @@ func (w *walker) settleDanglingLinks() {
 	w.excuseDangling(decided)
 }
 
-// isDecided reports whether the run can tell what link costs: it blocks at one of its paths, or the run knows each of them.
+// isDecided reports whether the run can tell what link costs: it blocks at one of its paths, or the run lists each of them.
 func (w *walker) isDecided(link danglingLink) bool {
-	return w.blocksAt(link) >= 0 || !link.hasUnknown && link.leftOut.all == 0
+	return w.blocksAt(link) >= 0 || link.leftOut.all == 0
 }
 
 // blocksAt returns which of link's paths is the first where it blocks, and -1 when none is.
@@ -72,9 +70,8 @@ func (w *walker) danglingLinkAt(real string) (danglingLink, bool) {
 		if !w.tick() {
 			return danglingLink{}, false
 		}
-		place, isPlace := w.spec.linkPlaceAt(path)
+		place, isPlace := w.linkPlaceAt(path)
 		if !isPlace {
-			link.hasUnknown = true
 			continue
 		}
 		cause, found := causes[place.isFile()]

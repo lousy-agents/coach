@@ -1,0 +1,42 @@
+{
+  "description": "Links to nothing among the agents and hooks of Copilot, which it looks for at any depth, but not in a hidden folder or under a hidden name. Copilot itself reports a hook file that is not there, so the finding does not say that it says nothing (Copilot CLI 1.0.129; review of #1505; #1496).",
+  "min_spec_version": "0.17.0",
+  "requires": [
+    "symlinks"
+  ],
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": "README.md",
+      "content": "# Demo\n"
+    }
+  ],
+  "links": [
+    {
+      "path": ".github/agents/.old/x.md",
+      "target": "gone"
+    },
+    {
+      "path": ".github/agents/team/go/y.md",
+      "target": "gone"
+    },
+    {
+      "path": ".github/agents/x.agent.md",
+      "target": "gone"
+    },
+    {
+      "path": ".github/hooks/.draft.json",
+      "target": "gone"
+    },
+    {
+      "path": ".github/hooks/guard.sh",
+      "target": "gone"
+    },
+    {
+      "path": ".github/hooks/team/guard.json",
+      "target": "gone"
+    }
+  ]
+}
