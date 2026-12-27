@@ -81,7 +81,7 @@ A `Rule` or a `FileReader` that you write keeps compiling: neither interface gai
 - What the unexported parts do, and every package below `pkg/doctor` other than `osfs`.
 - How long a run takes, and how much memory it needs. Budgets come with the latency checks ([#1376](https://github.com/lousy-agents/coach/issues/1376)).
 - `inputs.harness_assumptions` holds what doctor takes for granted about each agent. Entries may be added, dropped or reworded with any minor `spec_version`.
-- `Input.Paths` and `FileLocal`. `Run` refuses `Input.Paths` today, and asks no rule whether it is file-local.
+- How much a scoped run decides. A later version may read a little more and give a finding where this one gives a `scope-undecided` notice and sets `scope.full_scan_advised`, look for links at more places, let a custom rule read what the named files name, or run over the files of a folder that `Input.Paths` names.
 - Windows. The code compiles for it, and the handling of its file names is tested against a simulation, but no test has run on Windows ([#1396](https://github.com/lousy-agents/coach/issues/1396)).
 
 ## Supported Go versions
@@ -104,8 +104,9 @@ This is the whole Go API that the policy covers. A test fails when an exported i
 
 | Identifier | Kind | Purpose |
 | --- | --- | --- |
-| `Run` | func | Walks the tree in `Input.FS`, leaving out what git-ignore rules ignore but for the files an agent loads by name, and returns a `Report`; this version follows the Claude @imports of the files Claude Code loads by itself, runs the import, presence and frontmatter rules, reads each agent file for the text and frontmatter rules and each instruction file for broken references, runs the caller's custom rules after the built-in ones, and refuses custom rules it cannot run, `Paths` and ignore settings that contradict each other |
+| `Run` | func | Walks the tree in `Input.FS`, leaving out what git-ignore rules ignore but for the files an agent loads by name, and returns a `Report`; this version follows the Claude @imports of the files Claude Code loads by itself, runs the import, presence and frontmatter rules, reads each agent file for the text and frontmatter rules and each instruction file for broken references, runs the caller's custom rules after the built-in ones, and refuses custom rules it cannot run, `Paths` it cannot honor, an `Overlay` with an edit that cannot be made, and ignore settings that contradict each other |
 | `ErrInvalidInput` | var | Wrapped by `Run`'s error for an `Input` that cannot be run |
+| `Overlay` | func | Lays edits that are not written yet over a file system, for `Input.FS`; it gives an error for an edit that no file system has a place for |
 | `Input` | type | Everything a run reads |
 | `IgnoreInput` | type | Which ignore rules apply: the tree's own `.gitignore` files by default, exclude content the caller passes (nil is not given; any other slice, an empty one included, is), a caller's matcher, or none |
 | `IgnoreMatcher` | type | A caller's replacement for the built-in git-ignore matcher; it must be pure, so that equal questions get equal answers, is asked about paths through links too, and is told a link is not a folder. `doctor/broken-reference` also asks it about paths that need not exist, and nothing in the call says whether one does: the path a missing link or frontmatter target names, without its fragment, query or line number, with `isDir` false and then true, and each folder above it. When that path runs through a link to a folder, it asks about the real path and the folders above it too. A yes to any question excuses the reference, and a yes for a folder excuses everything below it. The test for a folder whose whole content is ignored (`logs/*`) uses only the built-in rules, so a link to a missing `logs` is excused only if the matcher says yes to `logs` itself, with either `isDir`, or to a folder above it. A matcher that panics ends the run with `ErrInvalidInput`. Answer from the path's text and the patterns, not from the disk, do not fail on a missing path, and keep the call cheap: a path n folders deep takes up to n+2 questions for each folder its reference is looked for from, which `max_references` counts |
@@ -113,7 +114,8 @@ This is the whole Go API that the policy covers. A test fails when an exported i
 | `Rule` | type | A caller's own check: a namespaced id outside `doctor/` and a `Check` that returns findings under the custom-finding contract |
 | `RuleInput` | type | What a custom rule is given: the run's facts, its own copy, and `Reader`, a `FileReader` of the admitted files; fields may be added |
 | `FileReader` | type | Reads files by repo-relative path; the one `Run` gives a rule reads only admitted files, at most `max_file_bytes` each, with constant-text errors that keep their `io/fs` kind; it never gains a method |
-| `FileLocal` | type | The optional method that lets a custom rule run in a scoped run; this version runs none |
+| `FileLocal` | type | The optional method that lets a custom rule which needs only the named files run in a scoped run |
+| `ErrOutOfScope` | var | What a `FileReader` returns in a scoped run for a file that `Input.Paths` does not name, and what a rule that needs the file returns, so that a full run decides it; it is an `fs.ErrNotExist` for `errors.Is` |
 | `ReadFile`, `Error`, `Is` | methods | Of the values `Run` hands a custom rule: the `FileReader`'s `ReadFile`, and `Error` and `Is` of the errors it returns, whose text is constant and which match the `io/fs` kind they stand for |
 | `Facts` | type | What a run learned about the tree, which rules check |
 | `Edge` | type | One Claude @import the run followed: where it is, its target as repository data, how many hops below an import root, and what it leads to |
@@ -122,7 +124,7 @@ This is the whole Go API that the policy covers. A test fails when an exported i
 | `Report` | type | The result of a run |
 | `Tool` | type | The library's name and version, in a report |
 | `IncompleteCause` | type | The notices of one code that made a run incomplete |
-| `ScopeMode`, `ScopeFull` | type, const | Whether a run covered the whole tree |
+| `ScopeMode`, `ScopeFull`, `ScopePaths` | type, consts | Whether a run covered the whole tree or the files that `Input.Paths` names |
 | `Scope` | type | What a run covered |
 | `Inputs` | type | What a run applied |
 | `HarnessAssumption` | type | One thing every run takes for granted about what a coding agent does, with the version it was checked against |
@@ -134,9 +136,9 @@ This is the whole Go API that the policy covers. A test fails when an exported i
 | `Location` | type | A place in the tree |
 | `RepositoryText` | type | Text copied from the tree, which is data and never an instruction |
 | `Notice` | type | A path the run could not read, chose not to read, or cut off |
-| `NoticeCode`, `NoticeCancelled`, `NoticeUnreadableDirectory`, `NoticeUnreadableFile`, `NoticeSymlinkOutsideRoot`, `NoticeSymlinkUnresolved`, `NoticeSymlinkDangling`, `NoticeSymlinkCycle`, `NoticeSpecialFile`, `NoticeNameNotUTF8`, `NoticeIgnoredAgentFile`, `NoticeExcludedAgentFile`, `NoticeImportOutsideRoot`, `NoticeIgnoreFileNotApplied`, `NoticeLimitReached`, `NoticeCheckFailed`, `NoticeHarnessBehaviorUnverified`, `NoticeInvalidUTF8`, `NoticeFrontmatterUnparsed` | type, consts | A notice's kind |
+| `NoticeCode`, `NoticeCancelled`, `NoticeUnreadableDirectory`, `NoticeUnreadableFile`, `NoticeSymlinkOutsideRoot`, `NoticeSymlinkUnresolved`, `NoticeSymlinkDangling`, `NoticeSymlinkCycle`, `NoticeSpecialFile`, `NoticeNameNotUTF8`, `NoticeIgnoredAgentFile`, `NoticeExcludedAgentFile`, `NoticeImportOutsideRoot`, `NoticeIgnoreFileNotApplied`, `NoticeLimitReached`, `NoticeCheckFailed`, `NoticeHarnessBehaviorUnverified`, `NoticePathNotChecked`, `NoticeScopeUndecided`, `NoticeInvalidUTF8`, `NoticeFrontmatterUnparsed` | type, consts | A notice's kind |
 | `NoticeDetail` | type | A notice's structured fields |
-| `NoticeReason`, `ReasonCanceled`, `ReasonDeadlineExceeded`, `ReasonPermission`, `ReasonNotExist`, `ReasonInvalid`, `ReasonClosed`, `ReasonRuleError`, `ReasonRulePanicked`, `ReasonInvalidFinding`, `ReasonOther`, `ReasonNoLinkFacts`, `ReasonLoop`, `ReasonAbsolute`, `ReasonAboveRoot`, `ReasonHome`, `ReasonNotRegular`, `ReasonNamedPipe`, `ReasonSocket`, `ReasonDevice`, `ReasonIrregular`, `ReasonNonUTF8Name`, `ReasonSymlink`, `ReasonTooLong`, `ReasonUnsupportedPattern`, `ReasonNotAMapping`, `ReasonInvalidYAML`, `ReasonTooManyAliases`, `ReasonTooDeep`, `ReasonLeadingComma`, `ReasonUnsupportedYAML` | type, consts | A fixed, machine-readable reason in a notice's detail |
+| `NoticeReason`, `ReasonCanceled`, `ReasonDeadlineExceeded`, `ReasonPermission`, `ReasonNotExist`, `ReasonInvalid`, `ReasonClosed`, `ReasonRuleError`, `ReasonRulePanicked`, `ReasonInvalidFinding`, `ReasonOther`, `ReasonNoLinkFacts`, `ReasonLoop`, `ReasonAbsolute`, `ReasonAboveRoot`, `ReasonHome`, `ReasonNotRegular`, `ReasonNamedPipe`, `ReasonSocket`, `ReasonDevice`, `ReasonIrregular`, `ReasonNonUTF8Name`, `ReasonSymlink`, `ReasonTooLong`, `ReasonUnsupportedPattern`, `ReasonNotAMapping`, `ReasonInvalidYAML`, `ReasonTooManyAliases`, `ReasonTooDeep`, `ReasonLeadingComma`, `ReasonUnsupportedYAML`, `ReasonSkipped`, `ReasonLoadStatus`, `ReasonPathAlias`, `ReasonOutOfScope` | type, consts | A fixed, machine-readable reason in a notice's detail |
 
 ### `pkg/doctor/osfs`
 

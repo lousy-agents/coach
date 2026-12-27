@@ -51,7 +51,7 @@ func (w *walker) settingsExcludes(real string, ignored bool) settingsExcludes {
 	text := newAgentText(content, err, w.limits.MaxFileBytes, textNeeds{maxTokens: w.maxImportTokens(), maxReferences: -1}, w.tick)
 	w.texts[real] = text
 	if text.err != nil || text.tooLarge {
-		if ignored {
+		if ignored || !w.scope.covers(claudeSettingsPath) {
 			w.checkAgentText(walkedFile{path: claudeSettingsPath, real: real}, text)
 		}
 		return settingsExcludes{}

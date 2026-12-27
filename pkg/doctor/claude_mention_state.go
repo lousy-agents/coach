@@ -4,6 +4,8 @@ package doctor
 type mentionState struct {
 	// firstPaths holds, for each real file behind them, the first path that leads to it.
 	firstPaths map[string]string
+	// maybe holds such a path for each file that only a link elsewhere may make one, which a scoped run cannot tell.
+	maybe map[string]string
 	// paths holds every path of a command or skill, and inCycles those files that only a link that leads back up makes one.
 	paths    map[string]bool
 	inCycles []walkedFile

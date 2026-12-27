@@ -53,7 +53,14 @@ func stageReport(c loadedCase, stage caseStage, options runnerOptions) ([]byte, 
 	if c.spec.HideLinkFacts {
 		fsys = linklessFS{fsys}
 	}
-	input := doctor.Input{FS: fsys, Limits: c.spec.Input.Limits, ListFiles: c.spec.Input.ListFiles, Ignore: c.spec.Input.Ignore.input()}
+	edited, err := c.spec.Input.Overlay.over(fsys)
+	if err != nil {
+		return nil, fmt.Errorf("case %q (%s): doctor.Overlay failed: %w", c.name, stage.name, err)
+	}
+	input := doctor.Input{
+		FS: edited, Paths: c.spec.Input.Paths,
+		Limits: c.spec.Input.Limits, ListFiles: c.spec.Input.ListFiles, Ignore: c.spec.Input.Ignore.input(),
+	}
 	report, err := doctor.Run(context.Background(), input)
 	if err != nil {
 		return nil, fmt.Errorf("case %q (%s): doctor.Run failed: %w", c.name, stage.name, err)

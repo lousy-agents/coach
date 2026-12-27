@@ -24,6 +24,8 @@ var wireStrings = map[string][2]string{
 	"NoticeSpecialFile":               {string(doctor.NoticeSpecialFile), "special-file"},
 	"NoticeNameNotUTF8":               {string(doctor.NoticeNameNotUTF8), "name-not-utf8"},
 	"NoticeIgnoredAgentFile":          {string(doctor.NoticeIgnoredAgentFile), "ignored-agent-file"},
+	"NoticePathNotChecked":            {string(doctor.NoticePathNotChecked), "path-not-checked"},
+	"NoticeScopeUndecided":            {string(doctor.NoticeScopeUndecided), "scope-undecided"},
 	"NoticeExcludedAgentFile":         {string(doctor.NoticeExcludedAgentFile), "excluded-agent-file"},
 	"NoticeImportOutsideRoot":         {string(doctor.NoticeImportOutsideRoot), "import-outside-root"},
 	"NoticeIgnoreFileNotApplied":      {string(doctor.NoticeIgnoreFileNotApplied), "ignore-file-not-applied"},
@@ -45,6 +47,10 @@ var wireStrings = map[string][2]string{
 	"ReasonAbsolute":                  {string(doctor.ReasonAbsolute), "absolute"},
 	"ReasonAboveRoot":                 {string(doctor.ReasonAboveRoot), "above_root"},
 	"ReasonNotRegular":                {string(doctor.ReasonNotRegular), "not_regular"},
+	"ReasonSkipped":                   {string(doctor.ReasonSkipped), "skipped"},
+	"ReasonLoadStatus":                {string(doctor.ReasonLoadStatus), "load_status"},
+	"ReasonOutOfScope":                {string(doctor.ReasonOutOfScope), "out_of_scope"},
+	"ReasonPathAlias":                 {string(doctor.ReasonPathAlias), "path_alias"},
 	"ReasonNamedPipe":                 {string(doctor.ReasonNamedPipe), "named_pipe"},
 	"ReasonSocket":                    {string(doctor.ReasonSocket), "socket"},
 	"ReasonDevice":                    {string(doctor.ReasonDevice), "device"},
@@ -85,6 +91,7 @@ var wireStrings = map[string][2]string{
 	"ReasonLeadingComma":              {string(doctor.ReasonLeadingComma), "leading_comma"},
 	"ReasonUnsupportedYAML":           {string(doctor.ReasonUnsupportedYAML), "unsupported_yaml"},
 	"ScopeFull":                       {string(doctor.ScopeFull), "full"},
+	"ScopePaths":                      {string(doctor.ScopePaths), "paths"},
 }
 
 // exportedConstants returns the exported constant names declared in the package files directly under root.

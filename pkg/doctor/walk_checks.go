@@ -10,13 +10,19 @@ package doctor
 // notice gets no second one. Each agent path counts as a step, a path whose file was read already included, so a deadline
 // lands inside a fan of links too (review round 2, R2-H1).
 func (w *walker) checkAgentFiles() {
-	w.readExcludes()
+	if w.scope == nil {
+		w.readExcludes()
+	} else {
+		w.readScope()
+	}
 	candidates := w.loadableFiles()
 	w.excuseExcludedLinks()
 	w.settleDanglingLinks()
-	w.noteFrontmatterReaders(candidates)
-	w.noteReferenceFiles(candidates)
-	w.noteMentionFiles(candidates)
+	if w.scope == nil {
+		w.noteFrontmatterReaders(candidates)
+		w.noteReferenceFiles(candidates)
+		w.noteMentionFiles(candidates)
+	}
 	defer w.finishReferences()
 	agents := w.checkImports(candidates)
 	if w.err != nil {
@@ -40,15 +46,15 @@ func (w *walker) checkAgentFiles() {
 // facts lists the agent files the walk admitted and counts every admitted file; it lists them all only when the
 // caller asked.
 func (w *walker) facts(listFiles bool) Facts {
-	facts := Facts{AgentFiles: []string{}, FileCount: len(w.files), ApplyTo: w.applyTo.facts(), RulePaths: w.rulePaths.facts(), Edges: w.importFacts()}
+	files, agents := w.scope.among(w.classification().sorted), w.scope.among(w.classification().agents)
+	facts := Facts{AgentFiles: []string{}, FileCount: len(files), ApplyTo: w.applyTo.facts(), RulePaths: w.rulePaths.facts(), Edges: w.importFacts()}
 	if listFiles {
-		facts.Files = make([]string, 0, len(w.files))
+		facts.Files = make([]string, 0, len(files))
 	}
-	classes := w.classification()
-	for _, file := range classes.agents {
+	for _, file := range agents {
 		facts.AgentFiles = append(facts.AgentFiles, file.path)
 	}
-	for _, file := range classes.sorted {
+	for _, file := range files {
 		if listFiles {
 			facts.Files = append(facts.Files, file.path)
 		}

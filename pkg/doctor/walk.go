@@ -106,6 +106,8 @@ type walker struct {
 	classified *fileClasses
 	// references is what the broken-reference rule builds.
 	references referenceState
+	// scope is what a scoped run covers, nil in a full one.
+	scope *runScope
 	// rules holds what the custom rules gave.
 	rules ruleResults
 }
@@ -135,7 +137,7 @@ func newWalker(ctx context.Context, fsys fs.FS, limits Limits, spec specData) *w
 		ctx: ctx, fsys: fsys, links: links, limits: limits, spec: spec,
 		dirs: map[string]*realDir{}, known: map[string]pathFact{}, linkTexts: map[string]string{},
 		resolved: map[string]linkTarget{}, dirParts: map[dirPartKey]dirPart{}, copies: newCopyState(), paths: newPathNodes(),
-		contexts: newAgentContexts(spec), ignoreFiles: map[string]ignoreFile{}, opened: map[string]error{},
+		contexts: newAgentContexts(spec), imports: newImportState(nil), ignoreFiles: map[string]ignoreFile{}, opened: map[string]error{},
 		texts: map[string]agentText{}, fileNoticed: map[string]bool{}, agentReals: map[string]bool{}, importListings: map[string]NoticeReason{},
 		dead:          newDeadLinks(),
 		references:    referenceState{fates: map[string]missingFate{}, folders: map[string]missingFolder{}, submodules: newSubmodulePaths()},

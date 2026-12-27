@@ -106,14 +106,33 @@ func SkipsName(parent, name string) bool {
 // AncestorIgnored reports whether path is ignored, reading only the .gitignore files in the folders above it, as a
 // scoped run does (DR-21).
 func AncestorIgnored(fsys fs.FS, ignore IgnoreInput, path string, isDir bool) bool {
-	return ancestorIgnored(context.Background(), fsys, ignore, Limits{}, path, isDir).ignored
+	ignored, _, _ := AncestorVerdict(fsys, ignore, Limits{}, path, isDir)
+	return ignored
 }
 
-// AncestorVerdict is ancestor-only loading's whole answer for path under limits: the verdict, whether a run could
-// stand on it, and the notices the walk would have given on the way (review round 1, M3).
+// AncestorVerdict is a scoped run's whole answer for path under limits: the verdict, whether a run could stand on it, and
+// the notices the walk would have given on the way (review round 1, M3).
 func AncestorVerdict(fsys fs.FS, ignore IgnoreInput, limits Limits, path string, isDir bool) (ignored, known bool, notices []Notice) {
-	v := ancestorIgnored(context.Background(), fsys, ignore, limits, path, isDir)
-	return v.ignored, v.known, v.notices
+	spec := mustBuiltinSpec()
+	w := newWalker(context.Background(), fsys, appliedLimits(limits, spec.Limits.Defaults), withoutSkips(spec))
+	w.ignore = newIgnoreState(ignore, w.step)
+	w.scope = newRunScope([]string{path})
+	folder := w.folderFor(folderOf(path))
+	switch {
+	case folder.ignored || folder.state == lookedIgnored:
+		ignored = true
+	case folder.state == lookedOpen:
+		ignored = w.ignored(folder.ignore, path, isDir)
+	}
+	isIncomplete := func(n Notice) bool { return n.Incomplete }
+	known = (ignored || folder.state == lookedOpen) && !w.stopped && !slices.ContainsFunc(w.notices, isIncomplete)
+	return ignored, known, w.notices
+}
+
+// withoutSkips returns spec for a run that enters every folder, since the checks ask about paths where no walk goes.
+func withoutSkips(spec specData) specData {
+	spec.Skips.DirectoryNames, spec.Skips.ParentChildDirectories = nil, nil
+	return spec
 }
 
 // IgnoreVerdict is what the walk or a copy decided about one path's ignore rules.
@@ -182,16 +201,6 @@ func HarnessOf(file string) string { return mustBuiltinSpec().harnessOf(file) }
 // CompareFindings is the report's order of findings: negative when a comes before b (AC-2.6, OQ-19).
 func CompareFindings(a, b Finding) int { return compareFindings(a, b) }
 
-// RulesSkippedInScope validates rules as Run does, then lists the ids of those a scoped run would skip, which Task 12
-// puts in scope.rules_skipped.
-func RulesSkippedInScope(rules []Rule) ([]string, error) {
-	validated, err := validateRules(rules)
-	if err != nil {
-		return nil, err
-	}
-	return rulesSkippedInScope(validated)
-}
-
 // RunHoldingReferences runs in and returns, with the report, the most references doctor/broken-reference held at once
 // for files read before their turn.
 func RunHoldingReferences(in Input) (Report, int) {
@@ -235,7 +244,8 @@ func keptMissing(w *walker) KeptMissing {
 
 // MayMarkIncomplete reports whether some notice of code has incomplete as its value.
 func MayMarkIncomplete(code NoticeCode, incomplete bool) bool {
-	return code == NoticeHarnessBehaviorUnverified || newNotice(code, ".", NoticeDetail{}).Incomplete == incomplete || newNotice(code, ".", NoticeDetail{HarnessLoads: true}).Incomplete == incomplete
+	return code == NoticeHarnessBehaviorUnverified || newNotice(code, ".", NoticeDetail{}).Incomplete == incomplete || newNotice(code, ".", NoticeDetail{HarnessLoads: true}).Incomplete == incomplete ||
+		newNotice(code, ".", NoticeDetail{Reason: ReasonNotRegular}).Incomplete == incomplete
 }
 
 // The bounds on a finding's strings, which the report's JSON Schema repeats.

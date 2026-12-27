@@ -35,16 +35,29 @@ type IncompleteCause struct {
 // ScopeMode is "full" for a run over the whole tree and "paths" for a run restricted to Input.Paths.
 type ScopeMode string
 
-// ScopeFull marks a run over the whole tree.
-const ScopeFull ScopeMode = "full"
+const (
+	// ScopeFull marks a run over the whole tree.
+	ScopeFull ScopeMode = "full"
+	// ScopePaths marks a run restricted to Input.Paths.
+	ScopePaths ScopeMode = "paths"
+)
 
 // Scope states what a run covered.
 type Scope struct {
 	Mode ScopeMode `json:"mode"`
-	// Paths are the repo-relative paths a scoped run covered; empty in a full run.
+	// Paths are the repo-relative paths a scoped run was given, in UTF-8 byte order, each once; empty in a full run.
 	Paths []string `json:"paths"`
-	// RulesSkipped are the ids of rules that did not run in this scope.
+	// RulesSkipped are the ids, in byte order, of the rules that a scoped run does not run, whatever its paths: the
+	// missing-* rules, which need the whole tree, and each custom rule that is not FileLocal. A rule that ran and could
+	// not decide one of the paths is not among them: a scope-undecided notice names it, at that path or, for a custom rule,
+	// at ".".
 	RulesSkipped []string `json:"rules_skipped"`
+	// FullScanAdvised is true when a full run may add findings that the scoped run cannot see: when the report has a
+	// scope-undecided notice, a path-not-checked one with reason not_exist, or a path given at or below a link that leads to
+	// nothing, since other files may name what was there. It is no promise that an edit broke no other file, which a scoped
+	// run never checks. It says nothing against the run, so Complete can be true beside it. A caller should run doctor on the
+	// whole tree once before its work is done. It is false in a full run.
+	FullScanAdvised bool `json:"full_scan_advised"`
 }
 
 // Inputs states what a run applied, so a reader can tell two reports' conditions apart.
@@ -55,7 +68,8 @@ type Inputs struct {
 	Limits Limits `json:"limits"`
 	// LinkFacts is true when the FS could report symbolic links (it implements fs.ReadLinkFS).
 	LinkFacts bool `json:"link_facts"`
-	// Overlay is true when the FS showed pending edits over the repository.
+	// Overlay is true when Input.FS is what Overlay returned, so the run saw pending edits. A file system wrapped around
+	// that reads false.
 	Overlay bool `json:"overlay"`
 	// HarnessAssumptions says what the run takes for granted about the coding agents. It is the same for every run of one
 	// spec version, in the order of its ids.

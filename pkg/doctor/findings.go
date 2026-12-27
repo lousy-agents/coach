@@ -38,7 +38,7 @@ func (w *walker) criterionFindings(c criterion) []Finding {
 	switch args := c.args; {
 	case args.edgePresent != nil, args.externalImport != nil:
 		return w.edgeFindings(c)
-	case args.fileExists != nil:
+	case args.fileExists != nil && w.scope == nil:
 		return w.presenceFindings(c, *args.fileExists)
 	case args.danglingLink != nil:
 		return w.danglingLinkFindings(c)

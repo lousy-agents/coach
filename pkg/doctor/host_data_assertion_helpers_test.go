@@ -53,9 +53,20 @@ func assertableType(expr ast.Expr, localNames map[string]string) bool {
 		pkg := selectorPackage(typ, localNames)
 		return pkg == "io" || (pkg == "io/fs" && fsInterfaces[typ.Sel.Name])
 	case *ast.InterfaceType:
-		return onlyBoolMethods(typ)
+		return onlyBoolMethods(typ) || onlyOwnMethods(typ)
 	}
 	return false
+}
+
+// onlyOwnMethods reports an inline interface whose methods all start with a small letter, which only a type of the same
+// package has.
+func onlyOwnMethods(typ *ast.InterfaceType) bool {
+	for _, field := range typ.Methods.List {
+		if len(field.Names) != 1 || field.Names[0].IsExported() {
+			return false
+		}
+	}
+	return len(typ.Methods.List) > 0
 }
 
 // onlyBoolMethods reports an inline interface whose methods take nothing and return one bool, as a rule's FileLocal

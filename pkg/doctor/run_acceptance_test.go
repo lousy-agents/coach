@@ -16,11 +16,11 @@ import (
 )
 
 const emptyTreeReportJSON = `{
-	"spec_version": "0.14.0",
+	"spec_version": "0.15.0",
 	"tool": {"name": "doctor", "version": "0.1.0"},
 	"complete": true,
 	"incomplete_causes": [],
-	"scope": {"mode": "full", "paths": [], "rules_skipped": []},
+	"scope": {"mode": "full", "paths": [], "rules_skipped": [], "full_scan_advised": false},
 	"findings": [],
 	"notices": [],
 	"facts": {"agent_files": [], "file_count": 0, "apply_to": [], "rule_paths": [], "edges": []},
@@ -34,11 +34,11 @@ const emptyTreeReportJSON = `{
 }`
 
 const cancelledEmptyTreeReportJSON = `{
-	"spec_version": "0.14.0",
+	"spec_version": "0.15.0",
 	"tool": {"name": "doctor", "version": "0.1.0"},
 	"complete": false,
 	"incomplete_causes": [{"code": "cancelled", "count": 1}],
-	"scope": {"mode": "full", "paths": [], "rules_skipped": []},
+	"scope": {"mode": "full", "paths": [], "rules_skipped": [], "full_scan_advised": false},
 	"findings": [],
 	"notices": [{"code": "cancelled", "path": ".", "incomplete": true, "detail": {"reason": "canceled"}}],
 	"facts": {"agent_files": [], "file_count": 0, "apply_to": [], "rule_paths": [], "edges": []},
@@ -289,13 +289,6 @@ var _ = Describe("doctor.Run", func() {
 		)
 	})
 
-	When("Input asks for something this version cannot honor", func() {
-		DescribeTable("returns an invalid-input error and no report, rather than a report that omits what was asked",
-			expectInvalidInput,
-			Entry("scoped paths", doctor.Input{FS: fstest.MapFS{}, Paths: []string{"AGENTS.md"}}),
-		)
-	})
-
 	When("the caller's context was cancelled before an empty tree was run", func() {
 		It("returns the whole report built so far, with the cancelled notice, as JSON (AC-1.5, D-4)", func() {
 			report, err := doctor.Run(cancelledContext(), doctor.Input{FS: fstest.MapFS{}})
@@ -313,7 +306,7 @@ var _ = Describe("doctor.Run", func() {
 				report, err := doctor.Run(ctx, doctor.Input{FS: fstest.MapFS{nonEmptyTree: {}}})
 
 				Expect(err).To(MatchError(wantErr))
-				Expect(report.SpecVersion).To(Equal("0.14.0"))
+				Expect(report.SpecVersion).To(Equal("0.15.0"))
 				Expect(report.Complete).To(BeFalse())
 				Expect(report.Notices).To(Equal([]doctor.Notice{{
 					Code:       doctor.NoticeCancelled,

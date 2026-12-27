@@ -5,6 +5,8 @@ import (
 	"context"
 	"io/fs"
 	"slices"
+
+	"github.com/lousy-agents/coach/pkg/doctor/internal/overlay"
 )
 
 const (
@@ -53,16 +55,28 @@ func (a *analyzer) runListening(ctx context.Context, in Input, hear hearing) (Re
 	}
 	spec := mustBuiltinSpec()
 	report := newReport(in, spec)
+	w := newWalker(ctx, in.FS, report.Inputs.Limits, spec)
+	w.scope = newRunScope(in.Paths)
+	rules, report.Scope = w.rulesInScope(rules)
 	if err := ctx.Err(); err != nil {
+		report.Notices = append(report.Notices, w.rules.notices...)
 		return withNotice(report, cancelledNotice(err)), 0, err
 	}
-	w := newWalker(ctx, in.FS, report.Inputs.Limits, spec)
 	w.onQuiet = hear.onQuiet
 	w.folder = cmp.Or(hear.folder, unknownFolder)
 	w.ignore = newIgnoreState(in.Ignore, w.step)
 	w.ignore.onVerdict = hear.onVerdict
 	w.references.held.onHold = hear.onHold
-	w.walkTree()
+	if err := w.makeOverlay(); err != nil {
+		return Report{}, 0, err
+	}
+	switch {
+	case w.err != nil:
+	case w.scope == nil:
+		w.walkTree()
+	default:
+		w.walkScope()
+	}
 	w.walkNotices = len(w.notices)
 	w.walkEnded = w.err != nil
 	if w.err == nil {
@@ -92,12 +106,14 @@ func finishReport(report Report, w *walker, listFiles bool) (Report, error) {
 	report.Notices = append(report.Notices, w.notices...)
 	report.Notices = append(report.Notices, w.imports.notices...)
 	report.Notices = append(report.Notices, w.mentions.notices...)
+	report.Notices = append(report.Notices, w.scope.undecided()...)
 	report.Notices = append(report.Notices, w.references.notices...)
 	report.Notices = append(report.Notices, w.keyProblems.notices...)
 	report.Notices = append(report.Notices, w.rules.notices...)
 	if w.err != nil {
 		report.Notices = append(report.Notices, cancelledNotice(w.err))
 	}
+	report.Scope.FullScanAdvised = w.scope.advisesFullScan()
 	return withCompleteness(report), w.err
 }
 
@@ -105,6 +121,7 @@ func finishReport(report Report, w *walker, listFiles bool) (Report, error) {
 // JSON reads [] and two equal runs marshal to the same bytes.
 func newReport(in Input, spec specData) Report {
 	_, linkFacts := in.FS.(fs.ReadLinkFS)
+	isOverlay := overlay.Is(in.FS)
 	return Report{
 		SpecVersion:      spec.Version,
 		Tool:             Tool{Name: toolName, Version: toolVersion},
@@ -118,6 +135,7 @@ func newReport(in Input, spec specData) Report {
 			IgnoreSources:      ignoreSources(in.Ignore),
 			Limits:             appliedLimits(in.Limits, spec.Limits.Defaults),
 			LinkFacts:          linkFacts,
+			Overlay:            isOverlay,
 			HarnessAssumptions: slices.Clone(spec.Assumptions),
 		},
 	}

@@ -25,18 +25,27 @@ func (w *walker) finishImportEdges() {
 	}
 }
 
-// readStatus returns the status of an import of the regular file real by what reading it gave, with the notice it needs.
-func (w *walker) readStatus(real string) EdgeStatus {
-	text := w.texts[real]
-	switch {
+// textStatus returns the status of an import of the regular file real by what reading it gave.
+func (w *walker) textStatus(real string) EdgeStatus {
+	switch text := w.texts[real]; {
 	case text.err != nil:
-		w.noticeImportTarget(real, newNotice(NoticeUnreadableFile, real, reasonDetail(fileErrorReason(text.err))))
 		return EdgeUnreadable
 	case text.tooLarge:
-		w.noticeImportTarget(real, newNotice(NoticeLimitReached, real, NoticeDetail{Limit: "max_file_bytes", Value: w.limits.MaxFileBytes}))
 		return EdgeTooLarge
 	}
 	return EdgeOK
+}
+
+// readStatus is textStatus with the notice that the file needs.
+func (w *walker) readStatus(real string) EdgeStatus {
+	status := w.textStatus(real)
+	switch status {
+	case EdgeUnreadable:
+		w.noticeImportTarget(real, newNotice(NoticeUnreadableFile, real, reasonDetail(fileErrorReason(w.texts[real].err))))
+	case EdgeTooLarge:
+		w.noticeImportTarget(real, newNotice(NoticeLimitReached, real, NoticeDetail{Limit: "max_file_bytes", Value: w.limits.MaxFileBytes}))
+	}
+	return status
 }
 
 // walkNoticed reports whether the walk gave notice. It looks among the notices at notice's path alone, since the walk can

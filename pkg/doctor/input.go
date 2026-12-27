@@ -20,7 +20,13 @@ type Input struct {
 	// Rules are the caller's own checks, run after the built-in ones in this order; their findings join the built-in
 	// findings in the report's order. Their ids are namespaced outside "doctor/" (see Rule).
 	Rules []Rule
-	// Paths, when set, restricts the run to those repo-relative paths. This version refuses them.
+	// Paths restricts the run to those files, such as the one that an agent just edited, and nil runs over the whole tree.
+	// Each is a path from the root with "/" between its names, in the form fs.ValidPath asks for, so make a hook's absolute
+	// path relative first. The run finds what a full run does at those paths, but for the rules that Scope.RulesSkipped
+	// and scope-undecided notices name; docs/doctor/spec.md, "Scoped runs", says what it reads. It never finds what an edit
+	// breaks in another file, so run over the whole tree after a delete or a rename. A finding can stand at another path than
+	// these, where a link such as .claude/skills/<name> leads to one of them, so do not filter by path. Run refuses an empty
+	// slice that is not nil, since a report on no file would read as a clean one.
 	Paths []string
 	// ListFiles asks for every admitted file in the report's facts.files. Without it, the report carries only the
 	// agent files and how many files the walk admitted, because a list of every file in a large repository costs an

@@ -12,7 +12,7 @@ type admittedFiles map[string]string
 
 func (w *walker) admittedFiles() admittedFiles {
 	files := make(admittedFiles, len(w.files))
-	for _, file := range w.files {
+	for _, file := range w.scope.among(w.files) {
 		files[file.path] = file.real
 	}
 	return files
@@ -25,6 +25,8 @@ type ruleReader struct {
 	fsys  fs.FS
 	files admittedFiles
 	limit int64
+	// scope is what a scoped run covers, nil in a full one.
+	scope *runScope
 	// mu guards closed, set once Check has returned, and panicked, set once the FS has panicked during a read, which
 	// ends the run; a rule may read from several goroutines.
 	mu       sync.Mutex
@@ -32,8 +34,8 @@ type ruleReader struct {
 	panicked bool
 }
 
-func newRuleReader(ctx context.Context, fsys fs.FS, files admittedFiles, limit int64) *ruleReader {
-	return &ruleReader{ctx: ctx, fsys: fsys, files: files, limit: limit}
+func (w *walker) newRuleReader(files admittedFiles) *ruleReader {
+	return &ruleReader{ctx: w.ctx, fsys: w.fsys, files: files, limit: w.limits.MaxFileBytes, scope: w.scope}
 }
 
 // ReadFile reads an admitted path. Once Check has returned, fs.ErrClosed comes before the context's error, before a read
@@ -47,6 +49,9 @@ func (r *ruleReader) ReadFile(name string) ([]byte, error) {
 	}
 	real, admitted := r.files[name]
 	if !admitted {
+		if r.scope != nil && !r.scope.asked[name] {
+			return nil, ErrOutOfScope
+		}
 		return nil, errNotAdmitted
 	}
 	return r.read(real)

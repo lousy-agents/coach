@@ -1,6 +1,12 @@
 package doctor
 
-// validateInput refuses an Input the run cannot honor, because a report that silently ignored Paths would read as a
+import (
+	"io/fs"
+
+	"github.com/lousy-agents/coach/pkg/doctor/internal/overlay"
+)
+
+// validateInput refuses an Input the run cannot honor, because a report that took no paths for some would read as a
 // clean result for work that never ran, and ignore settings that contradict each other leave no way to tell which the
 // caller meant. It returns the custom rules with the ids it validated.
 func validateInput(in Input) ([]customRule, error) {
@@ -11,10 +17,27 @@ func validateInput(in Input) ([]customRule, error) {
 	switch {
 	case err != nil:
 		return nil, err
-	case len(in.Paths) > 0:
-		return nil, errScopedRun
+	case in.Paths != nil && len(in.Paths) == 0:
+		return nil, errNoPaths
 	case ignoreSettingsConflict(in.Ignore):
 		return nil, errIgnoreSettings
 	}
-	return rules, validateLimits(in.Limits)
+	for index, path := range in.Paths {
+		if !fs.ValidPath(path) {
+			return nil, errPath(index, path)
+		}
+	}
+	if err := validateLimits(in.Limits); err != nil {
+		return nil, err
+	}
+	return rules, nil
+}
+
+// makeOverlay makes the edits of an Overlay, which reads what is below it, and refuses one with an edit that has no place.
+func (w *walker) makeOverlay() error {
+	conflict := ""
+	if w.fsCall(func() { conflict = overlay.Prepare(w.fsys, w.ctx.Done(), w.contextLive) }) && conflict != "" {
+		return errOverlayConflict(conflict)
+	}
+	return nil
 }

@@ -1,0 +1,20 @@
+{
+  "description": "An @ right after a bracket in a named CLAUDE.md. A full run warns only when no other file loads what it names, which a run limited to one file cannot tell, so it gives no finding but a scope-undecided notice with reason load_status, the place and what to do there (#1487, council round 35).",
+  "min_spec_version": "0.15.0",
+  "input": {
+    "list_files": true,
+    "paths": [
+      "CLAUDE.md"
+    ]
+  },
+  "files": [
+    {
+      "path": "CLAUDE.md",
+      "content": "Read the style guide (@docs/style.md) first.\n"
+    },
+    {
+      "path": "docs/style.md",
+      "content": "Be brief.\n"
+    }
+  ]
+}

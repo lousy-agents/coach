@@ -15,6 +15,8 @@ type importEdge struct {
 	// name is the path the import names, without punctuation after it, and isAlias marks one that is likely a path alias.
 	name    string
 	isAlias bool
+	// mayBeAlias marks one that a scoped run cannot tell from a path alias.
+	mayBeAlias bool
 	// cause says why an import whose status is missing-target loads nothing, when its file is not what is missing.
 	cause importCause
 	// failure is the notice a target gets that the run could not look at.

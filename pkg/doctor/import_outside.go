@@ -22,6 +22,6 @@ func (w *walker) noticeImportsOutside() {
 // mayLoadOutside reports an import of a file outside the tree that nothing about how it is written or where it stands
 // keeps Claude Code from loading, once someone has approved it.
 func (e importEdge) mayLoadOutside(maxHops int) bool {
-	return isExternalStatus(e.fact.Status) && !e.isAlias && e.cause == causeNone && e.fact.Hop <= maxHops &&
+	return isExternalStatus(e.fact.Status) && !e.isAlias && !e.mayBeAlias && e.cause == causeNone && e.fact.Hop <= maxHops &&
 		isLoadedByName(e.name) && path.Base(e.name) != ".."
 }

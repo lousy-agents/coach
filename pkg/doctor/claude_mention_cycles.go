@@ -39,7 +39,7 @@ func (m mentionsInCycles) noteIn(place mentionFolder) bool {
 	m.done[at] = true
 	files := m.filesThrough(place.path, target.real)
 	for _, file := range m.folders.among(files) {
-		if _, noted := m.mentions.firstPaths[file.real]; !noted {
+		if _, noted := m.mentions.firstPaths[file.real]; !noted && m.scope.coversReal(file.real) {
 			m.mentions.firstPaths[file.real] = file.path
 			m.mentions.inCycles = append(m.mentions.inCycles, file)
 		}

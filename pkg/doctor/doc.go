@@ -75,10 +75,20 @@
 // A report encodes to JSON with [encoding/json]. Its JSON Schema is the file schemas/<spec_version>/report.schema.json,
 // beside this package's source, in the folder for the report's own spec version.
 //
-// # What it cannot do yet
+// # Checking one edit
 //
-// Every run checks the whole repository. Run refuses Input.Paths, which will limit a run to some files, and there is no
-// way yet to check an edit before it is written to disk. The hook example shows what a Claude Code hook can do today.
+// Input.Paths limits a run to some files, which is fast enough for a hook that runs on every edit. It reads those files
+// and what decides their findings, not the whole repository. Where that is not enough to decide a rule, a
+// scope-undecided notice names the rule and the path, and a full run decides it: Scope.FullScanAdvised then tells the
+// caller to run doctor on the whole tree once before its work is done. Overlay returns the repository as it
+// will be once an edit is written, so that a hook can check the edit before that. Neither writes anything. The example of
+// [Overlay] is a hook that stops an edit only for a blocking problem that the edit adds.
+//
+// Such a run never reports what an edit breaks in other files, such as an @import of a file that the edit deletes or
+// renames. FullScanAdvised is also true when a named path is not there, but a rename that is named only by its new path does
+// not set it. So run doctor on the whole tree after a delete or a rename, and before the work is done.
+//
+// # What it cannot do yet
 //
 // The tests run on Linux. The handling of Windows file names is tested against a simulation, not on Windows.
 //
@@ -120,12 +130,11 @@
 //   - memory file: Claude Code's name for the instruction files it loads itself: CLAUDE.md, CLAUDE.local.md and the rules
 //     in .claude/rules.
 //   - notice: something the run could not read, chose not to read, or cut off. It is not a problem to fix by itself.
-//   - overlay: edits that are not on disk yet, shown to a run as if they were. Inputs.Overlay is always false in this
-//     version.
+//   - overlay: edits that are not on disk yet, shown to a run as if they were.
 //   - paths: the frontmatter key that says which files a Claude Code rule is for. Facts.RulePaths lists its patterns, as
 //     Claude Code uses them.
-//   - scope: the part of the repository a run covered. In this version it is always all of it.
-//   - scoped run: a run limited to some files. This version has none.
+//   - scope: the part of the repository a run covered.
+//   - scoped run: a run limited to the files that Input.Paths names.
 //   - spec version: the version of the rules and of the report's shape, in Report.SpecVersion.
 //   - subject: the thing at fault, such as the path that an import names.
 //
