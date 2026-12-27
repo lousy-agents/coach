@@ -102,6 +102,10 @@ COACH_DOCTOR_SPEC_DIGESTS_BASE="$base_record" go test -count=1 -run '^TestDoctor
   -ginkgo.label-filter=spec-history-base -ginkgo.fail-on-empty
 """
 
+[tasks.doctor-released-schemas]
+description = "Fail if HEAD edits, moves or removes a pkg/doctor report schema that a release holds (#1464); reads the release tags from origin into a throwaway repository"
+run = ".github/scripts/check-doctor-released-schemas.sh ."
+
 [tasks.source-layout-check]
 description = "Fail if any Go file or identifier is named by position or hash (main_part2.go, body_*, *_sigfix1_test.go) instead of responsibility (ADR-007)"
 run = "go run ./cmd/source-layout-guard"
