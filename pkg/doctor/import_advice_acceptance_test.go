@@ -33,6 +33,8 @@ const (
 	absoluteAdvice  = "Move the file into the repository and import it by a relative path. If this is a path alias, such as @/ in a web project, or not an import, put it in a code span whose backticks touch it. To load a repository file, use a relative path."
 	homeAdvice      = "Move the file into the repository and import it by a relative path, or keep the import if every user is meant to supply their own copy."
 
+	moveNearer = "Move the file into the repository and import it by a relative path, from a file fewer hops from the CLAUDE.md that loads it."
+
 	outsideMarkProblem = "This @import names a file outside the repository, and Claude Code reads the punctuation right after it as part of the file's name, so it loads nothing."
 
 	folderProblem = "This @import names a directory or a special file, which Claude Code does not load as instructions."
@@ -91,6 +93,45 @@ var _ = Describe("What a finding says is wrong with an @import, and what to do a
 		Entry("both", "See @5.json, now\n", nil, " "+missingProblem, " "+missingAdvice+missingMarkAdvice),
 		Entry("backslashes", `See @docs\5.md now`, fstest.MapFS{"docs/5.md": file("")}, " "+backslashProblem, " "+backslashAdvice),
 	)
+
+	DescribeTable("says of an import past the fourth level that leads out of the repository that Claude Code loads nothing for it, approved or not",
+		func(last string, more fstest.MapFS, problem, advice string) {
+			tree := importChain(last)
+			for name, there := range more {
+				tree[name] = there
+			}
+
+			report := runOnce(doctor.Input{FS: tree})
+
+			Expect(report.Findings).To(HaveLen(1))
+			Expect(report.Findings[0].RuleID).To(Equal("doctor/external-claude-import"))
+			Expect(report.Findings[0].Severity).To(Equal(doctor.SeverityMedium))
+			Expect(report.Findings[0].Blocking).To(BeFalse())
+			Expect(report.Findings[0].Problem).To(Equal(problem + " Claude Code expands imports only four hops deep, so it loads nothing for this one, approved or not."))
+			Expect(report.Findings[0].Remediation).To(Equal(advice))
+		},
+		Entry("the home folder", "@~/notes.md\n", nil, "This @import names a file in the home folder, outside the repository.",
+			moveNearer+" If every user is meant to supply their own copy, keep the path and only import it from such a file."),
+		Entry("an absolute path", "@/etc/notes.md\n", nil, "This @import names an absolute path, outside the repository.",
+			moveNearer+" If this is a path alias, such as @/ in a web project, or not an import, put it in a code span whose backticks touch it."),
+		Entry("above the root", "@../notes.md\n", nil, "This @import's .. segments rise above the repository's root.", moveNearer),
+		Entry("a link out", "@out.md\n", fstest.MapFS{"out.md": link("../notes.md")}, "This @import reaches a file outside the repository through a symbolic link.",
+			moveNearer+" If the shared file outside it is intended, keep the link and only import it from such a file."),
+	)
+
+	It("says of one with punctuation after it that the hops stop it too", func() {
+		finding := runOnce(doctor.Input{FS: importChain("See @/etc/notes.json, now\n")}).Findings[0]
+
+		Expect(finding.Problem).To(Equal("This @import names an absolute path, outside the repository. Claude Code expands imports only four hops deep, so it loads nothing for this one, approved or not. It also reads the punctuation right after the path as part of the file's name."))
+		Expect(finding.Remediation).To(HaveSuffix(missingMarkAdvice))
+	})
+
+	It("says of an import at the fourth level that leads out of the repository what it says anywhere", func() {
+		tree := importChain("Text.\n")
+		tree["3.md"] = file("@/etc/notes.txt\n")
+
+		Expect(findingsOf(runOnce(doctor.Input{FS: tree}), "doctor/external-claude-import")[0].Problem).To(Equal(absoluteProblem))
+	})
 
 	It("never tells anyone to create a file", func() {
 		tree := claudeTree("@gone.md @org/chart.js @a.json, @./b.png @c\\d.md\n", nil)

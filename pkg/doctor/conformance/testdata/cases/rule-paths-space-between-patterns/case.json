@@ -1,0 +1,17 @@
+{
+  "description": "Two patterns with only a space between them are one pattern to Claude Code. A name may hold a space, so the finding is of medium confidence, and b.md, whose pattern names files such as a copy.md, gives none (consensus panel round 25, Q4; Claude Code 2.1.358; #1476).",
+  "min_spec_version": "0.13.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/rules/a.md",
+      "content": "---\npaths: \"**/*.ts **/*.tsx\"\n---\nText.\n"
+    },
+    {
+      "path": ".claude/rules/b.md",
+      "content": "---\npaths: \"* *.md\"\n---\nText.\n"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "description": "Patterns that look like the mistakes and work: a class at both ends, a folder whose name holds a # after a space, with and without quotes, a folder whose name ends in an apostrophe or stands in curly quotes, a name with a space before a star, and a list in brackets that YAML reads. No finding (consensus panel round 25, Q4; Claude Code 2.1.358; #1476).",
+  "min_spec_version": "0.13.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/rules/class.md",
+      "content": "---\npaths: [Rr]eadme.[Mm][Dd]\n---\nText.\n"
+    },
+    {
+      "path": ".claude/rules/list.md",
+      "content": "---\npaths: [src/**, lib/**]\n---\nText.\n"
+    },
+    {
+      "path": ".claude/rules/quoted.md",
+      "content": "---\npaths: \"docs/Sprint #4/**\"\n---\nText.\n"
+    },
+    {
+      "path": ".claude/rules/sprint.md",
+      "content": "---\npaths: **/Sprint #4/*.md\n---\nText.\n"
+    },
+    {
+      "path": ".claude/rules/draft.md",
+      "content": "---\npaths: docs/“Draft”/**\n---\nText.\n"
+    },
+    {
+      "path": ".claude/rules/shots.md",
+      "content": "---\npaths: \"**/Screenshot *.png\"\n---\nText.\n"
+    },
+    {
+      "path": ".claude/rules/users.md",
+      "content": "---\npaths: docs/Users’/**\n---\nText.\n"
+    }
+  ]
+}

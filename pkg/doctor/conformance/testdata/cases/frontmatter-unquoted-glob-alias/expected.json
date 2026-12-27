@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.12.0",
+  "spec_version": "0.13.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -36,10 +36,10 @@
     },
     {
       "rule_id": "doctor/ambiguous-copilot-apply-to",
-      "rule_version": 1,
+      "rule_version": 2,
       "id": "doctor/ambiguous-copilot-apply-to:.github/instructions/ts.instructions.md:2:1",
       "fingerprint": "8a671ada894065a9ea43580e3199a214",
-      "severity": "medium",
+      "severity": "low",
       "blocking": false,
       "confidence": "medium",
       "basis": "heuristic",
@@ -58,8 +58,8 @@
         "text": "applyTo: **/*.ts",
         "truncated": false
       },
-      "problem": "VS Code reads this applyTo, but the frontmatter is not valid YAML, so another tool that reads the file, such as Copilot on GitHub.com, may read no applyTo or another one.",
-      "remediation": "Put double quotes around the value, as in applyTo: \"**/*.ts\", give each key once, and quote any other value that holds a colon and a space or starts with a special character. If this line is right already, the mistake is in another line: a backslash in double quotes is written twice.",
+      "problem": "This applyTo starts with * and has no quotes, which is not valid YAML. VS Code and Copilot CLI 1.0.63 read it; GitHub.com's reader is not known.",
+      "remediation": "Put double quotes around the value, as in applyTo: \"**/*.ts\", which reads the same everywhere.",
       "related_locations_left_out": 0
     }
   ],

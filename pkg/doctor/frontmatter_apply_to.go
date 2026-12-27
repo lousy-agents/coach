@@ -51,7 +51,7 @@ func applyToStatus(text []byte, header vscodefront.Header, entry vscodefront.Ent
 	case len(read) == 0:
 		return ""
 	case err != nil:
-		return notYAMLStatus(text[header.Start:header.End], entry)
+		return notYAMLStatus(text[header.Start:header.End], entry, tick)
 	case written != string([]rune(string(read))): // both read U+FFFD for each byte that is not UTF-8
 		return keyReadsDiffer
 	}
@@ -59,12 +59,15 @@ func applyToStatus(text []byte, header vscodefront.Header, entry vscodefront.Ent
 }
 
 // notYAMLStatus says of an entry in a block that is not YAML whether text after its value's quotes is a reason for that: more
-// than a comment, on a line that starts with its key.
-func notYAMLStatus(block []byte, entry vscodefront.Entry) keyStatus {
+// than a comment, on a line that starts with its key. It also says when the only reason is a star at the start of the value.
+func notYAMLStatus(block []byte, entry vscodefront.Entry, tick func() bool) keyStatus {
 	before, after := block[:entry.Key.Start], bytes.TrimLeft(lineText(block[entry.Text.End:]), " \t")
 	line := before[bytes.LastIndexAny(before, "\r\n")+1:]
 	if isQuote(block[entry.Text.Start]) && len(bytes.TrimSpace(line)) == 0 && len(after) > 0 && after[0] != '#' {
 		return keyTextAfterQuotes
+	}
+	if isOnlyUnquotedStar(block, entry, tick) {
+		return keyUnquotedStar
 	}
 	return keyNotYAML
 }

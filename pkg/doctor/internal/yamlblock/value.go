@@ -2,6 +2,7 @@ package yamlblock
 
 import (
 	"slices"
+	"strings"
 
 	"go.yaml.in/yaml/v4"
 )
@@ -20,6 +21,12 @@ func (v Value) Text() (string, bool) { return stringOf(target(v.node)) }
 func (v Value) IsNull() bool {
 	n := target(v.node)
 	return n.Kind == yaml.ScalarNode && isPlain(n) && isCoreNull(n.Value)
+}
+
+// IsTrue reports the boolean true.
+func (v Value) IsTrue() bool {
+	n := target(v.node)
+	return n.Kind == yaml.ScalarNode && isPlain(n) && strings.EqualFold(n.Value, "true") && isCoreBool(n.Value)
 }
 
 // IsList reports a list.

@@ -23,6 +23,8 @@ type importEdge struct {
 	// Claude Code loads all the same.
 	tooDeep         EdgeStatus
 	loadedElsewhere bool
+	// isPastHops marks an import that Claude Code does not come to, whatever it names.
+	isPastHops bool
 }
 
 // importFile reads the file reach names and records an edge for each of its imports. It reports false when the run

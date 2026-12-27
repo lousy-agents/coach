@@ -63,3 +63,11 @@ func TestValueTakesWhatHasTheTagOfTextForText(t *testing.T) {
 		}
 	}
 }
+
+func TestValueSaysWhetherItIsTrue(t *testing.T) {
+	for text, want := range map[string]bool{"true": true, "True": true, "TRUE": true, "tRUE": false, "false": false, "yes": false, "\"true\"": false, "[true]": false, "": false} {
+		if value, _ := parse(t, "x: "+text+"\n").Value("x"); value.IsTrue() != want {
+			t.Errorf("%q: got %t", text, !want)
+		}
+	}
+}

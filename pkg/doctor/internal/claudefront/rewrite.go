@@ -31,10 +31,19 @@ func (r *rewritten) original(at yamlblock.Span) yamlblock.Span {
 		return at
 	}
 	line := r.lineOf(at.Start)
-	if line.quote > 0 && at.Start >= line.quote {
+	if r.putQuotesAt(at) {
 		return line.value
 	}
 	return yamlblock.Span{Start: line.offset(at.Start), End: r.lineOf(at.End).offset(at.End)}
+}
+
+// putQuotesAt reports whether the text at at stands in quotes that were put around it. A nil r put none.
+func (r *rewritten) putQuotesAt(at yamlblock.Span) bool {
+	if r == nil {
+		return false
+	}
+	line := r.lineOf(at.Start)
+	return line.quote > 0 && at.Start >= line.quote
 }
 
 func (r *rewritten) lineOf(offset int) rewrittenLine {

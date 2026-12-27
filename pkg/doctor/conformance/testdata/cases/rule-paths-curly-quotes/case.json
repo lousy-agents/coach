@@ -1,0 +1,17 @@
+{
+  "description": "Curly quotes, as a word processor writes them, are no quotes in YAML, so they are part of the pattern. In b.md one stands at an end of each of two patterns (consensus panel round 25, Q4; Claude Code 2.1.358; #1476).",
+  "min_spec_version": "0.13.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/rules/a.md",
+      "content": "---\npaths: “src/**”\n---\nText.\n"
+    },
+    {
+      "path": ".claude/rules/b.md",
+      "content": "---\npaths:\n  - “**/*.ts\n  - src/**/*.tsx”\n---\nText.\n"
+    }
+  ]
+}

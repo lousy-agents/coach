@@ -15,20 +15,20 @@ type claudeReading struct {
 }
 
 func readClaudeFrontmatter(text []byte, block claudefront.Block, isRule, withReferences bool, tick func() bool) claudeReading {
-	names := []string{}
+	ruleNames, references := []string{}, []string{}
 	if isRule {
-		names = append(names, rulePathsKey)
+		ruleNames = ruleKeyNames
 	}
 	if withReferences {
-		names = append(names, referenceKeys...)
+		references = referenceKeys
 	}
 	body := text[block.Start:block.End]
-	if !mayGiveKey(body, names) {
+	if !mayGiveKey(body, ruleNames) && !mayGiveKey(body, references) {
 		return claudeReading{}
 	}
 	keys, err := claudefront.Read(body, tick)
 	if err != nil {
-		return claudeReading{keys: unreadKeys(keyFinder{text: text, start: block.Start, end: block.End, tick: tick}, names, isRule, err)}
+		return claudeReading{keys: unreadKeys(keyFinder{text: text, start: block.Start, end: block.End, tick: tick}, isRule, references, err)}
 	}
 	read := claudeReading{}
 	if isRule {
@@ -54,14 +54,23 @@ func claudeReferences(keys claudefront.Keys, start int, tick func() bool) []fron
 
 func readRulePaths(text []byte, block claudefront.Block, keys claudefront.Keys, tick func() bool) keyReading {
 	read := keyReading{}
-	keys.Patterns(tick, read.patterns.add)
+	place := keyFinder{text: text, start: block.Start, end: block.End, tick: tick}
+	checks := newPatternChecks(text, block.Start)
+	keys.Patterns(tick, func(pattern claudefront.Pattern) {
+		read.patterns.add(pattern.Text)
+		checks.look(pattern)
+	})
+	read.unmatchable = checks.problems
 	value, found := keys.Value(rulePathsKey)
 	if found && !value.IsNull() && (!value.IsList() || value.HasItems()) {
 		hasText := false
 		keys.Strings(rulePathsKey, func(string, yamlblock.Span) bool { hasText = true; return false })
 		if !hasText && tick() {
-			read.problem = keyFinder{text: text, start: block.Start, end: block.End, tick: tick}.problem(rulePathsKey, keyHasNoText)
+			read.problem = place.problem(rulePathsKey, keyHasNoText)
 		}
+	}
+	if read.givesPaths = givesPaths(keys); !read.givesPaths {
+		read.problem = otherKeyProblem(keys, place)
 	}
 	read.patterns.count()
 	return read

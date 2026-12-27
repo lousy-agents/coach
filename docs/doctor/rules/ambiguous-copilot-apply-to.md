@@ -6,7 +6,7 @@ VS Code reads which files a GitHub Copilot instruction file is for, but a YAML p
 
 | | |
 | --- | --- |
-| Severity | `medium` |
+| Severity | `medium`; `low` where a pattern that starts with `*` and has no quotes is all that is wrong |
 | Blocking | no |
 | Confidence | `medium`, with basis `heuristic` |
 | Runs when | always |
@@ -24,6 +24,8 @@ Frontmatter longer than 65,536 characters is not compared, nor is any that docto
 ## Why it matters
 
 Copilot reads the same file in VS Code, on GitHub.com and in its command-line tool. VS Code has a reader of its own, no page says how the others read the file, and [what is known](../frontmatter-readers.md#what-applyto-gives) is that they differ. Where a file is valid for one parser and not for another, the instructions may apply in one place and be missing in the next, with no message. Doctor cannot see what the others do, so the confidence is `medium`.
+
+A pattern that starts with `*` and has no quotes, as in `applyTo: **/*.ts`, is common, and Copilot's command-line tool is known to read it as VS Code does, in version 1.0.63. Only GitHub.com's reader is not known there, so when nothing else is wrong the finding is `low`.
 
 ## How to fix
 

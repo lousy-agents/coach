@@ -35,6 +35,7 @@ func (w *walker) placeImports() {
 // this gives it.
 func (w *walker) placed(edge importEdge, order importOrder, hops int) importEdge {
 	edge.fact.Hop = hops + 1
+	edge.isPastHops = hops >= order.maxHops
 	isLoaded := w.isLoaded(edge, order)
 	switch {
 	case hops == order.maxHops && edge.wouldLoadNearer():

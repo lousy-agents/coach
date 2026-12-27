@@ -1,0 +1,13 @@
+{
+  "description": "Quotes around one of several patterns that are one text to YAML, so they are part of that pattern. The other one works (review of PR 1491; Claude Code 2.1.358; #1476).",
+  "min_spec_version": "0.13.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/rules/a.md",
+      "content": "---\npaths: **/*.ts, \"**/*.js\"\n---\nText.\n"
+    }
+  ]
+}

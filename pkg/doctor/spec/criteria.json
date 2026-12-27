@@ -204,11 +204,11 @@
     },
     {
       "id": "doctor/unread-claude-rule-paths",
-      "rule_version": 1,
+      "rule_version": 2,
       "applies_to_harness": "all",
       "severity": "medium",
       "blocking": false,
-      "description": "A .claude/rules file writes paths, which says which files the rule is for, and Claude Code does not use it, so it loads the rule for every file: the frontmatter does not parse as YAML even with quotes put around the values that need them, is longer than 65,536 characters or is not one mapping, or paths holds no text.",
+      "description": "A .claude/rules file writes paths, which says which files the rule is for, and Claude Code does not use it, so it loads the rule for every file: the frontmatter does not parse as YAML even with quotes put around the values that need them, is longer than 65,536 characters or is not one mapping, or paths holds no text; a --- above paths ends the frontmatter early, or no line of --- closes it; or the rule has path, Paths or PATHS in the place of paths, or globs or applyTo, which other tools use, with a pattern for some files and none for all.",
       "check_method": "inventory.frontmatterKey",
       "check_args": {
         "harness": "claude",
@@ -217,12 +217,43 @@
           "unparsed",
           "too-long",
           "not-a-mapping",
-          "no-text"
+          "no-text",
+          "cut-early",
+          "never-closed",
+          "wrong-name",
+          "other-tool"
         ]
       },
       "source": {
         "url": "https://code.claude.com/docs/en/memory",
         "checked": "2026-12-26"
+      }
+    },
+    {
+      "id": "doctor/unmatchable-claude-rule-paths",
+      "rule_version": 1,
+      "applies_to_harness": "all",
+      "severity": "medium",
+      "blocking": false,
+      "description": "A pattern in the paths of a .claude/rules file matches none, or hardly any, of the files it is meant for, as its text alone shows, so Claude Code does not load the rule for them: it holds a bracket of a list that YAML could not read, a comment or a line end, starts or ends with a quote that is part of it, starts with ./, goes up a folder with .., or is several patterns with only spaces between them. No pattern is compared with the files in the repository. When nothing else in paths can match, Claude Code never loads the rule.",
+      "check_method": "inventory.frontmatterKey",
+      "check_args": {
+        "harness": "claude",
+        "key": "paths",
+        "problems": [
+          "list-bracket",
+          "curly-quote",
+          "inner-quote",
+          "several-lines",
+          "taken-comment",
+          "leading-dot",
+          "parent-folder",
+          "several-spaced"
+        ]
+      },
+      "source": {
+        "url": "https://code.claude.com/docs/en/memory",
+        "checked": "2026-12-27"
       }
     },
     {
@@ -249,17 +280,18 @@
     },
     {
       "id": "doctor/ambiguous-copilot-apply-to",
-      "rule_version": 1,
+      "rule_version": 2,
       "applies_to_harness": "all",
       "severity": "medium",
       "blocking": false,
-      "description": "VS Code reads the applyTo of a GitHub Copilot instruction file, and a YAML parser would not read the same from it, so Copilot may apply the file to different files in different places: the frontmatter is not valid YAML, as when a pattern that starts with * has no quotes or more text follows the closing quote, applyTo uses an anchor, an alias, a tag or a value YAML does not read as text, or no line closes the frontmatter.",
+      "description": "VS Code reads the applyTo of a GitHub Copilot instruction file, and a YAML parser would not read the same from it, so Copilot may apply the file to different files in different places: the frontmatter is not valid YAML, as when a pattern that starts with * has no quotes or more text follows the closing quote, applyTo uses an anchor, an alias, a tag or a value YAML does not read as text, or no line closes the frontmatter. When a pattern that starts with * and has no quotes is all that is wrong, the finding is of low severity, since Copilot's command-line tool is known to read it too.",
       "check_method": "inventory.frontmatterKey",
       "check_args": {
         "harness": "copilot",
         "key": "applyTo",
         "problems": [
           "not-yaml",
+          "unquoted-star",
           "text-after-quotes",
           "reads-differ",
           "not-closed"

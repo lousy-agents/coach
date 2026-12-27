@@ -25,6 +25,7 @@ const (
 
 // Keys are the keys of a file's frontmatter.
 type Keys struct {
+	block   []byte
 	mapping yamlblock.Mapping
 	// written maps places in the text that was parsed to places in the block, when the block was parsed again with quotes
 	// put in.
@@ -40,24 +41,24 @@ func Read(block []byte, tick func() bool) (Keys, error) {
 	}
 	mapping, err := yamlblock.Parse(block, tick)
 	if !errors.Is(err, yamlblock.ErrSyntax) {
-		return keysOf(mapping, nil, len(block), err)
+		return keysOf(mapping, nil, block, err)
 	}
 	again, ok := quoteValues(block, tick)
 	if !ok {
 		return Keys{}, err
 	}
 	mapping, err = yamlblock.Parse(again.text, tick)
-	return keysOf(mapping, again, len(block), err)
+	return keysOf(mapping, again, block, err)
 }
 
-func keysOf(mapping yamlblock.Mapping, written *rewritten, length int, err error) (Keys, error) {
+func keysOf(mapping yamlblock.Mapping, written *rewritten, block []byte, err error) (Keys, error) {
 	switch {
 	case err != nil:
 		return Keys{}, err
-	case mapping.Aliases > maxAliases, mapping.Aliases > 0 && length > aliasLength:
+	case mapping.Aliases > maxAliases, mapping.Aliases > 0 && len(block) > aliasLength:
 		return Keys{}, ErrTooManyAliases
 	}
-	return Keys{mapping: mapping, written: written}, nil
+	return Keys{block: block, mapping: mapping, written: written}, nil
 }
 
 // Value returns the value of the key name.

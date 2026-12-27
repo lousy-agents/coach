@@ -1,0 +1,21 @@
+{
+  "description": "An exclusion with no quotes. Claude Code's YAML parser takes ! before a star for a mistake, so in a.md, where the pattern is an item of a list, nothing is read and the rule loads for every file. In b.md the whole list is put in quotes, brackets and all, and the rule never loads. In c.md the exclusion has quotes and works (review of PR 1491; Claude Code 2.1.358; #1477).",
+  "min_spec_version": "0.13.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/rules/a.md",
+      "content": "---\npaths:\n  - \"src/**\"\n  - !**/*.test.ts\n---\nText.\n"
+    },
+    {
+      "path": ".claude/rules/b.md",
+      "content": "---\npaths: [\"src/**\", !**/*.test.ts]\n---\nText.\n"
+    },
+    {
+      "path": ".claude/rules/c.md",
+      "content": "---\npaths: [\"src/**\", \"!**/*.test.ts\"]\n---\nText.\n"
+    }
+  ]
+}

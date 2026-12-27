@@ -44,7 +44,9 @@
 //   - [doctor/missing-agents-md]: the repository uses OpenAI Codex, which finds no AGENTS.md when started at its root.
 //   - [doctor/broken-reference]: a relative link in an instruction file that leads nowhere.
 //   - [doctor/unread-claude-rule-paths]: a Claude Code rule for some files that loads for every file, because Claude Code
-//     cannot read its paths.
+//     cannot read its paths, or finds none where it looks for them.
+//   - [doctor/unmatchable-claude-rule-paths]: a pattern in the paths of a Claude Code rule that matches none of the files
+//     it is meant for, because of how it is written.
 //   - [doctor/unread-copilot-apply-to]: a Copilot instruction file that no file brings in, because VS Code does not read
 //     its applyTo.
 //   - [doctor/ambiguous-copilot-apply-to]: an applyTo that VS Code reads in one way and a YAML parser in another.
@@ -142,6 +144,7 @@
 // [doctor/missing-agents-md]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/missing-agents-md.md
 // [doctor/broken-reference]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/broken-reference.md
 // [doctor/unread-claude-rule-paths]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/unread-claude-rule-paths.md
+// [doctor/unmatchable-claude-rule-paths]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/unmatchable-claude-rule-paths.md
 // [doctor/unread-copilot-apply-to]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/unread-copilot-apply-to.md
 // [doctor/ambiguous-copilot-apply-to]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/rules/ambiguous-copilot-apply-to.md
 // [compatibility policy]: https://github.com/lousy-agents/coach/blob/main/docs/doctor/compatibility.md
