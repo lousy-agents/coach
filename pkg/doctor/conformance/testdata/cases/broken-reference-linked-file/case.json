@@ -1,5 +1,5 @@
 {
-  "description": "CLAUDE.md is a symbolic link to docs/AGENTS.md. Its links are read once and resolved from docs/, the folder of the real file, as imports are, and then from the link's own folder: [a](a.md) finds docs/a.md, [b](b.md) finds b.md beside the link, and [c](c.md), beside neither, is broken. The finding is at the first instruction path, says that the file is reached through a link, and lists the other path in related_locations. docs/AGENTS.md keeps its check-failed notice (#1427), so the run is incomplete.",
+  "description": "CLAUDE.md is a symbolic link to docs/AGENTS.md. Its links are read once and resolved from docs/, the folder of the real file, as imports are, and then from the link's own folder: [a](a.md) finds docs/a.md, [b](b.md) finds b.md beside the link, and [c](c.md), beside neither, is broken. The finding is at the first instruction path, says that the file is reached through a link, and lists the other path in related_locations.",
   "min_spec_version": "0.8.0",
   "requires": [
     "symlinks"

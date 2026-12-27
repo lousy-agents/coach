@@ -37,7 +37,7 @@ var _ = Describe("files a case declares by name", func() {
   ],
   "links": [{"path": "A.md", "target": "vendor/pkg/../../CLAUDE.md"}]
 }`,
-				"repo/CLAUDE.md": "# Rules\n", "expected.json": uncheckedTreeReport,
+				"repo/CLAUDE.md": "# Rules\n", "expected.json": memoryTreeReport,
 			})
 			loaded := loadPlanted(caseDir)
 
@@ -57,7 +57,7 @@ var _ = Describe("files a case declares by name", func() {
 		It("passes a case whose whole tree is declared, with no repo/ folder", func() {
 			caseDir := plantCase(casesRoot, "only-declared", map[string]string{
 				"case.json":     declaredFilesCaseJSON(`[{"path": "CLAUDE.md", "content": "# Rules\n"}]`),
-				"expected.json": uncheckedTreeReport,
+				"expected.json": memoryTreeReport,
 			})
 
 			expectCasePasses(caseDir, stageNameMapFS)
@@ -70,7 +70,7 @@ var _ = Describe("files a case declares by name", func() {
 				caseDir := plantCase(casesRoot, "bad-file", map[string]string{
 					"case.json": `{"description": "x", "min_spec_version": "0.1.0", "requires": ["symlinks"],
   "links": [{"path": "L", "target": "docs"}], "files": ` + files + `}`,
-					"repo/CLAUDE.md": "# Rules\n", "repo/docs/a.md": "a\n", "expected.json": uncheckedTreeReport,
+					"repo/CLAUDE.md": "# Rules\n", "repo/docs/a.md": "a\n", "expected.json": memoryTreeReport,
 				})
 
 				expectCaseRejected(caseDir, reason)
@@ -91,7 +91,7 @@ var _ = Describe("files a case declares by name", func() {
 
 		DescribeTable("rejects names that differ only in case or Unicode form, which macOS and Windows treat as one",
 			func(caseJSON string, extra map[string]string, reason string) {
-				files := map[string]string{"case.json": caseJSON, "repo/CLAUDE.md": "# Rules\n", "repo/docs/a.md": "a\n", "repo/s.md": "s\n", "expected.json": uncheckedTreeReport}
+				files := map[string]string{"case.json": caseJSON, "repo/CLAUDE.md": "# Rules\n", "repo/docs/a.md": "a\n", "repo/s.md": "s\n", "expected.json": memoryTreeReport}
 				for rel, content := range extra {
 					files[rel] = content
 				}

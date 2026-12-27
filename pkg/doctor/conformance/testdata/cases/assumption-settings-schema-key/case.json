@@ -1,0 +1,21 @@
+{
+  "description": "As assumption-settings-decides, but the other key is $schema, with text. Claude Code accepts any text there, so it has nothing to refuse the file for, and the run is complete (consensus panel round 26, Q4; Claude Code 2.1.358; #1427).",
+  "min_spec_version": "0.12.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/settings.json",
+      "content": "{\"$schema\": \"https://json.schemastore.org/claude-code-settings.json\", \"claudeMdExcludes\": [\"**/old/CLAUDE.md\"]}\n"
+    },
+    {
+      "path": "CLAUDE.md",
+      "content": "Read this.\n"
+    },
+    {
+      "path": "old/CLAUDE.md",
+      "content": "@gone.md\n"
+    }
+  ]
+}

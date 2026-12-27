@@ -1,6 +1,6 @@
 {
-  "description": "CLAUDE.md imports .claude/commands/x.md, which imports gone.md. A command file is not an import root, but one an import names is expanded like any imported file, from its own folder, so its broken import is a finding at hop 2; it keeps its check-failed notice as a command (consensus panel round 13, Q27).",
-  "min_spec_version": "0.6.0",
+  "description": "CLAUDE.md imports .claude/commands/x.md, which imports gone.md. A command file is not an import root, but one an import names is expanded like any imported file, from its own folder, so its broken import is a finding at hop 2. Used as a command, it mentions a file that is not there from the root, where Claude Code looks, so doctor/broken-claude-mention reports the same place, without blocking (consensus panel round 27; Claude Code 2.1.358; #1427).",
+  "min_spec_version": "0.12.0",
   "input": {
     "list_files": true
   },

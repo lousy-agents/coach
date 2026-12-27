@@ -16,10 +16,6 @@ func instructionTree(content string) fstest.MapFS {
 	return fstest.MapFS{instructionPath: {Data: []byte(content)}}
 }
 
-func checkFailed(path string) doctor.Notice {
-	return notice(doctor.NoticeCheckFailed, path, true, reason(doctor.ReasonChecksNotImplemented))
-}
-
 func unparsedAt(path string, line, column int, why doctor.NoticeReason) doctor.Notice {
 	return notice(doctor.NoticeFrontmatterUnparsed, path, true, doctor.NoticeDetail{Reason: why, Line: line, Column: column, Fix: fixes[why]})
 }
@@ -137,7 +133,8 @@ var _ = Describe("The frontmatter of a file that is no rule and no Copilot instr
 		skill := ".claude/skills/x/SKILL.md"
 		report := runOnce(doctor.Input{FS: fstest.MapFS{skill: file("---\nname: \"x\" y\nsee: docs/a.md\n---\n")}})
 
-		expectNotices(report, notCheckedAll(skill)...)
+		Expect(report.Notices).To(BeEmpty())
+		Expect(report.Complete).To(BeTrue())
 	})
 
 	It("gives a reference of a file that both agents read once, as Claude Code reads it", func() {
@@ -152,7 +149,7 @@ var _ = Describe("The frontmatter of a file that is no rule and no Copilot instr
 			report := runOnce(doctor.Input{FS: instructionTree("---\nx: " + strings.Repeat("[", 1001) + "\n" + line)})
 
 			Expect(keyFindings(report)).To(BeEmpty())
-			expectNotices(report, append(want, notCheckedAll(instructionPath)...)...)
+			expectNotices(report, want...)
 		},
 		Entry("applyTo", "applyTo: \"a\"\n---\n", unparsedAt(instructionPath, 3, 1, doctor.ReasonTooDeep)),
 		Entry("a reference key", "requires: a\n---\n", unparsedAt(instructionPath, 3, 1, doctor.ReasonTooDeep)),
@@ -183,7 +180,7 @@ var _ = Describe("What facts.apply_to and facts.rule_paths record", func() {
 			report := runListing(doctor.Input{FS: tree})
 
 			Expect(report.Facts.ApplyTo).To(BeEmpty())
-			expectNotices(report, checkFailed(".claude/settings.json"))
+			expectNotices(report)
 		})
 	})
 

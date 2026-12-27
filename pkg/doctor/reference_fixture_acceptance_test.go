@@ -3,7 +3,6 @@ package doctor_test
 import (
 	"os"
 	"path/filepath"
-	"slices"
 
 	"github.com/lousy-agents/coach/pkg/doctor"
 	. "github.com/onsi/ginkgo/v2"
@@ -37,7 +36,7 @@ var _ = Describe("doctor/broken-reference over a repository whose links are part
 			report := reportOf(check(checkout))
 
 			Expect(report.brokenReferences()).To(ConsistOf(said.broken))
-			Expect(report.Notices).To(ConsistOf(slices.Concat(storefrontUnread, storefrontUnreadable)))
+			Expect(report.Notices).To(ConsistOf(storefrontUnreadable))
 		},
 		Entry("through osfs", throughOSFS),
 		Entry("through fstest.MapFS", throughMapFS),
@@ -48,8 +47,8 @@ var _ = Describe("doctor/broken-reference over a repository whose links are part
 			at := func(name string) string { return filepath.Join(checkout, filepath.FromSlash(name)) }
 			Expect(os.Rename(at("AGENTS.md"), at("CLAUDE.md"))).To(Succeed())
 			want := []placedReference{}
-			for _, unread := range storefrontUnread[1:] {
-				Expect(os.Remove(at(unread.Path))).To(Succeed())
+			for _, other := range []string{".claude/skills/release/SKILL.md", ".github/copilot-instructions.md", ".github/instructions/web.instructions.md", "services/api/AGENTS.md"} {
+				Expect(os.Remove(at(other))).To(Succeed())
 			}
 			Expect(os.Remove(at(storefrontPrivate))).To(Succeed(), "only a file removed above links to it")
 			for _, reference := range said.broken {

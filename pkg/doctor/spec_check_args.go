@@ -11,6 +11,7 @@ type checkArgs struct {
 	edgePresent     *edgePresentArgs
 	externalImport  *externalImportArgs
 	brokenReference *brokenReferenceArgs
+	brokenMention   *brokenMentionArgs
 	frontmatterKey  *frontmatterKeyArgs
 }
 
@@ -20,6 +21,7 @@ var checkArgDecoders = map[string]func(json.RawMessage, specData) (checkArgs, er
 	"inventory.edgePresent":    decodeEdgePresentArgs,
 	"inventory.externalImport": decodeExternalImportArgs,
 	brokenReferenceMethod:      decodeBrokenReferenceArgs,
+	"inventory.brokenMention":  decodeBrokenMentionArgs,
 	frontmatterKeyMethod:       decodeFrontmatterKeyArgs,
 }
 
@@ -87,6 +89,24 @@ func decodeExternalImportArgs(raw json.RawMessage, data specData) (checkArgs, er
 		return firstUnmet(requireHarness("from_harness", args.FromHarness, data))
 	})
 	return checkArgs{externalImport: args}, err
+}
+
+// brokenMentionArgs: the rule finds each @ mention in a harness's own commands and skills that leads to nothing.
+type brokenMentionArgs struct {
+	Harness string `json:"harness"`
+	mentionFolders
+}
+
+func decodeBrokenMentionArgs(raw json.RawMessage, data specData) (checkArgs, error) {
+	args, err := decodeArgs(raw, func(args brokenMentionArgs) error {
+		return firstUnmet(
+			requireHarness("harness", args.Harness, data),
+			require(isRepoPath(args.Commands), "commands must be a folder's repo path"),
+			require(isRepoPath(args.Skills), "skills must be a folder's repo path"),
+			require(folderOf(args.Commands) == folderOf(args.Skills), "commands and skills must lie in one folder"),
+		)
+	})
+	return checkArgs{brokenMention: args}, err
 }
 
 func isNotMalformedReason(reason string) bool { return !malformedReasonValues[reason] }

@@ -29,7 +29,7 @@ var _ = Describe("What doctor/broken-reference costs and how much it reports", f
 			report := runOnce(doctor.Input{FS: tree, Limits: doctor.Limits{MaxFindingsPerRule: 4}})
 
 			Expect(subjectsOf(report, brokenReference)).To(Equal([]string{"a1.md", "a2.md", "c1.md", "c2.md"}))
-			Expect(report.Notices).To(Equal([]doctor.Notice{checkFailed("AGENTS.md")}))
+			Expect(report.Notices).To(Equal([]doctor.Notice{}))
 		})
 
 		It("gives a kept finding the fingerprint it has without the cut", func() {

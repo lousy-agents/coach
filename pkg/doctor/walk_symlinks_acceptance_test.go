@@ -211,7 +211,7 @@ var _ = Describe("doctor.Run's walk over symbolic links", func() {
 
 				if present {
 					Expect(agentReport.Facts.Files).To(ConsistOf(target, "CLAUDE.md"))
-					expectNotices(agentReport, notChecked("CLAUDE.md"))
+					expectNotices(agentReport)
 					Expect(ordinaryReport.Facts.Files).To(ConsistOf("docs/"+target, "docs/alias"))
 					expectNotices(ordinaryReport)
 					return

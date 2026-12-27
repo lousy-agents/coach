@@ -1,0 +1,23 @@
+{
+  "description": "As claude-md-excludes-outside-link, with another key in the settings. Claude Code drops a settings file whole for some mistakes in another key, and would then load the file outside the scan root, which nobody has checked. So a harness-behavior-unverified notice marks the run incomplete, and its fix says what makes the run able to tell (consensus panel rounds 25, Q2, and 26, Q4; #1427).",
+  "min_spec_version": "0.12.0",
+  "requires": [
+    "symlinks"
+  ],
+  "outside_root": true,
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/settings.json",
+      "content": "{\"claudeMdExcludes\": [\"**/old/**\"], \"permissions\": {}}\n"
+    }
+  ],
+  "links": [
+    {
+      "path": "packages/old/CLAUDE.md",
+      "target": "../../../outside/CLAUDE.md"
+    }
+  ]
+}

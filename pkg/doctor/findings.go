@@ -36,16 +36,14 @@ func (w *walker) findings() []Finding {
 
 func (w *walker) criterionFindings(c criterion) []Finding {
 	switch args := c.args; {
-	case args.edgePresent != nil:
-		return w.edgeFindings(c, args.edgePresent.FromHarness, func(status EdgeStatus) bool {
-			return slices.Contains(args.edgePresent.MalformedReasons, string(status))
-		})
-	case args.externalImport != nil:
-		return w.edgeFindings(c, args.externalImport.FromHarness, isExternalStatus)
+	case args.edgePresent != nil, args.externalImport != nil:
+		return w.edgeFindings(c)
 	case args.fileExists != nil:
 		return w.presenceFindings(c, *args.fileExists)
 	case args.brokenReference != nil:
 		return w.references.found
+	case args.brokenMention != nil:
+		return w.mentions.findings(c, w.limits)
 	case args.frontmatterKey != nil:
 		return w.keyProblems.findings(c, *args.frontmatterKey, w.limits)
 	}
@@ -60,16 +58,40 @@ func isExternalStatus(status EdgeStatus) bool {
 	return false
 }
 
-// edgeFindings gives one finding for each edge whose status matches, from the import roots: every edge the import
-// checks record starts in one, so a rule for another harness finds none (AC-2.1). A file Claude Code loads at
-// several paths gets one finding at the first, listing the others.
-func (w *walker) edgeFindings(c criterion, fromHarness string, matches func(EdgeStatus) bool) []Finding {
-	if fromHarness != "claude" {
+// edgeStatuses returns which edges a rule about imports finds, by their status, or nil for any other rule. Every edge the
+// import checks record starts in a file Claude Code loads, so a rule for another harness finds none (AC-2.1).
+func (c criterion) edgeStatuses() func(EdgeStatus) bool {
+	switch args := c.args; {
+	case args.edgePresent != nil && args.edgePresent.FromHarness == "claude":
+		return func(status EdgeStatus) bool {
+			return slices.Contains(args.edgePresent.MalformedReasons, string(status))
+		}
+	case args.externalImport != nil && args.externalImport.FromHarness == "claude":
+		return isExternalStatus
+	}
+	return nil
+}
+
+// isFoundBy reports an edge that a rule finds which looks for the statuses in matches.
+func (e importEdge) isFoundBy(matches func(EdgeStatus) bool) bool {
+	return matches(e.fact.Status) && !e.loadedElsewhere
+}
+
+// isSoft reports an edge that may well be no import at all, whose finding never blocks.
+func (e importEdge) isSoft() bool {
+	return e.tooDeep == "" && e.sureness == maybeImport
+}
+
+// edgeFindings gives one finding for each edge the rule finds. A file Claude Code loads at several paths gets one finding
+// at the first, listing the others.
+func (w *walker) edgeFindings(c criterion) []Finding {
+	matches := c.edgeStatuses()
+	if matches == nil {
 		return nil
 	}
 	found := []Finding{}
 	for _, edge := range w.imports.edges {
-		if matches(edge.fact.Status) && !edge.loadedElsewhere {
+		if edge.isFoundBy(matches) {
 			found = append(found, w.edgeFinding(c, edge))
 		}
 	}
@@ -86,7 +108,7 @@ func (w *walker) edgeFinding(c criterion, edge importEdge) Finding {
 	switch {
 	case edge.isAlias, edge.tooDeep == "" && edge.sureness == likelyImport:
 		finding.Confidence, finding.Basis = ConfidenceMedium, BasisHeuristic
-	case edge.tooDeep == "" && edge.sureness == maybeImport:
+	case edge.isSoft():
 		finding.Severity, finding.Blocking, finding.Confidence, finding.Basis = SeverityLow, false, ConfidenceLow, BasisHeuristic
 	}
 	paths, leftOut := w.loadPathsOf(edge.fromReal, edge.fact.From, w.limits.MaxRelatedLocations)

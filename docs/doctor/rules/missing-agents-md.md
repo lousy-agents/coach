@@ -15,7 +15,7 @@ The repository uses OpenAI Codex, and Codex started in the root finds no `AGENTS
 
 Codex is in use when the repository holds a file that belongs to it: a file under `.codex/` or `.codex-plugin/`, or an `AGENTS.override.md` in any folder. A skill under `.agents/skills/`, which other agents read too, does not count.
 
-The rule then reports one finding when the root has neither `AGENTS.md` nor `AGENTS.override.md`, in exactly this spelling. It does so even when a folder below the root has an `AGENTS.md`, because Codex reads that one only when it is started in that folder or below it. A file that `.gitignore` leaves out does not count, although Codex reads it, because no other clone has it. When such a file is there, the finding says so, and not to overwrite it. When some folder could not be read, the rule gives no finding.
+The rule then reports one finding when the root has neither `AGENTS.md` nor `AGENTS.override.md`, in exactly this spelling. It does so even when a folder below the root has an `AGENTS.md`, because Codex reads that one only when it is started in that folder or below it. A file that `.gitignore` leaves out does not count, although Codex reads it, because no other clone has it. When such a file is there, the finding says so, and to ask the person whose file it is before anyone changes it or adds it to git. When one of the two files is a link out of the repository or could not be read, the rule gives no finding.
 
 Codex can be set to read other file names as well (`project_doc_fallback_filenames`). Doctor does not read that setting.
 

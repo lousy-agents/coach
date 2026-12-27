@@ -1,0 +1,21 @@
+{
+  "description": "Claude Code leaves out what follows the last letter, digit or _ of a mention's path, whatever it is. So each mention of docs/a.md loads it, and gives no finding, and each of docs/gone.md gives one (review of coach pull request 1481, H1; Claude Code 2.1.358; #1427).",
+  "min_spec_version": "0.12.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/commands/review.md",
+      "content": "**Read @docs/a.md**\n> \"See @docs/a.md\"\nIs it in @docs/a.md? See @docs/a.md; @docs/a.md#top.\n**Read @docs/gone.md**\n"
+    },
+    {
+      "path": "CLAUDE.md",
+      "content": "Read this.\n"
+    },
+    {
+      "path": "docs/a.md",
+      "content": "Text.\n"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "description": "A .claude/skills symbolic link to ../.agents/skills, a common way to share skills between harnesses. The walk follows the link because its target is inside the tree, and lists the skill under both paths, since each is a location a different harness loads. Every file is an agent file. Skills are not import roots, so every skill path, and .claude/settings.json, gets a check-failed notice, as no check reads them yet (consensus panel round 13, Q27). Claude Code is in use with no CLAUDE.md, so doctor/missing-claude-md reports it.",
+  "description": "A .claude/skills symbolic link to ../.agents/skills, a common way to share skills between harnesses. The walk follows the link because its target is inside the tree, and lists the skill under both paths, since each is a location a different harness loads. Every file is an agent file. The run is complete. Claude Code is in use with no CLAUDE.md, so doctor/missing-claude-md reports it.",
   "min_spec_version": "0.4.0",
   "requires": ["symlinks"],
   "input": {"list_files": true},

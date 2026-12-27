@@ -1,0 +1,33 @@
+{
+  "description": "claudeMdExcludes names four packages by the repository's own folder, monorepo. One folder makes all four patterns match, and no folder makes only some of them match, so doctor compares two readings with its own. Nothing that blocks differs, so the run is complete, and a harness-behavior-unverified notice says what it depends on (second round of the review of coach pull request 1481, R2-M1; Claude Code 2.1.358; #1427).",
+  "min_spec_version": "0.12.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/settings.json",
+      "content": "{\"claudeMdExcludes\": [\"**/monorepo/apps/api/CLAUDE.md\", \"**/monorepo/apps/docs/CLAUDE.md\", \"**/monorepo/apps/ios/CLAUDE.md\", \"**/monorepo/apps/web/CLAUDE.md\"]}\n"
+    },
+    {
+      "path": "CLAUDE.md",
+      "content": "Read this.\n"
+    },
+    {
+      "path": "apps/api/CLAUDE.md",
+      "content": "Read this.\n"
+    },
+    {
+      "path": "apps/docs/CLAUDE.md",
+      "content": "Read this.\n"
+    },
+    {
+      "path": "apps/ios/CLAUDE.md",
+      "content": "Read this.\n"
+    },
+    {
+      "path": "apps/web/CLAUDE.md",
+      "content": "Read this.\n"
+    }
+  ]
+}

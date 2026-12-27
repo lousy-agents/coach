@@ -34,6 +34,17 @@ func (m *matchSteps) step(s matchStep) int {
 	return len(m.steps) - 1
 }
 
+// join adds the steps of other, which are then gone through at once with those that are there.
+func (m *matchSteps) join(other matchSteps) {
+	first := len(m.steps)
+	for _, step := range other.steps {
+		step.next += first
+		step.other += first
+		m.steps = append(m.steps, step)
+	}
+	m.start = m.step(matchStep{kind: stepSplit, next: m.start, other: first + other.start})
+}
+
 // add adds the steps of part, which go on at next, and returns the first.
 func (m *matchSteps) add(part excludePart, next int) int {
 	switch part.kind {

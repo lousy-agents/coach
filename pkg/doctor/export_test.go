@@ -235,7 +235,7 @@ func keptMissing(w *walker) KeptMissing {
 
 // MayMarkIncomplete reports whether some notice of code has incomplete as its value.
 func MayMarkIncomplete(code NoticeCode, incomplete bool) bool {
-	return newNotice(code, ".", NoticeDetail{}).Incomplete == incomplete || newNotice(code, ".", NoticeDetail{HarnessLoads: true}).Incomplete == incomplete
+	return code == NoticeHarnessBehaviorUnverified || newNotice(code, ".", NoticeDetail{}).Incomplete == incomplete || newNotice(code, ".", NoticeDetail{HarnessLoads: true}).Incomplete == incomplete
 }
 
 // The bounds on a finding's strings, which the report's JSON Schema repeats.

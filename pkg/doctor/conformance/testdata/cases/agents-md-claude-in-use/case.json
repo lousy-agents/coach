@@ -1,5 +1,5 @@
 {
-  "description": "Claude Code is in use through .claude/settings.json and the tree has no CLAUDE.md, .claude/CLAUDE.md or CLAUDE.local.md, so Claude Code reads AGENTS.md by default and expands its imports. Its import of a missing file is a doctor/malformed-claude-import finding, and AGENTS.md, which the import checks read, gets no check-failed notice. .claude/settings.json is not an import root, so it keeps its check-failed notice and the run is incomplete. doctor/missing-claude-md passes on AGENTS.md (consensus panel rounds 12 and 13, Q24, Q27).",
+  "description": "Claude Code is in use through .claude/settings.json and the tree has no CLAUDE.md, .claude/CLAUDE.md or CLAUDE.local.md, so Claude Code reads AGENTS.md by default and expands its imports. Its import of a missing file is a doctor/malformed-claude-import finding, and the run is complete. doctor/missing-claude-md passes on AGENTS.md (consensus panel rounds 12 and 13, Q24, Q27).",
   "min_spec_version": "0.6.0",
   "input": {
     "list_files": true

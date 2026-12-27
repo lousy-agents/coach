@@ -16,6 +16,8 @@ type agentText struct {
 	blank bool
 	// imports holds the file's @import tokens when the import checks read it, until they record its edges.
 	imports importTokens
+	// mentions is what the run found out about the @ mentions of a command or skill.
+	mentions mentionReading
 	// references holds the file's links and frontmatter references when the broken-reference rule reads it, until the
 	// rule takes them, which happens before the text is kept.
 	references []reference

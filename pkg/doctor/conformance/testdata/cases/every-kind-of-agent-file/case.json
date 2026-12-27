@@ -1,0 +1,73 @@
+{
+  "description": "One file of most kinds that doctor knows, with nothing wrong in any: the run is complete, with no finding and no notice. Until spec 0.12.0 each that the import checks do not read got a check-failed notice (consensus panel rounds 14, Q29, and 25, Q7; #1427).",
+  "min_spec_version": "0.12.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".agents/skills/x/SKILL.md",
+      "content": "Text.\n"
+    },
+    {
+      "path": ".claude/agents/a.md",
+      "content": "Text.\n"
+    },
+    {
+      "path": ".claude/commands/c.md",
+      "content": "Text.\n"
+    },
+    {
+      "path": ".claude/hooks/h.sh",
+      "content": "Text.\n"
+    },
+    {
+      "path": ".claude/output-styles/o.md",
+      "content": "Text.\n"
+    },
+    {
+      "path": ".claude/rules/r.md",
+      "content": "Text.\n"
+    },
+    {
+      "path": ".claude/skills/s/SKILL.md",
+      "content": "Text.\n"
+    },
+    {
+      "path": ".codex/config.toml",
+      "content": "Text.\n"
+    },
+    {
+      "path": ".github/agents/a.md",
+      "content": "Text.\n"
+    },
+    {
+      "path": ".github/copilot-instructions.md",
+      "content": "Text.\n"
+    },
+    {
+      "path": ".github/instructions/i.instructions.md",
+      "content": "Text.\n"
+    },
+    {
+      "path": "AGENTS.md",
+      "content": "Text.\n"
+    },
+    {
+      "path": "CLAUDE.md",
+      "content": "Text.\n"
+    },
+    {
+      "path": "GEMINI.md",
+      "content": "Text.\n"
+    },
+    {
+      "path": "pkg/AGENTS.md",
+      "content": "Text.\n"
+    },
+    {
+      "path": "pkg/CLAUDE.md",
+      "content": "Text.\n"
+    }
+  ]
+}

@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"os"
+	"strings"
 	"testing/fstest"
 	"time"
 
@@ -14,7 +16,7 @@ import (
 )
 
 const emptyTreeReportJSON = `{
-	"spec_version": "0.11.0",
+	"spec_version": "0.12.0",
 	"tool": {"name": "doctor", "version": "0.1.0"},
 	"complete": true,
 	"incomplete_causes": [],
@@ -26,29 +28,13 @@ const emptyTreeReportJSON = `{
 		"ignore_sources": ["gitignore_files"],
 		"limits": {"max_depth": 10, "max_entries": 200000, "max_link_copies": 5000, "max_file_bytes": 1048576, "max_edges": 256, "max_ignore_bytes": 4194304, "max_apply_to_bytes": 1048576, "max_rule_paths_bytes": 1048576, "max_related_locations": 16, "max_findings_per_rule": 1000, "max_references": 100000},
 		"link_facts": true,
-		"overlay": false
-	}
-}`
-
-const nonEmptyTreeReportJSON = `{
-	"spec_version": "0.11.0",
-	"tool": {"name": "doctor", "version": "0.1.0"},
-	"complete": false,
-	"incomplete_causes": [{"code": "check-failed", "count": 1}],
-	"scope": {"mode": "full", "paths": [], "rules_skipped": []},
-	"findings": [],
-	"notices": [{"code": "check-failed", "path": "GEMINI.md", "incomplete": true, "detail": {"reason": "checks_not_implemented"}}],
-	"facts": {"agent_files": ["GEMINI.md"], "file_count": 1, "apply_to": [], "rule_paths": [], "edges": []},
-	"inputs": {
-		"ignore_sources": ["gitignore_files"],
-		"limits": {"max_depth": 10, "max_entries": 200000, "max_link_copies": 5000, "max_file_bytes": 1048576, "max_edges": 256, "max_ignore_bytes": 4194304, "max_apply_to_bytes": 1048576, "max_rule_paths_bytes": 1048576, "max_related_locations": 16, "max_findings_per_rule": 1000, "max_references": 100000},
-		"link_facts": true,
-		"overlay": false
+		"overlay": false,
+		"harness_assumptions": []
 	}
 }`
 
 const cancelledEmptyTreeReportJSON = `{
-	"spec_version": "0.11.0",
+	"spec_version": "0.12.0",
 	"tool": {"name": "doctor", "version": "0.1.0"},
 	"complete": false,
 	"incomplete_causes": [{"code": "cancelled", "count": 1}],
@@ -60,7 +46,8 @@ const cancelledEmptyTreeReportJSON = `{
 		"ignore_sources": ["gitignore_files"],
 		"limits": {"max_depth": 10, "max_entries": 200000, "max_link_copies": 5000, "max_file_bytes": 1048576, "max_edges": 256, "max_ignore_bytes": 4194304, "max_apply_to_bytes": 1048576, "max_rule_paths_bytes": 1048576, "max_related_locations": 16, "max_findings_per_rule": 1000, "max_references": 100000},
 		"link_facts": true,
-		"overlay": false
+		"overlay": false,
+		"harness_assumptions": []
 	}
 }`
 
@@ -162,6 +149,15 @@ func runOnce(in doctor.Input) doctor.Report {
 	return report
 }
 
+// withAssumptions puts the assumptions that the spec data lists in the place a report's JSON has for them.
+func withAssumptions(report string) string {
+	body, err := os.ReadFile("spec/assumptions.json")
+	Expect(err).NotTo(HaveOccurred())
+	var file struct{ Assumptions json.RawMessage }
+	Expect(json.Unmarshal(body, &file)).To(Succeed())
+	return strings.Replace(report, `"harness_assumptions": []`, `"harness_assumptions": `+string(file.Assumptions), 1)
+}
+
 func expectInvalidInput(in doctor.Input) {
 	report, err := doctor.Run(context.Background(), in)
 
@@ -174,23 +170,17 @@ var _ = Describe("doctor.Run", func() {
 		It("returns a complete report with no findings and no notices, with snake_case JSON fields (AC-1.1, D-4)", func() {
 			report := runOnce(doctor.Input{FS: fstest.MapFS{}})
 
-			Expect(reportJSON(report)).To(MatchJSON(emptyTreeReportJSON))
+			Expect(reportJSON(report)).To(MatchJSON(withAssumptions(emptyTreeReportJSON)))
 		})
 	})
 
-	When("a caller passes a tree holding an agent file, which this version cannot check yet", func() {
-		It("marks the report incomplete with a check-failed notice at that file, so it never reads as all clear (DR-8)", func() {
-			report := runOnce(doctor.Input{FS: fstest.MapFS{nonEmptyTree: {Data: []byte("@missing.md\n")}}})
+	When("a caller passes a tree with one agent file in which nothing is wrong", func() {
+		It("returns a complete report that names the file, so an empty list of findings says that it was read (DR-8)", func() {
+			report := runOnce(doctor.Input{FS: fstest.MapFS{"GEMINI.md": {Data: []byte("@missing.md\n")}}})
 
-			Expect(reportJSON(report)).To(MatchJSON(nonEmptyTreeReportJSON))
-			Expect(report.Complete).To(BeFalse())
-			Expect(report.Notices).To(Equal([]doctor.Notice{{
-				Code:       doctor.NoticeCheckFailed,
-				Path:       nonEmptyTree,
-				Incomplete: true,
-				Detail:     doctor.NoticeDetail{Reason: doctor.ReasonChecksNotImplemented},
-			}}))
-			Expect(report.IncompleteCauses).To(Equal([]doctor.IncompleteCause{{Code: doctor.NoticeCheckFailed, Count: 1}}))
+			Expect(report.Facts.AgentFiles).To(Equal([]string{"GEMINI.md"}))
+			Expect(report.Notices).To(BeEmpty())
+			Expect(report.Complete).To(BeTrue())
 		})
 	})
 
@@ -311,7 +301,7 @@ var _ = Describe("doctor.Run", func() {
 			report, err := doctor.Run(cancelledContext(), doctor.Input{FS: fstest.MapFS{}})
 
 			Expect(err).To(MatchError(context.Canceled))
-			Expect(reportJSON(report)).To(MatchJSON(cancelledEmptyTreeReportJSON))
+			Expect(reportJSON(report)).To(MatchJSON(withAssumptions(cancelledEmptyTreeReportJSON)))
 		})
 	})
 
@@ -323,7 +313,7 @@ var _ = Describe("doctor.Run", func() {
 				report, err := doctor.Run(ctx, doctor.Input{FS: fstest.MapFS{nonEmptyTree: {}}})
 
 				Expect(err).To(MatchError(wantErr))
-				Expect(report.SpecVersion).To(Equal("0.11.0"))
+				Expect(report.SpecVersion).To(Equal("0.12.0"))
 				Expect(report.Complete).To(BeFalse())
 				Expect(report.Notices).To(Equal([]doctor.Notice{{
 					Code:       doctor.NoticeCancelled,

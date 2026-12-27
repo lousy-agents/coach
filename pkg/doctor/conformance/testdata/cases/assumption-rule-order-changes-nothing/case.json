@@ -1,0 +1,41 @@
+{
+  "description": "As import-order-rules, with five.md imported by CLAUDE.md too. In one order of the two rules Claude Code stops at four.md, at its fourth level, but it loads five.md in every order, so nothing that blocks depends on it and the harness-behavior-unverified notice does not mark the run incomplete (consensus panel round 25, Q2; the maintainer, 2026-12-26; #1427).",
+  "min_spec_version": "0.12.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/rules/a.md",
+      "content": "@../../one.md\n"
+    },
+    {
+      "path": ".claude/rules/b.md",
+      "content": "@../../four.md\n"
+    },
+    {
+      "path": "CLAUDE.md",
+      "content": "@five.md\n"
+    },
+    {
+      "path": "one.md",
+      "content": "@two.md\n"
+    },
+    {
+      "path": "two.md",
+      "content": "@three.md\n"
+    },
+    {
+      "path": "three.md",
+      "content": "@four.md\n"
+    },
+    {
+      "path": "four.md",
+      "content": "@five.md\n"
+    },
+    {
+      "path": "five.md",
+      "content": "The end.\n"
+    }
+  ]
+}
