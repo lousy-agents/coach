@@ -103,7 +103,7 @@ COACH_DOCTOR_SPEC_DIGESTS_BASE="$base_record" go test -count=1 -run '^TestDoctor
 """
 
 [tasks.doctor-released-schemas]
-description = "Fail if HEAD edits, moves or removes a pkg/doctor report schema that a release holds (#1464); reads the release tags from origin into a throwaway repository"
+description = "Fail if HEAD edits, moves or removes a pkg/doctor report schema that a release holds (#1464), or keeps an unreleased one beside a newer one (#1495); reads the release tags from origin into a throwaway repository"
 run = ".github/scripts/check-doctor-released-schemas.sh ."
 
 # Times doctor's calls against their budgets (#1376), alone on the machine: the specs skip in every other task, where the

@@ -3,7 +3,7 @@ name: cut-release
 description: "Cut a lousy-agents/coach GitHub Release: read the last tag, propose the next 0.x SemVer, draft customer-facing release notes, push an annotated tag so the release workflow's GoReleaser job publishes the archives and a cosign-signed checksums.txt, then replace GoReleaser's commit changelog with the confirmed notes. Use when asked to 'cut a release', 'cut a coach release', 'ship coach', 'create a GitHub Release', 'write coach release notes', 'bump the coach version', 'tag v0.x', or 'publish the CLI'. Not for rewriting PR commits before merge (use curate-release), snapshot builds, or uploading binaries by hand."
 argument-hint: "optional next version such as v0.9.0; omit to have one proposed"
 effort: high
-allowed-tools: Read, Grep, Glob, Bash(git remote get-url*), Bash(git status*), Bash(git fetch*), Bash(git tag --list*), Bash(git rev-parse*), Bash(git merge-base*), Bash(git log*), Bash(git diff*), Bash(git show*), Bash(git ls-remote*), Bash(gh auth status*), Bash(gh release view*), Bash(gh run list*), Bash(gh run view*), Bash(gh run watch*), Bash(gh pr view*)
+allowed-tools: Read, Grep, Glob, Bash(git remote get-url*), Bash(git status*), Bash(git fetch*), Bash(git tag --list*), Bash(git rev-parse*), Bash(git merge-base*), Bash(git log*), Bash(git diff*), Bash(git show*), Bash(git ls-remote*), Bash(gh auth status*), Bash(gh release view*), Bash(gh run list*), Bash(gh run view*), Bash(gh run watch*), Bash(gh pr view*), Bash(.github/scripts/check-doctor-schemas-before-tag.sh . *)
 ---
 
 # Cut Release
@@ -50,7 +50,7 @@ If a check fails, stop and report it using [./references/preflight.md](./referen
 ### Phase 1 — Pin the range
 
 1. `git fetch origin --tags --prune`
-2. `git tag --list 'v*' --sort=-version:refname` — `PREV_TAG` is the first `vMAJOR.MINOR.PATCH` tag with no suffix (use a suffixed line such as `-rc.1` only if the user asked to cut from it).
+2. `git tag --list 'v*' --sort=-version:refname` — `PREV_TAG` is the first `vMAJOR.MINOR.PATCH` tag with no suffix (use a suffixed line such as `-rc.1` only if the user asked to cut from it) and with a published release: `gh release view PREV_TAG` finds one that is no draft. Pass over a tag whose release never came out, because its changes belong in these notes.
 3. `TARGET_SHA` is `git rev-parse origin/main`. `git merge-base --is-ancestor PREV_TAG TARGET_SHA` must succeed; if it does not, or no tag exists, stop and ask the user which tag to cut from.
 4. `gh run list --workflow=ci.yml --commit TARGET_SHA --json databaseId,status,conclusion` must show `completed`/`success`. If it is in progress, run `gh run watch <id> --exit-status` in the background or with a 600000 ms timeout; if it failed or was cancelled, stop and report it using [./references/preflight.md](./references/preflight.md).
 
@@ -59,7 +59,7 @@ If a check fails, stop and report it using [./references/preflight.md](./referen
 1. `git log PREV_TAG..TARGET_SHA --no-merges --format='%h %s'`, and `git log PREV_TAG..TARGET_SHA --merges --format='%s'` for PR numbers. `gh pr view <N> --json title,closingIssuesReferences` gives the issues each PR closed.
 2. Set aside subjects matching the exclude patterns from Phase 0. The rest are candidate stories.
 3. Read `git diff PREV_TAG...TARGET_SHA --stat` and the diff under `cmd/`, `internal/`, `pkg/`, `js/`, and `README.md`.
-4. Propose `NEXT_TAG` as `v0.Y.Z` from the bump table in [./references/semver-and-notes.md](./references/semver-and-notes.md#bump-table).
+4. Propose `NEXT_TAG` as `v0.Y.Z` from the bump table in [./references/semver-and-notes.md](./references/semver-and-notes.md#bump-table), above every tag that Phase 1 lists, one without a release included.
 5. If no `feat`/`fix` commits remain, list any excluded-type commits whose diff touches `cmd/`, `internal/`, `pkg/`, or `js/` and ask the user whether they justify a cut; if there are none, stop and report that there is nothing to cut.
 
 ### Phase 3 — Draft notes and confirm
@@ -73,7 +73,8 @@ Help a prospective Go or TypeScript user decide whether to try Coach. Give their
 3. Set `NOTES_FILE` to the absolute path printed by `printf '%s\n' "${TMPDIR:-/tmp}/coach-release-notes-NEXT_TAG.md"`. Write the body there. Check the title and body against the quality gate.
 4. Inspect the README that will ship with `TARGET_SHA`. Propose updating stale literal latest-release claims or install pins. Leave placeholders such as `@<version>` and historical compatibility examples alone.
 5. Show `PREV_TAG`, `NEXT_TAG`, `TARGET_SHA`, the bump reason, `NOTES_FILE`, the title, full notes, example evidence and any proposed README change. Ask the user to confirm the version, copy and any README change.
-6. End the turn. Continue only after the user says yes; apply any edits they request and re-confirm.
+6. Ask the user to hold every pull request that changes `pkg/doctor/schemas/` until the tag is out, and name the open ones: such a merge sends this release back to Phase 1.
+7. End the turn. Continue only after the user says yes; apply any edits they request and re-confirm.
 
 ### Phase 4 — README prep PR, only if confirmed
 
@@ -86,16 +87,19 @@ Skip to Phase 5 when Phase 3 proposed no README change. The version itself comes
 
 ### Phase 5 — Tag hand-off
 
-1. Confirm `git ls-remote --tags origin NEXT_TAG` prints nothing and `git rev-parse -q --verify refs/tags/NEXT_TAG` fails (no stale local tag).
-2. Show these commands, ask "May I run these two commands?", and end the turn:
+1. Confirm `git ls-remote origin refs/tags/NEXT_TAG` succeeds and prints nothing and `git rev-parse -q --verify refs/tags/NEXT_TAG` fails (no stale local tag).
+2. From the top of the checkout, run `.github/scripts/check-doctor-schemas-before-tag.sh . TARGET_SHA`. It fetches `main` and its merge queue and compares doctor's report schemas, because a tag freezes them and `main` may have changed one since `TARGET_SHA` was picked, or be about to. Unless it exits 0, stop and follow [./references/tag-handoff.md](./references/tag-handoff.md).
+3. Show this command, ask "May I run this command to tag and push NEXT_TAG?", and end the turn. It repeats the check, because `main` can also move while the user decides:
 
    ```sh
-   git tag -a NEXT_TAG TARGET_SHA -m "NEXT_TAG"
-   git push origin NEXT_TAG
+   .github/scripts/check-doctor-schemas-before-tag.sh . TARGET_SHA &&
+     git tag -a NEXT_TAG TARGET_SHA -m "NEXT_TAG" &&
+     git push origin NEXT_TAG
    ```
 
-3. After the user approves, run exactly those two commands.
-4. Poll `gh run list --workflow=release.yml --branch NEXT_TAG --json databaseId --jq '.[0].databaseId'` until it prints an ID, then run `gh run watch <id> --exit-status` in the background or with a 600000 ms timeout — the job takes several minutes.
+4. After the user approves, run exactly that command. If it fails, stop and follow [./references/tag-handoff.md](./references/tag-handoff.md).
+5. Run the check of step 2 once more. The tag is public now, so exit 1 no longer stops the release: carry on, and tell the user at once what the check found and the repair in [./references/tag-handoff.md](./references/tag-handoff.md). On exit 2, run it again; if it still fails, tell the user that this last look is missing.
+6. Poll `gh run list --workflow=release.yml --branch NEXT_TAG --json databaseId --jq '.[0].databaseId'` until it prints an ID, then run `gh run watch <id> --exit-status` in the background or with a 600000 ms timeout — the job takes several minutes.
 
 If the run fails or the release lacks archives, stop and follow [./references/tag-handoff.md](./references/tag-handoff.md).
 
