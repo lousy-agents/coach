@@ -216,6 +216,13 @@ var _ = Describe("What doctor takes for granted about a coding agent (consensus 
 		Expect(report.Notices).To(Equal([]doctor.Notice{unverified(ruleOrder, ".claude/rules", false)}))
 	})
 
+	It("gives no notice where the file that two orders reach otherwise holds an @ in an HTML block alone, which imports nothing", func() {
+		report := runOnce(doctor.Input{FS: chainFrom(map[string]string{
+			".claude/rules/a.md": "@../../a1.md\n", ".claude/rules/b.md": "@../../a4.md\n", "a4.md": "<rules>\n@a5.md\n</rules>\n", "a5.md": "Text.\n"})})
+
+		Expect(report.Notices).To(BeEmpty())
+	})
+
 	It("marks a run complete that has only such notices, and lists none among the causes of an incomplete one", func() {
 		report := runOnce(doctor.Input{FS: fstest.MapFS{sharedSettings: settingsWithMore("**/old/CLAUDE.md"), "old/CLAUDE.md": file("Text.\n")}})
 

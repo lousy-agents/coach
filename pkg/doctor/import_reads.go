@@ -60,21 +60,21 @@ func (w *walker) importText(real string) (agentText, bool) {
 }
 
 // dropImportTokens frees a file's tokens once its edges are recorded, unless a second reading may go through them again. That
-// needs no glued ones, since none of them blocks.
+// needs none with an aside, since none of them blocks.
 func (w *walker) dropImportTokens(real string) {
 	if w.rereading || len(w.excludes.patterns) > 0 {
-		w.forgetGluedTokens(real)
+		w.forgetAsides(real)
 		return
 	}
 	w.forgetImportTokens(real)
 }
 
-func (w *walker) forgetGluedTokens(real string) {
+func (w *walker) forgetAsides(real string) {
 	text, found := w.texts[real]
-	if !found || !slices.ContainsFunc(text.imports.tokens, func(token importToken) bool { return token.isGlued }) {
+	if !found || !slices.ContainsFunc(text.imports.tokens, importToken.hasAside) {
 		return
 	}
-	text.imports.tokens = slices.Clone(slices.DeleteFunc(text.imports.tokens, func(token importToken) bool { return token.isGlued }))
+	text.imports.tokens = slices.Clone(slices.DeleteFunc(text.imports.tokens, importToken.hasAside))
 	w.texts[real] = text
 }
 

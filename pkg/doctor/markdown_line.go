@@ -14,6 +14,8 @@ type markdownLine struct {
 	wideTabs bool
 	// noRuleBefore is where the line first holds something no thematic break that starts before it can.
 	noRuleBefore int
+	// asClaude has the line read as Claude Code does, which reads what follows a block quote's mark as a line of its own.
+	asClaude bool
 }
 
 const tabStop = 4
@@ -49,6 +51,11 @@ func (l *markdownLine) isBlank() bool { return l.ink == l.end }
 
 // rest is the line from its first byte that is no space or tab.
 func (l *markdownLine) rest() []byte { return l.text[l.ink:l.end] }
+
+// definitionText is rest as Claude Code reads a link definition in it.
+func (l *markdownLine) definitionText() []byte {
+	return proseLines{start: l.ink, end: l.end, tabsAreSpaces: l.wideTabs}.definitionText(l.text)
+}
 
 // takeIndent takes columns off the line's indentation, or all of it when it is less.
 func (l *markdownLine) takeIndent(columns int) {

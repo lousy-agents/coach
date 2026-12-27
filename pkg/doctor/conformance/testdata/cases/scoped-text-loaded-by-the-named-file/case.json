@@ -1,0 +1,20 @@
+{
+  "description": "The named CLAUDE.md loads docs/a.md itself, so the run knows what a full run says of its name elsewhere in the file: nothing before a line number, and a finding that does not block where letters follow the path (council round 37, Q1; #1468).",
+  "min_spec_version": "0.16.0",
+  "input": {
+    "list_files": true,
+    "paths": [
+      "CLAUDE.md"
+    ]
+  },
+  "files": [
+    {
+      "path": "CLAUDE.md",
+      "content": "@docs/a.md\n\nWhen @docs/a.md's rules conflict, see @docs/a.md:12.\n"
+    },
+    {
+      "path": "docs/a.md",
+      "content": "# A\n"
+    }
+  ]
+}

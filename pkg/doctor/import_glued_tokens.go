@@ -34,22 +34,31 @@ func (p *passageTokens) gluedEnd(from, to int) int {
 	return end
 }
 
-// addGlued keeps the token at span, right after a character that keeps Claude Code from reading an import there, when its
-// text starts as the path of a file does and no other in the file names the same.
-func (s *importScan) addGlued(prose markdownProse, span tokenSpan) {
+// addAside keeps the token at span, which is no import to Claude Code for the reason aside, when its text starts as the path
+// of a file does and no other in the file names the same.
+func (s *importScan) addAside(aside EdgeStatus, prose markdownProse, span tokenSpan) {
 	path := prose.text[span.start+1 : span.end]
 	s.charge(len(path))
-	token := importToken{isGlued: true, readIn: span.readIn, starts: pathStarts(path, true)}
+	token := importToken{aside: aside, readIn: span.readIn, starts: pathStarts(path, true)}
+	if aside == EdgeInHTML {
+		token.starts = append(token.starts, bareStart(path, true)...)
+	}
 	if len(token.starts) == 0 {
 		return
 	}
 	token.target = token.starts[0].name
-	named := token.startNames()
-	if s.glued[named] {
+	named := asideNames{aside: aside, starts: token.startNames()}
+	if s.asides[named] {
 		return
 	}
-	s.glued[named] = true
+	s.asides[named] = true
 	s.found.tokens = append(s.found.tokens, s.placed(token, prose, span.start, span.end))
+}
+
+// asideNames are the paths that a token of one kind names.
+type asideNames struct {
+	aside  EdgeStatus
+	starts string
 }
 
 // startNames joins the names of the token's starts, which no name holds a NUL byte of.

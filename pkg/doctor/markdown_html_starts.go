@@ -21,9 +21,10 @@ func (b *markdownBlocks) opensHTML(line *markdownLine, inside int) bool {
 		}
 		b.readAfterComment(*line)
 	case b.opensOtherHTML(text, inside):
+		b.keepAboveHTML(*line, inside)
 		b.endBlocks(inside)
 		if !b.html.endsOn(text) {
-			b.leaf = leafHTML
+			b.leaf, b.paragraph = leafHTML, withLine(b.paragraph[:0], *line)
 		}
 	default:
 		return false

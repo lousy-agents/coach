@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.15.0",
+  "spec_version": "0.16.0",
   "tool": {
     "name": "doctor",
     "version": "0.1.0"
@@ -15,7 +15,7 @@
   "findings": [
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 6,
+      "rule_version": 7,
       "id": "doctor/malformed-claude-import:CLAUDE.md:1:9",
       "fingerprint": "b16a8ddf5cf12537e5c0d910a88b2479",
       "severity": "high",
@@ -43,7 +43,7 @@
     },
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 6,
+      "rule_version": 7,
       "id": "doctor/malformed-claude-import:CLAUDE.md:1:27",
       "fingerprint": "55625aaadd2a68c2074da95621d87213",
       "severity": "high",
@@ -71,7 +71,7 @@
     },
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 6,
+      "rule_version": 7,
       "id": "doctor/malformed-claude-import:CLAUDE.md:1:46",
       "fingerprint": "1de1aed04e9646110e611da10b48aee7",
       "severity": "high",
@@ -99,7 +99,7 @@
     },
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 6,
+      "rule_version": 7,
       "id": "doctor/malformed-claude-import:CLAUDE.md:1:61",
       "fingerprint": "315276e7720c674835ce1c97c8558f4b",
       "severity": "high",
@@ -127,7 +127,7 @@
     },
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 6,
+      "rule_version": 7,
       "id": "doctor/malformed-claude-import:CLAUDE.md:1:77",
       "fingerprint": "01a18ecfdc39d9a118da4e09c0009548",
       "severity": "high",
@@ -155,7 +155,7 @@
     },
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 6,
+      "rule_version": 7,
       "id": "doctor/malformed-claude-import:CLAUDE.md:3:37",
       "fingerprint": "0730aca1dfc9af3e7eb4a20103e4594a",
       "severity": "low",
@@ -183,7 +183,7 @@
     },
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 6,
+      "rule_version": 7,
       "id": "doctor/malformed-claude-import:CLAUDE.md:3:55",
       "fingerprint": "9b0cd641a25962289d458b32c048d028",
       "severity": "low",
@@ -211,7 +211,7 @@
     },
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 6,
+      "rule_version": 7,
       "id": "doctor/malformed-claude-import:CLAUDE.md:3:73",
       "fingerprint": "904d9c2913ff6ad3b0c7d8ff123a8228",
       "severity": "low",
@@ -239,7 +239,7 @@
     },
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 6,
+      "rule_version": 7,
       "id": "doctor/malformed-claude-import:CLAUDE.md:3:86",
       "fingerprint": "7032beefbffdf2017c9d2dc06137500d",
       "severity": "low",
@@ -267,7 +267,7 @@
     },
     {
       "rule_id": "doctor/malformed-claude-import",
-      "rule_version": 6,
+      "rule_version": 7,
       "id": "doctor/malformed-claude-import:CLAUDE.md:3:103",
       "fingerprint": "7ef57ff3dcbb1be085756c7e73fa3463",
       "severity": "low",

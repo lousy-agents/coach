@@ -41,6 +41,10 @@ var edgeTexts = map[EdgeStatus]findingText{
 		problem:     "This @ stands right after another character, such as a quote, a bracket or a letter of a script without spaces. The path is that of a file in the repository, but Claude Code reads an @import only at the start of a line, after white space or after a mark of Markdown, so it loads nothing for it.",
 		remediation: "If the file is meant to be loaded, put a space before the @ and one after the path. If it is only named, leave out the @, or put the path in a code span.",
 	},
+	EdgeInHTML: {
+		problem:     "This @path stands in an HTML block, which starts at a line with a tag, such as <rules> or </rules>, and goes on to the next blank line. The path is that of a file in the repository, but Claude Code reads no @import in such a block, so it loads nothing for it.",
+		remediation: "If the file is meant to be loaded, put the @import on a line of its own, at the start of the line or indented as little as the first tag of the block, since four spaces make it code, and put a blank line above it, such as after the opening tag, and one below it, such as before the closing tag. If it is only named, leave out the @, or put the path in a code span.",
+	},
 	EdgeHome: {
 		problem:     "This @import names a file in the home folder, outside the repository: Claude Code loads it only after a one-time approval in an interactive session, and another clone may not have it.",
 		remediation: "Move the file into the repository and import it by a relative path, or keep the import if every user is meant to supply their own copy.",
@@ -95,6 +99,10 @@ var causeTexts = map[importCause]findingText{
 		problem:     "The file is there, but Claude Code reads the text right after this @import as part of the file's name, so it loads nothing. A path ends only at white space, and marks such as 。 or a quote, and letters of any script, do not end it.",
 		remediation: "To load it, put the import on its own line, or put a space right after the path.",
 	},
+	causeJoined: {
+		problem:     "Claude Code reads this @path and the one that touches it as one name, so it loads nothing for either. A path ends only at white space.",
+		remediation: "To load both files, put each @import on its own line, or put a space before each @ and one after each path. Leave out one whose file is not there.",
+	},
 	causeMissingAndMarks: {
 		problem:     edgeTexts[EdgeMissingTarget].problem,
 		remediation: edgeTexts[EdgeMissingTarget].remediation + spaceAfterRemediation,
@@ -103,6 +111,14 @@ var causeTexts = map[importCause]findingText{
 	causeFromRootAndMarks: {
 		problem:     fromRootText.problem,
 		remediation: fromRootText.remediation + spaceAfterRemediation,
+	},
+	causeFromRootAndJoined: {
+		problem:     fromRootText.problem + " It also reads the path that touches this one as part of the name.",
+		remediation: "Write each path from this file's folder, with one `../` for each folder between this file and the root, and put each @import on its own line, or put a space before each @ and one after each path. Leave out one only when neither folder has its file.",
+	},
+	causeMissingAndJoined: {
+		problem:     edgeTexts[EdgeMissingTarget].problem,
+		remediation: edgeTexts[EdgeMissingTarget].remediation + " Put a space before the @ and one after the path too, since Claude Code reads the paths that touch here as one name.",
 	},
 	causeIgnored: ignoredText,
 	causeIgnoredAndMarks: {
@@ -138,8 +154,14 @@ var fromRootText = findingText{
 	remediation: "Write the path from this file's folder, with one `../` for each folder between this file and the root.",
 }
 
-// gluedFromRootRemediation goes on the remediation of an @ right after another character whose path is written from the root.
-const gluedFromRootRemediation = " To load it, write the path from this file's folder too, with one `../` for each folder between this file and the root."
+// placeInFileText is what a finding says of a path with a line number or a name after it.
+var placeInFileText = findingText{
+	problem:     "The file is there, but Claude Code reads the colon right after this @import's path and what follows it, such as a line number or a function's name, as part of the file's name, so it loads nothing.",
+	remediation: "If the file is meant to be loaded, put a space right after the path: Claude Code loads whole files. If the text only points at a place in the file, leave out the @, or put it in a code span.",
+}
+
+// asideFromRootRemediation goes on the remediation of an edge with an aside whose path is written from the root.
+const asideFromRootRemediation = " To load it, write the path from this file's folder too, with one `../` for each folder between this file and the root."
 
 // ignoredText is what a finding says of an import of a missing file that git ignores (the maintainer, 2026-12-27).
 var ignoredText = findingText{
@@ -166,8 +188,13 @@ var aliasText = findingText{
 // edgeText returns what edge's finding says. An import past the last hop that something else would stop nearer says both,
 // so that one fix is enough, and so does one outside the repository with punctuation after it.
 func edgeText(edge importEdge) findingText {
-	if edge.isAlias {
+	switch {
+	case edge.isAlias:
 		return aliasText
+	case edge.aside != "":
+		return edge.asideText()
+	case edge.anyway.is && edge.tooDeep == "":
+		return edge.loadedAnywayText()
 	}
 	text := edgeTexts[edge.fact.Status]
 	pastHops, isOutside := pastHopsTexts[edge.fact.Status]
@@ -182,8 +209,6 @@ func edgeText(edge importEdge) findingText {
 	case found && edge.tooDeep != "":
 		other.remediation = edge.tooDeepRemediation(other.remediation)
 		text = findingText{problem: text.problem + " " + other.problem, remediation: text.remediation + " " + other.remediation}
-	case edge.fact.Status == EdgeGlued && found:
-		text.remediation += gluedFromRootRemediation
 	case edge.cause == causeOutsideAndMarks && isOutside:
 		text.problem += " It also reads the punctuation right after the path as part of the file's name."
 		text.remediation += " " + other.remediation
@@ -204,6 +229,35 @@ func edgeText(edge importEdge) findingText {
 	return text
 }
 
+// asideText is edgeText for an edge that has an aside.
+func (e importEdge) asideText() findingText {
+	text := edgeTexts[e.fact.Status]
+	if e.fact.Status == EdgeMissingTarget {
+		text = placeInFileText
+	}
+	return e.withRootAdvice(text)
+}
+
+// withRootAdvice returns text with how to write a path that is a file's only from the root.
+func (e importEdge) withRootAdvice(text findingText) findingText {
+	if e.isFromRoot() {
+		text.remediation += asideFromRootRemediation
+	}
+	if e.readsLinkedFolder() {
+		text.remediation += linkedFileRemediation
+	}
+	return text
+}
+
+// isJoined reports an edge of a file that is there and whose text another path touches.
+func (e importEdge) isJoined() bool {
+	return e.cause == causeJoined || e.cause == causeFromRootAndJoined
+}
+
+func (e importEdge) isFromRoot() bool {
+	return e.cause == causeFromRoot || e.cause == causeFromRootAndMarks || e.cause == causeFromRootAndJoined
+}
+
 // tooDeepRemediation returns remediation, or what an import of any missing file gets where it would say that the import of an
 // ignored one can stay: past the last hop, it loads in no clone.
 func (e importEdge) tooDeepRemediation(remediation string) string {
@@ -219,7 +273,7 @@ func (e importEdge) tooDeepRemediation(remediation string) string {
 // readsLinkedFolder reports an import written from the root in a file that a link leads to, whose folder is then not the
 // one the import seems to stand in.
 func (e importEdge) readsLinkedFolder() bool {
-	return (e.cause == causeFromRoot || e.cause == causeFromRootAndMarks) && e.fact.From != e.fromReal
+	return e.isFromRoot() && e.fact.From != e.fromReal
 }
 
 // mayBeNoImport reports an edge whose finding also says what to do when it is not meant as an import, though it looks

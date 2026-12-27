@@ -68,22 +68,29 @@ func (b *markdownBlocks) endsItem(inside int) bool {
 	return b.asClaude && inside < len(b.containers) && !b.containers[inside].quote
 }
 
-// startsNoText reports a line that starts a list item, a heading, a fence, a rule, or HTML with a start tag or a comment.
+// startsNoText reports a line that starts a list item, a fence, a rule, HTML with a start tag or a comment, or with a #, which
+// ends a list item though no space follows it.
 func startsNoText(line *markdownLine) bool {
 	text := line.rest()
 	_, isFence := fenceOpening(text)
 	isTag := len(text) > 1 && text[0] == '<' && isASCIILetter(text[1]) && bytes.IndexByte(text, '>') > 0
-	return isFence || isTag || isHeadingLine(text) || line.isRule() || listMarkerLength(text) > 0 || bytes.HasPrefix(text, commentOpening)
+	return isFence || isTag || bytes.HasPrefix(text, []byte("#")) || line.isRule() || listMarkerLength(text) > 0 || bytes.HasPrefix(text, commentOpening)
+}
+
+// inItemText reports whether text right inside the innermost container is a list item's to Claude Code: not that after a list
+// in the item.
+func (b *markdownBlocks) inItemText() bool {
+	return b.inListItem() && !b.containers[len(b.containers)-1].pastList
 }
 
 // isInItem reports whether a line in the first inside containers follows the text of a list item, whether it is in that
 // item or ends it, and not that of a block quote.
 func (b *markdownBlocks) isInItem(inside int) bool {
-	return b.endsItem(inside) || inside == len(b.containers) && b.inListItem()
+	return b.endsItem(inside) || inside == len(b.containers) && b.inItemText()
 }
 
 // startsHTML reports whether line may start HTML: to Claude Code it goes on a paragraph instead when it is indented and
 // inside whatever the paragraph is in, unless that is a list item.
 func (b *markdownBlocks) startsHTML(line *markdownLine, inside int) bool {
-	return !b.asClaude || !b.goesOnParagraph(inside) || b.inListItem() || line.indent() == 0
+	return !b.asClaude || !b.goesOnParagraph(inside) || b.inItemText() || line.indent() == 0
 }

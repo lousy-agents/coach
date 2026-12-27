@@ -1,12 +1,12 @@
 package doctor
 
-// opensFor applies CommonMark's rule of three: a run that can both open and close pairs only with one that makes no
-// multiple of three with it, unless both are multiples.
+// opensFor applies the rule of three as Claude Code does: a run that can both open and close closes only one that makes no
+// multiple of three with it, unless both are multiples. CommonMark applies it to an opener that can close too.
 func (m emphasisMark) opensFor(closer emphasisMark) bool {
 	if !m.opens || m.char != closer.char {
 		return false
 	}
-	return !m.closes && !closer.opens || closer.size%3 == 0 || (m.size+closer.size)%3 != 0
+	return !closer.opens || closer.size%3 == 0 || (m.size+closer.size)%3 != 0
 }
 
 // pair uses one or two marks of each run, drops the marks between them, and returns the mark to go on from.

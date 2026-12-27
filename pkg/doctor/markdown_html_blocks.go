@@ -16,6 +16,18 @@ func (h htmlBlock) endsOn(text []byte) bool {
 	return !h.untilBlank && bytes.Contains(text, h.closing)
 }
 
+// goesOnHTML reports whether line goes on the open HTML block that a blank line ends, and keeps it.
+func (b *markdownBlocks) goesOnHTML(line markdownLine) bool {
+	if line.isBlank() {
+		return false
+	}
+	if b.underlinesHTML(line) {
+		return true
+	}
+	b.paragraph = withLine(b.paragraph, line)
+	return true
+}
+
 // blockTags are the HTML tags whose start or end tag opens an HTML block whatever follows it on its line (CommonMark
 // 0.31, HTML block kind 6).
 var blockTags = newNameSet(`address article aside base basefont blockquote body caption center col colgroup dd details

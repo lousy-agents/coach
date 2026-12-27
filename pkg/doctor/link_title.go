@@ -19,14 +19,6 @@ func (t *linkTail) startsTitle() bool {
 	return false
 }
 
-// titleClosing returns the mark that ends a title that starts with opening.
-func titleClosing(opening byte) byte {
-	if opening == '(' {
-		return ')'
-	}
-	return opening
-}
-
 // quotedTitle reads the title that starts at at, up to just past its closing mark.
 func (t *linkTail) quotedTitle() bool {
 	t.at++

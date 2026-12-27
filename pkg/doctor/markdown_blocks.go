@@ -17,8 +17,8 @@ const (
 // structure (docs/doctor/spec.md, "References" and "Imports"; consensus panel rounds 18, Q1, and 22, Q1). It leaves out
 // fenced and indented code, <pre>-type HTML blocks and HTML comments that start a line, and gives each paragraph and
 // heading to prose. A block it leaves out ends with the list item or block quote it is in. With asClaude it reads as
-// Claude Code does (docs/doctor/claude-code-imports.md): it leaves out every other HTML block too, and follows it where
-// it departs from CommonMark.
+// Claude Code does (docs/doctor/claude-code-imports.md): every other HTML block is no paragraph either, so it gives one that
+// a blank line ends as htmlText and leaves out the rest, and it follows Claude Code where that departs from CommonMark.
 type markdownBlocks struct {
 	text []byte
 	// from is where the first line to read starts.
@@ -38,12 +38,19 @@ type markdownBlocks struct {
 	// itemEnded is set by a line that no text without a list item's indentation can follow in that item, to Claude Code:
 	// a blank one, a heading, a rule, one that starts with a fence, or one indented by four columns more than the item.
 	itemEnded bool
-	// paragraph holds the open paragraph's lines, and prose takes those of each paragraph and heading, which it must not
-	// keep.
+	// paragraph holds the lines of the open paragraph, or of the open HTML block that a blank line ends, and prose takes those
+	// of each such block and each heading, which it must not keep.
 	paragraph []proseLines
 	prose     func([]proseLines, proseKind)
+	above     textAboveHTML
+	// startsOther marks an open paragraph with a line in it that no heading goes on past.
+	startsOther bool
 	// definition is how far the open paragraph has come as a link definition, to Claude Code.
 	definition definitionLines
+	// lineStart is where the line being read starts, or the end of the text once all are read.
+	lineStart int
+	// readTo is where the last line that was read ahead of the scan ends.
+	readTo int
 	// charge is scan's.
 	charge func(int) bool
 }
@@ -51,18 +58,24 @@ type markdownBlocks struct {
 // scan reads every line of the text, and stops when charge, which it calls with the bytes it reads, returns false.
 func (b *markdownBlocks) scan(charge func(int) bool) {
 	b.charge = charge
-	for start := b.from; start < len(b.text); {
-		if start == b.body {
+	for b.lineStart = b.from; b.lineStart < len(b.text); {
+		if b.lineStart == b.body {
 			b.endBlocks(0)
 		}
-		line := lineAt(b.text, start)
-		b.read(newMarkdownLine(b.text, line))
-		if !charge(line.next - start + len(b.containers)) {
+		line := lineAt(b.text, b.lineStart)
+		b.read(b.lineOf(line))
+		if !charge(line.next - line.start + len(b.containers)) {
 			return
 		}
-		start = line.next
+		b.lineStart = max(line.next, b.readTo)
 	}
 	b.endBlocks(0)
+}
+
+func (b *markdownBlocks) lineOf(line textLine) markdownLine {
+	l := newMarkdownLine(b.text, line)
+	l.asClaude = b.asClaude
+	return l
 }
 
 func (b *markdownBlocks) read(line markdownLine) {
@@ -70,17 +83,19 @@ func (b *markdownBlocks) read(line markdownLine) {
 	if inside == len(b.containers) && (b.goesOn(&line) || b.goesOnIndented(line)) {
 		return
 	}
-	if b.goesOnParagraph(inside) && b.definition.endsBefore(line) {
-		b.endBlocks(inside)
+	if b.goesOnParagraph(inside) && b.goesOnDefinition(line, inside) {
+		return
 	}
 	for b.opensContainer(&line, inside) {
 		inside = len(b.containers)
 	}
 	switch {
+	case b.goesOnPastTab(line, inside):
+		b.goOnParagraph(line)
 	case inside > maxMarkdownContainers:
 		// The line is nested too deep to read, so it is code, and nothing it holds opens a block.
 	case line.isBlank():
-		b.itemEnded = true
+		b.itemEnded = inside == 0 || !b.containers[inside-1].quote
 		b.endBlocks(inside)
 	case b.opensLeaf(&line, inside):
 	case b.leaf == leafParagraph && !b.endsItem(inside):
@@ -107,8 +122,16 @@ func (b *markdownBlocks) insideOf(line markdownLine) (markdownLine, int) {
 
 // endBlocks ends the open leaf, and every list item and block quote past the first inside ones.
 func (b *markdownBlocks) endBlocks(inside int) {
-	if b.leaf == leafParagraph {
+	switch {
+	case b.leaf == leafParagraph:
+		b.trimLastOfList(inside)
 		b.prose(b.paragraph, b.paragraphKind())
+	case b.leaf == leafHTML && b.html.untilBlank:
+		b.endAboveHTML()
+		b.prose(b.paragraph, htmlText)
+	}
+	if inside > 0 && inside < len(b.containers) && !b.containers[inside].quote {
+		b.containers[inside-1].pastList = true
 	}
 	b.leaf, b.held, b.underlined, b.containers = leafNone, false, false, b.containers[:inside]
 }

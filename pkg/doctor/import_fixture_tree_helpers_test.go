@@ -61,7 +61,7 @@ description: Rules the @docs/owners.md team keeps «fine in frontmatter»
 
 Read @docs/testing.md, then @docs/release.md. «fine loads» «broken docs/release.md»
 The commands are in @package.json for all apps (see @docs/architecture.md). «fine loads»
-The scripts are listed in @package.json, by name. «broken package.json,»
+The options are listed in @tsconfig.json, by name. «broken tsconfig.json,»
 The service limits are in @services/limits.yaml and @services/limits.ts here. «broken services/limits.yaml» «broken services/limits.ts»
 On Windows, read @docs\windows.md first, then @docs\setup.json, and go on. «broken docs\windows.md» «broken docs\setup.json»
 Follow **@docs/naming.md** and [the checklist in @docs/checklist.md](https://example.com/checklist). «broken docs/naming.md» «broken docs/checklist.md»
@@ -169,6 +169,7 @@ Each service has a page: @services/booking.md and @services/pricing.md «fine lo
 	"docs/testing.md":          "# Testing\n",
 	"docs/owners.txt":          "maria\n",
 	"README.md":                "Start with @docs/quick-start.md «fine in a file Claude Code does not load»\n",
+	"tsconfig.json":            "{}\n",
 	"package.json":             "{\"name\": \"harborside\"}\n",
 	"services/openapi.yaml":    "openapi: 3.1.0\n",
 }

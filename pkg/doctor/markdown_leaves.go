@@ -53,3 +53,11 @@ func isHeadingLine(text []byte) bool {
 func isUnderline(text []byte) bool {
 	return len(text) > 0 && (text[0] == '=' || text[0] == '-') && isBlankText(text[runLength(text):])
 }
+
+// endOfLine returns where the line that holds at ends in text.
+func endOfLine(text []byte, at int) int {
+	if length := bytes.IndexByte(text[at:], '\n'); length >= 0 {
+		return at + length
+	}
+	return len(text)
+}

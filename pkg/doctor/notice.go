@@ -149,7 +149,8 @@ const (
 	// the run reads, or "." for a custom rule. It gives no finding of theirs there, but for path_alias on an import, where a
 	// full run may only word the finding in another way, and detail.fix says what decides the rules, or what to do there. It never
 	// marks the run incomplete, and Scope.FullScanAdvised is true beside it. Reasons: load_status, with the line and column of
-	// the first @ right after another character where one is why; path_alias, with those of the first such path; and out_of_scope, for a custom rule that returned ErrOutOfScope.
+	// the first text that names a file and loads nothing for it where one is why; path_alias, with those of the first such
+	// path; and out_of_scope, for a custom rule that returned ErrOutOfScope.
 	NoticeScopeUndecided NoticeCode = "scope-undecided"
 )
 

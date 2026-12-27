@@ -1,0 +1,29 @@
+{
+  "description": "Claude Code reads no import in an HTML block, which starts at a line with a tag and ends at a blank line. docs/b.md is there and nothing else loads it, so it gives a finding of medium severity that does not block. The second <rules> has blank lines around the import, so docs/d.md is loaded, and its name in the third gives nothing. A missing file, a comment and a <pre>, which often holds an example, give nothing. Text, a line with a tag and a line of = are one heading to Claude Code, so docs/e.md is loaded (Claude Code 2.1.358; #1468; review of PR 1504, M1).",
+  "min_spec_version": "0.16.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": "CLAUDE.md",
+      "content": "<!-- @docs/a.md is old. -->\n\n<rules>\n@docs/b.md\n@docs/gone.md\n</rules>\n\n<rules>\n\n@docs/d.md\n\n</rules>\n\n<rules>\n@docs/d.md\n</rules>\n\n<pre>\n@docs/a.md\n</pre>\n\nText\n<p>See @docs/e.md</p>\nmore\n===\n"
+    },
+    {
+      "path": "docs/a.md",
+      "content": "# A\n"
+    },
+    {
+      "path": "docs/b.md",
+      "content": "# A\n"
+    },
+    {
+      "path": "docs/d.md",
+      "content": "# A\n"
+    },
+    {
+      "path": "docs/e.md",
+      "content": "# A\n"
+    }
+  ]
+}

@@ -11,17 +11,19 @@ func (w *walker) placeImports() {
 	order := w.orderImports()
 	placed := w.imports.edges[:0]
 	for _, edge := range w.imports.edges {
+		edge = w.withoutLoaded(edge, order)
 		switch hops := order.hops[w.imports.reached[edge.fromReal]]; {
 		case hops < 0:
 			w.noticeFailure(edge)
-		case edge.fact.Status == EdgeGlued && w.isLoaded(edge, order):
-		case !edge.hidden || hops < order.maxHops && w.isLoaded(edge, order):
+		case edge.aside != "" && w.isLoaded(edge.aside, order):
+		case !edge.hidden || hops < order.maxHops && w.isLoaded(edge.fact.To, order):
 			placed = append(placed, w.placed(edge, order, hops))
 		}
 	}
-	placed = w.cutGlued(placed)
+	placed = w.cutAsides(placed)
 	slices.SortStableFunc(placed, func(a, b importEdge) int { return cmp.Compare(a.fact.Hop, b.fact.Hop) })
 	w.imports.edges = placed
+	w.placeLoaders()
 	for _, edge := range placed {
 		w.noticeFailure(edge)
 	}
@@ -38,10 +40,10 @@ func (w *walker) placeImports() {
 func (w *walker) placed(edge importEdge, order importOrder, hops int) importEdge {
 	edge.fact.Hop = hops + 1
 	edge.isPastHops = hops >= order.maxHops
-	isLoaded := w.isLoaded(edge, order)
+	isLoaded := w.isLoaded(edge.fact.To, order)
 	switch {
 	case hops == order.maxHops && edge.wouldLoadNearer():
-		edge.loadedElsewhere = isLoaded
+		edge.loadedElsewhere = isLoaded || edge.anyway.is
 		edge.tooDeep, edge.fact.Status = edge.fact.Status, EdgeTooDeep
 	case edge.fact.Status == EdgeOK && !isLoaded:
 		edge.fact.Status, edge.sureness = EdgeAlreadyRead, sureImport
@@ -49,9 +51,9 @@ func (w *walker) placed(edge importEdge, order importOrder, hops int) importEdge
 	return edge
 }
 
-// isLoaded reports whether Claude Code loads the file that edge names, by this import or another.
-func (w *walker) isLoaded(edge importEdge, order importOrder) bool {
-	to, reached := w.imports.reached[edge.fact.To]
+// isLoaded reports whether Claude Code loads the file real, by whatever import or by itself.
+func (w *walker) isLoaded(real string, order importOrder) bool {
+	to, reached := w.imports.reached[real]
 	return reached && order.hops[to] >= 0
 }
 
@@ -65,5 +67,5 @@ func (w *walker) noticeFailure(edge importEdge) {
 // wouldLoadNearer reports an import that Claude Code would load fewer hops down, once its file is there and its path is
 // written right. A finding that an import is too deep blocks, so one for which doctor cannot know that has none.
 func (e importEdge) wouldLoadNearer() bool {
-	return e.sureness != maybeImport && !neverLoads(e.fact.Status)
+	return e.aside == "" && e.sureness != maybeImport && !neverLoads(e.fact.Status)
 }

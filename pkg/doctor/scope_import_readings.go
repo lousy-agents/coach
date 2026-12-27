@@ -1,10 +1,11 @@
 package doctor
 
-// readingsOf returns the imports of holder as they are when it is loaded by itself.
+// readingsOf returns the imports of holder as they are when it is loaded by itself, with each of several paths that touch one
+// another, since only one of them may be left when something loads the others.
 func (w *walker) readingsOf(holder importHolder) (edges []importEdge, ok bool) {
 	for _, edge := range holder.edges {
 		if edge.fact.Status != EdgeOK {
-			edges = append(edges, edge)
+			edges = append(append(edges, edge), edge.parts...)
 			continue
 		}
 		if edge.hidden {

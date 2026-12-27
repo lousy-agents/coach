@@ -92,12 +92,6 @@
 //
 // The tests run on Linux. The handling of Windows file names is tested against a simulation, not on Windows.
 //
-// # What will change before the first release
-//
-// Doctor is meant to read instruction files as the coding agents do. In this version it does not in one place: some
-// imports that Claude Code skips although their files are there, such as one right below a <rules> tag, are not reported.
-// The [compatibility policy] says what will change, with a link to its issue.
-//
 // # Glossary
 //
 //   - admitted file: a file the run looked at. Files that .gitignore leaves out, and files in folders such as

@@ -1,0 +1,29 @@
+{
+  "description": "A mark or letters right after a name with no extension. The file is there, but the text may only mention it, so at the root each gives a finding of low severity. In a rule, whose folder has no such file, letters after the name give low severity too, and advice for both the path and the text. The name and a comma alone, and a document, are clearly meant and block (council rounds 34, Q1, and 37, Q2; #1468).",
+  "min_spec_version": "0.16.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/rules/build.md",
+      "content": "Read @Makefile's targets.\n@Makefile, then\n@docs/a.md's rules\n"
+    },
+    {
+      "path": "CLAUDE.md",
+      "content": "Run the targets in @Makefile, then\nread @LICENSE.\n"
+    },
+    {
+      "path": "Makefile",
+      "content": ""
+    },
+    {
+      "path": "LICENSE",
+      "content": ""
+    },
+    {
+      "path": "docs/a.md",
+      "content": "# A\n"
+    }
+  ]
+}

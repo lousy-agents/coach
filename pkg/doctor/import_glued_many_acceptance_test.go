@@ -35,6 +35,17 @@ var _ = Describe("More of an @ after another character than a run holds (third l
 		Expect(report.Complete).To(BeFalse())
 	})
 
+	It("holds no more paths with a line number, and still finds what blocks after them (#1468)", func() {
+		tree := rulesNamingFilesAs(3, 40, "@../../d/b%02d.md:12\n")
+		tree[".claude/rules/z.md"] = file("@./gone.md\n")
+
+		report := runOnce(doctor.Input{FS: tree, Limits: doctor.Limits{MaxEdges: 50}})
+
+		Expect(report.Findings).To(HaveLen(51))
+		Expect(subjectsOf(report, malformedImport)).To(ContainElement("./gone.md"))
+		Expect(report.IncompleteCauses).To(Equal([]doctor.IncompleteCause{{Code: doctor.NoticeLimitReached, Count: 1}}))
+	})
+
 	It("says so also where Claude Code loads each of those it holds", func() {
 		tree := rulesNamingFiles(1, 17)
 		for i := range 16 {
@@ -50,10 +61,15 @@ var _ = Describe("More of an @ after another character than a run holds (third l
 
 // rulesNamingFiles returns rules that each name the same files, which nothing loads, in quotes.
 func rulesNamingFiles(rules, files int) fstest.MapFS {
+	return rulesNamingFilesAs(rules, files, "\"@../../d/b%02d.md\"\n")
+}
+
+// rulesNamingFilesAs is rulesNamingFiles with each file named by line, which holds its number.
+func rulesNamingFilesAs(rules, files int, line string) fstest.MapFS {
 	tree, content := fstest.MapFS{"CLAUDE.md": file("Text.\n")}, strings.Builder{}
 	for i := range files {
 		tree[fmt.Sprintf("d/b%02d.md", i)] = file("")
-		fmt.Fprintf(&content, "\"@../../d/b%02d.md\"\n", i)
+		fmt.Fprintf(&content, line, i)
 	}
 	for i := range rules {
 		tree[fmt.Sprintf(".claude/rules/r%02d.md", i)] = file(content.String())

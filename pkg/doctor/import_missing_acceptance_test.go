@@ -188,8 +188,10 @@ var _ = Describe("A name after an @ that no file has (consensus panel rounds 23,
 			Entry("code that is not", "foo.ts,", nil, mayBeAnother),
 		)
 
-		It("gives nothing for a name that reads as something else, though a file has it", func() {
-			expectNoFindings(runOnce(doctor.Input{FS: claudeTree("Use @mock.patch, or not\n", fstest.MapFS{"mock.patch": file("")})}))
+		It("does not block for a name that reads as something else, though a file has it (consensus panel round 34, Q1)", func() {
+			finding := onlyFinding("Use @mock.patch, or not\n", fstest.MapFS{"mock.patch": file("")})
+
+			Expect(verdictOf(finding)).To(Equal(mayBeAnother))
 		})
 	})
 

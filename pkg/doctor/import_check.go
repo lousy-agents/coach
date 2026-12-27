@@ -18,7 +18,7 @@ func (w *walker) checkImports(candidates []walkedFile) []walkedFile {
 	if len(w.excludes.patterns) == 0 || w.err != nil {
 		return agents
 	}
-	w.checkExcludesAssumptions(importReading{asked: w.asked, blocking: w.blockingImports()})
+	w.checkExcludesAssumptions(importReading{asked: w.asked, blocking: w.blockingImports(), open: w.openImports()})
 	for real := range w.texts {
 		w.forgetImportTokens(real)
 	}
@@ -80,7 +80,7 @@ func (w *walker) finishImports() {
 	w.keepScopedEdges()
 	w.markAliases()
 	w.leaveAliasesOpen()
-	w.leaveGluedOpen()
+	w.leaveNamedOpen()
 	w.noticeImportsOutside()
 	w.finishImportEdges()
 	w.noticeRuleOrder()

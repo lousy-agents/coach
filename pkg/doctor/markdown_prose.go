@@ -8,15 +8,17 @@ import (
 // proseLines is text[start:end] of a file: lines of one paragraph with only an LF between each and the next.
 type proseLines struct {
 	start, end int
+	// tabsAreSpaces is set for the lines of a list item below its first, in which Claude Code reads each tab as spaces.
+	tabsAreSpaces bool
 }
 
 // withLine adds the text of line to a paragraph's lines, joining it to the last of them when nothing else stands
 // between, so a paragraph at the margin is one stretch of the file however many lines it has.
 func withLine(lines []proseLines, line markdownLine) []proseLines {
-	if last := len(lines) - 1; last >= 0 && lines[last].end+1 == line.ink {
-		return append(lines[:last], proseLines{start: lines[last].start, end: line.end})
+	if last := len(lines) - 1; last >= 0 && lines[last].end+1 == line.ink && lines[last].tabsAreSpaces == line.wideTabs {
+		return append(lines[:last], proseLines{start: lines[last].start, end: line.end, tabsAreSpaces: line.wideTabs})
 	}
-	return append(lines, proseLines{start: line.ink, end: line.end})
+	return append(lines, proseLines{start: line.ink, end: line.end, tabsAreSpaces: line.wideTabs})
 }
 
 // markdownProse is the text of one paragraph or heading, without the marks and indentation of the list items and block
@@ -47,6 +49,34 @@ func newMarkdownProse(text []byte, lines []proseLines, between string) markdownP
 		prose.text = append(prose.text, text[line.start:line.end]...)
 	}
 	return prose
+}
+
+// definitionText returns the text of lines as Claude Code reads link definitions in it. It copies only what stands on several
+// stretches of the file or holds a tab.
+func definitionText(text []byte, lines []proseLines) []byte {
+	if len(lines) == 1 {
+		return lines[0].definitionText(text)
+	}
+	prose := newMarkdownProse(text, lines, "\n")
+	for i, line := range lines {
+		copy(prose.text[prose.places[i].at:], line.definitionText(text))
+	}
+	return prose.text
+}
+
+// definitionText returns what p is of text, with a space for each tab where tabs are spaces.
+func (p proseLines) definitionText(text []byte) []byte {
+	if p.tabsAreSpaces {
+		return withSpacesForTabs(text[p.start:p.end])
+	}
+	return text[p.start:p.end]
+}
+
+func withSpacesForTabs(text []byte) []byte {
+	if bytes.IndexByte(text, '\t') < 0 {
+		return text
+	}
+	return bytes.ReplaceAll(text, []byte("\t"), []byte(" "))
 }
 
 // inFile returns where the byte at in the prose is in the file.

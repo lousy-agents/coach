@@ -62,6 +62,8 @@ func expectScopedAsFull(tree fstest.MapFS, full doctor.Report, paths []string) {
 	about := func() string { return fmt.Sprintf("%q in\n%s%v", paths, describeTree(tree), scoped.Notices) }
 	found, expected := findingsAt(scoped, paths), findingsAt(full, paths)
 	leaveWordsOut(scoped, found, expected)
+	leaveLoadersOut(found, expected)
+	leaveCountsOut(open, found, expected)
 
 	Expect(scoped.Findings).To(HaveLen(len(found)), about)
 	Expect(scoped.Scope.FullScanAdvised).To(Equal(len(open) > 0 || slices.ContainsFunc(paths, func(path string) bool { return isDeadLink(tree, path) })), about)
@@ -75,28 +77,6 @@ func expectScopedAsFull(tree fstest.MapFS, full doctor.Report, paths []string) {
 	Expect(found).To(Equal(expected), about)
 	decided := slices.DeleteFunc(slices.Clone(paths), func(path string) bool { return open[path] != nil })
 	Expect(noticesAt(scoped, decided)).To(Equal(noticesAt(full, decided)), about)
-}
-
-// leaveWordsOut drops from both what a scoped run cannot tell of an import that it says may be a path alias.
-func leaveWordsOut(scoped doctor.Report, reports ...map[string]doctor.Finding) {
-	mayBeAlias := map[string]bool{}
-	for _, notice := range scoped.Notices {
-		mayBeAlias[notice.Path] = mayBeAlias[notice.Path] || notice.Detail.Reason == doctor.ReasonPathAlias
-	}
-	for _, findings := range reports {
-		maps.Copy(findings, withoutWords(findings, mayBeAlias))
-	}
-}
-
-func withoutWords(findings map[string]doctor.Finding, mayBeAlias map[string]bool) map[string]doctor.Finding {
-	bare := map[string]doctor.Finding{}
-	for id, finding := range findings {
-		if mayBeAlias[finding.Path] && finding.RuleID == "doctor/external-claude-import" {
-			finding.Problem, finding.Remediation, finding.Confidence, finding.Basis = "", "", "", ""
-			bare[id] = finding
-		}
-	}
-	return bare
 }
 
 // noticesAt returns the notices of report at paths, but for the ones that a scoped run gives of a path because it was asked
