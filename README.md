@@ -2,7 +2,9 @@
 
 Coach reports structural risk in Go and TypeScript code before a person reads the diff. You, or your coding agent, run it on your own machine. It calls no model, contacts no GitHub, writes nothing to your repository, and sends no telemetry. The same input gives the same report.
 
-Each finding gives its rule, severity, file and line, the evidence, why it matters, and a recommendation. Within a release, a finding keeps its identity when lines move or its severity changes, so you can tell which findings are new. Commit a layer policy, and Coach also reports the file and line where code breaks the layers you declare.
+This repository also has [`noshow`](#noshow-find-the-agent-instructions-that-never-load), a Go library that finds the `CLAUDE.md`, `AGENTS.md`, and Copilot instructions that your coding agent never loads.
+
+Each Coach finding gives its rule, severity, file and line, the evidence, why it matters, and a recommendation. Within a release, a finding keeps its identity when lines move or its severity changes, so you can tell which findings are new. Commit a layer policy, and Coach also reports the file and line where code breaks the layers you declare.
 
 Coach is for Go and TypeScript developers, and for the coding agents that work for them, who review changes locally. Coach is experimental and stays on the 0.x line. It is not a merge gate, a CI check, a security assurance, or a hosted service. Findings are advisory. A completed scan exits `0` even when it finds signals. An empty report means that no rule matched. It does not mean that the code is clean.
 
@@ -235,6 +237,108 @@ Since v0.15.0, `--fail-on-incomplete-coverage` judges only the working tree. An 
 The hook reads only `.lousy-agents/coach.json`, and a policy names one language. Pick the language that the hook checks. To scan the other language, write a second policy and pass it with `--project-config <second policy>`. For a TypeScript hook, set `"language": "typescript"` in `.lousy-agents/coach.json`. The `language` key needs Coach v0.14.0 or later. The scan then needs the versions in [TypeScript projects](#typescript-projects). When it cannot find them, the scan exits `2`, and the hook reports that the review did not run. See [The `language` key](./docs/cli-codesignal.md#the-language-key).
 
 [Agent self-review hook](./docs/cli-codesignal.md#agent-self-review-hook) in the CLI contract explains each flag of the script, the full exit-code handling, and how to test the hook by hand.
+
+## noshow: find the agent instructions that never load
+
+You write rules for your coding agent in files such as `CLAUDE.md`, `AGENTS.md`, and `.github/copilot-instructions.md`. Then a file moves, an `@` import has a typo, or a path pattern is written in a way that your agent cannot read. The agent works without those instructions, and nothing tells you.
+
+`noshow` is a Go library that finds these no-shows. It checks the links in instruction files for Claude Code, GitHub Copilot, and OpenAI Codex. For Claude Code, it also checks `@` imports, how the path patterns of rules are written, and `@` mentions in commands and skills. For Copilot, it also checks how `applyTo` is written.
+
+`noshow` needs no configuration, no `git`, and no network, and it only reads the folder that you give it. You do not need the `coach` CLI.
+
+For example, this `CLAUDE.md` names two files that do not exist:
+
+```markdown
+# Web shop
+
+@docs/style.md
+
+See [the deployment guide](docs/deploy.md) before a release.
+```
+
+The program below prints this report for it:
+
+```text
+"CLAUDE.md" line 3: noshow/malformed-claude-import "docs/style.md" (blocking: true)
+This @import names a file that does not exist in the repository, so Claude Code loads nothing for it.
+
+"CLAUDE.md" line 5: noshow/broken-reference "docs/deploy.md" (blocking: false)
+This link names a path that does not exist in the repository, so an agent that follows it finds nothing.
+
+complete: true
+```
+
+To try it on your own repository, you need Go 1.26.7 or later.
+
+1. Create a module and add the library:
+
+	```sh
+	mkdir noshow-check && cd noshow-check
+	go mod init noshow-check
+	go get github.com/lousy-agents/coach/pkg/noshow@latest
+	```
+
+	Coach v0.16.0 and earlier releases do not have `noshow`. If `go get` says that the module "does not contain package", run only the `go get` command again, with `@main` in place of `@latest`.
+
+2. Save this program as `main.go`:
+
+	```go
+	package main
+
+	import (
+		"context"
+		"fmt"
+		"log"
+		"os"
+		"time"
+
+		"github.com/lousy-agents/coach/pkg/noshow"
+		"github.com/lousy-agents/coach/pkg/noshow/osfs"
+	)
+
+	func main() {
+		if len(os.Args) != 2 {
+			log.Fatal("usage: noshow-check <repository>")
+		}
+		repository, err := osfs.Open(os.Args[1])
+		if err != nil {
+			log.Fatal(err)
+		}
+		defer repository.Close()
+
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		report, err := noshow.Run(ctx, noshow.Input{FS: repository, ParallelReads: true})
+		if err != nil {
+			log.Fatal(err)
+		}
+
+		for _, f := range report.Findings {
+			line := 0 // A finding about a whole file has no line.
+			if f.Range != nil {
+				line = f.Range.StartLine
+			}
+			fmt.Printf("%q line %d: %s %q (blocking: %t)\n%s\n\n", f.Path, line, f.RuleID, f.Subject.Text, f.Blocking, f.Problem)
+		}
+		fmt.Println("complete:", report.Complete)
+	}
+	```
+
+3. Run it on your repository:
+
+	```sh
+	go run . /path/to/your/repository
+	```
+
+`blocking: true` marks a finding that is meant to fail a build or stop an agent. Your program decides what to do with it. Each finding also has a `Remediation` that says how to fix it.
+
+If the program prints only `complete: true`, `noshow` found nothing to fix. `complete: false` means that `noshow` could not check everything, so the report can miss problems. `report.Notices` says why. `noshow` does not report a well-written path pattern that matches no file in your repository. `noshow` checks whether instructions can load, not whether an agent follows them.
+
+`noshow` is new and pre-1.0, so a release can change its API. To go further:
+
+- [Package documentation](./pkg/noshow/doc.go): every check, how to read a report, and how to add a check of your own.
+- [Claude Code hook example](./pkg/noshow/example_hook_test.go): tell Claude when an edit leaves a blocking problem.
+- [Rule pages](./docs/noshow/rules/): what each rule checks, why it matters, and how to fix what it finds.
 
 ## Learn more
 
