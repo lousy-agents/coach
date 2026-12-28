@@ -12,6 +12,29 @@ type Input struct {
 	// text into this form; os.DirFS and os.Root.FS on Windows do not, so there a link whose text holds "\" or a drive
 	// letter reports invalid, while text that uses only "/" resolves.
 	FS fs.FS
+	// ParallelReads says that FS may be called from several goroutines at once. A full run then lists up to four folders
+	// at a time, which about halves its time in a very large repository. It changes nothing in the report of a run that is
+	// not cancelled, over a tree that stays as it is and an FS that can open the few more folders at once.
+	//
+	// It is safe with what osfs.Open and os.DirFS return, with an fstest.MapFS that nobody writes to during the run, and
+	// with an Overlay of any of these. An FS of your own that wraps one is only as safe as its own state: a cache or a
+	// counter in it needs a lock. An FS that is not safe can give a wrong report or crash the process, and Run cannot
+	// recover from that. Without the field, Run calls FS from one goroutine at a time. Either way, every call has returned
+	// when Run does. Only a custom rule can break these two promises, by reading from several goroutines or going on after
+	// its Check returns.
+	//
+	// It costs a little. Up to four folders or files are open at once instead of one, and where the process may open only
+	// very few, some can fail to open, which the report then says. Run also waits for the calls under way before it
+	// returns, even past a deadline or a limit, and they can be for folders that it would not have reached. It gains nothing
+	// where more than about 4,000 ignore patterns apply, or fewer with several stars in each, and little where most folders
+	// lie side by side in one, more than 8,000 of them.
+	//
+	// When files change during a run, the report can mix the tree before with the tree after, with the field or without
+	// it. One that moves to another folder meanwhile can be missing from a report that says it is complete. The two kinds
+	// of run can miss different moves. Run again once the files are at rest.
+	//
+	// It has no effect in a scoped run, nor with a Matcher, which only one goroutine asks.
+	ParallelReads bool
 	// Ignore controls git-ignore filtering. The zero value applies every .gitignore in the tree, as
 	// git check-ignore --no-index does, and nothing from outside it.
 	Ignore IgnoreInput

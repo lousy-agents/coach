@@ -48,7 +48,7 @@ func (w *walker) reportNotices(dir walkDir, plan *dirPlan, notices []planNotice)
 func (w *walker) copyNotice(dir walkDir, plan *dirPlan, n planNotice) {
 	real := joinRepoPath(dir.real, n.entry.name)
 	path := dir.path + "/" + n.entry.name
-	if w.skipIgnored(dir, n.entry.name, shapeOfEntry(n.entry)) {
+	if w.skipIgnored(dir, n.entry.name, path, shapeOfEntry(n.entry)) {
 		w.copies.ignoredNotices[plan] = true
 		return
 	}

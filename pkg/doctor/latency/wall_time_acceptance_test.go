@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"runtime"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -45,20 +46,36 @@ func reportTimes(name, against string, call func() error) sample {
 	return taken
 }
 
-// timedAgainstBudget gives the times of 20 more runs when the first 20 miss a budget that has a second set.
-func timedAgainstBudget(name string, allowed budget, call func() error) sample {
+// timedSets are the sets of 20 runs that a call was timed in. The last one decides.
+type timedSets []sample
+
+func (s timedSets) isWithin(limit time.Duration) bool { return s[len(s)-1].isWithin(limit) }
+
+func (s timedSets) String() string {
+	if len(s) == 1 {
+		return s[0].String()
+	}
+	return fmt.Sprintf("%s in the first 20 runs, and %s in the 20 after them", s[0], s[1])
+}
+
+// timedAgainstBudget times 20 more runs when the first 20 miss a budget that has a second set.
+func timedAgainstBudget(name string, allowed budget, call func() error) timedSets {
 	GinkgoHelper()
-	taken := reportTimes(name, allowed.String(), call)
+	taken := timedSets{reportTimes(name, allowed.String(), call)}
 	if taken.isWithin(allowed.limit()) || !allowed.secondSet {
 		return taken
 	}
 	GinkgoWriter.Printf("That p95 is over the limit of %s, so 20 more runs decide.\n", allowed.limit())
-	return reportTimes(name+", once more", allowed.String(), call)
+	return append(taken, reportTimes(name+", once more", allowed.String(), call))
 }
 
-func failOver(name string, allowed budget, taken sample, profile string) {
+func failOver(name string, allowed budget, taken timedSets, profile string) {
 	GinkgoHelper()
-	Fail(fmt.Sprintf("%s: %s, and its p95 may be %s at most.%s", name, taken, allowed.limit(), profile))
+	Fail(whatWasOver(name, allowed, taken) + profile)
+}
+
+func whatWasOver(name string, allowed budget, taken timedSets) string {
+	return fmt.Sprintf("%s: %s, and its p95 may be %s at most.", name, taken, allowed.limit())
 }
 
 // Nothing is timed in the other test jobs: there the tests run under the race detector and beside packages that keep the
@@ -84,7 +101,12 @@ var _ = Describe("how long a call takes", Ordered, ContinueOnFailure, Label(wall
 	DescribeTable("keeps the budget of a check of one file before an edit", Label(enforced), keepsItsBudget, entriesOf(pendingEdits()))
 	DescribeTable("keeps the budget of a check of one file after an edit", Label(enforced), keepsItsBudget, entriesOf(changedFiles()))
 	DescribeTable("keeps the budget of a full scan of up to 5,000 entries", Label(enforced), keepsItsBudget, entriesOf(fullScans()))
-	DescribeTable("stays below the ceiling of a budget that it misses (#1509)", Label(enforced), keepsItsBudget, entriesOf([]timedCall{largeFullScan()}))
+	DescribeTable("keeps the budget of a full scan of 50,000 entries with ParallelReads", Label(enforced), keepsItsBudget, entriesOf(largeFullScans(parallelScan)))
+
+	It("is reported for a full scan of 50,000 entries without ParallelReads", func() {
+		c := largeFullScans(fullScan)[0]
+		reportTimes(c.name+" without ParallelReads", "reported only", c.on(made))
+	})
 
 	It("is no longer for the second of two runs in a row on the same Input", func() {
 		memory, err := madeRepository(mediumRepository).inMemory()

@@ -62,6 +62,7 @@ func (a *analyzer) runListening(ctx context.Context, in Input, hear hearing) (Re
 		report.Notices = append(report.Notices, w.rules.notices...)
 		return withNotice(report, cancelledNotice(err)), 0, err
 	}
+	w.parallelReads = in.ParallelReads
 	w.onQuiet = hear.onQuiet
 	w.folder = cmp.Or(hear.folder, unknownFolder)
 	w.ignore = newIgnoreState(in.Ignore, w.step, w.spendOnIgnore)

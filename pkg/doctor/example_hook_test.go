@@ -36,7 +36,7 @@ func hook(ctx context.Context, project string, stderr io.Writer) int {
 		return 1
 	}
 	defer repository.Close()
-	report, err := doctor.Run(ctx, doctor.Input{FS: repository})
+	report, err := doctor.Run(ctx, doctor.Input{FS: repository, ParallelReads: true})
 	return tellClaude(stderr, report, err)
 }
 

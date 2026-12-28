@@ -35,6 +35,9 @@ func newRepositories() repositories {
 	Expect(madeRepository(mediumRepository).writeTo(all.folder(mediumFolder))).To(Succeed())
 	Expect(linkedRepository().writeTo(all.folder(linkedFolder))).To(Succeed())
 	Expect(madeRepository(largeRepository).writeTo(all.folder(largeFolder))).To(Succeed())
+	for _, shape := range largeShapes {
+		Expect(shape.made().writeTo(all.folder(shape.folder))).To(Succeed())
+	}
 	return all
 }
 
@@ -87,14 +90,22 @@ func fullScans() []timedCall {
 	}
 }
 
-func largeFullScan() timedCall {
-	return timedCall{"a full scan of 50,000 entries", largeFullScanBudget, func(all repositories) func() error {
-		return call(fullScan).scanning(50_000).timedOnDisk(all.folder(largeFolder))
-	}}
+// largeFullScans are the scans of 50,000 entries, by the call that each makes.
+func largeFullScans(scan call) []timedCall {
+	of := func(name, folder string) timedCall {
+		return timedCall{name, largeFullScanBudget, func(all repositories) func() error {
+			return scan.scanning(largeRepository).timedOnDisk(all.folder(folder))
+		}}
+	}
+	calls := []timedCall{of("a full scan of 50,000 entries", largeFolder)}
+	for _, shape := range largeShapes {
+		calls = append(calls, of("a full scan of 50,000 entries, "+shape.name, shape.folder))
+	}
+	return calls
 }
 
 func budgetedCalls() []timedCall {
-	return slices.Concat(pendingEdits(), changedFiles(), fullScans(), []timedCall{largeFullScan()})
+	return slices.Concat(pendingEdits(), changedFiles(), fullScans(), largeFullScans(parallelScan))
 }
 
 const (

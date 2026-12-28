@@ -26,7 +26,7 @@ type walker struct {
 	contextEnded bool
 	// dirs holds every directory the run listed, by real path, so none is listed twice.
 	dirs map[string]*realDir
-	// known holds what the walk learned about a real path, from a listing or an Lstat, so none is asked twice.
+	// known holds what the run learned about a real path that no listing in dirs shows (knownFact), so none is asked twice.
 	known map[string]pathFact
 	// knownMissing counts the paths in known with nothing there.
 	knownMissing missingMemory
@@ -50,12 +50,15 @@ type walker struct {
 	nextCheck int
 	// onQuiet, when a spec sets it, hears each link a copy judges quiet, at the first path the copy asks, so the
 	// differential spec can check the judgement against a brute-force walk below the link's target.
-	onQuiet      func(path, target string)
-	paths        pathNodes
-	contexts     agentContexts
-	ignore       ignoreState
-	ignoredLoads ignoredLoads
-	excludes     claudeExcludes
+	onQuiet func(path, target string)
+	// ahead lists folders before the walk reaches them, and is nil where it may not.
+	ahead         *readAhead
+	parallelReads bool
+	paths         pathNodes
+	contexts      agentContexts
+	ignore        ignoreState
+	ignoredLoads  ignoredLoads
+	excludes      claudeExcludes
 	// folder is the path that excludes takes the repository to lie at.
 	folder string
 	// asked holds what the run found out about each path it asked excludes about.
@@ -158,10 +161,19 @@ func newWalker(ctx context.Context, fsys fs.FS, limits Limits, spec specData) *w
 // each link to a directory to the link's path, looks for the ignored files that an agent loads all the same, and
 // reports each link cycle once.
 func (w *walker) walkTree() {
-	w.walkDirectory(walkDir{path: ".", real: "."})
+	w.walkFromRoot()
 	w.followDirectoryLinks()
 	w.lookAtIgnored()
 	w.reportCycles()
+}
+
+func (w *walker) walkFromRoot() {
+	w.ahead = w.startReadAhead()
+	defer func() {
+		w.ahead.stop()
+		w.ahead = nil
+	}()
+	w.walkDirectory(walkDir{path: ".", real: "."})
 }
 
 func (w *walker) admit(path, real string) {

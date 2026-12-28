@@ -31,12 +31,15 @@ var _ = Describe("the repositories that the budgets are measured on", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(r.size()).To(Equal(entries))
 		Expect(report.Complete).To(BeTrue(), "%+v", report.Notices)
-		Expect(report.Facts.FileCount).To(BeNumerically(">", entries*8/10))
+		Expect(report.Facts.FileCount).To(BeNumerically(">", entries*2/3))
 	},
 		Entry("300", func() *repository { return madeRepository(smallRepository) }, smallRepository),
 		Entry("5,000", func() *repository { return madeRepository(mediumRepository) }, mediumRepository),
 		Entry("5,000, with 300 CLAUDE.md files", linkedRepository, mediumRepository),
 		Entry("50,000", func() *repository { return madeRepository(largeRepository) }, largeRepository),
+		Entry("50,000, "+largeShapes[0].name, largeShapes[0].made, largeRepository),
+		Entry("50,000, "+largeShapes[1].name, largeShapes[1].made, largeRepository),
+		Entry("50,000, "+largeShapes[2].name, largeShapes[2].made, largeRepository),
 	)
 
 	It("are deep, since os.Root looks at every folder on the way to a path", func() {

@@ -69,15 +69,16 @@ Read `ci-fast` as "narrower than CI", not as "quick".
 | Check one file, before or after an edit | 2 / 5 ms | 7.5 ms, in two sets of 20 runs |
 | The same as a hook in its own process, before a small edit of the root `CLAUDE.md` | p95 5 ms more than the check | 10 ms, in two sets of 20 runs |
 | Full scan of up to 5,000 entries | 50 / 100 ms | 150 ms |
-| Full scan of 50,000 entries | 200 / 300 ms | 850 ms, a known miss: 450 ms once #1509 makes it faster |
+| Full scan of 50,000 entries with `Input.ParallelReads`, for four kinds of repository | 200 / 300 ms | 450 ms |
 
 A second set of 20 runs is made only when the first is over the limit, and then decides alone. A runner that stalls for a
 few milliseconds can spoil one set of so short a call, and a call that is really too slow spoils both.
 
 The job prints each median beside its p50 budget and never fails on it. On many of GitHub's runners these miss theirs: a
-check before an edit of a package's `CLAUDE.md` or `AGENTS.md` or of a skill, a full scan of 5,000 entries, more so with many
-links, and a full scan of 50,000. The job also prints how long the hook takes for each kind of file, with no limit
-yet: a package's `AGENTS.md` and a linked skill take over 10 ms on slower runners (#1516).
+check before an edit of a package's `CLAUDE.md` or `AGENTS.md` or of a skill, a full scan of 5,000 entries with many links,
+and on the slower ones a full scan of 50,000 in deep Java modules. The job also prints, with no limit, how long a scan of
+50,000 takes without `ParallelReads`, which misses the budget (#1509), and how long the hook takes for each kind of file: a
+package's `AGENTS.md` can take over 10 ms on a slow runner (#1516).
 
 The job also builds doctor with a wait in `Run` and requires every one of those limits to fail, so that it cannot turn
 into a check that passes everything. The comparison also times each call of this commit three times over, and requires

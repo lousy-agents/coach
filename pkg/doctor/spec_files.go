@@ -27,6 +27,8 @@ type specData struct {
 	CheckMethods []checkMethod
 	Assumptions  []HarnessAssumption
 	Criteria     []criterion
+	// claimable is worked out from the harnesses and the catalog once they are decoded.
+	claimable claimablePaths
 }
 
 // specFile decodes one file of the spec and returns data with that file's part filled in. Files decode in order, so
@@ -78,7 +80,9 @@ func loadSpec(fsys fs.FS) (specData, error) {
 			return specData{}, err
 		}
 	}
-	return clipSpec(data), validateCheckMethodsUsed(data)
+	data = clipSpec(data)
+	data.claimable = newClaimablePaths(data)
+	return data, validateCheckMethodsUsed(data)
 }
 
 // clipSpec drops the spare capacity decoding leaves on the top-level lists, so an append to one makes a copy and

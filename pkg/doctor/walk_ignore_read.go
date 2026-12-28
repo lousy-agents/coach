@@ -8,7 +8,7 @@ package doctor
 func (w *walker) readIgnoreFile(real string) (ignoreFile, bool) {
 	var content []byte
 	var err error
-	if !w.fsCall(func() { content, err = readAtMost(w.fsys, real, w.limits.MaxFileBytes, w.contextLive) }) {
+	if !w.fsCall(func() { content, err = w.ignoreContent(real) }) {
 		return ignoreFile{}, false
 	}
 	w.opened[real] = err

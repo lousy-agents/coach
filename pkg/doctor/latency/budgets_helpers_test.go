@@ -23,9 +23,8 @@ type budget struct {
 var (
 	editBudget     = budget{p50: 2 * time.Millisecond, p95: 5 * time.Millisecond, secondSet: true}
 	fullScanBudget = budget{p50: 50 * time.Millisecond, p95: 100 * time.Millisecond}
-	// A known miss: 850 ms is 1.25 times the slowest p95 on GitHub's runners, and keeps the scan from getting slower. #1509
-	// makes it faster and takes the ceiling out, which leaves the usual limit of 450 ms.
-	largeFullScanBudget = budget{p50: 200 * time.Millisecond, p95: 300 * time.Millisecond, ceiling: 850 * time.Millisecond}
+	// This is for a scan with ParallelReads. One without the field misses it (#1509).
+	largeFullScanBudget = budget{p50: 200 * time.Millisecond, p95: 300 * time.Millisecond}
 	// A hook's process may take 5 ms more than the check it makes, to start and to end.
 	hookBudget = budget{p50: editBudget.p50 + 5*time.Millisecond, p95: editBudget.p95 + 5*time.Millisecond, ceiling: editBudget.p95 + 5*time.Millisecond, secondSet: true}
 )

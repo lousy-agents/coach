@@ -30,17 +30,27 @@ func readListing(fsys fs.FS, name string) ([]listedEntry, bool, error) {
 }
 
 func withoutRepeatedNames(entries []listedEntry) ([]listedEntry, bool) {
+	if !hasRepeatedName(entries) {
+		return entries, false
+	}
 	kept := make([]listedEntry, 0, len(entries))
-	repeated := false
 	for i, entry := range entries {
 		twice := (i > 0 && entries[i-1].name == entry.name) || (i+1 < len(entries) && entries[i+1].name == entry.name)
 		if twice {
-			repeated = true
 			continue
 		}
 		kept = append(kept, entry)
 	}
-	return kept, repeated
+	return kept, true
+}
+
+func hasRepeatedName(sorted []listedEntry) bool {
+	for i := 1; i < len(sorted); i++ {
+		if sorted[i-1].name == sorted[i].name {
+			return true
+		}
+	}
+	return false
 }
 
 func isEntryName(name string) bool {

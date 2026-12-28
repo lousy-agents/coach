@@ -16,7 +16,10 @@
 //	defer repository.Close()
 //	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 //	defer cancel()
-//	report, err := doctor.Run(ctx, doctor.Input{FS: repository})
+//	report, err := doctor.Run(ctx, doctor.Input{FS: repository, ParallelReads: true})
+//
+// ParallelReads lets Run list several folders at once, which osfs allows. Leave it out for a file system of your own that
+// is not safe to call from several goroutines.
 //
 // Run needs no configuration, no git binary and no network. It reads only the file system you pass: no environment
 // variable, home folder, git config or clock. So the same files give the same report on every machine. Having no clock, it
@@ -76,6 +79,11 @@
 // run takes for granted about the coding agents. Where one of these could be wrong for this repository, a notice
 // with code harness-behavior-unverified says so, and it marks the report incomplete when the blocking findings would
 // then differ.
+//
+// A complete report describes the tree as the run read it, folder by folder, each at its own moment. It is no snapshot of
+// a tree that changes meanwhile: a file that moves to another folder during the run can be missing from a report that is
+// complete, and so can one that is added. To be sure, pass an FS that does not change during the run, such as a copy of
+// the tree, or run again once nothing changes any more.
 //
 // A report encodes to JSON with [encoding/json]. Its JSON Schema is the file schemas/<spec_version>/report.schema.json,
 // beside this package's source, in the folder for the report's own spec version.

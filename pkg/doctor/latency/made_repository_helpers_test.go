@@ -18,10 +18,14 @@ func madeRepository(entries int) *repository {
 	for p := 0; r.size()+entriesPerPackage <= entries; p++ {
 		r.addPackage(p)
 	}
+	r.fillUpTo(entries)
+	return r
+}
+
+func (r *repository) fillUpTo(entries int) {
 	for f := 0; r.size() < entries; f++ {
 		r.add(fmt.Sprintf("changelog-%02d.txt", f), "Released.\n")
 	}
-	return r
 }
 
 type repository struct {

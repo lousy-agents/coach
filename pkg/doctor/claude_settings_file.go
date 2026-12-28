@@ -2,7 +2,7 @@ package doctor
 
 // excludeTexts returns the patterns in the settings file, or none when it is not there or Claude Code cannot read it.
 func (w *walker) excludeTexts() settingsExcludes {
-	if _, listed := w.known[".claude"]; !listed {
+	if _, listed := w.knownFact(".claude"); !listed {
 		return settingsExcludes{}
 	}
 	target, ok := w.resolveImportTarget(".", claudeSettingsPath)

@@ -46,7 +46,7 @@ func (r *linkResolution) failLookup(fact pathFact, path, segment string) {
 // that cannot read symbolic links, the listing of its folder. It remembers a bounded number of paths with nothing there
 // (missingMemory). A FileInfo the FS returns with no error and no value is invalid.
 func (w *walker) lookUp(real string) (pathFact, bool) {
-	if fact, found := w.known[real]; found {
+	if fact, found := w.knownFact(real); found {
 		return fact, true
 	}
 	if w.links == nil {

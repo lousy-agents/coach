@@ -6,6 +6,13 @@ const sharedHarness = "shared"
 // harnessOf returns the harness a file belongs to, as docs/doctor/spec.md ("Which harness a file belongs to")
 // decides it, or "" for none.
 func (s specData) harnessOf(file string) string {
+	if !s.claimable.mayClaim(file) {
+		return ""
+	}
+	return s.claimedBy(file)
+}
+
+func (s specData) claimedBy(file string) string {
 	if s.isAdditionalClaudeMemoryFile(file) {
 		return "claude"
 	}

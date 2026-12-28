@@ -1,9 +1,5 @@
 package doctor
 
-import (
-	"io/fs"
-)
-
 // realDir is one listing of a real directory, kept for the rest of the run: the walk lists a directory once, whether
 // it walks it at its own path, copies it through a link, or looks below it for agent files.
 type realDir struct {
@@ -16,17 +12,21 @@ type realDir struct {
 	// counted; copied marks one a copy reached already. A directory that is neither gets its notices at the first path
 	// a copy reaches it at.
 	walked, copied bool
+	// offeredBelow says that the folders in it have been offered to the readers.
+	offeredBelow bool
+	// ignoreFile is what a reader read of the .gitignore in it, until the walk uses that.
+	ignoreFile *ignoreRead
 }
 
-// lookDir lists the real directory real once, in byte order of names, records each entry's type so link resolution
-// need not ask again, and keeps the listing. It reports false when the walk must stop.
+// lookDir lists the real directory real once, in byte order of names, and keeps the listing, so link resolution need
+// not ask about its entries again (knownFact). It reports false when the walk must stop.
 func (w *walker) lookDir(real string) (*realDir, bool) {
 	if d, found := w.dirs[real]; found {
 		return d, true
 	}
 	d := &realDir{}
 	var malformed bool
-	if !w.fsCall(func() { d.entries, malformed, d.err = readListing(w.fsys, real) }) {
+	if !w.fsCall(func() { malformed = w.fillListing(d, real) }) {
 		return nil, false
 	}
 	var repeated bool
@@ -37,11 +37,22 @@ func (w *walker) lookDir(real string) (*realDir, bool) {
 		d.entries = nil
 		return d, true
 	}
-	w.known[real] = pathFact{mode: fs.ModeDir}
-	for _, entry := range d.entries {
-		w.known[joinRepoPath(real, entry.name)] = pathFact{mode: entry.mode}
-	}
 	return d, true
+}
+
+// fillListing puts into d what the readers listed ahead for real, or else lists it, and reports whether the listing is
+// malformed. A panic of the FS in a reader happens here again, for fsCall to end the run as for any other.
+func (w *walker) fillListing(d *realDir, real string) (malformed bool) {
+	listing, listed := w.ahead.take(real)
+	switch {
+	case listing.panicked:
+		panic(errFSPanicked)
+	case listed:
+		d.entries, d.err, d.offeredBelow, d.ignoreFile = listing.entries, listing.err, listing.offeredBelow, listing.ignoreFile
+		return listing.malformed
+	}
+	d.entries, malformed, d.err = readListing(w.fsys, real)
+	return malformed
 }
 
 // listDirectory lists dir at its own path. A listing that cannot be read, or that names an entry twice or by a name
