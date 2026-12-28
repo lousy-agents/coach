@@ -1,0 +1,22 @@
+{
+  "versions": [
+    {"spec_version": "0.2.0", "sha256": "6505ff20fc1711ccf51eb818c1a14eee2f89be5c4e5bb365eb62762470adee63"},
+    {"spec_version": "0.3.0", "sha256": "0249688fff87be9bad61cf1f8e00f0eb7fd9182905183d3b25d70ebb207da431"},
+    {"spec_version": "0.4.0", "sha256": "fb89dd524545a9505e2160ebb70ef841bcee2dc76e6430281780a126f2b69f74"},
+    {"spec_version": "0.5.0", "sha256": "c474660d5588bb9dfc4c00a10a626b1cfa8b574a3d260f19e444f71cbaf96516"},
+    {"spec_version": "0.6.0", "sha256": "09f9e1376359e15c6ba1215870ee88df8cd9cded457c7581dcc5917bb66ced20"},
+    {"spec_version": "0.7.0", "sha256": "3583951370050224e3d8db63e4c81c4529dc5b290a03037174729ec93925433b"},
+    {"spec_version": "0.8.0", "sha256": "41c3f11502bbf904909b3ff8ffdf7228f6b7715174f5b0f4aebd0ed75c211b5a"},
+    {"spec_version": "0.9.0", "sha256": "44ad49fcf9632b716926be6b0341e685ce4480cfe8c8ea5af64fde4cee42cc8a"},
+    {"spec_version": "0.10.0", "sha256": "4e64ab22cf82b4eb3d739b09ebe73b726d678fef00453596641e3936f02f5f71"},
+    {"spec_version": "0.11.0", "sha256": "d88d05d5dc4e49051a36eb821563223e3e6d2ad33ec762ca2bcffe233e380ed9"},
+    {"spec_version": "0.12.0", "sha256": "39f57b25b2989cab07e35737719c904ed707b0e0b2904801c22e89807c87a799"},
+    {"spec_version": "0.13.0", "sha256": "683fa495d9699f5d479755bf0bb65d703247411929075bf1b77637c52da56d17"},
+    {"spec_version": "0.14.0", "sha256": "d03af9821cdeaedc307b75091051fc9e436bda22188da2a2a9606870e67974dd"},
+    {"spec_version": "0.15.0", "sha256": "981383b44267a1ec81ecbfd41b028d6c432a3a0403c5abff253fb8eee3800843"},
+    {"spec_version": "0.16.0", "sha256": "7e22c61e45c3e037fd739d618b3d1e61a1bfe54a6fd220625f79c860a9c2d771"},
+    {"spec_version": "0.17.0", "sha256": "e596638cef929a35b708f2f892d3b1d5da8878c9b89865bdadb9e3a903596700"},
+    {"spec_version": "0.18.0", "sha256": "34d8db3dd6e4f32856a996355228737429556407066d623f5a9f298d58635fc7"},
+    {"spec_version": "0.19.0", "sha256": "5f8eeca027a6bd6e7d893498e8668add85476fa78e08b10211741b0b8e7abafe"}
+  ]
+}

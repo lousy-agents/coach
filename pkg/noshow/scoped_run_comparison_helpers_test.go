@@ -1,0 +1,89 @@
+package noshow_test
+
+import (
+	"fmt"
+	"io/fs"
+	"maps"
+	"slices"
+	"strings"
+	"testing/fstest"
+
+	"github.com/lousy-agents/coach/pkg/noshow"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+var presenceRules = []string{"noshow/missing-agents-md", "noshow/missing-claude-md", "noshow/missing-copilot-instructions"}
+
+// findingsAt returns what report finds at paths, by finding id, without the rules on whole repositories.
+func findingsAt(report noshow.Report, paths []string) map[string]noshow.Finding {
+	found := map[string]noshow.Finding{}
+	for _, finding := range report.Findings {
+		if slices.Contains(paths, finding.Path) && !slices.Contains(presenceRules, finding.RuleID) {
+			found[finding.ID] = finding
+		}
+	}
+	return found
+}
+
+// openAt returns the rules that report leaves open at each path.
+func openAt(report noshow.Report) map[string][]string {
+	rules := map[string][]string{}
+	for _, notice := range report.Notices {
+		if notice.Code == noshow.NoticeScopeUndecided {
+			rules[notice.Path] = append(rules[notice.Path], notice.Detail.RuleIDs...)
+		}
+	}
+	return rules
+}
+
+func describeTree(tree fstest.MapFS) string {
+	text := ""
+	for _, path := range slices.Sorted(maps.Keys(tree)) {
+		arrow := ""
+		if tree[path].Mode&fs.ModeSymlink != 0 {
+			arrow = "-> "
+		}
+		text += fmt.Sprintf("%s: %s%q\n", path, arrow, tree[path].Data)
+	}
+	return text
+}
+
+func filesOf(tree fstest.MapFS) []string {
+	return slices.DeleteFunc(slices.Sorted(maps.Keys(tree)), func(path string) bool { return !strings.HasSuffix(path, ".md") })
+}
+
+// expectScopedAsFull expects the scoped run over paths to find there what the full run does. It may leave out what a rule
+// that it says it leaves open finds, and then advises a full scan.
+func expectScopedAsFull(tree fstest.MapFS, full noshow.Report, paths []string) {
+	GinkgoHelper()
+	scoped := scopedTo(tree, paths...)
+	open := openAt(scoped)
+	about := func() string { return fmt.Sprintf("%q in\n%s%v", paths, describeTree(tree), scoped.Notices) }
+	found, expected := findingsAt(scoped, paths), findingsAt(full, paths)
+	leaveWordsOut(scoped, found, expected)
+	leaveLoadersOut(found, expected)
+	leaveCountsOut(open, found, expected)
+
+	Expect(scoped.Findings).To(HaveLen(len(found)), about)
+	Expect(scoped.Scope.FullScanAdvised).To(Equal(len(open) > 0 || slices.ContainsFunc(paths, func(path string) bool { return isDeadLink(tree, path) })), about)
+	for id, finding := range expected {
+		if _, isFound := found[id]; isFound || !slices.Contains(open[finding.Path], finding.RuleID) {
+			continue
+		}
+		delete(expected, id)
+	}
+	Expect(slices.Sorted(maps.Keys(found))).To(Equal(slices.Sorted(maps.Keys(expected))), about)
+	Expect(found).To(Equal(expected), about)
+	decided := slices.DeleteFunc(slices.Clone(paths), func(path string) bool { return open[path] != nil })
+	Expect(noticesAt(scoped, decided)).To(Equal(noticesAt(full, decided)), about)
+}
+
+// noticesAt returns the notices of report at paths, but for the ones that a scoped run gives of a path because it was asked
+// about it. One of those is that the settings exclude an AGENTS.md: a full run says so only where nothing stands in for it.
+func noticesAt(report noshow.Report, paths []string) []noshow.Notice {
+	return slices.DeleteFunc(slices.Clone(report.Notices), func(notice noshow.Notice) bool {
+		return !slices.Contains(paths, notice.Path) || notice.Code == noshow.NoticeIgnoredAgentFile || notice.Code == noshow.NoticePathNotChecked ||
+			notice.Code == noshow.NoticeExcludedAgentFile && strings.HasSuffix(notice.Path, "AGENTS.md")
+	})
+}

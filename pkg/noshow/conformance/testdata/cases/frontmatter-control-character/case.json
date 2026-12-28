@@ -1,0 +1,13 @@
+{
+  "description": "A control character, U+0001, inside an applyTo. YAML does not allow it, but VS Code and the YAML parser inside Claude Code, which noshow compares with, both keep it in the value, so there is no finding (consensus panel round 22, Q1.7; #1463).",
+  "min_spec_version": "0.11.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".github/instructions/ts.instructions.md",
+      "content": "---\napplyTo: a\u0001b\n---\n"
+    }
+  ]
+}

@@ -91,17 +91,17 @@ jobs:
       - name: source-layout-check
         run: mise run source-layout-check
 
-      - name: doctor-windows-vet
-        run: mise run doctor-windows-vet
+      - name: noshow-windows-vet
+        run: mise run noshow-windows-vet
 
-      - name: doctor-spec-history
-        run: mise run doctor-spec-history
+      - name: noshow-spec-history
+        run: mise run noshow-spec-history
         env:
-          COACH_DOCTOR_SPEC_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
-          COACH_DOCTOR_SPEC_BASE_REF: ${{ github.base_ref || 'main' }}
+          COACH_NOSHOW_SPEC_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          COACH_NOSHOW_SPEC_BASE_REF: ${{ github.base_ref || 'main' }}
 
-      - name: doctor-released-schemas
-        run: mise run doctor-released-schemas
+      - name: noshow-released-schemas
+        run: mise run noshow-released-schemas
 
       - name: test
         run: mise run test-rest-packages
@@ -399,12 +399,12 @@ jobs:
       - name: vulncheck
         run: mise run vulncheck
 
-  # Times doctor's calls (#1376), against their budgets and then beside the
+  # Times noshow's calls (#1376), against their budgets and then beside the
   # commit before, which is the checked-out commit's first parent. Its own job,
   # so no other test shares the processors with it, and without the race
   # detector, which verify runs. It shows on each run that a slowed build fails,
   # so it cannot turn into a check that passes everything.
-  doctor-latency:
+  noshow-latency:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -428,23 +428,23 @@ jobs:
       - name: runner CPU
         run: lscpu | grep -E '^(Model name|CPU\(s\)):'
 
-      - name: doctor-latency
-        run: mise run doctor-latency
+      - name: noshow-latency
+        run: mise run noshow-latency
         env:
-          DOCTOR_LATENCY_PROFILES: ${{ runner.temp }}/doctor-latency-profiles
+          NOSHOW_LATENCY_PROFILES: ${{ runner.temp }}/noshow-latency-profiles
 
-      - name: doctor-latency-compare
+      - name: noshow-latency-compare
         if: ${{ !cancelled() }}
-        run: mise run doctor-latency-compare
+        run: mise run noshow-latency-compare
         env:
-          DOCTOR_LATENCY_PROFILES: ${{ runner.temp }}/doctor-latency-profiles
+          NOSHOW_LATENCY_PROFILES: ${{ runner.temp }}/noshow-latency-profiles
 
       - name: keep the CPU profiles of the calls that are too slow
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: doctor-latency-profiles
-          path: ${{ runner.temp }}/doctor-latency-profiles
+          name: noshow-latency-profiles
+          path: ${{ runner.temp }}/noshow-latency-profiles
           if-no-files-found: ignore
 
   # distro-git, distro-git-coach and distro-git-policy run the Go tests under the
@@ -559,7 +559,7 @@ jobs:
   # failed leaf still produces a failed status rather than a missing check.
   status:
     if: always()
-    needs: [plan, verify, verify-coach, verify-policy, js-verify, projectmodel-sidecar, ts-project-backend, ts-project-backend-node26, wasm-build, vulncheck, doctor-latency, platform-smoke, distro-git, distro-git-coach, distro-git-policy]
+    needs: [plan, verify, verify-coach, verify-policy, js-verify, projectmodel-sidecar, ts-project-backend, ts-project-backend-node26, wasm-build, vulncheck, noshow-latency, platform-smoke, distro-git, distro-git-coach, distro-git-policy]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

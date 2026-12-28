@@ -1,0 +1,13 @@
+{
+  "description": "applyTo: true, which VS Code reads as the text true and YAML as a boolean: noshow/ambiguous-copilot-apply-to (consensus panel round 22, Q1.7; #1463).",
+  "min_spec_version": "0.11.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".github/instructions/ts.instructions.md",
+      "content": "---\napplyTo: true\n---\n"
+    }
+  ]
+}

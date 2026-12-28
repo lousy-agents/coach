@@ -3,7 +3,7 @@ name: cut-release
 description: "Cut a lousy-agents/coach GitHub Release: read the last tag, propose the next 0.x SemVer, draft customer-facing release notes, push an annotated tag so the release workflow's GoReleaser job publishes the archives and a cosign-signed checksums.txt, then replace GoReleaser's commit changelog with the confirmed notes. Use when asked to 'cut a release', 'cut a coach release', 'ship coach', 'create a GitHub Release', 'write coach release notes', 'bump the coach version', 'tag v0.x', or 'publish the CLI'. Not for rewriting PR commits before merge (use curate-release), snapshot builds, or uploading binaries by hand."
 argument-hint: "optional next version such as v0.9.0; omit to have one proposed"
 effort: high
-allowed-tools: Read, Grep, Glob, Bash(git remote get-url*), Bash(git status*), Bash(git fetch*), Bash(git tag --list*), Bash(git rev-parse*), Bash(git merge-base*), Bash(git log*), Bash(git diff*), Bash(git show*), Bash(git ls-remote*), Bash(gh auth status*), Bash(gh release view*), Bash(gh run list*), Bash(gh run view*), Bash(gh run watch*), Bash(gh pr view*), Bash(.github/scripts/check-doctor-schemas-before-tag.sh . *)
+allowed-tools: Read, Grep, Glob, Bash(git remote get-url*), Bash(git status*), Bash(git fetch*), Bash(git tag --list*), Bash(git rev-parse*), Bash(git merge-base*), Bash(git log*), Bash(git diff*), Bash(git show*), Bash(git ls-remote*), Bash(gh auth status*), Bash(gh release view*), Bash(gh run list*), Bash(gh run view*), Bash(gh run watch*), Bash(gh pr view*), Bash(.github/scripts/check-noshow-schemas-before-tag.sh . *)
 ---
 
 # Cut Release
@@ -73,7 +73,7 @@ Help a prospective Go or TypeScript user decide whether to try Coach. Give their
 3. Set `NOTES_FILE` to the absolute path printed by `printf '%s\n' "${TMPDIR:-/tmp}/coach-release-notes-NEXT_TAG.md"`. Write the body there. Check the title and body against the quality gate.
 4. Inspect the README that will ship with `TARGET_SHA`. Propose updating stale literal latest-release claims or install pins. Leave placeholders such as `@<version>` and historical compatibility examples alone.
 5. Show `PREV_TAG`, `NEXT_TAG`, `TARGET_SHA`, the bump reason, `NOTES_FILE`, the title, full notes, example evidence and any proposed README change. Ask the user to confirm the version, copy and any README change.
-6. Ask the user to hold every pull request that changes `pkg/doctor/schemas/` until the tag is out, and name the open ones: such a merge sends this release back to Phase 1.
+6. Ask the user to hold every pull request that changes `pkg/noshow/schemas/` until the tag is out, and name the open ones: such a merge sends this release back to Phase 1.
 7. End the turn. Continue only after the user says yes; apply any edits they request and re-confirm.
 
 ### Phase 4 — README prep PR, only if confirmed
@@ -88,11 +88,11 @@ Skip to Phase 5 when Phase 3 proposed no README change. The version itself comes
 ### Phase 5 — Tag hand-off
 
 1. Confirm `git ls-remote origin refs/tags/NEXT_TAG` succeeds and prints nothing and `git rev-parse -q --verify refs/tags/NEXT_TAG` fails (no stale local tag).
-2. From the top of the checkout, run `.github/scripts/check-doctor-schemas-before-tag.sh . TARGET_SHA`. It fetches `main` and its merge queue and compares doctor's report schemas, because a tag freezes them and `main` may have changed one since `TARGET_SHA` was picked, or be about to. Unless it exits 0, stop and follow [./references/tag-handoff.md](./references/tag-handoff.md).
+2. From the top of the checkout, run `.github/scripts/check-noshow-schemas-before-tag.sh . TARGET_SHA`. It fetches `main` and its merge queue and compares noshow's report schemas, because a tag freezes them and `main` may have changed one since `TARGET_SHA` was picked, or be about to. Unless it exits 0, stop and follow [./references/tag-handoff.md](./references/tag-handoff.md).
 3. Show this command, ask "May I run this command to tag and push NEXT_TAG?", and end the turn. It repeats the check, because `main` can also move while the user decides:
 
    ```sh
-   .github/scripts/check-doctor-schemas-before-tag.sh . TARGET_SHA &&
+   .github/scripts/check-noshow-schemas-before-tag.sh . TARGET_SHA &&
      git tag -a NEXT_TAG TARGET_SHA -m "NEXT_TAG" &&
      git push origin NEXT_TAG
    ```

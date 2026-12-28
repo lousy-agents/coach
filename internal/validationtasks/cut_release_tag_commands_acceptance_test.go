@@ -17,12 +17,12 @@ var _ = Describe("the commands with which the cut-release skill tags a release (
 
 	bumpOnMain := func() {
 		repos.changeMainElsewhere(func() {
-			repos.git(repos.clone, "mv", "pkg/doctor/schemas/0.12.0", "pkg/doctor/schemas/0.13.0")
+			repos.git(repos.clone, "mv", "pkg/noshow/schemas/0.12.0", "pkg/noshow/schemas/0.13.0")
 		})
 	}
 
 	bumpInClone := func() {
-		repos.git(repos.clone, "mv", "pkg/doctor/schemas/0.12.0", "pkg/doctor/schemas/0.13.0")
+		repos.git(repos.clone, "mv", "pkg/noshow/schemas/0.12.0", "pkg/noshow/schemas/0.13.0")
 		repos.commit()
 	}
 
@@ -30,7 +30,7 @@ var _ = Describe("the commands with which the cut-release skill tags a release (
 		repos = newReleasedSchemaRepos()
 		repos.commit()
 		repos.release("v0.16.0")
-		repos.write(firstDoctorSchema, `{"a": 1}`)
+		repos.write(firstNoshowSchema, `{"a": 1}`)
 		repos.commit()
 		target = repos.head()
 		repos.write("main.go", "package main")
@@ -117,16 +117,16 @@ var _ = Describe("the commands with which the cut-release skill tags a release (
 			Expect(after.output).To(Equal(ours + "\trefs/tags/" + tag + "\n" + ours + "\n"))
 		})
 
-		It("shows another ID when someone else released that version, and not doctor's own tag of that number", func() {
+		It("shows another ID when someone else released that version, and not noshow's own tag of that number", func() {
 			repos.git(repos.origin, "tag", tag, "main")
-			repos.git(repos.origin, "tag", "pkg/doctor/"+tag, "main")
+			repos.git(repos.origin, "tag", "pkg/noshow/"+tag, "main")
 			theirs := trimmed(repos.git(repos.origin, "rev-parse", "main"))
 
 			run := whoseTag()
 
 			Expect(run.exitCode).To(Equal(0), run.output)
 			Expect(run.output).To(HavePrefix(theirs + "\trefs/tags/" + tag + "\n"))
-			Expect(run.output).NotTo(ContainSubstring("pkg/doctor"))
+			Expect(run.output).NotTo(ContainSubstring("pkg/noshow"))
 		})
 
 		It("fails when origin cannot be reached, so that nothing is taken for an answer", func() {

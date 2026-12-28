@@ -78,50 +78,50 @@ run = "go test -run Example ./..."
 
 # The conformance suite's expected reports are written or reviewed by the maintainer and never by tooling (#1366).
 # This task only proposes: it writes each case's current report to an empty scratch folder outside the cases, a fresh
-# mktemp folder unless DOCTOR_CONFORMANCE_PROPOSE_DIR names one, for a reviewer to compare with expected.json.
-[tasks.doctor-conformance-propose]
-description = "Write pkg/doctor's current report for each conformance case to a new, empty scratch folder (or the empty folder DOCTOR_CONFORMANCE_PROPOSE_DIR names) for review; never writes expected.json"
-run = 'dir="${DOCTOR_CONFORMANCE_PROPOSE_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/doctor-conformance-proposed.XXXXXX")}" && go test ./pkg/doctor/conformance -run "^TestProposeReports$" -count=1 -v -args -propose-dir="$dir"'
+# mktemp folder unless NOSHOW_CONFORMANCE_PROPOSE_DIR names one, for a reviewer to compare with expected.json.
+[tasks.noshow-conformance-propose]
+description = "Write pkg/noshow's current report for each conformance case to a new, empty scratch folder (or the empty folder NOSHOW_CONFORMANCE_PROPOSE_DIR names) for review; never writes expected.json"
+run = 'dir="${NOSHOW_CONFORMANCE_PROPOSE_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/noshow-conformance-proposed.XXXXXX")}" && go test ./pkg/noshow/conformance -run "^TestProposeReports$" -count=1 -v -args -propose-dir="$dir"'
 
 [tasks.acceptance-style-check]
 description = "Fail if any *_acceptance_test.go lacks a ginkgo/v2 import (except the explicit allowlist)"
 run = "go run ./cmd/acceptance-style-guard"
 
-[tasks.doctor-windows-vet]
-description = "Compile and vet pkg/doctor and its tests for Windows, where osfs translates link text (consensus panel Q17); the Windows real-symlink run waits for a Windows runner"
-run = "GOOS=windows go vet ./pkg/doctor/..."
+[tasks.noshow-windows-vet]
+description = "Compile and vet pkg/noshow and its tests for Windows, where osfs translates link text (consensus panel Q17); the Windows real-symlink run waits for a Windows runner"
+run = "GOOS=windows go vet ./pkg/noshow/..."
 
-[tasks.doctor-spec-history]
-description = "Fail if pkg/doctor/spec-digests.json changes or drops an entry the base commit records (AC-8.6); the base is COACH_DOCTOR_SPEC_BASE_SHA, else the branch COACH_DOCTOR_SPEC_BASE_REF or main, fetched from origin into a throwaway repository"
+[tasks.noshow-spec-history]
+description = "Fail if pkg/noshow/spec-digests.json changes or drops an entry the base commit records (AC-8.6); the base is COACH_NOSHOW_SPEC_BASE_SHA, else the branch COACH_NOSHOW_SPEC_BASE_REF or main, fetched from origin into a throwaway repository"
 run = """
 set -eu
 base_record="$(mktemp)"
 trap 'rm -f "$base_record"' EXIT
-.github/scripts/fetch-doctor-spec-base-record.sh . "$base_record"
-COACH_DOCTOR_SPEC_DIGESTS_BASE="$base_record" go test -count=1 -run '^TestDoctorAcceptance$' ./pkg/doctor \
+.github/scripts/fetch-noshow-spec-base-record.sh . "$base_record"
+COACH_NOSHOW_SPEC_DIGESTS_BASE="$base_record" go test -count=1 -run '^TestNoshowAcceptance$' ./pkg/noshow \
   -ginkgo.label-filter=spec-history-base -ginkgo.fail-on-empty
 """
 
-[tasks.doctor-released-schemas]
-description = "Fail if HEAD edits, moves or removes a pkg/doctor report schema that a release holds (#1464), or keeps an unreleased one beside a newer one (#1495); reads the release tags from origin into a throwaway repository"
-run = ".github/scripts/check-doctor-released-schemas.sh ."
+[tasks.noshow-released-schemas]
+description = "Fail if HEAD edits, moves or removes a pkg/noshow report schema that a release holds (#1464), or keeps an unreleased one beside a newer one (#1495); reads the release tags from origin into a throwaway repository"
+run = ".github/scripts/check-noshow-released-schemas.sh ."
 
-# Times doctor's calls against their budgets (#1376), alone on the machine: the specs skip in every other task, where the
-# race detector and other packages' tests would be timed too. DOCTOR_LATENCY_PROFILES names the folder for
+# Times noshow's calls against their budgets (#1376), alone on the machine: the specs skip in every other task, where the
+# race detector and other packages' tests would be timed too. NOSHOW_LATENCY_PROFILES names the folder for
 # a CPU profile of each call that is too slow; without it they go to a new folder that the failure names.
-[tasks.doctor-latency]
-description = "Fail if a check of one file or a full scan of up to 5,000 entries, or of 50,000 with ParallelReads, takes over 1.5 times its p95 budget, or if a slowed build of pkg/doctor would pass"
-run = 'dir="${DOCTOR_LATENCY_PROFILES:-$(mktemp -u "${TMPDIR:-/tmp}/doctor-latency.XXXXXX")}" && case "$dir" in /*) ;; *) dir="$PWD/$dir" ;; esac && go test -count=1 -timeout 6m -v ./pkg/doctor/latency -args -ginkgo.v -ginkgo.label-filter=wall-time -ginkgo.fail-on-empty -wall-time -profiles="$dir"'
+[tasks.noshow-latency]
+description = "Fail if a check of one file or a full scan of up to 5,000 entries, or of 50,000 with ParallelReads, takes over 1.5 times its p95 budget, or if a slowed build of pkg/noshow would pass"
+run = 'dir="${NOSHOW_LATENCY_PROFILES:-$(mktemp -u "${TMPDIR:-/tmp}/noshow-latency.XXXXXX")}" && case "$dir" in /*) ;; *) dir="$PWD/$dir" ;; esac && go test -count=1 -timeout 6m -v ./pkg/noshow/latency -args -ginkgo.v -ginkgo.label-filter=wall-time -ginkgo.fail-on-empty -wall-time -profiles="$dir"'
 
 # Compares the same calls with the commit before, on this machine and in turns, which shows a slowdown that stays within
-# the budget. COACH_DOCTOR_LATENCY_BASE names another commit.
-[tasks.doctor-latency-compare]
-description = "Fail if a call of pkg/doctor takes over 1.5 times as long as on the commit before (main in a pull request), unless the change accepts it in pkg/doctor/latency/accepted-slowdowns.json"
-run = '''work="$(mktemp -d "${TMPDIR:-/tmp}/doctor-latency-base.XXXXXX")" && trap 'rm -rf "$work"' EXIT && base="$work/base" && dir="${DOCTOR_LATENCY_PROFILES:-$(mktemp -u "${TMPDIR:-/tmp}/doctor-latency.XXXXXX")}" && case "$dir" in /*) ;; *) dir="$PWD/$dir" ;; esac && .github/scripts/fetch-doctor-latency-base.sh . "$base" && go test -count=1 -timeout 6m -v ./pkg/doctor/latency -args -ginkgo.v -ginkgo.label-filter=base-comparison -ginkgo.fail-on-empty -base="$base" -profiles="$dir"'''
+# the budget. COACH_NOSHOW_LATENCY_BASE names another commit.
+[tasks.noshow-latency-compare]
+description = "Fail if a call of pkg/noshow takes over 1.5 times as long as on the commit before (main in a pull request), unless the change accepts it in pkg/noshow/latency/accepted-slowdowns.json"
+run = '''work="$(mktemp -d "${TMPDIR:-/tmp}/noshow-latency-base.XXXXXX")" && trap 'rm -rf "$work"' EXIT && base="$work/base" && dir="${NOSHOW_LATENCY_PROFILES:-$(mktemp -u "${TMPDIR:-/tmp}/noshow-latency.XXXXXX")}" && case "$dir" in /*) ;; *) dir="$PWD/$dir" ;; esac && .github/scripts/fetch-noshow-latency-base.sh . "$base" && go test -count=1 -timeout 6m -v ./pkg/noshow/latency -args -ginkgo.v -ginkgo.label-filter=base-comparison -ginkgo.fail-on-empty -base="$base" -profiles="$dir"'''
 
-[tasks.doctor-bench]
-description = "Benchmark pkg/doctor's budgeted calls ten times each, as text that benchstat compares"
-run = 'go test -run "^$" -bench . -benchmem -count=10 -timeout 60m ./pkg/doctor/latency'
+[tasks.noshow-bench]
+description = "Benchmark pkg/noshow's budgeted calls ten times each, as text that benchstat compares"
+run = 'go test -run "^$" -bench . -benchmem -count=10 -timeout 60m ./pkg/noshow/latency'
 
 [tasks.source-layout-check]
 description = "Fail if any Go file or identifier is named by position or hash (main_part2.go, body_*, *_sigfix1_test.go) instead of responsibility (ADR-007)"
