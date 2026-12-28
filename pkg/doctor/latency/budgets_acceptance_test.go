@@ -22,7 +22,7 @@ var _ = Describe("the slowest p95 that passes", func() {
 		Entry("a check of one file", editBudget, 7500*time.Microsecond),
 		Entry("a full scan of up to 5,000 entries", fullScanBudget, 150*time.Millisecond),
 		Entry("a hook in its own process", hookBudget, 10*time.Millisecond),
-		Entry("a full scan of 50,000 entries (#1509)", largeFullScanBudget, 850*time.Millisecond),
+		Entry("a full scan of 50,000 entries with ParallelReads (#1509)", largeFullScanBudget, 450*time.Millisecond),
 	)
 })
 

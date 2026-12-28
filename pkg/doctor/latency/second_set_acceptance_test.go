@@ -29,6 +29,12 @@ var _ = Describe("a call that takes too long in 20 runs", func() {
 		Entry("and not timed again under another budget", budget{ceiling: limit}, timedRuns, timedRuns, false),
 	)
 
+	It("names both sets when both are too slow", func() {
+		both := timedSets{runsOf(6*time.Millisecond, timedRuns), runsOf(7*time.Millisecond, timedRuns)}
+
+		Expect(whatWasOver("a call", twice, both)).To(And(ContainSubstring("p95 6.00 ms"), ContainSubstring("p95 7.00 ms"), ContainSubstring("5ms at most")))
+	})
+
 	It("has a second set in a check of one file and in a hook, and none in a full scan", func() {
 		Expect([]bool{editBudget.secondSet, hookBudget.secondSet}).To(HaveEach(true))
 		Expect([]bool{fullScanBudget.secondSet, largeFullScanBudget.secondSet}).To(HaveEach(false))

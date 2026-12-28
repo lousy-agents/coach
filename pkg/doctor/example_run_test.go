@@ -21,7 +21,7 @@ func ExampleRun() {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	report, err := doctor.Run(ctx, doctor.Input{FS: repository})
+	report, err := doctor.Run(ctx, doctor.Input{FS: repository, ParallelReads: true})
 	if err != nil {
 		log.Fatal(err)
 	}

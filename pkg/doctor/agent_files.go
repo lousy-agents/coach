@@ -9,6 +9,10 @@ import (
 // outside the catalog's own locations, or a harness owns it (docs/doctor/spec.md, "Catalog matching"). A file a
 // harness's suffix-restricted directory holds but does not load, such as .github/instructions/README.md, is not one.
 func (s specData) isAgentFile(file string) bool {
+	return s.claimable.mayClaim(file) && s.claimsAgentFile(file)
+}
+
+func (s specData) claimsAgentFile(file string) bool {
 	if s.inLocation(file) || s.isNestedInstruction(file) || isNestedClaudeRule(file) || s.isNestedClaudeSkill(file) {
 		return true
 	}

@@ -110,7 +110,7 @@ run = ".github/scripts/check-doctor-released-schemas.sh ."
 # race detector and other packages' tests would be timed too. DOCTOR_LATENCY_PROFILES names the folder for
 # a CPU profile of each call that is too slow; without it they go to a new folder that the failure names.
 [tasks.doctor-latency]
-description = "Fail if a check of one file or a full scan of up to 5,000 entries takes over 1.5 times its p95 budget, if a scan of 50,000 takes over 850 ms (#1509), or if a slowed build of pkg/doctor would pass"
+description = "Fail if a check of one file or a full scan of up to 5,000 entries, or of 50,000 with ParallelReads, takes over 1.5 times its p95 budget, or if a slowed build of pkg/doctor would pass"
 run = 'dir="${DOCTOR_LATENCY_PROFILES:-$(mktemp -u "${TMPDIR:-/tmp}/doctor-latency.XXXXXX")}" && case "$dir" in /*) ;; *) dir="$PWD/$dir" ;; esac && go test -count=1 -timeout 6m -v ./pkg/doctor/latency -args -ginkgo.v -ginkgo.label-filter=wall-time -ginkgo.fail-on-empty -wall-time -profiles="$dir"'
 
 # Compares the same calls with the commit before, on this machine and in turns, which shows a slowdown that stays within

@@ -20,6 +20,11 @@ func fullScan(repository fs.FS) (doctor.Report, error) {
 	return doctor.Run(context.Background(), doctor.Input{FS: repository})
 }
 
+// parallelScan is a full scan that lists folders ahead, as a caller with a very large repository makes it.
+func parallelScan(repository fs.FS) (doctor.Report, error) {
+	return doctor.Run(context.Background(), doctor.Input{FS: repository, ParallelReads: true})
+}
+
 // changedFile checks one file after an edit, as a PostToolUse hook does.
 func changedFile(name string) call {
 	return func(repository fs.FS) (doctor.Report, error) {
@@ -59,12 +64,12 @@ func (c call) checking(path string) call {
 	}
 }
 
-// scanning is the call, failing when it is no full scan of a made repository with so many entries. At least four in five
+// scanning is the call, failing when it is no full scan of a made repository with so many entries. At least two in three
 // of them are files.
 func (c call) scanning(entries int) call {
 	return func(repository fs.FS) (doctor.Report, error) {
 		report, err := c(repository)
-		if err == nil && (report.Scope.Mode != doctor.ScopeFull || report.Facts.FileCount < entries*4/5) {
+		if err == nil && (report.Scope.Mode != doctor.ScopeFull || report.Facts.FileCount < entries*2/3) {
 			return report, fmt.Errorf("the call checked %d files, too few for %d entries", report.Facts.FileCount, entries)
 		}
 		return report, err

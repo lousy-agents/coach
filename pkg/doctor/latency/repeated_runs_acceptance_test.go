@@ -1,6 +1,7 @@
 package latency_test
 
 import (
+	"io/fs"
 	"runtime"
 
 	"github.com/lousy-agents/coach/pkg/doctor"
@@ -16,23 +17,63 @@ func allocatedBy(work func()) uint64 {
 	return after.Mallocs - before.Mallocs
 }
 
+// repeatedRun is a call's report as text and what the call allocated.
+type repeatedRun struct {
+	report string
+	work   uint64
+}
+
+// runTwice makes the call two times in a row on repository. The first report is written before the second run, which could
+// change memory that the report still holds. Writing stays out of the count: encoding/json keeps a pool, and filling it
+// again takes up to 23 allocations, more than the room of a small call.
+func runTwice(c call, repository fs.FS) (first, second repeatedRun) {
+	GinkgoHelper()
+	for _, run := range []*repeatedRun{&first, &second} {
+		var report doctor.Report
+		var err error
+		run.work = allocatedBy(func() { report, err = c(repository) })
+		run.report = written(report, err)
+	}
+	return first, second
+}
+
+func mediumInMemory() *memoryRepository {
+	GinkgoHelper()
+	memory, err := madeRepository(mediumRepository).inMemory()
+	Expect(err).NotTo(HaveOccurred())
+	return memory
+}
+
 var _ = Describe("two runs in a row on the same Input", func() {
 	DescribeTable("give the same report to the byte, and the second does no more work", func(c call) {
-		memory, err := madeRepository(mediumRepository).inMemory()
+		// The first call in a process also allocates doctor's own data, which would hide what a second run does more. It is
+		// made on another repository, so that the first of the two still is the first on its Input.
+		_, err := c(mediumInMemory())
 		Expect(err).NotTo(HaveOccurred())
-		var first, second doctor.Report
-		var firstErr, secondErr error
 
-		// Writing the reports stays out of the count: encoding/json keeps a pool, and filling it again takes up to 23
-		// allocations, more than the room of a small call.
-		firstWork := allocatedBy(func() { first, firstErr = c(memory) })
-		secondWork := allocatedBy(func() { second, secondErr = c(memory) })
+		first, second := runTwice(c, mediumInMemory())
 
-		Expect(written(second, secondErr)).To(Equal(written(first, firstErr)))
-		Expect(secondWork).To(BeNumerically("<=", firstWork+firstWork/50))
+		Expect(second.report).To(Equal(first.report))
+		Expect(second.work).To(BeNumerically("<=", first.work+first.work/50))
 	},
 		Entry("a full scan", call(fullScan)),
 		Entry("a changed file", changedFile("AGENTS.md")),
 		Entry("a pending edit", pendingEdit("CLAUDE.md", "@docs/gone.md\n")),
 	)
+
+	It("are seen to differ when the second changes what the first report holds", func() {
+		var held *doctor.Report
+		sharing := func(repository fs.FS) (doctor.Report, error) {
+			if held != nil {
+				held.Notices[0].Path = "changed"
+				return *held, nil
+			}
+			held = &doctor.Report{Notices: []doctor.Notice{{Path: "as it was"}}}
+			return *held, nil
+		}
+
+		first, second := runTwice(sharing, nil)
+
+		Expect(second.report).NotTo(Equal(first.report))
+	})
 })

@@ -5,7 +5,8 @@ type Report struct {
 	// SpecVersion is the semantic version of the spec data and rule set the run used.
 	SpecVersion string `json:"spec_version"`
 	Tool        Tool   `json:"tool"`
-	// Complete is false when any notice marks the run incomplete.
+	// Complete is false when any notice marks the run incomplete. A tree that changes during the run gets no notice for
+	// that (see the package documentation, "Reading the report").
 	Complete         bool              `json:"complete"`
 	IncompleteCauses []IncompleteCause `json:"incomplete_causes"`
 	Scope            Scope             `json:"scope"`

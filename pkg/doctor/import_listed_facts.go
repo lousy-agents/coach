@@ -15,7 +15,7 @@ func (w *walker) listedFact(real string) (pathFact, bool) {
 			return pathFact{}, false
 		}
 	}
-	if fact, found := w.known[real]; found {
+	if fact, found := w.knownFact(real); found {
 		return fact, true
 	}
 	if reason != "" {
@@ -25,7 +25,7 @@ func (w *walker) listedFact(real string) (pathFact, bool) {
 }
 
 func (w *walker) isKnown(real string) bool {
-	_, found := w.known[real]
+	_, found := w.knownFact(real)
 	return found
 }
 

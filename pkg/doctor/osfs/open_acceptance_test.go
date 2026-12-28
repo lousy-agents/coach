@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 
 	"github.com/lousy-agents/coach/pkg/doctor"
 	"github.com/lousy-agents/coach/pkg/doctor/osfs"
@@ -236,5 +237,26 @@ var _ = Describe("osfs.FS's method set", func() {
 		}
 
 		Expect(slices.Sorted(slices.Values(methods))).To(Equal([]string{"Close", "Lstat", "Open", "ReadDir", "ReadFile", "ReadLink", "Stat"}))
+	})
+})
+
+var _ = Describe("a run over osfs", func() {
+	It("may list folders in parallel, and gives the report of a run that does not", func() {
+		dir := GinkgoT().TempDir()
+		for folder := range 40 {
+			name := filepath.Join(dir, "teams", strconv.Itoa(folder), "src")
+			Expect(os.MkdirAll(name, 0o755)).To(Succeed())
+			Expect(os.WriteFile(filepath.Join(name, "CLAUDE.md"), []byte("@missing.md\n"), 0o644)).To(Succeed())
+		}
+		disk, err := osfs.Open(dir)
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(disk.Close)
+
+		got, err := doctor.Run(context.Background(), doctor.Input{FS: disk, ParallelReads: true})
+		Expect(err).NotTo(HaveOccurred())
+		want, err := doctor.Run(context.Background(), doctor.Input{FS: os.DirFS(dir)})
+		Expect(err).NotTo(HaveOccurred())
+
+		Expect(got).To(Equal(want))
 	})
 })

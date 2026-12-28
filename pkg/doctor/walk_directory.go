@@ -17,8 +17,12 @@ func (w *walker) walkDirectory(dir walkDir) {
 	if !ok {
 		return
 	}
-	if dir.ignore, ok = w.framesInside(dir, w.dirs[dir.real]); !ok {
+	listing := w.dirs[dir.real]
+	if dir.ignore, ok = w.framesInside(dir, listing); !ok {
 		return
+	}
+	if !listing.offeredBelow {
+		w.ahead.offer(dir, entries)
 	}
 	names := nameTally{}
 	defer w.reportNames(dir, &names)
@@ -30,10 +34,11 @@ func (w *walker) walkDirectory(dir walkDir) {
 			names.entries = append(names.entries, entry)
 			continue
 		}
-		if w.skipIgnored(dir, entry.name, shapeOfMode(entry.mode)) {
+		path := joinRepoPath(dir.path, entry.name)
+		if w.skipIgnored(dir, entry.name, path, shapeOfMode(entry.mode)) {
 			continue
 		}
-		w.walkEntry(dir, entry)
+		w.walkEntry(dir, entry, path)
 	}
 }
 
@@ -49,9 +54,14 @@ func (w *walker) entryLimitReached(dir string) bool {
 	return false
 }
 
-func (w *walker) walkEntry(dir walkDir, entry listedEntry) {
+// walkEntry walks the entry of dir at path. The walk reaches every folder at its real path, where one string serves as
+// both.
+func (w *walker) walkEntry(dir walkDir, entry listedEntry, path string) {
 	w.work++
-	path, real := joinRepoPath(dir.path, entry.name), joinRepoPath(dir.real, entry.name)
+	real := path
+	if dir.real != dir.path {
+		real = joinRepoPath(dir.real, entry.name)
+	}
 	switch mode := entry.mode; {
 	case mode&fs.ModeSymlink != 0:
 		w.walkLink(dir, entry.name, path, real)

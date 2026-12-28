@@ -13,13 +13,17 @@ import (
 
 const runsTheCheck = "	return a.run(ctx, in)\n"
 
-// overBudget waits longer than a budget's limit allows. Only the repository of 50,000 entries has a tenth team.
+// overBudget waits longer than a budget's limit allows. Only the repositories of 50,000 entries have a
+// tenth team or a folder of modules.
 const overBudget = `	if in.Paths != nil {
 		waittime.Sleep(8 * waittime.Millisecond)
-	} else if _, err := waitfs.Stat(in.FS, "services/team-10"); err == nil {
-		waittime.Sleep(860 * waittime.Millisecond)
 	} else {
 		waittime.Sleep(160 * waittime.Millisecond)
+		for _, large := range []string{"services/team-10", "app/m0000"} {
+			if _, err := waitfs.Stat(in.FS, large); err == nil {
+				waittime.Sleep(300 * waittime.Millisecond)
+			}
+		}
 	}
 `
 

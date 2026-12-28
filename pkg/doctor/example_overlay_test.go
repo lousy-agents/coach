@@ -115,6 +115,7 @@ func addedBy(ctx context.Context, repository fs.FS, call edit, name string) (add
 	if err != nil {
 		return nil, "", err
 	}
+	// Input.ParallelReads would change nothing here: it is for full runs, and these check one file.
 	after, err := doctor.Run(ctx, doctor.Input{FS: pending, Paths: []string{name}})
 	left := slices.DeleteFunc(after.Findings, func(f doctor.Finding) bool { return !f.Blocking })
 	if err != nil || len(left) == 0 {
