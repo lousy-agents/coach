@@ -101,7 +101,7 @@ var _ = Describe("how long a call takes", Ordered, ContinueOnFailure, Label(wall
 	DescribeTable("keeps the budget of a check of one file before an edit", Label(enforced), keepsItsBudget, entriesOf(pendingEdits()))
 	DescribeTable("keeps the budget of a check of one file after an edit", Label(enforced), keepsItsBudget, entriesOf(changedFiles()))
 	DescribeTable("keeps the budget of a full scan of up to 5,000 entries", Label(enforced), keepsItsBudget, entriesOf(fullScans()))
-	DescribeTable("keeps the budget of a full scan of 50,000 entries with ParallelReads", Label(enforced), keepsItsBudget, entriesOf(largeFullScans(parallelScan)))
+	DescribeTable("keeps the budget of a full scan of 50,000 entries with ParallelReads", Label(enforced), keepsItsBudget, entriesOf(budgetedLargeFullScans()))
 
 	It("is reported for a full scan of 50,000 entries without ParallelReads", func() {
 		c := largeFullScans(fullScan)[0]

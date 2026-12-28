@@ -14,6 +14,8 @@ type timedCall struct {
 	name    string
 	allowed budget
 	on      func(repositories) func() error
+	// scan is what on times, for the scans of 50,000 entries alone.
+	scan call
 }
 
 // repositories is a folder that holds each made repository in a folder of its own.
@@ -54,7 +56,7 @@ func (e editedFile) pendingEditOn(dir string) call {
 func pendingEdits() []timedCall {
 	var calls []timedCall
 	for _, file := range editedFiles {
-		calls = append(calls, timedCall{"a pending edit of " + file.kind, editBudget, func(all repositories) func() error {
+		calls = append(calls, timedCall{name: "a pending edit of " + file.kind, allowed: editBudget, on: func(all repositories) func() error {
 			dir := all.folder(mediumFolder)
 			return file.pendingEditOn(dir).timedOnDisk(dir)
 		}})
@@ -65,7 +67,7 @@ func pendingEdits() []timedCall {
 func changedFiles() []timedCall {
 	var calls []timedCall
 	for _, file := range editedFiles {
-		calls = append(calls, timedCall{"a changed file, " + file.kind, editBudget, func(all repositories) func() error {
+		calls = append(calls, timedCall{name: "a changed file, " + file.kind, allowed: editBudget, on: func(all repositories) func() error {
 			return changedFile(file.path).checking(file.path).timedOnDisk(all.folder(mediumFolder))
 		}})
 	}
@@ -79,10 +81,10 @@ func fullScans() []timedCall {
 		}
 	}
 	return []timedCall{
-		{"a full scan of 300 entries", fullScanBudget, onDisk(smallFolder, 300)},
-		{"a full scan of 5,000 entries", fullScanBudget, onDisk(mediumFolder, 5_000)},
-		{"a full scan of 5,000 entries with 300 CLAUDE.md files", fullScanBudget, onDisk(linkedFolder, 5_000)},
-		{"a full scan of 5,000 entries in memory", fullScanBudget, func(repositories) func() error {
+		{name: "a full scan of 300 entries", allowed: fullScanBudget, on: onDisk(smallFolder, 300)},
+		{name: "a full scan of 5,000 entries", allowed: fullScanBudget, on: onDisk(mediumFolder, 5_000)},
+		{name: "a full scan of 5,000 entries with 300 CLAUDE.md files", allowed: fullScanBudget, on: onDisk(linkedFolder, 5_000)},
+		{name: "a full scan of 5,000 entries in memory", allowed: fullScanBudget, on: func(repositories) func() error {
 			memory, err := madeRepository(mediumRepository).inMemory()
 			Expect(err).NotTo(HaveOccurred())
 			return call(fullScan).scanning(5_000).timedOn(memory)
@@ -93,7 +95,7 @@ func fullScans() []timedCall {
 // largeFullScans are the scans of 50,000 entries, by the call that each makes.
 func largeFullScans(scan call) []timedCall {
 	of := func(name, folder string) timedCall {
-		return timedCall{name, largeFullScanBudget, func(all repositories) func() error {
+		return timedCall{name: name, allowed: largeFullScanBudget, scan: scan, on: func(all repositories) func() error {
 			return scan.scanning(largeRepository).timedOnDisk(all.folder(folder))
 		}}
 	}
@@ -104,8 +106,11 @@ func largeFullScans(scan call) []timedCall {
 	return calls
 }
 
+// budgetedLargeFullScans are the ones that are held to the budget.
+func budgetedLargeFullScans() []timedCall { return largeFullScans(parallelScan) }
+
 func budgetedCalls() []timedCall {
-	return slices.Concat(pendingEdits(), changedFiles(), fullScans(), largeFullScans(parallelScan))
+	return slices.Concat(pendingEdits(), changedFiles(), fullScans(), budgetedLargeFullScans())
 }
 
 const (
