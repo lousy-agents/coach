@@ -11,6 +11,18 @@ New to Coach? Start with the [project README](../README.md). It explains what Co
 | [Go packages](../pkg/README.md) | Use Coach's analysis as a Go library. |
 | [Node.js bindings](../js/semantics/README.md) | Use Coach's analysis from TypeScript or JavaScript. |
 
+## Use noshow
+
+`noshow` is a Go library that finds the instructions your coding agent never loads, such as an `@` import of a file that moved. You do not need the `coach` CLI to use it.
+
+| Page | Read it when you want to |
+| --- | --- |
+| [Introduction](../README.md#noshow-find-the-agent-instructions-that-never-load) | See what a finding looks like, and try `noshow` on your own repository. Start here. |
+| [Package documentation](../pkg/noshow/doc.go) | Call the library from your Go program, read its report, or add a check of your own. |
+| [Rules](./noshow/rules/) | Look up what a rule checks, why it matters, and how to fix what it finds. |
+| [Compatibility policy](./noshow/compatibility.md) | Know what a new version may change. |
+| [Specification](./noshow/spec.md) | Look up the exact behavior behind a finding or a notice. |
+
 ## Product: where Coach is going and how well it works
 
 | Page | What it is |
