@@ -16,6 +16,10 @@ type Input struct {
 	// at a time, which about halves its time in a very large repository. It changes nothing in the report of a run that is
 	// not cancelled, over a tree that stays as it is and an FS that can open the few more folders at once.
 	//
+	// Set it whenever FS is safe for that: it saves time from a few thousand files and folders on, and costs next to nothing
+	// below. The project's own target for a full scan of 50,000 of them, 300 ms in 95 of 100 runs on GitHub's runners, is met
+	// only with this field. It is a target, not a promise for your machine.
+	//
 	// It is safe with what osfs.Open and os.DirFS return, with an fstest.MapFS that nobody writes to during the run, and
 	// with an Overlay of any of these. An FS of your own that wraps one is only as safe as its own state: a cache or a
 	// counter in it needs a lock. An FS that is not safe can give a wrong report or crash the process, and Run cannot

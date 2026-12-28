@@ -11,31 +11,41 @@ import (
 
 var _ = Describe("what one offer of folders to the readers of ParallelReads takes", func() {
 	const plenty = 200_000_000
+	patterns := func(count int) string { return strings.Repeat("other-name/\n", count) }
 
 	It("offers every folder that no pattern leaves out, but none once the context has ended", func() {
 		ended, cancel := context.WithCancel(context.Background())
 		cancel()
 
-		offered, _ := doctor.OfferAhead(context.Background(), plenty, 5, "other-name/\n")
-		afterwards, _ := doctor.OfferAhead(ended, plenty, 5, "other-name/\n")
+		offered, _ := doctor.OfferAhead(context.Background(), plenty, 5, doctor.IgnoreInput{}, patterns(1))
+		afterwards, _ := doctor.OfferAhead(ended, plenty, 5, doctor.IgnoreInput{}, patterns(1))
 
 		Expect(offered).To(Equal(5))
 		Expect(afterwards).To(BeZero())
 	})
 
+	It("still offers folders under 4,000 patterns, the number that Input.ParallelReads gives", func() {
+		offered, _ := doctor.OfferAhead(context.Background(), plenty, 100, doctor.IgnoreInput{}, patterns(4_000))
+
+		Expect(offered).To(Equal(100))
+	})
+
 	DescribeTable("spends next to nothing where the walk has to decide every folder itself",
-		func(patterns string, most int) {
-			offered, steps := doctor.OfferAhead(context.Background(), plenty, 100, patterns)
+		func(most int, in doctor.IgnoreInput, gitignores ...string) {
+			offered, steps := doctor.OfferAhead(context.Background(), plenty, 100, in, gitignores...)
 
 			Expect(offered).To(BeZero())
 			Expect(steps).To(BeNumerically("<=", most))
 		},
-		Entry("since there are more patterns than it tries for one", strings.Repeat("other-name/\n", 5_000), 0),
-		Entry("since the patterns take more steps than it spends on one", strings.Repeat("*0*0*0*x*0*\n", 2_000), 5_000),
+		Entry("since a .gitignore has more patterns than it tries for one", 0, doctor.IgnoreInput{}, patterns(5_000)),
+		// Any three of the four sources have fewer than it tries.
+		Entry("since two .gitignore files, .git/info/exclude and the global excludes have more together", 0,
+			doctor.IgnoreInput{InfoExclude: []byte(patterns(1_100)), GlobalExcludes: []byte(patterns(1_100))}, patterns(1_100), patterns(1_100)),
+		Entry("since the patterns take more steps than it spends on one", 5_000, doctor.IgnoreInput{}, strings.Repeat("*0*0*0*x*0*\n", 2_000)),
 	)
 
 	It("leaves most of the steps to offers made at the same time", func() {
-		_, steps := doctor.OfferAhead(context.Background(), 100_000, 1_000, strings.Repeat("other-name/\n", 1_000))
+		_, steps := doctor.OfferAhead(context.Background(), 100_000, 1_000, doctor.IgnoreInput{}, patterns(1_000))
 
 		Expect(steps).To(BeNumerically("~", 25_000, 2_000))
 	})

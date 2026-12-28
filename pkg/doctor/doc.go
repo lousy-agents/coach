@@ -19,7 +19,8 @@
 //	report, err := doctor.Run(ctx, doctor.Input{FS: repository, ParallelReads: true})
 //
 // ParallelReads lets Run list several folders at once, which osfs allows. Leave it out for a file system of your own that
-// is not safe to call from several goroutines.
+// is not safe to call from several goroutines. The project's own target for a full scan of 50,000 files and folders, 300 ms
+// in 95 of 100 runs on GitHub's runners, is met only with it.
 //
 // Run needs no configuration, no git binary and no network. It reads only the file system you pass: no environment
 // variable, home folder, git config or clock. So the same files give the same report on every machine. Having no clock, it

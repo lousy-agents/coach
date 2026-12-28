@@ -12,10 +12,10 @@ import (
 
 const pinnedWith = "go1.27.5"
 
-// expectAllocations fails when a call allocates more often than its pin says. The count differs by less than one in a
-// thousand from run to run, and by one in two hundred under the race detector, so the pin holds for both builds with two in
-// a hundred to spare. The least room is 20 allocations: go.mod's version of Go makes up to 14 more in a small call than the
-// newer one that CI uses.
+// expectAllocations fails when a call allocates more often than its pin says, with two in a hundred to spare. The count of a
+// call without ParallelReads differs by about one in a thousand from run to run, and the race detector adds up to one in a
+// hundred. With the field it differs by up to two in a hundred. The least room is 20 allocations: go.mod's version of Go
+// makes up to 14 more in a small call than the newer one that CI uses.
 func expectAllocations(c call, repository fs.FS, pin int) {
 	GinkgoHelper()
 	runs := 5
@@ -49,7 +49,7 @@ var _ = Describe("how often a call allocates", Ordered, ContinueOnFailure, func(
 	},
 		Entry("the root CLAUDE.md", editedFiles[0], 1_182, 1_034),
 		Entry("a package's CLAUDE.md", editedFiles[1], 1_271, 739),
-		Entry("a package's AGENTS.md", editedFiles[2], 3_878, 539),
+		Entry("a package's AGENTS.md", editedFiles[2], 3_878, 549),
 		Entry("a Claude rule", editedFiles[3], 3_233, 483),
 		Entry("a Claude command", editedFiles[4], 3_493, 3_082),
 		Entry("a linked skill", editedFiles[5], 3_879, 3_382),
@@ -69,7 +69,7 @@ var _ = Describe("how often a call allocates", Ordered, ContinueOnFailure, func(
 		Entry("50,000 entries", func() *repository { return madeRepository(largeRepository) }, 155_590),
 	)
 
-	// The race detector's build counted these, since it makes up to 8 in 100 more allocations here.
+	// The race detector's build counted these, since it makes 3 to 13 in 100 more allocations here.
 	DescribeTable("stays at its pin for a full scan of 50,000 entries with ParallelReads", func(made func() *repository, pin int) {
 		repository, err := made().inMemory()
 		Expect(err).NotTo(HaveOccurred())
