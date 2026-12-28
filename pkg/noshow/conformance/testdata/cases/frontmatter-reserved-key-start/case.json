@@ -1,0 +1,13 @@
+{
+  "description": "A key that starts with @, which YAML reserves, above applyTo. VS Code reads both, and a YAML parser neither: noshow/ambiguous-copilot-apply-to (consensus panel round 22, Q1.7; #1463).",
+  "min_spec_version": "0.11.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".github/instructions/ts.instructions.md",
+      "content": "---\n@owner: team\napplyTo: src/**\n---\n"
+    }
+  ]
+}

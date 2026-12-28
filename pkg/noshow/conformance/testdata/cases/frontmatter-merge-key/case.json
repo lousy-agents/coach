@@ -1,0 +1,13 @@
+{
+  "description": "The merge key << with an applyTo in its mapping. YAML 1.1 parsers merge it, and VS Code reads << as a key like any other and finds no applyTo: noshow/unread-copilot-apply-to at the name in the mapping (consensus panel round 22, Q1.7; #1463).",
+  "min_spec_version": "0.11.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".github/instructions/ts.instructions.md",
+      "content": "---\n<<: {applyTo: src}\n---\n"
+    }
+  ]
+}

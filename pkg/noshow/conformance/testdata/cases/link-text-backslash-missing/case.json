@@ -1,0 +1,9 @@
+{
+  "description": "CLAUDE.md links to docs\\none.md, and only docs/none.md exists. Read literally, the text names a file docs\\none.md at the root, which does not exist, so Claude Code loads nothing from CLAUDE.md, and noshow/dangling-agent-link blocks (consensus panel, Q17, 2026-12-20; #1392).",
+  "min_spec_version": "0.14.0",
+  "requires": ["symlinks", "posix_names"],
+  "input": {"list_files": true},
+  "links": [
+    {"path": "CLAUDE.md", "target": "docs\\none.md"}
+  ]
+}

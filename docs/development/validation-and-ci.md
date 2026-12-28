@@ -21,7 +21,7 @@ Gaps `mise run ci` alone does not close, which is why `ci-all` exists:
 
 - `wasm-build` is in no task's closure except `ci-all`, so a `GOOS=js GOARCH=wasm` break passes `ci`.
 - `vulncheck` is the same shape: a required leaf, present in `ci-all`, absent from `ci`, `ci-go`, `ci-fast`, and `ci-gate`. It calls the vulnerability database and loads the whole module, which is the wrong cost for the smoke check and the edit loop.
-- `doctor-latency` is a required leaf in no composite at all, `ci-all` included: a laptop that builds or tests something else at the same time would fail it. Run it by hand on a quiet machine.
+- `noshow-latency` is a required leaf in no composite at all, `ci-all` included: a laptop that builds or tests something else at the same time would fail it. Run it by hand on a quiet machine.
 - `ci` runs `test` before anything builds the sidecar, so `pkg/projectmodel`'s
   TypeScript sidecar acceptance suite skips silently unless Node and the binary
   are already present. A green `ci` does not mean that suite ran.
@@ -51,15 +51,15 @@ measured ~239s, of which roughly 180s is deliberate blocking on
 paid twice across the project-backend and no-findings-verdict acceptance specs.
 Read `ci-fast` as "narrower than CI", not as "quick".
 
-## Doctor's latency budgets
+## Noshow's latency budgets
 
-`pkg/doctor` runs in hooks on every edit, so its calls have budgets (#1363, section 6). Three checks hold them, all in
-`pkg/doctor/latency`:
+`pkg/noshow` runs in hooks on every edit, so its calls have budgets (#1363, section 6). Three checks hold them, all in
+`pkg/noshow/latency`:
 
 - **Allocations**, in every test job. A count hardly differs from run to run or from machine to machine, so it shows a
   rise of 2 in 100, or of 20 allocations in a small call, where that is up to 8 in 100. When a
   change needs more, set the pin to the new count in that change and say why.
-- **Wall time**, in the CI job `doctor-latency` alone. It shows a call that is over its budget, and not a small slowdown:
+- **Wall time**, in the CI job `noshow-latency` alone. It shows a call that is over its budget, and not a small slowdown:
   a runner can be twice as fast as the next.
 - **The commit before**, in the same job. Both commits' calls are timed in turns on one runner, and a call whose median is
   over 1.5 times the median on the commit before fails, even within its budget.
@@ -80,21 +80,21 @@ and on the slower ones a full scan of 50,000 in deep Java modules. The job also 
 50,000 takes without `ParallelReads`, which misses the budget (#1509), and how long the hook takes for each kind of file: a
 package's `AGENTS.md` can take over 10 ms on a slow runner (#1516).
 
-The job also builds doctor with a wait in `Run` and requires every one of those limits to fail, so that it cannot turn
+The job also builds noshow with a wait in `Run` and requires every one of those limits to fail, so that it cannot turn
 into a check that passes everything. The comparison also times each call of this commit three times over, and requires
-every one to be seen as slower. That shows that the timing and the verdict work. `mise run doctor-bench` benchmarks the same calls as text for benchstat.
+every one to be seen as slower. That shows that the timing and the verdict work. `mise run noshow-bench` benchmarks the same calls as text for benchstat.
 
 When a budget fails:
 
-1. Run `mise run doctor-latency` on your machine, for your change and for the commit before. If both fail, your change is
+1. Run `mise run noshow-latency` on your machine, for your change and for the commit before. If both fail, your change is
    not the cause: main is too slow, or the machine is.
 2. Read the CPU profile of the call with `go tool pprof -top FILE`. The failure names the file. In CI, download it from
-   the run's `doctor-latency-profiles` artifact.
+   the run's `noshow-latency-profiles` artifact.
 3. Make the call faster. An accepted slowdown does not raise a budget; only the maintainer does.
 
 ### The comparison with the commit before
 
-`mise run doctor-latency-compare` runs it. The commit before is:
+`mise run noshow-latency-compare` runs it. The commit before is:
 
 | Where | Compared with |
 | --- | --- |
@@ -103,14 +103,14 @@ When a budget fails:
 | A push to main, or a run by hand on a branch | the commit before it, so only the last commit of a branch |
 | A developer's machine | the commit where the branch left `origin/main` |
 
-`COACH_DOCTOR_LATENCY_BASE` names another commit by its full SHA. The timing code is this commit's own on both sides, so
-the commit before needs none. Only where it does not build against that commit's `pkg/doctor` does that commit's own code
+`COACH_NOSHOW_LATENCY_BASE` names another commit by its full SHA. The timing code is this commit's own on both sides, so
+the commit before needs none. Only where it does not build against that commit's `pkg/noshow` does that commit's own code
 time its side. A call that the commit before cannot make is skipped, and the output says so. Both sides are built with
 this commit's Go, so the comparison shows nothing about a change of Go version, and the hook program is only held to its
 budget.
 
 When a change needs the time, accept the slowdown in that change: add an entry to
-`pkg/doctor/latency/accepted-slowdowns.json`. The failure prints the entry to add. This is the one way.
+`pkg/noshow/latency/accepted-slowdowns.json`. The failure prints the entry to add. This is the one way.
 
 ```json
 [{"call": "a full scan of 5,000 entries", "times": 2.2, "reason": "#<issue>: <what the time buys>"}]
@@ -122,7 +122,7 @@ corrected. A call has one entry, so a later one replaces it. A change that takes
 needs an entry.
 
 If the commit before does not build with either commit's timing code, the step fails with the compiler's message. Fix
-main first. On your machine, `COACH_DOCTOR_LATENCY_BASE` can name an older commit that builds.
+main first. On your machine, `COACH_NOSHOW_LATENCY_BASE` can name an older commit that builds.
 
 ## Running tests under CI's conditions
 
@@ -207,7 +207,7 @@ other run says that those specs will skip.
 A spec that cannot build its state as root, such as a mode 000 file, skips
 under root and says that `mise run acceptance-ci-env` runs it as non-root. The
 task sets `COACH_REQUIRE_NONROOT=1` for the tests it runs, and a spec that
-reads it, such as `pkg/doctor`'s unreadable-directory spec, fails there
+reads it, such as `pkg/noshow`'s unreadable-directory spec, fails there
 instead of skipping, so a run that lost its non-root user cannot pass without
 the spec. A test
 that needs a newer git than the one running skips, naming the version it
@@ -254,18 +254,18 @@ Fifteen independent leaf jobs plus a `status` aggregator:
 
 - `verify` — `ci-go`'s steps, with `test-rest-packages` for `test`: gofmt / go-vet /
   tidy-check / acceptance-style-check / source-layout-check /
-  doctor-windows-vet / doctor-spec-history / doctor-released-schemas /
+  noshow-windows-vet / noshow-spec-history / noshow-released-schemas /
   test-rest-packages / test-examples.
   `test-rest-packages` runs every package's tests but `cmd/coach`'s.
-  `doctor-windows-vet` compiles and vets `pkg/doctor` and its tests for
+  `noshow-windows-vet` compiles and vets `pkg/noshow` and its tests for
   Windows, where `osfs` translates link text; no job runs them on Windows yet.
-  `doctor-spec-history` is
+  `noshow-spec-history` is
   not in a local composite because it fetches the base commit from `origin`;
-  it fails when a change edits a released `pkg/doctor/spec-digests.json` entry.
-  `doctor-released-schemas` is not in one either, because it fetches the release tags from
+  it fails when a change edits a released `pkg/noshow/spec-digests.json` entry.
+  `noshow-released-schemas` is not in one either, because it fetches the release tags from
   `origin`; it fails when a change edits, moves or removes a released report schema,
   or keeps an unreleased one beside a newer one
-  ([what counts as released](../doctor/spec.md#versioning)). `install_args` names Go, pnpm,
+  ([what counts as released](../noshow/spec.md#versioning)). `install_args` names Go, pnpm,
   and bun; the first `mise run` step then installs whatever else `mise.toml` declares, Node
   included, so the sidecar suite skips because the sidecar is not built, not
   because `node` is missing. pnpm and bun are named, here and in every job that runs `cmd/coach`,
@@ -364,7 +364,7 @@ Fifteen independent leaf jobs plus a `status` aggregator:
   a matrix of `distro-git`, so a failing part is a failing leaf in `status.needs`.
   Allow 30 minutes.
 - `vulncheck` — `mise run vulncheck`. Symbol-level source scan, text output, so a reachable vulnerable symbol exits 3 and fails the job. `install_args` names Go and the pinned `govulncheck`; the Go module cache matches the other Go jobs. The vulnerability database is not cached. SARIF is not uploaded: that format exits 0 when findings exist, and an upload would need code-scanning write on a workflow whose grant is `contents: read`.
-- `doctor-latency` — `mise run doctor-latency`. Times `pkg/doctor`'s calls against their budgets, 20 runs each, and fails when a p95 is above its limit. Then `mise run doctor-latency-compare` times them beside the commit before, and fails when a median is over one and a half times as long; see [Doctor's latency budgets](#doctors-latency-budgets). `install_args` names Go only. On failure it uploads a CPU profile of each call that was too slow, as `doctor-latency-profiles`.
+- `noshow-latency` — `mise run noshow-latency`. Times `pkg/noshow`'s calls against their budgets, 20 runs each, and fails when a p95 is above its limit. Then `mise run noshow-latency-compare` times them beside the commit before, and fails when a median is over one and a half times as long; see [Noshow's latency budgets](#noshows-latency-budgets). `install_args` names Go only. On failure it uploads a CPU profile of each call that was too slow, as `noshow-latency-profiles`.
 - `platform-smoke` — `platform-up` / `platform-smoke` / `platform-down` as three
   steps, so teardown still runs on failure.
 - `plan` — no checkout, about a minute. Sets `slow` to `false` only when the

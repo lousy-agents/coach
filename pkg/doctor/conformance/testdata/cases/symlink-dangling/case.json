@@ -1,9 +1,0 @@
-{
-  "description": "CLAUDE.md, an agent file's path, is a symbolic link to missing.md, which does not exist. Claude Code loads nothing there and says nothing, so doctor/dangling-agent-link blocks. The walk gives a symlink-dangling notice, and the run is complete. Until spec 0.14.0 no rule found the link, and the run was incomplete (the maintainer, 2026-12-27; #1392).",
-  "min_spec_version": "0.14.0",
-  "requires": ["symlinks"],
-  "input": {"list_files": true},
-  "links": [
-    {"path": "CLAUDE.md", "target": "missing.md"}
-  ]
-}

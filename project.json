@@ -9,7 +9,7 @@
       "prefixes": [
         "pkg/domain",
         "pkg/semantics",
-        "pkg/doctor",
+        "pkg/noshow",
         "internal/gitpath"
       ]
     },

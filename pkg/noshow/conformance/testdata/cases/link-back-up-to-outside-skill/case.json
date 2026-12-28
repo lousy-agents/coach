@@ -1,0 +1,27 @@
+{
+  "description": "The root's SKILL.md leads out of the repository, and .claude/skills/up leads to the root, so Claude Code loads that outside file as a skill. Noshow never reads it, so the run is incomplete, and the notice names the path by which it is loaded (Claude Code 2.1.358; #1486).",
+  "min_spec_version": "0.17.0",
+  "requires": [
+    "symlinks"
+  ],
+  "outside_root": true,
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": "README.md",
+      "content": "# Demo\n"
+    }
+  ],
+  "links": [
+    {
+      "path": ".claude/skills/up",
+      "target": "../.."
+    },
+    {
+      "path": "SKILL.md",
+      "target": "../outside/SKILL.md"
+    }
+  ]
+}

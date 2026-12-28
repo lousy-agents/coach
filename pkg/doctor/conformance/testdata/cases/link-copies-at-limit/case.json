@@ -1,9 +1,0 @@
-{
-  "description": ".claude/skills links to .agents/skills, whose skill folder s holds a.md and b.md. A copy through the link reaches three things, the folder s and its two files, which is exactly max_link_copies 3, so all are copied, no limit is reached and the run is complete. Claude Code is in use with no CLAUDE.md, so doctor/missing-claude-md reports it. Together with link-copies-over-limit, the boundary of the limit decided by the consensus panel, Q16 (2026-12-20).",
-  "min_spec_version": "0.4.0",
-  "requires": ["symlinks"],
-  "input": {"limits": {"max_link_copies": 3}, "list_files": true},
-  "links": [
-    {"path": ".claude/skills", "target": "../.agents/skills"}
-  ]
-}
