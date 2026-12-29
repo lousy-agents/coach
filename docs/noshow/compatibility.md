@@ -2,7 +2,7 @@
 
 This page says what you can rely on when you use `github.com/lousy-agents/coach/pkg/noshow` and its adapter `github.com/lousy-agents/coach/pkg/noshow/osfs`, and what a new version may change.
 
-No release of coach includes this package yet. The newest one that `go get` finds does not have it.
+Coach v0.16.0 and earlier releases do not have this package. The [project README](../../README.md#noshow-find-the-agent-instructions-that-never-load) says how to get it from `main` when no later release is out.
 
 ## Before 1.0
 
