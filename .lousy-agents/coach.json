@@ -45,7 +45,8 @@
         "cmd/coach-api",
         "cmd/coach-worker",
         "cmd/semantics-json",
-        "cmd/codesignal-report"
+        "cmd/codesignal-report",
+        "js/coach"
       ]
     },
     {
@@ -57,6 +58,7 @@
         "internal/agentworkflows",
         "internal/claudehooks",
         "internal/fakegithub",
+        "internal/npmpackages",
         "internal/sourcelayout",
         "internal/tstestutil",
         "internal/validationtasks",

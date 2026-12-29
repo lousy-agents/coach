@@ -303,9 +303,14 @@ git add --intent-to-add -- internal/codesignalcli/tsanalyzerasset
 git diff --exit-code -- internal/codesignalcli/tsanalyzerasset
 """
 
+[tasks.npm-packages-acceptance]
+description = "Pack fixture release archives for npm with js/coach, and run the packed coach command (needs Go, Node, npm, tar and unzip)"
+run = "go test -count=1 ./internal/npmpackages -run '^TestNpmPackagesAcceptance$' -ginkgo.fail-on-empty"
+env = { COACH_NPM_PACKAGES_ACCEPTANCE = "1" }
+
 [tasks.js-ci]
 description = "All JS-side verifications"
-depends = ["js-test", "workflow-test", "opencode-plugin-test", "ts-analyzer-embed-stale-check"]
+depends = ["js-test", "npm-packages-acceptance", "workflow-test", "opencode-plugin-test", "ts-analyzer-embed-stale-check"]
 
 [tasks.wasm-build]
 description = "Prove pkg/semantics compiles for GOOS=js GOARCH=wasm via the pure-Go gotreesitter engine (no TinyGo)"
