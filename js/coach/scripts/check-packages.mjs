@@ -15,9 +15,8 @@ function sameFile(expected, actual) {
 }
 
 /** Compares bytes and not contents, because npm and tar can read different files from one damaged tarball. */
-function findDifferences(expected, actual) {
+function findDifferences(expected, actual, found) {
 	const wanted = readdirSync(expected);
-	const found = readdirSync(actual);
 	return [
 		...wanted.filter((name) => !found.includes(name)).map((name) => `${name} is missing`),
 		...found.filter((name) => !wanted.includes(name)).map((name) => `${name} is not a package of this release`),
@@ -28,13 +27,16 @@ function findDifferences(expected, actual) {
 }
 
 await runScript("check-packages", async (signal) => {
+	const packages = resolve(options.packages);
+	const found = readdirSync(packages);
 	const expected = mkdtempSync(join(tmpdir(), "coach-packages-"));
 	try {
 		await packRelease({ archives: resolve(options.archives), tag: options.tag, out: expected, signal });
-		const differences = findDifferences(expected, resolve(options.packages));
+		const differences = findDifferences(expected, packages, found);
 		if (differences.length > 0) {
 			throw new Error(`the packages are not the ones of ${options.tag}:\n${differences.join("\n")}`);
 		}
+		console.log(`check-packages: all ${found.length} packages are the ones of ${options.tag}`);
 	} finally {
 		rmSync(expected, { recursive: true, force: true });
 	}

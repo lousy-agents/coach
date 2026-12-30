@@ -334,7 +334,6 @@ var _ = Describe("the release workflow runs the commit gate before publishing (#
 		Expect(names).To(Equal([]string{
 			"Checkout",
 			"Set up Go via mise",
-			"Cache Go build and modules",
 			"Install cosign",
 			"Verify resolved Go version",
 			"Run GoReleaser",

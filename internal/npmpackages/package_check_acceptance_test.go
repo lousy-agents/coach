@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -73,7 +74,34 @@ var _ = Describe("checking packed npm packages against their release", func() {
 		result := runCheck(copyOfReleased(), "v1.2.3")
 
 		Expect(result.exitCode).To(BeZero(), result.stderr)
+		Expect(result.stdout).To(Equal("check-packages: all 6 packages are the ones of v1.2.3\n"))
 	})
+
+	It("says that the folder of packages can't be read before it packs the release, which takes much longer", func() {
+		result := runNode(checkScript, "--archives", "no-such-archives", "--tag", "v1.2.3", "--packages", "no-such-packages")
+
+		Expect(result.exitCode).To(Equal(1))
+		Expect(result.stderr).To(ContainSubstring("no-such-packages"))
+	})
+
+	DescribeTable("leaves no temporary files behind",
+		func(packages func() string, exitCode int) {
+			temporary := GinkgoT().TempDir()
+			command := exec.Command("node", checkScript, "--archives", released.archives, "--tag", "v1.2.3", "--packages", packages())
+			command.Env = append(os.Environ(), "TMPDIR="+temporary, "NODE_DISABLE_COMPILE_CACHE=1", "npm_config_cache="+GinkgoT().TempDir())
+
+			result := run(command)
+
+			Expect(result.exitCode).To(Equal(exitCode), result.stderr)
+			Expect(os.ReadDir(temporary)).To(BeEmpty())
+		},
+		Entry("when the packages are right", copyOfReleased, 0),
+		Entry("when a package is missing", func() string {
+			directory := copyOfReleased()
+			Expect(os.Remove(filepath.Join(directory, linuxTarball))).To(Succeed())
+			return directory
+		}, 1),
+	)
 
 	DescribeTable("rejects a set in which one file changed after packing, and names it",
 		func(name string, change func(directory string)) {

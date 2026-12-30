@@ -104,10 +104,20 @@ function endTree(child) {
 	child.stderr.destroy();
 }
 
+// Each program has a process group of its own, so an interrupt from the terminal reaches this process alone.
+const running = new Set();
+for (const [signal, code] of [["SIGINT", 130], ["SIGTERM", 143]]) {
+	process.once(signal, () => {
+		running.forEach(endTree);
+		process.exit(code);
+	});
+}
+
 /** Runs a program to its end, and resolves with its exit code and output. */
 export function run([program, ...args], { cwd, env, timeout = 180_000 }) {
 	return new Promise((resolve, reject) => {
 		const child = spawn(program, args, { cwd, env, detached: !onWindows, stdio: ["ignore", "pipe", "pipe"] });
+		running.add(child);
 		let stdout = "";
 		let stderr = "";
 		child.stdout.setEncoding("utf8").on("data", (text) => (stdout += text));
@@ -117,10 +127,12 @@ export function run([program, ...args], { cwd, env, timeout = 180_000 }) {
 			endTree(child);
 		}, timeout);
 		child.on("error", (error) => {
+			running.delete(child);
 			clearTimeout(limit);
 			reject(error);
 		});
 		child.on("close", (code, signal) => {
+			running.delete(child);
 			clearTimeout(limit);
 			resolve({ code: code ?? signal, stdout, stderr });
 		});

@@ -1,9 +1,12 @@
 package installtests
 
 import (
+	"context"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -12,7 +15,9 @@ import (
 // evaluate runs JavaScript that can import the harness's modules from the working directory.
 func evaluate(script string) string {
 	GinkgoHelper()
-	output, _ := exec.Command("timeout", "60", "node", "--input-type=module", "-e", script).CombinedOutput()
+	limited, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	output, _ := exec.CommandContext(limited, "node", "--input-type=module", "-e", script).CombinedOutput()
 	return string(output)
 }
 
@@ -77,6 +82,33 @@ var _ = Describe("the install tests when something other than coach is wrong", f
 			await runOrThrow([process.execPath, "-e", parent], { cwd: ".", env: process.env, timeout: 1000 }).catch((error) => console.log(error.message));`)
 
 		Expect(output).To(ContainSubstring("timed out after 1 s"))
+	})
+
+	It("end the command that they run when they are interrupted", func() {
+		addressFile := filepath.Join(GinkgoT().TempDir(), "address")
+		harness := exec.Command("node", "--input-type=module", "-e", `
+			import { run } from "./isolation.mjs";
+			const listen = "const server = require('node:net').createServer().listen(0, '127.0.0.1', () => require('node:fs').writeFileSync(process.argv[1], '127.0.0.1:' + server.address().port))";
+			await run([process.execPath, "-e", listen, process.argv[1]], { cwd: ".", env: process.env });`, addressFile)
+		Expect(harness.Start()).To(Succeed())
+		var address string
+		Eventually(func() string {
+			body, _ := os.ReadFile(addressFile)
+			address = string(body)
+			return address
+		}, 20*time.Second).Should(HavePrefix("127.0.0.1:"))
+
+		Expect(harness.Process.Signal(os.Interrupt)).To(Succeed())
+		_ = harness.Wait()
+
+		Expect(harness.ProcessState.ExitCode()).To(Equal(130))
+		Eventually(func() error {
+			connection, err := net.Dial("tcp", address)
+			if err == nil {
+				_ = connection.Close()
+			}
+			return err
+		}, 5*time.Second).Should(MatchError(ContainSubstring("refused")))
 	})
 
 	It("stop with the registry's log when the registry ends on its own", func() {

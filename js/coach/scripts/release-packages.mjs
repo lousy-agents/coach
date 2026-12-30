@@ -4,10 +4,12 @@ import { fileURLToPath } from "node:url";
 import { runProgram } from "./command.mjs";
 import { mainManifest, platformManifest, platforms } from "./manifests.mjs";
 import { extractRelease, verifyArchives } from "./release-archives.mjs";
+import { tarballName } from "./tarball-names.mjs";
 
 const launcher = join(dirname(fileURLToPath(import.meta.url)), "..", "bin", "coach.js");
 
-function versionFrom(tag) {
+/** Reads the version from a release tag, such as 1.2.3 from v1.2.3. */
+export function versionFrom(tag) {
 	const number = "(?:0|[1-9]\\d*)";
 	const identifier = `(?:${number}|\\d*[A-Za-z-][0-9A-Za-z-]*)`;
 	const match = new RegExp(`^v(${number}\\.${number}\\.${number}(?:-${identifier}(?:\\.${identifier})*)?)$`).exec(tag);
@@ -32,7 +34,7 @@ function stagePackage(directory, { manifest, license, program, programName }) {
 async function npmPack(directory, { name, version }, destination, signal) {
 	const options = ["--loglevel=error", "--dry-run=false", "--ignore-scripts", "--pack-destination", destination];
 	await runProgram("npm", ["pack", ...options], { cwd: directory, signal });
-	const tarball = `${name.replace("@", "").replace("/", "-")}-${version}.tgz`;
+	const tarball = tarballName(name, version);
 	if (!existsSync(join(destination, tarball))) {
 		throw new Error(`npm wrote no ${tarball}`);
 	}
@@ -70,7 +72,8 @@ async function packInto(stage, { archives, version, signal }) {
 }
 
 /**
- * Packs a release into a folder that exists and is empty. The folder gets all of the tarballs, or none if anything fails.
+ * Packs a release into a folder that exists and is empty. The tarballs move there once all of them are packed, so a
+ * failure before that leaves the folder empty.
  */
 export async function packRelease({ archives, tag, out, signal }) {
 	const version = versionFrom(tag);

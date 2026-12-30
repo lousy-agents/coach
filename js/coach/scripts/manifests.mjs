@@ -7,7 +7,7 @@ export const platforms = [
 	{ os: "win32", cpu: "x64", goos: "windows", goarch: "amd64", archive: "coach_windows_x86_64.zip", executable: "coach.exe" },
 ];
 
-const mainPackage = "@lousy-agents/coach";
+export const mainPackage = "@lousy-agents/coach";
 
 const shared = {
 	license: "BSD-2-Clause",
@@ -43,3 +43,6 @@ export function platformManifest(platform, version) {
 		preferUnplugged: true,
 	};
 }
+
+/** Every package of a release, in the order to publish them: the main one last, because it needs the others. */
+export const packageNames = [...platforms.map(platformPackage), mainPackage];

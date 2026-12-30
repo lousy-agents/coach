@@ -62,6 +62,7 @@ type parsedWorkflowStep struct {
 	Env             map[string]string `yaml:"env"`
 	Uses            string            `yaml:"uses"`
 	Run             string            `yaml:"run"`
+	Shell           string            `yaml:"shell"`
 	If              string            `yaml:"if"`
 	ContinueOnError any               `yaml:"continue-on-error"`
 	With            map[string]any    `yaml:"with"`
