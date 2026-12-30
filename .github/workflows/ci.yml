@@ -574,8 +574,8 @@ jobs:
           install_args: go node
           experimental: true
 
-      # Restores only: a release build reads the same cache, and must not get
-      # one that a job wrote after it ran the registry's 250 npm packages.
+      # Restores only: other jobs read the same cache, and must not get one
+      # that a job wrote after it ran the registry's 250 npm packages.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -596,6 +596,9 @@ jobs:
 
       - name: npm-install-guards-acceptance
         run: mise run npm-install-guards-acceptance
+
+      - name: npm-release-acceptance
+        run: mise run npm-release-acceptance
 
       - name: npm-test-packages
         run: mise run npm-test-packages
@@ -652,6 +655,13 @@ jobs:
       - name: install and run coach (${{ matrix.suite }})
         shell: bash
         run: internal/npmpackages/installtests/run.sh ${{ matrix.suite }} dist/npm
+
+      # A release runs this script only after the approval, where a failure on
+      # one platform would leave the version without the tag latest.
+      - name: run the install test of a release
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: mise exec -- node internal/npmpackages/installtests/with-registry.mjs dist/npm mise exec -- bash internal/npmpackages/releasetests/run-published.sh
 
       - name: npm-windows-launcher-acceptance
         if: ${{ !cancelled() && matrix.target == 'win32-x64' }}

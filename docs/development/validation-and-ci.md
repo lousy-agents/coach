@@ -370,8 +370,10 @@ Eighteen independent leaf jobs plus a `status` aggregator:
 - `npm-test-packages` — `mise run npm-install-guards-acceptance`, which proves
   that the install tests publish only to a registry on the runner, then
   `mise run npm-test-packages`, which builds every release archive as version
-  `0.0.0-test.g<commit>` and packs the six npm packages. It uploads them for the
-  two jobs below. It needs GoReleaser, which only this job and the release install.
+  `0.0.0-test.g<commit>`, packs the six npm packages, checks them, and lists what a
+  release would send to npm. In between, `mise run npm-release-acceptance` rehearses
+  the npm half of the release workflow against a registry on the runner. It uploads
+  the packages for the two jobs below. It needs GoReleaser, which only this job and the release install.
 - `npm-install` — publishes those packages to an empty
   [Verdaccio](https://www.verdaccio.org/) on the runner, then installs and runs
   coach, each case with an empty home folder and cache. Linux x64 runs every
@@ -383,6 +385,9 @@ Eighteen independent leaf jobs plus a `status` aggregator:
   case with its time; `empty machine to first report` includes one scan. The
   registry and the package managers other than pnpm, Bun and mise come from the
   lock file in `internal/npmpackages/installtests/tools`.
+  Every leg then runs the install test of a release,
+  `internal/npmpackages/releasetests/run-published.sh`, with the command that
+  `release.yml` uses.
 - `npm-install-alpine` — the npm cases and one scan in the `node` image for Alpine, which has
   musl in place of glibc.
 - `plan` — no checkout, about a minute. Sets `slow` to `false` only when the

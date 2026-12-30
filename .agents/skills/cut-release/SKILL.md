@@ -35,6 +35,7 @@ The CI `release` job is the only publisher, because it signs `checksums.txt` wit
 - `git tag` without `-a`, or moving, deleting, or force-pushing an existing tag
 - Proposing `v1.0.0` without the user asking for it
 - Rewriting commit history (that belongs to `curate-release`)
+- `npm publish`, `npm stage`, `npm dist-tag` or `npm deprecate`: the release workflow stages and tags, and a person approves
 
 The only release-mutating command this skill runs is `gh release edit NEXT_TAG --title … --notes-file NOTES_FILE`.
 
@@ -99,9 +100,9 @@ Skip to Phase 5 when Phase 3 proposed no README change. The version itself comes
 
 4. After the user approves, run exactly that command. If it fails, stop and follow [./references/tag-handoff.md](./references/tag-handoff.md).
 5. Run the check of step 2 once more. The tag is public now, so exit 1 no longer stops the release: carry on, and tell the user at once what the check found and the repair in [./references/tag-handoff.md](./references/tag-handoff.md). On exit 2, run it again; if it still fails, tell the user that this last look is missing.
-6. Poll `gh run list --workflow=release.yml --branch NEXT_TAG --json databaseId --jq '.[0].databaseId'` until it prints an ID, then run `gh run watch <id> --exit-status` in the background or with a 600000 ms timeout — the job takes several minutes.
+6. Poll `gh run list --workflow=release.yml --branch NEXT_TAG --json databaseId --jq '.[0].databaseId'` until it prints an ID. Then wait for the job `release` alone, which takes several minutes: repeat `gh run view <id> --json jobs --jq '.jobs[]|select(.name=="verify-release-commit" or .name=="release")|[.name,.status,.conclusion]|@tsv'` until `release` is completed. Do not wait for the whole run, because its npm jobs can wait an hour for an approval that Phase 7 asks for.
 
-If the run fails or the release lacks archives, stop and follow [./references/tag-handoff.md](./references/tag-handoff.md).
+If `verify-release-commit` or `release` fails, or the release lacks archives, stop and follow [./references/tag-handoff.md](./references/tag-handoff.md).
 
 ### Phase 6 — Replace the changelog body
 
@@ -111,9 +112,18 @@ If the run fails or the release lacks archives, stop and follow [./references/ta
 4. Compare `gh release view NEXT_TAG --json name,body` with the approved title and `NOTES_FILE`. Allow only a trailing newline difference in the body. Keep the draft if verification fails.
 5. Delete `NOTES_FILE` after the copy matches. Try the pinned command in a disposable repository with the prerequisites described in the notes. Report any installation or output discrepancy separately from publication. Get approval before changing published copy.
 
+### Phase 7 — npm, only if it is switched on
+
+`gh run view <id> --json jobs --jq '.jobs[]|[.name,.conclusion]|@tsv'` lists the jobs of the release run. If `npm-pack` was skipped, npm is switched off: say so and finish. The GitHub release stands whatever happens here.
+
+1. When `npm-stage` has succeeded, ask the user at once to approve the six staged packages, as "Approve a release" in `js/coach/README.md` describes. Link the workflow run, whose summary lists each shasum, and say that they compare all six with what npm shows before they approve any. Ask them to look twice at a package that the summary marks as not compared; you can't read the summary while the run goes on. Never approve, publish or move a tag yourself. `npm-approval` waits an hour.
+2. Watch the rest with `gh run watch <id> --exit-status`, in the background or with a 600000 ms timeout, and start it again while the run goes on. On a failure, follow the npm rows of [./references/tag-handoff.md](./references/tag-handoff.md).
+3. After `npm-latest` succeeds, `npm view @lousy-agents/coach dist-tags` shows `NEXT_TAG`'s version as `latest`. A pre-release moves `next` and `pre-release`, and never `latest`.
+
 ## Done when
 
 - An annotated tag `NEXT_TAG` on the confirmed `TARGET_SHA` exists on `origin`.
 - The `release` job succeeded and the GitHub Release has every asset listed in Phase 6.
 - The published title and body match the approved copy.
+- If npm is switched on, `npm-latest` succeeded.
 - The final message leads with the release URL, then lists anything skipped or left for the user (for example, an earlier release whose body is still a GoReleaser changelog).

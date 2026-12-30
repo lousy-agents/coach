@@ -1,12 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { controlCase, npm, suites } from "./cases.mjs";
-import { publishLocally } from "./guarded-publish.mjs";
+import { controlCase, suites } from "./cases.mjs";
 import { emptyHome, isolate } from "./isolation.mjs";
-import { startRegistry } from "./local-registry.mjs";
+import { readTarballs, withRegistry } from "./published-packages.mjs";
 
 const usage = `usage: node run.mjs --packages <folder of the six tarballs> --suite <${Object.keys(suites).join("|")}>
   [--fixture <repository to scan> --findings <number>] [--pnpm <path>] [--bun <path>] [--mise <path>] [--node20 <path>] [--summary <file>]`;
@@ -22,30 +21,6 @@ function readOptions() {
 		throw new Error(`missing or wrong: ${absent.map((name) => `--${name}`).join(", ")}\n${usage}`);
 	}
 	return { ...values, packages: resolve(values.packages), suite, findings: Number(values.findings) };
-}
-
-/** The six tarballs in the order of a release: the main package last, because it needs the others. */
-function readTarballs(folder) {
-	const names = readdirSync(folder).filter((name) => name.endsWith(".tgz"));
-	const main = names.find((name) => /^lousy-agents-coach-\d/.test(name));
-	if (names.length !== 6 || !main) {
-		throw new Error(`${folder} must hold coach's six packages, and holds: ${names.join(", ")}`);
-	}
-	const version = main.slice("lousy-agents-coach-".length, -".tgz".length);
-	if (!version.startsWith("0.0.0-test.")) {
-		throw new Error(`the packages have version ${version}: these tests take only 0.0.0-test.<commit>, which no release uses`);
-	}
-	return { main, version, inOrder: [...names.filter((name) => name !== main), main] };
-}
-
-async function withRegistry(workspace, folder, tarballs, work) {
-	const registry = await startRegistry(join(workspace, "registry"));
-	try {
-		await publishLocally(tarballs, { npm: npm(12), registry, workspace, folder });
-		return await work({ url: registry.url, log: registry.log, expectRunning: registry.expectRunning });
-	} finally {
-		await registry.stop();
-	}
 }
 
 async function runCase(testCase, directory, context) {

@@ -23,6 +23,23 @@ func (job parsedWorkflowJob) runs(command string) parsedWorkflowStep {
 	return job.Steps[index]
 }
 
+// versionLimitsFor returns the versions that Renovate may give each dependency of the file, where a rule limits them.
+func versionLimitsFor(file string) map[string]string {
+	limits := map[string]string{}
+	for _, rule := range readRenovateConfigForScaffolds().PackageRules {
+		files, _ := rule["matchFileNames"].([]any)
+		names, _ := rule["matchDepNames"].([]any)
+		limit, limited := rule["allowedVersions"].(string)
+		if !limited || !slices.Contains(files, any(file)) {
+			continue
+		}
+		for _, name := range names {
+			limits[name.(string)] = limit
+		}
+	}
+	return limits
+}
+
 var _ = Describe("npm install tests in CI", func() {
 	var (
 		ci   parsedWorkflow
@@ -120,16 +137,7 @@ var _ = Describe("npm install tests in CI", func() {
 	It("lets Renovate move each package manager only inside the major version that its cases name", func() {
 		var tools struct{ Dependencies map[string]string }
 		Expect(json.Unmarshal([]byte(readRepoText(installTestTools)), &tools)).To(Succeed())
-		limits := map[string]string{}
-		for _, rule := range readRenovateConfigForScaffolds().PackageRules {
-			files, _ := rule["matchFileNames"].([]any)
-			names, _ := rule["matchDepNames"].([]any)
-			if limit, found := rule["allowedVersions"].(string); found && slices.Contains(files, any(installTestTools)) {
-				for _, name := range names {
-					limits[name.(string)] = limit
-				}
-			}
-		}
+		limits := versionLimitsFor(installTestTools)
 
 		Expect(limits).To(Equal(map[string]string{"npm10": "<11", "npm11": "<12", "npm12": "<13", "yarn1": "<2", "yarn4": "<5"}))
 		for name := range limits {
