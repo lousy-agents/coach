@@ -58,6 +58,18 @@ To run without changing a global toolchain, prefix the command with `mise exec`:
 
 Release archives exist for `darwin_arm64`, `darwin_x86_64`, `linux_arm64`, `linux_x86_64`, and `windows_x86_64`. The signed-archive procedure without mise is in [Signed archive without mise](#signed-archive-without-mise).
 
+### With Go
+
+If you have Go 1.26.7 or later, `go install` builds a release from source. Replace `<tag>` with a release tag:
+
+```sh
+go install github.com/lousy-agents/coach/cmd/coach@<tag>
+```
+
+Go puts `coach` in the folder that `go env GOBIN` prints, or in `$(go env GOPATH)/bin` when that is empty. Add that folder to your `PATH`.
+
+`coach --version` prints the release without the `v`, such as `0.18.0`. If you installed a commit or a branch, it prints Go's name for that commit, such as `0.18.1-0.20270105120000-0123456789ab`, which is not a release. A coach that `go install` built from v0.17.0 or earlier prints `dev`.
+
 ### From source
 
 This path uses the repo's `mise.toml` to pin the **dev toolchain** (Go 1.27.5, Node 24). That is not the same as installing the published `coach` binary.
@@ -1529,7 +1541,7 @@ change is also a signal, so the withheld ones are already counted in
 Always present on a successful scan:
 
 - `schema_version`: `"1"` when no project policy is selected; `"2"` when discovery or an explicit `--project-config` selects a valid policy.
-- `scope.tool_version`: the `coach` version that produced the report (`dev` for a build without a release version, `unknown` if the build recorded none). It is distinct from `schema_version`, which versions the report shape. The text report opens with the same value as a `coach <version>` line.
+- `scope.tool_version`: the `coach` version that produced the report (`dev` for a build that is not of a published version, such as one from a checkout, `unknown` if the build recorded none). It is distinct from `schema_version`, which versions the report shape. The text report opens with the same value as a `coach <version>` line.
 - `scope`, `summary`, `signals`, `diagnostics`, `coverage`, `incomplete_causes`.
 
 Present only when `--min-severity` or `--top` was supplied: `signals_withheld`
