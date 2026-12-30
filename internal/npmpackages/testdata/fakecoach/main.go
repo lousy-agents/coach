@@ -29,6 +29,14 @@ func patience() time.Duration {
 	return 10 * time.Second
 }
 
+// cleanUp takes a moment when it is asked to, so that a launcher which ends coach early cuts its output short.
+func cleanUp() {
+	if moment, err := time.ParseDuration(os.Getenv("FAKECOACH_CLEANUP")); err == nil {
+		time.Sleep(moment)
+		fmt.Println("cleaned up")
+	}
+}
+
 func main() {
 	switch os.Getenv("FAKECOACH_MODE") {
 	case "exit":
@@ -44,6 +52,7 @@ func main() {
 		select {
 		case name := <-received:
 			fmt.Println(name)
+			cleanUp()
 			os.Exit(7)
 		case <-time.After(patience()):
 			fmt.Println("no signal arrived")

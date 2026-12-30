@@ -42,3 +42,12 @@ mise run npm-packages-acceptance
 ```
 
 The specs are in `internal/npmpackages`. They pack a made-up release and run the packed launcher.
+
+To install a packed set with real package managers, pack this commit and publish it to a registry on your machine. Packing needs [GoReleaser](https://goreleaser.com/) on your `PATH`; installing needs Linux on x64, and `jq`:
+
+```sh
+mise run npm-test-packages
+mise run npm-install-tests
+```
+
+These tests are in `internal/npmpackages/installtests`. They never publish to public npm: every npm command gets settings that name only the local registry, npm says where it would publish before each publish, and requests to any other host go to a closed port.

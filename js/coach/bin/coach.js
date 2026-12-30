@@ -4,12 +4,15 @@
 const { spawn } = require("node:child_process");
 const { accessSync, closeSync, constants: fileModes, openSync, readSync } = require("node:fs");
 const { constants } = require("node:os");
+const { toNamespacedPath } = require("node:path");
 const { name, version, optionalDependencies } = require("../package.json");
 
 const onWindows = process.platform === "win32";
 const target = `${process.platform}-${process.arch}`;
 const platformPackage = `${name}-${target}`;
 const executable = onWindows ? "bin/coach.exe" : "bin/coach";
+// Windows starts no program from an ordinary path this long. Package managers with deep folders, such as pnpm, reach it.
+const longWindowsPath = 260;
 const installAgain = [
 	`Delete node_modules and install again. For a global install, uninstall ${name} and install it again.`,
 	"If that does not help, clear the package manager's cache and repeat it.",
@@ -68,7 +71,7 @@ function findBinary() {
 	if (!file) {
 		fail(`${platformPackage} is installed without its file ${executable}. Antivirus software can remove it.`, ...installAgain);
 	}
-	return file;
+	return onWindows && file.length >= longWindowsPath ? toNamespacedPath(file) : file;
 }
 
 function replaceProcess(binary, args) {

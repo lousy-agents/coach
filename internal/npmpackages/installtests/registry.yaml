@@ -1,0 +1,30 @@
+# Throwaway registry for the npm install test. It holds only coach's packages and asks no other registry.
+storage: ./storage
+web:
+  enabled: false
+auth:
+  htpasswd:
+    file: ./htpasswd
+    algorithm: bcrypt
+    max_users: 1
+# npm sends each platform package as one JSON body of about 31 MB. The default limit is 10mb.
+max_body_size: 60mb
+uplinks: {}
+packages:
+  '@lousy-agents/coach':
+    access: $all
+    publish: $authenticated
+    unpublish: nobody
+  '@lousy-agents/coach-*':
+    access: $all
+    publish: $authenticated
+    unpublish: nobody
+  '**':
+    access: nobody
+    publish: nobody
+    unpublish: nobody
+log: { type: stdout, format: json, level: http }
+# By default Verdaccio passes `npm audit` requests on to registry.npmjs.org, even with no uplinks.
+middlewares:
+  audit:
+    enabled: false

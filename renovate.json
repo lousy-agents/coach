@@ -84,6 +84,41 @@
             "allowedVersions": "<27"
         },
         {
+            "description": "The npm install tests publish nothing that coach ships, so their tools stay out of the release notes",
+            "matchFileNames": ["internal/npmpackages/installtests/tools/package.json"],
+            "semanticCommitType": "chore"
+        },
+        {
+            "description": "Keep npm10 inside the major version that the npm install tests name",
+            "matchFileNames": ["internal/npmpackages/installtests/tools/package.json"],
+            "matchDepNames": ["npm10"],
+            "allowedVersions": "<11"
+        },
+        {
+            "description": "Keep npm11 inside the major version that the npm install tests name",
+            "matchFileNames": ["internal/npmpackages/installtests/tools/package.json"],
+            "matchDepNames": ["npm11"],
+            "allowedVersions": "<12"
+        },
+        {
+            "description": "Keep npm12 inside the major version that the npm install tests name",
+            "matchFileNames": ["internal/npmpackages/installtests/tools/package.json"],
+            "matchDepNames": ["npm12"],
+            "allowedVersions": "<13"
+        },
+        {
+            "description": "Keep yarn1 inside the major version that the npm install tests name",
+            "matchFileNames": ["internal/npmpackages/installtests/tools/package.json"],
+            "matchDepNames": ["yarn1"],
+            "allowedVersions": "<2"
+        },
+        {
+            "description": "Keep yarn4 inside the major version that the npm install tests name",
+            "matchFileNames": ["internal/npmpackages/installtests/tools/package.json"],
+            "matchDepNames": ["yarn4"],
+            "allowedVersions": "<5"
+        },
+        {
             "description": "Never update the committed generator scaffolds: each is a generator's pinned output that scaffolds-check compares byte for byte (#1227). Kept last, because Renovate applies package rules in order",
             "matchFileNames": ["cmd/coach/testdata/scaffolds/**"],
             "enabled": false
