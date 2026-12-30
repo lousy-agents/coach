@@ -250,7 +250,7 @@ GHA is a parallel scheduler of atomic `mise run <task>` steps. The local
 `ci` / `ci-fast` / `ci-all` composites are serial bundles of the same tasks; the
 workflow does not invoke those composites.
 
-Fifteen independent leaf jobs plus a `status` aggregator:
+Eighteen independent leaf jobs plus a `status` aggregator:
 
 - `verify` — `ci-go`'s steps, with `test-rest-packages` for `test`: gofmt / go-vet /
   tidy-check / acceptance-style-check / source-layout-check /
@@ -367,6 +367,24 @@ Fifteen independent leaf jobs plus a `status` aggregator:
 - `noshow-latency` — `mise run noshow-latency`. Times `pkg/noshow`'s calls against their budgets, 20 runs each, and fails when a p95 is above its limit. Then `mise run noshow-latency-compare` times them beside the commit before, and fails when a median is over one and a half times as long; see [Noshow's latency budgets](#noshows-latency-budgets). `install_args` names Go only. On failure it uploads a CPU profile of each call that was too slow, as `noshow-latency-profiles`.
 - `platform-smoke` — `platform-up` / `platform-smoke` / `platform-down` as three
   steps, so teardown still runs on failure.
+- `npm-test-packages` — `mise run npm-install-guards-acceptance`, which proves
+  that the install tests publish only to a registry on the runner, then
+  `mise run npm-test-packages`, which builds every release archive as version
+  `0.0.0-test.g<commit>` and packs the six npm packages. It uploads them for the
+  two jobs below. It needs GoReleaser, which only this job and the release install.
+- `npm-install` — publishes those packages to an empty
+  [Verdaccio](https://www.verdaccio.org/) on the runner, then installs and runs
+  coach, each case with an empty home folder and cache. Linux x64 runs every
+  package manager (npm 10, 11 and 12, pnpm, Yarn 1 and 4, Bun, and mise) and the
+  launcher on Node 20; Linux arm64, macOS arm64, macOS x64 and Windows x64 run
+  npm, pnpm and Bun. Each run ends with two controls that must fail: the
+  runner's platform package is missing, and the launcher is broken. Windows also
+  sends real Ctrl+C, Ctrl+Break and close events. The job summary lists every
+  case with its time; `empty machine to first report` includes one scan. The
+  registry and the package managers other than pnpm, Bun and mise come from the
+  lock file in `internal/npmpackages/installtests/tools`.
+- `npm-install-alpine` — the npm cases and one scan in the `node` image for Alpine, which has
+  musl in place of glibc.
 - `plan` — no checkout, about a minute. Sets `slow` to `false` only when the
   repository variable `CI_MERGE_QUEUE` is `true` and the event is a pull request;
   every other case, a push to main included, and the variable unset, leaves it

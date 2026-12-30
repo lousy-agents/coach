@@ -308,6 +308,31 @@ description = "Pack fixture release archives for npm with js/coach, and run the 
 run = "go test -count=1 ./internal/npmpackages -run '^TestNpmPackagesAcceptance$' -ginkgo.fail-on-empty"
 env = { COACH_NPM_PACKAGES_ACCEPTANCE = "1" }
 
+[tasks.npm-install-tools]
+description = "Install the local registry and package managers of the npm install tests, from their lock file and without install scripts"
+dir = "internal/npmpackages/installtests/tools"
+run = "npm ci --ignore-scripts --no-audit --no-fund"
+
+[tasks.npm-install-guards-acceptance]
+description = "Prove that the npm install tests can publish only to a registry on this machine"
+depends = ["npm-install-tools"]
+run = "go test -v -count=1 ./internal/npmpackages/installtests -run '^TestNpmInstallTestsAcceptance$' -ginkgo.v -ginkgo.fail-on-empty"
+env = { COACH_NPM_INSTALL_GUARDS_ACCEPTANCE = "1" }
+
+[tasks.npm-test-packages]
+description = "Build coach for every platform under a version no release uses, and pack it for npm into dist/npm (needs GoReleaser)"
+run = "internal/npmpackages/installtests/pack.sh dist/npm"
+
+[tasks.npm-install-tests]
+description = "Publish dist/npm to a registry on this machine, and install and run coach with every package manager (Linux x64)"
+depends = ["npm-install-tools"]
+run = "internal/npmpackages/installtests/run.sh full dist/npm"
+
+[tasks.npm-windows-launcher-acceptance]
+description = "Send real console events to the packed coach command, and start it from a long path (Windows, with the packages in dist/npm)"
+run = "go test -v -count=1 ./internal/npmpackages/windowslauncher -run ^TestWindowsLauncherAcceptance$ -ginkgo.v -ginkgo.fail-on-empty"
+env = { COACH_NPM_TEST_PACKAGES = "{{config_root}}/dist/npm" }
+
 [tasks.js-ci]
 description = "All JS-side verifications"
 depends = ["js-test", "npm-packages-acceptance", "workflow-test", "opencode-plugin-test", "ts-analyzer-embed-stale-check"]

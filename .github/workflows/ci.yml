@@ -554,12 +554,144 @@ jobs:
       - name: cmd/coach's policy half under git 2.43, as a non-root user
         run: mise exec -- go run ./cmd/acceptance-ci-env ginkgo -p --timeout=25m --fail-on-empty --focus-file=policy_ ./cmd/coach -- -test.run=TestCoachAcceptance
 
+  # Packs coach for npm once, under a version that no release uses, for the
+  # install tests below. None of these jobs has an npm token, an id-token or the
+  # release environment, and the workflow's token can only read contents.
+  npm-test-packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GOTOOLCHAIN: local
+      MISE_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+        with:
+          version: "2026.12.21"
+          install_args: go node
+          experimental: true
+
+      # Restores only: a release build reads the same cache, and must not get
+      # one that a job wrote after it ran the registry's 250 npm packages.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
+      - name: verify Go version
+        run: .github/scripts/verify-go-version.sh
+
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: "v2.20.7"
+          install-only: true
+
+      - name: npm-install-guards-acceptance
+        run: mise run npm-install-guards-acceptance
+
+      - name: npm-test-packages
+        run: mise run npm-test-packages
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-test-packages
+          path: dist/npm/*.tgz
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  # Installs those packages from a registry on the runner, on every machine that
+  # coach has a build for, and runs the installed command.
+  npm-install:
+    needs: npm-test-packages
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      MISE_AUTO_INSTALL: "false"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux-x64, runner: ubuntu-latest, suite: full }
+          - { target: linux-arm64, runner: ubuntu-24.04-arm, suite: portable }
+          - { target: darwin-arm64, runner: macos-latest, suite: portable }
+          - { target: darwin-x64, runner: macos-15-intel, suite: portable }
+          - { target: win32-x64, runner: windows-latest, suite: portable }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+        with:
+          version: "2026.12.21"
+          install_args: go node pnpm bun
+          experimental: true
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-test-packages
+          path: dist/npm
+
+      # A label that moves to another CPU would leave one build untested.
+      - name: check that this runner is ${{ matrix.target }}
+        shell: bash
+        run: test "$(mise exec -- node -p '`${process.platform}-${process.arch}`')" = "${{ matrix.target }}"
+
+      - name: npm-install-tools
+        run: mise run npm-install-tools
+
+      - name: install and run coach (${{ matrix.suite }})
+        shell: bash
+        run: internal/npmpackages/installtests/run.sh ${{ matrix.suite }} dist/npm
+
+      - name: npm-windows-launcher-acceptance
+        if: ${{ !cancelled() && matrix.target == 'win32-x64' }}
+        run: mise run npm-windows-launcher-acceptance
+
+  # Alpine has musl in place of glibc. The image brings its own Node, so mise is
+  # not needed.
+  npm-install-alpine:
+    needs: npm-test-packages
+    runs-on: ubuntu-latest
+    container: node:24.24.0-alpine3.24@sha256:0a86784c21bbebb1d901d01fcfb06659da580c0d7e81a712d93e4fa2fb3a89f0
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-test-packages
+          path: dist/npm
+
+      - name: install the local registry and npm versions
+        run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: internal/npmpackages/installtests/tools
+
+      - name: make a repository to scan
+        run: apk add --no-cache git && .github/scripts/build-smoke-fixture.sh testdata/release-smoke /tmp/fixture
+
+      - name: install and run coach (alpine)
+        run: >-
+          node internal/npmpackages/installtests/run.mjs --packages dist/npm --suite alpine --summary "$GITHUB_STEP_SUMMARY"
+          --fixture /tmp/fixture --findings "$(node -p 'require("./testdata/release-smoke/expected.json").baseline.baseline_signals')"
+
   # Single required check for branch protection. Leaf jobs stay parallel;
   # this job fails if any required leaf is not success. if: always() so a
   # failed leaf still produces a failed status rather than a missing check.
   status:
     if: always()
-    needs: [plan, verify, verify-coach, verify-policy, js-verify, projectmodel-sidecar, ts-project-backend, ts-project-backend-node26, wasm-build, vulncheck, noshow-latency, platform-smoke, distro-git, distro-git-coach, distro-git-policy]
+    needs: [plan, verify, verify-coach, verify-policy, js-verify, projectmodel-sidecar, ts-project-backend, ts-project-backend-node26, wasm-build, vulncheck, noshow-latency, platform-smoke, distro-git, distro-git-coach, distro-git-policy, npm-test-packages, npm-install, npm-install-alpine]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
