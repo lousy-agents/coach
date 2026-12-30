@@ -35,7 +35,7 @@ The CI `release` job is the only publisher, because it signs `checksums.txt` wit
 - `git tag` without `-a`, or moving, deleting, or force-pushing an existing tag
 - Proposing `v1.0.0` without the user asking for it
 - Rewriting commit history (that belongs to `curate-release`)
-- `npm publish`, `npm stage`, `npm dist-tag` or `npm deprecate`: the release workflow stages and tags, and a person approves
+- `npm publish`, `npm stage`, `npm dist-tag` or `npm deprecate`: the release workflow publishes and tags
 
 The only release-mutating command this skill runs is `gh release edit NEXT_TAG --title … --notes-file NOTES_FILE`.
 
@@ -90,7 +90,7 @@ Skip to Phase 5 when Phase 3 proposed no README change. The version itself comes
 
 1. Confirm `git ls-remote origin refs/tags/NEXT_TAG` succeeds and prints nothing and `git rev-parse -q --verify refs/tags/NEXT_TAG` fails (no stale local tag).
 2. From the top of the checkout, run `.github/scripts/check-noshow-schemas-before-tag.sh . TARGET_SHA`. It fetches `main` and its merge queue and compares noshow's report schemas, because a tag freezes them and `main` may have changed one since `TARGET_SHA` was picked, or be about to. Unless it exits 0, stop and follow [./references/tag-handoff.md](./references/tag-handoff.md).
-3. Show this command, ask "May I run this command to tag and push NEXT_TAG?", and end the turn. It repeats the check, because `main` can also move while the user decides:
+3. Show this command, ask "May I run this command to tag and push NEXT_TAG?", and end the turn. If npm is switched on (`js/coach/README.md`, "Release to npm"), say in the question that the tag also publishes six npm packages, which nobody approves and which can never be replaced. If you can't tell, say that it may. The command repeats the check, because `main` can also move while the user decides:
 
    ```sh
    .github/scripts/check-noshow-schemas-before-tag.sh . TARGET_SHA &&
@@ -100,7 +100,7 @@ Skip to Phase 5 when Phase 3 proposed no README change. The version itself comes
 
 4. After the user approves, run exactly that command. If it fails, stop and follow [./references/tag-handoff.md](./references/tag-handoff.md).
 5. Run the check of step 2 once more. The tag is public now, so exit 1 no longer stops the release: carry on, and tell the user at once what the check found and the repair in [./references/tag-handoff.md](./references/tag-handoff.md). On exit 2, run it again; if it still fails, tell the user that this last look is missing.
-6. Poll `gh run list --workflow=release.yml --branch NEXT_TAG --json databaseId --jq '.[0].databaseId'` until it prints an ID. Then wait for the job `release` alone, which takes several minutes: repeat `gh run view <id> --json jobs --jq '.jobs[]|select(.name=="verify-release-commit" or .name=="release")|[.name,.status,.conclusion]|@tsv'` until `release` is completed. Do not wait for the whole run, because its npm jobs can wait an hour for an approval that Phase 7 asks for.
+6. Poll `gh run list --workflow=release.yml --branch NEXT_TAG --json databaseId --jq '.[0].databaseId'` until it prints an ID. Then wait for the job `release` alone, which takes several minutes: repeat `gh run view <id> --json jobs --jq '.jobs[]|select(.name=="verify-release-commit" or .name=="release")|[.name,.status,.conclusion]|@tsv'` until `release` is completed. Do not wait for the whole run, because its npm jobs go on for longer, and Phase 7 follows them.
 
 If `verify-release-commit` or `release` fails, or the release lacks archives, stop and follow [./references/tag-handoff.md](./references/tag-handoff.md).
 
@@ -116,9 +116,8 @@ If `verify-release-commit` or `release` fails, or the release lacks archives, st
 
 `gh run view <id> --json jobs --jq '.jobs[]|[.name,.conclusion]|@tsv'` lists the jobs of the release run. If `npm-pack` was skipped, npm is switched off: say so and finish. The GitHub release stands whatever happens here.
 
-1. When `npm-stage` has succeeded, ask the user at once to approve the six staged packages, as "Approve a release" in `js/coach/README.md` describes. Link the workflow run, whose summary lists each shasum, and say that they compare all six with what npm shows before they approve any. Ask them to look twice at a package that the summary marks as not compared; you can't read the summary while the run goes on. Never approve, publish or move a tag yourself. `npm-approval` waits an hour.
-2. Watch the rest with `gh run watch <id> --exit-status`, in the background or with a 600000 ms timeout, and start it again while the run goes on. On a failure, follow the npm rows of [./references/tag-handoff.md](./references/tag-handoff.md).
-3. After `npm-latest` succeeds, `npm view @lousy-agents/coach dist-tags` shows `NEXT_TAG`'s version as `latest`. A pre-release moves `next` and `pre-release`, and never `latest`.
+1. The npm jobs publish without an approval. Never publish or move a tag yourself. Watch them with `gh run watch <id> --exit-status`, in the background or with a 600000 ms timeout, and start it again while the run goes on. On a failure, follow the npm rows of [./references/tag-handoff.md](./references/tag-handoff.md).
+2. After `npm-latest` succeeds, `npm view @lousy-agents/coach dist-tags` shows `NEXT_TAG`'s version as `latest`. A pre-release moves `next` and `pre-release`, and never `latest`.
 
 ## Done when
 

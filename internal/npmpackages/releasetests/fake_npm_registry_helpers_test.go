@@ -11,21 +11,24 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 )
 
-// fakeNpmRegistry answers the requests of npm's staged publishing, which Verdaccio does not have. Its answer to a
-// version that is already staged is an assumption: npm documents that the version is refused, but not how, so a spec
-// can choose the answer.
+// fakeNpmRegistry can do what npm does at times and Verdaccio never does: take a package and show it only later, refuse
+// one of six, and have trouble. npm documents no words for a version that exists, so a spec can choose the answer.
 type fakeNpmRegistry struct {
 	url string
 
 	mutex     sync.Mutex
 	published map[string]map[string]string
-	staged    map[string]map[string]string
+	hidden    map[string]map[string]string
 	tags      map[string]map[string]string
 	writes    []string
 
+	// hides makes the registry take packages without showing them. With slow, it shows one at the second look of a script.
+	hides        bool
+	slow         bool
+	looked       map[string]bool
 	refused      string
 	refusal      refusal
-	stagedAnswer refusal
+	existsAnswer refusal
 	// troubles are the answers to the next reads of a package, before the registry works again.
 	troubles []int
 	// staleTags is what a package's document still says about its tags after they moved.
@@ -40,11 +43,12 @@ type refusal struct {
 func startFakeNpmRegistry() *fakeNpmRegistry {
 	fake := &fakeNpmRegistry{
 		published: map[string]map[string]string{},
-		staged:    map[string]map[string]string{},
+		hidden:    map[string]map[string]string{},
+		looked:    map[string]bool{},
 		tags:      map[string]map[string]string{},
 
-		refusal:      refusal{http.StatusUnauthorized, "this workflow may not stage the package"},
-		stagedAnswer: refusal{http.StatusConflict, "this version is already staged"},
+		refusal:      refusal{http.StatusUnauthorized, "this workflow may not publish the package"},
+		existsAnswer: refusal{http.StatusForbidden, "You cannot publish over the previously published versions: 1.2.3."},
 	}
 	server := httptest.NewServer(http.HandlerFunc(fake.answer))
 	DeferCleanup(server.Close)
@@ -62,10 +66,6 @@ func (fake *fakeNpmRegistry) answer(response http.ResponseWriter, request *http.
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
 	path, _ := url.PathUnescape(request.URL.EscapedPath())
-	if name, found := strings.CutPrefix(path, "/-/stage/package/"); found && request.Method == http.MethodPost {
-		fake.stage(response, request, name)
-		return
-	}
 	if rest, found := strings.CutPrefix(path, "/-/package/"); found {
 		name, tag, _ := strings.Cut(rest, "/dist-tags")
 		fake.answerTags(response, request, name, strings.TrimPrefix(tag, "/"))
@@ -79,6 +79,16 @@ func (fake *fakeNpmRegistry) answer(response http.ResponseWriter, request *http.
 		return
 	}
 	name := strings.TrimPrefix(path, "/")
+	if request.Method == http.MethodPut {
+		fake.take(response, request, name)
+		return
+	}
+	if fake.slow && !strings.HasPrefix(request.UserAgent(), "npm/") && len(fake.hidden[name]) > 0 {
+		if fake.looked[name] {
+			fake.reveal(name)
+		}
+		fake.looked[name] = true
+	}
 	if request.Method != http.MethodGet || len(fake.published[name]) == 0 {
 		reply(response, http.StatusNotFound, map[string]string{"error": "not found"})
 		return
@@ -94,7 +104,7 @@ func (fake *fakeNpmRegistry) answer(response http.ResponseWriter, request *http.
 	reply(response, http.StatusOK, map[string]any{"name": name, "dist-tags": tags, "versions": versions})
 }
 
-func (fake *fakeNpmRegistry) stage(response http.ResponseWriter, request *http.Request, name string) {
+func (fake *fakeNpmRegistry) take(response http.ResponseWriter, request *http.Request, name string) {
 	var body struct {
 		DistTags map[string]string `json:"dist-tags"`
 		Versions map[string]struct {
@@ -110,16 +120,22 @@ func (fake *fakeNpmRegistry) stage(response http.ResponseWriter, request *http.R
 		return
 	}
 	for version, manifest := range body.Versions {
-		if _, exists := fake.staged[name][version]; exists {
-			reply(response, fake.stagedAnswer.status, map[string]string{"error": fake.stagedAnswer.reason})
+		_, public := fake.published[name][version]
+		_, hidden := fake.hidden[name][version]
+		if public || hidden {
+			reply(response, fake.existsAnswer.status, map[string]string{"error": fake.existsAnswer.reason})
 			return
 		}
-		put(fake.staged, name, version, manifest.Dist.Integrity)
+		if fake.hides {
+			put(fake.hidden, name, version, manifest.Dist.Integrity)
+		} else {
+			put(fake.published, name, version, manifest.Dist.Integrity)
+		}
 		for tag := range body.DistTags {
-			fake.writes = append(fake.writes, "stage "+name+"@"+version+" as "+tag)
+			fake.writes = append(fake.writes, "publish "+name+"@"+version+" as "+tag)
 		}
 	}
-	reply(response, http.StatusOK, map[string]string{"stageId": "00000000-0000-4000-8000-000000000000"})
+	reply(response, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func (fake *fakeNpmRegistry) answerTags(response http.ResponseWriter, request *http.Request, name, tag string) {
@@ -153,12 +169,10 @@ func (fake *fakeNpmRegistry) setTag(name, tag, version string) {
 	put(fake.tags, name, tag, version)
 }
 
-// approve makes a staged version public, as a maintainer does with a second factor.
-func (fake *fakeNpmRegistry) approve(name, version string) {
-	fake.mutex.Lock()
-	integrity := fake.staged[name][version]
-	fake.mutex.Unlock()
-	fake.publish(name, version, integrity)
+func (fake *fakeNpmRegistry) reveal(name string) {
+	for version, integrity := range fake.hidden[name] {
+		put(fake.published, name, version, integrity)
+	}
 }
 
 func (fake *fakeNpmRegistry) recorded() []string {

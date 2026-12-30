@@ -42,7 +42,6 @@ func (to target) versionTagged(name, tag string) string {
 	return to.npm("view", name+"@"+tag, "version")
 }
 
-// The registry is a real one, but it has no staged publishing, so these packages are public as soon as they are sent.
 var _ = Describe("a release on a real registry on this machine", Ordered, func() {
 	var (
 		to           target
@@ -77,7 +76,7 @@ var _ = Describe("a release on a real registry on this machine", Ordered, func()
 
 		Expect(result.exitCode).To(BeZero(), result.output)
 		Expect(strings.Count(result.output, " | public already, with the same content | ")).To(Equal(3))
-		Expect(strings.Count(result.output, " | sent by this run | ")).To(Equal(3))
+		Expect(strings.Count(result.output, " | published by this run | ")).To(Equal(3))
 		Expect(to.await(newer, "1.2.4", "0").exitCode).To(BeZero())
 	})
 
@@ -156,5 +155,30 @@ var _ = Describe("a release on a real registry on this machine", Ordered, func()
 		to.npm("dist-tag", "add", mainPackage+"@1.2.3", "latest")
 
 		Expect(to.versionTagged(mainPackage, "latest")).To(Equal("1.2.3"))
+	})
+})
+
+var _ = Describe("the first releases of packages that a setup version created, on a real registry on this machine", func() {
+	It("leaves latest on the setup version after a pre-release, and moves it with the first full release", func() {
+		to := startLocalRegistry()
+		setup := packagesOf("0.0.0-setup.1")
+		for _, name := range inOrder {
+			to.npm("publish", tarballOf(setup, name, "0.0.0-setup.1"), "--access", "public", "--tag", "setup")
+			Expect(to.versionTagged(name, "latest")).To(Equal("0.0.0-setup.1"), "a registry gives latest to the first version")
+		}
+
+		for _, version := range []string{"0.18.0-rc.1", "0.18.0"} {
+			packages := packagesOf(version)
+			Expect(to.send(packages, version, "publish").exitCode).To(BeZero())
+			Expect(to.promote(packages, version).exitCode).To(BeZero())
+			for _, name := range inOrder {
+				if version == "0.18.0-rc.1" {
+					Expect(to.versionTagged(name, "latest")).To(Equal("0.0.0-setup.1"))
+					Expect(to.versionTagged(name, "pre-release")).To(Equal(version))
+				} else {
+					Expect(to.versionTagged(name, "latest")).To(Equal(version))
+				}
+			}
+		}
 	})
 })

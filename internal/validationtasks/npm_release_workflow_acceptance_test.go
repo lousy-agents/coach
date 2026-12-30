@@ -8,7 +8,7 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-var npmReleaseJobs = []string{"npm-pack", "npm-stage", "npm-approval", "npm-install-published", "npm-latest"}
+var npmReleaseJobs = []string{"npm-pack", "npm-publish", "npm-visible", "npm-install-published", "npm-latest"}
 
 const (
 	npmScripts      = "mise exec -- node js/coach/scripts/"
@@ -70,7 +70,7 @@ var _ = Describe("the npm half of the release workflow (#1533)", func() {
 
 	It("lets only the two jobs that write to npm ask for an identity token, in the protected environment", func() {
 		for _, name := range npmReleaseJobs {
-			if name == "npm-stage" || name == "npm-latest" {
+			if name == "npm-publish" || name == "npm-latest" {
 				Expect(jobs[name].Permissions).To(Equal(map[string]string{"contents": "read", "id-token": "write"}), name)
 				Expect(jobs[name].Environment).To(Equal("release"), name)
 			} else {
@@ -78,6 +78,31 @@ var _ = Describe("the npm half of the release workflow (#1533)", func() {
 				Expect(jobs[name].Environment).To(BeNil(), name)
 			}
 			Expect(jobBody(release, name)).NotTo(MatchRegexp(`\bsecrets\b`), "%s: npm trusts the workflow, so there is no npm token to keep", name)
+		}
+	})
+
+	It("gives no other job of the workflow an identity that npm would trust", func() {
+		for name, job := range jobs {
+			if name == "release" || name == "npm-publish" || name == "npm-latest" {
+				continue
+			}
+			Expect(job.Permissions).NotTo(HaveKey("id-token"), name)
+			Expect(job.Environment).To(BeNil(), name)
+		}
+	})
+
+	It("uses only actions that it names here, each pinned to a commit, so none can wait for a person", func() {
+		known := []string{"actions/checkout", "jdx/mise-action", "sigstore/cosign-installer", "actions/upload-artifact", "actions/download-artifact"}
+		for _, name := range npmReleaseJobs {
+			Expect(jobs[name].Uses).To(BeEmpty(), name)
+			for _, step := range jobs[name].Steps {
+				if step.Uses == "" {
+					continue
+				}
+				action, commit, _ := strings.Cut(step.Uses, "@")
+				Expect(known).To(ContainElement(action), name)
+				Expect(commit).To(MatchRegexp(`^[0-9a-f]{40}$`), "%s: %s", name, action)
+			}
 		}
 	})
 
@@ -108,9 +133,9 @@ var _ = Describe("the npm half of the release workflow (#1533)", func() {
 		Expect(last.With["path"]).To(Equal("${{ runner.temp }}/packages/*.tgz"))
 	})
 
-	It("stages, waits for the approval, installs what npm shows, and only then moves a tag", func() {
-		Expect(jobs["npm-stage"].commands()).To(Equal([]string{npmScripts + "send-packages.mjs" + releasedPackage + " --with stage"}))
-		Expect(jobs["npm-approval"].commands()).To(Equal([]string{npmScripts + "await-packages.mjs" + releasedPackage + " --minutes 60"}))
+	It("publishes, waits until npm shows it, installs that, and only then moves a tag, with no step that a person must take", func() {
+		Expect(jobs["npm-publish"].commands()).To(Equal([]string{npmScripts + "send-packages.mjs" + releasedPackage + " --with publish --minutes 20"}))
+		Expect(jobs["npm-visible"].commands()).To(Equal([]string{npmScripts + "await-packages.mjs" + releasedPackage + " --minutes 20"}))
 		Expect(jobs["npm-install-published"].commands()).To(Equal([]string{
 			"test \"$(mise exec -- node -p '`${process.platform}-${process.arch}`')\" = \"${{ matrix.target }}\"\n" + installTest + ` "${GITHUB_REF_NAME#v}"`,
 		}))
@@ -121,7 +146,7 @@ var _ = Describe("the npm half of the release workflow (#1533)", func() {
 	It("hands the packages that it checked to every job that compares or sends them", func() {
 		handedOver := stepsUsing(jobs["npm-pack"].Steps, "actions/upload-artifact")
 		Expect(handedOver).To(HaveLen(1))
-		for _, name := range []string{"npm-stage", "npm-approval", "npm-latest"} {
+		for _, name := range []string{"npm-publish", "npm-visible", "npm-latest"} {
 			received := stepsUsing(jobs[name].Steps, "actions/download-artifact")
 			Expect(received).To(HaveLen(1), name)
 			Expect(received[0].With).To(Equal(map[string]any{"name": handedOver[0].With["name"], "path": "packages"}), name)
@@ -132,16 +157,18 @@ var _ = Describe("the npm half of the release workflow (#1533)", func() {
 		Expect(readRepoText(".goreleaser.yaml")).To(MatchRegexp(`(?m)^release:\n(  #.*\n)*  prerelease: auto$`))
 	})
 
-	It("stages nothing without provenance", func() {
-		Expect(jobs["npm-stage"].runs(npmScripts + "send-packages.mjs").Env).To(HaveKeyWithValue("NPM_CONFIG_PROVENANCE", "true"))
+	It("publishes nothing without provenance", func() {
+		Expect(jobs["npm-publish"].runs(npmScripts + "send-packages.mjs").Env).To(HaveKeyWithValue("NPM_CONFIG_PROVENANCE", "true"))
 	})
 
 	It("lets one release at a time move a tag, so the later one sees what the other did", func() {
 		Expect(jobBody(release, "npm-latest")).To(ContainSubstring("    concurrency:\n      group: npm-latest\n      cancel-in-progress: false\n"))
 	})
 
-	It("gives the wait less time than its job, so it can say what to approve", func() {
-		Expect(jobs["npm-approval"].TimeoutMinutes).To(BeNumerically(">", 60))
+	It("gives the wait less time than its job, so it can say what is missing", func() {
+		for _, name := range []string{"npm-publish", "npm-visible"} {
+			Expect(jobs[name].TimeoutMinutes).To(BeNumerically(">", 20), name)
+		}
 	})
 
 	It("tests the published version on the platforms that the install tests cover, and names each in its job", func() {

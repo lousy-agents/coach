@@ -183,7 +183,9 @@ jobs:
   # failed jobs" goes on from where it stopped.
   #
   # npm trusts this file by its name, and the release environment. It does not
-  # look at the tag, so the environment itself must allow only v* tags.
+  # look at the tag, and a branch can change this file, so the environment itself
+  # must allow only v* tags. Nobody approves the packages: whoever may push such a
+  # tag may publish.
   npm-pack:
     needs: [verify-release-commit, release]
     if: startsWith(github.ref, 'refs/tags/') && vars.COACH_NPM_RELEASE == 'true'
@@ -236,10 +238,10 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
-  npm-stage:
+  npm-publish:
     needs: npm-pack
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 35
     environment: release
     env:
       MISE_AUTO_INSTALL: "false"
@@ -266,17 +268,16 @@ jobs:
           name: npm-packages
           path: packages
 
-      - name: Stage the packages on npm under the tag next
-        run: mise exec -- node js/coach/scripts/send-packages.mjs --packages packages --tag "$GITHUB_REF_NAME" --registry https://registry.npmjs.org/ --with stage
+      - name: Publish the packages under the tag next
+        run: mise exec -- node js/coach/scripts/send-packages.mjs --packages packages --tag "$GITHUB_REF_NAME" --registry https://registry.npmjs.org/ --with publish --minutes 20
         env:
-          # Without this, npm stages a package without provenance if it can't make one.
+          # Without this, npm publishes a package without provenance if it can't make one.
           NPM_CONFIG_PROVENANCE: "true"
 
-  # A maintainer approves the staged packages on npm with a second factor.
-  npm-approval:
-    needs: npm-stage
+  npm-visible:
+    needs: npm-publish
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 30
     env:
       MISE_AUTO_INSTALL: "false"
     permissions:
@@ -302,10 +303,10 @@ jobs:
           path: packages
 
       - name: Wait until npm shows all six packages
-        run: mise exec -- node js/coach/scripts/await-packages.mjs --packages packages --tag "$GITHUB_REF_NAME" --registry https://registry.npmjs.org/ --minutes 60
+        run: mise exec -- node js/coach/scripts/await-packages.mjs --packages packages --tag "$GITHUB_REF_NAME" --registry https://registry.npmjs.org/ --minutes 20
 
   npm-install-published:
-    needs: npm-approval
+    needs: npm-visible
     name: npm-install-published (${{ matrix.target }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15

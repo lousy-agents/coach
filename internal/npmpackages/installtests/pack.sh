@@ -18,4 +18,4 @@ cd "$root"
 GORELEASER_CURRENT_TAG="$tag" goreleaser release --clean --skip=announce,publish,sign,validate --release-notes="$notes"
 mise exec -- node js/coach/scripts/pack.mjs --archives dist --tag "$tag" --out "$1"
 mise exec -- node js/coach/scripts/check-packages.mjs --archives dist --tag "$tag" --packages "$1"
-mise exec -- node js/coach/scripts/send-packages.mjs --packages "$1" --tag "$tag" --registry https://registry.npmjs.org/ --with nothing
+mise exec -- node js/coach/scripts/send-packages.mjs --packages "$1" --tag "$tag" --registry https://registry.npmjs.org/ --minutes 0 --with nothing

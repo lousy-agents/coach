@@ -13,8 +13,7 @@ export function readRelease(folder, tag) {
 		const tarball = join(folder, tarballName(name, version));
 		const content = readFileSync(tarball);
 		const integrity = `sha512-${createHash("sha512").update(content).digest("base64")}`;
-		const shasum = createHash("sha1").update(content).digest("hex");
-		return { name, version, spec: `${name}@${version}`, tarball, integrity, shasum };
+		return { name, version, spec: `${name}@${version}`, tarball, integrity };
 	});
 	return { version, packages };
 }

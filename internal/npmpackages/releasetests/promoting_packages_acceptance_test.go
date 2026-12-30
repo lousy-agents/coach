@@ -47,9 +47,8 @@ var _ = Describe("waiting until npm shows a release", func() {
 		Expect(result.exitCode).To(BeZero(), result.output)
 	})
 
-	It("fails when the time is over, and names each package that still needs approval", func() {
-		Expect(to.send(packages, "1.2.3", "stage").exitCode).To(BeZero())
-		registry.approve(inOrder[0], "1.2.3")
+	It("fails when the time is over, and names each package that npm does not show", func() {
+		registry.publish(inOrder[0], "1.2.3", integrityOf(packages, inOrder[0], "1.2.3"))
 
 		result := to.await(packages, "1.2.3", "0")
 
@@ -60,7 +59,7 @@ var _ = Describe("waiting until npm shows a release", func() {
 		}
 	})
 
-	It("keeps looking until the last approval", func() {
+	It("keeps looking until npm shows the last package", func() {
 		publishAll(registry, packages, "1.2.3")
 		registry.mutex.Lock()
 		delete(registry.published, mainPackage)
@@ -78,7 +77,7 @@ var _ = Describe("waiting until npm shows a release", func() {
 		Expect(waiting.Wait()).To(Succeed())
 	})
 
-	DescribeTable("looks again when the registry has trouble, because that says nothing about the approval",
+	DescribeTable("looks again when the registry has trouble, because that says nothing about the packages",
 		func(status int) {
 			publishAll(registry, packages, "1.2.3")
 			registry.troubles = []int{status}
@@ -102,7 +101,7 @@ var _ = Describe("waiting until npm shows a release", func() {
 		Expect(result.exitCode).To(Equal(1))
 		Expect(result.output).To(ContainSubstring(closed.URL + "/@lousy-agents%2fcoach"))
 		Expect(result.output).To(ContainSubstring("ECONNREFUSED"))
-		Expect(result.output).To(ContainSubstring("run the job npm-stage again"))
+		Expect(result.output).To(ContainSubstring("run the job npm-publish again"))
 	})
 
 	It("fails at once when the registry refuses to answer", func() {
@@ -194,7 +193,7 @@ var _ = Describe("moving latest to a release on npm", func() {
 			Expect(result.exitCode).To(BeZero(), result.output)
 			Expect(registry.recorded()).To(Equal(each(movedToLatest("1.2.3"))))
 		},
-		Entry("the placeholder that npm publishes when a new package is first staged", "0.0.0-stage"),
+		Entry("the placeholder that npm gives a new package that was first staged", "0.0.0-stage"),
 		Entry("a pre-release that was the first version, though its number is later", "2.0.0-rc.1"),
 	)
 

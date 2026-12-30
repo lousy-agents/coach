@@ -3,10 +3,8 @@ package releasetests
 import (
 	"archive/tar"
 	"compress/gzip"
-	"crypto/sha1"
 	"crypto/sha512"
 	"encoding/base64"
-	"encoding/hex"
 	"fmt"
 	"os"
 	"os/exec"
@@ -86,15 +84,6 @@ func integrityOf(folder, name, version string) string {
 	return "sha512-" + base64.StdEncoding.EncodeToString(digest[:])
 }
 
-// shasumOf is the digest that npm shows for a staged package.
-func shasumOf(folder, name, version string) string {
-	GinkgoHelper()
-	body, err := os.ReadFile(tarballOf(folder, name, version))
-	Expect(err).NotTo(HaveOccurred())
-	digest := sha1.Sum(body)
-	return hex.EncodeToString(digest[:])
-}
-
 // target is a registry, and npm settings in a home folder of their own that lead to it alone.
 type target struct {
 	url  string
@@ -144,7 +133,7 @@ func (to target) script(name, packages, version string, more ...string) scriptRe
 
 func (to target) send(packages, version, with string) scriptResult {
 	GinkgoHelper()
-	return to.script("send-packages.mjs", packages, version, "--with", with)
+	return to.script("send-packages.mjs", packages, version, "--with", with, "--minutes", "0.03")
 }
 
 func (to target) await(packages, version, minutes string) scriptResult {

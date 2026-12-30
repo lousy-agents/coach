@@ -329,7 +329,7 @@ depends = ["npm-install-tools"]
 run = "internal/npmpackages/installtests/run.sh full dist/npm"
 
 [tasks.npm-release-acceptance]
-description = "Rehearse the npm half of a release: against a registry on this machine, and against a stand-in for npm's staged publishing"
+description = "Rehearse the npm half of a release: against a registry on this machine, and against a stand-in that can refuse, hide and fail as npm does"
 depends = ["npm-install-tools"]
 run = "go test -count=1 ./internal/npmpackages/releasetests -run '^TestNpmReleaseAcceptance$' -ginkgo.fail-on-empty"
 env = { COACH_NPM_RELEASE_ACCEPTANCE = "1" }

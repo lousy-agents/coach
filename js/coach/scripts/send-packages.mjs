@@ -3,21 +3,22 @@ import { resolve } from "node:path";
 import { runProgram, runScript } from "./command.mjs";
 import { checkNpmUses, isPublic, readRelease } from "./npm-registry.mjs";
 import { readOptions } from "./options.mjs";
-
-const commands = { stage: ["stage", "publish"], publish: ["publish"], nothing: undefined };
+import { untilPublic } from "./until-public.mjs";
 
 const options = readOptions(
-	["packages", "tag", "registry", "with"],
-	`node send-packages.mjs --packages <folder of packed tarballs> --tag <vX.Y.Z> --registry <address> --with <${Object.keys(commands).join("|")}>`,
-	{ with: Object.keys(commands) },
+	["packages", "tag", "registry", "with", "minutes"],
+	"node send-packages.mjs --packages <folder of packed tarballs> --tag <vX.Y.Z> --registry <address> --with <publish|nothing> --minutes <longest wait for npm to show the platform packages>",
+	{ with: ["publish", "nothing"] },
 );
 
-// npm documents that a version can be staged once, and not with which code or words it refuses a second try. The code
-// alone proves nothing, because npm gives E409 for other conflicts too.
-const alreadyThere = /\balready (been )?(staged|published|exists)\b|\bpreviously (staged|published)\b/i;
+// npm can have a version and not show it: for some minutes, or for good if the version was unpublished once. The code of
+// its refusal alone proves nothing, because npm gives E409 for other conflicts too.
+const alreadyThere = /\balready (been )?(published|exists)\b|\bpreviously published\b/i;
 
 // npm writes to the public log of signatures first, and the log can have the entry of an attempt that then failed.
 const aboutSignatureLog = /TLOG_|transparency log/i;
+
+const notTrusted = /\b(ENEEDAUTH|E401)\b/;
 
 /** Leaves out npm's notices: with provenance on, one of them names the signature log each time. */
 function errorLines(output) {
@@ -27,31 +28,31 @@ function errorLines(output) {
 		.join("\n");
 }
 
-async function send({ spec, tarball }, command, signal) {
+async function send({ spec, tarball }, signal) {
 	try {
-		await runProgram("npm", [...command, tarball, "--tag", "next", "--access", "public", "--ignore-scripts"], { signal });
-		return "sent by this run";
+		await runProgram("npm", ["publish", tarball, "--tag", "next", "--access", "public", "--ignore-scripts"], { signal });
+		return "published by this run";
 	} catch (error) {
 		signal.throwIfAborted();
 		const reason = errorLines(error.stderr);
 		if (aboutSignatureLog.test(reason) || !alreadyThere.test(reason)) {
-			throw new Error(`npm refused ${spec}, so nothing after it was sent:\n${error.stderr}`);
+			const hint = notTrusted.test(reason)
+				? "Check the trusted publisher of this package on npm. It expires if nothing is published within two days. Do not add a token.\n"
+				: "";
+			throw new Error(`npm refused ${spec}, so nothing after it was sent:\n${error.stderr}${hint}`);
 		}
 		console.error(error.stderr);
-		return "staged already, and NOT compared with the package here";
+		return "on npm already, and compared once npm shows it";
 	}
 }
 
-/** Shows what the person who approves has to compare, because npm lets the workflow neither read nor approve a staged package. */
-function showForApproval(packages, outcomes) {
-	const rows = packages.map(({ spec, shasum, integrity }) => `| ${spec} | ${outcomes.get(spec) ?? "not sent"} | ${shasum} | ${integrity} |`);
+function showOutcomes(packages, outcomes) {
+	const rows = packages.map(({ spec, integrity }) => `| ${spec} | ${outcomes.get(spec) ?? "not sent"} | ${integrity} |`);
 	const table = [
-		"### Compare before you approve on npm",
+		"### Packages sent to npm",
 		"",
-		"Approve a package only if npm shows the same shasum. Reject it if not: someone else staged it.",
-		"",
-		"| Package | State | Shasum | Integrity |",
-		"| --- | --- | --- | --- |",
+		"| Package | State | Integrity |",
+		"| --- | --- | --- |",
 		...rows,
 		"",
 	].join("\n");
@@ -63,8 +64,7 @@ function showForApproval(packages, outcomes) {
 
 await runScript("send-packages", async (signal) => {
 	const { packages } = readRelease(resolve(options.packages), options.tag);
-	const command = commands[options.with];
-	if (!command) {
+	if (options.with === "nothing") {
 		for (const { spec } of packages) {
 			console.log(`would send ${spec}`);
 		}
@@ -77,11 +77,24 @@ await runScript("send-packages", async (signal) => {
 			outcomes.set(candidate.spec, "public already, with the same content");
 		}
 	}
-	try {
-		for (const candidate of packages.filter(({ spec }) => !outcomes.has(spec))) {
-			outcomes.set(candidate.spec, await send(candidate, command, signal));
+	async function sendMissing(candidates) {
+		for (const candidate of candidates.filter(({ spec }) => !outcomes.has(spec))) {
+			outcomes.set(candidate.spec, await send(candidate, signal));
 		}
+	}
+	const [platformPackages, main] = [packages.slice(0, -1), packages.slice(-1)];
+	try {
+		await sendMissing(platformPackages);
+		await untilPublic(platformPackages, {
+			registry: options.registry,
+			minutes: options.minutes,
+			advice:
+				"So the main package was not sent. npm can take some minutes to show a package: run the failed jobs again. " +
+				"If npm still does not show one that it says it has, its version number is used up: release a patch.",
+			signal,
+		});
+		await sendMissing(main);
 	} finally {
-		showForApproval(packages, outcomes);
+		showOutcomes(packages, outcomes);
 	}
 });
