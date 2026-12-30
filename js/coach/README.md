@@ -40,44 +40,39 @@ The check packs the release again and compares every tarball byte for byte. Any 
 The npm jobs in `.github/workflows/release.yml` run after the GitHub release is public, while the repository variable `COACH_NPM_RELEASE` is `true`:
 
 1. `npm-pack` verifies the release's signature, then packs and checks the packages.
-2. `npm-stage` stages them on npm under the tag `next`, with the main package last. Its summary on the workflow run lists the shasum of all six.
-3. `npm-approval` waits up to an hour until a maintainer has [approved all six on npm](#approve-a-release), and prints the ones that are missing.
+2. `npm-publish` publishes the five platform packages under the tag `next`, waits up to 20 minutes until npm shows them with the content that was checked, and then publishes the main package. Its summary on the workflow run lists the digest of all six.
+3. `npm-visible` waits up to 20 minutes until npm shows all six, and fails if one has other content than the package that was checked.
 4. `npm-install-published` installs the version from npm on every platform.
 5. `npm-latest` moves `latest`, with the main package last. It leaves `latest` alone when that is a later release. A pre-release moves the tag `pre-release` instead, and never `latest`.
 
-If a job fails, use **Re-run failed jobs** on the workflow run. Every step skips what is done. There are three exceptions: a signature or digest that `npm-pack` refuses, a package that npm [doesn't list as staged](#approve-a-release), and [a bad version](#take-back-a-bad-version).
+Nobody approves the packages in between, so a `v*` tag on a commit that passed CI is enough to publish. A plain `npm install` with a current npm gets a version only after step 5. Some people get it from step 2 on: those who ask for the version or for `next`, Yarn 4 users with a version range, and npm users whose Node.js is too old for the version that has `latest`. So [take back a bad version](#take-back-a-bad-version) at once, also when `latest` never moved.
+
+To stop a release, cancel the workflow run before `npm-latest`, and take back what is on npm. Don't use **Re-run all jobs**: the job `release` fails on the files that it uploaded before, and npm gets nothing.
+
+If a job fails, use **Re-run failed jobs** on the workflow run. Every step skips what is done. There are three exceptions: a signature or digest that `npm-pack` refuses, a version that is public with other content, and [a bad version](#take-back-a-bad-version). If `npm-visible` fails twice for the same package, re-run the job `npm-publish`: **Re-run failed jobs** leaves it out, because it succeeded. If npm says that it has a version and never shows it, the number is used up, most often because someone unpublished it: release a patch.
 
 ### Set up
 
-Do this once, in this order. Until step 5, a release skips the npm jobs. Do steps 3 to 6 within two days, including the approval on npm: npm drops a new trusted publisher that has not published by then, and you would have to add it again.
+Do this once, in this order. Until step 5, a release skips the npm jobs. Do steps 3 to 6 within two days: npm drops a new trusted publisher that has not published by then, and you would have to add it again.
 
-The commands need npm 11.15 or later, and `npm login`.
+The commands need `npm login`.
 
-1. On GitHub, open the settings of the environment `release`. Allow deployments from tags that match `v*` only: npm checks the name of the workflow and of the environment, and not the tag. If the environment has required reviewers, `npm-stage` and `npm-latest` each wait for a reviewer too.
-2. Create the six packages on npm. A trusted publisher can only be added to a package that exists, and npm's documented way to create one is to stage a first version. In an empty folder, for `@lousy-agents/coach` and for each name that ends in `-darwin-arm64`, `-darwin-x64`, `-linux-arm64`, `-linux-x64` and `-win32-x64`:
+1. On GitHub, open the settings of the environment `release`. Under **Deployment branches and tags**, allow only a tag rule `v*`, and no branch. This must be true before step 3, whatever the switch in step 5 says. npm checks the name of the workflow and of the environment, and not the tag, so this rule alone stops a branch with a changed `release.yml` from publishing. Remove required reviewers and any wait timer, or every release waits for them. In the rules of the repository, limit who can push a `v*` tag, because that person can publish.
+2. Create the six packages on npm, because a trusted publisher can only be added to a package that exists. In an empty folder:
 
    ```sh
-   echo '{ "name": "@lousy-agents/coach", "version": "0.0.0-setup" }' >package.json
-   npm stage publish --access public --tag setup
+   for s in -darwin-arm64 -darwin-x64 -linux-arm64 -linux-x64 -win32-x64 ""; do
+     npm view "@lousy-agents/coach$s@0.0.0-setup.1" version >/dev/null 2>&1 && continue
+     echo "{ \"name\": \"@lousy-agents/coach$s\", \"version\": \"0.0.0-setup.1\", \"description\": \"Setup placeholder, not a release of coach\" }" >package.json
+     npm publish --access public --tag setup --registry https://registry.npmjs.org/ || break
+   done
    ```
 
-   npm then shows a public placeholder, `0.0.0-stage`. Never use a version that you mean to release, because npm takes each number once. #1534 records whether the placeholder is enough. Reject the staged `0.0.0-setup` once the trusted publisher is there.
-3. On npm, open the settings of each package and add a trusted publisher: GitHub Actions, repository `lousy-agents/coach`, workflow `release.yml`, environment `release`. Allow it to stage versions and to change tags. Don't allow it to publish. The permission for tags is off at first, and `npm trust` in npm 11.21 has no option for it.
+   This version stays public, and npm gives it `latest`, because it is the first. Until the first full release moves `latest`, a plain `npm install @lousy-agents/coach` gets this empty package. A pre-release doesn't move it. Don't deprecate or unpublish this version before then, because npm would give people another one, such as a release that failed its test. Never use a version that you mean to release, because npm takes each number once. Don't use `npm stage publish` here: npm then shows a placeholder, and removes the whole package, with its trusted publisher, when the staged version is rejected.
+3. On npm, open the settings of each package and add a trusted publisher: GitHub Actions, repository `lousy-agents/coach`, workflow `release.yml`, environment `release`. Allow it to publish (`npm publish`) and to change tags (`npm dist-tag`). The permission for tags is off at first, and `npm trust` in npm 11.21 has no option for it.
 4. On npm, set each package to require two-factor authentication and disallow tokens.
 5. On GitHub, set the repository variable `COACH_NPM_RELEASE` to `true`.
 6. Release a pre-release version, such as `v1.2.3-rc.1`, to rehearse everything but the move of `latest`. It is public on GitHub too, marked as a pre-release, so people who ask for no version still get the last release.
-
-### Approve a release
-
-Anyone who may write to a package can stage a version of it, and the workflow can't look at what is staged. Your comparison is what keeps other content out.
-
-1. On the workflow run, open the summary of `npm-stage`. It has the shasum and integrity of each package.
-2. On npm, open **Staged Packages**, or run `npm stage list @lousy-agents/coach-linux-x64` and `npm stage view <stage id>` for each package.
-3. Compare the shasum of all six, and check that the publisher is this repository's workflow. Look twice at a package that the summary marks as not compared.
-4. If one differs, run `npm stage reject <stage id>`, approve none, and find out who staged it.
-5. If all six match, approve the platform packages first and `@lousy-agents/coach` last, on the website or with `npm stage approve <stage id>`. npm asks for the second factor.
-
-If the hour passes first, approve the packages and then re-run the failed jobs. If npm doesn't list one of the six, or you rejected one, re-run the job `npm-stage`: **Re-run failed jobs** leaves it out, because it succeeded.
 
 ### Take back a bad version
 
@@ -88,12 +83,12 @@ npm never lets anyone use a version again, so a bad one can't be replaced. Don't
 3. Deprecate the bad version of all six: `npm deprecate @lousy-agents/coach@<bad version> "<reason>; use <good version>"`.
 4. Release a patch.
 
-A release for an older line, such as 1.2.4 after 1.3.0, leaves `latest` alone, but moves `next` back. A pre-release for an older line does the same to `pre-release`. Point the tag to the newest version afterwards.
+A release for an older line, such as 1.2.4 after 1.3.0, leaves `latest` alone, but moves `next` back. A pre-release for an older line does the same to `pre-release`. The same happens when you re-run the jobs of an older version after a later one is out. Point the tag to the newest version afterwards.
 
 ### Scripts
 
-- `send-packages.mjs` skips a version that is public or staged. With `--with nothing` it only lists what it would send, and asks no registry.
-- `await-packages.mjs` fails if npm shows other content than the packages that were packed. It looks again when npm has trouble.
+- `send-packages.mjs` skips a version that npm has. With `--with nothing` it only lists what it would send, and asks no registry.
+- `send-packages.mjs` and `await-packages.mjs` share `until-public.mjs`, which fails if npm shows other content than the packages that were packed. It looks again when npm has trouble.
 - `promote-packages.mjs` moves `latest`, or `pre-release` for a pre-release.
 
 `mise run npm-release-acceptance` rehearses them against a registry on your machine.
