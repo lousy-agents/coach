@@ -704,25 +704,49 @@ jobs:
     needs: [plan, verify, verify-coach, verify-policy, js-verify, projectmodel-sidecar, ts-project-backend, ts-project-backend-node26, wasm-build, vulncheck, noshow-latency, platform-smoke, distro-git, distro-git-coach, distro-git-policy, npm-test-packages, npm-install, npm-install-alpine]
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      checks: read
     steps:
+      # "abandoned" is what GitHub reports for a job that it could not run. Its
+      # documentation doesn't list the value, so the script asks for the reason.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.npm-install.result == 'abandoned'
+        with:
+          persist-credentials: false
+
+      - name: Check whether only the Apple silicon Mac was missing
+        id: mac-runner
+        if: needs.npm-install.result == 'abandoned'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/check-mac-runner-missing.sh
+
       - name: Check required jobs passed
         env:
           RESULTS: ${{ toJSON(needs) }}
+          MAC_RUNNER_MISSING: ${{ steps.mac-runner.outputs.missing }}
         run: |
           python3 - <<'PY'
           import json, os, sys
           needs = json.loads(os.environ["RESULTS"])
           SLOW = {"distro-git", "distro-git-coach", "distro-git-policy", "platform-smoke", "ts-project-backend-node26"}
           slow_off = needs["plan"]["outputs"].get("slow") == "false"
+          mac_missing = os.environ.get("MAC_RUNNER_MISSING") == "true"
           failed = sorted(
               name
               for name, job in needs.items()
               if job.get("result") != "success"
               and not (slow_off and name in SLOW and job.get("result") == "skipped")
+              and not (mac_missing and name == "npm-install" and job.get("result") == "abandoned")
           )
           if failed:
               for name in failed:
                   print(f"{name} failed: {needs[name].get('result')}")
               sys.exit(1)
-          print("All required jobs passed")
+          if mac_missing:
+              print("All required jobs passed, but nothing tested the npm install on Apple silicon: GitHub had no Mac")
+          else:
+              print("All required jobs passed")
           PY

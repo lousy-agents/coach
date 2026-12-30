@@ -404,7 +404,24 @@ Eighteen independent leaf jobs plus a `status` aggregator:
   to 2026-12-07 the repository ran 569 CI runs at about 65 billable minutes
   each, 43% of it in the slow tier as it stood then.
 - `status` — `if: always()` plus `needs` on every leaf; inspects `toJSON(needs)`
-  and fails unless each result is `success`, except that a `skipped` slow-tier leg passes when `plan` turned the tier off.
+  and fails unless each result is `success`, except that a `skipped` slow-tier leg passes when `plan` turned the tier off,
+  and except for one missing runner. GitHub is at times short of Apple silicon Macs, and gives up
+  on a job after about 15 minutes without one. When that is the only reason why the
+  `darwin-arm64` leg of `npm-install` didn't run, `status` passes, and the run's
+  summary says that the install was not tested on Apple silicon.
+  `.github/scripts/check-mac-runner-missing.sh` asks GitHub for the reason. A test
+  that failed, timed out, was cancelled or was skipped still fails `status`, and so
+  does any other job without a runner. A failure on a
+  Mac also outlasts a re-run that gets no Mac, because the script reads the earlier
+  attempts too.
+
+  A release still needs the test. `verify-release-commit.sh` accepts a commit only
+  when one of its runs, from the merge queue or from `main`, has no such gap. If
+  neither has, re-run the `darwin-arm64` job in `main`'s run of that commit until the
+  whole run is green. Within 3 days, that job alone is enough. After that the packages
+  that it installs are gone, so re-run all jobs, which GitHub allows for 30 days. Do it
+  while no newer run on `main` is going: both share a concurrency group, and the
+  re-run cancels the other.
 
 `platform-smoke` has no local composite; run the three platform tasks directly.
 Adding a leaf means adding it to `status.needs`, or the new leaf can fail while
