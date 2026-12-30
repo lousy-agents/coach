@@ -213,7 +213,48 @@ var _ = Describe("the release commit gate script (#1397)", func() {
 			Entry("a run with no status job fails",
 				func(r ciRun, _ string) ciRun { return r },
 				[]gateJob{{Name: "verify", Conclusion: "success"}}, false),
+			Entry("a run that skipped a job on purpose passes",
+				func(r ciRun, _ string) ciRun { return r },
+				append(passingStatus(), gateJob{Name: "platform-smoke", Conclusion: "skipped"}), true),
+			Entry("a run whose status let a job without a Mac through fails, even if GitHub calls the run a success",
+				func(r ciRun, _ string) ciRun { return r },
+				append(passingStatus(), gateJob{Name: macInstallJob, Conclusion: "cancelled"}), false),
 		)
+
+		DescribeTable("names the job that never got a Mac, so that the user knows what to re-run, whatever GitHub calls the run",
+			func(conclusion, status string) {
+				fixture.runs = []ciRun{qualifyingRun(22, fixture.mainSHA).with("conclusion", conclusion)}
+				fixture.jobs[22] = []gateJob{{Name: "verify", Conclusion: "success"}, {Name: macInstallJob, Conclusion: "cancelled"}, {Name: "status", Conclusion: status}}
+
+				result := fixture.run("refs/tags/" + gateTag)
+
+				Expect(result.err).To(HaveOccurred())
+				Expect(result.output).To(HaveSuffix("its status job concluded " + status + ", and not every other job passed: " + macInstallJob + " concluded cancelled\n"))
+			},
+			Entry("a success", "success", "success"),
+			Entry("a failure", "failure", "success"),
+			Entry("cancelled", "cancelled", "success"),
+			Entry("a failure, because status failed too", "failure", "failure"),
+		)
+
+		It("passes on a run that qualifies without reading the jobs of one that failed", func() {
+			fixture.runs = []ciRun{qualifyingRun(23, fixture.mainSHA).with("conclusion", "failure"), qualifyingRun(24, fixture.mainSHA)}
+			fixture.jobs[24] = passingStatus()
+
+			result := fixture.run("refs/tags/" + gateTag)
+
+			Expect(result.err).NotTo(HaveOccurred(), "gate output:\n%s", result.output)
+		})
+
+		It("still lists the runs it saw when it can't read the jobs of one that failed", func() {
+			fixture.runs = []ciRun{qualifyingRun(25, fixture.mainSHA).with("conclusion", "failure")}
+
+			result := fixture.run("refs/tags/" + gateTag)
+
+			Expect(result.err).To(HaveOccurred())
+			Expect(result.output).To(ContainSubstring("/actions/runs/25 event=push"))
+			Expect(result.output).To(ContainSubstring("/actions/runs/25: its jobs could not be listed"))
+		})
 
 		It("passes when a later run qualifies after an earlier one did not", func() {
 			fixture.runs = []ciRun{

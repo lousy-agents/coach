@@ -38,31 +38,38 @@ seen="$(jq -r '.workflow_runs[]? | "  \(.html_url) event=\(.event) branch=\(.hea
 
 # pull_request runs test a merge commit, not the tagged one, so only a push to
 # main or a merge-queue run for main (which tests the SHA that lands) counts.
+# Runs that did not succeed come last, only to say which of their jobs to re-run.
 candidates="$(jq -r --arg sha "$sha" --arg repo "$repo" '
-  .workflow_runs[]
+  .workflow_runs
+  | sort_by(.conclusion != "success")[]
   | select(.head_sha == $sha
       and .path == ".github/workflows/ci.yml"
       and .head_repository.full_name == $repo
       and .status == "completed"
-      and .conclusion == "success"
       and ((.event == "push" and .head_branch == "main")
         or (.event == "merge_group" and ((.head_branch // "") | startswith("gh-readonly-queue/main/")))))
-  | .id' <<<"$runs")"
+  | "\(.id) \(.conclusion)"' <<<"$runs")"
 
-for id in $candidates; do
-  jobs="$(gh api "repos/${repo}/actions/runs/${id}/jobs?filter=latest&per_page=100")" ||
-    fail "could not list the jobs of ci.yml run ${id}"
-  status="$(jq -r '[.jobs[]? | select(.name == "status")] | if length == 1 then .[0].conclusion else "missing" end' <<<"$jobs")"
+while read -r id conclusion; do
+  [[ -n "$id" ]] || continue
   url="$(jq -r --argjson id "$id" '.workflow_runs[] | select(.id == $id) | .html_url' <<<"$runs")"
-  if [[ "$status" == "success" ]]; then
+  if ! jobs="$(gh api "repos/${repo}/actions/runs/${id}/jobs?filter=latest&per_page=100")"; then
+    [[ "$conclusion" != "success" ]] || fail "could not list the jobs of ci.yml run ${id}"
+    seen+=$'\n'"  ${url}: its jobs could not be listed"
+    continue
+  fi
+  status="$(jq -r '[.jobs[]? | select(.name == "status")] | if length == 1 then .[0].conclusion else "missing" end' <<<"$jobs")"
+  # status can let an install test pass that never got a Mac, and a release needs that test.
+  gaps="$(jq -r '[.jobs[]? | select(.name != "status" and .conclusion != "success" and .conclusion != "skipped") | "\(.name) concluded \(.conclusion)"] | join(", ")' <<<"$jobs")"
+  if [[ "$conclusion" == "success" && "$status" == "success" && -z "$gaps" ]]; then
     if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
       echo "sha=${sha}" >>"$GITHUB_OUTPUT"
     fi
     echo "verify-release-commit: ${tag_ref} -> ${sha} is on main and passed CI in ${url}"
     exit 0
   fi
-  seen+=$'\n'"  ${url}: its status job concluded ${status}"
-done
+  seen+=$'\n'"  ${url}: its status job concluded ${status}${gaps:+, and not every other job passed: ${gaps}}"
+done <<<"$candidates"
 
 fail "no ci.yml run passed on ${sha} from a push to main or the merge queue, with a successful status job. Runs seen:
 ${seen}"

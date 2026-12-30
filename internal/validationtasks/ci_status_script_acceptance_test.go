@@ -13,17 +13,20 @@ type leafResults map[string]string
 
 // runStatus runs the status job's check step with the shell flags Actions gives a bash run step, and with RESULTS
 // built as toJSON(needs) would be: every job status needs, its result, and plan's slow output.
-func runStatus(yml string, slow string, results leafResults) error {
+func runStatus(yml string, slow string, results leafResults, extraEnv ...string) error {
 	GinkgoHelper()
 	_, err := exec.LookPath("python3")
 	Expect(err).NotTo(HaveOccurred(), "the status step runs python3, which the runner image has")
 
 	steps := jobSteps(workflowJob(yml, "status"))
-	Expect(steps).To(HaveLen(1))
-	Expect(mapKeys(steps[0])).To(ConsistOf("name", "env", "run"), "a shell key changes how the script runs")
-	Expect(steps[0]["env"]).To(Equal(map[string]any{"RESULTS": "${{ toJSON(needs) }}"}),
-		"the script judges whatever RESULTS holds, so it must hold every needed job's result")
-	script := stringify(steps[0]["run"])
+	Expect(steps).NotTo(BeEmpty())
+	judge := steps[len(steps)-1]
+	Expect(mapKeys(judge)).To(ConsistOf("name", "env", "run"), "a shell key changes how the script runs")
+	Expect(judge["env"]).To(Equal(map[string]any{
+		"RESULTS":            "${{ toJSON(needs) }}",
+		"MAC_RUNNER_MISSING": "${{ steps.mac-runner.outputs.missing }}",
+	}), "the script judges whatever these hold, so RESULTS must hold every needed job's result")
+	script := stringify(judge["run"])
 	Expect(script).NotTo(BeEmpty())
 
 	needs := map[string]any{}
@@ -42,7 +45,7 @@ func runStatus(yml string, slow string, results leafResults) error {
 	Expect(err).NotTo(HaveOccurred())
 
 	command := exec.Command("bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script)
-	command.Env = append(os.Environ(), "RESULTS="+string(encoded))
+	command.Env = append(append(os.Environ(), "RESULTS="+string(encoded)), extraEnv...)
 	return command.Run()
 }
 
