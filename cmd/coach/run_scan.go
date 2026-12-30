@@ -51,8 +51,8 @@ func runOneScan(dir string, f codesignalFlags, stdin, stderr *os.File, ports sca
 	}
 	report, err := analyze(dir, f, stdin, stderr, ports)
 	if report != nil {
-		report.Scope.ToolVersion = version
-		if version == "" {
+		report.Scope.ToolVersion = toolVersion()
+		if report.Scope.ToolVersion == "" {
 			report.Scope.ToolVersion = "unknown"
 		}
 	}
