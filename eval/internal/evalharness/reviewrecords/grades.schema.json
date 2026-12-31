@@ -59,14 +59,18 @@
       }
     },
     "findings": {
-      "description": "One entry per finding the review reported.",
+      "description": "One entry per finding the review reported. For a hook that is in the grades of author_with_hook, where the hook ran, and not of coach_hook.",
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
         "required": ["position", "mark", "problem", "category_agrees"],
         "properties": {
-          "position": {"description": "The finding's place among those the review reported, from 1.", "type": "integer", "minimum": 1},
+          "position": {
+            "description": "The finding's place among those the review reported, from 1. For a hook, the findings of all its messages are counted on, in the order they were printed.",
+            "type": "integer",
+            "minimum": 1
+          },
           "mark": {
             "description": "matched: at the place of a planted problem. pre_existing: at a place where the independent tools had found a problem before anything was planted. unconfirmed: neither, which does not mean false.",
             "enum": ["matched", "pre_existing", "unconfirmed"]

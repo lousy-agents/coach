@@ -93,6 +93,7 @@ var _ = Describe("a raw record of the review study", func() {
 		Entry("a finished step without its end tree", "none", func(d document) { d["trees"] = []any{} }, "trees"),
 		Entry("a finished review without the tree it saw", "blind", func(d document) { d["trees"] = d["trees"].([]any)[:1] }, "trees"),
 		Entry("a hook run without the tree it saw", "author_with_hook", func(d document) {
+			d["trees"] = d["trees"].([]any)[:1]
 			at(d, "processes", 0)["coach_runs"] = []any{document{
 				"trigger": "hook", "started_at": "2027-02-01T09:00:00Z", "duration_ms": 1, "exit_code": 2, "output": "x",
 			}}

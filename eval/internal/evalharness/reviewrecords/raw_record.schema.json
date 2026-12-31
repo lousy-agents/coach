@@ -112,8 +112,8 @@
         "prompts": {"description": "SHA-256 of each prompt, by its name.", "type": "object", "additionalProperties": {"$ref": "#/$defs/sha256"}}
       }
     },
-    "started_at": {"description": "When the step started. RFC 3339, in UTC.", "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"},
-    "ended_at": {"description": "When it ended. RFC 3339, in UTC.", "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"},
+    "started_at": {"description": "When the step started. RFC 3339, in UTC.", "type": "string", "pattern": "^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"},
+    "ended_at": {"description": "When it ended. RFC 3339, in UTC.", "type": "string", "pattern": "^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"},
     "exit": {"description": "How the step ended.", "$ref": "#/$defs/exit"},
     "processes": {
       "description": "The agent processes the step ran, in order. None for the arms that add nothing to the author's session.",
@@ -156,7 +156,7 @@
       "additionalProperties": false,
       "required": ["at", "text"],
       "properties": {
-        "at": {"description": "When the line was written. RFC 3339, in UTC.", "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"},
+        "at": {"description": "When the line was written. RFC 3339, in UTC.", "type": "string", "pattern": "^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"},
         "text": {"description": "The line as written, also when it is not the JSON the reviewer was asked for.", "type": "string"}
       }
     },
@@ -166,8 +166,8 @@
       "required": ["reason", "code"],
       "properties": {
         "reason": {
-          "description": "How it ended. The caps, timeout and killed are stops by the harness; usage_limit is the subscription's.",
-          "enum": ["completed", "refused", "token_cap", "turn_cap", "timeout", "usage_limit", "harness_error", "killed"]
+          "description": "How it ended. harness_error and usage_limit are faults outside the method, and the block is run again. Every other reason is a result of the method and counts: the caps, timeout and killed are stops by the harness, and crashed is a failure of the agent or of coach.",
+          "enum": ["completed", "refused", "token_cap", "turn_cap", "timeout", "usage_limit", "harness_error", "killed", "crashed"]
         },
         "code": {"description": "The process exit code. Unknown when a signal ended it.", "$ref": "#/$defs/count"}
       }
@@ -193,8 +193,8 @@
           "description": "author is the author's work, review is a blind reviewer, act is the author acting on it, and review_and_act is the author reviewing its own change and acting on that.",
           "enum": ["author", "review", "act", "review_and_act"]
         },
-        "started_at": {"description": "When the process started. RFC 3339, in UTC.", "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"},
-        "ended_at": {"description": "When it ended. RFC 3339, in UTC.", "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"},
+        "started_at": {"description": "When the process started. RFC 3339, in UTC.", "type": "string", "pattern": "^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"},
+        "ended_at": {"description": "When it ended. RFC 3339, in UTC.", "type": "string", "pattern": "^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"},
         "exit": {"description": "How the process ended.", "$ref": "#/$defs/exit"},
         "turns": {"description": "Agent turns.", "$ref": "#/$defs/count"},
         "prompt_cache_gap_ms": {
@@ -227,7 +227,7 @@
               "at": {
                 "description": "When the call's first event arrived. RFC 3339, in UTC.",
                 "type": "string",
-                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"
+                "pattern": "^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"
               },
               "model": {"description": "The model.", "$ref": "#/$defs/text"},
               "agent": {"description": "Whether the agent itself or a subagent made the call.", "enum": ["main", "subagent"]},
@@ -249,7 +249,7 @@
             "required": ["trigger", "started_at", "duration_ms", "exit_code", "output"],
             "properties": {
               "trigger": {"description": "Whether the hook or the agent started it.", "enum": ["hook", "agent"]},
-              "started_at": {"description": "When it started. RFC 3339, in UTC.", "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"},
+              "started_at": {"description": "When it started. RFC 3339, in UTC.", "type": "string", "pattern": "^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"},
               "duration_ms": {"description": "How long it took, in milliseconds.", "$ref": "#/$defs/count"},
               "exit_code": {"description": "The exit code of the hook script, or of coach when the agent ran it.", "$ref": "#/$defs/count"},
               "output": {"description": "The text the agent was shown.", "type": "string"}

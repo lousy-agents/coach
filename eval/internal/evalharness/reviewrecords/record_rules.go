@@ -21,6 +21,9 @@ func checkRecord(record Record) error {
 		problems = append(problems, errors.New("reviewer names the blind reviewer, in exactly the steps that have one"))
 	}
 	for i, process := range record.Processes {
+		if record.Exit.Reason == "completed" && process.Exit.Reason != "completed" {
+			problems = append(problems, fmt.Errorf("processes[%d].exit is %s in a completed step", i, process.Exit.Reason))
+		}
 		for _, err := range checkProcess(process) {
 			problems = append(problems, fmt.Errorf("processes[%d].%w", i, err))
 		}
@@ -29,14 +32,14 @@ func checkRecord(record Record) error {
 }
 
 // checkRoles keeps "it did not run" apart from "it was not recorded": a completed step has all its processes, except
-// that a review which found nothing needs no act turn.
+// that a review which found nothing, or wrote no list, leaves nothing to act on.
 func checkRoles(record Record) error {
 	want, got := stepRoles[record.Step], []string{}
 	for _, process := range record.Processes {
 		got = append(got, process.Role)
 	}
 	findings, known := record.Findings.Value()
-	nothingToActOn := known && len(findings) == 0 && len(got) > 0
+	nothingToActOn := (!known || len(findings) == 0) && len(got) > 0
 	mayBeShorter := record.Exit.Reason != "completed" || nothingToActOn
 	if slices.Equal(got, want) || mayBeShorter && len(got) < len(want) && slices.Equal(got, want[:len(got)]) {
 		return nil
@@ -58,16 +61,20 @@ func checkTrees(record Record) error {
 	if !slices.Contains(moments, "end") {
 		return errors.New("trees: a completed step has an end tree")
 	}
-	if len(stepRoles[record.Step]) > 0 && record.Step != "author" && record.Step != "author_with_hook" && !slices.Contains(moments, "review") {
+	if reviewed(record.Processes) && !slices.Contains(moments, "review") {
 		return errors.New("trees: a completed review has the tree it saw")
 	}
 	return nil
 }
 
+func reviewed(processes []Process) bool {
+	return slices.ContainsFunc(processes, func(process Process) bool {
+		byHook := slices.ContainsFunc(process.CoachRuns, func(run CoachRun) bool { return run.Trigger == "hook" })
+		return process.Role != "author" || byHook
+	})
+}
+
 func checkTimes(started, ended time.Time) error {
-	if started.IsZero() {
-		return errors.New("started_at is not set")
-	}
 	if ended.Before(started) {
 		return errors.New("ended_at is before started_at")
 	}

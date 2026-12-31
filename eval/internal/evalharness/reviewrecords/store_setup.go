@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 func (s Store) checkDirectories() error {
@@ -52,7 +53,10 @@ func (s Store) ownValues() (ownValues, error) {
 	if err != nil {
 		return nil, fmt.Errorf("private terms: %w", err)
 	}
-	for line := range strings.Lines(string(data)) {
+	if !utf8.Valid(data) {
+		return nil, errors.New("private terms: the list is not UTF-8")
+	}
+	for line := range strings.Lines(strings.TrimPrefix(string(data), "\ufeff")) {
 		if term := strings.TrimSpace(line); term != "" {
 			own["private_term"] = append(own["private_term"], strings.ToLower(term))
 		}

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // Hit is one place that holds private data. It never carries the value.
@@ -68,12 +69,28 @@ func (s *scanner) text(text, path string) bool {
 func (o ownValues) kinds(text string) []string {
 	var kinds []string
 	lower := strings.ToLower(text)
+	joined := lettersAndDigits(lower)
 	for kind, values := range o {
-		if slices.ContainsFunc(values, func(value string) bool { return strings.Contains(lower, value) }) {
+		if slices.ContainsFunc(values, func(value string) bool { return holds(lower, joined, value) }) {
 			kinds = append(kinds, kind)
 		}
 	}
 	return kinds
+}
+
+// holds also finds a value of several words when code joins them or a line break parts them. A single word is not
+// looked for that way, because it would turn up across the ends of unrelated words.
+func holds(text, joined, value string) bool {
+	severalWords := strings.ContainsFunc(value, notLetterOrDigit)
+	return strings.Contains(text, value) || severalWords && strings.Contains(joined, lettersAndDigits(value))
+}
+
+func lettersAndDigits(text string) string {
+	return strings.Join(strings.FieldsFunc(text, notLetterOrDigit), "")
+}
+
+func notLetterOrDigit(r rune) bool {
+	return !unicode.IsLetter(r) && !unicode.IsDigit(r)
 }
 
 var (
@@ -83,16 +100,15 @@ var (
 	percentEscape = regexp.MustCompile(`%[0-9A-Fa-f]{2}`)
 )
 
-// plain undoes terminal colours, JSON escapes and percent encoding, anywhere in the text.
+// plain undoes JSON escapes and percent encoding, and then the terminal colours they can hold, anywhere in the text.
 func plain(text string) string {
-	text = terminalCode.ReplaceAllString(text, " ")
 	text = unicodeEscape.ReplaceAllStringFunc(text, func(escape string) string {
 		code, _ := strconv.ParseUint(escape[len(escape)-4:], 16, 32)
 		return string(rune(code))
 	})
-	text = blankEscape.ReplaceAllString(text, " ")
-	return percentEscape.ReplaceAllStringFunc(text, func(escape string) string {
+	text = percentEscape.ReplaceAllStringFunc(text, func(escape string) string {
 		code, _ := strconv.ParseUint(escape[1:], 16, 8)
 		return string([]byte{byte(code)})
 	})
+	return blankEscape.ReplaceAllString(terminalCode.ReplaceAllString(text, " "), " ")
 }
