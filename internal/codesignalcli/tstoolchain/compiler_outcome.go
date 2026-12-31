@@ -48,7 +48,7 @@ func compilerCheckFromAggregate(aggregate compilerAggregate) projectreadiness.Ch
 		unsupported, _ := aggregate.firstOfClass(ClassUnsupported)
 		check := mismatchCompilerCheck(unsupported.Version, aggregate.namedDeclaration())
 		check.DeclaredVersion = shownValue(aggregate.namedDeclaration())
-		check.Detail = UnsupportedTypescriptGuidance(check.DeclaredVersion, check.FoundVersion, manifestReasonOf(aggregate))
+		check.Detail = UnsupportedTypescriptGuidance(aggregate.namedDeclaration(), check.FoundVersion, manifestReasonOf(aggregate))
 		return check
 	default:
 		return missingCompilerCheckFromAggregate(aggregate)
