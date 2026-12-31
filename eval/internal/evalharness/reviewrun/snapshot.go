@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -69,6 +70,27 @@ func built(ctx context.Context, task reviewtasks.Task, marker string) ([]byte, r
 	}
 	archive, err := archiveOf(dir)
 	return archive, search, err
+}
+
+// StartTree is the hash of a task as the author gets it, the one that its records state. The image's tree-state program
+// makes the same from the files in the box.
+func StartTree(ctx context.Context, task reviewtasks.Task) (string, error) {
+	dir, err := os.MkdirTemp("", "review-task-")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(dir)
+	present, err := task.PresentProblems()
+	if err != nil {
+		return "", err
+	}
+	if err := task.Build(ctx, dir, reviewtasks.Variant{Problems: present}); err != nil {
+		return "", err
+	}
+	command := exec.CommandContext(ctx, "git", "-c", "core.quotePath=false", "ls-files", "--stage")
+	command.Dir = dir
+	listing, err := command.Output()
+	return reviewrecords.SHA256(listing), err
 }
 
 func archiveOf(dir string) ([]byte, error) {

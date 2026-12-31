@@ -1,0 +1,92 @@
+package reviewhost
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"syscall"
+)
+
+// Home is the study's directory on the owner's computer, outside every repository.
+type Home string
+
+func (h Home) path(parts ...string) string {
+	return filepath.Join(append([]string{string(h)}, parts...)...)
+}
+
+func (h Home) TokenFile() string        { return h.path("token") }
+func (h Home) TermsFile() string        { return h.path("private-terms.txt") }
+func (h Home) CacheDir() string         { return h.path("cache") }
+func (h Home) recordsDir() string       { return h.path("records") }
+func (h Home) stateFile() string        { return h.path("state", "state.json") }
+func (h Home) frozenFile() string       { return h.path("state", "protocol.json") }
+func (h Home) resultsClone() string     { return h.path("results") }
+func (h Home) studyClone() string       { return h.path("study") }
+func (h Home) unsavedDir() string       { return h.path("held", "unsaved") }
+func (h Home) held(phase string) string { return h.path("held", phase) }
+
+// lock keeps a second runner out. The system lets go of it when the process ends, however it ends.
+func (h Home) lock() (release func(), err error) {
+	if err := os.MkdirAll(h.path("state"), 0o700); err != nil {
+		return nil, err
+	}
+	file, err := os.OpenFile(h.path("state", "lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		return nil, errors.Join(errors.New("the study is already running on this computer"), file.Close())
+	}
+	return func() { _ = file.Close() }, nil
+}
+
+// replaceFile writes a file so that a crash leaves the old one or the new one, never half of one.
+func replaceFile(path string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	next, err := os.CreateTemp(filepath.Dir(path), ".next-*")
+	if err != nil {
+		return err
+	}
+	_, err = next.Write(data)
+	err = errors.Join(err, next.Sync(), next.Close())
+	if err == nil {
+		err = os.Rename(next.Name(), path)
+	}
+	if err != nil {
+		_ = os.Remove(next.Name())
+	}
+	return err
+}
+
+func readState(path string) (state, bool, error) {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return state{}, false, nil
+	}
+	var read state
+	if err == nil {
+		err = json.Unmarshal(data, &read)
+	}
+	if err != nil {
+		return state{}, false, fmt.Errorf("the saved state of the run cannot be read: %w", err)
+	}
+	return read, true, nil
+}
+
+func appendFile(path, text string) error {
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = file.WriteString(text)
+	return errors.Join(err, file.Close())
+}
+
+func sortedKeys[V any](m map[string]V) []string { return slices.Sorted(maps.Keys(m)) }

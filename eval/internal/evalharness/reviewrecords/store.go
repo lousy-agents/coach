@@ -115,3 +115,12 @@ func SHA256(data []byte) string {
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])
 }
+
+// Scan looks for private data in a JSON document that is not a record, by the same rules as Write.
+func (s Store) Scan(data []byte) ([]Hit, error) {
+	own, err := s.ownValues()
+	if err != nil {
+		return nil, err
+	}
+	return scan(data, own)
+}
