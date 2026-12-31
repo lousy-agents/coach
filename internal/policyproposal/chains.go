@@ -9,16 +9,23 @@ func (g unitGraph) shortestChainsFrom(start string) map[string][]string {
 	queue := [][]string{{start}}
 	for len(queue) > 0 {
 		chain := queue[0]
-		queue = queue[1:]
-		for _, next := range g.importedBy(chain[len(chain)-1]) {
-			if next == start || chains[next] != nil {
-				continue
-			}
-			chains[next] = append(slices.Clone(chain), next)
-			queue = append(queue, chains[next])
-		}
+		queue = append(queue[1:], g.extend(chain, chains)...)
 	}
 	return chains
+}
+
+// extend records a chain to each unit that the end of chain imports and no earlier chain reached, and returns those
+// new chains.
+func (g unitGraph) extend(chain []string, chains map[string][]string) [][]string {
+	var added [][]string
+	for _, next := range g.importedBy(chain[len(chain)-1]) {
+		if next == chain[0] || chains[next] != nil {
+			continue
+		}
+		chains[next] = append(slices.Clone(chain), next)
+		added = append(added, chains[next])
+	}
+	return added
 }
 
 func (g unitGraph) importedBy(unit string) []string {
