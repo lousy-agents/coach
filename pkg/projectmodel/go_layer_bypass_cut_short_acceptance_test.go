@@ -32,7 +32,7 @@ var _ = Describe("the Go layer-bypass search names the budget that cut its input
 	}
 
 	It("reports the incomplete root once and no ambiguous layer when the input-byte budget stops the discovery", func() {
-		result := search(projectmodel.GoBudgets{MaxInputBytes: 10})
+		result := search(projectmodel.GoBudgets{MaxManifestBytes: 10})
 
 		Expect(result.Coverage.Complete).To(BeFalse())
 		Expect(diagnosticCount(result.Coverage.Diagnostics, projectmodel.DiagRootIncomplete)).To(Equal(1), "got %+v", result.Coverage.Diagnostics)
@@ -48,7 +48,7 @@ var _ = Describe("the Go layer-bypass search names the budget that cut its input
 	}, SpecTimeout(20*time.Second))
 
 	It("reports the incomplete root and no ambiguous layer when the file budget stops the discovery", func() {
-		result := search(projectmodel.GoBudgets{MaxInputFiles: 1})
+		result := search(projectmodel.GoBudgets{MaxWalkEntries: 1})
 
 		Expect(result.Coverage.Complete).To(BeFalse())
 		Expect(diagnosticCount(result.Coverage.Diagnostics, projectmodel.DiagLayerBypassAmbiguousLayer)).To(BeZero(), "got %+v", result.Coverage.Diagnostics)

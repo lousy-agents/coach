@@ -18,7 +18,7 @@ import (
 // Git snapshot so a regression in either hop fails here.
 func TestSuggestProjectConfigIncompleteBudget(t *testing.T) {
 	prev := suggestGoBudgets
-	suggestGoBudgets = projectmodel.GoBudgets{MaxInputFiles: 1}
+	suggestGoBudgets = projectmodel.GoBudgets{MaxWalkEntries: 3}
 	t.Cleanup(func() { suggestGoBudgets = prev })
 
 	dir := gitfixture.Init(t)

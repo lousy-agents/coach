@@ -77,7 +77,8 @@ func BuildGoModel(snapshot fs.FS, meta SnapshotMeta, opts GoBuildOptions) (Model
 		// non-truncated path (including unreadable ones) is admitted, so the
 		// skipped tail is exactly the inventory remainder.
 		filesSkipped = len(allFiles) - len(analyzed)
-		diagnostics = append(diagnostics, Diagnostic{Code: DiagFileBudgetExceeded})
+		stopped := sourceStop{snapshot: snapshot, budgets: opts.Budgets, moduleFiles: moduleFileList}
+		diagnostics = append(diagnostics, Diagnostic{Code: DiagFileBudgetExceeded, Message: stopped.message(len(allFiles), len(analyzed))})
 	}
 
 	analyzedPaths := filePathSet(analyzed)

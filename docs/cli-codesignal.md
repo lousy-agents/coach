@@ -266,7 +266,7 @@ This section expands the `--fail-on-incomplete-coverage` row. `project_coverage.
 
 Exit `3` when required project coverage (the model, or a bypass search that is incomplete, for example one cut short by a budget, an ambiguous layer or a required layer that matches nothing, or one that left a call through a dynamic import, or a handler resolved through one, unread, or one that met a static import in the code searched for a handler that resolves to no file and is no built-in module or declared package, `ts_reachability_unestablished_import_gap`) is incomplete on the side being judged (the head of a `--base` diff, the working tree under `--worktree`, the revision under `--baseline`; an incomplete base is reported and does not change the exit status) — including when the project backend is unavailable.
 
-A Go report records no provenance, so for Go this reads `project_coverage.complete`, which folds the model and any `required_layer` bypass search of the side being judged, together with a `project_coverage_incomplete` diagnostic or a lifecycle diagnostic that does not name only the base; a diagnostic that names only the base side is reported and does not decide the exit. Go cases that count as incomplete include a repository with more than 5,000 tracked files of any type (Go discovery counts every file), a `required_layer` prefix that matches no function, and no `go` on `PATH` when `required_layer` is set.
+A Go report records no provenance, so for Go this reads `project_coverage.complete`, which folds the model and any `required_layer` bypass search of the side being judged, together with a `project_coverage_incomplete` diagnostic or a lifecycle diagnostic that does not name only the base; a diagnostic that names only the base side is reported and does not decide the exit. Go cases that count as incomplete include a repository over one of the [Go project limits](#go-project-limits), a `required_layer` prefix that matches no function, and no `go` on `PATH` when `required_layer` is set.
 
 #### A Go project with nothing to read
 
@@ -385,6 +385,22 @@ Under `--worktree`, the flag also covers part of the working tree that is in sco
 One documented exception: Express and Fastify route handlers that the bypass search could not enter do not fail the strict flag in this release, and Coach says so. The search enters an inline handler, a function declaration, and a `const` or never-reassigned `let` that holds a function, including one imported from the project. The handlers it cannot enter include a member access, a call result, an options or config object, a reassigned variable, a dynamic value, and a handler whose framework types are missing. For those, the bypass coverage still reads incomplete in the headline, the JSON and the gap diagnostics, and no all-clear prints. The exception covers `ts_reachability_unresolved_handler_gap`, `ts_reachability_standard_library_gap` (route handler forms not judged because the standard library declarations were not available) and the framework-types cause (`ts_reachability_framework_types_unavailable`) for `express` and `fastify`, whose missing types leave their route handlers unread in the same way, and nothing else, so a handler resolved through a dynamic import or a call through a dynamic import still exits `3`, and so does the framework-types cause for `@prisma/client`, whose missing types leave the data layer unsearched.
 
 A Go analysis deadline is wall-clock and includes package loading. On a cold build cache or a heavily loaded machine `--fail-on-incomplete-coverage` can exit `3`; warming the build cache removes most of the cold cost.
+
+### Go project limits
+
+A Go project scan reads within fixed limits, applied to each revision on its own. A policy cannot raise them.
+
+| Limit | Value | What counts | Diagnostic |
+| --- | --- | --- | --- |
+| Module files | 5,000 files and 50 MiB | `go.mod` and `go.work` | `project_root_incomplete` |
+| Walk | 500,000 | every file and directory that module discovery visits | `project_root_incomplete` |
+| Go sources | 5,000 files and 50 MiB | `.go` files of the modules under the policy's `roots` | `project_file_budget_exceeded` |
+
+Any other file, whatever its number, counts only against the walk. `testdata`, `vendor` and dot directories are not visited.
+
+The diagnostic's message names the limit that stopped the scan, its value, and either the count or that there are more than the value. Module discovery walks the whole repository whatever `roots` says, so narrowing `roots` never clears `project_root_incomplete`. At a Go source limit, the message suggests narrowing `roots` only when one module directory, as the only root, leaves a module out and fits; the modules outside the roots are then not analysed. In every other case no setting or command raises the limit. File-local results are not affected.
+
+No working-set (memory) limit is enforced: `project_coverage.budgets.working_set_bytes` reads `0`.
 
 ### Warming the Go build cache before a scan with `--fail-on-incomplete-coverage`
 

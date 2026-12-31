@@ -121,7 +121,7 @@ var _ = Describe("DiscoverGoRoots", func() {
 	When("a budget is exceeded before discovery finishes walking", func() {
 		It("truncates deterministically, marks Complete false, and emits project_root_incomplete", func() {
 			snapshot := os.DirFS("testdata/go_roots_incomplete")
-			result, err := projectmodel.DiscoverGoRoots(snapshot, projectmodel.GoBudgets{MaxInputFiles: 1})
+			result, err := projectmodel.DiscoverGoRoots(snapshot, projectmodel.GoBudgets{MaxManifestFiles: 1})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result.Complete).To(BeFalse())
 			Expect(hasDiagnostic(result.Coverage.Diagnostics, projectmodel.DiagRootIncomplete, "")).To(BeTrue(),
@@ -129,7 +129,7 @@ var _ = Describe("DiscoverGoRoots", func() {
 			Expect(len(result.Roots)).To(BeNumerically("<", 3))
 			Expect(result.Coverage.Counts).To(HaveKeyWithValue("files_skipped", 1))
 
-			again, err := projectmodel.DiscoverGoRoots(snapshot, projectmodel.GoBudgets{MaxInputFiles: 1})
+			again, err := projectmodel.DiscoverGoRoots(snapshot, projectmodel.GoBudgets{MaxManifestFiles: 1})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(again.Roots).To(Equal(result.Roots), "truncation must be deterministic across repeated calls")
 		})

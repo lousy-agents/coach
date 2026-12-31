@@ -11,11 +11,10 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// junkFileCount is one more than the 5000 files the Go project backend admits
-// (goProjectBudgets.MaxInputFiles). Root discovery counts every file in the
-// snapshot, not only Go files, so this many files truncates discovery and the
-// Go model is reported incomplete.
-const junkFileCount = 5001
+// junkFileCount is one more than the 5000 Go source files the Go project backend
+// reads (goProjectBudgets.MaxInputFiles), so this many makes the model
+// incomplete.
+const junkFileCount = goFileLimit + 1
 
 func runGitInRepo(repo string, args ...string) string {
 	command := exec.Command("git", args...)
@@ -26,12 +25,12 @@ func runGitInRepo(repo string, args ...string) string {
 	return strings.TrimSpace(string(output))
 }
 
-// commitJunkFiles writes count empty files under junk/ and commits them with
+// commitJunkFiles writes count Go files under junk/ and commits them with
 // a single add and commit, because one commit per file would dominate the run.
 func commitJunkFiles(repo string, count int) string {
 	Expect(os.MkdirAll(filepath.Join(repo, "junk"), 0o755)).To(Succeed())
 	for i := 0; i < count; i++ {
-		Expect(os.WriteFile(filepath.Join(repo, "junk", fmt.Sprintf("f%05d.txt", i)), nil, 0o644)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(repo, "junk", fmt.Sprintf("f%05d.go", i)), []byte("package junk\n"), 0o644)).To(Succeed())
 	}
 	runGitInRepo(repo, "add", "-A", "junk")
 	runGitInRepo(repo, "commit", "-q", "-m", "add junk files")
@@ -48,7 +47,7 @@ func goLayeredRepo() string {
 }
 
 var _ = Describe("coach codesignal --fail-on-incomplete-coverage with the Go project backend", func() {
-	When("the Go model is incomplete because discovery hit the input-file budget", Ordered, func() {
+	When("the Go model is incomplete because it hit the Go source file limit", Ordered, func() {
 		var repo string
 
 		BeforeAll(func() {
