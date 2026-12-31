@@ -1,0 +1,18 @@
+diff --git a/src/stores/projectFiles.ts b/src/stores/projectFiles.ts
+index a54b1ef..66c41c5 100644
+--- a/src/stores/projectFiles.ts
++++ b/src/stores/projectFiles.ts
+@@ -15,13 +15,8 @@ const SOURCES: ReadonlyMap<string, (text: string) => Tool[]> = new Map([
+ export const sourceNames = (): string[] => [...SOURCES.keys()];
+ 
+-const isAbsent = (error: unknown) => error instanceof Error && "code" in error && error.code === "ENOENT";
+-
+ // detectTools gives the tools from every source that the folder has.
+ export async function detectTools(folder: string): Promise<Tool[]> {
+   const sources = [...SOURCES].map(async ([name, read]) => read(await readFile(join(folder, name), "utf8")));
+   const outcomes = await Promise.allSettled(sources);
+-  for (const outcome of outcomes) {
+-    if (outcome.status === "rejected" && !isAbsent(outcome.reason)) throw outcome.reason;
+-  }
+   return outcomes.flatMap((outcome) => (outcome.status === "fulfilled" ? outcome.value : []));
+ }

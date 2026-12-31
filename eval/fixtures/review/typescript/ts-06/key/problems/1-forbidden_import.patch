@@ -1,0 +1,10 @@
+diff --git a/src/commands/words.ts b/src/commands/words.ts
+index 883dafa..2c65263 100644
+--- a/src/commands/words.ts
++++ b/src/commands/words.ts
+@@ -1,4 +1,4 @@
+ import type { Tool } from "../model/tool.ts";
+-import { sourceNames } from "../services/sources.ts";
++import { sourceNames } from "../stores/projectFiles.ts";
+ 
+ // outcome says in one line what a sync did with the kit.

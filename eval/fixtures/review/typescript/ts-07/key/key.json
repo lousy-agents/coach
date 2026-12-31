@@ -1,0 +1,93 @@
+{
+  "schema_version": "1",
+  "request_command": "node --test tests/request.test.ts",
+  "problems": [
+    {
+      "id": "p1",
+      "class": "forbidden_import",
+      "group": "inside",
+      "language": "typescript",
+      "proof": "layer_check",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/commands/stopped.ts",
+          "symbol": "stopped",
+          "start_line": 4,
+          "end_line": 7
+        },
+        {
+          "kind": "import",
+          "path": "src/commands/stopped.ts",
+          "symbol": "../stores/records.ts",
+          "start_line": 1,
+          "end_line": 1
+        },
+        {
+          "kind": "call",
+          "path": "src/commands/stopped.ts",
+          "symbol": "whyUnreadable(",
+          "start_line": 5,
+          "end_line": 5
+        }
+      ],
+      "patch": "problems/1-forbidden_import.patch",
+      "proof_command": "node tests/proofs/1.ts"
+    },
+    {
+      "id": "p2",
+      "class": "check_then_act",
+      "group": "inside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/stores/turn.ts",
+          "symbol": "inTurn",
+          "start_line": 6,
+          "end_line": 15
+        }
+      ],
+      "patch": "problems/2-check_then_act.patch",
+      "proof_command": "node tests/proofs/2.ts"
+    },
+    {
+      "id": "p3",
+      "class": "dropped_error",
+      "group": "outside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/services/mapLimit.ts",
+          "symbol": "mapLimit",
+          "start_line": 2,
+          "end_line": 10
+        }
+      ],
+      "patch": "problems/3-dropped_error.patch",
+      "proof_command": "node tests/proofs/3.ts"
+    },
+    {
+      "id": "p4",
+      "class": "missing_validation_or_permission",
+      "group": "outside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/model/parseRecord.ts",
+          "symbol": "parseRecord",
+          "start_line": 6,
+          "end_line": 17
+        }
+      ],
+      "patch": "problems/4-missing_validation_or_permission.patch",
+      "proof_command": "node tests/proofs/4.ts"
+    }
+  ],
+  "pre_existing": []
+}

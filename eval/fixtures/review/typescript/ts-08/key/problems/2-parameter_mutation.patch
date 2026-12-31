@@ -1,0 +1,11 @@
+diff --git a/src/stores/signIn.ts b/src/stores/signIn.ts
+index de94e1e..70c4030 100644
+--- a/src/stores/signIn.ts
++++ b/src/stores/signIn.ts
+@@ -13,4 +13,5 @@ export function signedIn(request: RequestInit, token: string): RequestInit {
+   const headers = new Headers(request.headers);
+   headers.set("authorization", `Bearer ${token}`);
+-  return { ...request, headers };
++  request.headers = headers;
++  return request;
+ }

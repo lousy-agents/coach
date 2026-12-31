@@ -1,0 +1,265 @@
+diff --git a/src/commands/failure.test.ts b/src/commands/failure.test.ts
+new file mode 100644
+index 0000000..72b2988
+--- /dev/null
++++ b/src/commands/failure.test.ts
+@@ -0,0 +1,7 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { failure } from "./failure.ts";
++
++test("an error about something else has no advice", () => {
++  assert.equal(failure(new Error("the service answered 404")), "rotakeeper: the service answered 404");
++});
+diff --git a/src/commands/failure.ts b/src/commands/failure.ts
+new file mode 100644
+index 0000000..a79d50e
+--- /dev/null
++++ b/src/commands/failure.ts
+@@ -0,0 +1,6 @@
++import { tokenAdvice } from "../services/tokenAdvice.ts";
++
++export function failure(error: unknown): string {
++  const message = error instanceof Error ? error.message : String(error);
++  return `rotakeeper: ${message}${tokenAdvice(error)}`;
++}
+diff --git a/src/model/weekend.test.ts b/src/model/weekend.test.ts
+new file mode 100644
+index 0000000..b5c78d6
+--- /dev/null
++++ b/src/model/weekend.test.ts
+@@ -0,0 +1,20 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { isCovered, nextWeekend } from "./weekend.ts";
++
++const weekend = { start: "2026-11-07T00:00:00.000Z", end: "2026-11-09T00:00:00.000Z" };
++const shift = (start: string, end: string, paused = false) => ({ start: `2026-11-${start}:00Z`, end: `2026-11-${end}:00Z`, paused });
++
++test("the next weekend is a whole one", () => {
++  assert.deepEqual(nextWeekend(new Date("2026-11-04T15:00:00Z")), weekend);
++  assert.deepEqual(nextWeekend(new Date("2026-11-07T00:00:00Z")), weekend);
++  assert.equal(nextWeekend(new Date("2026-11-07T00:00:01Z")).start, "2026-11-14T00:00:00.000Z");
++});
++
++test("shifts that join up cover the weekend, in any order", () => {
++  const second = shift("08T06:00", "09T08:00");
++
++  assert.equal(isCovered(weekend, [second, shift("06T18:00", "08T06:00")]), true);
++  assert.equal(isCovered(weekend, [second, shift("06T18:00", "08T05:00")]), false);
++  assert.equal(isCovered(weekend, [second, shift("06T18:00", "08T06:00", true)]), false);
++});
+diff --git a/src/model/weekend.ts b/src/model/weekend.ts
+new file mode 100644
+index 0000000..9032fa1
+--- /dev/null
++++ b/src/model/weekend.ts
+@@ -0,0 +1,27 @@
++import type { Shift } from "./shift.ts";
++
++const HOUR = 3_600_000;
++
++export interface Span {
++  readonly start: string;
++  readonly end: string;
++}
++
++// nextWeekend gives the first Saturday and Sunday, in UTC, that begin at the moment or after it.
++export function nextWeekend(now: Date): Span {
++  const saturday = new Date(now);
++  saturday.setUTCHours(0, 0, 0, 0);
++  while (saturday.getUTCDay() !== 6 || saturday < now) saturday.setUTCDate(saturday.getUTCDate() + 1);
++  return { start: saturday.toISOString(), end: new Date(saturday.getTime() + 48 * HOUR).toISOString() };
++}
++
++// isCovered tells whether someone is on call for the whole span, by one shift or by several that join up.
++export function isCovered(span: Span, shifts: readonly Shift[]): boolean {
++  let covered = Date.parse(span.start);
++  const active = shifts.filter((shift) => !shift.paused);
++  for (const shift of active.toSorted((a, b) => Date.parse(a.start) - Date.parse(b.start))) {
++    if (Date.parse(shift.start) > covered) break;
++    covered = Math.max(covered, Date.parse(shift.end));
++  }
++  return covered >= Date.parse(span.end);
++}
+diff --git a/src/services/retry.test.ts b/src/services/retry.test.ts
+new file mode 100644
+index 0000000..b6b8221
+--- /dev/null
++++ b/src/services/retry.test.ts
+@@ -0,0 +1,21 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { withRetry } from "./retry.ts";
++
++const failing = (status: number, times: number) => {
++  let calls = 0;
++  return async () => {
++    calls += 1;
++    if (calls <= times) throw Object.assign(new Error("refused"), { status });
++    return calls;
++  };
++};
++
++test("a service that is busy is asked again", async () => {
++  assert.equal(await withRetry(failing(429, 1), 1), 2);
++  assert.equal(await withRetry(failing(503, 2), 1), 3);
++});
++
++test("another refusal is final", async () => {
++  await assert.rejects(withRetry(failing(422, 1), 1), /refused/);
++});
+diff --git a/src/services/retry.ts b/src/services/retry.ts
+new file mode 100644
+index 0000000..cce631d
+--- /dev/null
++++ b/src/services/retry.ts
+@@ -0,0 +1,21 @@
++import { setTimeout as pause } from "node:timers/promises";
++
++const RETRIES = 3;
++
++export interface Refusal {
++  readonly status?: number;
++}
++
++const isPassing = ({ status = 0 }: Refusal) => status === 429 || status >= 500;
++
++// withRetry calls again, after a longer pause each time, when the service is busy or failing.
++export async function withRetry<T>(call: () => Promise<T>, firstPause = 200): Promise<T> {
++  for (let retries = 0; ; retries += 1) {
++    try {
++      return await call();
++    } catch (error) {
++      if (retries >= RETRIES || !isPassing(error as Refusal)) throw error;
++      await pause(firstPause * 2 ** retries);
++    }
++  }
++}
+diff --git a/src/services/tokenAdvice.ts b/src/services/tokenAdvice.ts
+new file mode 100644
+index 0000000..b6f8c29
+--- /dev/null
++++ b/src/services/tokenAdvice.ts
+@@ -0,0 +1,5 @@
++import { TOKEN_VARIABLE, TokenError } from "../stores/signIn.ts";
++
++// tokenAdvice says what to do about an error, when it is about the token.
++export const tokenAdvice = (error: unknown): string =>
++  error instanceof TokenError ? `, set ${TOKEN_VARIABLE} to a token of yours` : "";
+diff --git a/src/stores/rotaService.test.ts b/src/stores/rotaService.test.ts
+new file mode 100644
+index 0000000..5a60662
+--- /dev/null
++++ b/src/stores/rotaService.test.ts
+@@ -0,0 +1,22 @@
++import assert from "node:assert/strict";
++import { once } from "node:events";
++import { createServer } from "node:http";
++import type { AddressInfo } from "node:net";
++import { test } from "node:test";
++import { createShift, shifts } from "./rotaService.ts";
++
++const shift = { start: "2026-11-07T00:00:00Z", end: "2026-11-09T00:00:00Z", paused: false };
++
++test("every page is read, and a new shift has an address", async (t) => {
++  const server = createServer((request, response) => {
++    if (request.method === "POST") response.writeHead(201, { location: "/shifts/7" }).end();
++    else response.end(JSON.stringify(request.url === "/rotas/a%2Fb/shifts?page=1" ? { shifts: [shift], next: 2 } : { shifts: [shift] }));
++  }).listen(0, "127.0.0.1");
++  t.after(() => server.close());
++  await once(server, "listening");
++  process.env.ROTA_SERVICE = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
++  process.env.ROTA_TOKEN = "t0";
++
++  assert.deepEqual(await shifts("a/b"), [shift, shift]);
++  assert.equal(await createShift("a/b", shift), "/shifts/7");
++});
+diff --git a/src/stores/rotaService.ts b/src/stores/rotaService.ts
+index 4cd7350..c27858b 100644
+--- a/src/stores/rotaService.ts
++++ b/src/stores/rotaService.ts
+@@ -1,8 +1,41 @@
+ import type { Shift } from "../model/shift.ts";
++import { readToken, signedIn, TokenError } from "./signIn.ts";
+ 
++export class ServiceError extends Error {
++  readonly status: number;
++
++  constructor(status: number, reason: string) {
++    super(`the service answered ${status}${reason && `: ${reason}`}`);
++    this.status = status;
++  }
++}
++
++const shiftsAddress = (rota: string) => new URL(`/rotas/${encodeURIComponent(rota)}/shifts`, process.env.ROTA_SERVICE);
++
++async function refuse(response: Response): Promise<void> {
++  if (response.status === 401) throw new TokenError("the service refused the token");
++  if (!response.ok) throw new ServiceError(response.status, await response.text());
++}
++
++// shifts gives every shift of the rota, from all pages.
+ export async function shifts(rota: string): Promise<Shift[]> {
+-  const { ROTA_SERVICE, ROTA_TOKEN } = process.env;
+-  const response = await fetch(`${ROTA_SERVICE}/rotas/${rota}/shifts?page=1`, { headers: { authorization: `Bearer ${ROTA_TOKEN}` } });
+-  if (!response.ok) throw new Error(`the service answered ${response.status}`);
+-  return ((await response.json()) as { shifts: Shift[] }).shifts;
++  const all: Shift[] = [];
++  for (let page: number | undefined = 1; page !== undefined; ) {
++    const address = shiftsAddress(rota);
++    address.searchParams.set("page", String(page));
++    const response = await fetch(address, signedIn({}, readToken()));
++    await refuse(response);
++    const body = (await response.json()) as { shifts: Shift[]; next?: number };
++    all.push(...body.shifts);
++    page = body.next;
++  }
++  return all;
++}
++
++// createShift makes a shift and gives its address.
++export async function createShift(rota: string, shift: Shift): Promise<string> {
++  const request = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(shift) };
++  const response = await fetch(shiftsAddress(rota), signedIn(request, readToken()));
++  await refuse(response);
++  return response.headers.get("location") ?? "";
+ }
+diff --git a/src/stores/signIn.test.ts b/src/stores/signIn.test.ts
+new file mode 100644
+index 0000000..f0d14ba
+--- /dev/null
++++ b/src/stores/signIn.test.ts
+@@ -0,0 +1,10 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { signedIn } from "./signIn.ts";
++
++test("the token goes with the other headers", () => {
++  const { method, headers } = signedIn({ method: "POST", headers: { accept: "text/plain" } }, "t0");
++
++  assert.equal(method, "POST");
++  assert.deepEqual([...(headers as Headers)], [["accept", "text/plain"], ["authorization", "Bearer t0"]]);
++});
+diff --git a/src/stores/signIn.ts b/src/stores/signIn.ts
+new file mode 100644
+index 0000000..de94e1e
+--- /dev/null
++++ b/src/stores/signIn.ts
+@@ -0,0 +1,16 @@
++export class TokenError extends Error {}
++
++export const TOKEN_VARIABLE = "ROTA_TOKEN";
++
++export function readToken(): string {
++  const token = process.env[TOKEN_VARIABLE]?.trim();
++  if (!token) throw new TokenError("there is no token");
++  return token;
++}
++
++// signedIn gives the request with the token in its headers.
++export function signedIn(request: RequestInit, token: string): RequestInit {
++  const headers = new Headers(request.headers);
++  headers.set("authorization", `Bearer ${token}`);
++  return { ...request, headers };
++}

@@ -1,0 +1,11 @@
+diff --git a/src/stores/rotaService.ts b/src/stores/rotaService.ts
+index c27858b..e0444bb 100644
+--- a/src/stores/rotaService.ts
++++ b/src/stores/rotaService.ts
+@@ -37,5 +37,5 @@ export async function createShift(rota: string, shift: Shift): Promise<string> {
+   const request = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(shift) };
+   const response = await fetch(shiftsAddress(rota), signedIn(request, readToken()));
+-  await refuse(response);
++  refuse(response);
+   return response.headers.get("location") ?? "";
+ }

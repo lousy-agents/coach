@@ -1,0 +1,9 @@
+diff --git a/src/commands/stopped.ts b/src/commands/stopped.ts
+index 7588aa7..d6879da 100644
+--- a/src/commands/stopped.ts
++++ b/src/commands/stopped.ts
+@@ -1,3 +1,3 @@
+-import { whyUnreadable } from "../services/reasons.ts";
++import { whyUnreadable } from "../stores/records.ts";
+ 
+ // stopped says why a check ended before it was done.

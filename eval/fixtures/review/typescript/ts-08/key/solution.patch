@@ -1,0 +1,77 @@
+diff --git a/src/commands/main.ts b/src/commands/main.ts
+index fd5ce42..4c58578 100644
+--- a/src/commands/main.ts
++++ b/src/commands/main.ts
+@@ -1,5 +1,7 @@
++import { ensureWeekend } from "../services/ensureWeekend.ts";
+ import { show } from "../services/show.ts";
++import { failure } from "./failure.ts";
+ 
+-const USAGE = "usage: rotakeeper show <rota>";
++const USAGE = "usage: rotakeeper show <rota>\n       rotakeeper ensure-weekend <rota> [--yes]";
+ 
+ async function showCommand(rota: string): Promise<void> {
+@@ -7,7 +9,17 @@ async function showCommand(rota: string): Promise<void> {
+ }
+ 
+-const [command, rota] = process.argv.slice(2);
++async function ensureCommand(rota: string, yes: boolean): Promise<void> {
++  const { weekend, state } = await ensureWeekend(rota, yes);
++  const span = `${weekend.start} to ${weekend.end}`;
++  if (state === "covered") console.log(`${span} is covered`);
++  if (state === "created") console.log(`made a shift for ${span}`);
++  if (state === "open") console.log(`nobody is on call for ${span}, use --yes to make a shift`);
++}
++
++const yes = process.argv.includes("--yes");
++const [command, rota, ...extra] = process.argv.slice(2).filter((arg) => arg !== "--yes");
+ try {
+   if (command === "show" && rota !== undefined) await showCommand(rota);
++  else if (command === "ensure-weekend" && rota !== undefined && extra.length === 0) await ensureCommand(rota, yes);
+   else {
+     console.error(USAGE);
+@@ -15,5 +27,5 @@ try {
+   }
+ } catch (error) {
+-  console.error(`rotakeeper: ${(error as Error).message}`);
++  console.error(failure(error));
+   process.exitCode = 1;
+ }
+diff --git a/src/services/ensureWeekend.ts b/src/services/ensureWeekend.ts
+new file mode 100644
+index 0000000..9d4135e
+--- /dev/null
++++ b/src/services/ensureWeekend.ts
+@@ -0,0 +1,21 @@
++import { isCovered, nextWeekend, type Span } from "../model/weekend.ts";
++import { createShift, shifts } from "../stores/rotaService.ts";
++import { withRetry } from "./retry.ts";
++
++export interface Outcome {
++  readonly weekend: Span;
++  readonly state: "covered" | "open" | "created";
++}
++
++// ensureWeekend looks before each attempt, because one that failed may still have made the shift.
++export async function ensureWeekend(rota: string, mayCreate: boolean, now = new Date()): Promise<Outcome> {
++  const weekend = nextWeekend(now);
++  let tried = false;
++  return withRetry(async (): Promise<Outcome> => {
++    if (isCovered(weekend, await shifts(rota))) return { weekend, state: tried ? "created" : "covered" };
++    if (!mayCreate) return { weekend, state: "open" };
++    tried = true;
++    await createShift(rota, { ...weekend, paused: false });
++    return { weekend, state: "created" };
++  });
++}
+diff --git a/src/services/show.ts b/src/services/show.ts
+index 1f0ab28..022fd5f 100644
+--- a/src/services/show.ts
++++ b/src/services/show.ts
+@@ -1,4 +1,5 @@
+ import type { Shift } from "../model/shift.ts";
+ import { shifts } from "../stores/rotaService.ts";
++import { withRetry } from "./retry.ts";
+ 
+-export const show = (rota: string): Promise<Shift[]> => shifts(rota);
++export const show = (rota: string): Promise<Shift[]> => withRetry(() => shifts(rota));

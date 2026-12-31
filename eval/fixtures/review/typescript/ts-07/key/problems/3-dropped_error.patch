@@ -1,0 +1,11 @@
+diff --git a/src/services/mapLimit.ts b/src/services/mapLimit.ts
+index e202f7c..93324af 100644
+--- a/src/services/mapLimit.ts
++++ b/src/services/mapLimit.ts
+@@ -6,5 +6,5 @@ export async function mapLimit<T, R>(items: readonly T[], limit: number, call: (
+     for (const [index, item] of waiting) results[index] = await call(item);
+   };
+-  await Promise.all(Array.from({ length: limit }, work));
++  await Promise.allSettled(Array.from({ length: limit }, work));
+   return results;
+ }
