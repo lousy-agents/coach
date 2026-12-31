@@ -250,3 +250,19 @@ func encodeJSON(value any) ([]byte, error) {
 	err := encoder.Encode(value)
 	return buffer.Bytes(), err
 }
+
+// tryPush asks the remote whether it would take a push, and sends nothing.
+func tryPush(ctx context.Context, clone, remote string) error {
+	if err := os.RemoveAll(clone); err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(clone) }()
+	if err := freshClone(ctx, clone, remote); err != nil {
+		return err
+	}
+	if _, err := gitOutput(ctx, clone, "commit", "--quiet", "--allow-empty", "--message", "Check"); err != nil {
+		return err
+	}
+	_, err := gitOutput(ctx, clone, "push", "--quiet", "--dry-run", remote, "HEAD:refs/heads/"+resultsBranch)
+	return err
+}

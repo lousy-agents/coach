@@ -82,7 +82,16 @@ func (p Pins) mismatches(protocol Protocol, permission Permission) []string {
 			wrong = append(wrong, name)
 		}
 	}
+	// A frozen field that the draft lacks would be refused, so a missing one has to show now.
+	fields := map[string]string{}
+	flatten("", protocol.document, fields)
+	for _, name := range []string{"pilot.records_sha256", "parallel_runs", "sample.tasks_per_language"} {
+		if _, there := fields[name]; !there {
+			wrong = append(wrong, name)
+		}
+	}
 	slices.Sort(wrong)
+	wrong = slices.Compact(wrong)
 	return wrong
 }
 

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"syscall"
+	"time"
 )
 
 // Home is the study's directory on the owner's computer, outside every repository.
@@ -90,3 +91,20 @@ func appendFile(path, text string) error {
 }
 
 func sortedKeys[V any](m map[string]V) []string { return slices.Sorted(maps.Keys(m)) }
+
+// putAside moves an earlier run out of the way, whole. The token, the word list and the caches stay.
+func (h Home) putAside(now time.Time) error {
+	aside := h.path("earlier", now.UTC().Format("20060102-150405"))
+	for _, name := range []string{"state", "records", "held"} {
+		if _, err := os.Stat(h.path(name)); errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err := os.MkdirAll(aside, 0o700); err != nil {
+			return err
+		}
+		if err := os.Rename(h.path(name), filepath.Join(aside, name)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
