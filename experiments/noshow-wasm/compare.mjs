@@ -47,11 +47,9 @@ function differences(a, b) {
     return out;
 }
 
-const variants = [["wasm", {}]];
+const variants = [["wasm", {}], ["wasm+readdir", { NOSHOW_READDIR_SHIM: "1" }]];
 if (windows) {
-    variants.push(["wasm+hostfix", { NOSHOW_HOST_WINDOWS: "1" }]);
-    variants.push(["wasm+dirfs", { NOSHOW_DIRFS: "1" }]);
-    variants.push(["wasm+dirfs+hostfix", { NOSHOW_DIRFS: "1", NOSHOW_HOST_WINDOWS: "1" }]);
+    variants.push(["wasm+readdir+hostfix", { NOSHOW_READDIR_SHIM: "1", NOSHOW_HOST_WINDOWS: "1" }]);
 }
 
 const results = [];
@@ -61,7 +59,9 @@ await Promise.all(Array.from({ length: 4 }, async () => {
         const tree = trees[next++];
         const n = await run(native, [tree.root]);
         const entry = { name: tree.name, problems: tree.problems, native: n, variants: {} };
-        const all = tree.unpatched ? [...variants, ["wasm-unpatched", { NOSHOW_UNPATCHED: "1" }]] : variants;
+        const all = tree.unpatched
+            ? [...variants, ["wasm-unpatched", { NOSHOW_UNPATCHED: "1", NOSHOW_READDIR_SHIM: "1" }]]
+            : variants;
         for (const [label, env] of all) {
             entry.variants[label] = await runWasm(tree.root, env);
         }
@@ -75,7 +75,7 @@ for (const label of [...variants.map((v) => v[0]), "wasm-unpatched"]) {
     const compared = results.filter((r) => r.variants[label]);
     const differing = compared.filter((r) => r.variants[label].status !== r.native.status || r.variants[label].stdout !== r.native.stdout);
     lines.push(`== ${label}: ${differing.length} of ${compared.length} differ`);
-    for (const r of differing.slice(0, 40)) {
+    for (const r of differing.slice(0, label === "wasm" ? 3 : 40)) {
         const delta = differences(digest(r.native), digest(r.variants[label]));
         const text = Object.keys(delta).length ? JSON.stringify(delta) : "same digest, other bytes differ";
         lines.push(`${r.name}: ${text.slice(0, 600)}`);
@@ -101,7 +101,7 @@ for (let i = 0; i < 5000; i++) {
     fs.writeFileSync(path.join(dir, `f${i}.ts`), "export {};\n");
 }
 fs.writeFileSync(path.join(big, "CLAUDE.md"), "@gone.md\n");
-for (const [label, action] of [["native child", () => run(native, [big])], ["wasm child", () => runWasm(big, {})]]) {
+for (const [label, action] of [["native child", () => run(native, [big])], ["wasm child", () => runWasm(big, windows ? { NOSHOW_READDIR_SHIM: "1", NOSHOW_HOST_WINDOWS: "1" } : {})]]) {
     const times = [];
     for (let i = 0; i < 11; i++) {
         const start = performance.now();
