@@ -181,7 +181,7 @@ var _ = Describe("the report of coach codesignal --init", func() {
 
 		Expect(report.Unproposed.Unrelated.Count).To(Equal(4))
 		Expect(report.Unproposed.Unrelated.Sample).To(ContainElement([2]string{"cmd", "internal/clock"}))
-		Expect(initText(repo)).To(ContainSubstring("No rule for 4 pairs that do not depend on each other: cmd and internal/clock, "))
+		Expect(initText(repo)).To(ContainSubstring("No rule for 4 pairs with no direct dependency found between them: cmd and internal/clock, "))
 	})
 
 	It("AC-1.8: prints the same bytes for the same commit", func() {
