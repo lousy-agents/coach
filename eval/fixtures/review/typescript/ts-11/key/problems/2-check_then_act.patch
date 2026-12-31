@@ -1,0 +1,28 @@
+diff --git a/src/stores/answers.ts b/src/stores/answers.ts
+index 94acef5..151f0ff 100644
+--- a/src/stores/answers.ts
++++ b/src/stores/answers.ts
+@@ -1,3 +1,3 @@
+-import { readFile, writeFile } from "node:fs/promises";
++import { access, readFile, writeFile } from "node:fs/promises";
+ 
+ export type Editions = Readonly<Record<string, string[]>>;
+@@ -17,12 +17,10 @@ export function isFresh(savedAt: number, now: number): boolean {
+ // savedAnswer gives the answer of the index that was saved in the last 24 hours, if there is one.
+ export async function savedAnswer(path: string, now = Date.now()): Promise<Editions | undefined> {
+-  let text: string;
+-  try {
+-    text = await readFile(path, "utf8");
+-  } catch (error) {
+-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+-    return undefined;
+-  }
+-  const { at, editions } = JSON.parse(text) as Saved;
++  const exists = await access(path).then(
++    () => true,
++    () => false,
++  );
++  if (!exists) return undefined;
++  const { at, editions } = JSON.parse(await readFile(path, "utf8")) as Saved;
+   return isFresh(at, now) ? editions : undefined;
+ }

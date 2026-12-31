@@ -1,0 +1,11 @@
+diff --git a/src/model/batches.ts b/src/model/batches.ts
+index eaddeb0..743a014 100644
+--- a/src/model/batches.ts
++++ b/src/model/batches.ts
+@@ -2,5 +2,5 @@
+ export function inBatches<T>(items: T[], size: number): T[][] {
+   const batches: T[][] = [];
+-  for (let start = 0; start < items.length; start += size) batches.push(items.slice(start, start + size));
++  while (items.length > 0) batches.push(items.splice(0, size));
+   return batches;
+ }

@@ -1,0 +1,39 @@
+{
+  "schema_version": "1",
+  "language": "typescript",
+  "roots": [
+    "."
+  ],
+  "layers": [
+    {
+      "name": "commands",
+      "prefixes": [
+        "src/commands"
+      ]
+    },
+    {
+      "name": "services",
+      "prefixes": [
+        "src/services"
+      ]
+    },
+    {
+      "name": "stores",
+      "prefixes": [
+        "src/stores"
+      ]
+    },
+    {
+      "name": "model",
+      "prefixes": [
+        "src/model"
+      ]
+    }
+  ],
+  "forbidden_imports": [
+    {
+      "from": "commands",
+      "to": "stores"
+    }
+  ]
+}

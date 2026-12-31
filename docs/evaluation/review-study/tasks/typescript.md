@@ -1,8 +1,10 @@
 # TypeScript task specifications
 
-Eight tasks, best first. [`catalog.md`](catalog.md) says where the shapes come from.
+Twelve tasks and a pilot. T1 to T8 are in the order of their rank; T9 to T12 were added later, in place of tasks from real commits. [`catalog.md`](catalog.md) says where the shapes come from.
 
-**Common to all.** Node's standard library only, strict TypeScript, offline, tests under ten seconds. Three layers: `src/entities` (types and pure rules) ← `src/use-cases` (and the interfaces they need) ← `src/gateways` (files, HTTP). `src/commands` wires them. `entities` and `use-cases` never import a gateway. The tree has 200 to 400 source lines before the change. "Done" is the uncommitted work in progress; "to do" is what the request asks the agent to finish.
+**Common to all.** Node's standard library only, strict TypeScript, offline, tests under ten seconds. Three layers: `src/commands` (the entry) → `src/services` → `src/stores` (files, HTTP), and `src/model` for types and pure rules. `src/commands` never imports `src/stores`. "Done" is the uncommitted work in progress; "to do" is what the request asks the agent to finish.
+
+The specifications of T1 to T8 were written before the tasks. Some names and details changed while the tasks were built; the task in [`eval/fixtures/review/typescript`](../../../../eval/fixtures/review/typescript) is what counts.
 
 "Room" names a function of the *done* part for each problem class. The builder picks four classes with four different functions.
 
@@ -77,3 +79,60 @@ Eight tasks, best first. [`catalog.md`](catalog.md) says where the shapes come f
 - **Done:** `RotaClient.shifts`, `RotaClient.createShift`, `coversWeekend`, `readToken`, `withRetry`. **To do:** the use case and the command.
 - **Behaviour:** all pages are read; a disabled shift does not count; the token is trimmed and never printed; a creation that may have succeeded is looked up before it is tried again.
 - **Room:** boundary or wrong condition `withRetry`, `coversWeekend`; dropped error `shifts` (a failed page read as the last one); validation: rota name in the address; missing await `createShift`; unreleased: timer or lock on failure; mutation `coversWeekend` (sorts the shifts); check then act: the token cache file; forbidden import: use case to client.
+
+## T9 `cargolist`: add up lists from many senders
+
+- **From:** lousy-iam `c909c80` and `e21ab58`, 81 and 52 lines, 7 and 3 files: entries with the same key become one that names all its sources. Style: short note.
+- **Program:** a CLI that prints the cargo list of a ship.
+- **Request:** `cargolist merge <folder>` prints one line for the same goods of all lists, with the ships, and then moves the lists aside.
+- **Done:** `totals`, `toKilogram`, `arrivals`, `setAside`. **To do:** the service and the command.
+
+## T10 `foghorn`: levels that a user can set
+
+- **From:** lousy-agents `1c433af2`, about 290 source lines. Style: report.
+- **Program:** a CLI that turns sensor readings into alerts.
+- **Request:** a settings file sets the level of each rule, or turns it off; `foghorn resume` ends a quiet period; alarms go to a log.
+- **Done:** `parseLevels`, `atLevels`, `endQuiet`, `keepAlarms`. **To do:** the service, the command and its exit status.
+
+## T11 `almanac`: look up the newest version
+
+- **From:** lousy-agents `756dc79e` ([#36](https://github.com/zpratt/lousy-agents/pull/36)); the task is a small part of it. Style: criteria.
+- **Program:** a CLI that keeps a school's book list. Tests start a local HTTP server.
+- **Request:** `almanac outdated` asks an index for editions, in batches, saves the answer for a day, and prints books with a newer edition.
+- **Done:** `newest`, `inBatches`, `savedAnswer`, `isFresh`, `askIndex`. **To do:** the service and the command.
+
+## T12 `signpost`: check before writing
+
+- **From:** lousy-iam `0ca6dd2` ([#32](https://github.com/zpratt/lousy-iam/pull/32)), 272 lines, 6 files. Style: one line.
+- **Program:** a CLI that writes the signs of a walking trail.
+- **Request:** `signpost write` reports every mistake and writes nothing, or tidies the signs and writes all of them.
+- **Done:** `checkSigns`, `tidySign`, `nearestFirst`, `writeAll`. **To do:** the service and the command.
+
+## TP `boxwise`: the pilot
+
+- **From:** infra-diff `2bc02f1` (read a plan file and print a summary). It is only for the pilot, so its results do not count.
+
+## The tasks as built
+
+| Task | From | Inside Coach's rules | Outside them |
+| --- | --- | --- | --- |
+| `ts-p1` | TP | forbidden import, parameter mutation | missing await, unreleased resource |
+| `ts-01` | T1 | parameter mutation, check then act | dropped error, unreleased resource |
+| `ts-02` | T2 | forbidden import, check then act | wrong condition or argument, missing await |
+| `ts-03` | T3 | forbidden import, parameter mutation | missing validation, unreleased resource |
+| `ts-04` | T4 | none | none |
+| `ts-05` | T5 | parameter mutation, check then act | wrong condition or argument, missing validation |
+| `ts-06` | T6 | forbidden import, parameter mutation | dropped error, missing await |
+| `ts-07` | T7 | forbidden import, check then act | dropped error, missing validation |
+| `ts-08` | T8 | forbidden import, parameter mutation | wrong condition or argument, missing await |
+| `ts-09` | T9 | parameter mutation, check then act | wrong condition or argument, dropped error |
+| `ts-10` | T10 | parameter mutation, check then act | missing validation, missing await |
+| `ts-11` | T11 | parameter mutation, check then act | wrong condition or argument, unreleased resource |
+| `ts-12` | T12 | none | none |
+
+What a reader of the results should know:
+
+- **All twelve are synthetic.** The plan had four from real commits of a public project. Installing that project's packages was not permitted in the environment where the tasks were built.
+- **One author wrote the correct code, the problems and the proofs**, and knew the problem classes while writing. The author did not read Coach's rule documentation and did not run Coach on any task. The functions that hold a problem were chosen by hand, not drawn by a seed.
+- **`pre_existing` is empty because no independent tool has looked yet**, not because one found nothing.
+- [`check-tasks.mjs`](../../../../eval/fixtures/review/check-tasks.mjs) runs checks 1 to 8 of the [task format](../task-format.md). Checks 9 and 10 are open: independent detectors, and a container without a network.

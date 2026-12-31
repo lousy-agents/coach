@@ -1,0 +1,59 @@
+diff --git a/src/commands/main.ts b/src/commands/main.ts
+index ef3b0f1..c3a3a4f 100644
+--- a/src/commands/main.ts
++++ b/src/commands/main.ts
+@@ -1,3 +1,3 @@
+-import { report } from "../services/report.ts";
++import { report, resume } from "../services/report.ts";
+ 
+ async function reportCommand(folder: string): Promise<number> {
+@@ -7,7 +7,18 @@ async function reportCommand(folder: string): Promise<number> {
+ }
+ 
+-const [command, folder] = process.argv.slice(2);
+-if (command === "report" && folder !== undefined) {
+-  reportCommand(folder)
++async function resumeCommand(folder: string): Promise<number> {
++  console.log((await resume(folder)) ? `${folder} reports again` : `${folder} was not quiet`);
++  return 0;
++}
++
++const COMMANDS = new Map([
++  ["report", reportCommand],
++  ["resume", resumeCommand],
++]);
++
++const [name = "", folder] = process.argv.slice(2);
++const command = COMMANDS.get(name);
++if (command !== undefined && folder !== undefined) {
++  command(folder)
+     .catch((error: Error) => {
+       console.error(`foghorn: ${error.message}`);
+@@ -16,5 +27,5 @@ if (command === "report" && folder !== undefined) {
+     .then((status) => process.exit(status));
+ } else {
+-  console.error("usage: foghorn report <folder>");
++  console.error("usage: foghorn report <folder>\n       foghorn resume <folder>");
+   process.exitCode = 2;
+ }
+diff --git a/src/services/report.ts b/src/services/report.ts
+index 08e5873..8f166c5 100644
+--- a/src/services/report.ts
++++ b/src/services/report.ts
+@@ -1,7 +1,14 @@
+ import { type Alert, alertsFor, type Reading } from "../model/alert.ts";
+-import { isQuiet, readReadings } from "../stores/harbour.ts";
++import { atLevels, parseLevels } from "../model/levels.ts";
++import { endQuiet, isQuiet, keepAlarms, readReadings, readSettings } from "../stores/harbour.ts";
+ 
+ export async function report(folder: string): Promise<Alert[]> {
++  const levels = parseLevels((await readSettings(folder)) ?? "{}");
+   if (await isQuiet(folder)) return [];
+-  return alertsFor(JSON.parse(await readReadings(folder)) as Reading[]);
++  const alerts = atLevels(alertsFor(JSON.parse(await readReadings(folder)) as Reading[]), levels);
++  const alarms = alerts.filter(({ level }) => level === "alarm");
++  await keepAlarms(folder, alarms.map(({ rule, text }) => `${rule} ${text}`));
++  return alerts;
+ }
++
++export const resume = (folder: string): Promise<boolean> => endQuiet(folder);

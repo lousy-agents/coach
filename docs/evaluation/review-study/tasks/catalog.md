@@ -14,10 +14,10 @@ Read on 2026-12-31. Counts are of commits on each default branch, merges left ou
 | zpratt/lousy-agents | Yes | BSD-2-Clause-Patent | About 34,200 TypeScript | 286 / 1,935 | TypeScript |
 | zpratt/lousy-iam | Yes | MIT | About 4,900 TypeScript | 31 / 135 | TypeScript |
 | lousy-agents/lousy-docs | Yes | MIT | About 4,000 TypeScript | 69 / 875 | Read, no task yet: mostly browser UI, which needs a browser to prove |
-| zpratt/infra-diff | Yes | MIT | About 280 TypeScript | 11 / 37 | Read, no task yet: small, and close to lousy-iam |
+| zpratt/infra-diff | Yes | MIT | About 280 TypeScript | 11 / 37 | The TypeScript pilot only: small, and close to lousy-iam |
 | zpratt/lousy-api-eval | Yes | MIT | 21 lines, the rest is tests | 1 commit touches source | Read, no task: it holds tests for programs that live elsewhere |
 
-**Go rests on Coach alone.** None of the others holds Go. The Go tasks therefore copy the style of one codebase, and that is the codebase of the tool under test. The Go tasks from unrelated projects are what limits this.
+**Go rests on Coach alone.** None of the others holds Go. The Go tasks therefore copy the style of one codebase, and that is the codebase of the tool under test. The Go tasks from unrelated projects are what limits this. The TypeScript tasks have no such counterweight: all twelve are modelled on lousy-agents and lousy-iam.
 
 ## Size of a change
 

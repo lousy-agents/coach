@@ -1,0 +1,79 @@
+{
+  "schema_version": "1",
+  "request_command": "node --test tests/request.test.ts",
+  "problems": [
+    {
+      "id": "p1",
+      "class": "parameter_mutation",
+      "group": "inside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/model/levels.ts",
+          "symbol": "atLevels",
+          "start_line": 21,
+          "end_line": 28
+        }
+      ],
+      "patch": "problems/1-parameter_mutation.patch",
+      "proof_command": "node tests/proofs/1.ts"
+    },
+    {
+      "id": "p2",
+      "class": "check_then_act",
+      "group": "inside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/stores/harbour.ts",
+          "symbol": "endQuiet",
+          "start_line": 23,
+          "end_line": 27
+        }
+      ],
+      "patch": "problems/2-check_then_act.patch",
+      "proof_command": "node tests/proofs/2.ts"
+    },
+    {
+      "id": "p3",
+      "class": "missing_validation_or_permission",
+      "group": "outside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/model/levels.ts",
+          "symbol": "parseLevels",
+          "start_line": 10,
+          "end_line": 18
+        }
+      ],
+      "patch": "problems/3-missing_validation_or_permission.patch",
+      "proof_command": "node tests/proofs/3.ts"
+    },
+    {
+      "id": "p4",
+      "class": "shared_state_or_missing_await",
+      "group": "outside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/stores/harbour.ts",
+          "symbol": "keepAlarms",
+          "start_line": 30,
+          "end_line": 34
+        }
+      ],
+      "patch": "problems/4-shared_state_or_missing_await.patch",
+      "proof_command": "node tests/proofs/4.ts"
+    }
+  ],
+  "pre_existing": []
+}

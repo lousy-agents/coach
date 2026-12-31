@@ -1,0 +1,18 @@
+diff --git a/src/stores/inbox.ts b/src/stores/inbox.ts
+index f7f0ec6..e1b96bb 100644
+--- a/src/stores/inbox.ts
++++ b/src/stores/inbox.ts
+@@ -1,3 +1,4 @@
+-import { link, mkdir, readdir, readFile, unlink } from "node:fs/promises";
++import { existsSync } from "node:fs";
++import { mkdir, readdir, readFile, rename } from "node:fs/promises";
+ import { basename, dirname, join } from "node:path";
+ import { type CargoList, parseCargoList } from "../model/cargo.ts";
+@@ -30,5 +31,5 @@ export async function setAside(path: string): Promise<void> {
+   const target = join(dirname(path), "merged", basename(path));
+   await mkdir(dirname(target), { recursive: true });
+-  await link(path, target);
+-  await unlink(path);
++  if (existsSync(target)) throw new Error(`${target} already exists`);
++  await rename(path, target);
+ }

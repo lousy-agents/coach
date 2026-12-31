@@ -1,0 +1,13 @@
+{
+  "schema_version": "1",
+  "id": "ts-10",
+  "language": "typescript",
+  "phase": "confirmatory",
+  "source": "synthetic",
+  "inspired_by": [
+    "T10"
+  ],
+  "image": "",
+  "visible_test": "node --test 'src/**/*.test.ts'",
+  "has_problems": true
+}
