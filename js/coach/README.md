@@ -42,14 +42,14 @@ The npm jobs in `.github/workflows/release.yml` run after the GitHub release is 
 1. `npm-pack` verifies the release's signature, then packs and checks the packages.
 2. `npm-publish` publishes the five platform packages under the tag `next`, waits up to 20 minutes until npm shows them with the content that was checked, and then publishes the main package. Its summary on the workflow run lists the digest of all six.
 3. `npm-visible` waits up to 20 minutes until npm shows all six, and fails if one has other content than the package that was checked.
-4. `npm-install-published` installs the version from npm on every platform.
+4. `npm-install-published` installs the version from npm on every platform. npm can show a package to one machine later than to another, so for seven minutes each test tries again while the version or its platform package is missing.
 5. `npm-latest` moves `latest`, with the main package last. It leaves `latest` alone when that is a later release. A pre-release moves the tag `pre-release` instead, and never `latest`.
 
 Nobody approves the packages in between, so a `v*` tag on a commit that passed CI is enough to publish. A plain `npm install` with a current npm gets a version only after step 5. Some people get it from step 2 on: those who ask for the version or for `next`, Yarn 4 users with a version range, and npm users whose Node.js is too old for the version that has `latest`. So [take back a bad version](#take-back-a-bad-version) at once, also when `latest` never moved.
 
 To stop a release, cancel the workflow run before `npm-latest`, and take back what is on npm. Don't use **Re-run all jobs**: the job `release` fails on the files that it uploaded before, and npm gets nothing.
 
-If a job fails, use **Re-run failed jobs** on the workflow run. Every step skips what is done. There are three exceptions: a signature or digest that `npm-pack` refuses, a version that is public with other content, and [a bad version](#take-back-a-bad-version). If `npm-visible` fails twice for the same package, re-run the job `npm-publish`: **Re-run failed jobs** leaves it out, because it succeeded. If npm says that it has a version and never shows it, the number is used up, most often because someone unpublished it: release a patch.
+If a job fails, use **Re-run failed jobs** on the workflow run. Every step skips what is done. There are four exceptions: a signature or digest that `npm-pack` refuses, a version that is public with other content, content in `npm-install-published` that does not match its published integrity, and [a bad version](#take-back-a-bad-version). If `npm-visible` fails twice for the same package, re-run the job `npm-publish`: **Re-run failed jobs** leaves it out, because it succeeded. If npm says that it has a version and never shows it, the number is used up, most often because someone unpublished it: release a patch.
 
 ### Set up
 
