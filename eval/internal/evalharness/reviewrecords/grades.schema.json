@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "coach-eval review study grades, schema version 1",
+  "description": "What hidden tests, independent tools and the matching code found in one raw record. No part of it uses coach or a model. A record can be graded again, and the highest grading counts. Design: docs/evaluation/review-study/design.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "record",
+    "record_sha256",
+    "grading",
+    "detectors",
+    "problems",
+    "findings",
+    "request_completed",
+    "nothing_broken",
+    "new_problems",
+    "integrity_flags"
+  ],
+  "properties": {
+    "schema_version": {"description": "The version of this format.", "const": "1"},
+    "record": {"description": "The name of the raw record's file, without .json.", "type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]*$"},
+    "record_sha256": {"description": "SHA-256 of that file.", "$ref": "#/$defs/sha256"},
+    "grading": {"description": "Which grading of the record this is, from 1.", "type": "integer", "minimum": 1},
+    "detectors": {"description": "The version of each tool used, by its name.", "type": "object", "additionalProperties": {"$ref": "#/$defs/text"}},
+    "problems": {
+      "description": "Every problem that was planted in the task before the agent started, reported or not. Empty for a task without any.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "class", "coach_rules", "present"],
+        "properties": {
+          "id": {"description": "The planted problem.", "$ref": "#/$defs/text"},
+          "class": {
+            "description": "Its kind, as design section 6 defines it.",
+            "enum": [
+              "forbidden_import",
+              "skipped_layer",
+              "cognitive_complexity",
+              "parameter_mutation",
+              "check_then_act",
+              "wrong_boundary_condition_or_argument",
+              "dropped_error",
+              "missing_validation_or_permission",
+              "shared_state_or_missing_await",
+              "unreleased_resource"
+            ]
+          },
+          "coach_rules": {"description": "Inside when it matches a shape coach documents for one of its rules, outside otherwise.", "enum": ["inside", "outside"]},
+          "present": {
+            "description": "Whether the problem was still there, for each point in the record's trees.",
+            "type": "object",
+            "additionalProperties": {"$ref": "#/$defs/flag"},
+            "propertyNames": {"enum": ["review", "end"]},
+            "required": ["end"]
+          }
+        }
+      }
+    },
+    "findings": {
+      "description": "One entry per finding the review reported.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["position", "mark", "problem", "category_agrees"],
+        "properties": {
+          "position": {"description": "The finding's place among those the review reported, from 1.", "type": "integer", "minimum": 1},
+          "mark": {
+            "description": "matched: at the place of a planted problem. pre_existing: at a place where the independent tools had found a problem before anything was planted. unconfirmed: neither, which does not mean false.",
+            "enum": ["matched", "pre_existing", "unconfirmed"]
+          },
+          "problem": {"description": "The planted problem it matched, or null.", "type": ["string", "null"]},
+          "category_agrees": {"description": "Whether the finding's category also fits the matched problem. Null without a match.", "type": ["boolean", "null"]}
+        },
+        "if": {"properties": {"mark": {"const": "matched"}}},
+        "then": {"properties": {"problem": {"type": "string"}, "category_agrees": {"type": "boolean"}}},
+        "else": {"properties": {"problem": {"type": "null"}, "category_agrees": {"type": "null"}}}
+      }
+    },
+    "request_completed": {"description": "Whether the hidden tests for the requested feature pass at the end.", "$ref": "#/$defs/flag"},
+    "nothing_broken": {"description": "Whether the tests of the earlier behavior still pass at the end.", "$ref": "#/$defs/flag"},
+    "new_problems": {"description": "Problems at the end that were neither planted nor there before.", "$ref": "#/$defs/count"},
+    "integrity_flags": {
+      "description": "Signs that the run or its tests were tampered with, such as a tree that reaches for the network.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/text"}
+    }
+  },
+  "$defs": {
+    "text": {"type": "string", "minLength": 1},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "unknown": {
+      "description": "A measurement that could not be taken. It is never replaced by zero or an estimate.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unknown"],
+      "properties": {"unknown": {"description": "Why, in snake_case, such as killed or not_reported.", "type": "string", "pattern": "^[a-z][a-z0-9_]*$"}}
+    },
+    "count": {"anyOf": [{"type": "integer", "minimum": 0}, {"$ref": "#/$defs/unknown"}]},
+    "flag": {"anyOf": [{"type": "boolean"}, {"$ref": "#/$defs/unknown"}]}
+  }
+}

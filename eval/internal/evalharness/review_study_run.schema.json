@@ -51,8 +51,11 @@
       "additionalProperties": false,
       "required": ["path", "sha256", "count", "held_back"],
       "properties": {
-        "path": {"description": "Their directory in the repository.", "$ref": "#/$defs/text"},
-        "sha256": {"description": "SHA-256 over all of them, in the order of their names.", "$ref": "#/$defs/sha256"},
+        "path": {"description": "Their directory, from the root of the repository.", "type": "string", "pattern": "^[A-Za-z0-9_][A-Za-z0-9_./-]*$"},
+        "sha256": {
+          "description": "SHA-256 of one line per file in that directory, sorted by name: the file's SHA-256, two spaces, its name.",
+          "$ref": "#/$defs/sha256"
+        },
         "count": {"description": "How many there are.", "type": "integer", "minimum": 0},
         "held_back": {"description": "How many more were kept out because they hold private data.", "type": "integer", "minimum": 0}
       }
@@ -77,7 +80,7 @@
         "properties": {
           "arm": {
             "description": "The arm, as in the raw records.",
-            "enum": ["none", "blind", "coach_hook", "coach_hook_then_blind", "coach_tool", "coach_tool_then_blind", "self_review"]
+            "enum": ["none", "blind", "coach_hook", "coach_hook_then_blind", "coach_tool", "coach_tool_then_blind"]
           },
           "trials": {"description": "Trials counted.", "type": "integer", "minimum": 0},
           "excluded": {"description": "Trials left out, by reason.", "type": "object", "additionalProperties": {"type": "integer", "minimum": 1}},
@@ -98,15 +101,17 @@
       }
     },
     "claims": {
-      "description": "The verdicts. Null when the run makes no claim, which is always so for a pilot and an unfinished run.",
+      "description": "The three primary claims, each against the blind arm. Null when the run makes no claim, which is always so for a pilot and an unfinished run.",
       "type": ["object", "null"],
       "additionalProperties": false,
-      "required": ["speed", "tokens", "quality_all", "quality_inside"],
+      "required": ["speed", "tokens", "gap_rate"],
       "properties": {
         "speed": {"description": "Added time, as a ratio to the blind arm.", "$ref": "#/$defs/claim"},
         "tokens": {"description": "Added uncached tokens, as a ratio to the blind arm.", "$ref": "#/$defs/claim"},
-        "quality_all": {"description": "Share of all planted problems missed, minus the blind arm's.", "$ref": "#/$defs/claim"},
-        "quality_inside": {"description": "The same, over the problems inside coach's documented rules.", "$ref": "#/$defs/claim"}
+        "gap_rate": {
+          "description": "The share of planted problems missed, minus the blind arm's, with problems inside and outside coach's rules weighted equally.",
+          "$ref": "#/$defs/claim"
+        }
       }
     }
   },
@@ -124,24 +129,26 @@
       "properties": {"unknown": {"description": "Why, in snake_case, such as killed or not_reported.", "type": "string", "pattern": "^[a-z][a-z0-9_]*$"}}
     },
     "count": {"anyOf": [{"type": "integer", "minimum": 0}, {"$ref": "#/$defs/unknown"}]},
-    "number": {"anyOf": [{"type": "number"}, {"$ref": "#/$defs/unknown"}]},
     "claim": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["verdict", "label", "estimate", "low", "high", "withheld_by"],
+      "required": ["label", "estimate", "low", "high", "low_95", "high_95", "disagreeing_checks"],
       "properties": {
-        "verdict": {"description": "As design section 9 defines it.", "enum": ["supported", "refuted", "inconclusive"]},
         "label": {
-          "description": "How a claim was refuted, or that a second look and not coach explains a supported one.",
-          "enum": [null, "worse", "no_better", "better_by_less_than_matters", "by_a_second_look"]
+          "description": "supported: the corrected interval lies wholly on coach's side. refuted: wholly on the blind review's. inconclusive_too_close: it includes no difference. inconclusive_checks_disagree: a check gives another label.",
+          "enum": ["supported", "refuted", "inconclusive_too_close", "inconclusive_checks_disagree"]
         },
         "estimate": {"description": "The estimate.", "$ref": "#/$defs/number"},
-        "low": {"description": "The lower end of the interval that decided the verdict.", "$ref": "#/$defs/number"},
+        "low": {"description": "The lower end of the corrected interval, which decides the label.", "$ref": "#/$defs/number"},
         "high": {"description": "Its upper end.", "$ref": "#/$defs/number"},
-        "withheld_by": {"description": "The checks that made the claim inconclusive.", "type": "array", "items": {"$ref": "#/$defs/text"}}
+        "low_95": {"description": "The lower end of the plain 95% interval.", "$ref": "#/$defs/number"},
+        "high_95": {"description": "Its upper end.", "$ref": "#/$defs/number"},
+        "disagreeing_checks": {"description": "The checks that gave another label.", "type": "array", "items": {"$ref": "#/$defs/text"}}
       },
-      "if": {"properties": {"verdict": {"const": "refuted"}}},
-      "then": {"properties": {"label": {"enum": ["worse", "no_better", "better_by_less_than_matters"]}}}
-    }
+      "if": {"properties": {"label": {"const": "inconclusive_checks_disagree"}}},
+      "then": {"properties": {"disagreeing_checks": {"minItems": 1}}},
+      "else": {"properties": {"disagreeing_checks": {"maxItems": 0}}}
+    },
+    "number": {"type": "number"}
   }
 }

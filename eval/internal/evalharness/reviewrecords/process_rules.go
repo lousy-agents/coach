@@ -3,18 +3,24 @@ package reviewrecords
 import (
 	"errors"
 	"fmt"
+	"slices"
 )
 
 func checkProcess(process Process) []error {
 	var problems []error
-	if process.EndedAt.Before(process.StartedAt) {
-		problems = append(problems, errors.New("ended_at is before started_at"))
+	if err := checkTimes(process.StartedAt, process.EndedAt); err != nil {
+		problems = append(problems, err)
 	}
-	fresh := process.Role == "request_1" || process.Role == "review"
+	fresh := process.Role == "author" || process.Role == "review"
 	if fresh != (process.PromptCacheGapMS == nil) {
-		problems = append(problems, fmt.Errorf("prompt_cache_gap_ms: only request_1 and review start a fresh session and have none, and this is %s", process.Role))
+		problems = append(problems, fmt.Errorf("prompt_cache_gap_ms: only author and review start a fresh session and have none, and this is %s", process.Role))
 	}
+	var models []string
 	for i, usage := range process.Usage {
+		if slices.Contains(models, usage.Model) {
+			problems = append(problems, fmt.Errorf("usage[%d] counts model %s twice", i, usage.Model))
+		}
+		models = append(models, usage.Model)
 		if err := checkUsage(usage, fresh); err != nil {
 			problems = append(problems, fmt.Errorf("usage[%d]%w", i, err))
 		}

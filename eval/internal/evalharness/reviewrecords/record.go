@@ -4,23 +4,23 @@ import "time"
 
 // Record is the raw record of one author session or one arm of a block. raw_record.schema.json describes every field.
 type Record struct {
-	SchemaVersion string    `json:"schema_version"`
-	RunID         string    `json:"run_id"`
-	Phase         string    `json:"phase"`
-	Protocol      Protocol  `json:"protocol"`
-	BlockID       string    `json:"block_id"`
-	Step          string    `json:"step"`
-	Repeat        int       `json:"repeat"`
-	Attempt       int       `json:"attempt"`
-	Task          Task      `json:"task"`
-	Versions      Versions  `json:"versions"`
-	StartedAt     time.Time `json:"started_at"`
-	EndedAt       time.Time `json:"ended_at"`
-	Exit          Exit      `json:"exit"`
-	Processes     []Process `json:"processes"`
-	Trees         []Tree    `json:"trees"`
-	Findings      []Finding `json:"findings"`
-	Grades        Grades    `json:"grades"`
+	SchemaVersion string              `json:"schema_version"`
+	RunID         string              `json:"run_id"`
+	Phase         string              `json:"phase"`
+	Protocol      Protocol            `json:"protocol"`
+	BlockID       string              `json:"block_id"`
+	Step          string              `json:"step"`
+	Reviewer      *string             `json:"reviewer"`
+	Repeat        int                 `json:"repeat"`
+	Attempt       int                 `json:"attempt"`
+	Task          Task                `json:"task"`
+	Versions      Versions            `json:"versions"`
+	StartedAt     time.Time           `json:"started_at"`
+	EndedAt       time.Time           `json:"ended_at"`
+	Exit          Exit                `json:"exit"`
+	Processes     []Process           `json:"processes"`
+	Trees         []Tree              `json:"trees"`
+	Findings      Measured[[]Finding] `json:"findings"`
 }
 
 type Protocol struct {
@@ -31,7 +31,7 @@ type Protocol struct {
 type Task struct {
 	ID       string `json:"id"`
 	Language string `json:"language"`
-	Kind     string `json:"kind"`
+	Origin   string `json:"origin"`
 	Source   string `json:"source"`
 	SHA256   string `json:"sha256"`
 }
@@ -47,7 +47,6 @@ type Versions struct {
 	ImageSHA256      string            `json:"image_sha256"`
 	GeneratorVersion string            `json:"generator_version"`
 	Prompts          map[string]string `json:"prompts"`
-	Detectors        map[string]string `json:"detectors"`
 }
 
 type CoachBuild struct {
@@ -68,7 +67,8 @@ type Exit struct {
 	Code   Measured[int64] `json:"code"`
 }
 
-// PromptCacheGapMS is nil in a process that starts a fresh session.
+// PromptCacheGapMS is nil in a process that starts a fresh session. ExpectedHookRuns is a pointer so that a number
+// nobody set does not encode as zero.
 type Process struct {
 	Role             string           `json:"role"`
 	StartedAt        time.Time        `json:"started_at"`
@@ -78,7 +78,7 @@ type Process struct {
 	PromptCacheGapMS *Measured[int64] `json:"prompt_cache_gap_ms"`
 	Usage            []ModelUsage     `json:"usage"`
 	Calls            []Call           `json:"calls"`
-	ExpectedHookRuns int              `json:"expected_hook_runs"`
+	ExpectedHookRuns *int             `json:"expected_hook_runs"`
 	CoachRuns        []CoachRun       `json:"coach_runs"`
 }
 
@@ -122,19 +122,4 @@ type Tree struct {
 type Finding struct {
 	At   time.Time `json:"at"`
 	Text string    `json:"text"`
-}
-
-// Grades hold no match between findings and problems: matching reads the kept findings and can be repeated.
-type Grades struct {
-	Problems         []Problem       `json:"problems"`
-	RequestCompleted Measured[bool]  `json:"request_completed"`
-	NothingBroken    Measured[bool]  `json:"nothing_broken"`
-	NewProblems      Measured[int64] `json:"new_problems"`
-}
-
-type Problem struct {
-	ID         string                    `json:"id"`
-	Class      string                    `json:"class"`
-	CoachRules string                    `json:"coach_rules"`
-	Present    map[string]Measured[bool] `json:"present"`
 }

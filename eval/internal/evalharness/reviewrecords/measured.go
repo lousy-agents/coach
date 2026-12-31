@@ -5,21 +5,25 @@ import (
 	"errors"
 )
 
+type measurable interface {
+	int64 | bool | []Finding
+}
+
 // Measured is a measurement that is either known or unknown with a reason. Its zero value is neither and does not
 // encode, so a measurement nobody set cannot be read as zero.
-type Measured[T int64 | bool] struct {
+type Measured[T measurable] struct {
 	value  T
 	known  bool
 	reason string
 }
 
 // Known is a measurement that was taken.
-func Known[T int64 | bool](value T) Measured[T] {
+func Known[T measurable](value T) Measured[T] {
 	return Measured[T]{value: value, known: true}
 }
 
 // Unknown is a measurement that could not be taken, with the reason in snake_case, such as "killed".
-func Unknown[T int64 | bool](reason string) Measured[T] {
+func Unknown[T measurable](reason string) Measured[T] {
 	return Measured[T]{reason: reason}
 }
 
