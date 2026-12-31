@@ -14,12 +14,12 @@ index 0000000..724ac6d
 +});
 diff --git a/src/model/batches.ts b/src/model/batches.ts
 new file mode 100644
-index 0000000..eaddeb0
+index 0000000..d108ed1
 --- /dev/null
 +++ b/src/model/batches.ts
 @@ -0,0 +1,6 @@
 +// inBatches divides a list into lists of the size, in the same order. The last one can be shorter.
-+export function inBatches<T>(items: T[], size: number): T[][] {
++export function inBatches<T>(items: readonly T[], size: number): T[][] {
 +  const batches: T[][] = [];
 +  for (let start = 0; start < items.length; start += size) batches.push(items.slice(start, start + size));
 +  return batches;
@@ -41,21 +41,16 @@ index 0000000..3685c63
 +});
 diff --git a/src/model/edition.ts b/src/model/edition.ts
 new file mode 100644
-index 0000000..f0a7e09
+index 0000000..f40bd37
 --- /dev/null
 +++ b/src/model/edition.ts
-@@ -0,0 +1,12 @@
-+const PUBLISHED = /^(\d+)\.(\d+)$/;
+@@ -0,0 +1,7 @@
++const PUBLISHED = /^\d+\.\d+$/;
 +
 +// newest gives the newest edition that is published, or nothing when there is none.
-+export function newest(editions: readonly string[]): string | undefined {
-+  let best: { edition: string; major: number; minor: number } | undefined;
-+  for (const edition of editions) {
-+    const [, major, minor] = PUBLISHED.exec(edition)?.map(Number) ?? [];
-+    if (major === undefined || minor === undefined) continue;
-+    if (best === undefined || major > best.major || (major === best.major && minor > best.minor)) best = { edition, major, minor };
-+  }
-+  return best?.edition;
++export function newest(editions: string[]): string | undefined {
++  const oldestFirst = [...editions].sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
++  return oldestFirst.findLast((edition) => PUBLISHED.test(edition));
 +}
 diff --git a/src/stores/answers.test.ts b/src/stores/answers.test.ts
 new file mode 100644

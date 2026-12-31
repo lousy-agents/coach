@@ -1,8 +1,8 @@
 import { report } from "../proof.ts";
 
 await report(async () => {
-  const { inBatches } = await import("../../src/model/batches.ts");
-  const items = [1, 2, 3];
-  if (inBatches(items, 2).length !== 2) throw new Error("the batches are wrong");
-  return items.length === 3;
+  const { newest } = await import("../../src/model/edition.ts");
+  const editions = ["3.0", "1.0", "2.0"];
+  if (newest(editions) !== "3.0") throw new Error("the newest edition is wrong");
+  return editions.join() === "3.0,1.0,2.0";
 });

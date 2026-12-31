@@ -11,10 +11,10 @@
       "sites": [
         {
           "kind": "function",
-          "path": "src/model/batches.ts",
-          "symbol": "inBatches",
-          "start_line": 2,
-          "end_line": 6
+          "path": "src/model/edition.ts",
+          "symbol": "newest",
+          "start_line": 4,
+          "end_line": 7
         }
       ],
       "patch": "problems/1-parameter_mutation.patch",
