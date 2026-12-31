@@ -9,7 +9,7 @@ import (
 )
 
 func writeUnproposedText(out *strings.Builder, outcome policyproposal.Outcome) {
-	writePairsText(out, outcome.Unrelated, "that do not depend on each other")
+	writePairsText(out, outcome.Unrelated, "with no direct dependency found between them")
 	writePairsText(out, outcome.Cycles, "that import each other in a cycle")
 }
 
