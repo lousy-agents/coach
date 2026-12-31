@@ -234,6 +234,17 @@ var _ = Describe("what the analysis refuses", func() {
 		Expect(err).To(MatchError(ContainSubstring("graded another version")))
 	})
 
+	It("(R31) records of more than one version of what is under test", func() {
+		block := blockOf("go-002")
+		for step, each := range block {
+			each.record.Versions.Solver.Version = "2"
+			block[step] = each
+		}
+		save(dir, block)
+		_, err := recordedblocks.Load(dir, plan())
+		Expect(err).To(MatchError(ContainSubstring("pinned version changed")))
+	})
+
 	It("(R31) a record without grades", func() {
 		Expect(os.Remove(filepath.Join(dir, "go-001.author.1.1.grades.1.json"))).To(Succeed())
 		_, err := recordedblocks.Load(dir, plan())

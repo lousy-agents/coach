@@ -65,3 +65,9 @@ func (f *Findings) Count(mark string) {
 		f.Unconfirmed++
 	}
 }
+
+func (f *Findings) add(other Findings) {
+	f.Matched += other.Matched
+	f.PreExisting += other.PreExisting
+	f.Unconfirmed += other.Unconfirmed
+}
