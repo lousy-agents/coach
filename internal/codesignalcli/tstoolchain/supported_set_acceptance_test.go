@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -75,6 +76,7 @@ var _ = Describe("the compiler check follows the supported TypeScript set (TSV-2
 		},
 		Entry("a declaration that admits only the older version", "~7.0.2", "7.0.3", "7.0.2"),
 		Entry("a declaration that admits neither", "^5", "5.4.0", "7.1.2"),
+		Entry("a range too long to echo whole, which admits only the older version", "~7.0.2"+strings.Repeat(" || ^5", 20), "7.0.3", "7.0.2"),
 	)
 
 	It("reports a declaration that admits neither version as excluding Coach", func() {
