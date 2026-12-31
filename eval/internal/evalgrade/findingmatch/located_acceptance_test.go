@@ -27,7 +27,7 @@ var _ = Describe("carrying a site over to the tree that was reviewed", func() {
 		Entry("lines were added inside it", "one\ntwo\nfunc A {\n  a\n  new\n  b\n}\nthree\n", findingmatch.Span{Start: 3, End: 7}),
 		Entry("its body was replaced", "one\ntwo\nfunc A {\n  x\n}\nthree\n", findingmatch.Span{Start: 3, End: 5}),
 		Entry("its first line was changed", "one\ntwo\nfunc A(x) {\n  a\n  b\n}\nthree\n", findingmatch.Span{Start: 3, End: 6}),
-		Entry("lines were added right above its changed first line", "one\ntwo\nnew\nfunc A {\n  a\n  b\n}\nthree\n", findingmatch.Span{Start: 4, End: 7}),
+		Entry("lines were added right above it", "one\ntwo\nnew\nfunc A {\n  a\n  b\n}\nthree\n", findingmatch.Span{Start: 4, End: 7}),
 		Entry("lines were added below it", "one\ntwo\nfunc A {\n  a\n  b\n}\nnew\nthree\n", findingmatch.Span{Start: 3, End: 6}),
 	)
 
