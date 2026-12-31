@@ -154,7 +154,7 @@ func orderedPolicy(path string) string {
 
 func proofTestFindings(root string, class planted.Class) []evaldetect.Finding {
 	GinkgoHelper()
-	output, err := goInTree(root, "test", "./tests/planted/"+class.ID)
+	output, err := goInTree(root, "test", "./tests/planted/"+class.ID+"/...")
 	if err == nil {
 		return nil
 	}

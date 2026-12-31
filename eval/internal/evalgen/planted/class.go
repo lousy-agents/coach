@@ -43,7 +43,10 @@ func Classes() []Class {
 
 // Plant chooses a place in the tree by seed. The same tree and seed give the same bytes. A tree without a place gives
 // an error that matches ErrNoPlace, and the tree is never changed.
-func (c Class) Plant(tree map[string][]byte, seed int64) (Plant, error) {
+//
+// used holds the sites of the problems the task already has. The new problem shares no function with them, and its files
+// can be laid over theirs, whether or not the tree already holds them.
+func (c Class) Plant(tree map[string][]byte, seed int64, used ...evalmanifest.Site) (Plant, error) {
 	surveyed, err := surveyTree(tree)
 	if err != nil {
 		return Plant{}, fmt.Errorf("planted: %s: %w", c.ID, err)
