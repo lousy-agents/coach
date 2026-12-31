@@ -117,6 +117,8 @@ var _ = Describe("a tree with no place for a problem", func() {
 		Entry("a test inside the allowed package imports the caller", func() map[string][]byte { return lookupTree(callerIsImportedByTest) }),
 		Entry("the allowed function does more than hand the call on", func() map[string][]byte { return lookupTree(answerIsChanged) }),
 		Entry("the allowed package has a type of its own with the same name", func() map[string][]byte { return lookupTree(typeIsNotShared) }),
+		Entry("the allowed way skips the required layer through a package in no layer", func() map[string][]byte { return requiredWayTree("shared", "store") }),
+		Entry("the allowed way skips the required layer through the caller's own layer", func() map[string][]byte { return requiredWayTree("front/helper", "domain") }),
 		Entry("the function takes a parameter without a name", func() map[string][]byte { return lookupTree(parameterIsBlank) }),
 		Entry("every allowed way is forbidden too", func() map[string][]byte {
 			return editedPolicy(func(policy map[string]any) {
@@ -162,6 +164,12 @@ var _ = Describe("a tree with no place for a problem", func() {
 		Entry("the handler may not import the required layer", func() map[string][]byte { return editedPolicy(forbid("api", "service")) }),
 		Entry("the required layer may not import the layer in between", func() map[string][]byte { return editedPolicy(forbid("service", "domain")) }),
 	)
+
+	It("plants the forbidden import when the package in no layer, or in the caller's layer, leads through the required one", func() {
+		for _, helper := range []string{"shared", "front/helper"} {
+			plantIn("forbidden_import", requiredWayTree(helper, "middle"), 1)
+		}
+	})
 
 	It("plants the forbidden import in the tree that those rows change in one way each", func() {
 		tree := lookupTree(func(map[string][]byte) {})
@@ -238,4 +246,24 @@ func callerIsImportedByTest(tree map[string][]byte) {
 
 func answerIsChanged(tree map[string][]byte) {
 	tree["middle/middle.go"] = []byte("package middle\n\nimport \"example.com/small/store\"\n\ntype Row = store.Row\n\nfunc Find(key string) Row { return store.Find(key + \"!\") }\n")
+}
+
+// requiredWayTree is front, which has to go through middle, and a helper that leads from front to the store through one
+// other package or directly.
+func requiredWayTree(helper, through string) map[string][]byte {
+	hand := func(name, to string) []byte {
+		return []byte("package " + name + "\n\nimport \"example.com/small/" + to + "\"\n\nfunc Find(key string) string { return " + to + ".Find(key) }\n")
+	}
+	tree := map[string][]byte{
+		"go.mod": []byte(minimalModule),
+		plantedClassPolicyPath: []byte(`{"layers":[{"name":"front","prefixes":["front"]},{"name":"middle","prefixes":["middle"]},{"name":"domain","prefixes":["domain"]},{"name":"store","prefixes":["store"]}],` +
+			`"required_layer":"middle","forbidden_imports":[{"from":"front","to":"store"}]}`),
+		"front/front.go":    []byte("package front\n"),
+		helper + "/hand.go": hand(helper[strings.LastIndex(helper, "/")+1:], through),
+		"store/store.go":    []byte("package store\n\nfunc Find(key string) string { return key }\n"),
+	}
+	if through != "store" {
+		tree[through+"/hand.go"] = hand(through, "store")
+	}
+	return tree
 }
