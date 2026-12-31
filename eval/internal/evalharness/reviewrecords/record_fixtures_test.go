@@ -16,39 +16,34 @@ var (
 	known     = reviewrecords.Known[int64]
 )
 
-// parentOf is what each step continues, as design section 3 builds the arms.
-var parentOf = map[string]string{
-	"S0": "", "S1": "", "none": "S0", "blind": "S0", "coach_tool": "S0", "self_review": "S0",
-	"coach_hook": "S1", "coach_hook_then_blind": "S1", "coach_tool_then_blind": "coach_tool",
-}
-
+// rolesOf lists the processes of each step, as design section 3 builds the arms.
 var rolesOf = map[string][]string{
-	"S0": {"request_1", "request_2"}, "S1": {"request_1", "request_2"}, "none": {}, "coach_hook": {},
+	"author": {"request_1", "request_2"}, "author_with_hook": {"request_1", "request_2"}, "none": {}, "coach_hook": {},
 	"blind": {"review", "act"}, "coach_hook_then_blind": {"review", "act"}, "coach_tool_then_blind": {"review", "act"},
 	"coach_tool": {"review_and_act"}, "self_review": {"review_and_act"},
 }
 
 func tokens(input, cacheWrite, cacheRead, output int64) reviewrecords.Tokens {
 	return reviewrecords.Tokens{
-		Input: known(input), CacheWrite: known(cacheWrite), CacheWrite1h: known(cacheWrite),
+		UncachedInput: known(input), CacheWrite: known(cacheWrite), CacheWrite1h: known(cacheWrite),
 		CacheRead: known(cacheRead), Output: known(output),
 	}
 }
 
 func processFor(role string) reviewrecords.Process {
-	first := tokens(12, 340, 5600, 78)
+	total, none := tokens(12, 340, 5600, 78), tokens(0, 0, 0, 0)
 	process := reviewrecords.Process{
 		Role: role, StartedAt: startedAt, EndedAt: startedAt.Add(time.Minute),
-		Exit:         reviewrecords.Exit{Reason: "completed", Status: known(0)},
-		Turns:        known(1),
-		BuildCache:   reviewrecords.BuildCache{State: "warm", SHA256: hashA},
-		FirstRequest: first,
-		Usage:        []reviewrecords.ModelUsage{{Model: "model-x", Cumulative: first, Inherited: tokens(0, 0, 0, 0)}},
-		Calls:        []reviewrecords.Call{{At: startedAt, Model: "model-x", Agent: "main", Tokens: first}},
-		CoachRuns:    []reviewrecords.CoachRun{},
+		Exit:      reviewrecords.Exit{Reason: "completed", Code: known(0)},
+		Turns:     known(1),
+		Usage:     []reviewrecords.ModelUsage{{Model: "model-x", SessionTotal: total, BeforeProcess: none}},
+		Calls:     []reviewrecords.Call{{At: startedAt, Model: "model-x", Agent: "main", Tokens: total}},
+		CoachRuns: []reviewrecords.CoachRun{},
 	}
 	if role != "request_1" && role != "review" {
-		process.Continues = &reviewrecords.Continuation{Step: "S0", Attempt: 1, GapMS: known(61000)}
+		gap := known(61000)
+		process.PromptCacheGapMS = &gap
+		process.Usage[0].BeforeProcess = tokens(5, 200, 1000, 40)
 	}
 	return process
 }
@@ -58,9 +53,9 @@ func recordFor(step string) reviewrecords.Record {
 	record := reviewrecords.Record{
 		SchemaVersion: "1", RunID: "review-1", Phase: "pilot",
 		Protocol: reviewrecords.Protocol{ID: "coach-vs-blind-review", SHA256: hashA},
-		BlockID:  "go-007", Step: step, Attempt: 1,
-		Task: reviewrecords.Task{ID: "task-7", Language: "go", Kind: "generated", Cluster: "program-7", SHA256: hashA},
-		Pins: reviewrecords.Pins{
+		BlockID:  "go-007", Step: step, Repeat: 1, Attempt: 1,
+		Task: reviewrecords.Task{ID: "task-7", Language: "go", Kind: "generated", Source: "program-7", SHA256: hashA},
+		Versions: reviewrecords.Versions{
 			Coach:            reviewrecords.CoachBuild{Version: "v0.18.0", Commit: strings.Repeat("9", 40), BinarySHA256: hashA},
 			HookScriptSHA256: hashA, TypeScript: "7.0.2", GeneratorVersion: "1", Isolation: "docker_sandbox", ImageSHA256: hashA,
 			Solver:    reviewrecords.Solver{Name: "claude-code", Version: "2.1.332", Model: "model-x", Effort: "high"},
@@ -68,20 +63,17 @@ func recordFor(step string) reviewrecords.Record {
 			Detectors: map[string]string{"gocognit": "v1.3.0"},
 		},
 		StartedAt: startedAt, EndedAt: startedAt.Add(time.Hour),
-		Exit:      reviewrecords.Exit{Reason: "completed", Status: known(0)},
+		Exit:      reviewrecords.Exit{Reason: "completed", Code: known(0)},
 		Processes: []reviewrecords.Process{},
 		Trees:     []reviewrecords.Tree{{At: "end", SHA256: hashA, Diff: "+func Total() int { return 0 }\n"}},
 		Findings:  []reviewrecords.Finding{},
 		Grades: reviewrecords.Grades{
 			Problems: []reviewrecords.Problem{{
-				ID: "p1", Class: "dropped_error", Side: "outside",
+				ID: "p1", Class: "dropped_error", CoachRules: "outside",
 				Present: map[string]reviewrecords.Measured[bool]{"end": reviewrecords.Known(true)},
 			}},
 			RequestCompleted: reviewrecords.Known(true), NothingBroken: reviewrecords.Known(false), NewProblems: known(0),
 		},
-	}
-	if parent := parentOf[step]; parent != "" {
-		record.Parent = &reviewrecords.Parent{Step: parent, Attempt: 1, SnapshotSHA256: hashA}
 	}
 	for _, role := range rolesOf[step] {
 		record.Processes = append(record.Processes, processFor(role))

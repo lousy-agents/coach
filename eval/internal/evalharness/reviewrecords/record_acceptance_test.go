@@ -20,7 +20,7 @@ var _ = Describe("a raw record of the review study", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(decoded).To(Equal(record))
 	},
-		Entry("S0", "S0"), Entry("S1", "S1"), Entry("none", "none"), Entry("blind", "blind"),
+		Entry("author", "author"), Entry("author_with_hook", "author_with_hook"), Entry("none", "none"), Entry("blind", "blind"),
 		Entry("coach_hook", "coach_hook"), Entry("coach_hook_then_blind", "coach_hook_then_blind"),
 		Entry("coach_tool", "coach_tool"), Entry("coach_tool_then_blind", "coach_tool_then_blind"),
 		Entry("self_review", "self_review"),
@@ -31,45 +31,42 @@ var _ = Describe("a raw record of the review study", func() {
 
 		Expect(err).To(MatchError(ContainSubstring(place)))
 	},
-		Entry("an unknown key", "S0", func(d document) { d["account"] = "x" }, "account"),
+		Entry("an unknown key", "author", func(d document) { d["account"] = "x" }, "account"),
 		Entry("an arm the study does not have", "none", func(d document) { d["step"] = "generic_review" }, "step"),
-		Entry("cached reads left out of a token count", "S0", func(d document) {
-			delete(at(d, "processes", 0, "usage", 0, "cumulative"), "cache_read")
+		Entry("no repeat number", "none", func(d document) { delete(d, "repeat") }, "repeat"),
+		Entry("a repeat number below one", "none", func(d document) { d["repeat"] = 0 }, "repeat"),
+		Entry("cached reads left out of a token count", "author", func(d document) {
+			delete(at(d, "processes", 0, "usage", 0, "session_total"), "cache_read")
 		}, "cache_read"),
-		Entry("a null measurement", "S0", func(d document) {
-			at(d, "processes", 0, "usage", 0, "cumulative")["output"] = nil
+		Entry("a null measurement", "author", func(d document) {
+			at(d, "processes", 0, "usage", 0, "session_total")["output"] = nil
 		}, "output"),
-		Entry("a negative measurement", "S0", func(d document) { at(d, "processes", 0)["turns"] = -1 }, "turns"),
-		Entry("no usage at all, which would add up to zero", "S0", func(d document) {
+		Entry("a negative measurement", "author", func(d document) { at(d, "processes", 0)["turns"] = -1 }, "turns"),
+		Entry("no usage at all, which would add up to zero", "author", func(d document) {
 			at(d, "processes", 0)["usage"] = []any{}
 		}, "usage"),
-		Entry("an arm built from the wrong session", "blind", func(d document) { at(d, "parent")["step"] = "S1" }, "parent"),
-		Entry("an arm without its parent", "blind", func(d document) { d["parent"] = nil }, "parent"),
-		Entry("an author session with a parent", "S0", func(d document) {
-			d["parent"] = document{"step": "S1", "attempt": 1, "snapshot_sha256": hashA}
-		}, "parent"),
 		Entry("a finished arm that ran nothing", "blind", func(d document) { d["processes"] = []any{} }, "processes"),
 		Entry("a baseline arm that ran something", "none", func(d document) {
 			var other document
-			Expect(json.Unmarshal(edited("S0", func(document) {}), &other)).To(Succeed())
+			Expect(json.Unmarshal(edited("author", func(document) {}), &other)).To(Succeed())
 			d["processes"] = other["processes"]
 		}, "processes"),
 		Entry("a blind reviewer that continues a session", "blind", func(d document) {
-			at(d, "processes", 0)["continues"] = at(d, "processes", 1)["continues"]
-		}, "processes[0].continues"),
+			at(d, "processes", 0)["prompt_cache_gap_ms"] = 61000
+		}, "processes[0].prompt_cache_gap_ms"),
 		Entry("an act turn that continues nothing", "blind", func(d document) {
-			at(d, "processes", 1)["continues"] = nil
-		}, "processes[1].continues"),
-		Entry("a fresh process with inherited tokens", "blind", func(d document) {
-			at(d, "processes", 0, "usage", 0, "inherited")["input"] = 1
-		}, "processes[0].usage[0].inherited"),
-		Entry("a session total below what it inherited", "blind", func(d document) {
-			at(d, "processes", 1, "usage", 0, "inherited")["cache_read"] = 5601
+			at(d, "processes", 1)["prompt_cache_gap_ms"] = nil
+		}, "processes[1].prompt_cache_gap_ms"),
+		Entry("a fresh process with earlier tokens", "blind", func(d document) {
+			at(d, "processes", 0, "usage", 0, "before_process")["uncached_input"] = 1
+		}, "processes[0].usage[0].before_process"),
+		Entry("a session total below what it was before the process", "blind", func(d document) {
+			at(d, "processes", 1, "usage", 0, "before_process")["cache_read"] = 5601
 		}, "processes[1].usage[0]"),
-		Entry("more one-hour cache writes than cache writes", "S0", func(d document) {
-			at(d, "processes", 0, "usage", 0, "cumulative")["cache_write_1h"] = 341
+		Entry("more one-hour cache writes than cache writes", "author", func(d document) {
+			at(d, "processes", 0, "usage", 0, "session_total")["cache_write_1h"] = 341
 		}, "cache_write_1h"),
-		Entry("a process that ends before it starts", "S0", func(d document) {
+		Entry("a process that ends before it starts", "author", func(d document) {
 			at(d, "processes", 0)["ended_at"] = "2027-02-01T08:59:59Z"
 		}, "processes[0].ended_at"),
 		Entry("a record that ends before it starts", "none", func(d document) {
@@ -106,23 +103,23 @@ var _ = Describe("a raw record of the review study", func() {
 	})
 
 	It("records an unknown measurement as unknown with its reason, never as a number (R16)", func() {
-		record := recordFor("S0")
-		record.Processes[1].Usage[0].Cumulative.Output = reviewrecords.Unknown[int64]("killed")
+		record := recordFor("author")
+		record.Processes[1].Usage[0].SessionTotal.Output = reviewrecords.Unknown[int64]("killed")
 
 		data, err := reviewrecords.Encode(record)
 		Expect(err).NotTo(HaveOccurred())
 		var doc document
 		Expect(json.Unmarshal(data, &doc)).To(Succeed())
-		Expect(at(doc, "processes", 1, "usage", 0, "cumulative")["output"]).To(Equal(document{"unknown": "killed"}))
+		Expect(at(doc, "processes", 1, "usage", 0, "session_total")["output"]).To(Equal(document{"unknown": "killed"}))
 
 		decoded, err := reviewrecords.Decode(data)
 		Expect(err).NotTo(HaveOccurred())
-		_, isKnown := decoded.Processes[1].Usage[0].Cumulative.Output.Value()
+		_, isKnown := decoded.Processes[1].Usage[0].SessionTotal.Output.Value()
 		Expect(isKnown).To(BeFalse())
 	})
 
 	It("refuses a measurement that was never set, instead of writing zero (R16)", func() {
-		record := recordFor("S0")
+		record := recordFor("author")
 		record.Processes[0].Turns = reviewrecords.Measured[int64]{}
 
 		_, err := reviewrecords.Encode(record)
@@ -131,51 +128,29 @@ var _ = Describe("a raw record of the review study", func() {
 	})
 })
 
-var _ = Describe("the cache facts in a raw record", func() {
-	It("hold the prompt-cache gap, the first request's cache split and the build-cache state (R38)", func() {
+var _ = Describe("the prompt-cache gap in a raw record", func() {
+	It("is the time since the continued session's last model call (R38)", func() {
 		var doc document
 		Expect(json.Unmarshal(edited("blind", func(document) {}), &doc)).To(Succeed())
 
-		act := at(doc, "processes", 1)
-		Expect(at(act, "continues")["gap_ms"]).To(BeEquivalentTo(61000))
-		Expect(at(act, "first_request")).To(And(
-			HaveKeyWithValue("input", BeEquivalentTo(12)),
-			HaveKeyWithValue("cache_write", BeEquivalentTo(340)),
-			HaveKeyWithValue("cache_read", BeEquivalentTo(5600)),
-		))
-		Expect(at(act, "build_cache")).To(Equal(document{"state": "warm", "sha256": hashA}))
+		Expect(at(doc, "processes", 0)).To(HaveKeyWithValue("prompt_cache_gap_ms", BeNil()))
+		Expect(at(doc, "processes", 1)).To(HaveKeyWithValue("prompt_cache_gap_ms", BeEquivalentTo(61000)))
 	})
 
-	DescribeTable("cannot be left out or contradict the calls (R38)", func(edit func(document), place string) {
-		_, err := reviewrecords.Decode(edited("blind", func(d document) { edit(at(d, "processes", 1)) }))
+	It("cannot be left out (R38)", func() {
+		_, err := reviewrecords.Decode(edited("blind", func(d document) { delete(at(d, "processes", 1), "prompt_cache_gap_ms") }))
 
-		Expect(err).To(MatchError(ContainSubstring(place)))
-	},
-		Entry("the gap", func(p document) { delete(at(p, "continues"), "gap_ms") }, "gap_ms"),
-		Entry("the first request", func(p document) { delete(p, "first_request") }, "first_request"),
-		Entry("the build cache", func(p document) { delete(p, "build_cache") }, "build_cache"),
-		Entry("a build-cache state outside warm, cold and unknown", func(p document) {
-			at(p, "build_cache")["state"] = "lukewarm"
-		}, "build_cache"),
-		Entry("a warm build cache without the hash that shows arms had equal ones", func(p document) {
-			delete(at(p, "build_cache"), "sha256")
-		}, "build_cache"),
-		Entry("a first request that is not the first call", func(p document) {
-			at(p, "first_request")["cache_read"] = 1
-		}, "processes[1].first_request"),
-	)
+		Expect(err).To(MatchError(ContainSubstring("prompt_cache_gap_ms")))
+	})
 
 	It("can be unknown (R38)", func() {
 		record := recordFor("blind")
-		act := &record.Processes[1]
 		unknown := reviewrecords.Unknown[int64]("not_reported")
-		act.Continues.GapMS = unknown
-		act.FirstRequest = reviewrecords.Tokens{Input: unknown, CacheWrite: unknown, CacheWrite1h: unknown, CacheRead: unknown, Output: unknown}
-		act.Calls = []reviewrecords.Call{}
-		act.BuildCache = reviewrecords.BuildCache{State: "unknown"}
+		record.Processes[1].PromptCacheGapMS = &unknown
 
-		_, err := reviewrecords.Encode(record)
-
+		data, err := reviewrecords.Encode(record)
 		Expect(err).NotTo(HaveOccurred())
+
+		Expect(reviewrecords.Decode(data)).To(Equal(record))
 	})
 })

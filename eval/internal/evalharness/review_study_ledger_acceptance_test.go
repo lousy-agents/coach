@@ -32,7 +32,7 @@ func reviewStudyLine() map[string]any {
 			"blocks":    map[string]any{"planned": 1, "finished": 1},
 			"arms": []any{map[string]any{
 				"arm": "blind", "trials": 1, "excluded": map[string]any{"usage_limit": 1}, "added_ms": 1000,
-				"tokens": map[string]any{"input": 1, "cache_write": 2, "cache_read": 3, "output": map[string]any{"unknown": "killed"}},
+				"tokens": map[string]any{"uncached_input": 1, "cache_write": 2, "cache_read": 3, "output": map[string]any{"unknown": "killed"}},
 			}},
 			"claims": map[string]any{
 				"speed": claim("supported"), "tokens": claim("inconclusive"), "quality_all": refuted, "quality_inside": claim("supported"),
