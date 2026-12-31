@@ -12,24 +12,43 @@ Coach is for Go and TypeScript developers, and for the coding agents that work f
 
 Coach needs `git` 2.43 or later on your `PATH`.
 
-1. Install [mise](https://mise.jdx.dev/) if you do not have it. `curl https://mise.run | sh` puts it in `~/.local/bin`.
-2. Install Coach. Replace `<version>` with a release tag from the [releases page](https://github.com/lousy-agents/coach/releases), such as `v0.15.0`:
+```sh
+npm install -g @lousy-agents/coach
+```
 
-	```sh
-	mise use -g github:lousy-agents/coach@<version>
-	```
+This way of installing needs Node 24 or later, and `coach` needs Node each time it runs. A [TypeScript project scan](#typescript-projects) needs Node 24 or 26. Check the install with `coach --version`.
 
-	This command changes your global mise config. Give the version. Without it, mise installs the newest release it allows, which can be older than the newest release while mise's `minimum_release_age` holds a new one back.
+To give everyone on a project the same version, add Coach to its dev dependencies and commit the lockfile. Then run it as `npx @lousy-agents/coach`, or as `coach` in a `package.json` script:
 
-3. Put mise on your shell's `PATH`. For bash:
+```sh
+npm install -D @lousy-agents/coach
+```
 
-	```sh
-	echo 'eval "$(~/.local/bin/mise activate bash)"' >> ~/.bashrc && eval "$(~/.local/bin/mise activate bash)"
-	```
+To try Coach without installing it, run this from the root of a Git repository:
 
-4. Check the install with `coach --version`. It prints the release tag.
+```sh
+npx @lousy-agents/coach codesignal --baseline --top 10
+```
 
-[Install](./docs/cli-codesignal.md#install) in the CLI contract covers other shells, release archives, signed archives, and building from source.
+Use the full name. The npm package named only `coach` is an unrelated project.
+
+### Install without Node
+
+With [mise](https://mise.jdx.dev/), name a tag from the [releases page](https://github.com/lousy-agents/coach/releases). This changes your global mise config:
+
+```sh
+mise use -g github:lousy-agents/coach@v0.18.0
+```
+
+With Go 1.26.7 or later:
+
+```sh
+go install github.com/lousy-agents/coach/cmd/coach@latest
+```
+
+You can also download a [signed archive](./docs/cli-codesignal.md#signed-archive-without-mise).
+
+[Install](./docs/cli-codesignal.md#install) in the CLI contract covers `PATH` for mise and Go, company npm mirrors, and what to do when an install fails.
 
 ## First run
 
@@ -38,6 +57,8 @@ From the root of a Git repository, run:
 ```sh
 coach codesignal --baseline --top 10
 ```
+
+If you run Coach through npx or as a dev dependency, write `npx @lousy-agents/coach` in place of `coach`, here and in the commands below.
 
 A coding agent that runs a scan adds `--no-interactive --format json --fail-on-incomplete-coverage`, and reads the JSON fields that [For coding agents](./docs/cli-codesignal.md#for-coding-agents) lists.
 
@@ -132,7 +153,7 @@ A hook script runs the review each time your coding agent finishes a turn. When 
 
 The hook needs Coach v0.15.0 or later, the first release whose script checks TypeScript as described below. Releases before v0.14.0 have no `### The check` section, so the extraction command below writes an empty script.
 
-1. Save the script as `scripts/coach-self-review.sh`. Copy the `sh` block under [The check](./docs/cli-codesignal.md#the-check), or extract it from the CLI contract of your release. Replace `<version>` with the tag you passed to `mise use`:
+1. Save the script as `scripts/coach-self-review.sh`. Copy the `sh` block under [The check](./docs/cli-codesignal.md#the-check), or extract it from the CLI contract of your release. Replace `<version>` with the tag of your release: `v` and the version that `coach --version` prints, such as `v0.18.0`:
 
 	```sh
 	mkdir -p scripts && curl -fsSL https://raw.githubusercontent.com/lousy-agents/coach/<version>/docs/cli-codesignal.md | awk '/^### The check$/{f=1} f&&/^```sh$/{p=1;next} p&&/^```$/{exit} p' > scripts/coach-self-review.sh && head -n 1 scripts/coach-self-review.sh | grep -qx '#!/bin/sh' || echo 'coach self-review: extraction failed; check <version>' >&2
@@ -144,7 +165,12 @@ The hook needs Coach v0.15.0 or later, the first release whose script checks Typ
 
 2. Commit the script and your policy. While the policy on disk differs from the committed policy, the hook reports the review as not clean.
 3. Add the hook for your agent. The table names the file, and the snippets below give its content.
-4. Make sure the hook's shell finds `coach`. That shell reads no startup file such as `~/.bashrc`. With mise, start the hook command with `export PATH=\"$HOME/.local/share/mise/shims:$PATH\";`. Without mise, name each directory instead, for example `export PATH=\"/opt/coach/bin:/usr/local/go/bin:$PATH\";`. To find a directory, run `dirname "$(command -v coach)"`. A directory written this way is specific to one machine, so tell your team to change it. The quotes are escaped because the command sits inside a JSON string. Do not paste the value of your own `$PATH` into the file, because the file is committed.
+4. Make sure the hook's shell finds `coach`. That shell reads no startup file such as `~/.bashrc`, so start the hook command with an `export PATH=` line that fits your install. The quotes are escaped because the command sits inside a JSON string.
+	- With mise: `export PATH=\"$HOME/.local/share/mise/shims:$PATH\";`.
+	- With Coach as a dev dependency, name the project's `node_modules/.bin`, last, so that no dependency can replace `git`. For Claude Code: `export PATH=\"$PATH:${CLAUDE_PROJECT_DIR}/node_modules/.bin\";`. For Codex: `export PATH=\"$PATH:$(git rev-parse --show-toplevel)/node_modules/.bin\";`. For Copilot: `export PATH=\"$PATH:$PWD/node_modules/.bin\";`.
+	- Otherwise, name each directory, for example `export PATH=\"/opt/coach/bin:/usr/local/go/bin:$PATH\";`. To find the one for Coach, run `dirname "$(command -v coach)"`. If it prints `.`, `coach` is not on your `PATH`, so do not use that value.
+
+	After any npm install, the hook's shell also has to find `node`. If it does not, add the directory that `dirname "$(command -v node)"` prints. A directory written this way is specific to one machine, so tell your team to change it. Do not paste the value of your own `$PATH` into the file, because the file is committed.
 5. For a Go policy that sets `required_layer`, make sure the hook's shell also finds `go`. When mise installs `go`, the shims directory covers it. Otherwise, add the directory that holds `go` to the same `export PATH=` line.
 6. Test the hook. [Test the hook by hand](./docs/cli-codesignal.md#test-the-hook-by-hand) shows a clean run and a run that blocks.
 

@@ -21,7 +21,10 @@ body:
     attributes:
       label: How you installed coach
       options:
+        - npm (or pnpm, Yarn, Bun)
+        - npx, without installing
         - mise (github backend)
+        - go install
         - Release archive
         - Built from source
         - Other

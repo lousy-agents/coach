@@ -106,6 +106,10 @@ var _ = Describe("the README names the TypeScript versions and Node majors the t
 		Expect(readme).To(ContainSubstring("`coach codesignal --baseline --check-project --project-language typescript`"))
 	})
 
+	It("names the oldest Node that the npm package accepts", func() {
+		Expect(documentText("README.md")).To(ContainSubstring("This way of installing needs Node " + npmLauncherNodeMinimum() + " or later"))
+	})
+
 	It("names no TypeScript version and no Node major the toolchain does not accept, in every occurrence", func() {
 		readme := repositoryText("README.md")
 		supportedVersions := setOf(tstoolchain.SupportedTypescriptVersionsCopy())
@@ -117,7 +121,8 @@ var _ = Describe("the README names the TypeScript versions and Node majors the t
 			Expect(supportedVersions).To(HaveKey(match[1]), "the README names TypeScript %s, which the toolchain does not accept", match[1])
 		}
 
-		majors := nodeMajorsMention.FindAllStringSubmatch(readme, -1)
+		withoutLauncher := strings.Replace(readme, "This way of installing needs Node "+npmLauncherNodeMinimum()+" or later", "", 1)
+		majors := nodeMajorsMention.FindAllStringSubmatch(withoutLauncher, -1)
 		Expect(majors).NotTo(BeEmpty(), "the README names no Node major")
 		for _, match := range majors {
 			for _, major := range strings.Split(strings.ReplaceAll(match[1], " or ", " "), " ") {

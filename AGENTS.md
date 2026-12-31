@@ -13,7 +13,7 @@ Experimental AI coach for humans making software with agents. Analysis packages 
 - `pkg/projectmodel` — Go and TypeScript project graphs for project-mode analysis.
 - `pkg/githubingest` — optional GitHub App-authenticated repository reader (`ReadFile`, `ListFiles`) and installation-token seam (`CredentialResolver`) via the GitHub Contents API.
 - `js/semantics` — Node/TS bindings for `pkg/semantics` (`@lousy-agents/coach-semantics`, not published to npm), talking newline-delimited JSON to a Go binary over stdin/stdout.
-- `js/coach` — the launcher of the `@lousy-agents/coach` npm package and the scripts that pack release archives for npm (not published yet). `internal/npmpackages` holds its acceptance specs and, in `installtests`, the tests that install it with real package managers, and in `releasetests`, a rehearsal of its release to npm.
+- `js/coach` — the launcher of the `@lousy-agents/coach` npm package and the scripts that pack release archives for npm and publish them. `internal/npmpackages` holds its acceptance specs and, in `installtests`, the tests that install it with real package managers, and in `releasetests`, a rehearsal of its release to npm.
 
 **Dependency rule**: `pkg/semantics` shall not import `pkg/githubingest` (or `go-github`/`ghinstallation`), and `pkg/githubingest` shall not import `pkg/semantics` back. Keep it that way — this is what lets a consumer that only needs source analysis avoid pulling in a GitHub client.
 

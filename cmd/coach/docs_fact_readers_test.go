@@ -22,6 +22,7 @@ var (
 	typescriptVersionMention = regexp.MustCompile(`TypeScript (\d+\.\d+\.\d+)`)
 	expectedVersionMention   = regexp.MustCompile(`expected_version=(\d+\.\d+\.\d+)`)
 	nodeMajorsMention        = regexp.MustCompile(`Node (\d+(?: or \d+)*)`)
+	npmLauncherEngines       = regexp.MustCompile(`engines: \{ node: ">=(\d+)" \}`)
 	readmeAnchorLink         = regexp.MustCompile(`\]\(\.\./README\.md#([^)\s]+)\)`)
 	goSinkNameInSection      = regexp.MustCompile(`\(\*database/sql\.[A-Z][A-Za-z]*\)\.[A-Za-z]+`)
 	backtickedNameLiteral    = regexp.MustCompile("`([$A-Za-z]+)`")
@@ -123,6 +124,14 @@ func tsSinkMethodsListed(section string) []string {
 		methods = append(methods, match[1])
 	}
 	return methods
+}
+
+// npmLauncherNodeMinimum is the Node major in the engines field of the npm package.
+func npmLauncherNodeMinimum() string {
+	GinkgoHelper()
+	match := npmLauncherEngines.FindStringSubmatch(repositoryText("js/coach/scripts/manifests.mjs"))
+	Expect(match).NotTo(BeNil(), "the npm package's engines field is not where the spec expects it")
+	return match[1]
 }
 
 func setOf(names []string) map[string]bool {

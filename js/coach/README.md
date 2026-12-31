@@ -1,6 +1,6 @@
 # The npm packages of coach
 
-This folder turns the archives of a coach release into npm packages. The packages are not published yet.
+This folder turns the archives of a coach release into npm packages, which `.github/workflows/release.yml` publishes.
 
 | Package | Contents |
 | --- | --- |
