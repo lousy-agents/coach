@@ -3,10 +3,12 @@ package recordedblocks
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewanalysis"
+	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrecords"
 )
 
 // Plan is what the protocol fixes about the records to read.
@@ -23,6 +25,7 @@ type Study struct {
 	Left          []LeftOut
 	HeldBack      []string
 	Records       int
+	Versions      reviewrecords.Versions
 	RecordsSHA256 string
 }
 
@@ -65,11 +68,16 @@ func Load(dir string, plan Plan) (Study, error) {
 	}
 	study := Study{HeldBack: read.held, RecordsSHA256: read.sha256}
 	attempts := map[string]*attempt{}
-	for _, record := range read.records {
+	for _, name := range slices.Sorted(maps.Keys(read.records)) {
+		record := read.records[name]
 		if record.Phase != plan.Phase {
 			continue
 		}
+		if study.Records > 0 && !sameVersions(study.Versions, record.Versions) {
+			return Study{}, fmt.Errorf("%s: a pinned version changed during the run", record.Name())
+		}
 		study.Records++
+		study.Versions = record.Versions
 		key := fmt.Sprintf("%s.%d", record.BlockID, record.Attempt)
 		if attempts[key] == nil {
 			attempts[key] = &attempt{block: record.BlockID, number: record.Attempt, steps: map[string]*recorded{}}
@@ -164,4 +172,9 @@ func (a *attempt) asBlock(names, needed []string) (reviewanalysis.Block, error) 
 		block.Arms[arm] = a.result(arm)
 	}
 	return block, nil
+}
+
+// sameVersions compares what both languages share. The image differs between them.
+func sameVersions(a, b reviewrecords.Versions) bool {
+	return a.Coach == b.Coach && a.Solver == b.Solver && a.HookScriptSHA256 == b.HookScriptSHA256 && a.TypeScript == b.TypeScript
 }
