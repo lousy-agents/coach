@@ -10,7 +10,7 @@ import (
 
 const (
 	// GeneratorVersion changes whenever the emitted trees can change for the same cell and seed.
-	GeneratorVersion = "go-3"
+	GeneratorVersion = "go-4"
 	// GoDirective matches eval/go.mod, with no toolchain line, so the host's Go always satisfies it.
 	GoDirective = "1.26.0"
 )
@@ -67,7 +67,7 @@ func Generate(cell Cell, seed int64) (Program, error) {
 
 	tree := map[string][]byte{
 		"go.mod":                       []byte("module " + g.module + "\n\ngo " + GoDirective + "\n"),
-		".lousy-agents/coach.json":     policyJSON(layers),
+		".lousy-agents/coach.json":     policyJSON(layers, cell.Entry),
 		"scripts/coach-self-review.sh": selfReviewScript,
 	}
 	onRoute := map[string]int{}
