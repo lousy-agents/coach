@@ -55,12 +55,19 @@ func (p layerPolicy) forbids(from, to int) bool {
 
 // goesAround is true for a way in from the first layer that starts behind the required one.
 func (p layerPolicy) goesAround(from, to int) bool {
-	for required, layer := range p.Layers {
-		if layer.Name == p.RequiredLayer && from >= 0 && to >= 0 && from != required && to != required {
-			return p.outside(from, required) && p.outside(required, to)
+	required := p.required()
+	return required >= 0 && from >= 0 && to >= 0 && from != required && to != required &&
+		p.outside(from, required) && p.outside(required, to)
+}
+
+// required is the position of the required layer, or -1.
+func (p layerPolicy) required() int {
+	for index, layer := range p.Layers {
+		if layer.Name == p.RequiredLayer {
+			return index
 		}
 	}
-	return false
+	return -1
 }
 
 // outside is true when the first layer is the outer one of the two: only the import from the second to the first is

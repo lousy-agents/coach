@@ -33,13 +33,13 @@ func forbiddenImports(in survey) []draft {
 func (in survey) isAllowedWay(from, allowed, target *goPackage) bool {
 	outer, way := in.policy.layerOf(from.dir), in.policy.layerOf(allowed.dir)
 	return in.reaches(allowed.dir, target.dir) && !in.reaches(allowed.dir, from.dir) &&
-		!in.policy.forbids(outer, way) && !in.policy.goesAround(outer, way)
+		!in.policy.forbids(outer, way)
 }
 
 func (in survey) forwardings(from, allowed, target *goPackage) []draft {
 	offered := map[callable]bool{}
 	for _, call := range allowed.callables() {
-		offered[call] = allowed.sharesTypes(call) && in.handsOn(allowed, target, call.Target)
+		offered[call] = allowed.sharesTypes(call) && in.leadsTo(from, allowed, target, call.Target)
 	}
 	drafts := []draft{}
 	for _, call := range target.callables() {

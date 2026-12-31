@@ -3,21 +3,38 @@ package planted
 import (
 	"go/ast"
 	"path"
+	"slices"
 	"strconv"
 )
 
-// handsOn is true when the function only returns what the target's function of the same name returns for the same
-// arguments, directly or through other functions that do the same. The two versions of a problem then behave alike.
-func (in survey) handsOn(from, target *goPackage, name string) bool {
-	seen := map[*goPackage]bool{}
-	for from != target {
-		if from == nil || seen[from] {
+// leadsTo is true when the clean version may call the allowed package's function in place of the target's. The two
+// behave alike, and the way does not pass a layer behind the required one before the required one itself.
+func (in survey) leadsTo(from, allowed, target *goPackage, name string) bool {
+	outer := in.policy.layerOf(from.dir)
+	for _, pkg := range in.wayOf(allowed, target, name) {
+		layer := in.policy.layerOf(pkg.dir)
+		if layer >= 0 && layer == in.policy.required() || pkg == target && !in.policy.goesAround(outer, layer) {
+			return true
+		}
+		if in.policy.goesAround(outer, layer) {
 			return false
 		}
-		seen[from] = true
+	}
+	return false
+}
+
+// wayOf lists the packages from the first to the target, both included, when each function on the way only returns what
+// the next package's function of the same name returns for the same arguments. It is empty when there is no such way.
+func (in survey) wayOf(from, target *goPackage, name string) []*goPackage {
+	way := []*goPackage{}
+	for from != target {
+		if from == nil || slices.Contains(way, from) {
+			return nil
+		}
+		way = append(way, from)
 		from = in.nextHand(from, name)
 	}
-	return true
+	return append(way, target)
 }
 
 func (in survey) nextHand(pkg *goPackage, name string) *goPackage {
