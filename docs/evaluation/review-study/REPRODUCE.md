@@ -20,12 +20,12 @@ go -C eval build -o /tmp/coach-eval ./cmd/coach-eval
   --records eval/review-study/records \
   --protocol eval/protocol/coach-vs-blind-review.json \
   --posted eval/review-study/posted.json \
-  --raw-sha256 "$(cat eval/review-study/raw-records.sha256)" \
+  --raw-posted eval/review-study/raw-posted.json \
   --matcher-errors eval/review-study/matcher-errors.json > /tmp/analysis.json
 diff /tmp/analysis.json eval/review-study/analysis.json && echo "same numbers"
 ```
 
-Two files repeat what GitHub shows, so compare them with the comments themselves. `posted.json` has the address, the times and the fingerprint of the comment that announced the plan. `raw-records.sha256` has the fingerprint that was posted when the last run ended.
+Two files repeat what GitHub shows, so compare them with the comments themselves. `posted.json` has the address, the times and the fingerprint of the comment that announced the plan. `raw-posted.json` has the same for the comment with the fingerprint of the raw records, written when the last run had ended. `/tmp/coach-eval review-raw-hash --records eval/review-study/records` prints that fingerprint.
 
 The command refuses to print anything if:
 
@@ -46,7 +46,7 @@ To see the report page with your numbers:
 
 - **Missed share of a task.** The share missed among problems that Coach has rules for, and the share missed among the others, averaged. The table shows the mean over tasks.
 - **Added time and tokens.** What the review and the response to it added to the session. For the hook: everything from its first start to the end of the session. Tokens read from the cache are left out of the main number and shown beside it in the analysis.
-- **Range.** Student's t interval over tasks, at 98.3% because each comparison has three claims. [coverage.md](coverage.md) shows how often such ranges are right with so few tasks. Time and tokens use the logarithm of the ratio of means.
+- **Range.** Student's t interval over tasks, at 98.3% because each comparison has three claims. [interval-check.md](interval-check.md) shows how often such ranges are right with so few tasks. Time and tokens use the logarithm of the ratio of means.
 - **Verdict.** Only when the whole range is on one side, and the checks in [design.md](design.md#2-what-the-report-gives) agree.
 
 ## 2. Scan and grade again

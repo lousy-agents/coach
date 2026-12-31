@@ -123,7 +123,7 @@
       0.4,
       0.5
     ],
-    "settings": "tasks_per_language and arms may change until the protocol is frozen, and nothing else depends on their values"
+    "settings": "until the protocol is frozen, tasks per language can be reduced from the end of the seeded order, in one language or both, and a _then_blind arm can be left out"
   },
   "matching": {
     "primary": "place",
@@ -195,13 +195,21 @@
         "error_handling",
         "correctness"
       ]
+    },
+    "labels": {
+      "prompt": "label-findings",
+      "labellers": 2,
+      "counted": "findings on which both agree; the others are reported",
+      "wrong_match": "of the findings the program matched, the share that names no problem or another one",
+      "missed_match": "of the planted problems the program counts as missed, the share that a labelled finding names"
     }
   },
   "stopping_rule": "fixed number of tasks; no look at results by arm before the last block",
   "exclusions": [
     "a block stopped by a harness fault, the network or a usage limit starts again whole, at most twice, and is listed",
     "a block that never finishes is reported as unfinished and not replaced",
-    "a method's own failure (cap reached, no findings list, crash) is an outcome: unreported problems are gaps, and time and tokens count as measured",
+    "a block with a step that has no record or no published grades is left out whole and listed",
+    "a method's own failure (cap reached, no findings list, crash, a hook that did not run) is an outcome: unreported problems are gaps, and time and tokens count as measured; those of a hook that did not run are unknown",
     "a task whose token count was lost is left out of the token claim and listed; nothing is filled in",
     "a run with an integrity flag counts, and is listed"
   ],
@@ -381,7 +389,7 @@
     "family": "the three claims of one experiment",
     "corrected_level": "1 - 0.05/3",
     "descriptive_level": 0.95,
-    "coverage": "docs/evaluation/review-study/coverage.mjs, run again for the frozen number of tasks; the report gives the result",
+    "coverage": "docs/evaluation/review-study/interval-check.mjs, run again for the frozen number of tasks; the report gives the result",
     "least_spread": "gap rate: as if one task had differed by one planted problem; none for time and tokens"
   },
   "publication": {
@@ -392,12 +400,12 @@
       "answer keys"
     ],
     "marker_string": null,
-    "record_hashes_posted": "raw records after the last run and before grading, failed blocks included"
+    "record_hashes_posted": "raw records after the last run and before grading, failed blocks included; the analysis requires the comment"
   },
   "blind_reviewer": "the study's own published prompt",
   "checks": {
     "task_source": "the estimates for synthetic tasks and for real commits do not point in opposite directions, where a language has both",
-    "missing_measurements": "at most labels.most_left_out of the tasks have no measurement",
+    "missing_measurements": "at most labels.most_left_out of the finished tasks have no measurement; unfinished tasks are reported beside the results and are not counted here",
     "added_total_tokens": "the label is the same with tokens read from the cache included",
     "place_and_category": "the label is the same when a finding must also name the right kind of problem",
     "matcher_error": "the label is the same after correction for the measured matching errors",
