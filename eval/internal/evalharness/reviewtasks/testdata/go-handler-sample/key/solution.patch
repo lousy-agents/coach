@@ -1,0 +1,10 @@
+diff --git a/internal/api/api.go b/internal/api/api.go
+index 5ebb6d7..b07913d 100644
+--- a/internal/api/api.go
++++ b/internal/api/api.go
+@@ -1,4 +1,4 @@
+ package api
+ 
+ // Count is how many lines a page has.
+-func Count() int { return 0 }
++func Count() int { return 20 }
