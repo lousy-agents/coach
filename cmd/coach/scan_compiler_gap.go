@@ -9,6 +9,7 @@ import (
 	"github.com/lousy-agents/coach/internal/codesignalcli/terminal"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tssetup"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
+	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain/verifiedcompiler"
 )
 
 func wrapScanAnalysisError(err error, dir, revision string, policy policyref.Ref, stderr *os.File) error {
@@ -19,6 +20,10 @@ func wrapScanAnalysisError(err error, dir, revision string, policy policyref.Ref
 	var runtimeErr *tstoolchain.RuntimeUnresolvedError
 	if errors.As(err, &runtimeErr) {
 		return runtimeErr
+	}
+	var fetchErr *verifiedcompiler.FetchError
+	if errors.As(err, &fetchErr) {
+		return fetchErr
 	}
 	fmt.Fprintf(stderr, "coach codesignal: analysis failed: %s\n", err)
 	return nil

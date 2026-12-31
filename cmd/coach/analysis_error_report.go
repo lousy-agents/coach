@@ -10,6 +10,7 @@ import (
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectconfig"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tssetup"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
+	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain/verifiedcompiler"
 )
 
 // classifyAnalysisError never sees a project_backend_unavailable error --
@@ -75,6 +76,10 @@ func analysisErrorReportFor(err error, language string, policy policyref.Ref, ha
 	var runtimeErr *tstoolchain.RuntimeUnresolvedError
 	if errors.As(err, &runtimeErr) {
 		return classTwoReport(runtimeErr.RemediationLine(), nil, "coach codesignal: "+tstoolchain.ScanNodeRuntimeRemedy(runtimeErr.Policy))
+	}
+	var fetchErr *verifiedcompiler.FetchError
+	if errors.As(err, &fetchErr) {
+		return classTwoReport(fetchErr.Error(), nil, "")
 	}
 	var configErrWithReadiness *tssetup.ProjectConfigErrorWithReadiness
 	if errors.As(err, &configErrWithReadiness) {

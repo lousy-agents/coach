@@ -116,7 +116,7 @@ func PrepareTSRuntime(ctx context.Context, dir string, roots []string) (*tsRunti
 
 	verified, err := ensureVerifiedCompiler(ctx, compiler.Version, dir)
 	if err != nil {
-		return nil, func() {}, fmt.Errorf("coach: preparing TypeScript %s: %w", compiler.Version, err)
+		return nil, func() {}, err
 	}
 	compiler.Path, compiler.NativePackagePath = verified.CompilerDir, verified.NativeDir
 

@@ -1,25 +1,20 @@
-// Package verifiedcompiler fetches a supported TypeScript compiler from the
-// public npm registry into a coach-owned cache directory outside any
-// scanned repository, verifying every file against a pinned lockfile this
-// binary ships, and hands callers that cache copy instead of trusting
-// whatever bytes a scanned repository's own node_modules/typescript holds.
+// Package verifiedcompiler fetches a supported TypeScript compiler with the
+// caller's npm into a cache outside the scanned repository, and hands callers
+// that copy, so a repository's own node_modules is never run.
 //
-// Each supported version's pins/<version>/package.json and
-// package-lock.json are generated once with `npm install
-// --package-lock-only` against the real registry and checked with `npm
-// audit signatures` before being committed here (see
-// mise's typescript-pin-refresh task). `npm ci --ignore-scripts` then
-// refuses to materialize anything whose published integrity hash does not
-// match that lockfile -- that check, not a runtime registry call, is what
-// makes a tampered or substituted package fail closed.
+// Each pins/<version> directory holds a package.json and package-lock.json
+// whose registry signatures were checked with `npm audit signatures` when
+// they were added. `npm ci` refuses a tarball that does not match the
+// integrity the lockfile pins, whichever registry or mirror serves it.
 package verifiedcompiler
 
 import (
 	"context"
+	"crypto/sha256"
 	"embed"
-	"errors"
+	"encoding/hex"
 	"fmt"
-	"io/fs"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -31,180 +26,144 @@ import (
 //go:embed pins
 var pinsFS embed.FS
 
-// ErrUnsupportedVersion is returned when no pinned package.json/package-lock.json pair ships for the requested version.
-var ErrUnsupportedVersion = errors.New("coach: no pinned npm lockfile for this TypeScript version")
+// Notice receives the one line that says a download is starting.
+var Notice io.Writer = os.Stderr
 
-// ErrNPMNotFound is returned when no usable npm executable is on PATH,
-// or the only one found resolves inside the scanned repository (for
-// example its own node_modules/.bin, which a package-manager child
-// process's PATH can prepend) and is therefore never trusted.
-var ErrNPMNotFound = errors.New("coach: no npm executable on PATH outside the scanned repository")
+const fetchWallTime = 5 * time.Minute
 
-// ErrOffline is returned when nothing is cached yet for this version and the npm fetch could not reach a registry.
-var ErrOffline = errors.New("coach: TypeScript could not be fetched and nothing is cached for this version")
-
-// VerifyError wraps a failed npm ci/audit run with its captured output, trimmed to a bounded size.
-type VerifyError struct {
-	Version string
-	Stderr  string
-	Err     error
-}
-
-func (e *VerifyError) Error() string {
-	return fmt.Sprintf("coach: verifying TypeScript %s: %v: %s", e.Version, e.Err, e.Stderr)
-}
-
-func (e *VerifyError) Unwrap() error { return e.Err }
-
-const maxCapturedOutput = 4 << 10
-
-// Materialized is a verified TypeScript install outside any scanned repository: the compiler package directory and
-// its platform-native sibling directory, both to be used exactly as a project-origin candidate's would be.
+// Materialized is a fetched compiler package directory and its platform
+// package directory.
 type Materialized struct {
 	CompilerDir string
 	NativeDir   string
 }
 
-// npmPathResolver is a test seam.
-var npmPathResolver = exec.LookPath
+// FetchError is a compiler that could not be supplied. Message names one next
+// step.
+type FetchError struct {
+	Message string
+}
 
-// Ensure returns a verified, cached install of version, fetching and
-// verifying it with npm on first use. repositoryRoot is never read from
-// and is used only to refuse an npm resolved from inside it.
+func (e *FetchError) Error() string { return "typescript_fetch_failed: " + e.Message }
+
+func fetchFailed(format string, args ...any) error {
+	return &FetchError{Message: fmt.Sprintf(format, args...)}
+}
+
+// Ensure returns the cached install of version under cacheRoot, fetching it
+// on first use. Nothing under repositoryRoot is used to do so.
 func Ensure(ctx context.Context, version, repositoryRoot, cacheRoot string) (Materialized, error) {
-	pin, err := loadPin(version)
+	pinned, err := loadPin(version)
 	if err != nil {
 		return Materialized{}, err
 	}
-
-	versionDir := filepath.Join(cacheRoot, "typescript", version)
-	nativeName := nativePackageUnscopedName()
-	if materialized, ok := verifiedCacheHit(versionDir, version, nativeName); ok {
-		return materialized, nil
+	if !filepath.IsAbs(cacheRoot) || inside(repositoryRoot, cacheRoot) {
+		return Materialized{}, fetchFailed("the cache directory %q is inside the scanned repository or relative; set XDG_CACHE_HOME to a directory outside it, then rerun", cacheRoot)
 	}
 
-	npmPath, npmErr := resolveTrustedNPM(repositoryRoot)
-	if npmErr != nil {
-		return Materialized{}, npmErr
+	digest := sha256.Sum256(pinned.packageLockJSON)
+	installDir := filepath.Join(cacheRoot, "typescript", version+"-"+runtime.GOOS+"-"+runtime.GOARCH+"-"+hex.EncodeToString(digest[:8]))
+	if found, ok := installedAt(installDir, version); ok {
+		return found, nil
 	}
 
-	scratch, err := os.MkdirTemp("", "coach-ts-verify-*")
+	if err := os.MkdirAll(filepath.Dir(installDir), 0o700); err != nil {
+		return Materialized{}, fetchFailed("cannot create the cache directory %q; set XDG_CACHE_HOME to a writable directory, then rerun", filepath.Dir(installDir))
+	}
+	staging, err := os.MkdirTemp(filepath.Dir(installDir), "staging-")
 	if err != nil {
-		return Materialized{}, fmt.Errorf("coach: creating TypeScript verification scratch directory: %w", err)
+		return Materialized{}, fetchFailed("cannot write to %q; set XDG_CACHE_HOME to a writable directory, then rerun", filepath.Dir(installDir))
 	}
-	defer os.RemoveAll(scratch)
+	defer os.RemoveAll(staging)
 
-	if err := os.WriteFile(filepath.Join(scratch, "package.json"), pin.packageJSON, 0o644); err != nil {
-		return Materialized{}, fmt.Errorf("coach: writing pinned package.json: %w", err)
-	}
-	if err := os.WriteFile(filepath.Join(scratch, "package-lock.json"), pin.packageLockJSON, 0o644); err != nil {
-		return Materialized{}, fmt.Errorf("coach: writing pinned package-lock.json: %w", err)
-	}
-
-	if err := runNPM(ctx, npmPath, scratch, "ci", "--ignore-scripts", "--no-audit", "--no-fund"); err != nil {
-		if isOfflineNPMFailure(err) {
-			return Materialized{}, fmt.Errorf("%w: %w", ErrOffline, err)
-		}
+	if err := fetch(ctx, version, repositoryRoot, staging, pinned); err != nil {
 		return Materialized{}, err
 	}
-
-	installedVersion, exists, unreadable := readTypescriptVersionAt(filepath.Join(scratch, "node_modules", "typescript"))
-	if unreadable || !exists || installedVersion != version {
-		return Materialized{}, fmt.Errorf("coach: npm ci installed TypeScript %q, expected %q", installedVersion, version)
+	if _, ok := installedAt(staging, version); !ok {
+		return Materialized{}, fetchFailed("npm did not install TypeScript %s and its %s platform package; remove any npm setting that omits optional dependencies, then rerun", version, nativePackageUnscopedName())
 	}
 
-	if err := os.MkdirAll(filepath.Dir(versionDir), 0o755); err != nil {
-		return Materialized{}, fmt.Errorf("coach: preparing TypeScript verification cache directory: %w", err)
-	}
-	// Atomic from this process's point of view: a concurrent coach process
-	// verifying the same version races harmlessly, since both install from
-	// the identical pinned lockfile; whichever rename lands first wins and
-	// the loser's scratch directory is removed by its own defer.
-	if err := os.Rename(filepath.Join(scratch, "node_modules"), versionDir); err != nil {
-		if !os.IsExist(err) && !errors.Is(err, fs.ErrExist) {
-			if _, statErr := os.Stat(versionDir); statErr != nil {
-				return Materialized{}, fmt.Errorf("coach: caching verified TypeScript install: %w", err)
+	// A concurrent scan installs the same pinned bytes, so losing the rename
+	// to it is success. A directory left incomplete is replaced.
+	if err := os.Rename(staging, installDir); err != nil {
+		if _, ok := installedAt(installDir, version); !ok {
+			_ = os.RemoveAll(installDir)
+			if err := os.Rename(staging, installDir); err != nil {
+				return Materialized{}, fetchFailed("cannot store TypeScript in %q; remove that directory, then rerun", installDir)
 			}
 		}
 	}
-
-	materialized, ok := verifiedCacheHit(versionDir, version, nativeName)
+	found, ok := installedAt(installDir, version)
 	if !ok {
-		return Materialized{}, fmt.Errorf("coach: verified TypeScript install at %s is missing its native package %q after caching", versionDir, nativeName)
+		return Materialized{}, fetchFailed("the cached TypeScript in %q is incomplete; remove that directory, then rerun", installDir)
 	}
-	return materialized, nil
+	return found, nil
 }
 
-func verifiedCacheHit(versionDir, version, nativeName string) (Materialized, bool) {
-	compilerDir := filepath.Join(versionDir, "typescript")
-	installed, exists, unreadable := readTypescriptVersionAt(compilerDir)
-	if unreadable || !exists || installed != version {
-		return Materialized{}, false
+func fetch(ctx context.Context, version, repositoryRoot, staging string, pinned pin) error {
+	npm, ok := findHostNPM(repositoryRoot)
+	if !ok {
+		return fetchFailed("coach needs npm %s or later on PATH, outside the scanned repository, to fetch TypeScript %s; install it, then rerun", MinimumNPMVersion, version)
 	}
-	nativeDir := filepath.Join(versionDir, "@typescript", nativeName)
-	if info, err := os.Stat(nativeDir); err != nil || !info.IsDir() {
-		return Materialized{}, false
-	}
-	return Materialized{CompilerDir: compilerDir, NativeDir: nativeDir}, true
-}
-
-// resolveTrustedNPM finds npm on PATH and refuses one that resolves inside
-// repositoryRoot: a package-manager child process (`npm run ...`) can
-// prepend a repository's own node_modules/.bin to PATH, and an npm
-// executable under the scanned repository's control is exactly what this
-// package exists to never trust.
-func resolveTrustedNPM(repositoryRoot string) (string, error) {
-	path, err := npmPathResolver("npm")
-	if err != nil {
-		return "", fmt.Errorf("%w: %w", ErrNPMNotFound, err)
-	}
-	abs, err := filepath.Abs(path)
-	if err != nil {
-		return "", fmt.Errorf("%w: %w", ErrNPMNotFound, err)
-	}
-	if repositoryRoot != "" {
-		root, err := filepath.Abs(repositoryRoot)
-		if err == nil && (abs == root || strings.HasPrefix(abs, root+string(filepath.Separator))) {
-			return "", fmt.Errorf("%w: %s resolves inside the scanned repository", ErrNPMNotFound, abs)
+	for name, data := range map[string][]byte{"package.json": pinned.packageJSON, "package-lock.json": pinned.packageLockJSON} {
+		if err := os.WriteFile(filepath.Join(staging, name), data, 0o600); err != nil {
+			return fetchFailed("cannot write to %q: %v", staging, err)
 		}
 	}
-	return abs, nil
-}
+	found, err := npm.version(ctx, staging)
+	if err != nil {
+		return fetchFailed("%s --version failed (%v); repair that npm or put npm %s or later first on PATH, then rerun", npm.executable, err, MinimumNPMVersion)
+	}
+	if olderThanMinimum(found) {
+		return fetchFailed("npm %s on PATH is too old to fetch TypeScript %s; install npm %s or later, then rerun", found, version, MinimumNPMVersion)
+	}
 
-func runNPM(ctx context.Context, npmPath, dir string, args ...string) error {
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	fmt.Fprintf(Notice, "coach codesignal: downloading TypeScript %s with npm %s into coach's cache (first use only)\n", version, found)
+	ctx, cancel := context.WithTimeout(ctx, fetchWallTime)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, npmPath, args...)
-	cmd.Dir = dir
-	cmd.Env = os.Environ()
-	var stderr strings.Builder
-	cmd.Stderr = &stderr
+	cmd := exec.CommandContext(ctx, npm.executable, "ci",
+		"--ignore-scripts", "--no-audit", "--no-fund", "--include=optional", "--global=false",
+		"--workspaces=false", "--package-lock=true", "--dry-run=false",
+		"--fetch-retries=1", "--fetch-timeout=30000")
+	cmd.Dir = staging
+	cmd.Env = npm.environment()
+	cmd.WaitDelay = 5 * time.Second
+	output := &boundedOutput{}
+	cmd.Stdout, cmd.Stderr = output, output
 	if err := cmd.Run(); err != nil {
-		captured := stderr.String()
-		if len(captured) > maxCapturedOutput {
-			captured = captured[:maxCapturedOutput] + "..."
+		if strings.Contains(output.String(), "EINTEGRITY") {
+			return fetchFailed("the registry or mirror npm uses served something other than the published TypeScript %s (EINTEGRITY); point npm at a registry that serves the published package, then rerun", version)
 		}
-		return &VerifyError{Stderr: captured, Err: err}
+		return fetchFailed("npm could not fetch TypeScript %s (%s); check the network or your npm registry setting, then rerun", version, output.code(err))
 	}
 	return nil
 }
 
-func isOfflineNPMFailure(err error) bool {
-	var verifyErr *VerifyError
-	if !errors.As(err, &verifyErr) {
-		return false
+func installedAt(dir, version string) (Materialized, bool) {
+	modules := filepath.Join(dir, "node_modules")
+	found := Materialized{
+		CompilerDir: filepath.Join(modules, "typescript"),
+		NativeDir:   filepath.Join(modules, "@typescript", nativePackageUnscopedName()),
 	}
-	lower := strings.ToLower(verifyErr.Stderr)
-	for _, marker := range []string{"enotfound", "econnrefused", "etimedout", "network", "offline"} {
-		if strings.Contains(lower, marker) {
-			return true
-		}
+	installed, exists, unreadable := readTypescriptVersionAt(found.CompilerDir)
+	if unreadable || !exists || installed != version {
+		return Materialized{}, false
 	}
-	return false
+	if _, err := os.Stat(filepath.Join(found.NativeDir, "lib")); err != nil {
+		return Materialized{}, false
+	}
+	return found, true
 }
 
 func nativePackageUnscopedName() string {
-	return "typescript-" + runtime.GOOS + "-" + npmArch()
+	return "typescript-" + npmPlatform() + "-" + npmArch()
+}
+
+func npmPlatform() string {
+	if runtime.GOOS == "windows" {
+		return "win32"
+	}
+	return runtime.GOOS
 }
 
 func npmArch() string {
