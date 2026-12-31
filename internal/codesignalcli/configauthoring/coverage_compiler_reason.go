@@ -9,7 +9,17 @@ func compilerNotSetNote(check CompilerReadiness) string {
 	if check.Passed || !check.DeclarationExcludesSupported || check.DeclaredVersion == "" {
 		return ""
 	}
-	return "Coach cannot list this policy's files yet because the TypeScript compiler is not set up (this project declares " + check.DeclaredVersion + ", which cannot supply 7.0.2). You can approve this policy now. Its file coverage is checked on the next scan, which will tell you what to run first."
+	return "Coach cannot list this policy's files yet because the TypeScript compiler is not set up (this project declares " + check.DeclaredVersion + ", which cannot supply " + eitherOf(check.SupportedVersions) + "). You can approve this policy now. Its file coverage is checked on the next scan, which will tell you what to run first."
+}
+
+// eitherOf names the supported set as the scan's own wording does. The caller supplies the set, because it belongs to
+// readiness packages that this package does not import.
+func eitherOf(versions []string) string {
+	last := len(versions) - 1
+	if last <= 0 {
+		return strings.Join(versions, "")
+	}
+	return strings.Join(versions[:last], ", ") + " or " + versions[last]
 }
 
 func compilerUndeterminedReason(check CompilerReadiness) string {

@@ -10,7 +10,9 @@ import (
 )
 
 // unsupportedGlobalPin is the closing paragraph of every unsupported-TypeScript wording: what the pin is, and how to undo it.
-const unsupportedGlobalPin = "That is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes 7.0.2; undo with mise unuse -g npm:typescript." + miseInstallHint
+func unsupportedGlobalPin(version string) string {
+	return "That is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes " + version + "; undo with mise unuse -g npm:typescript." + miseInstallHint
+}
 
 const miseInstallHint = " If mise is not installed, install and activate it first: https://mise.jdx.dev/getting-started.html"
 
@@ -45,24 +47,33 @@ func MissingCompilerGuidance(declared, found string, reason manifestReason) stri
 }
 
 func declaredTypescriptGuidance(declared, clause string) string {
-	return "Coach analyses with TypeScript 7.0.2. This project declares " + escapedValue(declared) + " " + clause + ". To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\n" + unsupportedGlobalPin
+	version := TargetTypescriptVersion(declared)
+	return guidanceLead() + ". This project declares " + escapedValue(declared) + " " + clause + ". To scan it without changing the project, make " + version + " available through mise, with this command:\n  mise use -g npm:typescript@" + version + "\n" + unsupportedGlobalPin(version)
 }
 
-const (
-	undeclaredGuidanceHead = "Coach analyses with TypeScript 7.0.2; "
-	undeclaredGuidanceTail = ". To scan it without changing package.json, the lockfile or node_modules, run this command:\n  mise use -g npm:typescript@7.0.2\nThen rerun this scan. "
-)
+// guidanceLead opens both wordings, and is how a detail is recognized as one of them.
+func guidanceLead() string {
+	return "Coach analyses with TypeScript " + SupportedTypescriptPhrase()
+}
+
+func undeclaredGuidanceHead() string {
+	return guidanceLead() + "; "
+}
+
+func undeclaredGuidanceTail() string {
+	return ". To scan it without changing package.json, the lockfile or node_modules, run this command:\n  mise use -g npm:typescript@" + NewestSupportedTypescriptVersion() + "\nThen rerun this scan. "
+}
 
 func undeclaredTypescriptGuidance(reason manifestReason) string {
-	return undeclaredGuidanceHead + reason.lead() + undeclaredGuidanceTail + unsupportedGlobalPin
+	return undeclaredGuidanceHead() + reason.lead() + undeclaredGuidanceTail() + unsupportedGlobalPin(NewestSupportedTypescriptVersion())
 }
 
 // ManifestFaultOf is the clause of the undeclared wording that says the project's package.json could not be read or is absent,
 // or "" when the guidance is any other wording or the file was read and declares no TypeScript. A surface that replaces the
 // wording with its own route uses it to keep that route as true as the wording.
 func ManifestFaultOf(guidance string) string {
-	rest, ok := strings.CutPrefix(guidance, undeclaredGuidanceHead)
-	end := strings.LastIndex(rest, undeclaredGuidanceTail)
+	rest, ok := strings.CutPrefix(guidance, undeclaredGuidanceHead())
+	end := strings.LastIndex(rest, undeclaredGuidanceTail())
 	if !ok || end < 0 {
 		return ""
 	}
@@ -72,15 +83,15 @@ func ManifestFaultOf(guidance string) string {
 	return ""
 }
 
-// DeclarationExcludesSupportedTypescript reports whether a declared range can never admit the supported compiler. A
+// DeclarationExcludesSupportedTypescript reports whether a declared range can never admit a supported compiler. A
 // declaration the constraint parser cannot read keeps its own reasons rather than taking the wording.
 func DeclarationExcludesSupportedTypescript(declared string) bool {
 	constraint, err := semver.NewConstraint(declared)
 	if err != nil {
 		return false
 	}
-	supported, err := semver.NewVersion(NewestSupportedTypescriptVersion())
-	return err == nil && !constraint.Check(supported)
+	version, err := semver.NewVersion(TargetTypescriptVersion(declared))
+	return err == nil && !constraint.Check(version)
 }
 
 // CarriesUnsupportedGuidance is whether a readiness compiler check carries the unsupported-TypeScript wording: a version
@@ -109,7 +120,7 @@ func GuidanceOfResult(result *projectreadiness.Result) string {
 // IsUnsupportedTypescriptGuidance is whether a detail is the wording, so a caller can carry it without carrying any other
 // detail a missing compiler has.
 func IsUnsupportedTypescriptGuidance(detail string) bool {
-	return strings.HasPrefix(detail, "Coach analyses with TypeScript 7.0.2")
+	return strings.HasPrefix(detail, guidanceLead())
 }
 
 // escapedValue is a value the repository or its install supplies, escaped for the wording. A printable value is returned as

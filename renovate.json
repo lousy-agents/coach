@@ -124,6 +124,11 @@
             "allowedVersions": "<5"
         },
         {
+            "description": "Hold every TypeScript update for a person: coach loads only the exact versions it has been tested with (internal/codesignalcli/tstoolchain/supported_versions.go), so a new one is a code change",
+            "matchPackageNames": ["typescript"],
+            "automerge": false
+        },
+        {
             "description": "Never update the committed generator scaffolds: each is a generator's pinned output that scaffolds-check compares byte for byte (#1227). Kept last, because Renovate applies package rules in order",
             "matchFileNames": ["cmd/coach/testdata/scaffolds/**"],
             "enabled": false
