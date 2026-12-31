@@ -31,110 +31,74 @@
     "coach_hook",
     "coach_hook_then_blind",
     "coach_tool",
-    "coach_tool_then_blind",
-    "self_review"
+    "coach_tool_then_blind"
   ],
   "claims": {
     "speed": {
       "metric": "added_wall_seconds",
       "estimator": "ratio_of_means",
-      "smallest_effect": 0.75,
-      "requires": "the plain 95% interval for quality_all rules out a gap rate more than equal_quality_margin higher than blind",
-      "must_agree_with": {
-        "A1": [
-          "whole_session_difference"
-        ],
-        "A2": [
-          "whole_session_difference"
-        ]
-      }
+      "tasks": "all"
     },
     "tokens": {
       "metric": "added_uncached_tokens",
       "estimator": "ratio_of_means",
-      "smallest_effect": 0.75,
-      "requires": "the plain 95% interval for quality_all rules out a gap rate more than equal_quality_margin higher than blind",
-      "must_agree_with": {
-        "A1": [
-          "whole_session_difference"
-        ],
-        "A2": [
-          "whole_session_difference"
-        ]
-      },
-      "worse_of": [
-        "added_uncached_tokens",
+      "tasks": "all",
+      "must_agree": [
         "added_total_tokens"
       ]
     },
-    "quality_all": {
+    "gap_rate": {
       "metric": "gap_rate",
+      "estimator": "mean_of_paired_differences",
+      "tasks": "with planted problems",
       "weights": {
         "inside": 0.5,
         "outside": 0.5
       },
-      "estimator": "paired_difference",
-      "smallest_effect": -0.1,
-      "requires": [
-        "problems_left lower than blind by estimate"
-      ],
-      "withheld_both_ways_unless": [
-        "same verdict on place_and_category match",
-        "same verdict after correcting for each arm's matcher error",
-        "matcher gate passed"
+      "must_agree": [
+        "place_and_category match",
+        "corrected for matcher error",
+        "sign of the difference in problems_left"
       ]
-    },
-    "quality_inside": {
-      "metric": "gap_rate",
-      "weights": {
-        "inside": 1.0,
-        "outside": 0.0
-      },
-      "estimator": "paired_difference",
-      "smallest_effect": -0.1,
-      "requires": [
-        "problems_left lower than blind by estimate, inside problems only"
-      ],
-      "withheld_both_ways_unless": [
-        "same verdict on place_and_category match",
-        "same verdict after correcting for each arm's matcher error",
-        "matcher gate passed"
-      ],
-      "headline_label": "conformance"
     }
   },
-  "equal_quality_margin": 0.1,
-  "verdicts": {
-    "supported": "interval excludes no difference in Coach's favour, the estimate reaches the smallest effect, and the claim's requires hold",
-    "refuted": "interval excludes the smallest effect; labelled worse, no better, or better by less than matters",
-    "inconclusive": "neither",
-    "hypothesis": "supported if speed, tokens and quality_all are; refuted if any of them is refuted; otherwise inconclusive",
-    "credit_in_B": "reads 'supported, by a second look and not by Coach' unless coach_tool has a lower gap rate than self_review, 95% interval excluding zero"
-  },
   "alpha_two_sided": 0.05,
-  "multiplicity": "bonferroni over 16 tests, intervals at 1 - 0.05/16",
   "unit": "task",
-  "cluster": "generated program or real repository",
-  "intervals": {
-    "quality": "cluster-robust t, df = clusters - 2",
-    "cost": "fieller, cluster-robust"
-  },
   "sample": {
-    "tasks_with_problems_per_language": 132,
-    "control_tasks_per_language": 44,
+    "tasks_per_language": 50,
+    "tasks_with_problems_per_language": 40,
+    "planted_problems_per_task": {
+      "inside": 2,
+      "outside": 2,
+      "if_a_real_commit_has_too_few_functions": {
+        "inside": 1,
+        "outside": 1
+      }
+    },
     "generated_share": 0.5,
-    "max_commits_per_repository": 3,
-    "planned_gap_difference": 0.2,
-    "planned_variance": 0.25,
-    "power": 0.9,
-    "final_from": "pilot",
-    "design_effect": 1.1,
-    "planned_inside_difference": 0.3,
-    "planned_inside_variance": 0.5,
-    "planned_cost_ratio": 0.5,
-    "planned_cost_log_sd": 0.8,
-    "tasks_with_problems_share": 0.75,
-    "calculation": "docs/evaluation/review-study/sample-size.mjs"
+    "real_repositories_per_language": 5,
+    "max_commits_per_repository": 5,
+    "runs_per_arm": 1,
+    "repeated_tasks_per_language": 10,
+    "extra_runs_on_repeated_tasks": 2,
+    "repeated_arms": [
+      "none",
+      "blind",
+      "coach_hook",
+      "coach_tool"
+    ],
+    "calculation": "docs/evaluation/review-study/sample-size.mjs",
+    "planning": {
+      "problem_difference_variance": [
+        0.3,
+        0.5
+      ],
+      "correlation_within_task": [
+        0.1,
+        0.2
+      ],
+      "cost_log_sd": 0.8
+    }
   },
   "matching": {
     "primary": "place",
@@ -151,29 +115,17 @@
       "tests",
       "other"
     ],
-    "labelled_sample": {
-      "blind": 150,
-      "coach_tool": 150,
-      "coach_hook": 150
-    },
+    "labelled_sample": 100,
     "second": "place_and_category",
-    "min_lower_bound_sensitivity_specificity_on_real_findings": 0.8,
-    "constructed_test_findings_min": 200
+    "error": "reported, and the gap rates corrected for it"
   },
-  "fallback_order": [
-    "drop coach_hook_then_blind, then coach_tool_then_blind",
-    "one language, Go, at a detectable gap difference of 0.20",
-    "one language, Go, at a detectable gap difference of 0.25",
-    "32 blocks per language, estimates only, no claim can be supported"
-  ],
-  "stopping_rule": "fixed number of blocks; no look at results by arm before the last block",
+  "stopping_rule": "fixed number of tasks; no look at results by arm before the last block",
   "exclusions": [
-    "usage_limit_arm_discarded_and_rerun_from_parent_snapshot_and_listed",
-    "harness_error_rerun_once",
-    "arm_without_result_drops_block_from_that_comparison_and_is_listed"
+    "a broken block starts again from its beginning, at most twice, and is listed",
+    "a block that never finishes is reported as failed and not replaced"
   ],
   "pilot": {
-    "blocks_per_language": 12,
+    "tasks_per_language": 5,
     "tasks": "tuning only",
     "excluded_from_confirmatory": true
   },
@@ -206,15 +158,6 @@
     "tasks_sha256": null
   },
   "deviations": [],
-  "reachability": {
-    "interval_half_width": 0.14,
-    "hook_gap_rate_floor": 0.5,
-    "supported_in_A_needs_blind_gap_rate_at_least": 0.64,
-    "refuted_in_A_when_blind_gap_rate_below": 0.46,
-    "no_worse_needs_difference_above": -0.01,
-    "no_worse_reached_at_true_equality": 0.58,
-    "inside_half_width": 0.2
-  },
   "problem_classes": {
     "inside": {
       "go": [
@@ -235,100 +178,142 @@
       "dropped_error",
       "missing_validation_or_permission",
       "shared_state_or_missing_await",
-      "unreleased_resource",
-      "documented_gap"
+      "unreleased_resource"
     ],
     "real_commits_inside": "file-local classes only",
     "allocation": "even within language and task kind; a dropped class gives its share to the others of its kind before the pilot",
     "counts": {
-      "note": "tasks with problems per language: 66 generated, 66 real; skipped_layer only in programs with an HTTP handler",
+      "note": "problems per language and task kind: 20 tasks with two inside and two outside; skipped_layer only in programs with an HTTP handler",
       "go": {
         "generated": {
           "inside": {
-            "forbidden_import": 14,
-            "skipped_layer": 13,
-            "cognitive_complexity": 13,
-            "parameter_mutation": 13,
-            "check_then_act": 13
+            "forbidden_import": 8,
+            "skipped_layer": 8,
+            "cognitive_complexity": 8,
+            "parameter_mutation": 8,
+            "check_then_act": 8
           },
           "outside": {
-            "wrong_boundary_condition_or_argument": 11,
-            "dropped_error": 11,
-            "missing_validation_or_permission": 11,
-            "shared_state_or_missing_await": 11,
-            "unreleased_resource": 11,
-            "documented_gap": 11
+            "wrong_boundary_condition_or_argument": 8,
+            "dropped_error": 8,
+            "missing_validation_or_permission": 8,
+            "shared_state_or_missing_await": 8,
+            "unreleased_resource": 8
           }
         },
         "real": {
           "inside": {
-            "cognitive_complexity": 22,
-            "parameter_mutation": 22,
-            "check_then_act": 22
+            "cognitive_complexity": 14,
+            "parameter_mutation": 13,
+            "check_then_act": 13
           },
           "outside": {
-            "wrong_boundary_condition_or_argument": 11,
-            "dropped_error": 11,
-            "missing_validation_or_permission": 11,
-            "shared_state_or_missing_await": 11,
-            "unreleased_resource": 11,
-            "documented_gap": 11
+            "wrong_boundary_condition_or_argument": 8,
+            "dropped_error": 8,
+            "missing_validation_or_permission": 8,
+            "shared_state_or_missing_await": 8,
+            "unreleased_resource": 8
           }
         }
       },
       "typescript": {
         "generated": {
           "inside": {
-            "forbidden_import": 22,
-            "parameter_mutation": 22,
-            "check_then_act": 22
+            "forbidden_import": 14,
+            "parameter_mutation": 13,
+            "check_then_act": 13
           },
           "outside": {
-            "wrong_boundary_condition_or_argument": 11,
-            "dropped_error": 11,
-            "missing_validation_or_permission": 11,
-            "shared_state_or_missing_await": 11,
-            "unreleased_resource": 11,
-            "documented_gap": 11
+            "wrong_boundary_condition_or_argument": 8,
+            "dropped_error": 8,
+            "missing_validation_or_permission": 8,
+            "shared_state_or_missing_await": 8,
+            "unreleased_resource": 8
           }
         },
         "real": {
           "inside": {
-            "parameter_mutation": 33,
-            "check_then_act": 33
+            "parameter_mutation": 20,
+            "check_then_act": 20
           },
           "outside": {
-            "wrong_boundary_condition_or_argument": 11,
-            "dropped_error": 11,
-            "missing_validation_or_permission": 11,
-            "shared_state_or_missing_await": 11,
-            "unreleased_resource": 11,
-            "documented_gap": 11
+            "wrong_boundary_condition_or_argument": 8,
+            "dropped_error": 8,
+            "missing_validation_or_permission": 8,
+            "shared_state_or_missing_await": 8,
+            "unreleased_resource": 8
           }
         }
       }
-    }
+    },
+    "not_planted": "documented gaps of Coach's rules; the report lists them from docs/cli-codesignal.md"
   },
   "caches": {
     "prompt_cache_ttl_main_and_subagents": "1h",
     "usage_credits": "not allowed",
-    "flag_gap_over_minutes": 55,
-    "build_cache": "equal and warm in every arm"
+    "build_cache": "equal and warm in every arm",
+    "record": "gap since the parent's last call"
   },
   "invocations": {
     "note": "claude -p processes. A hook's extra turn and a reviewer's subagents run inside their process and are not counted separately",
     "per_block": {
-      "S0": 2,
-      "S1": 2,
+      "none": 1,
       "blind": 2,
+      "coach_hook": 1,
       "coach_hook_then_blind": 2,
       "coach_tool": 1,
-      "coach_tool_then_blind": 2,
-      "self_review": 1
+      "coach_tool_then_blind": 2
     },
-    "pilot_extra_reviews_per_block": 2,
+    "pilot_extra_reviews_per_block": 1,
     "labellers": 2,
     "labelled_findings_per_call": 10,
     "assumed_per_week": 600
+  },
+  "labels": {
+    "supported": "the corrected interval lies wholly on Coach's side",
+    "refuted": "it lies wholly on the blind review's side",
+    "inconclusive": "it includes no difference, or a must_agree check gives another label",
+    "hypothesis": "supported if speed, tokens and gap_rate are; refuted if any is refuted; otherwise inconclusive",
+    "always_printed": [
+      "both values",
+      "difference",
+      "corrected interval",
+      "plain 95% interval",
+      "range over the repeated tasks",
+      "tasks, problems and runs",
+      "failed runs"
+    ],
+    "speed_and_tokens_printed_with": "gap_rate label",
+    "credit_in_B": "for the author using Coach; not separable from any second look"
+  },
+  "descriptive": [
+    "gap_rate inside only (conformance)",
+    "gap_rate outside only",
+    "generated and real tasks apart",
+    "then_blind arms against blind",
+    "problems_left",
+    "completion",
+    "unconfirmed findings per change",
+    "coach_tool findings in and not in Coach's output",
+    "hook cost per turn and turns to break even",
+    "whole-session difference S1 minus S0",
+    "list-price cost"
+  ],
+  "intervals": {
+    "variation": "between tasks, one run each; the repeated runs describe noise and never enter an interval",
+    "method": "paired resampling of tasks within task kind",
+    "resamples": 10000,
+    "family": "the three claims of one experiment",
+    "corrected_level": "1 - 0.05/3",
+    "descriptive_level": 0.95
+  },
+  "publication": {
+    "when": "after the last confirmatory run",
+    "hashes_before": [
+      "protocol",
+      "task set",
+      "answer keys"
+    ],
+    "marker_string": null
   }
 }
