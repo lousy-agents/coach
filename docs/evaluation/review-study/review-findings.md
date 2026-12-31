@@ -108,5 +108,15 @@ Two reviewers, a blind one and `system-design-expert`, read the analysis at `8d0
 - A lost token count is left out and listed. The design said it would be charged at the cap, which is an invented number.
 - A claim needs at least five tasks, an interval and checks that could be made. Otherwise it gets no verdict.
 - The analysis refuses a protocol whose rules differ from its own, and records of versions, tasks or arms that the protocol does not name.
-- The simulation had assumed that both methods vary alike. With a blind review that varies far more than Coach, the ranges hold the true value only 92% to 96% of the time. [`coverage.md`](coverage.md) replaces the earlier figures of 96.2% to 98.3%.
+- The simulation had assumed that both methods vary alike. When one method varies far more than the other, the ranges hold the true value only 92% to 96% of the time. [`interval-check.md`](interval-check.md) replaces the earlier figures of 96.2% to 98.3%.
 - Three planned descriptions are dropped because nothing computes them: the whole-session difference between S0 and S1, cost at list prices, and whether a finding was in Coach's output. The outside problems that `coach_tool` names stand in for the last one.
+
+**The second round**, by two fresh reviewers at `7296cb70`, found faults that would have changed results. Most are fixed in the code:
+
+- A blind review that ended normally without a findings list counted as 100% missed, but was not listed as a failure. A hook that did not run was dropped as a fault of the setup, which hid a failure of Coach. Both now count and are listed.
+- A matching error that was not measured was read as zero.
+- The interval check was said to err against Coach only. It errs in favor of whichever method varies more, and two more rows show that.
+- Grades kept back for private data, and a language with fewer tasks than the other, would have stopped the report.
+- The hash of the raw records could be left out without a warning. It is now required, with its comment.
+
+Not changed: a block with a missing arm is left out whole, and a problem's group is taken from the answer key.
