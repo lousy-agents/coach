@@ -15,11 +15,13 @@ import (
 // reviewStudyLine is a finished confirmatory line of experiment A1.
 func reviewStudyLine() map[string]any {
 	sha := strings.Repeat("a", 64)
-	claim := func(verdict string) map[string]any {
-		return map[string]any{"verdict": verdict, "label": nil, "estimate": 0.6, "low": 0.5, "high": 0.7, "withheld_by": []any{}}
+	claim := func(label string) map[string]any {
+		return map[string]any{
+			"label": label, "estimate": 0.6, "low": 0.5, "high": 0.7, "low_95": 0.52, "high_95": 0.68, "disagreeing_checks": []any{},
+		}
 	}
-	refuted := claim("refuted")
-	refuted["label"] = "no_better"
+	disagreeing := claim("inconclusive_checks_disagree")
+	disagreeing["disagreeing_checks"] = []any{"added_total_tokens"}
 	return map[string]any{
 		"schema_version": "1", "kind": "review_study", "recorded": "2027-03-01", "cell": "review_study:A1",
 		"run": map[string]any{
@@ -35,10 +37,14 @@ func reviewStudyLine() map[string]any {
 				"tokens": map[string]any{"uncached_input": 1, "cache_write": 2, "cache_read": 3, "output": map[string]any{"unknown": "killed"}},
 			}},
 			"claims": map[string]any{
-				"speed": claim("supported"), "tokens": claim("inconclusive"), "quality_all": refuted, "quality_inside": claim("supported"),
+				"speed": claim("supported"), "tokens": disagreeing, "gap_rate": claim("refuted"),
 			},
 		},
 	}
+}
+
+func claimOf(run map[string]any, name string) map[string]any {
+	return run["claims"].(map[string]any)[name].(map[string]any)
 }
 
 func loadLedgerText(lines ...string) ([]evalharness.LedgerLine, error) {
@@ -94,10 +100,20 @@ var _ = Describe("a review_study ledger line", func() {
 		Entry("an experiment the study does not have", func(run map[string]any) { run["experiment"] = "C1" }, "experiment"),
 		Entry("a claim made from the pilot", func(run map[string]any) { run["phase"] = "pilot" }, "claims"),
 		Entry("a claim made from an unfinished run", func(run map[string]any) { run["state"] = "incomplete" }, "claims"),
-		Entry("a refutation without its label", func(run map[string]any) {
-			run["claims"].(map[string]any)["quality_all"].(map[string]any)["label"] = nil
-		}, "label"),
-		Entry("a claim left out", func(run map[string]any) { delete(run["claims"].(map[string]any), "quality_inside") }, "quality_inside"),
+		Entry("a label the study does not have", func(run map[string]any) { claimOf(run, "speed")["label"] = "inconclusive" }, "label"),
+		Entry("a label without its interval", func(run map[string]any) {
+			claimOf(run, "gap_rate")["high"] = map[string]any{"unknown": "unbounded"}
+		}, "high"),
+		Entry("a supported claim that a check disagrees with", func(run map[string]any) {
+			claimOf(run, "speed")["disagreeing_checks"] = []any{"direction_by_origin"}
+		}, "disagreeing_checks"),
+		Entry("disagreeing checks without their names", func(run map[string]any) {
+			claimOf(run, "tokens")["disagreeing_checks"] = []any{}
+		}, "disagreeing_checks"),
+		Entry("a claim left out", func(run map[string]any) { delete(run["claims"].(map[string]any), "gap_rate") }, "gap_rate"),
+		Entry("records in an absolute path", func(run map[string]any) {
+			run["records"].(map[string]any)["path"] = "/srv/records"
+		}, "path"),
 	)
 
 	It("does not take the shape of an older study run (R16)", func() {

@@ -23,7 +23,6 @@ var _ = Describe("a raw record of the review study", func() {
 		Entry("author", "author"), Entry("author_with_hook", "author_with_hook"), Entry("none", "none"), Entry("blind", "blind"),
 		Entry("coach_hook", "coach_hook"), Entry("coach_hook_then_blind", "coach_hook_then_blind"),
 		Entry("coach_tool", "coach_tool"), Entry("coach_tool_then_blind", "coach_tool_then_blind"),
-		Entry("self_review", "self_review"),
 	)
 
 	DescribeTable("that breaks the format is refused, naming the place (R16)", func(step string, edit func(document), place string) {
@@ -72,16 +71,39 @@ var _ = Describe("a raw record of the review study", func() {
 		Entry("a record that ends before it starts", "none", func(d document) {
 			d["ended_at"] = "2027-02-01T08:59:59Z"
 		}, "ended_at"),
-		Entry("a problem not judged on a recorded tree", "none", func(d document) {
-			at(d, "grades", "problems", 0)["present"] = document{}
-		}, "problems[0].present"),
-		Entry("a problem judged on a tree that was not recorded", "none", func(d document) {
-			at(d, "grades", "problems", 0, "present")["review"] = true
-		}, "problems[0].present"),
+		Entry("a task from an origin the study does not have", "none", func(d document) { at(d, "task")["origin"] = "generated" }, "origin"),
+		Entry("a review without its act turn, though something was found", "blind", func(d document) {
+			d["processes"] = d["processes"].([]any)[:1]
+			d["findings"] = []any{document{"at": "2027-02-01T09:00:00Z", "text": "x"}}
+		}, "processes"),
+		Entry("processes in the wrong order", "blind", func(d document) {
+			processes := d["processes"].([]any)
+			d["processes"] = []any{processes[1], processes[0]}
+		}, "processes"),
+		Entry("one process too many", "blind", func(d document) {
+			d["processes"] = append(d["processes"].([]any), at(d, "processes", 1))
+		}, "processes"),
+		Entry("one model counted twice", "author", func(d document) {
+			usage := at(d, "processes", 0, "usage", 0)
+			at(d, "processes", 0)["usage"] = []any{usage, usage}
+		}, "processes[0].usage"),
+		Entry("a finished step without its end tree", "none", func(d document) { d["trees"] = []any{} }, "trees"),
+		Entry("a finished review without the tree it saw", "blind", func(d document) { d["trees"] = d["trees"].([]any)[:1] }, "trees"),
+		Entry("two trees of one moment", "none", func(d document) {
+			d["trees"] = append(d["trees"].([]any), at(d, "trees", 0))
+		}, "trees"),
+		Entry("a blind review that does not say which reviewer", "blind", func(d document) { d["reviewer"] = nil }, "reviewer"),
+		Entry("a reviewer in a step without a blind review", "coach_tool", func(d document) { d["reviewer"] = "study_prompt" }, "reviewer"),
+		Entry("no number of hook runs to expect", "author", func(d document) {
+			at(d, "processes", 0)["expected_hook_runs"] = nil
+		}, "expected_hook_runs"),
+		Entry("a time in the owner's time zone", "none", func(d document) { d["started_at"] = "2027-02-01T04:00:00-05:00" }, "started_at"),
+		Entry("a time nobody set", "none", func(d document) { d["started_at"] = "0001-01-01T00:00:00Z" }, "started_at"),
 	)
 
 	DescribeTable("of an arm that stopped before its first process is kept (R16)", func(reason string) {
 		record := recordFor("blind")
+		record.Trees = []reviewrecords.Tree{}
 		record.Processes = []reviewrecords.Process{}
 		record.Exit.Reason = reason
 
@@ -92,7 +114,7 @@ var _ = Describe("a raw record of the review study", func() {
 
 	It("keeps a malformed line of the findings list as the reviewer wrote it, so bad output cannot lose a trial (R16)", func() {
 		record := recordFor("blind")
-		record.Findings = []reviewrecords.Finding{{At: startedAt, Text: `{"file": "a.go", "line": "abo`}}
+		record.Findings = reviewrecords.Known([]reviewrecords.Finding{{At: startedAt, Text: `{"file": "a.go", "line": "abo`}})
 
 		data, err := reviewrecords.Encode(record)
 		Expect(err).NotTo(HaveOccurred())
@@ -102,8 +124,28 @@ var _ = Describe("a raw record of the review study", func() {
 		Expect(decoded.Findings).To(Equal(record.Findings))
 	})
 
+	It("keeps a review that found nothing and so had no act turn (R16)", func() {
+		record := recordFor("blind")
+		record.Processes = record.Processes[:1]
+
+		_, err := reviewrecords.Encode(record)
+
+		Expect(err).NotTo(HaveOccurred())
+	})
+
+	It("keeps a lost findings list apart from an empty one (R16)", func() {
+		record := recordFor("blind")
+		record.Findings = reviewrecords.Unknown[[]reviewrecords.Finding]("not_written")
+
+		data, err := reviewrecords.Encode(record)
+		Expect(err).NotTo(HaveOccurred())
+
+		Expect(string(data)).To(ContainSubstring(`"findings":{"unknown":"not_written"}`))
+		Expect(reviewrecords.Decode(data)).To(Equal(record))
+	})
+
 	It("records an unknown measurement as unknown with its reason, never as a number (R16)", func() {
-		record := recordFor("author")
+		record := recordFor("blind")
 		record.Processes[1].Usage[0].SessionTotal.Output = reviewrecords.Unknown[int64]("killed")
 
 		data, err := reviewrecords.Encode(record)

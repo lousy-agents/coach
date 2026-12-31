@@ -42,6 +42,7 @@ var _ = Describe("the published formats of the review study", func() {
 		Expect(undescribed(schema, "")).To(BeEmpty())
 	},
 		Entry("the raw record", "raw_record.schema.json"),
+		Entry("the grades", "grades.schema.json"),
 		Entry("the ledger's run", "../review_study_run.schema.json"),
 	)
 })
