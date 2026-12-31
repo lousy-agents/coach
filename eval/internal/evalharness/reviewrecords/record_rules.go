@@ -5,15 +5,9 @@ import (
 	"fmt"
 )
 
-// parentSteps is what each step is built from (design section 3). A step that is not here has no parent.
-var parentSteps = map[string]string{
-	"none": "S0", "blind": "S0", "coach_tool": "S0", "self_review": "S0",
-	"coach_hook": "S1", "coach_hook_then_blind": "S1", "coach_tool_then_blind": "coach_tool",
-}
-
 // checkRecord checks what the schema cannot say: how parts of a record have to agree.
 func checkRecord(record Record) error {
-	problems := []error{checkParent(record), checkProcessCount(record)}
+	problems := []error{checkProcessCount(record)}
 	if record.EndedAt.Before(record.StartedAt) {
 		problems = append(problems, errors.New("ended_at is before started_at"))
 	}
@@ -28,18 +22,6 @@ func checkRecord(record Record) error {
 		}
 	}
 	return errors.Join(problems...)
-}
-
-func checkParent(record Record) error {
-	want := parentSteps[record.Step]
-	got := ""
-	if record.Parent != nil {
-		got = record.Parent.Step
-	}
-	if got != want {
-		return fmt.Errorf("parent: step %s is built from %q, not %q", record.Step, want, got)
-	}
-	return nil
 }
 
 // checkProcessCount keeps "nothing ran" apart from "nothing was recorded". The none and coach_hook arms add nothing to

@@ -31,7 +31,6 @@ var privatePatterns = []struct {
 	{"account_identifier", regexp.MustCompile(`\b(?:user|org|acct)_[A-Za-z0-9]{16,}`)},
 	{"home_path", regexp.MustCompile(`(?:^|[^\w.-])(?:/mnt)?(?:/[a-z])?[\\/]+(?:home|Users)[\\/]+[\w.-]`)},
 	{"home_path", regexp.MustCompile(`(?:^|[^\w.-])/root/`)},
-	{"home_path", regexp.MustCompile(`(?i)\b[a-z]:[\\/]+Users[\\/]+[\w.-]`)},
 	{"home_path", regexp.MustCompile(`\bprojects[\\/]+-(?:home|Users)-`)},
 }
 

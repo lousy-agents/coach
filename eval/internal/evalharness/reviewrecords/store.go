@@ -36,6 +36,7 @@ type heldNotice struct {
 	RunID         string `json:"run_id"`
 	BlockID       string `json:"block_id"`
 	Step          string `json:"step"`
+	Repeat        int    `json:"repeat"`
 	Attempt       int    `json:"attempt"`
 	HeldBack      []Hit  `json:"held_back"`
 }
@@ -58,7 +59,7 @@ func (s Store) Write(record Record) (Receipt, error) {
 	}
 	slices.SortFunc(hits, func(a, b Hit) int { return cmp.Or(cmp.Compare(a.Path, b.Path), cmp.Compare(a.Kind, b.Kind)) })
 
-	name := fmt.Sprintf("%s.%s.%d", record.BlockID, record.Step, record.Attempt)
+	name := fmt.Sprintf("%s.%s.%d.%d", record.BlockID, record.Step, record.Repeat, record.Attempt)
 	clean, held, notice := filepath.Join(s.Dir, name+".json"), filepath.Join(s.HeldDir, name+".json"), filepath.Join(s.Dir, name+".held.json")
 	for _, path := range []string{clean, held, notice} {
 		if _, err := os.Lstat(path); !errors.Is(err, fs.ErrNotExist) {
@@ -74,7 +75,7 @@ func (s Store) Write(record Record) (Receipt, error) {
 		return Receipt{}, err
 	}
 	return receipt, s.writeNotice(notice, heldNotice{
-		SchemaVersion: "1", RunID: record.RunID, BlockID: record.BlockID, Step: record.Step, Attempt: record.Attempt, HeldBack: hits,
+		SchemaVersion: "1", RunID: record.RunID, BlockID: record.BlockID, Step: record.Step, Repeat: record.Repeat, Attempt: record.Attempt, HeldBack: hits,
 	})
 }
 
