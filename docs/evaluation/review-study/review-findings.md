@@ -73,3 +73,26 @@ On 2026-12-31 zach called the size "overly conservative" and asked for "a snapsh
 | A cost claim needs quality no worse | The gap label is always printed beside the cost label | A cost label can read "supported" while quality is worse; the line says so |
 | Accuracy gate on matching, 450 labels | Error reported and corrected for, 100 labels | A tighter estimate of the error |
 | Sixteen corrected tests | Three per experiment, corrected within it | Protection across all four experiments together |
+
+## Fresh fairness review of the resized design, at `fe0c4023`
+
+A fresh general-purpose agent that had not seen this file reported 12 problems. All were accepted:
+
+| Problem | Change |
+| --- | --- |
+| The reviewer was chosen by gaps alone, but also decides the speed and token claims | A rule for ties was added. The later 24-hour plan fixes one reviewer instead |
+| The 50/50 mix nearly decides the hook's result | Every gap label names the mix, with the break-even share |
+| Problems fixed before the review count as gaps | The gap rate over problems still present is printed too |
+| Hook findings have no category; place alone can credit an unrelated finding | A fixed table of rule to category; both matches printed side by side; labeller blinding called partial |
+| "Inconclusive" also covered checks that disagree | Two reasons, always printed. The same checks in every file |
+| A method's own failure could be rerun away | Only harness, network and usage-limit faults restart. Other failures count as results |
+| "Probably settled" was too strong | Replaced with chances of a label |
+| The 5% and 20% bounds assume exact intervals | Stated as a condition; coverage checked by simulation; the interval method named |
+| A small rerun would look like a failure half of the time | The output says so |
+| The proof of protocol first rests on the team's own clock | Called evidence, not proof. A second hash after the last run. Withheld transcripts stated |
+| Four threats were missing | Added |
+| "New tasks that no model has seen" was too strong | Reworded; real commits after a model's cutoff recommended |
+
+## Cut to 24 hours
+
+On 2026-12-31 zach asked for the finished report within 24 hours. The study went from 50 tasks per language to 12, without repeats or a choice of reviewer. The intervals are about two and a half times as wide.
