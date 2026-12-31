@@ -43,6 +43,7 @@ var commands = map[string]func(args []string, stdout, stderr io.Writer) int{
 	"patterns":           patterns,
 	"trend":              evalharness.Trend,
 	"review-analysis":    studyreport.Run,
+	"review-report":      studyreport.RunPage,
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
