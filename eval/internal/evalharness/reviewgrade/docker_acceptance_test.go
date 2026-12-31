@@ -1,0 +1,119 @@
+package reviewgrade_test
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewgrade"
+)
+
+const smallImage = "node:24-alpine"
+
+// standInDocker puts a script in front of docker that writes its arguments to a file and then does what the spec asks.
+func standInDocker(script string) (arguments func() string) {
+	GinkgoHelper()
+	dir := GinkgoT().TempDir()
+	log := filepath.Join(dir, "arguments")
+	content := "#!/bin/sh\necho \"$@\" >> '" + log + "'\n" + script + "\n"
+	Expect(os.WriteFile(filepath.Join(dir, "docker"), []byte(content), 0o755)).To(Succeed())
+	GinkgoT().Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return func() string {
+		data, err := os.ReadFile(log)
+		Expect(err).NotTo(HaveOccurred())
+		return string(data)
+	}
+}
+
+var _ = Describe("the container that hidden tests run in", func() {
+	It("has no network, no credentials and no rights, and is never pulled (R13)", func() {
+		GinkgoT().Setenv("ANTHROPIC_API_KEY", "secret-value")
+		arguments := standInDocker("exit 1")
+		dir := GinkgoT().TempDir()
+
+		outcome, err := reviewgrade.Docker{Image: "sample@sha256:1"}.Run(GinkgoT().Context(), dir, "go test ./...")
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(outcome.ExitCode).To(Equal(1))
+		got := arguments()
+		for _, argument := range []string{"--network none", "--cap-drop ALL", "--security-opt no-new-privileges", "--pull never", "--rm", "source=" + dir + ",target=/tree,readonly", "sample@sha256:1"} {
+			Expect(got).To(ContainSubstring(argument))
+		}
+		Expect(strings.Count(got, "--mount")).To(Equal(1), "nothing but the tree is mounted")
+		Expect(got).NotTo(Or(ContainSubstring("secret-value"), ContainSubstring("--env"), ContainSubstring("docker.sock")))
+	})
+
+	It("that cannot start is an error and not a failed test (R13)", func() {
+		standInDocker("echo 'no such image' >&2; exit 125")
+
+		_, err := reviewgrade.Docker{Image: "sample"}.Run(GinkgoT().Context(), GinkgoT().TempDir(), "true")
+
+		Expect(err).To(MatchError(ContainSubstring("no such image")))
+	})
+
+	It("is killed by its name when the command takes too long (R13)", func() {
+		arguments := standInDocker("[ \"$1\" = run ] && exec sleep 20")
+
+		_, err := reviewgrade.Docker{Image: "sample", Limit: 100 * time.Millisecond}.Run(GinkgoT().Context(), GinkgoT().TempDir(), "true")
+
+		Expect(err).To(MatchError(context.DeadlineExceeded))
+		Expect(arguments()).To(MatchRegexp(`(?m)^kill review-grade-[0-9a-f]+$`))
+	})
+
+	It("without an image is refused (R13)", func() {
+		_, err := reviewgrade.Docker{}.Run(GinkgoT().Context(), GinkgoT().TempDir(), "true")
+
+		Expect(err).To(MatchError(ContainSubstring("image")))
+	})
+})
+
+var _ = Describe("a real container", Label("docker"), func() {
+	BeforeEach(func() {
+		if exec.Command("docker", "image", "inspect", smallImage).Run() != nil {
+			Skip("needs Docker and " + smallImage)
+		}
+	})
+	run := func(dir, command string) reviewgrade.Outcome {
+		GinkgoHelper()
+		outcome, err := reviewgrade.Docker{Image: smallImage}.Run(GinkgoT().Context(), dir, command)
+		Expect(err).NotTo(HaveOccurred())
+		return outcome
+	}
+
+	It("reaches loopback and no other address (R13)", func() {
+		serve := `node -e 'const s=require("http").createServer((q,r)=>r.end("x")).listen(0,"127.0.0.1",()=>fetch("http://127.0.0.1:"+s.address().port).then(()=>process.exit(0),()=>process.exit(1)))'`
+		reach := `node -e 'require("net").connect(443,"1.1.1.1").on("connect",()=>process.exit(0)).on("error",e=>{console.log(e.code);process.exit(1)})'`
+
+		Expect(run(GinkgoT().TempDir(), serve).ExitCode).To(Equal(0))
+		refused := run(GinkgoT().TempDir(), reach)
+		Expect(refused.ExitCode).To(Equal(1))
+		Expect(refused.Output).To(ContainSubstring("ENETUNREACH"))
+	})
+
+	It("works on a copy of the tree at /work/repo and leaves the tree as it is (R13)", func() {
+		dir := GinkgoT().TempDir()
+		Expect(os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0o644)).To(Succeed())
+
+		outcome := run(dir, "pwd && echo b > a.txt && cat a.txt")
+
+		Expect(outcome).To(Equal(reviewgrade.Outcome{Output: "/work/repo\nb\n"}))
+		Expect(os.ReadFile(filepath.Join(dir, "a.txt"))).To(Equal([]byte("a")))
+	})
+
+	It("grades a TypeScript task as the host does (R12, R13)", func() {
+		task := sampleTask("ts-sample")
+		end := allProblems(task).replace("src/service/notify.ts", "void send", "await send")
+		record := recordOf(task, allProblems(task), end, perfectReview(task)...)
+
+		contained := gradeWith(reviewgrade.Docker{Image: smallImage}, task, record)
+
+		Expect(contained).To(Equal(gradeOnHost(task, record)))
+		Expect(presence(contained, "end")).To(HaveKeyWithValue("p4", "false"))
+	})
+})

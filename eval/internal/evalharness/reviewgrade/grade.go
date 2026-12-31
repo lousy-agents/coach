@@ -14,7 +14,7 @@ import (
 	"github.com/lousy-agents/coach/eval/internal/evalmanifest"
 )
 
-// Sandbox runs one shell command at the root of a repository. The command may write to dir and may not reach a network.
+// Sandbox runs one shell command at the root of a copy of dir, which it leaves as it is. The command may not reach a network.
 type Sandbox interface {
 	Run(ctx context.Context, dir, command string) (Outcome, error)
 }
