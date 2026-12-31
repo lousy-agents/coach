@@ -36,8 +36,9 @@ function installedVersion() {
 	if (!manifest) {
 		fail(
 			`${platformPackage} is not installed, so there is no binary to run.`,
-			"If you installed with --omit=optional or --no-optional, install again without it.",
-			"If the lockfile or node_modules came from another operating system or CPU, delete both and install again on this machine.",
+			"If you left out optional packages, with a flag such as --omit=optional or --no-optional or with a setting, undo that.",
+			"Then delete node_modules and install again. That also helps if it came from another operating system or CPU.",
+			`If that does not help, run npm install ${name}@${version}, with -g if you installed coach globally.`,
 		);
 	}
 	return require(manifest).version;
