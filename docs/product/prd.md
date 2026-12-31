@@ -112,8 +112,9 @@ These limits do not expire with this era unless a later document replaces them.
 - Provenance on the default path: every finding is a deterministic rule result. Model output is not part of that path.
 - Coverage honesty: an empty signal set means no matched rule for the analyzed inputs. Absence of a finding is not proof of safety.
 - Advisory security: a security-category rule describes a narrow, reproducible pattern. It is not runtime proof.
-- Consent for mutation: compiler or package setup that changes the machine needs a terminal and an explicit confirm step.
-- Default file-local analysis does not need a network connection. Project-policy setup may use the network after the user confirms.
+- Consent for mutation: compiler or package setup that changes the machine needs a terminal and an explicit confirm step. One exception: Coach downloads its own copy of the TypeScript compiler into its cache on first use, without asking.
+- Coach runs no TypeScript compiler from the scanned repository.
+- Default file-local analysis does not need a network connection. Project-policy setup may use the network after the user confirms. The first TypeScript project scan that needs a compiler version downloads it.
 - Absence of an architecture signal is not compliance.
 - Stability. Coach is not yet stable. Its JSON schema, fingerprints, rule versions, and policy schema may change between releases. The owner decides case by case whether a change is announced in release notes.
 - Source: a committed scan reads committed source. The project policy is read from disk, as ESLint and Biome read their configuration. The comparison with `HEAD` is Coach's own addition, not parity with those tools.
@@ -350,6 +351,14 @@ THE setup preview shall show executable, arguments, working directory, expected 
 IF the install fails, THEN tracked files are unchanged and partial toolchain state may remain.
 
 WHEN the user requests TypeScript readiness, THE Coach CLI shall report status, checks, and gaps, mutate nothing, and exit `0`. `--check-project` is that readiness command.
+
+WHEN a TypeScript project scan needs a compiler version that Coach's cache does not hold, THE Coach CLI shall fetch it with the npm on `PATH`, from a lockfile that Coach ships, without running install scripts, and say on standard error that a download is starting.
+
+THE Coach CLI shall run no TypeScript compiler file from the scanned repository, and shall not use an npm that is inside it.
+
+IF npm is missing, older than 8.14.0, or cannot fetch the compiler, THEN THE Coach CLI shall exit with status `2`, emit no report, and name one next step.
+
+IF a Go policy sets `required_layer` and the files at a scanned revision total more than 512 MiB, THEN THE Coach CLI shall not copy them to temporary storage, and shall report the layer-bypass search as not run.
 
 THE Coach CLI shall not install Node.
 
