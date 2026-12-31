@@ -31,8 +31,6 @@ The labels use the corrected intervals: 3 primary claims in an experiment, each 
 
 Correcting over all 12 primary claims at once would give ±0.39 to ±0.56 on the gap rate and ×/÷ 2.35 on time and tokens.
 
-The labels come from bootstrap-t intervals on the ratio of means. These widths use Student's t on paired differences, and on the log scale for cost, so they are close but not the same.
-
 How often a true difference in gap rate gets a label, at the high and at the low planning variance:
 
 | True difference | Labelled |
