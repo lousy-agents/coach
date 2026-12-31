@@ -83,6 +83,9 @@ var goProjectBudgets = projectmodel.GoBudgets{
 	MaxWorkingSetBytes: 512 << 20,
 }
 
+// GoProjectBudgets is what a scan's Go project analysis may read, for a caller that must see the same project.
+func GoProjectBudgets() projectmodel.GoBudgets { return goProjectBudgets }
+
 // buildGoLayerBypass is the BuildGoLayerBypass seam evaluateRevision calls.
 // Tests may replace it to inject a deterministic LayerBypassResult (e.g. an
 // incomplete Coverage) directly, mirroring the runProjectConfigGit seam

@@ -30,6 +30,7 @@ type codesignalFlags struct {
 	noInteractive            bool
 	failOnIncompleteCoverage bool
 	worktree                 bool
+	init                     bool
 
 	args []string
 }
@@ -51,6 +52,7 @@ type codesignalFlagHolders struct {
 	noInteractive            *bool
 	failOnIncompleteCoverage *bool
 	worktree                 *bool
+	init                     *bool
 }
 
 func registerCodesignalFlags(flags *flag.FlagSet) codesignalFlagHolders {
@@ -101,6 +103,7 @@ func codesignalFlagsFromHolders(h codesignalFlagHolders, setFlags map[string]boo
 		noInteractive:            *h.noInteractive,
 		failOnIncompleteCoverage: *h.failOnIncompleteCoverage,
 		worktree:                 *h.worktree,
+		init:                     h.init != nil && *h.init,
 	}
 }
 

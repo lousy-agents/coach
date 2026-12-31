@@ -60,6 +60,10 @@ func runCodesignal(args []string, stdout, stderr *os.File, ports scanPorts) int 
 		return exitCode
 	}
 
+	if parsed.init {
+		return runInit(dir, parsed, stdout, stderr)
+	}
+
 	if parsed.suggestProjectConfig {
 		if parsed.projectLanguage == "typescript" {
 			return runAuthorProjectConfigTypeScript(dir, parsed, stdout, stderr, ports)
