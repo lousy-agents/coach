@@ -83,12 +83,20 @@ var _ = Describe("a raw record of the review study", func() {
 		Entry("one process too many", "blind", func(d document) {
 			d["processes"] = append(d["processes"].([]any), at(d, "processes", 1))
 		}, "processes"),
+		Entry("a killed review in a completed step", "blind", func(d document) {
+			at(d, "processes", 0, "exit")["reason"] = "killed"
+		}, "processes[0].exit"),
 		Entry("one model counted twice", "author", func(d document) {
 			usage := at(d, "processes", 0, "usage", 0)
 			at(d, "processes", 0)["usage"] = []any{usage, usage}
 		}, "processes[0].usage"),
 		Entry("a finished step without its end tree", "none", func(d document) { d["trees"] = []any{} }, "trees"),
 		Entry("a finished review without the tree it saw", "blind", func(d document) { d["trees"] = d["trees"].([]any)[:1] }, "trees"),
+		Entry("a hook run without the tree it saw", "author_with_hook", func(d document) {
+			at(d, "processes", 0)["coach_runs"] = []any{document{
+				"trigger": "hook", "started_at": "2027-02-01T09:00:00Z", "duration_ms": 1, "exit_code": 2, "output": "x",
+			}}
+		}, "trees"),
 		Entry("two trees of one moment", "none", func(d document) {
 			d["trees"] = append(d["trees"].([]any), at(d, "trees", 0))
 		}, "trees"),
@@ -98,6 +106,9 @@ var _ = Describe("a raw record of the review study", func() {
 			at(d, "processes", 0)["expected_hook_runs"] = nil
 		}, "expected_hook_runs"),
 		Entry("a time in the owner's time zone", "none", func(d document) { d["started_at"] = "2027-02-01T04:00:00-05:00" }, "started_at"),
+		Entry("a call time nobody set", "author", func(d document) {
+			at(d, "processes", 0, "calls", 0)["at"] = "0001-01-01T00:00:00Z"
+		}, "calls/0/at"),
 		Entry("a time nobody set", "none", func(d document) { d["started_at"] = "0001-01-01T00:00:00Z" }, "started_at"),
 	)
 
@@ -124,9 +135,24 @@ var _ = Describe("a raw record of the review study", func() {
 		Expect(decoded.Findings).To(Equal(record.Findings))
 	})
 
-	It("keeps a review that found nothing and so had no act turn (R16)", func() {
+	DescribeTable("keeps a completed review with nothing to act on, without an act turn (R16)", func(findings reviewrecords.Measured[[]reviewrecords.Finding]) {
 		record := recordFor("blind")
 		record.Processes = record.Processes[:1]
+		record.Findings = findings
+
+		_, err := reviewrecords.Encode(record)
+
+		Expect(err).NotTo(HaveOccurred())
+	},
+		Entry("because it found nothing", reviewrecords.Known([]reviewrecords.Finding{})),
+		Entry("because it wrote no list", reviewrecords.Unknown[[]reviewrecords.Finding]("not_written")),
+	)
+
+	It("keeps a review that crashed as a result of the method, apart from a fault of the harness (R16)", func() {
+		record := recordFor("blind")
+		record.Processes = record.Processes[:1]
+		record.Processes[0].Exit = reviewrecords.Exit{Reason: "crashed", Code: known(1)}
+		record.Exit = record.Processes[0].Exit
 
 		_, err := reviewrecords.Encode(record)
 

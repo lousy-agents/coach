@@ -102,6 +102,9 @@ var _ = Describe("writing a raw record", func() {
 		Entry("a home path in a diff header", "home_path", "diff --git a/home/sample/base/x.go b/home/sample/new/x.go"),
 		Entry("a home path under another root", "home_path", "/var/home/sample/src"),
 		Entry("a home path after a colour code", "home_path", "\x1b[32m/home/sample/src"),
+		Entry("a home path on a network host", "home_path", "file://mybox/home/sample/src"),
+		Entry("a home path on another volume", "home_path", "/Volumes/Mac/Users/sample/src"),
+		Entry("a home path after git's other diff prefixes", "home_path", "diff --git i/home/sample/x w/home/sample/x"),
 		Entry("a home path in an encoded URL", "home_path", "file%3A%2F%2F%2Fhome%2Fsample%2Fsrc"),
 		Entry("a bare session directory name", "home_path", "-home-sample-src"),
 		Entry("root's home path", "home_path", "/root/.claude"),
@@ -124,6 +127,7 @@ var _ = Describe("writing a raw record", func() {
 		Entry("an address", "address", `{"sentence":"ask owner\u0040mail.sample.dev"}`),
 		Entry("an address in broken JSON", "address", `{"sentence":"ask owner\u0040mail.sample.dev`),
 		Entry("a path with escaped slashes", "home_path", `see: {"file":"\/home\/sample\/src"}`),
+		Entry("a path after an escaped colour code", "home_path", `{"sentence":"in \u001b[32m/home/sample/src"}`),
 		Entry("a path after an escaped newline", "home_path", `{"sentence":"in\n/home/sample/src"}`),
 	)
 
@@ -140,6 +144,7 @@ var _ = Describe("writing a raw record", func() {
 		Entry("a module version", "github.com/onsi/gomega@v1.47.7"),
 		Entry("a git remote", "git@github.com:onsi/gomega.git"),
 		Entry("a repository directory called home", "+++ b/src/home/page.ts"),
+		Entry("an import from a directory called home", `import { Page } from "@/components/home/Page"`),
 		Entry("a repository directory called Users", "+++ b/src/Users/List.tsx"),
 		Entry("a commit hash", strings.Repeat("9", 40)),
 		Entry("a variable called token", "token := issueSessionTokenForRequest(ctx)"),
@@ -254,6 +259,7 @@ var _ = Describe("writing a raw record", func() {
 			s.TermsFile = filepath.Join(s.HeldDir, "missing.txt")
 		}, "private terms"),
 		Entry("a private word list with no words", func(s *reviewrecords.Store) { s.TermsFile = termsFile(" \n\n") }, "private terms"),
+		Entry("a private word list that is not UTF-8", func(s *reviewrecords.Store) { s.TermsFile = termsFile("quokk\xffnaut\n") }, "private terms"),
 		Entry("a private word list inside a git repository", func(s *reviewrecords.Store) {
 			s.TermsFile = termsFile("quokkanaut\n")
 			Expect(os.Mkdir(filepath.Join(filepath.Dir(s.TermsFile), ".git"), 0o755)).To(Succeed())
@@ -261,7 +267,7 @@ var _ = Describe("writing a raw record", func() {
 	)
 
 	DescribeTable("holds back a record with a term from the private word list, and never repeats the term (R17)", func(text string) {
-		store.TermsFile = termsFile("\n  Quokkanaut  \r\nproject zephyrine\n")
+		store.TermsFile = termsFile("\ufeffWombatine\n\n  Quokkanaut  \r\nproject zephyrine\n")
 		record := recordFor("blind")
 		record.Trees[0].Diff = text
 
@@ -269,11 +275,14 @@ var _ = Describe("writing a raw record", func() {
 
 		Expect(err).NotTo(HaveOccurred())
 		Expect(receipt.HeldBack).To(ConsistOf(reviewrecords.Hit{Kind: "private_term", Path: "/trees/0/diff"}))
-		Expect(strings.ToLower(everythingUnder(store.Dir))).NotTo(Or(ContainSubstring("quokkanaut"), ContainSubstring("zephyrine")))
+		Expect(strings.ToLower(everythingUnder(store.Dir))).NotTo(Or(ContainSubstring("quokkanaut"), ContainSubstring("wombatine"), ContainSubstring("zephyrine")))
 	},
 		Entry("in any case", "+// QUOKKANAUT\n"),
 		Entry("inside a name", "+func newQuokkanautClient() {}\n"),
+		Entry("on the first line, after a byte-order mark", "+// wombatine\n"),
 		Entry("of two words", "+// for Project Zephyrine\n"),
+		Entry("of two words joined in code", "+type ProjectZephyrine struct{}\n"),
+		Entry("of two words over two lines", "+// Project\n+// Zephyrine\n"),
 	)
 
 	It("does not repeat a private term that is in the record's own name (R17)", func() {
