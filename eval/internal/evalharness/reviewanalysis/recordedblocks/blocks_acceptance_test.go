@@ -30,8 +30,19 @@ func plan() recordedblocks.Plan {
 	}
 }
 
+// posting adds the comment that states the hash of the raw records in dir.
+func posting(dir string, plan recordedblocks.Plan) recordedblocks.Plan {
+	GinkgoHelper()
+	hash, err := recordedblocks.RawHash(dir)
+	Expect(err).NotTo(HaveOccurred())
+	ended := began.Add(2 * time.Hour)
+	plan.RawPosted = &recordedblocks.Posted{URL: "https://example.test/2", CreatedAt: ended, UpdatedAt: ended, SHA256: hash}
+	return plan
+}
+
 func load(dir string, plan recordedblocks.Plan) recordedblocks.Study {
 	GinkgoHelper()
+	plan = posting(dir, plan)
 	study, err := recordedblocks.Load(dir, plan)
 	Expect(err).NotTo(HaveOccurred())
 	return study
@@ -106,6 +117,15 @@ var _ = Describe("reading the raw records into arms", func() {
 		Entry("cached tokens", func(total *reviewrecords.Tokens) { total.CacheRead = count(9900) }),
 	)
 
+	It("(R31) never charges the hook less than its own calls when the calls add up to more than the total", func() {
+		block := blockOf("go-001")
+		hooked := &block["author_with_hook"].record.Processes[0]
+		// The first call is listed with 15 tokens more than the session's total leaves for it.
+		hooked.Calls[0].Tokens.Output = count(215)
+
+		Expect(arm(block, "coach_hook").UncachedTokens).To(HaveValue(Equal(120.0)))
+	})
+
 	It("(R31) charges tokens that no listed call has to the hook", func() {
 		block := blockOf("go-001")
 		block["author_with_hook"].record.Processes[0].Usage[0].SessionTotal.Output = count(220)
@@ -131,6 +151,37 @@ var _ = Describe("reading the raw records into arms", func() {
 		review.Usage = append(review.Usage, reviewrecords.ModelUsage{Model: "n", SessionTotal: spent(1000, 0, 0, 0), BeforeProcess: spent(0, 0, 0, 0)})
 
 		Expect(arm(block, "blind").UncachedTokens).To(HaveValue(Equal(5350.0)))
+	})
+
+	It("(R31) counts a review without a findings list as a failure of that review", func() {
+		block := blockOf("go-001")
+		silent := block["blind"]
+		silent.record.Findings = reviewrecords.Unknown[[]reviewrecords.Finding]("no_list")
+		silent.grades = gradesOf()
+		block["blind"] = silent
+
+		Expect(arm(block, "blind").Exit).To(Equal("no_findings_list"))
+	})
+
+	It("(R31) counts a finished session whose hook did not run as a failure of the hook, with its cost unknown", func() {
+		block := blockOf("go-001")
+		hooked := block["author_with_hook"]
+		hooked.record.Processes[0].CoachRuns = []reviewrecords.CoachRun{}
+		hooked.grades = gradesOf()
+		block["author_with_hook"] = hooked
+		result := arm(block, "coach_hook")
+
+		Expect(result.Exit).To(Equal("hook_did_not_run"))
+		Expect(result.Milliseconds).To(BeNil())
+		Expect(result.Problems[0].NamedByPlace).To(BeFalse())
+	})
+
+	It("(R31) accepts the planted problems in any order", func() {
+		block := blockOf("go-001")
+		problems := block["blind"].grades.Problems
+		problems[0], problems[1] = problems[1], problems[0]
+
+		Expect(arm(block, "blind").Problems).To(HaveLen(2))
 	})
 
 	It("(R31) shows the first failure of an arm with two steps", func() {
@@ -218,10 +269,31 @@ var _ = Describe("which blocks count", func() {
 			block["blind"] = each
 		}, "blind", "harness_error"),
 		Entry("a step without a record", func(block map[string]graded) { delete(block, "coach_tool") }, "coach_tool", "no_record"),
-		Entry("a hook that ran less often than expected", func(block map[string]graded) {
-			*block["author_with_hook"].record.Processes[0].ExpectedHookRuns = 2
-		}, "author_with_hook", "hook_runs"),
 	)
+
+	It("(R31) lists a block whose grades were held back, and still takes the posted hash of the raw records", func() {
+		before := func() string {
+			save(dir, blockOf("go-001"))
+			return load(dir, plan()).RawSHA256
+		}()
+		Expect(os.Remove(filepath.Join(dir, "go-001.blind.study_prompt.1.1.grades.1.json"))).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(dir, "go-001.blind.study_prompt.1.1.grades.1.held.json"), []byte(`{}`), 0o600)).To(Succeed())
+		study := load(dir, plan())
+
+		Expect(study.RawSHA256).To(Equal(before))
+		Expect(study.Left).To(ConsistOf(recordedblocks.LeftOut{Block: "go-001", Attempt: 1, Step: "blind", Reason: "grades_held_back"}))
+	})
+
+	It("(R31) names the records that were graded more than once", func() {
+		save(dir, blockOf("go-001"))
+		data, err := os.ReadFile(filepath.Join(dir, "go-001.author.1.1.json"))
+		Expect(err).NotTo(HaveOccurred())
+		again := gradesOf()
+		again.Grading = 2
+		saveGrades(dir, "go-001.author.1.1", reviewrecords.SHA256(data), again)
+
+		Expect(load(dir, plan()).Regraded).To(Equal([]string{"go-001.author.1.1"}))
+	})
 
 	It("(R31) counts a session that ended before its hook could run", func() {
 		block := blockOf("go-001")
@@ -283,6 +355,8 @@ var _ = Describe("which blocks count", func() {
 		study := load(dir, plan())
 
 		Expect(study.HeldBack).To(Equal([]string{"go-001.blind.study_prompt.1.1"}))
+		saveGrades(dir, "go-001.blind.study_prompt.1.1", hashA, gradesOf())
+		Expect(load(dir, plan()).Left).To(Equal(study.Left), "grades of a held record")
 		Expect(study.Left).To(ConsistOf(recordedblocks.LeftOut{Block: "go-001", Attempt: 1, Step: "blind", Reason: "held_back"}))
 	})
 })
@@ -295,7 +369,7 @@ var _ = Describe("what the analysis refuses", func() {
 	})
 
 	DescribeTable("(R33) records that do not follow a protocol posted before them", func(change func(*recordedblocks.Plan), message string) {
-		changed := plan()
+		changed := posting(dir, plan())
 		change(&changed)
 		_, err := recordedblocks.Load(dir, changed)
 		Expect(err).To(MatchError(ContainSubstring(message)))
@@ -308,7 +382,12 @@ var _ = Describe("what the analysis refuses", func() {
 		}, "before it was written"),
 		Entry("an unknown phase", func(plan *recordedblocks.Plan) { plan.Phase = "confirmatry" }, "phase"),
 		Entry("no arms", func(plan *recordedblocks.Plan) { plan.Arms = nil }, "no arms"),
-		Entry("other raw records than the posted hash is for", func(plan *recordedblocks.Plan) { plan.RawSHA256 = hashA }, "raw records"),
+		Entry("other raw records than the posted hash is for", func(plan *recordedblocks.Plan) { plan.RawPosted.SHA256 = hashA }, "not the raw records"),
+		Entry("no posted hash of the raw records", func(plan *recordedblocks.Plan) { plan.RawPosted = nil }, "raw records"),
+		Entry("a hash of the raw records that was posted before the last run ended", func(plan *recordedblocks.Plan) {
+			plan.RawPosted.CreatedAt = began.Add(59 * time.Minute)
+		}, "before the last run ended"),
+		Entry("a comment on the raw records without an address", func(plan *recordedblocks.Plan) { plan.RawPosted.URL = "" }, "url, created_at"),
 		Entry("no posted protocol", func(plan *recordedblocks.Plan) { plan.Posted = nil }, "no comment"),
 		Entry("a trial before the post", func(plan *recordedblocks.Plan) {
 			plan.Posted.CreatedAt = began.Add(time.Second)
@@ -325,7 +404,7 @@ var _ = Describe("what the analysis refuses", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(os.WriteFile(path, append(data, '\n'), 0o600)).To(Succeed())
 
-		_, err = recordedblocks.Load(dir, plan())
+		_, err = recordedblocks.Load(dir, posting(dir, plan()))
 		Expect(err).To(MatchError(ContainSubstring("graded another version")))
 	})
 
@@ -336,7 +415,7 @@ var _ = Describe("what the analysis refuses", func() {
 			block[step] = each
 		}
 		save(dir, block)
-		_, err := recordedblocks.Load(dir, plan())
+		_, err := recordedblocks.Load(dir, posting(dir, plan()))
 		Expect(err).To(MatchError(ContainSubstring("not what the protocol pins")))
 	},
 		Entry("coach", func(versions *reviewrecords.Versions) { versions.Coach.Version = "v0.19.0" }),
@@ -348,13 +427,30 @@ var _ = Describe("what the analysis refuses", func() {
 		Entry("the generator", func(versions *reviewrecords.Versions) { versions.GeneratorVersion = "2" }),
 		Entry("the image", func(versions *reviewrecords.Versions) { versions.ImageSHA256 = protocolHash }),
 		Entry("a prompt", func(versions *reviewrecords.Versions) { versions.Prompts = map[string]string{"act": protocolHash} }),
+		Entry("a prompt that the protocol does not have", func(versions *reviewrecords.Versions) { versions.Prompts = map[string]string{"other": hashA} }),
 	)
+
+	It("(R31) grades from another detector than the protocol pins", func() {
+		block := blockOf("go-002")
+		block["blind"].grades.Detectors["linter"] = "2"
+		save(dir, block)
+		pinned := plan()
+		pinned.Pins.Detectors = map[string]string{"linter": "1"}
+		_, err := recordedblocks.Load(dir, posting(dir, pinned))
+		Expect(err).To(MatchError(ContainSubstring("linter")))
+	})
+
+	It("(R31) nothing of a step that lists only the prompts it used", func() {
+		pinned := plan()
+		pinned.Pins.Prompts["author"] = hashA
+		Expect(load(dir, pinned).Blocks).To(HaveLen(1))
+	})
 
 	DescribeTable("(R31) records that would count a task twice or mix two", func(change func(block map[string]graded), message string) {
 		block := blockOf("go-001")
 		change(block)
 		save(dir, block)
-		_, err := recordedblocks.Load(dir, plan())
+		_, err := recordedblocks.Load(dir, posting(dir, plan()))
 		Expect(err).To(MatchError(ContainSubstring(message)))
 	},
 		Entry("a second finished attempt", func(block map[string]graded) {
@@ -363,6 +459,12 @@ var _ = Describe("what the analysis refuses", func() {
 				block[step] = each
 			}
 		}, "finished twice"),
+		Entry("a fourth attempt", func(block map[string]graded) {
+			for step, each := range block {
+				each.record.Attempt = 4
+				block[step] = each
+			}
+		}, "more than twice"),
 		Entry("a second block of the same task", func(block map[string]graded) {
 			for step, each := range block {
 				each.record.BlockID = "go-001-again"
@@ -389,7 +491,7 @@ var _ = Describe("what the analysis refuses", func() {
 		change(&blind)
 		block["blind"] = blind
 		save(dir, block)
-		_, err := recordedblocks.Load(dir, plan())
+		_, err := recordedblocks.Load(dir, posting(dir, plan()))
 		Expect(err).To(MatchError(ContainSubstring(message)))
 	},
 		Entry("a step of another task", func(blind *graded) { blind.record.Task.ID = "go-001" }, "another task"),
@@ -406,7 +508,7 @@ var _ = Describe("what the analysis refuses", func() {
 			block[step] = each
 		}
 		save(dir, block)
-		_, err := recordedblocks.Load(dir, plan())
+		_, err := recordedblocks.Load(dir, posting(dir, plan()))
 		Expect(err).To(MatchError(ContainSubstring("not a task of the protocol")))
 	},
 		Entry("an unknown one", func(task *reviewrecords.Task) { task.ID = "go-009" }),
@@ -415,7 +517,8 @@ var _ = Describe("what the analysis refuses", func() {
 	)
 
 	It("(R31) a directory without any record of the study", func() {
-		_, err := recordedblocks.Load(GinkgoT().TempDir(), plan())
+		empty := GinkgoT().TempDir()
+		_, err := recordedblocks.Load(empty, posting(empty, plan()))
 		Expect(err).To(MatchError(ContainSubstring("no confirmatory records")))
 	})
 
@@ -434,7 +537,7 @@ var _ = Describe("what the analysis refuses", func() {
 
 	It("(R31) a record without grades", func() {
 		Expect(os.Remove(filepath.Join(dir, "go-001.author.1.1.grades.1.json"))).To(Succeed())
-		_, err := recordedblocks.Load(dir, plan())
+		_, err := recordedblocks.Load(dir, posting(dir, plan()))
 		Expect(err).To(MatchError(ContainSubstring("no grades")))
 	})
 

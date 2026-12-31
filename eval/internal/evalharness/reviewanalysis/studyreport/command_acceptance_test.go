@@ -33,9 +33,9 @@ const (
   },
   "labels": {"fewest_tasks": 5, "most_left_out": 0.1},
   "sample": {"tasks_per_language": 4},
-  "seeds": {"tasks_sha256": {
+  "seeds": {"order": 7, "tasks_sha256": {
     "go": {"go-01": "` + hashA + `", "go-02": "` + hashA + `", "go-03": "` + hashA + `", "go-04": "` + hashA + `"},
-    "typescript": {"ts-01": "` + hashA + `", "ts-02": "` + hashA + `", "ts-03": "` + hashA + `", "ts-04": "` + hashA + `"}
+    "typescript": {"ts-01": "` + hashA + `", "ts-02": "` + hashA + `", "ts-03": "` + hashA + `"}
   }},
   "pins": {
     "coach": {"version": "v0.18.0", "commit": "9999999999999999999999999999999999999999", "binary_sha256": "` + hashA + `"},
@@ -63,6 +63,7 @@ var _ = Describe("coach-eval review-analysis", func() {
 		args = []string{
 			"--records", records, "--protocol", write("protocol.json", protocol),
 			"--posted", write("posted.json", `{"url":"https://example.test/1","created_at":"2027-01-01T09:00:00Z","updated_at":"2027-01-01T09:00:00Z","sha256":"`+reviewrecords.SHA256([]byte(protocol))+`"}`),
+			"--raw-posted", write("raw.json", `{"url":"https://example.test/2","created_at":"2027-01-01T20:00:00Z","updated_at":"2027-01-01T20:00:00Z","sha256":"`+rawHash(records)+`"}`),
 		}
 	})
 
@@ -84,7 +85,7 @@ var _ = Describe("coach-eval review-analysis", func() {
 		Expect(analysis.Records.SHA256).To(HaveLen(64))
 		golang := analysis.Languages["go"]
 		Expect(golang.PlannedTasks).To(Equal(4))
-		Expect(analysis.Unfinished).To(Equal([]string{"go-04", "ts-01", "ts-02", "ts-03", "ts-04"}))
+		Expect(analysis.Unfinished).To(Equal([]string{"go-04", "ts-01", "ts-02", "ts-03"}))
 		Expect(golang.FinishedTasks).To(Equal(3))
 		Expect(golang.Experiments["A1"].Speed.Treatment).To(Equal(60_000.0))
 		Expect(golang.Experiments["A1"].Speed.Comparator).To(Equal(300_000.0))
@@ -160,8 +161,14 @@ var _ = Describe("coach-eval review-analysis", func() {
 		Entry("fewer tasks than the sample", replaced(`"tasks_per_language": 4`, `"tasks_per_language": 5`), "tasks_per_language"),
 		Entry("matcher errors with an unknown field", matcherErrors(`{"blind":{"wrongmatch":0.1}}`), "unknown field"),
 		Entry("a matcher error for an unknown arm", matcherErrors(`{"coach-hook":{"wrong_match":0.1}}`), "coach-hook"),
-		Entry("a matcher error in percent", matcherErrors(`{"blind":{"wrong_match":10}}`), "between 0 and 1"),
+		Entry("a matcher error in percent", matcherErrors(`{"blind":{"wrong_match":10,"missed_match":0}}`), "between 0 and 1"),
+		Entry("a matcher error that was not measured", matcherErrors(`{"blind":{"wrong_match":null,"missed_match":0}}`), "wrong_match"),
+		Entry("a matcher error without one of its two numbers", matcherErrors(`{"blind":{"wrong_match":0}}`), "missed_match"),
+		Entry("no order of the tasks", replaced(`"order": 7`, `"order": null`), "order"),
+		Entry("a language without tasks", replaced(`"go-01": "`+hashA+`", "go-02": "`+hashA+`", "go-03": "`+hashA+`", "go-04": "`+hashA+`"`, ``), "go"),
+		Entry("an experiment that is turned round", replaced(`"treatment": "coach_hook", "comparator": "blind"`, `"treatment": "blind", "comparator": "coach_hook"`), "A1"),
 		Entry("no posted comment", func(args []string) []string { return args[:4] }, "no comment"),
+		Entry("no posted hash of the raw records", func(args []string) []string { return args[:6] }, "raw records"),
 	)
 })
 
@@ -185,6 +192,35 @@ func matcherErrors(content string) func([]string) []string {
 		return append(args, "--matcher-errors", path)
 	}
 }
+
+func rawHash(records string) string {
+	GinkgoHelper()
+	var stdout, stderr bytes.Buffer
+	Expect(studyreport.RunRawHash([]string{"--records", records}, &stdout, &stderr)).To(Equal(0), stderr.String())
+	return strings.TrimSpace(stdout.String())
+}
+
+var _ = Describe("coach-eval review-raw-hash", func() {
+	It("(R33) prints the hash of ungraded records, and the same one after they are graded", func() {
+		records := GinkgoT().TempDir()
+		Expect(os.CopyFS(records, os.DirFS("testdata/records"))).To(Succeed())
+		graded := rawHash(records)
+		grades, err := filepath.Glob(filepath.Join(records, "*.grades.*"))
+		Expect(err).NotTo(HaveOccurred())
+		for _, path := range grades {
+			Expect(os.Remove(path)).To(Succeed())
+		}
+
+		Expect(graded).To(MatchRegexp(`^[0-9a-f]{64}$`))
+		Expect(rawHash(records)).To(Equal(graded))
+	})
+
+	It("(R33) exits 2 without a directory", func() {
+		var stdout, stderr bytes.Buffer
+		Expect(studyreport.RunRawHash(nil, &stdout, &stderr)).To(Equal(2))
+		Expect(stdout.String()).To(BeEmpty())
+	})
+})
 
 func restamp(dir, protocolHash string) {
 	GinkgoHelper()

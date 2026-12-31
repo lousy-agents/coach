@@ -31,7 +31,7 @@ var _ = Describe("what a reader sees on the report page", func() {
 	claim := func(label reviewanalysis.Label, treatment, comparator, estimate, low, high float64) reviewanalysis.Claim {
 		return reviewanalysis.Claim{
 			Label: label, Treatment: treatment, Comparator: comparator, HasInterval: true, Tasks: 10,
-			Corrected: reviewanalysis.Interval{Estimate: estimate, Low: low, High: high}, Plain: reviewanalysis.Interval{Estimate: estimate, Low: low, High: high},
+			Corrected: reviewanalysis.Interval{Estimate: estimate, Low: low, High: high}, Plain: reviewanalysis.Interval{Estimate: estimate, Low: low * 1.1, High: high * 0.9},
 		}
 	}
 	var analysis studyreport.Analysis
@@ -52,7 +52,7 @@ var _ = Describe("what a reader sees on the report page", func() {
 						Tokens:        claim(reviewanalysis.TooClose, 9_000, 10_000, 0.9, 0.5, 1.6),
 						GapRate:       claim(reviewanalysis.Refuted, 0.55, 0.2, 0.35, 0.1, 0.6),
 						InsideGapRate: claim("", 0.1, 0.3, -0.2, -0.4, 0), OutsideGapRate: claim("", 1, 0.1, 0.9, 0.8, 1),
-						TotalTokens: claim("", 90_000, 200_000, 0.45, 0.3, 0.7), CategoryGapRate: claim("", 0.6, 0.3, 0.3, 0.1, 0.5),
+						TotalTokens: claim("", 90_000, 200_000, 0.45, 0.3, 0.7), CategoryGapRate: claim("", 0.6, 0.3, 0.3, 0.1, 0.5), ProblemsLeft: claim("", 0.7, 0.65, 0.05, -0.1, 0.2),
 					}},
 				},
 				"typescript": {PlannedTasks: 12},
@@ -92,6 +92,12 @@ var _ = Describe("what a reader sees on the report page", func() {
 		Expect(shown).To(MatchRegexp(`Added tokens, without cached ones\|+9\.0k\|+10\.0k\|+0\.90× \(0\.50× to 1\.6×\)[^A-Z]*Too close to call`))
 		Expect(shown).To(MatchRegexp(`Planted problems missed\|+55%\|+20%\|+\+35 points \(\+10 to \+60\)[^A-Z]*Blind review better`))
 		Expect(shown).To(ContainSubstring("80% of the problems"))
+		Expect(shown).To(ContainSubstring("0.0023× to 0.0047×"), "the usual range")
+		Expect(shown).To(ContainSubstring("+11 to +54"), "the usual range")
+		Expect(shown).To(MatchRegexp(`Coach\|+Blind review\|+Coach against blind`))
+		Expect(shown).To(MatchRegexp(`Coach has a rule for\|+10%\|+30%`))
+		Expect(shown).To(MatchRegexp(`Coach has no rule for\|+100%\|+10%`))
+		Expect(shown).To(MatchRegexp(`still in the code at the end\|+70%\|+65%`))
 	})
 
 	It("(R32) puts the verdict on speed and tokens in one sentence with the one on missed problems", func() {
@@ -103,6 +109,34 @@ var _ = Describe("what a reader sees on the report page", func() {
 		for _, want := range []string{"with cached ones", "same kind of problem", "Coach has a rule for", "Coach has no rule for", "4% of the problems"} {
 			Expect(shown).To(ContainSubstring(want))
 		}
+	})
+
+	It("(R32) gives the hypothesis' own verdict, and the mix behind the one on missed problems", func() {
+		shown := text()
+		Expect(shown).To(ContainSubstring("Faster, with fewer tokens and fewer missed problems, all at once: no."))
+		Expect(shown).To(MatchRegexp(`half of the weight[^|]*problems Coach has rules for`))
+	})
+
+	It("(R32) names what was left out and which check disagreed", func() {
+		changed := analysis.Languages["go"].Experiments["A1"]
+		changed.Tokens.LeftOut = []string{"go-05"}
+		changed.Speed.Label, changed.Speed.DisagreeingChecks = reviewanalysis.ChecksDisagree, []string{"task_source"}
+		analysis.Languages["go"].Experiments["A1"] = changed
+		analysis.Records.HeldBack, analysis.Regraded = []string{"go-06.blind.1"}, []string{"go-03.author.1.1"}
+		shown := text()
+		for _, want := range []string{"go-05", "written tasks against real changes", "1 file was kept back", "go-03.author.1.1"} {
+			Expect(shown).To(ContainSubstring(want))
+		}
+	})
+
+	It("(R32) marks a kind of failure in words", func() {
+		analysis.Languages["go"].Arms["all"][1].Exits = map[string]int{"completed": 11, "hook_did_not_run": 1}
+		Expect(text()).To(MatchRegexp(`Go\|+Coach hook\|+the hook did not run\|+1 of 12`))
+	})
+
+	It("(R32) counts older problems and unconfirmed findings apart", func() {
+		analysis.Languages["go"].Arms["all"][0].Findings = reviewanalysis.Findings{PreExisting: 7, Unconfirmed: 19}
+		Expect(text()).To(MatchRegexp(`7\|+19\|`))
 	})
 
 	It("(R32) puts Coach's mark at Coach's rate", func() {
@@ -128,8 +162,8 @@ var _ = Describe("what a reader sees on the report page", func() {
 		analysis.Flagged = []recordedblocks.Flagged{{Record: "go-08.blind.1", Flags: []string{"network"}}}
 		shown := text()
 
-		Expect(shown).To(MatchRegexp(`Go\|+Blind review\|+timeout\|+2 of 12`))
-		Expect(shown).To(ContainSubstring("usage_limit"))
+		Expect(shown).To(MatchRegexp(`Go\|+Blind review\|+it took too long\|+2 of 12`))
+		Expect(shown).To(ContainSubstring("the usage limit was reached"))
 		Expect(shown).To(ContainSubstring("network"))
 	})
 

@@ -22,7 +22,7 @@ var _ = Describe("coach-eval review-chart", func() {
 		}
 	}
 	analysis := studyreport.Analysis{Phase: "confirmatory", Languages: map[string]studyreport.Language{
-		"go": {FinishedTasks: 12, Arms: map[string][]reviewanalysis.Summary{"all": {{Inside: reviewanalysis.Rate{Of: 20}, Outside: reviewanalysis.Rate{Of: 20}}}},
+		"go": {FinishedTasks: 11, PlannedTasks: 12, Arms: map[string][]reviewanalysis.Summary{"all": {{Inside: reviewanalysis.Rate{Of: 20}, Outside: reviewanalysis.Rate{Of: 20}}}},
 			Experiments: map[string]reviewanalysis.Comparison{"A1": {
 				Pair:  reviewanalysis.Pair{Treatment: "coach_hook", Comparator: "blind"},
 				Speed: claim(12_000, 240_000, 0.05, 0.02, 0.11), Tokens: claim(5_000, 50_000, 0.1, 0.04, 0.2), GapRate: claim(0.55, 0.3, 0.25, -0.05, 0.55),
@@ -49,7 +49,7 @@ var _ = Describe("coach-eval review-chart", func() {
 		text := words(studyreport.Chart(analysis))
 
 		for _, want := range []string{
-			"Preliminary", "one run", "Coach’s maker", "Go: 12 tasks, 40 planted problems",
+			"Preliminary", "one run", "Coach’s maker", "Go: 11 of 12 tasks, 40 planted problems", "half of the weight", "Coach as a hook",
 			"55% against 30%", "−5 to +55", "12.0 s against 4.0 min", "0.020× to 0.11×", "5.0k against 50.0k",
 		} {
 			Expect(text).To(ContainSubstring(want))
@@ -72,6 +72,22 @@ var _ = Describe("coach-eval review-chart", func() {
 		Expect(words(svg)).To(ContainSubstring("Too close to call"))
 		// 0.02 to 0.11 on a scale from 1/100 to 100 across 270 pixels from 565.
 		Expect(svg).To(ContainSubstring(`d="M585.3 232H635.3"`))
+	})
+
+	It("(R52) says that there are too few tasks when that is why there is no verdict", func() {
+		changed := analysis.Languages["go"].Experiments["A1"]
+		changed.Speed.Label, changed.Speed.DisagreeingChecks = reviewanalysis.ChecksDisagree, []string{"too_few_tasks"}
+		one := studyreport.Analysis{Phase: "confirmatory", Languages: map[string]studyreport.Language{"go": {
+			Experiments: map[string]reviewanalysis.Comparison{"A1": changed}, Arms: analysis.Languages["go"].Arms, FinishedTasks: 4,
+		}}}
+		Expect(words(studyreport.Chart(one))).To(ContainSubstring("No verdict: too few tasks"))
+	})
+
+	It("(R52) points to lower values on the left and draws more missed problems on the right", func() {
+		svg := studyreport.Chart(analysis)
+		Expect(svg).To(MatchRegexp(`<text x="250" y="166"[^>]*>← Coach lower`))
+		// 55% against 30% is 25 points more, on a scale of 100 points to each side across 270 pixels from 250.
+		Expect(svg).To(ContainSubstring(`cx="418.8"`))
 	})
 
 	It("(R52) says that a number was not measured", func() {

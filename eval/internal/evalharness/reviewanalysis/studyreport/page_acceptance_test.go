@@ -29,7 +29,7 @@ var _ = Describe("coach-eval review-report", func() {
 		var stdout, stderr bytes.Buffer
 		return studyreport.RunPage(args, &stdout, &stderr), stdout.String(), stderr.String()
 	}
-	const scanned = `{"coach":{"version":"v0.18.0"},"languages":{"go":{"tasks":[]}}}`
+	const scanned = `{"coach":{"version":"v0.18.0"},"languages":{"go":{"tasks":[{"task":"go-01","problems":[],"clean":{"flags":[]}}]}}}`
 	const text = `{"headline":"H </script><b>","answer":["a"],"scope":["s"],"scan":["c"],"method":["m"],"limits":["l"],"rerun":["r"],"commands":["x"]}`
 
 	It("(R31) carries the analysis and the scan as they are, and no text can end the data early", func() {
@@ -64,6 +64,12 @@ var _ = Describe("coach-eval review-report", func() {
 		Entry("a scan without words for it", func() []string {
 			return []string{"--scan", file("s.json", scanned), "--text", file("t.json", strings.Replace(text, `"scan":["c"]`, `"scan":[]`, 1))}
 		}, "scan is empty"),
+		Entry("a scan of nothing", func() []string {
+			return []string{"--scan", file("s.json", `{"coach":{"version":"v0.18.0"},"languages":{"go":{"tasks":null}}}`), "--text", file("t.json", text)}
+		}, "go"),
+		Entry("a scan with a task that was not finished", func() []string {
+			return []string{"--scan", file("s.json", `{"languages":{"go":{"tasks":[{"task":"go-01","problems":null,"clean":{"flags":[]}}]}}}`), "--text", file("t.json", text)}
+		}, "go-01"),
 		Entry("a pilot", func() []string {
 			return []string{"--analysis", file("a.json", `{"phase":"pilot"}`), "--text", file("t.json", text)}
 		}, "pilot"),
