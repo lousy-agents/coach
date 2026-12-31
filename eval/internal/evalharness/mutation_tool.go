@@ -2,15 +2,17 @@ package evalharness
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 )
 
-// PinnedGremlinsVersion is the Gremlins the eval module's tool directive requires; CheckVersion fails if
+// PinnedGremlinsVersion is the Gremlins the eval module's tool directive requires; ResolveGremlins fails if
 // eval/go.mod moves without it, so every host judges mutants with the same tool.
 const PinnedGremlinsVersion = "v0.6.0"
 
@@ -35,6 +37,9 @@ type Gremlins struct {
 // env adds to the inherited environment. Pinning the tool is a development-time download; running the gate
 // never fetches.
 func ResolveGremlins(evalModuleDir string, env []string) (Gremlins, error) {
+	if err := checkGremlinsRequirement(evalModuleDir); err != nil {
+		return Gremlins{}, err
+	}
 	var stdout, stderr bytes.Buffer
 	command := exec.Command("go", "tool", "-n", "gremlins")
 	command.Dir = evalModuleDir
@@ -46,6 +51,36 @@ func ResolveGremlins(evalModuleDir string, env []string) (Gremlins, error) {
 	}
 	gremlins := Gremlins{Binary: strings.TrimSpace(stdout.String()), Version: PinnedGremlinsVersion}
 	return gremlins, gremlins.CheckVersion()
+}
+
+// checkGremlinsRequirement refuses a go.mod that requires any Gremlins other than the pinned one. It reads the file
+// alone, so a moved requirement is named as such even where the module it moved to was never downloaded.
+func checkGremlinsRequirement(moduleDir string) error {
+	goMod := filepath.Join(moduleDir, "go.mod")
+	command := exec.Command("go", "mod", "edit", "-json", goMod)
+	command.Env = append(os.Environ(), offlineGoEnv...)
+	output, err := command.Output()
+	if err != nil {
+		return fmt.Errorf("read %s: %w", goMod, err)
+	}
+	var module struct {
+		Require []struct{ Path, Version string }
+	}
+	if err := json.Unmarshal(output, &module); err != nil {
+		return fmt.Errorf("read %s: %w", goMod, err)
+	}
+	found := "no gremlins"
+	for _, required := range module.Require {
+		if required.Path != gremlinsModule {
+			continue
+		}
+		if required.Version == PinnedGremlinsVersion {
+			return nil
+		}
+		found = "gremlins " + required.Version
+	}
+	return fmt.Errorf("%s requires %s, but the pinned version is %s; restore it with `go get -tool %s/cmd/gremlins@%s` in that module",
+		goMod, found, PinnedGremlinsVersion, gremlinsModule, PinnedGremlinsVersion)
 }
 
 // CheckVersion refuses a binary built from any Gremlins module version other than the pinned one.
