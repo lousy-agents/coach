@@ -135,7 +135,7 @@ To add a policy:
 
 ## TypeScript projects
 
-A TypeScript project scan needs TypeScript 7.0.2 or TypeScript 7.1.2, exactly, and Node 24 or 26. To see what your machine and project are missing, run `coach codesignal --baseline --check-project --project-language typescript`.
+A TypeScript project scan needs TypeScript 7.0.2 or TypeScript 7.1.2, exactly, and Node 24 or 26. Coach runs its own copy of TypeScript, not the one in your project: the first scan downloads it into Coach's cache with your npm (8.14.0 or later). To see what your machine and project are missing, run `coach codesignal --baseline --check-project --project-language typescript`.
 
 The check reports the Node version it found and the compiler check, and it changes nothing in your repository. When it cannot resolve either version, it names the gap, for example `compiler: fail (typescript_compiler_missing) expected_version=7.1.2`. The two versions read a few settings differently. See [What differs between 7.0.2 and 7.1.2](./docs/cli-codesignal.md#what-differs-between-typescript-702-and-712).
 
