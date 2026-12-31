@@ -58,12 +58,7 @@ func (g Grader) Grade(ctx context.Context, task reviewtasks.Task, rawRecord []by
 	if err != nil {
 		return reviewrecords.Grades{}, err
 	}
-	run := gradingRun{
-		grader: g, task: task, key: key, built: built,
-		tests:   testRuns{task: task, sandbox: g.SandboxFor(task), planted: built.planted, scratch: scratch},
-		clean:   g.structure(task.Language, built.clean),
-		planted: g.structure(task.Language, built.planted),
-	}
+	run := g.start(task, key, built, scratch)
 	grades := reviewrecords.Grades{
 		SchemaVersion: "1", Record: record.Name(), RecordSHA256: reviewrecords.SHA256(rawRecord), Grading: grading,
 		Detectors: map[string]string{"coach-eval": g.Version}, IntegrityFlags: []string{},
@@ -87,6 +82,15 @@ type gradingRun struct {
 	built          trees
 	tests          testRuns
 	clean, planted structure
+}
+
+func (g Grader) start(task reviewtasks.Task, key evalmanifest.ReviewKey, built trees, scratch string) gradingRun {
+	return gradingRun{
+		grader: g, task: task, key: key, built: built,
+		tests:   testRuns{task: task, sandbox: g.SandboxFor(task), planted: built.planted, scratch: scratch},
+		clean:   g.structure(task.Language, built.clean),
+		planted: g.structure(task.Language, built.planted),
+	}
 }
 
 func (r gradingRun) problems(ctx context.Context, grades *reviewrecords.Grades) error {
