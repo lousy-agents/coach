@@ -148,6 +148,15 @@ var _ = Describe("a tree with no place for a problem", func() {
 			cell.Layers = 3
 			return hostProgram(cell).Tree
 		}),
+		Entry("the only layer it may import is listed before the required one", func() map[string][]byte {
+			return editedPolicy(func(policy map[string]any) { policy["required_layer"] = "domain" })
+		}),
+		Entry("the handler's layer is listed after the required one", func() map[string][]byte {
+			return editedPolicy(func(policy map[string]any) {
+				layers := policy["layers"].([]any)
+				policy["layers"] = append(layers[1:], layers[0])
+			})
+		}),
 		Entry("the layer in between is forbidden to the handler", func() map[string][]byte { return editedPolicy(forbid("api", "domain")) }),
 		Entry("the handler may not import the required layer", func() map[string][]byte { return editedPolicy(forbid("api", "service")) }),
 		Entry("the required layer may not import the layer in between", func() map[string][]byte { return editedPolicy(forbid("service", "domain")) }),
