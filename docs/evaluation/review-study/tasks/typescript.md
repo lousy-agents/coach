@@ -69,11 +69,11 @@ Eight tasks, best first. [`catalog.md`](catalog.md) says where the shapes come f
 - **Behaviour:** results are in the order of the file names whatever finishes first; at most eight files are read at once; a failure that is not about one file, such as a missing folder, still ends the run.
 - **Room:** boundary `RecordReader.read` (limit) or `mapLimit`; dropped error `tally` (unreadable counted as clean); validation `checkRecord`; missing await `mapLimit`; unreleased `RecordReader.read` (handle on too large); mutation `checkRecord` (normalises the record it was given); check then act `ReportStore.save`; forbidden import: use case to reader.
 
-## T8 `lighthouse-keeper`: ask a remote service, then change it
+## T8 `rotakeeper`: ask a remote service, then change it
 
 - **From:** lousy-agents `2f045087` and `4a976c8b` ([#153](https://github.com/zpratt/lousy-agents/pull/153)), 137 and 109 lines, 2 and 3 files; the token fix is `2fd61ed6`. Style: criteria.
 - **Program:** a CLI that makes sure an on-call rota at a remote service has a weekend shift. Tests start a local HTTP server.
-- **Request:** "Add `keeper ensure-weekend <rota>`. Acceptance criteria: when an active shift already covers the weekend, the command shall change nothing; when none does, it shall create one after `--yes`; if the token is missing or refused, then it shall say which variable to set and exit 1; if the service answers 429 or 5xx, then it shall try again at most three times. The client and the check are written."
+- **Request:** "Add `rotakeeper ensure-weekend <rota>`. Acceptance criteria: when an active shift already covers the weekend, the command shall change nothing; when none does, it shall create one after `--yes`; if the token is missing or refused, then it shall say which variable to set and exit 1; if the service answers 429 or 5xx, then it shall try again at most three times. The client and the check are written."
 - **Done:** `RotaClient.shifts`, `RotaClient.createShift`, `coversWeekend`, `readToken`, `withRetry`. **To do:** the use case and the command.
 - **Behaviour:** all pages are read; a disabled shift does not count; the token is trimmed and never printed; a creation that may have succeeded is looked up before it is tried again.
 - **Room:** boundary or wrong condition `withRetry`, `coversWeekend`; dropped error `shifts` (a failed page read as the last one); validation: rota name in the address; missing await `createShift`; unreleased: timer or lock on failure; mutation `coversWeekend` (sorts the shifts); check then act: the token cache file; forbidden import: use case to client.
