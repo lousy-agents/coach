@@ -26,14 +26,24 @@ type addition struct {
 	dir, file string
 	declares  []string
 	source    *template.Template
+	// shared marks a helper that several problems may bring. It is the same in both versions, and it joins a tree that
+	// already holds it.
+	shared bool
 }
 
 func (a addition) path() string { return path.Join(a.dir, a.file) }
 
-// fits is false when a file of the tree would be replaced, or a package would declare a name twice.
-func (d draft) fits(in survey) bool {
+// fits is false when the problem's function is used, a file of the tree would be replaced, or a package would declare a
+// name twice.
+func (d draft) fits(in survey, used map[string]bool) bool {
+	if used[functionKey(d.path, d.symbol)] {
+		return false
+	}
 	for _, added := range d.additions {
-		if _, exists := in.tree[added.path()]; exists {
+		if existing, exists := in.tree[added.path()]; exists {
+			if added.shared && bytes.Equal(existing, d.rendered(added, false)) {
+				continue
+			}
 			return false
 		}
 		for _, name := range added.declares {
@@ -45,14 +55,21 @@ func (d draft) fits(in survey) bool {
 	return true
 }
 
-// version renders the draft's files. A template asks for the problem through its "problem" function.
+// functionKey names a function by its package and symbol, so it finds the function in whichever file it stands.
+func functionKey(file, symbol string) string { return path.Dir(file) + "." + symbol }
+
 func (d draft) version(withProblem bool) map[string][]byte {
 	files := map[string][]byte{}
 	for _, added := range d.additions {
-		source := template.Must(added.source.Clone()).Funcs(template.FuncMap{"problem": func() bool { return withProblem }})
-		files[added.path()] = render(source, d.data)
+		files[added.path()] = d.rendered(added, withProblem)
 	}
 	return files
+}
+
+// rendered is one file of the draft. A template asks for the problem through its "problem" function.
+func (d draft) rendered(added addition, withProblem bool) []byte {
+	source := template.Must(added.source.Clone()).Funcs(template.FuncMap{"problem": func() bool { return withProblem }})
+	return render(source, d.data)
 }
 
 func source(text string) *template.Template {

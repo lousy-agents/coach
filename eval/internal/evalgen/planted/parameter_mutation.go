@@ -1,7 +1,7 @@
 package planted
 
 func changedParameters(in survey) []draft {
-	return recordFunction{names: []string{"Summary", "Caption"}, file: "summary", code: summaryCode, visible: summaryTest, test: summaryProof}.drafts(in)
+	return recordFunction{names: []string{"Summary", "Caption"}, code: summaryCode, visible: summaryTest, test: summaryProof}.drafts(in)
 }
 
 var summaryCode = source(`package {{.Package}}

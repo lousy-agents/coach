@@ -1,7 +1,7 @@
 package planted
 
 func tangledMerges(in survey) []draft {
-	return recordFunction{names: []string{"Merge", "Reconcile"}, file: "merge", code: mergeCode, visible: mergeTest}.drafts(in)
+	return recordFunction{names: []string{"Merge", "Reconcile"}, code: mergeCode, visible: mergeTest}.drafts(in)
 }
 
 var mergeCode = source(`package {{.Package}}

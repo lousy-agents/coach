@@ -3,6 +3,7 @@ package planted
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/lousy-agents/coach/eval/internal/evalmanifest"
 )
@@ -44,16 +45,22 @@ func Classes() []Class {
 // Plant chooses a place in the tree by seed. The same tree and seed give the same bytes. A tree without a place gives
 // an error that matches ErrNoPlace, and the tree is never changed.
 //
-// used holds the sites of the problems the task already has. The new problem shares no function with them, and its files
-// can be laid over theirs, whether or not the tree already holds them.
+// used holds the sites of the problems the task already has. The new problem shares no function with them, whether or
+// not the tree already holds them.
 func (c Class) Plant(tree map[string][]byte, seed int64, used ...evalmanifest.Site) (Plant, error) {
 	surveyed, err := surveyTree(tree)
 	if err != nil {
 		return Plant{}, fmt.Errorf("planted: %s: %w", c.ID, err)
 	}
+	usedFunctions := map[string]bool{}
+	for _, site := range used {
+		if site.Kind == evalmanifest.FunctionSite {
+			usedFunctions[functionKey(site.Path, site.Symbol)] = true
+		}
+	}
 	free := []draft{}
 	for _, candidate := range c.drafts(surveyed) {
-		if candidate.fits(surveyed) {
+		if candidate.fits(surveyed, usedFunctions) {
 			free = append(free, candidate)
 		}
 	}
@@ -66,7 +73,7 @@ func (c Class) Plant(tree map[string][]byte, seed int64, used ...evalmanifest.Si
 func (c Class) plant(from draft) (Plant, error) {
 	plant := Plant{Planted: from.version(true), Clean: from.version(false), Proof: map[string][]byte{}}
 	if from.proof != nil {
-		plant.Proof["tests/planted/"+c.ID+"/proof_test.go"] = render(from.proof, from.data)
+		plant.Proof["tests/planted/"+c.ID+"/"+strings.ToLower(from.symbol)+"/proof_test.go"] = render(from.proof, from.data)
 	}
 	sites, err := sitesOf(from.path, plant.Planted[from.path], from.symbol, from.wrongImport)
 	if err != nil {

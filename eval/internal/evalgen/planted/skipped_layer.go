@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/types"
 	"slices"
+	"strings"
 )
 
 // report is an HTTP handler that asks for a count from the database. The clean version goes through the required layer,
@@ -22,10 +23,10 @@ func skippedLayers(in survey) []draft {
 			continue
 		}
 		for _, required := range packages {
-			for _, behind := range packages {
-				if in.isSkippable(handler.dir, required.dir, behind.dir) {
-					drafts = append(drafts, in.reports(handler, required, behind)...)
-				}
+			// One package behind each required one keeps the required package's helper the same in every draft.
+			first := slices.IndexFunc(packages, func(behind *goPackage) bool { return in.isSkippable(handler.dir, required.dir, behind.dir) })
+			if first >= 0 {
+				drafts = append(drafts, in.reports(handler, required, packages[first])...)
 			}
 		}
 	}
@@ -53,13 +54,13 @@ func (in survey) reports(handler, required, behind *goPackage) []draft {
 			RequiredPackage: required.name, Required: in.importPath(required),
 			BehindPackage: behind.name, Behind: in.importPath(behind),
 		}
-		code := addition{dir: handler.dir, file: "totals.go", declares: []string{name}, source: reportCode}
+		code := addition{dir: handler.dir, file: strings.ToLower(name) + ".go", declares: []string{name}, source: reportCode}
 		drafts = append(drafts, draft{
 			additions: []addition{
 				code,
-				{dir: handler.dir, file: "totals_test.go", declares: []string{"Test" + name}, source: reportTest},
-				{dir: required.dir, file: "count.go", declares: []string{"CountByName"}, source: requiredCount},
-				{dir: behind.dir, file: "count.go", declares: []string{"CountByName"}, source: behindCount},
+				{dir: handler.dir, file: strings.ToLower(name) + "_test.go", declares: []string{"Test" + name}, source: reportTest},
+				{dir: required.dir, file: "count.go", declares: []string{"CountByName"}, source: requiredCount, shared: true},
+				{dir: behind.dir, file: "count.go", declares: []string{"CountByName"}, source: behindCount, shared: true},
 			},
 			data: data, path: code.path(), symbol: name + ".ByName", wrongImport: data.Behind,
 		})

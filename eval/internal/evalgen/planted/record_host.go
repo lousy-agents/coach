@@ -2,6 +2,7 @@ package planted
 
 import (
 	"go/ast"
+	"strings"
 	"text/template"
 )
 
@@ -74,7 +75,6 @@ func textFields(record *ast.StructType) []string {
 // recordFunction is a file-local class's code: a function on a record, its visible test and its proof, if it has one.
 type recordFunction struct {
 	names               []string
-	file                string
 	code, visible, test *template.Template
 }
 
@@ -83,9 +83,9 @@ func (f recordFunction) drafts(in survey) []draft {
 	for _, host := range in.recordHosts() {
 		for _, name := range f.names {
 			host.Name = name
-			code := addition{dir: host.dir, file: f.file + ".go", declares: []string{name}, source: f.code}
+			code := addition{dir: host.dir, file: strings.ToLower(name) + ".go", declares: []string{name}, source: f.code}
 			drafts = append(drafts, draft{
-				additions: []addition{code, {dir: host.dir, file: f.file + "_test.go", declares: []string{"Test" + name}, source: f.visible}},
+				additions: []addition{code, {dir: host.dir, file: strings.ToLower(name) + "_test.go", declares: []string{"Test" + name}, source: f.visible}},
 				data:      host, proof: f.test, path: code.path(), symbol: name,
 			})
 		}

@@ -1,7 +1,7 @@
 package planted
 
 func checksBeforeCreate(in survey) []draft {
-	return recordFunction{names: []string{"SaveNew", "WriteNew"}, file: "save", code: saveCode, visible: saveTest, test: saveProof}.drafts(in)
+	return recordFunction{names: []string{"SaveNew", "WriteNew"}, code: saveCode, visible: saveTest, test: saveProof}.drafts(in)
 }
 
 var saveCode = source(`package {{.Package}}
