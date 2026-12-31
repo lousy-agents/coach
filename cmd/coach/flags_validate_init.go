@@ -1,6 +1,9 @@
 package main
 
 import (
+	"flag"
+	"fmt"
+	"io"
 	"slices"
 	"strings"
 )
@@ -12,6 +15,20 @@ func initRequested(args []string) bool {
 		name, _, _ := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(arg, "-"), "-"), "=")
 		return strings.HasPrefix(arg, "-") && name == "init"
 	})
+}
+
+func registerInitFlag(flags *flag.FlagSet, h *codesignalFlagHolders, args []string) {
+	if initRequested(args) {
+		h.init = flags.Bool("init", false, "propose a policy from the repository's Go imports")
+	}
+}
+
+func finishInitFlagParse(parsed codesignalFlags, setFlags map[string]bool, positional []string, outputCount int, stderr io.Writer) (codesignalFlags, int, bool) {
+	if message := validateInitFlags(parsed, setFlags, positional, outputCount); message != "" {
+		fmt.Fprintln(stderr, initDiagnosticPrefix+message)
+		return codesignalFlags{}, 2, false
+	}
+	return parsed, 0, true
 }
 
 const initUnattendedCommand = "coach codesignal --init --no-interactive --format json"

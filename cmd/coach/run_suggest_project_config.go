@@ -8,6 +8,13 @@ import (
 	"github.com/lousy-agents/coach/internal/codesignalcli/terminal"
 )
 
+func runSuggestForLanguage(dir string, f codesignalFlags, stdout, stderr *os.File, ports scanPorts) int {
+	if f.projectLanguage == "typescript" {
+		return runAuthorProjectConfigTypeScript(dir, f, stdout, stderr, ports)
+	}
+	return runSuggestProjectConfig(dir, f, stdout, stderr)
+}
+
 // runSuggestProjectConfig refuses a non-interactive invocation before it writes anything: the file it writes is the
 // policy the next scan reads, so an unattended run must not author it with no person reading it first (#1171). CI and
 // --no-interactive are the early signals; stdin being a terminal is the backstop, because an agent can unset a variable
