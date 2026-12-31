@@ -38,6 +38,10 @@ type Upstream struct {
 
 // Load reads one task directory.
 func Load(dir string) (Task, error) {
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		return Task{}, err
+	}
 	var task Task
 	if err := readJSON(filepath.Join(dir, "task.json"), &task); err != nil {
 		return Task{}, err
