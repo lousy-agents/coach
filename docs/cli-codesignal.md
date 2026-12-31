@@ -398,7 +398,7 @@ A Go project scan reads within fixed limits, applied to each revision on its own
 
 Any other file, whatever its number, counts only against the walk. `testdata`, `vendor` and dot directories are not visited.
 
-The diagnostic's message names the limit that stopped the scan, its value, and either the count or that there are more than the value. Module discovery walks the whole repository whatever `roots` says, so narrowing `roots` never clears `project_root_incomplete`. At a Go source limit, the message suggests narrowing `roots` only when one module directory, as the only root, leaves a module out and fits; the modules outside the roots are then not analysed. In every other case no setting or command raises the limit. File-local results are not affected.
+The diagnostic's message names the limit that stopped the scan, its value, and either the count or that there are more than the value. Module discovery walks the whole repository whatever `roots` says, so narrowing `roots` never clears `project_root_incomplete`. At a Go source limit, the message suggests narrowing `roots` only when the policy sets no `required_layer` and one module directory, as the only root, leaves a module out and fits; the modules outside the roots are then not analysed. In every other case no setting or command raises the limit. File-local results are not affected.
 
 No working-set (memory) limit is enforced: `project_coverage.budgets.working_set_bytes` reads `0`.
 

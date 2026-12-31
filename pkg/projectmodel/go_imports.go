@@ -33,6 +33,9 @@ type GoBuildOptions struct {
 	TestOnly func(path string) bool
 	// IncludesTests is --scope all: a test file whose syntax error is then in scope makes the model incomplete.
 	IncludesTests bool
+	// HasRequiredLayer is whether the policy sets required_layer. A source limit then offers no narrowing of the
+	// roots, because a root that fits can still read incomplete: it may leave out the layer or every route handler.
+	HasRequiredLayer bool
 }
 
 // BuildGoModel builds a Model's raw Go workspace/module/package/file/import
@@ -77,7 +80,7 @@ func BuildGoModel(snapshot fs.FS, meta SnapshotMeta, opts GoBuildOptions) (Model
 		// non-truncated path (including unreadable ones) is admitted, so the
 		// skipped tail is exactly the inventory remainder.
 		filesSkipped = len(allFiles) - len(analyzed)
-		stopped := sourceStop{snapshot: snapshot, budgets: opts.Budgets, moduleFiles: moduleFileList}
+		stopped := sourceStop{snapshot: snapshot, budgets: opts.Budgets, moduleFiles: moduleFileList, hasRequiredLayer: opts.HasRequiredLayer}
 		diagnostics = append(diagnostics, Diagnostic{Code: DiagFileBudgetExceeded, Message: stopped.message(len(allFiles), len(analyzed))})
 	}
 

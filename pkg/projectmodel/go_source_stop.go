@@ -10,7 +10,8 @@ type sourceStop struct {
 	snapshot fs.FS
 	budgets  GoBudgets
 	// moduleFiles lists the Go files of each module the policy's roots select.
-	moduleFiles map[string][]string
+	moduleFiles      map[string][]string
+	hasRequiredLayer bool
 }
 
 func (s sourceStop) message(total, read int) string {
@@ -21,7 +22,7 @@ func (s sourceStop) message(total, read int) string {
 		reached = fmt.Sprintf("the analysed modules hold more than %s of Go source", byteSize(s.budgets.MaxInputBytes))
 	}
 	advice := noSettingRaisesTheLimit
-	if root, ok := s.rootThatFits(); ok {
+	if root, ok := s.rootThatFits(); ok && !s.hasRequiredLayer {
 		advice = fmt.Sprintf("To fit, narrow the policy's roots, for example to %q; modules outside the roots are not analysed.", root)
 	}
 	return fmt.Sprintf("the Go source limit was reached: %s, so imports from the remaining files are missing. %s", reached, advice)

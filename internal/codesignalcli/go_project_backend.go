@@ -219,11 +219,12 @@ func (b *goProjectBackend) evaluateRevision(ctx context.Context, open SnapshotOp
 		Revision:     revision,
 		ConfigDigest: configDigest,
 	}, projectmodel.GoBuildOptions{
-		Roots:         roots,
-		Budgets:       goProjectBudgets,
-		Memo:          memo,
-		TestOnly:      testOnly,
-		IncludesTests: includesTests,
+		Roots:            roots,
+		Budgets:          goProjectBudgets,
+		Memo:             memo,
+		TestOnly:         testOnly,
+		IncludesTests:    includesTests,
+		HasRequiredLayer: hasBypassLayer,
 	})
 	if err != nil {
 		return goRevisionEvaluation{}, fmt.Errorf("coach: building Go project model at revision %q: %w", revision, err)
