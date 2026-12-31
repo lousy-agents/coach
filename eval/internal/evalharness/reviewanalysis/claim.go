@@ -12,14 +12,19 @@ const (
 	Inconclusive Label = "inconclusive"
 )
 
+// The rules of the analysis. The protocol states them too, and an analysis refuses a protocol that differs.
 const (
-	descriptiveLevel = 0.95
-	// correctedLevel shares the 5% of one experiment among its three claims (Bonferroni).
-	correctedLevel = 1 - 0.05/3
-	// mostLeftOut is the share of tasks without a measurement above which a claim gets no verdict.
-	mostLeftOut = 0.1
-	// fewestTasks is the number of tasks below which a claim gets no verdict.
-	fewestTasks = 5
+	// Alpha is shared by the three claims of one experiment (Bonferroni).
+	Alpha = 0.05
+	// InsideWeight is the weight of problems inside coach's rules. Those outside have the rest.
+	InsideWeight = 0.5
+	// MostLeftOut is the share of tasks without a measurement above which a claim gets no verdict.
+	MostLeftOut = 0.1
+	// FewestTasks is the number of tasks below which a claim gets no verdict.
+	FewestTasks = 5
+
+	descriptiveLevel = 1 - Alpha
+	correctedLevel   = 1 - Alpha/3
 )
 
 // Claim is one comparison of two arms. Treatment and Comparator are the arms' means over the same tasks.
@@ -115,5 +120,5 @@ func (c Claim) points() int {
 }
 
 func (c Claim) tooManyLeftOut() bool {
-	return float64(len(c.LeftOut)) > mostLeftOut*float64(c.Tasks+len(c.LeftOut))
+	return float64(len(c.LeftOut)) > MostLeftOut*float64(c.Tasks+len(c.LeftOut))
 }

@@ -59,14 +59,22 @@ func renderPage(analysisPath, scanPath, textPath string) ([]byte, error) {
 	if analysisPath == "" && scanPath == "" {
 		return nil, errors.New("--analysis or --scan is required")
 	}
-	analysis, analysisErr := optional[json.RawMessage](analysisPath)
+	analysis, analysisErr := readAnalysis(analysisPath)
 	scan, scanErr := optional[json.RawMessage](scanPath)
 	words, wordsErr := optional[text](textPath)
 	if err := errors.Join(analysisErr, scanErr, wordsErr); err != nil {
 		return nil, err
 	}
-	if err := words.check(); err != nil {
+	if err := words.check(scan != nil); err != nil {
 		return nil, fmt.Errorf("%s: %w", textPath, err)
+	}
+	if scan != nil {
+		var shape struct {
+			Languages map[string]any `json:"languages"`
+		}
+		if err := json.Unmarshal(*scan, &shape); err != nil || len(shape.Languages) == 0 {
+			return nil, fmt.Errorf("%s: this scan has no languages", scanPath)
+		}
 	}
 	// Marshal escapes < and >, so nothing in the data can close the page's script element.
 	data, err := json.Marshal(pageContent{Analysis: analysis, Scan: scan, Text: words})
@@ -76,11 +84,33 @@ func renderPage(analysisPath, scanPath, textPath string) ([]byte, error) {
 	return bytes.Replace(pageTemplate, []byte("/*DATA*/"), data, 1), nil
 }
 
-func (t text) check() error {
+// readAnalysis gives nil without a path, and refuses a pilot: its tasks only try the study out.
+func readAnalysis(path string) (*json.RawMessage, error) {
+	analysis, err := optional[json.RawMessage](path)
+	if err != nil || analysis == nil {
+		return nil, err
+	}
+	var shape struct {
+		Phase string `json:"phase"`
+	}
+	if err := json.Unmarshal(*analysis, &shape); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if shape.Phase != "confirmatory" {
+		return nil, fmt.Errorf("%s: this is a %s analysis, and a pilot has no results to show", path, shape.Phase)
+	}
+	return analysis, nil
+}
+
+func (t text) check(hasScan bool) error {
 	var missing []error
-	for name, lines := range map[string][]string{
+	needed := map[string][]string{
 		"answer": t.Answer, "scope": t.Scope, "method": t.Method, "limits": t.Limits, "rerun": t.Rerun, "commands": t.Commands,
-	} {
+	}
+	if hasScan {
+		needed["scan"] = t.Scan
+	}
+	for name, lines := range needed {
 		if len(lines) == 0 {
 			missing = append(missing, fmt.Errorf("%s is empty", name))
 		}

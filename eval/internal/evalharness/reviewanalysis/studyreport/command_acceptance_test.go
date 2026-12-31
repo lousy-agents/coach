@@ -94,7 +94,7 @@ var _ = Describe("coach-eval review-analysis", func() {
 
 	It("(R31) prints numbers short enough to be the same on every processor", func() {
 		_, printed := run(args...)
-		Expect(printed).NotTo(MatchRegexp(`\d\.\d{11}`))
+		Expect(printed).NotTo(MatchRegexp(`\.0*[1-9]\d{10}`))
 	})
 
 	It("(R32) gives every arm over all tasks and per task source", func() {

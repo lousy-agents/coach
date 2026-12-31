@@ -14,18 +14,21 @@ type Analysis struct {
 	SchemaVersion string                                 `json:"schema_version"`
 	Phase         string                                 `json:"phase"`
 	Protocol      reviewrecords.Protocol                 `json:"protocol"`
-	Posted        *posted                                `json:"posted"`
+	Posted        *recordedblocks.Posted                 `json:"posted"`
 	Versions      reviewrecords.Versions                 `json:"versions"`
 	Records       Records                                `json:"records"`
 	LeftOut       []recordedblocks.LeftOut               `json:"left_out"`
+	Unfinished    []string                               `json:"unfinished_tasks"`
+	Flagged       []recordedblocks.Flagged               `json:"flagged"`
 	MatcherErrors map[string]reviewanalysis.MatcherError `json:"matcher_errors"`
 	Languages     map[string]Language                    `json:"languages"`
 }
 
 type Records struct {
-	Count    int      `json:"count"`
-	SHA256   string   `json:"sha256"`
-	HeldBack []string `json:"held_back"`
+	Count     int      `json:"count"`
+	SHA256    string   `json:"sha256"`
+	RawSHA256 string   `json:"raw_sha256"`
+	HeldBack  []string `json:"held_back"`
 }
 
 // Language holds one language's results. AddedToBlind compares the arms that end with a blind review with the blind
@@ -48,10 +51,8 @@ type Task struct {
 
 func analyse(blocks []reviewanalysis.Block, protocol protocol, errors map[string]reviewanalysis.MatcherError) map[string]Language {
 	languages := map[string]Language{}
-	for _, experiment := range protocol.Experiments {
-		if _, done := languages[experiment.Language]; !done {
-			languages[experiment.Language] = analyseLanguage(ofLanguage(blocks, experiment.Language), experiment.Language, protocol, errors)
-		}
+	for _, name := range protocol.languages() {
+		languages[name] = analyseLanguage(ofLanguage(blocks, name), name, protocol, errors)
 	}
 	return languages
 }
@@ -73,25 +74,16 @@ func analyseLanguage(blocks []reviewanalysis.Block, name string, protocol protoc
 		if experiment.Language != name {
 			continue
 		}
-		pair := reviewanalysis.Pair{Treatment: experiment.Treatment, Comparator: experiment.Comparator}
-		language.Experiments[id] = reviewanalysis.Compare(blocks, pair, errors)
+		language.Experiments[id] = reviewanalysis.Compare(blocks, experiment.pair(), errors)
 		both := experiment.Treatment + "_then_" + experiment.Comparator
 		if slices.Contains(protocol.Arms, both) {
-			language.AddedToBlind[both] = unlabelled(reviewanalysis.Compare(blocks, reviewanalysis.Pair{Treatment: both, Comparator: experiment.Comparator}, errors))
+			language.AddedToBlind[both] = reviewanalysis.Describe(blocks, reviewanalysis.Pair{Treatment: both, Comparator: experiment.Comparator}, errors)
 		}
 	}
 	for _, block := range blocks {
 		language.Tasks = append(language.Tasks, Task{Task: block.Task, Origin: block.Origin, Arms: summaries([]reviewanalysis.Block{block}, protocol.Arms)})
 	}
 	return language
-}
-
-func unlabelled(comparison reviewanalysis.Comparison) reviewanalysis.Comparison {
-	comparison.Hypothesis = ""
-	for _, claim := range []*reviewanalysis.Claim{&comparison.Speed, &comparison.Tokens, &comparison.GapRate} {
-		claim.Label, claim.DisagreeingChecks = "", nil
-	}
-	return comparison
 }
 
 func summaries(blocks []reviewanalysis.Block, arms []string) []reviewanalysis.Summary {

@@ -98,7 +98,7 @@ func (s scale) judge(claim Claim, agrees map[string]bool) Claim {
 	if claim.tooManyLeftOut() {
 		disagreeing = append(disagreeing, checkMissing)
 	}
-	if claim.Tasks < fewestTasks {
+	if claim.Tasks < FewestTasks {
 		disagreeing = append(disagreeing, tooFewTasks)
 	}
 	if !claim.HasInterval {

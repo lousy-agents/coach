@@ -97,8 +97,8 @@ func equalWeights(read problemMetric) metric {
 			if inside == nil || outside == nil {
 				return nil, len(result.Problems) > 0
 			}
-			half := (*inside + *outside) / 2
-			return &half, true
+			weighted := InsideWeight**inside + (1-InsideWeight)**outside
+			return &weighted, true
 		},
 		leastStep: func(result Result) float64 {
 			return 1 / float64(2*max(1, min(result.count(true), result.count(false))))

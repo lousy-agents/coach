@@ -1,6 +1,7 @@
 package studyreport
 
 import (
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"maps"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewanalysis"
@@ -16,7 +18,7 @@ import (
 
 const (
 	chartWidth  = 1200
-	rowHeight   = 92
+	rowHeight   = 112
 	firstRow    = 232
 	panelStart  = 250
 	panelWidth  = 270
@@ -52,6 +54,11 @@ var panels = []panel{
 
 var armNames = map[string]string{"coach_hook": "Coach as a hook", "coach_tool": "Coach as a tool"}
 
+var labelNames = map[reviewanalysis.Label]string{
+	reviewanalysis.Supported: "Coach better", reviewanalysis.Refuted: "Blind review better",
+	reviewanalysis.TooClose: "Too close to call", reviewanalysis.ChecksDisagree: "No verdict: checks disagree",
+}
+
 var languageNames = map[string]string{"go": "Go", "typescript": "TypeScript"}
 
 // RunChart prints one SVG image of the primary claims that can be shown without the report around it.
@@ -62,15 +69,19 @@ func RunChart(args []string, stdout, stderr io.Writer) int {
 	if flags.Parse(args) != nil {
 		return inputInvalid
 	}
-	analysis, err := optional[Analysis](*path)
-	if err == nil && (analysis == nil || !analysis.compares()) {
+	raw, err := readAnalysis(*path)
+	var analysis Analysis
+	if err == nil && raw != nil {
+		err = json.Unmarshal(*raw, &analysis)
+	}
+	if err == nil && !analysis.compares() {
 		err = errors.New("no comparison to draw: --analysis needs a file with finished tasks")
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "coach-eval review-chart: %v\n", err)
 		return inputInvalid
 	}
-	fmt.Fprint(stdout, Chart(*analysis))
+	fmt.Fprint(stdout, Chart(analysis))
 	return 0
 }
 
@@ -119,7 +130,7 @@ func Chart(analysis Analysis) string {
 		fmt.Fprintf(&svg, `<text x="%d" y="166" font-size="14" text-anchor="end">Coach higher →</text>`, x+panelWidth)
 	}
 	svg.WriteString(body.String())
-	write(&svg, 40, height-28, "15px", "Lower is better. The grey mark means no difference, and a verdict needs the whole orange line on one side of it. The study was run by Coach’s maker.")
+	write(&svg, 40, height-28, "15px", "Lower is better. The grey mark means no difference, and a verdict needs the whole orange line on one side. The study was run by Coach’s maker.")
 	svg.WriteString("</svg>\n")
 	return svg.String()
 }
@@ -128,9 +139,14 @@ func (p panel) draw(svg *strings.Builder, x, y int, comparison reviewanalysis.Co
 	claim := p.pick(comparison)
 	at := func(value float64) float64 { return float64(x) + panelWidth*min(1, max(0, p.place(value))) }
 	fmt.Fprintf(svg, `<path d="M%d %dv36" stroke="#9a9ea5" stroke-width="2"/>`, x+panelWidth/2, y-18)
+	write(svg, x, y+72, "600 14px", labelNames[claim.Label])
+	if claim.Tasks == 0 {
+		write(svg, x, y+34, "15px", "not measured")
+		return
+	}
 	write(svg, x, y+34, "15px", p.values(claim))
 	if !claim.HasInterval {
-		write(svg, x, y+52, "14px", "no range")
+		write(svg, x, y+53, "14px", "no range")
 		return
 	}
 	fmt.Fprintf(svg, `<path d="M%.1f %dH%.1f" stroke="#d94300" stroke-width="4" stroke-linecap="round"/><circle cx="%.1f" cy="%d" r="8" fill="#d94300" stroke="#ffffff" stroke-width="2"/>`,
@@ -149,7 +165,20 @@ func write(svg *strings.Builder, x, y int, font, text string) {
 // onLogScale puts 1/100 at the left edge, 1 in the middle and 100 at the right.
 func onLogScale(ratio float64) float64 { return 0.5 + math.Log10(ratio)/4 }
 
-func times(i reviewanalysis.Interval) string { return fmt.Sprintf("%.2f× to %.2f×", i.Low, i.High) }
+func times(i reviewanalysis.Interval) string {
+	return twoDigits(i.Low) + "× to " + twoDigits(i.High) + "×"
+}
+
+// twoDigits keeps two significant digits, and more when two would turn a value into exactly 1, which means no difference.
+func twoDigits(ratio float64) string {
+	for digits := 2; ; digits++ {
+		exponent := int(math.Floor(math.Log10(ratio)))
+		text := strconv.FormatFloat(ratio, 'f', max(0, digits-1-exponent), 64)
+		if value, _ := strconv.ParseFloat(text, 64); value != 1 || ratio == 1 || digits == 6 {
+			return text
+		}
+	}
+}
 
 // points prints a difference in rates, which cannot be more than 100 points.
 func points(value float64) string {
