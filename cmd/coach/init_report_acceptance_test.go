@@ -102,7 +102,7 @@ func documentedGoFileRules() []string {
 	var rules []string
 	for line := range strings.Lines(table) {
 		id, source, ok := strings.Cut(strings.TrimPrefix(line, "| `"), "` | ")
-		if ok && !strings.HasPrefix(source, "TypeScript/TSX") && !strings.HasPrefix(source, "TS/TSX") {
+		if ok && id != "rule_id" && !strings.HasPrefix(source, "TypeScript/TSX") && !strings.HasPrefix(source, "TS/TSX") {
 			rules = append(rules, id)
 		}
 	}
