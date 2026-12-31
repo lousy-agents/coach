@@ -131,12 +131,15 @@ var _ = Describe("writing a raw record", func() {
 
 	It("does not publish a private map key through the path it lists (R17)", func() {
 		record := recordFor("blind")
-		record.Versions.Detectors["/home/sample/bin/gocognit"] = "v1"
+		record.Versions.Detectors["/home/sample/bin/gocognit"] = "owner@mail.sample.dev"
 
 		receipt, err := store.Write(record)
 
 		Expect(err).NotTo(HaveOccurred())
-		Expect(receipt.HeldBack).To(ConsistOf(reviewrecords.Hit{Kind: "home_path", Path: "/versions/detectors"}))
+		Expect(receipt.HeldBack).To(ConsistOf(
+			reviewrecords.Hit{Kind: "home_path", Path: "/versions/detectors"},
+			reviewrecords.Hit{Kind: "address", Path: "/versions/detectors/?"},
+		))
 		Expect(everythingUnder(store.Dir)).NotTo(ContainSubstring("sample"))
 	})
 
