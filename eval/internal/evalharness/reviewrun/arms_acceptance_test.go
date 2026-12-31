@@ -151,7 +151,7 @@ var _ = Describe("The arms of a block", func() {
 		Expect(some.order).To(ConsistOf("author", "none", "blind", "coach_tool"))
 	})
 
-	It("counts nine agent processes in a full block and six without the combined arms (R27)", func() {
+	It("counts nine agent processes in a full block and five without the combined arms (R27)", func() {
 		Expect(reviewrun.ModelRuns(allArms)).To(Equal(9))
 		Expect(reviewrun.ModelRuns([]string{"none", "blind", "coach_hook", "coach_tool"})).To(Equal(5))
 	})
