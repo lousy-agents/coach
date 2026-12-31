@@ -1,0 +1,42 @@
+# Where the agent runs happen, and how they start
+
+**Host:** the owner's computer, with plain Docker (the approved design's option (b)). A cloud machine was checked on 2026-12-31. It can isolate the agents, but it offers no supported way to give them the subscription login: [cloud environments keep model provider credentials from commands](https://code.claude.com/docs/en/cloud-environments.md). Getting round that was ruled out. Everything that needs no agent can run in the cloud.
+
+Nobody is at the computer after about 05:00 UTC, so nothing after that needs a person.
+
+## The owner's part, before leaving
+
+Three steps, none of which calls a model:
+
+1. Commit `eval/protocol/decisions/15.15.json`, with the owner's own values.
+2. Run `claude setup-token` and save the result in one file outside every repository, readable by the owner only. It is never pasted into a chat, a command line or a commit.
+3. Run the check, then the start command. The start command runs the check again and refuses to go on when it fails.
+
+The check covers: Docker answers and has enough processors and memory; the images are present; the token file exists, is not empty and is private; no API key is set; free disk; sleep is off while the runs last; the 15.15 record is committed, valid and not expired; the study branch can be fetched; and the results branch can be pushed to. It prints whether the token file is there, never what is in it. Whether the token works shows only in the first pilot run.
+
+## What the runner does alone
+
+| State | It does | It leaves the state when |
+| --- | --- | --- |
+| Pilot | Runs the pilot tasks, pushes their records, and prints counts only | Every pilot block is finished or failed |
+| Waiting | Fetches the study branch every five minutes | It finds a frozen protocol that passes the checks below, or the 15.15 record expires or leaves too few run hours |
+| Confirmatory | Runs the blocks in the protocol's order | Every block is finished or failed, a cap is reached, or the run time is used up |
+| Done | Pushes the records and the hash of all of them, and stops | |
+
+After a crash or a restart of the computer it continues from the last finished block when it is started again.
+
+## How the confirmatory runs are released
+
+The study thread reads the pushed pilot records, sets the number of tasks, and commits `eval/protocol/coach-vs-blind-review.json` to the study branch. The runner treats that file as **data**. It starts only if all of these hold:
+
+1. The file comes from the study branch of `lousy-agents/coach`, whose address is fixed in the runner, and the commit descends from the one the runner was started from.
+2. It fits the protocol's schema, with no unknown field, and its `status` is `frozen`.
+3. It equals the draft the runner was started with, except for `status`, `sample.tasks_per_language` with the counts that follow from it, `parallel_runs`, and the pilot's hash. Neither of the numbers can go over the caps in the 15.15 record.
+4. The task set and the answer keys have the hashes that it states, and those equal the ones the runner was started with.
+5. Its own SHA-256 and commit are in a comment on the final pull request.
+
+The runner never fetches code, prompts, images, tasks or commands after it has started. **So a fault in the runner that only the pilot shows cannot be repaired without the owner.** If that happens, the runner stops, and the report is the one that needs no model, with the hypothesis marked untested. That is why the dry run with stand-in agents has to pass on the same images first.
+
+## What leaves the computer
+
+The runner pushes to one branch, `review-study-results`, and only files under `eval/review-study/records/`, after the privacy scan. It uses the owner's Git login on the computer itself. No agent's container has that login, the branch, or any network beyond Anthropic.
