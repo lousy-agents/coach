@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -28,10 +29,11 @@ var _ = Describe("coach-eval review-report", func() {
 		var stdout, stderr bytes.Buffer
 		return studyreport.RunPage(args, &stdout, &stderr), stdout.String(), stderr.String()
 	}
+	const scanned = `{"coach":{"version":"v0.18.0"},"languages":{"go":{"tasks":[]}}}`
 	const text = `{"headline":"H </script><b>","answer":["a"],"scope":["s"],"scan":["c"],"method":["m"],"limits":["l"],"rerun":["r"],"commands":["x"]}`
 
 	It("(R31) carries the analysis and the scan as they are, and no text can end the data early", func() {
-		code, html, stderr := page("--analysis", file("a.json", `{"records":{"count":18}}`), "--scan", file("s.json", `{"coach":{"version":"v0.18.0"}}`), "--text", file("t.json", text))
+		code, html, stderr := page("--analysis", file("a.json", `{"phase":"confirmatory","records":{"count":18}}`), "--scan", file("s.json", scanned), "--text", file("t.json", text))
 		Expect(code).To(Equal(0), stderr)
 
 		var data struct {
@@ -47,7 +49,7 @@ var _ = Describe("coach-eval review-report", func() {
 	})
 
 	It("(R31) works without agent results", func() {
-		code, html, _ := page("--scan", file("s.json", `{}`), "--text", file("t.json", text))
+		code, html, _ := page("--scan", file("s.json", scanned), "--text", file("t.json", text))
 		Expect(code).To(Equal(0))
 		Expect(html).To(ContainSubstring(`"analysis":null`))
 	})
@@ -58,10 +60,17 @@ var _ = Describe("coach-eval review-report", func() {
 		Expect(html).To(BeEmpty())
 		Expect(stderr).To(ContainSubstring(message))
 	},
+		Entry("an empty scan", func() []string { return []string{"--scan", file("s.json", `{}`), "--text", file("t.json", text)} }, "no languages"),
+		Entry("a scan without words for it", func() []string {
+			return []string{"--scan", file("s.json", scanned), "--text", file("t.json", strings.Replace(text, `"scan":["c"]`, `"scan":[]`, 1))}
+		}, "scan is empty"),
+		Entry("a pilot", func() []string {
+			return []string{"--analysis", file("a.json", `{"phase":"pilot"}`), "--text", file("t.json", text)}
+		}, "pilot"),
 		Entry("no text", func() []string { return []string{"--scan", file("s.json", `{}`)} }, "--text"),
 		Entry("neither results nor a scan", func() []string { return []string{"--text", file("t.json", text)} }, "--analysis or --scan"),
 		Entry("a part of the text missing", func() []string {
-			return []string{"--scan", file("s.json", `{}`), "--text", file("t.json", `{"headline":"H"}`)}
+			return []string{"--scan", file("s.json", scanned), "--text", file("t.json", `{"headline":"H"}`)}
 		}, "limits"),
 	)
 })

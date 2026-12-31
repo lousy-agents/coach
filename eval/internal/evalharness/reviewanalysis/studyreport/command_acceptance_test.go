@@ -15,16 +15,35 @@ import (
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrecords"
 )
 
-const protocol = `{
-  "schema_version": "1", "status": "frozen", "protocol_id": "coach-vs-blind-review",
+const (
+	hashA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+	protocol = `{
+  "schema_version": "1", "status": "frozen", "protocol_id": "coach-vs-blind-review", "alpha_two_sided": 0.05,
   "experiments": {
     "A1": {"language": "go", "treatment": "coach_hook", "comparator": "blind"},
     "B1": {"language": "go", "treatment": "coach_tool", "comparator": "blind"},
     "A2": {"language": "typescript", "treatment": "coach_hook", "comparator": "blind"}
   },
   "arms": ["none", "blind", "coach_hook", "coach_hook_then_blind", "coach_tool", "coach_tool_then_blind"],
-  "sample": {"tasks_per_language": 4}
+  "claims": {
+    "speed": {"must_agree": ["task_source", "missing_measurements"]},
+    "tokens": {"must_agree": ["added_total_tokens", "task_source", "missing_measurements"]},
+    "gap_rate": {"weights": {"inside": 0.5, "outside": 0.5}, "must_agree": ["place_and_category", "matcher_error", "problems_left", "task_source", "missing_measurements"]}
+  },
+  "labels": {"fewest_tasks": 5, "most_left_out": 0.1},
+  "sample": {"tasks_per_language": 4},
+  "seeds": {"tasks_sha256": {
+    "go": {"go-01": "` + hashA + `", "go-02": "` + hashA + `", "go-03": "` + hashA + `", "go-04": "` + hashA + `"},
+    "typescript": {"ts-01": "` + hashA + `", "ts-02": "` + hashA + `", "ts-03": "` + hashA + `", "ts-04": "` + hashA + `"}
+  }},
+  "pins": {
+    "coach": {"version": "v0.18.0", "commit": "9999999999999999999999999999999999999999", "binary_sha256": "` + hashA + `"},
+    "hook_script_sha256": "` + hashA + `", "typescript": "7.0.2", "cli_version": "1", "model": "m", "effort": "high", "generator_version": "1",
+    "images": {"go": "` + hashA + `", "typescript": "` + hashA + `"}, "prompts_sha256": {"act": "` + hashA + `"}
+  }
 }`
+)
 
 var _ = Describe("coach-eval review-analysis", func() {
 	var dir string
@@ -65,11 +84,17 @@ var _ = Describe("coach-eval review-analysis", func() {
 		Expect(analysis.Records.SHA256).To(HaveLen(64))
 		golang := analysis.Languages["go"]
 		Expect(golang.PlannedTasks).To(Equal(4))
+		Expect(analysis.Unfinished).To(Equal([]string{"go-04", "ts-01", "ts-02", "ts-03", "ts-04"}))
 		Expect(golang.FinishedTasks).To(Equal(3))
 		Expect(golang.Experiments["A1"].Speed.Treatment).To(Equal(60_000.0))
 		Expect(golang.Experiments["A1"].Speed.Comparator).To(Equal(300_000.0))
 		Expect(golang.Experiments).To(HaveKey("B1"))
 		Expect(golang.Tasks).To(HaveLen(3))
+	})
+
+	It("(R31) prints numbers short enough to be the same on every processor", func() {
+		_, printed := run(args...)
+		Expect(printed).NotTo(MatchRegexp(`\d\.\d{11}`))
 	})
 
 	It("(R32) gives every arm over all tasks and per task source", func() {
@@ -88,6 +113,8 @@ var _ = Describe("coach-eval review-analysis", func() {
 		Expect(added).To(HaveKey("coach_hook_then_blind"))
 		Expect(added["coach_hook_then_blind"].Pair.Comparator).To(Equal("blind"))
 		Expect(added["coach_hook_then_blind"].Hypothesis).To(BeEmpty())
+		Expect(added["coach_hook_then_blind"].Speed.Label).To(BeEmpty())
+		Expect(added["coach_hook_then_blind"].GapRate.Label).To(BeEmpty())
 	})
 
 	It("(R32) leaves a language without finished tasks out of the labels", func() {
@@ -101,9 +128,11 @@ var _ = Describe("coach-eval review-analysis", func() {
 		Expect(analysis.MatcherErrors).To(BeNil())
 
 		path := filepath.Join(dir, "errors.json")
-		Expect(os.WriteFile(path, []byte(`{"coach_hook":{"wrong_match":0.1,"missed_match":0}}`), 0o600)).To(Succeed())
+		Expect(os.WriteFile(path, []byte(`{"coach_hook":{"wrong_match":0.1,"missed_match":0},"coach_tool":{"wrong_match":0,"missed_match":0},"blind":{"wrong_match":0,"missed_match":0.25}}`), 0o600)).To(Succeed())
 		analysis, _ = run(append(args, "--matcher-errors", path)...)
 		Expect(analysis.MatcherErrors).To(HaveKeyWithValue("coach_hook", reviewanalysis.MatcherError{WrongMatch: 0.1}))
+		// The hook named 1 of 2 in each task, and a tenth of that is wrong.
+		Expect(analysis.Languages["go"].Experiments["A1"].CorrectedGapRate.Treatment).To(BeNumerically("~", 0.55, 1e-9))
 	})
 
 	DescribeTable("(R33) exits 2 and prints nothing when the input does not hold", func(change func(args []string) []string, message string) {
@@ -120,9 +149,42 @@ var _ = Describe("coach-eval review-analysis", func() {
 			args[3] = draft
 			return args
 		}, "not frozen"),
+		Entry("a rule of the analysis that the protocol states otherwise", replaced(`"alpha_two_sided": 0.05`, `"alpha_two_sided": 0.5`), "alpha_two_sided"),
+		Entry("other weights", replaced(`"inside": 0.5`, `"inside": 0.9`), "weights"),
+		Entry("another limit for missing tasks", replaced(`"most_left_out": 0.1`, `"most_left_out": 0.5`), "most_left_out"),
+		Entry("another least number of tasks", replaced(`"fewest_tasks": 5`, `"fewest_tasks": 2`), "fewest_tasks"),
+		Entry("other checks", replaced(`"added_total_tokens", `, ``), "must_agree"),
+		Entry("a pin that is not set", replaced(`"model": "m"`, `"model": null`), "pins"),
+		Entry("no pinned image for a language", replaced(`"images": {"go": "`+hashA+`", `, `"images": {`), "pins"),
+		Entry("an experiment with an arm that is not run", replaced(`"coach_tool", "coach_tool_then_blind"`, `"none"`), "coach_tool"),
+		Entry("fewer tasks than the sample", replaced(`"tasks_per_language": 4`, `"tasks_per_language": 5`), "tasks_per_language"),
+		Entry("matcher errors with an unknown field", matcherErrors(`{"blind":{"wrongmatch":0.1}}`), "unknown field"),
+		Entry("a matcher error for an unknown arm", matcherErrors(`{"coach-hook":{"wrong_match":0.1}}`), "coach-hook"),
+		Entry("a matcher error in percent", matcherErrors(`{"blind":{"wrong_match":10}}`), "between 0 and 1"),
 		Entry("no posted comment", func(args []string) []string { return args[:4] }, "no comment"),
 	)
 })
+
+// replaced gives a protocol that differs in one place. It is checked before the records are read.
+func replaced(old, with string) func([]string) []string {
+	return func(args []string) []string {
+		GinkgoHelper()
+		Expect(protocol).To(ContainSubstring(old))
+		path := filepath.Join(filepath.Dir(args[3]), "changed.json")
+		Expect(os.WriteFile(path, []byte(strings.Replace(protocol, old, with, 1)), 0o600)).To(Succeed())
+		args[3] = path
+		return args
+	}
+}
+
+func matcherErrors(content string) func([]string) []string {
+	return func(args []string) []string {
+		GinkgoHelper()
+		path := filepath.Join(filepath.Dir(args[3]), "errors.json")
+		Expect(os.WriteFile(path, []byte(content), 0o600)).To(Succeed())
+		return append(args, "--matcher-errors", path)
+	}
+}
 
 func restamp(dir, protocolHash string) {
 	GinkgoHelper()

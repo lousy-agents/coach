@@ -17,11 +17,11 @@ import (
 var _ = Describe("coach-eval review-chart", func() {
 	claim := func(treatment, comparator, estimate, low, high float64) reviewanalysis.Claim {
 		return reviewanalysis.Claim{
-			Treatment: treatment, Comparator: comparator, HasInterval: true, Tasks: 10,
+			Label: reviewanalysis.Supported, Treatment: treatment, Comparator: comparator, HasInterval: true, Tasks: 10,
 			Corrected: reviewanalysis.Interval{Estimate: estimate, Low: low, High: high},
 		}
 	}
-	analysis := studyreport.Analysis{Languages: map[string]studyreport.Language{
+	analysis := studyreport.Analysis{Phase: "confirmatory", Languages: map[string]studyreport.Language{
 		"go": {FinishedTasks: 12, Arms: map[string][]reviewanalysis.Summary{"all": {{Inside: reviewanalysis.Rate{Of: 20}, Outside: reviewanalysis.Rate{Of: 20}}}},
 			Experiments: map[string]reviewanalysis.Comparison{"A1": {
 				Pair:  reviewanalysis.Pair{Treatment: "coach_hook", Comparator: "blind"},
@@ -57,9 +57,44 @@ var _ = Describe("coach-eval review-chart", func() {
 		Expect(text).NotTo(ContainSubstring("TypeScript"))
 	})
 
+	It("(R52) draws the corrected range on the side it lies, with its verdict", func() {
+		changed := analysis.Languages["go"].Experiments["A1"]
+		changed.Speed.Plain = reviewanalysis.Interval{Low: 0.04, High: 0.06}
+		changed.Tokens.Label, changed.Tokens.DisagreeingChecks = reviewanalysis.ChecksDisagree, []string{"added_total_tokens"}
+		changed.GapRate.Label = reviewanalysis.TooClose
+		one := studyreport.Analysis{Phase: "confirmatory", Languages: map[string]studyreport.Language{"go": {
+			Experiments: map[string]reviewanalysis.Comparison{"A1": changed}, Arms: analysis.Languages["go"].Arms, FinishedTasks: 12,
+		}}}
+		svg := studyreport.Chart(one)
+
+		Expect(words(svg)).To(ContainSubstring("Coach better"))
+		Expect(words(svg)).To(ContainSubstring("No verdict: checks disagree"))
+		Expect(words(svg)).To(ContainSubstring("Too close to call"))
+		// 0.02 to 0.11 on a scale from 1/100 to 100 across 270 pixels from 565.
+		Expect(svg).To(ContainSubstring(`d="M585.3 232H635.3"`))
+	})
+
+	It("(R52) says that a number was not measured", func() {
+		changed := analysis.Languages["go"].Experiments["A1"]
+		changed.Tokens = reviewanalysis.Claim{Label: reviewanalysis.ChecksDisagree}
+		one := studyreport.Analysis{Phase: "confirmatory", Languages: map[string]studyreport.Language{"go": {
+			Experiments: map[string]reviewanalysis.Comparison{"A1": changed}, Arms: analysis.Languages["go"].Arms, FinishedTasks: 12,
+		}}}
+		Expect(words(studyreport.Chart(one))).To(ContainSubstring("not measured"))
+		Expect(words(studyreport.Chart(one))).NotTo(ContainSubstring("0 against 0"))
+	})
+
+	It("(R52) refuses a pilot", func() {
+		path := filepath.Join(GinkgoT().TempDir(), "a.json")
+		Expect(os.WriteFile(path, []byte(`{"phase":"pilot","languages":{"go":{"experiments":{"A1":{}}}}}`), 0o600)).To(Succeed())
+		var stdout, stderr bytes.Buffer
+		Expect(studyreport.RunChart([]string{"--analysis", path}, &stdout, &stderr)).To(Equal(2))
+		Expect(stderr.String()).To(ContainSubstring("pilot"))
+	})
+
 	It("(R52) prints the chart of an analysis file, and refuses one without a comparison", func() {
 		path := filepath.Join(GinkgoT().TempDir(), "a.json")
-		Expect(os.WriteFile(path, []byte(`{"languages":{}}`), 0o600)).To(Succeed())
+		Expect(os.WriteFile(path, []byte(`{"phase":"confirmatory","languages":{}}`), 0o600)).To(Succeed())
 		var stdout, stderr bytes.Buffer
 		Expect(studyreport.RunChart([]string{"--analysis", path}, &stdout, &stderr)).To(Equal(2))
 		Expect(stdout.String()).To(BeEmpty())
