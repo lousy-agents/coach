@@ -1,0 +1,664 @@
+{
+ "schema_version": "1",
+ "score_definition": "confidence-score.md",
+ "decisions": [
+  {
+   "id": "D1",
+   "title": "Continue copies of one author session in every arm of B, instead of a new author session per arm",
+   "premises": [
+    {
+     "premise": "The CLI can continue a copy of a session",
+     "verified": true,
+     "evidence": "`claude --help` 2.1.358: --resume, --fork-session"
+    },
+    {
+     "premise": "A continued session's token totals include its earlier calls, so they can be subtracted",
+     "verified": true,
+     "evidence": "https://code.claude.com/docs/en/agent-sdk/python (ModelUsage)"
+    },
+    {
+     "premise": "Arms that share a session review an identical change",
+     "verified": true,
+     "evidence": "follows from copying the session and the tree"
+    },
+    {
+     "premise": "A session copied into a fresh sandbox at the same path continues with its full context",
+     "verified": false,
+     "evidence": "needs an agent call; pilot gate"
+    }
+   ],
+   "sources_for": [
+    "directive: separate review quality from the author agent's skill",
+    "approved design section 5: pair arms within the unit"
+   ],
+   "sources_against": [],
+   "requirements": [
+    {
+     "requirement": "Separate review quality from the author's skill",
+     "met": true
+    },
+    {
+     "requirement": "Hold everything equal except the review method",
+     "met": true
+    },
+    {
+     "requirement": "The agent reviews its own changes at the end of the session",
+     "met": true
+    }
+   ],
+   "alternatives": [
+    {
+     "option": "A new author session per arm",
+     "criteria_chosen_at_least_equal": 4,
+     "criteria_total": 5
+    },
+    {
+     "option": "Review frozen changes with no author session",
+     "criteria_chosen_at_least_equal": 4,
+     "criteria_total": 5
+    }
+   ],
+   "score": 0.806,
+   "status": "supported"
+  },
+  {
+   "id": "D2",
+   "title": "Plant provable problems in uncommitted work in progress that the author agent finishes",
+   "premises": [
+    {
+     "premise": "The approved design's feature operators do not exist",
+     "verified": true,
+     "evidence": "grep of eval/internal at 17dfb60c finds none, though #782 is closed as completed"
+    },
+    {
+     "premise": "Coach's --worktree review covers uncommitted work",
+     "verified": true,
+     "evidence": "docs/cli-codesignal.md, Agent self-review hook"
+    },
+    {
+     "premise": "Mutants on lines a real commit added can be killed by that commit's own tests",
+     "verified": true,
+     "evidence": "probe on this repository: 3 killed, 1 survived, 5 did not finish or build, of 9"
+    },
+    {
+     "premise": "The author does not fix so many planted problems that few are left to review",
+     "verified": false,
+     "evidence": "needs trials; the pilot measures it"
+    }
+   ],
+   "first_score": 0.739,
+   "evidence_gathered": "one search for whether planted faults stand in for real ones",
+   "sources_for": [
+    "approved design section 6: ground truth by construction (f.1)",
+    "directive: establish ground truth independently of Coach and the reviewers",
+    "Just et al., FSE 2014 (abstract): mutant detection correlates with real fault detection, 357 real faults in 5 programs"
+   ],
+   "sources_against": [
+    "approved design c.6: injected defects are found at different rates from natural ones"
+   ],
+   "requirements": [
+    {
+     "requirement": "Ground truth independent of Coach and reviewers",
+     "met": true
+    },
+    {
+     "requirement": "Problems outside Coach's rules included",
+     "met": true
+    },
+    {
+     "requirement": "The agent reviews its own changes",
+     "met": true
+    }
+   ],
+   "alternatives": [
+    {
+     "option": "Only problems the author makes by itself, found by hidden tests",
+     "criteria_chosen_at_least_equal": 4,
+     "criteria_total": 5
+    },
+    {
+     "option": "Historical bugs with their fixes as truth",
+     "criteria_chosen_at_least_equal": 4,
+     "criteria_total": 5
+    }
+   ],
+   "score": 0.773,
+   "status": "supported"
+  },
+  {
+   "id": "D3",
+   "title": "Half generated programs, half real commits with planted problems, reported together and apart",
+   "premises": [
+    {
+     "premise": "Coach's scan time depends on repository size",
+     "verified": true,
+     "evidence": "measured: 2.5 to 4.0 s on generated programs; 49 and 81 s on this repository, machine busy"
+    },
+    {
+     "premise": "The generator produces valid programs in both languages today",
+     "verified": true,
+     "evidence": "TypeScript yes; Go only with --no-mutation, because the Gremlins pin is broken"
+    },
+    {
+     "premise": "Enough commits qualify in a typical repository",
+     "verified": true,
+     "evidence": "this repository: 201 of 1,350 commits since 2026-09-01 pass the size and test filter"
+    },
+    {
+     "premise": "Enough permissively licensed Go and TypeScript repositories qualify",
+     "verified": false,
+     "evidence": "not checked: this environment may read only lousy-agents/coach"
+    }
+   ],
+   "sources_for": [
+    "directive: balance generated tasks with real code",
+    "arXiv 2610.13668: agents lose up to 25.5% on proprietary repositories, so one source does not stand for another"
+   ],
+   "sources_against": [],
+   "requirements": [
+    {
+     "requirement": "Balance generated tasks with real code and say what each shows",
+     "met": true
+    },
+    {
+     "requirement": "Claim nothing beyond the tested tasks",
+     "met": true
+    }
+   ],
+   "alternatives": [
+    {
+     "option": "Generated programs only",
+     "criteria_chosen_at_least_equal": 3,
+     "criteria_total": 5
+    },
+    {
+     "option": "Real commits only",
+     "criteria_chosen_at_least_equal": 3,
+     "criteria_total": 5
+    }
+   ],
+   "score": 0.766,
+   "status": "supported"
+  },
+  {
+   "id": "D4",
+   "title": "Match findings to problems by code, strict and lenient, and require both to agree",
+   "premises": [
+    {
+     "premise": "Every planted problem has a known file and function",
+     "verified": true,
+     "evidence": "by construction"
+    },
+    {
+     "premise": "Coach's hook message gives rule, path and line",
+     "verified": true,
+     "evidence": "docs/cli-codesignal.md, Agent self-review hook"
+    },
+    {
+     "premise": "Published review benchmarks match with LLM judges",
+     "verified": true,
+     "evidence": "arXiv 2610.13668, 2603.11078"
+    },
+    {
+     "premise": "The strict match reaches 0.90 sensitivity and specificity on real reviews",
+     "verified": false,
+     "evidence": "needs real reviews; measured in the pilot, and the claim is withheld if it fails"
+    }
+   ],
+   "first_score": 0.712,
+   "evidence_gathered": "one search for deterministic matching against LLM judges; it lowered the score",
+   "sources_for": [
+    "approved design: all graders are code, no LLM judge",
+    "directive: a grader blind to the arm, with its error rate measured",
+    "arXiv 2603.23448: LLM judges are sensitive to prompt and randomness"
+   ],
+   "sources_against": [
+    "arXiv 2610.13668 matches with a three-model panel (kappa 0.89 with humans on 40 samples)",
+    "arXiv 2611.26942 matches with an LLM judge (kappa 0.71 with experts)",
+    "arXiv 2603.23448: matching by location ignores what the concern is"
+   ],
+   "requirements": [
+    {
+     "requirement": "Blind to the arm",
+     "met": true
+    },
+    {
+     "requirement": "Error rate measured",
+     "met": true
+    },
+    {
+     "requirement": "Reliable matching",
+     "met": true
+    }
+   ],
+   "alternatives": [
+    {
+     "option": "One LLM judge",
+     "criteria_chosen_at_least_equal": 5,
+     "criteria_total": 6
+    },
+    {
+     "option": "A three-model panel",
+     "criteria_chosen_at_least_equal": 4,
+     "criteria_total": 6
+    }
+   ],
+   "score": 0.646,
+   "status": "low_confidence"
+  },
+  {
+   "id": "D5",
+   "title": "Weight inside and outside problems equally, and report the break-even share",
+   "premises": [
+    {
+     "premise": "Coach reports structural patterns only",
+     "verified": true,
+     "evidence": "docs/cli-codesignal.md, Rule IDs"
+    },
+    {
+     "premise": "The combined gap rate is set by the mix",
+     "verified": true,
+     "evidence": "arithmetic: it is a weighted mean of two rates"
+    },
+    {
+     "premise": "No measured natural share maps to Coach's rules",
+     "verified": false,
+     "evidence": "not shown: one search found a 75:25 split of maintainability to functional problems in open-source reviews (TU Delft, MSR 2014), which does not map to the rules"
+    }
+   ],
+   "sources_for": [
+    "directive: report inside and outside separately and together"
+   ],
+   "sources_against": [],
+   "requirements": [
+    {
+     "requirement": "Problems inside and outside reported separately and together",
+     "met": true
+    },
+    {
+     "requirement": "The study shall not favour Coach unseen",
+     "met": true
+    }
+   ],
+   "alternatives": [
+    {
+     "option": "Weight by an estimated natural share",
+     "criteria_chosen_at_least_equal": 4,
+     "criteria_total": 4
+    },
+    {
+     "option": "No combined figure",
+     "criteria_chosen_at_least_equal": 3,
+     "criteria_total": 4
+    }
+   ],
+   "score": 0.7,
+   "status": "low_confidence"
+  },
+  {
+   "id": "D6",
+   "title": "Three claims per experiment, with the hypothesis supported only when all three are",
+   "premises": [
+    {
+     "premise": "The hypothesis joins speed, tokens and gaps with 'and'",
+     "verified": true,
+     "evidence": "directive, Objective"
+    },
+    {
+     "premise": "A conjunction needs no extra correction, but separate claims do",
+     "verified": true,
+     "evidence": "approved design section 3, claim rule"
+    },
+    {
+     "premise": "Coach's token use in a clean hook run is zero, so a log ratio is undefined",
+     "verified": true,
+     "evidence": "the hook script exits 0 with no output when clean"
+    }
+   ],
+   "sources_for": [
+    "directive: separate speed, token and quality claims",
+    "approved design: intersection-union claim rule"
+   ],
+   "sources_against": [],
+   "requirements": [
+    {
+     "requirement": "Separate claims for each experiment",
+     "met": true
+    },
+    {
+     "requirement": "Corrected for multiple comparisons",
+     "met": true
+    },
+    {
+     "requirement": "A fast review that misses problems is not a win",
+     "met": true
+    }
+   ],
+   "alternatives": [
+    {
+     "option": "One composite score",
+     "criteria_chosen_at_least_equal": 5,
+     "criteria_total": 5
+    },
+    {
+     "option": "Quality as a gate, cost as the only claim",
+     "criteria_chosen_at_least_equal": 4,
+     "criteria_total": 5
+    }
+   ],
+   "score": 0.893,
+   "status": "supported"
+  },
+  {
+   "id": "D7",
+   "title": "Choose the blind reviewer in the pilot: the study's prompt or /code-review, whichever reports more planted problems",
+   "premises": [
+    {
+     "premise": "Claude Code ships a review command that runs on the current diff",
+     "verified": true,
+     "evidence": "https://code.claude.com/docs/en/code-review-local"
+    },
+    {
+     "premise": "It accepts an effort level, so effort can be held equal",
+     "verified": true,
+     "evidence": "the same page"
+    },
+    {
+     "premise": "It can run in print mode",
+     "verified": true,
+     "evidence": "the same page: non-interactive -p runs"
+    },
+    {
+     "premise": "It can be made to write the study's findings list",
+     "verified": false,
+     "evidence": "needs an agent call"
+    }
+   ],
+   "sources_for": [
+    "directive: as strong as a competent team would use"
+   ],
+   "sources_against": [],
+   "requirements": [
+    {
+     "requirement": "As strong as a competent team would use",
+     "met": true
+    },
+    {
+     "requirement": "Pilot data stay out of confirmatory results",
+     "met": true
+    }
+   ],
+   "alternatives": [
+    {
+     "option": "The study's prompt only",
+     "criteria_chosen_at_least_equal": 4,
+     "criteria_total": 4
+    },
+    {
+     "option": "/code-review only",
+     "criteria_chosen_at_least_equal": 4,
+     "criteria_total": 4
+    }
+   ],
+   "score": 0.779,
+   "status": "supported"
+  },
+  {
+   "id": "D8",
+   "title": "108 tasks with problems and 36 controls per language, revised once from the pilot",
+   "premises": [
+    {
+     "premise": "108 tasks detect 0.20 at the strictest Holm step with 90% power, at variance 0.25",
+     "verified": true,
+     "evidence": "computed: (2.87 + 1.28)^2 x 0.25 / 0.04"
+    },
+    {
+     "premise": "The variance is at most 0.25",
+     "verified": false,
+     "evidence": "planning simulation gives about 0.15; the real one needs the pilot"
+    },
+    {
+     "premise": "The caps cover about 2,900 invocations",
+     "verified": false,
+     "evidence": "the 15.15 record does not exist"
+    }
+   ],
+   "sources_for": [
+    "approved design section 5: size from pilot variance",
+    "directive: size from the pilot"
+   ],
+   "sources_against": [],
+   "requirements": [
+    {
+     "requirement": "Stay within the recorded caps; claim less if they do not suffice",
+     "met": true
+    },
+    {
+     "requirement": "Sample size committed before the confirmatory runs",
+     "met": true
+    }
+   ],
+   "alternatives": [
+    {
+     "option": "Detect 0.15 with 192 tasks",
+     "criteria_chosen_at_least_equal": 3,
+     "criteria_total": 4
+    },
+    {
+     "option": "Detect 0.25 with 69 tasks",
+     "criteria_chosen_at_least_equal": 3,
+     "criteria_total": 4
+    }
+   ],
+   "score": 0.65,
+   "status": "low_confidence"
+  },
+  {
+   "id": "D9",
+   "title": "Share S0, none and blind between A and B in a language",
+   "premises": [
+    {
+     "premise": "Both experiments need the same no-review and blind arms",
+     "verified": true,
+     "evidence": "directive, Required experiments"
+    },
+    {
+     "premise": "Before the hook first fires, S0 and S1 have had the same input",
+     "verified": true,
+     "evidence": "the hook runs only when a turn ends, and its script is outside the tree"
+    },
+    {
+     "premise": "Sharing saves about 3 of 13 invocations per block",
+     "verified": true,
+     "evidence": "count of arms in design section 3"
+    }
+   ],
+   "sources_for": [
+    "approved design section 5: every arm on identical instances"
+   ],
+   "sources_against": [],
+   "requirements": [
+    {
+     "requirement": "Each experiment includes a blind and a no-review arm",
+     "met": true
+    },
+    {
+     "requirement": "Each analysed and reported separately",
+     "met": true
+    },
+    {
+     "requirement": "Stay within the caps",
+     "met": true
+    }
+   ],
+   "alternatives": [
+    {
+     "option": "Separate sessions and blind reviews for A and B",
+     "criteria_chosen_at_least_equal": 3,
+     "criteria_total": 4
+    },
+    {
+     "option": "Different tasks for A and B",
+     "criteria_chosen_at_least_equal": 3,
+     "criteria_total": 4
+    }
+   ],
+   "score": 0.817,
+   "status": "supported"
+  },
+  {
+   "id": "D10",
+   "title": "Set required_layer only where the program has a route handler Coach recognises",
+   "premises": [
+    {
+     "premise": "With required_layer and no such handler, the hook never passes",
+     "verified": true,
+     "evidence": "run on the 12 tuning programs of each language: exit 3 on 8 Go and 12 TypeScript"
+    },
+    {
+     "premise": "Coach documents this",
+     "verified": true,
+     "evidence": "docs/cli-codesignal.md, project_layer_bypass_no_sources and ts_reachability_no_route_sources"
+    },
+    {
+     "premise": "The hook asks for an extra turn on exit 3",
+     "verified": true,
+     "evidence": "the hook script"
+    }
+   ],
+   "sources_for": [
+    "approved design section 7: hook health requires a clean run on the unmodified program"
+   ],
+   "sources_against": [],
+   "requirements": [
+    {
+     "requirement": "Test the hook as documented",
+     "met": true
+    },
+    {
+     "requirement": "Do not fix Coach during the study",
+     "met": true
+    }
+   ],
+   "alternatives": [
+    {
+     "option": "Keep required_layer everywhere",
+     "criteria_chosen_at_least_equal": 3,
+     "criteria_total": 4
+    },
+    {
+     "option": "Use only HTTP programs",
+     "criteria_chosen_at_least_equal": 3,
+     "criteria_total": 4
+    }
+   ],
+   "score": 0.817,
+   "status": "supported"
+  },
+  {
+   "id": "D11",
+   "title": "Pin Coach v0.18.0 and the hook script in its documentation",
+   "premises": [
+    {
+     "premise": "v0.18.0 is the newest release",
+     "verified": true,
+     "evidence": "GitHub releases, 2026-12-31"
+    },
+    {
+     "premise": "Customers can install it",
+     "verified": true,
+     "evidence": "docs/cli-codesignal.md, Install"
+    },
+    {
+     "premise": "Its CLI document equals main's",
+     "verified": true,
+     "evidence": "sha256 10ad4090 for both"
+    },
+    {
+     "premise": "Open pull requests would change the hook and the compiler",
+     "verified": true,
+     "evidence": "#1283, #1354"
+    }
+   ],
+   "sources_for": [
+    "directive: pin the Coach build",
+    "approved design section 7: a recorded clean commit"
+   ],
+   "sources_against": [],
+   "requirements": [
+    {
+     "requirement": "Pin the Coach build",
+     "met": true
+    },
+    {
+     "requirement": "Do not fix Coach during the study",
+     "met": true
+    }
+   ],
+   "alternatives": [
+    {
+     "option": "Pin main",
+     "criteria_chosen_at_least_equal": 4,
+     "criteria_total": 4
+    },
+    {
+     "option": "Follow releases during the study",
+     "criteria_chosen_at_least_equal": 4,
+     "criteria_total": 4
+    }
+   ],
+   "score": 0.933,
+   "status": "supported"
+  },
+  {
+   "id": "D12",
+   "title": "Prove that the protocol came first by a hash in a pull request comment and in every record",
+   "premises": [
+    {
+     "premise": "main accepts squash merges only, through a queue",
+     "verified": true,
+     "evidence": "ruleset 29371730, repository survey"
+    },
+    {
+     "premise": "GitHub sets a comment's creation time",
+     "verified": true,
+     "evidence": "GitHub REST API, created_at"
+    },
+    {
+     "premise": "A pull request's commits stay reachable after a squash",
+     "verified": true,
+     "evidence": "git ls-remote: refs/pull/1554/head still names the head commit of a pull request merged by squash"
+    }
+   ],
+   "sources_for": [
+    "approved design section 5: freeze the protocol by SHA-256",
+    "directive: the protocol predates the first confirmatory trial"
+   ],
+   "sources_against": [],
+   "requirements": [
+    {
+     "requirement": "The committed protocol predates the first trial",
+     "met": true
+    },
+    {
+     "requirement": "The owner decides on merging",
+     "met": true
+    }
+   ],
+   "alternatives": [
+    {
+     "option": "Commit dates",
+     "criteria_chosen_at_least_equal": 3,
+     "criteria_total": 3
+    },
+    {
+     "option": "A separate protocol pull request merged first",
+     "criteria_chosen_at_least_equal": 2,
+     "criteria_total": 3
+    }
+   ],
+   "score": 0.867,
+   "status": "supported"
+  }
+ ]
+}
