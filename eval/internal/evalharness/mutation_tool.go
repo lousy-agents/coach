@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/lousy-agents/coach/eval/internal/evalgen"
 )
 
 // PinnedGremlinsVersion is the Gremlins the eval module's tool directive requires; ResolveGremlins fails if
@@ -57,11 +59,13 @@ func ResolveGremlins(evalModuleDir string, env []string) (Gremlins, error) {
 // alone, so a moved requirement is named as such even where the module it moved to was never downloaded.
 func checkGremlinsRequirement(moduleDir string) error {
 	goMod := filepath.Join(moduleDir, "go.mod")
+	var stderr bytes.Buffer
 	command := exec.Command("go", "mod", "edit", "-json", goMod)
 	command.Env = append(os.Environ(), offlineGoEnv...)
+	command.Stderr = &stderr
 	output, err := command.Output()
 	if err != nil {
-		return fmt.Errorf("read %s: %w", goMod, err)
+		return fmt.Errorf("read %s: %w: %s", goMod, err, strings.TrimSpace(stderr.String()))
 	}
 	var module struct {
 		Require []struct{ Path, Version string }
@@ -79,8 +83,8 @@ func checkGremlinsRequirement(moduleDir string) error {
 		}
 		found = "gremlins " + required.Version
 	}
-	return fmt.Errorf("%s requires %s, but the pinned version is %s; restore it with `go get -tool %s/cmd/gremlins@%s` in that module",
-		goMod, found, PinnedGremlinsVersion, gremlinsModule, PinnedGremlinsVersion)
+	return fmt.Errorf("%s requires %s, but the pinned version is %s; restore it with `go get -tool %s/cmd/gremlins@%s && go mod edit -go=%s && go mod tidy` in that module",
+		goMod, found, PinnedGremlinsVersion, gremlinsModule, PinnedGremlinsVersion, evalgen.GoDirective)
 }
 
 // CheckVersion refuses a binary built from any Gremlins module version other than the pinned one.
