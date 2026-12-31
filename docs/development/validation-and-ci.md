@@ -377,8 +377,8 @@ Eighteen independent leaf jobs plus a `status` aggregator:
 - `npm-install` — publishes those packages to an empty
   [Verdaccio](https://www.verdaccio.org/) on the runner, then installs and runs
   coach, each case with an empty home folder and cache. Linux x64 runs every
-  package manager (npm 10, 11 and 12, pnpm, Yarn 1 and 4, Bun, and mise) and the
-  launcher on Node 20; Linux arm64, macOS arm64, macOS x64 and Windows x64 run
+  package manager (npm 11 and 12, pnpm, Yarn 1 and 4, Bun, and mise) and the
+  launcher on Node 24.0.0; Linux arm64, macOS arm64, macOS x64 and Windows x64 run
   npm, pnpm and Bun. Each run ends with two controls that must fail: the
   runner's platform package is missing, and the launcher is broken. Windows also
   sends real Ctrl+C, Ctrl+Break and close events. The job summary lists every

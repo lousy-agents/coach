@@ -204,13 +204,13 @@ const miseCases = (mise) => [
 /** Installs with the Node that runs the tests, and then runs coach on the lowest Node that the package promises. */
 const lowestNodeCases = (node) => [
 	{
-		name: "npm 11: coach on Node 20",
+		name: "npm 11: coach on Node 24.0.0",
 		async test(place, { version }) {
 			await runOrThrow([...npm(11), "install", "--save-dev", coach], inProject(place));
 			const env = { ...place.env, PATH: `${dirname(node)}:${place.env.PATH}` };
-			const major = (await runOrThrow(["node", "--version"], { cwd: place.project, env })).stdout.split(".")[0];
-			if (major !== "v20") {
-				throw new Error(`node is ${major}, so this would prove nothing about Node 20`);
+			const found = (await runOrThrow(["node", "--version"], { cwd: place.project, env })).stdout.trim();
+			if (found !== "v24.0.0") {
+				throw new Error(`node is ${found}, so this would prove nothing about Node 24.0.0`);
 			}
 			expectVersion(await runCoach({ ...place, env }, localBin(place), ["--version"], place.project), version);
 		},
@@ -220,14 +220,14 @@ const lowestNodeCases = (node) => [
 /** The cases of each kind of machine. A suite names its tools, so that a missing one fails instead of shrinking it. */
 export const suites = {
 	full: {
-		tools: ["pnpm", "bun", "mise", "node20"],
-		cases: ({ pnpm, bun, mise, node20 }) => [
-			...[10, 11, 12].flatMap(npmCases),
+		tools: ["pnpm", "bun", "mise", "lowest-node"],
+		cases: ({ pnpm, bun, mise, "lowest-node": lowestNode }) => [
+			...[11, 12].flatMap(npmCases),
 			...pnpmCases(pnpm),
 			...yarnCases,
 			...bunCases(bun),
 			...miseCases(mise),
-			...lowestNodeCases(node20),
+			...lowestNodeCases(lowestNode),
 			firstReport(11),
 		],
 	},

@@ -89,12 +89,6 @@
             "semanticCommitType": "chore"
         },
         {
-            "description": "Keep npm10 inside the major version that the npm install tests name",
-            "matchFileNames": ["internal/npmpackages/installtests/tools/package.json"],
-            "matchDepNames": ["npm10"],
-            "allowedVersions": "<11"
-        },
-        {
             "description": "Keep npm11 inside the major version that the npm install tests name",
             "matchFileNames": ["internal/npmpackages/installtests/tools/package.json"],
             "matchDepNames": ["npm11"],

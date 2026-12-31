@@ -9,7 +9,7 @@ This folder turns the archives of a coach release into npm packages. The package
 
 There is one platform package for each of `darwin-arm64`, `darwin-x64`, `linux-arm64`, `linux-x64` and `win32-x64`. The main package lists all five as optional dependencies, each at its own exact version, and the package manager installs the one that fits the machine. No package runs a script at install, because npm 12 skips install scripts by default and many companies turn them off.
 
-The launcher needs Node.js 20 or later. That is separate from the TypeScript project scan, which needs Node.js 24 or 26.
+The launcher needs Node.js 24 or later. That is separate from the TypeScript project scan, which needs Node.js 24 or 26.
 
 `scripts/manifests.mjs` holds the `package.json` of every package.
 
