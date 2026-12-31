@@ -64,4 +64,59 @@ var _ = Describe("coach codesignal does not fill temporary storage with a revisi
 		Expect(string(text)).NotTo(ContainSubstring("512 MiB"), "stderr: %s\n%s", stderr, text)
 		Expect(exitCode).To(Equal(0), "stderr: %s\n%s", stderr, text)
 	})
+
+	It("counts what a submodule entry would write, which the listing gives no size for", func() {
+		repo := noSourcesRepo(netHTTPHandlerFile)
+		commitStream(repo, "big.txt", io.LimitReader(repeatedByte('x'), assetBytes))
+		commit := runGitInRepo(repo, "rev-parse", "HEAD")
+		runGitInRepo(repo, "update-index", "--force-remove", "big.txt")
+		for i := range 18 {
+			runGitInRepo(repo, "update-index", "--add", "--cacheinfo", fmt.Sprintf("160000,%s,subs/s%02d", commit, i))
+		}
+		runGitInRepo(repo, "commit", "-q", "-m", "add submodule entries")
+
+		text, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--fail-on-incomplete-coverage")
+
+		Expect(string(text)).To(ContainSubstring("more than 512 MiB"), "stderr: %s\n%s", stderr, text)
+		Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
+	})
+
+	It("counts the space each small file takes, so very many of them are not copied either", func() {
+		repo := noSourcesRepo(netHTTPHandlerFile)
+		commitManyEmptyFiles(repo, 140, 1000)
+
+		text, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--fail-on-incomplete-coverage")
+
+		Expect(string(text)).To(ContainSubstring("more than 512 MiB"), "stderr: %s\n%s", stderr, text)
+		Expect(exitCode).To(Equal(3), "stderr: %s", stderr)
+	})
 })
+
+// commitManyEmptyFiles commits directories*files empty files by naming one tree many times.
+func commitManyEmptyFiles(repo string, directories, files int) {
+	mktree := func(entries string) string {
+		command := exec.Command("git", "mktree")
+		command.Dir = repo
+		command.Stdin = strings.NewReader(entries)
+		output, err := command.Output()
+		Expect(err).NotTo(HaveOccurred(), "git mktree")
+		return strings.TrimSpace(string(output))
+	}
+	hash := exec.Command("git", "hash-object", "-w", "--stdin")
+	hash.Dir = repo
+	output, err := hash.Output()
+	Expect(err).NotTo(HaveOccurred(), "git hash-object")
+	empty := strings.TrimSpace(string(output))
+
+	var leaf, root strings.Builder
+	for i := range files {
+		fmt.Fprintf(&leaf, "100644 blob %s\tf%04d\n", empty, i)
+	}
+	sub := mktree(leaf.String())
+	root.WriteString(runGitInRepo(repo, "ls-tree", "HEAD") + "\n")
+	for i := range directories {
+		fmt.Fprintf(&root, "040000 tree %s\tmany%04d\n", sub, i)
+	}
+	commit := runGitInRepo(repo, "commit-tree", mktree(root.String()), "-p", "HEAD", "-m", "add many files")
+	runGitInRepo(repo, "update-ref", "HEAD", commit)
+}
