@@ -2,7 +2,6 @@ package recordedblocks
 
 import (
 	"fmt"
-	"maps"
 
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrecords"
 )
@@ -18,6 +17,7 @@ type Pins struct {
 	GeneratorVersion string                   `json:"generator_version"`
 	Images           map[string]string        `json:"images"`
 	Prompts          map[string]string        `json:"prompts_sha256"`
+	Detectors        map[string]string        `json:"detectors"`
 }
 
 func (p Pins) check(language string, ran reviewrecords.Versions) error {
@@ -28,11 +28,21 @@ func (p Pins) check(language string, ran reviewrecords.Versions) error {
 		"the agent":       ran.Solver.Version == p.CLIVersion && ran.Solver.Model == p.Model && ran.Solver.Effort == p.Effort,
 		"the generator":   ran.GeneratorVersion == p.GeneratorVersion,
 		"the image":       ran.ImageSHA256 == p.Images[language],
-		"the prompts":     maps.Equal(ran.Prompts, p.Prompts),
+		"the prompts":     unpinned(ran.Prompts, p.Prompts) == "",
 	} {
 		if !same {
 			return fmt.Errorf("%s is not what the protocol pins", name)
 		}
 	}
 	return nil
+}
+
+// unpinned names a used version that is not pinned. A step lists only what it used, so what is missing is no fault.
+func unpinned(used, pinned map[string]string) string {
+	for name, version := range used {
+		if pinned[name] != version {
+			return name
+		}
+	}
+	return ""
 }

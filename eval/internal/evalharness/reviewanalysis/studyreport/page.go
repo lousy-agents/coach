@@ -69,11 +69,8 @@ func renderPage(analysisPath, scanPath, textPath string) ([]byte, error) {
 		return nil, fmt.Errorf("%s: %w", textPath, err)
 	}
 	if scan != nil {
-		var shape struct {
-			Languages map[string]any `json:"languages"`
-		}
-		if err := json.Unmarshal(*scan, &shape); err != nil || len(shape.Languages) == 0 {
-			return nil, fmt.Errorf("%s: this scan has no languages", scanPath)
+		if err := checkScan(*scan); err != nil {
+			return nil, fmt.Errorf("%s: %w", scanPath, err)
 		}
 	}
 	// Marshal escapes < and >, so nothing in the data can close the page's script element.
@@ -82,6 +79,38 @@ func renderPage(analysisPath, scanPath, textPath string) ([]byte, error) {
 		return nil, err
 	}
 	return bytes.Replace(pageTemplate, []byte("/*DATA*/"), data, 1), nil
+}
+
+// checkScan refuses what the page could only show as an empty table.
+func checkScan(data json.RawMessage) error {
+	var scan struct {
+		Languages map[string]struct {
+			Tasks []struct {
+				Task     string `json:"task"`
+				Problems []any  `json:"problems"`
+				Clean    struct {
+					Flags []any `json:"flags"`
+				} `json:"clean"`
+			} `json:"tasks"`
+		} `json:"languages"`
+	}
+	if err := json.Unmarshal(data, &scan); err != nil {
+		return err
+	}
+	if len(scan.Languages) == 0 {
+		return errors.New("this scan has no languages")
+	}
+	for name, language := range scan.Languages {
+		if len(language.Tasks) == 0 {
+			return fmt.Errorf("this scan has no tasks for %s", name)
+		}
+		for _, task := range language.Tasks {
+			if task.Problems == nil || task.Clean.Flags == nil {
+				return fmt.Errorf("this scan did not finish %s", task.Task)
+			}
+		}
+	}
+	return nil
 }
 
 // readAnalysis gives nil without a path, and refuses a pilot: its tasks only try the study out.

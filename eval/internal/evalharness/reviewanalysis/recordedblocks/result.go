@@ -2,6 +2,7 @@ package recordedblocks
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewanalysis"
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrecords"
@@ -19,7 +20,7 @@ func (a *attempt) result(arm string) reviewanalysis.Result {
 	for _, step := range steps {
 		record := a.steps[step]
 		if result.Exit == "completed" {
-			result.Exit = record.Exit.Reason
+			result.Exit = exitOf(record.Record)
 		}
 		if step != "author" {
 			added := added(record.Record)
@@ -33,6 +34,21 @@ func (a *attempt) result(arm string) reviewanalysis.Result {
 	result.UncachedTokens, result.TotalTokens = result.Tokens.Uncached(), result.Tokens.Total()
 	result.Problems = a.problems(steps)
 	return result
+}
+
+// exitOf names a failure that the CLI's own exit does not show. A session that was cut short may have ended before its
+// hook could run, so there the exit itself is the reason.
+func exitOf(record reviewrecords.Record) string {
+	_, listed := record.Findings.Value()
+	switch {
+	case record.Exit.Reason != "completed":
+		return record.Exit.Reason
+	case !ranHookAsExpected(record.Processes):
+		return "hook_did_not_run"
+	case strings.HasPrefix(record.Step, "author") || listed:
+		return record.Exit.Reason
+	}
+	return "no_findings_list"
 }
 
 func (a *attempt) problems(steps []string) []reviewanalysis.Problem {

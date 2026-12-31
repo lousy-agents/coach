@@ -106,7 +106,7 @@ func Chart(analysis Analysis) string {
 			continue
 		}
 		planted := language.Arms["all"][0]
-		samples = append(samples, fmt.Sprintf("%s: %d tasks, %d planted problems", languageNames[name], language.FinishedTasks, planted.Inside.Of+planted.Outside.Of))
+		samples = append(samples, fmt.Sprintf("%s: %s, %d planted problems", languageNames[name], language.finished(), planted.Inside.Of+planted.Outside.Of))
 		for _, id := range slices.Sorted(maps.Keys(language.Experiments)) {
 			comparison := language.Experiments[id]
 			y := firstRow + row*rowHeight
@@ -118,7 +118,7 @@ func Chart(analysis Analysis) string {
 			row++
 		}
 	}
-	height := firstRow + row*rowHeight + 70
+	height := firstRow + row*rowHeight + 94
 	var svg strings.Builder
 	fmt.Fprintf(&svg, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" font-family="Geist, Helvetica, Arial, sans-serif" fill="#121315"><rect width="100%%" height="100%%" fill="#ffffff"/>`, chartWidth, height, chartWidth, height)
 	write(&svg, 40, 58, "600 34px", "Coach against a blind AI review")
@@ -131,6 +131,7 @@ func Chart(analysis Analysis) string {
 	}
 	svg.WriteString(body.String())
 	write(&svg, 40, height-28, "15px", "Lower is better. The grey mark means no difference, and a verdict needs the whole orange line on one side. The study was run by Coach’s maker.")
+	write(&svg, 40, height-52, "15px", "Problems that Coach has rules for have half of the weight in “missed”, and all others the other half.")
 	svg.WriteString("</svg>\n")
 	return svg.String()
 }
@@ -139,7 +140,7 @@ func (p panel) draw(svg *strings.Builder, x, y int, comparison reviewanalysis.Co
 	claim := p.pick(comparison)
 	at := func(value float64) float64 { return float64(x) + panelWidth*min(1, max(0, p.place(value))) }
 	fmt.Fprintf(svg, `<path d="M%d %dv36" stroke="#9a9ea5" stroke-width="2"/>`, x+panelWidth/2, y-18)
-	write(svg, x, y+72, "600 14px", labelNames[claim.Label])
+	write(svg, x, y+72, "600 14px", verdict(claim))
 	if claim.Tasks == 0 {
 		write(svg, x, y+34, "15px", "not measured")
 		return
@@ -152,6 +153,23 @@ func (p panel) draw(svg *strings.Builder, x, y int, comparison reviewanalysis.Co
 	fmt.Fprintf(svg, `<path d="M%.1f %dH%.1f" stroke="#d94300" stroke-width="4" stroke-linecap="round"/><circle cx="%.1f" cy="%d" r="8" fill="#d94300" stroke="#ffffff" stroke-width="2"/>`,
 		at(claim.Corrected.Low), y, at(claim.Corrected.High), at(claim.Corrected.Estimate), y)
 	write(svg, x, y+53, "14px", "range "+p.extent(claim.Corrected))
+}
+
+func verdict(claim reviewanalysis.Claim) string {
+	switch {
+	case slices.Contains(claim.DisagreeingChecks, "too_few_tasks"):
+		return "No verdict: too few tasks"
+	case claim.Label == reviewanalysis.ChecksDisagree && !claim.HasInterval:
+		return "No verdict"
+	}
+	return labelNames[claim.Label]
+}
+
+func (l Language) finished() string {
+	if l.FinishedTasks == l.PlannedTasks {
+		return fmt.Sprintf("%d tasks", l.FinishedTasks)
+	}
+	return fmt.Sprintf("%d of %d tasks", l.FinishedTasks, l.PlannedTasks)
 }
 
 func write(svg *strings.Builder, x, y int, font, text string) {

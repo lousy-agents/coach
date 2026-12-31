@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewanalysis"
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewanalysis/recordedblocks"
@@ -35,6 +36,7 @@ type protocol struct {
 		TasksPerLanguage int `json:"tasks_per_language"`
 	} `json:"pilot"`
 	Seeds struct {
+		Order       any                          `json:"order"`
 		TasksSHA256 map[string]map[string]string `json:"tasks_sha256"`
 	} `json:"seeds"`
 	Pins json.RawMessage `json:"pins"`
@@ -73,16 +75,40 @@ func (p protocol) frozen() error {
 			return fmt.Errorf("must_agree of %s is %v, and this analysis checks %v", name, p.Claims[name].MustAgree, checks)
 		}
 	}
+	return p.checkTasks()
+}
+
+func (p protocol) planned(language, phase string) int {
+	if phase == "pilot" {
+		return p.Pilot.TasksPerLanguage
+	}
+	return len(p.Seeds.TasksSHA256[language])
+}
+
+// checkTasks allows a language to have fewer tasks than the other, because the pilot can show that fewer fit.
+func (p protocol) checkTasks() error {
+	most := 0
 	for _, language := range p.languages() {
-		if tasks := len(p.Seeds.TasksSHA256[language]); tasks != p.Sample.TasksPerLanguage {
-			return fmt.Errorf("tasks_per_language is %d, and tasks_sha256 has %d for %s", p.Sample.TasksPerLanguage, tasks, language)
+		tasks := len(p.Seeds.TasksSHA256[language])
+		if tasks == 0 {
+			return fmt.Errorf("tasks_sha256 has no tasks for %s", language)
 		}
+		most = max(most, tasks)
+	}
+	if most != p.Sample.TasksPerLanguage {
+		return fmt.Errorf("tasks_per_language is %d, and the most in tasks_sha256 is %d", p.Sample.TasksPerLanguage, most)
+	}
+	if p.Seeds.Order == nil {
+		return errors.New("seeds: the protocol has no order")
 	}
 	return nil
 }
 
 func (p protocol) checkExperiments() error {
 	for id, each := range p.Experiments {
+		if !strings.HasPrefix(each.Treatment, "coach_") || each.Comparator != "blind" {
+			return fmt.Errorf("experiment %s has to compare a coach arm with blind, in that order", id)
+		}
 		for _, arm := range []string{each.Treatment, each.Comparator} {
 			if !slices.Contains(p.Arms, arm) {
 				return fmt.Errorf("experiment %s needs the arm %s, which is not in arms", id, arm)

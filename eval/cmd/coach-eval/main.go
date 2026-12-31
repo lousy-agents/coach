@@ -45,6 +45,7 @@ var commands = map[string]func(args []string, stdout, stderr io.Writer) int{
 	"review-analysis":    studyreport.Run,
 	"review-report":      studyreport.RunPage,
 	"review-chart":       studyreport.RunChart,
+	"review-raw-hash":    studyreport.RunRawHash,
 }
 
 func run(args []string, stdout, stderr io.Writer) int {

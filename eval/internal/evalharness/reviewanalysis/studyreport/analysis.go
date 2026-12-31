@@ -15,11 +15,13 @@ type Analysis struct {
 	Phase         string                                 `json:"phase"`
 	Protocol      reviewrecords.Protocol                 `json:"protocol"`
 	Posted        *recordedblocks.Posted                 `json:"posted"`
+	RawPosted     *recordedblocks.Posted                 `json:"raw_posted"`
 	Versions      reviewrecords.Versions                 `json:"versions"`
 	Records       Records                                `json:"records"`
 	LeftOut       []recordedblocks.LeftOut               `json:"left_out"`
 	Unfinished    []string                               `json:"unfinished_tasks"`
 	Flagged       []recordedblocks.Flagged               `json:"flagged"`
+	Regraded      []string                               `json:"regraded"`
 	MatcherErrors map[string]reviewanalysis.MatcherError `json:"matcher_errors"`
 	Languages     map[string]Language                    `json:"languages"`
 }
@@ -49,17 +51,19 @@ type Task struct {
 	Arms   []reviewanalysis.Summary `json:"arms"`
 }
 
-func analyse(blocks []reviewanalysis.Block, protocol protocol, errors map[string]reviewanalysis.MatcherError) map[string]Language {
+func analyse(blocks []reviewanalysis.Block, protocol protocol, phase string, errors map[string]reviewanalysis.MatcherError) map[string]Language {
 	languages := map[string]Language{}
 	for _, name := range protocol.languages() {
-		languages[name] = analyseLanguage(ofLanguage(blocks, name), name, protocol, errors)
+		language := analyseLanguage(ofLanguage(blocks, name), name, protocol, errors)
+		language.PlannedTasks = protocol.planned(name, phase)
+		languages[name] = language
 	}
 	return languages
 }
 
 func analyseLanguage(blocks []reviewanalysis.Block, name string, protocol protocol, errors map[string]reviewanalysis.MatcherError) Language {
 	language := Language{
-		PlannedTasks: protocol.Sample.TasksPerLanguage, FinishedTasks: len(blocks), Tasks: []Task{},
+		FinishedTasks: len(blocks), Tasks: []Task{},
 		Experiments: map[string]reviewanalysis.Comparison{}, AddedToBlind: map[string]reviewanalysis.Comparison{},
 		Arms: map[string][]reviewanalysis.Summary{"all": summaries(blocks, protocol.Arms)},
 	}

@@ -2,7 +2,6 @@ package recordedblocks
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -13,7 +12,7 @@ import (
 )
 
 // Plan is what the protocol fixes about the records to read. Tasks holds the hash of each task by language and ID.
-// RawSHA256, when set, is the hash of the raw records that was posted when the last run ended.
+// RawPosted is the comment that stated the hash of the raw records when the last run had ended.
 type Plan struct {
 	Phase          string
 	Arms           []string
@@ -21,7 +20,7 @@ type Plan struct {
 	Pins           Pins
 	ProtocolSHA256 string
 	Posted         *Posted
-	RawSHA256      string
+	RawPosted      *Posted
 }
 
 // Study is every finished block, and everything that did not become one.
@@ -31,6 +30,7 @@ type Study struct {
 	Unfinished    []string
 	Flagged       []Flagged
 	HeldBack      []string
+	Regraded      []string
 	Records       int
 	RecordsSHA256 string
 	RawSHA256     string
@@ -65,6 +65,9 @@ var arms = map[string][]string{
 // faults are the ways a step ends that say nothing about a method, so that the block is run again.
 var faults = []string{"harness_error", "usage_limit"}
 
+// mostAttempts is a first try and the two restarts that the protocol allows.
+const mostAttempts = 3
+
 type attempt struct {
 	block  string
 	number int
@@ -84,10 +87,13 @@ func Load(dir string, plan Plan) (Study, error) {
 	if err != nil {
 		return Study{}, err
 	}
-	if plan.RawSHA256 != "" && plan.RawSHA256 != read.rawSHA256 {
-		return Study{}, errors.New("these are not the raw records whose hash was posted")
+	if err := read.attach(); err != nil {
+		return Study{}, err
 	}
-	study := Study{HeldBack: read.held, RecordsSHA256: read.sha256, RawSHA256: read.rawSHA256}
+	if err := plan.checkRaw(read); err != nil {
+		return Study{}, err
+	}
+	study := Study{HeldBack: read.held, Regraded: read.regraded, RecordsSHA256: read.sha256, RawSHA256: read.rawSHA256}
 	attempts, err := study.group(read.records, plan)
 	if err != nil {
 		return Study{}, err
@@ -125,6 +131,9 @@ func (s *Study) group(records map[string]*recorded, plan Plan) ([]*attempt, erro
 		record := records[name]
 		if record.Phase != plan.Phase {
 			continue
+		}
+		if record.Attempt > mostAttempts {
+			return nil, fmt.Errorf("%s: a block may not start again more than twice", name)
 		}
 		if err := plan.checkRecord(record); err != nil {
 			return nil, fmt.Errorf("%s: %w", name, err)
@@ -192,9 +201,8 @@ func (a *attempt) unusable(needed, held []string) *LeftOut {
 			return left(step, "held_back")
 		case record == nil:
 			return left(step, "no_record")
-		// A session that was cut short may have ended before its hook could run. That is its result, not a fault.
-		case record.Exit.Reason == "completed" && !ranHookAsExpected(record.Processes):
-			return left(step, "hook_runs")
+		case record.grades == nil && a.gradesWereHeldBack(record, held):
+			return left(step, "grades_held_back")
 		}
 	}
 	return nil
@@ -206,6 +214,10 @@ func (a *attempt) wasHeldBack(step string, held []string) bool {
 	return slices.ContainsFunc(held, func(name string) bool {
 		return strings.HasPrefix(name, a.block+"."+step+".") && strings.HasSuffix(name, fmt.Sprintf(".%d", a.number))
 	})
+}
+
+func (*attempt) gradesWereHeldBack(record *recorded, held []string) bool {
+	return slices.ContainsFunc(held, func(name string) bool { return strings.HasPrefix(name, record.Name()+".grades.") })
 }
 
 func (a *attempt) asBlock(names, needed []string) (reviewanalysis.Block, error) {
@@ -231,9 +243,10 @@ func (a *attempt) asBlock(names, needed []string) (reviewanalysis.Block, error) 
 	return block, nil
 }
 
-// samePlanted compares what was planted and not what became of it.
+// samePlanted compares what was planted, in any order, and not what became of it.
 func samePlanted(a, b []reviewrecords.Problem) bool {
-	return slices.EqualFunc(a, b, func(x, y reviewrecords.Problem) bool {
+	byID := func(x, y reviewrecords.Problem) int { return cmp.Compare(x.ID, y.ID) }
+	return slices.EqualFunc(slices.SortedFunc(slices.Values(a), byID), slices.SortedFunc(slices.Values(b), byID), func(x, y reviewrecords.Problem) bool {
 		return x.ID == y.ID && x.Class == y.Class && x.CoachRules == y.CoachRules
 	})
 }

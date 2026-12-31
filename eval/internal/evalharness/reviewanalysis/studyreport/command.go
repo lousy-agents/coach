@@ -18,7 +18,7 @@ import (
 const inputInvalid = 2
 
 type options struct {
-	records, protocol, posted, matcherErrors, phase, rawSHA256 string
+	records, protocol, posted, matcherErrors, phase, rawPosted string
 }
 
 // Run prints the analysis of a records directory as JSON. It exits with 2, and prints no number, when the records do
@@ -32,7 +32,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	flags.StringVar(&from.posted, "posted", "", "JSON with url, created_at, updated_at and sha256 of the comment that states the protocol's hash")
 	flags.StringVar(&from.matcherErrors, "matcher-errors", "", "JSON with wrong_match and missed_match per arm")
 	flags.StringVar(&from.phase, "phase", "confirmatory", "pilot or confirmatory")
-	flags.StringVar(&from.rawSHA256, "raw-sha256", "", "the hash of the raw records that was posted when the last run ended")
+	flags.StringVar(&from.rawPosted, "raw-posted", "", "the same JSON for the comment that states the hash of the raw records")
 	if flags.Parse(args) != nil {
 		return inputInvalid
 	}
@@ -45,6 +45,23 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "coach-eval review-analysis: %v\n", err)
 		return inputInvalid
 	}
+	return 0
+}
+
+// RunRawHash prints the hash of a records directory without its grades, which is posted before anything is graded.
+func RunRawHash(args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("review-raw-hash", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	records := flags.String("records", "", "directory of raw records")
+	if flags.Parse(args) != nil {
+		return inputInvalid
+	}
+	hash, err := recordedblocks.RawHash(*records)
+	if err != nil {
+		fmt.Fprintf(stderr, "coach-eval review-raw-hash: %v\n", err)
+		return inputInvalid
+	}
+	fmt.Fprintln(stdout, hash)
 	return 0
 }
 
@@ -63,10 +80,8 @@ func (from options) analyse() (Analysis, error) {
 	if err != nil {
 		return Analysis{}, err
 	}
-	read := recordedblocks.Plan{Phase: from.phase, Arms: plan.Arms, Tasks: plan.Seeds.TasksSHA256, ProtocolSHA256: hash, RawSHA256: from.rawSHA256}
-	if from.phase == "pilot" {
-		plan.Sample.TasksPerLanguage = plan.Pilot.TasksPerLanguage
-	} else {
+	read := recordedblocks.Plan{Phase: from.phase, Arms: plan.Arms, Tasks: plan.Seeds.TasksSHA256, ProtocolSHA256: hash}
+	if from.phase != "pilot" {
 		if err := plan.frozen(); err != nil {
 			return Analysis{}, err
 		}
@@ -77,15 +92,18 @@ func (from options) analyse() (Analysis, error) {
 	if read.Posted, err = optional[recordedblocks.Posted](from.posted); err != nil {
 		return Analysis{}, err
 	}
+	if read.RawPosted, err = optional[recordedblocks.Posted](from.rawPosted); err != nil {
+		return Analysis{}, err
+	}
 	study, err := recordedblocks.Load(from.records, read)
 	if err != nil {
 		return Analysis{}, err
 	}
 	return Analysis{
-		SchemaVersion: "1", Phase: from.phase, Protocol: reviewrecords.Protocol{ID: plan.ID, SHA256: hash}, Posted: read.Posted,
-		Versions: study.Versions, LeftOut: study.Left, Unfinished: study.Unfinished, Flagged: study.Flagged,
+		SchemaVersion: "1", Phase: from.phase, Protocol: reviewrecords.Protocol{ID: plan.ID, SHA256: hash}, Posted: read.Posted, RawPosted: read.RawPosted,
+		Versions: study.Versions, LeftOut: study.Left, Unfinished: study.Unfinished, Flagged: study.Flagged, Regraded: study.Regraded,
 		Records:       Records{Count: study.Records, SHA256: study.RecordsSHA256, RawSHA256: study.RawSHA256, HeldBack: study.HeldBack},
-		MatcherErrors: matcherErrors, Languages: analyse(study.Blocks, plan, matcherErrors),
+		MatcherErrors: matcherErrors, Languages: analyse(study.Blocks, plan, from.phase, matcherErrors),
 	}, nil
 }
 
@@ -102,19 +120,27 @@ func readProtocol(path string) (protocol, string, error) {
 }
 
 func readMatcherErrors(path string, arms []string) (map[string]reviewanalysis.MatcherError, error) {
-	read, err := optional[map[string]reviewanalysis.MatcherError](path)
+	read, err := optional[map[string]struct {
+		WrongMatch  *float64 `json:"wrong_match"`
+		MissedMatch *float64 `json:"missed_match"`
+	}](path)
 	if err != nil || read == nil {
 		return nil, err
 	}
+	errorsOf := map[string]reviewanalysis.MatcherError{}
 	for arm, each := range *read {
 		if !slices.Contains(arms, arm) {
 			return nil, fmt.Errorf("%s: the protocol has no arm %s", path, arm)
 		}
-		if min(each.WrongMatch, each.MissedMatch) < 0 || max(each.WrongMatch, each.MissedMatch) > 1 {
+		if each.WrongMatch == nil || each.MissedMatch == nil {
+			return nil, fmt.Errorf("%s: %s needs both wrong_match and missed_match; leave the arm out when one was not measured", path, arm)
+		}
+		if min(*each.WrongMatch, *each.MissedMatch) < 0 || max(*each.WrongMatch, *each.MissedMatch) > 1 {
 			return nil, fmt.Errorf("%s: an error of %s is not a share between 0 and 1", path, arm)
 		}
+		errorsOf[arm] = reviewanalysis.MatcherError{WrongMatch: *each.WrongMatch, MissedMatch: *each.MissedMatch}
 	}
-	return *read, nil
+	return errorsOf, nil
 }
 
 // optional reads a JSON file, or gives nil when no path is given.

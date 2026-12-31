@@ -11,7 +11,7 @@ const (
 	pilot        = "pilot"
 )
 
-// Posted is the pull request comment that states the frozen protocol's hash, as GitHub reports it.
+// Posted is a pull request comment that states a hash, as GitHub reports it.
 type Posted struct {
 	URL       string    `json:"url"`
 	CreatedAt time.Time `json:"created_at"`
@@ -19,14 +19,14 @@ type Posted struct {
 	SHA256    string    `json:"sha256"`
 }
 
-func (p Posted) check(protocolSHA256 string) error {
+func (p Posted) check(sha256 string) error {
 	switch {
 	case p.URL == "" || p.CreatedAt.IsZero() || p.UpdatedAt.IsZero():
 		return errors.New("the comment needs its url, created_at and updated_at")
 	case p.UpdatedAt.Before(p.CreatedAt):
 		return errors.New("the comment was changed before it was written")
-	case p.SHA256 != protocolSHA256:
-		return errors.New("the comment states the hash of another protocol")
+	case p.SHA256 != sha256:
+		return errors.New("the comment states another hash, such as that of another protocol")
 	}
 	return nil
 }
@@ -46,6 +46,25 @@ func (p Plan) check() error {
 	return p.Posted.check(p.ProtocolSHA256)
 }
 
+// checkRaw makes sure that the raw records are those whose hash was posted, and that this was after the last of them.
+func (p Plan) checkRaw(read files) error {
+	if p.Phase == pilot {
+		return nil
+	}
+	if p.RawPosted == nil {
+		return errors.New("no comment with the hash of the raw records was given")
+	}
+	if p.RawPosted.SHA256 != read.rawSHA256 {
+		return errors.New("these are not the raw records whose hash was posted")
+	}
+	for name, record := range read.records {
+		if record.EndedAt.After(p.RawPosted.CreatedAt) {
+			return fmt.Errorf("the hash of the raw records was posted before the last run ended: %s", name)
+		}
+	}
+	return p.RawPosted.check(read.rawSHA256)
+}
+
 // checkRecord makes sure that a confirmatory trial ran a task and the versions of its protocol, after that was posted.
 // A pilot comes before the protocol is final.
 func (p Plan) checkRecord(record *recorded) error {
@@ -61,6 +80,11 @@ func (p Plan) checkRecord(record *recorded) error {
 		return errors.New("the comment with the protocol's hash was edited after this trial started")
 	case p.Tasks[record.Task.Language][record.Task.ID] != record.Task.SHA256:
 		return fmt.Errorf("%s is not a task of the protocol, or it changed", record.Task.ID)
+	}
+	if record.grades != nil {
+		if name := unpinned(record.grades.Detectors, p.Pins.Detectors); name != "" {
+			return fmt.Errorf("it was graded with a detector %s that the protocol does not pin", name)
+		}
 	}
 	return p.Pins.check(record.Task.Language, record.Versions)
 }
