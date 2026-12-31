@@ -29,7 +29,7 @@ func analyzeGoSources(
 	admitted, truncated := admitGoSources(snapshot, allFiles, budgets)
 	results := analyzeAdmittedGoSources(admitted, imports, workers)
 
-	analysis := goSourceAnalysis{files: make([]File, 0, len(admitted)), truncated: truncated, rules: rules}
+	analysis := goSourceAnalysis{files: make([]File, 0, len(admitted)), truncated: truncated, rules: rules, moduleDirs: mapKeysSorted(modules)}
 	for i, source := range admitted {
 		analysis.add(source, results[i], modules, packageFiles, fileModule)
 	}
@@ -46,6 +46,8 @@ type goSourceAnalysis struct {
 	skipped     bool
 	diagnostics []Diagnostic
 	rules       sourceScope
+	// moduleDirs is sorted once for the whole read, because every import is classified against it.
+	moduleDirs []string
 }
 
 // add reports one admitted file with the result of analysing it.
@@ -76,7 +78,7 @@ func (a *goSourceAnalysis) add(
 	fromID := "package:" + path.Dir(f)
 	owner := modules[fileModule[f]]
 	for _, imp := range result.imports {
-		kind, to := classifyGoImport(imp.Path, owner, modules, packageFiles)
+		kind, to := classifyGoImport(imp.Path, owner, a.moduleDirs, modules, packageFiles)
 		switch kind {
 		case "unresolved":
 			a.unresolvedEdges++
