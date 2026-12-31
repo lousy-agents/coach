@@ -3,7 +3,7 @@ package authz
 import (
 	"net/http"
 
-	"github.com/google/go-github/v93/github"
+	"github.com/google/go-github/v94/github"
 )
 
 // permissionClient builds a go-github client authenticated with the freshly
