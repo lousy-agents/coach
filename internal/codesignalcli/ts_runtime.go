@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
+	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain/verifiedcompiler"
 )
 
 // tsRuntime is the prepared runtime descriptor: everything tsProjectBackend
@@ -42,6 +44,17 @@ type tsRuntime struct {
 	RefusedProject []tstoolchain.ProjectRefusal
 	// ExcludedDeclarations is each selected root whose declared range does not admit CompilerVersion.
 	ExcludedDeclarations []projectreadiness.DeclarationMismatch
+}
+
+// ensureVerifiedCompiler supplies the only compiler files the analyzer is
+// given. The resolved compiler names a version; the scanned repository's own
+// bytes are never run.
+func ensureVerifiedCompiler(ctx context.Context, version, repositoryRoot string) (verifiedcompiler.Materialized, error) {
+	userCache, err := os.UserCacheDir()
+	if err != nil {
+		return verifiedcompiler.Materialized{}, fmt.Errorf("locating the user cache directory: %w", err)
+	}
+	return verifiedcompiler.Ensure(ctx, version, repositoryRoot, filepath.Join(userCache, "coach"))
 }
 
 const (
@@ -100,6 +113,12 @@ func PrepareTSRuntime(ctx context.Context, dir string, roots []string) (*tsRunti
 	if err != nil {
 		return nil, func() {}, mapCompilerRuntimeError(err)
 	}
+
+	verified, err := ensureVerifiedCompiler(ctx, compiler.Version, dir)
+	if err != nil {
+		return nil, func() {}, fmt.Errorf("coach: preparing TypeScript %s: %w", compiler.Version, err)
+	}
+	compiler.Path, compiler.NativePackagePath = verified.CompilerDir, verified.NativeDir
 
 	analyzerDir, cleanup, err := MaterializeTSAnalyzer(ctx)
 	if err != nil {
