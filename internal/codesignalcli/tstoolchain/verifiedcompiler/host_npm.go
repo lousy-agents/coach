@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -66,26 +67,44 @@ func spellings(name string) []string {
 	if err != nil {
 		return nil
 	}
-	if resolved, err := filepath.EvalSymlinks(abs); err == nil && resolved != abs {
+	if resolved := resolveExisting(abs); resolved != abs {
 		return []string{abs, resolved}
 	}
 	return []string{abs}
 }
 
+// resolveExisting follows the links of the part of abs that exists, so a
+// directory not yet created is judged by where it would be created.
+func resolveExisting(abs string) string {
+	if resolved, err := filepath.EvalSymlinks(abs); err == nil {
+		return resolved
+	}
+	parent := filepath.Dir(abs)
+	if parent == abs {
+		return abs
+	}
+	return filepath.Join(resolveExisting(parent), filepath.Base(abs))
+}
+
+// packageManagerVariables mark an environment a package manager built for a
+// script or command it runs.
+var packageManagerVariables = []string{"npm_command", "npm_lifecycle_event", "npm_config_user_agent", "npm_execpath"}
+
 // environment is the person's own, so their registry, proxy and CA settings
-// apply. Under a surrounding npm command, npm has exported the repository's
-// .npmrc as npm_config_ variables, so those are dropped and npm reads the
-// person's user and global files again.
+// apply, without NODE_OPTIONS, which can load a module into npm and which a
+// package manager points into the repository. Under a package manager, the
+// repository's .npmrc has been exported as npm_config_ variables, including
+// which user and global config files to read, so all of them are dropped and
+// npm reads the person's default files.
 func (n hostNPM) environment() []string {
-	underNPM := os.Getenv("npm_command") != "" || os.Getenv("npm_lifecycle_event") != ""
+	underManager := slices.ContainsFunc(packageManagerVariables, func(name string) bool { return os.Getenv(name) != "" })
 	env := []string{}
 	for _, entry := range os.Environ() {
 		name, _, _ := strings.Cut(entry, "=")
 		lower := strings.ToLower(name)
 		switch {
-		case lower == "path":
-		case underNPM && lower == "node_options":
-		case underNPM && strings.HasPrefix(lower, "npm_config_") && lower != "npm_config_userconfig" && lower != "npm_config_globalconfig":
+		case lower == "path", lower == "node_options":
+		case underManager && strings.HasPrefix(lower, "npm_config_"):
 		default:
 			env = append(env, entry)
 		}

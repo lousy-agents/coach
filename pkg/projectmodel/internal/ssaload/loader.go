@@ -27,10 +27,14 @@ type Loader struct{}
 // repository can fill the temporary directory.
 const maxSnapshotCopyBytes = 512 << 20
 
-// ErrSnapshotTooLarge is Materialize's refusal of a snapshot it would not copy. Nothing was written.
-var ErrSnapshotTooLarge = errors.New("the files at this revision total more than 512 MiB, so Coach did not copy them " +
-	"to temporary storage and did not build the Go call graph; remove required_layer from the policy to scan " +
-	"without the layer-bypass search, or make the committed files smaller")
+// minimumEntryBytes is what a file or directory counts for at least, the space one takes on disk, so that very
+// many small ones are limited too.
+const minimumEntryBytes = 4 << 10
+
+// ErrSnapshotTooLarge is Materialize's refusal of a snapshot it will not copy. Nothing is left on disk.
+var ErrSnapshotTooLarge = errors.New("a copy of the files at this revision would take more than 512 MiB of " +
+	"temporary storage, so Coach did not keep one and did not build the Go call graph; remove required_layer from " +
+	"the policy to scan without the layer-bypass search, or commit fewer or smaller files")
 
 // Materialize copies snapshot into a new temporary directory so
 // golang.org/x/tools/go/packages (which shells out to the Go toolchain) has
@@ -44,8 +48,11 @@ func (Loader) Materialize(snapshot fs.FS) (string, func(), error) {
 		return "", func() {}, err
 	}
 	cleanup := func() { _ = os.RemoveAll(dir) }
-	if err := os.CopyFS(dir, snapshot); err != nil {
+	if err := os.CopyFS(dir, &boundedSnapshot{snapshot: snapshot, remaining: maxSnapshotCopyBytes}); err != nil {
 		cleanup()
+		if errors.Is(err, ErrSnapshotTooLarge) {
+			return "", func() {}, ErrSnapshotTooLarge
+		}
 		// dir is still returned (already removed by cleanup above) so a
 		// caller can strip it from err's embedded absolute path before
 		// surfacing err in a diagnostic.
@@ -80,14 +87,15 @@ func refuseUncopyable(snapshot fs.FS) error {
 		if err := gitpath.RefuseUncheckable(name); err != nil {
 			return err
 		}
-		if entry.IsDir() {
-			return nil
+		size := int64(0)
+		if !entry.IsDir() {
+			info, err := entry.Info()
+			if err != nil {
+				return err
+			}
+			size = info.Size()
 		}
-		info, err := entry.Info()
-		if err != nil {
-			return err
-		}
-		if total += info.Size(); total > maxSnapshotCopyBytes {
+		if total += max(size, minimumEntryBytes); total > maxSnapshotCopyBytes {
 			return ErrSnapshotTooLarge
 		}
 		return nil

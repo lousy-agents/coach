@@ -63,7 +63,7 @@ func Ensure(ctx context.Context, version, repositoryRoot, cacheRoot string) (Mat
 
 	digest := sha256.Sum256(pinned.packageLockJSON)
 	installDir := filepath.Join(cacheRoot, "typescript", version+"-"+runtime.GOOS+"-"+runtime.GOARCH+"-"+hex.EncodeToString(digest[:8]))
-	if found, ok := installedAt(installDir, version); ok {
+	if found, ok := cachedAt(installDir, version); ok {
 		return found, nil
 	}
 
@@ -83,17 +83,21 @@ func Ensure(ctx context.Context, version, repositoryRoot, cacheRoot string) (Mat
 		return Materialized{}, fetchFailed("npm did not install TypeScript %s and its %s platform package; remove any npm setting that omits optional dependencies, then rerun", version, nativePackageUnscopedName())
 	}
 
+	if err := writeFileDigests(staging); err != nil {
+		return Materialized{}, fetchFailed("cannot write to %q: %v", staging, err)
+	}
+
 	// A concurrent scan installs the same pinned bytes, so losing the rename
 	// to it is success. A directory left incomplete is replaced.
 	if err := os.Rename(staging, installDir); err != nil {
-		if _, ok := installedAt(installDir, version); !ok {
+		if _, ok := cachedAt(installDir, version); !ok {
 			_ = os.RemoveAll(installDir)
 			if err := os.Rename(staging, installDir); err != nil {
 				return Materialized{}, fetchFailed("cannot store TypeScript in %q; remove that directory, then rerun", installDir)
 			}
 		}
 	}
-	found, ok := installedAt(installDir, version)
+	found, ok := cachedAt(installDir, version)
 	if !ok {
 		return Materialized{}, fetchFailed("the cached TypeScript in %q is incomplete; remove that directory, then rerun", installDir)
 	}
@@ -123,7 +127,7 @@ func fetch(ctx context.Context, version, repositoryRoot, staging string, pinned 
 	defer cancel()
 	cmd := exec.CommandContext(ctx, npm.executable, "ci",
 		"--ignore-scripts", "--no-audit", "--no-fund", "--include=optional", "--global=false",
-		"--workspaces=false", "--package-lock=true", "--dry-run=false",
+		"--workspaces=false", "--package-lock=true", "--package-lock-only=false", "--dry-run=false",
 		"--fetch-retries=1", "--fetch-timeout=30000")
 	cmd.Dir = staging
 	cmd.Env = npm.environment()
