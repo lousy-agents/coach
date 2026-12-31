@@ -1,84 +1,130 @@
 package reviewanalysis
 
-import "slices"
+import (
+	"maps"
+	"slices"
+)
 
-// Comparison holds the three primary claims of one experiment and the numbers that explain them. The inside and
-// outside gap rates carry no label.
+// Comparison holds the three primary claims of one experiment and the numbers that explain them. Only the three claims
+// carry a label.
 type Comparison struct {
 	Pair                 Pair     `json:"pair"`
-	Hypothesis           Label    `json:"hypothesis"`
+	Hypothesis           Label    `json:"hypothesis,omitempty"`
 	Speed                Claim    `json:"speed"`
 	Tokens               Claim    `json:"tokens"`
 	GapRate              Claim    `json:"gap_rate"`
+	TotalTokens          Claim    `json:"total_tokens"`
+	CategoryGapRate      Claim    `json:"category_gap_rate"`
+	CorrectedGapRate     Claim    `json:"corrected_gap_rate"`
 	InsideGapRate        Claim    `json:"inside_gap_rate"`
 	OutsideGapRate       Claim    `json:"outside_gap_rate"`
 	ProblemsLeft         Claim    `json:"problems_left"`
 	BreakEvenInsideShare *float64 `json:"break_even_inside_share"`
 }
 
-// Compare works out the claims of one pair of arms over the blocks of one language. errors holds the matcher's
-// measured error per arm; without one the gap rates are not corrected for it.
-func Compare(blocks []Block, pair Pair, errors map[string]MatcherError) Comparison {
-	gapRate := func(named naming) metric { return equalWeights(missed(named)) }
-	speed := ratio.claim(blocks, pair, milliseconds)
-	tokens := ratio.claim(blocks, pair, uncachedTokens)
-	gaps := difference.claim(blocks, pair, gapRate(byPlace))
-	left := difference.claim(blocks, pair, equalWeights(atEnd))
+// Checks names the must_agree checks of each claim, in the protocol's words.
+var Checks = map[string][]string{
+	"speed":    {checkTaskSource, checkMissing},
+	"tokens":   {checkTotalTokens, checkTaskSource, checkMissing},
+	"gap_rate": {checkCategory, checkMatcherError, checkProblemsLeft, checkTaskSource, checkMissing},
+}
 
+const (
+	checkTotalTokens  = "added_total_tokens"
+	checkCategory     = "place_and_category"
+	checkMatcherError = "matcher_error"
+	checkProblemsLeft = "problems_left"
+	checkTaskSource   = "task_source"
+	checkMissing      = "missing_measurements"
+	// These two say why there is nothing to check.
+	tooFewTasks = "too_few_tasks"
+	noInterval  = "no_interval"
+)
+
+// Describe works out the numbers of one pair of arms over the blocks of one language, without a verdict.
+func Describe(blocks []Block, pair Pair, errors map[string]MatcherError) Comparison {
 	comparison := Comparison{
-		Pair:           pair,
-		InsideGapRate:  difference.claim(blocks, pair, group(true, missed(byPlace))),
-		OutsideGapRate: difference.claim(blocks, pair, group(false, missed(byPlace))),
-		ProblemsLeft:   left,
+		Pair:             pair,
+		Speed:            ratio.claim(blocks, pair, milliseconds),
+		Tokens:           ratio.claim(blocks, pair, uncachedTokens),
+		TotalTokens:      ratio.claim(blocks, pair, totalTokens),
+		GapRate:          difference.claim(blocks, pair, gapRate(byPlace)),
+		CategoryGapRate:  difference.claim(blocks, pair, gapRate(byCategory)),
+		InsideGapRate:    difference.claim(blocks, pair, group(true, missed(byPlace))),
+		OutsideGapRate:   difference.claim(blocks, pair, group(false, missed(byPlace))),
+		ProblemsLeft:     difference.claim(blocks, pair, equalWeights(atEnd)),
+		CorrectedGapRate: Claim{},
 	}
-	comparison.Speed = ratio.judge(speed, blocks, pair, milliseconds)
-	comparison.Tokens = ratio.judge(tokens, blocks, pair, uncachedTokens,
-		ratio.sameLabel("added_total_tokens", blocks, pair, totalTokens))
-	comparison.GapRate = difference.judge(gaps, blocks, pair, gapRate(byPlace),
-		difference.sameLabel("place_and_category", blocks, pair, gapRate(byCategory)),
-		difference.sameLabel("matcher_error", blocks, pair, gapRate(correctedFor(errors))),
-		check{name: "problems_left", agrees: func(claim Claim, _ Label) bool { return claim.points() != -left.points() }})
+	if measuredFor(errors, pair) {
+		comparison.CorrectedGapRate = difference.claim(blocks, pair, gapRate(correctedFor(errors)))
+	}
 	comparison.BreakEvenInsideShare = breakEven(comparison.InsideGapRate, comparison.OutsideGapRate)
+	return comparison
+}
+
+// Compare is Describe with a label on each of the three claims. errors holds the matcher's measured error per arm.
+// A check that could not be made counts as one that does not agree.
+func Compare(blocks []Block, pair Pair, errors map[string]MatcherError) Comparison {
+	comparison := Describe(blocks, pair, errors)
+	speed, tokens, gaps := comparison.Speed, comparison.Tokens, comparison.GapRate
+	left := comparison.ProblemsLeft
+	comparison.Speed = ratio.judge(speed, map[string]bool{
+		checkTaskSource: ratio.sourcesAgree(blocks, pair, milliseconds),
+	})
+	comparison.Tokens = ratio.judge(tokens, map[string]bool{
+		checkTotalTokens: ratio.side(comparison.TotalTokens) == ratio.side(tokens),
+		checkTaskSource:  ratio.sourcesAgree(blocks, pair, uncachedTokens),
+	})
+	comparison.GapRate = difference.judge(gaps, map[string]bool{
+		checkCategory:     difference.side(comparison.CategoryGapRate) == difference.side(gaps),
+		checkMatcherError: difference.side(comparison.CorrectedGapRate) == difference.side(gaps),
+		checkProblemsLeft: left.Tasks > 0 && !left.tooManyLeftOut() && left.points() != -gaps.points(),
+		checkTaskSource:   difference.sourcesAgree(blocks, pair, gapRate(byPlace)),
+	})
 	comparison.Hypothesis = hypothesis(comparison.Speed.Label, comparison.Tokens.Label, comparison.GapRate.Label)
 	return comparison
 }
 
-// check is one of the protocol's must_agree checks.
-type check struct {
-	name   string
-	agrees func(claim Claim, label Label) bool
+func measuredFor(errors map[string]MatcherError, pair Pair) bool {
+	_, treatment := errors[pair.Treatment]
+	_, comparator := errors[pair.Comparator]
+	return treatment && comparator
 }
 
-func (s scale) sameLabel(name string, blocks []Block, pair Pair, read metric) check {
-	return check{name: name, agrees: func(_ Claim, label Label) bool {
-		return s.side(s.claim(blocks, pair, read)) == label
-	}}
-}
-
-// judge gives the claim its label. A difference that is too close needs no check: no check can make it a verdict.
-func (s scale) judge(claim Claim, blocks []Block, pair Pair, read metric, checks ...check) Claim {
+// judge gives the claim its label. A difference that was measured and is too close needs no check, because no check
+// can make it a verdict.
+func (s scale) judge(claim Claim, agrees map[string]bool) Claim {
+	var disagreeing []string
+	if claim.tooManyLeftOut() {
+		disagreeing = append(disagreeing, checkMissing)
+	}
+	if claim.Tasks < fewestTasks {
+		disagreeing = append(disagreeing, tooFewTasks)
+	}
+	if !claim.HasInterval {
+		disagreeing = append(disagreeing, noInterval)
+	}
 	claim.Label = s.side(claim)
-	if claim.Label == TooClose {
+	if len(disagreeing) == 0 && claim.Label == TooClose {
 		return claim
 	}
-	checks = append(checks,
-		check{name: "task_source", agrees: func(Claim, Label) bool { return s.sourcesAgree(blocks, pair, read) }},
-		check{name: "missing_measurements", agrees: func(claim Claim, _ Label) bool { return !claim.tooManyLeftOut() }})
-	for _, each := range checks {
-		if !each.agrees(claim, claim.Label) {
-			claim.DisagreeingChecks = append(claim.DisagreeingChecks, each.name)
+	if claim.Label != TooClose {
+		for _, name := range slices.Sorted(maps.Keys(agrees)) {
+			if !agrees[name] {
+				disagreeing = append(disagreeing, name)
+			}
 		}
 	}
-	if len(claim.DisagreeingChecks) > 0 {
-		claim.Label = ChecksDisagree
+	if len(disagreeing) > 0 {
+		claim.Label, claim.DisagreeingChecks = ChecksDisagree, disagreeing
 	}
 	return claim
 }
 
-func (s scale) sourcesAgree(blocks []Block, pair Pair, read metric) bool {
+func (s scale) sourcesAgree(blocks []Block, pair Pair, of metric) bool {
 	var directions []int
 	for _, origin := range []string{"synthetic", "real_commit"} {
-		if claim := s.claim(ofOrigin(blocks, origin), pair, read); claim.Tasks > 0 {
+		if claim := s.claim(ofOrigin(blocks, origin), pair, of); claim.Tasks > 0 {
 			directions = append(directions, claim.points())
 		}
 	}
@@ -100,9 +146,9 @@ func hypothesis(claims ...Label) Label {
 }
 
 // breakEven is the share of inside problems at which the two arms would miss equally many, or nil when one arm misses
-// more of both kinds.
+// more of both kinds or one kind was not measured.
 func breakEven(inside, outside Claim) *float64 {
-	insideGap, outsideGap := inside.Corrected.Estimate, outside.Corrected.Estimate
+	insideGap, outsideGap := inside.Treatment-inside.Comparator, outside.Treatment-outside.Comparator
 	if insideGap*outsideGap >= 0 {
 		return nil
 	}

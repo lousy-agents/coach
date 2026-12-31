@@ -60,7 +60,7 @@ func Summarize(blocks []Block, arm string) Summary {
 			tokens = tokens.Plus(result.Tokens)
 			summary.TokenTasks++
 		}
-		if rate, applies := equalWeights(missed(byPlace))(arm, result); applies {
+		if rate, _ := gapRate(byPlace).read(arm, result); rate != nil {
 			gapRates = append(gapRates, *rate)
 		}
 	}

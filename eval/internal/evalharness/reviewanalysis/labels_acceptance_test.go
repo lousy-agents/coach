@@ -199,7 +199,7 @@ var _ = Describe("the labels of the three primary claims", func() {
 	It("(R32) labels by the interval corrected for three claims, not by the plain one", func() {
 		blocks := study(2, 2, 10, 100)
 		editArm(blocks, coach, func(task int, result *reviewanalysis.Result) {
-			result.Milliseconds = number(100_000 * []float64{0.5, 0.7, 1.3, 0.7}[task%4])
+			result.Milliseconds = number(95_000 * []float64{0.5, 0.7, 1.3, 0.7}[task%4])
 		})
 		claim := compare(blocks).Speed
 
