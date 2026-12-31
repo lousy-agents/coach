@@ -25,6 +25,18 @@ var _ = Describe("Deriving layer rules from an import graph", func() {
 		})
 	})
 
+	When("the units that reach others do not come in name order", func() {
+		It("AC-1.3: still lists the rules by name", func() {
+			proposal := policyproposal.Derive([]policyproposal.File{
+				source("a", "b"),
+				source("b"),
+				source("c", "a"),
+			})
+
+			Expect(forbidden(proposal)).To(Equal([]string{"a -> c", "b -> a", "b -> c"}))
+		})
+	})
+
 	When("two units reach each other", func() {
 		It("AC-1.4: proposes no rule between them and reports the pair as a cycle", func() {
 			proposal := policyproposal.Derive([]policyproposal.File{
