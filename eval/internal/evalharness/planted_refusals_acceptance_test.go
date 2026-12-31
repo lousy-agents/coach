@@ -113,6 +113,9 @@ var _ = Describe("a tree with no place for a problem", func() {
 			return editedPolicy(func(policy map[string]any) { policy["forbidden_imports"] = []any{} })
 		}),
 		Entry("the way that is allowed leads back to the caller", func() map[string][]byte { return lookupTree(callerIsImported) }),
+		Entry("the way that is allowed leads back to the caller through the root package", func() map[string][]byte { return lookupTree(callerIsImportedByRoot) }),
+		Entry("a test inside the allowed package imports the caller", func() map[string][]byte { return lookupTree(callerIsImportedByTest) }),
+		Entry("the allowed function does more than hand the call on", func() map[string][]byte { return lookupTree(answerIsChanged) }),
 		Entry("the allowed package has a type of its own with the same name", func() map[string][]byte { return lookupTree(typeIsNotShared) }),
 		Entry("the function takes a parameter without a name", func() map[string][]byte { return lookupTree(parameterIsBlank) }),
 		Entry("every allowed way is forbidden too", func() map[string][]byte {
@@ -222,4 +225,17 @@ func typeIsNotShared(tree map[string][]byte) {
 func parameterIsBlank(tree map[string][]byte) {
 	tree["middle/middle.go"] = []byte("package middle\n\nimport \"example.com/small/store\"\n\ntype Row = store.Row\n\nfunc Find(_ string) Row { return store.Find(\"\") }\n")
 	tree["store/store.go"] = []byte("package store\n\ntype Row struct{ Key string }\n\nfunc Find(_ string) Row { return Row{} }\n")
+}
+
+func callerIsImportedByRoot(tree map[string][]byte) {
+	tree["root.go"] = []byte("package small\n\nimport _ \"example.com/small/front\"\n")
+	tree["middle/extra.go"] = []byte("package middle\n\nimport _ \"example.com/small\"\n")
+}
+
+func callerIsImportedByTest(tree map[string][]byte) {
+	tree["middle/extra_test.go"] = []byte("package middle\n\nimport _ \"example.com/small/front\"\n")
+}
+
+func answerIsChanged(tree map[string][]byte) {
+	tree["middle/middle.go"] = []byte("package middle\n\nimport \"example.com/small/store\"\n\ntype Row = store.Row\n\nfunc Find(key string) Row { return store.Find(key + \"!\") }\n")
 }

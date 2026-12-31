@@ -7,6 +7,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/lousy-agents/coach/eval/internal/evalgen"
 	"github.com/lousy-agents/coach/eval/internal/evalmanifest"
 )
 
@@ -92,6 +93,26 @@ var _ = Describe("planting in a module that no generator made", func() {
 		plant := plantIn("check_then_act", tree, 1)
 		Expect(plant.Proof).To(HaveKey(plant.Problem.ProofPath))
 		Expect(plantIn("cognitive_complexity", tree, 1).Problem.ProofPath).To(BeEmpty())
+	})
+
+	It("keeps the clean forbidden import on the way through the required layer, for every place (R4)", func() {
+		module, versions := hostProgram(hostCell()).Tree, map[string]bool{}
+		for seed := range int64(40) {
+			plant := plantIn("forbidden_import", module, seed)
+			if id := evalgen.TreeID(plant.Clean); !versions[id] {
+				versions[id] = true
+				Expect(bypassFindings(writtenTree(overlaid(module, plant.Clean)))).To(BeEmpty())
+			}
+		}
+	})
+
+	It("proves a problem in the root package of a module (R4)", func() {
+		tree := smallTree("record.go", "package small\n\n"+twoTextFields)
+		for _, id := range []string{"parameter_mutation", "check_then_act"} {
+			plant := plantIn(id, tree, 1)
+			Expect(provenFindings(writtenTree(overlaid(tree, plant.Planted, plant.Proof)), plantedClass(id))).To(HaveLen(1))
+			Expect(provenFindings(writtenTree(overlaid(tree, plant.Clean, plant.Proof)), plantedClass(id))).To(BeEmpty())
+		}
 	})
 
 	It("never plants two forbidden imports of one package in one package, which a reviewer could report as one (R4)", func() {
