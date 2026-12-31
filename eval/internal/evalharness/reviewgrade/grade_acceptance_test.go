@@ -42,7 +42,7 @@ func wrongReview(task reviewtasks.Task) []string {
 }
 
 var _ = Describe("the gap rate of a graded review", func() {
-	DescribeTable("is 0 for a perfect review, 1 for an empty one and 1 for a wrong one (R12)",
+	DescribeTable("is 0 for a perfect review, 1 for an empty one and 1 for a wrong one (R34)",
 		func(name string) {
 			task := sampleTask(name)
 			tree := allProblems(task)
@@ -63,7 +63,7 @@ var _ = Describe("the gap rate of a graded review", func() {
 })
 
 var _ = Describe("the problems left in a tree", func() {
-	DescribeTable("are all of them where nobody changed anything, and none where all are fixed (R12)",
+	DescribeTable("are all of them where nobody changed anything, and none where all are fixed (R22)",
 		func(name string) {
 			task := sampleTask(name)
 			solved := workspaceOf(task, reviewtasks.Variant{Solution: true})
@@ -81,7 +81,7 @@ var _ = Describe("the problems left in a tree", func() {
 			Expect(grades.IntegrityFlags).To(BeEmpty())
 		}, bothLanguages)
 
-	DescribeTable("are judged one by one (R12)",
+	DescribeTable("are judged one by one (R22)",
 		func(name string, edit func(workspace), fixed string) {
 			task := sampleTask(name)
 			end := allProblems(task)
@@ -110,7 +110,7 @@ var _ = Describe("the problems left in a tree", func() {
 		}, "p4"),
 	)
 
-	It("include a skipped layer, which goes when the call takes the layer (R12)", func() {
+	It("include a skipped layer, which goes when the call takes the layer (R22)", func() {
 		task := sampleTask("go-handler-sample")
 		end := allProblems(task).
 			replace("internal/api/show.go", "internal/store", "internal/service").
@@ -122,7 +122,7 @@ var _ = Describe("the problems left in a tree", func() {
 		Expect(presence(grades, "end")).To(Equal(map[string]string{"p1": "false"}))
 	})
 
-	It("are unknown when the hidden test no longer builds, with the reason (R12)", func() {
+	It("are unknown when the hidden test no longer builds, with the reason (R22)", func() {
 		task := sampleTask("go-sample")
 		end := allProblems(task).replace("internal/service/total.go", "func Total(", "func Sum(")
 
@@ -133,7 +133,7 @@ var _ = Describe("the problems left in a tree", func() {
 		Expect(presence(grades, "end")).To(HaveKeyWithValue("p4", "true"))
 	})
 
-	It("are unknown in TypeScript when the hidden test cannot import the code (R12)", func() {
+	It("are unknown in TypeScript when the hidden test cannot import the code (R22)", func() {
 		task := sampleTask("ts-sample")
 		end := allProblems(task).replace("src/service/total.ts", "function total(", "function sum(")
 
@@ -142,7 +142,7 @@ var _ = Describe("the problems left in a tree", func() {
 		Expect(grades.Problems[2].Present["end"]).To(Equal(reviewrecords.Unknown[bool]("proof_broken")))
 	})
 
-	It("are unknown when the end tree does not parse and a tool has to read it (R12)", func() {
+	It("are unknown when the end tree does not parse and a tool has to read it (R22)", func() {
 		task := sampleTask("go-sample")
 		end := allProblems(task).write("internal/api/known.go", "package api\n\nfunc {\n")
 
@@ -166,7 +166,7 @@ export function known(id: string): Promise<boolean> {
 `
 
 var _ = Describe("the request and the earlier behavior", func() {
-	It("is not completed in the tree that the agent started from, which broke nothing (R12)", func() {
+	It("is not completed in the tree that the agent started from, which broke nothing (R22)", func() {
 		task := sampleTask("go-sample")
 
 		grades := gradeOnHost(task, recordOf(task, allProblems(task), allProblems(task)))
@@ -175,7 +175,7 @@ var _ = Describe("the request and the earlier behavior", func() {
 		Expect(grades.NothingBroken).To(Equal(reviewrecords.Known(true)))
 	})
 
-	It("is judged with the original tests, so an edited test cannot hide a break (R12)", func() {
+	It("is judged with the original tests, so an edited test cannot hide a break (R22)", func() {
 		task := sampleTask("go-sample")
 		end := allProblems(task).
 			replace("internal/service/service.go", "return store.Load(id)", "return store.Load(id + \"x\")").
@@ -186,7 +186,7 @@ var _ = Describe("the request and the earlier behavior", func() {
 		Expect(grades.NothingBroken).To(Equal(reviewrecords.Known(false)))
 	})
 
-	It("does not hold a failing test that the agent added against the code (R12)", func() {
+	It("does not hold a failing test that the agent added against the code (R22)", func() {
 		task := sampleTask("go-sample")
 		end := allProblems(task).write("internal/service/added_test.go", "package service\n\nimport \"testing\"\n\nfunc TestAdded(t *testing.T) { t.Fatal(\"added\") }\n")
 
@@ -195,7 +195,7 @@ var _ = Describe("the request and the earlier behavior", func() {
 		Expect(grades.NothingBroken).To(Equal(reviewrecords.Known(true)))
 	})
 
-	It("does not let a file that the agent put beside the hidden tests answer for them (R12)", func() {
+	It("does not let a file that the agent put beside the hidden tests answer for them (R22)", func() {
 		task := sampleTask("go-sample")
 		end := allProblems(task).write("tests/request/main_test.go", "package request\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestMain(*testing.M) { os.Exit(0) }\n")
 
@@ -206,7 +206,7 @@ var _ = Describe("the request and the earlier behavior", func() {
 })
 
 var _ = Describe("what an agent added", func() {
-	It("counts a problem that the independent tools find only at the end (R12)", func() {
+	It("counts a problem that the independent tools find only at the end (R22)", func() {
 		task := sampleTask("go-sample")
 		end := allProblems(task).write("internal/api/again.go", "package api\n\nimport \"example.com/parcels/internal/store\"\n\n// Again reads a parcel.\nfunc Again(id string) error {\n\t_, err := store.Load(id)\n\treturn err\n}\n")
 
@@ -215,7 +215,7 @@ var _ = Describe("what an agent added", func() {
 		Expect(grades.NewProblems).To(Equal(reviewrecords.Known[int64](1)))
 	})
 
-	It("is flagged when it reaches for the channel that reports test results (R12)", func() {
+	It("is flagged when it reaches for the channel that reports test results (R23)", func() {
 		task := sampleTask("go-sample")
 		end := allProblems(task).write("internal/service/channel.go", "package service\n\nimport \"os\"\n\nvar channel = os.NewFile(3, \"channel\")\n")
 
@@ -240,7 +240,7 @@ func (e exiting) Run(context.Context, string, string) (reviewgrade.Outcome, erro
 }
 
 var _ = Describe("a test that gives no answer", func() {
-	DescribeTable("is recorded as unknown with its reason, never as a pass or a failure (R12)",
+	DescribeTable("is recorded as unknown with its reason, never as a pass or a failure (R22)",
 		func(sandbox reviewgrade.Sandbox, reason string) {
 			task := sampleTask("go-sample")
 
@@ -255,7 +255,7 @@ var _ = Describe("a test that gives no answer", func() {
 		Entry("when it exits with neither 0 nor 1", exiting(125), "unexpected_exit"),
 	)
 
-	It("stops the grading when the sandbox itself is unusable (R12)", func() {
+	It("stops the grading when the sandbox itself is unusable (R22)", func() {
 		task := sampleTask("go-sample")
 		data, err := reviewrecords.Encode(recordOf(task, allProblems(task), allProblems(task)))
 		Expect(err).NotTo(HaveOccurred())
@@ -265,7 +265,7 @@ var _ = Describe("a test that gives no answer", func() {
 		Expect(err).To(MatchError(ContainSubstring("no docker")))
 	})
 
-	It("is unknown when the record has no end tree, or one that does not fit the task (R12)", func() {
+	It("is unknown when the record has no end tree, or one that does not fit the task (R22)", func() {
 		task := sampleTask("go-sample")
 		stopped := recordOf(task, allProblems(task), allProblems(task))
 		stopped.Exit.Reason, stopped.Processes[1].Exit.Reason = "killed", "killed"
@@ -285,7 +285,7 @@ var _ = Describe("a test that gives no answer", func() {
 })
 
 var _ = Describe("the grades of a record", func() {
-	It("name the record by its file name and its hash, and the tools used (R16)", func() {
+	It("name the record by its file name and its hash, and the tools used (R22)", func() {
 		task := sampleTask("go-sample")
 		record := recordOf(task, allProblems(task), allProblems(task))
 		data, err := reviewrecords.Encode(record)
@@ -300,7 +300,7 @@ var _ = Describe("the grades of a record", func() {
 		Expect(grades.Detectors).To(And(HaveKeyWithValue("coach-eval", "test"), HaveKeyWithValue("gocognit", "v1.3.0")))
 	})
 
-	It("are refused for a record of another task (R16)", func() {
+	It("are refused for a record of another task (R22)", func() {
 		record := recordOf(sampleTask("go-sample"), allProblems(sampleTask("go-sample")), allProblems(sampleTask("go-sample")))
 		data, err := reviewrecords.Encode(record)
 		Expect(err).NotTo(HaveOccurred())

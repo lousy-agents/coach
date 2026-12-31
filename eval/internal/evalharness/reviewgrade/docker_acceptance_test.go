@@ -32,7 +32,7 @@ func standInDocker(script string) (arguments func() string) {
 }
 
 var _ = Describe("the container that hidden tests run in", func() {
-	It("has no network, no credentials and no rights, and is never pulled (R13)", func() {
+	It("has no network, no credentials and no rights, and is never pulled (R22)", func() {
 		GinkgoT().Setenv("ANTHROPIC_API_KEY", "secret-value")
 		arguments := standInDocker("exit 1")
 		dir := GinkgoT().TempDir()
@@ -49,7 +49,7 @@ var _ = Describe("the container that hidden tests run in", func() {
 		Expect(got).NotTo(Or(ContainSubstring("secret-value"), ContainSubstring("--env"), ContainSubstring("docker.sock")))
 	})
 
-	It("that cannot start is an error and not a failed test (R13)", func() {
+	It("that cannot start is an error and not a failed test (R22)", func() {
 		standInDocker("echo 'no such image' >&2; exit 125")
 
 		_, err := reviewgrade.Docker{Image: "sample"}.Run(GinkgoT().Context(), GinkgoT().TempDir(), "true")
@@ -57,7 +57,7 @@ var _ = Describe("the container that hidden tests run in", func() {
 		Expect(err).To(MatchError(ContainSubstring("no such image")))
 	})
 
-	It("is killed by its name when the command takes too long (R13)", func() {
+	It("is killed by its name when the command takes too long (R22)", func() {
 		arguments := standInDocker("[ \"$1\" = run ] && exec sleep 20")
 
 		_, err := reviewgrade.Docker{Image: "sample", Limit: 100 * time.Millisecond}.Run(GinkgoT().Context(), GinkgoT().TempDir(), "true")
@@ -66,7 +66,7 @@ var _ = Describe("the container that hidden tests run in", func() {
 		Expect(arguments()).To(MatchRegexp(`(?m)^kill review-grade-[0-9a-f]+$`))
 	})
 
-	It("without an image is refused (R13)", func() {
+	It("without an image is refused (R22)", func() {
 		_, err := reviewgrade.Docker{}.Run(GinkgoT().Context(), GinkgoT().TempDir(), "true")
 
 		Expect(err).To(MatchError(ContainSubstring("image")))
@@ -86,7 +86,7 @@ var _ = Describe("a real container", Label("docker"), func() {
 		return outcome
 	}
 
-	It("reaches loopback and no other address (R13)", func() {
+	It("reaches loopback and no other address (R22)", func() {
 		serve := `node -e 'const s=require("http").createServer((q,r)=>r.end("x")).listen(0,"127.0.0.1",()=>fetch("http://127.0.0.1:"+s.address().port).then(()=>process.exit(0),()=>process.exit(1)))'`
 		reach := `node -e 'require("net").connect(443,"1.1.1.1").on("connect",()=>process.exit(0)).on("error",e=>{console.log(e.code);process.exit(1)})'`
 
@@ -96,7 +96,7 @@ var _ = Describe("a real container", Label("docker"), func() {
 		Expect(refused.Output).To(ContainSubstring("ENETUNREACH"))
 	})
 
-	It("works on a copy of the tree at /work/repo and leaves the tree as it is (R13)", func() {
+	It("works on a copy of the tree at /work/repo and leaves the tree as it is (R22)", func() {
 		dir := GinkgoT().TempDir()
 		Expect(os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0o644)).To(Succeed())
 
@@ -106,7 +106,7 @@ var _ = Describe("a real container", Label("docker"), func() {
 		Expect(os.ReadFile(filepath.Join(dir, "a.txt"))).To(Equal([]byte("a")))
 	})
 
-	It("grades a TypeScript task as the host does (R12, R13)", func() {
+	It("grades a TypeScript task as the host does (R22)", func() {
 		task := sampleTask("ts-sample")
 		end := allProblems(task).replace("src/service/notify.ts", "void send", "await send")
 		record := recordOf(task, allProblems(task), end, perfectReview(task)...)

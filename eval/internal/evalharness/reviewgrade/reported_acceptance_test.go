@@ -23,7 +23,7 @@ func marks(grades reviewrecords.Grades) []string {
 }
 
 var _ = Describe("the findings that a review reported", func() {
-	It("keep their places when a line cannot be read, and that line matches nothing (R11)", func() {
+	It("keep their places when a line cannot be read, and that line matches nothing (R19)", func() {
 		task := sampleTask("go-sample")
 		tree := allProblems(task)
 		lines := []string{"I found this:", findingLine("internal/service/total.go", 7, "error_handling", "The error is dropped.")}
@@ -33,7 +33,7 @@ var _ = Describe("the findings that a review reported", func() {
 		Expect(marks(grades)).To(Equal([]string{"unconfirmed", "matched p3"}))
 	})
 
-	It("are matched in the tree that was reviewed, not in the planted one or the last one (R11)", func() {
+	It("are matched in the tree that was reviewed, not in the planted one or the last one (R19)", func() {
 		task := sampleTask("go-sample")
 		moved := "// one\n// two\n// three\n// four\n// five\n// six\n// seven\n// eight\n// nine\n// ten\n// eleven\n// twelve\n\npackage service"
 		reviewed := allProblems(task).replace("internal/service/total.go", "package service", moved)
@@ -44,7 +44,7 @@ var _ = Describe("the findings that a review reported", func() {
 		Expect(marks(grades)).To(Equal([]string{"matched p3"}))
 	})
 
-	It("are those of the hook's messages in a step that has the hook, counted on across messages (R11)", func() {
+	It("are those of the hook's messages in a step that has the hook, counted on across messages (R19)", func() {
 		task := sampleTask("go-sample")
 		tree := allProblems(task)
 		record := recordOf(task, tree, tree)
