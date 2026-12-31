@@ -26,8 +26,8 @@ The labels use the corrected intervals: 3 primary claims in an experiment, each 
 | Gap rate, all problems | 10 | ±0.30 to ±0.43 | ±0.23 to ±0.33 |
 | Time or tokens, as a ratio | 12 | ×/÷ 1.94 | ×/÷ 1.67 |
 | Gap rate, inside or outside only | 10 | no label | ±0.30 to ±0.40 |
-| Gap rate, synthetic tasks only | 7 | no label | ±0.29 to ±0.41 |
-| Gap rate, real commits only | 3 | no label | ±0.78 to ±1.11 |
+| Gap rate, Go, synthetic tasks only | 7 | no label | ±0.29 to ±0.41 |
+| Gap rate, Go, real commits only | 3 | no label | ±0.78 to ±1.11 |
 
 Correcting over all 12 primary claims at once would give ±0.39 to ±0.56 on the gap rate and ×/÷ 2.35 on time and tokens.
 

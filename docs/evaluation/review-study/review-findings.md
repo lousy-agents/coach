@@ -97,4 +97,6 @@ A fresh general-purpose agent that had not seen this file reported 12 problems. 
 
 On 2026-12-31 zach asked for the finished report within 24 hours. The study went from 50 tasks per language to 12, without repeats or a choice of reviewer. The intervals are about two and a half times as wide.
 
-**The interval method changed too, before any run.** The plan was to resample tasks (bootstrap-t). A simulation with ten tasks and a gap rate that moves in quarters showed resampled intervals up to 20 times as wide as Student's t, because many resamples have almost no spread. Student's t covered 96.0% to 98.3% against a nominal 98.3%, so it is used instead, and the shortfall is reported.
+**The interval method changed too, before any run.** The plan was to resample tasks (bootstrap-t). A simulation with ten tasks and a gap rate that moves in quarters showed resampled intervals up to 20 times as wide as Student's t, because many resamples have almost no spread. Student's t covered 96.2% to 98.3% against a nominal 98.3%, so it is used instead, and the shortfall is reported.
+
+**TypeScript lost its real commits.** They needed a package install that was not permitted. All twelve TypeScript tasks are synthetic, which departs from the goal's balance of generated tasks and real code. The scope says so, and the two languages are not compared.

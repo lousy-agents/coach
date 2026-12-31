@@ -39,7 +39,7 @@
       "estimator": "ratio_of_means",
       "tasks": "all",
       "must_agree": [
-        "direction in synthetic tasks and in real commits",
+        "direction in synthetic tasks and in real commits, where a language has both",
         "at most one task in ten without a measurement"
       ]
     },
@@ -49,7 +49,7 @@
       "tasks": "all",
       "must_agree": [
         "added_total_tokens",
-        "direction in synthetic tasks and in real commits",
+        "direction in synthetic tasks and in real commits, where a language has both",
         "at most one task in ten without a measurement"
       ]
     },
@@ -65,7 +65,7 @@
         "place_and_category match",
         "corrected for matcher error",
         "sign of the difference in problems_left",
-        "direction in synthetic tasks and in real commits",
+        "direction in synthetic tasks and in real commits, where a language has both",
         "at most one task in ten without a measurement"
       ]
     }
@@ -100,14 +100,22 @@
       "cost_log_sd": 0.8
     },
     "sources": {
-      "synthetic": {
-        "tasks": 8,
-        "with_problems": 7
+      "go": {
+        "synthetic": {
+          "tasks": 8,
+          "with_problems": 7
+        },
+        "real_commit": {
+          "tasks": 4,
+          "with_problems": 3,
+          "repositories": 1
+        }
       },
-      "real_commit": {
-        "tasks": 4,
-        "with_problems": 3,
-        "repositories": 1
+      "typescript": {
+        "synthetic": {
+          "tasks": 12,
+          "with_problems": 10
+        }
       }
     },
     "planned_differences_to_detect": [
@@ -222,7 +230,14 @@
     "order": null,
     "tasks_sha256": null
   },
-  "deviations": [],
+  "deviations": [
+    {
+      "date": "2026-12-31",
+      "what": "TypeScript has synthetic tasks only",
+      "why": "preparing a public project needed a package install that was not permitted",
+      "against": "the goal's balance of generated tasks and real code"
+    }
+  ],
   "problem_classes": {
     "inside": {
       "go": [
@@ -284,29 +299,16 @@
       "typescript": {
         "synthetic": {
           "inside": {
-            "forbidden_import": 5,
-            "parameter_mutation": 5,
-            "check_then_act": 4
+            "forbidden_import": 7,
+            "parameter_mutation": 7,
+            "check_then_act": 6
           },
           "outside": {
-            "wrong_boundary_condition_or_argument": 3,
-            "dropped_error": 3,
-            "missing_validation_or_permission": 3,
-            "shared_state_or_missing_await": 3,
-            "unreleased_resource": 2
-          }
-        },
-        "real_commit": {
-          "inside": {
-            "parameter_mutation": 3,
-            "check_then_act": 3
-          },
-          "outside": {
-            "wrong_boundary_condition_or_argument": 2,
-            "dropped_error": 1,
-            "missing_validation_or_permission": 1,
-            "shared_state_or_missing_await": 1,
-            "unreleased_resource": 1
+            "wrong_boundary_condition_or_argument": 4,
+            "dropped_error": 4,
+            "missing_validation_or_permission": 4,
+            "shared_state_or_missing_await": 4,
+            "unreleased_resource": 4
           }
         }
       }

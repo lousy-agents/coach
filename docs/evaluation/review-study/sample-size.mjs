@@ -94,8 +94,8 @@ ${table(["Comparison", "Tasks", "Corrected, for the label", "Plain 95%"], [
   ["Gap rate, all problems", withProblems, range(corrected, withProblems, all), range(plain, withProblems, all)],
   ["Time or tokens, as a ratio", tasks, ratio(corrected, tasks), ratio(plain, tasks)],
   ["Gap rate, inside or outside only", withProblems, "no label", range(plain, withProblems, perTask.inside)],
-  ["Gap rate, synthetic tasks only", sample.sources.synthetic.with_problems, "no label", range(plain, sample.sources.synthetic.with_problems, all, 1)],
-  ["Gap rate, real commits only", sample.sources.real_commit.with_problems, "no label", range(plain, sample.sources.real_commit.with_problems, all, 1)],
+  ["Gap rate, Go, synthetic tasks only", sample.sources.go.synthetic.with_problems, "no label", range(plain, sample.sources.go.synthetic.with_problems, all, 1)],
+  ["Gap rate, Go, real commits only", sample.sources.go.real_commit.with_problems, "no label", range(plain, sample.sources.go.real_commit.with_problems, all, 1)],
 ])}
 
 Correcting over all ${4 * primary} primary claims at once would give ${range(corrected / 4, withProblems, all)} on the gap rate and ${ratio(corrected / 4, tasks)} on time and tokens.
