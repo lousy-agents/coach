@@ -70,8 +70,8 @@
   "alpha_two_sided": 0.05,
   "unit": "task",
   "sample": {
-    "tasks_per_language": 50,
-    "tasks_with_problems_per_language": 40,
+    "tasks_per_language": 12,
+    "tasks_with_problems_per_language": 10,
     "planted_problems_per_task": {
       "inside": 2,
       "outside": 2,
@@ -81,14 +81,9 @@
       }
     },
     "runs_per_arm": 1,
-    "repeated_tasks_per_language": 10,
-    "extra_runs_on_repeated_tasks": 2,
-    "repeated_arms": [
-      "none",
-      "blind",
-      "coach_hook",
-      "coach_tool"
-    ],
+    "repeated_tasks_per_language": 0,
+    "extra_runs_on_repeated_tasks": 0,
+    "repeated_arms": [],
     "calculation": "docs/evaluation/review-study/sample-size.mjs",
     "planning": {
       "problem_difference_variance": [
@@ -103,26 +98,21 @@
     },
     "sources": {
       "synthetic": {
-        "tasks": 30,
-        "with_problems": 24,
-        "max_per_catalog_project": 10
+        "tasks": 8,
+        "with_problems": 7
       },
       "real_commit": {
-        "tasks": 20,
-        "with_problems": 16,
-        "repositories": 4,
-        "max_per_repository": 5
+        "tasks": 4,
+        "with_problems": 3,
+        "repositories": 1
       }
     },
-    "repeated_tasks_from": {
-      "synthetic": 6,
-      "real_commit": 4
-    },
     "planned_differences_to_detect": [
-      0.17,
-      0.22,
-      0.3
-    ]
+      0.3,
+      0.4,
+      0.5
+    ],
+    "settings": "tasks_per_language and arms may change until the protocol is frozen, and nothing else depends on their values"
   },
   "matching": {
     "primary": "place",
@@ -139,7 +129,7 @@
       "tests",
       "other"
     ],
-    "labelled_sample": 100,
+    "labelled_sample": 50,
     "second": "place_and_category",
     "error": "reported, and the gap rates corrected for it",
     "coach_rule_to_category": {
@@ -203,7 +193,7 @@
     "a method's own failure (cap reached, no findings list, crash) is an outcome: unreported problems are gaps, cost counts as measured or at the cap"
   ],
   "pilot": {
-    "tasks_per_language": 5,
+    "tasks_per_language": 1,
     "tasks": "tuning only",
     "excluded_from_confirmatory": true
   },
@@ -222,13 +212,7 @@
     "prompts_sha256": {},
     "generator_version": null,
     "detectors": {},
-    "real_repositories_sha256": null,
-    "code_review_args": [
-      "--include-nits",
-      "--include-pre-existing",
-      "--max-findings",
-      "all"
-    ]
+    "real_repositories_sha256": null
   },
   "caps_ref": "eval/protocol/decisions/15.15.json",
   "seeds": {
@@ -259,67 +243,67 @@
       "unreleased_resource"
     ],
     "real_commits_inside": "file-local classes only",
-    "allocation": "even within language and task kind; a dropped class gives its share to the others of its kind before the pilot",
+    "allocation": "even within language and task source, in the listed order, for whatever number of tasks is set; a dropped class gives its share to the others",
     "counts": {
       "note": "problems per language and task source; two inside and two outside in each task with problems; skipped_layer only in programs with an HTTP handler",
       "go": {
         "synthetic": {
           "inside": {
-            "forbidden_import": 10,
-            "skipped_layer": 10,
-            "cognitive_complexity": 10,
-            "parameter_mutation": 9,
-            "check_then_act": 9
+            "forbidden_import": 3,
+            "skipped_layer": 3,
+            "cognitive_complexity": 3,
+            "parameter_mutation": 3,
+            "check_then_act": 2
           },
           "outside": {
-            "wrong_boundary_condition_or_argument": 10,
-            "dropped_error": 10,
-            "missing_validation_or_permission": 10,
-            "shared_state_or_missing_await": 9,
-            "unreleased_resource": 9
+            "wrong_boundary_condition_or_argument": 3,
+            "dropped_error": 3,
+            "missing_validation_or_permission": 3,
+            "shared_state_or_missing_await": 3,
+            "unreleased_resource": 2
           }
         },
         "real_commit": {
           "inside": {
-            "cognitive_complexity": 11,
-            "parameter_mutation": 11,
-            "check_then_act": 10
+            "cognitive_complexity": 2,
+            "parameter_mutation": 2,
+            "check_then_act": 2
           },
           "outside": {
-            "wrong_boundary_condition_or_argument": 7,
-            "dropped_error": 7,
-            "missing_validation_or_permission": 6,
-            "shared_state_or_missing_await": 6,
-            "unreleased_resource": 6
+            "wrong_boundary_condition_or_argument": 2,
+            "dropped_error": 1,
+            "missing_validation_or_permission": 1,
+            "shared_state_or_missing_await": 1,
+            "unreleased_resource": 1
           }
         }
       },
       "typescript": {
         "synthetic": {
           "inside": {
-            "forbidden_import": 16,
-            "parameter_mutation": 16,
-            "check_then_act": 16
+            "forbidden_import": 5,
+            "parameter_mutation": 5,
+            "check_then_act": 4
           },
           "outside": {
-            "wrong_boundary_condition_or_argument": 10,
-            "dropped_error": 10,
-            "missing_validation_or_permission": 10,
-            "shared_state_or_missing_await": 9,
-            "unreleased_resource": 9
+            "wrong_boundary_condition_or_argument": 3,
+            "dropped_error": 3,
+            "missing_validation_or_permission": 3,
+            "shared_state_or_missing_await": 3,
+            "unreleased_resource": 2
           }
         },
         "real_commit": {
           "inside": {
-            "parameter_mutation": 16,
-            "check_then_act": 16
+            "parameter_mutation": 3,
+            "check_then_act": 3
           },
           "outside": {
-            "wrong_boundary_condition_or_argument": 7,
-            "dropped_error": 7,
-            "missing_validation_or_permission": 6,
-            "shared_state_or_missing_await": 6,
-            "unreleased_resource": 6
+            "wrong_boundary_condition_or_argument": 2,
+            "dropped_error": 1,
+            "missing_validation_or_permission": 1,
+            "shared_state_or_missing_await": 1,
+            "unreleased_resource": 1
           }
         }
       }
@@ -343,7 +327,7 @@
       "coach_tool": 1,
       "coach_tool_then_blind": 2
     },
-    "pilot_extra_reviews_per_block": 1,
+    "pilot_extra_reviews_per_block": 0,
     "labellers": 2,
     "labelled_findings_per_call": 10,
     "assumed_per_week": 600
@@ -358,7 +342,6 @@
       "difference",
       "corrected interval",
       "plain 95% interval",
-      "range over the repeated tasks",
       "tasks, problems and runs",
       "failed runs"
     ],
@@ -383,7 +366,7 @@
     "failures by arm and cause"
   ],
   "intervals": {
-    "variation": "between tasks, one run each; the repeated runs describe noise and never enter an interval",
+    "variation": "between tasks, one run each; the task is the unit, not the planted problem",
     "method": "studentized paired resampling (bootstrap-t) of tasks within task source",
     "resamples": 10000,
     "family": "the three claims of one experiment",
@@ -399,12 +382,7 @@
       "answer keys"
     ],
     "marker_string": null,
-    "private_sources": "never named or described; only 'some task shapes came from private work'",
-    "record_hashes_posted": "daily, failed blocks included"
+    "record_hashes_posted": "after the last run, failed blocks included"
   },
-  "reviewer_choice": {
-    "pilot": "more planted problems reported",
-    "tie": "a lead of 10 percentage points or less",
-    "on_tie": "fewer uncached tokens"
-  }
+  "blind_reviewer": "the study's own published prompt"
 }

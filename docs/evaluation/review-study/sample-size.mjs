@@ -1,10 +1,10 @@
 // Prints sample-size.md from protocol.draft.json. Rerun: node sample-size.mjs | diff - sample-size.md
 import { readFileSync } from "node:fs";
 
-const { sample, invocations, matching, pilot, claims, alpha_two_sided: alpha } = JSON.parse(
+const { arms, sample, invocations, matching, pilot, claims, alpha_two_sided: alpha } = JSON.parse(
   readFileSync(new URL("./protocol.draft.json", import.meta.url), "utf8"),
 );
-const run = invocations.per_block, planning = sample.planning, primary = Object.keys(claims).length;
+const run = Object.fromEntries(arms.map((arm) => [arm, invocations.per_block[arm]])), planning = sample.planning, primary = Object.keys(claims).length;
 
 function normalCdf(x) {
   // Marsaglia's series; exact to double precision for |x| < 7.
@@ -64,7 +64,7 @@ const table = (head, rows) => [head, head.map(() => "---"), ...rows].map((r) => 
 const tasks = sample.tasks_per_language, withProblems = sample.tasks_with_problems_per_language;
 const perTask = sample.planted_problems_per_task, all = perTask.inside + perTask.outside;
 const shared = run.none + run.blind;
-const perExperiment = (mode) => tasks * (shared + run[`coach_${mode}`] + run[`coach_${mode}_then_blind`]);
+const perExperiment = (mode) => tasks * (shared + run[`coach_${mode}`] + (run[`coach_${mode}_then_blind`] ?? 0));
 
 console.log(`# Size, run counts and expected intervals
 
@@ -78,7 +78,7 @@ ${table(["Part", "Calculation", "Runs"], [
   ["Each of B1 and B2", `${tasks} × ${perExperiment("tool") / tasks}`, perExperiment("tool")],
   ["Shared by A and B in one language", `${tasks} × ${shared}, counted once`, tasks * shared],
   ["All blocks", `2 × ${tasks} × ${block}`, main(tasks)],
-  ["Repeats", `2 × ${sample.repeated_tasks_per_language} tasks × ${sample.extra_runs_on_repeated_tasks} × ${repeated}`, repeats],
+  ...(repeats ? [["Repeats", `2 × ${sample.repeated_tasks_per_language} tasks × ${sample.extra_runs_on_repeated_tasks} × ${repeated}`, repeats]] : []),
   ["Pilot", `2 × ${pilot.tasks_per_language} × ${block + invocations.pilot_extra_reviews_per_block}`, pilotRuns],
   ["Labelling", `${matching.labelled_sample} findings, ${invocations.labelled_findings_per_call} a run, ${invocations.labellers} labellers`, labelling],
   ["**Total**", `${(total(tasks) / invocations.assumed_per_week).toFixed(1)} weeks at an assumed ${invocations.assumed_per_week} a week`, `**${n0(total(tasks))}**`],
@@ -88,7 +88,7 @@ Runs repeated after a usage limit or a fault come on top and are not estimated.
 
 ## Expected half-widths, per experiment
 
-The labels use the corrected intervals: ${primary} primary claims in an experiment, each at 1 − ${alpha}/${primary}. The plain 95% intervals are for description. All of them come from variation between tasks. The repeated runs are not in them.
+The labels use the corrected intervals: ${primary} primary claims in an experiment, each at 1 − ${alpha}/${primary}. The plain 95% intervals are for description. All of them come from variation between tasks.
 
 ${table(["Comparison", "Tasks", "Corrected, for the label", "Plain 95%"], [
   ["Gap rate, all problems", withProblems, range(corrected, withProblems, all), range(plain, withProblems, all)],
@@ -108,11 +108,9 @@ ${table(["True difference", "Labelled"], sample.planned_differences_to_detect.ma
 
 ## Other budgets
 
-${table(["Tasks per language", "Total runs", "Gap rate, corrected", "Time or tokens, corrected"], [20, 30, 40, 50, 75, 100].map((n) => [
+${table(["Tasks per language", "Total runs", "Gap rate, corrected", "Time or tokens, corrected"], [6, 8, 12, 16, 20, 30, 50].map((n) => [
   n === tasks ? `**${n}**` : n, n0(total(n)), range(corrected, planted(n), all), ratio(corrected, n),
 ]))}
-
-Three runs of every main arm on all ${tasks} tasks would take ${n0(main(tasks) + 2 * tasks * sample.extra_runs_on_repeated_tasks * repeated + pilotRuns + labelling)} runs in all.
 
 ## Where the widths come from
 
