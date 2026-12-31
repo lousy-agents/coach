@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "coach-eval review study run of one experiment, schema version 1",
+  "description": "The result of one experiment of the study that compares coach codesignal with a blind review by a fresh agent, computed from the raw records it names. Design: docs/evaluation/review-study/design.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "run_id", "experiment", "phase", "state", "protocol", "coach", "solver", "isolation", "records", "blocks", "arms", "claims"],
+  "properties": {
+    "schema_version": {"description": "The version of this format.", "const": "1"},
+    "run_id": {"description": "The run of the study, as in the raw records.", "$ref": "#/$defs/id"},
+    "experiment": {"description": "A: coach as a hook. B: coach as a tool at the end of the session. 1: Go. 2: TypeScript.", "enum": ["A1", "A2", "B1", "B2"]},
+    "phase": {"description": "Pilot records set the study's size and are left out of the confirmatory results.", "enum": ["pilot", "confirmatory"]},
+    "state": {"description": "Invalid when a pinned version changed during the run.", "enum": ["complete", "incomplete", "invalid"]},
+    "protocol": {
+      "description": "The study protocol, fixed before the first confirmatory trial.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "sha256"],
+      "properties": {
+        "id": {"description": "The protocol's name: eval/protocol/<id>.json.", "$ref": "#/$defs/id"},
+        "sha256": {"description": "SHA-256 of that file as it was when the trial ran.", "$ref": "#/$defs/sha256"}
+      }
+    },
+    "coach": {
+      "description": "The coach build under test.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "commit", "binary_sha256"],
+      "properties": {
+        "version": {"description": "Its released version.", "$ref": "#/$defs/text"},
+        "commit": {"description": "The commit it was built from.", "type": "string", "pattern": "^[0-9a-f]{40}$"},
+        "binary_sha256": {"description": "SHA-256 of the executable.", "$ref": "#/$defs/sha256"}
+      }
+    },
+    "solver": {
+      "description": "The coding agent.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "model", "effort"],
+      "properties": {
+        "name": {"description": "The agent's command-line tool, such as claude-code.", "$ref": "#/$defs/text"},
+        "version": {"description": "That tool's version.", "$ref": "#/$defs/text"},
+        "model": {"description": "The model it ran.", "$ref": "#/$defs/text"},
+        "effort": {"description": "The effort level it ran at.", "$ref": "#/$defs/text"}
+      }
+    },
+    "isolation": {"description": "The kind of sandbox the agent ran in.", "$ref": "#/$defs/text"},
+    "records": {
+      "description": "The committed raw records this line was computed from.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "count", "held_back"],
+      "properties": {
+        "path": {"description": "Their directory, from the root of the repository.", "type": "string", "pattern": "^[A-Za-z0-9_][A-Za-z0-9_./-]*$"},
+        "sha256": {
+          "description": "SHA-256 of one line per file in that directory, sorted by name: the file's SHA-256, two spaces, its name.",
+          "$ref": "#/$defs/sha256"
+        },
+        "count": {"description": "How many there are.", "type": "integer", "minimum": 0},
+        "held_back": {"description": "How many more were kept out because they hold private data.", "type": "integer", "minimum": 0}
+      }
+    },
+    "blocks": {
+      "description": "Blocks: one task run once through every arm.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["planned", "finished"],
+      "properties": {
+        "planned": {"description": "As the protocol fixes them.", "type": "integer", "minimum": 0},
+        "finished": {"description": "How many finished.", "type": "integer", "minimum": 0}
+      }
+    },
+    "arms": {
+      "description": "Totals per arm.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["arm", "trials", "excluded", "added_ms", "tokens"],
+        "properties": {
+          "arm": {
+            "description": "The arm, as in the raw records.",
+            "enum": ["none", "blind", "coach_hook", "coach_hook_then_blind", "coach_tool", "coach_tool_then_blind"]
+          },
+          "trials": {"description": "Trials counted.", "type": "integer", "minimum": 0},
+          "excluded": {"description": "Trials left out, by reason.", "type": "object", "additionalProperties": {"type": "integer", "minimum": 1}},
+          "added_ms": {"description": "Milliseconds the review added, over all trials.", "$ref": "#/$defs/count"},
+          "tokens": {
+            "description": "Tokens the review added, over all trials.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["uncached_input", "cache_write", "cache_read", "output"],
+            "properties": {
+              "uncached_input": {"description": "Input tokens that were neither read from the prompt cache nor written to it.", "$ref": "#/$defs/count"},
+              "cache_write": {"description": "Input tokens written to the prompt cache.", "$ref": "#/$defs/count"},
+              "cache_read": {"description": "Input tokens read from the prompt cache.", "$ref": "#/$defs/count"},
+              "output": {"description": "Output tokens.", "$ref": "#/$defs/count"}
+            }
+          }
+        }
+      }
+    },
+    "claims": {
+      "description": "The three primary claims, each against the blind arm. Null when the run makes no claim, which is always so for a pilot and an unfinished run.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["speed", "tokens", "gap_rate"],
+      "properties": {
+        "speed": {"description": "Added time, as a ratio to the blind arm.", "$ref": "#/$defs/claim"},
+        "tokens": {"description": "Added uncached tokens, as a ratio to the blind arm.", "$ref": "#/$defs/claim"},
+        "gap_rate": {
+          "description": "The share of planted problems missed, minus the blind arm's, with problems inside and outside coach's rules weighted equally.",
+          "$ref": "#/$defs/claim"
+        }
+      }
+    }
+  },
+  "if": {"properties": {"phase": {"const": "confirmatory"}, "state": {"const": "complete"}}},
+  "else": {"properties": {"claims": {"type": "null"}}},
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$"},
+    "text": {"type": "string", "minLength": 1},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "unknown": {
+      "description": "A measurement that could not be taken. It is never replaced by zero or an estimate.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unknown"],
+      "properties": {"unknown": {"description": "Why, in snake_case, such as killed or not_reported.", "type": "string", "pattern": "^[a-z][a-z0-9_]*$"}}
+    },
+    "count": {"anyOf": [{"type": "integer", "minimum": 0}, {"$ref": "#/$defs/unknown"}]},
+    "claim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "estimate", "low", "high", "low_95", "high_95", "disagreeing_checks"],
+      "properties": {
+        "label": {
+          "description": "supported: the corrected interval lies wholly on coach's side. refuted: wholly on the blind review's. inconclusive_too_close: it includes no difference. inconclusive_checks_disagree: a check gives another label.",
+          "enum": ["supported", "refuted", "inconclusive_too_close", "inconclusive_checks_disagree"]
+        },
+        "estimate": {"description": "The estimate.", "$ref": "#/$defs/number"},
+        "low": {"description": "The lower end of the corrected interval, which decides the label.", "$ref": "#/$defs/number"},
+        "high": {"description": "Its upper end.", "$ref": "#/$defs/number"},
+        "low_95": {"description": "The lower end of the plain 95% interval.", "$ref": "#/$defs/number"},
+        "high_95": {"description": "Its upper end.", "$ref": "#/$defs/number"},
+        "disagreeing_checks": {"description": "The checks that gave another label.", "type": "array", "items": {"$ref": "#/$defs/text"}}
+      },
+      "if": {"properties": {"label": {"const": "inconclusive_checks_disagree"}}},
+      "then": {"properties": {"disagreeing_checks": {"minItems": 1}}},
+      "else": {"properties": {"disagreeing_checks": {"maxItems": 0}}}
+    },
+    "number": {"type": "number"}
+  }
+}
