@@ -7,6 +7,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/lousy-agents/coach/eval/internal/evalgen"
 	"github.com/lousy-agents/coach/eval/internal/evalharness"
 )
 
@@ -34,6 +35,7 @@ var _ = Describe("the Gremlins version that a module's go.mod requires", func() 
 			ContainSubstring("requires gremlins v0.5.1"),
 			ContainSubstring("the pinned version is "+evalharness.PinnedGremlinsVersion),
 			ContainSubstring("go get -tool github.com/go-gremlins/gremlins/cmd/gremlins@"+evalharness.PinnedGremlinsVersion),
+			ContainSubstring("go mod edit -go="+evalgen.GoDirective+" && go mod tidy"),
 		)))
 	})
 
@@ -46,6 +48,17 @@ var _ = Describe("the Gremlins version that a module's go.mod requires", func() 
 			ContainSubstring(filepath.Join(module, "go.mod")),
 			ContainSubstring("requires no gremlins"),
 			ContainSubstring("the pinned version is "+evalharness.PinnedGremlinsVersion),
+		)))
+	})
+
+	It("says why, when go.mod cannot be read (R2)", func() {
+		module := moduleWithGoMod("not a directive\n")
+
+		_, err := evalharness.ResolveGremlins(module, nil)
+
+		Expect(err).To(MatchError(And(
+			ContainSubstring(filepath.Join(module, "go.mod")),
+			ContainSubstring("unknown directive"),
 		)))
 	})
 })
