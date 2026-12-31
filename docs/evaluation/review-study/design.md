@@ -208,31 +208,40 @@ This arithmetic is printed in the protocol and the report, because it says in ad
 - With the planned size, the interval's half-width is about 0.14. The combined claim can be supported in A only if the blind review misses about 64% or more of the problems, and is refuted if it misses less than about 46%.
 - In [one published benchmark](https://arxiv.org/pdf/2610.13668) the best agent named about 72% of known natural bugs in its first five findings. So the likeliest result in A1 and A2 is that the hypothesis is refuted on quality.
 
-- "No worse", which the cost claims need, is reached when Coach's gap rate is at most about 0.01 higher than the blind review's. If the two were truly equal, that would happen in about 56% of studies, or 78% at the smaller variance. In A it needs a blind review that misses about half.
+- "No worse", which the cost claims need, is reached when Coach's gap rate is at most about 0.01 higher than the blind review's. If the two were truly equal, that would happen in about 58% of studies, or 80% at the smaller variance. In A it needs a blind review that misses about half.
 - The inside claim is lopsided the other way. Its half-width is about 0.20. If Coach misses 10% of the inside problems, no result of the blind review can refute the claim, and a blind review that misses about 30% supports it. The inside problems are drawn from shapes Coach publishes, so the headline calls this claim **conformance**.
 
 That is a fair test of the hypothesis as stated, which is about all gaps. It is not the only useful question. The inside claim asks whether Coach is better at what it says it does, and the `_then_blind` arms ask whether it adds anything to a blind review.
 
 ### Sample size
 
-Planning values, to be replaced by the pilot's: a variance of 0.25 for the paired gap difference (a planning simulation with one inside and one outside problem gave about 0.15), 90% power, and 10% added for commits that share a repository.
+[`sample-size.md`](sample-size.md) has the calculation. `node sample-size.mjs` prints it again from the protocol's inputs, and `--check` fails when the protocol's own numbers do not follow from them.
 
-| Difference to detect | Tasks with problems, per language |
-| --- | --- |
-| **0.20, all problems** | **124** |
-| 0.25, all problems | 79 |
-| 0.30, all problems | 55 |
-| 0.30, inside only, at a variance of 0.50 | 110 |
+The inputs are planning values, to be replaced by the pilot's: a variance of 0.25 for the paired gap difference (a planning simulation with one inside and one outside problem gave about 0.15), 0.50 for inside problems alone, 90% power, 10% added for commits that share a repository, and a standard deviation of 0.8 for cost on the log scale.
 
-The plan is 124 tasks with problems and 40 controls per language: 164 blocks per language, 328 in all. The cost claims alone would need about 27 blocks if Coach halves the cost, with a standard deviation of 0.8 on the log scale.
+**The plan is 132 tasks with problems and 44 controls per language: 176 blocks per language, 352 in all.** That detects a difference of 0.20 over all problems.
 
-A block is about ten agent invocations, so the plan is about 3,300. At the approved design's assumed 600 a week, that is five to six weeks. The real figure comes from the caps in the 15.15 record and from the pilot.
+A block is 12 runs of the CLI, so the blocks take 4,224 runs. The pilot and the labellers bring the total to 4,650. At the approved design's assumed 600 a week, that is about eight weeks. The caps in the 15.15 record and the pilot decide the real figure. Runs are not equal in tokens: a blind review can cost far more than an act turn, and `/code-review` starts subagents of its own. So the pilot has to turn this count into tokens and hours before the caps are compared with it.
 
-**If the caps do not cover the plan,** the study claims less, in this order, decided before the confirmatory runs:
+An earlier version said 328 blocks and about 3,300 runs. It counted "about ten" runs in a block instead of adding them up, left out the pilot and the labellers, and sized the test with the normal distribution, although the verdicts use Student's t.
 
-1. Drop `coach_hook_then_blind`.
-2. Accept a detectable difference of 0.25 over all problems: 79 + 25 blocks per language.
-3. Run 32 blocks per language, make no confirmatory claim, and report estimates with intervals. No verdict of "supported" is possible.
+### If the caps do not cover the plan
+
+The study then claims less, in this order, decided before the confirmatory runs:
+
+| Step | Total runs | What can still be claimed |
+| --- | --- | --- |
+| 0. The plan | 4,650 | All four experiments, and whether Coach adds to a blind review |
+| 1. Drop both `_then_blind` arms | 3,146 | All four experiments. Nothing about using both |
+| 2. One language | 1,474 | A and B in that language, as well powered as the plan. Nothing about the other language |
+| 3. One language, detecting 0.25 | 1,042 | A and B over all problems. Inside problems alone are underpowered |
+| 4. 32 blocks per language | Under 1,000 | Estimates with intervals, and no verdict of "supported" |
+
+- One language is dropped before the hook or the tool is, because A and B share the author session and the blind review. Two experiments in one language cost about two thirds of the same experiment in two languages.
+- Go is the language kept: Coach publishes five of the planted inside classes for Go and three for TypeScript. The owner can choose the other.
+- Accepting 0.25 in both languages (2,154 runs) is not in the list. It costs more than step 2 and weakens every claim.
+- A refutation needs less than support when Coach misses many more problems. If the hook misses 0.20 more than the blind review, 802 runs in one language refute the quality claim with 90% power.
+- No budget here makes the cost claims safe when the two methods miss equally many problems. "No worse" is then reached 58% of the time at the full size, and 90% would take 292 tasks with problems per language. The cost claims are well powered only if Coach misses clearly fewer, or if they are refuted.
 
 ## 10. Pilot
 
@@ -262,6 +271,17 @@ The pilot may change: the sample size, the reviewer, the parallelism, the caps p
 3. The analysis script checks that every confirmatory trial started after the comment's time, and fails if one did not.
 
 If the owner prefers, the harness and the protocol can merge as their own pull request before the trials. That is stronger still, and this design works either way.
+
+### How the work reaches `main`
+
+- Each build slice is a pull request into the study's branch, `claude/project-thread-06apl8`, with its acceptance tests committed first. One final pull request takes the branch to `main`. The owner decides whether it merges.
+- The final pull request has to be open before the first confirmatory trial, because the proof in step 1 is a comment on it. It can be a draft.
+- Continuous integration does not run the eval module, so each slice's pull request states its own `eval-test` result.
+- The squash removes three things from `main`'s history: which commit held the tests alone, which held the protocol, and the slices' own pull requests. The final pull request's description therefore lists each slice's pull request, tests-only commit and failing run, and the protocol's commit and hash.
+- What survives the squash is outside the branch's history: the comment and GitHub's time on it, the commits under `refs/pull/<n>/head`, the protocol file itself, whose hash anyone can compute again, and the hash and start time in every raw record.
+- The study's branch is not rebased or force-pushed once the protocol is frozen. The frozen commit then stays an ancestor of `refs/pull/<n>/head`. If `main` moves, it is merged in.
+- A comment can be edited, and GitHub shows that it was. The analysis fails if the comment's `updated_at` is later than the first confirmatory trial.
+- The approved design freezes protocols at `eval/protocol/<id>.json`. The draft moves there when it is frozen, and not before.
 
 ## 13. Records
 
