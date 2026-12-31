@@ -11,7 +11,9 @@ There is one platform package for each of `darwin-arm64`, `darwin-x64`, `linux-a
 
 The launcher needs Node.js 24 or later. That is separate from the TypeScript project scan, which needs Node.js 24 or 26.
 
-`scripts/manifests.mjs` holds the `package.json` of every package.
+`scripts/manifests.mjs` holds the `package.json` of every package. `npm-pages/` holds their READMEs, which npm shows on the page of each package: `main.md` for the main package, and `platform.md` for the five others. Use full addresses in the links there.
+
+npm never changes a version that is out, so an edit needs a new release. Look at the page of the package after that release, because npm can keep old data about a package: after 0.18.0 got `latest`, npm's record of the package still had the description of the setup version.
 
 ## Pack a release
 
