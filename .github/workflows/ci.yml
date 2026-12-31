@@ -63,7 +63,7 @@ jobs:
 
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         with:
-          version: "2026.12.22"
+          version: "2026.12.23"
           install_args: go pnpm bun
           experimental: true
 
@@ -122,7 +122,7 @@ jobs:
 
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         with:
-          version: "2026.12.22"
+          version: "2026.12.23"
           install_args: go pnpm bun
           experimental: true
 
@@ -150,7 +150,7 @@ jobs:
 
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         with:
-          version: "2026.12.22"
+          version: "2026.12.23"
           install_args: go pnpm bun
           experimental: true
 
@@ -176,7 +176,7 @@ jobs:
 
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         with:
-          version: "2026.12.22"
+          version: "2026.12.23"
           experimental: true
 
       - name: js-ci
@@ -191,7 +191,7 @@ jobs:
 
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         with:
-          version: "2026.12.22"
+          version: "2026.12.23"
           experimental: true
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -226,7 +226,7 @@ jobs:
 
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         with:
-          version: "2026.12.22"
+          version: "2026.12.23"
           experimental: true
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -282,7 +282,7 @@ jobs:
 
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         with:
-          version: "2026.12.22"
+          version: "2026.12.23"
           experimental: true
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -329,7 +329,7 @@ jobs:
 
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         with:
-          version: "2026.12.22"
+          version: "2026.12.23"
           install_args: go
           experimental: true
 
@@ -349,7 +349,7 @@ jobs:
 
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         with:
-          version: "2026.12.22"
+          version: "2026.12.23"
           install_args: go
           experimental: true
 
@@ -383,7 +383,7 @@ jobs:
 
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         with:
-          version: "2026.12.22"
+          version: "2026.12.23"
           install_args: "go go:golang.org/x/vuln/cmd/govulncheck"
           experimental: true
 
@@ -412,7 +412,7 @@ jobs:
 
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         with:
-          version: "2026.12.22"
+          version: "2026.12.23"
           install_args: go
           experimental: true
 
@@ -477,7 +477,7 @@ jobs:
 
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         with:
-          version: "2026.12.22"
+          version: "2026.12.23"
           install_args: go pnpm bun
           experimental: true
 
@@ -511,7 +511,7 @@ jobs:
 
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         with:
-          version: "2026.12.22"
+          version: "2026.12.23"
           install_args: go pnpm bun
           experimental: true
 
@@ -547,7 +547,7 @@ jobs:
 
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         with:
-          version: "2026.12.22"
+          version: "2026.12.23"
           install_args: go pnpm bun
           experimental: true
 
@@ -570,7 +570,7 @@ jobs:
 
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         with:
-          version: "2026.12.22"
+          version: "2026.12.23"
           install_args: go node
           experimental: true
 
@@ -635,7 +635,7 @@ jobs:
 
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         with:
-          version: "2026.12.22"
+          version: "2026.12.23"
           install_args: go node pnpm bun
           experimental: true
 
