@@ -1,13 +1,14 @@
+import type { StartSession } from "./compiler-session.js";
 import type { CallGraphEdgeFact, Coverage, ImportEdgeFact, ProjectFile, ReachabilityFactWire, RootScopeFact } from "./protocol.js";
+import type { ConfineFileSystem } from "./vfs.js";
 export interface CompilerBundle {
-    api: typeof import("typescript/unstable/sync").API;
+    startSession: StartSession;
+    confineFileSystem: ConfineFileSystem;
     symbolFlags: typeof import("typescript/unstable/sync").SymbolFlags;
     signatureKind: typeof import("typescript/unstable/sync").SignatureKind;
     typeFlags: typeof import("typescript/unstable/sync").TypeFlags;
     ast: typeof import("typescript/unstable/ast");
-    createVirtualFileSystem: typeof import("typescript/unstable/fs").createVirtualFileSystem;
 }
-export type ApiInstance = InstanceType<CompilerBundle["api"]>;
 /** Thrown only for genuine backend-startup failures (e.g. the bundled native tsgo binary failing to spawn); main.ts turns this into a Response.Error rather than crashing the process. */
 export declare class SidecarBackendError extends Error {
 }

@@ -17,7 +17,8 @@ import { createVirtualFileSystem } from "typescript/unstable/fs";
 
 import { analyzeProject } from "../dist/project-sidecar/analyze.js";
 import { cycleDiagnostics } from "../dist/project-sidecar/reference-cycles.js";
-import { buildProjectSnapshot, toVirtualPath } from "../dist/project-sidecar/vfs.js";
+import { buildProjectSnapshot, confinedBy, toVirtualPath } from "../dist/project-sidecar/vfs.js";
+import { unstableApiSession } from "../dist/project-sidecar/compiler-session.js";
 
 import {
   DEFAULT_NATIVE_PACKAGE,
@@ -191,12 +192,12 @@ describe("analyzeProject compiler constructor", () => {
     analyzeProject({
       files: aliasImportSnapshot(),
       compiler: {
-        api: FakeApi as unknown as typeof import("typescript/unstable/sync").API,
+        startSession: unstableApiSession(FakeApi as unknown as typeof import("typescript/unstable/sync").API),
         symbolFlags: {} as typeof import("typescript/unstable/sync").SymbolFlags,
         typeFlags: {} as typeof import("typescript/unstable/sync").TypeFlags,
         signatureKind: {} as typeof import("typescript/unstable/sync").SignatureKind,
         ast: {} as typeof import("typescript/unstable/ast"),
-        createVirtualFileSystem,
+        confineFileSystem: confinedBy(createVirtualFileSystem),
       },
       tsserverPath,
     });
@@ -208,7 +209,7 @@ describe("analyzeProject compiler constructor", () => {
 
 describe("getAccessibleEntries", () => {
   test("a host path outside the snapshot returns an empty listing, not undefined or host entries", () => {
-    const snapshot = buildProjectSnapshot(aliasImportSnapshot(), createVirtualFileSystem);
+    const snapshot = buildProjectSnapshot(aliasImportSnapshot(), confinedBy(createVirtualFileSystem));
     const hostDir = mkdtempSync(join(tmpdir(), "coach-vfs-host-entries-"));
     try {
       mkdirSync(join(hostDir, "host-only-dir"));
@@ -226,7 +227,7 @@ describe("getAccessibleEntries", () => {
   });
 
   test("a snapshot directory still lists snapshot children", () => {
-    const snapshot = buildProjectSnapshot(aliasImportSnapshot(), createVirtualFileSystem);
+    const snapshot = buildProjectSnapshot(aliasImportSnapshot(), confinedBy(createVirtualFileSystem));
     const listed = snapshot.fs.getAccessibleEntries?.(toVirtualPath("src"));
     assert.notEqual(listed, undefined);
     assert.ok((listed?.files ?? []).includes("a.ts"), JSON.stringify(listed));

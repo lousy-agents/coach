@@ -9,6 +9,9 @@ export { fromVirtualPath, toVirtualPath, VIRTUAL_ROOT } from "./vfs-paths.js";
 
 type CreateVirtualFileSystem = typeof import("typescript/unstable/fs").createVirtualFileSystem;
 
+/** Builds the filesystem a compiler reads a snapshot through. */
+export type ConfineFileSystem = (record: Record<string, string>, readStandardLibrary: (fileName: string) => string | null) => FileSystem;
+
 export interface ProjectSnapshot {
   fs: FileSystem;
   nonMirrorVirtualPaths: ReadonlySet<string>;
@@ -26,7 +29,7 @@ export interface ProjectSnapshot {
 
 export function buildProjectSnapshot(
   files: readonly ProjectFile[],
-  createVirtualFileSystem: CreateVirtualFileSystem,
+  confineFileSystem: ConfineFileSystem,
   listingPaths: readonly string[] = [],
   readStandardLibrary: (fileName: string) => string | null = () => null,
 ): ProjectSnapshot {
@@ -35,7 +38,7 @@ export function buildProjectSnapshot(
   const record = { ...listingStubs(listingPaths), ...inventory.record, ...packages.mirrorRecord };
 
   return {
-    fs: confinedFileSystem(record, createVirtualFileSystem, readStandardLibrary),
+    fs: confineFileSystem(record, readStandardLibrary),
     nonMirrorVirtualPaths: inventory.nonMirrorVirtualPaths,
     packagesByName: packages.packagesByName,
     ...pathCanonicalizers(inventory.originalByLower, packages.mirrorToOriginal, packages.mirrorByLower),
@@ -87,6 +90,10 @@ function indexSnapshotFiles(files: readonly ProjectFile[]): SnapshotInventory {
 // declaration file, by readStandardLibrary: the compiler asks the host for
 // them, and a checker refused them types Array, Promise and Function as
 // nothing.
+export function confinedBy(createVirtualFileSystem: CreateVirtualFileSystem): ConfineFileSystem {
+  return (record, readStandardLibrary) => confinedFileSystem(record, createVirtualFileSystem, readStandardLibrary);
+}
+
 function confinedFileSystem(
   record: Record<string, string>,
   createVirtualFileSystem: CreateVirtualFileSystem,
