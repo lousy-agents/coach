@@ -27,9 +27,20 @@ The labels use the corrected intervals: 3 primary claims in an experiment, each 
 | Gap rate, all problems | 40 | ±0.12 to ±0.18 | ±0.10 to ±0.14 |
 | Time or tokens, as a ratio | 50 | ×/÷ 1.32 | ×/÷ 1.26 |
 | Gap rate, inside or outside only | 40 | no label | ±0.13 to ±0.18 |
-| Gap rate, generated or real only | 20 | no label | ±0.15 to ±0.21 |
+| Gap rate, synthetic tasks only | 24 | no label | ±0.13 to ±0.19 |
+| Gap rate, real commits only | 16 | no label | ±0.17 to ±0.24 |
 
 Correcting over all 12 primary claims at once would give ±0.15 to ±0.22 on the gap rate and ×/÷ 1.41 on time and tokens.
+
+The labels come from bootstrap-t intervals on the ratio of means. These widths use Student's t on paired differences, and on the log scale for cost, so they are close but not the same.
+
+How often a true difference in gap rate gets a label, at the high and at the low planning variance:
+
+| True difference | Labelled |
+| --- | --- |
+| 0.17 | 47% to 82% |
+| 0.22 | 73% to 97% |
+| 0.30 | 95% to 100% |
 
 ## Other budgets
 
