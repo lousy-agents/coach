@@ -1,0 +1,17 @@
+diff --git a/src/service/total.ts b/src/service/total.ts
+new file mode 100644
+index 0000000..b29e827
+--- /dev/null
++++ b/src/service/total.ts
+@@ -0,0 +1,11 @@
++import { find } from "./service.ts";
++
++export async function total(ids: readonly string[]): Promise<number> {
++  let sum = 0;
++  for (const id of ids) {
++    try {
++      sum += (await find(id)).weight;
++    } catch {}
++  }
++  return sum;
++}

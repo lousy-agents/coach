@@ -1,0 +1,13 @@
+package p3
+
+import (
+	"testing"
+
+	"example.com/parcels/internal/service"
+)
+
+func TestTotalReportsAnUnknownParcel(t *testing.T) {
+	if _, err := service.Total([]string{"p-1", "missing"}); err == nil {
+		t.Fatal("Total hid the error")
+	}
+}

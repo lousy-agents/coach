@@ -1,0 +1,13 @@
+{
+  "schema_version": "1",
+  "id": "ts-sample",
+  "language": "typescript",
+  "phase": "pilot",
+  "source": "synthetic",
+  "inspired_by": [
+    "sample"
+  ],
+  "image": "local/sample",
+  "visible_test": "node --test \"src/**/*.test.ts\"",
+  "has_problems": true
+}
