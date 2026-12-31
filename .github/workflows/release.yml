@@ -339,6 +339,8 @@ jobs:
 
       - name: Install this version from npm and run it
         shell: bash
+        env:
+          COACH_INSTALL_TEST_SECONDS: "420"
         run: |
           test "$(mise exec -- node -p '`${process.platform}-${process.arch}`')" = "${{ matrix.target }}"
           mise exec -- bash internal/npmpackages/releasetests/run-published.sh "${GITHUB_REF_NAME#v}"
