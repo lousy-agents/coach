@@ -101,3 +101,11 @@ func lowerCaseImports(report initReport) []map[string]string {
 	}
 	return imports
 }
+
+func initFullRevision(repo string) string {
+	command := exec.Command("git", "rev-parse", "HEAD")
+	command.Dir = repo
+	output, err := command.Output()
+	Expect(err).NotTo(HaveOccurred())
+	return string(output)
+}
