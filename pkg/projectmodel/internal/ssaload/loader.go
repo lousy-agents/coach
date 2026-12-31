@@ -6,6 +6,7 @@ package ssaload
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -21,11 +22,21 @@ import (
 // module directory inside them.
 type Loader struct{}
 
+// maxSnapshotCopyBytes is the most Materialize writes for one snapshot. The scanned repository decides what a
+// revision holds, and one blob named by many paths is written once for each, so without a total a small
+// repository can fill the temporary directory.
+const maxSnapshotCopyBytes = 512 << 20
+
+// ErrSnapshotTooLarge is Materialize's refusal of a snapshot it would not copy. Nothing was written.
+var ErrSnapshotTooLarge = errors.New("the files at this revision total more than 512 MiB, so Coach did not copy them " +
+	"to temporary storage and did not build the Go call graph; remove required_layer from the policy to scan " +
+	"without the layer-bypass search, or make the committed files smaller")
+
 // Materialize copies snapshot into a new temporary directory so
 // golang.org/x/tools/go/packages (which shells out to the Go toolchain) has
 // real files to load; the caller must invoke the returned cleanup func.
 func (Loader) Materialize(snapshot fs.FS) (string, func(), error) {
-	if err := refuseUncheckablePaths(snapshot); err != nil {
+	if err := refuseUncopyable(snapshot); err != nil {
 		return "", func() {}, err
 	}
 	dir, err := os.MkdirTemp("", "projectmodel-callgraph-*")
@@ -57,15 +68,29 @@ func moduleLoadConfig(ctx context.Context, moduleDir string) packages.Config {
 	}
 }
 
-// refuseUncheckablePaths is the error for a snapshot that holds a path git would not check out, as a git
-// directory: written to disk it would be a repository that git and go's version control stamping take for one,
-// whose config names programs git runs. It stops at the first such path and writes nothing.
-func refuseUncheckablePaths(snapshot fs.FS) error {
-	return fs.WalkDir(snapshot, ".", func(name string, _ fs.DirEntry, err error) error {
+// refuseUncopyable is the error for a snapshot that must not be written to disk, found before any of it is. A path
+// git would not check out, as a git directory, would be a repository that git and go's version control stamping
+// take for one, whose config names programs git runs. More than maxSnapshotCopyBytes in total can fill the disk.
+func refuseUncopyable(snapshot fs.FS) error {
+	var total int64
+	return fs.WalkDir(snapshot, ".", func(name string, entry fs.DirEntry, err error) error {
 		if err != nil || name == "." {
 			return err
 		}
-		return gitpath.RefuseUncheckable(name)
+		if err := gitpath.RefuseUncheckable(name); err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		if total += info.Size(); total > maxSnapshotCopyBytes {
+			return ErrSnapshotTooLarge
+		}
+		return nil
 	})
 }
 

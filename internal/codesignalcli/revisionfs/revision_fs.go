@@ -125,7 +125,7 @@ func newThrough(run snapshotRunner, dir, revision string) (fs.FS, error) {
 	}
 
 	fsys.isDir = paths.isDir
-	fsys.children = finalizeSnapshotChildren(paths.childSets)
+	fsys.children = finalizeSnapshotChildren(paths.childSets, fsys.sizes)
 	return fsys, nil
 }
 

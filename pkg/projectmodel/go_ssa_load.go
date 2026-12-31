@@ -2,9 +2,11 @@ package projectmodel
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 
+	"github.com/lousy-agents/coach/pkg/projectmodel/internal/ssaload"
 	"golang.org/x/tools/go/packages"
 	"golang.org/x/tools/go/ssa"
 )
@@ -53,7 +55,8 @@ func (s *loadedGoSnapshot) programsBuilt() int {
 // builds one SSA program per root. ctx cancellation stops further loads
 // (loadStopped) without discarding roots already built. A non-nil error
 // means the snapshot could not be materialized; per-root load failures are
-// recorded on loadedGoRoot.loadErr instead.
+// recorded on loadedGoRoot.loadErr instead, as is a snapshot too large to
+// copy, which leaves every root unloaded.
 func loadGoSnapshot(ctx context.Context, loader goProgramLoader, snapshot fs.FS, roots []string, budgets GoBudgets) (*loadedGoSnapshot, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -74,6 +77,12 @@ func loadGoSnapshot(ctx context.Context, loader goProgramLoader, snapshot fs.FS,
 	}
 
 	tempDir, cleanup, err := loader.Materialize(snapshot)
+	if errors.Is(err, ssaload.ErrSnapshotTooLarge) {
+		for _, mdir := range loaded.moduleDirs {
+			loaded.roots = append(loaded.roots, loadedGoRoot{dir: mdir, loadErr: err})
+		}
+		return loaded, nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("projectmodel: materializing snapshot for call-graph build: %w", err)
 	}
