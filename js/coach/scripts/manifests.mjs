@@ -27,7 +27,7 @@ export function mainManifest(version) {
 		description: "Reports structural risk in Go and TypeScript code before a person reads the diff",
 		...shared,
 		bin: { coach: "bin/coach.js" },
-		engines: { node: ">=20" },
+		engines: { node: ">=24" },
 		optionalDependencies: Object.fromEntries(platforms.map((platform) => [platformPackage(platform), version])),
 	};
 }

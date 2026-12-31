@@ -8,11 +8,11 @@ import { emptyHome, isolate } from "./isolation.mjs";
 import { readTarballs, withRegistry } from "./published-packages.mjs";
 
 const usage = `usage: node run.mjs --packages <folder of the six tarballs> --suite <${Object.keys(suites).join("|")}>
-  [--fixture <repository to scan> --findings <number>] [--pnpm <path>] [--bun <path>] [--mise <path>] [--node20 <path>] [--summary <file>]`;
+  [--fixture <repository to scan> --findings <number>] [--pnpm <path>] [--bun <path>] [--mise <path>] [--lowest-node <path>] [--summary <file>]`;
 
 function readOptions() {
 	const text = { type: "string" };
-	const names = ["packages", "suite", "fixture", "findings", "pnpm", "bun", "mise", "node20", "summary"];
+	const names = ["packages", "suite", "fixture", "findings", "pnpm", "bun", "mise", "lowest-node", "summary"];
 	const { values } = parseArgs({ options: Object.fromEntries(names.map((name) => [name, text])) });
 	const suite = suites[values.suite];
 	const missing = ["packages", ...(suite?.tools ?? ["suite"]), ...(values.suite === "npm-only" ? [] : ["fixture", "findings"])];
