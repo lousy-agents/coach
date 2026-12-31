@@ -1,0 +1,35 @@
+{
+  "headline": "",
+  "answer": [],
+  "scope": [
+    "Coach is a free command-line tool that checks a code change against fixed rules. It uses no AI model. It can run by itself every time a coding agent stops (a hook), or the agent can run it at the end of its work (a tool). The alternative tested here is a blind review: a second AI agent, which has not seen the conversation, reads the change and lists problems.",
+    "Each task is a small program with half-finished work in it. An AI coding agent finished the work. In most tasks we had planted four problems in the code beforehand, and nobody told the agents. Two were of a kind that Coach has a published rule for, and two were not. Then each kind of review looked at the same change, and we counted what it named.",
+    "These are preliminary results from few tasks, each run once, with one AI model, in Go and TypeScript. They can show large differences only. They do not say how often each kind of problem occurs in real work, or how other tools or models would do. Most tasks are modeled on earlier work in projects by Coach's maker, who also ran this study."
+  ],
+  "scan": [
+    "This part uses no AI agent. Coach scanned every task twice: once with the planted problems, and once with the same code written correctly. It shows what the rules catch, not what a person or an agent then does about it."
+  ],
+  "method": [
+    "Problems were planted by hand or by a script, and each has a test or an independent check that fails with the problem and passes without it. No proof uses Coach or an AI model. The people and agents who wrote the programs did not read Coach's rules first.",
+    "Every kind of review got the same task, the same written project rules, the same AI model and the same limits. The blind reviewer had no access to Coach and no sign that problems had been planted. Its full instructions are published.",
+    "A finding counts when it points at the function or line of a planted problem. A program decides that, without knowing which review the finding came from. Two fresh AI agents checked a sample, and the error they found is given where it matters.",
+    "The plan, with the way every number is worked out, was fixed and its fingerprint posted before the first run that counts. Runs that failed because of the network or a usage limit started again. When a review itself failed, that counted as its result."
+  ],
+  "limits": [
+    "Few tasks. A difference that looks clear in one table can be chance. Where the range includes no difference, we say that it is too close to call.",
+    "Half of the planted problems are of a kind that Coach has rules for. That share is our choice. With another mix the missed share changes, and each comparison gives the mix at which both would miss equally many.",
+    "The rules that a problem breaks are published, and we picked problems that fit them. So the share Coach finds among those says that the rules work as described, not that they cover what goes wrong in practice.",
+    "In the runs where the agent used Coach as a tool, the agent also looked at its own work again. We did not test a second look without Coach, so we cannot say how much of the result comes from Coach.",
+    "The synthetic Go tasks are modeled on Coach's own code base alone, and Coach was developed on it. That may favor Coach.",
+    "Naming a problem is not fixing it. The tables show both.",
+    "The study was designed, run and written up by Coach's maker with the help of AI agents. The tasks, answers, instructions and records are published so that others can check it."
+  ],
+  "rerun": [
+    "Everything is in the Coach repository, with a page that explains each step. The numbers on this page can be worked out again from the published records without an AI model or an account. Running a task again needs Docker and a Claude subscription, and gives somewhat different numbers each time."
+  ],
+  "commands": [
+    "git clone https://github.com/lousy-agents/coach",
+    "cd coach",
+    "less docs/evaluation/review-study/REPRODUCE.md"
+  ]
+}
