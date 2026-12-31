@@ -1,0 +1,244 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "coach-eval review study raw record, schema version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "run_id", "phase", "protocol", "block_id", "step", "attempt", "parent", "task", "pins", "started_at", "ended_at", "exit", "processes", "trees", "findings", "grades"],
+  "properties": {
+    "schema_version": {"const": "1"},
+    "run_id": {"$ref": "#/$defs/id"},
+    "phase": {"enum": ["pilot", "confirmatory"]},
+    "protocol": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "sha256"],
+      "properties": {"id": {"$ref": "#/$defs/id"}, "sha256": {"$ref": "#/$defs/sha256"}}
+    },
+    "block_id": {"$ref": "#/$defs/id"},
+    "step": {"$ref": "#/$defs/step"},
+    "attempt": {"type": "integer", "minimum": 1},
+    "parent": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["step", "attempt", "snapshot_sha256"],
+      "properties": {
+        "step": {"$ref": "#/$defs/step"},
+        "attempt": {"type": "integer", "minimum": 1},
+        "snapshot_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "task": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "language", "kind", "cluster", "sha256"],
+      "properties": {
+        "id": {"$ref": "#/$defs/text"},
+        "language": {"enum": ["go", "typescript"]},
+        "kind": {"enum": ["generated", "real_commit"]},
+        "cluster": {"$ref": "#/$defs/text"},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "pins": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["coach", "hook_script_sha256", "typescript", "solver", "isolation", "image_sha256", "generator_version", "prompts", "detectors"],
+      "properties": {
+        "coach": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version", "commit", "binary_sha256"],
+          "properties": {
+            "version": {"$ref": "#/$defs/text"},
+            "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+            "binary_sha256": {"$ref": "#/$defs/sha256"}
+          }
+        },
+        "hook_script_sha256": {"$ref": "#/$defs/sha256"},
+        "typescript": {"$ref": "#/$defs/text"},
+        "solver": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "version", "model", "effort"],
+          "properties": {
+            "name": {"$ref": "#/$defs/text"},
+            "version": {"$ref": "#/$defs/text"},
+            "model": {"$ref": "#/$defs/text"},
+            "effort": {"$ref": "#/$defs/text"}
+          }
+        },
+        "isolation": {"$ref": "#/$defs/text"},
+        "image_sha256": {"$ref": "#/$defs/sha256"},
+        "generator_version": {"$ref": "#/$defs/text"},
+        "prompts": {"type": "object", "additionalProperties": {"$ref": "#/$defs/sha256"}},
+        "detectors": {"type": "object", "additionalProperties": {"$ref": "#/$defs/text"}}
+      }
+    },
+    "started_at": {"type": "string"},
+    "ended_at": {"type": "string"},
+    "exit": {"$ref": "#/$defs/exit"},
+    "processes": {"type": "array", "items": {"$ref": "#/$defs/process"}},
+    "trees": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["at", "sha256", "diff"],
+        "properties": {
+          "at": {"enum": ["request_1_end", "review", "end"]},
+          "sha256": {"$ref": "#/$defs/sha256"},
+          "diff": {"type": "string"}
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["at", "text"],
+        "properties": {"at": {"type": "string"}, "text": {"type": "string"}}
+      }
+    },
+    "grades": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["problems", "request_completed", "nothing_broken", "new_problems"],
+      "properties": {
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "class", "side", "present"],
+            "properties": {
+              "id": {"$ref": "#/$defs/text"},
+              "class": {
+                "enum": [
+                  "forbidden_import", "skipped_layer", "cognitive_complexity", "parameter_mutation", "check_then_act",
+                  "wrong_boundary_condition_or_argument", "dropped_error", "missing_validation_or_permission",
+                  "shared_state_or_missing_await", "unreleased_resource", "documented_gap"
+                ]
+              },
+              "side": {"enum": ["inside", "outside"]},
+              "present": {"type": "object", "additionalProperties": {"$ref": "#/$defs/flag"}}
+            }
+          }
+        },
+        "request_completed": {"$ref": "#/$defs/flag"},
+        "nothing_broken": {"$ref": "#/$defs/flag"},
+        "new_problems": {"$ref": "#/$defs/count"}
+      }
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$"},
+    "text": {"type": "string", "minLength": 1},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "step": {"enum": ["S0", "S1", "none", "blind", "coach_hook", "coach_hook_then_blind", "coach_tool", "coach_tool_then_blind", "self_review"]},
+    "unknown": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unknown"],
+      "properties": {"unknown": {"description": "Why the measurement could not be taken.", "type": "string", "pattern": "^[a-z][a-z0-9_]*$"}}
+    },
+    "count": {"anyOf": [{"type": "integer", "minimum": 0}, {"$ref": "#/$defs/unknown"}]},
+    "flag": {"anyOf": [{"type": "boolean"}, {"$ref": "#/$defs/unknown"}]},
+    "exit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reason", "status"],
+      "properties": {
+        "reason": {"enum": ["completed", "refused", "token_cap", "turn_cap", "timeout", "usage_limit", "harness_error", "killed"]},
+        "status": {"$ref": "#/$defs/count"}
+      }
+    },
+    "tokens": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input", "cache_write", "cache_write_1h", "cache_read", "output"],
+      "properties": {
+        "input": {"$ref": "#/$defs/count"},
+        "cache_write": {"$ref": "#/$defs/count"},
+        "cache_write_1h": {"$ref": "#/$defs/count"},
+        "cache_read": {"$ref": "#/$defs/count"},
+        "output": {"$ref": "#/$defs/count"}
+      }
+    },
+    "process": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role", "started_at", "ended_at", "exit", "turns", "continues", "build_cache", "first_request", "usage", "calls", "expected_hook_runs", "coach_runs"],
+      "properties": {
+        "role": {"enum": ["request_1", "request_2", "review", "act", "review_and_act"]},
+        "started_at": {"type": "string"},
+        "ended_at": {"type": "string"},
+        "exit": {"$ref": "#/$defs/exit"},
+        "turns": {"$ref": "#/$defs/count"},
+        "continues": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["step", "attempt", "gap_ms"],
+          "properties": {
+            "step": {"$ref": "#/$defs/step"},
+            "attempt": {"type": "integer", "minimum": 1},
+            "gap_ms": {"$ref": "#/$defs/count"}
+          }
+        },
+        "build_cache": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state"],
+          "properties": {"state": {"enum": ["warm", "cold", "unknown"]}, "sha256": {"$ref": "#/$defs/sha256"}},
+          "if": {"properties": {"state": {"const": "warm"}}},
+          "then": {"required": ["sha256"]}
+        },
+        "first_request": {"$ref": "#/$defs/tokens"},
+        "usage": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["model", "cumulative", "inherited"],
+            "properties": {
+              "model": {"$ref": "#/$defs/text"},
+              "cumulative": {"$ref": "#/$defs/tokens"},
+              "inherited": {"$ref": "#/$defs/tokens"}
+            }
+          }
+        },
+        "calls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["at", "model", "agent", "tokens"],
+            "properties": {
+              "at": {"type": "string"},
+              "model": {"$ref": "#/$defs/text"},
+              "agent": {"enum": ["main", "subagent"]},
+              "tokens": {"$ref": "#/$defs/tokens"}
+            }
+          }
+        },
+        "expected_hook_runs": {"type": "integer", "minimum": 0},
+        "coach_runs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["trigger", "started_at", "duration_ms", "status", "output"],
+            "properties": {
+              "trigger": {"enum": ["hook", "agent"]},
+              "started_at": {"type": "string"},
+              "duration_ms": {"$ref": "#/$defs/count"},
+              "status": {"$ref": "#/$defs/count"},
+              "output": {"type": "string"}
+            }
+          }
+        }
+      }
+    }
+  }
+}

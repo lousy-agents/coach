@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "coach-eval review study run of one experiment, schema version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "run_id", "experiment", "phase", "state", "protocol", "coach", "solver", "isolation", "records", "blocks", "arms", "claims"],
+  "properties": {
+    "schema_version": {"const": "1"},
+    "run_id": {"$ref": "#/$defs/text"},
+    "experiment": {"enum": ["A1", "A2", "B1", "B2"]},
+    "phase": {"enum": ["pilot", "confirmatory"]},
+    "state": {"enum": ["complete", "incomplete", "invalid"]},
+    "protocol": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "sha256"],
+      "properties": {"id": {"$ref": "#/$defs/text"}, "sha256": {"$ref": "#/$defs/sha256"}}
+    },
+    "coach": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "commit", "binary_sha256"],
+      "properties": {
+        "version": {"$ref": "#/$defs/text"},
+        "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+        "binary_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "solver": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "model", "effort"],
+      "properties": {
+        "name": {"$ref": "#/$defs/text"},
+        "version": {"$ref": "#/$defs/text"},
+        "model": {"$ref": "#/$defs/text"},
+        "effort": {"$ref": "#/$defs/text"}
+      }
+    },
+    "isolation": {"$ref": "#/$defs/text"},
+    "records": {
+      "description": "The committed raw records the line was computed from. held_back counts those kept out for private data.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "count", "held_back"],
+      "properties": {
+        "path": {"$ref": "#/$defs/text"},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "count": {"type": "integer", "minimum": 0},
+        "held_back": {"type": "integer", "minimum": 0}
+      }
+    },
+    "blocks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["planned", "finished"],
+      "properties": {"planned": {"type": "integer", "minimum": 0}, "finished": {"type": "integer", "minimum": 0}}
+    },
+    "arms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["arm", "trials", "excluded", "added_ms", "tokens"],
+        "properties": {
+          "arm": {"enum": ["none", "blind", "coach_hook", "coach_hook_then_blind", "coach_tool", "coach_tool_then_blind", "self_review"]},
+          "trials": {"type": "integer", "minimum": 0},
+          "excluded": {
+            "description": "How many trials were left out, by reason.",
+            "type": "object",
+            "additionalProperties": {"type": "integer", "minimum": 1}
+          },
+          "added_ms": {"$ref": "#/$defs/count"},
+          "tokens": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["input", "cache_write", "cache_read", "output"],
+            "properties": {
+              "input": {"$ref": "#/$defs/count"},
+              "cache_write": {"$ref": "#/$defs/count"},
+              "cache_read": {"$ref": "#/$defs/count"},
+              "output": {"$ref": "#/$defs/count"}
+            }
+          }
+        }
+      }
+    },
+    "claims": {
+      "description": "Null when the run makes no claim, which is always so for a pilot and an unfinished run.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["speed", "tokens", "quality_all", "quality_inside"],
+      "properties": {
+        "speed": {"$ref": "#/$defs/claim"},
+        "tokens": {"$ref": "#/$defs/claim"},
+        "quality_all": {"$ref": "#/$defs/claim"},
+        "quality_inside": {"$ref": "#/$defs/claim"}
+      }
+    }
+  },
+  "if": {"properties": {"phase": {"const": "confirmatory"}, "state": {"const": "complete"}}},
+  "else": {"properties": {"claims": {"type": "null"}}},
+  "$defs": {
+    "text": {"type": "string", "minLength": 1},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "unknown": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unknown"],
+      "properties": {"unknown": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}}
+    },
+    "count": {"anyOf": [{"type": "integer", "minimum": 0}, {"$ref": "#/$defs/unknown"}]},
+    "number": {"anyOf": [{"type": "number"}, {"$ref": "#/$defs/unknown"}]},
+    "claim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["verdict", "label", "estimate", "low", "high", "withheld_by"],
+      "properties": {
+        "verdict": {"enum": ["supported", "refuted", "inconclusive"]},
+        "label": {"enum": [null, "worse", "no_better", "better_by_less_than_matters", "by_a_second_look"]},
+        "estimate": {"$ref": "#/$defs/number"},
+        "low": {"$ref": "#/$defs/number"},
+        "high": {"$ref": "#/$defs/number"},
+        "withheld_by": {"type": "array", "items": {"$ref": "#/$defs/text"}}
+      },
+      "if": {"properties": {"verdict": {"const": "refuted"}}},
+      "then": {"properties": {"label": {"enum": ["worse", "no_better", "better_by_less_than_matters"]}}}
+    }
+  }
+}
