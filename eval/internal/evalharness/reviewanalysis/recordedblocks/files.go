@@ -23,6 +23,8 @@ type files struct {
 	records map[string]*recorded
 	held    []string
 	sha256  string
+	// rawSHA256 leaves the grades out, because a run is hashed before it is graded.
+	rawSHA256 string
 }
 
 // readFiles reads a directory that a reviewrecords.Store wrote.
@@ -32,15 +34,19 @@ func readFiles(dir string) (files, error) {
 		return files{}, err
 	}
 	found := files{records: map[string]*recorded{}}
-	var listing strings.Builder
+	var listing, rawListing strings.Builder
 	var grades []reviewrecords.Grades
 	for _, entry := range entries {
 		data, err := os.ReadFile(filepath.Join(dir, entry.Name()))
 		if err != nil {
 			return files{}, err
 		}
-		fmt.Fprintf(&listing, "%s  %s\n", reviewrecords.SHA256(data), entry.Name())
+		line := fmt.Sprintf("%s  %s\n", reviewrecords.SHA256(data), entry.Name())
+		listing.WriteString(line)
 		name, isJSON := strings.CutSuffix(entry.Name(), ".json")
+		if isJSON && !gradesName.MatchString(name) {
+			rawListing.WriteString(line)
+		}
 		heldName, isHeld := strings.CutSuffix(name, ".held")
 		switch {
 		case !isJSON:
@@ -61,6 +67,7 @@ func readFiles(dir string) (files, error) {
 		}
 	}
 	found.sha256 = reviewrecords.SHA256([]byte(listing.String()))
+	found.rawSHA256 = reviewrecords.SHA256([]byte(rawListing.String()))
 	return found, found.attach(grades)
 }
 

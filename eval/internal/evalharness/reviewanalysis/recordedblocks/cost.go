@@ -75,20 +75,24 @@ func usedBy(process reviewrecords.Process) *reviewanalysis.Tokens {
 	return used
 }
 
+// callsFrom is what the process used less its calls before from. Tokens that no listed call has are thereby charged to
+// what came after, which is against coach.
 func callsFrom(process reviewrecords.Process, from time.Time) *reviewanalysis.Tokens {
-	all, later := &reviewanalysis.Tokens{}, &reviewanalysis.Tokens{}
+	all, earlier := &reviewanalysis.Tokens{}, &reviewanalysis.Tokens{}
 	for _, call := range process.Calls {
 		all = all.Plus(tokens(call.Tokens))
-		if !call.At.Before(from) {
-			later = later.Plus(tokens(call.Tokens))
+		if call.At.Before(from) {
+			earlier = earlier.Plus(tokens(call.Tokens))
 		}
 	}
-	listed, used := all.Uncached(), usedBy(process).Uncached()
-	if listed == nil || used == nil || math.Abs(*listed-*used) > mostUnlisted**used {
+	used := usedBy(process)
+	if all == nil || used == nil || farFrom(*all.Uncached(), *used.Uncached()) || farFrom(all.CacheRead, used.CacheRead) {
 		return nil
 	}
-	return later
+	return used.Plus(earlier.Times(-1))
 }
+
+func farFrom(listed, used float64) bool { return math.Abs(listed-used) > mostUnlisted*used }
 
 func tokens(recorded reviewrecords.Tokens) *reviewanalysis.Tokens {
 	input, inputKnown := recorded.UncachedInput.Value()

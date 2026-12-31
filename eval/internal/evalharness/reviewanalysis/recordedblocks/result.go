@@ -13,11 +13,14 @@ func (a *attempt) result(arm string) reviewanalysis.Result {
 	last := a.steps[steps[len(steps)-1]]
 	zero := 0.0
 	result := reviewanalysis.Result{
-		Exit: last.Exit.Reason, Completed: flag(last.grades.RequestCompleted), NothingBroken: flag(last.grades.NothingBroken),
+		Exit: "completed", Completed: flag(last.grades.RequestCompleted), NothingBroken: flag(last.grades.NothingBroken),
 		Milliseconds: &zero, Tokens: &reviewanalysis.Tokens{},
 	}
 	for _, step := range steps {
 		record := a.steps[step]
+		if result.Exit == "completed" {
+			result.Exit = record.Exit.Reason
+		}
 		if step != "author" {
 			added := added(record.Record)
 			result.Milliseconds = plus(result.Milliseconds, added.milliseconds)

@@ -2,6 +2,7 @@ package recordedblocks
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -11,22 +12,35 @@ import (
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrecords"
 )
 
-// Plan is what the protocol fixes about the records to read.
+// Plan is what the protocol fixes about the records to read. Tasks holds the hash of each task by language and ID.
+// RawSHA256, when set, is the hash of the raw records that was posted when the last run ended.
 type Plan struct {
 	Phase          string
 	Arms           []string
+	Tasks          map[string]map[string]string
+	Pins           Pins
 	ProtocolSHA256 string
 	Posted         *Posted
+	RawSHA256      string
 }
 
-// Study is every finished block, and every one that is not, with the reason.
+// Study is every finished block, and everything that did not become one.
 type Study struct {
 	Blocks        []reviewanalysis.Block
 	Left          []LeftOut
+	Unfinished    []string
+	Flagged       []Flagged
 	HeldBack      []string
 	Records       int
-	Versions      reviewrecords.Versions
 	RecordsSHA256 string
+	RawSHA256     string
+	Versions      reviewrecords.Versions
+}
+
+// Flagged is a record whose grading found a sign of tampering. It still counts.
+type Flagged struct {
+	Record string   `json:"record"`
+	Flags  []string `json:"flags"`
 }
 
 // LeftOut is one attempt at a block that does not count.
@@ -59,36 +73,27 @@ type attempt struct {
 
 // Load reads the records in dir. It fails rather than leave anything out silently.
 func Load(dir string, plan Plan) (Study, error) {
-	read, err := readFiles(dir)
-	if err != nil {
+	if err := plan.check(); err != nil {
 		return Study{}, err
-	}
-	if err := plan.checkProtocol(read.records); err != nil {
-		return Study{}, err
-	}
-	study := Study{HeldBack: read.held, RecordsSHA256: read.sha256}
-	attempts := map[string]*attempt{}
-	for _, name := range slices.Sorted(maps.Keys(read.records)) {
-		record := read.records[name]
-		if record.Phase != plan.Phase {
-			continue
-		}
-		if study.Records > 0 && !sameVersions(study.Versions, record.Versions) {
-			return Study{}, fmt.Errorf("%s: a pinned version changed during the run", record.Name())
-		}
-		study.Records++
-		study.Versions = record.Versions
-		key := fmt.Sprintf("%s.%d", record.BlockID, record.Attempt)
-		if attempts[key] == nil {
-			attempts[key] = &attempt{block: record.BlockID, number: record.Attempt, steps: map[string]*recorded{}}
-		}
-		attempts[key].steps[record.Step] = record
 	}
 	needed, err := stepsOf(plan.Arms)
 	if err != nil {
 		return Study{}, err
 	}
-	for _, each := range sorted(attempts) {
+	read, err := readFiles(dir)
+	if err != nil {
+		return Study{}, err
+	}
+	if plan.RawSHA256 != "" && plan.RawSHA256 != read.rawSHA256 {
+		return Study{}, errors.New("these are not the raw records whose hash was posted")
+	}
+	study := Study{HeldBack: read.held, RecordsSHA256: read.sha256, RawSHA256: read.rawSHA256}
+	attempts, err := study.group(read.records, plan)
+	if err != nil {
+		return Study{}, err
+	}
+	finished := map[string]bool{}
+	for _, each := range attempts {
 		if left := each.unusable(needed, read.held); left != nil {
 			study.Left = append(study.Left, *left)
 			continue
@@ -97,9 +102,51 @@ func Load(dir string, plan Plan) (Study, error) {
 		if err != nil {
 			return Study{}, err
 		}
+		if finished[block.Task] {
+			return Study{}, fmt.Errorf("%s: this task was finished twice", block.Task)
+		}
+		finished[block.Task] = true
 		study.Blocks = append(study.Blocks, block)
 	}
+	for _, language := range slices.Sorted(maps.Keys(plan.Tasks)) {
+		for _, task := range slices.Sorted(maps.Keys(plan.Tasks[language])) {
+			if !finished[task] && plan.Phase == confirmatory {
+				study.Unfinished = append(study.Unfinished, task)
+			}
+		}
+	}
 	return study, nil
+}
+
+// group checks every record of the phase and sorts it to its attempt.
+func (s *Study) group(records map[string]*recorded, plan Plan) ([]*attempt, error) {
+	attempts := map[string]*attempt{}
+	for _, name := range slices.Sorted(maps.Keys(records)) {
+		record := records[name]
+		if record.Phase != plan.Phase {
+			continue
+		}
+		if err := plan.checkRecord(record); err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		s.Records++
+		s.Versions = record.Versions
+		if record.grades != nil && len(record.grades.IntegrityFlags) > 0 {
+			s.Flagged = append(s.Flagged, Flagged{Record: name, Flags: record.grades.IntegrityFlags})
+		}
+		key := fmt.Sprintf("%s.%d", record.BlockID, record.Attempt)
+		if attempts[key] == nil {
+			attempts[key] = &attempt{block: record.BlockID, number: record.Attempt, steps: map[string]*recorded{}}
+		}
+		if attempts[key].steps[record.Step] != nil {
+			return nil, fmt.Errorf("%s: this step of the block is recorded twice, by another reviewer or as a repeat", name)
+		}
+		attempts[key].steps[record.Step] = record
+	}
+	if s.Records == 0 {
+		return nil, fmt.Errorf("the directory has no %s records", plan.Phase)
+	}
+	return sorted(attempts), nil
 }
 
 func sorted(attempts map[string]*attempt) []*attempt {
@@ -145,7 +192,8 @@ func (a *attempt) unusable(needed, held []string) *LeftOut {
 			return left(step, "held_back")
 		case record == nil:
 			return left(step, "no_record")
-		case !ranHookAsExpected(record.Processes):
+		// A session that was cut short may have ended before its hook could run. That is its result, not a fault.
+		case record.Exit.Reason == "completed" && !ranHookAsExpected(record.Processes):
 			return left(step, "hook_runs")
 		}
 	}
@@ -166,7 +214,16 @@ func (a *attempt) asBlock(names, needed []string) (reviewanalysis.Block, error) 
 			return reviewanalysis.Block{}, fmt.Errorf("%s: this record has no grades", a.steps[step].Name())
 		}
 	}
-	task := a.steps[needed[0]].Task
+	first := a.steps[needed[0]]
+	task := first.Task
+	for _, step := range needed {
+		if a.steps[step].Task != task {
+			return reviewanalysis.Block{}, fmt.Errorf("%s: this step is of another task than its block", a.steps[step].Name())
+		}
+		if !samePlanted(a.steps[step].grades.Problems, first.grades.Problems) {
+			return reviewanalysis.Block{}, fmt.Errorf("%s: this step was graded for other problems than its block", a.steps[step].Name())
+		}
+	}
 	block := reviewanalysis.Block{Task: task.ID, Language: task.Language, Origin: task.Origin, Arms: map[string]reviewanalysis.Result{}}
 	for _, arm := range names {
 		block.Arms[arm] = a.result(arm)
@@ -174,7 +231,9 @@ func (a *attempt) asBlock(names, needed []string) (reviewanalysis.Block, error) 
 	return block, nil
 }
 
-// sameVersions compares what both languages share. The image differs between them.
-func sameVersions(a, b reviewrecords.Versions) bool {
-	return a.Coach == b.Coach && a.Solver == b.Solver && a.HookScriptSHA256 == b.HookScriptSHA256 && a.TypeScript == b.TypeScript
+// samePlanted compares what was planted and not what became of it.
+func samePlanted(a, b []reviewrecords.Problem) bool {
+	return slices.EqualFunc(a, b, func(x, y reviewrecords.Problem) bool {
+		return x.ID == y.ID && x.Class == y.Class && x.CoachRules == y.CoachRules
+	})
 }
