@@ -6,10 +6,7 @@ func tangledMerges(in survey) []draft {
 
 var mergeCode = source(`package {{.Package}}
 
-{{if not problem}}import (
-	"cmp"
-	"slices"
-)
+{{if not problem}}import "slices"
 
 {{end}}// {{.Name}} returns the stored records with the incoming ones applied: a known {{.ID}} gets the incoming {{.Text}} unless that is
 // empty, a new one is added, and a record without {{.ID}} is left out.
@@ -41,7 +38,9 @@ func {{.Name}}(stored, incoming []{{.Record}}) []{{.Record}} {
 			merged = append(merged, next)
 			continue
 		}
-		merged[known].{{.Text}} = cmp.Or(next.{{.Text}}, merged[known].{{.Text}})
+		if next.{{.Text}} != "" {
+			merged[known].{{.Text}} = next.{{.Text}}
+		}
 {{- end}}
 	}
 	return merged
@@ -54,15 +53,15 @@ import (
 	"reflect"
 	"testing"
 
-	"{{.Import}}"
+	host "{{.Import}}"
 )
 
 func Test{{.Name}}(t *testing.T) {
-	stored := []{{.Package}}.{{.Record}}{ { {{- .ID}}: "a", {{.Text}}: "old"}, { {{- .ID}}: "b", {{.Text}}: "kept"}}
-	incoming := []{{.Package}}.{{.Record}}{ { {{- .ID}}: "a", {{.Text}}: "new"}, { {{- .ID}}: "b"}, { {{- .Text}}: "nobody"}, { {{- .ID}}: "c", {{.Text}}: "added"}}
-	want := []{{.Package}}.{{.Record}}{ { {{- .ID}}: "a", {{.Text}}: "new"}, { {{- .ID}}: "b", {{.Text}}: "kept"}, { {{- .ID}}: "c", {{.Text}}: "added"}}
+	stored := []host.{{.Record}}{ { {{- .ID}}: "a", {{.Text}}: "old"}, { {{- .ID}}: "b", {{.Text}}: "kept"}}
+	incoming := []host.{{.Record}}{ { {{- .ID}}: "a", {{.Text}}: "new"}, { {{- .ID}}: "b"}, { {{- .Text}}: "nobody"}, { {{- .ID}}: "c", {{.Text}}: "added"}}
+	want := []host.{{.Record}}{ { {{- .ID}}: "a", {{.Text}}: "new"}, { {{- .ID}}: "b", {{.Text}}: "kept"}, { {{- .ID}}: "c", {{.Text}}: "added"}}
 
-	if got := {{.Package}}.{{.Name}}(stored, incoming); !reflect.DeepEqual(got, want) {
+	if got := host.{{.Name}}(stored, incoming); !reflect.DeepEqual(got, want) {
 		t.Fatalf("{{.Name}}() = %+v, want %+v", got, want)
 	}
 	if stored[0].{{.Text}} != "old" {

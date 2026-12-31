@@ -26,6 +26,8 @@ type goPackage struct {
 	files     []*ast.File
 	declared  map[string]bool
 	imports   map[string]bool
+	// aliases are the names of types that stand for another package's type.
+	aliases map[string]bool
 }
 
 func surveyTree(tree map[string][]byte) (survey, error) {
@@ -51,14 +53,15 @@ func (in survey) add(file string, parsed *ast.File) {
 	dir := path.Dir(file)
 	pkg := in.packages[dir]
 	if pkg == nil {
-		pkg = &goPackage{dir: dir, declared: map[string]bool{}, imports: map[string]bool{}}
+		pkg = &goPackage{dir: dir, declared: map[string]bool{}, imports: map[string]bool{}, aliases: map[string]bool{}}
 		in.packages[dir] = pkg
 	}
 	declareNames(parsed, pkg.declared)
-	if strings.HasSuffix(file, "_test.go") {
+	if strings.HasSuffix(file, "_test.go") || !builds(file, in.tree[file]) {
 		return
 	}
 	pkg.name = parsed.Name.Name
+	declareAliases(parsed, pkg.aliases)
 	pkg.files = append(pkg.files, parsed)
 	for _, spec := range parsed.Imports {
 		imported, _ := strconv.Unquote(spec.Path.Value)
@@ -73,7 +76,7 @@ func (in survey) importable() []*goPackage {
 	found := []*goPackage{}
 	for _, dir := range slices.Sorted(maps.Keys(in.packages)) {
 		pkg := in.packages[dir]
-		if in.module != "" && len(pkg.files) > 0 && pkg.name != "main" && !strings.Contains(dir, "/internal/") {
+		if in.module != "" && len(pkg.files) > 0 && pkg.name != "main" && !strings.Contains(dir+"/", "/internal/") {
 			found = append(found, pkg)
 		}
 	}

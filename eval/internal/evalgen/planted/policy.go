@@ -9,7 +9,7 @@ import (
 
 const policyFile = ".lousy-agents/coach.json"
 
-// layerPolicy is the part of a repository's layer policy that the layer classes read. Layers are listed outermost first.
+// layerPolicy is the part of a repository's layer policy that the layer classes read.
 type layerPolicy struct {
 	Layers []struct {
 		Name     string   `json:"name"`
@@ -51,4 +51,13 @@ func (p layerPolicy) layerOf(dir string) int {
 
 func (p layerPolicy) forbids(from, to int) bool {
 	return from >= 0 && to >= 0 && slices.Contains(p.Forbidden, layerPair{From: p.Layers[from].Name, To: p.Layers[to].Name})
+}
+
+// outside is true when the first layer is the outer one of the two: only the import from the second to the first is
+// forbidden or, when the policy forbids both or neither, the first is listed earlier.
+func (p layerPolicy) outside(first, second int) bool {
+	if p.forbids(second, first) != p.forbids(first, second) {
+		return p.forbids(second, first)
+	}
+	return first < second
 }

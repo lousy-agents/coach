@@ -2,6 +2,8 @@ package planted
 
 import (
 	"go/ast"
+	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -11,6 +13,23 @@ type callable struct {
 	Target, Params, Result, Args string
 	// Samples are arguments for a test, one for each parameter.
 	Samples string
+}
+
+// packageTypes lists the types of its own package that the call mentions.
+func (c callable) packageTypes() []string {
+	names := []string{}
+	for _, match := range lowerType.FindAllStringSubmatch(c.Params+" "+c.Result, -1) {
+		names = append(names, match[1])
+	}
+	return names
+}
+
+var lowerType = regexp.MustCompile(lowerAlias + `\.(\w+)`)
+
+// sharesTypes is true when each type of the package that the call mentions is an alias, so that the caller of another
+// package's function of the same shape gets the same type.
+func (p *goPackage) sharesTypes(call callable) bool {
+	return !slices.ContainsFunc(call.packageTypes(), func(name string) bool { return !p.aliases[name] })
 }
 
 // callables lists the package's functions that take at least one argument and return one value.
@@ -44,6 +63,9 @@ func callableOf(function *ast.FuncDecl) (callable, bool) {
 			return callable{}, false
 		}
 		for _, name := range field.Names {
+			if name.Name == "_" || name.Name == lowerAlias {
+				return callable{}, false
+			}
 			params = append(params, name.Name+" "+written)
 			args = append(args, name.Name)
 			samples = append(samples, sampleOf(written))

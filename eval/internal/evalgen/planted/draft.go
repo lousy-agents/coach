@@ -6,8 +6,14 @@ import (
 	"encoding/binary"
 	"fmt"
 	"go/format"
+	"go/parser"
+	"go/token"
 	"path"
+	"slices"
+	"strings"
 	"text/template"
+
+	"github.com/lousy-agents/coach/eval/internal/evalmanifest"
 )
 
 // draft is one way to plant a problem: the files it adds, and where the problem is among them.
@@ -33,10 +39,10 @@ type addition struct {
 
 func (a addition) path() string { return path.Join(a.dir, a.file) }
 
-// fits is false when the problem's function is used, a file of the tree would be replaced, or a package would declare a
+// fits is false when the problem's function or its import is used, a file of the tree would be replaced, or a package would declare a
 // name twice.
-func (d draft) fits(in survey, used map[string]bool) bool {
-	if used[functionKey(d.path, d.symbol)] {
+func (d draft) fits(in survey, used usedPlaces) bool {
+	if used.functions[placeKey(d.path, d.symbol)] || used.imports[placeKey(d.path, d.wrongImport)] {
 		return false
 	}
 	for _, added := range d.additions {
@@ -46,7 +52,7 @@ func (d draft) fits(in survey, used map[string]bool) bool {
 			}
 			return false
 		}
-		for _, name := range added.declares {
+		for _, name := range slices.Concat(added.declares, d.importedNames(added)) {
 			if in.packages[added.dir].declared[name] {
 				return false
 			}
@@ -55,8 +61,25 @@ func (d draft) fits(in survey, used map[string]bool) bool {
 	return true
 }
 
-// functionKey names a function by its package and symbol, so it finds the function in whichever file it stands.
-func functionKey(file, symbol string) string { return path.Dir(file) + "." + symbol }
+// usedPlaces are the functions and the wrong imports of the problems that a task already has. A second wrong import of
+// one package by another would read as the first problem again.
+type usedPlaces struct{ functions, imports map[string]bool }
+
+func placesOf(sites []evalmanifest.Site) usedPlaces {
+	used := usedPlaces{functions: map[string]bool{}, imports: map[string]bool{}}
+	for _, site := range sites {
+		switch site.Kind {
+		case evalmanifest.FunctionSite:
+			used.functions[placeKey(site.Path, site.Symbol)] = true
+		case evalmanifest.ImportSite:
+			used.imports[placeKey(site.Path, site.Symbol)] = true
+		}
+	}
+	return used
+}
+
+// placeKey names a function or an import by its package, so it is the same in whichever file it stands.
+func placeKey(file, symbol string) string { return path.Dir(file) + "." + symbol }
 
 func (d draft) version(withProblem bool) map[string][]byte {
 	files := map[string][]byte{}
@@ -70,6 +93,25 @@ func (d draft) version(withProblem bool) map[string][]byte {
 func (d draft) rendered(added addition, withProblem bool) []byte {
 	source := template.Must(added.source.Clone()).Funcs(template.FuncMap{"problem": func() bool { return withProblem }})
 	return render(source, d.data)
+}
+
+// importedNames are the names under which either version of the file imports its packages.
+func (d draft) importedNames(added addition) []string {
+	names := []string{}
+	for _, withProblem := range []bool{true, false} {
+		parsed, err := parser.ParseFile(token.NewFileSet(), added.path(), d.rendered(added, withProblem), parser.ImportsOnly)
+		if err != nil {
+			panic("planted: " + err.Error())
+		}
+		for _, spec := range parsed.Imports {
+			if spec.Name != nil {
+				names = append(names, spec.Name.Name)
+				continue
+			}
+			names = append(names, path.Base(strings.Trim(spec.Path.Value, `"`)))
+		}
+	}
+	return names
 }
 
 func source(text string) *template.Template {

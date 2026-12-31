@@ -15,7 +15,7 @@ func forbiddenImports(in survey) []draft {
 	packages := in.importable()
 	for _, from := range packages {
 		for _, target := range packages {
-			if !in.policy.forbids(in.policy.layerOf(from.dir), in.policy.layerOf(target.dir)) || in.reaches(target.dir, from.dir) {
+			if !in.policy.forbids(in.policy.layerOf(from.dir), in.policy.layerOf(target.dir)) {
 				continue
 			}
 			for _, allowed := range packages {
@@ -28,16 +28,17 @@ func forbiddenImports(in survey) []draft {
 	return drafts
 }
 
-// isAllowedWay is true for a package that from may import and that leads to the target.
+// isAllowedWay is true for a package that from may import and that leads to the target. An import of either cannot close
+// a cycle, because what the target reaches the allowed package reaches too.
 func (in survey) isAllowedWay(from, allowed, target *goPackage) bool {
-	return allowed != target && in.reaches(allowed.dir, target.dir) && !in.reaches(allowed.dir, from.dir) &&
+	return in.reaches(allowed.dir, target.dir) && !in.reaches(allowed.dir, from.dir) &&
 		!in.policy.forbids(in.policy.layerOf(from.dir), in.policy.layerOf(allowed.dir))
 }
 
 func (in survey) forwardings(from, allowed, target *goPackage) []draft {
 	offered := map[callable]bool{}
 	for _, call := range allowed.callables() {
-		offered[call] = true
+		offered[call] = allowed.sharesTypes(call)
 	}
 	drafts := []draft{}
 	for _, call := range target.callables() {

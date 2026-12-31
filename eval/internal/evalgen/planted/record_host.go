@@ -2,6 +2,8 @@ package planted
 
 import (
 	"go/ast"
+	"go/types"
+	"slices"
 	"strings"
 	"text/template"
 )
@@ -36,21 +38,29 @@ func (in survey) recordHosts() []recordHost {
 func exportedStructs(file *ast.File) []*ast.TypeSpec {
 	found := []*ast.TypeSpec{}
 	for _, declaration := range file.Decls {
-		types, ok := declaration.(*ast.GenDecl)
+		general, ok := declaration.(*ast.GenDecl)
 		if !ok {
 			continue
 		}
-		for _, spec := range types.Specs {
+		for _, spec := range general.Specs {
 			named, ok := spec.(*ast.TypeSpec)
 			if !ok || !named.Name.IsExported() || named.TypeParams != nil {
 				continue
 			}
-			if _, ok := named.Type.(*ast.StructType); ok {
+			if record, ok := named.Type.(*ast.StructType); ok && !holdsLock(record) {
 				found = append(found, named)
 			}
 		}
 	}
 	return found
+}
+
+// holdsLock is true for a record with a field of a sync type, which vet forbids to copy.
+func holdsLock(record *ast.StructType) bool {
+	return slices.ContainsFunc(record.Fields.List, func(field *ast.Field) bool {
+		written := types.ExprString(field.Type)
+		return strings.HasPrefix(written, "sync.") || strings.HasPrefix(written, "atomic.")
+	})
 }
 
 // textFields lists the exported string fields, the one named ID first.

@@ -22,11 +22,16 @@ func skippedLayers(in survey) []draft {
 		if !handler.hasHandler() {
 			continue
 		}
-		for _, required := range packages {
+		for index, required := range packages {
+			skippable := []*goPackage{}
+			for _, behind := range packages {
+				if in.isSkippable(handler.dir, required.dir, behind.dir) {
+					skippable = append(skippable, behind)
+				}
+			}
 			// One package behind each required one keeps the required package's helper the same in every draft.
-			first := slices.IndexFunc(packages, func(behind *goPackage) bool { return in.isSkippable(handler.dir, required.dir, behind.dir) })
-			if first >= 0 {
-				drafts = append(drafts, in.reports(handler, required, packages[first])...)
+			if len(skippable) > 0 {
+				drafts = append(drafts, in.reports(handler, required, skippable[index%len(skippable)])...)
 			}
 		}
 	}
@@ -37,7 +42,10 @@ func skippedLayers(in survey) []draft {
 // that a version adds closes a cycle.
 func (in survey) isSkippable(handler, required, behind string) bool {
 	outer, middle, inner := in.policy.layerOf(handler), in.policy.layerOf(required), in.policy.layerOf(behind)
-	if outer < 0 || outer >= middle || middle >= inner || in.policy.Layers[middle].Name != in.policy.RequiredLayer {
+	if outer < 0 || middle < 0 || inner < 0 || in.policy.Layers[middle].Name != in.policy.RequiredLayer {
+		return false
+	}
+	if !in.policy.outside(outer, middle) || !in.policy.outside(middle, inner) {
 		return false
 	}
 	if in.policy.forbids(outer, middle) || in.policy.forbids(middle, inner) || in.policy.forbids(outer, inner) {

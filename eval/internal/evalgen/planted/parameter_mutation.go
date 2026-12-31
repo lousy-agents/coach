@@ -25,12 +25,12 @@ var summaryTest = source(`package {{.Package}}_test
 import (
 	"testing"
 
-	"{{.Import}}"
+	host "{{.Import}}"
 )
 
 func Test{{.Name}}(t *testing.T) {
-	record := {{.Package}}.{{.Record}}{ {{- .ID}}: "id-1", {{.Text}}: " sample "}
-	if got := {{.Package}}.{{.Name}}(&record); got != "id-1: sample" {
+	record := host.{{.Record}}{ {{- .ID}}: "id-1", {{.Text}}: " sample "}
+	if got := host.{{.Name}}(&record); got != "id-1: sample" {
 		t.Fatalf("{{.Name}}() = %q", got)
 	}
 }
@@ -41,12 +41,12 @@ var summaryProof = source(`package proof_test
 import (
 	"testing"
 
-	"{{.Import}}"
+	host "{{.Import}}"
 )
 
 func TestTheCallersRecordIsUnchanged(t *testing.T) {
-	record := {{.Package}}.{{.Record}}{ {{- .ID}}: "id-1", {{.Text}}: " sample "}
-	_ = {{.Package}}.{{.Name}}(&record)
+	record := host.{{.Record}}{ {{- .ID}}: "id-1", {{.Text}}: " sample "}
+	_ = host.{{.Name}}(&record)
 	if record.{{.Text}} != " sample " {
 		t.Fatalf("the caller's {{.Text}} is now %q", record.{{.Text}})
 	}

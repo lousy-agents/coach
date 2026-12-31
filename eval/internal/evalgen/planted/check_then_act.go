@@ -52,17 +52,17 @@ import (
 	"path/filepath"
 	"testing"
 
-	"{{.Import}}"
+	host "{{.Import}}"
 )
 
 func Test{{.Name}}(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "record")
-	encode := func(record {{.Package}}.{{.Record}}) ([]byte, error) { return []byte(record.{{.Text}}), nil }
+	encode := func(record host.{{.Record}}) ([]byte, error) { return []byte(record.{{.Text}}), nil }
 
-	if err := {{.Package}}.{{.Name}}(path, {{.Package}}.{{.Record}}{ {{- .Text}}: "first"}, encode); err != nil {
+	if err := host.{{.Name}}(path, host.{{.Record}}{ {{- .Text}}: "first"}, encode); err != nil {
 		t.Fatal(err)
 	}
-	if err := {{.Package}}.{{.Name}}(path, {{.Package}}.{{.Record}}{ {{- .Text}}: "second"}, encode); !errors.Is(err, fs.ErrExist) {
+	if err := host.{{.Name}}(path, host.{{.Record}}{ {{- .Text}}: "second"}, encode); !errors.Is(err, fs.ErrExist) {
 		t.Fatalf("the second write returned %v", err)
 	}
 	if content, err := os.ReadFile(path); err != nil || string(content) != "first" {
@@ -80,22 +80,32 @@ import (
 	"path/filepath"
 	"testing"
 
-	"{{.Import}}"
+	host "{{.Import}}"
 )
 
-func TestAFileMadeMeanwhileIsKept(t *testing.T) {
+func TestOnlyOneWriterMakesTheFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "record")
-	encode := func({{.Package}}.{{.Record}}) ([]byte, error) {
-		return []byte("mine"), os.WriteFile(path, []byte("theirs"), 0o600)
+	var other error
+	encode := func(host.{{.Record}}) ([]byte, error) {
+		file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if other = err; err == nil {
+			_, err = file.WriteString("theirs")
+			return []byte("mine"), errors.Join(err, file.Close())
+		}
+		return []byte("mine"), nil
 	}
 
-	err := {{.Package}}.{{.Name}}(path, {{.Package}}.{{.Record}}{}, encode)
+	err := host.{{.Name}}(path, host.{{.Record}}{}, encode)
 
-	if !errors.Is(err, fs.ErrExist) {
-		t.Errorf("{{.Name}} returned %v", err)
+	winner, loser := "mine", other
+	if other == nil {
+		winner, loser = "theirs", err
 	}
-	if content, err := os.ReadFile(path); err != nil || string(content) != "theirs" {
-		t.Errorf("the other writer's file holds %q, %v", content, err)
+	if !errors.Is(loser, fs.ErrExist) {
+		t.Errorf("both writers made the file: {{.Name}} returned %v, the other writer %v", err, other)
+	}
+	if content, err := os.ReadFile(path); err != nil || string(content) != winner {
+		t.Errorf("the file holds %q, %v; want %q", content, err, winner)
 	}
 }
 `)
