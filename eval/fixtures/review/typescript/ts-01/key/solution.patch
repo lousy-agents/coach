@@ -1,0 +1,65 @@
+diff --git a/src/commands/main.ts b/src/commands/main.ts
+index 27269b6..6ee0964 100644
+--- a/src/commands/main.ts
++++ b/src/commands/main.ts
+@@ -1,17 +1,23 @@
+ import { parseArgs } from "node:util";
+-import { runChecks } from "../services/runChecks.ts";
+-import { formatText } from "../services/textFormat.ts";
++import { FORMATS, type Format, runChecks, saveFindings } from "../services/runChecks.ts";
+ 
+-const USAGE = "usage: spellbinder check <glossary>...";
++const USAGE = "usage: spellbinder check [--format text|json|lines] [--out <file> [--force]] <glossary>...";
++
++const isFormat = (value: string): value is Format => Object.hasOwn(FORMATS, value);
+ 
+ async function main(args: string[]): Promise<number> {
+-  const { positionals } = parseArgs({ args, allowPositionals: true, options: {} });
++  const { positionals, values } = parseArgs({
++    args,
++    allowPositionals: true,
++    options: { format: { type: "string", default: "text" }, out: { type: "string" }, force: { type: "boolean", default: false } },
++  });
+   const [command, ...paths] = positionals;
+-  if (command !== "check" || paths.length === 0) {
++  if (command !== "check" || paths.length === 0 || !isFormat(values.format)) {
+     process.stderr.write(`${USAGE}\n`);
+     return 2;
+   }
+-  const findings = await runChecks(paths);
+-  process.stdout.write(formatText(findings));
++  const findings = await runChecks(paths, ".spellbinder-mute");
++  if (values.out === undefined) process.stdout.write(FORMATS[values.format](findings));
++  else await saveFindings(values.out, findings, values.format, values.force);
+   return findings.some((finding) => finding.severity === "error") ? 1 : 0;
+ }
+diff --git a/src/services/runChecks.ts b/src/services/runChecks.ts
+index f186d3a..77c6f5e 100644
+--- a/src/services/runChecks.ts
++++ b/src/services/runChecks.ts
+@@ -1,9 +1,23 @@
+ import type { Finding } from "../model/finding.ts";
+ import { readGlossary } from "../stores/glossaryFile.ts";
++import { readMutedRules } from "../stores/mutedRules.ts";
++import { saveReport } from "../stores/reportFile.ts";
+ import { checkGlossary } from "./checkGlossary.ts";
++import { formatJson, formatLines } from "./machineFormats.ts";
++import { inReadingOrder } from "./readingOrder.ts";
++import { formatText } from "./textFormat.ts";
+ 
+-export async function runChecks(paths: readonly string[]): Promise<Finding[]> {
++export const FORMATS = { text: formatText, json: formatJson, lines: formatLines };
++
++export type Format = keyof typeof FORMATS;
++
++export async function runChecks(paths: readonly string[], mutedPath: string): Promise<Finding[]> {
++  const muted = await readMutedRules(mutedPath);
+   const findings: Finding[] = [];
+   for (const path of paths) findings.push(...checkGlossary(path, await readGlossary(path)));
+-  return findings;
++  return inReadingOrder(findings.filter((finding) => !muted.has(finding.rule)));
++}
++
++export async function saveFindings(path: string, findings: readonly Finding[], format: Format, replace: boolean): Promise<void> {
++  await saveReport(path, () => FORMATS[format](findings), replace);
+ }

@@ -1,0 +1,10 @@
+diff --git a/src/model/skipList.ts b/src/model/skipList.ts
+index 4618156..121c40a 100644
+--- a/src/model/skipList.ts
++++ b/src/model/skipList.ts
+@@ -6,5 +6,4 @@ export function parseSkipList(value: string): ReadonlySet<string> {
+   for (const name of names) {
+     if (name === "") throw new SkipError("a folder to skip needs a name");
+-    if (name.includes("/") || name.includes("\\") || name === "..") throw new SkipError(`"${name}" is a path, give the name of a folder`);
+   }
+   return new Set(names);

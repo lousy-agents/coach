@@ -1,0 +1,170 @@
+diff --git a/src/commands/stepLine.test.ts b/src/commands/stepLine.test.ts
+new file mode 100644
+index 0000000..90d80c9
+--- /dev/null
++++ b/src/commands/stepLine.test.ts
+@@ -0,0 +1,11 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { stepLine } from "./stepLine.ts";
++
++test("a line says what a step would do, and where a sheet would be opened", () => {
++  process.env.POTLUCK_SHEETS = "http://sheets.example:8080/";
++
++  assert.equal(stepLine({ kind: "menu", target: "supper/menu.md", done: true }), "unchanged supper/menu.md");
++  assert.equal(stepLine({ kind: "folder", target: "supper", done: false }), "would make supper");
++  assert.equal(stepLine({ kind: "sheet", target: "supper/sheet.txt", done: false }), "would open supper/sheet.txt at sheets.example:8080");
++});
+diff --git a/src/commands/stepLine.ts b/src/commands/stepLine.ts
+new file mode 100644
+index 0000000..de8f4d6
+--- /dev/null
++++ b/src/commands/stepLine.ts
+@@ -0,0 +1,10 @@
++import type { Step } from "../model/step.ts";
++import { signUpHost } from "../services/sheets.ts";
++
++const VERBS = { folder: "make", menu: "write", sheet: "open" };
++
++export function stepLine(step: Step): string {
++  if (step.done) return `unchanged ${step.target}`;
++  const where = step.kind === "sheet" ? ` at ${signUpHost()}` : "";
++  return `would ${VERBS[step.kind]} ${step.target}${where}`;
++}
+diff --git a/src/model/step.test.ts b/src/model/step.test.ts
+new file mode 100644
+index 0000000..2dbe3c6
+--- /dev/null
++++ b/src/model/step.test.ts
+@@ -0,0 +1,17 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { stepsFor } from "./step.ts";
++
++const done = (present: string[] | null) => stepsFor("supper", present).map((step) => step.done);
++
++test("every step is open when there is no folder", () => {
++  assert.deepEqual(done(null), [false, false, false]);
++});
++
++test("every step is done when the folder is complete", () => {
++  assert.deepEqual(done(["menu.md", "sheet.txt"]), [true, true, true]);
++});
++
++test("an empty folder leaves the other two steps open", () => {
++  assert.deepEqual(done([]), [true, false, false]);
++});
+diff --git a/src/model/step.ts b/src/model/step.ts
+new file mode 100644
+index 0000000..a6633b6
+--- /dev/null
++++ b/src/model/step.ts
+@@ -0,0 +1,17 @@
++export type StepKind = "folder" | "menu" | "sheet";
++
++export interface Step {
++  readonly kind: StepKind;
++  readonly target: string;
++  readonly done: boolean;
++}
++
++// stepsFor lists the steps of a setup. present is what the event's folder holds, or null when there is no folder yet.
++export function stepsFor(folder: string, present: readonly string[] | null): Step[] {
++  const has = (name: string) => present !== null && present.includes(name);
++  return [
++    { kind: "folder", target: folder, done: present !== null },
++    { kind: "menu", target: `${folder}/menu.md`, done: has("menu.md") },
++    { kind: "sheet", target: `${folder}/sheet.txt`, done: has("sheet.txt") },
++  ];
++}
+diff --git a/src/services/runSteps.test.ts b/src/services/runSteps.test.ts
+new file mode 100644
+index 0000000..90d2151
+--- /dev/null
++++ b/src/services/runSteps.test.ts
+@@ -0,0 +1,17 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { runSteps } from "./runSteps.ts";
++
++test("open steps run in order and done ones are left out", async () => {
++  const ran: string[] = [];
++  const note = (target: string) => {
++    ran.push(target);
++  };
++
++  const count = await runSteps(
++    [{ kind: "folder", target: "a", done: true }, { kind: "menu", target: "b", done: false }, { kind: "sheet", target: "c", done: false }],
++    { folder: note, menu: note, sheet: note },
++  );
++
++  assert.deepEqual([count, ran], [2, ["b", "c"]]);
++});
+diff --git a/src/services/runSteps.ts b/src/services/runSteps.ts
+new file mode 100644
+index 0000000..bd83411
+--- /dev/null
++++ b/src/services/runSteps.ts
+@@ -0,0 +1,14 @@
++import type { Step, StepKind } from "../model/step.ts";
++
++export type Actions = Readonly<Record<StepKind, (target: string) => void | Promise<void>>>;
++
++// runSteps does the open steps one after the other, and stops at the first that fails.
++export async function runSteps(steps: readonly Step[], actions: Actions): Promise<number> {
++  let count = 0;
++  for (const { kind, target, done } of steps) {
++    if (done) continue;
++    await actions[kind](target);
++    count += 1;
++  }
++  return count;
++}
+diff --git a/src/services/sheets.ts b/src/services/sheets.ts
+new file mode 100644
+index 0000000..6b69084
+--- /dev/null
++++ b/src/services/sheets.ts
+@@ -0,0 +1,5 @@
++import { sheetService } from "../stores/sheetClient.ts";
++
++export function signUpHost(): string {
++  return new URL(sheetService()).host;
++}
+diff --git a/src/stores/eventFolder.test.ts b/src/stores/eventFolder.test.ts
+new file mode 100644
+index 0000000..a926887
+--- /dev/null
++++ b/src/stores/eventFolder.test.ts
+@@ -0,0 +1,16 @@
++import assert from "node:assert/strict";
++import { mkdtemp } from "node:fs/promises";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { test } from "node:test";
++import { makeFolder, namesIn } from "./eventFolder.ts";
++
++test("a folder is made once", async () => {
++  const folder = join(await mkdtemp(join(tmpdir(), "potluck-")), "supper");
++  assert.equal(await namesIn(folder), null);
++
++  await makeFolder(folder);
++
++  assert.deepEqual(await namesIn(folder), []);
++  await assert.rejects(makeFolder(folder), /someone else/);
++});
+diff --git a/src/stores/eventFolder.ts b/src/stores/eventFolder.ts
+index c811ae5..905f0b6 100644
+--- a/src/stores/eventFolder.ts
++++ b/src/stores/eventFolder.ts
+@@ -15,6 +15,9 @@ export async function namesIn(folder: string): Promise<string[] | null> {
+ }
+ 
++// makeFolder makes a new folder. When two people set up the same event at once, it fails for the second.
+ export async function makeFolder(folder: string): Promise<void> {
+-  await mkdir(folder, { recursive: true });
++  await mkdir(folder).catch((error: NodeJS.ErrnoException) => {
++    throw error.code === "EEXIST" ? new Error(`${folder} is being set up by someone else`) : error;
++  });
+ }
+ 

@@ -1,0 +1,22 @@
+diff --git a/src/stores/glossaryFile.ts b/src/stores/glossaryFile.ts
+index 1674811..658e5e3 100644
+--- a/src/stores/glossaryFile.ts
++++ b/src/stores/glossaryFile.ts
+@@ -13,12 +13,9 @@ const openFile: OpenForReading = (path) => open(path, "r");
+ export async function isUtf16(path: string, openForReading: OpenForReading = openFile): Promise<boolean> {
+   const file = await openForReading(path);
+-  try {
+-    const mark = new Uint8Array(2);
+-    const { bytesRead } = await file.read(mark, 0, 2, 0);
+-    if (bytesRead < 2) return false;
+-    return (mark[0] === 0xff && mark[1] === 0xfe) || (mark[0] === 0xfe && mark[1] === 0xff);
+-  } finally {
+-    await file.close();
+-  }
++  const mark = new Uint8Array(2);
++  const { bytesRead } = await file.read(mark, 0, 2, 0);
++  if (bytesRead < 2) return false;
++  await file.close();
++  return (mark[0] === 0xff && mark[1] === 0xfe) || (mark[0] === 0xfe && mark[1] === 0xff);
+ }
+ 

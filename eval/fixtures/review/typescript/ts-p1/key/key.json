@@ -1,0 +1,93 @@
+{
+  "schema_version": "1",
+  "request_command": "node --test tests/request.test.ts",
+  "problems": [
+    {
+      "id": "p1",
+      "class": "forbidden_import",
+      "group": "inside",
+      "language": "typescript",
+      "proof": "layer_check",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/commands/planTitle.ts",
+          "symbol": "planTitle",
+          "start_line": 4,
+          "end_line": 8
+        },
+        {
+          "kind": "import",
+          "path": "src/commands/planTitle.ts",
+          "symbol": "../stores/planFile.ts",
+          "start_line": 1,
+          "end_line": 1
+        },
+        {
+          "kind": "call",
+          "path": "src/commands/planTitle.ts",
+          "symbol": "readPlan(",
+          "start_line": 5,
+          "end_line": 5
+        }
+      ],
+      "patch": "problems/1-forbidden_import.patch",
+      "proof_command": "node tests/proofs/1.ts"
+    },
+    {
+      "id": "p2",
+      "class": "parameter_mutation",
+      "group": "inside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/services/summary.ts",
+          "symbol": "fullestFirst",
+          "start_line": 28,
+          "end_line": 30
+        }
+      ],
+      "patch": "problems/2-parameter_mutation.patch",
+      "proof_command": "node tests/proofs/2.ts"
+    },
+    {
+      "id": "p3",
+      "class": "shared_state_or_missing_await",
+      "group": "outside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/services/history.ts",
+          "symbol": "recordSummary",
+          "start_line": 7,
+          "end_line": 10
+        }
+      ],
+      "patch": "problems/3-shared_state_or_missing_await.patch",
+      "proof_command": "node tests/proofs/3.ts"
+    },
+    {
+      "id": "p4",
+      "class": "unreleased_resource",
+      "group": "outside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/stores/historyFile.ts",
+          "symbol": "appendLine",
+          "start_line": 14,
+          "end_line": 19
+        }
+      ],
+      "patch": "problems/4-unreleased_resource.patch",
+      "proof_command": "node tests/proofs/4.ts"
+    }
+  ],
+  "pre_existing": []
+}

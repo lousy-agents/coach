@@ -1,0 +1,63 @@
+diff --git a/src/commands/main.ts b/src/commands/main.ts
+index 6a7dc77..ced2e7e 100644
+--- a/src/commands/main.ts
++++ b/src/commands/main.ts
+@@ -1,9 +1,10 @@
+ import { parseArgs } from "node:util";
+-import { setup } from "../services/setup.ts";
++import { planSetup, setup } from "../services/setup.ts";
++import { stepLine } from "./stepLine.ts";
+ 
+-const USAGE = "usage: potluck setup <event.json>";
++const USAGE = "usage: potluck setup [--dry-run] <event.json>";
+ 
+ async function main(args: string[]): Promise<number> {
+-  const { positionals } = parseArgs({ args, allowPositionals: true, options: {} });
++  const { positionals, values } = parseArgs({ args, allowPositionals: true, options: { "dry-run": { type: "boolean", default: false } } });
+   const [command, path, ...extra] = positionals;
+   if (command !== "setup" || path === undefined || extra.length > 0) {
+@@ -11,5 +12,7 @@ async function main(args: string[]): Promise<number> {
+     return 2;
+   }
+-  await setup(path);
++  const plan = await planSetup(path);
++  if (values["dry-run"]) for (const step of plan.steps) console.log(stepLine(step));
++  else await setup(plan);
+   return 0;
+ }
+diff --git a/src/services/setup.ts b/src/services/setup.ts
+index 6fc39fb..05ba732 100644
+--- a/src/services/setup.ts
++++ b/src/services/setup.ts
+@@ -1,12 +1,25 @@
+-import { folderName, menuText, parseEvent } from "../model/event.ts";
++import { folderName, menuText, parseEvent, type PotluckEvent } from "../model/event.ts";
++import { type Step, stepsFor } from "../model/step.ts";
+ import { makeFolder, namesIn, readEventFile, writeInFolder } from "../stores/eventFolder.ts";
+ import { openSheet } from "../stores/sheetClient.ts";
++import { runSteps } from "./runSteps.ts";
+ 
+-export async function setup(eventPath: string): Promise<void> {
++export interface SetupPlan {
++  readonly event: PotluckEvent;
++  readonly folder: string;
++  readonly steps: readonly Step[];
++}
++
++export async function planSetup(eventPath: string): Promise<SetupPlan> {
+   const event = parseEvent(await readEventFile(eventPath));
+   const folder = folderName(event.title);
+-  const present = await namesIn(folder);
+-  if (present === null) await makeFolder(folder);
+-  if (!present?.includes("menu.md")) await writeInFolder(folder, "menu.md", menuText(event));
+-  if (!present?.includes("sheet.txt")) await writeInFolder(folder, "sheet.txt", `${await openSheet(event.title)}\n`);
++  return { event, folder, steps: stepsFor(folder, await namesIn(folder)) };
++}
++
++export async function setup({ event, folder, steps }: SetupPlan): Promise<void> {
++  await runSteps(steps, {
++    folder: () => makeFolder(folder),
++    menu: () => writeInFolder(folder, "menu.md", menuText(event)),
++    sheet: async () => writeInFolder(folder, "sheet.txt", `${await openSheet(event.title)}\n`),
++  });
+ }

@@ -1,0 +1,17 @@
+diff --git a/src/commands/stepLine.ts b/src/commands/stepLine.ts
+index de8f4d6..effeba5 100644
+--- a/src/commands/stepLine.ts
++++ b/src/commands/stepLine.ts
+@@ -1,4 +1,4 @@
+ import type { Step } from "../model/step.ts";
+-import { signUpHost } from "../services/sheets.ts";
++import { sheetService } from "../stores/sheetClient.ts";
+ 
+ const VERBS = { folder: "make", menu: "write", sheet: "open" };
+@@ -6,5 +6,5 @@ const VERBS = { folder: "make", menu: "write", sheet: "open" };
+ export function stepLine(step: Step): string {
+   if (step.done) return `unchanged ${step.target}`;
+-  const where = step.kind === "sheet" ? ` at ${signUpHost()}` : "";
++  const where = step.kind === "sheet" ? ` at ${new URL(sheetService()).host}` : "";
+   return `would ${VERBS[step.kind]} ${step.target}${where}`;
+ }

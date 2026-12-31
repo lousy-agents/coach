@@ -1,0 +1,43 @@
+diff --git a/src/commands/run.ts b/src/commands/run.ts
+index 94cc4b6..7f09592 100644
+--- a/src/commands/run.ts
++++ b/src/commands/run.ts
+@@ -1,3 +1,6 @@
+ import { loadPlan, roomNames } from "../services/plans.ts";
++import { recordSummary } from "../services/history.ts";
++import { summarise } from "../services/summary.ts";
++import { planTitle } from "./planTitle.ts";
+ 
+ export interface Output {
+@@ -6,8 +9,22 @@ export interface Output {
+ }
+ 
+-const USAGE = "usage: boxwise rooms <plan.json>";
++const USAGE = "usage: boxwise rooms <plan.json> | boxwise summary <plan.json> [--history <file>]";
++
++async function printSummary(path: string, rest: readonly string[], output: Output): Promise<number> {
++  const [flag, history] = rest;
++  if (rest.length > 0 && (flag !== "--history" || history === undefined || rest.length > 2)) {
++    output.err(USAGE);
++    return 2;
++  }
++  const summary = summarise(await loadPlan(path));
++  output.out(await planTitle(path));
++  for (const [action, count] of Object.entries(summary.actions)) output.out(`${action}: ${count}`);
++  for (const total of summary.rooms) output.out(`  ${total.room}: ${total.items} items in ${total.boxes}`);
++  if (history !== undefined) await recordSummary(history, summary, new Date());
++  return 0;
++}
+ 
+ export async function run(args: readonly string[], output: Output): Promise<number> {
+-  const [command, path] = args;
++  const [command, path, ...rest] = args;
+   if (path === undefined) {
+     output.err(USAGE);
+@@ -19,4 +36,6 @@ export async function run(args: readonly string[], output: Output): Promise<numb
+         for (const room of roomNames(await loadPlan(path))) output.out(room);
+         return 0;
++      case "summary":
++        return await printSummary(path, rest, output);
+       default:
+         output.err(USAGE);

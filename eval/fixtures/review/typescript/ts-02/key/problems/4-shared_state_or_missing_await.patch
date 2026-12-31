@@ -1,0 +1,11 @@
+diff --git a/src/services/runSteps.ts b/src/services/runSteps.ts
+index bd83411..6a6caad 100644
+--- a/src/services/runSteps.ts
++++ b/src/services/runSteps.ts
+@@ -8,5 +8,5 @@ export async function runSteps(steps: readonly Step[], actions: Actions): Promis
+   for (const { kind, target, done } of steps) {
+     if (done) continue;
+-    await actions[kind](target);
++    actions[kind](target);
+     count += 1;
+   }

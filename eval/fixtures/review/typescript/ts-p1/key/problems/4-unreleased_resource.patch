@@ -1,0 +1,17 @@
+diff --git a/src/stores/historyFile.ts b/src/stores/historyFile.ts
+index 02c008e..a7ef78b 100644
+--- a/src/stores/historyFile.ts
++++ b/src/stores/historyFile.ts
+@@ -14,9 +14,6 @@ const openFile: OpenForAppend = (path) => open(path, "a");
+ export async function appendLine(path: string, line: string, openForAppend: OpenForAppend = openFile): Promise<void> {
+   const file = await openForAppend(path);
+-  try {
+-    await file.appendFile(`${line}\n`);
+-    await file.sync();
+-  } finally {
+-    await file.close();
+-  }
++  await file.appendFile(`${line}\n`);
++  await file.sync();
++  await file.close();
+ }

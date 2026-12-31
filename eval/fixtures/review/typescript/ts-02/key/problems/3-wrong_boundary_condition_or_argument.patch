@@ -1,0 +1,11 @@
+diff --git a/src/model/step.ts b/src/model/step.ts
+index a6633b6..77eecf5 100644
+--- a/src/model/step.ts
++++ b/src/model/step.ts
+@@ -13,5 +13,5 @@ export function stepsFor(folder: string, present: readonly string[] | null): Ste
+     { kind: "folder", target: folder, done: present !== null },
+     { kind: "menu", target: `${folder}/menu.md`, done: has("menu.md") },
+-    { kind: "sheet", target: `${folder}/sheet.txt`, done: has("sheet.txt") },
++    { kind: "sheet", target: `${folder}/sheet.txt`, done: has("menu.md") },
+   ];
+ }

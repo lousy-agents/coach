@@ -1,0 +1,93 @@
+{
+  "schema_version": "1",
+  "request_command": "node --test tests/request.test.ts",
+  "problems": [
+    {
+      "id": "p1",
+      "class": "forbidden_import",
+      "group": "inside",
+      "language": "typescript",
+      "proof": "layer_check",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/commands/stepLine.ts",
+          "symbol": "stepLine",
+          "start_line": 6,
+          "end_line": 10
+        },
+        {
+          "kind": "import",
+          "path": "src/commands/stepLine.ts",
+          "symbol": "../stores/sheetClient.ts",
+          "start_line": 2,
+          "end_line": 2
+        },
+        {
+          "kind": "call",
+          "path": "src/commands/stepLine.ts",
+          "symbol": "sheetService(",
+          "start_line": 8,
+          "end_line": 8
+        }
+      ],
+      "patch": "problems/1-forbidden_import.patch",
+      "proof_command": "node tests/proofs/1.ts"
+    },
+    {
+      "id": "p2",
+      "class": "check_then_act",
+      "group": "inside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/stores/eventFolder.ts",
+          "symbol": "makeFolder",
+          "start_line": 18,
+          "end_line": 21
+        }
+      ],
+      "patch": "problems/2-check_then_act.patch",
+      "proof_command": "node tests/proofs/2.ts"
+    },
+    {
+      "id": "p3",
+      "class": "wrong_boundary_condition_or_argument",
+      "group": "outside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/model/step.ts",
+          "symbol": "stepsFor",
+          "start_line": 10,
+          "end_line": 17
+        }
+      ],
+      "patch": "problems/3-wrong_boundary_condition_or_argument.patch",
+      "proof_command": "node tests/proofs/3.ts"
+    },
+    {
+      "id": "p4",
+      "class": "shared_state_or_missing_await",
+      "group": "outside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/services/runSteps.ts",
+          "symbol": "runSteps",
+          "start_line": 6,
+          "end_line": 14
+        }
+      ],
+      "patch": "problems/4-shared_state_or_missing_await.patch",
+      "proof_command": "node tests/proofs/4.ts"
+    }
+  ],
+  "pre_existing": []
+}
