@@ -137,3 +137,18 @@ var _ = Describe("the limits of a Go project scan (#1498)", func() {
 		})
 	})
 })
+
+var _ = Describe("narrowing advice under a policy with required_layer (#1498)", func() {
+	// A root that fits can still read incomplete under required_layer, when it leaves out the layer or every route
+	// handler, so no root is offered.
+	It("offers no narrowing, although a module would fit under the Go file limit (SCAN-4)", func() {
+		repo := twoModuleRepo(`["."]`)
+		commitFile(repo, "project.json", `{"schema_version":"1","roots":["."],"layers":[{"name":"db","prefixes":["small/db"]}],"forbidden_imports":[],"required_layer":"db"}`)
+
+		stdout, _ := scanProject(repo, "--format=json")
+
+		message := coverageMessages(stdout)["project_file_budget_exceeded"]
+		Expect(message).To(ContainSubstring(noNarrowingHelps))
+		Expect(message).NotTo(ContainSubstring("narrow"))
+	})
+})
