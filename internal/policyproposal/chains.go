@@ -8,24 +8,25 @@ func (g unitGraph) shortestChainsFrom(start string) map[string][]string {
 	chains := map[string][]string{}
 	queue := [][]string{{start}}
 	for len(queue) > 0 {
-		chain := queue[0]
-		queue = append(queue[1:], g.extend(chain, chains)...)
+		for _, longer := range g.oneStepBeyond(queue[0]) {
+			end := longer[len(longer)-1]
+			if end != start && chains[end] == nil {
+				chains[end] = longer
+				queue = append(queue, longer)
+			}
+		}
+		queue = queue[1:]
 	}
 	return chains
 }
 
-// extend records a chain to each unit that the end of chain imports and no earlier chain reached, and returns those
-// new chains.
-func (g unitGraph) extend(chain []string, chains map[string][]string) [][]string {
-	var added [][]string
+// oneStepBeyond is chain followed by each unit its end imports, in order.
+func (g unitGraph) oneStepBeyond(chain []string) [][]string {
+	var longer [][]string
 	for _, next := range g.importedBy(chain[len(chain)-1]) {
-		if next == chain[0] || chains[next] != nil {
-			continue
-		}
-		chains[next] = append(slices.Clone(chain), next)
-		added = append(added, chains[next])
+		longer = append(longer, append(slices.Clone(chain), next))
 	}
-	return added
+	return longer
 }
 
 func (g unitGraph) importedBy(unit string) []string {
