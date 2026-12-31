@@ -17,7 +17,6 @@ func parseCodesignalFlags(args []string, stdout, stderr *os.File) (codesignalFla
 		flags.SetOutput(stderr)
 	}
 	holders := registerCodesignalFlags(flags)
-	registerInitFlag(flags, &holders, args)
 
 	if handled, code := handleCodesignalHelp(args, flags, suggestRequested, stdout, stderr); handled {
 		return codesignalFlags{}, code, false
@@ -43,10 +42,6 @@ func finishCodesignalFlagParse(flags *flag.FlagSet, h codesignalFlagHolders, std
 	})
 
 	parsed := codesignalFlagsFromHolders(h, setFlags)
-
-	if parsed.init {
-		return finishInitFlagParse(parsed, setFlags, flags.Args(), h.output.count, stderr)
-	}
 
 	if parsed.suggestProjectConfig {
 		if errMsg := validateSuggestProjectConfigFlags(parsed, setFlags, flags.Args(), h.suggestProjectConfig.count, h.output.count); errMsg != "" {

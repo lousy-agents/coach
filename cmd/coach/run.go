@@ -40,7 +40,7 @@ func runWith(ports scanPorts, args []string, stdout, stderr *os.File) int {
 }
 
 func runCodesignal(args []string, stdout, stderr *os.File, ports scanPorts) int {
-	parsed, exitCode, ok := parseCodesignalFlags(args, stdout, stderr)
+	parsed, exitCode, ok := parseCommandFlags(args, stdout, stderr)
 	if !ok {
 		return exitCode
 	}

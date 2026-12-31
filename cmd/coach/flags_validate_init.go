@@ -3,7 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
-	"io"
+	"os"
 	"slices"
 	"strings"
 )
@@ -17,14 +17,31 @@ func initRequested(args []string) bool {
 	})
 }
 
-func registerInitFlag(flags *flag.FlagSet, h *codesignalFlagHolders, args []string) {
+// parseCommandFlags reads --init with its own rules, and every other invocation as before.
+func parseCommandFlags(args []string, stdout, stderr *os.File) (codesignalFlags, int, bool) {
 	if initRequested(args) {
-		h.init = flags.Bool("init", false, "propose a policy from the repository's Go imports")
+		return parseInitFlags(args, stdout, stderr)
 	}
+	return parseCodesignalFlags(args, stdout, stderr)
 }
 
-func finishInitFlagParse(parsed codesignalFlags, setFlags map[string]bool, positional []string, outputCount int, stderr io.Writer) (codesignalFlags, int, bool) {
-	if message := validateInitFlags(parsed, setFlags, positional, outputCount); message != "" {
+// parseInitFlags registers every scan flag too, so that one given with --init is named in its refusal.
+func parseInitFlags(args []string, stdout, stderr *os.File) (codesignalFlags, int, bool) {
+	flags := flag.NewFlagSet("codesignal", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	holders := registerCodesignalFlags(flags)
+	flags.Bool("init", false, "propose a policy from the repository's Go imports")
+	if handled, code := handleCodesignalHelp(args, flags, false, stdout, stderr); handled {
+		return codesignalFlags{}, code, false
+	}
+	if err := flags.Parse(args); err != nil {
+		return codesignalFlags{}, 2, false
+	}
+	setFlags := map[string]bool{}
+	flags.Visit(func(f *flag.Flag) { setFlags[f.Name] = true })
+	parsed := codesignalFlagsFromHolders(holders, setFlags)
+	parsed.init, parsed.args = true, args
+	if message := validateInitFlags(parsed, setFlags, flags.Args(), holders.output.count); message != "" {
 		fmt.Fprintln(stderr, initDiagnosticPrefix+message)
 		return codesignalFlags{}, 2, false
 	}
