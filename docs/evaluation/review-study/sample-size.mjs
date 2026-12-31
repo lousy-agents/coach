@@ -50,6 +50,11 @@ const taskVariance = (problems, i) =>
 const half = (tail, tasks, variance, strata = 2) => tCritical(tail, tasks - strata) * Math.sqrt(variance / tasks);
 const plain = alpha / 2, corrected = alpha / primary / 2;
 
+const chance = (difference, i) => {
+  const df = withProblems - 2, se = Math.sqrt(taskVariance(all, i) / withProblems);
+  return `${Math.round(100 * (1 - tCdf(tCritical(corrected, df), df, difference / se)))}%`;
+};
+
 const f2 = (x) => x.toFixed(2), n0 = (x) => x.toLocaleString("en-US");
 const range = (tail, tasks, problems, strata) =>
   [0, 1].map((i) => f2(half(tail, tasks, taskVariance(problems, i), strata))).map((x) => `±${x}`).join(" to ");
@@ -89,10 +94,17 @@ ${table(["Comparison", "Tasks", "Corrected, for the label", "Plain 95%"], [
   ["Gap rate, all problems", withProblems, range(corrected, withProblems, all), range(plain, withProblems, all)],
   ["Time or tokens, as a ratio", tasks, ratio(corrected, tasks), ratio(plain, tasks)],
   ["Gap rate, inside or outside only", withProblems, "no label", range(plain, withProblems, perTask.inside)],
-  ["Gap rate, generated or real only", withProblems / 2, "no label", range(plain, withProblems / 2, all, 1)],
+  ["Gap rate, synthetic tasks only", sample.sources.synthetic.with_problems, "no label", range(plain, sample.sources.synthetic.with_problems, all, 1)],
+  ["Gap rate, real commits only", sample.sources.real_commit.with_problems, "no label", range(plain, sample.sources.real_commit.with_problems, all, 1)],
 ])}
 
 Correcting over all ${4 * primary} primary claims at once would give ${range(corrected / 4, withProblems, all)} on the gap rate and ${ratio(corrected / 4, tasks)} on time and tokens.
+
+The labels come from bootstrap-t intervals on the ratio of means. These widths use Student's t on paired differences, and on the log scale for cost, so they are close but not the same.
+
+How often a true difference in gap rate gets a label, at the high and at the low planning variance:
+
+${table(["True difference", "Labelled"], sample.planned_differences_to_detect.map((d) => [f2(d), `${chance(d, 1)} to ${chance(d, 0)}`]))}
 
 ## Other budgets
 
