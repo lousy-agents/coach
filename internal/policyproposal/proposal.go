@@ -15,8 +15,8 @@ type File struct {
 type Proposal struct {
 	Layers []Layer
 	Rules  []Rule
-	// Cycles are the unit pairs that reach each other, and Unrelated those where neither reaches the other. Neither
-	// gets a rule.
+	// Cycles are the unit pairs that depend on each other, and Unrelated those where neither reaches the other through
+	// units, though one may still depend on the other through code in no unit. Neither gets a rule.
 	Cycles    Pairs
 	Unrelated Pairs
 }

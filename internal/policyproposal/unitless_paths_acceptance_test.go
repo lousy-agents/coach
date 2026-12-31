@@ -27,6 +27,16 @@ var _ = Describe("Deriving layer rules where code outside every unit carries an 
 		Entry("a test support directory inside the unit", "a/mocks"),
 	)
 
+	It("AC-1.3, AC-1.4: counts importing a unit's test support code from outside every unit as reaching that unit", func() {
+		proposal := policyproposal.Derive([]policyproposal.File{
+			source("a", "."), source(".", "b/mocks"),
+			source("b", "a"),
+		})
+
+		Expect(proposal.Rules).To(BeEmpty())
+		Expect(proposal.Cycles.Count).To(Equal(1))
+	})
+
 	It("AC-1.3, AC-1.4: counts a pair as a cycle where both directions run through such code", func() {
 		proposal := policyproposal.Derive([]policyproposal.File{
 			source("a", "."), source(".", "b"),
