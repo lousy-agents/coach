@@ -2,7 +2,7 @@
 
 Status: draft. No agent trial has run. Decision 15.15 blocks every trial until `eval/protocol/decisions/15.15.json` exists.
 
-This study is a **small snapshot**: how `coach codesignal` and a blind agent review compare today, on a few tasks, published so that someone else can run it again. The owner set that aim on 2026-12-31, with a finished report due within 24 hours. Earlier plans had 4,650 and 1,220 runs. A study this small shows large differences only.
+This study is a **small snapshot**: how `coach codesignal` and a blind agent review compare today, on a few tasks, published so that someone else can run it again. The owner set that aim on 2026-12-31, with a finished report due within 24 hours. Earlier plans had 4,650 and 1,220 runs. A study this small shows large differences only. Its results are **preliminary**, and the report's title and summary say so. The owner wants them for two things: to see where Coach is worth improving, and to show people who have never used it what it does, with the way the data was gathered.
 
 It extends the [approved evaluation design](../agentic-eval-design.md) ("the approved design"). [Departures](#13-departures-from-the-approved-design) lists where it differs. Scored decisions are in [`decisions.json`](decisions.json), under the [confidence score](confidence-score.md) that was fixed first. The harness work is in [`harness-gaps.md`](harness-gaps.md). The parameters are in [`protocol.draft.json`](protocol.draft.json), and the arithmetic in [`sample-size.md`](sample-size.md).
 
@@ -58,6 +58,8 @@ The checks are the same in the protocol: for tokens, the total with cached reads
 An experiment supports the hypothesis when speed, tokens and gap rate are all supported, refutes it when any of them is refuted, and is inconclusive otherwise. A speed or token label is always printed in one line with the gap label, for example "faster, and misses more", because a review that does nothing is the fastest of all.
 
 Everything else in the report is descriptive: it has a plain 95% interval and no label.
+
+**Two things follow from the report and add nothing to it.** A list of findings for the product names every problem that Coach missed, flagged wrongly or was slow on, with its evidence and how often it occurred. Any public post gives the sample size, says that the results are preliminary and that Coach's maker ran the study, names at least one place where Coach did worse, and links to the method.
 
 ## 3. Arms
 
