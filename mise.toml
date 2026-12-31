@@ -243,7 +243,10 @@ run = "go test -race -tags foreignclone ./cmd/coach/... -run Acceptance -ginkgo.
 # With COACH_NPM_FIREWALL set to any value, as in CI, js-install and npm-install-tools run npm behind Socket Firewall (sfw).
 [tasks.js-install]
 description = "Install js/semantics dev dependencies (scripts skipped; js-build compiles explicitly)"
-run = "{% if env.COACH_NPM_FIREWALL is defined %}sfw {% endif %}npm ci --ignore-scripts"
+run = [
+  "{% if env.COACH_NPM_FIREWALL is defined %}sfw {% endif %}npm ci --ignore-scripts",
+  "cd compilers/ts-7.1 && {% if env.COACH_NPM_FIREWALL is defined %}sfw {% endif %}npm ci --ignore-scripts",
+]
 dir = "js/semantics"
 
 [tasks.scaffolds-check]

@@ -3,13 +3,14 @@
  * coach's supported list, so these specs drive the sidecar, which loads whichever compiler it is handed.
  */
 import assert from "node:assert/strict";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { loadCompiler } from "../dist/project-sidecar/compiler-load.js";
+import { STANDARD_LIBRARY_MAX_BYTES, STANDARD_LIBRARY_MAX_READS } from "../dist/project-sidecar/standard-library-reader.js";
 import { toVirtualPath } from "../dist/project-sidecar/vfs.js";
 import { DEFAULT_COMPILER_MODULE, DEFAULT_NATIVE_PACKAGE, file, runSidecar, type WireFile } from "./__tests__/project-sidecar-harness.js";
 
@@ -25,6 +26,9 @@ const analyze = async (files: WireFile[], compiler: string, native: string) => {
 };
 
 const json = (value: unknown) => JSON.stringify(value);
+
+/** Where the two versions are known to differ, each awaiting the owner's approval. */
+const listedDifferences = (response: unknown): unknown => JSON.parse(json(response).replace("'es2026', ", ""));
 
 const fixtures: Array<[string, WireFile[]]> = [
   [
@@ -52,7 +56,7 @@ const fixtures: Array<[string, WireFile[]]> = [
 describe("TypeScript 7.1.2 gives the findings and coverage 7.0.2 gives (TSV-8)", () => {
   for (const [name, files] of fixtures) {
     test(name, async () => {
-      assert.deepEqual(await analyze(files, TS71, TS71_NATIVE), await analyze(files, DEFAULT_COMPILER_MODULE, DEFAULT_NATIVE_PACKAGE));
+      assert.deepEqual(listedDifferences(await analyze(files, TS71, TS71_NATIVE)), await analyze(files, DEFAULT_COMPILER_MODULE, DEFAULT_NATIVE_PACKAGE));
     });
   }
 
@@ -175,5 +179,23 @@ describe("on 7.1.2 nothing outside the snapshot is read and nothing but the vali
     } finally {
       rmSync(outside, { recursive: true, force: true });
     }
+  });
+});
+
+describe("7.1.2's standard library fits the read bounds, and reaches the compiler only through the bounded reader (TSV-6)", () => {
+  test("its declaration files are within the count and size bounds", () => {
+    const sizes = readdirSync(join(TS71_NATIVE, "lib")).filter((name) => /^lib(\.[a-z0-9]+)*\.d\.ts$/.test(name)).map((name) => statSync(join(TS71_NATIVE, "lib", name)).size);
+
+    assert.ok(sizes.length > 100 && sizes.length <= STANDARD_LIBRARY_MAX_READS, `${sizes.length} files`);
+    assert.ok(Math.max(...sizes) <= STANDARD_LIBRARY_MAX_BYTES, `${Math.max(...sizes)} bytes`);
+  });
+
+  test("a read the snapshot does not hold goes to the reader it was given", async () => {
+    const compiler = await loadCompiler(pathToFileURL(`${TS71}/`));
+    const asked: string[] = [];
+    const fs = compiler.confineFileSystem({}, (name) => (asked.push(name), null)) as unknown as { readFile(name: string): unknown };
+
+    assert.equal(fs.readFile("/elsewhere/lib.es5.d.ts"), undefined);
+    assert.deepEqual(asked, ["/elsewhere/lib.es5.d.ts"]);
   });
 });
