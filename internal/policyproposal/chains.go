@@ -5,19 +5,28 @@ import "slices"
 // shortestChainsFrom holds, for every unit start reaches, the shortest import chain to it, and the first of equal
 // chains when compared unit by unit. A breadth-first walk that visits neighbors in order finds that one first.
 func (g unitGraph) shortestChainsFrom(start string) map[string][]string {
-	chains := map[string][]string{}
-	queue := [][]string{{start}}
-	for i := 0; i < len(queue); i++ {
-		for _, longer := range g.oneStepBeyond(queue[i]) {
-			end := longer[len(longer)-1]
-			if end == start || chains[end] != nil {
-				continue
-			}
-			chains[end] = longer
-			queue = append(queue, longer)
+	walk := chainWalk{chains: map[string][]string{}, queue: [][]string{{start}}}
+	for i := 0; i < len(walk.queue); i++ {
+		for _, longer := range g.oneStepBeyond(walk.queue[i]) {
+			walk.offer(longer)
 		}
 	}
-	return chains
+	return walk.chains
+}
+
+type chainWalk struct {
+	chains map[string][]string
+	queue  [][]string
+}
+
+// offer keeps a chain that is the first to reach its end, unless it only leads back to where it started.
+func (w *chainWalk) offer(chain []string) {
+	end := chain[len(chain)-1]
+	if end == chain[0] || w.chains[end] != nil {
+		return
+	}
+	w.chains[end] = chain
+	w.queue = append(w.queue, chain)
 }
 
 // oneStepBeyond is chain followed by each unit its end imports, in order.
