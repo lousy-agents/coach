@@ -1,0 +1,262 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "coach-eval review study raw record, schema version 1",
+  "description": "One author session, or one arm that continues it, in the study that compares coach codesignal with a blind review by a fresh agent. A block is one task run once through the arms. What tests and tools found is in a separate file, described by grades.schema.json. The analysis computes added cost, gap rates and labels from both. In every text, bytes that are not UTF-8 read U+FFFD. Design: docs/evaluation/review-study/design.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "run_id",
+    "phase",
+    "protocol",
+    "block_id",
+    "step",
+    "reviewer",
+    "repeat",
+    "attempt",
+    "task",
+    "versions",
+    "started_at",
+    "ended_at",
+    "exit",
+    "processes",
+    "trees",
+    "findings"
+  ],
+  "properties": {
+    "schema_version": {"description": "The version of this format.", "const": "1"},
+    "run_id": {"description": "The run of the study that this record belongs to.", "$ref": "#/$defs/id"},
+    "phase": {"description": "Pilot records set the study's size and are left out of the confirmatory results.", "enum": ["pilot", "confirmatory"]},
+    "protocol": {
+      "description": "The study protocol, fixed before the first confirmatory trial.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "sha256"],
+      "properties": {
+        "id": {"description": "The protocol's name: eval/protocol/<id>.json.", "$ref": "#/$defs/id"},
+        "sha256": {"description": "SHA-256 of that file as it was when the trial ran.", "$ref": "#/$defs/sha256"}
+      }
+    },
+    "block_id": {"description": "The block.", "$ref": "#/$defs/id"},
+    "step": {
+      "description": "What was run. author is the author agent's session, author_with_hook the same with coach's hook on. The others are the arms: none and coach_hook end those two sessions with nothing more; blind has a fresh agent review and the author act on it; coach_tool has the author review its own change with coach; the _then_blind arms add a blind review.",
+      "enum": ["author", "author_with_hook", "none", "blind", "coach_hook", "coach_hook_then_blind", "coach_tool", "coach_tool_then_blind"]
+    },
+    "reviewer": {
+      "description": "Which blind reviewer ran: the study's own prompt, or Claude Code's /code-review command. Null in a step without a blind review.",
+      "enum": [null, "study_prompt", "code_review"]
+    },
+    "repeat": {
+      "description": "Which run of the same task this is, from 1. Some tasks are run more than once to measure how much results vary. A repeat has its own author sessions.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "attempt": {
+      "description": "Which try at this repeat this is, from 1. A block that a fault or a usage limit broke is run again from the start.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "task": {
+      "description": "The task the agent worked on.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "language", "origin", "source", "sha256"],
+      "properties": {
+        "id": {"description": "The task.", "$ref": "#/$defs/text"},
+        "language": {"description": "The language of its code.", "enum": ["go", "typescript"]},
+        "origin": {
+          "description": "Where the task came from: written for the study on the model of past work, or a real commit of a public repository.",
+          "enum": ["synthetic", "real_commit"]
+        },
+        "source": {
+          "description": "The project it was modeled on, or the public repository. Tasks from one source are not independent, so standard errors are clustered by it.",
+          "$ref": "#/$defs/text"
+        },
+        "sha256": {"description": "SHA-256 of the task as the agent received it.", "$ref": "#/$defs/sha256"}
+      }
+    },
+    "versions": {
+      "description": "Everything held fixed for the study, by version or hash.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["coach", "hook_script_sha256", "typescript", "solver", "isolation", "image_sha256", "generator_version", "prompts"],
+      "properties": {
+        "coach": {
+          "description": "The coach build under test.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version", "commit", "binary_sha256"],
+          "properties": {
+            "version": {"description": "Its released version.", "$ref": "#/$defs/text"},
+            "commit": {"description": "The commit it was built from.", "type": "string", "pattern": "^[0-9a-f]{40}$"},
+            "binary_sha256": {"description": "SHA-256 of the executable.", "$ref": "#/$defs/sha256"}
+          }
+        },
+        "hook_script_sha256": {"description": "SHA-256 of coach's documented self-review hook script.", "$ref": "#/$defs/sha256"},
+        "typescript": {"description": "The TypeScript compiler's version.", "$ref": "#/$defs/text"},
+        "solver": {
+          "description": "The coding agent.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "version", "model", "effort"],
+          "properties": {
+            "name": {"description": "The agent's command-line tool, such as claude-code.", "$ref": "#/$defs/text"},
+            "version": {"description": "That tool's version.", "$ref": "#/$defs/text"},
+            "model": {"description": "The model it ran.", "$ref": "#/$defs/text"},
+            "effort": {"description": "The effort level it ran at.", "$ref": "#/$defs/text"}
+          }
+        },
+        "isolation": {"description": "The kind of sandbox the agent ran in.", "$ref": "#/$defs/text"},
+        "image_sha256": {"description": "SHA-256 of the sandbox image.", "$ref": "#/$defs/sha256"},
+        "generator_version": {"description": "The version of the program generator.", "$ref": "#/$defs/text"},
+        "prompts": {"description": "SHA-256 of each prompt, by its name.", "type": "object", "additionalProperties": {"$ref": "#/$defs/sha256"}}
+      }
+    },
+    "started_at": {"description": "When the step started. RFC 3339, in UTC.", "type": "string", "pattern": "^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"},
+    "ended_at": {"description": "When it ended. RFC 3339, in UTC.", "type": "string", "pattern": "^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"},
+    "exit": {"description": "How the step ended.", "$ref": "#/$defs/exit"},
+    "processes": {
+      "description": "The agent processes the step ran, in order. None for the arms that add nothing to the author's session.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/process"}
+    },
+    "trees": {
+      "description": "The change as it stood at points of the step.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["at", "sha256", "diff"],
+        "properties": {
+          "at": {"description": "When the review, or the hook's first run, started; or at the end of the step.", "enum": ["review", "end"]},
+          "sha256": {"description": "SHA-256 of the whole source tree.", "$ref": "#/$defs/sha256"},
+          "diff": {"description": "The change against the task's starting commit, as a unified diff.", "type": "string"}
+        }
+      }
+    },
+    "findings": {
+      "description": "The list of problems the reviewer wrote, line by line. Unknown when no list was written. For the hook arms the findings are in the hook's output in coach_runs instead.",
+      "anyOf": [{"type": "array", "items": {"$ref": "#/$defs/finding"}}, {"$ref": "#/$defs/unknown"}]
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$"},
+    "text": {"type": "string", "minLength": 1},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "unknown": {
+      "description": "A measurement that could not be taken. It is never replaced by zero or an estimate.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unknown"],
+      "properties": {"unknown": {"description": "Why, in snake_case, such as killed or not_reported.", "type": "string", "pattern": "^[a-z][a-z0-9_]*$"}}
+    },
+    "count": {"anyOf": [{"type": "integer", "minimum": 0}, {"$ref": "#/$defs/unknown"}]},
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "text"],
+      "properties": {
+        "at": {"description": "When the line was written. RFC 3339, in UTC.", "type": "string", "pattern": "^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"},
+        "text": {"description": "The line as written, also when it is not the JSON the reviewer was asked for.", "type": "string"}
+      }
+    },
+    "exit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reason", "code"],
+      "properties": {
+        "reason": {
+          "description": "How it ended. harness_error and usage_limit are faults outside the method, and the block is run again. Every other reason is a result of the method and counts: the caps, timeout and killed are stops by the harness, and crashed is a failure of the agent or of coach.",
+          "enum": ["completed", "refused", "token_cap", "turn_cap", "timeout", "usage_limit", "harness_error", "killed", "crashed"]
+        },
+        "code": {"description": "The process exit code. Unknown when a signal ended it.", "$ref": "#/$defs/count"}
+      }
+    },
+    "tokens": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["uncached_input", "cache_write", "cache_write_1h", "cache_read", "output"],
+      "properties": {
+        "uncached_input": {"description": "Input tokens that were neither read from the prompt cache nor written to it.", "$ref": "#/$defs/count"},
+        "cache_write": {"description": "Input tokens written to the prompt cache.", "$ref": "#/$defs/count"},
+        "cache_write_1h": {"description": "The part of cache_write that was cached for one hour rather than five minutes.", "$ref": "#/$defs/count"},
+        "cache_read": {"description": "Input tokens read from the prompt cache.", "$ref": "#/$defs/count"},
+        "output": {"description": "Output tokens.", "$ref": "#/$defs/count"}
+      }
+    },
+    "process": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role", "started_at", "ended_at", "exit", "turns", "prompt_cache_gap_ms", "usage", "calls", "expected_hook_runs", "coach_runs"],
+      "properties": {
+        "role": {
+          "description": "author is the author's work, review is a blind reviewer, act is the author acting on it, and review_and_act is the author reviewing its own change and acting on that.",
+          "enum": ["author", "review", "act", "review_and_act"]
+        },
+        "started_at": {"description": "When the process started. RFC 3339, in UTC.", "type": "string", "pattern": "^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"},
+        "ended_at": {"description": "When it ended. RFC 3339, in UTC.", "type": "string", "pattern": "^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"},
+        "exit": {"description": "How the process ended.", "$ref": "#/$defs/exit"},
+        "turns": {"description": "Agent turns.", "$ref": "#/$defs/count"},
+        "prompt_cache_gap_ms": {
+          "description": "Milliseconds from the last model call of the session this process continues to its own first one. After a long gap the prompt cache has expired and the history is paid for again. Null for a process that starts a fresh session.",
+          "anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]
+        },
+        "usage": {
+          "description": "Tokens per model, subagents included, as the agent's tool reported them. What the process itself used is session_total minus before_process.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["model", "session_total", "before_process"],
+            "properties": {
+              "model": {"description": "The model.", "$ref": "#/$defs/text"},
+              "session_total": {"description": "The session's total when the process ended.", "$ref": "#/$defs/tokens"},
+              "before_process": {"description": "The session's total when the process started. Zero in a fresh session.", "$ref": "#/$defs/tokens"}
+            }
+          }
+        },
+        "calls": {
+          "description": "The model calls, in order, as far as the event stream showed them.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["at", "model", "agent", "tokens"],
+            "properties": {
+              "at": {
+                "description": "When the call's first event arrived. RFC 3339, in UTC.",
+                "type": "string",
+                "pattern": "^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"
+              },
+              "model": {"description": "The model.", "$ref": "#/$defs/text"},
+              "agent": {"description": "Whether the agent itself or a subagent made the call.", "enum": ["main", "subagent"]},
+              "tokens": {"description": "The call's tokens.", "$ref": "#/$defs/tokens"}
+            }
+          }
+        },
+        "expected_hook_runs": {
+          "description": "How many times the hook should have run. A different count of coach_runs with the trigger hook is an integrity failure.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "coach_runs": {
+          "description": "Each run of the hook script, also when it ended without running coach, and each run of coach by the agent.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["trigger", "started_at", "duration_ms", "exit_code", "output"],
+            "properties": {
+              "trigger": {"description": "Whether the hook or the agent started it.", "enum": ["hook", "agent"]},
+              "started_at": {"description": "When it started. RFC 3339, in UTC.", "type": "string", "pattern": "^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"},
+              "duration_ms": {"description": "How long it took, in milliseconds.", "$ref": "#/$defs/count"},
+              "exit_code": {"description": "The exit code of the hook script, or of coach when the agent ran it.", "$ref": "#/$defs/count"},
+              "output": {"description": "The text the agent was shown.", "type": "string"}
+            }
+          }
+        }
+      }
+    }
+  }
+}
