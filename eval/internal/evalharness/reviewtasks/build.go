@@ -2,7 +2,9 @@ package reviewtasks
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -36,6 +38,28 @@ func (t Task) Build(ctx context.Context, dir string, variant Variant) error {
 		if err := repository.run("apply", "--whitespace=nowarn", patch); err != nil {
 			return fmt.Errorf("%s: %w", filepath.Base(patch), err)
 		}
+	}
+	return nil
+}
+
+// ErrDiffDoesNotApply is returned by BuildFrom for a diff that was not made from this task.
+var ErrDiffDoesNotApply = errors.New("the diff does not apply to the task")
+
+// BuildFrom writes the task's HEAD to dir and applies a diff of uncommitted changes to it, such as one that a raw
+// record holds.
+func (t Task) BuildFrom(ctx context.Context, dir, diff string) error {
+	if err := copyTree(filepath.Join(t.Dir, "tree"), dir); err != nil {
+		return err
+	}
+	repository := gitIn{ctx: ctx, dir: dir}
+	if err := repository.commitAll(); err != nil {
+		return err
+	}
+	if strings.TrimSpace(diff) == "" {
+		return nil
+	}
+	if err := repository.runWith(strings.NewReader(diff), "apply", "--whitespace=nowarn", "-"); err != nil {
+		return errors.Join(ErrDiffDoesNotApply, err)
 	}
 	return nil
 }
@@ -127,8 +151,11 @@ func (g gitIn) commitAll() error {
 	return os.WriteFile(exclude, []byte("node_modules/\n"), 0o644)
 }
 
-func (g gitIn) run(args ...string) error {
+func (g gitIn) run(args ...string) error { return g.runWith(nil, args...) }
+
+func (g gitIn) runWith(input io.Reader, args ...string) error {
 	command := exec.CommandContext(g.ctx, "git", args...)
+	command.Stdin = input
 	command.Dir = g.dir
 	date := "2026-12-01T09:00:00Z"
 	command.Env = []string{

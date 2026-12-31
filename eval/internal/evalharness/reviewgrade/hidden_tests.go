@@ -1,0 +1,118 @@
+package reviewgrade
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrecords"
+	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewtasks"
+)
+
+// brokenTest are the words with which Go and Node say that a test did not run because the code under it does not
+// build or import. Such a test has not seen the problem.
+var brokenTest = []string{
+	"[build failed]", "[setup failed]", "ERR_MODULE_NOT_FOUND", "does not provide an export named", "SyntaxError", "ERR_INVALID_TYPESCRIPT_SYNTAX",
+}
+
+// testRuns runs a task's tests on trees of one record.
+type testRuns struct {
+	task    reviewtasks.Task
+	sandbox Sandbox
+	planted string
+	scratch string
+}
+
+// passes says whether a command exits 0 at the root of a copy of the tree. Each command gets its own copy, so that
+// what one test writes cannot change what the next one sees.
+func (r testRuns) passes(ctx context.Context, tree, command string, hidden bool) (bool, string, reviewrecords.Measured[bool], error) {
+	unanswered := func(reason string, err error) (bool, string, reviewrecords.Measured[bool], error) {
+		return false, "", reviewrecords.Unknown[bool](reason), err
+	}
+	dir, err := os.MkdirTemp(r.scratch, "run-")
+	if err != nil {
+		return unanswered("", err)
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	if err := r.prepare(tree, dir, hidden); err != nil {
+		return unanswered("", err)
+	}
+	outcome, err := r.sandbox.Run(ctx, dir, command)
+	switch {
+	case ctx.Err() != nil:
+		return unanswered("", ctx.Err())
+	case errors.Is(err, context.DeadlineExceeded):
+		return unanswered("timed_out", nil)
+	case err != nil:
+		return unanswered("", fmt.Errorf("%s: %w", command, err))
+	case outcome.ExitCode != 0 && outcome.ExitCode != 1:
+		return unanswered("unexpected_exit", nil)
+	}
+	return outcome.ExitCode == 0, outcome.Output, reviewrecords.Known(outcome.ExitCode == 0), nil
+}
+
+// proves runs a hidden test that exits 1 when its problem is present.
+func (r testRuns) proves(ctx context.Context, tree, command string) (reviewrecords.Measured[bool], error) {
+	passed, output, answer, err := r.passes(ctx, tree, command, true)
+	if _, known := answer.Value(); err != nil || !known {
+		return answer, err
+	}
+	if !passed && slices.ContainsFunc(brokenTest, func(sign string) bool { return strings.Contains(output, sign) }) {
+		return reviewrecords.Unknown[bool]("proof_broken"), nil
+	}
+	return reviewrecords.Known(!passed), nil
+}
+
+// prepare copies a tree and gives it the task's own tests: a test that the agent changed is put back, and one that it
+// added is left out. The hidden tests are added only when asked for.
+func (r testRuns) prepare(tree, dir string, hidden bool) error {
+	if err := copyFiles(tree, dir, func(path string) bool { return !isTest(path) }); err != nil {
+		return err
+	}
+	if err := copyFiles(r.planted, dir, isTest); err != nil {
+		return err
+	}
+	if !hidden {
+		return nil
+	}
+	return r.task.AddHiddenTests(dir)
+}
+
+func isTest(path string) bool {
+	name := filepath.Base(path)
+	return strings.HasPrefix(path, "tests/") || strings.HasSuffix(name, "_test.go") || strings.Contains(name, ".test.") || strings.Contains(name, ".spec.")
+}
+
+// copyFiles copies the regular files that are wanted, by their path from the root, without Git's data. A symbolic link
+// is left out, because it could point outside the tree.
+func copyFiles(from, to string, wanted func(path string) bool) error {
+	return filepath.WalkDir(from, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		relative, err := filepath.Rel(from, path)
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() && entry.Name() == ".git" {
+			return filepath.SkipDir
+		}
+		if !entry.Type().IsRegular() || !wanted(filepath.ToSlash(relative)) {
+			return nil
+		}
+		target := filepath.Join(to, relative)
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			return err
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(target, data, 0o644)
+	})
+}
