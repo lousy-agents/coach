@@ -66,11 +66,6 @@
    "title": "Plant provable problems in uncommitted work in progress that the author agent finishes",
    "premises": [
     {
-     "premise": "The approved design's feature operators do not exist",
-     "verified": true,
-     "evidence": "grep of eval/internal at 17dfb60c finds none, though #782 is closed as completed"
-    },
-    {
      "premise": "Coach's --worktree review covers uncommitted work",
      "verified": true,
      "evidence": "docs/cli-codesignal.md, Agent self-review hook"
@@ -122,8 +117,8 @@
      "criteria_total": 5
     }
    ],
-   "score": 0.773,
-   "status": "supported"
+   "score": 0.743,
+   "status": "low_confidence"
   },
   {
    "id": "D3",
@@ -135,9 +130,9 @@
      "evidence": "measured: 2.5 to 4.0 s on generated programs; 49 and 81 s on this repository, machine busy"
     },
     {
-     "premise": "The generator produces valid programs in both languages today",
+     "premise": "The generator can produce checked programs in both languages",
      "verified": true,
-     "evidence": "TypeScript yes; Go only with --no-mutation, because the Gremlins pin is broken"
+     "evidence": "TypeScript works on main; Go works, mutation gate included, once Gremlins v0.6.0 is restored in eval/go.mod (tried in a scratch clone)"
     },
     {
      "premise": "Enough commits qualify in a typical repository",
@@ -182,12 +177,13 @@
   },
   {
    "id": "D4",
-   "title": "Match findings to problems by code, strict and lenient, and require both to agree",
+   "title": "Match findings to problems by code on place, with place and category as a required second check",
+   "changed_by_review": "Was: category part of the primary match. The hook's categories come from a table and always fit, which favoured Coach.",
    "premises": [
     {
-     "premise": "Every planted problem has a known file and function",
+     "premise": "Every planted problem has known sites, and no two share one",
      "verified": true,
-     "evidence": "by construction"
+     "evidence": "by construction, design section 5"
     },
     {
      "premise": "Coach's hook message gives rule, path and line",
@@ -200,9 +196,9 @@
      "evidence": "arXiv 2610.13668, 2603.11078"
     },
     {
-     "premise": "The strict match reaches 0.90 sensitivity and specificity on real reviews",
+     "premise": "The match reaches 0.90 sensitivity and specificity on real reviews",
      "verified": false,
-     "evidence": "needs real reviews; measured in the pilot, and the claim is withheld if it fails"
+     "evidence": "needs real reviews; the claim is withheld if it fails"
     }
    ],
    "first_score": 0.712,
@@ -217,6 +213,7 @@
     "arXiv 2611.26942 matches with an LLM judge (kappa 0.71 with experts)",
     "arXiv 2603.23448: matching by location ignores what the concern is"
    ],
+   "reversible_by": "Raw findings are kept; matching again needs no new trial",
    "requirements": [
     {
      "requirement": "Blind to the arm",
@@ -248,7 +245,9 @@
   },
   {
    "id": "D5",
-   "title": "Weight inside and outside problems equally, and report the break-even share",
+   "title": "Weight inside and outside problems equally, make inside-only a claim of its own, and report the break-even share",
+   "changed_by_review": "Added the inside-only claim, and the statement that the hook's combined gap rate cannot fall much below 0.50.",
+   "reversible_by": "Any other weight can be applied to the recorded inside and outside rates",
    "premises": [
     {
      "premise": "Coach reports structural patterns only",
@@ -297,7 +296,8 @@
   },
   {
    "id": "D6",
-   "title": "Three claims per experiment, with the hypothesis supported only when all three are",
+   "title": "The hypothesis needs speed, tokens and quality; a cost claim needs quality shown to be no worse",
+   "changed_by_review": "Was: cost claims without a quality condition, which the no-review arm would have won.",
    "premises": [
     {
      "premise": "The hypothesis joins speed, tokens and gaps with 'and'",
@@ -392,25 +392,27 @@
     {
      "option": "The study's prompt only",
      "criteria_chosen_at_least_equal": 4,
-     "criteria_total": 4
+     "criteria_total": 5
     },
     {
      "option": "/code-review only",
      "criteria_chosen_at_least_equal": 4,
-     "criteria_total": 4
+     "criteria_total": 5
     }
    ],
-   "score": 0.779,
-   "status": "supported"
+   "score": 0.739,
+   "status": "low_confidence"
   },
   {
    "id": "D8",
-   "title": "108 tasks with problems and 36 controls per language, revised once from the pilot",
+   "title": "124 tasks with problems and 40 controls per language, revised once from the pilot",
+   "changed_by_review": "Was 108 and 36: now sized for sixteen tests and for commits that share a repository.",
+   "reversible_by": "The pilot replaces it before the protocol is frozen",
    "premises": [
     {
-     "premise": "108 tasks detect 0.20 at the strictest Holm step with 90% power, at variance 0.25",
+     "premise": "124 tasks detect 0.20 at 0.05/16 with 90% power, at variance 0.25 and a design effect of 1.1",
      "verified": true,
-     "evidence": "computed: (2.87 + 1.28)^2 x 0.25 / 0.04"
+     "evidence": "computed: (2.955 + 1.282)^2 x 0.25 x 1.1 / 0.04"
     },
     {
      "premise": "The variance is at most 0.25",
@@ -418,7 +420,7 @@
      "evidence": "planning simulation gives about 0.15; the real one needs the pilot"
     },
     {
-     "premise": "The caps cover about 2,900 invocations",
+     "premise": "The caps cover about 3,300 invocations",
      "verified": false,
      "evidence": "the 15.15 record does not exist"
     }
@@ -440,12 +442,12 @@
    ],
    "alternatives": [
     {
-     "option": "Detect 0.15 with 192 tasks",
+     "option": "Detect 0.15 with about 220 tasks",
      "criteria_chosen_at_least_equal": 3,
      "criteria_total": 4
     },
     {
-     "option": "Detect 0.25 with 69 tasks",
+     "option": "Detect 0.25 with 79 tasks",
      "criteria_chosen_at_least_equal": 3,
      "criteria_total": 4
     }
@@ -658,6 +660,205 @@
     }
    ],
    "score": 0.867,
+   "status": "supported"
+  },
+  {
+   "id": "D13",
+   "title": "A gap is about what was reported; problems left has to agree before a quality claim is supported",
+   "changed_by_review": "Added: the outcome and its companion were not scored.",
+   "premises": [
+    {
+     "premise": "The directive defines a gap as a problem the review did not report",
+     "verified": true,
+     "evidence": "directive, Definitions"
+    },
+    {
+     "premise": "The hook accepts 'not applicable, because' as a complete answer, so a reported problem can stay",
+     "verified": true,
+     "evidence": "the hook script"
+    },
+    {
+     "premise": "Problems left are measured by code",
+     "verified": true,
+     "evidence": "design section 6"
+    }
+   ],
+   "sources_for": [
+    "directive: gap definition, and also measure problems left",
+    "arXiv 2603.23448 scores a review by whether the revised code passes tests"
+   ],
+   "sources_against": [],
+   "requirements": [
+    {
+     "requirement": "Gap as defined",
+     "met": true
+    },
+    {
+     "requirement": "Also measure problems left and false alarms",
+     "met": true
+    }
+   ],
+   "alternatives": [
+    {
+     "option": "Problems left as the primary outcome",
+     "criteria_chosen_at_least_equal": 3,
+     "criteria_total": 4
+    },
+    {
+     "option": "Reporting alone",
+     "criteria_chosen_at_least_equal": 4,
+     "criteria_total": 4
+    }
+   ],
+   "score": 0.883,
+   "status": "supported"
+  },
+  {
+   "id": "D14",
+   "title": "Smallest effects worth claiming: 25% less time or tokens, 0.10 fewer gaps",
+   "changed_by_review": "Added: the thresholds were not scored.",
+   "premises": [
+    {
+     "premise": "0.10 is the margin the approved minimum design uses for completion",
+     "verified": true,
+     "evidence": "approved design, section 5, MVD"
+    },
+    {
+     "premise": "A customer would act on 25% and on 0.10",
+     "verified": false,
+     "evidence": "no evidence found"
+    }
+   ],
+   "sources_for": [
+    "approved design section 5 (margin only)"
+   ],
+   "sources_against": [],
+   "reversible_by": "Estimates and intervals are always printed, so a reader can apply another threshold",
+   "requirements": [
+    {
+     "requirement": "Smallest effect worth claiming is set before the confirmatory runs",
+     "met": true
+    }
+   ],
+   "alternatives": [
+    {
+     "option": "Any significant difference",
+     "criteria_chosen_at_least_equal": 3,
+     "criteria_total": 4
+    },
+    {
+     "option": "50% and 0.20",
+     "criteria_chosen_at_least_equal": 3,
+     "criteria_total": 4
+    }
+   ],
+   "score": 0.642,
+   "status": "low_confidence"
+  },
+  {
+   "id": "D15",
+   "title": "Uncached tokens as the primary token metric, with the total including cached reads as a required second check",
+   "changed_by_review": "Added: the metric was not scored. Whole-session difference, cache gap and price-weighted total were added.",
+   "premises": [
+    {
+     "premise": "A continued session reads its history from cache; a fresh reviewer does not",
+     "verified": true,
+     "evidence": "https://code.claude.com/docs/en/prompt-caching, Resuming a session and Cache lifetime"
+    },
+    {
+     "premise": "Cached and uncached tokens are reported per request",
+     "verified": true,
+     "evidence": "https://code.claude.com/docs/en/agent-sdk/python, ModelUsage and usage"
+    },
+    {
+     "premise": "Counting uncached tokens alone favours Coach",
+     "verified": true,
+     "evidence": "follows from the first premise"
+    }
+   ],
+   "sources_for": [
+    "directive: report cached and uncached tokens separately"
+   ],
+   "sources_against": [],
+   "requirements": [
+    {
+     "requirement": "Cached and uncached reported separately",
+     "met": true
+    },
+    {
+     "requirement": "Everything the approach adds is counted",
+     "met": true
+    }
+   ],
+   "alternatives": [
+    {
+     "option": "The total only",
+     "criteria_chosen_at_least_equal": 4,
+     "criteria_total": 4
+    },
+    {
+     "option": "A price-weighted total",
+     "criteria_chosen_at_least_equal": 4,
+     "criteria_total": 4
+    }
+   ],
+   "score": 0.867,
+   "status": "supported"
+  },
+  {
+   "id": "D16",
+   "title": "Use only problem classes that a test or an independent detector can prove, split evenly",
+   "changed_by_review": "Added: the class list, the even split and the excluded rules were not stated.",
+   "premises": [
+    {
+     "premise": "No independent TypeScript complexity detector is verified",
+     "verified": true,
+     "evidence": "#800 is open"
+    },
+    {
+     "premise": "No mapped nesting detector exists",
+     "verified": true,
+     "evidence": "#797 is open"
+    },
+    {
+     "premise": "A check-then-act problem can be shown by a test in 20 runs of 20",
+     "verified": false,
+     "evidence": "not built yet; the class is dropped if it cannot"
+    },
+    {
+     "premise": "Independent layer, bypass and Go complexity checks exist",
+     "verified": true,
+     "evidence": "eval/internal/evaldetect: go_layers.go, ts_layers.go, layer_bypass.go, gocognit.go"
+    }
+   ],
+   "sources_for": [
+    "approved design section 4: only rules with a general detector are graded",
+    "directive: ground truth independent of Coach"
+   ],
+   "sources_against": [],
+   "requirements": [
+    {
+     "requirement": "Ground truth independent of Coach and the reviewers",
+     "met": true
+    },
+    {
+     "requirement": "Problems outside the rules included",
+     "met": true
+    }
+   ],
+   "alternatives": [
+    {
+     "option": "All twelve rules, by Coach's definitions",
+     "criteria_chosen_at_least_equal": 4,
+     "criteria_total": 5
+    },
+    {
+     "option": "Behavioural problems only",
+     "criteria_chosen_at_least_equal": 4,
+     "criteria_total": 5
+    }
+   ],
+   "score": 0.806,
    "status": "supported"
   }
  ]

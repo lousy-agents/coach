@@ -10,7 +10,7 @@ Checked at `main` = `17dfb60c` on 2026-12-31, in a Linux container with 4 proces
 | `eval-detection` | Exit 1, the same fixture | 11 of 12 rules covered; `structure.react_component_orchestration_density` is a known miss |
 | `eval-detection-selftest` | Exit 1: "the baseline is not green" | Blocked by the same fixture, so no mutation was tested |
 | `eval-generate -- --tuning --language typescript` | Exit 0, 12 programs | Works |
-| `eval-generate -- --tuning` (Go) | Exit 2 | `eval/go.mod` has Gremlins v0.10.2, but the code requires v0.6.0. Works with `--no-mutation`, which the held-out panel refuses |
+| `eval-generate -- --tuning` (Go) | Exit 2 | `eval/go.mod` has Gremlins v0.10.2, but the code requires v0.6.0. A dependency update moved it on 2026-12-01 (#1077). In a scratch clone with v0.6.0 restored, a program generates with its mutation gate. `--no-mutation` also works, but the held-out panel refuses it |
 | `eval-hook-health` | Exit 2 through the task, because Go generation fails. Run directly: 4 of 12 Go programs pass, 0 of 12 TypeScript | On the other 20 the hook reports an incomplete review: the policy sets `required_layer` and no route handler is recognised |
 | `eval-patterns -- --clone coach-self=<path>` | Exit 2 through the task: the argument does not reach the first command (mise 2026.9.5). Exit 0 run directly | Not needed by this study |
 | `eval-test` | Running when this was written; see the next revision | |
@@ -24,9 +24,10 @@ Scan time of `coach codesignal --worktree`: 2.5 to 3.8 s on 12 generated Go prog
 
 ## What exists and is reused
 
-- The Go and TypeScript program generators, their hidden tests and the follow-on request, which becomes the study's second request.
+- The Go and TypeScript program generators, their hidden tests and the follow-on slot, which becomes the study's second request.
 - The layer check for both languages, the Go bypass check, gocognit, and the grading-channel static check.
 - The TypeScript nonce reporter.
+- The follow-on's fields, tests and solution. Its request text does not exist: nothing renders any request yet.
 - The manifest row schema, the ledger with its locking, and the hook-health check.
 
 ## What is missing
@@ -48,11 +49,41 @@ Scan time of `coach codesignal --worktree`: 2.5 to 3.8 s on 12 generated Go prog
 | G13 | Raw record and ledger schemas with arms and cached tokens; the scan for private data | #791, partly |
 | G14 | The analysis script | Not in the approved design |
 | G15 | Scripted stand-in agents that prove the pipeline | Directive, step 4 |
+| G16 | A snapshot store with parent links, so that a rerun parent discards its descendants | Not in the approved design |
+| G17 | Dependencies and an image for each real repository, usable offline | The approved design has one image per language |
+| G18 | A renderer for the requests, and `docs/engineering-rules.md` in each task | #791, partly |
+| G19 | Settings, `PATH` and hook-count checks per process; the answer-key search before every arm | #792, once per sandbox |
+| G20 | Equal build caches in every arm, and the prompt-cache gap in the record | Not in the approved design |
 
 ## Changes that need the owner's eye
 
 - New `eval-review-*` tasks in `mise.toml` (approved design, section 9).
-- `.lousy-agents/coach.json`, `project.json` and ADR-007, if new packages get a ring. The slices below avoid it where they can by using the existing rings' packages.
-- `ledger_line.schema.json`: a new kind, `review_study`, with its own schema. `eval-trend` has to skip it.
+- `.lousy-agents/coach.json`, `project.json` and ADR-007 do not change, as long as new code goes in subdirectories of the existing eval packages. Rings match by path prefix, and `evalgen/antipatternfixtures` already does this.
+- `ledger_line.schema.json`: a new kind, `review_study`, with its own schema. `eval-trend` already reads only the kinds it lists, so it needs a regression test and no change.
 - `policy.go` in the generator: `required_layer` becomes optional. The generator version changes with it.
 - The Gremlins pin and the red fixture, which are repairs to existing files.
+- The study's host. It needs virtualisation and `sbx`, or the owner's agreement to the approved design's option (b).
+- The 15.15 record has to cover, besides the author sessions: the blind reviewer, the two labellers, and the effort level.
+
+## Build slices
+
+Each is one pull request of about 1,000 changed lines or fewer, acceptance tests first. None runs a model. The import fences set the layout: operators act on plain file trees in the generation ring, the matcher sits in the grading ring, and only `evalharness` combines them.
+
+| Slice | Done when | Acceptance tests | Packages | After |
+| --- | --- | --- | --- | --- |
+| **S1** Green baseline | R1 The four red model-free tasks exit 0. R2 A Gremlins version in `eval/go.mod` that differs from the pin fails a spec that names both. R3 `required_layer` is set only in Go programs with an HTTP handler, and all 24 tuning programs pass hook health | Hook health over 24 programs; pin mismatch; policy per entry kind | `eval/go.mod`, `eval/fixtures`, `evalgen`, `evalharness` | |
+| **S2** Inside problems, Go | R4 Each of the five classes plants one problem at declared sites. R5 Same seed, same bytes. R6 A class refuses a tree with no place for it | One planted and one clean tree per class, judged by the independent detector or a proof test | `evalgen/planted` | |
+| **S3** Outside problems, Go | R7 The same for the six outside classes, documented gaps included | As S2, by proof tests | `evalgen/planted` | S2 |
+| **S4** Planted problems, TypeScript | R8 The three inside and six outside classes | As S2 and S3 | `evalgen/planted` | S3 |
+| **S5** Generated tasks | R9 A task has a base commit, uncommitted work, two rendered requests, the rules document and a private answer key. R10 The class mix matches the protocol. R11 A proof that does not split clean from planted 20 of 20, after either request, rejects the task. R12 No byte of the key is in the task | Each rejection; leak search with a planted marker; class counts | `evalharness/reviewtasks` | S1, S4 |
+| **S6** Real-commit tasks | R13 The written filter chooses commits, and each rejection names its rule. R14 The commit's tests and the original bodies are not in the task or its dependencies. R15 At most three per repository | A small local repository with one commit per rule | `evalharness/reviewtasks` | S5 |
+| **S7** Records and ledger | R16 Raw records and `review_study` ledger lines validate. R17 A record with a token, address, account identifier or home path is held back. R18 `eval-trend` output does not change | One row per kind of private data; an old ledger with a new line | `evalharness/reviewrecords`, `ledger_line.schema.json` | |
+| **S8** Matching | R19 Both matches, over function, import and call sites. R20 The calibration set of at least 200, and its error rates. R21 The arm cannot be read from the matcher's input | Right, wrong-place, wrong-problem and unrelated findings; two findings on one problem | `evalgrade/findingmatch` | |
+| **S9** Grading | R22 The final tree is graded offline for problems left, completion and new problems. R23 A tree that reaches for the network or the grading channel is flagged | Clean, planted, fixed and tampered trees; needs Docker | `evalgrade`, `evalharness/reviewgrade` | S5 |
+| **S10** Runner | R24 It refuses, with exit 2, without the 15.15 record or with an API key present. R25 Tokens by kind are summed per request, subagents included, also after a kill, and reconciled. R26 Every hook run is timed, with its message | A scripted stand-in for the CLI that replays event streams, with a resumed, a killed and a mismatched one | `evalharness/reviewrun` | S7 |
+| **S11** Blocks | R27 The seven arms start from the right snapshot, with their own settings and `PATH`. R28 A blind reviewer's process has no Coach, hook or policy file. R29 A killed block resumes without repeating a finished arm, and a rerun parent discards its descendants. R30 The order comes from the seed | Stand-in agents that record what they can see; a kill at each step | `evalharness/reviewrun` | S10, S5 |
+| **S12** Analysis | R31 Every number comes from the raw records, byte for byte the same twice. R32 Each verdict and label is reachable, and `none` cannot win a cost claim. R33 It fails if a trial started before the protocol was posted | Constructed records with known answers, one per verdict; published worked examples for the intervals | `evalharness/reviewanalysis` | S7 |
+| **S13** Whole pipeline, no model | R34 A perfect, an empty and a wrong review score 0, 1 and 1 on the gap rate, in both languages and both task kinds. R35 `mise` tasks exist and the workflow guard covers them | End to end with stand-ins | `evalharness`, `mise.toml` | S6, S8, S9, S11, S12 |
+| **S14** Sandbox gates | R36 The approved design's fifteen gates, and three more: a copied session continues in a new sandbox, no snapshot holds a credential, and the reviewer sees a new untracked file | Marker tests on the owner's host. The gates that call a model wait for 15.15 | `evalharness/reviewsandbox` | S11 |
+
+S1, S2, S7 and S8 can start together. S1 changes the generator's policy and S2 adds a subdirectory, so they do not touch the same files.

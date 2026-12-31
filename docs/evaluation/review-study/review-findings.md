@@ -1,0 +1,40 @@
+# What the two design reviews changed
+
+Two reviews of the design as committed in `9991bcbb`, on 2026-12-31: `system-design-expert` on the harness, and a fresh general-purpose agent on fairness. Neither saw the other's findings. They reviewed the design only; no agent trial ran.
+
+## Fairness
+
+| Finding | Leans towards | Decision |
+| --- | --- | --- |
+| The hook's combined gap rate cannot fall much below 0.50, so the mix nearly decides A | Blind review | Accepted. The arithmetic is stated in section 9, and inside-only is a claim of its own. The combined claim stays, because the hypothesis is about all gaps |
+| Doing nothing would win the speed and token claims | Coach | Accepted. A cost claim now needs quality shown to be no worse. The cost-only fallback can no longer support a claim |
+| A win in B may come from the second look | Coach | Accepted. Findings are marked as Coach's or not, `self_review` is never dropped, and credit needs `coach_tool` to beat it |
+| The rules document left out two inside classes, and "leave style alone" could silence them | Coach | Accepted. All five expectations are stated; the instruction is now "ignore formatting and naming only" |
+| Category matching always fits the hook, and the allowed error equalled the effect | Coach | Accepted. Place is primary, call sites and import lines count, and the verdict has to survive a correction for error |
+| Naming a problem counts even if it is not fixed | Coach | Accepted in part. The directive defines a gap by reporting, so that stays; fewer problems left is now also required |
+| The reviewer is chosen on recall, from a small pilot | Mixed | Accepted in part. The rule stays; both candidates' results and cost are printed, and `/code-review` is pinned |
+| Some of the hook's costs are missed | Coach | Accepted. Whole-session difference, build cache and prompt-cache rules added |
+| The class mix is unspecified, and the pilot could change it | Either | Accepted. Even split, fixed before the pilot; the left-out rules are listed |
+| "Refuted" can hide a real but small saving | Mixed | Accepted. Refuted now carries one of three labels; Bonferroni intervals replace Holm; the size allows for shared repositories |
+| The policy file names Coach to the reviewer | Unclear | Accepted. It is removed from the reviewer's copy |
+| Four decisions were not logged, and D2, D3 and D7 were scored generously | | Accepted. D13 to D16 added. D2 and D7 are now low confidence. D3 stays supported, because Go generation was shown to work with the pin restored |
+
+## Harness
+
+| Finding | Decision |
+| --- | --- |
+| Real-commit tasks could contain their own answer key | Accepted: tests removed, dependency search, key search before every arm |
+| Tests for request 1 fail after request 2 | Accepted: graded with the second request's tests; proofs checked on both trees |
+| Token totals are lost when a process is killed | Accepted: summed per request, with the CLI total as a cross-check |
+| Prompt-cache expiry can load one arm with its whole history | Accepted: lifetime pinned, gap recorded, flagged blocks shown apart |
+| The hook could fire in the reviewer's process | Accepted: settings per process, with an expected hook count |
+| `/code-review` skips untracked files and hides findings | Accepted: explicit target, flags and a probe |
+| Rerunning a parent can mix sessions in one block | Accepted: snapshots with parent links |
+| Usage-limit handling differed from the approved design | Accepted: now the same |
+| The isolation host is undecided, and copying could copy a credential | Accepted: the owner names the host; a fixed list of files is copied |
+| The import fences block operators that call detectors | Accepted: placement stated in `harness-gaps.md` |
+| Copies may start with cold build caches | Accepted |
+| Two hook runs make a gap ambiguous | Accepted: defined over both runs |
+| The privacy scan could stop the study | Accepted: one record is held back instead |
+| `eval-trend` needs no change | Accepted |
+

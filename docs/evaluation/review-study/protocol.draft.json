@@ -4,59 +4,211 @@
   "protocol_id": "coach-vs-blind-review",
   "design_ref": "docs/evaluation/review-study/design.md",
   "experiments": {
-    "A1": { "language": "go", "treatment": "coach_hook", "comparator": "blind" },
-    "A2": { "language": "typescript", "treatment": "coach_hook", "comparator": "blind" },
-    "B1": { "language": "go", "treatment": "coach_tool", "comparator": "blind" },
-    "B2": { "language": "typescript", "treatment": "coach_tool", "comparator": "blind" }
+    "A1": {
+      "language": "go",
+      "treatment": "coach_hook",
+      "comparator": "blind"
+    },
+    "A2": {
+      "language": "typescript",
+      "treatment": "coach_hook",
+      "comparator": "blind"
+    },
+    "B1": {
+      "language": "go",
+      "treatment": "coach_tool",
+      "comparator": "blind"
+    },
+    "B2": {
+      "language": "typescript",
+      "treatment": "coach_tool",
+      "comparator": "blind"
+    }
   },
-  "arms": ["none", "blind", "coach_hook", "coach_hook_then_blind", "coach_tool", "coach_tool_then_blind", "self_review"],
+  "arms": [
+    "none",
+    "blind",
+    "coach_hook",
+    "coach_hook_then_blind",
+    "coach_tool",
+    "coach_tool_then_blind",
+    "self_review"
+  ],
   "claims": {
-    "speed": { "metric": "added_wall_seconds", "estimator": "ratio_of_means", "smallest_effect": 0.75 },
-    "tokens": { "metric": "added_uncached_tokens", "must_also_hold_on": "added_total_tokens", "estimator": "ratio_of_means", "smallest_effect": 0.75 },
-    "quality": { "metric": "gap_rate", "weights": { "inside": 0.5, "outside": 0.5 }, "estimator": "paired_difference", "smallest_effect": -0.10, "must_also_hold_on": "lenient_match" }
+    "speed": {
+      "metric": "added_wall_seconds",
+      "estimator": "ratio_of_means",
+      "smallest_effect": 0.75,
+      "requires": "interval for quality_all rules out a gap rate more than equal_quality_margin higher than blind",
+      "must_agree_with": [
+        "whole_session_difference"
+      ]
+    },
+    "tokens": {
+      "metric": "added_uncached_tokens",
+      "estimator": "ratio_of_means",
+      "smallest_effect": 0.75,
+      "requires": "interval for quality_all rules out a gap rate more than equal_quality_margin higher than blind",
+      "must_agree_with": [
+        "whole_session_difference",
+        "added_total_tokens"
+      ]
+    },
+    "quality_all": {
+      "metric": "gap_rate",
+      "weights": {
+        "inside": 0.5,
+        "outside": 0.5
+      },
+      "estimator": "paired_difference",
+      "smallest_effect": -0.1,
+      "requires": [
+        "same verdict on place_and_category match",
+        "same verdict after correcting for matcher error",
+        "problems_left lower than blind by estimate"
+      ]
+    },
+    "quality_inside": {
+      "metric": "gap_rate",
+      "weights": {
+        "inside": 1.0,
+        "outside": 0.0
+      },
+      "estimator": "paired_difference",
+      "smallest_effect": -0.1,
+      "requires": [
+        "same verdict on place_and_category match",
+        "same verdict after correcting for matcher error",
+        "problems_left lower than blind by estimate"
+      ]
+    }
   },
-  "equal_quality_margin": 0.10,
+  "equal_quality_margin": 0.1,
   "verdicts": {
-    "supported": "adjusted interval excludes no difference in Coach's favour, and the estimate reaches the smallest effect",
-    "refuted": "adjusted interval excludes the smallest effect",
+    "supported": "interval excludes no difference in Coach's favour, the estimate reaches the smallest effect, and the claim's requires hold",
+    "refuted": "interval excludes the smallest effect; labelled worse, no better, or better by less than matters",
     "inconclusive": "neither",
-    "hypothesis": "supported if all three claims are supported; refuted if any is refuted; otherwise inconclusive"
+    "hypothesis": "supported if speed, tokens and quality_all are; refuted if any of them is refuted; otherwise inconclusive",
+    "credit_in_B": "credited to Coach only if coach_tool has a lower gap rate than self_review, 95% interval excluding zero"
   },
   "alpha_two_sided": 0.05,
-  "multiplicity": "holm over 12 tests",
+  "multiplicity": "bonferroni over 16 tests, intervals at 1 - 0.05/16",
   "unit": "task",
   "cluster": "generated program or real repository",
-  "intervals": { "quality": "cluster-robust t, df = clusters - 2", "cost": "fieller, cluster-robust" },
+  "intervals": {
+    "quality": "cluster-robust t, df = clusters - 2",
+    "cost": "fieller, cluster-robust"
+  },
   "sample": {
-    "tasks_with_problems_per_language": 108,
-    "control_tasks_per_language": 36,
+    "tasks_with_problems_per_language": 124,
+    "control_tasks_per_language": 40,
     "generated_share": 0.5,
     "max_commits_per_repository": 3,
-    "planned_gap_difference": 0.20,
+    "planned_gap_difference": 0.2,
     "planned_variance": 0.25,
     "power": 0.9,
-    "final_from": "pilot"
+    "final_from": "pilot",
+    "design_effect": 1.1
   },
   "matching": {
-    "primary": "strict",
-    "strict_line_margin": 3,
-    "categories": ["correctness", "error_handling", "concurrency", "security", "resource", "api_contract", "state", "architecture", "complexity", "tests", "other"],
+    "primary": "place",
+    "categories": [
+      "correctness",
+      "error_handling",
+      "concurrency",
+      "security",
+      "resource",
+      "api_contract",
+      "state",
+      "architecture",
+      "complexity",
+      "tests",
+      "other"
+    ],
     "constructed_calibration_min": 200,
-    "labelled_sample": 150,
-    "min_lower_bound_sensitivity_specificity": 0.90,
-    "max_difference_between_arms": 0.10
+    "labelled_sample": {
+      "blind": 150,
+      "coach_tool": 150
+    },
+    "min_lower_bound_sensitivity_specificity": 0.9,
+    "second": "place_and_category"
   },
-  "fallback_order": ["drop self_review", "drop coach_hook_then_blind", "detectable gap difference 0.25", "cost claims only"],
+  "fallback_order": [
+    "drop coach_hook_then_blind",
+    "detectable gap difference 0.25: 79 + 25 blocks per language",
+    "32 blocks per language, estimates only, no claim can be supported"
+  ],
   "stopping_rule": "fixed number of blocks; no look at results by arm before the last block",
-  "exclusions": ["usage_limit_wait_removed_from_time_and_listed", "harness_error_rerun_once", "arm_without_result_drops_block_from_that_comparison_and_is_listed"],
-  "pilot": { "blocks_per_language": 12, "tasks": "tuning only", "excluded_from_confirmatory": true },
+  "exclusions": [
+    "usage_limit_arm_discarded_and_rerun_from_parent_snapshot_and_listed",
+    "harness_error_rerun_once",
+    "arm_without_result_drops_block_from_that_comparison_and_is_listed"
+  ],
+  "pilot": {
+    "blocks_per_language": 12,
+    "tasks": "tuning only",
+    "excluded_from_confirmatory": true
+  },
   "pins": {
-    "coach": { "version": "v0.18.0", "commit": "9a40f8a9709b97ad9628e46ae990cad3a827191c", "binary_sha256": null },
+    "coach": {
+      "version": "v0.18.0",
+      "commit": "9a40f8a9709b97ad9628e46ae990cad3a827191c",
+      "binary_sha256": null
+    },
     "hook_script_sha256": null,
     "typescript": "7.0.2",
-    "cli_version": null, "model": null, "effort": null, "images": {}, "prompts_sha256": {}, "generator_version": null, "detectors": {}, "real_repositories_sha256": null
+    "cli_version": null,
+    "model": null,
+    "effort": null,
+    "images": {},
+    "prompts_sha256": {},
+    "generator_version": null,
+    "detectors": {},
+    "real_repositories_sha256": null,
+    "code_review_args": [
+      "--include-nits",
+      "--include-pre-existing",
+      "--max-findings",
+      "all"
+    ]
   },
   "caps_ref": "eval/protocol/decisions/15.15.json",
-  "seeds": { "order": null, "tasks_sha256": null },
-  "deviations": []
+  "seeds": {
+    "order": null,
+    "tasks_sha256": null
+  },
+  "deviations": [],
+  "reachability": {
+    "interval_half_width": 0.14,
+    "hook_gap_rate_floor": 0.5,
+    "supported_in_A_needs_blind_gap_rate_at_least": 0.64,
+    "refuted_in_A_when_blind_gap_rate_below": 0.46
+  },
+  "problem_classes": {
+    "inside": {
+      "go": [
+        "forbidden_import",
+        "skipped_layer",
+        "cognitive_complexity",
+        "parameter_mutation",
+        "check_then_act"
+      ],
+      "typescript": [
+        "forbidden_import",
+        "parameter_mutation",
+        "check_then_act"
+      ]
+    },
+    "outside": [
+      "wrong_boundary_condition_or_argument",
+      "dropped_error",
+      "missing_validation_or_permission",
+      "shared_state_or_missing_await",
+      "unreleased_resource",
+      "documented_gap"
+    ],
+    "real_commits_inside": "file-local classes only",
+    "allocation": "even within language and task kind; counts filled in before the pilot",
+    "counts": null
+  }
 }
