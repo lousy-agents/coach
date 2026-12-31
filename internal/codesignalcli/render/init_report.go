@@ -3,7 +3,6 @@ package render
 import (
 	"encoding/json"
 	"io"
-	"slices"
 	"strings"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
@@ -130,24 +129,6 @@ func requiredLayerTurnOn(outcome policyproposal.Outcome) string {
 
 func initPairsOf(pairs policyproposal.Pairs) initPairs {
 	return initPairs{Count: pairs.Count, Sample: append([][2]string{}, pairs.Sample...)}
-}
-
-func initFindings(verification *policyproposal.Verification) []initFinding {
-	findings := []initFinding{}
-	if verification == nil {
-		return findings
-	}
-	for _, finding := range verification.Findings {
-		findings = append(findings, initFinding(finding))
-	}
-	return findings
-}
-
-func initVerificationOf(verification *policyproposal.Verification) *initVerification {
-	if verification == nil {
-		return nil
-	}
-	return &initVerification{Complete: verification.Complete, Causes: append([]string{}, slices.Clone(verification.Causes)...)}
 }
 
 func optional(value string) *string {

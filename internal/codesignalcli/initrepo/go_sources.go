@@ -42,8 +42,7 @@ func (r *Repository) GoSources() (policyproposal.Sources, error) {
 	if err != nil {
 		return policyproposal.Sources{}, fmt.Errorf("reading Go imports: %w", err)
 	}
-	files := ownSources(model)
-	markMainPackages(snapshot, files)
+	files := withMainPackages(snapshot, ownSources(model))
 	return policyproposal.Sources{Files: files, Roots: discovered.Roots, HasTypeScript: typeScript, Unread: unread(model.Coverage)}, nil
 }
 

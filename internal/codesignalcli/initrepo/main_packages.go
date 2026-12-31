@@ -4,16 +4,19 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"slices"
 
 	"github.com/lousy-agents/coach/internal/policyproposal"
 )
 
-// markMainPackages sets Main on each file whose package clause says main. A file whose clause cannot be read is left
-// unmarked, so that no rule is called compiler-enforced on its account.
-func markMainPackages(snapshot fs.FS, files []policyproposal.File) {
-	for i := range files {
-		files[i].Main = declaresMain(snapshot, files[i].Path)
+// withMainPackages returns the files with Main set where the package clause says main. A file whose clause cannot be
+// read is left unmarked, so that no rule is called compiler-enforced on its account.
+func withMainPackages(snapshot fs.FS, files []policyproposal.File) []policyproposal.File {
+	marked := slices.Clone(files)
+	for i := range marked {
+		marked[i].Main = declaresMain(snapshot, marked[i].Path)
 	}
+	return marked
 }
 
 func declaresMain(snapshot fs.FS, file string) bool {

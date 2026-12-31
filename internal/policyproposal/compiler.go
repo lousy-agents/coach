@@ -43,15 +43,9 @@ func (g packageGraph) rejectedByCompiler(from, to string) bool {
 }
 
 func (g packageGraph) reachesAll(start string, targets []string) bool {
-	reached := map[string]bool{}
-	queue := []string{start}
-	for i := 0; i < len(queue); i++ {
-		for _, next := range g.imports[queue[i]] {
-			if !reached[next] {
-				reached[next] = true
-				queue = append(queue, next)
-			}
-		}
+	walk := reachWalk{reached: map[string]bool{}, queue: []string{start}}
+	for i := 0; i < len(walk.queue); i++ {
+		walk.visit(g.imports[walk.queue[i]])
 	}
-	return !slices.ContainsFunc(targets, func(target string) bool { return !reached[target] })
+	return !slices.ContainsFunc(targets, func(target string) bool { return !walk.reached[target] })
 }
