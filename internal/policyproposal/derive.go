@@ -5,10 +5,11 @@ import (
 	"slices"
 )
 
-// Derive proposes "A must not import B" for every pair of units where B reaches A through imports and A does not reach
-// B. The result depends on the set of files and their imports, not on the order either is given in.
+// Derive proposes "A must not import B" for every pair of units where B reaches A through units and A does not reach B
+// through any code. The result depends on the set of files and their imports, not on the order either is given in.
 func Derive(files []File) Proposal {
-	d := newDerivation(buildUnitGraph(files))
+	units := buildUnitGraph(files)
+	d := newDerivation(units, buildCodeGraph(files, units))
 	for i, a := range d.graph.units {
 		for _, b := range d.graph.units[i+1:] {
 			d.judge(a, b)
@@ -20,15 +21,17 @@ func Derive(files []File) Proposal {
 type derivation struct {
 	graph    unitGraph
 	chains   map[string]map[string][]string
+	uses     map[string]map[string]bool
 	names    map[string]string
 	named    map[string]bool
 	proposal Proposal
 }
 
-func newDerivation(graph unitGraph) *derivation {
-	d := &derivation{graph: graph, chains: map[string]map[string][]string{}, names: layerNamesFor(graph.units), named: map[string]bool{}}
+func newDerivation(graph unitGraph, code codeGraph) *derivation {
+	d := &derivation{graph: graph, chains: map[string]map[string][]string{}, uses: map[string]map[string]bool{}, names: layerNamesFor(graph.units), named: map[string]bool{}}
 	for _, unit := range graph.units {
 		d.chains[unit] = graph.shortestChainsFrom(unit)
+		d.uses[unit] = code.reachedFrom(unit)
 	}
 	return d
 }
@@ -36,7 +39,7 @@ func newDerivation(graph unitGraph) *derivation {
 func (d *derivation) judge(a, b string) {
 	aReachesB, bReachesA := d.chains[a][b] != nil, d.chains[b][a] != nil
 	switch {
-	case aReachesB && bReachesA:
+	case d.uses[a][b] && d.uses[b][a]:
 		d.proposal.Cycles.add(a, b)
 	case bReachesA:
 		d.forbid(a, b)
