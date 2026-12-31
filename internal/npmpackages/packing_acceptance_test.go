@@ -78,7 +78,7 @@ var _ = Describe("packing a release for npm", func() {
 			"repository":           map[string]any{"type": "git", "url": "git+https://github.com/lousy-agents/coach.git"},
 			"bin":                  map[string]any{"coach": "bin/coach.js"},
 			"files":                []any{"bin"},
-			"engines":              map[string]any{"node": ">=20"},
+			"engines":              map[string]any{"node": ">=24"},
 			"optionalDependencies": pins,
 			"publishConfig":        map[string]any{"access": "public"},
 		}))

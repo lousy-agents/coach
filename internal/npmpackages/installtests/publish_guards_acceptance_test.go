@@ -142,7 +142,7 @@ var _ = Describe("the install tests' list of cases", func() {
 		output, exitCode := runInstallTests(nil, "--packages", packagesOf(testVersion), "--suite", "full", "--pnpm", "pnpm", "--bun", "bun")
 
 		Expect(exitCode).To(Equal(1))
-		Expect(output).To(ContainSubstring("missing or wrong: --mise, --node20, --fixture, --findings"))
+		Expect(output).To(ContainSubstring("missing or wrong: --mise, --lowest-node, --fixture, --findings"))
 	})
 
 	It("fails when a package of the set is missing", func() {
