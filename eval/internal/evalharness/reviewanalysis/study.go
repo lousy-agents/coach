@@ -14,7 +14,13 @@ type Result struct {
 	Milliseconds   *float64
 	UncachedTokens *float64
 	TotalTokens    *float64
+	Tokens         *Tokens
 	Problems       []Problem
+	Findings       Findings
+	Completed      *bool
+	NothingBroken  *bool
+	// Exit is how the arm's last step ended, in the words of the raw record.
+	Exit string
 }
 
 // Problem is one planted problem as one arm left it. AtReview says whether it was still there when the review started.
