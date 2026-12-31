@@ -92,8 +92,8 @@ func TestMissingCompilerGuidance(t *testing.T) {
 		reason   manifestReason
 		want     string
 	}{
-		{"a broken install names what was found", "^5.4.0", "7.0.2", manifestUndeclared, "Coach analyses with TypeScript 7.0.2. This project declares ^5.4.0 (installed 7.0.2, which cannot be used). To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\n" + unsupportedGlobalPin},
-		{"no install says none installed", "^5.4.0", "", manifestUndeclared, "Coach analyses with TypeScript 7.0.2. This project declares ^5.4.0 (no TypeScript installed). To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\n" + unsupportedGlobalPin},
+		{"a broken install names what was found", "^5.4.0", "7.0.2", manifestUndeclared, "Coach analyses with TypeScript 7.0.2. This project declares ^5.4.0 (installed 7.0.2, which cannot be used). To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\n" + unsupportedGlobalPin("7.0.2")},
+		{"no install says none installed", "^5.4.0", "", manifestUndeclared, "Coach analyses with TypeScript 7.0.2. This project declares ^5.4.0 (no TypeScript installed). To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\n" + unsupportedGlobalPin("7.0.2")},
 		{"an undeclared project takes the variant", "", "", manifestUndeclared, undeclaredTypescriptGuidance(manifestUndeclared)},
 		{"an unreadable package.json is said to be unreadable", "", "", manifestUnreadable, undeclaredTypescriptGuidance(manifestUnreadable)},
 		{"an absent package.json is said to be absent", "", "", manifestAbsent, undeclaredTypescriptGuidance(manifestAbsent)},
