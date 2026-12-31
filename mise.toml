@@ -240,9 +240,10 @@ description = "Run the GoReleaser snapshot foreign-repository TypeScript scan (A
 depends = ["js-install"]
 run = "go test -race -tags foreignclone ./cmd/coach/... -run Acceptance -ginkgo.focus='GoReleaser snapshot foreign-repository' -ginkgo.fail-on-empty"
 
+# With COACH_NPM_FIREWALL set to any value, as in CI, js-install and npm-install-tools run npm behind Socket Firewall (sfw).
 [tasks.js-install]
 description = "Install js/semantics dev dependencies (scripts skipped; js-build compiles explicitly)"
-run = "npm ci --ignore-scripts"
+run = "{% if env.COACH_NPM_FIREWALL is defined %}sfw {% endif %}npm ci --ignore-scripts"
 dir = "js/semantics"
 
 [tasks.scaffolds-check]
@@ -311,7 +312,7 @@ env = { COACH_NPM_PACKAGES_ACCEPTANCE = "1" }
 [tasks.npm-install-tools]
 description = "Install the local registry and package managers of the npm install tests, from their lock file and without install scripts"
 dir = "internal/npmpackages/installtests/tools"
-run = "npm ci --ignore-scripts --no-audit --no-fund"
+run = "{% if env.COACH_NPM_FIREWALL is defined %}sfw {% endif %}npm ci --ignore-scripts --no-audit --no-fund"
 
 [tasks.npm-install-guards-acceptance]
 description = "Prove that the npm install tests can publish only to a registry on this machine"

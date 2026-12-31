@@ -168,16 +168,40 @@ jobs:
         env:
           COACH_REQUIRE_REAL_MISE: "1"
 
+  # Socket Firewall sits in front of every `npm ci` that installs from the public
+  # registry: in this job, the sidecar and ts-project-backend jobs, and
+  # npm-test-packages. COACH_NPM_FIREWALL makes the install tasks in mise.toml
+  # run `sfw npm ci`, which refuses a package Socket confirmed as malware. The
+  # action's commit fixes the sfw version and its checksum. An outage at Socket
+  # can fail the install or let it through unchecked: docs/development/validation-and-ci.md.
+  #
+  # shims stays off: mise puts its own npm first on PATH, so a shim would be
+  # passed over. job-summary stays none: with a summary on, sfw 1.16.1 drops its
+  # warnings about suspected malware instead of printing them in the log.
+  #
+  # npm-install and npm-install-alpine need no firewall: they install the lock
+  # file that npm-test-packages has just put through it. No job in release.yml
+  # installs a third-party npm package, so none there has the firewall.
   js-verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      COACH_NPM_FIREWALL: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
         with:
           version: "2026.12.23"
           experimental: true
+
+      - uses: SocketDev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6 # v1.4.0
+        with:
+          mode: firewall-free
+          shims: false
+          job-summary: none
 
       - name: js-ci
         run: mise run js-ci
@@ -186,13 +210,23 @@ jobs:
   projectmodel-sidecar:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      COACH_NPM_FIREWALL: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
         with:
           version: "2026.12.23"
           experimental: true
+
+      - uses: SocketDev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6 # v1.4.0
+        with:
+          mode: firewall-free
+          shims: false
+          job-summary: none
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -217,17 +251,27 @@ jobs:
   ts-project-backend:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      COACH_NPM_FIREWALL: "1"
     strategy:
       fail-fast: false
       matrix:
         shard: [layer-a, layer-b, project, rest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
         with:
           version: "2026.12.23"
           experimental: true
+
+      - uses: SocketDev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6 # v1.4.0
+        with:
+          mode: firewall-free
+          shims: false
+          job-summary: none
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -270,12 +314,16 @@ jobs:
     if: needs.plan.outputs.slow == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      COACH_NPM_FIREWALL: "1"
     strategy:
       fail-fast: false
       matrix:
         shard: [layer-a, layer-b, project, rest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: pin Node 26 for this job only
         run: printf '[tools]\nnode = "26.15.1"\n' > mise.local.toml
@@ -284,6 +332,12 @@ jobs:
         with:
           version: "2026.12.23"
           experimental: true
+
+      - uses: SocketDev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6 # v1.4.0
+        with:
+          mode: firewall-free
+          shims: false
+          job-summary: none
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -561,6 +615,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
+      COACH_NPM_FIREWALL: "1"
       GOTOOLCHAIN: local
       MISE_AUTO_INSTALL: "false"
     steps:
@@ -573,6 +628,12 @@ jobs:
           version: "2026.12.23"
           install_args: go node
           experimental: true
+
+      - uses: SocketDev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6 # v1.4.0
+        with:
+          mode: firewall-free
+          shims: false
+          job-summary: none
 
       # Restores only: other jobs read the same cache, and must not get one
       # that a job wrote after it ran the registry's 250 npm packages.
