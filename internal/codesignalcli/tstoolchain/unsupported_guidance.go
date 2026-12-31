@@ -90,8 +90,7 @@ func DeclarationExcludesSupportedTypescript(declared string) bool {
 	if err != nil {
 		return false
 	}
-	version, err := semver.NewVersion(TargetTypescriptVersion(declared))
-	return err == nil && !constraint.Check(version)
+	return !admits(constraint, TargetTypescriptVersion(declared))
 }
 
 // CarriesUnsupportedGuidance is whether a readiness compiler check carries the unsupported-TypeScript wording: a version

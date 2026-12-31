@@ -30,14 +30,21 @@ func SupportedTypescriptPhrase() string {
 // TargetTypescriptVersion is the one version Coach tells a project to use: the newest supported version its declared
 // range admits, or the newest supported version when the range admits none, cannot be read or is absent.
 func TargetTypescriptVersion(declared string) string {
-	if constraint, err := semver.NewConstraint(declared); err == nil {
-		for _, supported := range slices.Backward(SupportedTypescriptVersions) {
-			if version, err := semver.NewVersion(supported); err == nil && constraint.Check(version) {
-				return supported
-			}
+	constraint, err := semver.NewConstraint(declared)
+	if err != nil {
+		return NewestSupportedTypescriptVersion()
+	}
+	for _, supported := range slices.Backward(SupportedTypescriptVersions) {
+		if admits(constraint, supported) {
+			return supported
 		}
 	}
 	return NewestSupportedTypescriptVersion()
+}
+
+func admits(constraint *semver.Constraints, version string) bool {
+	parsed, err := semver.NewVersion(version)
+	return err == nil && constraint.Check(parsed)
 }
 
 func IsSupportedTypescriptVersion(version string) bool {

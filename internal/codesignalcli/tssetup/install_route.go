@@ -1,6 +1,7 @@
 package tssetup
 
 import (
+	"cmp"
 	"strings"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
@@ -85,10 +86,7 @@ func MiseNotInstalled(withheld []WithheldChoice) bool {
 // MiseRoute is the numbered route for a project whose declaration cannot supply the supported TypeScript, when mise is not
 // installed: install and activate it, pin the compiler, rerun the scan. Each step is one thing a person types or does.
 func MiseRoute(checks projectreadiness.Checks, rerun string) string {
-	version := checks.Compiler.ExpectedVersion
-	if version == "" {
-		version = tstoolchain.NewestSupportedTypescriptVersion()
-	}
+	version := cmp.Or(checks.Compiler.ExpectedVersion, tstoolchain.NewestSupportedTypescriptVersion())
 	return "coach codesignal: the TypeScript project analysis did not run. " + declarationClause(checks.Compiler) + ", and mise is not installed.\n1) Install and activate mise: https://mise.jdx.dev/getting-started.html\n2) Pin TypeScript " + version + " in your global mise config. That changes tsc for every directory without its own mise pin, including this one. Coach changes no files in this project. Undo with mise unuse -g npm:typescript. Run:\n   mise use -g npm:typescript@" + version + "\n3) Rerun in this directory: " + rerun
 }
 
