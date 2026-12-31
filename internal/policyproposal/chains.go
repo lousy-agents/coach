@@ -7,15 +7,15 @@ import "slices"
 func (g unitGraph) shortestChainsFrom(start string) map[string][]string {
 	chains := map[string][]string{}
 	queue := [][]string{{start}}
-	for len(queue) > 0 {
-		for _, longer := range g.oneStepBeyond(queue[0]) {
+	for i := 0; i < len(queue); i++ {
+		for _, longer := range g.oneStepBeyond(queue[i]) {
 			end := longer[len(longer)-1]
-			if end != start && chains[end] == nil {
-				chains[end] = longer
-				queue = append(queue, longer)
+			if end == start || chains[end] != nil {
+				continue
 			}
+			chains[end] = longer
+			queue = append(queue, longer)
 		}
-		queue = queue[1:]
 	}
 	return chains
 }
