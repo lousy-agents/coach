@@ -51,8 +51,7 @@ func discoverGoProject(snapshot fs.FS, budgets GoBudgets) *goProjectDiscovery {
 		if err != nil {
 			return d.handleWalkError(p)
 		}
-		d.walked++
-		if budgets.MaxWalkEntries > 0 && d.walked > budgets.MaxWalkEntries {
+		if d.overWalk(budgets) {
 			return d.stop(entry, walkStopMessage(budgets.MaxWalkEntries))
 		}
 		if entry.IsDir() {
@@ -100,15 +99,6 @@ func shouldSkipDiscoveryDir(p string) bool {
 	return base == "testdata" || base == "vendor" || strings.HasPrefix(base, ".")
 }
 
-// stop ends the walk at entry, which is over a limit.
-func (d *goProjectDiscovery) stop(entry fs.DirEntry, message string) error {
-	d.stoppedAt = message
-	if !entry.IsDir() {
-		d.FilesSkipped++
-	}
-	return fs.SkipAll
-}
-
 // visitDiscoveryFile reads and records go.mod/go.work paths, counting them
 // against MaxManifestFiles/MaxManifestBytes. No other file is read, so no
 // other file counts against a limit. A go.mod/go.work path that
@@ -123,8 +113,7 @@ func (d *goProjectDiscovery) visitDiscoveryFile(snapshot fs.FS, p string, entry 
 	if !isGoManifest(base) {
 		return nil
 	}
-	d.manifestsSeen++
-	if budgets.MaxManifestFiles > 0 && d.manifestsSeen > budgets.MaxManifestFiles {
+	if d.overManifestCount(budgets) {
 		return d.stop(entry, manifestStopMessage(budgets.MaxManifestFiles))
 	}
 
@@ -135,7 +124,7 @@ func (d *goProjectDiscovery) visitDiscoveryFile(snapshot fs.FS, p string, entry 
 		return nil
 	}
 	d.BytesSeen += int64(len(data))
-	if budgets.MaxManifestBytes > 0 && d.BytesSeen > budgets.MaxManifestBytes {
+	if d.overManifestBytes(budgets) {
 		return d.stop(entry, manifestByteStopMessage(budgets.MaxManifestBytes))
 	}
 
