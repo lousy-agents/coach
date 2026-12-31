@@ -253,7 +253,7 @@ var _ = Describe("An unattended run", func() {
 
 		It("on run hours stop the next block (R24)", func() {
 			s.runner.PilotOnly = true
-			s.runner.Permission.Caps.RunHours = 0.001
+			s.runner.Permission.Caps.RunHours = 0.0005
 			Expect(s.runner.Start(context.Background())).To(MatchError(ContainSubstring("hours")))
 			Expect(s.started).To(HaveLen(1))
 		})

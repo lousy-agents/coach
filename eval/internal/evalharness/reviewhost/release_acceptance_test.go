@@ -7,9 +7,11 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-
-	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrecords"
 )
+
+func trees(protocol map[string]any, language string) map[string]any {
+	return protocol["seeds"].(map[string]any)["tasks_sha256"].(map[string]any)[language].(map[string]any)
+}
 
 var _ = Describe("The release of the confirmatory runs", func() {
 	var s *study
@@ -53,10 +55,11 @@ var _ = Describe("The release of the confirmatory runs", func() {
 				"typescript": map[string]any{"synthetic": map[string]any{"tasks": 2, "with_problems": 1}},
 			}}
 			p["parallel_runs"] = 2
+			delete(trees(p, "go"), "go-01")
+			delete(trees(p, "typescript"), "ts-02")
 		})
 		Expect(s.runner.Start(context.Background())).To(Succeed())
-		Expect(s.confirmatory()).To(HaveLen(4))
-		Expect(s.confirmatory()).To(ContainElements("confirmatory/go-03.1", "confirmatory/ts-03.1"))
+		Expect(s.confirmatory()).To(ConsistOf("confirmatory/go-02.1", "confirmatory/go-03.1", "confirmatory/ts-01.1", "confirmatory/ts-03.1"))
 	})
 
 	DescribeTable("does not happen for a protocol that changed anything else (R33)", func(change func(map[string]any), reason string) {
@@ -69,7 +72,12 @@ var _ = Describe("The release of the confirmatory runs", func() {
 		Entry("a field taken away", func(p map[string]any) { delete(p, "alpha") }, "alpha"),
 		Entry("other arms", func(p map[string]any) { p["arms"] = []any{"none", "coach_tool"} }, "arms"),
 		Entry("another order", func(p map[string]any) { p["seeds"].(map[string]any)["order"] = "x" }, "seeds.order"),
-		Entry("other tasks", func(p map[string]any) { p["seeds"].(map[string]any)["tasks_sha256"] = strings.Repeat("c", 64) }, "seeds.tasks_sha256"),
+		Entry("another version of a task", func(p map[string]any) { trees(p, "go")["go-01"] = strings.Repeat("c", 64) }, "seeds.tasks_sha256.go.go-01"),
+		Entry("a task the runner does not have", func(p map[string]any) { trees(p, "go")["go-09"] = strings.Repeat("c", 64) }, "seeds.tasks_sha256.go.go-09"),
+		Entry("a task left out without its count", func(p map[string]any) { delete(trees(p, "go"), "go-01") }, "sample"),
+		Entry("a count without the task left out", func(p map[string]any) {
+			p["sample"].(map[string]any)["sources"].(map[string]any)["go"] = map[string]any{"synthetic": map[string]any{"tasks": 3, "with_problems": 1}}
+		}, "sample"),
 		Entry("other answer keys", func(p map[string]any) { p["seeds"].(map[string]any)["keys_sha256"] = strings.Repeat("c", 64) }, "seeds.keys_sha256"),
 		Entry("more parallel runs than permitted", func(p map[string]any) { p["parallel_runs"] = 5 }, "parallel_runs"),
 		Entry("no parallel runs", func(p map[string]any) { p["parallel_runs"] = 0 }, "parallel_runs"),
@@ -89,9 +97,9 @@ var _ = Describe("The release of the confirmatory runs", func() {
 		Expect(refusedThenStopped(func() { s.freeze(func(p map[string]any) { p["status"] = "draft" }) })).To(ContainSubstring("waiting"))
 	})
 
-	It("does not happen while the runner's own tasks have other hashes than the protocol states (R33)", func() {
-		s.runner.TaskHashes.Tasks = strings.Repeat("e", 64)
-		Expect(refusedThenStopped(func() { s.freeze(nil) })).To(ContainSubstring("seeds.tasks_sha256"))
+	It("does not happen when the tasks on this computer changed after the start (R33)", func() {
+		s.runner.Unchanged = func() bool { return len(s.slept) == 0 }
+		Expect(refusedThenStopped(func() { s.freeze(nil) })).To(ContainSubstring("changed after the start"))
 	})
 
 	It("does not happen from a branch that does not descend from the runner's own commit (R33)", func() {
@@ -134,6 +142,5 @@ var _ = Describe("The release of the confirmatory runs", func() {
 		Expect(s.runner.Start(context.Background())).To(Succeed())
 		Expect(s.published("confirmatory/go-01.author.1.1.json")).To(ContainSubstring(before["author"]))
 		Expect(s.confirmatory()).To(HaveLen(6))
-		Expect(reviewrecords.SHA256(nil)).To(HaveLen(64))
 	})
 })

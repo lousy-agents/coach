@@ -64,12 +64,15 @@ func newStudy() *study {
 	s.pulls = []map[string]any{{"number": 77}}
 
 	var tasks []reviewtasks.Task
+	trees := map[string]map[string]string{"go": {}, "typescript": {}}
 	for _, language := range []string{"go", "typescript"} {
 		short := map[string]string{"go": "go", "typescript": "ts"}[language]
 		tasks = append(tasks, reviewtasks.Task{ID: short + "-p1", Language: language, Phase: "pilot", Source: "synthetic", InspiredBy: []string{"T1"}, HasProblems: true})
 		for i := 1; i <= 3; i++ {
+			id := fmt.Sprintf("%s-%02d", short, i)
+			trees[language][id] = reviewrecords.SHA256([]byte(id))
 			tasks = append(tasks, reviewtasks.Task{
-				ID: fmt.Sprintf("%s-%02d", short, i), Language: language, Phase: "confirmatory", Source: "synthetic", InspiredBy: []string{"T1"}, HasProblems: i != 3,
+				ID: id, Language: language, Phase: "confirmatory", Source: "synthetic", InspiredBy: []string{"T1"}, HasProblems: i != 3,
 			})
 		}
 	}
@@ -80,7 +83,7 @@ func newStudy() *study {
 			"typescript": map[string]any{"synthetic": map[string]any{"tasks": 3, "with_problems": 2}},
 		}},
 		"parallel_runs": 1, "pilot": map[string]any{"records_sha256": nil, "tasks_per_language": 1},
-		"seeds": map[string]any{"order": "seed", "tasks_sha256": strings.Repeat("a", 64), "keys_sha256": strings.Repeat("b", 64)},
+		"seeds": map[string]any{"order": "seed", "tasks_sha256": trees, "keys_sha256": strings.Repeat("b", 64)},
 		"alpha": 0.05,
 	}
 	draft, err := reviewhost.ParseProtocol(s.encode(s.draft))
@@ -90,9 +93,9 @@ func newStudy() *study {
 	hash := strings.Repeat("0", 64)
 	s.runner = &reviewhost.Runner{
 		Home: reviewhost.Home(s.home), Commit: start, Permission: permission, Draft: draft, Tasks: tasks, Capacity: 4,
-		TaskHashes: reviewtasks.Hashes{Tasks: strings.Repeat("a", 64), Keys: strings.Repeat("b", 64)},
-		Remotes:    reviewhost.Remotes{Study: s.branch.dir, Results: s.results.dir, API: s.api.URL},
-		Known:      []string{"invented-hostname"}, Token: reviewrun.NewSecret(secret),
+		TaskTrees: trees, KeysSHA256: strings.Repeat("b", 64),
+		Remotes: reviewhost.Remotes{Study: s.branch.dir, Results: s.results.dir, API: s.api.URL},
+		Known:   []string{"invented-hostname"}, Token: reviewrun.NewSecret(secret),
 		Versions: reviewrecords.Versions{
 			Coach:            reviewrecords.CoachBuild{Version: "v0.18.0", Commit: strings.Repeat("1", 40), BinarySHA256: hash},
 			HookScriptSHA256: hash, TypeScript: "7.0.2", Isolation: "stand-in", ImageSHA256: hash, GeneratorVersion: "none",
