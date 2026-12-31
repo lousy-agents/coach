@@ -52,3 +52,24 @@ Both reviewers checked the revision. Everything they raised was accepted:
 - The protocol draft now says what the design says about withheld verdicts, the worse token total, and where the whole-session check applies. It also lists the class counts.
 - The slices had two import-fence errors, a missing shared type, three wrong dependencies and four gaps with no done item.
 
+
+## Size check, after the reviews
+
+Working out the size as a script that can be rerun changed three numbers. Neither review had caught them.
+
+- A block is 12 runs of the CLI, not "about ten", and the pilot and labellers had been left out: 4,650 runs instead of 3,300.
+- The size used the normal distribution, while the verdicts use Student's t with clusters. 124 tasks gave 88% power, not 90%. The plan is now 132 and 44 controls.
+- The fallback order accepted a weaker claim everywhere before dropping an arm or a language that would have saved more. It now narrows the scope first.
+
+## Resize, on the owner's word
+
+On 2026-12-31 zach called the size "overly conservative" and asked for "a snapshot of current state with pragmatic best effort", sized like public benchmarks, and for a report that lets others reproduce the results. The plan went from 4,650 runs to 1,220. This undoes parts of what the two reviews had asked for:
+
+| Reviewed design | Now | What is lost |
+| --- | --- | --- |
+| `self_review` arm | None | A win in B cannot be told apart from the benefit of any second look |
+| Two requests per session | One | The hook's cost over several turns is worked out, not measured |
+| Documented gaps planted as a class | Listed in the report | How often they matter |
+| A cost claim needs quality no worse | The gap label is always printed beside the cost label | A cost label can read "supported" while quality is worse; the line says so |
+| Accuracy gate on matching, 450 labels | Error reported and corrected for, 100 labels | A tighter estimate of the error |
+| Sixteen corrected tests | Three per experiment, corrected within it | Protection across all four experiments together |

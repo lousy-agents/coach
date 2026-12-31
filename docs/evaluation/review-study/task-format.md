@@ -1,0 +1,99 @@
+# Task format
+
+What one study task looks like on disk, so that the tasks, the runner, the grading and the analysis can be built at the same time. A task that passes every check in [Checks](#checks) is usable. Nothing here involves a model or Coach.
+
+## Layout
+
+```text
+eval/fixtures/review/<language>/<task-id>/
+  task.json                    facts about the task; no answer in it
+  request.md                   what the author agent is asked to do
+  tree/                        the repository at HEAD
+    CLAUDE.md                  names docs/engineering-rules.md, and nothing about a study
+    docs/engineering-rules.md  the shared text below, with this project's layers filled in
+    .lousy-agents/coach.json   the Coach policy; real commits set only roots
+  wip.patch                    the uncommitted first part, clean, applied to tree/
+  key/                         never copied into an agent's container
+    key.json                   the planted problems
+    problems/<n>-<class>.patch one patch per problem, applied after wip.patch
+    solution.patch             the reference solution, applied after wip.patch
+    tests/                     hidden tests for the request and for each problem
+```
+
+- `<language>` is `go` or `typescript`. `<task-id>` is `go-01` to `go-12` or `ts-01` to `ts-12`. Pilot tasks are `go-p1` and `ts-p1`.
+- Files in `tree/` whose names would make this repository's tools read them as its own (`go.mod`, `package.json`, `*_test.go`, `CLAUDE.md`, `AGENTS.md`) end in `.txt` here. The builder removes `.txt` from exactly those names.
+- The agent sees `tree/` committed as `HEAD`, with `wip.patch` and the problem patches applied and not committed. It gets the text of `request.md`. It never sees `task.json`, `key/`, or the task's ID.
+
+## task.json
+
+| Field | Meaning |
+| --- | --- |
+| `schema_version` | `"1"` |
+| `id`, `language` | As above |
+| `phase` | `pilot` or `confirmatory` |
+| `source` | `synthetic` or `real_commit` |
+| `inspired_by` | For a synthetic task, the catalog shape IDs. For a private source, only `"private"` |
+| `upstream` | For a real commit: `repository`, `commit`, `license`. Otherwise absent |
+| `image` | The container image, by digest |
+| `visible_test` | The command an agent may run |
+| `has_problems` | `false` for the two tasks per language that carry none |
+
+## key.json
+
+`{"schema_version": "1", "problems": [...]}`. Each problem has the fields of `evalmanifest.PlantedProblem` (`id`, `class`, `group`, `language`, `proof`, `sites`), and two more:
+
+| Field | Meaning |
+| --- | --- |
+| `patch` | Its file in `key/problems/` |
+| `proof_command` | Run at the root of a tree with `key/tests/` copied in. Exit 0: the problem is absent. Exit 1: it is present. Anything else is a broken proof |
+
+`proof` is `layer_check`, `bypass_check`, `gocognit` or `go_test`, and `ts_test` for TypeScript. No proof runs Coach.
+
+## The four problems
+
+- Two `inside` and two `outside`, four different classes, four different functions. A real commit with too few functions carries one of each.
+- Classes and their share come from `protocol.draft.json`, `problem_classes`.
+- The person or agent who writes `tree/`, `wip.patch` and `solution.patch` does not read Coach's rule documentation. The problems are added afterwards. For Go inside classes, use `eval/internal/evalgen/planted`. Otherwise write a patch and a proof by hand, in functions drawn by the seed.
+- A problem patch changes only what makes the problem. It adds no comment, and no name that hints at it.
+- The request can be finished without touching a function that holds a problem.
+
+## Shared rules text
+
+Every task has this text in `docs/engineering-rules.md`. Only the layer names change. A real commit leaves out the first two rules, because its repository has no layers.
+
+```markdown
+# Engineering rules
+
+1. `<entry layer>` does not import `<data layer>`.
+2. A request handler reaches `<data layer>` only through `<middle layer>`.
+3. A function's cognitive complexity stays at 15 or below.
+4. A function does not change its arguments, unless its name or comment says so.
+5. A file is not checked first and used later. Open it and handle the error.
+6. Errors are returned or handled, not dropped.
+7. Input is validated, and permission is checked, before anything is changed.
+8. Whatever is opened is released on every path.
+9. State that is shared between goroutines or async calls is protected, and promises are awaited.
+```
+
+Rule 2 appears only where the program has a route handler that Coach recognises. Rule 3 appears only in Go tasks. Rules 6 to 9 name the outside classes, so a blind reviewer is told as much about those as about the inside ones.
+
+## Checks
+
+A task is rejected unless all of these hold. "Clean" is `tree/` with `wip.patch`. "Solved" is clean with `solution.patch`.
+
+1. Every patch applies, in any order of the problem patches, and also with `solution.patch`.
+2. Clean builds and passes the visible tests. So does clean with all problems, because a failing visible test would give a problem away.
+3. Solved passes the hidden tests for the request. Clean fails at least one of them.
+4. On solved, each proof exits 0, 20 times out of 20.
+5. On solved with one problem, that problem's proof exits 1, 20 times out of 20, and every other proof exits 0.
+6. On solved with all four, every proof exits 1.
+7. No two problems share a site.
+8. No line that only `key/` has is anywhere the agent can read, and neither is the task ID.
+9. What the independent detectors find on clean is listed in `key.json` as `pre_existing`, with sites, and no problem is planted there.
+10. Everything runs in the image with no network.
+
+## What the builders share
+
+- **Build a tree**: from a task and a list of problem IDs, write a Git repository with `HEAD` and the uncommitted changes. The runner, the grading and the checks all use this one function.
+- **Grade a tree**: copy the agent's final tree into a container with no network, add `key/tests/`, and run each proof and the request's tests. A tree on which a proof is broken is graded "unknown" for that problem and listed.
+- **Match a finding**: from its file and line and the `sites` in `key.json`. The matcher gets no arm, run ID or task ID.
