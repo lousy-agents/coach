@@ -71,6 +71,7 @@
         "cmd/fakegithub-server",
         "cmd/model-stub",
         "cmd/platform-smoke",
+        "cmd/scan-limit-fixture",
         "cmd/semantics-wasm-smoke",
         "cmd/source-layout-guard",
         "cmd/thinproof-preflight",
