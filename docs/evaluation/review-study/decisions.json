@@ -405,14 +405,14 @@
   },
   {
    "id": "D8",
-   "title": "124 tasks with problems and 40 controls per language, revised once from the pilot",
-   "changed_by_review": "Was 108 and 36: now sized for sixteen tests and for commits that share a repository.",
+   "title": "132 tasks with problems and 44 controls per language, revised once from the pilot",
+   "changed_by_review": "Was 108 and 36, then 124 and 40: now sized for sixteen tests, for commits that share a repository, and with Student's t instead of the normal distribution.",
    "reversible_by": "The pilot replaces it before the protocol is frozen",
    "premises": [
     {
-     "premise": "124 tasks detect 0.20 at 0.05/16 with 90% power, at variance 0.25 and a design effect of 1.1",
+     "premise": "132 tasks detect 0.20 at 0.05/16 with 90% power, at variance 0.25 and a design effect of 1.1",
      "verified": true,
-     "evidence": "computed: (2.955 + 1.282)^2 x 0.25 x 1.1 / 0.04"
+     "evidence": "computed by sample-size.mjs, with noncentral t on clusters minus two"
     },
     {
      "premise": "The variance is at most 0.25",
@@ -420,7 +420,7 @@
      "evidence": "planning simulation gives about 0.15; the real one needs the pilot"
     },
     {
-     "premise": "The caps cover about 3,300 invocations",
+     "premise": "The caps cover about 4,650 runs of the CLI",
      "verified": false,
      "evidence": "the 15.15 record does not exist"
     }
@@ -442,12 +442,12 @@
    ],
    "alternatives": [
     {
-     "option": "Detect 0.15 with about 220 tasks",
+     "option": "Detect 0.15 with about 230 tasks",
      "criteria_chosen_at_least_equal": 3,
      "criteria_total": 4
     },
     {
-     "option": "Detect 0.25 with 79 tasks",
+     "option": "Detect 0.25 with 86 tasks",
      "criteria_chosen_at_least_equal": 3,
      "criteria_total": 4
     }

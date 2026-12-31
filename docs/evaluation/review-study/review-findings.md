@@ -52,3 +52,11 @@ Both reviewers checked the revision. Everything they raised was accepted:
 - The protocol draft now says what the design says about withheld verdicts, the worse token total, and where the whole-session check applies. It also lists the class counts.
 - The slices had two import-fence errors, a missing shared type, three wrong dependencies and four gaps with no done item.
 
+
+## Size check, after the reviews
+
+Working out the size as a script that can be rerun changed three numbers. Neither review had caught them.
+
+- A block is 12 runs of the CLI, not "about ten", and the pilot and labellers had been left out: 4,650 runs instead of 3,300.
+- The size used the normal distribution, while the verdicts use Student's t with clusters. 124 tasks gave 88% power, not 90%. The plan is now 132 and 44 controls.
+- The fallback order accepted a weaker claim everywhere before dropping an arm or a language that would have saved more. It now narrows the scope first.

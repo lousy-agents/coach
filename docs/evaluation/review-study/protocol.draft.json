@@ -120,15 +120,21 @@
     "cost": "fieller, cluster-robust"
   },
   "sample": {
-    "tasks_with_problems_per_language": 124,
-    "control_tasks_per_language": 40,
+    "tasks_with_problems_per_language": 132,
+    "control_tasks_per_language": 44,
     "generated_share": 0.5,
     "max_commits_per_repository": 3,
     "planned_gap_difference": 0.2,
     "planned_variance": 0.25,
     "power": 0.9,
     "final_from": "pilot",
-    "design_effect": 1.1
+    "design_effect": 1.1,
+    "planned_inside_difference": 0.3,
+    "planned_inside_variance": 0.5,
+    "planned_cost_ratio": 0.5,
+    "planned_cost_log_sd": 0.8,
+    "tasks_with_problems_share": 0.75,
+    "calculation": "docs/evaluation/review-study/sample-size.mjs"
   },
   "matching": {
     "primary": "place",
@@ -155,8 +161,9 @@
     "constructed_test_findings_min": 200
   },
   "fallback_order": [
-    "drop coach_hook_then_blind",
-    "detectable gap difference 0.25: 79 + 25 blocks per language",
+    "drop coach_hook_then_blind, then coach_tool_then_blind",
+    "one language, Go, at a detectable gap difference of 0.20",
+    "one language, Go, at a detectable gap difference of 0.25",
     "32 blocks per language, estimates only, no claim can be supported"
   ],
   "stopping_rule": "fixed number of blocks; no look at results by arm before the last block",
@@ -205,7 +212,7 @@
     "supported_in_A_needs_blind_gap_rate_at_least": 0.64,
     "refuted_in_A_when_blind_gap_rate_below": 0.46,
     "no_worse_needs_difference_above": -0.01,
-    "no_worse_reached_at_true_equality": 0.56,
+    "no_worse_reached_at_true_equality": 0.58,
     "inside_half_width": 0.2
   },
   "problem_classes": {
@@ -234,69 +241,69 @@
     "real_commits_inside": "file-local classes only",
     "allocation": "even within language and task kind; a dropped class gives its share to the others of its kind before the pilot",
     "counts": {
-      "note": "tasks with problems per language: 62 generated, 62 real; skipped_layer only in programs with an HTTP handler",
+      "note": "tasks with problems per language: 66 generated, 66 real; skipped_layer only in programs with an HTTP handler",
       "go": {
         "generated": {
           "inside": {
-            "forbidden_import": 13,
+            "forbidden_import": 14,
             "skipped_layer": 13,
-            "cognitive_complexity": 12,
-            "parameter_mutation": 12,
-            "check_then_act": 12
+            "cognitive_complexity": 13,
+            "parameter_mutation": 13,
+            "check_then_act": 13
           },
           "outside": {
             "wrong_boundary_condition_or_argument": 11,
             "dropped_error": 11,
-            "missing_validation_or_permission": 10,
-            "shared_state_or_missing_await": 10,
-            "unreleased_resource": 10,
-            "documented_gap": 10
+            "missing_validation_or_permission": 11,
+            "shared_state_or_missing_await": 11,
+            "unreleased_resource": 11,
+            "documented_gap": 11
           }
         },
         "real": {
           "inside": {
-            "cognitive_complexity": 21,
-            "parameter_mutation": 21,
-            "check_then_act": 20
+            "cognitive_complexity": 22,
+            "parameter_mutation": 22,
+            "check_then_act": 22
           },
           "outside": {
             "wrong_boundary_condition_or_argument": 11,
             "dropped_error": 11,
-            "missing_validation_or_permission": 10,
-            "shared_state_or_missing_await": 10,
-            "unreleased_resource": 10,
-            "documented_gap": 10
+            "missing_validation_or_permission": 11,
+            "shared_state_or_missing_await": 11,
+            "unreleased_resource": 11,
+            "documented_gap": 11
           }
         }
       },
       "typescript": {
         "generated": {
           "inside": {
-            "forbidden_import": 21,
-            "parameter_mutation": 21,
-            "check_then_act": 20
+            "forbidden_import": 22,
+            "parameter_mutation": 22,
+            "check_then_act": 22
           },
           "outside": {
             "wrong_boundary_condition_or_argument": 11,
             "dropped_error": 11,
-            "missing_validation_or_permission": 10,
-            "shared_state_or_missing_await": 10,
-            "unreleased_resource": 10,
-            "documented_gap": 10
+            "missing_validation_or_permission": 11,
+            "shared_state_or_missing_await": 11,
+            "unreleased_resource": 11,
+            "documented_gap": 11
           }
         },
         "real": {
           "inside": {
-            "parameter_mutation": 31,
-            "check_then_act": 31
+            "parameter_mutation": 33,
+            "check_then_act": 33
           },
           "outside": {
             "wrong_boundary_condition_or_argument": 11,
             "dropped_error": 11,
-            "missing_validation_or_permission": 10,
-            "shared_state_or_missing_await": 10,
-            "unreleased_resource": 10,
-            "documented_gap": 10
+            "missing_validation_or_permission": 11,
+            "shared_state_or_missing_await": 11,
+            "unreleased_resource": 11,
+            "documented_gap": 11
           }
         }
       }
@@ -307,5 +314,21 @@
     "usage_credits": "not allowed",
     "flag_gap_over_minutes": 55,
     "build_cache": "equal and warm in every arm"
+  },
+  "invocations": {
+    "note": "claude -p processes. A hook's extra turn and a reviewer's subagents run inside their process and are not counted separately",
+    "per_block": {
+      "S0": 2,
+      "S1": 2,
+      "blind": 2,
+      "coach_hook_then_blind": 2,
+      "coach_tool": 1,
+      "coach_tool_then_blind": 2,
+      "self_review": 1
+    },
+    "pilot_extra_reviews_per_block": 2,
+    "labellers": 2,
+    "labelled_findings_per_call": 10,
+    "assumed_per_week": 600
   }
 }
