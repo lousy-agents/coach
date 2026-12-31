@@ -116,16 +116,26 @@ func gocognitFindings(root string) []evaldetect.Finding {
 
 func bypassFindings(root string) []evaldetect.Finding {
 	GinkgoHelper()
-	policy, err := evaldetect.LoadPolicy(orderedPolicy(filepath.Join(root, plantedClassPolicyPath)))
-	Expect(err).NotTo(HaveOccurred())
-	report, err := evaldetect.GoLayerBypass(root, policy)
-	Expect(err).NotTo(HaveOccurred())
+	policyPath := filepath.Join(root, plantedClassPolicyPath)
+	report := bypassReport(root, policyPath)
+	if report.Reason != "" {
+		report = bypassReport(root, orderedPolicy(policyPath))
+	}
 	Expect(report.Reason).To(BeEmpty(), "the bypass check has to search, not decline")
 	findings := []evaldetect.Finding{}
 	for _, bypass := range report.Bypasses {
 		findings = append(findings, bypass.Finding)
 	}
 	return findings
+}
+
+func bypassReport(root, policyPath string) evaldetect.BypassReport {
+	GinkgoHelper()
+	policy, err := evaldetect.LoadPolicy(policyPath)
+	Expect(err).NotTo(HaveOccurred())
+	report, err := evaldetect.GoLayerBypass(root, policy)
+	Expect(err).NotTo(HaveOccurred())
+	return report
 }
 
 // orderedPolicy writes the tree's policy again with every inward-to-outward import forbidden. The bypass check takes

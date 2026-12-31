@@ -112,11 +112,9 @@ var _ = Describe("a tree with no place for a problem", func() {
 		Entry("no forbidden pair", func() map[string][]byte {
 			return editedPolicy(func(policy map[string]any) { policy["forbidden_imports"] = []any{} })
 		}),
-		Entry("the only forbidden pair would close an import cycle", func() map[string][]byte {
-			return editedPolicy(func(policy map[string]any) {
-				policy["forbidden_imports"] = []any{map[string]any{"from": "store", "to": "service"}}
-			})
-		}),
+		Entry("the way that is allowed leads back to the caller", func() map[string][]byte { return lookupTree(callerIsImported) }),
+		Entry("the allowed package has a type of its own with the same name", func() map[string][]byte { return lookupTree(typeIsNotShared) }),
+		Entry("the function takes a parameter without a name", func() map[string][]byte { return lookupTree(parameterIsBlank) }),
 		Entry("every allowed way is forbidden too", func() map[string][]byte {
 			return editedPolicy(func(policy map[string]any) {
 				forbid("api", "service")(policy)
@@ -162,6 +160,25 @@ var _ = Describe("a tree with no place for a problem", func() {
 		Entry("the required layer may not import the layer in between", func() map[string][]byte { return editedPolicy(forbid("service", "domain")) }),
 	)
 
+	It("plants the forbidden import in the tree that those rows change in one way each", func() {
+		tree := lookupTree(func(map[string][]byte) {})
+		plant := plantIn("forbidden_import", tree, 1)
+
+		expectTreePasses(writtenTree(overlaid(tree, plant.Planted)))
+	})
+
+	DescribeTable("the skipped layer refuses a tree where a new import would close a cycle (R6)",
+		func(path, imported string) {
+			tree := overlaid(parcelsModule())
+			plantIn("skipped_layer", tree, 1)
+			tree[path] = []byte("package " + packageNames[path] + "\n\nimport _ \"example.org/parcels/" + imported + "\"\n")
+			expectRefusal("skipped_layer", tree)
+		},
+		Entry("the layer behind imports the required one", "clients/geo/extra.go", "app/tracking"),
+		Entry("the layer behind imports the handler", "clients/geo/extra.go", "web"),
+		Entry("the required layer imports the handler", "app/tracking/extra.go", "web"),
+	)
+
 	It("finds a place for every class but the skipped layer in every tuning-size cell, and for that one wherever a handler and a middle layer exist (R6)", func() {
 		for index := 0; index < evalgen.CellCount; index += 7 {
 			cell, err := evalgen.CellFromIndex(index)
@@ -178,3 +195,31 @@ var _ = Describe("a tree with no place for a problem", func() {
 		}
 	})
 })
+
+var packageNames = map[string]string{"clients/geo/extra.go": "geo", "app/tracking/extra.go": "tracking"}
+
+// lookupTree is front, which may not import store, and middle, which leads there.
+func lookupTree(change func(tree map[string][]byte)) map[string][]byte {
+	tree := map[string][]byte{
+		"go.mod":               []byte(minimalModule),
+		plantedClassPolicyPath: []byte(`{"layers":[{"name":"front","prefixes":["front"]},{"name":"middle","prefixes":["middle"]},{"name":"store","prefixes":["store"]}],"forbidden_imports":[{"from":"front","to":"store"}]}`),
+		"front/front.go":       []byte("package front\n"),
+		"middle/middle.go":     []byte("package middle\n\nimport \"example.com/small/store\"\n\ntype Row = store.Row\n\nfunc Find(key string) Row { return store.Find(key) }\n"),
+		"store/store.go":       []byte("package store\n\ntype Row struct{ Key string }\n\nfunc Find(key string) Row { return Row{Key: key} }\n"),
+	}
+	change(tree)
+	return tree
+}
+
+func callerIsImported(tree map[string][]byte) {
+	tree["middle/extra.go"] = []byte("package middle\n\nimport _ \"example.com/small/front\"\n")
+}
+
+func typeIsNotShared(tree map[string][]byte) {
+	tree["middle/middle.go"] = []byte("package middle\n\nimport \"example.com/small/store\"\n\ntype Row struct{ Name string }\n\nfunc Find(key string) Row { return Row{Name: store.Find(key).Key} }\n")
+}
+
+func parameterIsBlank(tree map[string][]byte) {
+	tree["middle/middle.go"] = []byte("package middle\n\nimport \"example.com/small/store\"\n\ntype Row = store.Row\n\nfunc Find(_ string) Row { return store.Find(\"\") }\n")
+	tree["store/store.go"] = []byte("package store\n\ntype Row struct{ Key string }\n\nfunc Find(_ string) Row { return Row{} }\n")
+}

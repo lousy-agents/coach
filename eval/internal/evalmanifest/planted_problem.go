@@ -46,5 +46,7 @@ type PlantedProblem struct {
 	Group    ProblemGroup `json:"group"`
 	Language string       `json:"language"`
 	Proof    ProofKind    `json:"proof"`
-	Sites    []Site       `json:"sites"`
+	// ProofPath is the hidden test's file, and empty when a detector is the proof.
+	ProofPath string `json:"proof_path,omitempty"`
+	Sites     []Site `json:"sites"`
 }
