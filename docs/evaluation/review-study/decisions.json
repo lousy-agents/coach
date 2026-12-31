@@ -196,7 +196,7 @@
      "evidence": "arXiv 2610.13668, 2603.11078"
     },
     {
-     "premise": "The match reaches 0.90 sensitivity and specificity on real reviews",
+     "premise": "The match's error on real reviews is small enough (lower bound 0.80)",
      "verified": false,
      "evidence": "needs real reviews; the claim is withheld if it fails"
     }
@@ -296,7 +296,7 @@
   },
   {
    "id": "D6",
-   "title": "The hypothesis needs speed, tokens and quality; a cost claim needs quality shown to be no worse",
+   "title": "The hypothesis needs speed, tokens and quality; a cost claim needs quality shown to be no worse, at a plain 95% interval",
    "changed_by_review": "Was: cost claims without a quality condition, which the no-review arm would have won.",
    "premises": [
     {

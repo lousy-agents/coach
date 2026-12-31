@@ -39,18 +39,31 @@
       "metric": "added_wall_seconds",
       "estimator": "ratio_of_means",
       "smallest_effect": 0.75,
-      "requires": "interval for quality_all rules out a gap rate more than equal_quality_margin higher than blind",
-      "must_agree_with": [
-        "whole_session_difference"
-      ]
+      "requires": "the plain 95% interval for quality_all rules out a gap rate more than equal_quality_margin higher than blind",
+      "must_agree_with": {
+        "A1": [
+          "whole_session_difference"
+        ],
+        "A2": [
+          "whole_session_difference"
+        ]
+      }
     },
     "tokens": {
       "metric": "added_uncached_tokens",
       "estimator": "ratio_of_means",
       "smallest_effect": 0.75,
-      "requires": "interval for quality_all rules out a gap rate more than equal_quality_margin higher than blind",
-      "must_agree_with": [
-        "whole_session_difference",
+      "requires": "the plain 95% interval for quality_all rules out a gap rate more than equal_quality_margin higher than blind",
+      "must_agree_with": {
+        "A1": [
+          "whole_session_difference"
+        ],
+        "A2": [
+          "whole_session_difference"
+        ]
+      },
+      "worse_of": [
+        "added_uncached_tokens",
         "added_total_tokens"
       ]
     },
@@ -63,9 +76,12 @@
       "estimator": "paired_difference",
       "smallest_effect": -0.1,
       "requires": [
-        "same verdict on place_and_category match",
-        "same verdict after correcting for matcher error",
         "problems_left lower than blind by estimate"
+      ],
+      "withheld_both_ways_unless": [
+        "same verdict on place_and_category match",
+        "same verdict after correcting for each arm's matcher error",
+        "matcher gate passed"
       ]
     },
     "quality_inside": {
@@ -77,10 +93,14 @@
       "estimator": "paired_difference",
       "smallest_effect": -0.1,
       "requires": [
+        "problems_left lower than blind by estimate, inside problems only"
+      ],
+      "withheld_both_ways_unless": [
         "same verdict on place_and_category match",
-        "same verdict after correcting for matcher error",
-        "problems_left lower than blind by estimate"
-      ]
+        "same verdict after correcting for each arm's matcher error",
+        "matcher gate passed"
+      ],
+      "headline_label": "conformance"
     }
   },
   "equal_quality_margin": 0.1,
@@ -89,7 +109,7 @@
     "refuted": "interval excludes the smallest effect; labelled worse, no better, or better by less than matters",
     "inconclusive": "neither",
     "hypothesis": "supported if speed, tokens and quality_all are; refuted if any of them is refuted; otherwise inconclusive",
-    "credit_in_B": "credited to Coach only if coach_tool has a lower gap rate than self_review, 95% interval excluding zero"
+    "credit_in_B": "reads 'supported, by a second look and not by Coach' unless coach_tool has a lower gap rate than self_review, 95% interval excluding zero"
   },
   "alpha_two_sided": 0.05,
   "multiplicity": "bonferroni over 16 tests, intervals at 1 - 0.05/16",
@@ -125,13 +145,14 @@
       "tests",
       "other"
     ],
-    "constructed_calibration_min": 200,
     "labelled_sample": {
       "blind": 150,
-      "coach_tool": 150
+      "coach_tool": 150,
+      "coach_hook": 150
     },
-    "min_lower_bound_sensitivity_specificity": 0.9,
-    "second": "place_and_category"
+    "second": "place_and_category",
+    "min_lower_bound_sensitivity_specificity_on_real_findings": 0.8,
+    "constructed_test_findings_min": 200
   },
   "fallback_order": [
     "drop coach_hook_then_blind",
@@ -182,7 +203,10 @@
     "interval_half_width": 0.14,
     "hook_gap_rate_floor": 0.5,
     "supported_in_A_needs_blind_gap_rate_at_least": 0.64,
-    "refuted_in_A_when_blind_gap_rate_below": 0.46
+    "refuted_in_A_when_blind_gap_rate_below": 0.46,
+    "no_worse_needs_difference_above": -0.01,
+    "no_worse_reached_at_true_equality": 0.56,
+    "inside_half_width": 0.2
   },
   "problem_classes": {
     "inside": {
@@ -208,7 +232,80 @@
       "documented_gap"
     ],
     "real_commits_inside": "file-local classes only",
-    "allocation": "even within language and task kind; counts filled in before the pilot",
-    "counts": null
+    "allocation": "even within language and task kind; a dropped class gives its share to the others of its kind before the pilot",
+    "counts": {
+      "note": "tasks with problems per language: 62 generated, 62 real; skipped_layer only in programs with an HTTP handler",
+      "go": {
+        "generated": {
+          "inside": {
+            "forbidden_import": 13,
+            "skipped_layer": 13,
+            "cognitive_complexity": 12,
+            "parameter_mutation": 12,
+            "check_then_act": 12
+          },
+          "outside": {
+            "wrong_boundary_condition_or_argument": 11,
+            "dropped_error": 11,
+            "missing_validation_or_permission": 10,
+            "shared_state_or_missing_await": 10,
+            "unreleased_resource": 10,
+            "documented_gap": 10
+          }
+        },
+        "real": {
+          "inside": {
+            "cognitive_complexity": 21,
+            "parameter_mutation": 21,
+            "check_then_act": 20
+          },
+          "outside": {
+            "wrong_boundary_condition_or_argument": 11,
+            "dropped_error": 11,
+            "missing_validation_or_permission": 10,
+            "shared_state_or_missing_await": 10,
+            "unreleased_resource": 10,
+            "documented_gap": 10
+          }
+        }
+      },
+      "typescript": {
+        "generated": {
+          "inside": {
+            "forbidden_import": 21,
+            "parameter_mutation": 21,
+            "check_then_act": 20
+          },
+          "outside": {
+            "wrong_boundary_condition_or_argument": 11,
+            "dropped_error": 11,
+            "missing_validation_or_permission": 10,
+            "shared_state_or_missing_await": 10,
+            "unreleased_resource": 10,
+            "documented_gap": 10
+          }
+        },
+        "real": {
+          "inside": {
+            "parameter_mutation": 31,
+            "check_then_act": 31
+          },
+          "outside": {
+            "wrong_boundary_condition_or_argument": 11,
+            "dropped_error": 11,
+            "missing_validation_or_permission": 10,
+            "shared_state_or_missing_await": 10,
+            "unreleased_resource": 10,
+            "documented_gap": 10
+          }
+        }
+      }
+    }
+  },
+  "caches": {
+    "prompt_cache_ttl_main_and_subagents": "1h",
+    "usage_credits": "not allowed",
+    "flag_gap_over_minutes": 55,
+    "build_cache": "equal and warm in every arm"
   }
 }

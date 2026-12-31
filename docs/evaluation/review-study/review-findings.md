@@ -38,3 +38,17 @@ Two reviews of the design as committed in `9991bcbb`, on 2026-12-31: `system-des
 | The privacy scan could stop the study | Accepted: one record is held back instead |
 | `eval-trend` needs no change | Accepted |
 
+## Second look, at `718d9012`
+
+Both reviewers checked the revision. Everything they raised was accepted:
+
+- The matcher's error gate could not be passed: its constructed set held cases that the rule always gets "wrong", and 0.90 allowed two errors in 75. The constructed set is now a test of the code, and the gate is 0.80 on real findings, with the correction still required.
+- "No worse" needed Coach to look better. It now uses the plain 95% interval, and section 9 prints how often it is reached.
+- The inside claim is nearly impossible to refute. Section 9 says so, and the headline calls it conformance.
+- The hook's own findings are now sampled for matcher error.
+- The hook reviews earlier than the blind reviewer, which can count against it. A second count is reported.
+- A quality win in B that a second look explains says so in the verdict.
+- Token counting by message would have undercounted output, which corrects the first review's own advice.
+- The protocol draft now says what the design says about withheld verdicts, the worse token total, and where the whole-session check applies. It also lists the class counts.
+- The slices had two import-fence errors, a missing shared type, three wrong dependencies and four gaps with no done item.
+

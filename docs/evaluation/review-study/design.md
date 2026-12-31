@@ -63,7 +63,7 @@ All arms: same model, effort, CLI version, tools, limits, sandbox and task text.
 
 **Every repository states its own rules.** `docs/engineering-rules.md` is in every task. The task's `CLAUDE.md` names it, and so does every author and reviewer prompt. `/code-review` reads `CLAUDE.md`, so it learns the rules too. It states every expectation behind an inside class, in plain words: the layer directions, the layer that must not be skipped, the complexity limit, that a function does not change its arguments unless its name or comment says so, and that a file is not checked first and used later. Without it, a blind reviewer could not know that an import breaks a rule, and Coach would win on information instead of on review.
 
-The Coach policy file is in the author's tree in all arms, because it has to match `HEAD`. The blind reviewer works on its own copy, from which it is removed. The hook script is not in the tree in any arm; it is a root-owned file outside it.
+The Coach policy file is in the author's tree in all arms, because it has to match `HEAD`. The blind reviewer works on its own copy, whose base commit is rebuilt without it, so neither the diff nor the history shows it. The hook script is not in the tree in any arm; it is a root-owned file outside it.
 
 **Author prompt.** The approved design's feature prompt, with "The working tree holds the uncommitted first part of this change, from earlier in this work." before the request. Nothing says that the first part may be wrong.
 
@@ -77,7 +77,7 @@ It is a fresh `claude -p` process. It gets the two requests, the diff, the repos
 
 A weak opponent would make the study worthless, so the reviewer is chosen by a fixed rule. The pilot runs two candidates on the same pilot changes: the study's own prompt, and Claude Code's bundled `/code-review` in a fresh session at the study's effort. The one that reports more of the planted problems is used. On a tie, the cheaper one is. With about 18 pilot changes the choice can be luck, so the report gives the pilot's gap rate and cost for both, and every claim names the reviewer it was made against.
 
-`/code-review` reviews only tracked files when it is given no target, hides small and older problems by default, and caps its findings. It is also built to find correctness bugs more than structural ones. For the pilot it is given the target explicitly, `--include-nits`, `--include-pre-existing` and `--max-findings all`, and a probe checks that it sees a new, untracked file.
+`/code-review` reviews only tracked files when it is given no target, hides small and older problems by default, and caps its findings. It is also built to find correctness bugs more than structural ones. For the pilot it is given the target explicitly, `--include-nits`, `--include-pre-existing` and `--max-findings all`, and a probe checks that it sees a new, untracked file. Those flags may cost more than the defaults, so the pilot also runs it with its defaults, and any claim against it names the flags.
 
 ## 5. Tasks
 
@@ -99,7 +99,7 @@ Each task is one of two kinds, half and half in each language.
 
 **Never chosen by looking at Coach.** A shape is drawn from the published rule text. No one runs Coach on a held-out task until every trial of the study is finished, and a task is never dropped because of what Coach or a reviewer said about it.
 
-**The class mix is fixed before the pilot.** Within each language and task kind, the inside problems are split evenly over the inside classes that kind can hold, and the outside problems evenly over the outside classes. Any remainder follows the order of the table in section 6. The protocol lists the counts.
+**The class mix is fixed before the pilot.** Within each language and task kind, the inside problems are split evenly over the inside classes that kind can hold, and the outside problems evenly over the outside classes. Any remainder follows the order of the table in section 6. The protocol lists the counts. If a class cannot be proved and is dropped, its share goes to the other classes of the same kind before the pilot.
 
 **Policies.** Coach reports an incomplete review, and the hook blocks on it, when a policy sets `required_layer` and the program has no route handler it recognises. On today's generated programs that is 8 of 12 Go cells and all 12 TypeScript cells. A team would not keep a policy that can never pass, so `required_layer` is set only in Go programs with an HTTP handler. The behaviour itself goes into the report's section on where Coach loses.
 
@@ -142,25 +142,25 @@ The confirmatory comparison in A is `coach_hook` against `blind`, and in B `coac
 
 **Time.** For the hook: each hook run plus the extra turn it causes, from event timestamps. For the others: the review, the hand-over and the act turn. Coach uses the local processor and the reviewer mostly waits for a server, so running trials side by side slows Coach only. The pilot finds the highest parallelism at which a Coach scan takes at most 10% longer than alone, and the study uses that.
 
-A hook's early findings may also lengthen request 2, which the count above misses. So the report gives the whole-session difference, S1 minus S0, beside it. If the two disagree about which method is faster or cheaper, the claim is inconclusive.
+A hook's early findings may also lengthen request 2, which the count above misses. So for A the report gives the whole-session difference, S1 minus S0, beside it. If the two disagree about which method is faster or cheaper, the claim is inconclusive.
 
-**Tokens.** They are summed per model request, by message, subagents included. The CLI's own totals for a continued session include the earlier calls and are not saved when a process is killed, so they serve only as a cross-check after a normal exit. A mismatch is a harness error.
+**Tokens.** After a normal exit they are the CLI's per-model totals, subagents included, minus the parent's totals at the copy point, because a continued session's totals include its earlier calls. Those totals are not reliable when a process is killed. A per-message count is no substitute as it stands, because the output figure in an assistant message is a placeholder. The sandbox gates check whether partial stream events carry final counts. If they do not, a killed arm's output tokens are recorded as unknown and the arm is listed, never filled in.
 
 Three further figures stand beside the primary one: cached reads, the total with cached reads, and a total weighted by published prices. A continued session reads its history from the cache and a fresh reviewer does not, which favours Coach on uncached tokens. So a token claim also has to hold on the total with cached reads. If the two disagree, the worse one is the verdict.
 
-The prompt cache expires, so an arm that starts late pays again for its whole history. The cache lifetime is pinned to one hour for the main conversation and for subagents, running on usage credits is not allowed, the arms of a block run back to back, and the gap since the parent's last call is recorded. An arm that starts after its cache expired is flagged, and the token result is given with and without the flagged blocks.
+The prompt cache expires, so an arm that starts late pays again for its whole history. The cache lifetime is pinned to one hour for the main conversation and for subagents, running on usage credits is not allowed, the arms of a block run back to back, and the gap since the parent's last call is recorded. An arm whose first request comes more than 55 minutes after the parent's last one is flagged, and the token result is given with and without the flagged blocks.
 
-**Gap rate.** What counts as reported: for the hook, the findings in the messages it showed the agent; for the other arms, the findings list. The denominator is every planted problem, so an author who happens to fix one does not change who is counted.
+**Gap rate.** What counts as reported: for the hook, the findings in the messages it showed the agent; for the other arms, the findings list. The denominator is every planted problem, so an author who happens to fix one does not change who is counted. The hook reviews earlier than the blind reviewer, so a problem that the author fixes unprompted during request 2 can be a gap for the hook only. That leans towards blind review. The report therefore also counts only the problems that were still there at the end of request 2.
 
 **The break-even share.** The report always gives inside, outside and combined, and how large the inside share of problems would have to be for the two methods to miss equally many.
 
-**Speed at equal quality.** A review that does nothing is the fastest of all: the `none` arm would win both cost claims. So a cost claim is **supported** only when quality is shown to be no worse, meaning that the interval for all problems rules out a gap rate more than 0.10 higher than `blind`. Without that, a real saving is reported as "cheaper, but misses more" or "cheaper, quality not settled", and `none` stands in every cost table.
+**Speed at equal quality.** A review that does nothing is the fastest of all: the `none` arm would win both cost claims. So a cost claim is **supported** only when quality is shown to be no worse, meaning that the plain 95% interval for all problems rules out a gap rate more than 0.10 higher than `blind`. The plain interval is enough, because this is an extra condition on a claim that is already corrected. Without that, a real saving is reported as "cheaper, but misses more" or "cheaper, quality not settled", and `none` stands in every cost table.
 
 As a description, the report also gives the time and tokens the blind review had used when it had first reported as many planted problems as Coach did on the same task.
 
 **Secondary:** problems left; request completed and nothing broken, by hidden tests; unconfirmed findings per change, printed beside every gap rate; gap rate among problems present; each `_then_blind` arm against `blind` on gaps, problems left and cost; new problems introduced while acting on a review.
 
-**Whose result is it in B?** The author agent in `coach_tool` can notice things that Coach never flagged. Each of its findings is marked by code as in Coach's recorded output or not. A supported quality claim in B is credited to Coach only when `coach_tool` also has a lower gap rate than `self_review`, with a 95% interval that excludes zero. Otherwise the report credits the second look.
+**Whose result is it in B?** The author agent in `coach_tool` can notice things that Coach never flagged. Each of its findings is marked by code as in Coach's recorded output or not. A supported quality claim in B is credited to Coach only when `coach_tool` also has a lower gap rate than `self_review`, with a 95% interval that excludes zero. Otherwise the verdict itself reads "supported, by a second look and not by Coach". The added cost of `self_review` stands beside every cost figure in B.
 
 ## 8. Matching findings to problems
 
@@ -173,11 +173,11 @@ A finding matches at most one problem. The hook's findings get a category from a
 
 **The error rate is measured, three ways:**
 
-1. **Before any trial**, on at least 200 findings built from the planted problems with known answers: right place and problem, right place but wrong problem, wrong place but right problem, and unrelated.
-2. **On real findings**, a random sample of 150 from `blind` and 150 from `coach_tool`, labelled by two fresh agents that see the problem and the finding but not the arm. They are scored against planted known answers of their own. These are model runs, so 15.15 covers them.
+1. **Before any trial**, as a test of the code, on at least 200 findings built from the planted problems: at each kind of site, just outside it, in the wrong file, and with accepted and unaccepted categories. The code must decide all of them as the rules say. This measures no error on real text.
+2. **On real findings**, a random sample of 150 each from `blind`, `coach_tool` and `coach_hook`, labelled by two fresh agents that see the problem and the finding but not the arm. They are scored against planted known answers of their own. These are model runs, so 15.15 covers them.
 3. **Against what happened next.** When a problem disappears in the act turn and a finding sits in its file, but no match was made, the matcher probably missed one. The analysis counts these per arm.
 
-If the lower 95% bound of either sensitivity or specificity is under 0.90, the quality claims are inconclusive. The gap difference is also corrected for each arm's measured error, and the verdict has to survive the correction.
+If the lower 95% bound of sensitivity or specificity on real findings is under 0.80 in either arm compared, the quality claims are inconclusive. A bound of 0.90 would allow only two errors in 75, which a sample this size cannot be expected to meet. The gap difference is also corrected for each arm's measured error, and the verdict has to survive the correction.
 
 This decision is low confidence. Published benchmarks mostly match with LLM judges: [one reports](https://arxiv.org/pdf/2610.13668) a kappa of 0.89 with people on 40 samples and [another](https://arxiv.org/pdf/2611.26942) 0.71, and [a third](https://arxiv.org/html/2603.23448v3) warns that place alone ignores what the concern is. Raw findings are kept, so they can be matched again another way without a new trial.
 
@@ -194,9 +194,9 @@ This decision is low confidence. Published benchmarks mostly match with LLM judg
 
 | Verdict | When |
 | --- | --- |
-| Supported | The interval excludes "no difference" in Coach's favour, and the estimate reaches the smallest effect. A cost claim also needs quality shown to be no worse (section 7). A quality claim also needs fewer problems left than `blind`, by its estimate |
+| Supported | The interval excludes "no difference" in Coach's favour, and the estimate reaches the smallest effect. A cost claim also needs quality shown to be no worse (section 7). A quality claim also needs fewer problems left than `blind`, by its estimate; the inside claim counts inside problems only |
 | Refuted | The interval excludes the smallest effect. The report then says which: **worse**, **no better**, or **better by less than matters** when the interval also excludes zero |
-| Inconclusive | Neither, or a check in sections 7 and 8 withholds the claim |
+| Inconclusive | Neither, or a check in sections 7 and 8 withholds the claim. The matching checks can withhold a refutation as well as a support |
 
 The hypothesis in an experiment is **supported** when speed, tokens and quality over all problems are. It is **refuted** when any of them is refuted, and **inconclusive** otherwise. Generated programs and real commits are also reported apart. If their estimates point in opposite directions, the claim is worded for each kind and not for both.
 
@@ -207,6 +207,9 @@ This arithmetic is printed in the protocol and the report, because it says in ad
 - Coach has no rule for outside problems, and they are half of the total. So the hook's combined gap rate cannot fall much below 0.50.
 - With the planned size, the interval's half-width is about 0.14. The combined claim can be supported in A only if the blind review misses about 64% or more of the problems, and is refuted if it misses less than about 46%.
 - In [one published benchmark](https://arxiv.org/pdf/2610.13668) the best agent named about 72% of known natural bugs in its first five findings. So the likeliest result in A1 and A2 is that the hypothesis is refuted on quality.
+
+- "No worse", which the cost claims need, is reached when Coach's gap rate is at most about 0.01 higher than the blind review's. If the two were truly equal, that would happen in about 56% of studies, or 78% at the smaller variance. In A it needs a blind review that misses about half.
+- The inside claim is lopsided the other way. Its half-width is about 0.20. If Coach misses 10% of the inside problems, no result of the blind review can refute the claim, and a blind review that misses about 30% supports it. The inside problems are drawn from shapes Coach publishes, so the headline calls this claim **conformance**.
 
 That is a fair test of the hypothesis as stated, which is about all gaps. It is not the only useful question. The inside claim asks whether Coach is better at what it says it does, and the `_then_blind` arms ask whether it adds anything to a blind review.
 
@@ -279,6 +282,7 @@ One script regenerates every number and table in the report from the committed r
 | Continued sessions have a warm cache | Coach | The token claim must also hold with cached reads; the gap before each continuation is limited and recorded |
 | Problems named but not fixed count as caught | Coach | A quality claim also needs fewer problems left |
 | The hook's early findings can lengthen request 2 | Coach | Whole-session difference reported (section 7) |
+| The author sees Coach's policy file in every arm, `none` and `self_review` included | Blind review, slightly | The same in all arms |
 | The rules document tells the reviewer what to look for | Blind review | Accepted. Teams write rules down |
 | Planted problems are easier to find than natural ones | Either | Problems are inserted in real commits too; stated as a limit |
 | The model may know the upstream code | Blind review | Fresh commits preferred and reported apart |
@@ -300,7 +304,7 @@ One script regenerates every number and table in the report from the committed r
 | `--no-session-persistence` | Sessions are kept and copied inside the sandbox | Arms have to continue the same session |
 | Generated tasks only | Half are real commits with planted problems | External validity |
 | Holm within H4 and within H2 | Bonferroni over sixteen tests | It gives intervals that match the tests |
-| No LLM judge | None decides a claim. Two labellers measure the matcher's error and estimate wrong findings | The error on real free text cannot be measured by construction |
+| No LLM judge | None matches a finding or decides who found what. Two labellers measure the matcher's error, and a claim is withheld when it does not survive the correction. They also estimate wrong findings | The error on real free text cannot be measured by construction |
 | G1 counts only the nonce channel | TypeScript uses it. Go uses its native report plus the static check, until #791 builds the Go one | The approved design says Go has only the static check today |
 | `required_layer` in every generated policy | Only where the program has a handler Coach recognises | Otherwise the hook can never pass |
 | Go and TypeScript pooled, as strata | Two experiments per language, never pooled | The directive |
