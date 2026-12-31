@@ -32,7 +32,7 @@ func Open(dir string) (*FS, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &FS{root: root, fsys: root.FS(), windows: os.PathSeparator == '\\'}, nil
+	return &FS{root: root, fsys: root.FS(), windows: hostSeparator == '\\'}, nil
 }
 
 // Open implements fs.FS.

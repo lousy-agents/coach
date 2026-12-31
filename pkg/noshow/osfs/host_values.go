@@ -2,7 +2,6 @@ package osfs
 
 import (
 	"io/fs"
-	"os"
 	"strings"
 	"time"
 )
@@ -52,7 +51,7 @@ const absoluteLinkText = "/"
 
 // hostLinkText is linkText for the OS this program runs on.
 func hostLinkText(text string) string {
-	return linkText(text, os.PathSeparator)
+	return linkText(text, hostSeparator)
 }
 
 // linkText turns a link's raw text, in the form of a host whose path separator is separator, into the form the

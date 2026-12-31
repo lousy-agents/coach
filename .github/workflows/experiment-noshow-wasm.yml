@@ -1,0 +1,48 @@
+# Experiment only. Do not merge.
+name: experiment-noshow-wasm
+
+on:
+  pull_request:
+    paths:
+      - experiments/noshow-wasm/**
+      - .github/workflows/experiment-noshow-wasm.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: experiment-noshow-wasm-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    if: github.head_ref == 'claude/project-thread-cpphaf'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+        node: ["18", "26"]
+        include:
+          - os: windows-11-arm
+            node: "26"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - name: Build native and wasm
+        shell: bash
+        working-directory: experiments/noshow-wasm/harness
+        env:
+          GOTOOLCHAIN: go1.27.5
+        run: |
+          go build -trimpath -o "$RUNNER_TEMP/noshow.exe" .
+          GOOS=wasip1 GOARCH=wasm go build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/noshow.wasm" .
+      - name: Compare
+        shell: bash
+        run: node experiments/noshow-wasm/compare.mjs "$RUNNER_TEMP/noshow.exe" "$RUNNER_TEMP/noshow.wasm" pkg/noshow/conformance/testdata/cases
