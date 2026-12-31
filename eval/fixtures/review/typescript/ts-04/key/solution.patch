@@ -1,0 +1,70 @@
+diff --git a/src/commands/main.ts b/src/commands/main.ts
+index c181e21..3345289 100644
+--- a/src/commands/main.ts
++++ b/src/commands/main.ts
+@@ -1,14 +1,32 @@
+ import { parseArgs } from "node:util";
++import { checkSetting, SettingError } from "../model/settings.ts";
+ import { notices } from "../services/notices.ts";
++import { init } from "../services/settingsStart.ts";
++import { settingHelp } from "./settingHelp.ts";
+ 
+-const USAGE = "usage: tidewater notice <closures.json>";
++const USAGE = "usage: tidewater notice [--harbour <code>] [--time-zone <zone>] <closures.json>\n       tidewater init";
++
++class UsageError extends Error {}
++
++function chosenSettings(harbour: string | undefined, timeZone: string | undefined) {
++  try {
++    return {
++      ...(harbour === undefined ? {} : { harbour: checkSetting("harbour", harbour) }),
++      ...(timeZone === undefined ? {} : { timeZone: checkSetting("timeZone", timeZone) }),
++    };
++  } catch (error) {
++    throw error instanceof SettingError ? new UsageError(error.message) : error;
++  }
++}
+ 
+ async function main(args: string[]): Promise<number> {
+-  const { positionals } = parseArgs({ args, allowPositionals: true, options: {} });
+-  if (positionals.length !== 2 || positionals[0] !== "notice") {
+-    console.error(USAGE);
+-    return 2;
++  const { positionals, values } = parseArgs({ args, allowPositionals: true, options: { harbour: { type: "string" }, "time-zone": { type: "string" } } });
++  const [command, path, ...extra] = positionals;
++  if (command === "init" && path === undefined) {
++    console.log(await init());
++    return 0;
+   }
+-  for (const line of await notices(positionals[1] ?? "")) console.log(line);
++  if (command !== "notice" || path === undefined || extra.length > 0) throw new UsageError(`${USAGE}\n\n${settingHelp()}`);
++  for (const line of await notices(path, chosenSettings(values.harbour, values["time-zone"]))) console.log(line);
+   return 0;
+ }
+@@ -16,4 +34,4 @@ async function main(args: string[]): Promise<number> {
+ process.exitCode = await main(process.argv.slice(2)).catch((error: unknown) => {
+   console.error(`tidewater: ${error instanceof Error ? error.message : String(error)}`);
+-  return error instanceof TypeError ? 2 : 1;
++  return error instanceof TypeError || error instanceof UsageError ? 2 : 1;
+ });
+diff --git a/src/services/notices.ts b/src/services/notices.ts
+index d10202f..a4b00df 100644
+--- a/src/services/notices.ts
++++ b/src/services/notices.ts
+@@ -1,10 +1,11 @@
+ import { parseClosures } from "../model/closure.ts";
+-import { parseSettings } from "../model/settings.ts";
++import { DEFAULTS, layered, parseSettings, type Settings } from "../model/settings.ts";
+ import { readSettingsText, readText } from "../stores/files.ts";
++import { forHarbour, localTime } from "./localTime.ts";
+ 
+-export async function notices(closuresPath: string): Promise<string[]> {
++export async function notices(closuresPath: string, chosen: Settings): Promise<string[]> {
+   const settingsText = await readSettingsText();
+-  const { office = "Harbour office" } = settingsText === null ? {} : parseSettings(settingsText);
+-  const closures = parseClosures(await readText(closuresPath)).sort((a, b) => a.from.getTime() - b.from.getTime());
+-  return closures.map(({ harbour, from, reason }) => `${office}: ${harbour} is closed from ${from.toISOString()} (${reason})`);
++  const { office, harbour: wanted, timeZone } = layered(DEFAULTS, [settingsText === null ? {} : parseSettings(settingsText), chosen]);
++  const closures = forHarbour(parseClosures(await readText(closuresPath)), wanted).sort((a, b) => a.from.getTime() - b.from.getTime());
++  return closures.map(({ harbour, from, reason }) => `${office}: ${harbour} is closed from ${localTime(from, timeZone)} (${reason})`);
+ }

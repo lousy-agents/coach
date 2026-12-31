@@ -1,0 +1,18 @@
+diff --git a/src/model/fill.ts b/src/model/fill.ts
+index be51cd0..624fa07 100644
+--- a/src/model/fill.ts
++++ b/src/model/fill.ts
+@@ -25,6 +25,11 @@ export function fillText(text: string, values: Values): Filled<string> {
+ 
+ function fillList(items: Node[], values: Values): Filled<Node[]> {
+-  const filled = items.map((item) => fillNode(item, values));
+-  return { value: filled.map((item) => item.value), missing: filled.flatMap((item) => item.missing) };
++  const missing: string[] = [];
++  for (const [index, item] of items.entries()) {
++    const filled = fillNode(item, values);
++    items[index] = filled.value;
++    missing.push(...filled.missing);
++  }
++  return { value: items, missing };
+ }
+ 
