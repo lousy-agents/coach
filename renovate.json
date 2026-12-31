@@ -76,6 +76,11 @@
             "minimumReleaseAge": "3 days"
         },
         {
+            "description": "Wait three days before proposing a Socket Firewall action release, because the action downloads and runs a program in CI and updates automerge",
+            "matchPackageNames": ["SocketDev/action"],
+            "minimumReleaseAge": "3 days"
+        },
+        {
             "description": "Update the Node 26 CI leg's pin on its own branch, held to Node 26 because the job asserts that major; without the prefix it shares mise.toml's nodejs/node branch and its held major",
             "matchManagers": ["custom.regex"],
             "matchFileNames": [".github/workflows/ci.yml"],

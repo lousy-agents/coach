@@ -130,7 +130,7 @@ var _ = Describe("npm install tests in CI", func() {
 	})
 
 	It("installs the registry and package managers from the lock file, without install scripts", func() {
-		Expect(taskBody(toml, "npm-install-tools")).To(ContainSubstring(`run = "npm ci --ignore-scripts `))
+		Expect(taskBody(toml, "npm-install-tools")).To(MatchRegexp(`(?m)^run = ".*npm ci --ignore-scripts `))
 		ci.Jobs["npm-install-alpine"].runs("npm ci --ignore-scripts ")
 	})
 

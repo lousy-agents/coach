@@ -426,3 +426,32 @@ Eighteen independent leaf jobs plus a `status` aggregator:
 `platform-smoke` has no local composite; run the three platform tasks directly.
 Adding a leaf means adding it to `status.needs`, or the new leaf can fail while
 the required check stays green.
+
+### Socket Firewall
+
+`js-verify`, `projectmodel-sidecar`, both `ts-project-backend` legs and `npm-test-packages` run `npm ci` through
+[Socket Firewall Free](https://docs.socket.dev/docs/socket-firewall-free). The `SocketDev/action` step installs `sfw`,
+and the job's `COACH_NPM_FIREWALL` makes `js-install` and `npm-install-tools` run `sfw npm ci`. A local run leaves the
+variable unset and needs no `sfw`.
+
+- It blocks a package version that Socket has confirmed as malware. When its AI alone suspects one, it installs the
+  package and prints a warning in the job's log, so the job stays green. It lets through a version it has not scanned.
+  The action's `job-summary` stays `none`, because with a summary on, `sfw` 1.16.1 drops those warnings.
+- A real block has never been tested here, and neither has the exit code that `sfw` gives after one. A green job shows
+  that `npm ci` ran under `sfw`, not that Socket would have caught a bad package.
+- When it blocks a package, change that package's version. The free edition has no list of exceptions, and removing the
+  firewall would let the package in.
+- An outage at Socket goes one of three ways. When `sfw` can't connect to `firewall-api.socket.dev`, `npm ci` fails, and so
+  does the job. When the API answers with an error such as 429 or 503, `sfw` 1.16.1 installs the packages unchecked, with
+  no warning, so a green job doesn't prove that Socket checked them. When the API hangs, the
+  job's time limit ends it at the latest. In a long outage, delete the `SocketDev/action` steps and `COACH_NPM_FIREWALL`
+  lines from `ci.yml`, with `npm_firewall_wiring_acceptance_test.go` and `npm_install_detection_test.go`: that pull
+  request's own CI runs without the firewall.
+- It reports package names and versions, timings, errors and an anonymous machine ID to Socket, and can report the GitHub
+  organization's name. The free edition can't turn that off.
+- It covers npm here. The free edition doesn't read Go modules, or what mise downloads, such as the
+  TypeScript that one spec in `verify` and `distro-git` installs through mise.
+
+`npm-install` and `npm-install-alpine` go without it: they start only after `npm-test-packages` has put the same lock file
+through it. No release job installs a third-party npm package, so `release.yml` goes without it too, and no
+third-party step is added beside the npm and GitHub publishing rights.
