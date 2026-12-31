@@ -11,6 +11,7 @@ import (
 	"github.com/lousy-agents/coach/eval/internal/evalcensus"
 	"github.com/lousy-agents/coach/eval/internal/evalfreshclone"
 	"github.com/lousy-agents/coach/eval/internal/evalharness"
+	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewgrade"
 	"github.com/lousy-agents/coach/eval/internal/evalhistory"
 )
 
@@ -40,6 +41,8 @@ var commands = map[string]func(args []string, stdout, stderr io.Writer) int{
 	"detection":          evalharness.Detection,
 	"detection-selftest": evalharness.DetectionSelftest,
 	"patterns":           patterns,
+	"review-check":       reviewgrade.CheckCommand,
+	"review-grade":       reviewgrade.GradeCommand,
 	"trend":              evalharness.Trend,
 }
 
