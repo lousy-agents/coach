@@ -209,7 +209,7 @@ Read on 2026-12-31:
 | Planted problems per language | 40, four in each of ten tasks | Martian has 3.5 a change, and Qodo 5.8 |
 | Runs of each arm | 1 on every task | As SWE-bench Verified Mini does for most agents |
 | Repeats | None | Artificial Analysis runs three, Terminal-Bench five. Noise between runs is not measured |
-| Intervals | Studentized paired resamples of tasks (bootstrap-t), 10,000 of them | CR-Bench-v2 resamples tasks too, 1,000 times |
+| Intervals | Student's t on one paired difference per task | CR-Bench-v2 resamples tasks 1,000 times. With ten tasks that gave intervals up to 20 times as wide, so it is not used here |
 | Time, tokens and cost | Mean per task, with list prices beside tokens | As Artificial Analysis |
 
 **The size follows the deadline, and not a benchmark.** [`sample-size.md`](sample-size.md) has the run counts and expected intervals, worked out from the protocol, and the same for other numbers of tasks. A block takes about an hour of agent time by assumption, and the pilot replaces that.
@@ -222,7 +222,9 @@ With 12 tasks per language, the corrected interval on the gap rate is expected t
 - **Most labels will probably read "inconclusive".** That says the study is small. It does not say that the methods are equal, and the report says so beside each one.
 - **The hook cannot do well on the combined gap rate.** Coach has no rule for the outside problems, which are half. In [one published benchmark](https://arxiv.org/pdf/2610.13668) the best agent named about 72% of known natural bugs in its first five findings, and 64% of those found after merge. Go was not among its languages.
 - **Where the intervals come from.** Each task is run once per arm, so an interval comes from the variation between tasks, which includes the noise of single runs. The task is the unit, not the planted problem, because problems in one task are not independent.
-- **The correction.** Each experiment has three primary claims, so its intervals are at 1 − 0.05/3 (Bonferroni). If the intervals cover as often as they should, the chance of any false label is at most 5% in an experiment and at most 20% over all four. With so few tasks they may not. The analysis checks the coverage by simulation, and the report gives the rate it finds.
+- **The correction.** Each experiment has three primary claims, so its intervals are at 1 − 0.05/3 (Bonferroni). If the intervals cover as often as they should, the chance of any false label is at most 5% in an experiment and at most 20% over all four. With so few tasks they do not quite. In a simulation of 4,000 studies in each of five made-up situations with 10 to 12 tasks, the corrected intervals covered the true value 96.2% to 98.3% of the time instead of 98.3%. The report repeats the simulation for the final number of tasks and gives the result.
+- **A floor under the spread.** If every task gives the same difference, the interval would have no width and claim certainty. The gap rate's spread is therefore at least what one task would add by differing by one planted problem.
+- **Missing measurements.** A task without a measurement is left out of that claim and listed. With more than one in ten left out, the claim is inconclusive.
 - **The sources are fixed.** The intervals do not say how other projects would come out.
 
 If fewer tasks finish than planned, the report covers the finished ones and says how many are missing. Tasks run in random order, so that does not favor a method.

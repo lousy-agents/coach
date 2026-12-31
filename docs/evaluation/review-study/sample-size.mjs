@@ -100,8 +100,6 @@ ${table(["Comparison", "Tasks", "Corrected, for the label", "Plain 95%"], [
 
 Correcting over all ${4 * primary} primary claims at once would give ${range(corrected / 4, withProblems, all)} on the gap rate and ${ratio(corrected / 4, tasks)} on time and tokens.
 
-The labels come from bootstrap-t intervals on the ratio of means. These widths use Student's t on paired differences, and on the log scale for cost, so they are close but not the same.
-
 How often a true difference in gap rate gets a label, at the high and at the low planning variance:
 
 ${table(["True difference", "Labelled"], sample.planned_differences_to_detect.map((d) => [f2(d), `${chance(d, 1)} to ${chance(d, 0)}`]))}

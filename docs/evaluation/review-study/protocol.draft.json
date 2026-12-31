@@ -39,7 +39,8 @@
       "estimator": "ratio_of_means",
       "tasks": "all",
       "must_agree": [
-        "direction in synthetic tasks and in real commits"
+        "direction in synthetic tasks and in real commits",
+        "at most one task in ten without a measurement"
       ]
     },
     "tokens": {
@@ -48,7 +49,8 @@
       "tasks": "all",
       "must_agree": [
         "added_total_tokens",
-        "direction in synthetic tasks and in real commits"
+        "direction in synthetic tasks and in real commits",
+        "at most one task in ten without a measurement"
       ]
     },
     "gap_rate": {
@@ -63,7 +65,8 @@
         "place_and_category match",
         "corrected for matcher error",
         "sign of the difference in problems_left",
-        "direction in synthetic tasks and in real commits"
+        "direction in synthetic tasks and in real commits",
+        "at most one task in ten without a measurement"
       ]
     }
   },
@@ -367,12 +370,12 @@
   ],
   "intervals": {
     "variation": "between tasks, one run each; the task is the unit, not the planted problem",
-    "method": "studentized paired resampling (bootstrap-t) of tasks within task source",
-    "resamples": 10000,
+    "method": "Student's t on one paired difference per task (gap rate), and on linearised log ratios of means (speed, tokens)",
     "family": "the three claims of one experiment",
     "corrected_level": "1 - 0.05/3",
     "descriptive_level": 0.95,
-    "coverage": "checked by simulation before the protocol is frozen"
+    "coverage": "simulated for the frozen number of tasks; the report gives the result",
+    "least_spread": "gap rate: as if one task had differed by one planted problem in four"
   },
   "publication": {
     "when": "after the last confirmatory run",
