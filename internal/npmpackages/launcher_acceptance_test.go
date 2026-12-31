@@ -101,9 +101,10 @@ var _ = Describe("the coach command from the npm packages", func() {
 			Expect(result.stderr).To(And(
 				ContainSubstring(platformPackage(hostTarget())+" is not installed"),
 				ContainSubstring("--omit=optional"),
-				ContainSubstring("lockfile"),
-				ContainSubstring("node_modules"),
 				ContainSubstring("another operating system or CPU"),
+				ContainSubstring("delete node_modules and install again"),
+				ContainSubstring("run npm install "+mainPackage+"@1.2.3, with -g if you installed coach globally"),
+				Not(ContainSubstring("lockfile")),
 			))
 		})
 	})
