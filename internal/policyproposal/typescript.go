@@ -8,7 +8,7 @@ func typeScript(repository Repository, revision string) (Outcome, error) {
 		return Outcome{}, err
 	}
 	if existing.Found {
-		return alreadyConfigured(Outcome{Revision: revision, Language: languageTypeScript, PolicyPath: path}, existing), nil
+		return alreadyConfigured(Outcome{Revision: revision, Language: languageTypeScript, PolicyPath: path, FileRules: []string{}}, existing), nil
 	}
 	next := "coach codesignal --baseline --suggest-project-config --project-language typescript"
 	if path != canonicalPolicyPath {

@@ -13,6 +13,8 @@ type Repository interface {
 	EntryExists(path string) (bool, error)
 	// CheckPolicy says why a scan would refuse a policy with this content, nil where it would read it.
 	CheckPolicy(content []byte) error
+	// Verify is what a scan of the revision finds with this policy held in memory as the file at path.
+	Verify(path string, content []byte) (Verification, error)
 	// Create writes a new policy file and never replaces an entry: one already there is a UsageError.
 	Create(path string, content []byte) error
 }

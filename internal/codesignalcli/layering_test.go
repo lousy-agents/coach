@@ -18,7 +18,7 @@ var allowedSiblingImports = map[string][]string{
 	"boundedfs":           {},
 	"configauthoring":     {"gitrepo", "projectconfig", "prompt", "revisionfs", "shellword"},
 	"gitrepo":             {"shellword"},
-	"initrepo":            {"", "configauthoring", "gitrepo", "projectconfig", "revisionfs", "sourcescope"},
+	"initrepo":            {"", "configauthoring", "gitrepo", "policyref", "projectconfig", "render", "revisionfs", "sourcescope"},
 	"internal/gitfixture": {},
 	"invocation":          {"policyref", "shellword"},
 	"pkgmanager":          {"boundedfs", "gitrepo", "projectreadiness", "subprocess", "tstoolchain"},
