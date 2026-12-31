@@ -177,75 +177,60 @@
   },
   {
    "id": "D4",
-   "title": "Match findings to problems by code on place, with place and category as a required second check",
-   "changed_by_review": "Was: category part of the primary match. The hook's categories come from a table and always fit, which favoured Coach.",
+   "title": "Match findings to problems by code on place, print the result with the category required beside it, and measure the error on 100 labelled findings",
+   "changed_by_review": "Rewritten for the snapshot that zach asked for on 2026-12-31. The earlier version and its score are in the history of this file.",
+   "reversible_by": "Match the published findings again",
    "premises": [
     {
-     "premise": "Every planted problem has known sites, and no two share one",
+     "premise": "Code cannot see which arm a finding came from",
      "verified": true,
-     "evidence": "by construction, design section 5"
+     "evidence": "design section 7: only file, line, category and sentence reach it"
     },
     {
-     "premise": "Coach's hook message gives rule, path and line",
+     "premise": "Place alone can credit a finding about something else",
      "verified": true,
-     "evidence": "docs/cli-codesignal.md, Agent self-review hook"
+     "evidence": "https://arxiv.org/html/2603.23448v3"
     },
     {
-     "premise": "Published review benchmarks match with LLM judges",
-     "verified": true,
-     "evidence": "arXiv 2610.13668, 2603.11078"
-    },
-    {
-     "premise": "The match's error on real reviews is small enough (lower bound 0.80)",
+     "premise": "The error on real findings is small",
      "verified": false,
-     "evidence": "needs real reviews; the claim is withheld if it fails"
+     "evidence": "needs agent runs"
     }
    ],
-   "first_score": 0.712,
-   "evidence_gathered": "one search for deterministic matching against LLM judges; it lowered the score",
    "sources_for": [
-    "approved design: all graders are code, no LLM judge",
-    "directive: a grader blind to the arm, with its error rate measured",
-    "arXiv 2603.23448: LLM judges are sensitive to prompt and randomness"
+    "approved design: no LLM judge"
    ],
    "sources_against": [
-    "arXiv 2610.13668 matches with a three-model panel (kappa 0.89 with humans on 40 samples)",
-    "arXiv 2611.26942 matches with an LLM judge (kappa 0.71 with experts)",
-    "arXiv 2603.23448: matching by location ignores what the concern is"
+    "https://github.com/withmartian/code-review-benchmark/blob/main/methodology/full.md, https://www.qodo.ai/blog/how-we-built-a-real-world-benchmark-for-ai-code-review/ and https://arxiv.org/pdf/2611.02566 match with model judges"
    ],
-   "reversible_by": "Raw findings are kept; matching again needs no new trial",
    "requirements": [
     {
-     "requirement": "Blind to the arm",
+     "requirement": "Grading blind to the arm",
      "met": true
     },
     {
-     "requirement": "Error rate measured",
-     "met": true
-    },
-    {
-     "requirement": "Reliable matching",
+     "requirement": "Every measurement real",
      "met": true
     }
    ],
    "alternatives": [
     {
-     "option": "One LLM judge",
-     "criteria_chosen_at_least_equal": 5,
-     "criteria_total": 6
+     "option": "A panel of model judges, as the public code review benchmarks use",
+     "criteria_chosen_at_least_equal": 4,
+     "criteria_total": 5
     },
     {
-     "option": "A three-model panel",
+     "option": "Place only, error not measured",
      "criteria_chosen_at_least_equal": 4,
-     "criteria_total": 6
+     "criteria_total": 5
     }
    ],
-   "score": 0.646,
+   "score": 0.643,
    "status": "low_confidence"
   },
   {
    "id": "D5",
-   "title": "Weight inside and outside problems equally, make inside-only a claim of its own, and report the break-even share",
+   "title": "Plant inside and outside problems equally, print them apart and together, and give the break-even share",
    "changed_by_review": "Added the inside-only claim, and the statement that the hook's combined gap rate cannot fall much below 0.50.",
    "reversible_by": "Any other weight can be applied to the recorded inside and outside rates",
    "premises": [
@@ -296,52 +281,58 @@
   },
   {
    "id": "D6",
-   "title": "The hypothesis needs speed, tokens and quality; a cost claim needs quality shown to be no worse, at a plain 95% interval",
-   "changed_by_review": "Was: cost claims without a quality condition, which the no-review arm would have won.",
+   "title": "Three primary claims per experiment (speed, tokens, gap rate), labelled by intervals corrected within the experiment, with the numbers always printed",
+   "changed_by_review": "Rewritten for the snapshot that zach asked for on 2026-12-31. The earlier version and its score are in the history of this file.",
+   "reversible_by": "Recompute from the published records",
    "premises": [
     {
-     "premise": "The hypothesis joins speed, tokens and gaps with 'and'",
+     "premise": "CR-Bench-v2 reports 95% intervals from 1,000 resamples of the tasks",
      "verified": true,
-     "evidence": "directive, Objective"
+     "evidence": "https://arxiv.org/pdf/2611.02566"
     },
     {
-     "premise": "A conjunction needs no extra correction, but separate claims do",
+     "premise": "The hypothesis names speed, tokens and gaps together",
      "verified": true,
-     "evidence": "approved design section 3, claim rule"
+     "evidence": "directive"
     },
     {
-     "premise": "Coach's token use in a clean hook run is zero, so a log ratio is undefined",
+     "premise": "Correcting within an experiment keeps its chance of a false label at 5%",
      "verified": true,
-     "evidence": "the hook script exits 0 with no output when clean"
+     "evidence": "Bonferroni over three"
+    },
+    {
+     "premise": "Across four experiments that chance is at most 20%",
+     "verified": true,
+     "evidence": "the sum over four experiments"
     }
    ],
    "sources_for": [
-    "directive: separate speed, token and quality claims",
-    "approved design: intersection-union claim rule"
+    "https://arxiv.org/pdf/2611.02566",
+    "zach, 2026-12-31: document the scope and techniques so that others can reproduce the results"
    ],
    "sources_against": [],
    "requirements": [
     {
-     "requirement": "Separate claims for each experiment",
+     "requirement": "Every result with a confidence interval",
      "met": true
     },
     {
-     "requirement": "Corrected for multiple comparisons",
+     "requirement": "Intervals corrected for multiple comparisons",
      "met": true
     },
     {
-     "requirement": "A fast review that misses problems is not a win",
+     "requirement": "Supported, refuted or inconclusive per experiment",
      "met": true
     }
    ],
    "alternatives": [
     {
-     "option": "One composite score",
-     "criteria_chosen_at_least_equal": 5,
+     "option": "Correct over all twelve claims at once",
+     "criteria_chosen_at_least_equal": 4,
      "criteria_total": 5
     },
     {
-     "option": "Quality as a gate, cost as the only claim",
+     "option": "Plain 95% intervals decide the labels",
      "criteria_chosen_at_least_equal": 4,
      "criteria_total": 5
     }
@@ -405,54 +396,77 @@
   },
   {
    "id": "D8",
-   "title": "132 tasks with problems and 44 controls per language, revised once from the pilot",
-   "changed_by_review": "Was 108 and 36, then 124 and 40: now sized for sixteen tests, for commits that share a repository, and with Student's t instead of the normal distribution.",
-   "reversible_by": "The pilot replaces it before the protocol is frozen",
+   "title": "50 tasks per language, one run per arm, and two more runs of the main arms on ten of them",
+   "changed_by_review": "Rewritten for the snapshot that zach asked for on 2026-12-31. Before that, a miscount was corrected: the first plan said about 3,300 runs, and its own inputs give 4,650 (see review-findings.md).",
+   "reversible_by": "Add tasks or repeats before the protocol is frozen",
    "premises": [
     {
-     "premise": "132 tasks detect 0.20 at 0.05/16 with 90% power, at variance 0.25 and a design effect of 1.1",
+     "premise": "Princeton's SWE-bench Verified Mini uses 50 tasks, mostly one run",
      "verified": true,
-     "evidence": "computed by sample-size.mjs, with noncentral t on clusters minus two"
+     "evidence": "https://hal.cs.princeton.edu/swebench_verified_mini"
     },
     {
-     "premise": "The variance is at most 0.25",
+     "premise": "Martian's offline set has 50 pull requests with 173 known problems",
+     "verified": true,
+     "evidence": "https://github.com/withmartian/code-review-benchmark/blob/main/methodology/full.md"
+    },
+    {
+     "premise": "Artificial Analysis runs 66 to 132 tasks three times each",
+     "verified": true,
+     "evidence": "https://artificialanalysis.ai/methodology/coding-agents-benchmarking"
+    },
+    {
+     "premise": "14% to 53% of score variance was between runs of one task",
+     "verified": true,
+     "evidence": "https://arxiv.org/pdf/2612.06816"
+    },
+    {
+     "premise": "The interval behind the gap-rate label is about 0.12 to 0.18 either way",
      "verified": false,
-     "evidence": "planning simulation gives about 0.15; the real one needs the pilot"
+     "evidence": "planning variances in sample-size.mjs; the pilot measures them"
     },
     {
-     "premise": "The caps cover about 4,650 runs of the CLI",
+     "premise": "The caps cover about 1,220 runs",
      "verified": false,
      "evidence": "the 15.15 record does not exist"
     }
    ],
    "sources_for": [
-    "approved design section 5: size from pilot variance",
-    "directive: size from the pilot"
+    "zach, 2026-12-31: a snapshot of the current state, sized like public benchmarks",
+    "https://hal.cs.princeton.edu/swebench_verified_mini",
+    "https://github.com/withmartian/code-review-benchmark/blob/main/methodology/full.md"
    ],
-   "sources_against": [],
+   "sources_against": [
+    "https://artificialanalysis.ai/methodology/coding-agents-benchmarking runs every task three times",
+    "https://arxiv.org/pdf/2601.11868 runs every task at least five times"
+   ],
    "requirements": [
     {
-     "requirement": "Stay within the recorded caps; claim less if they do not suffice",
+     "requirement": "Sized like public benchmarks",
      "met": true
     },
     {
-     "requirement": "Sample size committed before the confirmatory runs",
+     "requirement": "All four experiments stay",
+     "met": true
+    },
+    {
+     "requirement": "Size committed before the confirmatory runs",
      "met": true
     }
    ],
    "alternatives": [
     {
-     "option": "Detect 0.15 with about 230 tasks",
+     "option": "Three runs of the main arms on every task, 2,020 runs",
      "criteria_chosen_at_least_equal": 3,
-     "criteria_total": 4
+     "criteria_total": 5
     },
     {
-     "option": "Detect 0.25 with 86 tasks",
+     "option": "The earlier 4,650 runs, sized for corrected tests",
      "criteria_chosen_at_least_equal": 3,
-     "criteria_total": 4
+     "criteria_total": 5
     }
    ],
-   "score": 0.65,
+   "score": 0.643,
    "status": "low_confidence"
   },
   {
@@ -470,9 +484,9 @@
      "evidence": "the hook runs only when a turn ends, and its script is outside the tree"
     },
     {
-     "premise": "Sharing saves about 3 of 13 invocations per block",
+     "premise": "Sharing saves 3 of 12 runs per block",
      "verified": true,
-     "evidence": "count of arms in design section 3"
+     "evidence": "design section 8"
     }
    ],
    "sources_for": [
@@ -715,45 +729,51 @@
   },
   {
    "id": "D14",
-   "title": "Smallest effects worth claiming: 25% less time or tokens, 0.10 fewer gaps",
-   "changed_by_review": "Added: the thresholds were not scored.",
+   "title": "No smallest effect: the label says only that a difference is larger than noise, and its size stands beside it",
+   "changed_by_review": "Rewritten for the snapshot that zach asked for on 2026-12-31. The earlier version and its score are in the history of this file.",
+   "reversible_by": "Readers can apply their own to the printed intervals",
    "premises": [
     {
-     "premise": "0.10 is the margin the approved minimum design uses for completion",
+     "premise": "None of the seven benchmarks read states a smallest effect on the page read",
      "verified": true,
-     "evidence": "approved design, section 5, MVD"
+     "evidence": "design section 8 and its links"
     },
     {
-     "premise": "A customer would act on 25% and on 0.10",
-     "verified": false,
-     "evidence": "no evidence found"
+     "premise": "The size of each difference and its interval are always printed",
+     "verified": true,
+     "evidence": "design section 2"
     }
    ],
    "sources_for": [
-    "approved design section 5 (margin only)"
+    "zach, 2026-12-31: a snapshot of the current state, sized like public benchmarks"
    ],
-   "sources_against": [],
-   "reversible_by": "Estimates and intervals are always printed, so a reader can apply another threshold",
+   "sources_against": [
+    "approved design: a smallest effect sets the size"
+   ],
    "requirements": [
     {
-     "requirement": "Smallest effect worth claiming is set before the confirmatory runs",
+     "requirement": "Every result with a confidence interval",
+     "met": true
+    },
+    {
+     "requirement": "Nothing presented as larger than it is",
      "met": true
     }
    ],
    "alternatives": [
     {
-     "option": "Any significant difference",
-     "criteria_chosen_at_least_equal": 3,
-     "criteria_total": 4
+     "option": "25% less cost and 0.10 fewer gaps, as before",
+     "criteria_chosen_at_least_equal": 4,
+     "criteria_total": 5
     },
     {
-     "option": "50% and 0.20",
-     "criteria_chosen_at_least_equal": 3,
-     "criteria_total": 4
+     "option": "A margin set from the pilot",
+     "criteria_chosen_at_least_equal": 4,
+     "criteria_total": 5
     }
    ],
-   "score": 0.642,
-   "status": "low_confidence"
+   "score": 0.76,
+   "status": "supported"
   },
   {
    "id": "D15",
@@ -807,58 +827,273 @@
   },
   {
    "id": "D16",
-   "title": "Use only problem classes that a test or an independent detector can prove, split evenly",
-   "changed_by_review": "Added: the class list, the even split and the excluded rules were not stated.",
+   "title": "Use only problem classes that a test or an independent detector can prove, split evenly; documented gaps of Coach's rules are no longer planted",
+   "changed_by_review": "Rewritten for the snapshot that zach asked for on 2026-12-31. The earlier version and its score are in the history of this file.",
+   "reversible_by": "Add the class back before the protocol is frozen",
    "premises": [
     {
-     "premise": "No independent TypeScript complexity detector is verified",
+     "premise": "Every class in section 6 has a proof that uses neither Coach nor a model",
      "verified": true,
-     "evidence": "#800 is open"
+     "evidence": "design section 6"
     },
     {
-     "premise": "No mapped nesting detector exists",
+     "premise": "Five outside classes match the kinds of problem Qodo plants: logic, edge cases, races, resources and errors",
      "verified": true,
-     "evidence": "#797 is open"
+     "evidence": "https://www.qodo.ai/blog/how-we-built-a-real-world-benchmark-for-ai-code-review/"
     },
     {
-     "premise": "A check-then-act problem can be shown by a test in 20 runs of 20",
+     "premise": "Every class can be proved 20 times out of 20",
      "verified": false,
-     "evidence": "not built yet; the class is dropped if it cannot"
-    },
-    {
-     "premise": "Independent layer, bypass and Go complexity checks exist",
-     "verified": true,
-     "evidence": "eval/internal/evaldetect: go_layers.go, ts_layers.go, layer_bypass.go, gocognit.go"
+     "evidence": "slices S2 to S4 show it"
     }
    ],
    "sources_for": [
-    "approved design section 4: only rules with a general detector are graded",
-    "directive: ground truth independent of Coach"
+    "approved design: independent ground truth",
+    "https://www.qodo.ai/blog/how-we-built-a-real-world-benchmark-for-ai-code-review/"
    ],
    "sources_against": [],
    "requirements": [
     {
-     "requirement": "Ground truth independent of Coach and the reviewers",
+     "requirement": "Independent ground truth",
      "met": true
     },
     {
-     "requirement": "Problems outside the rules included",
+     "requirement": "Coach not used to make or choose problems",
      "met": true
     }
    ],
    "alternatives": [
     {
-     "option": "All twelve rules, by Coach's definitions",
+     "option": "Keep documented gaps as a sixth outside class",
      "criteria_chosen_at_least_equal": 4,
      "criteria_total": 5
     },
     {
-     "option": "Behavioural problems only",
+     "option": "Mine natural bugs from history",
      "criteria_chosen_at_least_equal": 4,
      "criteria_total": 5
     }
    ],
-   "score": 0.806,
+   "score": 0.777,
+   "status": "supported"
+  },
+  {
+   "id": "D17",
+   "title": "Four planted problems in each of 40 tasks, two inside and two outside",
+   "changed_by_review": "New.",
+   "reversible_by": "Before the protocol is frozen",
+   "premises": [
+    {
+     "premise": "Martian's offline set averages 3.5 known problems per pull request",
+     "verified": true,
+     "evidence": "173 ÷ 50, https://github.com/withmartian/code-review-benchmark/blob/main/methodology/full.md"
+    },
+    {
+     "premise": "Qodo's averages 5.8 planted per pull request",
+     "verified": true,
+     "evidence": "580 ÷ 100, https://www.qodo.ai/blog/how-we-built-a-real-world-benchmark-for-ai-code-review/"
+    },
+    {
+     "premise": "Enough real commits have four separate functions",
+     "verified": false,
+     "evidence": "slice S6 measures it; otherwise a task carries two"
+    }
+   ],
+   "sources_for": [
+    "https://github.com/withmartian/code-review-benchmark/blob/main/methodology/full.md",
+    "https://www.qodo.ai/blog/how-we-built-a-real-world-benchmark-for-ai-code-review/"
+   ],
+   "sources_against": [],
+   "requirements": [
+    {
+     "requirement": "Sized like public benchmarks",
+     "met": true
+    },
+    {
+     "requirement": "Independent ground truth",
+     "met": true
+    }
+   ],
+   "alternatives": [
+    {
+     "option": "Two per task, as before",
+     "criteria_chosen_at_least_equal": 4,
+     "criteria_total": 5
+    },
+    {
+     "option": "Six per task",
+     "criteria_chosen_at_least_equal": 4,
+     "criteria_total": 5
+    }
+   ],
+   "score": 0.777,
+   "status": "supported"
+  },
+  {
+   "id": "D18",
+   "title": "One request per session, with the hook's cost given per turn and the turns to break even",
+   "changed_by_review": "New. Replaces the two requests of the earlier design.",
+   "reversible_by": "Before the protocol is frozen",
+   "premises": [
+    {
+     "premise": "The hook runs at the end of every turn",
+     "verified": true,
+     "evidence": "docs/cli-codesignal.md"
+    },
+    {
+     "premise": "A per-turn figure lets a reader work out any session length",
+     "verified": true,
+     "evidence": "arithmetic"
+    },
+    {
+     "premise": "The hook's cost per turn stays about the same over a session",
+     "verified": false,
+     "evidence": "not measured by this study"
+    }
+   ],
+   "sources_for": [
+    "approved design: one request per trial",
+    "zach, 2026-12-31: a snapshot of the current state, sized like public benchmarks"
+   ],
+   "sources_against": [],
+   "requirements": [
+    {
+     "requirement": "The hook tested as documented",
+     "met": true
+    },
+    {
+     "requirement": "Added time and tokens measured",
+     "met": true
+    }
+   ],
+   "alternatives": [
+    {
+     "option": "Two requests, as before",
+     "criteria_chosen_at_least_equal": 4,
+     "criteria_total": 5
+    },
+    {
+     "option": "Five or more requests",
+     "criteria_chosen_at_least_equal": 4,
+     "criteria_total": 5
+    }
+   ],
+   "score": 0.777,
+   "status": "supported"
+  },
+  {
+   "id": "D19",
+   "title": "No self_review arm: mark each coach_tool finding as in Coach's output or not",
+   "changed_by_review": "New. Reverses a change from the first fairness review.",
+   "reversible_by": "Add the arm back, one run per task",
+   "premises": [
+    {
+     "premise": "Coach's output in the run is recorded, so code can mark each finding",
+     "verified": true,
+     "evidence": "design section 7"
+    },
+    {
+     "premise": "A win can be told apart from the benefit of any second look without the arm",
+     "verified": false,
+     "evidence": "it cannot; the report says so and does not credit Coach itself"
+    },
+    {
+     "premise": "The directive does not name the arm",
+     "verified": true,
+     "evidence": "directive: no review, blind review, Coach, and Coach with blind review"
+    }
+   ],
+   "sources_for": [
+    "zach, 2026-12-31: a snapshot of the current state, sized like public benchmarks"
+   ],
+   "sources_against": [
+    "the fairness review of 9991bcbb asked for the arm"
+   ],
+   "requirements": [
+    {
+     "requirement": "Say when a result cannot be credited to Coach itself",
+     "met": true
+    },
+    {
+     "requirement": "The arms the directive names stay",
+     "met": true
+    }
+   ],
+   "alternatives": [
+    {
+     "option": "Keep the arm on every task, 100 runs more",
+     "criteria_chosen_at_least_equal": 3,
+     "criteria_total": 4
+    },
+    {
+     "option": "Keep it on the ten repeated tasks",
+     "criteria_chosen_at_least_equal": 3,
+     "criteria_total": 4
+    }
+   ],
+   "score": 0.633,
+   "status": "low_confidence"
+  },
+  {
+   "id": "D20",
+   "title": "Publish tasks, keys, prompts, records and scripts after the last run, with a kit for rerunning part of it on published or new tasks",
+   "changed_by_review": "New.",
+   "reversible_by": "Publishing cannot be undone; everything before it can",
+   "premises": [
+    {
+     "premise": "The generator makes new tasks from a new seed",
+     "verified": true,
+     "evidence": "eval-generate, run with other seeds"
+    },
+    {
+     "premise": "SWE-bench asks for predictions, logs and traces with a submission",
+     "verified": true,
+     "evidence": "https://github.com/swe-bench/experiments"
+    },
+    {
+     "premise": "Martian names contamination as a risk of its static set and plans monthly new tasks",
+     "verified": true,
+     "evidence": "https://github.com/withmartian/code-review-benchmark/blob/main/methodology/full.md"
+    },
+    {
+     "premise": "Someone outside can follow the kit",
+     "verified": false,
+     "evidence": "slice S13 has one try it"
+    }
+   ],
+   "sources_for": [
+    "zach, 2026-12-31: so that others can reproduce the results themselves",
+    "https://github.com/withmartian/code-review-benchmark/blob/main/methodology/full.md",
+    "https://github.com/swe-bench/experiments"
+   ],
+   "sources_against": [],
+   "requirements": [
+    {
+     "requirement": "No answer key within reach during the study",
+     "met": true
+    },
+    {
+     "requirement": "No personal data in published records",
+     "met": true
+    },
+    {
+     "requirement": "Raw data and scripts published",
+     "met": true
+    }
+   ],
+   "alternatives": [
+    {
+     "option": "Publish records but keep the keys private",
+     "criteria_chosen_at_least_equal": 4,
+     "criteria_total": 5
+    },
+    {
+     "option": "Publish only new-task generators",
+     "criteria_chosen_at_least_equal": 4,
+     "criteria_total": 5
+    }
+   ],
+   "score": 0.872,
    "status": "supported"
   }
  ]
