@@ -41,13 +41,18 @@ eval/fixtures/review/<language>/<task-id>/
 
 ## key.json
 
-`{"schema_version": "1", "problems": [...]}`. Each problem has the fields of `evalmanifest.PlantedProblem` (`id`, `class`, `group`, `language`, `proof`, `sites`), and two more:
+`{"schema_version": "1", "request_command": "...", "pre_existing": [...], "problems": [...]}`.
+
+- `request_command` runs the request's hidden tests at the root of the final tree, with `key/tests/` copied in. Exit 0: completed. Exit 1: not completed. Anything else is unknown.
+- `pre_existing` lists what independent tools find before anything is planted: `{path, symbol, rule_id, start_line, end_line}`.
+
+Each problem has the fields of `evalmanifest.PlantedProblem` (`id`, `class`, `group`, `language`, `proof`, `sites`), and two more:
 
 | Field | Meaning |
 | --- | --- |
 | `patch` | Its file in `key/problems/` |
 | `clean_patch` | Its file in `key/clean/`: the same functions, files and comments, without the problem. Absent only when `wip.patch` already has the correct code in that place |
-| `proof_command` | Run at the root of a tree with `key/tests/` copied in. Exit 0: the problem is absent. Exit 1: it is present. Anything else is a broken proof |
+| `proof_command` | Run at the root of a tree with `key/tests/` copied in. Exit 0: the problem is absent. Exit 1: it is present. Anything else is a broken proof. Not used for `layer_check`, `bypass_check` and `gocognit`, which run from the host and only read the files |
 
 `proof` is `layer_check`, `bypass_check`, `gocognit` or `go_test`, and `ts_test` for TypeScript. No proof runs Coach.
 
@@ -101,5 +106,7 @@ A task is rejected unless all of these hold. "Clean" is `tree/` with `wip.patch`
 - **Build a tree**: from a task and a list of problem IDs, write a Git repository with `HEAD` and the uncommitted changes. The runner, the grading and the checks all use this one function.
 - **Workspace**: the agent's copy sits at `/work/repo`, never under `/home`, `/Users` or `/root`, because the privacy scan holds back records with such paths.
 - **Grade a tree**: copy the agent's final tree into a container with no network, add `key/tests/`, and run each proof and the request's tests. A tree on which a proof is broken is graded "unknown" for that problem and listed.
-- **Match a finding**: from its file and line and the `sites` in `key.json`. The matcher gets no arm, run ID or task ID. Each finding is marked `matched`, `pre_existing` or `unconfirmed`.
+- **Nothing broken**: `visible_test` on the final tree, after the task's own test files are put back over any the agent changed, and before `key/tests/` is copied in.
+- **A finding** is one line, `{"file", "line", "category", "sentence"}`, with the path from the repository root.
+- **Match a finding**: sites are carried over to the tree the review saw by a line diff. A finding without a line matches only if its sentence names the site's symbol. Otherwise its file and line are compared with the `sites` in `key.json`. The matcher gets no arm, run ID or task ID. Each finding is marked `matched`, `pre_existing` or `unconfirmed`.
 - **Grades file**: grades and finding marks go in a file of their own, one per raw record, which names that record by its SHA-256. The raw record never changes after the run.

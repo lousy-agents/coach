@@ -96,3 +96,17 @@ A fresh general-purpose agent that had not seen this file reported 12 problems. 
 ## Cut to 24 hours
 
 On 2026-12-31 zach asked for the finished report within 24 hours. The study went from 50 tasks per language to 12, without repeats or a choice of reviewer. The intervals are about two and a half times as wide.
+
+**The interval method changed too, before any run.** The plan was to resample tasks (bootstrap-t). A simulation with ten tasks and a gap rate that moves in quarters showed resampled intervals up to 20 times as wide as Student's t, because many resamples have almost no spread. Student's t came close to its nominal 98.3%, so it is used instead, and the shortfall is reported.
+
+**TypeScript lost its real commits.** They needed a package install that was not permitted. All twelve TypeScript tasks are synthetic, which departs from the goal's balance of generated tasks and real code. The scope says so, and the two languages are not compared.
+
+## Review of the analysis code
+
+Two reviewers, a blind one and `system-design-expert`, read the analysis at `8d08ebdd`, before any run. The statistics and the order of the labels held up. They showed that the code and this design disagreed, so both were settled before the freeze:
+
+- A lost token count is left out and listed. The design said it would be charged at the cap, which is an invented number.
+- A claim needs at least five tasks, an interval and checks that could be made. Otherwise it gets no verdict.
+- The analysis refuses a protocol whose rules differ from its own, and records of versions, tasks or arms that the protocol does not name.
+- The simulation had assumed that both methods vary alike. With a blind review that varies far more than Coach, the ranges hold the true value only 92% to 96% of the time. [`coverage.md`](coverage.md) replaces the earlier figures of 96.2% to 98.3%.
+- Three planned descriptions are dropped because nothing computes them: the whole-session difference between S0 and S1, cost at list prices, and whether a finding was in Coach's output. The outside problems that `coach_tool` names stand in for the last one.

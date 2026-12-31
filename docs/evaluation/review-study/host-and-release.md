@@ -19,7 +19,7 @@ The check covers: Docker answers and has enough processors and memory; the image
 | State | It does | It leaves the state when |
 | --- | --- | --- |
 | Pilot | Runs the pilot tasks, pushes their records, and prints counts only | Every pilot block is finished or failed |
-| Waiting | Fetches the study branch every five minutes | It finds a frozen protocol that passes the checks below, or the start deadline in the 15.15 record's caps passes |
+| Waiting | Fetches the study branch every five minutes | It finds a frozen protocol that passes the checks below, or the 15.15 record expires or leaves too few run hours |
 | Confirmatory | Runs the blocks in the protocol's order | Every block is finished or failed, a cap is reached, or the run time is used up |
 | Done | Pushes the records and the hash of all of them, and stops | |
 
