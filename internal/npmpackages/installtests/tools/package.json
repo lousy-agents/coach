@@ -14,5 +14,8 @@
     "verdaccio": "7.2.1",
     "yarn1": "npm:yarn@1.22.22",
     "yarn4": "npm:@yarnpkg/cli-dist@4.19.0"
+  },
+  "overrides": {
+    "minimatch@11": "11.0.25"
   }
 }
