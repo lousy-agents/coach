@@ -48,7 +48,11 @@ function differences(a, b) {
 }
 
 const variants = [["wasm", {}]];
-if (windows) variants.push(["wasm+hostfix", { NOSHOW_HOST_WINDOWS: "1" }]);
+if (windows) {
+    variants.push(["wasm+hostfix", { NOSHOW_HOST_WINDOWS: "1" }]);
+    variants.push(["wasm+dirfs", { NOSHOW_DIRFS: "1" }]);
+    variants.push(["wasm+dirfs+hostfix", { NOSHOW_DIRFS: "1", NOSHOW_HOST_WINDOWS: "1" }]);
+}
 
 const results = [];
 let next = 0;
@@ -71,7 +75,7 @@ for (const label of [...variants.map((v) => v[0]), "wasm-unpatched"]) {
     const compared = results.filter((r) => r.variants[label]);
     const differing = compared.filter((r) => r.variants[label].status !== r.native.status || r.variants[label].stdout !== r.native.stdout);
     lines.push(`== ${label}: ${differing.length} of ${compared.length} differ`);
-    for (const r of differing) {
+    for (const r of differing.slice(0, 40)) {
         const delta = differences(digest(r.native), digest(r.variants[label]));
         const text = Object.keys(delta).length ? JSON.stringify(delta) : "same digest, other bytes differ";
         lines.push(`${r.name}: ${text.slice(0, 600)}`);

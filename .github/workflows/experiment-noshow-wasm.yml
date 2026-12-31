@@ -35,6 +35,12 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
+      - if: runner.os == 'macOS'
+        uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with:
+          version: "2026.12.23"
+          install_args: go
+          cache: false
       - name: Build native and wasm
         shell: bash
         working-directory: experiments/noshow-wasm/harness
@@ -43,6 +49,11 @@ jobs:
         run: |
           go build -trimpath -o "$RUNNER_TEMP/noshow.exe" .
           GOOS=wasip1 GOARCH=wasm go build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/noshow.wasm" .
+          GOOS=wasip1 GOARCH=wasm go build -o "$RUNNER_TEMP/probe.wasm" ./probe
+      - name: Probe file operations under node:wasi
+        shell: bash
+        run: |
+          node experiments/noshow-wasm/probe.mjs "$RUNNER_TEMP/probe.wasm" experiments/noshow-wasm/wasi.mjs
       - name: Compare
         shell: bash
         run: node experiments/noshow-wasm/compare.mjs "$RUNNER_TEMP/noshow.exe" "$RUNNER_TEMP/noshow.wasm" pkg/noshow/conformance/testdata/cases

@@ -6,7 +6,7 @@ import { WASI } from "node:wasi";
 
 const writeRights = [0n, 6n, 8n, 22n].reduce((mask, bit) => mask | (1n << bit), 0n);
 const env = {};
-for (const name of ["NOSHOW_HOST_WINDOWS", "SPIKE_TIMEOUT"]) {
+for (const name of ["NOSHOW_HOST_WINDOWS", "NOSHOW_DIRFS", "SPIKE_TIMEOUT"]) {
     if (process.env[name]) {
         env[name] = process.env[name];
     }
@@ -22,6 +22,19 @@ if (!process.env.NOSHOW_UNPATCHED) {
     const open = calls.path_open;
     calls.path_open = (fd, dirflags, ptr, len, oflags, base, inheriting, fdflags, opened) =>
         open(fd, dirflags, ptr, len, oflags, base & ~writeRights, inheriting & ~writeRights, fdflags, opened);
+}
+if (process.env.NOSHOW_TRACE) {
+    const seen = new Set();
+    for (const [name, call] of Object.entries(calls)) {
+        calls[name] = (...args) => {
+            const errno = call(...args);
+            if (errno && !seen.has(`${name} ${errno}`)) {
+                seen.add(`${name} ${errno}`);
+                console.error(`trace ${name} errno=${errno} args=${args.join(",")}`);
+            }
+            return errno;
+        };
+    }
 }
 const module = await WebAssembly.compile(readFileSync(process.argv[2]));
 const instance = await WebAssembly.instantiate(module, { wasi_snapshot_preview1: calls });
