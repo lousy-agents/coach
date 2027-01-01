@@ -65,10 +65,19 @@ func (g Grader) CheckTask(ctx context.Context, task reviewtasks.Task, repeats in
 			return nil, err
 		}
 		complaints = append(complaints, known.wrongTests(grades)...)
+		if known.name == solved {
+			needless, err := run.tests.needlesslySuperseded(ctx, dir)
+			if err != nil {
+				return nil, err
+			}
+			complaints = append(complaints, needless...)
+		}
 	}
 	slices.Sort(complaints)
 	return slices.Compact(complaints), nil
 }
+
+const solved = "solved"
 
 // knownTree is a tree whose grades follow from how it was made.
 type knownTree struct {
@@ -101,7 +110,7 @@ func (r gradingRun) misfits(ctx context.Context) ([]string, error) {
 
 func knownTrees(present []string, repeats int) []knownTree {
 	known := []knownTree{
-		{"solved", reviewtasks.Variant{Solution: true}, repeats, ""},
+		{solved, reviewtasks.Variant{Solution: true}, repeats, ""},
 		{"solved with every problem", reviewtasks.Variant{Problems: present, Solution: true}, 1, ""},
 		{"as the agent gets it", reviewtasks.Variant{Problems: present}, 1, ""},
 	}

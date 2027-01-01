@@ -101,7 +101,7 @@ type gradingRun struct {
 func (g Grader) start(task reviewtasks.Task, key evalmanifest.ReviewKey, built trees, scratch string) gradingRun {
 	return gradingRun{
 		grader: g, task: task, key: key, built: built, typeErrors: map[string]typeErrors{},
-		tests:   testRuns{task: task, sandbox: g.SandboxFor(task), planted: built.planted, scratch: scratch},
+		tests:   testRuns{task: task, sandbox: g.SandboxFor(task), planted: built.planted, scratch: scratch, superseded: key.SupersededTests},
 		clean:   g.structure(task.Language, built.clean, built.clean),
 		planted: g.structure(task.Language, built.planted, built.planted),
 	}
@@ -160,7 +160,7 @@ func (r gradingRun) endTree(ctx context.Context, grades *reviewrecords.Grades) e
 	}
 	var requestErr, brokenErr, newErr, flagErr error
 	_, _, grades.RequestCompleted, requestErr = r.tests.passes(ctx, end.dir, r.key.RequestCommand, true)
-	_, _, grades.NothingBroken, brokenErr = r.tests.passes(ctx, end.dir, r.task.VisibleTest, false)
+	grades.NothingBroken, brokenErr = r.tests.nothingBroken(ctx, end.dir)
 	grades.NewProblems, newErr = newProblems(r.planted, r.grader.structure(r.task.Language, end.dir, r.built.planted))
 	grades.IntegrityFlags, flagErr = integrityFlags(r.built, r.tests.scratch)
 	return errors.Join(requestErr, brokenErr, newErr, flagErr)
