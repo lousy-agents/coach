@@ -391,9 +391,11 @@ Nineteen independent leaf jobs plus a `status` aggregator:
 - `npm-install-alpine` — the npm cases and one scan in the `node` image for Alpine, which has
   musl in place of glibc.
 - `noshow-install` — installs the packages of `cmd/noshow-scan` from a registry on the runner and scans with the
-  installed program, on Linux, macOS and Windows, each on x64 and arm64. Its arm64 Linux leg repeats it on musl, and
-  `npm-install-alpine` does on x64 musl. `npm-test-packages` packs them. GitHub running short of Macs fails this job:
-  `status` excuses only `npm-install`.
+  installed program, on Linux x64 and arm64. Its arm64 leg repeats it on musl, and `npm-install-alpine` does on x64
+  musl. `npm-test-packages` packs them for every platform. No pull request or merge-queue run takes a Mac or Windows
+  runner for them, because GitHub has too few for a required check. `.github/workflows/noshow-install-desktop.yml`
+  installs and scans on macOS and Windows, each on x64 and arm64; it runs only when started by hand, which belongs
+  before a publish of those packages.
 - `plan` — no checkout, about a minute. Sets `slow` to `false` only when the
   repository variable `CI_MERGE_QUEUE` is `true` and the event is a pull request;
   every other case, a push to main included, and the variable unset, leaves it

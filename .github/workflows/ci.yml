@@ -793,8 +793,8 @@ jobs:
         run: >-
           node internal/npmpackages/installtests/noshow/run.mjs --packages dist/noshow-npm --summary "$GITHUB_STEP_SUMMARY"
 
-  # Installs noshow-scan's packages on every platform it has a package for, and scans with the installed program. The
-  # x64 musl install is in npm-install-alpine.
+  # Installs noshow-scan's packages on Linux, and scans with the installed program. The x64 musl install is in
+  # npm-install-alpine, and macOS and Windows are in noshow-install-desktop.yml, which is started by hand.
   noshow-install:
     needs: npm-test-packages
     runs-on: ${{ matrix.runner }}
@@ -808,10 +808,6 @@ jobs:
         include:
           - { target: linux-x64, runner: ubuntu-latest, tools: "node pnpm bun" }
           - { target: linux-arm64, runner: ubuntu-24.04-arm, tools: node }
-          - { target: darwin-arm64, runner: macos-latest, tools: node }
-          - { target: darwin-x64, runner: macos-15-intel, tools: node }
-          - { target: win32-x64, runner: windows-latest, tools: node }
-          - { target: win32-arm64, runner: windows-11-arm, tools: node }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

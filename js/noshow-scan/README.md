@@ -10,4 +10,5 @@ mise exec -- node internal/npmpackages/installtests/noshow/run.mjs --packages di
 ```
 
 The install test needs `mise run npm-install-tools` first, and publishes only to a registry on this machine.
+CI installs them on Linux only. Start the workflow `noshow-install-desktop.yml` to install them on macOS and Windows.
 Nothing publishes these packages to npm yet.
