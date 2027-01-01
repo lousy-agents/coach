@@ -43,6 +43,10 @@ func (s scanResult) chart() string {
 		rows = max(rows, panelOf(&body, 40+i*scanSide, name, s.Languages[name].Tasks))
 	}
 	height := scanTop + rows*scanRow + 156
+	if note := s.coincidences(); note != "" {
+		write(&body, 40, height-84, "15px", note)
+		height += 26
+	}
 	var svg strings.Builder
 	fmt.Fprintf(&svg, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" font-family="Geist, Helvetica, Arial, sans-serif" fill="#121315"><rect width="100%%" height="100%%" fill="#ffffff"/>`, chartWidth, height, chartWidth, height)
 	write(&svg, 40, 58, "600 34px", "What Coach finds by itself")
@@ -57,6 +61,27 @@ func (s scanResult) chart() string {
 	write(&svg, 40, height-32, "15px", "Coach’s maker ran the study, and most of these small programs were written for it. The counts hold for these programs and are no estimate for other code.")
 	svg.WriteString("</svg>\n")
 	return svg.String()
+}
+
+// coincidences says how many squares are filled although coach did not report the planted kind of problem.
+func (s scanResult) coincidences() string {
+	count := 0
+	for _, language := range s.Languages {
+		for _, task := range language.Tasks {
+			for _, problem := range task.Problems {
+				if problem.Reported && problem.SameKind != nil && !*problem.SameKind {
+					count++
+				}
+			}
+		}
+	}
+	switch count {
+	case 0:
+		return ""
+	case 1:
+		return "1 problem counts as found only because Coach reported something else at the same place."
+	}
+	return fmt.Sprintf("%d problems count as found only because Coach reported something else at the same place.", count)
 }
 
 func panelOf(svg *strings.Builder, x int, language string, tasks []scannedTask) int {

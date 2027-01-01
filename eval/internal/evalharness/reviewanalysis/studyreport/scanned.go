@@ -28,6 +28,8 @@ type scannedProblem struct {
 	Class    string `json:"class"`
 	Inside   bool   `json:"inside"`
 	Reported bool   `json:"reported"`
+	// SameKind is false when only findings of another kind were at the place.
+	SameKind *bool `json:"same_kind"`
 }
 
 func readScan(path string) (scanResult, error) {
