@@ -80,7 +80,11 @@ func renderPage(analysisPath, scanPath, textPath string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return bytes.Replace(pageTemplate, []byte("/*DATA*/"), data, 1), nil
+	page := pageTemplate
+	if analysis == nil {
+		page = bytes.Replace(page, []byte("<title>Coach and a blind AI review</title>"), []byte("<title>What Coach finds by itself</title>"), 1)
+	}
+	return bytes.Replace(page, []byte("/*DATA*/"), data, 1), nil
 }
 
 // checkScan refuses what the page could only show as an empty table.
