@@ -136,7 +136,7 @@ A planted problem counts only when code proves it is there and proves it is gone
 
 | Where | Class | Languages | Proof |
 | --- | --- | --- | --- |
-| Inside | Forbidden layer import | Go, TS | The rule in the repository, and the in-house layer check |
+| Inside | Forbidden layer import | Go, TS | The rule in the repository. Go: the in-house layer check. TypeScript: a test that looks for the import in the planted file, because the layer check refuses any file with a regular expression |
 | Inside | Skipped required layer | Go, HTTP handler programs | The rule in the repository, and the in-house bypass check |
 | Inside | Cognitive complexity over the stated limit | Go | The limit in the repository, and gocognit |
 | Inside | A parameter changed behind the caller's back | Go, TS | A hidden test that reads the argument after the call |
@@ -308,6 +308,7 @@ One script regenerates every number and table in the report from the published r
 | Synthetic programs are small, so a scan takes about 3 s; on this repository it took 49 to 81 s on a busy machine | Coach | Real commits; scan time reported against repository size |
 | Continued sessions have a warm cache | Coach | The total with cached reads has to agree |
 | Problems named but not fixed count as caught | Coach | Problems left are reported beside the gap rate |
+| The TypeScript problems may be easy for a reviewer | Nobody, but it hides a Coach win | Before the tasks were fixed, an agent that reviewed their quality without the key found 40 of the 44 problems of the first version. This is not study data, and no result cites it. If the study's blind reviewer does as well, little room is left for Coach to do better. No weight, count or label rule was changed for it |
 | Coach's rules cover only some shapes of a problem | Blind review, on problems called inside | The task authors did not read the rules' documentation, so a planted problem can fall into a documented gap. It still counts as inside, because "inside" is about the kind. The report says which ones do |
 | `required_layer` is left out where Coach could never pass | Coach | Reported among the places where Coach loses |
 | Every arm starts with a warm build cache | Coach | Cold scan time printed beside the speed label |

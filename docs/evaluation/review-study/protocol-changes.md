@@ -9,3 +9,22 @@ Every later change to classes, counts, weights, matching, labels or sample size 
 | `e7bb61b2` | `problem_classes.counts.typescript`: inside 5, 8, 7 and outside 5, 4, 4, 4, 3, instead of 7, 7, 6 and 4 each | The old numbers were the plan. The new ones are what the finished tasks hold, as `tasks/typescript.md` had stated before the scan | No. No task changed, and no number is worked out from these counts |
 | `e7bb61b2` | `problem_classes.not_planted`: a planted problem may fall into a documented gap of a Coach rule, and still counts as inside | The scan showed that the old words were untrue: the authors never read the rules' documentation, so they could not avoid the gaps | No. Leaving such problems out would have favored it |
 | `e7bb61b2` | `deviations`: the scan itself | It happened | No |
+
+## Changes to the TypeScript tasks
+
+Trees are those of `eval/fixtures/review/typescript`. The scan ran on `907977d4b66f`, which commits `7f4b03ef` and `8f70b981` hold. The frozen tasks are tree `f9594a1fb01e`, at commit `821fd8b2` of [#1585](https://github.com/lousy-agents/coach/pull/1585).
+
+**Before the scan, after a quality review** (`61f8a535` to `7f4b03ef`). Six problems changed. The list with reasons is in the table "Problems changed after that review" of [`tasks/typescript.md`](https://github.com/lousy-agents/coach/blob/821fd8b2/docs/evaluation/review-study/tasks/typescript.md): `ts-01` p4, `ts-02` p4, `ts-08` p3 and p4, `ts-09` p2, `ts-11` p1. The last one changed before the review. Defects in the correct code of ten tasks were fixed as well.
+
+**After the scan** (`8f70b981` to `821fd8b2`), for faults that a second reviewer found. Neither that reviewer nor the tasks' author was told of the scan. No problem was added, removed, moved to another function or given another class:
+
+| Task | Change |
+| --- | --- |
+| `ts-01` | The correct code reads the glossary once, not in two steps. The patch and proof of p4, an unreleased file, follow |
+| `ts-04` | The correct code accepts parts of a second and refuses a list as a time; two visible tests for that. Nothing is planted here |
+| `ts-05`, `ts-08` | One helper in each is no longer exported. The patches follow |
+| `ts-11` | The correct code writes to a file with a random name and removes it on failure. The patches of p2, check then act, and p3 follow with new line numbers only. One stray semicolon |
+| `ts-03`, `ts-p1` | The stand-in file in the proof of p4 also accepts `await using` |
+| All but the two without problems | The proof of a forbidden import, or the file that holds it, ignores comments |
+
+To compare: `git diff 8f70b981 821fd8b2 -- eval/fixtures/review`.

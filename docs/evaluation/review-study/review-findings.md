@@ -125,4 +125,4 @@ Not changed: a block with a missing arm is left out whole, and a problem's group
 
 **The two combined arms were dropped** on 1 January, before any run, to fit the usage limit: 140 runs instead of 244.
 
-**Coach was run on the TypeScript tasks too early.** On 1 January the analysis thread ran the scan command on all twelve, to try it. The tasks' own page forbids that before the last run, so that nobody changes a task after seeing what Coach finds. From then on those tasks are fixed, apart from faults that the task checks show. The scan for the report is made again on the frozen tasks. The Go tasks are not scanned before they are frozen.
+**Coach was run on the TypeScript tasks too early.** On 1 January the analysis thread ran the scan command on all twelve, to try it. The tasks' own page forbids that before the last run, so that nobody changes a task after seeing what Coach finds. From then on those tasks changed only for faults that a reviewer found, and they are frozen at `821fd8b2`. [protocol-changes.md](protocol-changes.md) lists the changes. The scan for the report is made again on the frozen tasks. The Go tasks are not scanned before they are frozen.
