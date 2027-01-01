@@ -41,7 +41,7 @@ func GenerateTypeScript(cell Cell, seed int64) (Program, error) {
 	tree := map[string][]byte{
 		"package.json":                 packageJSON(g.name),
 		"tsconfig.json":                []byte(tsConfigJSON),
-		".lousy-agents/coach.json":     policyDocument(layers, "src/", string(LanguageTypeScript)),
+		".lousy-agents/coach.json":     policyDocument(layers, "src/", string(LanguageTypeScript), ""),
 		"scripts/coach-self-review.sh": selfReviewScript,
 	}
 	onRoute := map[string]int{}

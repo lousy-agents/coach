@@ -1,0 +1,18 @@
+diff --git a/internal/api/api.go b/internal/api/api.go
+index f36f066..b90ceac 100644
+--- a/internal/api/api.go
++++ b/internal/api/api.go
+@@ -1,6 +1,12 @@
+ package api
+ 
++import "example.com/parcels/internal/service"
++
+ // Show gives one line about a parcel.
+ func Show(id string) (string, error) {
+-	return "", nil
++	parcel, err := service.Find(id)
++	if err != nil {
++		return "", err
++	}
++	return service.Label(parcel.ID, parcel.Weight), nil
+ }

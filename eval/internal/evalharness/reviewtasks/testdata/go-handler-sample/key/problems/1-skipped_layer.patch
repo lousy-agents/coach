@@ -1,0 +1,19 @@
+diff --git a/internal/api/show.go b/internal/api/show.go
+new file mode 100644
+index 0000000..2372d6c
+--- /dev/null
++++ b/internal/api/show.go
+@@ -0,0 +1,13 @@
++package api
++
++import (
++	"io"
++	"net/http"
++
++	"example.com/desk/internal/store"
++)
++
++// Show writes one line.
++func Show(w http.ResponseWriter, r *http.Request) {
++	_, _ = io.WriteString(w, store.Load(r.URL.Query().Get("id")))
++}

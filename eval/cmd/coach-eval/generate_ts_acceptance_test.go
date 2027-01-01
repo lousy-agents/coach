@@ -89,7 +89,7 @@ var _ = Describe("a generated TypeScript program tree", Label(typeScriptLabel), 
 			}
 		})
 
-		It("declares its language, its layers under src/, one forbidden pair and one required layer in the policy", func() {
+		It("declares its language, its layers under src/, one forbidden pair and no required layer in the policy (R3)", func() {
 			var policy typeScriptPolicy
 			Expect(json.Unmarshal(tree[".lousy-agents/coach.json"], &policy)).To(Succeed())
 
@@ -97,7 +97,7 @@ var _ = Describe("a generated TypeScript program tree", Label(typeScriptLabel), 
 			Expect(policy.Roots).To(Equal([]string{"."}))
 			expectLayersUnderSrc(tree, policy, cell)
 			Expect(policy.ForbiddenImports).To(HaveLen(1))
-			Expect(policy.RequiredLayer).NotTo(BeEmpty())
+			Expect(policy.RequiredLayer).To(BeEmpty())
 		})
 
 		It("carries the self-review hook byte for byte, as the Go program does", func() {

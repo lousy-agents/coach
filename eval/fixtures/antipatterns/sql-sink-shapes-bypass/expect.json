@@ -4,6 +4,7 @@
   "source": "Layer bypass in a layered architecture, through database/sql call shapes that the sink registry once did not pin: a handler reads one row with QueryRow, prepares a statement, or runs a prepared statement, past the layer that owns the rules. Each shape was a silent miss: coverage stayed complete and no finding was reported. Third-party drivers (pgx, sqlx) remain a named known gap and have no row here",
   "seed": "none (Coach's own policy does not set required_layer)",
   "status": "covered",
+  "note": "database/sql hands out *sql.Row and *sql.Stmt, so ReadOne and Prepare return pointers in the repository and in the service of both variants. Two pointer-returning functions in a file is the documented threshold of structure.pointer_return_density, so the good variant is not silent: it is free of the bypass only",
   "expect": {
     "bad": [
       {
@@ -20,8 +21,37 @@
         "rule_id": "architecture.layer_bypass",
         "path": "internal/handler/shapes.go",
         "subject": "architecture.layer_bypass:service:example.com/shapes/internal/handler.RunPrepared->(*database/sql.Stmt).Exec"
+      },
+      {
+        "rule_id": "structure.pointer_return_density",
+        "path": "internal/repository/shapes.go",
+        "subject": "",
+        "count": 1,
+        "basis": "docs/cli-codesignal.md#severity"
+      },
+      {
+        "rule_id": "structure.pointer_return_density",
+        "path": "internal/service/shapes.go",
+        "subject": "",
+        "count": 1,
+        "basis": "docs/cli-codesignal.md#severity"
       }
     ],
-    "good": "none"
+    "good": [
+      {
+        "rule_id": "structure.pointer_return_density",
+        "path": "internal/repository/shapes.go",
+        "subject": "",
+        "count": 1,
+        "basis": "docs/cli-codesignal.md#severity"
+      },
+      {
+        "rule_id": "structure.pointer_return_density",
+        "path": "internal/service/shapes.go",
+        "subject": "",
+        "count": 1,
+        "basis": "docs/cli-codesignal.md#severity"
+      }
+    ]
   }
 }

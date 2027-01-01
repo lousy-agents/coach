@@ -1,0 +1,13 @@
+{
+  "schema_version": "1",
+  "id": "go-handler-sample",
+  "language": "go",
+  "phase": "pilot",
+  "source": "synthetic",
+  "inspired_by": [
+    "sample"
+  ],
+  "image": "local/sample",
+  "visible_test": "go test ./...",
+  "has_problems": true
+}

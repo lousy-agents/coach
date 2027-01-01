@@ -588,6 +588,42 @@ description = "Run the eval module's specs (local only; CI never runs them)"
 depends = ["js-install"]
 run = "go -C eval test -race -timeout 45m ./..."
 
+# Grades trees with known answers of every review study task in a container without a network, to show that its proofs
+# and tests answer right. Needs Docker and the image of the tasks. Arguments after `--` reach the command.
+[tasks.eval-review-check]
+description = "Check the review study's tasks; exit 0 all usable, 1 a proof or test answers wrong, 2 a missing or invalid input"
+run = """
+set -eu
+bin_dir=$(mktemp -d)
+trap 'rm -rf "$bin_dir"' EXIT
+go -C eval build -o "$bin_dir/coach-eval" ./cmd/coach-eval
+"$bin_dir/coach-eval" review-check --tasks eval/fixtures/review --protocol docs/evaluation/review-study/protocol.draft.json "$@"
+"""
+
+# Grades the review study's raw records with hidden tests and independent tools: no model, no network, no login.
+# Arguments after `--` reach the command, at least --records and --held.
+[tasks.eval-review-grade]
+description = "Grade the review study's raw records that have no grades yet; exit 0 all graded, 1 a record failed, 2 a missing or invalid input"
+run = """
+set -eu
+bin_dir=$(mktemp -d)
+trap 'rm -rf "$bin_dir"' EXIT
+go -C eval build -o "$bin_dir/coach-eval" ./cmd/coach-eval
+"$bin_dir/coach-eval" review-grade --tasks eval/fixtures/review --protocol docs/evaluation/review-study/protocol.draft.json "$@"
+"""
+
+# Compares two labellers' answers on drawn findings with the grades. Arguments after `--` reach the command: --records,
+# --held and --labels.
+[tasks.eval-review-matcher-errors]
+description = "Print the matching code's error per arm from the labelled findings; exit 0, 2 a missing or invalid input"
+run = """
+set -eu
+bin_dir=$(mktemp -d)
+trap 'rm -rf "$bin_dir"' EXIT
+go -C eval build -o "$bin_dir/coach-eval" ./cmd/coach-eval
+"$bin_dir/coach-eval" review-matcher-errors "$@"
+"""
+
 # Prints the metric trend of one cell from the run ledger. Arguments after `--` reach the command.
 [tasks.eval-trend]
 description = "Trend one cell's metric from the run ledger; exit 0 a trend prints, 2 missing or invalid input, 4 no comparable adjacent pair"

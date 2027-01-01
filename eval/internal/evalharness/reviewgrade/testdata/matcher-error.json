@@ -1,0 +1,12 @@
+{
+  "findings": 50,
+  "about_a_problem": 36,
+  "place": {
+    "false_matches": 8,
+    "missed": 10
+  },
+  "place_and_category": {
+    "false_matches": 2,
+    "missed": 14
+  }
+}

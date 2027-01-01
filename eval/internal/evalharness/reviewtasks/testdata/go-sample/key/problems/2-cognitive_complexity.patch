@@ -1,0 +1,28 @@
+diff --git a/internal/service/rate.go b/internal/service/rate.go
+new file mode 100644
+index 0000000..d6206b5
+--- /dev/null
++++ b/internal/service/rate.go
+@@ -0,0 +1,22 @@
++package service
++
++// Rate gives the price class of a parcel.
++func Rate(weights []int, express, fragile bool) int {
++	total := 0
++	for _, weight := range weights {
++		if weight > 0 {
++			if express {
++				if fragile {
++					total += 4
++				} else if weight > 10 {
++					total += 3
++				}
++			} else if fragile {
++				if weight > 10 {
++					total += 2
++				}
++			}
++		}
++	}
++	return total
++}

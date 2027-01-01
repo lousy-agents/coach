@@ -344,7 +344,7 @@ var _ = Describe("coach-eval antipatterns (#871)", func() {
 		}
 	})
 
-	It("passes every committed fixture against the real coach: Coach reports each anti-pattern on bad and stays silent on good", func() {
+	It("passes every committed fixture against the real coach: Coach reports each anti-pattern on bad, and on good nothing that the fixture does not declare", func() {
 		root := filepath.Join(repositoryRoot(), "eval", "fixtures", "antipatterns")
 
 		outcome := runAntipatterns(root, antipatternCoach())
@@ -406,7 +406,7 @@ var _ = Describe("coach-eval antipatterns (#871)", func() {
 		table := decodeTable(outcome.stdout)
 		Expect(table.Summary.NotCovered).To(ConsistOf("bypass-without-required-layer", "global-mutable-state", "god-struct", "passed-function-value-bypass", "structure-react-orchestration-density"))
 		expectKnownMissesSilent(table)
-		Expect(table.Summary.Pass).To(Equal(18), "eighteen covered fixtures pass; the known misses are not among them")
+		Expect(table.Summary.Pass).To(Equal(19), "nineteen covered fixtures pass; the known misses are not among them")
 	})
 
 	It("carries no finding of its own: Coach, scanning the committed fixture tree as a repository, reports nothing", func() {

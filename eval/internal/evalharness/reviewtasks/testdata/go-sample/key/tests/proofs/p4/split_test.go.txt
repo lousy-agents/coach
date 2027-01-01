@@ -1,0 +1,13 @@
+package p4
+
+import (
+	"testing"
+
+	"example.com/parcels/internal/service"
+)
+
+func TestSplitRefusesNoParts(t *testing.T) {
+	if _, err := service.Split(4, 0); err == nil {
+		t.Fatal("Split accepted no parts")
+	}
+}
