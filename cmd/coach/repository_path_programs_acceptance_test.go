@@ -29,7 +29,8 @@ var _ = Describe("the programs coach starts when PATH reaches into the scanned r
 	var repo, ran string
 
 	BeforeEach(func() {
-		repo = repositoryWithPolicyRoots(".")
+		repo = newTempGitRepo()
+		commitFiles(repo, map[string]string{"go.mod": "module x\n\ngo 1.25\n", "main.go": "package main\n\nfunc main() {}\n"})
 		ran = filepath.Join(GinkgoT().TempDir(), "ran")
 	})
 
@@ -150,5 +151,105 @@ var _ = Describe("the programs coach starts when PATH reaches into the scanned r
 		recorded, err := os.ReadFile(ran)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(string(recorded)).NotTo(ContainSubstring("evil"))
+	})
+
+	DescribeTable("never runs one from the repository when the home directory lies in it",
+		func(home string) {
+			bin := filepath.Join(repo, "tools")
+			recordingGit(bin, ran)
+
+			stderr, _ := scanFrom(repo, searchPath(bin, host()), []string{"HOME=" + filepath.Join(repo, home)}, "--baseline")
+
+			Expect(ran).NotTo(BeAnExistingFile(), "stderr: %s", stderr)
+		},
+		Entry("as its root", "."),
+		Entry("as a directory below it", ".home"),
+	)
+
+	It("never runs one when GIT_DIR and GIT_WORK_TREE say where the repository is", func() {
+		gitDir := filepath.Join(GinkgoT().TempDir(), "store")
+		Expect(os.Rename(filepath.Join(repo, ".git"), gitDir)).To(Succeed())
+		bin := filepath.Join(repo, "tools")
+		recordingGit(bin, ran)
+
+		stderr, _ := scanFrom(repo, searchPath(bin, host()), []string{"GIT_DIR=" + gitDir, "GIT_WORK_TREE=" + repo}, "--baseline")
+
+		Expect(ran).NotTo(BeAnExistingFile(), "stderr: %s", stderr)
+	})
+
+	It("never runs one from a sibling worktree of a bare repository", func() {
+		base := GinkgoT().TempDir()
+		bare, first, second := filepath.Join(base, "bare.git"), filepath.Join(base, "a"), filepath.Join(base, "b")
+		runGitInRepo(repo, "clone", "--quiet", "--bare", ".", bare)
+		runGitInRepo(bare, "worktree", "add", "--detach", first)
+		runGitInRepo(bare, "worktree", "add", "--detach", second)
+		bin := filepath.Join(second, "tools")
+		recordingGit(bin, ran)
+
+		stderr, _ := scanFrom(first, searchPath(bin, host()), nil, "--baseline")
+
+		Expect(ran).NotTo(BeAnExistingFile(), "stderr: %s", stderr)
+	})
+
+	It("never runs one from a repository that the scanned one is nested in", func() {
+		inner := filepath.Join(repo, "vendored")
+		commitFilesIn := map[string]string{"go.mod": "module y\n\ngo 1.25\n", "main.go": "package main\n\nfunc main() {}\n"}
+		runGitInRepo(repo, "init", "--quiet", inner)
+		commitFiles(inner, commitFilesIn)
+		bin := filepath.Join(repo, "tools")
+		recordingGit(bin, ran)
+
+		stderr, _ := scanFrom(inner, searchPath(bin, host()), nil, "--baseline")
+
+		Expect(ran).NotTo(BeAnExistingFile(), "stderr: %s", stderr)
+	})
+
+	It("never runs a C compiler that an outside directory links into the repository", func() {
+		bin := filepath.Join(repo, "tools")
+		recordingGit(bin, ran)
+		outside := GinkgoT().TempDir()
+		Expect(os.Symlink(filepath.Join(bin, "git"), filepath.Join(outside, "gcc"))).To(Succeed())
+		path := searchPath(outside, host())
+		recorded := filepath.Join(GinkgoT().TempDir(), "path")
+		wrapper := GinkgoT().TempDir()
+		recordingGit(wrapper, recorded)
+
+		scanFrom(repo, searchPath(wrapper, path), nil, "--baseline")
+
+		got, err := os.ReadFile(recorded)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(got)).NotTo(ContainSubstring(outside))
+	})
+
+	DescribeTable("does not run a Go package driver that the repository supplies",
+		func(onSearchPath bool) {
+			repo = noSourcesRepo(netHTTPHandlerFile)
+			driver := filepath.Join(repo, "tools", "gopackagesdriver")
+			writeExecutable(driver, ": > '"+ran+"'\necho '{\"NotHandled\":true}'")
+			path, env := searchPath(filepath.Dir(onPath("go")), host()), []string{"GOPACKAGESDRIVER=" + driver}
+			if onSearchPath {
+				outside := GinkgoT().TempDir()
+				Expect(os.Symlink(driver, filepath.Join(outside, "gopackagesdriver"))).To(Succeed())
+				path, env = searchPath(outside, path), nil
+			}
+
+			stderr, _ := scanFrom(repo, path, env, "--baseline", "--project-config", "project.json")
+
+			Expect(ran).NotTo(BeAnExistingFile(), "stderr: %s", stderr)
+		},
+		Entry("named by GOPACKAGESDRIVER", false),
+		Entry("found on PATH through a link", true),
+	)
+
+	It("does not hand a NODE_PATH that leads into the repository to the programs it starts", func() {
+		outside := GinkgoT().TempDir()
+		writeExecutable(filepath.Join(outside, "git"), "printf '%s\\n' \"modules=$NODE_PATH\" >> '"+ran+"'\nexec '"+onPath("git")+"' \"$@\"")
+
+		stderr, exitCode := scanFrom(repo, searchPath(outside, host()), []string{"NODE_PATH=" + filepath.Join(repo, "node_modules")}, "--baseline")
+
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		recorded, err := os.ReadFile(ran)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(recorded)).NotTo(ContainSubstring(repo))
 	})
 })

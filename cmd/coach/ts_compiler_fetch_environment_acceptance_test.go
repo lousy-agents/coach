@@ -48,6 +48,28 @@ var _ = Describe("what a surrounding tool and an earlier scan leave behind canno
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 	})
 
+	It("does not hand NODE_PATH or a compile cache to npm", func() {
+		seen := filepath.Join(GinkgoT().TempDir(), "seen")
+		dir := nodeOnlyPath()
+		stubNPM(dir, "echo \"path=$NODE_PATH cache=$NODE_COMPILE_CACHE\" >> '"+seen+"'\necho 6.0.0")
+
+		scan("PATH="+dir, "NODE_PATH=/somewhere/modules", "NODE_COMPILE_CACHE=/somewhere/cache")
+
+		recorded, err := os.ReadFile(seen)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(recorded)).To(ContainSubstring("path= cache=\n"))
+	})
+
+	It("refuses a cache that another worktree of the repository holds", func() {
+		linked := filepath.Join(GinkgoT().TempDir(), "linked")
+		runGitInRepo(repo, "worktree", "add", "--detach", linked)
+
+		_, stderr, exitCode := scan("XDG_CACHE_HOME=" + filepath.Join(linked, ".cache"))
+
+		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
+		Expect(filepath.Join(linked, ".cache", "coach")).NotTo(BeADirectory())
+	})
+
 	It("installs the packages even when the environment asks npm for the lockfile only", func() {
 		_, stderr, exitCode := scan("npm_config_package_lock_only=true")
 

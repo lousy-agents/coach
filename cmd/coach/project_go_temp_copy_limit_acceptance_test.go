@@ -3,7 +3,9 @@ package main
 import (
 	"fmt"
 	"io"
+	"io/fs"
 	"os/exec"
+	"path/filepath"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -119,4 +121,39 @@ func commitManyEmptyFiles(repo string, directories, files int) {
 	}
 	commit := runGitInRepo(repo, "commit-tree", mktree(root.String()), "-p", "HEAD", "-m", "add many files")
 	runGitInRepo(repo, "update-ref", "HEAD", commit)
+}
+
+var _ = Describe("coach codesignal's Go layer-bypass search does not multiply what the packages embed", func() {
+	It("leaves no more in the Go build cache for a file that every level of nested packages embeds", func() {
+		const assetBytes = 60 << 20
+		repo := noSourcesRepo(netHTTPHandlerFile)
+		for _, dir := range []string{"nest", "nest/a", "nest/a/b"} {
+			commitFile(repo, dir+"/embedded.go", "package nested\n\nimport \"embed\"\n\n//go:embed all:*\nvar Files embed.FS\n")
+		}
+		writeWorktreeFile(repo, "nest/a/b/asset.bin", strings.Repeat("x", assetBytes))
+		runGitInRepo(repo, "add", "-A")
+		runGitInRepo(repo, "commit", "-q", "-m", "add an asset")
+		cache := GinkgoT().TempDir()
+
+		text, stderr, exitCode := runCoachBinary(commandPath, repo, append(commitEnv, "GOCACHE="+cache),
+			"codesignal", "--baseline", "--no-interactive", "--project-config", "project.json", "--fail-on-incomplete-coverage")
+
+		Expect(exitCode).To(Equal(0), "stderr: %s\n%s", stderr, text)
+		Expect(treeBytes(cache)).To(BeNumerically("<", assetBytes))
+	})
+})
+
+func treeBytes(root string) (total int64) {
+	GinkgoHelper()
+	Expect(filepath.WalkDir(root, func(_ string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		info, err := entry.Info()
+		if err == nil {
+			total += info.Size()
+		}
+		return err
+	})).To(Succeed())
+	return total
 }
