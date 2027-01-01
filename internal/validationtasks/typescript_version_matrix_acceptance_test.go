@@ -36,10 +36,10 @@ var _ = Describe("every supported TypeScript version is installed on its own loc
 
 			Expect(body).To(ContainSubstring(`typescript: ["`+strings.Join(tstoolchain.SupportedTypescriptVersions, `", "`)+`"]`), job)
 			Expect(body).To(ContainSubstring("COACH_TEST_TYPESCRIPT: ${{ matrix.typescript }}"), job)
+			Expect(body).To(ContainSubstring("mise run js-test"), "the sidecar suite runs on this Node major too")
 			Expect(needsList(jobBody(readRepoText(".github/workflows/ci.yml"), "status"))).To(ContainElement(job))
 		},
-		Entry("the backend suite on Node 24", "ts-project-backend"),
-		Entry("the backend suite on Node 26", "ts-project-backend-node26"),
-		Entry("the sidecar suite on Node 24 and 26", "ts-sidecar"),
+		Entry("the backend and sidecar suites on Node 24", "ts-project-backend"),
+		Entry("the backend and sidecar suites on Node 26", "ts-project-backend-node26"),
 	)
 })

@@ -56,6 +56,10 @@ const (
 	// DiagKindProjectCompilerNotRun says the project's own compiler was refused, and a compiler of another origin was used. It is
 	// informational: nothing the scan should have analysed was skipped.
 	DiagKindProjectCompilerNotRun = "project_compiler_not_run"
+
+	// DiagKindProjectCompilerVersionDiffers says the scan ran on a TypeScript version the project's declared range does not
+	// admit. It is informational: nothing the scan should have analysed was skipped.
+	DiagKindProjectCompilerVersionDiffers = "project_compiler_version_differs"
 )
 
 // Diagnostic.Kind values EvaluateTypeScriptLayerViolations emits for import

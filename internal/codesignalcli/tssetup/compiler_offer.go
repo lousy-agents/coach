@@ -186,7 +186,7 @@ func runCompilerSetupOfferWith(locate tstoolchain.MiseLocator, ctx context.Conte
 	if choice == ChoiceProjectPackage {
 		return runProjectPackageSetupOffer(ctx, dir, revision, policy, projectPackageDirectory, readiness.Checks.PackageManager, out, reader)
 	}
-	return runMiseSetupOffer(locate, ctx, dir, revision, policy, choice, out, reader)
+	return runMiseSetupOffer(locate, ctx, dir, revision, policy, choice, readiness, out, reader)
 }
 
 // menuOffersExecutableChoice reports whether menu carries at least one

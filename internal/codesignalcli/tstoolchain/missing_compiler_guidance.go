@@ -12,7 +12,7 @@ func missingCompilerGuidance(aggregate compilerAggregate) string {
 		if nativeInvalid, ok := aggregate.firstOfClass(ClassNativeInvalid); ok {
 			found = nativeInvalid.Version
 		}
-		return MissingCompilerGuidance(declared, found, manifestUndeclared)
+		return missingGuidanceNaming(declared, found, TargetTypescriptVersion(aggregate.declaredRanges()...), manifestUndeclared)
 	}
 	return ""
 }

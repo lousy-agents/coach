@@ -6,8 +6,10 @@ import (
 	"io"
 	"strings"
 
+	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
 	"github.com/lousy-agents/coach/internal/codesignalcli/prompt"
 	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
+	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
 
 // printMisePreparePreview prints the preview: executable, arguments, working
@@ -27,6 +29,17 @@ func printMisePreparePreview(out io.Writer, choice, version string) {
 	fmt.Fprintf(out, "  Network use: yes -- mise downloads %s from the npm registry\n", toolSpec)
 	fmt.Fprintln(out, "  Lifecycle-script policy: lifecycle scripts are suppressed for the backing npm invocation (npm_config_ignore_scripts=true); mise's own current default npm backend, and its npm.shell_out=true fallback, also suppress them independently today")
 	fmt.Fprintf(out, "  Timeout: %s\n", miseInstallTimeout)
+}
+
+// printPinnedVersionDiffers discloses, before the confirmation, that the version the mise scope pins is not one the
+// project's declared range admits.
+func printPinnedVersionDiffers(out io.Writer, readiness *projectreadiness.Result, version string) {
+	if readiness == nil {
+		return
+	}
+	if declared := readiness.Checks.Compiler.DeclaredVersion; tstoolchain.DeclarationExcludesVersion(declared, version) {
+		fmt.Fprintf(out, "  This project declares TypeScript %s, and Coach will analyse with TypeScript %s\n", shellword.Display(declared), shellword.Display(version))
+	}
 }
 
 // promptForMiseInstallConfirmation is the single-use explicit confirmation
