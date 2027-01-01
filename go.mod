@@ -14,7 +14,7 @@ require (
 	github.com/google/go-github/v94 v94.0.0
 	github.com/jackc/pgx/v5 v5.14.1
 	github.com/odvcencio/gotreesitter v0.59.0
-	github.com/onsi/ginkgo/v2 v2.41.1
+	github.com/onsi/ginkgo/v2 v2.41.2
 	github.com/onsi/gomega v1.47.8
 	github.com/redis/go-redis/v9 v9.24.1
 	go.yaml.in/yaml/v4 v4.0.0
@@ -37,7 +37,7 @@ require (
 	github.com/google/go-cmp v0.7.0 // indirect
 	github.com/google/go-github/v88 v88.0.0 // indirect
 	github.com/google/go-querystring v1.2.0 // indirect
-	github.com/google/pprof v0.0.0-20261226191747-6a9d7e0fa8d5 // indirect
+	github.com/google/pprof v0.0.0-20261230204839-d7239a2d8d7f // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
