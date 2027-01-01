@@ -32,6 +32,12 @@ func locate(dir string) repository {
 	for {
 		dotGit := filepath.Join(dir, ".git")
 		if info, err := os.Stat(dotGit); err == nil {
+			// A home directory that is itself a repository, as one of
+			// dotfiles is, does not make everything under it part of a
+			// repository nested there.
+			if len(found.roots) > 0 && isHome(dir) {
+				return found
+			}
 			found.add(dir)
 			if info.IsDir() {
 				found.addWorktrees(dotGit)
@@ -45,6 +51,11 @@ func locate(dir string) repository {
 		}
 		dir = parent
 	}
+}
+
+func isHome(dir string) bool {
+	home, err := os.UserHomeDir()
+	return err == nil && sameDirectory(home, dir)
 }
 
 func absoluteFrom(base, name string) string {
