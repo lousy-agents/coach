@@ -122,20 +122,19 @@ var _ = Describe("Coach's runs", func() {
 		Expect(runs[0].Output).To(Equal("coach 0.18.0"))
 	})
 
-	DescribeTable("are counted against the number the documented hook makes (R39)", func(events []string, want int, broken bool) {
+	DescribeTable("are counted against the number the documented hook makes (R39)", func(events []string, want int) {
 		b := newBlock(scripted(append(append([]string{call("s", 1)}, events...), done("s", 1))...))
 		b.settings.Arms = []string{"coach_hook"}
 		b.run()
 		record := b.records["author_with_hook"]
 		Expect(*record.Processes[0].ExpectedHookRuns).To(Equal(want))
-		_, is := reviewrun.IsBroken(b.err)
-		Expect(is).To(Equal(broken))
+		Expect(b.err).NotTo(HaveOccurred())
 	},
-		Entry("one run when it lets the agent stop", []string{hookRun("s", "a", 0, "")}, 1, false),
-		Entry("two when it sends the agent back", []string{hookRun("s", "a", 2, "x"), hookRun("s", "b", 0, "")}, 2, false),
-		Entry("none, which is a fault", []string{}, 1, true),
-		Entry("one after a finding, which is a fault", []string{hookRun("s", "a", 2, "x")}, 2, true),
-		Entry("two without a finding, which is a fault", []string{hookRun("s", "a", 0, ""), hookRun("s", "b", 0, "")}, 1, true),
+		Entry("one run when it lets the agent stop", []string{hookRun("s", "a", 0, "")}, 1),
+		Entry("two when it sends the agent back", []string{hookRun("s", "a", 2, "x"), hookRun("s", "b", 0, "")}, 2),
+		Entry("none, which is the hook's own failure", []string{}, 1),
+		Entry("one after a finding, which is the hook's own failure", []string{hookRun("s", "a", 2, "x")}, 2),
+		Entry("two without a finding", []string{hookRun("s", "a", 0, ""), hookRun("s", "b", 0, "")}, 1),
 	)
 
 	It("are expected in no process without the hook, and one there is a fault (R39)", func() {
