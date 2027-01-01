@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -52,7 +53,8 @@ var _ = Describe("coach codesignal does not fill temporary storage to classify s
 
 		stdout, stderr, exitCode := runCoachBinary(commandPath, repo, commitEnv, "codesignal", "--baseline")
 
-		Expect(exitCode).NotTo(Equal(0), "%s", stdout)
+		Expect(exitCode).To(Equal(2), "stdout: %s, stderr: %s", stdout, stderr)
+		Expect(stdout).To(BeEmpty())
 		Expect(string(stderr)).To(ContainSubstring("larger than 536870912 bytes"))
 		Expect(string(stderr)).To(ContainSubstring("--scope all"))
 	})
@@ -113,12 +115,73 @@ var _ = Describe("coach codesignal counts the disk that small files and director
 		func(commit func(string)) {
 			stderr, exitCode := scan(commit)
 
-			Expect(exitCode).NotTo(Equal(0))
+			Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
 			Expect(stderr).To(ContainSubstring("larger than 536870912 bytes"))
 		},
 		Entry("many tiny files that it reads", tinyFiles("json")),
 		Entry("many directories", directoriesOfOneEmptyFile),
 	)
+
+	symlinks := func(repo string) {
+		blob := gitInput(repo, "main.go", "hash-object", "-w", "--stdin")
+		commitCopies(repo, func(i int) string { return fmt.Sprintf("120000 blob %s\t%04d\n", blob, i) })
+	}
+	submodules := func(repo string) {
+		commit := gitInput(repo, "", "rev-parse", "HEAD")
+		commitCopies(repo, func(i int) string { return fmt.Sprintf("160000 commit %s\t%04d\n", commit, i) })
+	}
+	// 14 names of one 40 MiB file, which is past what is held in memory and so is written as it is read.
+	largeFiles := func(repo string) {
+		commitRepeatedAsset(repo, 40<<20, 1)
+		oid := gitInput(repo, "", "rev-parse", "HEAD:assets/blob-00.bin")
+		for i := range 14 {
+			runGitInRepo(repo, "update-index", "--add", "--cacheinfo", fmt.Sprintf("100644,%s,data/%02d.json", oid, i))
+		}
+		runGitInRepo(repo, "commit", "-q", "-m", "large data")
+	}
+
+	DescribeTable("stops on links, submodules and large files past 512 MiB as it does on other entries",
+		func(commit func(string)) {
+			stderr, exitCode := scan(commit)
+
+			Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
+			Expect(stderr).To(ContainSubstring("larger than 536870912 bytes"))
+		},
+		Entry("many symbolic links", symlinks),
+		Entry("many submodules", submodules),
+		Entry("files it reads that are too large to hold in memory", largeFiles),
+	)
+
+	It("scans a repository with that many empty files that it reads, which take no block", func() {
+		stderr, exitCode := scan(func(repo string) {
+			blob := gitInput(repo, "", "hash-object", "-w", "--stdin")
+			commitCopies(repo, func(i int) string { return fmt.Sprintf("100644 blob %s\t%04d.json\n", blob, i) })
+		})
+
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+	})
+
+	It("keeps a link a tsconfig extends through, however many files it does not read come before it", func() {
+		files := map[string]string{
+			"pkg/tsconfig.json": `{"extends":"./linked/base","include":["src"]}`,
+			"pkg/linked":        "placeholder, replaced by a symlink\n",
+			"real/base.json":    "{}",
+			"pkg/src/a.ts":      fmt.Sprintf(sourceScopeFileBody, 1),
+		}
+		for i := range 17000 {
+			files[fmt.Sprintf("a/%05d.bin", i)] = strconv.Itoa(i)
+		}
+		repo := newTempGitRepo()
+		commitFiles(repo, files)
+		typechangeFileToSymlink(repo, "pkg/linked", "../real")
+
+		report, _ := runCoachCodesignalBaseline(repo)
+
+		Expect(signalsForPath(report, "pkg/src/a.ts")).NotTo(BeEmpty())
+		for _, signal := range signalsForPath(report, "pkg/src/a.ts") {
+			Expect(signal.SourceScope).To(Equal("unknown"), "the analysis reads no config through a link")
+		}
+	})
 
 	It("scans a repository with that many tiny files that it does not read", func() {
 		stderr, exitCode := scan(tinyFiles("bin"))
