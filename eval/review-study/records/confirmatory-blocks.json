@@ -682,11 +682,11 @@
         },
         {
           "started_at": "2027-01-01T23:57:20.932874Z",
-          "ended_at": null,
-          "outcome": "",
+          "ended_at": "2027-01-01T23:58:36.226469Z",
+          "outcome": "harness_error",
           "step": "",
-          "trials": 5,
-          "tokens": 25000000
+          "trials": 2,
+          "tokens": 97412
         }
       ]
     },
