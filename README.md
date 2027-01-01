@@ -135,9 +135,9 @@ To add a policy:
 
 ## TypeScript projects
 
-A TypeScript project scan needs TypeScript 7.0.2 exactly, and Node 24 or 26. To see what your machine and project are missing, run `coach codesignal --baseline --check-project --project-language typescript`.
+A TypeScript project scan needs TypeScript 7.0.2 or 7.1.2, exactly, and Node 24 or 26. To see what your machine and project are missing, run `coach codesignal --baseline --check-project --project-language typescript`.
 
-The check reports the Node version it found and the compiler check, and it changes nothing in your repository. When it cannot resolve TypeScript 7.0.2, it names the gap, for example `compiler: fail (typescript_compiler_missing) expected_version=7.0.2`.
+The check reports the Node version it found and the compiler check, and it changes nothing in your repository. When it cannot resolve either version, it names the gap, for example `compiler: fail (typescript_compiler_missing) expected_version=7.1.2`. The two versions read a few settings differently. See [What differs between 7.0.2 and 7.1.2](./docs/cli-codesignal.md#what-differs-between-typescript-702-and-712).
 
 If the TypeScript project is in a subdirectory such as `web/`, run the check with a policy that sets `"language": "typescript"` and `"roots": ["web"]`. Without a policy, the check reports `policy: fail (policy_missing)` and leaves `project_shape` as `not_checked`.
 
