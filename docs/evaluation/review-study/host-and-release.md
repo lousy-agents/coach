@@ -42,7 +42,7 @@ The runner never fetches code, prompts, images, tasks or commands after it has s
 
 The runs share one account's usage limit with everything else that the account does, and building the study has used up a window once. So a window running out is expected, not an accident.
 
-- **When it runs out,** the runner stops starting runs, waits until the time the CLI gives for the reset, or 30 minutes when it gives none, and tries again. The block that was cut off starts again from its beginning. Waiting does not use up one of its five restarts; being cut off does. Pauses between restarts grow to 30 minutes, and other blocks go first.
+- **When it runs out,** the runner stops starting runs, waits until the time the CLI gives for the reset, or 30 minutes when it gives none, and tries again. The block that was cut off starts again from its beginning. Waiting does not use up one of its five restarts; being cut off does. Pauses between restarts grow to 30 minutes, and other blocks go first. A fault that has nothing to do with Anthropic, the network, the login or the plan pauses for 5 minutes at most.
 - **Nothing is lost:** finished blocks are pushed as they finish, and they are never run again.
 - **No other credit:** it never goes on with paid usage credits.
 - **The pilot sets the size.** After it, tasks are cut until the expected time, with one wait for a reset added, ends by 16:30 UTC. Fewer than five tasks in a language give no verdict, so six is the smallest size worth starting.
@@ -54,7 +54,7 @@ The runs share one account's usage limit with everything else that the account d
 | 16:30 | Runs planned to end |
 | 18:00 | No new block starts |
 | 18:30 | Open runs are stopped and their blocks reported as unfinished. Labelling starts |
-| 19:00 | Grading and analysis |
+| 19:00 | Grading and analysis. A labelling agent starts by now at the latest, and ends by 19:30. Without labels the analysis goes on, and gives no verdict on the missed share |
 | 20:30 | Report written. Another agent works the numbers out again |
 | 22:52 | Deadline |
 

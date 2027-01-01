@@ -7,7 +7,7 @@ You can stop after any step. Only step 3 uses an AI model.
 | Step | What you learn | What you need |
 | --- | --- | --- |
 | 1. Work out the numbers | Whether the report's numbers follow from the published records | Git, Go |
-| 2. Scan and grade again | Whether Coach finds what we say it finds | Git, Go, Docker |
+| 2. Scan and grade again | Whether Coach finds what we say it finds | Git, Go, Node 24 or mise, Docker |
 | 3. Run a task | What happens in a new run | Docker, a Claude subscription |
 
 ## 1. Work out the numbers
@@ -65,7 +65,7 @@ npm install --prefix /tmp/compiler --ignore-scripts typescript@7.0.2 @types/node
 
 Compare it with `eval/review-study/scan.json`. Findings must be the same. Times and, on another processor, the binary's hash differ.
 
-Grading the records again runs the hidden tests in Docker: `mise run eval-review-check` checks the tasks and their proofs, and `mise run eval-review-grade -- --help` lists what grading needs.
+Grading the records again runs the hidden tests in Docker, in images that each task names by their content. It also needs Node 24 and the pinned TypeScript compiler, which [mise](https://mise.jdx.dev) installs by itself with these commands: `mise run eval-review-check` checks the tasks and their proofs, and `mise run eval-review-grade -- --help` lists what grading needs.
 
 ## 3. Run a task
 

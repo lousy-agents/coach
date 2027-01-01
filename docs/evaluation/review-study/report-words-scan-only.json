@@ -4,13 +4,13 @@
   "scope": [
     "Coach is a free command-line tool that checks a code change against fixed rules. It uses no AI model. This page shows what Coach finds by itself in small programs with known problems, and how long it takes.",
     "These are preliminary results, and only half of the study. We planned to compare Coach with a review by a second AI agent that has not seen the conversation. Those runs did not take place, so this page says nothing about whether Coach is faster, cheaper or misses less than such a review. That question is untested.",
-    "Each task is a small program in Go or TypeScript with half-finished work in it. In most of them we planted four problems: two of a kind that Coach has a published rule for, and two not. The TypeScript tasks were all written for this study. Most Go tasks were too, and four are real changes from an unrelated public project. The two languages had different kinds of tasks, so do not compare one with the other."
+    "Each task is a small program in Go or TypeScript with half-finished work in it. In most of them we planted four problems, or two in small ones: half of a kind that Coach has a published rule for, and half not. The TypeScript tasks were all written for this study. Most Go tasks were too, and four are real changes from an unrelated public project. The two languages had different kinds of tasks, so do not compare one with the other."
   ],
   "scan": [
     "This part uses no AI agent. Coach scanned every task twice: once with the planted problems, and once with the same code written correctly. It shows what the rules catch, not what a person or an agent then does about it."
   ],
   "method": [
-    "Problems were planted by hand or by a script, and each has a test or an independent check that fails with the problem and passes without it. No proof uses Coach or an AI model. The people and agents who wrote the programs did not read Coach's rules first.",
+    "Problems were planted by hand, and each has a test or an independent check that fails with the problem and passes without it. No proof uses Coach or an AI model. The people and agents who wrote the programs did not read Coach's rules first.",
     "A problem counts as found when Coach reports something at its function or line. The first time is a scan with empty caches, and the second is the same scan again. A flag on the correct version of a program counts as false, unless an independent tool finds the same there."
   ],
   "limits": [

@@ -118,8 +118,8 @@ Coach was built on its own repository and tuned against it, and the catalog's pr
 - In Go, one task in three comes from a project that the owner does not maintain and that is not in the catalog. Every Go result is shown for the two sources apart. TypeScript has no such check. When their estimates point in opposite directions, the label is inconclusive, and the reason is printed.
 - The catalog leaves out changes made because Coach reported something, and changes to Coach's own rules and fixtures. Shapes are chosen by how common they are, never by what Coach detects.
 - The synthetic Go tasks all follow shapes from Coach's own history, because the catalog's other projects are mostly TypeScript. That is the strongest reason to read the Go result with care, and the summary says so.
-- Whoever writes a task and its reference solution gets the shape and the engineering rules, not Coach's rule documentation. Problems are planted afterwards, by code, in functions drawn by seed.
-- Strength is drawn by seed too. A complexity problem is a random distance over the limit that the repository states, not just past the point where Coach fires. A problem keeps its class and stays in the count whether or not Coach would report it.
+- Whoever writes a task and its reference solution gets the shape and the engineering rules, not Coach's rule documentation. Problems are planted afterwards. The plan was to have code do it in functions drawn by a seed. For lack of time they were written by hand, in functions chosen by hand, by an author who knew the problem classes.
+- Strength was to be drawn by a seed too, and was not. A problem keeps its class and stays in the count whether or not Coach would report it.
 - No one runs Coach on a study task until every trial is finished, and no task is dropped because of what a reviewer said about it.
 
 **Four planted problems per task:** two inside and two outside, of different classes, never two in one function. A task with too few separate functions carries one of each, and the report counts those. A task without problems gets the same places written correctly, so that a new function does not mark the others. That gives up to 40 problems per language.
@@ -209,7 +209,7 @@ Read on 2026-12-31:
 | Number | Value | How it compares |
 | --- | --- | --- |
 | Tasks per language | 12 | Far fewer than any benchmark above. SWE-bench Verified Mini and Martian use 50 |
-| Planted problems per language | 40, four in each of ten tasks | Martian has 3.5 a change, and Qodo 5.8 |
+| Planted problems | 36 in Go and 40 in TypeScript, in ten tasks each | Martian has 3.5 a change, and Qodo 5.8 |
 | Runs of each arm | 1 on every task | As SWE-bench Verified Mini does for most agents |
 | Repeats | None | Artificial Analysis runs three, Terminal-Bench five. Noise between runs is not measured |
 | Intervals | Student's t on one paired difference per task | CR-Bench-v2 resamples tasks 1,000 times. With ten tasks that gave intervals up to 20 times as wide, so it is not used here |
@@ -236,8 +236,8 @@ If fewer tasks finish than planned, the report covers the finished ones and says
 
 - **Pilot:** one task per language that is never used again. It checks every arm and measures tokens, minutes and parallelism. After it only the number of tasks, the parallelism, the caps and harness faults may change.
 - **Order:** blocks alternate between the languages, each language's shuffled by the protocol's seed, and arms are shuffled within a block as far as their parents allow. Stopping early therefore leaves whole blocks of both. The number of tasks is fixed, and nobody looks at results by arm before the last block.
-- **Resuming:** a finished block is never run again. A block stopped by a harness fault, the network or a usage limit starts again from its beginning, at most five times, with pauses that grow to 30 minutes, and lets other blocks go first. A try that the runner stops itself, at 18:30 or on the owner's word, is listed and not counted. A block that never finishes is reported as failed and not replaced.
-- **No agent can commit.** `git commit` is denied in every arm. Coach looks at uncommitted changes only, so a commit would hide the change from Coach alone.
+- **Resuming:** a finished block is never run again. A block stopped by a harness fault, the network or a usage limit starts again from its beginning, at most five times, and lets other blocks go first. After trouble with Anthropic, the network, the login or the plan's limit, all blocks pause for 1, 5, 15, then 30 minutes. After another fault they pause for 1, 2, then 5 minutes, and not at all while only one task has it. A try that the runner stops itself, at 18:30 or on the owner's word, is listed and not counted. A block that never finishes is reported as failed and not replaced.
+- **Agents may not commit.** `git commit`, `git -C . commit` and `git -c x=y commit` are denied in every arm; other ways were not checked. Coach looks at uncommitted changes only, so a commit would hide the change from Coach alone.
 - **Caps hold for each agent process, which is what this study calls a run.** The blind arm has two, one that reviews and one that acts on the review, and the tool arm has one that does both. So the blind arm has more room. The report lists by arm how often a cap was reached.
 - **A method's own failure is a result, not a fault.** A review that reaches its cap, writes no findings list or crashes, Coach included, is not run again. Problems it did not report are gaps. Its time and tokens count as measured. When the token count was lost, the task is left out of the token claim and listed. The report lists every failure by arm and cause.
 - **Pinned by hash:** Coach `v0.18.0` (commit `9a40f8a9`), the hook script in its `docs/cli-codesignal.md`, TypeScript 7.0.2, the CLI, the model and effort, the images, the detectors, the generator and every prompt. If a newer Coach is out when the pilot starts, the pin moves to it once. Coach is not fixed during the study.
