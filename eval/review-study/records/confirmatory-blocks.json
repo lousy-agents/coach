@@ -2,7 +2,7 @@
   "schema_version": "1",
   "run_id": "review-20270101-223402",
   "phase": "confirmatory",
-  "records_sha256": "7a5d3a4ab2fc1b684f9a7920c302d0a2b2a6c02fa253339af5ce38eafa1086b1",
+  "records_sha256": "a44dccd113316637d55bca6b25dbfcc39cce980f266629de49d9aa7975b39914",
   "files": [
     {
       "name": "go-04.author.1.1.json",
@@ -105,8 +105,24 @@
       "sha256": "3f49f0c94e1e40817673f135d27e12667d0f7c5c724e3881ee5e1244ef67c88a"
     },
     {
+      "name": "ts-10.author_with_hook.1.1.json",
+      "sha256": "919009920f302a6f7bb9f256a11eb64b7d1abdcaaccf5d337de33e029d76235e"
+    },
+    {
+      "name": "ts-10.blind.study_prompt.1.1.json",
+      "sha256": "0d0a9d857c79045cc3b2792151f71e5444a920e331fe828ab92698ef8bf2c2d2"
+    },
+    {
+      "name": "ts-10.coach_hook.1.1.json",
+      "sha256": "f4b8c8afc8b315f8b0e56ec627db72497ccbcfe06f6a999f254425ec60e06b35"
+    },
+    {
       "name": "ts-10.coach_tool.1.1.json",
       "sha256": "0a632a5d9f84f08177bcbdd28daae7e9f8fee8639609131758a1445245028ed4"
+    },
+    {
+      "name": "ts-10.none.1.1.json",
+      "sha256": "5098ad63e40ec3f6a5b758eb6c286065c6d11b7f870a1ed31b2116568042e2cc"
     },
     {
       "name": "ts-11.author.1.1.json",
@@ -146,6 +162,20 @@
           "step": "",
           "trials": 5,
           "tokens": 848380
+        }
+      ]
+    },
+    {
+      "block_id": "go-06",
+      "status": "unfinished",
+      "attempts": [
+        {
+          "started_at": "2027-01-01T23:15:59.527976Z",
+          "ended_at": null,
+          "outcome": "",
+          "step": "",
+          "trials": 5,
+          "tokens": 25000000
         }
       ]
     },
@@ -193,15 +223,15 @@
     },
     {
       "block_id": "ts-10",
-      "status": "unfinished",
+      "status": "finished",
       "attempts": [
         {
           "started_at": "2027-01-01T23:14:14.157257Z",
-          "ended_at": null,
-          "outcome": "",
+          "ended_at": "2027-01-01T23:17:11.541499Z",
+          "outcome": "finished",
           "step": "",
           "trials": 5,
-          "tokens": 25000000
+          "tokens": 393782
         }
       ]
     },
