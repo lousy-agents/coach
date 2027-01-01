@@ -53,7 +53,7 @@ reads it. A target that is not there counts as inside when its path does.
 
 For a link of the repository the command looks only at what is in `root` and at the folders on the way to it, by the
 path you gave as `root` or by its real path. So a link cannot ask what else the machine holds, or have a network
-folder mounted. On Windows it looks only at paths on the drive that holds `root`, never at a network share or a device.
+folder mounted. On Windows it looks only at paths on the drive that holds `root`, never at a network share or a device path.
 
 A link is left as it is, and noshow reports it as leading outside, when it:
 
