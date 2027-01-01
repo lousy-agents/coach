@@ -1,0 +1,53 @@
+// Package policyproposal derives a proposed layer policy from the imports a repository's source files have. It is pure:
+// its caller reads the repository, and it decides which import directions are worth proposing as rules.
+package policyproposal
+
+// File is one source file the caller counts as the project's own: committed, not vendored and not a test file.
+type File struct {
+	// Path is repository-relative and slash-separated.
+	Path string
+	// Imports holds one entry per import statement that names the project's own code: the repository-relative directory
+	// of the package or file it imports.
+	Imports []string
+}
+
+// Proposal is the rules the imports support. Layers are sorted by name, and rules by the layers they name.
+type Proposal struct {
+	Layers []Layer
+	Rules  []Rule
+	// Cycles are the unit pairs that reach each other, and Unrelated those where neither reaches the other. Neither
+	// gets a rule.
+	Cycles    Pairs
+	Unrelated Pairs
+}
+
+// Layer is a unit that at least one rule names.
+type Layer struct {
+	Name     string   `json:"name"`
+	Prefixes []string `json:"prefixes"`
+}
+
+// Rule says that the layer From must not import the layer To.
+type Rule struct {
+	From string
+	To   string
+	// Chain is the shortest import chain from the unit of To to the unit of From, the reason for the rule.
+	Chain []string
+	// Weak is true when some step of the chain rests on a single import statement.
+	Weak bool
+}
+
+// Pairs counts unit pairs and holds the first few in order.
+type Pairs struct {
+	Count  int
+	Sample [][2]string
+}
+
+const sampledPairs = 5
+
+func (p *Pairs) add(a, b string) {
+	p.Count++
+	if len(p.Sample) < sampledPairs {
+		p.Sample = append(p.Sample, [2]string{a, b})
+	}
+}

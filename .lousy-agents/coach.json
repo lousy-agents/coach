@@ -18,7 +18,8 @@
       "prefixes": [
         "pkg/usecases",
         "pkg/codesignal",
-        "internal/agentloop"
+        "internal/agentloop",
+        "internal/policyproposal"
       ]
     },
     {
