@@ -50,19 +50,19 @@ type kindOfProblem struct {
 }
 
 func kinds(tasks []scannedTask, inside bool) []kindOfProblem {
-	var result []kindOfProblem
-	for _, class := range classNames {
-		kind := kindOfProblem{name: class.name}
-		for _, task := range tasks {
-			for _, problem := range task.Problems {
-				if problem.Class == class.id && problem.Inside == inside {
-					kind.problems = append(kind.problems, problem)
-				}
+	byClass := map[string][]scannedProblem{}
+	for _, task := range tasks {
+		for _, problem := range task.Problems {
+			if problem.Inside == inside {
+				byClass[problem.Class] = append(byClass[problem.Class], problem)
 			}
 		}
-		if len(kind.problems) > 0 {
-			slices.SortStableFunc(kind.problems, func(a, b scannedProblem) int { return rank(a) - rank(b) })
-			result = append(result, kind)
+	}
+	var result []kindOfProblem
+	for _, class := range classNames {
+		if problems := byClass[class.id]; len(problems) > 0 {
+			slices.SortStableFunc(problems, func(a, b scannedProblem) int { return rank(a) - rank(b) })
+			result = append(result, kindOfProblem{name: class.name, problems: problems})
 		}
 	}
 	return result
