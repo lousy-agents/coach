@@ -6,9 +6,9 @@ import (
 	"github.com/lousy-agents/coach/eval/internal/evalmanifest"
 )
 
-// reported are the findings of a record in the order they were reported. A line that is not a finding keeps its place
+// Reported gives the findings of a record in the order they were reported. A line that is not a finding keeps its place
 // and is about no file, so it matches nothing.
-func reported(rules findingmatch.Rules, record reviewrecords.Record) []findingmatch.Finding {
+func Reported(rules findingmatch.Rules, record reviewrecords.Record) []findingmatch.Finding {
 	findings := []findingmatch.Finding{}
 	if record.Step == "author_with_hook" {
 		for _, process := range record.Processes {

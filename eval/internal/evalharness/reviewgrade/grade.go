@@ -77,7 +77,7 @@ func (g Grader) Grade(ctx context.Context, task reviewtasks.Task, rawRecord []by
 		grades.Detectors["gocognit"] = g.Gocognit.Version
 	}
 	var findingsErr error
-	grades.Findings, findingsErr = marks(g.Rules, key, built, reported(g.Rules, record))
+	grades.Findings, findingsErr = marks(g.Rules, key, built, Reported(g.Rules, record))
 	return grades, errors.Join(findingsErr, run.problems(ctx, &grades), run.endTree(ctx, &grades))
 }
 
