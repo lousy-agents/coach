@@ -61,13 +61,17 @@ var labelNames = map[reviewanalysis.Label]string{
 
 var languageNames = map[string]string{"go": "Go", "typescript": "TypeScript"}
 
-// RunChart prints one SVG image of the primary claims that can be shown without the report around it.
+// RunChart prints one SVG image that can be shown without the report around it: the primary claims, or the scan alone.
 func RunChart(args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("review-chart", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	path := flags.String("analysis", "", "output of review-analysis")
+	scan := flags.String("scan", "", "output of review-scan, when there is no analysis")
 	if flags.Parse(args) != nil {
 		return inputInvalid
+	}
+	if *scan != "" {
+		return runScanChart(*scan, stdout, stderr)
 	}
 	raw, err := readAnalysis(*path)
 	var analysis Analysis

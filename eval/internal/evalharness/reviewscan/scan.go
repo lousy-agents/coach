@@ -2,8 +2,6 @@ package reviewscan
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -59,11 +57,13 @@ type Clean struct {
 	Excused []Flag `json:"excused"`
 }
 
+// Flag has the Lifecycle that coach gave: introduced by the unfinished change, or existing before it.
 type Flag struct {
-	Rule    string `json:"rule"`
-	Path    string `json:"path"`
-	Line    int    `json:"line"`
-	Message string `json:"message"`
+	Rule      string `json:"rule"`
+	Path      string `json:"path"`
+	Line      int    `json:"line"`
+	Message   string `json:"message"`
+	Lifecycle string `json:"lifecycle"`
 }
 
 type scanner struct {
@@ -121,7 +121,7 @@ func (s scanner) scan(ctx context.Context, task reviewtasks.Task) (Task, error) 
 }
 
 func (s scanner) named(key evalmanifest.ReviewKey, report []byte) ([]Problem, error) {
-	_, rules, marks, err := s.marks(key, findingmatch.Unchanged, report)
+	_, signals, marks, err := s.marks(key, findingmatch.Unchanged, report)
 	if err != nil {
 		return nil, err
 	}
@@ -133,8 +133,8 @@ func (s scanner) named(key evalmanifest.ReviewKey, report []byte) ([]Problem, er
 				continue
 			}
 			problem.Reported, problem.SameKind = true, problem.SameKind || mark.CategoryAgrees
-			if !slices.Contains(problem.Rules, rules[i]) {
-				problem.Rules = append(problem.Rules, rules[i])
+			if !slices.Contains(problem.Rules, signals[i].RuleID) {
+				problem.Rules = append(problem.Rules, signals[i].RuleID)
 			}
 		}
 		problems = append(problems, problem)
@@ -144,12 +144,12 @@ func (s scanner) named(key evalmanifest.ReviewKey, report []byte) ([]Problem, er
 
 func (s scanner) flagged(key evalmanifest.ReviewKey, located findingmatch.Located, report []byte) (Clean, error) {
 	clean := Clean{Flags: []Flag{}, Excused: []Flag{}}
-	findings, rules, marks, err := s.marks(key, located, report)
+	findings, signals, marks, err := s.marks(key, located, report)
 	if err != nil {
 		return clean, err
 	}
 	for i, finding := range findings {
-		flag := Flag{Rule: rules[i], Path: finding.File, Line: finding.Line, Message: finding.Sentence}
+		flag := Flag{Rule: signals[i].RuleID, Path: finding.File, Line: finding.Line, Message: finding.Sentence, Lifecycle: signals[i].Lifecycle}
 		if marks[i].Kind == findingmatch.PreExisting {
 			clean.Excused = append(clean.Excused, flag)
 		} else {
@@ -157,28 +157,4 @@ func (s scanner) flagged(key evalmanifest.ReviewKey, located findingmatch.Locate
 		}
 	}
 	return clean, nil
-}
-
-// marks sorts the findings of a report. The rules come beside them, because a finding has only its category.
-func (s scanner) marks(key evalmanifest.ReviewKey, located findingmatch.Located, report []byte) ([]findingmatch.Finding, []string, []findingmatch.Mark, error) {
-	findings, err := findingmatch.ParseCoachSignals(s.rules, report)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	var parsed struct {
-		Signals []struct {
-			RuleID string `json:"rule_id"`
-		} `json:"signals"`
-	}
-	if err := json.Unmarshal(report, &parsed); err != nil {
-		return nil, nil, nil, err
-	}
-	if len(parsed.Signals) != len(findings) {
-		return nil, nil, nil, fmt.Errorf("%d signals gave %d findings", len(parsed.Signals), len(findings))
-	}
-	rules := make([]string, len(findings))
-	for i, signal := range parsed.Signals {
-		rules[i] = signal.RuleID
-	}
-	return findings, rules, findingmatch.Match(s.rules, key, located, findings), nil
 }

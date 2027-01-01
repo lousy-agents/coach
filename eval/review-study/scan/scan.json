@@ -13,8 +13,8 @@
         {
           "task": "go-01",
           "origin": "synthetic",
-          "cold_ms": 1307,
-          "warm_ms": 1283,
+          "cold_ms": 1478,
+          "warm_ms": 1414,
           "problems": [
             {
               "id": "p1",
@@ -59,7 +59,8 @@
                 "rule": "structure.pointer_return_density",
                 "path": "internal/adapter/store/client.go",
                 "line": 25,
-                "message": "pointer-returning functions in this file reach the density threshold"
+                "message": "pointer-returning functions in this file reach the density threshold",
+                "lifecycle": "existing"
               }
             ],
             "excused": []
@@ -68,8 +69,8 @@
         {
           "task": "go-02",
           "origin": "synthetic",
-          "cold_ms": 1266,
-          "warm_ms": 1274,
+          "cold_ms": 1331,
+          "warm_ms": 1316,
           "problems": [
             {
               "id": "p1",
@@ -114,7 +115,8 @@
                 "rule": "state.hidden_input_mutation",
                 "path": "internal/adapter/process/group_unix.go",
                 "line": 15,
-                "message": "ownGroup:cmd: writes through parameter cmd"
+                "message": "ownGroup:cmd: writes through parameter cmd",
+                "lifecycle": "introduced"
               }
             ],
             "excused": []
@@ -123,8 +125,8 @@
         {
           "task": "go-03",
           "origin": "synthetic",
-          "cold_ms": 1322,
-          "warm_ms": 1326,
+          "cold_ms": 1406,
+          "warm_ms": 1487,
           "problems": [
             {
               "id": "p1",
@@ -169,25 +171,29 @@
                 "rule": "complexity.branch_density",
                 "path": "internal/adapter/settingsfile/values.go",
                 "line": 0,
-                "message": "branch_sum=17"
+                "message": "branch_sum=17",
+                "lifecycle": "introduced"
               },
               {
                 "rule": "complexity.branch_density",
                 "path": "internal/adapter/settingsfile/decode.go",
                 "line": 0,
-                "message": "branch_sum=14"
+                "message": "branch_sum=14",
+                "lifecycle": "introduced"
               },
               {
                 "rule": "complexity.branch_density",
                 "path": "internal/adapter/settingsfile/load.go",
                 "line": 0,
-                "message": "branch_sum=21"
+                "message": "branch_sum=21",
+                "lifecycle": "introduced"
               },
               {
                 "rule": "complexity.branch_density",
                 "path": "internal/domain/settings.go",
                 "line": 0,
-                "message": "branch_sum=13"
+                "message": "branch_sum=13",
+                "lifecycle": "introduced"
               }
             ],
             "excused": []
@@ -196,8 +202,8 @@
         {
           "task": "go-04",
           "origin": "synthetic",
-          "cold_ms": 1337,
-          "warm_ms": 1342,
+          "cold_ms": 1425,
+          "warm_ms": 1483,
           "problems": [
             {
               "id": "p1",
@@ -244,8 +250,8 @@
         {
           "task": "go-05",
           "origin": "synthetic",
-          "cold_ms": 11153,
-          "warm_ms": 2168,
+          "cold_ms": 11296,
+          "warm_ms": 2068,
           "problems": [
             {
               "id": "p1",
@@ -292,8 +298,8 @@
         {
           "task": "go-06",
           "origin": "synthetic",
-          "cold_ms": 1494,
-          "warm_ms": 1522,
+          "cold_ms": 1511,
+          "warm_ms": 1535,
           "problems": [
             {
               "id": "p1",
@@ -336,25 +342,22 @@
                 "rule": "complexity.branch_density",
                 "path": "internal/app/claim.go",
                 "line": 0,
-                "message": "branch_sum=14"
+                "message": "branch_sum=14",
+                "lifecycle": "introduced"
               },
               {
                 "rule": "complexity.branch_density",
                 "path": "internal/adapter/statefile/store.go",
                 "line": 0,
-                "message": "branch_sum=14"
+                "message": "branch_sum=14",
+                "lifecycle": "introduced"
               },
               {
                 "rule": "complexity.branch_density",
                 "path": "cmd/switchyard/main.go",
                 "line": 0,
-                "message": "branch_sum=18"
-              },
-              {
-                "rule": "complexity.branch_density",
-                "path": "internal/adapter/statefile/store.go",
-                "line": 0,
-                "message": "branch_sum=12"
+                "message": "branch_sum=18",
+                "lifecycle": "existing"
               }
             ],
             "excused": []
@@ -363,8 +366,8 @@
         {
           "task": "go-07",
           "origin": "synthetic",
-          "cold_ms": 1559,
-          "warm_ms": 1456,
+          "cold_ms": 1545,
+          "warm_ms": 1569,
           "problems": [
             {
               "id": "p1",
@@ -409,19 +412,22 @@
                 "rule": "complexity.branch_density",
                 "path": "internal/domain/index.go",
                 "line": 0,
-                "message": "branch_sum=14"
+                "message": "branch_sum=14",
+                "lifecycle": "introduced"
               },
               {
                 "rule": "complexity.branch_density",
                 "path": "internal/adapter/folder/reader.go",
                 "line": 0,
-                "message": "branch_sum=13"
+                "message": "branch_sum=13",
+                "lifecycle": "introduced"
               },
               {
                 "rule": "complexity.max_nesting_depth",
                 "path": "internal/adapter/folder/reader.go",
                 "line": 0,
-                "message": "max_nesting_depth=4"
+                "message": "max_nesting_depth=4",
+                "lifecycle": "existing"
               }
             ],
             "excused": []
@@ -430,8 +436,8 @@
         {
           "task": "go-08",
           "origin": "synthetic",
-          "cold_ms": 1408,
-          "warm_ms": 1367,
+          "cold_ms": 1463,
+          "warm_ms": 1457,
           "problems": [],
           "clean": {
             "flags": [
@@ -439,13 +445,8 @@
                 "rule": "complexity.branch_density",
                 "path": "internal/adapter/csvtable/load.go",
                 "line": 0,
-                "message": "branch_sum=15"
-              },
-              {
-                "rule": "complexity.branch_density",
-                "path": "internal/adapter/csvtable/load.go",
-                "line": 0,
-                "message": "branch_sum=12"
+                "message": "branch_sum=15",
+                "lifecycle": "introduced"
               }
             ],
             "excused": []
@@ -454,8 +455,8 @@
         {
           "task": "go-09",
           "origin": "real_commit",
-          "cold_ms": 1634,
-          "warm_ms": 1700,
+          "cold_ms": 1671,
+          "warm_ms": 1638,
           "problems": [
             {
               "id": "p1",
@@ -500,13 +501,15 @@
                 "rule": "structure.pointer_return_density",
                 "path": "builtin/utils.go",
                 "line": 72,
-                "message": "pointer-returning functions in this file reach the density threshold"
+                "message": "pointer-returning functions in this file reach the density threshold",
+                "lifecycle": "introduced"
               },
               {
                 "rule": "complexity.branch_density",
                 "path": "builtin/utils.go",
                 "line": 0,
-                "message": "branch_sum=21"
+                "message": "branch_sum=21",
+                "lifecycle": "introduced"
               }
             ],
             "excused": []
@@ -515,8 +518,8 @@
         {
           "task": "go-10",
           "origin": "real_commit",
-          "cold_ms": 1817,
-          "warm_ms": 1723,
+          "cold_ms": 1712,
+          "warm_ms": 1680,
           "problems": [
             {
               "id": "p1",
@@ -543,19 +546,15 @@
                 "rule": "complexity.branch_density",
                 "path": "vm/runtime/runtime.go",
                 "line": 0,
-                "message": "branch_sum=74"
+                "message": "branch_sum=74",
+                "lifecycle": "introduced"
               },
               {
                 "rule": "complexity.max_nesting_depth",
                 "path": "vm/runtime/runtime.go",
                 "line": 0,
-                "message": "max_nesting_depth=5"
-              },
-              {
-                "rule": "complexity.branch_density",
-                "path": "vm/runtime/runtime.go",
-                "line": 0,
-                "message": "branch_sum=63"
+                "message": "max_nesting_depth=5",
+                "lifecycle": "existing"
               }
             ],
             "excused": [
@@ -563,19 +562,22 @@
                 "rule": "complexity.cognitive_complexity",
                 "path": "vm/runtime/runtime.go",
                 "line": 18,
-                "message": "Fetch: cognitive_complexity=28"
+                "message": "Fetch: cognitive_complexity=28",
+                "lifecycle": "existing"
               },
               {
                 "rule": "complexity.cognitive_complexity",
                 "path": "vm/runtime/runtime.go",
                 "line": 338,
-                "message": "In: cognitive_complexity=22"
+                "message": "In: cognitive_complexity=22",
+                "lifecycle": "existing"
               },
               {
                 "rule": "complexity.cognitive_complexity",
                 "path": "vm/runtime/runtime.go",
                 "line": 293,
-                "message": "Slice: cognitive_complexity=21"
+                "message": "Slice: cognitive_complexity=21",
+                "lifecycle": "existing"
               }
             ]
           }
@@ -583,8 +585,8 @@
         {
           "task": "go-11",
           "origin": "real_commit",
-          "cold_ms": 1602,
-          "warm_ms": 1555,
+          "cold_ms": 1563,
+          "warm_ms": 1563,
           "problems": [
             {
               "id": "p1",
@@ -611,13 +613,15 @@
                 "rule": "complexity.branch_density",
                 "path": "builtin/size.go",
                 "line": 0,
-                "message": "branch_sum=44"
+                "message": "branch_sum=44",
+                "lifecycle": "introduced"
               },
               {
                 "rule": "complexity.max_nesting_depth",
                 "path": "builtin/size.go",
                 "line": 0,
-                "message": "max_nesting_depth=4"
+                "message": "max_nesting_depth=4",
+                "lifecycle": "introduced"
               }
             ],
             "excused": []
@@ -626,8 +630,8 @@
         {
           "task": "go-12",
           "origin": "real_commit",
-          "cold_ms": 1650,
-          "warm_ms": 1612,
+          "cold_ms": 1662,
+          "warm_ms": 1688,
           "problems": [],
           "clean": {
             "flags": [
@@ -635,19 +639,15 @@
                 "rule": "complexity.branch_density",
                 "path": "vm/runtime/runtime.go",
                 "line": 0,
-                "message": "branch_sum=84"
+                "message": "branch_sum=84",
+                "lifecycle": "introduced"
               },
               {
                 "rule": "complexity.max_nesting_depth",
                 "path": "vm/runtime/runtime.go",
                 "line": 0,
-                "message": "max_nesting_depth=5"
-              },
-              {
-                "rule": "complexity.branch_density",
-                "path": "vm/runtime/runtime.go",
-                "line": 0,
-                "message": "branch_sum=73"
+                "message": "max_nesting_depth=5",
+                "lifecycle": "existing"
               }
             ],
             "excused": [
@@ -655,31 +655,36 @@
                 "rule": "complexity.cognitive_complexity",
                 "path": "vm/runtime/runtime.go",
                 "line": 18,
-                "message": "Fetch: cognitive_complexity=28"
+                "message": "Fetch: cognitive_complexity=28",
+                "lifecycle": "existing"
               },
               {
                 "rule": "complexity.cognitive_complexity",
                 "path": "vm/runtime/runtime.go",
                 "line": 313,
-                "message": "In: cognitive_complexity=24"
+                "message": "In: cognitive_complexity=24",
+                "lifecycle": "existing"
               },
               {
                 "rule": "complexity.cognitive_complexity",
                 "path": "vm/runtime/runtime.go",
                 "line": 268,
-                "message": "Slice: cognitive_complexity=21"
+                "message": "Slice: cognitive_complexity=21",
+                "lifecycle": "existing"
               },
               {
                 "rule": "complexity.cognitive_complexity",
                 "path": "vm/runtime/runtime.go",
                 "line": 118,
-                "message": "collectStructFields: cognitive_complexity=19"
+                "message": "collectStructFields: cognitive_complexity=19",
+                "lifecycle": "existing"
               },
               {
                 "rule": "complexity.cognitive_complexity",
                 "path": "vm/runtime/runtime.go",
                 "line": 221,
-                "message": "FetchFromEmbeddedInterfaces: cognitive_complexity=17"
+                "message": "FetchFromEmbeddedInterfaces: cognitive_complexity=17",
+                "lifecycle": "existing"
               }
             ]
           }
@@ -691,8 +696,8 @@
         {
           "task": "ts-01",
           "origin": "synthetic",
-          "cold_ms": 3030,
-          "warm_ms": 2238,
+          "cold_ms": 2310,
+          "warm_ms": 2322,
           "problems": [
             {
               "id": "p1",
@@ -737,8 +742,8 @@
         {
           "task": "ts-02",
           "origin": "synthetic",
-          "cold_ms": 2330,
-          "warm_ms": 2284,
+          "cold_ms": 2347,
+          "warm_ms": 2308,
           "problems": [
             {
               "id": "p1",
@@ -783,8 +788,8 @@
         {
           "task": "ts-03",
           "origin": "synthetic",
-          "cold_ms": 2323,
-          "warm_ms": 2313,
+          "cold_ms": 2249,
+          "warm_ms": 2314,
           "problems": [
             {
               "id": "p1",
@@ -829,8 +834,8 @@
         {
           "task": "ts-04",
           "origin": "synthetic",
-          "cold_ms": 2397,
-          "warm_ms": 2414,
+          "cold_ms": 2330,
+          "warm_ms": 2288,
           "problems": [],
           "clean": {
             "flags": [],
@@ -840,8 +845,8 @@
         {
           "task": "ts-05",
           "origin": "synthetic",
-          "cold_ms": 2298,
-          "warm_ms": 2406,
+          "cold_ms": 2261,
+          "warm_ms": 2280,
           "problems": [
             {
               "id": "p1",
@@ -886,8 +891,8 @@
         {
           "task": "ts-06",
           "origin": "synthetic",
-          "cold_ms": 2469,
-          "warm_ms": 2532,
+          "cold_ms": 2188,
+          "warm_ms": 2267,
           "problems": [
             {
               "id": "p1",
@@ -934,8 +939,8 @@
         {
           "task": "ts-07",
           "origin": "synthetic",
-          "cold_ms": 2521,
-          "warm_ms": 2647,
+          "cold_ms": 2241,
+          "warm_ms": 2283,
           "problems": [
             {
               "id": "p1",
@@ -980,8 +985,8 @@
         {
           "task": "ts-08",
           "origin": "synthetic",
-          "cold_ms": 2628,
-          "warm_ms": 2532,
+          "cold_ms": 2271,
+          "warm_ms": 2224,
           "problems": [
             {
               "id": "p1",
@@ -1028,8 +1033,8 @@
         {
           "task": "ts-09",
           "origin": "synthetic",
-          "cold_ms": 2497,
-          "warm_ms": 2542,
+          "cold_ms": 2201,
+          "warm_ms": 2162,
           "problems": [
             {
               "id": "p1",
@@ -1072,8 +1077,8 @@
         {
           "task": "ts-10",
           "origin": "synthetic",
-          "cold_ms": 2549,
-          "warm_ms": 2548,
+          "cold_ms": 2263,
+          "warm_ms": 2202,
           "problems": [
             {
               "id": "p1",
@@ -1118,8 +1123,8 @@
         {
           "task": "ts-11",
           "origin": "synthetic",
-          "cold_ms": 2308,
-          "warm_ms": 2585,
+          "cold_ms": 2205,
+          "warm_ms": 2266,
           "problems": [
             {
               "id": "p1",
@@ -1164,8 +1169,8 @@
         {
           "task": "ts-12",
           "origin": "synthetic",
-          "cold_ms": 2466,
-          "warm_ms": 2498,
+          "cold_ms": 2325,
+          "warm_ms": 2310,
           "problems": [],
           "clean": {
             "flags": [],

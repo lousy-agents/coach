@@ -26,7 +26,7 @@ signal() { printf '{"rule_id":"%s","path":"%s","subject":"s","evidence":"%s","lo
 printf '{"signals":['
 if grep -q PLANTED app.go; then signal state.hidden_input_mutation app.go "writes through parameter" 3 introduced; printf ','; fi
 signal complexity.cognitive_complexity other.go "always there" 0 existing
-if ! grep -q PLANTED app.go; then printf ','; signal state.hidden_input_mutation app.go "no longer there" 3 resolved; fi
+if ! grep -q PLANTED app.go; then printf ','; signal structure.pointer_return_density app.go "no longer there" 3 resolved; fi
 printf ']}'
 `
 

@@ -23,6 +23,8 @@ type text struct {
 	Limits   []string `json:"limits"`
 	Rerun    []string `json:"rerun"`
 	Commands []string `json:"commands"`
+	// Misses says why coach missed a problem that one of its rules is for. The names are like "go-06 p2".
+	Misses map[string]string `json:"misses,omitempty"`
 }
 
 type pageContent struct {

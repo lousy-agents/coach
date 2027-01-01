@@ -70,7 +70,7 @@ var _ = Describe("a report of the scan alone", func() {
 		for _, want := range []string{"Preliminary", "Coach’s maker", "not compared with", "Go: 2 tasks", "TypeScript: 1 task", "4 planted problems", "2 of 3", "0 of 1", "2 findings on correct code", "Coach v0.18.0"} {
 			Expect(tags.ReplaceAllString(stdout.String(), "|")).To(ContainSubstring(want))
 		}
-		Expect(bytes.Count(stdout.Bytes(), []byte(`class="found"`))).To(Equal(2))
-		Expect(bytes.Count(stdout.Bytes(), []byte(`class="missed"`))).To(Equal(3))
+		Expect(bytes.Count(stdout.Bytes(), []byte(`class="found"`))).To(Equal(3), "two problems and the key")
+		Expect(bytes.Count(stdout.Bytes(), []byte(`class="missed"`))).To(Equal(4), "three problems and the key")
 	})
 })
