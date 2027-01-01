@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -28,12 +31,13 @@ type computer struct {
 	pins     reviewhost.Pins
 	said     *gbytes.Buffer
 	dryRuns  int
+	pulls    string
 }
 
 func newComputer() *computer {
 	GinkgoHelper()
 	hash := strings.Repeat("0", 64)
-	c := &computer{checkout: newRepository(), remote: newRepository(), home: GinkgoT().TempDir(), env: map[string]string{}, said: gbytes.NewBuffer()}
+	c := &computer{checkout: newRepository(), remote: newRepository(), home: GinkgoT().TempDir(), env: map[string]string{}, said: gbytes.NewBuffer(), pulls: `[{"number": 77}]`}
 	c.pins = reviewhost.Pins{
 		CoachVersion: "v0.18.0", CoachCommit: strings.Repeat("1", 40), CoachBinary: map[string]string{"amd64": hash, "arm64": hash},
 		HookScript: hash, TypeScript: "7.0.2", CLIVersion: "2.1.358", Images: map[string]string{"go": hash, "typescript": hash},
@@ -44,11 +48,19 @@ func newComputer() *computer {
 	c.checkout.git("checkout", "--quiet", "-b", studyBranch)
 	c.checkout.commit("study", map[string]string{permissionFile: permissionRecord(nil), draftFile: c.draft(nil)})
 	c.remote.commit("start", map[string]string{"README.md": "x"})
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/comments") {
+			_, _ = io.WriteString(w, `[]`)
+			return
+		}
+		_, _ = io.WriteString(w, c.pulls)
+	}))
+	DeferCleanup(api.Close)
 	c.host = &reviewhost.Host{
 		Checkout: c.checkout.dir, Home: reviewhost.Home(c.home), Out: c.said, Now: func() time.Time { return noon },
 		Getenv: func(name string) string { return c.env[name] },
 		Remotes: func(context.Context) (reviewhost.Remotes, error) {
-			return reviewhost.Remotes{Study: c.checkout.dir, Results: c.remote.dir}, nil
+			return reviewhost.Remotes{Study: c.checkout.dir, Results: c.remote.dir, API: api.URL}, nil
 		},
 		Pins: func(context.Context) (reviewhost.Pins, error) { return c.pins, nil },
 		Docker: func(context.Context) (reviewhost.Docker, error) {
@@ -72,6 +84,12 @@ func (c *computer) writeHome(name, content string, mode os.FileMode) {
 	path := filepath.Join(c.home, name)
 	Expect(os.WriteFile(path, []byte(content), mode)).To(Succeed())
 	Expect(os.Chmod(path, mode)).To(Succeed())
+}
+
+func (c *computer) writeState() {
+	GinkgoHelper()
+	Expect(os.MkdirAll(filepath.Join(c.home, "state"), 0o700)).To(Succeed())
+	c.writeHome(filepath.Join("state", "state.json"), "{}", 0o600)
 }
 
 func (c *computer) draft(change func(map[string]any)) string {
@@ -195,6 +213,7 @@ var _ = Describe("The check before the owner leaves", func() {
 			c.host.StaysAwake = func(context.Context) error { return errors.New("it runs on its battery") }
 		}, "battery"),
 		Entry("too little disk", func(c *computer) { c.host.FreeDiskGiB = func(context.Context) (int, error) { return 5, nil } }, "GiB"),
+		Entry("no open final pull request", func(c *computer) { c.pulls = `[]` }, "pull request"),
 		Entry("a wrong clock", func(c *computer) {
 			c.host.ClockSkew = func(context.Context) (time.Duration, error) { return 5 * time.Minute, nil }
 		}, "clock"),
@@ -214,7 +233,7 @@ var _ = Describe("The check before the owner leaves", func() {
 		Expect(said).To(MatchRegexp(`(?m)^FAIL +Login token`))
 		Expect(said).To(MatchRegexp(`(?m)^ok +Protocol draft`), "the draft is not at fault for the missing record")
 		Expect(said).To(MatchRegexp(`(?m)^ok +Full task`))
-		Expect(said).To(ContainSubstring("Result: 2 of 15 checks failed"))
+		Expect(said).To(ContainSubstring("Result: 2 of 16 checks failed"))
 	})
 
 	It("changes nothing on the results branch (R33)", func() {
@@ -259,6 +278,21 @@ var _ = Describe("The start command", func() {
 		c := newComputer()
 		c.host.Begin = func(context.Context, reviewhost.Ready) error { return errors.New("the trials are used up") }
 		Expect(c.host.Start(context.Background(), false)).To(Equal(1))
+	})
+
+	It("with --fresh leaves a run that is going on alone (R29)", func() {
+		c := newComputer()
+		release, err := reviewhost.Home(c.home).Lock()
+		Expect(err).NotTo(HaveOccurred())
+		defer release()
+		c.writeState()
+		c.host.Begin = func(context.Context, reviewhost.Ready) error {
+			Fail("it started")
+			return nil
+		}
+		Expect(c.host.Start(context.Background(), true)).To(Equal(2))
+		Expect(filepath.Join(c.home, "state", "state.json")).To(BeAnExistingFile())
+		Expect(c.dryRuns).To(BeZero(), "the full task would take the processor from it")
 	})
 
 	It("with --fresh puts the earlier run aside and deletes nothing of it (R29)", func() {

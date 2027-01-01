@@ -19,3 +19,6 @@ func (r *Runner) RealContainers(ctx context.Context, recipe reviewsandbox.Recipe
 	r.Versions = versions(r.Draft, r.Permission, s.images, prompts)
 	return nil
 }
+
+// Answers is the check for an outage.
+var Answers = answers

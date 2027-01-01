@@ -36,6 +36,16 @@ var _ = Describe("A labelling agent", func() {
 		Expect(answer.Exit.Reason).To(Equal("completed"))
 	})
 
+	DescribeTable("is asked again when it leaves no answer (R43)", func(events string) {
+		_, _, err := ask(events)
+		_, is := reviewrun.IsBroken(err)
+		Expect(is).To(BeTrue())
+	},
+		Entry("it crashed", ""),
+		Entry("it said nothing", `{"type":"result","subtype":"success","is_error":false,"result":" "}`+"\n"),
+		Entry("it refused", `{"type":"result","subtype":"success","is_error":false,"stop_reason":"refusal","result":"No."}`+"\n"),
+	)
+
 	It("is a fault of the harness when the API fails, so that the call is made again (R43)", func() {
 		_, _, err := ask(`{"type":"result","subtype":"success","is_error":true,"terminal_reason":"api_error","api_error_status":529}` + "\n")
 		broken, is := reviewrun.IsBroken(err)

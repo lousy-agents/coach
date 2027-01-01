@@ -111,8 +111,6 @@ var _ = Describe("The plan's usage", func() {
 })
 
 var _ = Describe("The answer key", func() {
-	const keyLine = "\tif parts := strings.Fields(text); len(parts) > 0 { return parts[0], nil } // only in the key"
-
 	It("is searched for in every process's box before its agent starts (R40)", func() {
 		for _, role := range []string{"author", "review", "act", "review_and_act"} {
 			b := newBlock(newDiligent().work)
@@ -130,8 +128,14 @@ var _ = Describe("The answer key", func() {
 	})
 
 	It("is not mistaken for what the task gives the agent anyway (R40)", func() {
-		_ = keyLine
-		Expect(newBlock(newDiligent().work).run().err).NotTo(HaveOccurred())
+		b := newBlock(newDiligent().work)
+		b.sandbox.spoil = func(at string, box *standInBox) {
+			if at == "review" {
+				box.files["/work/repo/copy.txt"] = box.files["/work/repo/internal/service/service.go"]
+				Expect(box.files["/work/repo/copy.txt"]).NotTo(BeEmpty())
+			}
+		}
+		Expect(b.run().err).NotTo(HaveOccurred())
 	})
 })
 

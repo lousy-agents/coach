@@ -4,9 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -112,7 +117,7 @@ var _ = Describe("An unattended run", func() {
 	})
 
 	Describe("a block that breaks", func() {
-		It("starts again whole, at most twice, and is then listed as failed without stopping the rest (R29)", func() {
+		It("starts again whole, at most five times, and is then listed as failed without stopping the rest (R29)", func() {
 			s.work = func(_ context.Context, _ reviewrun.Settings, block reviewrun.Block, _ func(reviewrun.Limits)) error {
 				if block.Task.ID == "go-p1" {
 					return broken("harness_error")
@@ -121,11 +126,11 @@ var _ = Describe("An unattended run", func() {
 			}
 			s.runner.PilotOnly = true
 			Expect(s.runner.Start(context.Background())).To(Succeed())
-			Expect(s.started).To(ConsistOf("pilot/go-p1.1", "pilot/go-p1.2", "pilot/go-p1.3", "pilot/ts-p1.1"))
+			Expect(s.started).To(ConsistOf("pilot/go-p1.1", "pilot/go-p1.2", "pilot/go-p1.3", "pilot/go-p1.4", "pilot/go-p1.5", "pilot/go-p1.6", "pilot/ts-p1.1"))
 			for _, block := range s.listing("pilot").Blocks {
 				if block.BlockID == "go-p1" {
 					Expect(block.Status).To(Equal("failed"))
-					Expect(block.Attempts).To(HaveLen(3))
+					Expect(block.Attempts).To(HaveLen(6))
 					Expect(block.Attempts[0].Outcome).To(Equal("harness_error"))
 				}
 			}
@@ -436,5 +441,186 @@ var _ = Describe("Publishing", func() {
 		Expect(s.runner.Start(ctx)).NotTo(Succeed())
 		Expect(s.published("status.json")).To(ContainSubstring("waiting"))
 		Expect(s.said).To(gbytes.Say("(?i)waiting"))
+	})
+})
+
+var _ = Describe("An outage in the night", func() {
+	var s *study
+
+	BeforeEach(func() {
+		s = newStudy()
+		s.runner.Permission.Caps.RunHours = 24
+	})
+
+	outage := func(length time.Duration, cause error) {
+		until := s.clock.Add(length)
+		s.work = func(context.Context, reviewrun.Settings, reviewrun.Block, func(reviewrun.Limits)) error {
+			if s.now().Before(until) {
+				return &reviewrun.Broken{Step: "author", Reason: "harness_error", Cause: cause}
+			}
+			return nil
+		}
+	}
+
+	It("of an hour and a quarter in the pilot is waited out (R29)", func() {
+		s.runner.PilotOnly = true
+		outage(75*time.Minute, errors.New("the API failed with status 529"))
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		for _, block := range s.listing("pilot").Blocks {
+			Expect(block.Status).To(Equal("finished"))
+		}
+	})
+
+	It("of three hours in the confirmatory runs costs no block (R29)", func() {
+		s.onSleep = func(n int) {
+			if n == 1 {
+				s.freeze(nil)
+				outage(3*time.Hour, errors.New("the API failed with status 529"))
+			}
+		}
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		blocks := s.listing("confirmatory").Blocks
+		Expect(blocks).To(HaveLen(6))
+		for _, block := range blocks {
+			Expect(block.Status).To(Equal("finished"), block.BlockID)
+		}
+	})
+
+	It("in which the login is refused is waited out, once the login has worked (R29)", func() {
+		s.onSleep = func(n int) {
+			if n == 1 {
+				s.freeze(nil)
+				outage(time.Hour, reviewrun.ErrLogin)
+			}
+		}
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		for _, block := range s.listing("confirmatory").Blocks {
+			Expect(block.Status).To(Equal("finished"), block.BlockID)
+		}
+	})
+
+	It("does not keep a block that finished meanwhile from being pushed (R29)", func() {
+		s.draft["parallel_runs"] = 2
+		s.runner.Draft, s.runner.PilotOnly = s.parse(), true
+		ended, release := make(chan struct{}), make(chan struct{})
+		s.runner.Tasks = append(s.runner.Tasks, s.runner.Tasks[0])
+		extra := &s.runner.Tasks[len(s.runner.Tasks)-1]
+		extra.ID, extra.Phase = "go-p2", "pilot"
+		var first sync.Once
+		s.work = func(_ context.Context, _ reviewrun.Settings, _ reviewrun.Block, limits func(reviewrun.Limits)) error {
+			fast := false
+			first.Do(func() { fast = true })
+			if fast {
+				limits(reviewrun.Limits{Used: 0.9, ResetsAt: s.now().Add(3 * time.Hour)})
+				return nil
+			}
+			<-release
+			return nil
+		}
+		s.onSleep = func(n int) {
+			if n > 1 {
+				return
+			}
+			close(release)
+			Eventually(func() string { return s.published("pilot-blocks.json") }).WithTimeout(10 * time.Second).
+				Should(MatchRegexp(`(?s)"finished".*"finished"`))
+			close(ended)
+		}
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		Expect(ended).To(BeClosed())
+	})
+
+	It("or an owner who stops and starts the runner uses up no try of a block (R29)", func() {
+		s.runner.PilotOnly = true
+		for range 8 {
+			ctx, stop := context.WithCancel(context.Background())
+			s.work = func(ctx context.Context, _ reviewrun.Settings, _ reviewrun.Block, _ func(reviewrun.Limits)) error {
+				stop()
+				return &reviewrun.Broken{Step: "author", Reason: "harness_error", Cause: ctx.Err()}
+			}
+			Expect(s.runner.Start(ctx)).NotTo(Succeed())
+		}
+		s.work = nil
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		for _, block := range s.listing("pilot").Blocks {
+			Expect(block.Status).To(Equal("finished"))
+		}
+	})
+
+	It("that leaves Git's lock behind does not end the pushes (R29)", func() {
+		s.runner.PilotOnly = true
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(s.home, "results", ".git", "index.lock"), nil, 0o600)).To(Succeed())
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		Expect(s.slept).To(BeEmpty(), "the first push has to work")
+	})
+
+	It("in which the network goes silent ends a Git call soon after its time (R29)", func() {
+		silent, err := net.Listen("tcp", "127.0.0.1:0")
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(silent.Close)
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		started := time.Now()
+		Expect(reviewhost.FetchStudy(ctx, reviewhost.Home(s.home), reviewhost.Remotes{Study: "http://" + silent.Addr().String() + "/x.git"})).NotTo(Succeed())
+		Expect(time.Since(started)).To(BeNumerically("<", 10*time.Second))
+	})
+
+	DescribeTable("is seen in Anthropic's answer (R29)", func(status int, online bool) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) }))
+		DeferCleanup(server.Close)
+		Expect(reviewhost.Answers(context.Background(), server.URL)).To(Equal(online))
+	},
+		Entry("a page that is not there is an answer", 404, true), Entry("an overloaded server is not", 529, false), Entry("nor a broken one", 500, false),
+	)
+})
+
+var _ = Describe("The owner's totals", func() {
+	It("are not passed by blocks that are still running, or died with their count (R24)", func() {
+		s := newStudy()
+		s.runner.PilotOnly = true
+		perBlock := 3 * s.runner.Permission.Caps.TokensPerRun
+		s.runner.Permission.Caps.TokensTotal = 2*perBlock - 1
+		s.runner.RunBlock = func(context.Context, reviewrun.Settings, reviewrun.Block, func(reviewrun.Limits), reviewhost.Keep) error {
+			state, err := os.ReadFile(filepath.Join(s.home, "state", "state.json"))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(state)).To(ContainSubstring(fmt.Sprintf(`"tokens": %d`, perBlock)), "what a crash now would leave")
+			return nil
+		}
+		Expect(s.runner.Start(context.Background())).To(Succeed(), "both blocks fit when the first one used less")
+	})
+
+	It("stop a block that might pass them (R24)", func() {
+		s := newStudy()
+		s.runner.PilotOnly = true
+		s.runner.Permission.Caps.TokensTotal = 3*s.runner.Permission.Caps.TokensPerRun + 100
+		Expect(s.runner.Start(context.Background())).To(MatchError(ContainSubstring("tokens")))
+		Expect(s.started).To(HaveLen(1))
+	})
+
+	It("still count what an earlier run used that --fresh put aside (R24)", func() {
+		s := newStudy()
+		s.runner.PilotOnly = true
+		s.runner.Permission.Caps.Trials = 6
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		Expect(os.MkdirAll(filepath.Join(s.home, "earlier", "1"), 0o700)).To(Succeed())
+		Expect(os.Rename(filepath.Join(s.home, "state"), filepath.Join(s.home, "earlier", "1", "state"))).To(Succeed())
+		Expect(s.runner.Start(context.Background())).To(MatchError(ContainSubstring("trials")))
+		Expect(s.started).To(HaveLen(2))
+	})
+})
+
+var _ = Describe("A new run after an earlier one", func() {
+	It("leaves none of the earlier run's files on the results branch's newest commit (R29)", func() {
+		s := newStudy()
+		s.freezeOnce(nil)
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		Expect(s.publishedFiles()).To(ContainElement(ContainSubstring("/confirmatory/")))
+		for _, name := range []string{"state", "records"} {
+			Expect(os.RemoveAll(filepath.Join(s.home, name))).To(Succeed())
+		}
+		s.runner.PilotOnly = true
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		Expect(s.publishedFiles()).NotTo(ContainElement(MatchRegexp("confirmatory|labelling")))
 	})
 })

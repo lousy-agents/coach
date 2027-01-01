@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -143,6 +145,19 @@ var _ = Describe("The labelling after the last confirmatory run", func() {
 		Expect(s.runner.Start(context.Background())).To(Succeed())
 		Expect(s.publishedFiles()).NotTo(ContainElement(HaveSuffix("labelling/1.1.json")))
 		Expect(s.published("labelling/1.1.held.json")).To(ContainSubstring("private_term"))
+	})
+
+	It("counts an answer that was written just before a crash (R43)", func() {
+		label := s.runner.Label
+		s.runner.Label = func(ctx context.Context, settings reviewrun.Settings, prompt string, limits func(reviewrun.Limits)) (reviewrun.Answer, error) {
+			if len(s.labels) == 0 {
+				Expect(os.WriteFile(filepath.Join(s.home, "records", "labelling", "1.1.json"), []byte("{}"), 0o600)).To(Succeed())
+			}
+			return label(ctx, settings, prompt, limits)
+		}
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		Expect(s.labels).To(HaveLen(6))
+		Expect(s.published("status.json")).NotTo(ContainSubstring("labels_incomplete"))
 	})
 
 	It("after a crash goes on with the same drawing and the calls that are missing (R43)", func() {
