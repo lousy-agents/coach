@@ -39,11 +39,12 @@ and a comment on [#1603](https://github.com/lousy-agents/coach/pull/1603) announ
 
 ## Revision 2, after the scan and before any agent run
 
-The owner saw the first report on 1 January 2027 and asked for two changes: a blind review that uses no more of the model than a reasonably sure answer needs, and Go tasks that do not come from Coach's own code. No agent has run on a task. The new tasks are not chosen yet, so this version is not fixed and has no hash. The first plan, its hash above and the scan that followed it stay on record. The new hash is announced the same way, before Coach runs on any new task.
+The owner saw the first report on 1 January 2027 and asked for two changes: a blind review that uses no more of the model than a reasonably sure answer needs, and Go tasks that do not come from Coach's own code. No agent has run on a task. The new Go tasks are still being built, so this version is not fixed and has no hash yet. The first plan, its hash above and the scan that followed it stay on record. The new hash is announced the same way, before Coach runs on any new task.
 
 | Change | Reason | Could it favor Coach? |
 | --- | --- | --- |
 | `budget`, and a `{{steps}}` place in four prompts: each agent is told how many steps it has, and is stopped at 50 turns instead of 80 | The owner asked for it. The first plan told no agent a budget | It can. A shorter blind review may find less, and it also costs less, which is a point against Coach. The sum of the steps for a review and its fixes is the same with Coach. The pilot checks the budget over all arms together, and can only enlarge it |
+| `go-01` to `go-08` are new programs, with problems modeled on real bugs of public Go projects that have nothing to do with Coach. The problems with a rule in `go-09` to `go-11` are planted again. Hashes and counts follow | The first set followed Coach's own code and the examples in its rule documentation, which the owner called biased | No. The first set did. The agent that plants the new problems has not read the rules, and nobody runs Coach on them before the hash is posted |
 | `sample.settings`: how the size follows when the pilot enlarges the budget | The rule would otherwise use the minutes and tokens of the smaller budget | No |
 | `problem_classes.not_planted` is corrected | It was wrong for the first Go problems, as described below. It has to be true of the tasks that replace them | No |
 

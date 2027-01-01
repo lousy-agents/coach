@@ -28,7 +28,7 @@ Words used:
 - **Added cost**: the time and tokens that a review and the response to it add to a session.
 - **Run**: one `claude -p` process.
 
-**What the results stand for:** small and medium changes of the kinds made in projects by one owner, and, for Go, in one unrelated public project. **The TypeScript results rest on synthetic code only.** The synthetic Go tasks are modeled on Coach's own codebase alone. The two languages have different kinds of tasks, so their results are not compared with each other; one model, one CLI version, one effort level, two languages.
+**What the results stand for:** small and medium changes of the kinds made in projects by one owner, and, for Go, in one unrelated public project. **The TypeScript results rest on synthetic code only.** The synthetic Go tasks are small programs written for this study, with problems modeled on real bugs that public Go projects unrelated to Coach have fixed. They are examples, not the real bugs. The two languages have different kinds of tasks, so their results are not compared with each other; one model, one CLI version, one effort level, two languages.
 
 **What they do not stand for:** other teams' habits, large changes, other models or languages, or how often each kind of problem occurs in practice.
 
@@ -94,7 +94,7 @@ A weak opponent would make the study worthless. The prompt is published in full,
 
 ## 5. Tasks
 
-**Twelve tasks per language, unless the owner sets fewer. In Go, eight are synthetic tasks modeled on past work and four are real commits from an unrelated project. In TypeScript all twelve are synthetic**, because preparing a public project needed a package install that was not permitted. The owner asked for synthetic tasks based on work done in Coach and similar projects. The number of tasks and the set of arms are settings in the protocol until it is frozen.
+**Twelve tasks per language, unless the owner sets fewer. In Go, eight are synthetic tasks with problems modeled on real bugs in unrelated public projects, and four are real commits from an unrelated project. In TypeScript all twelve are synthetic**, because preparing a public project needed a package install that was not permitted. The owner asked for synthetic tasks based on work done in Coach and similar projects. The number of tasks and the set of arms are settings in the protocol until it is frozen.
 
 | | Synthetic tasks | Real commits |
 | --- | --- | --- |
@@ -117,7 +117,8 @@ Coach was built on its own repository and tuned against it, and the catalog's pr
 
 - In Go, one task in three comes from a project that the owner does not maintain and that is not in the catalog. Every Go result is shown for the two sources apart. TypeScript has no such check. When their estimates point in opposite directions, the label is inconclusive, and the reason is printed.
 - The catalog leaves out changes made because Coach reported something, and changes to Coach's own rules and fixtures. Shapes are chosen by how common they are, never by what Coach detects.
-- The synthetic Go tasks all follow shapes from Coach's own history, because the catalog's other projects are mostly TypeScript. That is the strongest reason to read the Go result with care, and the summary says so.
+- **The Go tasks were replaced after the first scan.** The first eight followed Coach's own history, and the problems of all twelve followed examples from its rule documentation. The owner asked for others. Each new synthetic problem names the commit of an unrelated public project whose bug it is modeled on, and an agent that had not read Coach's rules wrote it. In the four tasks from real commits, the four problems with a rule were planted again in the same way. The first scan stays on record.
+- In the first set, the synthetic Go tasks all followed shapes from Coach's own history, because the catalog's other projects are mostly TypeScript. That is the strongest reason to read the Go result with care, and the summary says so.
 - Whoever writes a task and its reference solution gets the shape and the engineering rules, not Coach's rule documentation. Problems are planted afterwards. The plan was to have code do it in functions drawn by a seed. For lack of time they were written by hand, in functions chosen by hand, by an author who knew the problem classes.
 - Strength was to be drawn by a seed too, and was not. A problem keeps its class and stays in the count whether or not Coach would report it.
 - No one runs Coach on a study task until every trial is finished (two departures are in the protocol's `deviations`), and no task is dropped because of what a reviewer said about it.
@@ -312,7 +313,7 @@ One script regenerates every number and table in the report from the published r
 | Four problems in one change is more than usual | Unknown | A reviewer may stop after a few, or look harder. Tasks with none are included |
 | One turn per session, while the hook costs something every turn | Coach | Cost per turn, and the turns to break even |
 | A win in B may come from the author's second look | Coach | **Not controlled.** There is no `self_review` arm. The report says that a win in B cannot be told apart from the benefit of any second look |
-| Coach was tuned on its own repository, and the synthetic tasks resemble it and projects by the same owner | Coach | Section 5: unrelated real commits, shown apart; shapes not chosen by what Coach detects |
+| Coach was tuned on its own repository, and the synthetic TypeScript tasks resemble projects by the same owner | Coach | Section 5: Go problems modeled on bugs of unrelated projects, and unrelated real commits, shown apart; shapes not chosen by what Coach detects |
 | Synthetic programs are small, so a scan takes about 3 s; on this repository it took 49 to 81 s on a busy machine | Coach | Real commits; scan time reported against repository size |
 | Continued sessions have a warm cache | Coach | The total with cached reads has to agree |
 | Problems named but not fixed count as caught | Coach | Problems left are reported beside the gap rate |

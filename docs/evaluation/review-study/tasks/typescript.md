@@ -156,7 +156,31 @@ What a reader of the results should know:
   - `ts-09` p4: `src/stores/inbox.ts` line 22, `@typescript-eslint/restrict-template-expressions`.
 - **In test files, ESLint reports only** 90 `node:test` calls that are not awaited and four points of style. They are not in `pre_existing` either. A check that wants every ESLint finding listed will complain about these and about the three above, and that is expected.
 
-Limits of the checks:
+## Compared with a public list of real bugs
+
+Tang, Alimadadi and Sumner sorted 633 bug reports, commits and pull requests from 16 popular TypeScript projects into eleven kinds ([arXiv 2601.21186](https://arxiv.org/abs/2601.21186), Table 3). The shares below are worked out from that table's counts, because the percentages in the paper's text differ a little from them. Which of our kinds is closest is our judgment. The comparison was made on 1 January 2027, after the scan. No task was changed because of it.
+
+| Kind in the paper | Of 633 | Closest kind in our tasks |
+| --- | --- | --- |
+| Tooling or configuration | 172 (27%) | None |
+| Wrong use of an API | 88 (14%) | None. "Wrong condition or argument" allows it, but all five of ours are conditions or numbers |
+| User interface | 76 (12%) | None |
+| Type error | 75 (12%) | None |
+| Logic error | 59 (9%) | Wrong condition or argument: 5 |
+| Test fault | 57 (9%) | None |
+| Case not handled | 52 (8%) | Missing validation: 4 |
+| Missing feature | 24 (4%) | None |
+| Asynchronous code or events | 21 (3%) | Missing await: 4 |
+| Error handling | 5 (1%) | Dropped error: 4 |
+| Crash at run time | 4 (1%) | None |
+
+- **Six common kinds with 492 of the 633 reports (78%) are missing here.** Coach has no rule for any of them.
+- **The three kinds that Coach has rules for are not kinds of the paper.** A forbidden import and a changed parameter are about structure, and a check before use would be a small part of "asynchronous code". They are 20 of our 40 problems, so they weigh far more here than in those projects' reports.
+- **Both points favor Coach.** With the paper's mix, its share of problems found would be much lower than 11 of 20 or 11 of 40.
+- **No tasks are added.** Tooling, user interface and test faults need another kind of task than a small program graded by hidden tests. Coach's results on these twelve are known, so new ones now could look chosen for their effect. The half-and-half mix is a choice, and the report says what it leaves out.
+
+## Limits of the checks
+
 
 - [`check-tasks.mjs`](../../../../eval/fixtures/review/check-tasks.mjs) runs checks 1 to 8 of the [task format](../task-format.md). It needs Node 24. Check 8 passes over import lines, lines of 40 characters or fewer and the problem patches. Check 10 passed for all 13 tasks at `821fd8b2`: each proof gave the same result 20 times in the pinned image, without a network.
 - **The proof of a forbidden import is a test, not the layer check of the eval module.** That check refuses any file with a regular expression. The proof looks for the planted import in the planted file, and nowhere else while that file exists. An import of the store through a new file in `src/stores` counts as fixed.
