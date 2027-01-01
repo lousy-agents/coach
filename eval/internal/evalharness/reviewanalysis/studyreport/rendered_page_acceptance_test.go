@@ -103,8 +103,8 @@ var _ = Describe("what a reader sees on the report page", func() {
 		Expect(shown).To(MatchRegexp(`still in the code at the end\|+70%\|+65%`))
 	})
 
-	It("(R32) says when the scan ran before the plan was final", func() {
-		Expect(text()).To(ContainSubstring("The study’s plan was not final when this scan ran."))
+	It("(R32) says when the scan ran while the plan was a draft", func() {
+		Expect(text()).To(ContainSubstring("The study’s plan was still marked as a draft when this scan ran."))
 	})
 
 	It("(R32) puts the verdict on speed and tokens in one sentence with the one on missed problems", func() {

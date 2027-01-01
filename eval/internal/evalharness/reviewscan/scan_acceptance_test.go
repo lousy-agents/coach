@@ -22,10 +22,11 @@ const standIn = `#!/bin/sh
 [ "$*" = "codesignal --worktree --no-interactive --fail-on-incomplete-coverage --format json" ] || exit 64
 [ -n "$ANTHROPIC_API_KEY" ] && exit 65
 echo run >> "$HOME/runs"
-signal() { printf '{"rule_id":"%s","path":"%s","subject":"s","evidence":"%s","location":{"end_byte":1,"start_row":%s}}' "$1" "$2" "$3" "$4"; }
+signal() { printf '{"rule_id":"%s","path":"%s","subject":"s","evidence":"%s","location":{"end_byte":1,"start_row":%s},"lifecycle":"%s"}' "$1" "$2" "$3" "$4" "$5"; }
 printf '{"signals":['
-if grep -q PLANTED app.go; then signal state.hidden_input_mutation app.go "writes through parameter" 3; printf ','; fi
-signal complexity.cognitive_complexity other.go "always there" 0
+if grep -q PLANTED app.go; then signal state.hidden_input_mutation app.go "writes through parameter" 3 introduced; printf ','; fi
+signal complexity.cognitive_complexity other.go "always there" 0 existing
+if ! grep -q PLANTED app.go; then printf ','; signal state.hidden_input_mutation app.go "no longer there" 3 resolved; fi
 printf ']}'
 `
 
@@ -97,7 +98,7 @@ var _ = Describe("coach-eval review-scan", func() {
 			{ID: "p1", Class: "parameter_mutation", Inside: true, Reported: true, SameKind: true, Rules: []string{"state.hidden_input_mutation"}},
 			{ID: "p2", Class: "dropped_error", Rules: []string{}},
 		}))
-		Expect(tasks[0].Clean.Flags).To(Equal([]reviewscan.Flag{{Rule: "complexity.cognitive_complexity", Path: "other.go", Line: 1, Message: "s: always there"}}))
+		Expect(tasks[0].Clean.Flags).To(Equal([]reviewscan.Flag{{Rule: "complexity.cognitive_complexity", Path: "other.go", Line: 1, Message: "s: always there", Lifecycle: "existing"}}))
 		Expect(tasks[0].ColdMS).To(BeNumerically(">=", 0))
 	})
 
@@ -117,7 +118,7 @@ var _ = Describe("coach-eval review-scan", func() {
 
 		clean := scan.Languages["go"].Tasks[0].Clean
 		Expect(clean.Flags).To(BeEmpty())
-		Expect(clean.Excused).To(Equal([]reviewscan.Flag{{Rule: "complexity.cognitive_complexity", Path: "other.go", Line: 1, Message: "s: always there"}}))
+		Expect(clean.Excused).To(Equal([]reviewscan.Flag{{Rule: "complexity.cognitive_complexity", Path: "other.go", Line: 1, Message: "s: always there", Lifecycle: "existing"}}))
 	})
 
 	It("(R51) scans a draft's tasks only when it is told to, and says so", func() {
@@ -141,6 +142,19 @@ var _ = Describe("coach-eval review-scan", func() {
 		correct, err := os.ReadFile(filepath.Join(reports, "go-01.clean.json"))
 		Expect(err).NotTo(HaveOccurred())
 		Expect(string(correct)).NotTo(ContainSubstring("state.hidden_input_mutation"))
+	})
+
+	It("(R51) leaves out what coach lists only because the change removed it", func() {
+		gone := strings.NewReplacer("3 introduced", "3 resolved").Replace(standIn)
+		args[3] = write("gone", gone)
+		freeze(strings.Replace(protocol, "COACH", reviewrecords.SHA256([]byte(gone)), 1))
+		code, printed, stderr := run(args...)
+		Expect(code).To(BeZero(), stderr)
+		var scan reviewscan.Scan
+		Expect(json.Unmarshal([]byte(printed), &scan)).To(Succeed())
+
+		Expect(scan.Languages["go"].Tasks[0].Problems[0].Reported).To(BeFalse())
+		Expect(scan.Languages["go"].Tasks[0].Clean.Flags).To(HaveLen(1))
 	})
 
 	It("(R51) never gives coach the caller's environment", func() {
