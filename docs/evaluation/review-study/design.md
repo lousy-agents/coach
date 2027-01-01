@@ -118,8 +118,8 @@ Coach was built on its own repository and tuned against it, and the catalog's pr
 - In Go, one task in three comes from a project that the owner does not maintain and that is not in the catalog. Every Go result is shown for the two sources apart. TypeScript has no such check. When their estimates point in opposite directions, the label is inconclusive, and the reason is printed.
 - The catalog leaves out changes made because Coach reported something, and changes to Coach's own rules and fixtures. Shapes are chosen by how common they are, never by what Coach detects.
 - The synthetic Go tasks all follow shapes from Coach's own history, because the catalog's other projects are mostly TypeScript. That is the strongest reason to read the Go result with care, and the summary says so.
-- Whoever writes a task and its reference solution gets the shape and the engineering rules, not Coach's rule documentation. Problems are planted afterwards, by code, in functions drawn by seed.
-- Strength is drawn by seed too. A complexity problem is a random distance over the limit that the repository states, not just past the point where Coach fires. A problem keeps its class and stays in the count whether or not Coach would report it.
+- Whoever writes a task and its reference solution gets the shape and the engineering rules, not Coach's rule documentation. Problems are planted afterwards. The plan was to have code do it in functions drawn by a seed. For lack of time they were written by hand, in functions chosen by hand, by an author who knew the problem classes.
+- Strength was to be drawn by a seed too, and was not. A problem keeps its class and stays in the count whether or not Coach would report it.
 - No one runs Coach on a study task until every trial is finished, and no task is dropped because of what a reviewer said about it.
 
 **Four planted problems per task:** two inside and two outside, of different classes, never two in one function. A task with too few separate functions carries one of each, and the report counts those. A task without problems gets the same places written correctly, so that a new function does not mark the others. That gives up to 40 problems per language.
@@ -209,7 +209,7 @@ Read on 2026-12-31:
 | Number | Value | How it compares |
 | --- | --- | --- |
 | Tasks per language | 12 | Far fewer than any benchmark above. SWE-bench Verified Mini and Martian use 50 |
-| Planted problems per language | 40, four in each of ten tasks | Martian has 3.5 a change, and Qodo 5.8 |
+| Planted problems | 36 in Go and 40 in TypeScript, in ten tasks each | Martian has 3.5 a change, and Qodo 5.8 |
 | Runs of each arm | 1 on every task | As SWE-bench Verified Mini does for most agents |
 | Repeats | None | Artificial Analysis runs three, Terminal-Bench five. Noise between runs is not measured |
 | Intervals | Student's t on one paired difference per task | CR-Bench-v2 resamples tasks 1,000 times. With ten tasks that gave intervals up to 20 times as wide, so it is not used here |

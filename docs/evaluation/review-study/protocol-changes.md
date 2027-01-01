@@ -12,6 +12,7 @@ Every later change to classes, counts, weights, matching, labels or sample size 
 | The commit that adds this line | `pins`: model, effort and generator version filled in, and `real_repositories_sha256` removed. `publication.marker_string` filled in | The runner needs them. The tasks' hashes already cover the real commits | No |
 | The commit that adds this line | `matching`: when a problem is unknown at the end, and what labellers do not see | The grading code works this way, and the thread that wrote it asked for the rules to be stated. That thread did not know of the scan | No. Both hold for every arm |
 | The commit that adds this line | `exclusions`: five restarts after a fault instead of two, and tries that the runner stops are not counted. `agent_limits`: no commits, and caps for each process | Reviews of the runner found that an outage of ten minutes could use up every try. The other two state what the runner does | The ban on commits protects Coach's arms from missing the change; without it they would fail for a reason outside the method. The caps favor the blind review. Restarts hold for every arm |
+| The commit that adds this line | `problem_classes.counts.go`: what the finished tasks hold, 36 problems instead of 40. `deviations`: functions chosen by hand | The Go tasks were finished. Two small commits have room for one problem inside and one outside, and one program has a request handler. Their author did not know of the scan | No. Coach has not run on a Go task, and inside and outside weigh the same in each task |
 
 ## Changes to the TypeScript tasks
 
@@ -33,3 +34,7 @@ Trees are those of `eval/fixtures/review/typescript`. The scan ran on `907977d4b
 **A check's result added to the keys** (`821fd8b2` to `7abd37c0`). ESLint ran on the final tasks, and five places that it reports in the correct code went into `pre_existing` of `ts-07`, `ts-09`, `ts-10` and `ts-12`. A finding there is counted as an older problem, not as unconfirmed, for every arm. No file that an agent sees changed. What ESLint reports inside planted functions and in test files is left out of the keys, and `tasks/typescript.md` names it.
 
 To compare: `git diff 8f70b981 7abd37c0 -- eval/fixtures/review`.
+
+## Changes to the Go tasks
+
+Coach has not run on them. Two agents who held the answers reviewed them for quality. Sentences that asked for the very behavior that a planted problem breaks were then taken out of the requests, before any agent ran on a task. That can make the problems harder to find, for every method. The [list](../../../eval/fixtures/review/go/README.md#changes-after-the-review) has the old and new wording.
