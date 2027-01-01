@@ -10,9 +10,9 @@ import (
 
 // SupportedTypescriptVersions is the compiled-in set of exact TypeScript
 // compiler versions this build will load, ascending. TypeScript does not
-// follow semantic versioning and the analyzer depends on
-// typescript/unstable/* subpaths, so no range is promised.
-var SupportedTypescriptVersions = []string{"7.0.2"}
+// follow semantic versioning and the analyzer depends on API subpaths that a
+// release can rename or change, as 7.1 did, so no range is promised.
+var SupportedTypescriptVersions = []string{"7.0.2", "7.1.2"}
 
 func NewestSupportedTypescriptVersion() string {
 	return SupportedTypescriptVersions[len(SupportedTypescriptVersions)-1]
@@ -27,19 +27,29 @@ func SupportedTypescriptPhrase() string {
 	return strings.Join(SupportedTypescriptVersions[:last], ", ") + " or " + SupportedTypescriptVersions[last]
 }
 
-// TargetTypescriptVersion is the one version Coach tells a project to use: the newest supported version its declared
-// range admits, or the newest supported version when the range admits none, cannot be read or is absent.
-func TargetTypescriptVersion(declared string) string {
-	constraint, err := semver.NewConstraint(declared)
-	if err != nil {
-		return NewestSupportedTypescriptVersion()
+// TargetTypescriptVersion is the one version Coach tells a project to use, given the range each of its roots declares: the
+// newest supported version that every range admitting any supported version admits, or the newest supported version when
+// there is no such version. A range that admits none, cannot be read or is absent has no say.
+func TargetTypescriptVersion(declared ...string) string {
+	var constraints []*semver.Constraints
+	for _, value := range declared {
+		constraint, err := semver.NewConstraint(value)
+		if err == nil && slices.ContainsFunc(SupportedTypescriptVersions, func(v string) bool { return admits(constraint, v) }) {
+			constraints = append(constraints, constraint)
+		}
 	}
 	for _, supported := range slices.Backward(SupportedTypescriptVersions) {
-		if admits(constraint, supported) {
+		if !slices.ContainsFunc(constraints, func(c *semver.Constraints) bool { return !admits(c, supported) }) {
 			return supported
 		}
 	}
 	return NewestSupportedTypescriptVersion()
+}
+
+// DeclarationExcludesVersion is whether declared is a range that can be read and does not admit version.
+func DeclarationExcludesVersion(declared, version string) bool {
+	constraint, err := semver.NewConstraint(declared)
+	return err == nil && !admits(constraint, version)
 }
 
 func admits(constraint *semver.Constraints, version string) bool {

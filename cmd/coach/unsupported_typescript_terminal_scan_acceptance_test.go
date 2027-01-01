@@ -23,9 +23,9 @@ var _ = Describe("A scan run in a terminal still tells an unsupported TypeScript
 			"codesignal", "--baseline", "--project-config", "project.json", "--project-language", "typescript")
 
 		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
-		Expect(string(stderr)).To(ContainSubstring(routeHead+", which cannot supply 7.0.2, and mise is not installed.\n1) Install and activate mise"), "the terminal scan says the numbered route: stderr: %s", stderr)
-		Expect(string(stderr)).To(ContainSubstring("\n   mise use -g npm:typescript@7.0.2\n3) Rerun in this directory: coach codesignal --baseline"), "the pin command is step 2: stderr: %s", stderr)
-		Expect(strings.Count(string(stderr), "mise use -g npm:typescript@7.0.2")).To(Equal(1), "the command appears once: stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring(routeHead+", which cannot supply 7.0.2 or 7.1.2, and mise is not installed.\n1) Install and activate mise"), "the terminal scan says the numbered route: stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring("\n   mise use -g npm:typescript@7.1.2\n3) Rerun in this directory: coach codesignal --baseline"), "the pin command is step 2: stderr: %s", stderr)
+		Expect(strings.Count(string(stderr), "mise use -g npm:typescript@7.1.2")).To(Equal(1), "the command appears once: stderr: %s", stderr)
 	})
 
 	It("a version mismatch carries the wording on the terminal scan's stderr", func() {
@@ -40,6 +40,6 @@ var _ = Describe("A scan run in a terminal still tells an unsupported TypeScript
 			"codesignal", "--baseline", "--project-config", "project.json", "--project-language", "typescript")
 
 		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
-		Expect(string(stderr)).To(ContainSubstring(routeHead+" (installed 5.4.0), which cannot supply 7.0.2, and mise is not installed."), "the terminal scan says the numbered route and names the installed version: stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring(routeHead+" (installed 5.4.0), which cannot supply 7.0.2 or 7.1.2, and mise is not installed."), "the terminal scan says the numbered route and names the installed version: stderr: %s", stderr)
 	})
 })

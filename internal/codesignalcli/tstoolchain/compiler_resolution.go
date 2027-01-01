@@ -57,6 +57,8 @@ type CompilerResolution struct {
 	NativePackagePath string
 	// RefusedProject is each project compiler that was refused.
 	RefusedProject []ProjectRefusal
+	// ExcludedDeclarations is each selected root whose declared range does not admit Version.
+	ExcludedDeclarations []projectreadiness.DeclarationMismatch
 }
 
 func compilerUnresolved(code string) *CompilerUnresolvedError {
@@ -79,5 +81,7 @@ func resolveCompilerForRuntimeWith(locate MiseLocator, dir string, roots []strin
 		Path:              aggregate.Winner.Path,
 		NativePackagePath: aggregate.Winner.NativePath,
 		RefusedProject:    aggregate.project.refusals,
+
+		ExcludedDeclarations: aggregate.excludedDeclarations(),
 	}, nil
 }

@@ -62,7 +62,7 @@ var _ = Describe("The create-next-app scaffold is the committed proof that a sta
 		It("says the compiler step cannot be run, and names the mise command on its own line, in --check-project and in the scan", func() {
 			toolchain := newTSToolchain(false)
 			repo := nextScaffoldRepo(nextRootsPolicy, nil)
-			command := regexp.MustCompile(`(?m)^\s*mise use -g npm:typescript@` + regexp.QuoteMeta(tstestutil.TypeScriptVersion()) + `$`)
+			command := regexp.MustCompile(`(?m)^\s*mise use -g npm:typescript@7\.1\.2$`)
 
 			checkOut, checkErr, _ := toolchain.run(repo, "--baseline", "--project-language", "typescript", checkProject, "--format", "json")
 			scanOut, scanErr, scanExit := toolchain.run(repo, scanArgs()...)
@@ -88,7 +88,7 @@ var _ = Describe("The create-next-app scaffold is the committed proof that a sta
 			Expect(prepare).To(BeNumerically(">=", 0), "next_actions: %+v", readiness.NextActions)
 			Expect(readiness.NextActions[prepare].Executable).To(BeFalse())
 			Expect(scanExit).To(Equal(2), "stdout: %.300s", scanOut)
-			Expect(string(scanErr)+string(scanOut)).To(ContainSubstring("the TypeScript project analysis did not run. This project declares TypeScript ^5, which cannot supply 7.0.2, and mise is not installed."+miseRouteSteps+"coach codesignal --baseline --project-language typescript"), "the scan says the numbered route")
+			Expect(string(scanErr)+string(scanOut)).To(ContainSubstring("the TypeScript project analysis did not run. This project declares TypeScript ^5, which cannot supply 7.0.2 or 7.1.2, and mise is not installed."+miseRouteSteps+"coach codesignal --baseline --project-language typescript"), "the scan says the numbered route")
 			Expect(string(scanErr)+string(scanOut)).To(MatchRegexp(command.String()), "the scan prints the mise command on its own line, as --check-project does")
 			Expect(string(scanErr)+string(scanOut)).To(ContainSubstring("Coach changes no files in this project."), "the pin is a change to the user's mise config, and the scan says what it leaves alone")
 			Expect(string(checkOut)+string(scanErr)+string(scanOut)).NotTo(MatchRegexp(`npm (i|install|add)\b`), "no message suggests installing into the project")

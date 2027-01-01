@@ -27,15 +27,25 @@ func ForUserWithMise(guidance, rerun string) string {
 // who has no supported compiler to scan with. declared is the project's declared range, or "" when the project declares
 // no TypeScript at all, which takes the variant wording. installed is the version the mismatch found.
 func UnsupportedTypescriptGuidance(declared, installed string, reason manifestReason) string {
+	return unsupportedGuidanceNaming(declared, installed, TargetTypescriptVersion(declared), reason)
+}
+
+// unsupportedGuidanceNaming is UnsupportedTypescriptGuidance with the version to make available, which roots other than
+// declared's can decide.
+func unsupportedGuidanceNaming(declared, installed, target string, reason manifestReason) string {
 	if declared == "" {
 		return undeclaredTypescriptGuidance(reason)
 	}
-	return declaredTypescriptGuidance(declared, "(installed "+escapedValue(installed)+")")
+	return declaredTypescriptGuidance(declared, "(installed "+escapedValue(installed)+")", target)
 }
 
 // MissingCompilerGuidance is the wording for a missing compiler that an install cannot fix. found is the version of an
 // install Coach found but cannot use, or "" when none was found, so the wording names what is there.
 func MissingCompilerGuidance(declared, found string, reason manifestReason) string {
+	return missingGuidanceNaming(declared, found, TargetTypescriptVersion(declared), reason)
+}
+
+func missingGuidanceNaming(declared, found, target string, reason manifestReason) string {
 	if declared == "" {
 		return undeclaredTypescriptGuidance(reason)
 	}
@@ -43,11 +53,10 @@ func MissingCompilerGuidance(declared, found string, reason manifestReason) stri
 	if found != "" {
 		clause = "(installed " + escapedValue(found) + ", which cannot be used)"
 	}
-	return declaredTypescriptGuidance(declared, clause)
+	return declaredTypescriptGuidance(declared, clause, target)
 }
 
-func declaredTypescriptGuidance(declared, clause string) string {
-	version := TargetTypescriptVersion(declared)
+func declaredTypescriptGuidance(declared, clause, version string) string {
 	return guidanceLead() + ". This project declares " + escapedValue(declared) + " " + clause + ". To scan it without changing the project, make " + version + " available through mise, with this command:\n  mise use -g npm:typescript@" + version + "\n" + unsupportedGlobalPin(version)
 }
 
@@ -120,6 +129,11 @@ func GuidanceOfResult(result *projectreadiness.Result) string {
 // detail a missing compiler has.
 func IsUnsupportedTypescriptGuidance(detail string) bool {
 	return strings.HasPrefix(detail, guidanceLead())
+}
+
+// ExcludedDeclarationSentence is what a scan says when it ran on a version the declared range does not admit.
+func ExcludedDeclarationSentence(declared, version string) string {
+	return "This project declares TypeScript " + escapedValue(declared) + "; Coach analysed with TypeScript " + version
 }
 
 // escapedValue is a value the repository or its install supplies, escaped for the wording. A printable value is returned as

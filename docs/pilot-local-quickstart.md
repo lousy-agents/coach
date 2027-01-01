@@ -2,7 +2,7 @@
 
 This page is a Docker lab. It is not how you try Coach on a Git checkout already on your machine.
 
-If you want a report on that checkout, stop. Use [`coach codesignal`](../README.md#first-run). File-local analysis covers committed Go, TypeScript, and TSX. [TypeScript project checks](../README.md#typescript-projects) are a separate CLI contract: the policy must be committed at the analyzed revision (the guided `--suggest-project-config` session can draft it), Node must be major version 24 or 26, the compiler must be a supported TypeScript version (7.0.2 today), and a terminal confirm comes before any compiler install. They are not Path A, B, or C. The lab does not read a project policy, does not report layer violations, and does not run your compiler. A report with no findings is not proof the code is correct.
+If you want a report on that checkout, stop. Use [`coach codesignal`](../README.md#first-run). File-local analysis covers committed Go, TypeScript, and TSX. [TypeScript project checks](../README.md#typescript-projects) are a separate CLI contract: the policy must be committed at the analyzed revision (the guided `--suggest-project-config` session can draft it), Node must be major version 24 or 26, the compiler must be a supported TypeScript version (7.0.2 or 7.1.2), and a terminal confirm comes before any compiler install. They are not Path A, B, or C. The lab does not read a project policy, does not report layer violations, and does not run your compiler. A report with no findings is not proof the code is correct.
 
 The lab submits a baseline scan, waits for the job to finish, and lets you download a report. The report labels each finding as either **deterministic** (rule-based, same inputs → same result) or **agent** (model judgment).
 

@@ -253,10 +253,13 @@ jobs:
     timeout-minutes: 40
     env:
       COACH_NPM_FIREWALL: "1"
+      # Every supported version runs the same suites; a version that is not installed fails the run.
+      COACH_TEST_TYPESCRIPT: ${{ matrix.typescript }}
     strategy:
       fail-fast: false
       matrix:
         shard: [layer-a, layer-b, project, rest]
+        typescript: ["7.0.2", "7.1.2"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -298,6 +301,11 @@ jobs:
       - name: ts-project-backend-acceptance (${{ matrix.shard }})
         run: mise run ts-project-backend-shard-${{ matrix.shard }}
 
+      # One shard's runner also runs the sidecar's own suite on this Node major and TypeScript version.
+      - name: sidecar suite
+        if: matrix.shard == 'rest'
+        run: mise run js-test
+
   # coach#355 Task 14 (AC-3): owner decision "both promised majors carry
   # execution evidence" -- ts-project-backend above already runs the real
   # analyzer under Node 24 via mise.toml's shared [tools].node pin. This job
@@ -316,10 +324,13 @@ jobs:
     timeout-minutes: 40
     env:
       COACH_NPM_FIREWALL: "1"
+      # Every supported version runs the same suites; a version that is not installed fails the run.
+      COACH_TEST_TYPESCRIPT: ${{ matrix.typescript }}
     strategy:
       fail-fast: false
       matrix:
         shard: [layer-a, layer-b, project, rest]
+        typescript: ["7.0.2", "7.1.2"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -372,6 +383,11 @@ jobs:
 
       - name: ts-project-backend-acceptance (${{ matrix.shard }})
         run: mise run ts-project-backend-shard-${{ matrix.shard }}
+
+      # One shard's runner also runs the sidecar's own suite on this Node major and TypeScript version.
+      - name: sidecar suite
+        if: matrix.shard == 'rest'
+        run: mise run js-test
 
   # Proves pkg/semantics compiles for GOOS=js GOARCH=wasm via the pure-Go
   # gotreesitter engine, with no TinyGo.

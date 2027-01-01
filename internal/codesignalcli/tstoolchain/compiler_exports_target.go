@@ -9,8 +9,16 @@ import (
 	"github.com/lousy-agents/coach/internal/codesignalcli/boundedfs"
 )
 
-// loadedExportSubpaths are the subpaths of the compiler's package.json "exports" that the analyzer loads.
-var loadedExportSubpaths = []string{"./unstable/sync", "./unstable/ast", "./unstable/fs"}
+// loadedExportSubpaths are the subpaths of the compiler's package.json "exports" that the analyzer loads. 7.0 publishes its
+// API under "./unstable/"; a compiler with no such export is read as 7.1, as the analyzer reads it.
+func loadedExportSubpaths(exports map[string]json.RawMessage) []string {
+	for subpath := range exports {
+		if strings.HasPrefix(subpath, "./unstable/") {
+			return []string{"./unstable/sync", "./unstable/ast", "./unstable/fs"}
+		}
+	}
+	return []string{"./sync", "./ast", "./fs"}
+}
 
 // manifestLeavesPackage is whether the compiler package's package.json names, for what the analyzer loads, a target that is not a
 // file under the package: for an export subpath it loads, or for any import, a target Node reads as invalid or that names
@@ -32,7 +40,7 @@ func exportsLeavePackage(realDir string, raw json.RawMessage) bool {
 	if json.Unmarshal(raw, &exports) != nil {
 		return false
 	}
-	return slices.ContainsFunc(loadedExportSubpaths, func(subpath string) bool {
+	return slices.ContainsFunc(loadedExportSubpaths(exports), func(subpath string) bool {
 		return slices.ContainsFunc(exportTargets(exports[subpath]), func(target string) bool {
 			return targetOutsidePackage(realDir, target)
 		})

@@ -20,7 +20,7 @@ var _ = Describe("A scan without a controlling terminal reports a version mismat
 		_, stderr, exitCode := runCoachCodesignalBaselineEnv(repo, path, "--project-config", "project.json", "--project-language", "typescript")
 
 		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
-		Expect(strings.Count(string(stderr), "Coach analyses with TypeScript 7.0.2. This project declares 7.0.2 (installed 5.4.0)")).To(Equal(1), "stderr: %s", stderr)
+		Expect(strings.Count(string(stderr), "Coach analyses with TypeScript 7.0.2 or 7.1.2. This project declares 7.0.2 (installed 5.4.0)")).To(Equal(1), "stderr: %s", stderr)
 		Expect(string(stderr)).NotTo(ContainSubstring("on a terminal:"), "the remediation the wording replaces is not printed: %s", stderr)
 	})
 })

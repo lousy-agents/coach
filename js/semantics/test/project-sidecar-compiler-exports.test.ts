@@ -9,12 +9,19 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, test } from "node:test";
 
-import { file, runSidecar, type WireFile } from "./__tests__/project-sidecar-harness.js";
+import {
+  API_EXPORT_PREFIX,
+  DEFAULT_COMPILER_MODULE,
+  DEFAULT_NATIVE_PACKAGE,
+  file,
+  runSidecar,
+  type WireFile,
+} from "./__tests__/project-sidecar-harness.js";
 
 const PACKAGE_ROOT = fileURLToPath(new URL("..", import.meta.url));
-const REAL_TS_PACKAGE_DIR = join(PACKAGE_ROOT, "node_modules", "typescript");
+const REAL_TS_PACKAGE_DIR = DEFAULT_COMPILER_MODULE;
 const NATIVE_PACKAGE_NAME = `@typescript/typescript-${process.platform}-${process.arch}`;
-const REAL_NATIVE_PACKAGE_DIR = join(PACKAGE_ROOT, "node_modules", ...NATIVE_PACKAGE_NAME.split("/"));
+const REAL_NATIVE_PACKAGE_DIR = DEFAULT_NATIVE_PACKAGE;
 
 interface ExportRewrite {
   target: string;
@@ -30,8 +37,8 @@ function stageCompilerWithSyncExport(rewrite: ExportRewrite): { root: string; ar
   cpSync(REAL_NATIVE_PACKAGE_DIR, nativeDir, { recursive: true });
   const manifestPath = join(packageDir, "package.json");
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { exports: Record<string, unknown> };
-  manifest.exports["./unstable/sync"] = rewrite.target;
-  if (rewrite.importsDefault) (manifest as unknown as { imports: Record<string, unknown> }).imports["#enums/*"] = { types: "./dist/enums/*.enum.d.ts", default: rewrite.importsDefault };
+  manifest.exports[`${API_EXPORT_PREFIX}sync`] = rewrite.target;
+  if (rewrite.importsDefault) ((manifest as { imports?: Record<string, unknown> }).imports ??= {})["#enums/*"] = { types: "./dist/enums/*.enum.d.ts", default: rewrite.importsDefault };
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
   if (rewrite.linkTo) symlinkSync(rewrite.linkTo, join(packageDir, rewrite.target));
   return { root, args: [`--compiler-module=${packageDir}`, `--native-package=${nativeDir}`] };

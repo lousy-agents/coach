@@ -891,7 +891,7 @@ An uncommitted policy file is read from disk like a committed one. It passes wit
 
 TypeScript `--project-config` uses Coach's embedded analyzer and a host-resolved
 compiler whose own `package.json` version is in the supported set (`7.0.2`
-today). Version ranges (`^`, `~`, `latest`) never count. If you previously
+or `7.1.2`). Version ranges (`^`, `~`, `latest`) never count. If you previously
 vendored Coach's analyzer under the analyzed repository, you can delete that
 copy. `--suggest-project-config` never invents `layers` or `forbidden_imports`.
 
@@ -1074,11 +1074,11 @@ Coach analyses the files committed at HEAD (or the working tree with `--worktree
 
 The compiler that runs depends on the origin, as [What Coach reads under node_modules](#what-coach-reads-under-node_modules) explains. Under the project origin, it is the project's own package. Under the mise origins, it is mise's own copy; the project's `node_modules/typescript/package.json` is still read for the version, when it is installed; when the project's installed compiler is a supported version, its native package's `package.json` is read too, whichever origin wins.
 
-When no supported TypeScript compiler is available, Coach says the way out on three surfaces: the `--check-project` readiness text and its JSON `prepare_compiler` detail, the scan's stderr, and the `--prepare-compiler` line. When mise is installed, the scan's stderr uses the `--check-project` wording without the sentences about installing mise and rerunning, and ends with `Then rerun: <the scan command>`. When mise is not installed and the declaration cannot supply 7.0.2, the scan prints the numbered route below instead. Otherwise it prints the full wording, including the sentence on installing mise. The wording covers three cases:
+When no supported TypeScript compiler is available, Coach says the way out on three surfaces: the `--check-project` readiness text and its JSON `prepare_compiler` detail, the scan's stderr, and the `--prepare-compiler` line. When mise is installed, the scan's stderr uses the `--check-project` wording without the sentences about installing mise and rerunning, and ends with `Then rerun: <the scan command>`. When mise is not installed and the declaration cannot supply 7.0.2 or 7.1.2, the scan prints the numbered route below instead. Otherwise it prints the full wording, including the sentence on installing mise. The command names the newest supported version that every policy root with a usable range admits, or 7.1.2 when there is none. The wording covers three cases:
 
-- **An installed compiler outside the supported set.** A project that declares a range reads: `Coach analyses with TypeScript 7.0.2. This project declares <range> (installed <version>). To scan it without changing the project, make 7.0.2 available through mise, with this command:`, then the command on its own line, then the global-pin paragraph.
-- **Nothing installed, and a declared range that no install can satisfy.** A range that excludes 7.0.2, such as `^5.4.0`, `~5.4` or `>=5 <6`, reads the same wording with `(no TypeScript installed)`. When an install was found but cannot be used, the clause names it: `(installed <version>, which cannot be used)`.
-- **A project that declares no TypeScript.** It reads: `Coach analyses with TypeScript 7.0.2; this project's package.json does not declare typescript. To scan it without changing package.json, the lockfile or node_modules, run this command:`, then the command on its own line, then `Then rerun this scan.` and the global-pin paragraph.
+- **An installed compiler outside the supported set.** A project that declares a range reads: `Coach analyses with TypeScript 7.0.2 or 7.1.2. This project declares <range> (installed <version>). To scan it without changing the project, make <version> available through mise, with this command:`, then the command on its own line, then the global-pin paragraph.
+- **Nothing installed, and a declared range that no install can satisfy.** A range that excludes both supported versions, such as `^5.4.0`, `~5.4` or `>=5 <6`, reads the same wording with `(no TypeScript installed)`. When an install was found but cannot be used, the clause names it: `(installed <version>, which cannot be used)`.
+- **A project that declares no TypeScript.** It reads: `Coach analyses with TypeScript 7.0.2 or 7.1.2; this project's package.json does not declare typescript. To scan it without changing package.json, the lockfile or node_modules, run this command:`, then the command on its own line, then `Then rerun this scan.` and the global-pin paragraph.
 
 The lead of the no-declaration wording names what the repository holds, so it stays true:
 
@@ -1090,19 +1090,37 @@ Each keeps the same command, on its own line, and the same global-pin paragraph.
 
 A range an install can satisfy, such as `~7.0.2`, with nothing installed gets no wording: the install is the next step. A declaration Coach cannot read, such as a dist-tag, a `workspace:` reference, a URL or a git reference, is not judged and keeps its own reasons.
 
-With no mise installed and a declaration that cannot supply 7.0.2 (no declaration, or a range that excludes it), the scan's stderr is a numbered route, one step per line:
+With no mise installed and a declaration that cannot supply 7.0.2 or 7.1.2 (no declaration, or a range that excludes it), the scan's stderr is a numbered route, one step per line:
 
 ```
-coach codesignal: the TypeScript project analysis did not run. This project declares TypeScript <range>, which cannot supply 7.0.2, and mise is not installed.
+coach codesignal: the TypeScript project analysis did not run. This project declares TypeScript <range>, which cannot supply 7.0.2 or 7.1.2, and mise is not installed.
 1) Install and activate mise: https://mise.jdx.dev/getting-started.html
-2) Pin TypeScript 7.0.2 in your global mise config. That changes tsc for every directory without its own mise pin, including this one. Coach changes no files in this project. Undo with mise unuse -g npm:typescript. Run:
-   mise use -g npm:typescript@7.0.2
+2) Pin TypeScript 7.1.2 in your global mise config. That changes tsc for every directory without its own mise pin, including this one. Coach changes no files in this project. Undo with mise unuse -g npm:typescript. Run:
+   mise use -g npm:typescript@7.1.2
 3) Rerun in this directory: <the scan command>
 ```
 
 The first line reads `This project does not declare TypeScript` for a project that declares none. When `package.json` cannot be read or is absent, or the project's compiler was refused, the first line is that cause instead, for example `This project has no package.json`. A project that declares a range adds `(installed <version>)`, or `(installed <version>, which cannot be used)`, when a compiler was found that Coach cannot use. The pin command is on its own line.
 
-The global-pin paragraph says that a bare `tsc` in any directory without its own mise pin, this project included, becomes 7.0.2, and how to undo it with `mise unuse -g npm:typescript`. The pin does not change the project's package.json, lockfile or node_modules.
+The global-pin paragraph says that a bare `tsc` in any directory without its own mise pin, this project included, becomes the version the command names, and how to undo it with `mise unuse -g npm:typescript`. The pin does not change the project's package.json, lockfile or node_modules.
+
+When a scan runs on a version that a policy root's declared range does not admit, such as 7.1.2 under `~7.0.2`, the report carries a `project_compiler_version_differs` diagnostic that names both, and `--check-project` warns with `compiler_declaration_mismatch`. The diagnostic does not make the analysis incomplete. `--prepare-compiler` and the scan's setup offer say the same before they install a pinned version that the range does not admit.
+
+### What differs between TypeScript 7.0.2 and 7.1.2
+
+Coach reads a project with the compiler it runs, so the two versions can give different reports. Incomplete means the report says that the analysis is incomplete and gives the compiler's message.
+
+| The project has | On 7.0.2 | On 7.1.2 |
+| --- | --- | --- |
+| A `contentMappers` entry | The entry is ignored, and the analysis is complete | Incomplete: the package cannot be resolved, or the entry is malformed. The mapper never runs |
+| `references` with an empty or missing `path`, such as `[{"path": ""}]` or `[{}]` | Complete | Incomplete, naming `reference.path` |
+| `references` with a numeric `path` | The analyzer stops with no result ([#1596](https://github.com/lousy-agents/coach/issues/1596)) | Incomplete, naming `reference.path` |
+| `import source x from "..."` | The import is not seen | The import is an edge, so a layer rule can report it |
+| `target: es2026` | Incomplete | Complete |
+| `lib` with `es2026`, an `es2026.*` library or `esnext.modulesource` | Incomplete | Complete |
+| `disableDynamicImportExtensionRewriting` | Incomplete: unknown option | Complete |
+| An invalid `target` or `lib` | The message lists the values up to es2025 | The message also lists the es2026 values |
+| `runExternalCode` in `tsconfig.json` | Incomplete: unknown compiler option | Incomplete: the option is only read from the command line. Nothing runs |
 
 ### Where the TypeScript compiler comes from
 

@@ -8,6 +8,7 @@ import (
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectcheck"
+	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
 	"github.com/lousy-agents/coach/internal/codesignalcli/shellword"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
@@ -33,7 +34,7 @@ func menuOffersExecutableMiseChoice(menu Menu) bool {
 // RunPrepareCompilerMiseSetup's standalone --prepare-compiler session uses,
 // so a customer sees identical wording regardless of which flow offered the
 // same mise scope.
-func runMiseSetupOffer(locate tstoolchain.MiseLocator, ctx context.Context, dir, revision string, policy policyref.Ref, kind ChoiceKind, out io.Writer, reader *bufio.Reader) CompilerSetupOfferResult {
+func runMiseSetupOffer(locate tstoolchain.MiseLocator, ctx context.Context, dir, revision string, policy policyref.Ref, kind ChoiceKind, readiness *projectreadiness.Result, out io.Writer, reader *bufio.Reader) CompilerSetupOfferResult {
 	origin := miseOriginForSetupChoiceKind(kind)
 	worktreeRoot := tstoolchain.WorktreeRoot(dir)
 	version, ok := tstoolchain.MiseScopeDeclaresInstallableCompiler(origin, worktreeRoot)
@@ -41,6 +42,7 @@ func runMiseSetupOffer(locate tstoolchain.MiseLocator, ctx context.Context, dir,
 		return CompilerSetupOfferResult{Choice: kind, FailureDetail: "the selected mise scope no longer declares an installable TypeScript version"}
 	}
 	printMisePreparePreview(out, origin, version)
+	printPinnedVersionDiffers(out, readiness, version)
 	if !promptForMiseInstallConfirmation(out, reader) {
 		return CompilerSetupOfferResult{Cancelled: true, Choice: kind}
 	}

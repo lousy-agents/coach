@@ -143,6 +143,10 @@ WHEN a baseline scan skips paths that are not Go, TypeScript, or TSX, THE Coach 
 
 WHERE the user requests TypeScript project readiness, THE Coach CLI shall read the host compiler and worktree manifests. Those reads are readiness checks. They are not source analysis.
 
+THE Coach CLI shall run a TypeScript project scan only on a compiler whose version is exactly 7.0.2 or 7.1.2. Removing a version from that set needs the owner's approval.
+
+WHEN a TypeScript project scan runs on a version that a selected root's declared range does not admit, THE Coach CLI shall name the declared range and the analyzed version in the report, and `--check-project` shall do the same.
+
 WHEN a TypeScript project scan produces a report, THE Coach CLI shall include `project_provenance` and `project_scope`.
 
 WHEN a TypeScript project scan without `--worktree` sees relevant dirty worktree changes, THE Coach CLI shall emit `worktree_report_reflects_committed_head`. File-local scans without `--worktree` emit `worktree_changes_not_analyzed` for dirty supported-language files.
