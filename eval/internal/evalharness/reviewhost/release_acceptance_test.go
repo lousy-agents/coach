@@ -2,11 +2,15 @@ package reviewhost_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewhost"
+	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrun"
 )
 
 func trees(protocol map[string]any, language string) map[string]any {
@@ -48,18 +52,51 @@ var _ = Describe("The release of the confirmatory runs", func() {
 		Expect(s.slept).To(HaveLen(3))
 	})
 
-	It("takes the smaller number of tasks and the parallel runs that the pilot settled (R33)", func() {
-		s.freezeOnce(func(p map[string]any) {
-			p["sample"] = map[string]any{"tasks_per_language": 2, "sources": map[string]any{
-				"go":         map[string]any{"synthetic": map[string]any{"tasks": 2, "with_problems": 1}},
-				"typescript": map[string]any{"synthetic": map[string]any{"tasks": 2, "with_problems": 1}},
-			}}
-			p["parallel_runs"] = 2
-			delete(trees(p, "go"), "go-01")
-			delete(trees(p, "typescript"), "ts-02")
-		})
+	// last is the task that the seed puts last in a language, the first that a smaller sample leaves out.
+	last := func(short string) string {
+		order := reviewrun.BlockOrder([]string{"go-01", "go-02", "go-03", "ts-01", "ts-02", "ts-03"}, "seed")
+		order = slices.DeleteFunc(order, func(id string) bool { return !strings.HasPrefix(id, short) })
+		return order[len(order)-1]
+	}
+	// without leaves tasks of a language out, and states the counts that follow.
+	without := func(p map[string]any, language string, ids ...string) {
+		problems := 2
+		for _, id := range ids {
+			delete(trees(p, language), id)
+			if !strings.HasSuffix(id, "-03") {
+				problems--
+			}
+		}
+		p["sample"].(map[string]any)["sources"].(map[string]any)[language] = map[string]any{
+			"synthetic": map[string]any{"tasks": 3 - len(ids), "with_problems": problems},
+		}
+	}
+
+	It("takes fewer tasks of one language, cut from the end of the seeded order, and keeps that order (R33)", func() {
+		s.freezeOnce(func(p map[string]any) { without(p, "go", last("go")) })
 		Expect(s.runner.Start(context.Background())).To(Succeed())
-		Expect(s.confirmatory()).To(ConsistOf("confirmatory/go-02.1", "confirmatory/go-03.1", "confirmatory/ts-01.1", "confirmatory/ts-03.1"))
+		var want []string
+		for _, id := range reviewrun.BlockOrder([]string{"go-01", "go-02", "go-03", "ts-01", "ts-02", "ts-03"}, "seed") {
+			if id != last("go") {
+				want = append(want, "confirmatory/"+id+".1")
+			}
+		}
+		Expect(s.confirmatory()).To(Equal(want))
+	})
+
+	It("takes a protocol without the arms that add a blind review (R33)", func() {
+		s.draft["arms"] = []any{"none", "coach_hook", "coach_hook_then_blind", "blind"}
+		draft, err := reviewhost.ParseProtocol(s.encode(s.draft))
+		Expect(err).NotTo(HaveOccurred())
+		s.runner.Draft = draft
+		var arms []string
+		s.work = func(_ context.Context, settings reviewrun.Settings, _ reviewrun.Block, _ func(reviewrun.Limits)) error {
+			arms = settings.Arms
+			return nil
+		}
+		s.freezeOnce(func(p map[string]any) { p["arms"] = []any{"none", "coach_hook", "blind"} })
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		Expect(arms).To(Equal([]string{"none", "coach_hook", "blind"}))
 	})
 
 	DescribeTable("does not happen for a protocol that changed anything else (R33)", func(change func(map[string]any), reason string) {
@@ -71,6 +108,15 @@ var _ = Describe("The release of the confirmatory runs", func() {
 		Entry("an unknown field beside a permitted one", func(p map[string]any) { p["pilot"].(map[string]any)["also"] = 1 }, "pilot.also"),
 		Entry("a field taken away", func(p map[string]any) { delete(p, "alpha") }, "alpha"),
 		Entry("other arms", func(p map[string]any) { p["arms"] = []any{"none", "coach_tool"} }, "arms"),
+		Entry("without a main arm", func(p map[string]any) { p["arms"] = []any{"none"} }, "arms"),
+		Entry("tasks left out from the front of the seeded order", func(p map[string]any) {
+			for _, id := range []string{"go-01", "go-02", "go-03"} {
+				if id != last("go") {
+					without(p, "go", id)
+					return
+				}
+			}
+		}, "end of the seeded order"),
 		Entry("another order", func(p map[string]any) { p["seeds"].(map[string]any)["order"] = "x" }, "seeds.order"),
 		Entry("another version of a task", func(p map[string]any) { trees(p, "go")["go-01"] = strings.Repeat("c", 64) }, "seeds.tasks_sha256.go.go-01"),
 		Entry("a task the runner does not have", func(p map[string]any) { trees(p, "go")["go-09"] = strings.Repeat("c", 64) }, "seeds.tasks_sha256.go.go-09"),
@@ -89,7 +135,7 @@ var _ = Describe("The release of the confirmatory runs", func() {
 	)
 
 	It("does not happen for more runs than the permission has left (R33)", func() {
-		s.runner.Permission.Caps.Trials = 6 + 17
+		s.runner.Permission.Caps.Trials = 6 + 18 + 9 // the labelling needs ten
 		Expect(refusedThenStopped(func() { s.freeze(nil) })).To(ContainSubstring("trials"))
 	})
 

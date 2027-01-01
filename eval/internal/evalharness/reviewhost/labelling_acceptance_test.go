@@ -1,0 +1,149 @@
+package reviewhost_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewhost"
+	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrecords"
+	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrun"
+	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewtasks"
+)
+
+var _ = Describe("The labelling after the last confirmatory run", func() {
+	var s *study
+
+	BeforeEach(func() {
+		s = newStudy()
+		s.freezeOnce(nil)
+	})
+
+	type answer struct {
+		Labeller int    `json:"labeller"`
+		Batch    int    `json:"batch"`
+		Answer   string `json:"answer"`
+		Items    string `json:"items_sha256"`
+	}
+
+	It("gives every batch to two new agents and pushes their answers as they are (R43)", func() {
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		Expect(s.labels).To(HaveLen(6), "three batches, two agents each")
+		seen := map[string]int{}
+		for _, prompt := range s.labels {
+			Expect(prompt).To(HavePrefix("LABEL\n"))
+			Expect(strings.Count(prompt, "\n\n")).To(Equal(1), "two findings, a blank line apart")
+			seen[prompt]++
+		}
+		Expect(seen).To(HaveLen(3))
+		Expect(seen).To(HaveEach(2))
+		for labeller := 1; labeller <= 2; labeller++ {
+			for batch := 1; batch <= 3; batch++ {
+				var read answer
+				Expect(json.Unmarshal([]byte(s.published(fmt.Sprintf("labels/%d.%d.json", labeller, batch))), &read)).To(Succeed())
+				Expect(read.Labeller).To(Equal(labeller))
+				Expect(read.Batch).To(Equal(batch))
+				Expect(read.Answer).To(Equal(`{"finding": "f01", "problem": null}`))
+				Expect(read.Items).To(HaveLen(64))
+			}
+		}
+		Expect(s.published("labels/sample.json")).To(ContainSubstring(`"seed"`))
+		Expect(s.published("status.json")).To(ContainSubstring(`"done"`))
+	})
+
+	It("begins only after the raw records and their hash are pushed (R43)", func() {
+		label := s.runner.Label
+		s.runner.Label = func(ctx context.Context, settings reviewrun.Settings, prompt string, limits func(reviewrun.Limits)) (reviewrun.Answer, error) {
+			Expect(s.published("confirmatory/go-01.author.1.1.json")).NotTo(BeEmpty())
+			Expect(s.listing("confirmatory").RecordsSHA256).To(HaveLen(64))
+			Expect(s.published("status.json")).To(ContainSubstring("labelling"))
+			return label(ctx, settings, prompt, limits)
+		}
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		Expect(s.labels).NotTo(BeEmpty())
+	})
+
+	It("draws only from the finished try of each block (R43)", func() {
+		var drawn []string
+		s.work = func(_ context.Context, settings reviewrun.Settings, block reviewrun.Block, _ func(reviewrun.Limits)) error {
+			if settings.Phase == "confirmatory" && (block.Attempt == 1 || block.Task.ID == "go-02") {
+				return broken("harness_error")
+			}
+			return nil
+		}
+		s.runner.Draw = func(ctx context.Context, records []reviewrecords.Record, tasks []reviewtasks.Task, seed string) (reviewhost.Sample, error) {
+			for _, record := range records {
+				drawn = append(drawn, fmt.Sprintf("%s.%d", record.Task.ID, record.Attempt))
+			}
+			return s.draw(ctx, records, tasks, seed)
+		}
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		Expect(drawn).To(ConsistOf("go-01.2", "go-03.2", "ts-01.2", "ts-02.2", "ts-03.2"))
+	})
+
+	DescribeTable("that fails leaves the pushed records as they are, and the study still ends (R43)", func(spoil func()) {
+		spoil()
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		Expect(s.listing("confirmatory").Files).To(HaveLen(6))
+		Expect(s.published("confirmatory/go-01.author.1.1.json")).NotTo(BeEmpty())
+		Expect(s.published("status.json")).To(And(ContainSubstring(`"done"`), ContainSubstring("labels_incomplete")))
+	},
+		Entry("an agent that cannot run", func() {
+			s.runner.Label = func(context.Context, reviewrun.Settings, string, func(reviewrun.Limits)) (reviewrun.Answer, error) {
+				return reviewrun.Answer{}, broken("harness_error")
+			}
+		}),
+		Entry("a drawing that fails", func() {
+			s.runner.Draw = func(context.Context, []reviewrecords.Record, []reviewtasks.Task, string) (reviewhost.Sample, error) {
+				return reviewhost.Sample{}, errors.New("no findings")
+			}
+		}),
+		Entry("trials that are used up", func() {
+			s.work = func(_ context.Context, settings reviewrun.Settings, block reviewrun.Block, _ func(reviewrun.Limits)) error {
+				if settings.Phase == "confirmatory" && block.Attempt == 1 {
+					return broken("harness_error")
+				}
+				return nil
+			}
+			s.runner.Permission.Caps.Trials = 6 + 18 + 10
+		}),
+	)
+
+	It("holds back an answer with private data (R17)", func() {
+		label := s.runner.Label
+		s.runner.Label = func(ctx context.Context, settings reviewrun.Settings, prompt string, limits func(reviewrun.Limits)) (reviewrun.Answer, error) {
+			answer, err := label(ctx, settings, prompt, limits)
+			answer.Text += "invented-codename"
+			return answer, err
+		}
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		Expect(s.publishedFiles()).NotTo(ContainElement(HaveSuffix("labels/1.1.json")))
+		Expect(s.published("labels/1.1.held.json")).To(ContainSubstring("private_term"))
+	})
+
+	It("after a crash goes on with the same drawing and the calls that are missing (R43)", func() {
+		ctx, crash := context.WithCancel(context.Background())
+		label := s.runner.Label
+		s.runner.Label = func(c context.Context, settings reviewrun.Settings, prompt string, limits func(reviewrun.Limits)) (reviewrun.Answer, error) {
+			if len(s.labels) == 2 {
+				crash()
+				return reviewrun.Answer{}, broken("harness_error")
+			}
+			return label(c, settings, prompt, limits)
+		}
+		Expect(s.runner.Start(ctx)).NotTo(Succeed())
+		s.runner.Label = label
+		s.runner.Draw = func(context.Context, []reviewrecords.Record, []reviewtasks.Task, string) (reviewhost.Sample, error) {
+			Fail("it drew again")
+			return reviewhost.Sample{}, nil
+		}
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		Expect(s.labels).To(HaveLen(6))
+		Expect(s.confirmatory()).To(HaveLen(6))
+	})
+})

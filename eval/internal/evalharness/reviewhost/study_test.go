@@ -46,6 +46,7 @@ type study struct {
 	clock    time.Time
 	slept    []time.Duration
 	started  []string
+	labels   map[string]string
 	work     func(ctx context.Context, settings reviewrun.Settings, block reviewrun.Block, limits func(reviewrun.Limits)) error
 	onSleep  func(n int)
 	parallel int
@@ -54,7 +55,7 @@ type study struct {
 
 func newStudy() *study {
 	GinkgoHelper()
-	s := &study{home: GinkgoT().TempDir(), branch: newRepository(), results: newRepository(), said: gbytes.NewBuffer(), clock: noon.Add(-6 * time.Hour)}
+	s := &study{home: GinkgoT().TempDir(), branch: newRepository(), results: newRepository(), said: gbytes.NewBuffer(), labels: map[string]string{}, clock: noon.Add(-6 * time.Hour)}
 	s.results.commit("start", map[string]string{"README.md": "x"})
 	s.branch.git("checkout", "--quiet", "-b", studyBranch)
 	start := s.branch.commit("start", map[string]string{"README.md": "x"})
@@ -102,6 +103,7 @@ func newStudy() *study {
 			Solver:  reviewrecords.Solver{Name: "claude-code", Version: "2.1.358", Model: "claude-opus-5-6", Effort: "high"},
 			Prompts: map[string]string{"author": hash},
 		},
+		LabelPrompt: "LABEL\n{{items}}", Draw: s.draw, Label: s.label,
 		RunBlock: s.block, Now: s.now, Sleep: s.sleep, Online: func(context.Context) bool { return true }, Say: s.said,
 	}
 	s.onSleep = func(n int) {
@@ -245,4 +247,31 @@ func (s *study) freezeOnce(change func(map[string]any)) {
 
 func (s *study) confirmatory() []string {
 	return slices.DeleteFunc(slices.Clone(s.started), func(name string) bool { return !strings.HasPrefix(name, "confirmatory/") })
+}
+
+// draw stands in for the drawing of findings: one batch per two records.
+func (s *study) draw(_ context.Context, records []reviewrecords.Record, _ []reviewtasks.Task, seed string) (reviewhost.Sample, error) {
+	var names []string
+	for _, record := range records {
+		names = append(names, record.Name())
+	}
+	slices.Sort(names)
+	sample := reviewhost.Sample{Key: json.RawMessage(`{"seed":"` + seed + `","records":` + fmt.Sprint(len(names)) + `}`)}
+	for batch := range slices.Chunk(names, 2) {
+		sample.Items = append(sample.Items, batch)
+	}
+	return sample, nil
+}
+
+func (s *study) label(_ context.Context, _ reviewrun.Settings, prompt string, _ func(reviewrun.Limits)) (reviewrun.Answer, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	number := fmt.Sprint(len(s.labels) + 1)
+	s.labels[number] = prompt
+	s.started = append(s.started, "label/"+number)
+	at := s.clock
+	return reviewrun.Answer{
+		Text: `{"finding": "f01", "problem": null}`, StartedAt: at, EndedAt: at,
+		Exit: reviewrecords.Exit{Reason: "completed", Code: reviewrecords.Known[int64](0)}, Tokens: 100,
+	}, nil
 }
