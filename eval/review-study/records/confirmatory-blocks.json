@@ -2,7 +2,7 @@
   "schema_version": "1",
   "run_id": "review-20270101-223402",
   "phase": "confirmatory",
-  "records_sha256": "fa45f741cbd6b6d9181e326d0cc4f2405df4d00615ccad79f68b0adb247d4a9b",
+  "records_sha256": "871959e3092dad4ae49bfc604af7bbc9752aeaff4fd67ef5b7915f9d94d1780b",
   "files": [
     {
       "name": "go-01.author.1.1.json",
@@ -245,6 +245,14 @@
       "sha256": "6a0db85357eace3f5451225c92be6def293dfff9ecfb7f90e040f20771ed2127"
     },
     {
+      "name": "go-12.author.1.1.json",
+      "sha256": "7eb69162cc5be56abc812832a62c7c462ab64db660d6f42e06f4bad227d28395"
+    },
+    {
+      "name": "go-12.coach_tool.1.1.json",
+      "sha256": "a43f766c008123d50f96eb313b4f0437003ceea1b6ca107434c77005c3d7c71f"
+    },
+    {
       "name": "ts-01.author.1.1.json",
       "sha256": "958e3cb3f9ff9dc14574f7db0a4073ca54c5e3802494dbc1d7e28bf73c0fc125"
     },
@@ -315,6 +323,30 @@
     {
       "name": "ts-03.none.1.1.json",
       "sha256": "d839a49b61189b981c66b16c3d2cb93091ac893ac27f9892127a119824276c59"
+    },
+    {
+      "name": "ts-04.author.1.1.json",
+      "sha256": "736b6a373da15f25e192eaf56b5f54e17f8689166969a77409c1f59efece7214"
+    },
+    {
+      "name": "ts-04.author_with_hook.1.1.json",
+      "sha256": "a2479678a85b7bd12082eed252181801a4dbc1944984691695170fd12cb6f7c2"
+    },
+    {
+      "name": "ts-04.blind.study_prompt.1.1.json",
+      "sha256": "75a64e91f469e02f6032b573a036451d276e63f673b849556ae89d36fe51897d"
+    },
+    {
+      "name": "ts-04.coach_hook.1.1.json",
+      "sha256": "299c4fffb56801d8c2478d33cfcef09f991e2fc2b1358e4cd16570f79e2d32fe"
+    },
+    {
+      "name": "ts-04.coach_tool.1.1.json",
+      "sha256": "5795895ce873b5ec2c6683e7d03a4a0ab8e05405eb5da1be91da8c8fad1fbb81"
+    },
+    {
+      "name": "ts-04.none.1.1.json",
+      "sha256": "1942ecf1172abd86575ec2861458a7ae00f3480e0382453aa55d8d562dde3291"
     },
     {
       "name": "ts-05.author.1.1.json",
@@ -645,6 +677,20 @@
       ]
     },
     {
+      "block_id": "go-12",
+      "status": "unfinished",
+      "attempts": [
+        {
+          "started_at": "2027-01-01T23:51:33.605564Z",
+          "ended_at": null,
+          "outcome": "",
+          "step": "",
+          "trials": 5,
+          "tokens": 25000000
+        }
+      ]
+    },
+    {
       "block_id": "ts-01",
       "status": "finished",
       "attempts": [
@@ -688,15 +734,15 @@
     },
     {
       "block_id": "ts-04",
-      "status": "unfinished",
+      "status": "finished",
       "attempts": [
         {
           "started_at": "2027-01-01T23:50:44.892173Z",
-          "ended_at": null,
-          "outcome": "",
+          "ended_at": "2027-01-01T23:54:19.867614Z",
+          "outcome": "finished",
           "step": "",
           "trials": 5,
-          "tokens": 25000000
+          "tokens": 475784
         }
       ]
     },
