@@ -2,7 +2,7 @@
   "schema_version": "1",
   "run_id": "review-20270101-223402",
   "phase": "confirmatory",
-  "records_sha256": "303ebabc20044cc7337d274ca3e1d681cb10ffd39219203006791d9c799c1deb",
+  "records_sha256": "00656258cb94378628f4c9b7304e906bac3c3f8b0d09e8d0a3452e7dfe1fa71f",
   "files": [
     {
       "name": "go-04.author.1.1.json",
@@ -43,6 +43,30 @@
     {
       "name": "go-11.none.1.1.json",
       "sha256": "6a0db85357eace3f5451225c92be6def293dfff9ecfb7f90e040f20771ed2127"
+    },
+    {
+      "name": "ts-05.author.1.1.json",
+      "sha256": "e5ecabc3f493a26249cbdc66dcbeb66f80187ff7097a7d86e2506f8476d69ad9"
+    },
+    {
+      "name": "ts-05.author_with_hook.1.1.json",
+      "sha256": "878af59b0aa84d48c45a2f34be53c605ba950618d24266248588ff13a1f94c6c"
+    },
+    {
+      "name": "ts-05.blind.study_prompt.1.1.json",
+      "sha256": "bdd81267cd4014a6bc97565526fe955e00a085315938c71a038cc199658ef95e"
+    },
+    {
+      "name": "ts-05.coach_hook.1.1.json",
+      "sha256": "135cff22392a408d5603f229aad00ad7c2e5854b4de84d48cc9dcce26977aeb7"
+    },
+    {
+      "name": "ts-05.coach_tool.1.1.json",
+      "sha256": "19949b423df29ce842d2ac0d0a2a94398d1ca1721649379ac0a59da88f7f7482"
+    },
+    {
+      "name": "ts-05.none.1.1.json",
+      "sha256": "70a55213f0419b31803acbd9e1fde38f76b7ba3273ba98d98e0e8c4d0f59362e"
     },
     {
       "name": "ts-11.author.1.1.json",
@@ -96,6 +120,20 @@
           "step": "",
           "trials": 5,
           "tokens": 25000000
+        }
+      ]
+    },
+    {
+      "block_id": "ts-05",
+      "status": "finished",
+      "attempts": [
+        {
+          "started_at": "2027-01-01T23:02:47.268099Z",
+          "ended_at": "2027-01-01T23:08:00.255734Z",
+          "outcome": "finished",
+          "step": "",
+          "trials": 5,
+          "tokens": 795614
         }
       ]
     },
