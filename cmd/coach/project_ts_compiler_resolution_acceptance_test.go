@@ -11,6 +11,8 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/lousy-agents/coach/internal/tstestutil"
+
 	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
 
@@ -27,7 +29,7 @@ var _ = Describe("coach codesignal --project-language typescript against the pri
 			stdout, stderr, exitCode := runCoachCodesignalBaselineEnv(repo, path, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
 			Expect(exitCode).To(Equal(2), "stdout: %s stderr: %s", stdout, stderr)
 			Expect(stdout).To(BeEmpty(), "never producing a report means nothing is written to stdout")
-			Expect(strings.TrimSpace(string(stderr))).To(Equal("typescript_compiler_missing: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json\n"+undeclaredNumberedRoute), "no package manager and no mise scope are declared, so the readiness menu offers nothing installable and O2 withholds the appended --prepare-compiler command")
+			Expect(strings.TrimSpace(string(stderr))).To(Equal("typescript_compiler_missing: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json\n"+noPackageJSONNumberedRoute), "no package manager and no mise scope are declared, so the readiness menu offers nothing installable and O2 withholds the appended --prepare-compiler command")
 			Expect(string(stderr)).NotTo(ContainSubstring("coach:"))
 		})
 
@@ -42,7 +44,7 @@ var _ = Describe("coach codesignal --project-language typescript against the pri
 			stdout, stderr, exitCode := runCoachCodesignalBaselineEnv(repo, path, "--project-config", "project.json", "--project-language", "typescript")
 			Expect(exitCode).To(Equal(2), "stdout: %s stderr: %s", stdout, stderr)
 			Expect(stdout).To(BeEmpty(), "never producing a report means nothing is written to stdout")
-			Expect(strings.TrimSpace(string(stderr))).To(Equal("typescript_compiler_missing: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json\n"+undeclaredNumberedRoute), "no package manager and no mise scope are declared, so the readiness menu offers nothing installable and O2 withholds the appended --prepare-compiler command")
+			Expect(strings.TrimSpace(string(stderr))).To(Equal("typescript_compiler_missing: run coach codesignal --baseline --check-project --project-language typescript --project-config project.json\n"+noPackageJSONNumberedRoute), "no package manager and no mise scope are declared, so the readiness menu offers nothing installable and O2 withholds the appended --prepare-compiler command")
 			Expect(string(stderr)).NotTo(ContainSubstring("coach:"))
 		})
 
@@ -122,7 +124,7 @@ var _ = Describe("coach codesignal --project-language typescript against the pri
 			Expect(exitCode).To(Equal(2), "stdout: %s stderr: %s", stdout, stderr)
 			Expect(stdout).To(BeEmpty(), "never producing a report means nothing is written to stdout")
 			Expect(strings.TrimSpace(string(stderr))).To(Equal("typescript_version_mismatch (.@5.4.0): run coach codesignal --baseline --check-project --project-language typescript --project-config project.json\n"+
-				"coach codesignal: the TypeScript project analysis did not run. This project declares TypeScript 5.4.0 (installed 5.4.0), which cannot supply 7.0.2, "+noMiseRouteTail), "a version mismatch with no mise is told the numbered route, which names the installed version")
+				"coach codesignal: the TypeScript project analysis did not run. This project declares TypeScript 5.4.0 (installed 5.4.0), which cannot supply 7.0.2 or 7.1.2, "+noMiseRouteTail), "a version mismatch with no mise is told the numbered route, which names the installed version")
 			Expect(string(stderr)).NotTo(ContainSubstring("coach:"))
 			Expect(string(stderr)).NotTo(ContainSubstring("--prepare-compiler"), "O2 withholds the appended --prepare-compiler command when nothing is genuinely offered, got %q", stderr)
 			Expect(string(stderr)).NotTo(ContainSubstring(repo), "the refusal must never print a filesystem path, got %q", stderr)
@@ -314,7 +316,7 @@ var _ = Describe("coach codesignal --project-language typescript against the pri
 			version := realTypescriptVersion()
 			commitRealTSLayerFixture(repo, version)
 			compilerDir := installRealTypescriptCompiler(repo, true)
-			breakCompilerExportSubpath(compilerDir, "./unstable/fs")
+			breakCompilerExportSubpath(compilerDir, tstestutil.APIExportPrefix()+"fs")
 
 			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
 			Expect(exitCode).To(Equal(0), "stderr: %s stdout: %s", stderr, stdout)
@@ -326,7 +328,7 @@ var _ = Describe("coach codesignal --project-language typescript against the pri
 			Expect(report.ProjectCoverage.Complete).To(BeFalse())
 
 			message := backendUnavailableDiagnosticMessage(report)
-			Expect(message).To(ContainSubstring(`does not declare a "./unstable/fs" export`), "expected the missing-unstable-API failure to surface, got: %s", message)
+			Expect(message).To(ContainSubstring(`does not declare a "`+tstestutil.APIExportPrefix()+`fs" export`), "expected the missing-unstable-API failure to surface, got: %s", message)
 
 			Expect(string(stdout)).NotTo(ContainSubstring(compilerDir), "the resolved compiler's absolute filesystem path must never appear in the serialized report")
 			Expect(message).NotTo(ContainSubstring(repo), "diagnostic must not contain the repository path")
@@ -346,7 +348,7 @@ var _ = Describe("coach codesignal --project-language typescript against the pri
 			version := realTypescriptVersion()
 			commitRealTSLayerFixture(repo, version)
 			compilerDir := installRealTypescriptCompiler(repo, true)
-			repointCompilerExportSubpath(compilerDir, "./unstable/fs", "./lib/does-not-exist.js")
+			repointCompilerExportSubpath(compilerDir, tstestutil.APIExportPrefix()+"fs", "./lib/does-not-exist.js")
 
 			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
 			Expect(exitCode).To(Equal(0), "stderr: %s stdout: %s", stderr, stdout)
@@ -358,7 +360,7 @@ var _ = Describe("coach codesignal --project-language typescript against the pri
 			Expect(report.ProjectCoverage.Complete).To(BeFalse())
 
 			message := backendUnavailableDiagnosticMessage(report)
-			Expect(message).To(ContainSubstring("failed to load typescript/unstable/fs from the resolved TypeScript compiler"), "expected the broken-export-target failure to surface, got: %s", message)
+			Expect(message).To(ContainSubstring("failed to load typescript/"+strings.TrimPrefix(tstestutil.APIExportPrefix(), "./")+"fs from the resolved TypeScript compiler"), "expected the broken-export-target failure to surface, got: %s", message)
 
 			Expect(string(stdout)).NotTo(ContainSubstring(compilerDir), "the resolved compiler's absolute filesystem path must never appear in the serialized report")
 			Expect(message).NotTo(ContainSubstring(repo), "diagnostic must not contain the repository path")

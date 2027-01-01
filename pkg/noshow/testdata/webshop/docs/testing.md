@@ -1,0 +1,3 @@
+# Testing
+
+Run `make test`.

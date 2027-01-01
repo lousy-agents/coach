@@ -1,0 +1,15 @@
+{
+  "description": "One real .gitignore of 2 bytes that two links give two more paths counts once against max_ignore_bytes, which this case sets to 2, because it is read once per run (consensus panel Q16 and round 10, Q21). Its rule applies at all three paths and the run is complete.",
+  "min_spec_version": "0.4.0",
+  "requires": ["symlinks"],
+  "input": {"list_files": true, "limits": {"max_ignore_bytes": 2}},
+  "files": [
+    {"path": "shared/.gitignore", "content": "x\n"},
+    {"path": "shared/x", "content": ""},
+    {"path": "shared/y.md", "content": ""}
+  ],
+  "links": [
+    {"path": "one", "target": "shared"},
+    {"path": "two", "target": "shared"}
+  ]
+}

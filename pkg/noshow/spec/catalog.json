@@ -1,0 +1,264 @@
+{
+  "locations": [
+    {
+      "id": "skill-github",
+      "path": ".github/skills",
+      "match": "directory-prefix",
+      "primary_construct": "skill",
+      "harness_hints": [
+        "copilot"
+      ]
+    },
+    {
+      "id": "skill-claude",
+      "path": ".claude/skills",
+      "match": "directory-prefix",
+      "primary_construct": "skill",
+      "harness_hints": [
+        "claude"
+      ]
+    },
+    {
+      "id": "skill-agents",
+      "path": ".agents/skills",
+      "match": "directory-prefix",
+      "primary_construct": "skill",
+      "harness_hints": [
+        "shared"
+      ]
+    },
+    {
+      "id": "skill-pi",
+      "path": ".pi/skills",
+      "match": "directory-prefix",
+      "primary_construct": "skill",
+      "harness_hints": [
+        "pi"
+      ]
+    },
+    {
+      "id": "skill-pi-prompts",
+      "path": ".pi/prompts",
+      "match": "directory-prefix",
+      "primary_construct": "skill",
+      "harness_hints": [
+        "pi"
+      ]
+    },
+    {
+      "id": "agent-github",
+      "path": ".github/agents",
+      "match": "directory-prefix",
+      "primary_construct": "agent",
+      "secondary_constructs": [
+        "instruction"
+      ],
+      "harness_hints": [
+        "copilot"
+      ],
+      "instruction_format": "copilot-agent"
+    },
+    {
+      "id": "hook-copilot-agent-shell",
+      "path": ".github/hooks/agent-shell/hooks.json",
+      "match": "exact",
+      "primary_construct": "hook",
+      "harness_hints": [
+        "copilot"
+      ]
+    },
+    {
+      "id": "hook-claude-settings",
+      "path": ".claude/settings.json",
+      "match": "exact",
+      "primary_construct": "hook",
+      "harness_hints": [
+        "claude"
+      ]
+    },
+    {
+      "id": "hook-claude-settings-local",
+      "path": ".claude/settings.local.json",
+      "match": "exact",
+      "primary_construct": "hook",
+      "harness_hints": [
+        "claude"
+      ]
+    },
+    {
+      "id": "hook-github-dir",
+      "path": ".github/hooks",
+      "match": "directory-prefix",
+      "primary_construct": "hook",
+      "harness_hints": [
+        "copilot"
+      ]
+    },
+    {
+      "id": "hook-claude-dir",
+      "path": ".claude/hooks",
+      "match": "directory-prefix",
+      "primary_construct": "hook",
+      "harness_hints": [
+        "claude"
+      ]
+    },
+    {
+      "id": "instruction-copilot-root",
+      "path": ".github/copilot-instructions.md",
+      "match": "exact",
+      "primary_construct": "instruction",
+      "harness_hints": [
+        "copilot"
+      ],
+      "instruction_format": "copilot-instructions"
+    },
+    {
+      "id": "instruction-copilot-scoped",
+      "path": ".github/instructions",
+      "match": "directory-prefix",
+      "primary_construct": "instruction",
+      "harness_hints": [
+        "copilot"
+      ],
+      "instruction_format": "copilot-scoped",
+      "include_subdirectories": true,
+      "file_suffix": ".instructions.md"
+    },
+    {
+      "id": "instruction-agents-md",
+      "path": "AGENTS.md",
+      "match": "exact",
+      "primary_construct": "instruction",
+      "harness_hints": [
+        "shared"
+      ],
+      "instruction_format": "agents-md"
+    },
+    {
+      "id": "instruction-agents-override-md",
+      "path": "AGENTS.override.md",
+      "match": "exact",
+      "primary_construct": "instruction",
+      "harness_hints": [
+        "codex"
+      ],
+      "instruction_format": "agents-md"
+    },
+    {
+      "id": "instruction-claude-md",
+      "path": "CLAUDE.md",
+      "match": "exact",
+      "primary_construct": "instruction",
+      "harness_hints": [
+        "claude"
+      ],
+      "instruction_format": "claude-md"
+    },
+    {
+      "id": "instruction-claude-dir-md",
+      "path": ".claude/CLAUDE.md",
+      "match": "exact",
+      "primary_construct": "instruction",
+      "harness_hints": [
+        "claude"
+      ],
+      "instruction_format": "claude-md"
+    },
+    {
+      "id": "instruction-claude-local-md",
+      "path": "CLAUDE.local.md",
+      "match": "exact",
+      "primary_construct": "instruction",
+      "harness_hints": [
+        "claude"
+      ],
+      "instruction_format": "claude-md"
+    },
+    {
+      "id": "instruction-claude-rules",
+      "path": ".claude/rules",
+      "match": "directory-prefix",
+      "primary_construct": "instruction",
+      "harness_hints": [
+        "claude"
+      ],
+      "instruction_format": "claude-md",
+      "include_subdirectories": true
+    },
+    {
+      "id": "instruction-claude-dir-agents-md",
+      "path": ".claude/AGENTS.md",
+      "match": "exact",
+      "primary_construct": "instruction",
+      "harness_hints": [
+        "claude"
+      ],
+      "instruction_format": "agents-md"
+    },
+    {
+      "id": "instruction-gemini-md",
+      "path": "GEMINI.md",
+      "match": "exact",
+      "primary_construct": "instruction",
+      "harness_hints": [
+        "copilot",
+        "antigravity"
+      ],
+      "instruction_format": "agents-md"
+    },
+    {
+      "id": "subagent-claude",
+      "path": ".claude/agents",
+      "match": "directory-prefix",
+      "primary_construct": "subagent",
+      "harness_hints": [
+        "claude"
+      ]
+    },
+    {
+      "id": "agent-claude-commands",
+      "path": ".claude/commands",
+      "match": "directory-prefix",
+      "primary_construct": "agent",
+      "harness_hints": [
+        "claude"
+      ]
+    },
+    {
+      "id": "plugin-codex",
+      "path": ".codex-plugin",
+      "match": "directory-prefix",
+      "primary_construct": "plugin",
+      "harness_hints": [
+        "codex"
+      ]
+    }
+  ],
+  "nested_instruction_files": [
+    {
+      "name": "CLAUDE.md",
+      "instruction_format": "claude-md"
+    },
+    {
+      "name": "CLAUDE.local.md",
+      "instruction_format": "claude-md"
+    },
+    {
+      "name": "AGENTS.md",
+      "instruction_format": "agents-md"
+    },
+    {
+      "name": "AGENTS.MD",
+      "instruction_format": "agents-md"
+    },
+    {
+      "name": "agents.md",
+      "instruction_format": "agents-md"
+    },
+    {
+      "name": "AGENTS.override.md",
+      "instruction_format": "agents-md"
+    }
+  ]
+}

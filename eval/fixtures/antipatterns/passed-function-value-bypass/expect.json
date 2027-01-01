@@ -1,0 +1,12 @@
+{
+  "id": "passed-function-value-bypass",
+  "name": "Layer bypass inside a function value handed to the standard library (known miss, bounded)",
+  "source": "Layer bypass in a layered architecture, through a function value: a handler hands a literal that calls the repository to sync.Once.Do, past the layer that owns the rules. The search does not walk the standard library, so it sees no route from the handler to the repository and reports no finding. Known miss, by design, named as a bound rather than hidden (#1232, #1239)",
+  "seed": "none (Coach's own policy does not set required_layer)",
+  "status": "not_covered",
+  "expect": {
+    "bad": "none",
+    "good": "none"
+  },
+  "note": "Coverage stays complete. coach codesignal --baseline names the call as a bound on the first screen and under Project coverage, with the diagnostic project_layer_bypass_function_value_passed_not_followed, so a clean result is bounded rather than an all-clear. The good variant hands the service's function to the same call, which reaches the repository only through the required layer, and names nothing. When the search starts to follow function values handed to code outside the roots, the bad variant reports a finding and this fixture reads now_covered."
+}

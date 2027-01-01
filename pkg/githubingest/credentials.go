@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/bradleyfalzon/ghinstallation/v2"
-	"github.com/google/go-github/v93/github"
+	"github.com/google/go-github/v94/github"
 )
 
 // DefaultCredentialResolverHTTPTimeout bounds outbound App-JWT-authenticated
@@ -91,7 +91,7 @@ func (c *CredentialResolver) ResolveInstallationID(ctx context.Context, owner, r
 // installationID via POST /app/installations/{id}/access_tokens. Maps errors
 // the same way as ResolveInstallationID.
 func (c *CredentialResolver) InstallationToken(ctx context.Context, installationID int64) (string, error) {
-	token, resp, err := c.client.Apps.CreateInstallationToken(ctx, installationID, nil)
+	token, resp, err := c.client.Apps.CreateInstallationToken(ctx, installationID, github.CreateInstallationTokenRequest{})
 	if err != nil {
 		return "", mapCredentialAPIError(err, resp, fmt.Sprintf("minting installation token for installation %d", installationID))
 	}

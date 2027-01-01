@@ -174,7 +174,7 @@ var _ = Describe("coach codesignal --baseline --check-project --project-language
 			Expect(doc.Checks.Compiler.Code).To(Equal("typescript_version_mismatch"))
 			Expect(doc.Checks.Compiler.ExpectedVersion).To(Equal("7.0.2"))
 			Expect(doc.Checks.Compiler.FoundVersion).To(Equal("5.4.0"))
-			Expect(doc.Checks.Compiler.SupportedVersions).To(Equal([]string{"7.0.2"}))
+			Expect(doc.Checks.Compiler.SupportedVersions).To(Equal([]string{"7.0.2", "7.1.2"}))
 			Expect(gapCodes(doc)).To(ContainElement("typescript_version_mismatch"))
 			Expect(nextActionKinds(doc)).To(ContainElement("prepare_compiler"))
 
@@ -182,9 +182,9 @@ var _ = Describe("coach codesignal --baseline --check-project --project-language
 			Expect(action.Kind).To(Equal("prepare_compiler"))
 			Expect(action.Executable).To(BeFalse(), "no lockfile and no mise pin: no installation choice is verified, so the step is not executable")
 			Expect(action.RuntimeKind).To(BeEmpty(), "prepare_compiler carries no runtime_kind field")
-			Expect(action.Supported).To(Equal([]string{"7.0.2"}))
+			Expect(action.Supported).To(Equal([]string{"7.0.2", "7.1.2"}))
 			Expect(action.FoundVersion).To(Equal("5.4.0"))
-			Expect(action.Detail).To(Equal("Coach analyses with TypeScript 7.0.2. This project declares 7.0.2 (installed 5.4.0). To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\nThat is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed, install and activate it first: https://mise.jdx.dev/getting-started.html"), "prepare_compiler carries the unsupported-TypeScript wording as its detail")
+			Expect(action.Detail).To(Equal("Coach analyses with TypeScript 7.0.2 or 7.1.2. This project declares 7.0.2 (installed 5.4.0). To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\nThat is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed, install and activate it first: https://mise.jdx.dev/getting-started.html"), "prepare_compiler carries the unsupported-TypeScript wording as its detail")
 		})
 	})
 
@@ -407,13 +407,13 @@ var _ = Describe("coach codesignal --baseline --check-project --project-language
 			Expect(json.Unmarshal(stdout, &doc)).To(Succeed(), "stdout: %s", stdout)
 			Expect(doc.Checks.Compiler.State).To(Equal("fail"))
 			Expect(doc.Checks.Compiler.Code).To(Equal("typescript_compiler_missing"))
-			Expect(doc.Checks.Compiler.ExpectedVersion).To(Equal("7.0.2"))
+			Expect(doc.Checks.Compiler.ExpectedVersion).To(Equal("7.1.2"))
 			Expect(gapCodes(doc)).To(ContainElement("typescript_compiler_missing"))
 		})
 	})
 
 	When("the installed compiler is an exact 5.x version from its own package.json", func() {
-		It("reports fail/typescript_version_mismatch with supported_versions [7.0.2] rather than pass", func() {
+		It("reports fail/typescript_version_mismatch with supported_versions [7.0.2, 7.1.2] rather than pass", func() {
 			repo := newTempGitRepo()
 			commitFile(repo, "package.json", `{"name":"example","version":"1.0.0","devDependencies":{"typescript":"5.4.0"}}`+"\n")
 			writeInstalledTypescript(repo, "5.4.0")
@@ -427,9 +427,9 @@ var _ = Describe("coach codesignal --baseline --check-project --project-language
 			Expect(json.Unmarshal(stdout, &doc)).To(Succeed(), "stdout: %s", stdout)
 			Expect(doc.Checks.Compiler.State).To(Equal("fail"))
 			Expect(doc.Checks.Compiler.Code).To(Equal("typescript_version_mismatch"))
-			Expect(doc.Checks.Compiler.ExpectedVersion).To(Equal("7.0.2"))
+			Expect(doc.Checks.Compiler.ExpectedVersion).To(Equal("7.1.2"))
 			Expect(doc.Checks.Compiler.FoundVersion).To(Equal("5.4.0"))
-			Expect(doc.Checks.Compiler.SupportedVersions).To(Equal([]string{"7.0.2"}))
+			Expect(doc.Checks.Compiler.SupportedVersions).To(Equal([]string{"7.0.2", "7.1.2"}))
 			Expect(gapCodes(doc)).To(ContainElement("typescript_version_mismatch"))
 
 			textStdout, textStderr, textExit := runCoachCheckProjectEnv(repo, path, "--baseline", "--check-project", "--project-language", "typescript")

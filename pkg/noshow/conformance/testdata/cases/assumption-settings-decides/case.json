@@ -1,0 +1,21 @@
+{
+  "description": "claudeMdExcludes keeps Claude Code from loading old/CLAUDE.md, whose import is broken. The settings hold another key. If Claude Code refused the file for a mistake in it, that import would block, so a harness-behavior-unverified notice marks the run incomplete (consensus panel round 26, Q4; Claude Code 2.1.358; #1427).",
+  "min_spec_version": "0.12.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/settings.json",
+      "content": "{\"claudeMdExcludes\": [\"**/old/CLAUDE.md\"], \"permissions\": {}}\n"
+    },
+    {
+      "path": "CLAUDE.md",
+      "content": "Read this.\n"
+    },
+    {
+      "path": "old/CLAUDE.md",
+      "content": "@gone.md\n"
+    }
+  ]
+}

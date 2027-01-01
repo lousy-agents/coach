@@ -25,11 +25,16 @@ func (r *RevisionFileReader) Show(path string) ([]byte, error) {
 	content, err := r.Next(path)
 	var tooLarge *ObjectTooLargeError
 	if errors.As(err, &tooLarge) {
-		return nil, &BoundError{Kind: BoundStdout, message: fmt.Sprintf("git stdout exceeded %d-byte budget", tooLarge.Limit)}
+		return nil, StdoutExceeded(tooLarge.Limit)
 	}
 	var bound *BoundError
 	if errors.As(err, &bound) && bound.Kind == BoundTimeout {
 		return nil, &BoundError{Kind: BoundTimeout, message: fmt.Sprintf("git execution timed out after %s", r.budget.wall)}
 	}
 	return content, err
+}
+
+// StdoutExceeded is the *BoundError a read of more than limit bytes returns, worded as a bounded `git show` words it.
+func StdoutExceeded(limit int64) error {
+	return &BoundError{Kind: BoundStdout, message: fmt.Sprintf("git stdout exceeded %d-byte budget", limit)}
 }

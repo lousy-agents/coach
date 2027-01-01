@@ -1,0 +1,29 @@
+{
+  "description": "A named file that is a skill only by way of the link at .claude/skills/deploy. The run looks at that place, and gives the finding at the path where a full run does, which the caller did not name (consensus round 33, Q1).",
+  "min_spec_version": "0.15.0",
+  "requires": [
+    "symlinks"
+  ],
+  "input": {
+    "list_files": true,
+    "paths": [
+      ".agents/skills/deploy/SKILL.md"
+    ]
+  },
+  "files": [
+    {
+      "path": ".agents/skills/deploy/SKILL.md",
+      "content": "---\nname: deploy\ndescription: Deploy it.\n---\nRead @steps.md first.\n"
+    },
+    {
+      "path": ".agents/skills/deploy/steps.md",
+      "content": "Push.\n"
+    }
+  ],
+  "links": [
+    {
+      "path": ".claude/skills/deploy",
+      "target": "../../.agents/skills/deploy"
+    }
+  ]
+}

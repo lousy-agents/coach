@@ -1,0 +1,17 @@
+{
+  "description": "The command plan.md writes the plan to @plan.md. No file has that path from the root. The command itself lies beside it, but the text means a file to make, so the finding is that of any missing file: it does not block, and its advice leads nobody to write to the command (second round of the review of coach pull request 1481, R2-H1; Claude Code 2.1.358; #1427).",
+  "min_spec_version": "0.12.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/commands/plan.md",
+      "content": "Write the plan to @plan.md when done.\n"
+    },
+    {
+      "path": "CLAUDE.md",
+      "content": "Read this.\n"
+    }
+  ]
+}

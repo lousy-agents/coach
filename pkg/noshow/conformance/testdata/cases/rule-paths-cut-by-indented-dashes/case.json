@@ -1,0 +1,13 @@
+{
+  "description": "A --- inside a value of several lines ends the frontmatter for Claude Code, though it is indented, so paths below it is text (review of PR 1491; Claude Code 2.1.358; #1477).",
+  "min_spec_version": "0.13.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/rules/a.md",
+      "content": "---\ndescription: |\n  one\n  ---\n  two\npaths: src/**\n---\nText.\n"
+    }
+  ]
+}

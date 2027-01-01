@@ -1,0 +1,7 @@
+{
+  "description": "As agents-md-claude-in-use, with a CLAUDE.local.md at the root, which also makes Claude Code read it instead of AGENTS.md: the broken import in AGENTS.md gives no finding (consensus panel round 12, Q24).",
+  "min_spec_version": "0.6.0",
+  "input": {
+    "list_files": true
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "directory_names": ["node_modules", ".git", "dist", "__fixtures__", "testdata"],
+  "parent_child_directories": [
+    {"parent": "tests", "child": "fixtures"}
+  ]
+}

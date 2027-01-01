@@ -1,8 +1,8 @@
-import { ReachabilityAccumulator, siteOf } from "./reachability-accumulator.js";
+import { ReachabilityAccumulator } from "./reachability-accumulator.js";
 import { canonicalizeCallGraph, canonicalizeReachabilityFacts } from "./reachability-canonical.js";
-import { GAP_STANDARD_LIBRARY, GAP_UNRESOLVED_HANDLER } from "./reachability-registry.js";
-import { isRouteRegistrationCall, processRouteRegistration } from "./reachability-routes.js";
-import { classifyUnenteredRegistration } from "./reachability-unentered-registrations.js";
+import { recordUnavailableFrameworkTypes } from "./reachability-framework-types.js";
+import { GAP_STANDARD_LIBRARY } from "./reachability-registry.js";
+import { collectRouteRegistrations } from "./reachability-route-collection.js";
 import { isTypeScriptSourcePath } from "./source-extensions.js";
 export { canonicalizeCallGraph, canonicalizeReachabilityFacts };
 /**
@@ -35,6 +35,7 @@ export function extractReachabilityForProject(project, snapshot, alreadyVisited,
         const sf = project.program.getSourceFile(virtualPath) ?? project.program.getSourceFile(canonicalVirtual);
         if (!sf)
             continue;
+        recordUnavailableFrameworkTypes(sf, project, snapshot, acc, compiler);
         collectRouteRegistrations(sf, project, snapshot, acc, compiler);
     }
     if (acc.undecidedRegistrations > 0 && lacksStandardLibrary(project))
@@ -55,30 +56,5 @@ const STANDARD_LIBRARY_MESSAGE = "standard library types were not available, so 
 const CANNOT_FIND_GLOBAL_TYPE = 2318;
 function lacksStandardLibrary(project) {
     return project.program.getGlobalDiagnostics().some((diagnostic) => diagnostic.code === CANNOT_FIND_GLOBAL_TYPE);
-}
-function recordUnenteredRegistration(call, sf, project, snapshot, acc, compiler) {
-    const unentered = classifyUnenteredRegistration(call, project, snapshot, compiler);
-    if (unentered === undefined)
-        return;
-    acc.recordRegistration();
-    if (!unentered.handlersLeftUnread) {
-        if (unentered.handlersUndecided)
-            acc.recordUndecidedRegistration();
-        return;
-    }
-    acc.recordGap(GAP_UNRESOLVED_HANDLER, `route registration whose handlers the search does not enter (a registration through an expression, a receiver or a form the search does not follow), so they are not searched (at ${siteOf(call, sf, snapshot)})`, call, sf, snapshot);
-}
-function collectRouteRegistrations(sf, project, snapshot, acc, compiler) {
-    const { ast } = compiler;
-    const visit = (node) => {
-        if (ast.isCallExpression(node) && isRouteRegistrationCall(node, project, compiler)) {
-            processRouteRegistration(node, sf, project, snapshot, acc, compiler);
-        }
-        else if (ast.isCallExpression(node)) {
-            recordUnenteredRegistration(node, sf, project, snapshot, acc, compiler);
-        }
-        node.forEachChild(visit);
-    };
-    visit(sf);
 }
 //# sourceMappingURL=reachability.js.map

@@ -24,7 +24,12 @@ var _ = Describe("a registration the search cannot judge without the standard li
 		skipWithoutRealTypeScriptCompiler()
 	})
 
-	scan := unenteredGapScan
+	scan := func(source string, extra map[string]string) unenteredGapReading {
+		GinkgoHelper()
+		repo := unenteredGapRepo(source, extra)
+		removeStandardLibrary(repo)
+		return unenteredGapReadRepo(repo)
+	}
 	causes := func(read unenteredGapReading) int {
 		GinkgoHelper()
 		return countProjectModelDiagnosticCode(read.report.ProjectCoverage.Diagnostics, standardLibraryCause)

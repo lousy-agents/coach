@@ -2,6 +2,7 @@ package pkgmanager
 
 import (
 	"errors"
+	"github.com/lousy-agents/coach/internal/codesignalcli/boundedfs"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -27,7 +28,7 @@ func isNpmrcRegistryKey(key string) bool {
 // rather than treating an unreadable hazard file as absent.
 func scanNpmrcLines(root string, handle func(key, value string) string) string {
 	path := filepath.Join(root, ".npmrc")
-	data, err := os.ReadFile(path)
+	data, err := boundedfs.ReadFile(root, ".npmrc", boundedfs.MaxConfigBytes)
 	if err != nil {
 		if _, statErr := os.Lstat(path); errors.Is(statErr, fs.ErrNotExist) {
 			return ""

@@ -1,0 +1,7 @@
+{
+  "description": "Claude Code works out .. and . in an import's path as text, so @nope/../docs/a.md names docs/a.md although there is no folder nope, and a slash at the end changes nothing. Until spec 0.9.0 the first was reported as missing.",
+  "min_spec_version": "0.9.0",
+  "input": {
+    "list_files": true
+  }
+}

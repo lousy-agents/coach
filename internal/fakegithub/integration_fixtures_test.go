@@ -12,6 +12,7 @@ import (
 
 func newIntegrationFixture() *fakegithub.Fixture {
 	fx := fakegithub.NewFixture("integration-fixture")
+	fx.OAuth.RedirectURI = "https://coach.example.com/callback"
 	fx.OAuth.ClientID = "integration-client-id"
 	fx.OAuth.ClientSecret = "integration-client-secret"
 	fx.OAuth.Identities["octocat"] = fakegithub.Identity{ID: 1, Login: "octocat"}

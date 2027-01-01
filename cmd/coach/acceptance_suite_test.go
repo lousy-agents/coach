@@ -65,7 +65,26 @@ func TestCoachAcceptance(t *testing.T) {
 	RunSpecs(t, "coach command acceptance suite")
 }
 
+// Each process gets a TMPDIR of its own, under the one it inherited, because some specs write fixed names into
+// $TMPDIR (a decoy node_modules, a package.json) and remove them after, and under `ginkgo -p` a spec in another process
+// would otherwise scan with those files present. A coach run started with a nil env inherits it; one started from an
+// environment captured at package init, such as commitEnv, keeps the inherited TMPDIR, and one started from a scrubbed
+// environment, such as stubToolchainEnv, has none and uses /tmp. A spec that asserts on paths a child creates under its
+// temp root reads that root from the child's env (tempRootOf), not from os.TempDir.
 var _ = BeforeSuite(func() {
+	processTemp, err := os.MkdirTemp("", fmt.Sprintf("coach-acceptance-p%d-*", GinkgoParallelProcess()))
+	Expect(err).NotTo(HaveOccurred())
+	DeferCleanup(os.RemoveAll, processTemp)
+	inherited, hadTMPDIR := os.LookupEnv("TMPDIR")
+	Expect(os.Setenv("TMPDIR", processTemp)).To(Succeed())
+	DeferCleanup(func() {
+		if hadTMPDIR {
+			Expect(os.Setenv("TMPDIR", inherited)).To(Succeed())
+		} else {
+			Expect(os.Unsetenv("TMPDIR")).To(Succeed())
+		}
+	})
+
 	directory, err := os.MkdirTemp("", "coach-acceptance-*")
 	Expect(err).NotTo(HaveOccurred())
 	DeferCleanup(os.RemoveAll, directory)

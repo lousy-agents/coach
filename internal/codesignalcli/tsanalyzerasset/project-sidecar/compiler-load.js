@@ -1,5 +1,11 @@
-import { readFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { open } from "node:fs/promises";
 import { describeErrorWithoutPaths } from "./describe-error.js";
+import { CompilerLoadError } from "./compiler-load-error.js";
+import { requireInsidePackage, resolveExportURL } from "./compiler-exports.js";
+import { requirePackageImports } from "./compiler-imports.js";
+import { adapterFor } from "./compiler-adapter.js";
+export { CompilerLoadError };
 /**
  * Every `ast.<name>` this sidecar calls, so version skew that drops one
  * surfaces as a CompilerLoadError rather than a mid-analysis TypeError.
@@ -26,14 +32,8 @@ const AST_REQUIRED_EXPORTS = [
     "isVariableDeclaration",
     "SyntaxKind",
 ];
-/** Thrown for a compiler module that failed to resolve/load/declare the
- * required unstable API surface, or for a missing/invalid --native-package
- * argument. Distinct from SidecarBackendError, which covers a loaded
- * compiler whose native backend then fails to spawn. */
-export class CompilerLoadError extends Error {
-}
 /**
- * Dynamically loads the three `typescript/unstable/*` subpaths this
+ * Dynamically loads the three API subpaths this
  * sidecar needs directly from `rootURL`'s own package.json `exports` map,
  * rather than via bare-specifier resolution (which Node would always
  * satisfy from this package's own node_modules, regardless of rootURL).
@@ -44,30 +44,36 @@ export class CompilerLoadError extends Error {
  */
 export async function loadCompiler(rootURL) {
     const pkg = await readCompilerPackageJson(rootURL);
-    const syncURL = resolveExportURL(pkg, rootURL, "./unstable/sync");
-    const astURL = resolveExportURL(pkg, rootURL, "./unstable/ast");
-    const fsURL = resolveExportURL(pkg, rootURL, "./unstable/fs");
+    requirePackageImports(pkg);
+    const adapter = adapterFor(pkg);
+    const { subpaths } = adapter;
+    const syncURL = resolveExportURL(pkg, rootURL, subpaths.sync);
+    const astURL = resolveExportURL(pkg, rootURL, subpaths.ast);
+    const fsURL = resolveExportURL(pkg, rootURL, subpaths.fs);
+    await requireInsidePackage(rootURL, [syncURL, astURL, fsURL]);
     const [sync, ast, fsMod] = await Promise.all([
-        importCompilerModule(syncURL, "typescript/unstable/sync"),
-        importCompilerModule(astURL, "typescript/unstable/ast"),
-        importCompilerModule(fsURL, "typescript/unstable/fs"),
+        importCompilerModule(syncURL, subpathName(subpaths.sync)),
+        importCompilerModule(astURL, subpathName(subpaths.ast)),
+        importCompilerModule(fsURL, subpathName(subpaths.fs)),
     ]);
     for (const name of AST_REQUIRED_EXPORTS)
         requireExport(ast, name);
     return {
-        api: requireExport(sync, "API"),
+        ...adapter.bind(requireExport(sync, "API"), requireExport(fsMod, adapter.fileSystemExport)),
         symbolFlags: requireExport(sync, "SymbolFlags"),
         signatureKind: requireExport(sync, "SignatureKind"),
         typeFlags: requireExport(sync, "TypeFlags"),
         ast: ast,
-        createVirtualFileSystem: requireExport(fsMod, "createVirtualFileSystem"),
     };
+}
+function subpathName(subpath) {
+    return `typescript${subpath.slice(1)}`;
 }
 async function readCompilerPackageJson(rootURL) {
     const pkgURL = new URL("package.json", rootURL);
     let raw;
     try {
-        raw = await readFile(pkgURL, "utf8");
+        raw = await readBoundedRegularFile(pkgURL);
     }
     catch (err) {
         throw new CompilerLoadError(`could not read the resolved TypeScript compiler's package.json: ${describeErrorWithoutPaths(err)}`);
@@ -79,25 +85,26 @@ async function readCompilerPackageJson(rootURL) {
         throw new CompilerLoadError(`could not parse the resolved TypeScript compiler's package.json: ${describeErrorWithoutPaths(err)}`);
     }
 }
-function resolveExportURL(pkg, rootURL, subpath) {
-    const exportsField = pkg.exports;
-    const mapped = exportsField !== null && typeof exportsField === "object" ? exportsField[subpath] : undefined;
-    const relative = typeof mapped === "string" ? mapped : pickConditionalExport(mapped);
-    if (!relative) {
-        throw new CompilerLoadError(`resolved TypeScript compiler does not declare a "${subpath}" export (required unstable API)`);
+/** The most a compiler's package.json may be: far past any real one, and the cap the Go side reads it with. */
+const MAX_COMPILER_PACKAGE_JSON_BYTES = 1 << 20;
+/**
+ * Reads a file the way a path in a checkout has to be read: opened without blocking, so a FIFO is refused rather than
+ * waited on, and only when the open handle says it is a regular file of a bounded size, so a device that never ends is
+ * never read.
+ */
+async function readBoundedRegularFile(url) {
+    const handle = await open(url, constants.O_RDONLY | constants.O_NONBLOCK);
+    try {
+        const info = await handle.stat();
+        if (!info.isFile())
+            throw new Error("not a regular file");
+        if (info.size > MAX_COMPILER_PACKAGE_JSON_BYTES)
+            throw new Error("larger than the limit");
+        return await handle.readFile("utf8");
     }
-    return new URL(relative, rootURL);
-}
-function pickConditionalExport(mapped) {
-    if (mapped === null || typeof mapped !== "object")
-        return undefined;
-    const record = mapped;
-    for (const key of ["node", "import", "default"]) {
-        const value = record[key];
-        if (typeof value === "string")
-            return value;
+    finally {
+        await handle.close();
     }
-    return undefined;
 }
 async function importCompilerModule(url, subpath) {
     try {

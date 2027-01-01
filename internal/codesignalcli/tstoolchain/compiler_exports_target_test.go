@@ -1,0 +1,70 @@
+//go:build unix
+
+package tstoolchain
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func compilerWithExports(t *testing.T, exports string) (compilerDir string) {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "typescript")
+	if err := os.MkdirAll(filepath.Join(dir, "dist"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "dist", "a.js"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"name":"typescript","exports":`+exports+`}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func TestExportsThatNameFilesUnderThePackageDoNotLeaveIt(t *testing.T) {
+	dir := compilerWithExports(t, `{"./unstable/sync":"./dist/a.js","./unstable/ast":{"node":"./dist/a.js","default":"./dist/a.js"},"./unstable/fs":"./dist/missing.js","./other":"../../x.js"}`)
+
+	if manifestLeavesPackage(dir) {
+		t.Fatal("exportsLeavePackage = true, want the exports of the loaded subpaths accepted, a subpath nothing loads ignored")
+	}
+}
+
+func TestAnExportsTargetWhoseLinkLeadsOutsideThePackageLeavesIt(t *testing.T) {
+	dir := compilerWithExports(t, `{"./unstable/sync":"./dist/linked.js"}`)
+	outside := filepath.Join(t.TempDir(), "outside.js")
+	if err := os.WriteFile(outside, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, "dist", "linked.js")); err != nil {
+		t.Fatal(err)
+	}
+
+	if !manifestLeavesPackage(dir) {
+		t.Fatal("exportsLeavePackage = false, want a target that links outside the package refused")
+	}
+}
+
+func TestAnExportsTargetWhoseLinkStaysInThePackageDoesNotLeaveIt(t *testing.T) {
+	dir := compilerWithExports(t, `{"./unstable/sync":"./dist/linked.js"}`)
+	if err := os.Symlink(filepath.Join(dir, "dist", "a.js"), filepath.Join(dir, "dist", "linked.js")); err != nil {
+		t.Fatal(err)
+	}
+
+	if manifestLeavesPackage(dir) {
+		t.Fatal("exportsLeavePackage = true, want a link inside the package accepted")
+	}
+}
+
+func TestAPackageJSONThatCannotBeReadOrParsedNamesNothing(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "typescript")
+	broken := compilerWithExports(t, `{"./unstable/sync":"./dist/a.js"}`)
+	if err := os.WriteFile(filepath.Join(broken, "package.json"), []byte("{ not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if manifestLeavesPackage(missing) || manifestLeavesPackage(broken) {
+		t.Fatal("exportsLeavePackage = true for a package.json that is absent or unparseable, want false: it is judged where it is read")
+	}
+}

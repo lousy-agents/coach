@@ -12,11 +12,20 @@ import (
 // change is the authoring preview, which would then stop listing Go files under testdata. That is a separate decision
 // from labelling them in the scan (#1080).
 func IsTestOnlyPath(filePath string) bool {
+	return NewTestOnlyPath(nil)(filePath)
+}
+
+// NewTestOnlyPath is IsTestOnlyPath with the extra TypeScript test patterns a policy declares.
+func NewTestOnlyPath(typeScriptTestPatterns []string) func(filePath string) bool {
+	return func(filePath string) bool { return isTestOnlyPath(filePath, typeScriptTestPatterns) }
+}
+
+func isTestOnlyPath(filePath string, typeScriptTestPatterns []string) bool {
 	switch path.Ext(filePath) {
 	case ".go":
 		return strings.HasSuffix(filePath, "_test.go")
 	case ".ts", ".tsx", ".mts", ".cts":
-		return isTypeScriptTestPath(filePath)
+		return isTypeScriptTest(filePath, typeScriptTestPatterns)
 	default:
 		return false
 	}

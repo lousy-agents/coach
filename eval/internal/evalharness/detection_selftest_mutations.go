@@ -2,10 +2,6 @@ package evalharness
 
 import "fmt"
 
-// outsideOverrideSurface are the rules of the contract that the eval override cannot touch: a policy decides them, not a
-// compiled threshold, so no mutation can turn their row red (pkg/codesignal/rule_override_validation_eval.go).
-var outsideOverrideSurface = []string{"architecture.layer_violation", "architecture.layer_bypass"}
-
 // loweredThresholds are the overridable thresholds of a rule, each lowered to a value at which a committed fixture's
 // good variant fires, so that the rule's row goes red. A threshold that flips no committed fixture is not listed: the
 // mutation would leave the row green and say nothing about the detector.

@@ -16,6 +16,10 @@ type projectRootSummary struct {
 	unreadable          bool
 	manifestUnreadable  bool
 	installedUnreadable bool
+	manifestFile        string
+	installedFile       string
+	refusal             containmentFinding
+	refusals            []ProjectRefusal
 	installedDir        string
 	firstManifestDir    string
 }
@@ -66,7 +70,7 @@ func (s projectRootSummary) installDir() string {
 }
 
 func (s *projectRootSummary) absorb(outcome projectRootOutcome) {
-	s.rootFindings = append(s.rootFindings, projectreadiness.RootFinding{Root: outcome.root, Version: outcome.finding})
+	s.rootFindings = append(s.rootFindings, projectreadiness.RootFinding{Root: outcome.root, Version: shownValue(outcome.finding)})
 	if outcome.finding != "" {
 		s.rootsWithFinding++
 		s.findings = append(s.findings, outcome.finding)
@@ -78,6 +82,7 @@ func (s *projectRootSummary) absorb(outcome projectRootOutcome) {
 	s.unreadable = s.unreadable || outcome.unreadable
 	s.manifestUnreadable = s.manifestUnreadable || outcome.manifestUnreadable
 	s.installedUnreadable = s.installedUnreadable || outcome.installedUnreadable
+	s.absorbUnreadableFile(outcome)
 	s.absorbDisqualified(outcome)
 	s.absorbManifestDir(outcome)
 }

@@ -1,0 +1,7 @@
+{
+  "description": "How a link's target is read. Six links find a file: with a fragment, with a query, percent-encoded, with an escaped underscore, in angle brackets, and one whose file name holds #. Then five are broken: a target with a title, one with parentheses, one over a line break, and an image inside a link with the link around it.",
+  "min_spec_version": "0.8.0",
+  "input": {
+    "list_files": true
+  }
+}

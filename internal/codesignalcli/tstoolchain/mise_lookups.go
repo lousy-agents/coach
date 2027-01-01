@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+
+	"github.com/lousy-agents/coach/internal/codesignalcli/boundedfs"
 )
 
 // DetectGlobalMiseTypescriptVersion reports the globally configured
@@ -78,7 +80,7 @@ var ProbeMiseGlobalConfigHazard = func(ctx context.Context) bool {
 		return true
 	}
 	for _, entry := range entries {
-		data, err := os.ReadFile(entry.Path)
+		data, err := readGlobalMiseConfig(entry.Path)
 		if err != nil {
 			return true
 		}
@@ -87,4 +89,15 @@ var ProbeMiseGlobalConfigHazard = func(ctx context.Context) bool {
 		}
 	}
 	return false
+}
+
+// readGlobalMiseConfig reads a config that mise loaded from outside any repository, so it is the user's own file and
+// may be a symlink into their dotfiles (stow, chezmoi): the link is followed to the file it names, and that file is
+// still read as boundedfs reads a file of unknown origin, as a regular file within the size cap.
+func readGlobalMiseConfig(path string) ([]byte, error) {
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return nil, err
+	}
+	return boundedfs.ReadFile(filepath.Dir(resolved), filepath.Base(resolved), boundedfs.MaxConfigBytes)
 }

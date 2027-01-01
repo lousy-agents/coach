@@ -1,0 +1,25 @@
+package service
+
+import (
+	"database/sql"
+
+	"example.com/shapes/internal/repository"
+)
+
+// ReadOne checks the id against the account's limits, then loads the row.
+func ReadOne(id string) *sql.Row {
+	var db *sql.DB
+	return repository.ReadOne(db, id)
+}
+
+// Prepare prepares the lookup statement for the handlers.
+func Prepare() (*sql.Stmt, error) {
+	var db *sql.DB
+	return repository.Prepare(db)
+}
+
+// RunPrepared runs the prepared statement for the handlers.
+func RunPrepared(stmt *sql.Stmt, id string) error {
+	_, err := repository.RunPrepared(stmt, id)
+	return err
+}

@@ -1,0 +1,7 @@
+# The noshow spec files are hashed byte for byte (pkg/noshow/spec-digests.json), so no checkout may rewrite their line
+# endings.
+pkg/noshow/spec/** -text
+# The noshow docs are read line by line by tests that split on LF.
+docs/noshow/*.md text eol=lf
+# Shell scripts run under sh, which reads a CR as part of a word, so no checkout may give them CRLF endings.
+*.sh text eol=lf

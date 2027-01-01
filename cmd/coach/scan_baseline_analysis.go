@@ -19,14 +19,17 @@ func runBaselineAnalysis(dir string, f codesignalFlags, stdin, stderr *os.File, 
 	}
 	status := newScanStatus(dir, f)
 	view := worktreeViewFor(status, f)
-	scoped, err := scopeBaselineSelection(dir, revisionSHA, f, view, discovered, coverage)
+	project, typeScriptTestPatterns, diags, opErr := prepareScanProjectAnalysis(dir, revisionSHA, f, status, view, stdin, stderr, ports)
+	if opErr != nil {
+		// A source snapshot that cannot be read is reported ahead of the policy, as it was before the policy's patterns fed the scope.
+		if _, err := scopeBaselineSelection(dir, revisionSHA, f, view, discovered, coverage, nil); err != nil {
+			return nil, err
+		}
+		return nil, opErr
+	}
+	scoped, err := scopeBaselineSelection(dir, revisionSHA, f, view, discovered, coverage, typeScriptTestPatterns)
 	if err != nil {
 		return nil, err
-	}
-
-	project, diags, opErr := prepareScanProjectAnalysis(dir, revisionSHA, f, status, view, stdin, stderr, ports)
-	if opErr != nil {
-		return nil, opErr
 	}
 	disclosure := committedWorkingTreeDisclosure(status, f)
 	interrupt := newScanInterrupt()

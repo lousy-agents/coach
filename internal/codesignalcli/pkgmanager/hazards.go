@@ -3,6 +3,7 @@ package pkgmanager
 import (
 	"bytes"
 	"errors"
+	"github.com/lousy-agents/coach/internal/codesignalcli/boundedfs"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -67,7 +68,7 @@ func detectBunfigHazard(root string) string {
 // half AC-SET-12 requires, since an unreadable config is not a safe one.
 func readCommittedBunfig(root string) (data []byte, detail string, present bool) {
 	path := filepath.Join(root, "bunfig.toml")
-	data, err := os.ReadFile(path)
+	data, err := boundedfs.ReadFile(root, "bunfig.toml", boundedfs.MaxConfigBytes)
 	if err != nil {
 		if _, statErr := os.Lstat(path); errors.Is(statErr, fs.ErrNotExist) {
 			return nil, "", false

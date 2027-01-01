@@ -1,0 +1,15 @@
+package handler
+
+import (
+	"net/http"
+	"sync"
+
+	"example.com/warmup/internal/service"
+)
+
+var once sync.Once
+
+// Warm asks the service to refresh the cache inside a function that sync.Once runs.
+func Warm(w http.ResponseWriter, r *http.Request) {
+	once.Do(service.Reload)
+}

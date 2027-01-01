@@ -7,6 +7,9 @@ import (
 
 // isolatedGitAndHome makes the empty HOME, the empty user-level git config and
 // the temporary directory the tests run with, all inside runDir.
+// COACH_REQUIRE_NONROOT=1 tells a spec that cannot build its state when the
+// process can read past permissions, as root can, to fail instead of skipping:
+// these runs are the ones that must exercise it.
 func isolatedGitAndHome(runDir string) (map[string]string, error) {
 	dirs := map[string]string{"HOME": "home", "XDG_CONFIG_HOME": "xdg", "TMPDIR": "tmp"}
 	env := map[string]string{}
@@ -22,5 +25,6 @@ func isolatedGitAndHome(runDir string) (map[string]string, error) {
 		return nil, err
 	}
 	env["GIT_CONFIG_GLOBAL"] = emptyConfig
+	env["COACH_REQUIRE_NONROOT"] = "1"
 	return env, nil
 }

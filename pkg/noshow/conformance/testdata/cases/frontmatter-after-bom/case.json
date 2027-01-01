@@ -1,0 +1,13 @@
+{
+  "description": "A Copilot instruction file that starts with a UTF-8 BOM, then frontmatter giving applyTo. The BOM is dropped before frontmatter is looked for (AC-6.1, DR-10), so facts.apply_to records the value. The TypeScript doctor finds no frontmatter after a BOM and records nothing.",
+  "min_spec_version": "0.5.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".github/instructions/ts.instructions.md",
+      "content": "﻿---\napplyTo: \"src/**\"\n---\n# TypeScript\n"
+    }
+  ]
+}

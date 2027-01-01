@@ -7,10 +7,12 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"github.com/lousy-agents/coach/internal/tstestutil"
 )
 
 // Gate 6 (#282): a person who clones a create-vite scaffold has no node_modules. The scaffold declares typescript ~7.0.2,
-// which Coach's compiler satisfies, so the only thing missing is the install, and the scan says to run it. Once the
+// which a compiler Coach supports satisfies, so the only thing missing is the install, and the scan says to run it. Once the
 // compiler is in node_modules, the rerun the scan printed reads the scaffold complete. The compiler is copied from
 // js/semantics, as every real-compiler spec does: nothing is fetched into the scaffold.
 var _ = Describe("A create-vite scaffold with no install tells the person to run the install, then reads complete on the rerun (gate 6, #282)", Label("ts-project-backend"), func() {
@@ -69,7 +71,7 @@ var _ = Describe("A create-vite scaffold with no install tells the person to run
 			Expect(exitCode).To(Equal(2), "the scan before the install is the one this row follows: %s", stderr)
 			expectInstallLineAlone(stderr, installLine)
 
-			installRealTypescriptCompiler(repo, true)
+			tstestutil.InstallTypeScriptCompilerVersion(repo, scaffoldTypescriptVersion)
 			printed := strings.Fields(strings.TrimPrefix(rerun, "coach "))
 			stdout, stderr, exitCode := runCoachBinary(commandPath, repo, toolchain.env, append(printed, "--no-interactive", "--fail-on-incomplete-coverage", "--format=json")...)
 

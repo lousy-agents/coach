@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -34,21 +35,22 @@ func runPackageManagerProbe(ctx context.Context, executable string, args ...stri
 	}
 	defer func() { _ = os.RemoveAll(probeDir) }()
 
-	data, exitErr, probeErr := subprocess.ProbeAt(ctx, packageManagerProbeTimeout, maxPackageManagerProbeOutput, probeDir, packageManagerProbeEnv(), executable, args...)
+	data, exitErr, probeErr := subprocess.ProbeAt(ctx, packageManagerProbeTimeout, maxPackageManagerProbeOutput, probeDir, packageManagerProbeEnv(probeDir), executable, args...)
 	if probeErr != nil {
 		return "", nil, false
 	}
 	return strings.TrimSpace(string(data)), exitErr, true
 }
 
-// packageManagerProbeEnv is PATH and HOME alone: PATH so the manager resolves
+// packageManagerProbeEnv is PATH, HOME and the directory mise searches no higher than: PATH so the manager resolves
 // its own runtime (npm needs node), HOME because npm and pnpm both refuse to
 // start without one. Nothing else is forwarded, so no ambient registry,
 // cache, or script-shell variable can steer what the probe reports.
-func packageManagerProbeEnv() []string {
+func packageManagerProbeEnv(probeDir string) []string {
 	return []string{
 		"PATH=" + os.Getenv("PATH"),
 		"HOME=" + os.Getenv("HOME"),
+		"MISE_CEILING_PATHS=" + filepath.Dir(probeDir),
 	}
 }
 

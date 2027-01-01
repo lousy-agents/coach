@@ -23,6 +23,7 @@ var routineDiagnosticCodes = []string{
 	"project_call_unresolved_reflection",
 	"project_call_unresolved_framework_registration",
 	domain.DiagLayerBypassFunctionValueNotFollowed,
+	domain.DiagLayerBypassFunctionValuePassedNotFollowed,
 	domain.DiagTestSourcesUnlisted,
 	domain.DiagTestSourcesListedNotAnalysed,
 	"ts_reachability_local_call_not_followed_gap",

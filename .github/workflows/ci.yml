@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  merge_group:
   workflow_dispatch:
 
 concurrency:
@@ -14,29 +15,55 @@ permissions:
   contents: read
 
 # Pin mise itself, not only the action digest. Unpinned jdx/mise-action
-# installs the latest mise release. The pin must equal mise.toml
-# min_version (enforced by the validationtasks acceptance spec).
+# installs the latest mise release. The pin must not fall below mise.toml
+# min_version (enforced by the validationtasks acceptance spec); min_version is
+# the oldest mise the tasks run on, not the CI version.
 jobs:
-  # Atomic mise tasks matching `ci-go`. This job does not install Node via
-  # mise; ubuntu-latest still has a runner Node, so the sidecar suite typically
-  # skips because the sidecar build fails (no npm ci), not because node is
-  # absent. The real suite lives in projectmodel-sidecar.
+  # Decides whether the slow tier (the legs that repeat coverage another leaf
+  # already gives a pull request: git 2.43, Node 26, the platform stack) runs
+  # now. It is off only on a pull request, and only when the repository
+  # variable CI_MERGE_QUEUE is "true", because then the merge queue runs every
+  # leg on the exact commit that will merge. A main push always runs
+  # everything, so setting the variable before the queue is enforced still
+  # leaves every leg running once per merge. Without the variable every event
+  # runs everything, as before.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      slow: ${{ steps.tier.outputs.slow }}
+    steps:
+      - id: tier
+        env:
+          EVENT: ${{ github.event_name }}
+          MERGE_QUEUE: ${{ vars.CI_MERGE_QUEUE }}
+        run: |
+          slow=true
+          if [ "$MERGE_QUEUE" = "true" ] && [ "$EVENT" = "pull_request" ]; then
+            slow=false
+          fi
+          echo "slow=$slow" >> "$GITHUB_OUTPUT"
+
+  # Atomic mise tasks: ci-go's checks plus the test-rest-packages part of its
+  # tests. The sidecar suite here skips because the sidecar build fails (no npm
+  # ci), not because node is absent. The real suite lives in
+  # projectmodel-sidecar.
   #
-  # pnpm and bun are named here because `mise run test` carries cmd/coach's
-  # real-execution sentinel-script proofs for the frozen adapter rows, and
-  # those proofs fail rather than skip when their binary is absent
-  # (requireRealPackageManager). npm needs no entry: the first `mise run` step
-  # installs every remaining tool mise.toml declares, Node among them, and npm
-  # ships with it.
+  # pnpm and bun are named because cmd/coach's real-execution sentinel-script
+  # proofs for the frozen adapter rows, which verify-coach runs, fail rather
+  # than skip when their binary is absent (requireRealPackageManager). verify
+  # keeps the same setup so the three parts of `mise run test` run alike. npm
+  # needs no entry: the first `mise run` step installs every remaining tool
+  # mise.toml declares, Node among them, and npm ships with it.
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
         with:
-          version: "2026.12.4"
+          version: "2026.12.23"
           install_args: go pnpm bun
           experimental: true
 
@@ -64,25 +91,66 @@ jobs:
       - name: source-layout-check
         run: mise run source-layout-check
 
+      - name: noshow-windows-vet
+        run: mise run noshow-windows-vet
+
+      - name: noshow-spec-history
+        run: mise run noshow-spec-history
+        env:
+          COACH_NOSHOW_SPEC_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          COACH_NOSHOW_SPEC_BASE_REF: ${{ github.base_ref || 'main' }}
+
+      - name: noshow-released-schemas
+        run: mise run noshow-released-schemas
+
       - name: test
-        run: mise run test-rest
+        run: mise run test-rest-packages
         env:
           COACH_REQUIRE_REAL_MISE: "1"
 
       - name: test-examples
         run: mise run test-examples
 
-  # The other half of `mise run test` (#920): cmd/coach's acceptance specs in files named policy_*, which `verify`'s
-  # test-rest skips by the same pattern. Same runner, mise, cache and env as `verify`, so the halves run alike.
+  # The cmd/coach half of test-rest: its plain Test functions and every spec outside the policy_ files, in a job of its
+  # own so cmd/coach, the longest package, does not add its time to `verify`'s. Same runner, mise, cache and env as
+  # `verify`.
+  verify-coach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with:
+          version: "2026.12.23"
+          install_args: go pnpm bun
+          experimental: true
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
+      - name: test
+        run: mise run test-rest-coach
+        env:
+          COACH_REQUIRE_REAL_MISE: "1"
+
+  # The third part of `mise run test` (#920): cmd/coach's acceptance specs in files named policy_*, which
+  # verify-coach's test-rest-coach skips by the same pattern. Same runner, mise, cache and env as `verify`, so the parts run alike.
   verify-policy:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
         with:
-          version: "2026.12.4"
+          version: "2026.12.23"
           install_args: go pnpm bun
           experimental: true
 
@@ -100,16 +168,40 @@ jobs:
         env:
           COACH_REQUIRE_REAL_MISE: "1"
 
+  # Socket Firewall sits in front of every `npm ci` that installs from the public
+  # registry: in this job, the sidecar and ts-project-backend jobs, and
+  # npm-test-packages. COACH_NPM_FIREWALL makes the install tasks in mise.toml
+  # run `sfw npm ci`, which refuses a package Socket confirmed as malware. The
+  # action's commit fixes the sfw version and its checksum. An outage at Socket
+  # can fail the install or let it through unchecked: docs/development/validation-and-ci.md.
+  #
+  # shims stays off: mise puts its own npm first on PATH, so a shim would be
+  # passed over. job-summary stays none: with a summary on, sfw 1.16.1 drops its
+  # warnings about suspected malware instead of printing them in the log.
+  #
+  # npm-install and npm-install-alpine need no firewall: they install the lock
+  # file that npm-test-packages has just put through it. No job in release.yml
+  # installs a third-party npm package, so none there has the firewall.
   js-verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      COACH_NPM_FIREWALL: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          version: "2026.12.4"
+          persist-credentials: false
+
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with:
+          version: "2026.12.23"
           experimental: true
+
+      - uses: SocketDev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6 # v1.4.0
+        with:
+          mode: firewall-free
+          shims: false
+          job-summary: none
 
       - name: js-ci
         run: mise run js-ci
@@ -118,13 +210,23 @@ jobs:
   projectmodel-sidecar:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      COACH_NPM_FIREWALL: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          version: "2026.12.4"
+          persist-credentials: false
+
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with:
+          version: "2026.12.23"
           experimental: true
+
+      - uses: SocketDev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6 # v1.4.0
+        with:
+          mode: firewall-free
+          shims: false
+          job-summary: none
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -149,13 +251,30 @@ jobs:
   ts-project-backend:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      COACH_NPM_FIREWALL: "1"
+      # Every supported version runs the same suites; a version that is not installed fails the run.
+      COACH_TEST_TYPESCRIPT: ${{ matrix.typescript }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [layer-a, layer-b, project, rest]
+        typescript: ["7.0.2", "7.1.2"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          version: "2026.12.4"
+          persist-credentials: false
+
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with:
+          version: "2026.12.23"
           experimental: true
+
+      - uses: SocketDev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6 # v1.4.0
+        with:
+          mode: firewall-free
+          shims: false
+          job-summary: none
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -166,36 +285,70 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-go-
 
+      # strace is an Ubuntu package, so apt reads only Ubuntu's archive: a
+      # refresh of every source fails when one of the image's third-party
+      # sources does, as packages.microsoft.com did in run 50730736906.
+      # SourceParts names no directory, and List-Cleanup=0 keeps the other
+      # sources' lists the image already has.
       - name: install file-syscall tracer
-        run: sudo apt-get update && sudo apt-get install -y strace
+        env:
+          UBUNTU_ARCHIVE_ONLY: -o Dir::Etc::SourceList=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::SourceParts=- -o APT::Get::List-Cleanup=0
+        run: sudo apt-get update $UBUNTU_ARCHIVE_ONLY && sudo apt-get install -y $UBUNTU_ARCHIVE_ONLY strace
 
-      - name: ts-project-backend-acceptance
-        run: mise run ts-project-backend-acceptance
+      - name: runner CPU
+        run: lscpu | grep -E '^(Model name|CPU\(s\)):'
+
+      - name: ts-project-backend-acceptance (${{ matrix.shard }})
+        run: mise run ts-project-backend-shard-${{ matrix.shard }}
+
+      # One shard's runner also runs the sidecar's own suite on this Node major and TypeScript version.
+      - name: sidecar suite
+        if: matrix.shard == 'rest'
+        run: mise run js-test
 
   # coach#355 Task 14 (AC-3): owner decision "both promised majors carry
   # execution evidence" -- ts-project-backend above already runs the real
   # analyzer under Node 24 via mise.toml's shared [tools].node pin. This job
   # runs the identical task under Node 26 specifically, without changing that
   # pin (and without changing any other job's Node major): a git-ignored
-  # mise.local.toml written into this job's own checkout overrides node to
-  # "26" for this job only. mise.local.toml has higher precedence than
-  # mise.toml and is never committed, so mise.toml's pin keeps meaning "24"
-  # for every other job (gofmt/vet/test/js-ci/wasm-build/etc.). Parallel with
+  # mise.local.toml written into this job's own checkout overrides node with an
+  # exact Node 26 release for this job only (Renovate moves it on its own
+  # branch). mise.local.toml has higher precedence than mise.toml and is never
+  # committed, so mise.toml's Node 24 pin holds for every other job (gofmt/vet/test/js-ci/wasm-build/etc.). Parallel with
   # ts-project-backend and the other Node-needing jobs; none waits on
   # another.
   ts-project-backend-node26:
+    needs: plan
+    if: needs.plan.outputs.slow == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      COACH_NPM_FIREWALL: "1"
+      # Every supported version runs the same suites; a version that is not installed fails the run.
+      COACH_TEST_TYPESCRIPT: ${{ matrix.typescript }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [layer-a, layer-b, project, rest]
+        typescript: ["7.0.2", "7.1.2"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: pin Node 26 for this job only
-        run: printf '[tools]\nnode = "26"\n' > mise.local.toml
+        run: printf '[tools]\nnode = "26.15.1"\n' > mise.local.toml
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
         with:
-          version: "2026.12.4"
+          version: "2026.12.23"
           experimental: true
+
+      - uses: SocketDev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6 # v1.4.0
+        with:
+          mode: firewall-free
+          shims: false
+          job-summary: none
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -206,8 +359,15 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-go-
 
+      # strace is an Ubuntu package, so apt reads only Ubuntu's archive: a
+      # refresh of every source fails when one of the image's third-party
+      # sources does, as packages.microsoft.com did in run 50730736906.
+      # SourceParts names no directory, and List-Cleanup=0 keeps the other
+      # sources' lists the image already has.
       - name: install file-syscall tracer
-        run: sudo apt-get update && sudo apt-get install -y strace
+        env:
+          UBUNTU_ARCHIVE_ONLY: -o Dir::Etc::SourceList=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::SourceParts=- -o APT::Get::List-Cleanup=0
+        run: sudo apt-get update $UBUNTU_ARCHIVE_ONLY && sudo apt-get install -y $UBUNTU_ARCHIVE_ONLY strace
 
       # Guards against mise silently declining the mise.local.toml override
       # above: without this, a mise regression would leave this job re-running
@@ -218,8 +378,16 @@ jobs:
           major="$(mise exec -- node -p 'process.versions.node.split(".")[0]')"
           test "$major" = "26" || { echo "expected Node 26, got $major"; exit 1; }
 
-      - name: ts-project-backend-acceptance
-        run: mise run ts-project-backend-acceptance
+      - name: runner CPU
+        run: lscpu | grep -E '^(Model name|CPU\(s\)):'
+
+      - name: ts-project-backend-acceptance (${{ matrix.shard }})
+        run: mise run ts-project-backend-shard-${{ matrix.shard }}
+
+      # One shard's runner also runs the sidecar's own suite on this Node major and TypeScript version.
+      - name: sidecar suite
+        if: matrix.shard == 'rest'
+        run: mise run js-test
 
   # Proves pkg/semantics compiles for GOOS=js GOARCH=wasm via the pure-Go
   # gotreesitter engine, with no TinyGo.
@@ -229,9 +397,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
         with:
-          version: "2026.12.4"
+          version: "2026.12.23"
           install_args: go
           experimental: true
 
@@ -242,14 +410,16 @@ jobs:
   # (api + worker + postgres + redis + model stub). Distinct from thinproof.
   # Three steps so platform-down still runs when up or smoke fails.
   platform-smoke:
+    needs: plan
+    if: needs.plan.outputs.slow == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
         with:
-          version: "2026.12.4"
+          version: "2026.12.23"
           install_args: go
           experimental: true
 
@@ -281,9 +451,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
         with:
-          version: "2026.12.4"
+          version: "2026.12.23"
           install_args: "go go:golang.org/x/vuln/cmd/govulncheck"
           experimental: true
 
@@ -299,49 +469,62 @@ jobs:
       - name: vulncheck
         run: mise run vulncheck
 
-  # Runs the Go tests under the oldest git Coach documents: Ubuntu 24.04's own
-  # 2.43, which the runner image does not have, as its git floats with the image.
-  # acceptance-ci-env runs them as a non-root user with an empty HOME, and the
-  # pin makes it refuse any other git, so a newer git cannot turn this leg into a
-  # copy of verify (#737).
-  distro-git:
+  # Times noshow's calls (#1376), against their budgets and then beside the
+  # commit before, which is the checked-out commit's first parent. Its own job,
+  # so no other test shares the processors with it, and without the race
+  # detector, which verify runs. It shows on each run that a slowed build fails,
+  # so it cannot turn into a check that passes everything.
+  noshow-latency:
     runs-on: ubuntu-latest
-    container: ubuntu:24.04
-    timeout-minutes: 60
-    env:
-      COACH_CI_GIT_VERSION: "2.43.0"
+    timeout-minutes: 15
     steps:
-      # jq, python3 and strace are on the runner image every other leaf uses,
-      # and the hook, gitrepo and ts-project-backend specs fail rather than skip
-      # without them.
-      - name: install Ubuntu 24.04's git, and the tools the runner image has
-        run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates curl xz-utils build-essential jq python3 strace
-
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # The container runs as root over a workspace the runner's user owns, and
-      # git refuses a repository another user owns. acceptance-ci-env lists the
-      # files as root before it copies them for nobody.
-      - name: mark the workspace safe for root's git
-        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
         with:
-          version: "2026.12.4"
-          install_args: go pnpm bun
+          version: "2026.12.23"
+          install_args: go
           experimental: true
 
-      - name: Go tests under git 2.43, as a non-root user
-        run: mise exec -- go run ./cmd/acceptance-ci-env -timeout 25m ./deploy/... ./internal/... ./pkg/... ./cmd/acceptance-ci-env ./cmd/acceptance-guard-preflight ./cmd/acceptance-style-guard ./cmd/coach-api ./cmd/coach-worker ./cmd/codesignal-report ./cmd/fakegithub-server ./cmd/model-stub ./cmd/platform-smoke ./cmd/semantics-json ./cmd/semantics-wasm-smoke ./cmd/source-layout-guard ./cmd/thinproof-preflight ./cmd/thinproof-runner
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
 
-      - name: cmd/coach outside the policy half, under git 2.43, as a non-root user
-        run: mise exec -- go run ./cmd/acceptance-ci-env -timeout 25m ./cmd/coach -ginkgo.skip-file=policy_
+      - name: runner CPU
+        run: lscpu | grep -E '^(Model name|CPU\(s\)):'
 
-  # The other half of distro-git (#925): cmd/coach's acceptance specs in files
-  # named policy_*, which distro-git skips by the same pattern as `verify`'s
-  # halves. Same container, git pin and setup as distro-git, so the halves run
-  # alike; it is its own job, and in status.needs, so a failing half fails status.
-  distro-git-policy:
+      - name: noshow-latency
+        run: mise run noshow-latency
+        env:
+          NOSHOW_LATENCY_PROFILES: ${{ runner.temp }}/noshow-latency-profiles
+
+      - name: noshow-latency-compare
+        if: ${{ !cancelled() }}
+        run: mise run noshow-latency-compare
+        env:
+          NOSHOW_LATENCY_PROFILES: ${{ runner.temp }}/noshow-latency-profiles
+
+      - name: keep the CPU profiles of the calls that are too slow
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: noshow-latency-profiles
+          path: ${{ runner.temp }}/noshow-latency-profiles
+          if-no-files-found: ignore
+
+  # distro-git, distro-git-coach and distro-git-policy run the Go tests under the
+  # oldest git Coach documents: Ubuntu 24.04's own 2.43, which the runner image
+  # does not have, as its git floats with the image. acceptance-ci-env runs them
+  # as a non-root user with an empty HOME, and the pin makes it refuse any other
+  # git, so a newer git cannot turn these legs into a copy of verify (#737).
+  distro-git:
+    needs: plan
+    if: needs.plan.outputs.slow == 'true'
     runs-on: ubuntu-latest
     container: ubuntu:24.04
     timeout-minutes: 30
@@ -362,37 +545,285 @@ jobs:
       - name: mark the workspace safe for root's git
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
         with:
-          version: "2026.12.4"
+          version: "2026.12.23"
+          install_args: go pnpm bun
+          experimental: true
+
+      - name: every package but cmd/coach, under git 2.43, as a non-root user
+        run: mise exec -- go run ./cmd/acceptance-ci-env -timeout 25m ./deploy/... ./internal/... ./pkg/... ./cmd/acceptance-ci-env ./cmd/acceptance-guard-preflight ./cmd/acceptance-style-guard ./cmd/coach-api ./cmd/coach-worker ./cmd/codesignal-report ./cmd/fakegithub-server ./cmd/model-stub ./cmd/platform-smoke ./cmd/semantics-json ./cmd/semantics-wasm-smoke ./cmd/source-layout-guard ./cmd/thinproof-preflight ./cmd/thinproof-runner
+
+  # Same container, git pin and setup as distro-git; its own job, and in
+  # status.needs, so the parts run side by side and a failing part fails status.
+  distro-git-coach:
+    needs: plan
+    if: needs.plan.outputs.slow == 'true'
+    runs-on: ubuntu-latest
+    container: ubuntu:24.04
+    timeout-minutes: 30
+    env:
+      COACH_CI_GIT_VERSION: "2.43.0"
+    steps:
+      # jq, python3 and strace are on the runner image every other leaf uses,
+      # and the hook, gitrepo and ts-project-backend specs fail rather than skip
+      # without them.
+      - name: install Ubuntu 24.04's git, and the tools the runner image has
+        run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates curl xz-utils build-essential jq python3 strace
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The container runs as root over a workspace the runner's user owns, and
+      # git refuses a repository another user owns. acceptance-ci-env lists the
+      # files as root before it copies them for nobody.
+      - name: mark the workspace safe for root's git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with:
+          version: "2026.12.23"
+          install_args: go pnpm bun
+          experimental: true
+
+      - name: cmd/coach outside the policy half, under git 2.43, as a non-root user
+        run: mise exec -- go run ./cmd/acceptance-ci-env ginkgo -p --timeout=25m --skip-file=policy_ ./cmd/coach -- -test.timeout=25m -test.paniconexit0
+
+  # The third part of distro-git (#925): cmd/coach's acceptance specs in files
+  # named policy_*, which distro-git-coach skips by the same pattern as
+  # verify-coach. Same container, git pin and setup as distro-git, so the parts run
+  # alike; it is its own job, and in status.needs, so a failing part fails status.
+  distro-git-policy:
+    needs: plan
+    if: needs.plan.outputs.slow == 'true'
+    runs-on: ubuntu-latest
+    container: ubuntu:24.04
+    timeout-minutes: 30
+    env:
+      COACH_CI_GIT_VERSION: "2.43.0"
+    steps:
+      # jq, python3 and strace are on the runner image every other leaf uses,
+      # and the hook, gitrepo and ts-project-backend specs fail rather than skip
+      # without them.
+      - name: install Ubuntu 24.04's git, and the tools the runner image has
+        run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates curl xz-utils build-essential jq python3 strace
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The container runs as root over a workspace the runner's user owns, and
+      # git refuses a repository another user owns. acceptance-ci-env lists the
+      # files as root before it copies them for nobody.
+      - name: mark the workspace safe for root's git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with:
+          version: "2026.12.23"
           install_args: go pnpm bun
           experimental: true
 
       - name: cmd/coach's policy half under git 2.43, as a non-root user
-        run: mise exec -- go run ./cmd/acceptance-ci-env -timeout 25m -run TestCoachAcceptance ./cmd/coach -ginkgo.focus-file=policy_ -ginkgo.fail-on-empty
+        run: mise exec -- go run ./cmd/acceptance-ci-env ginkgo -p --timeout=25m --fail-on-empty --focus-file=policy_ ./cmd/coach -- -test.run=TestCoachAcceptance
+
+  # Packs coach for npm once, under a version that no release uses, for the
+  # install tests below. None of these jobs has an npm token, an id-token or the
+  # release environment, and the workflow's token can only read contents.
+  npm-test-packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COACH_NPM_FIREWALL: "1"
+      GOTOOLCHAIN: local
+      MISE_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with:
+          version: "2026.12.23"
+          install_args: go node
+          experimental: true
+
+      - uses: SocketDev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6 # v1.4.0
+        with:
+          mode: firewall-free
+          shims: false
+          job-summary: none
+
+      # Restores only: other jobs read the same cache, and must not get one
+      # that a job wrote after it ran the registry's 250 npm packages.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
+      - name: verify Go version
+        run: .github/scripts/verify-go-version.sh
+
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: "v2.20.7"
+          install-only: true
+
+      - name: npm-install-guards-acceptance
+        run: mise run npm-install-guards-acceptance
+
+      - name: npm-release-acceptance
+        run: mise run npm-release-acceptance
+
+      - name: npm-test-packages
+        run: mise run npm-test-packages
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-test-packages
+          path: dist/npm/*.tgz
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  # Installs those packages from a registry on the runner, on every machine that
+  # coach has a build for, and runs the installed command.
+  npm-install:
+    needs: npm-test-packages
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      MISE_AUTO_INSTALL: "false"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux-x64, runner: ubuntu-latest, suite: full }
+          - { target: linux-arm64, runner: ubuntu-24.04-arm, suite: portable }
+          - { target: darwin-arm64, runner: macos-latest, suite: portable }
+          - { target: darwin-x64, runner: macos-15-intel, suite: portable }
+          - { target: win32-x64, runner: windows-latest, suite: portable }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with:
+          version: "2026.12.23"
+          install_args: go node pnpm bun
+          experimental: true
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-test-packages
+          path: dist/npm
+
+      # A label that moves to another CPU would leave one build untested.
+      - name: check that this runner is ${{ matrix.target }}
+        shell: bash
+        run: test "$(mise exec -- node -p '`${process.platform}-${process.arch}`')" = "${{ matrix.target }}"
+
+      - name: npm-install-tools
+        run: mise run npm-install-tools
+
+      - name: install and run coach (${{ matrix.suite }})
+        shell: bash
+        run: internal/npmpackages/installtests/run.sh ${{ matrix.suite }} dist/npm
+
+      # A release runs this script only once the version is public, where a failure on
+      # one platform would leave the version without the tag latest.
+      - name: run the install test of a release
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: mise exec -- node internal/npmpackages/installtests/with-registry.mjs dist/npm mise exec -- bash internal/npmpackages/releasetests/run-published.sh
+
+      - name: npm-windows-launcher-acceptance
+        if: ${{ !cancelled() && matrix.target == 'win32-x64' }}
+        run: mise run npm-windows-launcher-acceptance
+
+  # Alpine has musl in place of glibc. The image brings its own Node, so mise is
+  # not needed.
+  npm-install-alpine:
+    needs: npm-test-packages
+    runs-on: ubuntu-latest
+    container: node:24.24.0-alpine3.24@sha256:0a86784c21bbebb1d901d01fcfb06659da580c0d7e81a712d93e4fa2fb3a89f0
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-test-packages
+          path: dist/npm
+
+      - name: install the local registry and npm versions
+        run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: internal/npmpackages/installtests/tools
+
+      - name: make a repository to scan
+        run: apk add --no-cache git && .github/scripts/build-smoke-fixture.sh testdata/release-smoke /tmp/fixture
+
+      - name: install and run coach (alpine)
+        run: >-
+          node internal/npmpackages/installtests/run.mjs --packages dist/npm --suite alpine --summary "$GITHUB_STEP_SUMMARY"
+          --fixture /tmp/fixture --findings "$(node -p 'require("./testdata/release-smoke/expected.json").baseline.baseline_signals')"
 
   # Single required check for branch protection. Leaf jobs stay parallel;
   # this job fails if any required leaf is not success. if: always() so a
   # failed leaf still produces a failed status rather than a missing check.
   status:
     if: always()
-    needs: [verify, verify-policy, js-verify, projectmodel-sidecar, ts-project-backend, ts-project-backend-node26, wasm-build, vulncheck, platform-smoke, distro-git, distro-git-policy]
+    needs: [plan, verify, verify-coach, verify-policy, js-verify, projectmodel-sidecar, ts-project-backend, ts-project-backend-node26, wasm-build, vulncheck, noshow-latency, platform-smoke, distro-git, distro-git-coach, distro-git-policy, npm-test-packages, npm-install, npm-install-alpine]
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      checks: read
     steps:
+      # "abandoned" is what GitHub reports for a job that it could not run. Its
+      # documentation doesn't list the value, so the script asks for the reason.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.npm-install.result == 'abandoned'
+        with:
+          persist-credentials: false
+
+      - name: Check whether only the Apple silicon Mac was missing
+        id: mac-runner
+        if: needs.npm-install.result == 'abandoned'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/check-mac-runner-missing.sh
+
       - name: Check required jobs passed
         env:
           RESULTS: ${{ toJSON(needs) }}
+          MAC_RUNNER_MISSING: ${{ steps.mac-runner.outputs.missing }}
         run: |
           python3 - <<'PY'
           import json, os, sys
           needs = json.loads(os.environ["RESULTS"])
+          SLOW = {"distro-git", "distro-git-coach", "distro-git-policy", "platform-smoke", "ts-project-backend-node26"}
+          slow_off = needs["plan"]["outputs"].get("slow") == "false"
+          mac_missing = os.environ.get("MAC_RUNNER_MISSING") == "true"
           failed = sorted(
-              name for name, job in needs.items() if job.get("result") != "success"
+              name
+              for name, job in needs.items()
+              if job.get("result") != "success"
+              and not (slow_off and name in SLOW and job.get("result") == "skipped")
+              and not (mac_missing and name == "npm-install" and job.get("result") == "abandoned")
           )
           if failed:
               for name in failed:
                   print(f"{name} failed: {needs[name].get('result')}")
               sys.exit(1)
-          print("All required jobs passed")
+          if mac_missing:
+              print("All required jobs passed, but nothing tested the npm install on Apple silicon: GitHub had no Mac")
+          else:
+              print("All required jobs passed")
           PY

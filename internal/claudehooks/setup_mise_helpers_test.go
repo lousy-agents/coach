@@ -22,6 +22,12 @@ func setupTestDirs(t *testing.T) (tmp, home, project, bin, npmDir, localBin stri
 		}
 	}
 
+	// Every PATH the hook gets here includes npmDir, so a failing go there keeps
+	// the Go fallback away from whatever go the host has on /usr/bin.
+	if err := os.WriteFile(filepath.Join(npmDir, "go"), []byte(noGoScript), 0755); err != nil {
+		t.Fatal(err)
+	}
+
 	miseToml := `min_version = "2026.7.7"
 [tools]
 go = "1.26.5"

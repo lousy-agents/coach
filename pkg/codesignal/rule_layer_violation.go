@@ -78,7 +78,7 @@ func EvaluateGoLayerViolations(model domain.Model, policy LayerPolicy, ruleVersi
 		layers := groupLayers[key]
 		changes = append(changes, layerViolationChange(key, groups[key], layers[0], layers[1], ruleVersion, backendVersion, configDigest, "", policy.TestOnly))
 	}
-	return changes, nil
+	return withoutDisabledProjectChanges(changes), nil
 }
 
 // EvaluateTypeScriptLayerViolations is the TypeScript/TSX analog of
@@ -123,7 +123,7 @@ func EvaluateTypeScriptLayerViolations(model domain.Model, policy LayerPolicy, r
 		layers := groupLayers[key]
 		changes = append(changes, layerViolationChange(key, groups[key], layers[0], layers[1], ruleVersion, backendVersion, configDigest, "typescript", policy.TestOnly))
 	}
-	return changes, diagnostics
+	return withoutDisabledProjectChanges(changes), diagnostics
 }
 
 // allEdgesTypeOnly marks findings the ExcludeTypeOnlyEdges option would

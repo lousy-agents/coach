@@ -1,2 +1,3 @@
 scope: production, filtered: 0, files analyzed: 1, active signals: 0, diagnostics: 0
+comparing merge base {base} of {base} with {head}
 No active CodeSignal findings.

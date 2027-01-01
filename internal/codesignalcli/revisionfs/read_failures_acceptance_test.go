@@ -49,7 +49,7 @@ func blobsOf(fsys fs.FS) *blobReads { return fsys.(*revisionFS).blobs }
 
 var _ = Describe("a file that the batch cannot read as git show did is reported as git show reported it (GitHub issue #976)", func() {
 	When("a file is larger than the most bytes one file may have", func() {
-		It("is the error git show gave, as a read of too many bytes, and the next file is read by the same process", func() {
+		It("is the error git show gave, as a read of too many bytes, and the next file is still read by one process", func() {
 			fsys, dir, revision := fileSystemOfTwoFiles()
 			blobsOf(fsys).object = blobLimit
 			started := countGitChildren()
@@ -65,7 +65,7 @@ var _ = Describe("a file that the batch cannot read as git show did is reported 
 			Expect(bound.Kind).To(Equal(gitrepo.BoundStdout))
 			Expect(smallErr).NotTo(HaveOccurred())
 			Expect(string(small)).To(Equal(smallContent))
-			Expect(processes).To(Equal(1), "the file past the limit is read past, not by a process that is started again")
+			Expect(processes).To(Equal(1), "the file past the limit starts no process of its own")
 		})
 	})
 

@@ -5,12 +5,13 @@ import (
 )
 
 func hasReadinessLimitWarning(checks projectreadiness.Checks, dirtyRelevant bool) bool {
-	return dirtyRelevant || checks.Compiler.Code == projectreadiness.WarnCompilerDeclarationMismatch
+	return dirtyRelevant || checks.Compiler.Code == projectreadiness.WarnCompilerDeclarationMismatch || len(checks.Compiler.RefusedProject) > 0
 }
 
 func readinessWarnings(checks projectreadiness.Checks) []projectreadiness.Warning {
 	warnings := make([]projectreadiness.Warning, 0, 1)
 	warnings = append(warnings, compilerDeclarationWarnings(checks.Compiler)...)
+	warnings = append(warnings, projectCompilerNotRunWarnings(checks.Compiler)...)
 	return warnings
 }
 
@@ -60,6 +61,14 @@ func compilerDeclarationWarnings(check projectreadiness.Check) []projectreadines
 			DeclarationOrigin: check.DeclarationOrigin,
 			Root:              mismatch.Root,
 		})
+	}
+	return warnings
+}
+
+func projectCompilerNotRunWarnings(check projectreadiness.Check) []projectreadiness.Warning {
+	warnings := make([]projectreadiness.Warning, 0, len(check.RefusedProject))
+	for _, refusal := range check.RefusedProject {
+		warnings = append(warnings, projectreadiness.Warning{Code: projectreadiness.WarnProjectCompilerNotRun, Root: refusal.Path, Cause: refusal.Cause})
 	}
 	return warnings
 }

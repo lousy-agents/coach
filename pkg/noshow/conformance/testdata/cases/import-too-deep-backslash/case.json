@@ -1,0 +1,7 @@
+{
+  "description": "An import with a backslash at the fifth level. The finding is the one for depth and says what is wrong with the path too, so that one fix is enough: with / alone, it would still be too deep (review round 2 of PR 1467; consensus panel round 24, Q1).",
+  "min_spec_version": "0.9.0",
+  "input": {
+    "list_files": true
+  }
+}

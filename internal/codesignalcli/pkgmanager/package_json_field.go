@@ -2,8 +2,7 @@ package pkgmanager
 
 import (
 	"encoding/json"
-	"os"
-	"path/filepath"
+	"github.com/lousy-agents/coach/internal/codesignalcli/boundedfs"
 	"strings"
 )
 
@@ -12,7 +11,7 @@ import (
 // is treated the same as an absent field, falling back to lockfile
 // detection instead.
 func readPackageManagerField(root string) (kind, version string, ok bool) {
-	data, err := os.ReadFile(filepath.Join(root, "package.json"))
+	data, err := boundedfs.ReadFile(root, "package.json", boundedfs.MaxConfigBytes)
 	if err != nil {
 		return "", "", false
 	}

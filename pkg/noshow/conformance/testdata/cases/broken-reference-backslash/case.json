@@ -1,0 +1,16 @@
+{
+  "description": "A backslash in a link's target is part of the name (AC-5.2, #1432). [x](docs\\a.md) is broken beside docs/a.md, and [y](docs\\b.md) finds the file named docs\\b.md. The name is declared because a Go module zip cannot carry it.",
+  "min_spec_version": "0.8.0",
+  "requires": [
+    "posix_names"
+  ],
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": "docs\\b.md",
+      "content": "B\n"
+    }
+  ]
+}

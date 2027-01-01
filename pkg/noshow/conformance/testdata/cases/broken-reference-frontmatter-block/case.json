@@ -1,0 +1,7 @@
+{
+  "description": "Frontmatter whose description opens a fence and never closes it: the fence ends with the frontmatter, so the body's link is read and broken. Of the values under requires, a tool's version, a version, a scoped package and a name with a comma read as no path, and gone.7z does.",
+  "min_spec_version": "0.8.0",
+  "input": {
+    "list_files": true
+  }
+}

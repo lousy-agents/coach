@@ -74,8 +74,8 @@ var _ = Describe("coach codesignal working tree disclosure", func() {
 			Expect(strings.TrimSpace(gitPorcelain(repo))).To(BeEmpty())
 			revision := headRevision(repo)
 			base := headParentRevision(repo)
-			wantText := expectedCleanDiffText(1)
-			wantJSON := expectedCleanBaseJSON(revision, base)
+			wantText := expectedCleanDiffText(revision, base, "HEAD~1", 1)
+			wantJSON := expectedCleanBaseJSON(revision, base, "HEAD~1")
 
 			textOut, textErr, textExit := runWorkingTreeCodesignal(repo, codesignalModeBase, "text")
 			Expect(textExit).To(Equal(0), "stderr: %s\nstdout: %s", textErr, textOut)

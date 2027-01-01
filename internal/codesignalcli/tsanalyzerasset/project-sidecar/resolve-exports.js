@@ -3,8 +3,9 @@ import { isRecord } from "./vfs.js";
 /**
  * Minimal package.json "exports" resolution: a plain string (only for
  * subpath "."), a subpath-keyed object (with one-level condition objects
- * and a single "*" wildcard per pattern), or -- absent "exports" -- the
- * "main" field for subpath ".".
+ * and a single "*" wildcard per pattern key; as in Node, the capture replaces
+ * every "*" in the target), or -- absent "exports" -- the "main" field for
+ * subpath ".".
  */
 export function resolvePackageExports(exp, main, subpath) {
     if (typeof exp === "string") {
@@ -33,7 +34,7 @@ function resolveWildcardExport(exp, subpath) {
             continue;
         const resolved = resolveConditions(value);
         if (resolved !== undefined)
-            return resolved.replace("*", match);
+            return resolved.replaceAll("*", () => match);
     }
     return undefined;
 }

@@ -1,23 +1,23 @@
 # `.lousy-agents` config
 
-Each tool keeps one JSON file under `.lousy-agents/` at the git top-level.
+Each tool keeps one JSON file under `.lousy-agents/` at the git top-level. Discovery reads only that file. A policy names one language, so a repository with Go and TypeScript keeps a second Coach policy under any file name and passes it with `--project-config`.
 
 | Tool | File | When |
 | --- | --- | --- |
 | coach | `.lousy-agents/coach.json` | now |
-| coach (TypeScript, `js/semantics`) | `.lousy-agents/coach.typescript-js-semantics.json` | now, with an explicit `--project-config` only |
+| coach, a second policy (this repository uses one for `js/semantics`) | any path, such as `.lousy-agents/coach.typescript-js-semantics.json` | now, with an explicit `--project-config` only |
 | doctor | `.lousy-agents/doctor.json` | later |
 | lint | `.lousy-agents/lint.json` | later |
 
 ## Lookup
 
-The same order applies to every tool. Once Coach ships policy-from-disk, each step asks the working tree, and the selected file is read from disk in every scan, as ESLint and Biome read their configuration ([ADR-009](../architecture/ADR-009-policy-content-read-from-disk.md)). Both sides of a comparison use that one file. For an explicit flag, Coach first checks that the path on disk is a usable file ([ADR-008](../architecture/ADR-008-explicit-policy-disk-and-revision.md)). The report discloses the file's path and digest, and whether it matches the file selected at `HEAD`. Until Coach ships that change, discovery judges the canonical path at the analyzed revision and the content is read there, as ADR-008 describes.
+The same order applies to every tool. Each step asks the working tree, and the selected file is read from disk in every scan, as ESLint and Biome read their configuration ([ADR-009](../architecture/ADR-009-policy-content-read-from-disk.md)). Both sides of a comparison use that one file. For an explicit flag, Coach first checks that the path on disk is a usable file ([ADR-008](../architecture/ADR-008-explicit-policy-disk-and-revision.md)). The report discloses the file's path and digest, and whether it matches the file selected at `HEAD`.
 
 1. An explicit flag names one path. No other file is consulted. A path that does not exist on disk exits `2` with `project_config_missing`, and neither falls back to the committed copy. A committed policy that is gone gets the one `git restore` command that brings it back; when a file stands where a parent directory should be, the message states that cause and offers no restore command and no authoring. A symbolic link, a directory or other file that is not a regular file, a path through a symbolic link, a file that cannot be read, or a parent that cannot be searched, exits `2` with `project_config_invalid`.
 2. Otherwise `.lousy-agents/<tool>.json` at the git top-level.
 3. Otherwise a deprecated root fallback, and only when that file passes the tool's schema. The report always includes a `<tool>_config_deprecated` diagnostic. Coach's root fallback is `project.json`.
 
-An invalid canonical file is an error. Coach does not fall back to `project.json` in that case. Once Coach reads the policy from disk (ADR-009), the kind of entry is judged on disk: an unusable entry at the canonical path on disk is an error (exit `2`, `project_config_invalid`), and a regular file on disk is read whatever the revision commits there. Until then, a scan treats a canonical path that the analyzed revision commits as a symbolic link, a directory or a submodule as an error as well (exit `2`, naming what is committed); `--check-project` already reads the disk, so a regular file there passes with a `project_policy_differs_from_head` warning and only an unusable entry on disk is `policy_invalid` with a `cause`. A new file would not replace what is committed there, so no authoring is offered.
+An invalid canonical file is an error. Coach does not fall back to `project.json` in that case. Coach reads the policy from disk (ADR-009), so the kind of entry is judged on disk: an unusable entry at the canonical path on disk is an error (exit `2`, `project_config_invalid`), and a regular file on disk is read whatever the revision commits there, with the report saying that it differs from `HEAD`. `--check-project` reads the disk the same way: a regular file there passes with a `project_policy_differs_from_head` warning, and only an unusable entry on disk is `policy_invalid` with a `cause`. A new file would not replace what is committed there, so no authoring is offered.
 
 A TypeScript scan that finds an invalid canonical document opens no guided policy authoring, with or without a terminal, because the only session it has ends by asking the user to save a candidate over the file. It exits `2` with no report and empty standard output, and says in words that the policy on disk cannot be used: fix the file. On an interactive terminal, a TypeScript scan offers guided policy authoring after the report when the canonical file is valid but declares no layers and the scan exits `0`; then the candidate goes to standard error, no file is written, and the scan keeps its own exit status. Off a terminal, with `--no-interactive`, or when `CI` is set, there is no offer.
 

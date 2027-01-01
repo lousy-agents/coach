@@ -1,0 +1,29 @@
+{
+  "description": "globs, which Cursor reads, and applyTo, which GitHub Copilot reads, in the place of paths. Claude Code reads neither, so the rules load for every file: findings of medium confidence, since a file may be shared by several tools. both.md has paths too, every.md is meant for every file, and Cursor always applies cursor.md, so they give none (consensus panel round 25, Q5; Claude Code 2.1.358; #1477).",
+  "min_spec_version": "0.13.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/rules/a.md",
+      "content": "---\nglobs: **/*.ts\n---\nText.\n"
+    },
+    {
+      "path": ".claude/rules/b.md",
+      "content": "---\napplyTo: \"src/**\"\n---\nText.\n"
+    },
+    {
+      "path": ".claude/rules/both.md",
+      "content": "---\nglobs: **/*.ts\npaths: \"**/*.ts\"\n---\nText.\n"
+    },
+    {
+      "path": ".claude/rules/cursor.md",
+      "content": "---\nglobs: src/**\nalwaysApply: true\n---\nText.\n"
+    },
+    {
+      "path": ".claude/rules/every.md",
+      "content": "---\napplyTo: \"**\"\n---\nText.\n"
+    }
+  ]
+}

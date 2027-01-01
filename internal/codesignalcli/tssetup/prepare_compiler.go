@@ -174,6 +174,7 @@ func runPrepareCompilerMiseSetupWith(locate tstoolchain.MiseLocator, ctx context
 		return PrepareCompilerMiseResult{Choice: choice}
 	}
 	printMisePreparePreview(out, choice, version)
+	printPinnedVersionDiffers(out, readiness, version)
 
 	if !promptForMiseInstallConfirmation(out, reader) {
 		return PrepareCompilerMiseResult{Cancelled: true, Choice: choice}

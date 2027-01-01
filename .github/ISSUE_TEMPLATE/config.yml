@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Install and usage docs
+    url: https://github.com/lousy-agents/coach/blob/main/docs/cli-codesignal.md
+    about: Check the install and usage guide before filing an issue.

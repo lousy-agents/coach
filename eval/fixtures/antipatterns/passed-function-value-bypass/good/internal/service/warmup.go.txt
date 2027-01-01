@@ -1,0 +1,13 @@
+package service
+
+import (
+	"database/sql"
+
+	"example.com/warmup/internal/repository"
+)
+
+// Reload refreshes the cached rows for the handlers.
+func Reload() {
+	var db *sql.DB
+	repository.Reload(db)
+}

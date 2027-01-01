@@ -29,6 +29,7 @@ const (
 	DiagLayerBypassAmbiguousLayer                     = domain.DiagLayerBypassAmbiguousLayer
 	DiagLayerBypassRequiredLayerUnmatched             = domain.DiagLayerBypassRequiredLayerUnmatched
 	DiagLayerBypassFunctionValueNotFollowed           = domain.DiagLayerBypassFunctionValueNotFollowed
+	DiagLayerBypassFunctionValuePassedNotFollowed     = domain.DiagLayerBypassFunctionValuePassedNotFollowed
 	DiagLayerBypassNoSources                          = domain.DiagLayerBypassNoSources
 	InclusionRuleTSConfigIncludesNoTestClassification = domain.InclusionRuleTSConfigIncludesNoTestClassification
 )
@@ -60,6 +61,8 @@ type (
 )
 
 const ReachabilityConfidenceResolvedDirect = domain.ReachabilityConfidenceResolvedDirect
+
+const ReachabilityConfidenceSpecifierMatched = domain.ReachabilityConfidenceSpecifierMatched
 
 const LayerBypassConfidenceHigh = domain.LayerBypassConfidenceHigh
 

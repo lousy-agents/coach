@@ -154,7 +154,10 @@ type Summary struct {
 	// FilesUnanalyzed counts distinct diagnostic paths that never became
 	// an analyzed FileChange. Zero is omitted so unchanged ranges stay
 	// byte-identical.
-	FilesUnanalyzed   int `json:"files_unanalyzed,omitempty"`
+	FilesUnanalyzed int `json:"files_unanalyzed,omitempty"`
+	// FilesNotInScope counts the unanalyzed paths that are not source code in a language Coach should have read, such as
+	// documentation. They are inside FilesUnanalyzed and never make the verdict incomplete.
+	FilesNotInScope   int `json:"files_not_in_scope,omitempty"`
 	ActiveSignals     int `json:"active_signals"`
 	IntroducedSignals int `json:"introduced_signals"`
 	ExistingSignals   int `json:"existing_signals"`

@@ -20,20 +20,35 @@ import (
 //
 // The set is closed over the shape of each pinned method: every
 // database/sql type with a method of the same name and signature as one of
-// *sql.DB's six is pinned too, so an interface over that shape that only
+// *sql.DB's eight is pinned too, so an interface over that shape that only
 // database/sql implements reaches a sink whichever value is behind it.
+// *sql.Stmt's six execution methods take no query string, so they have a
+// shape of their own and are pinned on their own. Tx.Stmt and Tx.StmtContext
+// run no query but can re-prepare a statement on the transaction's
+// connection; they are a known gap, not sinks.
 var ReachabilitySinkPatterns = []string{
 	"(*database/sql.Conn).ExecContext",
 	"(*database/sql.Conn).QueryContext",
+	"(*database/sql.Conn).PrepareContext",
 	"(*database/sql.Conn).QueryRowContext",
 	"(*database/sql.DB).Exec",
 	"(*database/sql.DB).ExecContext",
+	"(*database/sql.DB).Prepare",
+	"(*database/sql.DB).PrepareContext",
 	"(*database/sql.DB).Query",
 	"(*database/sql.DB).QueryContext",
 	"(*database/sql.DB).QueryRow",
 	"(*database/sql.DB).QueryRowContext",
 	"(*database/sql.Tx).Exec",
 	"(*database/sql.Tx).ExecContext",
+	"(*database/sql.Stmt).Exec",
+	"(*database/sql.Stmt).ExecContext",
+	"(*database/sql.Stmt).Query",
+	"(*database/sql.Stmt).QueryContext",
+	"(*database/sql.Stmt).QueryRow",
+	"(*database/sql.Stmt).QueryRowContext",
+	"(*database/sql.Tx).Prepare",
+	"(*database/sql.Tx).PrepareContext",
 	"(*database/sql.Tx).Query",
 	"(*database/sql.Tx).QueryContext",
 	"(*database/sql.Tx).QueryRow",

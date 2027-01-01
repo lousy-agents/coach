@@ -151,6 +151,17 @@ var _ = Describe("the self-review hook blocks a review that analyzed no changed 
 					})
 				})
 
+				When("every excluded TypeScript group is vendored, a file under node_modules", func() {
+					DescribeTable("passes silently, as for test_only",
+						func(report hookReport) { staysSilent(report) },
+						Entry("a TypeScript group", hookReport{modified: 1, excluded: []map[string]any{excludedGroup("typescript", "vendored")}}),
+						Entry("a tsx group", hookReport{modified: 1, excluded: []map[string]any{excludedGroup("tsx", "vendored")}}),
+					)
+					It("still blocks on a non-test, non-vendored group beside a vendored one", func() {
+						blocks(hookReport{modified: 1, excluded: []map[string]any{excludedGroup("typescript", "vendored"), excludedGroup("typescript", "outside_include")}}, "outside_include")
+					})
+				})
+
 				When("a TypeScript or tsx group is excluded for a reason other than test_only, and no changed file was analyzed", func() {
 					It("blocks and names that reason", func() {
 						blocks(hookReport{modified: 1, excluded: typeScriptOutsideInclude}, "outside_include")

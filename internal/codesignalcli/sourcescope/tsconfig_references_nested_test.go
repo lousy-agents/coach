@@ -3,19 +3,24 @@ package sourcescope
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/gitrepo"
+	"github.com/lousy-agents/coach/pkg/codesignal"
 	"github.com/lousy-agents/coach/pkg/semantics"
 )
 
 func TestNestedTSConfigsInNodeModulesSelectNothing(t *testing.T) {
-	labels := classifyTS(t, map[string]string{
+	labels, excluded := classifyTSWithExcluded(t, map[string]string{
 		"tsconfig.json":                  `{"include":["src"]}`,
 		"node_modules/pkg/tsconfig.json": `{"include":["."]}`,
 	}, "src/a.ts", "node_modules/pkg/p.ts")
 
-	want := map[string]string{"src/a.ts": Production, "node_modules/pkg/p.ts": Unknown}
+	want := map[string]string{"src/a.ts": Production}
+	if wantExcluded := []codesignal.CoverageGroup{{Reason: Vendored, Language: "typescript", Count: 1}}; !reflect.DeepEqual(excluded, wantExcluded) {
+		t.Errorf("excluded = %v, want %v", excluded, wantExcluded)
+	}
 	for path, label := range want {
 		if labels[path] != label {
 			t.Errorf("%s = %q, want %q", path, labels[path], label)

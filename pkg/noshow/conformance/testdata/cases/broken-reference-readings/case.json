@@ -1,0 +1,7 @@
+{
+  "description": "Other ways to read a target that is missing as written, each of which finds a file: with a line number, with a line and a column, with .. after a folder that is not there, with an entity, with an escaped slash and with an escaped dot. Then the same forms with nothing to find, each broken, and a frontmatter list whose values that read as no path, a tool's name and a pattern, give nothing beside one that does.",
+  "min_spec_version": "0.8.0",
+  "input": {
+    "list_files": true
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "description": "Links to nothing among the skills. A skill's folder or SKILL.md blocks at any depth at which an agent looks: Claude Code right below a .claude/skills, Copilot CLI anywhere in it. It only warns below a folder that has a SKILL.md, where Copilot CLI and Pi look no further, in a hidden folder, and where the name looks like that of a file. In .pi/skills a .md file is a skill of its own, so it blocks (council rounds 36 and 37; #1496).",
+  "min_spec_version": "0.17.0",
+  "requires": [
+    "symlinks"
+  ],
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/skills/live/SKILL.md",
+      "content": "---\nname: live\ndescription: Be brief.\n---\nBe brief.\n"
+    },
+    {
+      "path": "CLAUDE.md",
+      "content": "Be brief.\n"
+    }
+  ],
+  "links": [
+    {
+      "path": ".agents/skills/office/pdf",
+      "target": "gone"
+    },
+    {
+      "path": ".agents/skills/pdf",
+      "target": "gone"
+    },
+    {
+      "path": ".claude/skills/SKILL.md",
+      "target": "gone"
+    },
+    {
+      "path": ".claude/skills/live/forms.md",
+      "target": "gone"
+    },
+    {
+      "path": ".claude/skills/live/more/SKILL.md",
+      "target": "gone"
+    },
+    {
+      "path": ".claude/skills/notes.md",
+      "target": "gone"
+    },
+    {
+      "path": ".claude/skills/office/pdf",
+      "target": "gone"
+    },
+    {
+      "path": ".claude/skills/office/xls/SKILL.md",
+      "target": "gone"
+    },
+    {
+      "path": ".claude/skills/pdf",
+      "target": "gone"
+    },
+    {
+      "path": ".github/skills/.old/pdf",
+      "target": "gone"
+    },
+    {
+      "path": ".github/skills/office/pdf/SKILL.md",
+      "target": "gone"
+    },
+    {
+      "path": ".pi/skills/notes.md",
+      "target": "gone"
+    }
+  ]
+}

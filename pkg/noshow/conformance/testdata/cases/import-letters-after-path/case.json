@@ -1,0 +1,25 @@
+{
+  "description": "Letters after an apostrophe right after a path become part of the name, so Claude Code loads nothing. That blocks after a document and a configuration file that are there, and after a document that is missing. Code with no folder may only be mentioned, and so may next.js, which nothing has, so each gives a finding of low severity. @types/node's is a package's name in a sentence and gives nothing (council round 34, Q2; #1468).",
+  "min_spec_version": "0.16.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": "CLAUDE.md",
+      "content": "Follow @docs/a.md's rules.\nThe fields are @package.json's own.\nCall @main.ts's exports.\nRead @docs/gone.md's text.\nAsk @types/node's authors, or see @next.js's site.\n"
+    },
+    {
+      "path": "docs/a.md",
+      "content": "# A\n"
+    },
+    {
+      "path": "package.json",
+      "content": "{}\n"
+    },
+    {
+      "path": "main.ts",
+      "content": ""
+    }
+  ]
+}

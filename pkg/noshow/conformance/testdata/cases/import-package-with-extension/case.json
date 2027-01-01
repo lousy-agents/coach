@@ -1,0 +1,7 @@
+{
+  "description": "A package's file, such as @org/package.json, is an import to Claude Code. Nothing is there by that name, and packages hold such files, so the finding does not block; in a code span whose backticks touch it, it is no import, as the finding and the reference entry advise (consensus panel rounds 22, Q2, and 24, Q2; #1422).",
+  "min_spec_version": "0.9.0",
+  "input": {
+    "list_files": true
+  }
+}

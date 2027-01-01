@@ -1,0 +1,7 @@
+{
+  "description": "Tags as people write them in prompts. Right below <code_style>, which stands alone on its line, nothing is an import, and neither is anything below <example> in a list item. A blank line after the tag, as in <rules>, brings imports back; <preferences> opens no HTML block, since its name starts with pre; a tag right below a paragraph outside a list opens none either; and a tag in a sentence ends one word and starts another (Claude Code 2.1.358; review round 1, M1 to M3).",
+  "min_spec_version": "0.9.0",
+  "input": {
+    "list_files": true
+  }
+}

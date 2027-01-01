@@ -1,0 +1,7 @@
+{
+  "description": "Claude Code leaves out a # and what follows it, so @docs/a.md#setup imports docs/a.md, and @docs/gone.md#setup is a missing docs/gone.md, whose evidence keeps the token as written. Until spec 0.9.0 the first was reported as missing.",
+  "min_spec_version": "0.9.0",
+  "input": {
+    "list_files": true
+  }
+}

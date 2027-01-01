@@ -14,6 +14,7 @@ const (
 	Production = "production"
 	TestOnly   = "test_only"
 	Excluded   = "excluded"
+	Vendored   = codesignal.CoverageReasonVendored
 	Unknown    = "unknown"
 )
 
@@ -28,7 +29,7 @@ func tallyClassified(classified []gitrepo.SelectedFile) (kept []gitrepo.Selected
 
 	kept = make([]gitrepo.SelectedFile, 0, len(classified))
 	for _, file := range classified {
-		if file.SourceScope == TestOnly || file.SourceScope == Excluded {
+		if file.SourceScope == TestOnly || file.SourceScope == Excluded || file.SourceScope == Vendored {
 			counts[groupKey{reason: file.SourceScope, language: string(file.Language)}]++
 			continue
 		}
@@ -64,7 +65,12 @@ func tallyClassified(classified []gitrepo.SelectedFile) (kept []gitrepo.Selected
 // report can record what was left out and why. When scope is "all",
 // nothing is excluded, matching Apply's "all" semantics.
 func ApplyBaseline(dir, revisionSHA, buildTarget, scope string, files []gitrepo.SelectedFile) (kept []gitrepo.SelectedFile, excluded []codesignal.CoverageGroup, err error) {
-	classified, err := classifySourceFiles(dir, revisionSHA, buildTarget, scope, files)
+	return ApplyBaselineWithTestPatterns(dir, revisionSHA, buildTarget, scope, files, nil)
+}
+
+// ApplyBaselineWithTestPatterns is ApplyBaseline with the extra TypeScript test patterns a policy declares.
+func ApplyBaselineWithTestPatterns(dir, revisionSHA, buildTarget, scope string, files []gitrepo.SelectedFile, typeScriptTestPatterns []string) (kept []gitrepo.SelectedFile, excluded []codesignal.CoverageGroup, err error) {
+	classified, err := classifySourceFiles(dir, revisionSHA, buildTarget, scope, files, typeScriptTestPatterns)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -83,7 +89,12 @@ func ApplyBaseline(dir, revisionSHA, buildTarget, scope string, files []gitrepo.
 // deliberately retained in kept so an incomplete project configuration
 // cannot silently hide a finding.
 func Apply(dir, headSHA, buildTarget, scope string, files []gitrepo.SelectedFile) (kept []gitrepo.SelectedFile, excluded []codesignal.CoverageGroup, err error) {
-	classified, err := classifySourceFiles(dir, headSHA, buildTarget, scope, files)
+	return ApplyWithTestPatterns(dir, headSHA, buildTarget, scope, files, nil)
+}
+
+// ApplyWithTestPatterns is Apply with the extra TypeScript test patterns a policy declares.
+func ApplyWithTestPatterns(dir, headSHA, buildTarget, scope string, files []gitrepo.SelectedFile, typeScriptTestPatterns []string) (kept []gitrepo.SelectedFile, excluded []codesignal.CoverageGroup, err error) {
+	classified, err := classifySourceFiles(dir, headSHA, buildTarget, scope, files, typeScriptTestPatterns)
 	if err != nil {
 		return nil, nil, err
 	}

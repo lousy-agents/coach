@@ -113,6 +113,7 @@ var _ = Describe("coach codesignal --fail-on-incomplete-coverage with real TypeS
 			commitFile(repo, "pkg/db/d.ts", tsRealDbFile)
 			commitFile(repo, "pkg/handlers/h.ts", tsRealHandlersImportingDB)
 			commitFile(repo, "pkg/service/svc.ts", tsServiceNoopFile)
+			commitFile(repo, "pkg/handlers/health.ts", tsEnteredHealthRouteFile)
 			commitFile(repo, "project.json", tsLayerBypassFileLayerConfigJSON)
 			installRealTypescriptCompiler(repo, true)
 

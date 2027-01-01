@@ -139,8 +139,9 @@ var _ = Describe("coach codesignal", func() {
 			verdict := verdictLine(string(textOut))
 			Expect(verdict).NotTo(ContainSubstring("not analyzed"),
 				"an analyzed path's diagnostic must not be described as unanalyzed; got %q", verdict)
-			Expect(verdict).To(ContainSubstring("additional diagnostics were recorded"),
-				"FilesUnanalyzed==0 with other diagnostics must keep the fallback clause; got %q", verdict)
+			Expect(verdict).To(ContainSubstring("1 file could not be parsed and was analyzed only in part (a.go)"),
+				"FilesUnanalyzed==0 with a syntax_errors diagnostic must name the file as one that could not be parsed; got %q", verdict)
+			Expect(verdict).NotTo(ContainSubstring("additional diagnostics were recorded"), "got %q", verdict)
 		})
 	})
 

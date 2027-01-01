@@ -1,0 +1,20 @@
+{
+  "name": "coach-install-test-tools",
+  "version": "0.0.0",
+  "description": "The local registry and the package managers that the install tests use",
+  "private": true,
+  "license": "BSD-2-Clause",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "npm11": "npm:npm@11.21.3",
+    "npm12": "npm:npm@12.2.3",
+    "verdaccio": "7.2.1",
+    "yarn1": "npm:yarn@1.22.22",
+    "yarn4": "npm:@yarnpkg/cli-dist@4.19.0"
+  },
+  "overrides": {
+    "minimatch@11": "11.0.25"
+  }
+}

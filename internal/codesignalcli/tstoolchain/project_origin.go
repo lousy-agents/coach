@@ -17,7 +17,11 @@ type projectRootOutcome struct {
 	// installed TypeScript's node_modules/typescript/package.json. Both also set unreadable.
 	manifestUnreadable  bool
 	installedUnreadable bool
-	ambiguous           bool
+	unreadableFile      string
+	// refusal is the part of a root, or of the compiler installed for it, that Coach does not run, when there is one: nothing
+	// beyond it is read.
+	refusal   containmentFinding
+	ambiguous bool
 }
 
 type projectOriginContext struct {
@@ -30,6 +34,10 @@ type projectOriginContext struct {
 	unreadable          bool
 	manifestUnreadable  bool
 	installedUnreadable bool
+	manifestFile        string
+	installedFile       string
+	refusal             containmentFinding
+	refusals            []ProjectRefusal
 	hasManifest         bool
 }
 
@@ -53,6 +61,17 @@ func evaluateProjectOrigin(worktreeRoot string, roots []string) (originEvaluatio
 	ctx.unreadable = summary.unreadable
 	ctx.manifestUnreadable = summary.manifestUnreadable
 	ctx.installedUnreadable = summary.installedUnreadable
+	ctx.manifestFile = summary.manifestFile
+	ctx.installedFile = summary.installedFile
+	ctx.refusal = summary.refusal
+	ctx.refusals = summary.refusals
 	ctx.hasManifest = summary.firstManifestDir != ""
 	return summary.evaluation(), ctx
+}
+
+// refused is the outcome of a root whose files Coach does not run, because of the finding: it is unreadable, and names it.
+func (outcome projectRootOutcome) refused(finding containmentFinding) projectRootOutcome {
+	outcome.unreadable = true
+	outcome.refusal = finding
+	return outcome
 }

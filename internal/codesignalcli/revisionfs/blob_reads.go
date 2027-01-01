@@ -26,7 +26,15 @@ type blobReads struct {
 // and no error, for every case where it cannot give that answer, such as a git that cannot start or a file the
 // batch could not answer. The caller then reads the file with `git show`, so that the failure is the one git
 // itself reports.
-func (b *blobReads) read(name string) (content []byte, handled bool, err error) {
+//
+// listedSize is the size the listing of the revision gave the blob. A blob past the limit is refused without asking
+// git, because git would inflate and print every byte of it only for the batch to read past them, at a cost that
+// grows with the file.
+func (b *blobReads) read(name string, listedSize int64) (content []byte, handled bool, err error) {
+	if listedSize > b.object {
+		return nil, true, gitrepo.StdoutExceeded(b.object)
+	}
+
 	b.mu.Lock()
 	defer b.mu.Unlock()
 

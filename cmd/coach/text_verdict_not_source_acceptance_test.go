@@ -20,7 +20,8 @@ var _ = Describe("The text verdict for changed paths that are not source Coach a
 			stdout, stderr, exitCode := runCoachCodesignalRaw(repo, base)
 
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
-			Expect(string(stdout)).To(ContainSubstring("No active CodeSignal findings; 1 changed path is not source Coach analyses."), "%.600s", stdout)
+			Expect(string(stdout)).To(ContainSubstring("Nothing Coach analyses changed: 1 changed path is not source Coach analyses."), "%.600s", stdout)
+			Expect(string(stdout)).NotTo(ContainSubstring("No active CodeSignal findings"), "%.600s", stdout)
 			Expect(string(stdout)).NotTo(ContainSubstring("incomplete"), "%.600s", stdout)
 			Expect(string(stdout)).NotTo(ContainSubstring("was not analyzed"), "%.600s", stdout)
 		})
@@ -36,7 +37,8 @@ var _ = Describe("The text verdict for changed paths that are not source Coach a
 			stdout, stderr, exitCode := runCoachCodesignalRaw(repo, base)
 
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
-			Expect(string(stdout)).To(ContainSubstring("No active CodeSignal findings; 2 changed paths are not source Coach analyses."), "%.600s", stdout)
+			Expect(string(stdout)).To(ContainSubstring("Nothing Coach analyses changed: 2 changed paths are not source Coach analyses."), "%.600s", stdout)
+			Expect(string(stdout)).NotTo(ContainSubstring("No active CodeSignal findings"), "%.600s", stdout)
 			Expect(string(stdout)).NotTo(ContainSubstring("incomplete"), "%.600s", stdout)
 		})
 	})
@@ -119,7 +121,8 @@ var _ = Describe("The text verdict for changed paths that are not source Coach a
 			stdout, stderr, exitCode := runCoachCodesignalRaw(repo, base)
 
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
-			Expect(string(stdout)).To(ContainSubstring("No active CodeSignal findings; 1 changed path is not source Coach analyses."), "%.600s", stdout)
+			Expect(string(stdout)).To(ContainSubstring("Nothing Coach analyses changed: 1 changed path is not source Coach analyses."), "%.600s", stdout)
+			Expect(string(stdout)).NotTo(ContainSubstring("No active CodeSignal findings"), "%.600s", stdout)
 			Expect(string(stdout)).NotTo(ContainSubstring("incomplete"), "%.600s", stdout)
 		})
 	})
@@ -134,7 +137,8 @@ var _ = Describe("The text verdict for changed paths that are not source Coach a
 			stdout, stderr, exitCode := runCoachCodesignalRaw(repo, base, "--worktree")
 
 			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
-			Expect(string(stdout)).To(ContainSubstring("No active CodeSignal findings; 1 changed path is not source Coach analyses."), "%.600s", stdout)
+			Expect(string(stdout)).To(ContainSubstring("Nothing Coach analyses changed: 1 changed path is not source Coach analyses."), "%.600s", stdout)
+			Expect(string(stdout)).NotTo(ContainSubstring("No active CodeSignal findings"), "%.600s", stdout)
 			Expect(string(stdout)).NotTo(ContainSubstring("incomplete"), "%.600s", stdout)
 		})
 	})

@@ -1,0 +1,12 @@
+{
+  "description": "Exclude content the caller passes applies with git's precedence: every .gitignore in the tree outranks .git/info/exclude, which outranks global excludes. a.txt is re-included by info/exclude over the global rule that ignores it, b.txt by the root .gitignore over info/exclude, c.txt is ignored by info/exclude and d.md by global excludes alone (AC-4.2). inputs.ignore_sources lists the three sources in that order.",
+  "min_spec_version": "0.4.0",
+  "input": {"list_files": true, "ignore": {"info_exclude": "*.txt\n!a.txt\n", "global_excludes": "a.txt\nd.md\n"}},
+  "files": [
+    {"path": ".gitignore", "content": "!b.txt\n"},
+    {"path": "a.txt", "content": ""},
+    {"path": "b.txt", "content": ""},
+    {"path": "c.txt", "content": ""},
+    {"path": "d.md", "content": ""}
+  ]
+}

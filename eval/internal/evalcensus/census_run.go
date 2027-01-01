@@ -28,6 +28,7 @@ type RepositoryResult struct {
 	SHA       string            `json:"sha"`
 	CoachExit int               `json:"coach_exit"`
 	Sample    *RepositorySample `json:"sample,omitempty"`
+	Measures  *ReportMeasures   `json:"measures,omitempty"`
 	Statuses  []RuleStatus      `json:"statuses"`
 }
 

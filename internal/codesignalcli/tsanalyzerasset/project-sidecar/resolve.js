@@ -62,12 +62,21 @@ function matchPathAlias(specifier, aliases, paths) {
     const star = pattern.indexOf("*");
     const capture = star < 0 ? "" : specifier.slice(star, specifier.length - (pattern.length - star - 1));
     for (const target of aliases.paths[pattern] ?? []) {
-        const substituted = star < 0 ? target : target.replace("*", capture);
+        const substituted = star < 0 ? target : substituteFirstStar(target, capture);
         const hit = probeCandidates(normalizeVirtualPath(`${aliases.baseDirVirtual}/${substituted}`), paths);
         if (hit)
             return { virtualPath: hit, claimedBySpecificPattern: true };
     }
     return { claimedBySpecificPattern: pattern !== "*" };
+}
+// TypeScript 7 substitutes only the first "*" of a paths target (it reports
+// TS5062 for any other "*" but still resolves with the target), and inserts
+// the capture literally, never as a replacement pattern.
+function substituteFirstStar(target, capture) {
+    const targetStar = target.indexOf("*");
+    if (targetStar < 0)
+        return target;
+    return target.slice(0, targetStar) + capture + target.slice(targetStar + 1);
 }
 /**
  * Mirrors the checker's choice: an exact (wildcard-free) pattern wins

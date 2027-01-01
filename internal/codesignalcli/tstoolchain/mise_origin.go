@@ -3,12 +3,12 @@ package tstoolchain
 import (
 	"context"
 	"errors"
+	"github.com/lousy-agents/coach/internal/codesignalcli/boundedfs"
 	"os"
-	"path/filepath"
 )
 
 func evaluateMiseProjectOrigin(locate MiseLocator, dir string) originEvaluation {
-	data, err := os.ReadFile(filepath.Join(dir, "mise.toml"))
+	data, err := boundedfs.ReadFile(dir, "mise.toml", boundedfs.MaxConfigBytes)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return noCandidateEvaluation(OriginMiseProject, ClassUnconfigured)

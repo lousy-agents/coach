@@ -10,6 +10,7 @@ import (
 // oauthScenarioCode for the octocat identity.
 func newOAuthFake() (*fakegithub.Fixture, *fakegithub.Server) {
 	fx := fakegithub.NewFixture("authn-oauth")
+	fx.OAuth.RedirectURI = oauthRedirectURI
 	fx.OAuth.ClientID = oauthClientID
 	fx.OAuth.ClientSecret = oauthClientSecret
 	fx.OAuth.Identities["octocat"] = fakegithub.Identity{ID: 42, Login: "octocat"}

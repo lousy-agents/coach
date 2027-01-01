@@ -1,0 +1,7 @@
+{
+  "description": "Claude Code 2.1.358 ends an import's path at a backslash that is not before a space, so @docs\\a.md imports a file named docs, and loads nothing here, where docs is a folder. The finding names the whole path, blocks, and says that the backslash ends it. @docs/my\\_file.md, with the _ escaped as some editors do, is cut the same way.",
+  "min_spec_version": "0.9.0",
+  "input": {
+    "list_files": true
+  }
+}

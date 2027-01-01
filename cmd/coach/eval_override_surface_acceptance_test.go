@@ -35,6 +35,8 @@ var disableableRules = []string{
 	"state.hidden_input_mutation",
 	"coupling.tight_constructor_init",
 	"security.toctou_check_then_act",
+	"architecture.layer_violation",
+	"architecture.layer_bypass",
 }
 
 type raisedThreshold struct {

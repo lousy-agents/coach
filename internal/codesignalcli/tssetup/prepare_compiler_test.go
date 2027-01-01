@@ -41,7 +41,7 @@ func TestRunPrepareCompilerMiseSetupCancelsOnDeclinedConfirmation(t *testing.T) 
 	preview := transcript.String()
 	for _, field := range []string{
 		"Executable: mise",
-		"Arguments: install npm:typescript@7.0.2",
+		"Arguments: install npm:typescript@7.1.2",
 		"Working directory:",
 		"Expected mise changes:",
 		"Network use:",
@@ -85,8 +85,8 @@ func TestRunPrepareCompilerMiseSetupReportsRequestedVersionOnInstallFailure(t *t
 	if result.Succeeded {
 		t.Fatalf("Succeeded = true, want false: the stub install exits 1: %+v", result)
 	}
-	if result.Version != tstoolchain.NewestSupportedTypescriptVersion() {
-		t.Fatalf("Version = %q, want the requested version %q, not empty: %+v", result.Version, tstoolchain.NewestSupportedTypescriptVersion(), result)
+	if result.Version != "7.0.2" {
+		t.Fatalf("Version = %q, want the pinned version the setup requested, not empty: %+v", result.Version, result)
 	}
 }
 

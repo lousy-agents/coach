@@ -80,7 +80,7 @@ func EvaluateGoLayerBypass(result domain.LayerBypassResult, ruleVersion, backend
 	for _, witness := range witnesses {
 		changes = append(changes, layerBypassChange(witness, ruleVersion, backendVersion, configDigest, ""))
 	}
-	return changes, diagnostics
+	return withoutDisabledProjectChanges(changes), diagnostics
 }
 
 // EvaluateTypeScriptLayerBypass is the TypeScript analog of
@@ -112,7 +112,7 @@ func EvaluateTypeScriptLayerBypass(result domain.LayerBypassResult, ruleVersion,
 	for _, witness := range witnesses {
 		changes = append(changes, layerBypassChange(witness, ruleVersion, backendVersion, configDigest, "typescript"))
 	}
-	return changes, diagnostics
+	return withoutDisabledProjectChanges(changes), diagnostics
 }
 
 func highConfidenceWitnessesBySourceSink(all []domain.LayerBypassWitness) []domain.LayerBypassWitness {

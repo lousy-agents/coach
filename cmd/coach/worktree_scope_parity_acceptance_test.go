@@ -1,6 +1,7 @@
 package main
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 
@@ -88,7 +89,14 @@ func expectSameReportOutcome(committed, worktree parityScan) {
 	ExpectWithOffset(1, worktree.report.Summary).To(Equal(committed.report.Summary))
 	ExpectWithOffset(1, worktree.report.Diagnostics).To(Equal(committed.report.Diagnostics))
 	ExpectWithOffset(1, worktree.report.Coverage).To(Equal(committed.report.Coverage))
-	ExpectWithOffset(1, worktree.text).To(Equal(committed.text))
+	ExpectWithOffset(1, committed.text).To(MatchRegexp(`(?m)^comparing merge base \S+ .*with \S+$`))
+	ExpectWithOffset(1, worktree.text).To(Equal(withoutComparisonLine(committed.text)))
+}
+
+// withoutComparisonLine drops the committed scan's `comparing` line: a --worktree scan leaves that comparison to the
+// worktree line, so the two texts agree on everything else.
+func withoutComparisonLine(text string) string {
+	return regexp.MustCompile(`(?m)^comparing merge base .*\n`).ReplaceAllString(text, "")
 }
 
 const (
@@ -181,7 +189,8 @@ var _ = Describe("coach codesignal --base --worktree behaves as the committed sc
 				Expect(parityDiagnosticPaths(scan.report, "unsupported_language")).To(Equal([]string{path}))
 				Expect(scan.report.Summary.FilesUnanalyzed).To(Equal(1))
 				Expect(scan.report.Summary.ActiveSignals).To(BeZero())
-				Expect(scan.text).To(ContainSubstring("No active CodeSignal findings; 1 changed path is not source Coach analyses."))
+				Expect(scan.text).To(ContainSubstring("Nothing Coach analyses changed: 1 changed path is not source Coach analyses."))
+				Expect(scan.text).NotTo(ContainSubstring("No active CodeSignal findings"))
 				Expect(scan.text).NotTo(ContainSubstring("incomplete"))
 				Expect(scan.text).To(ContainSubstring("path: " + path + ", kind: unsupported_language"))
 			}

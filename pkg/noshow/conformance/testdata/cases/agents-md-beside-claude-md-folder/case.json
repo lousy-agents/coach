@@ -1,0 +1,21 @@
+{
+  "description": "A folder named CLAUDE.md is not a CLAUDE.md, so the root AGENTS.md beside it is a root while Claude is in use through .claude/settings.json, and its broken import is a finding (consensus panel round 13, Q26).",
+  "min_spec_version": "0.6.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": "CLAUDE.md/notes.txt",
+      "content": ""
+    },
+    {
+      "path": "AGENTS.md",
+      "content": "@gone.md\n"
+    },
+    {
+      "path": ".claude/settings.json",
+      "content": "{}\n"
+    }
+  ]
+}

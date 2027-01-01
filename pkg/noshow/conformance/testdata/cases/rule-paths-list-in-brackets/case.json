@@ -1,0 +1,17 @@
+{
+  "description": "A list in brackets with no quotes. YAML refuses it, and Claude Code then puts the whole value in quotes, brackets and all, and splits it at the commas. In a.md the first and the last pattern hold a bracket, a finding each, and the one between them works. In b.md there is one pattern, so the rule never loads (consensus panel round 25, Q4; Claude Code 2.1.358; #1476).",
+  "min_spec_version": "0.13.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".claude/rules/a.md",
+      "content": "---\npaths: [**/*.ts, **/*.js, **/*.tsx]\n---\nText.\n"
+    },
+    {
+      "path": ".claude/rules/b.md",
+      "content": "---\npaths: [**/*.go]\n---\nText.\n"
+    }
+  ]
+}

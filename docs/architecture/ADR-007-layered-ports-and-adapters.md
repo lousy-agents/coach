@@ -53,16 +53,18 @@ The direction is enforced at two grains.
 
 | Ring (`.lousy-agents/coach.json`) | Trees |
 | --- | --- |
-| entities | `pkg/domain`, `pkg/semantics`, `internal/gitpath` |
-| usecases | `pkg/usecases`, `pkg/codesignal`, `internal/agentloop` |
+| entities | `pkg/domain`, `pkg/semantics`, `pkg/noshow`, `internal/gitpath` |
+| usecases | `pkg/usecases`, `pkg/codesignal`, `internal/agentloop`, `internal/policyproposal` |
 | adapters | `internal/adapters`, `pkg/githubingest`, `pkg/projectmodel`, `internal/codesignalcli`, `internal/coachapi`, `internal/jsbridge`, `internal/projectbridge`, `internal/authn`, `internal/authz`, `internal/modelgateway`, `internal/rubrics`, `js/semantics` |
-| app | `cmd/coach`, `cmd/coach-api`, `cmd/coach-worker`, `cmd/semantics-json`, `cmd/codesignal-report` |
-| tooling | `internal/acceptanceharness`, `internal/acceptancecienv`, `internal/acceptancestyle`, `internal/agentworkflows`, `internal/claudehooks`, `internal/fakegithub`, `internal/sourcelayout`, `internal/tstestutil`, `internal/validationtasks`, `deploy/compose/platform/fixtures`, `.opencode/plugin`, and the repository's test and guard commands under `cmd/` (`acceptance-ci-env`, `acceptance-guard-preflight`, `acceptance-style-guard`, `fakegithub-server`, `model-stub`, `platform-smoke`, `semantics-wasm-smoke`, `source-layout-guard`, `thinproof-preflight`, `thinproof-runner`), and the eval module's entry and harness (`eval/cmd/coach-eval`, `eval/internal/evalharness`) |
+| app | `cmd/coach`, `cmd/coach-api`, `cmd/coach-worker`, `cmd/semantics-json`, `cmd/codesignal-report`, `js/coach` |
+| tooling | `internal/acceptanceharness`, `internal/acceptancecienv`, `internal/acceptancestyle`, `internal/agentworkflows`, `internal/claudehooks`, `internal/fakegithub`, `internal/npmpackages`, `internal/sourcelayout`, `internal/tstestutil`, `internal/validationtasks`, `deploy/compose/platform/fixtures`, `.opencode/plugin`, and the repository's test and guard commands under `cmd/` (`acceptance-ci-env`, `acceptance-guard-preflight`, `acceptance-style-guard`, `fakegithub-server`, `model-stub`, `platform-smoke`, `semantics-wasm-smoke`, `source-layout-guard`, `thinproof-preflight`, `thinproof-runner`), and the eval module's entry and harness (`eval/cmd/coach-eval`, `eval/internal/evalharness`) |
 | generation | `eval/internal/evalgen` |
 | detection | `eval/internal/evaldetect` |
 | grading | `eval/internal/evalgrade` |
-| real-code | `eval/internal/evalhistory`, `eval/internal/evalcensus`, `eval/internal/evalpatterns` |
+| real-code | `eval/internal/evalhistory`, `eval/internal/evalcensus`, `eval/internal/evalfreshclone`, `eval/internal/evalpatterns` |
 | schema | `eval/internal/evalmanifest` |
+
+`pkg/noshow` sits in entities by prefix, and that prefix also covers its disk adapter `pkg/noshow/osfs`, because layer prefixes may not overlap. The library must never import `osfs`; the import guard test in `pkg/noshow` (`import_guard_acceptance_test.go`) fails CI on that edge, which the ring policy cannot see. The guard covers imports from `pkg/noshow` only: another entities package that imported `osfs` would pass the ring scan unreported.
 
 The evaluation rings fence each other: generation and detection may not import each other, neither may import grading, grading may import only detection among them, and real-code may not import generation or grading, nor be imported by them. These fences keep a grader from sharing code with the generator whose output it checks (`docs/evaluation/agentic-eval-design.md` §9). The schema ring exists so that the operators, the runner and the graders can state expectations in one row vocabulary without importing one another; it holds types and their validation only, with no logic beyond validation and no I/O, so that it cannot become a package every ring imports for convenience.
 

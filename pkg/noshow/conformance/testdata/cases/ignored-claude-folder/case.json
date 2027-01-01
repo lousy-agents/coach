@@ -1,0 +1,29 @@
+{
+  "description": "A .claude folder that .gitignore lists. Claude Code loads the CLAUDE.md and the rules in it all the same, so the run looks for those names in the folder and reads both, and the missing file that .claude/CLAUDE.md imports blocks. What no agent loads by name, .claude/settings.local.json, is not read. The three notices leave the run complete, and facts lists no ignored file (consensus panel round 22, Q1.8; #1462).",
+  "min_spec_version": "0.10.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".gitignore",
+      "content": ".claude/\n"
+    },
+    {
+      "path": ".claude/CLAUDE.md",
+      "content": "@../gone.md\n"
+    },
+    {
+      "path": ".claude/rules/style.md",
+      "content": "# Style\n"
+    },
+    {
+      "path": ".claude/settings.local.json",
+      "content": "{}\n"
+    },
+    {
+      "path": "README.md",
+      "content": "# App\n"
+    }
+  ]
+}

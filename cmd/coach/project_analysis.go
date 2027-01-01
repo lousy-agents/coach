@@ -18,6 +18,9 @@ type preparedProject struct {
 	diagnostics []codesignal.Diagnostic
 	// language is the language the policy was prepared for, empty where no policy was read.
 	language string
+	// typeScriptTestPatterns are the policy's extra test patterns, read whether or not a backend can run the policy,
+	// so the scope a scan selects does not change with backend availability.
+	typeScriptTestPatterns []string
 }
 
 func prepareProjectAnalysis(dir, revision string, named policyref.Ref, language projectLanguageFlag, ports scanPorts) (preparedProject, error) {

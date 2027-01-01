@@ -1,0 +1,13 @@
+{
+  "description": "A frontmatter with no lines between its delimiters, which is an empty mapping: no notice and nothing recorded. With no later --- line, as here, the TypeScript doctor finds no frontmatter and reads both lines as body; frontmatter-empty-then-keys shows a later --- line.",
+  "min_spec_version": "0.5.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".github/instructions/ts.instructions.md",
+      "content": "---\n---\n# Body\n"
+    }
+  ]
+}

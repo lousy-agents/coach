@@ -1,0 +1,2 @@
+# Cases are compared byte for byte, so git never converts their line endings.
+* -text

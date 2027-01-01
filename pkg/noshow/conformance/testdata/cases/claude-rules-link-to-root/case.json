@@ -1,0 +1,26 @@
+{
+  "description": ".claude/rules is a symbolic link to the root, which the walk does not follow, so it gets symlink-cycle. Claude Code loads every Markdown file it finds there as a rule, README.md among them, so the import checks read each at its path below the link, and the broken import in README.md is a finding there (Claude Code 2.1.358; #1427).",
+  "min_spec_version": "0.12.0",
+  "requires": [
+    "symlinks"
+  ],
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": "README.md",
+      "content": "@gone.md\n"
+    },
+    {
+      "path": "docs/a.md",
+      "content": "Text.\n"
+    }
+  ],
+  "links": [
+    {
+      "path": ".claude/rules",
+      "target": ".."
+    }
+  ]
+}

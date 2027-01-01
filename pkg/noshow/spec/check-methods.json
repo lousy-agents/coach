@@ -1,0 +1,32 @@
+{
+  "check_methods": [
+    {
+      "name": "inventory.brokenMention",
+      "description": "Finds each @ mention in the files that check_args.files names, commands and skills of check_args.harness, that names no file from the root of the tree or holds a backslash. Each of check_args.files is a folder, below, and a suffix that the path ends in. A mention is read by the same grammar as a Claude @import, and one that would read as prose there is none. A mention in a code span, a fenced or indented block, a pre, script, style or textarea block or an HTML comment, one in the frontmatter and one whose path holds a $ are not findings."
+    },
+    {
+      "name": "inventory.brokenReference",
+      "description": "Finds each inline Markdown link, and each frontmatter see, references or requires value, whose relative target names nothing in the tree, in the Markdown instruction files whose format is one of check_args.instruction_formats. A value counts when it reads as a path: it holds a / or ends in an extension with a letter, holds no glob character, comma or whitespace, and does not start with @. A target in a code span, a fenced or indented block, a pre, script, style or textarea block or an HTML comment, one that is only a fragment or query, one with a scheme, an absolute or ~/ path, one outside the tree, one with a ${...} or {{...}} placeholder, one an ignore rule matches or a folder whose whole content one matches, one in a folder the walk skips by name and one in a submodule are not findings."
+    },
+    {
+      "name": "inventory.danglingLink",
+      "description": "Finds each symbolic link that leads to nothing or in a circle and whose path one of check_args.places takes in, the first that does. In a pattern, ** stands for any number of folders and * for any part of one name. agent loads no loses from there, note says what else to know, and warns makes the finding medium, heuristic and non-blocking. A link at a memory file or a rule of Claude Code that claudeMdExcludes names is not a finding."
+    },
+    {
+      "name": "inventory.edgePresent",
+      "description": "Finds each malformed edge of check_args.edge_type in a file of check_args.from_harness whose reason is one of check_args.malformed_reasons, wherever the edge points. An edge with no reason counts as missing-target."
+    },
+    {
+      "name": "inventory.externalImport",
+      "description": "Finds each Claude @import in a file of check_args.from_harness whose target is outside the tree: an absolute path, a ~/ path, a ../ path that leaves the tree, or a symbolic link whose target is outside it."
+    },
+    {
+      "name": "inventory.fileExists",
+      "description": "Finds nothing when a file in the tree is one of check_args.paths or lies below one, and otherwise reports check_args.harness once. A path ending in / names a directory. With check_args.match_basename, a path with no / also matches a file of that name at any depth."
+    },
+    {
+      "name": "inventory.frontmatterKey",
+      "description": "Finds each file whose frontmatter writes the key check_args.key, which says which files the file is for, with one of check_args.problems, as check_args.harness reads it: Claude Code the paths of a rule, VS Code the applyTo of a Copilot instruction file. A paths is unparsed, too-long or not-a-mapping when Claude Code reads no key of the file, no-text when it gives no string, cut-early or never-closed when it stands outside what Claude Code takes for the frontmatter, and wrong-name or other-tool when another key stands in its place. One of its patterns is list-bracket, curly-quote, inner-quote, several-lines, taken-comment, leading-dot, parent-folder or several-spaced when that keeps it from matching the files it is meant for. An applyTo is list, mapping or not-read when VS Code reads no string from it, and not-yaml, unquoted-star, text-after-quotes, reads-differ or not-closed when VS Code reads it and a YAML parser would not read the same."
+    }
+  ]
+}

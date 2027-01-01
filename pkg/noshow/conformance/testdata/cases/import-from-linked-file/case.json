@@ -1,0 +1,16 @@
+{
+  "description": "An import is read from the folder of the real file that holds it. docs/link.md is a link to shared/real.md, so @beside.md in it is shared/beside.md, which is there, and not docs/beside.md, which is not. The import of the link leads to the real file (consensus panel round 22; Claude Code 2.1.358).",
+  "min_spec_version": "0.9.0",
+  "requires": [
+    "symlinks"
+  ],
+  "input": {
+    "list_files": true
+  },
+  "links": [
+    {
+      "path": "docs/link.md",
+      "target": "../shared/real.md"
+    }
+  ]
+}

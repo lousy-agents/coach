@@ -1,0 +1,26 @@
+{
+  "description": "A run over a pending delete finds what it breaks in another file, which a run limited to the deleted path cannot (DR-22).",
+  "min_spec_version": "0.15.0",
+  "input": {
+    "list_files": true,
+    "overlay": {
+      "deleted": [
+        "docs/style.md"
+      ]
+    }
+  },
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "content": "hi\n"
+    },
+    {
+      "path": "CLAUDE.md",
+      "content": "@docs/style.md\n"
+    },
+    {
+      "path": "docs/style.md",
+      "content": "Be brief.\n"
+    }
+  ]
+}

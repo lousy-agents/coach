@@ -1,0 +1,7 @@
+{
+  "description": "Claude Code 2.1.358 reads the whole text of a list item's paragraph for imports, code spans, comments and a link's title included, though its documentation says that it skips code. So docs/a.md in a list item's code span is an import and is followed to @gone.md in it. A missing file in such a place is never reported, since its author wrote it as code or as a note, and outside a list item the same code span is no import (consensus panel round 22).",
+  "min_spec_version": "0.9.0",
+  "input": {
+    "list_files": true
+  }
+}

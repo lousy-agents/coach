@@ -1,0 +1,9 @@
+{
+  "description": "With ignore filtering turned off, no .gitignore is read and every file is admitted, ignored or not; inputs.ignore_sources is empty.",
+  "min_spec_version": "0.4.0",
+  "input": {"list_files": true, "ignore": {"disable": true}},
+  "files": [
+    {"path": ".gitignore", "content": "*\n"},
+    {"path": "a.log", "content": ""}
+  ]
+}

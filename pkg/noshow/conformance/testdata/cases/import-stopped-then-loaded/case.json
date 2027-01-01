@@ -1,0 +1,7 @@
+{
+  "description": "The chain from @a1.md stops before a5.md, the fifth level. Claude Code does not count a file it stops at as read, so @a5.md right after loads it and a6.md, and there is no finding (consensus panel round 23, Q4; Claude Code 2.1.358).",
+  "min_spec_version": "0.9.0",
+  "input": {
+    "list_files": true
+  }
+}

@@ -1,0 +1,101 @@
+{
+  "description": "As related-locations-monorepo, with the caller's max_related_locations 2: the finding lists two package paths and counts 18 left out, inputs.limits states 2, and the run is complete (consensus panel round 14, Q28).",
+  "min_spec_version": "0.6.0",
+  "requires": [
+    "symlinks"
+  ],
+  "input": {
+    "list_files": true,
+    "limits": {
+      "max_related_locations": 2
+    }
+  },
+  "files": [
+    {
+      "path": "CLAUDE.md",
+      "content": "@gone.md\n"
+    }
+  ],
+  "links": [
+    {
+      "path": "packages/p00/CLAUDE.md",
+      "target": "../../CLAUDE.md"
+    },
+    {
+      "path": "packages/p01/CLAUDE.md",
+      "target": "../../CLAUDE.md"
+    },
+    {
+      "path": "packages/p02/CLAUDE.md",
+      "target": "../../CLAUDE.md"
+    },
+    {
+      "path": "packages/p03/CLAUDE.md",
+      "target": "../../CLAUDE.md"
+    },
+    {
+      "path": "packages/p04/CLAUDE.md",
+      "target": "../../CLAUDE.md"
+    },
+    {
+      "path": "packages/p05/CLAUDE.md",
+      "target": "../../CLAUDE.md"
+    },
+    {
+      "path": "packages/p06/CLAUDE.md",
+      "target": "../../CLAUDE.md"
+    },
+    {
+      "path": "packages/p07/CLAUDE.md",
+      "target": "../../CLAUDE.md"
+    },
+    {
+      "path": "packages/p08/CLAUDE.md",
+      "target": "../../CLAUDE.md"
+    },
+    {
+      "path": "packages/p09/CLAUDE.md",
+      "target": "../../CLAUDE.md"
+    },
+    {
+      "path": "packages/p10/CLAUDE.md",
+      "target": "../../CLAUDE.md"
+    },
+    {
+      "path": "packages/p11/CLAUDE.md",
+      "target": "../../CLAUDE.md"
+    },
+    {
+      "path": "packages/p12/CLAUDE.md",
+      "target": "../../CLAUDE.md"
+    },
+    {
+      "path": "packages/p13/CLAUDE.md",
+      "target": "../../CLAUDE.md"
+    },
+    {
+      "path": "packages/p14/CLAUDE.md",
+      "target": "../../CLAUDE.md"
+    },
+    {
+      "path": "packages/p15/CLAUDE.md",
+      "target": "../../CLAUDE.md"
+    },
+    {
+      "path": "packages/p16/CLAUDE.md",
+      "target": "../../CLAUDE.md"
+    },
+    {
+      "path": "packages/p17/CLAUDE.md",
+      "target": "../../CLAUDE.md"
+    },
+    {
+      "path": "packages/p18/CLAUDE.md",
+      "target": "../../CLAUDE.md"
+    },
+    {
+      "path": "packages/p19/CLAUDE.md",
+      "target": "../../CLAUDE.md"
+    }
+  ]
+}

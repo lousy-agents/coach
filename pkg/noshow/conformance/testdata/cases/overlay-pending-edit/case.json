@@ -1,0 +1,22 @@
+{
+  "description": "A run over edits that are not written yet: the CLAUDE.md on disk is fine, and the new text imports a file that is not there. inputs.overlay is true (DR-22, AC-11.4).",
+  "min_spec_version": "0.15.0",
+  "input": {
+    "list_files": true,
+    "overlay": {
+      "contents": {
+        "CLAUDE.md": "@gone.md\n"
+      }
+    }
+  },
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "content": "hi\n"
+    },
+    {
+      "path": "CLAUDE.md",
+      "content": "Be brief.\n"
+    }
+  ]
+}

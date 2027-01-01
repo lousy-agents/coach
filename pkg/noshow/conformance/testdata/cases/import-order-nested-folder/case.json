@@ -1,0 +1,7 @@
+{
+  "description": "CLAUDE.md starts a chain that meets four.md at the fourth level, and pkg/CLAUDE.md imports it directly. When Claude reads a file in pkg, Claude Code loads pkg/CLAUDE.md without remembering what it read at the start of the session, so five.md does load, and there is no finding (Claude Code 2.1.358; #1462).",
+  "min_spec_version": "0.10.0",
+  "input": {
+    "list_files": true
+  }
+}

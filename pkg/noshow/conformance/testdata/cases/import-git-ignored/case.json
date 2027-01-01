@@ -1,0 +1,17 @@
+{
+  "description": "A missing import that git ignores, mine.md, may be there in the clone it was written in, so it gives a finding that does not block. gone.md, which git does not ignore, blocks (the maintainer, 2026-12-27; #1488).",
+  "min_spec_version": "0.14.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".gitignore",
+      "content": "mine.md\n"
+    },
+    {
+      "path": "CLAUDE.md",
+      "content": "@mine.md\n@gone.md\n"
+    }
+  ]
+}

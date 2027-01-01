@@ -1,0 +1,26 @@
+{
+  "description": "The repository is one skill: .claude/skills/up leads to its root, whose SKILL.md is a link to nothing. The walk enters no link that leads back up, but Claude Code does, one time round, so the finding is at the path by which it looks for the file (Claude Code 2.1.358; #1486).",
+  "min_spec_version": "0.17.0",
+  "requires": [
+    "symlinks"
+  ],
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": "README.md",
+      "content": "# Demo\n"
+    }
+  ],
+  "links": [
+    {
+      "path": ".claude/skills/up",
+      "target": "../.."
+    },
+    {
+      "path": "SKILL.md",
+      "target": "gone.md"
+    }
+  ]
+}

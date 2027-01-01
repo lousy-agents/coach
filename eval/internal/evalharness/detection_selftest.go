@@ -58,11 +58,8 @@ func (r *selftestReport) mutate(rule detectionRuleReport, args []string) {
 }
 
 func noMutationReason(rule detectionRuleReport) string {
-	switch {
-	case rule.Status != ruleCovered:
+	if rule.Status != ruleCovered {
 		return "not covered"
-	case slices.Contains(outsideOverrideSurface, rule.RuleID):
-		return "not in the override surface"
 	}
 	return ""
 }

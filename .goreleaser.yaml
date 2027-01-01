@@ -2,6 +2,9 @@ version: 2
 
 project_name: coach
 
+# The reported coach version relies on GoReleaser's default ldflags, which set -X main.version.
+# js/coach/scripts/pack.mjs reads that setting, GOOS and GOARCH from each binary, and refuses an archive without them. A
+# build that hides them, with -trimpath or GOFIPS140 for example, fails the npm-test-packages job on a pull request.
 builds:
   - id: coach
     main: ./cmd/coach
@@ -12,6 +15,15 @@ builds:
       - darwin
     goarch:
       - amd64
+      - arm64
+  - id: coach-linux-arm64
+    main: ./cmd/coach
+    binary: coach
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+    goarch:
       - arm64
   - id: coach-amd64
     main: ./cmd/coach
@@ -28,6 +40,7 @@ archives:
   - id: coach
     ids:
       - coach
+      - coach-linux-arm64
     formats:
       - tar.gz
     name_template: >-
@@ -59,6 +72,11 @@ signs:
       - --bundle=${signature}
       - ${artifact}
       - --yes
+
+release:
+  # Without this, a tag like v1.2.3-rc.1 becomes GitHub's latest release, which
+  # people get who ask for no version. It changes nothing for other tags.
+  prerelease: auto
 
 checksum:
   name_template: checksums.txt

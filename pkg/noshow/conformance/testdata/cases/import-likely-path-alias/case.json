@@ -1,0 +1,7 @@
+{
+  "description": "@/components/ui/button.tsx where the repository holds src/components/ui/button.tsx. Claude Code reads an absolute path and loads nothing, but this is likely the alias many web projects have for their source folder: the finding says so, with medium confidence, does not block and leaves the run complete. In a code span the same text is no import, as the finding advises (consensus panel round 23, Q6; #1462).",
+  "min_spec_version": "0.10.0",
+  "input": {
+    "list_files": true
+  }
+}

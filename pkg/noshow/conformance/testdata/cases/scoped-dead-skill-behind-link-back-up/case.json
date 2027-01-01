@@ -1,0 +1,29 @@
+{
+  "description": "A check of one path behind a link back up, where the file is a link to nothing, gives the finding that a full run gives (council round 33; #1486).",
+  "min_spec_version": "0.17.0",
+  "requires": [
+    "symlinks"
+  ],
+  "input": {
+    "list_files": true,
+    "paths": [
+      ".claude/skills/up/SKILL.md"
+    ]
+  },
+  "files": [
+    {
+      "path": "README.md",
+      "content": "# Demo\n"
+    }
+  ],
+  "links": [
+    {
+      "path": ".claude/skills/up",
+      "target": "../.."
+    },
+    {
+      "path": "SKILL.md",
+      "target": "gone.md"
+    }
+  ]
+}

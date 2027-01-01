@@ -1,0 +1,7 @@
+{
+  "description": "The same files with the two memory files the other way round: CLAUDE.md imports four.md directly, so Claude Code has read it, and five.md, before the chain from CLAUDE.local.md comes to it. Everything loads, and there is no finding (consensus panel round 23, Q4; Claude Code 2.1.358; #1462).",
+  "min_spec_version": "0.10.0",
+  "input": {
+    "list_files": true
+  }
+}

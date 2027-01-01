@@ -1,14 +1,15 @@
 import { busyWaitMs, ProjectScan } from "./analyze-ingest.js";
+import { compilerLibDirectories, standardLibraryReader } from "./standard-library-reader.js";
 import { computeRootScopes, countFilesListedByMultipleProjects } from "./analyze-roots.js";
 import { relativeJavaScriptImports } from "./relative-javascript-imports.js";
 import {
   SidecarBackendError,
   type AnalyzeOptions,
   type AnalyzeResult,
-  type ApiInstance,
   type CompilerBundle,
 } from "./analyze-types.js";
 import { canonicalizeDiagnostics, canonicalizeEdges } from "./canonical.js";
+import type { CompilerSession } from "./compiler-session.js";
 import { describeErrorWithoutPaths } from "./describe-error.js";
 import { discoverProjectConfigs, type ConfigDiscovery } from "./discover.js";
 import { isTypeScriptSourcePath } from "./source-extensions.js";
@@ -22,6 +23,7 @@ import {
   type ReachabilityFactWire,
 } from "./protocol.js";
 import { canonicalizeCallGraph, canonicalizeReachabilityFacts } from "./reachability.js";
+import { noRouteSourcesDiagnostics } from "./reachability-no-route-sources.js";
 import type { Project } from "typescript/unstable/sync";
 import { buildProjectSnapshot, toVirtualPath, type ProjectSnapshot } from "./vfs.js";
 
@@ -30,7 +32,7 @@ export { SidecarBackendError };
 
 export function analyzeProject(opts: AnalyzeOptions): AnalyzeResult {
   const deadline = opts.timeoutMs && opts.timeoutMs > 0 ? Date.now() + opts.timeoutMs : undefined;
-  const snapshot = buildProjectSnapshot(opts.files, opts.compiler.createVirtualFileSystem, opts.listingPaths);
+  const snapshot = buildProjectSnapshot(opts.files, opts.compiler.confineFileSystem, opts.listingPaths, standardLibraryReader(compilerLibDirectories(opts.tsserverPath)));
   const discovery = discoverProjectConfigs(opts.files, opts.roots);
   const tsconfigPaths = discovery.paths;
   const counts: Record<string, number> = { files_seen: opts.files.length, tsconfig_count: tsconfigPaths.length };
@@ -44,11 +46,11 @@ export function analyzeProject(opts: AnalyzeOptions): AnalyzeResult {
     return timeoutBeforeStart(counts, opts.timeoutMs ?? 0, opts.roots, snapshot, opts.files);
   }
 
-  const api = startAnalysisAPI(snapshot, opts.compiler.api, opts.tsserverPath);
+  const session = startAnalysisSession(snapshot, opts.compiler.startSession, opts.tsserverPath);
   try {
-    return runProjects(api, snapshot, discovery, opts, deadline, counts);
+    return runProjects(session, snapshot, discovery, opts, deadline, counts);
   } finally {
-    api.close();
+    session.close();
   }
 }
 
@@ -130,25 +132,24 @@ function timeoutBeforeStart(
   );
 }
 
-function startAnalysisAPI(snapshot: ProjectSnapshot, ApiCtor: CompilerBundle["api"], tsserverPath: string): ApiInstance {
+function startAnalysisSession(snapshot: ProjectSnapshot, startSession: CompilerBundle["startSession"], tsserverPath: string): CompilerSession {
   try {
-    return new ApiCtor({ fs: snapshot.fs, tsserverPath });
+    return startSession(snapshot.fs, tsserverPath);
   } catch (err) {
     throw new SidecarBackendError(`failed to start ts sidecar analysis backend: ${describeErrorWithoutPaths(err)}`);
   }
 }
 
 function runProjects(
-  api: ApiInstance,
+  session: CompilerSession,
   snapshot: ProjectSnapshot,
   discovery: ConfigDiscovery,
   opts: AnalyzeOptions,
   deadline: number | undefined,
   counts: Record<string, number>,
 ): AnalyzeResult {
-  const snap = api.updateSnapshot({ openProjects: discovery.paths.map(toVirtualPath) });
   // Sorted by config path, so a file that several projects list is read once, by the first of them.
-  const projects = [...snap.getProjects()].sort((a, b) => (a.configFileName < b.configFileName ? -1 : a.configFileName > b.configFileName ? 1 : 0));
+  const projects = [...session.openProjects(discovery.paths.map(toVirtualPath))].sort((a, b) => (a.configFileName < b.configFileName ? -1 : a.configFileName > b.configFileName ? 1 : 0));
   const visited = new Set<string>();
   const reachVisited = new Set<string>();
   const reachSourcesVisited = new Set<string>();
@@ -168,6 +169,7 @@ function runProjects(
     }
     scan.ingest(project, snapshot, opts.compiler);
   }
+  diagnostics.push(...noRouteSourcesDiagnostics(projects.length, reachSourcesVisited.size));
 
   return {
     edges: canonicalizeEdges(edges),

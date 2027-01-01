@@ -1,0 +1,15 @@
+{
+  "description": "A copy through a link reports the notices of a folder the walk never enters at the copy's own paths, and an ignore rule that skips one of those paths skips its notice there too (consensus panel round 8, Q19 point 1; review round 1, M5). The root's /store/ rule keeps the walk out of store, whose dangling link store/dangle would get a symlink-dangling notice. The root's /docs/dangle rule skips it in the copy at docs, which gets no notice, so the copy at more, where nothing ignores it, reports it. The /store/ rule sits above the target's real folder, so it does not apply in the copies.",
+  "min_spec_version": "0.4.0",
+  "requires": ["symlinks"],
+  "input": {"list_files": true},
+  "files": [
+    {"path": ".gitignore", "content": "/store/\n/docs/dangle\n"},
+    {"path": "store/a.md", "content": ""}
+  ],
+  "links": [
+    {"path": "store/dangle", "target": "missing"},
+    {"path": "docs", "target": "store"},
+    {"path": "more", "target": "store"}
+  ]
+}

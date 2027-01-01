@@ -1,0 +1,20 @@
+{
+  "description": "A page with a broken import, which no memory file that the run reads imports. Only the whole repository tells whether another file does, so the run gives no finding and one scope-undecided notice with reason load_status, stays complete, and advises a full scan (consensus rounds 28 and 32).",
+  "min_spec_version": "0.15.0",
+  "input": {
+    "list_files": true,
+    "paths": [
+      "docs/guide.md"
+    ]
+  },
+  "files": [
+    {
+      "path": "CLAUDE.md",
+      "content": "Be brief.\n"
+    },
+    {
+      "path": "docs/guide.md",
+      "content": "@gone.md\n"
+    }
+  ]
+}

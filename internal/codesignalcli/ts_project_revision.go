@@ -54,6 +54,7 @@ func (b *tsProjectBackend) evaluateRevision(ctx context.Context, open SnapshotOp
 	}
 
 	model = projectmodel.ModelInScope(model, testOnly, includesTests)
+	model.Coverage.Diagnostics = projectmodel.TypeScriptFrameworkTypesCauses(model.Coverage.Diagnostics, hasBypassLayer)
 	policy.TestOnly = testOnly
 
 	resolved, hasScope, err := revisionProjectScope(model, roots, policy, revision)

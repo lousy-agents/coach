@@ -90,3 +90,16 @@ func withoutDisabledRules(signals []Signal) []Signal {
 	}
 	return kept
 }
+
+func withoutDisabledProjectChanges(changes []ProjectChange) []ProjectChange {
+	if len(activeOverride.disabled) == 0 {
+		return changes
+	}
+	kept := make([]ProjectChange, 0, len(changes))
+	for _, change := range changes {
+		if !activeOverride.disabled[change.RuleID] {
+			kept = append(kept, change)
+		}
+	}
+	return kept
+}

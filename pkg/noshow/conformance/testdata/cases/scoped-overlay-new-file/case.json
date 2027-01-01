@@ -1,0 +1,22 @@
+{
+  "description": "A hook's check of one edit before it is written: a rule file that is not there yet, in a folder that is not there either, with an import of another pending file and one that is broken.",
+  "min_spec_version": "0.15.0",
+  "input": {
+    "list_files": true,
+    "paths": [
+      ".claude/rules/api.md"
+    ],
+    "overlay": {
+      "contents": {
+        ".claude/rules/api.md": "@../../docs/api.md\n@../../docs/gone.md\n",
+        "docs/api.md": "Use JSON.\n"
+      }
+    }
+  },
+  "files": [
+    {
+      "path": "CLAUDE.md",
+      "content": "Be brief.\n"
+    }
+  ]
+}

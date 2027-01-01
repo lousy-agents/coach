@@ -1,0 +1,14 @@
+{
+  "description": "The same tree with max_ignore_bytes set to 4, one byte less than the .gitignore files total. The walk reads the root .gitignore (2 bytes), then reaches sub/.gitignore, which would take the total to 5: it is not applied and the walk stops there, as at max_entries, with one limit-reached notice at that .gitignore that marks the run incomplete. Nothing after the stop is listed (consensus panel round 10, Q21).",
+  "min_spec_version": "0.4.0",
+  "input": {"list_files": true, "limits": {"max_ignore_bytes": 4}},
+  "files": [
+    {"path": ".gitignore", "content": "a\n"},
+    {"path": "a", "content": ""},
+    {"path": "b.md", "content": ""},
+    {"path": "sub/.gitignore", "content": "bb\n"},
+    {"path": "sub/bb", "content": ""},
+    {"path": "sub/c.md", "content": ""},
+    {"path": "z.md", "content": ""}
+  ]
+}

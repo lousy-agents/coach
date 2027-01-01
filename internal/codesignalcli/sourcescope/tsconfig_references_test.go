@@ -6,10 +6,17 @@ import (
 	"testing"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/gitrepo"
+	"github.com/lousy-agents/coach/pkg/codesignal"
 	"github.com/lousy-agents/coach/pkg/semantics"
 )
 
 func classifyTS(t *testing.T, tsconfigs map[string]string, paths ...string) map[string]string {
+	t.Helper()
+	labels, _ := classifyTSWithExcluded(t, tsconfigs, paths...)
+	return labels
+}
+
+func classifyTSWithExcluded(t *testing.T, tsconfigs map[string]string, paths ...string) (map[string]string, []codesignal.CoverageGroup) {
 	t.Helper()
 	files := map[string]string{}
 	for name, content := range tsconfigs {
@@ -24,7 +31,7 @@ func classifyTS(t *testing.T, tsconfigs map[string]string, paths ...string) map[
 	for i, path := range paths {
 		selected[i] = gitrepo.SelectedFile{Path: path, Status: "modified", Language: semantics.LanguageTypeScript}
 	}
-	classified, _, err := Apply(repo, head, "", "production", selected)
+	classified, excluded, err := Apply(repo, head, "", "production", selected)
 	if err != nil {
 		t.Fatalf("Apply() error = %v", err)
 	}
@@ -32,7 +39,7 @@ func classifyTS(t *testing.T, tsconfigs map[string]string, paths ...string) map[
 	for _, file := range classified {
 		labels[file.Path] = file.SourceScope
 	}
-	return labels
+	return labels, excluded
 }
 
 func TestReferencesReachConfigsTransitivelyAndOnlyOnce(t *testing.T) {

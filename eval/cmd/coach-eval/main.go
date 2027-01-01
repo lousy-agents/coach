@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/lousy-agents/coach/eval/internal/evalcensus"
+	"github.com/lousy-agents/coach/eval/internal/evalfreshclone"
 	"github.com/lousy-agents/coach/eval/internal/evalharness"
 	"github.com/lousy-agents/coach/eval/internal/evalhistory"
 )
@@ -30,7 +31,8 @@ var commands = map[string]func(args []string, stdout, stderr io.Writer) int{
 	"history": func(args []string, stdout, stderr io.Writer) int {
 		return evalhistory.History(args, stdout, stderr, evalharness.HistoryLine, time.Now)
 	},
-	"generate": evalharness.Generate,
+	"fresh-clone": evalfreshclone.FreshClone,
+	"generate":    evalharness.Generate,
 	"hook-health": func(args []string, stdout, stderr io.Writer) int {
 		return evalharness.HookHealth(args, os.Stdin, stdout, stderr)
 	},

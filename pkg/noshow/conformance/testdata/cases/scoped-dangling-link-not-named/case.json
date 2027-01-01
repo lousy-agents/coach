@@ -1,0 +1,29 @@
+{
+  "description": "The root CLAUDE.md is a symbolic link to nothing, and the run was asked about another file. It reads the memory files to tell whether one stands in for the named AGENTS.md, so it gives the notice of the link, but no finding, and is complete.",
+  "min_spec_version": "0.15.0",
+  "requires": [
+    "symlinks"
+  ],
+  "input": {
+    "list_files": true,
+    "paths": [
+      "pkg/AGENTS.md"
+    ]
+  },
+  "files": [
+    {
+      "path": "pkg/AGENTS.md",
+      "content": "@notes.md\n"
+    },
+    {
+      "path": "pkg/notes.md",
+      "content": "hi\n"
+    }
+  ],
+  "links": [
+    {
+      "path": "CLAUDE.md",
+      "target": "docs/gone.md"
+    }
+  ]
+}

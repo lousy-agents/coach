@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/google/go-github/v93/github"
+	"github.com/google/go-github/v94/github"
 	"github.com/lousy-agents/coach/internal/acceptanceharness"
 	"github.com/lousy-agents/coach/internal/fakegithub"
 	. "github.com/onsi/ginkgo/v2"
@@ -43,7 +43,7 @@ var _ = Describe("fakegithub go-github client contract", func() {
 		It("mints an installation token with CreateInstallationToken", func() {
 			client := newAppsClient(server)
 
-			token, resp, err := client.Apps.CreateInstallationToken(ctx, contractInstallationID, nil)
+			token, resp, err := client.Apps.CreateInstallationToken(ctx, contractInstallationID, github.CreateInstallationTokenRequest{})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(resp.StatusCode).To(Equal(http.StatusCreated))
 			Expect(token.GetToken()).To(Equal(contractInstallToken))
@@ -70,7 +70,7 @@ var _ = Describe("fakegithub go-github client contract", func() {
 		It("surfaces not-found installation mint as a go-github error", func() {
 			client := newAppsClient(server)
 
-			_, resp, err := client.Apps.CreateInstallationToken(ctx, 999999, nil)
+			_, resp, err := client.Apps.CreateInstallationToken(ctx, 999999, github.CreateInstallationTokenRequest{})
 			Expect(err).To(HaveOccurred())
 			Expect(resp).NotTo(BeNil())
 			Expect(resp.StatusCode).To(Equal(http.StatusNotFound))
@@ -218,7 +218,7 @@ func expectCollaboratorPermissionReadable(server *fakegithub.Server, ctx context
 
 func expectMintedTokenReadsContents(server *fakegithub.Server, ctx context.Context) {
 	apps := newAppsClient(server)
-	tok, _, err := apps.Apps.CreateInstallationToken(ctx, contractInstallationID, nil)
+	tok, _, err := apps.Apps.CreateInstallationToken(ctx, contractInstallationID, github.CreateInstallationTokenRequest{})
 	Expect(err).NotTo(HaveOccurred())
 
 	// Direct token auth (no auto-mint) proves the minted string is accepted.

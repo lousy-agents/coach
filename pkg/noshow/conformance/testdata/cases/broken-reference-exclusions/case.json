@@ -1,0 +1,17 @@
+{
+  "description": "Every target AC-10.2 leaves out, none of which exists in the tree: in a code span, a fenced block, an indented block, a <pre> block and an HTML comment; only a fragment; matched by an ignore rule at the file and at a folder above it; under a directory .gitmodules names; absolute, and ~/; a web address; a path that leaves the tree; a template's placeholder; and below a folder the walk skips by name. No finding, and the run is complete.",
+  "min_spec_version": "0.8.0",
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": ".gitignore",
+      "content": "build/\n*.local.json\n"
+    },
+    {
+      "path": ".gitmodules",
+      "content": "[submodule \"ui-kit\"]\n\tpath = vendor/ui-kit\n\turl = https://example.com/ui-kit.git\n"
+    }
+  ]
+}

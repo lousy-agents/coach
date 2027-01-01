@@ -1,0 +1,46 @@
+{
+  "description": "Links to nothing at whole folders of an agent: each blocks but .codex-plugin, which matters only to someone who installs the repository as a plugin (council round 36; #1496).",
+  "min_spec_version": "0.17.0",
+  "requires": [
+    "symlinks"
+  ],
+  "input": {
+    "list_files": true
+  },
+  "files": [
+    {
+      "path": "README.md",
+      "content": "# Demo\n"
+    }
+  ],
+  "links": [
+    {
+      "path": ".agents",
+      "target": "gone"
+    },
+    {
+      "path": ".codex",
+      "target": "gone"
+    },
+    {
+      "path": ".codex-plugin",
+      "target": "gone"
+    },
+    {
+      "path": ".gemini",
+      "target": "gone"
+    },
+    {
+      "path": ".github/agents",
+      "target": "gone"
+    },
+    {
+      "path": ".github/hooks",
+      "target": "gone"
+    },
+    {
+      "path": ".pi",
+      "target": "gone"
+    }
+  ]
+}

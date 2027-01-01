@@ -1,0 +1,7 @@
+{
+  "description": "Claude Code cuts a file's frontmatter off before it looks for imports, so @./gone.md in a rule's description is none, and @also-gone.md below it is (Claude Code 2.1.42 and 2.1.358; consensus panel round 22).",
+  "min_spec_version": "0.9.0",
+  "input": {
+    "list_files": true
+  }
+}

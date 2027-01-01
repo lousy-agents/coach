@@ -14,7 +14,7 @@ import (
 // and activate mise, pin 7.0.2, rerun the scan. A person who has mise is told the pin command without a line above it that
 // says nothing is executable. A project that only needs its dependencies installed is told that, on the scan itself.
 var _ = Describe("The scan's compiler message is a numbered route a literal reader can follow", Label("ts-project-backend"), func() {
-	const numbered = "coach codesignal: the TypeScript project analysis did not run. This project declares TypeScript ^5, which cannot supply 7.0.2, and mise is not installed." + miseRouteSteps + "coach codesignal --baseline"
+	const numbered = "coach codesignal: the TypeScript project analysis did not run. This project declares TypeScript ^5, which cannot supply 7.0.2 or 7.1.2, and mise is not installed." + miseRouteSteps + "coach codesignal --baseline"
 	const notExecutable = "no compiler-setup choice is executable here"
 
 	repoDeclaring := func(declared string) string {
@@ -56,7 +56,7 @@ var _ = Describe("The scan's compiler message is a numbered route a literal read
 		_, stderr, exitCode := runCoachBinary(commandPath, repo, newTSToolchain(false).env, "codesignal", "--baseline", "--no-interactive")
 
 		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
-		Expect(string(stderr)).To(MatchRegexp(`(?m)^   mise use -g npm:typescript@7\.0\.2$`), "stderr: %s", stderr)
+		Expect(string(stderr)).To(MatchRegexp(`(?m)^   mise use -g npm:typescript@7\.1\.2$`), "stderr: %s", stderr)
 		Expect(string(stderr)).To(ContainSubstring("in your global mise config. That changes tsc for every directory without its own mise pin, including this one. Coach changes no files in this project. Undo with mise unuse -g npm:typescript."), "stderr: %s", stderr)
 	})
 
@@ -76,7 +76,7 @@ var _ = Describe("The scan's compiler message is a numbered route a literal read
 		_, stderr, _, exitCode := runCoachBinaryWithControllingTerminal(commandPath, repo, miseUnpinned(), "", "codesignal", "--baseline")
 
 		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
-		Expect(string(stderr)).To(ContainSubstring("\n  mise use -g npm:typescript@7.0.2\n"), "stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring("\n  mise use -g npm:typescript@7.1.2\n"), "stderr: %s", stderr)
 		Expect(string(stderr)).NotTo(ContainSubstring(notExecutable), "stderr: %s", stderr)
 		Expect(string(stderr)).NotTo(ContainSubstring("and mise is not installed."), "mise is installed here, so the no-mise route is not the one said: stderr: %s", stderr)
 		Expect(string(stderr)).NotTo(ContainSubstring("If mise is not installed"), "mise is installed here, so the install sentence is noise: stderr: %s", stderr)

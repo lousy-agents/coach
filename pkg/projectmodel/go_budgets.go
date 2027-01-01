@@ -4,9 +4,10 @@ import "time"
 
 // GoBudgets bounds one Go discovery/build call. A zero field means
 // unbounded for that dimension -- there is no implicit default ceiling;
-// callers that want a safe limit must set it explicitly. MaxInputFiles and
-// MaxInputBytes are enforced by discoverGoProject (the go.work/go.mod walk)
-// and BuildGoModel's source-file read/analyze phase. WallTime,
+// callers that want a safe limit must set it explicitly. MaxManifestFiles,
+// MaxManifestBytes and MaxWalkEntries are enforced by the go.work/go.mod
+// walk; MaxInputFiles and MaxInputBytes by BuildGoModel's source-file
+// read/analyze phase and by the TypeScript walks. WallTime,
 // MaxGraphNodes, and MaxGraphEdges are enforced by BuildGoCallGraph (wall
 // clock via context deadline; nodes/edges by bounding its local-function
 // call-site walk). MaxWorkingSetBytes remains reserved for future
@@ -20,6 +21,10 @@ type GoBudgets struct {
 	MaxGraphEdges int
 	// MaxWorkingSetBytes is reserved; not enforced yet.
 	MaxWorkingSetBytes int64
+	MaxManifestFiles   int
+	MaxManifestBytes   int64
+	// MaxWalkEntries counts every file and directory the walk visits.
+	MaxWalkEntries int
 }
 
 // EffectiveGoBudgets renders b as the frozen budgets map vocabulary shared
@@ -35,8 +40,11 @@ type GoBudgets struct {
 // via go/packages (which invokes the Go toolchain) but does not capture
 // stderr, so the key stays 0; it is reserved so a future backend that does
 // capture stderr can report it without changing the vocabulary.
+//
+// The module discovery keys are present only when their limit is set, so a
+// TypeScript report, which has no such limit, does not list them.
 func EffectiveGoBudgets(b GoBudgets) map[string]int {
-	return map[string]int{
+	budgets := map[string]int{
 		"wall_time_ms":      int(b.WallTime / time.Millisecond),
 		"input_files":       b.MaxInputFiles,
 		"input_bytes":       int(b.MaxInputBytes),
@@ -45,4 +53,14 @@ func EffectiveGoBudgets(b GoBudgets) map[string]int {
 		"working_set_bytes": int(b.MaxWorkingSetBytes),
 		"stderr_bytes":      0,
 	}
+	for key, limit := range map[string]int{
+		"manifest_files": b.MaxManifestFiles,
+		"manifest_bytes": int(b.MaxManifestBytes),
+		"walk_entries":   b.MaxWalkEntries,
+	} {
+		if limit > 0 {
+			budgets[key] = limit
+		}
+	}
+	return budgets
 }

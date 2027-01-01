@@ -1,0 +1,12 @@
+{
+  "harnesses": [
+    {"name": "claude", "primary_indicators": ["CLAUDE.md", "CLAUDE.local.md", ".claude/"]},
+    {"name": "copilot", "primary_indicators": [".github/copilot-instructions.md", ".github/instructions/", ".github/skills/", ".github/agents/", ".github/hooks/", ".agents/skills/"]},
+    {"name": "codex", "primary_indicators": ["AGENTS.override.md", ".codex/", ".agents/skills/", ".codex-plugin/"]},
+    {"name": "antigravity", "primary_indicators": ["GEMINI.md", ".gemini/"]},
+    {"name": "hermes", "primary_indicators": [".hermes.md", "HERMES.md"]},
+    {"name": "crush", "primary_indicators": [".crushrc", "crushrc", ".crush.json", "crush.json"]},
+    {"name": "pi", "primary_indicators": [".pi/", ".pi/skills/", ".pi/prompts/"]},
+    {"name": "shared", "primary_indicators": ["AGENTS.md", "AGENTS.MD", "agents.md"]}
+  ]
+}

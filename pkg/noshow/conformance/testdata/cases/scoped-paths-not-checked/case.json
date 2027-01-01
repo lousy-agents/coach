@@ -1,0 +1,22 @@
+{
+  "description": "Three paths with nothing to check. One that is not there advises a full scan, since other files may name it. One in a folder that is skipped by name does not. A folder leaves the run incomplete, because the run does not look for the files in it (consensus rounds 28, Q4, and 33, Q3).",
+  "min_spec_version": "0.15.0",
+  "input": {
+    "list_files": true,
+    "paths": [
+      "docs",
+      "docs/gone.md",
+      "node_modules/x/AGENTS.md"
+    ]
+  },
+  "files": [
+    {
+      "path": "docs/a.md",
+      "content": "hi\n"
+    },
+    {
+      "path": "node_modules/x/AGENTS.md",
+      "content": "hi\n"
+    }
+  ]
+}

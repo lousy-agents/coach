@@ -11,11 +11,11 @@ import (
 // filtering any of them out, so Apply and
 // ApplyBaseline can share the classification logic while
 // applying different policies for what happens to test_only/excluded files.
-func classifySourceFiles(dir, headSHA, buildTarget, scope string, files []gitrepo.SelectedFile) ([]gitrepo.SelectedFile, error) {
+func classifySourceFiles(dir, headSHA, buildTarget, scope string, files []gitrepo.SelectedFile, typeScriptTestPatterns []string) ([]gitrepo.SelectedFile, error) {
 	if scope == "all" {
 		classified := make([]gitrepo.SelectedFile, len(files))
 		for i, file := range files {
-			file.SourceScope = classifyFilename(file)
+			file.SourceScope = classifyFilename(file, typeScriptTestPatterns)
 			classified[i] = file
 		}
 		return classified, nil
@@ -47,25 +47,25 @@ func classifySourceFiles(dir, headSHA, buildTarget, scope string, files []gitrep
 
 	classified := make([]gitrepo.SelectedFile, len(files))
 	for i, file := range files {
-		file.SourceScope = classifySourceFile(file, goProduction, buildTarget, configs, hasTSConfig)
+		file.SourceScope = classifySourceFile(file, goProduction, buildTarget, configs, hasTSConfig, typeScriptTestPatterns)
 		classified[i] = file
 	}
 	return classified, nil
 }
 
-func classifyFilename(file gitrepo.SelectedFile) string {
-	if isTestPath(file) {
+func classifyFilename(file gitrepo.SelectedFile, typeScriptTestPatterns []string) string {
+	if isTestPath(file, typeScriptTestPatterns) {
 		return TestOnly
 	}
 	return Unknown
 }
 
-func isTestPath(file gitrepo.SelectedFile) bool {
+func isTestPath(file gitrepo.SelectedFile, typeScriptTestPatterns []string) bool {
 	switch file.Language {
 	case semantics.LanguageGo:
 		return isGoTestOnlyPath(file.Path)
 	case semantics.LanguageTypeScript, semantics.LanguageTSX:
-		return isTypeScriptTestPath(file.Path)
+		return isTypeScriptTest(file.Path, typeScriptTestPatterns)
 	default:
 		return false
 	}

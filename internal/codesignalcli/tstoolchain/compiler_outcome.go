@@ -38,6 +38,14 @@ func mismatchRootFindings(unsupported candidate, findings []projectreadiness.Roo
 }
 
 func compilerCheckFromAggregate(aggregate compilerAggregate) projectreadiness.Check {
+	check := compilerCheckByOutcome(aggregate)
+	for _, declared := range aggregate.declaredRanges() {
+		check.DeclaredRanges = append(check.DeclaredRanges, shownValue(declared))
+	}
+	return check
+}
+
+func compilerCheckByOutcome(aggregate compilerAggregate) projectreadiness.Check {
 	code, findings := compilerOutcomeFromAggregate(aggregate)
 	switch code {
 	case "":
@@ -46,9 +54,9 @@ func compilerCheckFromAggregate(aggregate compilerAggregate) projectreadiness.Ch
 		return projectreadiness.Check{State: projectreadiness.Fail, Code: code, RootFindings: findings}
 	case projectreadiness.GapTypescriptVersionMismatch:
 		unsupported, _ := aggregate.firstOfClass(ClassUnsupported)
-		check := mismatchCompilerCheck(unsupported.Version)
-		check.DeclaredVersion = aggregate.namedDeclaration()
-		check.Detail = UnsupportedTypescriptGuidance(check.DeclaredVersion, check.FoundVersion, manifestReasonOf(aggregate))
+		check := mismatchCompilerCheck(unsupported.Version, TargetTypescriptVersion(aggregate.declaredRanges()...))
+		check.DeclaredVersion = shownValue(aggregate.namedDeclaration())
+		check.Detail = unsupportedGuidanceNaming(aggregate.namedDeclaration(), check.FoundVersion, check.ExpectedVersion, manifestReasonOf(aggregate))
 		return check
 	default:
 		return missingCompilerCheckFromAggregate(aggregate)
@@ -56,7 +64,7 @@ func compilerCheckFromAggregate(aggregate compilerAggregate) projectreadiness.Ch
 }
 
 func passingCompilerCheck(aggregate compilerAggregate) projectreadiness.Check {
-	check := projectreadiness.Check{State: projectreadiness.Pass, Version: aggregate.Winner.Version}
+	check := projectreadiness.Check{State: projectreadiness.Pass, Version: aggregate.Winner.Version, RefusedProject: refusalsOf(aggregate.project.refusals)}
 	if mismatches := aggregate.declarationMismatches(); len(mismatches) > 0 {
 		check.Code = projectreadiness.WarnCompilerDeclarationMismatch
 		check.DeclarationOrigin = DeclarationOriginManifest
@@ -65,12 +73,12 @@ func passingCompilerCheck(aggregate compilerAggregate) projectreadiness.Check {
 	return check
 }
 
-func mismatchCompilerCheck(found string) projectreadiness.Check {
+func mismatchCompilerCheck(found, target string) projectreadiness.Check {
 	return projectreadiness.Check{
 		State:             projectreadiness.Fail,
 		Code:              projectreadiness.GapTypescriptVersionMismatch,
-		ExpectedVersion:   NewestSupportedTypescriptVersion(),
-		FoundVersion:      found,
+		ExpectedVersion:   target,
+		FoundVersion:      shownValue(found),
 		SupportedVersions: SupportedTypescriptVersionsCopy(),
 	}
 }
@@ -88,7 +96,7 @@ func missingCompilerCheckFromAggregate(aggregate compilerAggregate) projectreadi
 	// realize, which cannot be answered from the disqualifying declarations
 	// only -- an in-set declaration has to reach it too, or every repository
 	// would look like one that declares nothing.
-	check := missingCompilerCheck(found, aggregate.namedDeclaration())
+	check := missingCompilerCheck(found, aggregate.namedDeclaration(), TargetTypescriptVersion(aggregate.declaredRanges()...))
 	check.Detail = detail
 	check.OriginFindings = aggregate.originFindings()
 	if guidance := missingCompilerGuidance(aggregate); guidance != "" {
@@ -97,15 +105,15 @@ func missingCompilerCheckFromAggregate(aggregate compilerAggregate) projectreadi
 	return check
 }
 
-func missingCompilerCheck(found, declared string) projectreadiness.Check {
+func missingCompilerCheck(found, declared, target string) projectreadiness.Check {
 	check := projectreadiness.Check{
 		State:           projectreadiness.Fail,
 		Code:            projectreadiness.GapTypescriptCompilerMissing,
-		ExpectedVersion: NewestSupportedTypescriptVersion(),
-		DeclaredVersion: declared,
+		ExpectedVersion: target,
+		DeclaredVersion: shownValue(declared),
 	}
 	if found != "" {
-		check.FoundVersion = found
+		check.FoundVersion = shownValue(found)
 	}
 	return check
 }

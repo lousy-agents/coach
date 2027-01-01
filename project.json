@@ -9,6 +9,7 @@
       "prefixes": [
         "pkg/domain",
         "pkg/semantics",
+        "pkg/noshow",
         "internal/gitpath"
       ]
     },
@@ -17,7 +18,8 @@
       "prefixes": [
         "pkg/usecases",
         "pkg/codesignal",
-        "internal/agentloop"
+        "internal/agentloop",
+        "internal/policyproposal"
       ]
     },
     {
@@ -44,7 +46,8 @@
         "cmd/coach-api",
         "cmd/coach-worker",
         "cmd/semantics-json",
-        "cmd/codesignal-report"
+        "cmd/codesignal-report",
+        "js/coach"
       ]
     },
     {
@@ -56,6 +59,7 @@
         "internal/agentworkflows",
         "internal/claudehooks",
         "internal/fakegithub",
+        "internal/npmpackages",
         "internal/sourcelayout",
         "internal/tstestutil",
         "internal/validationtasks",
@@ -98,6 +102,7 @@
       "prefixes": [
         "eval/internal/evalhistory",
         "eval/internal/evalcensus",
+        "eval/internal/evalfreshclone",
         "eval/internal/evalpatterns"
       ]
     },

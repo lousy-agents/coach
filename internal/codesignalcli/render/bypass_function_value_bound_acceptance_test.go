@@ -50,6 +50,20 @@ var _ = Describe("the first screen names the function-value calls a bounded Go l
 		}))
 	})
 
+	It("lists the calls through a function value ahead of the calls that hand one away, whichever the search found first", func() {
+		report := bounded(3)
+		passed := domain.Diagnostic{Code: domain.DiagLayerBypassFunctionValuePassedNotFollowed, Path: "p.go:1", Message: "a call that hands a function value to code outside the roots in app.p, reached from app.Handler"}
+		report.ProjectCoverage.Diagnostics = append([]domain.Diagnostic{passed}, report.ProjectCoverage.Diagnostics...)
+
+		Expect(coverageLines(report)).To(Equal([]string{
+			"project coverage: bounded; the project model is complete",
+			"  layer bypass: 3 calls through a function value that a handler reaches were not followed, so a bypass through them is not ruled out",
+			"  layer bypass: 1 call that hands a function value to code outside the roots, where the function can reach a sink, was not followed, so a bypass through it is not ruled out",
+			notFollowed(1), notFollowed(2), notFollowed(3),
+			"  and 1 more, listed under Project coverage below",
+		}))
+	})
+
 	It("prints no count of the rest when the calls are exactly three", func() {
 		Expect(coverageLines(bounded(3))).To(Equal([]string{
 			"project coverage: bounded; the project model is complete",

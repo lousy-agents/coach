@@ -1,0 +1,14 @@
+{
+  "description": "Inside a copy through a link, a link is matched as a file, as git's lstat has it, whatever it leads to (consensus panel round 8, Q19 point 1; review round 1, M5). shared/.gitignore holds the folder-only pattern lib/, which does not match the link lib -> ../real, so the agent file below it is found at shared/lib, where the walk meets the link, and at docs/lib, where the copy of shared at docs meets it.",
+  "min_spec_version": "0.4.0",
+  "requires": ["symlinks"],
+  "input": {"list_files": true},
+  "files": [
+    {"path": "shared/.gitignore", "content": "lib/\n"},
+    {"path": "real/CLAUDE.md", "content": "# Real\n"}
+  ],
+  "links": [
+    {"path": "shared/lib", "target": "../real"},
+    {"path": "docs", "target": "shared"}
+  ]
+}

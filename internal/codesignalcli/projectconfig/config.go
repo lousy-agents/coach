@@ -32,6 +32,10 @@ const (
 	// invocations from a config that is still well under
 	// MaxBytes.
 	MaxRoots = 256
+	// MaxTypeScriptTestPatterns and MaxTypeScriptTestPatternBytes bound the extra test patterns, which are compiled
+	// to regular expressions and matched against every TypeScript file of a repository.
+	MaxTypeScriptTestPatterns     = 256
+	MaxTypeScriptTestPatternBytes = 256
 )
 
 type Config struct {
@@ -44,6 +48,9 @@ type Config struct {
 	RequiredLayer    string            `json:"required_layer,omitempty"`
 
 	ExcludeTypeOnlyEdges bool `json:"exclude_type_only_edges,omitempty"`
+
+	// TypeScriptTestPatterns are test patterns in addition to the fixed TypeScript defaults (#970); they never replace them.
+	TypeScriptTestPatterns []string `json:"typescript_test_patterns,omitempty"`
 }
 
 type Layer struct {
@@ -78,6 +85,9 @@ func Parse(data []byte) (Config, error) {
 		return Config{}, err
 	}
 	if err := validateRoots(config.Roots); err != nil {
+		return Config{}, err
+	}
+	if err := validateTypeScriptTestPatterns(config.TypeScriptTestPatterns); err != nil {
 		return Config{}, err
 	}
 	seenLayerNames, err := validateLayers(config.Layers)

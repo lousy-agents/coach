@@ -1,0 +1,65 @@
+{
+  "schema_version": "1",
+  "language": [
+    "typescript"
+  ],
+  "fixture": "hand-written",
+  "sources": [
+    "Express 5 routing guide shapes: app.get(path, ...handlers), app.use(path, router), express.Router() (express ^5.1.0)",
+    "Prisma ORM Express REST example shape: import { PrismaClient } from \"@prisma/client\"; const prisma = new PrismaClient() (@prisma/client ^6.19.0)"
+  ],
+  "dependencies": "no node_modules, no vendored types: express and @prisma/client are declared in package.json and never installed, as in a fresh clone of a project that does not commit node_modules",
+  "policy": "project/.lousy-agents/coach.json: layers http, service, data; required_layer service",
+  "rows": [
+    {
+      "row_id": "inline-handler-direct-prisma",
+      "rule_id": "architecture.layer_bypass",
+      "expect": "fire",
+      "path": "src/index.ts",
+      "shape": "app.get(\"/users\", async (req, res) => prisma.user.findMany())",
+      "lines": [
+        13,
+        16
+      ]
+    },
+    {
+      "row_id": "middleware-first-direct-prisma",
+      "rule_id": "architecture.layer_bypass",
+      "expect": "fire",
+      "path": "src/index.ts",
+      "shape": "app.get(\"/feed\", requireAuth, async (req, res) => prisma.post.findMany())",
+      "lines": [
+        18,
+        21
+      ]
+    },
+    {
+      "row_id": "helper-outside-service",
+      "rule_id": "architecture.layer_bypass",
+      "expect": "known_miss",
+      "path": "src/drafts.ts",
+      "shape": "the /drafts handler reaches prisma through listDrafts, a helper the depth-1 search does not follow; the search reads as bounded"
+    },
+    {
+      "row_id": "through-service",
+      "rule_id": "architecture.layer_bypass",
+      "expect": "must_not_fire",
+      "path": "src/services/users.ts",
+      "shape": "the /people handler reaches prisma through the service layer"
+    },
+    {
+      "row_id": "router-same-file",
+      "rule_id": "architecture.layer_bypass",
+      "expect": "fire",
+      "path": "src/routes/posts.ts",
+      "shape": "const router = express.Router(); router.get(\"/:id\", async (req, res) => prisma.post.findUnique())"
+    },
+    {
+      "row_id": "router-from-another-file",
+      "rule_id": "architecture.layer_bypass",
+      "expect": "fire",
+      "path": "src/routes/admin.ts",
+      "shape": "adminRouter is created by express.Router() in src/routes/router.ts and registered on in src/routes/admin.ts"
+    }
+  ]
+}

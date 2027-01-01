@@ -1,0 +1,28 @@
+package handler
+
+import (
+	"database/sql"
+	"net/http"
+
+	"example.com/shapes/internal/service"
+)
+
+// ReadOne asks the service, which owns the rules.
+func ReadOne(w http.ResponseWriter, r *http.Request) {
+	_ = service.ReadOne(r.URL.Query().Get("id"))
+}
+
+// Prepare asks the service to prepare the statement.
+func Prepare(w http.ResponseWriter, r *http.Request) {
+	if _, err := service.Prepare(); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}
+
+// RunPrepared asks the service to run the statement.
+func RunPrepared(w http.ResponseWriter, r *http.Request) {
+	var stmt *sql.Stmt
+	if err := service.RunPrepared(stmt, r.URL.Query().Get("id")); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}

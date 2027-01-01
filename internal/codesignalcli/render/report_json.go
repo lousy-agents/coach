@@ -12,6 +12,7 @@ import (
 func ReportJSON(report *codesignal.Report) ([]byte, error) {
 	withCauses := *report
 	withCauses.IncompleteCauses = IncompleteCauses(report)
+	withCauses.Summary.FilesNotInScope = codesignal.NotInScopePathCount(report)
 	encoded, err := json.Marshal(withCauses)
 	if err != nil {
 		return nil, err

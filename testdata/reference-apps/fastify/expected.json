@@ -5,7 +5,23 @@
   "policy": ".lousy-agents/coach.json",
   "required_layer": "services",
   "measured_on_main": {
+    "sha": "2960327e8eb9fe8d4de7c3abab716adba26b1f02",
+    "project_coverage_complete": false,
+    "route_registrations": 7,
+    "route_registrations_searched": 0,
+    "signals": 0,
+    "exit_default": 0,
+    "exit_fail_on_incomplete_coverage": 0,
+    "strict_exception_line_printed": true,
+    "coverage_causes": {
+      "ts_reachability_framework_types_unavailable": 1,
+      "ts_reachability_no_route_sources": 1
+    },
+    "planted_bypass": "known miss: not reported"
+  },
+  "measured_before_1192": {
     "sha": "9ea6c36de5480a18867b1017d5c9c86efa136f0f",
+    "note": "Measured before #1192, #1226 and #1265 merged. History only: no spec reads this block.",
     "project_coverage_complete": true,
     "route_registrations": 5,
     "route_registrations_searched": 0,
@@ -14,15 +30,6 @@
     "exit_default": 0,
     "exit_fail_on_incomplete_coverage": 0,
     "planted_bypass": "known miss: not reported"
-  },
-  "expected_after_1265": {
-    "measured_on_main": false,
-    "source": "worker-1's measurement; replace with measured values when #1262 or #1265 merges second",
-    "project_coverage_complete": false,
-    "route_registrations": 7,
-    "route_registrations_searched": 0,
-    "exit_fail_on_incomplete_coverage": 0,
-    "strict_exception_line_printed": true
   },
   "expected_finding": {
     "rule_id": "architecture.layer_bypass",
@@ -49,8 +56,8 @@
     "anchors": "zero-width: the line fields above are informative only; the semantic_key is the comparable identity"
   },
   "known_miss": {
-    "measured_on": "main 9ea6c36d (committed tree 1ede01eb materialized with npm ci --ignore-scripts)",
-    "reason": "The receivers fastify (the plugin parameter typed FastifyInstance) and app (from Fastify()) are typed any on main, because the Fastify types are not in the snapshot the sidecar reads (it does not read node_modules). A registration on an any receiver is counted but never entered, so exportUsersHandler is never searched and the bypass is not reported. The two app.route({ ... }) declarations are not counted, because they take an options object rather than a path, so they are not registrations under the shorthand rule."
+    "measured_on": "main 2960327e, the committed tree materialized with only the repository's TypeScript compiler beside it",
+    "reason": "The receivers are typed any on main, because the Fastify types are not in the snapshot the sidecar reads. Coach skips every `node_modules` directory; the sidecar serves the committed `vendor/prisma-client` at a virtual `node_modules/@prisma/client` from its own `package.json`, so the sink resolves with or without an install, and the only installed package the measurement depends on is the TypeScript compiler. Coach names the cause with one `ts_reachability_framework_types_unavailable` diagnostic for fastify and one `ts_reachability_no_route_sources`, so coverage reads incomplete; the strict flag exits 0 for the unread handlers and prints a line saying so. The registrations are counted (7) and never entered, so exportUsersHandler is never searched and the bypass is not reported."
   },
   "expected_clean": [
     "GET /users/ (through services)",
@@ -59,5 +66,5 @@
     "GET /health (no data-layer call)",
     "GET /status and GET /version (app.route declarations, no data-layer call)"
   ],
-  "note": "The planted bypass is expected to be reported. On main it is a known miss (see known_miss). measured_on_main is the state of main 9ea6c36d; expected_after_1265 is the target after the next-release items and is not yet measured. README.md, 'Expected after #1192', gives the state after #1192."
+  "note": "The planted bypass is expected to be reported. On main it is a known miss (see known_miss). measured_on_main is the state of main 2960327e, after #1192, #1226 and #1265; measured_before_1192 is history. cmd/coach/reference_apps_acceptance_test.go holds each scan to measured_on_main, and fails when a key here is missing."
 }

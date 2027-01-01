@@ -1,0 +1,8 @@
+package repository
+
+import "database/sql"
+
+// Reload refreshes the cached rows.
+func Reload(db *sql.DB) {
+	db.Exec("DELETE FROM cache")
+}

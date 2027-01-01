@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -25,13 +24,6 @@ const (
 
 func AnalysisNodeMajorAllowed(major int) bool {
 	return major == 24 || major == 26
-}
-
-func hostNodeProbeEnv() []string {
-	return []string{
-		"PATH=" + os.Getenv("PATH"),
-		"HOME=" + os.Getenv("HOME"),
-	}
 }
 
 func mapHostNodeProbeError(path, probe string, exitErr, probeErr error) error {
@@ -63,7 +55,7 @@ var ResolveHostNode = func(ctx context.Context) (execPath, rawVersion string, er
 		return "", "", ErrHostNodeNotFound
 	}
 
-	data, exitErr, probeErr := subprocess.ProbeAt(ctx, hostNodeVersionProbeTimeout, maxHostNodeVersionProbeOutput, "", hostNodeProbeEnv(), path, "--version")
+	data, exitErr, probeErr := runNodeProbe(ctx, path, "--version")
 	if err := mapHostNodeProbeError(path, "--version", exitErr, probeErr); err != nil {
 		return "", "", err
 	}
@@ -77,7 +69,7 @@ var ResolveHostNode = func(ctx context.Context) (execPath, rawVersion string, er
 		return "", "", ErrHostNodeMajorDisallowed
 	}
 
-	execData, execExitErr, execProbeErr := subprocess.ProbeAt(ctx, hostNodeVersionProbeTimeout, maxHostNodeVersionProbeOutput, "", hostNodeProbeEnv(), path, "-p", "process.execPath")
+	execData, execExitErr, execProbeErr := runNodeProbe(ctx, path, "-p", "process.execPath")
 	if err := mapHostNodeProbeError(path, "process.execPath probe", execExitErr, execProbeErr); err != nil {
 		return "", "", err
 	}
