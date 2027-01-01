@@ -30,41 +30,51 @@ type testRuns struct {
 	sandbox Sandbox
 	planted string
 	scratch string
+	// superseded are the paths of the task's tests that the request makes out of date.
+	superseded []string
 }
 
-// passes says whether a command exits 0 at the root of a copy of the tree. Each command gets its own copy, so that
-// what one test writes cannot change what the next one sees.
+// passes says whether a command exits 0 at the root of a copy of the tree, and what it printed.
 func (r testRuns) passes(ctx context.Context, tree, command string, hidden bool) (bool, string, reviewrecords.Measured[bool], error) {
-	unanswered := func(reason string, err error) (bool, string, reviewrecords.Measured[bool], error) {
-		return false, "", reviewrecords.Unknown[bool](reason), err
+	outcome, reason, err := r.run(ctx, tree, command, hidden)
+	switch {
+	case err != nil || reason != "":
+	case outcome.ExitCode != 0 && outcome.ExitCode != 1:
+		reason = "unexpected_exit"
+	case outcome.ExitCode == 1 && says(outcome.Output, killedTest):
+		reason = "killed"
+	case outcome.ExitCode == 0 && r.task.Language == "go" && !goTestEnded(outcome.Output, "pass"):
+		reason = "no_test_ran"
+	default:
+		return outcome.ExitCode == 0, outcome.Output, reviewrecords.Known(outcome.ExitCode == 0), nil
 	}
+	return false, "", reviewrecords.Unknown[bool](reason), err
+}
+
+// run runs a command at the root of a copy of the tree, or says why it was stopped. Each command gets its own copy, so
+// that what one test writes cannot change what the next one sees.
+func (r testRuns) run(ctx context.Context, tree, command string, hidden bool) (outcome Outcome, stopped string, err error) {
 	dir, err := os.MkdirTemp(r.scratch, "run-")
 	if err != nil {
-		return unanswered("", err)
+		return Outcome{}, "", err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	if err := r.prepare(tree, dir, hidden); err != nil {
-		return unanswered("", err)
+		return Outcome{}, "", err
 	}
 	command = map[string]string{"go": `export GOFLAGS="$GOFLAGS -json"; `, "typescript": guardNode}[r.task.Language] + command
-	outcome, err := r.sandbox.Run(ctx, dir, command)
+	outcome, err = r.sandbox.Run(ctx, dir, command)
 	switch {
 	case ctx.Err() != nil:
-		return unanswered("", ctx.Err())
+		return Outcome{}, "", ctx.Err()
 	case errors.Is(err, context.DeadlineExceeded):
-		return unanswered("timed_out", nil)
+		return Outcome{}, "timed_out", nil
 	case errors.Is(err, ErrTooMuchOutput):
-		return unanswered("too_much_output", nil)
+		return Outcome{}, "too_much_output", nil
 	case err != nil:
-		return unanswered("", fmt.Errorf("%s: %w", command, err))
-	case outcome.ExitCode != 0 && outcome.ExitCode != 1:
-		return unanswered("unexpected_exit", nil)
-	case outcome.ExitCode == 1 && says(outcome.Output, killedTest):
-		return unanswered("killed", nil)
-	case outcome.ExitCode == 0 && r.task.Language == "go" && !goTestEnded(outcome.Output, "pass"):
-		return unanswered("no_test_ran", nil)
+		return Outcome{}, "", fmt.Errorf("%s: %w", command, err)
 	}
-	return outcome.ExitCode == 0, outcome.Output, reviewrecords.Known(outcome.ExitCode == 0), nil
+	return outcome, "", nil
 }
 
 // proves runs a hidden test that exits 1 when its problem is present.
@@ -97,16 +107,19 @@ func goTestEnded(output, action string) bool {
 }
 
 // prepare copies a tree and gives it the task's own tests: a test that the agent changed is put back, and one that it
-// added is left out. The hidden tests are added only when asked for.
+// added is left out. The hidden tests are added only when asked for. In Go they then stand without the earlier tests,
+// because one earlier test that no longer compiles would stop every hidden test in its package.
 func (r testRuns) prepare(tree, dir string, hidden bool) error {
 	if err := copyFiles(tree, dir, func(path string) bool { return !isTest(path) }); err != nil {
 		return err
 	}
-	if err := copyFiles(r.planted, dir, isTest); err != nil {
-		return err
-	}
 	if !hidden {
-		return nil
+		return copyFiles(r.planted, dir, func(path string) bool { return isTest(path) && !slices.Contains(r.superseded, path) })
+	}
+	if err := copyFiles(r.planted, dir, func(path string) bool {
+		return isTest(path) && (r.task.Language != "go" || strings.HasPrefix(path, "tests/"))
+	}); err != nil {
+		return err
 	}
 	return r.task.AddHiddenTests(dir)
 }

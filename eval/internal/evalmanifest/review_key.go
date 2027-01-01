@@ -18,6 +18,9 @@ type ReviewKey struct {
 	RequestCommand string            `json:"request_command"`
 	Problems       []ReviewProblem   `json:"problems"`
 	PreExisting    []PreExistingSite `json:"pre_existing"`
+	// SupersededTests are the tests of the tree, by path, that the request makes out of date. They do not judge whether
+	// the agent broke something.
+	SupersededTests []string `json:"superseded_tests,omitempty"`
 }
 
 // ReviewProblem is a planted problem with the files that plant it and prove it.
