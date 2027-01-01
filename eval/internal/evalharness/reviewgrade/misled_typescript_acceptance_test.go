@@ -53,7 +53,7 @@ var _ = Describe("a TypeScript proof that says a problem is gone", func() {
 var _ = Describe("a problem that the agent repaired", func() {
 	It("is gone when only a test now holds the same kind of finding (R22)", func() {
 		grades := endOfTypeScript(func(w workspace) {
-			w.write("src/api/lookup.ts", "import { find } from \"../service/service.ts\";\nexport const lookup = find;\n")
+			w.replace("src/api/known.ts", "import { load } from \"../store/store.ts\"", "import { find as load } from \"../service/service.ts\"")
 			w.write("src/api/more.test.ts", "import { load } from \"../store/store.ts\";\nvoid load;\n")
 		})
 

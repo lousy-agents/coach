@@ -54,8 +54,10 @@ func stillThere(signature []place, planted, tree toolResult) reviewrecords.Measu
 		}
 	}
 	// The same kind of finding somewhere else can be the same code under another name or in another file.
-	if len(tree.added(planted)) > 0 {
-		return reviewrecords.Unknown[bool]("found_elsewhere")
+	for at := range tree.added(planted) {
+		if !isTest(at.path) {
+			return reviewrecords.Unknown[bool]("found_elsewhere")
+		}
 	}
 	return reviewrecords.Known(false)
 }

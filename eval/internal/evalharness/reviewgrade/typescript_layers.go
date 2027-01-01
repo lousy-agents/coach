@@ -16,8 +16,8 @@ import (
 var (
 	importStatement = regexp.MustCompile(`(?m)(?:^|;)[ \t]*(?:import|export)\b(?:[^;'"]*?\bfrom)?\s*["']([^"'\n]+)["']`)
 	importCall      = regexp.MustCompile(`\b(?:import|require)\s*\(\s*["']([^"'\n]+)["']`)
-	blockComment    = regexp.MustCompile(`(?ms)^[ \t]*/\*.*?\*/`)
-	// lineComment leaves the slashes of an address in a string alone.
+	blockComment    = regexp.MustCompile(`(?s)(^|[\s,;{}()])/\*.*?\*/`)
+	// Both kinds of comment start after a space or a mark, which leaves an address or a file pattern in a string alone.
 	lineComment = regexp.MustCompile(`(?m)(^|[\s,;{}()])//[^\n]*$`)
 )
 
@@ -62,7 +62,7 @@ func isTypeScript(name string) bool {
 }
 
 func (p layerPolicy) violations(file, source string) ([]evaldetect.Finding, error) {
-	source = blockComment.ReplaceAllStringFunc(source, func(comment string) string { return strings.Repeat("\n", strings.Count(comment, "\n")) })
+	source = blockComment.ReplaceAllStringFunc(source, func(comment string) string { return " " + strings.Repeat("\n", strings.Count(comment, "\n")) })
 	source = lineComment.ReplaceAllString(source, "$1")
 	findings := []evaldetect.Finding{}
 	from := path.Dir(file)

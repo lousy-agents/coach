@@ -36,6 +36,8 @@ type setup struct {
 	atOnce int
 	// protocol is the SHA-256 of the protocol that the matching rules are from.
 	protocol string
+	// image is the one given in place of those of the tasks, if any.
+	image string
 }
 
 // CheckCommand is `coach-eval review-check`: it grades known trees of every task and prints "ok <task>", or
@@ -76,6 +78,9 @@ func GradeCommand(args []string, stdout, stderr io.Writer) int {
 	flags.StringVar(&store.TermsFile, "private-terms", "", "a file with private terms, one per line, outside any repository")
 	again := flags.Bool("again", false, "grade the records that have grades as well")
 	made, err := parse(flags, args, stderr)
+	if err == nil && made.image != "" && !namedByContent.MatchString(made.image) {
+		err = fmt.Errorf("--image %s has to be named by its content, as in sha256:<hash> or <name>@sha256:<hash>", made.image)
+	}
 	records := []string{}
 	if err == nil {
 		records, err = rawRecords(store)
@@ -142,7 +147,7 @@ func parse(flags *flag.FlagSet, args []string, stderr io.Writer) (setup, error) 
 	if err := flags.Parse(args); err != nil {
 		return setup{}, err
 	}
-	rules, hash, err := matchingRules(*protocol)
+	rules, keys, hash, err := readProtocol(*protocol)
 	if err != nil {
 		return setup{}, err
 	}
@@ -153,6 +158,13 @@ func parse(flags *flag.FlagSet, args []string, stderr io.Writer) (setup, error) 
 	if len(loaded) == 0 {
 		return setup{}, fmt.Errorf("there is no task under %s/<language>/", *tasks)
 	}
+	hashes, err := reviewtasks.HashSet(loaded)
+	if err != nil {
+		return setup{}, err
+	}
+	if keys != "" && keys != hashes.Keys {
+		return setup{}, fmt.Errorf("the answer keys are not those of the protocol's keys_sha256")
+	}
 	gocognit, err := evaldetect.ResolveGocognit(*module, nil)
 	if err != nil {
 		return setup{}, err
@@ -160,25 +172,31 @@ func parse(flags *flag.FlagSet, args []string, stderr io.Writer) (setup, error) 
 	grader := Grader{Rules: rules, Gocognit: gocognit, SandboxFor: func(task reviewtasks.Task) Sandbox {
 		return Docker{Image: cmp.Or(*image, task.Image)}
 	}}
-	return setup{tasks: loaded, grader: grader, atOnce: max(1, *atOnce), protocol: hash}, nil
+	return setup{tasks: loaded, grader: grader, atOnce: max(1, *atOnce), protocol: hash, image: *image}, nil
 }
 
-func matchingRules(protocol string) (rules findingmatch.Rules, hash string, err error) {
+// readProtocol gives the matching rules, the hash of the answer keys, which a draft does not have, and the file's own hash.
+func readProtocol(protocol string) (rules findingmatch.Rules, keys, hash string, err error) {
 	data, err := os.ReadFile(protocol)
 	if err != nil {
-		return rules, "", fmt.Errorf("the protocol: %w", err)
+		return rules, "", "", fmt.Errorf("the protocol: %w", err)
 	}
 	var file struct {
 		Matching findingmatch.Rules `json:"matching"`
+		Seeds    struct {
+			Keys string `json:"keys_sha256"`
+		} `json:"seeds"`
 	}
 	if err := json.Unmarshal(data, &file); err != nil {
-		return rules, "", fmt.Errorf("the protocol: %w", err)
+		return rules, "", "", fmt.Errorf("the protocol: %w", err)
 	}
 	if len(file.Matching.AcceptedCategories) == 0 || len(file.Matching.CoachRuleCategory) == 0 {
-		return rules, "", fmt.Errorf("%s has no matching rules", protocol)
+		return rules, "", "", fmt.Errorf("%s has no matching rules", protocol)
 	}
-	return file.Matching, reviewrecords.SHA256(data), nil
+	return file.Matching, file.Seeds.Keys, reviewrecords.SHA256(data), nil
 }
+
+var namedByContent = regexp.MustCompile(`^(\S+@)?sha256:[0-9a-f]{64}$`)
 
 var notRawRecord = regexp.MustCompile(`\.(grades\.\d+(\.held)?|held)\.json$`)
 

@@ -9,7 +9,7 @@ import (
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrecords"
 )
 
-// MatcherErrors is the file that the analysis reads. An arm is left out when one of its shares has nothing to divide by.
+// MatcherErrors is the file that the analysis reads. An arm is left out when a share was not measured.
 type MatcherErrors struct {
 	// Labelled counts the findings that both labellers answered, and Disagreed those of them on which they differ.
 	Labelled  int                 `json:"labelled"`
@@ -29,7 +29,8 @@ type ArmError struct {
 type armCounts struct {
 	labelledMatched, wrong      int
 	labelledUnmatched, recalled int
-	unmatched, missedProblems   int
+	matched, unmatched          int
+	missedProblems              int
 }
 
 // Compare compares the two labellers' answers with the grades. answers holds the text of all batches of each labeller.
@@ -40,25 +41,30 @@ func Compare(key SampleKey, records []reviewrecords.Record, grades []reviewrecor
 			byRecord[graded.Record] = graded
 		}
 	}
-	armOf := map[string]string{}
-	counts := map[string]*armCounts{}
+	byName := map[string]reviewrecords.Record{}
 	for _, record := range records {
-		arm, single := arms[record.Step]
-		if !single {
-			continue
+		byName[record.Name()] = record
+	}
+	counts := map[string]*armCounts{}
+	for _, name := range key.Records {
+		record, there := byName[name]
+		graded, hasGrades := byRecord[name]
+		if !there || !hasGrades {
+			return MatcherErrors{}, fmt.Errorf("record %s, which could be drawn from, is not there or has no grades", name)
 		}
-		armOf[record.Name()] = arm
+		arm := arms[record.Step]
 		if counts[arm] == nil {
 			counts[arm] = &armCounts{}
 		}
-		counts[arm].addAll(byRecord[record.Name()])
+		counts[arm].addAll(record, graded)
 	}
 	result := MatcherErrors{Arms: map[string]ArmError{}}
 	first, second := readAnswers(answers[0]), readAnswers(answers[1])
 	for _, drawn := range key.Findings {
 		graded, there := byRecord[drawn.Record]
 		i := slices.IndexFunc(graded.Findings, func(mark reviewrecords.FindingMark) bool { return mark.Position == drawn.Position })
-		if !there || i < 0 || counts[armOf[drawn.Record]] == nil {
+		count := counts[arms[byName[drawn.Record].Step]]
+		if !there || i < 0 || count == nil {
 			return MatcherErrors{}, fmt.Errorf("finding %d of record %s has no grade", drawn.Position, drawn.Record)
 		}
 		one, answeredOne := first.on(drawn.ID, graded)
@@ -71,26 +77,30 @@ func Compare(key SampleKey, records []reviewrecords.Record, grades []reviewrecor
 			result.Disagreed++
 			continue
 		}
-		counts[armOf[drawn.Record]].addLabel(graded, graded.Findings[i], one)
+		count.addLabel(graded, graded.Findings[i], one)
 	}
 	for arm, count := range counts {
-		if count.labelledMatched > 0 && count.labelledUnmatched > 0 && count.missedProblems > 0 {
-			result.Arms[arm] = count.shares()
+		if shares, measured := count.shares(); measured {
+			result.Arms[arm] = shares
 		}
 	}
 	return result, nil
 }
 
-// addAll counts a whole record. One of a task without planted problems cannot hold a missed match.
-func (c *armCounts) addAll(graded reviewrecords.Grades) {
+// addAll counts a whole record.
+func (c *armCounts) addAll(record reviewrecords.Record, graded reviewrecords.Grades) {
 	for _, problem := range graded.Problems {
 		if !matched(graded, problem.ID) {
 			c.missedProblems++
 		}
 	}
 	for _, mark := range graded.Findings {
-		if mark.Problem == nil && len(graded.Problems) > 0 {
+		switch {
+		case repeats(record, mark.Position-1):
+		case mark.Problem == nil:
 			c.unmatched++
+		default:
+			c.matched++
 		}
 	}
 }
@@ -109,12 +119,22 @@ func (c *armCounts) addLabel(graded reviewrecords.Grades, mark reviewrecords.Fin
 	}
 }
 
-func (c *armCounts) shares() ArmError {
-	scaled := float64(c.recalled) * float64(c.unmatched) / float64(c.labelledUnmatched)
-	return ArmError{
-		WrongMatch:  float64(c.wrong) / float64(c.labelledMatched),
-		MissedMatch: min(1, scaled/float64(c.missedProblems)),
+// shares is false when findings that could be wrong exist and none of them was labelled. Where there are none, the
+// matcher made no such error.
+func (c *armCounts) shares() (ArmError, bool) {
+	canMiss := c.unmatched > 0 && c.missedProblems > 0
+	if c.matched > 0 && c.labelledMatched == 0 || canMiss && c.labelledUnmatched == 0 {
+		return ArmError{}, false
 	}
+	var shares ArmError
+	if c.matched > 0 {
+		shares.WrongMatch = float64(c.wrong) / float64(c.labelledMatched)
+	}
+	if canMiss {
+		scaled := float64(c.recalled) * float64(c.unmatched) / float64(c.labelledUnmatched)
+		shares.MissedMatch = min(1, scaled/float64(c.missedProblems))
+	}
+	return shares, true
 }
 
 func matched(graded reviewrecords.Grades, problem string) bool {
