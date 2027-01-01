@@ -24,6 +24,9 @@ var brokenTest = []string{
 // killedTest are the words with which Go and Node say that the test's process was killed, as it is without memory.
 var killedTest = []string{"signal: killed", "SIGKILL"}
 
+// fullDisk is how Go and Node say that they could not write.
+var fullDisk = []string{"no space left on device", "ENOSPC"}
+
 // testRuns runs a task's tests on trees of one record.
 type testRuns struct {
 	task    reviewtasks.Task
@@ -43,6 +46,8 @@ func (r testRuns) passes(ctx context.Context, tree, command string, hidden bool)
 		reason = "unexpected_exit"
 	case outcome.ExitCode == 1 && says(outcome.Output, killedTest):
 		reason = "killed"
+	case outcome.ExitCode == 1 && says(outcome.Output, fullDisk):
+		reason = "no_space"
 	case outcome.ExitCode == 0 && r.task.Language == "go" && !goTestEnded(outcome.Output, "pass"):
 		reason = "no_test_ran"
 	default:
