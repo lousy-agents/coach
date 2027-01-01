@@ -12,6 +12,7 @@ import (
 	"github.com/lousy-agents/coach/eval/internal/evalfreshclone"
 	"github.com/lousy-agents/coach/eval/internal/evalharness"
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewanalysis/studyreport"
+	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewscan"
 	"github.com/lousy-agents/coach/eval/internal/evalhistory"
 )
 
@@ -46,6 +47,7 @@ var commands = map[string]func(args []string, stdout, stderr io.Writer) int{
 	"review-report":      studyreport.RunPage,
 	"review-chart":       studyreport.RunChart,
 	"review-raw-hash":    studyreport.RunRawHash,
+	"review-scan":        reviewscan.Run,
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
