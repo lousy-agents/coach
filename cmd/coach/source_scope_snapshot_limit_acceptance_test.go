@@ -130,11 +130,12 @@ var _ = Describe("coach codesignal counts the disk that small files and director
 		commit := gitInput(repo, "", "rev-parse", "HEAD")
 		commitCopies(repo, func(i int) string { return fmt.Sprintf("160000 commit %s\t%04d\n", commit, i) })
 	}
-	// 14 names of one 40 MiB file, which is past what is held in memory and so is written as it is read.
-	largeFiles := func(repo string) {
+	// names of one 40 MiB file, which is past what is held in memory and so is written as it is read. No reader of
+	// a JSON file takes more than 32 MiB of it.
+	largeFiles := func(repo string, names int) {
 		commitRepeatedAsset(repo, 40<<20, 1)
 		oid := gitInput(repo, "", "rev-parse", "HEAD:assets/blob-00.bin")
-		for i := range 14 {
+		for i := range names {
 			runGitInRepo(repo, "update-index", "--add", "--cacheinfo", fmt.Sprintf("100644,%s,data/%02d.json", oid, i))
 		}
 		runGitInRepo(repo, "commit", "-q", "-m", "large data")
@@ -149,8 +150,14 @@ var _ = Describe("coach codesignal counts the disk that small files and director
 		},
 		Entry("many symbolic links", symlinks),
 		Entry("many submodules", submodules),
-		Entry("files it reads that are too large to hold in memory", largeFiles),
+		Entry("files it reads that are too large to hold in memory", func(repo string) { largeFiles(repo, 17) }),
 	)
+
+	It("keeps of a large JSON file only as much as shows that it is too large to read", func() {
+		stderr, exitCode := scan(func(repo string) { largeFiles(repo, 14) })
+
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+	})
 
 	It("scans a repository with that many empty files that it reads, which take no block", func() {
 		stderr, exitCode := scan(func(repo string) {
