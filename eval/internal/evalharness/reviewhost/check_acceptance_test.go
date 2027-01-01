@@ -298,6 +298,34 @@ var _ = Describe("The start command", func() {
 		Expect(c.dryRuns).To(BeZero(), "the full task would take the processor from it")
 	})
 
+	It("with --fresh needs the open pull request again, although the earlier run was released (R29)", func() {
+		c := newComputer()
+		c.pulls = `[]`
+		Expect(os.MkdirAll(filepath.Join(c.home, "state"), 0o700)).To(Succeed())
+		c.writeHome(filepath.Join("state", "state.json"), `{"frozen": {"sha256": "x", "commit": "y"}}`, 0o600)
+		begun := 0
+		c.host.Begin = func(context.Context, reviewhost.Ready) error { begun++; return nil }
+		Expect(c.host.Start(context.Background(), true)).To(Equal(2))
+		Expect(begun).To(BeZero())
+		Expect(c.host.Start(context.Background(), false)).To(Equal(0), "a run that is released does not need it")
+	})
+
+	It("with --fresh is refused when the earlier run left too few trials, and a plain start goes on (R24)", func() {
+		c := newComputer()
+		Expect(os.MkdirAll(filepath.Join(c.home, "state"), 0o700)).To(Succeed())
+		permission, err := reviewhost.LoadPermission(context.Background(), c.checkout.dir, noon)
+		Expect(err).NotTo(HaveOccurred())
+		state, err := json.Marshal(map[string]any{"permission": permission, "blocks": map[string]any{
+			"pilot": map[string]any{"go-p1": []any{map[string]any{"outcome": "finished", "trials": 270}}},
+		}})
+		Expect(err).NotTo(HaveOccurred())
+		c.writeHome(filepath.Join("state", "state.json"), string(state), 0o600)
+		c.host.Begin = func(context.Context, reviewhost.Ready) error { return nil }
+		Expect(c.host.Start(context.Background(), true)).To(Equal(2))
+		Expect(c.said).To(gbytes.Say("FAIL  Protocol draft .*10 trials"))
+		Expect(c.host.Start(context.Background(), false)).To(Equal(0))
+	})
+
 	It("with --fresh puts the earlier run aside and deletes nothing of it (R29)", func() {
 		c := newComputer()
 		Expect(os.MkdirAll(filepath.Join(c.home, "records", "pilot"), 0o700)).To(Succeed())

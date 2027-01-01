@@ -19,6 +19,7 @@ import (
 	"github.com/onsi/gomega/gbytes"
 
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewhost"
+	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrecords"
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrun"
 )
 
@@ -660,6 +661,58 @@ var _ = Describe("The owner's totals", func() {
 		Expect(s.runner.Start(context.Background())).To(Succeed())
 		Expect(s.started).To(HaveLen(2))
 		Expect(s.most).To(Equal(1))
+	})
+
+	DescribeTable("count a process that was cut off with the tokens that were seen, and one call more up to its cap (R24)", func(seen, counted int64) {
+		s := newStudy()
+		s.runner.PilotOnly = true
+		s.runner.Permission.Caps.TokensPerRun = 1_000_000
+		s.runner.RunBlock = func(_ context.Context, settings reviewrun.Settings, block reviewrun.Block, _ func(reviewrun.Limits), keep reviewhost.Keep) error {
+			record := authorRecord(settings, block, s.now())
+			none := reviewrecords.Known[int64](0)
+			process := &record.Processes[0]
+			process.Usage = nil
+			process.Calls = []reviewrecords.Call{{At: process.StartedAt, Model: "claude-opus-5-6", Agent: "main", Tokens: reviewrecords.Tokens{
+				UncachedInput: none, CacheWrite: none, CacheWrite1h: none, CacheRead: reviewrecords.Known(seen), Output: none,
+			}}}
+			return keep(record)
+		}
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		state, err := os.ReadFile(filepath.Join(s.home, "state", "state.json"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(state)).To(ContainSubstring(fmt.Sprintf(`"tokens": %d`, counted)))
+	},
+		Entry("early", int64(100_000), int64(350_000)),
+		Entry("just before its cap", int64(900_000), int64(1_000_000)),
+		Entry("by the call that passed its cap", int64(1_100_000), int64(1_100_000)),
+	)
+
+	It("keep the used hours of blocks that overlap, for a runner that dies between them (R24)", func() {
+		s := newStudy()
+		s.draft["parallel_runs"] = 2
+		s.runner.Draft, s.runner.PilotOnly = s.parse(), true
+		first, second := make(chan struct{}), make(chan struct{})
+		var saved struct {
+			ActiveSeconds float64 `json:"active_seconds"`
+		}
+		s.runner.RunBlock = func(_ context.Context, _ reviewrun.Settings, block reviewrun.Block, _ func(reviewrun.Limits), _ reviewhost.Keep) error {
+			if block.Task.ID == "go-p1" {
+				<-second
+				Expect(s.sleep(context.Background(), time.Hour)).To(Succeed())
+				close(first)
+				return nil
+			}
+			close(second)
+			<-first
+			Eventually(func() float64 {
+				data, err := os.ReadFile(filepath.Join(s.home, "state", "state.json"))
+				Expect(err).NotTo(HaveOccurred())
+				Expect(json.Unmarshal(data, &saved)).To(Succeed())
+				return saved.ActiveSeconds
+			}).Should(BeNumerically(">=", 3600), "what a crash now would leave")
+			return nil
+		}
+		Expect(s.runner.Start(context.Background())).To(Succeed())
 	})
 
 	It("still count what an earlier run used that --fresh put aside (R24)", func() {
