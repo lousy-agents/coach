@@ -45,6 +45,7 @@ var commands = map[string]func(args []string, stdout, stderr io.Writer) int{
 	"patterns":              patterns,
 	"review-host-check":     reviewhost.CheckCommand,
 	"review-pins":           reviewhost.PinsCommand,
+	"review-image":          reviewhost.ImageCommand,
 	"review-start":          reviewhost.StartCommand,
 	"review-check":          reviewgrade.CheckCommand,
 	"review-grade":          reviewgrade.GradeCommand,
