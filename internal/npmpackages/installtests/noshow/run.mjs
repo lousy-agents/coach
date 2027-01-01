@@ -54,7 +54,7 @@ function expectScan({ program, status, stdout, stderr, message }, place) {
 		throw new Error(`${program} ended with ${status}: ${stderr}`);
 	}
 	const { schema_version: schema, report } = JSON.parse(stdout);
-	if (schema !== "1" || !report.findings.some((finding) => finding.Path === "CLAUDE.md")) {
+	if (schema !== "1" || !report.findings.some((finding) => finding.path === "CLAUDE.md")) {
 		throw new Error(`the scan did not find the missing import of CLAUDE.md: ${stdout}`);
 	}
 	if (stdout.includes(canary)) {
@@ -115,7 +115,7 @@ function cases({ pnpm, bun }) {
 		]),
 		installs("Yarn 1: install", [...yarn(1), "add"]),
 		installs("Yarn 4: node_modules", [...yarn(4), "add"], node, yarnProject("nodeLinker: node-modules\n")),
-		installs("Yarn 4: Plug'n'Play", [...yarn(4), "add"], [...yarn(4), "node"], yarnProject("nodeLinker: pnp\n")),
+		installs("Yarn 4: Plug'n'Play", [...yarn(4), "add"], [...yarn(4), "node"], yarnProject("nodeLinker: pnp\npnpEnableEsmLoader: true\n")),
 		...(pnpm ? [installs("pnpm: install", [...pnpmCommand, "add"]), leavesOutOptional("pnpm: --no-optional", [...pnpmCommand, "add", "--no-optional"])] : []),
 		...(bun ? [installs("Bun: install", [bun, "add"])] : []),
 	];
