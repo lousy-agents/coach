@@ -24,6 +24,14 @@ function installedManifest(dependency) {
 	}
 }
 
+function versionIn(manifest, dependency) {
+	try {
+		return require(manifest).version;
+	} catch {
+		return refuse("NOSHOW_SCAN_DAMAGED_PACKAGE", `${manifest} cannot be read. Delete ${dependency} and install again.`);
+	}
+}
+
 function binaryPath() {
 	const target = `${process.platform}-${process.arch}`;
 	const dependency = `${name}-${target}`;
@@ -39,7 +47,7 @@ function binaryPath() {
 				"undo that and install again. That also helps if node_modules came from another operating system or CPU.",
 		);
 	}
-	const installed = require(manifest).version;
+	const installed = versionIn(manifest, dependency);
 	if (installed !== version) {
 		refuse("NOSHOW_SCAN_VERSION_MISMATCH", `${dependency} is version ${installed}, not ${version}. Install again.`);
 	}
