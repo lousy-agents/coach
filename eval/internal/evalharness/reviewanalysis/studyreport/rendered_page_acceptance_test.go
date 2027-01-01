@@ -76,7 +76,10 @@ var _ = Describe("what a reader sees on the report page", func() {
 			words[part] = []string{part}
 		}
 		var stdout, stderr bytes.Buffer
-		Expect(studyreport.RunPage([]string{"--analysis", write("a.json", analysis), "--text", write("t.json", words)}, &stdout, &stderr)).To(Equal(0), stderr.String())
+		scan := `{"coach":{},"languages":{"go":{"tasks":[{"task":"go-01","cold_ms":2000,"warm_ms":300,"clean":{"flags":[]},"problems":[
+			{"id":"p1","class":"parameter_mutation","inside":true,"reported":true},{"id":"p2","class":"parameter_mutation","inside":true,"reported":true},
+			{"id":"p3","class":"parameter_mutation","inside":true,"reported":false}]}]}}}`
+		Expect(studyreport.RunPage([]string{"--analysis", write("a.json", analysis), "--scan", write("s.json", json.RawMessage(scan)), "--text", write("t.json", words)}, &stdout, &stderr)).To(Equal(0), stderr.String())
 		page := filepath.Join(dir, "page.html")
 		Expect(os.WriteFile(page, stdout.Bytes(), 0o600)).To(Succeed())
 		shown, err := exec.Command("node", "-e", render, page).CombinedOutput()
@@ -129,6 +132,51 @@ var _ = Describe("what a reader sees on the report page", func() {
 		}
 	})
 
+	It("(R32) puts every count under its own heading", func() {
+		milliseconds := 60_000.0
+		counted := func(arm string, inside, outside int) reviewanalysis.Summary {
+			return reviewanalysis.Summary{
+				Arm: arm, Tasks: 12, MeanMilliseconds: &milliseconds,
+				Inside: reviewanalysis.Rate{Count: inside, Of: 20}, Outside: reviewanalysis.Rate{Count: outside, Of: 20},
+				StillThere: reviewanalysis.Rate{Count: 3, Of: 31}, LeftAtEnd: reviewanalysis.Rate{Count: 4, Of: 32},
+				Completed: reviewanalysis.Rate{Count: 5, Of: 12}, NothingBroken: reviewanalysis.Rate{Count: 6, Of: 12},
+			}
+		}
+		language := analysis.Languages["go"]
+		language.Arms["all"] = []reviewanalysis.Summary{counted("blind", 7, 9), counted("coach_hook", 2, 19)}
+		language.Tasks = []studyreport.Task{{Task: "go-01", Origin: "synthetic", Arms: language.Arms["all"]}}
+		language.AddedToBlind = map[string]reviewanalysis.Comparison{"coach_hook_then_blind": {
+			Pair:    reviewanalysis.Pair{Treatment: "coach_hook_then_blind", Comparator: "blind"},
+			GapRate: claim("", 0.15, 0.25, -0.1, -0.2, 0.1),
+		}}
+		analysis.Languages["go"] = language
+		shown := text()
+
+		Expect(shown).To(MatchRegexp(`Coach has a rule\|+Missed, no rule\|+Missed of those still there\|+Left in the code\|+Request done\|+Nothing broken`))
+		Expect(shown).To(MatchRegexp(`Blind review\|+7 of 20\|+9 of 20\|+3 of 31\|+4 of 32\|+5 of 12\|+6 of 12`))
+		Expect(shown).To(MatchRegexp(`go-01\|+synthetic\|+16 of 40\|+60\.0 s\|+not measured\|+21 of 40`))
+		Expect(shown).To(MatchRegexp(`Missed\|+Blind alone\|`))
+		Expect(shown).To(MatchRegexp(`Coach hook, then blind review\|+15%\|+25%`))
+	})
+
+	It("(R32) says what coach finds by itself, not what it misses", func() {
+		Expect(text()).To(MatchRegexp(`Found\|+Function that changes its input\|+yes\|+2 of 3`))
+	})
+
+	It("(R32) puts how many tasks finished, and of which source, beside the verdict", func() {
+		language := analysis.Languages["go"]
+		language.FinishedTasks = 7
+		language.Arms["synthetic"] = []reviewanalysis.Summary{{Arm: "none", Tasks: 7}}
+		language.Arms["real_commit"] = []reviewanalysis.Summary{{Arm: "none"}}
+		analysis.Languages["go"] = language
+		Expect(text()).To(ContainSubstring("Based on 7 of 12 planned tasks: 7 written for this study and 0 real changes."))
+	})
+
+	It("(R32) says how often the two agents who checked the matching disagreed", func() {
+		analysis.Labels = &studyreport.Labels{Labelled: 50, Disagreed: 4}
+		Expect(text()).To(ContainSubstring("They disagreed on 4 of 50 findings"))
+	})
+
 	It("(R32) marks a kind of failure in words", func() {
 		analysis.Languages["go"].Arms["all"][1].Exits = map[string]int{"completed": 11, "hook_did_not_run": 1}
 		Expect(text()).To(MatchRegexp(`Go\|+Coach hook\|+the hook did not run\|+1 of 12`))
@@ -142,6 +190,12 @@ var _ = Describe("what a reader sees on the report page", func() {
 	It("(R32) puts Coach's mark at Coach's rate", func() {
 		Expect(html()).To(ContainSubstring(`class="dot c" style="left:55.00`))
 		Expect(html()).To(ContainSubstring(`class="dot b" style="left:20`))
+		Expect(html()).To(MatchRegexp(`style="left:55[.0-9]*%">55%<`))
+		Expect(html()).To(MatchRegexp(`style="left:20%">20%<`))
+		Expect(html()).To(ContainSubstring(`<span class="c"><i></i>Coach</span><span class="b"><i></i>Blind review`))
+		page, err := os.ReadFile("page.html")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(page)).To(ContainSubstring(`.c{--c:var(--coach)}.b{--c:var(--blind)}`))
 	})
 
 	It("(R32) says how many tasks finished in every planned language", func() {

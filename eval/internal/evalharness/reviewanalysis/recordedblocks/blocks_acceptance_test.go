@@ -22,7 +22,9 @@ func plan() recordedblocks.Plan {
 		Phase: "confirmatory", Arms: allArms, ProtocolSHA256: protocolHash,
 		Tasks: map[string]map[string]string{"go": {"go-001": hashA, "go-002": hashA}},
 		Pins: recordedblocks.Pins{
-			Coach:            reviewrecords.CoachBuild{Version: "v0.18.0", Commit: strings.Repeat("9", 40), BinarySHA256: hashA},
+			Coach: recordedblocks.CoachPin{
+				Version: "v0.18.0", Commit: strings.Repeat("9", 40), BinarySHA256: map[string]string{"amd64": protocolHash, "arm64": hashA},
+			},
 			HookScriptSHA256: hashA, TypeScript: "7.0.2", CLIVersion: "1", Model: "m", Effort: "high", GeneratorVersion: "1",
 			Images: map[string]string{"go": hashA}, Prompts: map[string]string{"act": hashA},
 		},
@@ -176,6 +178,32 @@ var _ = Describe("reading the raw records into arms", func() {
 		Expect(result.Problems[0].NamedByPlace).To(BeFalse())
 	})
 
+	It("(R31) counts a hook that ran, but not as often as expected, with its measured cost", func() {
+		block := blockOf("go-001")
+		*block["author_with_hook"].record.Processes[0].ExpectedHookRuns = 2
+		result := arm(block, "coach_hook")
+
+		Expect(result.Exit).To(Equal("completed"))
+		Expect(result.Milliseconds).To(HaveValue(Equal(60_000.0)))
+	})
+
+	It("(R31) does not measure a hook that is recorded as starting after its session ended", func() {
+		block := blockOf("go-001")
+		block["author_with_hook"].record.Processes[0].CoachRuns[0].StartedAt = began.Add(170 * time.Second)
+
+		Expect(arm(block, "coach_hook").Milliseconds).To(BeNil())
+		Expect(arm(block, "coach_hook").Tokens).To(BeNil())
+	})
+
+	It("(R31) credits the right kind of problem from any finding, not only the last", func() {
+		block := blockOf("go-001")
+		both := block["blind"]
+		both.grades = gradesOf(named{"p2", true}, named{"p2", false})
+		block["blind"] = both
+
+		Expect(arm(block, "blind").Problems[1].NamedByCategory).To(BeTrue())
+	})
+
 	It("(R31) accepts the planted problems in any order", func() {
 		block := blockOf("go-001")
 		problems := block["blind"].grades.Problems
@@ -268,6 +296,9 @@ var _ = Describe("which blocks count", func() {
 			each.record.Exit.Reason = "harness_error"
 			block["blind"] = each
 		}, "blind", "harness_error"),
+		Entry("a hook that ran where none should be", func(block map[string]graded) {
+			block["blind"].record.Processes[1].CoachRuns = []reviewrecords.CoachRun{{Trigger: "hook", StartedAt: began, DurationMS: count(1), ExitCode: count(0)}}
+		}, "blind", "unexpected_hook"),
 		Entry("a step without a record", func(block map[string]graded) { delete(block, "coach_tool") }, "coach_tool", "no_record"),
 	)
 
@@ -386,7 +417,11 @@ var _ = Describe("what the analysis refuses", func() {
 		Entry("no posted hash of the raw records", func(plan *recordedblocks.Plan) { plan.RawPosted = nil }, "raw records"),
 		Entry("a hash of the raw records that was posted before the last run ended", func(plan *recordedblocks.Plan) {
 			plan.RawPosted.CreatedAt = began.Add(59 * time.Minute)
+			plan.RawPosted.UpdatedAt = plan.RawPosted.CreatedAt
 		}, "before the last run ended"),
+		Entry("a comment on the raw records that was changed later", func(plan *recordedblocks.Plan) {
+			plan.RawPosted.UpdatedAt = plan.RawPosted.CreatedAt.Add(time.Second)
+		}, "changed"),
 		Entry("a comment on the raw records without an address", func(plan *recordedblocks.Plan) { plan.RawPosted.URL = "" }, "url, created_at"),
 		Entry("no posted protocol", func(plan *recordedblocks.Plan) { plan.Posted = nil }, "no comment"),
 		Entry("a trial before the post", func(plan *recordedblocks.Plan) {
@@ -427,6 +462,8 @@ var _ = Describe("what the analysis refuses", func() {
 		Entry("the generator", func(versions *reviewrecords.Versions) { versions.GeneratorVersion = "2" }),
 		Entry("the image", func(versions *reviewrecords.Versions) { versions.ImageSHA256 = protocolHash }),
 		Entry("a prompt", func(versions *reviewrecords.Versions) { versions.Prompts = map[string]string{"act": protocolHash} }),
+		Entry("coach's binary", func(versions *reviewrecords.Versions) { versions.Coach.BinarySHA256 = strings.Repeat("b", 64) }),
+		Entry("no prompt at all", func(versions *reviewrecords.Versions) { versions.Prompts = map[string]string{} }),
 		Entry("a prompt that the protocol does not have", func(versions *reviewrecords.Versions) { versions.Prompts = map[string]string{"other": hashA} }),
 	)
 

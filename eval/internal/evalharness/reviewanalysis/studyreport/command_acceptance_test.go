@@ -38,9 +38,10 @@ const (
     "typescript": {"ts-01": "` + hashA + `", "ts-02": "` + hashA + `", "ts-03": "` + hashA + `"}
   }},
   "pins": {
-    "coach": {"version": "v0.18.0", "commit": "9999999999999999999999999999999999999999", "binary_sha256": "` + hashA + `"},
+    "coach": {"version": "v0.18.0", "commit": "9999999999999999999999999999999999999999", "binary_sha256": {"amd64": "` + hashA + `", "arm64": "` + hashA + `"}},
     "hook_script_sha256": "` + hashA + `", "typescript": "7.0.2", "cli_version": "1", "model": "m", "effort": "high", "generator_version": "1",
-    "images": {"go": "` + hashA + `", "typescript": "` + hashA + `"}, "prompts_sha256": {"act": "` + hashA + `"}
+    "images": {"go": "` + hashA + `", "typescript": "` + hashA + `"}, "prompts_sha256": {"act": "` + hashA + `"},
+    "detectors": {"linter": "1"}, "real_repositories_sha256": "` + hashA + `"
   }
 }`
 )
@@ -93,6 +94,17 @@ var _ = Describe("coach-eval review-analysis", func() {
 		Expect(golang.Tasks).To(HaveLen(3))
 	})
 
+	It("(R31) lists what was left out and what was kept back", func() {
+		blind := filepath.Join(args[1], "go-02.blind.study_prompt.1.1")
+		Expect(os.Remove(blind + ".grades.1.json")).To(Succeed())
+		Expect(os.WriteFile(blind+".grades.1.held.json", []byte(`{}`), 0o600)).To(Succeed())
+		analysis, _ := run(args...)
+
+		Expect(analysis.Records.HeldBack).To(Equal([]string{"go-02.blind.study_prompt.1.1.grades.1"}))
+		Expect(analysis.LeftOut).To(HaveLen(1))
+		Expect(analysis.LeftOut[0].Reason).To(Equal("grades_held_back"))
+	})
+
 	It("(R31) prints numbers short enough to be the same on every processor", func() {
 		_, printed := run(args...)
 		Expect(printed).NotTo(MatchRegexp(`\.0*[1-9]\d{10}`))
@@ -129,8 +141,9 @@ var _ = Describe("coach-eval review-analysis", func() {
 		Expect(analysis.MatcherErrors).To(BeNil())
 
 		path := filepath.Join(dir, "errors.json")
-		Expect(os.WriteFile(path, []byte(`{"coach_hook":{"wrong_match":0.1,"missed_match":0},"coach_tool":{"wrong_match":0,"missed_match":0},"blind":{"wrong_match":0,"missed_match":0.25}}`), 0o600)).To(Succeed())
+		Expect(os.WriteFile(path, []byte(`{"labelled":50,"disagreed":4,"arms":{"coach_hook":{"wrong_match":0.1,"missed_match":0},"coach_tool":{"wrong_match":0,"missed_match":0},"blind":{"wrong_match":0,"missed_match":0.25}}}`), 0o600)).To(Succeed())
 		analysis, _ = run(append(args, "--matcher-errors", path)...)
+		Expect(analysis.Labels).To(HaveValue(Equal(studyreport.Labels{Labelled: 50, Disagreed: 4})))
 		Expect(analysis.MatcherErrors).To(HaveKeyWithValue("coach_hook", reviewanalysis.MatcherError{WrongMatch: 0.1}))
 		// The hook named 1 of 2 in each task, and a tenth of that is wrong.
 		Expect(analysis.Languages["go"].Experiments["A1"].CorrectedGapRate.Treatment).To(BeNumerically("~", 0.55, 1e-9))
@@ -159,11 +172,15 @@ var _ = Describe("coach-eval review-analysis", func() {
 		Entry("no pinned image for a language", replaced(`"images": {"go": "`+hashA+`", `, `"images": {`), "pins"),
 		Entry("an experiment with an arm that is not run", replaced(`"coach_tool", "coach_tool_then_blind"`, `"none"`), "coach_tool"),
 		Entry("fewer tasks than the sample", replaced(`"tasks_per_language": 4`, `"tasks_per_language": 5`), "tasks_per_language"),
-		Entry("matcher errors with an unknown field", matcherErrors(`{"blind":{"wrongmatch":0.1}}`), "unknown field"),
-		Entry("a matcher error for an unknown arm", matcherErrors(`{"coach-hook":{"wrong_match":0.1}}`), "coach-hook"),
-		Entry("a matcher error in percent", matcherErrors(`{"blind":{"wrong_match":10,"missed_match":0}}`), "between 0 and 1"),
-		Entry("a matcher error that was not measured", matcherErrors(`{"blind":{"wrong_match":null,"missed_match":0}}`), "wrong_match"),
-		Entry("a matcher error without one of its two numbers", matcherErrors(`{"blind":{"wrong_match":0}}`), "missed_match"),
+		Entry("matcher errors with an unknown field", matcherErrors(`{"labelled":50,"disagreed":4,"arms":{"blind":{"wrongmatch":0.1}}}`), "unknown field"),
+		Entry("a matcher error for an unknown arm", matcherErrors(`{"labelled":50,"disagreed":4,"arms":{"coach-hook":{"wrong_match":0.1}}}`), "coach-hook"),
+		Entry("a matcher error in percent", matcherErrors(`{"labelled":50,"disagreed":4,"arms":{"blind":{"wrong_match":10,"missed_match":0}}}`), "between 0 and 1"),
+		Entry("a matcher error that was not measured", matcherErrors(`{"labelled":50,"disagreed":4,"arms":{"blind":{"wrong_match":null,"missed_match":0}}}`), "wrong_match"),
+		Entry("a matcher error without one of its two numbers", matcherErrors(`{"labelled":50,"disagreed":4,"arms":{"blind":{"wrong_match":0}}}`), "missed_match"),
+		Entry("matcher errors that do not say how many findings were labelled", matcherErrors(`{"arms":{}}`), "labelled"),
+		Entry("no pinned detectors", replaced(`"detectors": {"linter": "1"}`, `"detectors": {}`), "pins"),
+		Entry("no pinned project for the real commits", replaced(`"real_repositories_sha256": "`+hashA+`"`, `"real_repositories_sha256": null`), "pins"),
+		Entry("no pinned binary for one processor", replaced(`"binary_sha256": {"amd64": "`+hashA+`", `, `"binary_sha256": {`), "pins"),
 		Entry("no order of the tasks", replaced(`"order": 7`, `"order": null`), "order"),
 		Entry("a language without tasks", replaced(`"go-01": "`+hashA+`", "go-02": "`+hashA+`", "go-03": "`+hashA+`", "go-04": "`+hashA+`"`, ``), "go"),
 		Entry("an experiment that is turned round", replaced(`"treatment": "coach_hook", "comparator": "blind"`, `"treatment": "blind", "comparator": "coach_hook"`), "A1"),
