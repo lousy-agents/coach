@@ -23,6 +23,14 @@ rules="$(gh api "repos/${repo}/environments/${environment}")" || fail "could not
 jq -e 'any(.protection_rules[]?; .type == "required_reviewers" and ((.reviewers // []) | length > 0))' <<<"$rules" >/dev/null ||
   fail "the environment ${environment} has no required reviewer, so nobody would approve the release"
 
+# npm trusts the workflow file and the environment, not the ref, so the environment itself must keep branches out.
+tagsOnly="${environment} must allow only v* tags under Deployment branches and tags"
+jq -e '.deployment_branch_policy.custom_branch_policies == true' <<<"$rules" >/dev/null || fail "${tagsOnly}"
+policies="$(gh api "repos/${repo}/environments/${environment}/deployment-branch-policies?per_page=100")" ||
+  fail "could not list the deployment rules of ${environment}"
+jq -e '(.branch_policies // []) | length > 0 and all(.type == "tag" and .name == "v*")' <<<"$policies" >/dev/null ||
+  fail "${tagsOnly}"
+
 again="Start it on ${sha} (a tag of that commit will do), wait until it passes, and run the failed jobs again."
 runs="$(gh api "repos/${repo}/actions/workflows/${workflow}/runs?head_sha=${sha}&per_page=100")" ||
   fail "could not list the runs of ${workflow} for ${sha}"

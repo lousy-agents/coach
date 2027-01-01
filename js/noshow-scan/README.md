@@ -17,7 +17,7 @@ CI installs them on Linux only. Start the workflow `noshow-install-desktop.yml` 
 `release.yml` publishes the packages after coach's GitHub release, in the `noshow-npm-*` jobs. They are off until the
 repository variable `NOSHOW_NPM_RELEASE` is `true`, and coach's own jobs never wait for them. A release publishes only if:
 
-- the environment `noshow-release` has a required reviewer, and
+- the environment `noshow-release` has a required reviewer and allows only `v*` tags, and
 - `noshow-install-desktop.yml`, started by hand, passed on the released commit.
 
 The reviewer approves twice: once to publish under the tag `next`, and once to move `latest`, after the published

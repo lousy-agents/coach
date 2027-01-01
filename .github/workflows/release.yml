@@ -384,7 +384,7 @@ jobs:
 
   # noshow-scan's packages, which coach's jobs never wait for. They run only while the repository variable
   # NOSHOW_NPM_RELEASE is "true", and npm is written to from the environment noshow-release, whose required reviewer
-  # approves each release. Mac and Windows installs are not tested here: noshow-install-desktop.yml, started by hand,
+  # approves each release and which allows only v* tags. Mac and Windows installs are not tested here: noshow-install-desktop.yml, started by hand,
   # must already have passed on the released commit.
   noshow-npm-pack:
     needs: [verify-release-commit, release]

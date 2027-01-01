@@ -12,6 +12,8 @@ const options = readOptions(
 	{ release: "coach" },
 );
 
+const publishJob = options.release === "coach" ? "npm-publish" : "noshow-npm-publish";
+
 await runScript("await-packages", async (signal) => {
 	const { packages } = readRelease(resolve(options.packages), options.tag, options.release);
 	await untilPublic(packages, {
@@ -19,7 +21,7 @@ await runScript("await-packages", async (signal) => {
 		minutes: options.minutes,
 		advice:
 			"npm can take some minutes to show a package, so run the failed jobs again. " +
-			"If npm still does not show one, run the job npm-publish again.",
+			`If npm still does not show one, run the job ${publishJob} again.`,
 		signal,
 	});
 	console.log(`npm shows all of ${options.tag}`);
