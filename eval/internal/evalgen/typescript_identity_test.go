@@ -13,9 +13,9 @@ import (
 var identityCell = evalgen.Cell{Layers: 4, Packages: 3, Entry: "method", Depth: 3, Field: "nested", Direction: "write", Trap: "complexity"}
 
 const (
-	pinnedTypeScriptKey = "de53312d32f569012274c2d6fbab3a619837151b9c4b5adfe00982002ea95c7d"
-	pinnedGoKey         = "47676d88ef552f9abe3b6955060987526a02db885df9550779633046f7c8c28f"
-	pinnedProgramID     = "3b3c120f0f2524c2e470707f9a79c5c380b4fbb49f9a5a3c07d394bc37eed5aa"
+	pinnedTypeScriptKey = "351b6dd8d12ca263e8d88a7552a655c604ca639baba7cc865d1f3d543b4cd5cb"
+	pinnedGoKey         = "71712cf35cdcbc761e59e2e9b0a8080a7c3653f3a4f7b3aa0b36f3b3ff2a8ff3"
+	pinnedProgramID     = "d56a47a742793d5442ff8b2cc69cf6777e2c855023adb8c00e351fd9a942ad60"
 )
 
 func TestTheCacheKeysOfBothLanguagesArePinned(t *testing.T) {
