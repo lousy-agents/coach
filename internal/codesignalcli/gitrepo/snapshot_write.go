@@ -49,7 +49,7 @@ func writeSnapshotWith(write snapshotWrite, repositoryRoot, dir string, entries 
 	defer func() { _ = opened.Close() }()
 	root := snapshotDir{Root: opened, create: write.create}
 	writer := &snapshotWriter{root: root, total: write.total, otherFile: write.otherFile, otherTotal: write.otherTotal, entry: write.entry}
-	if !writer.spend(int64(countDirectories(entries)) * writer.entry) {
+	if !writer.spend(int64(countDirectories(entries)+countLinks(entries)) * writer.entry) {
 		return writer.pastTheTotal()
 	}
 	blobs, err := makeSubmoduleDirectories(opened, entries)
@@ -89,4 +89,16 @@ func countDirectories(entries []snapshotEntry) int {
 		}
 	}
 	return len(made)
+}
+
+// countLinks is how many symbolic links entries holds. Each is always written: a link left out changes what a
+// tsconfig that extends through it inherits.
+func countLinks(entries []snapshotEntry) int {
+	links := 0
+	for _, entry := range entries {
+		if entry.mode == modeSymlink {
+			links++
+		}
+	}
+	return links
 }

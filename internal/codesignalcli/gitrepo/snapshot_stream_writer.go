@@ -9,7 +9,7 @@ import (
 // a chunk at a time, so it is never held, and it counts against the total for every path that names it. An
 // object that no path needs is left, to be read past and written as a placeholder.
 func (w *snapshotWriter) writeLarge(oid string, size int64, body io.Reader) (taken bool, err error) {
-	entries := w.byObject[oid]
+	entries := regularFiles(w.byObject[oid])
 	if !anyNeedsContent(entries) {
 		return false, nil
 	}

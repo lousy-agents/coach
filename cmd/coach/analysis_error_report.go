@@ -91,6 +91,10 @@ func analysisErrorReportFor(err error, language string, policy policyref.Ref, ha
 	if errors.As(err, &configErr) {
 		return classTwoReport(configErr.Message, nil, authoringRemediation(configErr, policy, language, hasControllingTerminal, dir))
 	}
+	var tooLarge *gitrepo.SnapshotTooLargeError
+	if errors.As(err, &tooLarge) {
+		return analysisErrorReport{lines: []string{err.Error()}, exitCode: 2}
+	}
 	var opErr *gitrepo.OperationalError
 	if errors.As(err, &opErr) {
 		return analysisErrorReport{lines: []string{opErr.Message}, exitCode: 1}
