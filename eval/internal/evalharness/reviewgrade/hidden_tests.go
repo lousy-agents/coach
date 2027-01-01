@@ -44,10 +44,6 @@ func (r testRuns) passes(ctx context.Context, tree, command string, hidden bool)
 	case err != nil || reason != "":
 	case outcome.ExitCode != 0 && outcome.ExitCode != 1:
 		reason = "unexpected_exit"
-	case outcome.ExitCode == 1 && says(outcome.Output, killedTest):
-		reason = "killed"
-	case outcome.ExitCode == 1 && says(outcome.Output, fullDisk):
-		reason = "no_space"
 	case outcome.ExitCode == 0 && r.task.Language == "go" && !goTestEnded(outcome.Output, "pass"):
 		reason = "no_test_ran"
 	default:
@@ -78,6 +74,10 @@ func (r testRuns) run(ctx context.Context, tree, command string, hidden bool) (o
 		return Outcome{}, "too_much_output", nil
 	case err != nil:
 		return Outcome{}, "", fmt.Errorf("%s: %w", command, err)
+	case outcome.ExitCode != 0 && says(outcome.Output, killedTest):
+		return Outcome{}, "killed", nil
+	case outcome.ExitCode != 0 && says(outcome.Output, fullDisk):
+		return Outcome{}, "no_space", nil
 	}
 	return outcome, "", nil
 }
@@ -122,7 +122,7 @@ func (r testRuns) prepare(tree, dir string, hidden bool) error {
 		return copyFiles(r.planted, dir, func(path string) bool { return isTest(path) && !slices.Contains(r.superseded, path) })
 	}
 	if err := copyFiles(r.planted, dir, func(path string) bool {
-		return isTest(path) && (r.task.Language != "go" || strings.HasPrefix(path, "tests/"))
+		return isTest(path) && (!strings.HasSuffix(path, "_test.go") || strings.HasPrefix(path, "tests/"))
 	}); err != nil {
 		return err
 	}
