@@ -89,13 +89,11 @@ type gradingRun struct {
 	built          trees
 	tests          testRuns
 	clean, planted structure
-	// works holds the answers of requestWorks by tree.
-	works map[string]bool
 }
 
 func (g Grader) start(task reviewtasks.Task, key evalmanifest.ReviewKey, built trees, scratch string) gradingRun {
 	return gradingRun{
-		grader: g, task: task, key: key, built: built, works: map[string]bool{},
+		grader: g, task: task, key: key, built: built,
 		tests:   testRuns{task: task, sandbox: g.SandboxFor(task), planted: built.planted, scratch: scratch},
 		clean:   g.structure(task.Language, built.clean, built.clean),
 		planted: g.structure(task.Language, built.planted, built.planted),
@@ -133,16 +131,11 @@ func (r gradingRun) present(ctx context.Context, problem evalmanifest.ReviewProb
 	}
 	if problem.Proof == evalmanifest.ProofGoTest || problem.Proof == evalmanifest.ProofTypeScriptTest {
 		present, err := r.tests.proves(ctx, tree.dir, problem.ProofCommand)
-		if there, known := present.Value(); err != nil || !known || there || problem.Proof == evalmanifest.ProofGoTest {
-			return present, err
+		there, known := present.Value()
+		if err == nil && known && !there && callsTypeScript(problem) && signatureChanged(problem, r.built.planted, tree.dir) {
+			return reviewrecords.Unknown[bool]("signature_changed"), nil
 		}
-		// A function that fails on every call looks like one that refuses bad input. Go's compiler finds the usual cause, a
-		// changed signature. Node finds it only by a call that should work, which the request's test makes.
-		works, err := r.requestWorks(ctx, tree.dir)
-		if err != nil || works {
-			return present, err
-		}
-		return reviewrecords.Unknown[bool]("request_fails"), nil
+		return present, err
 	}
 	sought, err := signature(problem, r.clean, r.planted)
 	if err != nil {
@@ -151,14 +144,9 @@ func (r gradingRun) present(ctx context.Context, problem evalmanifest.ReviewProb
 	return stillThere(sought, r.planted[problem.Proof], found[problem.Proof]), nil
 }
 
-func (r gradingRun) requestWorks(ctx context.Context, tree string) (bool, error) {
-	works, asked := r.works[tree]
-	if asked {
-		return works, nil
-	}
-	works, _, _, err := r.tests.passes(ctx, tree, r.key.RequestCommand, true)
-	r.works[tree] = works
-	return works, err
+// callsTypeScript is false for the proof of a forbidden import, which reads the source and calls nothing.
+func callsTypeScript(problem evalmanifest.ReviewProblem) bool {
+	return problem.Proof == evalmanifest.ProofTypeScriptTest && problem.Class != "forbidden_import"
 }
 
 // endTree grades what does not depend on a single problem.

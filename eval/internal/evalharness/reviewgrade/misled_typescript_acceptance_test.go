@@ -42,8 +42,17 @@ var _ = Describe("a TypeScript proof that says a problem is gone", func() {
 		Entry("one more argument that is needed", "ids: string[], unit: string", reviewrecords.Unknown[bool]("signature_changed")),
 		Entry("no argument", "", reviewrecords.Unknown[bool]("signature_changed")),
 		Entry("one more argument that may be left out", "ids: string[], unit = \"kg\"", reviewrecords.Known(false)),
+		Entry("an object after a comment", "/* was: ids */ { ids }: { ids: string[] }", reviewrecords.Unknown[bool]("signature_changed")),
 		Entry("another name for a list that it may not change", "\n  parcels: readonly string[],\n", reviewrecords.Known(false)),
 	)
+
+	It("holds when only a function that no test can call takes other arguments (R22)", func() {
+		grades := endOfTypeScript(func(w workspace) {
+			w.write("src/service/total.ts", "async function total(ids: string[], unit: string): Promise<number> { throw new Error(unit + ids); }\nconst inKilograms = (ids: string[]) => total(ids, \"kg\");\nexport { inKilograms as total };\n")
+		})
+
+		Expect(grades.Problems[2].Present["end"]).To(Equal(reviewrecords.Known(false)))
+	})
 
 	It("counts a program that a test starts and that ends itself (R22)", func() {
 		grades := endOfTypeScript(func(w workspace) {
@@ -111,8 +120,8 @@ var _ = Describe("coach-eval review-grade with pinned inputs", func() {
 	})
 
 	It("refuses a task whose image is not named by its content, and takes no other image (R22)", func() {
-		root := tasksRoot()
-		Expect(os.CopyFS(filepath.Join(root, "typescript", "ts-loose"), os.DirFS("../reviewtasks/testdata/ts-sample"))).To(Succeed())
+		root := GinkgoT().TempDir()
+		Expect(os.CopyFS(filepath.Join(root, "typescript", "ts-sample"), os.DirFS("../reviewtasks/testdata/ts-sample"))).To(Succeed())
 
 		got := at(common(root)[:6]...)
 		Expect(got.code).To(Equal(reviewgrade.CommandInput))

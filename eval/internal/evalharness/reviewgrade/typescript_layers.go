@@ -16,9 +16,9 @@ import (
 var (
 	importStatement = regexp.MustCompile(`(?m)(?:^|;)[ \t]*(?:import|export)\b(?:[^;'"]*?\bfrom)?\s*["']([^"'\n]+)["']`)
 	importCall      = regexp.MustCompile(`\b(?:import|require)\s*\(\s*["']([^"'\n]+)["']`)
-	blockComment    = regexp.MustCompile(`(?s)(^|[\s,;{}()])/\*.*?\*/`)
-	// Both kinds of comment start after a space or a mark, which leaves an address or a file pattern in a string alone.
-	lineComment = regexp.MustCompile(`(?m)(^|[\s,;{}()])//[^\n]*$`)
+	// comment starts after a space or a mark, which leaves an address or a file pattern in a string alone. One expression
+	// finds both kinds, so that neither hides the end of the other.
+	comment = regexp.MustCompile(`(?s)(^|[\s,;{}()])(?://[^\n]*|/\*.*?\*/)`)
 )
 
 // typeScriptLayerViolations finds the imports that a policy forbids. evaldetect's reader refuses a file whose slashes
@@ -56,14 +56,21 @@ func typeScriptLayerViolations(policyFile, root string) toolResult {
 	return resultOf(findings, err)
 }
 
+// withoutComments keeps the lines, so that what follows a comment keeps its line number.
+func withoutComments(source string) string {
+	return comment.ReplaceAllStringFunc(source, func(found string) string {
+		before, text, _ := strings.Cut(found, "/")
+		return before + " " + strings.Repeat("\n", strings.Count(text, "\n"))
+	})
+}
+
 func isTypeScript(name string) bool {
 	extension := filepath.Ext(name)
 	return extension == ".ts" || extension == ".mts" || extension == ".cts" || extension == ".tsx"
 }
 
 func (p layerPolicy) violations(file, source string) ([]evaldetect.Finding, error) {
-	source = blockComment.ReplaceAllStringFunc(source, func(comment string) string { return " " + strings.Repeat("\n", strings.Count(comment, "\n")) })
-	source = lineComment.ReplaceAllString(source, "$1")
+	source = withoutComments(source)
 	findings := []evaldetect.Finding{}
 	from := path.Dir(file)
 	for _, shape := range []*regexp.Regexp{importStatement, importCall} {

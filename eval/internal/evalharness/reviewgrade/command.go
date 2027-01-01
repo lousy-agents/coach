@@ -1,7 +1,6 @@
 package reviewgrade
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -36,8 +35,6 @@ type setup struct {
 	atOnce int
 	// protocol is the SHA-256 of the protocol that the matching rules are from.
 	protocol string
-	// image is the one given in place of those of the tasks, if any.
-	image string
 }
 
 // CheckCommand is `coach-eval review-check`: it grades known trees of every task and prints "ok <task>", or
@@ -46,7 +43,11 @@ func CheckCommand(args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("coach-eval review-check", flag.ContinueOnError)
 	repeats := flags.Int("repeats", 20, "how often a proof that decides alone runs")
 	only := flags.String("only", "", "the one task to check")
+	image := flags.String("image", "", "the image for every task, in place of the one that the task names")
 	made, err := parse(flags, args, stderr)
+	if *image != "" {
+		made.grader.SandboxFor = func(reviewtasks.Task) Sandbox { return Docker{Image: *image} }
+	}
 	if err == nil && *only != "" {
 		made.tasks = slices.DeleteFunc(made.tasks, func(task reviewtasks.Task) bool { return task.ID != *only })
 		if len(made.tasks) == 0 {
@@ -78,8 +79,10 @@ func GradeCommand(args []string, stdout, stderr io.Writer) int {
 	flags.StringVar(&store.TermsFile, "private-terms", "", "a file with private terms, one per line, outside any repository")
 	again := flags.Bool("again", false, "grade the records that have grades as well")
 	made, err := parse(flags, args, stderr)
-	if err == nil && made.image != "" && !namedByContent.MatchString(made.image) {
-		err = fmt.Errorf("--image %s has to be named by its content, as in sha256:<hash> or <name>@sha256:<hash>", made.image)
+	for _, task := range made.tasks {
+		if err == nil && !namedByContent.MatchString(task.Image) {
+			err = fmt.Errorf("the image %s of task %s has to be named by its content, as in <name>@sha256:<hash>", task.Image, task.ID)
+		}
 	}
 	records := []string{}
 	if err == nil {
@@ -142,7 +145,6 @@ func parse(flags *flag.FlagSet, args []string, stderr io.Writer) (setup, error) 
 	tasks := flags.String("tasks", "", "the directory with one directory of tasks per language")
 	protocol := flags.String("protocol", "", "the study's protocol, which has the matching rules")
 	module := flags.String("eval-module", "eval", "the eval module, which pins gocognit")
-	image := flags.String("image", "", "the image for every task, in place of the one that the task names")
 	atOnce := flags.Int("parallel", 2, "how many containers at once, each with up to 3 GB of memory")
 	if err := flags.Parse(args); err != nil {
 		return setup{}, err
@@ -170,9 +172,9 @@ func parse(flags *flag.FlagSet, args []string, stderr io.Writer) (setup, error) 
 		return setup{}, err
 	}
 	grader := Grader{Rules: rules, Gocognit: gocognit, SandboxFor: func(task reviewtasks.Task) Sandbox {
-		return Docker{Image: cmp.Or(*image, task.Image)}
+		return Docker{Image: task.Image}
 	}}
-	return setup{tasks: loaded, grader: grader, atOnce: max(1, *atOnce), protocol: hash, image: *image}, nil
+	return setup{tasks: loaded, grader: grader, atOnce: max(1, *atOnce), protocol: hash}, nil
 }
 
 // readProtocol gives the matching rules, the hash of the answer keys, which a draft does not have, and the file's own hash.
