@@ -16,6 +16,7 @@ These binaries let programs that are not written in Go use Coach's analysis.
 | --- | --- |
 | [`semantics-json`](./semantics-json/) | A long-running process that reads one JSON request per line on stdin and writes one response per line on stdout. The [Node.js bindings](../js/semantics/README.md) start it for you. |
 | [`codesignal-report`](./codesignal-report/) | A batch adapter. It reads newline-delimited JSON on stdin: one scope line, then one line per file with that file's source as base64. It analyzes the files itself and writes one `codesignal` report as JSON on stdout. |
+| [`noshow-scan`](./noshow-scan/) | Reads one request on stdin and writes one [noshow](../docs/noshow/spec.md) report on stdout. |
 | [`semantics-wasm-smoke`](./semantics-wasm-smoke/) | A proof that the analyzer runs when it is compiled to WebAssembly. |
 
 ## Optional platform lab
