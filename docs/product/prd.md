@@ -359,7 +359,7 @@ THE Coach CLI shall run no TypeScript compiler file from the scanned repository,
 
 IF npm is missing, older than 8.14.0, or cannot fetch the compiler, THEN THE Coach CLI shall exit with status `2`, emit no report, and name one next step.
 
-IF the files that source-scope classification reads at a scanned revision total more than 512 MiB, THEN THE Coach CLI shall exit with status `2`, emit no report, and name `--scope all`.
+IF the temporary copy that source-scope classification needs of a scanned revision would take more than 512 MiB, THEN THE Coach CLI shall exit with status `2`, emit no report, and name `--scope all`.
 
 IF a Go policy sets `required_layer` and the files at a scanned revision total more than 512 MiB, THEN THE Coach CLI shall not keep a copy of them in temporary storage, and shall report the layer-bypass search as not run.
 
