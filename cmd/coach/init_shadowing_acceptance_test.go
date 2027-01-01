@@ -59,6 +59,21 @@ var _ = Describe("what coach codesignal --init says about using the policy", fun
 		Entry("the root project.json", "project.json"),
 	)
 
+	DescribeTable("AC-2.2, AC-3.4: says whether a broken rule is in effect",
+		func(output, says, never string) {
+			repo := newShopRepo()
+			commitFile(repo, "internal/store/testutil/server.go", "package testutil\n\nimport _ \"example.com/shop/internal/httpapi\"\n")
+
+			stdout, stderr, exitCode := runCoachInit(repo, "--output", output)
+
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+			Expect(string(stdout)).To(ContainSubstring(says))
+			Expect(string(stdout)).NotTo(ContainSubstring(never))
+		},
+		Entry("a path a scan loads by itself", initPolicyPath, "The rule it breaks is in effect now.", "not adopted"),
+		Entry("any other path", "policy.json", "A scan applies the rule it breaks only when told to read the file.", "in effect now"),
+	)
+
 	It("AC-2.2: names the flag that reads any other path", func() {
 		repo := newShopRepo()
 

@@ -109,6 +109,8 @@ func documentedGoFileRules() []string {
 	return rules
 }
 
+const initUsecasesSource = "package usecases\n\nimport \"example.com/shop/internal/store\"\n\nfunc Orders() { store.Orders() }\n"
+
 var _ = Describe("the report of coach codesignal --init", func() {
 	It("AC-1.5, AC-1.7, AC-1.10, AC-2.7: prints the chains, every rule and who decides", func() {
 		repo := newShopRepo()
@@ -171,6 +173,24 @@ var _ = Describe("the report of coach codesignal --init", func() {
 		Entry("a forbidden layer of main packages only",
 			map[string]string{"internal/store/cache/cache.go": "package cache\n"},
 			"internal-store", "cmd", true),
+		Entry("a main file that no build includes beside an importable package",
+			map[string]string{
+				"internal/usecases/sub/sub.go": "package sub\n",
+				"internal/usecases/sub/gen.go": "//go:build ignore\n\npackage main\n\nfunc main() {}\n",
+			},
+			"internal-store", "internal-usecases", false),
+		Entry("an import that only a build tag compiles",
+			map[string]string{"internal/usecases/orders.go": "//go:build integration\n\n" + initUsecasesSource},
+			"internal-store", "internal-usecases", false),
+		Entry("an import that only one operating system compiles",
+			map[string]string{
+				"internal/usecases/orders.go":         "package usecases\n\nfunc Orders() {}\n",
+				"internal/usecases/orders_windows.go": "package usecases\n\nimport _ \"example.com/shop/internal/store\"\n",
+			},
+			"internal-store", "internal-usecases", false),
+		Entry("an import that only cgo builds compile",
+			map[string]string{"internal/usecases/orders.go": "package usecases\n\nimport \"C\"\n\nimport _ \"example.com/shop/internal/store\"\n"},
+			"internal-store", "internal-usecases", false),
 	)
 
 	It("AC-1.4: names the pairs that get no rule", func() {
