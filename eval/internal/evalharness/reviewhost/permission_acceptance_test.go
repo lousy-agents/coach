@@ -22,7 +22,7 @@ func permissionRecord(change func(map[string]any)) string {
 		"basis": "invented for a test", "sources": []any{map[string]any{"url": "https://example.com"}}, "account": "a login",
 		"covers": []any{"author", "blind_reviewer", "finding_labeller"}, "model": "claude-opus-5-6", "effort": "high",
 		"caps": map[string]any{
-			"trials": 280, "tokens_total": 500000000, "tokens_per_run": 10000000, "turns_per_run": 80, "timeout_seconds": 1200,
+			"trials": 280, "tokens_total": 500000000, "tokens_per_run": 10000000, "turns_per_run": 80, "timeout_seconds": 1800,
 			"run_hours": 10, "parallel_runs": 4, "usage_credits": false,
 		},
 		"weekly_trials": 280, "on_usage_limit": "pause_and_resume", "pause_at_plan_usage": 0.7, "expires": "2027-01-02",

@@ -226,6 +226,11 @@ var _ = Describe("The check before the owner leaves", func() {
 				p["caps"].(map[string]any)["turns_per_run"] = 79
 			})})
 		}, "turns_per_run"),
+		Entry("a permission with less time than the larger budget (R57)", func(c *computer) {
+			c.checkout.commit("less", map[string]string{permissionFile: permissionRecord(func(p map[string]any) {
+				p["caps"].(map[string]any)["timeout_seconds"] = 1799
+			})})
+		}, "timeout_seconds"),
 		Entry("a protocol whose last start has passed (R57)", func(c *computer) {
 			c.checkout.commit("late", map[string]string{draftFile: c.draft(func(p map[string]any) {
 				p["clock"] = map[string]any{"last_start": noon.Format(time.RFC3339), "stop_open_runs": "2027-01-01T18:30:00Z"}

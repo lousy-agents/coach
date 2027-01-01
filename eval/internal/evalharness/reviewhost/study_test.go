@@ -56,9 +56,9 @@ type study struct {
 // budget is the protocol's, as the study's own draft has it.
 func budget() map[string]any {
 	return map[string]any{
-		"steps": map[string]any{"author": 25, "review": 20, "act": 12, "review_and_act": 32}, "turns_per_run": 50, "tokens_per_run": 5_000_000,
+		"steps": map[string]any{"author": 25, "review": 20, "act": 12, "review_and_act": 32}, "turns_per_run": 50, "tokens_per_run": 5_000_000, "timeout_seconds": 1200,
 		"near_stop": 40, "most_at_stated": 0.3,
-		"larger": map[string]any{"steps": map[string]any{"author": 38, "review": 30, "act": 18, "review_and_act": 48}, "turns_per_run": 80, "tokens_per_run": 10_000_000},
+		"larger": map[string]any{"steps": map[string]any{"author": 38, "review": 30, "act": 18, "review_and_act": 48}, "turns_per_run": 80, "tokens_per_run": 10_000_000, "timeout_seconds": 1800},
 	}
 }
 
@@ -100,7 +100,7 @@ func newStudy() *study {
 	Expect(err).NotTo(HaveOccurred())
 	var permission reviewhost.Permission
 	Expect(json.Unmarshal([]byte(permissionRecord(nil)), &permission)).To(Succeed())
-	permission.Caps.TokensPerRun = 5_000_000
+	permission.Caps.TokensPerRun, permission.Caps.TimeoutSeconds = 5_000_000, 1200
 	hash := strings.Repeat("0", 64)
 	s.runner = &reviewhost.Runner{
 		Home: reviewhost.Home(s.home), Commit: start, Permission: permission, Draft: draft, Tasks: tasks, Capacity: 4,

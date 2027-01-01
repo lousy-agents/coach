@@ -132,20 +132,26 @@ var _ = Describe("The budget of an agent process", func() {
 	})
 
 	DescribeTable("grows for every role at once when the pilot shows that it was short (R53)", func(grows bool, pilot ...used) {
-		s.runner.Permission.Caps.TokensPerRun = 10_000_000
+		s.runner.Permission.Caps.TokensPerRun, s.runner.Permission.Caps.TimeoutSeconds = 10_000_000, 1800
 		night(pilot...)
 		want, turns, tokens := first, 50, int64(5_000_000)
+		timeout := 20 * time.Minute
 		if grows {
 			want, turns, tokens = larger, 80, 10_000_000
+			timeout = 30 * time.Minute
 		}
 		Expect(given["pilot"].Steps).To(Equal(first))
 		Expect(given["confirmatory"].Steps).To(Equal(want))
 		Expect(given["confirmatory"].Caps.Turns).To(Equal(turns))
 		Expect(given["pilot"].Caps.Tokens).To(Equal(int64(5_000_000)))
 		Expect(given["confirmatory"].Caps.Tokens).To(Equal(tokens))
+		Expect(given["pilot"].Caps.Timeout).To(Equal(20 * time.Minute))
+		Expect(given["confirmatory"].Caps.Timeout).To(Equal(timeout))
 		Expect(report()["larger"]).To(Equal(grows))
 	},
 		Entry("one process reached the hard stop", true, used{"blind", "review", 5, "completed"}, used{"blind", "act", 5, "turn_cap"}),
+		Entry("one process reached the limit of tokens", true, used{"blind", "review", 5, "completed"}, used{"blind", "act", 5, "token_cap"}),
+		Entry("one process reached the limit of time", true, used{"blind", "review", 5, "completed"}, used{"blind", "act", 5, "timeout"}),
 		Entry("one process went past 40 replies", true,
 			used{"coach_tool", "review_and_act", 41, "completed"}, used{"author", "author", 1, "completed"}, used{"author", "author", 1, "completed"}),
 		Entry("one process used exactly 40 replies", false,
@@ -235,6 +241,28 @@ var _ = Describe("The budget of an agent process", func() {
 		Expect(s.runner.Start(context.Background())).To(MatchError(ContainSubstring("pilot")))
 		Expect(given).NotTo(HaveKey("confirmatory"))
 		Expect(s.published("status.json")).To(ContainSubstring("pilot_unfinished"))
+		Expect(s.runner.Start(context.Background())).To(MatchError(ContainSubstring("--fresh")), "the same command ends the same way")
+	})
+
+	It("is published with all that was used under the permission, which the rule for the size needs (R57)", func() {
+		s.runner.PilotOnly = true
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		folder := filepath.Join(s.home, "earlier", "20270101-000000", "state")
+		Expect(os.MkdirAll(filepath.Dir(folder), 0o700)).To(Succeed())
+		Expect(os.Rename(filepath.Join(s.home, "state"), folder)).To(Succeed())
+		trials := func() float64 {
+			var status struct {
+				Used struct {
+					Trials float64 `json:"trials"`
+				} `json:"used_under_permission"`
+			}
+			Expect(json.Unmarshal([]byte(s.published("status.json")), &status)).To(Succeed())
+			return status.Used.Trials
+		}
+		once := trials()
+		Expect(once).To(BeNumerically(">", 0))
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		Expect(trials()).To(Equal(2 * once))
 	})
 
 	It("is kept when the runner starts again after the pilot (R53)", func() {
@@ -262,6 +290,7 @@ var _ = Describe("The budget of an agent process", func() {
 		Entry("a role's steps", func(b map[string]any) { delete(b["steps"].(map[string]any), "act") }),
 		Entry("a role's larger steps", func(b map[string]any) { delete(b["larger"].(map[string]any)["steps"].(map[string]any), "act") }),
 		Entry("the tokens of a process", func(b map[string]any) { delete(b, "tokens_per_run") }),
+		Entry("the time of a process", func(b map[string]any) { delete(b, "timeout_seconds") }),
 		Entry("the larger number of tokens", func(b map[string]any) { delete(b["larger"].(map[string]any), "tokens_per_run") }),
 		Entry("the turns that count as near the stop", func(b map[string]any) { delete(b, "near_stop") }),
 		Entry("the share that may end at the stated budget", func(b map[string]any) { delete(b, "most_at_stated") }),
@@ -275,6 +304,8 @@ var _ = Describe("The budget of an agent process", func() {
 		Expect(draft.Budget.Steps).To(Equal(first))
 		Expect(draft.Budget.TurnsPerRun).To(Equal(50))
 		Expect(draft.Budget.TokensPerRun).To(Equal(int64(5_000_000)))
+		Expect(draft.Budget.TimeoutSeconds).To(Equal(1200))
+		Expect(draft.Budget.Larger.TimeoutSeconds).To(Equal(1800))
 		Expect(draft.Budget.NearStop).To(Equal(40))
 		Expect(draft.Budget.MostAtStated).To(Equal(0.3))
 		Expect(draft.Budget.Larger.Steps).To(Equal(larger))
