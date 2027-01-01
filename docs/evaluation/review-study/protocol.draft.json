@@ -29,9 +29,7 @@
     "none",
     "blind",
     "coach_hook",
-    "coach_hook_then_blind",
-    "coach_tool",
-    "coach_tool_then_blind"
+    "coach_tool"
   ],
   "claims": {
     "speed": {
@@ -123,7 +121,8 @@
       0.4,
       0.5
     ],
-    "settings": "until the protocol is frozen, tasks per language can be reduced from the end of the seeded order, in one language or both, and a _then_blind arm can be left out"
+    "settings": "until the protocol is frozen, tasks per language can be reduced from the end of the seeded order, in one language or both",
+    "order": "blocks alternate between the languages, each in its own seeded order, so that stopping early leaves whole blocks of both"
   },
   "matching": {
     "primary": "place",
@@ -201,10 +200,10 @@
       "labellers": 2,
       "counted": "findings on which both agree; the others are reported",
       "wrong_match": "of the findings the program matched, the share that names no problem or another one",
-      "missed_match": "of the planted problems the program counts as missed, the share that a labelled finding names"
+      "missed_match": "of the planted problems the program counts as missed, the share that a finding names: the labelled unmatched findings that name one, times unmatched findings over labelled unmatched findings, over the missed problems, at most 1"
     }
   },
-  "stopping_rule": "fixed number of tasks; no look at results by arm before the last block",
+  "stopping_rule": "fixed number of tasks; no look at results by arm before the last block; no block starts after 18:00 UTC on 2027-01-01, and a run still open at 18:30 is stopped and its block left out as unfinished",
   "exclusions": [
     "a block stopped by a harness fault, the network or a usage limit starts again whole, at most twice, and is listed",
     "a block that never finishes is reported as unfinished and not replaced",
@@ -216,24 +215,31 @@
   "pilot": {
     "tasks_per_language": 1,
     "tasks": "tuning only",
-    "excluded_from_confirmatory": true
+    "excluded_from_confirmatory": true,
+    "records_sha256": null
   },
   "pins": {
     "coach": {
       "version": "v0.18.0",
       "commit": "9a40f8a9709b97ad9628e46ae990cad3a827191c",
-      "binary_sha256": null
+      "binary_sha256": {
+        "amd64": null,
+        "arm64": null
+      }
     },
     "hook_script_sha256": null,
     "typescript": "7.0.2",
     "cli_version": null,
     "model": null,
     "effort": null,
-    "images": {},
     "prompts_sha256": {},
     "generator_version": null,
     "detectors": {},
-    "real_repositories_sha256": null
+    "real_repositories_sha256": null,
+    "images": {
+      "go": null,
+      "typescript": null
+    }
   },
   "caps_ref": "eval/protocol/decisions/15.15.json",
   "seeds": {
@@ -241,7 +247,8 @@
     "tasks_sha256": {
       "go": {},
       "typescript": {}
-    }
+    },
+    "keys_sha256": null
   },
   "deviations": [
     {
@@ -341,9 +348,7 @@
       "none": 1,
       "blind": 2,
       "coach_hook": 1,
-      "coach_hook_then_blind": 2,
-      "coach_tool": 1,
-      "coach_tool_then_blind": 2
+      "coach_tool": 1
     },
     "pilot_extra_reviews_per_block": 0,
     "labellers": 2,
@@ -373,7 +378,6 @@
     "gap_rate inside only (conformance)",
     "gap_rate outside only",
     "synthetic tasks and real commits apart",
-    "then_blind arms against blind",
     "problems_left",
     "completion",
     "outside problems named in coach_tool",
@@ -414,5 +418,6 @@
   "hook_tokens": {
     "rule": "session total minus the calls before the hook's first start",
     "unknown_when": "the calls in the transcript differ from the session total by more than 2%, in uncached or in cached tokens"
-  }
+  },
+  "parallel_runs": 2
 }

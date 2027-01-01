@@ -120,3 +120,7 @@ Two reviewers, a blind one and `system-design-expert`, read the analysis at `8d0
 - The hash of the raw records could be left out without a warning. It is now required, with its comment.
 
 Not changed: a block with a missing arm is left out whole, and a problem's group is taken from the answer key.
+
+**A third look** at the fixes found that an extra run of the hook was reported as none, which would have let a blind review with Coach's hook in it count. Such a block is now left out. It also found that the share of missed matches was defined too low for an arm with many findings, which would probably have favored Coach. The definition now scales up from the labelled sample.
+
+**The two combined arms were dropped** on 1 January, before any run, to fit the usage limit: 140 runs instead of 244.
