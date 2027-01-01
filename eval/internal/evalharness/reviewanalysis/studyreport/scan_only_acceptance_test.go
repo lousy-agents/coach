@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -15,7 +16,7 @@ import (
 const scanOnly = `{"protocol_status":"draft","coach":{"version":"v0.18.0","commit":"c"},"languages":{
 	"go":{"tasks":[
 		{"task":"go-01","origin":"synthetic","cold_ms":2000,"warm_ms":1000,"clean":{"flags":[
-			{"rule":"complexity.branch_density","path":"a.go","line":1,"message":"m","lifecycle":"introduced"},{"rule":"complexity.branch_density","path":"b.go","line":1,"message":"m","lifecycle":"existing"}]},"problems":[
+			{"rule":"complexity.branch_density","path":"a.go","line":1,"message":"m","lifecycle":"introduced"},{"rule":"complexity.branch_density","path":"b.go","line":1,"message":"m","lifecycle":"existing"}],"excused":[{"rule":"r","path":"c.go","line":1,"message":"m","lifecycle":"existing"}]},"problems":[
 			{"id":"p1","class":"parameter_mutation","inside":true,"reported":true,"rules":["state.hidden_input_mutation"]},
 			{"id":"p2","class":"check_then_act","inside":true,"reported":false,"rules":[]},
 			{"id":"p3","class":"dropped_error","inside":false,"reported":false,"rules":[]}]},
@@ -64,10 +65,21 @@ var _ = Describe("a report of the scan alone", func() {
 		Expect(text()).To(MatchRegexp(`b\.go:1\|+in the code before it\|`))
 	})
 
+	It("(R32) says beside the count of findings on correct code how many were left out of it", func() {
+		Expect(text()).To(ContainSubstring("1 more where another tool also reports something"))
+	})
+
+	It("(R52) refuses to draw a kind of problem that it has no row for", func() {
+		var stdout, stderr bytes.Buffer
+		scan = write("s.json", strings.Replace(scanOnly, "dropped_error", "new_kind", 1))
+		Expect(studyreport.RunChart([]string{"--scan", scan}, &stdout, &stderr)).To(Equal(2))
+		Expect(stderr.String()).To(ContainSubstring("new_kind"))
+	})
+
 	It("(R52) draws a chart that can stand alone", func() {
 		var stdout, stderr bytes.Buffer
 		Expect(studyreport.RunChart([]string{"--scan", scan}, &stdout, &stderr)).To(Equal(0), stderr.String())
-		for _, want := range []string{"Preliminary", "Coach’s maker", "not compared with", "Go: 2 tasks", "TypeScript: 1 task", "4 planted problems", "2 of 3", "0 of 1", "2 findings on correct code", "Coach v0.18.0"} {
+		for _, want := range []string{"Preliminary", "Coach’s maker", "not compared with", "Go: 2 tasks", "TypeScript: 1 task", "4 planted problems", "2 of 3", "0 of 1", "2 findings on correct code", "1 more where another tool also reports something", "Coach v0.18.0"} {
 			Expect(tags.ReplaceAllString(stdout.String(), "|")).To(ContainSubstring(want))
 		}
 		Expect(bytes.Count(stdout.Bytes(), []byte(`class="found"`))).To(Equal(3), "two problems and the key")

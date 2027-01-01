@@ -175,6 +175,12 @@ var _ = Describe("coach-eval review-scan", func() {
 			freeze(strings.Replace(protocol, "COACH", reviewrecords.SHA256([]byte(broken)), 1))
 			return args
 		}, "no compiler"),
+		Entry("when coach prints something without signals", func(args []string) []string {
+			const silent = "#!/bin/sh\necho '{}'\n"
+			args[3] = write("silent", silent)
+			freeze(strings.Replace(protocol, "COACH", reviewrecords.SHA256([]byte(silent)), 1))
+			return args
+		}, "no signals"),
 		Entry("when the binary is not the pinned one", func(args []string) []string {
 			args[5] = write("pinned.json", `{"status":"frozen","pins":{"coach":{"version":"v0.18.0","binary_sha256":{"amd64":"a","arm64":"b"}}}}`)
 			return args
