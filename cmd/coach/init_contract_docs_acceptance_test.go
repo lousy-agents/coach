@@ -1,0 +1,81 @@
+package main
+
+import (
+	"encoding/json"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+// initContract is the section of the CLI contract about --init.
+func initContract() string {
+	contract, err := os.ReadFile(filepath.Join("..", "..", "docs", "cli-codesignal.md"))
+	Expect(err).NotTo(HaveOccurred())
+	_, section, found := strings.Cut(string(contract), "### Propose a policy (`--init`)")
+	Expect(found).To(BeTrue())
+	section, _, found = strings.Cut(section, "\n### Write a policy")
+	Expect(found).To(BeTrue())
+	return section
+}
+
+// jsonFields adds the name of every field at any depth of value.
+func jsonFields(value any, into map[string]bool) {
+	switch typed := value.(type) {
+	case map[string]any:
+		for name, child := range typed {
+			into[name] = true
+			jsonFields(child, into)
+		}
+	case []any:
+		for _, child := range typed {
+			jsonFields(child, into)
+		}
+	}
+}
+
+var _ = Describe("the CLI contract of coach codesignal --init", func() {
+	It("AC-4.2: states each status with its exit code and next action", func() {
+		section := initContract()
+
+		for _, row := range []string{
+			"| `proposed` | `0` | `review_and_adopt` |",
+			"| `proposed`, with `--output` | `0` | `commit` |",
+			"| `no_rules` | `0` | `scan` |",
+			"| `no_rules`, part of the Go code unread | `0` | `fix_and_rerun` |",
+			"| `already_configured` | `0` | `scan` |",
+			"| `already_configured`, the file missing from disk | `0` | `restore_policy` |",
+		} {
+			Expect(section).To(ContainSubstring(row))
+		}
+	})
+
+	It("AC-4.2: states the exit codes of a run that reports no status", func() {
+		section := initContract()
+
+		Expect(section).To(ContainSubstring("| `1` |"))
+		Expect(section).To(ContainSubstring("| `2` |"))
+	})
+
+	It("AC-4.2: names every field of the JSON report", func() {
+		repo := newShopRepo()
+		commitFile(repo, "internal/store/testutil/server.go", "package testutil\n\nimport _ \"example.com/shop/internal/httpapi\"\n")
+		stdout, stderr, exitCode := runCoachInit(repo, "--format", "json")
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		var report map[string]any
+		Expect(json.Unmarshal(stdout, &report)).To(Succeed())
+		// The proposed policy is a policy file, which the contract describes on its own.
+		delete(report, "policy")
+		fields := map[string]bool{"policy": true}
+		jsonFields(report, fields)
+		section := initContract()
+
+		for _, name := range slices.Sorted(maps.Keys(fields)) {
+			Expect(section).To(ContainSubstring("`" + name + "`"))
+		}
+	})
+})
