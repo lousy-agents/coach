@@ -67,7 +67,7 @@ func onHost(args []string, flag string, stdout, stderr io.Writer, run func(ctx c
 		return 2
 	}
 	// Closing the terminal does not end the study. Ctrl-C does, and the next start goes on from there.
-	signal.Ignore(syscall.SIGHUP)
+	signal.Ignore(syscall.SIGHUP, syscall.SIGPIPE)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return run(ctx, host, len(args) > 0)

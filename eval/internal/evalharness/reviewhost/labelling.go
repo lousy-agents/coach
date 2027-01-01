@@ -18,6 +18,8 @@ const (
 	labellers  = 2
 	labelCalls = 10
 	labelTime  = 30 * time.Minute
+	// labelTokens is the most that one call may use. It gets ten findings and has no tools.
+	labelTokens = 500_000
 )
 
 // Sample are the findings that the labelling agents see, in batches, each as one of them reads it. Key says which
@@ -49,7 +51,9 @@ func (s *session) labelling(ctx context.Context, protocol Protocol, tasks []revi
 	if err != nil {
 		return err
 	}
-	work := blocks{phase: phaseLabelling, runs: 1, parallel: protocol.ParallelRuns}
+	work := blocks{phase: phaseLabelling, runs: 1, tokens: labelTokens, parallel: protocol.ParallelRuns}
+	settings := s.settings(phaseConfirmatory, protocol)
+	settings.Caps.Tokens = min(settings.Caps.Tokens, labelTokens)
 	batches := map[string][2]int{}
 	for labeller := 1; labeller <= labellers; labeller++ {
 		for batch := 1; batch <= len(sample.Items); batch++ {
@@ -61,7 +65,7 @@ func (s *session) labelling(ctx context.Context, protocol Protocol, tasks []revi
 	work.run = func(ctx context.Context, block string, attempt int) (spent, error) {
 		labeller, batch := batches[block][0], batches[block][1]
 		items := strings.Join(sample.Items[batch-1], "\n\n")
-		answer, err := s.Label(ctx, s.settings(phaseConfirmatory, protocol), strings.ReplaceAll(s.LabelPrompt, "{{items}}", items), s.heard)
+		answer, err := s.Label(ctx, settings, strings.ReplaceAll(s.LabelPrompt, "{{items}}", items), s.heard)
 		if err != nil {
 			return spent{}, err
 		}
@@ -72,6 +76,9 @@ func (s *session) labelling(ctx context.Context, protocol Protocol, tasks []revi
 		})
 		if err == nil {
 			_, err = s.store(phaseLabelling).WriteDocument(block, data)
+		}
+		if errors.Is(err, fs.ErrExist) {
+			err = nil // An answer was written just before a crash, and the first one counts.
 		}
 		return spent{trials: 1, tokens: answer.Tokens}, err
 	}

@@ -73,7 +73,12 @@ func (s *session) publish(ctx context.Context, report status) error {
 	defer s.publishing.Unlock()
 	files, pilot, err := s.outgoing(report)
 	if err == nil {
-		err = s.push(ctx, files)
+		if err = s.push(ctx, files); err != nil && ctx.Err() == nil {
+			// Everything in the clone can be made again, and a damaged one would stop every later push.
+			if err = os.RemoveAll(s.Home.resultsClone()); err == nil {
+				err = s.push(ctx, files)
+			}
+		}
 	}
 	if err != nil {
 		return fmt.Errorf("the push to %s failed: %w", resultsBranch, err)
@@ -167,6 +172,11 @@ func (s *session) push(ctx context.Context, files map[string][]byte) error {
 		}
 	}
 	for _, phase := range []string{phasePilot, phaseConfirmatory, phaseLabelling} {
+		if _, listed := files[phase+"-blocks.json"]; !listed {
+			if err := os.RemoveAll(filepath.Join(target, phase+"-blocks.json")); err != nil {
+				return err
+			}
+		}
 		if err := mirror(s.Home.path("records", phase), filepath.Join(target, phase)); err != nil {
 			return err
 		}
@@ -213,13 +223,11 @@ func freshClone(ctx context.Context, clone, remote string) error {
 	return err
 }
 
-// mirror makes target hold exactly the files of dir.
+// mirror makes target hold exactly the files of dir, and none when this run has no such directory: an earlier run's
+// files beside this one's would be read as one run.
 func mirror(dir, target string) error {
 	entries, err := os.ReadDir(dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 	if err := os.RemoveAll(target); err != nil {

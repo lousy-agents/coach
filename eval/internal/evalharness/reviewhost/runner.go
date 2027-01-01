@@ -41,6 +41,8 @@ type Runner struct {
 	// Capacity is how many blocks this computer can run side by side.
 	Capacity int
 	// PilotOnly ends the run after the pilot.
+	// Locked means that the caller holds the home's lock.
+	Locked    bool
 	PilotOnly bool
 
 	RunBlock func(ctx context.Context, settings reviewrun.Settings, block reviewrun.Block, limits func(reviewrun.Limits), keep func(reviewrecords.Record) error) error
@@ -66,6 +68,11 @@ type session struct {
 	checkOnline bool
 	running     int
 	activeSince time.Time
+	// troubles counts the tries in a row that broke, whatever their block, and notBefore is when the next may start.
+	troubles  int
+	notBefore time.Time
+	// earlier is what runs that --fresh put aside have used of the same permission.
+	earlier state
 
 	publishing sync.Mutex
 }
@@ -73,11 +80,13 @@ type session struct {
 // Start runs the study from where it stands to its end. It returns nil when every block is finished or failed and the
 // records are pushed.
 func (r *Runner) Start(ctx context.Context) error {
-	release, err := r.Home.lock()
-	if err != nil {
-		return err
+	if !r.Locked {
+		release, err := r.Home.Lock()
+		if err != nil {
+			return err
+		}
+		defer release()
 	}
-	defer release()
 	if r.Tidy != nil {
 		if err := r.Tidy(ctx); err != nil {
 			return err
@@ -90,7 +99,7 @@ func (r *Runner) Start(ctx context.Context) error {
 	if _, err := s.store(phasePilot).Scan([]byte("{}")); err != nil {
 		return fmt.Errorf("the privacy scan cannot run, see %s: %w", r.Home.TermsFile(), err)
 	}
-	err = s.run(ctx)
+	err := s.run(ctx)
 	if err != nil && ctx.Err() == nil {
 		var stop *stopped
 		if !errors.As(err, &stop) {
@@ -118,10 +127,13 @@ func (s *session) load() error {
 		return err
 	}
 	if !found {
-		saved = state{RunID: "review-" + s.Now().UTC().Format("20060102-150405"), Commit: s.Commit, Draft: s.Draft.SHA256}
+		saved = state{Permission: s.Permission, RunID: "review-" + s.Now().UTC().Format("20060102-150405"), Commit: s.Commit, Draft: s.Draft.SHA256}
 	}
 	if saved.Commit != s.Commit || saved.Draft != s.Draft.SHA256 {
 		return fmt.Errorf("the run on this computer was started by another version of the study (commit %.12s). Check that commit out to go on, or start a new run with --fresh", saved.Commit)
+	}
+	if s.earlier, err = s.Home.earlierRuns(s.Permission); err != nil {
+		return err
 	}
 	s.state = saved
 	return s.save()

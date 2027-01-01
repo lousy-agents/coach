@@ -21,8 +21,10 @@ type box struct {
 
 // Put unpacks an archive as the agent's own user, so that the agent owns its files.
 func (b *box) Put(ctx context.Context, dir string, archive []byte) error {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
+	defer cancel()
 	command := b.docker.command(ctx, "exec", "--interactive", b.name, "tar", "--extract", "--file=-", "--directory="+dir)
-	command.Stdin = bytes.NewReader(archive)
+	command.Stdin, command.WaitDelay = bytes.NewReader(archive), 5*time.Second
 	if output, err := command.CombinedOutput(); err != nil {
 		return fmt.Errorf("copying into %s: %w: %s", dir, err, strings.TrimSpace(string(output)))
 	}
@@ -32,7 +34,11 @@ func (b *box) Put(ctx context.Context, dir string, archive []byte) error {
 // Get packs a directory, without the installed packages, which every box has already.
 func (b *box) Get(ctx context.Context, path string) ([]byte, error) {
 	if _, err := b.docker.output(ctx, "exec", b.name, "test", "-d", path); err != nil {
-		return nil, fmt.Errorf("%s: %w", path, fs.ErrNotExist)
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && exit.ExitCode() == 1 {
+			err = fs.ErrNotExist
+		}
+		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	archive, err := b.docker.output(ctx, "exec", b.name, "tar", "--create", "--file=-", "--exclude=node_modules", "--warning=no-file-changed", "--directory="+path, ".")
 	return []byte(archive), err

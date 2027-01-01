@@ -36,7 +36,7 @@ type StandIn struct{ PlanUsed string }
 
 // Start starts the gateway. A run with a stand-in has no filter, so its agents cannot reach Anthropic at all.
 func Start(ctx context.Context, docker Docker, images Images, standIn *StandIn) (*Sandbox, error) {
-	s := &Sandbox{docker: docker, images: images, name: fmt.Sprintf("coach-review-%d", time.Now().UnixNano()), standIn: standIn != nil}
+	s := &Sandbox{docker: docker, images: images, name: fmt.Sprintf("study-%d", time.Now().UnixNano()), standIn: standIn != nil}
 	s.gateway = s.name + "-gateway"
 	args := []string{"run", "--detach", "--name", s.gateway, "--label", label, "--cap-drop", "ALL", "--security-opt", "no-new-privileges"}
 	program := "/opt/study/egress-filter.mjs"

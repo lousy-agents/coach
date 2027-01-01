@@ -15,7 +15,8 @@ const (
 	outcomeFinished  = "finished"
 	outcomeLogin     = "login_refused"
 	outcomeHarness   = "harness_error"
-	mostAttempts     = 3
+	mostAttempts     = 6
+	outcomeStopped   = "stopped"
 	statusUnfinished = "unfinished"
 	statusFailed     = "failed"
 )
@@ -25,6 +26,8 @@ type state struct {
 	RunID  string `json:"run_id"`
 	Commit string `json:"commit"`
 	Draft  string `json:"draft_sha256"`
+	// Permission is the owner's decision that this run uses up.
+	Permission Permission `json:"permission"`
 	// Frozen is set once the confirmatory runs are released, and never changes afterwards.
 	Frozen        *frozen                         `json:"frozen,omitempty"`
 	Blocks        map[string]map[string][]attempt `json:"blocks"`
@@ -37,7 +40,8 @@ type frozen struct {
 	Commit string `json:"commit"`
 }
 
-// attempt is one try at a block. Without an outcome, the runner died during it.
+// attempt is one try at a block. Without an outcome, the runner died during it, and its trials and tokens are then the
+// most that it can have used.
 type attempt struct {
 	StartedAt time.Time  `json:"started_at"`
 	EndedAt   *time.Time `json:"ended_at"`
@@ -49,14 +53,14 @@ type attempt struct {
 
 func (s *state) attempts(phase, block string) []attempt { return s.Blocks[phase][block] }
 
-func (s *state) begin(phase, block string, at time.Time, trials int) int {
+func (s *state) begin(phase, block string, at time.Time, trials int, tokens int64) int {
 	if s.Blocks == nil {
 		s.Blocks = map[string]map[string][]attempt{}
 	}
 	if s.Blocks[phase] == nil {
 		s.Blocks[phase] = map[string][]attempt{}
 	}
-	s.Blocks[phase][block] = append(s.Blocks[phase][block], attempt{StartedAt: at, Trials: trials})
+	s.Blocks[phase][block] = append(s.Blocks[phase][block], attempt{StartedAt: at, Trials: trials, Tokens: tokens})
 	return len(s.Blocks[phase][block])
 }
 
@@ -66,7 +70,7 @@ func blockStatus(attempts []attempt) string {
 		switch try.Outcome {
 		case outcomeFinished:
 			return outcomeFinished
-		case outcomeLogin:
+		case outcomeStopped:
 		default:
 			broken++
 		}
@@ -87,6 +91,18 @@ func (s *state) spent() (trials int, tokens int64) {
 		}
 	}
 	return trials, tokens
+}
+
+// loginWorked says whether any agent got an answer, so that a refusal is an outage and not a wrong token.
+func (s *state) loginWorked() bool {
+	for _, blocks := range s.Blocks {
+		for _, attempts := range blocks {
+			if blockStatus(attempts) == outcomeFinished {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // longest is the time the longest finished block of a phase took.

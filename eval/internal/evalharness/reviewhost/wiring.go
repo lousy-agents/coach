@@ -199,7 +199,7 @@ func (s *study) begin(ctx context.Context, h *Host, ready Ready) error {
 		Home: s.home, Commit: ready.Commit, Permission: ready.Permission, Draft: ready.Draft, Tasks: s.recipe.Tasks,
 		TaskTrees: ready.Pins.Tasks, KeysSHA256: ready.Pins.Keys, Unchanged: s.unchanged(), Prompts: s.prompts,
 		Versions: versions(ready.Draft, ready.Permission, s.images, s.prompts), Token: ready.Token,
-		Known: knownValues(ctx, h.Checkout), Remotes: ready.Remotes, Capacity: ready.Capacity,
+		Known: knownValues(ctx, h.Checkout), Remotes: ready.Remotes, Capacity: ready.Capacity, Locked: ready.Locked,
 		LabelPrompt: s.labelPrompt, Draw: drawFindings,
 		RunBlock: s.runBlock, Label: s.label,
 		Now: time.Now, Sleep: sleepByTheClock, Tidy: s.recipe.Docker.Sweep, Online: s.online, Say: io.MultiWriter(log, forgiving{h.Out}),
@@ -243,10 +243,16 @@ func (s *study) unchanged() func() bool {
 
 // online asks for any answer at all from Anthropic's API, without a login and so without a model call.
 func (s *study) online(ctx context.Context) bool {
-	if _, err := s.recipe.Docker.Server(ctx); err != nil {
+	docker := s.recipe.Docker
+	docker.Limit = 30 * time.Second
+	if _, err := docker.Server(ctx); err != nil {
 		return false
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodHead, anthropic, nil)
+	return answers(ctx, anthropic)
+}
+
+func answers(ctx context.Context, address string) bool {
+	request, err := http.NewRequestWithContext(ctx, http.MethodHead, address, nil)
 	if err != nil {
 		return false
 	}
@@ -255,7 +261,7 @@ func (s *study) online(ctx context.Context) bool {
 		return false
 	}
 	_ = response.Body.Close()
-	return true
+	return response.StatusCode < http.StatusInternalServerError
 }
 
 // sleepByTheClock goes by the time of day, because a timer stands still while the computer sleeps.

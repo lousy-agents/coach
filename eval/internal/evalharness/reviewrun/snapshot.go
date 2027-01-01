@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrecords"
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewtasks"
@@ -157,6 +158,8 @@ func parseTree(text, moment string) (reviewrecords.Tree, error) {
 
 // script runs one of the image's own programs, whose failure is a fault of the harness.
 func script(ctx context.Context, box Box, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
 	var output bytes.Buffer
 	code, err := box.Exec(ctx, Command{Args: args, Stdout: &output})
 	if err == nil && (!code.Known || code.Code != 0) {

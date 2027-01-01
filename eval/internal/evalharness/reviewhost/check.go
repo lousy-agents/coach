@@ -55,6 +55,8 @@ type Ready struct {
 	Token      reviewrun.Secret
 	Remotes    Remotes
 	Capacity   int
+	// Locked means that the start command already keeps other runners out.
+	Locked bool
 }
 
 const (
@@ -88,6 +90,7 @@ func (h *Host) checks() []check {
 		{name: "Checkout", run: h.checkout},
 		{name: "Study branch", run: h.studyBranch},
 		{name: "Results branch", run: h.resultsBranch},
+		{name: "Pull request", after: []string{"Study branch"}, run: h.pullRequest},
 		{name: "Protocol draft", run: h.draft},
 		{name: "Clock", run: h.clock},
 		{name: "Stays awake", run: func(ctx context.Context, _ *Ready) (string, error) {
@@ -219,6 +222,14 @@ func (h *Host) resultsBranch(ctx context.Context, _ *Ready) (string, error) {
 	return "this computer's Git login can push to it", nil
 }
 
+// pullRequest finds where the frozen protocol will be announced. Without it the confirmatory runs could never start.
+func (h *Host) pullRequest(ctx context.Context, ready *Ready) (string, error) {
+	if _, err := announcements(ctx, ready.Remotes.API); err != nil {
+		return "", err
+	}
+	return "the final one is open, and its comments can be read", nil
+}
+
 func (h *Host) draft(ctx context.Context, ready *Ready) (string, error) {
 	data, err := os.ReadFile(filepath.Join(h.Checkout, filepath.FromSlash(draftPath)))
 	if err != nil {
@@ -282,10 +293,17 @@ func (h *Host) docker(ctx context.Context, ready *Ready) (string, error) {
 // Start checks the computer again and runs the study. It returns the command's exit code: 0 when the study is done, 1
 // when it stopped before its end, and 2 when a check failed and nothing started.
 func (h *Host) Start(ctx context.Context, fresh bool) int {
+	release, err := h.Home.Lock()
+	if err != nil {
+		_, _ = fmt.Fprintf(h.Out, "%v. Nothing was started\n", err)
+		return 2
+	}
+	defer release()
 	ready, ok := h.Check(ctx)
 	if !ok {
 		return 2
 	}
+	ready.Locked = true
 	if fresh {
 		if err := h.Home.putAside(h.Now()); err != nil {
 			_, _ = fmt.Fprintf(h.Out, "The earlier run could not be put aside: %v\n", err)

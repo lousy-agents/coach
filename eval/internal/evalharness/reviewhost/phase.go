@@ -19,15 +19,21 @@ type blocks struct {
 	order    []string
 	runs     int
 	parallel int
+	// tokens is the most that one of its agent processes may use.
+	tokens int64
 	// lastStart and stopOpen end the phase early. They are zero in a phase without an end of its own.
 	lastStart, stopOpen time.Time
 	// keep is what the phase leaves of the permission for the labelling.
 	keep struct {
 		trials int
+		tokens int64
 		time   time.Duration
 	}
 	run func(ctx context.Context, block string, attempt int) (spent, error)
 }
+
+// reserve is the most that a try can use. It counts as used from the start of the try, until its end says better.
+func (b blocks) reserve() int64 { return int64(b.runs) * b.tokens }
 
 // spent is what a try used: the agent processes it started, and their tokens.
 type spent struct {
@@ -47,6 +53,7 @@ func (s *session) blocksOf(phase string, protocol Protocol, tasks []reviewtasks.
 	runs, err := reviewrun.ModelRuns(protocol.Arms)
 	b := blocks{
 		phase: phase, order: order, runs: runs, parallel: protocol.ParallelRuns,
+		tokens: s.Permission.Caps.TokensPerRun,
 		run: func(ctx context.Context, block string, attempt int) (spent, error) {
 			var used spent
 			err := s.RunBlock(ctx, s.settings(phase, protocol), reviewrun.Block{Task: byID[block], Attempt: attempt}, s.heard, func(record Record) error {
@@ -63,12 +70,13 @@ func (s *session) blocksOf(phase string, protocol Protocol, tasks []reviewtasks.
 	}
 	if phase == phaseConfirmatory {
 		b.lastStart, b.stopOpen = protocol.Clock.LastStart, protocol.Clock.StopOpenRuns
-		b.keep.trials, b.keep.time = labelCalls, labelTime
+		b.keep.trials, b.keep.tokens, b.keep.time = labelCalls, labelCalls*labelTokens, labelTime
 	}
 	return b, err
 }
 
-// phase runs every block that is not finished or failed yet. A block that breaks is the next one to run again.
+// phase runs every block that is not finished or failed yet. A block that breaks lets a few others go first, which
+// shows whether the fault is its own.
 func (s *session) phase(ctx context.Context, b blocks) error {
 	s.mu.Lock()
 	waiting := s.state.open(b.phase, b.order)
@@ -89,15 +97,14 @@ func (s *session) phase(ctx context.Context, b blocks) error {
 		}
 		block := <-ended
 		running--
-		s.progress(ctx, b)
 		s.mu.Lock()
-		attempts := s.state.attempts(b.phase, block)
+		attempts, loginWorked := s.state.attempts(b.phase, block), s.state.loginWorked()
 		s.mu.Unlock()
-		if attempts[len(attempts)-1].Outcome == outcomeLogin {
+		if attempts[len(attempts)-1].Outcome == outcomeLogin && !loginWorked {
 			fatal = errors.Join(fatal, &stopped{code: outcomeLogin, text: "Anthropic refused the login", err: reviewrun.ErrLogin})
 		}
 		if blockStatus(attempts) == statusUnfinished {
-			waiting = append([]string{block}, waiting...)
+			waiting = slices.Insert(waiting, min(len(waiting), width), block)
 		}
 	}
 	return fatal
@@ -107,7 +114,7 @@ func (s *session) phase(ctx context.Context, b blocks) error {
 func (s *session) try(ctx context.Context, b blocks, block string) string {
 	s.mu.Lock()
 	started := s.Now()
-	number := s.state.begin(b.phase, block, started, b.runs)
+	number := s.state.begin(b.phase, block, started, b.runs, b.reserve())
 	if s.running++; s.running == 1 {
 		s.activeSince = started
 	}
@@ -120,11 +127,35 @@ func (s *session) try(ctx context.Context, b blocks, block string) string {
 
 	var used spent
 	if err == nil {
-		limited, stop := context.WithTimeout(ctx, left)
+		limited, stop := untilTime(ctx, left)
 		used, err = b.run(limited, block, number)
+		if err != nil && limited.Err() != nil {
+			err = errors.Join(errStopped, err)
+		}
 		stop()
 	}
+	s.ended(b, block, number, used, err)
+	// It is pushed here, because the loop that starts blocks may be waiting for hours.
+	s.progress(ctx, b)
+	return block
+}
 
+// errStopped means that the runner stopped a block itself: at the protocol's end, at the end of the permission, or for
+// the owner. The block is unfinished, and it was not the block's fault.
+var errStopped = errors.New("the runner stopped it")
+
+// untilTime ends by the time of day. A timer alone stands still while the computer sleeps.
+func untilTime(ctx context.Context, left time.Duration) (context.Context, context.CancelFunc) {
+	ctx, stop := context.WithCancel(ctx)
+	go func() {
+		if sleepByTheClock(ctx, left) == nil {
+			stop()
+		}
+	}()
+	return ctx, stop
+}
+
+func (s *session) ended(b blocks, block string, number int, used spent, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.Now()
@@ -134,6 +165,9 @@ func (s *session) try(ctx context.Context, b blocks, block string) string {
 	last := &s.state.Blocks[b.phase][block][number-1]
 	last.EndedAt, last.Tokens = &now, used.tokens
 	last.Outcome, last.Step = outcomeOf(err)
+	if last.Outcome != outcomeStopped {
+		s.heardTrouble(err != nil)
+	}
 	if err != nil {
 		last.Trials = min(last.Trials, used.trials+1)
 		s.checkOnline = true
@@ -143,7 +177,6 @@ func (s *session) try(ctx context.Context, b blocks, block string) string {
 	if err := s.save(); err != nil {
 		s.say("The state could not be saved: %v", err)
 	}
-	return block
 }
 
 func outcomeOf(err error) (outcome, step string) {
@@ -151,6 +184,8 @@ func outcomeOf(err error) (outcome, step string) {
 	switch {
 	case err == nil:
 		return outcomeFinished, ""
+	case errors.Is(err, errStopped):
+		return outcomeStopped, ""
 	case errors.Is(err, reviewrun.ErrLogin):
 		return outcomeLogin, ""
 	case is:

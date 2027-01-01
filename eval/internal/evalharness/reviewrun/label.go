@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrecords"
@@ -20,7 +21,8 @@ type Answer struct {
 }
 
 // Label asks one new agent one question. It gets the prompt and no tools, in an empty box. It returns a *Broken error
-// when a fault outside the agent ended it.
+// when a fault
+// outside the agent ended it or it left no answer: an answer is a measurement here, and not a result of a method.
 func Label(ctx context.Context, settings Settings, sandbox Sandbox, prompt string, limits func(Limits)) (Answer, error) {
 	fault := func(reason string, err error) (Answer, error) {
 		return Answer{}, &Broken{Step: "label", Reason: reason, Cause: err}
@@ -36,10 +38,10 @@ func Label(ctx context.Context, settings Settings, sandbox Sandbox, prompt strin
 		}
 		return fault(run.exit.Reason, err)
 	}
-	answer := Answer{Exit: run.exit, StartedAt: run.started, EndedAt: run.ended, Tokens: run.stream.tokens()}
-	if run.stream.result != nil {
-		answer.Text = run.stream.result.Result
+	if run.exit.Reason != exitCompleted || strings.TrimSpace(run.stream.result.Result) == "" {
+		return fault(run.exit.Reason, errors.New("it left no answer"))
 	}
+	answer := Answer{Text: run.stream.result.Result, Exit: run.exit, StartedAt: run.started, EndedAt: run.ended, Tokens: run.stream.tokens()}
 	return answer, nil
 }
 

@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"syscall"
 	"time"
@@ -31,12 +32,12 @@ func (h Home) studyClone() string       { return h.path("study") }
 func (h Home) unsavedDir() string       { return h.path("held", "unsaved") }
 func (h Home) held(phase string) string { return h.path("held", phase) }
 
-// lock keeps a second runner out. The system lets go of it when the process ends, however it ends.
-func (h Home) lock() (release func(), err error) {
-	if err := os.MkdirAll(h.path("state"), 0o700); err != nil {
+// Lock keeps a second runner out. It is beside the state, which --fresh moves. The system lets go of it when the process ends, however it ends.
+func (h Home) Lock() (release func(), err error) {
+	if err := os.MkdirAll(string(h), 0o700); err != nil {
 		return nil, err
 	}
-	file, err := os.OpenFile(h.path("state", "lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	file, err := os.OpenFile(h.path("lock"), os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, err
 	}
@@ -88,6 +89,29 @@ func appendFile(path, text string) error {
 	}
 	_, err = file.WriteString(text)
 	return errors.Join(err, file.Close())
+}
+
+// earlierRuns adds up what the runs in "earlier" have used of a permission. Its totals hold for all runs together.
+func (h Home) earlierRuns(permission Permission) (state, error) {
+	sum := state{Blocks: map[string]map[string][]attempt{}}
+	files, err := filepath.Glob(h.path("earlier", "*", "state", "state.json"))
+	if err != nil {
+		return sum, err
+	}
+	for _, file := range files {
+		run, _, err := readState(file)
+		if err != nil {
+			return sum, err
+		}
+		if !reflect.DeepEqual(run.Permission, permission) {
+			continue
+		}
+		sum.ActiveSeconds += run.ActiveSeconds
+		for phase, blocks := range run.Blocks {
+			sum.Blocks[file+phase] = blocks
+		}
+	}
+	return sum, nil
 }
 
 func sortedKeys[V any](m map[string]V) []string { return slices.Sorted(maps.Keys(m)) }

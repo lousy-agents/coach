@@ -2,16 +2,22 @@ package reviewsandbox
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"os/exec"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Docker is the docker command. Program is its path, or empty for "docker".
-type Docker struct{ Program string }
+type Docker struct {
+	Program string
+	// Limit is the longest that a short call may take. Zero means three minutes.
+	Limit time.Duration
+}
 
 func (d Docker) command(ctx context.Context, args ...string) *exec.Cmd {
 	program := d.Program
@@ -22,13 +28,19 @@ func (d Docker) command(ctx context.Context, args ...string) *exec.Cmd {
 }
 
 func (d Docker) output(ctx context.Context, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, cmp.Or(d.Limit, 3*time.Minute))
+	defer cancel()
 	command := d.command(ctx, args...)
+	command.WaitDelay = 5 * time.Second
 	var problems bytes.Buffer
 	command.Stderr = &problems
 	output, err := command.Output()
 	if err != nil {
 		if errors.Is(err, exec.ErrNotFound) {
 			return "", errors.New("the docker command was not found")
+		}
+		if ctx.Err() != nil {
+			return "", fmt.Errorf("docker %s did not answer: %w", args[0], ctx.Err())
 		}
 		return "", fmt.Errorf("docker %s: %w: %s", args[0], err, strings.TrimSpace(problems.String()))
 	}

@@ -54,7 +54,7 @@ func (s *session) worthWaiting() error {
 	now := s.Now()
 	block := s.state.longest(phasePilot)
 	runs, _ := reviewrun.ModelRuns(s.Draft.Arms)
-	trials, tokens := s.state.spent()
+	trials, tokens := s.spent()
 	caps := s.Permission.Caps
 	if !now.Before(s.Draft.Clock.LastStart) || s.Permission.expiry().Sub(now) < max(leastTimeToRun, block) || s.hoursLeft(now) <= block ||
 		trials+runs > caps.Trials || tokens >= caps.TokensTotal {
@@ -109,7 +109,7 @@ func (s *session) differences(found *candidate) []string {
 	}
 	s.mu.Lock()
 	pushed := s.state.PilotPushed
-	trials, _ := s.state.spent()
+	trials, _ := s.spent()
 	s.mu.Unlock()
 	if pushed == "" || protocol.Pilot.RecordsSHA256 != pushed {
 		reasons = append(reasons, "pilot.records_sha256 is not the hash of the pushed pilot")
@@ -179,43 +179,58 @@ func (s *session) acceptedBefore() (Protocol, []reviewtasks.Task, error) {
 // unannounced says why the final pull request does not show this protocol. Only a member's comment counts, because
 // anyone can comment on a public repository.
 func (s *session) unannounced(ctx context.Context, found *candidate) []string {
-	owner, _, _ := strings.Cut(repositoryName, "/")
-	var pulls []struct {
-		Number int `json:"number"`
-	}
-	query := url.Values{"head": {owner + ":" + studyBranch}, "state": {"open"}}
-	if err := s.api(ctx, "pulls?"+query.Encode(), &pulls); err != nil {
+	comments, err := announcements(ctx, s.Remotes.API)
+	if err != nil {
 		s.say("%v", err)
 		return []string{"the final pull request's comments cannot be read"}
 	}
-	for _, pull := range pulls {
-		for page := 1; page <= 20; page++ {
-			var comments []struct {
-				Body        string `json:"body"`
-				Association string `json:"author_association"`
-			}
-			if err := s.api(ctx, fmt.Sprintf("issues/%d/comments?per_page=100&page=%d", pull.Number, page), &comments); err != nil {
-				s.say("%v", err)
-				return []string{"the final pull request's comments cannot be read"}
-			}
-			for _, comment := range comments {
-				if slices.Contains([]string{"OWNER", "MEMBER", "COLLABORATOR"}, comment.Association) &&
-					strings.Contains(comment.Body, found.protocol.SHA256) && strings.Contains(comment.Body, found.commit) {
-					return nil
-				}
-			}
-			if len(comments) < 100 {
-				break
-			}
+	for _, comment := range comments {
+		if slices.Contains([]string{"OWNER", "MEMBER", "COLLABORATOR"}, comment.Association) &&
+			strings.Contains(comment.Body, found.protocol.SHA256) && strings.Contains(comment.Body, found.commit) {
+			return nil
 		}
 	}
 	return []string{"no comment of a member on the final pull request has its hash and commit"}
 }
 
+type comment struct {
+	Body        string `json:"body"`
+	Association string `json:"author_association"`
+}
+
+// announcements are the comments on the open pull request from the study branch.
+func announcements(ctx context.Context, api string) ([]comment, error) {
+	owner, _, _ := strings.Cut(repositoryName, "/")
+	var pulls []struct {
+		Number int `json:"number"`
+	}
+	query := url.Values{"head": {owner + ":" + studyBranch}, "state": {"open"}}
+	if err := getJSON(ctx, api, "pulls?"+query.Encode(), &pulls); err != nil {
+		return nil, err
+	}
+	if len(pulls) == 0 {
+		return nil, fmt.Errorf("there is no open pull request from %s, where the frozen protocol is announced. This is for the study's maintainers, not for you", studyBranch)
+	}
+	var all []comment
+	for _, pull := range pulls {
+		for page := 1; page <= 20; page++ {
+			var comments []comment
+			if err := getJSON(ctx, api, fmt.Sprintf("issues/%d/comments?per_page=100&page=%d", pull.Number, page), &comments); err != nil {
+				return nil, err
+			}
+			all = append(all, comments...)
+			if len(comments) < 100 {
+				break
+			}
+		}
+	}
+	return all, nil
+}
+
 var apiClient = &http.Client{Timeout: 30 * time.Second}
 
-func (s *session) api(ctx context.Context, path string, into any) error {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, s.Remotes.API+"/repos/"+repositoryName+"/"+path, nil)
+func getJSON(ctx context.Context, api, path string, into any) error {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, api+"/repos/"+repositoryName+"/"+path, nil)
 	if err != nil {
 		return err
 	}

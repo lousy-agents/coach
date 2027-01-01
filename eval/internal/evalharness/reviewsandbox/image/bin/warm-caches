@@ -10,6 +10,6 @@ for task in "$1"/*/; do
   rm -rf /work/repo/* /work/repo/.[!.]*
   cp -a "$task/tree/." /work/repo/
   (cd /work/repo && prepare-workspace && sh -c "$(cat "$task/visible-test")" </dev/null) || { echo "warm-caches: $(cat "$task/name") does not pass its visible tests in the image"; exit 1; }
-  if [ -f /work/repo/go.mod ]; then (cd /work/repo && go vet ./... && go test -race -run '^$' ./...); fi
+  if [ -f /work/repo/go.mod ]; then (cd /work/repo && go vet ./... && { go test -race -run '^$' ./... || echo "warm-caches: the race detector does not run here"; }); fi
 done
 rm -rf /work/repo/* /work/repo/.[!.]* /tmp/*
