@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewscan"
+	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewtasks"
 )
 
 // A stand-in for coach. It names the planted problem where its marker is, and something else in every version.
@@ -24,8 +26,8 @@ signal complexity.cognitive_complexity other.go "always there" 0
 printf ']}'
 `
 
-const protocol = `{"pins":{"coach":{"version":"v0.18.0","commit":"c","binary_sha256":{"amd64":null,"arm64":null}},"typescript":"7.0.2"},
-"matching":{"coach_rule_to_category":{"state.hidden_input_mutation":"state","every other rule":"other"},"accepted_categories":{"parameter_mutation":["state"]}}}`
+const protocol = `{"status":"frozen","pins":{"coach":{"version":"v0.18.0","commit":"c","binary_sha256":{"amd64":null,"arm64":null}},"typescript":"7.0.2"},
+"matching":{"coach_rule_to_category":{"state.hidden_input_mutation":"state","every other rule":"other"},"accepted_categories":{"parameter_mutation":["state"]}},"seeds":{"keys_sha256":"KEYS","tasks_sha256":{"go":{"go-01":"TASK"}}}}`
 
 const patchHead = "--- a/app.go\n+++ b/app.go\n@@ -1,4 +1,4 @@\n package app\n \n func run() {\n"
 
@@ -38,6 +40,17 @@ var _ = Describe("coach-eval review-scan", func() {
 		Expect(os.MkdirAll(filepath.Dir(path), 0o755)).To(Succeed())
 		Expect(os.WriteFile(path, []byte(content), 0o755)).To(Succeed())
 		return path
+	}
+	// freeze writes a protocol with the hashes of the tasks as they are now.
+	freeze := func(protocol string) {
+		GinkgoHelper()
+		tasks, err := reviewtasks.LoadAll(filepath.Join(dir, "tasks"))
+		Expect(err).NotTo(HaveOccurred())
+		all, err := reviewtasks.HashSet(tasks)
+		Expect(err).NotTo(HaveOccurred())
+		first, err := reviewtasks.HashSet(tasks[:1])
+		Expect(err).NotTo(HaveOccurred())
+		args[5] = write("protocol.json", strings.NewReplacer("KEYS", all.Keys, "TASK", first.Tasks).Replace(protocol))
 	}
 	BeforeEach(func() {
 		dir = GinkgoT().TempDir()
@@ -56,7 +69,8 @@ var _ = Describe("coach-eval review-scan", func() {
 				{"id":"p1","class":"parameter_mutation","group":"inside","language":"go","proof":"go_test","proof_command":"true","patch":"problems/1-parameter_mutation.patch","clean_patch":"clean/1-parameter_mutation.patch","sites":[{"kind":"function","path":"app.go","symbol":"run","start_line":3,"end_line":4}]},
 				{"id":"p2","class":"dropped_error","group":"outside","language":"go","proof":"go_test","proof_command":"true","patch":"problems/2-dropped_error.patch","clean_patch":"clean/2-dropped_error.patch","sites":[{"kind":"function","path":"two.go","symbol":"two","start_line":1,"end_line":1}]}]}`)
 		}
-		args = []string{"--tasks", filepath.Join(dir, "tasks"), "--coach", write("coach", standIn), "--protocol", write("protocol.json", protocol)}
+		args = []string{"--tasks", filepath.Join(dir, "tasks"), "--coach", write("coach", standIn), "--protocol", ""}
+		freeze(protocol)
 	})
 	run := func(args ...string) (int, string, string) {
 		var stdout, stderr bytes.Buffer
@@ -84,6 +98,36 @@ var _ = Describe("coach-eval review-scan", func() {
 		Expect(tasks[0].ColdMS).To(BeNumerically(">=", 0))
 	})
 
+	It("(R51) looks for what independent tools found where it is in the correct version, and lists what that excuses", func() {
+		task := "tasks/go/go-01/"
+		longer := "@@ -0,0 +1,3 @@\n+package app\n+// one\n+// two\n"
+		write(task+"key/problems/2-dropped_error.patch", "--- /dev/null\n+++ b/other.go\n"+longer)
+		write(task+"key/clean/2-dropped_error.patch", "--- /dev/null\n+++ b/other.go\n@@ -0,0 +1 @@\n+// two\n")
+		key, err := os.ReadFile(filepath.Join(dir, task+"key/key.json"))
+		Expect(err).NotTo(HaveOccurred())
+		write(task+"key/key.json", strings.NewReplacer(`"pre_existing":[]`, `"pre_existing":[{"path":"other.go","symbol":"two","rule_id":"govet","start_line":3,"end_line":3}]`, `"two.go"`, `"other.go"`).Replace(string(key)))
+		freeze(protocol)
+		code, printed, stderr := run(args...)
+		Expect(code).To(BeZero(), stderr)
+		var scan reviewscan.Scan
+		Expect(json.Unmarshal([]byte(printed), &scan)).To(Succeed())
+
+		clean := scan.Languages["go"].Tasks[0].Clean
+		Expect(clean.Flags).To(BeEmpty())
+		Expect(clean.Excused).To(Equal([]reviewscan.Flag{{Rule: "complexity.cognitive_complexity", Path: "other.go", Line: 1, Message: "s: always there"}}))
+	})
+
+	It("(R51) scans a draft's tasks only when it is told to, and says so", func() {
+		freeze(strings.Replace(protocol, "frozen", "draft", 1))
+		code, _, stderr := run(args...)
+		Expect(code).To(Equal(2))
+		Expect(stderr).To(ContainSubstring("not frozen"))
+
+		code, printed, stderr := run(append(args, "--draft")...)
+		Expect(code).To(BeZero(), stderr)
+		Expect(printed).To(ContainSubstring(`"protocol_status": "draft"`))
+	})
+
 	It("(R51) never gives coach the caller's environment", func() {
 		GinkgoT().Setenv("ANTHROPIC_API_KEY", "x")
 		code, _, stderr := run(args...)
@@ -101,10 +145,30 @@ var _ = Describe("coach-eval review-scan", func() {
 			return args
 		}, "no compiler"),
 		Entry("when the binary is not the pinned one", func(args []string) []string {
-			args[5] = write("pinned.json", `{"pins":{"coach":{"version":"v0.18.0","binary_sha256":{"amd64":"a","arm64":"b"}}}}`)
+			args[5] = write("pinned.json", `{"status":"frozen","pins":{"coach":{"version":"v0.18.0","binary_sha256":{"amd64":"a","arm64":"b"}}}}`)
 			return args
 		}, "pin"),
 		Entry("without tasks", func(args []string) []string { args[1] = dir; return args }, "no tasks"),
+		Entry("when a task is not the frozen one", func(args []string) []string {
+			write("tasks/go/go-01/request.md", "Do something else.")
+			return args
+		}, "go-01"),
+		Entry("when an answer key is not the frozen one", func(args []string) []string {
+			write("tasks/go/go-01/key/solution.patch", "--- /dev/null\n+++ b/four.go\n@@ -0,0 +1 @@\n+package app\n")
+			return args
+		}, "answer keys"),
+		Entry("when a frozen task is missing", func(args []string) []string {
+			freeze(strings.Replace(protocol, `"go-01":`, `"go-02":"x","go-01":`, 1))
+			return args
+		}, "go-02"),
+		Entry("without matching rules", func(args []string) []string {
+			freeze(strings.Replace(protocol, `"coach_rule_to_category"`, `"other"`, 1))
+			return args
+		}, "matching"),
+		Entry("with another compiler than the pinned one", func(args []string) []string {
+			write("modules/typescript/package.json", `{"version":"6.0.0"}`)
+			return append(args, "--node-modules", filepath.Join(dir, "modules"))
+		}, "6.0.0"),
 		Entry("without coach", func(args []string) []string { return append(args[:2], args[4:]...) }, "--coach"),
 	)
 })

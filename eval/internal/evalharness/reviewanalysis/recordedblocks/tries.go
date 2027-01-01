@@ -8,6 +8,8 @@ import (
 // Tries is the runner's own list of every try at every block. Only it can tell a fault from a try that the runner
 // stopped itself, because the open step's record looks the same.
 type Tries struct {
+	// SHA256 is the hash of the list itself.
+	SHA256        string       `json:"-"`
 	RecordsSHA256 string       `json:"records_sha256"`
 	Blocks        []TriedBlock `json:"blocks"`
 }

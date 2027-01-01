@@ -38,7 +38,7 @@ func posting(dir string, plan recordedblocks.Plan) recordedblocks.Plan {
 	hash, err := recordedblocks.RawHash(dir)
 	Expect(err).NotTo(HaveOccurred())
 	ended := began.Add(2 * time.Hour)
-	plan.RawPosted = &recordedblocks.Posted{URL: "https://example.test/2", CreatedAt: ended, UpdatedAt: ended, SHA256: hash}
+	plan.RawPosted = &recordedblocks.Posted{URL: "https://example.test/2", CreatedAt: ended, UpdatedAt: ended, SHA256: hash, TriesSHA256: hashB}
 	plan.Tries = triesOf(dir, hash)
 	return plan
 }

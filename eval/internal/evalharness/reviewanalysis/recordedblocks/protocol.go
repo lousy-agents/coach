@@ -17,6 +17,8 @@ type Posted struct {
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 	SHA256    string    `json:"sha256"`
+	// TriesSHA256 is stated with the raw records: the hash of the runner's list of tries.
+	TriesSHA256 string `json:"tries_sha256,omitempty"`
 }
 
 func (p Posted) check(sha256 string) error {

@@ -46,6 +46,13 @@ const (
 }`
 )
 
+func tried(rawHash string) string {
+	return `{"schema_version":"1","phase":"confirmatory","records_sha256":"` + rawHash + `","blocks":[
+		{"block_id":"go-01","status":"finished","attempts":[{"outcome":"finished","step":""}]},
+		{"block_id":"go-02","status":"finished","attempts":[{"outcome":"finished","step":""}]},
+		{"block_id":"go-03","status":"finished","attempts":[{"outcome":"finished","step":""}]}]}`
+}
+
 var _ = Describe("coach-eval review-analysis", func() {
 	var dir string
 	var args []string
@@ -64,11 +71,8 @@ var _ = Describe("coach-eval review-analysis", func() {
 		args = []string{
 			"--records", records, "--protocol", write("protocol.json", protocol),
 			"--posted", write("posted.json", `{"url":"https://example.test/1","created_at":"2027-01-01T09:00:00Z","updated_at":"2027-01-01T09:00:00Z","sha256":"`+reviewrecords.SHA256([]byte(protocol))+`"}`),
-			"--raw-posted", write("raw.json", `{"url":"https://example.test/2","created_at":"2027-01-01T20:00:00Z","updated_at":"2027-01-01T20:00:00Z","sha256":"`+rawHash(records)+`"}`),
-			"--tries", write("confirmatory-blocks.json", `{"schema_version":"1","phase":"confirmatory","records_sha256":"`+rawHash(records)+`","blocks":[
-				{"block_id":"go-01","status":"finished","attempts":[{"outcome":"finished","step":""}]},
-				{"block_id":"go-02","status":"finished","attempts":[{"outcome":"finished","step":""}]},
-				{"block_id":"go-03","status":"finished","attempts":[{"outcome":"finished","step":""}]}]}`),
+			"--raw-posted", write("raw.json", `{"url":"https://example.test/2","created_at":"2027-01-01T20:00:00Z","updated_at":"2027-01-01T20:00:00Z","sha256":"`+rawHash(records)+`","tries_sha256":"`+reviewrecords.SHA256([]byte(tried(rawHash(records))))+`"}`),
+			"--tries", write("confirmatory-blocks.json", tried(rawHash(records))),
 		}
 	})
 

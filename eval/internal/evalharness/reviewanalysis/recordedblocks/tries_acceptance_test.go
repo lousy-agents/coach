@@ -38,7 +38,7 @@ func triesOf(dir, rawHash string) *recordedblocks.Tries {
 			outcomes[parts[0]][number] = recordedblocks.Try{Outcome: "finished"}
 		}
 	}
-	tries := &recordedblocks.Tries{RecordsSHA256: rawHash}
+	tries := &recordedblocks.Tries{SHA256: hashB, RecordsSHA256: rawHash}
 	for block, byNumber := range outcomes {
 		listed := recordedblocks.TriedBlock{BlockID: block}
 		for number := 1; number <= len(byNumber); number++ {
@@ -68,7 +68,7 @@ var _ = Describe("the runner's list of tries", func() {
 			listed.Attempts = append(listed.Attempts, recordedblocks.Try{Outcome: outcome, Step: "blind"})
 		}
 		stated := posting(dir, plan())
-		stated.Tries = &recordedblocks.Tries{RecordsSHA256: hash, Blocks: []recordedblocks.TriedBlock{listed}}
+		stated.Tries = &recordedblocks.Tries{SHA256: hashB, RecordsSHA256: hash, Blocks: []recordedblocks.TriedBlock{listed}}
 		return stated
 	}
 
@@ -79,6 +79,19 @@ var _ = Describe("the runner's list of tries", func() {
 		Expect(study.Left).To(HaveLen(7))
 		Expect(study.Left[1]).To(Equal(recordedblocks.LeftOut{Block: "go-001", Attempt: 2, Step: "blind", Reason: "stopped"}))
 		Expect(study.Left[4].Reason).To(Equal("runner_ended"))
+	})
+
+	It("(R31) does not say that a record of an unfinished try counts, when it has a sign of tampering", func() {
+		block := blockOf("go-001")
+		flagged := block["blind"]
+		flagged.grades.IntegrityFlags = []string{"network"}
+		block["blind"] = flagged
+		save(dir, block)
+		plan := posting(dir, plan())
+		plan.Tries.Blocks[0].Attempts[0].Outcome = "stopped"
+		study, err := recordedblocks.Load(dir, plan)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(study.Flagged).To(BeEmpty())
 	})
 
 	It("(R31) uses no record of a try that did not finish, however whole it looks", func() {
@@ -98,6 +111,9 @@ var _ = Describe("the runner's list of tries", func() {
 			"harness_error", "harness_error", "harness_error", "harness_error", "harness_error", "harness_error", "finished"),
 		Entry("a try that it does not have", func(plan *recordedblocks.Plan) { plan.Tries.Blocks[0].Attempts = plan.Tries.Blocks[0].Attempts[:1] }, "not in the list", "harness_error", "finished"),
 		Entry("a list for other records", func(plan *recordedblocks.Plan) { plan.Tries.RecordsSHA256 = hashA }, "other records", "finished"),
+		Entry("an outcome that the runner does not know", func(plan *recordedblocks.Plan) { plan.Tries.Blocks[0].Attempts[0].Outcome = "done" }, "done", "finished"),
+		Entry("a list whose hash was not posted", func(plan *recordedblocks.Plan) { plan.RawPosted.TriesSHA256 = "" }, "list of tries whose hash was posted", "finished"),
+		Entry("a list that was changed after its hash was posted", func(plan *recordedblocks.Plan) { plan.Tries.SHA256 = hashA }, "list of tries whose hash was posted", "finished"),
 		Entry("no list", func(plan *recordedblocks.Plan) { plan.Tries = nil }, "list of tries", "finished"),
 	)
 })

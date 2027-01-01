@@ -16,6 +16,7 @@ var (
 	began        = time.Date(2027, 1, 1, 9, 30, 0, 0, time.UTC)
 	protocolHash = strings.Repeat("c", 64)
 	hashA        = strings.Repeat("a", 64)
+	hashB        = strings.Repeat("b", 64)
 	count        = reviewrecords.Known[int64]
 	yes          = reviewrecords.Known(true)
 	no           = reviewrecords.Known(false)

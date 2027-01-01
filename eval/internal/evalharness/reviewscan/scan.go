@@ -53,7 +53,8 @@ type Problem struct {
 
 // Clean is the same program with every problem written correctly. Flags leaves out what independent tools find there.
 type Clean struct {
-	Flags []Flag `json:"flags"`
+	Flags   []Flag `json:"flags"`
+	Excused []Flag `json:"excused"`
 }
 
 type Flag struct {
