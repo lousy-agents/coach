@@ -206,6 +206,12 @@ var _ = Describe("the documented self-review hook names the cause when it blocks
 
 const hookUnreadHandlerCause = "ts_reachability_unresolved_handler_gap: route handler did not resolve to a locally declared named function, so it cannot be statically added as a reachability source (at src/routes.ts:7)"
 
+const (
+	hookNoRouteSourcesCause  = "ts_reachability_no_route_sources: the scan entered no route handler, so the layer-bypass search had nothing to search"
+	hookStandardLibraryCause = "ts_reachability_standard_library_gap: route handler forms were not judged because the standard library declarations were not available"
+	hookFrameworkTypesCause  = "ts_reachability_framework_types_unavailable: types for express were not available to the scan (imported by src/routes.ts); routes registered on it were not searched"
+)
+
 // hookStrictExemptReport is what coach prints with --fail-on-incomplete-coverage, exiting 0, when the only incompleteness is a
 // cause the strict flag does not fail on in this release (#1265): the bypass phase is incomplete and marked exempt.
 func hookStrictExemptReport(exempt bool) string {
@@ -271,6 +277,31 @@ var _ = Describe("the documented self-review hook does not call a review clean w
 					got := hookReason(runDocsHookWithExit(report, withJQ, mode, 0), mode)
 
 					Expect(got).To(Equal(hookStrictExemptReasonFor(hookUnreadHandlerCause + " (+1 more: run coach codesignal --worktree to read them)")))
+				})
+
+				DescribeTable("names the cause the strict flag let through, though coach lists another first",
+					func(exempt, want string) {
+						report := hookStrictExemptReportWithCauses(hookNoRouteSourcesCause, exempt)
+
+						got := hookReason(runDocsHookWithExit(report, withJQ, mode, 0), mode)
+
+						Expect(got).To(Equal(want))
+					},
+					Entry("an unread handler", hookUnreadHandlerCause,
+						hookStrictExemptReasonFor(hookUnreadHandlerCause+" (+1 more: run coach codesignal --worktree to read them)")),
+					Entry("handler forms not judged", hookStandardLibraryCause,
+						hookStrictExemptReasonFor(hookStandardLibraryCause+" (+1 more: run coach codesignal --worktree to read them)")),
+					Entry("a route framework's types are missing", hookFrameworkTypesCause,
+						"coach self-review is not clean: the review is incomplete: "+hookFrameworkTypesCause+
+							" (+1 more: run coach codesignal --worktree to read them) (exit 0: the strict flag did not fail on unread route handlers in this release; to clear it, install the project's dependencies, including the framework's types). Tell the user."),
+				)
+
+				It("states the policy difference ahead of the mark", func() {
+					report := strings.Replace(hookStrictExemptReport(true), `"policy": null`, `"policy": {"matches_head": false}`, 1)
+
+					got := hookReason(runDocsHookWithExit(report, withJQ, mode, 0), mode)
+
+					Expect(got).To(Equal("coach self-review is not clean: the project policy on disk differs from HEAD. Tell the user."))
 				})
 
 				It("does not read the mark from evidence that quotes it (the control)", func() {
