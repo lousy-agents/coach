@@ -21,6 +21,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/lousy-agents/coach/internal/codesignalcli/hostpath"
 )
 
 //go:embed pins
@@ -57,7 +59,7 @@ func Ensure(ctx context.Context, version, repositoryRoot, cacheRoot string) (Mat
 	if err != nil {
 		return Materialized{}, err
 	}
-	if !filepath.IsAbs(cacheRoot) || inside(repositoryRoot, cacheRoot) {
+	if !filepath.IsAbs(cacheRoot) || inside(repositoryRoot, cacheRoot) || hostpath.Supplies(repositoryRoot, resolveExisting(cacheRoot)) {
 		return Materialized{}, fetchFailed("the cache directory %q is inside the scanned repository or relative; set XDG_CACHE_HOME to a directory outside it, then rerun", cacheRoot)
 	}
 

@@ -2,7 +2,7 @@ package hostpath
 
 import "os"
 
-const executableSuffix = ".exe"
+var executableSuffixes = []string{".exe", ".cmd", ".bat"}
 
 func isProgram(name string) bool {
 	info, err := os.Stat(name)

@@ -125,7 +125,7 @@ func commitManyEmptyFiles(repo string, directories, files int) {
 
 var _ = Describe("coach codesignal's Go layer-bypass search does not multiply what the packages embed", func() {
 	It("leaves no more in the Go build cache for a file that every level of nested packages embeds", func() {
-		const assetBytes = 60 << 20
+		const assetBytes = 30 << 20
 		repo := noSourcesRepo(netHTTPHandlerFile)
 		for _, dir := range []string{"nest", "nest/a", "nest/a/b"} {
 			commitFile(repo, dir+"/embedded.go", "package nested\n\nimport \"embed\"\n\n//go:embed all:*\nvar Files embed.FS\n")
@@ -139,21 +139,21 @@ var _ = Describe("coach codesignal's Go layer-bypass search does not multiply wh
 			"codesignal", "--baseline", "--no-interactive", "--project-config", "project.json", "--fail-on-incomplete-coverage")
 
 		Expect(exitCode).To(Equal(0), "stderr: %s\n%s", stderr, text)
-		Expect(treeBytes(cache)).To(BeNumerically("<", assetBytes))
+		Expect(filesOfAtLeast(cache, assetBytes)).To(BeEmpty(), "compiled packages that carry the embedded file")
 	})
 })
 
-func treeBytes(root string) (total int64) {
+func filesOfAtLeast(root string, size int64) (large []string) {
 	GinkgoHelper()
-	Expect(filepath.WalkDir(root, func(_ string, entry fs.DirEntry, err error) error {
+	Expect(filepath.WalkDir(root, func(name string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {
 			return err
 		}
 		info, err := entry.Info()
-		if err == nil {
-			total += info.Size()
+		if err == nil && info.Size() >= size {
+			large = append(large, name)
 		}
 		return err
 	})).To(Succeed())
-	return total
+	return large
 }

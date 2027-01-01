@@ -12,62 +12,74 @@ type repository struct {
 	roots []string
 }
 
-// locate finds the repository holding dir by its .git entry, as git does, but
-// without running git. A directory in no repository supplies nothing.
+// locate finds every repository that holds dir, as git does but without
+// running it: each directory up the tree with a .git entry, and the one that
+// GIT_DIR and GIT_WORK_TREE name. Each brings its other work trees.
 func locate(dir string) repository {
 	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
 		dir = resolved
 	}
+	var found repository
+	if gitDir := os.Getenv("GIT_DIR"); gitDir != "" {
+		gitDir = absoluteFrom(dir, gitDir)
+		workTree := dir
+		if named := os.Getenv("GIT_WORK_TREE"); named != "" {
+			workTree = absoluteFrom(dir, named)
+		}
+		found.add(workTree)
+		found.addWorktrees(gitDir)
+	}
 	for {
 		dotGit := filepath.Join(dir, ".git")
 		if info, err := os.Stat(dotGit); err == nil {
+			found.add(dir)
 			if info.IsDir() {
-				return repository{roots: append([]string{dir}, linkedWorktrees(dotGit)...)}
+				found.addWorktrees(dotGit)
+			} else if line, ok := firstLine(dotGit); ok {
+				found.addWorktrees(absoluteFrom(dir, strings.TrimSpace(strings.TrimPrefix(line, "gitdir:"))))
 			}
-			return repository{roots: append([]string{dir}, relatedRoots(dotGit)...)}
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return repository{}
+			return found
 		}
 		dir = parent
 	}
 }
 
-// linkedWorktrees are the work trees that a git directory records.
-func linkedWorktrees(gitDir string) []string {
-	records, err := filepath.Glob(filepath.Join(gitDir, "worktrees", "*", "gitdir"))
-	if err != nil {
-		return nil
+func absoluteFrom(base, name string) string {
+	name = filepath.FromSlash(name)
+	if filepath.IsAbs(name) {
+		return filepath.Clean(name)
 	}
-	var roots []string
-	for _, record := range records {
-		if line, ok := firstLine(record); ok {
-			roots = append(roots, filepath.Dir(line))
-		}
-	}
-	return roots
+	return filepath.Join(base, name)
 }
 
-// relatedRoots are the other work trees of a linked worktree, or the
-// superproject of a submodule, both of which a .git file points to.
-func relatedRoots(dotGit string) []string {
-	line, ok := firstLine(dotGit)
-	if !ok {
-		return nil
+func (r *repository) add(root string) {
+	if !slices.Contains(r.roots, root) {
+		r.roots = append(r.roots, root)
 	}
-	gitDir := strings.TrimSpace(strings.TrimPrefix(line, "gitdir:"))
-	if !filepath.IsAbs(gitDir) {
-		gitDir = filepath.Join(filepath.Dir(dotGit), gitDir)
+}
+
+// addWorktrees adds the work trees of the repository that gitDir belongs to:
+// the one beside a common directory named .git, and each linked one.
+func (r *repository) addWorktrees(gitDir string) {
+	common := gitDir
+	if line, ok := firstLine(filepath.Join(gitDir, "commondir")); ok {
+		common = absoluteFrom(gitDir, line)
 	}
-	separator := string(filepath.Separator)
-	marker := separator + ".git" + separator
-	at := strings.Index(gitDir, marker)
-	if at < 0 {
-		return nil
+	if filepath.Base(common) == ".git" {
+		r.add(filepath.Dir(common))
 	}
-	common := gitDir[:at+len(marker)-1]
-	return append([]string{gitDir[:at]}, linkedWorktrees(common)...)
+	records, err := filepath.Glob(filepath.Join(common, "worktrees", "*", "gitdir"))
+	if err != nil {
+		return
+	}
+	for _, record := range records {
+		if line, ok := firstLine(record); ok {
+			r.add(filepath.Dir(absoluteFrom(filepath.Dir(record), line)))
+		}
+	}
 }
 
 func firstLine(name string) (string, bool) {
@@ -83,28 +95,58 @@ func firstLine(name string) (string, bool) {
 	return strings.TrimSpace(line), true
 }
 
+// personalDirectories are where a person keeps their own programs under a
+// home directory.
+var personalDirectories = []string{".local/bin", "bin", "go/bin", ".cargo/bin", ".local/share/mise", ".asdf", ".nvm", ".volta"}
+
 // holds reports whether name is, or lies under, a directory the repository
 // supplies. Directories are compared as files, so neither a link nor a
 // different letter case on a filesystem that ignores case hides one.
-//
-// A root that also holds the home directory, as a repository of dotfiles does,
-// would take the person's own programs with it, so only what it holds under
-// node_modules counts.
 func (r repository) holds(name string) bool {
 	spellings := []string{filepath.Clean(name)}
 	if resolved, err := filepath.EvalSymlinks(name); err == nil {
 		spellings = append(spellings, resolved)
 	}
-	home, homeErr := os.UserHomeDir()
 	for _, root := range r.roots {
-		holdsHome := homeErr == nil && under(home, root)
 		for _, spelled := range spellings {
-			if under(spelled, root) && (!holdsHome || inNodeModules(spelled)) {
+			if under(spelled, root) && !personalInDotfiles(spelled, root) {
 				return true
 			}
 		}
 	}
 	return false
+}
+
+// personalInDotfiles reports whether name is one of the person's own program
+// directories in a repository whose root is their home directory, as one of
+// dotfiles is.
+func personalInDotfiles(name, root string) bool {
+	home, err := os.UserHomeDir()
+	if err != nil || inNodeModules(name) || !sameDirectory(home, root) {
+		return false
+	}
+	return slices.ContainsFunc(personalDirectories, func(personal string) bool {
+		return under(name, filepath.Join(root, filepath.FromSlash(personal)))
+	})
+}
+
+func sameDirectory(a, b string) bool {
+	first, firstErr := os.Stat(a)
+	second, secondErr := os.Stat(b)
+	return firstErr == nil && secondErr == nil && os.SameFile(first, second)
+}
+
+// Supplies reports whether name lies in the repository that holds
+// workingDir or in one of its work trees, with no exception.
+func Supplies(workingDir, name string) bool {
+	r := locate(workingDir)
+	spellings := []string{filepath.Clean(name)}
+	if resolved, err := filepath.EvalSymlinks(name); err == nil {
+		spellings = append(spellings, resolved)
+	}
+	return slices.ContainsFunc(r.roots, func(root string) bool {
+		return slices.ContainsFunc(spellings, func(spelled string) bool { return under(spelled, root) })
+	})
 }
 
 func under(name, root string) bool {

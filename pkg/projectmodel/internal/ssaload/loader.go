@@ -63,7 +63,8 @@ func (Loader) Materialize(snapshot fs.FS) (string, func(), error) {
 
 // moduleLoadConfig is how the packages of a module in a directory of committed bytes are loaded. The directory
 // is not trusted, so go does not fetch and run a toolchain that a committed go.mod names, whatever the caller's
-// GOTOOLCHAIN says: the last value of a variable wins. go/packages already passes -buildvcs=false, so go
+// GOTOOLCHAIN says: the last value of a variable wins. No package driver is used, because go/packages would run
+// the one GOPACKAGESDRIVER or PATH names in place of go. go/packages already passes -buildvcs=false, so go
 // stamps no version control information, which would run git there; the acceptance spec for BuildGoCallGraph
 // pins that, so a release of go/packages that stopped would fail it.
 func moduleLoadConfig(ctx context.Context, moduleDir string) packages.Config {
@@ -71,7 +72,7 @@ func moduleLoadConfig(ctx context.Context, moduleDir string) packages.Config {
 		Context: ctx,
 		Dir:     moduleDir,
 		Mode:    packages.LoadSyntax,
-		Env:     append(os.Environ(), "GOTOOLCHAIN=local"),
+		Env:     append(os.Environ(), "GOTOOLCHAIN=local", "GOPACKAGESDRIVER=off"),
 	}
 }
 

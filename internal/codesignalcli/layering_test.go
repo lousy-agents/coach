@@ -36,7 +36,7 @@ var allowedSiblingImports = map[string][]string{
 	"terminal":                     {},
 	"tssetup":                      {"gitrepo", "invocation", "pkgmanager", "policyref", "projectcheck", "projectconfig", "projectreadiness", "prompt", "shellword", "tstoolchain"},
 	"tstoolchain":                  {"boundedfs", "gitrepo", "invocation", "policyref", "projectreadiness", "shellword", "subprocess"},
-	"tstoolchain/verifiedcompiler": {"boundedfs", "subprocess"},
+	"tstoolchain/verifiedcompiler": {"boundedfs", "hostpath", "subprocess"},
 	"worktreeoverlay":              {},
 }
 

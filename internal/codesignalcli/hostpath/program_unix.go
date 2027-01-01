@@ -4,7 +4,7 @@ package hostpath
 
 import "os"
 
-const executableSuffix = ""
+var executableSuffixes = []string{""}
 
 func isProgram(name string) bool {
 	info, err := os.Stat(name)

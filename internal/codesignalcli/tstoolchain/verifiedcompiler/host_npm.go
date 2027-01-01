@@ -91,8 +91,8 @@ func resolveExisting(abs string) string {
 var packageManagerVariables = []string{"npm_command", "npm_lifecycle_event", "npm_config_user_agent", "npm_execpath"}
 
 // environment is the person's own, so their registry, proxy and CA settings
-// apply, without NODE_OPTIONS, which can load a module into npm and which a
-// package manager points into the repository. Under a package manager, the
+// apply, without NODE_OPTIONS, NODE_PATH and NODE_COMPILE_CACHE, which can load
+// code into npm and which a package manager points into the repository. Under a package manager, the
 // repository's .npmrc has been exported as npm_config_ variables, including
 // which user and global config files to read, so all of them are dropped and
 // npm reads the person's default files.
@@ -103,7 +103,7 @@ func (n hostNPM) environment() []string {
 		name, _, _ := strings.Cut(entry, "=")
 		lower := strings.ToLower(name)
 		switch {
-		case lower == "path", lower == "node_options":
+		case lower == "path", lower == "node_options", lower == "node_path", lower == "node_compile_cache":
 		case underManager && strings.HasPrefix(lower, "npm_config_"):
 		default:
 			env = append(env, entry)
