@@ -50,6 +50,8 @@ type Runner struct {
 	LabelPrompt string
 	Now         func() time.Time
 	Sleep       func(ctx context.Context, d time.Duration) error
+	// Tidy removes what an interrupted run left behind. It runs only while no other runner does.
+	Tidy func(ctx context.Context) error
 	// Online says whether a block can run: Anthropic can be reached and Docker answers.
 	Online func(ctx context.Context) bool
 	Say    io.Writer
@@ -76,6 +78,11 @@ func (r *Runner) Start(ctx context.Context) error {
 		return err
 	}
 	defer release()
+	if r.Tidy != nil {
+		if err := r.Tidy(ctx); err != nil {
+			return err
+		}
+	}
 	s := &session{Runner: r}
 	if err := s.load(); err != nil {
 		return err
