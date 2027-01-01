@@ -50,6 +50,7 @@ var _ = Describe("coach-eval review-report", func() {
 
 	It("(R31) works without agent results", func() {
 		code, html, _ := page("--scan", file("s.json", scanned), "--text", file("t.json", text))
+		Expect(html).To(ContainSubstring("<title>What Coach finds by itself</title>"))
 		Expect(code).To(Equal(0))
 		Expect(html).To(ContainSubstring(`"analysis":null`))
 	})
