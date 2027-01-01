@@ -79,3 +79,18 @@ func nativeTypescriptDir() string {
 func nativeTypescriptDirIn(modules string) string {
 	return filepath.Join(modules, "@typescript", fmt.Sprintf("typescript-%s-%s", runtime.GOOS, NPMArch()))
 }
+
+// APIExportPrefix is what the compiler the specs run on puts before "sync" and "fs" in its export names: 7.1 dropped
+// 7.0's "unstable/".
+func APIExportPrefix() string {
+	data, err := os.ReadFile(filepath.Join(typescriptDir(), "package.json"))
+	Expect(err).NotTo(HaveOccurred())
+	var manifest struct {
+		Exports map[string]any `json:"exports"`
+	}
+	Expect(json.Unmarshal(data, &manifest)).To(Succeed())
+	if _, ok := manifest.Exports["./unstable/sync"]; ok {
+		return "./unstable/"
+	}
+	return "./"
+}
