@@ -63,10 +63,14 @@ func (p Pins) mismatches(protocol Protocol, permission Permission) []string {
 		{"pins.cli_version", pins.CLIVersion, p.CLIVersion},
 		{"pins.images", fmt.Sprint(pins.Images), fmt.Sprint(p.Images)},
 		{"pins.prompts_sha256", fmt.Sprint(pins.PromptsSHA256), fmt.Sprint(p.Prompts)},
-		{"pins.model", pins.Model, permission.Model},
-		{"pins.effort", pins.Effort, permission.Effort},
 		{"seeds.tasks_sha256", fmt.Sprint(protocol.Seeds.TasksSHA256), fmt.Sprint(p.Tasks)},
 		{"seeds.keys_sha256", protocol.Seeds.KeysSHA256, p.Keys},
+	}
+	// Without a record the check of the permission has failed already, and there is nothing to compare.
+	if permission.Model != "" {
+		rows = append(rows, []struct{ name, stated, used string }{
+			{"pins.model", pins.Model, permission.Model}, {"pins.effort", pins.Effort, permission.Effort},
+		}...)
 	}
 	var wrong []string
 	for _, row := range rows {

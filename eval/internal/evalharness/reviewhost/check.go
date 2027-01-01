@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -73,11 +74,12 @@ const (
 type check struct {
 	name string
 	run  func(ctx context.Context, ready *Ready) (string, error)
-	// last means that the check makes sense only when all before it passed.
-	last bool
+	// after names the checks without which this one means nothing.
+	after []string
 }
 
 func (h *Host) checks() []check {
+	containers := []string{"Private words", "Protocol draft", "Disk", "Docker"}
 	return []check{
 		{name: "Permission", run: h.permission},
 		{name: "No API key", run: func(context.Context, *Ready) (string, error) { return "none is set", CheckNoAPIKey(h.Getenv) }},
@@ -93,33 +95,33 @@ func (h *Host) checks() []check {
 		}},
 		{name: "Disk", run: h.disk},
 		{name: "Docker", run: h.docker},
-		{name: "Images", last: true, run: func(ctx context.Context, _ *Ready) (string, error) { return "both are here", h.Images(ctx) }},
-		{name: "Network", last: true, run: func(ctx context.Context, _ *Ready) (string, error) {
+		{name: "Images", after: containers, run: func(ctx context.Context, _ *Ready) (string, error) { return "both are here", h.Images(ctx) }},
+		{name: "Network", after: append([]string{"Images"}, containers...), run: func(ctx context.Context, _ *Ready) (string, error) {
 			return "a container reaches api.anthropic.com and nothing else", h.Network(ctx)
 		}},
-		{name: "Full task", last: true, run: func(ctx context.Context, ready *Ready) (string, error) { return h.Rehearse(ctx, ready.Draft) }},
+		{name: "Full task", after: append([]string{"Images"}, containers...), run: func(ctx context.Context, ready *Ready) (string, error) { return h.Rehearse(ctx, ready.Draft) }},
 	}
 }
 
 // Check prints one line for each thing the study needs, and says whether all of it is there. It calls no model.
 func (h *Host) Check(ctx context.Context) (Ready, bool) {
 	var ready Ready
-	failed, checks := 0, h.checks()
+	checks, failed := h.checks(), map[string]bool{}
 	for _, each := range checks {
-		if each.last && failed > 0 {
-			h.line("skip", each.name, "checked once the lines marked FAIL are repaired")
+		if first := slices.IndexFunc(each.after, func(name string) bool { return failed[name] }); first >= 0 {
+			h.line("skip", each.name, fmt.Sprintf("checked once %q is repaired", each.after[first]))
 			continue
 		}
 		detail, err := each.run(ctx, &ready)
 		if err != nil {
-			failed++
+			failed[each.name] = true
 			h.line("FAIL", each.name, err.Error())
 			continue
 		}
 		h.line("ok", each.name, detail)
 	}
-	if failed > 0 {
-		_, _ = fmt.Fprintf(h.Out, "\nResult: %d of %d checks failed. Nothing was started. Repair the lines marked FAIL and run the same command again.\n", failed, len(checks))
+	if len(failed) > 0 {
+		_, _ = fmt.Fprintf(h.Out, "\nResult: %d of %d checks failed. Nothing was started. Repair the lines marked FAIL and run the same command again.\n", len(failed), len(checks))
 		return Ready{}, false
 	}
 	_, _ = fmt.Fprintf(h.Out, "\nResult: ready. Start with: %s\n", startCommand)
@@ -245,7 +247,7 @@ func (h *Host) clock(ctx context.Context, _ *Ready) (string, error) {
 	if skew.Abs() > mostClockSkew {
 		return "", fmt.Errorf("this computer's clock is off by %s. Let the system set it", skew.Abs().Round(time.Second))
 	}
-	return "agrees with GitHub's", nil
+	return "agrees with Anthropic's", nil
 }
 
 func (h *Host) disk(ctx context.Context, _ *Ready) (string, error) {

@@ -28,6 +28,7 @@ const (
 	promptsPath    = "docs/evaluation/review-study/prompts"
 	hookScriptPath = "eval/internal/evalgen/coach-self-review.sh"
 	homeVariable   = "COACH_REVIEW_HOME"
+	anthropic      = "https://api.anthropic.com/"
 )
 
 // study is what the real host needs in several places: the tasks and prompts of the checkout, and the images.
@@ -229,7 +230,7 @@ func (s *study) online(ctx context.Context) bool {
 	if _, err := s.recipe.Docker.Server(ctx); err != nil {
 		return false
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodHead, "https://api.anthropic.com/", nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodHead, anthropic, nil)
 	if err != nil {
 		return false
 	}
@@ -266,7 +267,7 @@ func (f forgiving) Write(data []byte) (int, error) {
 }
 
 func clockSkew(ctx context.Context) (time.Duration, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodHead, "https://github.com/", nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodHead, anthropic, nil)
 	if err != nil {
 		return 0, err
 	}
@@ -275,8 +276,12 @@ func clockSkew(ctx context.Context) (time.Duration, error) {
 		return 0, err
 	}
 	_ = response.Body.Close()
-	theirs, err := http.ParseTime(response.Header.Get("Date"))
-	return time.Since(theirs), err
+	date := response.Header.Get("Date")
+	theirs, err := http.ParseTime(date)
+	if err != nil {
+		return 0, fmt.Errorf("Anthropic's answer does not say what time it is: %q", date)
+	}
+	return time.Since(theirs), nil
 }
 
 // staysAwake finds what would put the computer to sleep and cannot be held off.
@@ -285,7 +290,10 @@ func staysAwake(ctx context.Context) error {
 		if _, err := exec.LookPath("systemd-inhibit"); err != nil {
 			return errors.New("systemd-inhibit is not there, so this program cannot hold off sleep")
 		}
-		return exec.CommandContext(ctx, "systemd-inhibit", "--what=idle:sleep", "true").Run()
+		if out, err := exec.CommandContext(ctx, "systemd-inhibit", "--what=idle:sleep", "true").CombinedOutput(); err != nil {
+			return fmt.Errorf("systemd-inhibit cannot hold off sleep: %s", strings.TrimSpace(string(out)))
+		}
+		return nil
 	}
 	power, err := exec.CommandContext(ctx, "pmset", "-g", "batt").Output()
 	if err != nil {
