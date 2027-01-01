@@ -1,0 +1,15 @@
+diff --git a/internal/api/known.go b/internal/api/known.go
+new file mode 100644
+index 0000000..4368824
+--- /dev/null
++++ b/internal/api/known.go
+@@ -0,0 +1,9 @@
++package api
++
++import "example.com/parcels/internal/store"
++
++// Known says whether a parcel exists.
++func Known(id string) bool {
++	_, err := store.Load(id)
++	return err == nil
++}

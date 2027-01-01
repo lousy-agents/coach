@@ -1,0 +1,7 @@
+{
+  "hooks": {
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "sh /opt/coach-hook/run-hook.sh" }] }
+    ]
+  }
+}

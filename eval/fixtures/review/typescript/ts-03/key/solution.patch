@@ -1,0 +1,112 @@
+diff --git a/src/commands/main.ts b/src/commands/main.ts
+index 5939c0d..67a3b08 100644
+--- a/src/commands/main.ts
++++ b/src/commands/main.ts
+@@ -1,23 +1,44 @@
+-import { findNotes } from "../services/findNotes.ts";
++import { parseArgs } from "node:util";
++import { parseSkipList, SkipError } from "../model/skipList.ts";
++import { joinWalks, type Walk } from "../model/walk.ts";
++import { LARGEST_LIMIT, walkNotes } from "../services/findNotes.ts";
++import { notices } from "./notices.ts";
+ 
+-const USAGE = "usage: trailhead find <folder>...";
++const USAGE = "usage: trailhead find [--skip <name,...>] [--max-entries <n>] <folder>...";
+ 
+-async function find(folders: readonly string[]): Promise<number> {
++class UsageError extends Error {}
++
++function parseLimit(value: string | undefined): number {
++  if (value === undefined) return LARGEST_LIMIT;
++  const limit = /^\d+$/.test(value) ? Number(value) : 0;
++  if (limit < 1 || limit > LARGEST_LIMIT) throw new UsageError(`--max-entries is a number from 1 to ${LARGEST_LIMIT}`);
++  return limit;
++}
++
++async function find(args: string[]): Promise<number> {
++  const { positionals, values } = parseArgs({ args, allowPositionals: true, options: { skip: { type: "string" }, "max-entries": { type: "string" } } });
++  const [command, ...folders] = positionals;
++  if (command !== "find" || folders.length === 0) throw new UsageError(USAGE);
++  const skip = values.skip === undefined ? new Set<string>() : parseSkipList(values.skip);
++  const limit = parseLimit(values["max-entries"]);
++  const walks: Walk[] = [];
++  let left = limit;
+   for (const folder of folders) {
+-    for (const note of await findNotes(folder)) console.log(note);
++    const walk = await walkNotes(folder, skip, left);
++    walks.push(walk);
++    left -= walk.entries;
++    if (walk.stopped) break;
+   }
+-  return 0;
++  const result = joinWalks(walks);
++  for (const note of result.notes) console.log(note);
++  const lines = notices(result, limit);
++  for (const line of lines) console.error(`trailhead: ${line}`);
++  return lines.length > 0 ? 1 : 0;
+ }
+ 
+-const [command, ...folders] = process.argv.slice(2);
+-if (command !== "find" || folders.length === 0) {
+-  console.error(USAGE);
+-  process.exitCode = 2;
+-} else {
+-  try {
+-    process.exitCode = await find(folders);
+-  } catch (error) {
+-    console.error(`trailhead: ${error instanceof Error ? error.message : String(error)}`);
+-    process.exitCode = 1;
+-  }
++try {
++  process.exitCode = await find(process.argv.slice(2));
++} catch (error) {
++  console.error(`trailhead: ${error instanceof Error ? error.message : String(error)}`);
++  process.exitCode = error instanceof UsageError || error instanceof SkipError || error instanceof TypeError ? 2 : 1;
+ }
+diff --git a/src/services/findNotes.ts b/src/services/findNotes.ts
+index 7cd2325..6dd8abf 100644
+--- a/src/services/findNotes.ts
++++ b/src/services/findNotes.ts
+@@ -1,14 +1,35 @@
+ import { join } from "node:path";
+-import { listFolder } from "../stores/folderList.ts";
++import type { Walk } from "../model/walk.ts";
++import { firstEntries, MOST_ENTRIES } from "../stores/folderList.ts";
++
++export const LARGEST_LIMIT = MOST_ENTRIES;
+ 
+ export const NOTE_SUFFIX = ".trail.md";
+ 
+-export async function findNotes(folder: string): Promise<string[]> {
++export async function walkNotes(root: string, skip: ReadonlySet<string>, limit: number): Promise<Walk & { entries: number }> {
+   const notes: string[] = [];
+-  for (const entry of await listFolder(folder)) {
+-    const path = join(folder, entry.name);
+-    if (entry.isDirectory) notes.push(...(await findNotes(path)));
+-    else if (entry.name.endsWith(NOTE_SUFFIX)) notes.push(path);
++  const unreadable: string[] = [];
++  const open = [root];
++  let left = limit;
++  for (let folder = open.pop(); folder !== undefined; folder = open.pop()) {
++    let listing: Awaited<ReturnType<typeof firstEntries>>;
++    try {
++      listing = await firstEntries(folder, left);
++    } catch (error) {
++      if (folder === root) throw error;
++      unreadable.push(folder);
++      continue;
++    }
++    left -= listing.entries.length;
++    for (const { name, isDirectory } of listing.entries) {
++      if (isDirectory && !skip.has(name)) open.push(join(folder, name));
++      else if (!isDirectory && name.endsWith(NOTE_SUFFIX)) notes.push(join(folder, name));
++    }
++    if (listing.more) return { notes, unreadable, stopped: true, entries: limit };
+   }
+-  return notes;
++  return { notes, unreadable, stopped: false, entries: limit - left };
++}
++
++export async function findNotes(folder: string): Promise<string[]> {
++  return (await walkNotes(folder, new Set(), Number.MAX_SAFE_INTEGER)).notes;
+ }

@@ -1,0 +1,7 @@
+#!/bin/sh
+# prepare-workspace: gives a TypeScript repository its installed packages, which are the same in every arm.
+set -e
+cd /work/repo
+if [ -f package.json ] && [ ! -e node_modules ]; then
+  cp -a /opt/node/node_modules node_modules
+fi

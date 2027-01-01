@@ -1,0 +1,13 @@
+{
+  "schema_version": "1",
+  "id": "ts-08",
+  "language": "typescript",
+  "phase": "confirmatory",
+  "source": "synthetic",
+  "inspired_by": [
+    "T8"
+  ],
+  "image": "node:24-bookworm@sha256:94e2ee3f505eff24c7ce2b866a6df9285f9652c42c9beefd1070ec3effc13e1f",
+  "visible_test": "node --test 'src/**/*.test.ts'",
+  "has_problems": true
+}

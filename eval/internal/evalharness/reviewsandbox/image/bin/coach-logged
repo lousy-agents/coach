@@ -1,0 +1,16 @@
+#!/bin/sh
+# coach: runs the pinned coach, and logs a run that the agent itself started. The hook's runs are timed by the agent's
+# own event stream.
+real=/opt/coach/coach
+[ -n "${COACH_RUN_BY_HOOK:-}" ] && exec "$real" "$@"
+out=$(mktemp) err=$(mktemp)
+started=$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ) from=$(date +%s%3N)
+"$real" "$@" >"$out" 2>"$err"
+code=$?
+to=$(date +%s%3N)
+jq -cn --arg started "$started" --argjson ms $((to - from)) --argjson code "$code" --rawfile out "$out" --rawfile err "$err" \
+  '{started_at: $started, duration_ms: $ms, exit_code: $code, output: ($out + $err)}' >>/work/out/coach-runs.jsonl
+cat "$out"
+cat "$err" >&2
+rm -f "$out" "$err"
+exit $code

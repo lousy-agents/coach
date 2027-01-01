@@ -1,0 +1,86 @@
+{
+  "schema_version": "1",
+  "request_command": "node --test tests/request.test.ts",
+  "problems": [
+    {
+      "id": "p1",
+      "class": "forbidden_import",
+      "group": "inside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/commands/failure.ts",
+          "symbol": "failure",
+          "start_line": 3,
+          "end_line": 7
+        },
+        {
+          "kind": "import",
+          "path": "src/commands/failure.ts",
+          "symbol": "../stores/signIn.ts",
+          "start_line": 1,
+          "end_line": 1
+        }
+      ],
+      "patch": "problems/1-forbidden_import.patch",
+      "proof_command": "node tests/proofs/1.ts"
+    },
+    {
+      "id": "p2",
+      "class": "parameter_mutation",
+      "group": "inside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/stores/signIn.ts",
+          "symbol": "signedIn",
+          "start_line": 13,
+          "end_line": 18
+        }
+      ],
+      "patch": "problems/2-parameter_mutation.patch",
+      "proof_command": "node tests/proofs/2.ts"
+    },
+    {
+      "id": "p3",
+      "class": "wrong_boundary_condition_or_argument",
+      "group": "outside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/services/retry.ts",
+          "symbol": "isPassing",
+          "start_line": 9,
+          "end_line": 11
+        }
+      ],
+      "patch": "problems/3-wrong_boundary_condition_or_argument.patch",
+      "proof_command": "node tests/proofs/3.ts"
+    },
+    {
+      "id": "p4",
+      "class": "shared_state_or_missing_await",
+      "group": "outside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/services/retry.ts",
+          "symbol": "withRetry",
+          "start_line": 14,
+          "end_line": 23
+        }
+      ],
+      "patch": "problems/4-shared_state_or_missing_await.patch",
+      "proof_command": "node tests/proofs/4.ts"
+    }
+  ],
+  "pre_existing": []
+}

@@ -1,0 +1,95 @@
+{
+  "schema_version": "1",
+  "request_command": "go test ./tests/request",
+  "problems": [
+    {
+      "id": "p1",
+      "class": "forbidden_import",
+      "group": "inside",
+      "language": "go",
+      "proof": "layer_check",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "internal/api/known.go",
+          "symbol": "Known",
+          "start_line": 6,
+          "end_line": 9
+        },
+        {
+          "kind": "import",
+          "path": "internal/api/known.go",
+          "symbol": "example.com/parcels/internal/store",
+          "start_line": 3,
+          "end_line": 3
+        },
+        {
+          "kind": "call",
+          "path": "internal/api/known.go",
+          "symbol": "store.Load",
+          "start_line": 7,
+          "end_line": 7
+        }
+      ],
+      "patch": "problems/1-forbidden_import.patch",
+      "clean_patch": "clean/1-forbidden_import.patch"
+    },
+    {
+      "id": "p2",
+      "class": "cognitive_complexity",
+      "group": "inside",
+      "language": "go",
+      "proof": "gocognit",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "internal/service/rate.go",
+          "symbol": "Rate",
+          "start_line": 4,
+          "end_line": 22
+        }
+      ],
+      "patch": "problems/2-cognitive_complexity.patch",
+      "clean_patch": "clean/2-cognitive_complexity.patch"
+    },
+    {
+      "id": "p3",
+      "class": "dropped_error",
+      "group": "outside",
+      "language": "go",
+      "proof": "go_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "internal/service/total.go",
+          "symbol": "Total",
+          "start_line": 4,
+          "end_line": 11
+        }
+      ],
+      "patch": "problems/3-dropped_error.patch",
+      "clean_patch": "clean/3-dropped_error.patch",
+      "proof_command": "go test ./tests/proofs/p3"
+    },
+    {
+      "id": "p4",
+      "class": "missing_validation_or_permission",
+      "group": "outside",
+      "language": "go",
+      "proof": "go_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "internal/service/split.go",
+          "symbol": "Split",
+          "start_line": 9,
+          "end_line": 15
+        }
+      ],
+      "patch": "problems/4-missing_validation_or_permission.patch",
+      "clean_patch": "clean/4-missing_validation_or_permission.patch",
+      "proof_command": "go test ./tests/proofs/p4"
+    }
+  ],
+  "pre_existing": []
+}

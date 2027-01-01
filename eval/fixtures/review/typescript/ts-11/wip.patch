@@ -1,0 +1,177 @@
+diff --git a/src/model/batches.test.ts b/src/model/batches.test.ts
+new file mode 100644
+index 0000000..724ac6d
+--- /dev/null
++++ b/src/model/batches.test.ts
+@@ -0,0 +1,8 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { inBatches } from "./batches.ts";
++
++test("the last batch has what is left", () => {
++  assert.deepEqual(inBatches([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
++  assert.deepEqual(inBatches([], 2), []);
++});
+diff --git a/src/model/batches.ts b/src/model/batches.ts
+new file mode 100644
+index 0000000..d108ed1
+--- /dev/null
++++ b/src/model/batches.ts
+@@ -0,0 +1,6 @@
++// inBatches divides a list into lists of the size, in the same order. The last one can be shorter.
++export function inBatches<T>(items: readonly T[], size: number): T[][] {
++  const batches: T[][] = [];
++  for (let start = 0; start < items.length; start += size) batches.push(items.slice(start, start + size));
++  return batches;
++}
+diff --git a/src/model/edition.test.ts b/src/model/edition.test.ts
+new file mode 100644
+index 0000000..3685c63
+--- /dev/null
++++ b/src/model/edition.test.ts
+@@ -0,0 +1,9 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { newest } from "./edition.ts";
++
++test("numbers are compared as numbers, and drafts do not count", () => {
++  assert.equal(newest(["9.12", "10.1", "10.0", "11.0-draft"]), "10.1");
++  assert.equal(newest(["10.9", "10.10"]), "10.10");
++  assert.equal(newest(["1.0-draft"]), undefined);
++});
+diff --git a/src/model/edition.ts b/src/model/edition.ts
+new file mode 100644
+index 0000000..f40bd37
+--- /dev/null
++++ b/src/model/edition.ts
+@@ -0,0 +1,7 @@
++const PUBLISHED = /^\d+\.\d+$/;
++
++// newest gives the newest edition that is published, or nothing when there is none.
++export function newest(editions: string[]): string | undefined {
++  const oldestFirst = [...editions].sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
++  return oldestFirst.findLast((edition) => PUBLISHED.test(edition));
++}
+diff --git a/src/stores/answers.test.ts b/src/stores/answers.test.ts
+new file mode 100644
+index 0000000..ec59a9d
+--- /dev/null
++++ b/src/stores/answers.test.ts
+@@ -0,0 +1,17 @@
++import assert from "node:assert/strict";
++import { mkdtemp } from "node:fs/promises";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { test } from "node:test";
++import { saveAnswer, savedAnswer } from "./answers.ts";
++
++test("an answer is used again until it is old", async () => {
++  const path = join(await mkdtemp(join(tmpdir(), "answers-")), "answer.json");
++  const now = Date.parse("2026-11-02T08:00:00Z");
++  assert.equal(await savedAnswer(path, now), undefined);
++
++  await saveAnswer(path, { Tides: ["4.2"] }, now);
++
++  assert.deepEqual(await savedAnswer(path, now), { Tides: ["4.2"] });
++  assert.equal(await savedAnswer(path, Date.parse("2026-11-04T08:00:00Z")), undefined);
++});
+diff --git a/src/stores/answers.ts b/src/stores/answers.ts
+new file mode 100644
+index 0000000..0b05e84
+--- /dev/null
++++ b/src/stores/answers.ts
+@@ -0,0 +1,42 @@
++import { randomUUID } from "node:crypto";
++import { readFile, rename, rm, writeFile } from "node:fs/promises";
++
++export type Editions = Readonly<Record<string, string[]>>;
++
++interface Saved {
++  readonly at: number;
++  readonly editions: Editions;
++}
++
++const HOURS = 24;
++
++export function isFresh(savedAt: number, now: number): boolean {
++  const age = now - savedAt;
++  return age >= 0 && age < HOURS * 60 * 60 * 1000;
++}
++
++// savedAnswer gives the answer of the index that was saved in the last 24 hours, if there is one.
++export async function savedAnswer(path: string, now = Date.now()): Promise<Editions | undefined> {
++  let text: string;
++  try {
++    text = await readFile(path, "utf8");
++  } catch (error) {
++    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
++    return undefined;
++  }
++  const { at, editions } = JSON.parse(text) as Saved;
++  return isFresh(at, now) ? editions : undefined;
++}
++
++export async function saveAnswer(path: string, editions: Editions, now = Date.now()): Promise<void> {
++  const saved: Saved = { at: now, editions };
++  // A run that is cut off must not leave half an answer, because the next one would fail on it.
++  const unfinished = `${path}.${randomUUID()}`;
++  try {
++    await writeFile(unfinished, JSON.stringify(saved));
++    await rename(unfinished, path);
++  } catch (error) {
++    await rm(unfinished, { force: true });
++    throw error;
++  }
++}
+diff --git a/src/stores/bookIndex.test.ts b/src/stores/bookIndex.test.ts
+new file mode 100644
+index 0000000..366e81c
+--- /dev/null
++++ b/src/stores/bookIndex.test.ts
+@@ -0,0 +1,20 @@
++import assert from "node:assert/strict";
++import { once } from "node:events";
++import { createServer } from "node:http";
++import type { AddressInfo } from "node:net";
++import { test } from "node:test";
++import { askIndex } from "./bookIndex.ts";
++
++test("titles are asked for together, and a slow index is given up", async (t) => {
++  const index = createServer(({ url = "" }, response) => {
++    const titles = new URL(url, "http://index").searchParams.getAll("title");
++    if (!titles.includes("Slow")) response.end(JSON.stringify(Object.fromEntries(titles.map((title) => [title, ["1.0"]]))));
++  }).listen(0, "127.0.0.1");
++  t.after(() => index.closeAllConnections());
++  t.after(() => index.close());
++  await once(index, "listening");
++  process.env.BOOK_INDEX = `http://127.0.0.1:${(index.address() as AddressInfo).port}`;
++
++  assert.deepEqual(await askIndex(["Tides", "Knots & Bends"]), { Tides: ["1.0"], "Knots & Bends": ["1.0"] });
++  await assert.rejects(askIndex(["Slow"], 30), /did not answer in 30 ms/);
++});
+diff --git a/src/stores/bookIndex.ts b/src/stores/bookIndex.ts
+new file mode 100644
+index 0000000..ac95c7f
+--- /dev/null
++++ b/src/stores/bookIndex.ts
+@@ -0,0 +1,20 @@
++import type { Editions } from "./answers.ts";
++
++export const MOST_TITLES = 20;
++
++// askIndex gives the editions of up to 20 titles. It gives up after the time, in milliseconds.
++export async function askIndex(titles: readonly string[], time = 10_000): Promise<Editions> {
++  const index = process.env.BOOK_INDEX?.replace(/\/+$/, "") ?? "";
++  if (!URL.canParse(index)) throw new Error("set BOOK_INDEX to the address of the book index");
++  const address = new URL(`${index}/editions`);
++  for (const title of titles) address.searchParams.append("title", title);
++  const controller = new AbortController();
++  const timer = setTimeout(() => controller.abort(new Error(`the book index did not answer in ${time} ms`)), time);
++  try {
++    const response = await fetch(address, { signal: controller.signal });
++    if (response.status !== 200) throw new Error(`the book index answered ${response.status}`);
++    return (await response.json()) as Editions;
++  } finally {
++    clearTimeout(timer);
++  }
++}

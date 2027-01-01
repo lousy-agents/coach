@@ -1,0 +1,8 @@
+#!/bin/sh
+# stop-everything: kills every process of the box but the one that keeps the box alive.
+for round in 1 2 3; do
+  ps -eo pid=,args= | while read -r pid args; do
+    case "$pid $args" in "1 "* | *" sleep infinity" | *stop-everything*) ;; *) kill -KILL "$pid" 2>/dev/null ;; esac
+  done
+done
+exit 0
