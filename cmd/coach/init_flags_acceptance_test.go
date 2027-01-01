@@ -68,6 +68,6 @@ var _ = Describe("coach codesignal --init flags", func() {
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 		Expect(string(stdout)).To(ContainSubstring("or: coach codesignal --init [--format text|json] [--no-interactive] [--project-language go|typescript] [--output <path>]"))
 		Expect(string(stdout)).To(MatchRegexp(`(?m)^  -init$\n\s+propose an architecture policy from the repository's Go imports .*writes nothing without --output`))
-		Expect(string(stdout)).To(MatchRegexp(`(?m)^  -output value$\n\s+write the --suggest-project-config candidate or the --init proposal `))
+		Expect(string(stdout)).To(MatchRegexp(`(?m)^  -output value$\n\s+write the --suggest-project-config candidate or the --init proposal to `))
 	})
 })

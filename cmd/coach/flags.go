@@ -76,7 +76,7 @@ func registerCodesignalFlags(flags *flag.FlagSet) codesignalFlagHolders {
 		init:                     flags.Bool("init", false, "propose an architecture policy from the repository's Go imports and print it; writes nothing without --output"),
 	}
 	flags.Var(h.suggestProjectConfig, "suggest-project-config", "generate a project config from Go module/workspace discovery at HEAD (requires --baseline and a person at a terminal: refused with exit 2, writing nothing, when stdin is not a terminal, under --no-interactive, or with CI set). Go: writes a roots-only config to .lousy-agents/coach.json, which later scans read, and prints it on stdout; refuses if the file exists; does not prompt. With --project-language typescript: runs an interactive guided-authoring session and writes only after you type approve")
-	flags.Var(h.output, "output", "write the --suggest-project-config candidate only to this repository-relative path instead of .lousy-agents/coach.json (create-only; Go also omits the stdout candidate)")
+	flags.Var(h.output, "output", "write the --suggest-project-config candidate or the --init proposal to this repository-relative path (create-only). Without it, --suggest-project-config writes .lousy-agents/coach.json and --init writes nothing; with it, the Go suggestion omits the stdout candidate")
 	flags.Var(h.checkProject, "check-project", "report a read-only TypeScript project-readiness result for the selected revision (requires --baseline and --project-language typescript)")
 	flags.Var(h.prepareCompiler, "prepare-compiler", "run the interactive, consented mise TypeScript compiler-setup session for the selected revision, prompting before any installation (requires --baseline and --project-language typescript)")
 	return h
