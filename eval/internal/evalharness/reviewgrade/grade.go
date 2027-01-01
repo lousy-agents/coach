@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/lousy-agents/coach/eval/internal/evaldetect"
 	"github.com/lousy-agents/coach/eval/internal/evalgrade/findingmatch"
@@ -34,6 +35,8 @@ type Grader struct {
 	Gocognit evaldetect.Gocognit
 	// Compiler is the pinned TypeScript compiler. Only a TypeScript task needs it.
 	Compiler string
+	// CompilerTime is how long the compiler may take for one tree; zero means a minute.
+	CompilerTime time.Duration
 	// SandboxFor gives the sandbox with a task's image.
 	SandboxFor func(reviewtasks.Task) Sandbox
 }

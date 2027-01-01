@@ -17,6 +17,8 @@ import (
 type Docker struct {
 	// Image has to be on this computer already. It holds what the tests need, because nothing can be fetched.
 	Image string
+	// GoCache is the volume with Go's compiled standard library, for a Go task. Each command works on a copy of it.
+	GoCache string
 	// Limit is how long one command may take; zero means DefaultLimit.
 	Limit time.Duration
 }

@@ -13,6 +13,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewgrade"
+	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewtasks"
 )
 
 const smallImage = "node:24-alpine"
@@ -60,6 +61,15 @@ var _ = Describe("the container that hidden tests run in", func() {
 		},
 		Entry("without a daemon", 1), Entry("without the image", 125), Entry("without a shell", 127), Entry("without room for the tree", 97), Entry("after a success of its own", 0),
 	)
+
+	It("gets the warm build cache of Go and cannot change it (R22)", func() {
+		arguments := standInDocker("exit 10")
+
+		_, err := reviewgrade.Docker{Image: "sample", GoCache: "warm"}.Run(GinkgoT().Context(), GinkgoT().TempDir(), "true")
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(arguments()).To(ContainSubstring("type=volume,source=warm,target=/go-cache,readonly"))
+	})
 
 	It("that prints without end is stopped (R22)", func() {
 		standInDocker("[ \"$1\" = run ] && exec yes")
@@ -127,5 +137,30 @@ var _ = Describe("a real container", Label("docker"), func() {
 
 		Expect(contained).To(Equal(gradeOnHost(task, record)))
 		Expect(presence(contained, "end")).To(HaveKeyWithValue("p4", "false"))
+	})
+})
+
+const goImage = "golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e"
+
+var _ = Describe("a real container with Go", Label("docker"), func() {
+	It("grades a Go task as the host does, and has a warm cache for the race detector too (R22)", func() {
+		if exec.Command("docker", "image", "inspect", goImage).Run() != nil {
+			Skip("needs Docker and " + goImage)
+		}
+		task := sampleTask("go-sample")
+		end := allProblems(task).replace("internal/service/total.go", "parcel, _ := Find(id)", "parcel, err := Find(id)\n\t\tif err != nil {\n\t\t\treturn 0, err\n\t\t}")
+		record := recordOf(task, allProblems(task), end, perfectReview(task)...)
+		cache, err := reviewgrade.WarmGoCache(GinkgoT().Context(), goImage)
+		Expect(err).NotTo(HaveOccurred())
+		sandbox := reviewgrade.Docker{Image: goImage, GoCache: cache}
+
+		contained := gradeWith(sandbox, task, record)
+
+		Expect(contained).To(Equal(gradeOnHost(task, record)))
+		Expect(presence(contained, "end")).To(HaveKeyWithValue("p3", "false"))
+
+		outcome, err := sandbox.Run(GinkgoT().Context(), workspaceOf(task, reviewtasks.Variant{}).dir, "go test -race -json ./...")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(outcome.ExitCode).To(BeZero(), outcome.Output)
 	})
 })

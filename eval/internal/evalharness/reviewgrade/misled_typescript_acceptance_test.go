@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -61,6 +62,42 @@ var _ = Describe("a TypeScript proof that says a problem is gone", func() {
 		Entry("with a named type whose fields changed", "interface Query { ids: string[] }\nexport const total = async (query: Query): Promise<number> => query.ids?.length ?? 0;\n"),
 		Entry("with an export list", "async function total(input: { ids: string[] }): Promise<number> { return input.ids?.length ?? 0; }\nexport { total };\n"),
 	)
+
+	It("is unknown when what the proof hands over comes from Node (R22)", func() {
+		task := taskWith("ts-sample", "key/tests/proofs/p3.test.ts", `["p-1", "missing"]`, "process.argv.slice(1)")
+		end := allProblems(task).write("src/service/total.ts", "export async function total(input: { ids: string[] }): Promise<number> { throw new TypeError(String(input)); }\n")
+
+		grades := gradeOnHost(task, recordOf(task, allProblems(task), end))
+
+		Expect(grades.Problems[2].Present["end"]).To(Equal(reviewrecords.Unknown[bool]("signature_changed")))
+	})
+
+	Describe("needs the compiler's word", func() {
+		gradeBy := func(compiler string) (reviewrecords.Grades, error) {
+			GinkgoHelper()
+			task := sampleTask("ts-sample")
+			script := filepath.Join(GinkgoT().TempDir(), "tsc")
+			Expect(os.WriteFile(script, []byte("#!/bin/sh\n"+compiler+"\n"), 0o755)).To(Succeed())
+			grader := graderWith(onHost{})
+			grader.Compiler, grader.CompilerTime = script, 200*time.Millisecond
+			raw, err := reviewrecords.Encode(recordOf(task, allProblems(task), allProblems(task)))
+			Expect(err).NotTo(HaveOccurred())
+			return grader.Grade(GinkgoT().Context(), task, raw, 1)
+		}
+
+		It("and is unknown when it takes too long (R22)", func() {
+			grades, err := gradeBy("exec sleep 20")
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(grades.Problems[2].Present["end"]).To(Equal(reviewrecords.Unknown[bool]("timed_out")))
+		})
+
+		It("and is refused when it fails without naming a place (R22)", func() {
+			_, err := gradeBy("echo 'error TS5083: no settings'; exit 2")
+
+			Expect(err).To(MatchError(ContainSubstring("TS5083")))
+		})
+	})
 
 	It("holds when only a function that no test can call takes other arguments (R22)", func() {
 		grades := endOfTypeScript(func(w workspace) {
