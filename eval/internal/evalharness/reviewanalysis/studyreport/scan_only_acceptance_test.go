@@ -114,6 +114,19 @@ var _ = Describe("a report of the scan alone", func() {
 		Expect(stderr.String()).To(ContainSubstring("new_kind"))
 	})
 
+	It("(R52) says when a finding of another kind made a problem count as found, on the page and the chart", func() {
+		const says = "1 problem counts as found only because Coach reported something else at the same place."
+		chart := func() string {
+			var stdout, stderr bytes.Buffer
+			Expect(studyreport.RunChart([]string{"--scan", scan}, &stdout, &stderr)).To(Equal(0), stderr.String())
+			return stdout.String()
+		}
+		Expect([]string{text(), chart()}).To(HaveEach(Not(ContainSubstring("something else"))))
+
+		scan = write("s.json", strings.Replace(scanOnly, `"class":"dropped_error","inside":false,"reported":false`, `"class":"dropped_error","inside":false,"reported":true,"same_kind":false`, 1))
+		Expect([]string{text(), chart()}).To(HaveEach(ContainSubstring(says)))
+	})
+
 	It("(R52) draws a chart that can stand alone", func() {
 		var stdout, stderr bytes.Buffer
 		Expect(studyreport.RunChart([]string{"--scan", scan}, &stdout, &stderr)).To(Equal(0), stderr.String())
