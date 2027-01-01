@@ -79,3 +79,25 @@ var _ = Describe("the CLI contract of coach codesignal --init", func() {
 		}
 	})
 })
+
+var _ = Describe("the README section that adds a policy", func() {
+	It("AC-4.1: gives --init and defines policy, layer and required layer where each is first used", func() {
+		readme, err := os.ReadFile(filepath.Join("..", "..", "README.md"))
+		Expect(err).NotTo(HaveOccurred())
+		_, section, found := strings.Cut(string(readme), "## Check your layers\n")
+		Expect(found).To(BeTrue())
+		section, _, found = strings.Cut(section, "\n## ")
+		Expect(found).To(BeTrue())
+
+		Expect(section).To(ContainSubstring("coach codesignal --init"))
+		for term, definition := range map[string]string{
+			"policy":         "A *policy* is a file that lists your *layers* and the imports between them that are not allowed.",
+			"layer":          "A *layer* is a named group of directories.",
+			"required layer": "a *required layer*, the layer every route handler must call through to reach the database",
+		} {
+			Expect(section).To(ContainSubstring(definition), term)
+		}
+		Expect(strings.Index(section, "A *policy* is a file")).To(BeNumerically("<", strings.Index(section, "```")))
+		Expect(strings.Index(section, "required")).To(Equal(strings.Index(section, "required layer*")))
+	})
+})
