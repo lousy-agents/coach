@@ -1,53 +1,86 @@
-diff --git a/internal/app/service.go b/internal/app/service.go
---- a/internal/app/service.go
-+++ b/internal/app/service.go
-@@ -35,6 +35,10 @@ func New(open OpenStore, past *sql.DB) *Service {
- 	return &Service{open: open, past: past, now: time.Now, newID: randomID}
- }
+diff --git a/internal/practice/waiting.go b/internal/practice/waiting.go
+--- a/internal/practice/waiting.go
++++ b/internal/practice/waiting.go
+@@ -35,6 +35,29 @@ func (c *Clinic) date(t time.Time) string {
  
-+func (s *Service) Past() *sql.DB {
-+	return s.past
+ // Join puts a patient at the end of the waiting list of a doctor.
+ func (c *Clinic) Join(who Person, wish Wish) (Wish, error) {
++	err := c.store.Update(func(w Writer) error {
++		c.dropExpired(w)
++		checked, err := c.CheckWish(w, who, wish)
++		if err != nil {
++			return err
++		}
++		wish = w.AddWish(checked)
++		return nil
++	})
++	if err != nil {
++		return Wish{}, err
++	}
++	return wish, nil
 +}
 +
- // Shipment returns a shipment of owner, open or archived.
- func (s *Service) Shipment(ctx context.Context, owner, id string) (domain.Shipment, error) {
- 	if !domain.ValidID(id) {
-diff --git a/internal/httpapi/recent.go b/internal/httpapi/recent.go
---- a/internal/httpapi/recent.go
-+++ b/internal/httpapi/recent.go
-@@ -1,8 +1,10 @@
- package httpapi
- 
- import (
-+	"fmt"
- 	"net/http"
- 
-+	"example.com/parcelgate/internal/archive"
- 	"example.com/parcelgate/internal/domain"
- )
- 
-@@ -11,12 +13,20 @@ const recentLimit = 5
- // Recent answers with the last few shipments that a carrier delivered for
- // the caller. It is made for a screen in the warehouse, so it names only cities.
- func (a *API) Recent(w http.ResponseWriter, r *http.Request) {
--	shipments, err := a.service.History(r.Context(), caller(r), r.PathValue("name"))
--	if err != nil {
--		a.writeError(w, r, err)
-+	carrier := r.PathValue("name")
-+	if !domain.ValidCarrier(carrier) {
-+		a.writeError(w, r, domain.ErrNotFound)
- 		return
++// Records returns the store of the clinic.
++func (c *Clinic) Records() Store {
++	return c.store
++}
++
++// CheckWish tells whether a person may add a wish to the waiting list, and
++// returns it with the name of the patient.
++func (c *Clinic) CheckWish(r Reader, who Person, wish Wish) (Wish, error) {
+ 	patient, err := patientFor(who, wish.Patient)
+ 	if err != nil {
+ 		return Wish{}, err
+@@ -47,21 +70,16 @@ func (c *Clinic) Join(who Person, wish Wish) (Wish, error) {
+ 	if err := c.checkPeriod(doctor, wish.From, wish.To); err != nil {
+ 		return Wish{}, err
  	}
--	recent := cityOnly(shipments[:min(len(shipments), recentLimit)])
-+	recent := []domain.Shipment{}
-+	if past := a.service.Past(); past != nil {
-+		shipments, err := archive.History(r.Context(), past, caller(r), carrier, recentLimit)
-+		if err != nil {
-+			a.writeError(w, r, fmt.Errorf("read recent shipments: %w: %w", domain.ErrUnavailable, err))
-+			return
-+		}
-+		recent = cityOnly(shipments)
+-	err = c.store.Update(func(w Writer) error {
+-		c.dropExpired(w)
+-		mine := w.Wishes(func(other Wish) bool { return other.Patient == patient })
+-		if len(mine) >= maxWishes {
+-			return fmt.Errorf("%w: nobody can wait for more than %d appointments", ErrConflict, maxWishes)
+-		}
+-		for _, other := range mine {
+-			if other.Doctor == wish.Doctor && other.From <= wish.To && wish.From <= other.To {
+-				return fmt.Errorf("%w: %s waits for %s on these days already", ErrConflict, patient, wish.Doctor)
+-			}
++	mine := r.Wishes(func(other Wish) bool { return other.Patient == patient })
++	if len(mine) >= maxWishes {
++		return Wish{}, fmt.Errorf("%w: nobody can wait for more than %d appointments", ErrConflict, maxWishes)
 +	}
- 	a.writeJSON(w, r, http.StatusOK, map[string][]domain.Shipment{"shipments": recent})
++	for _, other := range mine {
++		if other.Doctor == wish.Doctor && other.From <= wish.To && wish.From <= other.To {
++			return Wish{}, fmt.Errorf("%w: %s waits for %s on these days already", ErrConflict, patient, wish.Doctor)
+ 		}
+-		wish = w.AddWish(wish)
+-		return nil
+-	})
+-	return wish, err
++	}
++	return wish, nil
  }
  
+ func (c *Clinic) checkPeriod(doctor Doctor, from, to string) error {
+diff --git a/internal/web/waiting.go b/internal/web/waiting.go
+--- a/internal/web/waiting.go
++++ b/internal/web/waiting.go
+@@ -13,8 +13,16 @@ func (s *server) joinWaitingList(r *http.Request, who practice.Person) (int, any
+ 	if err := decode(r, &wish); err != nil {
+ 		return 0, nil, err
+ 	}
+-	made, err := s.clinic.Join(who, practice.Wish{
+-		Patient: wish.Patient, Doctor: wish.Doctor, From: wish.From, To: wish.To,
++	var made practice.Wish
++	err := s.clinic.Records().Update(func(w practice.Writer) error {
++		checked, err := s.clinic.CheckWish(w, who, practice.Wish{
++			Patient: wish.Patient, Doctor: wish.Doctor, From: wish.From, To: wish.To,
++		})
++		if err != nil {
++			return err
++		}
++		made = w.AddWish(checked)
++		return nil
+ 	})
+ 	return http.StatusCreated, made, err
+ }

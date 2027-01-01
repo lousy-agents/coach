@@ -6,54 +6,40 @@
   ],
   "layers": [
     {
-      "name": "command",
+      "name": "output",
       "prefixes": [
-        "cmd"
+        "internal/output"
       ]
     },
     {
-      "name": "adapter",
+      "name": "tally",
       "prefixes": [
-        "internal/adapter"
+        "internal/tally"
       ]
     },
     {
-      "name": "app",
+      "name": "checklist",
       "prefixes": [
-        "internal/app"
-      ]
-    },
-    {
-      "name": "domain",
-      "prefixes": [
-        "internal/domain"
+        "internal/checklist"
       ]
     }
   ],
   "forbidden_imports": [
     {
-      "from": "adapter",
-      "to": "command"
+      "from": "output",
+      "to": "checklist"
     },
     {
-      "from": "app",
-      "to": "command"
+      "from": "tally",
+      "to": "output"
     },
     {
-      "from": "app",
-      "to": "adapter"
+      "from": "checklist",
+      "to": "output"
     },
     {
-      "from": "domain",
-      "to": "command"
-    },
-    {
-      "from": "domain",
-      "to": "adapter"
-    },
-    {
-      "from": "domain",
-      "to": "app"
+      "from": "checklist",
+      "to": "tally"
     }
   ]
 }

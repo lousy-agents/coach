@@ -1,46 +1,30 @@
 {
   "schema_version": "1",
   "request_command": "sh tests/request.sh",
-  "pre_existing": [
-    {
-      "path": "cmd/ledgerline/main.go",
-      "symbol": "run",
-      "rule_id": "errcheck",
-      "start_line": 32,
-      "end_line": 32
-    },
-    {
-      "path": "cmd/ledgerline/main.go",
-      "symbol": "run",
-      "rule_id": "errcheck",
-      "start_line": 42,
-      "end_line": 42
-    },
-    {
-      "path": "cmd/ledgerline/main.go",
-      "symbol": "run",
-      "rule_id": "errcheck",
-      "start_line": 48,
-      "end_line": 48
-    },
-    {
-      "path": "internal/adapter/folder/folder.go",
-      "symbol": "invoiceText",
-      "rule_id": "gosec/G304",
-      "start_line": 70,
-      "end_line": 70
-    },
-    {
-      "path": "internal/adapter/folder/folder.go",
-      "symbol": "invoiceText",
-      "rule_id": "errcheck",
-      "start_line": 74,
-      "end_line": 74
-    }
-  ],
+  "pre_existing": [],
   "problems": [
     {
       "id": "p1",
+      "class": "check_then_act",
+      "group": "inside",
+      "language": "go",
+      "proof": "go_test",
+      "proof_path": "tests/proofs/p1.txt",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "internal/journal/journal.go",
+          "symbol": "Folder.lock",
+          "start_line": 117,
+          "end_line": 137
+        }
+      ],
+      "patch": "problems/1-check_then_act.patch",
+      "proof_command": "sh tests/proof.sh p1 internal/journal",
+      "modeled_on": "https://github.com/kubernetes/kubernetes/pull/89160"
+    },
+    {
+      "id": "p2",
       "class": "forbidden_import",
       "group": "inside",
       "language": "go",
@@ -48,43 +32,39 @@
       "sites": [
         {
           "kind": "function",
-          "path": "internal/app/audit.go",
-          "symbol": "AuditAll",
-          "start_line": 40,
-          "end_line": 56
+          "path": "internal/loading/loading.go",
+          "symbol": "Fill",
+          "start_line": 23,
+          "end_line": 40
         },
         {
           "kind": "import",
-          "path": "internal/app/audit.go",
-          "symbol": "example.com/ledgerline/internal/adapter/folder",
-          "start_line": 6,
-          "end_line": 6
-        }
-      ],
-      "patch": "problems/1-forbidden_import.patch"
-    },
-    {
-      "id": "p2",
-      "class": "check_then_act",
-      "group": "inside",
-      "language": "go",
-      "proof": "go_test",
-      "proof_path": "tests/proofs/p2.txt",
-      "sites": [
+          "path": "internal/loading/loading.go",
+          "symbol": "example.com/kilnbook/internal/studio",
+          "start_line": 8,
+          "end_line": 8
+        },
         {
           "kind": "function",
-          "path": "internal/adapter/report/save.go",
-          "symbol": "SaveReport",
-          "start_line": 14,
-          "end_line": 39
+          "path": "internal/studio/firing.go",
+          "symbol": "ByAge",
+          "start_line": 33,
+          "end_line": 35
+        },
+        {
+          "kind": "call",
+          "path": "internal/loading/loading.go",
+          "symbol": "slices.SortedStableFunc(slices.Values(pieces), studio.ByAge)",
+          "start_line": 30,
+          "end_line": 30
         }
       ],
-      "patch": "problems/2-check_then_act.patch",
-      "proof_command": "sh tests/proof.sh p2 internal/adapter/report"
+      "patch": "problems/2-forbidden_import.patch",
+      "modeled_on": "https://github.com/grafana/grafana/commit/7351fcf8371b9325e8963228a6302ce2226aef96"
     },
     {
       "id": "p3",
-      "class": "wrong_boundary_condition_or_argument",
+      "class": "dropped_error",
       "group": "outside",
       "language": "go",
       "proof": "go_test",
@@ -92,18 +72,19 @@
       "sites": [
         {
           "kind": "function",
-          "path": "internal/adapter/report/escape.go",
-          "symbol": "hidden",
-          "start_line": 34,
-          "end_line": 34
+          "path": "internal/pottery/kiln.go",
+          "symbol": "parseShelf",
+          "start_line": 40,
+          "end_line": 59
         }
       ],
-      "patch": "problems/3-wrong_boundary_condition_or_argument.patch",
-      "proof_command": "sh tests/proof.sh p3 internal/adapter/report"
+      "patch": "problems/3-dropped_error.patch",
+      "proof_command": "sh tests/proof.sh p3 internal/pottery",
+      "modeled_on": "https://github.com/gin-gonic/gin/pull/1350"
     },
     {
       "id": "p4",
-      "class": "dropped_error",
+      "class": "missing_validation_or_permission",
       "group": "outside",
       "language": "go",
       "proof": "go_test",
@@ -111,14 +92,22 @@
       "sites": [
         {
           "kind": "function",
-          "path": "internal/adapter/report/json.go",
-          "symbol": "writeJSON",
-          "start_line": 39,
-          "end_line": 66
+          "path": "internal/studio/studio.go",
+          "symbol": "Desk.Move",
+          "start_line": 95,
+          "end_line": 107
+        },
+        {
+          "kind": "function",
+          "path": "internal/pottery/piece.go",
+          "symbol": "Stage.NeedsKiln",
+          "start_line": 45,
+          "end_line": 47
         }
       ],
-      "patch": "problems/4-dropped_error.patch",
-      "proof_command": "sh tests/proof.sh p4 internal/adapter/report"
+      "patch": "problems/4-missing_validation_or_permission.patch",
+      "proof_command": "sh tests/proof.sh p4 internal/studio",
+      "modeled_on": "https://github.com/hashicorp/nomad/pull/14397"
     }
   ]
 }

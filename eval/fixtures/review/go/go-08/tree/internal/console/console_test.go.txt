@@ -1,0 +1,66 @@
+package console
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const songs = `id,title,artist,length
+S1,Blue Sky,Larks,20:00
+S2,Rain,Dora,25:30
+S3,Snow,Larks,10:00
+S4,Wind,Emil,14:00
+`
+
+func newStation(t *testing.T) func(args ...string) (code int, out, errOut string) {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "songs.csv"), []byte(songs), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return func(args ...string) (int, string, string) {
+		var out, errOut bytes.Buffer
+		code := Main(append([]string{dir}, args...), &out, &errOut)
+		return code, out.String(), errOut.String()
+	}
+}
+
+func TestPlanRecordPlayed(t *testing.T) {
+	airlog := newStation(t)
+	first := "14:00:00 20:00  S1       Blue Sky, Larks\n14:20:00 25:30  S2       Rain, Dora\n14:45:30 14:00  S4       Wind, Emil\n"
+	for range 2 {
+		if code, out, errOut := airlog("plan", "2026-05-04", "14"); code != 0 || out != first {
+			t.Errorf("%d %s\n%s", code, errOut, out)
+		}
+	}
+	if code, out, errOut := airlog("record", "2026-05-04", "14"); code != 0 || out != first {
+		t.Errorf("%d %s\n%s", code, errOut, out)
+	}
+	if code, out, errOut := airlog("plan", "2026-05-04", "15"); code != 0 || out != "15:00:00 10:00  S3       Snow, Larks\n" {
+		t.Errorf("%d %s\n%s", code, errOut, out)
+	}
+	if code, _, _ := airlog("record", "2026-05-04", "14"); code != 1 {
+		t.Errorf("recorded twice: %d", code)
+	}
+	if code, out, _ := airlog("played", "2026-05-04", "2026-05-04"); code != 0 || strings.Count(out, "\n") != 3 || !strings.HasPrefix(out, "   1  S1 ") {
+		t.Errorf("%d\n%s", code, out)
+	}
+}
+
+func TestUsage(t *testing.T) {
+	airlog := newStation(t)
+	for _, args := range [][]string{
+		nil, {"dance"}, {"plan", "2026-05-04"}, {"plan", "2026-05-04", "24"}, {"plan", "May", "1"}, {"played", "2026-05-04", "x"},
+		{"played", "2026-05-04", "2026-05-03"},
+	} {
+		if code, out, errOut := airlog(args...); code != 2 || out != "" || errOut == "" {
+			t.Errorf("%q: %d %q %q", args, code, out, errOut)
+		}
+	}
+	if code, out, _ := airlog("songs", "larks", "s3"); code != 0 || out != "S3       10:00  Snow, Larks\n" {
+		t.Errorf("%d\n%s", code, out)
+	}
+}

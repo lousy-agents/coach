@@ -1,0 +1,44 @@
+package almanac
+
+import (
+	"io/fs"
+	"testing"
+	"testing/fstest"
+)
+
+// proofFolder lists a file that is gone when somebody asks for its details.
+type proofFolder struct {
+	fstest.MapFS
+	gone string
+}
+
+type proofGone struct{ name string }
+
+func (e proofGone) Name() string      { return e.name }
+func (e proofGone) IsDir() bool       { return false }
+func (e proofGone) Type() fs.FileMode { return 0 }
+func (e proofGone) Info() (fs.FileInfo, error) {
+	return nil, &fs.PathError{Op: "lstat", Path: e.name, Err: fs.ErrNotExist}
+}
+
+func (f proofFolder) ReadDir(name string) ([]fs.DirEntry, error) {
+	entries, err := f.MapFS.ReadDir(name)
+	if err != nil || name != "." {
+		return entries, err
+	}
+	return append([]fs.DirEntry{proofGone{f.gone}}, entries...), nil
+}
+
+func TestProofTemporaryFileVanishesWhileLoading(t *testing.T) {
+	folder := proofFolder{
+		MapFS: fstest.MapFS{"z.tide": {Data: []byte("2026-03-01 04:12 H 5.10\n2026-03-01 10:20 L 1.02\n")}},
+		gone:  ".z.tide.swp",
+	}
+	a, err := Load(folder)
+	if err != nil {
+		t.Fatalf("the tables are fine, but: %v", err)
+	}
+	if _, err := a.Harbour("z"); err != nil {
+		t.Error(err)
+	}
+}

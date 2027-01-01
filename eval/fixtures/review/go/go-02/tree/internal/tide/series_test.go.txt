@@ -1,0 +1,66 @@
+package tide
+
+import (
+	"errors"
+	"math"
+	"testing"
+	"time"
+)
+
+func at(hour, minute int) time.Time {
+	return time.Date(2026, 3, 1, hour, minute, 0, 0, time.UTC)
+}
+
+// sample is low at 0, 12 and 24 o'clock and high at 6 and 18 o'clock.
+func sample(t *testing.T) Series {
+	t.Helper()
+	s, err := NewSeries([]Extreme{
+		{at(0, 0), Low, 1}, {at(6, 0), High, 5}, {at(12, 0), Low, 2}, {at(18, 0), High, 6}, {at(24, 0), Low, 0},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func TestHeightAt(t *testing.T) {
+	s := sample(t)
+	for _, c := range []struct {
+		at     time.Time
+		height float64
+		rising bool
+	}{
+		{at(0, 0), 1, true}, {at(3, 0), 3, true}, {at(2, 0), 2, true}, {at(6, 0), 5, true}, {at(9, 0), 3.5, false}, {at(24, 0), 0, false},
+	} {
+		h, rising, err := s.HeightAt(c.at)
+		if err != nil || math.Abs(h-c.height) > 1e-9 || rising != c.rising {
+			t.Errorf("%s: %v %v %v", c.at, h, rising, err)
+		}
+	}
+	for _, out := range []time.Time{at(-1, 0), at(24, 1)} {
+		if _, _, err := s.HeightAt(out); !errors.Is(err, ErrNotCovered) {
+			t.Errorf("%s: %v", out, err)
+		}
+	}
+}
+
+func TestNewSeriesErrors(t *testing.T) {
+	for name, extremes := range map[string][]Extreme{
+		"short":       {{at(0, 0), Low, 1}},
+		"same time":   {{at(0, 0), Low, 1}, {at(0, 0), High, 5}},
+		"two highs":   {{at(0, 0), High, 1}, {at(6, 0), High, 5}},
+		"falls to H":  {{at(0, 0), Low, 5}, {at(6, 0), High, 1}},
+		"equal level": {{at(0, 0), Low, 5}, {at(6, 0), High, 5}},
+	} {
+		if _, err := NewSeries(extremes); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+	}
+}
+
+func TestExtremes(t *testing.T) {
+	highest, lowest, err := sample(t).Extremes(at(0, 0), at(24, 0))
+	if err != nil || highest.Height != 6 || lowest.Height != 1 {
+		t.Errorf("got %v, %v, %v", highest, lowest, err)
+	}
+}

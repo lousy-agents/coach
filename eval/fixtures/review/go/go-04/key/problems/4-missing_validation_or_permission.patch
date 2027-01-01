@@ -1,0 +1,12 @@
+diff --git a/internal/studio/studio.go b/internal/studio/studio.go
+--- a/internal/studio/studio.go
++++ b/internal/studio/studio.go
+@@ -94,7 +94,7 @@ func (d *Desk) Pieces(all bool) ([]pottery.Piece, error) {
+ // Move brings a piece to its next stage.
+ func (d *Desk) Move(number int, to pottery.Stage) error {
+ 	return d.change(number, func(p pottery.Piece) (Event, error) {
+-		if to.NeedsKiln() {
++		if to == pottery.Bisqued {
+ 			if err := d.mayFire(to); err != nil {
+ 				return Event{}, err
+ 			}

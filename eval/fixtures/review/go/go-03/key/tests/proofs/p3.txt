@@ -1,15 +1,35 @@
-package settingsfile
+package tally
 
 import (
-	"encoding/json"
+	"fmt"
+	"sync"
 	"testing"
+	"time"
+
+	"example.com/birdcount/internal/checklist"
 )
 
-func TestProofAWindowWithoutLengthIsRefused(t *testing.T) {
-	if _, err := parseWindow(json.RawMessage(`"07:30-07:31"`), "quiet_hours"); err != nil {
-		t.Fatalf("a window of one minute: %v", err)
-	}
-	if got, err := parseWindow(json.RawMessage(`"07:30-07:30"`), "quiet_hours"); err == nil {
-		t.Fatalf("a window that ends when it starts is read as %v", got)
-	}
+// Needs -race.
+func TestProofReadWhileListsArrive(t *testing.T) {
+	c := New()
+	day := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	c.Add(checklist.List{Site: "Weir", Date: day, Counts: map[string]int{"Teal": 1}})
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	wg.Go(func() {
+		<-start
+		for i := range 300 {
+			c.Add(checklist.List{Site: "Weir", Date: day, Counts: map[string]int{fmt.Sprint("Bird ", i): 1}})
+		}
+	})
+	wg.Go(func() {
+		<-start
+		for range 300 {
+			if c.birdsAt([]string{"Weir"})["Teal"] != 1 {
+				t.Error("the teal is gone")
+			}
+		}
+	})
+	close(start)
+	wg.Wait()
 }

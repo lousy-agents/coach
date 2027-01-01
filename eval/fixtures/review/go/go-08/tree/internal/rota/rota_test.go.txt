@@ -1,0 +1,52 @@
+package rota
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"example.com/airlog/internal/music"
+)
+
+var noon = time.Date(2026, 5, 4, 12, 0, 0, 0, time.UTC)
+
+func song(id, artist string, minutes int) music.Song {
+	return music.Song{ID: id, Title: id, Artist: artist, Length: time.Duration(minutes) * time.Minute}
+}
+
+func ids(plan []Entry) string {
+	var all []string
+	for _, e := range plan {
+		all = append(all, e.ID)
+	}
+	return strings.Join(all, " ")
+}
+
+func TestPlan(t *testing.T) {
+	songs := []music.Song{song("A", "ann", 20), song("B", "bob", 20), song("C", "ann", 5), song("D", "dan", 10), song("E", "eve", 11)}
+	for _, c := range []struct {
+		name    string
+		history []Play
+		length  time.Duration
+		want    string
+	}{
+		{"by id, and ann only once", nil, time.Hour, "A B D"},
+		{"never played first", []Play{{noon.Add(-24 * time.Hour), "A"}, {noon.Add(-48 * time.Hour), "B"}}, time.Hour, "C D E B"},
+		{"same song within four hours", []Play{{noon.Add(-239 * time.Minute), "A"}}, 25 * time.Minute, "B C"},
+		{"same artist within an hour", []Play{{noon.Add(-59 * time.Minute), "C"}}, 30 * time.Minute, "B D"},
+		{"a song that no longer exists", []Play{{noon.Add(-time.Minute), "X"}}, 20 * time.Minute, "A"},
+		{"nothing fits", nil, 4 * time.Minute, ""},
+	} {
+		plan := Plan(songs, c.history, noon, c.length)
+		if got := ids(plan); got != c.want {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+		at := noon
+		for _, e := range plan {
+			if !e.Start.Equal(at) {
+				t.Errorf("%s: %s starts at %s, want %s", c.name, e.ID, e.Start, at)
+			}
+			at = e.End()
+		}
+	}
+}

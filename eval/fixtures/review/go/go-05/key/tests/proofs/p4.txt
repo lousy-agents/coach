@@ -1,29 +1,57 @@
-package store
+package records
 
 import (
-	"sync"
+	"path/filepath"
 	"testing"
 	"time"
 
-	"example.com/parcelgate/internal/domain"
+	"example.com/clinicd/internal/practice"
 )
 
-func TestProofKeysAreReadWhileShipmentsArrive(t *testing.T) {
-	s, err := New()
+func TestProofRecordsAreFreeAfterABusyTime(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "data.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var group sync.WaitGroup
-	group.Go(func() {
-		if _, err := s.Put(t.Context(), domain.Shipment{ID: "shp_0001", Owner: "o"}, "k"); err != nil {
-			t.Error(err)
+	change := func() chan error {
+		done := make(chan error, 1)
+		go func() { done <- s.Update(func(practice.Writer) error { return nil }) }()
+		return done
+	}
+	inside, release := make(chan struct{}), make(chan struct{})
+	slow := make(chan error, 1)
+	go func() {
+		slow <- s.Update(func(practice.Writer) error {
+			close(inside)
+			<-release
+			return nil
+		})
+	}()
+	<-inside
+
+	// The second change may give up or wait until the slow one is done.
+	second := change()
+	gaveUp := false
+	select {
+	case <-second:
+		gaveUp = true
+	case <-time.After(4 * time.Second):
+	}
+	close(release)
+	if err := <-slow; err != nil {
+		t.Fatal(err)
+	}
+	if !gaveUp {
+		<-second
+	}
+
+	time.Sleep(100 * time.Millisecond)
+	select {
+	case err := <-change():
+		if err != nil {
+			t.Errorf("nobody uses the records, but a change fails: %v", err)
 		}
-	})
-	group.Go(func() {
-		time.Sleep(50 * time.Millisecond)
-		if _, err := s.FindByKey(t.Context(), "o", "k"); err != nil {
-			t.Error(err)
-		}
-	})
-	group.Wait()
+	case <-time.After(4 * time.Second):
+		t.Error("nobody uses the records, but a change waits for ever")
+	}
 }

@@ -1,0 +1,26 @@
+package tally
+
+import (
+	"slices"
+	"testing"
+	"time"
+
+	"example.com/birdcount/internal/checklist"
+)
+
+func proofTally(sites ...string) *Tally {
+	t := New()
+	for _, site := range sites {
+		t.Add(checklist.List{Site: site, Date: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)})
+	}
+	return t
+}
+
+func TestProofTwoListsOfOtherSites(t *testing.T) {
+	common := append(make([]string, 0, 8), "Weir")
+	first := otherSites(proofTally("Weir", "Marsh"), proofTally("Weir"), common)
+	second := otherSites(proofTally("Weir", "Pond"), proofTally("Weir"), common)
+	if !slices.Equal(first, []string{"Marsh"}) || !slices.Equal(second, []string{"Pond"}) {
+		t.Errorf("got %v and %v, want [Marsh] and [Pond]", first, second)
+	}
+}

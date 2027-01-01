@@ -1,6 +1,6 @@
-# ledgerline
+# kilnbook
 
-A command that checks a folder of invoices and reports the problems.
+A command that follows the pieces of a shared pottery studio.
 
 Read [docs/engineering-rules.md](docs/engineering-rules.md) before you change code. [README.md](README.md) says what the program does.
 

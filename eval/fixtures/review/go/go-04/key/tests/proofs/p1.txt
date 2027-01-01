@@ -1,0 +1,50 @@
+package journal
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"example.com/kilnbook/internal/studio"
+)
+
+// A writer that was held up for some minutes still has the lock, and nobody
+// else may write before it is done.
+func TestProofSlowWriterKeepsItsLock(t *testing.T) {
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	inside, release := make(chan struct{}), make(chan struct{})
+	first, second, entered := make(chan error, 1), make(chan error, 1), make(chan struct{})
+	go func() {
+		first <- In(root).Append(func([]studio.Event) (studio.Event, error) {
+			close(inside)
+			<-release
+			return studio.Event{By: "ada"}, nil
+		})
+	}()
+	<-inside
+	long := time.Now().Add(-10 * time.Minute)
+	if err := os.Chtimes(filepath.Join(dir, lockFile), long, long); err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		second <- In(root).Append(func([]studio.Event) (studio.Event, error) {
+			close(entered)
+			return studio.Event{By: "ben"}, nil
+		})
+	}()
+	select {
+	case <-entered:
+		t.Error("two programs write to the journal at the same time")
+	case <-time.After(1500 * time.Millisecond):
+	}
+	close(release)
+	// What the two report depends on who removed which lock.
+	<-first
+	<-second
+}

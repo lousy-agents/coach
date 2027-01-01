@@ -1,78 +1,52 @@
 {
   "schema_version": "1",
   "request_command": "sh tests/request.sh",
-  "pre_existing": [
-    {
-      "path": "cmd/parcelgate/files.go",
-      "symbol": "readJSON",
-      "rule_id": "gosec/G304",
-      "start_line": 32,
-      "end_line": 32
-    },
-    {
-      "path": "cmd/parcelgate/main.go",
-      "symbol": "run",
-      "rule_id": "errcheck",
-      "start_line": 48,
-      "end_line": 48
-    },
-    {
-      "path": "cmd/parcelgate/main.go",
-      "symbol": "serve",
-      "rule_id": "noctx",
-      "start_line": 80,
-      "end_line": 80
-    },
-    {
-      "path": "cmd/parcelgate/main.go",
-      "symbol": "serve",
-      "rule_id": "errcheck",
-      "start_line": 84,
-      "end_line": 84
-    }
-  ],
+  "pre_existing": [],
   "problems": [
     {
       "id": "p1",
       "class": "skipped_layer",
       "group": "inside",
       "language": "go",
-      "proof": "bypass_check",
+      "proof": "go_test",
+      "proof_path": "tests/proofs/p1.txt",
       "sites": [
         {
           "kind": "function",
-          "path": "internal/httpapi/recent.go",
-          "symbol": "API.Recent",
-          "start_line": 15,
-          "end_line": 31
-        },
-        {
-          "kind": "import",
-          "path": "internal/httpapi/recent.go",
-          "symbol": "example.com/parcelgate/internal/archive",
-          "start_line": 7,
-          "end_line": 7
+          "path": "internal/web/waiting.go",
+          "symbol": "server.joinWaitingList",
+          "start_line": 9,
+          "end_line": 28
         },
         {
           "kind": "call",
-          "path": "internal/httpapi/recent.go",
-          "symbol": "archive.History",
-          "start_line": 23,
-          "end_line": 23
+          "path": "internal/web/waiting.go",
+          "symbol": "s.clinic.Records().Update",
+          "start_line": 17,
+          "end_line": 17
+        },
+        {
+          "kind": "call",
+          "path": "internal/web/waiting.go",
+          "symbol": "w.AddWish(checked)",
+          "start_line": 24,
+          "end_line": 24
         },
         {
           "kind": "function",
-          "path": "internal/app/service.go",
-          "symbol": "Service.Past",
-          "start_line": 38,
-          "end_line": 40
+          "path": "internal/practice/waiting.go",
+          "symbol": "Clinic.Records",
+          "start_line": 54,
+          "end_line": 56
         }
       ],
-      "patch": "problems/1-skipped_layer.patch"
+      "patch": "problems/1-skipped_layer.patch",
+      "proof_command": "sh tests/proof.sh p1 internal/web",
+      "modeled_on": "https://github.com/go-gitea/gitea/pull/30225"
     },
     {
       "id": "p2",
-      "class": "parameter_mutation",
+      "class": "check_then_act",
       "group": "inside",
       "language": "go",
       "proof": "go_test",
@@ -80,18 +54,26 @@
       "sites": [
         {
           "kind": "function",
-          "path": "internal/httpapi/recent.go",
-          "symbol": "cityOnly",
-          "start_line": 34,
-          "end_line": 39
+          "path": "internal/records/records.go",
+          "symbol": "Open",
+          "start_line": 39,
+          "end_line": 62
+        },
+        {
+          "kind": "call",
+          "path": "internal/records/records.go",
+          "symbol": "replaceFile(s.file, []byte(\"{}\"))",
+          "start_line": 47,
+          "end_line": 47
         }
       ],
-      "patch": "problems/2-parameter_mutation.patch",
-      "proof_command": "sh tests/proof.sh p2 internal/httpapi"
+      "patch": "problems/2-check_then_act.patch",
+      "proof_command": "sh tests/proof.sh p2 internal/records",
+      "modeled_on": "https://github.com/flanglet/kanzi-go/commit/00e3196b8fcab240a3f20697fbb80a84104ebea5"
     },
     {
       "id": "p3",
-      "class": "missing_validation_or_permission",
+      "class": "shared_state_or_missing_await",
       "group": "outside",
       "language": "go",
       "proof": "go_test",
@@ -99,18 +81,19 @@
       "sites": [
         {
           "kind": "function",
-          "path": "internal/app/create.go",
-          "symbol": "Service.Create",
-          "start_line": 14,
-          "end_line": 42
+          "path": "internal/web/web.go",
+          "symbol": "server.signedIn",
+          "start_line": 41,
+          "end_line": 62
         }
       ],
-      "patch": "problems/3-missing_validation_or_permission.patch",
-      "proof_command": "sh tests/proof.sh p3 internal/app"
+      "patch": "problems/3-shared_state_or_missing_await.patch",
+      "proof_command": "sh tests/proof.sh p3 internal/web -race",
+      "modeled_on": "https://github.com/gofiber/fiber/pull/1226"
     },
     {
       "id": "p4",
-      "class": "shared_state_or_missing_await",
+      "class": "unreleased_resource",
       "group": "outside",
       "language": "go",
       "proof": "go_test",
@@ -118,14 +101,15 @@
       "sites": [
         {
           "kind": "function",
-          "path": "internal/store/put.go",
-          "symbol": "Store.FindByKey",
-          "start_line": 44,
-          "end_line": 56
+          "path": "internal/records/records.go",
+          "symbol": "Store.Update",
+          "start_line": 73,
+          "end_line": 98
         }
       ],
-      "patch": "problems/4-shared_state_or_missing_await.patch",
-      "proof_command": "sh tests/proof.sh p4 internal/store -race"
+      "patch": "problems/4-unreleased_resource.patch",
+      "proof_command": "sh tests/proof.sh p4 internal/records",
+      "modeled_on": "https://github.com/minio/minio/pull/15036"
     }
   ]
 }

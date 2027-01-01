@@ -1,0 +1,53 @@
+diff --git a/internal/checklist/season.go b/internal/checklist/season.go
+--- a/internal/checklist/season.go
++++ b/internal/checklist/season.go
+@@ -2,7 +2,6 @@ package checklist
+ 
+ import (
+ 	"fmt"
+-	"strconv"
+ 	"time"
+ )
+ 
+@@ -14,18 +13,34 @@ type Season struct {
+ // ParseSeason reads a winter such as 2025/26.
+ func ParseSeason(s string) (Season, error) {
+ 	bad := fmt.Errorf("%q is not a winter like 2025/26", s)
+-	if len(s) != len("2025/26") || s[4] != '/' {
++	if len(s) != len("2025/26") {
+ 		return Season{}, bad
+ 	}
+-	first, err := strconv.ParseUint(s[:4], 10, 16)
+-	if err != nil {
+-		return Season{}, bad
++	first, second := 0, 0
++	for i, r := range s {
++		switch {
++		case i == 4:
++			if r != '/' {
++				return Season{}, bad
++			}
++		case r < '0' || r > '9':
++			return Season{}, bad
++		default:
++			if i < 4 {
++				first = 10*first + int(r-'0')
++			} else {
++				second = 10*second + int(r-'0')
++			}
++		}
+ 	}
+-	second, err := strconv.ParseUint(s[5:], 10, 16)
+-	if err != nil || second != (first+1)%100 {
++	if first%100 == 99 {
++		if second != 0 {
++			return Season{}, bad
++		}
++	} else if second != first%100+1 {
+ 		return Season{}, bad
+ 	}
+-	return Season{year: int(first)}, nil
++	return Season{year: first}, nil
+ }
+ 
+ func (s Season) String() string {

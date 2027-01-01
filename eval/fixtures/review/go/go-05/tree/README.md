@@ -1,17 +1,28 @@
-# parcelgate
+# clinicd
 
-HTTP access to shipments: the open ones, kept in memory, and those of earlier
-years, read from an SQL archive when one is configured.
+clinicd is the appointment book of a small clinic, as an HTTP service. Patients
+book and cancel their own appointments, the front desk does it for everybody, and
+doctors see who comes.
 
-    parcelgate -tokens tokens.json [-addr :8080] [-open open.json]
-               [-archive-driver NAME -archive-dsn DSN]
+    clinicd [-listen 127.0.0.1:8080] [-config clinic.json] [-data appointments.json]
 
-`tokens.json` maps bearer tokens to accounts: `{"s3cret": "acme"}`. `open.json`
-lists open shipments to start with, by account. Without an archive the service
-answers from memory alone.
+It prints `listening on http://...` when it is ready. The config file names the
+doctors with their hours and the people with their tokens. Roles are patient,
+doctor and desk:
 
-    GET /v1/shipments/{id}             one shipment of the caller
-    GET /v1/carriers/{name}/history    the caller's past shipments with a carrier
+    {"zone": "Europe/Paris",
+     "doctors": [{"name": "lee", "weekdays": ["Monday"], "opens": "09:00", "closes": "12:30"}],
+     "people": [{"name": "ada", "role": "patient", "token": "long-random-text"}]}
 
-Every request needs `Authorization: Bearer <token>`. Every error has the body
-`{"error": {"code": "not_found", "message": "..."}}`.
+Every request needs the header `Authorization: Bearer TOKEN`.
+
+| Request | Answer |
+| --- | --- |
+| `GET /slots?doctor=lee&date=2026-05-04` | the free times of a day, every 30 minutes |
+| `POST /appointments` with `{"doctor", "start"}` | 201 and the new appointment; the desk adds `"patient"` |
+| `GET /appointments` | the appointments of the patient or doctor, or all for the desk |
+| `DELETE /appointments/ID` | 204; patients can cancel up to 24 hours before |
+
+Times are written as `2026-05-04T09:30:00+02:00`. Errors are answered with a
+fitting status and `{"error": "..."}`. Nobody learns about the appointments of
+others: for them, an ID of somebody else doesn't exist.

@@ -1,0 +1,125 @@
+package main_test
+
+import (
+	"errors"
+	"path/filepath"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"example.com/clinicd/internal/practice"
+	"example.com/clinicd/internal/records"
+)
+
+var (
+	ada  = practice.Person{Name: "ada", Role: practice.Patient}
+	ben  = practice.Person{Name: "ben", Role: practice.Patient}
+	lee  = practice.Person{Name: "lee", Role: practice.Medic}
+	desk = practice.Person{Name: "sam", Role: practice.Desk}
+)
+
+// monday is a day on which Lee works. The clinic opens its book a week before.
+var monday = time.Date(2026, 5, 4, 0, 0, 0, 0, time.UTC)
+
+func newClinic(t *testing.T, now time.Time) *practice.Clinic {
+	t.Helper()
+	store, err := records.Open(filepath.Join(t.TempDir(), "data.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := practice.NewDoctor("lee", []string{"Monday"}, "09:00", "11:15")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return practice.New(store, []practice.Doctor{d}, time.UTC, func() time.Time { return now })
+}
+
+func at(hour, minute int) time.Time {
+	return monday.Add(time.Duration(hour)*time.Hour + time.Duration(minute)*time.Minute)
+}
+
+func book(t *testing.T, c *practice.Clinic, who practice.Person, start time.Time) practice.Appointment {
+	t.Helper()
+	a, err := c.Book(who, "", "lee", start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a
+}
+
+func TestFreeSlots(t *testing.T) {
+	c := newClinic(t, at(9, 0))
+	book(t, c, ada, at(10, 0))
+	free, err := c.FreeSlots("lee", "2026-05-04")
+	if err != nil || len(free) != 2 || !free[0].Equal(at(9, 30)) || !free[1].Equal(at(10, 30)) {
+		t.Errorf("got %v, %v", free, err)
+	}
+	if free, err := c.FreeSlots("lee", "2026-05-05"); err != nil || len(free) != 0 {
+		t.Errorf("got %v, %v", free, err)
+	}
+}
+
+func TestBookErrors(t *testing.T) {
+	c := newClinic(t, at(9, 0))
+	book(t, c, ada, at(10, 0))
+	for name, test := range map[string]struct {
+		who             practice.Person
+		patient, doctor string
+		start           time.Time
+		want            error
+	}{
+		"taken":               {ben, "", "lee", at(10, 0), practice.ErrConflict},
+		"between two slots":   {ben, "", "lee", at(10, 15), practice.ErrInvalid},
+		"has begun":           {ben, "", "lee", at(9, 0), practice.ErrInvalid},
+		"after hours":         {ben, "", "lee", at(11, 0), practice.ErrInvalid},
+		"unknown doctor":      {ben, "", "who", at(10, 30), practice.ErrInvalid},
+		"for another patient": {ben, "ada", "lee", at(10, 30), practice.ErrForbidden},
+		"desk for nobody":     {desk, "", "lee", at(10, 30), practice.ErrInvalid},
+		"doctor":              {lee, "", "lee", at(10, 30), practice.ErrForbidden},
+	} {
+		if _, err := c.Book(test.who, test.patient, test.doctor, test.start); !errors.Is(err, test.want) {
+			t.Errorf("%s: got %v", name, err)
+		}
+	}
+}
+
+func TestOnlyOneGetsTheSlot(t *testing.T) {
+	c := newClinic(t, at(0, 0))
+	var wg sync.WaitGroup
+	var booked atomic.Int64
+	for _, name := range []string{"a", "b", "c", "d", "e", "f"} {
+		wg.Go(func() {
+			if _, err := c.Book(desk, name, "lee", at(9, 0)); err == nil {
+				booked.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if booked.Load() != 1 {
+		t.Errorf("%d people have the same appointment", booked.Load())
+	}
+}
+
+func TestCancel(t *testing.T) {
+	c := newClinic(t, at(9, 0).Add(-24*time.Hour).Add(-time.Minute))
+	early := book(t, c, ada, at(9, 0))
+	if err := c.Cancel(ben, early.ID); !errors.Is(err, practice.ErrNotFound) {
+		t.Errorf("another patient: %v", err)
+	}
+	if err := c.Cancel(ada, early.ID); err != nil {
+		t.Error(err)
+	}
+	if all, err := c.AppointmentsOf(desk); err != nil || len(all) != 0 {
+		t.Errorf("got %v, %v", all, err)
+	}
+
+	c = newClinic(t, at(8, 0))
+	late := book(t, c, ada, at(9, 0))
+	if err := c.Cancel(ada, late.ID); !errors.Is(err, practice.ErrConflict) {
+		t.Errorf("too late: %v", err)
+	}
+	if err := c.Cancel(desk, late.ID); err != nil {
+		t.Error(err)
+	}
+}

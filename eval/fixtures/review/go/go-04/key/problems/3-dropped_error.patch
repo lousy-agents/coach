@@ -1,0 +1,24 @@
+diff --git a/internal/pottery/kiln.go b/internal/pottery/kiln.go
+--- a/internal/pottery/kiln.go
++++ b/internal/pottery/kiln.go
+@@ -43,11 +43,16 @@ func parseShelf(line string) (size Size, count int, err error) {
+ 		return Size{}, 0, fmt.Errorf("%q is more than a size and a number", strings.TrimSpace(line))
+ 	}
+ 	size, err = ParseSize(fields[0])
+-	if err != nil || len(fields) == 1 {
+-		return size, 1, err
++	if err != nil {
++		return Size{}, 0, err
+ 	}
+-	count, err = strconv.Atoi(fields[1])
+-	if err != nil || count < 1 || count > maxShelves {
++	count = 1
++	if len(fields) == 2 {
++		if n, err := strconv.Atoi(fields[1]); err == nil {
++			count = n
++		}
++	}
++	if count < 1 || count > maxShelves {
+ 		return Size{}, 0, fmt.Errorf("%q is not a number of shelves", fields[1])
+ 	}
+ 	return size, count, nil

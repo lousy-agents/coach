@@ -1,0 +1,36 @@
+diff --git a/internal/almanac/almanac.go b/internal/almanac/almanac.go
+--- a/internal/almanac/almanac.go
++++ b/internal/almanac/almanac.go
+@@ -15,7 +15,11 @@ import (
+ 	"example.com/tidebook/internal/tide"
+ )
+ 
+-const ending = ".tide"
++const (
++	ending = ".tide"
++
++	maxTable = 4 << 20 // bytes, enough for the yearbooks of a century
++)
+ 
+ // Harbour is a place with its tide table.
+ type Harbour struct {
+@@ -70,9 +74,17 @@ func tables(files fs.FS) ([]string, error) {
+ 		if err != nil {
+ 			return err
+ 		}
+-		if !entry.IsDir() && path.Ext(name) == ending {
+-			names = append(names, name)
++		info, err := entry.Info()
++		if err != nil {
++			return err
++		}
++		if info.IsDir() || path.Ext(name) != ending {
++			return nil
++		}
++		if info.Size() > maxTable {
++			return fmt.Errorf("%s: %d bytes are too much for a tide table", name, info.Size())
+ 		}
++		names = append(names, name)
+ 		return nil
+ 	})
+ 	if err == nil && len(names) == 0 {

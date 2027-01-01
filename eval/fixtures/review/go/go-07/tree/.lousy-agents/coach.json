@@ -6,54 +6,80 @@
   ],
   "layers": [
     {
-      "name": "command",
+      "name": "files",
       "prefixes": [
-        "cmd"
+        "internal/files"
       ]
     },
     {
-      "name": "adapter",
+      "name": "output",
       "prefixes": [
-        "internal/adapter"
+        "internal/output"
       ]
     },
     {
-      "name": "app",
+      "name": "plan",
       "prefixes": [
-        "internal/app"
+        "internal/plan"
       ]
     },
     {
-      "name": "domain",
+      "name": "pantry",
       "prefixes": [
-        "internal/domain"
+        "internal/pantry"
+      ]
+    },
+    {
+      "name": "food",
+      "prefixes": [
+        "internal/food"
       ]
     }
   ],
   "forbidden_imports": [
     {
-      "from": "adapter",
-      "to": "command"
+      "from": "files",
+      "to": "output"
     },
     {
-      "from": "app",
-      "to": "command"
+      "from": "output",
+      "to": "files"
     },
     {
-      "from": "app",
-      "to": "adapter"
+      "from": "plan",
+      "to": "files"
     },
     {
-      "from": "domain",
-      "to": "command"
+      "from": "plan",
+      "to": "output"
     },
     {
-      "from": "domain",
-      "to": "adapter"
+      "from": "pantry",
+      "to": "files"
     },
     {
-      "from": "domain",
-      "to": "app"
+      "from": "pantry",
+      "to": "output"
+    },
+    {
+      "from": "pantry",
+      "to": "plan"
+    },
+    {
+      "from": "food",
+      "to": "files"
+    },
+    {
+      "from": "food",
+      "to": "output"
+    },
+    {
+      "from": "food",
+      "to": "plan"
+    },
+    {
+      "from": "food",
+      "to": "pantry"
     }
   ]
 }

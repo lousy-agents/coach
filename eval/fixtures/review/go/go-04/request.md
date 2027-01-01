@@ -1,18 +1,25 @@
-The build server reads our report and breaks on it. It needs `--format json` with `summary`, `problems` and `skipped`, always present, and lists that are `[]` when empty. While you are there: a file name with an escape character reaches the terminal raw in the text report. Print it escaped. The report model and both writers are started.
+# Finish loading the kiln
 
-Details:
+Sam fills the kiln every Friday and wants kilnbook to say which pieces go on
+which shelf, and afterwards to mark them as fired all at once. Started: reading `kiln.txt`, finding the pieces that wait, placing them on
+the shelves, recording a firing, and the text of the plan. No command uses it.
 
-- `ledgerline --format json FOLDER` writes one JSON object to standard output and nothing else there. `--format text` is the default and writes the text report. Any other value, also an empty one or `JSON`, is a wrong command line: exit 2, nothing on standard output, a message on standard error, and no file saved.
-- The object looks like this:
+Add `kilnbook -as MEMBER fire STAGE [start]`, where STAGE is `bisqued` or
+`finished`.
 
-      {
-        "summary": {"invoices": 2, "errors": 1, "warnings": 0, "skipped": 1},
-        "problems": [{"severity": "error", "file": "a.inv", "line": 3, "rule": "total", "message": "..."}],
-        "skipped": [{"file": "notes.txt", "reason": "..."}]
-      }
+- Without `start` it only prints the plan and changes nothing. It has a line for
+  each shelf, and a last one if something is left over:
 
-  `line` is always there and is 0 for a problem with the whole file. White space does not matter. File names in the JSON are the real names, with the escapes of JSON only.
-- In both formats, problems are ordered by severity (errors before warnings), then file, then line. Skipped files are ordered by name. The same input gives the same bytes.
-- In the text report, a file name is printed with Go escapes where it needs them: the escape character becomes `\x1b` and a line break in a name becomes `\n`. This goes for every place where a file name can turn up, also inside a message. The text writer has the function for it.
-- `--save FILE` keeps the report in the format that was chosen, with the same bytes as on standard output.
-- The exit status is the same for both formats: 0 if there are no errors (warnings and skipped files are fine), 3 if there are errors, 2 for a wrong command line, 1 if the work could not be done.
+      shelf 1, 40x50x20: 3 bowl (ada), 5 cup (ben)
+      shelf 2, 40x50x30: empty
+      no room: 4 tall vase (ada)
+
+- With `start`, the pieces on the shelves also move to STAGE, those without room
+  stay as they are, and a line such as `pieces now bisqued: 2` ends the output.
+- If no piece waits for STAGE, it prints `nothing to fire`, with or without
+  `start`, and the exit code is 0. That works without a `kiln.txt`.
+- If pieces wait but none fits, `start` prints nothing on standard output and
+  fails with exit code 1.
+- Only the staff may use `fire`, also just to look: exit code 3 for the others.
+  Another stage, or another word than `start`, is exit code 2.
+- Describe the command and `kiln.txt` in the README.

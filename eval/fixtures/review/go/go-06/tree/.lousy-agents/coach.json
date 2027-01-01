@@ -6,54 +6,40 @@
   ],
   "layers": [
     {
-      "name": "command",
+      "name": "timing",
       "prefixes": [
-        "cmd"
+        "internal/timing"
       ]
     },
     {
-      "name": "adapter",
+      "name": "sheet",
       "prefixes": [
-        "internal/adapter"
+        "internal/sheet"
       ]
     },
     {
-      "name": "app",
+      "name": "race",
       "prefixes": [
-        "internal/app"
-      ]
-    },
-    {
-      "name": "domain",
-      "prefixes": [
-        "internal/domain"
+        "internal/race"
       ]
     }
   ],
   "forbidden_imports": [
     {
-      "from": "adapter",
-      "to": "command"
+      "from": "timing",
+      "to": "sheet"
     },
     {
-      "from": "app",
-      "to": "command"
+      "from": "sheet",
+      "to": "timing"
     },
     {
-      "from": "app",
-      "to": "adapter"
+      "from": "race",
+      "to": "timing"
     },
     {
-      "from": "domain",
-      "to": "command"
-    },
-    {
-      "from": "domain",
-      "to": "adapter"
-    },
-    {
-      "from": "domain",
-      "to": "app"
+      "from": "race",
+      "to": "sheet"
     }
   ]
 }

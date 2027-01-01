@@ -1,25 +1,47 @@
-package app
+package web
 
 import (
-	"errors"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
-	"example.com/parcelgate/internal/domain"
-	"example.com/parcelgate/internal/store"
+	"example.com/clinicd/internal/practice"
+	"example.com/clinicd/internal/records"
 )
 
-func TestProofALongKeyIsRefused(t *testing.T) {
-	open, err := store.New()
+// Needs -race.
+func TestProofRequestsAtTheSameTime(t *testing.T) {
+	store, err := records.Open(filepath.Join(t.TempDir(), "data.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	parcel := domain.Draft{Carrier: "ups", WeightGrams: 10, To: domain.Address{Name: "a", Street: "b", PostalCode: "c", City: "d"}}
-	if _, _, err := New(open, nil).Create(t.Context(), "me", "short", parcel); err != nil {
-		t.Fatal(err)
+	clinic := practice.New(store, nil, time.UTC, time.Now)
+	handler := Handler(clinic, map[string]practice.Person{"token-ada": {Name: "ada", Role: practice.Patient}})
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			defer func() {
+				if p := recover(); p != nil {
+					t.Errorf("a request ends in a panic: %v", p)
+				}
+			}()
+			<-start
+			for range 100 {
+				r := httptest.NewRequest("DELETE", "/appointments/x", strings.NewReader(""))
+				r.Header.Set("Authorization", "Bearer token-ada")
+				w := httptest.NewRecorder()
+				handler.ServeHTTP(w, r)
+				if w.Code != http.StatusNotFound {
+					t.Errorf("got %d", w.Code)
+				}
+			}
+		})
 	}
-	var invalid *domain.InvalidError
-	if _, _, err := New(open, nil).Create(t.Context(), "me", strings.Repeat("x", 100_000), parcel); !errors.As(err, &invalid) {
-		t.Errorf("a key of 100,000 bytes: %v", err)
-	}
+	close(start)
+	wg.Wait()
 }

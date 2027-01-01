@@ -573,15 +573,15 @@
       "path": "vm/runtime/runtime.go",
       "symbol": "Slice",
       "rule_id": "complexity.cognitive_complexity",
-      "start_line": 291,
-      "end_line": 334
+      "start_line": 289,
+      "end_line": 332
     },
     {
       "path": "vm/runtime/runtime.go",
       "symbol": "In",
       "rule_id": "complexity.cognitive_complexity",
-      "start_line": 336,
-      "end_line": 384
+      "start_line": 334,
+      "end_line": 382
     },
     {
       "path": "vm/vm.go",
@@ -2064,57 +2064,57 @@
       "path": "vm/runtime/runtime.go",
       "symbol": "readField",
       "rule_id": "govet",
-      "start_line": 165,
-      "end_line": 165
+      "start_line": 163,
+      "end_line": 163
     },
     {
       "path": "vm/runtime/runtime.go",
       "symbol": "fieldByIndex",
       "rule_id": "govet",
-      "start_line": 206,
-      "end_line": 206
+      "start_line": 204,
+      "end_line": 204
     },
     {
       "path": "vm/runtime/runtime.go",
       "symbol": "Slice",
       "rule_id": "govet",
-      "start_line": 326,
-      "end_line": 326
+      "start_line": 324,
+      "end_line": 324
     },
     {
       "path": "vm/runtime/runtime.go",
       "symbol": "In",
       "rule_id": "govet",
-      "start_line": 375,
-      "end_line": 375
+      "start_line": 373,
+      "end_line": 373
     },
     {
       "path": "vm/runtime/runtime.go",
       "symbol": "ToInt",
       "rule_id": "gosec/G115",
-      "start_line": 468,
-      "end_line": 468
+      "start_line": 466,
+      "end_line": 466
     },
     {
       "path": "vm/runtime/runtime.go",
       "symbol": "ToInt64",
       "rule_id": "gosec/G115",
-      "start_line": 491,
-      "end_line": 491
+      "start_line": 489,
+      "end_line": 489
     },
     {
       "path": "vm/runtime/runtime.go",
       "symbol": "ToInt64",
       "rule_id": "gosec/G115",
-      "start_line": 499,
-      "end_line": 499
+      "start_line": 497,
+      "end_line": 497
     },
     {
       "path": "vm/runtime/runtime.go",
       "symbol": "IsNil",
       "rule_id": "govet",
-      "start_line": 554,
-      "end_line": 554
+      "start_line": 552,
+      "end_line": 552
     },
     {
       "path": "vm/vm.go",
@@ -2156,12 +2156,13 @@
         {
           "kind": "function",
           "path": "vm/runtime/runtime.go",
-          "symbol": "collectStructFields",
-          "start_line": 118,
-          "end_line": 147
+          "symbol": "structFieldIndex",
+          "start_line": 107,
+          "end_line": 145
         }
       ],
-      "patch": "problems/1-cognitive_complexity.patch"
+      "patch": "problems/1-cognitive_complexity.patch",
+      "modeled_on": "https://github.com/docker/compose/commit/599e4b242a851d61bfe5cb8100329e93ff06417d"
     },
     {
       "id": "p2",
@@ -2175,8 +2176,8 @@
           "kind": "function",
           "path": "vm/runtime/runtime.go",
           "symbol": "exprName",
-          "start_line": 150,
-          "end_line": 159
+          "start_line": 148,
+          "end_line": 157
         }
       ],
       "patch": "problems/2-missing_validation_or_permission.patch",

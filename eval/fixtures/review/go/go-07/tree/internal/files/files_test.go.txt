@@ -1,0 +1,48 @@
+package files
+
+import (
+	"io/fs"
+	"strings"
+	"testing"
+	"testing/fstest"
+)
+
+func folder(name, text string) fs.FS {
+	return fstest.MapFS{name: {Data: []byte(text)}}
+}
+
+func TestRecipes(t *testing.T) {
+	book, err := Recipes(folder("recipes/soup.txt", "Serves you right\n\nserves 4\ncontains Milk,  Celery\n1  kg  Sweet  Potatoes\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := book["soup"]
+	if r.Title != "Serves you right" || r.Serves != 4 || len(r.Allergens) != 2 || r.Allergens[1] != "celery" ||
+		r.Ingredients[0].Name != "sweet potatoes" {
+		t.Errorf("got %+v", r)
+	}
+}
+
+func TestErrors(t *testing.T) {
+	recipes := func(f fs.FS) error { _, err := Recipes(f); return err }
+	menu := func(f fs.FS) error { _, err := Menu(f); return err }
+	guests := func(f fs.FS) error { _, err := Guests(f); return err }
+	for _, c := range []struct {
+		read             func(fs.FS) error
+		file, text, want string
+	}{
+		{recipes, "recipes/a.txt", "Soup\nserves 0\n", "line 2"},
+		{recipes, "recipes/a.txt", "Soup\nserves 2\n1 kg\n", "line 3"},
+		{recipes, "recipes/a.txt", "Soup\n1 kg rice\n", "missing"},
+		{recipes, "readme.txt", "", "no recipes"},
+		{menu, "menu.txt", "2026-05-04 a\n2026-05-04 b\n", "line 2"},
+		{menu, "menu.txt", "2026-05-04\n", "line 1"},
+		{guests, "guests.txt", "class 1a many\n", "line 1"},
+		{guests, "guests.txt", "pet Rex 1\n", "line 1"},
+		{guests, "guests.txt", "allergy Mia milk\n", "more allergies"},
+	} {
+		if err := c.read(folder(c.file, c.text)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s %q: got %v, want %q", c.file, c.text, err, c.want)
+		}
+	}
+}

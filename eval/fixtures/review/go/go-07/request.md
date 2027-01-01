@@ -1,24 +1,25 @@
-Every file that the indexer cannot use is reported as `missing`, also when it is there. People go looking for a file that they can see.
+# Finish the shopping list
 
-Report `missing`, `too_large`, `binary` and `unreadable` apart, each with the path and the system's own message, keep indexing the rest, and exit 3 when anything was skipped. The reader already returns the reasons; the index run and the summary still have to use them.
+The cook orders once for the whole week and wants a list that respects what is in
+the pantry, how long it keeps and how the shop packs it. Written so far: reading
+`pantry.txt` and `packs.txt`, using up the stock day by day, counting packs, and
+the lines of the list. No command joins them.
 
-What `readingroom index` prints on standard output:
+Add `canteen shop DIR FROM TO` for the menu between two dates, both included.
 
-1. One line for each skipped file, sorted by path: `<reason>: <path>: <message>`. The path is relative to the folder. For a file that the reader refuses itself (too large, binary) the message is the reader's.
-2. `indexed <n> files, <n> words`, as today.
-3. One summary line per reason, always all four and always in this order, also when the number is 0:
+- It prints a line for each thing to buy, with the day on which it is first
+  needed. What is sold in packs looks like the first line, the rest like the
+  second:
 
-```
-skipped missing: 1
-skipped too_large: 0
-skipped binary: 2
-skipped unreadable: 0
-```
+      2 x 5 kg carrots (7.5 kg by Mon 2026-05-04)
+      1.5 l milk (by Tue 2026-05-05)
 
-Details:
-
-- A file of exactly the `--max-bytes` limit is read.
-- A symbolic link that leads out of the folder is `unreadable`, and so is a name such as `../b.txt`. A link to a file that does not exist is `missing`.
-- An empty file is indexed and not skipped.
-- The index is saved also when files were skipped, even if nothing could be indexed.
-- Exit status: 0 when nothing was skipped, 3 when the index was saved and something was skipped. 1 stays for a run that failed, such as a folder that cannot be opened or an index that cannot be saved, and 2 for a wrong command line.
+- If nothing has to be bought, there is `nothing to buy` instead.
+- Then it prints a line for everything in the pantry that is left after these
+  meals and expires before the day TO: `not used: 500 ml milk until 2026-05-04`.
+- Both files may be missing: then the pantry is empty, or nothing is in packs. A
+  mistake in one of them is exit code 1, and the message has the name of the file
+  and the number of the line. Nothing is printed on standard output then.
+- Dates that can't be read or are in the wrong order are exit code 2, as for
+  `menu`, and so is a wrong number of arguments.
+- It changes no file. Describe the command and the two files in the README.

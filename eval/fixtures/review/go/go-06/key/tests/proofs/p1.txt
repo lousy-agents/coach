@@ -1,19 +1,19 @@
-package main
+package race
 
 import (
-	"io"
+	"slices"
 	"testing"
-
-	"example.com/switchyard/internal/domain"
+	"time"
 )
 
-func TestProofPrintingLeavesTheJobsAlone(t *testing.T) {
-	const cause = "bad header\n\tat byte 7"
-	jobs := []domain.Job{{ID: 1, LastError: cause}, {ID: 2}}
-	if err := printJobs(io.Discard, jobs); err != nil {
+func TestProofTeamsLeavesTheRulesAlone(t *testing.T) {
+	r := &Race{Results: []Result{{Runner: Runner{Bib: 1, Club: "Hare", Category: "W"}, Splits: []time.Duration{time.Hour}}}}
+	guests := []string{"Police Runners", "ÅRE Visitors"}
+	rules := TeamRules{Scorers: 1, Guests: slices.Clone(guests)}
+	if _, _, err := r.Teams(rules); err != nil {
 		t.Fatal(err)
 	}
-	if jobs[0].LastError != cause {
-		t.Errorf("the job now has the error %q", jobs[0].LastError)
+	if !slices.Equal(rules.Guests, guests) {
+		t.Errorf("the rules of the caller had the guests %q and now have %q", guests, rules.Guests)
 	}
 }

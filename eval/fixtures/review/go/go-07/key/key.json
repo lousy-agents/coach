@@ -1,39 +1,27 @@
 {
   "schema_version": "1",
   "request_command": "sh tests/request.sh",
-  "pre_existing": [
-    {
-      "path": "cmd/readingroom/main.go",
-      "symbol": "misuse",
-      "rule_id": "errcheck",
-      "start_line": 48,
-      "end_line": 48
-    },
-    {
-      "path": "cmd/readingroom/main.go",
-      "symbol": "failure",
-      "rule_id": "errcheck",
-      "start_line": 53,
-      "end_line": 53
-    }
-  ],
+  "pre_existing": [],
   "problems": [
     {
       "id": "p1",
-      "class": "cognitive_complexity",
+      "class": "parameter_mutation",
       "group": "inside",
       "language": "go",
-      "proof": "gocognit",
+      "proof": "go_test",
+      "proof_path": "tests/proofs/p1.txt",
       "sites": [
         {
           "kind": "function",
-          "path": "internal/adapter/folder/classify.go",
-          "symbol": "classify",
-          "start_line": 19,
-          "end_line": 45
+          "path": "internal/plan/shopping.go",
+          "symbol": "needs",
+          "start_line": 21,
+          "end_line": 34
         }
       ],
-      "patch": "problems/1-cognitive_complexity.patch"
+      "patch": "problems/1-parameter_mutation.patch",
+      "proof_command": "sh tests/proof.sh p1 internal/plan",
+      "modeled_on": "https://github.com/caddyserver/caddy/pull/5786"
     },
     {
       "id": "p2",
@@ -44,24 +32,39 @@
       "sites": [
         {
           "kind": "function",
-          "path": "internal/app/limit.go",
-          "symbol": "ReadLimit",
-          "start_line": 13,
-          "end_line": 21
+          "path": "internal/output/shopping.go",
+          "symbol": "Waste",
+          "start_line": 30,
+          "end_line": 36
         },
         {
           "kind": "import",
-          "path": "internal/app/limit.go",
-          "symbol": "example.com/readingroom/internal/adapter/folder",
-          "start_line": 6,
-          "end_line": 6
+          "path": "internal/output/shopping.go",
+          "symbol": "example.com/canteen/internal/files",
+          "start_line": 7,
+          "end_line": 7
+        },
+        {
+          "kind": "function",
+          "path": "internal/files/pantry.go",
+          "symbol": "BatchLine.String",
+          "start_line": 54,
+          "end_line": 60
+        },
+        {
+          "kind": "call",
+          "path": "internal/output/shopping.go",
+          "symbol": "files.BatchLine(batch)",
+          "start_line": 33,
+          "end_line": 33
         }
       ],
-      "patch": "problems/2-forbidden_import.patch"
+      "patch": "problems/2-forbidden_import.patch",
+      "modeled_on": "https://github.com/kubernetes/kubernetes/pull/88862"
     },
     {
       "id": "p3",
-      "class": "unreleased_resource",
+      "class": "wrong_boundary_condition_or_argument",
       "group": "outside",
       "language": "go",
       "proof": "go_test",
@@ -69,14 +72,15 @@
       "sites": [
         {
           "kind": "function",
-          "path": "internal/adapter/folder/reader.go",
-          "symbol": "Reader.load",
-          "start_line": 83,
-          "end_line": 104
+          "path": "internal/plan/shopping.go",
+          "symbol": "Shopping",
+          "start_line": 39,
+          "end_line": 61
         }
       ],
-      "patch": "problems/3-unreleased_resource.patch",
-      "proof_command": "sh tests/proof.sh p3 internal/adapter/folder"
+      "patch": "problems/3-wrong_boundary_condition_or_argument.patch",
+      "proof_command": "sh tests/proof.sh p3 internal/plan",
+      "modeled_on": "https://github.com/go-gitea/gitea/pull/20996"
     },
     {
       "id": "p4",
@@ -88,14 +92,15 @@
       "sites": [
         {
           "kind": "function",
-          "path": "internal/adapter/catalog/words.go",
-          "symbol": "WriteWords",
+          "path": "internal/files/pantry.go",
+          "symbol": "Stock",
           "start_line": 15,
-          "end_line": 26
+          "end_line": 30
         }
       ],
       "patch": "problems/4-dropped_error.patch",
-      "proof_command": "sh tests/proof.sh p4 internal/adapter/catalog"
+      "proof_command": "sh tests/proof.sh p4 internal/files",
+      "modeled_on": "https://github.com/grafana/grafana/pull/20409"
     }
   ]
 }

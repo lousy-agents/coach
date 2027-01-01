@@ -1,0 +1,26 @@
+diff --git a/internal/journal/journal.go b/internal/journal/journal.go
+--- a/internal/journal/journal.go
++++ b/internal/journal/journal.go
+@@ -20,6 +20,7 @@ const (
+ 	eventsFile  = "journal.jsonl"
+ 	lockFile    = "journal.lock"
+ 	patience    = 5 * time.Second
++	abandoned   = time.Minute
+ )
+ 
+ // Folder is the folder of a studio.
+@@ -120,6 +121,14 @@ func (f *Folder) lock() error {
+ 		if !errors.Is(err, fs.ErrExist) {
+ 			return err
+ 		}
++		// A program that crashed leaves its lock behind.
++		info, err := f.root.Stat(lockFile)
++		if err == nil && time.Since(info.ModTime()) > abandoned {
++			if err := f.root.Remove(lockFile); err != nil && !errors.Is(err, fs.ErrNotExist) {
++				return err
++			}
++			continue
++		}
+ 		if time.Now().After(deadline) {
+ 			return fmt.Errorf("somebody else is writing; if not, delete %s", lockFile)
+ 		}

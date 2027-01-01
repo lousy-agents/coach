@@ -1,16 +1,42 @@
-package app
+package race
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
 
-func TestProofNoDelayIsOverTheLongest(t *testing.T) {
-	for _, base := range []time.Duration{time.Nanosecond, time.Second, maxRetryDelay - 1, maxRetryDelay, maxRetryDelay + 1, 24 * time.Hour} {
-		for attempt := 1; attempt < 70; attempt++ {
-			if got := retryDelay(base, attempt); got > maxRetryDelay || got <= 0 {
-				t.Fatalf("retryDelay(%s, %d) = %s", base, attempt, got)
-			}
+func proofTeam(t *testing.T, rules TeamRules, categories ...string) (bibs []int) {
+	t.Helper()
+	defer func() {
+		if p := recover(); p != nil {
+			t.Errorf("%v, %+v: panic: %v", categories, rules, p)
 		}
+	}()
+	r := &Race{}
+	for i, category := range categories {
+		r.Results = append(r.Results, Result{
+			Runner: Runner{Bib: i + 1, Club: "Hare", Category: category},
+			Splits: []time.Duration{time.Duration(30+i) * time.Minute},
+		})
+	}
+	teams, short, err := r.Teams(rules)
+	if err != nil || len(teams) != 1 || len(short) != 0 {
+		t.Errorf("got %+v, %+v, %v", teams, short, err)
+		return nil
+	}
+	for _, s := range teams[0].Scorers {
+		bibs = append(bibs, s.Runner.Bib)
+	}
+	slices.Sort(bibs)
+	return bibs
+}
+
+func TestProofSeveralWomenBehindTheFastest(t *testing.T) {
+	if got := proofTeam(t, TeamRules{Scorers: 3, Women: 2}, "M", "M", "M", "W", "W"); !slices.Equal(got, []int{1, 4, 5}) {
+		t.Errorf("bibs %v, want 1, 4 and 5", got)
+	}
+	if got := proofTeam(t, TeamRules{Scorers: 4, Women: 3}, "M", "M", "M", "W", "W", "W"); !slices.Equal(got, []int{1, 4, 5, 6}) {
+		t.Errorf("bibs %v, want 1, 4, 5 and 6", got)
 	}
 }

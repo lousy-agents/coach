@@ -1,0 +1,30 @@
+diff --git a/internal/plan/shopping.go b/internal/plan/shopping.go
+--- a/internal/plan/shopping.go
++++ b/internal/plan/shopping.go
+@@ -2,6 +2,7 @@ package plan
+ 
+ import (
+ 	"cmp"
++	"maps"
+ 	"slices"
+ 	"strings"
+ 	"time"
+@@ -51,12 +52,12 @@ func Shopping(meals []Meal, stock *pantry.Stock, packs pantry.Packs) []pantry.Pu
+ 		total.milli += short
+ 		missing[n.item] = total
+ 	}
+-	purchases := make([]pantry.Purchase, 0, len(missing))
+-	for item, n := range missing {
+-		purchases = append(purchases, packs.Buy(item, n.milli, n.day))
+-	}
+-	slices.SortFunc(purchases, func(a, b pantry.Purchase) int {
+-		return cmp.Or(a.By.Compare(b.By), strings.Compare(a.Item.Name, b.Item.Name), cmp.Compare(a.Item.Kind, b.Item.Kind))
++	items := slices.SortedFunc(maps.Keys(missing), func(a, b pantry.Item) int {
++		return cmp.Or(strings.Compare(a.Name, b.Name), cmp.Compare(a.Kind, b.Kind))
+ 	})
++	purchases := make([]pantry.Purchase, 0, len(items))
++	for _, item := range items {
++		purchases = append(purchases, packs.Buy(item, missing[item].milli, missing[item].day))
++	}
+ 	return purchases
+ }

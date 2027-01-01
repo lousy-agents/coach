@@ -21,23 +21,23 @@ diff --git a/builtin/utils.go b/builtin/utils.go
 -		_, found := u.floats[f]
 -		if !found {
 -			_, found = u.intFloats[f]
-+	} else if i, f, ok := intKeys(value); ok {
-+		if _, found := u.ints[i]; found {
-+			return true
-+		} else if _, found := u.floats[f]; found {
-+			return true
-+		}
-+	} else if f, ok := floatKey(value); ok {
-+		if _, found := u.floats[f]; found {
-+			return true
-+		} else if _, found := u.intFloats[f]; found {
-+			return true
-+		}
 +	} else {
-+		for _, v := range u.other {
-+			if runtime.Equal(value, v) {
++		if i, f, ok := intKeys(value); ok {
++			if _, found := u.ints[i]; found {
 +				return true
 +			}
++			if _, found := u.floats[f]; found {
++				return true
++			}
++		} else if f, ok := floatKey(value); ok {
++			if _, found := u.floats[f]; found {
++				return true
++			}
++			if _, found := u.intFloats[f]; found {
++				return true
++			}
++		} else {
++			return containsEqual(u.other, value)
  		}
 -		return found
  	}

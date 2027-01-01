@@ -1,6 +1,6 @@
-# greenhouse
+# birdcount
 
-A command that plans the watering of a greenhouse from a settings file.
+A command that sums up the winter counts of water birds.
 
 Read [docs/engineering-rules.md](docs/engineering-rules.md) before you change code. [README.md](README.md) says what the program does.
 

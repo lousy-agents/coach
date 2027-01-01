@@ -1,10 +1,50 @@
-package settingsfile
+package output
 
-import "testing"
+import (
+	"os"
+	"os/signal"
+	"path/filepath"
+	"runtime/debug"
+	"strings"
+	"syscall"
+	"testing"
+)
 
-// A folder can be opened, but reading it fails.
-func TestProofAFailedReadIsReported(t *testing.T) {
-	if data, err := readLimited(t.TempDir()); err == nil {
-		t.Fatalf("read %d bytes and no error", len(data))
+// A limit for the size of files makes writing fail after the file was opened.
+func TestProofFailedSaveLeavesNothingOpen(t *testing.T) {
+	// The garbage collector must not tidy up what SaveCSV forgets.
+	defer debug.SetGCPercent(debug.SetGCPercent(-1))
+	signal.Ignore(syscall.SIGXFSZ)
+	defer signal.Reset(syscall.SIGXFSZ)
+	table := NewTable("Name")
+	for range 2000 {
+		table.Row(strings.Repeat("x", 100))
+	}
+	name := filepath.Join(t.TempDir(), "trends.csv")
+
+	var old syscall.Rlimit
+	if err := syscall.Getrlimit(syscall.RLIMIT_FSIZE, &old); err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &syscall.Rlimit{Cur: 1000, Max: old.Max}); err != nil {
+		t.Fatal(err)
+	}
+	saving := table.SaveCSV(name)
+	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &old); err != nil {
+		t.Fatal(err)
+	}
+
+	if saving == nil {
+		t.Fatal("the file could not be written, but there is no error")
+	}
+	entries, err := os.ReadDir("/proc/self/fd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		target, err := os.Readlink(filepath.Join("/proc/self/fd", entry.Name()))
+		if err == nil && strings.HasPrefix(target, filepath.Dir(name)) {
+			t.Errorf("still open: %s", target)
+		}
 	}
 }

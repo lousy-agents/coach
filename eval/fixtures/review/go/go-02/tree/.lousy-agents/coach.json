@@ -6,54 +6,54 @@
   ],
   "layers": [
     {
-      "name": "command",
+      "name": "cli",
       "prefixes": [
-        "cmd"
+        "internal/cli"
       ]
     },
     {
-      "name": "adapter",
+      "name": "render",
       "prefixes": [
-        "internal/adapter"
+        "internal/render"
       ]
     },
     {
-      "name": "app",
+      "name": "almanac",
       "prefixes": [
-        "internal/app"
+        "internal/almanac"
       ]
     },
     {
-      "name": "domain",
+      "name": "tide",
       "prefixes": [
-        "internal/domain"
+        "internal/tide"
       ]
     }
   ],
   "forbidden_imports": [
     {
-      "from": "adapter",
-      "to": "command"
+      "from": "render",
+      "to": "cli"
     },
     {
-      "from": "app",
-      "to": "command"
+      "from": "almanac",
+      "to": "cli"
     },
     {
-      "from": "app",
-      "to": "adapter"
+      "from": "almanac",
+      "to": "render"
     },
     {
-      "from": "domain",
-      "to": "command"
+      "from": "tide",
+      "to": "cli"
     },
     {
-      "from": "domain",
-      "to": "adapter"
+      "from": "tide",
+      "to": "render"
     },
     {
-      "from": "domain",
-      "to": "app"
+      "from": "tide",
+      "to": "almanac"
     }
   ]
 }

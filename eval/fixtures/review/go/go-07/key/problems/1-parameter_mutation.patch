@@ -1,0 +1,17 @@
+diff --git a/internal/plan/shopping.go b/internal/plan/shopping.go
+--- a/internal/plan/shopping.go
++++ b/internal/plan/shopping.go
+@@ -18,12 +18,10 @@ type need struct {
+ 
+ // needs returns what goes into the meals, in their order.
+ func needs(meals []Meal) []need {
++	meals = slices.DeleteFunc(meals, func(m Meal) bool { return m.Portions == 0 })
+ 	var all []need
+ 	for _, m := range meals {
+ 		for _, i := range m.Recipe.For(m.Portions).Ingredients {
+-			if i.Amount.Milli == 0 {
+-				continue
+-			}
+ 			all = append(all, need{
+ 				day:   m.Day,
+ 				item:  pantry.Item{Name: i.Name, Kind: i.Amount.Kind},

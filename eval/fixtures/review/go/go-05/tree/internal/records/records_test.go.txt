@@ -1,0 +1,59 @@
+package records
+
+import (
+	"errors"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"example.com/clinicd/internal/practice"
+)
+
+func everything(practice.Appointment) bool { return true }
+
+func read(t *testing.T, s *Store) []practice.Appointment {
+	t.Helper()
+	var all []practice.Appointment
+	err := s.View(func(r practice.Reader) error {
+		all = r.Appointments(everything)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return all
+}
+
+func TestStore(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "data.json")
+	s, err := Open(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	day := time.Date(2026, 5, 4, 0, 0, 0, 0, time.UTC)
+	err = s.Update(func(w practice.Writer) error {
+		w.AddAppointment(practice.Appointment{Patient: "late", Start: day.Add(time.Hour)})
+		w.AddAppointment(practice.Appointment{Patient: "early", Start: day})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	no := errors.New("no")
+	err = s.Update(func(w practice.Writer) error {
+		w.RemoveAppointment(1)
+		return no
+	})
+	if !errors.Is(err, no) || len(read(t, s)) != 2 {
+		t.Errorf("a refused change was kept: %v, %v", err, read(t, s))
+	}
+
+	again, err := Open(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := read(t, again)
+	if len(all) != 2 || all[0].Patient != "early" || all[0].ID != 2 || !all[0].Start.Equal(day) {
+		t.Errorf("after opening the file again: %+v", all)
+	}
+}

@@ -1,38 +1,42 @@
-package catalog
+package files
 
 import (
-	"errors"
-	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"testing"
-
-	"example.com/readingroom/internal/domain"
+	"testing/fstest"
 )
 
-type fullDisk struct{ room int }
+// proofLocked has a pantry.txt that exists but can't be opened.
+type proofLocked struct{ fstest.MapFS }
 
-var errFull = errors.New("no space left")
-
-func (d *fullDisk) Write(p []byte) (int, error) {
-	if len(p) > d.room {
-		return 0, errFull
+func (f proofLocked) Open(name string) (fs.File, error) {
+	if name == "pantry.txt" {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrPermission}
 	}
-	d.room -= len(p)
-	return len(p), nil
+	return f.MapFS.Open(name)
 }
 
-func TestProofAFailedWriteIsReported(t *testing.T) {
-	for _, words := range []int{1, 5000} {
-		index := domain.NewIndex()
-		for i := range words {
-			if err := index.Add(domain.Document{Path: fmt.Sprint(i), Text: fmt.Sprintf("word%d", i)}); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if err := WriteWords(&fullDisk{room: 2}, index); !errors.Is(err, errFull) {
-			t.Errorf("%d words: %v", words, err)
-		}
-		if err := WriteWords(&fullDisk{room: 1 << 20}, index); err != nil {
-			t.Errorf("%d words with enough room: %v", words, err)
-		}
+func (f proofLocked) ReadFile(name string) ([]byte, error) {
+	if name == "pantry.txt" {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrPermission}
+	}
+	return f.MapFS.ReadFile(name)
+}
+
+func TestProofPantryThatCannotBeRead(t *testing.T) {
+	if _, err := Stock(proofLocked{fstest.MapFS{"pantry.txt": {Data: []byte("1 kg rice\n")}}}); err == nil {
+		t.Error("a pantry that can't be opened counts as empty")
+	}
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "pantry.txt"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Stock(os.DirFS(dir)); err == nil {
+		t.Error("a pantry that can't be read counts as empty")
+	}
+	if _, err := Stock(fstest.MapFS{}); err != nil {
+		t.Errorf("without a pantry: %v", err)
 	}
 }

@@ -1,0 +1,27 @@
+package render
+
+import (
+	"testing"
+	"time"
+
+	"example.com/tidebook/internal/tide"
+)
+
+func TestDay(t *testing.T) {
+	day := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
+	got := Day("Brest", day, []tide.Extreme{
+		{Time: day.Add(4 * time.Hour), Kind: tide.High, Height: 5.1},
+		{Time: day.Add(10 * time.Hour), Kind: tide.Low, Height: -0.25},
+	})
+	want := "Brest, Sunday 1 March 2026\n04:00  high   5.10 m\n10:00  low   -0.25 m\n"
+	if got != want {
+		t.Errorf("got\n%s", got)
+	}
+}
+
+func TestHeight(t *testing.T) {
+	at := time.Date(2026, 3, 1, 9, 5, 0, 0, time.UTC)
+	if got := Height("Brest", at, 3.456, false); got != "Brest, Sunday 1 March 2026, 09:05: 3.46 m, falling\n" {
+		t.Errorf("got %s", got)
+	}
+}

@@ -1,0 +1,12 @@
+diff --git a/internal/almanac/passable.go b/internal/almanac/passable.go
+--- a/internal/almanac/passable.go
++++ b/internal/almanac/passable.go
+@@ -18,7 +18,7 @@ func (h Harbour) Passable(draught float64, from, to time.Time) ([]tide.Window, e
+ 	}
+ 	windows, err := h.Tide.Above(h.Sill+draught+Margin, from, to)
+ 	if err != nil {
+-		return nil, fmt.Errorf("%s: %w", h.Name, err)
++		return nil, fmt.Errorf("%s with %.2f m of draught: %v", h.Name, draught, err)
+ 	}
+ 	return windows, nil
+ }

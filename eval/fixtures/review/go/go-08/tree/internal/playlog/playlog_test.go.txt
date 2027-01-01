@@ -1,0 +1,65 @@
+package playlog
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"example.com/airlog/internal/rota"
+)
+
+var noon = time.Date(2026, 5, 4, 12, 0, 0, 0, time.UTC)
+
+func newLog(t *testing.T) (*Log, string) {
+	t.Helper()
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := root.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return In(root), dir
+}
+
+func record(t *testing.T, l *Log, hour time.Time, ids ...string) {
+	t.Helper()
+	var entries []rota.Entry
+	for i, id := range ids {
+		entries = append(entries, rota.Entry{Start: hour.Add(time.Duration(i) * 10 * time.Minute), ID: id})
+	}
+	if err := l.Record(hour, entries); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRecordAndBetween(t *testing.T) {
+	l, _ := newLog(t)
+	record(t, l, noon, "S1", "S2", "S3")
+	record(t, l, noon.Add(12*time.Hour), "S4")
+	got, err := l.Between(noon.Add(10*time.Minute), noon.Add(12*time.Hour+time.Minute))
+	if err != nil || len(got) != 3 || got[0].ID != "S2" || got[2].ID != "S4" || !got[2].At.Equal(noon.Add(12*time.Hour)) {
+		t.Errorf("got %v, %v", got, err)
+	}
+	if err := l.Record(noon, nil); !errors.Is(err, ErrRecorded) {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestDamagedLog(t *testing.T) {
+	l, dir := newLog(t)
+	record(t, l, noon)
+	for _, line := range []string{"12:00:00", "noon S1", "13:00:00 S1"} {
+		if err := os.WriteFile(filepath.Join(dir, "log", "2026-05-04", "12.txt"), []byte(line+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := l.Between(noon, noon.Add(time.Hour)); err == nil {
+			t.Errorf("accepted %q", line)
+		}
+	}
+}

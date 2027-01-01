@@ -1,0 +1,44 @@
+diff --git a/internal/sheet/teams.go b/internal/sheet/teams.go
+--- a/internal/sheet/teams.go
++++ b/internal/sheet/teams.go
+@@ -5,6 +5,7 @@ import (
+ 	"strings"
+ 
+ 	"example.com/racebook/internal/race"
++	"example.com/racebook/internal/timing"
+ )
+ 
+ // Teams lists teams with place, club, total time and scorers.
+@@ -37,7 +38,7 @@ func Shortages(all []race.Shortage) string {
+ func scorers(team race.Team) string {
+ 	names := make([]string, 0, len(team.Scorers))
+ 	for _, s := range team.Scorers {
+-		names = append(names, fmt.Sprintf("%s (%d)", s.Runner.Name, s.Place))
++		names = append(names, fmt.Sprintf("%s (%d)", timing.OneLine(s.Runner.Name), s.Place))
+ 	}
+ 	return strings.Join(names, ", ")
+ }
+diff --git a/internal/timing/entries.go b/internal/timing/entries.go
+--- a/internal/timing/entries.go
++++ b/internal/timing/entries.go
+@@ -43,7 +43,7 @@ func parseRunners(r io.Reader) ([]race.Runner, error) {
+ 
+ func parseRunner(row []string) (race.Runner, error) {
+ 	for i := range row {
+-		row[i] = strings.Join(strings.Fields(row[i]), " ")
++		row[i] = OneLine(row[i])
+ 	}
+ 	bib, err := strconv.Atoi(row[0])
+ 	if err != nil || bib < 1 {
+@@ -59,6 +59,11 @@ func parseRunner(row []string) (race.Runner, error) {
+ 	return race.Runner{Bib: bib, Name: row[1], Club: row[2], Category: category}, nil
+ }
+ 
++// OneLine puts a text on one line, with single spaces.
++func OneLine(s string) string {
++	return strings.Join(strings.Fields(s), " ")
++}
++
+ // parseCourse reads lines like "21.0975 half.txt Halfway".
+ func parseCourse(r io.Reader) ([]race.Gate, error) {
+ 	var course []race.Gate
