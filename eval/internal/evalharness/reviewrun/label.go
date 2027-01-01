@@ -20,18 +20,20 @@ type Answer struct {
 	Tokens int64
 }
 
-// Label asks one new agent one question. It gets the prompt and no tools, in an empty box. It returns a *Broken error
-// when a fault
-// outside the agent ended it or it left no answer: an answer is a measurement here, and not a result of a method.
+// Label asks one new agent one question. It gets the prompt and no tools, in an empty box. It returns a *Broken error,
+// and the tokens, when a fault outside the agent ended it or it left no answer: an answer is a measurement here, and not
+// a result of a method.
 func Label(ctx context.Context, settings Settings, sandbox Sandbox, prompt string, limits func(Limits)) (Answer, error) {
+	var answer Answer
 	fault := func(reason string, err error) (Answer, error) {
-		return Answer{}, &Broken{Step: "label", Reason: reason, Cause: err}
+		return answer, &Broken{Step: "label", Reason: reason, Cause: err}
 	}
 	box, err := sandbox.Open(ctx, Plain)
 	if err != nil {
 		return fault(exitHarness, err)
 	}
 	run := startAgent(ctx, settings, box, withoutTools(commandLine(settings, Plain, "")), prompt, limits)
+	answer.Tokens = run.stream.tokens()
 	if err := errors.Join(run.cause, box.Close()); err != nil {
 		if run.cause == nil {
 			return fault(exitHarness, err)
@@ -41,7 +43,7 @@ func Label(ctx context.Context, settings Settings, sandbox Sandbox, prompt strin
 	if run.exit.Reason != exitCompleted || strings.TrimSpace(run.stream.result.Result) == "" {
 		return fault(run.exit.Reason, errors.New("it left no answer"))
 	}
-	answer := Answer{Text: run.stream.result.Result, Exit: run.exit, StartedAt: run.started, EndedAt: run.ended, Tokens: run.stream.tokens()}
+	answer = Answer{Text: run.stream.result.Result, Exit: run.exit, StartedAt: run.started, EndedAt: run.ended, Tokens: run.stream.tokens()}
 	return answer, nil
 }
 

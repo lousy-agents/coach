@@ -55,8 +55,8 @@ func commandLine(settings Settings, kind Kind, resume string) []string {
 		"--permission-mode", "bypassPermissions", "--setting-sources", "project", "--strict-mcp-config",
 		"--disable-slash-commands", "--tools", "Bash,Edit,Glob,Grep,Read,Write",
 		// Coach looks at uncommitted changes only, and a blind reviewer gets the whole change however it is stored. So a
-		// commit, which the prompts forbid, would count against Coach alone.
-		"--disallowedTools", "Bash(git commit:*)",
+		// commit, which the prompts forbid, would count against Coach alone. The last two rules are for "git -C . commit".
+		"--disallowedTools", "Bash(git commit:*),Bash(git * commit:*),Bash(git * commit)",
 	}
 	if kind == WithHook {
 		args = append(args, "--settings", hookSettingsFile)

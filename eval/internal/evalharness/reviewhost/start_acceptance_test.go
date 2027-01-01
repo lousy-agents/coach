@@ -459,7 +459,7 @@ var _ = Describe("An outage in the night", func() {
 
 	It("of an hour and a quarter in the pilot is waited out (R29)", func() {
 		s.runner.PilotOnly = true
-		outage(75*time.Minute, errors.New("the API failed with status 529"))
+		outage(75*time.Minute, reviewrun.ErrAPI)
 		Expect(s.runner.Start(context.Background())).To(Succeed())
 		for _, block := range s.listing("pilot").Blocks {
 			Expect(block.Status).To(Equal("finished"))
@@ -470,7 +470,7 @@ var _ = Describe("An outage in the night", func() {
 		s.onSleep = func(n int) {
 			if n == 1 {
 				s.freeze(nil)
-				outage(3*time.Hour, errors.New("the API failed with status 529"))
+				outage(3*time.Hour, reviewrun.ErrAPI)
 			}
 		}
 		Expect(s.runner.Start(context.Background())).To(Succeed())
@@ -560,7 +560,7 @@ var _ = Describe("An outage in the night", func() {
 			if n == 1 {
 				s.freeze(nil)
 				s.clock = noon.Add(5*time.Hour + 40*time.Minute)
-				outage(3*time.Hour, errors.New("the API failed with status 529"))
+				outage(3*time.Hour, reviewrun.ErrAPI)
 			}
 		}
 		Expect(s.runner.Start(context.Background())).To(Succeed())

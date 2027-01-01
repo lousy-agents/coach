@@ -94,6 +94,25 @@ var mayChange = []string{
 // tasksPath may lose entries, for a smaller sample. The hashes that stay are as they were.
 const tasksPath = "seeds.tasks_sha256."
 
+// holds says whether the owner's totals are enough for the pilot, every task once and the labels.
+func (p Permission) holds(draft Protocol, tasks map[string]map[string]string) error {
+	runs, err := reviewrun.ModelRuns(draft.Arms)
+	if err != nil || p.Model == "" {
+		return err
+	}
+	blocks := len(tasks)
+	for _, named := range tasks {
+		blocks += len(named)
+	}
+	if need := blocks*runs + labelCalls; p.Caps.Trials < need {
+		return fmt.Errorf("decision 15.15 allows %d trials, and the plan needs %d", p.Caps.Trials, need)
+	}
+	if need := int64(2*runs)*p.Caps.TokensPerRun + labelCalls*labelTokens; p.Caps.TokensTotal < need {
+		return fmt.Errorf("decision 15.15 allows %d tokens in all, and a block and the labels can need %d", p.Caps.TokensTotal, need)
+	}
+	return nil
+}
+
 // seededOrder is the order in which the blocks of all confirmatory tasks run: each language has its own, and they take
 // turns, so that an early end leaves whole blocks of both. A shorter sample keeps it.
 func (p Protocol) seededOrder(tasks []reviewtasks.Task) []string {

@@ -72,6 +72,12 @@ func IsBroken(err error) (*Broken, bool) {
 	return broken, errors.As(err, &broken)
 }
 
+// IsOutage says whether Anthropic, the network or the plan's limit broke a run, and not something in its block.
+func IsOutage(err error) bool {
+	broken, is := IsBroken(err)
+	return is && broken.Reason == exitUsage || errors.Is(err, ErrLogin) || errors.Is(err, ErrAPI)
+}
+
 func newRecord(settings Settings, block Block, name, taskSHA string) reviewrecords.Record {
 	record := reviewrecords.Record{
 		SchemaVersion: "1", RunID: settings.RunID, Phase: settings.Phase, Protocol: settings.Protocol, BlockID: block.Task.ID,

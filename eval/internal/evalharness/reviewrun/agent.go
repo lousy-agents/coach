@@ -95,6 +95,9 @@ func classify(stopped error, code ExitCode, err error, s *stream) (reviewrecords
 // ErrLogin means that Anthropic refused the login. Every later run would fail the same way.
 var ErrLogin = errors.New("Anthropic refused the login token")
 
+// ErrAPI means that Anthropic's API failed, or that the network to it did.
+var ErrAPI = errors.New("the API failed")
+
 func failedResult(exit func(string) reviewrecords.Exit, s *stream) (reviewrecords.Exit, error) {
 	status := 0
 	if s.result.APIErrorStatus != nil {
@@ -108,7 +111,7 @@ func failedResult(exit func(string) reviewrecords.Exit, s *stream) (reviewrecord
 	case status == 429 || s.limits != nil && s.limits.Status == "rejected":
 		return exit(exitUsage), errors.New("the plan's usage limit was reached")
 	case s.result.TerminalReason == "api_error":
-		return exit(exitHarness), fmt.Errorf("the API failed with status %d", status)
+		return exit(exitHarness), fmt.Errorf("%w with status %d", ErrAPI, status)
 	}
 	return exit("crashed"), nil
 }

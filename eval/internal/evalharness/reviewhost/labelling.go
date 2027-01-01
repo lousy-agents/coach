@@ -52,6 +52,7 @@ func (s *session) labelling(ctx context.Context, protocol Protocol, tasks []revi
 		return err
 	}
 	work := blocks{phase: phaseLabelling, runs: 1, tokens: labelTokens, parallel: protocol.ParallelRuns}
+	work.lastStart, work.stopOpen = protocol.Clock.StopOpenRuns.Add(labelTime), protocol.Clock.StopOpenRuns.Add(2*labelTime)
 	settings := s.settings(phaseConfirmatory, protocol)
 	settings.Caps.Tokens = min(settings.Caps.Tokens, labelTokens)
 	batches := map[string][2]int{}
@@ -67,7 +68,7 @@ func (s *session) labelling(ctx context.Context, protocol Protocol, tasks []revi
 		items := strings.Join(sample.Items[batch-1], "\n\n")
 		answer, err := s.Label(ctx, settings, strings.ReplaceAll(s.LabelPrompt, "{{items}}", items), s.heard)
 		if err != nil {
-			return spent{}, err
+			return spent{trials: 1, tokens: answer.Tokens}, err
 		}
 		data, err := encodeJSON(labelAnswer{
 			SchemaVersion: "1", RunID: s.state.RunID, Labeller: labeller, Batch: batch, Attempt: attempt,

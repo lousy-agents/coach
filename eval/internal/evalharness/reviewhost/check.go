@@ -224,6 +224,9 @@ func (h *Host) resultsBranch(ctx context.Context, _ *Ready) (string, error) {
 
 // pullRequest finds where the frozen protocol will be announced. Without it the confirmatory runs could never start.
 func (h *Host) pullRequest(ctx context.Context, ready *Ready) (string, error) {
+	if run, _, err := readState(h.Home.stateFile()); err == nil && run.Frozen != nil {
+		return "the frozen protocol has been accepted already", nil
+	}
 	if _, err := announcements(ctx, ready.Remotes.API); err != nil {
 		return "", err
 	}
@@ -245,6 +248,9 @@ func (h *Host) draft(ctx context.Context, ready *Ready) (string, error) {
 	}
 	if wrong := pins.mismatches(draft, ready.Permission); len(wrong) > 0 {
 		return "", fmt.Errorf("the draft does not state what this runner uses: %s. This is for the study's maintainers, not for you", strings.Join(wrong, ", "))
+	}
+	if err := ready.Permission.holds(draft, pins.Tasks); err != nil {
+		return "", err
 	}
 	ready.Draft, ready.Pins = draft, pins
 	return "it states what this runner uses", nil

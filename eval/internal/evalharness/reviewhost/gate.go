@@ -2,6 +2,7 @@ package reviewhost
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrun"
@@ -37,15 +38,23 @@ func (s *session) mayRun(ctx context.Context, b blocks) error {
 		if wait == 0 {
 			return nil
 		}
+		if !b.lastStart.IsZero() {
+			wait = min(wait, max(time.Second, b.lastStart.Sub(s.Now())))
+		}
 		if err := s.Sleep(ctx, wait); err != nil {
 			return err
 		}
 	}
 }
 
-// pauses are between a broken try and the next, for each one that broke in a row. They stretch the tries of a few
-// blocks over hours, so that an outage of Anthropic, the network or Docker costs no block all of its tries.
-var pauses = []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute, 30 * time.Minute}
+// Pauses are between a broken try and the next, for each one that broke in a row. In an outage of Anthropic, the
+// network or the login they stretch the tries of all blocks over hours, so that it costs no block all of its tries.
+// A fault of another kind in two blocks or more may be this computer's. One in a single block is its own, and the
+// others do not wait for it.
+var (
+	outagePauses = []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute, 30 * time.Minute}
+	faultPauses  = []time.Duration{time.Minute, 2 * time.Minute, 5 * time.Minute}
+)
 
 func (s *session) pauseAfterTrouble() time.Duration {
 	s.mu.Lock()
@@ -54,14 +63,27 @@ func (s *session) pauseAfterTrouble() time.Duration {
 }
 
 // heardTrouble needs s.mu.
-func (s *session) heardTrouble(broke bool) {
-	if !broke {
-		s.troubles, s.notBefore = 0, time.Time{}
+func (s *session) heardTrouble(block string, err error) {
+	if err == nil {
+		s.troubles, s.broken, s.notBefore = 0, nil, time.Time{}
+		return
+	}
+	if s.broken == nil {
+		s.broken = map[string]bool{}
+	}
+	s.broken[block] = true
+	pauses := faultPauses
+	if reviewrun.IsOutage(err) {
+		pauses = outagePauses
+	} else if len(s.broken) < 2 {
 		return
 	}
 	s.notBefore = s.Now().Add(pauses[min(s.troubles, len(pauses)-1)])
 	s.troubles++
 }
+
+// errNotYet means that a running block holds tokens that the next one may need.
+var errNotYet = errors.New("the next block waits for the end of a running one")
 
 func (s *session) withinCaps(b blocks) error {
 	s.mu.Lock()
@@ -75,6 +97,8 @@ func (s *session) withinCaps(b blocks) error {
 		return afterLastStart()
 	case trials+b.runs+b.keep.trials > caps.Trials:
 		return &stopped{code: "trials_cap", text: "the next block would pass the permitted number of trials"}
+	case tokens+b.reserve()+b.keep.tokens > caps.TokensTotal && s.running > 0:
+		return errNotYet
 	case tokens+b.reserve()+b.keep.tokens > caps.TokensTotal:
 		return &stopped{code: "tokens_cap", text: "the next block could pass the permitted number of tokens"}
 	case s.hoursLeft(now) <= b.keep.time:

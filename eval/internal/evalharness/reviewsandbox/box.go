@@ -33,12 +33,10 @@ func (b *box) Put(ctx context.Context, dir string, archive []byte) error {
 
 // Get packs a directory, without the installed packages, which every box has already.
 func (b *box) Get(ctx context.Context, path string) ([]byte, error) {
-	if _, err := b.docker.output(ctx, "exec", b.name, "test", "-d", path); err != nil {
-		var exit *exec.ExitError
-		if errors.As(err, &exit) && exit.ExitCode() == 1 {
-			err = fs.ErrNotExist
-		}
-		return nil, fmt.Errorf("%s: %w", path, err)
+	if there, err := b.docker.output(ctx, "exec", b.name, "sh", "-c", `[ -d "$1" ] && echo there || echo missing`, "sh", path); err != nil {
+		return nil, err
+	} else if strings.TrimSpace(there) != "there" {
+		return nil, fmt.Errorf("%s: %w", path, fs.ErrNotExist)
 	}
 	archive, err := b.docker.output(ctx, "exec", b.name, "tar", "--create", "--file=-", "--exclude=node_modules", "--warning=no-file-changed", "--directory="+path, ".")
 	return []byte(archive), err
@@ -55,9 +53,13 @@ func (b *box) Exec(ctx context.Context, command reviewrun.Command) (reviewrun.Ex
 	if err := started.Start(); err != nil {
 		return reviewrun.ExitCode{}, err
 	}
-	stopped := context.AfterFunc(ctx, func() { b.kill(started) })
+	killed := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() { defer close(killed); b.kill(started) })
 	err := started.Wait()
-	stopped()
+	if !stop() {
+		// It kills whatever it finds in the box, so nothing else may start there before it has ended.
+		<-killed
+	}
 	if ctx.Err() != nil {
 		return reviewrun.ExitCode{}, context.Cause(ctx)
 	}

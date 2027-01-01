@@ -8,7 +8,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"syscall"
 	"time"
@@ -103,7 +102,7 @@ func (h Home) earlierRuns(permission Permission) (state, error) {
 		if err != nil {
 			return sum, err
 		}
-		if !reflect.DeepEqual(run.Permission, permission) {
+		if !run.Permission.sameGrant(permission) {
 			continue
 		}
 		sum.ActiveSeconds += run.ActiveSeconds

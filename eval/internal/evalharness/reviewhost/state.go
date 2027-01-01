@@ -13,6 +13,7 @@ const (
 	phaseLabelling    = "labelling"
 
 	outcomeFinished  = "finished"
+	outcomeCompleted = "completed"
 	outcomeLogin     = "login_refused"
 	outcomeHarness   = "harness_error"
 	mostAttempts     = 6
@@ -32,7 +33,9 @@ type state struct {
 	Frozen        *frozen                         `json:"frozen,omitempty"`
 	Blocks        map[string]map[string][]attempt `json:"blocks"`
 	ActiveSeconds float64                         `json:"active_seconds"`
-	PilotPushed   string                          `json:"pilot_records_sha256_pushed,omitempty"`
+	// LoginWorked is set by the first agent that got an answer. A refusal after that is an outage, not a wrong token.
+	LoginWorked bool   `json:"login_worked"`
+	PilotPushed string `json:"pilot_records_sha256_pushed,omitempty"`
 }
 
 type frozen struct {
@@ -93,18 +96,6 @@ func (s *state) spent() (trials int, tokens int64) {
 	return trials, tokens
 }
 
-// loginWorked says whether any agent got an answer, so that a refusal is an outage and not a wrong token.
-func (s *state) loginWorked() bool {
-	for _, blocks := range s.Blocks {
-		for _, attempts := range blocks {
-			if blockStatus(attempts) == outcomeFinished {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 // longest is the time the longest finished block of a phase took.
 func (s *state) longest(phase string) time.Duration {
 	longest := time.Duration(0)
@@ -118,8 +109,11 @@ func (s *state) longest(phase string) time.Duration {
 	return longest
 }
 
-// tokensOf counts what a record's processes used. A process whose count was lost is taken to have used all it might,
-// so that a lost count never lets the run pass the owner's cap.
+// lastCall is the most that one call to the model is taken to use.
+const lastCall = 250_000
+
+// tokensOf counts what a record's processes used. A process that was cut off has no total. It counts with its calls so
+// far and one more, and at most with all it might use.
 func tokensOf(record reviewrecords.Record, mostPerProcess int64) int64 {
 	total := int64(0)
 	for _, process := range record.Processes {
@@ -131,7 +125,12 @@ func tokensOf(record reviewrecords.Record, mostPerProcess int64) int64 {
 			known = known && all && allBefore
 		}
 		if !known {
-			used = mostPerProcess
+			used = lastCall
+			for _, call := range process.Calls {
+				seen, _ := sum(call.Tokens)
+				used += seen
+			}
+			used = min(used, mostPerProcess)
 		}
 		total += used
 	}

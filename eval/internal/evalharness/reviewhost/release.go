@@ -57,7 +57,7 @@ func (s *session) worthWaiting() error {
 	trials, tokens := s.spent()
 	caps := s.Permission.Caps
 	if !now.Before(s.Draft.Clock.LastStart) || s.Permission.expiry().Sub(now) < max(leastTimeToRun, block) || s.hoursLeft(now) <= block ||
-		trials+runs > caps.Trials || tokens >= caps.TokensTotal {
+		trials+runs+labelCalls > caps.Trials || tokens+int64(runs)*caps.TokensPerRun+labelCalls*labelTokens > caps.TokensTotal {
 		return &stopped{code: "no_frozen_protocol", text: "no frozen protocol came while the permission still left enough time, trials and tokens for a block"}
 	}
 	return nil

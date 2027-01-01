@@ -40,9 +40,9 @@ type Runner struct {
 	Remotes   Remotes
 	// Capacity is how many blocks this computer can run side by side.
 	Capacity int
-	// PilotOnly ends the run after the pilot.
 	// Locked means that the caller holds the home's lock.
-	Locked    bool
+	Locked bool
+	// PilotOnly ends the run after the pilot.
 	PilotOnly bool
 
 	RunBlock func(ctx context.Context, settings reviewrun.Settings, block reviewrun.Block, limits func(reviewrun.Limits), keep func(reviewrecords.Record) error) error
@@ -69,12 +69,16 @@ type session struct {
 	running     int
 	activeSince time.Time
 	// troubles counts the tries in a row that broke, whatever their block, and notBefore is when the next may start.
+	// broken are the blocks in question.
 	troubles  int
+	broken    map[string]bool
 	notBefore time.Time
 	// earlier is what runs that --fresh put aside have used of the same permission.
 	earlier state
 
 	publishing sync.Mutex
+	// reporting keeps an older count from being pushed after a newer one.
+	reporting sync.Mutex
 }
 
 // Start runs the study from where it stands to its end. It returns nil when every block is finished or failed and the

@@ -13,6 +13,12 @@ import (
 // CheckCommand is `coach-eval review-host-check`: 0 when the study can start, and 2 when it cannot.
 func CheckCommand(args []string, stdout, stderr io.Writer) int {
 	return onHost(args, "", stdout, stderr, func(ctx context.Context, host *Host, _ bool) int {
+		release, err := host.Home.Lock()
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "%v. The check would slow it down\n", err)
+			return 2
+		}
+		defer release()
 		if _, ok := host.Check(ctx); !ok {
 			return 2
 		}

@@ -107,6 +107,11 @@ func (c PermissionCaps) check() error {
 	return nil
 }
 
+// sameGrant ignores corrections, which give nothing new.
+func (p Permission) sameGrant(other Permission) bool {
+	return p.Decision == other.Decision && p.Account == other.Account && p.DecidedOn == other.DecidedOn
+}
+
 func (p Permission) expiry() time.Time {
 	expires, _ := time.Parse(time.DateOnly, p.Expires)
 	return expires
