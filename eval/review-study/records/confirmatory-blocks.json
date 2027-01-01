@@ -2,8 +2,20 @@
   "schema_version": "1",
   "run_id": "review-20270101-223402",
   "phase": "confirmatory",
-  "records_sha256": "1677d1c1d8066027cc3492de5f4fa900b44d4b5484cebe469134144342df8d01",
+  "records_sha256": "7a7d7dd18c263b5a222102a36526a7b539caec8aae77a11957b76b9910a735a7",
   "files": [
+    {
+      "name": "go-01.author.1.1.json",
+      "sha256": "d8c522cb8d6d9d0093fc8048ffd5cecbe26e5a864dfdf469ce1772397ad6dab8"
+    },
+    {
+      "name": "go-01.author_with_hook.1.1.json",
+      "sha256": "59417aa6ba796ede190ed9db778c8890df8aea2d4c40394d3e962e5ca13c068c"
+    },
+    {
+      "name": "go-01.coach_hook.1.1.json",
+      "sha256": "222ea56e701a5dcdc0ced904b2bcf0ba49f4b327760cda0a8b522f6c33718647"
+    },
     {
       "name": "go-02.author.1.1.json",
       "sha256": "39818f26493d0f622ca7f2110b92e82f39f0bdd28b8ad1f8f45cfd3a611e6a5e"
@@ -53,8 +65,28 @@
       "sha256": "989c41cf5d368f0db09cba45b79142ada445c6660493785d825e582d55780eb6"
     },
     {
+      "name": "go-05.author.1.1.json",
+      "sha256": "67a3dca4488ce01f128255f3f9f46c53dada1883d4b8df8b115fbd6a876d85f2"
+    },
+    {
       "name": "go-05.author_with_hook.1.1.json",
       "sha256": "4b11a8fd4f1bb65df973f2b2815f7011f52facc8e7faf42ecd1009e332ba2d04"
+    },
+    {
+      "name": "go-05.blind.study_prompt.1.1.json",
+      "sha256": "fa25ff78d8a865196cbe19a33f9ba8956939ac29c41dd9020140363f35cc06d7"
+    },
+    {
+      "name": "go-05.coach_hook.1.1.json",
+      "sha256": "73c6b7e9df6dd4cb1f7b9e27ff0d6cda39b0e4200a5dc555bfc92e7ed5cdee37"
+    },
+    {
+      "name": "go-05.coach_tool.1.1.json",
+      "sha256": "9821856d353866cbffa22b5bfc9ad0bb31b98b7d1fff4bf14c8a823821fb7cbd"
+    },
+    {
+      "name": "go-05.none.1.1.json",
+      "sha256": "2f2c6be64cf045d103d78b6d35d72fa52880ea6780b5a7a520fafa013054260c"
     },
     {
       "name": "go-06.author.1.1.json",
@@ -375,6 +407,20 @@
   },
   "blocks": [
     {
+      "block_id": "go-01",
+      "status": "unfinished",
+      "attempts": [
+        {
+          "started_at": "2027-01-01T23:38:18.218261Z",
+          "ended_at": null,
+          "outcome": "",
+          "step": "",
+          "trials": 5,
+          "tokens": 25000000
+        }
+      ]
+    },
+    {
       "block_id": "go-02",
       "status": "finished",
       "attempts": [
@@ -404,15 +450,15 @@
     },
     {
       "block_id": "go-05",
-      "status": "unfinished",
+      "status": "finished",
       "attempts": [
         {
           "started_at": "2027-01-01T23:34:05.764563Z",
-          "ended_at": null,
-          "outcome": "",
+          "ended_at": "2027-01-01T23:42:19.943241Z",
+          "outcome": "finished",
           "step": "",
           "trials": 5,
-          "tokens": 25000000
+          "tokens": 904271
         }
       ]
     },
