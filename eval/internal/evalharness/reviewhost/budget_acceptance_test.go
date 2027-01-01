@@ -3,6 +3,7 @@ package reviewhost_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 
@@ -19,6 +20,46 @@ type used struct {
 	step, role string
 	turns      int64
 	exit       string
+}
+
+// byStep puts a review and the fixes after it into one record.
+func byStep(pilot []used) [][]used {
+	var steps [][]used
+	for _, process := range pilot {
+		if process.role == "act" && len(steps) > 0 {
+			steps[len(steps)-1] = append(steps[len(steps)-1], process)
+			continue
+		}
+		steps = append(steps, []used{process})
+	}
+	return steps
+}
+
+// usedRecord is the record of a step whose processes used what is given.
+func usedRecord(record reviewrecords.Record, repeat int, processes []used) reviewrecords.Record {
+	template, gap := record.Processes[0], reviewrecords.Known[int64](1)
+	record.Step, record.Repeat, record.Processes = processes[0].step, repeat, nil
+	for _, process := range processes {
+		next := template
+		next.Role, next.Turns, next.Exit.Reason = process.role, reviewrecords.Known(process.turns), process.exit
+		if process.role == "act" || process.role == "review_and_act" {
+			next.PromptCacheGapMS = &gap
+		}
+		record.Processes = append(record.Processes, next)
+		record.Exit = next.Exit
+	}
+	if processes[0].role == "author" {
+		return record
+	}
+	if record.Step == "blind" {
+		reviewer := "study_prompt"
+		record.Reviewer = &reviewer
+	}
+	tree := record.Trees[0]
+	tree.At = "review"
+	record.Trees = append(record.Trees, tree)
+	record.Findings = reviewrecords.Known([]reviewrecords.Finding{{At: record.StartedAt, Text: "{}"}})
+	return record
 }
 
 var _ = Describe("The budget of an agent process", func() {
@@ -38,21 +79,15 @@ var _ = Describe("The budget of an agent process", func() {
 		GinkgoHelper()
 		s.runner.RunBlock = func(_ context.Context, settings reviewrun.Settings, block reviewrun.Block, _ func(reviewrun.Limits), keep reviewhost.Keep) error {
 			given[settings.Phase] = settings
-			record := authorRecord(settings, block, s.now())
-			if settings.Phase == "pilot" {
-				if block.Task.ID == "ts-p1" {
-					return keep(record)
-				}
-				template := record.Processes[0]
-				record.Step, record.Processes = pilot[0].step, nil
-				for _, process := range pilot {
-					next := template
-					next.Role, next.Turns, next.Exit.Reason = process.role, reviewrecords.Known(process.turns), process.exit
-					record.Processes = append(record.Processes, next)
-				}
-				record.Exit = record.Processes[len(pilot)-1].Exit
+			if settings.Phase != "pilot" || block.Task.ID == "ts-p1" {
+				return keep(authorRecord(settings, block, s.now()))
 			}
-			return keep(record)
+			for i, processes := range byStep(pilot) {
+				if err := keep(usedRecord(authorRecord(settings, block, s.now()), i+1, processes)); err != nil {
+					return err
+				}
+			}
+			return nil
 		}
 		s.freezeOnce(nil)
 		Expect(s.runner.Start(context.Background())).To(Succeed())
@@ -99,7 +134,7 @@ var _ = Describe("The budget of an agent process", func() {
 		Entry("one turn less than stated", false,
 			used{"blind", "review", 19, "completed"}, used{"blind", "act", 5, "completed"}),
 		Entry("fewer than three in ten ended at their stated budget", false,
-			used{"blind", "review", 20, "completed"}, used{"blind", "act", 5, "completed"}, used{"blind", "act", 5, "completed"}),
+			used{"blind", "review", 20, "completed"}, used{"blind", "act", 5, "completed"}, used{"author", "author", 5, "completed"}),
 		Entry("a session with the hook may also use the steps of a fix pass", false,
 			used{"author_with_hook", "author", 36, "completed"}),
 		Entry("a session with the hook that used those as well", true,
@@ -110,6 +145,21 @@ var _ = Describe("The budget of an agent process", func() {
 		night(used{"blind", "review", 20, "completed"}, used{"blind", "act", 41, "completed"})
 		Expect(report()).To(Equal(map[string]any{"processes": 3.0, "at_stated": 2.0, "near_stop": 1.0, "larger": true}))
 		Expect(s.published("status.json")).NotTo(ContainSubstring("blind"))
+	})
+
+	It("does not count a block that a fault broke (R53)", func() {
+		tries := 0
+		s.runner.PilotOnly = true
+		s.runner.RunBlock = func(_ context.Context, settings reviewrun.Settings, block reviewrun.Block, _ func(reviewrun.Limits), keep reviewhost.Keep) error {
+			record := authorRecord(settings, block, s.now())
+			if tries++; tries == 1 {
+				record.Processes[0].Turns = reviewrecords.Known[int64](45)
+				return errors.Join(keep(record), &reviewrun.Broken{Step: "author", Reason: "harness_error", Cause: errors.New("outage")})
+			}
+			return keep(record)
+		}
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		Expect(report()).To(Equal(map[string]any{"processes": 2.0, "at_stated": 0.0, "near_stop": 0.0, "larger": false}))
 	})
 
 	It("is kept when the runner starts again after the pilot (R53)", func() {
