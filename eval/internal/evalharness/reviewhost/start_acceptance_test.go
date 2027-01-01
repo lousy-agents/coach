@@ -199,6 +199,8 @@ var _ = Describe("An unattended run", func() {
 	})
 
 	Describe("the clock", func() {
+		BeforeEach(func() { s.runner.Permission.Caps.RunHours = 24 })
+
 		It("starts no block after the last start, and then labels and ends (R29)", func() {
 			s.onSleep = func(n int) {
 				if n == 1 {
@@ -224,14 +226,14 @@ var _ = Describe("An unattended run", func() {
 					s.freeze(nil)
 				}
 			}
-			s.draft["clock"].(map[string]any)["stop_open_runs"] = "2027-01-01T18:00:01Z"
+			s.draft["clock"].(map[string]any)["stop_open_runs"] = "2027-01-01T18:00:00Z"
 			s.runner.Draft = s.parse()
 			s.work = func(ctx context.Context, settings reviewrun.Settings, _ reviewrun.Block, _ func(reviewrun.Limits)) error {
 				if settings.Phase == "pilot" {
 					return nil
 				}
 				if len(s.confirmatory()) == 1 {
-					s.clock = noon.Add(6*time.Hour - 10*time.Second)
+					s.clock = noon.Add(6*time.Hour - 20*time.Second)
 					return nil
 				}
 				<-ctx.Done()

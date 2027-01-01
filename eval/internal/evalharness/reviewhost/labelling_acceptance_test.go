@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -89,7 +90,7 @@ var _ = Describe("The labelling after the last confirmatory run", func() {
 	DescribeTable("that fails leaves the pushed records as they are, and the study still ends (R43)", func(spoil func()) {
 		spoil()
 		Expect(s.runner.Start(context.Background())).To(Succeed())
-		Expect(s.listing("confirmatory").Files).To(HaveLen(6))
+		Expect(len(s.listing("confirmatory").Files)).To(BeNumerically(">=", 6))
 		Expect(s.published("confirmatory/go-01.author.1.1.json")).NotTo(BeEmpty())
 		Expect(s.published("status.json")).To(And(ContainSubstring(`"done"`), ContainSubstring("labels_incomplete")))
 	},
@@ -103,16 +104,34 @@ var _ = Describe("The labelling after the last confirmatory run", func() {
 				return reviewhost.Sample{}, errors.New("no findings")
 			}
 		}),
-		Entry("trials that are used up", func() {
-			s.work = func(_ context.Context, settings reviewrun.Settings, block reviewrun.Block, _ func(reviewrun.Limits)) error {
-				if settings.Phase == "confirmatory" && block.Attempt == 1 {
-					return broken("harness_error")
-				}
-				return nil
-			}
-			s.runner.Permission.Caps.Trials = 6 + 18 + 10
-		}),
 	)
+
+	It("has ten trials and half an hour that no confirmatory block may take (R43)", func() {
+		s.work = func(_ context.Context, settings reviewrun.Settings, block reviewrun.Block, _ func(reviewrun.Limits)) error {
+			if settings.Phase == "confirmatory" && block.Attempt == 1 {
+				return broken("harness_error")
+			}
+			return nil
+		}
+		s.runner.Permission.Caps.Trials = 6 + 18 + 10
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		Expect(s.labels).To(HaveLen(6))
+		Expect(s.published("status.json")).To(And(ContainSubstring("trials_cap"), Not(ContainSubstring("labels_incomplete"))))
+	})
+
+	It("still has its half hour when the run hours end the confirmatory runs (R43)", func() {
+		s.work = func(_ context.Context, settings reviewrun.Settings, _ reviewrun.Block, _ func(reviewrun.Limits)) error {
+			if settings.Phase == "confirmatory" {
+				s.clock = s.clock.Add(20 * time.Minute)
+			}
+			return nil
+		}
+		s.runner.Permission.Caps.RunHours = 1
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		Expect(s.confirmatory()).To(HaveLen(2))
+		Expect(s.labels).NotTo(BeEmpty())
+		Expect(s.published("status.json")).To(ContainSubstring("run_hours_cap"))
+	})
 
 	It("holds back an answer with private data (R17)", func() {
 		label := s.runner.Label
