@@ -3,12 +3,14 @@ import { resolve } from "node:path";
 import { runProgram, runScript } from "./command.mjs";
 import { checkNpmUses, isPublic, readRelease } from "./npm-registry.mjs";
 import { readOptions } from "./options.mjs";
+import { releaseOption } from "./releases.mjs";
 import { untilPublic } from "./until-public.mjs";
 
 const options = readOptions(
 	["packages", "tag", "registry", "with", "minutes"],
-	"node send-packages.mjs --packages <folder of packed tarballs> --tag <vX.Y.Z> --registry <address> --with <publish|nothing> --minutes <longest wait for npm to show the platform packages>",
-	{ with: ["publish", "nothing"] },
+	"node send-packages.mjs --packages <folder of packed tarballs> --tag <vX.Y.Z> --registry <address> --with <publish|nothing> --minutes <longest wait for npm to show the platform packages> [--release <coach|noshow-scan>]",
+	{ with: ["publish", "nothing"], ...releaseOption },
+	{ release: "coach" },
 );
 
 // npm can have a version and not show it: for some minutes, or for good if the version was unpublished once. The code of
@@ -63,7 +65,7 @@ function showOutcomes(packages, outcomes) {
 }
 
 await runScript("send-packages", async (signal) => {
-	const { packages } = readRelease(resolve(options.packages), options.tag);
+	const { packages } = readRelease(resolve(options.packages), options.tag, options.release);
 	if (options.with === "nothing") {
 		for (const { spec } of packages) {
 			console.log(`would send ${spec}`);

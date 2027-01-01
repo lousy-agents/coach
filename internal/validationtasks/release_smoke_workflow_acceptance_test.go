@@ -170,7 +170,7 @@ var _ = Describe("the release snapshot hands its archives to the smoke workflow 
 	})
 
 	It("adds only that job, and leaves the tag release job without the smoke", func() {
-		Expect(jobNames(release.parsed)).To(ConsistOf(append([]string{"snapshot", "smoke", gateJobName, "release"}, npmReleaseJobs...)))
+		Expect(jobNames(release.parsed)).To(ConsistOf(slices.Concat([]string{"snapshot", "smoke", gateJobName, "release"}, npmReleaseJobs, noshowReleaseJobs)))
 		Expect(release.parsed.Jobs["release"].Uses).To(BeEmpty())
 		Expect(stepsUsing(release.parsed.Jobs["release"].Steps, "actions/upload-artifact")).To(BeEmpty())
 	})

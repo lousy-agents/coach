@@ -2,14 +2,14 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { runProgram } from "./command.mjs";
-import { mainPackage, packageNames } from "./manifests.mjs";
+import { releases } from "./releases.mjs";
 import { versionFrom } from "./release-packages.mjs";
 import { tarballName } from "./tarball-names.mjs";
 
-/** The six packages of a release, in the order in which npm gets them: the main one last, because it needs the others. */
-export function readRelease(folder, tag) {
+/** The packages of a release, in the order in which npm gets them: the main one last, because it needs the others. */
+export function readRelease(folder, tag, release) {
 	const version = versionFrom(tag);
-	const packages = packageNames.map((name) => {
+	const packages = releases[release].packageNames.map((name) => {
 		const tarball = join(folder, tarballName(name, version));
 		const content = readFileSync(tarball);
 		const integrity = `sha512-${createHash("sha512").update(content).digest("base64")}`;
@@ -55,8 +55,8 @@ export async function isPublic({ name, version, spec, integrity }, registry, sig
 }
 
 /** Reads the version that latest has on the main package, from the address that npm itself writes tags to. */
-export async function latestVersion(registry, signal) {
-	const tags = await readJson(new URL(`-/package/${mainPackage.replaceAll("/", "%2f")}/dist-tags`, registry), signal);
+export async function latestVersion(release, registry, signal) {
+	const tags = await readJson(new URL(`-/package/${releases[release].mainPackage.replaceAll("/", "%2f")}/dist-tags`, registry), signal);
 	return tags?.latest;
 }
 

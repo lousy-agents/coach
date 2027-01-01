@@ -7,7 +7,7 @@ import { readTarballs, withRegistry } from "./published-packages.mjs";
 
 const [folder, program, ...args] = process.argv.slice(2);
 if (!program) {
-	console.error("usage: node with-registry.mjs <folder of the six tarballs> <command that gets the version as its last argument>");
+	console.error("usage: node with-registry.mjs <folder of a release's tarballs> <command that gets the version as its last argument>");
 	process.exit(2);
 }
 const packages = resolve(folder);

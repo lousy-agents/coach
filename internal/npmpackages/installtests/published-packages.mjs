@@ -4,14 +4,21 @@ import { npm } from "./cases.mjs";
 import { publishLocally } from "./guarded-publish.mjs";
 import { startRegistry } from "./local-registry.mjs";
 
-/** The six tarballs in the order of a release: the main package last, because it needs the others. */
+const releases = [
+	{ name: "coach", count: 6 },
+	{ name: "noshow-scan", count: 7 },
+];
+
+/** The tarballs of coach or of noshow-scan in the order of a release: the main package last, as it needs the others. */
 export function readTarballs(folder) {
 	const names = readdirSync(folder).filter((name) => name.endsWith(".tgz"));
-	const main = names.find((name) => /^lousy-agents-coach-\d/.test(name));
-	if (names.length !== 6 || !main) {
-		throw new Error(`${folder} must hold coach's six packages, and holds: ${names.join(", ")}`);
+	const mainOf = ({ name }) => names.find((file) => new RegExp(`^lousy-agents-${name}-\\d`).test(file));
+	const release = releases.find(mainOf);
+	const main = release && mainOf(release);
+	if (!main || names.length !== release.count) {
+		throw new Error(`${folder} must hold coach's six packages or noshow-scan's seven, and holds: ${names.join(", ")}`);
 	}
-	const version = main.slice("lousy-agents-coach-".length, -".tgz".length);
+	const version = main.slice(`lousy-agents-${release.name}-`.length, -".tgz".length);
 	if (!version.startsWith("0.0.0-test.")) {
 		throw new Error(`the packages have version ${version}: these tests take only 0.0.0-test.<commit>, which no release uses`);
 	}

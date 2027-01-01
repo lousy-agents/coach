@@ -856,6 +856,9 @@ jobs:
           image="$(grep -oE 'node:[0-9.]+-alpine[0-9.]+@sha256:[0-9a-f]{64}' .github/workflows/ci.yml | head -n 1)"
           docker run --rm -v "$PWD:/work" -w /work "$image" node internal/npmpackages/installtests/noshow/run.mjs --packages dist/noshow-npm
 
+      - name: rehearse the install test that follows a release
+        run: mise exec -- node internal/npmpackages/installtests/with-registry.mjs dist/noshow-npm mise exec -- bash internal/npmpackages/releasetests/run-published.sh noshow-scan
+
   # Single required check for branch protection. Leaf jobs stay parallel;
   # this job fails if any required leaf is not success. if: always() so a
   # failed leaf still produces a failed status rather than a missing check.
