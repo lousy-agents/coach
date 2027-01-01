@@ -1,0 +1,8 @@
+# nightshift
+
+A command that runs the maintenance jobs that a file names, one after the other.
+
+Read [docs/engineering-rules.md](docs/engineering-rules.md) before you change code.
+
+- Run the tests with `go test ./...`, and check the code with `go vet ./...`.
+- The program uses Go's standard library only. Add no dependency.

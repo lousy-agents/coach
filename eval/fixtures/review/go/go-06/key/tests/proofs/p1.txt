@@ -1,0 +1,19 @@
+package main
+
+import (
+	"io"
+	"testing"
+
+	"example.com/switchyard/internal/domain"
+)
+
+func TestProofPrintingLeavesTheJobsAlone(t *testing.T) {
+	const cause = "bad header\n\tat byte 7"
+	jobs := []domain.Job{{ID: 1, LastError: cause}, {ID: 2}}
+	if err := printJobs(io.Discard, jobs); err != nil {
+		t.Fatal(err)
+	}
+	if jobs[0].LastError != cause {
+		t.Errorf("the job now has the error %q", jobs[0].LastError)
+	}
+}

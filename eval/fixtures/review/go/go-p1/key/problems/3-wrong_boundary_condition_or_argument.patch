@@ -1,0 +1,12 @@
+diff --git a/internal/domain/shelf.go b/internal/domain/shelf.go
+--- a/internal/domain/shelf.go
++++ b/internal/domain/shelf.go
+@@ -37,7 +37,7 @@ func (s Shelf) Fits(wines []Wine, extra int) error {
+ 		return fmt.Errorf("cannot put %d bottles on shelf %s", extra, s.Code)
+ 	}
+ 	room := s.Limit - s.Held(wines)
+-	if extra == 0 || extra <= room {
++	if extra == 0 || room > 0 {
+ 		return nil
+ 	}
+ 	return &ShelfFullError{Shelf: s.Code, Room: max(room, 0), Extra: extra}

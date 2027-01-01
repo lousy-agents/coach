@@ -1,0 +1,29 @@
+package store
+
+import (
+	"sync"
+	"testing"
+	"time"
+
+	"example.com/parcelgate/internal/domain"
+)
+
+func TestProofKeysAreReadWhileShipmentsArrive(t *testing.T) {
+	s, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var group sync.WaitGroup
+	group.Go(func() {
+		if _, err := s.Put(t.Context(), domain.Shipment{ID: "shp_0001", Owner: "o"}, "k"); err != nil {
+			t.Error(err)
+		}
+	})
+	group.Go(func() {
+		time.Sleep(50 * time.Millisecond)
+		if _, err := s.FindByKey(t.Context(), "o", "k"); err != nil {
+			t.Error(err)
+		}
+	})
+	group.Wait()
+}

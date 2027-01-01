@@ -1,0 +1,102 @@
+package archive
+
+import (
+	"database/sql"
+	"database/sql/driver"
+	"errors"
+	"io"
+	"strings"
+	"testing"
+	"time"
+)
+
+// tableDriver serves the shipments table from memory. The name of the data
+// source chooses how it behaves.
+type tableDriver struct{}
+
+func init() { sql.Register("archivetable", tableDriver{}) }
+
+var errLost = errors.New("connection lost")
+
+func openTable(t *testing.T, behaviour string) *sql.DB {
+	t.Helper()
+	db, err := sql.Open("archivetable", behaviour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if open := db.Stats().InUse; open != 0 {
+			t.Errorf("%d connections are still in use", open)
+		}
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return db
+}
+
+func day(n int) time.Time { return time.Date(2024, time.May, n, 0, 0, 0, 0, time.UTC) }
+
+// The rows are in the order that the history query asks for.
+var table = [][]driver.Value{
+	{"shp_0003", "acme", "dhl", "Bonn", int64(300), day(3), day(9)},
+	{"shp_0001", "acme", "dhl", "Kiel", int64(100), day(1), day(4)},
+	{"shp_0002", "blue", "dhl", "Jena", int64(200), day(2), day(3)},
+}
+
+func (tableDriver) Open(behaviour string) (driver.Conn, error) {
+	if behaviour == "down" {
+		return nil, errLost
+	}
+	return tableConn{behaviour}, nil
+}
+
+type tableConn struct{ behaviour string }
+
+func (c tableConn) Prepare(query string) (driver.Stmt, error) {
+	return tableStmt{query, c.behaviour}, nil
+}
+func (tableConn) Close() error              { return nil }
+func (tableConn) Begin() (driver.Tx, error) { return nil, errors.New("read only") }
+
+type tableStmt struct{ query, behaviour string }
+
+func (tableStmt) Close() error    { return nil }
+func (s tableStmt) NumInput() int { return strings.Count(s.query, "?") }
+
+func (tableStmt) Exec([]driver.Value) (driver.Result, error) { return nil, errors.New("read only") }
+
+func (s tableStmt) Query(args []driver.Value) (driver.Rows, error) {
+	found := &tableRows{breaks: s.behaviour == "breaks"}
+	for _, row := range table {
+		if strings.Contains(s.query, "WHERE id = ?") && row[0] == args[0] {
+			found.rows = append(found.rows, row)
+		}
+		if strings.Contains(s.query, "WHERE owner = ? AND carrier = ?") && row[1] == args[0] && row[2] == args[1] &&
+			int64(len(found.rows)) < args[2].(int64) {
+			found.rows = append(found.rows, row)
+		}
+	}
+	return found, nil
+}
+
+type tableRows struct {
+	rows   [][]driver.Value
+	next   int
+	breaks bool
+}
+
+func (*tableRows) Columns() []string { return strings.Split(columns, ", ") }
+func (*tableRows) Close() error      { return nil }
+
+func (r *tableRows) Next(dest []driver.Value) error {
+	if r.breaks && r.next == 1 {
+		return errLost
+	}
+	if r.next == len(r.rows) {
+		return io.EOF
+	}
+	copy(dest, r.rows[r.next])
+	r.next++
+	return nil
+}

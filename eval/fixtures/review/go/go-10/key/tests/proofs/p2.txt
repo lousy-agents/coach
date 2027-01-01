@@ -1,0 +1,23 @@
+package runtime
+
+import (
+	"reflect"
+	"testing"
+)
+
+type proofAccount struct {
+	Name   string
+	Secret string `expr:"-"`
+}
+
+func TestProofAHiddenFieldHasNoName(t *testing.T) {
+	account := reflect.ValueOf(proofAccount{Name: "a", Secret: "b"})
+	if name, ok := StructField(account, "Name"); !ok || name != "a" {
+		t.Fatalf("Name is %v, %v", name, ok)
+	}
+	for _, name := range []string{"-", "Secret", ""} {
+		if value, ok := StructField(account, name); ok {
+			t.Errorf("the hidden field is read as %q: %v", name, value)
+		}
+	}
+}

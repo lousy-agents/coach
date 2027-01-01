@@ -1,0 +1,15 @@
+package builtin
+
+import (
+	"reflect"
+	"testing"
+)
+
+func TestProofTheIndexedValuesStayAsTheyWere(t *testing.T) {
+	values := []any{float32(0.5), 1, "a", 2.5, nil, float32(3)}
+	want := append([]any{}, values...)
+	newUniqIndex(values)
+	if !reflect.DeepEqual(values, want) {
+		t.Fatalf("the values became %#v", values)
+	}
+}

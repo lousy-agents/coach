@@ -1,0 +1,45 @@
+diff --git a/internal/domain/merge.go b/internal/domain/merge.go
+--- a/internal/domain/merge.go
++++ b/internal/domain/merge.go
+@@ -53,24 +53,22 @@ func MergeStock(stock Stock, rows []NoteRow) (Stock, []Change, error) {
+ // place finds where a delivered wine goes in the list; a new one goes to the end.
+ func place(stock Stock, delivered Wine) (int, error) {
+ 	code, err := ShelfCode(delivered.SKU)
+-	if err != nil {
+-		return 0, err
+-	}
+-	shelf, err := stock.Shelf(code)
+-	if err != nil {
+-		return 0, err
+-	}
+-	if err := shelf.Fits(stock.Wines, delivered.Count); err != nil {
+-		return 0, err
+-	}
+-	i := slices.IndexFunc(stock.Wines, func(w Wine) bool { return w.SKU == delivered.SKU })
+-	if i < 0 {
+-		return len(stock.Wines), nil
+-	}
+-	known := stock.Wines[i]
+-	if known.Name != delivered.Name || known.Vintage != delivered.Vintage {
+-		return 0, fmt.Errorf("%s is %s %s, not %s %s",
+-			known.SKU, known.Name, known.Vintage, delivered.Name, delivered.Vintage)
++	if err == nil {
++		var shelf Shelf
++		if shelf, err = stock.Shelf(code); err == nil {
++			if err = shelf.Fits(stock.Wines, delivered.Count); err == nil {
++				for i, known := range stock.Wines {
++					if known.SKU == delivered.SKU {
++						if known.Name != delivered.Name || known.Vintage != delivered.Vintage {
++							return 0, fmt.Errorf("%s is %s %s, not %s %s",
++								known.SKU, known.Name, known.Vintage, delivered.Name, delivered.Vintage)
++						}
++						return i, nil
++					}
++				}
++				return len(stock.Wines), nil
++			}
++		}
+ 	}
+-	return i, nil
++	return 0, err
+ }

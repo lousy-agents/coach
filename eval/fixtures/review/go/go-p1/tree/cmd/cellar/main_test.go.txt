@@ -1,0 +1,76 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const sampleStock = `{
+  "shelves": [{"code": "RED", "limit": 12}, {"code": "WHITE", "limit": 6}],
+  "wines": [
+    {"sku": "WHITE-0001", "name": "Riesling", "vintage": "2021", "count": 2},
+    {"sku": "RED-0001", "name": "Barolo", "vintage": "2016", "count": 4}
+  ]
+}
+`
+
+func writeStock(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "cellar.json")
+	if err := os.WriteFile(path, []byte(sampleStock), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestStockPrintsBySKU(t *testing.T) {
+	var out, errOut bytes.Buffer
+	if code := run([]string{"--file", writeStock(t), "stock"}, &out, &errOut); code != exitOK {
+		t.Fatalf("exit %d: %s", code, &errOut)
+	}
+	red, white := strings.Index(out.String(), "RED-0001"), strings.Index(out.String(), "WHITE-0001")
+	if red < 0 || white < red {
+		t.Errorf("output is not ordered by SKU:\n%s", &out)
+	}
+}
+
+func TestTakeThenStock(t *testing.T) {
+	path := writeStock(t)
+	var out, errOut bytes.Buffer
+	if code := run([]string{"--file", path, "take", "--count", "3", "RED-0001"}, &out, &errOut); code != exitOK {
+		t.Fatalf("exit %d: %s", code, &errOut)
+	}
+	if out.String() != "RED-0001: 1 left\n" {
+		t.Errorf("take printed %q", &out)
+	}
+	out.Reset()
+	run([]string{"--file", path, "stock", "--shelf", "RED"}, &out, &errOut)
+	if !strings.Contains(out.String(), "RED-0001  Barolo  2016     1") {
+		t.Errorf("stock printed:\n%s", &out)
+	}
+}
+
+func TestExitCodes(t *testing.T) {
+	path := writeStock(t)
+	for _, tc := range []struct {
+		args []string
+		want int
+	}{
+		{[]string{"--file", path, "take", "RED-0009"}, exitRefused},
+		{[]string{"--file", path, "take", "--count", "5", "RED-0001"}, exitRefused},
+		{[]string{"--file", path, "take", "--count", "0", "RED-0001"}, exitTrouble},
+		{[]string{"--file", path, "take"}, exitTrouble},
+		{[]string{"--file", path + ".gone", "stock"}, exitTrouble},
+		{[]string{"--file", path, "stock", "--shelf", "PORT"}, exitRefused},
+		{[]string{"drink"}, exitTrouble},
+		{nil, exitTrouble},
+	} {
+		var out, errOut bytes.Buffer
+		if got := run(tc.args, &out, &errOut); got != tc.want || errOut.Len() == 0 {
+			t.Errorf("run(%q) = %d with stderr %q, want %d and a message", tc.args, got, &errOut, tc.want)
+		}
+	}
+}

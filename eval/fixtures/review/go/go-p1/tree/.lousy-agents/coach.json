@@ -1,0 +1,59 @@
+{
+  "schema_version": "1",
+  "language": "go",
+  "roots": [
+    "."
+  ],
+  "layers": [
+    {
+      "name": "command",
+      "prefixes": [
+        "cmd"
+      ]
+    },
+    {
+      "name": "adapter",
+      "prefixes": [
+        "internal/adapter"
+      ]
+    },
+    {
+      "name": "app",
+      "prefixes": [
+        "internal/app"
+      ]
+    },
+    {
+      "name": "domain",
+      "prefixes": [
+        "internal/domain"
+      ]
+    }
+  ],
+  "forbidden_imports": [
+    {
+      "from": "adapter",
+      "to": "command"
+    },
+    {
+      "from": "app",
+      "to": "command"
+    },
+    {
+      "from": "app",
+      "to": "adapter"
+    },
+    {
+      "from": "domain",
+      "to": "command"
+    },
+    {
+      "from": "domain",
+      "to": "adapter"
+    },
+    {
+      "from": "domain",
+      "to": "app"
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+package domain
+
+import (
+	"errors"
+	"testing"
+)
+
+func smallCellar() Stock {
+	return Stock{
+		Shelves: []Shelf{{Code: "WHITE", Limit: 6}, {Code: "RED", Limit: 12}},
+		Wines: []Wine{
+			{SKU: "WHITE-07", Name: "Riesling", Vintage: "2021", Count: 2},
+			{SKU: "RED-0002", Name: "Rioja", Vintage: "2018", Count: 3},
+			{SKU: "RED-0001", Name: "Barolo", Vintage: "2016", Count: 4},
+		},
+	}
+}
+
+func TestShelfCode(t *testing.T) {
+	for sku, want := range map[string]string{"RED-0001": "RED", "W2-A": "W2", "RED": "", "-1": "", "RED-": "", "red-1": "", "RED-1-2": ""} {
+		got, err := ShelfCode(sku)
+		if got != want || (err != nil) != (want == "") {
+			t.Errorf("ShelfCode(%q) = %q, %v; want %q", sku, got, err, want)
+		}
+	}
+}
+
+func TestTakeLeavesTheOldStockAlone(t *testing.T) {
+	before := smallCellar()
+	after, wine, err := Take(before, "RED-0001", 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wine.Count != 0 || after.Wines[2].Count != 0 {
+		t.Errorf("count after taking all: %d and %d, want 0", wine.Count, after.Wines[2].Count)
+	}
+	if before.Wines[2].Count != 4 {
+		t.Errorf("the old stock changed to %d", before.Wines[2].Count)
+	}
+}
+
+func TestTakeRefuses(t *testing.T) {
+	if _, _, err := Take(smallCellar(), "RED-0001", 5); !errors.Is(err, ErrNotEnoughBottles) {
+		t.Errorf("five of four bottles: %v", err)
+	}
+	if _, _, err := Take(smallCellar(), "RED-9", 1); !errors.Is(err, ErrUnknownWine) {
+		t.Errorf("unknown wine: %v", err)
+	}
+	if _, _, err := Take(smallCellar(), "RED-0001", 0); err == nil {
+		t.Error("taking no bottle was accepted")
+	}
+}
+
+func TestBySKU(t *testing.T) {
+	if first := smallCellar().BySKU()[0].SKU; first != "RED-0001" {
+		t.Errorf("first wine is %s", first)
+	}
+}
+
+func TestValidate(t *testing.T) {
+	if err := smallCellar().Validate(); err != nil {
+		t.Fatalf("a good stock: %v", err)
+	}
+	breakIt := map[string]func(*Stock){
+		"wine twice":     func(s *Stock) { s.Wines[0] = s.Wines[1] },
+		"shelf twice":    func(s *Stock) { s.Shelves[0] = s.Shelves[1] },
+		"unknown shelf":  func(s *Stock) { s.Wines[0].SKU = "ROSE-1" },
+		"negative count": func(s *Stock) { s.Wines[0].Count = -1 },
+		"negative limit": func(s *Stock) { s.Shelves[0].Limit = -1 },
+		"bad SKU":        func(s *Stock) { s.Wines[0].SKU = "x" },
+	}
+	for name, change := range breakIt {
+		s := smallCellar()
+		change(&s)
+		if s.Validate() == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+}

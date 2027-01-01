@@ -1,0 +1,676 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -5,8 +5,11 @@ Builds a word index of a folder of documents and searches it.
+     readingroom index  --out index.json docs
+     readingroom index  --out index.json docs minutes/2026-01.txt letters/smith.txt
+     readingroom search --index index.json ferry harbour
++    readingroom words  --index index.json
+ 
+ `index` reads every file below the folder, or only the named ones. Names are
+-relative to the folder. `search` prints the documents that hold all the words.
++relative to the folder. `search` prints the documents that hold all the words
++and how often, best match first. `words` prints every word of the index and how
++often it was found.
+ 
+ Exit status: 0 on success, 1 when the command failed, 2 for a wrong command line.
+diff --git a/cmd/readingroom/main.go b/cmd/readingroom/main.go
+--- a/cmd/readingroom/main.go
++++ b/cmd/readingroom/main.go
+@@ -21,6 +21,7 @@ const (
+ const synopsis = `usage:
+   readingroom index  --out FILE [--max-bytes N] FOLDER [NAME...]
+   readingroom search --index FILE WORD...
++  readingroom words  --index FILE
+ `
+ 
+ func main() {
+@@ -36,6 +37,8 @@ func run(args []string, stdout, stderr io.Writer) int {
+ 		return index(args[1:], stdout, stderr)
+ 	case "search":
+ 		return search(args[1:], stdout, stderr)
++	case "words":
++		return words(args[1:], stdout, stderr)
+ 	default:
+ 		return misuse(stderr, fmt.Errorf("unknown command %q", args[0]))
+ 	}
+@@ -72,7 +75,7 @@ func search(args []string, stdout, stderr io.Writer) int {
+ 	}
+ 	var out strings.Builder
+ 	for _, hit := range hits {
+-		fmt.Fprintln(&out, hit.Path)
++		fmt.Fprintf(&out, "%s\t%d\n", hit.Path, hit.Count)
+ 	}
+ 	if _, err := io.WriteString(stdout, out.String()); err != nil {
+ 		return failure(stderr, err)
+diff --git a/cmd/readingroom/words.go b/cmd/readingroom/words.go
+new file mode 100644
+--- /dev/null
++++ b/cmd/readingroom/words.go
+@@ -0,0 +1,28 @@
++package main
++
++import (
++	"errors"
++	"io"
++
++	"example.com/readingroom/internal/adapter/catalog"
++)
++
++// words prints the words of a saved index, for people who proofread them.
++func words(args []string, stdout, stderr io.Writer) int {
++	flags := quietFlags("words")
++	saved := flags.String("index", "", "")
++	if err := flags.Parse(args); err != nil {
++		return misuse(stderr, err)
++	}
++	if *saved == "" || flags.NArg() > 0 {
++		return misuse(stderr, errors.New("words takes --index and nothing else"))
++	}
++	index, err := catalog.File{Path: *saved}.Load()
++	if err == nil {
++		err = catalog.WriteWords(stdout, index)
++	}
++	if err != nil {
++		return failure(stderr, err)
++	}
++	return 0
++}
+diff --git a/internal/adapter/catalog/file.go b/internal/adapter/catalog/file.go
+--- a/internal/adapter/catalog/file.go
++++ b/internal/adapter/catalog/file.go
+@@ -13,7 +13,7 @@ import (
+ )
+ 
+ // version changes when an older index can no longer be used.
+-const version = 1
++const version = 2
+ 
+ var ErrOldIndex = errors.New("the index was written by another version, build it again")
+ 
+diff --git a/internal/adapter/catalog/words.go b/internal/adapter/catalog/words.go
+new file mode 100644
+--- /dev/null
++++ b/internal/adapter/catalog/words.go
+@@ -0,0 +1,25 @@
++package catalog
++
++import (
++	"bufio"
++	"fmt"
++	"io"
++	"maps"
++	"slices"
++
++	"example.com/readingroom/internal/domain"
++)
++
++// WriteWords writes every word of the index and how often it was found, one to
++// a line and in alphabetical order.
++func WriteWords(w io.Writer, index *domain.Index) error {
++	out := bufio.NewWriter(w)
++	for _, word := range slices.Sorted(maps.Keys(index.Postings)) {
++		total := 0
++		for _, count := range index.Postings[word] {
++			total += count
++		}
++		fmt.Fprintf(out, "%s\t%d\n", word, total)
++	}
++	return out.Flush()
++}
+diff --git a/internal/adapter/catalog/words_test.go b/internal/adapter/catalog/words_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/adapter/catalog/words_test.go
+@@ -0,0 +1,21 @@
++package catalog
++
++import (
++	"strings"
++	"testing"
++
++	"example.com/readingroom/internal/domain"
++)
++
++func TestWriteWords(t *testing.T) {
++	index := domain.NewIndex()
++	for path, text := range map[string]string{"a.txt": "ferry harbour ferry", "b.txt": "ferry"} {
++		if err := index.Add(domain.Document{Path: path, Text: text}); err != nil {
++			t.Fatal(err)
++		}
++	}
++	var out strings.Builder
++	if err := WriteWords(&out, index); err != nil || out.String() != "ferry\t3\nharbour\t1\n" {
++		t.Errorf("%q, %v", out.String(), err)
++	}
++}
+diff --git a/internal/adapter/folder/binary.go b/internal/adapter/folder/binary.go
+--- a/internal/adapter/folder/binary.go
++++ b/internal/adapter/folder/binary.go
+@@ -2,7 +2,26 @@ package folder
+ 
+ import "bytes"
+ 
+-// looksBinary reports whether data is something else than text.
++// sampleSize is how much of a file is looked at for control characters.
++const sampleSize = 8 << 10
++
++// looksBinary reports whether data is something else than text. Text in an old
++// 8-bit encoding is still text, so bytes above 0x7f prove nothing.
+ func looksBinary(data []byte) bool {
+-	return bytes.IndexByte(data, 0) >= 0
++	if bytes.IndexByte(data, 0) >= 0 {
++		return true
++	}
++	sample := data[:min(len(data), sampleSize)]
++	controls := 0
++	for _, b := range sample {
++		switch b {
++		case '\t', '\n', '\r', '\f', '\b', 0x1b:
++			// Typewriter output and terminal logs have these.
++		default:
++			if b < 0x20 || b == 0x7f {
++				controls++
++			}
++		}
++	}
++	return controls*20 > len(sample)
+ }
+diff --git a/internal/adapter/folder/classify.go b/internal/adapter/folder/classify.go
+new file mode 100644
+--- /dev/null
++++ b/internal/adapter/folder/classify.go
+@@ -0,0 +1,34 @@
++package folder
++
++import (
++	"errors"
++	"io/fs"
++	"syscall"
++
++	"example.com/readingroom/internal/domain"
++)
++
++var (
++	errTooLarge   = errors.New("file is too large")
++	errBinary     = errors.New("file is not text")
++	errNotRegular = errors.New("not a regular file")
++)
++
++// classify turns a failure to read name into the reason that people are told.
++// It returns nil when there was no failure.
++func classify(name string, err error) error {
++	if err == nil {
++		return nil
++	}
++	reason := domain.Unreadable
++	switch {
++	case errors.Is(err, fs.ErrNotExist), errors.Is(err, syscall.ENOTDIR):
++		// ENOTDIR: a parent in the name is a file, so nothing can be there.
++		reason = domain.Missing
++	case errors.Is(err, errTooLarge):
++		reason = domain.TooLarge
++	case errors.Is(err, errBinary):
++		reason = domain.Binary
++	}
++	return &domain.ReadError{Path: name, Reason: reason, Err: err}
++}
+diff --git a/internal/adapter/folder/reader.go b/internal/adapter/folder/reader.go
+--- a/internal/adapter/folder/reader.go
++++ b/internal/adapter/folder/reader.go
+@@ -9,6 +9,8 @@ import (
+ 	"io/fs"
+ 	"os"
+ 	"path"
++	"strings"
++	"syscall"
+ 
+ 	"example.com/readingroom/internal/domain"
+ )
+@@ -16,11 +18,6 @@ import (
+ // DefaultLimit is the size of the largest file that is read.
+ const DefaultLimit = 1 << 20
+ 
+-var (
+-	errTooLarge = errors.New("file is too large")
+-	errBinary   = errors.New("file is not text")
+-)
+-
+ // Reader reads the files below one folder and never leaves it.
+ type Reader struct {
+ 	root  *os.Root
+@@ -66,22 +63,44 @@ func (r *Reader) List(ctx context.Context) ([]string, error) {
+ 	return names, err
+ }
+ 
+-// Read returns the document with the given name.
++// Read returns the document with the given name. The error is a
++// *domain.ReadError that says why the file cannot be used.
+ func (r *Reader) Read(name string) (domain.Document, error) {
+ 	name = path.Clean(name)
+-	file, err := r.root.Open(name)
++	data, err := r.load(name)
++	if err == nil && looksBinary(data) {
++		err = errBinary
++	}
++	if err != nil {
++		return domain.Document{}, classify(name, err)
++	}
++	// A byte order mark would stick to the first word.
++	text := strings.TrimPrefix(string(data), "\ufeff")
++	return domain.Document{Path: name, Text: text}, nil
++}
++
++// load returns the bytes of a regular file within the limit. The size is judged
++// by what was read, because a file can grow after it was opened.
++func (r *Reader) load(name string) (data []byte, err error) {
++	// Without O_NONBLOCK, opening a pipe waits for someone to write to it.
++	file, err := r.root.OpenFile(name, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+ 	if err != nil {
+-		return domain.Document{}, err
++		return nil, err
+ 	}
+-	data, err := io.ReadAll(io.LimitReader(file, r.limit+1))
+-	if err := errors.Join(err, file.Close()); err != nil {
+-		return domain.Document{}, err
++	defer func() { err = errors.Join(err, file.Close()) }()
++	info, err := file.Stat()
++	if err != nil {
++		return nil, err
+ 	}
+-	if int64(len(data)) > r.limit {
+-		return domain.Document{}, errTooLarge
++	if !info.Mode().IsRegular() {
++		return nil, fmt.Errorf("%w: %s", errNotRegular, info.Mode().Type())
+ 	}
+-	if looksBinary(data) {
+-		return domain.Document{}, errBinary
++	data, err = io.ReadAll(io.LimitReader(file, r.limit+1))
++	if err != nil {
++		return nil, err
++	}
++	if int64(len(data)) > r.limit {
++		return nil, fmt.Errorf("%w: more than %d bytes", errTooLarge, r.limit)
+ 	}
+-	return domain.Document{Path: name, Text: string(data)}, nil
++	return data, nil
+ }
+diff --git a/internal/adapter/folder/reader_test.go b/internal/adapter/folder/reader_test.go
+--- a/internal/adapter/folder/reader_test.go
++++ b/internal/adapter/folder/reader_test.go
+@@ -1,11 +1,15 @@
+ package folder
+ 
+ import (
++	"errors"
+ 	"os"
+ 	"path/filepath"
+ 	"slices"
+ 	"strings"
++	"syscall"
+ 	"testing"
++
++	"example.com/readingroom/internal/domain"
+ )
+ 
+ const testLimit = 16
+@@ -42,19 +46,70 @@ func TestListGoesIntoFolders(t *testing.T) {
+ 	}
+ }
+ 
+-func TestRead(t *testing.T) {
+-	reader, _ := openFolder(t, map[string]string{
+-		"full.txt":  strings.Repeat("x", testLimit),
+-		"over.txt":  strings.Repeat("x", testLimit+1),
+-		"photo.jpg": "\xff\xd8\x00\x10",
+-	})
++func TestReadTakesAFileOfExactlyTheLimit(t *testing.T) {
++	reader, _ := openFolder(t, map[string]string{"full.txt": strings.Repeat("x", testLimit), "empty.txt": ""})
+ 	doc, err := reader.Read("./full.txt")
+ 	if err != nil || doc.Path != "full.txt" || len(doc.Text) != testLimit {
+ 		t.Fatalf("doc = %+v, err = %v", doc, err)
+ 	}
+-	for _, name := range []string{"over.txt", "photo.jpg", "gone.txt"} {
+-		if _, err := reader.Read(name); err == nil {
+-			t.Errorf("%s was read", name)
++	if doc, err := reader.Read("empty.txt"); err != nil || doc.Path != "empty.txt" {
++		t.Fatalf("doc = %+v, err = %v", doc, err)
++	}
++}
++
++func TestReadSaysWhy(t *testing.T) {
++	reader, dir := openFolder(t, map[string]string{
++		"over.txt":  strings.Repeat("x", testLimit+1),
++		"photo.jpg": "\xff\xd8\x00\x10",
++		"a.txt":     "ferry",
++	})
++	outside := filepath.Join(t.TempDir(), "secret.txt")
++	if err := os.WriteFile(outside, []byte("secret"), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	for link, target := range map[string]string{"out.txt": outside, "dangling.txt": "nowhere", "folder": "."} {
++		if err := os.Symlink(target, filepath.Join(dir, link)); err != nil {
++			t.Fatal(err)
++		}
++	}
++	if err := syscall.Mkfifo(filepath.Join(dir, "pipe"), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	tests := map[string]domain.Reason{
++		"over.txt":     domain.TooLarge,
++		"photo.jpg":    domain.Binary,
++		"gone.txt":     domain.Missing,
++		"a.txt/b.txt":  domain.Missing,
++		"dangling.txt": domain.Missing,
++		"out.txt":      domain.Unreadable,
++		"../a.txt":     domain.Unreadable,
++		"folder":       domain.Unreadable,
++		"pipe":         domain.Unreadable,
++	}
++	for name, want := range tests {
++		_, err := reader.Read(name)
++		var readErr *domain.ReadError
++		if !errors.As(err, &readErr) || readErr.Reason != want || readErr.Path != name {
++			t.Errorf("%s: %v, want %s", name, err, want)
++		}
++	}
++}
++
++func TestLooksBinary(t *testing.T) {
++	tests := map[string]struct {
++		data string
++		want bool
++	}{
++		"empty":         {"", false},
++		"plain":         {"ferry\tharbour\r\n\f", false},
++		"latin-1":       {"Stra\xdfe \xfcber", false},
++		"late zero":     {strings.Repeat("a", 3*sampleSize) + "\x00", true},
++		"many controls": {"\x01\x02\x03abc", true},
++		"one control":   {"\x01" + strings.Repeat("a", 40), false},
++	}
++	for name, tt := range tests {
++		if got := looksBinary([]byte(tt.data)); got != tt.want {
++			t.Errorf("%s: got %t, want %t", name, got, tt.want)
+ 		}
+ 	}
+ }
+diff --git a/internal/app/limit.go b/internal/app/limit.go
+new file mode 100644
+--- /dev/null
++++ b/internal/app/limit.go
+@@ -0,0 +1,20 @@
++package app
++
++import "fmt"
++
++const (
++	defaultLimit = 1 << 20
++	highestLimit = 1 << 30
++)
++
++// ReadLimit returns the size of the largest file to read, in bytes, for a
++// number that someone wrote in the settings. Zero stands for the usual size.
++func ReadLimit(asked int64) (int64, error) {
++	if asked < 0 || asked > highestLimit {
++		return 0, fmt.Errorf("a size limit of %d bytes is not from 1 to %d", asked, highestLimit)
++	}
++	if asked == 0 {
++		return defaultLimit, nil
++	}
++	return asked, nil
++}
+diff --git a/internal/app/limit_test.go b/internal/app/limit_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/app/limit_test.go
+@@ -0,0 +1,16 @@
++package app
++
++import "testing"
++
++func TestReadLimit(t *testing.T) {
++	for asked, want := range map[int64]int64{0: 1 << 20, 1: 1, 1 << 30: 1 << 30} {
++		if got, err := ReadLimit(asked); err != nil || got != want {
++			t.Errorf("ReadLimit(%d) = %d, %v, want %d", asked, got, err, want)
++		}
++	}
++	for _, asked := range []int64{-1, 1<<30 + 1} {
++		if got, err := ReadLimit(asked); err == nil {
++			t.Errorf("ReadLimit(%d) = %d", asked, got)
++		}
++	}
++}
+diff --git a/internal/domain/index.go b/internal/domain/index.go
+--- a/internal/domain/index.go
++++ b/internal/domain/index.go
+@@ -4,24 +4,27 @@ import (
+ 	"cmp"
+ 	"errors"
+ 	"fmt"
++	"maps"
+ 	"slices"
+ )
+ 
+ var (
+-	ErrNoPath  = errors.New("document has no path")
+-	ErrNoWords = errors.New("nothing to search for")
++	ErrNoPath    = errors.New("document has no path")
++	ErrNoWords   = errors.New("nothing to search for")
++	ErrDuplicate = errors.New("document is already in the index")
+ )
+ 
+-// Index says in which documents a word is found.
++// Index says in which documents a word is found, and how often.
+ type Index struct {
+-	// Documents holds the paths in the order in which they were added.
+-	Documents []string `json:"documents"`
+-	// Postings holds, for each word, the paths of the documents that have it.
+-	Postings map[string][]string `json:"postings"`
++	// Documents holds the number of words of each document, by path. A document
++	// without words is here and nowhere else.
++	Documents map[string]int `json:"documents"`
++	// Postings holds, for each word, the number of times it is in a document.
++	Postings map[string]map[string]int `json:"postings"`
+ }
+ 
+ func NewIndex() *Index {
+-	return &Index{Postings: make(map[string][]string)}
++	return &Index{Documents: make(map[string]int), Postings: make(map[string]map[string]int)}
+ }
+ 
+ // Add puts a document in the index.
+@@ -29,36 +32,80 @@ func (x *Index) Add(doc Document) error {
+ 	if doc.Path == "" {
+ 		return ErrNoPath
+ 	}
+-	if slices.Contains(x.Documents, doc.Path) {
+-		return fmt.Errorf("document %s is already in the index", doc.Path)
++	if _, dup := x.Documents[doc.Path]; dup {
++		return fmt.Errorf("%w: %s", ErrDuplicate, doc.Path)
+ 	}
+-	x.Documents = append(x.Documents, doc.Path)
+ 	words := Words(doc.Text)
+-	slices.Sort(words)
+-	for _, word := range slices.Compact(words) {
+-		x.Postings[word] = append(x.Postings[word], doc.Path)
++	x.Documents[doc.Path] = len(words)
++	for _, word := range words {
++		posting := x.Postings[word]
++		if posting == nil {
++			posting = make(map[string]int)
++			x.Postings[word] = posting
++		}
++		posting[doc.Path]++
+ 	}
+ 	return nil
+ }
+ 
+-// Hit is a document that a search found.
++// Merge adds everything in part to x. The two must have no document in common;
++// if they do, x stays as it was. Afterwards they share no memory.
++func (x *Index) Merge(part *Index) error {
++	if part == nil {
++		return nil
++	}
++	for _, path := range slices.Sorted(maps.Keys(part.Documents)) {
++		if _, dup := x.Documents[path]; dup {
++			return fmt.Errorf("merge: %w: %s", ErrDuplicate, path)
++		}
++	}
++	maps.Copy(x.Documents, part.Documents)
++	for word, posting := range part.Postings {
++		if have, ok := x.Postings[word]; ok {
++			maps.Copy(have, posting)
++		} else {
++			x.Postings[word] = maps.Clone(posting)
++		}
++	}
++	return nil
++}
++
++// Hit is a document that a search found, with the number of matching words.
+ type Hit struct {
+-	Path string
++	Path  string
++	Count int
+ }
+ 
+-// Search returns the documents that hold every word of the query, by path.
++// Search returns the documents that hold every word of the query, the one with
++// the most matches first.
+ func (x *Index) Search(query string) ([]Hit, error) {
+ 	words := Words(query)
+ 	if len(words) == 0 {
+ 		return nil, ErrNoWords
+ 	}
++	slices.Sort(words)
++	words = slices.Compact(words)
+ 	var hits []Hit
+-	for _, path := range x.Postings[words[0]] {
+-		missing := func(word string) bool { return !slices.Contains(x.Postings[word], path) }
+-		if !slices.ContainsFunc(words[1:], missing) {
+-			hits = append(hits, Hit{Path: path})
++	for path := range x.Postings[words[0]] {
++		if count := x.matches(path, words); count > 0 {
++			hits = append(hits, Hit{Path: path, Count: count})
+ 		}
+ 	}
+-	slices.SortFunc(hits, func(a, b Hit) int { return cmp.Compare(a.Path, b.Path) })
++	slices.SortFunc(hits, func(a, b Hit) int {
++		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Path, b.Path))
++	})
+ 	return hits, nil
+ }
++
++// matches counts the words in a document, or returns 0 if one of them is absent.
++func (x *Index) matches(path string, words []string) int {
++	total := 0
++	for _, word := range words {
++		count := x.Postings[word][path]
++		if count == 0 {
++			return 0
++		}
++		total += count
++	}
++	return total
++}
+diff --git a/internal/domain/index_test.go b/internal/domain/index_test.go
+--- a/internal/domain/index_test.go
++++ b/internal/domain/index_test.go
+@@ -47,7 +47,7 @@ func TestSearchWantsEveryWord(t *testing.T) {
+ 		Document{Path: "c.txt", Text: "harbour"},
+ 	)
+ 	hits, err := index.Search("Ferry harbour")
+-	if err != nil || !slices.Equal(paths(hits), []string{"a.txt", "b.txt"}) {
++	if err != nil || !slices.Equal(paths(hits), []string{"a.txt", "b.txt"}) || hits[0].Count != 3 {
+ 		t.Fatalf("hits = %v, err = %v", hits, err)
+ 	}
+ 	if _, err := index.Search(" - "); !errors.Is(err, ErrNoWords) {
+@@ -60,7 +60,46 @@ func TestAddRefuses(t *testing.T) {
+ 	if err := index.Add(Document{Text: "words"}); !errors.Is(err, ErrNoPath) {
+ 		t.Errorf("no path: %v", err)
+ 	}
+-	if err := index.Add(Document{Path: "a.txt"}); err == nil {
+-		t.Error("the same path was added twice")
++	if err := index.Add(Document{Path: "a.txt"}); !errors.Is(err, ErrDuplicate) {
++		t.Errorf("the same path twice: %v", err)
++	}
++}
++
++func TestAddKeepsAnEmptyDocument(t *testing.T) {
++	index := filled(t, Document{Path: "empty.txt"})
++	if count, ok := index.Documents["empty.txt"]; !ok || count != 0 {
++		t.Fatalf("documents = %v", index.Documents)
++	}
++}
++
++func TestMergeJoinsPostings(t *testing.T) {
++	whole := filled(t, Document{Path: "a.txt", Text: "ferry"})
++	part := filled(t, Document{Path: "b.txt", Text: "ferry ferry harbour"}, Document{Path: "c.txt"})
++	if err := whole.Merge(part); err != nil {
++		t.Fatal(err)
++	}
++	if err := whole.Merge(nil); err != nil {
++		t.Fatal(err)
++	}
++	hits, err := whole.Search("ferry")
++	if err != nil || !slices.Equal(paths(hits), []string{"b.txt", "a.txt"}) || len(whole.Documents) != 3 {
++		t.Fatalf("hits = %v, documents = %v, err = %v", hits, whole.Documents, err)
++	}
++	if err := part.Add(Document{Path: "d.txt", Text: "harbour"}); err != nil {
++		t.Fatal(err)
++	}
++	if len(whole.Postings["harbour"]) != 1 {
++		t.Fatal("a later change of the part reached the whole")
++	}
++}
++
++func TestMergeRefusesASharedDocumentAndChangesNothing(t *testing.T) {
++	whole := filled(t, Document{Path: "b.txt", Text: "ferry"})
++	part := filled(t, Document{Path: "a.txt", Text: "harbour"}, Document{Path: "b.txt", Text: "harbour"})
++	if err := whole.Merge(part); !errors.Is(err, ErrDuplicate) {
++		t.Fatalf("err = %v, want ErrDuplicate", err)
++	}
++	if len(whole.Documents) != 1 || len(whole.Postings) != 1 {
++		t.Fatalf("whole = %+v", whole)
+ 	}
+ }
+diff --git a/internal/domain/skipped.go b/internal/domain/skipped.go
+new file mode 100644
+--- /dev/null
++++ b/internal/domain/skipped.go
+@@ -0,0 +1,34 @@
++package domain
++
++import "fmt"
++
++// Reason says why a file could not be used.
++type Reason string
++
++const (
++	Missing    Reason = "missing"
++	TooLarge   Reason = "too_large"
++	Binary     Reason = "binary"
++	Unreadable Reason = "unreadable"
++)
++
++// Reasons returns all reasons in the order in which they are reported.
++func Reasons() []Reason {
++	return []Reason{Missing, TooLarge, Binary, Unreadable}
++}
++
++// ReadError is a file that could not be used. Err holds the message of the
++// system, or of the reader for a file that it refused.
++type ReadError struct {
++	Path   string
++	Reason Reason
++	Err    error
++}
++
++func (e *ReadError) Error() string {
++	return fmt.Sprintf("%s: %s: %v", e.Path, e.Reason, e.Err)
++}
++
++func (e *ReadError) Unwrap() error {
++	return e.Err
++}

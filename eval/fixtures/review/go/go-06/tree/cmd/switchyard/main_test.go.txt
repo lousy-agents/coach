@@ -1,0 +1,46 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func call(t *testing.T, want int, args ...string) string {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	if got := run(args, &stdout, &stderr); got != want {
+		t.Fatalf("%v: exit %d, want %d\n%s", args, got, want, stderr.String())
+	}
+	return stdout.String()
+}
+
+func TestAddRunList(t *testing.T) {
+	dir := t.TempDir()
+	state := filepath.Join(dir, "jobs.json")
+	photo := filepath.Join(dir, "a.png")
+	tool := filepath.Join(dir, "tool")
+	if err := os.WriteFile(photo, []byte("pixels"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(tool, []byte("#!/bin/sh\ncp \"$1\" \"$2\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	call(t, 0, "add", "--state", state, photo, photo+".webp")
+	call(t, 0, "add", "--state", state, photo+".gone", photo+".gif")
+	call(t, 1, "run-once", "--state", state, "--tool", tool)
+	lines := strings.Split(call(t, 0, "list", "--state", state), "\n")
+	if !strings.HasPrefix(lines[0], "1\tdone\t") || !strings.HasPrefix(lines[1], "2\twaiting\t") {
+		t.Fatalf("list = %q", lines)
+	}
+}
+
+func TestWrongCommandLines(t *testing.T) {
+	for _, args := range [][]string{
+		{}, {"dance"}, {"add"}, {"add", "--state", "x", "one.png"}, {"list", "--colour"}, {"run-once", "x"},
+	} {
+		call(t, 2, args...)
+	}
+}

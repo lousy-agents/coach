@@ -1,0 +1,32 @@
+package statefile
+
+import (
+	"path/filepath"
+	"sync"
+	"testing"
+
+	"example.com/switchyard/internal/domain"
+)
+
+func TestProofSavesAtTheSameTime(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state")
+	store, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	var group sync.WaitGroup
+	for worker := range 6 {
+		group.Go(func() {
+			for i := range 25 {
+				if err := store.Save(domain.Snapshot{Revision: i*6 + worker}); err != nil {
+					t.Error(err)
+				}
+			}
+		})
+	}
+	group.Wait()
+	if snap, err := Read(path); err != nil || snap.Revision != 149 {
+		t.Errorf("revision %d is in the file, %v", snap.Revision, err)
+	}
+}

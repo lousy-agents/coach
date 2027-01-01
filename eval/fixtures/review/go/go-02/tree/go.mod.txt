@@ -1,0 +1,3 @@
+module example.com/nightshift
+
+go 1.26

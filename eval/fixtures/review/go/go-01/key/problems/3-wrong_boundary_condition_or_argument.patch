@@ -1,0 +1,12 @@
+diff --git a/internal/domain/budget.go b/internal/domain/budget.go
+--- a/internal/domain/budget.go
++++ b/internal/domain/budget.go
+@@ -30,7 +30,7 @@ func (b Budget) Add(o Object) (Budget, error) {
+ 	if o.Size < 0 {
+ 		return b, fmt.Errorf("object %q has a negative size %d", o.Key, o.Size)
+ 	}
+-	if b.maxFiles > 0 && b.files >= b.maxFiles {
++	if b.maxFiles > 0 && b.files > b.maxFiles {
+ 		return b, fmt.Errorf("%w: more than %d objects", ErrTooLarge, b.maxFiles)
+ 	}
+ 	limit := b.maxBytes

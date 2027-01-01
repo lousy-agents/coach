@@ -1,0 +1,149 @@
+diff --git a/vm/runtime/runtime.go b/vm/runtime/runtime.go
+--- a/vm/runtime/runtime.go
++++ b/vm/runtime/runtime.go
+@@ -515,6 +515,90 @@ func ToFloat64(a any) float64 {
+ 	}
+ }
+ 
++var numberTypes = map[reflect.Kind]reflect.Type{
++	reflect.Int:     reflect.TypeOf(int(0)),
++	reflect.Int8:    reflect.TypeOf(int8(0)),
++	reflect.Int16:   reflect.TypeOf(int16(0)),
++	reflect.Int32:   reflect.TypeOf(int32(0)),
++	reflect.Int64:   reflect.TypeOf(int64(0)),
++	reflect.Uint:    reflect.TypeOf(uint(0)),
++	reflect.Uint8:   reflect.TypeOf(uint8(0)),
++	reflect.Uint16:  reflect.TypeOf(uint16(0)),
++	reflect.Uint32:  reflect.TypeOf(uint32(0)),
++	reflect.Uint64:  reflect.TypeOf(uint64(0)),
++	reflect.Uintptr: reflect.TypeOf(uintptr(0)),
++	reflect.Float32: reflect.TypeOf(float32(0)),
++	reflect.Float64: reflect.TypeOf(float64(0)),
++}
++
++// ToKind converts a number to the given numeric kind. Floats are truncated
++// toward zero when converted to an integer kind. A value that already has the
++// kind (including a named type) and nil are returned unchanged. It panics if
++// the value is not a number or does not fit in the kind.
++func ToKind(a any, kind reflect.Kind) any {
++	v := reflect.ValueOf(a)
++	if !v.IsValid() || v.Kind() == kind {
++		return a
++	}
++	t, ok := numberTypes[kind]
++	if !ok {
++		return a
++	}
++	if _, ok := numberTypes[v.Kind()]; !ok {
++		panic(fmt.Sprintf("invalid operation: %v(%T)", kind, a))
++	}
++	out := reflect.New(t).Elem()
++	switch {
++	case out.CanInt():
++		if x, fits := toInt64(v); fits && !out.OverflowInt(x) {
++			out.SetInt(x)
++			return out.Interface()
++		}
++	case out.CanUint():
++		if x, fits := toUint64(v); fits && !out.OverflowUint(x) {
++			out.SetUint(x)
++			return out.Interface()
++		}
++	default:
++		f := v.Convert(numberTypes[reflect.Float64]).Float()
++		if !out.OverflowFloat(f) {
++			out.SetFloat(f)
++			return out.Interface()
++		}
++	}
++	panic(fmt.Sprintf("%v overflows %v", a, kind))
++}
++
++// toInt64 converts a number, and reports false if it does not fit.
++func toInt64(v reflect.Value) (int64, bool) {
++	switch {
++	case v.CanInt():
++		return v.Int(), true
++	case v.CanUint():
++		return int64(v.Uint()), v.Uint() <= math.MaxInt64
++	}
++	f := math.Trunc(v.Float())
++	if math.IsNaN(f) || f < math.MinInt64 || f >= math.MaxInt64 {
++		return 0, false
++	}
++	return int64(f), true
++}
++
++// toUint64 converts a number, and reports false if it does not fit.
++func toUint64(v reflect.Value) (uint64, bool) {
++	switch {
++	case v.CanInt():
++		return uint64(v.Int()), v.Int() >= 0
++	case v.CanUint():
++		return v.Uint(), true
++	}
++	f := math.Trunc(v.Float())
++	if math.IsNaN(f) || f < 0 || f >= math.MaxUint64 {
++		return 0, false
++	}
++	return uint64(f), true
++}
++
+ func ToBool(a any) bool {
+ 	if a == nil {
+ 		return false
+diff --git a/vm/runtime/to_kind_test.go b/vm/runtime/to_kind_test.go
+new file mode 100644
+--- /dev/null
++++ b/vm/runtime/to_kind_test.go
+@@ -0,0 +1,50 @@
++package runtime
++
++import (
++	"math"
++	"reflect"
++	"testing"
++
++	"github.com/expr-lang/expr/internal/testify/require"
++)
++
++func TestToKind(t *testing.T) {
++	type code int32
++	for _, tt := range []struct {
++		in   any
++		kind reflect.Kind
++		want any
++	}{
++		{1, reflect.Int8, int8(1)},
++		{-2.9, reflect.Int32, int32(-2)},
++		{uint8(3), reflect.Uintptr, uintptr(3)},
++		{2.9, reflect.Uint16, uint16(2)},
++		{7, reflect.Float32, float32(7)},
++		{math.Inf(1), reflect.Float32, float32(math.Inf(1))},
++		{code(4), reflect.Int32, code(4)},
++		{nil, reflect.Int8, nil},
++		{"a", reflect.String, "a"},
++	} {
++		require.Equal(t, tt.want, ToKind(tt.in, tt.kind), "%v as %v", tt.in, tt.kind)
++	}
++}
++
++func TestToKind_refuses(t *testing.T) {
++	for _, tt := range []struct {
++		in   any
++		kind reflect.Kind
++	}{
++		{128, reflect.Int8},
++		{uint64(math.MaxUint64), reflect.Int64},
++		{float64(1 << 63), reflect.Int64},
++		{math.NaN(), reflect.Int32},
++		{-1, reflect.Uint64},
++		{-1.0, reflect.Uint8},
++		{math.Exp2(64), reflect.Uint64},
++		{1e300, reflect.Float32},
++		{"1", reflect.Int8},
++		{true, reflect.Float32},
++	} {
++		require.Panics(t, func() { ToKind(tt.in, tt.kind) }, "%v as %v", tt.in, tt.kind)
++	}
++}

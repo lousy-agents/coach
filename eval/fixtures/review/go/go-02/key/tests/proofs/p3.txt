@@ -1,0 +1,15 @@
+package domain
+
+import (
+	"testing"
+	"time"
+)
+
+func TestProofAnOutputLimitOverTheCeilingIsRefused(t *testing.T) {
+	if err := (Limits{Timeout: time.Second, MaxOutput: MaxOutputCeiling}).Validate(); err != nil {
+		t.Fatalf("the ceiling itself: %v", err)
+	}
+	if (Limits{Timeout: time.Second, MaxOutput: MaxOutputCeiling + 1}).Validate() == nil {
+		t.Fatal("a limit over the ceiling is accepted")
+	}
+}

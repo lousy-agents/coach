@@ -1,0 +1,16 @@
+package domain
+
+import "testing"
+
+func TestProofAZoneWithoutQuietHoursStaysWithoutThem(t *testing.T) {
+	site := Settings{QuietHours: &Window{Start: 1320, End: 360}, Zones: []Zone{{Name: "ferns"}, {Name: "moss"}}}
+	zone, err := ForZone(&site, "moss")
+	if err != nil || zone.QuietHours == nil {
+		t.Fatalf("ForZone = %+v, %v", zone, err)
+	}
+	for _, listed := range site.Zones {
+		if listed.QuietHours != nil {
+			t.Errorf("the caller's zone %s now has the quiet hours %v", listed.Name, listed.QuietHours)
+		}
+	}
+}

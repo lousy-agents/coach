@@ -1,0 +1,56 @@
+{
+  "schema_version": "1",
+  "language": "go",
+  "roots": [
+    "."
+  ],
+  "layers": [
+    {
+      "name": "api",
+      "prefixes": [
+        "internal/httpapi"
+      ]
+    },
+    {
+      "name": "app",
+      "prefixes": [
+        "internal/app"
+      ]
+    },
+    {
+      "name": "archive",
+      "prefixes": [
+        "internal/archive"
+      ]
+    },
+    {
+      "name": "store",
+      "prefixes": [
+        "internal/store"
+      ]
+    }
+  ],
+  "forbidden_imports": [
+    {
+      "from": "app",
+      "to": "api"
+    },
+    {
+      "from": "archive",
+      "to": "app"
+    },
+    {
+      "from": "archive",
+      "to": "api"
+    },
+    {
+      "from": "store",
+      "to": "app"
+    },
+    {
+      "from": "store",
+      "to": "api"
+    }
+  ],
+  "required_layer": "app"
+}

@@ -1,0 +1,660 @@
+diff --git a/internal/adapter/settingsfile/decode.go b/internal/adapter/settingsfile/decode.go
+new file mode 100644
+--- /dev/null
++++ b/internal/adapter/settingsfile/decode.go
+@@ -0,0 +1,88 @@
++package settingsfile
++
++import (
++	"bytes"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"io"
++	"slices"
++	"strconv"
++	"strings"
++	"unicode"
++
++	"example.com/greenhouse/internal/domain"
++)
++
++// object holds the undecoded values of a JSON object by key.
++type object map[string]json.RawMessage
++
++// decodeStrict splits the JSON object in data into its values. It refuses keys
++// that are not in known, keys that are given twice and anything after the
++// object. Keys must match in case too, unlike in encoding/json. The parameter at
++// is the place of the object in the file; it is empty for the whole file.
++func decodeStrict(data []byte, at string, known []string) (object, error) {
++	decoder := json.NewDecoder(bytes.NewReader(data))
++	opening, err := decoder.Token()
++	if err != nil {
++		return nil, fmt.Errorf("read JSON: %w", err)
++	}
++	if opening != json.Delim('{') {
++		return nil, &domain.KeyError{Key: place(at), Reason: "must be a JSON object"}
++	}
++	fields := make(object, len(known))
++	for decoder.More() {
++		key, value, err := nextField(decoder)
++		if err != nil {
++			return nil, fmt.Errorf("read JSON: %w", err)
++		}
++		if !slices.Contains(known, key) {
++			return nil, &domain.KeyError{Key: join(at, key), Reason: "is not a key that can be set here"}
++		}
++		if _, twice := fields[key]; twice {
++			return nil, &domain.KeyError{Key: join(at, key), Reason: "is given twice"}
++		}
++		fields[key] = value
++	}
++	if _, err := decoder.Token(); err != nil {
++		return nil, fmt.Errorf("read JSON: %w", err)
++	}
++	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
++		return nil, errors.New("read JSON: there is more text after the settings")
++	}
++	return fields, nil
++}
++
++func nextField(decoder *json.Decoder) (string, json.RawMessage, error) {
++	token, err := decoder.Token()
++	if err != nil {
++		return "", nil, err
++	}
++	key, ok := token.(string)
++	if !ok {
++		return "", nil, fmt.Errorf("found %v where a key should be", token)
++	}
++	var value json.RawMessage
++	if err := decoder.Decode(&value); err != nil {
++		return "", nil, err
++	}
++	return key, value, nil
++}
++
++func place(at string) string {
++	if at == "" {
++		return "settings"
++	}
++	return at
++}
++
++// join names a key the way error messages show it, such as zones[1].minutes.
++func join(at, key string) string {
++	if key == "" || strings.ContainsFunc(key, func(r rune) bool { return !unicode.IsPrint(r) }) {
++		key = strconv.Quote(key)
++	}
++	if at == "" {
++		return key
++	}
++	return at + "." + key
++}
+diff --git a/internal/adapter/settingsfile/decode_test.go b/internal/adapter/settingsfile/decode_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/adapter/settingsfile/decode_test.go
+@@ -0,0 +1,49 @@
++package settingsfile
++
++import (
++	"errors"
++	"strings"
++	"testing"
++
++	"example.com/greenhouse/internal/domain"
++)
++
++func TestDecodeStrictKeepsNullApartFromAbsent(t *testing.T) {
++	fields, err := decodeStrict([]byte(`{"a": null, "b": {"c": 1}}`), "", []string{"a", "b", "d"})
++	if err != nil {
++		t.Fatal(err)
++	}
++	if raw, present := fields["a"]; !present || !isNull(raw) {
++		t.Errorf("a = %q, %t; want null", raw, present)
++	}
++	if string(fields["b"]) != `{"c": 1}` {
++		t.Errorf("b = %q", fields["b"])
++	}
++	if _, present := fields["d"]; present {
++		t.Error("d is there but was not given")
++	}
++}
++
++func TestDecodeStrictNamesTheRefusedKey(t *testing.T) {
++	for text, want := range map[string]string{
++		`{"name": 1, "nmae": 2}`: "zones[1].nmae",
++		`{"Name": 1}`:            "zones[1].Name",
++		`{"name": 1, "name": 2}`: "zones[1].name",
++		`{"a\u001bb": 1}`:        `zones[1]."a\x1bb"`,
++		`["name"]`:               "zones[1]",
++	} {
++		_, err := decodeStrict([]byte(text), "zones[1]", []string{"name"})
++		var keyErr *domain.KeyError
++		if !errors.As(err, &keyErr) || keyErr.Key != want {
++			t.Errorf("decodeStrict(%s) = %v, want an error for %s", text, err, want)
++		}
++	}
++}
++
++func TestDecodeStrictRefusesBrokenJSON(t *testing.T) {
++	for _, text := range []string{``, `{`, `{"a": }`, `{"a": 1`, `{"a": 1} {}`, `{"a": 1}]`, `{"a": 1,}`} {
++		if _, err := decodeStrict([]byte(text), "", []string{"a"}); err == nil || !strings.Contains(err.Error(), "JSON") {
++			t.Errorf("decodeStrict(%s) = %v, want a JSON error", text, err)
++		}
++	}
++}
+diff --git a/internal/adapter/settingsfile/load.go b/internal/adapter/settingsfile/load.go
+--- a/internal/adapter/settingsfile/load.go
++++ b/internal/adapter/settingsfile/load.go
+@@ -2,56 +2,111 @@
+ package settingsfile
+ 
+ import (
+-	"encoding/json"
+ 	"fmt"
++	"io"
+ 	"os"
+ 
+ 	"example.com/greenhouse/internal/domain"
+ )
+ 
+-type fileSettings struct {
+-	Site      string     `json:"site"`
+-	PumpLimit int        `json:"pump_litres_per_minute"`
+-	Zones     []fileZone `json:"zones"`
+-}
++const maxFileBytes = 1 << 20
+ 
+-type fileZone struct {
+-	Name            string `json:"name"`
+-	LitresPerMinute int    `json:"litres_per_minute"`
+-	Minutes         int    `json:"minutes"`
+-	First           string `json:"first"`
+-	EveryHours      int    `json:"every_hours"`
+-}
++var (
++	siteKeys = []string{"site", "pump_litres_per_minute", "quiet_hours", "zones"}
++	zoneKeys = []string{"name", "litres_per_minute", "minutes", "first", "every_hours", "quiet_hours"}
++)
+ 
+ // Files loads settings from the file system.
+ type Files struct{}
+ 
+ // Load reads and validates the settings file at path.
+ func (Files) Load(path string) (domain.Settings, error) {
+-	data, err := os.ReadFile(path)
++	data, err := readLimited(path)
++	if err != nil {
++		return domain.Settings{}, err
++	}
++	fields, err := decodeStrict(data, "", siteKeys)
+ 	if err != nil {
+ 		return domain.Settings{}, err
+ 	}
+-	var file fileSettings
+-	if err := json.Unmarshal(data, &file); err != nil {
+-		return domain.Settings{}, fmt.Errorf("read JSON: %w", err)
++	settings, err := readSite(fields)
++	if err != nil {
++		return domain.Settings{}, err
+ 	}
+-	settings := domain.Settings{Site: file.Site, PumpLimit: file.PumpLimit}
+-	for i, entry := range file.Zones {
+-		first, err := domain.ParseClock(entry.First)
++	entries, err := listValue(fields, "", "zones")
++	if err != nil {
++		return domain.Settings{}, err
++	}
++	for i, entry := range entries {
++		zone, err := readZone(entry, fmt.Sprintf("zones[%d]", i))
+ 		if err != nil {
+-			return domain.Settings{}, &domain.KeyError{Key: fmt.Sprintf("zones[%d].first", i), Reason: err.Error()}
++			return domain.Settings{}, err
+ 		}
+-		settings.Zones = append(settings.Zones, domain.Zone{
+-			Name:            entry.Name,
+-			LitresPerMinute: entry.LitresPerMinute,
+-			Minutes:         entry.Minutes,
+-			First:           first,
+-			EveryHours:      entry.EveryHours,
+-		})
++		settings.Zones = append(settings.Zones, zone)
+ 	}
+ 	if err := settings.Validate(); err != nil {
+ 		return domain.Settings{}, err
+ 	}
+ 	return settings, nil
+ }
++
++func readLimited(path string) ([]byte, error) {
++	file, err := os.Open(path)
++	if err != nil {
++		return nil, err
++	}
++	defer file.Close()
++	data, err := io.ReadAll(io.LimitReader(file, maxFileBytes+1))
++	if err != nil {
++		return nil, err
++	}
++	if len(data) > maxFileBytes {
++		return nil, fmt.Errorf("%s is larger than %d bytes", path, maxFileBytes)
++	}
++	return data, nil
++}
++
++// readSite reads the keys of the site itself, without its zones.
++func readSite(fields object) (domain.Settings, error) {
++	var settings domain.Settings
++	var err error
++	if settings.Site, err = textValue(fields, "", "site"); err != nil {
++		return domain.Settings{}, err
++	}
++	if _, present := fields["pump_litres_per_minute"]; present {
++		if settings.PumpLimit, err = wholeValue(fields, "", "pump_litres_per_minute"); err != nil {
++			return domain.Settings{}, err
++		}
++	}
++	if settings.QuietHours, err = windowValue(fields, "", "quiet_hours"); err != nil {
++		return domain.Settings{}, err
++	}
++	return settings, nil
++}
++
++func readZone(data []byte, at string) (domain.Zone, error) {
++	fields, err := decodeStrict(data, at, zoneKeys)
++	if err != nil {
++		return domain.Zone{}, err
++	}
++	var zone domain.Zone
++	if zone.Name, err = textValue(fields, at, "name"); err != nil {
++		return domain.Zone{}, err
++	}
++	if zone.LitresPerMinute, err = wholeValue(fields, at, "litres_per_minute"); err != nil {
++		return domain.Zone{}, err
++	}
++	if zone.Minutes, err = wholeValue(fields, at, "minutes"); err != nil {
++		return domain.Zone{}, err
++	}
++	if zone.First, err = clockValue(fields, at, "first"); err != nil {
++		return domain.Zone{}, err
++	}
++	if zone.EveryHours, err = wholeValue(fields, at, "every_hours"); err != nil {
++		return domain.Zone{}, err
++	}
++	if zone.QuietHours, err = windowValue(fields, at, "quiet_hours"); err != nil {
++		return domain.Zone{}, err
++	}
++	return zone, nil
++}
+diff --git a/internal/adapter/settingsfile/load_test.go b/internal/adapter/settingsfile/load_test.go
+--- a/internal/adapter/settingsfile/load_test.go
++++ b/internal/adapter/settingsfile/load_test.go
+@@ -39,9 +39,14 @@ func TestLoadReadsEveryKey(t *testing.T) {
+ 
+ func TestLoadRefusesBadFiles(t *testing.T) {
+ 	tests := map[string]string{
+-		"JSON":           `{"site": `,
+-		"zones[0].first": strings.Replace(goodFile, "05:30", "5am", 1),
+-		"zones[0].name":  strings.Replace(goodFile, "tomatoes", "", 1),
++		"zones[0].colour":      strings.Replace(goodFile, `"name"`, `"colour": "red", "name"`, 1),
++		"quiet_hours":          strings.Replace(goodFile, `"zones"`, `"quiet_hours": null, "zones"`, 1),
++		"zones[0].quiet_hours": strings.Replace(goodFile, `"name"`, `"quiet_hours": "", "name"`, 1),
++		"zones[0].minutes":     strings.Replace(goodFile, `"minutes": 20, `, "", 1),
++		"zones":                `{"site": "north", "zones": null}`,
++		"JSON":                 `{"site": `,
++		"zones[0].first":       strings.Replace(goodFile, "05:30", "5am", 1),
++		"zones[0].name":        strings.Replace(goodFile, "tomatoes", "", 1),
+ 	}
+ 	for want, text := range tests {
+ 		if _, err := (Files{}).Load(writeSettings(t, text)); err == nil || !strings.Contains(err.Error(), want) {
+@@ -52,3 +57,27 @@ func TestLoadRefusesBadFiles(t *testing.T) {
+ 		t.Error("a missing file was accepted")
+ 	}
+ }
++
++func TestLoadReadsQuietHours(t *testing.T) {
++	text := strings.Replace(goodFile, `"zones"`, `"quiet_hours": "22:00-06:00", "zones"`, 1)
++	got, err := Files{}.Load(writeSettings(t, text))
++	if err != nil {
++		t.Fatal(err)
++	}
++	if got.QuietHours == nil || *got.QuietHours != (domain.Window{Start: 1320, End: 360}) {
++		t.Errorf("quiet hours of the site = %v", got.QuietHours)
++	}
++	if got.Zones[0].QuietHours != nil {
++		t.Errorf("quiet hours of the zone = %v, want none", got.Zones[0].QuietHours)
++	}
++}
++
++func TestLoadLimitsTheFileSize(t *testing.T) {
++	padding := strings.Repeat(" ", maxFileBytes-len(goodFile))
++	if _, err := (Files{}).Load(writeSettings(t, goodFile+padding)); err != nil {
++		t.Errorf("a file of the largest size: %v", err)
++	}
++	if _, err := (Files{}).Load(writeSettings(t, goodFile+padding+" ")); err == nil {
++		t.Error("a file over the largest size was accepted")
++	}
++}
+diff --git a/internal/adapter/settingsfile/values.go b/internal/adapter/settingsfile/values.go
+new file mode 100644
+--- /dev/null
++++ b/internal/adapter/settingsfile/values.go
+@@ -0,0 +1,107 @@
++package settingsfile
++
++import (
++	"encoding/json"
++	"strings"
++
++	"example.com/greenhouse/internal/domain"
++)
++
++const windowForm = `"22:00-06:00"`
++
++func isNull(raw json.RawMessage) bool { return string(raw) == "null" }
++
++func textValue(fields object, at, key string) (string, error) {
++	raw, present := fields[key]
++	if !present {
++		return "", &domain.KeyError{Key: join(at, key), Reason: "is required"}
++	}
++	var text string
++	if err := json.Unmarshal(raw, &text); err != nil || isNull(raw) {
++		return "", &domain.KeyError{Key: join(at, key), Reason: "must be text"}
++	}
++	return text, nil
++}
++
++func wholeValue(fields object, at, key string) (int, error) {
++	raw, present := fields[key]
++	if !present {
++		return 0, &domain.KeyError{Key: join(at, key), Reason: "is required"}
++	}
++	var number int
++	if err := json.Unmarshal(raw, &number); err != nil || isNull(raw) {
++		return 0, &domain.KeyError{Key: join(at, key), Reason: "must be a whole number"}
++	}
++	return number, nil
++}
++
++func listValue(fields object, at, key string) ([]json.RawMessage, error) {
++	raw, present := fields[key]
++	if !present {
++		return nil, &domain.KeyError{Key: join(at, key), Reason: "is required"}
++	}
++	var entries []json.RawMessage
++	if err := json.Unmarshal(raw, &entries); err != nil || isNull(raw) {
++		return nil, &domain.KeyError{Key: join(at, key), Reason: "must be a list"}
++	}
++	return entries, nil
++}
++
++func clockValue(fields object, at, key string) (domain.Clock, error) {
++	text, err := textValue(fields, at, key)
++	if err != nil {
++		return 0, err
++	}
++	clock, err := domain.ParseClock(text)
++	if err != nil {
++		return 0, &domain.KeyError{Key: join(at, key), Reason: err.Error()}
++	}
++	return clock, nil
++}
++
++// windowValue returns nil for a key that is absent.
++func windowValue(fields object, at, key string) (*domain.Window, error) {
++	raw, present := fields[key]
++	if !present {
++		return nil, nil
++	}
++	window, err := parseWindow(raw, join(at, key))
++	if err != nil {
++		return nil, err
++	}
++	return &window, nil
++}
++
++// parseWindow reads a window written as "HH:MM-HH:MM". The key is only used to
++// say where a wrong value stands.
++func parseWindow(raw json.RawMessage, key string) (domain.Window, error) {
++	refuse := func(reason string) (domain.Window, error) {
++		return domain.Window{}, &domain.KeyError{Key: key, Reason: reason}
++	}
++	if isNull(raw) {
++		return refuse("must not be null; leave the key out or write a window such as " + windowForm)
++	}
++	var text string
++	if err := json.Unmarshal(raw, &text); err != nil {
++		return refuse("must be text such as " + windowForm)
++	}
++	if strings.TrimSpace(text) == "" {
++		return refuse("must not be empty; leave the key out or write a window such as " + windowForm)
++	}
++	from, to, found := strings.Cut(text, "-")
++	if !found {
++		return refuse("must have a start and an end, such as " + windowForm)
++	}
++	start, err := domain.ParseClock(from)
++	if err != nil {
++		return refuse("start: " + err.Error())
++	}
++	end, err := domain.ParseClock(to)
++	if err != nil {
++		return refuse("end: " + err.Error())
++	}
++	if start == end {
++		return refuse("must not start and end at the same time")
++	}
++	return domain.Window{Start: start, End: end}, nil
++}
+diff --git a/internal/adapter/settingsfile/values_test.go b/internal/adapter/settingsfile/values_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/adapter/settingsfile/values_test.go
+@@ -0,0 +1,46 @@
++package settingsfile
++
++import (
++	"encoding/json"
++	"errors"
++	"testing"
++
++	"example.com/greenhouse/internal/domain"
++)
++
++func TestParseWindow(t *testing.T) {
++	for text, want := range map[string]domain.Window{
++		`"12:00-13:30"`: {Start: 720, End: 810},
++		`"22:00-06:00"`: {Start: 1320, End: 360},
++		`"22:00-00:00"`: {Start: 1320, End: 0},
++	} {
++		got, err := parseWindow(json.RawMessage(text), "quiet_hours")
++		if err != nil || got != want {
++			t.Errorf("parseWindow(%s) = %v, %v; want %v", text, got, err, want)
++		}
++	}
++}
++
++func TestParseWindowRefuses(t *testing.T) {
++	for name, text := range map[string]string{
++		"null":           `null`,
++		"empty":          `""`,
++		"blank":          `"  "`,
++		"a number":       `22`,
++		"a list":         `[]`,
++		"a word":         `"night"`,
++		"no end":         `"22:00-"`,
++		"no start":       `"-06:00"`,
++		"a third time":   `"22:00-06:00-07:00"`,
++		"hour 24":        `"22:00-24:00"`,
++		"spaces between": `"22:00 - 06:00"`,
++	} {
++		t.Run(name, func(t *testing.T) {
++			got, err := parseWindow(json.RawMessage(text), "zones[3].quiet_hours")
++			var keyErr *domain.KeyError
++			if !errors.As(err, &keyErr) || keyErr.Key != "zones[3].quiet_hours" || keyErr.Reason == "" {
++				t.Fatalf("parseWindow(%s) = %v, %v; want an error that names the key", text, got, err)
++			}
++		})
++	}
++}
+diff --git a/internal/domain/settings.go b/internal/domain/settings.go
+--- a/internal/domain/settings.go
++++ b/internal/domain/settings.go
+@@ -14,7 +14,10 @@ type Settings struct {
+ 	// PumpLimit is the flow the pump can hold in litres per minute. Zero means
+ 	// that the site did not name one.
+ 	PumpLimit int
+-	Zones     []Zone
++	// QuietHours hold for every zone that has none of its own. Nil means that
++	// the site did not name any.
++	QuietHours *Window
++	Zones      []Zone
+ }
+ 
+ // Zone is a bed or bench with its own valve.
+@@ -24,6 +27,9 @@ type Zone struct {
+ 	Minutes         int
+ 	First           Clock
+ 	EveryHours      int
++	// QuietHours replace those of the site. Nil means that the zone did not
++	// name any.
++	QuietHours *Window
+ }
+ 
+ // KeyError says what is wrong with the value of one key in the settings.
+@@ -86,6 +92,21 @@ func (s Settings) Only(name string) (Settings, error) {
+ 	return Settings{}, fmt.Errorf("no zone is named %q", name)
+ }
+ 
++// ForZone returns the zone with the quiet hours that hold for it: its own if it
++// names any, and otherwise those of the site.
++func ForZone(s *Settings, name string) (Zone, error) {
++	for _, zone := range s.Zones {
++		if zone.Name != name {
++			continue
++		}
++		if zone.QuietHours == nil {
++			zone.QuietHours = s.QuietHours
++		}
++		return zone, nil
++	}
++	return Zone{}, fmt.Errorf("no zone is named %q", name)
++}
++
+ func printable(name string) bool {
+ 	if strings.TrimSpace(name) == "" {
+ 		return false
+diff --git a/internal/domain/settings_test.go b/internal/domain/settings_test.go
+--- a/internal/domain/settings_test.go
++++ b/internal/domain/settings_test.go
+@@ -51,3 +51,33 @@ func TestOnlyKeepsTheSite(t *testing.T) {
+ 		t.Fatal("an unknown zone was accepted")
+ 	}
+ }
++
++func TestForZonePrefersTheZonesOwnQuietHours(t *testing.T) {
++	site := Window{Start: 22 * 60, End: 6 * 60}
++	own := Window{Start: 12 * 60, End: 13 * 60}
++	settings := validSettings()
++	settings.Zones[1].QuietHours = &own
++
++	for name, want := range map[string]*Window{"tomatoes": nil, "basil": &own} {
++		checkQuietHours(t, settings, name, want)
++	}
++	settings.QuietHours = &site
++	for name, want := range map[string]*Window{"tomatoes": &site, "basil": &own} {
++		checkQuietHours(t, settings, name, want)
++	}
++	if _, err := ForZone(&settings, "mint"); err == nil {
++		t.Fatal("an unknown zone was accepted")
++	}
++}
++
++func checkQuietHours(t *testing.T, settings Settings, name string, want *Window) {
++	t.Helper()
++	zone, err := ForZone(&settings, name)
++	if err != nil {
++		t.Fatal(err)
++	}
++	got := zone.QuietHours
++	if (got == nil) != (want == nil) || (got != nil && *got != *want) {
++		t.Errorf("quiet hours of %s = %v, want %v", name, got, want)
++	}
++}
+diff --git a/internal/domain/window.go b/internal/domain/window.go
+new file mode 100644
+--- /dev/null
++++ b/internal/domain/window.go
+@@ -0,0 +1,31 @@
++package domain
++
++import "fmt"
++
++// Window is a part of the day that comes back every day. It includes Start and
++// not End. A window whose End is before its Start crosses midnight,
++// and one that starts and ends at the same time would be none.
++type Window struct {
++	Start Clock
++	End   Clock
++}
++
++// Contains reports whether the window covers the minute that begins at c. A
++// time after midnight of the following day counts as the same time of day.
++func (w Window) Contains(c Clock) bool {
++	c %= DayMinutes
++	if c < 0 {
++		c += DayMinutes
++	}
++	if w.Start == w.End {
++		return false
++	}
++	if w.Start < w.End {
++		return w.Start <= c && c < w.End
++	}
++	return c >= w.Start || c < w.End
++}
++
++func (w Window) String() string {
++	return fmt.Sprintf("%s-%s", w.Start, w.End)
++}
+diff --git a/internal/domain/window_test.go b/internal/domain/window_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/domain/window_test.go
+@@ -0,0 +1,33 @@
++package domain
++
++import "testing"
++
++func TestWindowContains(t *testing.T) {
++	day := Window{Start: 12 * 60, End: 14 * 60}
++	night := Window{Start: 22 * 60, End: 6 * 60}
++	tests := []struct {
++		name   string
++		window Window
++		at     Clock
++		want   bool
++	}{
++		{"before the start", day, 12*60 - 1, false},
++		{"the start", day, 12 * 60, true},
++		{"last minute", day, 14*60 - 1, true},
++		{"the end", day, 14 * 60, false},
++		{"night, before the start", night, 22*60 - 1, false},
++		{"night, the start", night, 22 * 60, true},
++		{"night, midnight", night, 0, true},
++		{"night, last minute", night, 6*60 - 1, true},
++		{"night, the end", night, 6 * 60, false},
++		{"night, one o'clock on the next day", night, DayMinutes + 60, true},
++		{"no length", Window{Start: 60, End: 60}, 60, false},
++	}
++	for _, tt := range tests {
++		t.Run(tt.name, func(t *testing.T) {
++			if got := tt.window.Contains(tt.at); got != tt.want {
++				t.Fatalf("%s contains %s = %t, want %t", tt.window, tt.at, got, tt.want)
++			}
++		})
++	}
++}

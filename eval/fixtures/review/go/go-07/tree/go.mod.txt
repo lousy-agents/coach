@@ -1,0 +1,3 @@
+module example.com/readingroom
+
+go 1.26

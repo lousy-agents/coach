@@ -1,0 +1,8 @@
+# parcelgate
+
+An HTTP service that opens shipments and answers questions about them.
+
+Read [docs/engineering-rules.md](docs/engineering-rules.md) before you change code. [README.md](README.md) says what the program does.
+
+- Run the tests with `go test ./...`, and check the code with `go vet ./...`.
+- The program uses Go's standard library only. Add no dependency.

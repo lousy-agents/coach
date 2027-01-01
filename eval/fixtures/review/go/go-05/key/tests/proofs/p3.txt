@@ -1,0 +1,25 @@
+package app
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	"example.com/parcelgate/internal/domain"
+	"example.com/parcelgate/internal/store"
+)
+
+func TestProofALongKeyIsRefused(t *testing.T) {
+	open, err := store.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	parcel := domain.Draft{Carrier: "ups", WeightGrams: 10, To: domain.Address{Name: "a", Street: "b", PostalCode: "c", City: "d"}}
+	if _, _, err := New(open, nil).Create(t.Context(), "me", "short", parcel); err != nil {
+		t.Fatal(err)
+	}
+	var invalid *domain.InvalidError
+	if _, _, err := New(open, nil).Create(t.Context(), "me", strings.Repeat("x", 100_000), parcel); !errors.As(err, &invalid) {
+		t.Errorf("a key of 100,000 bytes: %v", err)
+	}
+}

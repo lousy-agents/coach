@@ -1,0 +1,59 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func writeJobs(t *testing.T, lines ...string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "jobs")
+	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestRunReportsEveryJob(t *testing.T) {
+	path := writeJobs(t, "bad: sh -c 'echo why; exit 7'", "good: sh -c 'echo quiet'")
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"run", path}, &stdout, &stderr); code != 1 {
+		t.Errorf("exit %d", code)
+	}
+	if stdout.String() != "bad: failed (exit 7)\ngood: ok\n" {
+		t.Errorf("stdout %q", stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "bad| why\n") || strings.Contains(stderr.String(), "quiet") {
+		t.Errorf("stderr %q", stderr.String())
+	}
+}
+
+func TestExitCodes(t *testing.T) {
+	path := writeJobs(t, "good: true", "bad: false")
+	for name, tc := range map[string]struct {
+		args []string
+		want int
+	}{
+		"help":            {[]string{"--help"}, 0},
+		"run help":        {[]string{"run", "-h"}, 0},
+		"selected job":    {[]string{"run", "--only", "good", path}, 0},
+		"failed job":      {[]string{"run", path}, 1},
+		"check":           {[]string{"check", path}, 0},
+		"no command":      {nil, 2},
+		"unknown command": {[]string{"sleep"}, 2},
+		"unknown flag":    {[]string{"run", "--fast", path}, 2},
+		"no file":         {[]string{"run"}, 2},
+		"unknown job":     {[]string{"run", "--only", "good,ugly", path}, 2},
+		"missing file":    {[]string{"check", path + "-none"}, 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			if got := run(tc.args, &stdout, &stderr); got != tc.want {
+				t.Errorf("exit %d, want %d: %s", got, tc.want, stderr.String())
+			}
+		})
+	}
+}

@@ -1,0 +1,53 @@
+diff --git a/internal/app/service.go b/internal/app/service.go
+--- a/internal/app/service.go
++++ b/internal/app/service.go
+@@ -35,6 +35,10 @@ func New(open OpenStore, past *sql.DB) *Service {
+ 	return &Service{open: open, past: past, now: time.Now, newID: randomID}
+ }
+ 
++func (s *Service) Past() *sql.DB {
++	return s.past
++}
++
+ // Shipment returns a shipment of owner, open or archived.
+ func (s *Service) Shipment(ctx context.Context, owner, id string) (domain.Shipment, error) {
+ 	if !domain.ValidID(id) {
+diff --git a/internal/httpapi/recent.go b/internal/httpapi/recent.go
+--- a/internal/httpapi/recent.go
++++ b/internal/httpapi/recent.go
+@@ -1,8 +1,10 @@
+ package httpapi
+ 
+ import (
++	"fmt"
+ 	"net/http"
+ 
++	"example.com/parcelgate/internal/archive"
+ 	"example.com/parcelgate/internal/domain"
+ )
+ 
+@@ -11,12 +13,20 @@ const recentLimit = 5
+ // Recent answers with the last few shipments that a carrier delivered for
+ // the caller. It is made for a screen in the warehouse, so it names only cities.
+ func (a *API) Recent(w http.ResponseWriter, r *http.Request) {
+-	shipments, err := a.service.History(r.Context(), caller(r), r.PathValue("name"))
+-	if err != nil {
+-		a.writeError(w, r, err)
++	carrier := r.PathValue("name")
++	if !domain.ValidCarrier(carrier) {
++		a.writeError(w, r, domain.ErrNotFound)
+ 		return
+ 	}
+-	recent := cityOnly(shipments[:min(len(shipments), recentLimit)])
++	recent := []domain.Shipment{}
++	if past := a.service.Past(); past != nil {
++		shipments, err := archive.History(r.Context(), past, caller(r), carrier, recentLimit)
++		if err != nil {
++			a.writeError(w, r, fmt.Errorf("read recent shipments: %w: %w", domain.ErrUnavailable, err))
++			return
++		}
++		recent = cityOnly(shipments)
++	}
+ 	a.writeJSON(w, r, http.StatusOK, map[string][]domain.Shipment{"shipments": recent})
+ }
+ 

@@ -1,0 +1,66 @@
+package domain
+
+import (
+	"errors"
+	"slices"
+	"testing"
+)
+
+func TestWords(t *testing.T) {
+	tests := map[string][]string{
+		"":                             nil,
+		"The ferry, the HARBOUR.":      {"the", "ferry", "the", "harbour"},
+		"it's the skippers' 2nd":       {"it's", "the", "skippers", "2nd"},
+		"it\u2019s über-großartig":     {"it's", "über", "großartig"},
+		"'quoted' -- and nothing else": {"quoted", "and", "nothing", "else"},
+	}
+	for text, want := range tests {
+		if got := Words(text); !slices.Equal(got, want) {
+			t.Errorf("Words(%q) = %q, want %q", text, got, want)
+		}
+	}
+}
+
+func filled(t *testing.T, docs ...Document) *Index {
+	t.Helper()
+	index := NewIndex()
+	for _, doc := range docs {
+		if err := index.Add(doc); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return index
+}
+
+func paths(hits []Hit) []string {
+	var got []string
+	for _, hit := range hits {
+		got = append(got, hit.Path)
+	}
+	return got
+}
+
+func TestSearchWantsEveryWord(t *testing.T) {
+	index := filled(t,
+		Document{Path: "b.txt", Text: "ferry harbour"},
+		Document{Path: "a.txt", Text: "Harbour ferry ferry"},
+		Document{Path: "c.txt", Text: "harbour"},
+	)
+	hits, err := index.Search("Ferry harbour")
+	if err != nil || !slices.Equal(paths(hits), []string{"a.txt", "b.txt"}) {
+		t.Fatalf("hits = %v, err = %v", hits, err)
+	}
+	if _, err := index.Search(" - "); !errors.Is(err, ErrNoWords) {
+		t.Fatalf("empty query: %v", err)
+	}
+}
+
+func TestAddRefuses(t *testing.T) {
+	index := filled(t, Document{Path: "a.txt"})
+	if err := index.Add(Document{Text: "words"}); !errors.Is(err, ErrNoPath) {
+		t.Errorf("no path: %v", err)
+	}
+	if err := index.Add(Document{Path: "a.txt"}); err == nil {
+		t.Error("the same path was added twice")
+	}
+}

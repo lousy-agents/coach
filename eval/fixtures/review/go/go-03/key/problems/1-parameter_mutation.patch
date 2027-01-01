@@ -1,0 +1,21 @@
+diff --git a/internal/domain/settings.go b/internal/domain/settings.go
+--- a/internal/domain/settings.go
++++ b/internal/domain/settings.go
+@@ -95,14 +95,14 @@ func (s Settings) Only(name string) (Settings, error) {
+ // ForZone returns the zone with the quiet hours that hold for it: its own if it
+ // names any, and otherwise those of the site.
+ func ForZone(s *Settings, name string) (Zone, error) {
+-	for _, zone := range s.Zones {
++	for i, zone := range s.Zones {
+ 		if zone.Name != name {
+ 			continue
+ 		}
+ 		if zone.QuietHours == nil {
+-			zone.QuietHours = s.QuietHours
++			s.Zones[i].QuietHours = s.QuietHours
+ 		}
+-		return zone, nil
++		return s.Zones[i], nil
+ 	}
+ 	return Zone{}, fmt.Errorf("no zone is named %q", name)
+ }

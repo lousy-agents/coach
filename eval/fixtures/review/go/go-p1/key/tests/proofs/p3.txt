@@ -1,0 +1,14 @@
+package domain
+
+import "testing"
+
+func TestProofTheShelfTakesNoMoreThanItsLimit(t *testing.T) {
+	shelf := Shelf{Code: "ROSE", Limit: 10}
+	wines := []Wine{{SKU: "ROSE-1", Count: 6}}
+	if err := shelf.Fits(wines, 4); err != nil {
+		t.Fatalf("4 more on 6 of 10: %v", err)
+	}
+	if shelf.Fits(wines, 5) == nil {
+		t.Fatal("5 more fit on 6 of 10")
+	}
+}

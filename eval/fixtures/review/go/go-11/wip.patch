@@ -1,0 +1,428 @@
+diff --git a/builtin/size.go b/builtin/size.go
+new file mode 100644
+--- /dev/null
++++ b/builtin/size.go
+@@ -0,0 +1,304 @@
++package builtin
++
++import (
++	"encoding"
++	"encoding/json"
++	"fmt"
++	"reflect"
++	"strings"
++	"sync"
++
++	"github.com/expr-lang/expr/internal/budget"
++	"github.com/expr-lang/expr/internal/deref"
++)
++
++// sizeMode selects which encoder checkSize follows.
++type sizeMode int
++
++const (
++	sizeJSON  sizeMode = iota // encoding/json, as in toJSON
++	sizePrint                 // fmt's %v, as in string
++)
++
++var (
++	jsonMarshalerType = reflect.TypeOf((*json.Marshaler)(nil)).Elem()
++	textMarshalerType = reflect.TypeOf((*encoding.TextMarshaler)(nil)).Elem()
++	stringerType      = reflect.TypeOf((*fmt.Stringer)(nil)).Elem()
++	errorType         = reflect.TypeOf((*error)(nil)).Elem()
++	formatterType     = reflect.TypeOf((*fmt.Formatter)(nil)).Elem()
++)
++
++// checkSize returns budget.ErrExceeded if the output of encoding v is sure to
++// be larger than limit bytes. It walks v the way the encoder does: a value
++// reachable through several references, such as an array put twice into
++// another array, is counted each time. Each value adds the least number of
++// bytes the encoder writes for it: one, every byte of a string, and in JSON the
++// indentation of its line. The total is a lower bound of the size of the
++// output. Every value adds at least one, and the walk stops once the total
++// passes limit, so it costs no more than the budget allows.
++//
++// A string at the top level is not counted, as budget.StringGrowth charges
++// only the growth of a string.
++func checkSize(v any, limit uint, mode sizeMode) error {
++	s := sizer{limit: limit, mode: mode}
++	return s.walkAny(v, 0)
++}
++
++type sizer struct {
++	limit uint
++	count uint
++	mode  sizeMode
++}
++
++func (s *sizer) visit(n uint) error {
++	s.count += n
++	if s.count > s.limit {
++		return budget.ErrExceeded
++	}
++	return nil
++}
++
++// value counts a value at the given depth that takes n bytes on its own.
++func (s *sizer) value(n uint, depth int) error {
++	if s.mode == sizeJSON {
++		// toJSON puts each nested value on its own line, indented by two
++		// spaces per level.
++		n += 2 * uint(depth)
++	}
++	return s.visit(n)
++}
++
++// walkAny walks the common types of expr values without reflection.
++func (s *sizer) walkAny(v any, depth int) error {
++	switch v := v.(type) {
++	case nil, bool, int, int64, float64:
++		return s.value(1, depth)
++	case string:
++		if depth == 0 {
++			return nil
++		}
++		return s.value(1+uint(len(v)), depth)
++	case []any:
++		if err := s.enter(depth); err != nil {
++			return err
++		}
++		for _, e := range v {
++			if err := s.walkAny(e, depth+1); err != nil {
++				return err
++			}
++		}
++		return nil
++	case map[string]any:
++		return s.walkObject(v, depth)
++	}
++	return s.walk(reflect.ValueOf(v), depth)
++}
++
++func (s *sizer) walkObject(m map[string]any, depth int) error {
++	if err := s.enter(depth); err != nil {
++		return err
++	}
++	for k, e := range m {
++		if err := s.visit(uint(len(k))); err != nil {
++			return err
++		}
++		if err := s.walkAny(e, depth+1); err != nil {
++			return err
++		}
++	}
++	return nil
++}
++
++// enter counts an array or a map before its elements are walked.
++func (s *sizer) enter(depth int) error {
++	if depth > MaxDepth {
++		return ErrorMaxDepth
++	}
++	return s.value(1, depth)
++}
++
++func (s *sizer) walk(v reflect.Value, depth int) error {
++	if depth > MaxDepth {
++		return ErrorMaxDepth
++	}
++	v, single := s.unwrap(v, depth)
++	if single || !v.IsValid() {
++		return s.value(1, depth)
++	}
++	if v.Kind() == reflect.String {
++		if depth == 0 {
++			return nil
++		}
++		return s.value(1+uint(v.Len()), depth)
++	}
++	if s.mode == sizeJSON && v.Kind() == reflect.Slice && v.Type().Elem().Kind() == reflect.Uint8 {
++		// encoding/json writes []byte as one base64 string.
++		return s.value(1+uint(v.Len()), depth)
++	}
++	if err := s.value(1, depth); err != nil {
++		return err
++	}
++	if s.opaque(v) {
++		return nil
++	}
++	switch v.Kind() {
++	case reflect.Slice, reflect.Array:
++		return s.walkElements(v, depth)
++	case reflect.Map:
++		return s.walkMap(v, depth)
++	case reflect.Struct:
++		return s.walkFields(v, depth)
++	}
++	return nil
++}
++
++// unwrap follows interfaces and pointers to the value the encoder writes. It
++// reports true if it stops at one that the encoder writes on its own.
++func (s *sizer) unwrap(v reflect.Value, depth int) (reflect.Value, bool) {
++	for v.Kind() == reflect.Interface || v.Kind() == reflect.Pointer {
++		if v.IsNil() || s.opaque(v) {
++			return v, true
++		}
++		// fmt prints the address of a pointer that is not at the top level.
++		if v.Kind() == reflect.Pointer && s.mode == sizePrint && depth > 0 {
++			return v, true
++		}
++		v = v.Elem()
++	}
++	return v, false
++}
++
++func (s *sizer) walkElements(v reflect.Value, depth int) error {
++	for i := 0; i < v.Len(); i++ {
++		if err := s.walk(v.Index(i), depth+1); err != nil {
++			return err
++		}
++	}
++	return nil
++}
++
++func (s *sizer) walkMap(v reflect.Value, depth int) error {
++	it := v.MapRange()
++	for it.Next() {
++		k := it.Key()
++		if k.Kind() == reflect.Interface {
++			k = k.Elem()
++		}
++		if k.Kind() == reflect.String {
++			if err := s.visit(uint(k.Len())); err != nil {
++				return err
++			}
++		}
++		if err := s.walk(it.Value(), depth+1); err != nil {
++			return err
++		}
++	}
++	return nil
++}
++
++func (s *sizer) walkFields(v reflect.Value, depth int) error {
++	for _, f := range s.info(v.Type()).fields {
++		fv := v.Field(f.index)
++		if (f.omitEmpty && isEmptyValue(fv)) || (f.omitZero && fv.IsZero()) {
++			continue
++		}
++		if err := s.walk(fv, depth+1); err != nil {
++			return err
++		}
++	}
++	return nil
++}
++
++// opaque reports whether the encoder writes v with its own methods, whose
++// output checkSize cannot predict.
++func (s *sizer) opaque(v reflect.Value) bool {
++	t := v.Type()
++	if t.NumMethod() == 0 {
++		return false
++	}
++	// fmt calls the methods of values it can get as an interface only, so
++	// not of unexported struct fields.
++	return s.info(t).opaque && (s.mode == sizeJSON || v.CanInterface())
++}
++
++// typeInfo is what checkSize needs to know about a type in one sizeMode.
++type typeInfo struct {
++	opaque bool        // the encoder writes values of the type with their own methods
++	fields []fieldInfo // the struct fields the encoder writes
++}
++
++type fieldInfo struct {
++	index     int
++	omitEmpty bool // encoding/json skips the field if it is empty
++	omitZero  bool // encoding/json skips the field if it is zero
++}
++
++type typeKey struct {
++	t    reflect.Type
++	mode sizeMode
++}
++
++var typeInfos sync.Map // typeKey -> *typeInfo
++
++func (s *sizer) info(t reflect.Type) *typeInfo {
++	key := typeKey{t, s.mode}
++	if info, ok := typeInfos.Load(key); ok {
++		return info.(*typeInfo)
++	}
++	info := &typeInfo{}
++	if s.mode == sizeJSON {
++		info.opaque = t.Implements(jsonMarshalerType) || t.Implements(textMarshalerType)
++	} else {
++		info.opaque = t.Implements(stringerType) || t.Implements(errorType) || t.Implements(formatterType)
++	}
++	if t.Kind() == reflect.Struct {
++		for i := 0; i < t.NumField(); i++ {
++			if field, ok := s.field(t, i); ok {
++				info.fields = append(info.fields, field)
++			}
++		}
++	}
++	typeInfos.Store(key, info)
++	return info
++}
++
++// field describes field i of struct type t, or reports false if the encoder
++// does not write it.
++func (s *sizer) field(t reflect.Type, i int) (fieldInfo, bool) {
++	field := fieldInfo{index: i}
++	if s.mode == sizePrint {
++		return field, true
++	}
++	// encoding/json writes exported fields and the fields of embedded structs.
++	f := t.Field(i)
++	if !f.IsExported() && (!f.Anonymous || deref.Type(f.Type).Kind() != reflect.Struct) {
++		return fieldInfo{}, false
++	}
++	tag := f.Tag.Get("json")
++	if tag == "-" {
++		return fieldInfo{}, false
++	}
++	_, opts, _ := strings.Cut(tag, ",")
++	for opts != "" {
++		var opt string
++		opt, opts, _ = strings.Cut(opts, ",")
++		field.omitEmpty = field.omitEmpty || opt == "omitempty"
++		field.omitZero = field.omitZero || opt == "omitzero"
++	}
++	return field, true
++}
++
++// isEmptyValue reports whether encoding/json treats v as empty for omitempty.
++func isEmptyValue(v reflect.Value) bool {
++	switch v.Kind() {
++	case reflect.Array, reflect.Map, reflect.Slice, reflect.String:
++		return v.Len() == 0
++	case reflect.Bool,
++		reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
++		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr,
++		reflect.Float32, reflect.Float64,
++		reflect.Interface, reflect.Pointer:
++		return v.IsZero()
++	}
++	return false
++}
+diff --git a/builtin/size_test.go b/builtin/size_test.go
+new file mode 100644
+--- /dev/null
++++ b/builtin/size_test.go
+@@ -0,0 +1,114 @@
++package builtin
++
++import (
++	"encoding/json"
++	"errors"
++	"fmt"
++	"math"
++	"math/rand"
++	"testing"
++	"time"
++
++	"github.com/expr-lang/expr/internal/budget"
++	"github.com/expr-lang/expr/internal/testify/require"
++)
++
++type sizeStruct struct {
++	Name   string
++	hidden []int
++	Skip   []int `json:"-"`
++	Ptr    *sizeStruct
++	Time   time.Time
++	Err    error
++	Any    any
++	Bytes  []byte
++	Ints   map[int]string
++	Nested []sizeStruct
++}
++
++type myInts []int
++
++type jsonTags struct {
++	myInts
++	Empty  []int           `json:",omitempty"`
++	Zero   struct{ A int } `json:"zero,omitzero"`
++	Map    map[string]int  `json:"m,string,omitempty"`
++	Filled []int           `json:"filled,omitempty"`
++}
++
++// measure returns the count checkSize gives v with no limit.
++func measure(t *testing.T, v any, mode sizeMode) uint {
++	s := sizer{limit: math.MaxUint, mode: mode}
++	require.NoError(t, s.walkAny(v, 0))
++	return s.count
++}
++
++// randomValue returns a nested value made of the types expr creates.
++func randomValue(r *rand.Rand, depth int) any {
++	switch n := r.Intn(8); {
++	case depth > 4 || n == 0:
++		return r.Intn(1000)
++	case n == 1:
++		return []string{"", "a", "with \"quotes\"", "\x00<>&"}[r.Intn(4)]
++	case n == 2:
++		return nil
++	case n == 3:
++		return r.Float64()
++	case n < 6:
++		a := make([]any, r.Intn(4))
++		for i := range a {
++			a[i] = randomValue(r, depth+1)
++		}
++		return a
++	default:
++		m := map[string]any{}
++		for i := r.Intn(4); i > 0; i-- {
++			m[fmt.Sprint(r.Intn(100))] = randomValue(r, depth+1)
++		}
++		return m
++	}
++}
++
++// checkSize counts no more bytes than the encoders write, so it never rejects
++// an output that fits in the budget.
++func TestCheckSize_lower_bound(t *testing.T) {
++	values := []any{
++		nil, 1, 1.5, true, "", "abc",
++		[]any{}, []any{""}, []any{"", ""}, []any{[]any{}}, []any{nil},
++		map[string]any{}, map[string]any{"": ""}, map[string]any{"a": []any{1, ""}},
++		[]int(nil), []int{}, []byte("abc"), map[int]string{1: ""},
++		struct{}{}, []struct{}{{}, {}},
++		sizeStruct{},
++		&sizeStruct{Name: "a", hidden: []int{1, 2}, Skip: []int{1}, Ptr: &sizeStruct{}, Err: errors.New("e"),
++			Any: []any{1, "x"}, Bytes: []byte("xyz"), Ints: map[int]string{1: "a"}, Nested: []sizeStruct{{}, {}}},
++		[]any{&sizeStruct{}, time.Unix(0, 0), errors.New("")},
++		jsonTags{myInts: myInts{1, 2, 3}, Filled: []int{1}},
++	}
++	r := rand.New(rand.NewSource(1))
++	for i := 0; i < 1000; i++ {
++		values = append(values, randomValue(r, 0))
++	}
++	for _, v := range values {
++		b, err := json.MarshalIndent(v, "", "  ")
++		require.NoError(t, err)
++		require.Less(t, measure(t, v, sizeJSON), uint(len(b))+1, "toJSON(%#v)", v)
++		require.Less(t, measure(t, v, sizePrint), uint(len(fmt.Sprintf("%v", v)))+1, "string(%#v)", v)
++	}
++}
++
++func TestCheckSize_limit(t *testing.T) {
++	v := []any{1, "abc", map[string]any{"k": []any{nil}}}
++	for _, mode := range []sizeMode{sizeJSON, sizePrint} {
++		n := measure(t, v, mode)
++		require.NoError(t, checkSize(v, n, mode))
++		require.True(t, errors.Is(checkSize(v, n-1, mode), budget.ErrExceeded))
++	}
++}
++
++func TestCheckSize_max_depth(t *testing.T) {
++	v := any(1)
++	for i := 0; i <= MaxDepth+1; i++ {
++		v = []any{v}
++	}
++	require.True(t, errors.Is(checkSize(v, math.MaxUint, sizeJSON), ErrorMaxDepth))
++}

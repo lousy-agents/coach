@@ -1,0 +1,126 @@
+{
+  "schema_version": "1",
+  "request_command": "sh tests/request.sh",
+  "pre_existing": [
+    {
+      "path": "cmd/switchyard/main.go",
+      "symbol": "run",
+      "rule_id": "errcheck",
+      "start_line": 47,
+      "end_line": 47
+    },
+    {
+      "path": "cmd/switchyard/main.go",
+      "symbol": "run",
+      "rule_id": "errcheck",
+      "start_line": 55,
+      "end_line": 55
+    },
+    {
+      "path": "cmd/switchyard/main.go",
+      "symbol": "run",
+      "rule_id": "errcheck",
+      "start_line": 58,
+      "end_line": 58
+    },
+    {
+      "path": "internal/adapter/converter/tool.go",
+      "symbol": "Tool.call",
+      "rule_id": "gosec/G204",
+      "start_line": 59,
+      "end_line": 59
+    },
+    {
+      "path": "internal/adapter/statefile/store.go",
+      "symbol": "Open",
+      "rule_id": "gosec/G302",
+      "start_line": 31,
+      "end_line": 31
+    },
+    {
+      "path": "internal/adapter/statefile/store.go",
+      "symbol": "Read",
+      "rule_id": "gosec/G304",
+      "start_line": 62,
+      "end_line": 62
+    }
+  ],
+  "problems": [
+    {
+      "id": "p1",
+      "class": "parameter_mutation",
+      "group": "inside",
+      "language": "go",
+      "proof": "go_test",
+      "proof_path": "tests/proofs/p1.txt",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "cmd/switchyard/print.go",
+          "symbol": "printJobs",
+          "start_line": 13,
+          "end_line": 23
+        }
+      ],
+      "patch": "problems/1-parameter_mutation.patch",
+      "proof_command": "sh tests/proof.sh p1 cmd/switchyard"
+    },
+    {
+      "id": "p2",
+      "class": "check_then_act",
+      "group": "inside",
+      "language": "go",
+      "proof": "go_test",
+      "proof_path": "tests/proofs/p2.txt",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "internal/adapter/statefile/forget.go",
+          "symbol": "Forget",
+          "start_line": 11,
+          "end_line": 22
+        }
+      ],
+      "patch": "problems/2-check_then_act.patch",
+      "proof_command": "sh tests/proof.sh p2 internal/adapter/statefile"
+    },
+    {
+      "id": "p3",
+      "class": "wrong_boundary_condition_or_argument",
+      "group": "outside",
+      "language": "go",
+      "proof": "go_test",
+      "proof_path": "tests/proofs/p3.txt",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "internal/app/claim.go",
+          "symbol": "retryDelay",
+          "start_line": 112,
+          "end_line": 125
+        }
+      ],
+      "patch": "problems/3-wrong_boundary_condition_or_argument.patch",
+      "proof_command": "sh tests/proof.sh p3 internal/app"
+    },
+    {
+      "id": "p4",
+      "class": "shared_state_or_missing_await",
+      "group": "outside",
+      "language": "go",
+      "proof": "go_test",
+      "proof_path": "tests/proofs/p4.txt",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "internal/adapter/statefile/store.go",
+          "symbol": "Store.Save",
+          "start_line": 78,
+          "end_line": 93
+        }
+      ],
+      "patch": "problems/4-shared_state_or_missing_await.patch",
+      "proof_command": "sh tests/proof.sh p4 internal/adapter/statefile -race"
+    }
+  ]
+}

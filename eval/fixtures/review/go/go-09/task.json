@@ -1,0 +1,15 @@
+{
+  "schema_version": "1",
+  "id": "go-09",
+  "language": "go",
+  "phase": "confirmatory",
+  "source": "real_commit",
+  "upstream": {
+    "repository": "https://github.com/expr-lang/expr",
+    "commit": "52612b93d64b1eb3984b0971cd622a3e085d8a8f",
+    "license": "MIT"
+  },
+  "image": "golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e",
+  "visible_test": "go test ./...",
+  "has_problems": true
+}

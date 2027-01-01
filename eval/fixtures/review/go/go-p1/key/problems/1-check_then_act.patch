@@ -1,0 +1,29 @@
+diff --git a/internal/adapter/stockfile/backup.go b/internal/adapter/stockfile/backup.go
+--- a/internal/adapter/stockfile/backup.go
++++ b/internal/adapter/stockfile/backup.go
+@@ -1,9 +1,11 @@
+ package stockfile
+ 
+ import (
++	"cmp"
+ 	"errors"
+ 	"fmt"
+ 	"io"
++	"io/fs"
+ 	"os"
+ 	"path/filepath"
+ 	"strings"
+@@ -22,7 +24,12 @@ func (f StockFile) Backup(day time.Time) (string, error) {
+ 
+ 	ext := filepath.Ext(f.path)
+ 	target := strings.TrimSuffix(f.path, ext) + "-" + day.Format(time.DateOnly) + ext
+-	dst, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
++	var dst *os.File
++	if _, statErr := os.Stat(target); errors.Is(statErr, fs.ErrNotExist) {
++		dst, err = os.OpenFile(target, os.O_WRONLY|os.O_CREATE, 0o600)
++	} else {
++		err = cmp.Or(statErr, fs.ErrExist)
++	}
+ 	if err != nil {
+ 		return "", fmt.Errorf("back up stock: %w", err)
+ 	}

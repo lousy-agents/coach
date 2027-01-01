@@ -1,0 +1,312 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -12,4 +12,8 @@ relative to the folder. `search` prints the documents that hold all the words
+ and how often, best match first. `words` prints every word of the index and how
+ often it was found.
+ 
+-Exit status: 0 on success, 1 when the command failed, 2 for a wrong command line.
++A file that cannot be used is reported as `missing`, `too_large`, `binary` or
++`unreadable`, with the message of the system, and the rest is indexed.
++
++Exit status: 0 on success, 1 when the command failed, 2 for a wrong command line,
++3 when the index was written but files were skipped.
+diff --git a/cmd/readingroom/index.go b/cmd/readingroom/index.go
+--- a/cmd/readingroom/index.go
++++ b/cmd/readingroom/index.go
+@@ -7,11 +7,14 @@ import (
+ 	"io"
+ 	"os"
+ 	"os/signal"
++	"strconv"
+ 	"strings"
++	"unicode"
+ 
+ 	"example.com/readingroom/internal/adapter/catalog"
+ 	"example.com/readingroom/internal/adapter/folder"
+ 	"example.com/readingroom/internal/app"
++	"example.com/readingroom/internal/domain"
+ )
+ 
+ func index(args []string, stdout, stderr io.Writer) int {
+@@ -37,6 +40,9 @@ func index(args []string, stdout, stderr io.Writer) int {
+ 	if err := printSummary(stdout, summary); err != nil {
+ 		return failure(stderr, err)
+ 	}
++	if len(summary.Skipped) > 0 {
++		return codeSkipped
++	}
+ 	return 0
+ }
+ 
+@@ -50,12 +56,25 @@ func build(ctx context.Context, dir string, limit int64, out string, names []str
+ 	return indexer.Run(ctx, names)
+ }
+ 
++// printSummary writes a line for each skipped file, then the totals: what was
++// indexed and one line for every reason, also when no file was skipped for it.
+ func printSummary(w io.Writer, summary app.Summary) error {
+ 	var out strings.Builder
+-	for _, name := range summary.Missing {
+-		fmt.Fprintf(&out, "missing: %s\n", name)
++	for _, skipped := range summary.Skipped {
++		fmt.Fprintf(&out, "%s: %s: %s\n", skipped.Reason, oneLine(skipped.Path), oneLine(skipped.Err.Error()))
+ 	}
+ 	fmt.Fprintf(&out, "indexed %d files, %d words\n", summary.Indexed, summary.Words)
++	for _, reason := range domain.Reasons() {
++		fmt.Fprintf(&out, "skipped %s: %d\n", reason, summary.Count(reason))
++	}
+ 	_, err := io.WriteString(w, out.String())
+ 	return err
+ }
++
++// oneLine quotes a text that would break the line it is printed on.
++func oneLine(text string) string {
++	if strings.ContainsFunc(text, unicode.IsControl) {
++		return strconv.Quote(text)
++	}
++	return text
++}
+diff --git a/cmd/readingroom/main.go b/cmd/readingroom/main.go
+--- a/cmd/readingroom/main.go
++++ b/cmd/readingroom/main.go
+@@ -14,8 +14,9 @@ import (
+ )
+ 
+ const (
+-	codeFailed = 1
+-	codeUsage  = 2
++	codeFailed  = 1
++	codeUsage   = 2
++	codeSkipped = 3
+ )
+ 
+ const synopsis = `usage:
+diff --git a/cmd/readingroom/main_test.go b/cmd/readingroom/main_test.go
+--- a/cmd/readingroom/main_test.go
++++ b/cmd/readingroom/main_test.go
+@@ -31,6 +31,24 @@ func TestIndexThenSearch(t *testing.T) {
+ 	}
+ }
+ 
++func TestSkippedFilesAreSummarised(t *testing.T) {
++	docs, out := t.TempDir(), filepath.Join(t.TempDir(), "index.json")
++	for name, text := range map[string]string{"a.txt": "ferry", "b.bin": "\x00", "long.txt": "harbour master"} {
++		if err := os.WriteFile(filepath.Join(docs, name), []byte(text), 0o600); err != nil {
++			t.Fatal(err)
++		}
++	}
++	code, stdout, stderr := invoke("index", "--out", out, "--max-bytes", "7", docs, "a.txt", "b.bin", "long.txt", "gone\n.txt")
++	lines := strings.Split(stdout, "\n")
++	if code != 3 || len(lines) != 9 {
++		t.Fatalf("exit %d, %q, %q", code, stdout, stderr)
++	}
++	want := "indexed 1 files, 1 words\nskipped missing: 1\nskipped too_large: 1\nskipped binary: 1\nskipped unreadable: 0\n"
++	if !strings.HasSuffix(stdout, want) {
++		t.Fatalf("summary = %q", stdout)
++	}
++}
++
+ func TestExitStatusOfMistakes(t *testing.T) {
+ 	tests := map[string]struct {
+ 		args []string
+diff --git a/internal/app/indexing.go b/internal/app/indexing.go
+--- a/internal/app/indexing.go
++++ b/internal/app/indexing.go
+@@ -2,6 +2,7 @@
+ package app
+ 
+ import (
++	"cmp"
+ 	"context"
+ 	"errors"
+ 	"fmt"
+@@ -28,7 +29,19 @@ type Catalog interface {
+ type Summary struct {
+ 	Indexed int
+ 	Words   int
+-	Missing []string
++	// Skipped holds the files that could not be used, by path.
++	Skipped []*domain.ReadError
++}
++
++// Count returns how many files were skipped for a reason.
++func (s Summary) Count(reason domain.Reason) int {
++	n := 0
++	for _, skipped := range s.Skipped {
++		if skipped.Reason == reason {
++			n++
++		}
++	}
++	return n
+ }
+ 
+ // Indexer builds the index of a source and saves it.
+@@ -38,6 +51,7 @@ type Indexer struct {
+ }
+ 
+ // Run indexes the named files, or all files of the source when none is named.
++// A file that cannot be used is reported in the summary and does not stop the run.
+ func (ix *Indexer) Run(ctx context.Context, names []string) (Summary, error) {
+ 	names, err := ix.choose(ctx, names)
+ 	if err != nil {
+@@ -45,22 +59,19 @@ func (ix *Indexer) Run(ctx context.Context, names []string) (Summary, error) {
+ 	}
+ 	index := domain.NewIndex()
+ 	var summary Summary
+-	for _, name := range names {
+-		if err := ctx.Err(); err != nil {
+-			return Summary{}, err
+-		}
+-		doc, err := ix.Source.Read(name)
+-		if err != nil {
+-			summary.Missing = append(summary.Missing, name)
+-			continue
++	for _, part := range ix.readAll(ctx, names) {
++		if part.err != nil {
++			return Summary{}, part.err
+ 		}
+-		if err := index.Add(doc); err != nil {
+-			return Summary{}, fmt.Errorf("index %s: %w", name, err)
++		if err := index.Merge(part.index); err != nil {
++			return Summary{}, err
+ 		}
++		summary.Skipped = append(summary.Skipped, part.skipped...)
+ 	}
+ 	if err := ix.Catalog.Save(index); err != nil {
+ 		return Summary{}, err
+ 	}
++	slices.SortFunc(summary.Skipped, func(a, b *domain.ReadError) int { return cmp.Compare(a.Path, b.Path) })
+ 	summary.Indexed = len(index.Documents)
+ 	summary.Words = len(index.Postings)
+ 	return summary, nil
+diff --git a/internal/app/indexing_test.go b/internal/app/indexing_test.go
+--- a/internal/app/indexing_test.go
++++ b/internal/app/indexing_test.go
+@@ -24,6 +24,18 @@ func (s shelf) Read(name string) (domain.Document, error) {
+ 	return domain.Document{Path: name, Text: text}, nil
+ }
+ 
++type grumpyShelf struct {
++	shelf
++	errs map[string]error
++}
++
++func (s grumpyShelf) Read(name string) (domain.Document, error) {
++	if err := s.errs[name]; err != nil {
++		return domain.Document{}, err
++	}
++	return s.shelf.Read(name)
++}
++
+ type drawer struct{ index *domain.Index }
+ 
+ func (d *drawer) Save(index *domain.Index) error {
+@@ -46,6 +58,38 @@ func TestRunIndexesEverything(t *testing.T) {
+ 	}
+ }
+ 
++func TestRunReportsEachSkippedFile(t *testing.T) {
++	source := grumpyShelf{
++		shelf: shelf{"a.txt": "ferry", "empty.txt": ""},
++		errs: map[string]error{
++			"z.bin": &domain.ReadError{Path: "z.bin", Reason: domain.Binary, Err: errors.New("not text")},
++			"b.txt": errors.New("input/output error"),
++		},
++	}
++	var kept drawer
++	indexer := Indexer{Source: source, Catalog: &kept}
++	summary, err := indexer.Run(t.Context(), []string{"z.bin", "a.txt", "b.txt", "empty.txt"})
++	if err != nil || summary.Indexed != 2 || len(summary.Skipped) != 2 {
++		t.Fatalf("summary = %+v, err = %v", summary, err)
++	}
++	if first := summary.Skipped[0]; first.Path != "b.txt" || first.Reason != domain.Unreadable {
++		t.Errorf("first = %v", first)
++	}
++	if summary.Count(domain.Binary) != 1 || summary.Count(domain.Missing) != 0 {
++		t.Errorf("skipped = %v", summary.Skipped)
++	}
++}
++
++func TestRunStopsWhenCancelled(t *testing.T) {
++	ctx, cancel := context.WithCancel(t.Context())
++	cancel()
++	var kept drawer
++	indexer := Indexer{Source: shelf{"a.txt": "ferry"}, Catalog: &kept}
++	if _, err := indexer.Run(ctx, nil); !errors.Is(err, context.Canceled) || kept.index != nil {
++		t.Fatalf("err = %v, saved = %v", err, kept.index)
++	}
++}
++
+ func TestRunRefusesAnEmptyName(t *testing.T) {
+ 	indexer := Indexer{Source: shelf{}, Catalog: &drawer{}}
+ 	if _, err := indexer.Run(t.Context(), []string{""}); err == nil {
+diff --git a/internal/app/parts.go b/internal/app/parts.go
+new file mode 100644
+--- /dev/null
++++ b/internal/app/parts.go
+@@ -0,0 +1,64 @@
++package app
++
++import (
++	"context"
++	"errors"
++	"fmt"
++	"sync"
++
++	"example.com/readingroom/internal/domain"
++)
++
++// readers is how many files are read at the same time.
++const readers = 4
++
++// part is what one reader made of its share of the files.
++type part struct {
++	index   *domain.Index
++	skipped []*domain.ReadError
++	err     error
++}
++
++// readAll deals the names out to the readers and waits for all of them.
++func (ix *Indexer) readAll(ctx context.Context, names []string) []part {
++	shares := make([][]string, min(readers, len(names)))
++	for i, name := range names {
++		share := i % len(shares)
++		shares[share] = append(shares[share], name)
++	}
++	parts := make([]part, len(shares))
++	var wg sync.WaitGroup
++	for i, share := range shares {
++		wg.Go(func() { parts[i] = ix.readShare(ctx, share) })
++	}
++	wg.Wait()
++	return parts
++}
++
++func (ix *Indexer) readShare(ctx context.Context, names []string) part {
++	made := part{index: domain.NewIndex()}
++	for _, name := range names {
++		if err := ctx.Err(); err != nil {
++			return part{err: err}
++		}
++		doc, err := ix.Source.Read(name)
++		if err != nil {
++			made.skipped = append(made.skipped, asSkipped(name, err))
++			continue
++		}
++		if err := made.index.Add(doc); err != nil {
++			return part{err: fmt.Errorf("index %s: %w", name, err)}
++		}
++	}
++	return made
++}
++
++// asSkipped keeps the reason of the source. An error without one says only that
++// the file could not be read.
++func asSkipped(name string, err error) *domain.ReadError {
++	var known *domain.ReadError
++	if errors.As(err, &known) {
++		return known
++	}
++	return &domain.ReadError{Path: name, Reason: domain.Unreadable, Err: err}
++}

@@ -1,0 +1,18 @@
+package httpapi
+
+import (
+	"testing"
+
+	"example.com/parcelgate/internal/domain"
+)
+
+func TestProofTheListKeepsItsAddresses(t *testing.T) {
+	full := domain.Address{Name: "N", Street: "S", City: "C"}
+	list := []domain.Shipment{{ID: "shp_0001", To: full}, {ID: "shp_0002", To: full}}
+	cityOnly(list)
+	for _, sh := range list {
+		if sh.To != full {
+			t.Errorf("%s lost its address: %v", sh.ID, sh.To)
+		}
+	}
+}
