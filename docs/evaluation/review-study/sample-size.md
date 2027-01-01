@@ -6,14 +6,14 @@ Printed by `sample-size.mjs` from `protocol.draft.json`. Do not edit it by hand.
 
 | Part | Calculation | Runs |
 | --- | --- | --- |
-| Runs in a block | none 1, blind 2, coach_hook 1, coach_hook_then_blind 2, coach_tool 1, coach_tool_then_blind 2 | 9 |
-| Each of A1 and A2 | 12 × 6 | 72 |
-| Each of B1 and B2 | 12 × 6 | 72 |
+| Runs in a block | none 1, blind 2, coach_hook 1, coach_tool 1 | 5 |
+| Each of A1 and A2 | 12 × 4 | 48 |
+| Each of B1 and B2 | 12 × 4 | 48 |
 | Shared by A and B in one language | 12 × 3, counted once | 36 |
-| All blocks | 2 × 12 × 9 | 216 |
-| Pilot | 2 × 1 × 9 | 18 |
+| All blocks | 2 × 12 × 5 | 120 |
+| Pilot | 2 × 1 × 5 | 10 |
 | Labelling | 50 findings, 10 a run, 2 labellers | 10 |
-| **Total** | 0.4 weeks at an assumed 600 a week | **244** |
+| **Total** | 0.2 weeks at an assumed 600 a week | **140** |
 
 Runs repeated after a usage limit or a fault come on top and are not estimated.
 
@@ -43,13 +43,13 @@ How often a true difference in gap rate gets a label, at the high and at the low
 
 | Tasks per language | Total runs | Gap rate, corrected | Time or tokens, corrected |
 | --- | --- | --- | --- |
-| 6 | 136 | ±0.55 to ±0.79 | ×/÷ 3.17 |
-| 8 | 172 | ±0.41 to ±0.58 | ×/÷ 2.42 |
-| **12** | 244 | ±0.29 to ±0.41 | ×/÷ 1.92 |
-| 16 | 316 | ±0.24 to ±0.34 | ×/÷ 1.71 |
-| 20 | 388 | ±0.20 to ±0.29 | ×/÷ 1.60 |
-| 30 | 568 | ±0.16 to ±0.23 | ×/÷ 1.45 |
-| 50 | 928 | ±0.12 to ±0.17 | ×/÷ 1.32 |
+| 6 | 80 | ±0.55 to ±0.79 | ×/÷ 3.17 |
+| 8 | 100 | ±0.41 to ±0.58 | ×/÷ 2.42 |
+| **12** | 140 | ±0.29 to ±0.41 | ×/÷ 1.92 |
+| 16 | 180 | ±0.24 to ±0.34 | ×/÷ 1.71 |
+| 20 | 220 | ±0.20 to ±0.29 | ×/÷ 1.60 |
+| 30 | 320 | ±0.16 to ±0.23 | ×/÷ 1.45 |
+| 50 | 520 | ±0.12 to ±0.17 | ×/÷ 1.32 |
 
 ## Where the widths come from
 

@@ -29,9 +29,7 @@
     "none",
     "blind",
     "coach_hook",
-    "coach_hook_then_blind",
-    "coach_tool",
-    "coach_tool_then_blind"
+    "coach_tool"
   ],
   "claims": {
     "speed": {
@@ -123,7 +121,8 @@
       0.4,
       0.5
     ],
-    "settings": "until the protocol is frozen, tasks per language can be reduced from the end of the seeded order, in one language or both, and a _then_blind arm can be left out"
+    "settings": "until the protocol is frozen, tasks per language can be reduced from the end of the seeded order, in one language or both",
+    "order": "blocks alternate between the languages, each in its own seeded order, so that stopping early leaves whole blocks of both"
   },
   "matching": {
     "primary": "place",
@@ -201,10 +200,10 @@
       "labellers": 2,
       "counted": "findings on which both agree; the others are reported",
       "wrong_match": "of the findings the program matched, the share that names no problem or another one",
-      "missed_match": "of the planted problems the program counts as missed, the share that a labelled finding names"
+      "missed_match": "of the planted problems the program counts as missed, the share that a finding names: the labelled unmatched findings that name one, times unmatched findings over labelled unmatched findings, over the missed problems, at most 1"
     }
   },
-  "stopping_rule": "fixed number of tasks; no look at results by arm before the last block",
+  "stopping_rule": "fixed number of tasks; no look at results by arm before the last block; no block starts after 18:00 UTC on 2027-01-01, and a run still open at 18:30 is stopped and its block left out as unfinished",
   "exclusions": [
     "a block stopped by a harness fault, the network or a usage limit starts again whole, at most twice, and is listed",
     "a block that never finishes is reported as unfinished and not replaced",
@@ -216,32 +215,43 @@
   "pilot": {
     "tasks_per_language": 1,
     "tasks": "tuning only",
-    "excluded_from_confirmatory": true
+    "excluded_from_confirmatory": true,
+    "records_sha256": null
   },
   "pins": {
     "coach": {
       "version": "v0.18.0",
       "commit": "9a40f8a9709b97ad9628e46ae990cad3a827191c",
-      "binary_sha256": null
+      "binary_sha256": {
+        "amd64": null,
+        "arm64": null
+      }
     },
     "hook_script_sha256": null,
     "typescript": "7.0.2",
     "cli_version": null,
     "model": null,
     "effort": null,
-    "images": {},
     "prompts_sha256": {},
     "generator_version": null,
-    "detectors": {},
-    "real_repositories_sha256": null
+    "detectors": {
+      "gocognit": "v1.3.0",
+      "review-grade": "1"
+    },
+    "real_repositories_sha256": null,
+    "images": {
+      "go": null,
+      "typescript": null
+    }
   },
   "caps_ref": "eval/protocol/decisions/15.15.json",
   "seeds": {
-    "order": null,
+    "order": "coach-vs-blind-review-1",
     "tasks_sha256": {
       "go": {},
       "typescript": {}
-    }
+    },
+    "keys_sha256": null
   },
   "deviations": [
     {
@@ -249,6 +259,12 @@
       "what": "TypeScript has synthetic tasks only",
       "why": "preparing a public project needed a package install that was not permitted",
       "against": "the goal's balance of generated tasks and real code"
+    },
+    {
+      "date": "2027-01-01",
+      "what": "Coach was run once on the twelve TypeScript tasks before the freeze, by the thread that builds the analysis",
+      "why": "to try the scan command; the rule in tasks/typescript.md against it was overlooked",
+      "consequence": "the TypeScript tasks, tree 907977d4b66f, are fixed from that moment: a change is made only for a fault that the task checks show, and is listed here. Nothing in the classes, weights, matching or labels is changed because of the result. The result was not given to the authors of tasks"
     }
   ],
   "problem_classes": {
@@ -312,21 +328,21 @@
       "typescript": {
         "synthetic": {
           "inside": {
-            "forbidden_import": 7,
-            "parameter_mutation": 7,
-            "check_then_act": 6
+            "forbidden_import": 5,
+            "parameter_mutation": 8,
+            "check_then_act": 7
           },
           "outside": {
-            "wrong_boundary_condition_or_argument": 4,
+            "wrong_boundary_condition_or_argument": 5,
             "dropped_error": 4,
             "missing_validation_or_permission": 4,
             "shared_state_or_missing_await": 4,
-            "unreleased_resource": 4
+            "unreleased_resource": 3
           }
         }
       }
     },
-    "not_planted": "documented gaps of Coach's rules; the report lists them from docs/cli-codesignal.md",
+    "not_planted": "no problem is planted to hit a documented gap of a Coach rule, and none is avoided for it, because the authors did not read the rules' documentation. An inside class means that Coach has a rule for that kind of problem, not for the exact shape. The report lists the documented gaps and says which planted problems fall into one",
     "synthetic_inside": "all classes"
   },
   "caches": {
@@ -341,9 +357,7 @@
       "none": 1,
       "blind": 2,
       "coach_hook": 1,
-      "coach_hook_then_blind": 2,
-      "coach_tool": 1,
-      "coach_tool_then_blind": 2
+      "coach_tool": 1
     },
     "pilot_extra_reviews_per_block": 0,
     "labellers": 2,
@@ -373,7 +387,6 @@
     "gap_rate inside only (conformance)",
     "gap_rate outside only",
     "synthetic tasks and real commits apart",
-    "then_blind arms against blind",
     "problems_left",
     "completion",
     "outside problems named in coach_tool",
@@ -414,5 +427,10 @@
   "hook_tokens": {
     "rule": "session total minus the calls before the hook's first start",
     "unknown_when": "the calls in the transcript differ from the session total by more than 2%, in uncached or in cached tokens"
+  },
+  "parallel_runs": 2,
+  "clock": {
+    "last_start": "2027-01-01T18:00:00Z",
+    "stop_open_runs": "2027-01-01T18:30:00Z"
   }
 }
