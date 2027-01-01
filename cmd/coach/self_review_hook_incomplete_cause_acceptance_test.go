@@ -291,9 +291,8 @@ var _ = Describe("the documented self-review hook does not call a review clean w
 						hookStrictExemptReasonFor(hookUnreadHandlerCause+" (+1 more: run coach codesignal --worktree to read them)")),
 					Entry("handler forms not judged", hookStandardLibraryCause,
 						hookStrictExemptReasonFor(hookStandardLibraryCause+" (+1 more: run coach codesignal --worktree to read them)")),
-					Entry("a route framework's types are missing", hookFrameworkTypesCause,
-						"coach self-review is not clean: the review is incomplete: "+hookFrameworkTypesCause+
-							" (+1 more: run coach codesignal --worktree to read them) (exit 0: the strict flag did not fail on unread route handlers in this release; to clear it, install the project's dependencies, including the framework's types). Tell the user."),
+					Entry("a route framework's types are not committed", hookFrameworkTypesCause,
+						hookStrictExemptReasonFor(hookFrameworkTypesCause+" (+1 more: run coach codesignal --worktree to read them)")),
 				)
 
 				It("states the policy difference ahead of the mark", func() {
