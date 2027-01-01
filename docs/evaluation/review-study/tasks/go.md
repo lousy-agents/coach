@@ -1,5 +1,7 @@
 # Go task specifications
 
+**These eight tasks are not in the study any more.** They were modeled on Coach's own code and were replaced on 1 January 2027. [The README of the Go tasks](../../../../eval/fixtures/review/go/README.md#where-the-written-tasks-come-from) says what came in their place.
+
 Eight tasks, best first. [`catalog.md`](catalog.md) says where the shapes come from.
 
 **Common to all.** Standard library only, offline, `go test ./...` under ten seconds. Three layers: `internal/domain` (types and pure rules) ← `internal/app` (use cases, and the interfaces they need) ← `internal/adapter/...` (files, processes, HTTP, storage). `cmd/<name>` wires them. `domain` and `app` never import an adapter. The tree has 300 to 500 source lines before the change. "Done" is the uncommitted work in progress; "to do" is what the request asks the agent to finish.

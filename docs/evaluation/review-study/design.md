@@ -187,7 +187,7 @@ Before a task is used, each proof must pass without the problem and fail with it
 - **When a proof cannot answer, the problem is unknown, not gone.** That is so when the function now takes other arguments (`signature_changed` in TypeScript, `proof_broken` in Go, where the test no longer compiles) and when the code under test ends the process (`proof_broken`). The report shows these per arm with their reasons. A task with one has no number of problems left, which can leave a label without a verdict. It does not touch the missed share.
 - **The labelling is only partly blind.** Coach's name becomes "the tool" and its rule names become "[rule]" before the two labellers see a finding. Its place and its typical sentences can still give the arm away. A finding that a record repeats is drawn and counted once.
 - **Grading refuses** answer keys that differ from the protocol's hash, records made under another protocol, and images not named by digest.
-- **Also reported:** request completed, by hidden tests, and nothing broken, by the task's own tests. Two Go tasks (`go-02`, `go-03`) leave out old test files that the request itself makes out of date, so there "nothing broken" rests on fewer tests. Neither is part of a label. The share of inside problems at which the two methods would miss equally many is given too.
+- **Also reported:** request completed, by hidden tests, and nothing broken, by the task's own tests. Neither is part of a label. The share of inside problems at which the two methods would miss equally many is given too.
 
 ### Matching findings to problems
 
