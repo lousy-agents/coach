@@ -11,7 +11,7 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// junkFileCount is one more than the 5000 Go source files the Go project backend
+// junkFileCount is one more than the Go source files the Go project backend
 // reads (goProjectBudgets.MaxInputFiles), so this many makes the model
 // incomplete.
 const junkFileCount = goFileLimit + 1

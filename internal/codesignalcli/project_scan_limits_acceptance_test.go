@@ -18,8 +18,8 @@ var _ = Describe("the production limits of project analysis (#1498)", func() {
 		Expect(goProjectBudgets.MaxManifestFiles).To(Equal(5000))
 		Expect(goProjectBudgets.MaxManifestBytes).To(Equal(int64(50 << 20)))
 		Expect(goProjectBudgets.MaxWalkEntries).To(Equal(500000))
-		Expect(goProjectBudgets.MaxInputFiles).To(Equal(5000))
-		Expect(goProjectBudgets.MaxInputBytes).To(Equal(int64(50 << 20)))
+		Expect(goProjectBudgets.MaxInputFiles).To(Equal(20000))
+		Expect(goProjectBudgets.MaxInputBytes).To(Equal(int64(100 << 20)))
 	})
 
 	It("does not advertise a working-set limit, which nothing enforces", func() {

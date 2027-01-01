@@ -21,8 +21,8 @@ Project coverage: phase=go_model_build, complete=false
   count: unresolved_edges=0
   budget: graph_edges=500000
   budget: graph_nodes=100000
-  budget: input_bytes=52428800
-  budget: input_files=5000
+  budget: input_bytes=104857600
+  budget: input_files=20000
   budget: manifest_bytes=52428800
   budget: manifest_files=5000
   budget: stderr_bytes=0

@@ -10,7 +10,7 @@ import (
 // goFileLimit and goManifestLimit are the production limits of a Go project scan; the built binary cannot be given
 // smaller ones.
 const (
-	goFileLimit     = 5000
+	goFileLimit     = 20000
 	goManifestLimit = 5000
 )
 
@@ -59,7 +59,7 @@ var _ = Describe("the limits of a Go project scan (#1498)", func() {
 	When("the repository holds more than 5,000 files that are neither Go source nor manifests", func() {
 		It("reads the project complete (SCAN-2)", func() {
 			repo := goLayeredRepo()
-			commitFiles(repo, numberedFiles(goFileLimit+1, func(i int) string { return fmt.Sprintf("data/f%05d.txt", i) }, ""))
+			commitFiles(repo, numberedFiles(goManifestLimit+1, func(i int) string { return fmt.Sprintf("data/f%05d.txt", i) }, ""))
 
 			stdout, exitCode := scanProject(repo, "--format=json")
 
@@ -106,8 +106,8 @@ var _ = Describe("the limits of a Go project scan (#1498)", func() {
 			stdout, exitCode := scanProject(repo, "--format=json")
 
 			message := coverageMessages(stdout)["project_file_budget_exceeded"]
-			Expect(message).To(ContainSubstring("5,002 Go source files"))
-			Expect(message).To(ContainSubstring("at most 5,000"))
+			Expect(message).To(ContainSubstring("20,002 Go source files"))
+			Expect(message).To(ContainSubstring("at most 20,000"))
 			Expect(message).To(ContainSubstring(noNarrowingHelps))
 			Expect(message).NotTo(ContainSubstring("narrow"))
 			Expect(exitCode).To(Equal(3))
@@ -116,7 +116,7 @@ var _ = Describe("the limits of a Go project scan (#1498)", func() {
 		It("says the same on the first screen of the text report (SCAN-4)", func() {
 			stdout, _ := scanProject(repo)
 
-			Expect(stdout).To(MatchRegexp(`(?m)^ +cause: project_file_budget_exceeded: .*5,002 Go source files.*at most 5,000`))
+			Expect(stdout).To(MatchRegexp(`(?m)^ +cause: project_file_budget_exceeded: .*20,002 Go source files.*at most 20,000`))
 		})
 	})
 

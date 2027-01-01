@@ -100,12 +100,13 @@ var _ = Describe("Frontmatter made to cost as much as it can (consensus panel ro
 				var err error
 				report, err = noshow.Run(ctx, noshow.Input{FS: hostileTree(block)})
 				Expect(err).NotTo(HaveOccurred())
+			}, func() {
+				for _, fact := range report.Facts.RulePaths {
+					Expect(len(fact.Values)).To(BeNumerically("<=", 100))
+				}
 			})
 
 			Expect(gap).To(BeNumerically("<", longestCheckGap))
-			for _, fact := range report.Facts.RulePaths {
-				Expect(len(fact.Values)).To(BeNumerically("<=", 100))
-			}
 		},
 		hostileBlocks,
 	)
