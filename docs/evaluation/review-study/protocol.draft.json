@@ -264,7 +264,7 @@
       "date": "2027-01-01",
       "what": "Coach was run once on the twelve TypeScript tasks before the freeze, by the thread that builds the analysis",
       "why": "to try the scan command; the rule in tasks/typescript.md against it was overlooked",
-      "consequence": "the TypeScript tasks, tree 907977d4b66f, are fixed from that moment: a change is made only for a fault that the task checks show, and is listed here. Nothing in the classes, weights, matching or labels is changed because of the result. The result was not given to the authors of tasks"
+      "consequence": "the scan ran on tree 907977d4b66f of the TypeScript tasks. Faults that a reviewer found, who did not know of the scan, were fixed afterwards, and the tasks are frozen at tree f9594a1fb01e, commit 821fd8b2. protocol-changes.md lists each change. Nothing in the classes, weights, matching or labels is changed because of the result. The result was not given to the authors of tasks"
     }
   ],
   "problem_classes": {
