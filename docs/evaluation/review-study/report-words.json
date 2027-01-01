@@ -11,10 +11,10 @@
   ],
   "method": [
     "Problems were planted by hand, and each has a test or an independent check that fails with the problem and passes without it. No proof uses Coach or an AI model. The people and agents who wrote the programs did not read Coach's rules first.",
-    "Every kind of review got the same task, the same written project rules, the same AI model and the same limits. The blind reviewer had no access to Coach and no sign that problems had been planted. Its full instructions are published.",
+    "Every kind of review got the same task, the same written project rules, the same AI model and the same limits for each agent process. The blind review uses two processes, so it had more room. The blind reviewer had no access to Coach and no sign that problems had been planted. Its full instructions are published.",
     "A finding counts when it points at the function or line of a planted problem. A program decides that, without knowing which review the finding came from. Two fresh AI agents checked a sample with Coach's name taken out, though its way of writing may still have given it away, and the error they found is given where it matters.",
     "The plan, with the way every number is worked out, was fixed and its fingerprint posted before the first run that counts. Runs that failed because of the network or a usage limit started again. When a review itself failed, that counted as its result.",
-    "No agent could save its work as a Git commit, because Coach looks only at changes that are not committed yet. In real work, an agent that commits first hides its change from Coach's hook as we set it up."
+    "Agents were kept from saving their work as a Git commit, in the usual ways of writing that command, because Coach looks only at changes that are not committed yet. In real work, an agent that commits first hides its change from Coach's hook as we set it up."
   ],
   "limits": [
     "Few tasks. A difference that looks clear in one table can be chance. Where the range includes no difference, we say that it is too close to call.",

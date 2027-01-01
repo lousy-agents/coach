@@ -445,7 +445,7 @@
     "stop_open_runs": "2027-01-01T18:30:00Z"
   },
   "agent_limits": {
-    "commits": "git commit is denied in every arm, because coach looks at uncommitted changes only",
+    "commits": "git commit, git -C <dir> commit and git -c <setting> commit are denied in every arm, because coach looks at uncommitted changes only; other ways were not checked",
     "caps": "per agent process: the blind arm has two (review, act), the tool arm one that does both; cap hits are listed by arm"
   }
 }
