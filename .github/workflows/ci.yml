@@ -688,6 +688,17 @@ jobs:
           retention-days: 3
           compression-level: 0
 
+      - name: noshow-npm-test-packages
+        run: mise run noshow-npm-test-packages
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: noshow-test-packages
+          path: dist/noshow-npm/*.tgz
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
   # Installs those packages from a registry on the runner, on every machine that
   # coach has a build for, and runs the installed command.
   npm-install:
@@ -773,12 +784,88 @@ jobs:
           node internal/npmpackages/installtests/run.mjs --packages dist/npm --suite alpine --summary "$GITHUB_STEP_SUMMARY"
           --fixture /tmp/fixture --findings "$(node -p 'require("./testdata/release-smoke/expected.json").baseline.baseline_signals')"
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: noshow-test-packages
+          path: dist/noshow-npm
+
+      - name: install and scan with noshow-scan (alpine)
+        run: >-
+          node internal/npmpackages/installtests/noshow/run.mjs --packages dist/noshow-npm --summary "$GITHUB_STEP_SUMMARY"
+
+  # Installs noshow-scan's packages on every platform it has a package for, and scans with the installed program. The
+  # x64 musl install is in npm-install-alpine.
+  noshow-install:
+    needs: npm-test-packages
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      COACH_NPM_FIREWALL: "1"
+      MISE_AUTO_INSTALL: "false"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux-x64, runner: ubuntu-latest, tools: "node pnpm bun" }
+          - { target: linux-arm64, runner: ubuntu-24.04-arm, tools: node }
+          - { target: darwin-arm64, runner: macos-latest, tools: node }
+          - { target: darwin-x64, runner: macos-15-intel, tools: node }
+          - { target: win32-x64, runner: windows-latest, tools: node }
+          - { target: win32-arm64, runner: windows-11-arm, tools: node }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with:
+          version: "2026.12.23"
+          install_args: ${{ matrix.tools }}
+          experimental: true
+
+      - uses: SocketDev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6 # v1.4.0
+        with:
+          mode: firewall-free
+          shims: false
+          job-summary: none
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: noshow-test-packages
+          path: dist/noshow-npm
+
+      - name: check that this runner is ${{ matrix.target }}
+        shell: bash
+        run: test "$(mise exec -- node -p '`${process.platform}-${process.arch}`')" = "${{ matrix.target }}"
+
+      - name: npm-install-tools
+        run: mise run npm-install-tools
+
+      - name: install and scan
+        shell: bash
+        run: |
+          tools=()
+          if [ "${{ matrix.target }}" = linux-x64 ]; then
+            pnpm="$(mise where pnpm)/node_modules/pnpm/bin/pnpm.cjs"
+            [ -f "$pnpm" ] || pnpm="$(mise which pnpm)"
+            tools=(--pnpm "$pnpm" --bun "$(mise which bun)")
+          fi
+          mise exec -- node internal/npmpackages/installtests/noshow/run.mjs --packages dist/noshow-npm --summary "$GITHUB_STEP_SUMMARY" ${tools[@]+"${tools[@]}"}
+
+      # GitHub runs no JavaScript action in an arm64 Alpine container, so this leg starts the image that
+      # npm-install-alpine pins. The tools installed above are plain JavaScript, so they run there too.
+      - name: install and scan on musl
+        if: matrix.target == 'linux-arm64'
+        run: |
+          image="$(grep -oE 'node:[0-9.]+-alpine[0-9.]+@sha256:[0-9a-f]{64}' .github/workflows/ci.yml | head -n 1)"
+          docker run --rm -v "$PWD:/work" -w /work "$image" node internal/npmpackages/installtests/noshow/run.mjs --packages dist/noshow-npm
+
   # Single required check for branch protection. Leaf jobs stay parallel;
   # this job fails if any required leaf is not success. if: always() so a
   # failed leaf still produces a failed status rather than a missing check.
   status:
     if: always()
-    needs: [plan, verify, verify-coach, verify-policy, js-verify, projectmodel-sidecar, ts-project-backend, ts-project-backend-node26, wasm-build, vulncheck, noshow-latency, platform-smoke, distro-git, distro-git-coach, distro-git-policy, npm-test-packages, npm-install, npm-install-alpine]
+    needs: [plan, verify, verify-coach, verify-policy, js-verify, projectmodel-sidecar, ts-project-backend, ts-project-backend-node26, wasm-build, vulncheck, noshow-latency, platform-smoke, distro-git, distro-git-coach, distro-git-policy, npm-test-packages, npm-install, npm-install-alpine, noshow-install]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

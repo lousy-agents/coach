@@ -88,8 +88,8 @@ description = "Fail if any *_acceptance_test.go lacks a ginkgo/v2 import (except
 run = "go run ./cmd/acceptance-style-guard"
 
 [tasks.noshow-windows-vet]
-description = "Compile and vet pkg/noshow and its tests for Windows, where osfs translates link text (consensus panel Q17); the Windows real-symlink run waits for a Windows runner"
-run = "GOOS=windows go vet ./pkg/noshow/..."
+description = "Compile and vet pkg/noshow, cmd/noshow-scan and their tests for Windows, where osfs translates link text (consensus panel Q17); the Windows real-symlink run waits for a Windows runner"
+run = "GOOS=windows go vet ./pkg/noshow/... ./cmd/noshow-scan/..."
 
 [tasks.noshow-spec-history]
 description = "Fail if pkg/noshow/spec-digests.json changes or drops an entry the base commit records (AC-8.6); the base is COACH_NOSHOW_SPEC_BASE_SHA, else the branch COACH_NOSHOW_SPEC_BASE_REF or main, fetched from origin into a throwaway repository"
@@ -326,6 +326,10 @@ env = { COACH_NPM_INSTALL_GUARDS_ACCEPTANCE = "1" }
 [tasks.npm-test-packages]
 description = "Build coach for every platform under a version no release uses, and pack it for npm into dist/npm (needs GoReleaser)"
 run = "internal/npmpackages/installtests/pack.sh dist/npm"
+
+[tasks.noshow-npm-test-packages]
+description = "Build noshow-scan for every platform under a version no release uses, and pack it for npm into dist/noshow-npm"
+run = 'mise exec -- node js/noshow-scan/scripts/pack.mjs --tag "v0.0.0-test.g$(git rev-parse --short=12 HEAD)" --out dist/noshow-npm'
 
 [tasks.npm-install-tests]
 description = "Publish dist/npm to a registry on this machine, and install and run coach with every package manager (Linux x64)"
