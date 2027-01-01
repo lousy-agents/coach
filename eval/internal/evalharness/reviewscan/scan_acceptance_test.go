@@ -131,6 +131,18 @@ var _ = Describe("coach-eval review-scan", func() {
 		Expect(printed).To(ContainSubstring(`"protocol_status": "draft"`))
 	})
 
+	It("(R51) keeps what coach printed, so that someone else can work the result out", func() {
+		reports := filepath.Join(dir, "reports")
+		code, _, stderr := run(append(args, "--reports", reports)...)
+		Expect(code).To(BeZero(), stderr)
+		planted, err := os.ReadFile(filepath.Join(reports, "go-01.planted.json"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(planted)).To(ContainSubstring("state.hidden_input_mutation"))
+		correct, err := os.ReadFile(filepath.Join(reports, "go-01.clean.json"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(correct)).NotTo(ContainSubstring("state.hidden_input_mutation"))
+	})
+
 	It("(R51) never gives coach the caller's environment", func() {
 		GinkgoT().Setenv("ANTHROPIC_API_KEY", "x")
 		code, _, stderr := run(args...)
