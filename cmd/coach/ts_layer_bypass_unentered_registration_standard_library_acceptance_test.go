@@ -27,7 +27,7 @@ var _ = Describe("a registration the search cannot judge without the standard li
 	scan := func(source string, extra map[string]string) unenteredGapReading {
 		GinkgoHelper()
 		repo := unenteredGapRepo(source, extra)
-		removeStandardLibrary(repo)
+		removeStandardLibrary()
 		return unenteredGapReadRepo(repo)
 	}
 	causes := func(read unenteredGapReading) int {

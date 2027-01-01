@@ -1,10 +1,8 @@
 package main
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -45,7 +43,7 @@ func oversizedGoModuleFile() string {
 	return goModuleFile + strings.Repeat("x", oversizedGoModuleFilePaddingBytes)
 }
 
-func expectIncompleteVerdictDiscrimination(cleanRepo, incompleteRepo, exitCodeReason, cause, expectedCleanVerdict string, extraArgs ...string) (cleanReport, incompleteReport *codesignal.Report) {
+func expectIncompleteVerdictDiscrimination(cleanRepo, incompleteRepo string, beforeIncomplete func(), exitCodeReason, cause, expectedCleanVerdict string, extraArgs ...string) (cleanReport, incompleteReport *codesignal.Report) {
 	runBoth := func(repo, format string) ([]byte, []byte, int) {
 		args := append(append([]string{"--project-config", "project.json"}, extraArgs...), format)
 		return runCoachCodesignalBaselineRaw(repo, args...)
@@ -59,6 +57,9 @@ func expectIncompleteVerdictDiscrimination(cleanRepo, incompleteRepo, exitCodeRe
 	ExpectWithOffset(1, cleanJSONExit).To(Equal(0), "stderr: %s stdout: %s", cleanJSONErr, cleanJSONOut)
 	ExpectWithOffset(1, cleanJSONErr).To(BeEmpty())
 
+	if beforeIncomplete != nil {
+		beforeIncomplete()
+	}
 	incompleteTextOut, incompleteTextErr, incompleteTextExit := runBoth(incompleteRepo, "--format=text")
 	ExpectWithOffset(1, incompleteTextExit).To(Equal(0), "stderr: %s stdout: %s", incompleteTextErr, incompleteTextOut)
 	ExpectWithOffset(1, incompleteTextErr).To(BeEmpty())
@@ -116,10 +117,14 @@ var _ = Describe("coach codesignal rendered verdict, negative control: incomplet
 			incompleteVersion := realTypescriptVersion()
 			commitRealTSLayerFixture(incompleteRepo, incompleteVersion)
 			installRealTypescriptCompiler(incompleteRepo, true)
-			nativeName := fmt.Sprintf("typescript-%s-%s", runtime.GOOS, npmArchName())
-			Expect(os.Remove(filepath.Join(incompleteRepo, "node_modules", "@typescript", nativeName, "lib", "tsc"))).To(Succeed())
+			// Both scans use this spec's own copy, so the clean one runs first and the copy is broken before the second.
+			compiler, record := ownCoachCompiler()
+			breakNative := func() {
+				Expect(os.Remove(filepath.Join(compiler.NativeDir, "lib", "tsc"))).To(Succeed())
+				record()
+			}
 
-			expectIncompleteVerdictDiscrimination(cleanRepo, incompleteRepo,
+			expectIncompleteVerdictDiscrimination(cleanRepo, incompleteRepo, breakNative,
 				"this backend intentionally keeps exit 0 for a degraded-but-nonfatal compiler startup failure; exit status alone cannot discriminate these two runs",
 				"the native package present and version-equal but unloadable",
 				"No layer findings in the 2 project files; every one is inside a declared layer.\n",
@@ -142,7 +147,7 @@ var _ = Describe("coach codesignal rendered verdict, negative control: incomplet
 			commitFile(incompleteRepo, "pkg/handlers/handlers.go", handlersImportingDB)
 			commitFile(incompleteRepo, "project.json", goLayerPolicyConfigJSON)
 
-			_, incompleteReport := expectIncompleteVerdictDiscrimination(cleanRepo, incompleteRepo,
+			_, incompleteReport := expectIncompleteVerdictDiscrimination(cleanRepo, incompleteRepo, nil,
 				"discoverGoProject reports the unreadable go.mod through Coverage/Diagnostics rather than a hard error; exit status alone cannot discriminate these two runs",
 				"the unreadable go.mod",
 				"No active CodeSignal findings.\n")

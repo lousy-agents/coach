@@ -53,20 +53,13 @@ var _ = Describe("a handler is read by its type with the standard library the in
 	})
 })
 
-// standardLibraryDirectory is the directory of the declaration files the installed compiler ships.
-func standardLibraryDirectory(repo string) string {
-	GinkgoHelper()
-	matches, err := filepath.Glob(filepath.Join(repo, "node_modules", "@typescript", "typescript-*", "lib"))
-	Expect(err).NotTo(HaveOccurred())
-	Expect(matches).To(HaveLen(1))
-	return matches[0]
-}
-
 // removeStandardLibrary leaves the compiler with no declarations to read. lib.d.ts stays, emptied, because the compiler
 // executable panics at start when that file is missing, which reads as an unavailable backend rather than a missing library.
-func removeStandardLibrary(repo string) {
+func removeStandardLibrary() {
 	GinkgoHelper()
-	directory := standardLibraryDirectory(repo)
+	compiler, record := ownCoachCompiler()
+	defer record()
+	directory := filepath.Join(compiler.NativeDir, "lib")
 	entries, err := os.ReadDir(directory)
 	Expect(err).NotTo(HaveOccurred())
 	for _, entry := range entries {
@@ -103,7 +96,9 @@ var _ = Describe("a standard library declaration file the scan may not read leav
 	DescribeTable("the declaration file is not a regular file in the compiler's directory",
 		func(replace func(repo, entry string)) {
 			repo := unenteredGapRepo(unenteredGapHead+standardLibraryPrelude+unjudged, nil)
-			replace(repo, filepath.Join(standardLibraryDirectory(repo), fullStandardLibrary()))
+			compiler, record := ownCoachCompiler()
+			replace(repo, filepath.Join(compiler.NativeDir, "lib", fullStandardLibrary()))
+			record()
 
 			expectWithoutDeclarations(repo)
 		},

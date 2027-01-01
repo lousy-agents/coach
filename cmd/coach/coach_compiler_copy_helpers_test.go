@@ -1,0 +1,60 @@
+package main
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"sync"
+
+	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain/verifiedcompiler"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+// fetchedCoachCache is a cache directory that holds coach's copy of the compiler, fetched once per process.
+var fetchedCoachCache struct {
+	once sync.Once
+	dir  string
+	err  error
+}
+
+// giveFetchedCompiler makes the caches under home hold coach's copy, as after a first scan, for a spec whose
+// environment has no network.
+func giveFetchedCompiler(home string) {
+	GinkgoHelper()
+	if ensureRealTypeScriptCompilerAvailable() != "" {
+		return
+	}
+	fetchedCoachCache.once.Do(func() {
+		fetchedCoachCache.dir, fetchedCoachCache.err = os.MkdirTemp("", "coach-fetched-cache-*")
+		if fetchedCoachCache.err == nil {
+			_, fetchedCoachCache.err = verifiedcompiler.Ensure(context.Background(), realTypescriptVersion(), "",
+				filepath.Join(fetchedCoachCache.dir, "coach"))
+		}
+	})
+	Expect(fetchedCoachCache.err).NotTo(HaveOccurred())
+	for _, caches := range []string{".cache", filepath.Join("Library", "Caches")} {
+		Expect(os.MkdirAll(filepath.Join(home, caches), 0o755)).To(Succeed())
+		Expect(os.Symlink(filepath.Join(fetchedCoachCache.dir, "coach"), filepath.Join(home, caches, "coach"))).To(Succeed())
+	}
+}
+
+// ownCoachCompiler puts coach's copy of the compiler in a cache of this spec's own, which the scans it runs
+// then use, for a spec that needs that copy broken. record makes coach accept the copy as it then is.
+func ownCoachCompiler() (compiler verifiedcompiler.Materialized, record func()) {
+	GinkgoHelper()
+	cache := GinkgoT().TempDir()
+	GinkgoT().Setenv("XDG_CACHE_HOME", cache)
+	if userCache, err := os.UserCacheDir(); err != nil || userCache != cache {
+		// macOS finds the cache under HOME and not through XDG_CACHE_HOME.
+		GinkgoT().Setenv("HOME", cache)
+	}
+	userCache, err := os.UserCacheDir()
+	Expect(err).NotTo(HaveOccurred())
+	compiler, err = verifiedcompiler.Ensure(context.Background(), realTypescriptVersion(), "", filepath.Join(userCache, "coach"))
+	Expect(err).NotTo(HaveOccurred())
+	return compiler, func() {
+		GinkgoHelper()
+		Expect(verifiedcompiler.RecordFileDigests(filepath.Dir(filepath.Dir(compiler.CompilerDir)))).To(Succeed())
+	}
+}

@@ -67,3 +67,7 @@ func fileDigests(installDir string) ([]byte, error) {
 	})
 	return out.Bytes(), err
 }
+
+// RecordFileDigests makes Ensure accept the copy in installDir as it now is,
+// for a spec about how the analyzer reads a copy that is broken.
+func RecordFileDigests(installDir string) error { return writeFileDigests(installDir) }
