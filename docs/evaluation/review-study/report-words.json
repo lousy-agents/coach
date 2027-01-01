@@ -22,7 +22,8 @@
     "In the runs where the agent used Coach as a tool, the agent also looked at its own work again. We did not test a second look without Coach, so we cannot say how much of the result comes from Coach.",
     "The synthetic Go tasks are modeled on Coach's own code base alone, and Coach was developed on it. That may favor Coach.",
     "Naming a problem is not fixing it. The tables show both.",
-    "The study was designed, run and written up by Coach's maker with the help of AI agents. The tasks, answers, instructions and records are published so that others can check it."
+    "The study was designed, run and written up by Coach's maker with the help of AI agents. The tasks, answers, instructions and records are published so that others can check it.",
+    "Before the plan was final, on 1 January 2027, the AI agent that writes the plan and the analysis ran Coach once on the twelve TypeScript tasks and saw what it found. The tasks were fixed from then on. Every change to the plan between that moment and its final version is logged with a reason, and another agent compared the two versions."
   ],
   "rerun": [
     "Everything is in the Coach repository, with a page that explains each step. The numbers on this page can be worked out again from the published records without an AI model or an account. Running a task again needs Docker and a Claude subscription, and gives somewhat different numbers each time."

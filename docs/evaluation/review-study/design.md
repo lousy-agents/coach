@@ -70,11 +70,9 @@ One **block** is all the arms of one task. Every arm after an author session con
 | `none` | A, B | S0, an author session without a hook | Nothing. The baseline | 1 |
 | `blind` | A, B | copy of S0 | A fresh agent reviews; the author session gets its findings and acts on them | 2 |
 | `coach_hook` | A | S1, an author session with Coach's documented hook live | Nothing more: the hook runs when the author stops, and the author acts on it | 1 |
-| `coach_hook_then_blind` | A | copy of S1 | Then as `blind` | 2 |
 | `coach_tool` | B | copy of S0 | The author agent is told to review its uncommitted changes with Coach, list the problems, and act on them | 1 |
-| `coach_tool_then_blind` | B | copy of `coach_tool` | Then as `blind` | 2 |
 
-That is nine runs. In B the author's work is held constant because it is the same work. In A the hook has to be live to be tested as documented, so S0 and S1 are separate sessions of the same task, and the planted problems carry the comparison. `none` and `blind` serve both A and B in a language, so those experiments are not independent of each other.
+That is five runs. Two arms that add a blind review after Coach were designed and then left out, to fit the time and the usage limit. So the study does not say what both together would give. In B the author's work is held constant because it is the same work. In A the hook has to be live to be tested as documented, so S0 and S1 are separate sessions of the same task, and the planted problems carry the comparison. `none` and `blind` serve both A and B in a language, so those experiments are not independent of each other.
 
 **One request, so one turn.** The hook costs something at the end of every turn, and a blind review usually runs once. The report gives the hook's cost per turn, and the number of turns after which it costs more than one blind review. It does not assume a session length.
 
@@ -175,7 +173,7 @@ Before a task is used, each proof must pass without the problem and fail with it
 - **The prompt cache** lifetime is pinned to one hour, the arms of a block run back to back, and the gap since the parent's last call is recorded.
 - **Speed and parallel trials.** Coach uses the local processor and a reviewer mostly waits for a server, so running trials side by side slows Coach only. The study uses the highest parallelism at which a scan takes at most 10% longer than alone.
 - **Problems left** in the final tree are reported beside the gap rate, because naming a problem is not fixing it. If the two point in opposite directions, the gap label is inconclusive.
-- **Also reported:** request completed and nothing broken, by hidden tests; each `_then_blind` arm against `blind`; and the share of inside problems at which the two methods would miss equally many.
+- **Also reported:** request completed and nothing broken, by hidden tests, and the share of inside problems at which the two methods would miss equally many.
 
 ### Matching findings to problems
 
@@ -234,7 +232,7 @@ If fewer tasks finish than planned, the report covers the finished ones and says
 ## 9. Running it
 
 - **Pilot:** one task per language that is never used again. It checks every arm and measures tokens, minutes and parallelism. After it only the number of tasks, the parallelism, the caps and harness faults may change.
-- **Order:** blocks are shuffled by the protocol's seed, and arms are shuffled within a block as far as their parents allow. The number of tasks is fixed, and nobody looks at results by arm before the last block.
+- **Order:** blocks alternate between the languages, each language's shuffled by the protocol's seed, and arms are shuffled within a block as far as their parents allow. Stopping early therefore leaves whole blocks of both. The number of tasks is fixed, and nobody looks at results by arm before the last block.
 - **Resuming:** a finished block is never run again. A block stopped by a harness fault, the network or a usage limit starts again from its beginning, at most twice. One that never finishes is reported as failed and not replaced.
 - **A method's own failure is a result, not a fault.** A review that reaches its cap, writes no findings list or crashes, Coach included, is not run again. Problems it did not report are gaps. Its time and tokens count as measured. When the token count was lost, the task is left out of the token claim and listed. The report lists every failure by arm and cause.
 - **Pinned by hash:** Coach `v0.18.0` (commit `9a40f8a9`), the hook script in its `docs/cli-codesignal.md`, TypeScript 7.0.2, the CLI, the model and effort, the images, the detectors, the generator and every prompt. If a newer Coach is out when the pilot starts, the pin moves to it once. Coach is not fixed during the study.
@@ -310,7 +308,7 @@ One script regenerates every number and table in the report from the published r
 | Synthetic programs are small, so a scan takes about 3 s; on this repository it took 49 to 81 s on a busy machine | Coach | Real commits; scan time reported against repository size |
 | Continued sessions have a warm cache | Coach | The total with cached reads has to agree |
 | Problems named but not fixed count as caught | Coach | Problems left are reported beside the gap rate |
-| Coach's documented gaps are not planted | Coach | Not measured, for size. The report lists everything that Coach documents that it does not detect |
+| Coach's rules cover only some shapes of a problem | Blind review, on problems called inside | The task authors did not read the rules' documentation, so a planted problem can fall into a documented gap. It still counts as inside, because "inside" is about the kind. The report says which ones do |
 | `required_layer` is left out where Coach could never pass | Coach | Reported among the places where Coach loses |
 | Every arm starts with a warm build cache | Coach | Cold scan time printed beside the speed label |
 | Trials side by side may slow a scan by up to 10% | Blind review | Stated beside the speed label |
