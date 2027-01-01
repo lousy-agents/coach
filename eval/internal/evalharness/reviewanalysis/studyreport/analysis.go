@@ -23,7 +23,14 @@ type Analysis struct {
 	Flagged       []recordedblocks.Flagged               `json:"flagged"`
 	Regraded      []string                               `json:"regraded"`
 	MatcherErrors map[string]reviewanalysis.MatcherError `json:"matcher_errors"`
+	Labels        *Labels                                `json:"labels"`
 	Languages     map[string]Language                    `json:"languages"`
+}
+
+// Labels says how many findings two agents sorted by hand to measure the matcher's errors, and on how many they differ.
+type Labels struct {
+	Labelled  int `json:"labelled"`
+	Disagreed int `json:"disagreed"`
 }
 
 type Records struct {

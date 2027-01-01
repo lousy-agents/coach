@@ -133,13 +133,13 @@ func (p protocol) pins() (recordedblocks.Pins, error) {
 		return pins, fmt.Errorf("pins: %w", err)
 	}
 	values := []string{
-		pins.Coach.Version, pins.Coach.Commit, pins.Coach.BinarySHA256, pins.HookScriptSHA256, pins.TypeScript,
-		pins.CLIVersion, pins.Model, pins.Effort, pins.GeneratorVersion,
+		pins.Coach.Version, pins.Coach.Commit, pins.Coach.BinarySHA256["amd64"], pins.Coach.BinarySHA256["arm64"], pins.HookScriptSHA256, pins.TypeScript,
+		pins.CLIVersion, pins.Model, pins.Effort, pins.GeneratorVersion, pins.RealRepositories,
 	}
 	for _, language := range p.languages() {
 		values = append(values, pins.Images[language])
 	}
-	if slices.Contains(values, "") || len(pins.Prompts) == 0 {
+	if slices.Contains(values, "") || len(pins.Prompts) == 0 || len(pins.Detectors) == 0 {
 		return pins, errors.New("pins: the protocol leaves a version or hash open")
 	}
 	return pins, nil

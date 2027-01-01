@@ -76,7 +76,7 @@ func (from options) analyse() (Analysis, error) {
 	if err != nil {
 		return Analysis{}, err
 	}
-	matcherErrors, err := readMatcherErrors(from.matcherErrors, plan.Arms)
+	matcherErrors, labels, err := readMatcherErrors(from.matcherErrors, plan.Arms)
 	if err != nil {
 		return Analysis{}, err
 	}
@@ -103,7 +103,7 @@ func (from options) analyse() (Analysis, error) {
 		SchemaVersion: "1", Phase: from.phase, Protocol: reviewrecords.Protocol{ID: plan.ID, SHA256: hash}, Posted: read.Posted, RawPosted: read.RawPosted,
 		Versions: study.Versions, LeftOut: study.Left, Unfinished: study.Unfinished, Flagged: study.Flagged, Regraded: study.Regraded,
 		Records:       Records{Count: study.Records, SHA256: study.RecordsSHA256, RawSHA256: study.RawSHA256, HeldBack: study.HeldBack},
-		MatcherErrors: matcherErrors, Languages: analyse(study.Blocks, plan, from.phase, matcherErrors),
+		MatcherErrors: matcherErrors, Labels: labels, Languages: analyse(study.Blocks, plan, from.phase, matcherErrors),
 	}, nil
 }
 
@@ -119,28 +119,34 @@ func readProtocol(path string) (protocol, string, error) {
 	return plan, reviewrecords.SHA256(data), plan.checkExperiments()
 }
 
-func readMatcherErrors(path string, arms []string) (map[string]reviewanalysis.MatcherError, error) {
-	read, err := optional[map[string]struct {
-		WrongMatch  *float64 `json:"wrong_match"`
-		MissedMatch *float64 `json:"missed_match"`
+func readMatcherErrors(path string, arms []string) (map[string]reviewanalysis.MatcherError, *Labels, error) {
+	read, err := optional[struct {
+		Labels
+		Arms map[string]struct {
+			WrongMatch  *float64 `json:"wrong_match"`
+			MissedMatch *float64 `json:"missed_match"`
+		} `json:"arms"`
 	}](path)
 	if err != nil || read == nil {
-		return nil, err
+		return nil, nil, err
+	}
+	if read.Labelled <= 0 || read.Disagreed < 0 || read.Disagreed > read.Labelled {
+		return nil, nil, fmt.Errorf("%s: it needs labelled, the number of findings, and disagreed, how many of them the two labellers differ on", path)
 	}
 	errorsOf := map[string]reviewanalysis.MatcherError{}
-	for arm, each := range *read {
+	for arm, each := range read.Arms {
 		if !slices.Contains(arms, arm) {
-			return nil, fmt.Errorf("%s: the protocol has no arm %s", path, arm)
+			return nil, nil, fmt.Errorf("%s: the protocol has no arm %s", path, arm)
 		}
 		if each.WrongMatch == nil || each.MissedMatch == nil {
-			return nil, fmt.Errorf("%s: %s needs both wrong_match and missed_match; leave the arm out when one was not measured", path, arm)
+			return nil, nil, fmt.Errorf("%s: %s needs both wrong_match and missed_match; leave the arm out when one was not measured", path, arm)
 		}
 		if min(*each.WrongMatch, *each.MissedMatch) < 0 || max(*each.WrongMatch, *each.MissedMatch) > 1 {
-			return nil, fmt.Errorf("%s: an error of %s is not a share between 0 and 1", path, arm)
+			return nil, nil, fmt.Errorf("%s: an error of %s is not a share between 0 and 1", path, arm)
 		}
 		errorsOf[arm] = reviewanalysis.MatcherError{WrongMatch: *each.WrongMatch, MissedMatch: *each.MissedMatch}
 	}
-	return errorsOf, nil
+	return errorsOf, &read.Labels, nil
 }
 
 // optional reads a JSON file, or gives nil when no path is given.

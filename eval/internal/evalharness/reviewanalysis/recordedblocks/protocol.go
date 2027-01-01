@@ -57,6 +57,9 @@ func (p Plan) checkRaw(read files) error {
 	if p.RawPosted.SHA256 != read.rawSHA256 {
 		return errors.New("these are not the raw records whose hash was posted")
 	}
+	if p.RawPosted.UpdatedAt.After(p.RawPosted.CreatedAt) {
+		return errors.New("the comment with the hash of the raw records was changed after it was posted")
+	}
 	for name, record := range read.records {
 		if record.EndedAt.After(p.RawPosted.CreatedAt) {
 			return fmt.Errorf("the hash of the raw records was posted before the last run ended: %s", name)

@@ -201,6 +201,8 @@ func (a *attempt) unusable(needed, held []string) *LeftOut {
 			return left(step, "held_back")
 		case record == nil:
 			return left(step, "no_record")
+		case hookRanUnexpectedly(record.Processes):
+			return left(step, "unexpected_hook")
 		case record.grades == nil && a.gradesWereHeldBack(record, held):
 			return left(step, "grades_held_back")
 		}

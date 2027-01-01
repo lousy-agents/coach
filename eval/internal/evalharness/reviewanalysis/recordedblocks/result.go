@@ -43,7 +43,7 @@ func exitOf(record reviewrecords.Record) string {
 	switch {
 	case record.Exit.Reason != "completed":
 		return record.Exit.Reason
-	case !ranHookAsExpected(record.Processes):
+	case hookNeverRan(record.Processes):
 		return "hook_did_not_run"
 	case strings.HasPrefix(record.Step, "author") || listed:
 		return record.Exit.Reason
@@ -89,8 +89,15 @@ func plus(a, b *float64) *float64 {
 	return &total
 }
 
-func ranHookAsExpected(processes []reviewrecords.Process) bool {
-	return !slices.ContainsFunc(processes, func(process reviewrecords.Process) bool {
-		return hookRuns(process) != *process.ExpectedHookRuns
+func hookNeverRan(processes []reviewrecords.Process) bool {
+	return slices.ContainsFunc(processes, func(process reviewrecords.Process) bool {
+		return *process.ExpectedHookRuns > 0 && hookRuns(process) == 0
+	})
+}
+
+// hookRanUnexpectedly means that the harness gave an arm the hook of another one.
+func hookRanUnexpectedly(processes []reviewrecords.Process) bool {
+	return slices.ContainsFunc(processes, func(process reviewrecords.Process) bool {
+		return *process.ExpectedHookRuns == 0 && hookRuns(process) > 0
 	})
 }

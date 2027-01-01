@@ -26,7 +26,7 @@ func added(record reviewrecords.Record) cost {
 	last := record.Processes[len(record.Processes)-1]
 	if record.Step == "author_with_hook" {
 		started, ran := hookStarted(last)
-		if !ran {
+		if !ran || started.After(last.EndedAt) {
 			return cost{}
 		}
 		return cost{milliseconds: between(started, last.EndedAt), tokens: callsFrom(last, started)}
