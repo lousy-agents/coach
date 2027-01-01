@@ -32,7 +32,7 @@ const analyze = async (files: WireFile[], compiler: string, native: string) => {
 
 const json = (value: unknown) => JSON.stringify(value);
 
-/** Where the two versions are known to differ, each awaiting the owner's approval. */
+/** Where the two versions are known to differ, each accepted by the owner. */
 const listedDifferences = (response: unknown): unknown => JSON.parse(json(response).replace("'es2026', ", ""));
 
 const fixtures: Array<[string, WireFile[]]> = [
@@ -272,7 +272,7 @@ const differences: Array<[string, WireFile[], Expected, Expected]> = [
   ["a reference with no path is reported", project({}, { references: [{}] }), COMPLETE, incomplete(/'reference\.path' requires a value of type string/)],
 ];
 
-describe("each known difference between 7.0.2 and 7.1.2, awaiting the owner's approval (TSV-8)", () => {
+describe("each known difference between 7.0.2 and 7.1.2, accepted by the owner (TSV-8)", () => {
   for (const [name, files, on70, on71] of differences) {
     test(name, async () => {
       for (const [expected, compiler, native] of [
