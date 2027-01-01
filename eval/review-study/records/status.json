@@ -1,16 +1,17 @@
 {
   "schema_version": "1",
   "run_id": "review-20270101-223402",
-  "state": "waiting",
-  "reasons": [
-    "no comment of a member on the final pull request has its hash and commit"
-  ],
-  "blocks": 0,
-  "finished": 0,
+  "state": "confirmatory",
+  "reasons": null,
+  "blocks": 24,
+  "finished": 1,
   "failed": 0,
-  "updated_at": "2027-01-01T22:45:25.177403Z",
+  "updated_at": "2027-01-01T22:54:35.248782Z",
   "study_commit": "974e4a31048c5a6118263bb409b7edef2f384707",
-  "protocol": null,
+  "protocol": {
+    "sha256": "9ba6b9378efc3897d5a09cacf8f07efac937e7cf7b519769d3506a9514194cb1",
+    "commit": "d8daaa2af3fe57862f6c836b60422a4a8805d837"
+  },
   "pilot_budget": {
     "processes": 9,
     "at_stated": 0,
@@ -18,8 +19,8 @@
     "larger": false
   },
   "used_under_permission": {
-    "trials": 10,
-    "tokens": 1170697,
-    "run_hours": 0.10382446319444405
+    "trials": 20,
+    "tokens": 26694271,
+    "run_hours": 0.17221842343749927
   }
 }
