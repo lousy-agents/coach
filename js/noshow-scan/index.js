@@ -1,7 +1,7 @@
 "use strict";
 
 const { existsSync } = require("node:fs");
-const { join, toNamespacedPath } = require("node:path");
+const { join, sep, toNamespacedPath } = require("node:path");
 const { name, version, optionalDependencies } = require("./package.json");
 
 // Windows starts no program from an ordinary path this long.
@@ -11,12 +11,17 @@ function refuse(code, message) {
 	throw Object.assign(new Error(`${name}: ${message}`), { code });
 }
 
-// Node's require also searches NODE_PATH and folders in the home directory. module.paths holds neither, only the
-// node_modules folders from this file's own up to the root of the disk, so a platform package hoisted above this one is
-// found. Yarn Plug'n'Play has no such folders, and its require is strict.
+// Only the install that this file is part of is searched: module.paths holds neither NODE_PATH nor the folders in the
+// home directory that require also reads, and the folders above the outermost node_modules are left out, because a
+// repository can hold a whole install. Yarn Plug'n'Play has no such folders, and its require is strict.
 function installedManifest(dependency) {
 	if (!process.versions.pnp) {
-		return module.paths.map((folder) => join(folder, dependency, "package.json")).find((file) => existsSync(file));
+		const parts = __dirname.split(sep);
+		const outermost = parts.slice(0, parts.indexOf("node_modules") + 1).join(sep);
+		return module.paths
+			.filter((folder) => outermost && (folder === outermost || folder.startsWith(outermost + sep)))
+			.map((folder) => join(folder, dependency, "package.json"))
+			.find((file) => existsSync(file));
 	}
 	try {
 		return require.resolve(`${dependency}/package.json`);

@@ -19,7 +19,7 @@ if (error || status !== 0) {
 const { report } = JSON.parse(stdout);
 ```
 
-`binaryPath()` looks for the program beside this package's own files, so a bundler must leave the package out of its
+`binaryPath()` looks for the program in the `node_modules` folders of the install that holds this package, so a bundler must leave the package out of its
 bundle (`externals` in webpack and rspack).
 
 The program comes in an optional dependency for each platform: Linux (glibc and musl), macOS and Windows, on x64 and
