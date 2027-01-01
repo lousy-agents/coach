@@ -1,12 +1,14 @@
 {
   "schema_version": "1",
   "run_id": "review-20270101-223402",
-  "state": "pilot_done",
-  "reasons": null,
+  "state": "waiting",
+  "reasons": [
+    "it is not on the study branch"
+  ],
   "blocks": 0,
   "finished": 0,
   "failed": 0,
-  "updated_at": "2027-01-01T22:40:18.520824Z",
+  "updated_at": "2027-01-01T22:40:21.393283Z",
   "study_commit": "974e4a31048c5a6118263bb409b7edef2f384707",
   "protocol": null,
   "pilot_budget": {
