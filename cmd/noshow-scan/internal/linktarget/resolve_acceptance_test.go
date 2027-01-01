@@ -76,7 +76,7 @@ var _ = Describe("the text given for a link of a folder", func() {
 	It("answers the same for a folder off the root's path whether or not it is there, so a link cannot ask", func() {
 		elsewhere := GinkgoT().TempDir()
 		Expect(os.Mkdir(filepath.Join(elsewhere, "there"), 0o755)).To(Succeed())
-		back := "/../../" + strings.TrimPrefix(root, "/") + "/file.md"
+		back := strings.Repeat("/..", 40) + root + "/file.md"
 
 		_, there := resolver.Inside("link", elsewhere+"/there"+back)
 		_, notThere := resolver.Inside("link", elsewhere+"/absent"+back)
