@@ -1,12 +1,12 @@
 {
   "schema_version": "1",
   "run_id": "review-20270101-223402",
-  "state": "pilot",
+  "state": "pilot_done",
   "reasons": null,
-  "blocks": 2,
-  "finished": 2,
+  "blocks": 0,
+  "finished": 0,
   "failed": 0,
-  "updated_at": "2027-01-01T22:40:15.855589Z",
+  "updated_at": "2027-01-01T22:40:18.520824Z",
   "study_commit": "974e4a31048c5a6118263bb409b7edef2f384707",
   "protocol": null,
   "pilot_budget": {
