@@ -65,8 +65,9 @@ var arms = map[string][]string{
 // faults are the ways a step ends that say nothing about a method, so that the block is run again.
 var faults = []string{"harness_error", "usage_limit"}
 
-// mostAttempts is a first try and the two restarts that the protocol allows.
-const mostAttempts = 3
+// mostAttempts is a first try and the five restarts that the protocol allows. A try without a recorded fault is one
+// that the runner stopped itself, and does not count.
+const mostAttempts = 6
 
 type attempt struct {
 	block  string
@@ -97,6 +98,9 @@ func Load(dir string, plan Plan) (Study, error) {
 	attempts, err := study.group(read.records, plan)
 	if err != nil {
 		return Study{}, err
+	}
+	if block := triedTooOften(attempts, needed, read.held); block != "" {
+		return Study{}, fmt.Errorf("%s: a block may not start again more than five times", block)
 	}
 	finished := map[string]bool{}
 	for _, each := range attempts {
@@ -131,9 +135,6 @@ func (s *Study) group(records map[string]*recorded, plan Plan) ([]*attempt, erro
 		record := records[name]
 		if record.Phase != plan.Phase {
 			continue
-		}
-		if record.Attempt > mostAttempts {
-			return nil, fmt.Errorf("%s: a block may not start again more than twice", name)
 		}
 		if err := plan.checkRecord(record); err != nil {
 			return nil, fmt.Errorf("%s: %w", name, err)
@@ -182,6 +183,19 @@ func stepsOf(names []string) ([]string, error) {
 		}
 	}
 	return steps, nil
+}
+
+func triedTooOften(attempts []*attempt, needed, held []string) string {
+	tries := map[string]int{}
+	for _, each := range attempts {
+		if left := each.unusable(needed, held); left == nil || slices.Contains(faults, left.Reason) {
+			tries[each.block]++
+		}
+		if tries[each.block] > mostAttempts {
+			return each.block
+		}
+	}
+	return ""
 }
 
 // unusable looks for a fault before it looks for a missing step, because a fault is why later steps are missing.
