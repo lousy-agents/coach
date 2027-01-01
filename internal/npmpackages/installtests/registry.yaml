@@ -1,4 +1,4 @@
-# Throwaway registry for the npm install test. It holds only coach's packages and asks no other registry.
+# Throwaway registry for the npm install test. It holds only coach's and noshow-scan's packages and asks no other registry.
 storage: ./storage
 web:
   enabled: false
@@ -16,6 +16,14 @@ packages:
     publish: $authenticated
     unpublish: nobody
   '@lousy-agents/coach-*':
+    access: $all
+    publish: $authenticated
+    unpublish: nobody
+  '@lousy-agents/noshow-scan':
+    access: $all
+    publish: $authenticated
+    unpublish: nobody
+  '@lousy-agents/noshow-scan-*':
     access: $all
     publish: $authenticated
     unpublish: nobody

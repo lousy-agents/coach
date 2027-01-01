@@ -30,7 +30,7 @@ var _ = Describe("Socket Firewall in front of CI's npm installs", func() {
 			delete(firstInstalls, name)
 		}
 
-		Expect(slices.Collect(maps.Keys(firstInstalls))).To(ConsistOf("js-verify", "projectmodel-sidecar", "ts-project-backend", "ts-project-backend-node26", "npm-test-packages"))
+		Expect(slices.Collect(maps.Keys(firstInstalls))).To(ConsistOf("js-verify", "projectmodel-sidecar", "ts-project-backend", "ts-project-backend-node26", "npm-test-packages", "noshow-install"))
 		for name, install := range firstInstalls {
 			job := jobs[name]
 			setup := slices.IndexFunc(job.Steps, func(step parsedWorkflowStep) bool {
@@ -86,7 +86,7 @@ var _ = Describe("Socket Firewall in front of CI's npm installs", func() {
 		rules := managerRulesApplying(readRenovateToolchainConfig(), "github-actions", socketAction, ciWorkflowPath)
 
 		Expect(ruleValues(rules, func(r renovateToolchainRule) string { return r.MinimumReleaseAge })).To(Equal([]string{"3 days"}),
-			"Renovate automerges, and the action downloads and runs a program in five jobs")
+			"Renovate automerges, and the action downloads and runs a program in six jobs")
 	})
 
 	DescribeTable("the install tasks",
