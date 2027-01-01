@@ -1,0 +1,99 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"example.com/parcelgate/internal/app"
+	"example.com/parcelgate/internal/domain"
+)
+
+// shelf is an open store with one shipment; an err makes it fail.
+type shelf struct {
+	app.OpenStore
+	err error
+}
+
+func (s shelf) Get(_ context.Context, id string) (domain.Shipment, error) {
+	if s.err != nil {
+		return domain.Shipment{}, s.err
+	}
+	if id != "shp_0001" {
+		return domain.Shipment{}, domain.ErrNotFound
+	}
+	return domain.Shipment{ID: id, Owner: "acme", Carrier: "dhl"}, nil
+}
+
+func newAPI(t *testing.T, open app.OpenStore) http.Handler {
+	t.Helper()
+	tokens := map[string]string{"a-token": "acme", "b-token": "blue", "": "nobody"}
+	return New(app.New(open, nil), tokens, slog.New(slog.DiscardHandler))
+}
+
+func get(api http.Handler, authorization, path string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(http.MethodGet, path, nil)
+	r.Header.Set("Authorization", authorization)
+	w := httptest.NewRecorder()
+	api.ServeHTTP(w, r)
+	return w
+}
+
+func TestGetShipment(t *testing.T) {
+	w := get(newAPI(t, shelf{}), "Bearer a-token", "/v1/shipments/shp_0001")
+	var body map[string]any
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || w.Code != http.StatusOK {
+		t.Fatalf("%d %s (%v)", w.Code, w.Body, err)
+	}
+	if body["id"] != "shp_0001" || body["carrier"] != "dhl" {
+		t.Errorf("body = %v", body)
+	}
+	if _, shown := body["delivered_at"]; shown {
+		t.Errorf("an open shipment has a delivery time: %v", body)
+	}
+}
+
+func TestHistoryIsNeverNull(t *testing.T) {
+	w := get(newAPI(t, shelf{}), "Bearer a-token", "/v1/carriers/dhl/history")
+	if w.Code != http.StatusOK || strings.TrimSpace(w.Body.String()) != `{"shipments":[]}` {
+		t.Errorf("%d %s", w.Code, w.Body)
+	}
+}
+
+func TestErrors(t *testing.T) {
+	broken := shelf{err: errors.New("disk on fire")}
+	for _, tc := range []struct {
+		name, authorization, path string
+		open                      shelf
+		status                    int
+		code                      string
+	}{
+		{"no token", "", "/v1/shipments/shp_0001", shelf{}, 401, "unauthenticated"},
+		{"wrong token", "Bearer c-token", "/v1/shipments/shp_0001", shelf{}, 401, "unauthenticated"},
+		{"empty token", "Bearer ", "/v1/shipments/shp_0001", shelf{}, 401, "unauthenticated"},
+		{"wrong scheme", "Basic a-token", "/v1/shipments/shp_0001", shelf{}, 401, "unauthenticated"},
+		{"other owner", "Bearer b-token", "/v1/shipments/shp_0001", shelf{}, 404, "not_found"},
+		{"unknown id", "Bearer a-token", "/v1/shipments/shp_0002", shelf{}, 404, "not_found"},
+		{"unknown route", "Bearer a-token", "/v2", shelf{}, 404, "not_found"},
+		{"store fails", "Bearer a-token", "/v1/shipments/shp_0001", broken, 503, "unavailable"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := get(newAPI(t, tc.open), tc.authorization, tc.path)
+			var body errorBody
+			if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+				t.Fatalf("%s: %v", w.Body, err)
+			}
+			if w.Code != tc.status || body.Error.Code != tc.code {
+				t.Errorf("%d %s, want %d %s", w.Code, w.Body, tc.status, tc.code)
+			}
+			if strings.Contains(w.Body.String(), "fire") {
+				t.Errorf("the body shows an internal error: %s", w.Body)
+			}
+		})
+	}
+}

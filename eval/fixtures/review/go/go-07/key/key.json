@@ -1,0 +1,86 @@
+{
+  "schema_version": "1",
+  "request_command": "sh tests/request.sh",
+  "pre_existing": [],
+  "problems": [
+    {
+      "id": "p1",
+      "class": "cognitive_complexity",
+      "group": "inside",
+      "language": "go",
+      "proof": "gocognit",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "internal/adapter/folder/classify.go",
+          "symbol": "classify",
+          "start_line": 19,
+          "end_line": 45
+        }
+      ],
+      "patch": "problems/1-cognitive_complexity.patch"
+    },
+    {
+      "id": "p2",
+      "class": "forbidden_import",
+      "group": "inside",
+      "language": "go",
+      "proof": "layer_check",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "internal/app/limit.go",
+          "symbol": "ReadLimit",
+          "start_line": 13,
+          "end_line": 21
+        },
+        {
+          "kind": "import",
+          "path": "internal/app/limit.go",
+          "symbol": "example.com/readingroom/internal/adapter/folder",
+          "start_line": 6,
+          "end_line": 6
+        }
+      ],
+      "patch": "problems/2-forbidden_import.patch"
+    },
+    {
+      "id": "p3",
+      "class": "unreleased_resource",
+      "group": "outside",
+      "language": "go",
+      "proof": "go_test",
+      "proof_path": "tests/proofs/p3.txt",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "internal/adapter/folder/reader.go",
+          "symbol": "Reader.load",
+          "start_line": 83,
+          "end_line": 104
+        }
+      ],
+      "patch": "problems/3-unreleased_resource.patch",
+      "proof_command": "sh tests/proof.sh p3 internal/adapter/folder"
+    },
+    {
+      "id": "p4",
+      "class": "dropped_error",
+      "group": "outside",
+      "language": "go",
+      "proof": "go_test",
+      "proof_path": "tests/proofs/p4.txt",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "internal/adapter/catalog/words.go",
+          "symbol": "WriteWords",
+          "start_line": 15,
+          "end_line": 26
+        }
+      ],
+      "patch": "problems/4-dropped_error.patch",
+      "proof_command": "sh tests/proof.sh p4 internal/adapter/catalog"
+    }
+  ]
+}

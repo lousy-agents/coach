@@ -1,0 +1,781 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -10,4 +10,7 @@ runs and written to a state file after every change.
+ The tool is any program that can be called as `tool <source> <target>`.
+ `run-once` tries every waiting job one time; a job that fails stays waiting.
+ 
++`list` prints one job per line: id, state, attempts, source, target and last
++error, with tabs between them.
++
+ Exit status: 0 on success, 1 when something failed, 2 for a wrong command line.
+diff --git a/cmd/switchyard/main.go b/cmd/switchyard/main.go
+--- a/cmd/switchyard/main.go
++++ b/cmd/switchyard/main.go
+@@ -13,6 +13,7 @@ import (
+ 	"example.com/switchyard/internal/adapter/converter"
+ 	"example.com/switchyard/internal/adapter/statefile"
+ 	"example.com/switchyard/internal/app"
++	"example.com/switchyard/internal/domain"
+ )
+ 
+ const (
+@@ -25,6 +26,7 @@ const usage = `usage: switchyard <command> [flags]
+   add      --state FILE SOURCE TARGET   put a conversion in the queue
+   list     --state FILE                 show the jobs, oldest first
+   run-once --state FILE --tool PROGRAM  try every waiting job one time
++  reset    --state FILE                 throw the queue away
+ `
+ 
+ // errUsage marks a command line that cannot be followed.
+@@ -39,6 +41,7 @@ func run(args []string, stdout, stderr io.Writer) int {
+ 		"add":      runAdd,
+ 		"list":     runList,
+ 		"run-once": runOnce,
++		"reset":    runReset,
+ 	}
+ 	if len(args) == 0 || commands[args[0]] == nil {
+ 		fmt.Fprint(stderr, usage)
+@@ -75,7 +78,7 @@ func parse(fs *flag.FlagSet, args []string, rest int) (state string, err error)
+ }
+ 
+ // withQueue opens the state file, hands the queue to use and closes the file.
+-func withQueue(state string, use func(*app.Queue, *statefile.Store) error) (err error) {
++func withQueue(state string, policy domain.Policy, use func(*app.Queue, *statefile.Store) error) (err error) {
+ 	store, err := statefile.Open(state)
+ 	if err != nil {
+ 		return err
+@@ -85,7 +88,7 @@ func withQueue(state string, use func(*app.Queue, *statefile.Store) error) (err
+ 	if err != nil {
+ 		return err
+ 	}
+-	queue, err := app.NewQueue(time.Now, snap)
++	queue, err := app.NewQueue(time.Now, policy, snap)
+ 	if err != nil {
+ 		return err
+ 	}
+@@ -98,7 +101,7 @@ func runAdd(args []string, stdout io.Writer) error {
+ 	if err != nil {
+ 		return err
+ 	}
+-	return withQueue(state, func(q *app.Queue, store *statefile.Store) error {
++	return withQueue(state, domain.DefaultPolicy(), func(q *app.Queue, store *statefile.Store) error {
+ 		job, err := q.Add(fs.Arg(0), fs.Arg(1))
+ 		if err != nil {
+ 			return err
+@@ -134,7 +137,7 @@ func runOnce(args []string, stdout io.Writer) error {
+ 	if err != nil {
+ 		return err
+ 	}
+-	return withQueue(state, func(q *app.Queue, store *statefile.Store) error {
++	return withQueue(state, domain.DefaultPolicy(), func(q *app.Queue, store *statefile.Store) error {
+ 		failed, err := app.RunOnce(context.Background(), q, tool, store)
+ 		if err != nil {
+ 			return err
+diff --git a/cmd/switchyard/print.go b/cmd/switchyard/print.go
+--- a/cmd/switchyard/print.go
++++ b/cmd/switchyard/print.go
+@@ -8,18 +8,19 @@ import (
+ 	"example.com/switchyard/internal/domain"
+ )
+ 
+-// printJobs writes one job per line with tabs between the fields.
++// printJobs writes one job per line with tabs between the fields. An error
++// of a tool can have several lines, and it is shown in one.
+ func printJobs(w io.Writer, jobs []domain.Job) error {
+ 	var out strings.Builder
+ 	for _, job := range jobs {
+-		fmt.Fprintf(&out, "%d\t%s\t%s\t%s\t%s\n", job.ID, job.State, job.Source, job.Target, job.LastError)
++		fmt.Fprintf(&out, "%d\t%s\t%d\t%s\t%s\t%s\n", job.ID, job.State, job.Attempt, job.Source, job.Target, strings.Join(strings.Fields(job.LastError), " "))
+ 	}
+ 	_, err := io.WriteString(w, out.String())
+ 	return err
+ }
+ 
+ func printCounts(w io.Writer, counts map[domain.State]int) error {
+-	states := []domain.State{domain.Waiting, domain.Done}
++	states := []domain.State{domain.Waiting, domain.Claimed, domain.Done, domain.Dead}
+ 	parts := make([]string, 0, len(states))
+ 	for _, state := range states {
+ 		parts = append(parts, fmt.Sprintf("%s %d", state, counts[state]))
+diff --git a/cmd/switchyard/reset.go b/cmd/switchyard/reset.go
+new file mode 100644
+--- /dev/null
++++ b/cmd/switchyard/reset.go
+@@ -0,0 +1,34 @@
++package main
++
++import (
++	"errors"
++	"flag"
++	"fmt"
++	"io"
++
++	"example.com/switchyard/internal/adapter/statefile"
++)
++
++// runReset throws the queue away. It takes the lock, so a queue that is being
++// worked on stays.
++func runReset(args []string, stdout io.Writer) (err error) {
++	state, err := parse(flag.NewFlagSet("reset", flag.ContinueOnError), args, 0)
++	if err != nil {
++		return err
++	}
++	store, err := statefile.Open(state)
++	if err != nil {
++		return err
++	}
++	defer func() { err = errors.Join(err, store.Close()) }()
++	was, err := statefile.Forget(state)
++	if err != nil {
++		return err
++	}
++	answer := "there was no queue"
++	if was {
++		answer = "the queue is gone"
++	}
++	_, err = fmt.Fprintln(stdout, answer)
++	return err
++}
+diff --git a/internal/adapter/statefile/forget.go b/internal/adapter/statefile/forget.go
+new file mode 100644
+--- /dev/null
++++ b/internal/adapter/statefile/forget.go
+@@ -0,0 +1,20 @@
++package statefile
++
++import (
++	"errors"
++	"fmt"
++	"io/fs"
++	"os"
++)
++
++// Forget removes a state file and reports whether there was one.
++func Forget(path string) (bool, error) {
++	err := os.Remove(path)
++	if errors.Is(err, fs.ErrNotExist) {
++		return false, nil
++	}
++	if err != nil {
++		return false, fmt.Errorf("forget state: %w", err)
++	}
++	return true, nil
++}
+diff --git a/internal/adapter/statefile/forget_test.go b/internal/adapter/statefile/forget_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/adapter/statefile/forget_test.go
+@@ -0,0 +1,19 @@
++package statefile
++
++import (
++	"os"
++	"path/filepath"
++	"testing"
++)
++
++func TestForget(t *testing.T) {
++	path := filepath.Join(t.TempDir(), "jobs.json")
++	if err := os.WriteFile(path, []byte("{}"), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	for _, want := range []bool{true, false} {
++		if was, err := Forget(path); err != nil || was != want {
++			t.Errorf("Forget = %t, %v, want %t", was, err, want)
++		}
++	}
++}
+diff --git a/internal/adapter/statefile/store.go b/internal/adapter/statefile/store.go
+--- a/internal/adapter/statefile/store.go
++++ b/internal/adapter/statefile/store.go
+@@ -22,7 +22,8 @@ type Store struct {
+ 	path string
+ 	lock *os.File
+ 
+-	mu sync.Mutex
++	mu    sync.Mutex
++	saved int
+ }
+ 
+ // Open locks the state file. The file itself may not exist yet.
+@@ -45,7 +46,14 @@ func (s *Store) Close() error {
+ }
+ 
+ func (s *Store) Load() (domain.Snapshot, error) {
+-	return Read(s.path)
++	snap, err := Read(s.path)
++	if err != nil {
++		return domain.Snapshot{}, err
++	}
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	s.saved = snap.Revision
++	return snap, nil
+ }
+ 
+ // Read returns the last saved snapshot without taking the lock. Saving replaces
+@@ -65,6 +73,8 @@ func Read(path string) (domain.Snapshot, error) {
+ 	return snap, nil
+ }
+ 
++// Save writes the snapshot, unless a newer one of the same queue was already
++// written by another goroutine.
+ func (s *Store) Save(snap domain.Snapshot) error {
+ 	data, err := json.MarshalIndent(snap, "", "  ")
+ 	if err != nil {
+@@ -72,9 +82,13 @@ func (s *Store) Save(snap domain.Snapshot) error {
+ 	}
+ 	s.mu.Lock()
+ 	defer s.mu.Unlock()
++	if snap.Revision < s.saved {
++		return nil
++	}
+ 	if err := s.replace(append(data, '\n')); err != nil {
+ 		return fmt.Errorf("save state: %w", err)
+ 	}
++	s.saved = snap.Revision
+ 	return nil
+ }
+ 
+diff --git a/internal/adapter/statefile/store_test.go b/internal/adapter/statefile/store_test.go
+--- a/internal/adapter/statefile/store_test.go
++++ b/internal/adapter/statefile/store_test.go
+@@ -40,6 +40,20 @@ func TestSaveThenRead(t *testing.T) {
+ 	}
+ }
+ 
++func TestSaveKeepsTheNewerSnapshot(t *testing.T) {
++	path := filepath.Join(t.TempDir(), "jobs.json")
++	store := openStore(t, path)
++	for _, snap := range []domain.Snapshot{{Revision: 5, NextID: 9}, {Revision: 4, NextID: 8}} {
++		if err := store.Save(snap); err != nil {
++			t.Fatal(err)
++		}
++	}
++	got, err := Read(path)
++	if err != nil || got.NextID != 9 {
++		t.Fatalf("read %+v, %v", got, err)
++	}
++}
++
+ func TestOpenRefusesASecondOwner(t *testing.T) {
+ 	path := filepath.Join(t.TempDir(), "jobs.json")
+ 	openStore(t, path)
+diff --git a/internal/app/claim.go b/internal/app/claim.go
+new file mode 100644
+--- /dev/null
++++ b/internal/app/claim.go
+@@ -0,0 +1,125 @@
++package app
++
++import (
++	"errors"
++	"fmt"
++	"strings"
++	"time"
++
++	"example.com/switchyard/internal/domain"
++)
++
++// maxRetryDelay keeps a job that failed often from waiting for hours.
++const maxRetryDelay = 5 * time.Minute
++
++// Claim gives the oldest job that can be taken now to worker, for the length of
++// the lease. It returns ErrNoJob when there is none.
++func (q *Queue) Claim(worker string) (domain.Job, error) {
++	if strings.TrimSpace(worker) == "" {
++		return domain.Job{}, errors.New("claim: the worker has no name")
++	}
++	q.mu.Lock()
++	defer q.mu.Unlock()
++
++	now := q.now()
++	var oldest domain.Job
++	found := false
++	for _, job := range q.jobs {
++		if !job.ClaimableAt(now) {
++			continue
++		}
++		if !found || domain.CompareAge(job, oldest) < 0 {
++			oldest, found = job, true
++		}
++	}
++	if !found {
++		return domain.Job{}, domain.ErrNoJob
++	}
++	oldest.State = domain.Claimed
++	oldest.Attempt++
++	oldest.Worker = worker
++	oldest.LeaseUntil = now.Add(q.policy.Lease)
++	oldest.NotBefore = time.Time{}
++	q.put(oldest)
++	return oldest, nil
++}
++
++// Complete marks the job as done. A result that comes after the lease still
++// counts as long as nobody else has claimed the job.
++func (q *Queue) Complete(id, attempt int) error {
++	q.mu.Lock()
++	defer q.mu.Unlock()
++
++	job, err := q.held(id, attempt)
++	if err != nil {
++		return fmt.Errorf("complete: %w", err)
++	}
++	job.State = domain.Done
++	job.FinishedAt = q.now()
++	job.LastError = ""
++	job.LeaseUntil = time.Time{}
++	q.put(job)
++	return nil
++}
++
++// Fail records why an attempt did not work. The job waits for its next attempt,
++// or is dead when it has had all of them.
++func (q *Queue) Fail(id, attempt int, cause error) error {
++	if cause == nil {
++		return errors.New("fail: no cause given")
++	}
++	q.mu.Lock()
++	defer q.mu.Unlock()
++
++	job, err := q.held(id, attempt)
++	if err != nil {
++		return fmt.Errorf("fail: %w", err)
++	}
++	now := q.now()
++	job.LastError = cause.Error()
++	job.LeaseUntil = time.Time{}
++	if job.Attempt >= q.policy.MaxAttempts {
++		job.State = domain.Dead
++		job.FinishedAt = now
++	} else {
++		job.State = domain.Waiting
++		job.Worker = ""
++		job.NotBefore = now.Add(retryDelay(q.policy.RetryBase, job.Attempt))
++	}
++	q.put(job)
++	return nil
++}
++
++// held returns the job if attempt is its current claim. The caller has the lock.
++func (q *Queue) held(id, attempt int) (domain.Job, error) {
++	job, ok := q.jobs[id]
++	if !ok {
++		return domain.Job{}, fmt.Errorf("%w: %d", domain.ErrUnknownJob, id)
++	}
++	if job.State != domain.Claimed || job.Attempt != attempt {
++		return domain.Job{}, fmt.Errorf("%w: job %d, attempt %d", domain.ErrLost, id, attempt)
++	}
++	return job, nil
++}
++
++// put stores a changed job. The caller has the lock.
++func (q *Queue) put(job domain.Job) {
++	q.jobs[job.ID] = job
++	q.revision++
++}
++
++// retryDelay doubles base for every attempt after the first, up to maxRetryDelay.
++func retryDelay(base time.Duration, attempt int) time.Duration {
++	if base <= 0 {
++		return 0
++	}
++	delay := base
++	for range attempt - 1 {
++		// Compared by half, so that doubling cannot overflow.
++		if delay >= maxRetryDelay/2 {
++			return maxRetryDelay
++		}
++		delay *= 2
++	}
++	return min(delay, maxRetryDelay)
++}
+diff --git a/internal/app/claim_test.go b/internal/app/claim_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/app/claim_test.go
+@@ -0,0 +1,136 @@
++package app
++
++import (
++	"errors"
++	"testing"
++	"time"
++
++	"example.com/switchyard/internal/domain"
++)
++
++type handClock struct{ at time.Time }
++
++func (c *handClock) now() time.Time          { return c.at }
++func (c *handClock) advance(d time.Duration) { c.at = c.at.Add(d) }
++
++func newClaimQueue(t *testing.T, clock *handClock) *Queue {
++	t.Helper()
++	policy := domain.Policy{Lease: time.Minute, MaxAttempts: 2, RetryBase: 10 * time.Second}
++	q, err := NewQueue(clock.now, policy, domain.Snapshot{})
++	if err != nil {
++		t.Fatal(err)
++	}
++	for _, source := range []string{"a.png", "b.png"} {
++		if _, err := q.Add(source, source+".webp"); err != nil {
++			t.Fatal(err)
++		}
++		clock.advance(time.Second)
++	}
++	return q
++}
++
++func mustClaim(t *testing.T, q *Queue, id, attempt int) {
++	t.Helper()
++	job, err := q.Claim("east")
++	if err != nil {
++		t.Fatal(err)
++	}
++	if job.ID != id || job.Attempt != attempt {
++		t.Fatalf("claimed job %d attempt %d, want job %d attempt %d", job.ID, job.Attempt, id, attempt)
++	}
++}
++
++func TestClaimTakesTheOldestJobAndThenNone(t *testing.T) {
++	q := newClaimQueue(t, &handClock{at: opening})
++	mustClaim(t, q, 1, 1)
++	mustClaim(t, q, 2, 1)
++	if _, err := q.Claim("west"); !errors.Is(err, domain.ErrNoJob) {
++		t.Fatalf("err = %v, want ErrNoJob", err)
++	}
++	if _, err := q.Claim(" "); err == nil || errors.Is(err, domain.ErrNoJob) {
++		t.Fatalf("a worker without a name: %v", err)
++	}
++}
++
++func TestLeaseIsOverAtItsEnd(t *testing.T) {
++	clock := &handClock{at: opening}
++	q := newClaimQueue(t, clock)
++	mustClaim(t, q, 1, 1)
++	mustClaim(t, q, 2, 1)
++	clock.advance(time.Minute - time.Nanosecond)
++	if _, err := q.Claim("west"); !errors.Is(err, domain.ErrNoJob) {
++		t.Fatalf("before the end: %v", err)
++	}
++	clock.advance(time.Nanosecond)
++	mustClaim(t, q, 1, 2)
++	if err := q.Complete(1, 1); !errors.Is(err, domain.ErrLost) {
++		t.Fatalf("complete by the old attempt: %v", err)
++	}
++	if err := q.Fail(1, 1, errors.New("late")); !errors.Is(err, domain.ErrLost) {
++		t.Fatalf("fail by the old attempt: %v", err)
++	}
++	if err := q.Complete(1, 2); err != nil {
++		t.Fatal(err)
++	}
++	if err := q.Complete(1, 2); !errors.Is(err, domain.ErrLost) {
++		t.Fatalf("second complete: %v", err)
++	}
++}
++
++func TestFailWaitsAndThenIsDead(t *testing.T) {
++	clock := &handClock{at: opening}
++	q := newClaimQueue(t, clock)
++	mustClaim(t, q, 1, 1)
++	if err := q.Fail(1, 1, nil); err == nil {
++		t.Fatal("a failure without a cause was accepted")
++	}
++	if err := q.Fail(1, 1, errors.New("bad header")); err != nil {
++		t.Fatal(err)
++	}
++	mustClaim(t, q, 2, 1)
++	clock.advance(10 * time.Second)
++	mustClaim(t, q, 1, 2)
++	if err := q.Fail(1, 2, errors.New("bad palette")); err != nil {
++		t.Fatal(err)
++	}
++	job := q.Snapshot().Jobs[0]
++	if job.State != domain.Dead || job.LastError != "bad palette" || job.FinishedAt.IsZero() {
++		t.Fatalf("job = %+v", job)
++	}
++}
++
++func TestSnapshotCarriesClaimsToTheNextQueue(t *testing.T) {
++	clock := &handClock{at: opening}
++	q := newClaimQueue(t, clock)
++	before := q.Snapshot()
++	mustClaim(t, q, 1, 1)
++	after := q.Snapshot()
++	if after.Revision <= before.Revision || before.Jobs[0].State != domain.Waiting {
++		t.Fatalf("before %+v, after %+v", before, after)
++	}
++	next, err := NewQueue(clock.now, domain.DefaultPolicy(), after)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if err := next.Complete(1, 1); err != nil {
++		t.Fatal(err)
++	}
++}
++
++func TestRetryDelay(t *testing.T) {
++	tests := []struct {
++		base    time.Duration
++		attempt int
++		want    time.Duration
++	}{
++		{time.Second, 1, time.Second},
++		{time.Second, 4, 8 * time.Second},
++		{time.Second, 500, maxRetryDelay},
++		{0, 3, 0},
++	}
++	for _, tt := range tests {
++		if got := retryDelay(tt.base, tt.attempt); got != tt.want {
++			t.Errorf("retryDelay(%s, %d) = %s, want %s", tt.base, tt.attempt, got, tt.want)
++		}
++	}
++}
+diff --git a/internal/app/queue.go b/internal/app/queue.go
+--- a/internal/app/queue.go
++++ b/internal/app/queue.go
+@@ -3,7 +3,6 @@ package app
+ 
+ import (
+ 	"fmt"
+-	"maps"
+ 	"slices"
+ 	"sync"
+ 	"time"
+@@ -13,16 +12,27 @@ import (
+ 
+ // Queue keeps the jobs of one state file. It is safe for concurrent use.
+ type Queue struct {
+-	now func() time.Time
++	now    func() time.Time
++	policy domain.Policy
+ 
+-	mu     sync.Mutex
+-	nextID int
+-	jobs   map[int]domain.Job
++	mu       sync.Mutex
++	revision int
++	nextID   int
++	jobs     map[int]domain.Job
+ }
+ 
+ // NewQueue rebuilds a queue from a snapshot. The zero snapshot is an empty queue.
+-func NewQueue(now func() time.Time, snap domain.Snapshot) (*Queue, error) {
+-	q := &Queue{now: now, nextID: max(snap.NextID, 1), jobs: make(map[int]domain.Job, len(snap.Jobs))}
++func NewQueue(now func() time.Time, policy domain.Policy, snap domain.Snapshot) (*Queue, error) {
++	if err := policy.Validate(); err != nil {
++		return nil, err
++	}
++	q := &Queue{
++		now:      now,
++		policy:   policy,
++		revision: snap.Revision,
++		nextID:   max(snap.NextID, 1),
++		jobs:     make(map[int]domain.Job, len(snap.Jobs)),
++	}
+ 	for _, job := range snap.Jobs {
+ 		if !job.State.Known() {
+ 			return nil, fmt.Errorf("job %d has the unknown state %q", job.ID, job.State)
+@@ -46,6 +56,7 @@ func (q *Queue) Add(source, target string) (domain.Job, error) {
+ 	}
+ 	q.jobs[job.ID] = job
+ 	q.nextID++
++	q.revision++
+ 	return job, nil
+ }
+ 
+@@ -70,6 +81,7 @@ func (q *Queue) Record(id int, cause error) error {
+ 		job.FinishedAt = q.now()
+ 	}
+ 	q.jobs[id] = job
++	q.revision++
+ 	return nil
+ }
+ 
+@@ -85,13 +97,25 @@ func (q *Queue) Counts() map[domain.State]int {
+ 	return counts
+ }
+ 
+-// Snapshot returns a copy of the queue, oldest job first.
++// Snapshot returns a copy of the queue, oldest job first. Its revision lets a
++// store that is called by several workers tell a newer snapshot from an older one.
+ func (q *Queue) Snapshot() domain.Snapshot {
+ 	q.mu.Lock()
+ 	defer q.mu.Unlock()
+ 
+-	return domain.Snapshot{
+-		NextID: q.nextID,
+-		Jobs:   slices.SortedFunc(maps.Values(q.jobs), domain.CompareAge),
++	snap := domain.Snapshot{
++		Revision: q.revision,
++		NextID:   q.nextID,
++		Jobs:     make([]domain.Job, 0, len(q.jobs)),
++	}
++	now := q.now()
++	for _, job := range q.jobs {
++		// A delay that is over says nothing any more.
++		if job.State != domain.Waiting || job.ClaimableAt(now) {
++			job.NotBefore = time.Time{}
++		}
++		snap.Jobs = append(snap.Jobs, job)
+ 	}
++	slices.SortFunc(snap.Jobs, domain.CompareAge)
++	return snap
+ }
+diff --git a/internal/app/queue_test.go b/internal/app/queue_test.go
+--- a/internal/app/queue_test.go
++++ b/internal/app/queue_test.go
+@@ -13,7 +13,7 @@ var opening = time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC)
+ 
+ func newTestQueue(t *testing.T, sources ...string) *Queue {
+ 	t.Helper()
+-	q, err := NewQueue(func() time.Time { return opening }, domain.Snapshot{})
++	q, err := NewQueue(func() time.Time { return opening }, domain.DefaultPolicy(), domain.Snapshot{})
+ 	if err != nil {
+ 		t.Fatal(err)
+ 	}
+@@ -50,7 +50,7 @@ func TestNewQueueRefusesADamagedSnapshot(t *testing.T) {
+ 		"state": {{ID: 1, State: "asleep"}},
+ 		"twice": {{ID: 1, State: domain.Done}, {ID: 1, State: domain.Done}},
+ 	} {
+-		if _, err := NewQueue(time.Now, domain.Snapshot{Jobs: jobs}); err == nil {
++		if _, err := NewQueue(time.Now, domain.DefaultPolicy(), domain.Snapshot{Jobs: jobs}); err == nil {
+ 			t.Errorf("%s: no error", name)
+ 		}
+ 	}
+diff --git a/internal/domain/job.go b/internal/domain/job.go
+--- a/internal/domain/job.go
++++ b/internal/domain/job.go
+@@ -15,18 +15,27 @@ var (
+ 	ErrInvalidJob = errors.New("invalid job")
+ 	ErrUnknownJob = errors.New("unknown job")
+ 	ErrNotWaiting = errors.New("job is not waiting")
++	ErrNoJob      = errors.New("no job can be claimed now")
++	ErrLost       = errors.New("the claim on the job is lost")
+ )
+ 
+ type State string
+ 
+ const (
+ 	Waiting State = "waiting"
++	Claimed State = "claimed"
+ 	Done    State = "done"
++	Dead    State = "dead"
+ )
+ 
+ // Known reports whether s is a state that this version understands.
+ func (s State) Known() bool {
+-	return s == Waiting || s == Done
++	switch s {
++	case Waiting, Claimed, Done, Dead:
++		return true
++	default:
++		return false
++	}
+ }
+ 
+ // Job is one image to convert.
+@@ -38,12 +47,34 @@ type Job struct {
+ 	CreatedAt  time.Time `json:"created_at"`
+ 	FinishedAt time.Time `json:"finished_at,omitzero"`
+ 	LastError  string    `json:"last_error,omitempty"`
++
++	// Attempt is the number of claims so far. Together with the ID it names one
++	// claim, so a late result can be told from a current one.
++	Attempt    int       `json:"attempt,omitempty"`
++	Worker     string    `json:"worker,omitempty"`
++	LeaseUntil time.Time `json:"lease_until,omitzero"`
++	NotBefore  time.Time `json:"not_before,omitzero"`
++}
++
++// ClaimableAt reports whether a worker can take the job at now: it waits and its
++// retry delay is over, or the lease of the worker that had it is over.
++func (j Job) ClaimableAt(now time.Time) bool {
++	switch j.State {
++	case Waiting:
++		return !now.Before(j.NotBefore)
++	case Claimed:
++		return !now.Before(j.LeaseUntil)
++	default:
++		return false
++	}
+ }
+ 
+-// Snapshot is everything needed to rebuild a queue.
++// Snapshot is everything needed to rebuild a queue. Revision grows with every
++// change of the queue.
+ type Snapshot struct {
+-	NextID int   `json:"next_id"`
+-	Jobs   []Job `json:"jobs"`
++	Revision int   `json:"revision"`
++	NextID   int   `json:"next_id"`
++	Jobs     []Job `json:"jobs"`
+ }
+ 
+ var targetFormats = []string{".avif", ".gif", ".jpeg", ".jpg", ".png", ".webp"}
+diff --git a/internal/domain/policy.go b/internal/domain/policy.go
+new file mode 100644
+--- /dev/null
++++ b/internal/domain/policy.go
+@@ -0,0 +1,32 @@
++package domain
++
++import (
++	"errors"
++	"fmt"
++	"time"
++)
++
++var ErrInvalidPolicy = errors.New("invalid policy")
++
++// Policy says how long a claim lasts and how a failed job is tried again.
++type Policy struct {
++	Lease       time.Duration
++	MaxAttempts int
++	RetryBase   time.Duration
++}
++
++func DefaultPolicy() Policy {
++	return Policy{Lease: 30 * time.Second, MaxAttempts: 3, RetryBase: time.Second}
++}
++
++func (p Policy) Validate() error {
++	switch {
++	case p.Lease <= 0:
++		return fmt.Errorf("%w: the lease must be positive, got %s", ErrInvalidPolicy, p.Lease)
++	case p.MaxAttempts < 1:
++		return fmt.Errorf("%w: at least one attempt is needed, got %d", ErrInvalidPolicy, p.MaxAttempts)
++	case p.RetryBase < 0:
++		return fmt.Errorf("%w: the retry delay is negative: %s", ErrInvalidPolicy, p.RetryBase)
++	}
++	return nil
++}
+diff --git a/internal/domain/policy_test.go b/internal/domain/policy_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/domain/policy_test.go
+@@ -0,0 +1,22 @@
++package domain
++
++import (
++	"errors"
++	"testing"
++	"time"
++)
++
++func TestPolicyValidate(t *testing.T) {
++	if err := DefaultPolicy().Validate(); err != nil {
++		t.Fatal(err)
++	}
++	for _, p := range []Policy{
++		{Lease: 0, MaxAttempts: 1},
++		{Lease: time.Second, MaxAttempts: 0},
++		{Lease: time.Second, MaxAttempts: 1, RetryBase: -1},
++	} {
++		if err := p.Validate(); !errors.Is(err, ErrInvalidPolicy) {
++			t.Errorf("%+v: %v", p, err)
++		}
++	}
++}

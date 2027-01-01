@@ -1,0 +1,588 @@
+{
+  "schema_version": "1",
+  "request_command": "sh tests/request.sh",
+  "pre_existing": [
+    {
+      "path": "aggregate_arguments_test.go",
+      "symbol": "TestCollectionBuiltinArgumentsEvaluationOrder",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 49,
+      "end_line": 105
+    },
+    {
+      "path": "ast/dump.go",
+      "symbol": "dump",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 13,
+      "end_line": 53
+    },
+    {
+      "path": "ast/print.go",
+      "symbol": "BinaryNode.String",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 76,
+      "end_line": 140
+    },
+    {
+      "path": "ast/visitor.go",
+      "symbol": "Walk",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 9,
+      "end_line": 79
+    },
+    {
+      "path": "builtin/lib.go",
+      "symbol": "Abs",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 60,
+      "end_line": 116
+    },
+    {
+      "path": "builtin/lib.go",
+      "symbol": "minMax",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 240,
+      "end_line": 350
+    },
+    {
+      "path": "builtin/lib.go",
+      "symbol": "mean",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 352,
+      "end_line": 447
+    },
+    {
+      "path": "builtin/lib.go",
+      "symbol": "median",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 449,
+      "end_line": 528
+    },
+    {
+      "path": "builtin/lib.go",
+      "symbol": "get",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 550,
+      "end_line": 612
+    },
+    {
+      "path": "checker/checker.go",
+      "symbol": "Checker.runVisitors",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 100,
+      "end_line": 130
+    },
+    {
+      "path": "checker/checker.go",
+      "symbol": "Checker.check",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 132,
+      "end_line": 165
+    },
+    {
+      "path": "checker/checker.go",
+      "symbol": "Checker.binaryNode",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 355,
+      "end_line": 544
+    },
+    {
+      "path": "checker/checker.go",
+      "symbol": "Checker.memberNode",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 550,
+      "end_line": 647
+    },
+    {
+      "path": "checker/checker.go",
+      "symbol": "Checker.callNode",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 687,
+      "end_line": 742
+    },
+    {
+      "path": "checker/checker.go",
+      "symbol": "Checker.builtinNode",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 744,
+      "end_line": 995
+    },
+    {
+      "path": "checker/checker.go",
+      "symbol": "Checker.checkBuiltinGet",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 1008,
+      "end_line": 1043
+    },
+    {
+      "path": "checker/checker.go",
+      "symbol": "Checker.checkFunction",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 1045,
+      "end_line": 1101
+    },
+    {
+      "path": "checker/checker.go",
+      "symbol": "Checker.checkArguments",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 1103,
+      "end_line": 1226
+    },
+    {
+      "path": "checker/checker.go",
+      "symbol": "Checker.conditionalNode",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 1336,
+      "end_line": 1366
+    },
+    {
+      "path": "checker/checker_bench_test.go",
+      "symbol": "BenchmarkChecker",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 15,
+      "end_line": 98
+    },
+    {
+      "path": "checker/info.go",
+      "symbol": "MethodIndex",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 30,
+      "end_line": 49
+    },
+    {
+      "path": "checker/info.go",
+      "symbol": "TypedFuncIndex",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 51,
+      "end_line": 102
+    },
+    {
+      "path": "checker/nature/nature.go",
+      "symbol": "Nature.All",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 433,
+      "end_line": 474
+    },
+    {
+      "path": "checker/nature/utils.go",
+      "symbol": "structData.structField",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 44,
+      "end_line": 121
+    },
+    {
+      "path": "compiler/compiler.go",
+      "symbol": "compiler.IntegerNode",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 332,
+      "end_line": 390
+    },
+    {
+      "path": "compiler/compiler.go",
+      "symbol": "compiler.MemberNode",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 682,
+      "end_line": 759
+    },
+    {
+      "path": "compiler/compiler.go",
+      "symbol": "compiler.CallNode",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 784,
+      "end_line": 844
+    },
+    {
+      "path": "compiler/compiler.go",
+      "symbol": "compiler.BuiltinNode",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 846,
+      "end_line": 1201
+    },
+    {
+      "path": "conf/env.go",
+      "symbol": "EnvWithCache",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 19,
+      "end_line": 84
+    },
+    {
+      "path": "docgen/docgen.go",
+      "symbol": "Context.use",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 122,
+      "end_line": 253
+    },
+    {
+      "path": "docgen/markdown.go",
+      "symbol": "fields",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 81,
+      "end_line": 118
+    },
+    {
+      "path": "internal/difflib/difflib.go",
+      "symbol": "SequenceMatcher.chainB",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 151,
+      "end_line": 190
+    },
+    {
+      "path": "internal/difflib/difflib.go",
+      "symbol": "SequenceMatcher.findLongestMatch",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 224,
+      "end_line": 295
+    },
+    {
+      "path": "internal/difflib/difflib.go",
+      "symbol": "SequenceMatcher.GetMatchingBlocks",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 308,
+      "end_line": 359
+    },
+    {
+      "path": "internal/difflib/difflib.go",
+      "symbol": "WriteUnifiedDiff",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 562,
+      "end_line": 635
+    },
+    {
+      "path": "internal/difflib/difflib.go",
+      "symbol": "WriteContextDiff",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 677,
+      "end_line": 760
+    },
+    {
+      "path": "internal/ring/ring_test.go",
+      "symbol": "testRingOp",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 96,
+      "end_line": 140
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dumpPtr",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 81,
+      "end_line": 157
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dumpSlice",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 161,
+      "end_line": 245
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 251,
+      "end_line": 449
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.formatPtr",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 105,
+      "end_line": 195
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 201,
+      "end_line": 367
+    },
+    {
+      "path": "internal/spew/spew_test.go",
+      "symbol": "TestSpew",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 210,
+      "end_line": 320
+    },
+    {
+      "path": "internal/testify/assert/assertion_compare.go",
+      "symbol": "compare",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 42,
+      "end_line": 379
+    },
+    {
+      "path": "internal/testify/assert/assertions.go",
+      "symbol": "CallerInfo",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 102,
+      "end_line": 159
+    },
+    {
+      "path": "internal/testify/assert/helpers_test.go",
+      "symbol": "TestCompare",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 415,
+      "end_line": 476
+    },
+    {
+      "path": "optimizer/const_expr.go",
+      "symbol": "constExpr.Visit",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 20,
+      "end_line": 85
+    },
+    {
+      "path": "optimizer/fold.go",
+      "symbol": "fold.Visit",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 15,
+      "end_line": 311
+    },
+    {
+      "path": "optimizer/in_array.go",
+      "symbol": "inArray.Visit",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 11,
+      "end_line": 68
+    },
+    {
+      "path": "optimizer/in_range.go",
+      "symbol": "inRange.Visit",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 11,
+      "end_line": 43
+    },
+    {
+      "path": "optimizer/optimizer.go",
+      "symbol": "Optimize",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 11,
+      "end_line": 49
+    },
+    {
+      "path": "optimizer/predicate_combination.go",
+      "symbol": "predicateCombination.Visit",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 18,
+      "end_line": 44
+    },
+    {
+      "path": "optimizer/sum_range.go",
+      "symbol": "sumRange.Visit",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 9,
+      "end_line": 68
+    },
+    {
+      "path": "parser/lexer/lexer.go",
+      "symbol": "Lexer.scanEscape",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 203,
+      "end_line": 252
+    },
+    {
+      "path": "parser/lexer/utils.go",
+      "symbol": "unescapeChar",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 110,
+      "end_line": 252
+    },
+    {
+      "path": "parser/lexer/utils.go",
+      "symbol": "unescapeByteChar",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 261,
+      "end_line": 337
+    },
+    {
+      "path": "parser/parser.go",
+      "symbol": "Parser.parseExpressionNested",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 242,
+      "end_line": 339
+    },
+    {
+      "path": "parser/parser.go",
+      "symbol": "Parser.parsePrimary",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 412,
+      "end_line": 463
+    },
+    {
+      "path": "parser/parser.go",
+      "symbol": "Parser.parseSecondary",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 465,
+      "end_line": 569
+    },
+    {
+      "path": "parser/parser.go",
+      "symbol": "Parser.parseCall",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 587,
+      "end_line": 671
+    },
+    {
+      "path": "parser/parser.go",
+      "symbol": "Parser.parseMapExpression",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 750,
+      "end_line": 801
+    },
+    {
+      "path": "parser/parser.go",
+      "symbol": "Parser.parsePostfixExpression",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 803,
+      "end_line": 946
+    },
+    {
+      "path": "patcher/with_context.go",
+      "symbol": "WithContext.Visit",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 20,
+      "end_line": 68
+    },
+    {
+      "path": "vm/program.go",
+      "symbol": "Program.DisassembleWriter",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 93,
+      "end_line": 403
+    },
+    {
+      "path": "vm/runtime/helpers/main.go",
+      "symbol": "cases",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 58,
+      "end_line": 91
+    },
+    {
+      "path": "vm/runtime/helpers[generated].go",
+      "symbol": "Equal",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 11,
+      "end_line": 700
+    },
+    {
+      "path": "vm/runtime/helpers[generated].go",
+      "symbol": "Less",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 702,
+      "end_line": 1045
+    },
+    {
+      "path": "vm/runtime/helpers[generated].go",
+      "symbol": "More",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 1047,
+      "end_line": 1390
+    },
+    {
+      "path": "vm/runtime/helpers[generated].go",
+      "symbol": "LessOrEqual",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 1392,
+      "end_line": 1735
+    },
+    {
+      "path": "vm/runtime/helpers[generated].go",
+      "symbol": "MoreOrEqual",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 1737,
+      "end_line": 2080
+    },
+    {
+      "path": "vm/runtime/helpers[generated].go",
+      "symbol": "Add",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 2082,
+      "end_line": 2427
+    },
+    {
+      "path": "vm/runtime/helpers[generated].go",
+      "symbol": "Subtract",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 2429,
+      "end_line": 2769
+    },
+    {
+      "path": "vm/runtime/helpers[generated].go",
+      "symbol": "Multiply",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 2771,
+      "end_line": 3152
+    },
+    {
+      "path": "vm/runtime/helpers[generated].go",
+      "symbol": "Divide",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 3154,
+      "end_line": 3482
+    },
+    {
+      "path": "vm/runtime/helpers[generated].go",
+      "symbol": "Modulo",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 3484,
+      "end_line": 3718
+    },
+    {
+      "path": "vm/runtime/runtime.go",
+      "symbol": "Fetch",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 18,
+      "end_line": 80
+    },
+    {
+      "path": "vm/runtime/runtime.go",
+      "symbol": "collectStructFields",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 118,
+      "end_line": 156
+    },
+    {
+      "path": "vm/runtime/runtime.go",
+      "symbol": "FetchFromEmbeddedInterfaces",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 221,
+      "end_line": 248
+    },
+    {
+      "path": "vm/runtime/runtime.go",
+      "symbol": "Slice",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 268,
+      "end_line": 311
+    },
+    {
+      "path": "vm/runtime/runtime.go",
+      "symbol": "In",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 313,
+      "end_line": 366
+    },
+    {
+      "path": "vm/vm.go",
+      "symbol": "VM.Run",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 55,
+      "end_line": 704
+    },
+    {
+      "path": "vm/vm_test.go",
+      "symbol": "TestRun_Helpers",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 117,
+      "end_line": 171
+    },
+    {
+      "path": "vm/vm_test.go",
+      "symbol": "TestVM_Limits",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 1387,
+      "end_line": 1453
+    }
+  ],
+  "problems": []
+}

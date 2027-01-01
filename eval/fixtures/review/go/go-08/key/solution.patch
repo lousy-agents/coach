@@ -1,0 +1,265 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -4,6 +4,7 @@ Compares two ferry timetables and prints what changed.
+ 
+     ferrytimes summer.csv autumn.csv
+     ferrytimes --history changes/ summer.csv autumn.csv
++    ferrytimes --fail-on major summer.csv autumn.csv
+ 
+ Each line has the level of the change, the timetable that has the problem, the
+ sailing and what is different. The levels, from the least serious:
+@@ -25,5 +26,9 @@ The status is `running` or `cancelled`. An arrival before the departure is on
+ the next day. With `--history`, each comparison is also kept as a file in that
+ folder.
+ 
++With `--fail-on LEVEL` the exit status is 3 when the new timetable has a change
++of that level or above. The output is the same, and problems of the old
++timetable never count.
++
+ Exit status: 0 when the timetables were compared, 1 when that failed, 2 for a
+-wrong command line.
++wrong command line, 3 when `--fail-on` found a change.
+diff --git a/cmd/ferrytimes/gate_test.go b/cmd/ferrytimes/gate_test.go
+new file mode 100644
+--- /dev/null
++++ b/cmd/ferrytimes/gate_test.go
+@@ -0,0 +1,42 @@
++package main
++
++import (
++	"bytes"
++	"strings"
++	"testing"
++)
++
++func TestFailOn(t *testing.T) {
++	old := timetable(t, "Oban,1,07:30,08:16,cancelled", "Oban,2,09:30,10:16,running")
++	next := timetable(t, "Oban,1,07:30,08:16,running", "Oban,2,09:35,10:21,running")
++	gone := next + ".gone"
++	for name, tt := range map[string]struct {
++		args []string
++		want int
++	}{
++		"below":           {[]string{"--fail-on", "info", old, next}, statusGate},
++		"same level":      {[]string{"--fail-on", "minor", old, next}, statusGate},
++		"only in the old": {[]string{"--fail-on", "major", old, next}, statusOK},
++		"not readable":    {[]string{"--fail-on", "info", old, gone}, statusFailed},
++		"unknown level":   {[]string{"--fail-on", "severe", gone, gone}, statusUsage},
++		"empty level":     {[]string{"--fail-on=", old, next}, statusUsage},
++		"no history":      {[]string{"--fail-on", "info", "--history", old, old, next}, statusFailed},
++	} {
++		var stdout, stderr bytes.Buffer
++		if got := run(tt.args, &stdout, &stderr); got != tt.want {
++			t.Errorf("%s: exit %d, want %d: %s", name, got, tt.want, stderr.String())
++		}
++	}
++}
++
++func TestHelpAndVersion(t *testing.T) {
++	for flag, want := range map[string]string{"--help": "--fail-on", "--version": "ferrytimes " + version} {
++		var stdout, stderr bytes.Buffer
++		if got := run([]string{flag}, &stdout, &stderr); got != statusOK || stderr.Len() != 0 {
++			t.Errorf("%s: exit %d, %q", flag, got, stderr.String())
++		}
++		if !strings.Contains(stdout.String(), want) {
++			t.Errorf("%s printed %q", flag, stdout.String())
++		}
++	}
++}
+diff --git a/cmd/ferrytimes/main.go b/cmd/ferrytimes/main.go
+--- a/cmd/ferrytimes/main.go
++++ b/cmd/ferrytimes/main.go
+@@ -2,8 +2,6 @@
+ package main
+ 
+ import (
+-	"errors"
+-	"flag"
+ 	"fmt"
+ 	"io"
+ 	"os"
+@@ -12,23 +10,18 @@ import (
+ 	"example.com/ferrytimes/internal/adapter/csvtable"
+ 	"example.com/ferrytimes/internal/adapter/history"
+ 	"example.com/ferrytimes/internal/app"
++	"example.com/ferrytimes/internal/domain"
+ )
+ 
+ const (
+ 	statusOK     = 0
+ 	statusFailed = 1
+ 	statusUsage  = 2
++	statusGate   = 3
+ )
+ 
+-const usageText = `usage: ferrytimes [flags] OLD.csv NEW.csv
+-
+-  --history DIR   keep the comparison as a file in DIR
+-`
+-
+-type options struct {
+-	history  string
+-	old, new string
+-}
++// version is set by the linker when a release is built.
++var version = "dev"
+ 
+ func main() {
+ 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+@@ -40,36 +33,42 @@ func run(args []string, stdout, stderr io.Writer) int {
+ 		fmt.Fprintf(stderr, "ferrytimes: %v\n%s", err, usageText)
+ 		return statusUsage
+ 	}
+-	if err := compare(opts, stdout); err != nil {
++	status, err := answer(opts, stdout)
++	if err != nil {
+ 		fmt.Fprintf(stderr, "ferrytimes: %v\n", err)
+ 		return statusFailed
+ 	}
+-	return statusOK
++	return status
+ }
+ 
+-func parseOptions(args []string) (options, error) {
+-	var opts options
+-	flags := flag.NewFlagSet("ferrytimes", flag.ContinueOnError)
+-	flags.SetOutput(io.Discard)
+-	flags.StringVar(&opts.history, "history", "", "")
+-	if err := flags.Parse(args); err != nil {
+-		return options{}, err
++// answer does what the options ask for and returns the exit status.
++func answer(opts options, stdout io.Writer) (int, error) {
++	switch {
++	case opts.help:
++		_, err := io.WriteString(stdout, usageText)
++		return statusOK, err
++	case opts.version:
++		_, err := fmt.Fprintln(stdout, "ferrytimes", version)
++		return statusOK, err
++	default:
++		return compare(opts, stdout)
+ 	}
+-	if flags.NArg() != 2 {
+-		return options{}, errors.New("give the old and the new timetable, after the flags")
+-	}
+-	opts.old, opts.new = flags.Arg(0), flags.Arg(1)
+-	return opts, nil
+ }
+ 
+-func compare(opts options, stdout io.Writer) error {
++func compare(opts options, stdout io.Writer) (int, error) {
+ 	comparison := app.Comparison{Tables: csvtable.Files{}}
+ 	if opts.history != "" {
+ 		comparison.History = history.History{Dir: opts.history, Now: time.Now}
+ 	}
+ 	changes, err := comparison.Run(opts.old, opts.new)
+ 	if err != nil {
+-		return err
++		return statusFailed, err
++	}
++	if err := printChanges(stdout, changes); err != nil {
++		return statusFailed, err
++	}
++	if opts.failOn != "" && domain.AnyNew(changes, opts.failOn) {
++		return statusGate, nil
+ 	}
+-	return printChanges(stdout, changes)
++	return statusOK, nil
+ }
+diff --git a/cmd/ferrytimes/options.go b/cmd/ferrytimes/options.go
+new file mode 100644
+--- /dev/null
++++ b/cmd/ferrytimes/options.go
+@@ -0,0 +1,55 @@
++package main
++
++import (
++	"errors"
++	"flag"
++	"io"
++
++	"example.com/ferrytimes/internal/domain"
++)
++
++const usageText = `usage: ferrytimes [flags] OLD.csv NEW.csv
++
++  --fail-on LEVEL   exit 3 when NEW has a change of this level or above:
++                    info, minor, major or cancelled
++  --history DIR     keep the comparison as a file in DIR
++  --help            print this text
++  --version         print the version
++
++exit status: 0 compared, 1 failed, 2 wrong command line, 3 stopped by --fail-on
++`
++
++type options struct {
++	help     bool
++	version  bool
++	failOn   domain.Level // empty without a gate
++	history  string
++	old, new string
++}
++
++func parseOptions(args []string) (options, error) {
++	var opts options
++	flags := flag.NewFlagSet("ferrytimes", flag.ContinueOnError)
++	flags.SetOutput(io.Discard)
++	flags.StringVar(&opts.history, "history", "", "")
++	flags.BoolVar(&opts.version, "version", false, "")
++	flags.Func("fail-on", "", func(name string) (err error) {
++		opts.failOn, err = domain.ParseLevel(name)
++		return err
++	})
++	err := flags.Parse(args)
++	if errors.Is(err, flag.ErrHelp) {
++		return options{help: true}, nil
++	}
++	if err != nil {
++		return options{}, err
++	}
++	if opts.version {
++		return opts, nil
++	}
++	if flags.NArg() != 2 {
++		return options{}, errors.New("give the old and the new timetable, after the flags")
++	}
++	opts.old, opts.new = flags.Arg(0), flags.Arg(1)
++	return opts, nil
++}
+diff --git a/internal/domain/gate.go b/internal/domain/gate.go
+new file mode 100644
+--- /dev/null
++++ b/internal/domain/gate.go
+@@ -0,0 +1,11 @@
++package domain
++
++import "slices"
++
++// AnyNew reports whether the new timetable has a change of the given level or
++// above. Problems of the old timetable are over and do not count.
++func AnyNew(changes []Change, least Level) bool {
++	return slices.ContainsFunc(changes, func(c Change) bool {
++		return c.Side == New && c.Level.AtLeast(least)
++	})
++}
+diff --git a/internal/domain/gate_test.go b/internal/domain/gate_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/domain/gate_test.go
+@@ -0,0 +1,15 @@
++package domain
++
++import "testing"
++
++func TestAnyNew(t *testing.T) {
++	changes := []Change{{Level: Cancelled, Side: Old}, {Level: Minor, Side: New}}
++	for least, want := range map[Level]bool{Info: true, Minor: true, Major: false, Cancelled: false} {
++		if got := AnyNew(changes, least); got != want {
++			t.Errorf("%s: got %t, want %t", least, got, want)
++		}
++	}
++	if AnyNew(nil, Info) {
++		t.Error("no change at all reached a level")
++	}
++}

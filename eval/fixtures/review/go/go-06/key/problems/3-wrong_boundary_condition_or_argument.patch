@@ -1,0 +1,10 @@
+diff --git a/internal/app/claim.go b/internal/app/claim.go
+--- a/internal/app/claim.go
++++ b/internal/app/claim.go
+@@ -121,5 +121,5 @@ func retryDelay(base time.Duration, attempt int) time.Duration {
+ 		}
+ 		delay *= 2
+ 	}
+-	return min(delay, maxRetryDelay)
++	return delay
+ }

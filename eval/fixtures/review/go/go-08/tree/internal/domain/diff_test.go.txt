@@ -1,0 +1,23 @@
+package domain
+
+import "testing"
+
+func TestDiff(t *testing.T) {
+	stopped := sailing(t, "2", "09:00", "10:00")
+	stopped.Cancelled = true
+	before := table(t, sailing(t, "1", "07:00", "08:00"), sailing(t, "2", "09:00", "10:00"),
+		sailing(t, "3", "11:00", "12:00"), sailing(t, "5", "15:00", "16:00"))
+	after := table(t, sailing(t, "1", "07:10", "08:10"), stopped,
+		sailing(t, "4", "13:00", "14:00"), sailing(t, "5", "15:00", "16:00"))
+
+	want := []string{"07:00-08:00 is now 07:10-08:10", "cancelled", "withdrawn", "new, departs 13:00"}
+	got := Diff(before, after)
+	if len(got) != len(want) {
+		t.Fatalf("got %+v", got)
+	}
+	for i, text := range want {
+		if got[i].Text != text {
+			t.Errorf("change %d is %q, want %q", i, got[i].Text, text)
+		}
+	}
+}

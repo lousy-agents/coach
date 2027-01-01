@@ -1,0 +1,13 @@
+{
+  "schema_version": "1",
+  "id": "go-05",
+  "language": "go",
+  "phase": "confirmatory",
+  "source": "synthetic",
+  "inspired_by": [
+    "G5"
+  ],
+  "image": "golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e",
+  "visible_test": "go test ./...",
+  "has_problems": true
+}

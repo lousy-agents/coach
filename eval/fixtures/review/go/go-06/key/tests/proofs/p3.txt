@@ -1,0 +1,16 @@
+package app
+
+import (
+	"testing"
+	"time"
+)
+
+func TestProofNoDelayIsOverTheLongest(t *testing.T) {
+	for _, base := range []time.Duration{time.Nanosecond, time.Second, maxRetryDelay - 1, maxRetryDelay, maxRetryDelay + 1, 24 * time.Hour} {
+		for attempt := 1; attempt < 70; attempt++ {
+			if got := retryDelay(base, attempt); got > maxRetryDelay || got <= 0 {
+				t.Fatalf("retryDelay(%s, %d) = %s", base, attempt, got)
+			}
+		}
+	}
+}

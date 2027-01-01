@@ -1,0 +1,17 @@
+diff --git a/internal/adapter/statefile/store.go b/internal/adapter/statefile/store.go
+--- a/internal/adapter/statefile/store.go
++++ b/internal/adapter/statefile/store.go
+@@ -80,11 +80,11 @@ func (s *Store) Save(snap domain.Snapshot) error {
+ 	if err != nil {
+ 		return fmt.Errorf("encode state: %w", err)
+ 	}
+-	s.mu.Lock()
+-	defer s.mu.Unlock()
+ 	if snap.Revision < s.saved {
+ 		return nil
+ 	}
++	s.mu.Lock()
++	defer s.mu.Unlock()
+ 	if err := s.replace(append(data, '\n')); err != nil {
+ 		return fmt.Errorf("save state: %w", err)
+ 	}

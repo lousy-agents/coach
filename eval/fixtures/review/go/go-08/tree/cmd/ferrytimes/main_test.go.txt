@@ -1,0 +1,59 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func timetable(t *testing.T, rows ...string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "times.csv")
+	text := "route,sailing,departs,arrives,status\n" + strings.Join(rows, "\n") + "\n"
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestRunPrintsTheChanges(t *testing.T) {
+	old := timetable(t, "Oban,1,07:30,08:16,running")
+	next := timetable(t, "Oban,1,07:30,08:16,cancelled")
+	kept := filepath.Join(t.TempDir(), "changes")
+
+	var stdout, stderr bytes.Buffer
+	if got := run([]string{"--history", kept, old, next}, &stdout, &stderr); got != statusOK {
+		t.Fatalf("exit %d: %s", got, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "Oban 1") || !strings.Contains(stdout.String(), "cancelled") {
+		t.Errorf("output %q", stdout.String())
+	}
+	if files, err := os.ReadDir(kept); err != nil || len(files) != 1 {
+		t.Errorf("%d files in the history, %v", len(files), err)
+	}
+
+	stdout.Reset()
+	if got := run([]string{old, old}, &stdout, &stderr); got != statusOK || stdout.String() != "no changes\n" {
+		t.Errorf("same file: exit %d, %q", got, stdout.String())
+	}
+}
+
+func TestRunExitStatus(t *testing.T) {
+	good := timetable(t)
+	for name, tt := range map[string]struct {
+		args []string
+		want int
+	}{
+		"one file":     {[]string{good}, statusUsage},
+		"unknown flag": {[]string{"--colour", good, good}, statusUsage},
+		"no old file":  {[]string{good + ".gone", good}, statusFailed},
+		"no new file":  {[]string{good, good + ".gone"}, statusFailed},
+	} {
+		var stdout, stderr bytes.Buffer
+		if got := run(tt.args, &stdout, &stderr); got != tt.want || stderr.Len() == 0 || stdout.Len() != 0 {
+			t.Errorf("%s: exit %d, want %d, stdout %q, stderr %q", name, got, tt.want, stdout.String(), stderr.String())
+		}
+	}
+}

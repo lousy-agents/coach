@@ -1,0 +1,59 @@
+package statefile
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"example.com/switchyard/internal/domain"
+)
+
+func openStore(t *testing.T, path string) *Store {
+	t.Helper()
+	store, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := store.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return store
+}
+
+func TestSaveThenRead(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "jobs.json")
+	store := openStore(t, path)
+	empty, err := store.Load()
+	if err != nil || len(empty.Jobs) != 0 {
+		t.Fatalf("a new state file: %+v, %v", empty, err)
+	}
+	want := domain.Snapshot{NextID: 3, Jobs: []domain.Job{{ID: 2, State: domain.Waiting}}}
+	if err := store.Save(want); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Read(path)
+	if err != nil || got.NextID != 3 || len(got.Jobs) != 1 {
+		t.Fatalf("read %+v, %v", got, err)
+	}
+}
+
+func TestOpenRefusesASecondOwner(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "jobs.json")
+	openStore(t, path)
+	if _, err := Open(path); !errors.Is(err, ErrInUse) {
+		t.Fatalf("err = %v, want ErrInUse", err)
+	}
+}
+
+func TestReadReportsADamagedFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "jobs.json")
+	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Read(path); err == nil {
+		t.Fatal("no error")
+	}
+}

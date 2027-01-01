@@ -1,0 +1,40 @@
+package statefile
+
+import (
+	"os"
+	"path/filepath"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+func TestProofTwoCallsAtOnceBothSucceed(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state")
+	deadline := time.Now().Add(8 * time.Second)
+	for round := 0; round < 4000 && time.Now().Before(deadline); round++ {
+		if err := os.WriteFile(path, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		start := make(chan struct{})
+		var removed atomic.Int32
+		var group sync.WaitGroup
+		for range 8 {
+			group.Go(func() {
+				<-start
+				was, err := Forget(path)
+				if err != nil {
+					t.Error(err)
+				}
+				if was {
+					removed.Add(1)
+				}
+			})
+		}
+		close(start)
+		group.Wait()
+		if t.Failed() || removed.Load() != 1 {
+			t.Fatalf("round %d: %d calls removed the file", round, removed.Load())
+		}
+	}
+}
