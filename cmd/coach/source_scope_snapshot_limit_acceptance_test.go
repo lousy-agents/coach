@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -41,10 +42,11 @@ var _ = Describe("coach codesignal does not fill temporary storage to classify s
 
 	It("stops, and says how to scan, when the files it reads pass 512 MiB", func() {
 		repo := goRepo()
-		commitRepeatedAsset(repo, assetBytes, 18)
+		// One blob of data under 18 names, which the classification reads as it does every .json file.
+		commitRepeatedAsset(repo, assetBytes, 1)
+		oid := strings.TrimSpace(gitOutputIn(repo, "rev-parse", "HEAD:assets/blob-00.bin"))
 		for i := range 18 {
-			name := "assets/blob-" + twoDigits(i)
-			runGitInRepo(repo, "mv", "--sparse", name+".bin", name+".json")
+			runGitInRepo(repo, "update-index", "--add", "--cacheinfo", fmt.Sprintf("100644,%s,data/%02d.json", oid, i))
 		}
 		runGitInRepo(repo, "commit", "-q", "-m", "data as JSON")
 
@@ -55,5 +57,3 @@ var _ = Describe("coach codesignal does not fill temporary storage to classify s
 		Expect(string(stderr)).To(ContainSubstring("--scope all"))
 	})
 })
-
-func twoDigits(i int) string { return fmt.Sprintf("%02d", i) }
