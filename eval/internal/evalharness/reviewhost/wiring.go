@@ -24,20 +24,25 @@ import (
 )
 
 const (
-	tasksDir       = "eval/fixtures/review"
-	promptsPath    = "docs/evaluation/review-study/prompts"
-	hookScriptPath = "eval/internal/evalgen/coach-self-review.sh"
-	homeVariable   = "COACH_REVIEW_HOME"
-	anthropic      = "https://api.anthropic.com/"
+	tasksDir        = "eval/fixtures/review"
+	promptsPath     = "docs/evaluation/review-study/prompts"
+	hookScriptPath  = "eval/internal/evalgen/coach-self-review.sh"
+	labelPromptName = "label-findings"
+	homeVariable    = "COACH_REVIEW_HOME"
+	anthropic       = "https://api.anthropic.com/"
 )
 
 // study is what the real host needs in several places: the tasks and prompts of the checkout, and the images.
 type study struct {
 	home    Home
 	prompts reviewrun.Prompts
-	recipe  reviewsandbox.Recipe
-	images  reviewsandbox.Images
-	log     io.Writer
+	// labelPrompt is what the two labelling agents are asked. The runs do not use it, so their records do not name it.
+	labelPrompt string
+	recipe      reviewsandbox.Recipe
+	images      reviewsandbox.Images
+	log         io.Writer
+	// standIn answers in the model's place in the tests. The commands never set it.
+	standIn *reviewsandbox.StandIn
 }
 
 // NewHost makes the host for a checkout of the study branch.
@@ -49,7 +54,7 @@ func NewHost(checkout string, out io.Writer) (*Host, error) {
 	h := &Host{
 		Checkout: checkout, Home: s.home, Out: out, Now: time.Now, Getenv: os.Getenv,
 		Remotes: func(ctx context.Context) (Remotes, error) { return GitHubRemotes(ctx, checkout) },
-		Pins:    func(ctx context.Context) (Pins, error) { return CurrentPins(ctx, s.recipe, s.prompts) },
+		Pins:    func(ctx context.Context) (Pins, error) { return s.pins(ctx) },
 		Docker: func(ctx context.Context) (Docker, error) {
 			server, err := s.recipe.Docker.Server(ctx)
 			return Docker(server), err
@@ -85,6 +90,10 @@ func openStudy(checkout string) (*study, error) {
 	if err != nil {
 		return nil, err
 	}
+	labelPrompt, err := os.ReadFile(filepath.Join(checkout, filepath.FromSlash(promptsPath), labelPromptName+".md"))
+	if err != nil {
+		return nil, err
+	}
 	tasks, err := reviewtasks.LoadAll(filepath.Join(checkout, filepath.FromSlash(tasksDir)))
 	if err != nil {
 		return nil, err
@@ -92,9 +101,17 @@ func openStudy(checkout string) (*study, error) {
 	if len(pilotTasks(tasks)) == 0 || len(pilotTasks(tasks)) == len(tasks) {
 		return nil, fmt.Errorf("%s has no pilot tasks or no others", tasksDir)
 	}
-	return &study{home: Home(home), prompts: prompts, recipe: reviewsandbox.Recipe{
+	return &study{home: Home(home), prompts: prompts, labelPrompt: string(labelPrompt), recipe: reviewsandbox.Recipe{
 		Tasks: tasks, HookScript: filepath.Join(checkout, filepath.FromSlash(hookScriptPath)), Cache: Home(home).CacheDir(),
 	}}, nil
+}
+
+func (s *study) pins(ctx context.Context) (Pins, error) {
+	pins, err := CurrentPins(ctx, s.recipe, s.prompts)
+	if err == nil {
+		pins.Prompts[labelPromptName] = reviewrecords.SHA256([]byte(s.labelPrompt))
+	}
+	return pins, err
 }
 
 func (s *study) findOrBuild(ctx context.Context) error {
@@ -178,36 +195,35 @@ func (s *study) begin(ctx context.Context, h *Host, ready Ready) error {
 		return err
 	}
 	defer awake()
-	labelPrompt, err := os.ReadFile(filepath.Join(h.Checkout, filepath.FromSlash(promptsPath), "label-findings.md"))
-	if err != nil {
-		return err
-	}
 	runner := &Runner{
 		Home: s.home, Commit: ready.Commit, Permission: ready.Permission, Draft: ready.Draft, Tasks: s.recipe.Tasks,
 		TaskTrees: ready.Pins.Tasks, KeysSHA256: ready.Pins.Keys, Unchanged: s.unchanged(), Prompts: s.prompts,
 		Versions: versions(ready.Draft, ready.Permission, s.images, s.prompts), Token: ready.Token,
 		Known: knownValues(ctx, h.Checkout), Remotes: ready.Remotes, Capacity: ready.Capacity,
-		LabelPrompt: string(labelPrompt), Draw: drawFindings,
-		RunBlock: func(ctx context.Context, settings reviewrun.Settings, block reviewrun.Block, limits func(reviewrun.Limits), keep func(reviewrecords.Record) error) error {
-			return s.inSandbox(ctx, func(sandbox reviewrun.Sandbox) error {
-				return reviewrun.Run(ctx, settings, sandbox, block, limits, keep)
-			})
-		},
-		Label: func(ctx context.Context, settings reviewrun.Settings, prompt string, limits func(reviewrun.Limits)) (answer reviewrun.Answer, err error) {
-			err = s.inSandbox(ctx, func(sandbox reviewrun.Sandbox) error {
-				answer, err = reviewrun.Label(ctx, settings, sandbox, prompt, limits)
-				return err
-			})
-			return answer, err
-		},
+		LabelPrompt: s.labelPrompt, Draw: drawFindings,
+		RunBlock: s.runBlock, Label: s.label,
 		Now: time.Now, Sleep: sleepByTheClock, Tidy: s.recipe.Docker.Sweep, Online: s.online, Say: io.MultiWriter(log, forgiving{h.Out}),
 	}
 	return runner.Start(ctx)
 }
 
+func (s *study) runBlock(ctx context.Context, settings reviewrun.Settings, block reviewrun.Block, limits func(reviewrun.Limits), keep func(reviewrecords.Record) error) error {
+	return s.inSandbox(ctx, func(sandbox reviewrun.Sandbox) error {
+		return reviewrun.Run(ctx, settings, sandbox, block, limits, keep)
+	})
+}
+
+func (s *study) label(ctx context.Context, settings reviewrun.Settings, prompt string, limits func(reviewrun.Limits)) (answer reviewrun.Answer, err error) {
+	err = s.inSandbox(ctx, func(sandbox reviewrun.Sandbox) error {
+		answer, err = reviewrun.Label(ctx, settings, sandbox, prompt, limits)
+		return err
+	})
+	return answer, err
+}
+
 // inSandbox gives each block a gateway of its own, so that one that fails takes no other block with it.
 func (s *study) inSandbox(ctx context.Context, run func(reviewrun.Sandbox) error) error {
-	sandbox, err := reviewsandbox.Start(ctx, s.recipe.Docker, s.images, nil)
+	sandbox, err := reviewsandbox.Start(ctx, s.recipe.Docker, s.images, s.standIn)
 	if err != nil {
 		return err
 	}
@@ -325,7 +341,7 @@ func PrintPins(ctx context.Context, checkout string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	pins, err := CurrentPins(ctx, s.recipe, s.prompts)
+	pins, err := s.pins(ctx)
 	if err != nil {
 		return err
 	}

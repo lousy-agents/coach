@@ -30,7 +30,7 @@ func StartCommand(args []string, stdout, stderr io.Writer) int {
 
 // PinsCommand is `coach-eval review-pins`: it prints the values that the protocol has to state.
 func PinsCommand(args []string, stdout, stderr io.Writer) int {
-	checkout, err := noArguments(args, "")
+	checkout, err := checkoutRoot(args, "")
 	if err == nil {
 		err = PrintPins(context.Background(), checkout, stdout)
 	}
@@ -41,24 +41,23 @@ func PinsCommand(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func noArguments(args []string, flag string) (checkout string, err error) {
+// checkoutRoot refuses unknown arguments, and finds the checkout from any directory in it.
+func checkoutRoot(args []string, flag string) (string, error) {
 	for _, arg := range args {
 		if flag == "" || arg != flag {
 			return "", fmt.Errorf("unknown argument %q%s", arg, map[bool]string{true: ". The only one is " + flag}[flag != ""])
 		}
 	}
-	return os.Getwd()
+	here, err := os.Getwd()
+	if err != nil {
+		return "", err
+	}
+	root, err := gitOutput(context.Background(), here, "rev-parse", "--show-toplevel")
+	return strings.TrimSpace(root), err
 }
 
 func onHost(args []string, flag string, stdout, stderr io.Writer, run func(ctx context.Context, host *Host, set bool) int) int {
-	checkout, err := noArguments(args, flag)
-	if err == nil {
-		// The checkout's own path may come from inside it, and everything else is found from its root.
-		var root string
-		if root, err = gitOutput(context.Background(), checkout, "rev-parse", "--show-toplevel"); err == nil {
-			checkout = strings.TrimSpace(root)
-		}
-	}
+	checkout, err := checkoutRoot(args, flag)
 	var host *Host
 	if err == nil {
 		host, err = NewHost(checkout, stdout)
