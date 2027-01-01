@@ -34,6 +34,7 @@ type pageContent struct {
 	Scan     *json.RawMessage          `json:"scan"`
 	Text     *text                     `json:"text"`
 	BugKinds map[string]map[string]int `json:"bug_kinds"`
+	Needs    *needs                    `json:"needs"`
 }
 
 // RunPage prints the study's report as one HTML page. Without an analysis it shows only what coach finds by itself.
@@ -43,10 +44,11 @@ func RunPage(args []string, stdout, stderr io.Writer) int {
 	analysisPath := flags.String("analysis", "", "output of review-analysis")
 	scanPath := flags.String("scan", "", "output of review-scan")
 	textPath := flags.String("text", "", "JSON with the page's words")
+	needsPath := flags.String("needs", "", "finding-needs.json, what it takes to find each problem")
 	if flags.Parse(args) != nil {
 		return inputInvalid
 	}
-	page, err := renderPage(*analysisPath, *scanPath, *textPath)
+	page, err := renderPage(*analysisPath, *scanPath, *textPath, *needsPath)
 	if err == nil {
 		_, err = stdout.Write(page)
 	}
@@ -57,7 +59,7 @@ func RunPage(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func renderPage(analysisPath, scanPath, textPath string) ([]byte, error) {
+func renderPage(analysisPath, scanPath, textPath, needsPath string) ([]byte, error) {
 	if textPath == "" {
 		return nil, errors.New("--text is required")
 	}
@@ -78,8 +80,12 @@ func renderPage(analysisPath, scanPath, textPath string) ([]byte, error) {
 			return nil, fmt.Errorf("%s: %w", scanPath, err)
 		}
 	}
+	labels, err := readNeeds(needsPath, scan)
+	if err != nil {
+		return nil, err
+	}
 	// Marshal escapes < and >, so nothing in the data can close the page's script element.
-	data, err := json.Marshal(pageContent{Analysis: analysis, Scan: scan, Text: words, BugKinds: reviewanalysis.BugKinds})
+	data, err := json.Marshal(pageContent{Analysis: analysis, Scan: scan, Text: words, BugKinds: reviewanalysis.BugKinds, Needs: labels})
 	if err != nil {
 		return nil, err
 	}

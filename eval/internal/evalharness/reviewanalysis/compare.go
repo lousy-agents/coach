@@ -21,6 +21,9 @@ type Comparison struct {
 	BugWeightedGapRate   Claim    `json:"bug_weighted_gap_rate"`
 	ProblemsLeft         Claim    `json:"problems_left"`
 	BreakEvenInsideShare *float64 `json:"break_even_inside_share"`
+	Found                Overlap  `json:"found"`
+	// FoundByNeed splits Found by what it takes to find a problem. Problems without a label are not in it.
+	FoundByNeed map[string]Overlap `json:"found_by_need,omitempty"`
 }
 
 // Checks names the must_agree checks of each claim, in the protocol's words.
@@ -61,6 +64,7 @@ func Describe(blocks []Block, pair Pair, errors map[string]MatcherError) Compari
 	if measuredFor(errors, pair) {
 		comparison.CorrectedGapRate = difference.claim(blocks, pair, gapRate(correctedFor(errors)))
 	}
+	comparison.Found, comparison.FoundByNeed = overlaps(blocks, pair)
 	comparison.BreakEvenInsideShare = breakEven(comparison.InsideGapRate, comparison.OutsideGapRate)
 	return comparison
 }

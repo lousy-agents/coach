@@ -18,7 +18,7 @@ import (
 const inputInvalid = 2
 
 type options struct {
-	records, protocol, posted, matcherErrors, phase, rawPosted, tries string
+	records, protocol, posted, matcherErrors, phase, rawPosted, tries, needs string
 }
 
 // Run prints the analysis of a records directory as JSON. It exits with 2, and prints no number, when the records do
@@ -34,6 +34,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	flags.StringVar(&from.phase, "phase", "confirmatory", "pilot or confirmatory")
 	flags.StringVar(&from.rawPosted, "raw-posted", "", "the same JSON for the comment that states the hash of the raw records")
 	flags.StringVar(&from.tries, "tries", "", "the runner's list of tries, <phase>-blocks.json beside the records")
+	flags.StringVar(&from.needs, "needs", "", "finding-needs.json, what it takes to find each problem")
 	if flags.Parse(args) != nil {
 		return inputInvalid
 	}
@@ -104,6 +105,9 @@ func (from options) analyse() (Analysis, error) {
 	}
 	study, err := recordedblocks.Load(from.records, read)
 	if err != nil {
+		return Analysis{}, err
+	}
+	if err := label(study.Blocks, from.needs); err != nil {
 		return Analysis{}, err
 	}
 	return Analysis{
