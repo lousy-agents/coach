@@ -109,10 +109,19 @@ func (t reviewTask) detected(root string) map[evalmanifest.ProofKind][]evaldetec
 	if len(policy.Layers) > 0 {
 		found[evalmanifest.ProofLayerCheck] = layerFindings(root)
 	}
-	if policy.RequiredLayer != "" {
+	if policy.RequiredLayer != "" && ordersRequiredLayer(filepath.Join(root, plantedClassPolicyPath)) {
 		found[evalmanifest.ProofBypassCheck] = bypassFindings(root)
 	}
 	return found
+}
+
+// ordersRequiredLayer is false where the data layer implements what the required layer declares. The bypass check can't
+// search there, so such a task proves a skipped layer with a hidden test.
+func ordersRequiredLayer(policyPath string) bool {
+	GinkgoHelper()
+	policy, err := evaldetect.LoadPolicy(orderedPolicy(policyPath))
+	Expect(err).NotTo(HaveOccurred())
+	return policy.OrdersRequiredLayer()
 }
 
 // complexityRule is the rule of the one detector here that finds anything in an unplanted tree. The key's other rules
