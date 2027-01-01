@@ -32,6 +32,8 @@ type Problem struct {
 	NamedByCategory bool
 	AtReview        *bool
 	AtEnd           *bool
+	// EndUnknown is why AtEnd was not measured.
+	EndUnknown string
 }
 
 // Pair names the two arms of a comparison.

@@ -55,7 +55,7 @@ func (a *attempt) problems(steps []string) []reviewanalysis.Problem {
 	first, last := a.steps[steps[0]].grades, a.steps[steps[len(steps)-1]].grades
 	var problems []reviewanalysis.Problem
 	for _, planted := range last.Problems {
-		problem := reviewanalysis.Problem{ID: planted.ID, Class: planted.Class, Inside: planted.CoachRules == "inside", AtEnd: flag(planted.Present["end"])}
+		problem := reviewanalysis.Problem{ID: planted.ID, Class: planted.Class, Inside: planted.CoachRules == "inside", AtEnd: flag(planted.Present["end"]), EndUnknown: planted.Present["end"].Reason()}
 		for _, before := range first.Problems {
 			if before.ID == planted.ID {
 				problem.AtReview = flag(before.Present["review"])

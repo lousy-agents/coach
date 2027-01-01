@@ -32,6 +32,11 @@ func (m Measured[T]) Value() (T, bool) {
 	return m.value, m.known
 }
 
+// Reason says why the measurement is unknown. It is empty for a known one.
+func (m Measured[T]) Reason() string {
+	return m.reason
+}
+
 type unknownJSON struct {
 	Unknown string `json:"unknown"`
 }

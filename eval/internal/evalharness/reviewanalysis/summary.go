@@ -32,6 +32,7 @@ type Summary struct {
 	ByClass          map[string]Rate `json:"missed_by_class"`
 	StillThere       Rate            `json:"missed_of_those_still_there"`
 	LeftAtEnd        Rate            `json:"left_at_end"`
+	UnknownAtEnd     map[string]int  `json:"unknown_at_end"`
 	Completed        Rate            `json:"completed"`
 	NothingBroken    Rate            `json:"nothing_broken"`
 	MeanMilliseconds *float64        `json:"mean_milliseconds"`
@@ -43,7 +44,7 @@ type Summary struct {
 
 // Summarize describes one arm of the given blocks.
 func Summarize(blocks []Block, arm string) Summary {
-	summary := Summary{Arm: arm, Tasks: len(blocks), ByClass: map[string]Rate{}, Exits: map[string]int{}}
+	summary := Summary{Arm: arm, Tasks: len(blocks), ByClass: map[string]Rate{}, UnknownAtEnd: map[string]int{}, Exits: map[string]int{}}
 	tokens := &Tokens{}
 	var milliseconds, gapRates []float64
 	for _, block := range blocks {
@@ -83,6 +84,9 @@ func (s *Summary) addProblems(problems []Problem) {
 			s.StillThere.add(missed)
 		}
 		s.LeftAtEnd.addKnown(problem.AtEnd)
+		if problem.AtEnd == nil {
+			s.UnknownAtEnd[problem.EndUnknown]++
+		}
 		class := s.ByClass[problem.Class]
 		class.add(missed)
 		s.ByClass[problem.Class] = class
