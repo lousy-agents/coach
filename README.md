@@ -1,6 +1,6 @@
 # coach
 
-Coach reports structural risk in Go and TypeScript code before a person reads the diff. You, or your coding agent, run it on your own machine. It calls no model, contacts no GitHub, writes nothing to your repository, and sends no telemetry. The same input gives the same report.
+Coach reports structural risk in Go and TypeScript code before a person reads the diff. You, or your coding agent, run it on your own machine. It calls no model, contacts no GitHub, writes nothing to your repository during a scan, and sends no telemetry. The same input gives the same report.
 
 This repository also has [`noshow`](#noshow-find-the-agent-instructions-that-never-load), a Go library that finds the `CLAUDE.md`, `AGENTS.md`, and Copilot instructions that your coding agent never loads.
 
@@ -81,6 +81,22 @@ Coach still analyzes a TypeScript file that no tsconfig selects, and labels it `
 
 ## Check your layers
 
+For a Go repository, Coach can propose a policy from the imports your committed code has today. This needs no terminal and writes nothing:
+
+```text
+coach codesignal --init
+```
+
+The proposal does not know your intent, so a person reads it and decides. Where your imports already run one way, the proposed rules are often imports that the Go compiler already rejects; the report says how many. To adopt the proposal:
+
+```text
+coach codesignal --init --output .lousy-agents/coach.json
+git add .lousy-agents/coach.json && git commit -m "Add Coach policy"
+coach codesignal --baseline
+```
+
+Coach never proposes a `required_layer`. TypeScript policies are not proposed yet.
+
 A policy at `.lousy-agents/coach.json` declares your layers and the rules between them. This policy is for a Go service whose HTTP handlers must reach the database through `internal/usecases`:
 
 ```json
@@ -111,7 +127,7 @@ The report can also print notes that do not make coverage incomplete:
 
 To add a policy:
 
-1. Write `.lousy-agents/coach.json` by hand. `--suggest-project-config` writes only `roots`, and it needs a person at a terminal.
+1. For Go, start from `coach codesignal --init`, or write `.lousy-agents/coach.json` by hand. `--suggest-project-config` writes only `roots`, and it needs a person at a terminal.
 2. Commit the file. Until you commit it, a scan reads it from disk and warns that it is not committed.
 3. Run `coach codesignal --baseline`.
 
