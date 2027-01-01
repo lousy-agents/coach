@@ -42,7 +42,7 @@ func (s scanResult) chart() string {
 	for i, name := range slices.Sorted(maps.Keys(s.Languages)) {
 		rows = max(rows, panelOf(&body, 40+i*scanSide, name, s.Languages[name].Tasks))
 	}
-	height := scanTop + rows*scanRow + 150
+	height := scanTop + rows*scanRow + 156
 	var svg strings.Builder
 	fmt.Fprintf(&svg, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" font-family="Geist, Helvetica, Arial, sans-serif" fill="#121315"><rect width="100%%" height="100%%" fill="#ffffff"/>`, chartWidth, height, chartWidth, height)
 	write(&svg, 40, 58, "600 34px", "What Coach finds by itself")
@@ -52,7 +52,8 @@ func (s scanResult) chart() string {
 	square(&svg, 618, 77, false)
 	write(&svg, 644, 92, "19px", "missed")
 	svg.WriteString(body.String())
-	write(&svg, 40, height-58, "15px", fmt.Sprintf("Coach %s, a rule-based checker without an AI model. It was not compared with an AI review or another tool. The two languages had different tasks.", s.Coach.Version))
+	write(&svg, 40, height-58, "15px", fmt.Sprintf("Coach %s, a rule-based checker without an AI model. It was not compared with an AI review or another tool.", s.Coach.Version))
+	write(&svg, 40, height-84, "15px", "The Go problems were written after shapes from Coach’s own rules, and the TypeScript ones were not. Do not compare the two languages.")
 	write(&svg, 40, height-32, "15px", "Coach’s maker ran the study, and most of these small programs were written for it. The counts hold for these programs and are no estimate for other code.")
 	svg.WriteString("</svg>\n")
 	return svg.String()

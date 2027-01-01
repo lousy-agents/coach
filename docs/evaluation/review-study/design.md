@@ -314,7 +314,7 @@ One script regenerates every number and table in the report from the published r
 | Continued sessions have a warm cache | Coach | The total with cached reads has to agree |
 | Problems named but not fixed count as caught | Coach | Problems left are reported beside the gap rate |
 | The TypeScript problems may be easy for a reviewer | Nobody, but it hides a Coach win | Before the tasks were fixed, an agent that reviewed their quality without the key found 40 of the 44 problems of the first version. This is not study data, and no result cites it. If the study's blind reviewer does as well, little room is left for Coach to do better. No weight, count or label rule was changed for it |
-| Coach's rules cover only some shapes of a problem | Blind review, on problems called inside | The task authors did not read the rules' documentation, so a planted problem can fall into a documented gap. It still counts as inside, because "inside" is about the kind. The report says which ones do |
+| Coach's rules cover only some shapes of a problem | In Go Coach, in TypeScript the blind review, on problems called inside | The Go problems were written after shapes from the published rules. The author of the TypeScript problems did not read them, so a planted problem can fall into a documented gap. The comparison report says this beside the Go labels. It still counts as inside, because "inside" is about the kind. The report says which ones do |
 | `required_layer` is left out where Coach could never pass | Coach | Reported among the places where Coach loses |
 | Every arm starts with a warm build cache | Coach | Cold scan time printed beside the speed label |
 | Trials side by side may slow a scan by up to 10% | Blind review | Stated beside the speed label |

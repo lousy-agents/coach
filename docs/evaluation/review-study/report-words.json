@@ -19,7 +19,7 @@
   "limits": [
     "Few tasks. A difference that looks clear in one table can be chance. Where the range includes no difference, we say that it is too close to call.",
     "Half of the planted problems are of a kind that Coach has rules for. That share is our choice. With another mix the missed share changes, and each comparison gives the mix at which both would miss equally many.",
-    "Coach's rules are published, and we chose half of the kinds of problem to match them. The authors of the tasks did not read which shapes of a problem each rule covers, so some of these problems are in a shape that Coach says it does not find. They count against Coach.",
+    "Coach's rules are published, and we chose half of the kinds of problem to match them. The Go problems were written after shapes from Coach’s published rules, which favors Coach. The author of the TypeScript problems did not read which shapes each rule covers, so some of those are in a shape that Coach says it does not find. They count against Coach.",
     "In the runs where the agent used Coach as a tool, the agent also looked at its own work again. We did not test a second look without Coach, so we cannot say how much of the result comes from Coach.",
     "The synthetic Go tasks are modeled on Coach's own code base alone, and Coach was developed on it. That may favor Coach.",
     "Naming a problem is not fixing it. The tables show both.",

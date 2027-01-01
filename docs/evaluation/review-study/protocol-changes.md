@@ -17,6 +17,16 @@ Every later change to classes, counts, weights, matching, labels or sample size 
 | The commit that adds this line | `sample.settings`: a formula for the number of tasks instead of a judgment after the pilot. Runs are planned to end by 17:00 instead of 16:30 UTC, and a freeze after 12:00 is possible. The smallest size stays six | The owner's start may come late, and the size should follow from the clock alone | It uses only the time of day, the caps and the length of the pilot blocks. Fewer tasks make every verdict less likely, for either side |
 | The commit that adds this line | `deviations`: Coach alone is scanned on all tasks before any agent run | No run could take place on 1 January 2027 | No. It is the reason for the section below |
 
+Three entries were added on 1 January after the scan, because an agent that compared the two versions found them missing here. The changes themselves were made before the plan was fixed:
+
+| Commit | Change | Reason | Could it favor Coach? |
+| --- | --- | --- | --- |
+| `e98efdd9` | `pins` and `seeds`: the hashes of the Coach binary, the hook script, the prompts, the images, the tasks and the keys, and the version of the agent's program | They were empty until the parts were finished | No |
+| `633acb39` | `problem_classes.allocation` and `counts.note` say that the finished tasks differ from the even split that was planned | The finished tasks do differ | No. No number is worked out from it |
+| `130ba6b3` | `agent_limits.commits` in more exact words | It says what the runner does | No |
+
+After the scan, `design.md` took over two things from the fixed plan: that "inside" is about the kind of a problem and not its exact shape, and who knew the rules' documentation. No count or label changes.
+
 ## The plan was fixed before the scan of all tasks
 
 No agent run took place on 1 January 2027, so the report of that day shows only what Coach finds by itself. To keep a later comparison valid, everything that it depends on was fixed before that scan: tasks, answer keys, prompts, versions, matching, measures, weights, label rules and the rule for the size. The SHA-256 of `protocol.draft.json` at that moment is
@@ -33,7 +43,7 @@ It ran after that comment. The first try stopped without output, because Node wa
 
 Two scans were not planned. They change no rule of the comparison, which does not read Coach's JSON: runs with the hook are graded from the hook's message, which lists only new findings, and all others from the agents' lists of findings.
 
-**One statement in the fixed plan is wrong.** `problem_classes.not_planted` says that the authors did not read the rules' documentation. That holds for the programs and for the TypeScript problems. The Go problems were written after the shapes in `eval/internal/evalgen/planted`, which come from the published rules. So the Go result for problems with a rule is close to a test of conformance, and the report says so. A reviewer found this after the scan. The file stays as it is, because its hash was posted, and no rule depends on the sentence.
+**One statement in the fixed plan is wrong.** `problem_classes.not_planted` says that the authors did not read the rules' documentation. That holds for the programs and for the TypeScript problems. The Go problems were written after the shapes in `eval/internal/evalgen/planted`, which come from the published rules. So the Go result for problems with a rule is close to a test of conformance, and the report says so. A reviewer found this after the scan. The file stays as it is, because its hash was posted, and no rule depends on the sentence. The mistake favors Coach: half of the weight of the missed share is on problems with a rule. So a report of the comparison has to say this beside each Go label.
 
 ## Changes to the TypeScript tasks
 
