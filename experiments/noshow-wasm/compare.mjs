@@ -47,10 +47,9 @@ function differences(a, b) {
     return out;
 }
 
-const variants = [["wasm", {}], ["wasm+readdir", { NOSHOW_READDIR_SHIM: "1" }]];
-if (windows) {
-    variants.push(["wasm+readdir+hostfix", { NOSHOW_READDIR_SHIM: "1", NOSHOW_HOST_WINDOWS: "1" }]);
-}
+const variants = windows
+    ? [["wasm+readdir+hostfix", { NOSHOW_READDIR_SHIM: "1", NOSHOW_HOST_WINDOWS: "1" }]]
+    : [["wasm", {}]];
 
 const results = [];
 let next = 0;
