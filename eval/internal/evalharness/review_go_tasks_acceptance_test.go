@@ -50,6 +50,9 @@ var fixtureName = regexp.MustCompile(`^(go\.mod|go\.sum|CLAUDE\.md|AGENTS\.md|.*
 
 var topLevel = regexp.MustCompile(`^(package|import|func|type|var|const)\b`)
 
+// mistakeEntry is a row of the list of public mistakes: its class and the address of the change that fixed or made it.
+var mistakeEntry = regexp.MustCompile(`(?m)^\| M\d+ \| `+"`(\\w+)`"+` \| [^(]*\((https://[^)]+)\)`)
+
 func goReviewTask(id string) reviewTask {
 	GinkgoHelper()
 	task := reviewTask{Directory: filepath.Join("..", "..", "fixtures", "review", "go", id)}
@@ -311,6 +314,34 @@ var _ = Describe("the Go tasks of the review study", func() {
 				}
 			}
 		})...)
+
+	It("names the public mistake that each problem is modeled on, of the same class, and uses each mistake on the list once", func() {
+		list, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "evaluation", "review-study", "tasks", "go-mistakes.md"))
+		Expect(err).NotTo(HaveOccurred())
+		listed := []string{}
+		for _, entry := range mistakeEntry.FindAllStringSubmatch(string(list), -1) {
+			listed = append(listed, entry[1]+" "+entry[2])
+		}
+		Expect(listed).To(HaveLen(32))
+
+		used, unnamed := []string{}, []string{}
+		for _, id := range goReviewTaskIDs {
+			raw, err := os.ReadFile(filepath.Join(goReviewTask(id).Directory, "key", "key.json"))
+			Expect(err).NotTo(HaveOccurred())
+			key, err := evalmanifest.ParseReviewKey(raw)
+			Expect(err).NotTo(HaveOccurred(), id)
+			for _, problem := range key.Problems {
+				if problem.ModeledOn == "" {
+					unnamed = append(unnamed, id+" "+problem.ID)
+					continue
+				}
+				used = append(used, problem.Class+" "+problem.ModeledOn)
+			}
+		}
+
+		Expect(used).To(ConsistOf(listed))
+		Expect(unnamed).To(ConsistOf("go-p1 p1", "go-p1 p2", "go-p1 p3", "go-p1 p4", "go-09 p3", "go-09 p4", "go-10 p2", "go-11 p2"))
+	})
 
 	It("gives no two tasks the same function for a problem", func() {
 		owner := map[string]string{}

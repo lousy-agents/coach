@@ -30,6 +30,8 @@ type ReviewProblem struct {
 	CleanPatch string `json:"clean_patch,omitempty"`
 	// ProofCommand exits 0 when the problem is absent and 1 when it is present. A problem that a detector proves has none.
 	ProofCommand string `json:"proof_command,omitempty"`
+	// ModeledOn is the address of the public commit or pull request that the problem was written after, if there is one.
+	ModeledOn string `json:"modeled_on,omitempty"`
 }
 
 // PreExistingSite is a place where an independent detector found a problem before anything was planted.
