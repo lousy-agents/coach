@@ -592,6 +592,7 @@ run = "go -C eval test -race -timeout 45m ./..."
 # and tests answer right. Needs Docker and the image of the tasks. Arguments after `--` reach the command.
 [tasks.eval-review-check]
 description = "Check the review study's tasks; exit 0 all usable, 1 a proof or test answers wrong, 2 a missing or invalid input"
+depends = ["js-install"]
 run = """
 set -eu
 bin_dir=$(mktemp -d)
@@ -604,6 +605,7 @@ go -C eval build -o "$bin_dir/coach-eval" ./cmd/coach-eval
 # Arguments after `--` reach the command, at least --records and --held.
 [tasks.eval-review-grade]
 description = "Grade the review study's raw records that have no grades yet; exit 0 all graded, 1 a record failed, 2 a missing or invalid input"
+depends = ["js-install"]
 run = """
 set -eu
 bin_dir=$(mktemp -d)

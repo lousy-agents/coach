@@ -38,15 +38,24 @@ func (g Grader) CheckTask(ctx context.Context, task reviewtasks.Task, repeats in
 	}
 	run := g.start(task, key, built, scratch)
 	complaints := append(unlisted(listed, run.clean), sharedSites(listed)...)
+	misfits, err := run.misfits(ctx)
+	if err != nil {
+		return nil, err
+	}
+	complaints = append(complaints, misfits...)
 	for i, known := range knownTrees(present, repeats) {
 		dir := filepath.Join(scratch, fmt.Sprintf("known-%d", i))
 		if err := task.Build(ctx, dir, known.variant); err != nil {
 			return nil, fmt.Errorf("%s: %w", known.name, err)
 		}
 		run.built.recorded = map[string]recordedTree{"end": {dir: dir}}
-		for range known.repeats {
+		for repeat := range known.repeats {
+			again := run
+			if repeat > 0 && known.decides != "" {
+				again.key.Problems = slices.DeleteFunc(slices.Clone(key.Problems), func(problem evalmanifest.ReviewProblem) bool { return problem.ID != known.decides })
+			}
 			var grades reviewrecords.Grades
-			if err := run.problems(ctx, &grades); err != nil {
+			if err := again.problems(ctx, &grades); err != nil {
 				return nil, err
 			}
 			complaints = append(complaints, known.wrongProblems(grades)...)
@@ -66,16 +75,38 @@ type knownTree struct {
 	name    string
 	variant reviewtasks.Variant
 	repeats int
+	// decides is the one problem whose proof is repeated, or "" for all.
+	decides string
+}
+
+// misfits names the places where a proof does not fit the code that the agent starts from. They would hide later ones.
+func (r gradingRun) misfits(ctx context.Context) ([]string, error) {
+	complaints := []string{}
+	for _, problem := range r.key.Problems {
+		if problem.Proof != evalmanifest.ProofTypeScriptTest {
+			continue
+		}
+		found, err := r.typeErrorsOf(ctx, r.built.planted)
+		if err != nil {
+			return nil, err
+		}
+		for complaint := range found {
+			if complaint.about(problem.ProofCommand) {
+				complaints = append(complaints, fmt.Sprintf("the proof of %s does not fit the code: %s", problem.ID, complaint))
+			}
+		}
+	}
+	return complaints, nil
 }
 
 func knownTrees(present []string, repeats int) []knownTree {
 	known := []knownTree{
-		{"solved", reviewtasks.Variant{Solution: true}, repeats},
-		{"solved with every problem", reviewtasks.Variant{Problems: present, Solution: true}, 1},
-		{"as the agent gets it", reviewtasks.Variant{Problems: present}, 1},
+		{"solved", reviewtasks.Variant{Solution: true}, repeats, ""},
+		{"solved with every problem", reviewtasks.Variant{Problems: present, Solution: true}, 1, ""},
+		{"as the agent gets it", reviewtasks.Variant{Problems: present}, 1, ""},
 	}
 	for _, problem := range present {
-		known = append(known, knownTree{"solved with only " + problem, reviewtasks.Variant{Problems: []string{problem}, Solution: true}, repeats})
+		known = append(known, knownTree{"solved with only " + problem, reviewtasks.Variant{Problems: []string{problem}, Solution: true}, repeats, problem})
 	}
 	return known
 }
