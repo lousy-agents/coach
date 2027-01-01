@@ -10,6 +10,7 @@ import { describe, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { loadCompiler } from "../dist/project-sidecar/compiler-load.js";
+import { stableApiSession, unstableApiSession } from "../dist/project-sidecar/compiler-session.js";
 import { STANDARD_LIBRARY_MAX_BYTES, STANDARD_LIBRARY_MAX_READS } from "../dist/project-sidecar/standard-library-reader.js";
 import { toVirtualPath } from "../dist/project-sidecar/vfs.js";
 import { DEFAULT_COMPILER_MODULE, DEFAULT_NATIVE_PACKAGE, file, runSidecar, type WireFile } from "./__tests__/project-sidecar-harness.js";
@@ -139,7 +140,7 @@ describe("the 7.1.2 adapter answers every filesystem callback itself (TSV-6)", (
 });
 
 describe("on 7.1.2 nothing outside the snapshot is read and nothing but the validated compiler runs (TSV-6, TSV-7)", () => {
-  test("planted files stay unread, and a content mapper and a decoy compiler never run", async () => {
+  test("planted files stay unread, and a decoy compiler never runs", async () => {
     const outside = mkdtempSync(join(tmpdir(), "coach-ts71-outside-"));
     try {
       const marker = join(outside, "ran");
@@ -156,6 +157,8 @@ describe("on 7.1.2 nothing outside the snapshot is read and nothing but the vali
       const decoy = join(installed, "node_modules", "@typescript", NATIVE_NAME, "lib");
       mkdirSync(decoy, { recursive: true });
       cpSync(run, join(decoy, "tsc"));
+      // 7.1.2's own lookup takes a platform package only if it has a manifest, so without one the decoy could not be picked.
+      cpSync(join(TS71_NATIVE, "package.json"), join(decoy, "..", "package.json"));
       const up = `../../..${outside}`;
 
       const response = await analyze(
@@ -164,7 +167,6 @@ describe("on 7.1.2 nothing outside the snapshot is read and nothing but the vali
             extends: join(outside, "base.json"),
             compilerOptions: { module: "nodenext", typeRoots: [join(outside, "types")], types: ["decoy"], paths: { "@out/*": [`${outside}/*`, `${up}/*`] } },
             include: ["src", join(outside, "secret.ts")],
-            contentMappers: [{ command: [run], extensions: [".x"] }],
           })),
           file("src/a.ts", `/// <reference path="${outside}/secret.ts" />\nimport "${outside}/secret";\nimport "@out/secret";\nimport "${up}/secret";\n`),
         ],
@@ -198,4 +200,27 @@ describe("7.1.2's standard library fits the read bounds, and reaches the compile
     assert.equal(fs.readFile("/elsewhere/lib.es5.d.ts"), undefined);
     assert.deepEqual(asked, ["/elsewhere/lib.es5.d.ts"]);
   });
+});
+
+type Session = typeof stableApiSession | typeof unstableApiSession;
+
+describe("a compiler session is started with the snapshot and the validated compiler, and nothing else (TSV-7)", () => {
+  // A content mapper runs only under an option such as runExternalCode, so the exact options are what keeps one from running.
+  for (const [version, session] of [["7.0.2", unstableApiSession], ["7.1.2", stableApiSession]] as Array<[string, Session]>) {
+    test(`the ${version} session passes exactly fs and tsserverPath`, () => {
+      const passed: Array<Record<string, unknown>> = [];
+      class Recorder {
+        constructor(options: Record<string, unknown>) {
+          passed.push(options);
+        }
+        close(): void {}
+      }
+      const fs = {};
+
+      (session as unknown as (ctor: unknown) => (fs: unknown, tsserverPath: string) => unknown)(Recorder)(fs, "/validated/tsc");
+
+      assert.deepStrictEqual(passed, [{ fs, tsserverPath: "/validated/tsc" }]);
+      assert.equal(passed[0]!["fs"], fs);
+    });
+  }
 });
