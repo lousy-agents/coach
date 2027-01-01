@@ -33,13 +33,15 @@ var _ = Describe("Many links to nothing behind many links (recheck of PR 1492; #
 	})
 
 	It("ends soon after the caller's deadline (H1)", func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-		defer cancel()
+		tree := deadSkillFarm(2_000, 500)
 
-		start := time.Now()
-		_, _ = noshow.Run(ctx, noshow.Input{FS: deadSkillFarm(2_000, 500), Limits: noshow.Limits{MaxLinkCopies: 10_000_000}})
+		took := runTime(time.Second, func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+			defer cancel()
+			_, _ = noshow.Run(ctx, noshow.Input{FS: tree, Limits: noshow.Limits{MaxLinkCopies: 10_000_000}})
+		})
 
-		Expect(time.Since(start)).To(BeNumerically("<", time.Second))
+		Expect(took).To(BeNumerically("<", time.Second))
 	})
 
 	It("leaves the run incomplete when it left paths out and none of the others blocks", func() {

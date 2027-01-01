@@ -93,24 +93,26 @@ var _ = Describe("A deadline over many agent paths that share one file (review r
 
 	It("looks at its context at least every longestCheckGap, the cut past max_rule_paths_bytes included", Serial, func() {
 		tree := linkFan(5000)
-		ctx := newGapContext()
 
-		_, err := noshow.Run(ctx, noshow.Input{FS: tree})
+		gap := longestGap(func(ctx context.Context) {
+			_, err := noshow.Run(ctx, noshow.Input{FS: tree})
+			Expect(err).NotTo(HaveOccurred())
+		})
 
-		Expect(err).NotTo(HaveOccurred())
-		Expect(ctx.longestUntilNow()).To(BeNumerically("<", longestCheckGap))
+		Expect(gap).To(BeNumerically("<", longestCheckGap))
 	})
 })
 
 var _ = Describe("How often a run looks at its context while it reads one large agent file (CI on PR 1408)", func() {
 	It("looks at least every longestCheckGap during the read of a 16 MiB file, not only once it is read", Serial, func() {
 		tree := instructionTree("---\napplyTo: src\n---\n" + strings.Repeat("text\n", 16<<20/5))
-		ctx := newGapContext()
 
-		_, err := noshow.Run(ctx, noshow.Input{FS: tree, Limits: noshow.Limits{MaxFileBytes: 16 << 20}})
+		gap := longestGap(func(ctx context.Context) {
+			_, err := noshow.Run(ctx, noshow.Input{FS: tree, Limits: noshow.Limits{MaxFileBytes: 16 << 20}})
+			Expect(err).NotTo(HaveOccurred())
+		})
 
-		Expect(err).NotTo(HaveOccurred())
-		Expect(ctx.longestUntilNow()).To(BeNumerically("<", longestCheckGap))
+		Expect(gap).To(BeNumerically("<", longestCheckGap))
 	})
 })
 

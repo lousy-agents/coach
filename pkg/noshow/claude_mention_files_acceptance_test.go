@@ -1,6 +1,7 @@
 package noshow_test
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -142,12 +143,14 @@ var _ = Describe("The files that Claude Code takes for commands and skills, whos
 	}
 	DescribeTable("take time in proportion to the tree, and the run looks at its context all the while",
 		func(count int, add func(tree fstest.MapFS, i int)) {
-			tree, gap := manyFiles(add, count), newGapContext()
+			tree := manyFiles(add, count)
 
-			_, err := noshow.Run(gap, noshow.Input{FS: tree})
+			gap := longestGap(func(ctx context.Context) {
+				_, err := noshow.Run(ctx, noshow.Input{FS: tree})
+				Expect(err).NotTo(HaveOccurred())
+			})
 
-			Expect(err).NotTo(HaveOccurred())
-			Expect(gap.longestUntilNow()).To(BeNumerically("<", longestCheckGap))
+			Expect(gap).To(BeNumerically("<", longestCheckGap))
 		},
 		Entry("folders of rules that all lead to the root", 4500, rulesFolderThatIsTheRoot),
 		Entry("the same, all but one left out by claudeMdExcludes", 1500, func(tree fstest.MapFS, i int) {

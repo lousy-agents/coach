@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"strings"
 	"testing/fstest"
-	"time"
 
 	"github.com/lousy-agents/coach/pkg/noshow"
 	. "github.com/onsi/ginkgo/v2"
@@ -15,12 +14,13 @@ import (
 
 var _ = Describe("How often a run looks at its context while noshow/broken-reference works (DR-13; review round 2, R2-M1)", Serial, func() {
 	expectNoGap := func(tree fstest.MapFS) {
-		ctx := newGapContext()
 
-		_, err := noshow.Run(ctx, noshow.Input{FS: tree})
+		gap := longestGap(func(ctx context.Context) {
+			_, err := noshow.Run(ctx, noshow.Input{FS: tree})
+			Expect(err).NotTo(HaveOccurred())
+		})
 
-		Expect(err).NotTo(HaveOccurred())
-		Expect(ctx.longestUntilNow()).To(BeNumerically("<", longestCheckGap))
+		Expect(gap).To(BeNumerically("<", longestCheckGap))
 	}
 	fill := func(unit string) string { return strings.Repeat(unit, (1<<20-64)/len(unit)) }
 
@@ -86,11 +86,14 @@ var _ = Describe("How often a run looks at its context while noshow/broken-refer
 			tree[fmt.Sprintf("l/%d", i)] = link("gone")
 		}
 
-		start := time.Now()
-		report := runOnce(noshow.Input{FS: failingPrefixFS{linkReadingFS: tree, prefix: "locked-"}})
+		var report noshow.Report
+
+		took := runTime(10*longestCheckGap, func() {
+			report = runOnce(noshow.Input{FS: failingPrefixFS{linkReadingFS: tree, prefix: "locked-"}})
+		})
 
 		Expect(report.Notices).To(HaveLen(40_000))
-		Expect(time.Since(start)).To(BeNumerically("<", 10*longestCheckGap), "each target is compared with each notice")
+		Expect(took).To(BeNumerically("<", 10*longestCheckGap), "each target is compared with each notice")
 	})
 
 	DescribeTable("its work counts every byte of .gitmodules it reads twice: once as it reads the file and once as it parses it",

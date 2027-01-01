@@ -23,12 +23,14 @@ var _ = Describe("The time that working out the folders for claudeMdExcludes tak
 
 	DescribeTable("never keeps the run from its deadline, whatever the patterns",
 		func(files int, pattern string) {
-			tree, gap := withMemoryFiles(files, pattern), newGapContext()
+			tree := withMemoryFiles(files, pattern)
 
-			_, err := noshow.Run(gap, noshow.Input{FS: tree})
+			gap := longestGap(func(ctx context.Context) {
+				_, err := noshow.Run(ctx, noshow.Input{FS: tree})
+				Expect(err).NotTo(HaveOccurred())
+			})
 
-			Expect(err).NotTo(HaveOccurred())
-			Expect(gap.longestUntilNow()).To(BeNumerically("<", longestCheckGap))
+			Expect(gap).To(BeNumerically("<", longestCheckGap))
 		},
 		Entry("one that many folders lead into, a long name after it", 50, "**/*a"+strings.Repeat("?", 200)+"/"+strings.Repeat("x", 15_000)),
 		Entry("one that thousands of folders tell apart", 60, "**/*a??????????????/CLAUDE.md"),
