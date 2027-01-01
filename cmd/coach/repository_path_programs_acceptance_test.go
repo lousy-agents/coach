@@ -282,9 +282,65 @@ var _ = Describe("the programs coach starts when PATH reaches into the scanned r
 			first, _, _ := strings.Cut(string(recorded), "\n")
 			Expect(first == "set=").To(Equal(removed), "the first git saw %q", first)
 		},
+		Entry("in quotes", "CC", func(repo, _ string) string { return "'" + repo + "/tools/cc'" }, true),
+		Entry("as a relative go environment file", "GOENV", func(_, _ string) string { return "go.env" }, true),
 		Entry("through a link", "CC", func(_, link string) string { return link + "/tools/cc" }, true),
 		Entry("after a flag", "CGO_CFLAGS", func(repo, _ string) string { return "-O2 -B" + repo + "/tools" }, true),
 		Entry("as a cache program", "GOCACHEPROG", func(repo, _ string) string { return repo + "/tools/cacheprog" }, true),
 		Entry("but keeps one beside it with the same prefix", "GOENV", func(repo, _ string) string { return repo + "-tools/goenv" }, false),
 	)
+
+	It("removes a variable whose path into a repository has a space in it", func() {
+		spaced := filepath.Join(GinkgoT().TempDir(), "my repo")
+		runGitInRepo(repo, "clone", "--quiet", ".", spaced)
+		outside := GinkgoT().TempDir()
+		writeExecutable(filepath.Join(outside, "git"), "printf '%s\\n' \"set=${CC+yes}\" >> '"+ran+"'\nexec '"+onPath("git")+"' \"$@\"")
+
+		stderr, exitCode := scanFrom(spaced, searchPath(outside, host()), []string{"CC=" + spaced + "/tools/cc"}, "--baseline")
+
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		recorded, err := os.ReadFile(ran)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(recorded)).To(HavePrefix("set=\n"))
+	})
+
+	It("keeps a version manager's directory in a dotfiles home, whose npm is a link into node_modules", func() {
+		bin := filepath.Join(repo, ".nvm", "versions", "node", "v24", "bin")
+		cli := filepath.Join(repo, ".nvm", "versions", "node", "v24", "lib", "node_modules", "npm", "bin", "npm-cli.js")
+		writeExecutable(cli, "true")
+		recordingGit(bin, ran)
+		Expect(os.Symlink(cli, filepath.Join(bin, "npm"))).To(Succeed())
+
+		stderr, exitCode := scanFrom(repo, searchPath(bin, host()), []string{"HOME=" + repo}, "--baseline")
+
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		Expect(ran).To(BeAnExistingFile())
+	})
+
+	It("finds the worktrees of a repository whose path reads as a pattern", func() {
+		odd := filepath.Join(GinkgoT().TempDir(), "w[1]", "repo")
+		runGitInRepo(repo, "clone", "--quiet", ".", odd)
+		linked := filepath.Join(GinkgoT().TempDir(), "linked")
+		runGitInRepo(odd, "worktree", "add", "--detach", linked)
+		bin := filepath.Join(linked, "tools")
+		recordingGit(bin, ran)
+
+		stderr, _ := scanFrom(odd, searchPath(bin, host()), nil, "--baseline")
+
+		Expect(ran).NotTo(BeAnExistingFile(), "stderr: %s", stderr)
+	})
+
+	It("never runs a swig that an outside directory links into the repository", func() {
+		recordingGit(filepath.Join(repo, "tools"), ran)
+		outside := GinkgoT().TempDir()
+		Expect(os.Symlink(filepath.Join(repo, "tools", "git"), filepath.Join(outside, "swig"))).To(Succeed())
+		wrapper, recorded := GinkgoT().TempDir(), filepath.Join(GinkgoT().TempDir(), "path")
+		recordingGit(wrapper, recorded)
+
+		scanFrom(repo, searchPath(wrapper, outside, host()), nil, "--baseline")
+
+		got, err := os.ReadFile(recorded)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(got)).NotTo(ContainSubstring(outside))
+	})
 })
