@@ -11,8 +11,9 @@ func typeScript(repository Repository, revision string) (Outcome, error) {
 		return alreadyConfigured(Outcome{Revision: revision, Language: languageTypeScript, PolicyPath: path, FileRules: []string{}}, existing), nil
 	}
 	next := "coach codesignal --baseline --suggest-project-config --project-language typescript"
+	// An explicit --output creates no directory.
 	if path != canonicalPolicyPath {
-		next += " --output " + path
+		next = "mkdir -p .lousy-agents && " + next + " --output " + path
 	}
 	return Outcome{}, &UsageError{Message: "coach codesignal --init does not propose TypeScript policies yet. Next: in a terminal, run " + next}
 }
