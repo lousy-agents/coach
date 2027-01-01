@@ -310,7 +310,7 @@ var _ = Describe("the programs coach starts when PATH reaches into the scanned r
 		outside := GinkgoT().TempDir()
 		writeExecutable(filepath.Join(outside, "git"), "printf '%s\\n' \"set=${CGO_CFLAGS+yes}\" >> '"+ran+"'\nexec '"+onPath("git")+"' \"$@\"")
 
-		stderr, exitCode := scanFrom(spaced, searchPath(outside, host()), []string{"CGO_CFLAGS=-B" + spaced + "/tools"}, "--baseline")
+		stderr, exitCode := scanFrom(spaced, searchPath(outside, host()), []string{"CGO_CFLAGS=-O2 -B" + spaced + "/tools"}, "--baseline")
 
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 		recorded, err := os.ReadFile(ran)
