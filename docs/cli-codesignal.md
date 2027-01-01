@@ -158,7 +158,7 @@ Signals are ranked, with `severity` and `rule_id` printed on each: lifecycle gro
 
 Default `--scope` is `production`. `--build-target <pattern>` further limits Go production reachability. It is a no-op under `--scope all`.
 
-To classify source scope, Coach copies the committed files to temporary storage and removes the copy afterwards. The copy holds at most 512 MiB, counting each directory, and each file with content, as at least 4 KiB. A file that the classification does not read, such as an image or an archive, is written empty when it is larger than 1 MiB, or when such files already total 64 MiB. If the directories and the Go, TypeScript, JavaScript, JSON and Go module files alone pass 512 MiB, the scan exits `2`; `--scope all` scans without the copy.
+To classify source scope, Coach copies the committed files to temporary storage and removes the copy afterwards. The copy holds at most 512 MiB, counting each directory, each symbolic link, and each file with content as at least 4 KiB. Symbolic links are always written. A file that the classification does not read, such as an image or an archive, is written empty when it is larger than 1 MiB, or when such files already total 64 MiB. If the directories, the symbolic links and the Go, TypeScript, JavaScript, JSON and Go module files alone pass 512 MiB, the scan exits `2`; `--scope all` scans without the copy.
 
 Under `--scope production`, a Go file named `*_test.go` is `test_only`. So is a TypeScript or TSX file (`.ts`, `.tsx`, `.mts` or `.cts`) whose name matches `*.test.<ext>`, `*.spec.<ext>` or `*.cy.<ext>` (Cypress) for one of those extensions, or whose path has a `__tests__/` or `__mocks__/` directory, whatever the tsconfig selects. Directories such as `test/` or `tests/`, `*.stories.tsx` files and declaration files (`.d.ts`, `.d.mts`, `.d.cts`) are not recognized as tests, unless the project policy declares them in [`typescript_test_patterns`](#the-typescript_test_patterns-key). Any other TypeScript or TSX file is analyzed: `production` when the root tsconfig selects it, and `unknown` when it does not, or when there is no tsconfig, so a tsconfig that selects nothing (for example `{"files": [], "references": [...]}`) no longer hides every file. `--scope all` analyzes every file. It labels a TypeScript file that matches a test pattern `test_only`, as a Go `_test.go` file is, and every other TypeScript file `unknown`.
 
@@ -449,7 +449,7 @@ The report is always written to stdout first. Valid only on scan modes (`--base`
 | --- | --- |
 | `0` | Completed analysis, readiness report, successful suggest/prepare, or `--help` / `--version`. Signals, and narrowing the report with `--min-severity` or `--top`, do not change this. |
 | `1` | Operational failure: not a git repository, no `git`, an unresolvable `--base`, an empty repository, or an I/O error. [Exit `1` cases](#exit-1-cases) lists the rest. |
-| `2` | Usage error, or a policy or toolchain the scan cannot use: an invalid or missing `--project-config`, an unsupported `--project-language`, or a TypeScript scan with no supported compiler or Node. [Exit `2` cases](#exit-2-cases) lists the details. |
+| `2` | Usage error, a revision too large to copy, or a policy or toolchain the scan cannot use: an invalid or missing `--project-config`, an unsupported `--project-language`, or a TypeScript scan with no supported compiler or Node. [Exit `2` cases](#exit-2-cases) lists the details. |
 | `3` | A scan exits `3` only with `--fail-on-incomplete-coverage`: required project coverage is incomplete on the side being judged, or a committed policy is absent on disk and no policy was read (`project_policy_absent_on_disk`). The report is still written to stdout. `--prepare-compiler` and `--suggest-project-config` also exit `3` on an operational failure. [Exit `3` cases](#exit-3-cases) lists the details. |
 
 ### Exit 1 cases
@@ -464,6 +464,7 @@ Besides the operational failures in the table, these cases exit `1`:
 
 Each of these exits `2`:
 
+- A revision too large to copy for [source-scope classification](#run). `--scope all` scans it.
 - A usage error, including an invalid `--min-severity` or `--top` value. Usage goes to stderr and nothing goes to stdout.
 - An invalid `--project-config`. Stdout is empty and stderr names the path and revision.
 - A `--project-config` that does not exist on disk. Stdout is empty, stderr names the path and `project_config_missing`, and no other policy is read in its place. None of these cases offers authoring. The message depends on what git holds for the path:
