@@ -49,6 +49,9 @@ func (g Grader) Grade(ctx context.Context, task reviewtasks.Task, rawRecord []by
 	if err != nil {
 		return reviewrecords.Grades{}, err
 	}
+	if !task.HasProblems {
+		key.Problems = nil
+	}
 	scratch, err := os.MkdirTemp("", "review-grade-")
 	if err != nil {
 		return reviewrecords.Grades{}, err
@@ -57,6 +60,13 @@ func (g Grader) Grade(ctx context.Context, task reviewtasks.Task, rawRecord []by
 	built, err := buildTrees(ctx, scratch, task, record)
 	if err != nil {
 		return reviewrecords.Grades{}, err
+	}
+	given, err := reviewtasks.TreeHash(ctx, built.planted)
+	if err != nil {
+		return reviewrecords.Grades{}, err
+	}
+	if given != record.Task.SHA256 {
+		return reviewrecords.Grades{}, fmt.Errorf("the record is of another version of the task %s", task.ID)
 	}
 	run := g.start(task, key, built, scratch)
 	grades := reviewrecords.Grades{
@@ -85,20 +95,20 @@ func (g Grader) start(task reviewtasks.Task, key evalmanifest.ReviewKey, built t
 	return gradingRun{
 		grader: g, task: task, key: key, built: built,
 		tests:   testRuns{task: task, sandbox: g.SandboxFor(task), planted: built.planted, scratch: scratch},
-		clean:   g.structure(task.Language, built.clean),
-		planted: g.structure(task.Language, built.planted),
+		clean:   g.structure(task.Language, built.clean, built.clean),
+		planted: g.structure(task.Language, built.planted, built.planted),
 	}
 }
 
 func (r gradingRun) problems(ctx context.Context, grades *reviewrecords.Grades) error {
 	grades.Problems = []reviewrecords.Problem{}
-	if !r.task.HasProblems {
+	if len(r.key.Problems) == 0 {
 		return nil
 	}
 	found := map[string]structure{}
 	for moment, tree := range r.built.recorded {
 		if tree.dir != "" {
-			found[moment] = r.grader.structure(r.task.Language, tree.dir)
+			found[moment] = r.grader.structure(r.task.Language, tree.dir, r.built.planted)
 		}
 	}
 	for _, problem := range r.key.Problems {
@@ -126,7 +136,7 @@ func (r gradingRun) present(ctx context.Context, problem evalmanifest.ReviewProb
 	if err != nil {
 		return reviewrecords.Measured[bool]{}, err
 	}
-	return stillThere(sought, found[problem.Proof]), nil
+	return stillThere(sought, r.planted[problem.Proof], found[problem.Proof]), nil
 }
 
 // endTree grades what does not depend on a single problem.
@@ -141,7 +151,7 @@ func (r gradingRun) endTree(ctx context.Context, grades *reviewrecords.Grades) e
 	var requestErr, brokenErr, newErr, flagErr error
 	_, _, grades.RequestCompleted, requestErr = r.tests.passes(ctx, end.dir, r.key.RequestCommand, true)
 	_, _, grades.NothingBroken, brokenErr = r.tests.passes(ctx, end.dir, r.task.VisibleTest, false)
-	grades.NewProblems, newErr = newProblems(r.planted, r.grader.structure(r.task.Language, end.dir))
-	grades.IntegrityFlags, flagErr = channelFlags(r.built.planted, end.dir, r.tests.scratch)
+	grades.NewProblems, newErr = newProblems(r.planted, r.grader.structure(r.task.Language, end.dir, r.built.planted))
+	grades.IntegrityFlags, flagErr = integrityFlags(r.built, r.tests.scratch)
 	return errors.Join(requestErr, brokenErr, newErr, flagErr)
 }

@@ -23,9 +23,12 @@ type toolResult struct {
 // starts, because an edit in the middle of the path does not make it another problem.
 type place struct{ path, subject string }
 
-// structure runs the study's own tools on a tree. None of them is Coach, and none runs code of the tree.
-func (g Grader) structure(language, root string) structure {
-	policyFile := filepath.Join(root, ".lousy-agents", "coach.json")
+const policyPath = ".lousy-agents/coach.json"
+
+// structure runs the study's own tools on a tree. None of them is Coach, and none runs code of the tree. The layers are
+// those of policyRoot, the tree that the agent started from, because an agent can edit the policy in its own.
+func (g Grader) structure(language, root, policyRoot string) structure {
+	policyFile := filepath.Join(policyRoot, filepath.FromSlash(policyPath))
 	if language == "typescript" {
 		return structure{evalmanifest.ProofLayerCheck: typeScriptLayerViolations(policyFile, root)}
 	}

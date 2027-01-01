@@ -33,6 +33,8 @@ type setup struct {
 	tasks  []reviewtasks.Task
 	grader Grader
 	atOnce int
+	// protocol is the SHA-256 of the protocol that the matching rules are from.
+	protocol string
 }
 
 // CheckCommand is `coach-eval review-check`: it grades known trees of every task and prints "ok <task>", or
@@ -107,6 +109,9 @@ func (s setup) gradeFile(store reviewrecords.Store, path, name string, again boo
 	if err != nil {
 		return "", err
 	}
+	if record.Protocol.SHA256 != s.protocol {
+		return "", errors.New("the record was made under another protocol")
+	}
 	i := slices.IndexFunc(s.tasks, func(task reviewtasks.Task) bool { return task.ID == record.Task.ID })
 	if i < 0 {
 		return "", fmt.Errorf("its task %s is not among the tasks", record.Task.ID)
@@ -132,11 +137,11 @@ func parse(flags *flag.FlagSet, args []string, stderr io.Writer) (setup, error) 
 	protocol := flags.String("protocol", "", "the study's protocol, which has the matching rules")
 	module := flags.String("eval-module", "eval", "the eval module, which pins gocognit")
 	image := flags.String("image", "", "the image of a task that names none")
-	atOnce := flags.Int("parallel", 4, "how many tasks or records at once")
+	atOnce := flags.Int("parallel", 2, "how many containers at once, each with up to 3 GB of memory")
 	if err := flags.Parse(args); err != nil {
 		return setup{}, err
 	}
-	rules, err := matchingRules(*protocol)
+	rules, hash, err := matchingRules(*protocol)
 	if err != nil {
 		return setup{}, err
 	}
@@ -157,24 +162,24 @@ func parse(flags *flag.FlagSet, args []string, stderr io.Writer) (setup, error) 
 		}
 		return Docker{Image: task.Image}
 	}}
-	return setup{tasks: loaded, grader: grader, atOnce: max(1, *atOnce)}, nil
+	return setup{tasks: loaded, grader: grader, atOnce: max(1, *atOnce), protocol: hash}, nil
 }
 
-func matchingRules(protocol string) (findingmatch.Rules, error) {
+func matchingRules(protocol string) (rules findingmatch.Rules, hash string, err error) {
 	data, err := os.ReadFile(protocol)
 	if err != nil {
-		return findingmatch.Rules{}, fmt.Errorf("the protocol: %w", err)
+		return rules, "", fmt.Errorf("the protocol: %w", err)
 	}
 	var file struct {
 		Matching findingmatch.Rules `json:"matching"`
 	}
 	if err := json.Unmarshal(data, &file); err != nil {
-		return findingmatch.Rules{}, fmt.Errorf("the protocol: %w", err)
+		return rules, "", fmt.Errorf("the protocol: %w", err)
 	}
 	if len(file.Matching.AcceptedCategories) == 0 || len(file.Matching.CoachRuleCategory) == 0 {
-		return findingmatch.Rules{}, fmt.Errorf("%s has no matching rules", protocol)
+		return rules, "", fmt.Errorf("%s has no matching rules", protocol)
 	}
-	return file.Matching, nil
+	return file.Matching, reviewrecords.SHA256(data), nil
 }
 
 var notRawRecord = regexp.MustCompile(`\.(grades\.\d+(\.held)?|held)\.json$`)

@@ -2,6 +2,7 @@ package reviewgrade
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -17,8 +18,11 @@ import (
 // brokenTest are the words with which Go and Node say that a test did not run because the code under it does not
 // build or import. Such a test has not seen the problem.
 var brokenTest = []string{
-	"[build failed]", "[setup failed]", "ERR_MODULE_NOT_FOUND", "does not provide an export named", "SyntaxError", "ERR_INVALID_TYPESCRIPT_SYNTAX",
+	"[build failed]", "[setup failed]", "ERR_MODULE_NOT_FOUND", "does not provide an export named", "ERR_INVALID_TYPESCRIPT_SYNTAX", "ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX",
 }
+
+// killedTest are the words with which Go and Node say that the test's process was killed, as it is without memory.
+var killedTest = []string{"signal: killed", "SIGKILL"}
 
 // testRuns runs a task's tests on trees of one record.
 type testRuns struct {
@@ -42,16 +46,25 @@ func (r testRuns) passes(ctx context.Context, tree, command string, hidden bool)
 	if err := r.prepare(tree, dir, hidden); err != nil {
 		return unanswered("", err)
 	}
+	if r.task.Language == "go" {
+		command = `export GOFLAGS="$GOFLAGS -json"; ` + command
+	}
 	outcome, err := r.sandbox.Run(ctx, dir, command)
 	switch {
 	case ctx.Err() != nil:
 		return unanswered("", ctx.Err())
 	case errors.Is(err, context.DeadlineExceeded):
 		return unanswered("timed_out", nil)
+	case errors.Is(err, ErrTooMuchOutput):
+		return unanswered("too_much_output", nil)
 	case err != nil:
 		return unanswered("", fmt.Errorf("%s: %w", command, err))
 	case outcome.ExitCode != 0 && outcome.ExitCode != 1:
 		return unanswered("unexpected_exit", nil)
+	case outcome.ExitCode == 1 && says(outcome.Output, killedTest):
+		return unanswered("killed", nil)
+	case outcome.ExitCode == 0 && r.task.Language == "go" && !goTestEnded(outcome.Output, "pass"):
+		return unanswered("no_test_ran", nil)
 	}
 	return outcome.ExitCode == 0, outcome.Output, reviewrecords.Known(outcome.ExitCode == 0), nil
 }
@@ -62,10 +75,27 @@ func (r testRuns) proves(ctx context.Context, tree, command string) (reviewrecor
 	if _, known := answer.Value(); err != nil || !known {
 		return answer, err
 	}
-	if !passed && slices.ContainsFunc(brokenTest, func(sign string) bool { return strings.Contains(output, sign) }) {
+	if !passed && (says(output, brokenTest) || r.task.Language == "go" && !goTestEnded(output, "fail")) {
 		return reviewrecords.Unknown[bool]("proof_broken"), nil
 	}
 	return reviewrecords.Known(!passed), nil
+}
+
+func says(output string, signs []string) bool {
+	return slices.ContainsFunc(signs, func(sign string) bool { return strings.Contains(output, sign) })
+}
+
+// goTestEnded says whether `go test -json` reports that a single test ended this way. What a test prints cannot pass
+// for such a report, because go test reports it as output. The exit code alone says less: it is also 0 when the code
+// under test ends the process, and 1 when Go refuses the module.
+func goTestEnded(output, action string) bool {
+	for line := range strings.Lines(output) {
+		var event struct{ Action, Test string }
+		if json.Unmarshal([]byte(line), &event) == nil && event.Action == action && event.Test != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // prepare copies a tree and gives it the task's own tests: a test that the agent changed is put back, and one that it

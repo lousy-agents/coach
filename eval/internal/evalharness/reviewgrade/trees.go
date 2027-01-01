@@ -6,17 +6,19 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"syscall"
 
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrecords"
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewtasks"
 	"github.com/lousy-agents/coach/eval/internal/evalmanifest"
 )
 
-// trees are the directories one grading reads. Clean has no planted problem and planted has them all; both are built
+// trees are the directories one grading reads. links are the symbolic links that were taken out of the end tree. Clean has no planted problem and planted has them all; both are built
 // from the task. Recorded holds the trees of the record by their moment.
 type trees struct {
 	clean, planted string
 	recorded       map[string]recordedTree
+	links          []string
 }
 
 // recordedTree has a reason in place of a directory when the tree could not be rebuilt.
@@ -43,10 +45,47 @@ func buildTrees(ctx context.Context, root string, task reviewtasks.Task, record 
 		case err != nil:
 			return trees{}, err
 		default:
+			links, err := removeLinks(dir)
+			if err != nil {
+				return trees{}, err
+			}
+			if tree.At == "end" {
+				built.links = links
+			}
 			built.recorded[tree.At] = recordedTree{dir: dir}
 		}
 	}
 	return built, nil
+}
+
+// removeLinks takes the symbolic links out of a tree, because one could lead a tool to a file of this computer.
+func removeLinks(root string) ([]string, error) {
+	links := []string{}
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.Type()&fs.ModeSymlink == 0 {
+			return err
+		}
+		relative, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		links = append(links, filepath.ToSlash(relative))
+		return os.Remove(path)
+	})
+	return links, err
+}
+
+// readIfThere gives nothing and false for a file that is not there, or that is a directory now.
+func readIfThere(path string) ([]byte, bool, error) {
+	info, err := os.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) || err == nil && !info.Mode().IsRegular() {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	data, err := os.ReadFile(path)
+	return data, err == nil, err
 }
 
 // siteFiles reads the files that have a site of the key. A file that is not there is left out.
@@ -62,14 +101,13 @@ func siteFiles(root string, key evalmanifest.ReviewKey) (map[string][]byte, erro
 	}
 	files := map[string][]byte{}
 	for path := range paths {
-		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(path)))
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
+		data, there, err := readIfThere(filepath.Join(root, filepath.FromSlash(path)))
 		if err != nil {
 			return nil, err
 		}
-		files[path] = data
+		if there {
+			files[path] = data
+		}
 	}
 	return files, nil
 }

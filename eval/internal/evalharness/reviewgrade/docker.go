@@ -27,21 +27,25 @@ const DefaultLimit = 5 * time.Minute
 // ErrTooMuchOutput is returned for a command that printed more than a test ever does.
 var ErrTooMuchOutput = errors.New("the command printed too much")
 
+// maxOutput is far above what the tests of a task print.
+const maxOutput = 32 << 20
+
+// The wrapper's own exit codes. Docker's client ends with 1 when it cannot reach the daemon, and a container without
+// memory ends with 137, so a test's own code is never passed on as it is.
 const (
-	// dockerFailed is docker run's own exit code when it could not start the container.
-	dockerFailed = 125
-	// copyFailed is this package's exit code for a tree that could not be copied, apart from every code of a test.
-	copyFailed = 97
-	inCopy     = `mkdir -p /work/repo && cp -R /tree/. /work/repo/ && cd /work/repo || exit 97; exec sh -c "$1"`
+	testPassed = 10
+	testFailed = 11
+	testOther  = 12
+	inCopy     = `cp -R /tree/. /work/repo/ && cd /work/repo || exit 97; sh -c "$1"; case $? in 0) exit 10;; 1) exit 11;; *) exit 12;; esac`
 )
 
-// Run mounts dir read-only and runs the command on a copy inside the container. The files thus belong to the image's
-// own user, whatever user started the grading.
+// Run mounts dir read-only and runs the command on a copy that the container keeps in memory. The user is that of the
+// study's image, and never root.
 func (d Docker) Run(ctx context.Context, dir, command string) (Outcome, error) {
 	if d.Image == "" {
 		return Outcome{}, errors.New("no image is set for the container")
 	}
-	// The image's user has to be able to read the directory.
+	// The container's user has to be able to read the directory.
 	if err := os.Chmod(dir, 0o755); err != nil {
 		return Outcome{}, err
 	}
@@ -51,26 +55,47 @@ func (d Docker) Run(ctx context.Context, dir, command string) (Outcome, error) {
 	limited, cancel := context.WithTimeout(ctx, d.limit())
 	defer cancel()
 	process := exec.CommandContext(limited, "docker", "run", "--rm", "--init", "--name", name, "--pull", "never",
-		"--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--pids-limit", "1024", "--memory", "4g",
+		"--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--user", "1000:1000",
+		"--pids-limit", "1024", "--memory", "3g", "--cpus", "2", "--tmpfs", "/work/repo:exec,mode=1777,size=512m",
 		"--mount", "type=bind,source="+dir+",target=/tree,readonly", "--entrypoint", "sh", d.Image, "-c", inCopy, "sh", command)
-	var output bytes.Buffer
+	output := limitedOutput{stop: cancel}
 	process.Stdout, process.Stderr = &output, &output
 	process.WaitDelay = 5 * time.Second
 	err := process.Run()
 	if limited.Err() != nil {
 		// Ending the docker client does not end the container.
 		_ = exec.Command("docker", "kill", name).Run()
+		if output.full {
+			return Outcome{}, ErrTooMuchOutput
+		}
 		return Outcome{}, limited.Err()
 	}
 	var exit *exec.ExitError
 	if err != nil && !errors.As(err, &exit) {
 		return Outcome{}, err
 	}
-	code := process.ProcessState.ExitCode()
-	if code == dockerFailed || code == copyFailed {
-		return Outcome{}, fmt.Errorf("container of %s: exit %d: %s", d.Image, code, strings.TrimSpace(output.String()))
+	switch code := process.ProcessState.ExitCode(); code {
+	case testPassed, testFailed, testOther:
+		return Outcome{ExitCode: code - testPassed, Output: output.String()}, nil
+	default:
+		return Outcome{}, fmt.Errorf("container of %s did not run the test: exit %d: %s", d.Image, code, strings.TrimSpace(output.String()))
 	}
-	return Outcome{ExitCode: code, Output: output.String()}, nil
+}
+
+// limitedOutput stops a command that prints more than maxOutput.
+type limitedOutput struct {
+	bytes.Buffer
+	stop func()
+	full bool
+}
+
+func (o *limitedOutput) Write(data []byte) (int, error) {
+	if o.Len()+len(data) > maxOutput {
+		o.full = true
+		o.stop()
+		return 0, ErrTooMuchOutput
+	}
+	return o.Buffer.Write(data)
 }
 
 func (d Docker) limit() time.Duration {

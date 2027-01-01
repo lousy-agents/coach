@@ -44,7 +44,7 @@ func firstError(errs ...error) error {
 	return nil
 }
 
-func stillThere(signature []place, tree toolResult) reviewrecords.Measured[bool] {
+func stillThere(signature []place, planted, tree toolResult) reviewrecords.Measured[bool] {
 	if tree.err != nil {
 		return reviewrecords.Unknown[bool](unreadableTree)
 	}
@@ -52,6 +52,10 @@ func stillThere(signature []place, tree toolResult) reviewrecords.Measured[bool]
 		if _, found := tree.found[at]; found {
 			return reviewrecords.Known(true)
 		}
+	}
+	// The same kind of finding somewhere else can be the same code under another name or in another file.
+	if len(tree.added(planted)) > 0 {
+		return reviewrecords.Unknown[bool]("found_elsewhere")
 	}
 	return reviewrecords.Known(false)
 }
@@ -66,7 +70,11 @@ func newProblems(planted, end structure) (reviewrecords.Measured[int64], error) 
 		if end[tool].err != nil {
 			return reviewrecords.Unknown[int64](unreadableTree), nil
 		}
-		count += len(end[tool].added(before))
+		for at := range end[tool].added(before) {
+			if !isTest(at.path) {
+				count++
+			}
+		}
 	}
 	return reviewrecords.Known(int64(count)), nil
 }

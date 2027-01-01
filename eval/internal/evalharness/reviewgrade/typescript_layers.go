@@ -1,6 +1,7 @@
 package reviewgrade
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path"
@@ -11,16 +12,19 @@ import (
 	"github.com/lousy-agents/coach/eval/internal/evaldetect"
 )
 
-// staticImport starts on a line of its own, so an import inside a string or after // is not one.
+// importStatement starts a line or follows a semicolon, so an import inside a string is not one.
 var (
-	staticImport  = regexp.MustCompile(`(?m)^[ \t]*(?:import|export)\b(?:[^;'"]*?\bfrom)?\s*["']([^"'\n]+)["']`)
-	dynamicImport = regexp.MustCompile(`(?m)^(?:[^/\n]|/[^/\n])*?\bimport\s*\(\s*["']([^"'\n]+)["']`)
-	blockComment  = regexp.MustCompile(`(?ms)^[ \t]*/\*.*?\*/`)
+	importStatement = regexp.MustCompile(`(?m)(?:^|;)[ \t]*(?:import|export)\b(?:[^;'"]*?\bfrom)?\s*["']([^"'\n]+)["']`)
+	importCall      = regexp.MustCompile(`\b(?:import|require)\s*\(\s*["']([^"'\n]+)["']`)
+	blockComment    = regexp.MustCompile(`(?ms)^[ \t]*/\*.*?\*/`)
+	// lineComment leaves the slashes of an address in a string alone.
+	lineComment = regexp.MustCompile(`(?m)(^|[\s,;{}()])//[^\n]*$`)
 )
 
 // typeScriptLayerViolations finds the imports that a policy forbids. evaldetect's reader refuses a file whose slashes
 // it cannot classify, such as one with a regular expression. Agents write those, so a tree would often stay ungraded.
-// This one reads import statements by their shape. It can miss an import in an unusual place and never refuses a file.
+// This one reads import statements by their shape. It can miss an import in an unusual place. An import by an
+// alias cannot be followed, and is an error.
 func typeScriptLayerViolations(policyFile, root string) toolResult {
 	policy, err := readPolicy(policyFile)
 	if err != nil {
@@ -45,8 +49,9 @@ func typeScriptLayerViolations(policyFile, root string) toolResult {
 		if err != nil {
 			return err
 		}
-		findings = append(findings, policy.violations(filepath.ToSlash(relative), string(source))...)
-		return nil
+		found, err := policy.violations(filepath.ToSlash(relative), string(source))
+		findings = append(findings, found...)
+		return err
 	})
 	return resultOf(findings, err)
 }
@@ -56,25 +61,29 @@ func isTypeScript(name string) bool {
 	return extension == ".ts" || extension == ".mts" || extension == ".cts" || extension == ".tsx"
 }
 
-func (p layerPolicy) violations(file, source string) []evaldetect.Finding {
+func (p layerPolicy) violations(file, source string) ([]evaldetect.Finding, error) {
 	source = blockComment.ReplaceAllStringFunc(source, func(comment string) string { return strings.Repeat("\n", strings.Count(comment, "\n")) })
+	source = lineComment.ReplaceAllString(source, "$1")
 	findings := []evaldetect.Finding{}
 	from := path.Dir(file)
-	for _, shape := range []*regexp.Regexp{staticImport, dynamicImport} {
+	for _, shape := range []*regexp.Regexp{importStatement, importCall} {
 		for _, found := range shape.FindAllStringSubmatchIndex(source, -1) {
 			specifier := source[found[2]:found[3]]
+			if strings.HasPrefix(specifier, "#") || strings.HasPrefix(specifier, "@/") || strings.HasPrefix(specifier, "~") {
+				return nil, fmt.Errorf("%s imports %q by an alias", file, specifier)
+			}
 			if !strings.HasPrefix(specifier, ".") {
 				continue
 			}
-			to := path.Dir(path.Join(from, specifier))
+			to := path.Join(from, specifier)
 			if p.forbids(from, to) {
 				findings = append(findings, evaldetect.Finding{
-					RuleID: "architecture.layer_violation", Path: file, Subject: from + "->" + to, Line: 1 + strings.Count(source[:found[2]], "\n"),
+					RuleID: "architecture.layer_violation", Path: file, Subject: from + "->" + p.layerOf(to), Line: 1 + strings.Count(source[:found[2]], "\n"),
 				})
 			}
 		}
 	}
-	return findings
+	return findings, nil
 }
 
 func (p layerPolicy) forbids(from, to string) bool {

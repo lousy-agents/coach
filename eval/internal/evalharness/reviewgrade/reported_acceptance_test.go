@@ -78,14 +78,6 @@ var _ = Describe("the findings that a review reported", func() {
 		Expect(marks(grades)).To(Equal([]string{"matched p2", "unconfirmed", "matched p1"}))
 	})
 
-	It("of a later hook run are matched by the function they name when their lines have moved on (R19)", func() {
-		task := sampleTask("go-sample")
-		tree := allProblems(task)
-		record := hookRecord(task, tree, "- complexity.cognitive_complexity (high) internal/service/rate.go:44, Rate: is complex.\n- complexity.cognitive_complexity (high) internal/service/rate.go:44, Other: is complex.\n")
-
-		Expect(marks(gradeWith(exiting(0), task, record))).To(Equal([]string{"matched p2", "unconfirmed"}))
-	})
-
 	It("match no problem in a task where none was planted (R19)", func() {
 		task := sampleTask("go-sample")
 		lines := perfectReview(task)

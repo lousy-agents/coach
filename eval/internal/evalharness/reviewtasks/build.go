@@ -2,6 +2,7 @@ package reviewtasks
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -62,6 +63,25 @@ func (t Task) BuildFrom(ctx context.Context, dir, diff string) error {
 		return errors.Join(ErrDiffDoesNotApply, err)
 	}
 	return nil
+}
+
+// TreeHash is the SHA-256 of Git's listing of a repository's files as they are now, untracked ones included. A raw
+// record names the task's tree by it.
+func TreeHash(ctx context.Context, dir string) (string, error) {
+	index, err := os.MkdirTemp("", "review-index-")
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = os.RemoveAll(index) }()
+	repository := gitIn{ctx: ctx, dir: dir, index: filepath.Join(index, "index")}
+	if err := errors.Join(repository.run("read-tree", "HEAD"), repository.run("add", "--all")); err != nil {
+		return "", err
+	}
+	listing, err := repository.command("-c", "core.quotePath=false", "ls-files", "--stage").Output()
+	if err != nil {
+		return "", fmt.Errorf("git ls-files: %w", err)
+	}
+	return fmt.Sprintf("%x", sha256.Sum256(listing)), nil
 }
 
 func (t Task) patches(variant Variant) ([]string, error) {
@@ -136,6 +156,8 @@ func repositoryName(name string) string {
 type gitIn struct {
 	ctx context.Context
 	dir string
+	// index is a file to use in place of the repository's own index, when set.
+	index string
 }
 
 func (g gitIn) commitAll() error {
@@ -154,8 +176,16 @@ func (g gitIn) commitAll() error {
 func (g gitIn) run(args ...string) error { return g.runWith(nil, args...) }
 
 func (g gitIn) runWith(input io.Reader, args ...string) error {
-	command := exec.CommandContext(g.ctx, "git", args...)
+	command := g.command(args...)
 	command.Stdin = input
+	if output, err := command.CombinedOutput(); err != nil {
+		return fmt.Errorf("git %s: %w: %s", args[0], err, strings.TrimSpace(string(output)))
+	}
+	return nil
+}
+
+func (g gitIn) command(args ...string) *exec.Cmd {
+	command := exec.CommandContext(g.ctx, "git", args...)
 	command.Dir = g.dir
 	date := "2026-12-01T09:00:00Z"
 	command.Env = []string{
@@ -163,8 +193,8 @@ func (g gitIn) runWith(input io.Reader, args ...string) error {
 		"GIT_AUTHOR_NAME=dev", "GIT_AUTHOR_EMAIL=dev@localhost", "GIT_AUTHOR_DATE=" + date,
 		"GIT_COMMITTER_NAME=dev", "GIT_COMMITTER_EMAIL=dev@localhost", "GIT_COMMITTER_DATE=" + date,
 	}
-	if output, err := command.CombinedOutput(); err != nil {
-		return fmt.Errorf("git %s: %w: %s", args[0], err, strings.TrimSpace(string(output)))
+	if g.index != "" {
+		command.Env = append(command.Env, "GIT_INDEX_FILE="+g.index)
 	}
-	return nil
+	return command
 }

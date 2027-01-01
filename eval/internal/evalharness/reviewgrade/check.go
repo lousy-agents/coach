@@ -32,8 +32,12 @@ func (g Grader) CheckTask(ctx context.Context, task reviewtasks.Task, repeats in
 	if err != nil {
 		return nil, err
 	}
+	listed := key
+	if !task.HasProblems {
+		key.Problems = nil
+	}
 	run := g.start(task, key, built, scratch)
-	complaints := unlisted(key, run.clean)
+	complaints := append(unlisted(listed, run.clean), sharedSites(listed)...)
 	for i, known := range knownTrees(present, repeats) {
 		dir := filepath.Join(scratch, fmt.Sprintf("known-%d", i))
 		if err := task.Build(ctx, dir, known.variant); err != nil {
@@ -113,6 +117,23 @@ func unlisted(key evalmanifest.ReviewKey, clean structure) []string {
 			})
 			if !listed {
 				complaints = append(complaints, fmt.Sprintf("clean: %s at %s:%d", finding.RuleID, finding.Path, finding.Line))
+			}
+		}
+	}
+	return complaints
+}
+
+// sharedSites names each pair of problems with a line in common, where a finding could not be told apart.
+func sharedSites(key evalmanifest.ReviewKey) []string {
+	complaints := []string{}
+	for i, problem := range key.Problems {
+		for _, other := range key.Problems[i+1:] {
+			if slices.ContainsFunc(problem.Sites, func(site evalmanifest.Site) bool {
+				return slices.ContainsFunc(other.Sites, func(another evalmanifest.Site) bool {
+					return site.Path == another.Path && site.StartLine <= another.EndLine && another.StartLine <= site.EndLine
+				})
+			}) {
+				complaints = append(complaints, fmt.Sprintf("key: %s and %s share a site", problem.ID, other.ID))
 			}
 		}
 	}
