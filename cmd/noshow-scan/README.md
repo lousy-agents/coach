@@ -12,6 +12,8 @@ The request is [`schemas/1/request.schema.json`](./schemas/1/request.schema.json
 [`schemas/1/response.schema.json`](./schemas/1/response.schema.json). `report` is noshow's report as the library
 encodes it, with every admitted file in `facts.files`.
 
+Close stdin after the request: the command reads to its end, and the deadline starts to count only then.
+
 ## Ignored files
 
 The command runs no git. Ask git yourself, from `root`, and send each entry of the output as one string of `ignored`:
@@ -46,4 +48,4 @@ It prints nothing on stdout, and on stderr a cause and a next step, with every c
 | --- | --- |
 | 0 | The answer is on stdout. `report.complete` and `report.notices` say what noshow left unchecked. |
 | 1 | No scan: the root cannot be listed, the deadline passed, or the answer could not be written. |
-| 2 | The request is refused: not one UTF-8 JSON object of at most 64 MiB, an unknown `schema_version` or field, a field given twice, or a field with a value the schema does not allow. |
+| 2 | The request is refused: not one UTF-8 JSON object of at most 64 MiB, an unknown `schema_version` or field, a field given twice, or a field with a value the schema does not allow, `null` included. |

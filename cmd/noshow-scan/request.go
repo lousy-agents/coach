@@ -114,6 +114,8 @@ func checkMembers(object []byte, prefix string, shape reflect.Type) *failure {
 			return refused("unknown field " + strconv.Quote(prefix+name))
 		case slices.Contains(seen, name):
 			return refused("the field " + strconv.Quote(prefix+name) + " is given twice")
+		case string(value) == "null" && name != "ignored":
+			return refused("the field " + strconv.Quote(prefix+name) + " is null")
 		}
 		seen = append(seen, name)
 	}
