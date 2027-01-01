@@ -1,0 +1,75 @@
+{
+  "typescript": {
+    "labeled_by": "an AI agent that made none of the tasks",
+    "labeled_on": "2027-01-01",
+    "knew_coach_result": false,
+    "after_the_scan": true,
+    "unsure": [
+      "ts-03 p3",
+      "ts-05 p4",
+      "ts-08 p3"
+    ],
+    "tasks": {
+      "ts-01": {
+        "p1": "one_function",
+        "p2": "time_or_design",
+        "p3": "one_function",
+        "p4": "time_or_design"
+      },
+      "ts-02": {
+        "p1": "time_or_design",
+        "p2": "time_or_design",
+        "p3": "one_function",
+        "p4": "time_or_design"
+      },
+      "ts-03": {
+        "p1": "time_or_design",
+        "p2": "one_function",
+        "p3": "another_place",
+        "p4": "time_or_design"
+      },
+      "ts-05": {
+        "p1": "one_function",
+        "p2": "time_or_design",
+        "p3": "one_function",
+        "p4": "another_place"
+      },
+      "ts-06": {
+        "p1": "time_or_design",
+        "p2": "one_function",
+        "p3": "one_function",
+        "p4": "time_or_design"
+      },
+      "ts-07": {
+        "p1": "time_or_design",
+        "p2": "time_or_design",
+        "p3": "one_function",
+        "p4": "another_place"
+      },
+      "ts-08": {
+        "p1": "time_or_design",
+        "p2": "one_function",
+        "p3": "another_place",
+        "p4": "time_or_design"
+      },
+      "ts-09": {
+        "p1": "one_function",
+        "p2": "time_or_design",
+        "p3": "one_function",
+        "p4": "one_function"
+      },
+      "ts-10": {
+        "p1": "one_function",
+        "p2": "time_or_design",
+        "p3": "another_place",
+        "p4": "time_or_design"
+      },
+      "ts-11": {
+        "p1": "one_function",
+        "p2": "time_or_design",
+        "p3": "one_function",
+        "p4": "time_or_design"
+      }
+    }
+  }
+}

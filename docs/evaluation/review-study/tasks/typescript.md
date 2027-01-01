@@ -179,6 +179,25 @@ Tang, Alimadadi and Sumner sorted 633 bug reports, commits and pull requests fro
 - **Both points favor Coach.** With the paper's mix, its share of problems found would be much lower than 11 of 20 or 11 of 40.
 - **No tasks are added.** Tooling, user interface and test faults need another kind of task than a small program graded by hidden tests. Coach's results on these twelve are known, so new ones now could look chosen for their effect. The half-and-half mix is a choice, and the report says what it leaves out.
 
+### Compared with a list of ten TypeScript mistakes
+
+The project's owner had another agent collect mistakes that are often named for TypeScript. That list is a guide, not a count of how often they happen. The comparison was made on 1 January 2027, after the scan.
+
+| Mistake on the list | In our 40 problems |
+| --- | --- |
+| A promise that nobody waits for | 3: `ts-02` p4, `ts-06` p4, `ts-08` p4 |
+| An `async` function given to `forEach` | 1: `ts-10` p4 |
+| An error silenced with `void` or an empty `.catch` | None in that form. Four drop an error in another way: `ts-01` p3, `ts-06` p3, `ts-07` p3, `ts-09` p4 |
+| A promise used as a condition | None |
+| `any` that spreads | None |
+| `as` on data from outside | None planted. `ts-11` does it in its correct code, for the saved and the fetched answers |
+| A weak `tsconfig.json` | None |
+| A parameter type that is wider than needed | None |
+| A numeric enum | None |
+| Extra properties that pass unnoticed | None |
+
+So the tasks cover promises and dropped errors, and nothing about the type system. That agrees with the comparison above, where type errors are 12% of the reports. No task is added for it, for the reasons above.
+
 ## Limits of the checks
 
 

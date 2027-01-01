@@ -65,7 +65,9 @@ Two limits of the second measure. One reader sorted the Go fixes, and bug labels
 
 An experiment supports the hypothesis when speed, tokens and gap rate are all supported, refutes it when any of them is refuted, and is inconclusive otherwise. A speed or token label is always printed in one line with the gap label, for example "faster, and misses more", because a review that does nothing is the fastest of all.
 
-Everything else in the report is descriptive: it has a plain 95% interval and no label.
+**What Coach adds is counted directly.** For each experiment the report says how many planted problems both reviews found, only Coach's, only the blind review and neither. The same counts are split by [what it takes to find a problem](task-format.md#what-it-takes-to-find-a-problem): the function alone, another place, or timing and design. Found means that a finding points at the place, as in the primary gap rate. These counts have no range and no verdict.
+
+Everything else in the report is descriptive: it has no label, and a plain 95% interval where it compares two values.
 
 **Two things follow from the report and add nothing to it.** A list of findings for the product names every problem that Coach missed, flagged wrongly or was slow on, with its evidence and how often it occurred. Any public post gives the sample size, says that the results are preliminary and that Coach's maker ran the study, names at least one place where Coach did worse, and links to the method.
 
@@ -356,7 +358,15 @@ The study does not show how often each kind of problem occurs in real changes, w
 | Docker Sandboxes, after 15 gates | Plain Docker on the owner's computer, with the gates that apply to it | The deadline, and no login on a cloud machine. The token sits inside the agent's container |
 | Go and TypeScript pooled, as strata | Two experiments per language, never pooled | The directive |
 
-## 14. Low-confidence decisions
+## 14. Future work
+
+Three public collections could test what these tasks cannot. None was used here, because the owner wants the tasks to be self-contained in this repository.
+
+- **Changes written by AI agents.** [AIDev](https://arxiv.org/abs/2602.09185v1) collects pull requests that coding agents opened on GitHub. They are the kind of change that Coach is made for. Its description does not mention marked mistakes, so someone would have to find those first.
+- **Real issues with tests.** [SWE-bench Multilingual](https://www.swebench.com/multilingual) has Go and TypeScript tasks with the real fix. It would need problems to be planted or found in the changes that agents write.
+- **Real concurrency bugs in Go.** [GoBench](https://ieeexplore.ieee.org/document/9370317) collects them from large projects. Coach has no rule for that kind today, so it fits once one is planned.
+
+## 15. Low-confidence decisions
 
 These score under the threshold. Each can still be changed before the protocol is frozen, or tested by a later run.
 

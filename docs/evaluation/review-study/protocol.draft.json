@@ -465,7 +465,9 @@
     "gap_rate over problems present when the review starts",
     "pre-existing and unconfirmed findings per change",
     "cold scan time",
-    "failures by arm and cause"
+    "failures by arm and cause",
+    "for each experiment, planted problems named by both arms, only by Coach's, only by the blind review, and by neither",
+    "the same counts by what it takes to find a problem, with the labels in finding-needs.json"
   ],
   "intervals": {
     "variation": "between tasks, one run each; the task is the unit, not the planted problem",
