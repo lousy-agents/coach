@@ -18,20 +18,31 @@ func leastUnder(limit time.Duration, measure func() time.Duration) time.Duration
 	return least
 }
 
-// longestGap is the longest time run spends between two looks at the context it is given.
-func longestGap(run func(ctx context.Context)) time.Duration {
+// longestGap is the longest time run spends between two looks at the context it is given. Each check is made after
+// every run, outside the time measured, so the result of a run that is timed again is still checked.
+func longestGap(run func(ctx context.Context), checks ...func()) time.Duration {
 	return leastUnder(longestCheckGap, func() time.Duration {
 		ctx := newGapContext()
 		run(ctx)
-		return ctx.longestUntilNow()
+		gap := ctx.longestUntilNow()
+		runEach(checks)
+		return gap
 	})
 }
 
-// runTime is how long run takes, for a spec that wants it under limit.
-func runTime(limit time.Duration, run func()) time.Duration {
+// runTime is how long run takes, for a spec that wants it under limit. It makes each check as longestGap does.
+func runTime(limit time.Duration, run func(), checks ...func()) time.Duration {
 	return leastUnder(limit, func() time.Duration {
 		start := time.Now()
 		run()
-		return time.Since(start)
+		took := time.Since(start)
+		runEach(checks)
+		return took
 	})
+}
+
+func runEach(checks []func()) {
+	for _, check := range checks {
+		check()
+	}
 }

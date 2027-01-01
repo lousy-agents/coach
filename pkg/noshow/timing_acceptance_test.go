@@ -54,4 +54,31 @@ var _ = Describe("How a spec of this package times a run (#1503)", Serial, func(
 
 		Expect(longestGap(func(context.Context) { run() })).To(BeNumerically(">", longestCheckGap))
 	})
+
+	It("checks the result of a slow run that it goes on to replace", func() {
+		run, calls := stalling(limit, 1)
+
+		failures := InterceptGomegaFailures(func() {
+			runTime(limit, run, func() { Expect(*calls).NotTo(Equal(1), "a wrong result in the first run") })
+		})
+
+		Expect(failures).To(ConsistOf(ContainSubstring("a wrong result in the first run")))
+	})
+
+	It("checks the result of a run with a long gap that it goes on to replace", func() {
+		run, calls := stalling(longestCheckGap, 1)
+
+		failures := InterceptGomegaFailures(func() {
+			longestGap(func(context.Context) { run() }, func() { Expect(*calls).NotTo(Equal(1), "a wrong result in the first run") })
+		})
+
+		Expect(failures).To(ConsistOf(ContainSubstring("a wrong result in the first run")))
+	})
+
+	It("does not time the check", func() {
+		slowCheck := func() { time.Sleep(limit + 10*time.Millisecond) }
+
+		Expect(runTime(limit, func() {}, slowCheck)).To(BeNumerically("<", limit))
+		Expect(longestGap(func(context.Context) {}, func() { time.Sleep(longestCheckGap) })).To(BeNumerically("<", longestCheckGap))
+	})
 })

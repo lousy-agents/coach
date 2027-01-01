@@ -102,9 +102,9 @@ var _ = Describe("What noshow/broken-reference costs and how much it reports", f
 
 		var report noshow.Report
 
-		took := runTime(10*longestCheckGap, func() { report = runOnce(noshow.Input{FS: tree}) })
+		took := runTime(10*longestCheckGap, func() { report = runOnce(noshow.Input{FS: tree}) },
+			func() { Expect(findingsOf(report, brokenReference)).To(HaveLen(1000)) })
 
-		Expect(findingsOf(report, brokenReference)).To(HaveLen(1000))
 		Expect(took).To(BeNumerically("<", 10*longestCheckGap), "each target is compared with each folder")
 	})
 
