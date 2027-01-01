@@ -1,0 +1,31 @@
+{
+  "headline": "",
+  "answer": [],
+  "scope": [
+    "Coach is a free command-line tool that checks a code change against fixed rules. It uses no AI model. This page shows what Coach finds by itself in small programs with known problems, and how long it takes.",
+    "These are preliminary results, and only half of the study. We planned to compare Coach with a review by a second AI agent that has not seen the conversation. Those runs did not take place, so this page says nothing about whether Coach is faster, cheaper or misses less than such a review. That question is untested.",
+    "Each task is a small program in Go or TypeScript with half-finished work in it. In most of them we planted four problems: two of a kind that Coach has a published rule for, and two not. The TypeScript tasks were all written for this study. Most Go tasks were too, and four are real changes from an unrelated public project. The two languages had different kinds of tasks, so do not compare one with the other."
+  ],
+  "scan": [
+    "This part uses no AI agent. Coach scanned every task twice: once with the planted problems, and once with the same code written correctly. It shows what the rules catch, not what a person or an agent then does about it."
+  ],
+  "method": [
+    "Problems were planted by hand or by a script, and each has a test or an independent check that fails with the problem and passes without it. No proof uses Coach or an AI model. The people and agents who wrote the programs did not read Coach's rules first.",
+    "A problem counts as found when Coach reports something at its function or line. The first time is a scan with empty caches, and the second is the same scan again. A flag on the correct version of a program counts as false, unless an independent tool finds the same there."
+  ],
+  "limits": [
+    "Few tasks, and all problems of one kind were planted by the same author. The shares say how the rules did on these programs, not how often they help in real work.",
+    "Coach's rules are published, and we chose half of the kinds of problem to match them. The authors of the tasks did not read which shapes of a problem each rule covers, so some of these problems are in a shape that Coach says it does not find. They count against Coach.",
+    "The synthetic Go tasks are modeled on Coach's own code base alone, and Coach was developed on it. That may favor Coach.",
+    "Before the plan was final, on 1 January 2027, the AI agent that writes the plan and the analysis ran Coach once on the twelve TypeScript tasks and saw what it found. A few small faults in the tasks were fixed after that, by an agent that did not know of it. Every change to the tasks and the plan between that moment and its final version is logged with a reason, and another agent compared the two versions.",
+    "The study was designed and written up by Coach's maker with the help of AI agents. The tasks, answers and the scan's output are published so that others can check it."
+  ],
+  "rerun": [
+    "Everything is in the Coach repository, with a page that explains each step. The scan needs no AI model and no account, and takes a few minutes."
+  ],
+  "commands": [
+    "git clone https://github.com/lousy-agents/coach",
+    "cd coach",
+    "less docs/evaluation/review-study/REPRODUCE.md"
+  ]
+}

@@ -51,11 +51,23 @@ To see the report page with your numbers:
 
 ## 2. Scan and grade again
 
-To be added.
+The scan needs Coach v0.18.0 and the TypeScript compiler, and no Docker. Take the archive for your system from the [v0.18.0 release](https://github.com/lousy-agents/coach/releases/tag/v0.18.0), and compare its checksum with `checksums.txt` there.
+
+```sh
+npm install --prefix /tmp/compiler --ignore-scripts typescript@7.0.2 @types/node@24.19.5
+/tmp/coach-eval review-scan \
+  --tasks eval/fixtures/review --coach <path to coach> \
+  --protocol eval/protocol/coach-vs-blind-review.json \
+  --node-modules /tmp/compiler/node_modules > /tmp/scan.json
+```
+
+Compare it with `eval/review-study/scan.json`. Findings must be the same. Times and, on another processor, the binary's hash differ.
+
+Grading the records again runs the hidden tests in Docker: `mise run eval-review-check` checks the tasks and their proofs, and `mise run eval-review-grade -- --help` lists what grading needs.
 
 ## 3. Run a task
 
-To be added.
+The runner was written for our own computer, and it starts only with a committed permission of the repository's owner. `mise run eval-review-host-check` shows what your computer lacks, and runs one full task with a stand-in for the model. To run it yourself, make a fork and write your own `eval/protocol/decisions/15.15.json` there. [host-and-release.md](host-and-release.md) says what the runner does. The repository and branch names in `eval/internal/evalharness/reviewhost/git.go` have to be yours.
 
 One new run often differs from ours, and that alone does not make either wrong. Compare a pattern over several tasks.
 
