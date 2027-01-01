@@ -206,6 +206,17 @@ var _ = Describe("The check before the owner leaves", func() {
 		Expect(c.dryRuns).To(BeZero())
 	})
 
+	It("still runs the full task when only the owner's own files are missing, so that one look finds everything (R33)", func() {
+		c.writeHome("token", "", 0o600)
+		c.checkout.commit("no record", map[string]string{permissionFile: "{}"})
+		said := c.check()
+		Expect(said).To(MatchRegexp(`(?m)^FAIL +Permission`))
+		Expect(said).To(MatchRegexp(`(?m)^FAIL +Login token`))
+		Expect(said).To(MatchRegexp(`(?m)^ok +Protocol draft`), "the draft is not at fault for the missing record")
+		Expect(said).To(MatchRegexp(`(?m)^ok +Full task`))
+		Expect(said).To(ContainSubstring("Result: 2 of 15 checks failed"))
+	})
+
 	It("changes nothing on the results branch (R33)", func() {
 		c.check()
 		Expect(c.remote.git("for-each-ref", "--format=%(refname:short)", "refs/heads")).To(Equal("main"))
