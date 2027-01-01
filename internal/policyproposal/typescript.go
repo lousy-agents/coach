@@ -15,5 +15,5 @@ func typeScript(repository Repository, revision string) (Outcome, error) {
 	if path != canonicalPolicyPath {
 		next = "mkdir -p .lousy-agents && " + next + " --output " + path
 	}
-	return Outcome{}, &UsageError{Message: "coach codesignal --init does not propose TypeScript policies yet. Next: in a terminal, run " + next}
+	return Outcome{}, &UsageError{Message: "TypeScript policies are not proposed yet. Next: in a terminal, run " + next}
 }
