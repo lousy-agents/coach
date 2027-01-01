@@ -73,6 +73,10 @@ Two scans were not planned. They change no rule of the comparison, which does no
 
 **One statement in the fixed plan is wrong.** `problem_classes.not_planted` says that the authors did not read the rules' documentation. That holds for the programs and for the TypeScript problems. The Go problems were written after the shapes in `eval/internal/evalgen/planted`, which come from the published rules. So the Go result for problems with a rule is close to a test of conformance, and the report says so. A reviewer found this after the scan. The file stays as it is, because its hash was posted, and no rule depends on the sentence. The mistake favors Coach: half of the weight of the missed share is on problems with a rule. So a report of the comparison has to say this beside each Go label.
 
+## The scan of the second set
+
+It ran on 1 January 2027, after [the comment with the hash](https://github.com/lousy-agents/coach/pull/1603#issuecomment-8289217344) of the second version, with the same Coach v0.18.0. Coach found 9 of the 18 Go problems with a rule, instead of 17 in the first set. The TypeScript counts are the same. One Go problem without a rule, `go-02` p4, counts as found because Coach reports another thing about the same function, also in the correct version. The matching rule looks at the place only and was fixed before, so it stays. The check `place_and_category` shows its effect. The first scan is in `eval/review-study/scan/first/`.
+
 ## Changes to the TypeScript tasks
 
 Trees are those of `eval/fixtures/review/typescript`. The scan ran on `907977d4b66f`, which commits `7f4b03ef` and `8f70b981` hold. The frozen tasks are tree `c2a6735fc2ca`, at commit `7abd37c0` of [#1585](https://github.com/lousy-agents/coach/pull/1585).

@@ -75,7 +75,7 @@ diff -r /tmp/reports eval/review-study/scan/reports && echo "Coach printed the s
 
 Node 24 or 26 has to be on `PATH`. `--draft` is needed until the plan is frozen.
 
-`eval/review-study/scan/reports` holds what Coach printed for each task, with the planted problems (`planted`) and written correctly (`clean`). `scan.json` is worked out from that and the answer keys. Findings must be the same as in ours. Times differ, and on an ARM processor so does the binary's hash. A signal whose `lifecycle` is `resolved` is not counted, because Coach lists it to say that the change removed it.
+`eval/review-study/scan/reports` holds what Coach printed for each task, with the planted problems (`planted`) and written correctly (`clean`). `scan.json` is worked out from that and the answer keys. Findings must be the same as in ours. `eval/review-study/scan/first` holds the scan of the earlier Go tasks. Times differ, and on an ARM processor so does the binary's hash. A signal whose `lifecycle` is `resolved` is not counted, because Coach lists it to say that the change removed it.
 
 To see the report page and its chart:
 
