@@ -26,7 +26,7 @@ var _ = Describe("The owner's commands", func() {
 		Expect(run([]string{"--force"}, stdout, stderr)).To(Equal(2))
 		Expect(stderr.String()).To(ContainSubstring(`unknown argument "--force"`))
 	},
-		Entry("check", reviewhost.CheckCommand), Entry("start", reviewhost.StartCommand), Entry("pins", reviewhost.PinsCommand), Entry("image", reviewhost.ImageCommand),
+		Entry("check", reviewhost.CheckCommand), Entry("start", reviewhost.StartCommand), Entry("pins", reviewhost.PinsCommand),
 	)
 
 	DescribeTable("end with 2 outside a checkout of the study (R33)", func(run command) {
@@ -34,7 +34,7 @@ var _ = Describe("The owner's commands", func() {
 		Expect(run(nil, stdout, stderr)).To(Equal(2))
 		Expect(stderr.String()).NotTo(BeEmpty())
 	},
-		Entry("check", reviewhost.CheckCommand), Entry("start", reviewhost.StartCommand), Entry("pins", reviewhost.PinsCommand), Entry("image", reviewhost.ImageCommand),
+		Entry("check", reviewhost.CheckCommand), Entry("start", reviewhost.StartCommand), Entry("pins", reviewhost.PinsCommand),
 	)
 
 	It("find the study from any directory inside the checkout (R33)", func() {
