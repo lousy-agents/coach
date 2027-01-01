@@ -613,14 +613,14 @@
     },
     {
       "path": "builtin/builtin.go",
-      "symbol": "",
+      "symbol": "Builtins",
       "rule_id": "staticcheck/S1008",
       "start_line": 641,
       "end_line": 641
     },
     {
       "path": "builtin/builtin.go",
-      "symbol": "",
+      "symbol": "Builtins",
       "rule_id": "errorlint",
       "start_line": 1203,
       "end_line": 1203
@@ -662,7 +662,7 @@
     },
     {
       "path": "checker/checker.go",
-      "symbol": "",
+      "symbol": "github.com/expr-lang/expr/checker/nature",
       "rule_id": "staticcheck/ST1001",
       "start_line": 11,
       "end_line": 11
@@ -704,7 +704,7 @@
     },
     {
       "path": "checker/info.go",
-      "symbol": "",
+      "symbol": "github.com/expr-lang/expr/checker/nature",
       "rule_id": "staticcheck/ST1001",
       "start_line": 7,
       "end_line": 7
@@ -746,14 +746,14 @@
     },
     {
       "path": "compiler/compiler.go",
-      "symbol": "",
+      "symbol": "github.com/expr-lang/expr/checker/nature",
       "rule_id": "staticcheck/ST1001",
       "start_line": 13,
       "end_line": 13
     },
     {
       "path": "compiler/compiler.go",
-      "symbol": "",
+      "symbol": "github.com/expr-lang/expr/vm",
       "rule_id": "staticcheck/ST1001",
       "start_line": 17,
       "end_line": 17
@@ -788,7 +788,7 @@
     },
     {
       "path": "conf/env.go",
-      "symbol": "",
+      "symbol": "github.com/expr-lang/expr/checker/nature",
       "rule_id": "staticcheck/ST1001",
       "start_line": 7,
       "end_line": 7
@@ -1866,7 +1866,7 @@
     },
     {
       "path": "internal/testify/assert/errors.go",
-      "symbol": "",
+      "symbol": "AnError",
       "rule_id": "staticcheck/ST1012",
       "start_line": 10,
       "end_line": 10
@@ -1887,105 +1887,105 @@
     },
     {
       "path": "optimizer/const_expr.go",
-      "symbol": "",
+      "symbol": "github.com/expr-lang/expr/ast",
       "rule_id": "staticcheck/ST1001",
       "start_line": 8,
       "end_line": 8
     },
     {
       "path": "optimizer/count_any.go",
-      "symbol": "",
+      "symbol": "github.com/expr-lang/expr/ast",
       "rule_id": "staticcheck/ST1001",
       "start_line": 4,
       "end_line": 4
     },
     {
       "path": "optimizer/count_threshold.go",
-      "symbol": "",
+      "symbol": "github.com/expr-lang/expr/ast",
       "rule_id": "staticcheck/ST1001",
       "start_line": 4,
       "end_line": 4
     },
     {
       "path": "optimizer/filter_first.go",
-      "symbol": "",
+      "symbol": "github.com/expr-lang/expr/ast",
       "rule_id": "staticcheck/ST1001",
       "start_line": 4,
       "end_line": 4
     },
     {
       "path": "optimizer/filter_last.go",
-      "symbol": "",
+      "symbol": "github.com/expr-lang/expr/ast",
       "rule_id": "staticcheck/ST1001",
       "start_line": 4,
       "end_line": 4
     },
     {
       "path": "optimizer/filter_len.go",
-      "symbol": "",
+      "symbol": "github.com/expr-lang/expr/ast",
       "rule_id": "staticcheck/ST1001",
       "start_line": 4,
       "end_line": 4
     },
     {
       "path": "optimizer/filter_map.go",
-      "symbol": "",
+      "symbol": "github.com/expr-lang/expr/ast",
       "rule_id": "staticcheck/ST1001",
       "start_line": 4,
       "end_line": 4
     },
     {
       "path": "optimizer/fold.go",
-      "symbol": "",
+      "symbol": "github.com/expr-lang/expr/ast",
       "rule_id": "staticcheck/ST1001",
       "start_line": 6,
       "end_line": 6
     },
     {
       "path": "optimizer/in_array.go",
-      "symbol": "",
+      "symbol": "github.com/expr-lang/expr/ast",
       "rule_id": "staticcheck/ST1001",
       "start_line": 6,
       "end_line": 6
     },
     {
       "path": "optimizer/in_range.go",
-      "symbol": "",
+      "symbol": "github.com/expr-lang/expr/ast",
       "rule_id": "staticcheck/ST1001",
       "start_line": 6,
       "end_line": 6
     },
     {
       "path": "optimizer/optimizer.go",
-      "symbol": "",
+      "symbol": "github.com/expr-lang/expr/ast",
       "rule_id": "staticcheck/ST1001",
       "start_line": 7,
       "end_line": 7
     },
     {
       "path": "optimizer/predicate_combination.go",
-      "symbol": "",
+      "symbol": "github.com/expr-lang/expr/ast",
       "rule_id": "staticcheck/ST1001",
       "start_line": 4,
       "end_line": 4
     },
     {
       "path": "optimizer/sum_array.go",
-      "symbol": "",
+      "symbol": "github.com/expr-lang/expr/ast",
       "rule_id": "staticcheck/ST1001",
       "start_line": 4,
       "end_line": 4
     },
     {
       "path": "optimizer/sum_map.go",
-      "symbol": "",
+      "symbol": "github.com/expr-lang/expr/ast",
       "rule_id": "staticcheck/ST1001",
       "start_line": 4,
       "end_line": 4
     },
     {
       "path": "optimizer/sum_range.go",
-      "symbol": "",
+      "symbol": "github.com/expr-lang/expr/ast",
       "rule_id": "staticcheck/ST1001",
       "start_line": 4,
       "end_line": 4
@@ -2013,14 +2013,14 @@
     },
     {
       "path": "parser/parser.go",
-      "symbol": "",
+      "symbol": "github.com/expr-lang/expr/ast",
       "rule_id": "staticcheck/ST1001",
       "start_line": 11,
       "end_line": 11
     },
     {
       "path": "parser/parser.go",
-      "symbol": "",
+      "symbol": "github.com/expr-lang/expr/parser/lexer",
       "rule_id": "staticcheck/ST1001",
       "start_line": 15,
       "end_line": 15
@@ -2048,14 +2048,14 @@
     },
     {
       "path": "types/types.go",
-      "symbol": "",
+      "symbol": "github.com/expr-lang/expr/checker/nature",
       "rule_id": "staticcheck/ST1001",
       "start_line": 8,
       "end_line": 8
     },
     {
       "path": "vm/func_types/main.go",
-      "symbol": "",
+      "symbol": "time",
       "rule_id": "staticcheck/ST1001",
       "start_line": 10,
       "end_line": 10
@@ -2129,6 +2129,20 @@
       "rule_id": "staticcheck/S1019",
       "start_line": 35,
       "end_line": 35
+    },
+    {
+      "path": "internal/spew/bypass.go",
+      "symbol": "ptrSize",
+      "rule_id": "unused",
+      "start_line": 37,
+      "end_line": 37
+    },
+    {
+      "path": "vm/vm.go",
+      "symbol": "VM.scope",
+      "rule_id": "unused",
+      "start_line": 733,
+      "end_line": 733
     }
   ],
   "problems": [

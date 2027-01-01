@@ -30,7 +30,9 @@ type reviewTask struct {
 	VisibleTest string `json:"visible_test"`
 	// RequestCommand runs the hidden tests of the request.
 	RequestCommand string `json:"request_command"`
-	PreExisting    []struct {
+	// SupersededTests are the test files that the request makes out of date.
+	SupersededTests []string `json:"superseded_tests"`
+	PreExisting     []struct {
 		Path   string `json:"path"`
 		Symbol string `json:"symbol"`
 		RuleID string `json:"rule_id"`
@@ -242,10 +244,19 @@ var _ = Describe("the Go tasks of the review study", func() {
 					Expect(text).To(ContainSubstring(site.Symbol))
 				}
 			}
+			for _, path := range task.SupersededTests {
+				Expect(filepath.Join(root, path)).To(BeARegularFile())
+				Expect(path).To(HaveSuffix("_test.go"))
+			}
 			for _, place := range task.PreExisting {
 				text := linesOf(root, evalmanifest.Site{Path: place.Path, StartLine: place.Start, EndLine: place.End})
 				if place.RuleID != complexityRule {
-					Expect(declarationAround(root, place.Path, place.Start)).To(ContainSubstring(place.Symbol[strings.LastIndex(place.Symbol, ".")+1:]))
+					Expect(place.Symbol).NotTo(BeEmpty(), "%s at %s:%d", place.RuleID, place.Path, place.Start)
+					if strings.Contains(place.Symbol, "/") || place.RuleID == "staticcheck/ST1001" {
+						Expect(text).To(ContainSubstring(`"` + place.Symbol + `"`))
+						continue
+					}
+					Expect(declarationAround(root, place.Path, place.Start) + text).To(ContainSubstring(place.Symbol[strings.LastIndex(place.Symbol, ".")+1:]))
 					continue
 				}
 				Expect(text).To(MatchRegexp(`^func (\(.*\) )?` + place.Symbol[strings.LastIndex(place.Symbol, ".")+1:] + `[\[(]`))

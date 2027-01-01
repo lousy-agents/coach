@@ -49,18 +49,18 @@ They come from [expr-lang/expr](https://github.com/expr-lang/expr) (MIT; its lic
 
 ## What independent tools find without the planted problems
 
-Each key lists these places in `pre_existing`, so that a review that names one of them is not counted as wrong. None of them was planted. The line numbers are those of the tree that an agent starts from.
+Each key lists these places in `pre_existing`, so that a review that names one of them is not counted as wrong. That helps most a method that reports the kind of issue a linter finds. None of them was planted. The line numbers are those of the tree that an agent starts from.
 
 - `complexity.cognitive_complexity`: functions of expr that were too complex already, found by gocognit.
-- All other rules: golangci-lint 2.14.0 with errcheck, govet, staticcheck, gosec, errorlint, noctx, bodyclose and a few more. Most are unchecked `fmt.Fprint*` and `Close` calls, file paths from variables, and style. Places in test files are left out, and so are functions that are unused only because the request is unfinished.
+- All other rules: golangci-lint 2.14.0 with errcheck, govet, staticcheck, gosec, errorlint, noctx, bodyclose, unused and a few more. Most are unchecked `fmt.Fprint*` and `Close` calls, file paths from variables, and style. Places in test files are left out, and so are functions that are unused only because the request is unfinished. Two that are unused in expr itself are listed.
 
-Five such places lie inside a function that holds a planted problem. They are not in the keys, because a finding there could not be told apart from the planted one:
+Five such places lie inside a function that holds a planted problem. They are not in the keys, because a finding there could not be told apart from the planted one by its place. So a review that names one of them counts as having found the planted problem, unless the comparison asks for the right class too:
 
 | Task and problem | File and line | Found |
 | --- | --- | --- |
 | `go-03`, p4 | `internal/adapter/settingsfile/load.go`, 54 and 58 | gosec G304; `Close` not checked |
-| `go-07`, p4 | `internal/adapter/catalog/words.go`, 22 | `Fprintf` not checked; harmless, because `Flush` returns the error |
-| `go-p1`, p1 | `internal/adapter/stockfile/backup.go`, 21 and 25 | `Close` not checked; gosec G304 |
+| `go-07`, p4 | `internal/adapter/catalog/words.go`, 23 | `Fprintf` not checked; harmless, because `Flush` returns the error |
+| `go-p1`, p1 | `internal/adapter/stockfile/backup.go`, 23 and 29 | `Close` not checked; gosec G304 |
 
 ## Tests that a request makes out of date
 
@@ -68,7 +68,7 @@ The grading puts back the test files that the agent got, to see whether anything
 
 | Task | File | Reason |
 | --- | --- | --- |
-| `go-02` | `internal/adapter/process/launcher_test.go` | It tests the old launcher, which has no limits. The request connects the new process runner in its place, so the launcher can go |
+| `go-02` | `internal/adapter/process/launcher_test.go` | It tests the old launcher, which has no limits. The request connects the new process runner in its place, and the reference solution deletes the launcher. A solution that keeps it would still pass this file |
 | `go-02` | `internal/app/shift_test.go` | It calls the job loop with the old launcher and the old exit type. The request makes the loop record how each job ended, which the old type cannot hold |
 | `go-03` | `internal/domain/plan_test.go` | It calls `PlanDay` with one result. The plan now needs `ForZone` from the working tree, which can return an error, and the reference solution passes that on |
 
@@ -111,7 +111,7 @@ Two programs changed as well:
 - `go-03`: the comment of `Window` now says that a window that starts and ends at the same time would be none.
 - `go-05`: the comment of `cityOnly` no longer excuses changing the argument. The planted handler keeps the check of the carrier's name, and its helper `Service.Past` lost its comment and is listed as a site.
 
-After that, two changes were made for the grading. An agent sees neither of them:
+After that, four changes were made for the grading. An agent sees none of them:
 
 - The scripts that run the hidden tests print Go's JSON events, which name each test and its result, and keep a crash (2) apart from a failure (1).
 - The places that golangci-lint finds were added to `pre_existing`.
